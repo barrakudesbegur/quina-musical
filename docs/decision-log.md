@@ -2163,6 +2163,7 @@ By: the user. Source: the user's message of 29 Nov. Amends: D334. Lives in: requ
 
 ### D341 · The sold cards belong to the Game: a new Game starts with none (the orchestrator's default) · 2026-11-29 · Active; the user may overrule
 The night-start verify (29 Nov) found the cards in play kept in the show page's browser storage (`mixer.2026.cardsInPlay`), outside the Game: a `?fresh=1` Game at the doors already had the rehearsal's 1-699 in play, so on the night the rehearsal's cards would carry into the night's Game (a wrong Heat, Phase and possible winners, and D335's «Cap cartró en joc» warning hidden), against the runbook's "enter the sold cards again". The obvious default: the cards in play are the Game's (its journal); a new Game starts with none; a reload or a resume of the same Game keeps them.
+Built 29 Nov (pushed with the Check-reload fixes): the show page keeps no copy of the cards in play; a new Game starts with none; a reload or resume takes them from the journal.
 By: the orchestrator. Source: the verify of e4302c0b. Lives in: requirements/game-rules.md › The cards in play; night-runbook.md.
 
 ### D342 · The Break, fourth round: «Cartró» as big as the price, a seamless two-row wall, the icons · 2026-11-29 · Active; the next drawing for the user
