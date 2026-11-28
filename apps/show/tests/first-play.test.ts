@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dataTest } from './support/data.ts';
-import { setup, songs, analyses } from './support/harness.ts';
+import { setup, songs, analyses, forceNewRound } from './support/harness.ts';
 import { FIRST_PLAY_FACTOR, roundLengthSec, scheduleEstimate, slotSongs } from '../engine/src/plan/pace.ts';
 import { FLOW, PACE, SCHEDULE } from '../engine/src/config.ts';
 import { PACE_DEFAULT_SEC, extendJournal, firstPlaySec, foldPlayed, replayJournal, type GameRecord, type JournalEntry } from '@quina/protocol';
@@ -40,7 +40,7 @@ dataTest("round 2 knows round 1's songs: repeats at the Pace, first plays longer
   const tagOf = (songId: number, hookId: string) => analyses.get(songId)?.hooks.find((x) => x.id === hookId)?.tag;
   for (const l of h.show.history) assert.equal(tagOf(l.songId, l.hookId), 'best', `round 1's song ${l.songId}: a first play on its best hook`);
   const round1 = h.show.queue.slice(0, 6);
-  h.send('newRound', { number: 2 });
+  forceNewRound(h, { number: 2 });
   assert.deepEqual(h.show.playedBefore, round1);
   h.advance(FLOW.shuffleSec + 0.1);
   h.send('next');
@@ -58,7 +58,7 @@ dataTest("round 2 knows round 1's songs: repeats at the Pace, first plays longer
   assert.deepEqual(record.playedBefore, round1);
   assert.deepEqual(replayJournal(journalOf(h.log)), record);
   // The next round folds round 2's counted songs in after round 1's, each once.
-  h.send('newRound', { number: 3 });
+  forceNewRound(h, { number: 3 });
   const round2 = h.show.playedBefore;
   assert.deepEqual(round2, [...round1, ...songs.map((s) => s.id).slice(6, 10)]);
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
@@ -69,7 +69,7 @@ dataTest("a resumed Game keeps the songs played before; a record kept from befor
   h.send('unlock');
   h.send('next');
   for (let k = 1; k <= 3; k++) h.until(() => h.show.position === k && h.show.status === 'playing', 80);
-  h.send('newRound', { number: 2 });
+  forceNewRound(h, { number: 2 });
   const record = h.show.record();
   assert.equal(record.playedBefore?.length, 4);
   const again = setup({ seed: 4, restore: record, fixedQueue: songs.map((s) => s.id) });
@@ -87,7 +87,7 @@ dataTest("the round's target counts its exact first plays, so a round of new son
   h.send('unlock');
   h.send('next');
   for (let k = 1; k <= 6; k++) h.until(() => h.show.position === k && h.show.status === 'playing', 80);
-  h.send('newRound', { number: 2 });
+  forceNewRound(h, { number: 2 });
   // No cards in play: the typical 46 songs, whose slots before the last count; 7 of them are repeats now.
   const songsExpected = SCHEDULE.bingoAtSong;
   const firstPlays = songsExpected - 1 - 7;

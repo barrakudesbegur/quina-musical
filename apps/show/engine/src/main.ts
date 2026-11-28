@@ -882,10 +882,14 @@ function stopAll(fadeSec: number): void {
   drumRoll.stopNow();
   if (paused?.deck) decks.push(paused.deck);
   paused = null;
+  // The music beds fade out with the master now, not killed when it's down: what starts right after (a round's intro
+  // after newRound or Panic, the end's set) is a new voice the release below must not take with it (2.4: newRound
+  // killed the intro track, and the watchdog brought the chiptune).
+  holdMusic.stop({ fadeSec });
+  void holdMusic.starting?.then(() => holdMusic.stop({ fadeSec })); // one still loading gives way too
+  for (const player of allSets()) player.stop({ fadeSec });
   setTimeout(() => {
     for (const deck of decks) deck?.dispose();
-    holdMusic.kill();
-    for (const player of allSets()) player.kill();
     graph.resetTransient();
     graph.holdDuck.gain.cancelScheduledValues(ctx.currentTime);
     graph.holdDuck.gain.setValueAtTime(1, ctx.currentTime);

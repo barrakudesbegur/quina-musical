@@ -338,16 +338,17 @@ test('the show: each moment\'s music (D129), the intro track, the breaks\' and t
   h.show.intervalTrack({ title: 'stale', artist: '', index: 1, count: 9 }, at, 'breaks');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'cupcake.', 'another set\'s report is ignored');
 
-  // A new round from the round in play stops everything; its intro track comes in under that Shuffle.
+  // A new round from the end screen: its intro, then its Shuffle under the intro track.
   h.send('roundIntro');
   h.send('newRound');
   h.until(() => h.show.scene === 'play');
   h.send('next');
   h.until(() => h.show.status === 'playing');
+  // A Barreja pressed mid-play is refused (2.4): the round goes on, nothing stops.
   const again = h.send('newRound');
-  assert.ok(find(again, 'stopAll') && find(again, 'introMusic'));
-  assert.equal(h.show.scene, 'roundStart');
-  assert.equal(h.show.snapshot().intervalMusic, null);
+  assert.ok(again.some((e) => e.type === 'reject' && e.reason === 'wrongScene'));
+  assert.ok(!find(again, 'stopAll'));
+  assert.equal(h.show.scene, 'play');
   assert.deepEqual(skipRejected(h), ['wrongScene']);
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
 });

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { extendJournal, emptyRecord, formatResumeToken, makeCommand, parseResumeToken, parseSeedCode, replayJournal, seedCode } from '@quina/protocol';
 import type { CommandFields, JournalEntry, ResumeToken } from '@quina/protocol';
 import type { Effect } from '../engine/src/show/show.ts';
-import { setup, allCards, type Harness } from './support/harness.ts';
+import { setup, allCards, type Harness, forceNewRound } from './support/harness.ts';
 
 const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMap((e) => (e.type === 'journal' ? [e.entry] : []));
 const rejections = (effects: readonly Effect[]) => effects.flatMap((e) => (e.type === 'reject' ? [`${e.reason}${e.detail ? `: ${e.detail}` : ''}`] : []));
@@ -133,6 +133,6 @@ test('resumeAt is plan B for a page with nothing going on: not during play, a Sp
   // A fixed test Queue has no token (its "seed" would not rebuild it).
   const fixed = setup({ seed: 1, settings: { autoAdvance: false } });
   fixed.show.fixedQueue = [3, 17, 45];
-  fixed.send('newRound', { number: 1 });
+  forceNewRound(fixed, { number: 1 });
   assert.equal(fixed.show.snapshot().resume, null);
 });

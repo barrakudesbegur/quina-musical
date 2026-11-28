@@ -66,30 +66,31 @@ const lastClaimId = (h: Harness) => {
 test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
   // The rehearsal test tools too (TEST_COMMANDS, gated by the relay's --test and the page's relay.mode).
   const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'revealPrizes', 'twoLevelHold', 'testReset', 'testJump'];
-  const PLAY: CommandName[] = ['next', 'back', 'hold', 'holdMusic', 'suspense', 'confirmLine', 'newRound'];
+  const PLAY: CommandName[] = ['next', 'back', 'hold', 'holdMusic', 'suspense', 'confirmLine'];
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
     // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
     ['before', { scene: 'before' }, ['roundIntro', 'resumeAt', 'throw', 'soundTest']],
     // A round's intro plays its intro track, not a set (D129).
     ['roundStart, introduced', { scene: 'roundStart', introduced: true }, ['newRound']],
-    ['roundStart, shuffled', { scene: 'roundStart' }, ['next', 'newRound']],
+    // Barreja only once a round is introduced (2.4): never twice, never from play.
+    ['roundStart, shuffled', { scene: 'roundStart' }, ['next']],
     ['play', { scene: 'play' }, [...PLAY, 'claim', 'finale', 'finaleCue']],
     // The corn-seed storm in the night's last round too (D155).
     ['play, the last round', { scene: 'play', lastRound: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'storm']],
     // Parlem on a review's screen (D118); during the reveals the −/+ hold means review.
     ['check, under review', { scene: 'check', reviewing: true }, ['back', 'holdMusic', 'claim', ...CHECK, 'celebrationMusic', 'hold']],
     ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'holdMusic', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
-    ['interval after the last round', { scene: 'interval', lastRound: true }, ['newRound', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
+    ['interval after the last round', { scene: 'interval', lastRound: true }, ['roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
     ['check', { scene: 'check' }, ['back', 'holdMusic', 'claim', ...CHECK, 'celebrationMusic']],
     // Parlem in every Celebration (D117).
-    ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'newRound', 'claim', 'celebrationMusic']],
-    ['celebration (Bingo)', { scene: 'celebration', celebrating: 'bingo' }, ['hold', 'confirmLine', 'newRound', 'roundIntro', 'claim', 'celebrationMusic', 'interval']],
+    ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic']],
+    ['celebration (Bingo)', { scene: 'celebration', celebrating: 'bingo' }, ['hold', 'confirmLine', 'roundIntro', 'claim', 'celebrationMusic', 'interval']],
     // After the night's last round comes only the end of the night (whats-left 1.2): no Interval, no next round's intro.
-    ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'newRound', 'claim', 'celebrationMusic']],
-    ['interval', { scene: 'interval' }, ['newRound', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
-    ['after', { scene: 'after' }, ['newRound', 'roundIntro', 'resumeAt', 'intervalSkip', 'storm']],
-    ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'newRound', 'intervalSkip']],
+    ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'claim', 'celebrationMusic']],
+    ['interval', { scene: 'interval' }, ['roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
+    ['after', { scene: 'after' }, ['roundIntro', 'resumeAt', 'intervalSkip', 'storm']],
+    ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip']],
     ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip']],
     // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped.
     ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip']],
@@ -889,9 +890,9 @@ test('endGame ends anywhere: closing music in `after`; a new round can still be 
 test('fuzz: random show-flow commands never break the invariants, and the journal always replays to the show', () => {
   const scenes = new Set<ShowScene>();
   const kinds = new Set<string>();
-  for (let seed = 1; seed <= 6; seed++) {
-    // Seed 4 starts at the doors (no Queue until the presenters introduce and shuffle round 1).
-    const h = setup({ seed, cards: allCards, cardsInPlay: '1-200, 400-450', fixedQueue: seed % 2 ? QUEUE : null, settings: { autoAdvance: seed % 3 !== 0 }, shuffled: seed !== 4 });
+  for (let seed = 1; seed <= 7; seed++) {
+    // Seed 7 starts at the doors (no Queue until the presenters introduce and shuffle round 1).
+    const h = setup({ seed, cards: allCards, cardsInPlay: '1-200, 400-450', fixedQueue: seed % 2 ? QUEUE : null, settings: { autoAdvance: seed % 3 !== 0 }, shuffled: seed !== 7 });
     h.send('unlock');
     // Head starts on the fixed Queue, so real wins and the scenes after them come up (only a card that completed can
     // be accepted): seed 1 starts in its Bingo's Celebration, seed 3 in the Interval after it, seed 5 one song from
@@ -923,7 +924,8 @@ test('fuzz: random show-flow commands never break the invariants, and the journa
       () => h.send('claim', { cardId: pick([...h.show.possibleWinners().line, ...h.show.possibleWinners().bingo].map((w) => w.cardId).concat(card.id)) }),
       () => h.send('checkStart', { claimId: claimId() }), () => h.send('checkAuto', { on: pick([true, false]) }),
       () => h.send('checkBack', { claimId: claimId(), step: Math.max(0, (h.show.check?.info.revealed.length ?? 1) - 1) }),
-      () => h.send('checkReview', { claimId: claimId() }),
+      // «Revisió manual» on the Check on screen, and the Review's end (else any claim id, which the engine refuses).
+      () => h.send('checkReview', { claimId: h.show.check?.info.claimId ?? claimId() }),
       () => h.send('reviewEnd', { claimId: claimId(), outcome: pick(['continue', 'win', 'lose', 'discard'] as const) }),
       () => h.send('throw', { restart: pick([true, false]) }), () => h.send('setVolume', { key: 'breaks', percent: pick([40, 100]) }),
       () => h.send('winnerInfo', { claimId: claimId(), name: pick(['', 'Pep']) }),

@@ -9,7 +9,7 @@ import { seededRandom } from '../engine/src/rng.ts';
 import type { Effect } from '../engine/src/show/show.ts';
 import { cardSongIds } from '../engine/src/game/cards.ts';
 import { FLOW } from '../engine/src/config.ts';
-import { setup, allCards, songs, type Harness } from './support/harness.ts';
+import { setup, allCards, songs, type Harness, forceNewRound } from './support/harness.ts';
 
 const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMap((e) => (e.type === 'journal' ? [e.entry] : []));
 
@@ -193,7 +193,7 @@ test('extendJournal continues a replayed record at any point, and never changes 
   h.send('confirmLine');
   h.send('setPace', { pace: 18 });
   landSongs(h, 2);
-  h.send('newRound', { kind: 'special' });
+  forceNewRound(h, { kind: 'special' });
   landSongs(h, 3);
   const entries = journalOf(h.log);
   const whole = replayJournal(entries);

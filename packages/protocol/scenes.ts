@@ -3,8 +3,9 @@
 // today's commands working:
 //   - `before` (the doors) plays no song: no Queue exists before a round's public Shuffle (R1-Q1), so Next, Enrere,
 //     the Hold and Suspens are refused there. The night starts only with `roundIntro` (D304), then its Shuffle.
-//   - `newRound` stays the manual override it was: allowed anywhere but in a Check.
-//   - `roundIntro` and `newRound` are allowed in `after`, so an `endGame` by mistake can be undone.
+//   - `newRound` (Barreja, the public Shuffle) only once a round is introduced (2.4): in play or a Line's Celebration one
+//     mis-press threw the round away, and elsewhere it skipped the intro. Its Queue is drawn there, in public (R1-Q1).
+//   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
 // transition, D128) and intervalSkip (the Pausa music's next track), each where its own rule allows it.
 import type { CommandName } from './commands.ts';
@@ -71,7 +72,7 @@ const RULES = {
   holdMusic: ['play', 'check'],
   suspense: PLAY,
   confirmLine: ['play', 'celebration'],
-  newRound: (c) => c.scene !== 'check' && c.scene !== 'before',
+  newRound: (c) => c.scene === 'roundStart' && c.introduced,
   // Not from the night's last round's Celebration: after it comes only the end of the night (whats-left 1.2).
   roundIntro: (c) => c.scene === 'before' || c.scene === 'interval' || c.scene === 'after' || (celebratingBingo(c) && c.lastRound !== true),
   claim: ['play', 'check', 'celebration'],

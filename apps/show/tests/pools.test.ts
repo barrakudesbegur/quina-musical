@@ -12,7 +12,7 @@ import { FLOW, SCHEDULE } from '../engine/src/config.ts';
 import { roundSongs } from '../engine/src/plan/pace.ts';
 import { seededRandom } from '../engine/src/rng.ts';
 import { dataTest } from './support/data.ts';
-import { setup, songs, type Harness } from './support/harness.ts';
+import { setup, songs, type Harness, forceNewRound } from './support/harness.ts';
 import type { SongInfo } from '../engine/src/show/show.ts';
 import { indexPools } from '../engine/src/analysis.ts';
 
@@ -239,8 +239,8 @@ dataTest('first plays are the Game\'s (D174, D268): a shared song played in a po
   assert.deepEqual(left['2'], { songs: pool2.size, unplayed: pool2.size - shared.length }, 'a pool 1 round uses up the shared songs of pool 2 too');
   assert.equal(left['1'].unplayed, unplayed(pool1));
   h.show.fixedQueue = null;
-  // Mid-round, newRound names the next round's side itself (roundIntro waits for an Interval).
-  h.send('newRound', { number: 6, kind: 'normal', cardType: 'normal', side: 2 });
+  // Mid-round, a Shuffle forced by the test names the next round's side itself (roundIntro waits for an Interval).
+  forceNewRound(h, { number: 6, kind: 'normal', cardType: 'normal', side: 2 });
   assert.equal(h.show.round.pool, '2');
   assert.ok(shared.every((id) => h.show.queue.includes(id) && !h.show.isFirstPlay(id)), 'played on pool 1, so played for the Game');
   assert.ok(h.show.queue.filter((id) => !shared.includes(id)).every((id) => h.show.isFirstPlay(id)), "pool 2's own songs are all new");

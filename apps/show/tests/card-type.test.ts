@@ -8,7 +8,7 @@ import { FLOW } from '../engine/src/config.ts';
 import { validCards } from '../engine/src/game/cards.ts';
 import { hasTie } from '../engine/src/game/shuffle.ts';
 import type { Effect } from '../engine/src/show/show.ts';
-import { setup, allCards, type Harness } from './support/harness.ts';
+import { setup, allCards, type Harness, forceNewRound } from './support/harness.ts';
 
 const CARDS = '1-150, 400-500';
 const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMap((e) => (e.type === 'journal' ? [e.entry] : []));
@@ -95,7 +95,7 @@ test('a restart during the intro keeps the introduced type for the Shuffle', () 
   r.send('newRound');
   assert.equal(r.show.round.cardType, 'especial');
   // The console may still say otherwise.
-  r.send('newRound', { number: 1, kind: 'normal', cardType: 'normal' });
+  forceNewRound(r, { number: 1, kind: 'normal', cardType: 'normal' });
   assert.equal(r.show.round.cardType, 'normal');
   // Another round than the one introduced plays its kind's default.
   const s = setup({ seed: 3, cards: allCards, restore: record, startSec: 0.5 });

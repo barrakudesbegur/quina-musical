@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_SIDE, defaultCardType, makeCommand } from '@quina/protocol';
-import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings } from '@quina/protocol';
+import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings, RoundKind } from '@quina/protocol';
 import { Show } from '../../engine/src/show/show.ts';
 import type { Effect, Env, SongInfo } from '../../engine/src/show/show.ts';
 import { seededRandom } from '../../engine/src/rng.ts';
@@ -53,6 +53,19 @@ export interface SetupOptions {
    * (R1-Q1), so a test of the doors (`before`) or of the night's start passes false. Not for a resumed Game with a round.
    */
   shuffled?: boolean;
+}
+
+/**
+ * A later round shuffled from wherever the test is, as `newRound` did before it needed an intro (2.4): the presenters
+ * reach a Shuffle only through a round's intro; tests of the music, Phase and first plays skip it. Defaults as the
+ * command's. Returns its effects (also in the log).
+ */
+export function forceNewRound(h: Pick<Harness, 'show' | 'log'>, { number = h.show.round.number + 1, kind = 'normal', cardType, side }: { number?: number; kind?: RoundKind; cardType?: string; side?: number } = {}): Effect[] {
+  const type = cardType ?? defaultCardType(kind);
+  h.show.newRound(number, kind, type, side ?? h.show.plannedSide(number, kind, type));
+  const out = h.show.flush();
+  h.log.push(...out);
+  return out;
 }
 
 /**

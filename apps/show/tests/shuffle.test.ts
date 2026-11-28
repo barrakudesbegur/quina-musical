@@ -8,7 +8,7 @@ import { mixSeed } from '../engine/src/rng.ts';
 import { FLOW } from '../engine/src/config.ts';
 import type { JournalEntry } from '@quina/protocol';
 import type { Effect } from '../engine/src/show/show.ts';
-import { setup, songs, allCards } from './support/harness.ts';
+import { setup, songs, allCards, forceNewRound } from './support/harness.ts';
 
 const pool = songs.map((s) => s.id);
 const valid = (ranges: string, cardType = 'normal') => validCards(allCards, parseCardRanges(ranges), cardType);
@@ -69,7 +69,7 @@ test('when every draw ties up to the limit, the last one is kept and flagged', (
 test('the show draws a secret seed per round, journals it with the attempts, and never ties', () => {
   const h = setup({ seed: 31, cards: allCards, cardsInPlay: '1-200' });
   h.send('unlock');
-  h.send('newRound', { number: 2 });
+  forceNewRound(h, { number: 2 });
   const started: JournalEntry[] = roundsStarted(h.log);
   assert.equal(started.length, 2);
   for (const entry of started) {

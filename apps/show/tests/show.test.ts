@@ -12,7 +12,7 @@ import { deckTimeline } from '../engine/src/plan/timeline.ts';
 import { seededRandom } from '../engine/src/rng.ts';
 import { describePlan } from '../engine/src/game/phase.ts';
 
-import { setup, analyses, songs, allCards, type Harness } from './support/harness.ts';
+import { setup, analyses, songs, allCards, type Harness, forceNewRound } from './support/harness.ts';
 
 const types = (effects: readonly Effect[]) => effects.map((e) => e.type);
 const find = <T extends EffectType>(effects: readonly Effect[], type: T) => effects.find((e): e is EffectOf<T> => e.type === type);
@@ -136,7 +136,7 @@ test("auto-advance lands on the phrases near each song's own slot: a first play 
   near(roundGaps(0, 6), first, 'round 1, every song new');
   assert.equal(h.show.snapshot().current?.firstPlay, true);
   assert.deepEqual(h.show.snapshot().pace.firstPlaySec, 22);
-  h.send('newRound', { number: 2 });
+  forceNewRound(h, { number: 2 });
   h.advance(FLOW.shuffleSec + 0.1); // the Shuffle's animation: nothing lands before it ends
   assert.deepEqual(h.show.playedBefore, h.show.queue.slice(0, 7), "round 1's counted songs");
   const gaps = roundGaps(7, 10);
@@ -326,7 +326,7 @@ test('the special round only counts special cards in play', () => {
   const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-150, 400-450' });
   h.send('unlock');
   assert.equal(h.show.snapshot().cards.validCount, 150);
-  h.send('newRound', { number: 3, kind: 'special' });
+  forceNewRound(h, { number: 3, kind: 'special' });
   assert.equal(h.show.snapshot().cards.validCount, 51);
   assert.ok(h.show.phaseModel.valid.every((c) => c.type === 'especial'));
 });
@@ -453,7 +453,7 @@ test('the next hook is chosen early; a Blend render is requested for tempo-match
     const h = setup({ seed: 2 });
     h.show.fixedQueue = [...pair, ...songs.map((s) => s.id).filter((id) => !pair.includes(id))];
     h.send('unlock');
-    h.send('newRound', { number: 1 });
+    forceNewRound(h, { number: 1 });
     h.advance(FLOW.shuffleSec + 0.1);
     h.show.env.blend = (aSongId, hookId) => {
       requests.push([aSongId, hookId]);
@@ -517,7 +517,20 @@ test('approved Signatures reach the planner for both songs, and a planned one is
   }
 });
 
-test('Panic or a new round during a Spin or a Suspense tells the remotes it was cancelled (nothing lands)', () => {
+test('Panic during a Spin or a Suspense tells the remotes it was cancelled (nothing lands); a Barreja there is refused (2.4)', () => {
+  for (const open of ['next', 'suspense'] as const) {
+    const h = setup({ seed: 2, settings: { autoAdvance: false } });
+    h.send('unlock');
+    h.send('next');
+    h.until(() => h.show.status === 'playing');
+    h.send(open);
+    const queue = [...h.show.queue];
+    const out = h.send('newRound', { number: 2 });
+    assert.deepEqual(rejected(out), ['wrongScene'], `newRound during ${open}`);
+    assert.deepEqual(emitted(out, 'transition.cancelled'), [], 'the Spin goes on');
+    assert.deepEqual([h.show.round.number, h.show.queue], [1, queue], 'the round is kept');
+  }
+  // The engine's own newRound (a round's Shuffle) still cancels what's in flight, as Panic does.
   for (const [stop, reason] of [['panic', 'panic'], ['newRound', 'newRound']] as const) {
     for (const open of ['next', 'suspense'] as const) {
       const h = setup({ seed: 2, settings: { autoAdvance: false } });
@@ -528,7 +541,7 @@ test('Panic or a new round during a Spin or a Suspense tells the remotes it was 
       const id = h.show.transition?.id ?? h.show.suspense?.id;
       assert.ok(id, open);
       const position = h.show.position;
-      const out = stop === 'panic' ? h.send('panic') : h.send('newRound', { number: 2 });
+      const out = stop === 'panic' ? h.send('panic') : forceNewRound(h, { number: 2 });
       const cancelled = emitted(out, 'transition.cancelled');
       assert.equal(cancelled.length, 1, `${stop} during ${open}`);
       assert.equal(cancelled[0].id, id);
