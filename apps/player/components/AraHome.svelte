@@ -101,7 +101,7 @@
     const kept = keepTiming(untrack(() => bob), next);
     if (kept !== untrack(() => bob)) bob = kept;
   });
-  const bobbing = $derived(bobOn({ scene: app.scene, paused: app.paused, offline: app.offline, linkOnline: app.state?.link.online ?? false, celebrationOpen: app.celebrationOpen, timing: bob }));
+  const bobbing = $derived(bobOn({ scene: app.scene, paused: app.paused, offline: app.offline, linkOnline: app.state?.link.online ?? false, timing: bob }));
   const bobCss = $derived(bob ? bobStyle(bob) : null);
   const bobWatch = new BobWatcher();
   $effect(() => () => bobWatch.stop());

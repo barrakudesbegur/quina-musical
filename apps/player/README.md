@@ -44,7 +44,7 @@ are in `strings.ts`, its numbers in `config.ts`, its controls' looks in `actions
   foreground or gets the focus (at most every 30 s), and every 5 minutes while on screen (`device/updates.ts`). A new
   worker installs, skips waiting and claims the page. The page then reloads into the new code at the first quiet
   moment (`logic/update-gate.ts`): never with a finger down, a drawer open, a number typed on the pad or a text field in
-  use, nor during a Celebration or the your-song moment, and only after 4 s without a touch, key or scroll; in the
+  use, nor while the Check's ribbon shows a result or during the your-song moment, and only after 4 s without a touch, key or scroll; in the
   background it reloads at once if nothing would be lost. A reload opens on this tab's last state (`logic/boot-cache.ts`).
 - **Where:** only the cloud's player, at the site's root over HTTPS. Development, demos and the laptop's `/player/` pages
   register no worker (a LAN page over plain http can't have one anyway).

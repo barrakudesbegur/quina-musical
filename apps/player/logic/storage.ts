@@ -38,17 +38,15 @@ export interface PlayerData {
    * is tapped; logic/collapsed.ts `teachStep`); null until the peek. Added within version 1, as `araView`.
    */
   tilesTaught: TilesTaught | null;
-  /** The Game the round view belongs to. */
+  /** The Game the phone last followed. */
   gameId: string | null;
-  /** Round view: one-off screens already closed in this Game (for example 'celebration:3:line'). */
-  dismissed: string[];
 }
 
 /** A card's display name: the player's own name for it, else only its number («#123»). Never a generated name, such
  *  as its icon's (the user, 27 Nov): the icon is shown beside it, not read as its name. */
 export const cardLabel = (card: Pick<SavedCard, 'id' | 'name'>): string => card.name ?? `#${card.id}`;
 
-export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, dismissed: [] });
+export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null });
 
 /** `restored`: localStorage was empty, and the cards came back from the cookie's copy (an iPhone's Home Screen app). */
 export type LoadOutcome = 'fresh' | 'kept' | 'restored' | 'otherEdition' | 'corrupt';
@@ -91,7 +89,6 @@ export function readData(raw: string | null, edition: string): { data: PlayerDat
       araView: isAraView(json.araView) ? json.araView : null,
       tilesTaught: isTilesTaught(json.tilesTaught) ? json.tilesTaught : null,
       gameId: typeof json.gameId === 'string' ? json.gameId : null,
-      dismissed: Array.isArray(json.dismissed) ? json.dismissed.filter((k): k is string => typeof k === 'string').slice(-50) : [],
     },
     outcome: 'kept',
   };
@@ -179,10 +176,10 @@ export const setTilesTaught = (data: PlayerData, taught: TilesTaught): PlayerDat
 /** Interface sounds: the player's choice wins over Admin's default. */
 export const soundsOn = (data: PlayerData, adminDefault: boolean): boolean => data.sounds ?? adminDefault;
 
-/** The feed's Game: a different gameId resets the round view, never the cards. */
+/** The feed's Game: a different gameId is noted, never touching the cards. */
 export function noteGame(data: PlayerData, gameId: string | null): PlayerData {
   if (gameId === null || gameId === data.gameId) return data;
-  return { ...data, gameId, dismissed: [] };
+  return { ...data, gameId };
 }
 
 /** The feed's edition: a different one wipes everything (last year's cards are of no use). */
@@ -190,8 +187,6 @@ export function noteEdition(data: PlayerData, edition: string): { data: PlayerDa
   if (!edition || edition === data.edition) return { data, wiped: false };
   return { data: emptyData(edition), wiped: true };
 }
-
-export const dismiss = (data: PlayerData, key: string): PlayerData => (data.dismissed.includes(key) ? data : { ...data, dismissed: [...data.dismissed, key].slice(-50) });
 
 /** The Storage methods PlayerStorage uses (localStorage, or a Map-backed fake in tests and demos). */
 export interface StorageLike {

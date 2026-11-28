@@ -173,15 +173,10 @@ export const S = {
   summary: 'Resum de la nit',
   seeYou: 'Fins l’any que ve!',
 
-  // Check and Celebration
-  checking: CA.checking,
-  checkFor: { line: 'Línia', bingo: 'Quina', standing: CA.standing },
-  checkValid: CA.checkValid,
-  checkInvalid: CA.checkInvalid,
-  shout: CA.shout,
-  /** The Celebration when the confirmed winner is one of the phone's own cards (never anyone else's number). The
-   * Desgraciat's says «Quina potra!» there only (D190); other phones get no title in that round (`shout`, U6). */
-  yourWin: { line: 'La teva línia!', bingo: 'La teva quina!', standing: CA.potra } satisfies Record<PublicWinKind, string | null>,
+  // The Check's ribbon (D315, D316, D334): the words on the left, the card's number (`cardNumber`) on the right.
+  checking: 'Comprovant',
+  checkInvalid: { line: 'Línia incorrecta!', bingo: 'Quina incorrecta!', standing: 'Quina incorrecta!' } satisfies Record<PublicWinKind, string>,
+  checkValid: { line: 'Línia correcta!', bingo: 'Quina correcta!', standing: 'Tenim desgraciat!' } satisfies Record<PublicWinKind, string>,
 
   // Pause, offline, reconnecting
   pause: CA.pause,

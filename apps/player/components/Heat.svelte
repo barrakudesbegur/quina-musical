@@ -5,8 +5,7 @@
   // Celebration's scene. It never fills like a bar. Each bulb is its dark glass, a lamp (the light and its halo: the
   // only part that moves, by opacity) and its outline with the cap; its part in the pattern is set once as custom
   // properties, so the CSS keyframes run it with no JS per frame. With no Heat yet it is calm decoration, hidden from
-  // screen readers. `off`: the phone is offline, so the lights go out. `covered`: the Celebration's screen hides it, so
-  // it pauses.
+  // screen readers. `off`: the phone is offline, so the lights go out.
   import { PLAYER_CONFIG } from '../config.ts';
   import { garlandBulbs, garlandLayout, garlandLights, type GarlandBulb, type GarlandMood } from '../../../packages/ui/motion/garland.ts';
   import { S } from '../strings.ts';
@@ -16,8 +15,7 @@
     off = false,
     party = false,
     win = false,
-    covered = false,
-  }: { value: number | null; off?: boolean; party?: boolean; win?: boolean; covered?: boolean } = $props();
+  }: { value: number | null; off?: boolean; party?: boolean; win?: boolean } = $props();
   const shape = PLAYER_CONFIG.garland;
   const layout = garlandLayout(shape);
   const bulbs = garlandBulbs(shape.bulbs, shape.flameEvery, Math.random);
@@ -42,7 +40,6 @@
   data-pattern={lights.pattern}
   data-palette={lights.palette}
   data-fire={lights.fire ? 'on' : 'off'}
-  data-covered={covered ? 'true' : 'false'}
   style:--heat={shown.toFixed(3)}
   style:--period="{lights.periodMs}ms"
   style:--n={bulbs.length}

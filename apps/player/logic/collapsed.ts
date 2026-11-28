@@ -102,7 +102,7 @@ export const isTilesTaught = (v: unknown): v is TilesTaught => v === 'peeked' ||
 
 /**
  * What to show now: `peek` (the card opens by itself, once: `tile-peek`), `scribble` (the note, until a tile is
- * tapped: `tile-scribble`), or nothing. The peek waits while the home is covered (a drawer, a Celebration, a Check);
+ * tapped: `tile-scribble`), or nothing. The peek waits while the home is covered (a drawer, a Check);
  * with reduced motion there is no peek, the scribble shows at once.
  */
 export function teachStep(input: { taught: TilesTaught | null; tiles: boolean; shown: boolean; busy: boolean; reduced: boolean }): 'peek' | 'scribble' | null {

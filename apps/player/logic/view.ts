@@ -282,27 +282,26 @@ export function plannedStarts(plan: ScheduleOf | null): Map<number, number> | nu
   return new Map(plan.rounds.map((r, i) => [r.number, startAtMs + (i * roundMinutes + breaks(i)) * 60_000] as const));
 }
 
-/**
- * What the Celebration shows. No winning card numbers, ever (the user's decision: people only care when it's
- * them): only the phone's own cards among the confirmed winners, which turn it into "La teva línia!".
- */
+/** The prize a Celebration celebrates (the projector's; phones have no Celebration screen, D315: the Check's ribbon
+ * shows it, logic/ribbon.ts). */
 export interface CelebrationView {
+  /** One per prize ('celebration:3:line'): the celebrate cue plays once for it. */
   key: string;
   kind: PublicWinKind;
   round: number;
-  /** The phone's own cards among the winners; empty when someone else won. */
-  ownCardIds: number[];
+  /** The winning cards: the ribbon names the last one (D315 amends D32). */
+  cardIds: readonly number[];
 }
 
 /**
- * The Celebration on screen: the latest prize won in the current round (the Quina over the Line; the Desgraciat
- * round's last card standing, its only prize). `ownIds` are the phone's cards.
+ * The Celebration in the scene: the latest prize won in the current round (the Quina over the Line; the Desgraciat
+ * round's last card standing, its only prize).
  */
-export function celebrationOf(state: PublicState | null, ownIds: readonly number[] = []): CelebrationView | null {
+export function celebrationOf(state: PublicState | null): CelebrationView | null {
   if (state?.scene !== 'celebration') return null;
   const round = currentRound(state)?.number;
-  const won = state.winners.filter((w) => w.round === round);
+  const won = state.winners.filter((w) => w.round === round && w.cardIds.length > 0);
   const latest = won.find((w) => w.kind === 'standing') ?? won.find((w) => w.kind === 'bingo') ?? won.find((w) => w.kind === 'line');
   if (!latest || round === undefined) return null;
-  return { key: `celebration:${round}:${latest.kind}`, kind: latest.kind, round, ownCardIds: latest.cardIds.filter((id) => ownIds.includes(id)) };
+  return { key: `celebration:${round}:${latest.kind}`, kind: latest.kind, round, cardIds: latest.cardIds };
 }

@@ -301,10 +301,11 @@ test("the feed's plan keeps each round's card type; an older cloud's rounds get 
   assert.deepEqual(planOf(playing({ plan: older }))?.rounds.map((r) => r.cardType)[6], 'especial');
 });
 
-test('the Celebration shows the latest prize of the round; Historial is the current round, newest first', () => {
+test('the Celebration is the latest prize of the round; Historial is the current round, newest first', () => {
   const state = playing({ scene: 'celebration', winners: [{ round: 3, kind: 'line', cardIds: [57] }] });
-  assert.deepEqual(celebrationOf(state, [123]), { key: 'celebration:3:line', kind: 'line', round: 3, ownCardIds: [] }, "someone else's win");
-  assert.deepEqual(celebrationOf(state, [123, 57]), { key: 'celebration:3:line', kind: 'line', round: 3, ownCardIds: [57] }, 'the phone\'s own card');
+  assert.deepEqual(celebrationOf(state), { key: 'celebration:3:line', kind: 'line', round: 3, cardIds: [57] });
+  const both = playing({ scene: 'celebration', winners: [{ round: 3, kind: 'line', cardIds: [57] }, { round: 3, kind: 'bingo', cardIds: [88] }] });
+  assert.equal(celebrationOf(both)?.kind, 'bingo', 'the Quina over the Line');
   assert.equal(celebrationOf(playing()), null);
   const withHistory = playing({
     rounds: [
@@ -320,20 +321,12 @@ test('the Celebration shows the latest prize of the round; Historial is the curr
   assert.equal(historyOf(ended)?.nowPosition, null, 'once the round ends, nothing is playing now');
 });
 
-test('no winning card numbers on phones: the Celebration and the prize lists name only the phone\'s own cards', () => {
+test('no winning card numbers in Premis: the prize lists name only the phone\'s own cards (the Check\'s ribbon names the card, D315)', () => {
   const winners = [
     { round: 3, kind: 'line' as const, cardIds: [301, 57] },
     { round: 3, kind: 'bingo' as const, cardIds: [4242] },
   ];
   const state = playing({ scene: 'celebration', winners });
-  const others = celebrationOf(state, [123]);
-  assert.ok(others);
-  assert.deepEqual(Object.keys(others).sort(), ['key', 'kind', 'ownCardIds', 'round'], 'no list of winning cards in the view');
-  assert.deepEqual(others.ownCardIds, []);
-  for (const id of [301, 57, 4242]) assert.ok(!JSON.stringify(others).includes(String(id)), `card ${id} is nowhere in the view`);
-  const mine = celebrationOf(playing({ scene: 'celebration', winners: [winners[0]] }), [57, 123]);
-  assert.deepEqual(mine?.ownCardIds, [57]);
-  assert.ok(!JSON.stringify(mine).includes('301'), 'the other winner stays unnamed');
   const lines = prizeRounds(PUBLIC, state, [123]).flatMap((r) => r.lines);
   assert.ok(lines.every((l) => !('winners' in l)), 'no winners list in the prize lines');
   assert.ok(!JSON.stringify(lines).match(/\b(301|4242)\b/), 'no winning number in Premis');

@@ -15,14 +15,14 @@ import type { PublicHeat, PublicState } from './feed/public.ts';
 import { budgetMarks, fallStagger, fallenKeys, isDesgraciat, standingIds } from './logic/desgraciat.ts';
 import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts';
 import { nearKeys } from './logic/remaining.ts';
-import { drawersOnCelebration, popDrawer, pushDrawer, type Drawer } from './logic/drawers.ts';
+import { popDrawer, pushDrawer, type Drawer } from './logic/drawers.ts';
+import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
 import type { Route } from './logic/router.ts';
 import { NO_BANNER, nextBanner, pauseOn, type BannerState } from './logic/status.ts';
 import { gameLive } from './logic/awake.ts';
 import { announceWinsOf, showsTiles } from './logic/collapsed.ts';
 import {
   addCard,
-  dismiss,
   emptyData,
   noteEdition,
   moveCard,
@@ -90,7 +90,7 @@ export class PlayerApp {
   araSession = $state<AraView | null>(null);
   /** The open drawers, bottom first (logic/drawers.ts); empty: the home screen. */
   drawers = $state.raw<Drawer[]>([]);
-  /** The add-card pad has a number typed in it: a Celebration leaves it open (D90). */
+  /** The add-card pad has a number typed in it: the app never reloads into an update then (logic/update-gate.ts). */
   padTyping = $state(false);
   /** Last year's link (or another edition's) that opened the app, until dismissed. */
   legacy = $state.raw<Extract<Route, { kind: 'legacy' | 'otherEdition' }> | null>(null);
@@ -110,6 +110,8 @@ export class PlayerApp {
   standUp = $state(false);
   /** The connection strip (offline, reconnecting, connected), stepped on every feed update and clock tick. */
   banner = $state.raw<BannerState>(NO_BANNER);
+  /** The Check's ribbon (D315, D316: the Check and its result, on every phone; logic/ribbon.ts), or null. */
+  ribbon = $state.raw<Ribbon | null>(null);
 
   // ---- derived ------------------------------------------------------------------------------------------
   /** planOf's plan, dressed by a demo feed (DemoFeed.dressPlan); a closure, as `feed` is set in the constructor. */
@@ -139,10 +141,12 @@ export class PlayerApp {
    */
   announceWins = $derived(announceWinsOf(this.state));
   araView = $derived(araViewFor({ session: this.araSession, saved: this.data.araView, cardCount: this.data.cards.length }));
-  celebration = $derived(celebrationOf(this.state, this.data.cards.map((c) => c.id)));
-  celebrationOpen = $derived(this.celebration !== null && !this.data.dismissed.includes(this.celebration.key));
-  /** Something covers the home (a drawer, a Celebration's screen, the Check): the tiles' peek waits (`tile-peek`). */
-  homeCovered = $derived(this.drawers.length > 0 || this.celebrationOpen || this.scene === 'check');
+  /** The Celebration in the scene (the projector's; no screen on the phones, D315): its key plays the celebrate cue. */
+  celebration = $derived(celebrationOf(this.state));
+  /** The ribbon shows a result (red or green), not only «Comprovant». */
+  ribbonResult = $derived(this.ribbon !== null && this.ribbon.result !== 'pending');
+  /** Something covers the home (a drawer, the Check): the tiles' peek waits (`tile-peek`). */
+  homeCovered = $derived(this.drawers.length > 0 || this.scene === 'check');
   /** Offline: the normal screen stays usable, greyed under the strip. */
   offline = $derived(this.banner.banner === 'offline');
   /** The presenters' technical pause: the meditating nino in the drum's place. */
@@ -174,8 +178,6 @@ export class PlayerApp {
   private readonly sounds: Sounds;
   private readonly loadCatalog: () => Promise<Catalog>;
   private lastFeedback: FeedbackSnapshot | null = null;
-  /** The last Celebration that closed the drawers (D90), so each one does it once. */
-  private lastCelebration: string | null = null;
   private stops: (() => void)[] = [];
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -214,6 +216,7 @@ export class PlayerApp {
     if (this.state) {
       this.react();
       this.stepBanner();
+      this.stepRibbon();
       this.settle();
     }
     this.feed.setCards(this.data.cards.map((c) => c.id));
@@ -224,6 +227,7 @@ export class PlayerApp {
       this.localNow = Date.now();
       this.cloudNow = this.feed.now();
       this.stepBanner();
+      this.stepRibbon();
     }, PLAYER_CONFIG.tickMs);
     this.stops.push(() => clearInterval(tick));
     void this.fetchCatalog(0);
@@ -237,6 +241,7 @@ export class PlayerApp {
           this.localNow = Date.now();
           this.cloudNow = this.feed.now();
           this.stepBanner();
+          this.stepRibbon();
         }
       };
       const onFirstTap = () => this.sounds.unlock();
@@ -375,10 +380,6 @@ export class PlayerApp {
     this.showToast(S.wiped);
   }
 
-  dismissCelebration(): void {
-    if (this.celebration) this.saveData(dismiss(this.data, this.celebration.key), false);
-  }
-
   dismissLegacy(): void {
     this.legacy = null;
   }
@@ -412,17 +413,15 @@ export class PlayerApp {
       }
       if (first) this.settle();
       this.react();
-      this.celebrationClosesDrawers();
     }
     this.stepBanner();
+    this.stepRibbon();
   }
 
-  /** A new Celebration closes Premis, Horari and Ajustos (D90; logic/drawers.ts drawersOnCelebration). */
-  private celebrationClosesDrawers(): void {
-    const c = this.celebration;
-    if (!this.celebrationOpen || !c || c.key === this.lastCelebration) return;
-    this.lastCelebration = c.key;
-    this.drawers = drawersOnCelebration(this.drawers, this.padTyping);
+  /** The Check's ribbon follows the feed and the clock (logic/ribbon.ts; assigned only when it changes). */
+  private stepRibbon(): void {
+    const next = nextRibbon(this.ribbon, this.state, this.cloudNow);
+    if (next !== this.ribbon) this.ribbon = next;
   }
 
   /** Edition, Game and Heat bookkeeping for a new public state. */

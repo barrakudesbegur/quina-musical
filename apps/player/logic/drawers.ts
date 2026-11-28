@@ -49,10 +49,3 @@ export const popDrawer = (stack: readonly Drawer[]): Drawer[] => stack.slice(0, 
 /** How many drawers lie over the one at `index` (0: it's the top one). */
 export const depthOf = (stack: readonly Drawer[], index: number): number => stack.length - 1 - index;
 
-/**
- * A Celebration starts (the user, D90): Premis, Horari and Ajustos close, with whatever is stacked on them, so the
- * phone shows it. The add-card pad stays open while a number is typed in it, and the drawers under it with it.
- */
-export function drawersOnCelebration(stack: readonly Drawer[], padTyping: boolean): Drawer[] {
-  return padTyping && stack.some((d) => d.kind === 'pad') ? [...stack] : [];
-}

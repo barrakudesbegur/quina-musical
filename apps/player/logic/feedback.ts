@@ -18,7 +18,7 @@ export interface FeedbackSnapshot {
   marks: readonly string[];
   /** The near-win cue's songs ("cardId:songId", logic/remaining.ts nearKeys): never drawn. */
   near: readonly string[];
-  /** The Celebration on screen, or null. */
+  /** The Celebration in the scene (its prize's key: logic/view.ts celebrationOf), or null. */
   celebration: string | null;
   /** The current round is the Desgraciat one. */
   desgraciat: boolean;

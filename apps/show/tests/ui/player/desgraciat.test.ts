@@ -1,6 +1,6 @@
 // The Desgraciat round on phones: each card's state from the round's kind, its card type and the landings; the
 // falls only at their landing; the sounds (one bloop per landing, none for a ✗ on a seated card); the phone
-// budget; the names, the single prize and the 'standing' Celebration, with no winning card numbers.
+// budget; the names, the single prize and the Check's ribbon at its end («Tenim desgraciat!»).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PROTOCOL_VERSION, type ShowState } from '@quina/protocol';
@@ -14,7 +14,8 @@ import { emptyPublicState, type PublicRound, type PublicState } from '../../../.
 import { FALL_ELEMENTS, budgetMarks, fallStagger, fallenKeys, fellAtLatest, isDesgraciat, standUpPlace, standingIds, standOf } from '../../../../player/logic/desgraciat.ts';
 import { feedbackFor, type FeedbackSnapshot } from '../../../../player/logic/feedback.ts';
 import { addCard, emptyData } from '../../../../player/logic/storage.ts';
-import { cardViews, celebrationOf, markKeys, prizeRounds, roundKindOf, roundNameOf } from '../../../../player/logic/view.ts';
+import { cardViews, markKeys, prizeRounds, roundKindOf, roundNameOf } from '../../../../player/logic/view.ts';
+import { nextRibbon } from '../../../../player/logic/ribbon.ts';
 import { S } from '../../../../player/strings.ts';
 
 const catalog = parseCards([
@@ -176,17 +177,13 @@ test('Premis: the Desgraciat round has one bundle, the last card standing\'s, an
   assert.equal(S.prize.standing, "Premi de l'últim dempeus");
 });
 
-test("the Celebration for the last card standing: «Quina potra!» on the winner's phone only (D190), never a number", () => {
+test("the Desgraciat's end: every phone's ribbon reads «Tenim desgraciat!» with the card's number, the winner's too (D316)", () => {
   const winners = [{ round: 3, kind: 'standing' as const, cardIds: [4242] }];
-  const others = celebrationOf(state({ scene: 'celebration', winners }), [123, 57]);
-  assert.deepEqual(others, { key: 'celebration:3:standing', kind: 'standing', round: 3, ownCardIds: [] });
-  assert.ok(!JSON.stringify(others).includes('4242'));
-  const mine = celebrationOf(state({ scene: 'celebration', winners: [{ round: 3, kind: 'standing', cardIds: [57] }] }), [123, 57]);
-  assert.deepEqual(mine?.ownCardIds, [57]);
-  assert.equal(S.shout.standing, null, "no word shouted on the other phones (U6)");
-  // The component titles it `own ? yourWin : shout`: the winner's own phone says what the projector says (D186, D190).
-  assert.equal(S.yourWin.standing, 'Quina potra!', "the winner's own phone");
-  assert.equal(S.yourWin.standing, CA.potra);
+  const ribbon = nextRibbon(null, state({ scene: 'celebration', winners }), 0);
+  assert.deepEqual(ribbon && [ribbon.result, ribbon.kind, ribbon.cardId], ['valid', 'standing', 4242]);
+  assert.equal(S.checkValid.standing, 'Tenim desgraciat!');
+  assert.ok(!JSON.stringify(CA).toLowerCase().includes('potra'), 'no «Quina potra!» in the shared strings (D331)');
+  assert.ok(!JSON.stringify(S).toLowerCase().includes('potra'), "nor in the phone's");
 });
 
 test('the round is "Quina del Desgraciat" wherever it is named; its kind comes from the intro, the rounds or the plan', () => {

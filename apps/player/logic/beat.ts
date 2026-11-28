@@ -107,9 +107,9 @@ export function bobStyle(timing: BobTiming): { period: string; delay: string } {
   return { period: `${timing.periodMs}ms`, delay: `${timing.delayMs}ms` };
 }
 
-/** What lets the marks bob: a song heard (its beat), in `play`, with no Check, Celebration or Pausa, the phone not
+/** What lets the marks bob: a song heard (its beat), in `play` (so never in a Check or a Celebration), with no Pausa, the phone not
  *  offline and the laptop's link up (when it drops, the cloud keeps its last beat, which may no longer be what plays).
  *  Reduced motion is the CSS's (player.css). */
-export function bobOn(input: { scene: string; paused: boolean; offline: boolean; linkOnline: boolean; celebrationOpen: boolean; timing: BobTiming | null }): boolean {
-  return input.timing !== null && input.scene === 'play' && !input.paused && !input.offline && input.linkOnline && !input.celebrationOpen;
+export function bobOn(input: { scene: string; paused: boolean; offline: boolean; linkOnline: boolean; timing: BobTiming | null }): boolean {
+  return input.timing !== null && input.scene === 'play' && !input.paused && !input.offline && input.linkOnline;
 }

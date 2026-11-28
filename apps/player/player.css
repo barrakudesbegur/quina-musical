@@ -17,8 +17,6 @@
   /* `mark-bob`: a side of the swing eases out (two-thirds of the way in its first quarter), so the snap is on the beat */
   --bob-angle: 8deg;
   --ease-bob: cubic-bezier(0.25, 1, 0.5, 1);
-  --dur-check-dots: 1.2s;
-  --dur-confetti: 6000ms;
   --dur-overlay: 300ms;
   /* `your-song` (D74): the flash, then the gold, the spotlights and the particles come in; they leave at the next Spin
      (their out times are the component's: gold 900 ms, spotlights 760 ms, particles 520 ms) */
@@ -54,9 +52,6 @@
   --dur-shuffle-jiggle: 400ms;
   --dur-pause-breath: 4s; /* the meditating nino breathes, scale 1 → 1.04 */
   --dur-offline-grey: 400ms; /* the screen greys, and the colour comes back */
-  --dur-celebrate-title: 400ms; /* "Línia!" slams in */
-  --dur-celebrate-prize: 300ms; /* the prize (and the player's own card) rise… */
-  --delay-celebrate-prize: 200ms; /* …this long after the title */
   /* the Desgraciat round: `stand-up` as it starts, `card-fall` when a card's song lands (ANIMATIONS.md) */
   --dur-stand-up: 300ms; /* the DEMPEUS badge pops in, the green glow fades in */
   --dur-stamp: 300ms; /* a ✗ stamps on its cell */
@@ -90,8 +85,6 @@
   --player-text-title: 2.125rem; /* a tab's heading */
   --player-text-hero: 2.75rem; /* the song now playing, the welcome */
   --player-text-round: 4.5rem; /* "Quina 4" as it starts */
-  --player-text-shout: 7rem; /* LÍNIA! QUINA! */
-  --player-text-shout-long: 5.25rem; /* DEMPEUS!, two letters longer */
   --player-weight-body: 800;
 
   /* the Heat garland */
@@ -122,9 +115,6 @@
   --player-sticker-interval: url('../../packages/ui/assets/ninos/nino-sardana.svg');
   --player-sticker-after: url('../../packages/ui/assets/ninos/nino-fent-una-torre.svg');
   --player-sticker-pause: url('../../packages/ui/assets/ninos/nino-meditant.svg');
-  --player-sticker-valid: url('../../packages/ui/assets/ninos/nino-xocantla.svg');
-  --player-sticker-line: url('../../packages/ui/assets/ninos/nino-astronauta.svg');
-  --player-sticker-bingo: url('../../packages/ui/assets/ninos/nino-angel.svg');
   --player-sticker-legacy: url('../../packages/ui/assets/ninos/nino-confeti.svg');
   --player-sticker-seated: url('../../packages/ui/assets/ninos/nino-sentat.svg'); /* on a card that sat down */
   --player-sticker-stand-up: url('../../packages/ui/assets/ninos/nino-mans-adalt.svg'); /* everyone stand up */
@@ -202,7 +192,6 @@
 .now__when,
 .now__next,
 .check-strip__text,
-.check-strip__result,
 .now__summary-title,
 /* (the Pause's title is the generic Notice's scene title, notice.css) */
 .menu__card-name {
@@ -218,7 +207,6 @@
 .app-header__title,
 .player-card__name,
 .check-strip__text,
-.check-strip__result,
 .now__summary-title,
 .now__when,
 .menu__card-name {
@@ -258,8 +246,7 @@
 
 /* A sticker: a ninos figure on a pseudo-element, decoration only. */
 .now[data-scene]::before,
-.legacy-notice::before,
-.check-strip[data-state='valid']::before {
+.legacy-notice::before {
   background: center / contain no-repeat;
   filter: var(--player-sticker-shadow);
   pointer-events: none;
@@ -612,23 +599,21 @@
   color: var(--color-red-edge);
 }
 
-/* The Check (ANIMATIONS.md `check`; slim since 28 Nov evening, the user's canvas comment: it was too big): a one-line
-   ribbon with small notched tails, under the drum (home.css places it). «Comprovant el cartró #57…», the kind as a gold
-   chip, three stepping dots; then green («#57 LÍNIA Cartró correcte!», the small nino at its left) or slate («… Aquest
-   cartró no té premi»). It wraps to two lines only where one doesn't fit. */
+/* The Check's ribbon (ANIMATIONS.md `check`; D315, D316, D334, D340): one generic ribbon under the drum, plain words on
+   the left and the card's number on the right, in Londrina at its regular weight, spaced out with a thin ink line.
+   Orange while the card is checked, red for a failed Check, green for a prize. Its face spans the column, so it lines
+   up with the boxes above and below it (the now-playing card, the switch); its notched tails, today's shape and notch,
+   hang outside that line across the column's side padding and end exactly at the screen's edge, nothing cut (D340;
+   their length comes from `--player-gutter`, .player__main's side padding, so the two can't drift). */
 .check-strip {
   position: relative;
   box-sizing: border-box;
   min-height: 2.5rem;
-  /* the tails' room at the sides; the room under them, so nothing under the ribbon touches them */
-  margin: var(--space-2) 0.875rem;
-  padding: 0.3125rem 0.625rem 0.4375rem;
+  /* the room under the tails, so nothing under the ribbon touches them */
+  margin: var(--space-2) 0;
+  padding: 0.3125rem 0.75rem 0.4375rem;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.125rem var(--space-2);
-  text-align: center;
   background: var(--player-ribbon);
   color: var(--color-text);
   border: var(--line-width) solid var(--color-line);
@@ -640,94 +625,53 @@
 }
 
 .check-strip[data-state='valid'] {
-  --player-ribbon: var(--color-ok);
+  --player-ribbon: var(--color-green);
   --player-ribbon-edge: var(--color-green-edge);
-  padding-inline-start: 2.5rem;
 }
 
 .check-strip[data-state='invalid'] {
-  --player-ribbon: var(--color-fail);
-  --player-ribbon-edge: var(--color-fail-edge);
+  --player-ribbon: var(--color-red);
+  --player-ribbon-edge: var(--color-red-edge);
 }
 
-/* The notched tails, behind the ribbon. */
+/* The notched tails, behind the ribbon: each reaches across the column's side padding to the screen's edge. Placed
+   from the ribbon's padding box, so its own border (`--line-width`) is added to the padding. */
 .check-strip::after {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 0.5rem -0.875rem -0.375rem;
+  inset: 0.5rem calc(-1 * (var(--player-gutter) + var(--line-width))) -0.375rem;
   background: var(--player-ribbon-edge);
   border: var(--line-width) solid var(--color-line);
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 50%, 100% 100%, 0 100%, 0.5rem 50%);
 }
 
-.check-strip[data-state='valid']::before {
-  content: '';
-  position: absolute;
-  left: -0.5rem;
-  bottom: -0.25rem;
-  width: 2.75rem;
-  aspect-ratio: 1;
-  background-image: var(--player-sticker-valid);
-  transform: rotate(-6deg);
+.check-strip__line {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
-.check-strip__text,
-.check-strip__result {
+.check-strip__text {
   font-size: 1rem;
+  font-weight: 400; /* Londrina Solid Regular (fonts.css), D334: lighter than the titles */
   line-height: 1.1;
+  letter-spacing: 0.1em;
+  -webkit-text-stroke-width: 2px;
+  text-shadow: 0 2px 0 var(--color-line);
   color: var(--color-text);
+}
+
+/* The words may wrap on a narrow phone; the number never does. */
+.check-strip__words {
   text-wrap: balance;
 }
 
-/* The result follows the kind in the same line of words (an inline box, so it can rise in on the cue). */
-.check-strip__result {
-  display: inline-block;
-  margin-inline-start: var(--space-2);
-}
-
-.check-strip__tail {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-inline-start: var(--space-1);
-  vertical-align: 0.1em;
-  white-space: nowrap;
-}
-
-.check-strip__kind {
-  display: inline-block;
-  padding: 0 0.375rem 0.0625rem;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-strong);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-  background: var(--color-accent);
-  color: var(--color-text-on-paper);
-  border: var(--line-width) solid var(--color-line);
-  border-radius: var(--radius-pill);
-  box-shadow: 0 2px 0 var(--color-shadow);
-}
-
-.check-strip__dots {
-  display: inline-flex;
-  gap: 0.25rem;
-}
-
-.check-strip__dots span {
-  box-sizing: border-box;
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: var(--radius-pill);
-  background: var(--color-paper);
-  border: var(--line-width) solid var(--color-line);
-}
-
-.check-strip[data-state='invalid'] .check-strip__result {
-  color: var(--color-text-on-fail);
+.check-strip__num {
+  flex: none;
 }
 
 /* ---- the column (D212): the garland, header, strips and home stay phone-wide; the sky fills the rest ----------- */
@@ -3096,123 +3040,6 @@
   height: 1.25em;
 }
 
-/* ---- overlays ------------------------------------------------------------------------------------------ */
-.celebration {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-overlay);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  /* The sky runs under the status bar and the gesture bar; the words and the card keep clear of them (28 Nov). */
-  padding: calc(var(--space-5) + env(safe-area-inset-top, 0px)) var(--player-gutter) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
-  background-color: var(--color-bg);
-  background-image: var(--sky-stars);
-  background-size: var(--sky-stars-size);
-  background-position: var(--sky-stars-position);
-  text-align: center;
-}
-
-.celebration__panel {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: var(--space-4);
-  justify-items: center;
-  width: 100%;
-  max-width: 28rem;
-}
-
-/* The Celebration: gold rays, "LÍNIA!" tilted, the prize, and two ninos; never a winning card number. The
-   player's own card glows in its own colour under "La teva línia!". */
-.celebration::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 22%;
-  width: 56rem;
-  aspect-ratio: 1;
-  margin: -28rem 0 0 -28rem;
-  border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgb(255 197 49 / 0.26) 0deg 8deg, transparent 8deg 16deg);
-  mask-image: radial-gradient(circle, #000 18%, transparent 62%);
-}
-
-.celebration::after {
-  content: '';
-  position: absolute;
-  inset: auto var(--space-2) var(--space-2);
-  height: 11rem;
-  background:
-    var(--player-sticker-line) left bottom / auto 100% no-repeat,
-    var(--player-sticker-bingo) right bottom / auto 86% no-repeat;
-  filter: var(--player-sticker-shadow);
-  pointer-events: none;
-}
-
-.celebration .confetti {
-  z-index: 2;
-}
-
-.celebration__panel {
-  align-self: start;
-  padding-top: var(--space-5);
-}
-
-.celebration__shout {
-  font-size: var(--player-text-shout);
-  line-height: 0.95;
-  color: var(--color-accent);
-  -webkit-text-stroke-width: 11px;
-  text-shadow: 0 8px 0 var(--color-line);
-  transform: rotate(-3deg);
-}
-
-/* The prize: the design system's PrizeCard (packages/ui/recipes), across the panel. */
-.celebration__prize {
-  width: 100%;
-}
-
-.celebration__close {
-  width: 100%;
-  max-width: 14rem;
-}
-
-/* Your own line: a smaller shout over two lines, and the card, ringed and glowing in its own colour. */
-.celebration[data-state='own'] {
-  overflow-y: auto;
-}
-
-.celebration[data-state='own'] .celebration__shout {
-  font-size: 3.75rem;
-  -webkit-text-stroke-width: 8px;
-}
-
-/* The card is the picture here: no ninos jumping around it. */
-.celebration[data-state='own']::after {
-  content: none;
-}
-
-.celebration__card {
-  width: min(100%, 20rem);
-}
-
-.celebration[data-kind='standing'][data-state='other'] .celebration__shout {
-  font-size: var(--player-text-shout-long);
-}
-
-/* The player's own card is the last standing: green rays, the hands-up nino over the standing card. */
-.celebration[data-kind='standing'][data-state='own']::before {
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--player-stand-glow) 22%, transparent) 0deg 9deg, transparent 9deg 22deg);
-}
-
-.celebration__nino {
-  width: var(--player-sticker-md);
-  aspect-ratio: 592 / 834;
-  background: var(--player-sticker-stand-up) center / contain no-repeat;
-  filter: var(--player-sticker-shadow);
-}
-
 .player-card.is-glowing {
   box-shadow:
     0 0 0 var(--line-width-bold) var(--card-color),
@@ -3304,14 +3131,6 @@
   }
 }
 
-/* "Línia!" slams in: scale 1.6 → 1 at −3°, ending at its resting tilt (ANIMATIONS.md `celebrate`). */
-@keyframes player-shout {
-  from {
-    opacity: 0;
-    transform: rotate(-3deg) scale(1.6);
-  }
-}
-
 /* The meditating nino breathes. */
 @keyframes player-breathe {
   50% {
@@ -3322,16 +3141,6 @@
 @keyframes player-tick {
   from {
     transform: scale(1.08);
-  }
-}
-
-@keyframes player-dot-step {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  33% {
-    opacity: 1;
   }
 }
 
@@ -3488,35 +3297,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) .check-strip[data-anim='check'] .check-strip__result {
+  :where(.player[data-motion='full']) .check-strip[data-anim='check'] .check-strip__words {
     animation: player-rise-in var(--dur-base) var(--ease-out) both;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) .check-strip__dots span {
-    animation: player-dot-step var(--dur-check-dots) steps(1) infinite;
-  }
-}
-
-.check-strip__dots span:nth-child(2) {
-  animation-delay: calc(var(--dur-check-dots) / 3);
-}
-
-.check-strip__dots span:nth-child(3) {
-  animation-delay: calc(var(--dur-check-dots) * 2 / 3);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) .celebration[data-anim='celebrate'] .celebration__shout {
-    animation: player-shout var(--dur-celebrate-title) var(--ease-bounce) both;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) .celebration[data-anim='celebrate'] .celebration__card,
-  :where(.player[data-motion='full']) .celebration[data-anim='celebrate'] .celebration__prize {
-    animation: player-rise-in var(--dur-celebrate-prize) var(--ease-out) var(--delay-celebrate-prize) both;
   }
 }
 
@@ -3586,12 +3368,6 @@
   :where(.player[data-motion='full']) .heat[data-pattern='win'] .heat__lamp {
     animation: player-garland-win var(--period) ease-out calc(var(--period) * (var(--i) / var(--n) - 1)) infinite;
   }
-}
-
-/* Hidden under the Celebration's screen: nothing to see, so nothing runs. After the patterns, whose `animation`
-   shorthand would set it running again. */
-.heat[data-covered='true'] :is(.heat__group, .heat__lamp, .heat__flame) {
-  animation-play-state: paused;
 }
 
 @keyframes player-garland-breathe {

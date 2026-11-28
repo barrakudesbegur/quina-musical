@@ -8,7 +8,6 @@ import {
   PlayerStorage,
   addCard,
   cardLabel,
-  dismiss,
   emptyData,
   nextColor,
   noteEdition,
@@ -157,14 +156,12 @@ test('stored cards are cleaned: bad ids and duplicates dropped, a missing colour
   assert.equal(data.sounds, false);
 });
 
-test('a new gameId resets only the round view; a new edition wipes everything', () => {
-  let data = dismiss(add(emptyData('26'), 5), 'celebration:3:line');
-  data = noteGame(data, 'game-a');
-  assert.deepEqual(data.dismissed, []);
-  data = dismiss(data, 'celebration:1:line');
+test('a new gameId is noted and keeps the cards; a new edition wipes everything', () => {
+  const data = noteGame(add(emptyData('26'), 5), 'game-a');
+  assert.equal(data.gameId, 'game-a');
   assert.equal(noteGame(data, 'game-a'), data, 'same Game: unchanged');
   const next = noteGame(data, 'game-b');
-  assert.deepEqual(next.dismissed, []);
+  assert.equal(next.gameId, 'game-b');
   assert.deepEqual(next.cards, data.cards, 'cards survive a new Game');
   assert.equal(noteGame(data, null), data);
   const wiped = noteEdition(data, '27');

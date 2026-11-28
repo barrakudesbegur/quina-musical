@@ -97,14 +97,13 @@ test('the timing on screen stays through a millisecond of wobble, changes past t
 
 test('the marks bob only while a song is heard in play: never a Check, a Celebration, the Pausa, offline or with the link lost', () => {
   const timing = { periodMs: 1000, delayMs: 0, ahead: false };
-  const on = { scene: 'play', paused: false, offline: false, linkOnline: true, celebrationOpen: false, timing };
+  const on = { scene: 'play', paused: false, offline: false, linkOnline: true, timing };
   assert.equal(bobOn(on), true);
   assert.equal(bobOn({ ...on, timing: null }), false, 'no beat');
   for (const scene of ['check', 'celebration', 'interval', 'roundStart', 'before', 'after']) assert.equal(bobOn({ ...on, scene }), false, scene);
   assert.equal(bobOn({ ...on, paused: true }), false);
   assert.equal(bobOn({ ...on, offline: true }), false);
   assert.equal(bobOn({ ...on, linkOnline: false }), false, "the laptop's link lost: the cloud's last beat may be stale");
-  assert.equal(bobOn({ ...on, celebrationOpen: true }), false);
 });
 
 function mod(a: number, n: number): number {

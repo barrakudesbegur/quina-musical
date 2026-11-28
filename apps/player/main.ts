@@ -135,7 +135,7 @@ async function main(): Promise<void> {
   // The installable app (D222): its worker, and a reload into each new version at a quiet moment. Built pages only,
   // never a demo (device/updates.ts also skips the laptop's /player/ pages).
   if (import.meta.env.PROD && choice.kind !== 'demo') {
-    void watchUpdates({ moment: () => ({ drawers: app.drawers.length, padTyping: app.padTyping, bigMoment: app.celebrationOpen || app.yourSong !== null }) });
+    void watchUpdates({ moment: () => ({ drawers: app.drawers.length, padTyping: app.padTyping, bigMoment: app.ribbonResult || app.yourSong !== null }) });
   }
 }
 

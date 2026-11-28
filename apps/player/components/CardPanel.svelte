@@ -1,8 +1,7 @@
 <script lang="ts">
   // One of the player's cards: its icon (the card's identity), its name, its number ("#123") and the grid, drawn by the
   // design system's PlayerCard. Cards are named by icon and name, never only by number. Naming and removing them is
-  // in the menu. `glow` rings it in its own colour (the player's own confirmed win). While songs are counted, the
-  // header's pill says how many the card still needs (#72; a rosette at 0).
+  // in the menu. While songs are counted, the header's pill says how many the card still needs (#72; a rosette at 0).
   // In the Desgraciat round (ANIMATIONS.md › The Desgraciat round › Player app) a playing card stands, with a green
   // DEMPEUS badge and a static green outline and glow, or sits: the ASSEGUT badge, a grey veil (an overlay's
   // opacity, never a filter), a slight drop and tilt, and the sitting nino on its header beside the badge (never
@@ -22,7 +21,6 @@
     catalogFailed,
     fresh,
     stagger,
-    glow = false,
     fall = null,
     standUp = null,
     playing = null,
@@ -32,7 +30,6 @@
     catalogFailed: boolean;
     fresh: ReadonlySet<string>;
     stagger: number;
-    glow?: boolean;
     /** Falling right now: its place among the cards falling on this landing. */
     fall?: number | null;
     /** Standing up right now (the round just started): its place among the playing cards. */
@@ -54,7 +51,7 @@
   identity={view.saved.color}
   name={view.saved.name}
   number={S.cardNumber(view.saved.id)}
-  glow={glow ? 'gold' : standing || falling ? 'green' : null}
+  glow={standing || falling ? 'green' : null}
   sunk={seated}
   showRemaining={view.remaining !== null}
   remaining={view.remaining}

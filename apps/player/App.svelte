@@ -1,6 +1,6 @@
 <script lang="ts">
   // The player app's shell (D73, D87): one home screen (the garland, the header, the status strips, the drum and
-  // Historial | Cartrons), the two corner buttons (Premis, Horari), the Celebration, and the drawers stacked over it
+  // Historial | Cartrons), the two corner buttons (Premis, Horari) and the drawers stacked over it
   // all (logic/drawers.ts). All state lives in PlayerApp; this only lays it out.
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
@@ -10,7 +10,6 @@
   import { homeUi } from './logic/home-ui.svelte.ts';
   import AppHeader from './components/AppHeader.svelte';
   import AraHome from './components/AraHome.svelte';
-  import Celebration from './components/Celebration.svelte';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import ConnectionStrip from './components/ConnectionStrip.svelte';
   import CornerButtons from './components/CornerButtons.svelte';
@@ -28,7 +27,7 @@
   import StatusStrip from './components/StatusStrip.svelte';
   import Toast from './components/Toast.svelte';
   import YourSong from './components/YourSong.svelte';
-  import { markedIdentities, prizeRounds } from './logic/view.ts';
+  import { markedIdentities } from './logic/view.ts';
   import { keepScreenOn } from './device/screen.ts';
   import { S } from './strings.ts';
 
@@ -36,7 +35,6 @@
   // The generic components' covers (D4): production serves a JPEG XL of each; the laptop's dev relay only the JPEGs.
   provideDs({ covers: { base: PLAYER_CONFIG.coverBase, jxl: PLAYER_CONFIG.coverJxl && !isLocalHost(location.hostname) } });
   const named = (id: number) => app.data.cards.find((c) => c.id === id) ?? null;
-  const celebrationRound = $derived(app.celebration ? (prizeRounds(app.plan, app.state).find((r) => r.number === app.celebration?.round) ?? null) : null);
   // The screen stays on only while a game is live (§8 Y4, logic/awake.ts); keepScreenOn asks again whenever the page
   // shows, and the browser drops the lock while it's hidden, so it never holds in the background.
   $effect(() => {
@@ -66,7 +64,7 @@
   {/if}
   <!-- Test hook: the latest landing, whatever drawer is open. -->
   <span hidden data-testid="now" data-song-id={app.latest?.songId ?? ''}></span>
-  <Heat value={app.heat} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} covered={app.celebrationOpen} />
+  <Heat value={app.heat} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} />
   <!-- The home scrolls in its own box under the garland, masked at the top and bottom so the content fades to
        see-through there (the night, the gold or the beams show behind, never a painted gradient: §8 Y1, Y2). -->
   <div class="player__scroll">
@@ -94,23 +92,7 @@
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
   {#if app.state}<HomeFloats {app} />{/if}
 
-  <!-- The corners leave during a Celebration (U175 item 16), and come back when it's closed. -->
-  {#if !app.celebrationOpen}
-    <CornerButtons onprizes={() => app.open({ kind: 'premis' })} onschedule={() => app.open({ kind: 'horari' })} />
-  {/if}
-
-  {#if app.celebrationOpen && app.celebration}
-    {#key app.celebration.key}
-      <Celebration
-        celebration={app.celebration}
-        round={celebrationRound}
-        views={app.views}
-        catalog={app.catalog}
-        reduced={app.reducedMotion}
-        onclose={() => app.dismissCelebration()}
-      />
-    {/key}
-  {/if}
+  <CornerButtons onprizes={() => app.open({ kind: 'premis' })} onschedule={() => app.open({ kind: 'horari' })} />
 
   <!-- Offline, the screen greys under the strip: a veil's opacity (never a filter on phones), and it takes no taps. -->
   <div class="offline-veil" data-anim="offline" aria-hidden="true"></div>

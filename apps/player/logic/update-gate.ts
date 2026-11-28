@@ -2,8 +2,8 @@
 // (apps/player/sw/player-sw.ts), but the page still runs the old code until it reloads, so it reloads by itself at
 // the first quiet moment, with no button to press ("I don't want issues of users having an old version", the user).
 // Never in the middle of something: no finger down, no drawer open, no number half typed on the pad, no text field
-// in use, not during a Celebration or the your-song moment, and only after a few quiet seconds. While the phone is
-// in the background (the screen off, another app) it reloads at once, unless a drawer or a typed number would be
+// in use, not while the Check's ribbon shows a result or during the your-song moment, and only after a few quiet
+// seconds. While the phone is in the background (the screen off, another app) it reloads at once, unless a drawer or a typed number would be
 // lost. Pure: apps/player/device/updates.ts feeds it what the page and the app are doing.
 
 export interface ReloadMoment {
@@ -17,7 +17,7 @@ export interface ReloadMoment {
   pressing: boolean;
   /** A text field has the focus (a card's name). */
   editing: boolean;
-  /** A Celebration or the your-song moment is on screen. */
+  /** The Check's ribbon shows a result (a reload would lose it), or the your-song moment is on screen. */
   bigMoment: boolean;
   /** Since the last touch, key, typing or scroll. */
   sinceInputMs: number;
