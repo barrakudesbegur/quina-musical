@@ -10,6 +10,7 @@ import {
   chartView,
   countedSongs,
   fewestMissing,
+  futureBeforeShuffle,
   futureView,
   missingBars,
   missingCounts,
@@ -194,4 +195,12 @@ test("the Futur from the console's own forecast (the engine's order, no engine f
   assert.deepEqual(futureView(input({ forecast: { line: win('line', 0), bingo: null } })).line, { state: 'now' });
   assert.deepEqual(futureView(input({ forecast: { line: win('line', 0), bingo: null } })).bingo, { state: 'never' });
   assert.deepEqual(futureView(input({ lineConfirmed: true, forecast: { line: null, bingo: null } })).line, { state: 'done' });
+});
+
+test('the Futur before the Shuffle: no Queue at the doors or while a round is introduced; one from the Shuffle on', () => {
+  const intro = { round: 2, kind: 'normal' as const, sinceMs: 0 };
+  assert.equal(futureBeforeShuffle({ scene: 'before', intro: null }), true);
+  assert.equal(futureBeforeShuffle({ scene: 'roundStart', intro }), true);
+  // Shuffled (the intro gone, the Shuffle on screen), in play, a Check, a Celebration, a break: the Queue exists.
+  for (const scene of ['roundStart', 'play', 'check', 'celebration', 'interval', 'after'] as const) assert.equal(futureBeforeShuffle({ scene, intro: null }), false, scene);
 });

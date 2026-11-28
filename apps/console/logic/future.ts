@@ -15,6 +15,7 @@ import { cardsForRound, type PlayerCard } from '../../../packages/rules/marks.ts
 import { cardFace, type CatalogCard } from '../../../packages/ui/data/catalog.ts';
 import { possibleWinnersOf, possibleWinnersView, type CardsInPlay, type PossibleWinnersView } from './possible-winners.ts';
 import type { WinForecast } from './upcoming.ts';
+import type { FlowFields } from '../../../packages/ui/flow.ts';
 
 // ---- the round's counted songs -------------------------------------------------------------------------
 /** The songs seen at each Queue index this round. The Queue never changes after the Shuffle, so an index
@@ -172,6 +173,15 @@ export function chartView({ engine, printed, inPlay, cardType, side, counted, li
 }
 
 // ---- Futur: the songs to the first wins ------------------------------------------------------------------------
+/**
+ * The Queue is drawn at the round's public Shuffle (whats-left 1.1): before the night and while a round is introduced there is
+ * none yet, so the Futur has nothing to tell (the engine's `future` is still empty or the last round's, which reads
+ * as "none in this round"). Once the Shuffle runs (`flow.shuffle`, then play) the Queue exists.
+ */
+export function futureBeforeShuffle(flow: Pick<FlowFields, 'scene' | 'intro'>): boolean {
+  return flow.scene === 'before' || (flow.scene === 'roundStart' && flow.intro !== null);
+}
+
 /**
  * How far the first possible Line or Quina is: a card already has it (`now`), the Line was confirmed this
  * round (`done`), or not known exactly (`unknown`, with a lower bound when the console can count one).

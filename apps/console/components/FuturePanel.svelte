@@ -8,6 +8,8 @@
   - on the right, the songs to come in order (the engine's `upcoming`, asked for by HelperTabs), each with how far
     ahead it is (+N) and, on its tag, how many songs are left until the next win, or the win it brings («Línia ·
     #112 #204»). The list keeps its place across tab switches.
+  Before the round's Shuffle (at the doors, and while a round is introduced) there is no Queue yet: a plain note says
+  the tab fills after the Barreja (logic/future.ts futureBeforeShuffle), with nothing to reveal.
   In the Desgraciat round the left side is the countdown to one card standing (`lastStandingAt`) and the standing
   count's curve, with no possible winners (Dempeus says who is left); the list counts down to the last one standing.
 -->
@@ -18,7 +20,7 @@
   import { songTitle } from '../../../packages/ui/data/catalog.ts';
   import { getConsole } from '../context.ts';
   import { keepScroll } from '../keep-scroll.ts';
-  import { futureView, type SongsAhead } from '../logic/future.ts';
+  import { futureBeforeShuffle, futureView, type SongsAhead } from '../logic/future.ts';
   import { standingFuture } from '../logic/standing.ts';
   import { forecastTargets, upcomingRows, type Target, type UpcomingTag } from '../logic/upcoming.ts';
   import { S } from '../strings.ts';
@@ -43,6 +45,7 @@
         })
       : null,
   );
+  const beforeShuffle = $derived(futureBeforeShuffle(model.show.flow));
   const desgraciat = $derived(snap?.round.kind === 'desgraciat');
   const standing = $derived(snap && desgraciat ? standingFuture(snap.future, snap.queue.position, snap.standing) : null);
   const tallest = $derived(standing ? Math.max(1, ...standing.curve.map((c) => c.standing)) : 1);
@@ -71,8 +74,12 @@
 </script>
 
 {#if view}
-  <div class="future" data-state={model.futureRevealed ? 'revealed' : 'hidden'} data-private="true">
-    {#if !model.futureRevealed}
+  <div class="future" data-state={beforeShuffle ? 'before-shuffle' : model.futureRevealed ? 'revealed' : 'hidden'} data-private="true">
+    {#if beforeShuffle}
+      <div class="future__hidden">
+        <p class="future__hidden-note" data-testid="future-before-shuffle">{S.future.beforeShuffle}</p>
+      </div>
+    {:else if !model.futureRevealed}
       <div class="future__hidden">
         <p class="future__hidden-note">{S.future.hiddenNote}</p>
         <MiniButton {...MINI.futureShow} class="future__show" aria-controls="{uid}-body" onclick={() => model.revealFuture(true)} />

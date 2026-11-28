@@ -195,6 +195,8 @@ export const S = {
   /** The Futur tab (D170): hidden until «Mirar el futur»; then the first wins and the songs to come. */
   future: {
     hiddenNote: 'Qui pot guanyar i les cançons que vindran, en ordre. Amagat perquè també us agafi per sorpresa.',
+    /** Before the round's Shuffle: no Queue yet (logic/future.ts futureBeforeShuffle). */
+    beforeShuffle: "S'omple després de la Barreja, quan les cançons ja tenen ordre.",
     show: 'Mirar el futur',
     /** The switch on the Futur tab (D-g): on while the future shows. */
     visible: 'Visible',
