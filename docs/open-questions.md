@@ -15,6 +15,11 @@ No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 
 
 **The user picked (b) on 28 Nov:** "i will do it now, keep a question open on what is the conclusion". Open until the user says which, if any, to swap.
 
+### U247 · The console after «Acabar la nit»
+After the night ends, the console's header still names the last round («Quina Especial») with its Final Phase and a drift chip, and Estat still shows that round's «per a línia» histogram: exactly what the agreed board Consola-Llancament-Tempesta draws in its end frame ⑦, which looks copied from the frames before it.
+- (a) Keep it as the board draws it.
+- (b) Nothing round-specific after the end: «Quina Musical», an empty meter as at the doors, no drift chip, no histogram (the orchestrator's recommendation: the night is over, and «Quina Especial · per a línia» after its Quina was won reads as wrong).
+
 ### U246 · Ending the night after the last round
 Since 1db48b1b the night's rounds are the plan's: after the last round's Quina (the Especial) there's no Interval, and its Celebration plays on until the presenters end the night. Today the console says «Era l'última quina: acabeu la nit des del menú.» and «Acabar la nit» is only in ☰, like «Començar la nit» was (whats-left 1.3: the user couldn't find it).
 - (a) Keep «Acabar la nit» in the menu only, with the note.
