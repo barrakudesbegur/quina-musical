@@ -61,6 +61,7 @@ _From event.md › Atmosphere and style, One round; the mixer decisions › Chan
 - The user hasn't heard the latest sound yet (pending U13).
 
 ## Phase, Heat and the Final Lap
+- **Without cards in play** for the round (none entered, or only another card type's), there's no guess: the Phase stays early and the Heat is null until the cards are entered; the presenters' override still applies (D335).
 
 _From event.md › One round, Atmosphere and style, Fairness and trust; the mixer decisions › Phase and Heat._
 

@@ -2104,14 +2104,17 @@ By: the user (to quina-musical-e0). Source: its report of 28 Nov. Confirms: D321
 
 ### D330 · The Line's Celebration as drawn, its light's source moving with «LÍNIA!» · 2026-11-28 · Active
 On the side-by-side page (https://claude.ai/code/artifact/392d0bf3-eee6-42d7-b647-4b66b9840fe8), pair 1: "D302 okay, but you also have to move the light effect source aling with the linia text". The proposal is approved (the title and its plate in the middle, the agreed drum behind on its victory lap, dimmed), and the rays' origin moves down with «LÍNIA!».
+Built 28 Nov (b2b5189f): the drum behind is the live one until whats-left 3.2 builds D294's.
 By: the user. Source: the user's message of 28 Nov. Amends: D302. Lives in: requirements/screens.md › Projector.
 
 ### D331 · No «QUINA POTRA!» anywhere: the Desgraciat's end is a Quina's Celebration · 2026-11-28 · Active
 Pair 2 (the user labelled it "d301"; the content is pair 2's): "i dont like "quina potra", i would remove it from everywhere. here just pus QUINA!, like the normal quina celebration, but only the quina name label changes". The Desgraciat's end on the projector is the Quina's Celebration, «QUINA!», with its plate reading the round's name («QUINA DEL DESGRACIAT»); «QUINA POTRA!» goes from every screen, string and document. The phones' «Tenim desgraciat!» (D316) stays.
+Built 28 Nov on the projector (b2b5189f); the winner's phone still says «Quina potra!» until D334's ribbon replaces its Celebration screen.
 By: the user. Source: the user's message of 28 Nov. Supersedes: D186, D310. Lives in: requirements/screens.md › Projector; game-rules.md › The Desgraciat.
 
 ### D332 · The failed Check's squashed nino as drawn · 2026-11-28 · Active
 Pair 3: "d303 ok". The squashed nino with the dizzy drawing over its head, at 90 % of option (b)'s size, as on the page.
+Built 28 Nov (b2b5189f).
 By: the user. Source: the user's message of 28 Nov. Lives in: requirements/screens.md › Projector.
 
 ### D333 · The Break's board needs another round · 2026-11-28 · Active; the next drawing for the user
@@ -2129,6 +2132,7 @@ By: the user. Source: the user's message of 28 Nov. Amends: D315, D316. Lives in
 
 ### D335 · Without cards in play the Phase stays early; the console's warning opens the sold cards · 2026-11-28 · Active
 Answers U244 with (a), and pair 6: "U244 ok and clicking should open the dialog and scroll and highlight the section, put also a fix button (or link button, whatever looks best) on the banner [...] despite having a button inside, the whole banner is the button, the button inside is internally decoration". Without cards in play the engine makes no guess: the Phase stays early and the Heat meter shows «Sense cartrons en joc», switched off. The console's red banner «Cap cartró en joc per a aquesta quina» is one button as a whole: a tap opens the menu, scrolls to «Cartrons venuts» and highlights it; a fix button drawn inside it is decoration. (The user noted the fonts didn't load on the proposal's image; the build must show the real fonts.)
+Built 28 Nov (8aae4b5b, 5f0b87f0, 16a1a700 as pushed in c63dcb76): `songsUntilWinner` is gone; with no cards the meter is switched off and the banner opens «Cartrons venuts». The orchestrator's defaults, given to the user: a Phase fixed from the menu with no cards still shows «Sense cartrons en joc» on the meter; the banner hides in Celebrations and Intervals and shows again at the next round's intro.
 By: the user. Source: the user's message of 28 Nov. Lives in: requirements/screens.md › Console; show-and-music.md › Phase, Heat and the Final Lap.
 
 ### D336 · The sponsor collage: every sticker exactly in proportion · 2026-11-28 · Active

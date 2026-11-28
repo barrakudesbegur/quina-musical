@@ -47,11 +47,11 @@ After the tech rehearsal comes the code freeze (timeline.md), so P1 must be done
 | 2.5 | P1 | «Següent» names the pre-drawn Queue's song at the doors, intros and breaks, then another after the Shuffle **Built (51df6301):** no next song named before the Shuffle. | V, F | Sound engine (1.1) and Frontend |
 | 2.6 | P1 | A console that joins late or reloads has no song history («Aquesta consola no ha vist…») | V (new) | Frontend, Sound engine |
 | 2.7 | P1 | «Ara sona» wrong (D196): «No sona cap cançó» under the Celebration's and victory music, two cards stacked in Pausa, none at the intro; the doors show Enrere and Comprovar greyed (D195) | V, F | Frontend |
-| 2.8 | P1 | Auto-advance stops at every final Phase while «Auto» stays green | F | Sound engine, Frontend |
+| 2.8 | P1 | Auto-advance stops at every final Phase while «Auto» stays green **The cause removed (c63dcb76):** the 20-song guess that sent every round to its final Phase is gone (D335). | F | Sound engine, Frontend |
 | 2.9 | P1 | Sizes: at 1194×834 the doors, Celebration and Pausa pages overflow (header and cluster scroll away); on a 390 px phone the cluster takes a third of the screen and the Check's buttons fall off it | V, F | Frontend |
 | 2.10 | P1 | Not built: the remote's drawing (Comandament, D93), the voices and drum roll (Veus-Redoble, D198), Horari in the menu, D291 | V, F | Frontend, Sound engine |
 | 2.11 | P2 | The menu's «Xuleta del pla B» can't close; generic «ara no es pot fer»; the header keeps the finished round; tablet-portrait header clipping; «Llançament» after every round; Pace messages before the night | V, F | Frontend |
-| 2.12 | P1 | **The Heat meter (the thermometer) didn't work** in the user's realistic test: to reproduce first **Cause found (28 Nov):** no sold cards were entered, which the runbook never said (now it does); without them the Phase is a 20-song guess from the night's start that never resets, which also explains 2.8. U244 asks what the Phase does without cards; the console's warning is on the boards page. | the user | Frontend, Sound engine |
+| 2.12 | P1 | **The Heat meter (the thermometer) didn't work** in the user's realistic test: to reproduce first **Cause found (28 Nov):** no sold cards were entered, which the runbook never said (now it does); without them the Phase is a 20-song guess from the night's start that never resets, which also explains 2.8. U244 asks what the Phase does without cards; the console's warning is on the boards page. **Built (c63dcb76, D335):** no guess without cards; the switched-off meter; the banner as one button to «Cartrons venuts». | the user | Frontend, Sound engine |
 
 ## 3. The projector
 
