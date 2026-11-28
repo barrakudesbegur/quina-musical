@@ -678,7 +678,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
         landings: [],
         autoAtMs: null,
         round: { ...s.round, number: 4 },
-        shuffle: { round: 4, startAtMs: now + 500, endAtMs: now + 9500 },
+        shuffle: { round: 4, startAtMs: now + 500, endAtMs: now + 9500, songIds: Array.from({ length: 77 }, (_, i) => i + 1) },
         prizes: revealedUpTo(4),
       }),
     };

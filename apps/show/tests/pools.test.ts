@@ -178,6 +178,26 @@ test("a song's pools as the analysis index gives them (D268); none is pool 1", (
   assert.deepEqual(indexPools({ pools: [] }), ['1']);
 });
 
+dataTest("3.1: the public Shuffle's covers are the round's pool only, by id: none that can't come up", () => {
+  const { repertoire, cards, pool1, pool2 } = twoPools();
+  const sorted = (ids: Iterable<number>) => [...ids].sort((a, b) => a - b);
+  const h = setup({ shuffled: false, seed: 9, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('roundIntro', { number: 1, kind: 'normal', cardType: 'normal', side: 1 });
+  assert.equal(h.show.snapshot().shuffle, null);
+  h.send('newRound');
+  const one = h.show.snapshot().shuffle;
+  assert.deepEqual(one?.songIds, sorted(pool1), 'pool 1, not the repertoire');
+  assert.ok(repertoire.length > pool1.size);
+  const two = setup({ seed: 9, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false }, shuffled: false });
+  two.send('unlock');
+  two.send('roundIntro', { number: 6, kind: 'normal', cardType: 'normal', side: 2 });
+  two.send('newRound');
+  assert.deepEqual(two.show.snapshot().shuffle?.songIds, sorted(pool2));
+  two.advance(FLOW.shuffleSec + 0.1);
+  assert.equal(two.show.snapshot().shuffle, null, 'only while it animates');
+});
+
 dataTest('a song in both pools (D268) is in both rounds\' Queues and counts in each pool', () => {
   const { repertoire, cards, pool1, pool2 } = twoPools(3, 4);
   const shared = repertoire.slice(0, 4).map((s) => s.id);

@@ -4131,7 +4131,7 @@ export class Show {
       history: this.history.slice(-8).map(({ recipe, family, exit, songId, hookId, phase }) => ({ recipe, family, exit, songId, hookId, phase })),
       scene: this.scene,
       pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay() } : null,
-      shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt) } : null,
+      shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt), songIds: [...this.queue].sort((a, b) => a - b) } : null,
       intro: this.intro ? { ...this.intro } : null,
       claims: this.claims.map(copyClaim),
       check: this.checkInfo(),

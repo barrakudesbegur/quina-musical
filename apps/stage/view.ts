@@ -59,7 +59,8 @@ export interface RoundStartView {
   scene: 'roundStart';
   round: RoundView | null;
   shuffle: (ShuffleTimeline & { key: string }) | null;
-  /** Song ids for the Shuffle's grid, by id (never in Queue order: the stage doesn't know it). */
+  /** Song ids for the Shuffle's grid: the round's pool (the engine's `shuffle.songIds`), by id, never in Queue order (the
+   * stage doesn't know it). Not the whole repertoire: a cover that can't come up never flies in (3.1). */
   tiles: number[];
 }
 
@@ -224,7 +225,7 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
         scene,
         round: round && roundView(round, plan),
         shuffle: s ? { ...shuffleTimeline(s.startAtMs, s.endAtMs, STAGE.shuffle.split), key: `${s.round}@${s.startAtMs}` } : null,
-        tiles: catalog ? [...catalog.songs.keys()].sort((a, b) => a - b) : [],
+        tiles: s ? [...s.songIds].sort((a, b) => a - b) : [],
       };
     }
     case 'check':

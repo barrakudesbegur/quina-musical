@@ -473,6 +473,11 @@ export interface ShuffleInfo {
   round: number;
   startAtMs: number;
   endAtMs: number;
+  /**
+   * The round's pool, by song id (ascending, never in Queue order): the covers that fly into the drum, and only those
+   * can come up (3.1, event.md › Fairness). In the private state only; the phones' PublicShuffle has none.
+   */
+  songIds: number[];
 }
 
 /** The round being introduced (`roundIntro`), before its Shuffle. */

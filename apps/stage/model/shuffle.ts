@@ -1,4 +1,4 @@
-// The Shuffle on the projector (ANIMATIONS.md `shuffle`): every cover appears in a grid, the grid jiggles,
+// The Shuffle on the projector (ANIMATIONS.md `shuffle`): every cover of the round's pool appears in a grid, the grid jiggles,
 // the covers fly into the drum one by one, and the drum settles. The order they fly in is a VISUAL order
 // drawn from a random source the caller injects (a secure one in the page). It has nothing to do with the
 // Queue, which the stage never knows. Everything is timed from the engine's `startAtMs`/`endAtMs`. Pure.

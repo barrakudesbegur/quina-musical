@@ -298,8 +298,12 @@ test('roundStart: the round, no prizes (D311); the Shuffle grid by song id, its 
   assert.deepEqual(prizesIn(view), []);
   assert.equal(view.body.shuffle?.startAtMs, NOW + 500);
   assert.equal(view.body.shuffle?.endAtMs, NOW + 9500);
-  assert.deepEqual(view.body.tiles, [...view.body.tiles].sort((a, b) => a - b));
-  assert.equal(view.body.tiles.length, CATALOG.songs.size);
+  // The round's pool from the engine, by id: never the whole catalog (3.1: a cover that can't come up never flies in).
+  assert.deepEqual(view.body.tiles, state.shuffle?.songIds);
+  const pool = { ...state, shuffle: state.shuffle && { ...state.shuffle, songIds: [70, 3, 12] } };
+  const narrowed = stageView(pool, flowOf(pool), SAMPLE_PLAN, CATALOG).body;
+  assert.ok(narrowed.scene === 'roundStart');
+  assert.deepEqual(narrowed.tiles, [3, 12, 70]);
 });
 
 test('a missing plan hides the sponsors', () => {
