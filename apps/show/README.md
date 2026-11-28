@@ -66,7 +66,7 @@ The page watches its audio clock (D284): if the context is running but its clock
 
 **Show URL params:**
 - `pace=14`: Pace in seconds.
-- `cards=1-200,400-450`: cards in play. Once entered, they are kept in the page's local storage.
+- `cards=1-200,400-450`: a new Game's cards in play (test pages). The cards in play are the Game's (D341): journaled, so a reload or a resume keeps them, and a new Game (`fresh=1`) starts with none until «Cartrons venuts».
 - `phase=late`: fixed Phase. `suw=20`: songs until a winner, used only when no cards are in play.
 - `auto=0`: auto-advance off. `queue=3,17,45`: a fixed Queue (drawn at the round's Shuffle, as any Queue). `mute=1`: everything runs but nothing reaches the speakers (headless smoke tests). `fresh=1`: ignore the local journal.
 - `fresh=1`: start a new Game instead of resuming the current one. `journal=0`: keep the Game journal in memory only (as `queue=` does).

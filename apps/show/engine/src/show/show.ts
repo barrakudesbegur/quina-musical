@@ -616,6 +616,8 @@ export interface ShowOptions {
   cards?: readonly PrintedCard[];
   /** card-types.json: each type's sides and the pool each plays (D178). Without it, every type has one side on pool 1. */
   cardTypes?: readonly CardTypeSides[];
+  /** A new Game's cards in play (tests, `?cards=`), journaled as its first `cards.set`. Ignored with `restore`: a resumed
+   * Game's cards are its journal's (D341). */
   cardsInPlay?: string;
   /** A fixed Queue (tests, `?queue=`): it bypasses the tie-free Shuffle (seed 0, attempts 0). */
   fixedQueue?: number[] | null;
@@ -869,10 +871,11 @@ export class Show {
     if (restore?.settings) {
       this.takeSettings(restore.settings);
     }
-    const ranges = restore?.cardsInPlay || cardsInPlay;
+    // The cards in play are the Game's (D341): a resumed Game's are its journal's, a new Game's the ones it was given.
+    const ranges = restore ? restore.cardsInPlay : cardsInPlay;
     try {
       this.setCards(ranges);
-      if (ranges && ranges !== restore?.cardsInPlay) this.journal({ kind: 'cards.set', ranges });
+      if (ranges && !restore) this.journal({ kind: 'cards.set', ranges });
     } catch {}
     // No Queue yet: a round's Queue is drawn at its public Shuffle (`newRound`), never before (R1-Q1), so nothing knows
     // round 1's order at the doors. A Game resumed before its first Shuffle comes back to its scene (the doors, or round

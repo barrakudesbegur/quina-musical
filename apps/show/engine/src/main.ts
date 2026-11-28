@@ -153,7 +153,6 @@ function checkCardTypes(json: unknown): CardTypeSides[] {
 // Browser storage is per repertoire (the relay's --repertoire): ids restart at 1 in every repertoire. The default repertoire
 // keeps the original key names, so what is already stored stays.
 let storagePrefix = 'mixer';
-const cardsKey = () => `${storagePrefix}.cardsInPlay`;
 const CONTROLS_KEY = 'mixer.controls';
 const readStored = (key: string) => {
   try {
@@ -345,7 +344,9 @@ async function boot() {
     songs: songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s) })),
     cards,
     cardTypes,
-    cardsInPlay: params.get('cards') ?? readStored(cardsKey()) ?? '',
+    // The cards in play are the Game's (D341): a resumed Game's come from its journal; a new Game starts with none,
+    // until «Cartrons venuts» (or a test page's `?cards=`).
+    cardsInPlay: params.get('cards') ?? '',
     fixedQueue,
     settings,
     restore,
@@ -1233,8 +1234,6 @@ const signed = (sec: number) => `${sec > 0 ? '+' : sec < 0 ? '−' : '±'}${Math
 
 function renderState(state: ShowState): void {
   rt.lastState = state;
-  // Cards in play are entered once for the whole game: keep them across reloads of the show page.
-  if (state.cards.inPlay !== readStored(cardsKey())) store(cardsKey(), state.cards.inPlay);
   $('phase-badge').textContent = `${state.phase}${state.game.phaseOverride ? ' (fixed)' : ''}`;
   $('phase-badge').dataset.phase = state.phase;
   $('phase-select', HTMLSelectElement).value = state.game.phaseOverride || '';
