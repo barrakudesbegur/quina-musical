@@ -93,7 +93,7 @@ export const STAGE = Object.freeze({
    * `height` px (the logo strip's tile was 150), `gap` px apart, panning at `sponsorStrip.pxPerSec` (its pages under
    * reduced motion every `sponsorStrip.pageMs`). Every sticker at one zoom (D336).
    */
-  beforeStickers: Object.freeze({ rows: 1 as const, height: 160, gap: 28, rowGap: 0 }),
+  beforeStickers: Object.freeze({ rows: 1 as const, height: 160, gap: 28 }),
   /**
    * The Desgraciat's finale on stage (board Projector-Desgraciat-Final; ANIMATIONS.md › The finale on stage):
    * - `band`: the drum's band while it's on, smaller and higher so the stage fits under the title (the show page's drum

@@ -55,7 +55,8 @@ img.sticker-collage__sticker {
 .sticker-collage__name {
   display: grid;
   place-items: center;
-  padding: 6% 9%;
+  /* from its own height, not a percentage (of its container: the wall's whole track) */
+  padding: calc(var(--h, 4.375rem) * 0.1) calc(var(--h, 4.375rem) * 0.15);
   border-radius: 999px;
   background: var(--color-white);
   color: var(--color-ink);

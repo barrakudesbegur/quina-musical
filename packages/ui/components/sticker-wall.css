@@ -18,6 +18,9 @@
 
 .sticker-wall {
   position: relative;
+  /* its width is its place's, never its track's: the loop is measured against it (a wider box would repeat more) */
+  contain: inline-size;
+  min-width: 0;
   overflow: hidden;
   height: var(--sticker-wall-h);
   /* room for the drop shadow under the bottom row */
@@ -52,7 +55,8 @@ img.sticker-wall__sticker {
 .sticker-wall__name {
   display: grid;
   place-items: center;
-  padding: 6% 9%;
+  /* from its own height, not a percentage (of its container: the wall's whole track) */
+  padding: calc(var(--h, 4.375rem) * 0.1) calc(var(--h, 4.375rem) * 0.15);
   border-radius: 999px;
   background: var(--color-white);
   color: var(--color-ink);

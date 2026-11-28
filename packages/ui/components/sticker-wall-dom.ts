@@ -1,15 +1,16 @@
-// G4 · StickerWall for the plain-TypeScript projector (D309, D339): every sponsor's prepared sticker (D328) as it is, all
-// at one zoom (D336), in one row (before the night) or two laid like bricks (the Break), in an order shuffled by a seed
-// (the round, `wallSeed`), panning slowly to the left without end (ANIMATIONS.md › sponsor-pan: the same motion and
-// knobs as the logo strip). The layout is sticker-wall.ts; the look is sticker-wall.css.
+// G4 · StickerWall for the plain-TypeScript projector (D309, D339, D342): every sponsor's prepared sticker (D328) as it
+// is, all at one zoom (D336), in one row (before the night) or two laid like bricks (the Break), in an order shuffled by
+// a seed (the round, `wallSeed`), panning slowly to the left without end (ANIMATIONS.md › sponsor-pan: the same motion
+// and knobs as the logo strip). The layout is sticker-wall.ts; the look is sticker-wall.css.
 //
-//   const wall = new StickerWallDom({ rows: 2, height: 360, gap: 24, rowGap: 12, pxPerSec: 60, pageMs: 8000 }, 'Patrocinadors');
+//   const wall = new StickerWallDom({ rows: 2, height: 360, gap: 24, pxPerSec: 60, pageMs: 8000 }, 'Patrocinadors');
 //   scene.append(wall.root);
 //   wall.set(plan sponsors, wallSeed(round number));   // on every render: it redraws only when the list or seed changes
 //   wall.tick(nowMs);                                   // every frame while the scene shows
 //
-// One loop is the wall repeated until it is at least the strip's width, drawn twice side by side; the track slides by
-// one loop and starts over, so the seam never shows. It starts at a random point of its loop each time the scene shows.
+// One loop is the wall repeated until it is at least the strip's width, drawn twice side by side, with one more copy
+// each side so the stickers across a copy's edge (and the screen's) are always whole and both rows run edge to edge
+// (D342); the track slides by one loop and starts over, so the seam never shows. It starts at a random point of its loop each time the scene shows.
 // Under reduced motion it stands still and turns its page every `pageMs` with a crossfade (› sponsor-pages).
 import { logoStickers, type LogoSticker } from './logo-sticker.ts';
 import type { SponsorLogo } from './sponsor-types.ts';
@@ -21,10 +22,8 @@ export interface StickerWallConfig {
   rows: 1 | 2;
   /** The wall's height, px (the box's), both rows and the gap between them: the tallest sticker fills its row. */
   height: number;
-  /** Between neighbours in a row, px. */
+  /** Between neighbours in a row, and between the two rows (D342), px. */
   gap: number;
-  /** Between the two rows, px. */
-  rowGap: number;
   /** The pan's speed, px a second. */
   pxPerSec: number;
   /** Reduced motion: a page every this, ms. */
@@ -72,13 +71,13 @@ export class StickerWallDom {
       if (run !== this.run) return;
       this.sponsors = order;
       this.stickers = stickers;
-      const { rows, height, gap, rowGap } = this.config;
+      const { rows, height, gap } = this.config;
       this.wall = stickerWall(
         order.map((s, i) => {
           const st = stickers[i];
           return st ? { id: String(i), width: st.width, height: st.height } : { id: String(i) };
         }),
-        { rows, height, gap, rowGap },
+        { rows, height, gap },
       );
       this.draw();
     });
@@ -121,8 +120,13 @@ export class StickerWallDom {
     this.track.style.width = `${wall.period * copies}px`;
     this.track.style.translate = '';
     const items: HTMLElement[] = [];
-    for (let c = 0; c < copies; c++) {
-      for (const p of wall.placed) items.push(this.sticker(p.index, p.x + c * wall.period, p.y, p.width, p.height, c > 0));
+    // the copies before and after the loop's two only for what reaches into the track
+    for (let c = -1; c <= copies; c++) {
+      for (const p of wall.placed) {
+        const x = p.x + c * wall.period;
+        if (x + p.width < 0 || x > wall.period * copies) continue;
+        items.push(this.sticker(p.index, x, p.y, p.width, p.height, c !== 0));
+      }
     }
     this.track.replaceChildren(...items);
     // Measured once laid out; a scene that isn't showing yet measures again when it shows (tick after a gap).
