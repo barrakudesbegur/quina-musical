@@ -89,6 +89,15 @@ async function phone(cards = '12,33') {
 const v = PROTOCOL_VERSION;
 const now = () => Date.now();
 
+/**
+ * Wait until the clock is past `ms`. A laptop's plan wins only when it is newer than the cloud's (game-room.ts
+ * onLinkPlan, and never later than the cloud's own clock), so a test that wants it to win stamps it after this;
+ * stamped in the same millisecond as Admin's save, it rightly loses.
+ */
+async function pastMs(ms: number): Promise<void> {
+  while (now() <= ms) await new Promise((resolve) => setTimeout(resolve, 1));
+}
+
 async function laptop(gameId: string | null, lastSeq = 0) {
   const client = await connect('/ws/show');
   client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId, lastSeq, sentAtMs: now() });
@@ -769,9 +778,13 @@ describe('the Game plan and its media (Admin)', () => {
 
     // Admin saves its copy, from before the sliders moved: the volumes stay; the answer says so.
     const saved = await put({ ...PLAN, title: 'Quina amb volums' });
-    expect(((await saved.json()) as { plan: GamePlan }).plan.volumes).toEqual({ master: 80, pausa: 60 });
+    const answer = (await saved.json()) as { plan: GamePlan; savedAtMs: number };
+    expect(answer.plan.volumes).toEqual({ master: 80, pausa: 60 });
+    expect(await link.next()).toMatchObject({ type: 'cloud.plan', plan: { title: 'Quina amb volums' } });
+    // Then a laptop's plan, newer than that save, with its own volumes: it wins, but the volumes stay.
+    await pastMs(answer.savedAtMs);
     link.send({ v, type: 'link.plan', plan: { ...PLAN, volumes: { master: 5 } }, savedAtMs: now(), sentAtMs: now() });
-    await link.drain();
+    expect(await link.next()).toMatchObject({ type: 'cloud.plan', plan: { title: PLAN.title, volumes: { master: 80, pausa: 60 } } });
     await evictDurableObject(roomOf(env), { webSockets: 'close' }); // and they're saved
     expect((await getJson<{ plan: GamePlan }>('/api/plan')).plan).toMatchObject({ title: PLAN.title, volumes: { master: 80, pausa: 60 } });
 
