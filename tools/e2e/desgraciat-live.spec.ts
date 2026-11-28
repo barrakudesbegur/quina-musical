@@ -126,8 +126,8 @@ test('a Desgraciat round on the live cloud, a phone following', async ({ browser
 
   // ---- the show page, silent and fresh (a new Game on the cloud), the shortest Pace ------------------------
   await show.goto(`${relay.url}/show/show.html?fresh=1&auto=0&mute=1&pace=8`);
-  await show.locator('#start-button').click();
-  await remote.until('the show unlocked', (s) => s.status !== 'locked');
+  // With the night's flag (playwright.config.ts) the page unlocks by itself: «Start show» never shows (whats-left 1.1).
+  await remote.until('the show unlocked by itself', (s) => s.status !== 'locked');
   await remote.command('setCardsInPlay', { ranges: CARDS_IN_PLAY });
   await phonePage.goto(`${LIVE}/#/26/${PHONE_CARDS[0]}`);
 

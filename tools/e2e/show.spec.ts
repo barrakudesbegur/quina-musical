@@ -1,12 +1,14 @@
 // One whole show, headless: the relay, the show page (with its stage), the console and a player on the relay, plus
 // the phones' production path (the cloud link, the Worker in wrangler dev, a phone on /feed and the player app as
-// the cloud serves it), driven through the protocol like the presenters' tablet. Each step waits for the engine's
-// state, then checks every screen through its stable hooks (data-scene, data-testid; agreed with the UI session)
-// and what the phones follow; at the end, that the phones never got anything private:
-//   before → round 1 introduced → Shuffle → three landings → Parlem → Aguanta → Suspense → a claim put under
-//   review and discarded → a Line claimed, checked press by press and celebrated → back to the round → a Bingo
-//   claimed for two cards, checked with automatic reveal (the first passes, the second fails), celebrated → the
-//   Interval → round 2 introduced → Shuffle → its first landing.
+// the cloud serves it), driven through the protocol like the presenters' tablet, and the night's start and each
+// round's intro and Shuffle from the console's own buttons. Each step waits for the engine's state, then checks every
+// screen through its stable hooks (data-scene, data-testid; agreed with the UI session) and what the phones follow; at
+// the end, that the phones never got anything private:
+//   the show page unlocks by itself (no «Start show») → the doors, where nothing plays → «Començar la nit» (round 1's
+//   intro) → the sold cards → «Barreja» → three landings → Parlem → Aguanta → Suspense → a claim put under review
+//   and discarded → a Line claimed, checked press by press, «Cartró correcte!», celebrated → back to the round → a
+//   Bingo claimed for two cards, checked with automatic reveal (the first passes, the second fails), celebrated → the
+//   Interval → «Comença la quina» (round 2's intro) → «Barreja» → its first landing.
 // The claims are real wins: the Check decides (a card that fails it can't be accepted), so the show runs a fixed
 // Queue (?queue=) that completes a Line of the first card, then all of the second card. The Check is the
 // presenter-paced one (D107–D124): each press reveals a song, then the cue.
@@ -14,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type { PublicMessage, ShowState } from '@quina/protocol';
+import type { JournalEntry, PublicMessage, ShowState } from '@quina/protocol';
 import { PLAN, SECRET_PRIZE, savePlan } from '../../apps/cloud/test/support/plan.ts';
 import { Phone, startCloud, type Cloud } from './support/cloud.ts';
 import { REPO, hasPreparedRepertoire, startRelay, type Relay } from './support/relay.ts';
@@ -94,6 +96,13 @@ async function expectScenes(screens: { show: Page; console: Page; player: Page; 
   await soft.poll(() => sceneOf(screens.phonePage, '[data-scene]'), { message: `phone (player on the cloud) in ${scene}` }).toBe(scene);
 }
 
+/** The Game's journal as the cloud link has it (the relay gives the journal to the link only). */
+function journaled(): JournalEntry[] {
+  const copy = cloud.link.journal;
+  const gameId = copy.currentGameId;
+  return gameId ? copy.slice(gameId, 1, copy.contiguous(gameId)) : [];
+}
+
 /** Every song landed so far in round 1 (the claims wait for their card's songs). */
 const landed = new Set<number>();
 
@@ -119,26 +128,36 @@ test('one whole show, every screen following', async ({ browser }) => {
     });
   }
 
-  // ---- the show page starts, the screens connect --------------------------------------------------------
-  // Silent (mute), fresh (no local journal), no auto-advance, the shortest Pace (Spins of about 4 s).
+  // ---- the show page starts by itself, the screens connect: the doors ---------------------------------------
+  // Silent (mute), fresh (no local journal), no auto-advance, the shortest Pace (Spins of about 4 s). Launched with the
+  // night's flag (--autoplay-policy=no-user-gesture-required, playwright.config.ts) the page unlocks its audio by itself
+  // and «Start show» never shows (whats-left 1.1, D299, D313): no click here. The unlock plays nothing (D304).
   await show.goto(`${relay.url}/show/show.html?fresh=1&auto=0&mute=1&pace=8&queue=${QUEUE.join(',')}`);
-  await show.locator('#start-button').click();
-  await remote.until('the show unlocked', (s) => s.status !== 'locked');
-  await remote.command('setCardsInPlay', { ranges: '1-300' });
+  const doors = await remote.until('the show unlocked by itself', (s) => s.status !== 'locked');
+  expect(doors.scene, 'the unlock starts nothing: the doors').toBe('before');
+  expect(doors.current, 'nothing plays at the doors').toBe(null);
+  await expect(show.locator('#start-overlay'), '«Start show» never shows with the night\'s flag').toBeHidden();
   await consolePage.goto(`${relay.url}/console/`);
   await player.goto(`${relay.url}/player/?feed=relay#/26/${CARDS[0]}`);
   await phonePage.goto(`${cloud.server.http}/#/26/${CARDS[0]}`);
   const screens = { show, console: consolePage, player, phonePage };
   await expectScenes(screens, 'before');
+  // Nothing plays before the night (whats-left 1.1): the engine refuses a Next at the doors.
+  await expect(remote.command('next'), 'Next at the doors').rejects.toThrow(/wrongScene/);
 
-  // ---- round 1: introduced, then the Shuffle -------------------------------------------------------------
-  await remote.command('roundIntro', { number: 1 });
-  await remote.until('round 1 introduced', (s) => s.scene === 'roundStart' && s.intro !== null);
+  // ---- the night starts: «Començar la nit», the sold cards, then the Shuffle -----------------------------------
+  // The doors' big button on the console (D304): round 1's intro.
+  await consolePage.getByTestId('night-start').click();
+  await remote.until('round 1 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 1);
   await expectScenes(screens, 'roundStart');
-  // Round 1 was drawn at boot, yet its intro reaches the phones too.
   await soft.poll(() => phone.view?.state.intro?.round, { message: "the phone sees round 1's intro" }).toBe(1);
-  await remote.command('newRound', { number: 1 });
-  const shuffled = await remote.until('the Shuffle drawn', (s) => s.shuffle !== null);
+  // No Queue before the round's public Shuffle (R1-Q1): nothing named as the next song (whats-left 2.5).
+  expect(remote.state?.next ?? null, 'no next song before the Shuffle').toBe(null);
+  // The sold cards, before the round's «Barreja» (the runbook): the console's ☰ → «Cartrons venuts».
+  await remote.command('addCardsInPlay', { ranges: '1-300' });
+  // «Barreja» on the console: the Queue is drawn there, in public.
+  await consolePage.locator('.round-start').getByRole('button', { name: 'Barreja' }).click();
+  const shuffled = await remote.until('the Shuffle drawn', (s) => s.shuffle !== null && s.shuffle.round === 1);
   await remote.waitFor(() => Date.now() > (shuffled.shuffle?.endAtMs ?? 0) + 200, 60_000);
 
   // ---- three landings --------------------------------------------------------------------------------------
@@ -220,8 +239,13 @@ test('one whole show, every screen following', async ({ browser }) => {
   const lineId = checking.check?.claimId as string;
   const lineDone = await remote.checkByPresses(lineId);
   expect(lineDone.claims.find((c) => c.claimId === lineId)?.status, 'the Line passed its Check').toBe('valid');
-  // A lone pass goes straight to the Celebration: the stage's Check is read only while its scene is `check`.
+  // The last card's «Cartró correcte!» stays on screen before its Celebration (whats-left 3.4, 4c0de6a9:
+  // FLOW.check.passPlaqueSec, 2 s): the Check's cue `pass` on the projector, then the Celebration by itself.
+  await soft(show.getByTestId('check'), "the projector's «Cartró correcte!»").toHaveAttribute('data-cue', 'pass');
   await remote.until('the Line celebrated', (s) => s.scene === 'celebration' && s.celebration?.kind === 'line');
+  // The Check's reveals were journaled as they came, so a reload comes back at them (whats-left 1.6, 5ac741bf): the
+  // journal goes to the cloud link only, so they are read from the link's copy.
+  await soft.poll(() => journaled().flatMap((e) => (e.kind === 'claim.revealed' && e.claimId === lineId ? [e.revealed] : [])).at(-1), { message: "the Line's reveals journaled (claim.revealed)" }).toBe(checking.check?.total);
   await expectScenes(screens, 'celebration');
   await soft(show.getByTestId('celebration')).toHaveAttribute('data-kind', 'line');
   state = await land(state.current?.songId ?? null);
@@ -256,25 +280,30 @@ test('one whole show, every screen following', async ({ browser }) => {
   // ---- round 2 -------------------------------------------------------------------------------------------
   // Prize secrecy: until round 2's intro, nothing of its prizes has reached a phone.
   expect(phone.everything(), "round 2's prize before its intro").not.toContain(SECRET_PRIZE);
-  await remote.command('roundIntro', { number: 2 });
+  // The break's big button on the console, «Comença la quina» (D195): round 2's intro.
+  await consolePage.locator('.thumb-cluster__intro').click();
   // The intro names the round to come; the state's round changes when its Shuffle starts it.
   await remote.until('round 2 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 2);
   await expect.poll(() => phone.view?.state.plan?.rounds.find((r) => r.number === 2)?.revealed, { message: "round 2's prizes revealed at its intro", timeout: 20_000 }).toBe(true);
   expect(phone.everything()).toContain(SECRET_PRIZE);
-  await remote.command('newRound', { number: 2 });
+  await consolePage.locator('.round-start').getByRole('button', { name: 'Barreja' }).click();
   const shuffled2 = await remote.until('round 2 Shuffle', (s) => s.shuffle !== null && s.shuffle.round === 2);
   await remote.waitFor(() => Date.now() > (shuffled2.shuffle?.endAtMs ?? 0) + 200, 60_000);
   state = await land(null);
   expect(state.round.number).toBe(2);
+  // The night's rounds are the plan's (whats-left 1.2): Admin's plan has two, so round 2 is the last.
+  soft(state.lastRound, "round 2 is the plan's last").toBe(true);
   await expectScenes(screens, 'play');
 
-  // The protocol all along: every step's event came (the engine's own markers), nothing was rejected, and no
+  // The protocol all along: every step's event came (the engine's own markers), nothing else was rejected, and no
   // page threw.
   const seen = new Set(remote.events.map((e) => e.type));
   for (const type of ['shuffle.scheduled', 'scene.changed', 'transition.scheduled', 'transition.landed', 'suspense.started', 'claim.opened', 'check.started', 'check.revealed', 'check.reviewing', 'check.cue', 'claim.decided', 'celebration.started']) {
     expect(seen.has(type as never), `an event ${type}`).toBe(true);
   }
-  expect(remote.events.filter((e) => e.type === 'command.rejected')).toEqual([]);
+  // Nothing was rejected but the doors' Next, refused on purpose.
+  const rejected = remote.events.filter((e) => e.type === 'command.rejected');
+  expect(rejected.map((e) => e.type === 'command.rejected' && `${e.cmd}: ${e.reason}`)).toEqual(['next: wrongScene']);
   soft(errors).toEqual([]);
 
   // What the phones got, all show long: a gap-free feed with nothing private in it. Not the Queue or the next
