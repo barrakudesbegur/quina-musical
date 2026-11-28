@@ -1273,10 +1273,26 @@
 /* The board's padding round the stroked title, so the stroke and its drop are never clipped. */
 .play__title,
 .play__artist {
+  /* The band's width, never the text's: what the fit measures against. */
+  min-width: 0;
   padding-inline: 0.15em;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+/* D344: a long title or artist shrinks to fit one line, from its agreed size (`--text-fit-max`) down to the floor
+   (`--text-fit-min`), then wraps to two balanced lines at the floor; never «…» (render/text-fit.ts sets
+   `--text-fit-scale` and `data-lines`). The stroke and the drop scale with it. The title's floor is 72 px: a 1080 px
+   box on a screen about 2.5 m high makes it about 17 cm, 12 cm caps, which the rule of thumb (a letter's height at
+   least 1/200 of the distance) reads from 25 m, the tent's length; and it stays well over the artist's 52 px. */
+.play__title[data-lines='2'],
+.play__artist[data-lines='2'] {
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* Two lines of capitals have no descenders between them: set closer, so the artist stays clear of the row below. */
+.play__title[data-lines='2'] {
+  line-height: 0.9;
 }
 
 .play__title {
@@ -1285,23 +1301,27 @@
   font-family: var(--font-display);
   text-transform: uppercase;
   font-weight: var(--font-weight-strong);
-  font-size: 7rem;
+  --text-fit-max: 112px;
+  --text-fit-min: 72px;
+  font-size: calc(var(--text-fit-max) * var(--text-fit-scale, 1));
   line-height: 1;
   color: var(--color-white);
-  -webkit-text-stroke: 10px var(--color-line);
+  -webkit-text-stroke: calc(10px * var(--text-fit-scale, 1)) var(--color-line);
   paint-order: stroke fill;
-  text-shadow: 0 8px 0 var(--color-line);
+  text-shadow: 0 calc(8px * var(--text-fit-scale, 1)) 0 var(--color-line);
   letter-spacing: 0.01em;
 }
 
 .play__artist {
   padding-block-end: 0.1em;
   margin-block-end: -0.1em;
-  font-size: 3.25rem;
+  --text-fit-max: 52px;
+  --text-fit-min: 40px;
+  font-size: calc(var(--text-fit-max) * var(--text-fit-scale, 1));
   font-weight: 900;
   line-height: 1.05;
   color: var(--color-accent);
-  text-shadow: 0 5px 0 var(--color-line);
+  text-shadow: 0 calc(5px * var(--text-fit-scale, 1)) 0 var(--color-line);
 }
 
 /* `spin`: the title slides down 40 px and fades to 30 % while the drum spins. */
@@ -1448,12 +1468,12 @@
 }
 
 .scene--play[data-finale] .play__title {
-  font-size: 5.25rem;
+  --text-fit-max: 84px;
   text-transform: uppercase;
 }
 
 .scene--play[data-finale] .play__artist {
-  font-size: 2.5rem;
+  --text-fit-max: 40px;
   font-weight: var(--font-weight-strong);
   color: var(--color-accent);
 }

@@ -13,6 +13,7 @@ import type { PlayView, StageView } from '../view.ts';
 import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
 import { Garland } from './garland.ts';
 import { FinaleStage } from './finale.ts';
+import { FitLine } from './text-fit.ts';
 import { RoundTitle, SongTile } from './parts.ts';
 import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
 
@@ -24,6 +25,9 @@ export class PlayScene implements SceneRenderer<PlayView> {
   private readonly now: HTMLElement;
   private readonly title: HTMLElement;
   private readonly artist: HTMLElement;
+  /** The title and artist shrink to fit, then wrap, never «…» (D344). */
+  private readonly titleFit: FitLine;
+  private readonly artistFit: FitLine;
   private readonly suspense: HTMLElement;
   private readonly recent: HTMLElement;
   private readonly tiles: SongTile[];
@@ -35,12 +39,17 @@ export class PlayScene implements SceneRenderer<PlayView> {
   private shownKey: string | null = null;
   private motion: MotionPhase = 'idle';
   private breathMs = 0;
+  private finaleOn = false;
 
   constructor(env: SceneEnv) {
     this.garland = new Garland(STAGE.garland, env.random);
     this.round.root.dataset.color = 'gold';
     this.title = h('p', 'play__title');
     this.artist = h('p', 'play__artist');
+    this.titleFit = new FitLine(this.title);
+    this.artistFit = new FitLine(this.artist);
+    // The fonts may load after a title is fitted on a fallback's widths.
+    document.fonts.addEventListener('loadingdone', () => this.refit());
     this.now = h('div', { class: 'play__now', attrs: { 'aria-live': 'polite' } }, this.title, this.artist);
     this.suspense = h('p', { class: 'play__suspense', hidden: true, attrs: { 'aria-hidden': 'true' } }, STAGE_TEXT.suspense);
     this.tiles = Array.from({ length: STAGE.recentSongs }, () => new SongTile('li'));
@@ -57,6 +66,11 @@ export class PlayScene implements SceneRenderer<PlayView> {
     this.round.set(body.round);
     setData(this.root, 'finale', body.finale ? 'on' : null);
     this.finale.render(body.finale);
+    // The finale's title has its own largest size.
+    if (Boolean(body.finale) !== this.finaleOn) {
+      this.finaleOn = Boolean(body.finale);
+      this.refit();
+    }
   }
 
   tick(nowMs: number): void {
@@ -70,6 +84,8 @@ export class PlayScene implements SceneRenderer<PlayView> {
       setText(this.title, current?.title ?? '');
       setText(this.artist, current?.artist ?? '');
       setHidden(this.now, current === null);
+      this.titleFit.fit(current?.title ?? '');
+      this.artistFit.fit(current?.artist ?? '');
       this.tiles.forEach((tile, i) => tile.set(visible[i + 1] ?? null));
     }
     this.setMotion(motionAt(this.body?.motion ?? null, nowMs), nowMs);
@@ -95,6 +111,11 @@ export class PlayScene implements SceneRenderer<PlayView> {
       setData(this.now, 'anim', 'spin');
       setData(this.suspense, 'anim', 'suspense');
     } else if (this.now.dataset.anim === 'spin') setData(this.now, 'anim', null);
+  }
+
+  private refit(): void {
+    this.titleFit.refit();
+    this.artistFit.refit();
   }
 
   paintHeat(look: GarlandLook): void {

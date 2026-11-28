@@ -14,7 +14,7 @@ The projector is 4:3 and far from the audience, but the stage must also work at 
 - **The bleed:** `--box-bleed-x` (and `-y` on a screen taller than 4:3) is the screen past the box on each side, in box px (0 at 4:3, 144 at 16:10, 240 at 16:9), and the root has `data-wide` when it isn't 0. Only the layers that read as the whole screen reach into it (ANIMATIONS.md › Projector, "Every screen shape"): the garland's wings (`STAGE.garland.wingSwags`), the Celebration's flash and paper, the finale's floor, light and paper (its clip reaches the screen's sides), a failed Bingo's scrim and the Pausa. Everything else stays in the box, so 4:3 is unchanged.
 - In play (the agreed board, D294; the Desgraciat's play screen follows it):
   - the round's name on its gold plate in the top-left corner, over the Heat garland;
-  - the current song's ink-stroked title and gold artist under the band (from 640 px);
+  - the current song's ink-stroked title and gold artist under the band (from 640 px); a long one shrinks to fit one line, down to a floor (title 72 px, artist 40 px), then wraps to two balanced lines at the floor; never «…» (D344: model/text-fit.ts's rule, render/text-fit.ts measures on the real fonts, the CSS's `--text-fit-*` give the range);
   - the 3 songs before it in one row 36 px off the bottom, fading along the row.
 - At a round's start the band stays covered until the Shuffle's covers are in: during the intro the drum still holds the last round.
 

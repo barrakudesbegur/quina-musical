@@ -36,11 +36,12 @@ test('the round on its gold plate in the top-left corner, over the garland', () 
 test('the title in white with a 10 px ink stroke, the artist in gold, from 640 px', () => {
   assert.ok(rule('.scene--play').includes('--stage-play-title-top: 640px'));
   const title = rule('.play__title');
-  for (const piece of ['font-size: 7rem', 'color: var(--color-white)', '-webkit-text-stroke: 10px var(--color-line)', 'text-shadow: 0 8px 0']) {
+  // At its agreed size (D344: `--text-fit-scale` is 1 unless a long title shrinks; text-fit.test.ts).
+  for (const piece of ['--text-fit-max: 112px', 'color: var(--color-white)', '-webkit-text-stroke: calc(10px * var(--text-fit-scale, 1)) var(--color-line)', 'text-shadow: 0 calc(8px * var(--text-fit-scale, 1)) 0']) {
     assert.ok(title.includes(piece), `.play__title: ${piece}`);
   }
   const artist = rule('.play__artist');
-  assert.ok(artist.includes('color: var(--color-accent)') && artist.includes('font-size: 3.25rem'));
+  assert.ok(artist.includes('color: var(--color-accent)') && artist.includes('--text-fit-max: 52px'));
 });
 
 test('the row shows the three songs before the current one, fading along it', () => {
