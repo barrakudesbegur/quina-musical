@@ -3,6 +3,7 @@
   import { formatCountdown } from '../../../packages/rules/time.ts';
   import { getConsole } from '../context.ts';
   import { elapsedSec } from '../logic/countdown.ts';
+  import { resumeCommand } from '../logic/hold-modes.ts';
   import { S, holdReasonText } from '../strings.ts';
   import Icon from './Icon.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
@@ -10,6 +11,12 @@
   const model = getConsole();
   const snap = $derived(model.show.state);
   const hold = $derived(snap?.hold ?? null);
+  // «Reprèn» (D347): back to the song over one, else the next song (Parlem off only ends Parlem).
+  const resume = $derived(snap ? resumeCommand(snap) : null);
+  const press = () => {
+    if (resume?.cmd === 'next') model.act('next');
+    else if (resume) model.act('hold', resume.args);
+  };
 </script>
 
 {#if snap && hold}
@@ -25,7 +32,7 @@
         disabled={snap.holdMusic || !model.can('holdMusic')}
         onchange={() => model.act('holdMusic')}
       />
-      <button type="button" class="action" data-color="orange" data-anim="press" disabled={!model.can('hold')} onclick={() => model.act('hold', { on: false })}>
+      <button type="button" class="action" data-color="orange" data-anim="press" disabled={!resume || !model.can(resume.cmd)} onclick={press}>
         <Icon name="play" /><span>{S.hold.resume}</span>
       </button>
     </div>

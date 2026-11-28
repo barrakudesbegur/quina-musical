@@ -160,9 +160,19 @@ test('Hold ducks the song, a long Parlem keeps it (U205), the Hold music button 
   assert.equal(h.show.current, null);
   assert.equal(h.show.holdMusic, true);
   const position = h.show.position;
-  const release = h.send('hold', { on: false });
-  const start = find(release, 'startTransition');
-  assert.ok(start && start.fromHoldMusic, 'release on Hold music starts the next song from it');
+  // Parlem off over Hold music only ends Parlem (D347): the music plays on, idle, until Next.
+  const off = h.send('hold', { on: false });
+  assert.ok(!find(off, 'startTransition'));
+  assert.equal(h.show.status, 'idle');
+  assert.equal(h.show.holdMusic, true);
+  assert.equal(find(h.advance(20), 'startTransition'), undefined, 'nothing lands by itself');
+  // Parlem on again: the Hold comes back over the same music.
+  const on = h.send('hold', { on: true });
+  assert.ok(!find(on, 'holdMusic') && !find(on, 'songToHoldMusic'));
+  assert.equal(h.show.status, 'hold');
+  // «Reprèn» (the console sends Next with no song): the next song builds out of the Hold music.
+  const start = find(h.send('next'), 'startTransition');
+  assert.ok(start && start.fromHoldMusic, 'Next on Hold music starts the next song from it');
   assert.equal(start.plan.a, null);
   h.until(() => h.show.status === 'playing');
   assert.equal(h.show.position, position + 1);
@@ -180,7 +190,7 @@ test('releasing a short Hold un-ducks the song and auto-advance resumes after a 
   assert.deepEqual(rejected(h.send('hold', { on: false })), ['notHolding']);
 });
 
-test('Back undoes the last landing: the song becomes next again, the drum turns back, Hold music plays', () => {
+test('Back undoes the last landing: the song becomes next again, the drum turns back, the previous song plays again from its hook, ducked (D345)', () => {
   const h = setup();
   startAndLand(h);
   h.until(() => h.show.position === 1, 60);
@@ -191,17 +201,34 @@ test('Back undoes the last landing: the song becomes next again, the drum turns 
   assert.ok(find(out, 'rewind'));
   // The first song comes back at its own place in the round's drum order (D237), with every song still to play.
   assert.deepEqual(find(out, 'drumBack'), { type: 'drumBack', insertId: first, selectId: first, ids: drumOrder(queueBefore, h.show.drumSeed) });
-  assert.equal(get(out, 'holdMusic').mood, 'error', 'Back plays the error Hold music');
+  assert.equal(find(out, 'holdMusic'), undefined, 'no Hold music, no fail music');
+  const replay = get(out, 'replaySong');
+  assert.equal(replay.songId, first, 'the previous song comes back');
+  const landedHook = [...h.show.history].reverse().find((m) => m.songId === first)?.hookId;
+  assert.equal(replay.hookId, landedHook, 'from the hook it landed on');
+  assert.ok(Math.abs(replay.at - (h.clock.t + HOLD.rewindSec)) < 1e-9, 'as the rewind ends');
+  const duck = out.filter((e) => e.type === 'duck').at(-1);
+  assert.ok(duck?.type === 'duck' && duck.db === volumeDb(VOLUME_DEFAULTS.songsParlem) && duck.at != null && duck.at <= replay.at, 'ducked as in Parlem');
   assert.equal(h.show.position, 0);
   assert.equal(h.show.status, 'hold');
-  assert.equal(h.show.current, null);
+  assert.equal(h.show.hold?.reason, 'back');
+  assert.equal(h.show.current?.songId, first);
+  // It loops near its end until Next.
+  const endAt = h.show.current?.endCtx ?? 0;
+  const later = h.until(() => h.clock.t > endAt + 30, 600);
+  assert.equal(find(later, 'songToHoldMusic'), undefined);
+  assert.ok(h.show.loop?.purpose === 'stay' && h.show.current?.songId === first, 'it loops');
   assert.deepEqual(h.show.queue, queueBefore, 'the Queue order never changes');
   assert.ok(h.show.landings.find((l) => l.songId === second)?.undone);
   const [undone] = emitted(h.log, 'landing.undone');
   assert.equal(undone?.songId, second);
-  // Back again: further back. Then nothing left to undo.
-  h.send('back');
+  // Back again: the round's first landing goes, and what played before it comes back (never the fail music).
+  const again = h.send('back');
+  assert.ok(find(again, 'rewind'));
+  assert.equal(find(again, 'replaySong'), undefined);
+  assert.notEqual(find(again, 'holdMusic')?.mood, 'error');
   assert.equal(h.show.position, -1);
+  assert.equal(h.show.current, null);
   assert.deepEqual(rejected(h.send('back')), ['nothingToUndo']);
   // Next lands the first song again, out of Hold music.
   const start = get(h.send('next'), 'startTransition');

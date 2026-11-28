@@ -80,7 +80,7 @@ import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedSt
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
-import { planTransition, summarize, LOOKAHEAD_SEC } from '../plan/planner.ts';
+import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { tempoMatch } from '../plan/tempo.ts';
@@ -147,6 +147,15 @@ export interface Transition {
   aExitStart: number | null;
   fromHoldMusic: boolean;
   afterLanding: null | 'back' | 'hold' | 'claim' | 'stay';
+  /** The music the Spin built out of, with no song before it (a round's first landing): Back puts it back (D345). */
+  before?: MusicBefore | null;
+}
+
+/** The music that played with no song (a bed, or Hold music), as a Spin found it. */
+export interface MusicBefore {
+  bed: Bed | null;
+  bedSet: MusicSet;
+  holdMusic: boolean;
 }
 
 /** An open Suspense: its loop runs bar by bar until it is released (or releases itself). */
@@ -169,6 +178,9 @@ export interface SuspenseState {
   teases: number;
   /** It started from Aguanta (B held, then A: D144): a cancel goes back to Aguanta, else back to playing. */
   fromStay: boolean;
+  /** The outgoing song as it was when its exit started (a Spin turned Suspense after A's exit started): a Back,
+   * Parlem, Aguanta or cancel brings it back on this clock (D347). */
+  exitedA?: PlayingSong | null;
 }
 
 export interface Landing {
@@ -177,6 +189,8 @@ export interface Landing {
   T: number;
   atMs: number;
   undone: boolean;
+  /** What played before it when no song did (a round's first landing): Back puts it back (D345). */
+  before?: MusicBefore | null;
 }
 
 /** Next was pressed but the song is still decoding. */
@@ -228,6 +242,8 @@ export interface RejectEffect {
 export interface PrefetchEffect {
   type: 'prefetch';
   ids: number[];
+  /** Kept decoded too, nothing more: the song before the current one, which Back plays again (D345). */
+  keep?: number[];
 }
 export interface StartTransitionEffect {
   type: 'startTransition';
@@ -276,6 +292,24 @@ export interface DuckEffect {
   type: 'duck';
   db: number;
   seconds: number;
+  /** When the glide starts (audio clock); now when absent. */
+  at?: number;
+}
+/**
+ * A song comes back without a Spin (D345, D347): song second `offset` plays at `at` at `rate`, fading in over `fadeSec`,
+ * trimmed as when it landed. The previous song after Back, from its hook; an outgoing song back from its exit after a
+ * cancelled Suspense, on its own clock. `fromMusic`: Hold music or a bed plays, and gives way to it.
+ */
+export interface ReplaySongEffect {
+  type: 'replaySong';
+  songId: number;
+  hookId: string;
+  at: number;
+  offset: number;
+  rate: number;
+  trimDb: number;
+  fadeSec: number;
+  fromMusic: boolean;
 }
 export interface HoldMusicEffect {
   type: 'holdMusic';
@@ -500,6 +534,7 @@ export type Effect =
   | LandedEffect
   | CancelTransitionEffect
   | DuckEffect
+  | ReplaySongEffect
   | CueEffect
   | HoldMusicEffect
   | SongToHoldMusicEffect
@@ -721,6 +756,8 @@ export class Show {
   current: PlayingSong | null = null;
   transition: Transition | null = null;
   pending: PendingNext | null = null;
+  /** Back is waiting for this previous song to be decoded, to play it again (D345). */
+  replayWanted: number | null = null;
   hold: HoldState | null = null;
   holdMusic = false;
   /** The playing song repeating a phrase, or null. */
@@ -1255,6 +1292,14 @@ export class Show {
       this.pending = null;
       this.beginTransition(p.reqId, p.songId, p.targetPos);
       this.emitState();
+    }
+    // Back was waiting for the previous song (it wasn't decoded): it comes back now, out of the Hold music.
+    if (this.replayWanted === songId) {
+      this.replayWanted = null;
+      if (this.status === 'hold' && this.hold?.reason === 'back' && !this.current && this.queue[this.position] === songId) {
+        this.replayFromHook(songId, this.env.now() + 0.05);
+        this.emitState();
+      }
     }
     return this.flush();
   }
@@ -1887,6 +1932,7 @@ export class Show {
       aExitStart: plan.a?.exitStart ?? null,
       fromHoldMusic: this.holdMusic || this.bed != null,
       afterLanding: null,
+      before: A ? null : { bed: this.bed, bedSet: this.bedSet, holdMusic: this.holdMusic },
     };
     // Without a usable outgoing song (it ran out), the runtime fades whatever is left of it.
     if (!A) this.current = null;
@@ -1982,6 +2028,7 @@ export class Show {
     this.suspense = {
       id, reqId, songId, targetPos, open, seed, startedAt: now, autoReleaseAt: now + SUSPENSE.autoReleaseSec, nextBar: 0,
       fromSongId: A ? A.songId : null, fromHoldMusic, hover, teases: 0, fromStay,
+      exitedA: !A && cur && spin?.fromSongId === cur.songId ? { ...cur } : null,
     };
     if (open.loop && cur) {
       // A keeps playing: its phrase repeats from its end until the release lands B on it.
@@ -2125,21 +2172,32 @@ export class Show {
 
   /**
    * Back, Hold or a cancel during an open Suspense: like a cancelled Spin, nothing lands. A stays if its exit had not
-   * started (over A's loop it never left); otherwise Hold music takes over. A cancel (D144, D145) backs the build out
-   * (it fades away rather than stops) and goes back to where the Suspense started: Aguanta, or the song playing on.
+   * started (over A's loop it never left). If it had, A comes back on its own clock, as after a cancelled Spin (D347):
+   * ducked in the Hold that Back, Parlem or the cancel enter, at full volume for Aguanta (`stay`), and it loops. Only
+   * with no outgoing song (the Suspense built out of music) does Hold music take over. A cancel (D144, D145) of a
+   * Suspense whose A never left backs the build out (it fades away rather than stops) and goes back to where the
+   * Suspense started: Aguanta, or the song playing on.
    */
-  cancelSuspense(s: SuspenseState, reason: 'back' | 'hold' | 'cancel') {
+  cancelSuspense(s: SuspenseState, reason: 'back' | 'hold' | 'cancel', { stay = false }: { stay?: boolean } = {}) {
     const now = this.env.now();
     // Over A's loop A never left: it plays on from the phrase it is in.
     const overLoop = s.open.loop != null && this.current?.songId === s.open.loop.songId;
     const keepOutgoing = overLoop || (s.fromSongId != null && s.open.a != null && s.open.a.exitStart > now + 0.05 && this.current?.songId === s.fromSongId);
+    // A left (its exit started, here or in the Spin the Suspense came from): its clock, to bring it back.
+    const exited = keepOutgoing ? null : s.fromSongId != null && this.current?.songId === s.fromSongId ? this.current : s.exitedA ?? null;
+    const comesBack = exited != null && this.env.analysis(exited.songId) != null;
     if (!keepOutgoing) this.current = null;
     if (this.loop?.purpose === 'suspense') this.loop = null;
     this.suspense = null;
     const lastId = this.position >= 0 ? this.queue[this.position] : null;
     const backOut = reason === 'cancel';
     this.out.push({ type: 'cancelTransition', planId: s.id, keepOutgoing, drum: { insertId: lastId, selectId: lastId, ids: this.drumIds(this.position) }, ...(backOut ? { backOut } : {}) });
-    this.emit({ type: 'transition.cancelled', id: s.id, reason, keptOutgoing: keepOutgoing, atMs: this.env.toEpochMs(now) });
+    this.emit({ type: 'transition.cancelled', id: s.id, reason, keptOutgoing: keepOutgoing || comesBack, atMs: this.env.toEpochMs(now) });
+    if (comesBack && exited) {
+      const at = now + HOLD.recueLeadSec;
+      this.replay({ ...exited, startCtx: at, offset: exited.offset + (at - exited.startCtx) * exited.rate }, HOLD.recueFadeSec);
+      return this.enterHold(reason === 'back' ? 'back' : 'cancel', { music: false, duck: !stay });
+    }
     if (!backOut || !keepOutgoing) return this.enterHold(reason === 'back' ? 'back' : 'cancel', { music: !keepOutgoing });
     if (s.fromStay) return this.enterHold('hold', { music: false, duck: false });
     // The song plays on, as it did before the Suspense (with the auto-advance off, D145, nothing lands by itself).
@@ -2166,7 +2224,7 @@ export class Show {
     this.status = 'playing';
     this.history.push({ ...summarize(plan), songId: t.songId, phase: plan.phase });
     const atMs = this.env.toEpochMs(t.T);
-    this.landings.push({ songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false });
+    this.landings.push({ songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false, before: t.before ?? null });
     this.journal({ kind: 'song.landed', round: this.round.number, position: t.targetPos, songId: t.songId }, atMs);
     this.out.push({ type: 'landed', planId: t.id, plan });
     const completes = this.phaseStep(t.targetPos)?.completes ?? 0;
@@ -2231,9 +2289,16 @@ export class Show {
     if (this.status === 'hold') return;
     void reqId;
     if (this.transition) this.cancel(this.transition, 'hold', { stay: !duck });
-    else if (this.suspense) this.cancelSuspense(this.suspense, 'hold');
+    else if (this.suspense) this.cancelSuspense(this.suspense, 'hold', { stay: !duck });
     else {
       if (this.pending) this.pending = null;
+      // Parlem again over the music it was tapped off on (D347): the Hold comes back, the music as it is.
+      if (!this.current && (this.holdMusic || this.bed != null)) {
+        this.status = 'hold';
+        this.hold = { since: this.env.now(), reason: 'hold', ducked: true };
+        this.timers.autoAt = null;
+        return;
+      }
       this.enterHold('hold', { music: !this.current, duck });
       return;
     }
@@ -2260,8 +2325,11 @@ export class Show {
       this.timers.autoAt = this.autoAdvanceAllowed() ? this.pressAfterRelease(now) : null;
       return;
     }
-    // On Hold music there is no song to go back to: releasing the Hold moves on to the next song.
-    this.next(reqId);
+    // No song (Hold music, the fail music, a bed): Parlem off only ends Parlem (D347). The music plays on, nothing lands
+    // and nothing advances by itself: the show waits, idle, for «Següent» (the console's «Reprèn» sends `next` here).
+    this.hold = null;
+    this.status = 'idle';
+    this.timers.autoAt = null;
   }
 
   /** After a Hold is released with the song still playing: let it breathe, then land on one of its phrases. */
@@ -2363,8 +2431,9 @@ export class Show {
     this.bed = null;
   }
 
+  /** The fail music only in a failed Check's Hold (D345: never after Back). */
   holdMood(): HoldMood {
-    return this.hold?.reason === 'back' || this.hold?.reason === 'checkFailed' ? 'error' : 'hold';
+    return this.hold?.reason === 'checkFailed' ? 'error' : 'hold';
   }
 
   // The ducked song hands over to Hold music (a long Hold, or the song is running out).
@@ -2418,10 +2487,13 @@ export class Show {
   }
 
   // Undo the last landing: that song stops counting and becomes the next song again. The Queue's order
-  // is untouched; only the position moves back. The drum turns back one card; Hold and Hold music.
+  // is untouched; only the position moves back. The drum turns back one card. The undone song rewinds out and the
+  // previous one comes back from its hook, ducked in Back's Hold, looping near its end until «Següent» (D345); before
+  // the round's first landing, what played before it comes back.
   undo() {
     const undoneId = this.queue[this.position];
     const now = this.env.now();
+    const rewound = this.current != null;
     if (this.current) {
       this.out.push({ type: 'duck', db: 0, seconds: 0.03 });
       this.out.push({ type: 'rewind', songId: this.current.songId });
@@ -2436,9 +2508,65 @@ export class Show {
     if (this.scene === 'check') this.requeueClaims();
     const prevId = this.position >= 0 ? this.queue[this.position] : null;
     this.out.push({ type: 'drumBack', insertId: prevId, selectId: prevId, ids: this.drumIds(this.position) });
-    this.enterHold('back', { music: true, musicDelaySec: HOLD.rewindSec * 0.8 });
+    // The previous song starts as the rewind ends (or at once over music), the bus ducked just before it.
+    const at = now + (rewound ? HOLD.rewindSec : 0.05);
+    this.loop = null;
+    this.status = 'hold';
+    this.hold = { since: now, reason: 'back', ducked: true };
+    this.timers.autoAt = null;
+    this.replayWanted = null;
+    if (prevId != null) {
+      if (this.replayFromHook(prevId, at)) this.out.push({ type: 'duck', db: this.parlemDb(), seconds: HOLD.duckSec, at: Math.max(now, at - HOLD.duckSec) });
+      else {
+        // Not decoded (a restarted page): Hold music until it is, then it comes back (decoded).
+        this.replayWanted = prevId;
+        this.startHoldMusic(at);
+      }
+    } else this.restoreMusic(landing?.before ?? null, rewound ? now + HOLD.rewindSec * 0.5 : at); // fading in under the rewind's end
     this.emit({ type: 'landing.undone', songId: undoneId, position: this.position + 1, atMs: this.env.toEpochMs(now) });
     this.prefetch();
+  }
+
+  /** `songId` comes back from the hook it landed on (else its first usable one) at `at`, as the playing song (D345). */
+  replayFromHook(songId: number, at: number): boolean {
+    const analysis = this.env.analysis(songId);
+    if (!analysis) return false;
+    const landedHook = [...this.history].reverse().find((h) => h.songId === songId)?.hookId;
+    const hooks = usableHooks(analysis);
+    const hook = hooks.find((h) => h.id === landedHook) ?? hooks[0];
+    if (!hook) return false;
+    const offset = Math.max(0, hook.downbeatSec - (hook.pickupSec || 0));
+    this.replay({ songId, startCtx: at, offset, rate: 1, landedDownbeatIndex: hook.downbeatIndex ?? null, hookId: hook.id, endCtx: at + analysis.source.durationSec - offset }, HOLD.replayFadeSec);
+    return true;
+  }
+
+  /** The song `song` plays from its clock (`startCtx`, `offset`), out of whatever music plays now. */
+  replay(song: PlayingSong, fadeSec: number) {
+    const analysis = this.env.analysis(song.songId);
+    const hook = analysis?.hooks.find((h) => h.id === song.hookId);
+    const fromMusic = this.holdMusic || this.bed != null;
+    this.out.push({
+      type: 'replaySong', songId: song.songId, hookId: song.hookId, at: song.startCtx, offset: song.offset, rate: song.rate,
+      trimDb: analysis && hook ? trimDbFor(analysis, hook) : 0, fadeSec, fromMusic,
+    });
+    this.current = song;
+    this.holdMusic = false;
+    this.bed = null;
+  }
+
+  /** Back of the round's first landing: the music the first Spin built out of comes back (D345), else Hold music. */
+  restoreMusic(before: MusicBefore | null, at: number) {
+    if (before?.bed === 'intro') {
+      this.out.push({ type: 'introMusic', at, fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
+      this.bed = 'intro';
+      this.holdMusic = false;
+    } else if (before?.bed === 'interval') {
+      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb });
+      this.bed = 'interval';
+      this.bedSet = before.bedSet;
+      this.holdMusic = false;
+    } else if (this.holdMusic) this.switchToHoldMusic(this.holdMood()); // the fail music gives way to Hold music
+    else this.startHoldMusic(at);
   }
 
   // Cancel the running Spin `t` (Back or Hold pressed during it). The outgoing song stays, even after its exit
@@ -4115,7 +4243,9 @@ export class Show {
     const ids = [this.queue[this.position], this.queue[this.position + 1], this.queue[this.position + 2]].filter((id) => id != null);
     // An open Suspense teases the songs it hovers over: their audio stays decoded too.
     for (const id of this.suspense?.hover ?? []) if (!ids.includes(id)) ids.push(id);
-    this.out.push({ type: 'prefetch', ids });
+    // The song before the current one stays decoded: Back plays it again (D345).
+    const previous = this.position >= 1 ? this.queue[this.position - 1] : null;
+    this.out.push({ type: 'prefetch', ids, ...(previous != null && !ids.includes(previous) ? { keep: [previous] } : {}) });
   }
 
   /** A song as the remotes see it; an id missing from the catalog still gets a placeholder. */

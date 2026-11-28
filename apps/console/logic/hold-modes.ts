@@ -36,6 +36,14 @@ export function holdPress(mode: HoldMode, active: HoldMode | null): CommandField
   return withDuck(mode === 'talk');
 }
 
+/**
+ * What «Reprèn» sends (D347): over a song, the Hold ends and the song plays on (`hold {on: false}`, as Parlem off); with
+ * no song (Hold music, the fail music, a bed), the next song starts (`next`). Parlem off there only ends Parlem.
+ */
+export function resumeCommand(state: Pick<ShowState, 'current'>): { cmd: 'next' } | { cmd: 'hold'; args: CommandFields['hold'] } {
+  return state.current ? { cmd: 'hold', args: { on: false } } : { cmd: 'next' };
+}
+
 /** What a mode button's second level is now. */
 export interface SecondLevel {
   /** It is on: a Pausa (Parlem), an open Suspens (Aguanta). */

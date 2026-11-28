@@ -222,6 +222,8 @@ export const HOLD = Object.freeze({
   recueLeadSec: 0.06,
   /** …with a crossfade this long from what its exit left. */
   recueFadeSec: 0.03,
+  /** Back (D345): the previous song comes back from its hook as the undone one's rewind ends, fading in this long. */
+  replayFadeSec: 0.3,
   /** Back: the undone song rewinds out for this long before Hold music comes in. */
   rewindSec: 1.1,
   /** A Spin closer than this to its landing can no longer be cancelled; Back or Hold act just after it. */

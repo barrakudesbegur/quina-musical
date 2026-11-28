@@ -448,7 +448,7 @@ function apply(effect: Effect): void {
     case 'reject':
       return flash(`${effect.cmd ?? 'command'}: ${effect.reason}${effect.detail ? ` (${effect.detail})` : ''}`);
     case 'prefetch':
-      return prefetch(effect.ids);
+      return prefetch(effect.ids, effect.keep ?? []);
     case 'startTransition':
       recorder?.plan(effect.plan);
       return startTransition(effect);
@@ -457,7 +457,9 @@ function apply(effect: Effect): void {
     case 'cancelTransition':
       return cancelTransition(effect);
     case 'duck':
-      return graph.glide(graph.holdDuck.gain, effect.db, effect.seconds);
+      return graph.glide(graph.holdDuck.gain, effect.db, effect.seconds, effect.at);
+    case 'replaySong':
+      return replaySong(effect);
     case 'cue':
       // A repeat of the phrase loop (Aguanta, Suspense): the playing song jumps back to the phrase's start.
       if (rt.current?.songId === effect.songId) rt.current.cue(effect.at, effect.offset, LOOP.fadeSec);
@@ -898,8 +900,8 @@ function stopAll(fadeSec: number): void {
   void now;
 }
 
-function prefetch(ids: readonly number[]): void {
-  const keep = [...ids, rt.current?.songId, rt.incoming?.songId, rt.outgoing?.songId];
+function prefetch(ids: readonly number[], decodedOnly: readonly number[] = []): void {
+  const keep = [...ids, ...decodedOnly, rt.current?.songId, rt.incoming?.songId, rt.outgoing?.songId];
   loader.retain(keep);
   stems.retain(keep);
   signatures.retain(keep);
@@ -924,6 +926,37 @@ function prefetch(ids: readonly number[]): void {
         run(machine().decodeFailed(id, 'the next song could not be loaded'));
       });
   }
+  // The song before the current one, which Back plays again (D345): decoded, its Signatures for its own exit.
+  for (const id of decodedOnly) {
+    signatures.ensure(id);
+    loader.ensure(id).then(() => run(machine().decoded(id)), (error: unknown) => console.warn('decode', id, error));
+  }
+}
+
+/**
+ * A song comes back without a Spin (D345, D347): the previous song after Back, or an outgoing song back from its
+ * exit after a cancelled Suspense. A fresh deck on the machine's clock, fading in; the music playing gives way.
+ */
+function replaySong({ songId, hookId, at, offset, rate, trimDb, fadeSec, fromMusic }: EffectOf<'replaySong'>): void {
+  const entry = loader.get(songId);
+  if (!entry) return console.warn('replay: not decoded', songId); // the machine only asks for a decoded song
+  const start = Math.max(at, ctx.currentTime + 0.01);
+  if (fromMusic) {
+    holdMusic.stop({ at: start, fadeSec: Math.max(1, fadeSec) });
+    void holdMusic.starting?.then(() => holdMusic.stop({ fadeSec: 1 }));
+    winningLoop.stop({ at: start, fadeSec: Math.max(1, fadeSec) });
+    stopSets({ at: start, fadeSec: Math.max(1, fadeSec) });
+  }
+  if (rt.current && rt.current.songId !== songId) rt.current.fadeOut(0.3, start);
+  else if (rt.current) rt.current.fadeOut(Math.max(0.05, fadeSec), start);
+  const deck = new Deck(graph, { songId, buffer: entry.buffer, analysis: entry.analysis, trimDb });
+  deck.hookId = hookId;
+  deck.signatures = signatures.buffersFor(songId);
+  deck.fader.gain.setValueAtTime(0, start);
+  deck.fader.gain.linearRampToValueAtTime(1, start + Math.max(0.01, fadeSec));
+  deck.start(start, offset + (start - at) * rate, rate);
+  rt.current = deck;
+  void stems.ensureLanes(songId, hookId, entry.analysis).then((lanes) => (deck.lanes = lanes));
 }
 
 async function playSfx(name: SoundName, at = ctx.currentTime + 0.01, out: AudioNode = graph.vol.padFx): Promise<void> {
@@ -1087,7 +1120,8 @@ function resumePlayback({ at, fadeSec, song, discard }: EffectOf<'resumePlayback
 
 // The music never stops by accident: whatever went wrong, Hold music covers silence the machine did not ask for.
 function ensureMusic(): void {
-  if (!show || ['locked', 'idle'].includes(show.status)) return;
+  // Idle with music on (Parlem tapped off over Hold music, D347) is still a show that must not go silent.
+  if (!show || show.status === 'locked' || (show.status === 'idle' && !show.holdMusic && show.bed == null)) return;
   if (rt.current || rt.incoming || holdMusic.playing || winningLoop.playing || allSets().some((p) => p.playing) || throwPlayer.playing) return;
   console.warn('watchdog: no music while', show.status, '— starting Hold music');
   holdMusic.start({ levelDb: HOLD.holdMusicLevelDb, fadeSec: 1 }).catch((e) => console.error('hold music', e));
@@ -1096,7 +1130,7 @@ function ensureMusic(): void {
 // Act only when the silence lasts two checks in a row (a track may be starting).
 let silentChecks = 0;
 function watchdog(): void {
-  if (ctx.state !== 'running' || !show || ['locked', 'idle'].includes(show.status)) return;
+  if (ctx.state !== 'running' || !show || show.status === 'locked' || (show.status === 'idle' && !show.holdMusic && show.bed == null)) return;
   const silent = !rt.current && !rt.incoming && !holdMusic.playing && !winningLoop.playing && !allSets().some((p) => p.playing) && !throwPlayer.playing;
   silentChecks = silent ? silentChecks + 1 : 0;
   if (silentChecks >= 2) {

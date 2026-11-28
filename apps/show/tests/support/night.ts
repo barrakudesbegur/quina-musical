@@ -306,13 +306,15 @@ export function runNight({ seed, rounds = 12, cardsInPlay = '1-200,400-499', tic
     const backAt = random() < 0.25 ? Math.floor(between(5, 40)) : -1;
     const falseClaimAt = random() < 0.25 ? Math.floor(between(3, 30)) : -1;
     let bingo = false;
+    // «Reprèn» as the console sends it (D347): over a song the Hold ends; over Hold music or the fail music, Next.
+    const resume = () => (show.current ? send('hold', { on: false }) : send('next'));
     for (let guard = 0; !bingo && guard < 200; guard++) {
       // Until the next landing (auto-advance runs at the Pace; in final the presenters press Next).
       const before = landed();
       for (let wait = 0; landed() === before && wait < 40; wait++) {
         if (run(5, () => landed() > before)) break;
         if (show.status === 'playing' && show.timers.autoAt == null && !show.transition) send('next');
-        if (show.status === 'hold' && !show.transition) send('hold', { on: false });
+        if (show.status === 'hold' && !show.transition) resume();
       }
       if (landed() === before) throw new Error(`night ${seed}: round ${round} stalled at position ${show.position} (${show.status}, ${show.scene})`);
       const t = log.transitions.at(-1);
@@ -368,7 +370,7 @@ export function runNight({ seed, rounds = 12, cardsInPlay = '1-200,400-499', tic
           if (claim) {
             pressThrough(claim.claimId);
             run(between(6, 15));
-            send('hold', { on: false });
+            resume();
           }
         }
       } else if (index === holdAt) {
@@ -378,12 +380,12 @@ export function runNight({ seed, rounds = 12, cardsInPlay = '1-200,400-499', tic
         run(between(45, 75));
         send('hold', { on: false });
       } else if (index === backAt) {
-        // Back: the song is undone, the error Hold music, then the same song lands again. The undone landing
-        // stays in the log: the room heard it.
+        // Back: the song is undone and the previous one plays again (D345), then the same song lands again. The undone
+        // landing stays in the log: the room heard it.
         run(between(2, 5));
         send('back');
         run(between(5, 12));
-        send('hold', { on: false });
+        resume();
       }
     }
     if (!bingo) throw new Error(`night ${seed}: round ${round} never reached its Bingo`);

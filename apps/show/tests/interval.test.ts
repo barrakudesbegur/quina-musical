@@ -425,11 +425,11 @@ test('U205: Parlem never hands over to Hold music by itself, it loops; Back stil
   assert.ok(!('holdMusicAtMs' in (h.show.snapshot().hold ?? {})), 'no takeover countdown');
   // The setting is gone: setGame refuses it.
   assert.ok(!checkCommand({ v: 1, type: 'cmd', cmd: 'setGame', holdMusicOn: false }).ok);
-  // Back still brings Hold music (never silence).
+  // Back of the round's first landing: what played before it comes back, never the fail music (D345).
   h.send('hold', { on: false });
   const back = h.send('back');
-  assert.equal(find(back, 'holdMusic')?.mood, 'error');
-  assert.ok(h.show.holdMusic);
+  assert.notEqual(find(back, 'holdMusic')?.mood, 'error');
+  assert.ok(h.show.holdMusic || h.show.bed != null, 'music, never silence');
   // A journal from before U205, with the old switch and delay: read and ignored.
   const fresh = setup({ seed: 6 });
   const record = replayJournal(journalOf(fresh.log));

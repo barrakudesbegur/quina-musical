@@ -5,7 +5,7 @@ import { HAS_DATA, NO_CARD, dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import { COMMAND_NAMES, VOLUME_DEFAULTS, checkGamePlan, replayJournal, volumeDb, type CommandName, type EventOf, type JournalEntry, type ShowEvent, type ShowEventType, type ShowScene } from '@quina/protocol';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
-import { FLOW, INTERVAL, THROW } from '../engine/src/config.ts';
+import { FLOW, HOLD, INTERVAL, THROW } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
 import type { Effect, EffectOf, EffectType } from '../engine/src/show/show.ts';
 import { hookLoop, bestHook } from '../engine/src/plan/hookloop.ts';
@@ -323,10 +323,72 @@ test('an invalid Claim: its reveals stop at the first ✗, its cue is the fail m
   assert.equal(find(back, 'songToHoldMusic')?.mood, 'error', 'the ducked song washes out into the error Hold music');
   assert.equal(h.show.winners.length, 0);
   assert.deepEqual(journalOf(out).filter((e) => e.kind === 'claim.decided').map((e) => e.kind === 'claim.decided' && [e.verdict, e.winningSongId, e.position, e.manual ?? false]), [['invalid', null, 2, false]]);
-  // Resume: the next song builds out of the Hold music.
-  const resume = h.send('hold', { on: false });
+  // Parlem off only ends Parlem (D347): the fail music plays on, nothing lands and nothing advances by itself.
+  const position = h.show.position;
+  const off = h.send('hold', { on: false });
+  assert.ok(!find(off, 'startTransition') && !find(off, 'holdMusic') && !find(off, 'songToHoldMusic'));
+  assert.equal(h.show.status, 'idle');
+  assert.equal(h.show.hold, null);
+  assert.ok(h.show.holdMusic && h.show.holdMusicMood === 'error', 'the fail music goes on');
+  const wait = h.advance(20);
+  assert.ok(!find(wait, 'startTransition'));
+  assert.equal(h.show.position, position);
+  // «Reprèn» (the console sends Next with no song, D347): the next song builds out of the fail music.
+  const resume = h.send('next');
   assert.ok(find(resume, 'startTransition')?.fromHoldMusic);
   assert.equal(h.show.scene, 'play');
+});
+
+test("D345: Back of the round's first landing puts back the intro the first Spin built out of; Back twice steps back a song each time", () => {
+  const h = flow(3, { doors: true });
+  h.send('roundIntro');
+  h.send('newRound');
+  h.advance(FLOW.shuffleSec + 0.1);
+  h.send('next');
+  h.until(() => h.show.position === 0 && h.show.status === 'playing');
+  const first = h.send('back');
+  assert.ok(find(first, 'rewind'));
+  const intro = find(first, 'introMusic');
+  assert.ok(intro && Math.abs(intro.at - (h.clock.t + HOLD.rewindSec * 0.5)) < 1e-9, "the intro comes back fading in under the rewind's end");
+  assert.equal(find(first, 'holdMusic'), undefined, 'no Hold music, no fail music');
+  assert.equal(h.show.bed, 'intro');
+  assert.equal(h.show.position, -1);
+  // Three landings, then Back twice: each Back plays the song before.
+  landSongs(h, 3);
+  const [a, b] = h.show.queue;
+  const one = h.send('back');
+  assert.equal(find(one, 'replaySong')?.songId, b);
+  assert.equal(h.show.current?.songId, b);
+  h.advance(3);
+  const two = h.send('back');
+  assert.ok(find(two, 'rewind'), 'the replayed song rewinds out in turn');
+  assert.equal(find(two, 'replaySong')?.songId, a);
+  assert.equal(h.show.position, 0);
+  assert.equal(h.show.hold?.reason, 'back');
+  assert.ok(!h.log.slice(-40).some((e) => e.type === 'holdMusic' && e.mood === 'error'));
+});
+
+test('D345: Back over the fail music plays the previous song out of it; a previous song not decoded comes back once it is', () => {
+  const h = flow();
+  landSongs(h, 3);
+  h.send('holdMusic');
+  const back = h.send('back');
+  const replay = find(back, 'replaySong');
+  assert.ok(replay && replay.fromMusic, 'out of the Hold music');
+  assert.equal(h.show.holdMusic, false);
+  // Not decoded: Hold music (not the fail music) until it is.
+  let ready = true;
+  const h2 = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, decoded: (id) => ready || id !== QUEUE[1] });
+  h2.send('unlock');
+  landSongs(h2, 3);
+  ready = false; // as after a restarted page: the song before isn't decoded
+  const wait = h2.send('back');
+  assert.equal(find(wait, 'replaySong'), undefined);
+  assert.equal(find(wait, 'holdMusic')?.mood, 'hold');
+  ready = true;
+  const later = h2.show.decoded(QUEUE[1]);
+  assert.equal(find(later, 'replaySong')?.songId, QUEUE[1]);
+  assert.equal(h2.show.current?.songId, QUEUE[1]);
 });
 
 test('the Check decides: the cue makes a pass valid and a fail invalid; only a Review decides against the card, marked manual', () => {

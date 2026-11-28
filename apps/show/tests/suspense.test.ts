@@ -379,7 +379,7 @@ test('the show (D177): B pressed while a Spin runs, before A exits: the Spin bec
   assert.equal(h.show.current?.songId, t.songId);
 });
 
-test("the show (D177): after A's exit started, A leaves as planned and the build runs on B's grid from where its move ends; a cancel goes to Hold music", () => {
+test("the show (D177): after A's exit started, A leaves as planned and the build runs on B's grid from where its move ends; a cancel brings A back, ducked (D347)", () => {
   const { h, t } = spinning(4);
   const at = t.aExitStart! + 0.2;
   assert.ok(t.T - at > 0.3, 'time left before the landing');
@@ -396,8 +396,35 @@ test("the show (D177): after A's exit started, A leaves as planned and the build
   h.advance(2);
   assert.ok(h.log.some((e) => e.type === 'suspenseBar'), 'the build runs');
   const cancel = h.send('suspense', { on: false, cancel: true });
-  assert.deepEqual(emitted(cancel, 'transition.cancelled').map((e) => [e.id, e.reason, e.keptOutgoing]), [[t.id, 'cancel', false]]);
-  assert.equal(h.show.holdMusic, true, 'nothing to back out to: Hold music');
+  assert.deepEqual(emitted(cancel, 'transition.cancelled').map((e) => [e.id, e.reason, e.keptOutgoing]), [[t.id, 'cancel', true]]);
+  const replay = cancel.find((e) => e.type === 'replaySong');
+  assert.ok(replay?.type === 'replaySong' && replay.songId === t.fromSongId, 'A comes back');
+  const after = () => h.show; // read afresh (not narrowed by the checks before)
+  assert.equal(after().holdMusic, false, 'no Hold music');
+  assert.equal(after().current?.songId, t.fromSongId);
+  assert.equal(after().hold?.ducked, true, 'ducked');
+});
+
+test('D347: Back, Parlem or Aguanta during a Suspense whose A has left bring A back on its own clock: ducked, or at full volume for Aguanta; it loops', () => {
+  for (const press of ['back', 'parlem', 'aguanta'] as const) {
+    const { h, t } = spinning(4);
+    h.advance(t.aExitStart! + 0.2 - h.clock.t);
+    h.send('suspense', { on: true });
+    const show = () => h.show; // read afresh (not narrowed by the check before)
+    assert.equal(show().current, null, 'A left');
+    h.advance(2);
+    const out = press === 'back' ? h.send('back') : h.send('hold', { on: true, duck: press === 'parlem' });
+    const replay = out.find((e) => e.type === 'replaySong');
+    assert.ok(replay?.type === 'replaySong' && replay.songId === t.fromSongId, `${press}: A comes back`);
+    assert.ok(!out.some((e) => e.type === 'holdMusic' || e.type === 'songToHoldMusic'), `${press}: no Hold music`);
+    assert.equal(show().current?.songId, t.fromSongId);
+    assert.equal(show().hold?.ducked, press !== 'aguanta', press);
+    assert.equal(show().hold?.reason, press === 'back' ? 'back' : 'cancel');
+    const endAt = show().current?.endCtx ?? 0;
+    const later = h.until(() => h.clock.t > endAt + 30, 600);
+    assert.ok(!later.some((e) => e.type === 'songToHoldMusic'), `${press}: never runs out`);
+    assert.ok(show().loop?.purpose === 'stay', `${press}: it loops`);
+  }
 });
 
 test("the show (D177): in the Spin's last 0.15 s B lands, then goes into Aguanta (B is held)", () => {
