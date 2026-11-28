@@ -2221,7 +2221,7 @@ The user: "i would like that the tick sounds of the [drum] spinning align with t
 The user: "i may not like the new ticking method when i hear it, so make the commit easy to then undo, in case i dont want it". So it lands as one self-contained commit (nothing else mixed in, its tests included), so `git revert <sha>` restores today's ticks cleanly; no switch kept in the code (D84).
 By: the user. Source: the user's message of 29 Nov. Lives in: requirements/show-and-music.md › The Spin.
 
-### D353 · The Mac app prepares a spare laptop's no-terminal steps itself · 2026-11-29 · Active
+### D353 · The Mac app prepares a spare laptop's no-terminal steps itself · 2026-11-29 · Amended by D362
 The setup session's T9, the user: "t9 a". The Mac app shows one button per missing preparation step that needs no terminal: pull the repertoire's media (about 7 GB, resumable), fetch the Game plan, and whatever else setup.ts does without an install. Installing the software and getting `.env.link` stay written instructions and a developer's job (R2-Q26 unchanged).
 By: the user (to quina-musical-79). Source: its report of 29 Nov. Amends: D282. Lives in: requirements/operations.md › The spare laptop.
 
@@ -2249,3 +2249,15 @@ By: the user (to quina-musical-79); the rendering method is the orchestrator's. 
 ### D359 · The Break approved, with the card's price about 50 % larger · 2026-11-29 · Active
 On the fourth drawing (D342): "make the card price arround 50% larger and i approve, no need to confirm such a little change, it is aproved now." The Break is built as the fourth drawing, with the price (the number and «CARTRÓ» under it) about 50 % larger, without another drawing.
 By: the user. Source: the user's message of 29 Nov. Amends: D342. Lives in: requirements/screens.md › Projector.
+
+### D360 · The Mac app: an AppKit shell with SwiftUI content around one Node supervisor · 2026-11-29 · Active
+The setup session's T14, the user: "T14 a", on docs/research/reports/mac-app-form.md: an AppKit shell with SwiftUI content (the System Settings look), built by `npm run mac` from a Package.swift (no Xcode project); one long-lived Node supervisor (engine, relay, link, Wii remote, preflight, every rule and Catalan label) over a Unix socket; Swift a dumb view. The laptop's projector screens and Console open in WebKit windows inside the app (Chrome off the night laptop), after a half-day check of the drum in WebKit on a real second display; if it fails, those pages stay in Chrome.
+By: the user (to quina-musical-79). Source: its report of 29 Nov. Settles: D350. Lives in: requirements/operations.md › Setting up; docs/research/reports/mac-app-form.md.
+
+### D361 · The Mac app manages the Wii remote's connection both ways · 2026-11-29 · Active
+The user: "the mac app should also connect to the wii remote and manage the connection from and to it, is that also planed? i assume so". Yes (D325): the app reads the buttons and shakes, sends rumble, LEDs and status requests, and reconnects by itself.
+By: the user (to quina-musical-79). Source: its report of 29 Nov. Confirms: D325. Lives in: requirements/operations.md › Fallbacks.
+
+### D362 · The Mac app installs everything it needs with one button · 2026-11-29 · Active
+The user: "And it should make it super easy to install everything it needs, including the wii remote tool so mac can connect to it, and any other lib". One «Prepara aquest portàtil» button: the runtime (Node, ideally bundled inside the app), the packages, MacWiiPair (downloaded, verified, moved to Applications, opened for the one-time SYNC), the media (~7 GB, resumable), the Game plan, each step ticked as it's done. By hand only: the link's secret `.env.link` (from the organizers' password manager), pressing SYNC, and getting the app onto the laptop the first time. Amends D353 ("installs stay a developer's job" was option text, not the user's words). The app's spec: temp/mac-app/mac-app-spec.md (git-ignored); the device map: temp/mac-app/device-map.md.
+By: the user (to quina-musical-79). Source: its report of 29 Nov. Amends: D353, R2-Q26. Lives in: requirements/operations.md › The spare laptop.

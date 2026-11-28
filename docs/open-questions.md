@@ -15,6 +15,16 @@ No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 
 
 **The user picked (b) on 28 Nov:** "i will do it now, keep a question open on what is the conclusion". Open until the user says which, if any, to swap.
 
+### U248 · How the Mac app reaches a spare laptop
+A .app downloaded onto another Mac is quarantined. With a paid Apple Developer account it can be notarized and opens with no warning; unsigned, macOS asks once in System Settings → Privacy & Security → «Open Anyway». (laptop-app.md says the user may have an account; never confirmed.)
+- (a) Unsigned, with the one-time «Open Anyway» written in the setup steps (the orchestrator's recommendation unless the account exists: no cost, one click per laptop).
+- (b) Notarized with the Apple Developer account.
+
+### U249 · The online projector's address and login (D300)
+A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
+- (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
+- (b) Behind the organizers' login, like the Console.
+
 ### U247 · The console after «Acabar la nit»
 After the night ends, the console's header still names the last round («Quina Especial») with its Final Phase and a drift chip, and Estat still shows that round's «per a línia» histogram: exactly what the agreed board Consola-Llancament-Tempesta draws in its end frame ⑦, which looks copied from the frames before it.
 - (a) Keep it as the board draws it.
@@ -288,6 +298,8 @@ Asked in chat on 2026-11-25 after checking event.md against the 2025 hamper shee
 **Default:** the prizes drawer stays on hold until these are answered.
 
 ## Tasks only the user can do
+
+- **U250 · The devices' facts for the night (from the setup session's device map, temp/mac-app/device-map.md):** which phones A and B are (iPhone or Android decides whether the tablet reaches the laptop over the hotspot with USB tethering), the tablet's model, who holds it and how it charges for 5 hours, the cable from the tech's table to the stage, projector A's owner and model, the hotspot on 5 GHz. The backup remote: nothing to build until it's bought; the app's media keys (D356) also catch Bluetooth media remotes.
 
 ### U220 · Try the Wii remote on this laptop · before the tech rehearsal
 The runbook's old step (pair in System Settings) can't work, and 2025's WiimotePair fails on macOS 26 and 27 (docs/research/reports/wii-remote-mac.md). With the real remote:
