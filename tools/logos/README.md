@@ -66,6 +66,8 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
 | white letters outlined in a colour | `"holes": 0`, or `"keepWhite": [[l, t, r, b]]` round only those letters |
 | a drawing whose white is part of it (a face) | a lower `"holes"` (e.g. `0.008`) |
 | an address, a phone number, a person's name, a social handle | `"crop"`: none of these ever shows on screen |
+| pictures or text beside the logo that don't belong (a collage, stars, a second line) | `"crop"` to the logo |
+| a stray bit a crop can't reach without cutting a letter | `"erase": [[l, t, r, b]]`, fractions of the cropped image |
 | a round badge in a photo | `"crop"` round it and `"mask": "ellipse"` |
 | the sticker's outline has dips | `"sticker": {"reach": 0.18}` (up to `0.35`) |
 | an open shape that should close (a circle drawn with a gap) | `"sticker": {"shape": "convex"}` |

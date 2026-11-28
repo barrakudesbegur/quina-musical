@@ -28,6 +28,8 @@ How a logo is cleaned (its manifest entry; every field but `id` and `name` is op
     whatever is lighter (or darker) than the ground, its opacity ramped on luminance between `luma` [low, high]
     (0–255).
 - `mask`: "ellipse": after the background, keep only the ellipse inscribed in the (cropped) image (a round badge).
+- `erase`: [[left, top, right, bottom], …], fractions of the (cropped) image made transparent: stray bits a crop can't
+  reach without cutting a letter (Ca l'Angie: a rubber band above its last «e»).
 - `color`: the background colour as "#rrggbb", if the border's median isn't it.
 - `tolerance`: how far from the background colour still counts as background (0–1 of the channel range; default .1).
 - `holes`: the biggest enclosed patch "edges" clears, as a share of the image (default .02; 0 keeps every one).
@@ -94,6 +96,7 @@ class Logo:
     file: str | None = None
     crop: list[float] | None = None
     mask: str | None = None
+    erase: list[list[float]] | None = None
     background: str | None = None
     color: str | None = None
     tolerance: float = TOLERANCE
@@ -310,6 +313,12 @@ def clean(logo: Logo, path: Path, done: Done) -> np.ndarray | None:
     if logo.mask == "ellipse":
         px = ellipse_mask(px)
         done.notes.append("cut round")
+    if logo.erase:
+        h, w = px.shape[:2]
+        px = px.copy()
+        for l, t, r, b in logo.erase:
+            px[round(t * h) : round(b * h), round(l * w) : round(r * w), 3] = 0
+        done.notes.append(f"{len(logo.erase)} part(s) erased")
     if background != "keep":
         px = despeckle(px)
     if logo.ink:
