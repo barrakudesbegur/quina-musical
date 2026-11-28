@@ -16,6 +16,7 @@ The projector is 4:3 and far from the audience, but the stage must also work at 
   - the round's name on its gold plate in the top-left corner, over the Heat garland;
   - the current song's ink-stroked title and gold artist under the band (from 640 px);
   - the 3 songs before it in one row 36 px off the bottom, fading along the row.
+- At a round's start the band stays covered until the Shuffle's covers are in: during the intro the drum still holds the last round.
 
 ## Structure
 

@@ -17,14 +17,16 @@ test('a Check or Celebration without its data stays on play (a Hold shows no cha
   assert.equal(stageScene({ ...base, scene: 'check', check }), 'check');
 });
 
-test('the drum shows in play, the Celebration, and the round start except under the Shuffle grid', () => {
+test('the drum shows in play, the Celebration, and at the round start once the Shuffle has put its covers in', () => {
   assert.equal(drumShown('play', null, false), true);
   assert.equal(drumShown('celebration', null, false), true);
   assert.equal(drumShown('check', null, false), false);
   assert.equal(drumShown('interval', null, false), false);
-  assert.equal(drumShown('roundStart', null, false), true);
+  assert.equal(drumShown('roundStart', null, false), false, "the intro: the last round's drum stays covered, nothing landed");
+  assert.equal(drumShown('roundStart', 'before', false), false);
   assert.equal(drumShown('roundStart', 'appear', false), false);
   assert.equal(drumShown('roundStart', 'fly', false), false);
   assert.equal(drumShown('roundStart', 'settle', false), true);
+  assert.equal(drumShown('roundStart', 'done', false), true);
   assert.equal(drumShown('play', null, true), false, 'a technical pause covers it');
 });
