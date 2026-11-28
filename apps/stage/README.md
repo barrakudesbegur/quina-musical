@@ -9,12 +9,13 @@ The audience screen's scenes, in plain TypeScript and the DOM. It follows the sh
 
 The projector is 4:3 and far from the audience, but the stage must also work at 16:10 and 16:9 (D276):
 - Every scene is laid out in a **1440×1080 reference box**, scaled to fit the screen and centred: pillarboxed at 16:10 and 16:9. Sizes come from `--stage-text-*`.
-- **The drum's band** is the top 640 px of the box (about 60 %), stretched to the full width of the screen. It has no frame.
+- **The drum's band** is 560 px from 72 px down the box, where the agreed board draws the drum (D294, `Abans-28nov-Projector-Joc`), stretched to the full width of the screen. It has no frame; the show page draws the drum, its floor shadow, window and pointer in it, sized from its height.
+- **The ground** is every board's starry night (`--sky-stars-large`, tokens.css), fixed to the screen; the show page paints the same under the band, so it reads as one sky.
 - **The bleed:** `--box-bleed-x` (and `-y` on a screen taller than 4:3) is the screen past the box on each side, in box px (0 at 4:3, 144 at 16:10, 240 at 16:9), and the root has `data-wide` when it isn't 0. Only the layers that read as the whole screen reach into it (ANIMATIONS.md › Projector, "Every screen shape"): the garland's wings (`STAGE.garland.wingSwags`), the Celebration's flash and paper, the finale's floor, light and paper (its clip reaches the screen's sides), a failed Bingo's scrim and the Pausa. Everything else stays in the box, so 4:3 is unchanged.
-- In play:
-  - "Quina N" and the Heat garland stay small at the edges;
-  - the current song's big title sits under the band;
-  - the last 3 songs sit under the title, in one row.
+- In play (the agreed board, D294; the Desgraciat's play screen follows it):
+  - the round's name on its gold plate in the top-left corner, over the Heat garland;
+  - the current song's ink-stroked title and gold artist under the band (from 640 px);
+  - the 3 songs before it in one row 36 px off the bottom, fading along the row.
 
 ## Structure
 
@@ -118,7 +119,7 @@ Each event fires at the show-clock time from its timestamp, never when the messa
      .stage { position: fixed; inset-inline: 0; top: var(--stage-band-top); height: var(--stage-band-height); }
      ```
 
-     Size `--card-size` from the band height so the drum is big, edge to edge.
+     Size the drum from the band height (engine/css/drum.css: `--drum-unit`, one board px, is the band's height / 560).
    - **The page's own lines:** `.header` and `#result` would show through the band. Hide them (`visibility: hidden`) while the stage is mounted. The stage shows the round, the Heat and the current song itself.
 
 4. **Events the stage uses:**

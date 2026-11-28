@@ -23,9 +23,9 @@ import type { Catalog } from '../../../packages/ui/data/catalog.ts';
 export const DRUM = Object.freeze({
   /** The full drum's tile (player.css `--tile`, 7.5rem), for the motion blur's px per frame. */
   tilePx: 120,
-  /** The projector's `CARD_GAP_RATIO`. */
+  /** The gap between tiles, a share of a tile (the projector's ring had it until D294's curved drum). */
   gap: 0.08,
-  /** The perspective, in tiles (the projector's `--card-size × 5`). */
+  /** The perspective, in tiles (the projector's ring had `--card-size × 5` until D294's curved drum). */
   perspectiveTiles: 5,
   /** The projector's motion blur (wheel/drum.ts): from 6 px per frame, 0.2 of it, at 60 frames a second. */
   blurMinPxPerFrame: 6,

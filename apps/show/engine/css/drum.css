@@ -8,9 +8,12 @@
   --gold: #f2b84b;
   --gold-deep: #c98a1b;
 
-  --card-size: clamp(110px, 18vmin, 200px);
-  --caption-height: 3.2rem;
-  --card-height: calc(var(--card-size) + 0.5rem + var(--caption-height));
+  /* The drum's look (D294, board Abans-28nov-Projector-Joc): its numbers are the board's px, in `--drum-unit` (one
+     board px; the band is 560 of them). Bare (no stage), a 200 px card at most; with the stage, from its band. */
+  --drum-unit: calc(clamp(110px, 18vmin, 200px) / 380);
+  --drum-ink: #17132b;
+  --drum-gold: #ffc531;
+  --drum-paper: #fff6e5;
 }
 
 * {
@@ -63,19 +66,32 @@ body {
 }
 
 /* ---------- The wheel ---------- */
-
+/* The agreed drum (D294): 380 px covers in a 7 px ink frame on a curved drum (radius 980 px, 22° apart, perspective
+   1900 px), darker away from the window (wheel/drum.ts shades them), over a soft floor shadow. Only the cards near the
+   window are shown (wheel/drum-look.ts). */
 .stage {
+  /* Declared here, under the page's `--drum-unit` (a custom property's var() resolves where it is declared). */
+  --drum-radius: calc(980 * var(--drum-unit));
   position: relative;
-  height: calc(var(--card-height) + 7rem);
+  height: calc(560 * var(--drum-unit));
+}
+
+.drum-floor {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: calc(8 * var(--drum-unit));
+  width: calc(1300 * var(--drum-unit));
+  height: calc(90 * var(--drum-unit));
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0));
 }
 
 .viewport {
   position: absolute;
   inset: 0;
-  perspective: calc(var(--card-size) * 5);
+  perspective: calc(1900 * var(--drum-unit));
   perspective-origin: 50% 50%;
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-
 }
 
 .drum {
@@ -88,63 +104,37 @@ body {
   padding: 0;
   list-style: none;
   transform-style: preserve-3d;
-  will-change: transform;
+  transform: translateZ(calc(-1 * var(--drum-radius)));
 }
 
+/* Hidden until the drum view turns it into view (its inline `transform` and `visibility`). */
 .card {
   position: absolute;
   inset: 0 auto auto 0;
-  width: var(--card-size);
+  width: calc(380 * var(--drum-unit));
+  height: calc(380 * var(--drum-unit));
   translate: -50% -50%;
-  transform: rotateY(calc(var(--i) * var(--step))) translateZ(var(--radius));
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-}
-
-.face {
-  display: grid;
-  gap: 0.5rem;
-  backface-visibility: hidden;
-  transition:
-    translate 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.5s;
-}
-
-.caption {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  height: var(--caption-height);
-  margin: 0;
   overflow: hidden;
-  font-size: 0.8rem;
-  line-height: 1.25;
-  text-align: center;
-
-  b {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
-
-  span {
-    color: var(--muted);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
+  border: calc(7 * var(--drum-unit)) solid var(--drum-ink);
+  border-radius: calc(26 * var(--drum-unit));
+  background: var(--drum-paper);
+  backface-visibility: hidden;
+  visibility: hidden;
 }
 
-.drum.has-selection .card:not(.is-selected) .face {
-  opacity: 0.35;
+.card .cover {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-.drum.has-selection .card.is-selected .face {
-  @media (prefers-reduced-motion: no-preference) {
-    translate: 0 0 calc(var(--card-size) * 0.5);
-  }
+/* The card's darkness away from the window: a black layer, as the board's brightness(1 − 0.16 × steps). */
+.shade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
 }
 
 /* ---------- Generated album covers ---------- */
@@ -222,42 +212,53 @@ body {
     var(--base);
 }
 
-/* ---------- Pointer and selection frame ---------- */
-
-.flapper {
-  position: absolute;
-  inset-block-start: calc(50% - var(--card-height) / 2 - 2.2rem);
-  inset-inline-start: 50%;
-  width: 1.3rem;
-  height: 3.4rem;
-  margin-inline-start: -0.65rem;
-  transform-origin: 50% 0.35rem;
-  background: linear-gradient(90deg, #ffe7a8, var(--gold) 45%, var(--gold-deep));
-  clip-path: polygon(50% 100%, 6% 24%, 24% 0, 76% 0, 94% 24%);
-  filter: drop-shadow(0 0.3rem 0.4rem rgb(0 0 0 / 0.6));
-  z-index: 2;
-}
-
+/* ---------- The window and the pointer ---------- */
+/* The thick glowing gold window round the card at the front (408 px, an 8 px ring), and over it the ink-outlined gold
+   pointer, which kicks as each card's edge passes (wheel/drum.ts, its `rotate`). */
 .reticle {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 50%;
-  width: calc(var(--card-size) + 1.2rem);
-  height: calc(var(--card-height) + 1.2rem);
+  width: calc(408 * var(--drum-unit));
+  height: calc(408 * var(--drum-unit));
   translate: -50% -50%;
-  border: 2px solid rgb(242 184 75 / 0.4);
-  border-radius: 1rem;
-  box-shadow: 0 0 1.2rem rgb(242 184 75 / 0.12);
+  border-radius: calc(32 * var(--drum-unit));
+  box-shadow:
+    0 0 0 calc(8 * var(--drum-unit)) var(--drum-gold),
+    0 0 calc(70 * var(--drum-unit)) calc(16 * var(--drum-unit)) rgb(255 197 49 / 0.6);
   pointer-events: none;
-  transition:
-    border-color 0.6s,
-    box-shadow 0.6s;
+}
 
-  &[data-state='locked'] {
-    border-color: var(--gold);
-    box-shadow:
-      0 0 2.5rem rgb(242 184 75 / 0.55),
-      inset 0 0 1.5rem rgb(242 184 75 / 0.18);
+.flapper {
+  position: absolute;
+  inset-block-start: calc(6 * var(--drum-unit));
+  inset-inline-start: 50%;
+  width: calc(96 * var(--drum-unit));
+  height: calc(86 * var(--drum-unit));
+  margin-inline-start: calc(-48 * var(--drum-unit));
+  /* It swings from the middle of its top edge. */
+  transform-origin: 50% 12%;
+  filter: drop-shadow(0 calc(6 * var(--drum-unit)) 0 rgb(10 14 38 / 0.6));
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  path:first-child {
+    fill: var(--drum-gold);
+    stroke: var(--drum-ink);
+    stroke-width: 6;
+    stroke-linejoin: round;
+  }
+
+  path:last-child {
+    fill: none;
+    stroke: var(--drum-paper);
+    stroke-width: 5;
+    stroke-linecap: round;
   }
 }
 
@@ -550,13 +551,17 @@ body.hide-controls .hint {
 }
 
 /* ---------- With the projector stage mounted (stage/, main.ts adds body.has-stage) ---------- */
-/* The stage paints its scenes everywhere except a full-width band; the drum fills that band, edge to edge,
-   and the stage shows the round, the Heat and the current song itself. Operator controls stay on top
-   (H hides them for the projector). */
+/* The stage paints its scenes everywhere except a full-width band; the drum fills that band (the board's 560 px from
+   72 px down, in the box), at the box's scale, and the stage shows the round, the Heat and the current song itself.
+   The page's ground is the stage's starry night (packages/ui/tokens.css), fixed to the screen as the stage's is, so
+   the band and the rest are one sky. Operator controls stay on top (H hides them for the projector). */
 body.has-stage {
-  --card-size: clamp(140px, calc(var(--stage-band-height, 60vh) - var(--caption-height) - 4rem), 560px);
-  /* Redeclared here: :root computed it from its own, smaller --card-size. */
-  --card-height: calc(var(--card-size) + 0.5rem + var(--caption-height));
+  --drum-unit: calc(var(--stage-band-height, 60vh) / 560);
+  background-color: var(--color-bg);
+  background-image: var(--sky-stars-large);
+  background-size: var(--sky-stars-large-size);
+  background-position: var(--sky-stars-position);
+  background-attachment: fixed;
 }
 body.has-stage .stage {
   position: fixed;

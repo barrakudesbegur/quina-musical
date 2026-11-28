@@ -105,7 +105,6 @@
   --stage-cross: 36.25rem;
   --stage-cross-row: 17.5rem;
   --stage-logo: 6rem;
-  --stage-tile-cover: 11.25rem;
   --stage-float: 6px;
   --stage-rise: 24px;
   --stage-title-drop: 40px;
@@ -237,10 +236,20 @@
 }
 
 /* ---------------------------------------------------------------------------------------- layers */
+/* The ground: every board's starry night (packages/ui/tokens.css `--sky-stars-large`), fixed to the screen, so it is
+   one sky with the show page's under the drum's band (engine/css/drum.css paints the same, as fixed). */
+.stage__backdrop,
+.stage__drum-cover {
+  background-color: var(--color-bg);
+  background-image: var(--sky-stars-large);
+  background-size: var(--sky-stars-large-size);
+  background-position: var(--sky-stars-position);
+  background-attachment: fixed;
+}
+
 .stage__backdrop {
   position: absolute;
   inset: 0;
-  background: var(--color-bg);
   /* Everything except the drum's band; the band has its own cover below. */
   mask-image: linear-gradient(
     to bottom,
@@ -294,7 +303,6 @@
 }
 
 .stage__drum-cover {
-  background: var(--color-bg);
   opacity: 0;
   transition: opacity var(--dur-slow) var(--ease-out);
 }
@@ -822,7 +830,7 @@
 /* -------------------------------------------------------------------------------------- roundStart */
 .scene--roundStart {
   display: grid;
-  grid-template-rows: var(--band-h-ref) 1fr;
+  grid-template-rows: var(--band-end-ref) 1fr;
 }
 
 .round-start__intro {
@@ -987,9 +995,17 @@
 }
 
 /* -------------------------------------------------------------------------------------------- play */
+/* The agreed board (D294, Abans-28nov-Projector-Joc; 1440 px reference sizes): the drum's band from 72 px, the title
+   from 640 px, the row of the three songs before it 36 px off the bottom; the round's plate in the top-left corner. */
 .scene--play {
+  --stage-play-title-top: 640px;
   display: grid;
-  grid-template-rows: var(--band-h-ref) auto 1fr;
+  grid-template-rows: var(--stage-play-title-top) auto 1fr;
+}
+
+/* The board's garland hangs a little see-through. */
+.scene--play .garland {
+  opacity: 0.9;
 }
 
 /* `heat` (ANIMATIONS.md `heat` and "The garland's lights", D-t): the garland across the top, the phones' bulbs on a wire
@@ -1219,43 +1235,73 @@
 }
 
 .play__round {
+  --plate-border: 5px;
+  --plate-radius: 20px;
+  --plate-edge: 8px;
+  --plate-gloss: 0px;
+  --plate-drop: 6px;
+  --plate-pad: 4px 22px 10px;
   position: absolute;
-  top: calc(var(--space-5) + var(--stage-light));
-  left: var(--stage-pad);
+  z-index: 2;
+  top: 40px;
+  left: 36px;
   font-family: var(--font-display);
-  text-transform: uppercase;
   font-weight: var(--font-weight-strong);
-  font-size: var(--stage-text-sm);
-  color: var(--color-accent);
-  text-align: start;
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--color-white);
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 8px var(--color-line);
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 var(--color-line);
+  letter-spacing: 0.01em;
 }
 
 .play__band {
   grid-row: 2;
   position: relative;
-  min-height: calc(var(--stage-text-lg) + var(--stage-text-sm) + var(--space-5));
-  padding: var(--space-3) var(--stage-pad) 0;
+  min-height: 11rem;
+  padding: 0 var(--stage-pad);
 }
 
+.play__now {
+  display: grid;
+  gap: 8px;
+}
+
+/* The board's padding round the stroked title, so the stroke and its drop are never clipped. */
 .play__title,
 .play__artist {
+  padding-inline: 0.15em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .play__title {
+  padding-block: 0.06em 0.1em;
+  margin-block: -0.06em -0.1em;
   font-family: var(--font-display);
   text-transform: uppercase;
   font-weight: var(--font-weight-strong);
-  font-size: var(--stage-text-lg);
+  font-size: 7rem;
   line-height: 1;
+  color: var(--color-white);
+  -webkit-text-stroke: 10px var(--color-line);
+  paint-order: stroke fill;
+  text-shadow: 0 8px 0 var(--color-line);
+  letter-spacing: 0.01em;
 }
 
 .play__artist {
-  margin-top: var(--space-2);
-  font-size: var(--stage-text-sm);
-  color: var(--color-text-muted);
+  padding-block-end: 0.1em;
+  margin-block-end: -0.1em;
+  font-size: 3.25rem;
+  font-weight: 900;
+  line-height: 1.05;
+  color: var(--color-accent);
+  text-shadow: 0 5px 0 var(--color-line);
 }
 
 /* `spin`: the title slides down 40 px and fades to 30 % while the drum spins. */
@@ -1325,6 +1371,9 @@
   font-size: var(--stage-text-xl);
   line-height: 1;
   color: var(--color-accent);
+  -webkit-text-stroke: 10px var(--color-line);
+  paint-order: stroke fill;
+  text-shadow: 0 8px 0 var(--color-line);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1338,23 +1387,27 @@
 }
 
 .play__recent {
-  grid-row: 3;
+  position: absolute;
+  inset-inline: 40px;
+  bottom: 36px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--stage-gap);
-  padding: var(--space-4) var(--stage-pad) var(--stage-pad);
+  gap: 28px;
 }
 
-/* The last three are the design system's SongTile `tile` (packages/ui/components/song-tile.css: paper, the ink frame,
-   concentric cover corners, long titles in two lines); the projector sizes them here. The newest is ringed in gold. */
+/* The three songs before the current one are the design system's SongTile `tile` (packages/ui/components/song-tile.css:
+   paper in a 5 px ink frame, a 132 px cover, long titles in two lines), as the board draws them; they fade along the
+   row, the oldest last. */
 .play__recent .song-tile {
-  --tile-cover: var(--stage-tile-cover);
-  --tile-title: var(--stage-text-sm);
-  --tile-artist: var(--stage-text-sm);
+  box-shadow: 0 7px 0 var(--color-shadow);
 }
 
-.song-tile:first-child {
-  box-shadow: 0 0 0 var(--line-width) var(--color-accent);
+.play__recent .song-tile:nth-child(2) {
+  opacity: 0.92;
+}
+
+.play__recent .song-tile:nth-child(3) {
+  opacity: 0.84;
 }
 
 .song-tile__cover[data-state='missing'] {

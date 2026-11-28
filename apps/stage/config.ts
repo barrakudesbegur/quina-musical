@@ -14,11 +14,12 @@ export const STAGE = Object.freeze({
   /** The reference box every scene is laid out in (px). */
   box: Object.freeze({ width: 1440, height: 1080 }),
   /**
-   * The drum's band: the full width of the screen, from the top of the box, about 60 % of its height. In the
-   * show page the real drum shows through it; standalone, a labelled placeholder fills it.
+   * The drum's band: the full width of the screen, 560 px from 72 px down the box, where the agreed board draws the drum
+   * (D294, Abans-28nov-Projector-Joc: its floor shadow, window and pointer included). In the show page the real drum
+   * shows through it, sized from its height (engine/css/drum.css); standalone, a labelled placeholder fills it.
    */
-  drumBand: Object.freeze({ top: 0, height: 640 }),
-  /** How many songs the play scene shows (the brief: only the last 3). */
+  drumBand: Object.freeze({ top: 72, height: 560 }),
+  /** How many songs the row under the play scene's title shows: the ones before the current song (D294's board). */
   recentSongs: 3,
   /**
    * The Heat garland across the top (the S2 board on Projector-Joc: 1440 × 120, 4 swags, 34 bulbs, hung 26 px above

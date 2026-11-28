@@ -168,7 +168,7 @@ class Stage {
     setVar(root, '--box-w', `${STAGE.box.width}px`);
     setVar(root, '--box-h', `${STAGE.box.height}px`);
     setVar(root, '--band-top-ref', `${STAGE.drumBand.top}px`);
-    setVar(root, '--band-h-ref', `${STAGE.drumBand.height}px`);
+    setVar(root, '--band-end-ref', `${STAGE.drumBand.top + STAGE.drumBand.height}px`);
     setVar(root, '--finale-band-end-ref', `${STAGE.finale.band.top + STAGE.finale.band.height}px`);
 
     this.view = this.computeView();

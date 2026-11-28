@@ -1,11 +1,13 @@
 // The 3D drum from shuffle-test, driven by a solved trajectory replayed on the audible audio clock.
-// The DOM structure, layout and blur come from shuffle-test/main.js; cards from shuffle-test/cards.js.
+// The DOM structure and blur come from shuffle-test/main.js; cards from shuffle-test/cards.js. Its look is the agreed
+// board's (D294, Abans-28nov-Projector-Joc; drum-look.ts): the cards near the window on a curved drum, a fixed step
+// apart, darker as they turn away; the rest of the round's cards wait out of view.
 import { Flapper, FIXED_STEP } from './physics.ts';
 import { positionAt, velocityAt, tickTimes, brakeSpin, brakeRest, glideSpin, coastSpin, hoverSpin, landingBrake, type Solution, type Tick } from './solver.ts';
 import { drumTick } from '../audio/synth/clicks.ts';
 import { createAlbumCard, type Album } from './shuffle-cards.ts';
+import { DRUM_LOOK, cardTransform, cardsInView, shadeAt } from './drum-look.ts';
 
-const CARD_GAP_RATIO = 0.08;
 const MOTION_BLUR_MIN_PIXELS_PER_FRAME = 6;
 const MOTION_BLUR_STRENGTH = 0.2;
 const MIN_SECONDS_BETWEEN_TICKS = 0.022;
@@ -141,9 +143,11 @@ export class DrumView {
   restPosition: number;
   spin: DrumSpin | null;
   cardWidth: number;
-  radius: number;
   stepDegrees: number;
   currentBlur: number;
+  /** The cards drawn in view at the last draw (the others are hidden), and where the drum was then. */
+  inView: Set<HTMLElement>;
+  drawnAt: number | null;
   lastAudible: number | null;
   lastDirection: number;
   lastLanding?: DrumLanding;
@@ -163,9 +167,10 @@ export class DrumView {
     this.restPosition = 0;
     this.spin = null;
     this.cardWidth = 0;
-    this.radius = 0;
     this.stepDegrees = 0;
     this.currentBlur = 0;
+    this.inView = new Set();
+    this.drawnAt = null;
     this.lastAudible = null;
     this.lastDirection = 1;
     window.addEventListener('resize', () => this.layout());
@@ -287,17 +292,38 @@ export class DrumView {
     return (index < 0 ? Math.min(near, Math.max(0, cards.length - 1)) : index) + (local - Math.round(local));
   }
 
+  // The cards are drawn again from scratch (a rebuild, a new size). The drum's size is drum.css's, from the band; the
+  // card's width is read for the motion blur.
   layout(): void {
+    for (const card of this.inView) card.style.visibility = '';
+    this.inView.clear();
+    this.drawnAt = null;
     const count = this.cards.length;
     if (!count) return;
     const first = this.drumEl.firstElementChild;
     if (!(first instanceof HTMLElement)) throw new Error('drum: the cards are not drawn');
     this.cardWidth = first.offsetWidth;
-    this.stepDegrees = 360 / count;
-    this.radius = Math.max(this.cardWidth, (this.cardWidth * (1 + CARD_GAP_RATIO)) / (2 * Math.tan(Math.PI / count)));
-    this.drumEl.style.setProperty('--step', `${this.stepDegrees}deg`);
-    this.drumEl.style.setProperty('--radius', `${this.radius}px`);
+    this.stepDegrees = DRUM_LOOK.stepDeg;
     this.draw(this.restPosition, 0);
+  }
+
+  // The cards in view at `position`: each turned to its place and shaded by its distance from the window; the cards
+  // that left the view are hidden. Nothing is written while the drum stands still.
+  placeCards(position: number): void {
+    if (position === this.drawnAt) return;
+    this.drawnAt = position;
+    const shown = new Set<HTMLElement>();
+    for (const { index, offset } of cardsInView(position, this.cards.length)) {
+      const card = this.drumEl.children[index];
+      if (!(card instanceof HTMLElement)) continue;
+      shown.add(card);
+      card.style.transform = cardTransform(offset, this.stepDegrees);
+      const shade = card.lastElementChild;
+      if (shade instanceof HTMLElement) shade.style.opacity = shadeAt(offset).toFixed(3);
+      if (!this.inView.has(card)) card.style.visibility = 'visible';
+    }
+    for (const card of this.inView) if (!shown.has(card)) card.style.visibility = '';
+    this.inView = shown;
   }
 
   clearSelection(): void {
@@ -437,7 +463,7 @@ export class DrumView {
   }
 
   draw(position: number, velocity: number): void {
-    this.drumEl.style.transform = `translateZ(${-this.radius}px) rotateY(${-position * this.stepDegrees}deg)`;
+    this.placeCards(position);
     this.flapperEl.style.rotate = `${this.flapper.angle}deg`;
     const pixelsPerFrame = (Math.abs(velocity) * this.cardWidth) / 60;
     const isBlurred = !this.reducedMotion && pixelsPerFrame >= MOTION_BLUR_MIN_PIXELS_PER_FRAME;

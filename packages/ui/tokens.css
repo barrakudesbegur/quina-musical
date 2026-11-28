@@ -125,6 +125,12 @@
     radial-gradient(circle, rgb(255 255 255 / 0.25) 0.9px, transparent 1.3px);
   --sky-stars-size: 120px 120px, 76px 76px;
   --sky-stars-position: 22px 34px, 61px 12px;
+  /* The projector's starry night (every Projector board's `.night`): bigger, brighter stars further apart, at the same
+     position as the phone's. */
+  --sky-stars-large:
+    radial-gradient(circle, rgb(255 255 255 / 0.55) 1.4px, transparent 2px),
+    radial-gradient(circle, rgb(255 255 255 / 0.28) 1.1px, transparent 1.6px);
+  --sky-stars-large-size: 170px 170px, 104px 104px;
 
   /* A followed card's identity: colour N goes with mark icon N (apps/player/logic/marks-identity.ts). Order
      matters: new cards take the next free one, and the first is corn gold. Ten colours that can't be confused

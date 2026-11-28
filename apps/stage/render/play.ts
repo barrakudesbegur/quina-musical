@@ -1,7 +1,8 @@
-// In play: the drum owns the screen (its band is the top ~60 %, edge to edge). Under it, the current song's
-// big title, then the last 3 songs in one row. "Quina N" and the Heat garland stay small at the edges.
-// No QR or URL here. A song is named only from its landing time (`visibleSongs`). In the Desgraciat's finale the drum's
-// band is smaller and the last-3 row gives way to the finalists' stage (render/finale.ts).
+// In play, as the agreed board (D294, Abans-28nov-Projector-Joc; the Desgraciat's play screen follows it): the drum
+// owns the top of the screen (its band, edge to edge), the round's name on its gold plate in the top-left corner over
+// the Heat garland, the current song's ink-stroked title and gold artist under the drum, and a row of the three songs
+// before it, fading along the row. No QR or URL here. A song is named only from its landing time (`visibleSongs`). In
+// the Desgraciat's finale the drum's band is smaller and the row gives way to the finalists' stage (render/finale.ts).
 import { STAGE } from '../config.ts';
 import type { GarlandLook } from '../model/garland.ts';
 import type { AnimDetail } from '../model/moments.ts';
@@ -17,7 +18,8 @@ import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
 
 export class PlayScene implements SceneRenderer<PlayView> {
   readonly root = sceneRoot('play');
-  private readonly round = new RoundTitle('p', 'play__round');
+  /** G2's plate, gold, as every round name on the projector (the Celebration's too). */
+  private readonly round = new RoundTitle('p', 'plate play__round');
   private readonly garland: Garland;
   private readonly now: HTMLElement;
   private readonly title: HTMLElement;
@@ -36,6 +38,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
 
   constructor(env: SceneEnv) {
     this.garland = new Garland(STAGE.garland, env.random);
+    this.round.root.dataset.color = 'gold';
     this.title = h('p', 'play__title');
     this.artist = h('p', 'play__artist');
     this.now = h('div', { class: 'play__now', attrs: { 'aria-live': 'polite' } }, this.title, this.artist);
@@ -57,7 +60,8 @@ export class PlayScene implements SceneRenderer<PlayView> {
   }
 
   tick(nowMs: number): void {
-    const visible = visibleSongs(this.songs, nowMs, STAGE.recentSongs);
+    // The current song, then the ones before it for the row.
+    const visible = visibleSongs(this.songs, nowMs, STAGE.recentSongs + 1);
     const key = songsKey(visible);
     if (key !== this.shownKey) {
       this.shownKey = key;
@@ -66,7 +70,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
       setText(this.title, current?.title ?? '');
       setText(this.artist, current?.artist ?? '');
       setHidden(this.now, current === null);
-      this.tiles.forEach((tile, i) => tile.set(visible[i] ?? null));
+      this.tiles.forEach((tile, i) => tile.set(visible[i + 1] ?? null));
     }
     this.setMotion(motionAt(this.body?.motion ?? null, nowMs), nowMs);
     this.finale.tick(nowMs);

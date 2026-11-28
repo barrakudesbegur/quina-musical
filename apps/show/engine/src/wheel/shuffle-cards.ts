@@ -1,4 +1,4 @@
-// shuffle-test's cards.js, typed and as an ES module: the album cards on the drum.
+// shuffle-test's cards.js, typed and as an ES module: the album cards on the drum (their look since D294: drum.css).
 
 const ART_STYLE_COUNT = 5;
 const ARTICLES = /^(the|a|an|of)$/i;
@@ -58,22 +58,17 @@ export function createCoverElement(album: Album): HTMLDivElement {
   return cover;
 }
 
+/**
+ * A card on the projector's drum (D294, board Abans-28nov-Projector-Joc): the cover alone in its ink frame, with no
+ * caption (the stage names the landed song under the drum), and a black layer the drum view darkens it with as it
+ * turns away from the window (drum-look.ts `shadeAt`).
+ */
 export function createAlbumCard(album: Album, index: number): HTMLLIElement {
-  const title = document.createElement('b');
-  title.textContent = album.title;
-  const artist = document.createElement('span');
-  artist.textContent = album.artist;
-  const caption = document.createElement('p');
-  caption.className = 'caption';
-  caption.append(title, artist);
-
-  const face = document.createElement('div');
-  face.className = 'face';
-  face.append(createCoverElement(album), caption);
-
+  const shade = document.createElement('div');
+  shade.className = 'shade';
   const card = document.createElement('li');
   card.className = 'card';
-  card.style.setProperty('--i', String(index));
-  card.append(face);
+  card.dataset.index = String(index);
+  card.append(createCoverElement(album), shade);
   return card;
 }
