@@ -2185,6 +2185,7 @@ By: the user (to quina-musical-e0). Source: its report of 29 Nov. Amends: D244 (
 
 ### D344 · Long song titles in play shrink to fit one line (the orchestrator's default) · 2026-11-29 · Active; the user may overrule
 With the agreed look built (a9ea68b3), the title under the drum's window is 112 px Londrina, and about 6–10 of 2026's titles don't fit one line («All I Want for Christmas Is You», «Busco un centro de gravedad permanente», «You'll Always Find Your Way Back Home», «Marta, Sebas, Guille y los demás»); today they end in «…», which hides the song. The default: the title shrinks until it fits one line, down to a floor that still reads from the back of the tent; below that floor it wraps to two lines at the floor's size. Never «…». A round's intro shows no drum before the Shuffle (the band is starry sky), as built.
+Built 29 Nov (6be398e7): from 112 px down to a 72 px floor (about 12 cm capitals on a ~2.5 m screen read from 25 m), then two balanced lines at 72 px; the artist the same from 52 px (floor 40 px). In 2026 five titles shrink, the smallest «Busco un centro de gravedad permanente» at 78 px; none wraps.
 By: the orchestrator. Source: the projector build's report of 29 Nov. Lives in: requirements/screens.md › Projector.
 
 ### D345 · Back plays the previous song again, never the fail music · 2026-11-29 · Active
