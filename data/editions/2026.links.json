@@ -1,0 +1,30 @@
+{
+  "edition": 2026,
+  "about": "Sponsors' official pages, for players to open them later (an idea, not built). From the user's list of Begur businesses (29 Nov) and the online logo search (temp/logos-2026/candidates/README.md, 28 Nov). Business pages only, no people. Sponsors not listed have no known link yet.",
+  "sponsors": [
+    {"id": "bar-de-placa", "instagram": "https://instagram.com/bardeplaca", "source": "search"},
+    {"id": "carbo", "instagram": "https://instagram.com/carbobegur", "source": "search"},
+    {"id": "la-havana", "website": "https://www.havanabegur.com", "instagram": "https://instagram.com/havana_begur", "source": "search"},
+    {"id": "la-lluna", "instagram": "https://instagram.com/lallunabegur", "facebook": "https://www.facebook.com/LaLlunaBegur", "source": "search"},
+    {"id": "can-pol", "instagram": "https://instagram.com/pizzeriacanpolbegur", "source": "search"},
+    {"id": "la-palma", "website": "https://flecalapalma.com", "instagram": "https://instagram.com/flecalapalma1962", "source": "user"},
+    {"id": "pa-de-pessic", "website": "https://padepessic.com", "instagram": "https://instagram.com/padepessicbegur", "source": "user"},
+    {"id": "botanical-hair-spa", "website": "https://botanicalhairspa.com", "instagram": "https://instagram.com/botanical_hairspa", "source": "user"},
+    {"id": "sals-de-mar", "instagram": "https://instagram.com/salsdemarespaidebellesa", "source": "user"},
+    {"id": "nepoca", "facebook": "https://www.facebook.com/p/N%C3%A9poca-Centre-de-Ter%C3%A0pies-Naturals-100039880524567/", "source": "search"},
+    {"id": "arran-de-mar", "instagram": "https://instagram.com/arrandemar_begur", "source": "user"},
+    {"id": "begur-jewellery", "instagram": "https://instagram.com/begurjewellery", "facebook": "https://www.facebook.com/BegurJewellery", "source": "user"},
+    {"id": "blauet", "website": "https://boutique-blauet.webnode.es", "source": "user"},
+    {"id": "cactus-begur", "website": "https://cactusbegur.com", "instagram": "https://instagram.com/cactusbegur", "source": "user"},
+    {"id": "dana-taboe", "website": "https://danataboe.com", "instagram": "https://instagram.com/danataboe", "source": "user"},
+    {"id": "kumade", "website": "https://kumadebegur.com", "instagram": "https://instagram.com/kumade_begur", "source": "user"},
+    {"id": "la-bugada", "website": "https://labugada.com", "source": "search"},
+    {"id": "locadeamor", "instagram": "https://instagram.com/locadeamor_spain", "source": "user"},
+    {"id": "pou-nou", "instagram": "https://instagram.com/boutiqueabrilbegur", "website": "https://www.pounou.com", "source": "user (the Begur shop's account, also called Abril Boutique) and search (the brand's site)"},
+    {"id": "set-vetes", "website": "https://www.setvetes.com", "instagram": "https://instagram.com/setvetes", "source": "search"},
+    {"id": "zig-zag", "instagram": "https://instagram.com/zigzagbegur", "source": "user"},
+    {"id": "begur-dive", "website": "https://www.begurdive.com", "instagram": "https://instagram.com/begurdive", "source": "search"},
+    {"id": "villas-begur", "website": "https://www.villasbegur.com", "source": "search"},
+    {"id": "peixos-arnau", "instagram": "https://instagram.com/peixosarnau", "facebook": "https://www.facebook.com/peixosarnau", "source": "search"}
+  ]
+}
