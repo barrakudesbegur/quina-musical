@@ -682,7 +682,10 @@ export const S = {
   before: {
     title: CA.scene.before,
     startAt: (clock: string) => `Inici previst: ${clock}`,
-    howToStart: 'Per començar la nit: Menú → Començar la nit.',
+    howToStart: 'Per començar la nit: el botó gros de sota, «Començar la nit».',
+    /** The cluster's big button at the doors (D304): a tap only. */
+    start: 'Començar la nit',
+    startNote: 'toca: presenta la Quina 1',
   },
 
   after: { title: 'Final de la nit', note: CA.thanks },
@@ -832,9 +835,6 @@ export const S = {
     uiSoundsNote: 'Clics suaus en tocar els botons, només en aquesta tauleta. La música no canvia.',
     uiSoundsLaptop: 'Al portàtil del show, sempre en silenci: el seu so va als altaveus.',
     night: 'La nit',
-    start: 'Començar la nit',
-    startNote: 'Presenta la Quina 1 al projector.',
-    started: 'La nit ja ha començat',
     end: 'Acabar la nit',
     endNote: 'Mantén premut · passa al final de la nit',
     gameEnd: 'Final previst de la nit',

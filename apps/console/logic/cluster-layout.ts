@@ -6,8 +6,9 @@
 //   - a break (D195): «Comença la quina» is the big button. «Llançament» is a slim line along the top, where «Enrere»
 //     and «Comprovar» were: neither can act in a break (the engine takes no claim and no Enrere there), so they go;
 //   - the end (D194, D199): «Tempesta» alone in the big place, under Parlem and Aguanta; no «Enrere» or «Comprovar»;
-//   - before the night: «Llançament» in the big place, with «Enrere» and «Comprovar» on top as today. What the doors
-//     show is with the user (U173), so they wait.
+//   - before the night (D304): «Començar la nit» is the big button, a tap only (the Wii's A does nothing there:
+//     logic/default-action.ts). «Llançament» is the slim line along the top, as in a break: «Enrere» and «Comprovar»
+//     can't act before the night either (nothing has played).
 import type { ShowScene, ThrowSong } from '@quina/protocol';
 
 export interface ClusterLayout {
@@ -17,14 +18,14 @@ export interface ClusterLayout {
   line: ThrowSong | null;
   /** «Tempesta» in the top row, between «Enrere» and «Comprovar» (the night's last round), or null. */
   top: ThrowSong | null;
-  /** The big bottom place: Següent, «Comença la quina» (a break), or a throw song's button. */
-  big: 'next' | 'roundIntro' | ThrowSong;
+  /** The big bottom place: Següent, «Comença la quina» (a break), «Començar la nit» (the doors), or a throw song's button. */
+  big: 'next' | 'roundIntro' | 'nightStart' | ThrowSong;
 }
 
 export function clusterLayout(scene: ShowScene, lastRound: boolean): ClusterLayout {
   switch (scene) {
     case 'before':
-      return { backAndClaim: true, line: null, top: null, big: 'throw' };
+      return { backAndClaim: false, line: 'throw', top: null, big: 'nightStart' };
     case 'interval':
       return { backAndClaim: false, line: 'throw', top: null, big: 'roundIntro' };
     case 'after':

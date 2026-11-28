@@ -24,7 +24,6 @@
   import { formatClock, formatDrift } from '../../../packages/rules/time.ts';
   import { CONSOLE, type Theme } from '../config.ts';
   import { getConsole, getWii } from '../context.ts';
-  import { roundIntroArgs } from '../logic/show-data.ts';
   import { LINK_NAMES, driftTone, linksOf } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
@@ -63,7 +62,6 @@
   const THEMES: readonly Theme[] = ['light', 'dark'];
   // The engine's round count (what the total counts is pending U163).
   const subtitle = $derived(S.menu.subtitle(model.label, snap && snap.round.number >= 1 ? S.round(snap.round, model.plan) : null));
-  const startable = $derived(flow.scene === 'before' && model.can('roundIntro'));
 
   // Opening: fresh fields, and `menu-sheet`'s sound (☰ played its press, its release gives way to this).
   let shown = false;
@@ -81,11 +79,6 @@
   function saveLabel(e: SubmitEvent): void {
     e.preventDefault();
     model.setLabel(labelDraft);
-  }
-
-  function startNight(): void {
-    model.act('roundIntro', roundIntroArgs(model.plan, 1));
-    open = false;
   }
 
   const setPhase = (phaseOverride: PhaseName | null) => model.act('setGame', { phaseOverride });
@@ -155,8 +148,6 @@
             <span class="menu-end__drift" data-tone={driftTone(snap.schedule.gameDriftSec)}>{formatDrift(snap.schedule.gameDriftSec)}</span>
           </p>
         {/if}
-        <MiniButton {...MINI.nightStart} class="menu-group__start" disabled={!startable} title={flow.scene !== 'before' ? S.menu.started : undefined} onclick={startNight} />
-        <p class="note">{S.menu.startNote}</p>
       </section>
 
       {#if snap}

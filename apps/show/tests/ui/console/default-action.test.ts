@@ -85,6 +85,13 @@ test('before and after the night, and without a snapshot: nothing', () => {
   assert.equal(defaultAction(input(null)), null);
 });
 
+test("D304: the Wii's A sends nothing at the doors; «Començar la nit» is a tap only", () => {
+  const sent: unknown[][] = [];
+  const act = ((cmd: string, ...args: unknown[]) => (sent.push([cmd, ...args]), 'r1')) as Parameters<typeof sendDefault>[0];
+  assert.equal(sendDefault(act, of('before')), null);
+  assert.deepEqual(sent, []);
+});
+
 test('sendDefault sends exactly the command, and nothing for a disabled or missing default', () => {
   const sent: unknown[][] = [];
   const act = ((cmd: string, ...args: unknown[]) => (sent.push([cmd, ...args]), 'r1')) as Parameters<typeof sendDefault>[0];

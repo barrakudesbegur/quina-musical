@@ -19,8 +19,8 @@ test('the end: «Tempesta» alone in the big place, no Throw (D194), no Enrere o
   assert.deepEqual(clusterLayout('after', true), { backAndClaim: false, line: null, top: null, big: 'storm' });
 });
 
-test('before the night: «Llançament» in the big place, with Enrere and Comprovar, until the user settles the doors (U173)', () => {
-  assert.deepEqual(clusterLayout('before', false), { backAndClaim: true, line: null, top: null, big: 'throw' });
+test('before the night (D304): «Començar la nit» is the big button, «Llançament» the slim line on top, no Enrere or Comprovar', () => {
+  assert.deepEqual(clusterLayout('before', false), { backAndClaim: false, line: 'throw', top: null, big: 'nightStart' });
 });
 
 test("«Tempesta» joins the top row in the night's last round, in play and in its Check; never in a Celebration (U138)", () => {
@@ -45,7 +45,7 @@ test('every button shown is one the scene rules allow, and Enrere and Comprovar 
       assert.equal(canSend('back', { state, flow, online: true }), false, `${name}: Enrere can't act`);
       assert.equal(canSend('claim', { state, flow, online: true }), false, `${name}: Comprovar can't act`);
     }
-    if (layout.big === 'roundIntro') assert.equal(canSend('roundIntro', { state, flow, online: true }), true, `${name}: «Comença la quina»`);
+    if (layout.big === 'roundIntro' || layout.big === 'nightStart') assert.equal(canSend('roundIntro', { state, flow, online: true }), true, `${name}: ${layout.big}`);
   }
   assert.equal(SHOW_SCENES.length, 7, 'a new scene needs its place here');
 });

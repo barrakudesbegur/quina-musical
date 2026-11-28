@@ -9,7 +9,8 @@
   takes the rest. Where the buttons are changes with the scene (logic/cluster-layout.ts; the Consola-Llancament-Tempesta
   board): in a break (D195) «Comença la quina» is the big button (A's default) and «Llançament» a slim line along the
   top, with no Enrere or Comprovar (neither can act there); on the end screen «Tempesta» alone takes the big place under
-  Parlem and Aguanta (D194, D199); before the night «Llançament» takes Següent's place (the doors wait for U173); in
+  Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Llançament»
+  as the break's slim line (D304); in
   the night's last round «Tempesta» joins the top row, between Enrere (which doesn't move) and a narrower Comprovar.
   The throw songs' taps are logic/throw-songs.ts. Parlem and Aguanta are one pair (logic/hold-modes.ts): a tap on the active one releases
   it, a tap on the other switches (`hold { on, duck }`). Each has a second level on a strip along its
@@ -123,6 +124,15 @@
       />
     {:else if layout.big === 'next'}
       <Button {...asDefault(ACTIONS.next, nextIsDefault)} disabled={!c.next.enabled} onclick={() => model.act('next')} />
+    {:else if layout.big === 'nightStart'}
+      <!-- D304: only a tap starts the night (the Wii's A does nothing before it: an A pressed while testing the remote). -->
+      <Button
+        {...ACTIONS.nightStart}
+        class="thumb-cluster__intro"
+        data-testid="night-start"
+        disabled={!model.can('roundIntro')}
+        onclick={() => model.act('roundIntro', roundIntroArgs(model.plan, 1))}
+      />
     {:else if layout.big === 'roundIntro'}
       <Button
         {...asDefault(ACTIONS.roundIntro, introIsDefault)}

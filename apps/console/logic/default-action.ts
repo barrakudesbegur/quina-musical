@@ -16,7 +16,7 @@
 //     one finalist is left, with no public Check (D166, D169);
 //   - a Line's Celebration: Següent (back to the round); a Bingo's or the last card standing's: the Interval;
 //   - the Interval: start the next round;
-//   - before the night and after it: nothing. Starting the night stays in the menu, on purpose: an A pressed
+//   - before the night and after it: nothing. The doors' «Començar la nit» is a tap only, on purpose (D304): an A pressed
 //     while testing the remote mustn't start the show.
 import type { CommandFields, ShowState } from '@quina/protocol';
 import type { AnyCommandArgs, AnyCommandName, FlowFields } from '../../../packages/ui/flow.ts';

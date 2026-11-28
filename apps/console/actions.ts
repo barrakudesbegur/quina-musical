@@ -53,6 +53,8 @@ export const ACTIONS = {
   stay: { color: colorOf('stay'), pattern: 'stripes', icon: 'hand', label: S.cluster.stay, note: S.cluster.stayNote, wii: WII.stay, level2: { label: S.cluster.suspense, icon: 'drum', wii: WII.suspense } },
   next: { color: colorOf('next'), size: 'l', icon: 'skip', label: S.cluster.next },
   roundIntro: { color: colorOf('next'), size: 'l', icon: 'play', label: S.interval.start, note: S.interval.startNote },
+  // The doors' big button (D304): «Comença la quina»'s look; a tap only, never A's default.
+  nightStart: { color: colorOf('next'), size: 'l', icon: 'play', label: S.before.start, note: S.before.startNote },
   // Stripes only while the song plays (R3, #20); the strip restarts it from its hook (D138).
   throw: { color: colorOf('throw'), pattern: 'stripes', icon: 'crossed-swords', label: CONCEPTS.throw.label, level2: { label: S.throws.restart, icon: 'restart' } },
   storm: { color: colorOf('storm'), pattern: 'stripes', icon: 'cloud-corn', label: CONCEPTS.storm.label, level2: { label: S.throws.restart, icon: 'restart' } },
@@ -133,7 +135,6 @@ export const MINI = {
   futureShow: { color: 'gold', icon: 'eye', label: S.future.show },
   // ---- the menu and its dialogs
   labelSave: { label: S.menu.labelSave },
-  nightStart: { color: 'orange', icon: 'play', label: S.menu.start },
   wiiConnect: { label: S.wii.connect },
   wiiOpen: { label: S.wii.open },
   wiiClose: { icon: 'close', label: S.wii.close },

@@ -2039,7 +2039,8 @@
   white-space: normal;
 }
 
-/* «Comença la quina» in a break (D195): Següent's size (Button l), a little smaller so its three words fit */
+/* «Comença la quina» in a break (D195) and «Començar la nit» at the doors (D304): Següent's size (Button l), a little
+   smaller so their three words fit */
 .thumb-cluster__intro {
   --button-label-size: clamp(var(--text-2xl), 5vw, 3.5rem);
 }
@@ -3616,21 +3617,6 @@ kbd {
 
 .menu-group .switch {
   --switch-note-size: 0.78rem;
-}
-
-.menu-group__start > .mini-button__piece {
-  justify-content: flex-start;
-}
-
-/* Disabled once the night has started: the chip's quiet grey, not a faded orange, with no edge */
-.menu-group__start:disabled {
-  --ds-edge: 0px;
-}
-
-.menu-group__start:disabled > .mini-button__piece {
-  background: var(--color-chip);
-  color: var(--color-text-muted);
-  box-shadow: none;
 }
 
 /* The volume sliders (D139, D157): across the three columns, the groups side by side; each one the Slider (B10,
