@@ -2220,3 +2220,19 @@ By: the user (to quina-musical-79). Source: its report of 29 Nov. Lives in: requ
 The user: "i would like that the tick sounds of the [drum] spinning align with the beat and are subdivisions of it. it is not important to do now, so if it is something that difficults the sound engine you can shedule to do it after it is done." The ticks a Spin makes as covers pass the pointer land on the playing song's beat grid, at subdivisions of the beat, instead of wherever a cover happens to pass. It touches the Spin's sound scheduling, which moves to Node with the engine (D348), so it's scheduled after the engine move, before the tech rehearsal; how the ticks and the drum's motion stay together (the motion fitted to the grid, or the ticks quantized and the motion left free) is part of that design.
 The user: "i may not like the new ticking method when i hear it, so make the commit easy to then undo, in case i dont want it". So it lands as one self-contained commit (nothing else mixed in, its tests included), so `git revert <sha>` restores today's ticks cleanly; no switch kept in the code (D84).
 By: the user. Source: the user's message of 29 Nov. Lives in: requirements/show-and-music.md › The Spin.
+
+### D353 · The Mac app prepares a spare laptop's no-terminal steps itself · 2026-11-29 · Active
+The setup session's T9, the user: "t9 a". The Mac app shows one button per missing preparation step that needs no terminal: pull the repertoire's media (about 7 GB, resumable), fetch the Game plan, and whatever else setup.ts does without an install. Installing the software and getting `.env.link` stay written instructions and a developer's job (R2-Q26 unchanged).
+By: the user (to quina-musical-79). Source: its report of 29 Nov. Amends: D282. Lives in: requirements/operations.md › The spare laptop.
+
+### D354 · With the window closed, a notification for each new failure · 2026-11-29 · Active
+T10, the user: "t10 recommendation" (b). With the Mac app's window closed, each new FALLA (never an AVÍS) raises a macOS notification, besides the menu-bar icon showing the level.
+By: the user (to quina-musical-79). Source: its report of 29 Nov. Lives in: requirements/operations.md.
+
+### D355 · «Identifica» only before the start and in a Break · 2026-11-29 · Active
+T11, the user: "T11 recommendation" (b). A screen's «Identifica» (its name shown on it for a few seconds, D349) works only before the start and in a Break, like «Calibra»; never mid-round on a public screen.
+By: the user (to quina-musical-79). Source: its report of 29 Nov. Amends: D349. Lives in: requirements/operations.md.
+
+### D356 · The laptop's Plan B keys move to its Console; the Mac's media keys drive the show · 2026-11-29 · Active; the media keys' mapping being confirmed
+T12, the user: "the media buttons in the keyboard, and your recommendation". With every projector display-only (D348) the show page's keys (→, ←, Space, S, M, Esc…, D84) have no page: they move to the Console on this laptop, and the Mac's media keys also drive the show. The setup session's proposal, being confirmed with the user: ⏭ the default action (as the remote's A and PageDown), ⏯ Parlem / «Reprèn» (as Space today), ⏮ nothing (Enrere needs a long press). The setup session's default, not asked: the test mode (D292) is a switch in the app's Configuració, only while stopped, off at every launch, with «Proves» on the header and the icon.
+By: the user (to quina-musical-79); the test-mode switch is the session's default. Source: its report of 29 Nov. Amends: D84, D292. Lives in: requirements/operations.md › Fallbacks.
