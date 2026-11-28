@@ -566,6 +566,40 @@
   color: var(--color-on-calm);
 }
 
+/* D335: no valid cards in play for the round. The whole banner is one button (it opens the menu at «Cartrons venuts»);
+   the fix at its end is drawn as a small white chip, part of the button, not a control of its own. It presses as a
+   button does (base.css: 2 px down). */
+.alert-banner--action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  text-align: start;
+}
+
+.alert-banner__fix {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.3em 0.5em 0.3em 0.85em;
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.alert-banner__fix > .icon {
+  width: 1em;
+  height: 1em;
+}
+
 /* ---- now playing, next song --------------------------------------------------------------------------- */
 /* «Ara sona» in one line (NowLine; D196, D199; the Consola-Comprovacio-Revisio board's line) */
 .now-line {

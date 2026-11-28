@@ -16,6 +16,8 @@
   The design system's Sheet (packages/ui/components, C3) from the right edge (origin side-right, hook menu-sheet): ✕
   «Tanca», Esc and a tap on the dimmed console outside it close it (light dismiss, the user's call of 28 Nov; the Wii
   dialog still doesn't, U188); it slides back out as it closes.
+  `spotCards` (D335): the «Cap cartró en joc» banner opened it for «Cartrons venuts», which comes into view and rings
+  (CardsAdd's `spot`, ANIMATIONS.md › cards-spot); it goes back to false as the menu closes.
 -->
 <script lang="ts">
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
@@ -47,8 +49,8 @@
   import Sheet from '../../../packages/ui/components/Sheet.svelte';
   import WinnersList from './WinnersList.svelte';
 
-  /** `onwii`: open the Comandament dialog (the menu closes). */
-  let { open = $bindable(false), onwii }: { open: boolean; onwii: () => void } = $props();
+  /** `onwii`: open the Comandament dialog (the menu closes). `spotCards`: opened for «Cartrons venuts» (D335). */
+  let { open = $bindable(false), spotCards = $bindable(false), onwii }: { open: boolean; spotCards?: boolean; onwii: () => void } = $props();
 
   const model = getConsole();
   const wii = getWii();
@@ -68,7 +70,10 @@
   $effect(() => {
     if (open === shown) return;
     shown = open;
-    if (!open) return;
+    if (!open) {
+      untrack(() => (spotCards = false));
+      return;
+    }
     untrack(() => {
       labelDraft = model.label ?? '';
       planBOpen = false;
@@ -158,6 +163,7 @@
           disabled={!model.can('addCardsInPlay')}
           outcome={model.cardsAddOutcome}
           onadd={(ranges) => model.addCards(ranges)}
+          spot={open && spotCards}
         />
       {/if}
 

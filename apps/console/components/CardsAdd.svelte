@@ -9,9 +9,12 @@
   numbers that aren't printed (`invalid`, the numbers in its detail) leaves the typed numbers and names them in the
   hint, in red. Either stays until the field is typed in again. Any other refusal is the console's usual toast. In the
   menu's second column, under «La nit». Hooks: data-testid="cards-add".
+  `spot` (D335, ANIMATIONS.md › cards-spot): the console's «Cap cartró en joc» banner opened the menu for this card.
+  It scrolls into the middle of the menu, takes the focus (its field is next) and, once the scroll is over, an orange
+  ring that fades; with reduced motion it jumps there and the ring stays still until the menu closes.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import Notice from '../../../packages/ui/components/Notice.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
@@ -32,10 +35,38 @@
     value?: string;
     /** Send the typed cards (as ranges); false when the command couldn't leave this device. */
     onadd: (ranges: string) => boolean;
+    /** Brought into view and highlighted (the no-cards banner opened the menu for it); false again once it closes. */
+    spot?: boolean;
   }
 
-  let { inPlay, count, rules, disabled = false, outcome = null, value = $bindable(''), onadd }: Props = $props();
+  let { inPlay, count, rules, disabled = false, outcome = null, value = $bindable(''), onadd, spot = false }: Props = $props();
   const uid = $props.id();
+  let section = $state<HTMLElement | null>(null);
+  /** The ring is on: after the scroll that `spot` asked for (cards-spot). */
+  let spotted = $state(false);
+  /** The latest scroll asked for: an older one finishing late doesn't ring (modern-web-guidance scroll-completion-effects). */
+  let spotRun = 0;
+
+  $effect(() => {
+    if (!spot) {
+      spotted = false;
+      return;
+    }
+    untrack(() => void bringIntoView(++spotRun));
+  });
+
+  async function bringIntoView(run: number): Promise<void> {
+    // The menu's dialog opens in the same update: wait for it to be shown and laid out.
+    await tick();
+    await new Promise(requestAnimationFrame);
+    if (run !== spotRun || !section) return;
+    const smooth = matchMedia('(prefers-reduced-motion: no-preference)').matches;
+    // A promise where scroll methods return one (Chrome); elsewhere the ring starts as the scroll does.
+    await section.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'instant' });
+    if (run !== spotRun || !spot) return;
+    section.focus({ preventScroll: true });
+    spotted = true;
+  }
 
   /** The typing is over (the field left, or «Afegeix» pressed): only then a problem shows, in red (modern-web-guidance
    *  validate-input-after-interaction: «400-» is on its way to a range, not a mistake). */
@@ -95,7 +126,7 @@
   }
 </script>
 
-<section class="menu-group cards-add" aria-labelledby="{uid}-title" data-testid="cards-add">
+<section class="menu-group cards-add" aria-labelledby="{uid}-title" data-testid="cards-add" tabindex="-1" data-anim="cards-spot" data-spot={spotted || undefined} bind:this={section}>
   <h3 class="menu-group__title" id="{uid}-title"><Icon name="cards" />{S.cardsAdd.title}</h3>
   <p class="cards-add__now">
     {#if count > 0}
@@ -160,6 +191,44 @@
 
   @keyframes cards-added {
     from {
+      opacity: 0;
+    }
+  }
+
+  /* cards-spot (D335): the default action's orange ring round the card, with a light orange wash, held a moment and
+     faded (opacity only); still with reduced motion. The card takes the focus: after a tap it draws no focus ring
+     (:focus-visible), after a key it does. */
+  .cards-add {
+    position: relative;
+  }
+
+  .cards-add[data-spot]::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--ring-gap) - var(--line-width));
+    border: var(--ring-width) solid var(--default-ring);
+    border-radius: calc(var(--radius-lg) + var(--ring-gap));
+    background: color-mix(in srgb, var(--default-ring) 12%, transparent);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cards-add[data-spot]::after {
+      animation: cards-spot var(--dur-cards-spot) linear both;
+    }
+  }
+
+  @keyframes cards-spot {
+    0% {
+      opacity: 0;
+    }
+
+    8%,
+    55% {
+      opacity: 1;
+    }
+
+    100% {
       opacity: 0;
     }
   }

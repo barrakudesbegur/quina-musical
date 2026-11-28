@@ -61,6 +61,7 @@
   --dur-ring-state: 150ms;
   /* The menu sheet slides in (ANIMATIONS.md › menu-sheet) */
   --dur-menu-sheet: 200ms;
+  --dur-cards-spot: 1.8s; /* cards-spot: «Cartrons venuts» rings once the no-cards banner opened the menu (D335) */
   /* The Wii remote (ANIMATIONS.md › default-move, wii-badge, wii-dialog) */
   --dur-wii-badge: 240ms;
   --dur-wii-dialog: 200ms;

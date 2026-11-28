@@ -44,6 +44,7 @@ import { canSend, controlsModel, sceneContext } from './logic/scene.ts';
 import { EMPTY_TAB_MEMORY, fallenBetween, helperTabAfter, type HelperTab, type TabMemory } from './logic/standing.ts';
 import { nextSavedCode, resumeCommand } from '../../packages/rules/resume.ts';
 import { consoleAlert, isOnline, looksUnpaired } from './logic/status.ts';
+import { noCardsWarning } from './logic/no-cards.ts';
 import { testModeAfter } from './logic/tests-mode.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, pushToast, releaseToasts, shownToasts, type Toast, type ToastTone } from './logic/toasts.ts';
 import { S, commandText, reasonText } from './strings.ts';
@@ -228,6 +229,19 @@ export class ConsoleModel {
   readonly forecast = $derived(
     this.show.state && this.roundSongs && this.roundCards.length ? forecastWins(this.roundCards, this.inPlay, this.roundSongs, this.show.state.round.lineConfirmed) : null,
   );
+  /** No valid cards in play for the round in play or about to be shuffled (D335): the alert banner opens the menu's
+   * «Cartrons venuts». */
+  readonly noCards = $derived(
+    this.show.state
+      ? noCardsWarning({
+          scene: this.show.flow.scene,
+          intro: this.show.flow.intro,
+          validCount: this.show.state.cards.validCount,
+          inPlay: this.inPlay.ids,
+          printed: this.catalog?.cards ?? null,
+        })
+      : false,
+  );
   readonly alert = $derived(
     consoleAlert({
       connected: this.show.connected,
@@ -235,6 +249,7 @@ export class ConsoleModel {
       hasState: this.show.state !== null,
       status: this.show.state?.status ?? null,
       audioStalled: Boolean(this.show.state?.audioStalled),
+      noCards: this.noCards,
       unpaired: looksUnpaired({
         connected: this.show.connected,
         heardClients: this.show.clients.length > 0,

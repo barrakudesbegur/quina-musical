@@ -57,7 +57,7 @@ export function driftTone(sec: number | null | undefined): DriftTone {
 }
 
 /** The one alert the console shows above everything, most serious first. */
-export type ConsoleAlert = 'disconnected' | 'unpaired' | 'showOffline' | 'waiting' | 'audioStalled' | 'locked';
+export type ConsoleAlert = 'disconnected' | 'unpaired' | 'showOffline' | 'waiting' | 'audioStalled' | 'locked' | 'noCards';
 
 export interface AlertInput {
   connected: boolean;
@@ -68,15 +68,18 @@ export interface AlertInput {
   unpaired?: boolean;
   /** The show page's audio clock stopped (D284, `ShowState.audioStalled`): nothing advances until it's fixed. */
   audioStalled?: boolean;
+  /** No valid cards in play for the round in play or about to be shuffled (D335, logic/no-cards.ts noCardsWarning). */
+  noCards?: boolean;
 }
 
-export function consoleAlert({ connected, showOnline, hasState, status, unpaired = false, audioStalled = false }: AlertInput): ConsoleAlert | null {
+export function consoleAlert({ connected, showOnline, hasState, status, unpaired = false, audioStalled = false, noCards = false }: AlertInput): ConsoleAlert | null {
   if (!connected) return 'disconnected';
   if (unpaired) return 'unpaired';
   if (!showOnline) return 'showOffline';
   if (!hasState) return 'waiting';
   if (audioStalled) return 'audioStalled';
   if (status === 'locked') return 'locked';
+  if (noCards) return 'noCards';
   return null;
 }
 

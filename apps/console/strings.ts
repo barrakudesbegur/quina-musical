@@ -73,6 +73,10 @@ export const S = {
     audioStalled:
       "L'àudio del portàtil s'ha encallat: el show no avança. 1. Tanqueu tots els Chrome del portàtil (⌘Q a cada un) i torneu-los a obrir. 2. Si continua: «sudo killall coreaudiod» al Terminal, i torneu a obrir Chrome. 3. Si encara: reinicieu el Mac.",
     locked: 'La pàgina del show espera un clic a «Start show» al portàtil.',
+    /** D335: no valid cards in play for the round; the whole banner opens the menu at «Cartrons venuts». */
+    noCards: 'Cap cartró en joc per a aquesta quina',
+    /** The fix drawn inside the banner (decoration: the banner itself is the button). */
+    noCardsFix: 'Afegeix cartrons',
   },
 
   status: { locked: 'Bloquejat', idle: 'Preparat', playing: 'Sonant', transition: 'Girant', hold: 'En espera' } satisfies Record<ShowStatus, string>,

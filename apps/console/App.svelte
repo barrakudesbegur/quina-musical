@@ -9,6 +9,8 @@
     of the Check board and the pads (D199). In a Check, the Check board takes the whole body, and so do the claim pad
     and the finalists' pad (the Desgraciat's finale) while they're open;
   - portrait (a phone): the header, then one scrolling column, and the cluster fixed at the bottom.
+  Under the header, the one console-wide alert (logic/status.ts consoleAlert). The last of them, no valid cards in play
+  for the round (D335), is a button as a whole: it opens the menu at «Cartrons venuts».
   Everything shown comes from the engine through the ConsoleModel; the root carries data-theme, data-scene
   and data-status hooks for themes, and data-wii while a Wii remote is connected (its badges show).
   The Wii remote's controller is made here, once, and shared through context (context.ts › getWii). The keyboard's
@@ -38,6 +40,7 @@
   import Header from './components/Header.svelte';
   import HelperTabs from './components/HelperTabs.svelte';
   import HoldPanel from './components/HoldPanel.svelte';
+  import Icon from './components/Icon.svelte';
   import IntervalPanel from './components/IntervalPanel.svelte';
   import IntervalMusic from './components/IntervalMusic.svelte';
   import Menu from './components/Menu.svelte';
@@ -95,7 +98,10 @@
   const board = $derived(model.pad ? 'pad' : model.finalePad ? 'finalePad' : snap !== null && flow.scene === 'check' ? 'check' : 'play');
   const openPad = () => model.openPad();
   let menuOpen = $state(false);
+  /** The menu opened by the no-cards banner, for «Cartrons venuts» (D335). */
+  let menuSpotCards = $state(false);
   let wiiOpen = $state(false);
+  const openCards = () => ((menuSpotCards = true), (menuOpen = true));
 
   // A rejection of one of this console's commands becomes a toast (untracked: toasting writes state).
   $effect(() => {
@@ -121,7 +127,13 @@
 >
   <div class="console__top">
     <Header onmenu={() => (menuOpen = true)} />
-    {#if model.alert}
+    {#if model.alert === 'noCards'}
+      <!-- D335: the whole banner is the button; the fix inside it is drawn, not a control of its own. -->
+      <button type="button" class="alert-banner alert-banner--action" data-state="noCards" aria-haspopup="dialog" onclick={openCards}>
+        <span class="alert-banner__text">{S.alerts.noCards}</span>
+        <span class="alert-banner__fix">{S.alerts.noCardsFix}<Icon name="chevron" /></span>
+      </button>
+    {:else if model.alert}
       <p class="alert-banner" role="alert" data-state={model.alert}>{S.alerts[model.alert]}</p>
     {/if}
   </div>
@@ -174,7 +186,7 @@
     <ThumbCluster onclaim={openPad} />
   {/if}
 
-  <Menu bind:open={menuOpen} onwii={() => ((menuOpen = false), (wiiOpen = true))} />
+  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} onwii={() => ((menuOpen = false), (wiiOpen = true))} />
   <WiiDialog bind:open={wiiOpen} />
   <Toasts />
 </div>
