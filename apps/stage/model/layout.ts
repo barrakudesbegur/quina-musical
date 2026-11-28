@@ -39,8 +39,33 @@ export function bandOnScreen(fit: BoxFit, band: { top: number; height: number })
   return { top: fit.y + band.top * fit.scale, height: band.height * fit.scale };
 }
 
-/** How long the credits take to roll `contentPx` past a `viewPx` window at `pxPerSec`; 0 when they fit. */
-export function creditsRollMs(contentPx: number, viewPx: number, pxPerSec: number): number {
-  if (contentPx <= viewPx || pxPerSec <= 0) return 0;
-  return Math.round(((contentPx + viewPx) / pxPerSec) * 1000);
+/**
+ * The credits' loop (`credits`): the list drawn twice, one under the other `gapPx` apart, rolling up by one list and its
+ * gap, then starting over, so it is seamless and the window is full from the first frame. `distancePx` and `ms` at
+ * `pxPerSec`; null when the list fits the `viewPx` window (it stands still).
+ */
+export function creditsLoop(contentPx: number, gapPx: number, viewPx: number, pxPerSec: number): { distancePx: number; ms: number } | null {
+  if (contentPx <= viewPx || pxPerSec <= 0) return null;
+  const distancePx = contentPx + gapPx;
+  return { distancePx, ms: Math.round((distancePx / pxPerSec) * 1000) };
+}
+
+/**
+ * The credits under reduced motion: still pages of whole rows (`rows`: each row's top and height, px, in order), as
+ * many rows on a page as fit `capacityPx` (a row taller than that is a page alone). Row indices per page.
+ */
+export function creditsPages(rows: readonly { top: number; height: number }[], capacityPx: number): number[][] {
+  const pages: number[][] = [];
+  let page: number[] = [];
+  let from = 0;
+  rows.forEach((row, i) => {
+    if (page.length && row.top + row.height - from > capacityPx) {
+      pages.push(page);
+      page = [];
+    }
+    if (!page.length) from = row.top;
+    page.push(i);
+  });
+  if (page.length) pages.push(page);
+  return pages;
 }

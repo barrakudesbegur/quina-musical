@@ -494,11 +494,8 @@
   line-height: 1.05;
   text-align: center;
   text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
-.sponsors__picture {
-  display: contents;
+  /* only at spaces, never inside a word: fit-text.ts shrinks the font to the longest word instead */
+  overflow-wrap: normal;
 }
 
 
@@ -3085,6 +3082,24 @@
   position: relative;
   overflow: hidden;
   min-height: 0;
+  /* the roll's top and bottom edges fade (board Projector-Final), no hard cut */
+  mask-image: linear-gradient(to bottom, transparent, #000 4rem, #000 calc(100% - 4rem), transparent);
+}
+
+/* Reduced motion: still pages of whole rows, so no fade at the edges (the title stays whole); a page turns with a
+   400 ms fade. */
+.credits[data-mode='pages'] {
+  mask-image: none;
+}
+
+.credits__roll.is-turning {
+  animation: stage-credits-page 400ms ease-in-out;
+}
+
+@keyframes stage-credits-page {
+  from {
+    opacity: 0;
+  }
 }
 
 .credits__roll {
@@ -3092,7 +3107,7 @@
   gap: var(--space-7);
 }
 
-/* `credits`: the roll scrolls slowly upward when it doesn't fit. */
+/* `credits`: when it doesn't fit, the roll (the list drawn twice) scrolls slowly upward by one list and starts over. */
 @media (prefers-reduced-motion: no-preference) {
   .credits[data-anim='credits'] .credits__roll {
     animation: stage-credits var(--credits-ms) linear infinite;
