@@ -1,0 +1,13 @@
+{
+  "about": "The sponsor stickers' common scale (D328, D336), read by tools/logos/prepare.py and packages/ui/components/sticker-sizing.ts (Admin's later logos), so both make stickers the same size. A sticker's width = ratio^shape × base × clamp((densityRef / density)^densityExp, densityClamp), measured on the sticker itself (its visible box and its density: the opacity summed over the box ÷ the box's area, counting alpha above boxAlpha). The 'logo soup' normalisation: Dan Paquette's proportional formula with Logo Soup's density compensation (github.com/johannschopplich/logo-soup, its defaults). Every sticker has the same rim in px.",
+  "rim": 20,
+  "base": 556,
+  "shape": 0.5,
+  "densityRef": 0.35,
+  "densityExp": 0.25,
+  "densityClamp": [0.5, 2],
+  "boxAlpha": 0.04,
+  "firstDensity": 0.8,
+  "tolerance": 0.01,
+  "rounds": 6
+}

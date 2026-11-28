@@ -3,11 +3,14 @@
     tools/logos/.venv/bin/python -m unittest discover -s tools/logos
 """
 
+import json
 import unittest
+from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
-from prepare import contrast_on_white, hex_rgb, key_luma, readable, recolor, remove_color, trim, unblend
+from prepare import STICKER_RIM, contrast_on_white, hex_rgb, key_luma, readable, recolor, remove_color, sticker_box, target_width, trim, unblend
 
 WHITE = np.array([1.0, 1.0, 1.0])
 
@@ -123,6 +126,29 @@ class Trim(unittest.TestCase):
 
     def test_nothing_left_is_none(self):
         self.assertIsNone(trim(np.zeros((3, 3, 4))))
+
+
+class Sizing(unittest.TestCase):
+    """The sizing numbers come from packages/ui/components/sticker-sizing.json, shared with Admin's sticker-sizing.ts."""
+
+    def test_target_width_agrees_with_the_shared_samples(self):
+        # The same samples apps/show/tests/ui/ds/sticker-sizing.test.ts checks the TypeScript port against.
+        samples = json.loads((Path(__file__).parent / "sizing-samples.json").read_text())["samples"]
+        for s in samples:
+            self.assertAlmostEqual(target_width(s["width"], s["height"], s["density"]), s["targetWidth"], places=3)
+
+    def test_the_rim_is_the_shared_one(self):
+        shared = json.loads((Path(__file__).parent.parent.parent / "packages/ui/components/sticker-sizing.json").read_text())
+        self.assertEqual(STICKER_RIM, shared["rim"])
+
+    def test_sticker_box_measures_the_visible_box_and_its_density(self):
+        px = np.zeros((20, 30, 4), dtype=np.uint8)
+        px[5:15, 4:24, 3] = 255
+        px[5:15, 4:14, 3] = 0
+        px[5:15, 4:14, 3][:, 0] = 255
+        w, h, density = sticker_box(Image.fromarray(px, "RGBA"))
+        self.assertEqual((w, h), (20, 10))
+        self.assertAlmostEqual(density, (10 * 10 + 10) / 200)
 
 
 if __name__ == "__main__":

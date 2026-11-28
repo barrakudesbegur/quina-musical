@@ -7,10 +7,12 @@ how to clean it. The originals are only read. For each sponsor it writes, under 
 
 - original/<id>.<ext>: the source file, byte for byte (only its name changes);
 - transparent/<id>.png: the logo alone on transparency, trimmed to its pixels, at the source's resolution;
-- sticker/<id>.png: the die-cut sticker made from it by packages/ui/components/die-cut.ts (the same code the
-  projector and the phones run, through die-cut-cli.ts), so what you see here is what the screens show;
+- sticker/<id>.png: the die-cut sticker made from it by packages/ui/components/die-cut.ts (through die-cut-cli.ts; the
+  same code Admin runs on a logo added later), at the common scale: the file the projector and the phones show as it
+  is, every sticker at one zoom (D328, D336);
 - comparison.png (and comparison-<n>.png pages): original, transparent and sticker side by side for every sponsor;
-- report.md: what was done to each logo and what to look at; upload.json: the list `npm run edition -- logos` takes.
+- report.md: what was done to each logo and what to look at; upload.json: the list `npm run edition -- logos` takes,
+  each sponsor's sticker file (sticker/<id>.png, relative to the list), which the screens show as it is (D328).
 
 How a logo is cleaned (its manifest entry; every field but `id` and `name` is optional):
 - `file`: "<source>:<file name>", a source being a folder named in the manifest's `sources`. No file: still missing.
@@ -75,14 +77,19 @@ NOISE = (0.06, 0.45)  # colour-to-alpha: below the first, background (JPEG noise
 # proportional to each other", "adjust the sizes of each so they look visually uniform"), with the same rim in pixels.
 # Each sticker's size is the "logo soup" normalisation (Dan Paquette's proportional formula with Logo Soup's density
 # compensation, github.com/johannschopplich/logo-soup, its defaults), measured on the sticker itself:
-#   width = ratio^STICKER_SHAPE × STICKER_BASE × clamp((STICKER_DENSITY_REF / density)^(0.5 × 0.5), 0.5, 2),
+#   width = ratio^shape × base × clamp((densityRef / density)^densityExp, 0.5, 2),
 # ratio = the sticker's width ÷ height, density = its opacity summed over its box ÷ the box's area. So every box has
-# about the same area, a solid, boxy sticker comes out a little smaller and a sparse one a little bigger.
-STICKER_BASE = 556  # px: a round sticker (density π/4) comes out about 455 px across
-STICKER_SHAPE = 0.5  # 0: equal widths, 1: equal heights, 0.5: equal areas
-STICKER_DENSITY_REF = 0.35
-STICKER_DENSITY_EXP = 0.25  # Logo Soup's densityFactor 0.5 × densityDampening 0.5
-STICKER_RIM = 20  # px, round every sticker
+# about the same area, a solid, boxy sticker comes out a little smaller and a sparse one a little bigger. The numbers
+# live in packages/ui/components/sticker-sizing.json, which Admin's sticker-sizing.ts reads too, so a logo added in
+# Admin on the night gets the same size and rim.
+SIZING = json.loads((REPO / "packages" / "ui" / "components" / "sticker-sizing.json").read_text())
+STICKER_BASE = SIZING["base"]  # px: a round sticker (density π/4) comes out about 455 px across
+STICKER_SHAPE = SIZING["shape"]  # 0: equal widths, 1: equal heights, 0.5: equal areas
+STICKER_DENSITY_REF = SIZING["densityRef"]
+STICKER_DENSITY_EXP = SIZING["densityExp"]  # Logo Soup's densityFactor 0.5 × densityDampening 0.5
+STICKER_DENSITY_CLAMP = tuple(SIZING["densityClamp"])
+STICKER_BOX_ALPHA = SIZING["boxAlpha"]  # the opacity above which a pixel counts in the sticker's visible box
+STICKER_RIM = SIZING["rim"]  # px, round every sticker
 SMALL_SIDE = 400  # a source whose longer side is under this is reported as small
 INK_CONTRAST = 4.5  # a recoloured box colour is darkened until it reads on white at least this well (WCAG AA)
 NEAR_WHITE = 0.94  # a background at least this light in every channel is taken as pure white
@@ -366,14 +373,15 @@ def die_cut(logo: Image.Image, work: Path, rim: float, reach: float | None) -> I
 def sticker_box(stuck: Image.Image) -> tuple[int, int, float]:
     """The sticker's visible box (width, height) and its density: the opacity summed over the box ÷ the box's area."""
     alpha = np.asarray(stuck)[..., 3].astype(np.float64) / 255
-    ys, xs = np.nonzero(alpha > 0.04)
+    ys, xs = np.nonzero(alpha > STICKER_BOX_ALPHA)
     box = alpha[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
     return box.shape[1], box.shape[0], float(box.sum() / box.size)
 
 
 def target_width(width: int, height: int, density: float) -> float:
     ratio = width / height
-    scale = min(2.0, max(0.5, (STICKER_DENSITY_REF / density) ** STICKER_DENSITY_EXP))
+    low, high = STICKER_DENSITY_CLAMP
+    scale = min(high, max(low, (STICKER_DENSITY_REF / density) ** STICKER_DENSITY_EXP))
     return ratio**STICKER_SHAPE * STICKER_BASE * scale
 
 
@@ -382,15 +390,15 @@ def sticker(transparent: Image.Image, work: Path, reach: float | None = None, sh
     if shape not in (None, "convex"):
         raise ValueError(f"unknown sticker shape {shape!r}")
     w, h = transparent.size
-    k = target_width(w, h, 0.8) / w
-    for _ in range(6):
+    k = target_width(w, h, SIZING["firstDensity"]) / w
+    for _ in range(SIZING["rounds"]):
         logo = transparent.resize((max(1, round(w * k)), max(1, round(h * k))), Image.Resampling.LANCZOS)
         stuck = die_cut(logo, work, STICKER_RIM / max(logo.size), reach)
         if shape == "convex":
             stuck = convex_backing(stuck)
         bw, bh, density = sticker_box(stuck)
         want = target_width(bw, bh, density)
-        if abs(bw / want - 1) < 0.01:
+        if abs(bw / want - 1) < SIZING["tolerance"]:
             break
         # The rim stays STICKER_RIM px, so only the logo inside scales: aim the logo's width at the box's target.
         k *= max(want - 2 * STICKER_RIM, 1) / max(bw - 2 * STICKER_RIM, 1)
@@ -560,7 +568,7 @@ def main() -> int:
                         if settings:
                             done.notes.append("sticker " + ", ".join(f"{k} {v}" for k, v in settings.items()))
                         stuck.save(out / "sticker" / f"{logo.id}.png", optimize=True)
-                        upload.append({"id": logo.id, "logoFile": f"{logo.id}.png"})
+                        upload.append({"id": logo.id, "logoFile": f"sticker/{logo.id}.png"})
             else:
                 done.notes.append("no logo yet")
             if logo.note:

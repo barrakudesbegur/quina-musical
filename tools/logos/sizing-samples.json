@@ -1,0 +1,47 @@
+{
+  "about": "Sample sticker boxes and the width the sizing formula (packages/ui/components/sticker-sizing.json) gives each: tools/logos/test_prepare.py and apps/show/tests/ui/ds/sticker-sizing.test.ts both check their own code against these, so Python and TypeScript size stickers alike.",
+  "samples": [
+    {
+      "width": 455,
+      "height": 455,
+      "density": 0.785,
+      "targetWidth": 454.3331
+    },
+    {
+      "width": 996,
+      "height": 250,
+      "density": 0.62,
+      "targetWidth": 961.9523
+    },
+    {
+      "width": 519,
+      "height": 410,
+      "density": 0.9,
+      "targetWidth": 493.9954
+    },
+    {
+      "width": 300,
+      "height": 700,
+      "density": 0.4,
+      "targetWidth": 352.0371
+    },
+    {
+      "width": 1200,
+      "height": 200,
+      "density": 0.05,
+      "targetWidth": 2215.2611
+    },
+    {
+      "width": 200,
+      "height": 200,
+      "density": 0.999,
+      "targetWidth": 427.7603
+    },
+    {
+      "width": 800,
+      "height": 400,
+      "density": 0.01,
+      "targetWidth": 1572.6055
+    }
+  ]
+}
