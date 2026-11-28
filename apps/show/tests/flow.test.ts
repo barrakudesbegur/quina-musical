@@ -1032,7 +1032,7 @@ test('prizes are revealed as a round is introduced and by the presenters, once e
 });
 
 test("the night's rounds are the plan's (whats-left 1.2): after the last round's Bingo comes only the end of the night", () => {
-  const h = flow();
+  const h = flow(3, { doors: true });
   h.show.setPlan(planOf(12));
   assert.equal(h.show.snapshot().lastRound, false, 'round 1 of 12');
   assert.equal('roundsTotal' in h.show.snapshot().game, false, 'no round count of its own');
@@ -1051,7 +1051,7 @@ test("the night's rounds are the plan's (whats-left 1.2): after the last round's
   assert.equal(h.show.scene, 'celebration', 'no Interval by itself');
   assert.deepEqual(rejected(h.send('interval')), ['wrongScene']);
   assert.deepEqual(rejected(h.send('roundIntro')), ['wrongScene'], 'no round 13 from the Celebration');
-  assert.deepEqual(rejected(h.send('newRound')), ['invalid'], 'nor its Shuffle');
+  assert.deepEqual(rejected(h.send('newRound')), ['wrongScene'], 'nor its Shuffle (only an introduced round shuffles, 2.4)');
   // The end of the night, from the menu; a round 13 can't be introduced after it either (an earlier one can, D-undo).
   h.send('endGame');
   assert.equal(h.show.scene, 'after');
