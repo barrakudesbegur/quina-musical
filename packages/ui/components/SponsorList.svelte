@@ -1,9 +1,13 @@
 <!--
-  G4 · SponsorList (the phone): every sponsor as a big logo tile (the user's canvas comment #90, D-v), two a row in a
-  list that scrolls with its page (`layout='grid'`), or one row that scrolls sideways (`layout='row'`: the Break and the
-  end of the night, boards M31, M32, so 55 sponsors never push the player's cards down). A tap opens the logo larger in a modal dialog with the sponsor's name; the logo grows
-  out of its tile and shrinks back into it on close (ANIMATIONS.md › logo-open: a same-document view transition; reduced
-  motion fades). The dialog is native (showModal, Esc, back, a tap outside), named by the sponsor's name.
+  G4 · SponsorList (the phone): every sponsor as its sticker (D309), the prepared file as it is, all at the phone's one
+  zoom (D328, D336, D343: PHONE_STICKERS.zoom, sticker-zoom.ts) so their sizes stay in proportion; a very long one
+  gets the flow's max width (`flowMaxWidth`), its aspect kept. `layout='grid'` («Col·laboren aquesta nit», D343 (b)): a
+  centred wrapping flow, no tiles or cells, each row centred, the same gap both ways; `layout='row'`: one row that
+  scrolls sideways (the Break and the end of the night, boards M31, M32, so 55 sponsors never push the player's cards
+  down). A sponsor without a file shows its name plate. A tap opens the sticker larger in a modal dialog with the
+  sponsor's name; it grows out of its place and shrinks back into it on close (ANIMATIONS.md › logo-open: a
+  same-document view transition; reduced motion fades). The dialog is native (showModal, Esc, back, a tap outside),
+  named by the sponsor's name.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -11,8 +15,10 @@
   import { lightDismiss } from './top-layer.ts';
   import { CA } from '../i18n/ca.ts';
   import { imageSources } from '../data/media.ts';
-  import LogoTile from './LogoTile.svelte';
+  import SponsorSticker from './SponsorSticker.svelte';
+  import { logoStickers, type LogoSticker } from './logo-sticker.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
+  import { fitSticker, namePlateSize, PHONE_STICKERS } from './sticker-zoom.ts';
   import './sponsors.css';
 
   let {
@@ -22,12 +28,25 @@
   }: {
     sponsors: readonly SponsorLogo[];
     label?: string;
-    /** grid: two a row, the page scrolls; row: one row that scrolls sideways, snapping, the next tile peeking. */
+    /** grid: a centred wrapping flow, the page scrolls; row: one row that scrolls sideways, snapping, the next peeking. */
     layout?: 'grid' | 'row';
   } = $props();
 
   const uid = $props.id();
   const NAME = 'sponsor-logo';
+  let stickers = $state<(LogoSticker | null)[] | null>(null);
+  $effect(() => {
+    const list = sponsors;
+    let live = true;
+    void logoStickers(list.map((s) => s.logo)).then((all) => {
+      if (live) stickers = all;
+    });
+    return () => {
+      live = false;
+    };
+  });
+  const { zoom, flowMaxWidth } = PHONE_STICKERS;
+  const sizeOf = (s: LogoSticker | null) => fitSticker(s ?? namePlateSize(), zoom, flowMaxWidth);
   let dialog: HTMLDialogElement | undefined = $state();
   /** The sponsor shown in the dialog, and which tile it came from. */
   let open: number | null = $state(null);
@@ -94,11 +113,13 @@
 </script>
 
 <ul class="sponsor-list" data-layout={layout} aria-label={label}>
-  {#each sponsors as sponsor, i (`${sponsor.name}|${sponsor.logo}`)}
-    <li>
-      <LogoTile {sponsor} label={CA.sponsors.show(sponsor.name)} onclick={() => show(i)} imgStyle={morph === 'tile' && open === i ? `view-transition-name: ${NAME}` : undefined} />
-    </li>
-  {/each}
+  {#if stickers}
+    {#each sponsors as sponsor, i (`${sponsor.name}|${sponsor.logo}`)}
+      <li>
+        <SponsorSticker {sponsor} sticker={stickers[i] ?? null} size={sizeOf(stickers[i] ?? null)} label={CA.sponsors.show(sponsor.name)} onclick={() => show(i)} imgStyle={morph === 'tile' && open === i ? `view-transition-name: ${NAME}` : undefined} />
+      </li>
+    {/each}
+  {/if}
 </ul>
 
 <dialog

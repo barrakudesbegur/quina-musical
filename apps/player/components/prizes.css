@@ -250,19 +250,15 @@
   font-size: 1rem;
 }
 
-.prize-bundle__badge .logo-tile {
-  --logo-tile-w: 100%;
-  --logo-tile-h: 100%;
-  --logo-tile-pad: 3px;
-  --logo-tile-border: 2px;
-  --logo-tile-radius: 0.625rem;
-  --logo-tile-drop: 0px;
-  --logo-tile-name: 0.5rem;
+/* The sponsor's sticker (D343 (c)) or its name plate: its own size (the phone's one zoom, SponsorSticker), not the
+   gift's square. */
+.prize-bundle__badge:is([data-badge='sticker'], [data-badge='name']) {
+  width: auto;
+  height: auto;
 }
 
-.prize-bundle__headline .prize-bundle__badge .logo-tile {
-  --logo-tile-border: var(--line-width);
-  --logo-tile-radius: 0.8125rem;
+.prize-bundle__badge .sponsor-sticker {
+  --sponsor-sticker-drop: 2px;
 }
 
 .prize-bundle__badge .sticker-icon {
