@@ -2117,7 +2117,7 @@ Pair 3: "d303 ok". The squashed nino with the dizzy drawing over its head, at 90
 Built 28 Nov (b2b5189f).
 By: the user. Source: the user's message of 28 Nov. Lives in: requirements/screens.md › Projector.
 
-### D333 · The Break's board needs another round · 2026-11-28 · Active; the next drawing for the user
+### D333 · The Break's board needs another round · 2026-11-28 · Active; amended by D339
 Pair 4: "no. it needs more iterations. remove the ninus, they clutter the page. i dont like how the card looks like, try to put the price like now, and under it Cartro, and no card svg. make thetimeline simpler, with h=less borders and details. instead of the cofee circle, simply make that space larger. and we can make each ball larged, and make a pill that wraps the past balls, the upcoming is white and the future are transparent. remove quina 4 title, it is not that important and the info is alsready in another way. the countdown also hass to many borders and arround the ring".
 - No ninos on the Break.
 - The price as today's (the gold price text), with «Cartró» under it; no card drawing.
@@ -2146,3 +2146,13 @@ By: the user (to quina-musical-79). Source: its report of 28 Nov. Lives in: requ
 ### D338 · The Mac app's control page: open, copy and a QR for every address · 2026-11-28 · Active
 The user, to the setup session: "and the link buttons i also want one that opens a QR". Each address on the Mac app's control page (the projector's and the Console's, local and online) has three buttons: open, copy, and one that shows its QR code.
 By: the user (to quina-musical-79). Source: its report of 28 Nov. Amends: D282. Lives in: requirements/operations.md › Setting up.
+
+### D339 · The Break, third round: the timeline on top, no title, a wall of sponsor stickers · 2026-11-29 · Active; the next drawing for the user
+On the second drawing (D333): "move the timeline to the top. then desgraciat is done, it has to be inverted, a black circle with the face transparent. when in the break, the pill does not end at the center of the gap, it simply wraps the last ball, so it doesnt cover the gap. change the style of the label cartro completely, make larger, diferent font, white. and i think we can even remove the descans title, and use the extra room to add a 2nd layer of sponsors. make that sponsors are placed like briks in a wall, the top layer centered on the touching points on the ones below. and for every round they shuffle order. if you implement the logos change coordinate with the logo stickers session, maybe he can do the change".
+- The timeline at the top of the screen; no «DESCANS» title.
+- The Desgraciat's ball, once played, inverted: a black circle with its face cut out.
+- In the long Descans the pill wraps the last played ball and stops there, not in the gap.
+- «Cartró» restyled: larger, another font, white.
+- The freed room holds a second row of sponsor stickers: two rows laid like bricks in a wall, each top sticker centred over the joint of the two below; their order shuffled for every round.
+- The sticker wall is built with the logos session's sticker work (D328, D336).
+By: the user. Source: the user's message of 29 Nov. Amends: D308, D333. Lives in: requirements/screens.md › Projector.
