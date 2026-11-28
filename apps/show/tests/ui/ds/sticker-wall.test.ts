@@ -5,7 +5,7 @@
 // shuffled per round by a seed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { seededOrder, stickerWall, wallRepeats, wallSeed, type Wall, type WallOptions, type WallPlacement, type WallSticker } from '../../../../../packages/ui/components/sticker-wall.ts';
+import { seededOrder, stickerWall, wallPages, wallRepeats, wallSeed, type Wall, type WallOptions, type WallPlacement, type WallSticker } from '../../../../../packages/ui/components/sticker-wall.ts';
 
 /** Prepared-sticker sizes as the logo-soup sizing gives them: badges about 455 px, wordmarks wide and short. */
 const SIZES = [
@@ -155,4 +155,20 @@ test('one row is a plain strip; a sponsor without a logo gets the average sticke
   const name = named.placed.find((p) => p.id === 'name')!;
   assert.ok(Math.abs((name.width * name.height) / named.zoom ** 2 - Math.sqrt(455 * 455 * 800 * 260)) < 1e-3);
   assert.deepEqual(stickerWall([], BREAK), { placed: [], period: 0, zoom: 0 });
+});
+
+test('reduced motion: still pages of whole stickers, every bottom sticker on one page, none cut at an edge', () => {
+  for (const o of [STRIP, BREAK]) {
+    for (const n of [3, 20, 64]) {
+      const wall = stickerWall(seededOrder(stickers(n), wallSeed(n)), o);
+      const view = 1440;
+      const pages = wallPages(wall, view);
+      const bottoms = pages.flatMap((p) => p.placed.filter((s) => s.row === 0));
+      assert.equal(bottoms.length, row(wall, 0).length, `${n}: every brick once`);
+      for (const page of pages) {
+        assert.ok(page.end - page.start <= view + EPS || page.placed.filter((s) => s.row === 0).length === 1, `${n}: a page wider than the view`);
+        for (const s of page.placed) assert.ok(s.x >= page.start - EPS && s.x + s.width <= page.end + EPS, `${n}: ${s.id} cut`);
+      }
+    }
+  }
 });

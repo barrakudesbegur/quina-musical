@@ -3,7 +3,8 @@
 // size × the collage's one zoom (D328, D336), packed by sticker-collage.ts round what the scene holds; a sponsor with no
 // logo gets its name on a white sticker of the set's average size. More sponsors than fit at the floor make pages,
 // every page at the first page's zoom or less; the scene turns them (`turn`).
-import { logoStickers, type LogoSticker } from './logo-sticker.ts';
+import { logoStickers, stickerHull, type LogoSticker } from './logo-sticker.ts';
+import { keepFitted } from './fit-text.ts';
 import { COLLAGE_LOOKS, stickerCollagePages, type Box, type Collage, type CollageObstacle, type CollageSticker, type Point } from './sticker-collage.ts';
 import type { SponsorLogo } from './sponsor-types.ts';
 import './sticker-collage.css';
@@ -56,7 +57,7 @@ export class StickerCollageDom {
     this.stickers = stickers;
     const items: CollageSticker[] = sponsors.map((_, i) => {
       const s = stickers[i];
-      return s ? { id: String(i), width: s.width, height: s.height, hull: s.hull } : { id: String(i), aspect: NAME_ASPECT };
+      return s ? { id: String(i), width: s.width, height: s.height, hull: stickerHull(s) } : { id: String(i), aspect: NAME_ASPECT };
     });
     this.pages = stickerCollagePages(items, { ...COLLAGE_LOOKS[this.look], region: where.region, obstacles: where.obstacles, focus: where.focus, seed });
     this.page = 0;
@@ -86,22 +87,14 @@ export class StickerCollageDom {
         const sticker = this.stickers[p.index];
         const style = `left:${p.x - p.width / 2}px;top:${p.y - p.height / 2}px;width:${p.width}px;height:${p.height}px;--h:${p.height}px;--tilt:${p.rotation}deg;--turn:${p.rotation < 0 ? -8 : 8}deg;--order:${p.order};z-index:${p.order + 1}`;
         if (sticker) {
-          const picture = document.createElement('picture');
-          picture.className = 'sticker-collage__picture';
-          if (sticker.jxl) {
-            const source = document.createElement('source');
-            source.type = 'image/jxl';
-            source.srcset = sticker.jxl;
-            picture.append(source);
-          }
+          // the format the browser already read (logo-sticker.ts): from its cache
           const img = document.createElement('img');
           img.className = 'sticker-collage__sticker';
           img.src = sticker.src;
           img.alt = sponsor.name;
           img.draggable = false;
           img.setAttribute('style', style);
-          picture.append(img);
-          return picture;
+          return img;
         }
         const name = document.createElement('span');
         name.className = 'sticker-collage__sticker sticker-collage__name';
@@ -112,6 +105,7 @@ export class StickerCollageDom {
         text.setAttribute('aria-hidden', 'true');
         text.textContent = sponsor.name;
         name.append(text);
+        keepFitted(name, text);
         return name;
       }),
     );

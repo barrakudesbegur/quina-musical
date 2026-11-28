@@ -197,6 +197,38 @@ function lap(sequence: readonly number[], widths: readonly number[], g: number, 
   return { bottom, top, period, uneven };
 }
 
+/** One still page of the wall (reduced motion): its span of one period, px, and the stickers wholly inside it. */
+export interface WallPage {
+  start: number;
+  end: number;
+  placed: WallPlacement[];
+}
+
+/**
+ * The wall as still pages of whole stickers (reduced motion: no sticker cut at a page's edges): runs of the bottom row
+ * that fit `viewPx`, each with the top stickers wholly over it. Every bottom sticker is on one page; a top sticker
+ * across two pages' edge waits for the pan (it is on neither). One sticker wider than the view is a page alone.
+ */
+export function wallPages(wall: Wall, viewPx: number): WallPage[] {
+  const bottom = wall.placed.filter((p) => p.row === 0).sort((a, b) => a.x - b.x);
+  const top = wall.placed.filter((p) => p.row === 1);
+  const pages: WallPage[] = [];
+  let run: WallPlacement[] = [];
+  const close = () => {
+    if (!run.length) return;
+    const start = run[0].x;
+    const end = run[run.length - 1].x + run[run.length - 1].width;
+    pages.push({ start, end, placed: [...run, ...top.filter((t) => t.x >= start - 1e-9 && t.x + t.width <= end + 1e-9)] });
+    run = [];
+  };
+  for (const p of bottom) {
+    if (run.length && p.x + p.width - run[0].x > viewPx) close();
+    run.push(p);
+  }
+  close();
+  return pages;
+}
+
 /**
  * How many times the wall repeats in one loop of the pan, so a loop is never narrower than the strip and no gap ever
  * shows at its end (as the logo strip's `loopRepeats`): 1 for a long wall, more for a short one.

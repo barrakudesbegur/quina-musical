@@ -13,8 +13,9 @@
 // (D342); the track slides by one loop and starts over, so the seam never shows. It starts at a random point of its loop each time the scene shows.
 // Under reduced motion it stands still and turns its page every `pageMs` with a crossfade (› sponsor-pages).
 import { logoStickers, type LogoSticker } from './logo-sticker.ts';
+import { keepFitted } from './fit-text.ts';
 import type { SponsorLogo } from './sponsor-types.ts';
-import { seededOrder, stickerWall, wallRepeats, type Wall } from './sticker-wall.ts';
+import { seededOrder, stickerWall, wallPages, wallRepeats, type Wall, type WallPage } from './sticker-wall.ts';
 import './sticker-wall.css';
 
 export interface StickerWallConfig {
@@ -44,6 +45,8 @@ export class StickerWallDom {
   private lastTickMs = Number.NEGATIVE_INFINITY;
   private page = -1;
   private pageOffsetMs = 0;
+  /** Reduced motion: the wall's still pages of whole stickers. */
+  private pages: WallPage[] = [];
 
   constructor(config: StickerWallConfig, label: string, extraClass = '') {
     this.config = config;
@@ -92,14 +95,17 @@ export class StickerWallDom {
     if (shownAgain) this.startAnywhere();
     if (this.root.dataset.mode !== 'pages') return;
     const view = this.root.clientWidth;
-    const loop = this.wall.period * this.repeats;
-    if (!(view > 0) || !(loop > 0)) return;
-    const pages = Math.max(1, Math.ceil(loop / view));
-    const page = Math.floor((nowMs + this.pageOffsetMs) / this.config.pageMs) % pages;
+    if (!(view > 0)) return;
+    if (!this.pages.length) this.pages = wallPages(this.wall, view);
+    const page = Math.floor((nowMs + this.pageOffsetMs) / this.config.pageMs) % this.pages.length;
     if (page === this.page) return;
     const first = this.page === -1;
     this.page = page;
-    this.track.style.translate = `${-page * view}px 0`;
+    // the page's whole stickers, centred in the strip
+    const { start, end, placed } = this.pages[page];
+    const left = (view - (end - start)) / 2 - start;
+    this.track.style.width = `${view}px`;
+    this.track.replaceChildren(...placed.map((p) => this.sticker(p.index, p.x + left, p.y, p.width, p.height, false)));
     if (!first) {
       this.track.classList.remove('is-turning');
       void this.track.offsetWidth;
@@ -113,7 +119,15 @@ export class StickerWallDom {
     const pan = !this.reduced?.matches;
     this.root.dataset.mode = pan ? 'pan' : 'pages';
     this.page = -1;
+    this.pages = [];
     if (!wall) return;
+    if (!pan) {
+      // still pages of whole stickers, drawn by tick
+      this.track.style.translate = '';
+      this.track.replaceChildren();
+      requestAnimationFrame(() => this.startAnywhere());
+      return;
+    }
     const view = this.root.clientWidth;
     this.repeats = view > 0 ? wallRepeats(wall.period, view) : this.repeats;
     const copies = 2 * this.repeats;
@@ -138,14 +152,7 @@ export class StickerWallDom {
     const sticker = this.stickers[index];
     const style = `left:${x}px;top:${y}px;width:${width}px;height:${height}px;--h:${height}px`;
     if (sticker) {
-      const picture = document.createElement('picture');
-      picture.className = 'sticker-wall__picture';
-      if (sticker.jxl) {
-        const source = document.createElement('source');
-        source.type = 'image/jxl';
-        source.srcset = sticker.jxl;
-        picture.append(source);
-      }
+      // the format the browser already read (logo-sticker.ts): from its cache
       const img = document.createElement('img');
       img.className = 'sticker-wall__sticker';
       img.src = sticker.src;
@@ -154,8 +161,7 @@ export class StickerWallDom {
       img.draggable = false;
       img.setAttribute('style', style);
       if (copy) img.setAttribute('aria-hidden', 'true');
-      picture.append(img);
-      return picture;
+      return img;
     }
     const name = document.createElement('span');
     name.className = 'sticker-wall__sticker sticker-wall__name';
@@ -169,6 +175,7 @@ export class StickerWallDom {
     text.setAttribute('aria-hidden', 'true');
     text.textContent = sponsor.name;
     name.append(text);
+    keepFitted(name, text);
     return name;
   }
 
@@ -177,14 +184,14 @@ export class StickerWallDom {
     const wall = this.wall;
     if (!wall?.placed.length) return;
     const view = this.root.clientWidth;
-    if (view > 0 && wallRepeats(wall.period, view) !== this.repeats) return this.draw();
-    const loop = wall.period * this.repeats;
     if (this.root.dataset.mode === 'pages') {
-      const pages = view > 0 ? Math.max(1, Math.ceil(loop / view)) : 1;
-      this.pageOffsetMs = Math.floor(Math.random() * pages) * this.config.pageMs;
+      this.pages = view > 0 ? wallPages(wall, view) : [];
+      this.pageOffsetMs = Math.floor(Math.random() * Math.max(1, this.pages.length)) * this.config.pageMs;
       this.page = -1;
       return;
     }
+    if (view > 0 && wallRepeats(wall.period, view) !== this.repeats) return this.draw();
+    const loop = wall.period * this.repeats;
     const durationS = Math.max(1, loop / Math.max(1, this.config.pxPerSec));
     this.track.style.setProperty('--pan-duration', `${durationS.toFixed(2)}s`);
     this.track.style.setProperty('--pan-delay', `${(-Math.random() * durationS).toFixed(2)}s`);

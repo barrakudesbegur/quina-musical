@@ -46,11 +46,6 @@ img.sticker-collage__sticker {
   object-fit: fill;
 }
 
-/* The sticker's <picture> (its JPEG XL first): no box of its own, the image inside is placed. */
-.sticker-collage__picture {
-  display: contents;
-}
-
 /* A sponsor with no logo yet: its name on a white die-cut of its own, up to three lines. */
 .sticker-collage__name {
   display: grid;
@@ -75,7 +70,8 @@ img.sticker-collage__sticker {
   line-height: 1.05;
   text-align: center;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  /* only at spaces, never inside a word: fit-text.ts shrinks the font to the longest word instead */
+  overflow-wrap: normal;
 }
 
 @media (prefers-reduced-motion: no-preference) {

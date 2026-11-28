@@ -10,7 +10,8 @@
 -->
 <script lang="ts">
   import { COLLAGE_LOOKS, stickerCollage, type Collage, type CollageObstacle, type Point } from './sticker-collage.ts';
-  import { logoStickers, type LogoSticker } from './logo-sticker.ts';
+  import { logoStickers, stickerHull, type LogoSticker } from './logo-sticker.ts';
+  import { keepFitted } from './fit-text.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
   import './sticker-collage.css';
 
@@ -62,7 +63,7 @@
     if (!made || !width || !base) return null;
     const items = sponsors.map((s, i) => {
       const sticker = made?.[i];
-      return sticker ? { id: String(i), width: sticker.width, height: sticker.height, hull: sticker.hull } : { id: String(i), aspect: NAME_ASPECT };
+      return sticker ? { id: String(i), width: sticker.width, height: sticker.height, hull: stickerHull(sticker) } : { id: String(i), aspect: NAME_ASPECT };
     });
     return stickerCollage(items, {
       ...COLLAGE_LOOKS[look],
@@ -95,12 +96,10 @@
       {@const sticker = made?.[p.index] ?? null}
       {@const style = `left:${p.x - p.width / 2}px;top:${p.y - p.height / 2}px;width:${p.width}px;height:${p.height}px;--h:${p.height}px;--tilt:${p.rotation}deg;--turn:${p.rotation < 0 ? -8 : 8}deg;--order:${p.order};z-index:${p.order + 1}`}
       {#if sticker}
-        <picture class="sticker-collage__picture">
-          {#if sticker.jxl}<source type="image/jxl" srcset={sticker.jxl} />{/if}
-          <img class="sticker-collage__sticker" src={sticker.src} alt={sponsor.name} {style} draggable="false" />
-        </picture>
+        <!-- the format the browser already read (logo-sticker.ts): from its cache -->
+        <img class="sticker-collage__sticker" src={sticker.src} alt={sponsor.name} {style} draggable="false" />
       {:else}
-        <span class="sticker-collage__sticker sticker-collage__name" role="img" aria-label={sponsor.name} {style}><span aria-hidden="true">{sponsor.name}</span></span>
+        <span class="sticker-collage__sticker sticker-collage__name" {@attach (plate) => keepFitted(plate, plate.firstElementChild as HTMLElement)} role="img" aria-label={sponsor.name} {style}><span aria-hidden="true">{sponsor.name}</span></span>
       {/if}
     {/each}
   {/if}

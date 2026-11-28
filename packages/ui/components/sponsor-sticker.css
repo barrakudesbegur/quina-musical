@@ -34,10 +34,6 @@ button.sponsor-sticker:focus-visible {
   outline-offset: var(--ring-gap, 4px);
 }
 
-.sponsor-sticker__picture {
-  display: contents;
-}
-
 .sponsor-sticker__img,
 .sponsor-sticker__name {
   display: block;
@@ -72,7 +68,8 @@ button.sponsor-sticker:focus-visible {
   line-height: 1.05;
   text-align: center;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  /* only at spaces, never inside a word: fit-text.ts shrinks the font to the longest word instead */
+  overflow-wrap: normal;
 }
 
 @media (prefers-reduced-motion: no-preference) {

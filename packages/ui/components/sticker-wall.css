@@ -33,10 +33,6 @@
   height: var(--sticker-wall-h);
 }
 
-.sticker-wall__picture {
-  display: contents;
-}
-
 .sticker-wall__sticker {
   position: absolute;
   box-sizing: border-box;
@@ -74,7 +70,8 @@ img.sticker-wall__sticker {
   line-height: 1.05;
   text-align: center;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  /* only at spaces, never inside a word: fit-text.ts shrinks the font to the longest word instead */
+  overflow-wrap: normal;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -90,7 +87,12 @@ img.sticker-wall__sticker {
   }
 }
 
-/* Reduced motion: a page turns with a 400 ms crossfade (› sponsor-pages); it doesn't move. */
+/* Reduced motion: still pages of whole stickers, centred (sticker-wall.ts wallPages), so no fade at the edges; a page
+   turns with a 400 ms crossfade (› sponsor-pages); it doesn't move. */
+.sticker-wall[data-mode='pages'] {
+  mask-image: none;
+}
+
 .sticker-wall[data-mode='pages'] .sticker-wall__track.is-turning {
   animation: sticker-wall-page 400ms ease-in-out;
 }

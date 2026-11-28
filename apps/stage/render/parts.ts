@@ -15,6 +15,7 @@ import { ninoFor, type NinoMoment } from '../../../packages/ui/concepts.ts';
 import { ninoElement, setNino } from '../../../packages/ui/components/nino-dom.ts';
 import { LINE_ICONS, pathOf } from '../../../packages/ui/icons/line.ts';
 import { logoStickers } from '../../../packages/ui/components/logo-sticker.ts';
+import { keepFitted } from '../../../packages/ui/components/fit-text.ts';
 import { referenceArea } from '../../../packages/ui/components/sticker-collage.ts';
 
 /** The round's name (RoundView's): "Quina 4", "Quina Especial" or "Quina del Desgraciat". */
@@ -68,12 +69,15 @@ export class SponsorList {
         ...sponsors.map((s, i) => {
           const st = stickers[i];
           if (st) {
-            // Its JPEG XL where the browser reads it, else the PNG (packages/ui/data/media.ts).
+            // the format the browser already read (logo-sticker.ts): from its cache
             const img = h('img', { class: 'sponsors__sticker', attrs: { src: st.src, alt: s.label, width: String(Math.round(st.width * zoom)), height: String(Math.round(st.height * zoom)), decoding: 'async' } });
-            return h('li', 'sponsors__item', h('picture', 'sponsors__picture', st.jxl ? h('source', { attrs: { type: 'image/jxl', srcset: st.jxl } }) : null, img));
+            return h('li', 'sponsors__item', img);
           }
           const name = h('span', { class: 'sponsors__name', attrs: { role: 'img', 'aria-label': s.label } }, h('span', { attrs: { 'aria-hidden': 'true' } }, s.label));
-          if (!plain) name.setAttribute('style', `width:${Math.round(nameW)}px;height:${Math.round(nameW / 1.6)}px;--h:${Math.round(nameW / 1.6)}px`);
+          if (!plain) {
+            name.setAttribute('style', `width:${Math.round(nameW)}px;height:${Math.round(nameW / 1.6)}px;--h:${Math.round(nameW / 1.6)}px`);
+            keepFitted(name, name.firstElementChild as HTMLElement);
+          }
           return h('li', 'sponsors__item', name);
         }),
       );
