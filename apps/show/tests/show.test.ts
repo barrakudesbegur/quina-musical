@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Show } from '../engine/src/show/show.ts';
 import { planTransition, type PlanRequest, type SignatureSource } from '../engine/src/plan/planner.ts';
 import type { Effect, EffectOf, EffectType } from '../engine/src/show/show.ts';
-import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS, drumOrder, firstPlaySec, makeCommand, volumeDb } from '@quina/protocol';
+import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS, checkCommand, drumOrder, firstPlaySec, makeCommand, replayJournal, volumeDb } from '@quina/protocol';
 import type { Command, EventOf, GameSettings, PhaseName, ShowEvent, ShowEventType, SoundName } from '@quina/protocol';
 import { HOLD, ENGINE, FLOW, PACE, LOOP } from '../engine/src/config.ts';
 import { LOOKAHEAD_SEC } from '../engine/src/plan/planner.ts';
@@ -187,7 +187,6 @@ test('Back undoes the last landing: the song becomes next again, the drum turns 
   h.until(() => h.show.status === 'playing');
   const [first, second] = h.show.queue;
   const queueBefore = [...h.show.queue];
-  const suw = h.show.game.songsUntilWinner;
   const out = h.send('back');
   assert.ok(find(out, 'rewind'));
   // The first song comes back at its own place in the round's drum order (D237), with every song still to play.
@@ -196,7 +195,6 @@ test('Back undoes the last landing: the song becomes next again, the drum turns 
   assert.equal(h.show.position, 0);
   assert.equal(h.show.status, 'hold');
   assert.equal(h.show.current, null);
-  assert.equal(h.show.game.songsUntilWinner, suw + 1);
   assert.deepEqual(h.show.queue, queueBefore, 'the Queue order never changes');
   assert.ok(h.show.landings.find((l) => l.songId === second)?.undone);
   const [undone] = emitted(h.log, 'landing.undone');
@@ -269,7 +267,7 @@ test('Hold during a Spin cancels it too (no new song lands)', () => {
 });
 
 test('final phase: auto-advance is off by default; a song left playing loops instead of handing over (D239)', () => {
-  const h = setup({ settings: { songsUntilWinner: 1 } });
+  const h = setup({ settings: { phaseOverride: 'final' } });
   startAndLand(h);
   assert.equal(h.show.phaseName(), 'final');
   assert.equal(h.show.timers.autoAt, null);
@@ -279,7 +277,7 @@ test('final phase: auto-advance is off by default; a song left playing loops ins
   assert.deepEqual([h.show.status, h.show.holdMusic, h.show.loop?.purpose], ['playing', false, 'stay']);
   // Keeping auto-advance on in final: the slot stretches (late/final timing) and the landing goes on a phrase
   // boundary near it.
-  const k = setup({ seed: 5, settings: { songsUntilWinner: 1, autoAdvanceFinal: true, pace: 14 } });
+  const k = setup({ seed: 5, settings: { phaseOverride: 'final', autoAdvanceFinal: true, pace: 14 } });
   startAndLand(k);
   // A first play: 22 s, stretched ×1.25.
   const { offset, phrase } = autoLanding(k.show, lastLandedAt(k.log));
@@ -316,10 +314,47 @@ test('cards in play drive the Phase; the landing that completes a card stretches
   assert.equal(h.show.phaseModel.kind, 'bingo');
   assert.equal(h.show.phaseName(), 'early');
   assert.equal(h.show.snapshot().cards.climbingTo, 'bingo');
-  // Bad ranges are rejected; an empty list falls back to the placeholder.
+  // Bad ranges are rejected; an empty list leaves no Phase plan: early, no Heat (D335).
   assert.deepEqual(rejected(h.send('setCardsInPlay', { ranges: 'lots of cards' })), ['invalid']);
   h.send('setCardsInPlay', { ranges: '' });
-  assert.equal(h.show.snapshot().cards.phaseSource, 'placeholder');
+  const none = h.show.snapshot();
+  assert.deepEqual([none.cards.phaseSource, none.phase, none.heat], ['none', 'early', null]);
+});
+
+test('D335: without valid cards in play the Phase stays early and the Heat null, song after song; auto-advance runs as in early', () => {
+  // No cards, and cards of the wrong type only (the especial cards in a normal round): no guess either way.
+  for (const cardsInPlay of ['', '400-450']) {
+    const h = setup({ seed: 3, cards: allCards, cardsInPlay, settings: { pace: 14 } });
+    startAndLand(h);
+    for (let k = 0; k < 30; k++) {
+      const snap = h.show.snapshot();
+      const where = `cards «${cardsInPlay}», song ${k + 1}`;
+      assert.deepEqual([snap.phase, snap.heat, snap.cards.phaseSource, snap.cards.validCount], ['early', null, 'none', 0], where);
+      assert.ok(h.show.timers.autoAt != null, `${where}: auto-advance is on, as in early`);
+      assert.equal(h.show.heatSample, null, `${where}: no Heat for the phones`);
+      const at = h.show.position;
+      h.until(() => h.show.position === at + 1 && h.show.status === 'playing', 120);
+    }
+    assert.ok(h.log.every((e) => e.type !== 'startTransition' || e.plan.phase === 'early'), 'every Spin planned early');
+    assert.ok(!('songsUntilWinner' in h.show.snapshot().game), 'no guess in the settings');
+    // The presenters' override still wins.
+    h.send('setGame', { phaseOverride: 'late' });
+    assert.deepEqual([h.show.snapshot().phase, h.show.snapshot().cards.phaseSource], ['late', 'override']);
+  }
+  // setGame no longer takes it.
+  assert.ok(!checkCommand({ v: 1, type: 'cmd', cmd: 'setGame', songsUntilWinner: 3 }).ok);
+});
+
+test("D335: a journal from before, with the old «songs until a winner» guess, still restores; the guess is dropped", () => {
+  const h = setup({ seed: 6 });
+  startAndLand(h);
+  const record = replayJournal(h.log.flatMap((e) => (e.type === 'journal' ? [e.entry] : [])));
+  assert.ok(record.round && record.settings);
+  const settings = { ...record.settings, songsUntilWinner: 1 };
+  const resumed = setup({ seed: 6, restore: { ...record, settings } });
+  assert.ok(!('songsUntilWinner' in resumed.show.game), 'read and dropped');
+  assert.ok(!('songsUntilWinner' in resumed.show.journalSettings()), 'never written again');
+  assert.equal(resumed.show.phaseName(), 'early', 'a guess of 1 would have been final');
 });
 
 test('the special round only counts special cards in play', () => {
@@ -388,7 +423,7 @@ test('fuzz: random commands at random times never break the invariants (the musi
     () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('back'), () => makeCommand('hold'),
     () => makeCommand('hold', { on: false }), () => makeCommand('holdMusic'), () => makeCommand('setPace', { delta: 3 }),
     () => makeCommand('setPace', { delta: -3 }), () => makeCommand('setGame', { autoAdvance: false }), () => makeCommand('setGame', { autoAdvance: true }),
-    () => makeCommand('setGame', { songsUntilWinner: 1 }), () => makeCommand('setGame', { songsUntilWinner: 30 }),
+    () => makeCommand('setGame', { phaseOverride: 'final' }), () => makeCommand('setGame', { phaseOverride: null }),
   ];
   for (let seed = 1; seed <= 12; seed++) {
     const rnd = seededRandom(1000 + seed);
@@ -413,11 +448,13 @@ test('fuzz: random commands at random times never break the invariants (the musi
 });
 
 test('a "final lap" stinger plays once per climb, as the Phase first reaches the configured phase; it can be switched off', () => {
-  // Phase per transition with the placeholder from 4 songs to a winner: mid, late, late, final.
+  // Phase per transition, set by the presenters' override: mid, late, late, final.
+  const phases: PhaseName[] = ['mid', 'late', 'late', 'final'];
   const run = (settings: Partial<GameSettings>) => {
-    const h = setup({ seed: 8, settings: { songsUntilWinner: 4, autoAdvanceFinal: true, ...settings } });
+    const h = setup({ seed: 8, settings: { phaseOverride: phases[0], autoAdvanceFinal: true, ...settings } });
     startAndLand(h);
     for (let k = 0; k < 3; k++) {
+      h.send('setGame', { phaseOverride: phases[k + 1] });
       h.send('next');
       h.until(() => h.show.status === 'playing', 60);
     }

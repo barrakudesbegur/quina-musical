@@ -80,7 +80,6 @@ import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedSt
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
-import { phaseFor } from '../plan/phases.ts';
 import { planTransition, summarize, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
@@ -851,7 +850,6 @@ export class Show {
       autoAdvanceFinal: false,
       remoteShake: true,
       announceWins: true,
-      songsUntilWinner: 20,
       phaseOverride: null,
       nextRecipe: null,
       ...settings,
@@ -1669,10 +1667,11 @@ export class Show {
   /**
    * A journal's settings over the Game's: its sounds through autoSoundsOf (a journal from before D237 has only the old
    * `finalLapStinger` and `voicesOn`, which the Game no longer keeps), its volumes to the sliders. A journal from before
-   * U205 also has the Hold music switch and delay, and one from before whats-left 1.2 its own round count: ignored.
+   * U205 also has the Hold music switch and delay, one from before whats-left 1.2 its own round count, and one from
+   * before D335 the Phase's «songs until a winner» guess: ignored.
    */
   takeSettings(settings: JournalSettings) {
-    const { finalLapStinger: _old, voicesOn: _oldVoices, holdMusicOn: _oldSwitch, holdMusicAfterSec: _oldDelay, roundsTotal: _oldCount, ...rest } = settings;
+    const { finalLapStinger: _old, voicesOn: _oldVoices, holdMusicOn: _oldSwitch, holdMusicAfterSec: _oldDelay, roundsTotal: _oldCount, songsUntilWinner: _oldGuess, ...rest } = settings;
     this.game = { ...this.game, ...rest, autoSounds: autoSoundsOf(settings) };
     this.takeVolumes(this.game);
   }
@@ -2144,7 +2143,6 @@ export class Show {
     this.position = t.targetPos;
     this.transition = null;
     this.status = 'playing';
-    this.game.songsUntilWinner = Math.max(0, this.game.songsUntilWinner - 1);
     this.history.push({ ...summarize(plan), songId: t.songId, phase: plan.phase });
     const atMs = this.env.toEpochMs(t.T);
     this.landings.push({ songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false });
@@ -2411,7 +2409,6 @@ export class Show {
     const landing = [...this.landings].reverse().find((l) => !l.undone && l.position === this.position);
     if (landing) landing.undone = true;
     this.position -= 1;
-    this.game.songsUntilWinner += 1;
     this.journal({ kind: 'landing.undone', round: this.round.number, position: this.position + 1, songId: undoneId });
     this.heatSample = null;
     // Undecided Claims survive a Back; their Checks are out of date and wait to be run again.
@@ -3912,13 +3909,11 @@ export class Show {
   }
 
   // ---------------------------------------------------------------------------------- derived
-  // The Phase of the coming transition: the presenters' override, else the cards-in-play plan, else the
-  // "songs until a winner" placeholder.
+  // The Phase of the coming transition: the presenters' override, else the cards-in-play plan. Without valid cards in
+  // play for the round there is no guess (D335): the Phase stays early, and the Heat is null.
   phaseName(): PhaseName {
     if (this.game.phaseOverride) return this.game.phaseOverride;
-    const step = this.phaseStep(this.position + 1);
-    if (step) return step.phase;
-    return phaseFor(this.game.songsUntilWinner, null).name;
+    return this.phaseStep(this.position + 1)?.phase ?? 'early';
   }
 
   // Cards that now have a Line or a Bingo. Private to the tablet: "possible", since unsold cards count too.
@@ -4140,7 +4135,7 @@ export class Show {
         inPlay: this.cardsInPlayText,
         inPlayCount: this.cardsInPlay.length,
         validCount: this.phaseModel.valid.length,
-        phaseSource: this.game.phaseOverride ? 'override' : this.phaseModel.plan ? 'cards' : 'placeholder',
+        phaseSource: this.game.phaseOverride ? 'override' : this.phaseModel.plan ? 'cards' : 'none',
         climbingTo: this.phaseModel.kind,
         lastAdd: this.cardsLastAdd ? { ...this.cardsLastAdd } : null,
       },

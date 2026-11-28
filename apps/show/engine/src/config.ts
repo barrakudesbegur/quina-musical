@@ -146,9 +146,6 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
   },
 });
 
-/** Placeholder Phase until cards in play are wired in: songs still to play until the first win. */
-export const PHASE_PLACEHOLDER = Object.freeze({ midAt: 8, lateAt: 3, finalAt: 1 });
-
 export const PACE = Object.freeze({
   /** The Pace each round starts with: a repeat's slot, last year's median after round 1 (fastest about 11 s). A song's
    * first play in the Game gets 22/14 of the Pace (@quina/protocol firstPlaySec, D174, D175). Shared with the console,

@@ -47,7 +47,7 @@ test('every journal entry keeps the replayed record equal to the show (random co
       () => makeCommand('holdMusic'),
       () => makeCommand('setPace', { delta: rnd() < 0.5 ? -2 : 2 }),
       () => makeCommand('setPace', { locked: rnd() < 0.5 }),
-      () => makeCommand('setGame', { songsUntilWinner: Math.floor(rnd() * 10) }),
+      () => makeCommand('setGame', { remoteShake: rnd() < 0.5 }),
       () => makeCommand('setGame', { phaseOverride: rnd() < 0.7 ? null : 'late' }),
       () => makeCommand('confirmLine'),
       () => makeCommand('setCardsInPlay', { ranges: rnd() < 0.5 ? '1-80' : '1-200, 400-450' }),

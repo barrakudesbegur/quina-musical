@@ -127,7 +127,6 @@ export function baseState(now: number): FullState {
       paceLocked: false,
       autoAdvance: true,
       autoAdvanceFinal: false,
-      songsUntilWinner: 3,
       phaseOverride: null,
       nextRecipe: null,
       autoSounds: { ...AUTO_SOUNDS_DEFAULT },

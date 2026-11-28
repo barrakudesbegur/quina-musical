@@ -8,7 +8,6 @@ const COMMON = {
   paceLocked: false,
   autoAdvance: true,
   autoAdvanceFinal: false,
-  songsUntilWinner: 30,
   phaseOverride: null,
 };
 

@@ -128,8 +128,9 @@ export type ClaimWarning = 'notSold' | 'notPassing' | 'wouldPass';
  * track, or Hold music. */
 export const CELEBRATION_MUSIC = ['winningSong', 'victory', 'holdMusic'] as const;
 export type CelebrationMusic = (typeof CELEBRATION_MUSIC)[number];
-/** Where the Phase comes from. */
-export type PhaseSource = 'cards' | 'placeholder' | 'override';
+/** Where the Phase comes from: the cards in play, the presenters' override, or neither (no valid cards in play for the
+ * round: the Phase stays early and the Heat is null, D335). */
+export type PhaseSource = 'cards' | 'none' | 'override';
 
 /**
  * Transition vocabulary, as it appears in `transition.scheduled` and the state's `history`. R*: the first

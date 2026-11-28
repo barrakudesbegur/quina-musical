@@ -183,6 +183,9 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, autoSounds: { ...AUTO_SOUNDS_DEFAULT, voices: false } } }).ok, 'autoSounds, no finalLapStinger');
   assert.ok(checkJournalEntry({ ...changed, settings: { ...LEGACY_SETTINGS, voicesOn: false } }).ok, 'an older engine: finalLapStinger and voicesOn, no autoSounds');
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, autoSounds: { ...AUTO_SOUNDS_DEFAULT, newSound: true } } }).ok, 'a sound added later');
+  // The Phase's «songs until a winner» guess (before D335): absent since, a count in an older journal.
+  assert.equal('songsUntilWinner' in changed.settings, false, 'the builder writes what the engine writes now');
+  assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, songsUntilWinner: 20 } }).ok, 'an older journal with the guess');
   const bad: [string, unknown][] = [
     ['a volume above its most (150%)', { ...changed, settings: { ...changed.settings, volumes: { master: 151 } } }],
     ['a volume as text', { ...started, settings: { ...changed.settings, volumes: { songs: '80' } } }],
@@ -195,6 +198,7 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
     ['autoSounds as a list', { ...started, settings: { ...changed.settings, autoSounds: [true] } }],
     ['the old final-lap switch as text', { ...changed, settings: { ...LEGACY_SETTINGS, finalLapStinger: 'on' } }],
     ['the old voices switch as text', { ...changed, settings: { ...LEGACY_SETTINGS, voicesOn: 1 } }],
+    ['the old guess below 0', { ...changed, settings: { ...changed.settings, songsUntilWinner: -1 } }],
     ['win kind', { ...opened, winKind: 'quina' }],
     ['an outcome the protocol does not know', { ...decided, outcome: 'won' }],
     ['a slip longer than 16', { ...noted, slip: 'x'.repeat(17) }],

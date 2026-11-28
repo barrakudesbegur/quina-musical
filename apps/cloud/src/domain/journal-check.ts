@@ -66,7 +66,8 @@ const settings: FieldCheck = (value) => {
     paceLocked: boolean,
     autoAdvance: boolean,
     autoAdvanceFinal: boolean,
-    songsUntilWinner: integer(0),
+    // Before D335 (no Phase guess without cards in play): a journal from before still checks.
+    songsUntilWinner: optional(integer(0)),
     phaseOverride: nullable(phase),
     // Before whats-left 1.2 (the night's rounds are the plan's): a journal from before still checks.
     roundsTotal: optional(integer(1, 99)),

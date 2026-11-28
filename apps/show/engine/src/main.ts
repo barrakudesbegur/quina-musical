@@ -310,7 +310,6 @@ async function boot() {
   for (const s of songs) rt.catalog.set(s.id, { id: s.id, title: s.title, artist: s.artist, cover: `/covers/${s.id}.jpg` });
   const fixedQueue = params.get('queue')?.split(',').map(Number).filter(Number.isInteger) ?? null;
   const settings: NonNullable<ShowOptions['settings']> = {};
-  if (params.has('suw')) settings.songsUntilWinner = Number(params.get('suw'));
   const phase = params.get('phase');
   if (isPhaseName(phase)) settings.phaseOverride = phase;
   if (params.get('auto') === '0') settings.autoAdvance = false;
@@ -1238,7 +1237,6 @@ function renderState(state: ShowState): void {
   if (state.cards.inPlay !== readStored(cardsKey())) store(cardsKey(), state.cards.inPlay);
   $('phase-badge').textContent = `${state.phase}${state.game.phaseOverride ? ' (fixed)' : ''}`;
   $('phase-badge').dataset.phase = state.phase;
-  $('suw', HTMLInputElement).value = String(state.game.songsUntilWinner);
   $('phase-select', HTMLSelectElement).value = state.game.phaseOverride || '';
   $('auto-advance', HTMLInputElement).checked = state.game.autoAdvance;
   $('auto-final', HTMLInputElement).checked = state.game.autoAdvanceFinal;
@@ -1282,7 +1280,7 @@ function renderHud(audible = clock.audible()): void {
       ? `plan ${p.id} ${p.recipe} ${p.recipeName}${p.exit ? ` (exit ${p.exit})` : ''}${variant ? ` (${variant})` : ''} ${p.phase} D=${p.D.toFixed(2)} s (target ${p.window.dTarget.toFixed(1)}) · bridge ${p.bridgeBars} bars · gap ${p.gapBeats} beat · landing ${p.landing}${p.layers.length ? ` + ${p.layers.join(', ')}` : ''} · tease ${p.teaseBars}${p.teaseStyle ? ` (${p.teaseStyle})` : ''}${p.blend ? ` · blend ${p.blend.bars} bars${p.blend.bass ? ' + bass' : ''} @ ${p.blend.toBpm.toFixed(1)}` : ''}${p.signature ? ` · signature ${p.signature.id} (${p.signature.deck}${p.signature.rate !== 1 ? ` ×${p.signature.rate.toFixed(3)}` : ''})` : ''} · ${p.phraseClass ?? ''}${p.relaxed ? ' (relaxed)' : ''} · hook ${p.hook.id} pickup ${p.hook.pickupSec.toFixed(2)} · lands in ${(p.T - audible).toFixed(2)} s`
       : `last ${last ? `${last.recipe}${last.exit ? `/${last.exit}` : ''} ${last.phase} → #${last.songId} ${last.hookId}` : '—'}`,
     wheel ? `drum ${wheel.method} scale ${wheel.scale.toFixed(3)} laps ${wheel.laps.toFixed(2)} · ${wheel.cards} cards · solved in ${wheel.solveMs.toFixed(1)} ms` : '',
-    `phase ${show.phaseName()} from ${show.game.phaseOverride ? 'override' : show.phaseModel.plan ? `cards (${show.phaseModel.valid.length} valid, towards ${show.phaseModel.kind}, heat ${show.phaseStep(show.position + 1)?.heat?.toFixed(2) ?? '—'})` : 'placeholder'}`,
+    `phase ${show.phaseName()} from ${show.game.phaseOverride ? 'override' : show.phaseModel.plan ? `cards (${show.phaseModel.valid.length} valid, towards ${show.phaseModel.kind}, heat ${show.phaseStep(show.position + 1)?.heat?.toFixed(2) ?? '—'})` : 'no cards in play'}`,
     `pace ${show.game.pace} s${show.game.paceLocked ? ' (locked)' : ''} · nudge ×${show.nudge.toFixed(2)} · auto ${show.game.autoAdvance ? 'on' : 'off'}${show.timers.autoAt ? ` in ${(show.timers.autoAt - ctx.currentTime).toFixed(1)} s` : ''}`,
     `audio out ${lat.outputLatencyMs} ms base ${lat.baseLatencyMs} ms · display offset ${clock.displayOffsetMs} ms · decoded ${loader.decodedMB() + checkSongs.decodedMB()} MB`,
   ];
@@ -1321,7 +1319,6 @@ $('pace').addEventListener('change', (e) => send('setPace', { pace: Number(targe
 $('pace-down').addEventListener('click', () => send('setPace', { delta: -PACE.fineStepSec }));
 $('pace-up').addEventListener('click', () => send('setPace', { delta: PACE.fineStepSec }));
 $('pace-lock').addEventListener('change', (e) => send('setPace', { locked: targetOf(e, HTMLInputElement).checked }));
-$('suw').addEventListener('change', (e) => send('setGame', { songsUntilWinner: Math.max(0, Math.round(Number(targetOf(e, HTMLInputElement).value))) }));
 $('phase-select').addEventListener('change', (e) => {
   const phase = targetOf(e, HTMLSelectElement).value;
   send('setGame', { phaseOverride: isPhaseName(phase) ? phase : null });

@@ -12,8 +12,8 @@ import type { GameSettings, WinnerInfo } from './events.ts';
 /**
  * The settings a journal keeps (the one-off `nextRecipe` test override is not one of them). A journal from before
  * D237 lacks `autoSounds` and has the old switches instead (SoundSettings); read its sounds with autoSoundsOf. A
- * journal from before U205 also has the Hold music setting, and one from before whats-left 1.2 the engine's own round
- * count (OldSettings): read and ignored.
+ * journal from before U205 also has the Hold music setting, one from before whats-left 1.2 the engine's own round
+ * count, and one from before D335 the Phase's «songs until a winner» guess (OldSettings): read and ignored.
  */
 export type JournalSettings = Omit<GameSettings, 'nextRecipe' | 'autoSounds'> & Omit<SoundSettings, 'autoSounds'> & { autoSounds?: AutoSounds } & OldSettings;
 
@@ -22,12 +22,15 @@ export type JournalSettings = Omit<GameSettings, 'nextRecipe' | 'autoSounds'> & 
  * - before U205 (the user, 28 Nov: Parlem never hands over to Hold music by itself), «Música d'espera»: Hold music
  *   taking over a Parlem after `holdMusicAfterSec`, on or off;
  * - before whats-left 1.2, `roundsTotal`, the engine's own round count (5 by default, whatever the plan said): the
- *   night's rounds are the plan's.
+ *   night's rounds are the plan's;
+ * - before D335, `songsUntilWinner`, the Phase's guess without cards in play (20 a Game, one less at every landing):
+ *   without cards the Phase stays early.
  */
 export interface OldSettings {
   holdMusicAfterSec?: number;
   holdMusicOn?: boolean;
   roundsTotal?: number;
+  songsUntilWinner?: number;
 }
 
 interface EntryBase {
@@ -444,7 +447,6 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       if (round.queue[entry.position] !== entry.songId) throw new JournalError(`entry ${entry.seq}: song ${entry.songId} is not at Queue index ${entry.position}`);
       round.position = entry.position;
       round.landings.push({ position: entry.position, songId: entry.songId, atMs: entry.atMs, undone: false });
-      if (record.settings) record.settings.songsUntilWinner = Math.max(0, record.settings.songsUntilWinner - 1);
       return;
     }
     case 'landing.undone': {
@@ -452,7 +454,6 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       const landing = round.landings.findLast((l) => !l.undone && l.position === entry.position);
       if (landing) landing.undone = true;
       round.position = entry.position - 1;
-      if (record.settings) record.settings.songsUntilWinner += 1;
       return;
     }
     case 'line.confirmed': {

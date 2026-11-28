@@ -125,8 +125,6 @@ export interface GameSettings {
   /** The sounds the engine plays by itself, each on or off (D237, AUTO_SOUNDS; `setAutoSound`), every key. A journal
    * from before D237 lacks it (JournalSettings; autoSoundsOf reads its old switches). */
   autoSounds: AutoSounds;
-  /** Phase placeholder when no cards are in play. */
-  songsUntilWinner: number;
   phaseOverride: PhaseName | null;
   nextRecipe: string | null;
   /**
