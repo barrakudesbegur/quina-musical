@@ -171,6 +171,7 @@ The user decided to move the engine and its audio out of the Chrome show page in
 - **Now:** the setup session's one-day check, read-only (the real graph against Chrome, the drum's landing on a display page, the PA output through CoreAudio).
 - **Until then:** engine work lands in today's engine (quina-musical-f5's D345–D347); no new engine-architecture work.
 - **After the cards (4–5 Dec), one at a time on the engine, by the orchestrator's agents:** (a) the engine's core in Node behind the same interface, with a Node harness for its tests and the e2e; (b) the display-only projector page with per-screen delays; (c) the Mac app shell (its form proposed per D350, its screens from D351's mockups); (d) the switch: the full e2e and a rehearsal, then the Chrome engine page removed (D84).
+- **After the move:** the drum's spinning ticks on the beat's subdivisions (D352).
 - Items above that assume the engine in the show page (1.7's single show page, 6.4's cold start, D299/D313's unlock) are settled by the move; their Chrome-side fixes stay until the switch.
 
 ## The plan
