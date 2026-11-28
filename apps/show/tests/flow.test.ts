@@ -36,8 +36,9 @@ assert.ok(loser);
 const specialCard = allCards.find((c) => c.type === 'especial') ?? (HAS_DATA ? undefined : { ...NO_CARD, type: 'especial' });
 assert.ok(specialCard);
 
-function flow(seed = 3) {
-  const h = setup({ seed, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false } });
+/** Round 1 in play on QUEUE (its Shuffle run), or at the doors (`doors`: before round 1's intro, no Queue yet). */
+function flow(seed = 3, { doors = false }: { doors?: boolean } = {}) {
+  const h = setup({ seed, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: !doors });
   h.send('unlock');
   return h;
 }
@@ -62,13 +63,14 @@ const lastClaimId = (h: Harness) => {
 };
 
 // ---------------------------------------------------------------------------------------- the scene rules
-test('the scene rules: what each scene accepts (the agreed table, plus `before` acting as `play`)', () => {
+test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
   // The rehearsal test tools too (TEST_COMMANDS, gated by the relay's --test and the page's relay.mode).
   const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'revealPrizes', 'twoLevelHold', 'testReset', 'testJump'];
   const PLAY: CommandName[] = ['next', 'back', 'hold', 'holdMusic', 'suspense', 'confirmLine', 'newRound'];
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
-    ['before', { scene: 'before' }, [...PLAY, 'roundIntro', 'resumeAt', 'throw', 'soundTest']],
+    // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
+    ['before', { scene: 'before' }, ['roundIntro', 'resumeAt', 'throw', 'soundTest']],
     // A round's intro plays its intro track, not a set (D129).
     ['roundStart, introduced', { scene: 'roundStart', introduced: true }, ['newRound']],
     ['roundStart, shuffled', { scene: 'roundStart' }, ['next', 'newRound']],
@@ -101,17 +103,36 @@ test('the scene rules: what each scene accepts (the agreed table, plus `before` 
   }
 });
 
-test('a command in the wrong scene is rejected as wrongScene; a fresh Game is `before` and plays as today', () => {
-  const h = flow();
+test('a command in the wrong scene is rejected as wrongScene; a fresh Game is `before`, with no Queue until its Shuffle', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: false });
+  h.send('unlock');
   assert.equal(h.show.scene, 'before');
+  assert.deepEqual(h.show.queue, [], 'nothing knows round 1\'s order at the doors');
+  assert.equal(h.show.snapshot().next, null);
+  assert.equal(h.show.snapshot().resume, null, 'no resume code before a round is drawn');
+  assert.deepEqual(journalOf(h.log).filter((e) => e.kind === 'round.started'), [], 'no round drawn at boot');
   assert.deepEqual(rejected(h.send('claim', { cardId: card.id })), ['wrongScene'], 'nothing to claim before the first song');
   assert.deepEqual(rejected(h.send('interval')), ['wrongScene']);
   assert.deepEqual(rejected(h.send('checkNext', { claimId: 'cl-1', step: 0 })), ['wrongScene']);
+  // Nothing plays a song at the doors (D299, D304): Next, Enrere, Parlem or Aguanta (its release lands a song), Suspens,
+  // the Shuffle without an intro.
+  for (const cmd of ['next', 'back', 'hold', 'holdMusic', 'suspense', 'confirmLine', 'newRound'] as const) {
+    assert.deepEqual(rejected(h.send(cmd)), ['wrongScene'], cmd);
+  }
+  assert.equal(h.show.status, 'idle');
+  assert.ok(!h.log.some((e) => e.type === 'startTransition'), 'no song started');
+  // The night starts with round 1's intro; its Shuffle draws the Queue; the first Spin starts the round.
+  h.send('roundIntro');
+  assert.equal(h.show.scene, 'roundStart');
+  assert.deepEqual(h.show.queue, [], 'no Queue at the intro either');
+  assert.deepEqual(rejected(h.send('next')), ['wrongScene'], 'Next waits for the Shuffle');
+  h.send('newRound');
+  assert.deepEqual(h.show.queue, QUEUE);
+  const shuffled = h.advance(FLOW.shuffleSec + 0.1);
+  assert.equal(h.show.scene, 'play', 'the round is in play once the Shuffle has run');
+  assert.deepEqual(emitted(shuffled, 'scene.changed').map((e) => [e.previous, e.scene]), [['roundStart', 'play']]);
   const out = h.send('next');
-  assert.ok(find(out, 'startTransition'), 'Next works in `before`');
-  assert.equal(h.show.scene, 'play', 'the first Spin starts the round');
-  assert.deepEqual(emitted(out, 'scene.changed').map((e) => [e.previous, e.scene]), [['before', 'play']]);
-  assert.deepEqual(journalOf(out).filter((e) => e.kind === 'scene.changed').map((e) => e.kind === 'scene.changed' && e.scene), ['play']);
+  assert.ok(find(out, 'startTransition'), 'Next after the Shuffle');
   assert.deepEqual(rejected(h.send('roundIntro')), ['wrongScene'], 'rounds are introduced between rounds');
   const detail = h.send('checkStart', { claimId: 'cl-1' }).find((e) => e.type === 'reject');
   assert.ok(detail?.type === 'reject' && detail.detail === 'scene play');
@@ -244,7 +265,8 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   // Every step of it is in the journal, which replays to the show's own record.
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
   const scenes = journalOf(h.log).flatMap((e) => (e.kind === 'scene.changed' ? [e.scene] : []));
-  assert.deepEqual(scenes, ['play', 'check', 'celebration', 'play', 'check', 'celebration', 'interval', 'roundStart', 'play']);
+  // Round 1 from its Shuffle (the harness's), round 2 from its intro.
+  assert.deepEqual(scenes, ['roundStart', 'play', 'check', 'celebration', 'play', 'check', 'celebration', 'interval', 'roundStart', 'play']);
 });
 
 test('an invalid Claim: its reveals stop at the first ✗, its cue is the fail moment, back to play in a Hold with the error Hold music', () => {
@@ -737,7 +759,7 @@ test('Pausa saves what plays and resumes it where it was, under Parlem (D128, D1
 });
 
 test('the throw song (D138): a tap starts it from its hook, stops it, resumes it where it stopped; a long press restarts; between rounds only', () => {
-  const h = flow();
+  const h = flow(3, { doors: true });
   assert.deepEqual(rejected(h.send('throw')), [], 'at the doors');
   const first = find(h.log, 'throwSong');
   assert.deepEqual([first?.action, first?.offsetSec], ['play', THROW.songs.throw.hookSec]);
@@ -765,8 +787,10 @@ test('the throw song (D138): a tap starts it from its hook, stops it, resumes it
   assert.equal(h.show.snapshot().throwSong, null);
   // A scene change ends it for good; in a round it's refused.
   h.send('throw');
-  const end = h.send('next');
+  const end = h.send('roundIntro');
   assert.equal(find(end, 'throwSong')?.action, 'end');
+  h.send('newRound');
+  h.advance(FLOW.shuffleSec + 0.1);
   assert.equal(h.show.snapshot().throwSong, null);
   assert.deepEqual(rejected(h.send('throw')), ['wrongScene'], 'a round is in play');
   assert.deepEqual(rejected(h.send('storm')), ['wrongScene'], 'the storm only after the Game');
@@ -840,7 +864,8 @@ test('fuzz: random show-flow commands never break the invariants, and the journa
   const scenes = new Set<ShowScene>();
   const kinds = new Set<string>();
   for (let seed = 1; seed <= 6; seed++) {
-    const h = setup({ seed, cards: allCards, cardsInPlay: '1-200, 400-450', fixedQueue: seed % 2 ? QUEUE : null, settings: { autoAdvance: seed % 3 !== 0 } });
+    // Seed 4 starts at the doors (no Queue until the presenters introduce and shuffle round 1).
+    const h = setup({ seed, cards: allCards, cardsInPlay: '1-200, 400-450', fixedQueue: seed % 2 ? QUEUE : null, settings: { autoAdvance: seed % 3 !== 0 }, shuffled: seed !== 4 });
     h.send('unlock');
     // Head starts on the fixed Queue, so real wins and the scenes after them come up (only a card that completed can
     // be accepted): seed 1 starts in its Bingo's Celebration, seed 3 in the Interval after it, seed 5 one song from

@@ -20,7 +20,7 @@ test('drumOrder: the same songs and seed give the same order, whatever order the
 });
 
 dataTest("the round's drum follows its public drumSeed, journaled; each Spin carries its spinSeed, and a restart keeps the order", () => {
-  const h = setup({ seed: 7, settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed: 7, settings: { autoAdvance: false } });
   h.send('unlock');
   h.send('roundIntro');
   const round = h.send('newRound');
@@ -46,7 +46,7 @@ dataTest("the round's drum follows its public drumSeed, journaled; each Spin car
 });
 
 dataTest("the state's round carries the round's public drumSeed, the journal's, and keeps it across a restart", () => {
-  const h = setup({ seed: 5, settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed: 5, settings: { autoAdvance: false } });
   h.send('unlock');
   h.send('roundIntro');
   const started = journalOf(h.send('newRound')).find((e) => e.kind === 'round.started');
@@ -60,7 +60,7 @@ dataTest("the state's round carries the round's public drumSeed, the journal's, 
 });
 
 dataTest('Back, a cancelled Spin and a backed-out Suspense put the card back at its own place in the drum order, as the phones have it', () => {
-  const h = setup({ seed: 7, settings: { autoAdvance: false, pace: 22 } });
+  const h = setup({ shuffled: false, seed: 7, settings: { autoAdvance: false, pace: 22 } });
   h.send('unlock');
   h.send('roundIntro');
   const started = journalOf(h.send('newRound')).find((e) => e.kind === 'round.started');

@@ -104,7 +104,7 @@ const journalOf = (log: readonly { type: string }[]) => log.flatMap((e) => (e.ty
 
 dataTest("a round on side 2 shuffles only pool 2, counts side 2's lines, and journals and resumes its side", () => {
   const { repertoire, cards, pool2 } = twoPools();
-  const h = setup({ seed: 9, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed: 9, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
   sideTwo(h);
   const state = h.show.snapshot();
   assert.deepEqual([state.round.number, state.round.side, state.round.pool], [6, 2, '2']);
@@ -125,7 +125,7 @@ dataTest("a round on side 2 shuffles only pool 2, counts side 2's lines, and jou
   const token = h.show.snapshot().resume;
   assert.ok(token && token.side === 2 && /-C2/.test(token.text));
   const { text: _text, ...fields } = token;
-  const b = setup({ seed: 77, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
+  const b = setup({ shuffled: false, seed: 77, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
   assert.deepEqual(b.dispatch({ v: 1, type: 'cmd', cmd: 'resumeAt', reqId: 'r', ...fields }).filter((e) => e.type === 'reject'), []);
   assert.deepEqual(b.show.queue, h.show.queue);
   assert.deepEqual([b.show.round.side, b.show.round.pool], [2, '2']);
@@ -136,7 +136,7 @@ dataTest("a round on side 2 shuffles only pool 2, counts side 2's lines, and jou
 
 dataTest('a side its card type lacks is refused; the plan gives a round its side when the command names none', () => {
   const { repertoire, cards, pool1 } = twoPools();
-  const h = setup({ seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
   h.send('unlock');
   const out = h.send('roundIntro', { number: 2, kind: 'special', cardType: 'especial', side: 3 });
   assert.deepEqual(out.flatMap((e) => (e.type === 'reject' ? [e.reason] : [])), ['invalid']);
@@ -152,7 +152,7 @@ dataTest('a side its card type lacks is refused; the plan gives a round its side
   };
   const checked = checkGamePlan(plan);
   assert.ok(checked.ok);
-  const p = setup({ seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
+  const p = setup({ shuffled: false, seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
   p.send('unlock');
   p.show.setPlan(checked.plan);
   p.send('roundIntro', { number: 6, kind: 'normal', cardType: 'normal' });
@@ -184,12 +184,12 @@ dataTest('a song in both pools (D268) is in both rounds\' Queues and counts in e
   assert.equal(pool1.size, 38);
   assert.equal(pool2.size, songs.length - 38 + 4);
   // Side 1 plays pool 1, side 2 pool 2: each Queue is a Shuffle of all its pool's members, the shared songs included.
-  const one = setup({ seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
+  const one = setup({ shuffled: false, seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
   one.send('unlock');
   one.send('roundIntro', { number: 1, kind: 'normal', cardType: 'normal', side: 1 });
   one.send('newRound');
   assert.deepEqual([...one.show.queue].sort((a, b) => a - b), [...pool1].sort((a, b) => a - b));
-  const two = setup({ seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
+  const two = setup({ shuffled: false, seed: 4, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-40', settings: { autoAdvance: false } });
   sideTwo(two);
   assert.deepEqual([...two.show.queue].sort((a, b) => a - b), [...pool2].sort((a, b) => a - b));
   assert.ok(shared.every((id) => one.show.queue.includes(id) && two.show.queue.includes(id)));
@@ -257,7 +257,7 @@ dataTest("the two-sided especial card (D226): the Desgraciat plays its side 1 on
   const especial = cards.filter((c) => c.type === 'especial').map((c) => c.id);
   // Each special round from the plan alone: the command names neither the card type nor the side.
   const play = (number: number, kind: 'desgraciat' | 'special') => {
-    const h = setup({ seed: 8, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-60', settings: { autoAdvance: false } });
+    const h = setup({ shuffled: false, seed: 8, songs: repertoire, cards, cardTypes: TYPES, cardsInPlay: '1-60', settings: { autoAdvance: false } });
     h.send('unlock');
     h.show.setPlan(checked.plan);
     h.send('roundIntro', { number, kind });

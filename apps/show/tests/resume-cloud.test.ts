@@ -94,6 +94,29 @@ test('a new laptop with nothing local resumes the cloud copy\'s current Game, if
   assert.equal(offline.source, 'none');
 });
 
+test('a Game at the doors or in round 1\'s intro (no round yet: its Queue comes at the Shuffle) resumes too, from the cloud or the page', async () => {
+  const g = setup({ seed: 5, settings: { autoAdvance: false }, cardsInPlay: '1-40', shuffled: false });
+  g.send('unlock');
+  g.send('roundIntro');
+  const entries = journalOf(g.log);
+  assert.deepEqual(entries.map((e) => e.kind), ['cards.set', 'scene.changed', 'prizes.revealed']);
+  const last = entries.at(-1)!.atMs;
+  const choice = await chooseResume({ local: new LocalJournal(storage().kv), nowMs: last + HOUR, maxAgeMs: 12 * HOUR, cloud: cloudOf({ [g.show.gameId]: entries }, { current: g.show.gameId }) });
+  assert.ok(choice.source === 'cloud', choice.source);
+  assert.equal(choice.record.round, null);
+  // The page comes back in round 1's intro with its cards; its Shuffle then draws the Queue.
+  const r = setup({ seed: 6, restore: choice.record, startSec: 0.5 });
+  assert.equal(r.show.scene, 'roundStart');
+  assert.equal(r.show.intro?.round, 1);
+  assert.equal(r.show.cardsInPlayText, '1-40');
+  assert.deepEqual(r.show.queue, []);
+  r.send('unlock');
+  r.send('newRound');
+  assert.equal(r.show.round.number, 1);
+  assert.ok(r.show.queue.length > 0);
+  assert.deepEqual(replayJournal([...entries, ...journalOf(r.log)]), r.show.record(), 'the journal numbers on');
+});
+
 test('a broken cloud journal is never resumed from: the page says why and tries the next source', async () => {
   const g = game(3, 5);
   const entries = journalOf(g.log);

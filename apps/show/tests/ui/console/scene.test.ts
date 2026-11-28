@@ -149,11 +149,15 @@ test('the technical pause lets only the always-allowed commands through', () => 
   assert.equal(sceneAllows('sfx', ctx), true);
 });
 
-test('before the night: Next works (a fresh Game plays like play), Back only with something to undo', () => {
-  const c = controlsModel(fixture('before'));
-  assert.equal(c.next.enabled, true);
+test('before the night: nothing that plays a song (no Queue before the Shuffle, D304): no Next, Enrere, Parlem, Aguanta or Suspens', () => {
+  const f = fixture('before');
+  const c = controlsModel(f);
+  assert.equal(c.next.enabled, false);
   assert.equal(c.back.enabled, false);
   assert.equal(c.claim.enabled, false);
+  assert.equal(c.hold.enabled, false);
+  assert.equal(c.suspense.enabled, false);
+  assert.equal(canSend('roundIntro', f), true, 'the night starts with round 1\'s intro');
 });
 
 test('a command the table does not know is left to the engine', () => {

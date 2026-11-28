@@ -64,7 +64,7 @@ test("roundSongs: the songs printed on that side of the round's card type", () =
 
 dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, start tile, landed tile and trajectory, and nothing before the landing", () => {
   for (const seed of [3, 11]) {
-    const h = setup({ seed, settings: { autoAdvance: false } });
+    const h = setup({ shuffled: false, seed, settings: { autoAdvance: false } });
     h.send('unlock');
     h.send('roundIntro');
     h.send('newRound');

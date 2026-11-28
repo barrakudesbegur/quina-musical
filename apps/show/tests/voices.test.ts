@@ -4,7 +4,7 @@
 import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import { VOICE_CUES, checkGamePlan, replayJournal, type GamePlan, type JournalEntry } from '@quina/protocol';
-import { DRUMROLL, VOICE } from '../engine/src/config.ts';
+import { DRUMROLL, FLOW, VOICE } from '../engine/src/config.ts';
 import type { Effect, EffectOf } from '../engine/src/show/show.ts';
 import { setup, type Harness } from './support/harness.ts';
 
@@ -21,14 +21,15 @@ function plan(over: Partial<GamePlan['schedule']> = {}, kinds = ['normal', 'norm
   return checked.plan;
 }
 
-function show(): Harness {
-  const h = setup({ seed: 2, settings: { autoAdvance: false } });
+/** Round 1 in play, or at the doors (`doors`: before round 1's intro, no Queue yet). */
+function show({ doors = false }: { doors?: boolean } = {}): Harness {
+  const h = setup({ seed: 2, settings: { autoAdvance: false }, shuffled: !doors });
   h.send('unlock');
   return h;
 }
 
 test("a round's start: its fanfare and voice, by its Quina number, over its intro music; with the voices off, the music alone", () => {
-  const h = show();
+  const h = show({ doors: true });
   h.show.setPlan(plan());
   const out = h.send('roundIntro', { number: 7, kind: 'normal' });
   assert.deepEqual(voices(out).map((v) => [v.action, v.cue, v.lead]), [['play', 'round-6', 'fanfare']], 'the plan\'s round 7 is Quina 6');
@@ -40,18 +41,18 @@ test("a round's start: its fanfare and voice, by its Quina number, over its intr
   h.show.voiceEnded('round-6');
   assert.equal(h.show.snapshot().voice, null);
   for (const [number, kind, cue] of [[6, 'desgraciat', 'round-desgraciat'], [8, 'special', 'round-especial']] as const) {
-    const g = show();
+    const g = show({ doors: true });
     assert.deepEqual(voices(g.send('roundIntro', { number, kind })).map((v) => v.cue), [cue]);
   }
   // Skipped: the music starts at once.
-  const k = show();
+  const k = show({ doors: true });
   k.send('roundIntro', { number: 1, kind: 'normal' });
   const skip = k.send('voiceSkip');
   assert.deepEqual(voices(skip).map((v) => v.action), ['stop']);
   assert.equal(k.show.snapshot().voice, null);
   // Off for the night: journaled, and the music at once.
   h.send('setAutoSound', { key: 'voices', on: false });
-  const o = show();
+  const o = show({ doors: true });
   o.send('setAutoSound', { key: 'voices', on: false });
   const off = o.send('roundIntro', { number: 2, kind: 'normal' });
   assert.deepEqual(voices(off), []);
@@ -61,7 +62,7 @@ test("a round's start: its fanfare and voice, by its Quina number, over its intr
 });
 
 test('a cue whose end never comes (a missing file) ends by itself; the end of the night: the goodbye over the end set', () => {
-  const h = show();
+  const h = show({ doors: true });
   h.send('roundIntro', { number: 1, kind: 'normal' });
   h.advance(VOICE.maxCueSec + VOICE.leadSec + 0.1);
   assert.equal(h.show.snapshot().voice, null);
@@ -71,7 +72,7 @@ test('a cue whose end never comes (a missing file) ends by itself; the end of th
 });
 
 test("the doors' countdown from the plan's start: each cue once, waiting while the presenters talk, dropped when too late", () => {
-  const h = show();
+  const h = show({ doors: true });
   const nowMs = h.env.nowMs();
   h.show.setPlan(plan({ startAtMs: nowMs + 60 * 60_000 + 5_000, doorsAtMs: nowMs - 1000 }));
   assert.deepEqual(h.show.snapshot().voiceNext, { cue: 'doors-60', atMs: nowMs + 5_000 });
@@ -96,6 +97,9 @@ test("the doors' countdown from the plan's start: each cue once, waiting while t
   assert.deepEqual(voices(h.advance(2)), [], 'too late: dropped');
   assert.equal(h.show.snapshot().voiceNext?.cue, 'doors-15');
   // Once the round's under way, the countdown is over.
+  h.send('roundIntro');
+  h.send('newRound');
+  h.advance(FLOW.shuffleSec + 0.1);
   h.send('next');
   h.until(() => h.show.status === 'playing');
   assert.equal(h.show.snapshot().voiceNext, null);

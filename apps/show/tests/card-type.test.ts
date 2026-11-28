@@ -18,7 +18,7 @@ const checks = (effects: readonly Effect[]) =>
 
 /** A Game whose first round is introduced as a normal round that plays especial cards, then shuffled and started. */
 function especialRound(seed = 4): Harness {
-  const h = setup({ seed, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
   h.send('unlock');
   h.send('roundIntro', { number: 1, kind: 'normal', cardType: 'especial' });
   assert.equal(h.show.snapshot().intro?.cardType, 'especial', 'the intro says what it will play');
@@ -85,7 +85,7 @@ test('the card type is journaled, replayed and restored; an older journal plays 
 });
 
 test('a restart during the intro keeps the introduced type for the Shuffle', () => {
-  const h = setup({ seed: 2, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed: 2, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
   h.send('unlock');
   h.send('roundIntro', { number: 1, kind: 'normal', cardType: 'especial' });
   const record = replayJournal(journalOf(h.log));
@@ -114,7 +114,7 @@ test('resume by hand: the token carries a non-default type, and the fresh page r
   const { text: _text, ...fields } = token;
   assert.deepEqual(parseResumeToken(token.text), fields);
 
-  const b = setup({ seed: 77, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
+  const b = setup({ shuffled: false, seed: 77, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
   assert.deepEqual(rejected(b.dispatch(makeCommand('resumeAt', fields))), []);
   assert.deepEqual(b.show.queue, a.show.queue);
   assert.equal(b.show.round.cardType, 'especial');
@@ -124,7 +124,7 @@ test('resume by hand: the token carries a non-default type, and the fresh page r
 });
 
 test('a card type that isn\'t an id is refused as invalid', () => {
-  const h = setup({ seed: 1, cards: allCards, cardsInPlay: CARDS });
+  const h = setup({ shuffled: false, seed: 1, cards: allCards, cardsInPlay: CARDS });
   for (const cardType of ['Especial', 'es-pecial', '', 'x'.repeat(25)]) {
     assert.deepEqual(rejected(h.send('roundIntro', { number: 1, kind: 'normal', cardType })), ['invalid'], cardType);
     assert.deepEqual(rejected(h.send('newRound', { cardType })), ['invalid'], cardType);

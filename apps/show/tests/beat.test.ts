@@ -355,6 +355,7 @@ dataTest('a steady song sends no state for a whole minute; its Aguanta loop re-c
 dataTest('over a whole round of Spins, Holds and Suspense, a landing\'s beat never goes out before its transition.scheduled', () => {
   const h = setup({ seed: 11, settings: { autoAdvance: true } });
   h.send('unlock');
+  h.send('next');
   for (let k = 0; k < 6; k++) {
     h.advance(12);
     if (k === 2) h.send('suspense');

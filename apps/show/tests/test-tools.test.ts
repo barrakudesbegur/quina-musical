@@ -39,8 +39,9 @@ const PLAN: GamePlan = (() => {
 /** Normal cards and a few especial ones (the Desgraciat's). */
 const CARDS = '1-200, 400-430';
 
-function night({ seed = 7, plan = false }: { seed?: number; plan?: boolean } = {}): Harness {
-  const h = setup({ seed, cards: allCards, cardTypes: plan ? TYPES : [], songs: plan ? TWO_POOLS : songs, cardsInPlay: CARDS, settings: { autoAdvance: false } });
+/** A night in round 1's play, or at the doors (`doors`: before round 1's intro, no Queue yet). */
+function night({ seed = 7, plan = false, doors = false }: { seed?: number; plan?: boolean; doors?: boolean } = {}): Harness {
+  const h = setup({ seed, cards: allCards, cardTypes: plan ? TYPES : [], songs: plan ? TWO_POOLS : songs, cardsInPlay: CARDS, settings: { autoAdvance: false }, shuffled: !doors });
   h.send('unlock');
   if (plan) h.log.push(...h.show.setPlan(PLAN));
   return h;
@@ -68,9 +69,10 @@ function win(h: Harness, kind: 'line' | 'bingo') {
   assert.equal(h.show.scene, 'celebration');
 }
 
-/** Every moment of the night a jump may come from: how to get there, and what shows it is there. */
-const MOMENTS: [name: string, reach: (h: Harness) => void, there: (h: Harness) => boolean][] = [
-  ['a fresh Game (before)', () => {}, (h) => h.show.scene === 'before'],
+/** Every moment of the night a jump may come from: how to get there (from the doors, or from round 1 in play), and what
+ * shows it is there. */
+const MOMENTS: [name: string, reach: (h: Harness) => void, there: (h: Harness) => boolean, doors?: boolean][] = [
+  ['a fresh Game (before)', () => {}, (h) => h.show.scene === 'before', true],
   ['mid-Spin', (h) => { landSongs(h, 2); h.send('next'); h.advance(0.3); }, (h) => h.show.transition != null],
   ['a held Suspense', (h) => { landSongs(h, 2); h.send('suspense', { on: true }); h.advance(1); }, (h) => h.show.suspense != null],
   ['a running Check', (h) => {
@@ -87,10 +89,10 @@ const MOMENTS: [name: string, reach: (h: Harness) => void, there: (h: Harness) =
   ['the Interval', (h) => { landSongs(h, 3); win(h, 'bingo'); h.send('interval'); }, (h) => h.show.scene === 'interval' && h.show.bed === 'interval'],
   ['Pausa', (h) => { landSongs(h, 2); h.send('pause', { on: true }); }, (h) => h.show.pause != null],
   ['after the end, with its goodbye', (h) => { landSongs(h, 2); h.send('endGame'); }, (h) => h.show.scene === 'after' && h.show.voice?.cue === 'goodbye'],
-  ['the sound test', (h) => { h.send('soundTest', { kind: 'songs' }); }, (h) => h.show.soundTest != null],
-  ['a throw song', (h) => { h.send('throw'); }, (h) => h.show.throwSong?.playing === true],
-  ['a round\'s intro and its voice cue', (h) => { h.send('roundIntro'); }, (h) => h.show.scene === 'roundStart' && h.show.intro != null && h.show.voice != null],
-  ['a running Shuffle', (h) => { h.send('roundIntro'); h.send('newRound'); h.advance(1); }, (h) => h.show.shuffle != null],
+  ['the sound test', (h) => { h.send('soundTest', { kind: 'songs' }); }, (h) => h.show.soundTest != null, true],
+  ['a throw song', (h) => { h.send('throw'); }, (h) => h.show.throwSong?.playing === true, true],
+  ['a round\'s intro and its voice cue', (h) => { h.send('roundIntro'); }, (h) => h.show.scene === 'roundStart' && h.show.intro != null && h.show.voice != null, true],
+  ['a running Shuffle', (h) => { h.send('roundIntro'); h.send('newRound'); h.advance(1); }, (h) => h.show.shuffle != null, true],
   ['a held drum roll', (h) => { landSongs(h, 2); h.send('padHold', { effect: 'drumroll', on: true }); }, (h) => h.show.padHeld != null],
 ];
 
@@ -150,9 +152,9 @@ test('the test tools are commands of their own, allowed in every scene and durin
   }
 });
 
-for (const [name, reach, there] of MOMENTS) {
+for (const [name, reach, there, doors] of MOMENTS) {
   test(`testJump from ${name}: round 3's intro, as roundIntro, and the flow it left closed`, () => {
-    const h = night();
+    const h = night({ doors });
     reach(h);
     assert.ok(there(h), `reached ${name}`);
     const fromCelebration = h.show.scene === 'celebration';
@@ -180,7 +182,7 @@ for (const [name, reach, there] of MOMENTS) {
   });
 
   test(`testJump from ${name}: round 4 in play with 5 songs counted, as resumeAt, in Hold music`, () => {
-    const h = night();
+    const h = night({ doors });
     reach(h);
     assert.ok(there(h), `reached ${name}`);
     const fromCelebration = h.show.scene === 'celebration';

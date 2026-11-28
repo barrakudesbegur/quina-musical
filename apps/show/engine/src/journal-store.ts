@@ -178,8 +178,9 @@ export async function chooseResume({ local, cloud, nowMs, maxAgeMs }: { local: L
     if (!all?.length) return null;
     const entries = upTo == null ? all : all.filter((e) => e.seq <= upTo);
     try {
+      // A Game still at the doors or in round 1's intro has no round yet (its Queue comes at the Shuffle): it resumes too,
+      // with its cards in play and its scene.
       const record = replayJournal(entries, gameId);
-      if (!record.round) return null;
       local.adopt(gameId, entries, nowMs);
       return { source: 'cloud', record, entries, warnings };
     } catch (error) {

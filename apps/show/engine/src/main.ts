@@ -353,6 +353,7 @@ async function boot() {
   });
   show = created;
   run(created.flush());
+  unlockWhenRunning();
   const resumed = restore?.round;
   if (resumed) {
     const where = resumedFrom === 'cloud' ? 'des del núvol' : "des d'aquest portàtil";
@@ -581,7 +582,7 @@ function apply(effect: Effect): void {
       else console.info(effect.message);
       return;
     case 'reloadFresh': {
-      // testReset (rehearsal test runs only): a new Game. The other params stay (autostart=1…), and so does the old journal.
+      // testReset (rehearsal test runs only): a new Game. The other params stay, and so does the old journal.
       const url = new URL(location.href);
       url.searchParams.set('fresh', '1');
       location.replace(url.href);
@@ -1285,11 +1286,22 @@ function renderHud(audible = clock.audible()): void {
 }
 
 // ------------------------------------------------------------------------------------------ inputs
+// The audio unlock: the AudioContext running, and the machine told so. It never starts anything (D299, D313): the night
+// starts from a console (D304). The click is only asked for when the browser keeps the audio suspended (a Chrome
+// launched without `--autoplay-policy=no-user-gesture-required`); with it, the page unlocks by itself as it boots.
 async function unlock(): Promise<void> {
   await ctx.resume();
   $('start-overlay').hidden = true;
   send('unlock');
-  if (params.get('autostart') === '1') send('next');
+}
+
+/** Once the machine exists: unlock at once when the audio already runs, else show «Start show» until it does. */
+function unlockWhenRunning(): void {
+  if (ctx.state === 'running') return void unlock();
+  $('start-overlay').hidden = false;
+  ctx.addEventListener('statechange', () => {
+    if (ctx.state === 'running' && !$('start-overlay').hidden) void unlock();
+  });
 }
 
 $('start-button').addEventListener('click', unlock);

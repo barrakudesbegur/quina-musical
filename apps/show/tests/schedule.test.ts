@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dataTest } from './support/data.ts';
 import { roundLengthSec, roundSongs, scheduleEstimate } from '../engine/src/plan/pace.ts';
-import { SCHEDULE } from '../engine/src/config.ts';
+import { FLOW, SCHEDULE } from '../engine/src/config.ts';
 import { firstWinAt, standingCourse } from '../engine/src/game/cards.ts';
 import { setup, allCards } from './support/harness.ts';
 import { checkGamePlan, replayJournal, type GamePlan, type JournalEntry, type RoundKind } from '@quina/protocol';
@@ -67,10 +67,12 @@ test('the expected end: later rounds each at the Pace they start with, with thei
 });
 
 dataTest("the Show counts the round's songs from its Queue: the first Bingo, or the last card standing", () => {
-  const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-190, 400-550', settings: { autoAdvance: false } });
+  const g = setup({ seed: 4, cards: allCards, cardsInPlay: '1-190, 400-550', settings: { autoAdvance: false } });
+  g.send('unlock');
+  const valid = g.show.phaseModel.valid;
+  assert.equal(g.show.expectedSongs, firstWinAt(valid, g.show.queue, 'bingo')!.index + 1);
+  const h = setup({ shuffled: false, seed: 4, cards: allCards, cardsInPlay: '1-190, 400-550', settings: { autoAdvance: false } });
   h.send('unlock');
-  const valid = h.show.phaseModel.valid;
-  assert.equal(h.show.expectedSongs, firstWinAt(valid, h.show.queue, 'bingo')!.index + 1);
   h.send('roundIntro', { number: 2, kind: 'desgraciat' });
   h.send('newRound');
   const standing = h.show.phaseModel.valid;
@@ -108,8 +110,8 @@ function doorsPlan(startAtMs: number | null): GamePlan {
 }
 
 function doorsPair(offsetMs: number) {
-  const a = setup({ seed: 3, settings: { autoAdvance: false } });
-  const b = setup({ seed: 3, settings: { autoAdvance: false } });
+  const a = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
+  const b = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
   const startAtMs = a.env.nowMs() + offsetMs;
   a.show.setPlan(doorsPlan(startAtMs));
   b.show.setPlan(doorsPlan(null));
@@ -138,6 +140,9 @@ dataTest("at the doors past the plan's start, the flag and moon count from now",
 dataTest("once round 1 has started, the plan's start no longer moves the flag and moon", () => {
   const { a, b } = doorsPair(30 * 60_000);
   for (const h of [a, b]) {
+    h.send('roundIntro');
+    h.send('newRound');
+    h.advance(FLOW.shuffleSec + 0.1);
     h.send('next');
     h.until(() => h.show.status === 'playing');
   }

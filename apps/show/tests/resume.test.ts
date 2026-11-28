@@ -71,7 +71,7 @@ test('a fresh show page resumes the round exactly from the token: same Queue, po
   assert.deepEqual(parseResumeToken(token.text), fieldsOf(token));
 
   // The replacement laptop: another seed (so its own first Shuffle differs), the same cards in play, still locked.
-  const b = setup({ seed: 99, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false }, epochMs: 1_700_000_000_000 + 7_200_000 });
+  const b = setup({ shuffled: false, seed: 99, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false }, epochMs: 1_700_000_000_000 + 7_200_000 });
   assert.notDeepEqual(b.show.queue, a.show.queue);
   const out = b.dispatch(makeCommand('resumeAt', fieldsOf(token)));
   assert.deepEqual(rejections(out), []);
@@ -102,7 +102,7 @@ test('a fresh show page resumes the round exactly from the token: same Queue, po
 test('a Queue that does not match the token is refused, never resumed', () => {
   const a = played(4);
   const token = fieldsOf(tokenOf(a));
-  const fresh = (cardsInPlay = CARDS) => setup({ seed: 77, cards: allCards, cardsInPlay, settings: { autoAdvance: false } });
+  const fresh = (cardsInPlay = CARDS) => setup({ shuffled: false, seed: 77, cards: allCards, cardsInPlay, settings: { autoAdvance: false } });
   const refused = (h: Harness, fields: CommandFields['resumeAt']) => {
     const queue = [...h.show.queue];
     const reasons = rejections(h.dispatch(makeCommand('resumeAt', fields)));

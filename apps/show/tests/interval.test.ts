@@ -299,7 +299,7 @@ test('the track contract: a written track passes, a broken one names its problem
 const skipRejected = (h: Harness) => rejected(h.send('intervalSkip'));
 
 test('the show: each moment\'s music (D129), the intro track, the breaks\' and the end\'s sets, their track in the state, the skip only while a set plays', () => {
-  const h = setup({ seed: 4, settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');
   assert.equal(h.show.snapshot().intervalMusic, null);
   assert.deepEqual(skipRejected(h), ['wrongScene'], 'no set before the Game');
@@ -497,7 +497,7 @@ test("D237: each automatic sound on or off; the runtime mutes its node; journale
 });
 
 test('D229: the sound test plays one kind at a time before the Game, stops on null, a scene change or Panic, and refuses while music plays', () => {
-  const h = setup({ seed: 4 });
+  const h = setup({ shuffled: false, seed: 4 });
   h.send('unlock');
   const on = h.send('soundTest', { kind: 'songs' });
   const effect = find(on, 'soundTest');

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeCommand } from '@quina/protocol';
+import { DEFAULT_SIDE, defaultCardType, makeCommand } from '@quina/protocol';
 import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings } from '@quina/protocol';
 import { Show } from '../../engine/src/show/show.ts';
 import type { Effect, Env, SongInfo } from '../../engine/src/show/show.ts';
@@ -47,9 +47,27 @@ export interface SetupOptions {
   epochMs?: number;
   /** Extra runtime hooks (Signatures, Blend renders, a stub planner). */
   env?: Partial<Env>;
+  /**
+   * Start the Game with round 1 shuffled, as its public Shuffle leaves it once the animation is over (default): its Queue
+   * drawn, the scene `play`, nothing played yet, Next playing its first song. The engine draws no Queue before a Shuffle
+   * (R1-Q1), so a test of the doors (`before`) or of the night's start passes false. Not for a resumed Game with a round.
+   */
+  shuffled?: boolean;
 }
 
-export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [], cardTypes = [], songs: catalog = songs, cardsInPlay = '', fixedQueue = null, restore = null, startSec = 10, epochMs = 1_700_000_000_000, env: extra = {} }: SetupOptions = {}) {
+/**
+ * Round 1's Queue drawn as `newRound` (the Shuffle) draws it, then in play as its animation's end leaves it, without the
+ * intro, its music or the animation's wait: what most tests start from. The same journal entries as the presenters'
+ * Shuffle (`scene.changed` to `roundStart`, `round.started`, `scene.changed` to `play`).
+ */
+export function shuffleRound1(show: Show, { keepPace = false } = {}): void {
+  const cardType = defaultCardType('normal');
+  show.setScene('roundStart', 1, 'normal', cardType, DEFAULT_SIDE);
+  show.startRound(1, 'normal', cardType, DEFAULT_SIDE, { keepPace });
+  show.startPlaying();
+}
+
+export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [], cardTypes = [], songs: catalog = songs, cardsInPlay = '', fixedQueue = null, restore = null, startSec = 10, epochMs = 1_700_000_000_000, env: extra = {}, shuffled = true }: SetupOptions = {}) {
   const clock = { t: startSec };
   const env: Env = {
     now: () => clock.t,
@@ -61,6 +79,7 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     ...extra,
   };
   const show = new Show({ env, songs: catalog, settings, cards, cardTypes, cardsInPlay, fixedQueue, restore });
+  if (shuffled && !restore) shuffleRound1(show, { keepPace: settings.pace != null });
   const log: Effect[] = [...show.flush()];
   // Any message, as a remote might send it.
   const dispatch = (message: unknown) => {

@@ -1,7 +1,8 @@
 // The show flow's scene rules: which command each scene accepts (docs/protocol.md › Scenes). Pure, and shared:
 // the show engine rejects any other command as `wrongScene`, and remotes (the console) grey out the same ones. The table is the agreed one, plus three rules that keep
 // today's commands working:
-//   - `before` (a fresh Game) accepts everything `play` does; the first Spin moves it to `play`.
+//   - `before` (the doors) plays no song: no Queue exists before a round's public Shuffle (R1-Q1), so Next, Enrere,
+//     the Hold and Suspens are refused there. The night starts only with `roundIntro` (D304), then its Shuffle.
 //   - `newRound` stays the manual override it was: allowed anywhere but in a Check.
 //   - `roundIntro` and `newRound` are allowed in `after`, so an `endGame` by mistake can be undone.
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
@@ -31,7 +32,7 @@ export interface SceneContext {
 
 type Rule = 'any' | readonly ShowScene[] | ((ctx: SceneContext) => boolean);
 
-const PLAY: readonly ShowScene[] = ['before', 'play'];
+const PLAY: readonly ShowScene[] = ['play'];
 /** The scenes that start a music set (a round's intro plays its intro track instead, D129). */
 const INTERVAL_MUSIC: readonly ShowScene[] = ['interval', 'after'];
 /** What goes through during Pausa besides the 'any' commands, where its own rule allows it. */
@@ -63,14 +64,14 @@ const RULES = {
   // In roundStart, once the Shuffle has been drawn (it waits for the animation to end); in a Line's
   // Celebration, back to the round.
   next: (c) => PLAY.includes(c.scene) || (c.scene === 'roundStart' && !c.introduced) || celebratingLine(c),
-  back: ['before', 'play', 'check'],
+  back: ['play', 'check'],
   // In any Celebration Parlem ducks its music (D117). In a Check only during a review (D118): there it switches the
   // duck in place and never leaves the Check's Hold; during the reveals the −/+ hold means "Revisió manual".
   hold: (c) => PLAY.includes(c.scene) || c.scene === 'celebration' || (c.scene === 'check' && c.reviewing === true),
-  holdMusic: ['before', 'play', 'check'],
+  holdMusic: ['play', 'check'],
   suspense: PLAY,
-  confirmLine: ['before', 'play', 'celebration'],
-  newRound: (c) => c.scene !== 'check',
+  confirmLine: ['play', 'celebration'],
+  newRound: (c) => c.scene !== 'check' && c.scene !== 'before',
   // Not from the night's last round's Celebration: after it comes only the end of the night (whats-left 1.2).
   roundIntro: (c) => c.scene === 'before' || c.scene === 'interval' || c.scene === 'after' || (celebratingBingo(c) && c.lastRound !== true),
   claim: ['play', 'check', 'celebration'],

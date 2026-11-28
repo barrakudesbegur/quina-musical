@@ -751,11 +751,15 @@ export class Show {
   /** The Game this show belongs to, and the last journal entry's number. */
   gameId: string;
   journalSeq = 0;
+  /** The journal has a round (`round.started`, `round.resumed`): none before the night's first Shuffle. */
+  roundInJournal = false;
+  /** The journal has the settings (a round's entry, `settings.changed`): until then its record has none. */
+  settingsInJournal = false;
   /** How this round's Queue was drawn (journaled for debugging). */
   shuffleSeed = 0;
   shuffleAttempts = 0;
   // ---- the show flow ----
-  /** A fresh Game is `before`, which accepts every command `play` does; the first Spin moves it to `play`. */
+  /** A fresh Game is `before` (the doors): no Queue and no song until a round is introduced and shuffled. */
   scene: ShowScene = 'before';
   /** The journal time of the last scene change (0: none yet). */
   sceneSinceMs = 0;
@@ -869,9 +873,10 @@ export class Show {
       this.setCards(ranges);
       if (ranges && ranges !== restore?.cardsInPlay) this.journal({ kind: 'cards.set', ranges });
     } catch {}
-    // Round 1's Queue is drawn now, without the public Shuffle: the Game is `before` until the first Spin
-    // (or until the presenters introduce the round and run its Shuffle).
-    this.startRound(1, 'normal', defaultCardType('normal'), DEFAULT_SIDE, { keepPace: settings.pace != null || restore?.settings != null });
+    // No Queue yet: a round's Queue is drawn at its public Shuffle (`newRound`), never before (R1-Q1), so nothing knows
+    // round 1's order at the doors. A Game resumed before its first Shuffle comes back to its scene (the doors, or round
+    // 1's intro).
+    if (restore) this.restoreFlow(restore);
   }
 
   // ------------------------------------------------------------------------------------- public API
@@ -1411,9 +1416,10 @@ export class Show {
     if (this.unlocked) this.enterHold('music', { music: true });
   }
 
-  /** The state's `resume`: how to resume this round by hand elsewhere (null for a fixed test Queue). */
+  /** The state's `resume`: how to resume this round by hand elsewhere (null for a fixed test Queue, and before the night's
+   * first Shuffle: no round to resume). */
   resumeToken(): ResumeToken | null {
-    if (this.fixedQueue?.length) return null;
+    if (this.fixedQueue?.length || !this.roundInJournal) return null;
     const point = {
       round: this.round.number,
       kind: this.round.kind,
@@ -1547,6 +1553,8 @@ export class Show {
    * and the Game's Winners. The Celebration and the Interval come back from the scene and the Claims.
    */
   restoreFlow(record: GameRecord) {
+    this.roundInJournal = record.round != null;
+    this.settingsInJournal = record.settings != null;
     this.scene = record.scene;
     this.sceneSinceMs = record.sceneSinceMs;
     this.claimCount = record.claimCount;
@@ -1580,7 +1588,7 @@ export class Show {
       gameId: this.gameId,
       seq: this.journalSeq,
       cardsInPlay: this.cardsInPlayText,
-      settings: this.recordSettings(),
+      settings: this.settingsInJournal ? this.recordSettings() : null,
       scene: this.scene,
       sceneSinceMs: this.sceneSinceMs,
       intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side } : null,
@@ -1593,7 +1601,7 @@ export class Show {
       winners: this.winners.map((w) => ({ ...w })),
       prizesRevealed: this.prizesRevealed.map((r) => ({ ...r })),
       playedBefore: [...this.playedBefore],
-      round: {
+      round: !this.roundInJournal ? null : {
         number: this.round.number,
         kind: this.round.kind,
         cardType: this.round.cardType,
@@ -1732,6 +1740,8 @@ export class Show {
   journal(body: JournalEntryBody, atMs = this.env.nowMs()) {
     const entry: JournalEntry = { ...body, gameId: this.gameId, seq: ++this.journalSeq, atMs };
     if ('settings' in body && body.settings?.volumes) this.journaledVolumes = { ...VOLUME_DEFAULTS, ...body.settings.volumes };
+    if ('settings' in body) this.settingsInJournal = true;
+    if (body.kind === 'round.started' || body.kind === 'round.resumed') this.roundInJournal = true;
     this.out.push({ type: 'journal', entry });
     this.emit({ type: 'journal.entry', entry });
   }

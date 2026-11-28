@@ -49,13 +49,13 @@ Relative paths are relative to the repo root; absolute ones work too.
 
 | Page | URL | What |
 |---|---|---|
-| Show | http://localhost:5174/show/ | Engine and drum in one page. Click **Start show**, then → Next |
+| Show | http://localhost:5174/show/ | Engine and drum in one page. It unlocks its audio by itself when Chrome allows it (else click **Start show**, which only unlocks the sound); the night starts from a console's «Començar la nit», then «Barreja» |
 | Audition | http://localhost:5174/show/audition.html?song=N | Beat-grid clicks, hook preview, save overrides |
 | Tests | http://localhost:5174/show/test.html?run=1 | Offline landing renders, flash-and-click calibration |
 | Remote | http://localhost:5174/show/remote/ (or `http://<LAN IP>:5174/show/remote/` on a tablet or phone) | Next, Back, Hold, Hold music, Pace, sound effects, Schedule, cards in play, possible winners |
 | Report | http://localhost:5174/data/report.md | Analysis flags and audition queue |
 
-The projector's show page on the night: `open -na "Google Chrome" --args --user-data-dir="$HOME/Library/Application Support/Quina/chrome-show" --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --kiosk "http://localhost:5174/show/"` (apps/cloud/laptop/chrome-profiles.ts `RUNBOOK_COMMANDS.show`, which `npm run setup:laptop` prints). Never with `autostart=1` on the night: it sends Next with the click, so round 1's first song lands with no doors, intro or Shuffle (D299); the night starts from the console (D304). The profile lives outside /tmp, which macOS empties at every restart (the display offset and the show page's own Game copy went with it once); keep the quotes and `$HOME`, since zsh splits on the space and doesn't expand `~` after `=`.
+The projector's show page on the night: `open -na "Google Chrome" --args --user-data-dir="$HOME/Library/Application Support/Quina/chrome-show" --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --kiosk "http://localhost:5174/show/"` (apps/cloud/laptop/chrome-profiles.ts `RUNBOOK_COMMANDS.show`, which `npm run setup:laptop` prints). With `--autoplay-policy=no-user-gesture-required` the page unlocks its audio as it boots and shows no «Start show»; without the flag the click only unlocks the sound and starts nothing (D299, D313). The night starts from the console (D304). The profile lives outside /tmp, which macOS empties at every restart (the display offset and the show page's own Game copy went with it once); keep the quotes and `$HOME`, since zsh splits on the space and doesn't expand `~` after `=`.
 
 The page watches its audio clock (D284): if the context is running but its clock advances under half of wall time for 2 s (Chrome's clock once stood still, so no Shuffle ended and no Spin started), it tries `resume()` once, then reports it in the private state's `audioStalled { sinceMs }` for the consoles and the preflight, never on the projector; the fix is docs/night-runbook.md's "When something goes wrong" (quit every Chrome, `sudo killall coreaudiod`, then a reboot). Thresholds: AUDIO_WATCHDOG in engine/src/config.ts.
 
@@ -68,7 +68,7 @@ The page watches its audio clock (D284): if the context is running but its clock
 - `pace=14`: Pace in seconds.
 - `cards=1-200,400-450`: cards in play. Once entered, they are kept in the page's local storage.
 - `phase=late`: fixed Phase. `suw=20`: songs until a winner, used only when no cards are in play.
-- `auto=0`: auto-advance off. `queue=3,17,45`: a fixed Queue. `autostart=1`. `mute=1`: everything runs but nothing reaches the speakers (headless smoke tests). `fresh=1`: ignore the local journal.
+- `auto=0`: auto-advance off. `queue=3,17,45`: a fixed Queue (drawn at the round's Shuffle, as any Queue). `mute=1`: everything runs but nothing reaches the speakers (headless smoke tests). `fresh=1`: ignore the local journal.
 - `fresh=1`: start a new Game instead of resuming the current one. `journal=0`: keep the Game journal in memory only (as `queue=` does).
 
 **Resume after a reload or a crash:** the show page keeps a numbered Game journal (rounds, Queues, landings, undos, the confirmed Line, cards in play, settings) in its storage. A reload resumes the current Game where it was, and the presenters press Next. The journal is in the protocol package (`packages/protocol/journal.ts`, explained in [`docs/protocol.md`](docs/protocol.md#game-journal)), so a cloud store or another device can replay the same journal later.

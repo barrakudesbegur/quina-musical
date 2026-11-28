@@ -25,7 +25,7 @@ function landSongs(h: Harness, count: number) {
 test('every journal entry keeps the replayed record equal to the show (random commands, several seeds)', () => {
   const seen = new Set<string>();
   for (const seed of [3, 8, 13, 21]) {
-    const h = setup({ seed, cards: allCards, cardsInPlay: '1-120', settings: { autoAdvance: false } });
+    const h = setup({ shuffled: false, seed, cards: allCards, cardsInPlay: '1-120', settings: { autoAdvance: false } });
     h.send('unlock');
     // A head start: the round is introduced (its prizes revealed), then played until a real Line exists, which is
     // claimed and accepted (only a card that completed can be: the Check's result decides).

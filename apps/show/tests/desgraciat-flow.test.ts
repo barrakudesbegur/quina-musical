@@ -18,7 +18,7 @@ const checksIn = (effects: readonly Effect[]) =>
 
 /** A Game whose round 4 is the Desgraciat, introduced and shuffled, ready to play. */
 function desgraciat({ seed = 11, autoAdvance = false } = {}): Harness {
-  const h = setup({ seed, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance, autoAdvanceFinal: autoAdvance } });
+  const h = setup({ shuffled: false, seed, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance, autoAdvanceFinal: autoAdvance } });
   h.send('unlock');
   h.send('roundIntro', { number: 4, kind: 'desgraciat' });
   h.send('newRound');
@@ -146,7 +146,7 @@ test('D180: a landing that would take out the last cards together counts for non
   assert.ok(pair, 'two especial cards share a song');
   const [a, b, shared] = pair;
   const others = [...new Set(allCards.flatMap(ids))].filter((id) => id !== shared).sort((x, y) => x - y);
-  const h = setup({ seed: 14, cards: allCards, cardsInPlay: `${a}, ${b}`, fixedQueue: [shared, ...others], settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed: 14, cards: allCards, cardsInPlay: `${a}, ${b}`, fixedQueue: [shared, ...others], settings: { autoAdvance: false } });
   h.send('unlock');
   h.send('roundIntro', { number: 4, kind: 'desgraciat' });
   h.send('newRound');
@@ -175,7 +175,7 @@ test('a standing claim in a normal round is invalid; resume by hand rebuilds a D
   assert.ok(token);
   assert.match(token.text, /^Q4D-/);
   const { text: _text, ...fields } = token;
-  const b = setup({ seed: 77, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
+  const b = setup({ shuffled: false, seed: 77, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
   assert.deepEqual(rejected(b.dispatch({ v: 1, type: 'cmd', cmd: 'resumeAt', reqId: 'r', ...fields })), []);
   assert.deepEqual(b.show.queue, a.show.queue, 'the same last-standing Shuffle');
   assert.equal(b.show.phaseModel.kind, 'standing');
@@ -186,7 +186,7 @@ test('fuzz: random commands through Desgraciat rounds never break the invariants
   const scenes = new Set<string>();
   const celebrated = new Set<string>();
   for (let seed = 1; seed <= 5; seed++) {
-    const h = setup({ seed, cards: allCards, cardsInPlay: '400-439', settings: { autoAdvance: seed % 2 === 0 } });
+    const h = setup({ shuffled: false, seed, cards: allCards, cardsInPlay: '400-439', settings: { autoAdvance: seed % 2 === 0 } });
     h.send('unlock');
     h.send('roundIntro', { number: 1, kind: 'desgraciat' });
     h.send('newRound');

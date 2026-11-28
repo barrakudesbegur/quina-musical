@@ -15,6 +15,7 @@ const valid = (ranges: string, cardType = 'normal') => validCards(allCards, pars
 const roundsStarted = (effects: readonly Effect[]) =>
   effects.flatMap((e) => (e.type === 'journal' && e.entry.kind === 'round.started' ? [e.entry] : []));
 const seeds = (n: number, from = 1) => Array.from({ length: n }, (_, i) => mixSeed(0xc0ffee, from + i));
+const rejected = (effects: readonly Effect[]) => effects.flatMap((e) => (e.type === 'reject' ? [e.reason] : []));
 
 test('the same seed always gives the same Queue; draws of one seed differ', () => {
   const cards = valid('1-200');
@@ -93,10 +94,16 @@ test('a fixed Queue bypasses the Shuffle: seed 0, attempts 0', () => {
 });
 
 test('the Shuffle in the show: roundStart, `shuffle.scheduled` without the Queue, nothing lands before it ends', () => {
-  const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false } });
+  const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false }, shuffled: false });
   h.send('unlock');
+  // No Queue before the Shuffle (R1-Q1): not at the doors, not at round 1's intro.
+  assert.deepEqual(rejected(h.send('newRound')), ['wrongScene'], 'no Shuffle without an intro at the doors');
+  h.send('roundIntro');
+  assert.deepEqual(h.show.queue, []);
+  assert.equal(h.show.snapshot().next, null);
   const out = h.send('newRound');
-  assert.equal(h.show.round.number, 1, 'in `before`, newRound starts round 1 again');
+  assert.equal(h.show.round.number, 1, 'the introduced round');
+  assert.equal(h.show.queue.length, pool.length, 'drawn at the Shuffle');
   const scheduled = out.flatMap((e) => (e.type === 'emit' && e.message.type === 'shuffle.scheduled' ? [e.message] : []));
   assert.equal(scheduled.length, 1);
   const s = scheduled[0];

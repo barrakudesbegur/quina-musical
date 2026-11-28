@@ -14,7 +14,7 @@ const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMa
 const rejected = (effects: readonly Effect[]) => effects.flatMap((e) => (e.type === 'reject' ? [`${e.reason}${e.detail ? `: ${e.detail}` : ''}`] : []));
 
 function desgraciat(seed = 11): Harness {
-  const h = setup({ seed, cards: allCards, cardsInPlay: '400-459', settings: { autoAdvance: false } });
+  const h = setup({ shuffled: false, seed, cards: allCards, cardsInPlay: '400-459', settings: { autoAdvance: false } });
   h.send('unlock');
   h.send('roundIntro', { number: 4, kind: 'desgraciat' });
   h.send('newRound');
