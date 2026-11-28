@@ -165,6 +165,14 @@ The generator works today: the final cards in both layouts from repertoire 2026,
 - **The transitions** (D298): after the night's start, the console and the projector work.
 - **How to show prizes** (D311): on the projector and wherever else it makes sense; D311 lists where they were. The orchestrator suggests before the tech rehearsal, since a round's intro is where the room learns what it plays for.
 
+## 13. The engine in the Mac app (D348, 29 Nov)
+
+The user decided to move the engine and its audio out of the Chrome show page into the Mac app's Node process; every projector becomes a display page (D348), each with its own delay set in the app (D349); the app lives in the menu bar (D350) and its screens are designed first (D351).
+- **Now:** the setup session's one-day check, read-only (the real graph against Chrome, the drum's landing on a display page, the PA output through CoreAudio).
+- **Until then:** engine work lands in today's engine (quina-musical-f5's D345–D347); no new engine-architecture work.
+- **After the cards (4–5 Dec), one at a time on the engine, by the orchestrator's agents:** (a) the engine's core in Node behind the same interface, with a Node harness for its tests and the e2e; (b) the display-only projector page with per-screen delays; (c) the Mac app shell (its form proposed per D350, its screens from D351's mockups); (d) the switch: the full e2e and a rehearsal, then the Chrome engine page removed (D84).
+- Items above that assume the engine in the show page (1.7's single show page, 6.4's cold start, D299/D313's unlock) are settled by the move; their Chrome-side fixes stay until the switch.
+
 ## The plan
 
 Sessions keep their lanes (team.md) and their limits on parallel agents (Frontend: at most two). Each works through its items in the order below.
