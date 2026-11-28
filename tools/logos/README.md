@@ -51,8 +51,11 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
    made from your file.
 7. **Deliver:**
    - Copy `original/`, `transparent/` and `sticker/` to the organizers' Drive.
-   - The stickers reach the plan through `npm run edition -- logos`. It's being changed to upload the sticker files,
-     all shrunk by one common factor (D328). Tell the Orchestrator before any upload: it's a cloud write.
+   - The stickers reach the plan through `npm run edition -- logos data/editions/<year>.plan.json --from
+     temp/logos-<year>/upload.json` (upload.json lists each sponsor's `sticker/<id>.png`). It shrinks every sticker by
+     one common factor, the largest at which each fits the cloud's 300 KB (1 for 2026: none is shrunk), and uploads
+     each with its JPEG XL. Without `--yes` it only says what would go up. Tell the Orchestrator before any upload:
+     it's a cloud write.
 
 ## Which settings for which logo
 
@@ -73,7 +76,7 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
 | an open shape that should close (a circle drawn with a gap) | `"sticker": {"shape": "convex"}` |
 | a pale logo (cream, light gold) | `"ink": {"color": "#8c6a2c"}`, or another dark tone of its colour |
 
-The common scale is set by the `STICKER_*` constants in `prepare.py`:
+The common scale is set in `packages/ui/components/sticker-sizing.json`, read by `prepare.py` (its `STICKER_*` constants) and by Admin (`sticker-sizing.ts`), both checked against `sizing-samples.json`; every screen draws the files as they are, at one zoom (D328):
 - **The rim:** every sticker gets the same rim in pixels.
 - **The size:** each sticker is sized by the published "logo soup" normalisation, measured on the sticker itself. Its
   sources: [Dan Paquette's proportional formula](https://danpaquette.net/read/automatically-resizing-a-list-of-icons-or-logos-so-theyre-visually-proportional/),
@@ -87,5 +90,6 @@ The sheet `stickers-together.png` shows the result, with each sponsor's name und
 ## A logo that arrives later
 
 The plan accepts a sponsor without a logo: it shows as a plate with the business's name. To give it a logo, add it to
-the manifest, run the tool and upload as above. A logo added in Admin on the night will need its sticker made the same
-way; that's in the build queue with D328.
+the manifest, run the tool and upload as above. A logo added in Admin on the night (the clean-up step, the library, the
+bulk upload) is made into its sticker the same way, by `sticker-sizing.ts`: die-cut.ts with the same rim and sizing, at
+the plan's stickers' scale; a file that already is a sticker is kept as it is.
