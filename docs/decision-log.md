@@ -2147,7 +2147,7 @@ By: the user (to quina-musical-79). Source: its report of 28 Nov. Lives in: requ
 The user, to the setup session: "and the link buttons i also want one that opens a QR". Each address on the Mac app's control page (the projector's and the Console's, local and online) has three buttons: open, copy, and one that shows its QR code.
 By: the user (to quina-musical-79). Source: its report of 28 Nov. Amends: D282. Lives in: requirements/operations.md › Setting up.
 
-### D339 · The Break, third round: the timeline on top, no title, a wall of sponsor stickers · 2026-11-29 · Active; the next drawing for the user
+### D339 · The Break, third round: the timeline on top, no title, a wall of sponsor stickers · 2026-11-29 · Active; amended by D342
 On the second drawing (D333): "move the timeline to the top. then desgraciat is done, it has to be inverted, a black circle with the face transparent. when in the break, the pill does not end at the center of the gap, it simply wraps the last ball, so it doesnt cover the gap. change the style of the label cartro completely, make larger, diferent font, white. and i think we can even remove the descans title, and use the extra room to add a 2nd layer of sponsors. make that sponsors are placed like briks in a wall, the top layer centered on the touching points on the ones below. and for every round they shuffle order. if you implement the logos change coordinate with the logo stickers session, maybe he can do the change".
 - The timeline at the top of the screen; no «DESCANS» title.
 - The Desgraciat's ball, once played, inverted: a black circle with its face cut out.
@@ -2164,3 +2164,12 @@ By: the user. Source: the user's message of 29 Nov. Amends: D334. Lives in: requ
 ### D341 · The sold cards belong to the Game: a new Game starts with none (the orchestrator's default) · 2026-11-29 · Active; the user may overrule
 The night-start verify (29 Nov) found the cards in play kept in the show page's browser storage (`mixer.2026.cardsInPlay`), outside the Game: a `?fresh=1` Game at the doors already had the rehearsal's 1-699 in play, so on the night the rehearsal's cards would carry into the night's Game (a wrong Heat, Phase and possible winners, and D335's «Cap cartró en joc» warning hidden), against the runbook's "enter the sold cards again". The obvious default: the cards in play are the Game's (its journal); a new Game starts with none; a reload or a resume of the same Game keeps them.
 By: the orchestrator. Source: the verify of e4302c0b. Lives in: requirements/game-rules.md › The cards in play; night-runbook.md.
+
+### D342 · The Break, fourth round: «Cartró» as big as the price, a seamless two-row wall, the icons · 2026-11-29 · Active; the next drawing for the user
+On the third drawing (D339): "cartro has to be bigger font size and londrina same size as the number. notice that the top row of logos has unused space on the left, it should show a logo there as well, and can be half outside the screen, it is fine because they should pan seamlesly, and when gets to the end user should notice it wrapped again. be careful when the count of sponsors is odd, find a way to not have a empty slot. also make the y gap same as x hap between stickers (move the top row down), and the countdowns and card prixe can also be moved a bit down becaude there's more room and they can stay verticaly centered. the desgraciat circle arround the face should be smaller. and for the especial star, remove its black border so it is just the star (and round its spikes). make desgraciat face and star icons a bit larger".
+- «Cartró» in Londrina, the same size as the price's number.
+- The sticker wall fills both rows edge to edge: a sticker may sit half outside the screen; the rows pan seamlessly and wrap with no visible seam; an odd number of sponsors never leaves an empty slot.
+- The gap between the rows equals the gap between stickers in a row (the top row moves down).
+- The countdown and the price move down, centred vertically in the room above the wall.
+- The played Desgraciat's ink circle is smaller around its face; the Especial's star has no black border and rounded points; both icons a bit larger.
+By: the user. Source: the user's message of 29 Nov. Amends: D339. Lives in: requirements/screens.md › Projector.
