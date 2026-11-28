@@ -2,7 +2,7 @@
 //   npm run edition -- build 2026 [--plan data/editions/2026.plan.json] [--out data/editions/2026.json]
 //   npm run edition -- check <file> [--repertoire 2026]
 //   npm run edition -- upload <file> [--repertoire 2026] [--start "2026-11-27 19:00"] [--cloud https://…] [--yes]
-//   npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--cloud https://…] [--yes]
+//   npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--factor <0–1>] [--cloud https://…] [--yes]
 //   npm run edition -- history [<savedAtMs>] [--cloud https://…]
 // <file> is a plan source (data/editions/2026.plan.json, a GamePlan), an edition file (checked whole with the
 // protocol's checkEdition, then its `plan`), or a backup this tool saved (data/link/backups/…, to undo an upload).
@@ -15,8 +15,9 @@
 //   a test, without touching the file.
 // - logos: each sponsor's prepared sticker file (`--from`: tools/logos' upload.json, whose `sponsors` have `id` and
 //   `logoFile`, relative to `--dir`, by default the list's own folder: `sticker/<id>.png`), all shrunk by ONE common
-//   factor, the largest at which every file fits the cloud's limit (D328: the screens draw them all at one zoom, so
-//   their relative sizes must stay), and uploaded with their JPEG XL; with --yes, the plan file gets their /media/ paths.
+//   factor, the largest at which every file fits the cloud's limit, at most `--factor` (default 1; less, so the phones
+//   download less) (D328: the screens draw them all at one zoom, so their relative sizes must stay), and uploaded with
+//   their JPEG XL; with --yes, the plan file gets their /media/ paths.
 // - history: the plans saves replaced in the cloud (the newest 20: when, size, title, rounds, sponsors); with a
 //   savedAtMs, that one saved to data/link/backups/, to restore with `upload <that file> --yes`.
 // The cloud and the laptop's service token come from apps/cloud/.env.link, as for the link and the media sync.
@@ -45,7 +46,7 @@ const flag = (name: string): string | undefined => {
 const usage = [
   'usage: npm run edition -- build <repertoire> [--plan <plan source>] [--out <edition file>]',
   '       npm run edition -- check|upload <file> [--repertoire NAME] [--start "YYYY-MM-DD HH:MM"] [--cloud https://…] [--yes]',
-  '       npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--cloud https://…] [--yes]',
+  '       npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--factor <0–1>] [--cloud https://…] [--yes]',
   '       npm run edition -- history [<savedAtMs>] [--cloud https://…]',
 ].join('\n');
 const fail = (message: string): never => {
@@ -93,8 +94,12 @@ async function logos(file: string): Promise<void> {
 
   const { cloud, headers } = cloudAccess();
   const yes = args.includes('--yes');
+  const factorFlag = flag('--factor');
+  const maxFactor = factorFlag === undefined ? 1 : Number(factorFlag);
+  if (!(maxFactor > 0 && maxFactor <= 1)) return fail(`--factor must be over 0 and at most 1 (got ${factorFlag})`);
   const results = await uploadLogos(files, {
     yes,
+    maxFactor,
     post: async (bytes, type, name) => {
       const res = await fetch(`${cloud}/api/media?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { ...headers, 'content-type': type }, body: bytes, signal: AbortSignal.timeout(30_000) });
       const answer = (await res.json().catch(() => null)) as { path?: string; error?: string } | null;

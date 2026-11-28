@@ -51,6 +51,10 @@ test('commonFactor: 1 when everything fits; else the largest factor that fits, t
   assert.ok(f !== null && f <= Math.sqrt(300 / 400) && f > Math.sqrt(300 / 400) - 0.005, String(f));
   assert.ok(tried.includes(f), 'the factor returned is one that was tested');
   assert.equal(commonFactor(() => false), null);
+  // --factor caps it: the cap when everything fits there, else the largest under it that fits
+  assert.equal(commonFactor(() => true, 0.6), 0.6);
+  const capped = commonFactor((factor) => factor <= 0.45, 0.6)!;
+  assert.ok(capped <= 0.45 && capped > 0.45 - 0.006, String(capped));
 });
 
 test('scaledSize: each side rounded, never under 1 px', () => {
@@ -121,6 +125,29 @@ test('uploadLogos: a set that already fits goes up byte for byte, at factor 1', 
     assert.equal(r!.factor, 1);
     assert.deepEqual([r!.width, r!.height], [80, 40]);
     assert.deepEqual(Buffer.from(posts[0]!), png);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('uploadLogos --factor: every sticker at the cap when they all fit there, one factor for all', { skip: process.platform !== 'darwin' && 'sips is macOS only' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-edition-stickers-'));
+  try {
+    const sizes: Record<string, [number, number]> = { round: [200, 200], wide: [300, 75] };
+    const files = new Map<string, string>();
+    for (const [id, [w, h]] of Object.entries(sizes)) {
+      const file = path.join(dir, `${id}.png`);
+      fs.writeFileSync(file, noisePng(w, h, w + h));
+      files.set(id, file);
+    }
+    const lines: string[] = [];
+    const out = await uploadLogos(files, { yes: false, post: async () => '', maxFactor: 0.6, log: (l) => lines.push(l) });
+    for (const r of out) {
+      assert.equal(r.factor, 0.6);
+      assert.deepEqual([r.width, r.height], [Math.round(sizes[r.sponsorId]![0] * 0.6), Math.round(sizes[r.sponsorId]![1] * 0.6)]);
+    }
+    assert.ok(lines.some((l) => /common factor 0\.600 .*capped by --factor 0\.6/.test(l)), lines.join('\n'));
+    await assert.rejects(uploadLogos(files, { yes: false, post: async () => '', maxFactor: 1.5, log: () => {} }));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

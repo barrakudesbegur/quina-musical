@@ -39,14 +39,15 @@ export function scaledSize(width: number, height: number, factor: number): { wid
 }
 
 /**
- * The largest common factor in [MIN_FACTOR, 1] at which `fits` says every file fits, to within FACTOR_STEP: 1 when the
- * set already fits, else halving until it fits, then bisecting. Null when even MIN_FACTOR doesn't fit. `fits` is
- * assumed monotone (a smaller factor never makes a file bigger), and the factor returned is always one it said yes to.
+ * The largest common factor in [MIN_FACTOR, cap] at which `fits` says every file fits, to within FACTOR_STEP: `cap` (1
+ * by default) when the set already fits there, else halving until it fits, then bisecting. Null when even MIN_FACTOR
+ * doesn't fit. `fits` is assumed monotone (a smaller factor never makes a file bigger), and the factor returned is
+ * always one it said yes to.
  */
-export function commonFactor(fits: (factor: number) => boolean): number | null {
-  if (fits(1)) return 1;
-  let hi = 1;
-  let lo = 0.5;
+export function commonFactor(fits: (factor: number) => boolean, cap = 1): number | null {
+  if (fits(cap)) return cap;
+  let hi = cap;
+  let lo = cap / 2;
   while (!fits(lo)) {
     hi = lo;
     lo /= 2;
@@ -163,6 +164,9 @@ export interface UploadOptions {
   post: (bytes: Uint8Array, type: ImageType, name: string) => Promise<string>;
   /** Sends an uploaded image's JPEG XL (PUT /api/media/<key>.jxl). Without it no JPEG XL goes up. */
   putJxl?: (key: string, bytes: Uint8Array) => Promise<void>;
+  /** `--factor`: the common factor is at most this (0 < f ≤ 1, default 1), so the phones download less; still one
+   * factor for every file, the smaller of this and the largest that fits the cloud's limit. */
+  maxFactor?: number;
   log?: (line: string) => void;
 }
 
@@ -195,11 +199,14 @@ export async function uploadLogos(files: ReadonlyMap<string, string>, o: UploadO
     // The biggest files first: they decide whether a factor fits, so a no comes sooner.
     const biggestFirst = [...sources].sort((a, b) => b.bytes.length - a.bytes.length);
     const fits = (factor: number) => biggestFirst.every((s) => encodeAt(s, scaledSize(s.width, s.height, factor), dir).length <= MAX_LOGO_BYTES);
-    const factor = sources.length ? commonFactor(fits) : 1;
+    const cap = o.maxFactor ?? 1;
+    if (!(cap > 0 && cap <= 1)) throw new Error(`the factor cap must be over 0 and at most 1, not ${cap}`);
+    const factor = sources.length ? commonFactor(fits, cap) : cap;
     if (factor === null) {
       for (const s of sources) out.set(s.sponsorId, failed(s.sponsorId, s.file, `still over ${MAX_LOGO_BYTES / 1024} KB with every sticker at ${MIN_FACTOR} of its size`));
     } else {
-      if (sources.length) log(`common factor ${factor === 1 ? '1 (every sticker as it is)' : factor.toFixed(3)} for ${sources.length} sticker(s)`);
+      const why = factor === cap ? (cap === 1 ? 'every sticker fits as it is' : `capped by --factor ${cap}`) : `limited by the cloud's ${MAX_LOGO_BYTES / 1024} KB a file${cap < 1 ? ` (under the cap ${cap})` : ''}`;
+      if (sources.length) log(`common factor ${factor === 1 ? '1' : factor.toFixed(3)} for ${sources.length} sticker(s): ${why}`);
       const jxlOk = hasCjxl();
       if (!jxlOk && sources.length) log('no cjxl on this machine: the stickers go up without a JPEG XL (the cloud serves the PNG at the .jxl path)');
       for (const s of sources) {
