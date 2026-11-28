@@ -11,12 +11,12 @@
 <script lang="ts">
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import { ICONS } from '../actions.ts';
-  import { clockParts, formatClock, formatDrift } from '../../../packages/rules/time.ts';
+  import { clockParts, formatClock } from '../../../packages/rules/time.ts';
   import { getConsole, getWii } from '../context.ts';
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
-  import { HEADER_CHIPS, driftTone, headerChips, heatPercent, linksOf, roundOnScreen } from '../logic/status.ts';
+  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, roundOnScreen } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import ConnChip from './ConnChip.svelte';
   import HeatMeter from './HeatMeter.svelte';
@@ -30,8 +30,8 @@
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
   const round = $derived(roundOnScreen(snap, flow));
-  /** Before the night: no Heat, no Phase and no Drift yet (the engine's are a placeholder round's). */
-  const before = $derived(flow.scene === 'before');
+  /** The Drift chip, the menu's too (none before the night: the engine's is a placeholder round's). */
+  const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
   const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'before');
   const clock = $derived(clockParts(model.show.now));
   const chips = $derived(headerChips(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus)));
@@ -66,9 +66,9 @@
           <Icon name="moon" /><span class="visually-hidden">{S.header.gameEnd}: </span>{formatClock(snap.schedule.gameEndMs)}
         </span>
       </p>
-      {#if !before}
-        <p class="header__drift" data-tone={driftTone(snap.schedule.roundDriftSec)} title={S.header.drift}>
-          <span class="visually-hidden">{S.header.drift}: </span>{formatDrift(snap.schedule.roundDriftSec)}
+      {#if drift}
+        <p class="header__drift" data-tone={drift.tone} title={S.header.drift}>
+          <span class="visually-hidden">{S.header.drift}: </span>{drift.text}
         </p>
       {/if}
     {/if}

@@ -3,7 +3,7 @@
   round, then cards in three columns (two, then one, on narrower screens):
   - this device (label, theme), the connections, the Wii remote (its status, Connectar, and the Comandament
     dialog), a QR to open the console on another phone;
-  - the night (rounds in total, the night's expected end with its drift, start the night), the game (the
+  - the night (rounds in total, the night's expected end with the header's Drift chip, start the night), the game (the
     technical pause, which is the Pausa, auto-advance in the final phase, the phones' «LÍNIA!»/«QUINA!» announce (D289), a Phase override), the tools (a Line
     confirmed without a Check);
   - the Game's Winners, plan B resume, and the Plan B cheat sheet (the laptop's keys and the setup
@@ -23,10 +23,10 @@
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import { PHASE_NAMES, type PhaseName } from '@quina/protocol';
   import { untrack } from 'svelte';
-  import { formatClock, formatDrift } from '../../../packages/rules/time.ts';
+  import { formatClock } from '../../../packages/rules/time.ts';
   import { CONSOLE, type Theme } from '../config.ts';
   import { getConsole, getWii } from '../context.ts';
-  import { LINK_NAMES, driftTone, linksOf } from '../logic/status.ts';
+  import { LINK_NAMES, driftChip, linksOf } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import LanQr from './LanQr.svelte';
@@ -60,6 +60,8 @@
   let planBOpen = $state(false);
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
+  /** The header's Drift chip, the same one (logic/status.ts driftChip). */
+  const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
   const links = $derived(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus));
   const THEMES: readonly Theme[] = ['light', 'dark'];
   // The engine's round count (what the total counts is pending U163).
@@ -150,7 +152,7 @@
               <span class="menu-end__label">{S.menu.gameEnd}</span>
               <span class="menu-end__clock">{formatClock(snap.schedule.gameEndMs)}</span>
             </span>
-            <span class="menu-end__drift" data-tone={driftTone(snap.schedule.gameDriftSec)}>{formatDrift(snap.schedule.gameDriftSec)}</span>
+            {#if drift}<span class="menu-end__drift" data-tone={drift.tone}>{drift.text}</span>{/if}
           </p>
         {/if}
       </section>

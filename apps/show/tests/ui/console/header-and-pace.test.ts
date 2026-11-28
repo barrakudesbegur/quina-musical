@@ -7,7 +7,7 @@ import { DEFAULT_PACE_SEC, HEAT_BANDS } from '../../../../console/logic/engine-r
 import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
 import { recommendedPreset, recoveryNotice } from '../../../../console/logic/pace-panel.ts';
 import { phaseZones, zoneColumns, zoneMarks } from '../../../../console/logic/phase-zones.ts';
-import { driftTone, headerChips, linksOf } from '../../../../console/logic/status.ts';
+import { driftChip, driftTone, headerChips, linksOf } from '../../../../console/logic/status.ts';
 import { S } from '../../../../console/strings.ts';
 
 test('the Phase zones come from the engine’s Heat bands: each Phase starts where its band does', () => {
@@ -67,6 +67,15 @@ test('the Drift chip’s tone agrees with its words', () => {
   assert.equal(driftTone(10), 'onTime', "under 30 s reads as «a l'hora»");
   assert.equal(driftTone(null), 'onTime');
   assert.equal(driftTone(Number.NaN), 'onTime');
+});
+
+test('one Drift for the header and the menu: the engine’s measured one, none before the night', () => {
+  // The verify of 29 Nov: the header said «−13 min» while the menu, reading the never-measured gameDriftSec (null),
+  // said «a l'hora». Both read driftChip now.
+  const schedule = { roundEndMs: 0, gameEndMs: 0, roundDriftSec: -780, gameDriftSec: null };
+  assert.deepEqual(driftChip(schedule, 'play'), { text: '−13 min', tone: 'early' });
+  assert.deepEqual(driftChip({ ...schedule, roundDriftSec: 300 }, 'after'), { text: '+5 min', tone: 'late' });
+  assert.equal(driftChip(schedule, 'before'), null, 'no round to be late in');
 });
 
 type HoldState = Pick<ShowState, 'status' | 'hold'>;

@@ -1,6 +1,6 @@
 // What the always-visible header shows: the connections, the console-wide alert, the round on screen, the
 // Heat and the Drift. Pure: everything comes in as arguments.
-import type { RoundKind, ShowState, ShowStatus } from '@quina/protocol';
+import type { RoundKind, ScheduleInfo, ShowScene, ShowState, ShowStatus } from '@quina/protocol';
 import { formatDrift } from '../../../packages/rules/time.ts';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
 import type { WiiStatus } from '../wii/controller.svelte.ts';
@@ -54,6 +54,24 @@ export type DriftTone = 'onTime' | 'late' | 'early';
 export function driftTone(sec: number | null | undefined): DriftTone {
   if (sec === null || sec === undefined || !Number.isFinite(sec) || formatDrift(sec) === formatDrift(0)) return 'onTime';
   return sec > 0 ? 'late' : 'early';
+}
+
+/** The Drift chip: its words and tone. */
+export interface DriftChip {
+  text: string;
+  tone: DriftTone;
+}
+
+/**
+ * The one Drift the console shows, in the header and in the menu's «Final previst de la nit», so the two always agree.
+ * It is the engine's `roundDriftSec`, the only Drift it measures (against the round's target end, which it fixes at
+ * the round's start; the night's expected end carries it on): its `gameDriftSec` has no target to measure against and
+ * is always null, which read as «a l'hora» in the menu while the header said «−13 min». None before the night: there
+ * is no round to be late in.
+ */
+export function driftChip(schedule: Pick<ScheduleInfo, 'roundDriftSec'>, scene: ShowScene): DriftChip | null {
+  if (scene === 'before') return null;
+  return { text: formatDrift(schedule.roundDriftSec), tone: driftTone(schedule.roundDriftSec) };
 }
 
 /** The one alert the console shows above everything, most serious first. */
