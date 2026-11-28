@@ -320,6 +320,13 @@ export interface GameRecord {
   intro: { round: number; kind: RoundKind; cardType?: string; side?: number } | null;
   /** The round in progress's Claims, oldest first. */
   claims: RecordedClaim[];
+  /**
+   * In `check`, the Claims of the Check under way, oldest first: the one that began it and those made during it (a card
+   * that passed earlier in it still counts for its Celebration). Known from the journal's order, never from times: a
+   * Claim is journaled just before the scene it opens, a few ms earlier on a busy laptop. Empty in any other scene.
+   * Optional in the type only: a record kept from before it lacks it, and reads as none.
+   */
+  checkClaimIds?: string[];
   /** Claims made in the whole Game: claim ids go on from it. */
   claimCount: number;
   /** The whole Game's Winners (`name` and `notes` are PRIVATE). */
@@ -342,7 +349,7 @@ export class JournalError extends Error {
 export function emptyRecord(gameId: string): GameRecord {
   return {
     gameId, seq: 0, cardsInPlay: '', settings: null, round: null,
-    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
+    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], checkClaimIds: [], claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
   };
 }
 
@@ -382,6 +389,7 @@ export function extendJournal(record: GameRecord, entries: readonly JournalEntry
   const next = structuredClone(record);
   next.prizesRevealed ??= []; // a record kept from before prize reveals
   next.playedBefore ??= []; // a record kept from before first plays (D174)
+  next.checkClaimIds ??= []; // a record kept from before the Check's Claims were kept
   for (const entry of entries) {
     if (entry.gameId !== next.gameId) throw new JournalError(`entry ${entry.seq} belongs to game ${entry.gameId}, not ${next.gameId}`);
     if (entry.seq !== next.seq + 1) throw new JournalError(`entry ${entry.seq} follows ${next.seq}: missing or repeated entries`);
@@ -416,6 +424,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       };
       record.intro = null; // the introduced round has started
       record.claims = [];
+      record.checkClaimIds = [];
       return;
     case 'round.resumed':
       record.playedBefore = foldPlayed(record.playedBefore ?? [], record.round, entry.round);
@@ -439,6 +448,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       };
       record.intro = null;
       record.claims = [];
+      record.checkClaimIds = [];
       record.scene = 'play';
       record.sceneSinceMs = entry.atMs;
       return;
@@ -481,6 +491,8 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     case 'scene.changed':
       record.scene = entry.scene;
       record.sceneSinceMs = entry.atMs;
+      // Leaving the Check ends its batch; entering it keeps the Claim journaled just before, which began it.
+      if (entry.scene !== 'check') record.checkClaimIds = [];
       // Entering `roundStart` introduces a round; its `round.started` (the Shuffle), or leaving, ends the intro.
       record.intro = entry.scene === 'roundStart'
         ? { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), side: entry.side ?? DEFAULT_SIDE }
@@ -493,6 +505,8 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       }
       record.claims.push({ claimId: entry.claimId, round: entry.round, cardId: entry.cardId, kind: entry.winKind, position: entry.position, atMs: entry.atMs, verdict: null });
       record.claimCount += 1;
+      // A Claim outside a Check begins one (its `scene.changed` comes next); one during a Check joins it.
+      record.checkClaimIds = record.scene === 'check' ? [...(record.checkClaimIds ?? []), entry.claimId] : [entry.claimId];
       return;
     }
     case 'claim.decided': {

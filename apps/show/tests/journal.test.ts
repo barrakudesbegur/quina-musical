@@ -149,7 +149,7 @@ test('a journal without its round, or out of order, or for another Game is refus
   assert.deepEqual(replayJournal([]), emptyRecord(''));
   assert.deepEqual(emptyRecord('g'), {
     gameId: 'g', seq: 0, cardsInPlay: '', settings: null, round: null,
-    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
+    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], checkClaimIds: [], claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
   });
 });
 
@@ -327,6 +327,48 @@ test('1.6: a page reloaded mid-Check comes back at its reveals: the marks, no so
   assert.ok(third.some((e) => e.type === 'checkReveal'));
   assert.equal(r.show.check?.info.revealed.length, 3);
   assert.deepEqual(replayJournal([...journalOf(h.log), ...journalOf(r.log)]), r.show.record());
+});
+
+/**
+ * A wall clock that moves on between readings, as the laptop's does while a Claim's card is checked against the cards
+ * in play (the night-start verify: the Claim at …048, its Check's scene at …051): never behind the test's clock, one ms
+ * on at each reading within a tick.
+ */
+function movingWallClock(epochMs = 1_700_000_000_000) {
+  const ref: { clock: { t: number } | null } = { clock: null };
+  let last = -Infinity;
+  const nowMs = () => (last = Math.max(last + 1, epochMs + (ref.clock?.t ?? 10) * 1000));
+  return { ref, nowMs };
+}
+
+test('a valid Line checked across a reload still celebrates, though the Claim and its Check began on different ms', () => {
+  const wall = movingWallClock();
+  const h = setup({ seed: 6, cards: allCards, cardsInPlay: '1-150', fixedQueue: QUEUE, settings: { autoAdvance: false }, env: { nowMs: wall.nowMs } });
+  wall.ref.clock = h.clock;
+  h.send('unlock');
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  for (const step of [0, 1]) h.send('checkNext', { claimId: 'cl-1', step });
+  const entries = journalOf(h.log);
+  const opened = entries.find((e) => e.kind === 'claim.opened')!;
+  const check = entries.find((e) => e.kind === 'scene.changed' && e.scene === 'check')!;
+  assert.ok(opened.atMs < check.atMs && opened.seq < check.seq, 'the Claim first, then its Check, a few ms apart');
+  const record = replayJournal(entries);
+  assert.deepEqual(record, h.show.record(), 'the journal replays to the show');
+
+  // The page is reloaded at 2 of the card's reveals.
+  const r = setup({ seed: 99, cards: allCards, restore: record, startSec: 0.5, epochMs: 1_700_000_000_000 + 60_000 });
+  assert.deepEqual(r.show.record(), record, 'nothing changes by resuming');
+  assert.deepEqual(r.show.batch?.claimIds, ['cl-1'], 'the Check under way is still the Claim that began it');
+  r.send('unlock');
+  r.pressCue('cl-1');
+  assert.equal(r.show.scene, 'celebration', 'the Line is celebrated, not a failed Check');
+  assert.deepEqual(r.show.celebration?.cardIds, [card.id]);
+  assert.notEqual(r.show.hold?.reason, 'checkFailed');
+  const after = journalOf(r.log);
+  assert.deepEqual(after.filter((e) => e.kind === 'claim.decided').map((e) => e.kind === 'claim.decided' && e.verdict), ['valid']);
+  assert.ok(after.some((e) => e.kind === 'line.confirmed'), 'the Line confirmed: the round climbs to the Bingo');
+  assert.deepEqual(replayJournal([...entries, ...after]), r.show.record());
 });
 
 test('1.6: a page reloaded in play lands nothing until a presenter presses', () => {

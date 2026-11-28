@@ -1583,8 +1583,9 @@ export class Show {
       const marks = result.steps.slice(0, this.journaledReveals.get(c.claimId) ?? 0);
       if (marks.length) this.reviewMarks.set(c.claimId, { revealed: marks.map((m) => ({ songId: m.songId, landed: m.landed, atMs: record.sceneSinceMs, durationMs: 0 })), autoOff: false });
     }
-    // The Check under way: the Claims made since it began (an earlier card's pass still counts for its Celebration).
-    if (this.scene === 'check') this.batch = { claimIds: this.claims.filter((c) => c.atMs >= this.sceneSinceMs).map((c) => c.claimId), celebration: null };
+    // The Check under way: the Claim that began it and those made since (an earlier card's pass still counts for its
+    // Celebration), as the journal's order has them: the Claim's time is read just before its Check's (GameRecord).
+    if (this.scene === 'check') this.batch = { claimIds: [...(record.checkClaimIds ?? [])], celebration: null };
     if (this.scene === 'celebration') {
       const kind = roundWin(this.claims.filter((c) => c.status === 'valid').map((c) => c.kind));
       this.celebration = this.celebrationOf(kind, this.sceneSinceMs, kind === 'line' ? 'winningSong' : 'victory');
@@ -1610,6 +1611,7 @@ export class Show {
         ...(c.status === 'reviewing' ? { reviewing: true as const } : {}),
         ...(this.journaledReveals.get(c.claimId) ? { revealed: this.journaledReveals.get(c.claimId) } : {}),
       })),
+      checkClaimIds: this.scene === 'check' ? [...(this.batch?.claimIds ?? [])] : [],
       claimCount: this.claimCount,
       winners: this.winners.map((w) => ({ ...w })),
       prizesRevealed: this.prizesRevealed.map((r) => ({ ...r })),
