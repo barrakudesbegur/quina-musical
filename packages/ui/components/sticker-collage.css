@@ -1,7 +1,8 @@
 /*
- * G4 · StickerCollage (D285, D287): a Celebration's sponsors as die-cut stickers (logo-sticker.ts, die-cut.ts), packed
- * round the title by sticker-collage.ts. Each sticker is placed by the module (left, top, size and tilt inline); here
- * only its look and its entry. The look is the ninos': the white die-cut, no keyline, the hard drop shadow, tilted.
+ * G4 · StickerCollage (D285, D287, D312): a Celebration's sponsors as their prepared sticker files (D328: shown as they
+ * are, white die-cut included, at one zoom), packed round the title by sticker-collage.ts. Each sticker is placed by the
+ * module (left, top, size and tilt inline); here only its look and its entry. The look is the ninos': the white
+ * die-cut, no keyline, the hard drop shadow, tilted. StickerCollage.svelte and sticker-collage-dom.ts share it.
  * The entry (ANIMATIONS.md › celebrate ⑤, the row to add with this): from `--collage-start`, one at a time in the
  * module's entry order (the headline, then outward from it), `--collage-gap` apart: each slaps on from 1.3× while
  * turning 8° onto its tilt, `--collage-slap` on --ease-bounce (it dips to about 0.97 and settles), its opacity 0 → 1
@@ -43,6 +44,11 @@
 
 img.sticker-collage__sticker {
   object-fit: fill;
+}
+
+/* The sticker's <picture> (its JPEG XL first): no box of its own, the image inside is placed. */
+.sticker-collage__picture {
+  display: contents;
 }
 
 /* A sponsor with no logo yet: its name on a white die-cut of its own, up to three lines. */

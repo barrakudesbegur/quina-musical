@@ -1,16 +1,17 @@
 // G4 · the sticker collage (D285, D287): a Celebration's sponsor stickers slapped together on the screen, packed by
-// their die-cut shapes into the free space round the title (the user, 28 Nov: "places them together dynamically based
-// on their sizes and space available (including around the QUINA! in the projector, not just under it), and within
-// some rotation and size thresholds"). The projector (apps/stage) and the phones (apps/player) both lay out with it.
+// their shapes into the free space round the title (the user, 28 Nov: "places them together dynamically based on
+// their sizes and space available (including around the QUINA! in the projector, not just under it), and within some
+// rotation and size thresholds"). The projector (apps/stage) lays out with it; the gallery shows the phone's look.
 //
-// How: every sticker gets the same area (a wide wordmark as much as a round badge, so neither reads smaller), the
-// first in plan order (the headline prize's sponsor) a little more, each a seeded touch bigger or smaller and a seeded
-// tilt, alternating sides, that a wide logo keeps small. For one size unit the stickers go in one at a time, the
-// headline first, each where it sits closest to the focus (under the title) without touching an obstacle or another
-// sticker beyond the rims, keeping the group's weight centred; a coarse grid of spots, then a fine one round the best.
-// The unit is the largest that places them all, between the floor (readable from the back of the room) and the
-// ceiling, found by bisection. When even the floor can't place them all, the first that fit make a page and the rest
-// wait for the next (as `sponsor-pages`), or, on a phone, the region grows downward and the screen scrolls.
+// How: each sticker is the prepared file (tools/logos, D328) at its natural size × one zoom for the whole collage, so
+// their sizes stay exactly in proportion (D336: no bigger headline sponsor, no random size variety); the prepared
+// files already have the sizes that look even. Each gets a seeded tilt, alternating sides, that a wide one keeps small.
+// For one zoom the stickers go in one at a time, the headline (first in plan order) first, each where it sits closest
+// to the focus (under the title) without touching an obstacle or another sticker beyond the rims, keeping the group's
+// weight centred; a coarse grid of spots, then a fine one round the best. The zoom is the largest that places them
+// all, between the floor (the set's average sticker readable from the back of the room) and the ceiling, found by
+// bisection. When even the floor can't place them all, the first that fit make a page and the rest wait for the next
+// (as `sponsor-pages`), or, on a phone, the region grows downward and the screen scrolls.
 //
 // Pure and deterministic: no DOM, no clock, no Math.random. The same seed (the Celebration's key) draws the same
 // collage on every reload, and on every engine (its own sine, so V8 and Safari agree to the bit).
@@ -30,9 +31,14 @@ export interface Box {
 export interface CollageSticker {
   /** Carried to its placement (the sponsor's id). */
   id: string;
-  /** The sticker image's width ÷ height. */
-  aspect: number;
-  /** Its die-cut's convex hull in the image's box, normalised to 0–1 (die-cut.ts `hull`); none: the whole box. */
+  /** The sticker file's natural size, px (its image's naturalWidth × naturalHeight). None: a sticker drawn on the
+   * screen (a sponsor without a logo, its name), which gets the set's average area at its `aspect`. */
+  width?: number;
+  height?: number;
+  /** Width ÷ height, for a sticker without a natural size (default: the floor box's). */
+  aspect?: number;
+  /** Its outline's convex hull in the image's box, normalised to 0–1 (die-cut.ts `alphaHull` of the file's alpha);
+   * none: the whole box. */
   hull?: readonly Point[] | null;
 }
 
@@ -54,10 +60,6 @@ export interface CollageLook {
   gap: number;
   /** From the obstacles and the region's edges, px. */
   clearance: number;
-  /** The first sticker's (the headline prize's sponsor) area, × this. */
-  favour: number;
-  /** Each sticker's size, ± this share (seeded), so the collage looks slapped on by hand. */
-  variety: number;
 }
 
 export interface CollageOptions extends CollageLook {
@@ -73,6 +75,9 @@ export interface CollageOptions extends CollageLook {
   grow?: number;
   /** The largest size unit allowed (a later page keeps the first page's). */
   maxUnit?: number;
+  /** The natural area (px²) the unit is measured on: by default the set's geometric mean (a later page keeps the
+   * whole set's, so one zoom holds across the pages). */
+  reference?: number;
 }
 
 export interface StickerPlacement {
@@ -96,21 +101,24 @@ export interface Collage {
   placed: StickerPlacement[];
   /** Input indices that didn't fit even at the floor: the next page's. */
   overflow: number[];
-  /** The size unit it settled on: the height of a sticker shaped like the floor box (px). */
+  /** The size unit it settled on: the height of a sticker of the reference area shaped like the floor box (px). */
   unit: number;
+  /** The one zoom every sticker is drawn at: its natural size × this. */
+  zoom: number;
   /** The region's height it used (more than asked when it grew). */
   height: number;
 }
 
 /**
  * The two screens' looks (28 Nov). Projector: the floor is the SponsorStrip's 240 × 150 tile, agreed readable from the
- * back of the room (the board's rule); the ceiling twice the floor (a single sponsor at 480 × 300, the size the board's
- * one-sponsor tile had), no side over 560 px (under 40 % of the screen). Phone: the floor 112 × 70, the design system's
- * 68–70 px phone logo tile (components-v2.md › G4), which at reading distance is about twice the visual angle of the
- * projector's floor from the back row, and three still fit across a 390 px phone; the ceiling 288 × 180, no side over
- * 300 px (the panel is 342). Tilts 3–9°, the ninos' own range; a wordmark's ends rise at most a
- * quarter of its height. The rims may overlap a little (6 px, 3 px on a phone; a rim is 5 % of a logo, over 10 px at
- * the floor), so they read as stickers slapped on one surface, every logo whole.
+ * back of the room (the board's rule): the set's average sticker, shaped like it, is at least that big; the ceiling
+ * twice the floor (a single sponsor at 480 × 300, the size the board's one-sponsor tile had), no side over 560 px (under
+ * 40 % of the screen). Phone: the floor 112 × 70, the design system's 68–70 px phone logo tile (components-v2.md › G4),
+ * which at reading distance is about twice the visual angle of the projector's floor from the back row, and three still
+ * fit across a 390 px phone; the ceiling 288 × 180, no side over 300 px (the panel is 342). Tilts 3–9°, the ninos' own
+ * range; a wordmark's ends rise at most a quarter of its height. The rims may overlap a little (6 px, 3 px on a phone;
+ * the prepared rim is 20 px, about 4 % of a sticker), so they read as stickers slapped on one surface, every logo whole.
+ * No headline favour and no size variety (D336): one zoom for all.
  */
 export const COLLAGE_LOOKS = Object.freeze({
   projector: Object.freeze<CollageLook>({
@@ -119,8 +127,6 @@ export const COLLAGE_LOOKS = Object.freeze({
     tilt: { min: 3, max: 9, rise: 0.25 },
     gap: -6,
     clearance: 14,
-    favour: 1.3,
-    variety: 0.07,
   }),
   phone: Object.freeze<CollageLook>({
     floor: { width: 112, height: 70 },
@@ -128,8 +134,6 @@ export const COLLAGE_LOOKS = Object.freeze({
     tilt: { min: 3, max: 9, rise: 0.25 },
     gap: -3,
     clearance: 6,
-    favour: 1.3,
-    variety: 0.07,
   }),
 });
 
@@ -145,11 +149,16 @@ const BOX_HULL: readonly Point[] = [
 export function stickerCollage(stickers: readonly CollageSticker[], options: CollageOptions): Collage {
   const plan = stickerPlan(stickers, options);
   const region = options.region;
-  if (!stickers.length) return { placed: [], overflow: [], unit: 0, height: region.height };
-  const lo = options.floor.height;
-  const hi = Math.max(lo, Math.min(options.ceiling.unit, options.maxUnit ?? Infinity));
+  if (!stickers.length) return { placed: [], overflow: [], unit: 0, zoom: 0, height: region.height };
+  // The unit is the height of a reference-area sticker shaped like the floor box: one zoom is unit ÷ that height at 1×.
+  const unitAtOne = Math.sqrt(plan.reference / (options.floor.width / options.floor.height));
+  const zoomOf = (unit: number) => unit / unitAtOne;
+  // No sticker's side over the ceiling's: the zoom stops where the longest side reaches it (then the floor gives way).
+  const longestSide = Math.max(...plan.map((p) => Math.max(p.width, p.height)));
+  const hi = Math.min(options.ceiling.unit, options.maxUnit ?? Infinity, (options.ceiling.side / longestSide) * unitAtOne);
+  const lo = Math.min(options.floor.height, hi);
   const all = plan.map((_, i) => i);
-  const attempt = (unit: number, ids: readonly number[], box: Box) => place(plan, ids, unit, box, options);
+  const attempt = (unit: number, ids: readonly number[], box: Box) => place(plan, ids, zoomOf(unit), box, options);
   // Above the floor a unit must also compose well: the headline on the focus (its outline within reach of it, its
   // centre over it), so one big sticker sits under the title instead of being pushed aside by its own size; and from
   // three stickers the group's weight over the focus, so no side stays empty. At the floor anywhere will do.
@@ -183,7 +192,7 @@ export function stickerCollage(stickers: readonly CollageSticker[], options: Col
   }
   if (atFloor) {
     const { unit, placed } = largest(lo, hi, atFloor, (u) => centred(u, all, box));
-    return { placed: finish(placed, box), overflow: [], unit, height: box.height };
+    return { placed: finish(placed, box), overflow: [], unit, zoom: zoomOf(unit), height: box.height };
   }
 
   // A page: the longest run of the plan's order that fits at the floor (the headline first, always).
@@ -200,10 +209,10 @@ export function stickerCollage(stickers: readonly CollageSticker[], options: Col
       left = mid + 1;
     } else right = mid - 1;
   }
-  if (!k) return { placed: [], overflow: all, unit: lo, height: box.height };
+  if (!k) return { placed: [], overflow: all, unit: lo, zoom: zoomOf(lo), height: box.height };
   const ids = all.slice(0, k);
   const { unit, placed } = largest(lo, hi, best, (u) => centred(u, ids, box));
-  return { placed: finish(placed, box), overflow: all.slice(k), unit, height: box.height };
+  return { placed: finish(placed, box), overflow: all.slice(k), unit, zoom: zoomOf(unit), height: box.height };
 }
 
 /** Every page, each the next run of the plan's order, the later ones never bigger than the first. */
@@ -211,10 +220,12 @@ export function stickerCollagePages(stickers: readonly CollageSticker[], options
   const pages: Collage[] = [];
   let rest = stickers.map((s, i) => ({ s, i }));
   let maxUnit = options.maxUnit;
+  // The whole set's reference, so every page is drawn at the same scale per unit (the later ones never bigger).
+  const reference = options.reference ?? referenceArea(stickers);
   while (rest.length) {
     const page = stickerCollage(
       rest.map((r) => r.s),
-      { ...options, maxUnit, seed: pages.length ? `${options.seed}#${pages.length + 1}` : options.seed },
+      { ...options, maxUnit, reference, seed: pages.length ? `${options.seed}#${pages.length + 1}` : options.seed },
     );
     if (!page.placed.length) break;
     pages.push({ ...page, placed: page.placed.map((p) => ({ ...p, index: rest[p.index].i })), overflow: page.overflow.map((i) => rest[i].i) });
@@ -249,47 +260,46 @@ export function hullObstacle(hull: readonly Point[], box: Box, rotation = 0): Co
 interface Planned {
   id: string;
   aspect: number;
+  /** Its natural size, px: the file's, or for a sticker without one the set's average area at its aspect. */
+  width: number;
+  height: number;
   hull: readonly Point[];
-  /** Area weight: the favour and the variety. */
-  weight: number;
   /** Its seeded tilt, degrees. */
   tilt: number;
 }
 
-/** Each sticker's area weight and tilt, from the seed. */
-function stickerPlan(stickers: readonly CollageSticker[], o: CollageOptions): Planned[] {
+const sized = (s: CollageSticker) => !!s.width && !!s.height && s.width > 0 && s.height > 0 && Number.isFinite(s.width) && Number.isFinite(s.height);
+
+/** The set's geometric mean natural area (px²): what one size unit is measured on. 1 when no sticker has a size. */
+export function referenceArea(stickers: readonly CollageSticker[]): number {
+  const areas = stickers.filter(sized).map((s) => s.width! * s.height!);
+  return areas.length ? Math.exp(areas.reduce((sum, a) => sum + Math.log(a), 0) / areas.length) : 1;
+}
+
+/** Each sticker's natural size and tilt, from the seed; the plan carries the reference area. */
+function stickerPlan(stickers: readonly CollageSticker[], o: CollageOptions): Planned[] & { reference: number } {
   const random = mulberry32(hashString(o.seed));
   const side = random() < 0.5 ? -1 : 1;
-  return stickers.map((s, i) => {
-    const aspect = Number.isFinite(s.aspect) && s.aspect > 0 ? s.aspect : 1;
-    const size = 1 + o.variety * (2 * random() - 1);
+  const reference = o.reference ?? referenceArea(stickers);
+  const floorAspect = o.floor.width / o.floor.height;
+  const plan = stickers.map((s, i) => {
+    const given = sized(s);
+    const aspect = given ? s.width! / s.height! : Number.isFinite(s.aspect) && s.aspect! > 0 ? s.aspect! : floorAspect;
+    const width = given ? s.width! : Math.sqrt(reference * aspect);
+    const height = given ? s.height! : width / aspect;
     // A tilt that lifts a wide sticker's end by at most `rise` of its height: sin θ ≤ 2·rise / aspect.
     const most = Math.min(o.tilt.max, asinDeg(Math.min(1, (2 * o.tilt.rise) / aspect)));
     const least = Math.min(o.tilt.min, most / 2);
     const tilt = (i % 2 ? -side : side) * (least + (most - least) * random());
-    return { id: s.id, aspect, hull: s.hull?.length ? s.hull : BOX_HULL, weight: (i === 0 ? o.favour : 1) * size * size, tilt };
+    return { id: s.id, aspect, width, height, hull: s.hull?.length ? s.hull : BOX_HULL, tilt };
   });
+  return Object.assign(plan, { reference });
 }
 
-/** A sticker's box at a size unit: the floor box's area × unit², times its weight, shaped by its aspect; no side over
- * the ceiling's, and never under its contain-fit in the floor box (the floor wins: readable first). */
-function sizeAt(p: Planned, unit: number, o: CollageLook): { width: number; height: number } {
-  const floorAspect = o.floor.width / o.floor.height;
-  const area = floorAspect * unit * unit * p.weight;
-  let width = Math.sqrt(area * p.aspect);
-  let height = width / p.aspect;
-  const side = Math.max(width, height);
-  if (side > o.ceiling.side) {
-    width *= o.ceiling.side / side;
-    height *= o.ceiling.side / side;
-  }
-  const least = contain(p.aspect, o.floor);
-  if (width < least.width) ({ width, height } = least);
-  return { width, height };
+/** A sticker's box at one zoom: its natural size × the zoom, the same factor for every sticker (D328, D336). */
+function sizeAt(p: Planned, zoom: number): { width: number; height: number } {
+  return { width: p.width * zoom, height: p.height * zoom };
 }
-
-const contain = (aspect: number, box: { width: number; height: number }) =>
-  aspect >= box.width / box.height ? { width: box.width, height: box.width / aspect } : { width: box.height * aspect, height: box.height };
 
 /** Bisect the size unit between a unit that places them (`lo`, placed as `got`) and `hi`. */
 function largest(lo: number, hi: number, got: StickerPlacement[], at: (unit: number) => StickerPlacement[] | null): { unit: number; placed: StickerPlacement[] } {
@@ -415,14 +425,14 @@ function clear(t: Test, cx: number, cy: number, box: Mover['box']): boolean {
   return false;
 }
 
-/** One attempt: place `ids` (the plan's indices) at a size unit, or null when one of them finds no spot. */
-function place(plan: readonly Planned[], ids: readonly number[], unit: number, region: Box, o: CollageOptions): StickerPlacement[] | null {
+/** One attempt: place `ids` (the plan's indices) at one zoom, or null when one of them finds no spot. */
+function place(plan: readonly Planned[], ids: readonly number[], zoom: number, region: Box, o: CollageOptions): StickerPlacement[] | null {
   const focus = o.focus ?? { x: region.x + region.width / 2, y: region.y + region.height / 2 };
   const obstacles = (o.obstacles ?? []).filter((ob) => ob.points.length >= 3).map((ob) => shapeOf(ob.points));
   const fixed: { shape: Shape; gap: number }[] = obstacles.map((shape) => ({ shape, gap: o.clearance }));
   const placed: StickerPlacement[] = [];
   // The headline first, then the longest (hardest to fit) first; ties in plan order.
-  const sizes = new Map(ids.map((i) => [i, sizeAt(plan[i], unit, o)]));
+  const sizes = new Map(ids.map((i) => [i, sizeAt(plan[i], zoom)]));
   const order = [...ids].sort((a, b) => (a === 0 ? -1 : b === 0 ? 1 : 0) || longest(sizes.get(b)!) - longest(sizes.get(a)!) || a - b);
   let weightX = 0;
   let weight = 0;

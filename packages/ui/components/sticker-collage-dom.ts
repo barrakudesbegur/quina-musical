@@ -1,0 +1,119 @@
+// G4 · StickerCollage for the plain-TypeScript projector (D287, D312): the same markup and look as StickerCollage.svelte
+// (sticker-collage.css), built as DOM. Each sponsor's `logo` is its prepared sticker file, drawn as it is at its natural
+// size × the collage's one zoom (D328, D336), packed by sticker-collage.ts round what the scene holds; a sponsor with no
+// logo gets its name on a white sticker of the set's average size. More sponsors than fit at the floor make pages,
+// every page at the first page's zoom or less; the scene turns them (`turn`).
+import { logoStickers, type LogoSticker } from './logo-sticker.ts';
+import { COLLAGE_LOOKS, stickerCollagePages, type Box, type Collage, type CollageObstacle, type CollageSticker, type Point } from './sticker-collage.ts';
+import type { SponsorLogo } from './sponsor-types.ts';
+import './sticker-collage.css';
+
+/** Where a collage goes, measured by the scene once it is laid out (its box's px). */
+export interface CollagePlace {
+  region: Box;
+  obstacles: readonly CollageObstacle[];
+  focus?: Point;
+}
+
+/** A name sticker's shape: the projector's tile, 240 × 150. */
+const NAME_ASPECT = 1.6;
+
+export class StickerCollageDom {
+  readonly root: HTMLElement;
+  private readonly look: keyof typeof COLLAGE_LOOKS;
+  private sponsors: readonly SponsorLogo[] = [];
+  private stickers: (LogoSticker | null)[] = [];
+  private pages: Collage[] = [];
+  private page = 0;
+  /** Each show() call's number: a slow sticker load for an earlier one never draws. */
+  private run = 0;
+
+  constructor(look: keyof typeof COLLAGE_LOOKS, label: string, extraClass = '') {
+    this.look = look;
+    this.root = document.createElement('div');
+    this.root.className = `sticker-collage ${extraClass}`.trim();
+    this.root.setAttribute('role', 'group');
+    this.root.setAttribute('aria-label', label);
+  }
+
+  /** How many pages the last collage has (0 before it is drawn). */
+  get pageCount(): number {
+    return this.pages.length;
+  }
+
+  /**
+   * Read the stickers, pack them and draw the first page. `place` is asked once they are read, so it measures the scene
+   * as it is then; null (the scene isn't laid out) draws nothing. The same `seed` draws the same collage.
+   */
+  async show(sponsors: readonly SponsorLogo[], seed: string, place: () => CollagePlace | null): Promise<void> {
+    const run = ++this.run;
+    this.clear();
+    if (!sponsors.length) return;
+    const stickers = await logoStickers(sponsors.map((s) => s.logo));
+    const where = run === this.run ? place() : null;
+    if (!where) return;
+    this.sponsors = sponsors;
+    this.stickers = stickers;
+    const items: CollageSticker[] = sponsors.map((_, i) => {
+      const s = stickers[i];
+      return s ? { id: String(i), width: s.width, height: s.height, hull: s.hull } : { id: String(i), aspect: NAME_ASPECT };
+    });
+    this.pages = stickerCollagePages(items, { ...COLLAGE_LOOKS[this.look], region: where.region, obstacles: where.obstacles, focus: where.focus, seed });
+    this.page = 0;
+    this.draw();
+  }
+
+  /** The next page, from the first again after the last (a collage of one page stays). */
+  turn(): void {
+    if (this.pages.length < 2) return;
+    this.page = (this.page + 1) % this.pages.length;
+    this.draw();
+  }
+
+  clear(): void {
+    this.pages = [];
+    this.root.replaceChildren();
+  }
+
+  private draw(): void {
+    const page = this.pages[this.page];
+    if (!page) return;
+    const gap = page.placed.length > 1 ? Math.min(this.look === 'projector' ? 110 : 80, (this.look === 'projector' ? 1000 : 700) / (page.placed.length - 1)) : null;
+    if (gap !== null) this.root.style.setProperty('--collage-gap', `${gap}ms`);
+    this.root.replaceChildren(
+      ...page.placed.map((p) => {
+        const sponsor = this.sponsors[p.index];
+        const sticker = this.stickers[p.index];
+        const style = `left:${p.x - p.width / 2}px;top:${p.y - p.height / 2}px;width:${p.width}px;height:${p.height}px;--h:${p.height}px;--tilt:${p.rotation}deg;--turn:${p.rotation < 0 ? -8 : 8}deg;--order:${p.order};z-index:${p.order + 1}`;
+        if (sticker) {
+          const picture = document.createElement('picture');
+          picture.className = 'sticker-collage__picture';
+          if (sticker.jxl) {
+            const source = document.createElement('source');
+            source.type = 'image/jxl';
+            source.srcset = sticker.jxl;
+            picture.append(source);
+          }
+          const img = document.createElement('img');
+          img.className = 'sticker-collage__sticker';
+          img.src = sticker.src;
+          img.alt = sponsor.name;
+          img.draggable = false;
+          img.setAttribute('style', style);
+          picture.append(img);
+          return picture;
+        }
+        const name = document.createElement('span');
+        name.className = 'sticker-collage__sticker sticker-collage__name';
+        name.setAttribute('role', 'img');
+        name.setAttribute('aria-label', sponsor.name);
+        name.setAttribute('style', style);
+        const text = document.createElement('span');
+        text.setAttribute('aria-hidden', 'true');
+        text.textContent = sponsor.name;
+        name.append(text);
+        return name;
+      }),
+    );
+  }
+}

@@ -1,5 +1,6 @@
 // The sticker collage (packages/ui/components/sticker-collage.ts; D285, D287): a Celebration's sponsor stickers packed
-// round the title within the size and tilt thresholds, the same for the same seed, never on an obstacle.
+// round the title within the size and tilt thresholds, the same for the same seed, never on an obstacle, every sticker
+// at its natural size × one zoom (D328, D336: no headline favour, no size variety).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -55,7 +56,7 @@ const PHONE: CollageOptions = {
 };
 
 /** Logos' shapes as they come: badges, wordmarks, boxes, a tall one; die-cut hulls for some. */
-const SHAPES: CollageSticker[] = [
+const ASPECTS: (Omit<CollageSticker, 'width' | 'height'> & { aspect: number })[] = [
   { id: 'sa-pizza', aspect: 1.05 },
   { id: 'els-perduts', aspect: 1, hull: octagon() },
   { id: 'blauet', aspect: 4.2 },
@@ -72,6 +73,12 @@ const SHAPES: CollageSticker[] = [
   { id: 'can-kai', aspect: 2.4 },
   { id: 'nepoca', aspect: 0.9 },
 ];
+
+/** As prepared stickers: a natural size from the logo-soup sizing (about equal areas, ±15 % from their density). */
+const SHAPES: CollageSticker[] = ASPECTS.map(({ aspect, ...s }, i) => {
+  const width = Math.sqrt(aspect) * 455 * (0.85 + 0.075 * (i % 5));
+  return { ...s, width, height: width / aspect };
+});
 
 function octagon(): Point[] {
   return Array.from({ length: 8 }, (_, i) => ({ x: 0.5 + 0.5 * cosDeg(i * 45 - 180 + 22.5) / cosDeg(22.5), y: 0.5 + 0.5 * sinDeg(i * 45 - 180 + 22.5) / cosDeg(22.5) }));
@@ -124,8 +131,7 @@ function depth(a: readonly Point[], b: readonly Point[]): number {
   return least;
 }
 
-const containFit = (aspect: number, box: { width: number; height: number }) =>
-  aspect >= box.width / box.height ? { width: box.width, height: box.width / aspect } : { width: box.height * aspect, height: box.height };
+const aspectOf = (s: CollageSticker) => (s.width && s.height ? s.width / s.height : (s.aspect ?? 1.6));
 
 /** Every rule a collage keeps, checked from the outside. */
 function checkCollage(c: Collage, stickers: readonly CollageSticker[], o: CollageOptions): void {
@@ -137,13 +143,11 @@ function checkCollage(c: Collage, stickers: readonly CollageSticker[], o: Collag
       assert.ok(q.x >= region.x - 1e-6 && q.x <= region.x + region.width + 1e-6 && q.y >= region.y - 1e-6 && q.y <= region.y + region.height + 1e-6, `${p.id} leaves the region`);
     }
     for (const ob of o.obstacles ?? []) assert.ok(!overlap(poly, ob.points), `${p.id} touches an obstacle`);
-    // sizes: at least the floor's contain-fit, at most the ceiling's
-    const aspect = stickers[p.index].aspect;
-    const least = containFit(aspect, o.floor);
-    assert.ok(p.width >= least.width - 1e-6, `${p.id} is ${p.width.toFixed(1)} wide`);
-    assert.ok(Math.max(p.width, p.height) <= Math.max(o.ceiling.side, least.width, least.height) + 1e-6, `${p.id} is ${p.width.toFixed(1)} wide`);
-    const floorShaped = (o.floor.width / o.floor.height) * o.ceiling.unit ** 2 * o.favour * (1 + o.variety) ** 2;
-    assert.ok(p.width * p.height <= floorShaped + 1e-6, `${p.id} is over the ceiling's area`);
+    // sizes: the file's natural size × the collage's one zoom; no side over the ceiling's
+    const s = stickers[p.index];
+    const aspect = aspectOf(s);
+    if (s.width) assert.ok(Math.abs(p.width / s.width - c.zoom) < 1e-9, `${p.id} is drawn at ${p.width / s.width}, not ${c.zoom}`);
+    assert.ok(Math.max(p.width, p.height) <= o.ceiling.side + 1e-6, `${p.id} is ${p.width.toFixed(1)} wide`);
     assert.ok(Math.abs(p.width / p.height - aspect) < 1e-9, `${p.id} keeps its shape`);
     // tilts: within the range, a wide one's ends rising at most `rise` of its height
     const tilt = Math.abs(p.rotation);
@@ -157,6 +161,7 @@ function checkCollage(c: Collage, stickers: readonly CollageSticker[], o: Collag
   }
   // the entry order: 0 first, every order once
   assert.deepEqual(c.placed.map((p) => p.order), c.placed.map((_, i) => i));
+  assert.ok(c.unit <= o.ceiling.unit + 1e-9);
 }
 
 // ---------------------------------------------------------------------------------------------------- the tests
@@ -195,24 +200,56 @@ test('fewer sponsors, bigger stickers', () => {
   assert.equal(stickerCollage(SHAPES.slice(0, 1), { ...PROJECTOR, obstacles: [] }).unit, PROJECTOR.ceiling.unit);
 });
 
-test('the headline sponsor (first in plan order) enters first and is never smaller than the others', () => {
-  const stickers = SHAPES.slice(0, 6).map((s) => ({ ...s, aspect: 1.5, hull: null }));
+test('the headline sponsor (first in plan order) enters first, at the same zoom as the rest: no bigger (D336)', () => {
+  const stickers = SHAPES.slice(0, 6).map((s) => ({ ...s, width: 300, height: 200, hull: null }));
   const c = stickerCollage(stickers, PROJECTOR);
   const head = c.placed.find((p) => p.index === 0)!;
   assert.equal(head.order, 0);
-  for (const p of c.placed) if (p !== head) assert.ok(head.width * head.height >= p.width * p.height * 0.97, `${p.id}`);
+  for (const p of c.placed) assert.ok(Math.abs(p.width - head.width) < 1e-9 && Math.abs(p.height - head.height) < 1e-9, `${p.id}`);
 });
 
-test('every sticker gets the same area, so a wordmark is as big as a badge (within the seeded variety)', () => {
-  const stickers: CollageSticker[] = [{ id: 'head', aspect: 1.6 }, { id: 'badge', aspect: 1 }, { id: 'wordmark', aspect: 4 }];
-  const c = stickerCollage(stickers, { ...PROJECTOR, favour: 1, variety: 0, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined, ceiling: { unit: 200, side: 1000 } });
-  assert.equal(c.unit, 200);
-  const areas = c.placed.map((p) => p.width * p.height);
-  for (const a of areas) assert.ok(Math.abs(a - areas[0]) < 1e-6 * areas[0], `${areas}`);
+test('one zoom: every sticker keeps its natural size relative to the others, with no seeded variety', () => {
+  const stickers: CollageSticker[] = [
+    { id: 'head', width: 520, height: 330 },
+    { id: 'badge', width: 455, height: 455 },
+    { id: 'wordmark', width: 996, height: 250 },
+    { id: 'small', width: 300, height: 260 },
+  ];
+  for (const seed of ['a', 'b', 'c']) {
+    const c = stickerCollage(stickers, { ...PROJECTOR, seed, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined, ceiling: { unit: 200, side: 1000 } });
+    assert.equal(c.placed.length, 4);
+    for (const p of c.placed) {
+      const s = stickers[p.index];
+      assert.ok(Math.abs(p.width / s.width! - c.zoom) < 1e-12 && Math.abs(p.height / s.height! - c.zoom) < 1e-12, `${seed}: ${p.id}`);
+    }
+    // the wordmark stays wider than the badge, the small one smaller, exactly as the files are
+    const by = (id: string) => c.placed.find((p) => p.id === id)!;
+    assert.ok(Math.abs(by('wordmark').width / by('badge').width - 996 / 455) < 1e-9);
+  }
+});
+
+test('the zoom stops where the longest side reaches the ceiling, and a later page keeps the first page\'s zoom or less', () => {
+  const stickers: CollageSticker[] = [{ id: 'long', width: 2000, height: 250 }, { id: 'badge', width: 455, height: 455 }];
+  const c = stickerCollage(stickers, { ...PROJECTOR, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined });
+  assert.ok(Math.abs(Math.max(...c.placed.map((p) => p.width)) - PROJECTOR.ceiling.side) < 1e-6);
+  const small: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 700, height: 420 }, obstacles: [], focus: undefined };
+  const pages = stickerCollagePages(SHAPES, small);
+  for (const page of pages) assert.ok(page.zoom <= pages[0].zoom + 1e-12);
+});
+
+test('a sponsor without a logo (its name) gets the set\'s average area at its aspect, and none of it changes the others', () => {
+  const logos: CollageSticker[] = [{ id: 'a', width: 455, height: 455 }, { id: 'b', width: 800, height: 260 }];
+  const withName = [...logos, { id: 'name', aspect: 1.6 }];
+  const o = { ...PROJECTOR, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined, ceiling: { unit: 200, side: 1000 } };
+  const c = stickerCollage(withName, o);
+  const name = c.placed.find((p) => p.id === 'name')!;
+  const mean = Math.sqrt(455 * 455 * 800 * 260);
+  assert.ok(Math.abs((name.width * name.height) / c.zoom ** 2 - mean) < 1e-6 * mean);
+  assert.equal(c.zoom, stickerCollage(logos, o).zoom);
 });
 
 test("a very wide or very tall logo still fits, its tilt kept small enough that its ends don't rise", () => {
-  const stickers: CollageSticker[] = [{ id: 'wide', aspect: 8 }, { id: 'tall', aspect: 0.25 }, { id: 'badge', aspect: 1 }];
+  const stickers: CollageSticker[] = [{ id: 'wide', width: 1600, height: 200 }, { id: 'tall', width: 200, height: 800 }, { id: 'badge', width: 455, height: 455 }];
   const c = stickerCollage(stickers, PROJECTOR);
   assert.equal(c.placed.length, 3);
   checkCollage(c, stickers, PROJECTOR);
@@ -231,7 +268,7 @@ test('the group stays balanced round the focus: its weight over the focus, both 
 });
 
 test('the tilts alternate sides in plan order, so neighbours lean apart', () => {
-  const c = stickerCollage(SHAPES.slice(0, 6).map((s) => ({ ...s, aspect: 1.2 })), PROJECTOR);
+  const c = stickerCollage(SHAPES.slice(0, 6).map((s) => ({ id: s.id, hull: s.hull, width: 480, height: 400 })), PROJECTOR);
   const byIndex = [...c.placed].sort((a, b) => a.index - b.index);
   const signs = byIndex.map((p) => Math.sign(p.rotation));
   // the planned tilt alternates; a sticker may take its mirror image when only that fits, so most still alternate

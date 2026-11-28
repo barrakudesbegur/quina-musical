@@ -1,15 +1,16 @@
 <!--
-  G4 · StickerCollage (D285, D287): a Celebration's sponsors as die-cut stickers, packed together in its box by
+  G4 · StickerCollage (D285, D287, D312): a Celebration's sponsors as their stickers, packed together in its box by
   sticker-collage.ts around what the box holds (`obstacles`, in the box's px), within the look's size and tilt
-  thresholds; the same `seed` (the Celebration's key) draws the same collage. Each logo becomes its sticker in the
-  browser (logo-sticker.ts: the logo untouched, a white die-cut under it); a sponsor with no logo gets its name on a
-  white sticker. The box is the space it may fill: it measures itself and packs again when its size changes. With
-  `grow` it may grow downward to that height when even the floor needs more room (the phone's screen scrolls); without
-  it, only the first page shows (the projector turns the pages itself). Entry: sticker-collage.css.
+  thresholds; the same `seed` (the Celebration's key) draws the same collage. Each sponsor's `logo` is its prepared
+  sticker file (D328), shown as it is at its natural size × the collage's one zoom (D336), packed by the hull of its
+  alpha (logo-sticker.ts); a sponsor with no logo gets its name on a white sticker of the set's average size. The box
+  is the space it may fill: it measures itself and packs again when its size changes. With `grow` it may grow downward
+  to that height when even the floor needs more room; without it, only the first page shows. The projector builds the
+  same markup in sticker-collage-dom.ts. Entry: sticker-collage.css.
 -->
 <script lang="ts">
   import { COLLAGE_LOOKS, stickerCollage, type Collage, type CollageObstacle, type Point } from './sticker-collage.ts';
-  import { logoSticker, type LogoSticker } from './logo-sticker.ts';
+  import { logoStickers, type LogoSticker } from './logo-sticker.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
   import './sticker-collage.css';
 
@@ -49,7 +50,7 @@
     const list = sponsors;
     let live = true;
     made = null;
-    void Promise.all(list.map((s) => (s.logo ? logoSticker(s.logo) : Promise.resolve(null)))).then((all) => {
+    void logoStickers(list.map((s) => s.logo)).then((all) => {
       if (live) made = all;
     });
     return () => {
@@ -59,7 +60,10 @@
 
   const collage: Collage | null = $derived.by(() => {
     if (!made || !width || !base) return null;
-    const items = sponsors.map((s, i) => ({ id: String(i), aspect: made?.[i]?.aspect ?? NAME_ASPECT, hull: made?.[i]?.hull ?? null }));
+    const items = sponsors.map((s, i) => {
+      const sticker = made?.[i];
+      return sticker ? { id: String(i), width: sticker.width, height: sticker.height, hull: sticker.hull } : { id: String(i), aspect: NAME_ASPECT };
+    });
     return stickerCollage(items, {
       ...COLLAGE_LOOKS[look],
       region: { x: 0, y: 0, width, height: base },
@@ -91,7 +95,10 @@
       {@const sticker = made?.[p.index] ?? null}
       {@const style = `left:${p.x - p.width / 2}px;top:${p.y - p.height / 2}px;width:${p.width}px;height:${p.height}px;--h:${p.height}px;--tilt:${p.rotation}deg;--turn:${p.rotation < 0 ? -8 : 8}deg;--order:${p.order};z-index:${p.order + 1}`}
       {#if sticker}
-        <img class="sticker-collage__sticker" src={sticker.url} alt={sponsor.name} {style} draggable="false" />
+        <picture class="sticker-collage__picture">
+          {#if sticker.jxl}<source type="image/jxl" srcset={sticker.jxl} />{/if}
+          <img class="sticker-collage__sticker" src={sticker.src} alt={sponsor.name} {style} draggable="false" />
+        </picture>
       {:else}
         <span class="sticker-collage__sticker sticker-collage__name" role="img" aria-label={sponsor.name} {style}><span aria-hidden="true">{sponsor.name}</span></span>
       {/if}
