@@ -2,7 +2,7 @@
 //   npm run edition -- build 2026 [--plan data/editions/2026.plan.json] [--out data/editions/2026.json]
 //   npm run edition -- check <file> [--repertoire 2026]
 //   npm run edition -- upload <file> [--repertoire 2026] [--start "2026-11-27 19:00"] [--cloud https://…] [--yes]
-//   npm run edition -- logos <plan file> --from <list.json> --dir <folder> [--cloud https://…] [--yes]
+//   npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--cloud https://…] [--yes]
 //   npm run edition -- history [<savedAtMs>] [--cloud https://…]
 // <file> is a plan source (data/editions/2026.plan.json, a GamePlan), an edition file (checked whole with the
 // protocol's checkEdition, then its `plan`), or a backup this tool saved (data/link/backups/…, to undo an upload).
@@ -13,8 +13,10 @@
 // - upload: the same check, then what would change. With --yes it saves the cloud's plan to data/link/backups/
 //   (gitignored) and replaces it. --start moves the first round (Begur's time) and the doors an hour before, for
 //   a test, without touching the file.
-// - logos: each sponsor's logo file (`--from`: a JSON whose `sponsors` have `id` and `logoFile`, in `--dir`), shrunk
-//   to the cloud's limit and uploaded; with --yes, the plan file gets their /media/ paths.
+// - logos: each sponsor's prepared sticker file (`--from`: tools/logos' upload.json, whose `sponsors` have `id` and
+//   `logoFile`, relative to `--dir`, by default the list's own folder: `sticker/<id>.png`), all shrunk by ONE common
+//   factor, the largest at which every file fits the cloud's limit (D328: the screens draw them all at one zoom, so
+//   their relative sizes must stay), and uploaded with their JPEG XL; with --yes, the plan file gets their /media/ paths.
 // - history: the plans saves replaced in the cloud (the newest 20: when, size, title, rounds, sponsors); with a
 //   savedAtMs, that one saved to data/link/backups/, to restore with `upload <that file> --yes`.
 // The cloud and the laptop's service token come from apps/cloud/.env.link, as for the link and the media sync.
@@ -25,7 +27,7 @@ import { printedCardTypes, poolSongCounts } from '../../apps/cloud/laptop/prefli
 import { loadRepertoire } from '../../apps/show/relay/repertoire.ts';
 import { checkEdition } from '@quina/protocol';
 import { buildEdition } from './build.ts';
-import { uploadLogos } from './logos.ts';
+import { logoFiles, uploadLogos } from './logos.ts';
 import { checkPlan, venueTimeMs, withStart, type PlanContext } from './plan.ts';
 import { uploadPlan } from './upload.ts';
 
@@ -43,7 +45,7 @@ const flag = (name: string): string | undefined => {
 const usage = [
   'usage: npm run edition -- build <repertoire> [--plan <plan source>] [--out <edition file>]',
   '       npm run edition -- check|upload <file> [--repertoire NAME] [--start "YYYY-MM-DD HH:MM"] [--cloud https://…] [--yes]',
-  '       npm run edition -- logos <plan file> --from <list.json> --dir <folder> [--cloud https://…] [--yes]',
+  '       npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--cloud https://…] [--yes]',
   '       npm run edition -- history [<savedAtMs>] [--cloud https://…]',
 ].join('\n');
 const fail = (message: string): never => {
@@ -81,18 +83,12 @@ function context(name: string | undefined): PlanContext {
 
 async function logos(file: string): Promise<void> {
   const from = flag('--from');
-  const dir = flag('--dir');
-  if (!from || !dir) fail(usage);
+  if (!from) return fail(usage);
   const plan = readJson(file) as { sponsors?: { id: string; logo: string | null }[] };
   if (!Array.isArray(plan.sponsors)) fail(`${file}: no sponsors (a plan source has them)`);
-  const list = readJson(from!) as { sponsors?: { id?: unknown; logoFile?: unknown }[] };
-  const logoFile = new Map((list.sponsors ?? []).filter((s) => typeof s.id === 'string' && typeof s.logoFile === 'string').map((s) => [s.id as string, s.logoFile as string]));
-  const files = new Map<string, string>();
-  for (const sponsor of plan.sponsors!) {
-    const name = logoFile.get(sponsor.id);
-    if (name) files.set(sponsor.id, path.resolve(CALLER, dir!, name));
-  }
-  const without = plan.sponsors!.filter((s) => !files.has(s.id)).map((s) => s.id);
+  const listFile = path.resolve(CALLER, from);
+  const dirFlag = flag('--dir');
+  const { files, without } = logoFiles(plan.sponsors!, readJson(from), listFile, dirFlag === undefined ? undefined : path.resolve(CALLER, dirFlag));
   if (without.length) console.warn(`no logo file for ${without.length} sponsor(s): ${without.join(', ')}`);
 
   const { cloud, headers } = cloudAccess();
@@ -105,10 +101,23 @@ async function logos(file: string): Promise<void> {
       if (!res.ok || !answer?.path) throw new Error(`${name}: the cloud refused the logo (HTTP ${res.status}${answer?.error ? `: ${answer.error}` : ''})`);
       return answer.path;
     },
+    // As Admin's uploadMediaJxl (packages/ui/data/cloud-plan.ts): a failed JPEG XL doesn't fail the upload, the cloud
+    // then serves the PNG at the .jxl path.
+    putJxl: async (key, bytes) => {
+      const res = await fetch(`${cloud}/api/media/${encodeURIComponent(key)}.jxl`, { method: 'PUT', headers: { ...headers, 'content-type': 'image/jxl' }, body: bytes, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+      if (!res?.ok) console.warn(`WARN  ${key}.jxl: the cloud refused the JPEG XL (HTTP ${res?.status ?? 'none'}); it serves the PNG there`);
+    },
   });
   for (const r of results.filter((r) => r.problem)) console.warn(`WARN  ${r.sponsorId}: ${path.basename(r.file)}: ${r.problem}`);
   const ok = results.filter((r) => !r.problem);
-  console.log(`${ok.length} logo(s), ${(ok.reduce((sum, r) => sum + r.bytes, 0) / 1024).toFixed(0)} KB in all, ${yes ? `uploaded to ${cloud}` : 'ready'}.`);
+  const kb = (n: number) => `${(n / 1024).toFixed(0)} KB`;
+  const bySize = [...ok].sort((a, b) => a.width * a.height - b.width * b.height);
+  const [small, large] = [bySize[0], bySize[bySize.length - 1]];
+  const jxls = ok.filter((r) => r.jxlBytes !== null);
+  if (small && large) {
+    console.log(`factor ${ok[0]!.factor === 1 ? '1' : ok[0]!.factor.toFixed(3)}; largest ${large.sponsorId} ${large.width}×${large.height} ${kb(large.bytes)}, smallest ${small.sponsorId} ${small.width}×${small.height} ${kb(small.bytes)}; heaviest ${kb(Math.max(...ok.map((r) => r.bytes)))}`);
+  }
+  console.log(`${ok.length} sticker(s), ${kb(ok.reduce((sum, r) => sum + r.bytes, 0))} in all, ${jxls.length} JPEG XL ${kb(jxls.reduce((sum, r) => sum + (r.jxlBytes ?? 0), 0))}, ${yes ? `uploaded to ${cloud}` : 'ready'}.`);
   if (!yes) {
     console.log('Run again with --yes to upload them and write their paths into the plan file.');
     return;
