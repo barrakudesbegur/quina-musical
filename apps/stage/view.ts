@@ -9,7 +9,7 @@
 // ever comes out.
 import { DEFAULT_SIDE, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
-import { roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
+import { celebrationSponsors, roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { comingRoundPrice, knownCardTypes, type ComingRoundPrice } from '../../packages/ui/data/card-types.ts';
 import { STAGE } from './config.ts';
@@ -23,7 +23,8 @@ import { shuffleTimeline, type ShuffleTimeline } from './model/shuffle.ts';
 import { playerAppLink } from './model/qr.ts';
 import { STAGE_TEXT, nextRoundLabel } from './strings.ts';
 
-/** A sponsor as the projector shows it (`label`: its public name; a winner's name never gets here). */
+/** A sponsor as the projector shows it (`label`: its public name; a winner's name never gets here). `logo` is its
+ * sticker, the prepared file shown as it is (D328), or null while it has none (its name shows). */
 export interface SponsorView {
   label: string;
   logo: string | null;
@@ -83,12 +84,14 @@ export interface CheckSceneView {
 export type CelebrationLook = 'line' | 'bingo';
 
 /** No winning card numbers and no prize (D311, for now): the shout and the round's name on its gold plate (U175
- * item 7). */
+ * item 7), and the stickers of the sponsors who gave the prize it celebrates, with the money-only sponsors spread to
+ * its round (D312, D317; packages/ui/plan.ts celebrationSponsors). */
 export interface CelebrationView {
   scene: 'celebration';
   key: string;
   kind: CelebrationLook;
   round: RoundView;
+  sponsors: SponsorView[];
 }
 
 /** The Interval: the next round and the countdown guide. No winning card numbers, no QR, no prizes. */
@@ -244,7 +247,8 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       const c = flow.celebration;
       if (!c) return play();
       const round = roundView(roundOf(c.round, plan, state, c.kind === 'standing' ? 'desgraciat' : null) ?? { number: c.round, kind: 'normal' }, plan);
-      return { scene, key: `${c.round}:${c.kind}@${c.sinceMs}`, kind: celebrationLook(c.kind), round };
+      const sponsors = celebrationSponsors(plan, c.round, c.kind).map((s) => ({ label: s.name, logo: s.logo }));
+      return { scene, key: `${c.round}:${c.kind}@${c.sinceMs}`, kind: celebrationLook(c.kind), round, sponsors };
     }
     case 'interval': {
       const i = flow.interval;

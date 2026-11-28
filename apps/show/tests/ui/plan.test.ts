@@ -2,7 +2,7 @@
 // problem with its path, never throws; and the screens' bundle helpers (headline prizes first).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bundleSummary, checkGamePlan, prizeRuns, publicPlan, roundAt, roundPlan, roundShortTitle, roundTitle, splitBundle, sponsorOf } from '../../../../packages/ui/plan.ts';
+import { bundleSummary, celebrationSponsors, checkGamePlan, moneySponsors, moneySponsorsByRound, prizeRuns, publicPlan, roundAt, roundPlan, roundShortTitle, roundTitle, splitBundle, sponsorOf } from '../../../../packages/ui/plan.ts';
 import { SAMPLE_PLAN } from '../../../../packages/ui/fixtures/plan.ts';
 
 const prize = (title: string, headline: boolean, sponsorId: string | null = null) => ({ title, detail: null, sponsorId, image: null, headline });
@@ -180,4 +180,29 @@ test('D251: the Quina del Desgraciat is "Desgraciat" where space is short; every
   assert.equal(roundShortTitle({ number: 5, kind: 'desgraciat' }, null), 'Desgraciat');
   assert.equal(roundShortTitle({ number: 7, kind: 'special' }, SAMPLE_PLAN), 'Quina Especial');
   assert.equal(roundShortTitle({ number: 6, kind: 'normal' }, SAMPLE_PLAN), 'Quina 5', 'its Quina number, as roundTitle');
+});
+
+// D312, D317: a Celebration's stickers.
+const SPONSOR_PLAN = {
+  sponsors: ['a', 'b', 'c', 'm1', 'm2', 'm3', 'm4', 'm5'].map((id) => ({ id, name: id.toUpperCase(), logo: null })),
+  rounds: [
+    { number: 1, kind: 'normal' as const, cardType: 'normal', line: [prize('Coca', true, 'a')], bingo: [prize('Sopar', true, 'b'), prize('Tassa', false, 'a'), prize('Fuet', false)] },
+    { number: 2, kind: 'normal' as const, cardType: 'normal', line: [prize('Vi', true, 'c')], bingo: [prize('Pernil', true)] },
+  ],
+};
+
+test('the money-only sponsors are those no prize names, spread evenly through the rounds in plan order (D317)', () => {
+  assert.deepEqual(moneySponsors(SPONSOR_PLAN).map((s) => s.id), ['m1', 'm2', 'm3', 'm4', 'm5']);
+  const spread = moneySponsorsByRound(SPONSOR_PLAN);
+  assert.deepEqual([...spread].map(([n, list]) => [n, list.map((s) => s.id)]), [[1, ['m1', 'm2', 'm3']], [2, ['m4', 'm5']]]);
+  assert.equal(moneySponsorsByRound({ ...SPONSOR_PLAN, rounds: [] }).size, 0);
+});
+
+test("a Celebration shows its prize's sponsors once each, in bundle order, then its round's money-only sponsors (D312)", () => {
+  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 1, 'bingo').map((s) => s.id), ['b', 'a', 'm1', 'm2', 'm3']);
+  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 1, 'line').map((s) => s.id), ['a', 'm1', 'm2', 'm3']);
+  // the Desgraciat's last card standing wins the round's `bingo`; a prize with no sponsor adds none
+  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 2, 'standing').map((s) => s.id), ['m4', 'm5']);
+  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 9, 'line'), []);
+  assert.deepEqual(celebrationSponsors(null, 1, 'line'), []);
 });

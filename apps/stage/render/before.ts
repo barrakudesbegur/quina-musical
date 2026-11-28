@@ -3,13 +3,16 @@
 // the Quina Especial and the Quina del Desgraciat, D243; the Desgraciat gets its own pill with a sad face, like the
 // Especial's star; the price only on round 1's type, D61: 15 € for this year's ten regular rounds, D69), a
 // rough countdown to the planned start, the player app's QR as large as possible (no text; the sitting nino
-// on its corner) and the sponsors' logos. No how-to-play text: the presenters explain.
+// on its corner) and the sponsors as their stickers (D309, D328), one row panning at one zoom (packages/ui
+// sticker-wall-dom.ts, as the logo strip did). No how-to-play text: the presenters explain.
 import { STAGE } from '../config.ts';
 import { ballsPerRow, type NightCardType } from '../model/night.ts';
 import type { BeforeView, StageView } from '../view.ts';
 import { priceLabel, STAGE_TEXT } from '../strings.ts';
 import { h, setData, setHidden, setText } from './dom.ts';
-import { CountdownChip, MiniCard, SponsorStrip, sadIcon, starIcon, stickerImage } from './parts.ts';
+import { CountdownChip, MiniCard, sadIcon, starIcon, stickerImage } from './parts.ts';
+import { StickerWallDom } from '../../../packages/ui/components/sticker-wall-dom.ts';
+import { wallSeed } from '../../../packages/ui/components/sticker-wall.ts';
 import { QrBlock } from './qr.ts';
 import '../../../packages/ui/components/price-tag.css';
 import { sceneRoot, type SceneRenderer } from './scene.ts';
@@ -47,7 +50,11 @@ export class BeforeScene implements SceneRenderer<BeforeView> {
   private readonly night: HTMLElement;
   private readonly countdown = new CountdownChip('start');
   private readonly qr = new QrBlock('before__qr');
-  private readonly sponsors = new SponsorStrip('before__sponsors');
+  private readonly sponsors = new StickerWallDom(
+    { ...STAGE.beforeStickers, pxPerSec: STAGE.sponsorStrip.pxPerSec, pageMs: STAGE.sponsorStrip.pageMs },
+    STAGE_TEXT.sponsorsLabel,
+    'before__sponsors',
+  );
   private body: BeforeView | null = null;
   private nightKey = '';
 
@@ -74,7 +81,10 @@ export class BeforeScene implements SceneRenderer<BeforeView> {
       setHidden(this.night, body.cardTypes.length === 0);
     }
     this.qr.set(body.link);
-    this.sponsors.set(body.sponsors);
+    this.sponsors.set(
+      body.sponsors.map((s) => ({ name: s.label, logo: s.logo })),
+      wallSeed('before'),
+    );
   }
 
   tick(nowMs: number): void {

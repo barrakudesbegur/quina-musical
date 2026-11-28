@@ -29,8 +29,11 @@ export class AfterScene implements SceneRenderer<AfterView> {
     const key = JSON.stringify(body);
     if (key === this.key) return;
     this.key = key;
-    this.sponsors.set(body.sponsors);
     this.measured = false;
+    // The stickers are read first: measure the roll again once they are drawn.
+    void this.sponsors.set(body.sponsors).then(() => {
+      this.measured = false;
+    });
   }
 
   /** Measure once the credits are on screen (after the Game: no landing to protect), then roll if needed. */

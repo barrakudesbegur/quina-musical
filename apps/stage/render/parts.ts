@@ -7,7 +7,6 @@ import type { StageSong } from '../model/songs.ts';
 import { STAGE } from '../config.ts';
 import { roughCountdown, sameCountdown, type RoughCountdown } from '../model/timing.ts';
 import { clockParts } from '../../../packages/rules/time.ts';
-import { imageSources } from '../../../packages/ui/data/media.ts';
 import { STAGE_TEXT, type CountdownContext } from '../strings.ts';
 import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
 import { loopRepeats, panTiming, sponsorPage, stripRows } from '../model/sponsors.ts';
@@ -15,6 +14,8 @@ import { logoTileElement } from '../../../packages/ui/components/sponsors-dom.ts
 import { ninoFor, type NinoMoment } from '../../../packages/ui/concepts.ts';
 import { ninoElement, setNino } from '../../../packages/ui/components/nino-dom.ts';
 import { LINE_ICONS, pathOf } from '../../../packages/ui/icons/line.ts';
+import { logoStickers } from '../../../packages/ui/components/logo-sticker.ts';
+import { referenceArea } from '../../../packages/ui/components/sticker-collage.ts';
 
 /** The round's name (RoundView's): "Quina 4", "Quina Especial" or "Quina del Desgraciat". */
 export class RoundTitle {
@@ -35,29 +36,48 @@ export class RoundTitle {
   }
 }
 
-/** The sponsors, as logos when there are some, else as names, all at once (the closing credits, which roll). Hidden
- * without sponsors. Before the Game and in the Interval the strip is SponsorStrip. */
+/** The sponsors as their stickers, all at once (the closing credits, which roll; D309): each prepared file as it is,
+ * every one at one zoom so the tallest is `STAGE.creditsStickerPx` high (D328, D336); a sponsor with no logo yet gets
+ * its name on a white sticker of the set's average size. Hidden without sponsors. Before the Game the stickers pan
+ * (packages/ui sticker-wall-dom.ts); in the Interval the strip is still SponsorStrip (D339's wall is placed there next). */
 export class SponsorList {
   readonly root: HTMLElement;
   private readonly list: HTMLUListElement;
   private key = '';
+  private run = 0;
 
   constructor(title: string | null, extraClass = '') {
     this.list = h('ul', 'sponsors__list');
     this.root = h('section', { class: `sponsors ${extraClass}`.trim(), hidden: true }, title ? h('h2', 'sponsors__title', title) : null, this.list);
   }
 
-  set(sponsors: readonly SponsorView[]): void {
+  /** Resolves once the stickers are drawn (the credits measure their roll then). */
+  set(sponsors: readonly SponsorView[]): Promise<void> {
     setHidden(this.root, sponsors.length === 0);
     const key = sponsors.map((s) => `${s.label}|${s.logo ?? ''}`).join('\n');
-    if (key === this.key) return;
+    if (key === this.key) return Promise.resolve();
     this.key = key;
-    this.list.replaceChildren(
-      ...sponsors.map((s) => {
-        const logo = s.logo ? logoPicture(s.logo, s.label) : null;
-        return h('li', 'sponsors__item', logo ?? h('span', 'sponsors__name', s.label));
-      }),
-    );
+    const run = ++this.run;
+    return logoStickers(sponsors.map((s) => s.logo)).then((stickers) => {
+      if (run !== this.run) return;
+      const sized = stickers.flatMap((st) => (st ? [st] : []));
+      const zoom = sized.length ? STAGE.creditsStickerPx / Math.max(...sized.map((st) => st.height)) : 1;
+      const nameW = Math.sqrt(referenceArea(sized.map((st, k) => ({ id: String(k), width: st.width, height: st.height }))) * 1.6) * zoom;
+      const plain = sized.length === 0;
+      this.list.replaceChildren(
+        ...sponsors.map((s, i) => {
+          const st = stickers[i];
+          if (st) {
+            // Its JPEG XL where the browser reads it, else the PNG (packages/ui/data/media.ts).
+            const img = h('img', { class: 'sponsors__sticker', attrs: { src: st.src, alt: s.label, width: String(Math.round(st.width * zoom)), height: String(Math.round(st.height * zoom)), decoding: 'async' } });
+            return h('li', 'sponsors__item', h('picture', 'sponsors__picture', st.jxl ? h('source', { attrs: { type: 'image/jxl', srcset: st.jxl } }) : null, img));
+          }
+          const name = h('span', { class: 'sponsors__name', attrs: { role: 'img', 'aria-label': s.label } }, h('span', { attrs: { 'aria-hidden': 'true' } }, s.label));
+          if (!plain) name.setAttribute('style', `width:${Math.round(nameW)}px;height:${Math.round(nameW / 1.6)}px;--h:${Math.round(nameW / 1.6)}px`);
+          return h('li', 'sponsors__item', name);
+        }),
+      );
+    });
   }
 }
 
@@ -181,17 +201,6 @@ function loopTiles(row: readonly SponsorView[], times: number): HTMLElement[] {
 /** One sponsor's tile in the strip; the loop's second copy is hidden from assistive tech. */
 function tile(s: SponsorView, copy: boolean): HTMLElement {
   return h('li', copy ? { attrs: { 'aria-hidden': 'true' } } : {}, logoTileElement({ name: s.label, logo: s.logo }));
-}
-
-/** A sponsor's logo: its JPEG XL where the browser reads it, else the PNG (packages/ui/data/media.ts). */
-function logoPicture(path: string, label: string): HTMLElement {
-  const { jxl, src } = imageSources(path);
-  return h(
-    'picture',
-    'sponsors__picture',
-    jxl ? h('source', { attrs: { type: 'image/jxl', srcset: jxl } }) : null,
-    h('img', { class: 'sponsors__logo', attrs: { src, alt: label } }),
-  );
 }
 
 /** A landed song: cover, title and artist, as the design system's SongTile `tile` (D5, the projector's last three). */

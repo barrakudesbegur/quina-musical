@@ -462,29 +462,44 @@
   gap: var(--space-4) var(--space-7);
 }
 
+/* The credits' stickers (D309): each prepared file as it is, its size set by the list (one zoom for all, D336), with
+   the ninos' hard drop shadow; a sponsor with no logo yet, its name on a white sticker of the average size. */
+.sponsors__sticker {
+  display: block;
+  filter: drop-shadow(0 8px 0 rgb(10 14 38 / 0.55));
+}
+
 .sponsors__name {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 6% 9%;
+  border-radius: 999px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  filter: drop-shadow(0 8px 0 rgb(10 14 38 / 0.55));
   font-size: var(--stage-text-md);
   font-weight: var(--font-weight-strong);
+}
+
+.sponsors__name[style] > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: calc(var(--h) * 0.2);
+  font-weight: 900;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .sponsors__picture {
   display: contents;
 }
 
-/* Every logo sits on a light rounded plate: many sponsors' logos are dark text on a transparent background,
-   which would vanish on the night sky (b2's logo clean-up showed a dozen). The coloured ones look right on it too. */
-.sponsors__logo {
-  box-sizing: content-box;
-  height: var(--stage-logo);
-  width: auto;
-  max-width: calc(var(--stage-logo) * 3);
-  object-fit: contain;
-  padding: calc(var(--stage-logo) * 0.14) calc(var(--stage-logo) * 0.22);
-  background: var(--color-paper);
-  border: var(--line-width) solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 0 var(--color-shadow);
-}
 
 /* Outlined display text (Londrina, white with a thick ink stroke and a hard drop), as on the boards. */
 .game-text,
@@ -2820,6 +2835,14 @@
   inset: 0 calc(-1 * var(--box-bleed-x));
   width: calc(100% + 2 * var(--box-bleed-x));
   height: 100%;
+}
+
+/* The prize's sponsors as stickers (D312; celebration.ts packs them round the title, the plate and the ninos, in the
+   box's px): the whole box, under the ninos, never catching a click. */
+.celebration__collage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 /* The ninos at the corners (`celebrate` ⑥): a Line's and a Quina's four as board Projector-Linia draws them. */

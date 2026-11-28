@@ -77,6 +77,10 @@ export const STAGE_TEXT = {
   /** The Interval's price tag (U5): what a card costs for the coming round. */
   priceFor: (price: string) => `Cartró: ${price}`,
   sponsorsTitle: 'Amb el suport de',
+  /** A Celebration's sticker collage, its accessible name: the sponsors of the prize it celebrates (D312). */
+  prizeSponsors: 'Patrocinadors del premi',
+  /** The sponsors' sticker strip before the Game, its accessible name. */
+  sponsorsLabel: 'Patrocinadors',
   intervalTitle: CA.scene.interval,
   minutesUnit: 'min',
   /** The Interval ring's number under a minute. */

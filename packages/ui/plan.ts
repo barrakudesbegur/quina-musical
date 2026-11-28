@@ -12,6 +12,7 @@ import {
   type RoundKind,
   type RoundPlan,
   type SchedulePlan,
+  type Sponsor,
   type WinKind,
 } from '@quina/protocol';
 import { CA } from './i18n/ca.ts';
@@ -134,4 +135,46 @@ export function prizeRuns<T extends { detail: string | null; sponsor: string | n
     else runs.push({ plain, items: [item] });
   }
   return runs;
+}
+
+/**
+ * The sponsors who gave only money: in the plan but named by no prize of any round (D312: "the sponsors that just gave
+ * money we spread them through the rounds"), in plan order.
+ */
+export function moneySponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'>): Sponsor[] {
+  const named = new Set(plan.rounds.flatMap((r) => [...r.line, ...r.bingo].flatMap((p) => (p.sponsorId ? [p.sponsorId] : []))));
+  return plan.sponsors.filter((s) => !named.has(s.id));
+}
+
+/**
+ * The money-only sponsors spread evenly through the rounds in plan order (D317, the orchestrator's default): the
+ * rounds in play order, each taking the next run of the list, the first rounds one more when they don't divide evenly.
+ * Round number → its sponsors.
+ */
+export function moneySponsorsByRound(plan: Pick<GamePlan, 'rounds' | 'sponsors'>): Map<number, Sponsor[]> {
+  const money = moneySponsors(plan);
+  const rounds = [...plan.rounds].sort((a, b) => a.number - b.number);
+  const out = new Map<number, Sponsor[]>(rounds.map((r) => [r.number, []]));
+  if (!rounds.length) return out;
+  let at = 0;
+  rounds.forEach((r, i) => {
+    const size = Math.ceil((money.length - at) / (rounds.length - i));
+    out.set(r.number, money.slice(at, at + size));
+    at += size;
+  });
+  return out;
+}
+
+/**
+ * The sponsors a Celebration shows as stickers (D312, D317): those whose gifts make up the prize it celebrates (the
+ * Line's bundle, else the Quina's; the Desgraciat's last card standing wins its `bingo`), each once in bundle order,
+ * then the money-only sponsors spread to that round. None for a round the plan doesn't have.
+ */
+export function celebrationSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null, roundNumber: number, kind: WinKind): Sponsor[] {
+  const round = plan?.rounds.find((r) => r.number === roundNumber);
+  if (!plan || !round) return [];
+  const byId = new Map(plan.sponsors.map((s) => [s.id, s]));
+  const ids = [...new Set(prizeBundleOf(round, kind).flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])))];
+  const givers = ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  return [...givers, ...(moneySponsorsByRound(plan).get(roundNumber) ?? [])];
 }
