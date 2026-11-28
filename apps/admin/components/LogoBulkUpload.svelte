@@ -1,13 +1,16 @@
-<!-- Upload a folder of cleaned logos to the cloud's library (cloud only), as the signed-in organizer: pick the
-     files (the logo tool's PNG + JXL pairs, or plain PNGs), and each `<slug>.png` goes up with `?name=<slug>`,
-     then its `<slug>.jxl` (or one encoded here when there is none). Names already in the library are skipped.
-     Then the library picker (LogoLibrary) finds them by name. -->
+<!-- Upload a folder of logos to the cloud's library (cloud only), as the signed-in organizer: pick the files (the
+     logo tool's stickers, with or without their JXL, or plain PNGs), and each `<slug>.png` goes up with
+     `?name=<slug>`, then its `<slug>.jxl` (or one encoded here when there is none). A file that is already a sticker
+     (tools/logos' sticker/ folder) goes up as it is; any other is made into its sticker first, as the clean-up step
+     does (D328: the same rim and sizing, at the plan's stickers' scale), and its JPEG XL is encoded here. Names
+     already in the library are skipped. Then the library picker (LogoLibrary) finds them by name. -->
 <script lang="ts">
-  import type { AdminPlanStore } from '../data/admin-plan-store.ts';
+  import { dataUrlToBlob, type AdminPlanStore } from '../data/admin-plan-store.ts';
+  import { planStickerScale, stickerFor } from '../data/sticker-canvas.ts';
   import { pairLogoFiles, type LogoPair } from '../logic/logo-files.ts';
   import { S } from '../strings.ts';
 
-  let { store }: { store: AdminPlanStore } = $props();
+  let { store, logos = [] }: { store: AdminPlanStore; /** The plan's sponsors' logos: their stickers' scale. */ logos?: readonly (string | null)[] } = $props();
 
   type Row = { slug: string; state: 'waiting' | 'uploading' | 'done' | 'exists' | 'failed'; detail?: string };
   let pairs = $state.raw<LogoPair<File>[]>([]);
@@ -27,13 +30,16 @@
     running = true;
     const library = await store.mediaLibrary();
     const known = new Set(library.ok ? library.media.flatMap((m) => (m.name ? [m.name] : [])) : []);
+    const scale = await planStickerScale(logos.filter((l) => !!l && !l.startsWith('data:')));
     for (const [i, pair] of pairs.entries()) {
       if (known.has(pair.slug)) {
         rows[i].state = 'exists';
         continue;
       }
       rows[i].state = 'uploading';
-      const result = await store.uploadLogo(pair.fallback, pair.jxl, pair.slug);
+      // Not a sticker yet: its sticker goes up instead (and its JPEG XL is made from it here).
+      const made = await stickerFor(pair.fallback, scale).catch(() => null);
+      const result = made ? await store.uploadLogo(dataUrlToBlob(made.dataUrl), null, pair.slug) : await store.uploadLogo(pair.fallback, pair.jxl, pair.slug);
       rows[i].state = result.ok ? 'done' : 'failed';
       if (!result.ok) rows[i].detail = result.reason;
     }

@@ -114,7 +114,7 @@
       <RoundsEditor {session} {show} printed={printedTypes} />
       <SponsorsEditor {session} />
       <SponsorImport {session} />
-      {#if session.store.kind === 'cloud'}<LogoBulkUpload store={session.store} />{/if}
+      {#if session.store.kind === 'cloud'}<LogoBulkUpload store={session.store} logos={session.draft.sponsors.map((s) => s.logo)} />{/if}
       <ScheduleEditor {session} />
       <RulesEditor {session} />
     {:else if route === 'json'}

@@ -111,4 +111,6 @@ test('a sticker is recognised by its white outline; a transparent logo is not on
   assert.equal(isSticker(makeSticker(WORDMARK, resize)!.pixels), true);
   assert.equal(isSticker(WORDMARK), false);
   assert.equal(isSticker(logo(10, 10, () => false)), false);
+  // a logo on a white box (a JPEG): its outline is white, but it doesn't stand on transparency
+  assert.equal(isSticker(logo(60, 40, () => true, [255, 255, 255])), false);
 });

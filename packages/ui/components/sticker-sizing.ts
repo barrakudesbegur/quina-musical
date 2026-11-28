@@ -126,13 +126,24 @@ export function planScale(stickers: readonly RgbaPixels[]): number {
 }
 
 /**
- * Whether an image is already a sticker (a prepared file, or one Admin made): its outline is white, the rim, all round.
- * A transparent logo's outline is its own ink. True when at least 95 % of the outline's pixels (opaque, beside a
- * transparent one or the image's edge) are near white.
+ * Whether an image is already a sticker (a prepared file, or one Admin made): it stands on transparency (its border is
+ * transparent: die-cut.ts leaves 2 px round the cut) and its outline is white, the rim, all round. A transparent logo's
+ * outline is its own ink; a logo on a white box isn't on transparency. True when at least 90 % of the border's pixels
+ * are transparent and 95 % of the outline's (opaque, beside a transparent one or the image's edge) near white.
  */
 export function isSticker(p: RgbaPixels): boolean {
   const { width: w, height: h, data } = p;
   const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] >= 128;
+  if (!w || !h) return false;
+  let border = 0;
+  let clear = 0;
+  const edge = (x: number, y: number) => {
+    border++;
+    if (!solid(x, y)) clear++;
+  };
+  for (let x = 0; x < w; x++) for (const y of h > 1 ? [0, h - 1] : [0]) edge(x, y);
+  for (let y = 1; y < h - 1; y++) for (const x of w > 1 ? [0, w - 1] : [0]) edge(x, y);
+  if (clear / border < 0.9) return false;
   let outline = 0;
   let white = 0;
   for (let y = 0; y < h; y++) {

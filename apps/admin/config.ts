@@ -47,6 +47,7 @@ export const LOGO_CONFIG = Object.freeze({
   maxHeight: 256,
   /** Huge uploads are scaled down to this longest side before the pixel work. */
   maxSourceSide: 2048,
-  /** A cleaned logo bigger than this (decoded bytes) is rejected: it would fill the browser's storage. */
-  maxBytes: 200 * 1024,
+  /** A sticker bigger than this (decoded bytes) is rejected: the cloud's limit for an image (CLOUD.media.maxBytes); it
+   * also keeps the browser's storage from filling. The prepared stickers are 36–233 KB. */
+  maxBytes: 300 * 1024,
 });

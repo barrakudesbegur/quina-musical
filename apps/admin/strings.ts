@@ -230,7 +230,7 @@ export const S = {
 
   bulk: {
     title: 'Pujar logos a la biblioteca',
-    help: "Tria els logos nets d'una carpeta (els PNG i, si n'hi ha, els JXL amb el mateix nom). Cada un es puja amb el seu nom, i després el trobes a «Triar de la biblioteca». Els que ja hi són no es tornen a pujar.",
+    help: "Tria els adhesius d'una carpeta (els PNG i, si n'hi ha, els JXL amb el mateix nom). Un logo que encara no és un adhesiu es converteix en adhesiu abans de pujar-lo. Cada un es puja amb el seu nom, i després el trobes a «Triar de la biblioteca». Els que ja hi són no es tornen a pujar.",
     files: 'Fitxers',
     skipped: (names: readonly string[]) => `No es pugen: ${names.join(', ')}`,
     upload: (n: number) => (n === 1 ? 'Pujar 1 logo' : `Pujar ${n} logos`),
@@ -260,7 +260,7 @@ export const S = {
 
   logo: {
     title: (name: string) => `Logo de ${name}`,
-    help: 'Puja el JPEG o PNG del patrocinador: es treu el fons, es retalla el marge i es redueix a 512×256 com a màxim.',
+    help: "Puja el JPEG o PNG del patrocinador: es treu el fons, es retalla el marge i se'n fa l'adhesiu (la vora blanca), a la mateixa mida que els altres.",
     file: "Fitxer d'imatge",
     removeBackground: 'Treure el fons',
     mode: 'Quin fons es treu',
@@ -277,7 +277,7 @@ export const S = {
     onShow: 'Sobre el fons del show',
     size: (w: number, h: number, kb: number, format: string) => `${w}×${h} px · ${kb} KB · ${format}`,
     tooBig: (kb: number, max: number) => `Fa ${kb} KB, més de ${max} KB: no es pot desar. Retalla-la o simplifica-la abans.`,
-    use: 'Fer servir aquest logo',
+    use: 'Fer servir aquest adhesiu',
     close: 'Tancar',
     working: 'Processant…',
     readError: "No s'ha pogut llegir la imatge. Prova amb un JPEG o un PNG.",

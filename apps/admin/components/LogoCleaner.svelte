@@ -1,13 +1,27 @@
-<!-- The logo clean-up step: upload the sponsor's JPEG or PNG, remove its background, trim it, fit it inside
-     512×256 and keep it as PNG (its JPEG XL is made when it's uploaded). The pixel work is logic/logo-pixels.ts;
-     decoding and encoding are data/logo-canvas.ts. -->
+<!-- The logo clean-up step: upload the sponsor's JPEG or PNG, remove its background, trim it, and make it the sponsor's
+     sticker the way tools/logos makes the edition's (D328): die-cut with the same 20 px rim, sized by the same formula,
+     at the plan's stickers' scale (`scale`), so the screens show it at the same zoom as the rest. Kept as PNG (its JPEG
+     XL is made when it's uploaded). The pixel work is logic/logo-pixels.ts and packages/ui sticker-sizing.ts; decoding,
+     resampling and encoding are data/logo-canvas.ts and data/sticker-canvas.ts. -->
 <script lang="ts">
   import { cleanLogo, toHex, type CleanResult, type Pixels, type RemoveMode } from '../logic/logo-pixels.ts';
-  import { encodeLogo, readImageFile, type EncodedLogo } from '../data/logo-canvas.ts';
+  import { readImageFile, type EncodedLogo } from '../data/logo-canvas.ts';
+  import { stickerFromLogo } from '../data/sticker-canvas.ts';
   import { LOGO_CONFIG } from '../config.ts';
   import { S } from '../strings.ts';
 
-  let { sponsorName, onuse, onclose }: { sponsorName: string; onuse: (dataUrl: string) => void; onclose: () => void } = $props();
+  let {
+    sponsorName,
+    scale = 1,
+    onuse,
+    onclose,
+  }: {
+    sponsorName: string;
+    /** The plan's stickers' scale (data/sticker-canvas.ts planStickerScale): 1 for the prepared files. */
+    scale?: number;
+    onuse: (dataUrl: string) => void;
+    onclose: () => void;
+  } = $props();
 
   const uid = $props.id();
   let source = $state.raw<Pixels | null>(null);
@@ -50,7 +64,7 @@
       working = true;
       try {
         const cleaned = cleanLogo(src, options);
-        const next = cleaned.empty ? null : await encodeLogo(cleaned.pixels, cleaned.size);
+        const next = cleaned.empty ? null : await stickerFromLogo(cleaned.pixels, scale);
         if (cancelled) return;
         result = cleaned;
         encoded = next;

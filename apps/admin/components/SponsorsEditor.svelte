@@ -1,4 +1,6 @@
-<!-- Sponsors: name, id (prizes follow a renamed id) and logo, with the logo clean-up step. -->
+<!-- Sponsors: name, id (prizes follow a renamed id) and logo, with the logo clean-up step. A sponsor's logo is its
+     sticker (D309, D328): one made by the clean-up step, a prepared one from the library, or one made from a library
+     image that isn't a sticker yet, always at the plan's stickers' scale. -->
 <script lang="ts">
   import type { PlanSession } from '../state/plan-session.svelte.ts';
   import { errorsAt } from '../logic/plan-check.ts';
@@ -6,6 +8,7 @@
   import { S } from '../strings.ts';
   import LogoCleaner from './LogoCleaner.svelte';
   import LogoLibrary from './LogoLibrary.svelte';
+  import { planStickerScale, stickerFor } from '../data/sticker-canvas.ts';
 
   let { session }: { session: PlanSession } = $props();
 
@@ -20,6 +23,29 @@
   const listErrors = $derived(session.errors.filter((e) => e.startsWith('plan.sponsors:')));
 
   const otherIds = (id: string) => session.draft.sponsors.map((s) => s.id).filter((other) => other !== id);
+
+  /** The scale the plan's stickers are at (1 for the prepared files), for a sticker made here. */
+  let scale = $state(1);
+  $effect(() => {
+    const logos = session.draft.sponsors.map((s) => s.logo).filter((l) => !!l && !l.startsWith('data:'));
+    let live = true;
+    void planStickerScale(logos).then((s) => {
+      if (live) scale = s;
+    });
+    return () => {
+      live = false;
+    };
+  });
+
+  /** A library image as the sponsor's logo: as it is when it's a sticker, else the sticker made from it. */
+  async function pickLogo(id: string, path: string) {
+    const sponsor = session.draft.sponsors.find((s) => s.id === id);
+    if (!sponsor) return;
+    sponsor.logo = path;
+    const made = await stickerFor(path, scale).catch(() => null);
+    const now = session.draft.sponsors.find((s) => s.id === id);
+    if (made && now?.logo === path) now.logo = made.dataUrl;
+  }
 
   function add() {
     const id = sponsorIdFor(S.sponsors.newName, otherIds(''));
@@ -104,14 +130,14 @@
               load={() => session.store.mediaLibrary()}
               sponsorName={sponsor.name || sponsor.id}
               onpick={(path) => {
-                sponsor.logo = path;
+                void pickLogo(sponsor.id, path);
                 browsing = null;
               }}
               onclose={() => (browsing = null)}
             />
           {/if}
           {#if cleaning === sponsor.id}
-            <LogoCleaner sponsorName={sponsor.name || sponsor.id} onuse={(url) => useLogo(sponsor.id, url)} onclose={() => (cleaning = null)} />
+            <LogoCleaner sponsorName={sponsor.name || sponsor.id} {scale} onuse={(url) => useLogo(sponsor.id, url)} onclose={() => (cleaning = null)} />
           {/if}
           <div class="panel__actions">
             <span class="panel__help">{S.sponsors.usage(usage)}</span>
