@@ -65,8 +65,8 @@ export const NINO_FOR = {
   /** The Break, either side of its countdown (two at once). */
   break: ['meditant', 'sardana', 'snorkel', 'peix', 'mag', 'sardana-alt', 'cuiner'],
   pause: ['meditant'],
-  /** Beside the big ✗, sized by its width: the squashed ninos that lie flat (the dizzy one is too tall there). */
-  failedCheck: ['espatxarrat', 'caiguent'],
+  /** Beside the big ✗: the squashed nino with the dizzy drawing over its head (a spiral, stars and two birds; D303, D332). */
+  failedCheck: ['espatxarrat-efecte'],
   /** A card that sat down in the Desgraciat round (D72). */
   fallen: ['sentat'],
   finaleWinner: ['confeti'],

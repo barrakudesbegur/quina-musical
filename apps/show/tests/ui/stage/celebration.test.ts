@@ -1,12 +1,13 @@
-// The Celebration as the user approved it on 28 Nov: the title and its plate in the middle of the screen with the light
-// behind the title (D330), and the Desgraciat's end as a Quina's (D331, no «QUINA POTRA!» on the projector).
+// The Celebration and the failed Check as the user approved them on 28 Nov: the title and its plate in the middle of the
+// screen with the light behind the title (D330), the Desgraciat's end as a Quina's (D331, no «QUINA POTRA!» on the
+// projector), and the failed Check's dizzy squashed nino (D332).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { FIXTURES, FIXTURE_NAMES } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { NINO_FOR } from '../../../../../packages/ui/concepts.ts';
+import { NINO_FOR, ninoFor } from '../../../../../packages/ui/concepts.ts';
 import { STAGE } from '../../../../stage/config.ts';
 import { STAGE_TEXT } from '../../../../stage/strings.ts';
 import { celebrationLook, stageView } from '../../../../stage/view.ts';
@@ -14,6 +15,7 @@ import { celebrationLook, stageView } from '../../../../stage/view.ts';
 const NOW = 1_800_000_000_000;
 const STAGE_DIR = new URL('../../../../stage/', import.meta.url);
 const CSS = readFileSync(new URL('stage.css', STAGE_DIR), 'utf8');
+const NINOS = new URL('../../../../../packages/ui/assets/ninos/', import.meta.url);
 
 /** The declarations of the stage.css rule with exactly this selector. */
 function rule(selector: string): string {
@@ -77,4 +79,19 @@ test('no «POTRA» anywhere on the projector: its code, its words, any scene it 
     const state = FIXTURES[name](NOW).state;
     assert.doesNotMatch(JSON.stringify(stageView(state, flowOf(state), SAMPLE_PLAN, null)), /potra/i, name);
   }
+});
+
+test("the failed Check's nino is the squashed one with the dizzy drawing over its head, in cyan (D332)", () => {
+  assert.equal(STAGE.stickers.checkFailed, 'failedCheck');
+  assert.deepEqual([...NINO_FOR.failedCheck], ['espatxarrat-efecte'], 'it replaces the falling nino');
+  for (const card of [1, 57, 332]) assert.equal(ninoFor('failedCheck', card), 'espatxarrat-efecte');
+  // The same cyan body as the squashed nino of U232 (b) (tools/ninos/stickers.ts).
+  const fills = (pose: string) => new Set(readFileSync(new URL(`nino-${pose}.svg`, NINOS), 'utf8').match(/#[0-9A-F]{6}/g));
+  assert.ok(fills('espatxarrat-efecte').has('#5CC8FF'));
+  assert.ok(!fills('espatxarrat-efecte').has('#FF4FA3'), 'no longer pink');
+  // Beside the ✗ where the board has it: 357 px wide in the box (61.5 % of the 580 px ✗), at −6° on screen like the ✗.
+  const sticker = rule('.check-result__sticker');
+  assert.match(sticker, /width: 61\.5%;/);
+  assert.match(sticker, /rotate: 0deg;/);
+  assert.match(rule('.check-result:is([data-result=\'incomplete\'], [data-result=\'fallen\'], [data-result=\'notValid\'])'), /rotate: -6deg;/);
 });

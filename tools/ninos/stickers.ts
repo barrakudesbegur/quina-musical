@@ -80,7 +80,8 @@ export const STICKERS: Readonly<Record<string, StickerSpec>> = {
   capita: { color: 'cyan' },
   cuiner: { color: 'green' },
   dimoni: { color: 'red' },
-  'espatxarrat-efecte': { color: 'pink' },
+  // the failed Check's nino (D303, D332): the squashed one with its dizzy drawing, in the squashed one's cyan
+  'espatxarrat-efecte': { color: 'cyan' },
   rosa: { color: 'gold' },
   'sardana-alt': { color: 'purple' },
   // the second set's best (#86)

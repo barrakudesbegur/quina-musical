@@ -69,7 +69,6 @@
   --stage-plaque-tilt: -2deg;
   --stage-plaque-title: 5.25rem;
   --stage-scrim: color-mix(in srgb, var(--color-bg-deep) 72%, transparent);
-  --stage-sticker-tilt: -12deg;
   --stage-review: #8c99d9; /* «Revisió manual»: a neutral slate blue, neither gold nor red (D123) */
   --stage-review-edge: #6573b8;
   --stage-review-title: 6.5rem;
@@ -1947,7 +1946,7 @@
 /* The Check: a compact plate "CARTRÓ #57" and the card-type badge over the card, whose covers float on the
    night background with their titles, with no box behind them. The result sits where it hides nothing that
    was checked (`--plaque-at`, `data-plaque` from model/check.ts): a valid card's gold plaque, or a failed
-   card's huge red ✗ over red light beams, with the fallen nino. A failed Check turns the plate slate. */
+   card's huge red ✗ over red light beams, with the dizzy squashed nino. A failed Check turns the plate slate. */
 .scene--check {
   padding: var(--space-4) var(--space-5);
 }
@@ -2378,7 +2377,7 @@
   text-wrap: balance;
 }
 
-/* A failed card: no plaque and no text, only the huge red ✗ (tilted −6°), the fallen nino beside it, and for
+/* A failed card: no plaque and no text, only the huge red ✗ (tilted −6°), the dizzy squashed nino beside it, and for
    a card of the wrong type a big card in its type's colour under the ✗. */
 .check-result:is([data-result='incomplete'], [data-result='fallen'], [data-result='notValid']) {
   width: var(--stage-cross);
@@ -2452,13 +2451,14 @@
   translate: -50% -50%;
 }
 
-/* The nino, fallen beside the ✗ (at −14° on screen). */
+/* The squashed nino with its dizzy drawing, beside the ✗ (D332; board Projector-Comprovacio-Fallida-D303: 357 px
+   wide in the box, its body where U232 (b) has it, at −6° on screen like the ✗ it sits in). */
 .check-result__sticker {
   position: absolute;
-  left: -53%;
-  top: 43%;
-  width: 57%;
-  rotate: var(--stage-sticker-tilt);
+  left: -69%;
+  top: -6.5%;
+  width: 61.5%;
+  rotate: 0deg;
   transition: opacity var(--dur-fast) linear var(--stage-delay-sticker);
 }
 

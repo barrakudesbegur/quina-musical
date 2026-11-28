@@ -5,8 +5,8 @@
 // a step back lifts the last mark off, and the snippet before it replays under its equaliser. Under review the
 // slate-blue «Revisió manual» plaque slides down over the top of the card, and the marks stay as the room saw them.
 // From the presenters' cue the result shows: a valid card's gold plaque; a failed card's huge red ✗ over red light
-// beams with the fallen nino, and no text (the failed song keeps its ✗ in the row). A card of the wrong type shows a
-// big card in its colour under the ✗. A Check discarded from its review fades out with the plate.
+// beams with the dizzy squashed nino (D332), and no text (the failed song keeps its ✗ in the row). A card of the wrong
+// type shows a big card in its colour under the ✗. A Check discarded from its review fades out with the plate.
 // The Desgraciat round's standing Check: a ✓ marks a song that has NOT sounded, and the Check stops on the first one
 // that has (its ✗, grey cover). Fallen (`check-fallen`): the ✗ lands over the half of the card away from that song,
 // whose tile is lifted above the scrim and pops; the sitting nino tumbles in beside the ✗ (the card sat down), and
