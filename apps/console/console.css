@@ -2286,6 +2286,40 @@
     --button-head-gap: var(--space-2);
   }
 
+  /* The doors and a break (D304, D195), as on the tablet: «Llançament» a slim line along the top, smaller than the big
+     «Començar la nit» / «Comença la quina» under the thumbs (its 2xl label and full strip made it the biggest block) */
+  .throw-button[data-layout='line'] {
+    --button-label-size: var(--text-lg);
+    --button-icon-size: 1.5rem;
+    --button-note-size: 0.75rem;
+    --two-level-strip: 1.75rem;
+    --two-level-strip-size: 0.8125rem;
+    --two-level-strip-icon: 1rem;
+  }
+
+  /* One row: the name, its note beside it; while the song plays, its time on a row of its own under them */
+  .throw-button[data-layout='line'] .button__body {
+    grid-template-areas:
+      'name note'
+      'time time';
+    column-gap: var(--space-3);
+  }
+
+  .throw-button[data-layout='line'] .button__note {
+    padding-left: 0;
+    text-align: start;
+  }
+
+  .throw-button[data-layout='line'] .two-level__meter {
+    justify-self: stretch;
+    min-width: 0;
+  }
+
+  .thumb-cluster__slot--next .thumb-cluster__intro {
+    --button-min-height: 5.5rem;
+    --button-label-size: var(--text-2xl);
+  }
+
   /* Narrow slots: the last round's top row and the end screen's side button keep to their names */
   .throw-button[data-layout='top'] {
     --button-label-size: var(--text-md);
