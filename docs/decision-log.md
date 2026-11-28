@@ -2174,3 +2174,11 @@ On the third drawing (D339): "cartro has to be bigger font size and londrina sam
 - The countdown and the price move down, centred vertically in the room above the wall.
 - The played Desgraciat's ink circle is smaller around its face; the Especial's star has no black border and rounded points; both icons a bit larger.
 By: the user. Source: the user's message of 29 Nov. Amends: D339. Lives in: requirements/screens.md › Projector.
+
+### D343 · The Premis drawer's sponsors as stickers · 2026-11-29 · Active
+The user, on the logos session's options (canvas v133, Mobil-Premis-Adhesius-Propostes): "b and c. keep in mind some logos are very long, they should have a max width. lgtm no need to make another proposal".
+- (b) «Col·laboren aquesta nit» is a centred wrapping flow of the prepared stickers at one phone zoom (×0.145, a round sticker about 66 px).
+- (c) A revealed round's prize rows show each prize's sponsor sticker beside it, at the same zoom; a headline prize with a sponsor carries it on its card; a sponsorless prize keeps the gift.
+- Very long logos get a maximum width (starting at 112 px in the rows and 176 px in the flow, tuned by eye); only those scale down, keeping their aspect.
+- Built without another drawing, by the logos session's helper.
+By: the user (to quina-musical-e0). Source: its report of 29 Nov. Amends: D244 (Mobil-Premis-D244's 32 px round icons and 4:3 tiles), D309. Lives in: requirements/screens.md › Player app.
