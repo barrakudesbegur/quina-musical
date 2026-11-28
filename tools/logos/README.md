@@ -71,9 +71,16 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
 | an open shape that should close (a circle drawn with a gap) | `"sticker": {"shape": "convex"}` |
 | a pale logo (cream, light gold) | `"ink": {"color": "#8c6a2c"}`, or another dark tone of its colour |
 
-The common scale is set by `STICKER_AREA`, `STICKER_RIM` and `STICKER_ELONGATION` in `prepare.py`. Every sticker gets
-the same rim in pixels. Each sticker's white shape gets about the same area, and a long logo a little more, so its
-letters don't get tiny.
+The common scale is set by the `STICKER_*` constants in `prepare.py`:
+- **The rim:** every sticker gets the same rim in pixels.
+- **The size:** each sticker is sized by the published "logo soup" normalisation, measured on the sticker itself. Its
+  sources: [Dan Paquette's proportional formula](https://danpaquette.net/read/automatically-resizing-a-list-of-icons-or-logos-so-theyre-visually-proportional/),
+  with [Logo Soup](https://github.com/johannschopplich/logo-soup)'s density compensation and its defaults, explained in
+  [Sanity's write-up](https://www.sanity.io/blog/the-logo-soup-problem).
+- **What that does:** every sticker's box gets about the same area. A solid, boxy sticker comes out a little smaller
+  and a sparse one a little bigger, so they look the same size side by side.
+
+The sheet `stickers-together.png` shows the result, with each sponsor's name under its sticker.
 
 ## A logo that arrives later
 

@@ -70,11 +70,17 @@ TOLERANCE = 0.10  # max channel difference from the background colour that still
 EDGE_BAND = 0.004  # the band unblended round an "edges" cut, as a share of the longer side (at least 2 px)
 NOISE = (0.06, 0.45)  # colour-to-alpha: below the first, background (JPEG noise); above the second, fully opaque
 # Every sticker file is at one common scale, so the screens show them all at one zoom (the user, 28 Nov: "always
-# proportional to each other", "adjust the sizes of each so they look visually uniform"): the same rim in pixels,
-# and each sticker's white shape about the same area, a long logo's a little more so its letters don't get tiny.
-STICKER_AREA = 160_000  # px², the white shape of a sticker whose logo is as long as it's tall (about 450 px across)
-STICKER_RIM = 20  # px, round every sticker: 5 % of √STICKER_AREA
-STICKER_ELONGATION = 0.25  # a logo n times longer than it's tall gets n^this times the area
+# proportional to each other", "adjust the sizes of each so they look visually uniform"), with the same rim in pixels.
+# Each sticker's size is the "logo soup" normalisation (Dan Paquette's proportional formula with Logo Soup's density
+# compensation, github.com/johannschopplich/logo-soup, its defaults), measured on the sticker itself:
+#   width = ratio^STICKER_SHAPE × STICKER_BASE × clamp((STICKER_DENSITY_REF / density)^(0.5 × 0.5), 0.5, 2),
+# ratio = the sticker's width ÷ height, density = its opacity summed over its box ÷ the box's area. So every box has
+# about the same area, a solid, boxy sticker comes out a little smaller and a sparse one a little bigger.
+STICKER_BASE = 556  # px: a round sticker (density π/4) comes out about 455 px across
+STICKER_SHAPE = 0.5  # 0: equal widths, 1: equal heights, 0.5: equal areas
+STICKER_DENSITY_REF = 0.35
+STICKER_DENSITY_EXP = 0.25  # Logo Soup's densityFactor 0.5 × densityDampening 0.5
+STICKER_RIM = 20  # px, round every sticker
 SMALL_SIDE = 400  # a source whose longer side is under this is reported as small
 INK_CONTRAST = 4.5  # a recoloured box colour is darkened until it reads on white at least this well (WCAG AA)
 NEAR_WHITE = 0.94  # a background at least this light in every channel is taken as pure white
@@ -348,32 +354,48 @@ def die_cut(logo: Image.Image, work: Path, rim: float, reach: float | None) -> I
     return Image.frombytes("RGBA", (size["width"], size["height"]), raw_out.read_bytes())
 
 
-def white_area(stuck: Image.Image) -> int:
-    return int((np.asarray(stuck)[..., 3] > 127).sum())
+def sticker_box(stuck: Image.Image) -> tuple[int, int, float]:
+    """The sticker's visible box (width, height) and its density: the opacity summed over the box ÷ the box's area."""
+    alpha = np.asarray(stuck)[..., 3].astype(np.float64) / 255
+    ys, xs = np.nonzero(alpha > 0.04)
+    box = alpha[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+    return box.shape[1], box.shape[0], float(box.sum() / box.size)
+
+
+def target_width(width: int, height: int, density: float) -> float:
+    ratio = width / height
+    scale = min(2.0, max(0.5, (STICKER_DENSITY_REF / density) ** STICKER_DENSITY_EXP))
+    return ratio**STICKER_SHAPE * STICKER_BASE * scale
 
 
 def sticker(transparent: Image.Image, work: Path, reach: float | None = None, shape: str | None = None) -> Image.Image:
-    """The logo's sticker at the common scale: sized so its white shape has the target area, with a STICKER_RIM rim."""
+    """The logo's sticker at the common scale: a STICKER_RIM rim, sized by target_width (measured on the sticker)."""
     if shape not in (None, "convex"):
         raise ValueError(f"unknown sticker shape {shape!r}")
     w, h = transparent.size
-    target = STICKER_AREA * (max(w, h) / min(w, h)) ** STICKER_ELONGATION
-    k = math.sqrt(target / (w * h))
-    for _ in range(5):
+    k = target_width(w, h, 0.8) / w
+    for _ in range(6):
         logo = transparent.resize((max(1, round(w * k)), max(1, round(h * k))), Image.Resampling.LANCZOS)
         stuck = die_cut(logo, work, STICKER_RIM / max(logo.size), reach)
         if shape == "convex":
             stuck = convex_backing(stuck)
-        area = white_area(stuck)
-        if abs(area / target - 1) < 0.015:
+        bw, bh, density = sticker_box(stuck)
+        want = target_width(bw, bh, density)
+        if abs(bw / want - 1) < 0.01:
             break
-        k *= math.sqrt(target / area)
+        # The rim stays STICKER_RIM px, so only the logo inside scales: aim the logo's width at the box's target.
+        k *= max(want - 2 * STICKER_RIM, 1) / max(bw - 2 * STICKER_RIM, 1)
     return stuck
 
 
 def together(stickers: list[tuple[str, Image.Image]], out: Path, zoom: float = 0.5, width: int = 2600) -> Path:
-    """Every sticker at the common scale (× zoom), in rows on the projector's navy, to judge them side by side."""
-    gap, pad = 28, 36
+    """Every sticker at the common scale (× zoom), in rows on the projector's navy, each with its name under it, to
+    judge their sizes side by side."""
+    gap, pad, label = 34, 36, 30
+    try:
+        font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 17)
+    except OSError:
+        font = ImageFont.load_default()
     scaled = [(name, s.resize((round(s.width * zoom), round(s.height * zoom)), Image.Resampling.LANCZOS)) for name, s in stickers]
     rows, row, x = [], [], pad
     for item in scaled:
@@ -384,16 +406,19 @@ def together(stickers: list[tuple[str, Image.Image]], out: Path, zoom: float = 0
         x += item[1].width + gap
     if row:
         rows.append(row)
-    height = pad * 2 + sum(max(s.height for _, s in r) for r in rows) + gap * (len(rows) - 1)
+    height = pad * 2 + sum(max(s.height for _, s in r) + label for r in rows) + gap * (len(rows) - 1)
     sheet = Image.new("RGBA", (width, height), NAVY + (255,))
+    draw = ImageDraw.Draw(sheet)
     y = pad
     for r in rows:
         tall = max(s.height for _, s in r)
         x = (width - (sum(s.width for _, s in r) + gap * (len(r) - 1))) // 2
-        for _, s in r:
+        for name, s in r:
             sheet.alpha_composite(s, (x, y + (tall - s.height) // 2))
+            text = name if draw.textlength(name, font=font) <= s.width + gap - 6 else name[: max(4, int(len(name) * (s.width + gap) / draw.textlength(name, font=font)) - 2)] + "…"
+            draw.text((x + s.width / 2, y + tall + 8), text, fill=(170, 178, 214), font=font, anchor="mt")
             x += s.width + gap
-        y += tall + gap
+        y += tall + label + gap
     path = out / "stickers-together.png"
     sheet.convert("RGB").save(path, optimize=True)
     return path
