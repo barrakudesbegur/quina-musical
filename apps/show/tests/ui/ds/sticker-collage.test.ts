@@ -228,13 +228,10 @@ test('one zoom: every sticker keeps its natural size relative to the others, wit
   }
 });
 
-test('the zoom stops where the longest side reaches the ceiling, and a later page keeps the first page\'s zoom or less', () => {
+test('the zoom stops where the longest side reaches the ceiling', () => {
   const stickers: CollageSticker[] = [{ id: 'long', width: 2000, height: 250 }, { id: 'badge', width: 455, height: 455 }];
   const c = stickerCollage(stickers, { ...PROJECTOR, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined });
   assert.ok(Math.abs(Math.max(...c.placed.map((p) => p.width)) - PROJECTOR.ceiling.side) < 1e-6);
-  const small: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 700, height: 420 }, obstacles: [], focus: undefined };
-  const pages = stickerCollagePages(SHAPES, small);
-  for (const page of pages) assert.ok(page.zoom <= pages[0].zoom + 1e-12);
 });
 
 test('a sponsor without a logo (its name) gets the set\'s average area at its aspect, and none of it changes the others', () => {
@@ -276,17 +273,33 @@ test('the tilts alternate sides in plan order, so neighbours lean apart', () => 
   assert.ok(alternations >= 3, `${signs}`);
 });
 
-test('more than fit at the floor: pages in plan order, the later ones never bigger', () => {
+test('more than fit at the floor: pages in plan order, split evenly, each at its own best zoom within the limits', () => {
   const small: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 700, height: 420 }, obstacles: [], focus: undefined };
   const pages = stickerCollagePages(SHAPES, small);
   assert.ok(pages.length >= 2);
   assert.ok(pages[0].placed.some((p) => p.index === 0), 'the headline on the first page');
   const firsts = pages.map((p) => Math.min(...p.placed.map((s) => s.index)));
   for (let i = 1; i < firsts.length; i++) assert.ok(firsts[i] > firsts[i - 1]);
+  const counts = pages.map((p) => p.placed.length);
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `balanced: ${counts}`);
   for (const page of pages) {
-    assert.ok(page.unit <= pages[0].unit + 1e-9);
+    assert.ok(page.unit >= small.floor.height - 1e-9 && page.unit <= small.ceiling.unit + 1e-9);
     checkCollage(page, SHAPES, small);
   }
+});
+
+test('10 sponsors that need two pages: 5 + 5, not 8 + 2', () => {
+  const ten = SHAPES.slice(0, 10);
+  // a region where about eight fit at the floor
+  for (const height of [520, 560, 600, 640]) {
+    const o: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 900, height }, obstacles: [], focus: undefined };
+    const pages = stickerCollagePages(ten, o);
+    if (pages.length !== 2) continue;
+    assert.deepEqual(pages.map((p) => p.placed.length), [5, 5]);
+    assert.deepEqual(pages.flatMap((p) => p.placed.map((s) => s.index)).sort((a, b) => a - b), ten.map((_, i) => i));
+    return;
+  }
+  assert.fail('no region gave two pages');
 });
 
 test('a phone grows the region downward only when the floor needs it', () => {

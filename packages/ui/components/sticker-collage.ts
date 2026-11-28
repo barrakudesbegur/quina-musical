@@ -215,24 +215,37 @@ export function stickerCollage(stickers: readonly CollageSticker[], options: Col
   return { placed: finish(placed, box), overflow: all.slice(k), unit, zoom: zoomOf(unit), height: box.height };
 }
 
-/** Every page, each the next run of the plan's order, the later ones never bigger than the first. */
+/**
+ * Every page, when they don't all fit one at the floor: as few pages as the floor allows, the plan's order split evenly
+ * across them (10 that need two pages: 5 + 5, not 8 + 2), each page packed at its own best zoom within the same limits
+ * (the unit measured on the whole set, so a zoom means the same on every page). One page when they fit; none when not
+ * even one fits.
+ */
 export function stickerCollagePages(stickers: readonly CollageSticker[], options: CollageOptions): Collage[] {
-  const pages: Collage[] = [];
-  let rest = stickers.map((s, i) => ({ s, i }));
-  let maxUnit = options.maxUnit;
-  // The whole set's reference, so every page is drawn at the same scale per unit (the later ones never bigger).
+  if (!stickers.length) return [];
   const reference = options.reference ?? referenceArea(stickers);
-  while (rest.length) {
-    const page = stickerCollage(
-      rest.map((r) => r.s),
-      { ...options, maxUnit, reference, seed: pages.length ? `${options.seed}#${pages.length + 1}` : options.seed },
-    );
-    if (!page.placed.length) break;
-    pages.push({ ...page, placed: page.placed.map((p) => ({ ...p, index: rest[p.index].i })), overflow: page.overflow.map((i) => rest[i].i) });
-    maxUnit ??= page.unit;
-    rest = page.overflow.map((i) => rest[i]);
+  const seedOf = (k: number) => (k ? `${options.seed}#${k + 1}` : options.seed);
+  const first = stickerCollage(stickers, { ...options, reference });
+  if (!first.overflow.length) return first.placed.length ? [first] : [];
+  if (!first.placed.length) return [];
+  // the fewest pages: the first run that fits at the floor sets how many a page can hold
+  for (let count = Math.ceil(stickers.length / first.placed.length); count <= stickers.length; count++) {
+    const pages: Collage[] = [];
+    let at = 0;
+    for (let k = 0; k < count; k++) {
+      const size = Math.ceil((stickers.length - at) / (count - k));
+      const ids = Array.from({ length: size }, (_, n) => at + n);
+      at += size;
+      const page = stickerCollage(
+        ids.map((i) => stickers[i]),
+        { ...options, reference, seed: seedOf(k) },
+      );
+      if (page.overflow.length || !page.placed.length) break;
+      pages.push({ ...page, placed: page.placed.map((p) => ({ ...p, index: ids[p.index] })), overflow: [] });
+    }
+    if (pages.length === count) return pages;
   }
-  return pages;
+  return [];
 }
 
 /** A sticker's outline as placed: its hull (or its box) tilted and moved to its spot, px. */
