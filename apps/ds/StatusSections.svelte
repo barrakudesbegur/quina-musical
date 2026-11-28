@@ -1,7 +1,7 @@
 <!--
   Work stream S's gallery sections (status, the finale, the stickers): E1 Ring, E2 Garland + HeatMeter (its own file,
   sections/HeatGarland.svelte), E3 Toast, F1 Nino, F2's compact «Editar», G1 StickerTitle, G2 Plate, G4 LogoTile +
-  SponsorList / SponsorStrip, G5 QrBlock. Each in its variants and states at the page's density; the projector's pieces
+  SponsorList / SponsorStrip, the sponsor stickers (SponsorList's stickers, the sticker wall, the collage), G5 QrBlock. Each in its variants and states at the page's density; the projector's pieces
   show on /ds/?density=projector. Captions in English (GLOSSARY.md); the words inside the components are UI content, so
   Catalan.
 -->
@@ -33,6 +33,9 @@
   import { PLAYER_TOASTS } from '../player/actions.ts';
   import CardMark from '../player/components/CardMark.svelte';
   import { SponsorStrip } from '../stage/render/parts.ts';
+  import { imagePixels, stickerDataUrl } from '../../packages/ui/components/sticker-canvas.ts';
+  import { StickerWallDom } from '../../packages/ui/components/sticker-wall-dom.ts';
+  import { wallSeed } from '../../packages/ui/components/sticker-wall.ts';
   import { QrBlock } from '../stage/render/qr.ts';
   import HeatGarland from './sections/HeatGarland.svelte';
   import ConsoleFinale from './sections/ConsoleFinale.svelte';
@@ -82,6 +85,29 @@
   let collageSeed = $state(1);
   let collageRun = $state(0);
 
+  /**
+   * The stand-ins as stickers (D328): each drawn logo made into its sticker here, the way tools/logos and Admin make the
+   * real ones (sticker-sizing.ts: the 20 px rim, the logo-soup size), so every demo shows synthetic stickers at the
+   * common scale, never a real logo (D307). Null until they're made.
+   */
+  async function asStickers(list: readonly SponsorLogo[]): Promise<SponsorLogo[]> {
+    return Promise.all(
+      list.map(async (s) => {
+        if (!s.logo) return s;
+        const sticker = await imagePixels(s.logo, 3).then((p) => stickerDataUrl(p)).catch(() => null);
+        return { name: s.name, logo: sticker };
+      }),
+    );
+  }
+  let collageStickers = $state<SponsorLogo[] | null>(null);
+  let listStickers = $state<SponsorLogo[] | null>(null);
+  $effect(() => {
+    void asStickers(COLLAGE).then((s) => (collageStickers = s));
+    void asStickers(SPONSORS).then((s) => (listStickers = s));
+  });
+  /** The sticker wall's round (D339: the order shuffles for every round). */
+  let wallRound = $state(4);
+
   const MOMENTS = Object.keys(NINO_FOR) as NinoMoment[];
   const PLATES: PlateColor[] = ['gold', 'orange', 'slate', 'periwinkle', 'live', 'snow', 'red'];
   const PLATE_WORDS: Record<PlateColor, string> = {
@@ -128,6 +154,23 @@
         raf = requestAnimationFrame(loop);
       });
       return () => cancelAnimationFrame(raf);
+    };
+  }
+  /** The sticker wall (packages/ui sticker-wall-dom.ts): `rows` 1 (before the night) or 2 (the Break, D339), at the
+   * stage's sizes; `count` of the stand-in stickers, `round` its seed. */
+  function wall(rows: 1 | 2, count: number, round: number, list: readonly SponsorLogo[]) {
+    return (node: HTMLElement) => {
+      const w = new StickerWallDom({ rows, height: rows === 2 ? 340 : 160, gap: 28, pxPerSec: 60, pageMs: 8000 }, 'Patrocinadors');
+      w.set(list.slice(0, count), wallSeed(round));
+      node.append(w.root);
+      let raf = requestAnimationFrame(function loop(t) {
+        w.tick(t);
+        raf = requestAnimationFrame(loop);
+      });
+      return () => {
+        cancelAnimationFrame(raf);
+        w.root.remove();
+      };
     };
   }
   function qr(node: HTMLElement) {
@@ -391,11 +434,16 @@
     <div class="ds-s__strip" {@attach strip(1, 3)}></div>
   {:else}
     <p class="ds-prose">
-      The phone’s list (#90, D-v): big tiles, two a row, in a list that scrolls. A tap opens the logo larger in a dialog that grows out of its tile
-      (a view transition; reduced motion fades). Logos are contained, never cropped; a sponsor without a logo shows its name.
+      The phone’s list (D343 (b), «Col·laboren aquesta nit»): every sponsor as its sticker at the phone’s one zoom (× 0.145 of the prepared files, a round one about 66 px),
+      a very long one at most 176 px wide (its aspect kept), in a centred wrapping flow with the same gap both ways, no cells; a sponsor without a file shows its name plate. A tap opens it larger in a dialog that grows out of it (a view transition; reduced motion fades). The stand-ins are small drawn logos made into stickers here.
     </p>
     <div class="ds-s__phone">
-      <SponsorList sponsors={SPONSORS} />
+      {#if listStickers}<SponsorList sponsors={listStickers} />{/if}
+    </div>
+    <h3>layout: row</h3>
+    <p class="ds-prose">The phone’s Break and the end of the night: one row that scrolls sideways, at the same zoom.</p>
+    <div class="ds-s__phone">
+      {#if listStickers}<SponsorList sponsors={listStickers} layout="row" />{/if}
     </div>
   {/if}
   <h3>LogoTile</h3>
@@ -405,13 +453,36 @@
       {@render cell(sponsor.logo ? 'a logo, contained' : 'no logo yet: the name', l)}
     {/each}
   </div>
+  {#if projector}
+    <h3>Sticker wall</h3>
+    <p class="ds-prose">
+      Every sponsor as its prepared sticker (D309, D328), all at one zoom, their natural sizes in proportion (D336): the tallest fills its row. One row
+      before the night (160 px); the Break’s two rows laid like bricks (D339), each top sticker centred on a joint of the row below. The order is
+      shuffled for every round by its seed (<code>wallSeed(round)</code>): the same round, the same order. It pans like the logo strip (60 px/s, from a
+      random point; reduced motion: still, a page every 8 s); the loop is the wall drawn twice, so it never shows a seam. The stand-ins are stickers
+      made here from drawn logos, never real ones. Not yet placed in the Break (the Orchestrator places it after the user’s look).
+    </p>
+    <div class="ds-s__collage-bar">
+      <Button size="xs" color="purple" label="Another round (Quina {wallRound + 1})" sound="small" onclick={() => wallRound++} />
+    </div>
+    {#if collageStickers && listStickers}
+      {@const all = [...collageStickers, ...listStickers.filter((s) => s.logo && !collageStickers?.some((c) => c.name === s.name))]}
+      <h3>rows: 2 · the Break (D339) · round {wallRound}</h3>
+      {#key wallRound}<div class="ds-s__strip" {@attach wall(2, all.length, wallRound, all)}></div>{/key}
+      <h3>rows: 1 · before the night</h3>
+      <div class="ds-s__strip" {@attach wall(1, all.length, 0, all)}></div>
+      <h3>A short list (3)</h3>
+      <div class="ds-s__strip" {@attach wall(1, 3, 0, all)}></div>
+    {/if}
+  {/if}
   <h3>Sticker collage</h3>
   <p class="ds-prose">
-    A Celebration’s sponsors (D285, D287), as die-cut stickers made in the browser from each logo (<code>logo-sticker.ts</code>, <code>die-cut.ts</code>:
-    the logo untouched, a white rim of 5 % with its holes filled, no keyline) and packed together by <code>sticker-collage.ts</code> round what the box
-    holds, by their real shapes: every sticker the same area, the headline’s sponsor 30 % more; never under the floor
+    A Celebration’s sponsors (D285, D287, D312): those who gave its prize, with the money-only sponsors spread to its round (D317), as their prepared
+    sticker files shown as they are (D328: no die-cut in the browser; the hull from each file’s alpha), packed together by <code>sticker-collage.ts</code>
+    round what the box holds, by their real shapes: every sticker at one zoom, its natural size × the zoom, so their sizes stay in proportion (D336: no
+    bigger headline sponsor, no random size variety); the set’s average sticker never under the floor
     ({projector ? 'the SponsorStrip’s 240 × 150 tile' : '112 × 70, the phone’s logo tile'}), bigger for fewer; tilted 3–9°, a wordmark less; the white rims may
-    overlap, never a logo. The same seed (the Celebration’s key) draws the same collage. They slap on one at a time from the headline outward
+    overlap, never a logo. The same seed (the Celebration’s key) draws the same collage. They slap on one at a time from the first outward
     ({projector ? 'from 900 ms, 110 ms apart' : 'from 200 ms, 80 ms apart'}); reduced motion: they fade in together. A sponsor with no logo gets its name.
   </p>
   <div class="ds-s__collage-bar">
@@ -435,19 +506,19 @@
           <div class="ds-s__collage-nino" style:left="{SCENE.left.x}px" style:top="{SCENE.left.y}px" style:height="{SCENE.left.height}px"><Nino pose="mans-adalt" size={SCENE.left.height} tilt={-4} motion="none" /></div>
           <div class="ds-s__collage-nino" style:left="{SCENE.right.x}px" style:top="{SCENE.right.y}px" style:height="{SCENE.right.height}px"><Nino pose="angel" size={SCENE.right.height} tilt={5} motion="none" /></div>
           <div class="ds-s__collage-box">
-            <StickerCollage sponsors={COLLAGE.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={SCENE_OBSTACLES} focus={{ x: 720 - 32, y: 830 - 32 }} label="Patrocinadors del premi" />
+            {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={SCENE_OBSTACLES} focus={{ x: 720 - 32, y: 830 - 32 }} label="Patrocinadors del premi" />{/if}
           </div>
         </div>
       </div>
     {:else}
       <div class="ds-s__collage-phone">
-        <StickerCollage sponsors={COLLAGE.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="phone" grow={1200} label="Patrocinadors del premi" />
+        {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="phone" grow={1200} label="Patrocinadors del premi" />{/if}
       </div>
     {/if}
   {/key}
   <p class="ds-gallery__note">
-    The stand-in logos are drawn here; the boards (Projector-Celebracio-Stickers) show the real 2025 logos. Not yet placed in the stage’s or the
-    phone’s Celebration (design only until the user says so).
+    The stand-in stickers are made here from drawn logos; the boards (Projector-Celebracio-Stickers) show real ones. On the projector’s Celebrations
+    since D312; the phones have no Celebration screen (D315, D334), so the phone look is the collage’s alone.
   </p>
 </section>
 
@@ -597,6 +668,9 @@
 
   .ds-s__strip {
     margin-inline: calc(-1 * clamp(var(--space-4), 4vw, var(--space-7)));
+    /* the strip measures its own width to loop: never let its track widen it */
+    contain: inline-size;
+    min-width: 0;
   }
 
   .ds-s__qr {
