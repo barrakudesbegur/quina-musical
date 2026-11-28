@@ -8,7 +8,7 @@ import { checkGamePlan, type GamePlan } from '@quina/protocol';
 import { planSummary } from './plan.ts';
 
 export interface UploadOptions {
-  /** The cloud's https origin, e.g. https://quina-dev.barrakudesbegur.org, or the local Worker's http://localhost:8787. */
+  /** The cloud's https origin, e.g. https://quina.barrakudesbegur.org, or the local Worker's http://localhost:8787. */
   cloud: string;
   /** The laptop's Access service token headers (any signed-in caller may GET and PUT the plan). */
   headers: Record<string, string>;

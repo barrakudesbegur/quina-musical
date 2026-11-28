@@ -101,7 +101,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
 - The cloud console with an organizer's Google login has never been used on the night's network.
 
 **Admin, the plan and the logos:**
-- **The plan on quina-dev is a placeholder:** the Orchestrator's example bundles (`temp/wip prizes/2026-example-bundles.json`), not the organizers' real prizes.
+- **The cloud's plan is a placeholder:** the Orchestrator's example bundles (`temp/wip prizes/2026-example-bundles.json`), not the organizers' real prizes.
 - 56 of 58 sponsors have a logo. s-and-s and peixos-arnau have no file (U16).
 - The logos were cleaned by an agent and uploaded with the edition tool. **No organizer has uploaded a logo through Admin's Google login yet** (U16).
 - The edition file (D116) is built but not committed (U75).
@@ -113,7 +113,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
 - **Takeover by a spare laptop** is covered by link.e2e and unit tests, but has never been done between two real laptops.
 - **The laptop-only presenters' rehearsal** has never been rehearsed.
 - **Admin's manual resume** is covered by the cloud's tests, but has never been done by a person.
-- **The optional Access destinations for the QR domain** (deploy-plan step 7.4) aren't set.
+- **Access on quina.barrakudesbegur.org** (D337, deploy-plan step 7.4) isn't set yet: until it is, organizers and the laptop stay on quina-dev.
 
 ### 3. The rehearsal tooling, and why it passed while the test went wrong
 
@@ -134,7 +134,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
 - **The startup procedure:** it never runs the runbook's commands, profiles, the Start click or the preflight.
 - Safari or iOS, real devices, the deployed Worker, and a network change.
 
-**`desgraciat-live.spec.ts`** is an opt-in run of one Desgraciat round against quina-dev, with one phone. Like the e2e, it checks state, not experience.
+**`desgraciat-live.spec.ts`** is an opt-in run of one Desgraciat round against the deployed cloud, with one phone. Like the e2e, it checks state, not experience.
 
 **«Proves» (D292):**
 - Sound engine unit-tested its gates and `testJump` from 14 moments, and Frontend tested the card.
@@ -172,8 +172,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
   - U19: real devices;
   - U64: R2's payment method;
   - U126: whether any Admin edits were lost;
-  - U220: the Wii remote with MacWiiPair;
-  - the Access destinations for the QR domain.
+  - U220: the Wii remote with MacWiiPair.
 
 ## Now (2026-11-28, after the user's prod test)
 
@@ -187,7 +186,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
 
 - **D227 and D235, the realistic run in production (27 Nov):**
   - **The edition tool's shared parts** (tools/edition, `npm run edition`): `check`, `upload` (preview, then `--yes` saves the cloud's plan to `data/link/backups/` and PUTs; `--start "YYYY-MM-DD HH:MM"` moves the start, Begur's time, and the doors an hour before, for a test, without touching the file), and `logos` (sips to the 300 KB limit, POST /api/media, paths written into the plan). The laptop's service token may now save the plan and upload images (a separate agent token is U63). `build 2026` assembles the plan source, the repertoire's songs (Sound engine's `editionSongs`) and its cards (song ids) into `data/editions/2026.json`, checked with the protocol's `checkEdition` (628 KB; committing it waits on U75).
-  - **The plan is up on quina-dev:** `data/editions/2026.plan.json` (tracked): D192's order with D193's and D226's sides, the 10-minute Descans after round 6, the Orchestrator's example bundles (96 prizes, 58 sponsors, 55 logos; no money), 27 Dec times. The old plan is saved in `data/link/backups/`. The test's start time is U204: re-upload with `--start`, then a plain upload restores 27 Dec.
+  - **The plan is up on the cloud:** `data/editions/2026.plan.json` (tracked): D192's order with D193's and D226's sides, the 10-minute Descans after round 6, the Orchestrator's example bundles (96 prizes, 58 sponsors, 55 logos; no money), 27 Dec times. The old plan is saved in `data/link/backups/`. The test's start time is U204: re-upload with `--start`, then a plain upload restores 27 Dec.
   - **The 2026 temporary cards and covers are on both names** (`db958fd2`): deploys now name their repertoire (`QUINA_REPERTOIRE=2026 npm run deploy`; assets.ts refuses dist/ without one).
   - **The voice cues sync** (roots `voice-cache` and `voice-data`, D198, D202–D204; `voice/` left out of the default repertoire's `cache` and `data` roots), with a preflight check (FAIL a missing cue or file, WARN placeholders). The Worker's `SYNC_ROOTS` takes them, so they go up with the next push.
   - **The 2026 media is in R2, by content (D248; last pushed 28 Nov after Sound engine's renumber):** `manifests/2026.json` names 2,783 files in 2,772 blobs, 8.04 GB, 0 unnamed. 135 songs: pool 1 has 70, pool 2 has 70, 5 shared (5, 44, 46, 54, 62); the 66 renumbered songs cost nothing (same blobs), the 2 new ones (#93, #112) went up. Folders named `_retired/` (dropped songs, kept locally) are never synced (`b4aa6fb`). When Sound engine changes hooks, stems or voices: push (only new hashes go), then `npm run media -- prune` and `--yes`. Since `e3de22c4` R2's transient `10001` errors are retried. `data/*/repertoires/2026-before-final` is the old fetch's, never pushed; deleting it waits on the user.
@@ -200,7 +199,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
 - **Resume here (the deploy cycle, as run all day on 27 Nov):**
   - Make a detached worktree in your scratchpad (`git worktree add --detach <scratchpad>/wt-fix origin/main`) and link it as "The shared tree" says below. Then for each sha: `git checkout -q --detach <sha>`, and relink new root node_modules entries (`for e in <repo>/node_modules/*; do n=$(basename $e); [ "$n" = "@quina" ] && continue; [ -e node_modules/$n ] || ln -s "$e" node_modules/$n; done`).
   - The e2e: `cd tools/e2e && QUINA_OUT_DIR=<repo>/data/out npx playwright test --reporter=line` (1 passed, 1 skipped, about 4 min). Don't run the cloud suite (`npm test` in apps/cloud) at the same time, nor in the shared checkout: once it hung in link.e2e for 10 minutes.
-  - Deploy: `cd apps/cloud && QUINA_REPERTOIRE=2026 npm run deploy`. Verify both names (`/`, `/26/123`; `/console/` and `/admin/` 302 on quina-dev), and `/api/ping` and `/api/plan` with the token from `.env.link` (`QUINA_CLOUD_URL`'s wss origin as https; headers `CF-Access-Client-Id` and `CF-Access-Client-Secret`).
+  - Deploy: `cd apps/cloud && QUINA_REPERTOIRE=2026 npm run deploy`. Verify the name (`/`, `/26/123`; `/console/` and `/admin/` 302 to the Google login), and `/api/ping` and `/api/plan` with the token from `.env.link` (`QUINA_CLOUD_URL`'s wss origin as https; headers `CF-Access-Client-Id` and `CF-Access-Client-Secret`).
   - Then a deploy-plan.md row and this file's deploy list, committed by path; `git fetch`, rebase onto origin (check the incoming commits don't touch apps/cloud), push the explicit sha.
 - **The player's PWA is live (`956645b2`, 27 Nov, D221–D223).** Agreed with Frontend: the worker `/player-sw.js` (scope `/`, `updateViaCache: 'none'`; never `/sw.js`, which stays last year's kill switch), caches prefixed `quina-player-`, `/player.webmanifest`, fixed icons under `/icons/` (`player-192`, `player-512`, `player-maskable-512`, `player-badge-96`, `apple-touch-icon-180`, all `.png`), from the UI build's public folder at `apps/show/dist/`. The worker never answers `/console/`, `/admin/`, `/api/`, `/ws/`, `/media/`, `/sw.js`, non-GET or cross-origin requests (Access's 302 must never be cached). Done: scripts/assets.ts copies the three into dist/ (and warns while the UI build lacks them); static/_headers gives them `no-cache` (the manifest `application/manifest+json`) and hashed `/assets/*` a year, immutable; test/node/static.e2e.test.ts checks it; live since `650d9089`. When Frontend's files land: check them live after that deploy (the deploy's PWA warning goes).
   - **For Sound engine when the pause lifts** ("not now" in docs/HANDOFF.md since 27 Nov: Sound engine does important tasks only): the relay's `--dist` serving (apps/show/relay/server.ts `serveFile`, one `cache` per target) needs the same `no-cache` for `/player-sw.js` and the manifest, and a MIME type for `.webmanifest`. Service workers need a secure context, so on the venue LAN over plain http (not localhost) the worker won't register at all; the relay part matters only for localhost.
@@ -276,13 +275,13 @@ What follows was checked against the code, docs/requirements/operations.md and d
   - **The e2e** runs the presenter-paced Check (`0cabdf1`): a claim reviewed then discarded, a Line by presses, and a two-card Bingo with automatic reveal (the second card fails, then the press for the Celebration). Green on step 2 and on the finale.
     - **Frontend's rule:** read the stage's `check` only while its scene is `check`. A lone pass goes straight to the Celebration.
   - **R2:** the breaks set, the intro, the throw song and Pausa's set (in `pausa/`) are pushed. The old top-level `interval-*` keys left the manifest and wait for the post-night prune (agreed with Sound engine: under a cent a month). Hold's `audition/` is excluded.
-  - **The plan-save bug** (`2503050`): edits that change nothing public were lost when the GameRoom restarted. U126 asks the user to check quina-dev.
+  - **The plan-save bug** (`2503050`): edits that change nothing public were lost when the GameRoom restarted. U126 asks the user to check the cloud's plan.
 - **Next:**
   - **D284's preflight side is in** (`1a9714c`): «Audio clock» (Network) FAILs while the relay's last state has `audioStalled` and a show page is connected, quoting the runbook's fix; `audioStalled` is in the projection test's and the e2e's forbidden keys.
   - **D282, held by the user (28 Nov: resumed in a later session, with Rubber Band in WebAssembly, the backup remote and each device's place):** "a mac app that i open and has a basic ui that has buttons". The brief is the Orchestrator's message of 28 Nov and docs/research/reports/laptop-app.md (option a). My design notes: `npm run night -- --repertoire 2026` (tools/laptop) supervises caffeinate, the relay with `--lan`, the link, the two Chrome windows from chrome-profiles.ts, then the preflight; `--laptop-only`, `--fresh`; it stops its children cleanly. The supervisor itself (not the relay: stopping the relay would kill the page) serves the control page and its status API on 127.0.0.1 only, gathering the lights from the relay's state, the link, `/api/health` and the audio output. The control page's look is Frontend's (a board first); the data side and a `.app` built in the repo (osacompile or a shell bundle, so no quarantine) are mine. Build nothing until the Orchestrator relays the go.
   - **D268 is complete** (`7c2c6a5` mine; Sound engine's step 3 `d6bb94a` dropped `pool` everywhere): every reader takes a song's `pools`; R2 has the index without `pool` (1 blob, the old one pruned).
   - **D234's lock through the cloud is live** (`e3de22c4`): each cloud console's commands carry `from: cloud:<its hello clientId>`, and the link hands the relay `cloud.consoles { ids }` (Sound engine's `ed63184`). A laptop's link must run the new code (`npm run link` restarted) to forward the list. Frontend checks it live.
-  - remember that one Worker serves both names, so every deploy also changes what the QR codes open;
+  - remember that the one Worker serves the QR domain, so every deploy also changes what the QR codes open;
   - Sound engine's `upcoming` event (D170, getUpcoming) is private: add it to the scans when it lands;
   - the fail cue's 3 s in `check` (Sound engine's `a54d866`): the e2e can check the stage's `data-cue="fail"` there;
   - **D178**: each set of 70 songs is a pool (Pool 1, Pool 2); what the tools prepare together is the **repertoire** (agreed with Sound engine and the Orchestrator; "library" is the logo library's). My side is `40e3df1` (deployed as `c93f219c`): `--repertoire` everywhere, R2 under `repertoires/<name>/` (manifest v2), the preflight's Repertoire group. The old `pools/` keys stay, unreachable by the tool, until deploy-plan step 6.5 expires them (after this year's push: until then they're R2's only copy of the Hold and Interval music);
@@ -291,14 +290,13 @@ What follows was checked against the code, docs/requirements/operations.md and d
 - **Not building:** Pausa in the journal (U111); the edition file's `build`, cloud-kept versions and reset (U68–U75); a token of its own for agents (U63).
 - **Blocked:** nothing.
 - **Waiting on the user** (docs/open-questions.md):
-  - optionally, the Access destinations for `quina.barrakudesbegur.org` (deploy-plan step 7.4);
   - **U16**, the logo library upload;
   - **U19**, real devices;
   - **U55** (Sound engine's), preparing Pool 1;
   - **U63**, **U68–U75**: the plan tool, its `quina-agent` token, and the edition file;
   - **U64**, a glance at Cloudflare's billing for R2's payment method;
   - **U79** and **U150**: whether phones show a Review, and the finale;
-  - **U126**, whether any Admin edits on quina-dev were lost to the plan-save bug;
+  - **U126**, whether any Admin edits were lost to the plan-save bug;
   - the permission rules for deploys and R2 pushes (`/permissions`), which only the user can add.
 
 **What this covers:** the cloud (`apps/cloud`: the Worker, one GameRoom Durable Object per edition, Access, R2), the laptop's cloud link, media sync and preflight (`apps/cloud/laptop`), the public feed for phones (with UI; `packages/protocol/public.ts`), the load test, CI (`.github/workflows/ci.yml`), the end-to-end test (`tools/e2e`) and the laptop setup (`tools/laptop`). The Game journal is shared with Sound engine.
@@ -388,7 +386,7 @@ Nothing half-built. Card type per round and the Desgraciat round are done on Pla
 ## Waiting on the user
 
 - **deploy-plan step 6:** this year's repertoire (the playlist isn't final). Don't start.
-- **deploy-plan step 7.4 (optional):** Access destinations for `quina.barrakudesbegur.org`. Until then, organizers and the laptop use quina-dev.
+- **D337, one name:** Access destinations for `quina.barrakudesbegur.org` (deploy-plan step 7.4), the laptop's `.env.link` moved to it, then quina-dev dropped (step 7.6).
 - **Open questions** in `docs/open-questions.md`: the player checked on desktop only (U19). The printed cards being public is answered (D78: public unless there's a reason).
 - **The logo library** isn't uploaded yet. Admin's upload needs a person's Google login. The user offered to sign in and let Platform drive their Chrome, but that was called off. Only start it if the user asks directly.
 
@@ -398,7 +396,7 @@ Nothing half-built. Card type per round and the Desgraciat round are done on Pla
 - **Free plan.** A pessimistic night is about half the daily request quota; rehearsals the same UTC day share it (deploy-plan step 5).
 - **R2 is 10 GB free, and going past it is fine (D113).** Last year's songs take 6.6 GB. For size: Each song is about 92 MB in the bucket (the decoded `mix.flac` about 45 MB, plus `stems/` about 47 MB). With the shared Hold and Interval music, that's room for about **100 songs**. Past that, R2 just costs a few cents a month (D113); option d above shrinks it if needed. Measure it once the repertoire is prepared (2 Dec): `npm run media -- prune` shows the bucket against 10 GB.
 - **The shared tree.** Other sessions' uncommitted edits sit in the same checkout: commit by path, and test the committed state in a detached worktree of HEAD (node_modules symlinked, `QUINA_OUT_DIR` pointing at the real `data/out`). Never `rm` inside a copy whose node_modules is a symlink. When main and origin have diverged, use `npm run sync-main`, never `pull --rebase --autostash`. For the e2e in a worktree, also link `data/out`, `data/cache`, the untracked `data/media/*` folders and `tools/prep/.venv` (the relay renders Blends with it; without it the relay crashes at the first Check).
-- **The live Desgraciat run** (`QUINA_LIVE_CLOUD=https://quina-dev.barrakudesbegur.org npx playwright test desgraciat-live` in tools/e2e) leaves a rehearsal Game as quina-dev's current Game. Its phone screenshots go to `tools/e2e/results/`. Run it again after any change to the feed or the player's Desgraciat screens.
+- **The live Desgraciat run** (`QUINA_LIVE_CLOUD=https://quina.barrakudesbegur.org npx playwright test desgraciat-live` in tools/e2e) leaves a rehearsal Game as the cloud's current Game. Its phone screenshots go to `tools/e2e/results/`. Run it again after any change to the feed or the player's Desgraciat screens.
 - **Don't commit** `legacy/2025/last-year-data/` (last year's app database export: personal data) or anything from `legacy/2025` that isn't Platform's.
 - **macOS has no `timeout`:** use `perl -e 'alarm N; exec @ARGV' …`.
 
@@ -414,8 +412,8 @@ From the repo root, once: `npm install` (workspaces). Then:
 
 **Run:**
 - `npm run dev` in apps/cloud: wrangler dev on http://localhost:8787 (copy `.dev.vars.example` to `.dev.vars` first).
-- `npm run link` in apps/cloud: the laptop link, relay → cloud (`.env.link` for quina-dev).
+- `npm run link` in apps/cloud: the laptop link, relay → cloud (`.env.link` for quina.barrakudesbegur.org).
 - `npm run preflight` in apps/cloud: before every rehearsal and show.
 - `npm run setup:laptop` (repo root): a spare show laptop, safe to rerun.
 
-**Deploy (quina-dev, within the guard-rails in docs/team.md):** `npm run build` in apps/show; then in apps/cloud `npm test`, `npm run assets`, `npx wrangler deploy`; check `/api/health`, the player, a locked route (403 or the Google login); log it in deploy-plan.md with its undo.
+**Deploy (quina.barrakudesbegur.org, within the guard-rails in docs/team.md):** `npm run build` in apps/show; then in apps/cloud `npm test`, `npm run assets`, `npx wrangler deploy`; check `/api/health`, the player, a locked route (403 or the Google login); log it in deploy-plan.md with its undo.

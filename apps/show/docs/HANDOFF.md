@@ -314,7 +314,7 @@ This section is the sound engine's real state. Four read-only audits checked it 
     - Create `data/pools/2026.json`, tracked, with `cardsJson` set to `apps/cards/dist/cards.json`. The user makes the cards with `npm start -- --pool 2026` in apps/cards; `--check` validates without writing.
     - Copy today's `apps/cards/dist/{cards,card-types}.json` to `data/pools/default/cards/`, byte-identical, with 65b74ef's fixes; not legacy's file, which repeats #398's and #492's lines. Point `data/pools/default.json`'s `cardsJson` there. Gitignore `data/pools/*/cards/*.pdf`.
     - Make my tests read the cards through the default pool (relay/pool.ts `loadPool('default').cardsJson`, pool.py): support/harness.ts, support/data.ts, the cards, phase and shuffle tests, support/desgraciat.ts, support/listen-demo.ts, tools/prep/tests/test_pool.py, the engine/src/game/cards.ts comment.
-    - Frontend: the UI tests check both files, and the fixtures read the default pool's copy. Backend: the e2e reads `loadPool().cardsJson`; the live run checks that quina-dev serves the same cards; deploys name their pool, and the preflight checks the cloud's cards match.
+    - Frontend: the UI tests check both files, and the fixtures read the default pool's copy. Backend: the e2e reads `loadPool().cardsJson`; the live run checks that the cloud serves the same cards; deploys name their pool, and the preflight checks the cloud's cards match.
   - **After the cut (about 70 songs):** fetch the playlist again (`fetch.py` from `data/media/2026`), then remake the temporary cards with `npm start -- --pool 2026-temp` in apps/cards. Download new songs, if any, with the VPN off.
   - **1–3 Dec, if the playlist is ready on 1 Dec (D83):**
     - fetch it, then download the rest with the VPN off;

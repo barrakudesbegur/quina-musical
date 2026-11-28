@@ -47,7 +47,7 @@ export interface RootDir {
 
 /** Where the cloud is, and how hard to try. */
 export interface CloudOptions {
-  /** The cloud's https origin, for example https://quina-dev.barrakudesbegur.org. */
+  /** The cloud's https origin, for example https://quina.barrakudesbegur.org. */
   cloud: string;
   /** The Access service token headers (none for wrangler dev). */
   headers: Record<string, string>;

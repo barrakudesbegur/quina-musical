@@ -35,7 +35,7 @@ function seq(values: number[]): () => number {
 
 test('the show laptop is a page opened from the machine itself: loopback names and addresses', () => {
   for (const host of ['localhost', 'LOCALHOST', '127.0.0.1', '127.0.1.1', '::1', '[::1]', 'quina.localhost']) assert.equal(isShowLaptop(host), true, host);
-  for (const host of ['192.168.43.10', '10.0.0.5', 'quina.barrakudesbegur.org', 'quina-dev.barrakudesbegur.org', 'tauleta.local', '']) assert.equal(isShowLaptop(host), false, host);
+  for (const host of ['192.168.43.10', '10.0.0.5', 'quina.barrakudesbegur.org', 'tauleta.local', '']) assert.equal(isShowLaptop(host), false, host);
 });
 
 test('a sample is picked at random, never the one that played last when there is another', () => {

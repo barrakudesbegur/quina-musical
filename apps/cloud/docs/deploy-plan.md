@@ -148,21 +148,24 @@ Cloudflare documents Access for `workers.dev` only for a whole URL ("Access can 
   Cloudflare then creates the DNS record and the certificate for that NEW name only. Nothing else in the zone changes.
 - Undo: remove the route and deploy again, or delete the Custom Domain under Workers & Pages → quina-cloud → Settings → Domains & Routes.
 - `quina.barrakudesbegur.org` (until 2026-11-25 last year's app on GitHub Pages) now serves the new player app: step 7.
+- **D337 retires `quina-dev`:** once Access covers `quina.barrakudesbegur.org` (step 7.4) and the laptop's link points there, step 7.6 removes this route, its Access destinations and its record.
 
 ### 3. Cloudflare Access (Zero Trust) for admins and the laptop: DONE (2026-11-24, see the log)
+
+Set up on `quina-dev.barrakudesbegur.org` on 2026-11-24; D337 moves everything to `quina.barrakudesbegur.org` (step 7.4), so the steps below name that one.
 
 Coin-reader (`fitxes`) already uses Access with Google, so the Zero Trust team and its Google login method probably exist. Reuse them. If not, see step 3d.
 
 **a. The organizers' app** (Zero Trust → Access → Applications → Add → Self-hosted):
 - Name `quina-cloud organizers`.
-- Destinations on `quina-dev.barrakudesbegur.org`, one per path: `api`, `ws/console`, `console` and `admin`. The console and Admin pages must be behind the same login as their WebSocket, so the Access cookie reaches `/ws/console`.
+- Destinations on `quina.barrakudesbegur.org`, one per path: `api`, `ws/console`, `console` and `admin`. The console and Admin pages must be behind the same login as their WebSocket, so the Access cookie reaches `/ws/console`.
 - Login method: Google.
 - Policy "Organizers": action Allow, include the organizers' emails.
 - Copy the app's **AUD tag**.
 
 **b. The laptop app** (another self-hosted app):
 - Name `quina-cloud laptop`.
-- Destination `quina-dev.barrakudesbegur.org`, path `ws/show`.
+- Destination `quina.barrakudesbegur.org`, path `ws/show`.
 - Policy "Laptop": action **Service Auth**, include the service token from step 3c.
 - Copy its **AUD tag**.
 
@@ -171,7 +174,7 @@ Coin-reader (`fitxes`) already uses Access with Google, so the Zero Trust team a
 - Copy the **Client ID** and **Client Secret**. The secret is shown only once.
 - On the show laptop, create `apps/cloud/.env.link` (gitignored):
   ```sh
-  QUINA_CLOUD_URL=wss://quina-dev.barrakudesbegur.org/ws/show
+  QUINA_CLOUD_URL=wss://quina.barrakudesbegur.org/ws/show
   CF_ACCESS_CLIENT_ID=<client id>
   CF_ACCESS_CLIENT_SECRET=<client secret>
   ```
@@ -190,7 +193,7 @@ npx wrangler secret put CF_ACCESS_SERVICE_TOKENS   # the service token's Client 
 ```
 
 **f. Check.**
-- `https://quina-dev.barrakudesbegur.org/api/stats` asks for a Google login, then answers. The console at `/console/` connects to `/ws/console`.
+- `https://quina.barrakudesbegur.org/api/stats` asks for a Google login, then answers. The console at `/console/` connects to `/ws/console`.
 - `npm run link` on the laptop logs `cloud: connected`.
 - `/feed` stays public.
 
@@ -225,7 +228,7 @@ Going past R2's 10 GB is fine (D113), so this year's repertoire goes up as soon 
 
 Undo: push again from a laptop that still has the repertoire (`npm run media -- push --repertoire <name>`): every blob a prune deleted goes up again.
 
-### 7. Point quina.barrakudesbegur.org at the Worker: DONE (2026-11-25, see the log), Access destinations left
+### 7. Point quina.barrakudesbegur.org at the Worker: DONE (2026-11-25, see the log); then the one name (D337)
 
 This year's printed cards have QR codes to `https://quina.barrakudesbegur.org/26/<card>`. Until 2026-11-25 that name was last year's app on GitHub Pages: a DNS-only `CNAME quina → barrakudesbegur.github.io`, with the repository's Pages custom domain set to `quina.barrakudesbegur.org`. The user answered U15 with "we can point at it now. nobody uses it" (D76), then confirmed it in the Platform session.
 
@@ -233,17 +236,22 @@ How it was done:
 1. **DNS:** the user deleted the record `quina` (`CNAME → barrakudesbegur.github.io`) in the dashboard. Cloudflare refuses a Custom Domain over a record that Workers doesn't manage, whatever wrangler's override says (code 100117), and wrangler's login can't edit DNS. Nothing else in the zone was touched (`fitxes` and `quina-dev` stay; `quina-api` was removed later, see the log).
 2. **The Worker:** added `{ "pattern": "quina.barrakudesbegur.org", "custom_domain": true }` to `routes` in `wrangler.jsonc`, then ran `npx wrangler triggers deploy` in `apps/cloud` (no new version). Cloudflare created the record and its certificate within seconds.
 3. **GitHub Pages:** removed the custom domain with `gh api -X PUT repos/barrakudesbegur/quina-musical/pages --input - <<< '{"cname":null}'`. Last year's app stays at `https://barrakudesbegur.github.io/quina-musical/`. Its deploy workflow can stay: it only runs when `legacy/2025` changes, and it never sets a custom domain (`build_type: workflow`).
-4. **Still to do (optional), Access for the organizers on the new name.** Organizers and the laptop keep using quina-dev, which is enough. Without Access, the Worker refuses `/api/*` and `/ws/*` on this name (403, fail-closed), so nothing private is open. Only the `/console/` and `/admin/` page shells load there (public code), and they get 403s. To use the new name for everything, go to Zero Trust → Access → Applications:
+4. **Access on this name (D337: one name for everyone).** Without Access, the Worker refuses `/api/*` and `/ws/*` on this name (403, fail-closed), so nothing private is open; only the `/console/` and `/admin/` page shells load (public code), and they get 403s. In Zero Trust → Access → Applications (or the API, with the token in `~/.config/quina/cloudflare-access-token`), only add:
    - add to `quina-cloud organizers` the destinations `quina.barrakudesbegur.org/api`, `/ws/console`, `/console` and `/admin`;
    - add to `quina-cloud laptop` the destination `quina.barrakudesbegur.org/ws/show`;
    - add to `quina-cloud health (public)` the destination `quina.barrakudesbegur.org/api/health`.
 
-   The apps' AUD tags don't change, so the Worker's secrets stay as they are. Then the preflight with `QUINA_CLOUD_URL=wss://quina.barrakudesbegur.org/ws/show` should pass.
+   The apps' AUD tags don't change, so the Worker's secrets stay as they are. Check both names side by side: with the laptop's token, `/api/ping` 200 and `/api/plan` as on quina-dev; without it, `/api/health` 200, `/console/` and `/admin/` 302 to the Google login, `/`, `/26/123`, `/feed` and `/covers/<id>.jpg` open, `/ws/show` refused. Then the laptop's `.env.link` gets `QUINA_CLOUD_URL=wss://quina.barrakudesbegur.org/ws/show`, and `npm run link` and `npm run preflight` should pass.
 5. **Checks** (all passed on 2026-11-25, see the log):
    - `server: cloudflare`;
    - `/26/123` opens the player with card 123, and `/?c=123` shows last year's notice;
    - `/sw.js` is the kill switch: a phone that had last year's app gets it cleaned (on a real phone: U19);
    - `/api/health` answers; `/api/stats` refuses.
+6. **Drop quina-dev (D337, after step 4 and once the laptop's link runs on this name):**
+   - remove `{ "pattern": "quina-dev.barrakudesbegur.org", "custom_domain": true }` from `routes` in wrangler.jsonc, the quina-dev host from the R2 privacy test (`test/worker/game-room.test.ts`), and the wrangler.jsonc comment's quina-dev half; `npm test`, then `npx wrangler triggers deploy` (no new version): Cloudflare removes the record and its certificate;
+   - in Zero Trust, remove the `quina-dev.barrakudesbegur.org` destinations from the three apps (`/api`, `/ws/console`, `/console`, `/admin`; `/ws/show`; `/api/health`), never an app, a policy or the service token;
+   - check: `https://quina-dev.barrakudesbegur.org/` no longer resolves, and step 4's checks pass on this name;
+   - undo: put the route back and `npx wrangler triggers deploy`, then re-add the destinations (the saved config of the apps before the change).
 
 Undo (a few minutes):
 1. Set the Pages custom domain back: `gh api -X PUT repos/barrakudesbegur/quina-musical/pages -f cname=quina.barrakudesbegur.org`.

@@ -219,9 +219,9 @@ deploy-plan.md, 27–28 Nov).
 4. **Switch the repertoire:** `data/repertoires/2026.json`'s `cardsJson` becomes `data/media/2026/cards/cards.json`
    (tracked, Sound engine's file), and its `description` drops "temporary". Commit it.
 5. **Check the plan against the new card types:** `npm run edition -- check data/editions/2026.plan.json --repertoire 2026`.
-6. **The cloud** (the QR domain quina.barrakudesbegur.org and quina-dev serve `/cards/cards.json` and
-   `card-types.json` from the deploy's static files): `cd apps/cloud && QUINA_REPERTOIRE=2026 npm run deploy`, on a sha
-   whose e2e is green, then check both names serve them byte-identical to `data/media/2026/cards/`.
+6. **The cloud** (quina.barrakudesbegur.org serves `/cards/cards.json` and `card-types.json` from the deploy's
+   static files): `cd apps/cloud && QUINA_REPERTOIRE=2026 npm run deploy`, on a sha whose e2e is green, then check it
+   serves them byte-identical to `data/media/2026/cards/`.
 7. **R2** (the laptops' media sync carries the cards folder's `cards.json` and `card-types.json`):
    `cd apps/cloud && npm run media -- push --repertoire 2026 --dry-run`, then without `--dry-run`; then
    `npm run media -- prune` (a dry run) and, only if it lists blobs no manifest names, `npm run media -- prune --yes`.

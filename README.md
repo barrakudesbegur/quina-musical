@@ -39,7 +39,7 @@ The show runs on the **show laptop**. The cloud only feeds the players' phones a
 | **Show laptop** | The relay, the cloud link, and the show page (the engine, which plays all the audio) | `cd apps/show && npm start -- --lan` (it builds the show first), then `cd apps/cloud && npm run link`, each in its own terminal. Then open the show page in Chrome with the runbook's command, and run `npm run preflight` in `apps/cloud` |
 | **Projector** | The show page, on its own display (never mirrored) | HDMI from the laptop, set as the main display |
 | **Mixing desk and speakers** | The PA | A cable from the laptop, never Bluetooth |
-| **Tablet** | The presenters' **console** | On phone A's hotspot: the address and token the relay prints (`http://<laptop IP>:5174/console/?t=…`). Elsewhere: the cloud console at `https://quina-dev.barrakudesbegur.org/console/` |
+| **Tablet** | The presenters' **console** | On phone A's hotspot: the address and token the relay prints (`http://<laptop IP>:5174/console/?t=…`). Elsewhere: the cloud console at `https://quina.barrakudesbegur.org/console/` |
 | **Wii remote** (optional) | Next, Back and the effects, paired with the **laptop** | Bluetooth on the laptop, then the console on the laptop: menu → **Comandament** → **Connectar** |
 | **Phone A** (and phone B, the backup) | The laptop's internet (USB tethering) and the tablet's network (hotspot) | Before everything else |
 | **Players' phones** | The **player app**, following their cards | They scan the QR on their card (`https://quina.barrakudesbegur.org/26/<card>`). Nothing to install |
@@ -49,13 +49,11 @@ To develop, run `npm run dev` at the root: the relay, with Vite serving the show
 
 ## Admin and production
 
-**Production** is one Cloudflare Worker, `quina-cloud` ([apps/cloud](apps/cloud/README.md)), on two names:
-- `quina-dev.barrakudesbegur.org`, for the organizers and the show laptop;
-- `quina.barrakudesbegur.org`, the players' QR domain.
+**Production** is one Cloudflare Worker, `quina-cloud` ([apps/cloud](apps/cloud/README.md)), on one name, `quina.barrakudesbegur.org` (D337): the players' QR codes open it, and the organizers and the show laptop use it too.
 
 Organizers sign in with Google through Cloudflare Access. The show laptop uses its own service token. Each deploy is tested on its commit first, and every deploy and its undo are logged in [deploy-plan.md](apps/cloud/docs/deploy-plan.md).
 
-**Admin** is the organizers' page for setup and fixes. In production it's at `https://quina-dev.barrakudesbegur.org/admin/`. On the laptop it's at `http://localhost:5174/admin/`, which edits the laptop's copy, and the link sends it up when the internet is back. On the QR domain, Admin's page loads, but the cloud refuses its requests until Access covers that name too.
+**Admin** is the organizers' page for setup and fixes. In production it's at `https://quina.barrakudesbegur.org/admin/`. On the laptop it's at `http://localhost:5174/admin/`, which edits the laptop's copy, and the link sends it up when the internet is back.
 
 - **Editing the plan** (**Preparació**): the rounds with their card type and side, the prizes, the sponsors and their logos, the schedule, and the cheat sheet. Changes are checked and saved to the cloud as you type. A plan that fails the check is kept as a draft, with every error listed. **Importar i exportar** replaces the whole plan from JSON. The [plan's JSON](apps/admin/README.md#the-plans-json-for-an-ai-agent) is documented for agents too.
 - **Starting the night** (**La nit**): **Començar la Quina Musical** introduces round 1. The show page must be open on the laptop, and the link connected when Admin is used from the cloud. **Acabar la Quina Musical** ends the Game; it can't be undone, so it asks for the word ACABAR. The Winners' names and notes are noted there too. They're private: never in git or on a screen.

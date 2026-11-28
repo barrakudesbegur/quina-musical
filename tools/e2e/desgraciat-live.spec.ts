@@ -5,7 +5,7 @@
 // the 'standing' winner and the round's end with no Line; nothing private ever reaches it; the link never has an
 // entry refused and ends with the cloud holding the whole journal.
 //
-//   QUINA_LIVE_CLOUD=https://quina-dev.barrakudesbegur.org npm run test:e2e -- desgraciat-live
+//   QUINA_LIVE_CLOUD=https://quina.barrakudesbegur.org npm run test:e2e -- desgraciat-live
 //
 // It writes a rehearsal Game to that cloud, which becomes its current Game, so it never runs unless asked. It
 // never saves a plan there. Screenshots of the phone go to results/ (and the HTML report).

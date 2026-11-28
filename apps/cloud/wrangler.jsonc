@@ -8,8 +8,9 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   // The cloud's hostnames, so Access can protect paths (/api, /ws/console, /ws/show) and leave /feed public.
-  // quina-dev: the organizers' and the laptop's. quina: the printed QR codes (D76; it replaced last year's
-  // GitHub Pages CNAME, see docs/deploy-plan.md step 7 for the undo).
+  // quina: the one name (D337): the printed QR codes (D76; it replaced last year's GitHub Pages CNAME, see
+  // docs/deploy-plan.md step 7 for the undo), the organizers and the laptop. quina-dev: the old name for the
+  // organizers and the laptop, kept until the laptop's link has moved; D337's phase 2 removes it.
   "routes": [
     { "pattern": "quina-dev.barrakudesbegur.org", "custom_domain": true },
     { "pattern": "quina.barrakudesbegur.org", "custom_domain": true }

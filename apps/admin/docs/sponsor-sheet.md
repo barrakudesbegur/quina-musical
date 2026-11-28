@@ -42,7 +42,7 @@ The plan is **public**: every phone gets its sponsors, and each round's prizes o
 It needs a browser and an organizer's Google login (Admin is behind Cloudflare Access).
 
 1. **Export the sheet as CSV:** in Google Sheets, File → Download → Comma-separated values (the current sheet). The `.xlsx` can be saved as CSV too.
-2. **In Admin** (`/admin/` on the cloud: `quina-dev.barrakudesbegur.org` until the QR domain moves), open **Preparació** → **Importar patrocinadors del full** → **Fitxer CSV**.
+2. **In Admin** (`https://quina.barrakudesbegur.org/admin/`), open **Preparació** → **Importar patrocinadors del full** → **Fitxer CSV**.
 3. **Check the table:**
    - each business shows its category, what it gives and whether there's a logo;
    - the ones that take part are ticked; `esperant` and `sense resposta` (no answer) are not: tick them only once the organizers confirm;
