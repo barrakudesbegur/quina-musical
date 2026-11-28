@@ -51,7 +51,7 @@ Resume the Frontend's work from this file. Keep it current at every milestone, b
 | Projector-Descans / -Descans-Desgraciat | built (current board) | — |
 | Projector-Desgraciat-Joc | partly | The play-screen gaps |
 | Projector-Desgraciat-Final | partly | The finale's pop, bloop and ta-da sounds aren't played |
-| Projector-Desgraciat-Potra | built | — |
+| Projector-Desgraciat-Potra | superseded by D331 (the Desgraciat's end is a Quina's Celebration) | — |
 | Projector-Final (end of the night) | partly | A ragged rolling list that starts empty, not the board's static grid of white logo tiles under a big title; a sponsor with no logo is bare text |
 | Projector-Sense-Connexio | built (no fixture) | — |
 

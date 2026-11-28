@@ -69,8 +69,6 @@ export const NINO_FOR = {
   failedCheck: ['espatxarrat', 'caiguent'],
   /** A card that sat down in the Desgraciat round (D72). */
   fallen: ['sentat'],
-  /** «QUINA POTRA!»: the last one standing's Celebration (three at once). */
-  lastStanding: ['mans-adalt', 'confeti', 'salt-cames-obertes', 'ballet', 'afro'],
   finaleWinner: ['confeti'],
   legacy: ['confeti'],
   endOfNight: ['fent-una-torre', 'dimoni', 'ballet-2'],
@@ -88,7 +86,7 @@ export function ninoFor(moment: NinoMoment, seed: number): NinoPose {
   return pool[i];
 }
 
-/** `count` different ninos of a moment at once (the Break's two, «QUINA POTRA!»'s three), starting at the seed's. */
+/** `count` different ninos of a moment at once (the Break's two, a Celebration's four), starting at the seed's. */
 export function ninosFor(moment: NinoMoment, seed: number, count: number): NinoPose[] {
   const pool: readonly NinoPose[] = NINO_FOR[moment];
   const start = Math.abs(Math.trunc(Number.isFinite(seed) ? seed : 0));

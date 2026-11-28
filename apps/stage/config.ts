@@ -3,7 +3,7 @@
 // values (colours, type, durations of CSS motion) are not here: they are CSS custom properties in
 // ui/tokens.css and stage/stage.css. Timings here are the ones the pure timing logic needs.
 import type { NinoMoment } from '../../packages/ui/concepts.ts';
-import type { WinKind } from '../../packages/ui/flow.ts';
+import type { CelebrationLook } from './view.ts';
 import type { NinoPose } from '../../packages/ui/ninos.ts';
 
 export const STAGE = Object.freeze({
@@ -56,13 +56,13 @@ export const STAGE = Object.freeze({
    * - `before`: the sitting nino on the QR's top-right corner before the Game.
    * - `interval`: the two ninos either side of the Interval's countdown, by the coming round.
    * - The Desgraciat round: `standUp`, a hands-up nino beside the round's name at its intro ("everyone stand up"; its
-   *   Celebration's ninos are `celebration.standing`); `checkFallen`, the sitting nino beside a fallen card's big ✗
-   *   (`check-fallen`: the card sat down).
+   *   Celebration is a Quina's, D331); `checkFallen`, the sitting nino beside a fallen card's big ✗ (`check-fallen`: the
+   *   card sat down).
    * - `pause`: the meditating nino over «Tornem de seguida» while the presenters' Pausa is on; it breathes
    *   (ANIMATIONS.md › pause).
    * - `celebration`: the Celebration's ninos at the sides (ANIMATIONS.md `celebrate` ⑥; board Projector-Linia), a pool
-   *   per kind: a Line's and a Quina's one in each corner, «QUINA POTRA!»'s three (top left, top right, bottom left), a
-   *   different set for each Celebration.
+   *   per look: a Line's and a Quina's one in each corner (the Desgraciat's end is a Quina's, D331), a different set
+   *   for each Celebration.
    */
   stickers: Object.freeze({
     checkFailed: 'failedCheck' as NinoMoment | null,
@@ -71,8 +71,15 @@ export const STAGE = Object.freeze({
     before: 'before' as NinoMoment | null,
     interval: 'break' as NinoMoment | null,
     pause: 'pause' as NinoMoment | null,
-    celebration: Object.freeze({ line: 'lineCelebration', bingo: 'bingoCelebration', standing: 'lastStanding' } as Record<WinKind, NinoMoment | null>),
+    celebration: Object.freeze({ line: 'lineCelebration', bingo: 'bingoCelebration' } as Record<CelebrationLook, NinoMoment | null>),
   }),
+  /**
+   * The Celebration's layout in the box (px; boards Projector-Linia-D302, D330): «LÍNIA!» or «QUINA!» and the round's
+   * gold plate sit together in the middle of the screen, over the drum's victory lap (dimmed, stage.css
+   * `--stage-celebration-drum-dim`). `titleTop` and `plateTop` are their tops; `lightAt` is where the rays turn, behind
+   * the title's middle (its 272 px type at line height 0.9: 300 + 122), so the light comes from behind the shout (D330).
+   */
+  celebration: Object.freeze({ titleTop: 300, plateTop: 610, lightAt: 422 }),
   /**
    * The Desgraciat's finale on stage (board Projector-Desgraciat-Final; ANIMATIONS.md › The finale on stage):
    * - `band`: the drum's band while it's on, smaller and higher so the stage fits under the title (the show page's drum
@@ -80,7 +87,6 @@ export const STAGE = Object.freeze({
    * - each finalist's nino is their pose (packages/rules/finale.ts `FINALE_POSES`), tinted by its hue; the winner wears
    *   `winner`, the party nino;
    * - `confetti`: «Salvats!»'s slow paper confetti (D185), from the ribbon, in the look of `STAGE.paper`.
-   *   («QUINA POTRA!»'s three stickers are `stickers.celebration.standing`.)
    */
   finale: Object.freeze({
     band: Object.freeze({ top: 70, height: 330 }),
@@ -124,7 +130,6 @@ export const STAGE = Object.freeze({
   confetti: Object.freeze({
     line: Object.freeze({ count: 120, durationMs: 14000, origin: Object.freeze({ x: 0.5, y: 0.3 }), spread: 1 }),
     bingo: Object.freeze({ count: 200, durationMs: 14000, origin: Object.freeze({ x: 0.5, y: 0.3 }), spread: 1 }),
-    standing: Object.freeze({ count: 200, durationMs: 14000, origin: Object.freeze({ x: 0.5, y: 0.3 }), spread: 1 }),
   }),
   /** `credits`: the after-the-Game roll's speed. */
   creditsPxPerSec: 40,

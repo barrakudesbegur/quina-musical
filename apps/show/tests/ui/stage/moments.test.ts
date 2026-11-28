@@ -240,11 +240,11 @@ test("a fallen standing Check ends with `check-fallen` (not `check-result`); a v
   assert.deepEqual(diffMoments(momentsOf(viewOf(valid), inputs(NOW)), entered), [{ name: 'check-result', result: 'complete' }]);
 });
 
-test('the Desgraciat celebration: `celebrate` with kind standing', () => {
+test("the Desgraciat celebration: `celebrate` as a Quina's (D331)", () => {
   const play = momentsOf(viewOf(FIXTURES.desgraciatLast(NOW).state), inputs(NOW));
   const celebration = momentsOf(viewOf(FIXTURES.celebrationStanding(NOW).state), inputs(NOW));
   assert.deepEqual(diffMoments(play, celebration), [
     { name: 'scene-enter', scene: 'celebration' },
-    { name: 'celebrate', kind: 'standing' },
+    { name: 'celebrate', kind: 'bingo' },
   ]);
 });

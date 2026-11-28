@@ -3,6 +3,7 @@
 import { CA } from '../../packages/ui/i18n/ca.ts';
 import { roundTitle, type GamePlan, type RoundPlan } from '../../packages/ui/plan.ts';
 import type { CheckVerdict } from './model/check.ts';
+import type { CelebrationLook } from './view.ts';
 
 /** Kept on one line (no-break spaces) when the plaque's second line wraps. */
 const GAME_GOES_ON = 'El\u00a0joc\u00a0continua!';
@@ -46,8 +47,8 @@ export type CountdownContext = 'start' | 'back';
 export const STAGE_TEXT = {
   title: CA.gameTitle,
   specialRule: 'Només compten els cartrons especials',
-  /** The Desgraciat's Celebration reads «QUINA POTRA!» (D186, amending D62; the winner's phone says it too, D190). */
-  shout: { ...CA.shout, standing: CA.potra.toUpperCase() },
+  /** The Celebration's title: «LÍNIA!» or «QUINA!» (the Desgraciat's end is a Quina's, D331). */
+  shout: { line: CA.shout.line, bingo: CA.shout.bingo } satisfies Record<CelebrationLook, string>,
   /** «Salvats!» (D181): a landing that would take out every finalist left counts for none of them. */
   saved: 'SALVATS!',
   /** The finalists' plates: "#57". */

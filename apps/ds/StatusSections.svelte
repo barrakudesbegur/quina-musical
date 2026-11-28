@@ -354,7 +354,7 @@
   <div class="ds-s__titles">
     {#each SIZES as size (size)}
       <div class="ds-s__title">
-        <StickerTitle as="p" {size} color={size === 'hero' ? 'gold' : size === 'hero-2' ? 'live' : size === 'xl' ? 'mist' : 'white'} text={size === 'hero' ? 'Línia!' : size === 'hero-2' ? 'Quina potra!' : size === 'xl' ? 'Descans' : 'Superestrella'} />
+        <StickerTitle as="p" {size} color={size === 'hero' ? 'gold' : size === 'hero-2' ? 'live' : size === 'xl' ? 'mist' : 'white'} text={size === 'hero' ? 'Línia!' : size === 'hero-2' ? 'Salvats!' : size === 'xl' ? 'Descans' : 'Superestrella'} />
         <code>{size}</code>
       </div>
     {/each}

@@ -307,7 +307,7 @@ These were checked in `apps/stage/stage.css` and in every screenshot.
   - **Missing sounds:** the board's motion table asks the engine for a «pop» per nino (`finale-enter`), a «bloop» per landing (`finale-fall`) and a short «ta-da» (`finale-safe`). `grep` finds none of these in `apps/show/engine/src`.
   - Not exercised live: `finale` with no `cardIds` did nothing at 23 cards standing.
 
-### 21. Projector-Desgraciat-Potra («QUINA POTRA!»): **built as drawn**
+### 21. Projector-Desgraciat-Potra: **built as drawn** (superseded since by D331: the Desgraciat's end is a Quina's Celebration)
 
 - **Board:** `boards/Projector-Desgraciat-Potra.png`.
 - **App:** `app/4x3/finaleCelebration.png`, `celebrationStanding.png`.

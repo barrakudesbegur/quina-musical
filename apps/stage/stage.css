@@ -70,7 +70,6 @@
   --stage-plaque-title: 5.25rem;
   --stage-scrim: color-mix(in srgb, var(--color-bg-deep) 72%, transparent);
   --stage-sticker-tilt: -12deg;
-  --stage-standing: var(--color-live); /* the Desgraciat round's green (its rays, no title: U6) */
   --stage-review: #8c99d9; /* «Revisió manual»: a neutral slate blue, neither gold nor red (D123) */
   --stage-review-edge: #6573b8;
   --stage-review-title: 6.5rem;
@@ -141,6 +140,7 @@
   --stage-dur-flash: 120ms;
   --stage-dur-slam: 600ms;
   --stage-delay-ninos: 600ms; /* celebrate ⑥: a Celebration's ninos pop in as the title lands */
+  --stage-celebration-drum-cover: 0.5; /* a Celebration's cover over the drum's lap: dimmed to half (D330) */
   --stage-dur-rays: 20s;
   --stage-dur-rotate: 400ms;
   --stage-dur-idle: 8s;
@@ -302,6 +302,11 @@
 
 .stage-root[data-drum='hidden'] .stage__drum-cover {
   opacity: 1;
+}
+
+/* A Celebration: the drum's victory lap shows through dimmed, so the shout reads over it (D330). */
+.stage-root[data-scene='celebration'][data-drum='shown'] .stage__drum-cover {
+  opacity: var(--stage-celebration-drum-cover);
 }
 
 .stage__box {
@@ -2695,13 +2700,11 @@
 }
 
 /* ------------------------------------------------------------------------------------- celebration */
+/* The title and its plate in the middle of the screen, the rays turning behind the title (D330; board
+   Projector-Linia-D302). Their tops come from config.ts STAGE.celebration (`--celebration-*`, set by celebration.ts). */
 .celebration {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-rows: var(--band-h-ref);
-  justify-items: center;
-  align-content: start;
 }
 
 .celebration__flash {
@@ -2712,38 +2715,19 @@
   opacity: 0;
 }
 
-.celebration:is([data-kind='bingo'], [data-kind='standing']) .celebration__flash {
+.celebration[data-kind='bingo'] .celebration__flash {
   background: var(--color-accent);
 }
 
-/* The Desgraciat round's last one standing: «QUINA POTRA!» (D186; board Projector-Desgraciat-Dempeus), green and
-   tilted, the gold «Quina del Desgraciat» plate under it, green rays and three ninos around it. */
-.celebration[data-kind='standing'] {
-  display: block;
-}
-
-.celebration[data-kind='standing'] .shout {
-  position: absolute;
-  inset-inline: 0;
-  top: 130px;
-  font-size: 10.625rem;
-  color: var(--stage-standing);
-  -webkit-text-stroke: 0.875rem var(--color-line);
-  paint-order: stroke fill;
-  text-shadow: 0 0.75rem 0 var(--color-line);
-  white-space: nowrap;
-  rotate: -5deg;
-}
-
-/* The round's name on the gold plate under the shout (U175 item 7; board Projector-Linia: «QUINA 3»); «Quina del
-   Desgraciat» sits a little higher and smaller under «QUINA POTRA!». */
+/* The round's name on the gold plate under the shout (U175 item 7; board Projector-Linia: «QUINA 3»; the Desgraciat's
+   «QUINA DEL DESGRACIAT», D331). */
 .celebration__round {
   --plate-tilt: 2deg;
   --plate-pad: 8px 40px 16px;
   --plate-radius: 1.75rem;
   position: absolute;
   left: 50%;
-  top: 486px;
+  top: var(--celebration-plate-top);
   translate: -50% 0;
   font-family: var(--font-display);
   font-weight: var(--font-weight-strong);
@@ -2757,17 +2741,6 @@
   text-shadow: 0 var(--stage-text-drop) 0 var(--color-line);
 }
 
-.celebration[data-kind='standing'] .celebration__round {
-  top: 420px;
-  font-size: 5.5rem;
-}
-
-.celebration[data-kind='standing'] .celebration__rays {
-  --rays-strength: 24%;
-  --rays-step: 8deg;
-  top: 260px;
-}
-
 .celebration__paper {
   position: absolute;
   /* The rain falls across the whole screen (D276); celebration.ts scales its count with the width. */
@@ -2776,8 +2749,7 @@
   height: 100%;
 }
 
-/* The ninos at the corners (`celebrate` ⑥): a Line's and a Quina's four as board Projector-Linia draws them;
-   «QUINA POTRA!»'s three a little closer in. */
+/* The ninos at the corners (`celebrate` ⑥): a Line's and a Quina's four as board Projector-Linia draws them. */
 .celebration__sticker {
   position: absolute;
   width: auto;
@@ -2811,23 +2783,6 @@
   rotate: 5deg;
 }
 
-.celebration[data-kind='standing'] .celebration__sticker--topLeft {
-  left: 2.5rem;
-  top: 5.625rem;
-  height: 14.375rem;
-}
-
-.celebration[data-kind='standing'] .celebration__sticker--topRight {
-  right: 3.5rem;
-  height: 13.75rem;
-  rotate: 10deg;
-}
-
-.celebration[data-kind='standing'] .celebration__sticker--bottomLeft {
-  left: 4.375rem;
-  bottom: 2.5rem;
-}
-
 .celebration[data-anim='celebrate'] .celebration__sticker {
   transition: opacity var(--dur-fast) linear var(--stage-delay-ninos);
 }
@@ -2853,7 +2808,7 @@
   --rays-outer: 65%;
   position: absolute;
   left: 50%;
-  top: calc(var(--band-h-ref) / 2);
+  top: var(--celebration-light-at);
   width: 110rem;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
@@ -2866,9 +2821,6 @@
 }
 
 .shout {
-  grid-row: 1;
-  align-self: center;
-  position: relative;
   font-family: var(--font-display);
   text-transform: uppercase;
   font-weight: var(--font-weight-strong);
@@ -2878,8 +2830,12 @@
   text-shadow: 0 var(--space-3) 0 var(--color-line);
 }
 
-/* «LÍNIA!» and «QUINA!» rest tilted with the ink outline (board Projector-Linia; «QUINA POTRA!» has its own above). */
+/* «LÍNIA!» and «QUINA!» rest tilted with the ink outline (board Projector-Linia), their top at the middle of the screen
+   (D330). */
 .celebration .shout {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--celebration-title-top);
   -webkit-text-stroke: 1rem var(--color-line);
   paint-order: stroke fill;
   text-shadow: 0 0.875rem 0 var(--color-line);

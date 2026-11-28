@@ -469,7 +469,7 @@ const NO_PRIZE_SCREENS: [string, string, Partial<FlowState>, string][] = [
   ['the Desgraciat\'s intro', 'desgraciatIntro', {}, 'Quina del Desgraciat'],
   ['a Line\'s Celebration', 'celebration', {}, 'Quina 3'],
   ['a Quina\'s Celebration', 'celebrationBingo', {}, 'Quina 3'],
-  ['«QUINA POTRA!»', 'celebrationStanding', {}, 'Quina del Desgraciat'],
+  ['the Desgraciat\'s end', 'celebrationStanding', {}, 'Quina del Desgraciat'],
 ];
 for (const [screen, fixture, patch, label] of NO_PRIZE_SCREENS) {
   test(`no prize on ${screen}, even with every round's prizes revealed (D311)`, () => {
@@ -690,7 +690,7 @@ test('the last card standing is celebrated with no prize (D311) and no card numb
   const view = stageView(state, flowOf(state), SAMPLE_PLAN, CATALOG);
   assert.equal(view.body.scene, 'celebration');
   if (view.body.scene !== 'celebration') return;
-  assert.equal(view.body.kind, 'standing');
+  assert.equal(view.body.kind, 'bingo', "a Quina's Celebration (D331)");
   assert.deepEqual(prizesIn(view), []);
   assert.ok(!/\b57\b/.test(JSON.stringify(view.body)), 'no winning card number');
 });
@@ -712,11 +712,13 @@ test("the finale shows its finalists' numbers and fates on stage (D161), never a
   assert.ok(!JSON.stringify(view).includes('4321'), 'a standing card not on stage never shows');
 });
 
-test('the Desgraciat Celebration reads «QUINA POTRA!» on the projector (D186), with no card number', () => {
+test("the Desgraciat's end is a Quina's Celebration on the projector (D331): «QUINA!», its round's plate, no card number", () => {
   const state = FIXTURES.finaleCelebration(NOW).state;
   const view = stageView(state, flowOf(state), SAMPLE_PLAN, CATALOG);
   assert.equal(view.body.scene, 'celebration');
   if (view.body.scene !== 'celebration') return;
-  assert.equal(STAGE_TEXT.shout[view.body.kind], 'QUINA POTRA!');
+  assert.equal(view.body.kind, 'bingo');
+  assert.equal(STAGE_TEXT.shout[view.body.kind], 'QUINA!');
+  assert.equal(view.body.round.label, 'Quina del Desgraciat', 'only the plate names the round');
   assert.ok(!/\b57\b/.test(JSON.stringify(view.body)), 'no winning card number');
 });

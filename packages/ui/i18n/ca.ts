@@ -23,10 +23,11 @@ export const CA = {
   bingo: 'Quina',
   /** The Desgraciat round's win: the last card standing. */
   standing: 'Dempeus',
-  /** The Celebration's title for everyone. The Desgraciat round has none here (the user, U6): its win shows the music,
-   * the confetti and the prize, with no word shouted; only the screens below say `potra`. */
+  /** The Celebration's title for everyone. The Desgraciat round has none of its own (the user, U6): the projector
+   * shows a Quina's, «QUINA!» (D331). */
   shout: { line: 'LÍNIA!', bingo: 'QUINA!', standing: null } satisfies Record<WinKind, string | null>,
-  /** The Desgraciat winner's title: on the projector (D186) and on the winner's own phone (D190), never anyone else's. */
+  /** The Desgraciat winner's title on the winner's own phone only (D190); never on the projector (D331). The phones'
+   * ribbon replaces it with «Tenim desgraciat!» (D316). */
   potra: 'Quina potra!',
   prize: { line: 'Premi de línia', bingo: 'Premi de quina', standing: "Premi de l'últim dempeus" } satisfies Record<WinKind, string>,
   sponsoredBy: (name: string) => `Gentilesa de ${name}`,
@@ -61,7 +62,7 @@ export const CA = {
     review: 'Revisió manual',
     celebration: 'Celebrem!',
     checkFail: 'Fallada',
-    lastStanding: 'Quina potra!',
+    lastStanding: 'Últim cartró dempeus',
     fallen: 'Assegut',
     throw: 'Llançament',
     storm: 'Tempesta',

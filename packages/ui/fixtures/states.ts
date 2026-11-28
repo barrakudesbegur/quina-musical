@@ -518,7 +518,7 @@ const FINALE_FIXTURES: Record<string, (now: number) => DemoScript> = {
     const landsAt = now + 1500;
     return { state: finaleState(now, 21, now - 12500), events: [{ afterMs: 1500, event: later(finaleState(now, 22, landsAt), 2, landsAt) }] };
   },
-  /** The presenters' cue: the Desgraciat Celebration, «QUINA POTRA!» on the projector (D186). */
+  /** The presenters' cue: the Desgraciat Celebration, a Quina's on the projector (D331). */
   finaleCelebration: (now) => {
     const s = finaleState(now, 22, now - 60000);
     return {

@@ -78,12 +78,16 @@ export interface CheckSceneView {
   check: CheckView;
 }
 
+/** The projector's two Celebrations: a Line's and a Quina's. The Desgraciat's end is a Quina's, «QUINA!» with the plate
+ * naming its round (D331, no title of its own). */
+export type CelebrationLook = 'line' | 'bingo';
+
 /** No winning card numbers and no prize (D311, for now): the shout and the round's name on its gold plate (U175
  * item 7). */
 export interface CelebrationView {
   scene: 'celebration';
   key: string;
-  kind: WinKind;
+  kind: CelebrationLook;
   round: RoundView;
 }
 
@@ -148,6 +152,11 @@ function roundOf(number: number | null | undefined, plan: GamePlan | null, state
 
 function roundView(round: { number: number; kind: RoundKind }, plan: GamePlan | null): RoundView {
   return { number: round.number, special: round.kind === 'special', desgraciat: round.kind === 'desgraciat', label: roundTitle(round, plan) };
+}
+
+/** A win's Celebration on the projector: the last card standing gets a Quina's (D331). */
+export function celebrationLook(kind: WinKind): CelebrationLook {
+  return kind === 'line' ? 'line' : 'bingo';
 }
 
 
@@ -235,7 +244,7 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       const c = flow.celebration;
       if (!c) return play();
       const round = roundView(roundOf(c.round, plan, state, c.kind === 'standing' ? 'desgraciat' : null) ?? { number: c.round, kind: 'normal' }, plan);
-      return { scene, key: `${c.round}:${c.kind}@${c.sinceMs}`, kind: c.kind, round };
+      return { scene, key: `${c.round}:${c.kind}@${c.sinceMs}`, kind: celebrationLook(c.kind), round };
     }
     case 'interval': {
       const i = flow.interval;

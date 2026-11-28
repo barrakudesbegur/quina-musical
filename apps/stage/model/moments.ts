@@ -7,7 +7,7 @@
 // past steps or landings. Pure.
 import type { ShowScene, WinKind } from '../../../packages/ui/flow.ts';
 import type { HeatSample } from '../../../packages/rules/heat.ts';
-import type { StageView } from '../view.ts';
+import type { CelebrationLook, StageView } from '../view.ts';
 import { checkReveal, typeReveal, type CheckVerdict, type StepState, type TypeState } from './check.ts';
 import { motionAt, type MotionPhase } from './motion.ts';
 import { fateAt, type NinoFate } from './finale.ts';
@@ -64,7 +64,7 @@ export type AnimDetail =
   | { name: 'check-result'; result: CheckVerdict }
   /** The Desgraciat round: a standing claim's card has fallen (its result, instead of `check-result`). */
   | { name: 'check-fallen'; cardId: number }
-  | { name: 'celebrate'; kind: WinKind }
+  | { name: 'celebrate'; kind: CelebrationLook }
   /** The Desgraciat's finale (D161): finalists come on stage, fall, leave at the next Spin, come back with Enrere, are
    * saved together («Salvats!», D181), or one is left. Their numbers are public: they're on stage. */
   | { name: 'finale-enter'; numbers: number[] }
@@ -101,7 +101,7 @@ export interface Moments {
     reviewing: boolean;
   } | null;
   shuffle: { key: string; phase: ShufflePhase } | null;
-  celebration: { key: string; kind: WinKind } | null;
+  celebration: { key: string; kind: CelebrationLook } | null;
   /** The finale on stage: each finalist's fate as shown now (by number), and the «Salvats!» landing once it has landed. */
   finale: { key: string; fates: Readonly<Record<number, NinoFate>>; savedAtMs: number | null } | null;
   /** The Heat sample that has started (its `fromMs`). */

@@ -48,7 +48,7 @@ test('several at once are all different', () => {
   const two = ninosFor('break', 7, 2);
   assert.equal(two.length, 2);
   assert.notEqual(two[0], two[1]);
-  assert.equal(new Set(ninosFor('lastStanding', 3, 3)).size, 3);
+  assert.equal(new Set(ninosFor('bingoCelebration', 3, 4)).size, 4);
   assert.equal(ninosFor('pause', 5, 2).length, 1, 'never more than the pool');
 });
 
