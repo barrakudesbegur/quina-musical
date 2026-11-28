@@ -21,12 +21,16 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (28 Nov, late night): Phase A under way
+## Now (29 Nov, early hours): Phase A mostly built
 
-- **Pushed:** the cards (d97d1f3e, 1156ba15: the A4 default, the A3 test sheets, the proof in temp/cards-proof-2026/, verified); the setup (7dc3ec0a: the night's repertoire by default, the preflight, no autostart, the runbook); Admin's blank-plan fix and plan history (52341dd7, verified; **deployed**; last deploy f712310c from 589de87f, 29 Nov: the night's start and D335 need this cloud's journal check); the console's false winners (1b5b803a).
-- **Being built:** the engine's night start (1.1's engine side, D304, 2.5, 3.1, 1.6, newRound, the Plan B resume) and the round count, no totals, Parlem's display, 2.4, «Cartró correcte!» (1.2, D305, 2.3). Verifying: the setup, Admin.
-- **With the user:** the boards page for D302, D303, D308, D310, D315/D316 and the console's no-cards warning: https://claude.ai/code/artifact/392d0bf3-eee6-42d7-b647-4b66b9840fe8; U244 (the Phase without cards), U245 (the claim pad), U238.
-- **Other sessions:** quina-musical-79 (setup: D324–D326 logged; D300's design), quina-musical-f5 (pushed D318/D319 as cf1c13e9; the 14 Hold-music-outside-Pausa paths are with the user), quina-musical-e0 (logos: D320–D323 logged; U16).
+whats-left.md carries each item's state (built sha, verified or not). Summary:
+- **Built and pushed:** the cards (d97d1f3e, 1156ba15; verified; proof in temp/cards-proof-2026/); the setup and runbook (7dc3ec0a, ad5ba0f4, 37ab2f69; verified, findings fixed); Admin 7.1 and polish (52341dd7, 801839e5; verified); the console's false winners (1b5b803a); the relay's per-page state (124b5956); no prizes on the projector (56d45198); E2: rounds from the plan, no totals, Parlem, presenter actions, «Cartró correcte!» (1db48b1b); E1: the night's start, D304, the Queue at the Shuffle, reloads, Plan B (0de9f9c2); the Celebrations D330–D332 (b2b5189f; the drum behind waits on 3.2); D335 no cards (c63dcb76); the e2e starting the night from the console (589de87f).
+- **Deployed:** f712310c from 589de87f (29 Nov), the e2e green there. Deploy rule: the e2e at the sha first (run it in a worktree with data/out and data/cache cloned by `cp -c -R`); deploy from …/scratchpad/wt-deploy.
+- **Running when this was written:** whats-left 3.2 (the projector in play to the agreed look, D294; also no titles on unlanded covers, the intro's drum); the Check-reload race (a valid card failing after a reload mid-Check) and D341 (cards belong to the Game); the console's findings from the night verify; the phone's ribbon (D315, D316, D334, D340; the phones' Celebration screens go).
+- **With the user:** the Break's third drawing (D339) on https://claude.ai/code/artifact/392d0bf3-eee6-42d7-b647-4b66b9840fe8; U245 (claim pad), U246 («Acabar la nit»), U238; T6 (the engine in the Mac app) with quina-musical-79, my view given.
+- **D337 (one cloud name):** blocked on Cloudflare: the API token isn't on this Mac (~/.config/quina/ is empty). The user either puts a token with Access: Apps and Policies Edit in ~/.config/quina/cloudflare-access-token or adds the destinations by hand (deploy-plan 7.4). The code side is ready, unpushed, in …/scratchpad/wt-onename (4dbb7c05); push it only after Access covers quina, then the .env.link line (quina-dev → quina) and phase 2 (deploy-plan 7.6).
+- **The canvas update** for D311/D330/D331/D332/D335 is prepared, not published: …/scratchpad/canvas/look (publish.json beside it). Publishing needs the files read first; the logos session (quina-musical-e0) publishes its sticker boards first, then rebase this onto the live canvas.
+- **Other sessions:** quina-musical-e0 (logos: wiring the stickers into the screens, D328/D336, and the Break's two-row sticker wall for D339; tells the orchestrator before pushes, cloud writes and canvas publishes), quina-musical-79 (setup: T6, D300, the Mac app), quina-musical-f5 (the Hold-music-outside-Pausa questions with the user).
 
 ## Now (28 Nov, night): the verified list, every question answered, ready to build
 
