@@ -1133,7 +1133,7 @@ export class Show {
         return this.flush(); // nothing changed
       case 'getUpcoming':
         // PRIVATE, only when asked (D170): the order never rides on the state.
-        this.emit({ type: 'upcoming', reqId, round: this.round.number, position: this.position, songs: this.queue.slice(this.position + 1).map((id) => this.songRef(id)) });
+        this.emit({ type: 'upcoming', reqId, round: this.round.number, position: this.position, songs: this.queueAhead() ? this.queue.slice(this.position + 1).map((id) => this.songRef(id)) : [] });
         return this.flush();
       case 'resumeAt':
         this.resumeAt(c);
@@ -4068,6 +4068,17 @@ export class Show {
     return s ? { songId: id, title: s.title, artist: s.artist } : { songId: id, title: String(id), artist: '' };
   }
 
+  /**
+   * The Queue on hand is the one whose songs come next (2.5): not at the doors (none yet), at a round's intro (the coming
+   * round's is drawn at its Shuffle, R1-Q1), in the Interval, after the night, or once a round's end is celebrated; there
+   * the last round's leftovers would name a song that never comes.
+   */
+  queueAhead(): boolean {
+    if (!this.roundInJournal || this.intro) return false;
+    if (this.scene === 'before' || this.scene === 'interval' || this.scene === 'after') return false;
+    return this.scene !== 'celebration' || this.celebration?.kind === 'line';
+  }
+
   /** `songRef`, or null for no song (past the end of the Queue). */
   songInfo(id: number | null | undefined): SongRef | null {
     return id == null ? null : this.songRef(id);
@@ -4089,7 +4100,7 @@ export class Show {
       holdMusic: this.holdMusic,
       current: cur ? { ...this.songRef(cur.songId), hookId: cur.hookId, firstPlay: this.isFirstPlay(cur.songId), posSec: round2(cur.offset + (now - cur.startCtx) * cur.rate), endsAtMs: toMs(cur.endCtx) } : null,
       beat: this.beat.info ? { ...this.beat.info } : null,
-      next: this.songInfo(this.queue[this.position + 1]),
+      next: this.queueAhead() ? this.songInfo(this.queue[this.position + 1]) : null,
       queue: { position: this.position, length: this.queue.length },
       round: { ...this.round, drumSeed: this.drumSeed },
       game: { ...this.game, autoSounds: { ...this.game.autoSounds }, volumes: { ...this.volumes } },

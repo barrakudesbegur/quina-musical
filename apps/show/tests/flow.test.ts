@@ -138,6 +138,32 @@ test('a command in the wrong scene is rejected as wrongScene; a fresh Game is `b
   assert.ok(detail?.type === 'reject' && detail.detail === 'scene play');
 });
 
+test("2.5: «Següent» names no song before a round's Shuffle (the doors, its intro) nor in a break; then its Queue's next", () => {
+  const h = flow(3, { doors: true });
+  const upcoming = () => emitted(h.send('getUpcoming'), 'upcoming')[0]?.songs.map((s) => s.songId);
+  assert.equal(h.show.snapshot().next, null, 'the doors');
+  assert.deepEqual(upcoming(), []);
+  h.send('roundIntro');
+  assert.equal(h.show.snapshot().next, null, "round 1's intro");
+  h.send('newRound');
+  assert.equal(h.show.snapshot().next?.songId, QUEUE[0], 'drawn at the Shuffle');
+  h.advance(FLOW.shuffleSec + 0.1);
+  landSongs(h, 14);
+  assert.equal(h.show.snapshot().next?.songId, QUEUE[14]);
+  assert.deepEqual(upcoming(), QUEUE.slice(14));
+  h.send('claim', { cardId: card.id, kind: 'bingo' });
+  h.checkAll();
+  assert.equal(h.show.scene, 'celebration');
+  assert.equal(h.show.snapshot().next, null, "the round's end is celebrated: its Queue's rest never comes");
+  h.send('interval');
+  assert.equal(h.show.snapshot().next, null, 'a break');
+  assert.deepEqual(upcoming(), []);
+  h.send('roundIntro');
+  assert.equal(h.show.snapshot().next, null, "round 2's intro: its Queue comes at its Shuffle");
+  h.send('newRound');
+  assert.equal(h.show.snapshot().next?.songId, h.show.queue[0]);
+});
+
 // ---------------------------------------------------------------------------------------- the whole flow
 test('a whole round: Line claimed, revealed press by press, cued and celebrated; back to play; Bingo; Interval; the next round', () => {
   const h = flow();

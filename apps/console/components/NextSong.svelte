@@ -23,10 +23,13 @@
   const suspense = $derived(snap ? suspenseCountdown(snap, model.show.now) : null);
   /** The finale has its winner: no more songs land (D180), so the next one isn't shown. */
   const finaleOver = $derived(snap?.finale?.winner != null);
+  /** The round in play has played its whole Queue («Final de la cua»). */
+  const queueOver = $derived(snap != null && snap.queue.length > 0 && snap.queue.position >= snap.queue.length - 1 && (snap.scene === 'play' || snap.scene === 'check'));
 </script>
 
-<!-- Nothing to show before a round's Queue exists. -->
-{#if snap && (next || snap.queue.length > 0)}
+<!-- Nothing to show before a round's Queue exists: the engine names no song at the doors, a round's intro (its Queue comes
+     at the Shuffle), a break or a round's end (2.5). -->
+{#if snap && (next || queueOver || finaleOver)}
   <Panel bind:element={root} fill="snow" border="dashed" shadow={false} class="next-song" data-testid="next-song" data-song-id={next?.songId ?? ''} data-private="true" data-state={landing ? 'landing' : suspense ? 'suspense' : 'waiting'} aria-labelledby="{uid}-title">
     {#if next && !finaleOver}
       <!-- The design system's SongTile, `compact` (D5): one line for a long title (#81). -->
