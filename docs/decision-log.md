@@ -2182,3 +2182,7 @@ The user, on the logos session's options (canvas v133, Mobil-Premis-Adhesius-Pro
 - Very long logos get a maximum width (starting at 112 px in the rows and 176 px in the flow, tuned by eye); only those scale down, keeping their aspect.
 - Built without another drawing, by the logos session's helper.
 By: the user (to quina-musical-e0). Source: its report of 29 Nov. Amends: D244 (Mobil-Premis-D244's 32 px round icons and 4:3 tiles), D309. Lives in: requirements/screens.md › Player app.
+
+### D344 · Long song titles in play shrink to fit one line (the orchestrator's default) · 2026-11-29 · Active; the user may overrule
+With the agreed look built (a9ea68b3), the title under the drum's window is 112 px Londrina, and about 6–10 of 2026's titles don't fit one line («All I Want for Christmas Is You», «Busco un centro de gravedad permanente», «You'll Always Find Your Way Back Home», «Marta, Sebas, Guille y los demás»); today they end in «…», which hides the song. The default: the title shrinks until it fits one line, down to a floor that still reads from the back of the tent; below that floor it wraps to two lines at the floor's size. Never «…». A round's intro shows no drum before the Shuffle (the band is starry sky), as built.
+By: the orchestrator. Source: the projector build's report of 29 Nov. Lives in: requirements/screens.md › Projector.
