@@ -1588,7 +1588,11 @@ export class Show {
     }
     // The Check under way: the Claim that began it and those made since (an earlier card's pass still counts for its
     // Celebration), as the journal's order has them: the Claim's time is read just before its Check's (GameRecord).
-    if (this.scene === 'check') this.batch = { claimIds: [...(record.checkClaimIds ?? [])], celebration: null };
+    // A late Claim's Check keeps the Celebration it interrupted, to come back to if no card of it is valid.
+    if (this.scene === 'check') {
+      const claimIds = [...(record.checkClaimIds ?? [])];
+      this.batch = { claimIds, celebration: record.checkFromCelebration ? this.interruptedCelebration(claimIds) : null };
+    }
     if (this.scene === 'celebration') {
       const kind = roundWin(this.claims.filter((c) => c.status === 'valid').map((c) => c.kind));
       this.celebration = this.celebrationOf(kind, this.sceneSinceMs, kind === 'line' ? 'winningSong' : 'victory');
@@ -1596,6 +1600,17 @@ export class Show {
     if (this.scene === 'interval') this.interval = this.intervalFrom(this.sceneSinceMs);
     // A finale already celebrated (or past it) had its cue.
     this.finaleCued = this.finale != null && (this.scene === 'celebration' || this.scene === 'interval' || this.scene === 'after');
+  }
+
+  /**
+   * The Celebration a resumed late Claim's Check interrupted: the round's win among the Claims decided before that Check,
+   * rebuilt as a resumed Celebration is (its music the kind's own).
+   */
+  interruptedCelebration(checkClaimIds: readonly string[]): CelebrationInfo | null {
+    const kinds = this.claims.filter((c) => c.status === 'valid' && !checkClaimIds.includes(c.claimId)).map((c) => c.kind);
+    if (!kinds.length) return null;
+    const kind = roundWin(kinds);
+    return this.celebrationOf(kind, this.sceneSinceMs, kind === 'line' ? 'winningSong' : 'victory');
   }
 
   /** The Game as this show holds it, in the shape `replayJournal` produces from its journal. */
@@ -1615,6 +1630,7 @@ export class Show {
         ...(this.journaledReveals.get(c.claimId) ? { revealed: this.journaledReveals.get(c.claimId) } : {}),
       })),
       checkClaimIds: this.scene === 'check' ? [...(this.batch?.claimIds ?? [])] : [],
+      checkFromCelebration: this.scene === 'check' && this.batch?.celebration != null,
       claimCount: this.claimCount,
       winners: this.winners.map((w) => ({ ...w })),
       prizesRevealed: this.prizesRevealed.map((r) => ({ ...r })),
@@ -3076,9 +3092,14 @@ export class Show {
     this.check = null;
     if (celebrate && won.length) return this.celebrate(roundWin(won.map((c) => c.kind)), batch?.celebration ?? null);
     if (batch?.celebration) {
-      // A late Claim during a Celebration was not valid: the Celebration goes on.
+      // A late Claim during a Celebration was not valid: the Celebration goes on. Its music too: it played on under the
+      // Check, unless the page was reloaded meanwhile (Hold music under the resumed Check).
       this.celebration = { ...batch.celebration, sinceMs: this.env.nowMs() };
       this.setScene('celebration');
+      if (!this.celebrationMusicOn(this.celebration.music)) {
+        this.flowHold('claim');
+        this.startCelebrationMusic(this.celebration.music, this.env.now());
+      }
       return;
     }
     this.celebrationChoice = null; // it was for a Celebration that didn't come
@@ -3262,6 +3283,11 @@ export class Show {
     if (!this.celebration) return;
     this.celebration.music = choice;
     this.startCelebrationMusic(choice, this.env.now());
+  }
+
+  /** Whether `choice` is what plays as the scene's music now. */
+  celebrationMusicOn(choice: CelebrationMusic): boolean {
+    return choice === 'holdMusic' ? this.holdMusic && this.bed == null && this.holdMusicMood === 'hold' : this.bed === choice;
   }
 
   /** The Celebration's music from `at`: a ducked song or Hold music gives way to it. */

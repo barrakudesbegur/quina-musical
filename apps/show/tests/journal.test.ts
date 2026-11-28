@@ -149,7 +149,7 @@ test('a journal without its round, or out of order, or for another Game is refus
   assert.deepEqual(replayJournal([]), emptyRecord(''));
   assert.deepEqual(emptyRecord('g'), {
     gameId: 'g', seq: 0, cardsInPlay: '', settings: null, round: null,
-    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], checkClaimIds: [], claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
+    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], checkClaimIds: [], checkFromCelebration: false, claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
   });
 });
 
@@ -369,6 +369,25 @@ test('a valid Line checked across a reload still celebrates, though the Claim an
   assert.deepEqual(after.filter((e) => e.kind === 'claim.decided').map((e) => e.kind === 'claim.decided' && e.verdict), ['valid']);
   assert.ok(after.some((e) => e.kind === 'line.confirmed'), 'the Line confirmed: the round climbs to the Bingo');
   assert.deepEqual(replayJournal([...entries, ...after]), r.show.record());
+});
+
+test('a late Claim during a Celebration, checked across a reload, fails: the Celebration comes back, as without the reload', () => {
+  const { h, r, record } = gameWithLine((h) => {
+    h.send('claim', { cardId: card.id, kind: 'bingo' }); // late, during the Line's Celebration; no Bingo after 4 songs
+    assert.equal(h.show.scene, 'check');
+    for (const step of [0, 1]) h.send('checkNext', { claimId: 'cl-2', step });
+  });
+  assert.equal(record.scene, 'check');
+  const out = [...r.send('unlock')];
+  assert.equal(r.show.check?.info.claimId, 'cl-2', 'its Check on screen again');
+  out.push(...r.pressCue('cl-2'), ...r.advance(FLOW.check.nextCardSec + 0.1));
+  assert.equal(r.show.claims[1].status, 'invalid');
+  assert.equal(r.show.scene, 'celebration', 'the Line\'s Celebration comes back, not a failed Check in play');
+  assert.deepEqual(r.show.celebration && [r.show.celebration.kind, r.show.celebration.cardIds, r.show.celebration.winningSongId], ['line', [card.id], QUEUE[3]]);
+  assert.notEqual(r.show.hold?.reason, 'checkFailed');
+  const music = out.filter((e) => e.type === 'celebrationMusic');
+  assert.ok(music.length >= 1 && music.at(-1)?.type === 'celebrationMusic' && music.at(-1)?.choice === 'winningSong', 'its music again (the reloaded page played Hold music under the Check)');
+  assert.deepEqual(replayJournal([...journalOf(h.log), ...journalOf(r.log)]), r.show.record());
 });
 
 test('1.6: a page reloaded in play lands nothing until a presenter presses', () => {

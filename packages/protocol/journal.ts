@@ -327,6 +327,12 @@ export interface GameRecord {
    * Optional in the type only: a record kept from before it lacks it, and reads as none.
    */
   checkClaimIds?: string[];
+  /**
+   * In `check`, whether its first Claim came during a Celebration (a late one): that Celebration comes back if none of the
+   * Check's Claims is valid. From the journal's order, as `checkClaimIds`. False in any other scene; optional in the type
+   * only, as `checkClaimIds`.
+   */
+  checkFromCelebration?: boolean;
   /** Claims made in the whole Game: claim ids go on from it. */
   claimCount: number;
   /** The whole Game's Winners (`name` and `notes` are PRIVATE). */
@@ -349,7 +355,7 @@ export class JournalError extends Error {
 export function emptyRecord(gameId: string): GameRecord {
   return {
     gameId, seq: 0, cardsInPlay: '', settings: null, round: null,
-    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], checkClaimIds: [], claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
+    scene: 'before', sceneSinceMs: 0, intro: null, claims: [], checkClaimIds: [], checkFromCelebration: false, claimCount: 0, winners: [], prizesRevealed: [], playedBefore: [],
   };
 }
 
@@ -390,6 +396,7 @@ export function extendJournal(record: GameRecord, entries: readonly JournalEntry
   next.prizesRevealed ??= []; // a record kept from before prize reveals
   next.playedBefore ??= []; // a record kept from before first plays (D174)
   next.checkClaimIds ??= []; // a record kept from before the Check's Claims were kept
+  next.checkFromCelebration ??= false;
   for (const entry of entries) {
     if (entry.gameId !== next.gameId) throw new JournalError(`entry ${entry.seq} belongs to game ${entry.gameId}, not ${next.gameId}`);
     if (entry.seq !== next.seq + 1) throw new JournalError(`entry ${entry.seq} follows ${next.seq}: missing or repeated entries`);
@@ -425,6 +432,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       record.intro = null; // the introduced round has started
       record.claims = [];
       record.checkClaimIds = [];
+      record.checkFromCelebration = false;
       return;
     case 'round.resumed':
       record.playedBefore = foldPlayed(record.playedBefore ?? [], record.round, entry.round);
@@ -449,6 +457,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       record.intro = null;
       record.claims = [];
       record.checkClaimIds = [];
+      record.checkFromCelebration = false;
       record.scene = 'play';
       record.sceneSinceMs = entry.atMs;
       return;
@@ -492,7 +501,10 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       record.scene = entry.scene;
       record.sceneSinceMs = entry.atMs;
       // Leaving the Check ends its batch; entering it keeps the Claim journaled just before, which began it.
-      if (entry.scene !== 'check') record.checkClaimIds = [];
+      if (entry.scene !== 'check') {
+        record.checkClaimIds = [];
+        record.checkFromCelebration = false;
+      }
       // Entering `roundStart` introduces a round; its `round.started` (the Shuffle), or leaving, ends the intro.
       record.intro = entry.scene === 'roundStart'
         ? { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), side: entry.side ?? DEFAULT_SIDE }
@@ -505,8 +517,13 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       }
       record.claims.push({ claimId: entry.claimId, round: entry.round, cardId: entry.cardId, kind: entry.winKind, position: entry.position, atMs: entry.atMs, verdict: null });
       record.claimCount += 1;
-      // A Claim outside a Check begins one (its `scene.changed` comes next); one during a Check joins it.
-      record.checkClaimIds = record.scene === 'check' ? [...(record.checkClaimIds ?? []), entry.claimId] : [entry.claimId];
+      // A Claim outside a Check begins one (its `scene.changed` comes next), noting a Celebration it interrupts; one
+      // during a Check joins it.
+      if (record.scene === 'check') record.checkClaimIds = [...(record.checkClaimIds ?? []), entry.claimId];
+      else {
+        record.checkClaimIds = [entry.claimId];
+        record.checkFromCelebration = record.scene === 'celebration';
+      }
       return;
     }
     case 'claim.decided': {
