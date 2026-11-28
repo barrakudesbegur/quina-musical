@@ -1343,26 +1343,30 @@ export class Show {
   /**
    * Plan B (`resumeAt`): resume a round by hand on a page with no journal. The seeded Shuffle rebuilds the
    * round's Queue from its seed and the cards in play; the songs up to `position` count from now. A Queue
-   * that doesn't match what the token says (draw number, song at the position) is refused, never resumed.
+   * that doesn't match what the token says (draw number, song at the position) is refused, never resumed, and so is a
+   * resume before the sold cards are entered (`noCardsInPlay`): a code without its `-A` draw number would rebuild the
+   * Shuffle without them and resume with no cards in play. The refusals' details are Catalan: Admin and the consoles show
+   * them as they are.
    */
   resumeAt(c: CommandOf<'resumeAt'>) {
     if (this.transition || this.suspense || this.pending || this.check) return this.reject(c.reqId, c.cmd, 'busy');
+    if (this.allCards.length && !this.cardsInPlay.length) return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
     const cardType = c.cardType ?? defaultCardType(c.kind);
     const side = c.side ?? DEFAULT_SIDE;
     const pool = this.roundPool(cardType, side);
-    if (pool == null) return this.reject(c.reqId, c.cmd, 'cannotResume', `card type ${cardType} has no side ${side}`);
+    if (pool == null) return this.reject(c.reqId, c.cmd, 'cannotResume', `els cartrons «${cardType}» no tenen cara ${side}`);
     const cards = validCards(this.allCards, this.cardsInPlay, cardType, side);
     const drawn = tieFreeShuffle({ pool: this.poolSongs(pool), cards, seed: c.shuffleSeed, maxAttempts: FLOW.shuffleMaxAttempts, rule: tieRule(c.kind) });
     const lineFrom = c.kind === 'desgraciat' ? null : c.lineConfirmedFrom ?? null;
     const refuse = (detail: string) => this.reject(c.reqId, c.cmd, 'cannotResume', detail);
     if (c.shuffleAttempts != null && drawn.attempts !== c.shuffleAttempts) {
-      return refuse(`the Shuffle took draw ${drawn.attempts} here, ${c.shuffleAttempts} there: are the cards in play the same?`);
+      return refuse('amb aquests cartrons venuts la barreja no surt igual: han de ser els mateixos que abans');
     }
-    if (c.position >= drawn.queue.length) return refuse(`position ${c.position} is past the Queue (${drawn.queue.length} songs)`);
+    if (c.position >= drawn.queue.length) return refuse(`aquesta quina té ${drawn.queue.length} cançons, no n'hi ha cap ${c.position + 1}a`);
     if (c.lastSongId != null && (c.position < 0 || drawn.queue[c.position] !== c.lastSongId)) {
-      return refuse(`song ${c.lastSongId} is not at position ${c.position} of this Queue: check the seed and the position`);
+      return refuse(`la cançó ${c.lastSongId} no és la ${c.position + 1}a d'aquesta barreja: reviseu el codi`);
     }
-    if (lineFrom != null && lineFrom > c.position + 1) return refuse(`the Line cannot be confirmed from position ${lineFrom}, after the last counted song`);
+    if (lineFrom != null && lineFrom > c.position + 1) return refuse(`la línia no es pot haver confirmat a la cançó ${lineFrom + 1}: encara no ha sonat`);
     this.resumeRound({ number: c.round, kind: c.kind, cardType, side, pool, drawn, position: c.position, lineFrom });
   }
 

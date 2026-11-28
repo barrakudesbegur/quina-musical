@@ -197,6 +197,8 @@ export const isSoundName = (value: unknown): value is SoundName =>
 export const REJECT_REASONS = [
   'invalid', 'locked', 'busy', 'endOfQueue', 'nothingToUndo', 'notHolding', 'notReady', 'decodeFailed', 'planFailed',
   'unknownSfx', 'unknownCommand', 'noSuspense', 'wrongScene', 'unknownClaim', 'cannotResume',
+  // Plan B: a resume code needs the sold cards first, or the Shuffle it rebuilds ignores them (empty possible winners).
+  'noCardsInPlay',
   // A Claim under review keeps the round in its Check until the Review ends (D118–D121).
   'claimOpen',
   // A claim naming a card number that isn't printed (D126): refused privately, so the presenter retypes it.

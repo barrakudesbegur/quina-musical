@@ -489,6 +489,7 @@ export const S = {
       wrongScene: 'no es pot fer en aquest moment del show',
       unknownClaim: 'aquest cartró cantat no existeix',
       cannotResume: 'no es pot recuperar amb aquest codi: revisa la quina, la llavor i la cançó',
+      noCardsInPlay: 'primer entreu els cartrons venuts (consola, ☰ → «Cartrons venuts») i després el codi',
     } as Readonly<Record<string, string>>,
   },
 

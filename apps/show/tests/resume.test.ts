@@ -111,16 +111,31 @@ test('a Queue that does not match the token is refused, never resumed', () => {
     assert.deepEqual(h.show.queue, queue, 'nothing changed');
     return reasons[0];
   };
-  assert.match(refused(fresh(), { ...token, shuffleSeed: (token.shuffleSeed + 1) >>> 0 }), /song .* is not at position/);
-  assert.match(refused(fresh(), { ...token, position: token.position + 1 }), /song .* is not at position/);
-  assert.match(refused(fresh(), { ...token, position: 500, lastSongId: null }), /past the Queue/);
-  assert.match(refused(fresh(), { ...token, shuffleAttempts: (token.shuffleAttempts ?? 0) + 3 }), /draw/);
-  assert.match(refused(fresh(), { ...token, lineConfirmedFrom: token.position + 5 }), /Line/);
+  // Each detail in plain Catalan: Admin and the consoles show it as it is.
+  assert.match(refused(fresh(), { ...token, shuffleSeed: (token.shuffleSeed + 1) >>> 0 }), /^cannotResume: la cançó \d+ no és la 4a d'aquesta barreja: reviseu el codi$/);
+  assert.match(refused(fresh(), { ...token, position: token.position + 1 }), /no és la 5a d'aquesta barreja/);
+  assert.match(refused(fresh(), { ...token, position: 500, lastSongId: null }), /^cannotResume: aquesta quina té \d+ cançons, no n'hi ha cap 501a$/);
+  assert.equal(refused(fresh(), { ...token, shuffleAttempts: (token.shuffleAttempts ?? 0) + 3 }), 'cannotResume: amb aquests cartrons venuts la barreja no surt igual: han de ser els mateixos que abans');
+  assert.match(refused(fresh(), { ...token, lineConfirmedFrom: token.position + 5 }), /^cannotResume: la línia no es pot haver confirmat a la cançó 9: encara no ha sonat$/);
   // Other cards in play: the seed's draws may differ, and the token's song check catches it.
   const other = fresh('1-40');
   const reasons = rejections(other.dispatch(makeCommand('resumeAt', token)));
   if (reasons.length) assert.match(reasons[0], /^cannotResume/);
   else assert.deepEqual(other.show.queue, a.show.queue, 'accepted only when it really is the same Queue');
+});
+
+test('Plan B without the sold cards is refused: enter them first, then the code (the code alone rebuilt a round with no cards in play)', () => {
+  const a = played(4);
+  const token = fieldsOf(tokenOf(a));
+  assert.equal(token.shuffleAttempts, 0, 'a code with no -A part: nothing else would notice the missing cards');
+  const b = setup({ shuffled: false, seed: 77, cards: allCards, settings: { autoAdvance: false } });
+  assert.deepEqual(rejections(b.dispatch(makeCommand('resumeAt', token))), ['noCardsInPlay']);
+  assert.deepEqual([b.show.scene, b.show.queue], ['before', []], 'nothing resumed');
+  b.send('unlock'); // the consoles' «Cartrons venuts» needs the page unlocked (it is by itself on the night's Chrome)
+  b.send('addCardsInPlay', { ranges: CARDS });
+  assert.deepEqual(rejections(b.dispatch(makeCommand('resumeAt', token))), []);
+  assert.deepEqual(b.show.queue, a.show.queue);
+  assert.ok(b.show.possibleWinners() != null && b.show.phaseModel.valid.length > 0, 'the cards count');
 });
 
 test('resumeAt is plan B for a page with nothing going on: not during play, a Spin or a Check', () => {

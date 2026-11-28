@@ -1001,6 +1001,7 @@ export const S = {
     wrongScene: 'ara no es pot fer',
     unknownClaim: 'aquest cartró cantat no existeix',
     cannotResume: 'no es pot recuperar amb aquest codi: revisa la quina, la llavor i la cançó',
+    noCardsInPlay: 'primer entreu els cartrons venuts (☰ → «Cartrons venuts») i després el codi',
     claimOpen: 'hi ha un cartró en revisió: decidiu-lo primer',
     unknownCard: 'aquest cartró no existeix',
     nextBlocked: 'deixeu anar Aguanta o el Suspens primer',
