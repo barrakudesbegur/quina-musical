@@ -875,7 +875,9 @@ export const S = {
     title: 'Proves',
     note: 'Només en proves: a la nit no surt mai.',
     reset: 'Nova partida',
-    resetNote: "Mantén premut · el portàtil comença una partida nova; després, premeu Començar a la finestra del show",
+    /** The show page reloads with ?fresh=1 and unlocks by itself (no click with the night's flags): the new Game waits
+     * at the doors for «Començar la nit» (D304). */
+    resetNote: 'Mantén premut · el portàtil comença una partida nova, a les portes; la nit comença amb «Començar la nit»',
     round: 'Ronda',
     intro: 'Anar a la presentació',
     introNote: 'La ronda triada surt al projector, sense cap cançó comptada.',

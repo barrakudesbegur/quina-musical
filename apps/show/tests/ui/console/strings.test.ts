@@ -34,3 +34,8 @@ test('a card named by its number reads «#57» (components-v2.md §11, 28 Nov): 
   assert.equal(S.winnersList.item('line', 57), 'Línia · Cartró #57');
   assert.equal(S.winnersList.item('bingo', 204), 'Quina · Cartró #204');
 });
+
+test('«Nova partida» points at the doors’ button: no click on the show page starts anything (D304)', () => {
+  assert.ok(S.tests.resetNote.includes(`«${S.before.start}»`));
+  assert.doesNotMatch(S.tests.resetNote, /finestra del show/);
+});
