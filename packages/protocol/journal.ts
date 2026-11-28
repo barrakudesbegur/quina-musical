@@ -178,6 +178,18 @@ export interface ClaimContinuedEntry extends EntryBase {
   claimId: string;
 }
 
+/**
+ * The marks a Claim's Check has on screen, as the presenters revealed them (D107): after each reveal, a step back
+ * (`checkBack`), and a Check starting afresh. A show page reloaded mid-Check comes back at them (1.6), with no song
+ * replayed and the next reveal waiting for a press.
+ */
+export interface ClaimRevealedEntry extends EntryBase {
+  kind: 'claim.revealed';
+  round: number;
+  claimId: string;
+  revealed: number;
+}
+
 /** A Claim under review was discarded, without a verdict and without any sound (D121). */
 export interface ClaimDiscardedEntry extends EntryBase {
   kind: 'claim.discarded';
@@ -230,6 +242,7 @@ export type JournalEntry =
   | ClaimDecidedEntry
   | ClaimReviewingEntry
   | ClaimContinuedEntry
+  | ClaimRevealedEntry
   | ClaimDiscardedEntry
   | WinnerNotedEntry
   | PrizesRevealedEntry
@@ -285,6 +298,8 @@ export interface RecordedClaim {
   verdict: 'valid' | 'invalid' | 'discarded' | null;
   /** Under review (`claim.reviewing`), until the Review ends; absent otherwise. */
   reviewing?: true;
+  /** The marks its Check has on screen (`claim.revealed`), while undecided; absent at none. */
+  revealed?: number;
 }
 
 /** Everything needed to resume the Game: the result of replaying its journal. */
@@ -492,6 +507,15 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
           winningSongId: entry.winningSongId, position: entry.position, atMs: entry.atMs, name: null, notes: null,
         });
       }
+      return;
+    }
+    case 'claim.revealed': {
+      currentRound(record, entry);
+      const claim = record.claims.find((c) => c.claimId === entry.claimId);
+      if (!claim) throw new JournalError(`entry ${entry.seq}: no claim ${entry.claimId} in round ${entry.round}`);
+      if (claim.verdict) throw new JournalError(`entry ${entry.seq}: claim ${entry.claimId} was already decided`);
+      if (entry.revealed > 0) claim.revealed = entry.revealed;
+      else delete claim.revealed;
       return;
     }
     case 'claim.reviewing':

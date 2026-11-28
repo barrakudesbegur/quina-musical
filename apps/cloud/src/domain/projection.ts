@@ -91,8 +91,8 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
     case 'scene.changed': {
       const changes: PublicChange[] = [];
       if (entry.scene !== state.scene) changes.push({ kind: 'scene', scene: entry.scene });
-      // The round being introduced, unless it's already in play. Round 1 is already public before its intro: the
-      // engine draws its Queue at boot (round.started, no Shuffle) so the first Spin can come without one.
+      // The round being introduced, unless it's already in play. (An older engine drew round 1's Queue at boot, so its
+      // round.started came before round 1's intro.)
       const inPlay = state.rounds.some((r) => r.number === entry.round && (r.landings.length > 0 || r.ended));
       if (entry.scene === 'roundStart' && !inPlay) {
         changes.push({ kind: 'intro', intro: { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), ...sideOf(entry) } });
@@ -126,6 +126,9 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
     // A Review (D118–D121): what phones see of it is open (U76, U79), so for now the Check stays as it was, pending.
     case 'claim.reviewing':
     case 'claim.continued':
+      return [];
+    // The reveals reach phones live; the journal's count is for a reloaded show page (1.6).
+    case 'claim.revealed':
       return [];
     case 'claim.discarded': {
       // Discarded from a Review: the pending Check goes, with no mark and no winner.

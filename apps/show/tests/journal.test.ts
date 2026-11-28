@@ -88,7 +88,7 @@ test('every journal entry keeps the replayed record equal to the show (random co
     for (const entry of journalOf(h.log)) seen.add(entry.kind);
   }
   assert.deepEqual([...seen].sort(), [
-    'cards.set', 'claim.continued', 'claim.decided', 'claim.opened', 'claim.reviewing', 'landing.undone', 'line.confirmed', 'prizes.revealed', 'round.started', 'scene.changed', 'settings.changed', 'song.landed', 'winner.noted',
+    'cards.set', 'claim.continued', 'claim.decided', 'claim.opened', 'claim.revealed', 'claim.reviewing', 'landing.undone', 'line.confirmed', 'prizes.revealed', 'round.started', 'scene.changed', 'settings.changed', 'song.landed', 'winner.noted',
   ]);
 });
 
@@ -302,6 +302,43 @@ test('a resumed Game comes back in a Check: undecided Claims queued, the Check s
   r.advance(FLOW.check.nextCardSec + 0.1);
   assert.equal(r.show.scene, 'play');
   assert.equal(r.show.hold?.reason, 'checkFailed');
+});
+
+test('1.6: a page reloaded mid-Check comes back at its reveals: the marks, no song replayed, the next reveal on a press', () => {
+  const { h, r, record } = gameWithLine((h) => {
+    h.send('next');
+    h.until(() => h.show.status === 'playing');
+    h.send('claim', { cardId: card.id, kind: 'bingo' });
+    for (const step of [0, 1, 2]) h.send('checkNext', { claimId: 'cl-2', step });
+    h.send('checkBack', { claimId: 'cl-2', step: 2 }); // a step back: two marks left
+  });
+  assert.deepEqual(journalOf(h.log).flatMap((e) => (e.kind === 'claim.revealed' && e.claimId === 'cl-2' ? [e.revealed] : [])), [1, 2, 3, 2]);
+  assert.equal(record.claims[1].revealed, 2);
+  const before = h.show.check?.info.revealed.map((m) => [m.songId, m.landed]);
+  const out = r.send('unlock');
+  const started = out.flatMap((e) => (e.type === 'emit' && e.message.type === 'check.started' ? [e.message.check] : []));
+  assert.deepEqual(started.map((c) => c.revealed.map((m) => [m.songId, m.landed])), [before], 'its marks again, as they were');
+  assert.ok(!out.some((e) => e.type === 'checkReveal'), 'no song replayed');
+  assert.ok(out.some((e) => e.type === 'checkDuck' && e.on), 'the music far down, as under the reveals');
+  assert.ok(!out.some((e) => e.type === 'startTransition'), 'nothing lands');
+  assert.equal(journalOf(r.log).length, 0, 'nothing new to journal');
+  // The next press reveals the third song, as it would have on the old page.
+  const third = r.send('checkNext', { claimId: 'cl-2', step: 2 });
+  assert.ok(third.some((e) => e.type === 'checkReveal'));
+  assert.equal(r.show.check?.info.revealed.length, 3);
+  assert.deepEqual(replayJournal([...journalOf(h.log), ...journalOf(r.log)]), r.show.record());
+});
+
+test('1.6: a page reloaded in play lands nothing until a presenter presses', () => {
+  const { r } = gameWithLine((h) => {
+    h.send('next');
+    h.until(() => h.show.status === 'playing');
+    landSongs(h, 2);
+  });
+  assert.equal(r.show.scene, 'play');
+  const out = [...r.send('unlock'), ...r.advance(60)];
+  assert.ok(!out.some((e) => e.type === 'startTransition' || e.type === 'landed'), 'nothing lands by itself');
+  assert.ok(r.send('next').some((e) => e.type === 'startTransition'), 'Next plays the next song');
 });
 
 test('a resumed Game comes back in the Interval, or in a round being introduced, and gets its music back', () => {

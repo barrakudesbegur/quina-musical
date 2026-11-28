@@ -786,8 +786,11 @@ export class Show {
   claimCount = 0;
   /** The Check on screen, paced by the presenters. */
   check: CheckRun | null = null;
-  /** A Claim under review whose Check left the screen for another card's: its marks, so it comes back where it was (D121). */
+  /** A Claim under review whose Check left the screen for another card's, or a Check a reloaded page left mid-way (1.6):
+   * its marks, so it comes back where it was (D121). */
   reviewMarks = new Map<string, { revealed: CheckStep[]; autoOff: boolean }>();
+  /** The marks each Claim's Check has as last journaled (`claim.revealed`), by claim id; none at 0. */
+  journaledReveals = new Map<string, number>();
   /** `checkAuto`: reveal in a row (the Wii's A held, or the tablet's toggle). */
   checkAutoOn = false;
   /** The Desgraciat's finale (D161, D166–D172): its finalists in order; `byHand`, a removal left one standing. */
@@ -1570,7 +1573,14 @@ export class Show {
       warnings: this.allCards.some((card) => card.id === c.cardId) && !inPlay.has(c.cardId) ? ['notSold'] : [],
       markedCard: [], revealUntil: null, cueNext: false,
     }));
-    for (const c of this.claims) if (!settled(c)) this.evaluate(c);
+    this.journaledReveals = new Map(record.claims.flatMap((c) => (c.revealed ? [[c.claimId, c.revealed] as const] : [])));
+    for (const c of this.claims) {
+      if (settled(c)) continue;
+      const result = this.evaluate(c);
+      // A Check the page was reloaded in comes back at its marks (1.6), as a Review does (D121): no song replayed.
+      const marks = result.steps.slice(0, this.journaledReveals.get(c.claimId) ?? 0);
+      if (marks.length) this.reviewMarks.set(c.claimId, { revealed: marks.map((m) => ({ songId: m.songId, landed: m.landed, atMs: record.sceneSinceMs, durationMs: 0 })), autoOff: false });
+    }
     // The Check under way: the Claims made since it began (an earlier card's pass still counts for its Celebration).
     if (this.scene === 'check') this.batch = { claimIds: this.claims.filter((c) => c.atMs >= this.sceneSinceMs).map((c) => c.claimId), celebration: null };
     if (this.scene === 'celebration') {
@@ -1596,6 +1606,7 @@ export class Show {
         claimId: c.claimId, round: c.round, cardId: c.cardId, kind: c.kind, position: c.position, atMs: c.atMs,
         verdict: c.status === 'valid' || c.status === 'invalid' || c.status === 'discarded' ? c.status : null,
         ...(c.status === 'reviewing' ? { reviewing: true as const } : {}),
+        ...(this.journaledReveals.get(c.claimId) ? { revealed: this.journaledReveals.get(c.claimId) } : {}),
       })),
       claimCount: this.claimCount,
       winners: this.winners.map((w) => ({ ...w })),
@@ -2731,16 +2742,29 @@ export class Show {
       cardType: this.allCards.find((c) => c.id === claim.cardId)?.type ?? null, side: this.round.side,
       startAtMs: this.env.nowMs(), total: result.steps.length, revealed: [], auto: false, cue: null, reviewing,
     };
-    // A Claim under review comes back from where it was (D121): its earlier reveals as marks, no song replayed, the
-    // next reveal waiting for a press. Only while the card still checks the same way (a Back can change it).
-    const marks = reviewing ? this.reviewMarks.get(claim.claimId) : undefined;
+    // A Claim under review comes back from where it was (D121), and so does a Check a reloaded page left mid-way (1.6):
+    // its earlier reveals as marks, no song replayed, the next reveal waiting for a press. Only while the card still
+    // checks the same way (a Back can change it).
+    const marks = this.reviewMarks.get(claim.claimId);
     this.reviewMarks.delete(claim.claimId);
     const still = marks && marks.revealed.length <= result.steps.length && marks.revealed.every((m, i) => result.steps[i].songId === m.songId && result.steps[i].landed === m.landed);
     if (still) info.revealed = marks.revealed.map((m) => ({ ...m }));
+    // Its next press: another reveal, or the cue once the reveals are over (as `reveal` leaves it).
+    if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
+    this.journalReveals(claim, info.revealed.length);
     this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, passAt: null };
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
     this.emit({ type: 'check.started', check: this.checkInfo()! });
+  }
+
+  /** The marks a Claim's Check has on screen, journaled when they changed (`claim.revealed`): a reloaded page comes back
+   * at them (1.6). */
+  journalReveals(claim: ClaimInfo, revealed: number) {
+    if ((this.journaledReveals.get(claim.claimId) ?? 0) === revealed) return;
+    if (revealed) this.journaledReveals.set(claim.claimId, revealed);
+    else this.journaledReveals.delete(claim.claimId);
+    this.journal({ kind: 'claim.revealed', round: claim.round, claimId: claim.claimId, revealed });
   }
 
   /** Take the Check off screen: its sounds stop and the music comes back up; one still revealing goes back to the queue. */
@@ -2817,6 +2841,7 @@ export class Show {
     this.out.push({ type: 'checkReveal', claimId: claim.claimId, step: { ...song, at, durationSec, sound }, nextSongId });
     const step: CheckStep = { songId: song.songId, landed: song.landed, atMs: this.env.toEpochMs(at), durationMs: Math.round(durationSec * 1000) };
     run.info.revealed.push(step);
+    this.journalReveals(claim, run.info.revealed.length);
     run.awaitPress = false;
     run.soundEndAt = at + durationSec;
     claim.cueNext = run.until == null || k >= run.until;
@@ -2837,6 +2862,7 @@ export class Show {
     const claim = this.claims.find((c) => c.claimId === claimId);
     if (!claim) return;
     revealed.pop();
+    this.journalReveals(claim, revealed.length);
     run.autoOff = true;
     run.autoAt = null;
     claim.cueNext = false;

@@ -149,6 +149,11 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.reviewing' }).ok, 'a Check put under review');
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.continued' }).ok, 'a Review that goes on with the Check');
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.discarded' }).ok, 'a claim discarded');
+  // The marks a Check has on screen (1.6: a reloaded show page comes back at them).
+  assert.ok(checkJournalEntry({ ...base, kind: 'claim.revealed', revealed: 3 }).ok, "a Check's reveals");
+  assert.ok(checkJournalEntry({ ...base, kind: 'claim.revealed', revealed: 0 }).ok, 'back to none');
+  assert.equal(checkJournalEntry({ ...base, kind: 'claim.revealed', revealed: 21 }).ok, false, 'at most a Bingo’s 12, with room');
+  assert.equal(checkJournalEntry({ ...base, kind: 'claim.revealed' }).ok, false, 'the count is needed');
   assert.equal(checkJournalEntry({ ...base, kind: 'claim.dropped' }).ok, false, "D124's old name isn't a kind");
   assert.equal(checkJournalEntry({ ...base, kind: 'claim.reviewing', claimId: 7 }).ok, false, 'the claim id is text');
   assert.equal(checkJournalEntry({ ...base, kind: 'claim.stopped' }).ok, false, "the step-1 name isn't a kind");

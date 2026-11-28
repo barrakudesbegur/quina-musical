@@ -151,6 +151,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   // `manual`), or the claim discarded (D124).
   'claim.reviewing': { round, claimId },
   'claim.continued': { round, claimId },
+  // The marks the Check has on screen (1.6: a reloaded page comes back at them); at most a Bingo's 12 songs.
+  'claim.revealed': { round, claimId, revealed: integer(0, 20) },
   'claim.discarded': { round, claimId },
   // `slip`: the numbered slip handed to the winner instead of a name (absent in older journals). Private, like the name.
   'winner.noted': { claimId, name: nullable(text(80, true)), notes: nullable(text(500, true)), slip: optional(nullable(text(16, true))) },
