@@ -55,12 +55,13 @@
   const nextName = $derived(nextNumber === null ? '' : roundNameOf(nextNumber, app.state, app.plan));
 </script>
 
-<!-- «Gràcies als col·laboradors» (boards M31, M32): every sponsor's logo, big, in a list that scrolls; a tap opens it
-     larger (G4's SponsorList, the user's canvas comment #90). -->
-{#snippet thanks()}
+<!-- «Gràcies als col·laboradors» (boards M31, M32): every sponsor's sticker (D309), a tap opens it larger (G4's
+     SponsorList). In the Break one row that scrolls sideways; at the end of the night the centred wrapping flow of the
+     Premis drawer's «Col·laboren aquesta nit» (D343 (b)), so every sponsor shows without scrolling sideways. -->
+{#snippet thanks(layout: 'grid' | 'row')}
   {#if sponsors.length}
     <h3 class="now__subheading">{S.thanksSponsors}</h3>
-    <SponsorList {sponsors} label={S.thanksSponsors} layout="row" />
+    <SponsorList {sponsors} label={S.thanksSponsors} {layout} />
   {/if}
 {/snippet}
 
@@ -105,7 +106,7 @@
       <h3 class="now__subheading">{S.lastWinners}</h3>
       <PrizeLines round={justPlayed} mine={app.data.cards} />
     {/if}
-    {@render thanks()}
+    {@render thanks('row')}
   {:else if app.scene === 'after'}
     <h2 class="now__heading">{S.thanks}</h2>
     <h3 class="now__subheading">{S.summary}</h3>
@@ -117,7 +118,7 @@
         </li>
       {/each}
     </ul>
-    {@render thanks()}
+    {@render thanks('grid')}
     <p class="now__bye">{S.seeYou}</p>
   {:else}
     <Reel
