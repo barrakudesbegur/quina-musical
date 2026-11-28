@@ -2126,7 +2126,7 @@ Pair 4: "no. it needs more iterations. remove the ninus, they clutter the page. 
 - The countdown with fewer borders around its ring.
 By: the user. Source: the user's message of 28 Nov. Amends: D308. Lives in: requirements/screens.md › Projector.
 
-### D334 · The phone's Check ribbon: plain text, no badge or dots · 2026-11-28 · Active; the next drawing for the user
+### D334 · The phone's Check ribbon: plain text, no badge or dots · 2026-11-28 · Active; amended by D340
 Pair 5: "add more letter spacing and less weight. remove the quina correcte ninos. the badge should be a bit wider, and the tails are not counted so they overflow outside. Dont use the bage linia or quina, i just want normal text, also remove the dots when checking. now the component is simpler and more generic". The ribbon's text gets more letter spacing and a lighter weight; no small nino on the green states; the ribbon a bit wider, with its tails counted in its width so they stay inside the screen; no «Línia»/«Quina» badge, plain text; no stepping dots while checking.
 By: the user. Source: the user's message of 28 Nov. Amends: D315, D316. Lives in: requirements/screens.md › Player app.
 
@@ -2156,3 +2156,7 @@ On the second drawing (D333): "move the timeline to the top. then desgraciat is 
 - The freed room holds a second row of sponsor stickers: two rows laid like bricks in a wall, each top sticker centred over the joint of the two below; their order shuffled for every round.
 - The sticker wall is built with the logos session's sticker work (D328, D336).
 By: the user. Source: the user's message of 29 Nov. Amends: D308, D333. Lives in: requirements/screens.md › Projector.
+
+### D340 · The phone's ribbon: today's tails, the face aligned with the boxes; build it · 2026-11-29 · Active
+On the ribbon's second drawing (D334): "the ribbon you didnt understand what i meant, undo the change to the tips. what i want is simply a negative margin on the ribbon, so the boxes align. you can implement after you have the fis, no need to show me a proposal". The tails keep today's length and shape; the ribbon gets a negative margin so its face lines up with the edges of the boxes above and below it, the tails hanging outside that line. The rest of D334 stands (lighter, more spaced plain text, the card number on the right, «Comprovant» with the number on the right while checking, no badge, no dots, no nino). Built without another drawing.
+By: the user. Source: the user's message of 29 Nov. Amends: D334. Lives in: requirements/screens.md › Player app.
