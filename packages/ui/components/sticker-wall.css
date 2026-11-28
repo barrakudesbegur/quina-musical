@@ -1,0 +1,99 @@
+/*
+ * G4 · StickerWall (D309, D339; sticker-wall.ts, sticker-wall-dom.ts): every sponsor's prepared sticker as it is, at one
+ * zoom, in one row or two laid like bricks, panning slowly to the left without end (ANIMATIONS.md › sponsor-pan; under
+ * reduced motion still, turning its page with a crossfade, › sponsor-pages). Each sticker is placed by the module
+ * (left, top and size inline, in px); here only the look: the ninos' and the collage's hard drop shadow, no tilt (a
+ * wall of bricks), and the edges fading out so stickers slide in and out instead of being cut. Every size and time is
+ * a variable set in :where(), so a scene places the wall by setting variables.
+ */
+
+@layer components {
+:where(.sticker-wall) {
+  --sticker-wall-h: 10rem;
+  --sticker-wall-fade: 4rem;
+  --sticker-wall-drop: drop-shadow(0 8px 0 rgb(10 14 38 / 0.55));
+  --pan-duration: 60s;
+  --pan-delay: 0s;
+}
+
+.sticker-wall {
+  position: relative;
+  overflow: hidden;
+  height: var(--sticker-wall-h);
+  /* room for the drop shadow under the bottom row */
+  padding-block-end: 0.5rem;
+  mask-image: linear-gradient(to right, transparent, #000 var(--sticker-wall-fade), #000 calc(100% - var(--sticker-wall-fade)), transparent);
+}
+
+.sticker-wall__track {
+  position: relative;
+  height: var(--sticker-wall-h);
+}
+
+.sticker-wall__picture {
+  display: contents;
+}
+
+.sticker-wall__sticker {
+  position: absolute;
+  box-sizing: border-box;
+  display: block;
+  margin: 0;
+  filter: var(--sticker-wall-drop);
+  pointer-events: none;
+  user-select: none;
+}
+
+img.sticker-wall__sticker {
+  object-fit: fill;
+}
+
+/* A sponsor with no logo yet: its name on a white sticker of its own, up to three lines (as the collage's). */
+.sticker-wall__name {
+  display: grid;
+  place-items: center;
+  padding: 6% 9%;
+  border-radius: 999px;
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+
+.sticker-wall__name > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-family: var(--font-body);
+  font-size: calc(var(--h, 4.375rem) * 0.2);
+  font-weight: 900;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sticker-wall[data-mode='pan'] .sticker-wall__track {
+    animation: sticker-wall-pan var(--pan-duration) linear var(--pan-delay) infinite;
+  }
+}
+
+/* One loop is half the track (the loop is drawn twice): sliding by it starts over where it began. */
+@keyframes sticker-wall-pan {
+  to {
+    translate: -50% 0;
+  }
+}
+
+/* Reduced motion: a page turns with a 400 ms crossfade (› sponsor-pages); it doesn't move. */
+.sticker-wall[data-mode='pages'] .sticker-wall__track.is-turning {
+  animation: sticker-wall-page 400ms ease-in-out;
+}
+
+@keyframes sticker-wall-page {
+  from {
+    opacity: 0;
+  }
+}
+}
