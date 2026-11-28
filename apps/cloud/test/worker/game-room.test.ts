@@ -13,6 +13,10 @@ import { JournalBuilder } from '../support/journal-builder.ts';
 import { PLAN, SECRET_PRIZE } from '../support/plan.ts';
 
 const BASE = 'http://localhost';
+/** How long a test waits for a message it expects. */
+const WAIT_MS = 2000;
+/** A message of this type. */
+const isType = (type: string) => (message: unknown) => (message as { type?: string }).type === type;
 
 /** A WebSocket client with a message queue. */
 async function connect(path: string) {
@@ -23,6 +27,21 @@ async function connect(path: string) {
   const queue: unknown[] = [];
   const waiting: ((message: unknown) => void)[] = [];
   let closed: { code: number; reason: string } | null = null;
+  const next = (timeoutMs = WAIT_MS): Promise<unknown> => {
+    const queued = queue.shift();
+    if (queued !== undefined) return Promise.resolve(queued);
+    return new Promise((resolve, reject) => {
+      const waiter = (message: unknown) => {
+        clearTimeout(timer);
+        resolve(message);
+      };
+      const timer = setTimeout(() => {
+        waiting.splice(waiting.indexOf(waiter), 1);
+        reject(new Error(`no message on ${path}`));
+      }, Math.max(0, timeoutMs));
+      waiting.push(waiter);
+    });
+  };
   ws.addEventListener('message', (event) => {
     const message: unknown = JSON.parse(String(event.data));
     const waiter = waiting.shift();
@@ -38,21 +57,28 @@ async function connect(path: string) {
       return closed;
     },
     /** The next message (waits up to 2 s). */
-    next(): Promise<unknown> {
-      const queued = queue.shift();
-      if (queued !== undefined) return Promise.resolve(queued);
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`no message on ${path}`)), 2000);
-        waiting.push((message) => {
-          clearTimeout(timer);
-          resolve(message);
+    next,
+    /**
+     * The messages up to and including the first one `match` accepts (waits up to 2 s in all); later ones stay
+     * queued. Tests wait for the message they expect, never a fixed time: on a busy machine it can come late.
+     */
+    async until(match: (message: unknown) => boolean, what: string): Promise<unknown[]> {
+      const got: unknown[] = [];
+      const deadline = Date.now() + WAIT_MS;
+      for (;;) {
+        const message = await next(deadline - Date.now()).catch(() => {
+          throw new Error(`no ${what} on ${path}; got ${JSON.stringify(got.map((m) => (m as { type?: string }).type))}`);
         });
-      });
+        got.push(message);
+        if (match(message)) return got;
+      }
     },
-    /** Everything queued now, after letting pending messages arrive. */
-    async drain(): Promise<unknown[]> {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      return queue.splice(0);
+    /** The close, once the server closed the socket (waits up to 2 s). */
+    async closing(): Promise<{ code: number; reason: string }> {
+      const deadline = Date.now() + WAIT_MS;
+      while (!closed && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+      if (!closed) throw new Error(`${path} was not closed`);
+      return closed;
     },
     send(message: LinkMessage | Record<string, unknown>): void {
       ws.send(JSON.stringify(message));
@@ -61,6 +87,25 @@ async function connect(path: string) {
 }
 
 type Client = Awaited<ReturnType<typeof connect>>;
+
+/**
+ * Close a console and wait for the cloud's close back: by then the GameRoom has handled the close (and told the
+ * laptop), so the next test's laptop never hears this console leave before its welcome. Wait for each console:
+ * consoles closed together can all be gone from the count at the first close handled, so «count 0» alone doesn't
+ * mean the other closes were handled.
+ */
+async function hangUp(c: Client): Promise<void> {
+  c.ws.close();
+  await c.closing();
+}
+
+/** The public feed's seq now: the GameRoom saves its state (and the seq) before it sends each feed message. */
+async function feedSeq(): Promise<number> {
+  return runInDurableObject(roomOf(env), (_room: GameRoom, state) => {
+    const row = state.storage.sql.exec('SELECT body FROM snapshot WHERE id = 1').toArray()[0];
+    return row ? (JSON.parse(String(row.body)) as { feed: { seq: number } }).feed.seq : 0;
+  });
+}
 
 /** A phone following the feed with the shared reducer. */
 async function phone(cards = '12,33') {
@@ -78,8 +123,15 @@ async function phone(cards = '12,33') {
     client,
     /** Every message this phone got. */
     seen,
+    /** The view with everything the GameRoom published so far: waits for the feed's messages up to its seq. */
     async view(): Promise<PublicView> {
-      for (const message of await client.drain()) follow(message);
+      const seq = await feedSeq();
+      while (!view || view.seq < seq) follow(await client.next());
+      return view;
+    },
+    /** The view after the next message (one the test expects, from a link message the cloud doesn't answer). */
+    async next(): Promise<PublicView> {
+      follow(await client.next());
       if (!view) throw new Error('no snapshot');
       return view;
     },
@@ -201,8 +253,7 @@ describe('the laptop and the phones', () => {
   it('a new laptop replaces the old one, which is told not to come back', async () => {
     const old = await laptop(null);
     await laptop(null);
-    await old.client.drain();
-    expect(old.client.closed?.code).toBe(CLOSE.replaced);
+    expect((await old.client.closing()).code).toBe(CLOSE.replaced);
   });
 
   it('a new Game resets the rounds on the phones; going back to an old Game rebuilds it from its journal', async () => {
@@ -272,7 +323,7 @@ describe('the laptop and the phones', () => {
       sentAtMs: now(),
       event: { v, type: 'transition.scheduled', id: 't9', to: target, drum: { removeId: secret, targetId: target, minLaps: 1 }, spinStartAtMs: now(), landAtMs: now() + 8000 },
     });
-    const view = await p.view();
+    const view = await p.next();
     expect(p.seen).toHaveLength(2); // the snapshot, then the Spin
     const seen = JSON.stringify(p.seen);
     expect(seen).not.toContain(String(secret));
@@ -297,7 +348,7 @@ describe('the laptop and the phones', () => {
       sentAtMs: now(),
       event: { v, type: 'transition.scheduled', id: 't7', to: target, drum: { removeId: secret, targetId: target, minLaps: 1 }, spinStartAtMs: now(), landAtMs: now() + 8000, spinSeed },
     });
-    const view = await p.view();
+    const view = await p.next();
     expect(view.state.rounds.at(-1)?.drumSeed).toBe(drumSeed);
     expect(view.state.spin?.spinSeed).toBe(spinSeed);
     expect(view.state.spin?.targetId).toBe(target);
@@ -325,8 +376,7 @@ describe('the laptop and the phones', () => {
   it('the laptop must say hello first, and malformed messages are refused, not thrown', async () => {
     const quiet = await connect('/ws/show');
     quiet.send({ v, type: 'link.ping', sentAtMs: now() });
-    await quiet.drain();
-    expect(quiet.closed?.code).toBe(CLOSE.badHello);
+    expect((await quiet.closing()).code).toBe(CLOSE.badHello);
 
     const { client } = await laptop(null);
     client.ws.send('not json');
@@ -342,17 +392,20 @@ describe('consoles through the cloud', () => {
     client.send({ v, type: 'hello', role, clientId });
     return client;
   }
+  /** A console's messages up to its next client list (`relay.clients`) that `match` accepts. */
+  const clientsUntil = (c: Client, match: (clients: { role: string; clientId: string }[]) => boolean = () => true) =>
+    c.until((m) => isType('relay.clients')(m) && match((m as { clients: { role: string; clientId: string }[] }).clients), 'relay.clients');
   const clientsIn = (messages: unknown[]) => messages.filter((m) => (m as { type?: string }).type === 'relay.clients').at(-1) as { clients: { role: string; clientId: string }[] } | undefined;
 
   it('without the laptop: the console sees only itself, and a command is refused as notReady at once', async () => {
     await evictDurableObject(roomOf(env), { webSockets: 'close' }); // no laptop left over from other tests
     const c = await consoleClient();
-    expect(clientsIn(await c.drain())?.clients).toEqual([{ role: 'tablet', clientId: 'Tauleta-3f2a' }]);
+    expect(clientsIn(await clientsUntil(c))?.clients).toEqual([{ role: 'tablet', clientId: 'Tauleta-3f2a' }]);
     c.send({ v, type: 'cmd', cmd: 'next', reqId: 'Tauleta-r-1' });
     expect(await c.next()).toMatchObject({ type: 'command.rejected', reqId: 'Tauleta-r-1', cmd: 'next', reason: 'notReady' });
     c.send({ v, type: 'cmd', cmd: 'setPace', reqId: 'Tauleta-r-2', pace: 'fast' });
     expect(await c.next()).toMatchObject({ type: 'command.rejected', reqId: 'Tauleta-r-2', reason: 'invalid' });
-    c.ws.close();
+    await hangUp(c);
   });
 
   it('with the laptop: commands go to the link, events come back raw, the client list is merged', async () => {
@@ -361,7 +414,7 @@ describe('consoles through the cloud', () => {
     expect(await link.next()).toMatchObject({ type: 'cloud.consoles', count: 1 });
 
     link.send({ v, type: 'link.event', sentAtMs: now(), event: { v, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1' }, { role: 'cloud', clientId: 'laptop-1' }] } });
-    await c.drain();
+    await clientsUntil(c, (clients) => clients.some((x) => x.clientId === 'show-1')); // the laptop's list, merged
     c.send({ v, type: 'cmd', cmd: 'hold', reqId: 'Mobil-r-1', on: true });
     expect(await link.next()).toMatchObject({ type: 'cloud.command', command: { v, type: 'cmd', cmd: 'hold', reqId: 'Mobil-r-1', on: true } });
 
@@ -369,19 +422,18 @@ describe('consoles through the cloud', () => {
     const secret = 424_242; // the drum's removeId: the landing song is public (D277), the rest of the drum isn't
     link.send({ v, type: 'link.event', sentAtMs: now(), event: { v, type: 'transition.scheduled', id: 't', to: 5, drum: { removeId: secret, targetId: 5, minLaps: 1 }, spinStartAtMs: now(), landAtMs: now() + 5000 } });
     link.send({ v, type: 'link.event', sentAtMs: now(), event: { v, type: 'claim.opened', claim: { claimId: 'cl-1', cardId: 12 } } });
-    const got = await c.drain();
+    const got = [await c.next(), await c.next()];
     expect(got.map((m) => (m as { type: string }).type)).toEqual(['transition.scheduled', 'claim.opened']);
     expect((got[0] as { drum: { removeId: number } }).drum.removeId).toBe(secret); // consoles see the private fields, as on the relay
     await p.view();
     expect(JSON.stringify(p.seen)).not.toContain(String(secret)); // phones never do
 
     const fresh = await consoleClient('Tauleta-9');
-    const greeting = await fresh.drain();
+    const greeting = await clientsUntil(fresh);
     expect(clientsIn(greeting)?.clients.map((x) => x.clientId)).toEqual(['show-1', 'laptop-1', 'Mobil-admin-77', 'Tauleta-9']);
 
-    fresh.ws.close();
-    c.ws.close();
-    await link.drain();
+    await Promise.all([fresh, c].map(hangUp));
+    await link.until((m) => isType('cloud.consoles')(m) && (m as { count: number }).count === 0, 'cloud.consoles with no console left');
     const stats = await getJson<RoomStats>('/api/stats');
     expect(stats.commandsRelayed).toBeGreaterThanOrEqual(1);
     expect(stats.consolesConnected).toBe(0);
@@ -391,16 +443,20 @@ describe('consoles through the cloud', () => {
     await evictDurableObject(roomOf(env), { webSockets: 'close' }); // no consoles left over from other tests
     const { client: link, greeting } = await laptop(null);
     expect(greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 0, ids: [] });
-    const consolesNow = async () => (await link.drain()).filter((m) => (m as CloudMessage).type === 'cloud.consoles').at(-1);
+    // Each console's hello sends the link one cloud.consoles: the list after the last `n` hellos.
+    const consolesAfter = async (n = 1) => {
+      let last: unknown;
+      for (let i = 0; i < n; i++) last = (await link.until(isType('cloud.consoles'), 'cloud.consoles')).at(-1);
+      return last;
+    };
 
     const a = await consoleClient('Tauleta-3f2a');
-    expect(await consolesNow()).toMatchObject({ count: 1, ids: ['cloud:Tauleta-3f2a'] });
+    expect(await consolesAfter()).toMatchObject({ count: 1, ids: ['cloud:Tauleta-3f2a'] });
     const b = await consoleClient('Mobil_admin-x1y2', 'admin');
-    expect(await consolesNow()).toMatchObject({ count: 2, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
+    expect(await consolesAfter()).toMatchObject({ count: 2, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
     const odd = await consoleClient('Tauleta 3'); // not a plain id: listed by count, never by id, and stamps nothing
     const twin = await consoleClient('Tauleta-3f2a'); // the same console twice (two tabs): one id
-    expect(await consolesNow()).toMatchObject({ count: 4, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
-    await Promise.all([a, b, odd, twin].map((c) => c.drain()));
+    expect(await consolesAfter(2)).toMatchObject({ count: 4, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
 
     const commandOf = async (c: Client, message: Record<string, unknown>) => {
       c.send(message);
@@ -418,53 +474,53 @@ describe('consoles through the cloud', () => {
     const again = await laptop(null);
     expect(again.greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 4, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
     const order = (list: unknown) => (list as { ids: string[] }).ids;
-    b.ws.close();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    const afterClose = (await again.client.drain()).filter((m) => (m as CloudMessage).type === 'cloud.consoles').at(-1);
+    await hangUp(b);
+    const afterClose = (await again.client.until(isType('cloud.consoles'), 'cloud.consoles after a close')).at(-1);
     expect(order(afterClose)).toEqual(['cloud:Tauleta-3f2a']);
-    for (const c of [a, odd, twin]) c.ws.close();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect((await again.client.drain()).filter((m) => (m as CloudMessage).type === 'cloud.consoles').at(-1)).toMatchObject({ count: 0, ids: [] });
+    await Promise.all([a, odd, twin].map(hangUp));
+    const allClosed = await again.client.until((m) => isType('cloud.consoles')(m) && (m as { count: number }).count === 0, 'cloud.consoles with no console left');
+    expect(allClosed.at(-1)).toMatchObject({ count: 0, ids: [] });
   });
 
   it("the test tools stay on the laptop: a cloud console's testReset is refused and never reaches the show", async () => {
     const { client: link } = await laptop(null);
     const c = await consoleClient('Tauleta-8');
-    await Promise.all([link.drain(), c.drain()]);
+    await Promise.all([link.until(isType('cloud.consoles'), 'cloud.consoles'), clientsUntil(c)]);
     c.send({ v, type: 'cmd', cmd: 'testReset', reqId: 'Tauleta-t-1' });
     expect(await c.next()).toMatchObject({ type: 'command.rejected', reqId: 'Tauleta-t-1', cmd: 'testReset', reason: 'invalid', detail: "test tools work only on the laptop's consoles" });
-    expect((await link.drain()).filter((m) => (m as CloudMessage).type === 'cloud.command')).toEqual([]);
-    c.ws.close();
+    // Then a command the cloud does relay: the first command the laptop gets is that one, not the testReset.
+    c.send({ v, type: 'cmd', cmd: 'hold', reqId: 'Tauleta-t-2', on: true });
+    const heard = await link.until(isType('cloud.command'), 'cloud.command');
+    expect(heard.filter((m) => (m as CloudMessage).type === 'cloud.command').map((m) => (m as Extract<CloudMessage, { type: 'cloud.command' }>).command.reqId)).toEqual(['Tauleta-t-2']);
+    await hangUp(c);
   });
 
   it("a cloud console's own cloud: id from the relay is listed once, as the cloud sees it", async () => {
     const { client: link } = await laptop(null);
     const c = await consoleClient('Tauleta-7');
     link.send({ v, type: 'link.event', sentAtMs: now(), event: { v, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1' }, { role: 'cloud', clientId: 'laptop-1' }, { role: 'console', clientId: 'cloud:Tauleta-7' }] } });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(clientsIn(await c.drain())?.clients).toEqual([{ role: 'show', clientId: 'show-1' }, { role: 'cloud', clientId: 'laptop-1' }, { role: 'tablet', clientId: 'Tauleta-7' }]);
-    c.ws.close();
+    const lists = await clientsUntil(c, (clients) => clients.some((x) => x.clientId === 'show-1')); // the laptop's list, merged
+    expect(clientsIn(lists)?.clients).toEqual([{ role: 'show', clientId: 'show-1' }, { role: 'cloud', clientId: 'laptop-1' }, { role: 'tablet', clientId: 'Tauleta-7' }]);
+    await hangUp(c);
   });
 
   it('the laptop going offline takes the show off every console', async () => {
     const { client: link } = await laptop(null);
     link.send({ v, type: 'link.event', sentAtMs: now(), event: { v, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1' }] } });
     const c = await consoleClient('Tauleta-5');
-    expect(clientsIn(await c.drain())?.clients.some((x) => x.role === 'show')).toBe(true);
+    // The console's hello and the laptop's list reach the cloud in either order: the list with the show in it.
+    expect(clientsIn(await clientsUntil(c, (clients) => clients.some((x) => x.role === 'show')))?.clients.some((x) => x.role === 'show')).toBe(true);
     link.ws.close();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(clientsIn(await c.drain())?.clients.some((x) => x.role === 'show')).toBe(false);
-    c.ws.close();
+    expect(clientsIn(await clientsUntil(c))?.clients.some((x) => x.role === 'show')).toBe(false);
+    await hangUp(c);
   });
 
   it('a console may not pretend to be the show, and must say hello first', async () => {
     const impostor = await consoleClient('evil', 'show');
-    await impostor.drain();
-    expect(impostor.closed?.code).toBe(CLOSE.badHello);
+    expect((await impostor.closing()).code).toBe(CLOSE.badHello);
     const rude = await connect('/ws/console');
     rude.send({ v, type: 'cmd', cmd: 'next', reqId: 'x' });
-    await rude.drain();
-    expect(rude.closed?.code).toBe(CLOSE.badHello);
+    expect((await rude.closing()).code).toBe(CLOSE.badHello);
   });
 });
 
@@ -493,7 +549,7 @@ describe('the Game plan and its media (Admin)', () => {
     expect(await getJson('/api/plan')).toEqual({ plan: PLAN, savedAtMs: expect.any(Number) });
     // Phones get only what they may see: round 1's prizes (perRound), round 2 locked, no cheat sheet.
     expect((await p.view()).state.plan).toEqual(publicPlan(PLAN, [1]));
-    const messages = await link.drain();
+    const messages = await link.until(isType('cloud.plan'), 'cloud.plan');
     expect(messages).toContainEqual(expect.objectContaining({ type: 'cloud.plan', plan: PLAN }));
 
     const { greeting } = await laptop(null); // a laptop connecting later gets it too
@@ -564,7 +620,7 @@ describe('the Game plan and its media (Admin)', () => {
     expect((await put({ ...PLAN, prizeReveal: 'allSecret' })).status).toBe(200);
     await expect.poll(async () => (await view())?.rounds.map((r) => r.revealed)).toEqual([false, false]);
     expect(JSON.stringify((await late.view()).state)).not.toContain(SECRET_PRIZE); // locked again in what phones hold
-    await link.drain(); // the new plan, sent to the laptop
+    await link.until(isType('cloud.plan'), 'cloud.plan'); // the new plan, sent to the laptop
     await upload(link, 'g-secret', new JournalBuilder('g-secret').startRound().land(3).reveal(2, 'intro').reveal(2, 'presenters').entries.slice(game.entries.length));
     await expect.poll(async () => (await view())?.rounds.map((r) => r.revealed)).toEqual([false, true]);
 
@@ -577,13 +633,13 @@ describe('the Game plan and its media (Admin)', () => {
     expect((await put(PLAN)).status).toBe(200);
     const c = await connect('/ws/console');
     c.send({ v, type: 'hello', role: 'admin', clientId: 'Admin-1' });
-    const [hello] = plans(await c.drain());
+    const [hello] = plans(await c.until(isType('relay.clients'), 'relay.clients')); // the hello's answers end with the client list
     expect(hello).toMatchObject({ v, plan: PLAN });
     expect(hello?.savedAtMs).toBeTypeOf('number');
 
     // Admin saves again: the console hears it, never older than before.
     expect((await put({ ...PLAN, title: 'Quina 2' })).status).toBe(200);
-    const [saved] = plans(await c.drain());
+    const [saved] = plans(await c.until(isType('relay.plan'), 'relay.plan'));
     expect(saved?.plan?.title).toBe('Quina 2');
     expect(saved?.savedAtMs).toBeGreaterThan(hello?.savedAtMs ?? Infinity);
 
@@ -592,13 +648,15 @@ describe('the Game plan and its media (Admin)', () => {
     const p = await phone();
     link.send({ v, type: 'link.plan', plan: { ...PLAN, title: 'Desada al portàtil' }, savedAtMs: now(), sentAtMs: now() });
     expect(await link.next()).toMatchObject({ type: 'cloud.plan', plan: { title: 'Desada al portàtil' } });
-    expect(plans(await c.drain()).at(-1)?.plan?.title).toBe('Desada al portàtil');
+    expect(plans(await c.until(isType('relay.plan'), 'relay.plan')).at(-1)?.plan?.title).toBe('Desada al portàtil');
     expect((await p.view()).state.plan?.title).toBe('Desada al portàtil');
 
     // An older one (or the cloud's own plan again) changes nothing: the laptop gets the cloud's back.
     link.send({ v, type: 'link.plan', plan: { ...PLAN, title: 'Antiga' }, savedAtMs: 1000, sentAtMs: now() });
     expect(await link.next()).toMatchObject({ type: 'cloud.plan', plan: { title: 'Desada al portàtil' } });
-    expect(plans(await c.drain())).toEqual([]);
+    // Then something the cloud does send the consoles (the laptop's client list): no plan came before it.
+    link.send({ v, type: 'link.event', sentAtMs: now(), event: { v, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1' }] } });
+    expect(plans(await c.until(isType('relay.clients'), 'relay.clients'))).toEqual([]);
     expect(await getJson('/api/plan')).toMatchObject({ plan: { title: 'Desada al portàtil' } });
 
     // Another edition's plan is refused.
@@ -764,7 +822,7 @@ describe('the Game plan and its media (Admin)', () => {
     const old = new JournalBuilder('g-volumes-old', now() - 60_000).settings().startRound().land(2).settings({ volumes: { master: 90 } });
     const rehearsal = new JournalBuilder('g-volumes', now()).settings().startRound().land(2).settings({ volumes: { master: 80, pausa: 60 } });
     link.send({ v, type: 'link.journal', gameId: 'g-volumes', entries: rehearsal.entries, sentAtMs: now() });
-    const heard = await link.drain();
+    const heard = await link.until(isType('cloud.ack'), 'cloud.ack'); // the folded plan comes before the ack
     expect(heard).toContainEqual(expect.objectContaining({ type: 'cloud.ack', ackSeq: rehearsal.entries.length }));
     expect(heard).toContainEqual(expect.objectContaining({ type: 'cloud.plan', plan: expect.objectContaining({ volumes: { master: 80, pausa: 60 } }) }));
     expect((await getJson<{ plan: GamePlan }>('/api/plan')).plan.volumes).toEqual({ master: 80, pausa: 60 });
@@ -773,7 +831,7 @@ describe('the Game plan and its media (Admin)', () => {
 
     // An older Game's journal, uploaded late (the spare laptop), doesn't undo them.
     link.send({ v, type: 'link.journal', gameId: 'g-volumes-old', entries: old.entries, sentAtMs: now() });
-    expect(await link.drain()).toContainEqual(expect.objectContaining({ type: 'cloud.ack', ackSeq: old.entries.length }));
+    expect(await link.until(isType('cloud.ack'), 'cloud.ack')).toContainEqual(expect.objectContaining({ type: 'cloud.ack', ackSeq: old.entries.length }));
     expect((await getJson<{ plan: GamePlan }>('/api/plan')).plan.volumes).toEqual({ master: 80, pausa: 60 });
 
     // Admin saves its copy, from before the sliders moved: the volumes stay; the answer says so.
@@ -873,10 +931,9 @@ describe("a new laptop, and Admin's manual resume", () => {
     expect(missing.status).toBe(404);
     expect((await SELF.fetch(`${BASE}/api/resume`, { method: 'POST', body: '{}' })).status).toBe(400);
 
-    await client.drain();
     const resumed = await SELF.fetch(`${BASE}/api/resume`, { method: 'POST', body: JSON.stringify({ gameId: 'g-rehearsal' }) });
     expect(await resumed.json()).toEqual({ ok: true, gameId: 'g-rehearsal', seq: a.entries.length, laptopOnline: true });
-    const told = await client.drain();
+    const told = await client.until((m) => isType('cloud.journal')(m) && (m as { done: boolean }).done, 'the last cloud.journal chunk');
     expect(told[0]).toMatchObject({ type: 'cloud.resume', gameId: 'g-rehearsal', seq: a.entries.length, by: 'dev' });
     expect(told.filter((m) => (m as { type: string }).type === 'cloud.journal').flatMap((m) => (m as { entries: unknown[] }).entries)).toEqual(a.entries);
     expect((await p.view()).state.gameId).toBe('g-rehearsal');
@@ -1104,9 +1161,7 @@ describe('the Worker', () => {
   it('a phone that sends something is ignored, and costs only a counter', async () => {
     const p = await phone();
     p.client.ws.send('hello?');
-    await p.client.drain();
-    const stats = await getJson<RoomStats>('/api/stats');
-    expect(stats.phoneMessagesIn).toBeGreaterThanOrEqual(1);
+    await expect.poll(async () => (await getJson<RoomStats>('/api/stats')).phoneMessagesIn).toBeGreaterThanOrEqual(1);
     expect(p.client.closed).toBeNull();
   });
 });
