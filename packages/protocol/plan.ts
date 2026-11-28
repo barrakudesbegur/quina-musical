@@ -30,7 +30,7 @@ export interface Sponsor {
   /** Stable id, referenced by prizes (for example "forn-can-pep"). */
   id: string;
   name: string;
-  /** Path of the cleaned-up logo asset (`/media/<key>.png` or `.jpg`, with a `.jxl` beside it; never WebP), or null until it is uploaded. */
+  /** The sponsor's sticker (D309, D328): the prepared sticker file (tools/logos, or made by Admin), uploaded at `/media/<key>.png` (a `.jxl` beside it; never WebP), which every screen shows as it is; or null until it is uploaded. */
   logo: string | null;
 }
 
