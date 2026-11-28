@@ -514,6 +514,13 @@
   color: var(--color-text);
 }
 
+/* Switched off (D335: no valid cards in play for the round): the design system's disabled look, a dashed edge and the
+   face at 55 % (as NumberPad's and R11's), with «Sense cartrons en joc» as the one name. */
+.heat[data-state='off'] .heat__bar {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
 .heat[data-fixed] .heat__zone[data-current] {
   text-decoration: underline dotted;
   text-underline-offset: 3px;

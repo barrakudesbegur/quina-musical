@@ -40,6 +40,8 @@ export const S = {
       `${percent === null ? 'sense dades' : `${percent} %`}, fase ${phase.toLowerCase()}${fixed ? ' (fixada des del menú)' : ''}, ${climbing}`,
     /** The Heat meter before the night: no round yet. */
     heatNone: 'Encara no ha començat cap quina',
+    /** D335: the meter switched off, no valid cards in play for the round (no Phase guess, no Heat). */
+    heatOff: 'Sense cartrons en joc',
     phaseFixed: 'Fase fixada des del menú',
     clock: 'Hora',
     roundEnd: 'Final previst de la quina',

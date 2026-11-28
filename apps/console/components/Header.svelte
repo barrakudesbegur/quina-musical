@@ -2,6 +2,7 @@
   Always visible, in three panels (they stack on a phone):
   - the round: "Quina N" (or "Quina Especial", or "Desgraciat", the Quina del Desgraciat's short name: D251) and the
     real Heat, with the Phase marked on it (HeatMeter); before the night (no round yet) the bar is empty and unnamed;
+    without valid cards in play for the round it is switched off, «Sense cartrons en joc» (D335, logic/no-cards.ts);
   - the time: the clock, the round's and the night's expected ends (flag, moon), and the Drift chip (not before the
     night: there is no round to be late in);
   - the links: the connection chips and the menu. This device's label lives in the menu; it still names
@@ -13,6 +14,7 @@
   import { clockParts, formatClock, formatDrift } from '../../../packages/rules/time.ts';
   import { getConsole, getWii } from '../context.ts';
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
+  import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
   import { HEADER_CHIPS, driftTone, headerChips, heatPercent, linksOf, roundOnScreen } from '../logic/status.ts';
   import { S } from '../strings.ts';
@@ -30,6 +32,7 @@
   const round = $derived(roundOnScreen(snap, flow));
   /** Before the night: no Heat, no Phase and no Drift yet (the engine's are a placeholder round's). */
   const before = $derived(flow.scene === 'before');
+  const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'before');
   const clock = $derived(clockParts(model.show.now));
   const chips = $derived(headerChips(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus)));
 </script>
@@ -38,7 +41,14 @@
   <div class="header__panel header__panel--round">
     <p class="header__round">{round ? S.roundShort(round, model.plan) : S.header.noRound}</p>
     {#if snap}
-      <HeatMeter percent={before ? null : heatPercent(snap.heat)} phase={before ? null : snap.phase} zones={ZONES} fixed={snap.game.phaseOverride !== null} climbing={snap.cards.climbingTo} />
+      <HeatMeter
+        percent={look === 'on' ? heatPercent(snap.heat) : null}
+        phase={look === 'before' ? null : snap.phase}
+        off={look === 'off'}
+        zones={ZONES}
+        fixed={snap.game.phaseOverride !== null}
+        climbing={snap.cards.climbingTo}
+      />
     {/if}
   </div>
 
