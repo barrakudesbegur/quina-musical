@@ -36,7 +36,7 @@ One page for the organizers, next to the cheat sheet. The show runs on the **lap
 ## During the night
 
 - **Starting the night:** on the console, the doors' big button **«Començar la nit»** (a tap; round 1's intro; the Wii remote's A does nothing before the night), then **«Barreja»** once the presenters have introduced the round, then **«Següent»**.
-- **A claim:** someone shouts; tap Parlem if you need to talk, open the claim pad and type the number. **Ask «Algú més?» out loud** before «Comprovar» (the console no longer reminds you, D368): each extra number goes in as a chip with **«+ Candidat»**, and they're all checked for one prize.
+- **A claim:** someone shouts; tap Parlem if you need to talk, open the claim pad and type the number (no song lands while the pad is open: it holds the round in Aguanta, D391). **Ask «Algú més?» out loud** before «Comprovar» (the console no longer reminds you, D368): each extra number goes in as a chip with the keypad's **↵**, under the 9, and they're all checked for one prize.
 - **The sold cards, before each round's «Barreja»:** enter the cards sold so far: console ☰ → **«Cartrons venuts»** → the range (normal cards 1-399) → **«Afegeix»**; the special cards (400-699) before the Desgraciat and the Especial. Without them the Heat meter stays empty, the Phase is a guess, the possible winners are blank, and a Plan B resume can't rebuild the round.
 
 At each Shuffle, note the round's **resume code** (console ☰ → **Recuperar el show** → **Mostra els codis**, under «Codi de recuperació de la quina»). Keep it like the box of cards: never on a screen, never in a photo.

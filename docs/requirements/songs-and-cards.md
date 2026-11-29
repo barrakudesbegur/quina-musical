@@ -71,6 +71,7 @@ _From event.md › The songs; the Sound engine handoff._
   - a length within 5 s of Spotify's;
   - no wrong version (live, cover, karaoke, sped up).
 - Downloads keep the source's own audio stream, with no re-encode.
+- **Every music track keeps its cover (D395):** the break and Pausa sets' tracks and the Hold, intro, Celebration and throw tracks save their cover beside their audio (the picture in the file, else the playlist's cover), even where no screen shows it yet. The console's «Ara sona» shows the break and Pausa covers.
 - Unusable songs are flagged the day the Pool is prepared, so the user can swap them before the cards are printed.
 - Generated song data never goes in git. It lives in the private R2 bucket and the database, so any prepared laptop can run the Quina.
 

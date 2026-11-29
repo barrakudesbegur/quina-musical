@@ -88,10 +88,10 @@ The organizers' manual check of a claimed card, after the presenters interrupt i
 _Avoid_: Stopped, paused, on hold
 
 **Winner**:
-A player whose claimed card passed the check. They're noted by name or by a numbered slip handed to them, and they collect the prize later by showing the card or the slip to the organizers.
+A player whose claimed card passed the check. The console notes the card's number, with an optional name and notes, and they collect the prize later by showing the card to the organizers.
 
 **Celebration**:
-The moment after a successful check, with a big impact, a victory lap of the drum and celebratory music.
+The moment after a successful check, with a big impact, celebratory music and the stickers of the prize's sponsors.
 _Avoid_: Ceremony, prize giving
 
 **Prize**:
@@ -154,6 +154,10 @@ The reel of covers on the projector. It holds only the round's songs that haven'
 **Spin**:
 The movement of the drum during a transition.
 _Avoid_: Draw, roll
+
+**Fake-out**:
+A Spin that comes to rest on the card next to the landing song, lingers, and moves onto the song at the last moment, still landing on time. Only some Spins do it.
+_Avoid_: Decoy (that's a tease in a Suspense), false landing
 
 **Landing**:
 The instant the drum stops on a song and that song's hook hits, at the same moment. A song counts for the cards from its landing.

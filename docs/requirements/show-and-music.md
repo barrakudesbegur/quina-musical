@@ -24,10 +24,12 @@ _From event.md › One round, Fairness and trust; [ADR 0001](../adr/0001-queue-d
 
 - **The drum** is a big reel of album covers, edge to edge across the projector. It holds only the songs still pending: a song leaves it when it lands, and Back puts it back.
 - When the next song is requested, the drum **Spins** while the current song keeps playing and the Transition builds. A Spin takes about half the Pace, between 3 and 11 s.
+  - **It starts from the covers on screen (D392):** the song that just landed leaves the drum's order at the press, but the picture keeps the old order until that place has turned out of view, on the projector and the phones alike.
+  - **Some Spins fake out (D392):** the drum comes to rest on the card beside the song 1.2 s before the landing, lingers, then moves onto the song, at rest on it exactly at the landing time. Decided from the Spin's public seed and the drum's card count, so every screen does the same: only on an even card count (never two Spins in a row), 30% with 60 or more cards left rising to 70% at 28 or fewer, never with 5 or fewer, in a calm Spin or in a Suspense (the build's default).
 - **The Landing** is the instant the drum stops on a song and its Hook hits, both at once. The song counts from then.
 - The drum isn't a random draw. It's staged to stop on the next song in the Queue, which lets the mixer prepare a real transition.
 - The drum and the audio share one clock. Landing times are always exchanged as shared timestamps, so the audio can also run on another device.
-- The presenters say each song's name right on its landing. The console shows them the next song privately, with a countdown to its landing.
+- The presenters say each song's name right on its landing. The console shows them the next song privately; the countdown to its landing is in «Ara sona»'s ring (D390).
 
 ## Teases, Signatures and Decoys
 
@@ -89,7 +91,7 @@ The presenters can do any of these at any time, from the console or the Wii remo
 | "Aguanta" | **Stay:** no song lands, and the current song keeps playing at full volume, looping a phrase, for dancing and crowd moments. "Següent" is disabled while it's on (D133) | B (hold) |
 | "Suspens" (hold "Aguanta") | **Suspense:** the current song keeps playing while the build grows, and the drum hovers over about 3 pending songs while their Decoys tease. Letting go lands the real next song on the phrase. It releases by itself after about 30 s, and never starts by itself. "Següent" is disabled while it's on (D133) | B held plus A held (A first works too: B while A is still held turns the starting transition into a Suspens, D176), or (if the shake gesture is on) 3 strong shakes; 3 vibrations, and letting go of A before the third cancels it back to Aguanta; after it, letting go of B lands it (D144, D147). The shake is on by default, and the window is about 1.5 s (D148). With manual advance, holding B starts it at once: 3 vibrations, and letting go before the third cancels it, after it lands it (D145) |
 | "Enrere" (long press) | **Back:** during a Check, a single press steps back one revealed song, down to none, and never closes the Check. The projector removes that mark, the previous song plays again from its hook (D314), and that Check's automatic reveal turns off. Only while revealing: not in a review or after the cue (D127, D134). Otherwise it undoes the last landing. That song stops counting, phones unmark it, and it becomes the next song again; the Queue is untouched. The drum turns back one card and the show goes into Hold. It can be pressed several times, and during a Spin it cancels the Spin | 1 or 2 (hold 1.5 s) |
-| "Comprovar cartró" | A Claim: a number pad for the card, then the Check | Console only |
+| "Comprovar cartró" | A Claim: a number pad for the card, then the Check. While the pad is open no song lands: the console holds the round in Aguanta (D391) | Console only |
 | "Efectes" | Sound effects and fanfares, such as a horn, shown as icons. One of the D-pad's is the drum roll (D203): it plays while held, on the beat, louder when the remote is shaken, and lands if held long enough | D-pad (4 effects; the other three pending U178) |
 | "Ritme" | The Pace: presets, −/+ and a lock | none |
 | Auto-advance | On, or off ("Avanç manual", D143) | HOME (a different rumble for each) |
@@ -115,7 +117,7 @@ _From event.md › One round, Timing; the mixer decisions › Pace, auto-advance
 - Each gap snaps to the playing song's phrases, so the Pace holds on average, not for every song.
 - The presenters can take over at any time: change the Pace, lock it, or switch auto-advance off.
 - **Drift:** the console shows when the round and the Game should end, and how far ahead or behind they are. To recover Drift, the system nudges the Pace by up to ±20%, only in the early and mid Phases. The lock stops it. It never catches up during a round's tense final moments.
-- **The final Phase:** auto-advance is off by default, and the presenters advance by hand, with a switch to keep it on. If it stays on, a landing that probably completes a card gets a slot about 50% longer. Late, fancy transitions may stretch a song's slot by up to about 50% too.
+- **The final Phase:** auto-advance stays as the presenters set it (D387). If it's on, a landing that probably completes a card gets a slot about 50% longer, so the players have time to notice and shout (R1-Q34). Late, fancy transitions may stretch a song's slot by up to about 50% too.
 - **In the Desgraciat,** auto-advance stops when one card stands.
 - **The Schedule** is the planned timetable: the start time, each round's and each Interval's length. The estimates include the Intervals and the Checks (2025: a Line Check took 1–2 minutes, a Bingo Check plus the round's end 1.5–3.5 minutes).
   - It also includes the throw breaks, and follows each remaining round's kind (a Desgraciat round is about 24 songs, with no Line).
@@ -140,7 +142,7 @@ _From event.md › Claims and checks, Atmosphere and style; the decisions doc �
 
 _From event.md › Claims and checks; the mixer decisions › Claims, Check and Celebration._
 
-- A confirmed win gets an impact and the Clear fanfare.
+- A confirmed win gets an impact and the Clear fanfare, on the presenters' cue («Celebrem!») itself (D394): the last card's plaque shows, then the Celebration and its music.
 - The music is a suggested default the presenters can change without being blocked:
   - after a Line, the Winning song, looping its chorus; then the round plays on;
   - after a Bingo or the Desgraciat's win, a victory track flowing into the Interval.
@@ -196,7 +198,7 @@ A template. Each edition sets its own rounds and times, and the order can change
    - the Desgraciat, and how it's played;
    - which round is the Especial, and that it needs a special card;
    - the throws, and roughly when they come;
-   - how winners are identified (their name, or a numbered slip handed to them at the win) and how they collect their prizes;
+   - how winners are noted (by their card's number, D388) and how they collect their prizes (by showing the card);
    - a reminder about the bar and what it offers.
 3. **Each round:**
    - the intro: the presenters present the round and read out every prize and its sponsor, money donors included;

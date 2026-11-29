@@ -85,7 +85,8 @@ _From event.md › Claims and checks._
   - a presenter goes to the player with the microphone, or the player comes forward;
   - they take the card number and open the Check ("Comprovar cartró").
 - Several claims at once queue up. Every claimed card is checked before the round moves on. A presenter asks "Algú més?" while taking the number, and the claim pad takes several numbers (D110).
-- In the Desgraciat, a claim takes only the card number: there's no Line or Quina to choose.
+- **A claim takes only the card number (D391):** the console knows what is claimed and never asks. A Line until the round's Line is won, then a Bingo; in a Check, the prize of the card on screen; in a Line's Celebration, one more Line (the same landing shares the prize); in the Desgraciat, the last card standing. A Bingo on the very landing of the round's Line can't be claimed from the pad; it can after the next landing, since a full card stays full.
+- **While the claim pad is open no song lands (D391):** the console holds the round in Aguanta, the music at full volume, and lets it go if the pad closes with «Torna a la quina».
 
 ## The Check
 
@@ -122,9 +123,8 @@ _From event.md › Claims and checks (R2-Q12)._
 
 _From event.md › Claims and checks, Prizes and sponsors, What must never fail; the 2025 running order._
 
-- A winner is noted by their name, or by a numbered slip handed to them at the win. The presenters can add notes.
-  - The console's winner form takes the name or the slip number, and notes.
-- Winners collect their prizes later, when they leave or at the end, by showing their card or slip. There's no prize ceremony on stage.
+- A winner is noted by their card's number, which every Claim carries, with an optional name and notes (D388). The console's winner form takes the name and notes and saves them as they're typed (D391).
+- Winners collect their prizes later, when they leave or at the end, by showing their card. There's no prize ceremony on stage.
 - **Privacy:** winners' names stay in the cloud's Game data. They're never shown on a screen, never published and never in git.
 - No winning card number is shown on the projector or phones. Only the winner's own phone celebrates a confirmed win.
 
