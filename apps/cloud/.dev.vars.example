@@ -1,3 +1,8 @@
 # Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
 # The dev bypass: every Access check passes with a placeholder identity, and only on localhost.
 ACCESS_DEV=true
+# The Mac app's sign-in (GET /api/laptop/key, D382): test values only, never the real quina-laptop token's. With the
+# dev bypass the Worker accepts any token anyway; the id must still be in CF_ACCESS_SERVICE_TOKENS for the key to be handed out.
+LAPTOP_KEY_ID=dev-laptop.access
+LAPTOP_KEY_SECRET=dev-laptop-secret
+CF_ACCESS_SERVICE_TOKENS=dev-laptop.access

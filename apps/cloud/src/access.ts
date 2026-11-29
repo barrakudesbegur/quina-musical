@@ -39,7 +39,8 @@ export interface AccessRule {
   services: boolean;
 }
 
-const list = (value: string | undefined): string[] =>
+/** A comma-separated secret as its items (trimmed, empties dropped). */
+export const list = (value: string | undefined): string[] =>
   (value ?? '')
     .split(',')
     .map((s) => s.trim())

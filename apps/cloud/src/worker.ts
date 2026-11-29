@@ -1,6 +1,7 @@
 // The Worker: checks Cloudflare Access once, for the routes that need it, then hands the request to the
 // edition's GameRoom. Static files never get here (wrangler.jsonc `run_worker_first`).
-import { identityLabel, requireAccess, type AccessEnv } from './access.ts';
+import { identityLabel, requireAccess, type AccessEnv, type AccessIdentity } from './access.ts';
+import { laptopKey, type LaptopKeyEnv } from './laptop-key.ts';
 import { CLOUD } from './config.ts';
 import { findRoute, jxlUploadKey, mediaId, planHistoryVersion, SYNC_METHODS, syncTarget, wantsJxl, type SyncTarget } from './domain/routes.ts';
 import { PLAN_BASE_HEADER, parsePlanBase } from './domain/plan-versions.ts';
@@ -34,7 +35,7 @@ interface MediaEnv {
   MEDIA?: R2Bucket;
 }
 
-type WorkerEnv = Env & AccessEnv & MediaEnv;
+type WorkerEnv = Env & AccessEnv & MediaEnv & LaptopKeyEnv;
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
@@ -45,13 +46,17 @@ export default {
     if (!route.methods.includes(request.method)) return text(405, `only ${route.methods.join(', ')}`);
 
     let identity = 'public';
+    let who: AccessIdentity | null = null;
     if (route.access) {
       const result = await requireAccess(request, env, route.access);
       if (result instanceof Response) return result;
+      who = result;
       identity = identityLabel(result);
     }
 
     if (route.name === 'health') return json({ ok: true, edition: env.EDITION });
+    // Its route is people-only, so there is always someone here.
+    if (route.name === 'laptopKey') return who ? laptopKey(url, env, who) : text(403, 'forbidden: not signed in');
     if (route.name === 'media') return media(request, env, ctx, mediaId(url.pathname) as string, wantsJxl(url.pathname));
     if (route.name === 'sync') return sync(request, env, url);
     const room = roomOf(env);

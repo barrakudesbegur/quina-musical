@@ -2,7 +2,7 @@
 // (the player app, covers) never reach the Worker: wrangler.jsonc's `run_worker_first` lists only these paths.
 import type { AccessRule } from '../access.ts';
 
-export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'export' | 'stats' | 'health';
+export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health';
 
 export interface Route {
   name: RouteName;
@@ -67,6 +67,11 @@ export const ROUTES: Readonly<Record<string, Route>> = Object.freeze({
   '/api/stats': { name: 'stats', websocket: false, access: ANYONE_SIGNED_IN, methods: GET },
   /** Signed in (the laptop's preflight, organizers): the cloud's clock, edition and current Game. */
   '/api/ping': { name: 'ping', websocket: false, access: ANYONE_SIGNED_IN, methods: GET },
+  /**
+   * The Mac app's cloud key (D382): an organizer's sign-in hands the app the laptop's service token, by a redirect to the
+   * app's callback (laptop-key.ts). People only: the token itself must never fetch itself.
+   */
+  '/api/laptop/key': { name: 'laptopKey', websocket: false, access: PEOPLE, methods: GET },
   /** Liveness, without waking the GameRoom. */
   '/api/health': { name: 'health', websocket: false, access: null, methods: GET },
 });
