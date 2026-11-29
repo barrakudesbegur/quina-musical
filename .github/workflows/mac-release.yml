@@ -1,0 +1,157 @@
+# The Mac app's release (D379): a `mac-vX.Y.Z` tag builds the app signed with the Developer ID certificate and the
+# hardened runtime (apps/mac/tools/build.ts --release), smoke-tests it (smoke.ts), notarizes and staples it, wraps it
+# in a dmg (apps/mac/dmg/settings.py) that is signed, notarized and stapled too, checks both with Gatekeeper, and
+# publishes QuinaMusical.dmg on the release `mac-vX.Y.Z` and on the fixed prerelease `mac-latest`, whose download URL
+# never changes (Admin's «Descarrega l'app per a Mac»). Both are prereleases and never "latest", so the editions'
+# releases keep that place.
+# The signing team lives only in the `mac-release` environment's secrets (only `mac-v*` tags may use them): moving to
+# another Apple team (next year's NGO account) is a change of secrets, not of this file. The secrets reach only the
+# step that puts them in a temporary keychain, which the last step deletes whatever happened.
+# Every action is pinned by its commit (the tag it was, in the comment).
+name: Mac release
+
+on:
+  push:
+    tags: ['mac-v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    name: Signed, notarized dmg
+    runs-on: macos-26
+    environment: mac-release
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: The tag is apps/mac's version; the SDK has macOS 26's APIs
+        run: |
+          version=$(node -p "require('./apps/mac/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "mac-v$version" ]; then
+            echo "::error::the tag $GITHUB_REF_NAME is not apps/mac/package.json's version (mac-v$version)"
+            exit 1
+          fi
+          xcodebuild -version
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          echo "macOS SDK $sdk"
+          if [ "${sdk%%.*}" -lt 26 ]; then
+            echo "::error::the app needs the macOS 26 SDK or later (it has $sdk)"
+            exit 1
+          fi
+          {
+            echo "VERSION=$version"
+            echo "WORK=$RUNNER_TEMP/quina"
+            echo "KEYCHAIN=$RUNNER_TEMP/quina-signing.keychain-db"
+          } >> "$GITHUB_ENV"
+
+      - name: The certificate and the notary key, in a temporary keychain
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          password=$(openssl rand -base64 32)
+          security create-keychain -p "$password" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$password" "$KEYCHAIN"
+
+          p12="$RUNNER_TEMP/quina-signing.p12"
+          printf '%s' "$MACOS_CERTIFICATE_P12_BASE64" | base64 --decode > "$p12"
+          security import "$p12" -k "$KEYCHAIN" -f pkcs12 -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$KEYCHAIN" > /dev/null
+          # codesign looks for the identity in the search list: this keychain first, then the runner's own.
+          read -r -a others <<< "$(security list-keychains -d user | tr -d '"' | tr '\n' ' ')"
+          security list-keychains -d user -s "$KEYCHAIN" "${others[@]}"
+
+          # The team's Developer ID Application identity, by its SHA-1 (the certificate's name is the team's).
+          identity=$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | awk -v team="($APPLE_TEAM_ID)\"" 'index($0, "\"Developer ID Application: ") && index($0, team) { print $2; exit }')
+          if [ -z "$identity" ]; then
+            echo "::error::the certificate has no Developer ID Application identity of team $APPLE_TEAM_ID"
+            exit 1
+          fi
+          echo "IDENTITY=$identity" >> "$GITHUB_ENV"
+
+          # notarytool keeps the API key in the keychain as the profile quina-notary (checked with Apple now).
+          p8="$RUNNER_TEMP/quina-notary.p8"
+          printf '%s' "$APP_STORE_CONNECT_API_KEY_P8_BASE64" | base64 --decode > "$p8"
+          xcrun notarytool store-credentials quina-notary --keychain "$KEYCHAIN" \
+            --key "$p8" --key-id "$APP_STORE_CONNECT_KEY_ID" --issuer "$APP_STORE_CONNECT_ISSUER_ID"
+          rm -f "$p8"
+
+      - name: Install (npm workspaces)
+        run: npm ci
+
+      - name: Build the app (Developer ID, hardened runtime)
+        run: node apps/mac/tools/build.ts --release --identity "$IDENTITY" --dest "$WORK"
+
+      - name: Smoke test (the app's own Node and code, no checkout around them)
+        run: node apps/mac/tools/smoke.ts --app "$WORK/Quina Musical.app"
+
+      - name: Notarize and staple the app
+        run: |
+          ditto -c -k --keepParent "$WORK/Quina Musical.app" "$WORK/QuinaMusical-app.zip"
+          apps/mac/tools/notarize.sh "$WORK/QuinaMusical-app.zip"
+          rm "$WORK/QuinaMusical-app.zip"
+          xcrun stapler staple "$WORK/Quina Musical.app"
+          xcrun stapler validate "$WORK/Quina Musical.app"
+
+      - name: Build the dmg; sign, notarize and staple it
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmgbuild"
+          "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet dmgbuild==1.6.7 ds_store==1.3.3 mac_alias==2.2.3
+          "$RUNNER_TEMP/dmgbuild/bin/dmgbuild" -s apps/mac/dmg/settings.py -D app="$WORK/Quina Musical.app" "Quina Musical" "$WORK/QuinaMusical.dmg"
+          codesign --force --sign "$IDENTITY" --timestamp "$WORK/QuinaMusical.dmg"
+          apps/mac/tools/notarize.sh "$WORK/QuinaMusical.dmg"
+          xcrun stapler staple "$WORK/QuinaMusical.dmg"
+          xcrun stapler validate "$WORK/QuinaMusical.dmg"
+
+      - name: Gatekeeper accepts the app and the dmg
+        run: |
+          spctl -a -vv -t exec "$WORK/Quina Musical.app"
+          spctl -a -vv -t open --context context:primary-signature "$WORK/QuinaMusical.dmg"
+
+      - name: Publish mac-v${{ env.VERSION }} and mac-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=${GITHUB_SHA::8}
+          notes="Quina Musical $VERSION per a Mac ($commit). Obre QuinaMusical.dmg i arrossega l'app a Aplicacions."
+          gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" --verify-tag --prerelease --latest=false \
+            --title "Quina Musical $VERSION (Mac)" --notes "$notes"
+          if ! gh release view mac-latest > /dev/null 2>&1; then
+            gh release create mac-latest --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Quina Musical per a Mac" --notes "$notes"
+          fi
+          gh release upload mac-latest "$WORK/QuinaMusical.dmg" --clobber
+          gh release edit mac-latest --notes "$notes Totes les versions: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
+
+      - name: Delete the temporary keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/quina-signing.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/quina-signing.p12" "$RUNNER_TEMP/quina-notary.p8"

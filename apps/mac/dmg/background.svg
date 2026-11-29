@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+  <!-- The dmg window's background (settings.py): plain, with an arrow from the app (x 180) to Applications (x 460),
+       at the icons' centre (y 190). PNGs: rsvg-convert -w 640 / -w 1280. -->
+  <rect width="640" height="400" fill="#f5f5f7"/>
+  <g fill="none" stroke="#8e8e93" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M268 190 H368"/>
+    <path d="M346 168 L370 190 L346 212"/>
+  </g>
+</svg>
