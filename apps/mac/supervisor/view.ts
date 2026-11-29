@@ -7,11 +7,11 @@ import {
   type AppPantalles, type AppPicker, type AppScreenRow, type AppSettings, type AppSo, type AppStartSheet, type AppStateName, type AppStep,
   type AppStepGroup, type AppView, type AppAdreces, type AppCalibrateSheet, type AppAudioDevice, APP_PANES, type AppSetupStepId,
 } from '@quina/protocol';
-import { T, gb, percent, roundName, songsCounted, ago, duration } from './strings.ts';
+import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
 import {
-  APP_STEPS, HAND_STEPS, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputKind,
-  toUpload, type CheckFact, type ShowGame, type StepRun, type World,
+  APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputKind, outputs,
+  toUpload, type CheckFact, type OutputEntry, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
 
@@ -23,6 +23,23 @@ export const CLOUD_SLOW_MS = 1500;
 export const LINK_SILENT_MS = 60_000;
 export const BATTERY_LOW = 0.2;
 export const DROPS_WARN = 2;
+/** The engine says its health every 5 s: none for this long and its audio clock reads as stalled (E8). */
+export const HEALTH_SILENT_MS = 15_000;
+/** The level meter's floor: −60 dBFS reads as empty, 0 dBFS as full. */
+export const METER_FLOOR_DB = -60;
+
+/** The engine's peak (dBFS) on the meter's 0..1 scale, in steps of 1/50 (so a view goes out only when it moves). */
+export const levelFromDb = (db: number): number => Math.round(Math.min(1, Math.max(0, (db - METER_FLOOR_DB) / -METER_FLOOR_DB)) * 50) / 50;
+
+/** The engine's audio clock: running, stalled (D284's watchdog, or its context not running, or its health silent), or
+ * null while the show doesn't run. */
+export function audioClock(w: World): 'running' | 'stalled' | null {
+  if (w.show.child !== 'up') return null;
+  if (w.show.game?.audioStalled) return 'stalled';
+  const h = w.show.health;
+  if (h && (h.contextState !== 'running' || w.nowMs - h.atMs > HEALTH_SILENT_MS)) return 'stalled';
+  return 'running';
+}
 
 // ---- small builders ------------------------------------------------------------------------------------------------
 
@@ -165,8 +182,10 @@ function kindWord(d: Pick<AppAudioDevice, 'transport' | 'name'>): string {
 
 function showLight(w: World): LightRead {
   const s = w.show;
+  // A testReset's new Game: the show starting again on purpose, no E1.
+  if (s.child === 'starting') return { level: 'busy', message: T.light.showStarting, short: T.light.showStarting.toLowerCase(), banners: [] };
   if (s.child === 'restarting') {
-    return { level: 'fail', message: T.light.showRestarting, short: T.menuShort.showRestarting, banners: [{ id: 'e1', level: 'fail', title: T.banner.e1, detail: T.banner.e1Detail, action: null }] };
+    return { level: 'fail', message: T.light.showRestarting, short: T.menuShort.showRestarting, banners: [{ id: 'e1', level: 'fail', title: T.banner.e1, detail: T.banner.e1Detail[s.game?.scene ?? 'before'], action: null }] };
   }
   if (s.child === 'failed' || s.child === 'off' || !s.repertoire) {
     return {
@@ -180,27 +199,33 @@ function showLight(w: World): LightRead {
       banners: [{ id: 'e11b', level: 'fail', title: T.banner.e11wrong(s.repertoire, w.settings.repertoire), detail: T.banner.e11wrongDetail, action: null }],
     };
   }
-  const read = ok(T.light.showUp(s.repertoire));
+  const read: LightRead = s.health?.memoryOver
+    ? { level: 'warn', message: T.light.showMemory, short: T.menuShort.showMemory, banners: [{ id: 'memory', level: 'warn', title: T.banner.memory, detail: T.banner.memoryDetail, action: null }] }
+    : ok(T.light.showUp(s.repertoire));
   if (s.resumedAtMs !== null && w.nowMs - s.resumedAtMs < RESUMED_BANNER_MS) {
-    read.banners.push({ id: 'e1c', level: 'warn', title: T.banner.e1c, detail: T.banner.e1cDetail(w.nowMs - s.resumedAtMs), action: null });
+    // E1's «Represa»: where the Game came back, in that scene's words (D366: a round comes back in Pausa).
+    const scene = s.game?.scene ?? 'before';
+    read.banners.push({ id: 'e1c', level: 'warn', title: T.banner.e1c[scene], detail: T.banner.e1cDetail(w.nowMs - s.resumedAtMs), action: null });
   }
   return read;
 }
 
 function soLight(w: World): LightRead {
   const openSo = button(T.banner.openSo, { do: 'pane', pane: 'so' });
-  if (w.show.game?.audioStalled) {
+  if (audioClock(w) === 'stalled') {
     return {
       level: 'fail', message: T.light.soStalled, short: T.menuShort.soStalled,
       banners: [{ id: 'e8', level: 'fail', title: T.banner.e8, detail: T.banner.e8Detail, action: button(T.banner.e8Action, cmd({ cmd: 'restartSound' }), { style: 'prominent' }) }],
     };
   }
-  if (w.sound.devices === null) return { level: 'warn', message: T.light.soUnknown, short: T.light.soUnknown.toLowerCase(), banners: [] };
-  const { device, gone } = chosenOutput(w);
-  if (gone && w.settings.output) {
+  const { device, gone, none } = chosenOutput(w);
+  if (none) return { level: 'warn', message: T.light.soNoneChosen, short: T.menuShort.soNoneChosen, banners: [] };
+  // The show lost the chosen device (unplugged mid-show, E7): it plays on, silent, until the device is back.
+  if (gone && w.settings.output && (w.sound.devices !== null || w.sound.engine?.lost)) {
     const name = `${w.settings.output.name} (${kindWord(w.settings.output)})`;
     return { level: 'fail', message: T.light.soNone, short: T.menuShort.soNone, banners: [{ id: 'e7', level: 'fail', title: T.banner.e7gone(name), detail: T.banner.e7goneDetail, action: openSo }] };
   }
+  if (w.sound.devices === null) return { level: 'warn', message: T.light.soUnknown, short: T.light.soUnknown.toLowerCase(), banners: [] };
   if (!device) return { level: 'fail', message: T.light.soNone, short: T.menuShort.soNone, banners: [{ id: 'e7', level: 'fail', title: T.banner.e7none, detail: T.banner.e7goneDetail, action: openSo }] };
   switch (outputKind(device)) {
     case 'wireless':
@@ -382,8 +407,7 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
       break;
     case 'media':
       if (running && p?.progress) {
-        const eta = p.progress.etaS === null ? null : duration(p.progress.etaS * 1000);
-        detail = d.mediaProgress(gb(p.progress.doneBytes), gb(p.progress.totalBytes), eta);
+        detail = d.mediaProgress(gb(p.progress.doneBytes), gb(p.progress.totalBytes), p.progress.etaS === null ? null : p.progress.etaS * 1000);
       } else if (f.done) detail = d.mediaDone(gb(f.bytes));
       else detail = f.hasReference && f.missing < f.files ? d.mediaSome(f.missing, gb(f.missingBytes)) : d.mediaMissing;
       if (!f.done) btn = step(T.setupButtons.media, envLink);
@@ -402,7 +426,10 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
     if (!HAND_STEPS.includes(id)) btn = null;
   }
   if (running) btn = null;
-  const state: AppStep['state'] = f.done ? 'done' : running ? 'running' : id === 'envLink' ? 'needsYou' : 'pending';
+  // The step that failed last: why, on its row; its button runs it again.
+  const failed = !running && !f.done && w.setupFailure?.step === id;
+  if (failed) detail = d.failed(w.setupFailure!.message);
+  const state: AppStep['state'] = running ? 'running' : f.done ? 'done' : failed ? 'failed' : id === 'envLink' ? 'needsYou' : 'pending';
   const progress = running && p?.progress ? p.progress.doneBytes / Math.max(1, p.progress.totalBytes) : null;
   return { id, name: T.setupSteps[id], detail, state, progress, progressLabel: progress === null ? null : T.progressLabel, button: btn };
 }
@@ -768,41 +795,49 @@ function comandament(w: World): AppComandament {
 
 function so(w: World, s: AppStateName): AppSo {
   const running = RUNNING.includes(s);
-  const devices = w.sound.devices;
-  const { device } = chosenOutput(w);
-  const confirm = inRound(s);
-  const option = (d: AppAudioDevice) => {
+  const list = outputs(w);
+  const { device, none } = chosenOutput(w);
+  // Changing it in a round cuts the music a moment: it asks first (D369).
+  const ask = (title: string) => (inRound(s) ? alert(T.alerts.outputChange, T.alerts.outputChangeMessage(title), T.alerts.outputChangeConfirm) : undefined);
+  const option = (d: OutputEntry) => {
     const wireless = outputKind(d) === 'wireless';
     return {
-      id: d.uid,
+      id: `${OUTPUT_DEVICE}${d.name}`,
       title: wireless ? T.sound.wirelessNo(d.name, T.transports[d.transport]) : T.sound.deviceLine(d.name, kindWord(d)),
       enabled: !wireless,
-      action: cmd({ cmd: 'setOutput', uid: d.uid }, confirm ? alert(T.alerts.outputChange, T.alerts.outputChangeMessage(`${d.name} (${kindWord(d)})`), T.alerts.outputChangeConfirm) : undefined),
+      action: cmd({ cmd: 'setOutput', uid: `${OUTPUT_DEVICE}${d.name}` }, ask(`${d.name} (${kindWord(d)})`)),
     };
   };
-  const wired = (devices ?? []).filter((d) => outputKind(d) !== 'wireless');
-  const wireless = (devices ?? []).filter((d) => outputKind(d) === 'wireless');
+  const wired = (list ?? []).filter((d) => outputKind(d) !== 'wireless');
+  const wireless = (list ?? []).filter((d) => outputKind(d) === 'wireless');
   const chosen = w.settings.output;
-  const goneOption = chosen && devices && !devices.some((d) => d.uid === chosen.uid)
-    ? [{ id: chosen.uid, title: T.sound.gone(chosen.name), enabled: false, action: cmd({ cmd: 'setOutput', uid: chosen.uid }) }]
+  const goneOption = chosen && list && !list.some((d) => d.name === chosen.name)
+    ? [{ id: `${OUTPUT_DEVICE}${chosen.name}`, title: T.sound.gone(chosen.name), enabled: false, action: cmd({ cmd: 'setOutput', uid: `${OUTPUT_DEVICE}${chosen.name}` }) }]
     : [];
-  const output: AppPicker = devices === null
-    ? { label: T.sound.output, selected: 'system', enabled: false, sections: [{ title: null, options: [{ id: 'system', title: T.sound.system, enabled: false, action: { do: 'pane', pane: 'so' } }] }], extra: [] }
+  // Test mode only, for this launch: the show plays on no device (a rehearsal at home at night).
+  const noneOption = w.testMode ? [{ title: null, options: [{ id: OUTPUT_NONE, title: T.sound.none, enabled: true, action: cmd({ cmd: 'setOutput', uid: OUTPUT_NONE }, ask(T.sound.none)) }] }] : [];
+  const output: AppPicker = list === null
+    ? {
+      label: T.sound.output, selected: none ? OUTPUT_NONE : 'system', enabled: noneOption.length > 0,
+      sections: [{ title: null, options: [{ id: 'system', title: T.sound.system, enabled: false, action: { do: 'pane', pane: 'so' } }] }, ...noneOption], extra: [],
+    }
     : {
       label: T.sound.output,
-      selected: chosen?.uid ?? device?.uid ?? null,
+      selected: none ? OUTPUT_NONE : chosen ? `${OUTPUT_DEVICE}${chosen.name}` : device ? `${OUTPUT_DEVICE}${device.name}` : null,
       enabled: true,
-      sections: [{ title: null, options: [...goneOption, ...wired.map(option)] }, ...(wireless.length ? [{ title: null, options: wireless.map(option) }] : [])],
+      sections: [{ title: null, options: [...goneOption, ...wired.map(option)] }, ...(wireless.length ? [{ title: null, options: wireless.map(option) }] : []), ...noneOption],
       extra: [],
     };
   const level = running ? w.sound.level : null;
-  const stalled = Boolean(w.show.game?.audioStalled);
+  const clock = audioClock(w);
   return {
     title: T.sound.title,
     output,
     level: { label: T.sound.level, value: level, accessibilityLabel: T.sound.levelAx, accessibilityValue: level === null || level === 0 ? T.sound.silence : percent(level) },
     volume: { label: T.sound.volume, value: device?.muted ? T.sound.muted : device?.volume !== null && device?.volume !== undefined ? percent(device.volume) : T.sound.volumeUnknown },
-    clock: running ? (stalled ? { label: T.sound.clock, text: T.sound.clockStalled, level: 'fail' } : { label: T.sound.clock, text: T.sound.clockOn, level: 'ok' }) : { label: T.sound.clock, text: T.sound.clockOff, level: 'off' },
+    clock: running && clock
+      ? (clock === 'stalled' ? { label: T.sound.clock, text: T.sound.clockStalled, level: 'fail' } : { label: T.sound.clock, text: T.sound.clockOn, level: 'ok' })
+      : { label: T.sound.clock, text: T.sound.clockOff, level: 'off' },
     footer: T.sound.footer,
   };
 }
@@ -975,6 +1010,6 @@ export function failures(v: AppView): { id: AppLightId; title: string; body: str
 }
 
 const BANNER_LIGHTS: Record<string, AppLightId> = {
-  e1: 'show', e1b: 'show', e11b: 'show', e7: 'so', e8: 'so', e2: 'enllac', e5: 'enllac', e6: 'enllac', e3: 'nuvol', e4: 'nuvol', refused: 'nuvol', e13: 'consoles', e9: 'comandament',
+  e1: 'show', e1b: 'show', e11b: 'show', memory: 'show', e7: 'so', e8: 'so', e2: 'enllac', e5: 'enllac', e6: 'enllac', e3: 'nuvol', e4: 'nuvol', refused: 'nuvol', e13: 'consoles', e9: 'comandament',
 };
 const bannerLight = (id: string): AppLightId | null => BANNER_LIGHTS[id] ?? (id.startsWith('e10-') ? 'pantalles' : null);

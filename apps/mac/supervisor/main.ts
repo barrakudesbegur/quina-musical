@@ -1,5 +1,7 @@
 // The Mac app's supervisor (D360, plan §1.4): one long-lived Node process the Swift app starts detached; it survives
-// an app crash (the app reattaches through the socket) and only one runs per home (the lock).
+// an app crash (the app reattaches through the socket) and only one runs per home (the lock). The show process it
+// starts outlives it (D374): a supervisor that exits for any reason but «Sortir» (which stops the show first) leaves the
+// show playing, and the next one reattaches to it (<home>/show.pid, <home>/show.sock).
 //   node apps/mac/supervisor/main.ts [--home <dir>] [--port <relay port>]
 // The home is ~/Library/Application Support/Quina unless named (it also holds the Chrome profiles: verify runs and
 // tests always name their own). Its socket is <home>/supervisor.sock; its logs, <home>/logs/.

@@ -79,8 +79,16 @@ export interface LastGame extends ShowGame {
   roundsInPlan: number | null;
 }
 
+/** What the engine's `engine.health` says (every 5 s), as far as the app reads it. */
+export interface EngineHealthFacts {
+  atMs: number;
+  /** The AudioContext's state: 'running' while the audio clock can advance. */
+  contextState: string;
+  memoryOver: boolean;
+}
+
 export interface ShowFacts {
-  /** The show process (today: the relay). */
+  /** The show process (apps/show/night/main.ts: the relay and the engine). 'starting' also while a testReset restarts it. */
   child: 'off' | 'starting' | 'up' | 'restarting' | 'failed';
   /** Restarts after crashes since the start (E1). */
   restarts: number;
@@ -93,6 +101,8 @@ export interface ShowFacts {
   game: ShowGame | null;
   /** The relay's pairing token (the tablet's Console address carries it). */
   token: string | null;
+  /** The engine's last health report, or null. */
+  health: EngineHealthFacts | null;
 }
 
 export interface LinkFacts {
@@ -137,8 +147,13 @@ export interface ScreenLive {
 export interface SoundFacts {
   /** CoreAudio's devices from the app, or null before the app sent them. */
   devices: AppAudioDevice[] | null;
-  /** The engine's output level 0..1, or null (no engine level yet). */
+  /** The show process's own output devices (its ids and names), what it plays on and whether the chosen one is
+   * missing (E7), or null while it doesn't run. */
+  engine: { devices: { id: string; label: string }[]; sink: string; lost: boolean } | null;
+  /** The engine's output level 0..1 (its peak, −60..0 dBFS), or null (no engine level yet). */
   level: number | null;
+  /** «Cap: sense so» for this launch (test mode only, never kept): the show plays on no device. */
+  none: boolean;
 }
 
 export interface CalibrationFacts {
@@ -171,6 +186,8 @@ export interface World {
   presets: ProjectorPreset[];
   setup: SetupFacts;
   preparing: Preparing | null;
+  /** The last step «Prepara aquest portàtil» ran that failed, and its last line, until a step runs again. */
+  setupFailure: { step: AppSetupStepId; message: string } | null;
   life: Life;
   show: ShowFacts;
   link: LinkFacts;
@@ -210,15 +227,57 @@ export function outputKind(d: Pick<AppAudioDevice, 'transport' | 'name'>): Outpu
   return 'cable';
 }
 
-/** The output the show plays to: the chosen one when it's there, else the system's default. */
-export function chosenOutput(w: Pick<World, 'settings' | 'sound'>): { device: AppAudioDevice | null; gone: boolean } {
-  const devices = w.sound.devices ?? [];
+/**
+ * An output as So lists it: one of the show process's devices while it runs (its id, the sink it is chosen by), else
+ * one of CoreAudio's from the app; CoreAudio's facts (its kind, volume, stream latency) joined by name, the one thing
+ * both lists share. Without the app (appctl runs) the kind is unknown.
+ */
+export interface OutputEntry {
+  name: string;
+  /** The show process's device id, or null before the show runs. */
+  showId: string | null;
+  transport: AppAudioTransport;
+  isDefault: boolean;
+  volume: number | null;
+  muted: boolean | null;
+  /** CoreAudio's stream latency, in ms (the show's clock adds it, plan §3), or null without the app. */
+  streamLatencyMs: number | null;
+}
+
+const fromCoreAudio = (d: AppAudioDevice | undefined): Pick<OutputEntry, 'transport' | 'isDefault' | 'volume' | 'muted' | 'streamLatencyMs'> => ({
+  transport: d?.transport ?? 'unknown',
+  isDefault: d?.isDefault ?? false,
+  volume: d?.volume ?? null,
+  muted: d?.muted ?? null,
+  streamLatencyMs: d && d.sampleRate > 0 ? Math.round((d.streamLatencyFrames / d.sampleRate) * 1000 * 100) / 100 : null,
+});
+
+/** The outputs So offers: the show's while it runs, else CoreAudio's; null when neither is known. */
+export function outputs(w: Pick<World, 'sound'>): OutputEntry[] | null {
+  const core = w.sound.devices;
+  if (w.sound.engine) {
+    return w.sound.engine.devices.map((d) => ({ name: d.label, showId: d.id, ...fromCoreAudio(core?.find((c) => c.name === d.label)) }));
+  }
+  return core ? core.map((d) => ({ name: d.name, showId: null, ...fromCoreAudio(d) })) : null;
+}
+
+/** «Sortida»'s option ids (and `setOutput`'s `uid`): a device by its name, or none at all (test mode). */
+export const OUTPUT_DEVICE = 'device:';
+export const OUTPUT_NONE = 'none';
+
+/**
+ * The output the show plays to: the chosen one when it's there, else the system's default; `gone` when the chosen
+ * one isn't listed or the show says it lost it (E7); `none` while «Cap: sense so» is on (test mode).
+ */
+export function chosenOutput(w: Pick<World, 'settings' | 'sound'>): { device: OutputEntry | null; gone: boolean; none: boolean } {
+  if (w.sound.none) return { device: null, gone: false, none: true };
+  const list = outputs(w);
   const chosen = w.settings.output;
   if (chosen) {
-    const device = devices.find((d) => d.uid === chosen.uid) ?? null;
-    return { device, gone: !device && w.sound.devices !== null };
+    const device = list?.find((d) => d.name === chosen.name) ?? null;
+    return { device, gone: (list !== null && !device) || Boolean(w.sound.engine?.lost), none: false };
   }
-  return { device: devices.find((d) => d.isDefault) ?? null, gone: false };
+  return { device: list?.find((d) => d.isDefault) ?? null, gone: false, none: false };
 }
 
 /** The required setup steps (the remote's are optional: the Console does everything the remote does). */

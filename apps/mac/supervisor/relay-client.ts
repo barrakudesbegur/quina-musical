@@ -64,6 +64,11 @@ export class RelayClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(text);
   }
 
+  /** «Identifica» (D349, D355): that projector screen shows its name until `untilMs`. */
+  identify(screenId: string, untilMs: number): void {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'relay.identify', screenId, untilMs }));
+  }
+
   stop(): void {
     this.wanted = false;
     if (this.retry) clearTimeout(this.retry);

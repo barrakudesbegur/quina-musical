@@ -6,27 +6,34 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_PROTOCOL_VERSION, type AppCommand, type AppInbound, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_PROTOCOL_VERSION, screenClientId, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
 import { playableSongs } from '../../show/engine/src/analysis.ts';
 import { distProblem } from '../../show/relay/build-stamp.ts';
 import { defaultRouteInterface, lanAddresses } from '../../show/relay/lan.ts';
-import { CACHE, LINK, NIGHT_REPERTOIRE, REPO, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
+import { LINK, NIGHT_REPERTOIRE, REPO, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
 import { forkChild, keepAwake, type Child } from './children/children.ts';
+import { ShowProcess, keepAwakeForShow, type ShowReady } from './children/show.ts';
+import type { ShowUp } from '../../show/night/ipc.ts';
 import { RelayClient } from './relay-client.ts';
-import { relayScreens } from './screens.ts';
+import { lagFromCalibration, relayScreens, screenDelayMs } from './screens.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type Settings } from './settings.ts';
+import { MACWIIPAIR, NEEDS_ENV_LINK, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
 import { cloudOrigin, detectSetup, envLinkFile, importEnvLink, readEnvLink, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
 import { T } from './strings.ts';
-import { failures, stateName, view } from './view.ts';
+import { failures, levelFromDb, stateName, view } from './view.ts';
 import {
-  START_STEPS, STOP_STEPS, isSetUp, toUpload,
+  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, toUpload,
   type LastGame, type Life, type ProjectorPreset, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
-export const SHOW_READY_TIMEOUT_MS = 30_000;
+export const SHOW_READY_TIMEOUT_MS = 60_000;
+/** A show process found running at the supervisor's start (a respawn) that says nothing for this long is hung. */
+export const REATTACH_TIMEOUT_MS = 5000;
+/** «Identifica»: the screen shows its name this long (D349, D355). */
+export const IDENTIFY_MS = 5000;
 export const LINK_FIRST_STATUS_MS = 15_000;
 export const SCREENS_CONNECT_MS = 15_000;
 export const RESTART_STABLE_MS = 30_000;
@@ -89,12 +96,22 @@ const readJson = (file: string): unknown => {
   }
 };
 
+const presetsFile = (repo: string): string => path.join(repo, 'data', 'projectors.json');
+
 /** Projector presets: the tracked data/projectors.json (D349), when there is one. */
 function readPresets(repo: string): ProjectorPreset[] {
-  const list = readJson(path.join(repo, 'data', 'projectors.json'));
+  const list = readJson(presetsFile(repo));
   if (!Array.isArray(list)) return [];
   return list.filter((p): p is ProjectorPreset =>
     Boolean(p) && typeof p.id === 'string' && typeof p.name === 'string' && Number.isInteger(p.lagMs) && typeof p.includes === 'string');
+}
+
+/** The presets written back (a temp file, then a rename), as the repo keeps its JSON: two spaces, a final newline. */
+function writePresets(repo: string, presets: readonly ProjectorPreset[]): void {
+  const file = presetsFile(repo);
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(presets.map(({ id, name, lagMs, includes }) => ({ id, name, lagMs, includes })), null, 2)}\n`);
+  fs.renameSync(temp, file);
 }
 
 const steps = <K extends string>(ids: readonly K[]): Record<K, StepRun> => Object.fromEntries(ids.map((id) => [id, 'pending'])) as Record<K, StepRun>;
@@ -109,13 +126,13 @@ export class Supervisor {
   private world: World;
   private seq = 0;
   private viewTimer: NodeJS.Timeout | null = null;
-  private lastView: AppView | null = null;
   private notified = new Set<string>();
   private timers: NodeJS.Timeout[] = [];
   private idleTimer: NodeJS.Timeout | null = null;
 
-  private show: Child | null = null;
+  private show: ShowProcess | null = null;
   private link: Child | null = null;
+  /** Keep-awake while starting (`caffeinate -w <supervisor>`); the show keeps its own from then on (keepAwakeForShow). */
   private awake: Child | null = null;
   private relay: RelayClient | null = null;
   /** Each start gets a token; a cancel or a new start makes the old one's steps stop where they are. */
@@ -123,7 +140,13 @@ export class Supervisor {
   private showFailures = 0;
   private stableTimer: NodeJS.Timeout | null = null;
   private forceStop = false;
-  private freshOnce = false;
+  /** The next show start must be `--fresh`: «Partida nova» (or testReset) until the new Game's first journal entry. */
+  private freshPending = false;
+  /** The setup step running, and whether «Atura la preparació» stopped the queue. */
+  private setupRun: { run: RunningStep; stopped: boolean } | null = null;
+  /** Screens whose delay changed during a Spin: «S'aplica al proper gir» until it ends (D349). */
+  private pendingDelays = new Set<number>();
+
   private envHeaders: Record<string, string> = {};
   /** When the running link started (its status file must be newer). */
   private linkSinceMs = 0;
@@ -146,12 +169,13 @@ export class Supervisor {
       presets: readPresets(this.repo),
       setup: null as unknown as SetupFacts,
       preparing: null,
+      setupFailure: null,
       life: { kind: 'stopped' },
-      show: { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: null },
+      show: { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: null, health: null },
       link: { child: 'off', status: null },
       cloud: { origin: null, answer: null, downSinceMs: null },
       remote: null,
-      sound: { devices: null, level: null },
+      sound: { devices: null, engine: null, level: null, none: false },
       displays: [],
       screens: [],
       calibration: null,
@@ -165,9 +189,10 @@ export class Supervisor {
 
   // ---- lifecycle ---------------------------------------------------------------------------------------------
 
-  /** Reads what this laptop has, then serves the app. */
+  /** Reads what this laptop has, reattaches to a show still running (D374), then serves the app. */
   async start(serve: (handlers: AppServerHandlers) => Promise<AppServer>): Promise<void> {
     await this.recheck();
+    await this.reattach();
     this.server = await serve({ onMessage: (c, m) => this.onMessage(c, m), onDisconnect: () => this.onDisconnect() });
     this.every(CLOUD_EVERY_MS, () => void this.pollCloud());
     this.every(10_000, () => void this.pollLan());
@@ -192,10 +217,18 @@ export class Supervisor {
     this.timers.push(t);
   }
 
-  /** Stops whatever runs and closes the socket. */
+  /**
+   * Closes the socket and stops this supervisor's own children (the link, the start's keep-awake). The show is never
+   * stopped here (D374): a quit stops it first, through «Aturar el show»; any other exit leaves it playing, and the next
+   * supervisor reattaches to it.
+   */
   async shutdown(reason: 'quit' | 'idle' | 'replaced'): Promise<void> {
     this.server?.broadcast({ type: 'bye', reason });
-    await this.stopProcesses();
+    this.relay?.stop();
+    this.relay = null;
+    this.show?.detach();
+    this.show = null;
+    await Promise.all([this.link?.stop(), this.awake?.stop()]);
     for (const t of this.timers) clearInterval(t);
     if (this.viewTimer) clearTimeout(this.viewTimer);
     if (this.idleTimer) clearTimeout(this.idleTimer);
@@ -218,9 +251,12 @@ export class Supervisor {
     this.changed();
   }
 
-  /** The projector pages' names and delays, to the relay (D349; the relay keeps them for the pages). */
+  /** The projector pages' names and delays, to the relay (D349; the relay keeps them for the pages). A screen being
+   * calibrated gets the delay being tried, so each ±5 ms shows at once on its flashes. */
   private pushScreens(): void {
-    this.relay?.setScreens(relayScreens(this.world.settings.screens, this.world.presets));
+    const cal = this.world.calibration;
+    const screens = this.world.settings.screens.map((s) => (cal?.screen === s.n ? { ...s, preset: null, lagMs: lagFromCalibration(cal.totalMs, s.distanceM) } : s));
+    this.relay?.setScreens(relayScreens(screens, this.world.presets));
   }
 
   private lastGameFile(): string {
@@ -243,6 +279,44 @@ export class Supervisor {
       playable: (index) => playableSongs(index).map((s) => s.id),
       distProblem,
     };
+  }
+
+  /**
+   * «Prepara aquest portàtil» (D362), or one step's own button (D353): the steps one after the other, each ticked as the
+   * facts say it's done; a failure stops the queue and says why on its row; «Atura la preparació» stops it where it is.
+   */
+  private async prepare(queue: AppSetupStepId[]): Promise<void> {
+    this.world.setupFailure = null;
+    for (let i = 0; i < queue.length; i += 1) {
+      const step = queue[i]!;
+      this.world.preparing = { step, queue: queue.slice(i + 1), progress: null };
+      this.changed();
+      const run = runStep(step, {
+        repo: this.repo,
+        node: process.execPath,
+        repertoire: this.world.settings.repertoire,
+        applications: '/Applications',
+        downloads: path.join(this.home, 'downloads'),
+        macWiiPair: MACWIIPAIR,
+        openApp: (app) => spawn('open', [app], { stdio: 'ignore', detached: true }).unref(),
+      }, (progress) => {
+        if (this.world.preparing?.step !== step) return;
+        this.world.preparing = { ...this.world.preparing, progress };
+        this.changed();
+      }, (line) => this.log(line));
+      this.setupRun = { run, stopped: false };
+      const reason = await run.done;
+      const stopped = this.setupRun.stopped;
+      this.setupRun = null;
+      await this.recheck(false);
+      if (stopped) break;
+      if (reason !== null || !this.world.setup[step].done) {
+        this.world.setupFailure = { step, message: reason ?? T.setupDetail.notDone };
+        break;
+      }
+    }
+    this.world.preparing = null;
+    await this.recheck();
   }
 
   /** The setup steps again (S1), and the stopped preflight once set up. */
@@ -275,7 +349,6 @@ export class Supervisor {
 
   private emit(): void {
     const v = this.current();
-    this.lastView = v;
     this.seq += 1;
     this.server?.broadcast({ type: 'view', v: APP_PROTOCOL_VERSION, seq: this.seq, view: v });
     // D354: a notification for each new FALLA while no window is open.
@@ -289,14 +362,13 @@ export class Supervisor {
     for (const id of [...this.notified]) if (!now.some((f) => f.id === id)) this.notified.delete(id);
   }
 
-  /** Which screens are on the relay: `screen-N` (the projector pages, M5); until then the show page is the first local screen. */
+  /** Which screens are on the relay (their projector pages, `screen-N`), and which wait for the next Spin's delay. */
   private screensLive(): World['screens'] {
     const clients = this.world.show.clients ?? [];
-    const firstLocal = this.world.settings.screens.find((s) => s.where === 'local')?.n;
     return this.world.settings.screens.map((s) => ({
       n: s.n,
-      connected: clients.some((c) => c.clientId === `screen-${s.n}`) || (s.n === firstLocal && clients.some((c) => c.role === 'show')),
-      pendingDelay: false,
+      connected: clients.some((c) => c.clientId === `screen-${s.n}`),
+      pendingDelay: this.pendingDelays.has(s.n),
     }));
   }
 
@@ -308,7 +380,8 @@ export class Supervisor {
         if (this.idleTimer) clearTimeout(this.idleTimer);
         this.idleTimer = null;
         this.log(`app connected: ${m.app || '?'}`);
-        client.send({ type: 'view', v: APP_PROTOCOL_VERSION, seq: this.seq, view: this.lastView ?? this.current() });
+        // The view as it is now (the last one sent may be a debounce behind).
+        client.send({ type: 'view', v: APP_PROTOCOL_VERSION, seq: this.seq, view: this.current() });
         return;
       case 'ui':
         this.changed();
@@ -323,7 +396,6 @@ export class Supervisor {
         return;
       case 'windowEvent':
         if (m.event === 'closed') this.world.windows = this.world.windows.filter((w) => w.id !== m.windowId);
-        if (m.event === 'loaded') this.world.windows = this.world.windows.map((w) => (w.id === m.windowId ? { ...w, url: w.url.replace(/[?&]fresh=1$/, '') } : w));
         this.changed();
         return;
       case 'mediaKey':
@@ -363,11 +435,24 @@ export class Supervisor {
     const s = stateName({ ...this.world, nowMs: Date.now() });
     const stopped = this.world.life.kind === 'stopped' || this.world.life.kind === 'startFailed';
     switch (c.cmd) {
-      case 'prepare':
+      case 'prepare': {
+        // Every step the app runs that is still missing, in order; the media and the plan only once `.env.link` is in.
+        if (this.world.life.kind !== 'stopped' || this.world.preparing) return refuse(T.ack.notNow);
+        const queue = APP_STEPS.filter((id) => RUNNABLE_STEPS.includes(id) && !this.world.setup[id].done && (!NEEDS_ENV_LINK.includes(id) || this.world.setup.envLink.done));
+        if (!queue.length) return refuse(T.ack.nothingToPrepare);
+        void this.prepare(queue);
+        return done;
+      }
       case 'prepareStep':
+        if (this.world.life.kind !== 'stopped' || this.world.preparing || !RUNNABLE_STEPS.includes(c.step)) return refuse(T.ack.notNow);
+        if (NEEDS_ENV_LINK.includes(c.step) && !this.world.setup.envLink.done) return refuse(T.ack.needsEnvLink);
+        void this.prepare([c.step]);
+        return done;
       case 'stopPreparing':
-        // The steps' running (npm ci, vite build, the media pull, the plan, MacWiiPair) comes with M8.
-        return refuse(T.ack.notYet);
+        if (!this.setupRun) return refuse(T.ack.notNow);
+        this.setupRun.stopped = true;
+        this.setupRun.run.stop();
+        return done;
       case 'recheck':
         await this.recheck();
         return done;
@@ -409,6 +494,10 @@ export class Supervisor {
       case 'quit':
         void (async () => {
           if (this.world.life.kind === 'running') await this.stopShow(false);
+          else if (this.world.life.kind !== 'stopped') {
+            this.run.id += 1;
+            await this.stopProcesses();
+          }
           this.onExit('quit');
         })();
         return done;
@@ -427,20 +516,21 @@ export class Supervisor {
         return done;
       case 'setSetting':
         return this.setSetting(c, stopped);
-      case 'setOutput': {
-        const d = this.world.sound.devices?.find((x) => x.uid === c.uid);
-        if (!d) return refuse(T.ack.badValue);
-        this.saveSettings({ ...this.world.settings, output: { uid: d.uid, name: d.name, transport: d.transport } });
-        return done;
-      }
+      case 'setOutput':
+        return this.setOutput(c.uid);
       case 'screen':
         return this.screenCommand(c);
       case 'calibrate':
+        return this.calibrateCommand(c);
       case 'addPreset':
-        // The calibration's clicks and flashes need the engine and the projector pages (M5, M8); presets are written then.
-        return refuse(T.ack.notYet);
-      case 'restartSound':
+        return this.addPreset(c);
+      case 'restartSound': {
+        if (this.world.life.kind !== 'running' || !this.show) return refuse(T.ack.notNow);
+        const r = await this.show.send({ type: 'restartAudio' });
+        return r.ok ? done : refuse(T.ack.soundFailed);
+      }
       case 'rumble':
+        // The Wii remote in the supervisor (M7).
         return refuse(T.ack.notYet);
       case 'openMacWiiPair':
         if (!this.world.setup.macWiiPair.done) return refuse(T.ack.noMacWiiPair);
@@ -468,6 +558,8 @@ export class Supervisor {
       case 'testMode':
         if (!stopped) return refuse(T.ack.onlyStopped);
         this.world.testMode = c.value === true;
+        // «Cap: sense so» is a test mode's: it goes with it.
+        if (!this.world.testMode) this.world.sound.none = false;
         this.changed();
         return done;
       case 'laptopOnly':
@@ -506,37 +598,148 @@ export class Supervisor {
       case 'display':
         next = changeScreen(s, c.screen, { where: c.where, displayId: c.where === 'local' ? c.displayId ?? null : null });
         break;
-      case 'identify':
-        // Its name on that screen for a few seconds (D349, D355): the projector pages' (M5).
-        return refuse(T.ack.notYet);
+      case 'identify': {
+        // Its name on that screen for a few seconds (D349, D355): only at the doors and in a Break, when connected.
+        const st = stateName({ ...this.world, nowMs: Date.now() });
+        if (st !== 'doors' && st !== 'interval') return refuse(T.ack.onlyQuiet);
+        if (!this.screensLive().find((x) => x.n === c.screen)?.connected) return refuse(T.ack.screenNotConnected);
+        this.relay?.identify(screenClientId(c.screen), Date.now() + IDENTIFY_MS);
+        return done;
+      }
       case 'open':
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
         this.openWindows(['screens'], c.screen);
         return done;
     }
     if (!next) return refuse(T.ack.badValue);
+    // A delay changed during a Spin applies at the next one (D349): the row says so until this one ends.
+    if (c.op === 'delay' && this.world.show.game?.status === 'transition') {
+      const before = this.world.settings.screens.find((x) => x.n === c.screen);
+      const after = next.screens.find((x) => x.n === c.screen);
+      if (before && after && screenDelayMs(before, this.world.presets) !== screenDelayMs(after, this.world.presets)) this.pendingDelays.add(c.screen);
+    }
+    if (c.op === 'remove') this.pendingDelays.delete(c.screen);
     this.saveSettings(next);
+    return done;
+  }
+
+  /**
+   * «Sortida» (So): an output of the show's (or CoreAudio's, before the show runs), or, in test mode, none at all for
+   * this launch. The choice is kept by name (settings); a running show switches at once, with the
+   * new device's own latency (CoreAudio's stream latency) for its clock.
+   */
+  private async setOutput(option: string): Promise<Result> {
+    const w = this.world;
+    let sink: string;
+    let latencyMs = 0;
+    if (option === OUTPUT_NONE) {
+      if (!w.testMode) return refuse(T.ack.badValue);
+      w.sound.none = true;
+      sink = 'none';
+      this.changed();
+    } else {
+      const entry = option.startsWith(OUTPUT_DEVICE) ? outputs(w)?.find((d) => d.name === option.slice(OUTPUT_DEVICE.length)) : undefined;
+      if (!entry) return refuse(T.ack.badValue);
+      w.sound.none = false;
+      // Before the show runs its id for the device isn't known: the show then starts on no device and moves onto it
+      // as soon as it lists it by this name (followDeviceId).
+      this.saveSettings({ ...w.settings, output: { uid: entry.showId ?? '', name: entry.name, transport: entry.transport } });
+      if (!entry.showId) return done;
+      sink = entry.showId;
+      latencyMs = entry.streamLatencyMs ?? 0;
+    }
+    if (!this.show || w.life.kind !== 'running') return done;
+    const r = await this.show.send({ type: 'setOutput', sink, deviceLatencyMs: latencyMs });
+    return r.ok ? done : refuse(T.ack.outputFailed);
+  }
+
+  /** The show's `--sink`: the chosen device's id when last seen (none until the show lists it, or in test mode's
+   * «Cap»), or the system's default when nothing was chosen. */
+  private sinkArg(): string {
+    const chosen = this.world.settings.output;
+    if (this.world.sound.none) return 'none';
+    return chosen ? chosen.uid || 'none' : 'default';
+  }
+
+  /** «Calibra» (D349, D372): the PA clicks for one screen, ±5 ms moves its delay at once, «Desa» keeps its own lag. */
+  private async calibrateCommand(c: Extract<AppCommand, { cmd: 'calibrate' }>): Promise<Result> {
+    const w = this.world;
+    const cal = w.calibration;
+    switch (c.op) {
+      case 'start': {
+        const st = stateName({ ...w, nowMs: Date.now() });
+        if (st !== 'doors' && st !== 'interval') return refuse(T.ack.onlyQuiet);
+        const screen = w.settings.screens.find((x) => x.n === c.screen);
+        if (!screen || !this.show || !Number.isInteger(c.filmDistanceM) || c.filmDistanceM < 0 || c.filmDistanceM > 200) return refuse(T.ack.badValue);
+        // Another screen's calibration ends: one at a time.
+        const totalMs = cal?.screen === c.screen ? cal.totalMs : screenDelayMs(screen, w.presets);
+        const r = await this.show.send({ type: 'calibrate', screenId: screenClientId(c.screen) });
+        if (!r.ok) return refuse(T.ack.onlyQuiet);
+        w.calibration = { screen: c.screen, filmDistanceM: c.filmDistanceM, running: true, totalMs };
+        this.pushScreens();
+        this.changed();
+        return done;
+      }
+      case 'stop':
+        if (!cal) return refuse(T.ack.notNow);
+        await this.show?.send({ type: 'calibrate', screenId: null });
+        w.calibration = { ...cal, running: false };
+        this.changed();
+        return done;
+      case 'nudge':
+        if (!cal || !Number.isInteger(c.deltaMs) || Math.abs(c.deltaMs) > 100) return refuse(T.ack.badValue);
+        w.calibration = { ...cal, totalMs: cal.totalMs + c.deltaMs };
+        this.pushScreens();
+        this.changed();
+        return done;
+      case 'save': {
+        if (!cal) return refuse(T.ack.notNow);
+        await this.show?.send({ type: 'calibrate', screenId: null });
+        const lagMs = lagFromCalibration(cal.totalMs, cal.filmDistanceM);
+        const next = changeScreen(w.settings, cal.screen, { preset: null, lagMs });
+        w.calibration = null;
+        if (!next) return refuse(T.ack.badValue);
+        this.saveSettings(next);
+        return done;
+      }
+      case 'cancel':
+        if (cal) await this.show?.send({ type: 'calibrate', screenId: null });
+        w.calibration = null;
+        this.pushScreens();
+        this.changed();
+        return done;
+    }
+  }
+
+  /** «Afegeix un projector» (D349): a preset in the tracked data/projectors.json, for every laptop once committed. */
+  private addPreset(c: Extract<AppCommand, { cmd: 'addPreset' }>): Result {
+    const name = c.name.trim();
+    const includes = c.includes.trim();
+    if (!name || name.length > 80 || includes.length > 200 || !Number.isInteger(c.lagMs) || c.lagMs < -1000 || c.lagMs > 2000) return refuse(T.ack.badValue);
+    const presets = readPresets(this.repo);
+    const base = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projector';
+    let id = base;
+    for (let k = 2; presets.some((p) => p.id === id); k += 1) id = `${base}-${k}`;
+    writePresets(this.repo, [...presets, { id, name, lagMs: c.lagMs, includes }]);
+    this.world.presets = readPresets(this.repo);
+    this.changed();
     return done;
   }
 
   // ---- windows -----------------------------------------------------------------------------------------------
 
-  /**
-   * The local screens' and the Console's WKWebView windows. Until the projector pages (M5) the local screen is
-   * today's show page (the engine runs there until M4b), so only the first local screen opens, on /show/, with
-   * `?fresh=1` once after «Partida nova».
-   */
+  /** The local screens' and the Console's WKWebView windows: each local screen's projector page (display only, D348) on
+   * its display, full screen; the Console on this laptop. */
   private openWindows(which: ('screens' | 'console')[], only?: number): void {
     const port = this.port();
     const add: AppWindow[] = [];
     if (which.includes('screens')) {
-      const first = this.world.settings.screens.find((s) => s.where === 'local');
-      if (first && (only === undefined || only === first.n)) {
+      for (const s of this.world.settings.screens) {
+        if (s.where !== 'local' || (only !== undefined && only !== s.n)) continue;
         add.push({
-          id: `screen-${first.n}`, kind: 'screen', title: T.windows.screen(first.name),
-          url: `http://localhost:${port}/show/${this.freshOnce ? '?fresh=1' : ''}`, displayId: first.displayId, fullScreen: true,
+          id: `screen-${s.n}`, kind: 'screen', title: T.windows.screen(s.name),
+          url: `http://localhost:${port}/projector/?screen=${s.n}`, displayId: s.displayId, fullScreen: true,
         });
-        this.freshOnce = false;
       }
     }
     if (which.includes('console')) add.push({ id: 'console', kind: 'console', title: T.windows.console, url: `http://localhost:${port}/console/`, displayId: null, fullScreen: false });
@@ -654,12 +857,14 @@ export class Supervisor {
     this.run.game = game;
     const live = () => this.run.id === id && this.world.life.kind === 'starting';
     this.setLife({ kind: 'starting', sinceMs: Date.now(), steps: steps(START_STEPS) });
+    // «Partida nova»: --fresh until the new Game's first journal entry (a restart before it starts it fresh again).
     if (game === 'new') {
       this.world.lastGame = null;
       fs.rmSync(this.lastGameFile(), { force: true });
-      this.freshOnce = true;
+      this.freshPending = true;
     }
 
+    // Keep-awake for the start; the show keeps its own from its first moment (keepAwakeForShow), for its whole life.
     this.setStep('keepAwake', 'running');
     this.awake = keepAwake(path.join(this.home, 'logs', 'caffeinate.log'));
     const awakeFailed = await Promise.race([this.awake.exited.then(() => true), sleep(300).then(() => false)]);
@@ -674,11 +879,13 @@ export class Supervisor {
     if (up !== 'up') return this.failStart('show', up);
     this.setStep('show', 'done');
 
+    // The output the show opened: the chosen device listed (or the system's), else the start stops here (E7's words).
     this.setStep('sound', 'running');
-    const devices = this.world.sound.devices;
-    const chosen = this.world.settings.output;
-    if (devices && chosen && !devices.some((d) => d.uid === chosen.uid)) return this.failStart('sound', { kind: 'noOutput', name: chosen.name });
-    if (devices && devices.length === 0) return this.failStart('sound', { kind: 'noOutput', name: null });
+    for (let t = 0; t < 3000 && live() && !this.world.sound.engine; t += 100) await sleep(100);
+    if (!live()) return void this.stopProcesses();
+    const output = chosenOutput(this.world);
+    if (!output.none && output.gone && this.world.settings.output) return this.failStart('sound', { kind: 'noOutput', name: this.world.settings.output.name });
+    if (!output.none && this.world.sound.engine?.devices.length === 0) return this.failStart('sound', { kind: 'noOutput', name: null });
     this.setStep('sound', 'done');
 
     if (!live()) return;
@@ -696,9 +903,7 @@ export class Supervisor {
     this.setStep('link', 'done');
 
     this.setStep('screens', 'running');
-    const open: ('screens' | 'console')[] = [];
-    if (this.world.settings.openScreensAtStart) open.push('screens');
-    if (this.world.settings.laptopOnly) open.push('console');
+    const open = this.windowsAtStart();
     if (open.length) this.openWindows(open);
     // The checks that follow look at the screens: give the local ones a moment to connect (E10 says if one doesn't).
     for (let t = 0; t < SCREENS_CONNECT_MS && live() && open.includes('screens'); t += 500) {
@@ -713,62 +918,171 @@ export class Supervisor {
     await this.preflight();
     if (!live()) return;
     this.setStep('checks', 'done');
+    await this.awake?.stop();
+    this.awake = null;
     this.setLife({ kind: 'running', sinceMs: Date.now() });
   }
 
-  /** Forks the show (until M4b: today's relay with --dist --lan) and waits until it answers. */
-  private async startShowChild(): Promise<'up' | StartFailure> {
-    const port = this.port();
-    // Another relay on the port (one started from a terminal) would answer for ours.
-    if (await portTaken(port)) return { kind: 'portTaken', port };
-    const args = ['--dist', '--lan', '--port', String(port), '--repertoire', this.world.settings.repertoire];
-    if (this.world.testMode) args.push('--test');
-    const child = forkChild(path.join(this.repo, 'apps/show/relay/server.ts'), args, { cwd: path.join(this.repo, 'apps/show'), logFile: path.join(this.home, 'logs', 'show.log') });
-    this.show = child;
-    this.world.show = { ...this.world.show, child: this.world.show.child === 'restarting' ? 'restarting' : 'starting' };
-    let exited: number | null | undefined;
-    let up = false;
-    // Before it answers, an exit is this start's failure (handled below); after, a crash (E1).
-    void child.exited.then((code) => {
-      exited = code;
-      if (up && this.show === child) this.onShowExit(child, code);
-    });
-    const t0 = Date.now();
-    while (Date.now() - t0 < SHOW_READY_TIMEOUT_MS) {
-      if (exited !== undefined) {
-        if (this.show === child) this.show = null;
-        return { kind: 'showExited', code: exited, line: child.lastLine() };
-      }
-      const answer = await getJson(`http://127.0.0.1:${port}/api/repertoire`, {}, 1000);
-      if (answer.ok) {
-        up = true;
-        this.world.show = {
-          ...this.world.show,
-          child: 'up',
-          repertoire: (answer.body as { name?: string } | null)?.name ?? null,
-          token: this.readToken(),
-        };
-        this.relay?.stop();
-        this.relay = new RelayClient(`ws://127.0.0.1:${port}/ws`, () => this.onRelay(), (line) => this.log(line));
-        this.pushScreens();
-        this.relay.start();
-        this.changed();
-        return 'up';
-      }
-      await sleep(300);
-    }
-    await child.stop();
-    if (this.show === child) this.show = null;
-    return { kind: 'showSlow', seconds: Math.round(SHOW_READY_TIMEOUT_MS / 1000) };
+  /** The windows a start opens: the local screens (a setting), and the Console on this laptop «Sense tauleta». */
+  private windowsAtStart(): ('screens' | 'console')[] {
+    const open: ('screens' | 'console')[] = [];
+    if (this.world.settings.openScreensAtStart) open.push('screens');
+    if (this.world.settings.laptopOnly) open.push('console');
+    return open;
   }
 
-  /** The relay's pairing token, as it keeps it (data/cache/relay-token). */
-  private readToken(): string | null {
-    try {
-      const t = fs.readFileSync(path.join(CACHE, 'relay-token'), 'utf8').trim();
-      return /^[A-Za-z0-9]{12,64}$/.test(t) ? t : null;
-    } catch {
-      return null;
+  /**
+   * Starts the show process (detached, D374) and waits for its engine to run. A port already answering (a relay or a
+   * show from a terminal) would answer for ours, so that's the start's failure; so is an exit before `ready`.
+   */
+  private async startShowChild(): Promise<'up' | StartFailure> {
+    const port = this.port();
+    if (await portTaken(port)) return { kind: 'portTaken', port };
+    const fresh = this.freshPending;
+    const output = chosenOutput(this.world);
+    const show = ShowProcess.start({
+      repo: this.repo,
+      home: this.home,
+      args: { port, repertoire: this.world.settings.repertoire, test: this.world.testMode, fresh, sink: this.sinkArg(), deviceLatencyMs: output.device?.streamLatencyMs ?? 0 },
+    });
+    this.log(`show process started (pid ${show.pid}${fresh ? ', a new Game' : ''})`);
+    this.show = show;
+    keepAwakeForShow(show.pid);
+    this.world.show = { ...this.world.show, child: this.world.show.child === 'restarting' ? 'restarting' : 'starting' };
+    show.on((m) => this.onShowMessage(show, m));
+    const ready = await show.waitReady(SHOW_READY_TIMEOUT_MS);
+    if (this.show !== show) {
+      show.kill();
+      return { kind: 'showExited', code: null, line: null };
+    }
+    if (!ready) {
+      const exited = show.exited;
+      if (!exited) await show.stop(2000);
+      this.show = null;
+      return exited ? { kind: 'showExited', code: null, line: show.lastLine() } : { kind: 'showSlow', seconds: Math.round(SHOW_READY_TIMEOUT_MS / 1000) };
+    }
+    this.adoptShow(show, ready);
+    return 'up';
+  }
+
+  /** A show process that runs (just started, or found at the supervisor's start): its facts, its relay, its exit (E1). */
+  private adoptShow(show: ShowProcess, ready: ShowReady): void {
+    this.world.port = ready.port;
+    this.freshPending = ready.freshPending;
+    this.world.show = { ...this.world.show, child: 'up', repertoire: ready.repertoire, token: ready.token };
+    this.relay?.stop();
+    this.relay = new RelayClient(`ws://127.0.0.1:${ready.port}/ws`, () => this.onRelay(), (line) => this.log(line));
+    this.pushScreens();
+    this.relay.start();
+    show.onExit(() => this.onShowExit(show));
+    this.changed();
+  }
+
+  /**
+   * At the supervisor's start (D374): a show process still running for this home (the last supervisor crashed or was
+   * killed) is adopted, the night going on as it was; one that doesn't answer is hung, so it is killed and restarted
+   * from its journal (E1).
+   */
+  private async reattach(): Promise<void> {
+    const show = ShowProcess.find(this.home);
+    if (!show) return;
+    this.show = show;
+    show.on((m) => this.onShowMessage(show, m));
+    const ready = await show.waitReady(REATTACH_TIMEOUT_MS);
+    if (this.show !== show) return;
+    if (!ready) {
+      this.log(`the show process (pid ${show.pid}) runs but doesn't answer: killing it and starting it again`);
+      this.show = null;
+      show.kill();
+      this.world.testMode = false;
+      this.setLife({ kind: 'running', sinceMs: Date.now() });
+      void this.restartShowChild();
+      return;
+    }
+    this.log(`reattached to the running show (pid ${show.pid}, port ${ready.port}, since ${new Date(ready.startedAtMs).toISOString()})`);
+    this.world.testMode = ready.test;
+    // «Cap: sense so» isn't kept anywhere: a test-mode show on no device with no device chosen was set to it.
+    for (let t = 0; t < 2000 && !this.world.sound.engine; t += 100) await sleep(100);
+    const engine = this.world.sound.engine;
+    this.world.sound.none = ready.test && engine?.sink === 'none' && !engine.lost && !this.world.settings.output;
+    keepAwakeForShow(show.pid);
+    this.adoptShow(show, ready);
+    this.setLife({ kind: 'running', sinceMs: ready.startedAtMs });
+    if (this.world.cloud.origin) this.startLinkChild();
+    // The windows the app keeps open (a new supervisor's view must list them, or the app would close them).
+    const open = this.windowsAtStart();
+    if (open.length) this.openWindows(open);
+  }
+
+  /** What the show process says of itself. */
+  private onShowMessage(show: ShowProcess, m: ShowUp): void {
+    if (this.show !== show) return;
+    switch (m.type) {
+      case 'gameStarted':
+        this.freshPending = false;
+        this.log(`the show started Game ${m.gameId}`);
+        return;
+      case 'health':
+        this.world.show = { ...this.world.show, health: { atMs: Date.now(), contextState: m.health.contextState, memoryOver: m.health.memoryOver === true } };
+        this.changed();
+        return;
+      case 'devices':
+        this.world.sound.engine = { devices: m.devices, sink: m.sink, lost: m.lost };
+        this.followDeviceId(show);
+        this.changed();
+        return;
+      case 'level': {
+        const level = m.peakDb === null ? 0 : levelFromDb(m.peakDb);
+        if (level === this.world.sound.level) return;
+        this.world.sound.level = level;
+        // The meter is only seen with the window open: the view goes out for it only then.
+        if (this.server?.clients().some((c) => c.ready && c.windowOpen)) this.changed();
+        return;
+      }
+      case 'testReset':
+        void this.testReset();
+        return;
+      case 'error':
+        this.log(`the show says: ${m.message}`);
+        return;
+      case 'ready':
+      case 'ack':
+        return;
+    }
+  }
+
+  /** The chosen output kept by name; the show's id for it may differ from the one kept (another enumeration): follow it. */
+  private followDeviceId(show: ShowProcess): void {
+    const chosen = this.world.settings.output;
+    const engine = this.world.sound.engine;
+    if (!chosen || !engine || this.world.sound.none) return;
+    const listed = engine.devices.find((d) => d.label === chosen.name);
+    if (!listed || listed.id === chosen.uid) return;
+    this.log(`the output «${chosen.name}» is listed as ${listed.id} now (was ${chosen.uid || 'none'}): playing on it`);
+    this.saveSettings({ ...this.world.settings, output: { ...chosen, uid: listed.id } });
+    const latency = outputs(this.world)?.find((d) => d.name === chosen.name)?.streamLatencyMs ?? 0;
+    void show.send({ type: 'setOutput', sink: listed.id, deviceLatencyMs: latency });
+  }
+
+  /** The console's «Proves» new Game (testReset, test mode): the show starts again with --fresh, quietly (no E1). */
+  private async testReset(): Promise<void> {
+    if (this.world.life.kind !== 'running' || !this.show) return;
+    this.log('testReset: restarting the show with a new Game');
+    const old = this.show;
+    this.show = null;
+    this.relay?.stop();
+    this.relay = null;
+    this.world.show = { ...this.world.show, child: 'starting', clients: null, game: null, health: null, resumedAtMs: null };
+    this.world.lastGame = null;
+    fs.rmSync(this.lastGameFile(), { force: true });
+    this.freshPending = true;
+    this.changed();
+    await old.stop();
+    const up = await this.startShowChild();
+    if (this.world.life.kind !== 'running') return;
+    if (up !== 'up') {
+      this.world.show = { ...this.world.show, child: 'failed' };
+      this.changed();
     }
   }
 
@@ -778,6 +1092,11 @@ export class Supervisor {
     this.world.show = { ...this.world.show, clients: f.clients, game: f.game ?? this.world.show.game };
     this.world.remote = f.remote;
     if (f.game) this.keepLastGame();
+    // A Spin over: the delays changed during it apply from now (the pages took them at this motion's end).
+    if (f.game?.status !== 'transition') this.pendingDelays.clear();
+    // The scene left the doors or the Break: the engine stopped the clicks itself.
+    const cal = this.world.calibration;
+    if (cal?.running && f.game && f.game.scene !== 'before' && f.game.scene !== 'interval') this.world.calibration = { ...cal, running: false };
     this.changed();
   }
 
@@ -792,16 +1111,19 @@ export class Supervisor {
     fs.writeFileSync(this.lastGameFile(), `${JSON.stringify(next)}\n`, { mode: 0o600 });
   }
 
-  /** E1: the show died while running → restart it; after two failed restarts, «Torna a engegar». */
-  private onShowExit(child: Child, code: number | null): void {
-    if (this.show !== child) return;
+  /** E1: the show died while running → restart it from its journal; after two failed restarts, «Torna a engegar». */
+  private onShowExit(show: ShowProcess): void {
+    if (this.show !== show) return;
     this.show = null;
     this.relay?.stop();
     this.relay = null;
+    this.world.sound.engine = null;
+    this.world.sound.level = null;
     if (this.world.life.kind !== 'running') return;
-    this.log(`the show exited (${code ?? 'signal'}): ${child.lastLine() ?? ''}`);
+    this.log(`the show exited: ${show.lastLine() ?? ''}`);
     if (this.stableTimer) clearTimeout(this.stableTimer);
-    this.world.show = { ...this.world.show, clients: null, repertoire: null, resumedAtMs: null };
+    this.world.show = { ...this.world.show, clients: null, repertoire: null, resumedAtMs: null, health: null };
+    if (this.world.calibration) this.world.calibration = { ...this.world.calibration, running: false };
     if (this.showFailures >= 2) {
       this.world.show = { ...this.world.show, child: 'failed' };
       this.changed();
@@ -814,7 +1136,9 @@ export class Supervisor {
     if (this.world.life.kind !== 'running') return;
     this.world.show = { ...this.world.show, child: 'restarting', restarts: this.world.show.restarts + 1 };
     this.changed();
-    await this.show?.stop();
+    const old = this.show;
+    this.show = null;
+    await old?.stop();
     const up = await this.startShowChild();
     if (this.world.life.kind !== 'running') return;
     if (up === 'up') {
@@ -862,6 +1186,7 @@ export class Supervisor {
     });
   }
 
+
   /** S10: the link's uploads first (30 s without progress: «Atura igualment»), then the show, the screens, keep-awake. */
   private async stopShow(force: boolean): Promise<void> {
     this.forceStop = force;
@@ -895,9 +1220,10 @@ export class Supervisor {
     this.relay?.stop();
     this.relay = null;
     await show?.stop();
-    this.world.show = { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: this.world.show.token };
+    this.resetShowFacts();
     set({ steps: { ...life.steps, show: 'done', screens: 'running' } });
     this.world.windows = [];
+    // Keep-awake ends with the show (caffeinate -w <show pid>), and the start's own was stopped when it finished.
     set({ steps: { ...life.steps, screens: 'done', keepAwake: 'running' } });
     await this.awake?.stop();
     this.awake = null;
@@ -909,7 +1235,15 @@ export class Supervisor {
     void this.recheck();
   }
 
-  /** Everything this supervisor started, gone (a cancel, a quit, the supervisor's own exit). */
+  private resetShowFacts(): void {
+    this.world.show = { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: this.world.show.token, health: null };
+    this.world.sound.engine = null;
+    this.world.sound.level = null;
+    this.world.calibration = null;
+    this.pendingDelays.clear();
+  }
+
+  /** Everything a start started, gone (a cancel, a quit while starting). */
   private async stopProcesses(): Promise<void> {
     const show = this.show;
     const link = this.link;
@@ -919,7 +1253,7 @@ export class Supervisor {
     this.relay = null;
     await Promise.all([show?.stop(), link?.stop(), this.awake?.stop()]);
     this.awake = null;
-    this.world.show = { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: this.world.show.token };
+    this.resetShowFacts();
     this.world.link = { child: 'off', status: null };
     this.world.windows = [];
     this.world.remote = null;

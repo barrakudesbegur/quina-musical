@@ -1,6 +1,6 @@
 // What this laptop has, step by step (D362's «Prepara aquest portàtil»; tools/laptop/setup.ts's steps): each check
 // reads files and the system only, quickly and without the network, so the app can run it at every launch and
-// after every step. Running the steps (npm ci, vite build, the media pull, the plan, MacWiiPair) comes with M8.
+// after every step. Running the steps (npm ci, the pages' build, the media pull, the plan, MacWiiPair) is run.ts's.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

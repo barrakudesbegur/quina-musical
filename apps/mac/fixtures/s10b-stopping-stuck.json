@@ -1317,57 +1317,57 @@
       "title": "So",
       "output": {
         "label": "Sortida",
-        "selected": "BuiltInHeadphoneOutputDevice",
+        "selected": "device:Auriculars externs",
         "enabled": true,
         "sections": [
           {
             "title": null,
             "options": [
               {
-                "id": "BuiltInHeadphoneOutputDevice",
+                "id": "device:Auriculars externs",
                 "title": "Auriculars externs · cable",
                 "enabled": true,
                 "action": {
                   "do": "cmd",
                   "cmd": {
                     "cmd": "setOutput",
-                    "uid": "BuiltInHeadphoneOutputDevice"
+                    "uid": "device:Auriculars externs"
                   }
                 }
               },
               {
-                "id": "AppleUSBAudioEngine:Focusrite:Scarlett 2i2",
+                "id": "device:Scarlett 2i2",
                 "title": "Scarlett 2i2 · USB",
                 "enabled": true,
                 "action": {
                   "do": "cmd",
                   "cmd": {
                     "cmd": "setOutput",
-                    "uid": "AppleUSBAudioEngine:Focusrite:Scarlett 2i2"
+                    "uid": "device:Scarlett 2i2"
                   }
                 }
               },
               {
-                "id": "LG-HDR-4K-HDMI",
+                "id": "device:LG HDR 4K",
                 "title": "LG HDR 4K · HDMI",
                 "enabled": true,
                 "action": {
                   "do": "cmd",
                   "cmd": {
                     "cmd": "setOutput",
-                    "uid": "LG-HDR-4K-HDMI"
+                    "uid": "device:LG HDR 4K"
                   }
                 }
               },
               {
-                "id": "BuiltInSpeakerDevice",
+                "id": "device:Altaveus del MacBook Pro",
                 "title": "Altaveus del MacBook Pro · el portàtil",
                 "enabled": true,
                 "action": {
                   "do": "cmd",
                   "cmd": {
                     "cmd": "setOutput",
-                    "uid": "BuiltInSpeakerDevice"
+                    "uid": "device:Altaveus del MacBook Pro"
                   }
                 }
               }
@@ -1377,14 +1377,14 @@
             "title": null,
             "options": [
               {
-                "id": "AirPods-Bluetooth",
+                "id": "device:AirPods",
                 "title": "AirPods · Bluetooth: no, el retard trenca les arribades al ritme",
                 "enabled": false,
                 "action": {
                   "do": "cmd",
                   "cmd": {
                     "cmd": "setOutput",
-                    "uid": "AirPods-Bluetooth"
+                    "uid": "device:AirPods"
                   }
                 }
               }
@@ -1886,7 +1886,7 @@
         "id": "screen-1",
         "kind": "screen",
         "title": "Projector 1",
-        "url": "http://localhost:5174/show/",
+        "url": "http://localhost:5174/projector/?screen=1",
         "displayId": 2,
         "fullScreen": true
       }

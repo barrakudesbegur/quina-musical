@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { AppAction, AppButton, AppLightId, AppView } from '@quina/protocol';
-import { WORLDS } from './test-worlds.ts';
-import { describeGame, view } from './view.ts';
+import { NOW, WORLDS } from './test-worlds.ts';
+import { describeGame, levelFromDb, view } from './view.ts';
+import type { World } from './world.ts';
 
 const V = (name: string): AppView => {
   const w = WORLDS[name];
@@ -234,7 +235,7 @@ describe('E1–E13 (spec §3)', () => {
   const cases: [string, AppLightId | null, 'warn' | 'fail' | 'ok', string][] = [
     ['e01a-show-crashed', 'show', 'fail', "El show s'ha aturat. Tornant a engegar…"],
     ['e01b-show-restart-failed', 'show', 'fail', "El show no s'ha pogut tornar a engegar."],
-    ['e01c-show-resumed', 'show', 'ok', 'Represa: la quina espera «Següent».'],
+    ['e01c-show-resumed', 'show', 'ok', 'Represa: la quina és en Pausa. Acabeu la Pausa a la consola per continuar.'],
     ['e02-link-stopped', 'enllac', 'fail', "L'enllaç amb el núvol s'ha aturat. Tornant a engegar…"],
     ['e03-no-cloud', 'nuvol', 'warn', 'Sense núvol: el show continua.'],
     ['e04a-cloud-slow', 'nuvol', 'warn', 'Connexió lenta: els mòbils van amb retard.'],
@@ -403,5 +404,81 @@ describe('words', () => {
     assert.equal(describeGame(g), 'Quina 2 · En joc · 1 cançó comptada');
     assert.equal(describeGame({ ...g, round: { number: 5, kind: 'desgraciat' }, songsCounted: 9 }), 'Quina del Desgraciat · En joc · 9 cançons comptades');
     assert.equal(describeGame({ ...g, scene: 'before', songsCounted: 0 }), 'Abans de començar · cap cançó comptada');
+  });
+});
+
+describe('the show process wired (M8a)', () => {
+  const W = (name: string, change: (w: World) => void = () => {}): AppView => {
+    const w = WORLDS[name]!();
+    change(w);
+    return view(w);
+  };
+  const options = (v: AppView) => v.so.output.sections.flatMap((s) => s.options);
+
+  test('E1: «Represa» says where the Game came back, in that scene\'s words (a round in Pausa, D366)', () => {
+    const resumed = (scene: 'before' | 'play' | 'interval' | 'after') => W('e01c-show-resumed', (w) => { w.show.game = { ...w.show.game!, scene }; }).estat.banners.find((b) => b.id === 'e1c')!.title;
+    assert.equal(resumed('before'), "Represa: abans de començar, amb la música d'entrada.");
+    assert.equal(resumed('play'), 'Represa: la quina és en Pausa. Acabeu la Pausa a la consola per continuar.');
+    assert.equal(resumed('interval'), 'Represa: el descans continua.');
+    assert.equal(resumed('after'), 'Represa: final de la nit.');
+    const crashedAtDoors = W('e01a-show-crashed', (w) => { w.show.game = { ...w.show.game!, scene: 'before' }; }).estat.banners.find((b) => b.id === 'e1')!;
+    assert.equal(crashedAtDoors.detail, 'En tornar, el show és a «Abans de començar».');
+  });
+
+  test('a testReset restarting the show is no E1: the Show light is busy, no banner', () => {
+    const v = W('s05-doors', (w) => { w.show.child = 'starting'; w.show.repertoire = null; });
+    assert.equal(light(v, 'show').level, 'busy');
+    assert.equal(v.estat.banners.filter((b) => b.id.startsWith('e1')).length, 0);
+  });
+
+  test('So: «Sortida» lists the show process\'s devices, by name, with CoreAudio\'s kind; «Cap» only in test mode', () => {
+    const v = W('s05-doors');
+    assert.equal(v.so.output.selected, 'device:Auriculars externs');
+    assert.deepEqual(options(v)[1]!.action, { do: 'cmd', cmd: { cmd: 'setOutput', uid: 'device:Scarlett 2i2' } });
+    assert.ok(!options(v).some((o) => o.id === 'none'));
+    const test = W('s05t-doors-test-mode');
+    assert.deepEqual(options(test).at(-1), { id: 'none', title: 'Cap: sense so (mode proves)', enabled: true, action: { do: 'cmd', cmd: { cmd: 'setOutput', uid: 'none' } } });
+    const none = W('s05t-doors-test-mode', (w) => { w.sound.none = true; });
+    assert.equal(none.so.output.selected, 'none');
+    assert.deepEqual([light(none, 'so').level, light(none, 'so').message], ['warn', 'Cap sortida · mode proves']);
+  });
+
+  test('So: the device the show lost (E7) even when CoreAudio still lists it', () => {
+    const v = W('s06-round', (w) => { w.sound.engine = { ...w.sound.engine!, sink: 'none', lost: true }; });
+    assert.equal(light(v, 'so').level, 'fail');
+    assert.equal(v.estat.banners.find((b) => b.id === 'e7')!.title, 'La sortida de so ha desaparegut: Auriculars externs (cable).');
+  });
+
+  test("So: the audio clock from the engine: stalled when its health says the context isn't running or goes quiet (E8)", () => {
+    const stopped = W('s06-round', (w) => { w.show.health = { atMs: NOW - 1000, contextState: 'suspended', memoryOver: false }; });
+    assert.deepEqual([stopped.so.clock.text, light(stopped, 'so').level], ['encallat', 'fail']);
+    assert.equal(stopped.estat.banners.find((b) => b.id === 'e8')!.action!.action.do, 'cmd');
+    const quiet = W('s06-round', (w) => { w.show.health = { atMs: NOW - 20_000, contextState: 'running', memoryOver: false }; });
+    assert.equal(quiet.so.clock.text, 'encallat');
+    assert.equal(W('s06-round').so.clock.text, 'avança');
+  });
+
+  test('the meter: the peak from −60 to 0 dBFS, in steps of 1/50', () => {
+    assert.deepEqual([levelFromDb(-80), levelFromDb(-60), levelFromDb(-30), levelFromDb(-6.2), levelFromDb(0), levelFromDb(3)], [0, 0, 0.5, 0.9, 1, 1]);
+  });
+
+  test('the engine over its memory budget: the Show light warns', () => {
+    const v = W('s06-round', (w) => { w.show.health = { ...w.show.health!, memoryOver: true }; });
+    assert.deepEqual([light(v, 'show').level, light(v, 'show').message], ['warn', 'Memòria alta']);
+  });
+
+  test('Pantalles: a delay changed during a Spin waits for the next one', () => {
+    const v = W('s06-round', (w) => { w.screens = w.screens.map((s) => (s.n === 2 ? { ...s, pendingDelay: true } : s)); });
+    assert.equal(screen(v, 2).total.pending, "S'aplica al proper gir");
+    assert.equal(screen(v, 1).total.pending, null);
+  });
+
+  test('S1: a step running, then failed, says so on its row; the media bar says what is left', () => {
+    const running = W('s01b-preparing', (w) => { w.preparing = { step: 'media', queue: ['plan'], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } }; w.setup.media.done = true; });
+    const media = running.estat.steps[0]!.steps.find((x) => x.id === 'media')!;
+    assert.deepEqual([media.state, media.detail, media.progress?.toFixed(2)], ['running', '3,1 de 7,2 GB · queden uns 6 min', '0.43']);
+    const failed = W('s01a-not-set-up', (w) => { w.setupFailure = { step: 'packages', message: 'npm error network' }; });
+    const packages = failed.estat.steps[0]!.steps.find((x) => x.id === 'packages')!;
+    assert.deepEqual([packages.state, packages.detail, packages.button?.title], ['failed', "No s'ha pogut fer: npm error network", 'Instal·la']);
   });
 });

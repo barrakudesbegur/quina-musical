@@ -2,7 +2,7 @@
 // (temp/mac-app/mac-app-spec.md, mockups/render/src/*.swift, with D369's defaults). Only view.ts reads this file.
 // Style (spec, Words): big actions in the infinitive («Engegar el show»), small ones in the imperative («Desa»),
 // notes after a «·», glossary terms as the Console writes them.
-import type { AppLevel, AppLightId, AppPane, AppSetupStepId, RoundKind } from '@quina/protocol';
+import type { AppLevel, AppLightId, AppPane, AppSetupStepId, RoundKind, ShowScene } from '@quina/protocol';
 import type { StartStepId, StopStepId } from './world.ts';
 
 /** 3.14 → «3,1» (Catalan decimals). */
@@ -22,6 +22,9 @@ export function duration(ms: number): string {
 export const ago = (ms: number): string => (ms < 60_000 ? 'ara' : `fa ${duration(ms)}`);
 
 export const roundName = (n: number, kind: RoundKind): string => (kind === 'desgraciat' ? 'Quina del Desgraciat' : `Quina ${n}`);
+/** A restarted show (E1) comes back where its journal was: in a round in Pausa (D366), else in that scene. */
+const inRound = (says: string) => ({ roundStart: says, play: says, check: says, celebration: says });
+
 export const songsCounted = (n: number): string => (n === 0 ? 'cap cançó comptada' : n === 1 ? '1 cançó comptada' : `${n} cançons comptades`);
 
 export const T = {
@@ -111,12 +114,15 @@ export const T = {
     mediaDone: (size: string) => `${size} GB · coincideixen amb el manifest.`,
     mediaMissing: 'Uns 7 GB. Si es talla, continua on era.',
     mediaSome: (n: number, size: string) => `Falten ${n} fitxers (${size} GB). Si es talla, continua on era.`,
-    mediaProgress: (done: string, total: string, eta: string | null) => `${done} de ${total} GB${eta ? ` · queden uns ${eta}` : ''}`,
+    mediaProgress: (done: string, total: string, etaMs: number | null) =>
+      `${done} de ${total} GB${etaMs === null ? '' : etaMs < 60_000 ? " · queda menys d'1 min" : ` · queden uns ${duration(etaMs)}`}`,
     needsEnvLink: 'Després de la vinculació amb el núvol.',
     afterMedia: 'Després dels fitxers.',
     planDone: (title: string, rounds: number) => `${title} · ${rounds} quines.`,
     planMissing: 'Falta.',
     remoteDone: 'Aparellat.',
+    failed: (line: string) => `No s'ha pogut fer: ${line}`,
+    notDone: "S'ha acabat però encara falta: torneu-ho a provar.",
     remoteMissing: 'Un sol cop: obriu MacWiiPair i premeu el botó vermell SYNC (sota la tapa de les piles). Opcional.',
   },
   setupButtons: {
@@ -163,6 +169,7 @@ export const T = {
     showFailed: 'No respon',
     showWrong: (rep: string) => `Repertori ${rep}`,
     showStarting: 'Engegant…',
+    showMemory: 'Memòria alta',
     soOk: (name: string, kind: string) => `Altaveus: ${name} (${kind})`,
     soNone: 'Sense sortida',
     soUnknown: 'Sortida del sistema',
@@ -171,6 +178,7 @@ export const T = {
     soVirtual: (name: string) => `${name} (virtual)`,
     soMuted: 'Volum del Mac silenciat',
     soStalled: "Rellotge d'àudio aturat",
+    soNoneChosen: 'Cap sortida · mode proves',
     linkOk: 'Al dia',
     linkPending: (n: number) => (n === 1 ? '1 entrada per pujar' : `${n} entrades per pujar`),
     linkRestarting: 'Tornant a engegar…',
@@ -198,6 +206,8 @@ export const T = {
     showRestarting: "s'ha aturat, tornant a engegar",
     showFailed: 'no respon',
     showWrong: (rep: string) => `serveix el repertori ${rep}`,
+    showMemory: 'memòria alta',
+    soNoneChosen: 'cap sortida (mode proves)',
     soNone: 'sense sortida',
     soStalled: "l'àudio s'ha encallat",
     soWireless: 'sense fil: el retard trenca les arribades',
@@ -224,12 +234,24 @@ export const T = {
   // ---- the banners (E1–E13) --------------------------------------------------------------------------------------
   banner: {
     e1: "El show s'ha aturat. Tornant a engegar…",
-    e1Detail: "En tornar, la quina continua a l'última cançó comptada, en silenci: «Següent» a la consola.",
+    e1Detail: {
+      before: 'En tornar, el show és a «Abans de començar».',
+      ...inRound("En tornar, la quina continua a l'última cançó comptada, en Pausa: acabeu-la a la consola."),
+      interval: 'En tornar, el descans continua on era.',
+      after: 'En tornar, el show és al final de la nit.',
+    } satisfies Record<ShowScene, string>,
     e1b: "El show no s'ha pogut tornar a engegar.",
     e1bDetail: "Ha fallat dos cops. La partida és desada: en engegar, continua a l'última cançó comptada.",
     e1bAction: 'Torna a engegar',
-    e1c: 'Represa: la quina espera «Següent».',
+    e1c: {
+      before: "Represa: abans de començar, amb la música d'entrada.",
+      ...inRound('Represa: la quina és en Pausa. Acabeu la Pausa a la consola per continuar.'),
+      interval: 'Represa: el descans continua.',
+      after: 'Represa: final de la nit.',
+    } satisfies Record<ShowScene, string>,
     e1cDetail: (ms: number) => `El show s'ha tornat a engegar ${ago(ms)}.`,
+    memory: 'El show fa servir molta memòria.',
+    memoryDetail: 'Al proper descans, atureu el show i torneu-lo a engegar: la partida continua on era.',
     e2: "L'enllaç amb el núvol s'ha aturat. Tornant a engegar…",
     e2Detail: 'El show continua. Els mòbils es posen al dia quan torni.',
     e3: 'Sense núvol: el show continua.',
@@ -452,6 +474,7 @@ export const T = {
     deviceLine: (name: string, kind: string) => `${name} · ${kind}`,
     wirelessNo: (name: string, kind: string) => `${name} · ${kind}: no, el retard trenca les arribades al ritme`,
     gone: (name: string) => `${name} · no hi és`,
+    none: 'Cap: sense so (mode proves)',
     level: 'Nivell',
     levelAx: 'Nivell del que sona',
     silence: 'silenci',
@@ -550,6 +573,11 @@ export const T = {
     envLinkBad: 'Aquest fitxer no és un .env.link: li falten QUINA_CLOUD_URL, CF_ACCESS_CLIENT_ID o CF_ACCESS_CLIENT_SECRET.',
     envLinkUnreadable: "No s'ha pogut llegir el fitxer.",
     noMacWiiPair: 'MacWiiPair no és a Aplicacions.',
+    nothingToPrepare: "L'app ja ha fet tots els seus passos.",
+    needsEnvLink: 'Primer cal el fitxer de vinculació (.env.link).',
+    soundFailed: "No s'ha pogut tornar a engegar el so: mireu el registre del show.",
+    outputFailed: "El show no ha pogut canviar de sortida: mireu el registre del show.",
+    screenNotConnected: 'Aquesta pantalla no està connectada.',
     unknown: 'Ordre desconeguda.',
   },
 } as const;

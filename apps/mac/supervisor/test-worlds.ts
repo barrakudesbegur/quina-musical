@@ -30,7 +30,7 @@ export function settings(): Settings {
       { n: 1, name: 'Projector 1', where: 'local', displayId: 2, preset: 'epson-eb-w49', lagMs: 0, distanceM: 12 },
       { n: 2, name: "Pantalla de l'escenari", where: 'online', displayId: null, preset: null, lagMs: 120, distanceM: 18 },
     ],
-    output: { uid: 'BuiltInHeadphoneOutputDevice', name: 'Auriculars externs', transport: 'builtin' },
+    output: { uid: '7001', name: 'Auriculars externs', transport: 'builtin' },
   };
 }
 
@@ -118,8 +118,9 @@ export function ready(): World {
     ],
     setup: setupDone(),
     preparing: null,
+    setupFailure: null,
     life: { kind: 'stopped' },
-    show: { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: null },
+    show: { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: null, health: null },
     link: { child: 'off', status: null },
     cloud: {
       origin: 'https://quina.barrakudesbegur.org',
@@ -127,7 +128,7 @@ export function ready(): World {
       downSinceMs: null,
     },
     remote: null,
-    sound: { devices: DEVICES, level: null },
+    sound: { devices: DEVICES, engine: null, level: null, none: false },
     displays: DISPLAYS,
     screens: [{ n: 1, connected: false, pendingDelay: false }, { n: 2, connected: false, pendingDelay: false }],
     calibration: null,
@@ -147,16 +148,17 @@ export function running(game: ShowGame | null, sinceMs = NOW - 25 * MIN): World 
     life: { kind: 'running', sinceMs },
     show: {
       child: 'up', restarts: 0, resumedAtMs: null, repertoire: '2026',
-      clients: [{ role: 'show', clientId: 'show-1' }, { role: 'tablet', clientId: 'tablet-7f3a' }, { role: 'cloud', clientId: 'laptop-3be2a1' }, { role: 'console', clientId: 'cloud:Tauleta-9' }],
-      game, token: 'K7Q2M9XDHT4PVW3N',
+      clients: [{ role: 'drum', clientId: 'screen-1' }, { role: 'tablet', clientId: 'tablet-7f3a' }, { role: 'cloud', clientId: 'laptop-3be2a1' }, { role: 'console', clientId: 'cloud:Tauleta-9' }],
+      game, token: 'K7Q2M9XDHT4PVW3N', health: { atMs: NOW - 2000, contextState: 'running', memoryOver: false },
     },
     link: { child: 'up', status: { updatedAtMs: NOW - 3000, cloud: 'online', gameId: GAME_ID, journalled: 120, ackSeq: 120, pending: 0, uploader: { kind: 'syncing' } } },
     cloud: { ...w.cloud, answer: { ...w.cloud.answer!, linkOnline: true, current: { gameId: GAME_ID, seq: 120 } } },
     remote: { connected: true, battery: 0.8, sinceMs: NOW - 42 * MIN, drops: 0, lastDropMs: null },
-    sound: { devices: DEVICES, level: 0.62 },
+    // The show process lists the same devices (its own ids), and plays on the chosen one.
+    sound: { devices: DEVICES, engine: { devices: DEVICES.map((d, i) => ({ id: String(7001 + i), label: d.name })), sink: '7001', lost: false }, level: 0.62, none: false },
     screens: [{ n: 1, connected: true, pendingDelay: false }, { n: 2, connected: true, pendingDelay: false }],
     preflight: { checks: preflightChecks('running'), atMs: NOW - 2 * MIN, running: false, scope: 'running' },
-    windows: [{ id: 'screen-1', kind: 'screen', title: 'Projector 1', url: 'http://localhost:5174/show/', displayId: 2, fullScreen: true }],
+    windows: [{ id: 'screen-1', kind: 'screen', title: 'Projector 1', url: 'http://localhost:5174/projector/?screen=1', displayId: 2, fullScreen: true }],
   };
 }
 
@@ -234,10 +236,12 @@ export const WORLDS: Record<string, () => World> = {
   'e05-uploads-stopped': () => err(round(), (w) => { w.link.status!.uploader = { kind: 'stopped', reason: 'CONFLICT at entry 214' }; w.link.status!.pending = 3; }),
   'e06-other-laptop-took-over': () => err(round(), (w) => { w.link.status!.cloud = 'replaced'; }),
   'e07a-sound-device-gone': () => err(round(), (w) => {
-    w.settings.output = { uid: 'AppleUSBAudioEngine:Focusrite:Scarlett 2i2', name: 'Scarlett 2i2', transport: 'usb' };
+    // The Scarlett pulled mid-round: gone from both lists, the show playing on no device until it is back (E7).
+    w.settings.output = { uid: '7002', name: 'Scarlett 2i2', transport: 'usb' };
     w.sound.devices = DEVICES.filter((d) => d.transport !== 'usb');
+    w.sound.engine = { devices: w.sound.engine!.devices.filter((d) => d.label !== 'Scarlett 2i2'), sink: 'none', lost: true };
   }),
-  'e07b-sound-laptop-speakers': () => err(doors(), (w) => { w.settings.output = { uid: 'BuiltInSpeakerDevice', name: 'Altaveus del MacBook Pro', transport: 'builtin' }; }),
+  'e07b-sound-laptop-speakers': () => err(doors(), (w) => { w.settings.output = { uid: '7004', name: 'Altaveus del MacBook Pro', transport: 'builtin' }; }),
   'e08-audio-stalled': () => err(round(), (w) => { w.show.game!.audioStalled = true; }),
   'e09a-remote-lost': () => err(round(), (w) => { w.remote = { connected: false, battery: 0.8, sinceMs: NOW - 3 * MIN, drops: 2, lastDropMs: NOW - 3 * MIN }; }),
   'e09b-remote-battery-low': () => err(round(), (w) => { w.remote!.battery = 0.15; }),

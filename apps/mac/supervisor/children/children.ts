@@ -1,5 +1,6 @@
-// The supervisor's children (plan §1.4): forked with IPC and exit-with-parent.ts preloaded, so they exit when the
-// supervisor goes; their output appended to <home>/logs/<name>.log, the last line kept for the start's failure note.
+// The supervisor's own children (plan §1.4): the cloud link, forked with IPC and exit-with-parent.ts preloaded, so it
+// exits when the supervisor goes, its output appended to <home>/logs/<name>.log, the last line kept for a failure note;
+// and the start's keep-awake. The show process is not one of them: it outlives the supervisor (show.ts, D374).
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

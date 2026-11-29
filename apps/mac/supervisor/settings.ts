@@ -24,7 +24,9 @@ export interface Settings {
   v: 1;
   repertoire: string;
   screens: ScreenSetting[];
-  /** The output device chosen in So, or null: the system's default. The name and kind say what went missing (E7). */
+  /** The output device chosen in So, or null: the system's default. The name is what finds it (CoreAudio and the show
+   * process both list it by name); `uid` is the show process's id for it when last seen (its `--sink`); the name and
+   * kind say what went missing (E7). */
   output: { uid: string; name: string; transport: AppAudioTransport } | null;
   /** «Sense tauleta»: the start also opens this laptop's Console, and the preflight runs --laptop-only. */
   laptopOnly: boolean;
