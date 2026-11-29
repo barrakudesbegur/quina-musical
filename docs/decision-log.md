@@ -2193,7 +2193,7 @@ The user, to quina-musical-f5, on the paths that play Hold music outside Pausa: 
 Built 29 Nov (faea30d6, quina-musical-f5): the previous song comes back from its landing's hook (`replaySong`, 0.3 s fade-in), ducked, looping; repeated Backs step back one song each; Back of the round's first landing puts back the intro or Interval set; the fail music plays only in a failed Check's Hold. The console must be deployed with it (an old console's «Reprèn» sends `hold {on:false}`).
 By: the user (to quina-musical-f5). Source: its report of 29 Nov. Amends: D318, D291. Lives in: requirements/show-and-music.md › The presenters' actions, Hold music.
 
-### D346 · A show page restarted mid-round keeps Hold music until «Següent» · 2026-11-29 · Active
+### D346 · A show page restarted mid-round keeps Hold music until «Següent» · 2026-11-29 · Superseded by D366 (Pausa mode instead)
 The same questions, item 2: "(a)". A show page restarted mid-round or mid-Check plays Hold music until a presenter presses «Següent», as today.
 By: the user (to quina-musical-f5). Source: its report of 29 Nov. Lives in: requirements/show-and-music.md › Hold music.
 
@@ -2282,3 +2282,12 @@ By: the user ("u246 your recomendation"). Source: the user's message of 29 Nov. 
 Answers U247 with (b): after «Acabar la nit», the console's header reads «Quina Musical» with an empty meter as at the doors, no drift chip, and Estat shows no round's histogram; it amends the end frame of the agreed board Consola-Llancament-Tempesta.
 Built 29 Nov (f12853d8): «Quina Musical», the empty meter, no drift chip (nor in the menu's «Final previst»); Estat shows only «La nit s'ha acabat: ja no es compta res.», no histogram and no «Han sonat» list.
 By: the user ("u247 your recommnedation"). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Console.
+
+### D366 · No chiptune: Pause music only in Pausa mode; the break playlist for the break, the start and the end · 2026-11-29 · Active
+The user, to quina-musical-f5, after hearing where the engine starts the synthesized chiptune by itself: "Cheaptune = Pause music. We had the cheaptune before I had the playlist, now it should use pause. And when pause music plays, PAUSE MODE MUST BE ENABLED. Break is only for the break, start and end." Earlier in the same exchange: "the 3 songs you showed are meant for when a check fails, thats it. i think there's an option to pick a pool of songs manually, but that should never get enabled automatically".
+- The chiptune placeholder goes.
+- Wherever it played by itself, real Pausa mode comes on, with the pause playlist and «Tornem de seguida» on the screens: a show page restarted mid-round or mid-Check, the 2 s silence watchdog, the next song failing to load with nothing playing, the rare Back cases, a song too short to loop.
+- The pause playlist never plays outside Pausa mode. The three fail songs play only after a failed Check. A manually picked pool is never enabled automatically.
+- The playlists: Pool 1 and Pool 2 for the rounds; «pause» (Spotify 0XTlZPUpt7xPoPxk4AUU3O) in Pausa; «break» (Spotify 0fvoRGCC8zXqDyj5uLhJVg) for the Break, the doors (start) and the end; Zelda's «Parasail Minigame» (Breath of the Wild) for a round's intro.
+- Proposed by f5, pending the user: remove «Música d'espera» (it would do what Pausa does); Parlem with nothing playing only turns Parlem on, with no music; D228 (picking the pause set in the Descans) conflicts and is asked.
+By: the user (to quina-musical-f5). Source: its report of 29 Nov. Supersedes: D346. Amends: D318, D345, D347, D268 (part C), U97. Lives in: requirements/show-and-music.md › Hold music, Pausa; event.md › The songs.
