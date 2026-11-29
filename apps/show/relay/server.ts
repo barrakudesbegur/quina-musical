@@ -40,6 +40,9 @@ import { defaultRouteInterface, describeAddress, lanAddresses, type LanAddress }
 import { LaptopPlan, PLAN_BASE_HEADER, parsePlanBase, type CurrentPlan } from './plan.ts';
 import { ShowStates } from './show-states.ts';
 import { LatestDrum } from './drum-snapshot.ts';
+import { ScreensHub } from './screens.ts';
+import { clockPong, relayClockMs } from './clock-ping.ts';
+import { forProjector, projectorRewrite } from './projector.ts';
 import { CACHE, LINK, MEDIA, NIGHT_REPERTOIRE, OUT, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
 
 const args = process.argv.slice(2);
@@ -476,6 +479,10 @@ server.on('request', async (req: http.IncomingMessage, res: http.ServerResponse)
     if (!(await serveFile(req, res, target))) notFound(res);
     return;
   }
+  // The projector page (D348): /projector/?screen=N is apps/stage's page (relay/projector.ts).
+  const projector = projectorRewrite(req.url ?? '/');
+  if (projector && 'redirect' in projector) return res.writeHead(302, { location: projector.redirect }).end();
+  if (projector) req.url = projector.serve;
   // The engine's pages live at /show/engine/<page> (the build is rooted at apps/); /show/<page> keeps working.
   if (isEnginePath(url.pathname)) req.url = '/show/engine/' + req.url!.slice('/show/'.length);
   pages(req, res, () => notFound(res));
@@ -526,6 +533,8 @@ const wss = new WebSocketServer({ noServer: true });
 const showStates = new ShowStates<WebSocket>();
 /** The show page's latest `drum` snapshot, for a page that connects later. */
 const latestDrum = new LatestDrum<WebSocket>();
+/** The projector screens' names and delays, and «Identifica» (relay/screens.ts, D349). */
+const screens = new ScreensHub();
 const LOCAL_ROLES: readonly Role[] = ['show', 'cloud'];
 const LISTENERS: readonly Role[] = ['tablet', 'admin', 'drum', 'cloud'];
 const JOURNAL_EVENTS = new Set(['journal.entry', 'journal.entries']);
@@ -562,9 +571,11 @@ wss.on('connection', (socket: WebSocket, req: http.IncomingMessage) => {
       if (self.role === 'unknown') return; // unpaired: it hears nothing
       if (self.role === 'show') showStates.connected(socket);
       const state = showStates.current();
-      if (state && receives(self, 'state')) socket.send(JSON.stringify(state));
+      const stateText = state && receives(self, 'state') ? textFor(self, state, JSON.stringify(state)) : null;
+      if (stateText) socket.send(stateText);
       const drum = latestDrum.current();
       if (drum && receives(self, 'drum')) socket.send(drum);
+      for (const text of screens.hello(self.role)) socket.send(text);
       socket.send(JSON.stringify(planMessage(PLAN.current())));
       socket.send(JSON.stringify(relayModeMessage(TEST_MODE)));
       if (isConsole(self)) for (const [clientId, status] of remoteStatuses) if (clientId !== self.clientId) socket.send(JSON.stringify(status));
@@ -588,6 +599,18 @@ wss.on('connection', (socket: WebSocket, req: http.IncomingMessage) => {
       broadcast(clientList());
       return;
     }
+    // ---- the projector screens (D348, D349): a page's clock ping; the supervisor's screens and «Identifica».
+    if (message.type === 'clock.ping') {
+      const pong = self.role === 'unknown' ? null : clockPong(message, relayClockMs());
+      if (pong) socket.send(pong);
+      return;
+    }
+    const toScreens = screens.route(message, { role: self.role, local });
+    if (toScreens) {
+      if (toScreens.to === 'projectors') for (const [other, info] of clients) if (info.role === 'drum' && other.readyState === other.OPEN) other.send(toScreens.text);
+      return;
+    }
+    // ----
     const isCommand = message.type === 'cmd';
     if (isCommand) {
       if (!relayAcceptsCommand(message.cmd, self.role, TEST_MODE)) return;
@@ -599,10 +622,14 @@ wss.on('connection', (socket: WebSocket, req: http.IncomingMessage) => {
     // else they carry the link's; a client without a clientId sends none.
     if (isCommand) stampCommandFrom(message, self.clientId, { viaCloud: self.role === 'cloud' });
     const text = JSON.stringify(message);
+    let projectorText: string | null | undefined;
     for (const [other, info] of clients) {
       if (other === socket || other.readyState !== other.OPEN) continue;
       if (isCommand ? info.role !== 'show' : !receives(info, message.type)) continue;
-      other.send(text);
+      // A projector page hears only what it draws, the state redacted (relay/projector.ts), worked out once per message.
+      if (info.role === 'drum' && !isCommand) projectorText ??= forProjector(message, text);
+      const out = info.role === 'drum' && !isCommand ? projectorText : text;
+      if (out) other.send(out);
     }
   });
   socket.on('close', () => {
@@ -627,11 +654,19 @@ function showPageLeft(socket: WebSocket): void {
   const left = showStates.left(socket);
   if (left.kind === 'replay') {
     const text = JSON.stringify(left.state);
-    for (const [other, info] of clients) if (receives(info, 'state') && other.readyState === other.OPEN) other.send(text);
+    for (const [other, info] of clients) {
+      const out = receives(info, 'state') ? textFor(info, left.state, text) : null;
+      if (out && other.readyState === other.OPEN) other.send(out);
+    }
   } else if (left.kind === 'ask') {
     const text = JSON.stringify(makeCommand('getState'));
     for (const page of left.pages) if (page.readyState === page.OPEN) page.send(text);
   }
+}
+
+/** What `client` hears of a show message: a projector page (role `drum`) only what it draws (relay/projector.ts). */
+function textFor(client: Client, message: unknown, text: string): string | null {
+  return client.role === 'drum' ? forProjector(message, text) : text;
 }
 
 /** Paired consoles: the presenters' tablets and Admin (never the drum, the show page or the cloud link). */

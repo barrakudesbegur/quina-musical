@@ -922,6 +922,19 @@ export interface DrumSnapshot {
   atMs: number;
 }
 
+/**
+ * A calibration click (D349, D355): the engine plays a click for one projector screen and says when it is heard
+ * (`atMs`, sound-out epoch ms); that screen's page (`screenId`, its client id `screen-N`) flashes at `atMs` + its delay,
+ * so whoever calibrates sees the flash against the click. The engine sends it (only at the doors or in a Break); never
+ * forwarded to the cloud yet (the online screens, the plan's M6).
+ */
+export interface CalibrateTick {
+  v: ProtocolVersion;
+  type: 'calibrate.tick';
+  screenId: string;
+  atMs: number;
+}
+
 /** Everything the show engine emits. */
 export type ShowEvent =
   | ShowState
@@ -946,7 +959,8 @@ export type ShowEvent =
   | CheckReviewing
   | ClaimDecided
   | CelebrationStarted
-  | DrumSnapshot;
+  | DrumSnapshot
+  | CalibrateTick;
 export type ShowEventType = ShowEvent['type'];
 /** One event by type, for example `EventOf<'transition.landed'>`. */
 export type EventOf<T extends ShowEventType> = Extract<ShowEvent, { type: T }>;
@@ -975,6 +989,7 @@ export const EVENT_TYPES = Object.freeze([
   'claim.decided',
   'celebration.started',
   'drum',
+  'calibrate.tick',
 ] as const satisfies readonly ShowEventType[]);
 
 // ---- relay messages -------------------------------------------------------------------------------------
@@ -1106,6 +1121,107 @@ export function readCloudConsoles(message: unknown): string[] | null {
 /** The relay's client list with the cloud's consoles folded in, each as role `console` with its `cloud:` id. */
 export function withCloudConsoles(clients: RelayClients['clients'], cloudIds: readonly string[]): RelayClients['clients'] {
   return [...clients, ...cloudIds.map((clientId) => ({ role: 'console' as const, clientId }))];
+}
+
+// ---- the projector screens (D348, D349, D355) ------------------------------------------------------------
+/** The client id of projector screen `n` (its address is `/projector/?screen=N`). */
+export const screenClientId = (n: number): string => `screen-${n}`;
+
+/** Is this a projector screen's client id (`screen-N`, N a whole number from 1)? */
+export const isScreenClientId = (value: unknown): value is string => typeof value === 'string' && /^screen-[1-9]\d{0,3}$/.test(value);
+
+/** One projector screen as the Mac app has it: its client id, its name and the delay its page applies (D349, D372). */
+export interface ScreenDelay {
+  id: string;
+  name: string;
+  /** Positive: the picture drawn later than the sound leaves the speakers (the page draws at now − delayMs). */
+  delayMs: number;
+}
+
+/** The most screens a `relay.screens` may carry; a longer list is ignored. */
+export const RELAY_SCREENS_MAX = 16;
+/** The largest delay either way a screen may take, in ms (anything past it is a typing error). */
+export const SCREEN_DELAY_MAX_MS = 2000;
+
+/**
+ * Every projector screen's name and delay (D349): from the Mac app's supervisor (its own socket on this laptop) to the
+ * relay, which keeps the latest and sends it to every projector page, on its hello and whenever it changes. Each page
+ * applies its own delay from its next motion start, never mid-Spin. Public: a delay tells nothing.
+ */
+export interface RelayScreens {
+  v: ProtocolVersion;
+  type: 'relay.screens';
+  screens: ScreenDelay[];
+}
+
+/**
+ * «Identifica» (D349, D355): projector screen `screenId` shows its name large until `untilMs` (the show clock, epoch ms).
+ * From the supervisor through the relay, to the projector pages only (each shows it only for its own id).
+ */
+export interface RelayIdentify {
+  v: ProtocolVersion;
+  type: 'relay.identify';
+  screenId: string;
+  untilMs: number;
+}
+
+/**
+ * The page's clock against the relay's (D277, plan §1.3): a page sends `clock.ping` with its own clock (`sentMs`), the relay
+ * answers that socket alone with `clock.pong`, adding its own clock (`relayMs`, epoch ms, the show clock on this laptop).
+ * The page keeps the round trip with the least delay of the last few (packages/rules/time.ts RoundTripClock).
+ */
+export interface ClockPing {
+  v: ProtocolVersion;
+  type: 'clock.ping';
+  id: number;
+  sentMs: number;
+}
+
+export interface ClockPong {
+  v: ProtocolVersion;
+  type: 'clock.pong';
+  id: number;
+  sentMs: number;
+  relayMs: number;
+}
+
+const isRec = (m: unknown): m is Record<string, unknown> => !!m && typeof m === 'object';
+const isTimeMs = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+
+/** A `relay.screens` message's screens (untrusted), or null when anything is off. Each id once. */
+export function readRelayScreens(message: unknown): ScreenDelay[] | null {
+  if (!isRec(message) || message.v !== PROTOCOL_VERSION || message.type !== 'relay.screens') return null;
+  const list = message.screens;
+  if (!Array.isArray(list) || list.length > RELAY_SCREENS_MAX) return null;
+  const screens: ScreenDelay[] = [];
+  for (const s of list) {
+    if (!isRec(s) || !isScreenClientId(s.id) || typeof s.name !== 'string' || s.name.length > 80) return null;
+    if (!isTimeMs(s.delayMs) || Math.abs(s.delayMs) > SCREEN_DELAY_MAX_MS) return null;
+    if (screens.some((x) => x.id === s.id)) return null;
+    screens.push({ id: s.id, name: s.name, delayMs: s.delayMs });
+  }
+  return screens;
+}
+
+/** A `relay.identify` message (untrusted), or null. */
+export function readRelayIdentify(message: unknown): RelayIdentify | null {
+  if (!isRec(message) || message.v !== PROTOCOL_VERSION || message.type !== 'relay.identify') return null;
+  if (!isScreenClientId(message.screenId) || !isTimeMs(message.untilMs)) return null;
+  return { v: PROTOCOL_VERSION, type: 'relay.identify', screenId: message.screenId, untilMs: message.untilMs };
+}
+
+/** A `clock.ping` (untrusted), or null. */
+export function readClockPing(message: unknown): ClockPing | null {
+  if (!isRec(message) || message.v !== PROTOCOL_VERSION || message.type !== 'clock.ping') return null;
+  if (!Number.isSafeInteger(message.id) || !isTimeMs(message.sentMs)) return null;
+  return { v: PROTOCOL_VERSION, type: 'clock.ping', id: message.id as number, sentMs: message.sentMs };
+}
+
+/** A `clock.pong` (untrusted), or null. */
+export function readClockPong(message: unknown): ClockPong | null {
+  if (!isRec(message) || message.v !== PROTOCOL_VERSION || message.type !== 'clock.pong') return null;
+  if (!Number.isSafeInteger(message.id) || !isTimeMs(message.sentMs) || !isTimeMs(message.relayMs)) return null;
+  return { v: PROTOCOL_VERSION, type: 'clock.pong', id: message.id as number, sentMs: message.sentMs, relayMs: message.relayMs };
 }
 
 /** What a remote receives: the engine's events plus the relay's client list, the Game plan and its test mode. */
