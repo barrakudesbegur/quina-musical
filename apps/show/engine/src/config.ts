@@ -1074,6 +1074,15 @@ export const PAUSA = Object.freeze({
   musicFadeOutSec: 1.5,
 });
 
+/** «Calibra» (D349, D355): the PA clicks every `everySec` and the screen being calibrated flashes when each click
+ * should be heard (`calibrate.tick`, sent `leadSec` ahead so the page has it in time). Only at the doors and in a Break. */
+export const CALIBRATION = Object.freeze({
+  everySec: 1.5,
+  leadSec: 0.4,
+  /** The click: the metronome's accented click (audio/synth/clicks.ts) at this level, into the master (the limiter's). */
+  level: 2,
+});
+
 /** The audio clock's watchdog (D284, audio/stall.ts): Chrome once kept the context "running" while its clock stood
  * still, which stops the show silently; the consoles and the preflight show it, never the projector. */
 export const AUDIO_WATCHDOG = Object.freeze({

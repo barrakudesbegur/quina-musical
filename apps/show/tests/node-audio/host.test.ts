@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { FileStore, fileNameOf } from '../../engine/src/hosts/node/file-store.ts';
 import { mediaFetch } from '../../engine/src/hosts/node/media-fetch.ts';
-import { Output, createShowContext, type OutputDevice } from '../../engine/src/hosts/node/audio.ts';
+import { Output, createShowContext, startSink, type OutputDevice } from '../../engine/src/hosts/node/audio.ts';
 import { LocalJournal } from '../../engine/src/journal-store.ts';
 import { mediaRoutes } from '../../relay/media-routes.ts';
 import { loadRepertoire } from '../../relay/repertoire.ts';
@@ -84,6 +84,31 @@ test('a device that goes moves the show to no device, the clock running; back on
     assert.deepEqual(sinks, ['fake-speaker', 'none', 'fake-speaker']);
     assert.equal(output.status().lost, false);
     await assert.rejects(output.set({ kind: 'device', id: 'nowhere' }), /NotFoundError/);
+  } finally {
+    output.stop();
+    await ctx.close();
+  }
+});
+
+test('a chosen device not plugged in at the start: the show starts on no device and moves onto it once listed; «Torna a engegar el so» reopens it (E7, E8)', async () => {
+  const speaker: OutputDevice = { id: 'fake-later', label: 'Fake' };
+  assert.deepEqual(startSink({ kind: 'device', id: speaker.id }, []), { kind: 'none' });
+  assert.deepEqual(startSink({ kind: 'device', id: speaker.id }, [speaker]), { kind: 'device', id: speaker.id });
+  assert.deepEqual(startSink({ kind: 'default' }, []), { kind: 'default' });
+  const ctx = createShowContext({ kind: 'none' });
+  let listed: OutputDevice[] = [];
+  const sinks: string[] = [];
+  Object.defineProperty(ctx, 'setSinkId', { value: async (id: string | { type: 'none' }) => void sinks.push(typeof id === 'object' ? 'none' : id) });
+  Object.defineProperty(ctx, 'sinkId', { get: () => (sinks.at(-1) === 'none' || !sinks.length ? { type: 'none' } : sinks.at(-1)) });
+  const output = new Output(ctx, { kind: 'device', id: speaker.id }, { pollMs: 50, list: async () => listed, log: () => {}, playing: { kind: 'none' } });
+  try {
+    assert.equal(output.status().lost, true, 'wanted, not listed yet');
+    listed = [speaker];
+    await new Promise((r) => setTimeout(r, 200));
+    assert.deepEqual(sinks, ['fake-later']);
+    assert.equal(output.status().lost, false);
+    await output.restart();
+    assert.deepEqual(sinks, ['fake-later', 'none', 'fake-later'], 'closed and opened again on the same device');
   } finally {
     output.stop();
     await ctx.close();

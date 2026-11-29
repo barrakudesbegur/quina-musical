@@ -29,6 +29,7 @@ import { apply } from './effects.ts';
 import { drumEffect, drumSnapshot } from './drum.ts';
 import { songAudibleEnd } from './music.ts';
 import { audioWatchdog, silenceWatchdog } from './watchdogs.ts';
+import { calibrationAllowed, startCalibration, type Calibration } from './calibrate.ts';
 import { allSets, cardsFor, createCore, type EngineCore } from './core.ts';
 import type { EngineHost, EngineOptions } from './host.ts';
 
@@ -49,6 +50,11 @@ export interface Engine {
   onEffect(listener: (effect: Effect) => void): void;
   /** Hear every drum change (its cards, motion or selection). */
   onDrum(listener: () => void): void;
+  /**
+   * «Calibra» (D349): the PA clicks every 1.5 s for projector screen `screenId` (`calibrate.tick`), or, with null, the
+   * clicks stop. Only at the doors and in a Break: anywhere else it answers why not and nothing plays.
+   */
+  calibrate(screenId: string | null): { ok: true } | { ok: false; reason: string };
 }
 
 const isArray = (x: unknown): x is readonly unknown[] => Array.isArray(x);
@@ -281,10 +287,21 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     return { resumed: round && resumedFrom ? { from: resumedFrom, round } : null };
   }
 
+  let calibration: Calibration | null = null;
+  const calibrate = (screenId: string | null): { ok: true } | { ok: false; reason: string } => {
+    calibration?.stop();
+    calibration = null;
+    if (screenId == null) return { ok: true };
+    if (!core.show || !calibrationAllowed(core)) return { ok: false, reason: 'only at the doors or in a Break' };
+    calibration = startCalibration(core, screenId);
+    return { ok: true };
+  };
+
   return {
     core,
     start,
     send,
+    calibrate,
     onEffect: (listener) => void effectListeners.add(listener),
     onDrum: (listener) => void drumListeners.add(listener),
   };

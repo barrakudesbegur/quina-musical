@@ -59,6 +59,14 @@ export function createShowContext(sink: SinkChoice): NodeAudioContext {
   return new webaudio.AudioContext({ sampleRate: 48000, latencyHint: 'interactive', sinkId: sinkIdOf(sink) } as AudioContextOptions) as unknown as NodeAudioContext;
 }
 
+/**
+ * What to create the context on for `wanted`: a device that isn't listed (unplugged before the start) can't be opened
+ * (NotFoundError), so the show starts on 'none' and its Output moves onto the device once it is listed (E7).
+ */
+export function startSink(wanted: SinkChoice, listed: readonly OutputDevice[]): SinkChoice {
+  return wanted.kind === 'device' && !listed.some((d) => d.id === wanted.id) ? { kind: 'none' } : wanted;
+}
+
 /** The output devices listed now. */
 export async function outputDevices(): Promise<OutputDevice[]> {
   const all = await webaudio.mediaDevices.enumerateDevices();
@@ -86,6 +94,9 @@ export interface OutputOptions {
   /** The device list (tests give their own). */
   list?: () => Promise<OutputDevice[]>;
   log?: (line: string) => void;
+  /** What the context was created on, when not the wanted output: 'none' while a wanted device isn't listed yet
+   * (`startSink`), so the show starts and moves onto it once it is. */
+  playing?: SinkChoice;
 }
 
 /**
@@ -112,10 +123,10 @@ export class Output {
   /** What plays changed (a device lost or back, setOutput): the clock re-estimates, the drum is sent again. */
   onChange: ((status: OutputStatus) => void) | null = null;
 
-  constructor(ctx: NodeAudioContext, wanted: SinkChoice, { pollMs = 2000, list = outputDevices, log = (line) => console.log(line) }: OutputOptions = {}) {
+  constructor(ctx: NodeAudioContext, wanted: SinkChoice, { pollMs = 2000, list = outputDevices, log = (line) => console.log(line), playing = wanted }: OutputOptions = {}) {
     this.ctx = ctx;
     this.wanted = wanted;
-    this.playing = wanted;
+    this.playing = playing;
     this.list = list;
     this.log = log;
     this.timers.push(setInterval(() => void this.poll(), pollMs));
@@ -154,6 +165,18 @@ export class Output {
     }
     this.wanted = choice;
     await this.playOn(choice);
+  }
+
+  /**
+   * «Torna a engegar el so» (E8): the output closed and opened again on what is wanted (through 'none', where the clock
+   * runs on its own), for a device that stopped pulling audio. A wanted device that isn't listed stays on 'none'.
+   */
+  async restart(): Promise<void> {
+    this.stalledAt = null;
+    await this.playOn({ kind: 'none' });
+    const wanted = this.wanted;
+    if (wanted.kind === 'device' && !this.devices.some((d) => d.id === wanted.id)) return;
+    await this.playOn(wanted);
   }
 
   stop(): void {
