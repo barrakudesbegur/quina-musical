@@ -16,6 +16,7 @@
     "test:ui": "tsc -p tsconfig.ui.json && svelte-check --tsconfig ./tsconfig.ui.json --threshold error && node --test \"tests/ui/**/*.test.ts\""
   },
   "dependencies": {
+    "@echogarden/rubberband-wasm": "0.2.0",
     "@quina/protocol": "*",
     "qrcode": "1.5.4",
     "ws": "^8.18.0"
