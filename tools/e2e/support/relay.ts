@@ -3,7 +3,8 @@
 // (the relay's own default is the night's): the e2e plays its prepared songs and its printed cards.
 // QUINA_E2E_ENGINE=node runs the show process instead (apps/show/night/main.ts, D348): the relay with the engine in it,
 // started as the Chrome show page would be (fresh, auto-advance off, muted, the shortest Pace, the spec's Queue), on
-// no output device, with a scratch home for its files. The spec then opens no show page; the projector is /stage/.
+// no output device, with a scratch home for its files. The spec then opens no show page; the projector is
+// /projector/?screen=1.
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';

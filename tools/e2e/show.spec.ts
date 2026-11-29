@@ -14,8 +14,8 @@
 // presenter-paced one (D107–D124): each press reveals a song, then the cue.
 // It needs the default repertoire prepared on this machine; without it the test is skipped.
 // With QUINA_E2E_ENGINE=node the show process plays it (support/relay.ts): no show page opens, the projector's checks
-// look at the standalone stage (/stage/), and the two that need the show page itself are left out until the display
-// page has its drum (M5): «Start show» never showing, and the drum's landed card.
+// look at the projector page (/projector/?screen=1, M5), and the one about the show page itself («Start show» never
+// showing) is left out.
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -135,8 +135,8 @@ test('one whole show, every screen following', async ({ browser }) => {
   // Silent (mute), fresh (no local journal), no auto-advance, the shortest Pace (Spins of about 4 s). Launched with the
   // night's flag (--autoplay-policy=no-user-gesture-required, playwright.config.ts) the page unlocks its audio by itself
   // and «Start show» never shows (whats-left 1.1, D299, D313): no click here. The doors play the break playlist (D366).
-  // The node engine started with the relay, as this page would (support/relay.ts); the projector is the stage alone.
-  await show.goto(relay.engine === 'chrome' ? `${relay.url}/show/show.html?fresh=1&auto=0&mute=1&pace=8&queue=${QUEUE.join(',')}` : `${relay.url}/stage/`);
+  // The node engine started with the relay, as this page would (support/relay.ts); the projector is its own page.
+  await show.goto(relay.engine === 'chrome' ? `${relay.url}/show/show.html?fresh=1&auto=0&mute=1&pace=8&queue=${QUEUE.join(',')}` : `${relay.url}/projector/?screen=1`);
   const doors = await remote.until('the show unlocked by itself', (s) => s.status !== 'locked');
   expect(doors.scene, 'the unlock starts nothing: the doors').toBe('before');
   expect(doors.current, 'no song at the doors').toBe(null);
@@ -172,7 +172,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   const playing = state.current?.songId;
   await soft(consolePage.getByTestId('now-playing')).toHaveAttribute('data-song-id', String(playing));
   await soft(player.getByTestId('now')).toHaveAttribute('data-song-id', String(playing));
-  if (relay.engine === 'chrome') await soft(show.getByTestId('drum')).toHaveAttribute('data-landed-id', String(playing));
+  await soft(show.getByTestId('drum')).toHaveAttribute('data-landed-id', String(playing));
   await soft(phonePage.getByTestId('now')).toHaveAttribute('data-song-id', String(playing));
   await soft.poll(() => phone.view?.state.rounds.find((r) => r.number === 1)?.landings.length, { message: 'the phone counted three landings' }).toBe(3);
   // The phone's drum matches the projector's (D237): the round's public drumSeed, and each Spin's spinSeed.
