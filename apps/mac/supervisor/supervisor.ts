@@ -142,6 +142,8 @@ export class Supervisor {
   private pendingDelays = new Set<number>();
 
   private envHeaders: Record<string, string> = {};
+  /** shutdown() began: no show is (re)started from here on. */
+  private closed = false;
   /** When the running link started (its status file must be newer). */
   private linkSinceMs = 0;
 
@@ -221,6 +223,7 @@ export class Supervisor {
    * supervisor reattaches to it.
    */
   async shutdown(reason: 'quit' | 'idle' | 'replaced'): Promise<void> {
+    this.closed = true;
     this.server?.broadcast({ type: 'bye', reason });
     // A setup step runs in its own process group: it goes with the supervisor (it resumes from its button).
     this.setupRun?.run.stop();
@@ -1170,7 +1173,7 @@ export class Supervisor {
 
   /** E1: the show died while running → restart it from its journal; after two failed restarts, «Torna a engegar». */
   private onShowExit(show: ShowProcess): void {
-    if (this.show !== show) return;
+    if (this.closed || this.show !== show) return;
     this.show = null;
     this.relay?.stop();
     this.relay = null;
@@ -1190,7 +1193,8 @@ export class Supervisor {
   }
 
   private async restartShowChild(): Promise<void> {
-    if (this.world.life.kind !== 'running') return;
+    // A supervisor shutting down starts nothing: the next one reattaches, or restarts the show itself.
+    if (this.closed || this.world.life.kind !== 'running') return;
     this.world.show = { ...this.world.show, child: 'restarting', restarts: this.world.show.restarts + 1 };
     this.changed();
     const old = this.show;
