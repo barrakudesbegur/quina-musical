@@ -234,6 +234,7 @@ export class Supervisor {
     await Promise.all([this.link?.stop(), this.awake?.stop()]);
     await this.wii.stop();
     for (const t of this.timers) clearInterval(t);
+    if (this.stableTimer) clearTimeout(this.stableTimer);
     if (this.viewTimer) clearTimeout(this.viewTimer);
     if (this.idleTimer) clearTimeout(this.idleTimer);
     await this.server?.close();

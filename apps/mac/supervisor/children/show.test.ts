@@ -87,9 +87,15 @@ test('«En marxa fa …» after a crashed show and then a respawned supervisor: 
     // The show crashes (E1): the supervisor starts it again, and the new process continues the same show.
     const crashed = runningShowPid(s.home)!;
     process.kill(crashed, 'SIGKILL');
-    const adopted = () => (a as unknown as { show: ShowProcess | null }).show?.ready?.pid ?? null;
-    for (let t = 0; t < 100 && !(adopted() && adopted() !== crashed); t += 1) await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.ok(adopted() && adopted() !== crashed, 'restarted, and the supervisor has the new process');
+    // Restarted and running: the supervisor holds the new process, which holds the pid file. (Here the crashed show is
+    // this test's own child, a zombie for a moment, so the first restart can find its pid file still held and retry.)
+    const sa = a as unknown as { show: ShowProcess | null; world: { show: { child: string } } };
+    const restarted = () => {
+      const pid = sa.show?.ready?.pid ?? null;
+      return pid !== null && pid !== crashed && sa.world.show.child === 'up' && runningShowPid(s.home) === pid;
+    };
+    for (let t = 0; t < 150 && !restarted(); t += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.ok(restarted(), 'restarted, and the supervisor has the new process');
     assert.equal(since(a), startedAtMs);
     // That supervisor goes too (killed); the next one reads the show's start from the restarted process.
     await supervisors.shift()!.shutdown('replaced');
