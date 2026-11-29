@@ -1,20 +1,24 @@
 // `npm run mac` (D362, plan §1.7): builds the Mac app from this checkout and installs it.
-//   node apps/mac/tools/build.ts [--variant app|verify] [--dest <dir>]
+//   node apps/mac/tools/build.ts [--variant app|verify] [--dest <dir>] [--identity <name>] [--release]
 // Node's own modules only at the top: it runs before `npm ci` on a fresh clone. Steps: refuse Xcode-only SwiftUI
 // (bundle.ts); `swift build -c release` (arm64); the official Node tarball pinned in node-version.json, downloaded once
 // into ~/Library/Caches/Quina/ and checked against its SHA-256 (Homebrew's node can't be copied into a bundle); `npm ci`
 // with that Node's npm when the checkout's packages are missing or out of date with package-lock.json (bundle.ts
 // packagesInstall: the slice copies them); its node as Contents/MacOS/node (no npm); the pages built (`npm run build`)
 // and the app's own copy of the checkout in Contents/Resources/app (slice.ts: the code, the pages, the manifests, a
-// production node_modules), so the app needs nothing from this checkout once built (D381); Info.plist; ad-hoc signing;
+// production node_modules), so the app needs nothing from this checkout once built (D381); Info.plist; signed inside-out
+// with the hardened runtime (sign.ts: ad hoc unless --identity names a certificate) and checked with codesign --verify;
 // installed as <dest>/Quina Musical.app (default ~/Applications). The person's app opens at the end; the verify variant
-// (its own bundle id and home) is left for the agent to launch with --home and --port.
+// (its own bundle id and home) is left for the agent to launch with --home and --port. --release is the release
+// workflow's (D379, .github/workflows/mac-release.yml): an identity named, a clean checkout (QuinaCommit is exactly the
+// sha), the person's variant, and nothing opened; the workflow then runs smoke.ts, notarizes and builds the dmg.
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { APP_NAME, EXECUTABLE, MIN_MACOS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+import { NODE_ENTITLEMENTS, entitlementsPlist, machOFiles, signSteps } from './sign.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 const REPO = path.resolve(MAC, '../..');
@@ -28,6 +32,9 @@ async function main(): Promise<void> {
   const o = parseArgs(process.argv.slice(2), os.homedir());
   const problem = destProblem(o.dest);
   if (problem) throw new Error(problem);
+  // The app carries the whole slice: a changed tracked file anywhere marks the build, and a release refuses it.
+  const dirty = run('git', ['status', '--porcelain', '--untracked-files=no'], REPO) ? '+' : '';
+  if (o.release && dirty) throw new Error('--release: the checkout has changed tracked files (git status); a release is built from a commit as it is');
 
   const forbidden = xcodeOnlySwift(path.join(MAC, 'Sources'));
   if (forbidden.length) throw new Error(`Xcode-only SwiftUI (no @State, @Entry or #Preview: the app must build with the Command Line Tools):\n  ${forbidden.join('\n  ')}`);
@@ -61,17 +68,29 @@ async function main(): Promise<void> {
 
   const pkg = JSON.parse(fs.readFileSync(path.join(MAC, 'package.json'), 'utf8')) as { version: string };
   const sha = run('git', ['rev-parse', '--short=8', 'HEAD'], REPO);
-  // The app carries the whole slice: a changed tracked file anywhere marks the build.
-  const dirty = run('git', ['status', '--porcelain', '--untracked-files=no'], REPO) ? '+' : '';
-  fs.writeFileSync(path.join(contents, 'Info.plist'), infoPlist({ variant: o.variant, version: pkg.version, build: `${sha}${dirty}` }));
+  fs.writeFileSync(path.join(contents, 'Info.plist'), infoPlist({ variant: o.variant, version: pkg.version, commit: `${sha}${dirty}` }));
 
-  say('signing (ad hoc)');
-  execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', staging], { stdio: 'inherit' });
+  sign(staging, o.variant.bundleId, o.identity);
 
   fs.rmSync(app, { recursive: true, force: true });
   fs.renameSync(staging, app);
-  say(`${o.variant.name === 'verify' ? 'verify build' : 'installed'}: ${app} (${o.variant.bundleId}, ${sha}${dirty}, Node ${path.basename(nodeDir)}, ${mb(du(app))} MB)`);
-  if (o.variant.name === 'app') execFileSync('open', [app]);
+  say(`${o.variant.name === 'verify' ? 'verify build' : o.release ? 'release build' : 'installed'}: ${app} (${o.variant.bundleId} ${pkg.version}, ${sha}${dirty}, Node ${path.basename(nodeDir)}, ${mb(du(app))} MB)`);
+  if (o.variant.name === 'app' && !o.release) execFileSync('open', [app]);
+}
+
+/** Inside-out with the hardened runtime (sign.ts), then codesign's strict check of the whole bundle. */
+function sign(app: string, bundleId: string, identity: string): void {
+  const natives = machOFiles(path.join(app, 'Contents', 'Resources', 'app'));
+  say(`signing (${identity === '-' ? 'ad hoc' : identity}, hardened runtime): ${natives.length} natives, node, the app`);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-sign-'));
+  try {
+    const nodeEntitlements = path.join(scratch, 'node.entitlements');
+    fs.writeFileSync(nodeEntitlements, entitlementsPlist(NODE_ENTITLEMENTS));
+    for (const step of signSteps({ app, bundleId, identity, natives, nodeEntitlements })) execFileSync('codesign', step.args, { stdio: 'inherit' });
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+  execFileSync('codesign', ['--verify', '--deep', '--strict', '--verbose=1', app], { stdio: 'inherit' });
 }
 
 /**

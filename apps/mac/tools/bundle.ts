@@ -25,12 +25,19 @@ export interface BuildOptions {
   variant: Variant;
   /** The folder the app goes in. */
   dest: string;
+  /** codesign's identity: a Developer ID Application certificate's name or SHA-1, or `-` (ad hoc, the default). */
+  identity: string;
+  /** The release workflow's build (D379): the person's variant, an identity named, a clean checkout, not opened. */
+  release: boolean;
 }
 
-/** `[--variant app|verify] [--dest <dir>]`; the default is the person's app in ~/Applications. */
+/** `[--variant app|verify] [--dest <dir>] [--identity <name>] [--release]`; the default is the person's app in
+ * ~/Applications, signed ad hoc. */
 export function parseArgs(args: string[], homedir: string): BuildOptions {
   let variant = VARIANTS.app;
   let dest = path.join(homedir, 'Applications');
+  let identity: string | null = null;
+  let release = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? '';
     const value = args[i + 1];
@@ -40,11 +47,18 @@ export function parseArgs(args: string[], homedir: string): BuildOptions {
     } else if (a === '--dest' && value) {
       dest = path.resolve(value);
       i++;
+    } else if (a === '--identity' && value) {
+      identity = value;
+      i++;
+    } else if (a === '--release') {
+      release = true;
     } else {
-      throw new Error(`unknown argument ${a}${value && a.startsWith('--') ? ` ${value}` : ''} (use --variant app|verify, --dest <dir>)`);
+      throw new Error(`unknown argument ${a}${value && a.startsWith('--') ? ` ${value}` : ''} (use --variant app|verify, --dest <dir>, --identity <name>, --release)`);
     }
   }
-  return { variant, dest };
+  if (release && identity === null) throw new Error('--release needs --identity (the Developer ID Application certificate, or - for ad hoc)');
+  if (release && variant !== VARIANTS.app) throw new Error('--release builds the person’s app only (not --variant verify)');
+  return { variant, dest, identity: identity ?? '-', release };
 }
 
 /** Never under /private/tmp or /tmp: macOS refuses notifications to an app there (mac-app-form.md). */
@@ -88,8 +102,10 @@ function plistValue(v: PlistValue, indent: string): string {
   ].join('\n');
 }
 
-/** The app's Info.plist (plan §1.6): local networking allowed, the Local Network prompt's reason, Catalan. */
-export function infoPlist(o: { variant: Variant; version: string; build: string }): string {
+/** The app's Info.plist (plan §1.6): local networking allowed, the Local Network prompt's reason, Catalan. Both
+ * versions are apps/mac's package.json version (Sparkle compares CFBundleVersion, R5); QuinaCommit is the checkout's
+ * short sha, with `+` when a tracked file was changed (never in a release). */
+export function infoPlist(o: { variant: Variant; version: string; commit: string }): string {
   const dict: Record<string, PlistValue> = {
     CFBundleIdentifier: o.variant.bundleId,
     CFBundleName: APP_NAME,
@@ -97,7 +113,7 @@ export function infoPlist(o: { variant: Variant; version: string; build: string 
     CFBundleExecutable: EXECUTABLE,
     CFBundlePackageType: 'APPL',
     CFBundleShortVersionString: o.version,
-    CFBundleVersion: o.build,
+    CFBundleVersion: o.version,
     CFBundleDevelopmentRegion: 'ca',
     CFBundleLocalizations: ['ca'],
     LSMinimumSystemVersion: MIN_MACOS,
@@ -112,6 +128,7 @@ export function infoPlist(o: { variant: Variant; version: string; build: string 
     QuinaHome: o.variant.home,
     /** The app registers its login item only when this says "app" (LoginItem.swift, D374). */
     QuinaVariant: o.variant.name,
+    QuinaCommit: o.commit,
   };
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

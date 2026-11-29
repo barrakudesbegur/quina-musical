@@ -410,8 +410,8 @@ final class Controller {
   private func appVersion() -> String {
     let info = Bundle.main.infoDictionary
     let short = info?["CFBundleShortVersionString"] as? String ?? "dev"
-    let build = info?["CFBundleVersion"] as? String ?? "?"
-    return "\(short) (\(build))"
+    let commit = info?["QuinaCommit"] as? String ?? "?"
+    return "\(short) (\(commit))"
   }
 }
 

@@ -8,13 +8,22 @@ import { VARIANTS, destProblem, infoPlist, packagesInstall, parseArgs, readNodeP
 const MAC = path.resolve(import.meta.dirname, '..');
 
 test('the person’s app goes to ~/Applications; verify runs name their own folder and variant', () => {
-  assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.app, dest: '/Users/x/Applications' });
+  assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.app, dest: '/Users/x/Applications', identity: '-', release: false });
   const v = parseArgs(['--variant', 'verify', '--dest', '/Users/x/Library/Caches/Quina-verify/app'], '/Users/x');
   assert.equal(v.variant.bundleId, 'org.barrakudesbegur.quina-musical.verify');
   assert.equal(v.variant.home, 'Quina-verify');
   assert.equal(v.dest, '/Users/x/Library/Caches/Quina-verify/app');
   assert.throws(() => parseArgs(['--variant', 'beta'], '/Users/x'), /unknown argument/);
   assert.throws(() => parseArgs(['--open'], '/Users/x'), /unknown argument/);
+});
+
+test('--release (the release workflow, D379): an identity named, the person’s variant only', () => {
+  const r = parseArgs(['--release', '--identity', 'Developer ID Application: Example (TEAM123456)', '--dest', '/Users/runner/work/_temp/app'], '/Users/x');
+  assert.deepEqual(r, { variant: VARIANTS.app, dest: '/Users/runner/work/_temp/app', identity: 'Developer ID Application: Example (TEAM123456)', release: true });
+  assert.equal(parseArgs(['--release', '--identity', '-'], '/Users/x').identity, '-', 'ad hoc, for trying the release build locally');
+  assert.throws(() => parseArgs(['--release'], '/Users/x'), /--release needs --identity/);
+  assert.throws(() => parseArgs(['--release', '--identity', '-', '--variant', 'verify'], '/Users/x'), /person’s app only/);
+  assert.equal(parseArgs(['--identity', 'ABCDEF0123'], '/Users/x').release, false, 'a developer may sign with their own certificate');
 });
 
 test('never under /tmp (macOS refuses notifications there)', () => {
@@ -25,7 +34,7 @@ test('never under /tmp (macOS refuses notifications there)', () => {
 });
 
 test('Info.plist: local networking, the Local Network reason, Catalan, the variant’s id and home', () => {
-  const plist = infoPlist({ variant: VARIANTS.verify, version: '0.1.0', build: 'abc12345' });
+  const plist = infoPlist({ variant: VARIANTS.verify, version: '0.1.0', commit: 'abc12345+' });
   assert.match(plist, /<key>NSAppTransportSecurity<\/key>\n\t<dict>\n\t\t<key>NSAllowsLocalNetworking<\/key>\n\t\t<true\/>/);
   assert.match(plist, /<key>NSLocalNetworkUsageDescription<\/key>\n\t<string>[^<]+<\/string>/);
   assert.match(plist, /<key>CFBundleDevelopmentRegion<\/key>\n\t<string>ca<\/string>/);
@@ -33,9 +42,20 @@ test('Info.plist: local networking, the Local Network reason, Catalan, the varia
   assert.match(plist, /<key>QuinaHome<\/key>\n\t<string>Quina-verify<\/string>/);
   // The login item is the person's build's only (D374, LoginItem.swift): the verify build says so.
   assert.match(plist, /<key>QuinaVariant<\/key>\n\t<string>verify<\/string>/);
-  assert.match(infoPlist({ variant: VARIANTS.app, version: '0.1.0', build: 'x' }), /<key>QuinaVariant<\/key>\n\t<string>app<\/string>/);
+  assert.match(infoPlist({ variant: VARIANTS.app, version: '0.1.0', commit: 'x' }), /<key>QuinaVariant<\/key>\n\t<string>app<\/string>/);
   assert.match(plist, /<key>CFBundleExecutable<\/key>\n\t<string>QuinaMusical<\/string>/);
-  assert.match(plist, /<key>CFBundleVersion<\/key>\n\t<string>abc12345<\/string>/);
+  // Both versions are package.json's (Sparkle compares CFBundleVersion, R5); the commit has its own key.
+  assert.match(plist, /<key>CFBundleShortVersionString<\/key>\n\t<string>0\.1\.0<\/string>/);
+  assert.match(plist, /<key>CFBundleVersion<\/key>\n\t<string>0\.1\.0<\/string>/);
+  assert.match(plist, /<key>QuinaCommit<\/key>\n\t<string>abc12345\+<\/string>/);
+});
+
+test('the app shows its version with the commit, as Info.plist carries them', () => {
+  for (const f of ['Sources/QuinaMusical/AppDelegate.swift', 'Sources/QuinaMusical/Controller.swift']) {
+    const swift = fs.readFileSync(path.join(MAC, f), 'utf8');
+    assert.match(swift, /info\?\["QuinaCommit"\]/, f);
+    assert.doesNotMatch(swift, /CFBundleVersion/, `${f}: CFBundleVersion is the version again, not the build`);
+  }
 });
 
 test('the Swift sources build with the Command Line Tools alone (no @State, @Entry, #Preview)', () => {
