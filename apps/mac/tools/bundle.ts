@@ -1,0 +1,137 @@
+// What build.ts writes, as pure functions (tested in bundle.test.ts): the options, the Info.plist, the variants, and
+// the rule that keeps the app buildable with the Command Line Tools alone. Node's own modules only.
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const APP_NAME = 'Quina Musical';
+/** Package.swift's `.macOS(.v15)`. */
+export const MIN_MACOS = '15.0';
+export const EXECUTABLE = 'QuinaMusical';
+
+export interface Variant {
+  name: 'app' | 'verify';
+  bundleId: string;
+  /** The supervisor's home under ~/Library/Application Support (Info.plist QuinaHome). */
+  home: string;
+}
+
+/** The person's app, and verify runs' own (its own bundle id, notification permission and home). */
+export const VARIANTS: Record<Variant['name'], Variant> = {
+  app: { name: 'app', bundleId: 'org.barrakudesbegur.quina-musical', home: 'Quina' },
+  verify: { name: 'verify', bundleId: 'org.barrakudesbegur.quina-musical.verify', home: 'Quina-verify' },
+};
+
+export interface BuildOptions {
+  variant: Variant;
+  /** The folder the app goes in. */
+  dest: string;
+}
+
+/** `[--variant app|verify] [--dest <dir>]`; the default is the person's app in ~/Applications. */
+export function parseArgs(args: string[], homedir: string): BuildOptions {
+  let variant = VARIANTS.app;
+  let dest = path.join(homedir, 'Applications');
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] ?? '';
+    const value = args[i + 1];
+    if (a === '--variant' && (value === 'app' || value === 'verify')) {
+      variant = VARIANTS[value];
+      i++;
+    } else if (a === '--dest' && value) {
+      dest = path.resolve(value);
+      i++;
+    } else {
+      throw new Error(`unknown argument ${a}${value && a.startsWith('--') ? ` ${value}` : ''} (use --variant app|verify, --dest <dir>)`);
+    }
+  }
+  return { variant, dest };
+}
+
+/** Never under /private/tmp or /tmp: macOS refuses notifications to an app there (mac-app-form.md). */
+export function destProblem(dest: string): string | null {
+  const real = dest.replace(/^\/private/, '');
+  return real === '/tmp' || real.startsWith('/tmp/') ? `${dest}: macOS refuses notifications to apps under /tmp; build into ~/Applications or ~/Library/Caches/…` : null;
+}
+
+/** `@State`, `@Entry` and `#Preview` need Xcode's SwiftUI macros: with them the app wouldn't build on a laptop with the
+ * Command Line Tools only (mac-app-form.md). Returns `file:line: text` for each use. */
+export function xcodeOnlySwift(sourcesDir: string): string[] {
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.swift')) {
+        fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+          const code = line.replace(/\/\/.*$/, '');
+          if (/@State\b|@Entry\b|#Preview\b/.test(code)) found.push(`${path.relative(sourcesDir, p)}:${i + 1}: ${line.trim()}`);
+        });
+      }
+    }
+  };
+  walk(sourcesDir);
+  return found;
+}
+
+const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+type PlistValue = string | boolean | string[] | { [key: string]: PlistValue };
+
+function plistValue(v: PlistValue, indent: string): string {
+  if (typeof v === 'boolean') return `${indent}<${v}/>`;
+  if (typeof v === 'string') return `${indent}<string>${xml(v)}</string>`;
+  if (Array.isArray(v)) return [`${indent}<array>`, ...v.map((s) => plistValue(s, `${indent}\t`)), `${indent}</array>`].join('\n');
+  return [
+    `${indent}<dict>`,
+    ...Object.entries(v).flatMap(([k, val]) => [`${indent}\t<key>${xml(k)}</key>`, plistValue(val, `${indent}\t`)]),
+    `${indent}</dict>`,
+  ].join('\n');
+}
+
+/** The app's Info.plist (plan §1.6): local networking allowed, the Local Network prompt's reason, Catalan. */
+export function infoPlist(o: { variant: Variant; version: string; build: string }): string {
+  const dict: Record<string, PlistValue> = {
+    CFBundleIdentifier: o.variant.bundleId,
+    CFBundleName: APP_NAME,
+    CFBundleDisplayName: APP_NAME,
+    CFBundleExecutable: EXECUTABLE,
+    CFBundlePackageType: 'APPL',
+    CFBundleShortVersionString: o.version,
+    CFBundleVersion: o.build,
+    CFBundleDevelopmentRegion: 'ca',
+    CFBundleLocalizations: ['ca'],
+    LSMinimumSystemVersion: MIN_MACOS,
+    LSArchitecturePriority: ['arm64'],
+    NSPrincipalClass: 'NSApplication',
+    NSHighResolutionCapable: true,
+    NSSupportsAutomaticTermination: false,
+    NSSupportsSuddenTermination: false,
+    NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+    NSLocalNetworkUsageDescription:
+      'Quina Musical serveix el show a la xarxa local: la consola a la tauleta, els mòbils i les pantalles.',
+    QuinaHome: o.variant.home,
+  };
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    plistValue(dict, ''),
+    '</plist>',
+    '',
+  ].join('\n');
+}
+
+export interface NodePin {
+  version: string;
+  file: string;
+  sha256: string;
+}
+
+export function readNodePin(file: string): NodePin {
+  const pin = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<NodePin>;
+  if (typeof pin.version !== 'string' || typeof pin.file !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256 ?? '')) {
+    throw new Error(`${file}: needs version, file and a SHA-256 from nodejs.org's SHASUMS256.txt`);
+  }
+  if (!pin.file.endsWith('-darwin-arm64.tar.gz')) throw new Error(`${file}: the app is arm64 only (${pin.file})`);
+  return pin as NodePin;
+}

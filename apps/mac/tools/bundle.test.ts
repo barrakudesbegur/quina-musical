@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { VARIANTS, destProblem, infoPlist, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+
+const MAC = path.resolve(import.meta.dirname, '..');
+
+test('the person’s app goes to ~/Applications; verify runs name their own folder and variant', () => {
+  assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.app, dest: '/Users/x/Applications' });
+  const v = parseArgs(['--variant', 'verify', '--dest', '/Users/x/Library/Caches/Quina-verify/app'], '/Users/x');
+  assert.equal(v.variant.bundleId, 'org.barrakudesbegur.quina-musical.verify');
+  assert.equal(v.variant.home, 'Quina-verify');
+  assert.equal(v.dest, '/Users/x/Library/Caches/Quina-verify/app');
+  assert.throws(() => parseArgs(['--variant', 'beta'], '/Users/x'), /unknown argument/);
+  assert.throws(() => parseArgs(['--open'], '/Users/x'), /unknown argument/);
+});
+
+test('never under /tmp (macOS refuses notifications there)', () => {
+  assert.match(destProblem('/private/tmp/scratch') ?? '', /notifications/);
+  assert.match(destProblem('/tmp') ?? '', /notifications/);
+  assert.equal(destProblem('/Users/x/Library/Caches/Quina-verify'), null);
+  assert.equal(destProblem('/Users/x/tmp'), null);
+});
+
+test('Info.plist: local networking, the Local Network reason, Catalan, the variant’s id and home', () => {
+  const plist = infoPlist({ variant: VARIANTS.verify, version: '0.1.0', build: 'abc12345' });
+  assert.match(plist, /<key>NSAppTransportSecurity<\/key>\n\t<dict>\n\t\t<key>NSAllowsLocalNetworking<\/key>\n\t\t<true\/>/);
+  assert.match(plist, /<key>NSLocalNetworkUsageDescription<\/key>\n\t<string>[^<]+<\/string>/);
+  assert.match(plist, /<key>CFBundleDevelopmentRegion<\/key>\n\t<string>ca<\/string>/);
+  assert.match(plist, /<key>CFBundleIdentifier<\/key>\n\t<string>org\.barrakudesbegur\.quina-musical\.verify<\/string>/);
+  assert.match(plist, /<key>QuinaHome<\/key>\n\t<string>Quina-verify<\/string>/);
+  assert.match(plist, /<key>CFBundleExecutable<\/key>\n\t<string>QuinaMusical<\/string>/);
+  assert.match(plist, /<key>CFBundleVersion<\/key>\n\t<string>abc12345<\/string>/);
+});
+
+test('the Swift sources build with the Command Line Tools alone (no @State, @Entry, #Preview)', () => {
+  assert.deepEqual(xcodeOnlySwift(path.join(MAC, 'Sources')), []);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-swift-'));
+  fs.writeFileSync(path.join(dir, 'A.swift'), 'struct A: View {\n  // @State in a comment is fine\n  @State var x = 1\n}\n#Preview { A() }\n');
+  assert.deepEqual(xcodeOnlySwift(dir), ['A.swift:3: @State var x = 1', 'A.swift:5: #Preview { A() }']);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('the pinned Node is the official darwin-arm64 tarball with its SHA-256', () => {
+  const pin = readNodePin(path.join(MAC, 'node-version.json'));
+  assert.match(pin.version, /^v\d+\.\d+\.\d+$/);
+  assert.equal(pin.file, `node-${pin.version}-darwin-arm64.tar.gz`);
+  assert.match(pin.sha256, /^[0-9a-f]{64}$/);
+});

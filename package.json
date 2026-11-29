@@ -19,6 +19,7 @@
     "check:css": "node tools/e2e/css-order/check.ts",
     "test:tools": "tsc -p tools/git/tsconfig.json && tsc -p tools/edition/tsconfig.json && node --test \"tools/git/*.test.ts\" \"tools/edition/*.test.ts\" \"tools/e2e/css-order/*.test.ts\"",
     "setup:laptop": "node tools/laptop/setup.ts",
+    "mac": "node apps/mac/tools/build.ts",
     "sync-main": "node tools/git/sync-main.ts",
     "edition": "node tools/edition/main.ts",
     "logos": "tools/logos/.venv/bin/python -I tools/logos/prepare.py"
