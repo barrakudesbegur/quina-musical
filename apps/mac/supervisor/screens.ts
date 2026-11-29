@@ -4,6 +4,7 @@
 // already shows it late. So the total delay = distance × 2.9 ms − lag, and a calibration that found a total delay
 // right stores lag = distance × 2.9 − that total, so a saved projector keeps only its own lag (another venue, another
 // distance, the same preset).
+import { PROTOCOL_VERSION, screenClientId, type RelayScreens } from '@quina/protocol';
 import type { ProjectorPreset } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
 
@@ -26,3 +27,10 @@ export function screenLag(screen: ScreenSetting, presets: readonly ProjectorPres
 
 export const screenDelayMs = (screen: ScreenSetting, presets: readonly ProjectorPreset[]): number =>
   totalDelayMs(screenLag(screen, presets).lagMs, screen.distanceM);
+
+/** Every screen's name and applied delay for the projector pages (`relay.screens`, D349): sent to the relay on each change. */
+export const relayScreens = (screens: readonly ScreenSetting[], presets: readonly ProjectorPreset[]): RelayScreens => ({
+  v: PROTOCOL_VERSION,
+  type: 'relay.screens',
+  screens: screens.map((s) => ({ id: screenClientId(s.n), name: s.name, delayMs: screenDelayMs(s, presets) })),
+});

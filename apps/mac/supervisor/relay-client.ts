@@ -1,7 +1,7 @@
 // The supervisor on the relay: an admin socket from this laptop (no token needed) that is not a console, so it hears
 // the show's private state, who is connected and the Wii remote's status. Reconnects while wanted.
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, readRemoteStatus, type RemoteStatus, type ShowState } from '@quina/protocol';
+import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, readRemoteStatus, type RelayScreens, type RemoteStatus, type ShowState } from '@quina/protocol';
 import type { ShowGame } from './world.ts';
 
 export interface RelayFacts {
@@ -37,6 +37,8 @@ export class RelayClient {
   private wanted = false;
   private retry: NodeJS.Timeout | null = null;
   private remotes = new Map<string, RemoteStatus>();
+  /** The screens' names and delays the projector pages should have: sent on every (re)connection and every change. */
+  private screens: string | null = null;
   facts: RelayFacts = { clients: null, game: null, remote: null };
 
   private readonly url: string;
@@ -54,6 +56,14 @@ export class RelayClient {
     this.connect();
   }
 
+  /** The projector screens' names and delays (D349): the relay keeps them for the projector pages. */
+  setScreens(message: RelayScreens): void {
+    const text = JSON.stringify(message);
+    if (text === this.screens) return;
+    this.screens = text;
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(text);
+  }
+
   stop(): void {
     this.wanted = false;
     if (this.retry) clearTimeout(this.retry);
@@ -66,7 +76,10 @@ export class RelayClient {
   private connect(): void {
     const ws = new WebSocket(this.url);
     this.socket = ws;
-    ws.on('open', () => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hello', role: 'admin', clientId: SUPERVISOR_CLIENT_ID })));
+    ws.on('open', () => {
+      ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hello', role: 'admin', clientId: SUPERVISOR_CLIENT_ID }));
+      if (this.screens) ws.send(this.screens);
+    });
     ws.on('message', (data) => {
       let m: { type?: string; clients?: { role: string; clientId: string }[]; clientId?: string };
       try {

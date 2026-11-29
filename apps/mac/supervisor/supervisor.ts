@@ -15,6 +15,7 @@ import { defaultRouteInterface, lanAddresses } from '../../show/relay/lan.ts';
 import { CACHE, LINK, NIGHT_REPERTOIRE, REPO, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
 import { forkChild, keepAwake, type Child } from './children/children.ts';
 import { RelayClient } from './relay-client.ts';
+import { relayScreens } from './screens.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type Settings } from './settings.ts';
 import { cloudOrigin, detectSetup, envLinkFile, importEnvLink, readEnvLink, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
@@ -213,7 +214,13 @@ export class Supervisor {
     this.world.settings = next;
     this.world.port = this.portOverride ?? next.port;
     saveSettings(this.home, next);
+    this.pushScreens();
     this.changed();
+  }
+
+  /** The projector pages' names and delays, to the relay (D349; the relay keeps them for the pages). */
+  private pushScreens(): void {
+    this.relay?.setScreens(relayScreens(this.world.settings.screens, this.world.presets));
   }
 
   private lastGameFile(): string {
@@ -242,6 +249,7 @@ export class Supervisor {
   async recheck(preflight = true): Promise<void> {
     this.world.setup = await detectSetup(this.places());
     this.world.presets = readPresets(this.repo);
+    this.pushScreens();
     const env = readEnvLink(envLinkFile(this.repo));
     this.world.cloud.origin = env.ok ? cloudOrigin(env.cloudUrl) : null;
     this.envHeaders = env.ok ? { 'CF-Access-Client-Id': env.id, 'CF-Access-Client-Secret': env.secret } : {};
@@ -742,6 +750,7 @@ export class Supervisor {
         };
         this.relay?.stop();
         this.relay = new RelayClient(`ws://127.0.0.1:${port}/ws`, () => this.onRelay(), (line) => this.log(line));
+        this.pushScreens();
         this.relay.start();
         this.changed();
         return 'up';

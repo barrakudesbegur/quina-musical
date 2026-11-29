@@ -2,7 +2,8 @@
 // distance × 2.9 ms − lag; a calibration stores lag = distance × 2.9 − the total found.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lagFromCalibration, screenDelayMs, soundMs, totalDelayMs } from './screens.ts';
+import { readRelayScreens } from '@quina/protocol';
+import { lagFromCalibration, relayScreens, screenDelayMs, soundMs, totalDelayMs } from './screens.ts';
 
 test('the sound takes about 2.9 ms per metre (12 m ≈ 35 ms, D349)', () => {
   assert.equal(soundMs(12), 35);
@@ -28,4 +29,15 @@ test('a screen\'s delay: its preset\'s lag, or its own typed one; a preset gone 
   assert.equal(screenDelayMs(screen, presets), -13);
   assert.equal(screenDelayMs({ ...screen, preset: null }, presets), 35 - 120);
   assert.equal(screenDelayMs({ ...screen, preset: 'gone' }, presets), 35 - 120);
+});
+
+test("the projector pages' list (relay.screens, D349): each screen's client id, name and the delay it applies, as the relay reads it", () => {
+  const presets = [{ id: 'p', name: 'P', lagMs: 48, includes: '' }];
+  const screens = [
+    { n: 1, name: 'Projector 1', where: 'local' as const, displayId: null, preset: 'p', lagMs: 0, distanceM: 12 },
+    { n: 3, name: 'Escenari', where: 'online' as const, displayId: null, preset: null, lagMs: 0, distanceM: 12 },
+  ];
+  const message = relayScreens(screens, presets);
+  assert.deepEqual(message.screens, [{ id: 'screen-1', name: 'Projector 1', delayMs: -13 }, { id: 'screen-3', name: 'Escenari', delayMs: 35 }]);
+  assert.deepEqual(readRelayScreens(JSON.parse(JSON.stringify(message))), message.screens);
 });
