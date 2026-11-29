@@ -590,10 +590,10 @@ export const S = {
     over: (clock: string) => `+${clock}`,
     /** When the Break ends (F31): the end, the ± steps and the exact time's picker, each saved at once. */
     ends: (clock: string) => `Acaba a les ${clock}`,
+    endsAt: 'Acaba a les',
     endsGroup: 'Quan acaba el descans',
     step: (min: number) => (min > 0 ? `+${min}` : `−${Math.abs(min)}`),
     stepLabel: (min: number) => (min > 0 ? `Allarga el descans ${min} min` : `Escurça el descans ${Math.abs(min)} min`),
-    exact: 'Hora exacta',
     hour: 'Hora',
     minute: 'Minuts',
     period: 'Abans o després de migdia',

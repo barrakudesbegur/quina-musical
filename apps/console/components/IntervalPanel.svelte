@@ -2,8 +2,8 @@
   The Interval: the next round and its prizes to announce, and the guide countdown (rounds always start by hand). The
   round starts from the cluster's big «Comença la quina» (ThumbCluster, D195); the Interval music has its own panel at
   the column's top (IntervalMusic, D196).
-  When the Break ends (the user's F31): «Acaba a les 10:14 pm», its −5 / −1 / +1 / +5 minutes, and an exact time on the
-  console's 12-hour clock (hour, minutes, am/pm). Each press or pick changes the show at once (`intervalEnd`, D391: a tap
+  When the Break ends (the user's F31): −5 / −1 / +1 / +5 minutes beside the countdown, and under it «Acaba a les» with the
+  end on the console's 12-hour clock (hour, minutes, am/pm), which is also where an exact time is picked. Each press or pick changes the show at once (`intervalEnd`, D391: a tap
   per step is the press), and the projector's and the phones' countdown follow it; logic/break-end.ts has the rules.
 -->
 <script lang="ts">
@@ -49,24 +49,26 @@
     <h2 class="panel__title" id="{uid}-title">{S.interval.title}</h2>
     <p class="interval-panel__next">{S.round(roundAt(model.plan, interval.nextRound), model.plan)}</p>
 
-    {#if guide}
-      <p class="interval-panel__guide" data-state={guide.done ? 'over' : 'running'}>
-        <Icon name="clock" />
-        <span>{S.interval.guide}:</span>
-        <strong role="timer">{guide.done ? S.interval.over(formatCountdown(guide.overSec)) : formatCountdown(guide.secondsLeft)}</strong>
-      </p>
-    {/if}
-
-    <div class="interval-panel__end" role="group" aria-labelledby="{uid}-ends" data-testid="break-end">
-      <p class="interval-panel__ends" id="{uid}-ends">{S.interval.ends(formatClock(interval.guideEndMs))}</p>
-      <div class="interval-panel__steps">
+    <!-- The countdown with its ± minutes beside it, and under it the end on the 12-hour clock, which is also where an exact
+         time is picked: one row more than the countdown alone, so the prizes keep their room. -->
+    <div class="interval-panel__guide-row">
+      {#if guide}
+        <p class="interval-panel__guide" data-state={guide.done ? 'over' : 'running'}>
+          <Icon name="clock" />
+          <span>{S.interval.guide}:</span>
+          <strong role="timer">{guide.done ? S.interval.over(formatCountdown(guide.overSec)) : formatCountdown(guide.secondsLeft)}</strong>
+        </p>
+      {/if}
+      <span class="interval-panel__steps" role="group" aria-label={S.interval.endsGroup}>
         {#each BREAK_END_STEPS as minutes (minutes)}
-          <MiniButton size="s" label={S.interval.step(minutes)} aria-label={S.interval.stepLabel(minutes)} disabled={!canEnd} data-step={minutes} onclick={() => step(minutes)} />
+          <MiniButton size="xs" label={S.interval.step(minutes)} aria-label={S.interval.stepLabel(minutes)} disabled={!canEnd} data-step={minutes} onclick={() => step(minutes)} />
         {/each}
-      </div>
-      {#if at}
-        <div class="interval-panel__exact" role="group" aria-labelledby="{uid}-exact">
-          <span class="interval-panel__exact-label" id="{uid}-exact">{S.interval.exact}</span>
+      </span>
+    </div>
+    {#if at}
+      <div class="interval-panel__end" role="group" aria-label={S.interval.endsGroup} data-testid="break-end">
+        <span class="interval-panel__ends" title={S.interval.ends(formatClock(interval.guideEndMs))}>{S.interval.endsAt}</span>
+        <span class="interval-panel__exact">
           <select aria-label={S.interval.hour} value={at.hour} disabled={!canEnd} data-testid="break-end-hour" onchange={(e) => pick({ hour: Number(e.currentTarget.value) })}>
             {#each HOURS as h (h)}<option value={h}>{h}</option>{/each}
           </select>
@@ -75,9 +77,9 @@
             {#each MINUTES as m (m)}<option value={m}>{String(m).padStart(2, '0')}</option>{/each}
           </select>
           <SegmentedControl size="s" label={S.interval.period} options={PERIODS} value={at.period} disabled={!canEnd} onchange={(period) => pick({ period })} />
-        </div>
-      {/if}
-    </div>
+        </span>
+      </div>
+    {/if}
 
     <h3 class="panel__subtitle">{S.roundStart.announce}</h3>
     <PrizeList round={interval.nextRound} />

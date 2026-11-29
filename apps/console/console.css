@@ -3527,7 +3527,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* When the Break ends (F31): the end, its ± minutes, the exact time on the 12-hour clock */
+/* When the Break ends (F31): its ± minutes beside the countdown, the end on the 12-hour clock under it */
+.interval-panel__guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.interval-panel__guide-row > .interval-panel__guide {
+  margin: 0;
+}
+
 .interval-panel__end {
   display: flex;
   flex-wrap: wrap;
@@ -3549,10 +3561,8 @@
   gap: var(--space-2);
 }
 
-.interval-panel__exact-label {
-  font-size: var(--text-sm);
-  font-weight: 800;
-  color: var(--color-text-muted);
+.interval-panel__steps {
+  gap: var(--space-1);
 }
 
 .interval-panel__exact select {
