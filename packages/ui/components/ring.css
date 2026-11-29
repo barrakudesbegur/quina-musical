@@ -318,22 +318,54 @@
   align-items: center;
 }
 
+/* ---- bare (D333, board Projector-Descans-D342): the projector's Break countdown, the ring alone (ring-dom.ts) ----
+   No plate and no hub: the night track and the arc, both 13 units wide on the plate's circle (r 47); the face as the
+   framed ring's. */
+.ring[data-bare] .ring__track {
+  fill: none;
+  stroke: var(--color-bg-deep, var(--color-night-deep));
+  stroke-width: 13;
+}
+
+.ring[data-bare] .ring__fill {
+  stroke-width: 13;
+}
+
+.ring[data-bare] .ring__value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--color-white);
+  -webkit-text-stroke: var(--ring-value-stroke, 4px) var(--color-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 var(--ring-value-drop, 3px) 0 var(--color-ink);
+}
+
+.ring[data-bare] .ring__unit {
+  display: block;
+  color: var(--palette-solid);
+  font-family: var(--font-body);
+  font-weight: var(--font-weight-strong);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
 /* the projector's 390 px ring: the number 170 px (a clock time, «10:14», 72 px), the unit 40 px */
-:where([data-density='projector']) .ring[data-framed] {
+:where([data-density='projector']) :is(.ring[data-framed], .ring[data-bare]) {
   --ring-value-size: 10.625rem;
   --ring-value-stroke: 0.75rem;
   --ring-value-drop: 0.4375rem;
 }
 
-:where([data-density='projector']) .ring[data-framed] .ring__value {
+:where([data-density='projector']) :is(.ring[data-framed], .ring[data-bare]) .ring__value {
   line-height: 0.85;
 }
 
-:where([data-density='projector']) .ring[data-framed] .ring__value[data-long] {
+:where([data-density='projector']) :is(.ring[data-framed], .ring[data-bare]) .ring__value[data-long] {
   font-size: 4.5rem;
 }
 
-:where([data-density='projector']) .ring[data-framed] .ring__unit {
+:where([data-density='projector']) :is(.ring[data-framed], .ring[data-bare]) .ring__unit {
   font-size: 2.5rem;
 }
 }

@@ -1,6 +1,7 @@
 // E1 · Ring for the plain-TypeScript projector: the same markup as Ring.svelte (ring.css) for what the stage draws, the
-// framed countdown with a number face (the Break's, P8). Every write is skipped when nothing changed, so a 60 fps loop
-// stays cheap; text goes in as text nodes.
+// Break's countdown with a number face: bare, the ring alone with no frame round it (D333, board Projector-Descans-D342:
+// its night track and the arc, no plate and no hub). Every write is skipped when nothing changed, so a 60 fps loop stays
+// cheap; text goes in as text nodes.
 import type { RingColor } from './types.ts';
 import './ring.css';
 
@@ -31,11 +32,12 @@ export class RingElement {
     svg.setAttribute('viewBox', '0 0 112 112');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
-    this.fill = circle('ring__fill', 40);
+    // the bare ring's track and arc on the plate's own circle (the board's r 47 in the 112 box)
+    this.fill = circle('ring__fill', 47);
     this.fill.setAttribute('pathLength', '100');
     this.fill.setAttribute('stroke-dasharray', '100');
     this.fill.setAttribute('transform', 'rotate(-90 56 56)');
-    svg.append(circle('ring__plate', 51.5), circle('ring__track', 40), this.fill, circle('ring__hub', 31.5));
+    svg.append(circle('ring__track', 47), this.fill);
     this.number = document.createTextNode('');
     this.unit = document.createElement('span');
     this.unit.className = 'ring__unit';
@@ -47,7 +49,7 @@ export class RingElement {
     this.face.append(this.value);
     this.root = document.createElement('div');
     this.root.className = `ring ${extraClass}`.trim();
-    Object.assign(this.root.dataset, { color, arc: 'progress', face: 'number', framed: '' });
+    Object.assign(this.root.dataset, { color, arc: 'progress', face: 'number', bare: '' });
     this.root.append(svg, this.face);
   }
 
