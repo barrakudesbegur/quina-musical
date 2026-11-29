@@ -15,6 +15,15 @@ No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 
 
 **The user picked (b) on 28 Nov:** "i will do it now, keep a question open on what is the conclusion". Open until the user says which, if any, to swap.
 
+### U252 · The app icon, for the Mac app and the phone app (R7)
+The user: "In the ninos I have a disco ball sketch (and other props) that may be nice to use in the icon, with some edits to make it look like a MacOS new icon styles. And also make the PWA use the new icon when you have it. Make some proposals". Four options, each as the Mac icon and the phone app's five icon files, side by side: https://claude.ai/code/artifact/a1908388-18bc-4f39-9592-7d78320b79b0 (files in the orchestrator's scratchpad, r7/).
+- (a) The mirror ball (the ninos' disco ball, silver glass on the night sky).
+- (b) The ball of covers (the same ball as a sticker, its tiles the drum's cover colours, on gold; the phone app's background turns gold). The design agent's and the orchestrator's recommendation: the clearest at 16 and 32 px.
+- (c) The drum's window (three covers, the gold window, a note).
+- (d) The nino under the ball (the orange dancing nino and a small disco ball).
+
+**Until answered:** the default icon.
+
 ### U249 · The online projector's address and login (D300)
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
