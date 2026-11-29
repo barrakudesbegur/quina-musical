@@ -17,7 +17,8 @@ const REPO = path.resolve(import.meta.dirname, '../../..');
 const URLS = [
   '/audio/1.flac', '/stems/1/drums.0.flac', '/signatures/1/1-best-0.flac', '/snippets/1.flac', '/stretch/1/1-best-0@120/mix.flac',
   '/covers/1.jpg', '/analysis/index.json', '/data/keys/index.json', '/cards/cards.json', '/fx/landing.mp3', '/stingers/round.mp3',
-  '/holdaudio/loop.flac', '/voiceaudio/round-1.flac', '/intervalaudio/pausa/a-track.flac', '/data/hold/index.json',
+  '/holdaudio/loop.flac', '/holdcovers/loop.jpg', '/voiceaudio/round-1.flac', '/intervalaudio/pausa/a-track.flac',
+  '/intervalcovers/pausa/a-track.jpg', '/data/hold/index.json',
   '/data/interval/pausa/index.json', '/data/voice/index.json', '/data/hold-report.md', '/cloud/status.json',
   `/media/${'0'.repeat(32)}.png`,
 ];
@@ -92,6 +93,18 @@ test('with QUINA_ROOT every data path moves under it; the code, the manifests an
       assert.equal(file, moved(root, before.routes[name]![url]!), `${name}: ${url}`);
       assert.ok(inside(root, file), `${name}: ${url} → ${file}`);
     }
+  }
+});
+
+test("the music's covers (F23) are served from beside their audio; a name that isn't a track's answers nothing", async () => {
+  const routes = probe({}).routes['2026']!;
+  assert.equal(routes['/intervalcovers/pausa/a-track.jpg'], path.join(REPO, 'data/cache/interval/pausa/a-track.jpg'));
+  assert.equal(routes['/holdcovers/loop.jpg'], path.join(REPO, 'data/cache/hold/loop.jpg'));
+  const { mediaRoutes } = await import('../relay/media-routes.ts');
+  const { loadRepertoire } = await import('../relay/repertoire.ts');
+  const route = mediaRoutes(loadRepertoire('2026'));
+  for (const url of ['/intervalcovers/pausa/../x.jpg', '/intervalcovers/a-track.jpg', '/intervalcovers/pausa/a-track.png', '/holdcovers/../x.jpg', '/holdcovers/.x.jpg']) {
+    assert.equal(route(url), null, url);
   }
 });
 

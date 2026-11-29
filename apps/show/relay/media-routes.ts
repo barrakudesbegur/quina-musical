@@ -6,8 +6,9 @@
 //   /signatures/<id>/<sigId>.flac → <cache>/<id>/signatures/, /snippets/<id>.flac → <cache>/<id>/snippet.flac,
 //   /stretch/<id>/<render>/<part>.flac → <cache>/stretch/, /analysis/* → <data>/analysis/, /data/* → <data>/,
 //   /covers/<id>.jpg → its coversDir, /cards/* → the folder of its cardsJson.
-// Not part of a repertoire: /fx/ and /stingers/ (data/media), /holdaudio/ (data/cache/hold) and /data/hold/,
-// /intervalaudio/<set>/ (data/cache/interval) and /data/interval/, /voiceaudio/ (data/cache/voice) and /data/voice/,
+// Not part of a repertoire: /fx/ and /stingers/ (data/media), /holdaudio/ and /holdcovers/ (data/cache/hold) and
+// /data/hold/, /intervalaudio/<set>/ and /intervalcovers/<set>/ (data/cache/interval) and /data/interval/, /voiceaudio/
+// (data/cache/voice) and /data/voice/,
 // /media/<key>.<ext> (the cloud link's copy of Admin's images), /cloud/* (data/link).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -114,10 +115,15 @@ export function mediaRoutes(repertoire: Repertoire): MediaRoutes {
     if (stretched) return { file: path.join(cache, 'stretch', stretched[1], stretched[2], `${stretched[3]}.flac`), cache: REVALIDATE };
     const hold = urlPath.match(/^\/holdaudio\/([A-Za-z0-9._-]+)\.flac$/);
     if (hold) return { file: path.join(CACHE, 'hold', `${hold[1]}.flac`), cache: LONG_CACHE };
+    // The music's covers (F23, tools/prep/steps/cover_art.py), beside their audio; revalidated, as a cover may come later.
+    const holdCover = urlPath.match(/^\/holdcovers\/([A-Za-z0-9_-][A-Za-z0-9._-]*)\.jpg$/);
+    if (holdCover) return { file: path.join(CACHE, 'hold', `${holdCover[1]}.jpg`), cache: REVALIDATE };
     const voice = urlPath.match(/^\/voiceaudio\/([a-z][a-z0-9-]*)\.flac$/);
     if (voice) return { file: path.join(CACHE, 'voice', `${voice[1]}.flac`), cache: REVALIDATE };
     const interval = urlPath.match(/^\/intervalaudio\/([a-z][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\.flac$/);
     if (interval) return { file: path.join(CACHE, 'interval', interval[1], `${interval[2]}.flac`), cache: REVALIDATE };
+    const intervalCover = urlPath.match(/^\/intervalcovers\/([a-z][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\.jpg$/);
+    if (intervalCover) return { file: path.join(CACHE, 'interval', intervalCover[1], `${intervalCover[2]}.jpg`), cache: REVALIDATE };
     if (urlPath === '/data/hold-report.md') return { file: path.join(OUT, 'hold-report.md'), cache: 'no-store' };
     const media = urlPath.match(/^\/media\/([0-9a-f]{32})\.(png|jpg|webp|jxl)$/);
     if (media) return mediaTarget(media[1] as string, media[2] as string);
