@@ -27,8 +27,8 @@ import type { RelayClient, RelayListener } from '../relay-client.ts';
 
 /** How many of its own commands' reqIds it remembers, to tell its refusals from other consoles'. */
 const SENT_KEPT = 32;
-/** Starts every reqId it sends, as a console's starts with its device label: the consoles read the sender from it
- * («Últim gir: Comandament», logic/device.ts senderOf). */
+/** Starts every reqId it sends, as a console's starts with its device label (ui/client's reqPrefix), so a reqId names
+ * the remote as its sender. */
 export const REQ_PREFIX = 'Comandament';
 
 export class RelayConsole implements WiiHost, RelayListener {

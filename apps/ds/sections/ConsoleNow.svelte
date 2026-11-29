@@ -20,7 +20,7 @@
   const now = Date.now();
 
   /** A fixture's state at `now`, its playing song (or its next one) the long title. */
-  function stub(fixture: string, { current = false, next = false, lastSpin = null }: { current?: boolean; next?: boolean; lastSpin?: { by: string | null; suspense: boolean } | null } = {}) {
+  function stub(fixture: string, { current = false, next = false }: { current?: boolean; next?: boolean } = {}) {
     const script = FIXTURES[fixture]?.(now);
     if (!script) throw new Error(`ds: no fixture ${fixture}`);
     const base = script.state as FullState;
@@ -29,12 +29,12 @@
       ...(current && base.current ? { current: { ...base.current, ...LONG } } : {}),
       ...(next && base.next ? { next: { ...base.next, ...LONG } } : {}),
     };
-    return { show: { state, flow: flowOf(state), now, demo: true }, lastSpin };
+    return { show: { state, flow: flowOf(state), now, demo: true } };
   }
 
   const NOW_PLAYING = [
     { caption: 'in play, auto-advance counting down to the next Spin; the long title stops at two lines (R9)', model: stub('play', { current: true }) },
-    { caption: 'a Spin landing, started from this tablet', model: stub('spin', { current: true, lastSpin: { by: 'Taula', suspense: false } }) },
+    { caption: 'a Spin landing (no line names who started it: F15)', model: stub('spin', { current: true }) },
     { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted', model: stub('hold', { current: true }) },
   ];
   const NOW_LINE = [

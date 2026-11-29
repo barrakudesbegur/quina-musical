@@ -714,11 +714,6 @@
   color: var(--color-title);
 }
 
-.now-playing__by {
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
-
 /* The ring's state in words, under the song (Consola-Anell): a pale pill per state */
 .now-playing__chip {
   display: inline-flex;

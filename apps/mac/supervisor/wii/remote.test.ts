@@ -121,7 +121,7 @@ test('A at the doors does nothing (no command, no rumble); A in play sends Segü
   await t.press(RECORDED.a);
   await t.press(RECORDED.rest);
   assert.deepEqual(t.relay.cmds(), [{ cmd: 'next' }]);
-  assert.match(t.relay.lastReqId('next'), /^Comandament-/, 'the consoles read who sent it: «Últim gir: Comandament»');
+  assert.match(t.relay.lastReqId('next'), /^Comandament-/, 'its reqId names the remote as the sender');
   await until('the tap', () => t.buzzes(mark) === 1);
 });
 

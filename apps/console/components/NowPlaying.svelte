@@ -1,8 +1,8 @@
 <!--
   Now playing: the cover, title and artist, and the ring that shows what happens next (NowRing, from
   logic/now-ring.ts): the auto-advance countdown, a Spin, a Suspense, "press Següent", or why the show waits.
-  Under the artist, a chip says that state in words (with how long a Hold or pause has lasted), and who
-  started the last Spin (this device's label names it). While Hold music (or a failed Check's error music)
+  Under the artist, a chip says that state in words (with how long a Hold or pause has lasted). No line names
+  who started the last Spin (the user's F15, 29 Nov: it was useless, and read «automàtic» for their own presses). While Hold music (or a failed Check's error music)
   plays instead of the song, the panel names that music instead. While a throw song plays with no song and no playlist
   under it (at the doors, D138: IntervalMusic names it when a playlist plays), the panel names the throw song, with its
   chip beside «Ara sona», as IntervalMusic does in a break.
@@ -85,9 +85,6 @@
           <p class="now-playing__chip" data-state={ring.state}>
             {#if ring.state === 'manual' || ring.state === 'manualFinal'}<Icon name="next" />{:else if ring.state === 'lastStanding'}<Icon name="claim" />{:else if ring.state === 'finaleWinner'}<Icon name="star" />{/if}<span>{chip}</span>
           </p>
-        {/if}
-        {#if model.lastSpin}
-          <p class="now-playing__by" data-by={model.lastSpin.by ?? 'auto'}>{S.nowPlaying.lastSpinBy(model.lastSpin.by)}</p>
         {/if}
       {/snippet}
       {#snippet trailing()}

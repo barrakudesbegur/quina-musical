@@ -157,7 +157,6 @@ export const S = {
         paused: (since: string) => `Pausa · des de fa ${since}`,
       },
     },
-    lastSpinBy: (device: string | null) => (device ? `Últim gir: ${device}` : 'Últim gir: automàtic'),
   },
 
   nextSong: {

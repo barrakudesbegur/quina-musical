@@ -5,7 +5,7 @@ import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, wiiLink } from '../../../../console/logic/status.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, liveToasts, pushToast, releaseToasts, shownToasts, type Toast } from '../../../../console/logic/toasts.ts';
-import { consoleLinkFor, lastSpinOf, normalizeLabel, resolveLabel, resolveTheme, senderOf } from '../../../../console/logic/device.ts';
+import { consoleLinkFor, normalizeLabel, resolveLabel, resolveTheme } from '../../../../console/logic/device.ts';
 import { defaultClaimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { PROTOCOL_VERSION } from '@quina/protocol';
@@ -160,14 +160,8 @@ test('the LAN link for another device is this origin’s /console/ with the labe
   assert.equal(consoleLinkFor('not a url', 'x'), null);
 });
 
-test('who sent a command, from its reqId', () => {
-  assert.equal(senderOf('Tauleta-mabc12-3'), 'Tauleta');
-  assert.equal(senderOf('Mobil_admin-mabc12-3'), 'Mobil admin');
-  assert.equal(senderOf('r-mabc12-3'), null, 'an unlabelled console');
-  assert.equal(senderOf(null), null, 'the engine by itself (auto-advance)');
-  const spin = { v: PROTOCOL_VERSION, type: 'transition.scheduled' as const, id: 't', reqId: 'Tauleta-x-1', from: 7, to: 74, position: 17, phase: 'late' as const, recipe: 'R7' as const, recipeName: 'build', exit: null, shape: 'S2' as const, spinStartAtMs: 0, exitAtMs: 0, landAtMs: 0, durationMs: 0, hookId: 'h', bpm: null, drum: { removeId: null, targetId: 74, minLaps: 1 } };
-  assert.deepEqual(lastSpinOf(spin), { by: 'Tauleta', suspense: false });
-  assert.deepEqual(lastSpinOf({ ...spin, reqId: null, recipe: 'SUSPENSE' }), { by: null, suspense: true });
+test('no line names who started the last Spin (the user, F15: «Últim gir» was useless, and lied)', () => {
+  assert.equal('lastSpinBy' in S.nowPlaying, false);
 });
 
 test('round prize bundles from the plan, headline prizes first, or why not', () => {

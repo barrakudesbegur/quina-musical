@@ -17,7 +17,7 @@ const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedi
 import type { AnyCommandArgs, AnyCommandName } from '../../packages/ui/flow.ts';
 import type { GamePlan } from '../../packages/ui/plan.ts';
 import { CONSOLE, DEFAULT_THEME, type Theme } from './config.ts';
-import { lastSpinOf, resolveLabel, resolveTheme, normalizeLabel, type LastSpin } from './logic/device.ts';
+import { resolveLabel, resolveTheme, normalizeLabel } from './logic/device.ts';
 import { EMPTY_LANDING_LOG, countedSongs, recordLandings, roundCards, roundKey, type LandingLog } from './logic/future.ts';
 import { cardsInPlay } from './logic/possible-winners.ts';
 import { addAnswer, refusalError, type CardsAddOutcome } from './logic/cards-add.ts';
@@ -112,8 +112,6 @@ export class ConsoleModel {
   readonly show: ShowStore = createShow('tablet', { label: this.label ?? undefined });
   plan = $state.raw<GamePlan | null>(null);
   catalog = $state.raw<Catalog | null>(null);
-  /** The last Spin and who asked for it (a device label, or null for auto-advance). */
-  lastSpin = $state.raw<LastSpin | null>(null);
   theme = $state<Theme>(DEFAULT_THEME);
   toasts = $state.raw<readonly Toast[]>([]);
   /** The toasts on screen (the others wait for an open dialog to close). */
@@ -282,9 +280,7 @@ export class ConsoleModel {
       .then((catalog) => (this.catalog = catalog))
       .catch(() => undefined);
 
-    // Who started each Spin: the reqId starts with the sender's device label (null: auto-advance).
     this.show.client.on((event) => {
-      if (event.type === 'transition.scheduled' || event.type === 'suspense.started') this.lastSpin = lastSpinOf(event);
       if (event.type === 'upcoming') {
         const kept = acceptUpcoming(event, this.show.state);
         if (kept) this.upcoming = kept;
