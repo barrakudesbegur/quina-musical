@@ -11,7 +11,7 @@ const noCatalogue: ClaimPadRules = { ...rules, known: () => null };
 const type = (pad: ClaimPadState, digits: string, r = rules) => [...digits].reduce((p, d) => padKey(p, d as '0', r), pad);
 
 test('«+ Candidat» turns the typed number into a chip and empties the field; a repeat or nothing typed adds nothing', () => {
-  let pad = type(openPad('line'), '57');
+  let pad = type(openPad(), '57');
   ({ pad } = addTyped(pad, rules));
   assert.deepEqual(pad.chips, [{ cardId: 57, unknown: false }]);
   assert.equal(pad.digits, '');
@@ -23,44 +23,43 @@ test('«+ Candidat» turns the typed number into a chip and empties the field; a
 });
 
 test('a number no printed card has is refused here: it stays typed, in red, until it is edited (D126)', () => {
-  const refused = addTyped(type(openPad('line'), '1204'), rules);
+  const refused = addTyped(type(openPad(), '1204'), rules);
   assert.equal(refused.outcome, 'unknown');
   assert.equal(refused.pad.refused, true);
   assert.equal(refused.pad.digits, '1204', 'kept, to be corrected');
-  assert.equal(padClaim(refused.pad, rules), null, 'nothing reaches the engine');
+  assert.equal(padClaim(refused.pad, rules, 'line'), null, 'nothing reaches the engine');
   assert.equal(padKey(refused.pad, 'back', rules).refused, false, 'editing clears the red');
-  assert.equal(addTyped(type(openPad('line'), '1204', noCatalogue), noCatalogue).outcome, 'added', 'without the catalogue the engine checks');
+  assert.equal(addTyped(type(openPad(), '1204', noCatalogue), noCatalogue).outcome, 'added', 'without the catalogue the engine checks');
 });
 
 test('«Comprovar» claims the chips, then the number still typed, in order; one card is `cardId`', () => {
-  let pad = type(openPad('bingo'), '204');
+  let pad = type(openPad(), '204');
   ({ pad } = addTyped(pad, rules));
   pad = type(pad, '57');
-  assert.deepEqual(padClaim(pad, rules), { cardIds: [204, 57], kind: 'bingo' });
-  assert.deepEqual(padClaim(type(openPad('line'), '123'), rules), { cardId: 123, kind: 'line' });
-  assert.equal(padClaim(openPad('line'), rules), null);
-  assert.equal(padClaim(type(pad, '9'), rules), null, '579 is no printed card');
-  assert.deepEqual(padClaim(removeChip(pad, 204), rules), { cardId: 57, kind: 'bingo' });
+  assert.deepEqual(padClaim(pad, rules, 'bingo'), { cardIds: [204, 57], kind: 'bingo' });
+  assert.deepEqual(padClaim(type(openPad(), '123'), rules, 'line'), { cardId: 123, kind: 'line' });
+  assert.equal(padClaim(openPad(), rules, 'line'), null);
+  assert.equal(padClaim(type(pad, '9'), rules, 'bingo'), null, '579 is no printed card');
+  assert.deepEqual(padClaim(removeChip(pad, 204), rules, 'bingo'), { cardId: 57, kind: 'bingo' });
 });
 
 test('at most the claim command\'s cards: the pad is full', () => {
-  let pad = openPad('line');
+  let pad = openPad();
   for (const n of ['57', '123', '204']) ({ pad } = addTyped(type(pad, n), rules));
   assert.equal(pad.chips.length, 3);
   assert.equal(addTyped(type(pad, '1', noCatalogue), noCatalogue).outcome, 'full');
 });
 
 test("the engine's unknownCard rejection brings the claim back, the numbers it names marked, and «Comprovar» waits", () => {
-  const back = padAfterUnknown({ cardIds: [57, 999, 1204], kind: 'bingo' }, '999,1204', 'line');
+  const back = padAfterUnknown({ cardIds: [57, 999, 1204], kind: 'bingo' }, '999,1204');
   assert.deepEqual(back.chips, [
     { cardId: 57, unknown: false },
     { cardId: 999, unknown: true },
     { cardId: 1204, unknown: true },
   ]);
-  assert.equal(back.kind, 'bingo');
-  assert.equal(padClaim(back, noCatalogue), null, 'until the marked chips are removed');
-  assert.deepEqual(padClaim(removeChip(removeChip(back, 999), 1204), noCatalogue), { cardId: 57, kind: 'bingo' });
-  assert.deepEqual(padAfterUnknown({ cardId: 5000 }, null, 'line').chips, [{ cardId: 5000, unknown: false }], 'no detail: nothing marked');
+  assert.equal(padClaim(back, noCatalogue, 'bingo'), null, 'until the marked chips are removed');
+  assert.deepEqual(padClaim(removeChip(removeChip(back, 999), 1204), noCatalogue, 'bingo'), { cardId: 57, kind: 'bingo' });
+  assert.deepEqual(padAfterUnknown({ cardId: 5000 }, null).chips, [{ cardId: 5000, unknown: false }], 'no detail: nothing marked');
 });
 
 test('the pad says what «Comprovar» claims', () => {

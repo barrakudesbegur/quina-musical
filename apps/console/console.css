@@ -3235,7 +3235,7 @@
   color: var(--color-text-muted);
 }
 
-/* Línia | Quina */
+/* The chips, then the number being typed */
 .claim-pad__numbers {
   display: flex;
   flex-wrap: wrap;

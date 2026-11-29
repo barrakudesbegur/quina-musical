@@ -12,7 +12,7 @@ import { resumeCommand } from '../../../../../packages/rules/resume.ts';
 import { defaultAction, sendDefault, type DefaultActionInput } from '../../../../console/logic/default-action.ts';
 import { canSend, controlsModel } from '../../../../console/logic/scene.ts';
 import { checkCells, checkPress, checkState, checkVerdict, claimOf, stepMark } from '../../../../console/logic/check.ts';
-import { claimKindsOf, defaultClaimKind, roundPrizes } from '../../../../console/logic/show-data.ts';
+import { claimKind, roundPrizes } from '../../../../console/logic/show-data.ts';
 import {
   EMPTY_TAB_MEMORY,
   STANDING_GOLD_FROM,
@@ -139,11 +139,10 @@ test('standing-last: "Comprovar #57" is the default action, sending the claim fo
   assert.deepEqual(defaultAction(input(state('celebrationStanding'))), { control: 'interval', command: { cmd: 'interval' }, enabled: true });
 });
 
-test('the claim pad: no Line/Quina choice in the Desgraciat round, the claim is for the last card standing', () => {
-  assert.deepEqual(claimKindsOf(state('desgraciat')), ['standing']);
-  assert.equal(defaultClaimKind(state('desgraciat')), 'standing');
-  assert.deepEqual(claimKindsOf(state('play')), ['line', 'bingo']);
-  assert.equal(defaultClaimKind(state('play')), 'line');
+test('the claim pad in the Desgraciat round: the claim is for the last card standing', () => {
+  assert.equal(claimKind(state('desgraciat')), 'standing');
+  assert.equal(claimKind(state('checkStanding')), 'standing');
+  assert.equal(claimKind(state('play')), 'line');
 });
 
 test("a standing Check's songs: ✓ when the song hasn't sounded, ✗ for the one that sank the card; its finding in words", () => {

@@ -1,8 +1,9 @@
 <!--
   The claim pad (D110, D126, D368; boards Consola-Comprovacio-Ritme ①, -Casos ⑤, D363-Consola-Reclamacio), over the
   whole body under the header, from «Comprovar cartró» or a Check's «+ Candidat»:
-  - left: «Qui ha cantat?», Línia or Quina (no choice in the Desgraciat round), the numbers so far as chips and the
-    one being typed, then the keys;
+  - left: what's claimed, «Han cantat línia» or «quina» («Últim cartró dempeus» in the Desgraciat): the show knows it,
+    so the pad never asks (F13; show-data.ts claimKind); the numbers so far as chips and the one being typed, then the
+    keys;
   - right: «Torna a la quina» (D164: back to the round's screen; it leaves Parlem as it is) and «+ Candidat» (the typed
     number becomes a chip, hook claim-chip-add); Parlem alone, the full width (D363: opening the pad doesn't turn it on,
     the presenters press it; its hold is Pausa, as on the play screen); and the big «Comprovar» (the default action: A,
@@ -18,14 +19,12 @@
   import { claimedCards } from '../logic/claim-pad.ts';
   import { talkMode } from '../logic/check.ts';
   import { padKeyFromKeyboard, type PadKey } from '../logic/numpad.ts';
-  import { claimKindsOf } from '../logic/show-data.ts';
   import Notice from '../../../packages/ui/components/Notice.svelte';
   import { S } from '../strings.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
   import { ACTIONS, ICONS, NOTICES, asDefault } from '../actions.ts';
   import NumberField from '../../../packages/ui/components/NumberField.svelte';
   import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
-  import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
   import NowLine from './NowLine.svelte';
   import { touchPress, touchTap } from '../../../packages/ui/sounds/touch.ts';
@@ -39,7 +38,7 @@
   let added = $state<number | null>(null);
 
   const pad = $derived(model.pad);
-  const kinds = $derived(claimKindsOf(model.show.state));
+  const kind = $derived(model.claimKind);
   const claim = $derived(model.padClaim);
   const ids = $derived(claim ? claimedCards(claim) : (pad?.chips.map((c) => c.cardId) ?? []));
   const isDefault = $derived(model.defaultAction?.control === 'claimPad');
@@ -108,13 +107,9 @@
       <NowLine />
       <div class="panel claim-pad__entry">
         <div class="claim-pad__head">
-          <h2 class="panel__label" id="{uid}-title">{S.numpad.title}</h2>
+          <h2 class="panel__label" id="{uid}-title">{S.numpad.title(kind)}</h2>
           <p class="claim-pad__same">{S.numpad.same}</p>
         </div>
-
-        {#if kinds.length > 1}
-          <SegmentedControl class="claim-pad__kind" label={S.numpad.kind} options={kinds.map((k) => ({ id: k, label: S.numpad.kinds[k] }))} value={pad.kind} onchange={(k) => model.padKind(k)} />
-        {/if}
 
         <div class="claim-pad__numbers">
           <ul class="claim-pad__chips" aria-label={S.check.claims}>
@@ -152,7 +147,7 @@
         {...asDefault(ACTIONS.padSubmit, isDefault)}
         class="claim-pad__submit"
         label={S.numpad.submit(ids)}
-        note={S.numpad.submitNote(pad.kind, ids)}
+        note={S.numpad.submitNote(kind, ids)}
         disabled={claim === null || !model.can('claim')}
         onclick={submit}
       />

@@ -38,7 +38,7 @@ import {
   type FinalePadState,
 } from './logic/finale.ts';
 import type { PadKey } from './logic/numpad.ts';
-import { defaultClaimKind, songIndex, type ClaimKind } from './logic/show-data.ts';
+import { claimKind, songIndex } from './logic/show-data.ts';
 import { acceptUpcoming, forecastWins, freshUpcoming, roundSongs, shouldAskUpcoming, upcomingMoment, wantsUpcoming, type UpcomingSongs } from './logic/upcoming.ts';
 import { canSend, controlsModel, sceneContext } from './logic/scene.ts';
 import { EMPTY_TAB_MEMORY, fallenBetween, helperTabAfter, type HelperTab, type TabMemory } from './logic/standing.ts';
@@ -200,8 +200,10 @@ export class ConsoleModel {
     const cards = this.catalog?.cards ?? null;
     return { maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax, maxCards: CONSOLE.claimMaxCards, known: (id) => (cards ? cards.has(id) : null) };
   });
+  /** What a Claim is now (F13: the pad never asks; show-data.ts claimKind). */
+  readonly claimKind = $derived(claimKind(this.show.state));
   /** What the pad's «Comprovar» would claim now, or null. */
-  readonly padClaim = $derived(this.pad ? padClaim(this.pad, this.padRules) : null);
+  readonly padClaim = $derived(this.pad ? padClaim(this.pad, this.padRules, this.claimKind) : null);
   /** What the finalists' pad's big button would send now, or null. */
   readonly finaleCommand = $derived(this.finalePad ? finalePadCommand(this.finalePad, CONSOLE.finale.minFinalists) : null);
   /** "Go ahead" here: the control drawn as primary, and what the Wii's A sends (logic/default-action.ts). */
@@ -383,9 +385,9 @@ export class ConsoleModel {
     return reqId;
   };
 
-  /** Open the claim pad: what the round can be won by, as the Phase climbs (Línia or Quina). */
-  openPad(kind: ClaimKind = defaultClaimKind(this.show.state)): void {
-    this.pad = openPad(kind);
+  /** Open the claim pad. */
+  openPad(): void {
+    this.pad = openPad();
   }
 
   closePad(): void {
@@ -394,10 +396,6 @@ export class ConsoleModel {
 
   padPress(key: PadKey): void {
     if (this.pad) this.pad = padKey(this.pad, key, this.padRules);
-  }
-
-  padKind(kind: ClaimKind): void {
-    if (this.pad) this.pad = { ...this.pad, kind };
   }
 
   /** «+ Un altre»: the typed number becomes a chip, or is refused (the pad shows why). */
@@ -628,7 +626,7 @@ export class ConsoleModel {
     const sent = this.padSent;
     if (rejection.reason === 'unknownCard' && sent?.reqId === rejection.reqId) {
       this.padSent = null;
-      this.pad = padAfterUnknown(sent.claim, rejection.detail, defaultClaimKind(this.show.state));
+      this.pad = padAfterUnknown(sent.claim, rejection.detail);
       return;
     }
     // The finalists the pad sent, refused (D168): back on the pad, privately, the refused number in red.

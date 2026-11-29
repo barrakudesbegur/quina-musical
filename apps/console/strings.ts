@@ -764,10 +764,9 @@ export const S = {
   /** The claim pad (D110, D126; boards Consola-Comprovacio-Ritme ①, -Casos ⑤). */
   numpad: {
     label: 'Cantar cartrons',
-    title: 'Qui ha cantat?',
+    /** What's claimed: the show knows it, so the pad doesn't ask (F13). */
+    title: (kind: WinKind) => (kind === 'standing' ? CA.concepts.lastStanding : `Han cantat ${kindLabel[kind].toLowerCase()}`),
     same: 'tots els números, el mateix premi',
-    kind: 'Què canta?',
-    kinds: kindLabel,
     display: 'Número de cartró',
     keypad: 'Teclat del número',
     chip: (id: number) => `#${id}`,

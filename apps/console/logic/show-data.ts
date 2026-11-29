@@ -108,14 +108,16 @@ export function winnersByRound(winners: readonly WinnerInfo[]): WinnersByRound[]
 /** A Claim's kind as `claim` takes it ('standing' in the Desgraciat round). */
 export type ClaimKind = NonNullable<CommandFields['claim']['kind']>;
 
-/** The kind of the next Claim when the presenters don't pick one: what the Phase is climbing towards; in the
- * Desgraciat round always the last card standing (its only win). */
-export function defaultClaimKind(state: ShowState | null): ClaimKind {
+/**
+ * What a Claim is now: the console knows, so the claim pad never asks (F13). In the Desgraciat round always the last
+ * card standing (its only win). In a Check, the kind of the card on screen: «+ Candidat» adds a card for the same prize
+ * (D110). In a Line's Celebration, one more Line: a late claim on the same landing shares the prize (game-rules › Ties),
+ * and the engine keeps the Celebration going for it. Otherwise a Line until the round's Line is won, then a Bingo.
+ */
+export function claimKind(state: ShowState | null): ClaimKind {
   if (!state) return 'line';
   if (state.round.kind === 'desgraciat' || state.cards.climbingTo === 'standing') return 'standing';
+  if (state.scene === 'check' && state.check) return state.check.kind;
+  if (state.scene === 'celebration' && state.celebration?.kind === 'line') return 'line';
   return state.cards.climbingTo === 'bingo' || state.round.lineConfirmed ? 'bingo' : 'line';
 }
-
-/** The kinds the claim pad offers this round (winKindsOf): Line and Quina, or only the last card standing, which
- * needs no choice. */
-export const claimKindsOf = (state: ShowState | null): readonly ClaimKind[] => winKindsOf(state?.round.kind ?? 'normal');

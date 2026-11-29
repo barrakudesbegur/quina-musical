@@ -1,6 +1,6 @@
 // The claim pad (D110, D126; boards Consola-Comprovacio-Ritme ①, -Casos ⑤): the presenter types a number, and
 // «+ Candidat» turns it into a chip; «Comprovar» claims every chip (and the number still typed), in that order, for one
-// prize. A number that isn't a printed card is refused here, in private: it stays
+// prize, of the kind the show is at (show-data.ts claimKind: the pad never asks, F13). A number that isn't a printed card is refused here, in private: it stays
 // typed, in red, and nothing reaches the engine. The console knows the printed numbers from the cards catalogue when
 // it has one; without it the engine checks, and its `unknownCard` rejection names the chips to mark. Pure.
 import type { CommandFields } from '@quina/protocol';
@@ -17,7 +17,6 @@ export interface PadChip {
 export interface ClaimPadState {
   digits: string;
   chips: readonly PadChip[];
-  kind: ClaimKind;
   /** The typed number was refused («Aquest cartró no existeix»): it stays typed, in red, until it's edited. */
   refused: boolean;
 }
@@ -29,7 +28,7 @@ export interface ClaimPadRules extends PadLimits {
   maxCards: number;
 }
 
-export const openPad = (kind: ClaimKind): ClaimPadState => ({ digits: '', chips: [], kind, refused: false });
+export const openPad = (): ClaimPadState => ({ digits: '', chips: [], refused: false });
 
 /** A key on the pad: the typed number changes, and a refusal's red goes. */
 export const padKey = (pad: ClaimPadState, key: PadKey, rules: ClaimPadRules): ClaimPadState => ({ ...pad, digits: padPress(pad.digits, key, rules), refused: false });
@@ -49,15 +48,15 @@ export function addTyped(pad: ClaimPadState, rules: ClaimPadRules): { pad: Claim
 
 export const removeChip = (pad: ClaimPadState, cardId: number): ClaimPadState => ({ ...pad, chips: pad.chips.filter((c) => c.cardId !== cardId) });
 
-/** The claim «Comprovar» sends: every chip, then the number still typed; null when there's nothing to claim, or a
- * number is refused (typed, or a chip the engine named). */
-export function padClaim(pad: ClaimPadState, rules: ClaimPadRules): CommandFields['claim'] | null {
+/** The claim «Comprovar» sends, of `kind`: every chip, then the number still typed; null when there's nothing to claim,
+ * or a number is refused (typed, or a chip the engine named). */
+export function padClaim(pad: ClaimPadState, rules: ClaimPadRules, kind: ClaimKind): CommandFields['claim'] | null {
   const added = addTyped(pad, rules);
   if (added.outcome === 'unknown' || added.outcome === 'full' || pad.refused) return null;
   const chips = added.pad.chips;
   if (chips.length === 0 || chips.some((c) => c.unknown)) return null;
   const cardIds = chips.map((c) => c.cardId);
-  return cardIds.length === 1 ? { cardId: cardIds[0], kind: pad.kind } : { cardIds, kind: pad.kind };
+  return cardIds.length === 1 ? { cardId: cardIds[0], kind } : { cardIds, kind };
 }
 
 /** The cards a claim names, in order. */
@@ -67,7 +66,7 @@ export const claimedCards = (claim: CommandFields['claim']): number[] => claim.c
  * The engine refused the claim as `unknownCard` (D126): its `detail` lists the numbers ("999,1204"). The pad comes
  * back with the claim's cards as chips, those marked; the presenter removes or retypes them.
  */
-export function padAfterUnknown(claim: CommandFields['claim'], detail: string | null | undefined, fallbackKind: ClaimKind): ClaimPadState {
+export function padAfterUnknown(claim: CommandFields['claim'], detail: string | null | undefined): ClaimPadState {
   const unknown = new Set((detail ?? '').split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0));
-  return { digits: '', refused: false, kind: claim.kind ?? fallbackKind, chips: claimedCards(claim).map((cardId) => ({ cardId, unknown: unknown.has(cardId) })) };
+  return { digits: '', refused: false, chips: claimedCards(claim).map((cardId) => ({ cardId, unknown: unknown.has(cardId) })) };
 }

@@ -6,7 +6,7 @@ import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, wiiLink } from '../../../../console/logic/status.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, liveToasts, pushToast, releaseToasts, shownToasts, type Toast } from '../../../../console/logic/toasts.ts';
 import { consoleLinkFor, normalizeLabel, resolveLabel, resolveTheme } from '../../../../console/logic/device.ts';
-import { defaultClaimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
+import { claimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { PROTOCOL_VERSION } from '@quina/protocol';
 import { S } from '../../../../console/strings.ts';
@@ -211,11 +211,23 @@ test('song titles come from the snapshot first', () => {
   assert.equal(songTitleOf(null, s, null), null);
 });
 
-test('a Claim defaults to what the Phase climbs towards', () => {
+test('a Claim is what the show is at, so the claim pad never asks «Línia o Quina» (F13)', () => {
   const s = FIXTURES.play(NOW).state;
-  assert.equal(defaultClaimKind(s), 'line');
-  assert.equal(defaultClaimKind({ ...s, round: { ...s.round, lineConfirmed: true } }), 'bingo');
-  assert.equal(defaultClaimKind(null), 'line');
+  assert.equal(claimKind(s), 'line', 'before the round\'s Line is won');
+  assert.equal(claimKind({ ...s, round: { ...s.round, lineConfirmed: true } }), 'bingo', 'after it');
+  assert.equal(claimKind({ ...s, cards: { ...s.cards, climbingTo: 'bingo' } }), 'bingo');
+  assert.equal(claimKind(null), 'line');
+  // In a Line's Celebration, a late Line on the same landing shares the prize (game-rules › Ties).
+  assert.equal(claimKind(FIXTURES.celebration(NOW).state), 'line');
+  assert.equal(claimKind(FIXTURES.celebrationBingo(NOW).state), 'bingo');
+  // In a Check, «+ Candidat» adds a card for the prize on screen (D110), whatever the round is at.
+  const check = FIXTURES.check(NOW).state;
+  assert.equal(claimKind({ ...check, round: { ...check.round, lineConfirmed: true } }), 'line', 'a Check of a Line (one from the Line\'s Celebration)');
+  assert.equal(claimKind({ ...check, check: check.check && { ...check.check, kind: 'bingo' } }), 'bingo');
+  assert.equal(S.numpad.title('line'), 'Han cantat línia');
+  assert.equal(S.numpad.title('bingo'), 'Han cantat quina');
+  assert.equal(S.numpad.title('standing'), 'Últim cartró dempeus');
+  assert.equal('kinds' in S.numpad, false, 'no Línia / Quina choice');
 });
 
 test('an unpaired device is told so: connected, silent relay, after the grace, not on the laptop itself', () => {

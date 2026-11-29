@@ -148,7 +148,6 @@ test('Parlem shows on the claim pad and through the whole Check, in Parlem\'s pl
   assert.equal(talkMode(inCheck), null, 'Parlem off in a Check until a presenter presses it');
   assert.equal(talkMode({ ...inCheck, checkParlem: true }), 'talk', "the Check's own Parlem (the engine's checkParlem)");
   assert.equal(talkMode({ ...FIXTURES.play(NOW).state, checkParlem: true }), null, 'outside a Check the round\'s Hold says it');
-  assert.equal(S.numpad.title, 'Qui ha cantat?');
   assert.equal('moreTitle' in S.numpad, false, '«Algú més?» is gone from the pad');
 });
 
