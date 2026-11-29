@@ -63,6 +63,8 @@ export class Garland {
     );
     // A run (`wave`, `win`) is one box's bulbs long, wings or not, so 4:3 looks as it did and the wings carry it on.
     this.root.style.setProperty('--n', String(box.bulbs));
+    // The boards' swags centred on the screen, whatever its width (F7), and the wings past them.
+    this.root.style.setProperty('--garland-box-w', `${box.width}px`);
     this.root.style.setProperty('--garland-wing', `${wing}px`);
   }
 

@@ -7,6 +7,8 @@ export interface SceneEnv {
   /** Random source for purely visual choices (Shuffle order, confetti, twinkle). */
   random: () => number;
   reducedMotion: () => boolean;
+  /** The box the scenes are laid out in, in box px: the whole screen (1440 × 1080 at 4:3, 1920 × 1080 at 16:9; F7). */
+  box: () => { width: number; height: number };
 }
 
 /**

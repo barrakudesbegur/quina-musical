@@ -17,7 +17,7 @@ import { LINE_ICONS } from '../../../packages/ui/icons/line.ts';
 import { RingElement } from '../../../packages/ui/components/ring-dom.ts';
 import { StickerWallDom } from '../../../packages/ui/components/sticker-wall-dom.ts';
 import { wallSeed } from '../../../packages/ui/components/sticker-wall.ts';
-import { sceneRoot, type SceneRenderer } from './scene.ts';
+import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
 
 /** What the ring's face says: the rough minutes, "<1" under a minute, or the clock time when it's far off, its am/pm
  * as the unit so Londrina's capitals leave it lowercase (D114). */
@@ -115,16 +115,17 @@ class NightTimeline {
     this.root = h('div', { class: 'interval__timeline', hidden: true }, this.track, this.balls);
   }
 
-  set(timeline: BreakTimeline | null): void {
+  /** The night's timeline, centred in a box `boxWidth` px wide (the whole screen's, F7). */
+  set(timeline: BreakTimeline | null, boxWidth: number): void {
     setHidden(this.root, timeline === null);
-    const key = timeline ? JSON.stringify(timeline) : '';
+    const key = timeline ? `${boxWidth}:${JSON.stringify(timeline)}` : '';
     if (!timeline || key === this.key) return;
     this.key = key;
     const sizes = STAGE.break.timeline;
     const layout = timelineLayout(timeline, sizes);
     this.root.style.setProperty('--timeline-w', `${layout.width}px`);
-    // A night with more rounds than fit the box shrinks to fit (this year's 12 fit at full size).
-    this.root.style.setProperty('--timeline-fit', String(Math.min(1, STAGE.box.width / layout.width)));
+    // A night with more rounds than fit the screen shrinks to fit (this year's 12 fit at full size, even at 4:3).
+    this.root.style.setProperty('--timeline-fit', String(Math.min(1, boxWidth / layout.width)));
     const at = (left: number, width?: number) => `left:${left}px${width === undefined ? '' : `;width:${width}px`}`;
     this.track.replaceChildren(
       ...layout.lines.map((l) => h('span', { class: 'interval__line', attrs: { style: at(l.left, l.width) } })),
@@ -160,8 +161,10 @@ export class IntervalScene implements SceneRenderer<IntervalView> {
     'interval__wall',
   );
   private body: IntervalView | null = null;
+  private readonly env: SceneEnv;
 
-  constructor() {
+  constructor(env: SceneEnv) {
+    this.env = env;
     this.root.dataset.testid = 'interval';
     const sizes = STAGE.break;
     this.root.style.setProperty('--timeline-top', `${sizes.timeline.top}px`);
@@ -174,7 +177,7 @@ export class IntervalScene implements SceneRenderer<IntervalView> {
 
   render(body: IntervalView): void {
     this.body = body;
-    this.timeline.set(body.timeline);
+    this.timeline.set(body.timeline, this.env.box().width);
     setHidden(this.price, body.price === null);
     if (body.price) {
       const price = priceLabel(body.price.cents) ?? '';

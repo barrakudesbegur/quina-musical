@@ -23,11 +23,13 @@ export const STAGE = Object.freeze({
   /** How many songs the row under the play scene's title shows: the ones before the current song (D294's board). */
   recentSongs: 3,
   /**
-   * The Heat garland across the top (the S2 board on Projector-Joc: 1440 × 120, 4 swags, 34 bulbs, hung 26 px above
-   * the box's top edge, so the hooks are off screen). Its lights play the patterns of packages/ui/motion/garland.ts,
-   * with a flame behind every `flameEvery`-th bulb when very hot (17). `wingSwags` more swags hang past each side
-   * of the box, shown on screens wider than 4:3 (16:10, 16:9: D276), so the garland reaches the screen's edges; a
-   * wing must hold a whole number of bulbs (2 swags: 17), and reaches 720 px out (up to a 2:1 screen).
+   * The Heat garland across the top (the S2 board on Projector-Joc: 1440 × 120, 4 swags, 34 bulbs), centred on the
+   * screen and hung from its top edge, the hooks on the edge (`top`: the wire's height at the hooks in its own box,
+   * which stage.css's `--stage-garland-top` puts 20 px down), so every bulb shows whole (F5, 29 Nov). Its lights play
+   * the patterns of packages/ui/motion/garland.ts, with a flame behind every `flameEvery`-th bulb when very hot (17).
+   * `wingSwags` more swags hang past each side of the boards' 1440 px, shown on screens wider than 4:3 (16:10, 16:9 and
+   * wider: D276, F7), so the garland reaches the screen's edges; a wing must hold a whole number of bulbs (2 swags: 17),
+   * and reaches 720 px out (up to 2880 box px, a 2.67:1 screen).
    */
   garland: Object.freeze({ width: 1440, height: 120, swags: 4, bulbs: 34, top: -14, sag: 62, flameEvery: 2, wingSwags: 2 }),
   /** How often the garland repaints. Heat eases over ~20 s, so 4 Hz is plenty. */
@@ -127,8 +129,8 @@ export const STAGE = Object.freeze({
     wall: Object.freeze({ top: 625, height: 470, gap: 28 }),
   }),
   shuffle: Object.freeze({
-    /** Where the grid of covers lies, in the box (px). */
-    area: Object.freeze({ x: 40, y: 40, width: 1360, height: 1000 }),
+    /** The grid of covers fills the screen, this far in from its edges (px; 1360 × 1000 at 4:3). */
+    margin: 40,
     /** With reduced motion, the area's bottom left to the «Barrejant…» caption, so it never sits on the last row. */
     captionRoom: 80,
     /** Share of the Shuffle window for each step: grid appears, jiggles, covers fly, the drum settles. */

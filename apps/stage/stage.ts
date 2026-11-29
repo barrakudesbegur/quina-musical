@@ -4,10 +4,10 @@
 // steps, the Shuffle, Heat) are computed on every frame from the show's timestamps (`momentsOf`), set
 // `data-anim` hooks and are announced as `quina:anim` events on the root, for a theme script.
 //
-// Read-only: the stage never sends a command. Layout: a 1440×1080 reference box scaled to fit (pillarboxed at
-// 16:10 and 16:9), with the drum's band stretched to the full screen width. In the show page the band is left open so
-// the real drum shows through; on the projector page (main.ts, D348) the page draws the drum in it; standalone (a demo
-// fixture), a labelled placeholder stands in for it.
+// Read-only: the stage never sends a command. Layout: the box the scenes are laid out in is the whole screen (F7): the
+// 1440×1080 reference box scaled to just fit, and as wide (or tall) as the screen at that scale, with the drum's band
+// across it. In the show page the band is left open so the real drum shows through; on the projector page (main.ts,
+// D348) the page draws the drum in it; standalone (a demo fixture), a labelled placeholder stands in for it.
 import type { ShowState } from '@quina/protocol';
 import type { Bus } from '../show/engine/src/net/bus.ts';
 import type { ShowClient } from '../../packages/ui/client/show-client.ts';
@@ -21,7 +21,7 @@ import '../../packages/ui/tokens.css';
 import './stage.css';
 import { STAGE } from './config.ts';
 import { activeHeatSample, garlandLook, heatDisplay } from './model/garland.ts';
-import { bandOnScreen, boxBleed, fitBox } from './model/layout.ts';
+import { bandOnScreen, fitBox } from './model/layout.ts';
 import { diffMoments, momentsOf, type AnimDetail, type Moments } from './model/moments.ts';
 import { pruneSpinNote, type SpinNote } from './model/motion.ts';
 import { NO_CHECK_MEMORY, rememberCheck, type CheckMemory } from './model/check.ts';
@@ -133,6 +133,8 @@ class Stage {
   /** The drum's band in the box: smaller and higher during the Desgraciat's finale (`finale-enter`). */
   private band: { readonly top: number; readonly height: number } = STAGE.drumBand;
   private bandTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The box in box px: the whole screen (`layout`). */
+  private boxSize: { width: number; height: number } = { width: STAGE.box.width, height: STAGE.box.height };
   private leaveMs = 480;
   private frame = 0;
   private destroyed = false;
@@ -148,14 +150,14 @@ class Stage {
     this.state = source.latest();
     this.checkMemory = rememberCheck(NO_CHECK_MEMORY, this.state?.check);
 
-    const env: SceneEnv = { random: this.random, reducedMotion: () => this.reducedMotion };
+    const env: SceneEnv = { random: this.random, reducedMotion: () => this.reducedMotion, box: () => this.boxSize };
     this.scenes = {
       before: new BeforeScene(),
       roundStart: new RoundStartScene(env),
       play: new PlayScene(env),
       check: new CheckScene(),
       celebration: new CelebrationScene(env),
-      interval: new IntervalScene(),
+      interval: new IntervalScene(env),
       after: new AfterScene(env),
     };
 
@@ -418,20 +420,18 @@ class Stage {
     this.layout();
   }
 
-  /** Fit the box to the screen and stretch the drum band across it. */
+  /** Fit the box to the screen (it is the whole screen, F7) and stretch the drum band across it. */
   private layout(): void {
     const width = this.root.clientWidth;
     const height = this.root.clientHeight;
     const fit = fitBox(width, height, STAGE.box.width, STAGE.box.height);
     const band = bandOnScreen(fit, this.band);
-    const bleed = boxBleed(fit);
-    setVar(this.root, '--box-x', `${fit.x}px`);
-    setVar(this.root, '--box-y', `${fit.y}px`);
+    this.boxSize = { width: fit.width, height: fit.height };
+    setVar(this.root, '--box-w', `${fit.width}px`);
+    setVar(this.root, '--box-h', `${fit.height}px`);
     setVar(this.root, '--box-scale', String(fit.scale));
-    // The screen past the box's sides (16:10, 16:9: D276), in box px: the screen-wide layers reach into it.
-    setVar(this.root, '--box-bleed-x', `${bleed.x}px`);
-    setVar(this.root, '--box-bleed-y', `${bleed.y}px`);
-    setData(this.root, 'wide', bleed.x >= 1 ? '' : null);
+    // Wider than the boards' 1440 px (16:10, 16:9 and wider: D276): the garland's wings show.
+    setData(this.root, 'wide', fit.width > STAGE.box.width ? '' : null);
     setVar(this.root, '--band-top', `${band.top}px`);
     setVar(this.root, '--band-h', `${band.height}px`);
     if (this.mode === 'overlay') {

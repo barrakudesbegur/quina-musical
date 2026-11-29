@@ -1,33 +1,27 @@
-// Fitting the reference box (1440×1080) to the screen: scaled to fit and centred (pillarboxed at 16:10 and 16:9),
-// with the drum's band stretched to the screen's full width, and the bleed the screen-wide layers reach into. Pure.
+// Fitting the scenes to the screen (29 Nov, the user's F7; D276): the projected picture is the whole screen, so the box
+// the scenes are laid out in IS the screen. It is scaled so the reference box (1440×1080, the boards') just fits, and
+// then is as big as the screen at that scale: 1080 box px high and as wide as the screen (1440 at 4:3, 1728 at 16:10,
+// 1920 at 16:9, 2560 at 2560×1080), or 1440 wide and taller on a screen taller than 4:3. Nothing is letterboxed. Pure.
 
 export interface BoxFit {
+  /** Screen px per box px. */
   scale: number;
-  /** Top-left corner of the scaled box on the screen (px). */
-  x: number;
-  y: number;
+  /** The box, in box px: the whole screen, never smaller than the reference box. */
+  width: number;
+  height: number;
 }
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
 
 export function fitBox(viewWidth: number, viewHeight: number, boxWidth: number, boxHeight: number): BoxFit {
-  if (viewWidth <= 0 || viewHeight <= 0 || boxWidth <= 0 || boxHeight <= 0) return { scale: 0, x: 0, y: 0 };
+  if (viewWidth <= 0 || viewHeight <= 0 || boxWidth <= 0 || boxHeight <= 0) return { scale: 0, width: boxWidth, height: boxHeight };
   const scale = Math.min(viewWidth / boxWidth, viewHeight / boxHeight);
-  return { scale, x: (viewWidth - boxWidth * scale) / 2, y: (viewHeight - boxHeight * scale) / 2 };
+  return { scale, width: Math.max(boxWidth, round2(viewWidth / scale)), height: Math.max(boxHeight, round2(viewHeight / scale)) };
 }
 
 /**
- * How far the screen reaches past the box on each side, in box px: 0 at 4:3, 144 at 16:10, 240 at 16:9 (`x`), and
- * `y` on a screen taller than 4:3. The layers that span the screen (the garland, the paper, the flash, the finale's
- * floor and light) reach this far out of the box; everything else stays inside it.
- */
-export function boxBleed(fit: BoxFit): { x: number; y: number } {
-  if (fit.scale <= 0) return { x: 0, y: 0 };
-  const box = (v: number) => Math.round((v / fit.scale) * 100) / 100;
-  return { x: box(fit.x), y: box(fit.y) };
-}
-
-/**
- * A paper rain's piece count on a canvas `width` px wide, for `count` pieces per box width: a wider screen's rain
- * (16:10, 16:9: the canvas reaches into the bleed) is as dense as the 4:3 one, never sparser.
+ * A paper rain's piece count on a canvas `width` px wide, for `count` pieces per reference box width: a wider screen's
+ * rain (16:10, 16:9: the canvas is the whole screen) is as dense as the 4:3 one, never sparser.
  */
 export function paperCount(count: number, width: number, boxWidth: number): number {
   if (boxWidth <= 0 || !(width > boxWidth)) return count;
@@ -36,7 +30,7 @@ export function paperCount(count: number, width: number, boxWidth: number): numb
 
 /** The drum's band on the screen (px): the whole width, at the box's band height. */
 export function bandOnScreen(fit: BoxFit, band: { top: number; height: number }): { top: number; height: number } {
-  return { top: fit.y + band.top * fit.scale, height: band.height * fit.scale };
+  return { top: band.top * fit.scale, height: band.height * fit.scale };
 }
 
 /**
