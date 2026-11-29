@@ -14,6 +14,7 @@
     "test:pipeline": "../../tools/prep/.venv/bin/python -m pytest ../../tools/prep/tests",
     "analyze": "../../tools/prep/.venv/bin/python ../../tools/prep/analyze.py",
     "validate": "../../tools/prep/.venv/bin/python ../../tools/prep/validate.py",
+    "test:node-audio": "node --test \"tests/node-audio/*.test.ts\"",
     "test:ui": "tsc -p tsconfig.ui.json && svelte-check --tsconfig ./tsconfig.ui.json --threshold error && node --test \"tests/ui/**/*.test.ts\""
   },
   "dependencies": {
