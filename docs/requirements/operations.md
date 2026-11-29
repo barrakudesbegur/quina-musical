@@ -38,6 +38,16 @@ _From event.md › What must never fail; [ADR 0003](../adr/0003-cloud-owns-the-g
 - **One deploy serves both addresses:** the test address and the QR address are the same Worker, so every deploy changes what the printed QR codes open. After the code freeze, deploys are only fixes. From this year's cards on, every deploy names its pool, and the preflight checks that the cloud's cards match it: a deploy that fell back to the default pool would put last year's test cards on the QR address.
 - **The deployed cloud learns a new value before any laptop journals it.** A journal entry the cloud refuses stops the laptop's uploads, and with them every phone update for the rest of the night. So a new round kind, win kind or similar reaches the deployed cloud first: the protocol change, then the cloud's acceptance and a redeploy, then the engine journaling it.
 
+## Setting up
+
+_The Mac app (D282, D348–D362, D369–D374), being built now (D370; plan in temp/mac-app/plan.md)._
+
+- **The Mac app runs the night laptop:** a plain macOS app (D357, D369's defaults) in the menu bar (D350): a window with six panes (Estat, Pantalles, Adreces, Comandament, So, Comprovacions), standard alerts, a Settings window, a template menu-bar icon, notifications for each new FALLA with the window closed (D354). It keeps running with its window closed.
+- **Its parts (D360):** the Swift app is a dumb view; one long-lived Node supervisor holds every rule and Catalan word (apps/mac/supervisor) and runs the show (the relay and, from M4b, the engine in Node, D348), the cloud link, keep-awake, the preflight and the Wii remote (D361). The app reattaches to a running supervisor after a crash, and a respawned supervisor reattaches to the running show (D374), so the music never stops for the app.
+- **Install:** `npm run mac` builds and installs `~/Applications/Quina Musical.app` with its own copy of Node, and opens it. Building needs only the Command Line Tools. «Prepara aquest portàtil» does every step a script can (D362); by hand: the link's `.env.link`, pressing SYNC on the remote. The remote's steps are optional (D372).
+- **Each screen's delay (D349, D372):** the delay applied is the sound's travel from the speakers minus the projector's own lag; «Calibra» and «Identifica» only before the start and in a Break (D355).
+- **Verify runs never touch the person's app:** `npm run mac -- --variant verify --dest ~/Library/Caches/Quina-verify/<x>` (its own bundle id and home), then `…/Contents/MacOS/QuinaMusical --home <scratch> --port <n> --no-notification-request [--test-socket]`; the supervisor alone: `node apps/mac/supervisor/main.ts --home <dir> --port <n>`, driven by `node apps/mac/tools/appctl.ts --home <dir> view|cmd|wait-for-state|send|watch`.
+
 ## The public feed's privacy
 
 _From event.md › Fairness and trust (The ending stays secret), Prizes and sponsors (The reveal)._
