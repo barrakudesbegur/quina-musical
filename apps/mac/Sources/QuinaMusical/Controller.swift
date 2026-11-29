@@ -16,6 +16,8 @@ final class Controller {
   /// The WKWebView windows `view.windows` asks for (live runs only; never in a Snapshot run).
   private(set) var webWindows: WebWindows?
   private var loginItem: LoginItem?
+  /// The permission alert last asked (Comandament's Input Monitoring), asked once per id.
+  private var askedPermission: String?
   private var notifier: Notifier?
   private var nextCommand = 1
   /// Commands sent and not yet acknowledged, by id.
@@ -133,6 +135,20 @@ final class Controller {
     if case .calibrate(let n) = store.sheet, !view.pantalles.screens.contains(where: { $0.n == n }) { store.sheet = nil }
     webWindows?.update(view.windows)
     if let toggle = view.settings.toggles.first(where: { $0.id == "openAtLogin" }) { loginItem?.apply(toggle.value) }
+    // macOS won't let the app read the Wii remote: say so once, over the Comandament pane; «Ara no» sends nothing.
+    if let ask = view.comandament.permission {
+      if askedPermission != ask.id {
+        askedPermission = ask.id
+        store.pane = .comandament
+        showWindow()
+        alerts.show(ask.alert, id: "permission:\(ask.id)", on: main.window) { [weak self] ok in
+          if ok { self?.perform(ask.confirm) }
+        }
+      }
+    } else if let id = askedPermission {
+      askedPermission = nil
+      alerts.withdraw(id: "permission:\(id)")
+    }
     // The supervisor's question (E12's take-over at the start): ask it once; take it away when the view drops it.
     if let prompt = view.prompt {
       if askedPrompt != prompt.id {

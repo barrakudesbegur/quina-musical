@@ -23,9 +23,11 @@ struct SnapshotJob {
 
 @MainActor
 final class Snapshotter {
-  /// What the hook can't draw (a real notification needs the person's permission prompt; Input Monitoring's alert
-  /// isn't in the view): written as a .txt beside the would-be image.
-  static let notDrawable = ["notify", "notices.firstClose", "swift:inputMonitoring"]
+  /// What the hook can't draw (a real notification needs the person's permission prompt): written as a .txt beside
+  /// the would-be image.
+  static let notDrawable = ["notify", "notices.firstClose"]
+  /// Comandament's Input Monitoring alert, drawn when the fixture's view asks for it (`comandament.permission`).
+  static let permissionAlert = "swift:inputMonitoring"
 
   // MARK: Running jobs
 
@@ -74,6 +76,11 @@ final class Snapshotter {
     controller.main.window.setContentSize(size)
 
     let open = job.open ?? ""
+    if open == Self.permissionAlert && fixture.view.comandament.permission == nil {
+      try "Not drawn: \(fixture.name)'s view doesn't ask for the Input Monitoring alert (comandament.permission, M7).\n"
+        .write(to: job.out.deletingPathExtension().appendingPathExtension("txt"), atomically: true, encoding: .utf8)
+      return
+    }
     if Self.notDrawable.contains(open) {
       try "Not drawn by the Snapshot hook: \(open) (\(fixture.name)).\n".write(to: job.out.deletingPathExtension().appendingPathExtension("txt"), atomically: true, encoding: .utf8)
       return
@@ -117,7 +124,7 @@ final class Snapshotter {
 
   static func open(_ open: String, in c: Controller, view v: AppView) throws {
     if open.isEmpty { return }
-    if open == "prompt" { c.apply(v); return }
+    if open == "prompt" || open == permissionAlert { c.apply(v); return }
     if open == "scrolledToBottom" { c.store.scrolledToBottom = true; return }
     if open.hasPrefix("copied:") {
       let id = String(open.dropFirst(7))

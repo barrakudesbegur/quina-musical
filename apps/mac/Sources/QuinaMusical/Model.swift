@@ -485,6 +485,17 @@ struct AppComandament: Codable, Equatable {
   var warning: Warning?
   var lost: Lost
   var keys: Keys
+  /// macOS hasn't let the app read the Wii remote (Input Monitoring): the alert to show once, its confirm opening System
+  /// Settings there; nil otherwise. Not in app.ts yet: M7 adds it (`AppComandament.permission`); absent decodes as nil.
+  var permission: AppPermissionAsk?
+}
+
+/// An alert the view asks for once (by id) whose confirm is a Swift action (opening System Settings), not a command;
+/// its cancel («Ara no») sends nothing.
+struct AppPermissionAsk: Codable, Equatable {
+  var id: String
+  var alert: AppAlert
+  var confirm: AppAction
 }
 
 struct AppSo: Codable, Equatable {
