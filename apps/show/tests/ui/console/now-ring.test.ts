@@ -102,4 +102,5 @@ test("the Desgraciat's last card standing: the ring points at its Check, not at 
   assert.notEqual(many.state, 'lastStanding', 'more than one standing: the usual states');
   const spin = fixture('desgraciatLast');
   assert.equal(ring({ ...spin, status: 'hold', hold: { reason: 'claim', sinceMs: NOW, ducked: true, holdMusic: false } as ShowState['hold'] }).state, 'checking', 'a Check wins');
+  assert.notEqual(ring(fixture('celebrationStanding')).state, 'lastStanding', 'won: «comprova el #57» goes with the round');
 });

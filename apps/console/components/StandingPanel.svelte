@@ -18,7 +18,7 @@
   import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
   import { songTitleOf } from '../logic/show-data.ts';
-  import { standingChips, standingSummary } from '../logic/standing.ts';
+  import { claimLastCard, standingChips, standingSummary } from '../logic/standing.ts';
   import { S } from '../strings.ts';
   import FinaleStage from './FinaleStage.svelte';
   import Icon from './Icon.svelte';
@@ -36,6 +36,8 @@
   const chips = $derived(summary?.ids ? standingChips(summary.ids, held, T.maxAnimated) : []);
   const drop = $derived(fall && summary && fall.countAfter === summary.count ? S.standing.drop(fall.cardIds.length, songTitleOf(fall.songId, snap, model.catalog)) : null);
   const isDefault = $derived(model.defaultAction?.control === 'claimLast');
+  /** «Comprovar #57»: only while the round is played (it goes with the round). */
+  const claimable = $derived(claimLastCard(summary, model.show.flow.scene));
 
   // standing-fall: a new fall holds its chips red, then lets them go (a tab opened later shows what's left of the hold).
   $effect(() => {
@@ -84,13 +86,15 @@
           <span class="standing__last-label">{S.standing.last}</span>
           <span class="standing__last-number">#{last}</span>
         </p>
-        <div class="standing__last-side">
-          <button type="button" class="action action--big standing__claim" data-color="orange" data-testid="claim-last" data-anim="press" data-default={isDefault || undefined} data-ring={isDefault ? 'orange' : undefined} disabled={!model.can('claim')} onclick={() => claimLast(last)}>
-            <Icon name="claim" /><span>{S.standing.claimLast(last)}</span>
-            {#if isDefault}<WiiBadge button="a" />{/if}
-          </button>
-          <p class="note">{S.standing.lastNote(last)}</p>
-        </div>
+        {#if claimable === last}
+          <div class="standing__last-side">
+            <button type="button" class="action action--big standing__claim" data-color="orange" data-testid="claim-last" data-anim="press" data-default={isDefault || undefined} data-ring={isDefault ? 'orange' : undefined} disabled={!model.can('claim')} onclick={() => claimLast(last)}>
+              <Icon name="claim" /><span>{S.standing.claimLast(last)}</span>
+              {#if isDefault}<WiiBadge button="a" />{/if}
+            </button>
+            <p class="note">{S.standing.lastNote(last)}</p>
+          </div>
+        {/if}
       </div>
     {:else if summary.count === 0}
       <p class="note note--warning">{S.standing.none}</p>

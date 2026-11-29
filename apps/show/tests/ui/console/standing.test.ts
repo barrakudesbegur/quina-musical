@@ -22,6 +22,7 @@ import {
   standingChips,
   standingFuture,
   standingSummary,
+  claimLastCard,
 } from '../../../../console/logic/standing.ts';
 import { S } from '../../../../console/strings.ts';
 
@@ -81,6 +82,17 @@ test('the count "N dempeus de M cartrons": the bar above 60, the sorted cards fr
   assert.equal(standingSummary({ count: 0, cardIds: [] }, 210)?.gold, false);
   assert.equal(standingSummary(null, 210), null, 'no cards in play');
   assert.equal(standingSummary({ count: 5, cardIds: [1, 2, 3, 4, 5] }, 0)?.total, null, 'an unknown total: no bar');
+});
+
+test('«Comprovar #57» only while the round is played: it goes with the round (its Celebration, the Break after it)', () => {
+  const last = state('desgraciatLast');
+  const summary = standingSummary(last.standing, 210);
+  assert.equal(claimLastCard(summary, flowOf(last).scene), 57);
+  const celebration = state('celebrationStanding');
+  assert.equal(claimLastCard(standingSummary(celebration.standing, 210), flowOf(celebration).scene), null, 'its Celebration');
+  const brk: FlowState = { ...last, scene: 'interval' };
+  assert.equal(claimLastCard(standingSummary(brk.standing, 210), flowOf(brk).scene), null, 'the Break (verify: «Comprovar #579» stayed)');
+  assert.equal(claimLastCard(summary, 'check'), null, 'its own Check on screen');
 });
 
 test('standing-fall: the cards missing from the new list fell; nothing to compare above 60 or across rounds', () => {

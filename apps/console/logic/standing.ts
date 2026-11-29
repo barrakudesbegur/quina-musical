@@ -3,7 +3,7 @@
 // the list only from STANDING_LIST_MAX cards down); which cards just fell is worked out here by comparing one
 // snapshot's list with the next (`standing-fall`), and the last card standing becomes the default action
 // (`standing-last`: logic/default-action.ts). Pure.
-import { STANDING_LIST_MAX, type FutureInfo, type RoundInfo, type ShowState, type StandingInfo } from '@quina/protocol';
+import { STANDING_LIST_MAX, type FutureInfo, type RoundInfo, type ShowScene, type ShowState, type StandingInfo } from '@quina/protocol';
 import { roundKey, type SongsAhead } from './future.ts';
 
 /** The helpers' tabs (HelperTabs.svelte; D170, D187): Estat, Cerca, Futur, Premis, Efectes. In the Desgraciat
@@ -76,6 +76,15 @@ export function standingSummary(standing: StandingInfo | null | undefined, valid
     last: count === 1 && ids?.length === 1 ? (ids[0] ?? null) : null,
     gold: count >= 1 && count <= STANDING_GOLD_FROM,
   };
+}
+
+/**
+ * The card the Dempeus tab offers «Comprovar #57» for (`standing-last`, the default action's): the last card standing,
+ * only while the round is played. Once it has ended (its Celebration, the Break that follows) the button goes, though
+ * the tab still names the last card standing.
+ */
+export function claimLastCard(summary: Pick<StandingSummary, 'last'> | null, scene: ShowScene): number | null {
+  return scene === 'play' ? (summary?.last ?? null) : null;
 }
 
 /**

@@ -97,8 +97,9 @@ export function nowRing({ state, flow, nowMs, lastSec }: RingInput): RingView {
 
   // The finale's winner waits for the cue, like the default action; while the finale is on, its finalists decide.
   if (state.finale?.winner && !state.finale.cued) return { ...base, state: 'finaleWinner', badge: 'final', cardId: state.finale.winner.cardId };
-  // The Desgraciat's last card standing: the ring points at the Check, like the default action does.
-  if (state.round.kind === 'desgraciat' && !state.finale && state.standing?.count === 1) return { ...base, state: 'lastStanding', badge: 'final', cardId: state.standing.cardIds?.[0] ?? null };
+  // The Desgraciat's last card standing: the ring points at the Check, like the default action does, only while the
+  // round is played (it goes with the round: not in its Celebration).
+  if (state.scene === 'play' && state.round.kind === 'desgraciat' && !state.finale && state.standing?.count === 1) return { ...base, state: 'lastStanding', badge: 'final', cardId: state.standing.cardIds?.[0] ?? null };
 
   const why = autoAdvanceStatus(state);
   if (why === 'running') {
