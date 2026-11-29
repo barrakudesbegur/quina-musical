@@ -6,7 +6,9 @@
 // - A correct Quina: green, «Quina correcta!»; the Desgraciat's end: green, «Tenim desgraciat!»; both stay until the
 //   screen changes (the Break, or whatever comes after the Celebration).
 // The public Check goes as its scene ends, so the phone keeps the decided ribbon itself (`prev`): a reload while it
-// shows brings it back only in the Celebration (from the round's winners), not in play after it.
+// shows brings it back only in the Celebration (from the round's winners), not in play after it. In a Celebration the
+// ribbon is always its winner's, live: a card checked after the winner's that failed (several cards, D110) never
+// stays over it (verify #4).
 import { celebrationOf, currentRound } from './view.ts';
 import type { PublicState, PublicWinKind } from '../feed/public.ts';
 
@@ -36,13 +38,15 @@ export function nextRibbon(prev: Ribbon | null, state: PublicState | null, nowMs
     const next = { round: check.round, cardId: check.cardId, kind: check.kind, result: check.result };
     return prev && same(prev, next) ? prev : { ...next, sinceMs: nowMs };
   }
-  if (prev && prev.result !== 'pending' && lasts(prev, state, nowMs)) return prev;
-  // The Celebration's prize (a phone that opens in it, or a Check it didn't see decided): the winner's card, green.
+  // The Celebration's prize: the winner's card, green, whatever was checked last (a phone that opens in it, or a Check it
+  // didn't see decided, too). A winner's ribbon already shown stays as it is (its card, and its time for a Line's end).
   const won = celebrationOf(state);
   if (won) {
+    if (prev && prev.result === 'valid' && prev.round === won.round && prev.kind === won.kind && won.cardIds.includes(prev.cardId)) return prev;
     const next = { round: won.round, cardId: won.cardIds[won.cardIds.length - 1], kind: won.kind, result: 'valid' as const };
     return prev && same(prev, next) ? prev : { ...next, sinceMs: nowMs };
   }
+  if (prev && prev.result !== 'pending' && lasts(prev, state, nowMs)) return prev;
   return null;
 }
 

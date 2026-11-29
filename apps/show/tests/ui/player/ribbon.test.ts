@@ -91,6 +91,36 @@ test('a correct Line: green through its Celebration and back in play, until the 
   assert.deepEqual(steps.map(shown), [['valid', 'line', 332], ['valid', 'line', 332], ['valid', 'line', 332], null]);
 });
 
+test("two cards, the winner's checked first: its Celebration shows the winner's green ribbon live, not the failed card's (verify #4)", () => {
+  const spin = { startAtMs: T + 40_000, landAtMs: T + 46_000 };
+  const steps = walk([
+    [at(check('valid', 'line', 175)), T],
+    [at(check('pending', 'line', 12)), T + 3000],
+    [at(check('invalid', 'line', 12)), T + 6000],
+    [at({ scene: 'celebration', winners: [win('line', [175])] }), T + 9000],
+    [at({ scene: 'celebration', winners: [win('line', [175])] }), T + 20_000],
+    [at({ winners: [win('line', [175])] }), T + 30_000], // back in play: a Line's until the next Spin starts
+    [at({ winners: [win('line', [175])], spin }), T + 40_000],
+  ]);
+  assert.deepEqual(steps.map(shown), [
+    ['valid', 'line', 175],
+    ['pending', 'line', 12],
+    ['invalid', 'line', 12],
+    ['valid', 'line', 175],
+    ['valid', 'line', 175],
+    ['valid', 'line', 175],
+    null,
+  ]);
+  // A reloaded phone sees the same (the verify's reload showed it; now every phone does, without one).
+  assert.deepEqual(shown(nextRibbon(null, at({ scene: 'celebration', winners: [win('line', [175])] }), T + 20_000)), ['valid', 'line', 175]);
+  // Two winners: the one already shown stays.
+  const [, both] = walk([
+    [at(check('valid', 'bingo', 301)), T],
+    [at({ scene: 'celebration', winners: [win('bingo', [301, 88])] }), T + 1000],
+  ]);
+  assert.deepEqual(shown(both), ['valid', 'bingo', 301]);
+});
+
 test('a correct Quina: green until the screen changes (the Break, a round\'s intro, the end), whatever spins', () => {
   for (const next of ['interval', 'roundStart', 'after'] as const) {
     const steps = walk([
