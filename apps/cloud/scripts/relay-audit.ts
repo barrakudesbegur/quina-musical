@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
+import { AUTO_SOUNDS_DEFAULT, type ShowState } from '@quina/protocol';
 import { freePort } from '../loadtest/dev-server.ts';
 import { PLAN, SECRET_PRIZE } from '../test/support/plan.ts';
 
@@ -94,8 +95,29 @@ try {
   await sleep(300);
   for (const p of [show, cloud, ...Object.values(peers)]) p.heard.length = 0;
 
-  // The show page emits private things.
-  show.send({ v, type: 'state', seq: 1, atMs: Date.now(), next: { songId: 42, title: 'SECRET NEXT', artist: 'x' }, possibleWinners: { line: [{ cardId: 7 }], bingo: [] }, resume: { text: 'Q1N-SECRET-3' } });
+  // The show page emits private things. The state is a whole one, as the engine sends it (typed, so a new field shows
+  // up here): the paired drum hears it redacted (packages/protocol/projector.ts), which reads its fields. No round's
+  // prizes are revealed yet, so the plan's round 2 stays locked for the stranger below.
+  const now = Date.now();
+  const secrets: ShowState = {
+    v, type: 'state', seq: 1, atMs: now, status: 'playing', pending: null, hold: null, holdMusic: false,
+    current: { songId: 7, title: 'Ara sona', artist: 'x', hookId: 'h1', firstPlay: false, posSec: 6, endsAtMs: now + 60000 },
+    next: { songId: 42, title: 'SECRET NEXT', artist: 'x' },
+    queue: { position: 3, length: 40 },
+    round: { number: 1, kind: 'normal', cardType: 'normal', side: 1, pool: '1', startedAtMs: now - 60000, targetEndMs: now + 60000, lineConfirmed: false },
+    game: { pace: 14, paceLocked: false, autoAdvance: true, autoAdvanceFinal: false, phaseOverride: null, nextRecipe: null, autoSounds: { ...AUTO_SOUNDS_DEFAULT } },
+    phase: 'late', heat: 0.5,
+    cards: { inPlay: '1-180', inPlayCount: 180, validCount: 170, phaseSource: 'cards', climbingTo: 'line' },
+    possibleWinners: { line: [{ cardId: 7, lines: [0], completedBy: 42 }], bingo: [] },
+    prizes: { revealed: [] },
+    pace: { sec: 14, firstPlaySec: 22, locked: false, nudge: 1, slotSec: 14, spinSec: 7 },
+    schedule: { roundEndMs: now + 60000, gameEndMs: now + 120000, roundDriftSec: 0, gameDriftSec: 0 },
+    autoAtMs: null, transition: null, suspense: null, landings: [], history: [],
+    scene: 'play', pause: null, shuffle: null, intro: null, claims: [], check: null, celebrationNext: null, celebration: null, interval: null, winners: [],
+    resume: { round: 1, kind: 'normal', shuffleSeed: 1, shuffleAttempts: 1, position: 3, lastSongId: 7, lineConfirmedFrom: null, text: 'Q1N-SECRET-3' },
+    throwSong: null, throwSongs: { throw: { title: 'x', artist: 'x', startSec: 1, dropSec: 2, durationSec: 3 }, storm: { title: 'x', artist: 'x', startSec: 1, dropSec: 2, durationSec: 3 } }, lastRound: false, finale: null,
+  };
+  show.send(secrets);
   show.send({ v, type: 'transition.scheduled', id: 't', to: 42, drum: { removeId: null, targetId: 42, minLaps: 1 }, spinStartAtMs: Date.now(), landAtMs: Date.now() + 5000 });
   show.send({ v, type: 'journal.entry', entry: { gameId: 'g', seq: 1, atMs: 1, kind: 'round.started', queue: [42, 1, 2] } });
   // Strangers try to drive the show, forge events, and read the journal.
