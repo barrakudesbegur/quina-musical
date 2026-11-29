@@ -39,3 +39,7 @@ test('«Nova partida» points at the doors’ button: no click on the show page 
   assert.ok(S.tests.resetNote.includes(`«${S.before.start}»`));
   assert.doesNotMatch(S.tests.resetNote, /finestra del show/);
 });
+
+test('a Spin has no chip under the song (the user, F14): «Girant · aterra en N s» repeated the countdown beside it', () => {
+  assert.equal('spinning' in S.nowPlaying.ring.chip, false);
+});

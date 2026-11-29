@@ -143,8 +143,8 @@ export const S = {
         waiting: 'Esperant «Següent»',
       },
       badge: { auto: 'Avança sol', autoOff: 'Avanç manual', final: 'Fase final', talk: 'Parlem', stay: 'Aguanta', held: 'En espera' },
+      /** No chip while a Spin runs (the user's F14, 29 Nov): the ring counts down to the landing by itself. */
       chip: {
-        spinning: (s: number | null) => (s === null ? 'Girant' : `Girant · aterra en ${s} s`),
         suspense: 'Suspens obert · deixa anar per aterrar',
         manual: 'Manual · prem «Següent»',
         manualFinal: 'Fase final · prem «Següent»',

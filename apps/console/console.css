@@ -736,10 +736,6 @@
   height: 15px;
 }
 
-.now-playing__chip[data-state='spinning'] {
-  --chip-bg: var(--color-orange-subtle);
-}
-
 .now-playing__chip[data-state='suspense'],
 .now-playing__chip[data-state='paused'] {
   --chip-bg: var(--color-gold-subtle);

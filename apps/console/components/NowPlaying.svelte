@@ -39,8 +39,6 @@
     if (!ring) return null;
     const C = S.nowPlaying.ring.chip;
     switch (ring.state) {
-      case 'spinning':
-        return C.spinning(ring.countdown && !ring.countdown.done ? ring.countdown.secondsLeft : null);
       case 'suspense':
       case 'manual':
       case 'manualFinal':
