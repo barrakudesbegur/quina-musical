@@ -906,6 +906,16 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       }),
     };
   },
+  /**
+   * The Break's last seconds (F31): its guide end 5 s away, so the ring reads «1», then «Ara» once it's reached; 10 s in
+   * the presenters move the end 4 minutes later, and the minutes come back.
+   */
+  intervalEnd: (now) => {
+    const s = FIXTURES.interval(now).state as FullState;
+    const ending = withFlow(s, { interval: { ...s.interval!, sinceMs: now - 175_000, guideEndMs: now + 5000 } });
+    const moved = withFlow(ending, { interval: { ...ending.interval!, guideEndMs: now + 10_000 + 4 * 60_000 } });
+    return { state: ending, events: [{ afterMs: 10_000, event: later(moved, 2, now + 10_000) }] };
+  },
   after: (now) => {
     const s = baseState(now);
     return { state: withFlow(s, { scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null }) };
