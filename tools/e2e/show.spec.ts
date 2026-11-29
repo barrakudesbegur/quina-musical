@@ -128,6 +128,8 @@ test('one whole show, every screen following', async ({ browser }) => {
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() === 'error' || m.type() === 'warning') logs.push(`${name} ${m.type()}: ${m.text()}`);
+      // Svelte's runtime warnings (https://svelte.dev/e/…: derived_inert, state_unsafe_mutation…) are bugs: they fail it.
+      if (m.type() === 'warning' && m.text().includes('svelte.dev/e/')) errors.push(`${name}: ${m.text()}`);
     });
   }
 
@@ -266,7 +268,9 @@ test('one whole show, every screen following', async ({ browser }) => {
   await remote.command('hold', { on: true, duck: true });
   await remote.until("the Check's Parlem", (s) => s.checkParlem === true && s.scene === 'check');
   await soft(consolePage.getByTestId('check-board').locator('.check-board__talk button'), 'Parlem pressed in the Check').toHaveAttribute('aria-pressed', 'true');
-  await remote.command('checkNext', { claimId: lineId, step: 0 });
+  // The first reveal from the console's «Destapa», as a presenter taps it: the button keeps the focus until the Check
+  // ends and the board replaces it, whose blur once read the board's inert props (Svelte's derived_inert, failing above).
+  await consolePage.getByTestId('check-board').locator('.check-board__go').click();
   await remote.until('«Destapa» ended Parlem', (s) => s.checkParlem === false && (s.check?.revealed.length ?? 0) === 1);
   const lineDone = await remote.checkByPresses(lineId);
   expect(lineDone.claims.find((c) => c.claimId === lineId)?.status, 'the Line passed its Check').toBe('valid');

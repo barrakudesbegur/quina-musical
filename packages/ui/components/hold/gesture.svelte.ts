@@ -6,6 +6,11 @@
 //
 // Use, in a component's script: `const hold = new HoldGesture({ … })`, then on its <button>:
 // `{...hold.handlers} {@attach hold.attach}`; read `hold.state` and `hold.progress` in the markup.
+// A browser blurs a focused button as it's removed (Chrome: synchronously, from inside the unmount, the button still
+// connected). Its component's props may then come from a parent's deriveds that are already inert (the «Destapa» button
+// as a Check ends: Svelte's `derived_inert`, «Reading a derived belonging to a now-destroyed effect»), so the machine
+// never runs from that blur: a blur lets go one microtask later, only if the button is still mounted, and an unmount
+// lets go of a press itself (the attachment's teardown, where Svelte still reads them as they were).
 
 /** What the machines take: the finger (or key) down and up, a cancelled press, and the clock's ticks. */
 export type HoldEvent = { type: 'down' | 'up' | 'cancel' | 'tick'; atMs: number };
@@ -34,6 +39,8 @@ export class HoldGesture<S> {
   #o: HoldGestureOptions<S>;
   #frame = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  /** The button while it's mounted (the attachment), else null. */
+  #node: HTMLElement | null = null;
 
   constructor(options: HoldGestureOptions<S>) {
     this.#o = options;
@@ -83,18 +90,25 @@ export class HoldGesture<S> {
       this.feed({ type: 'down', atMs: now() });
       this.feed({ type: 'up', atMs: now() });
     },
-    onblur: (): void => this.feed({ type: 'cancel', atMs: now() }),
+    // Focus moved away mid-press: let go. Not from inside the button's own unmount (see the file's head).
+    onblur: (): void => {
+      queueMicrotask(() => {
+        if (this.#node !== null && this.#o.pressing(this.state)) this.feed({ type: 'cancel', atMs: now() });
+      });
+    },
     oncontextmenu: (e: Event): void => e.preventDefault(),
   };
 
   /** On the <button>: a hidden page lets go (never a Suspens held by a finger that's gone); unmounting stops it. */
   readonly attach = (node: HTMLElement): (() => void) => {
+    this.#node = node;
     const doc = node.ownerDocument;
     const onvisibilitychange = () => {
       if (doc.hidden) this.feed({ type: 'cancel', atMs: now() });
     };
     doc.addEventListener('visibilitychange', onvisibilitychange);
     return () => {
+      this.#node = null;
       doc.removeEventListener('visibilitychange', onvisibilitychange);
       if (this.#o.pressing(this.state)) this.feed({ type: 'cancel', atMs: now() });
       cancelAnimationFrame(this.#frame);
