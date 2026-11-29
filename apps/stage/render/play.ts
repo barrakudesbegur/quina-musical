@@ -238,7 +238,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
       const art = card?.querySelector<HTMLElement>('.art');
       const rect = card?.getBoundingClientRect();
       let cover: Cover | null = null;
-      if (card && art && rect && rect.width > 0) {
+      if (card && art && rect && rect.width > 0 && this.inBand(card, rect)) {
         const box = this.box(rect);
         const style = getComputedStyle(card);
         // The card's frame, from its own px (the band's scale) to the scene's.
@@ -253,6 +253,19 @@ export class PlayScene implements SceneRenderer<PlayView> {
       };
     }
     return { tiles, title };
+  }
+
+  /**
+   * Whether the drum's card is wholly where the band shows it: the band clips the drum (its slot, stage.css), and while
+   * the drum slides back down into it after a Line's Celebration (`celebrate-end`) a card can be above it, out of
+   * sight. A cover flies only from where it can be seen, never from over the garland; otherwise the tile's own cover
+   * just shows with the tile.
+   */
+  private inBand(card: HTMLElement, rect: DOMRect): boolean {
+    const band = card.closest('.stage__drum-slot') ?? card.closest('.drum-band');
+    if (!band) return false;
+    const clip = band.getBoundingClientRect();
+    return rect.top >= clip.top - 1 && rect.bottom <= clip.bottom + 1 && rect.left >= clip.left - 1 && rect.right <= clip.right + 1;
   }
 
   private timing(): Timing {
