@@ -65,8 +65,9 @@ const RULES = {
   next: (c) => PLAY.includes(c.scene) || (c.scene === 'roundStart' && !c.introduced) || celebratingLine(c),
   back: ['play', 'check'],
   // In any Celebration Parlem ducks its music (D117). Through the whole Check its own Parlem ducks the revealed song
-  // (D363, D368: `checkParlem`); it never leaves the Check's Hold or lands a song.
-  hold: ['play', 'check', 'celebration'],
+  // (D363, D368: `checkParlem`); it never leaves the Check's Hold or lands a song. In the Break it ducks the Break's
+  // music (F32: `interval.parlem`); nothing lands there anyway.
+  hold: ['play', 'check', 'celebration', 'interval'],
   suspense: PLAY,
   confirmLine: ['play', 'celebration'],
   newRound: (c) => c.scene === 'roundStart' && c.introduced,

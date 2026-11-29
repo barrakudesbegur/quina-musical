@@ -99,6 +99,9 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'intervalSkip':
       if (!playerOf(core, effect.set).skip()) host.log.info(`${effect.set}: nothing to skip yet`);
       return;
+    case 'setLevel':
+      // Parlem in the Break (F32): the playing set's level glides under the voices and back.
+      return playerOf(core, effect.set).setVolume(effect.db, effect.seconds);
     case 'introMusic':
       // A round's intro track (D129) on the Hold music player; whatever plays gives way.
       dropCurrentSong(core, effect.fadeSec);

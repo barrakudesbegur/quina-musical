@@ -433,6 +433,13 @@ export interface IntervalMusicEffect {
   /** The doors (D366): the break playlist on the doors' slider. */
   doors?: true;
 }
+/** The playing set's level glides to `db` (Parlem in the Break ducks it under the voices and brings it back, F32). */
+export interface SetLevelEffect {
+  type: 'setLevel';
+  set: MusicSet;
+  db: number;
+  seconds: number;
+}
 /** A set moves on to its next track on the playing track's next downbeat. */
 export interface IntervalSkipEffect {
   type: 'intervalSkip';
@@ -504,6 +511,8 @@ export interface ResumePlaybackEffect {
   fadeSec: number;
   song: { songId: number; offset: number; rate: number } | null;
   discard: boolean;
+  /** The level the saved music sets come back at (ducked when Parlem was on in the Break, F32). */
+  setsLevelDb: number;
 }
 /** The Pausa set on its own player, in or out. */
 export interface PausaMusicEffect {
@@ -574,6 +583,7 @@ export type Effect =
   | CancelCheckEffect
   | CelebrationMusicEffect
   | IntervalMusicEffect
+  | SetLevelEffect
   | IntervalSkipEffect
   | IntroMusicEffect
   | ThrowSongEffect
@@ -932,6 +942,8 @@ export class Show {
   /** The victory track the Celebration's music started (the runtime says which, holdTrack): the state names it (F23). */
   victoryTrack: { title: string; artist: string | null; cover: string | null } | null = null;
   interval: IntervalInfo | null = null;
+  /** Parlem is on in the Break (F32); each Break starts without it. */
+  breakTalk = false;
   /** The Interval playlist's track playing (the runtime reports it on each handover), while its music plays. */
   intervalNow: IntervalTrackInfo | null = null;
   winners: WinnerInfo[] = [];
@@ -1069,6 +1081,11 @@ export class Show {
       case 'hold': {
         if (this.scene === 'celebration') {
           this.celebrationHold(reqId, c.on, c.duck);
+          break;
+        }
+        // Parlem in the Break (F32): it only ducks the Break's music under the voices, and brings it back.
+        if (this.scene === 'interval') {
+          this.breakHold(reqId, c.on, c.duck);
           break;
         }
         // The Check's own Parlem (D363, D368): it ducks the Check's sounds; the round never leaves the Check's Hold.
@@ -1955,7 +1972,7 @@ export class Show {
     }
     // The Descans (its set, D228's pick kept) and the end.
     const set: MusicSet = this.scene === 'after' ? 'end' : this.bedSet;
-    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb });
+    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb() });
     this.bed = 'interval';
     this.bedSet = set;
   }
@@ -1978,6 +1995,8 @@ export class Show {
     if (key === 'songsParlem' && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     }
+    // The Break's music under Parlem follows it too (F32).
+    if (key === 'songsParlem' && this.breakTalking()) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
   }
 
   /** How far Parlem ducks the song: its slider (D139; the default is the tuned −14 dB). */
@@ -2777,7 +2796,7 @@ export class Show {
       this.bed = 'intro';
       this.holdMusic = false;
     } else if (before.bed === 'interval') {
-      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb });
+      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb() });
       this.bed = 'interval';
       this.bedSet = before.bedSet;
       this.holdMusic = false;
@@ -3690,6 +3709,36 @@ export class Show {
     this.out.push({ type: 'bedDuck', db: 0, seconds: HOLD.releaseSec });
   }
 
+  /** Parlem is on in this Break (F32). */
+  breakTalking(): boolean {
+    return this.scene === 'interval' && this.breakTalk;
+  }
+
+  /** The level a music set plays at: the set's own, ducked by Parlem's slider while Parlem is on in the Break (F32). */
+  setLevelDb(): number {
+    return INTERVAL.volumeDb + (this.breakTalking() ? this.parlemDb() : 0);
+  }
+
+  /**
+   * Parlem in the Break (F32; GLOSSARY › Hold: the music ducks under the presenters' voices): it only ducks the Break's
+   * music (the breaks' set, or Pausa's when the presenters picked it, D228) on Parlem's slider, and brings it back. Nothing
+   * lands in a Break anyway, so there is nothing else to hold, and Aguanta has nothing to do there: the music already
+   * plays on at full volume.
+   */
+  breakHold(reqId: string | null, on: boolean | undefined, duck: boolean | undefined) {
+    if (duck === false && on !== false) return this.reject(reqId, 'hold', 'invalid', 'no Aguanta in the Break: its music plays on');
+    const talking = this.breakTalking();
+    if (on ?? !talking) {
+      if (talking) return;
+      this.breakTalk = true;
+      this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: HOLD.duckSec });
+      return;
+    }
+    if (!talking) return this.reject(reqId, 'hold', 'notHolding', 'Parlem is off');
+    this.breakTalk = false;
+    this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: HOLD.releaseSec });
+  }
+
   /** The round's Celebration of `kind`: every valid Claim of that kind shares it; the earliest Winning song leads. */
   celebrationOf(kind: WinKind, sinceMs: number, music: CelebrationMusic): CelebrationInfo {
     const ids = new Set(this.claims.filter((c) => c.status === 'valid' && c.kind === kind).map((c) => c.claimId));
@@ -3739,6 +3788,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- Interval and rounds
   startInterval() {
     this.celebration = null;
+    this.breakTalk = false;
     this.interval = this.intervalFrom(this.env.nowMs());
     this.setScene('interval');
     this.playIntervalMusic('breaks');
@@ -3787,7 +3837,7 @@ export class Show {
   playIntervalMusic(set: MusicSet) {
     this.flowHold('music');
     if (this.bed === 'interval' && this.bedSet === set) return;
-    this.out.push({ type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb });
+    this.out.push({ type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb() });
     this.current = null;
     this.holdMusic = false;
     this.bed = 'interval';
@@ -4255,7 +4305,7 @@ export class Show {
     const run = this.check;
     if (forNext) {
       // The Pausa music is the bed the Spin builds out of; nothing saved comes back.
-      this.out.push({ type: 'resumePlayback', at, fadeSec: 0, song: null, discard: true });
+      this.out.push({ type: 'resumePlayback', at, fadeSec: 0, song: null, discard: true, setsLevelDb: this.setLevelDb() });
       this.current = null;
       this.loop = null;
       this.holdMusic = false;
@@ -4267,7 +4317,7 @@ export class Show {
     if (!(this.bed === 'interval' && this.bedSet === 'pausa')) {
       this.out.push({ type: 'pausaMusic', on: false, at, fadeSec: PAUSA.musicFadeOutSec, levelDb: INTERVAL.volumeDb });
     }
-    this.out.push({ type: 'resumePlayback', at, fadeSec: PAUSA.fadeInSec, song: cur ? { songId: cur.songId, offset: cur.offset, rate: cur.rate } : null, discard: false });
+    this.out.push({ type: 'resumePlayback', at, fadeSec: PAUSA.fadeInSec, song: cur ? { songId: cur.songId, offset: cur.offset, rate: cur.rate } : null, discard: false, setsLevelDb: this.setLevelDb() });
     const t = this.throwSong;
     if (t?.playing) {
       t.startedAt = at;
@@ -4317,7 +4367,7 @@ export class Show {
     this.pausaNow = null;
     this.out.push({ type: 'pauseOverlay', on: false });
     this.out.push({ type: 'pausaMusic', on: false, at: this.env.now(), fadeSec: 0.3, levelDb: INTERVAL.volumeDb });
-    this.out.push({ type: 'resumePlayback', at: this.env.now(), fadeSec: 0, song: null, discard: true });
+    this.out.push({ type: 'resumePlayback', at: this.env.now(), fadeSec: 0, song: null, discard: true, setsLevelDb: this.setLevelDb() });
   }
 
   /**
@@ -4659,7 +4709,7 @@ export class Show {
       celebration: this.celebration
         ? { ...this.celebration, cardIds: [...this.celebration.cardIds], ...(this.celebration.music === 'victory' && this.victoryTrack ? { track: { ...this.victoryTrack } } : {}) }
         : null,
-      interval: this.interval ? { ...this.interval } : null,
+      interval: this.interval ? { ...this.interval, parlem: this.breakTalking() } : null,
       winners: this.winners.map((w) => ({ ...w })),
       resume: this.resumeToken(),
       intervalMusic: this.pause

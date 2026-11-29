@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { FIXTURES, baseState } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
 import { canSend, controlsModel, nextBlocked, sceneAllows, sceneContext } from '../../../../console/logic/scene.ts';
+import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
+import { talkMode } from '../../../../console/logic/check.ts';
+import { talkTap } from '../../../../console/wii/mapping.ts';
 
 const NOW = 1_800_000_000_000;
 const input = (state: FlowState, online = true) => ({ state, flow: flowOf(state), online });
@@ -130,11 +133,12 @@ test('roundStart reads the introduced round from flow.intro', () => {
   assert.equal(flowOf(baseState(NOW)).intro, null, 'no intro outside roundStart');
 });
 
-test('the Interval: only Start round; the big buttons rest', () => {
+test('the Interval: Start round, and Parlem for its music (F32); the other big buttons rest', () => {
   const c = fixture('interval');
   assert.equal(canSend('roundIntro', c), true);
   const m = controlsModel(c);
-  assert.equal(m.next.enabled || m.hold.enabled || m.claim.enabled || m.back.enabled || m.suspense.enabled, false);
+  assert.equal(m.next.enabled || m.stay.enabled || m.claim.enabled || m.back.enabled || m.suspense.enabled, false);
+  assert.equal(m.hold.enabled, true);
 });
 
 test('the technical pause lets only the always-allowed commands through', () => {
@@ -178,4 +182,16 @@ test('Skip follows the Interval playlist exactly as the engine does', () => {
   assert.equal(sceneAllows('intervalSkip', sceneContext(flowOf(silent), silent)), false);
   const interval = FIXTURES.interval(NOW).state;
   assert.equal(sceneAllows('intervalSkip', sceneContext(flowOf(interval), interval)), true);
+});
+
+test('the Break (F32): Parlem ducks its music, so it can be pressed; Aguanta has nothing to hold there', () => {
+  const c = controlsModel(fixture('interval'));
+  assert.deepEqual([c.hold.enabled, c.stay.enabled], [true, false]);
+  const state = FIXTURES.interval(NOW).state;
+  assert.ok(state.interval);
+  assert.equal(activeHoldMode(state), null, 'off: Parlem shows off');
+  const on = { ...state, interval: { ...state.interval, parlem: true } };
+  assert.equal(activeHoldMode(on), 'talk', 'on: Parlem shows pressed');
+  assert.deepEqual(holdPress('talk', activeHoldMode(on)), { on: false }, 'a tap again brings the music back');
+  assert.deepEqual(talkTap({ paused: false, holdMode: talkMode(on) }), { cmd: 'hold', args: { on: false } }, "the remote's − / + too");
 });

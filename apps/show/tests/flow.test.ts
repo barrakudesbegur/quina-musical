@@ -82,14 +82,15 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['play, the last round', { scene: 'play', lastRound: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'storm']],
     // The Check's own Parlem through the whole Check (D368).
     ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
-    ['interval after the last round', { scene: 'interval', lastRound: true }, ['roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
+    ['interval after the last round', { scene: 'interval', lastRound: true }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
     ['check', { scene: 'check' }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic']],
     // Parlem in every Celebration (D117).
     ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic']],
     ['celebration (Bingo)', { scene: 'celebration', celebrating: 'bingo' }, ['hold', 'confirmLine', 'roundIntro', 'claim', 'celebrationMusic', 'interval']],
     // After the night's last round comes only the end of the night (whats-left 1.2): no Interval, no next round's intro.
     ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'claim', 'celebrationMusic']],
-    ['interval', { scene: 'interval' }, ['roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
+    // Parlem ducks the Break's music (F32).
+    ['interval', { scene: 'interval' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
     ['after', { scene: 'after' }, ['roundIntro', 'resumeAt', 'intervalSkip', 'storm']],
     ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip']],
     ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip']],

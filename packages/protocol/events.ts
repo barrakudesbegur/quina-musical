@@ -389,6 +389,9 @@ export interface IntervalInfo {
   nextRound: number;
   /** Only a countdown guide: rounds always start by hand. */
   guideEndMs: number;
+  /** Parlem is on (F32): the Break's music is ducked under the presenters' voices (`hold`). Absent: off (an older
+   *  engine's state). */
+  parlem?: boolean;
 }
 
 /** A track of the Interval playlist (tools/prep/interval.py: title and artist from the playlist). */

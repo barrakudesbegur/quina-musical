@@ -28,7 +28,7 @@ export function pausePlayback(core: EngineCore, at: number, fadeSec: number): vo
 
 // Pausa ends: what it saved plays on from where it was, fading in (D135); the song from where the machine says. Or,
 // when Next ended it (or Panic, the end), it's dropped.
-export function resumePlayback(core: EngineCore, { at, fadeSec, song, discard }: EffectOf<'resumePlayback'>): void {
+export function resumePlayback(core: EngineCore, { at, fadeSec, song, discard, setsLevelDb }: EffectOf<'resumePlayback'>): void {
   const { checkPlayer, sets } = core;
   const saved = core.paused;
   core.paused = null;
@@ -47,7 +47,7 @@ export function resumePlayback(core: EngineCore, { at, fadeSec, song, discard }:
   if (saved.loop) core.winningLoop.resume(saved.loop, { at, fadeSec });
   for (const set of ['breaks', 'end'] as const) {
     const s = saved.sets[set];
-    if (s) sets[set].resume(s, { at, fadeSec });
+    if (s) sets[set].resume(s, { at, fadeSec, levelDb: setsLevelDb });
   }
   if (saved.doors) core.doorsPlayer.resume(saved.doors, { at, fadeSec });
   if (saved.throwAt) void core.throwPlayer.play(at, saved.throwAt.posSec, saved.throwAt.track);
