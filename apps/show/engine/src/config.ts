@@ -915,6 +915,16 @@ export const INTERVAL = Object.freeze({
 
 export const ENGINE = Object.freeze({
   taskIntervalMs: 25,
+  /**
+   * A landing's new decodes (the song two ahead, its pre-verbs and stem windows, the landed song's stem lanes) start this
+   * long after T, not in the landing's tick. Around T the render thread reads B's buffers, its pre-verbs, Signatures and
+   * the landing's samples for the first time; under memory pressure those pages come back from the compressor or swap,
+   * and a decode's 100–300 MB of allocations in the same second stalled it past the 2.67 ms buffer (the soak of 29 Nov:
+   * every underrun between 0.44 s before and 0.12 s after a T). Nothing needs them sooner: the lanes serve the landed
+   * song's own exit, at the earliest automatic Next (PACE.minSoloSec after T, a decode of about 0.3 s later); the song
+   * two ahead is the Next target only once the next song has landed, a Spin (PACE.spinLimits, at least 3 s) away.
+   */
+  decodeAfterLandingSec: 1,
   healthIntervalMs: 5000,
   /** A reloaded show page resumes the current Game from its journal if its last entry is this recent. */
   resumeWithinMs: 12 * 3600 * 1000,

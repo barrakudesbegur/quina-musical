@@ -124,13 +124,33 @@ export function stopAll(core: EngineCore, fadeSec: number): void {
   }, fadeSec * 1000 + 30);
 }
 
-export function prefetch(core: EngineCore, ids: readonly number[], decodedOnly: readonly number[] = []): void {
-  const { rt, loader, stems, signatures, preverbs, host } = core;
+/**
+ * Keep these songs decoded and drop the rest. `decodeAt` (a landing's): a song not decoded yet, with its Signatures,
+ * pre-verbs and stems, starts at that context time instead of now, if the latest prefetch still wants it then
+ * (ENGINE.decodeAfterLandingSec). What is already decoded or decoding goes on as before.
+ */
+export function prefetch(core: EngineCore, ids: readonly number[], decodedOnly: readonly number[] = [], decodeAt: number | null = null): void {
+  const { rt, loader, stems, signatures, preverbs, ctx } = core;
   const keep = [...ids, ...decodedOnly, rt.current?.songId, rt.incoming?.songId, rt.outgoing?.songId];
   loader.retain(keep);
   stems.retain(keep);
   signatures.retain(keep);
   preverbs.retain(keep);
+  const wanted = new Set(keep.filter((id) => id != null));
+  rt.wanted = wanted;
+  const later = decodeAt != null && decodeAt > ctx.currentTime ? ids.filter((id) => !loader.entries.has(id)) : [];
+  if (later.length) addTask(core, decodeAt!, () => rt.wanted === wanted && decodeSongs(core, later));
+  decodeSongs(core, ids.filter((id) => !later.includes(id)));
+  // The song before the current one, which Back plays again (D345): decoded, its Signatures for its own exit.
+  for (const id of decodedOnly) {
+    signatures.ensure(id);
+    loader.ensure(id).then(() => core.run(machine(core).decoded(id)), (error: unknown) => core.host.log.warn('decode', id, error));
+  }
+}
+
+/** Decode these songs, with their Signatures and, for the songs still to land, their pre-verbs and stems. */
+function decodeSongs(core: EngineCore, ids: readonly number[]): void {
+  const { rt, loader, stems, signatures, preverbs, host } = core;
   for (const id of ids) {
     signatures.ensure(id); // the playing song keeps its own for an echo exit
     loader
@@ -150,11 +170,6 @@ export function prefetch(core: EngineCore, ids: readonly number[], decodedOnly: 
         // next song (its id is in the error).
         core.run(machine(core).decodeFailed(id, 'the next song could not be loaded'));
       });
-  }
-  // The song before the current one, which Back plays again (D345): decoded, its Signatures for its own exit.
-  for (const id of decodedOnly) {
-    signatures.ensure(id);
-    loader.ensure(id).then(() => core.run(machine(core).decoded(id)), (error: unknown) => host.log.warn('decode', id, error));
   }
 }
 

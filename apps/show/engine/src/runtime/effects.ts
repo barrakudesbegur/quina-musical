@@ -22,7 +22,7 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'reject':
       return;
     case 'prefetch':
-      return prefetch(core, effect.ids, effect.keep ?? []);
+      return prefetch(core, effect.ids, effect.keep ?? [], effect.decodeAt ?? null);
     case 'startTransition':
       return startTransition(core, effect);
     case 'landed':

@@ -5,7 +5,7 @@ import { applyPlan } from '../audio/scheduler.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { DecoyEvent } from '../plan/recipes.ts';
 import type { EffectOf, ShowPlan } from '../show/show.ts';
-import { HOLD, SUSPENSE } from '../config.ts';
+import { ENGINE, HOLD, SUSPENSE } from '../config.ts';
 import { addTask, stopSets, type EngineCore } from './core.ts';
 
 export function startTransition(core: EngineCore, { plan, fromHoldMusic, drum: wheel }: EffectOf<'startTransition'>): void {
@@ -132,9 +132,14 @@ export function landed(core: EngineCore, plan: ShowPlan): void {
   rt.current = rt.incoming;
   rt.incoming = null;
   rt.outgoing = null;
-  // The landed song's stem lanes (P1), for its own exit next time.
+  // The landed song's stem lanes (P1), for its own exit next time: once the landing is past (ENGINE.decodeAfterLandingSec).
   const deck = rt.current;
-  if (deck?.hookId) void core.stems.ensureLanes(deck.songId, deck.hookId, deck.analysis).then((lanes) => (deck.lanes = lanes));
+  if (deck?.hookId) {
+    const { songId, hookId, analysis } = deck;
+    addTask(core, plan.T + ENGINE.decodeAfterLandingSec, () => {
+      if (rt.current === deck) void core.stems.ensureLanes(songId, hookId, analysis).then((lanes) => (deck.lanes = lanes));
+    });
+  }
   if (outgoing) addTask(core, Math.max(plan.a?.stopAt ?? plan.T, plan.T) + 3, () => outgoing.dispose());
 }
 

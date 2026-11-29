@@ -252,6 +252,8 @@ export interface PrefetchEffect {
   ids: number[];
   /** Kept decoded too, nothing more: the song before the current one, which Back plays again (D345). */
   keep?: number[];
+  /** A landing's: songs not decoded yet start decoding at this context time, not now (ENGINE.decodeAfterLandingSec). */
+  decodeAt?: number;
 }
 export interface StartTransitionEffect {
   type: 'startTransition';
@@ -2358,7 +2360,8 @@ export class Show {
     // A Suspense pressed in the Spin's last moment (D177): B is held, so the new song goes into Aguanta.
     else if (t.afterLanding === 'stay') this.enterHold('hold', { duck: false });
     else this.scheduleAuto(t.T, completes);
-    this.prefetch();
+    // The song two ahead decodes once the landing is past (ENGINE.decodeAfterLandingSec).
+    this.prefetch(t.T + ENGINE.decodeAfterLandingSec);
     this.emitState();
   }
 
@@ -4429,13 +4432,14 @@ export class Show {
     this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), locked: this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft() });
   }
 
-  prefetch() {
+  /** `decodeAt`: a landing's, whose new decodes wait until it is past (ENGINE.decodeAfterLandingSec). */
+  prefetch(decodeAt: number | null = null) {
     const ids = [this.queue[this.position], this.queue[this.position + 1], this.queue[this.position + 2]].filter((id) => id != null);
     // An open Suspense teases the songs it hovers over: their audio stays decoded too.
     for (const id of this.suspense?.hover ?? []) if (!ids.includes(id)) ids.push(id);
     // The song before the current one stays decoded: Back plays it again (D345).
     const previous = this.position >= 1 ? this.queue[this.position - 1] : null;
-    this.out.push({ type: 'prefetch', ids, ...(previous != null && !ids.includes(previous) ? { keep: [previous] } : {}) });
+    this.out.push({ type: 'prefetch', ids, ...(previous != null && !ids.includes(previous) ? { keep: [previous] } : {}), ...(decodeAt != null ? { decodeAt } : {}) });
   }
 
   /** A song as the remotes see it; an id missing from the catalog still gets a placeholder. */
