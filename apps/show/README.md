@@ -134,6 +134,7 @@ The page watches its audio clock (D284): if the context is running but its clock
   - Without stems, the low-passed Tease remains. All 77 songs have stems.
 - **Blend preparation.**
   - The next song's hook is chosen as soon as that song is decoded. When the pair's tempos are within ±8%, the relay renders B's 8 bars before that hook at A's tempo (`tools/prep/stretch.py`, Rubber Band R3, with stems, about 1–2 s, cached).
+  - For the engine in Node (D326, D348), the same render runs in the show process: `engine/src/audio/stretch/` is stretch.py's plan and `steps/rubberband.py`'s stretches in TypeScript, on Rubber Band 4.0.0 built for WebAssembly (`@echogarden/rubberband-wasm`, GPL-2.0-only, like the Rubber Band library tools/prep uses) in worker threads (`night/stretch-pool.ts`), about 2 s on 8 threads. Its 16-bit output is stretch.py's (`tests/blend-render.test.ts`; on real songs `node tools/blend-compare.ts --a <A> --b <B> --out <dir>`). BlendStore takes either renderer; the show process wires its own with the Node host.
   - Keys come from `data/out/keys/` (essentia, Temperley profile; `tools/prep/keys.py`); B's bass layers only if the keys are compatible with a confidence of at least 0.7.
   - If no landing fits the blend, the planner falls back through other real moves (R7, R2, R1), never the bare fade.
 - **Vocals across a transition** (`VOCALS` in config.ts, from the stems' bar levels):
