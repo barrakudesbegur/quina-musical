@@ -798,7 +798,7 @@ export const FLOW = Object.freeze({
     /** After a cue, the next queued card's Check comes on screen by itself this long after (its cue shows meanwhile). */
     nextCardSec: 3,
     /** The last card's pass: its plaque («Línia correcta!» or «Quina correcta!», D383) shows this long, its song playing on, before the Celebration
-     * and its fanfare (whats-left 3.4; a guess, to tune by eye). */
+     * (whats-left 3.4; a guess, to tune by eye). The Celebration's fanfare and impact sound on the cue itself, «Celebrem!» (F9). */
     passPlaqueSec: 2,
     /** The song or Hold music under the Check, far down. */
     duckDb: -32,

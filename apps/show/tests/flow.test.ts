@@ -215,9 +215,10 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   assert.deepEqual(emitted(decided, 'check.cue').map((e) => [e.claimId, e.cue, e.manual ?? false]), [['cl-1', 'pass', false]]);
   assert.deepEqual(emitted(decided, 'claim.decided').map((e) => [e.claimId, e.verdict]), [['cl-1', 'valid']]);
   assert.deepEqual(h.show.winners.map((w) => [w.claimId, w.kind, w.cardId, w.winningSongId, w.position, w.name]), [['cl-1', 'line', card.id, winningSong, 3, null]]);
-  // The last card's plaque «Línia correcta!» first, as between two cards (whats-left 3.4): no fanfare yet, its song on.
+  // The last card's plaque «Línia correcta!» first, as between two cards (whats-left 3.4), its song on; the cue is the
+  // presenters' «Celebrem!», so the Celebration's fanfare and impact sound on it, at once (F9).
   assert.deepEqual([h.show.scene, h.show.check?.info.cue], ['check', 'pass']);
-  assert.deepEqual([sfxNames(decided), find(decided, 'cancelCheck')], [[], undefined]);
+  assert.deepEqual([sfxNames(decided), find(decided, 'cancelCheck')], [[FLOW.celebration.fanfare, FLOW.celebration.impact], undefined]);
   h.advance(FLOW.check.passPlaqueSec - 0.1);
   assert.equal(h.show.scene, 'check');
   decided.push(...h.advance(0.2));
@@ -227,7 +228,7 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   assert.equal(h.show.check, null);
   const [celebration] = emitted(decided, 'celebration.started');
   assert.deepEqual({ ...celebration.celebration, sinceMs: 0 }, { kind: 'line', round: 1, cardIds: [card.id], winningSongId: winningSong, sinceMs: 0, music: 'winningSong', parlem: false });
-  assert.deepEqual(sfxNames(decided), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
+  assert.deepEqual(sfxNames(decided), [FLOW.celebration.fanfare, FLOW.celebration.impact], 'the Celebration does not sound them again');
   assert.ok(all(decided, 'sfx').every((e) => e.volume === 'winFx'), 'on the win\'s slider');
   const music = find(decided, 'celebrationMusic');
   assert.ok(music);

@@ -3213,7 +3213,8 @@ export class Show {
     if (run.passAt != null && now >= run.passAt && !this.pause) {
       run.passAt = null;
       this.out.push({ type: 'cancelCheck', claimId: run.info.claimId });
-      this.finishBatch(true);
+      // Its fanfare sounded on the cue (F9).
+      this.finishBatch(true, 'checkFailed', true);
       return true;
     }
     return false;
@@ -3223,7 +3224,9 @@ export class Show {
    * The cue (D109, D110): the card passed (valid) or failed, by its reveals or a Review's decision by hand. A pass that
    * isn't the batch's last card shows its plaque with no fanfare; a fail plays the fail moment. Then the next card's
    * Check comes on screen by itself after a moment, or (none left) the batch ends: the last card's pass shows its plaque
-   * too, its song playing on under it, and its Celebration (with the fanfare) follows a moment later (whats-left 3.4).
+   * too, its song playing on under it, and its Celebration follows a moment later (whats-left 3.4). That cue is the
+   * presenters' «Celebrem!»: the Celebration's fanfare and impact sound on it, at once (F9: they came with the
+   * Celebration, FLOW.check.passPlaqueSec after the press), and the Celebration then starts without them.
    */
   cue(run: CheckRun, claim: ClaimInfo, pass: boolean, manual = false) {
     const atMs = this.env.nowMs();
@@ -3249,6 +3252,7 @@ export class Show {
     }
     if (plaque) {
       run.passAt = this.env.now() + FLOW.check.passPlaqueSec;
+      this.celebrationSounds();
       return;
     }
     if (pass) return this.finishBatch(true);
@@ -3374,14 +3378,14 @@ export class Show {
    * interrupted comes back, or the round goes back to a Hold: the fail moment's error Hold music, or after a discard
    * plain Parlem over the music from before the Check.
    */
-  finishBatch(celebrate: boolean, reason: 'checkFailed' | 'discarded' = 'checkFailed') {
+  finishBatch(celebrate: boolean, reason: 'checkFailed' | 'discarded' = 'checkFailed', soundedOnCue = false) {
     const batch = this.batch;
     const won = this.batchWinners();
     this.batch = null;
     this.autoCheck = false;
     this.celebrationNext = null;
     this.check = null;
-    if (celebrate && won.length) return this.celebrate(roundWin(won.map((c) => c.kind)), batch?.celebration ?? null);
+    if (celebrate && won.length) return this.celebrate(roundWin(won.map((c) => c.kind)), batch?.celebration ?? null, soundedOnCue);
     if (batch?.celebration) {
       // A late Claim during a Celebration was not valid: the Celebration goes on. Its music too: it played on under the
       // Check, unless the page was reloaded meanwhile (Hold music under the resumed Check).
@@ -3515,9 +3519,10 @@ export class Show {
   /**
    * A valid Line (it confirms the Line: the Phase climbs towards the Bingo) or a valid Bingo (the round is
    * over): the Clear fanfare, an impact, then the Celebration's music. A Claim during a Celebration that
-   * adds a Winner of the same kind keeps its music.
+   * adds a Winner of the same kind keeps its music. `soundedOnCue`: the fanfare and impact already sounded on the
+   * presenters' cue, before the plaque (cue).
    */
-  celebrate(kind: WinKind, previous: CelebrationInfo | null) {
+  celebrate(kind: WinKind, previous: CelebrationInfo | null, soundedOnCue = false) {
     if (kind === 'line' && !this.round.lineConfirmed) this.confirmLine();
     const same = previous?.kind === kind;
     const music: CelebrationMusic = previous && same ? previous.music : this.celebrationChoice ?? (kind === 'line' ? 'winningSong' : 'victory');
@@ -3528,10 +3533,16 @@ export class Show {
     this.setScene('celebration');
     this.flowHold('claim');
     const now = this.env.now();
-    this.out.push({ type: 'sfx', name: FLOW.celebration.fanfare, at: now + 0.05, volume: 'winFx' });
-    this.out.push({ type: 'sfx', name: FLOW.celebration.impact, at: now + 0.05, volume: 'winFx' });
+    if (!soundedOnCue) this.celebrationSounds();
     if (!same) this.startCelebrationMusic(music, now + FLOW.celebration.musicDelaySec);
     this.emit({ type: 'celebration.started', celebration: { ...celebration, cardIds: [...celebration.cardIds] } });
+  }
+
+  /** The Celebration's Clear fanfare and impact, now (on the win's slider). */
+  celebrationSounds() {
+    const at = this.env.now() + 0.05;
+    this.out.push({ type: 'sfx', name: FLOW.celebration.fanfare, at, volume: 'winFx' });
+    this.out.push({ type: 'sfx', name: FLOW.celebration.impact, at, volume: 'winFx' });
   }
 
   /**
