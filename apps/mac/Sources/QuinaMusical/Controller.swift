@@ -1,0 +1,353 @@
+// The app's glue: the supervisor's messages into the store, the windows, the status item and the app's menu bar;
+// the person's actions back out as commands. Swift decides nothing about the show: it opens what the view says,
+// asks what the view's alerts say, and sends what the view's actions carry.
+import AppKit
+import CoreAudio
+
+@MainActor
+final class Controller {
+  let store = AppStore()
+  let alerts = Alerts()
+  private(set) lazy var main = MainWindowController(store: store) { [weak self] in self?.windowClosed() }
+  private(set) lazy var settings = SettingsWindowController(store: store)
+  private(set) var statusItem: StatusItemController?
+  private var client: SupervisorClient?
+  private var mediaKeys: MediaKeys?
+  private var notifier: Notifier?
+  private var nextCommand = 1
+  /// Commands sent and not yet acknowledged, by id.
+  private var pending: [String: AppCommand] = [:]
+  private var quitting = false
+  /// The supervisor's question last asked (asked once, even while its answer travels).
+  private var askedPrompt: String?
+  private var lastMenuBar: [AppMenuEntry]?
+  private var lastDisplays: [AppDisplay] = []
+  private var lastDevices: [AppAudioDevice] = []
+  private var audioTimer: Timer?
+  /// Called after every view is applied (the live Snapshot hook).
+  var onView: ((AppView) -> Void)?
+  /// The Snapshot hook: windows drawn off screen, the app never activated.
+  var offscreen = false { didSet { main.offscreen = offscreen } }
+
+  // MARK: Starting
+
+  /// The app against its supervisor.
+  func start(client: SupervisorClient, askNotificationPermission: Bool, openWindow: Bool) {
+    self.client = client
+    statusItem = StatusItemController(onAction: { [weak self] in self?.perform($0) },
+                                      onOpenWindow: { [weak self] in self?.showWindow() },
+                                      onQuit: { [weak self] in self?.quit() })
+    mediaKeys = MediaKeys { [weak self] key in self?.client?.send(.mediaKey(key)) }
+    notifier = Notifier(askPermission: askNotificationPermission) { [weak self] pane in
+      if let pane { self?.store.pane = pane }
+      self?.showWindow()
+    }
+    wireStore()
+    client.onConnect = { [weak self] in self?.connected() }
+    client.onDisconnect = { [weak self] in self?.disconnected() }
+    client.onMessage = { [weak self] in self?.received($0) }
+    client.onSpawnProblem = { [weak self] detail in
+      guard let self else { return }
+      self.store.ownMessage = detail.map { OwnMessage.nodeFailed($0) }
+      if self.store.view == nil { self.statusItem?.update(view: nil, own: self.store.ownMessage) }
+    }
+    NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.sendDisplays(force: false) }
+    }
+    watchAudioDevices()
+    buildMenuBar(nil)
+    if openWindow { showWindow() } else { NSApp.setActivationPolicy(.accessory) }
+    client.start()
+  }
+
+  /// One of Swift's own messages before there is any supervisor (the checkout is gone).
+  func startWithout(_ message: OwnMessage) {
+    store.ownMessage = message
+    statusItem = StatusItemController(onAction: { _ in }, onOpenWindow: { [weak self] in self?.showWindow() }, onQuit: { NSApp.terminate(nil) })
+    statusItem?.update(view: nil, own: message)
+    buildMenuBar(nil)
+    showWindow()
+  }
+
+  /// A fixture with no supervisor (`--fixture`): the view as it is; commands go nowhere.
+  func show(fixture view: AppView) {
+    wireStore()
+    store.view = view
+  }
+
+  private func wireStore() {
+    store.perform = { [weak self] in self?.perform($0) }
+    store.send = { [weak self] in self?.send($0) }
+  }
+
+  // MARK: The supervisor's messages
+
+  private func connected() {
+    client?.send(.hello(app: appVersion(), windowOpen: main.isOpen))
+    sendDisplays(force: true)
+    sendAudioDevices(force: true)
+  }
+
+  private func disconnected() {
+    pending.removeAll()
+    if quitting { NSApp.terminate(nil) }
+  }
+
+  private func received(_ message: AppOutbound) {
+    switch message {
+    case .view(_, let view): apply(view)
+    case .ack(let id, let ok, let text):
+      let cmd = pending.removeValue(forKey: id)
+      if !ok {
+        if cmd?.name == "quit" { quitting = false }
+        if let text, let v = store.view { showWindow(); alerts.showMessage(text, button: v.common.close, on: main.window) }
+      }
+    case .notify(let id, let title, let body, let pane):
+      if !main.isOpen { notifier?.post(id: id, title: title, body: body, pane: pane) }
+    case .bye(let reason):
+      if reason == "quit" || quitting {
+        quitting = true
+        client?.stop()
+        NSApp.terminate(nil)
+      }
+    case .unknown: break
+    }
+  }
+
+  func apply(_ view: AppView) {
+    store.view = view
+    store.ownMessage = nil
+    statusItem?.update(view: view, own: nil)
+    settings.update(title: view.settings.title)
+    mediaKeys?.update(running: view.running, title: OwnStrings.appName, subtitle: view.subtitle)
+    if view.menu != lastMenuBar { buildMenuBar(view) }
+    // A sheet whose content the view no longer has closes (the start sheet once nothing asks which Game).
+    if case .start = store.sheet, view.sheets.start == nil { store.sheet = nil }
+    if case .calibrate(let n) = store.sheet, !view.pantalles.screens.contains(where: { $0.n == n }) { store.sheet = nil }
+    // The supervisor's question (E12's take-over at the start): ask it once; take it away when the view drops it.
+    if let prompt = view.prompt {
+      if askedPrompt != prompt.id {
+        askedPrompt = prompt.id
+        showWindow()
+        alerts.show(prompt.alert, id: "prompt:\(prompt.id)", on: main.window) { [weak self] ok in
+          self?.send(ok ? prompt.confirm : prompt.cancel)
+        }
+      }
+    } else if let id = askedPrompt {
+      askedPrompt = nil
+      alerts.withdraw(id: "prompt:\(id)")
+    }
+    onView?(view)
+  }
+
+  // MARK: Actions
+
+  func perform(_ action: AppAction) {
+    switch action {
+    case .cmd(let cmd, let confirm):
+      if let confirm {
+        // From the menu bar too: the window opens on the alert, never acts from the menu alone (D350).
+        showWindow()
+        alerts.show(confirm, on: main.window) { [weak self] ok in if ok { self?.send(cmd) } }
+      } else {
+        send(cmd)
+      }
+    case .sheet(let ref):
+      if case .start = ref { store.startChoice = store.view?.sheets.start?.selected ?? store.startChoice }
+      showWindow()
+      store.sheet = ref
+    case .pane(let pane):
+      store.pane = pane
+      showWindow()
+    case .url(let text):
+      if let url = URL(string: text) { NSWorkspace.shared.open(url) }
+    case .copy(let text):
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+      store.showCopied(text)
+    case .chooseEnvLink:
+      let panel = NSOpenPanel()
+      panel.canChooseFiles = true
+      panel.canChooseDirectories = false
+      panel.allowsMultipleSelection = false
+      panel.showsHiddenFiles = true  // `.env.link` starts with a dot
+      showWindow()
+      panel.beginSheetModal(for: main.window) { [weak self] response in
+        if response == .OK, let url = panel.url { self?.send(.importEnvLink(path: url.path)) }
+      }
+    case .settings:
+      settings.show()
+    case .window:
+      showWindow()
+    }
+  }
+
+  func send(_ cmd: AppCommand) {
+    guard let client else {
+      NSLog("quina: no supervisor (fixture): \(cmd.name)")
+      return
+    }
+    let id = String(nextCommand)
+    nextCommand += 1
+    pending[id] = cmd
+    if cmd.name == "quit" { quitting = true }
+    client.send(.cmd(id: id, cmd: cmd))
+  }
+
+  /// Quit as the view's «Sortir de Quina Musical» item says (it asks first while the show runs).
+  func quit() {
+    let item = store.view?.menu.lazy.compactMap { entry -> AppAction? in
+      if case .item(_, _, _, let action) = entry, case .cmd(let cmd, _) = action, cmd.name == "quit" { return action }
+      return nil
+    }.first
+    if let item, client != nil { perform(item) } else { NSApp.terminate(nil) }
+  }
+
+  /// AppKit asks before quitting (the Dock, a logout): only once the supervisor said goodbye, or with none.
+  func shouldTerminate() -> NSApplication.TerminateReply {
+    if quitting || client == nil || store.view == nil { return .terminateNow }
+    quit()
+    return .terminateCancel
+  }
+
+  func willTerminate() {
+    mediaKeys?.stop()
+    client?.stop()
+    statusItem?.remove()
+  }
+
+  // MARK: The window
+
+  func showWindow() {
+    let wasOpen = main.isOpen
+    main.show()
+    if !wasOpen { client?.send(.ui(windowOpen: true)) }
+  }
+
+  private func windowClosed() {
+    NSApp.setActivationPolicy(.accessory)
+    client?.send(.ui(windowOpen: false))
+    // D369 (5): the first time the window closes, a one-time note that the show goes on.
+    let key = "firstCloseNoticeShown"
+    if let note = store.view?.notices.firstClose, !UserDefaults.standard.bool(forKey: key) {
+      UserDefaults.standard.set(true, forKey: key)
+      notifier?.post(id: "first-close", title: note.title, body: note.body, pane: nil)
+    }
+  }
+
+  // MARK: The app's menu bar (while the window is open)
+
+  /// The app menu and «Show» from `view.menu`, and the standard Edit and Window menus with the view's words.
+  private func buildMenuBar(_ view: AppView?) {
+    lastMenuBar = view?.menu
+    let bar = NSMenu()
+    let appItem = NSMenuItem()
+    bar.addItem(appItem)
+    let appMenu = NSMenu()
+    appItem.submenu = appMenu
+    guard let view else {
+      appMenu.addItem(NSMenuItem(title: OwnStrings.quitApp, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+      NSApp.mainMenu = bar
+      return
+    }
+    let entries = view.menu
+    func isSettings(_ e: AppMenuEntry) -> Bool { if case .item(_, _, _, .settings) = e { return true }; return false }
+    func isQuit(_ e: AppMenuEntry) -> Bool {
+      if case .item(_, _, _, .cmd(let c, _)) = e { return c.name == "quit" }
+      return false
+    }
+    func isWindow(_ e: AppMenuEntry) -> Bool { if case .item(_, _, _, .window) = e { return true }; return false }
+    let target = MenuTarget.shared
+    target.handler = { [weak self] in self?.perform($0) }
+    let sel = #selector(MenuTarget.performItem(_:))
+
+    let app = entries.filter(isSettings) + [.separator] + entries.filter(isQuit)
+    for item in buildMenu(app, target: target, selector: sel).items { item.menu?.removeItem(item); appMenu.addItem(item) }
+
+    // «Show»: the menu-bar menu's items after its state lines, without what the other menus hold.
+    let firstSeparator = entries.firstIndex(of: .separator) ?? entries.startIndex
+    var show = entries[firstSeparator...].filter { !isSettings($0) && !isQuit($0) && !isWindow($0) }
+    while show.first == .separator { show.removeFirst() }
+    while show.last == .separator { show.removeLast() }
+    let showItem = NSMenuItem()
+    showItem.submenu = buildMenu(show, target: target, selector: sel)
+    showItem.submenu?.title = view.menuBar.show
+    bar.addItem(showItem)
+
+    let e = view.menuBar.edit
+    let edit = NSMenu(title: e.title)
+    edit.addItem(withTitle: e.undo, action: Selector(("undo:")), keyEquivalent: "z")
+    let redo = edit.addItem(withTitle: e.redo, action: Selector(("redo:")), keyEquivalent: "z")
+    redo.keyEquivalentModifierMask = [.command, .shift]
+    edit.addItem(.separator())
+    edit.addItem(withTitle: e.cut, action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    edit.addItem(withTitle: e.copy, action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: e.paste, action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    edit.addItem(withTitle: e.selectAll, action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    let editItem = NSMenuItem()
+    editItem.submenu = edit
+    bar.addItem(editItem)
+
+    let w = view.menuBar.window
+    let window = NSMenu(title: w.title)
+    window.addItem(withTitle: w.minimize, action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+    window.addItem(withTitle: w.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+    window.addItem(withTitle: w.close, action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    window.addItem(.separator())
+    for item in buildMenu(entries.filter(isWindow), target: target, selector: sel).items { item.menu?.removeItem(item); window.addItem(item) }
+    let windowItem = NSMenuItem()
+    windowItem.submenu = window
+    bar.addItem(windowItem)
+    NSApp.mainMenu = bar
+    NSApp.windowsMenu = window
+  }
+
+  // MARK: Displays and output devices
+
+  private func sendDisplays(force: Bool) {
+    let now = Displays.current()
+    if force || now != lastDisplays {
+      lastDisplays = now
+      client?.send(.displays(now))
+    }
+  }
+
+  private func sendAudioDevices(force: Bool) {
+    let now = AudioDevices.current()
+    if force || now != lastDevices {
+      lastDevices = now
+      client?.send(.audioDevices(now))
+    }
+  }
+
+  /// Devices come and go and the default changes (listeners); volume and mute are read again every 2 s.
+  private func watchAudioDevices() {
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    for sel in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] {
+      var addr = AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+      AudioObjectAddPropertyListenerBlock(system, &addr, DispatchQueue.main) { [weak self] _, _ in
+        MainActor.assumeIsolated { self?.sendAudioDevices(force: false) }
+      }
+    }
+    audioTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.sendAudioDevices(force: false) }
+    }
+  }
+
+  private func appVersion() -> String {
+    let info = Bundle.main.infoDictionary
+    let short = info?["CFBundleShortVersionString"] as? String ?? "dev"
+    let build = info?["CFBundleVersion"] as? String ?? "?"
+    return "\(short) (\(build))"
+  }
+}
+
+/// The target of the app menu bar's view items (NSMenuItem holds its target weakly).
+@MainActor
+final class MenuTarget: NSObject {
+  static let shared = MenuTarget()
+  var handler: (AppAction) -> Void = { _ in }
+  @objc func performItem(_ sender: ActionMenuItem) {
+    if let a = sender.appAction { handler(a) }
+  }
+}

@@ -1,0 +1,578 @@
+// The main window's content (D357, D369): a sidebar with six grouped-Form panes, like System Settings. Lifted from
+// the mockups' throwaway Views.swift (temp/mac-app/mockups/render/src), their scenario data replaced by the AppView.
+// Standard controls only; every word and enabled flag comes from the view.
+import AppKit
+import SwiftUI
+
+// MARK: Shared pieces
+
+extension AppLevel {
+  var symbol: String {
+    switch self {
+    case .ok: "checkmark.circle.fill"
+    case .warn: "exclamationmark.triangle.fill"
+    case .fail: "xmark.octagon.fill"
+    case .off: "minus.circle"
+    case .busy, .pending: "circle.dashed"
+    }
+  }
+}
+
+/// A status symbol in its own colour; the shape, colour and word rule (HIG Accessibility: never colour alone).
+/// `label` is the level's word for VoiceOver (the view's, when it gives one).
+struct LevelSymbol: View {
+  let level: AppLevel
+  var label = ""
+  var body: some View {
+    switch level {
+    case .ok, .fail:
+      Image(systemName: level.symbol).symbolRenderingMode(.palette).foregroundStyle(.white, level == .ok ? Color.green : Color.red)
+        .accessibilityLabel(label)
+    case .warn:
+      Image(systemName: level.symbol).symbolRenderingMode(.palette).foregroundStyle(.black, .yellow)
+        .accessibilityLabel(label)
+    case .off:
+      Image(systemName: level.symbol).foregroundStyle(.secondary).accessibilityLabel(label)
+    case .busy:
+      ProgressView().controlSize(.small)
+    case .pending:
+      Image(systemName: level.symbol).foregroundStyle(.secondary).accessibilityLabel(label)
+    }
+  }
+}
+
+struct StatusLabel: View {
+  let text: String
+  let level: AppLevel
+  var body: some View { Label { Text(text) } icon: { LevelSymbol(level: level) } }
+}
+
+/// One AppButton: its title (and symbol), style and enabled flag; clicking performs its action.
+struct ViewButton: View {
+  let button: AppButton
+  let store: AppStore
+  var large = false
+  var body: some View {
+    let b = Button(role: button.style == .destructive ? .destructive : nil) { store.perform(button.action) } label: {
+      if let s = button.symbol { Label(button.title, systemImage: s) } else { Text(button.title) }
+    }
+    .disabled(!button.enabled)
+    .controlSize(large ? .large : .regular)
+    if button.style == .prominent { b.buttonStyle(.borderedProminent) } else { b }
+  }
+}
+
+/// A pop-up button (AppPicker): choosing an option performs its action; the selection stays the view's until the
+/// supervisor changes it. `extra` items come after a divider.
+struct ViewPicker: View {
+  let picker: AppPicker
+  let store: AppStore
+  var body: some View {
+    Picker(picker.label, selection: Binding(
+      get: { picker.selected ?? "" },
+      set: { id in
+        if id == picker.selected { return }
+        if let o = picker.options.first(where: { $0.id == id }) { store.perform(o.action); return }
+        if id.hasPrefix("extra:"), let i = Int(id.dropFirst(6)), picker.extra.indices.contains(i) { store.perform(picker.extra[i].action) }
+      }
+    )) {
+      ForEach(Array(picker.sections.enumerated()), id: \.offset) { _, section in
+        if let title = section.title {
+          Section(title) { options(section.options) }
+        } else {
+          options(section.options)
+        }
+      }
+      if !picker.extra.isEmpty {
+        Divider()
+        ForEach(Array(picker.extra.enumerated()), id: \.offset) { i, b in
+          Text(b.title).tag("extra:\(i)").selectionDisabled(!b.enabled)
+        }
+      }
+    }
+    .disabled(!picker.enabled)
+  }
+
+  @ViewBuilder func options(_ options: [AppPickerOption]) -> some View {
+    ForEach(options) { o in Text(o.title).tag(o.id).selectionDisabled(!o.enabled) }
+  }
+}
+
+/// An editable field (AppField): typed text stays in the store until Return or leaving the field, then goes back as
+/// `editCommand`. Integer fields with a step get a stepper, which sends at once.
+struct ViewField: View {
+  let field: AppField
+  let store: AppStore
+  var width: CGFloat? = nil
+  var body: some View {
+    HStack(spacing: 6) {
+      TextField(field.placeholder, text: Binding(get: { store.text(field) }, set: { store.edits[field.edit] = $0 }),
+                onEditingChanged: { editing in if !editing { store.commit(field) } })
+        .labelsHidden()
+        .multilineTextAlignment(.trailing)
+        .frame(width: width ?? (field.kind == .integer ? 56 : nil))
+        .frame(maxWidth: field.kind == .text ? 240 : nil)
+        .disabled(!field.enabled)
+        .onSubmit { store.commit(field) }
+      if field.kind == .integer, let step = field.step {
+        Stepper(field.label, value: Binding(
+          get: { Int(store.text(field)) ?? Int(field.value) ?? 0 },
+          set: { n in
+            let clamped = min(max(n, field.min ?? Int.min), field.max ?? Int.max)
+            store.edits[field.edit] = String(clamped)
+            store.commit(field)
+          }
+        ), step: step)
+        .labelsHidden()
+        .disabled(!field.enabled)
+      }
+      if let s = field.suffix { Text(s).foregroundStyle(.secondary) }
+    }
+  }
+}
+
+/// A form section with a header and, when the view has one, a footer. A grouped Form styles a footer that is plain
+/// Text as a note (leading, small); an optional view there would be laid out like a footer button (trailing).
+struct FormSection<Content: View>: View {
+  let header: String
+  let footer: String?
+  @ViewBuilder let content: Content
+  var body: some View {
+    if let footer {
+      Section { content } header: { Text(header) } footer: { Text(footer).foregroundStyle(.secondary) }
+    } else {
+      Section { content } header: { Text(header) }
+    }
+  }
+}
+
+// MARK: The window
+
+struct MainContent: View {
+  let store: AppStore
+  var body: some View {
+    NavigationSplitView {
+      List(selection: Binding(get: { Optional(store.pane) }, set: { if let p = $0 { store.pane = p } })) {
+        if let v = store.view {
+          ForEach(v.sidebar) { item in
+            HStack {
+              Label(item.title, systemImage: item.symbol)
+              Spacer()
+              if let mark = item.mark { LevelSymbol(level: mark).imageScale(.small) }
+            }
+            .tag(item.pane)
+          }
+        }
+      }
+      .navigationSplitViewColumnWidth(min: 190, ideal: 200)
+    } detail: {
+      Group {
+        if let v = store.view {
+          switch store.pane {
+          case .estat: EstatPane(v: v, store: store)
+          case .pantalles: PantallesPane(v: v, store: store)
+          case .adreces: AdrecesPane(v: v, store: store)
+          case .comandament: ComandamentPane(v: v, store: store)
+          case .so: SoPane(v: v, store: store)
+          case .comprovacions: ComprovacionsPane(v: v, store: store)
+          }
+        } else {
+          OwnMessagePane(message: store.ownMessage)
+        }
+      }
+      .navigationTitle(store.view?.sidebar.first(where: { $0.pane == store.pane })?.title ?? "")
+      .navigationSubtitle(store.view?.subtitle ?? "")
+      .toolbar {
+        if let v = store.view {
+          ToolbarItem(placement: .primaryAction) {
+            ViewButton(button: v.toolbar.primary, store: store).labelStyle(.titleAndIcon)
+          }
+        }
+      }
+    }
+    .sheet(isPresented: Binding(get: { store.sheet != nil }, set: { if !$0 { store.sheet = nil } })) {
+      SheetContent(store: store)
+    }
+  }
+}
+
+/// Before the first view: one of Swift's two messages, or nothing while the supervisor answers.
+struct OwnMessagePane: View {
+  let message: OwnMessage?
+  var body: some View {
+    Form {
+      if let m = message {
+        Section {
+          HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "xmark.octagon.fill").font(.largeTitle).foregroundStyle(.red).frame(width: 44).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+              Text(m.title).font(.title2.weight(.semibold))
+              Text(m.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+            Spacer(minLength: 8)
+          }
+          .padding(.vertical, 4)
+        }
+      } else {
+        HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+// MARK: Estat
+
+struct EstatPane: View {
+  let v: AppView
+  let store: AppStore
+  var e: AppEstat { v.estat }
+
+  var body: some View {
+    Form {
+      Section {
+        HStack(alignment: .center, spacing: 12) {
+          Image(systemName: e.header.symbol)
+            .font(.largeTitle)
+            .foregroundStyle(headerColor)
+            .frame(width: 44)
+            .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(e.header.title).font(.title2.weight(.semibold))
+            if let line = e.header.testModeLine {
+              Label(line, systemImage: "testtube.2").fontWeight(.semibold)
+            }
+            if let note = e.header.note { Text(note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if let since = e.header.since { Text(since).font(.callout).foregroundStyle(.secondary) }
+          }
+          Spacer(minLength: 8)
+          if !e.header.buttons.isEmpty {
+            VStack(alignment: .trailing, spacing: 6) {
+              ForEach(Array(e.header.buttons.enumerated()), id: \.offset) { i, b in
+                ViewButton(button: b, store: store, large: i == 0 && b.style == .prominent)
+              }
+            }
+          }
+        }
+        .padding(.vertical, 4)
+      }
+
+      if !e.banners.isEmpty {
+        Section {
+          ForEach(e.banners) { b in
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+              LevelSymbol(level: b.level)
+              VStack(alignment: .leading, spacing: 2) {
+                Text(b.title).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                if !b.detail.isEmpty { Text(b.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+              }
+              Spacer(minLength: 8)
+              if let a = b.action { ViewButton(button: a, store: store) }
+            }
+            .accessibilityElement(children: .contain)
+          }
+        }
+      }
+
+      ForEach(Array(e.steps.enumerated()), id: \.offset) { _, group in
+        FormSection(header: group.title, footer: group.footer) {
+          ForEach(group.steps) { s in StepRow(s: s, store: store) }
+        }
+      }
+
+      if let title = e.lightsTitle {
+        Section(title) {
+          ForEach(e.lights) { l in
+            Button { store.pane = l.pane } label: {
+              LabeledContent {
+                HStack(spacing: 8) {
+                  if !l.message.isEmpty { Text(l.message).foregroundStyle(.secondary).lineLimit(1) }
+                  if !l.word.isEmpty {
+                    Text(l.word).font(.callout.weight(.semibold)).foregroundStyle(l.level == .off ? .secondary : .primary)
+                      .frame(minWidth: 44, alignment: .trailing)
+                  }
+                  Image(systemName: "chevron.forward").font(.callout.weight(.semibold)).foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                }
+              } label: {
+                Label { Text(l.name) } icon: { LevelSymbol(level: l.level, label: l.word) }
+              }
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+          }
+        }
+      }
+
+      if let game = e.game {
+        FormSection(header: game.title, footer: game.footer) {
+          ForEach(Array(game.rows.enumerated()), id: \.offset) { _, row in
+            LabeledContent(row.label) { Text(row.value).multilineTextAlignment(.trailing) }
+          }
+        }
+      }
+    }
+    .formStyle(.grouped)
+  }
+
+  var headerColor: Color {
+    switch e.header.tone {
+    case .secondary: .secondary
+    case .ok: .green
+    case .warn: .orange
+    case .fail: .red
+    }
+  }
+}
+
+struct StepRow: View {
+  let s: AppStep
+  let store: AppStore
+  var body: some View {
+    HStack(alignment: .center, spacing: 10) {
+      Group {
+        switch s.state {
+        case .done: LevelSymbol(level: .ok)
+        case .running: ProgressView().controlSize(.small)
+        case .pending: LevelSymbol(level: .pending)
+        case .failed: LevelSymbol(level: .fail)
+        case .needsYou: LevelSymbol(level: .warn)
+        }
+      }
+      .frame(width: 20)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(s.name).foregroundStyle(s.state == .pending ? .secondary : .primary)
+        if !s.detail.isEmpty { Text(s.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        if let p = s.progress {
+          ProgressView(value: p).frame(maxWidth: 360).accessibilityLabel(s.progressLabel ?? s.name)
+        }
+      }
+      Spacer(minLength: 8)
+      if let b = s.button { ViewButton(button: b, store: store) }
+    }
+    .padding(.vertical, 1)
+  }
+}
+
+// MARK: Pantalles
+
+struct AddressRowView: View {
+  let row: AppAddressRow
+  let store: AppStore
+  let common: AppView.Common
+  var body: some View {
+    HStack(alignment: .center, spacing: 10) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(row.title)
+        Text(row.url).font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+        if let n = row.note { Text(n).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        if case .copy(let text) = row.copy.action, store.copiedText == text {
+          Label(common.copied, systemImage: "checkmark").font(.callout).foregroundStyle(.secondary)
+        }
+      }
+      Spacer(minLength: 8)
+      HStack(spacing: 6) {
+        ViewButton(button: row.open, store: store)
+        ViewButton(button: row.copy, store: store)
+        ViewButton(button: row.qr, store: store)
+      }
+    }
+  }
+}
+
+struct PantallesPane: View {
+  let v: AppView
+  let store: AppStore
+  var body: some View {
+    Form {
+      ForEach(v.pantalles.screens) { s in
+        FormSection(header: s.header, footer: s.footer) {
+          LabeledContent(s.name.label) { ViewField(field: s.name, store: store) }
+          LabeledContent(s.connection.label) {
+            HStack(spacing: 6) {
+              ViewPicker(picker: s.connection.where, store: store).labelsHidden().fixedSize()
+              StatusLabel(text: s.connection.status.text, level: s.connection.status.level)
+            }
+          }
+          ViewPicker(picker: s.delay, store: store)
+          if let lag = s.lag {
+            LabeledContent(lag.label) { ViewField(field: lag, store: store) }
+          }
+          LabeledContent(s.distance.label) { ViewField(field: s.distance, store: store, width: 48) }
+          LabeledContent(s.total.label) {
+            HStack(spacing: 6) {
+              if let p = s.total.pending { Text(p).font(.callout).foregroundStyle(.secondary) }
+              Text(s.total.value).monospacedDigit()
+            }
+          }
+          ForEach(s.addresses) { a in AddressRowView(row: a, store: store, common: v.common) }
+          HStack(spacing: 8) {
+            ViewButton(button: s.calibrate, store: store)
+            ViewButton(button: s.identify, store: store)
+            Spacer()
+            ViewButton(button: s.remove, store: store)
+          }
+        }
+      }
+      Section {
+        HStack { Spacer(); ViewButton(button: v.pantalles.add, store: store) }
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+// MARK: Adreces
+
+struct AdrecesPane: View {
+  let v: AppView
+  let store: AppStore
+  var body: some View {
+    Form {
+      ForEach(Array(v.adreces.sections.enumerated()), id: \.offset) { _, section in
+        FormSection(header: section.title, footer: section.footer) {
+          ForEach(section.rows) { r in AddressRowView(row: r, store: store, common: v.common) }
+        }
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+// MARK: Comandament
+
+struct ValueRowView: View {
+  let row: AppValueRow
+  var body: some View {
+    LabeledContent(row.label) {
+      if let level = row.level {
+        StatusLabel(text: row.value, level: level)
+      } else if let symbol = row.symbol {
+        Label(row.value, systemImage: symbol).symbolRenderingMode(.multicolor)
+      } else {
+        Text(row.value)
+      }
+    }
+  }
+}
+
+struct ComandamentPane: View {
+  let v: AppView
+  let store: AppStore
+  var c: AppComandament { v.comandament }
+  var body: some View {
+    Form {
+      Section {
+        ForEach(Array(c.rows.enumerated()), id: \.offset) { _, r in ValueRowView(row: r) }
+        if let text = c.text {
+          HStack(alignment: .firstTextBaseline) {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            ForEach(Array(c.buttons.enumerated()), id: \.offset) { _, b in ViewButton(button: b, store: store) }
+          }
+        } else if !c.buttons.isEmpty {
+          HStack {
+            Spacer()
+            ForEach(Array(c.buttons.enumerated()), id: \.offset) { _, b in ViewButton(button: b, store: store) }
+          }
+        }
+      } header: { Text(c.title) }
+      if let w = c.warning {
+        Section { StatusLabel(text: w.text, level: w.level) }
+      }
+      Section(c.lost.title) {
+        ForEach(Array(c.lost.lines.enumerated()), id: \.offset) { _, line in Text(line) }
+      }
+      Section {
+        ForEach(Array(c.keys.rows.enumerated()), id: \.offset) { _, k in
+          LabeledContent { Text(k.value) } label: { Label(k.label, systemImage: k.symbol) }
+        }
+      } header: { Text(c.keys.title) } footer: {
+        Text(c.keys.footer).foregroundStyle(.secondary)
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+// MARK: So
+
+/// The live level (HIG Gauges: NSLevelIndicator, continuous capacity).
+struct LevelMeter: NSViewRepresentable {
+  var value: Double
+  func makeNSView(context: Context) -> NSLevelIndicator {
+    let v = NSLevelIndicator()
+    v.levelIndicatorStyle = .continuousCapacity
+    v.minValue = 0; v.maxValue = 1
+    v.warningValue = 0.8; v.criticalValue = 0.95
+    v.doubleValue = value
+    return v
+  }
+  func updateNSView(_ v: NSLevelIndicator, context: Context) { v.doubleValue = value }
+}
+
+struct SoPane: View {
+  let v: AppView
+  let store: AppStore
+  var s: AppSo { v.so }
+  var body: some View {
+    Form {
+      Section {
+        ViewPicker(picker: s.output, store: store)
+        LabeledContent(s.level.label) {
+          LevelMeter(value: s.level.value ?? 0).frame(width: 200, height: 16).fixedSize()
+            .accessibilityLabel(s.level.accessibilityLabel).accessibilityValue(s.level.accessibilityValue)
+        }
+        LabeledContent(s.volume.label, value: s.volume.value)
+        LabeledContent(s.clock.label) { StatusLabel(text: s.clock.text, level: s.clock.level) }
+      } header: { Text(s.title) } footer: {
+        Text(s.footer).foregroundStyle(.secondary)
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+// MARK: Comprovacions
+
+struct ComprovacionsPane: View {
+  let v: AppView
+  let store: AppStore
+  var c: AppComprovacions { v.comprovacions }
+  var body: some View {
+    Form {
+      Section {
+        HStack(alignment: .center) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(c.summary.title).font(.headline)
+            Text(c.summary.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          }
+          Spacer()
+          if c.running { ProgressView().controlSize(.small) }
+          ViewButton(button: c.run, store: store)
+        }
+      }
+      ForEach(Array(c.groups.enumerated()), id: \.offset) { _, g in
+        Section(g.title) {
+          if let empty = g.empty {
+            Text(empty).foregroundStyle(.secondary)
+          } else {
+            ForEach(Array(g.rows.enumerated()), id: \.offset) { _, row in
+              HStack(alignment: .firstTextBaseline, spacing: 10) {
+                LevelSymbol(level: row.level, label: row.word)
+                Text(row.name)
+                Spacer(minLength: 12)
+                Text(row.detail).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                Text(row.word).font(.callout.weight(.semibold)).frame(minWidth: 44, alignment: .trailing)
+              }
+              .accessibilityElement(children: .combine)
+            }
+          }
+        }
+      }
+    }
+    .formStyle(.grouped)
+    .defaultScrollAnchor(store.scrolledToBottom ? .bottom : .top)
+  }
+}

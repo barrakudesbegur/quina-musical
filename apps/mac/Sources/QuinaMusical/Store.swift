@@ -1,0 +1,82 @@
+// The app's one observable store: the supervisor's latest AppView, and the little Swift owns itself (which pane and
+// sheet are open, what is being typed, the two messages of its own). No `@State` anywhere (CLT-only builds): every
+// view reads this class, and its bindings write back here.
+import Foundation
+import Observation
+
+/// Swift's two messages of its own (app.ts header): everything else on screen comes from the view.
+enum OwnMessage: Equatable {
+  /// The checkout the app was built from isn't there any more (Contents/Resources/repo).
+  case repoMissing(String)
+  /// The bundled Node didn't start the supervisor (it keeps trying).
+  case nodeFailed(String)
+
+  var title: String {
+    switch self {
+    case .repoMissing: "No es troba el codi de Quina Musical"
+    case .nodeFailed: "El motor de l'app no s'ha pogut engegar"
+    }
+  }
+  var detail: String {
+    switch self {
+    case .repoMissing(let path): "L'app es va construir a \(path) i aquesta carpeta ja no hi és. Torneu a fer «npm run mac» des del codi."
+    case .nodeFailed(let detail): "L'app ho torna a provar sola. \(detail)"
+    }
+  }
+}
+
+/// What the person is typing in the sheets (kept here until «Desa»).
+struct AddProjectorDraft: Equatable {
+  var name = ""
+  var lag = ""
+  var includes = ""
+}
+
+@MainActor
+@Observable
+final class AppStore {
+  /// The supervisor's latest view, or nil before the first one.
+  var view: AppView?
+  var ownMessage: OwnMessage?
+
+  // What Swift owns.
+  var pane: AppPane = .estat
+  var sheet: AppSheetRef?
+  /// The start sheet's radio group.
+  var startChoice = "continue"
+  /// The text just copied: the row that copied it shows `common.copied` for a moment.
+  var copiedText: String?
+  /// Fields being typed, by what they edit, until they're sent (Return or leaving the field).
+  var edits: [AppEdit: String] = [:]
+  var addProjector = AddProjectorDraft()
+  /// The Comprovacions pane opens scrolled to its end (the Snapshot hook's `scrolledToBottom`).
+  var scrolledToBottom = false
+
+  /// Performs a button's action (set by the controller).
+  @ObservationIgnored var perform: (AppAction) -> Void = { _ in }
+  /// Sends a command as it is, with no confirmation.
+  @ObservationIgnored var send: (AppCommand) -> Void = { _ in }
+
+  /// A field's text: what is being typed, else the view's value.
+  func text(_ field: AppField) -> String { edits[field.edit] ?? field.value }
+
+  /// The field's edit is done: send it when it means a command, then show the view's value again.
+  func commit(_ field: AppField) {
+    guard let typed = edits[field.edit] else { return }
+    if field.edit.edit == "calibrateDistance" { return }  // kept until «Comença»
+    edits[field.edit] = nil
+    if typed != field.value, let cmd = editCommand(field.edit, typed) { send(cmd) }
+  }
+
+  /// The calibrate sheet's distance as typed, if it's a whole number.
+  func calibrateDistance(screen: Int) -> Int? {
+    edits[AppEdit(edit: "calibrateDistance", screen: screen)].flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+  }
+
+  func showCopied(_ text: String) {
+    copiedText = text
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+      if self?.copiedText == text { self?.copiedText = nil }
+    }
+  }
+}

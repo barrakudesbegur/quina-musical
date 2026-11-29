@@ -1,0 +1,241 @@
+// The supervisor's socket (plan §1.4, §1.5): connect to <home>/supervisor.sock; if nothing answers, spawn the
+// supervisor with the bundled Node in its own session (setsid), so it outlives the app; reattach after an app
+// relaunch; respawn a dead one at once. Newline-delimited JSON both ways.
+import Darwin
+import Foundation
+
+struct SupervisorConfig {
+  /// The bundled Node (Contents/Resources/node/bin/node).
+  var node: URL
+  /// The checkout the app was built from.
+  var repo: URL
+  /// The supervisor's home (its socket, settings, logs).
+  var home: URL
+  /// The relay's port, for verify runs (`--port`), or nil for the setting's.
+  var port: Int?
+  /// The app's version, for the supervisor's log.
+  var appVersion: String
+}
+
+/// All its callbacks run on the main queue.
+final class SupervisorClient: @unchecked Sendable {
+  let config: SupervisorConfig
+  var onConnect: () -> Void = {}
+  var onDisconnect: () -> Void = {}
+  var onMessage: (AppOutbound) -> Void = { _ in }
+  /// The supervisor didn't start (three spawns in a row exited before it answered); nil once it answers.
+  var onSpawnProblem: (String?) -> Void = { _ in }
+
+  private let queue = DispatchQueue(label: "quina.supervisor-client")
+  private var fd: Int32 = -1
+  private var reader: DispatchSourceRead?
+  private var buffer = Data()
+  private var stopped = false
+  /// The supervisor this app spawned and hasn't seen exit, and when.
+  private var spawnedPid: pid_t = 0
+  private var spawnedAt = Date.distantPast
+  private var failedSpawns = 0
+  private var exitWatchers: [DispatchSourceProcess] = []
+  private let decoder = JSONDecoder()
+  private let encoder = JSONEncoder()
+
+  /// The supervisor answers within this after a spawn (it checks the laptop's setup before serving).
+  static let startupGrace: TimeInterval = 30
+  static let retryEvery: TimeInterval = 0.2
+
+  init(config: SupervisorConfig) {
+    self.config = config
+    encoder.outputFormatting = [.withoutEscapingSlashes]
+  }
+
+  func start() {
+    queue.async { self.attempt() }
+  }
+
+  /// Closes the socket for good (the app quits): the supervisor keeps running unless it was told to quit.
+  func stop() {
+    queue.sync {
+      stopped = true
+      closeSocket()
+    }
+  }
+
+  func send(_ message: AppInbound) {
+    guard var data = try? encoder.encode(message) else { return }
+    data.append(0x0A)
+    queue.async {
+      guard self.fd >= 0 else { return }
+      data.withUnsafeBytes { raw in
+        var offset = 0
+        while offset < raw.count {
+          let n = Darwin.write(self.fd, raw.baseAddress! + offset, raw.count - offset)
+          if n <= 0 {
+            if n < 0 && errno == EINTR { continue }
+            return
+          }
+          offset += n
+        }
+      }
+    }
+  }
+
+  // MARK: Connecting
+
+  /// The socket's path. A Unix socket path is limited to 103 bytes and a scratch home can be longer, so the app's
+  /// working directory is the home (main.swift) and the path is relative, as appctl and the supervisor do.
+  private var socketPath: String {
+    let full = config.home.appendingPathComponent("supervisor.sock").path
+    return full.utf8.count <= 103 ? full : "supervisor.sock"
+  }
+
+  private func attempt() {
+    guard !stopped, fd < 0 else { return }
+    if connectSocket() {
+      failedSpawns = 0
+      DispatchQueue.main.async { self.onSpawnProblem(nil); self.onConnect() }
+      return
+    }
+    // Nothing answers: spawn one, unless the one just spawned is still starting.
+    let starting = spawnedPid > 0 && Date().timeIntervalSince(spawnedAt) < Self.startupGrace
+    if !starting {
+      if failedSpawns >= 3 {
+        // Keep trying, but slower, and say so.
+        if Date().timeIntervalSince(spawnedAt) >= 5 { spawn() }
+      } else {
+        spawn()
+      }
+    }
+    queue.asyncAfter(deadline: .now() + Self.retryEvery) { self.attempt() }
+  }
+
+  private func connectSocket() -> Bool {
+    let s = socket(AF_UNIX, SOCK_STREAM, 0)
+    guard s >= 0 else { return false }
+    var addr = sockaddr_un()
+    addr.sun_family = sa_family_t(AF_UNIX)
+    let path = socketPath
+    withUnsafeMutableBytes(of: &addr.sun_path) { dst in
+      let bytes = Array(path.utf8.prefix(dst.count - 1))
+      dst.copyBytes(from: bytes)
+      dst[bytes.count] = 0
+    }
+    let ok = withUnsafePointer(to: &addr) {
+      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+    }
+    guard ok == 0 else { Darwin.close(s); return false }
+    var on: Int32 = 1
+    setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+    fd = s
+    buffer.removeAll()
+    let r = DispatchSource.makeReadSource(fileDescriptor: s, queue: queue)
+    r.setEventHandler { [weak self] in self?.readAvailable() }
+    reader = r
+    r.resume()
+    return true
+  }
+
+  private func readAvailable() {
+    var chunk = [UInt8](repeating: 0, count: 65536)
+    let n = Darwin.read(fd, &chunk, chunk.count)
+    if n <= 0 {
+      if n < 0 && (errno == EINTR || errno == EAGAIN) { return }
+      lost()
+      return
+    }
+    buffer.append(chunk, count: n)
+    while let nl = buffer.firstIndex(of: 0x0A) {
+      let line = buffer[buffer.startIndex..<nl]
+      buffer.removeSubrange(buffer.startIndex...nl)
+      guard !line.isEmpty else { continue }
+      do {
+        let message = try decoder.decode(AppOutbound.self, from: Data(line))
+        DispatchQueue.main.async { self.onMessage(message) }
+      } catch {
+        NSLog("quina: a line from the supervisor didn't decode: \(error)")
+      }
+    }
+  }
+
+  private func closeSocket() {
+    reader?.cancel()
+    reader = nil
+    if fd >= 0 { Darwin.close(fd) }
+    fd = -1
+  }
+
+  /// The supervisor went away: reconnect, and respawn it if it's gone.
+  private func lost() {
+    closeSocket()
+    guard !stopped else { return }
+    DispatchQueue.main.async { self.onDisconnect() }
+    attempt()
+  }
+
+  // MARK: Spawning
+
+  private func spawn() {
+    let logs = config.home.appendingPathComponent("logs")
+    try? FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    let log = logs.appendingPathComponent("supervisor.log").path
+    let main = config.repo.appendingPathComponent("apps/mac/supervisor/main.ts").path
+    var args = [config.node.path, main, "--home", config.home.path]
+    if let p = config.port { args += ["--port", String(p)] }
+
+    var env = ProcessInfo.processInfo.environment
+    // A Finder-launched app has no shell PATH: the bundled Node first, then the system's tools (caffeinate, …).
+    env["PATH"] = "\(config.node.deletingLastPathComponent().path):/usr/bin:/bin:/usr/sbin:/sbin"
+    let envp = env.map { "\($0.key)=\($0.value)" }
+
+    var attr: posix_spawnattr_t?
+    posix_spawnattr_init(&attr)
+    // Its own session: the supervisor outlives the app (a crash, a kill, a quit that leaves the show running).
+    posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETSID))
+    var actions: posix_spawn_file_actions_t?
+    posix_spawn_file_actions_init(&actions)
+    posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
+    posix_spawn_file_actions_addopen(&actions, 1, log, O_WRONLY | O_CREAT | O_APPEND, 0o600)
+    posix_spawn_file_actions_adddup2(&actions, 1, 2)
+    posix_spawn_file_actions_addchdir_np(&actions, config.repo.path)
+    defer {
+      posix_spawnattr_destroy(&attr)
+      posix_spawn_file_actions_destroy(&actions)
+    }
+
+    var pid: pid_t = 0
+    let cArgs = args.map { strdup($0) } + [nil]
+    let cEnv = envp.map { strdup($0) } + [nil]
+    defer { for p in cArgs + cEnv { free(p) } }
+    let rc = posix_spawn(&pid, config.node.path, &actions, &attr, cArgs, cEnv)
+    spawnedAt = Date()
+    guard rc == 0 else {
+      failedSpawns += 1
+      report("posix_spawn: \(String(cString: strerror(rc)))")
+      return
+    }
+    spawnedPid = pid
+    NSLog("quina: spawned the supervisor (pid \(pid))")
+    // Reap it when it exits (it is this app's child until then) and count a spawn that never answered.
+    let watcher = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: queue)
+    watcher.setEventHandler { [weak self, weak watcher] in
+      guard let self else { return }
+      var status: Int32 = 0
+      waitpid(pid, &status, WNOHANG)
+      watcher?.cancel()
+      self.exitWatchers.removeAll { $0 === watcher }
+      if self.spawnedPid == pid { self.spawnedPid = 0 }
+      let code = (status >> 8) & 0xff
+      // 3: another supervisor already runs for this home (the lock): not a failure, the socket answers.
+      if self.fd < 0 && code != 3 {
+        self.failedSpawns += 1
+        if self.failedSpawns >= 3 { self.report("exit \(code); \(log)") }
+      }
+    }
+    exitWatchers.append(watcher)
+    watcher.resume()
+  }
+
+  private func report(_ detail: String) {
+    NSLog("quina: the supervisor didn't start: \(detail)")
+    DispatchQueue.main.async { self.onSpawnProblem(detail) }
+  }
+}
