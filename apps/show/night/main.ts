@@ -235,8 +235,10 @@ async function onDown(message: ShowDown): Promise<void> {
       return shutdown(0);
     case 'setScreens':
     case 'identify':
+      // The supervisor says these to the relay itself, as `relay.screens` and `relay.identify` (relay/screens.ts, M5).
+      return void ack(false, `${message.type}: send it to the relay as relay.${message.type === 'setScreens' ? 'screens' : 'identify'}`);
     case 'calibrate':
-      return void ack(false, `${message.type}: not yet (the display pages, M5)`);
+      return void ack(false, 'calibrate: not yet (the engine\'s calibration clicks, M8)');
   }
 }
 

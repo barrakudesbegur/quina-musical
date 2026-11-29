@@ -1,7 +1,7 @@
 // The show process's IPC with the supervisor that forks it (apps/mac/supervisor, plan §1.4): newline-free JSON objects
 // over Node's IPC channel. Down: what the app asks of the show; up: what the show says of itself. A message down with
-// an `id` gets an `ack` with it. The screens' messages (setScreens, identify, calibrate) belong to the display pages
-// (M5, M8): until then they are acknowledged as not done yet.
+// an `id` gets an `ack` with it. The screens' names, delays and «Identifica» go to the relay instead (`relay.screens`,
+// `relay.identify`, M5), so setScreens and identify answer where to send them; calibrate is not done yet (M8).
 import type { EngineHealth } from '@quina/protocol';
 import type { OutputDevice } from '../engine/src/hosts/node/audio.ts';
 
