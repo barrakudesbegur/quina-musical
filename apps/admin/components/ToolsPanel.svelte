@@ -1,5 +1,5 @@
-<!-- Tools: the hook audition page, the full JSON export (plan + the night's data, PRIVATE), and the Shuffle
-     seeds (a stub until Admin can read the Game journal). -->
+<!-- Tools: the hook audition page, the Mac app's download (D379), the full JSON export (plan + the night's data,
+     PRIVATE), and the Shuffle seeds (a stub until Admin can read the Game journal). -->
 <script lang="ts">
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import type { PlanSession } from '../state/plan-session.svelte.ts';
@@ -23,6 +23,15 @@
   <h2 class="panel__title" id="audition-title">{S.tools.auditionTitle}</h2>
   <p class="panel__help">{S.tools.auditionHelp}</p>
   <p><a href={MANAGE_CONFIG.auditionUrl} target="_blank" rel="noopener">{S.tools.auditionLink}</a></p>
+</section>
+
+<section class="panel surface tools-mac-app" aria-labelledby="mac-app-title">
+  <h2 class="panel__title" id="mac-app-title">{S.tools.macAppTitle}</h2>
+  <p class="panel__help">{S.tools.macAppHelp}</p>
+  <p class="panel__actions">
+    <a href={MANAGE_CONFIG.macApp.downloadUrl}>{S.tools.macAppDownload}</a>
+    <a href={MANAGE_CONFIG.macApp.releasesUrl} target="_blank" rel="noopener">{S.tools.macAppReleases}</a>
+  </p>
 </section>
 
 <section class="panel surface tools-export" aria-labelledby="full-export-title">
