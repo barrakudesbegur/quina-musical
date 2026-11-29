@@ -11,9 +11,8 @@ import type { ShowState } from '@quina/protocol';
 import { readRemoteStatus, remoteStatusMessage, RemoteHosts, type RemoteSummary } from '../../../packages/ui/client/remote-status.ts';
 import { WII } from '../config.ts';
 import { flowOf } from '../../../packages/ui/flow.ts';
-import { canToggleAuto, checkBackCommand, checkReviewCommand } from '../logic/check.ts';
+import { canToggleAuto, checkBackCommand, talkMode } from '../logic/check.ts';
 import { sendDefault } from '../logic/default-action.ts';
-import { activeHoldMode } from '../logic/hold-modes.ts';
 import { canSend, controlsModel } from '../logic/scene.ts';
 import type { ConsoleModel } from '../model.svelte.ts';
 import { knownWiiRemote, onWiiConnection, requestWiiRemote, wiiSupported, type WiiRemote } from './driver.ts';
@@ -40,10 +39,10 @@ export function wiiContext(state: ShowState | null, settings: { shake: boolean; 
   const input = { state, flow, online: true };
   const suspense = controlsModel(input).suspense;
   return {
-    holdMode: activeHoldMode(state),
+    holdMode: talkMode(state),
     autoAdvance: state?.game.autoAdvance ?? true,
     paused,
-    check: check ? { back: checkBackCommand(check), review: checkReviewCommand(check), auto: canToggleAuto(check) } : null,
+    check: check ? { back: checkBackCommand(check), auto: canToggleAuto(check) } : null,
     canSuspense: suspense.enabled && !suspense.open,
     canSuspenseInSpin: canSend('suspense', input) && !suspense.open,
     nextIsDefault: settings.nextIsDefault,
@@ -315,8 +314,6 @@ export class WiiController {
         return this.model.act('back');
       case 'checkBack':
         return this.model.act('checkBack', c.args);
-      case 'checkReview':
-        return this.model.act('checkReview', c.args);
       case 'checkAuto':
         return this.model.act('checkAuto', c.args);
       case 'hold':

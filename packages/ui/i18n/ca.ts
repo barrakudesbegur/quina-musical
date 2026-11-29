@@ -97,7 +97,7 @@ export const CA = {
     },
     talk: {
       title: '− o + · toca: Parlem · mantén: Pausa',
-      note: 'A la Pausa sona la seva música, i durant una quina les pantalles ho diuen. Toca per sortir-ne. A la comprovació, mantenir-los la passa a revisió manual.',
+      note: 'A la Pausa sona la seva música, i durant una quina les pantalles ho diuen. Toca per sortir-ne. També a la comprovació; la revisió manual és només a la tauleta.',
     },
     back: { title: (seconds: string) => `1 o 2 · mantén ${seconds} s: Enrere`, note: "Desfà l'última cançó. A la comprovació, un toc treu l'última marca." },
     home: { title: 'HOME · automàtic o «Avanç manual»', note: 'Vibra diferent per a cada un.' },

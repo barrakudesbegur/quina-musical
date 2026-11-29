@@ -12,8 +12,8 @@
 //   and its release before B is a plain Aguanta, which cancels the Spin, as ever · with «Avanç manual» (auto-advance off) B alone
 //   enters that same Suspens (D145): letting go of B inside the window cancels it · B held plus a deliberate shake
 //   (3 jolts, each one vibrating): Suspens at once, when the shake is switched on (D148, the console's setting) ·
-//   − or + tapped: Parlem on/off (or leaves Pausa), held: Pausa, or in a Check (before its cue) «Revisió manual»
-//   (D128; under review it's Pausa again, D135) · 1 or 2 held 1.5 s: Enrere; in a Check, a shorter press takes the
+//   − or + tapped: Parlem on/off (or leaves Pausa), in a Check too (its own Parlem, D363); held: Pausa, everywhere, a
+//   Check included (D368's (a): «Revisió manual» is the tablet's only; D128, D135) · 1 or 2 held 1.5 s: Enrere; in a Check, a shorter press takes the
 //   last revealed mark off (D127, D134) · HOME: auto-advance on/off (different rumbles) · D-pad: four effects.
 //   While B is held, A only ever enters Suspens: Next is refused during Aguanta and Suspens anyway (D133).
 //   Claims are typed on the tablet; A sends the claim pad's «Comprovar» only as its default action.
@@ -30,7 +30,6 @@ export type WiiCommand =
   | { cmd: 'default' }
   | { cmd: 'back' }
   | { cmd: 'checkBack'; args: CommandFields['checkBack'] }
-  | { cmd: 'checkReview'; args: CommandFields['checkReview'] }
   | { cmd: 'checkAuto'; args: CommandFields['checkAuto'] }
   | { cmd: 'hold'; args: CommandFields['hold'] }
   | { cmd: 'suspense'; args: CommandFields['suspense'] }
@@ -58,6 +57,7 @@ export interface WiiMappingConfig {
 
 /** What the mapping needs to know about the show to toggle things. */
 export interface WiiContext {
+  /** The mode Parlem's and Aguanta's buttons show pressed (in a Check, its own Parlem: logic/check.ts talkMode). */
   holdMode: HoldMode | null;
   autoAdvance: boolean;
   /** In Pausa (the long break): a tap on − or + leaves it. */
@@ -81,8 +81,6 @@ export interface WiiContext {
 export interface WiiCheckContext {
   /** A short 1 or 2 takes this mark off (while revealing), else null. */
   back: CommandFields['checkBack'] | null;
-  /** − or + held sends this Check to review (before its cue, not under review), else null (Pausa as usual). */
-  review: CommandFields['checkReview'] | null;
   /** A held reveals in a row (before the cue, not under review, songs to reveal). */
   auto: boolean;
 }
@@ -238,16 +236,15 @@ export class WiiMapper {
   }
 
   /**
-   * The clock (once per press): 1 or 2 held long enough is Enrere; − or + held long enough is Pausa, or in a Check
-   * «Revisió manual»; A held long enough in a Check reveals in a row. A Suspens being entered vibrates on its window's
+   * The clock (once per press): 1 or 2 held long enough is Enrere; − or + held long enough is Pausa (a Check's too,
+   * D368); A held long enough in a Check reveals in a row. A Suspens being entered vibrates on its window's
    * beats, and becomes final at the last one; one that ended by itself stops the remote's gentle vibration.
    */
   tick(tMs: number, ctx: WiiContext): WiiOutput[] {
     const outs: WiiOutput[] = [...this.suspenseTick(tMs, ctx)];
     if (this.talkSince !== null && !this.talkFired && tMs - this.talkSince >= this.cfg.pauseHoldMs) {
       this.talkFired = true;
-      const review = ctx.check?.review;
-      outs.push(...out(review ? { cmd: 'checkReview', args: review } : { cmd: 'pause', args: { on: true } }, 'pause'));
+      outs.push(...out({ cmd: 'pause', args: { on: true } }, 'pause'));
     }
     if (this.aSince !== null && !this.aAuto && tMs - this.aSince >= this.cfg.aHoldMs) {
       // Once per press: a hold outside a Check (or after its cue) does nothing, even if a Check comes on meanwhile.
@@ -293,12 +290,11 @@ export class WiiMapper {
     return sentBy;
   }
 
-  /** The key behind a command `tick` sent: Pausa or «Revisió manual» from − or + held, «Seguides» from A, Enrere from 1
-   * or 2, and a Suspens's from B. */
+  /** The key behind a command `tick` sent: Pausa from − or + held, «Seguides» from A, Enrere from 1 or 2, and a
+   * Suspens's from B. */
   static tickKey(command: WiiCommand): WiiButton {
     switch (command.cmd) {
       case 'pause':
-      case 'checkReview':
       case 'hold':
         return 'minus';
       case 'checkAuto':

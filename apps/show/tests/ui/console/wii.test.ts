@@ -19,9 +19,9 @@ const { windowMs, pulses } = WII.suspenseWindow;
 const beat = windowMs / pulses;
 const rumbles = (outs: WiiOutput[]) => outs.map((o) => o.rumble);
 /** A Check revealing its third song. */
-const revealing: WiiContext = { ...idle, nextIsDefault: false, check: { back: { claimId: 'cl-5', step: 1 }, review: { claimId: 'cl-5' }, auto: true } };
-/** A Check under review: no step back, no review, no reveals. */
-const reviewing: WiiContext = { ...idle, nextIsDefault: false, check: { back: null, review: null, auto: false } };
+const revealing: WiiContext = { ...idle, nextIsDefault: false, check: { back: { claimId: 'cl-5', step: 1 }, auto: true } };
+/** A Check under review: no step back, no reveals. */
+const reviewing: WiiContext = { ...idle, nextIsDefault: false, check: { back: null, auto: false } };
 const cmds = (outs: WiiOutput[]) => outs.map((o) => o.command);
 const rest = { x: 0, y: 0, z: 1 };
 const jolt = { x: 3.2, y: 0.4, z: 1 };
@@ -274,13 +274,19 @@ test('in a Check, A held reveals in a row until it is let go; outside a Check a 
   assert.deepEqual(m.tick(9000 + WII.aHoldMs, reviewing), [], 'under review A does nothing (D135)');
 });
 
-test('in a Check, − or + held is «Revisió manual» (D128); under review it is Pausa again (D135)', () => {
+test('in a Check, − or + held is Pausa as everywhere (D368: «Revisió manual» is the tablet\'s only); a tap is its Parlem', () => {
   const m = new WiiMapper(WII);
   m.press('minus', 0, revealing);
-  assert.deepEqual(m.tick(WII.pauseHoldMs, revealing), [{ command: { cmd: 'checkReview', args: { claimId: 'cl-5' } }, rumble: 'pause' }]);
+  assert.deepEqual(m.tick(WII.pauseHoldMs, revealing), [{ command: { cmd: 'pause', args: { on: true } }, rumble: 'pause' }]);
   assert.deepEqual(m.release('minus', revealing), []);
   m.press('plus', 2000, reviewing);
   assert.deepEqual(cmds(m.tick(2000 + WII.pauseHoldMs, reviewing)), [{ cmd: 'pause', args: { on: true } }]);
+  assert.deepEqual(m.release('plus', reviewing), []);
+  // A tap: the Check's own Parlem on, then off (the context's holdMode is the Check's Parlem, logic/check.ts talkMode).
+  m.press('minus', 4000, revealing);
+  assert.deepEqual(cmds(m.release('minus', revealing)), [{ cmd: 'hold', args: { on: true, duck: true } }]);
+  m.press('plus', 5000, { ...revealing, holdMode: 'talk' });
+  assert.deepEqual(cmds(m.release('plus', { ...revealing, holdMode: 'talk' })), [{ cmd: 'hold', args: { on: false } }]);
 });
 
 test('− or + held is Pausa (once, its own rumble, nothing on release); a tap in Pausa leaves it', () => {
