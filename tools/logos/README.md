@@ -53,7 +53,8 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
    - Copy `original/`, `transparent/` and `sticker/` to the organizers' Drive.
    - The stickers reach the plan through `npm run edition -- logos data/editions/<year>.plan.json --from
      temp/logos-<year>/upload.json` (upload.json lists each sponsor's `sticker/<id>.png`). It shrinks every sticker by
-     one common factor, the largest at which each fits the cloud's 300 KB (1 for 2026: none is shrunk), and uploads
+     one common factor, the largest at which each fits the cloud's 300 KB (2026 went up with `--factor 0.6`; the screens
+     size the factor away, D343), and uploads
      each with its JPEG XL. Without `--yes` it only says what would go up. Tell the Orchestrator before any upload:
      it's a cloud write.
 
