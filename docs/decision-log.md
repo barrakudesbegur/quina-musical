@@ -2283,7 +2283,7 @@ Answers U247 with (b): after «Acabar la nit», the console's header reads «Qui
 Built 29 Nov (f12853d8): «Quina Musical», the empty meter, no drift chip (nor in the menu's «Final previst»); Estat shows only «La nit s'ha acabat: ja no es compta res.», no histogram and no «Han sonat» list.
 By: the user ("u247 your recommnedation"). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Console.
 
-### D366 · No chiptune: Pause music only in Pausa mode; the break playlist for the break, the start and the end · 2026-11-29 · Active
+### D366 · No chiptune: Pause music only in Pausa mode; the break playlist for the break, the start and the end · 2026-11-29 · Active; built 6b0e62d5
 The user, to quina-musical-f5, after hearing where the engine starts the synthesized chiptune by itself: "Cheaptune = Pause music. We had the cheaptune before I had the playlist, now it should use pause. And when pause music plays, PAUSE MODE MUST BE ENABLED. Break is only for the break, start and end." Earlier in the same exchange: "the 3 songs you showed are meant for when a check fails, thats it. i think there's an option to pick a pool of songs manually, but that should never get enabled automatically".
 - The chiptune placeholder goes.
 - Wherever it played by itself, real Pausa mode comes on, with the pause playlist and «Tornem de seguida» on the screens: a show page restarted mid-round or mid-Check, the 2 s silence watchdog, the next song failing to load with nothing playing, the rare Back cases, a song too short to loop.
@@ -2292,7 +2292,7 @@ The user, to quina-musical-f5, after hearing where the engine starts the synthes
 - Proposed by f5, pending the user: remove «Música d'espera» (it would do what Pausa does); Parlem with nothing playing only turns Parlem on, with no music; D228 (picking the pause set in the Descans) conflicts and is asked.
 By: the user (to quina-musical-f5). Source: its report of 29 Nov. Supersedes: D346. Amends: D318, D345, D347, D268 (part C), U97. Lives in: requirements/show-and-music.md › Hold music, Pausa; event.md › The songs.
 
-### D367 · D366's details: Parlem alone stays silent, the Descans keeps the pause set, Back puts back what played · 2026-11-29 · Active
+### D367 · D366's details: Parlem alone stays silent, the Descans keeps the pause set, Back puts back what played · 2026-11-29 · Active; built 6b0e62d5
 The user's answers to quina-musical-f5 on D366's pending parts:
 - Parlem pressed with nothing playing: "(a) Parlem only turns Parlem on, and the silence stays, as after Panic."
 - D228: "(b) Keep the choice as an exception": the Descans can still play the pause set without Pausa mode.
@@ -2314,3 +2314,7 @@ By: the orchestrator (defaults); the icon, the user. Source: the user's message 
 ### D370 · The Mac app, with the engine inside, built now; "ready" means the user's test from scratch passed first · 2026-11-29 · Active
 The user: "I expect that when you finish, you leave everything deployed and the new Mac app ready so I can make a new test from scratch, and I want it to not be a fail like the previous one." So the engine move (D348: the engine core in Node, display-only projector pages, D349's delays) and the Mac app (D360's AppKit shell and SwiftUI content around one Node supervisor, D361, D362, the mockups with D369's defaults) are built now, ahead of whats-left §13's "after the cards". Nothing is reported ready until a verify agent has run the user's test from scratch on the built app (prepare a laptop with «Prepara aquest portàtil», start the app, a whole night with the Console, the projector screens and phones), screen by screen against the agreed boards and the requirements, with a list of what an agent can't check (the sound by ear, a real second display, the real Wii remote before 22 Dec). The Chrome engine path stays until that test and a rehearsal pass (D348's one switch).
 By: the user. Source: the user's message of 29 Nov. Amends: D348's order (whats-left §13). Lives in: whats-left.md §13.
+
+### D371 · After a restart mid-Check, the restart itself puts the song back, with no alert (the orchestrator's default) · 2026-11-29 · Active; the user may overrule
+From quina-musical-f5's build of D366/D367: after a show page restarts mid-Check, Pausa comes on by itself (D367); when Pausa ends, nothing plays until the first reveal, so the safety net fires, brings the last song back ducked and shows «La música s'ha aturat» on what was a routine restart. f5 recommended that the restart put that song back itself, with no alert; the orchestrator took it: the alert is for a silence nobody caused, and a restart's is expected. Built with D368's engine part.
+By: the orchestrator, on quina-musical-f5's question. Source: its report of 29 Nov. Amends: D367. Lives in: requirements/show-and-music.md › Pausa.
