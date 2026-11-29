@@ -15,6 +15,8 @@
 // at once.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -219,6 +221,42 @@ function getJson<T>(o: CloudOptions, url: string, what: string, missingOk = fals
 }
 
 const blobUrl = (o: CloudOptions, sha256: string): string => `${o.cloud}/api/sync/blobs/${sha256}`;
+
+/**
+ * A pull's blobs come down over HTTP/1.1, each on its own connection (up to MEDIA_SYNC.downloadConcurrency at once).
+ * fetch puts every request to one origin on a single HTTP/2 connection, and far from the bucket that connection is the
+ * limit: measured 29 Nov from Larnaca, 12 blobs multiplexed on one connection moved 2.7 MB/s in all, the same 12 on
+ * 12 connections 17 MB/s (the app's 16 on fetch crawled at about 0.4 MB/s).
+ */
+const downloadAgents = {
+  'http:': new http.Agent({ keepAlive: true, maxSockets: MEDIA_SYNC.downloadConcurrency }),
+  'https:': new https.Agent({ keepAlive: true, maxSockets: MEDIA_SYNC.downloadConcurrency }),
+};
+
+/** A blob's body (HTTP 200), with send's rules: a network error, HTTP 5xx or 429 is Transient; any other answer throws. */
+function blobBody(url: string, headers: Record<string, string>, what: string): Promise<http.IncomingMessage> {
+  const target = new URL(url);
+  const protocol = target.protocol === 'https:' ? 'https:' : 'http:';
+  const get = protocol === 'https:' ? https.get : http.get;
+  return new Promise((resolve, reject) => {
+    const request = get(target, { headers, agent: downloadAgents[protocol] }, (response) => {
+      const status = response.statusCode ?? 0;
+      if (status === 200) return resolve(response);
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk: string) => {
+        if (text.length < 300) text += chunk;
+      });
+      response.on('end', () => {
+        const body = text.trim().slice(0, 300);
+        const message = `HTTP ${status}${body ? ` ${body}` : ''}`;
+        reject(status >= 500 || status === 429 ? new Transient(message) : new Error(`${what}: ${message}`));
+      });
+      response.on('error', (error) => reject(new Transient(describe(error), { cause: error })));
+    });
+    request.on('error', (error) => reject(new Transient(describe(error), { cause: error })));
+  });
+}
 const manifestUrl = (o: CloudOptions, repertoire: string): string => `${o.cloud}/api/sync/manifests/${repertoire}`;
 
 /** A repertoire's manifest in the bucket, or null when it has none. */
@@ -451,6 +489,9 @@ export async function pull(o: SyncOptions): Promise<SyncReport> {
     }
   });
   report(true);
+  // The download connections' keep-alive sockets would hold the process open.
+  downloadAgents['http:'].destroy();
+  downloadAgents['https:'].destroy();
   await scan(o.roots, o.dataDir); // refresh the index with the new files
   if (skipped.length === 0) writeReference(o, remote);
   for (const line of skipped) log(`  skipped ${line}`);
@@ -462,14 +503,12 @@ export async function pull(o: SyncOptions): Promise<SyncReport> {
 async function download(o: SyncOptions, sha256: string, expectedSize: number, target: string, syncPath: string, onBytes?: (sofar: number) => void): Promise<void> {
   const what = `download ${syncPath}`;
   await withRetry(o, what, async () => {
-    const response = await send(blobUrl(o, sha256), { headers: o.headers }, what);
-    if (!response.body) throw new Transient('no body');
+    const body = await blobBody(blobUrl(o, sha256), o.headers, what);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     // Every try starts the .part again; only a whole file with the right hash is renamed into place.
     const part = `${target}.part`;
     const hash = createHash('sha256');
     let size = 0;
-    const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
     const file = fs.createWriteStream(part);
     // pipeline passes the first error on to the other stream, so whichever reports first is where it came from.
     let failed: 'body' | 'file' | undefined;
