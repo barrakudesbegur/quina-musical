@@ -17,7 +17,8 @@
   import { FIXTURE_SONGS } from '../../../packages/ui/fixtures/states.ts';
   import CardMark from '../../player/components/CardMark.svelte';
   import Reel from '../../player/components/Reel.svelte';
-  import { roundOrder } from '../../player/logic/drum.ts';
+  import { roundOrder, spinStart } from '../../player/logic/drum.ts';
+  import { fakeOutOf } from '../../../packages/rules/drum-solver.ts';
   import { beatsPerSide, bobStyle, bobTiming } from '../../player/logic/beat.ts';
   import { pinBob } from '../../player/device/bob.ts';
   import type { PublicLanding, PublicSpin } from '../../player/feed/public.ts';
@@ -49,24 +50,40 @@
   const LONG_LANDED: PublicLanding = { position: 4, songId: 1, atMs: now - 5000 };
   const FEW = ORDER.slice(0, 4);
   const FEW_LANDED: PublicLanding = { position: 40, songId: FEW[1] as number, atMs: now - 5000 };
-  /** The live drum (phone density only): a Spin every 12 s, 7 s long, landing on the next song of a fixed story. The
-   *  effect only writes these (it reads none of them), so its own writes never run it again. */
+  /** The live drum (phone density only): a Spin every 12 s, 7 s long, landing on a song of a fixed story, its song public
+   *  from its start as the show's (D277). As in a round, the landings pile up, so each Spin's ring has one tile fewer than
+   *  the one before (it starts over when a dozen are left): a Spin may fake out only on an even tile count (F4,
+   *  `fakeOutOf`), and here every one that may does (the show's rate is about one in four), so the gallery shows one each
+   *  24 s. The effect keeps the story itself and only writes these (it reads none of them), so its own writes never run
+   *  it again. */
   let liveSpin = $state.raw<PublicSpin | null>(null);
-  let liveLanding = $state.raw<PublicLanding>(LANDED);
-  const liveLandings = $derived([liveLanding]);
+  let liveLandings = $state.raw<PublicLanding[]>([LANDED]);
+  const liveLanding = $derived(liveLandings[liveLandings.length - 1] ?? LANDED);
   let liveNow = $state(now);
   $effect(() => {
     if (!phone) return;
     let n = 0;
+    let story: PublicLanding[] = [LANDED];
     const cycle = () => {
       const t = Date.now();
-      const spin: PublicSpin = { startAtMs: t + 1000, landAtMs: t + 8000, spinSeed: (n * 2654435761) >>> 0 };
+      let ring = spinStart(ORDER, story).ring;
+      if (ring.length < 12) {
+        story = [LANDED];
+        liveLandings = story;
+        ring = spinStart(ORDER, story).ring;
+      }
+      const songId = ring[(n * 17 + 23) % ring.length] as number;
+      // The first seed from this Spin's own that does what it should: fake out when it may.
+      const fake = ring.length % 2 === 0;
+      let spinSeed = (n * 2654435761) >>> 0;
+      for (let i = 0; i < 1000 && (fakeOutOf({ seed: spinSeed, cardCount: ring.length }) !== null) !== fake; i++) spinSeed = (spinSeed + 1) >>> 0;
+      const spin: PublicSpin = { startAtMs: t + 1000, landAtMs: t + 8000, spinSeed, targetId: songId };
       liveSpin = spin;
       liveNow = t;
       const landAt = setTimeout(() => {
-        const songId = ORDER[(n * 17 + 23) % ORDER.length] as number;
         liveSpin = null;
-        liveLanding = { position: 5 + n, songId, atMs: spin.landAtMs ?? Date.now() };
+        story = [...story, { position: (story.at(-1)?.position ?? 4) + 1, songId, atMs: spin.landAtMs ?? Date.now() }];
+        liveLandings = story;
         liveNow = Date.now();
         n += 1;
       }, 8300);
@@ -354,15 +371,17 @@
       The projector's drum (§8 Y1, D237): every tile of the round's ring, the songs still to come plus the last landing, in the
       projector's order (<code>drumOrder</code> from the round's public seed), on the projector's cylinder (the radius from the tile
       count, a perspective of five tiles). A Spin turns by the projector's solver with the Spin's public seed and is blurred sideways
-      by its speed, as the projector's; it never rests before the landing is public (it creeps on, blurred), then glides to the
-      landed tile, which comes forward while the others fade (the projector's selection). The gold window sits outside the drum's
+      by its speed, as the projector's, and rests on its song at the landing time (its song is public from its start, D277); the
+      landed tile comes forward while the others fade (the projector's selection). It starts from the tiles on screen: the last
+      landing turns away with the drum, and the ring goes on without it once it is out of view (drum-depart, F24). Some Spins fake
+      out: the drum nearly lands on the tile next to the song, lingers, then tips over onto it at the landing time (fake-out, F4). The gold window sits outside the drum's
       clip, so its glow is never cut. Drag it sideways: a stiff wobble of at most 14 px that springs back and never brings a tile
       into view (drum-tug). It morphs from the full look to the strip by <code>--reel-collapse</code> (drum-collapse);
       <code>compact</code> pins it to the strip. Silent (§8 Y4).
     </p>
     <div class="ds-gallery__grid ds-gallery__grid--wide">
       {#snippet d9()}<Reel spin={liveSpin} latest={liveLanding} {catalog} order={ORDER} landings={liveLandings} nowMs={liveNow} clockOffsetMs={0} reduced={false} />{/snippet}
-      {@render cell('live: a Spin every 12 s (its seed changes each time): the solver’s curve and motion blur, the creep, the glide and the selection', d9)}
+      {@render cell('live: a Spin every 12 s (its seed changes each time; every other one fakes out): the last landing turning away, the solver’s curve and motion blur, the fake-out and the selection', d9)}
       {#snippet d1()}<Reel spin={null} latest={LANDED} {catalog} order={ORDER} landings={[LANDED]} nowMs={now} clockOffsetMs={0} reduced={false} />{/snippet}
       {@render cell('full, landed: the landed tile forward, the others at 35 %', d1)}
       {#snippet d2()}<Reel spin={null} latest={LONG_LANDED} {catalog} order={ORDER} landings={[LONG_LANDED]} nowMs={now} clockOffsetMs={0} reduced={false} compact />{/snippet}

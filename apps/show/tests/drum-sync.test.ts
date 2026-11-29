@@ -2,7 +2,7 @@
 // Spin's start). On the real engine, Spin after
 // Spin: the phone's tiles and start tile (apps/player/logic/drum.ts, from public fields only) equal the projector's drum
 // as the engine's DrumMotion (packages/rules/drum-motion.ts) builds it from the engine's effects; the phone's solved Spin for the landed tile is the
-// projector's very trajectory (the same solveSpin call with the public spinSeed); the phone
+// projector's very trajectory (the same spinMotion call with the public spinSeed, its fake-out included, F4); the phone
 // draws the Spin's start as the projector does, the last landing at its place until it turns out of view (`drum-depart`,
 // F24); and before the landing is public the phone shows nothing the projector doesn't: the same songs, never at rest,
 // nothing selected.
@@ -42,6 +42,7 @@ test("roundSongs: the songs printed on that side of the round's card type", () =
 });
 
 dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, start tile, landed tile and trajectory, and nothing before the landing", () => {
+  let fakeOuts = 0;
   for (const seed of [3, 11]) {
     const h = setup({ shuffled: false, seed, settings: { autoAdvance: false } });
     h.send('unlock');
@@ -80,6 +81,7 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
       assert.equal(exact.seed, projectorSpin.seed, 'the same physics seed');
       assert.equal(exact.traveled, projectorSpin.traveled, 'the same travel');
       assert.equal(exact.method, projectorSpin.method);
+      if (projectorSpin.method === 'fakeOut') fakeOuts++;
       for (let t = 0; t <= durationSec + 0.5; t += 0.05) {
         assert.ok(Math.abs(positionAt(exact, t) - positionAt(projectorSpin, t)) < 1e-3, `spin ${spinNo}: the same keyframe at ${t.toFixed(2)} s`);
       }
@@ -147,4 +149,5 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
       assert.equal(f.selectedId, start.drum.targetId);
     }
   }
+  assert.ok(fakeOuts > 0, 'two of these Spins fake out (F4), the same on the phone');
 });

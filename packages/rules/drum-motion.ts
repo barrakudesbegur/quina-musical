@@ -8,7 +8,7 @@
 import { drumRandom, type DrumMotionKind, type DrumSnapshot, type DrumSolve } from '@quina/protocol';
 import { FIXED_STEP } from './drum-physics.ts';
 export type { DrumMotionKind, DrumSolve } from '@quina/protocol';
-import { brakeRest, brakeSpin, coastSpin, glideSpin, hoverSpin, landingBrake, positionAt, solveSpin, tickTimes, velocityAt, type Solution, type Tick } from './drum-solver.ts';
+import { brakeRest, brakeSpin, coastSpin, glideSpin, hoverSpin, landingBrake, positionAt, spinMotion, tickTimes, velocityAt, type Solution, type Tick } from './drum-solver.ts';
 
 // drum-back (D249): a card that comes back (Back, a cancelled Spin or Suspense) goes to its own place in the round's
 // drum order, and the drum moves onto it there with no speed-up and never more than half a lap.
@@ -83,8 +83,9 @@ export function returnOnto(cardCount: number, from: number, velocity: number, ta
 export function solveMotion(call: DrumSolve): Solution {
   switch (call.solver) {
     case 'spin':
-      return solveSpin({ cardCount: call.cardCount, fromIndex: call.fromIndex, targetIndex: call.targetIndex, durationSec: call.durationSec,
-        isCalm: call.isCalm, minLaps: call.minLaps, random: drumRandom(call.seed) });
+      // The physics from the public seed, or the seed's fake-out (drum-solver.ts spinMotion, F4): the phones' call too.
+      return spinMotion({ cardCount: call.cardCount, fromIndex: call.fromIndex, targetIndex: call.targetIndex, durationSec: call.durationSec,
+        isCalm: call.isCalm, minLaps: call.minLaps, seed: call.seed });
     case 'coast': {
       const random = drumRandom(call.seed);
       const stopIndex = Math.floor(random() * call.cardCount);

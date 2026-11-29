@@ -66,8 +66,8 @@ export interface SimRun {
 /** A run simulated with `record: true`. */
 export type RecordedRun = SimRun & { positions: number[]; velocities: number[] };
 
-/** How a Solution was made: a physics spin, the analytic fallback, or a sampled glide or brake. */
-export type SolutionMethod = 'physics' | 'analytic' | 'glide' | 'brake' | 'coast' | 'landing' | 'hover';
+/** How a Solution was made: a physics spin, the analytic fallback, a sampled glide or brake, or a Spin's fake-out. */
+export type SolutionMethod = 'physics' | 'analytic' | 'glide' | 'brake' | 'coast' | 'landing' | 'hover' | 'fakeOut';
 
 /**
  * A replayable drum motion, from any of the solvers. `positions` are cards relative to `fromIndex`, sampled
@@ -271,6 +271,126 @@ export function solveSpin({ cardCount, fromIndex, targetIndex, durationSec, isCa
     }
   }
   return analyticSpin({ cardCount, fromIndex, targetIndex, durationSec, minLaps, attempts });
+}
+
+/**
+ * A Spin's fake-out (29 Nov, F4; packages/ui/ANIMATIONS.md `fake-out`): the drum nearly lands on the card next to the
+ * song (the decoy, one before it or one past it), lingers, then tips over (or rolls back) onto the song, at rest exactly
+ * at the landing time. Whether a Spin fakes out comes from its public seed and the drum's card count alone
+ * (`fakeOutOf`), never from a screen's own random, so the projector, every projector page and every phone draw the same.
+ */
+export const FAKE_OUT = Object.freeze({
+  /** Never on a drum this small or smaller (the decoy must be another card the audience sees). */
+  maxCardsWithout: 5,
+  /** The chance on a Spin that may fake out (an even card count): `chance[0]` with `cards[0]` cards or more left,
+   * rising evenly to `chance[1]` with `cards[1]` or fewer (late in the round). */
+  chance: [0.3, 0.7] as const,
+  cards: [60, 28] as const,
+  /** The correction: it rests on the decoy this long before the landing (at most `maxShare` of the Spin), lingers for
+   * `holdShare` of it creeping `creepCards` towards the song, then moves onto the song. */
+  correctionSec: 1.2,
+  maxShare: 0.25,
+  holdShare: 0.375,
+  creepCards: 0.05,
+  /** Mixed into the Spin's seed for the fake-out's own draws, so the physics' draws (from the seed itself) are untouched. */
+  salt: 0x9e3779b9,
+});
+
+/** A Spin that fakes out: its decoy is the card `decoyOffset` (−1 or +1) from the song along the drum's order. */
+export interface FakeOut {
+  decoyOffset: -1 | 1;
+}
+
+/**
+ * Whether the Spin with public `seed` on a drum of `cardCount` cards fakes out, and which side its decoy is on. Integer
+ * draws only (the seeded mulberry32), so every device decides the same. Only with an even card count: each Spin has one
+ * card fewer than the one before, so two Spins in a row never both fake out. Never in a calm Spin.
+ */
+export function fakeOutOf({ seed, cardCount, isCalm = false }: { seed: number; cardCount: number; isCalm?: boolean }): FakeOut | null {
+  if (isCalm || cardCount <= FAKE_OUT.maxCardsWithout || cardCount % 2 !== 0) return null;
+  const random = drumRandom((seed ^ FAKE_OUT.salt) >>> 0);
+  const [early, late] = FAKE_OUT.chance;
+  const [many, few] = FAKE_OUT.cards;
+  const lateness = Math.min(1, Math.max(0, (many - cardCount) / (many - few)));
+  if (random() >= early + (late - early) * lateness) return null;
+  return { decoyOffset: random() < 0.5 ? -1 : 1 };
+}
+
+/** A cubic from (p0, v0) to (p1, v1) over `T` seconds, at `s` (Hermite): its position and speed. */
+function hermite(p0: number, v0: number, p1: number, v1: number, T: number, s: number): { x: number; v: number } {
+  const u = Math.min(1, Math.max(0, s / T));
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return {
+    x: (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * T * v0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * T * v1,
+    v: ((6 * u2 - 6 * u) * p0 + (3 * u2 - 4 * u + 1) * T * v0 + (-6 * u2 + 6 * u) * p1 + (3 * u2 - 2 * u) * T * v1) / T,
+  };
+}
+
+/**
+ * The fake-out from `approach` (a Spin that rests on the decoy at its own `durationSec`): from there it lingers, creeping
+ * towards the song, then moves `step` cards (±1) onto it, at rest at `durationSec`. One motion on the replay clock
+ * (scale 1): the approach resampled, its ticks kept, the correction's border crossing ticks too.
+ */
+function fakeOutMotion(approach: Solution, step: number, durationSec: number): Solution {
+  const cut = approach.durationSec;
+  const correction = durationSec - cut;
+  const hold = correction * FAKE_OUT.holdShare;
+  const x0 = positionAt(approach, cut) - approach.fromIndex;
+  const v0 = velocityAt(approach, cut);
+  const xh = approach.traveled + step * FAKE_OUT.creepCards;
+  const vh = (2 * step * FAKE_OUT.creepCards) / hold;
+  const end = approach.traveled + step;
+  const at = (t: number): { x: number; v: number } => {
+    if (t <= cut) return { x: positionAt(approach, t) - approach.fromIndex, v: velocityAt(approach, t) };
+    const s = t - cut;
+    return s <= hold ? hermite(x0, v0, xh, vh, hold, s) : hermite(xh, vh, end, 0, correction - hold, s - hold);
+  };
+  const steps = Math.max(1, Math.ceil(durationSec / FIXED_STEP));
+  const positions = new Float32Array(steps + 1);
+  const velocities = new Float32Array(steps + 1);
+  const ticks: Tick[] = tickTimes(approach).filter((tick) => tick.t <= cut);
+  let previousSlot = Math.floor(approach.fromIndex + x0 + 0.5);
+  for (let i = 0; i <= steps; i++) {
+    const t = Math.min(i * FIXED_STEP, durationSec);
+    const { x, v } = at(t);
+    positions[i] = x;
+    velocities[i] = v;
+    if (t <= cut) continue;
+    const slot = Math.floor(approach.fromIndex + x + 0.5);
+    if (slot !== previousSlot) {
+      ticks.push({ t, speed: Math.max(1, Math.abs(v)), direction: Math.sign(slot - previousSlot) });
+      previousSlot = slot;
+    }
+  }
+  return { ...approach, positions, velocities, ticks, dt: FIXED_STEP, scale: 1, lockTime: durationSec, durationSec, traveled: end, method: 'fakeOut' };
+}
+
+/** A Spin as the show plays it: `solveSpin`'s call with its public seed. */
+export interface SpinCall {
+  cardCount: number;
+  fromIndex: number;
+  targetIndex: number;
+  durationSec: number;
+  isCalm?: boolean;
+  minLaps?: number;
+  /** The Spin's public seed (D237): the solver's draws, and whether it fakes out. */
+  seed: number;
+}
+
+/**
+ * The Spin the drum plays, on every screen (the engine's and the projector page's `solveMotion`, the phones' `spinSolution`):
+ * `solveSpin` from the public seed onto the song, or, when the seed says so (`fakeOutOf`), onto the decoy before the
+ * landing and then onto the song (`fake-out`), at rest on it at `durationSec` either way.
+ */
+export function spinMotion({ cardCount, fromIndex, targetIndex, durationSec, isCalm = false, minLaps = 1, seed }: SpinCall): Solution {
+  const random = drumRandom(seed);
+  const fake = fakeOutOf({ seed, cardCount, isCalm });
+  if (!fake) return solveSpin({ cardCount, fromIndex, targetIndex, durationSec, isCalm, minLaps, random });
+  const correction = Math.min(FAKE_OUT.correctionSec, durationSec * FAKE_OUT.maxShare);
+  const decoy = mod(targetIndex + fake.decoyOffset, cardCount);
+  const approach = solveSpin({ cardCount, fromIndex, targetIndex: decoy, durationSec: durationSec - correction, isCalm, minLaps, random });
+  return fakeOutMotion(approach, -fake.decoyOffset, durationSec);
 }
 
 // Fallback: constant deceleration from ω0 = 2Θ/T, with a small settle after the lock.

@@ -4,9 +4,10 @@
 // - **The tiles:** the round's songs (printed on that side of its card type: its pool) in `drumOrder(songs, drumSeed)`,
 //   the songs still to come plus the last landing, as the engine's `drumReset` gives the projector.
 // - **A Spin:** the last landing leaves the ring as it starts (the projector's `removeCard`), and the ring turns by the
-//   projector's solver (packages/rules/drum-solver.ts) with the same tile count, start tile, duration, laps and the
-//   Spin's public `spinSeed`. The picture keeps the last landing's tile at its place until the drum has turned it out
-//   of view (the projector's `departedView`, F24): the Spin starts from the tiles on screen. Since D277 (U206 answered) the Spin's landing song is public from its start
+//   projector's solver (packages/rules/drum-solver.ts `spinMotion`, its fake-out included, F4) with the same tile count,
+//   start tile, duration, laps and the Spin's public `spinSeed`. The picture keeps the last landing's tile at its place
+//   until the drum has turned it out of view (the projector's `departedView`, F24): the Spin starts from the tiles on
+//   screen. Since D277 (U206 answered) the Spin's landing song is public from its start
 //   (`spin.targetId`): the phone solves the projector's very Spin onto that tile and rests on it at `landAtMs`, as the
 //   projector does. The song shows only at the public landing (the selection here, the words in Reel.svelte).
 // - **Without `targetId`** (an older feed, a Spin turned into a held Suspense): the phone solves towards a stand-in
@@ -18,7 +19,7 @@
 //   drum isn't already resting there): the drum glides from its position and speed to that tile by the shortest way
 //   round (the solver's `hoverSpin` with no sway).
 import { drumOrder, drumRandom, type PublicLanding, type PublicSpin } from '../feed/public.ts';
-import { coastSpin, hoverSpin, landingBrake, positionAt, simulate, solveSpin, velocityAt, type Solution } from '../../../packages/rules/drum-solver.ts';
+import { coastSpin, hoverSpin, landingBrake, positionAt, simulate, spinMotion, velocityAt, type Solution } from '../../../packages/rules/drum-solver.ts';
 import { departedView } from '../../../packages/rules/drum-motion.ts';
 import type { Catalog } from '../../../packages/ui/data/catalog.ts';
 
@@ -102,12 +103,13 @@ export interface SpinInputs {
 }
 
 /**
- * The projector's Spin for `targetIndex` (exactly main.ts's `solveSpin` call: not calm, a lap at least from 3 tiles),
- * or, with no target, the stand-in: the tile where this seed's spin would rest by itself (the solver's first draw).
+ * The projector's Spin for `targetIndex` (exactly the engine's call, packages/rules/drum-motion.ts `startSpin`: not calm,
+ * a lap at least from 3 tiles, `spinMotion` with the public seed, so a fake-out too), or, with no target, the stand-in:
+ * the tile where this seed's spin would rest by itself (the solver's first draw).
  */
 export function spinSolution({ cardCount, fromIndex, durationSec, spinSeed, targetIndex }: SpinInputs): Solution {
   const target = targetIndex ?? mod(fromIndex + simulate({ cardCount, seed: Math.floor(drumRandom(spinSeed)() * 2 ** 32) >>> 0 }).traveled, cardCount);
-  return solveSpin({ cardCount, fromIndex, targetIndex: target, durationSec, minLaps: cardCount < 3 ? 0 : 1, random: drumRandom(spinSeed) });
+  return spinMotion({ cardCount, fromIndex, targetIndex: target, durationSec, minLaps: cardCount < 3 ? 0 : 1, seed: spinSeed });
 }
 
 /** When (replay seconds) a stand-in Spin, past its top speed, first turns slower than `creepFromSpeed`. */
