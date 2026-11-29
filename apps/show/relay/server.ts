@@ -25,7 +25,7 @@ import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import {
   CLOUD_CONSOLES_TYPE, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, makeCommand, publicPlan, readCloudConsoles, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
-  type RelayClients, type RelayPlan, type RemoteStatusMessage, type Role, type ShowState,
+  type RelayClients, type RelayPlan, type RemoteStatus, type RemoteStatusMessage, type Role, type ShowState,
 } from '@quina/protocol';
 import type { Transport, TransportHandlers } from '../engine/src/net/bus.ts';
 import { distProblem } from './build-stamp.ts';
@@ -490,7 +490,9 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         if (!isConsole(self)) return;
         const status = readRemoteStatus(message);
         if (!status) return;
-        rememberRemote(peer, self.clientId, { connected: status.connected, battery: status.battery, sinceMs: status.sinceMs });
+        // Its drops too (the remote's range, wii/drops.ts): every console's chip and the Mac app warn of them.
+        const { clientId: _from, ...report } = status;
+        rememberRemote(peer, self.clientId, report);
         return;
       }
       // The consoles connected to the cloud (D234's lock through it): kept per link socket, sent out in relay.clients.
@@ -584,7 +586,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   const remoteHosts = new Map<string, Peer>();
 
   /** Keep a host's status and send it to the other paired consoles. Private: never to the link, so never to phones. */
-  function rememberRemote(from: Peer | null, clientId: string, status: { connected: boolean; battery: number | null; sinceMs: number }): void {
+  function rememberRemote(from: Peer | null, clientId: string, status: RemoteStatus): void {
     const message: RemoteStatusMessage = { ...remoteStatusMessage(status), clientId };
     remoteStatuses.set(clientId, message);
     if (from) remoteHosts.set(clientId, from);
