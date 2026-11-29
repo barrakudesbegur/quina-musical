@@ -1,19 +1,34 @@
 <!--
-  The console's forms of 29 Nov (F11, F12): the winner form, the console's own WinnerForm, in each look of its save
-  status (where «Desa» was: nothing, «Desant…», «Desat», waiting for the connection). Each specimen gets a ConsoleModel
-  stand-in (ConsoleStub.svelte) holding only what the form reads; in the live one, typing saves a moment later, as the
-  engine's echo would. Console only. Captions in English with GLOSSARY.md's terms; the words are UI content, so Catalan.
+  The console's forms of 29 Nov: the claim pad's entry (F13, F20: its heading says what's claimed, no Línia / Quina
+  choice; ↵ under the 9 makes the typed number a chip), with the console's own pad logic; and the winner form (F11,
+  F12), the console's own WinnerForm, in each look of its save status (where «Desa» was: nothing, «Desant…», «Desat»,
+  waiting for the connection). Each form gets a ConsoleModel stand-in (ConsoleStub.svelte) holding only what it reads;
+  in the live one, typing saves a moment later, as the engine's echo would. Console only. Captions in English with
+  GLOSSARY.md's terms; the words are UI content, so Catalan.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { WinnerInfo } from '@quina/protocol';
+  import IconButton from '../../../packages/ui/components/IconButton.svelte';
+  import NumberField from '../../../packages/ui/components/NumberField.svelte';
+  import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
+  import type { PadKey } from '../../../packages/ui/components/control-types.ts';
+  import { ICONS } from '../../console/actions.ts';
   import WinnerForm from '../../console/components/WinnerForm.svelte';
   import { CONSOLE } from '../../console/config.ts';
+  import { addTyped, openPad, padKey, removeChip, type ClaimPadRules } from '../../console/logic/claim-pad.ts';
   import { draftOf, followWinners, saveStatus, typed, unsaved, type WinnerDraft, type WinnerField } from '../../console/logic/winner-drafts.ts';
-  import { CA } from '../../console/strings.ts';
+  import { CA, S } from '../../console/strings.ts';
   import ConsoleStub from './ConsoleStub.svelte';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
+
+  // The claim pad's entry, live: the console's own pad logic, printed cards 1–500.
+  const padRules: ClaimPadRules = { maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax, maxCards: CONSOLE.claimMaxCards, known: (id) => id >= 1 && id <= 500 };
+  let pad = $state.raw(openPad());
+  function padPress(key: PadKey): void {
+    pad = key === 'enter' ? addTyped(pad, padRules).pad : padKey(pad, key, padRules);
+  }
 
   const winnerOf = (claimId: string, cardId: number, name: string | null = null, notes: string | null = null): WinnerInfo => ({
     round: 1, kind: 'line', cardId, claimId, winningSongId: 7, position: 9, atMs: 0, name, notes,
@@ -54,6 +69,34 @@
   ];
 </script>
 
+<section class="ds-gallery__section" aria-labelledby="cp">
+  <h2 id="cp">Console · the claim pad’s entry (29 Nov)</h2>
+  <p class="ds-prose">
+    The heading says what’s claimed, from the show (a Line until the round’s Line is won, then a Bingo; the Desgraciat’s
+    last card standing): no «Qui ha cantat?» with Línia / Quina. The keys are the phone pad’s, ⌫ 0 ↵: ↵, under the 9, makes
+    the typed number a chip (where «+ Candidat» was, top right). Live: type a number and press ↵ (cards 1–500 exist).
+  </p>
+  <div class="ds-gallery__grid">
+    {#snippet k1()}
+      <div class="ds-gallery__pad">
+        <h3 class="panel__label">{S.numpad.title('line')}</h3>
+        <ul class="ds-console-forms__chips" aria-label={S.check.claims}>
+          {#each pad.chips as chip (chip.cardId)}
+            <li class="claim-chip"><span class="claim-chip__number">{S.numpad.chip(chip.cardId)}</span><IconButton {...ICONS.removeChip} label={S.numpad.removeChip(chip.cardId)} class="claim-chip__remove" onclick={() => (pad = removeChip(pad, chip.cardId))} /></li>
+          {/each}
+        </ul>
+        <NumberField label={S.numpad.display} value={pad.digits} invalid={pad.refused} />
+        <NumberPad label={S.numpad.keypad} backLabel={S.numpad.back} enter enterLabel={S.numpad.enter} canEnter={pad.digits !== ''} onkey={padPress} />
+      </div>
+    {/snippet}
+    {@render cell('a Line’s claim: the chips, the number being typed, the keys with ↵ under the 9', k1)}
+    {#snippet k2()}<h3 class="panel__label">{S.numpad.title('bingo')}</h3>{/snippet}
+    {@render cell('after the round’s Line: a Bingo’s', k2)}
+    {#snippet k3()}<h3 class="panel__label">{S.numpad.title('standing')}</h3>{/snippet}
+    {@render cell('the Desgraciat: the last card standing', k3)}
+  </div>
+</section>
+
 <section class="ds-gallery__section" aria-labelledby="cf">
   <h2 id="cf">Console · the winner form, saved as it’s typed (29 Nov)</h2>
   <p class="ds-prose">
@@ -73,6 +116,16 @@
   @layer app {
   .ds-console-forms__grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  }
+
+  .ds-console-forms__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-height: 2.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   }
 </style>

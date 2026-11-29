@@ -20,7 +20,11 @@ import {
   type PadHold,
 } from '../../../../console/logic/claim-pad.ts';
 import { S } from '../../../../console/strings.ts';
+import { ACTIONS } from '../../../../console/actions.ts';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
+import { numpadKeys } from '../../../../../packages/ui/components/number-pad.ts';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 const PRINTED = new Set([57, 123, 204]);
 const rules: ClaimPadRules = { maxDigits: 4, max: 9999, maxCards: 3, known: (id) => PRINTED.has(id) };
@@ -133,4 +137,16 @@ test("F8: closing the pad lets its Aguanta go; Parlem chosen since, someone else
   // The claim went: its Check takes the round over, and the pad's memory goes (the pad is closed by then).
   assert.deepEqual(run([at('stay'), at('check')], false, held).memory, NO_PAD_HOLD);
   assert.deepEqual(run([at('stay')], false, held).memory, held, 'the claim on its way (an unknown card brings the pad back): kept');
+});
+
+test("F20: the claim pad's ↵ is the keypad's, under the 9 (⌫ 0 ↵), doing what the top right's «+ Candidat» did", () => {
+  const keys = numpadKeys({ enter: true });
+  assert.deepEqual(keys.slice(9), ['back', '0', 'enter'], 'the last row');
+  assert.equal(keys.indexOf('enter') % 3, keys.indexOf('9') % 3, "in the 9's column");
+  assert.deepEqual(numpadKeys({ deleteKey: 'end' }).slice(9), [null, '0', 'back'], "the phone's, unchanged");
+  assert.deepEqual(numpadKeys({ row: true, enter: true }).slice(-3), ['0', 'back', 'enter'], "Cerca's row, unchanged");
+  const pad = readFileSync(path.resolve(import.meta.dirname, '../../../../console/components/ClaimPad.svelte'), 'utf8');
+  assert.match(pad, /<NumberPad[^>]*\senter\s[^>]*onkey=\{\(key\) => \(key === 'enter' \? add\(\) : press\(key\)\)\}/s, '↵ adds the typed number');
+  assert.equal('padAdd' in ACTIONS, false, 'no «+ Candidat» button on the pad');
+  assert.equal(S.numpad.enter, 'Afegeix el número com a candidat');
 });

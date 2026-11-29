@@ -91,7 +91,6 @@ export const ACTIONS = {
   // ---- the claim pad and the finalists' pad (ClaimPad, FinalePad) ----
   padCancel: { color: 'grey', label: S.numpad.cancel },
   /** «+ Candidat»: silent at the press; the chip's own sound plays once the number is in (or refused). */
-  padAdd: { color: colorOf('claim'), icon: 'plus', label: S.numpad.add, sound: null },
   padSubmit: { color: colorOf('claim'), icon: 'check', label: S.numpad.submit([]), sound: 'submit' },
   finaleClose: { color: 'grey', icon: 'play', label: S.finale.close },
   finaleGo: { color: colorOf('claim'), icon: 'podium', iconPlacement: 'top', label: S.finale.begin, sound: 'submit' },

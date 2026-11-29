@@ -1,12 +1,12 @@
 // Which touch sound each of the tablet's controls makes (ANIMATIONS.md › Console sounds). The first rule an element
 // matches wins, so the specific ones come first; any other button is a small one. Silent: the Efectes pads (their
 // effect plays on the PA) and the volume sliders (not buttons). The hold buttons play their own (holdSounds), and
-// the pads' «+ Un altre» and ↵ play the chip's sound once the number is in (or refused).
+// the pads' ↵ (NumberPad's `data-touch="none"`) plays the chip's sound once the number is in (or refused).
 import type { TouchWiring } from '../../packages/ui/sounds/delegate.ts';
 
 export const CONSOLE_TOUCH: TouchWiring = {
   rules: [
-    { selector: '.sound-pad__cell, .long-press__button, .two-level, .claim-pad__add', cls: () => null },
+    { selector: '.sound-pad__cell, .long-press__button, .two-level', cls: () => null },
     { selector: '.switch', cls: (el) => (el.getAttribute('aria-checked') === 'true' ? 'switchOff' : 'switchOn') },
     { selector: '.claim-pad__submit', cls: 'submit' },
     { selector: '.claim-chip__remove, .finale-stage__remove', cls: 'chipRemove' },

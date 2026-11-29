@@ -3,11 +3,12 @@
   whole body under the header, from «Comprovar cartró» or a Check's «+ Candidat»:
   - left: what's claimed, «Han cantat línia» or «quina» («Últim cartró dempeus» in the Desgraciat): the show knows it,
     so the pad never asks (F13; show-data.ts claimKind); the numbers so far as chips and the one being typed, then the
-    keys;
-  - right: «Torna a la quina» (D164: back to the round's screen; it leaves Parlem as it is) and «+ Candidat» (the typed
-    number becomes a chip, hook claim-chip-add); Parlem alone, the full width (D363: opening the pad doesn't turn it on,
-    the presenters press it; its hold is Pausa, as on the play screen); and the big «Comprovar» (the default action: A,
-    → or PageDown). On a phone that column pins at the bottom, under the scrolling keys (R2-Q21).
+    keys, the phone pad's ⌫ 0 ↵ under them: ↵, under the 9, makes the typed number a chip (F20, where the top right's
+    «+ Candidat» was; hook claim-chip-add);
+  - right: «Torna a la quina» (D164: back to the round's screen; it leaves Parlem as it is), the full width; Parlem
+    alone, the full width (D363: opening the pad doesn't turn it on, the presenters press it; its hold is Pausa, as on
+    the play screen); and the big «Comprovar» (the default action: A, → or PageDown). On a phone that column pins at the
+    bottom, under the scrolling keys (R2-Q21).
   A number that isn't a printed card is refused here, in private: it stays typed, in red, and shakes once; a chip the
   engine refused (its `unknownCard` rejection) comes back marked. Physical keys: digits, Backspace, Delete, + (Un
   Candidat), Enter (Comprovar), Escape (Torna a la quina). The pad's state is the model's (logic/claim-pad.ts).
@@ -135,13 +136,21 @@
         {/if}
 
         <span class="claim-pad__spacer"></span>
-        <NumberPad class="claim-pad__keys" label={S.numpad.keypad} backLabel={S.numpad.back} deleteKey="start" onkey={(key) => key !== 'enter' && press(key)} />
+        <NumberPad
+          class="claim-pad__keys"
+          label={S.numpad.keypad}
+          backLabel={S.numpad.back}
+          enter
+          enterLabel={S.numpad.enter}
+          canEnter={Boolean(pad.digits) && !full}
+          enterTestid="claim-pad-enter"
+          onkey={(key) => (key === 'enter' ? add() : press(key))}
+        />
       </div>
     </div>
 
     <div class="claim-pad__actions">
       <Button {...ACTIONS.padCancel} class="claim-pad__cancel" onclick={() => model.closePad()} />
-      <Button {...ACTIONS.padAdd} class="claim-pad__add" disabled={!pad.digits || full} onclick={add} />
       <div class="claim-pad__talk">
         <HoldModeButton mode="talk" active={talkMode(model.show.state)} enabled={model.controls.hold.enabled} />
       </div>

@@ -776,7 +776,8 @@ export const S = {
     back: 'Esborra',
     /** D164: it closes the number entry and goes back to the round's screen. */
     cancel: 'Torna a la quina',
-    add: 'Candidat',
+    /** ↵, under the 9 (F20): the typed number becomes a chip. */
+    enter: 'Afegeix el número com a candidat',
     full: (n: number) => `Com a màxim ${n} cartrons alhora`,
     submit: (ids: readonly number[]) => (ids.length === 0 ? 'Comprovar' : ids.length === 1 ? `Comprovar el #${ids[0]}` : `Comprovar ${ids.length} cartrons`),
     submitNote: (kind: WinKind, ids: readonly number[]) => [kindLabel[kind], ids.length ? listing(ids.map((id) => `#${id}`)) : null].filter(Boolean).join(' · '),

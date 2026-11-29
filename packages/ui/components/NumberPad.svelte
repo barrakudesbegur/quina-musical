@@ -1,8 +1,8 @@
 <!--
   B7 · NumberPad: the keypad that types a card's number (components-v2.md § 3 › B7; comments-27nov.md D-c).
 
-  1–9 in three columns, then a last row: ⌫ 0 ↵ with `enter` (the finalists' pad), else 0 and ⌫ with ⌫ at
-  `deleteKey`'s end (the phone: blank, 0, ⌫; the claim pad: ⌫, 0). A digit the parent can't use any more (the phone's
+  1–9 in three columns, then a last row (number-pad.ts numpadKeys): ⌫ 0 ↵ with `enter`, ↵ under the 9 (the finalists'
+  pad, the claim pad), else 0 and ⌫ with ⌫ at `deleteKey`'s end (the phone: blank, 0, ⌫). A digit the parent can't use any more (the phone's
   smart keypad: no card starts that way) is disabled: `enabled` lists the usable digits (all by default), and
   `canDelete` / `canEnter` the other two. The keys are pieces on the press resource (R4: they sink onto their edge);
   a disabled key takes the dashed, faded look (pad-keys). Each key says what it is to the touch delegate (`digit`,
@@ -13,9 +13,8 @@
 <script lang="ts">
   import Icon from '../icons/Icon.svelte';
   import type { PadKey } from './control-types.ts';
+  import { numpadKeys } from './number-pad.ts';
   import './number-pad.css';
-
-  type Digit = Exclude<PadKey, 'back' | 'enter'>;
 
   interface Props {
     /** The keypad's name («Teclat del número»). */
@@ -52,10 +51,7 @@
     enterTestid,
   }: Props = $props();
 
-  const DIGITS: readonly Digit[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  /** The last row: null is an empty cell. */
-  const last = $derived<readonly (PadKey | null)[]>(enter ? ['back', '0', 'enter'] : deleteKey === 'start' ? ['back', '0', null] : [null, '0', 'back']);
-  const keys = $derived<readonly (PadKey | null)[]>(row ? [...DIGITS, '0', 'back', ...(enter ? (['enter'] as const) : [])] : [...DIGITS, ...last]);
+  const keys = $derived(numpadKeys({ enter, deleteKey, row }));
   const usable = (key: PadKey): boolean =>
     !disabled && (key === 'back' ? canDelete : key === 'enter' ? canEnter : enabled === null || enabled.has(key));
 </script>

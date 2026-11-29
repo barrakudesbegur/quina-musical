@@ -2500,8 +2500,7 @@
 }
 
 .check-board__back,
-.check-board__add,
-.claim-pad__add {
+.check-board__add {
   --button-icon-size: 1.75rem;
 }
 
@@ -2650,7 +2649,7 @@
   }
 
   .check-board__right > .check-board__go,
-  .claim-pad .claim-pad__actions > :is(.claim-pad__talk, .claim-pad__submit) {
+  .claim-pad .claim-pad__actions > :is(.claim-pad__cancel, .claim-pad__talk, .claim-pad__submit) {
     grid-column: span 2;
   }
 
@@ -2692,7 +2691,7 @@
   }
 
   /* The pinned rows, compact as the play screen's cluster: the short top row, Parlem's row, the big button */
-  :is(.check-board, .claim-pad) :is(.check-board__back, .check-board__review, .claim-pad__cancel, .claim-pad__add) {
+  :is(.check-board, .claim-pad) :is(.check-board__back, .check-board__review, .claim-pad__cancel) {
     --button-min-height: 3.25rem;
     --button-label-size: var(--text-md);
     --button-icon-size: 1.5rem;
@@ -3336,16 +3335,11 @@
   padding-bottom: 5px;
 }
 
+/* «Torna a la quina» alone in the top row: ↵ in the keys took «+ Candidat»'s place (F20) */
 .claim-pad__cancel {
-  grid-column: span 2;
+  grid-column: span 6;
   --button-min-height: 5.25rem;
   --button-label-size: var(--text-lg);
-}
-
-.claim-pad__add {
-  grid-column: span 4;
-  --button-min-height: 5.25rem;
-  --button-label-size: var(--text-xl);
 }
 
 /* Parlem alone, the full width, where «Algú més?» was (D363, D368) */

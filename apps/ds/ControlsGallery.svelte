@@ -218,7 +218,7 @@
     {#snippet n1()}<div class="ds-gallery__pad"><NumberField label="Número del cartró" value={digits} /><NumberPad label="Teclat" backLabel="Esborra" enabled={new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].filter((d) => d !== '7'))} canDelete={digits !== ''} onkey={press} /></div>{/snippet}
     {@render cell('pad: the field typed by the keys; «7» can’t lead to a card here (enabled)', n1)}
     {#snippet n2()}<div class="ds-gallery__pad"><NumberField label="Número del cartró" value="" /><NumberPad label="Teclat" backLabel="Esborra" enter enterLabel="Entra" canEnter={false} canDelete={false} onkey={() => {}} /></div>{/snippet}
-    {@render cell('empty, with ↵ (disabled until a number is typed)', n2)}
+    {@render cell('empty, with ↵ under the 9 (the claim pad’s and the finalists’ pad’s: ⌫ 0 ↵), disabled until a number is typed', n2)}
     {#snippet n3()}<NumberField label="Número del cartró" value="999" invalid />{/snippet}
     {@render cell('invalid: «Aquest cartró no existeix» (the frame stays, #53)', n3)}
     {#snippet n4()}<NumberField label="Número del cartró" keyboard="system" bind:value={typed} />{/snippet}
