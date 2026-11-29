@@ -21,14 +21,14 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (29 Nov, ~1 pm; the user away until ~4–5 pm): the re-verify and 3-hour soak on the self-contained app
+## Now (29 Nov, ~6:30 pm): Quina Musical 0.1.1 for Mac released; the user's from-scratch test next
 
-The user's rules for today: at most 1–2 agents at a time, never stop running ones, agent effort medium or high (xhigh only where real thinking is needed), only ONE agent runs heavy tests (full checks, e2e, app builds) at a time; the others do light runs and wait for the orchestrator's "go checks"; stay focused.
-- **Pushed today after the first verify (M9, report …/scratchpad/m9/report.md):** R1 (d2fade76); the covers (df7f0729); batch A (038473cc…2d423132); batch B (4c60f3c6…38f71b3f); R2, the self-contained app (bc8d3a4e…bd8340d3). Deployed 9d150023 from 38f71b3f. D384 (U251 a).
-- **Running:** M9b (…/scratchpad/briefs/m9b-reverify-soak.md, sha bd8340d3): a fresh clone, `npm run mac`, a ditto copy of the app launched outside the clone, «Prepara», then the re-verify of the 12 fixed items inside a 3-hour soak; the only heavy runner until ~4:15 pm; report ~4:45–5 pm. R4 + R6 (r4-release.md, wt-r4, commits 41fe7490…180a4f63, local): the release workflow, hardened-runtime signing (allow-jit + disable-library-validation, measured), the dmg, CI's mac job, Admin's «Descarrega l'app per a Mac»; waiting for "go" after the soak (one release build ad hoc, its smoke, the dmg, the tests). Its smoke run was blocked once by auto mode's classifier: if it is again, that's the user's to allow, not the orchestrator's.
-- **Then:** push R4/R6 after review; the first `mac-v0.1.0` tag and the release only with the user's OK (the dmg has the default icon until R7); deploy R6 only after the first release exists (its link would 404 before).
-- **Asked the user (29 Nov, ~12:45 pm):** R3's OK: store the laptop's existing cloud access token as two Worker secrets and deploy the sign-in endpoint. Built after the soak.
-- **With the user when back:** the drum's 3D look and the covers in the app's own window (the display sleeps while they're away); U250's device facts; the app icon (R7).
+- **Released:** 0.1.1, Developer ID signed and notarized, at https://quina.barrakudesbegur.org/mac/QuinaMusical.dmg (Admin › Eines). The cloud's `/mac/` routes redirect to the newest `mac-vX.Y.Z` release (immutable releases: D379's note); release steps in operations.md (deploy the cloud after each release run). mac-v0.1.0 (never used) and an empty `mac-latest` prerelease remain on GitHub; deleting mac-latest waits for the user's OK.
+- **Built and pushed today:** the first verify's fixes (batches A and B, the covers), R1–R7 (data root, the self-contained app, the sign-in with the LAPTOP_KEY_* Worker secrets, the release workflow, Sparkle with the real EdDSA key, Admin's download, the icon D386), the underrun fix (acb768f2: 1024-frame output, decodes after the landing, Memòria; 0 underruns under an 11 GB hog), the relay's fault containment (cf2a1070), CI green again (7153c357, fd4bf7c7), the projector's unreachable standing Check removed (bc456cac). Last deploy 6dafbf62 from cf2a1070.
+- **The re-verify with the 3-hour soak (M9b)** passed all 12 fixed items on the R2 app from a fresh clone; its 38 underruns are what acb768f2 fixed (scratchpad m9b/).
+- **The user's test (D370):** download, drag to Aplicacions, open, «Prepara aquest portàtil» (7 GB), «Vincula amb el núvol» (the first real Google sign-in in the app), Pantalles, a night; the runbook draft is temp/mac-app/runbook-draft.md. Not yet seen by anyone: the real sign-in, sound by ear after the 1024-frame change (projector sync by eye), a real update through the cloud's redirect, the app's projector window on a real second display.
+- **Open with the user:** U250 (device facts), deleting the empty mac-latest release, backing up the Sparkle key in ~/Documents/Quina Musical signing/ (then delete the folder).
+- **Agents' rules:** …/scratchpad/briefs/common.md (now also: never npm ci/install in a linked worktree; build.ts refuses it). The user lifted the agent-count limit at ~5 pm; heavy runs still one at a time.
 
 ## Now (29 Nov, ~4 am): the Mac app with the engine inside, built now (D370)
 
