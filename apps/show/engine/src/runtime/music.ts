@@ -3,6 +3,7 @@
 import type { Deck } from '../audio/deck.ts';
 import { bestHook, hookLoop } from '../plan/hookloop.ts';
 import { audibleEndSec } from '../plan/checksong.ts';
+import { bufferFrames } from '../frames.ts';
 import type { EffectOf, HoldMood } from '../show/show.ts';
 import type { SoundName } from '@quina/protocol';
 import { FLOW, HOLD, LOOP, isStingerName } from '../config.ts';
@@ -62,8 +63,7 @@ export function songAudibleEnd(core: EngineCore, songId: number): number | null 
   if (end == null) {
     const hook = bestHook(entry.analysis);
     const refStartSec = hook ? Math.max(0, hook.downbeatSec - (hook.pickupSec || 0)) : 0;
-    const channels = Array.from({ length: entry.buffer.numberOfChannels }, (_, c) => entry.buffer.getChannelData(c));
-    end = audibleEndSec(channels, entry.buffer.sampleRate, { refStartSec, refSec: LOOP.tailRefSec, windowSec: LOOP.tailWindowSec, dropDb: LOOP.tailDropDb });
+    end = audibleEndSec(bufferFrames(entry.buffer), entry.buffer.sampleRate, { refStartSec, refSec: LOOP.tailRefSec, windowSec: LOOP.tailWindowSec, dropDb: LOOP.tailDropDb });
     audibleEnds.set(entry.buffer, end);
   }
   return end;

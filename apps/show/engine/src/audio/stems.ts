@@ -6,6 +6,7 @@
 import { checkStemsMeta, stemWindowFor } from '../analysis.ts';
 import type { Analysis, Hook, StemsMeta } from '../analysis.ts';
 import { STEMS } from '../config.ts';
+import { readFrames } from '../frames.ts';
 import { LANE_PARTS } from '../plan/events.ts';
 import type { LanePart, StemName } from '../plan/events.ts';
 import type { LaneCoverage } from '../plan/planner.ts';
@@ -210,6 +211,6 @@ function slice(ctx: BaseAudioContext, buffer: AudioBuffer, first: number, last: 
   const start = Math.max(0, first);
   const end = Math.min(buffer.length, last);
   const out = ctx.createBuffer(buffer.numberOfChannels, Math.max(1, end - start), buffer.sampleRate);
-  for (let c = 0; c < buffer.numberOfChannels; c++) out.copyToChannel(buffer.getChannelData(c).subarray(start, end), c);
+  readFrames(buffer, start, end).channels.forEach((data, c) => out.copyToChannel(data, c));
   return out;
 }

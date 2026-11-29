@@ -16,6 +16,7 @@ import { brokenTape, type BrokenTape, type BrokenTapeOptions } from './fx/broken
 import { stillKnock } from './synth/still.ts';
 import { audibleEndSec, atFrame, entryOffset, equalPowerCurves, handoverAt, passAt, pickupLoop, resumePass, snippetStartSec, songLoop, songSecAt, type CheckLoop, type VoiceClock } from '../plan/checksong.ts';
 import { LOOP } from '../config.ts';
+import { bufferFrames, readFrames } from '../frames.ts';
 import { bestHook } from '../plan/hookloop.ts';
 import type { AudioGraph } from './graph.ts';
 import type { DecodedSong } from './loader.ts';
@@ -301,8 +302,7 @@ export class CheckPlayer {
     const startSec = sound.pick?.startSec ?? (hook ? Math.max(0, hook.downbeatSec - (hook.pickupSec || 0)) : 0);
     let endSec = this.ends.get(buffer);
     if (endSec == null) {
-      const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-      endSec = audibleEndSec(channels, buffer.sampleRate, { refStartSec: startSec, refSec: this.tuning.tailRefSec, windowSec: this.tuning.tailWindowSec, dropDb: this.tuning.tailDropDb });
+      endSec = audibleEndSec(bufferFrames(buffer), buffer.sampleRate, { refStartSec: startSec, refSec: this.tuning.tailRefSec, windowSec: this.tuning.tailWindowSec, dropDb: this.tuning.tailDropDb });
       this.ends.set(buffer, endSec);
     }
     const hookDownbeatIndex = hook && hook.downbeatSec >= startSec - 1e-3 ? hook.downbeatIndex : null;
@@ -332,7 +332,7 @@ export class CheckPlayer {
     if (!sound.pick || !sound.snippet) return;
     const at = handoverAt({ now: ctx.currentTime, voiceAt: snippet.fullAt, outAt: snippet.outAt - snippet.loop.xfadeSec, leadSec: t.handoverLeadSec, xfadeSec: t.handoverSec, sampleRate: ctx.sampleRate });
     if (at == null) return;
-    sound.originSec ??= snippetStartSec(sound.snippet.buffer.getChannelData(0), song.buffer.getChannelData(0), ctx.sampleRate, sound.pick.startSec);
+    sound.originSec ??= snippetStartSec(firstChannel(sound.snippet.buffer), bufferFrames(song.buffer), ctx.sampleRate, sound.pick.startSec);
     const offsetSec = songSecAt({ ...snippet, originSec: sound.originSec }, at);
     if (offsetSec + t.lateMinAheadSec > song.loop.outSec) return;
     const voice = this.voice(sound, 'song', at, offsetSec);
@@ -453,7 +453,7 @@ export class CheckPlayer {
     const decoded = !sound.song ? this.songs.get(songId) : null;
     if (decoded) sound.song = { buffer: decoded.buffer, loop: this.songLoop(sound, decoded) };
     if (was?.kind === 'snippet' && sound.song && sound.snippet && pick) {
-      sound.originSec ??= snippetStartSec(sound.snippet.buffer.getChannelData(0), sound.song.buffer.getChannelData(0), ctx.sampleRate, pick.startSec);
+      sound.originSec ??= snippetStartSec(firstChannel(sound.snippet.buffer), bufferFrames(sound.song.buffer), ctx.sampleRate, pick.startSec);
       was = { kind: 'song', offsetSec: sound.originSec + was.offsetSec };
     }
     const material = was && (was.kind === 'song' ? sound.song : sound.snippet);
@@ -481,4 +481,9 @@ export class CheckPlayer {
     this.songs.retain([]);
     this.claimId = null;
   }
+}
+
+/** A snippet's first channel (3 s), copied out: never a getChannelData of a buffer a source plays (frames.ts). */
+function firstChannel(buffer: AudioBuffer): Float32Array {
+  return readFrames(buffer, 0, buffer.length).channels[0] ?? new Float32Array(0);
 }

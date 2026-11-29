@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { atFrame, audibleEndSec, breakOnset, entryOffset, equalPowerCurves, handoverAt, passAt, pickupLoop, resumePass, snippetStartSec, songLoop, songSecAt, groanDelaySec, wowCents } from '../engine/src/plan/checksong.ts';
 import { lastPhraseLoop } from '../engine/src/plan/loop.ts';
+import { arrayFrames } from '../engine/src/frames.ts';
 import type { Analysis } from '../engine/src/analysis.ts';
 import { FLOW } from '../engine/src/config.ts';
 
@@ -22,16 +23,16 @@ test('the audio dies where the song falls 12 dB under its hook: trailing silence
   // A hook at 1.0 from 2 s, the song at 1.0 until 20 s, then a fade 0.5, 0.2, 0.1, 0.02 and 3 s of silence.
   const amps = [...Array(20).fill(1), 0.5, 0.2, 0.1, 0.02, 0, 0, 0];
   // 0.5 is −6 dB (kept), 0.2 is −14 dB (out): the audio dies at 21 s.
-  assert.equal(audibleEndSec([song(amps)], SR, tail), 21);
-  assert.equal(audibleEndSec([song(amps)], SR, { ...tail, dropDb: -24 }), 23, '0.1 is −20 dB: kept at −24');
+  assert.equal(audibleEndSec(arrayFrames([song(amps)]), SR, tail), 21);
+  assert.equal(audibleEndSec(arrayFrames([song(amps)]), SR, { ...tail, dropDb: -24 }), 23, '0.1 is −20 dB: kept at −24');
   // Stereo: a channel that goes on counts.
-  assert.equal(audibleEndSec([song(amps), song([...Array(25).fill(1), 0, 0])], SR, tail), 25);
+  assert.equal(audibleEndSec(arrayFrames([song(amps), song([...Array(25).fill(1), 0, 0])]), SR, tail), 25);
 });
 
 test('a song that ends loud ends at its last sample; one never as loud after its hook ends where the hook does', () => {
-  assert.equal(audibleEndSec([song(Array(30).fill(1))], SR, tail), 30);
-  assert.equal(audibleEndSec([song([1, 1, 1, 1, 1, ...Array(10).fill(0.05)])], SR, tail), 5);
-  assert.equal(audibleEndSec([song(Array(10).fill(0))], SR, tail), 10, 'a silent hook: nothing to measure against');
+  assert.equal(audibleEndSec(arrayFrames([song(Array(30).fill(1))]), SR, tail), 30);
+  assert.equal(audibleEndSec(arrayFrames([song([1, 1, 1, 1, 1, ...Array(10).fill(0.05)])]), SR, tail), 5);
+  assert.equal(audibleEndSec(arrayFrames([song(Array(10).fill(0))]), SR, tail), 10, 'a silent hook: nothing to measure against');
 });
 
 /** A steady song: a downbeat every 2 s for 50 bars (100 s), its hook's downbeat at bar 10 (20 s), a 0.5 s pickup. */
@@ -101,8 +102,8 @@ test("the snippet's exact start: the lag where its samples match the song's", ()
   }
   const trueStart = 48003; // the index says 1.0000 s: 3 frames off
   const snippet = full.slice(trueStart, trueStart + sr);
-  assert.equal(snippetStartSec(snippet, full, sr, 1.0), trueStart / sr);
-  assert.equal(snippetStartSec(snippet, full, sr, trueStart / sr), trueStart / sr);
+  assert.equal(snippetStartSec(snippet, arrayFrames([full]), sr, 1.0), trueStart / sr);
+  assert.equal(snippetStartSec(snippet, arrayFrames([full]), sr, trueStart / sr), trueStart / sr);
 });
 
 test('the equal-power curves keep the power constant through the crossfade', () => {

@@ -4,6 +4,7 @@
 // CPU), and played by the incoming deck as a landing layer (Deck.playPreverb). Once the song's stems are decoded,
 // a second render per hook comes from its vocal stem (its first word, not the chord).
 import { MOVES } from '../config.ts';
+import { readFrames } from '../frames.ts';
 import { hookGrid } from '../plan/timeline.ts';
 import type { Analysis, Hook } from '../analysis.ts';
 import type { PreverbSource } from '../plan/events.ts';
@@ -53,10 +54,13 @@ export async function renderPreverb(source: AudioBuffer, { fromSec, durSec, rt60
   // The excerpt reversed, its (reversed) start faded in over 5 ms so the cut does not click.
   const reversed = offline.createBuffer(channels, length, sr);
   const fade = Math.min(length, Math.round(0.005 * sr));
+  // Only the excerpt, copied out of the song (frames.ts), and the reversed copy filled before a source plays it.
+  const excerpt = readFrames(source, from, from + length).channels;
   for (let c = 0; c < channels; c++) {
-    const input = source.getChannelData(c);
-    const out = reversed.getChannelData(c);
-    for (let n = 0; n < length; n++) out[n] = gain * input[from + length - 1 - n] * (n < fade ? n / fade : 1);
+    const input = excerpt[c];
+    const out = new Float32Array(length);
+    for (let n = 0; n < length; n++) out[n] = gain * input[length - 1 - n] * (n < fade ? n / fade : 1);
+    reversed.copyToChannel(out, c);
   }
   const src = offline.createBufferSource();
   src.buffer = reversed;
@@ -70,9 +74,10 @@ export async function renderPreverb(source: AudioBuffer, { fromSec, durSec, rt60
   const fadeIn = Math.max(1, Math.round(fadeInSec * sr));
   for (let c = 0; c < channels; c++) {
     const y = wet.getChannelData(c);
-    const z = swell.getChannelData(c);
+    const z = new Float32Array(tail);
     const last = y.length - 1;
     for (let n = 0; n < tail; n++) z[n] = y[last - n] * (n < fadeIn ? n / fadeIn : 1);
+    swell.copyToChannel(z, c);
   }
   return swell;
 }

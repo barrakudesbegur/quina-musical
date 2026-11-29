@@ -10,6 +10,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { frameAligned, laneSources, laneStart, onsetShift, pointsAt, schedulePoints } from '../engine/src/audio/lanes.ts';
 import type { LanePart, StemName } from '../engine/src/plan/events.ts';
+import { arrayFrames } from '../engine/src/frames.ts';
 import { CACHE, OUT } from '../relay/repertoire.ts';
 
 
@@ -59,9 +60,9 @@ test('P2 onset snap: lands on a syllable after silence, and skips a noisy conson
   const vowel = onset + Math.round(0.02 * SR);
   for (let k = onset; k < vowel; k++) data[k] = 0.3 * (k % 2 ? 1 : -1); // noise-like: crosses every frame
   for (let k = vowel; k < n; k++) data[k] = 0.5 * Math.sin((2 * Math.PI * 220 * k) / SR);
-  const shift = onsetShift([data], SR, 0, 0.25, 0.03);
+  const shift = onsetShift(arrayFrames([data]), SR, 0, 0.25, 0.03);
   assert.ok(Math.abs(shift - vowel / SR) <= 0.006, `snapped to ${shift}, vowel at ${vowel / SR}`);
-  assert.equal(onsetShift([new Float32Array(n)], SR, 0, 0.25, 0.03), 0, 'silence: no shift');
+  assert.equal(onsetShift(arrayFrames([new Float32Array(n)]), SR, 0, 0.25, 0.03), 0, 'silence: no shift');
 });
 
 /** Decodes frames [start, end) of a FLAC to interleaved stereo float32, or null without ffmpeg. */

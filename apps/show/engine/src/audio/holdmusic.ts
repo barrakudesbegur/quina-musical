@@ -8,6 +8,7 @@
 // Loops always start and end inside the track (never a restart from the top), on checked seams. Hold music is never a pool song, so players can't
 // mistake it for one.
 import { isRecord } from './loader.ts';
+import { readFrames } from '../frames.ts';
 import { loopGrid, type OutgoingMusic } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
 import type { Handoff } from './interval.ts';
@@ -210,7 +211,7 @@ export class HoldMusic {
       // A composer's loop keeps the track's intro: it plays once, then the body loops (like the game).
       const from = loop.withIntro ? 0 : loop.startSample;
       const buffer = this.ctx.createBuffer(full.numberOfChannels, loop.endSample - from, full.sampleRate);
-      for (let c = 0; c < full.numberOfChannels; c++) buffer.copyToChannel(full.getChannelData(c).subarray(from, loop.endSample), c);
+      readFrames(full, from, loop.endSample).channels.forEach((data, c) => buffer.copyToChannel(data, c));
       loop.buffer = buffer;
       loop.loopStartSec = (loop.startSample - from) / full.sampleRate;
     }

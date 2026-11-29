@@ -6,6 +6,7 @@
 // test.html check the residual). The stems are stored at `stemGain` scale (half), so a part at full scale
 // is the stored stem × `scale` (= 1 / stemGain); `other` is the mix minus the three stems.
 import type { LanePart, LanePoints, StemName } from '../plan/events.ts';
+import type { FrameSource } from '../frames.ts';
 
 /** A start that sits a hair before a whole frame, so the engine's rounding (round or ceil) lands on that frame. */
 const FRAME_EPS = 1e-6;
@@ -109,9 +110,12 @@ function crossingsAt(data: Float32Array, at: number, win: number): number {
  * chop starts on the syllable's vowel.
  * @returns seconds to add to the offset (0 when nothing is found)
  */
-export function onsetShift(channels: readonly Float32Array[], sampleRate: number, fromSec: number, searchSec: number, consonantSec: number): number {
+export function onsetShift(source: FrameSource, sampleRate: number, fromSec: number, searchSec: number, consonantSec: number): number {
   const win = Math.max(1, Math.round(0.005 * sampleRate));
-  const from = Math.max(0, Math.round(fromSec * sampleRate));
+  const start = Math.max(0, Math.round(fromSec * sampleRate));
+  // Every frame the search reads, at once: the search span, the consonant's, and a window past both.
+  const channels = source.frames(start, start + Math.round(searchSec * sampleRate) + Math.round(consonantSec * sampleRate) + win + 2);
+  const from = 0;
   const to = from + Math.round(searchSec * sampleRate);
   let peak = 0;
   for (let k = from; k < to; k += win) peak = Math.max(peak, rmsAt(channels, k, win));

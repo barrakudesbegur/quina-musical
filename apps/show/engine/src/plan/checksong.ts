@@ -4,6 +4,7 @@
 // late start goes, and when the snippet can hand over to the full song. audio/check.ts plays it.
 import { lastBarsLoop, lastPhraseLoop } from './loop.ts';
 import type { Analysis } from '../analysis.ts';
+import type { FrameSource } from '../frames.ts';
 
 /** A looping buffer, in its own seconds: the first pass plays from `startSec` (the pickup), every pass reaches `outSec`
  * and the next one plays from `fromSec`, fading in over the outgoing pass's last `xfadeSec` (equal power). */
@@ -24,13 +25,12 @@ export interface TailOptions {
   dropDb: number;
 }
 
-const meanSquare = (channels: readonly Float32Array[], from: number, to: number): number => {
+const meanSquare = (source: FrameSource, from: number, to: number): number => {
   let sum = 0;
   let n = 0;
-  for (const data of channels) {
-    const end = Math.min(to, data.length);
-    for (let i = Math.max(0, from); i < end; i++) sum += data[i] * data[i];
-    n += Math.max(0, end - Math.max(0, from));
+  for (const data of source.frames(from, to)) {
+    for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+    n += data.length;
   }
   return n ? sum / n : 0;
 };
@@ -41,14 +41,14 @@ const meanSquare = (channels: readonly Float32Array[], from: number, to: number)
  * song is still loud. It only reads the tail (and the reference), so it is cheap on a whole song. A song that is never
  * that loud after its hook ends where the reference does.
  */
-export function audibleEndSec(channels: readonly Float32Array[], sampleRate: number, { refStartSec, refSec, windowSec, dropDb }: TailOptions): number {
-  const length = channels.reduce((n, c) => Math.max(n, c.length), 0);
+export function audibleEndSec(song: FrameSource, sampleRate: number, { refStartSec, refSec, windowSec, dropDb }: TailOptions): number {
+  const length = song.length;
   const refFrom = Math.round(refStartSec * sampleRate);
   const refTo = Math.min(length, refFrom + Math.round(refSec * sampleRate));
-  const threshold = meanSquare(channels, refFrom, refTo) * 10 ** (dropDb / 10);
+  const threshold = meanSquare(song, refFrom, refTo) * 10 ** (dropDb / 10);
   const win = Math.max(1, Math.round(windowSec * sampleRate));
   for (let to = length; to - win >= refTo; to -= win) {
-    if (meanSquare(channels, to - win, to) >= threshold) return to / sampleRate;
+    if (meanSquare(song, to - win, to) >= threshold) return to / sampleRate;
   }
   return refTo / sampleRate;
 }
@@ -148,10 +148,14 @@ export function equalPowerCurves(level: number, points: number): { out: Float32A
  * plays both together. The lag within ±`searchFrames` frames of `startSec` where the snippet's samples (from
  * `fromSec` in, past its fade-in, `lengthSec` of them) best match the song's.
  */
-export function snippetStartSec(snippet: Float32Array, song: Float32Array, sampleRate: number, startSec: number, { searchFrames = 8, fromSec = 0.1, lengthSec = 0.05 } = {}): number {
+export function snippetStartSec(snippet: Float32Array, song: FrameSource, sampleRate: number, startSec: number, { searchFrames = 8, fromSec = 0.1, lengthSec = 0.05 } = {}): number {
   const base = Math.round(startSec * sampleRate);
   const from = Math.round(fromSec * sampleRate);
   const n = Math.min(Math.round(lengthSec * sampleRate), snippet.length - from);
+  // The song's first channel over every lag's frames, read once.
+  const first = base - searchFrames + from;
+  const window = song.frames(Math.max(0, first), base + searchFrames + from + Math.max(0, n))[0] ?? new Float32Array(0);
+  const windowStart = Math.max(0, first);
   let best = 0;
   let bestError = Infinity;
   for (let lag = -searchFrames; lag <= searchFrames; lag++) {
@@ -159,7 +163,7 @@ export function snippetStartSec(snippet: Float32Array, song: Float32Array, sampl
     if (at < 0 || at + n > song.length || n <= 0) continue;
     let error = 0;
     for (let i = 0; i < n; i++) {
-      const d = snippet[from + i] - song[at + i];
+      const d = snippet[from + i] - window[at - windowStart + i];
       error += d * d;
     }
     if (error < bestError) {

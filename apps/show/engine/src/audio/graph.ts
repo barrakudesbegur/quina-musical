@@ -17,6 +17,7 @@
 
 import { AUTO_SOUNDS, AUTO_SOUNDS_DEFAULT, VOLUME_KEYS, type AutoSound, type AutoSounds, type VolumeKey } from '@quina/protocol';
 import { MIX } from '../config.ts';
+import { readFrames } from '../frames.ts';
 
 /** A shared parameter the plans automate (recipes.ts ParamTarget), plus the master gain and the Hold duck. */
 const GRAPH_PARAMS = ['echo.time', 'echo.feedback', 'echo.hpf', 'echo.return', 'reverb.return', 'reverb.hpf', 'bus.hpf', 'master', 'duck'] as const;
@@ -292,8 +293,7 @@ export class AudioGraph {
           const response = await fetch(`${base}${name}.mp3`);
           const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
           let peak = 0;
-          for (let c = 0; c < buffer.numberOfChannels; c++) {
-            const data = buffer.getChannelData(c);
+          for (const data of readFrames(buffer, 0, buffer.length).channels) {
             for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
           }
           this.samples.set(name, { buffer, normGain: peak > 0 ? 0.89 / peak : 1 });

@@ -5,6 +5,12 @@
 import type { LanePoints, ScratchStroke } from '../plan/events.ts';
 import { pointsAt } from './lanes.ts';
 
+/** How far the hand takes the record, both ways (seconds of the source from the grain's start): every position lies between. */
+export function scratchReach(strokes: readonly ScratchStroke[]): { min: number; max: number } {
+  const ends = strokes.flatMap((s) => [s.p0, s.p1]);
+  return { min: Math.min(0, ...ends), max: Math.max(0, ...ends) };
+}
+
 /**
  * Where the hand has the record at `t` (seconds of the source past the grain's start): eased strokes move like a
  * hand (still at both ends, fastest in the middle), a steady stroke at a constant speed; held before the first
@@ -27,8 +33,10 @@ export function scratchPosition(strokes: readonly ScratchStroke[], t: number): n
 }
 
 export interface ScratchRenderArgs {
-  /** The source's channels (a Signature's file, or a vocal stem). */
+  /** The source's channels (a Signature's file, or a vocal stem), or a window of them (`firstFrame`). */
   channels: readonly Float32Array[];
+  /** The source frame the channels start at (0 when they hold the whole source). */
+  firstFrame?: number;
   sampleRate: number;
   /** The source frame (may be fractional) where the grain starts: position 0. */
   originFrame: number;
@@ -50,7 +58,7 @@ export interface ScratchRenderArgs {
  * the source), times the crossfader, plus needle noise that follows the hand's speed.
  * @returns one Float32Array per source channel, `frames` long
  */
-export function renderScratch({ channels, sampleRate, originFrame, strokes, gate, at, frames, gain, noise, rng }: ScratchRenderArgs): Float32Array<ArrayBuffer>[] {
+export function renderScratch({ channels, firstFrame = 0, sampleRate, originFrame, strokes, gate, at, frames, gain, noise, rng }: ScratchRenderArgs): Float32Array<ArrayBuffer>[] {
   const out = channels.map(() => new Float32Array(Math.max(0, frames)));
   let last = scratchPosition(strokes, at);
   for (let n = 0; n < frames; n++) {
@@ -61,8 +69,9 @@ export function renderScratch({ channels, sampleRate, originFrame, strokes, gate
     const level = pointsAt(gate, t) * gain;
     if (level <= 0) continue;
     const x = originFrame + pos * sampleRate;
-    const i = Math.floor(x);
-    const frac = x - i;
+    const frame = Math.floor(x);
+    const frac = x - frame;
+    const i = frame - firstFrame;
     const hiss = noise > 0 ? noise * Math.min(speed, 3) * (rng() * 2 - 1) : 0;
     for (let c = 0; c < channels.length; c++) {
       const data = channels[c];

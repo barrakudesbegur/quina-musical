@@ -15,7 +15,8 @@ import type { AudioGraph } from './graph.ts';
 import type { HookStems, StemSlices } from './stems.ts';
 import { frameAligned, laneSources, laneStart, onsetShift, schedulePoints } from './lanes.ts';
 import { preverbKey } from './preverb.ts';
-import { renderScratch } from './scratch.ts';
+import { renderScratch, scratchReach } from './scratch.ts';
+import { bufferFrames, readFrames } from '../frames.ts';
 import { MOVES, SIGNATURES } from '../config.ts';
 
 const SIGNATURE_FADE_SEC = SIGNATURES.fadeSec;
@@ -382,8 +383,7 @@ export class Deck {
       hpf.connect(out);
       out = hpf;
     }
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-    const shift = snap ? onsetShift(channels, buffer.sampleRate, first.offset - base, snap.searchSec, snap.consonantSec) : 0;
+    const shift = snap ? onsetShift(bufferFrames(buffer), buffer.sampleRate, first.offset - base, snap.searchSec, snap.consonantSec) : 0;
     for (const { at, offset, dur, gain = 1, rate = 1 } of slices) {
       if (at < this.ctx.currentTime - 0.005 || dur <= 0.004) continue;
       const src = this.ctx.createBufferSource();
@@ -551,11 +551,14 @@ export class Deck {
     if (!read) return;
     const { buffer, base, scale, out } = read;
     const sr = buffer.sampleRate;
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-    const shift = snap ? onsetShift(channels, sr, offset - base, snap.searchSec, snap.consonantSec) : 0;
+    const shift = snap ? onsetShift(bufferFrames(buffer), sr, offset - base, snap.searchSec, snap.consonantSec) : 0;
     const frames = Math.ceil((until - start) * sr);
+    const originFrame = (offset - base + shift) * sr;
+    // Only the frames the hand reaches.
+    const reach = scratchReach(strokes);
+    const grain = readFrames(buffer, originFrame + reach.min * sr - 2, originFrame + reach.max * sr + 3);
     const rendered = renderScratch({
-      channels, sampleRate: sr, originFrame: (offset - base + shift) * sr, strokes, gate, at: start, frames,
+      channels: grain.channels, firstFrame: grain.start, sampleRate: sr, originFrame, strokes, gate, at: start, frames,
       gain: 10 ** (gainDb / 20) * scale, noise: 10 ** (MOVES.scratch.needleDb / 20), rng: Math.random,
     });
     const audio = this.ctx.createBuffer(rendered.length, frames, sr);
@@ -627,11 +630,8 @@ export class Deck {
     const length = end - start;
     if (length < sr * 0.1) return;
     const rev = ctx.createBuffer(buffer.numberOfChannels, length, sr);
-    for (let c = 0; c < buffer.numberOfChannels; c++) {
-      const from = buffer.getChannelData(c);
-      const to = rev.getChannelData(c);
-      for (let i = 0; i < length; i++) to[i] = from[end - 1 - i];
-    }
+    const { channels } = readFrames(buffer, start, end);
+    channels.forEach((data, c) => rev.copyToChannel(data.reverse(), c)); // filled before a source plays it
     const src = ctx.createBufferSource();
     src.buffer = rev;
     src.playbackRate.setValueAtTime(rateFrom, at);
