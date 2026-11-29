@@ -34,6 +34,49 @@ export class ClockOffset {
   }
 }
 
+/**
+ * A page's clock against the relay's by round trips (`clock.ping` / `clock.pong`, D277, plan §1.3): each sample is
+ * the page's clock when it asked and when the answer came, and the relay's clock in the answer. The relay read its
+ * clock somewhere in between, so the sample with the shortest round trip pins it best: its offset is the relay's
+ * clock minus the round trip's midpoint, off by at most half that round trip (on this laptop, a fraction of a ms).
+ * Keeps the best of the last `keep` samples, so a clock that changes (another device's, M6) is followed.
+ */
+export class RoundTripClock {
+  private samples: { rttMs: number; offsetMs: number }[] = [];
+  private readonly keep: number;
+
+  constructor(keep = 16) {
+    this.keep = keep;
+  }
+
+  /** `sentMs` and `receivedMs`: this page's clock when the ping left and the pong arrived; `relayMs`: the relay's in the pong. */
+  add(sentMs: number, relayMs: number, receivedMs: number): void {
+    if (![sentMs, relayMs, receivedMs].every(Number.isFinite) || receivedMs < sentMs) return;
+    this.samples.push({ rttMs: receivedMs - sentMs, offsetMs: relayMs - (sentMs + receivedMs) / 2 });
+    if (this.samples.length > this.keep) this.samples.shift();
+  }
+
+  /** How many samples it has (none: the offset is 0, the same clock). */
+  get count(): number {
+    return this.samples.length;
+  }
+
+  /** The best sample: the shortest round trip kept, or null before any. */
+  get best(): { rttMs: number; offsetMs: number } | null {
+    return this.samples.reduce<{ rttMs: number; offsetMs: number } | null>((b, s) => (!b || s.rttMs < b.rttMs ? s : b), null);
+  }
+
+  /** Milliseconds to add to this page's clock to read the relay's (0 before any sample). */
+  get offsetMs(): number {
+    return this.best?.offsetMs ?? 0;
+  }
+
+  /** The relay's clock now, from this page's clock. */
+  now(localMs: number): number {
+    return localMs + this.offsetMs;
+  }
+}
+
 /** Whole seconds left until `atMs` (never negative), or null. */
 export function secondsLeft(atMs: number | null | undefined, nowMs: number): number | null {
   if (atMs === null || atMs === undefined) return null;

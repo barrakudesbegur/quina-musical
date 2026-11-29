@@ -17,8 +17,9 @@ import path from 'node:path';
 import { ALLOWED_CSS, FLOOR, GUARDED_CSS, GUARDED_JS, newerThanFloor, type GuardedCss } from '../../../../../packages/ui/baseline.ts';
 
 const REPO = path.resolve(import.meta.dirname, '../../../../..');
-/** The screens that run on the night's phones and tablets (the stage and Admin run on the team's own laptops). */
-const ROOTS = ['apps/player', 'apps/console', 'packages/ui', 'apps/ds'];
+/** The screens that run on the night's phones and tablets, and the projector's (apps/stage: the projector page, D348,
+ * runs in the Mac app's WKWebView and on any computer online, maybe a Safari 18). Admin runs on the team's own laptops. */
+const ROOTS = ['apps/player', 'apps/console', 'packages/ui', 'apps/ds', 'apps/stage'];
 const SKIP = new Set(['node_modules', 'dist', 'assets', 'public', 'fixtures', 'tests']);
 
 function files(dir: string, pattern: RegExp, out: string[] = []): string[] {

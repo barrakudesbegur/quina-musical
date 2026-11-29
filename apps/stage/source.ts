@@ -104,12 +104,15 @@ export function busSource(bus: Bus<unknown>, { clock = () => Date.now() }: { clo
   };
 }
 
-/** A ShowClient (relay or demo). The stage reads it; the caller owns and starts it. */
-export function clientSource(client: ShowClient): StageSource {
+/**
+ * A ShowClient (relay or demo). The stage reads it; the caller owns and starts it. `now`: the show clock as drawn (the
+ * projector page's, its delay later, D349); by default the client's estimate from the snapshots' `atMs`.
+ */
+export function clientSource(client: ShowClient, now: () => number = () => client.now()): StageSource {
   const linkOf = (): LinkState => (!client.connected ? 'offline' : client.showOnline ? 'online' : 'noShow');
   const offs: (() => void)[] = [];
   return {
-    now: () => client.now(),
+    now,
     latest: () => client.state,
     link: linkOf,
     onEvent(listener) {

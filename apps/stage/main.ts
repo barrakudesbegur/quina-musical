@@ -1,25 +1,54 @@
-// The standalone projector page (/stage/): for development (`?demo=<fixture>`) and for split mode, where the
-// projector runs on another device than the show laptop and follows it through the relay. In the show page
-// itself the stage is mounted over the drum with `mountStage(el, { bus })` instead (see README.md).
+// The projector page (D348): `/projector/?screen=N` on the relay (later the cloud, the plan's M6), display only. Client
+// id `screen-N`, role `drum`: it hears the show's events (the state redacted, packages/protocol/projector.ts), draws the
+// stage's scenes and, in their band, the drum from the engine's `drum` snapshots (projector.ts), at this screen's delay
+// (D349). It never sends a command. `?demo=<fixture>` shows a fixture instead (development; the band holds a
+// placeholder, as fixtures have no drum); `?debug` logs every animation moment; `?measure=1` logs each landing's and
+// calibration flash's frame against when it was due. In today's show page the stage is mounted over the engine's own
+// drum with `mountStage(el, { bus })` instead (see README.md).
 import { relayTokenForPage } from '../../packages/ui/client/pairing.ts';
 import '../../packages/ui/tokens.css';
 import '../../packages/ui/base.css';
 import { ShowClient } from '../../packages/ui/client/show-client.ts';
 import { DemoTransport, demoNameFromLocation } from '../../packages/ui/client/demo.ts';
-import { ANIM_EVENT, mountStage, type AnimDetail } from './stage.ts';
+import { screenClientId } from '@quina/protocol';
+import { ANIM_EVENT, mountStage, type AnimDetail, type StageHandle } from './stage.ts';
+import { Projector } from './projector.ts';
 
 const root = document.getElementById('stage');
 if (!root) throw new Error('stage: #stage is missing from the page');
 
+const params = new URLSearchParams(location.search);
 const demo = demoNameFromLocation();
-// 'drum' is the relay role of a projector on its own device (split mode).
-const client = new ShowClient({ role: 'drum', token: demo ? null : relayTokenForPage(), transport: demo ? new DemoTransport(demo) : undefined });
-const stage = mountStage(root, { client });
-client.start();
+/** This screen's number (`?screen=N`; 1 when absent or not a number). */
+const screen = Math.max(1, Math.min(9999, Math.trunc(Number(params.get('screen'))) || 1));
+const screenId = screenClientId(screen);
 
-if (demo) document.title = `${document.title} · demo ${demo}`;
-// Debugging: `window.quinaStage` (the scene on screen), and `?debug` logs every animation moment.
-Object.assign(window, { quinaStage: stage });
-if (new URLSearchParams(location.search).has('debug')) {
+let stage: StageHandle;
+let projector: Projector | null = null;
+if (demo) {
+  const client = new ShowClient({ role: 'drum', token: null, transport: new DemoTransport(demo) });
+  stage = mountStage(root, { client });
+  client.start();
+  document.title = `${document.title} · demo ${demo}`;
+} else {
+  const client = new ShowClient({ role: 'drum', clientId: screenId, token: relayTokenForPage() });
+  const own = new Projector({
+    screenId,
+    defaultName: `Projector ${screen}`,
+    client,
+    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    measure: params.get('measure') === '1',
+  });
+  stage = mountStage(root, { projector: { client, now: () => own.drawNow() } });
+  own.drawIn(stage.drumSlot);
+  projector = own;
+  client.start();
+  document.title = `${document.title} · ${screen}`;
+}
+
+// Debugging and the tests: `window.quinaStage` (the scene on screen), `window.quinaProjector` (the drum's clock, its
+// delay and, with ?measure=1, the landing and flash log).
+Object.assign(window, { quinaStage: stage, quinaProjector: projector });
+if (params.has('debug')) {
   root.addEventListener(ANIM_EVENT, (event) => console.debug('[stage]', (event as CustomEvent<AnimDetail>).detail));
 }

@@ -3,9 +3,9 @@
  * CSS version of every ANIMATIONS.md hook. The final game look drops in later as a theme that overrides the
  * tokens and restyles the same hooks (`data-scene`, `data-anim`, `data-state`, BEM classes).
  *
- * Everything is scoped under `.stage-root`, because in the show page this sheet sits next to the drum's
- * (engine/css/drum.css): no bare element selectors, and no block names the drum page uses (`.stage`,
- * `.card`, `.cover`, `.result`…). Look values come from ui/tokens.css; the stage's own component tokens
+ * Everything is scoped under `.stage-root`, because in the show page this sheet sits next to the show page's own
+ * (engine/css/show.css) and the drum's (render/drum.css): no bare element selectors, and no block names the drum
+ * or the show page use (`.drum-band`, `.card`, `.cover`, `.result`…). Look values come from ui/tokens.css; the stage's own component tokens
  * below derive from them, and a theme may override them (proposed for tokens.css).
  *
  * Layers inside the root: backdrop (all but the drum's band) · the band · the band's cover · the scaled
@@ -237,7 +237,7 @@
 
 /* ---------------------------------------------------------------------------------------- layers */
 /* The ground: every board's starry night (packages/ui/tokens.css `--sky-stars-large`), fixed to the screen, so it is
-   one sky with the show page's under the drum's band (engine/css/drum.css paints the same, as fixed). */
+   one sky with the show page's under the drum's band (engine/css/show.css paints the same, as fixed). */
 .stage__backdrop,
 .stage__drum-cover {
   background-color: var(--color-bg);
@@ -273,6 +273,17 @@
   place-items: center;
 }
 
+/* The projector page (D348): the page draws the drum in the band, on the same sky, cut at the band's edges as the
+   show page's backdrop cuts it there. */
+.stage-root[data-mode='projector'] .stage__drum-slot {
+  overflow: hidden;
+  background-color: var(--color-bg);
+  background-image: var(--sky-stars-large);
+  background-size: var(--sky-stars-large-size);
+  background-position: var(--sky-stars-position);
+  background-attachment: fixed;
+}
+
 /* Standalone: a labelled stand-in for the drum. No frame: the real drum is edge to edge. */
 .stage-root[data-mode='standalone'] .stage__drum-slot {
   background: radial-gradient(ellipse 60% 70% at center, var(--color-surface), var(--color-bg));
@@ -284,7 +295,7 @@
   opacity: 0.6;
 }
 
-.stage-root[data-mode='overlay'] .stage__drum-label {
+.stage-root:is([data-mode='overlay'], [data-mode='projector']) .stage__drum-label {
   display: none;
 }
 

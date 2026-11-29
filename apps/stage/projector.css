@@ -1,0 +1,49 @@
+/*
+ * The projector page's own layers over the stage (projector.ts): «Identifica»'s name (D349, D355) and the calibration
+ * flash. Both sit above the whole stage, only at the doors or in a Break, and only for a few seconds.
+ */
+@layer app {
+/* «Identifica»: the screen's name, large, on a dimmed screen, for the few seconds the Mac app asks. */
+.projector-identify {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 4vmin;
+  background: color-mix(in srgb, var(--color-bg-deep) 92%, transparent);
+  pointer-events: none;
+}
+
+.projector-identify__name {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-strong);
+  font-size: 16vmin;
+  line-height: 1;
+  text-align: center;
+  /* Londrina in capitals, as every title on the screens (D96, D114). */
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--color-gold);
+  -webkit-text-stroke: 1.2vmin var(--color-ink);
+  paint-order: stroke fill;
+}
+
+/* The calibration flash: the whole screen white for one click (projector.ts, PROJECTOR.flashMs). One a click, 1.5 s
+   apart: far under three flashes a second. */
+.projector-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  background: #fff;
+  pointer-events: none;
+}
+
+.projector-identify[hidden],
+.projector-flash[hidden] {
+  display: none;
+}
+}

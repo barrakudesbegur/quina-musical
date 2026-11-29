@@ -2,6 +2,8 @@
 // released, a Spin turned Suspense and backed out, and Panic, the engine's drum (its DrumMotion driven by the core's own
 // drumEffect) sends a snapshot on every change; a page that solves each snapshot's call again, from the JSON alone,
 // gets the engine's very motion, lands on the same tile at the same time, and on a Spin at the machine's own landAtMs.
+// The projector page's own copy (DrumMotion.load, apps/stage/projector.ts) replays the snapshots as they come and lands
+// each Spin that reaches its landing before the next change, on its tile, within a frame of landMs plus its delay.
 import assert from 'node:assert/strict';
 import { type DrumSnapshot, type EventOf } from '@quina/protocol';
 import { dataTest } from './support/data.ts';
@@ -49,6 +51,8 @@ dataTest('every drum change sends the whole drum, and a page that solves it agai
   const playing = (position: number) => {
     for (let n = 0; n < 60 * 60 && !(h.show.position === position && h.show.status === 'playing'); n++) frames(1 / 60);
     assert.equal(h.show.status, 'playing');
+    // The landing seen on the screens (a delayed projector's too) before anyone presses again.
+    frames(0.3);
   };
   h.send('unlock');
   h.send('roundIntro');
@@ -116,4 +120,35 @@ dataTest('every drum change sends the whole drum, and a page that solves it agai
     landings++;
   }
   assert.ok(landings >= 5, `the Spins and the released Suspense land when announced (${landings})`);
+
+  // The projector page: each snapshot arrives a few ms after it was sent and is taken when the page's picture (drawn its
+  // delay later, on the laptop's clock) reaches the moment it was sent; frames 60 a second.
+  for (const delayMs of [0, 120, -13]) {
+    const page = new DrumMotion<{ id: number }>({ reducedMotion: false });
+    const pageLandings: { targetId: number | null; frameMs: number; restId: number | undefined }[] = [];
+    const arrivals = snapshots.map(({ snapshot }) => ({ snapshot, atMs: snapshot.atMs + 2 }));
+    const startMs = arrivals[0]!.atMs;
+    const endMs = h.env.nowMs() + 5000;
+    // The Spins due to land on this page: their landing drawn (landMs + the delay) before the next snapshot replaces them.
+    const due = arrivals.flatMap(({ snapshot }, i) => {
+      const m = snapshot.motion;
+      const replacedAt = arrivals[i + 1]?.snapshot.atMs ?? endMs;
+      return m && m.kind === 'spin' && m.targetId != null && m.landMs + 20 < replacedAt ? [{ targetId: m.targetId, landMs: m.landMs }] : [];
+    });
+    let next = 0;
+    for (let frameMs = startMs; frameMs < endMs; frameMs += 1000 / 60) {
+      while (next < arrivals.length && arrivals[next]!.atMs <= frameMs && arrivals[next]!.snapshot.atMs <= frameMs - delayMs) page.load(arrivals[next++]!.snapshot, (id) => ({ id }), (ms) => ms / 1000);
+      const landed = page.advance((frameMs - delayMs) / 1000);
+      if (landed && landed.kind === 'spin') {
+        const n = page.cards.length;
+        const rest = page.cards[mod(Math.round(positionAt(landed.solution, landed.landAt - landed.startCtx)), n)]?.id;
+        pageLandings.push({ targetId: landed.targetId, frameMs, restId: rest });
+        assert.ok(frameMs - (landed.landAt * 1000 + delayMs) >= 0 && frameMs - (landed.landAt * 1000 + delayMs) <= 1000 / 60 + 1e-6, `delay ${delayMs}: the landing's frame within a frame of landMs + the delay`);
+      }
+    }
+    assert.ok(due.length >= 3, `delay ${delayMs}: Spins to land (${due.length})`);
+    assert.deepEqual(pageLandings.map((l) => l.targetId), due.map((l) => l.targetId), `delay ${delayMs}: the page lands every Spin due, and no other`);
+    for (const l of pageLandings) assert.equal(l.restId, l.targetId, `delay ${delayMs}: on its tile`);
+    pageLandings.forEach((l, i) => assert.ok(l.frameMs - delayMs - due[i]!.landMs >= 0 && l.frameMs - delayMs - due[i]!.landMs <= 1000 / 60 + 1e-6, `delay ${delayMs}: Spin ${i} at its landing plus the delay`));
+  }
 });

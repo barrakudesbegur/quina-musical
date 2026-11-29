@@ -5,7 +5,7 @@
 // (drum-solver.ts), written down as a `DrumSolve` (the call and its arguments, its seed included), so a page that is
 // sent it solves the very same motion (`solveMotion`), as the phones replay a Spin from its public seed (D237).
 // Pure: no DOM, no audio, no clock of its own. The call's type (DrumSolve) is the protocol's: the `drum` event carries it.
-import { drumRandom, type DrumMotionKind, type DrumSolve } from '@quina/protocol';
+import { drumRandom, type DrumMotionKind, type DrumSnapshot, type DrumSolve } from '@quina/protocol';
 import { FIXED_STEP } from './drum-physics.ts';
 export type { DrumMotionKind, DrumSolve } from '@quina/protocol';
 import { brakeRest, brakeSpin, coastSpin, glideSpin, hoverSpin, landingBrake, positionAt, solveSpin, tickTimes, velocityAt, type Solution, type Tick } from './drum-solver.ts';
@@ -155,6 +155,8 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
   selectedId: number | null = null;
   /** The last Spin's direction (±1): a Back with no card to come back turns the other way. */
   lastDirection = 1;
+  /** The snapshot motion `load` last took (its start and call), so the same one is never replayed. */
+  private loaded: string | null = null;
 
   constructor({ reducedMotion }: DrumMotionOptions) {
     this.reducedMotion = reducedMotion;
@@ -337,6 +339,25 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     if (this.spin) this.restPosition = positionAt(this.spin.solution, audible - this.spin.startCtx);
     this.restPosition = Math.round(this.restPosition);
     this.spin = null;
+  }
+
+  /**
+   * The drum as a `drum` snapshot says (D348): a page that only draws it (the projector page) keeps its copy this way.
+   * The cards come from `cardOf` (a new list only when the ids change), the motion is solved again from its call
+   * (solveMotion: the engine's very samples) and replayed on this clock, `toClock` turning the snapshot's sound-out
+   * epoch ms into it. A snapshot of the motion already playing (the same call from the same start: a reconnection's)
+   * keeps it as it is, so a landing is never replayed.
+   */
+  load(snapshot: Pick<DrumSnapshot, 'cards' | 'rest' | 'selectedId' | 'motion'>, cardOf: (id: number) => C, toClock: (epochMs: number) => number): void {
+    const ids = snapshot.cards;
+    if (ids.length !== this.cards.length || ids.some((id, i) => this.cards[i]!.id !== id)) this.setCards(ids.map(cardOf), snapshot.rest);
+    const m = snapshot.motion;
+    const key = m && `${m.startMs}:${JSON.stringify(m.solve)}`;
+    if (key && key === this.loaded) return; // already playing, or played to its end here
+    this.loaded = key;
+    this.restPosition = snapshot.rest;
+    this.selectedId = snapshot.selectedId;
+    this.spin = m && this.motion(m.solve, solveMotion(m.solve), toClock(m.startMs), toClock(m.landMs), m.targetId, m.kind, m.targetId == null);
   }
 
   /** The tick sounds due by `now` + the look-ahead (the engine's 25 ms loop schedules them on the audio clock). */

@@ -3,7 +3,15 @@
 The audience screen's scenes, in plain TypeScript and the DOM. It follows the show, never commands it. The brief is `docs/show-ui-and-platform-decisions.md` › Projector, and the motion is `packages/ui/ANIMATIONS.md` › Projector.
 
 - **In the show page:** it mounts over the drum with `mountStage(el, { bus })` (see Integration).
-- **Standalone** (`/stage/`): used for development and split mode. It runs on the relay, or on a fixture with `?demo=<fixture>`. Add `?debug` to log every animation moment.
+- **The projector page** (`/projector/?screen=N`, D348; the relay serves this folder's page there, `/stage/` too): display only, client id `screen-N`, role `drum`. It mounts the stage with `{ projector: { client, now } }` and draws the drum itself in the band (`projector.ts`, below). With a fixture, `?demo=<fixture>`, it mounts `{ client }` instead and the band holds a placeholder (fixtures have no drum). Add `?debug` to log every animation moment, and `?measure=1` to log each landing's and calibration flash's frame against when it was due (`window.quinaProjector.landings`, `.flashes`).
+
+## The projector page (D348, D349, D355)
+
+- **The drum** (`render/drum.ts`, `render/drum.css`, `render/drum-cards.ts`, `model/drum-look.ts`): the agreed drum (D294), drawn from a `DrumMotion` (packages/rules/drum-motion.ts). The show page draws its engine's own; the projector page keeps a copy built from the engine's `drum` snapshots (`DrumMotion.load`: each motion solved again from its call, so it lands on the same tile at the same time). A snapshot is taken when the page's picture reaches the moment it was sent.
+- **Its clock:** round trips to the relay (`clock.ping`/`clock.pong`, packages/rules/time.ts `RoundTripClock`, the best of the last 16), mapping the show's sound-out epoch ms to this page's clock.
+- **Its delay** (`relay.screens` from the Mac app): the page draws at the show clock minus its delay (positive = the picture later, D372), the stage's scenes too. A new delay is taken while the drum stands still or as a new motion starts, never mid-Spin.
+- **«Identifica»** (`relay.identify`): its name, large, until `untilMs`. **Calibra** (`calibrate.tick`): a white flash at the click's `atMs` plus its delay (the latest delay at once), 100 ms.
+- **Privacy:** the relay sends a projector page only the events the stage draws, the state redacted (packages/protocol/projector.ts `projectorState`; tests/ui/stage/projector-state.test.ts: the stage draws the very same view from it, in every fixture).
 
 ## Layout
 
@@ -120,7 +128,7 @@ Each event fires at the show-clock time from its timestamp, never when the messa
      .stage { position: fixed; inset-inline: 0; top: var(--stage-band-top); height: var(--stage-band-height); }
      ```
 
-     Size the drum from the band height (engine/css/drum.css: `--drum-unit`, one board px, is the band's height / 560).
+     Size the drum from the band height (render/drum.css: `--drum-unit`, one board px, is the band's height / 560; engine/css/show.css sets it from `--stage-band-height`).
    - **The page's own lines:** `.header` and `#result` would show through the band. Hide them (`visibility: hidden`) while the stage is mounted. The stage shows the round, the Heat and the current song itself.
 
 4. **Events the stage uses:**
@@ -139,7 +147,7 @@ Each event fires at the show-clock time from its timestamp, never when the messa
 ```sh
 npx tsc -p tsconfig.ui.json
 node --test "tests/ui/**/*.test.ts"
-node relay/server.ts --port 5192   # then open /stage/?demo=play (or before, roundStart, shuffle, spin, hold,
+node relay/server.ts --port 5192   # then open /projector/?screen=1 (following the show page), or /projector/?demo=play (or before, roundStart, shuffle, spin, hold,
                                    # suspense, checkStarted, check, checkAuto, checkValid, checkFailed, checkReview, checkTwo,
                                    # checkCuePass, checkCueFail, checkCelebrateNext, checkWrongType, celebration, celebrationBingo,
                                    # interval, after, pause)

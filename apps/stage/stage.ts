@@ -6,7 +6,8 @@
 //
 // Read-only: the stage never sends a command. Layout: a 1440×1080 reference box scaled to fit (pillarboxed at
 // 16:10 and 16:9), with the drum's band stretched to the full screen width. In the show page the band is left open so
-// the real drum shows through; standalone, a labelled placeholder stands in for it.
+// the real drum shows through; on the projector page (main.ts, D348) the page draws the drum in it; standalone (a demo
+// fixture), a labelled placeholder stands in for it.
 import type { ShowState } from '@quina/protocol';
 import type { Bus } from '../show/engine/src/net/bus.ts';
 import type { ShowClient } from '../../packages/ui/client/show-client.ts';
@@ -43,8 +44,13 @@ import { IntervalScene } from './render/interval.ts';
 import { PlayScene } from './render/play.ts';
 import { RoundStartScene } from './render/round-start.ts';
 
-/** Where the stage's events come from: the show page's Bus, or a ShowClient (relay or demo). */
-export type StageInput = { bus: Bus<unknown> } | { client: ShowClient };
+/**
+ * Where the stage's events come from: the show page's Bus; a ShowClient (a demo fixture); or the projector page's
+ * (D348): its ShowClient and its clock (`now`: the show clock as this screen draws it, its delay later), with the drum
+ * drawn by the page in the band (`handle.drumSlot`).
+ */
+export type StageInput = { bus: Bus<unknown> } | { client: ShowClient } | { projector: { client: ShowClient; now: () => number } };
+type StageMode = 'overlay' | 'standalone' | 'projector';
 
 export interface StageOptions {
   /** Where the Game plan lives (prizes, sponsors, schedule). Default: this browser's local store. */
@@ -70,11 +76,14 @@ export const ANIM_EVENT = 'quina:anim';
 /** Fired on the root when the layout changes: `detail.band` is the drum band's rect on screen. */
 export const LAYOUT_EVENT = 'quina:layout';
 
-/** Mount the projector stage on `root`. With `{ bus }` it overlays the show page; with `{ client }` it stands alone. */
+/**
+ * Mount the projector stage on `root`. With `{ bus }` it overlays the show page; with `{ client }` it stands alone; with
+ * `{ projector }` it is the projector page's, around the page's own drum.
+ */
 export function mountStage(root: HTMLElement, input: StageInput, options: StageOptions = {}): StageHandle {
-  const overlay = 'bus' in input;
-  const source = overlay ? busSource(input.bus) : clientSource(input.client);
-  return new Stage(root, source, overlay ? 'overlay' : 'standalone', options).handle;
+  if ('bus' in input) return new Stage(root, busSource(input.bus), 'overlay', options).handle;
+  if ('client' in input) return new Stage(root, clientSource(input.client), 'standalone', options).handle;
+  return new Stage(root, clientSource(input.projector.client, input.projector.now), 'projector', options).handle;
 }
 
 function secureRandom(): number {
@@ -97,7 +106,7 @@ class Stage {
   readonly handle: StageHandle;
   private readonly root: HTMLElement;
   private readonly source: StageSource;
-  private readonly mode: 'overlay' | 'standalone';
+  private readonly mode: StageMode;
   private readonly random: () => number;
   private readonly box: HTMLElement;
   private readonly slot: HTMLElement;
@@ -128,7 +137,7 @@ class Stage {
   private frame = 0;
   private destroyed = false;
 
-  constructor(root: HTMLElement, source: StageSource, mode: 'overlay' | 'standalone', options: StageOptions) {
+  constructor(root: HTMLElement, source: StageSource, mode: StageMode, options: StageOptions) {
     this.root = root;
     this.source = source;
     this.mode = mode;

@@ -16,7 +16,8 @@ export const STAGE = Object.freeze({
   /**
    * The drum's band: the full width of the screen, 560 px from 72 px down the box, where the agreed board draws the drum
    * (D294, Abans-28nov-Projector-Joc: its floor shadow, window and pointer included). In the show page the real drum
-   * shows through it, sized from its height (engine/css/drum.css); standalone, a labelled placeholder fills it.
+   * shows through it, and on the projector page (/projector/) the page draws it in the band, sized from its height
+   * (render/drum.css); with a demo fixture (?demo=), a labelled placeholder fills it.
    */
   drumBand: Object.freeze({ top: 72, height: 560 }),
   /** How many songs the row under the play scene's title shows: the ones before the current song (D294's board). */
@@ -165,3 +166,12 @@ export const STAGE = Object.freeze({
   playerApp: Object.freeze({ origin: 'https://quina.barrakudesbegur.org', label: 'quina.barrakudesbegur.org' }),
   catalogUrl: '/cards/cards.json',
 } as const);
+
+/** The projector page's own tunables (projector.ts, D348, D349). */
+export const PROJECTOR = Object.freeze({
+  /** The round trips to the relay (packages/rules/time.ts RoundTripClock): the best of the last `keep`; `burst` of them
+   * `burstEveryMs` apart at the start, then one every `everyMs`. */
+  clock: Object.freeze({ keep: 16, burst: 8, burstEveryMs: 120, everyMs: 2000 }),
+  /** The calibration flash's length: about six frames, one flash per click (1.5 s apart, far under three a second). */
+  flashMs: 100,
+});
