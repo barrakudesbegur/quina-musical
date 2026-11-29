@@ -273,6 +273,21 @@ export const OPEN_LPF = 22000;
 export const set = (target: ParamTarget, at: number, value: number): SetEvent => ({ kind: 'set', target, at, value });
 export const ramp = (target: ParamTarget, t0: number, t1: number, from: number, to: number, curve: 'lin' | 'exp' = 'lin'): RampEvent =>
   ({ kind: 'ramp', target, t0, t1, from, to, curve });
+/** How long before the reset a sweep that would end after it ends instead (sweepThenReset). */
+const RESET_AFTER_SEC = 0.001;
+
+/**
+ * A sweep of `target` from `from` to `to` over [t0, t1], then the parameter back to `rest` at `resetAt`. A parameter's
+ * events take effect in the order of their times, not in the order a plan lists them (Web Audio's automation timeline):
+ * a reset timed before the sweep's end is overridden by the sweep, and the parameter then holds the sweep's end value
+ * for good (F18: with no gap before the pickup, the music bus stayed high-passed and a low-passed Tease left B
+ * low-passed, for the whole next song and after). So the sweep ends by the reset: at `t1`, or just before `resetAt`.
+ */
+export function sweepThenReset(target: ParamTarget, t0: number, t1: number, from: number, to: number, curve: 'lin' | 'exp', resetAt: number, rest: number): [RampEvent, SetEvent] {
+  const end = Math.min(t1, resetAt - RESET_AFTER_SEC);
+  return [ramp(target, Math.min(t0, end - RESET_AFTER_SEC), end, from, to, curve), set(target, resetAt, rest)];
+}
+
 /** @param name  a repo sample, whoosh or thunk */
 export const sfx = (name: string, at: number, gainDb: number = 0): SfxEvent => ({ kind: 'sfx', name, at, gainDb });
 export const synth = <N extends SynthName>(name: N, params: SynthParams[N]): SynthEventOf<N> => ({ kind: 'synth', name, params });

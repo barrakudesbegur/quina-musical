@@ -8,7 +8,7 @@
 import { MOVES, VARIETY } from '../config.ts';
 import type { PhaseEffects } from '../config.ts';
 import { weightedPick } from '../rng.ts';
-import { pick, ramp, set, synth } from './events.ts';
+import { pick, sweepThenReset, synth } from './events.ts';
 import type { PlanEvent } from './events.ts';
 import { swellLayer } from './landing.ts';
 import type { Landing } from './landing.ts';
@@ -53,9 +53,10 @@ export function chooseBridge(phase: PhaseEffects, bars: number, rng: () => numbe
   return weightedPick(freshWeights<BridgePattern>(weights, recent, VARIETY.bridge), rng) ?? 'roll';
 }
 
-/** The music bus's high-pass over the last bar into the gap, reset just before the pickup. */
+/** The music bus's high-pass over the last bar into the gap, reset just before the pickup (with no gap, the sweep ends
+ * there: sweepThenReset). */
 function busSweep(t0: number, gapStart: number, pickupAt: number, gB: HookGrid, toHz = 380): PlanEvent[] {
-  return [ramp('bus.hpf', Math.max(t0, gapStart - gB.bar), gapStart, 10, toHz, 'exp'), set('bus.hpf', pickupAt - 0.002, 10)];
+  return sweepThenReset('bus.hpf', Math.max(t0, gapStart - gB.bar), gapStart, 10, toHz, 'exp', pickupAt - 0.002, 10);
 }
 
 /**

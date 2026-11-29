@@ -9,7 +9,7 @@ import { LAYERING, MOVES, VARIETY } from '../config.ts';
 import type { PhaseEffects, PhaseName } from '../config.ts';
 import type { ExitName, RecipeFamily, RecipeId, RecipeShape } from '@quina/protocol';
 import { weightedPick } from '../rng.ts';
-import { OPEN_LPF, SILENT, dbToGain, pick, ramp, set, sfx, synth } from './events.ts';
+import { OPEN_LPF, SILENT, dbToGain, pick, ramp, set, sfx, sweepThenReset, synth } from './events.ts';
 import type { LanePart, PlanEvent, Slice, StemName, StemParts, BlendEvent } from './events.ts';
 import { bridgeLayers, buildLayers, chooseBridge } from './bridges.ts';
 import type { BridgePattern } from './bridges.ts';
@@ -248,12 +248,14 @@ export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease, teaseSt
     }
     events.push({ kind: 'stems', deck: 'B', at: from, until: gapStart, parts });
   } else if (tease) {
+    // The Tease ends by the gap, or (no gap) by B's entry on the pickup: its events then come before the ones that take
+    // B over (sweepThenReset), so B lands open, never left low-passed (F18).
+    const teaseEnd = Math.min(gapStart, pickupAt - 0.003);
     events.push(set('B.lpf', bStart, 380));
     events.push(ramp('B.gain', bStart, bStart + gB.bar / 2, SILENT, 0.3, 'lin'));
-    events.push(ramp('B.lpf', bStart + gB.bar / 2, gapStart, 380, 1400, 'exp'));
-    events.push(ramp('B.gain', gapStart - 0.01, gapStart, 0.3, SILENT, 'lin'));
     // With the open landing the Tease's filter doesn't snap open: it opens onto the downbeat (below).
-    events.push(set('B.lpf', pickupAt - 0.002, landing?.style === 'open' ? MOVES.landing.openFromHz : OPEN_LPF));
+    events.push(...sweepThenReset('B.lpf', bStart + gB.bar / 2, teaseEnd, 380, 1400, 'exp', pickupAt - 0.002, landing?.style === 'open' ? MOVES.landing.openFromHz : OPEN_LPF));
+    events.push(ramp('B.gain', teaseEnd - 0.01, teaseEnd, 0.3, SILENT, 'lin'));
     events.push(ramp('B.gain', pickupAt - 0.003, pickupAt, SILENT, 1, 'lin'));
   }
   if (landing?.style === 'tape') {
@@ -791,7 +793,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
         synth('riser', { t0: gate.start, t1: end, fromHz: 800, toHz: 9000, fromDb: -36, toDb: loud, tone: riserTone(x) }),
         ...swellLayer(landing, Math.max(gate.start, end - 2 * beatA), end, loud - 2),
       ];
-      if (phase.name === 'final') events.push(ramp('bus.hpf', end - barA, end, 10, MOVES.gate.finalBusHpfHz, 'exp'), set('bus.hpf', pickupAt - 0.002, 10));
+      if (phase.name === 'final') events.push(...sweepThenReset('bus.hpf', end - barA, end, 10, MOVES.gate.finalBusHpfHz, 'exp', pickupAt - 0.002, 10));
       events.push(...landB(x));
       return { events, aStopAt: end + 0.05, variant: { kind: gate.mode, bars } };
     },
@@ -1062,8 +1064,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       events.push(
         synth('snareRoll', { t0: rebuildAt, t1: gapStart, beat: gB.beat, pitchTo: (phase.snarePitch ?? 5) + 2, stages: [0.25, 0.125], velFrom: 70, velTo: 124 }),
         synth('riser', { t0: rebuildAt, t1: gapStart, fromHz: 1200, toHz: 10000, fromDb: -20, toDb: loud + 2, tone: true }),
-        ramp('bus.hpf', rebuildAt, gapStart, 10, cfg.rebuildHpfHz, 'exp'),
-        set('bus.hpf', pickupAt - 0.002, 10),
+        ...sweepThenReset('bus.hpf', rebuildAt, gapStart, 10, cfg.rebuildHpfHz, 'exp', pickupAt - 0.002, 10),
         ...swellLayer(landing, Math.max(rebuildAt, gapStart - 2 * gB.beat), gapStart, loud),
         ...landB(x, cfg.impactBoost),
       );

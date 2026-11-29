@@ -357,12 +357,15 @@ export function peelMove({ A, i, end, bars, T, pickupAt, beatB, phase, rng, orde
   events.push(set('reverb.return', Math.min(bedGone, throwAt), 1));
   events.push(ramp('A.reverbSend', Math.min(bedGone, throwAt), end, cfg.reverbSend[0], cfg.reverbSend[1], 'lin'));
   events.push(ramp('A.hpf', Math.min(bedGone, throwAt), Math.min(bedGone, throwAt) + 0.05, 20, cfg.hpfHz, 'exp'));
+  // The ring fades out over B's first two beats; the return comes back for later once it has (on a slow B that is
+  // after T + 1.5 s: a reset timed before the fade's end would be overridden by it, leaving the reverb silent, F18).
+  const ringOut = Math.max(T + 2 * beatB, pickupAt + 0.05);
   events.push(
     ...vocalThrow({ throwAt, end, beatA, pickupAt, beatB, rng }),
     ramp('A.gain', end - 0.005, end, A.level, SILENT, 'lin'),
     set('A.reverbSend', end, 0),
-    ramp('reverb.return', pickupAt, Math.max(T + 2 * beatB, pickupAt + 0.05), 1, SILENT, 'lin'),
-    set('reverb.return', T + 1.5, 1),
+    ramp('reverb.return', pickupAt, ringOut, 1, SILENT, 'lin'),
+    set('reverb.return', Math.max(T + 1.5, ringOut + 0.05), 1),
   );
   return { events, order: drawn, start, aStopAt };
 }

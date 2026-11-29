@@ -4,35 +4,80 @@ import assert from 'node:assert/strict';
 import { eventStart } from '../../engine/src/plan/planner.ts';
 import { deckTimeline } from '../../engine/src/plan/timeline.ts';
 import { MOVES, STEMS } from '../../engine/src/config.ts';
+import { OPEN_LPF } from '../../engine/src/plan/events.ts';
 import type { LaneCoverage, OutgoingSong, Plan } from '../../engine/src/plan/planner.ts';
-import type { PlanEvent, RampEvent, SetEvent, StemLaneEvent } from '../../engine/src/plan/recipes.ts';
+import type { PlanEvent, StemLaneEvent } from '../../engine/src/plan/recipes.ts';
 
 const targetOf = (e: PlanEvent): string => ('target' in e ? e.target : '');
 
-/** The value an A or bus param holds at `t`, applying set and ramp events in start order (as the scheduler does). */
-export function valueAt(events: readonly PlanEvent[], target: string, t: number, initial = 1): number {
-  let value = initial;
-  const own = events.filter((e): e is SetEvent | RampEvent => (e.kind === 'set' || e.kind === 'ramp') && e.target === target);
-  own.sort((x, y) => eventStart(x) - eventStart(y));
-  for (const e of own) {
-    if (eventStart(e) > t) break;
-    if (e.kind === 'set') value = e.value;
-    else if (t >= e.t1) value = e.to;
+/** One automation event on a param's Web Audio timeline: a value set at `time`, or a ramp that reaches `value` there. */
+interface TimelineEvent {
+  time: number;
+  value: number;
+  ramp: 'lin' | 'exp' | null;
+  order: number;
+}
+
+/**
+ * A param's automation timeline as audio/scheduler.ts schedules the plan's events on it: a set is a setValueAtTime, a
+ * ramp is a setValueAtTime of its start value at `t0` and a ramp event reaching its end value at `t1`. Web Audio keeps
+ * them in the order of their times (an event at the same time as earlier ones goes after them), not in the plan's
+ * order, and a ramp runs from whatever event comes before it: a set timed before a ramp's end is overridden by it.
+ */
+export function timelineOf(events: readonly PlanEvent[], target: string): TimelineEvent[] {
+  const out: TimelineEvent[] = [];
+  for (const e of events) {
+    if ((e.kind !== 'set' && e.kind !== 'ramp') || e.target !== target) continue;
+    if (e.kind === 'set') out.push({ time: e.at, value: e.value, ramp: null, order: out.length });
     else {
-      const u = (t - e.t0) / (e.t1 - e.t0);
-      value = e.curve === 'exp' ? e.from * (e.to / e.from) ** u : e.from + (e.to - e.from) * u;
+      out.push({ time: e.t0, value: e.from, ramp: null, order: out.length });
+      out.push({ time: Math.max(e.t1, e.t0 + 0.001), value: e.curve === 'exp' ? Math.max(e.to, 0.0001) : e.to, ramp: e.curve, order: out.length });
     }
+  }
+  return out.sort((x, y) => x.time - y.time || x.order - y.order);
+}
+
+/** The value an A, B or bus param holds at `t` on the Node host and in Chrome: its Web Audio timeline (timelineOf). */
+export function valueAt(events: readonly PlanEvent[], target: string, t: number, initial = 1): number {
+  const timeline = timelineOf(events, target);
+  let at = -Infinity;
+  let value = initial;
+  for (const e of timeline) {
+    if (e.time <= t) {
+      at = e.time;
+      value = e.value;
+      continue;
+    }
+    // The first event after `t`: a ramp runs into it from the event before.
+    if (e.ramp && at > -Infinity) {
+      const u = (t - at) / (e.time - at);
+      value = e.ramp === 'exp' && value > 0 ? value * (e.value / value) ** u : value + (e.value - value) * u;
+    }
+    break;
   }
   return value;
 }
+
+/** The value a param keeps once the plan's events are over (its timeline's last event), or `initial` without any. */
+export const finalValueOf = (events: readonly PlanEvent[], target: string, initial: number): number => timelineOf(events, target).at(-1)?.value ?? initial;
 
 /** The gap's start: A is silent (or the build over) from here to B's pickup. */
 export const gapStartOf = (plan: Plan): number => plan.T - plan.hook.pickupSec - plan.gapBeats * plan.hook.beat;
 export const pickupOf = (plan: Plan): number => plan.T - plan.hook.pickupSec;
 
 /**
+ * What the song a transition lands keeps once its events are over: its own chain open and dry, the music bus's
+ * high-pass and the reverb's return at rest (the graph's resting values, audio/graph.ts). The echo's own settings are
+ * left out: each echo move sets its delay, feedback and filter as it starts, and leaves the echo flushed.
+ */
+export const AT_REST: readonly (readonly [target: string, rest: number])[] = [
+  ['B.lpf', OPEN_LPF], ['B.hpf', 20], ['B.gain', 1], ['B.echoSend', 0], ['B.reverbSend', 0], ['bus.hpf', 10], ['reverb.return', 1], ['echo.return', 1],
+];
+
+/**
  * B's hook downbeat exactly at T (a tape start lands on the plan's clock too), nothing before the Spin, an audible
- * produced effect, A silent after its exit and never re-opening, and A's lanes inside its decoded stems.
+ * produced effect, nothing left on the landed song (AT_REST, on Web Audio's timeline), A silent after its exit and
+ * never re-opening, and A's lanes inside its decoded stems.
  * @param A  the outgoing song as the planner saw it (its deck, landed hook and lanes), or null
  */
 export function checkLanding(plan: Plan, A: OutgoingSong | null): void {
@@ -57,6 +102,11 @@ export function checkLanding(plan: Plan, A: OutgoingSong | null): void {
   const samples = plan.events.filter((e) => e.kind === 'sfx' && Math.abs(e.at - plan.T) <= 0.06 && e.name !== 'whoosh').map((e) => (e.kind === 'sfx' ? e.name : ''));
   if (plan.impact === 'none' || plan.impact === 'sub') assert.ok(!samples.some((n) => n === 'boom' || n === 'orchestra-hit' || n === 'horn'), `${what}: samples on a ${plan.impact} landing`);
   if (plan.phase === 'early' || plan.phase === 'mid') assert.ok(!samples.includes('orchestra-hit'), `${what}: an orchestra hit in ${plan.phase}`);
+  // F18: a reset timed before the end of the sweep it undoes left the music bus high-passed, or B low-passed, for good.
+  for (const [target, rest] of AT_REST) {
+    const left = finalValueOf(plan.events, target, rest);
+    assert.ok(Math.abs(left - rest) <= Math.max(1e-6, rest * 1e-3), `${what}: ${target} left at ${left} after the landing (gap ${plan.gapBeats} beats, pickup ${plan.hook.pickupSec.toFixed(3)} s)`);
+  }
   if (!plan.a || !A) return;
   // A is silent from the end of its move (the gap, or the bridge's start) and stays silent.
   const silentAt = (plan.shape === 'S2' ? plan.exitAt : gapStartOf(plan)) + 0.03;

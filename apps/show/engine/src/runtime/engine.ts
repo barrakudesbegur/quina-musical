@@ -44,6 +44,13 @@ export interface Engine {
   readonly core: EngineCore;
   /** Load the repertoire, resume or start the Game, connect to the relay and start the loops. */
   start(): Promise<{ resumed: Resumed | null }>;
+  /**
+   * start() without its loops: an offline render (tests/support/engine-offline.ts) runs `tick` on its own context's
+   * clock instead of the wall clock's timers.
+   */
+  boot(): Promise<{ resumed: Resumed | null }>;
+  /** One pass of the 25 ms loop (start()'s timer runs it while the context runs). */
+  tick(): void;
   /** A command from the host itself (a page's keys and buttons); a test tool only while the relay is in test mode. */
   send<C extends CommandName>(cmd: C, ...fields: CommandArgs<C>): void;
   /** Hear every effect once it has been carried out (what only a page shows is the host's: a flash, the status line). */
@@ -162,7 +169,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
   // The 25 ms loop: the drum's ticks, the pad's roll, the sets' and the Check's own timing, the tasks due, the machine.
   const tick = (): void => {
     const { show, rt } = core;
-    if (ctx.state !== 'running' || !show) return;
+    if (!show) return;
     const now = ctx.currentTime;
     for (const t of core.drum.ticksDue(now)) drumTick(ctx, core.graph.drumBus, t.when, t.speed);
     core.drumRoll.tick(now);
@@ -193,7 +200,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     }));
   };
 
-  async function start(): Promise<{ resumed: Resumed | null }> {
+  async function boot(): Promise<{ resumed: Resumed | null }> {
     const { rt, loader, stems, signatures, blends, preverbs } = core;
     const repertoire = await fetchJson('/api/repertoire').catch(() => null);
     const repertoireName = isRecord(repertoire) && typeof repertoire.name === 'string' && /^[a-z0-9-]+$/.test(repertoire.name) ? repertoire.name : 'default';
@@ -289,11 +296,16 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     for (const song of Object.values(THROW.songs)) void core.throwPlayer.load(song.name);
     void core.voicePlayer.load();
     void core.snippets.loadIndex();
-    setInterval(tick, ENGINE.taskIntervalMs);
+    return { resumed: round && resumedFrom ? { from: resumedFrom, round } : null };
+  }
+
+  async function start(): Promise<{ resumed: Resumed | null }> {
+    const booted = await boot();
+    setInterval(() => ctx.state === 'running' && tick(), ENGINE.taskIntervalMs);
     setInterval(emitHealth, ENGINE.healthIntervalMs);
     setInterval(silenceWatchdog(core), 1000);
     setInterval(audioWatchdog(core), AUDIO_WATCHDOG.sampleMs);
-    return { resumed: round && resumedFrom ? { from: resumedFrom, round } : null };
+    return booted;
   }
 
   let calibration: Calibration | null = null;
@@ -309,6 +321,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
   return {
     core,
     start,
+    boot,
+    tick,
     send,
     calibrate,
     onEffect: (listener) => void effectListeners.add(listener),
