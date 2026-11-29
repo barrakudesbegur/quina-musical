@@ -1,7 +1,8 @@
 <!--
   Always visible, in three panels (they stack on a phone):
-  - the round: "Quina N" (or "Quina Especial", or "Desgraciat", the Quina del Desgraciat's short name: D251) and the
-    real Heat, with the Phase marked on it (HeatMeter); before the night (no round yet) and after it (D365) «Quina
+  - the round: "Quina N" (or "Quina Especial", or "Desgraciat", the Quina del Desgraciat's short name: D251), how many of
+    its songs have played under it («12 cançons», F29: in view without opening Estat, next to the round it counts), and
+    the real Heat, with the Phase marked on it (HeatMeter); before the night (no round yet) and after it (D365) «Quina
     Musical» and the bar empty and unnamed;
     without valid cards in play for the round it is switched off, «Sense cartrons en joc» (D335, logic/no-cards.ts);
   - the time: the clock, the round's and the night's expected ends (flag, moon), and the Drift chip (not before the
@@ -17,7 +18,7 @@
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
-  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount } from '../logic/status.ts';
+  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount, playedCount } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import ConnChip from './ConnChip.svelte';
   import HeatMeter from './HeatMeter.svelte';
@@ -31,6 +32,7 @@
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
   const round = $derived(headerRound(snap, flow));
+  const played = $derived(playedCount(snap, flow));
   /** The Drift chip, the menu's too (none before the night, the engine's is a placeholder round's; none after it). */
   const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
   const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'empty');
@@ -41,7 +43,14 @@
 
 <header class="header" data-scene={flow.scene} data-stale={!model.online || undefined}>
   <div class="header__panel header__panel--round">
-    <p class="header__round">{round ? S.roundShort(round, model.plan) : S.header.noRound}</p>
+    <div class="header__round-block">
+      <p class="header__round">{round ? S.roundShort(round, model.plan) : S.header.noRound}</p>
+      {#if played !== null}
+        <p class="header__played" data-testid="played-count" title={S.header.playedLong(played)}>
+          <span class="visually-hidden">{S.header.playedLong(played)}</span><span aria-hidden="true">{S.header.played(played)}</span>
+        </p>
+      {/if}
+    </div>
     {#if snap}
       <HeatMeter
         percent={look === 'on' ? heatPercent(snap.heat) : null}

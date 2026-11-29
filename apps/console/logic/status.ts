@@ -152,6 +152,18 @@ export function heatPercent(heat: number | null | undefined): number | null {
   return Math.round(Math.min(1, Math.max(0, heat)) * 100);
 }
 
+/**
+ * How many songs have landed in the round the header names (the user's F29): its counted landings (Back takes one
+ * off), in play, its Checks and Celebrations, and in the Break after it (that round's total). Null where the header
+ * names no round in play: before the night, a round's intro before its Shuffle (the header names the new round while
+ * the engine's is still the last one) and after the night. Private: the console's header only.
+ */
+export function playedCount(state: Pick<ShowState, 'round' | 'queue'> | null, flow: Pick<FlowFields, 'scene' | 'intro'>): number | null {
+  if (!state || state.round.number < 1) return null;
+  if (flow.scene === 'before' || flow.scene === 'after' || (flow.scene === 'roundStart' && flow.intro)) return null;
+  return state.queue.position + 1;
+}
+
 /** A round the header names (S.header.round): its number in the plan and its kind. */
 export interface RoundOnScreen {
   number: number;

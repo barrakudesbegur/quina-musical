@@ -303,6 +303,24 @@
   color: var(--color-title);
 }
 
+/* The round's name, with its played songs under it (F29) */
+.header__round-block {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.header__played {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .header__clock {
   font-family: var(--font-display);
   text-transform: none; /* a clock: its am/pm keeps its case (D114) */

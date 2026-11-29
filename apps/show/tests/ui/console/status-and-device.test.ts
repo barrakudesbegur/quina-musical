@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, wiiLink } from '../../../../console/logic/status.ts';
+import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, playedCount, wiiLink } from '../../../../console/logic/status.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, liveToasts, pushToast, releaseToasts, shownToasts, type Toast } from '../../../../console/logic/toasts.ts';
 import { consoleLinkFor, normalizeLabel, resolveLabel, resolveTheme } from '../../../../console/logic/device.ts';
 import { claimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
@@ -237,4 +237,19 @@ test('an unpaired device is told so: connected, silent relay, after the grace, n
   assert.equal(looksUnpaired({ ...base, heardClients: true }), false, 'the relay talks: paired');
   assert.equal(looksUnpaired({ ...base, hostname: 'localhost' }), false, 'the laptop needs no token');
   assert.equal(looksUnpaired({ ...base, hostname: '127.0.0.1' }), false);
+});
+
+test("the round's played songs under its name in the header (the user's F29): its counted landings, none where it names no round in play", () => {
+  const play = FIXTURES.play(NOW).state;
+  assert.equal(playedCount(play, flowOf(play)), play.queue.position + 1);
+  const back = { ...play, queue: { ...play.queue, position: play.queue.position - 1 } };
+  assert.equal(playedCount(back, flowOf(back)), play.queue.position, 'Back takes one off');
+  const interval = FIXTURES.interval(NOW).state;
+  assert.equal(playedCount(interval, flowOf(interval)), interval.queue.position + 1, 'in the Break, the round just ended');
+  for (const name of ['before', 'roundStart', 'afterMusic']) {
+    const s = FIXTURES[name](NOW).state;
+    assert.equal(playedCount(s, flowOf(s)), null, name);
+  }
+  assert.equal(playedCount(null, flowOf(null)), null);
+  assert.deepEqual([S.header.played(1), S.header.played(12)], ['1 cançó', '12 cançons']);
 });

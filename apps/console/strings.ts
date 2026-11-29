@@ -51,6 +51,9 @@ export const S = {
     demo: (name: string) => `Demo: ${name}`,
     noRound: CA.gameTitle,
     stale: 'Dades antigues',
+    /** The round's played songs under its name (F29): the count, and spoken. */
+    played: (n: number) => (n === 1 ? '1 cançó' : `${n} cançons`),
+    playedLong: (n: number) => (n === 1 ? 'Ha sonat 1 cançó en aquesta quina' : `Han sonat ${n} cançons en aquesta quina`),
   },
 
   phase: { early: 'Inici', mid: 'Mig', late: 'Tardana', final: 'Final' } satisfies Record<PhaseName, string>,
