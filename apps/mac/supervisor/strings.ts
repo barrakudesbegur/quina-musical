@@ -38,6 +38,12 @@ export const T = {
   } satisfies Record<AppLightId, string>,
   lightsTitle: 'Llums',
   common: { open: 'Obre', copy: 'Copia', qr: 'QR…', close: 'Tanca', cancel: 'Cancel·la', save: 'Desa', copied: 'Copiat al porta-retalls.' },
+  /** The app's menu bar while the window is open: macOS's own Catalan words for the standard menus. */
+  menuBar: {
+    show: 'Show',
+    edit: { title: 'Edició', undo: 'Desfer', redo: 'Refer', cut: 'Retallar', copy: 'Copiar', paste: 'Enganxar', selectAll: 'Seleccionar-ho tot' },
+    window: { title: 'Finestra', minimize: 'Minimitzar', zoom: 'Zoom', close: 'Tancar la finestra' },
+  },
 
   // ---- the toolbar and the header -----------------------------------------------------------------------------
   start: 'Engegar el show',

@@ -1743,6 +1743,24 @@
         }
       }
     ],
+    "menuBar": {
+      "show": "Show",
+      "edit": {
+        "title": "Edició",
+        "undo": "Desfer",
+        "redo": "Refer",
+        "cut": "Retallar",
+        "copy": "Copiar",
+        "paste": "Enganxar",
+        "selectAll": "Seleccionar-ho tot"
+      },
+      "window": {
+        "title": "Finestra",
+        "minimize": "Minimitzar",
+        "zoom": "Zoom",
+        "close": "Tancar la finestra"
+      }
+    },
     "settings": {
       "title": "Configuració de Quina Musical",
       "repertoire": {

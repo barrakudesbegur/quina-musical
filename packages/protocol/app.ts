@@ -597,6 +597,15 @@ export interface AppWindow {
   fullScreen: boolean;
 }
 
+/** The app's own menu bar while the window is open (D369's index: standard menus plus the show's items). The app menu
+ * takes Configuració… and Sortir from `menu`; «Show» takes `menu`'s items after its state lines (but those two and
+ * «Obre Quina Musical», which goes to the Window menu); these are the words of the rest. */
+export interface AppMenuBar {
+  show: string;
+  edit: { title: string; undo: string; redo: string; cut: string; copy: string; paste: string; selectAll: string };
+  window: { title: string; minimize: string; zoom: string; close: string };
+}
+
 export interface AppView {
   state: AppStateName;
   code: AppStateCode;
@@ -618,6 +627,7 @@ export interface AppView {
   comprovacions: AppComprovacions;
   /** The menu-bar menu, top to bottom (D350). */
   menu: AppMenuEntry[];
+  menuBar: AppMenuBar;
   settings: AppSettings;
   sheets: {
     /** The start sheet's content, or null when «Engegar el show» starts at once (no Game anywhere). */

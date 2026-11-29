@@ -938,6 +938,7 @@ export function view(w: World): AppView {
     so: so(w, s),
     comprovacions: comprovacions(w, s),
     menu: menu(w, s, shorts),
+    menuBar: { show: T.menuBar.show, edit: { ...T.menuBar.edit }, window: { ...T.menuBar.window } },
     settings: settings(w, s),
     sheets: {
       start: STOPPED.includes(s) ? startSheet(w) : null,
