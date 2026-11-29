@@ -260,3 +260,27 @@ test("the Desgraciat celebration: `celebrate` as a Quina's (D331)", () => {
     { name: 'celebrate', kind: 'bingo' },
   ]);
 });
+
+test("quick «Destapa» presses: each reveal stamps the song before at once, and the cue's result isn't held back (F25)", () => {
+  /** #57's Check with its four songs pressed `gapMs` apart from NOW, and the cue `cue` once it has played. */
+  const quick = (revealed: number, gapMs: number, cue: 'pass' | 'fail' | null = null): FlowState => {
+    const { state } = FIXTURES.checkStarted(NOW);
+    assert.ok(state.check);
+    const steps = [2, 62, 16, 20].slice(0, revealed).map((songId, i) => ({ songId, landed: songId !== 20, atMs: NOW + i * gapMs, durationMs: songId === 20 ? 1200 : 2500 }));
+    return { ...state, check: { ...state.check, startAtMs: NOW - 2000, revealed: steps, cue } };
+  };
+  const at = (state: FlowState, nowMs: number): Moments => momentsOf(viewOf(state), inputs(nowMs));
+  // presses 50 ms apart: the second reveal marks the first as it starts playing
+  assert.deepEqual(diffMoments(at(quick(1, 50), NOW + 10), at(quick(2, 50), NOW + 60)), [
+    { name: 'check-step', index: 0, songId: 2, state: 'landed' },
+    { name: 'check-step', index: 1, songId: 62, state: 'playing' },
+  ]);
+  // three reveals within 150 ms, seen in one frame: the two before the newest stamp together, one animation behind at most
+  const three = diffMoments(at(quick(1, 50), NOW + 10), at(quick(3, 50), NOW + 110));
+  assert.deepEqual(three.map((a) => (a.name === 'check-step' ? `${a.index}:${a.state}` : a.name)), ['0:landed', '1:landed', '2:playing']);
+  // the cue 50 ms after the last press: every mark and the result in the same frame (a pass and a «Fallada»)
+  for (const [cue, verdict, last] of [['pass', 'complete', 'missed'], ['fail', 'incomplete', 'missed']] as const) {
+    const out = diffMoments(at(quick(4, 50), NOW + 160), at(quick(4, 50, cue), NOW + 210));
+    assert.deepEqual(out, [{ name: 'check-step', index: 3, songId: 20, state: last }, { name: 'check-result', result: verdict }], cue);
+  }
+});

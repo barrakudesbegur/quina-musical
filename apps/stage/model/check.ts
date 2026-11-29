@@ -165,8 +165,10 @@ export interface CheckReveal {
 }
 
 /**
- * Each revealed song's state at `nowMs`. The snippet plays from `atMs` for `durationMs`; the mark shows when the
- * snippet ends (`markAt: 'end'`, ANIMATIONS.md) or as it starts (`'start'`). Once the cue has played every mark shows.
+ * Each revealed song's state at `nowMs`. The snippet plays from `atMs` for `durationMs`, or until the next song is
+ * revealed, whichever comes first (F25: a quick «Destapa» moves the sound on, and the screen keeps up: the song before
+ * is marked at once, so the card is never more than one song behind the presses); the mark shows when the snippet ends
+ * (`markAt: 'end'`, ANIMATIONS.md) or as it starts (`'start'`). Once the cue has played every mark shows.
  * Under review the marks stay as they were when it began (the song that was playing isn't marked, D123) and no ring
  * plays. A step revealed before this Check came on screen (`startAtMs`: a review resumed after another card's Check,
  * D121) is marked from the start: its snippet isn't replayed, so it never plays or stamps again.
@@ -180,7 +182,8 @@ export function checkReveal(
   const settled = check.verdict !== null;
   let playing: number | null = null;
   const steps = check.steps.map((s, i): StepState => {
-    const markMs = markAt === 'end' ? s.atMs + s.durationMs : s.atMs;
+    const next = check.steps[i + 1];
+    const markMs = markAt === 'end' ? Math.min(s.atMs + s.durationMs, next ? next.atMs : Infinity) : s.atMs;
     if (settled || at >= markMs || s.atMs < check.startAtMs) return s.landed ? 'landed' : 'missed';
     if (!check.reviewing && at >= s.atMs) {
       playing = i;

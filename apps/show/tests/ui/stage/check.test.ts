@@ -327,3 +327,31 @@ test('a Check discarded from its review fades out while the next card is on its 
   assert.equal(shownCheck({ scene: 'check', check: null, claims: [{ ...next, status: 'valid' }, claim('discarded')] }, 'claim', info()), null);
   assert.equal(shownCheck({ scene: 'check', check: null, claims: [claim('queued')] }, 'back', info()), null, 'a Back puts it back in the queue: it goes');
 });
+
+test('quick «Destapa» presses: a song is marked as the next one is revealed, so the card keeps up with the presses (F25)', () => {
+  // four presses within 150 ms, each snippet 2.5 s long
+  const quick: CheckStepView[] = [2, 62, 16, 20].map((songId, i) => ({ songId, landed: songId !== 20, atMs: 1000 + i * 50, durationMs: 2500 }));
+  // at each reveal the songs before it are marked at once; only the newest plays
+  assert.deepEqual(checkReveal(revealOf(quick.slice(0, 2)), 1050).steps, ['landed', 'playing']);
+  const all = checkReveal(revealOf(quick), 1150);
+  assert.deepEqual(all.steps, ['landed', 'landed', 'landed', 'playing']);
+  assert.equal(all.playing, 3);
+  // the last one ends its own snippet: its end state within one snippet of the last press, not four
+  assert.deepEqual(checkReveal(revealOf(quick), 1150 + 2500).steps, ['landed', 'landed', 'landed', 'missed']);
+  // spaced presses keep their full snippets (the normal pace is unchanged)
+  assert.deepEqual(checkReveal(revealOf(steps), 3500).steps, ['landed', 'pending', 'pending', 'pending']);
+  assert.deepEqual(checkReveal(revealOf(steps), 4000).steps, ['landed', 'playing', 'pending', 'pending']);
+  // a press that comes after a snippet has ended changes nothing for it
+  const late = [steps[0], { ...steps[1], atMs: 9000 }];
+  assert.deepEqual(checkReveal(revealOf(late), 4000).steps, ['landed', 'pending']);
+});
+
+test('the cue right after quick presses: every mark and the result at once, none of them waiting on a snippet (F25)', () => {
+  const quick: CheckStepView[] = [2, 62, 16, 20].map((songId, i) => ({ songId, landed: songId !== 20, atMs: 1000 + i * 50, durationMs: 2500 }));
+  for (const verdict of ['complete', 'incomplete'] as const) {
+    const at = checkReveal(revealOf(quick, verdict), 1200);
+    assert.deepEqual(at.steps, ['landed', 'landed', 'landed', 'missed'], verdict);
+    assert.equal(at.result, verdict);
+    assert.equal(at.playing, null);
+  }
+});
