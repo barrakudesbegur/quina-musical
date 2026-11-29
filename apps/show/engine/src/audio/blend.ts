@@ -1,15 +1,16 @@
 // Renders for the Blend (R8, D10, D16): the next song's bars before its chosen hook, stretched to the current song's
-// tempo by tools/prep/stretch.py (through the relay), decoded ahead of the Spin. Drums, bass and vocals are kept
-// (`other` is not used); the vocals only matter for D16's acapella-in, which needs tight tempos and agreeing keys.
+// tempo, decoded ahead of the Spin. A BlendRenderer makes them: today the relay's tools/prep/stretch.py
+// (blend-relay.ts); in the show process, Rubber Band in WebAssembly (stretch/wasm-renderer.ts, D326, D348), until the
+// switch removes the first (D370). Drums, bass and vocals are kept (`other` is not used); the vocals only matter for
+// D16's acapella-in, which needs tight tempos and agreeing keys.
 import { LAYERING } from '../config.ts';
 import { compatible } from '../plan/keys.ts';
 import type { KeyInfo, Mode } from '../plan/keys.ts';
 import type { BlendSource } from '../plan/planner.ts';
-import type { StemName } from '../plan/recipes.ts';
+import { RelayBlendRenderer } from './blend-relay.ts';
 import { isRecord } from './loader.ts';
 import type { StemBuffers } from './stems.ts';
-
-const PARTS: readonly StemName[] = ['drums', 'bass', 'vocals'];
+import type { TempoMode } from './stretch/blend-plan.ts';
 
 /** A decoded render for one outgoing song and hook (BlendStore.forPair); `scale` undoes the stored part gain. */
 export interface BlendBuffers {
@@ -26,6 +27,38 @@ export interface BlendRequest {
   hookId: string;
   beatsPerBar?: number;
   tight: boolean;
+}
+
+/** One render's inputs: B's `bars` before `hookId` and `afterBars` after it, at `toBpm` (A's tempo). */
+export interface BlendRenderRequest {
+  songId: number;
+  hookId: string;
+  toBpm: number;
+  bars: number;
+  afterBars: number;
+}
+
+/**
+ * A render: B's parts stretched onto A's grid (drums, bass and vocals where B has them; `scale` undoes their stored
+ * gain), and where things sit in it, in seconds of the render: the requested bars' first downbeat and the hook's
+ * downbeat. `mode` is direct, half or double time (each B beat spans one A beat, two, or half of one).
+ * `timeMap` pairs [renderSec, sourceSec] (B's file), linear in between.
+ */
+export interface BlendRendered {
+  buffers: StemBuffers;
+  scale: number;
+  effectiveBpm: number;
+  mode: TempoMode;
+  targetBeatSec: number;
+  beatsPerBar: number;
+  firstDownbeatSec: number;
+  hookSec: number;
+  timeMap: readonly (readonly [renderSec: number, sourceSec: number])[];
+}
+
+/** Makes Blend renders; rejects when B can't be rendered (no hook, no stems, out of tempo reach). */
+export interface BlendRenderer {
+  render(request: BlendRenderRequest): Promise<BlendRendered>;
 }
 
 /** One render as load() fills it in; `error` says why it failed. */
@@ -51,24 +84,6 @@ interface KeysIndexSong {
   hooks?: Record<string, KeyInfo>;
 }
 
-/**
- * The relay's answer to POST /api/stretch (relay/server.ts stretchRender, from tools/prep/stretch.py --json), the
- * fields read here. `dir` is the render's folder under /stretch/<song>/, `parts` the decoded parts in it, stored at
- * `partGain`. `request` places the requested bars inside a (possibly larger) cached render, in file seconds;
- * `mode` is 'direct', 'half' or 'double' time.
- */
-type StretchResponse =
-  | { ok: false; reason: string }
-  | {
-      ok: true;
-      dir: string;
-      parts: string[];
-      partGain?: number;
-      effectiveBpm: number;
-      beatsPerBar?: number;
-      request: { mode: string; hookSec: number; firstDownbeatSec: number; targetBeatSec: number };
-    };
-
 const isNumber = (x: unknown): x is number => typeof x === 'number';
 const isMode = (x: unknown): x is Mode => x === 'major' || x === 'minor';
 
@@ -86,24 +101,16 @@ function isKeysIndexSong(s: unknown): s is KeysIndexSong {
   return (global === undefined || isKeyInfo(global)) && (hooks === undefined || (isRecord(hooks) && Object.values(hooks).every(isKeyInfo)));
 }
 
-function isStretchResponse(r: unknown): r is StretchResponse {
-  if (!isRecord(r)) return false;
-  if (r.ok !== true) return r.ok === false && typeof r.reason === 'string';
-  const { dir, parts, partGain, effectiveBpm, beatsPerBar, request: q } = r;
-  return typeof dir === 'string' && Array.isArray(parts) && parts.every((p) => typeof p === 'string') &&
-    (partGain === undefined || isNumber(partGain)) && isNumber(effectiveBpm) && (beatsPerBar === undefined || isNumber(beatsPerBar)) &&
-    isRecord(q) && typeof q.mode === 'string' && isNumber(q.hookSec) && isNumber(q.firstDownbeatSec) && isNumber(q.targetBeatSec);
-}
-
 const errorText = (error: unknown): string => String(error instanceof Error ? error.message : error);
 
 export class BlendStore {
-  ctx: BaseAudioContext;
+  renderer: BlendRenderer;
   renders: Map<string, BlendRender>;
   keys: Map<number, KeysIndexSong> | null;
 
-  constructor(ctx: BaseAudioContext) {
-    this.ctx = ctx;
+  /** The renderer is the host's; the Chrome page's is the relay's until it passes its own (M4a). */
+  constructor(ctx: BaseAudioContext, renderer: BlendRenderer = new RelayBlendRenderer(ctx)) {
+    this.renderer = renderer;
     this.renders = new Map(); // `${aSongId}:${hookId}` → { ready, summary, buffers, scale, error }
     this.keys = null; // songId → data/keys entry
   }
@@ -158,32 +165,19 @@ export class BlendStore {
   async load(entry: BlendState, request: Required<BlendRequest>): Promise<void> {
     const { aSongId, aBpm, aHookId, bSongId, hookId, beatsPerBar, tight } = request;
     if (!this.keys) await this.loadKeys();
-    const response = await fetch('/api/stretch', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ song: bSongId, hook: hookId, toBpm: aBpm, bars: LAYERING.renderBars, afterBars: LAYERING.renderAfterBars }),
-    });
-    const r: unknown = await response.json();
-    if (!isStretchResponse(r)) throw new Error(`stretch ${bSongId}/${hookId}: bad response`);
-    if (!r.ok) throw new Error(`stretch ${bSongId}/${hookId}: ${r.reason}`);
-    if (r.request.mode !== 'direct') throw new Error(`stretch ${bSongId}/${hookId}: ${r.request.mode} time is not used for blends`);
-    const buffers: StemBuffers = {};
-    for (const part of PARTS) {
-      if (!r.parts.includes(part)) continue;
-      if (!/^\d+-[a-z]+-\d+@[0-9.]+$/.test(r.dir)) throw new Error(`stretch ${bSongId}/${hookId}: bad render name`);
-      const file = await fetch(`/stretch/${bSongId}/${r.dir}/${part}.flac`);
-      if (file.ok) buffers[part] = await this.ctx.decodeAudioData(await file.arrayBuffer());
-    }
+    const r = await this.renderer.render({ songId: bSongId, hookId, toBpm: aBpm, bars: LAYERING.renderBars, afterBars: LAYERING.renderAfterBars });
+    if (r.mode !== 'direct') throw new Error(`stretch ${bSongId}/${hookId}: ${r.mode} time is not used for blends`);
+    const { buffers } = r;
     if (!buffers.drums) throw new Error(`stretch ${bSongId}/${hookId}: no drums`);
     entry.buffers = buffers;
-    entry.scale = 1 / (r.partGain || 1);
+    entry.scale = r.scale;
     entry.summary = {
       aSongId,
       hookId,
       toBpm: r.effectiveBpm,
-      hookSec: r.request.hookSec,
-      firstDownbeatSec: r.request.firstDownbeatSec,
-      barSec: r.request.targetBeatSec * (r.beatsPerBar || beatsPerBar),
+      hookSec: r.hookSec,
+      firstDownbeatSec: r.firstDownbeatSec,
+      barSec: r.targetBeatSec * (r.beatsPerBar || beatsPerBar),
       bass: Boolean(buffers.bass) && this.bassAllowed({ tight, aSongId, aHookId, bSongId, bHookId: hookId }),
       // B's voice over A's band needs what its bass does: tempos within ±4% and compatible keys.
       vocals: Boolean(buffers.vocals) && this.bassAllowed({ tight, aSongId, aHookId, bSongId, bHookId: hookId }),

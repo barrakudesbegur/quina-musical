@@ -313,7 +313,8 @@ function stretchRender({ song, hook, toBpm, bars, afterBars }: StretchRequest): 
           const dir = path.basename(r.dir);
           const parts = ['drums', 'bass', 'vocals', 'other', 'mix'].filter((p) => fs.existsSync(path.join(r.dir, `${p}.flac`)));
           resolve({ ok: true, song, hookId: r.hookId, dir, parts, partGain: r.partGain, ratio: r.ratio, effectiveBpm: r.effectiveBpm,
-            request: r.request, beatsPerBar: r.output?.beatsPerBar?.[0] ?? 4, warnings: r.warnings ?? [], seconds: r.seconds });
+            request: r.request, beatsPerBar: r.output?.beatsPerBar?.[0] ?? 4, timeMap: r.timeMap?.points ?? [], warnings: r.warnings ?? [],
+            seconds: r.seconds });
         } catch (error) {
           resolve({ ok: false, reason: 'badOutput', log: String(error) });
         }
