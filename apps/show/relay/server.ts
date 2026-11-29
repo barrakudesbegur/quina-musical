@@ -35,7 +35,7 @@ import { insideDir, mediaRoutes, mimeOf, type StaticTarget } from './media-route
 import { LaptopPlan, PLAN_BASE_HEADER, parsePlanBase, type CurrentPlan } from './plan.ts';
 import { ShowStates } from './show-states.ts';
 import { LatestDrum } from './drum-snapshot.ts';
-import { ScreensHub } from './screens.ts';
+import { hearsScreens, ScreensHub } from './screens.ts';
 import { clockPong, relayClockMs } from './clock-ping.ts';
 import { forProjector, projectorRewrite } from './projector.ts';
 import { CACHE, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
@@ -510,7 +510,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       }
       const toScreens = screens.route(message, { role: self.role, local });
       if (toScreens) {
-        if (toScreens.to === 'projectors') for (const [other, info] of clients) if (info.role === 'drum' && other.open) other.send(toScreens.text);
+        if (toScreens.to === 'projectors') for (const [other, info] of clients) if (hearsScreens(info.role) && other.open) other.send(toScreens.text);
         return;
       }
       // ----

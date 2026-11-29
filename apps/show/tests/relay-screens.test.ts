@@ -2,8 +2,9 @@
 // state redacted), the screens' list and «Identifica» from the supervisor only, and the clock's round trips.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROTOCOL_VERSION, makeEvent, projectorState, type ShowState } from '@quina/protocol';
-import { ScreensHub } from '../relay/screens.ts';
+import { PROTOCOL_VERSION, makeEvent, projectorPlan, projectorState, type ShowState } from '@quina/protocol';
+import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
+import { hearsScreens, ScreensHub } from '../relay/screens.ts';
 import { clockPong } from '../relay/clock-ping.ts';
 import { forProjector, projectorRewrite } from '../relay/projector.ts';
 import { FIXTURES } from '../../../packages/ui/fixtures/states.ts';
@@ -27,7 +28,9 @@ test('the screens: only the supervisor (an admin socket on this laptop) sends th
   const sent = hub.route(screensMessage(35), SUPERVISOR);
   assert.equal(sent?.to, 'projectors');
   assert.deepEqual(hub.hello('drum'), [sent && 'text' in sent ? sent.text : '']);
+  assert.deepEqual(hub.hello('cloud'), [sent && 'text' in sent ? sent.text : ''], 'the cloud link, for the online screens (M6)');
   assert.deepEqual(hub.hello('tablet'), [], 'nobody else hears them');
+  assert.deepEqual(['drum', 'cloud', 'tablet', 'admin', 'show', 'unknown'].filter((r) => hearsScreens(r as never)), ['drum', 'cloud']);
   assert.deepEqual(hub.route(screensMessage(35), SUPERVISOR), { to: 'nobody' }, 'the same list again goes nowhere');
   assert.equal(hub.route(screensMessage(40), SUPERVISOR)?.to, 'projectors');
   assert.deepEqual(hub.route({ ...screensMessage(40), screens: [{ id: 'show', name: 'x', delayMs: 0 }] }, SUPERVISOR), { to: 'nobody' }, 'a bad id');
@@ -67,4 +70,8 @@ test('a projector socket hears the state redacted, only the events it draws, and
   assert.equal(forProjector(tick, JSON.stringify(tick)), JSON.stringify(tick));
   const mode = { v: PROTOCOL_VERSION, type: 'relay.mode', test: false };
   assert.equal(forProjector(mode, JSON.stringify(mode)), JSON.stringify(mode));
+  const plan = { v: PROTOCOL_VERSION, type: 'relay.plan', plan: SAMPLE_PLAN, savedAtMs: 7 };
+  assert.deepEqual(JSON.parse(forProjector(plan, JSON.stringify(plan))!), { ...plan, plan: projectorPlan(SAMPLE_PLAN) }, 'only what the stage draws of the plan');
+  const clients = { v: PROTOCOL_VERSION, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1a' }, { role: 'tablet', clientId: 'Tauleta-ab12' }, { role: 'console', clientId: 'cloud:Mobil-x' }] };
+  assert.deepEqual(JSON.parse(forProjector(clients, JSON.stringify(clients))!).clients, [{ role: 'show', clientId: 'show' }], 'only whether the show is on');
 });
