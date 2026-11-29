@@ -2190,6 +2190,7 @@ By: the orchestrator. Source: the projector build's report of 29 Nov. Lives in: 
 
 ### D345 · Back plays the previous song again, never the fail music · 2026-11-29 · Active
 The user, to quina-musical-f5, on the paths that play Hold music outside Pausa: "1 b. i think that when i back, it plays a fail music, but this is not what should happen, i want it simply plays the previous song." After the undone song rewinds out, the previous song (the one the drum turns back to) comes back from its hook, ducked as in Parlem (Back's Hold), and loops until «Següent». No fail music after Back. f5's reading, not asked: on the round's first landing, with no previous song, Back puts back what played before that landing (the bed the first Spin built out of).
+Built 29 Nov (faea30d6, quina-musical-f5): the previous song comes back from its landing's hook (`replaySong`, 0.3 s fade-in), ducked, looping; repeated Backs step back one song each; Back of the round's first landing puts back the intro or Interval set; the fail music plays only in a failed Check's Hold. The console must be deployed with it (an old console's «Reprèn» sends `hold {on:false}`).
 By: the user (to quina-musical-f5). Source: its report of 29 Nov. Amends: D318, D291. Lives in: requirements/show-and-music.md › The presenters' actions, Hold music.
 
 ### D346 · A show page restarted mid-round keeps Hold music until «Següent» · 2026-11-29 · Active
@@ -2198,6 +2199,7 @@ By: the user (to quina-musical-f5). Source: its report of 29 Nov. Lives in: requ
 
 ### D347 · Parlem off only ends Parlem; it is not «Reprèn» · 2026-11-29 · Active
 The same questions, item 3: "(b)". Parlem tapped off while Hold music or the fail music plays only ends Parlem: the music keeps playing and the next song waits for «Següent» or «Reprèn». So Parlem-off and «Reprèn» stop being the same command. With D345, the fail music plays only after a failed Check's cue (until «Reprèn»), when the presenters press «Música d'espera» in that Hold, and in the sound test. Kept as they are: the «Música d'espera» button, Hold music picked as a Celebration's music, the sound test, the cases with no song at all (Hold with nothing playing, a song that fails to decode with nothing playing, the 2 s silence watchdog). From D318's rule, also built: Back or Parlem during an open Suspense whose outgoing song has already left brings it back ducked, like a cancelled Spin.
+Built 29 Nov (faea30d6): Parlem off with no song only ends Parlem; «Reprèn» sends `next`; the Suspense case brings A back on its own clock.
 By: the user (to quina-musical-f5). Source: its report of 29 Nov. Amends: D318. Lives in: requirements/show-and-music.md › The presenters' actions.
 
 ### D348 · The engine moves into the Mac app; every projector becomes a display page · 2026-11-29 · Active
