@@ -10,8 +10,15 @@ import { blendAnchors, blendPlan, checkBlendAnalysis, requestBlock, SAMPLE_RATE,
 import { readRegion, renderBlendParts, undoGain, BLEND_PARTS, type BlendInputs } from './blend-render.ts';
 import type { StretchPool } from './pool.ts';
 import type { Samples } from './rbcore.ts';
+import { readFrames } from '../../frames.ts';
 
 type DecodingContext = Pick<BaseAudioContext, 'decodeAudioData' | 'createBuffer'>;
+
+/** Some of a file's frames: its channels from timeline sample `offset` on. */
+interface FileWindow {
+  channels: Samples[];
+  offset: number;
+}
 
 async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url, { cache: 'no-store' });
@@ -35,13 +42,13 @@ export class WasmBlendRenderer implements BlendRenderer {
     if (!meta) throw new Error(`stretch ${songId}/${hookId}: no stems`);
     const window = stemsWindowFor(meta, anchors.startSample, anchors.endSample);
     if (!window) throw new Error(`stretch ${songId}/${hookId}: no stems window covers the section`);
-    const [mix, drums, bass, vocals] = await Promise.all([
-      this.decode(`/audio/${songId}.flac`),
-      ...BLEND_PARTS.map((part) => this.decode(`/stems/${songId}/${part}.${window.startSample}.flac`)),
-    ]);
     const { a0, a1 } = anchors;
-    const stem = (file: Samples[]) => undoGain(readRegion(file, a0, a1, window.startSample), meta.stemGain);
-    const inputs: BlendInputs = { mix: readRegion(mix, a0, a1), drums: stem(drums), bass: stem(bass), vocals: stem(vocals) };
+    const [mix, drums, bass, vocals] = await Promise.all([
+      this.decode(`/audio/${songId}.flac`, a0, a1, 0),
+      ...BLEND_PARTS.map((part) => this.decode(`/stems/${songId}/${part}.${window.startSample}.flac`, a0, a1, window.startSample)),
+    ]);
+    const stem = (file: FileWindow) => undoGain(readRegion(file.channels, a0, a1, file.offset), meta.stemGain);
+    const inputs: BlendInputs = { mix: readRegion(mix.channels, a0, a1, mix.offset), drums: stem(drums), bass: stem(bass), vocals: stem(vocals) };
     const parts = await renderBlendParts(inputs, anchors, (jobs) => this.pool.run(jobs));
     const buffers: StemBuffers = {};
     for (const part of BLEND_PARTS) {
@@ -57,16 +64,18 @@ export class WasmBlendRenderer implements BlendRenderer {
     };
   }
 
-  /** A file decoded at 48 kHz, as planar channels. */
-  private async decode(url: string): Promise<Samples[]> {
+  /**
+   * A file decoded at 48 kHz, as planar channels of only the timeline's [from, to) (the file begins at `fileOffset` of
+   * the timeline: a stem window), copied out of the decoded buffer (frames.ts: never the whole song).
+   */
+  private async decode(url: string, from: number, to: number, fileOffset: number): Promise<FileWindow> {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url}: ${response.status}`);
     const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
     if (buffer.sampleRate !== SAMPLE_RATE) throw new Error(`${url}: decoded at ${buffer.sampleRate} Hz, not ${SAMPLE_RATE}`);
-    return Array.from({ length: buffer.numberOfChannels }, (_, c) => {
-      const ch = new Float32Array(buffer.length);
-      buffer.copyFromChannel(ch, c);
-      return ch;
-    });
+    const { channels, start } = readFrames(buffer, from - fileOffset, to - fileOffset);
+    // An empty window still says how many channels the file has (readRegion plays a mono file on both).
+    return { channels: channels.length ? channels : [new Float32Array(0)], offset: fileOffset + start };
   }
+
 }

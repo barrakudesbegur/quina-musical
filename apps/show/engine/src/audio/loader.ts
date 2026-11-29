@@ -1,5 +1,7 @@
 // Fetch + decode songs (FLAC, decoded once by the browser) and their analysis, with a sliding window
-// so only a handful of decoded songs (≈92 MB each for 4 minutes at 48 kHz stereo float32) stay in memory.
+// so only a handful of decoded songs (≈92 MB each for 4 minutes at 48 kHz stereo float32) stay in memory. decodedMB()
+// counts that float32 size, which is what a song keeps resident in Node too (measured, M4b: the one-day check's
+// ~200 MB a song were the whole-channel copies getChannelData() makes there, which frames.ts reads no longer make).
 // Every analysis is checked against the contract in analysis.ts before it is used.
 import { checkAnalysis } from '../analysis.ts';
 import type { Analysis } from '../analysis.ts';
