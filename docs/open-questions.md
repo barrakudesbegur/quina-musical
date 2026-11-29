@@ -8,6 +8,56 @@ The only list of what waits on the user: decisions with the default in force mea
 
 ## Decisions
 
+### U260 · Repeat or phrase loop for a song left playing, the Line's Celebration and the Check's reveals (F27)
+The user (29 Nov), on a Celebration's song: "the song plays in a loop, but this kind of loop is not what i meant, i want the song to play to the end, and then start again, not loop a segment of the song. Check if other places also use this loop wrong, so i decide what kind of loop i want, and we also should define in glosary." Today every song the presenters let play (Aguanta, Parlem, the claim pad's hold, manual advance, Enrere, the safety net) repeats its last 8-bar phrase (else 4 bars) once it's within 40 s of its end; the Line's Celebration repeats 8 bars from the Winning song's hook from its start, with no crossfade; the Check's ✓ and ✗ reveals repeat like Aguanta (D314, D319). No decision records the user choosing the phrase loop: "loops if needed" (R2-Q31, D239) named no kind, and D319's own words ("if the song ends, it starts again") are a Repeat.
+- (a) Repeat in all of these: the song plays to its real end, then starts again (the orchestrator's recommendation). The seam is U261.
+- (b) Keep the phrase loop.
+
+To add to GLOSSARY.md when answered (the music section), as proposed by the loops investigation:
+- **Repeat:** a song or track played to its real end and then started again from its beginning, for as long as nobody moves on, like a music player on repeat. _Avoid_: Loop (for this), restart, replay.
+- **Phrase loop:** one 4- or 8-bar phrase of the playing song repeated on its downbeats, so the song never reaches the bars after it. Suspense plays one under its build. _Avoid_: Loop (alone), segment loop, stay loop.
+- **Track loop:** the stretch of a looping track that the prep marks to repeat: for game music the composer's own loop (its intro once, then the body again and again), else its cleanest 8 or 16 bars; the track's ending never plays. _Avoid_: Hold loop, bar loop.
+- **Music set:** a playlist the show plays track after track, each handing over to the next on a downbeat a few seconds before its end, shuffled per Game (the end's keeps the playlist's order) and starting over once every track has played: the break set (the doors, the Break, the end) and the Pausa set. _Avoid_: Hold music, bed, Interval music.
+- **Seam:** where a Repeat, a Phrase loop or a Track loop jumps back: a hard restart, a crossfade, or a jump on the beat. _Avoid_: Loop point, splice.
+
+Stay's "looping a phrase if needed" then follows the answer. GLOSSARY › Hold music is already stale (D318, D366): no Hold music on Parlem or a long Hold; the game tracks play only as the fail songs after a failed Check, the victory track and a round's intro track.
+
+### U261 · The seam of a Repeat (if U260 is (a))
+From a landing the song's real end is a median of about 2 minutes away, so a typical Aguanta or Line Celebration often never reaches the seam.
+- (a) A trimmed restart: from where the song's sound dies to where it starts, with a short crossfade (0.15 s). No silence, but a fading ending is cut and the seam falls off the beat (the orchestrator's recommendation, now).
+- (b) A hard restart at the file's end, like a CD on repeat: the ending's silence (a median 2.4 s, up to 12 s; Els Segadors Remix has 24 s at its start) breaks "the music never stops".
+- (c) DJ-style: the song's outro mixed on the beat into its own intro over a few bars, which hides fades and sparse intros. Close to the mixer work D298 holds back (the orchestrator's recommendation for later, with D298).
+
+### U262 · Suspense keeps its phrase loop
+Under a Suspense the outgoing song repeats the 4-bar phrase it's in while the build grows (at most about 30 s; one pass about 7.6 s), so the release lands on that phrase's boundary.
+- (a) Keep the phrase loop there (the orchestrator's recommendation).
+- (b) Repeat there too.
+
+### U263 · The game tracks' loops
+The fail songs, the victory track and a round's intro track play the loop the prep marked (tools/prep/hold.py). For game music that is the composer's own loop (its intro once, then the body, as the game plays it). Two aren't game loops: Windows Error Remix repeats 14.4 s from 3:41 of a 7:09 track, and Directed by Robert B. Weide 26 s of its 42.6 s.
+- (a) The game tracks keep the composer's loop; Windows Error Remix and Directed by Robert B. Weide Repeat whole (the orchestrator's recommendation).
+- (b) Leave all of them as they are.
+
+### U264 · The plaque after «Celebrem!» (F30)
+The user: "When i click celebrem it has a delay." Since D394 (0.1.4) the fanfare and the impact sound on the press; the projector then shows the last card's 2 s plaque («Línia correcta!» or «Quina correcta!», D383) before the Celebration.
+- (a) Keep the 2 s plaque, the fanfare already playing (the orchestrator's recommendation).
+- (b) The Celebration at once on the press, with no plaque.
+
+### U265 · «ARA» at the Break's end (D398)
+Nothing had been agreed for the Break's ring once its time runs out. The orchestrator's default, built: «ARA» in the ring, its arc empty, breathing calmly until the round's intro.
+- (a) Keep it (the orchestrator's recommendation).
+- (b) Something else, for example «ARA» in gold, or the ring flashing once.
+
+### U266 · Parlem at the doors and on the end screen (D399)
+There a tap on Parlem does nothing (holding it still enters Pausa), the symptom the Break had before D399: the scene rules refuse Parlem before the night and after it.
+- (a) Parlem ducks the music there too, as in the Break (the orchestrator's recommendation).
+- (b) Leave it.
+
+### U267 · The console's Heat meter going down (F28)
+The user: "The temperature has a bug. Sometimes it decreases, wich doesnt make sense, it should only go up (at least how i've been understanding it, maybe i got it wrong)." It isn't a bug: the console shows the engine's Heat, which follows the Phase "with some randomness" so it never reveals how many songs are left. Over 5 rounds walked, every drop had a cause the rules give: noise within a Phase (84), the final Phase falling back to late after a completion nobody claimed (13), a false alarm ending (2); and a Line, a new round, Enrere or cards added mid-round.
+- (a) The console's meter only climbs within a climb: it drops only after a Line, at a new round or on Enrere, and the projector keeps its blur (the orchestrator's recommendation; the console is private).
+- (b) Keep it as specified.
+
 ### U253 · «menú ›» in the Mac app's «Preparació» (D389)
 Two of the setup checklist's items, now in the Mac app's Comprovacions, point at the console's menu: «A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)» and «Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)». Inside the Mac app, «menú» could be read as the app's own menu.
 - (a) Keep the words as the console had them (built).
