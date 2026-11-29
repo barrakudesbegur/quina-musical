@@ -108,48 +108,9 @@
           "footer": null,
           "steps": [
             {
-              "id": "engine",
-              "name": "Motor del show",
-              "detail": "Inclòs a l'app: no cal instal·lar Node.",
-              "state": "done",
-              "progress": null,
-              "progressLabel": null,
-              "button": null
-            },
-            {
               "id": "disk",
               "name": "Espai al disc",
               "detail": "Calen 10 GB lliures · n'hi ha 84 GB.",
-              "state": "done",
-              "progress": null,
-              "progressLabel": null,
-              "button": null
-            },
-            {
-              "id": "packages",
-              "name": "Paquets del show",
-              "detail": "Falten.",
-              "state": "pending",
-              "progress": null,
-              "progressLabel": null,
-              "button": {
-                "title": "Instal·la",
-                "enabled": true,
-                "style": "plain",
-                "symbol": null,
-                "action": {
-                  "do": "cmd",
-                  "cmd": {
-                    "cmd": "prepareStep",
-                    "step": "packages"
-                  }
-                }
-              }
-            },
-            {
-              "id": "pages",
-              "name": "Pàgines del show",
-              "detail": "Al dia.",
               "state": "done",
               "progress": null,
               "progressLabel": null,
@@ -1555,7 +1516,7 @@
       },
       {
         "kind": "item",
-        "title": "Falten 5 passos: «Prepara aquest portàtil»",
+        "title": "Falten 4 passos: «Prepara aquest portàtil»",
         "enabled": true,
         "key": null,
         "action": {

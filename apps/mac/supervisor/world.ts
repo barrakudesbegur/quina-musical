@@ -14,10 +14,7 @@ export interface CheckFact {
 
 /** What one setup step found. `done` decides; the rest feeds its detail. */
 export type SetupFact =
-  | { step: 'engine'; done: boolean; nodeVersion: string; bundled: boolean }
   | { step: 'disk'; done: boolean; freeBytes: number; needBytes: number }
-  | { step: 'packages'; done: boolean; missing: number }
-  | { step: 'pages'; done: boolean; problem: string | null }
   | { step: 'macWiiPair'; done: boolean }
   | { step: 'envLink'; done: boolean; cloudHost: string | null; problem: 'missing' | 'incomplete' | null }
   /** Against the media manifest by size (the preflight hashes them); `songsWithoutAudio`: playable songs whose
@@ -283,9 +280,9 @@ export function chosenOutput(w: Pick<World, 'settings' | 'sound'>): { device: Ou
 }
 
 /** The required setup steps (the remote's are optional: the Console does everything the remote does). */
-export const REQUIRED_STEPS: readonly AppSetupStepId[] = ['engine', 'disk', 'packages', 'pages', 'envLink', 'media', 'plan'];
+export const REQUIRED_STEPS: readonly AppSetupStepId[] = ['disk', 'envLink', 'media', 'plan'];
 /** The steps the app does itself, in «Prepara aquest portàtil»'s order; the media and the plan need `.env.link` first. */
-export const APP_STEPS: readonly AppSetupStepId[] = ['engine', 'disk', 'packages', 'pages', 'macWiiPair', 'media', 'plan'];
+export const APP_STEPS: readonly AppSetupStepId[] = ['disk', 'macWiiPair', 'media', 'plan'];
 /** The steps by hand (D362). */
 export const HAND_STEPS: readonly AppSetupStepId[] = ['envLink', 'remotePairing'];
 

@@ -2,9 +2,6 @@
 // the rule that keeps the app buildable with the Command Line Tools alone. Node's own modules only.
 import fs from 'node:fs';
 import path from 'node:path';
-// Node's own modules only too (their @quina/protocol imports are types): they run before the packages are there.
-import { npmCli } from '../supervisor/setup/run.ts';
-import { missingPackages } from '../supervisor/setup/steps.ts';
 
 export const APP_NAME = 'Quina Musical';
 /** Package.swift's `.macOS(.v15)`. */
@@ -142,6 +139,34 @@ export function readNodePin(file: string): NodePin {
 }
 
 /** How `npm run mac` installs the checkout's packages with the bundled Node's own npm (native binaries match it). */
+/** npm as the official Node tarball lays it out (lib/node_modules/npm): the build's own npm, never the app's (D381). */
+export const npmCli = (node: string): string => path.join(path.dirname(node), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
+
+const readJson = (file: string): unknown => {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The checkout's packages: every package package-lock.json lists is in node_modules at its version, as npm's own
+ * record of what it installed (node_modules/.package-lock.json) says. Optional packages are left out (another
+ * platform's binaries), and so are the workspaces' own links. Returns how many are missing.
+ */
+export function missingPackages(repo: string): number {
+  const want = (readJson(path.join(repo, 'package-lock.json')) as { packages?: Record<string, { version?: string; link?: boolean; optional?: boolean }> } | null)?.packages;
+  if (!want) return 1;
+  const have = (readJson(path.join(repo, 'node_modules', '.package-lock.json')) as { packages?: Record<string, { version?: string }> } | null)?.packages ?? {};
+  let missing = 0;
+  for (const [key, entry] of Object.entries(want)) {
+    if (!/(^|\/)node_modules\//.test(key) || entry.link || entry.optional) continue;
+    if (have[key]?.version !== entry.version) missing += 1;
+  }
+  return missing;
+}
+
 export interface PackagesInstall {
   /** Packages package-lock.json lists that node_modules lacks, or has at another version. */
   missing: number;

@@ -383,19 +383,8 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
   let btn: AppButton | null = null;
   const step = (title: string, enabled = true) => button(title, cmd({ cmd: 'prepareStep', step: id }), { enabled });
   switch (f.step) {
-    case 'engine':
-      detail = f.done ? (f.bundled ? d.engineBundled : d.engineHere(f.nodeVersion)) : d.engineOld(f.nodeVersion);
-      break;
     case 'disk':
       detail = d.disk(Math.round(f.needBytes / 1e9), String(Math.round(f.freeBytes / 1e9)));
-      break;
-    case 'packages':
-      detail = f.done ? d.packagesDone : d.packagesMissing;
-      if (!f.done) btn = step(T.setupButtons.install);
-      break;
-    case 'pages':
-      detail = f.done ? d.pagesDone : d.pagesMissing;
-      if (!f.done) btn = step(T.setupButtons.build);
       break;
     case 'macWiiPair':
       detail = f.done ? d.macWiiPairDone : d.macWiiPairMissing;

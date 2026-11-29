@@ -3,7 +3,7 @@
 // (mode 600; home is ~/Library/Application Support/Quina, or the supervisor's --home). One JSON object per line.
 //
 // The supervisor computes every state, rule, enabled flag and Catalan word; Swift only renders `AppView` and sends
-// back what the person did. Swift owns only which sheet is open and two messages of its own ("the repo is missing",
+// back what the person did. Swift owns only which sheet is open and two messages of its own ("the app is incomplete",
 // "Node didn't start"). Every type here is plain JSON: no Dates, no undefined in arrays, optional fields only where
 // marked. apps/mac/fixtures/*.json hold one AppView per mockup state; Swift's tests decode every one.
 //
@@ -99,8 +99,9 @@ export interface AppCmd {
 
 export type AppInbound = AppHello | AppUi | AppDisplays | AppAudioDevices | AppWindowEvent | AppMediaKey | AppCmd;
 
-/** The setup steps «Prepara aquest portàtil» runs, in its order, and the two by hand (D362). */
-export const APP_SETUP_STEPS = ['engine', 'disk', 'packages', 'pages', 'macWiiPair', 'envLink', 'media', 'plan', 'remotePairing'] as const;
+/** The setup steps «Prepara aquest portàtil» runs, in its order, and the two by hand (D362). The app carries its own
+ * engine, packages and pages (D381), so those are never steps. */
+export const APP_SETUP_STEPS = ['disk', 'macWiiPair', 'envLink', 'media', 'plan', 'remotePairing'] as const;
 export type AppSetupStepId = (typeof APP_SETUP_STEPS)[number];
 
 /** A setting changed in the Settings window. `repertoire` and `testMode` only while the show is stopped. */
@@ -137,7 +138,8 @@ export type AppCommand =
   | { cmd: 'prepareStep'; step: AppSetupStepId }
   | { cmd: 'stopPreparing' }
   | { cmd: 'recheck' }
-  /** The `.env.link` file the person chose («Tria el fitxer…»): copied into the repo, private to this user. */
+  /** The `.env.link` file the person chose («Tria el fitxer…»): copied in, private to this user (the app's to its data
+   * root, a checkout's to apps/cloud/.env.link: supervisor/setup/steps.ts envLinkFile). */
   | { cmd: 'importEnvLink'; path: string }
   | { cmd: 'start'; game: 'continue' | 'new'; takeOver: boolean }
   | { cmd: 'cancelStart' }

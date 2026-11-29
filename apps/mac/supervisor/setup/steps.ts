@@ -1,6 +1,7 @@
-// What this laptop has, step by step (D362's «Prepara aquest portàtil»; tools/laptop/setup.ts's steps): each check
-// reads files and the system only, quickly and without the network, so the app can run it at every launch and
-// after every step. Running the steps (npm ci, the pages' build, the media pull, the plan, MacWiiPair) is run.ts's.
+// What this laptop has, step by step (D362's «Prepara aquest portàtil»): each check reads files and the system only,
+// quickly and without the network, so the app can run it at every launch and after every step. Running the steps (the
+// media pull, the plan, MacWiiPair) is run.ts's. The app carries its own Node, packages and pages (D381): those are
+// never steps (a checkout's own, for developers, is tools/laptop/setup.ts's).
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,14 +10,14 @@ import type { SetupFacts } from '../world.ts';
 
 const run = promisify(execFile);
 
-export const MIN_NODE: readonly [number, number] = [23, 6];
 export const NEED_FREE_BYTES = 10e9;
 
 /** Where each step looks. Paths, so a test can point every one at a scratch folder. */
 export interface SetupPlaces {
-  /** The code: the packages, the pages, `.env.link`. */
+  /** The code (the app's copy, or a checkout): where `.env.link` is looked for first. */
   repo: string;
-  /** The data root (QUINA_ROOT, else the repo): the disk step measures its volume, where the media goes. */
+  /** The data root (QUINA_ROOT, else the repo): the disk step measures its volume, where the media goes; the app's
+   * `.env.link` (envLinkFile). */
   root: string;
   /** The cloud link's folder (data/link, or QUINA_LINK_DIR): the media manifest, the Game plan. */
   linkDir: string;
@@ -28,15 +29,10 @@ export interface SetupPlaces {
   cacheDir: string;
   /** /Applications, where MacWiiPair goes. */
   applications: string;
-  nodeVersion: string;
-  /** process.execPath: inside the app's bundle when the app runs it (D362). */
-  execPath: string;
   /** `system_profiler SPBluetoothDataType -json`'s output, or null (not a Mac, or it failed). */
   bluetooth: () => Promise<unknown>;
   /** playableSongs from the engine's analysis.ts: the playable songs' ids. */
   playable: (index: unknown) => number[];
-  /** distProblem from the relay's build-stamp.ts: why apps/show/dist is stale, or null. */
-  distProblem: (dist: string, repo: string) => string | null;
 }
 
 const readJson = (file: string): unknown => {
@@ -46,28 +42,6 @@ const readJson = (file: string): unknown => {
     return null;
   }
 };
-
-export function nodeOk(version: string): boolean {
-  const [major = 0, minor = 0] = version.replace(/^v/, '').split('.').map(Number);
-  return major > MIN_NODE[0] || (major === MIN_NODE[0] && minor >= MIN_NODE[1]);
-}
-
-/**
- * The packages: every package package-lock.json lists is in node_modules at its version, as npm's own record of
- * what it installed (node_modules/.package-lock.json) says. Optional packages are left out (another platform's
- * binaries), and so are the workspaces' own links.
- */
-export function missingPackages(repo: string): number {
-  const want = (readJson(path.join(repo, 'package-lock.json')) as { packages?: Record<string, { version?: string; link?: boolean; optional?: boolean }> } | null)?.packages;
-  if (!want) return 1;
-  const have = (readJson(path.join(repo, 'node_modules', '.package-lock.json')) as { packages?: Record<string, { version?: string }> } | null)?.packages ?? {};
-  let missing = 0;
-  for (const [key, entry] of Object.entries(want)) {
-    if (!/(^|\/)node_modules\//.test(key) || entry.link || entry.optional) continue;
-    if (have[key]?.version !== entry.version) missing += 1;
-  }
-  return missing;
-}
 
 /** `.env.link`: the cloud's address and the laptop's service token, all three keys (setup.ts step 4). */
 export function readEnvLink(file: string): { ok: true; cloudUrl: string; id: string; secret: string } | { ok: false; problem: 'missing' | 'incomplete' } {
@@ -88,7 +62,22 @@ export function readEnvLink(file: string): { ok: true; cloudUrl: string; id: str
 /** The cloud's https origin from the link's WebSocket address (as the preflight derives it). */
 export const cloudOrigin = (wsUrl: string): string => new URL(wsUrl.replace(/^ws/, 'http')).origin;
 
-export const envLinkFile = (repo: string): string => path.join(repo, 'apps', 'cloud', '.env.link');
+/**
+ * Where `.env.link` is (until R3's sign-in puts the key in the Keychain): the code's apps/cloud/.env.link, as the CLIs
+ * read it, else the data root's `<root>/.env.link` (the app's: its own code is never written to). Without QUINA_ROOT
+ * the data root is the code, so it is the code's.
+ */
+export function envLinkFile(repo: string, root: string): string {
+  const inCode = path.join(repo, 'apps', 'cloud', '.env.link');
+  return root === repo || fs.existsSync(inCode) ? inCode : path.join(root, '.env.link');
+}
+
+/** What `.env.link` gives the children that talk to the cloud (the link, the media pull, the plan), in their env: they
+ * read it from the code's apps/cloud/.env.link themselves, which the app doesn't have. */
+export function envLinkVars(file: string): Record<string, string> {
+  const env = readEnvLink(file);
+  return env.ok ? { QUINA_CLOUD_URL: env.cloudUrl, CF_ACCESS_CLIENT_ID: env.id, CF_ACCESS_CLIENT_SECRET: env.secret } : {};
+}
 
 /** The media against the manifest (this laptop's copy of the cloud's, written by every pull and push), by size. */
 export function mediaFacts(p: Pick<SetupPlaces, 'linkDir' | 'repertoire' | 'roots'>): Omit<SetupFacts['media'], 'step' | 'songsWithoutAudio'> {
@@ -152,9 +141,7 @@ export async function systemBluetooth(): Promise<unknown> {
 export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
   const disk = fs.statfsSync(p.root);
   const freeBytes = disk.bavail * disk.bsize;
-  const missing = missingPackages(p.repo);
-  const pagesProblem = p.distProblem(path.join(p.repo, 'apps', 'show', 'dist'), p.repo);
-  const env = readEnvLink(envLinkFile(p.repo));
+  const env = readEnvLink(envLinkFile(p.repo, p.root));
   let songsWithoutAudio = 0;
   try {
     songsWithoutAudio = p.playable(readJson(p.analysisIndex)).filter((id) => !fs.existsSync(path.join(p.cacheDir, String(id), 'mix.flac'))).length;
@@ -162,10 +149,7 @@ export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
     // no analysis index: the media step says the files are missing
   }
   return {
-    engine: { step: 'engine', done: nodeOk(p.nodeVersion), nodeVersion: p.nodeVersion.replace(/^v/, ''), bundled: /\.app\/Contents\/Resources\/node\//.test(p.execPath) },
     disk: { step: 'disk', done: freeBytes >= NEED_FREE_BYTES, freeBytes, needBytes: NEED_FREE_BYTES },
-    packages: { step: 'packages', done: missing === 0, missing },
-    pages: { step: 'pages', done: pagesProblem === null, problem: pagesProblem },
     macWiiPair: { step: 'macWiiPair', done: fs.existsSync(path.join(p.applications, 'MacWiiPair.app')) },
     envLink: env.ok
       ? { step: 'envLink', done: true, cloudHost: new URL(cloudOrigin(env.cloudUrl)).host, problem: null }
@@ -176,21 +160,24 @@ export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
   };
 }
 
-/** `.env.link` copied in from the file the person chose (D362: by hand, from the organizers' password manager), private. */
-export function importEnvLink(from: string, repo: string): 'ok' | 'unreadable' | 'bad' {
+/** `.env.link` copied in from the file the person chose (D362: by hand, from the organizers' password manager), private,
+ * to where envLinkFile reads it. */
+export function importEnvLink(from: string, repo: string, root: string): 'ok' | 'unreadable' | 'bad' {
   let text: string;
   try {
     text = fs.readFileSync(from, 'utf8');
   } catch {
     return 'unreadable';
   }
-  const temp = path.join(path.dirname(envLinkFile(repo)), `.env.link.${process.pid}.tmp`);
+  const target = envLinkFile(repo, root);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const temp = path.join(path.dirname(target), `.env.link.${process.pid}.tmp`);
   fs.writeFileSync(temp, text, { mode: 0o600 });
   if (!readEnvLink(temp).ok) {
     fs.rmSync(temp, { force: true });
     return 'bad';
   }
-  fs.renameSync(temp, envLinkFile(repo));
-  fs.chmodSync(envLinkFile(repo), 0o600);
+  fs.renameSync(temp, target);
+  fs.chmodSync(target, 0o600);
   return 'ok';
 }

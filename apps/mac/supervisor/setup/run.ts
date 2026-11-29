@@ -1,8 +1,9 @@
 // «Prepara aquest portàtil» runs the steps (D353, D362, plan §1.4): each step the app can do itself, as its own child
 // process (or, for MacWiiPair, a download checked against its pinned SHA-256), stoppable at any moment («Atura la
-// preparació»): `npm ci` with the app's own npm, the pages' build, the repertoire's media (`media.ts pull
-// --json-progress`: a determinate bar), the Game plan (`media.ts plan`), and MacWiiPair (downloaded, checked, copied to
-// /Applications and opened for the one-time SYNC). steps.ts says what is missing; this only does it.
+// preparació»): the repertoire's media (`media.ts pull --json-progress`: a determinate bar), the Game plan (`media.ts
+// plan`), and MacWiiPair (downloaded, checked, copied to /Applications and opened for the one-time SYNC). The app
+// carries its own Node, packages and pages (D381), so nothing is installed or built here. steps.ts says what is
+// missing; this only does it.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -19,14 +20,15 @@ export const MACWIIPAIR = Object.freeze({
   app: 'MacWiiPair.app',
 });
 
-/** The steps the app runs itself. The engine (bundled) and the disk (room to make) have nothing to run. */
-export const RUNNABLE_STEPS: readonly AppSetupStepId[] = ['packages', 'pages', 'macWiiPair', 'media', 'plan'];
+/** The steps the app runs itself. The disk (room to make) has nothing to run. */
+export const RUNNABLE_STEPS: readonly AppSetupStepId[] = ['macWiiPair', 'media', 'plan'];
 /** Steps that need `.env.link` (the cloud's address and the laptop's token). */
 export const NEEDS_ENV_LINK: readonly AppSetupStepId[] = ['media', 'plan'];
 
 export interface RunPlaces {
+  /** The code: the app's own copy of the checkout (Contents/Resources/app), or a checkout. */
   repo: string;
-  /** The Node the app runs (its bundled one, D362): it runs npm and the scripts, so native binaries match. */
+  /** The Node the app runs (its bundled one, D362): it runs the scripts, so native binaries match. */
   node: string;
   repertoire: string;
   /** Where MacWiiPair goes (/Applications; a scratch folder in tests). */
@@ -53,18 +55,11 @@ export interface RunningStep {
   stop(): void;
 }
 
-/** npm as the app's Node has it (the official tarball's layout, which the app bundles: lib/node_modules/npm). */
-export const npmCli = (node: string): string => path.join(path.dirname(node), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
-
 /** Runs one step. `onProgress` hears the media pull's bytes; the others have no bar. */
 export function runStep(step: AppSetupStepId, p: RunPlaces, onProgress: (progress: StepProgress) => void, log: (line: string) => void): RunningStep {
   const env = { ...(p.env ?? process.env), PATH: `${path.dirname(p.node)}:${(p.env ?? process.env).PATH ?? ''}` };
   const node = (args: string[], cwd: string, onLine?: (line: string) => void) => runProcess(p.node, args, { cwd, env, log, onLine });
   switch (step) {
-    case 'packages':
-      return node([npmCli(p.node), 'ci', '--no-audit', '--no-fund'], p.repo);
-    case 'pages':
-      return node([npmCli(p.node), 'run', 'build'], p.repo);
     case 'plan':
       return node([path.join(p.repo, 'apps/cloud/laptop/media.ts'), 'plan'], path.join(p.repo, 'apps/cloud'));
     case 'media': {
@@ -80,7 +75,6 @@ export function runStep(step: AppSetupStepId, p: RunPlaces, onProgress: (progres
     }
     case 'macWiiPair':
       return installMacWiiPair(p, log);
-    case 'engine':
     case 'disk':
     case 'envLink':
     case 'remotePairing':

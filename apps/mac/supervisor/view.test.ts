@@ -31,7 +31,8 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(v.estat.lightsTitle, null);
     const [auto, hand] = v.estat.steps;
     assert.equal(auto!.title, "Ho fa l'app");
-    assert.deepEqual(auto!.steps.map((s) => s.name), ['Motor del show', 'Espai al disc', 'Paquets del show', 'Pàgines del show', 'MacWiiPair', 'Fitxers del repertori', 'Pla de la nit']);
+    // The app carries its engine, packages and pages (D381): only what this laptop still needs.
+    assert.deepEqual(auto!.steps.map((s) => s.name), ['Espai al disc', 'MacWiiPair', 'Fitxers del repertori', 'Pla de la nit']);
     assert.equal(hand!.title, 'A mà');
     assert.deepEqual(hand!.steps.map((s) => [s.name, s.state, s.button?.title]), [
       ['Vinculació amb el núvol', 'needsYou', 'Tria el fitxer…'],
@@ -40,7 +41,7 @@ describe('S1–S11 (spec §3)', () => {
     assert.deepEqual(hand!.steps[0]!.button!.action, { do: 'chooseEnvLink' });
     // The media and the plan need the link's token first.
     assert.equal(auto!.steps.find((s) => s.id === 'media')!.button!.enabled, false);
-    assert.equal(menuItem(v, 'Falten 5 passos: «Prepara aquest portàtil»')?.enabled, true);
+    assert.equal(menuItem(v, 'Falten 4 passos: «Prepara aquest portàtil»')?.enabled, true);
     assert.equal(menuItem(v, 'Engegar el show')?.enabled, false);
     assert.equal(menuItem(v, 'Comprova-ho tot')?.enabled, false);
     assert.equal(v.sidebar.find((s) => s.pane === 'estat')!.mark, 'warn');
@@ -495,8 +496,8 @@ describe('the show process wired (M8a)', () => {
     const running = W('s01b-preparing', (w) => { w.preparing = { step: 'media', queue: ['plan'], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } }; w.setup.media.done = true; });
     const media = running.estat.steps[0]!.steps.find((x) => x.id === 'media')!;
     assert.deepEqual([media.state, media.detail, media.progress?.toFixed(2)], ['running', '3,1 de 7,2 GB · queden uns 6 min', '0.43']);
-    const failed = W('s01a-not-set-up', (w) => { w.setupFailure = { step: 'packages', message: 'npm error network' }; });
-    const packages = failed.estat.steps[0]!.steps.find((x) => x.id === 'packages')!;
-    assert.deepEqual([packages.state, packages.detail, packages.button?.title], ['failed', "No s'ha pogut fer: npm error network", 'Instal·la']);
+    const failed = W('s01a-not-set-up', (w) => { w.setupFailure = { step: 'macWiiPair', message: 'MacWiiPair: HTTP 503' }; });
+    const macWiiPair = failed.estat.steps[0]!.steps.find((x) => x.id === 'macWiiPair')!;
+    assert.deepEqual([macWiiPair.state, macWiiPair.detail, macWiiPair.button?.title], ['failed', "No s'ha pogut fer: MacWiiPair: HTTP 503", 'Instal·la']);
   });
 });

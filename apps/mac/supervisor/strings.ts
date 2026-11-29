@@ -94,18 +94,11 @@ export const T = {
   handTitle: 'A mà',
   handFooter: "Aquests passos no els pot fer l'app.",
   setupSteps: {
-    engine: 'Motor del show', disk: 'Espai al disc', packages: 'Paquets del show', pages: 'Pàgines del show', macWiiPair: 'MacWiiPair',
+    disk: 'Espai al disc', macWiiPair: 'MacWiiPair',
     envLink: 'Vinculació amb el núvol', media: 'Fitxers del repertori', plan: 'Pla de la nit', remotePairing: 'Aparellar el comandament',
   } satisfies Record<AppSetupStepId, string>,
   setupDetail: {
-    engineBundled: "Inclòs a l'app: no cal instal·lar Node.",
-    engineHere: (v: string) => `Node ${v}.`,
-    engineOld: (v: string) => `Cal Node 23.6 o més nou; aquest és el ${v}.`,
     disk: (needGb: number, free: string) => `Calen ${needGb} GB lliures · n'hi ha ${free} GB.`,
-    packagesDone: 'Instal·lats.',
-    packagesMissing: 'Falten.',
-    pagesDone: 'Al dia.',
-    pagesMissing: 'Cal fer-les de nou.',
     macWiiPairDone: 'A Aplicacions.',
     macWiiPairMissing: 'Es baixa, es comprova i es mou a Aplicacions.',
     envLinkDone: (host: string) => `Vinculat amb ${host}.`,
@@ -126,7 +119,7 @@ export const T = {
     remoteMissing: 'Un sol cop: obriu MacWiiPair i premeu el botó vermell SYNC (sota la tapa de les piles). Opcional.',
   },
   setupButtons: {
-    install: 'Instal·la', build: 'Fes-les', media: 'Baixa els fitxers', plan: 'Baixa el pla de la nit', envLink: 'Tria el fitxer…', macWiiPair: 'Obre MacWiiPair',
+    install: 'Instal·la', media: 'Baixa els fitxers', plan: 'Baixa el pla de la nit', envLink: 'Tria el fitxer…', macWiiPair: 'Obre MacWiiPair',
   },
   progressLabel: 'Progrés de la baixada',
   stepsLeft: (n: number) => (n === 1 ? "Falta 1 pas: «Prepara aquest portàtil»" : `Falten ${n} passos: «Prepara aquest portàtil»`),

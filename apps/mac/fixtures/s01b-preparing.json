@@ -96,36 +96,9 @@
           "footer": null,
           "steps": [
             {
-              "id": "engine",
-              "name": "Motor del show",
-              "detail": "Inclòs a l'app: no cal instal·lar Node.",
-              "state": "done",
-              "progress": null,
-              "progressLabel": null,
-              "button": null
-            },
-            {
               "id": "disk",
               "name": "Espai al disc",
               "detail": "Calen 10 GB lliures · n'hi ha 84 GB.",
-              "state": "done",
-              "progress": null,
-              "progressLabel": null,
-              "button": null
-            },
-            {
-              "id": "packages",
-              "name": "Paquets del show",
-              "detail": "Instal·lats.",
-              "state": "done",
-              "progress": null,
-              "progressLabel": null,
-              "button": null
-            },
-            {
-              "id": "pages",
-              "name": "Pàgines del show",
-              "detail": "Al dia.",
               "state": "done",
               "progress": null,
               "progressLabel": null,

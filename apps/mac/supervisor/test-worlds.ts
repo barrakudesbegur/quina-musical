@@ -36,10 +36,7 @@ export function settings(): Settings {
 
 export function setupDone(): SetupFacts {
   return {
-    engine: { step: 'engine', done: true, nodeVersion: '26.13.0', bundled: true },
     disk: { step: 'disk', done: true, freeBytes: 84e9, needBytes: 10e9 },
-    packages: { step: 'packages', done: true, missing: 0 },
-    pages: { step: 'pages', done: true, problem: null },
     macWiiPair: { step: 'macWiiPair', done: true },
     envLink: { step: 'envLink', done: true, cloudHost: 'quina.barrakudesbegur.org', problem: null },
     media: { step: 'media', done: true, files: 1612, missing: 0, bytes: 7.2e9, missingBytes: 0, hasReference: true, songsWithoutAudio: 0 },
@@ -169,7 +166,6 @@ const lastGameAt = (g: ShowGame, atMs: number): LastGame => ({ ...g, atMs, gameI
 
 const notSetUpSetup = (): SetupFacts => ({
   ...setupDone(),
-  packages: { step: 'packages', done: false, missing: 412 },
   macWiiPair: { step: 'macWiiPair', done: false },
   envLink: { step: 'envLink', done: false, cloudHost: null, problem: 'missing' },
   media: { step: 'media', done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false, songsWithoutAudio: 0 },
@@ -191,7 +187,7 @@ export const WORLDS: Record<string, () => World> = {
   's01a-not-set-up': () => ({ ...ready(), setup: notSetUpSetup(), cloud: { origin: null, answer: null, downSinceMs: null }, preflight: { checks: null, atMs: null, running: false, scope: 'stopped' } }),
   's01b-preparing': () => ({
     ...ready(),
-    setup: { ...notSetUpSetup(), packages: { step: 'packages', done: true, missing: 0 }, macWiiPair: { step: 'macWiiPair', done: true }, envLink: setupDone().envLink },
+    setup: { ...notSetUpSetup(), macWiiPair: { step: 'macWiiPair', done: true }, envLink: setupDone().envLink },
     preparing: { step: 'media', queue: ['plan'], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } },
     preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
   }),

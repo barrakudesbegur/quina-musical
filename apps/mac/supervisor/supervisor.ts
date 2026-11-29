@@ -11,7 +11,6 @@ import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
 import { playableSongs } from '../../show/engine/src/analysis.ts';
-import { distProblem } from '../../show/relay/build-stamp.ts';
 import { defaultRouteInterface, lanAddresses } from '../../show/relay/lan.ts';
 import { LINK, NIGHT_REPERTOIRE, REPO, ROOT, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
 import { forkChild, keepAwake, type Child } from './children/children.ts';
@@ -23,7 +22,7 @@ import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs } from './
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type Settings } from './settings.ts';
 import { MACWIIPAIR, NEEDS_ENV_LINK, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
-import { cloudOrigin, detectSetup, envLinkFile, importEnvLink, readEnvLink, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
+import { cloudOrigin, detectSetup, envLinkFile, envLinkVars, importEnvLink, readEnvLink, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
 import { T } from './strings.ts';
 import { audioClock, failures, kindWord, levelFromDb, stateName, view } from './view.ts';
 import { nodeHid, type HidBackend } from './wii/hid.ts';
@@ -53,9 +52,10 @@ export interface SupervisorOptions {
   home: string;
   /** The relay's port for this run (--port), instead of the setting. */
   port?: number;
-  /** The code (the repo, or the app's copy of it). */
+  /** The code (the repo, or the app's copy of it, Contents/Resources/app). */
   repo?: string;
-  /** The data root (QUINA_ROOT, else the repo): the media, the outputs, the cloud link's folder, the laptop's presets. */
+  /** The data root (QUINA_ROOT, else the repo): the media, the outputs, the cloud link's folder, the laptop's presets,
+   * the app's `.env.link`. The supervisor makes its data/ when it is missing (a new laptop). */
   root?: string;
   log?: (line: string) => void;
   /** Called when the supervisor should exit (a quit, or idle). */
@@ -144,6 +144,8 @@ export class Supervisor {
   private envHeaders: Record<string, string> = {};
   /** shutdown() began: no show is (re)started from here on. */
   private closed = false;
+  /** `.env.link`'s values for the children that talk to the cloud (setup/steps.ts envLinkVars). */
+  private envLinkVars: Record<string, string> = {};
   /** When the running link started (its status file must be newer). */
   private linkSinceMs = 0;
 
@@ -155,6 +157,7 @@ export class Supervisor {
     this.log = o.log ?? ((line) => console.log(`[supervisor] ${line}`));
     this.onExit = o.onExit ?? (() => process.exit(0));
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
+    fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
     this.world = {
       nowMs: Date.now(),
@@ -279,11 +282,8 @@ export class Supervisor {
       analysisIndex: path.join(repertoire.dataDir, 'analysis', 'index.json'),
       cacheDir: repertoire.cacheDir,
       applications: '/Applications',
-      nodeVersion: process.version,
-      execPath: process.execPath,
       bluetooth: systemBluetooth,
       playable: (index) => playableSongs(index).map((s) => s.id),
-      distProblem,
     };
   }
 
@@ -305,6 +305,7 @@ export class Supervisor {
         downloads: path.join(this.home, 'downloads'),
         macWiiPair: MACWIIPAIR,
         openApp: (app) => spawn('open', [app], { stdio: 'ignore', detached: true }).unref(),
+        env: { ...process.env, ...this.envLinkVars },
       }, (progress) => {
         if (this.world.preparing?.step !== step) return;
         this.world.preparing = { ...this.world.preparing, progress };
@@ -330,9 +331,11 @@ export class Supervisor {
     this.world.setup = await detectSetup(this.places());
     this.world.presets = readPresets(this.repo, this.root);
     this.pushScreens();
-    const env = readEnvLink(envLinkFile(this.repo));
+    const file = envLinkFile(this.repo, this.root);
+    const env = readEnvLink(file);
     this.world.cloud.origin = env.ok ? cloudOrigin(env.cloudUrl) : null;
     this.envHeaders = env.ok ? { 'CF-Access-Client-Id': env.id, 'CF-Access-Client-Secret': env.secret } : {};
+    this.envLinkVars = envLinkVars(file);
     this.changed();
     if (preflight && isSetUp(this.world.setup) && this.world.life.kind === 'stopped') void this.preflight();
   }
@@ -464,7 +467,7 @@ export class Supervisor {
         await this.recheck();
         return done;
       case 'importEnvLink': {
-        const r = importEnvLink(c.path, this.repo);
+        const r = importEnvLink(c.path, this.repo, this.root);
         if (r !== 'ok') return refuse(r === 'bad' ? T.ack.envLinkBad : T.ack.envLinkUnreadable);
         await this.recheck();
         return done;
@@ -1223,7 +1226,7 @@ export class Supervisor {
   /** The cloud link (apps/cloud/laptop/main.ts, unchanged); E2: restarted when it dies while the show runs. */
   private startLinkChild(): void {
     const child = forkChild(path.join(this.repo, 'apps/cloud/laptop/main.ts'), ['--relay', `ws://127.0.0.1:${this.port()}/ws`], {
-      cwd: path.join(this.repo, 'apps/cloud'), logFile: path.join(this.home, 'logs', 'link.log'),
+      cwd: path.join(this.repo, 'apps/cloud'), logFile: path.join(this.home, 'logs', 'link.log'), env: { ...process.env, ...this.envLinkVars },
     });
     this.link = child;
     this.linkSinceMs = Date.now();
