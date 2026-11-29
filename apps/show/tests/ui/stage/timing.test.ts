@@ -15,7 +15,7 @@ test('the Interval ring empties from its start to the guide end, and never goes 
   assert.equal(ringLeft(10, 10, 0), 0);
 });
 
-test('a rough countdown: clock time when far, rounded minutes, the last minute «1», then "soon" (F31)', () => {
+test('a rough countdown: clock time when far, rounded minutes, the last minute «1», then "now" (F31)', () => {
   const min = 60_000;
   assert.equal(roughCountdown(null, 0, OPTS), null);
   assert.deepEqual(roughCountdown(120 * min, 0, OPTS), { kind: 'at', atMs: 120 * min });
@@ -25,15 +25,15 @@ test('a rough countdown: clock time when far, rounded minutes, the last minute �
   assert.deepEqual(roughCountdown(1 * min, 0, OPTS), { kind: 'minutes', minutes: 1 });
   assert.deepEqual(roughCountdown(0.5 * min, 0, OPTS), { kind: 'minutes', minutes: 1 }, 'under a minute: «1», never «<1»');
   assert.deepEqual(roughCountdown(1000, 0, OPTS), { kind: 'minutes', minutes: 1 }, 'down to the end');
-  assert.deepEqual(roughCountdown(0, 0, OPTS), { kind: 'soon' }, 'the time is up');
-  assert.deepEqual(roughCountdown(-3 * min, 0, OPTS), { kind: 'soon' }, 'overdue: rounds start by hand');
+  assert.deepEqual(roughCountdown(0, 0, OPTS), { kind: 'now' }, 'the time is up');
+  assert.deepEqual(roughCountdown(-3 * min, 0, OPTS), { kind: 'now' }, 'overdue: rounds start by hand');
 });
 
 test('countdowns compare by what they say', () => {
   assert.equal(sameCountdown({ kind: 'minutes', minutes: 3 }, { kind: 'minutes', minutes: 3 }), true);
   assert.equal(sameCountdown({ kind: 'minutes', minutes: 3 }, { kind: 'minutes', minutes: 2 }), false);
-  assert.equal(sameCountdown({ kind: 'soon' }, { kind: 'soon' }), true);
-  assert.equal(sameCountdown(null, { kind: 'soon' }), false);
+  assert.equal(sameCountdown({ kind: 'now' }, { kind: 'now' }), true);
+  assert.equal(sameCountdown(null, { kind: 'now' }), false);
   assert.equal(sameCountdown(null, null), true);
 });
 

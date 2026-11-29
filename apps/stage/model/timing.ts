@@ -2,7 +2,7 @@
 // the time is passed in (the show's clock, `client.now()`).
 
 /** A countdown that only promises what is true: rounds start by hand, so it is a guide. */
-export type RoughCountdown = { kind: 'at'; atMs: number } | { kind: 'minutes'; minutes: number } | { kind: 'soon' };
+export type RoughCountdown = { kind: 'at'; atMs: number } | { kind: 'minutes'; minutes: number } | { kind: 'now' };
 
 export interface RoughCountdownOptions {
   /** Further away than this: say the clock time instead. */
@@ -14,13 +14,13 @@ export interface RoughCountdownOptions {
 
 /**
  * The rough countdown to `targetMs`, or null without a target. Whole minutes round up, so the last minute reads 1
- * (29 Nov, the user's F31: "dont show "<1" simply "1" min"); "soon" only once the time is up (or overdue: rounds start
- * by hand).
+ * (29 Nov, the user's F31: "dont show "<1" simply "1" min"); "now" once the time is up (or overdue: rounds start by
+ * hand), which the Break's ring shows as «Ara».
  */
 export function roughCountdown(targetMs: number | null, nowMs: number, options: RoughCountdownOptions): RoughCountdown | null {
   if (targetMs === null || !Number.isFinite(targetMs)) return null;
   const leftMin = (targetMs - nowMs) / 60_000;
-  if (leftMin <= 0) return { kind: 'soon' };
+  if (leftMin <= 0) return { kind: 'now' };
   if (leftMin > options.clockAboveMin) return { kind: 'at', atMs: targetMs };
   if (leftMin < options.fineBelowMin) return { kind: 'minutes', minutes: Math.ceil(leftMin) };
   const step = Math.max(1, options.coarseStepMin);

@@ -246,7 +246,7 @@ export class CountdownChip {
       this.root.replaceChildren(`${STAGE_TEXT.countdown.at(ctx, clock.time)} `, h('span', 'unit', clock.period));
       return;
     }
-    setText(this.root, next.kind === 'soon' ? STAGE_TEXT.countdown.soon(ctx) : next.kind === 'at' ? STAGE_TEXT.countdown.at(ctx, '—') : STAGE_TEXT.countdown.minutes(ctx, next.minutes));
+    setText(this.root, next.kind === 'now' ? STAGE_TEXT.countdown.now(ctx) : next.kind === 'at' ? STAGE_TEXT.countdown.at(ctx, '—') : STAGE_TEXT.countdown.minutes(ctx, next.minutes));
   }
 }
 

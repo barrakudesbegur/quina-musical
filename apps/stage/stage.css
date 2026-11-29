@@ -149,6 +149,7 @@
   --stage-dur-slam: 600ms;
   --stage-dur-rays: 20s;
   --stage-dur-rotate: 400ms;
+  --stage-dur-ring-now: 1.2s; /* interval-now: «ARA» breathes, 1.2 s each way (a 2.4 s breath) */
   --stage-dur-idle: 8s;
   --stage-dur-sway: 8s;
   --stage-dur-pause: 300ms;
@@ -3071,6 +3072,23 @@
 .interval__ring .ring__centre[data-anim='interval-rotate'].is-entering {
   transform: scale(1.08);
   transition: none;
+}
+
+/* `interval-now` (F31): once the Break's time is up the ring's face reads «ARA» and breathes, calm, until the round
+   starts or the end moves later (then the minutes come back, with their tick). Reduced motion: «ARA», still. */
+@media (prefers-reduced-motion: no-preference) {
+  .interval__ring[data-now] .ring__value {
+    animation: stage-ring-now var(--stage-dur-ring-now) var(--stage-ease-in-out) infinite alternate;
+  }
+}
+
+@keyframes stage-ring-now {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.08;
+  }
 }
 
 /* The card's price (D61): the gold number and «CARTRÓ» under it in white, the same ink-stroked Londrina at the same

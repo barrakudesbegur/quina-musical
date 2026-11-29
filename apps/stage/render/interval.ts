@@ -11,7 +11,7 @@ import { timelineLayout, type BreakTimeline, type TimelineBall } from '../model/
 import { ringLeft, roughCountdown, sameCountdown, type RoughCountdown } from '../model/timing.ts';
 import { priceLabel, STAGE_TEXT } from '../strings.ts';
 import type { IntervalView } from '../view.ts';
-import { h, playAnim, setHidden, setText } from './dom.ts';
+import { h, playAnim, setData, setHidden, setText } from './dom.ts';
 import { sadIcon, starIcon } from './parts.ts';
 import { LINE_ICONS } from '../../../packages/ui/icons/line.ts';
 import { RingElement } from '../../../packages/ui/components/ring-dom.ts';
@@ -19,18 +19,18 @@ import { StickerWallDom } from '../../../packages/ui/components/sticker-wall-dom
 import { wallSeed } from '../../../packages/ui/components/sticker-wall.ts';
 import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
 
-/** What the ring's face says: the rough minutes, "<1" under a minute, or the clock time when it's far off, its am/pm
- * as the unit so Londrina's capitals leave it lowercase (D114). */
+/** What the ring's face says: the rough minutes (the last one «1», F31), «Ara» once the time is up (F31), or the clock
+ * time when it's far off, its am/pm as the unit so Londrina's capitals leave it lowercase (D114). */
 function ringFace(at: RoughCountdown, clock: (ms: number) => ClockParts | null): { value: string; unit: string } {
   if (at.kind === 'minutes') return { value: String(at.minutes), unit: STAGE_TEXT.minutesUnit };
-  if (at.kind === 'soon') return { value: STAGE_TEXT.ringSoon, unit: STAGE_TEXT.minutesUnit };
+  if (at.kind === 'now') return { value: STAGE_TEXT.ringNow, unit: '' };
   const parts = clock(at.atMs);
   return parts ? { value: parts.time, unit: parts.period } : { value: '—', unit: '' };
 }
 
 /** The countdown in words: the timer's accessible name ("Tornem d'aquí a uns 2 minuts"). */
 function countdownWords(at: RoughCountdown, clock: (ms: number) => ClockParts | null): string {
-  if (at.kind === 'soon') return STAGE_TEXT.countdown.soon('back');
+  if (at.kind === 'now') return STAGE_TEXT.countdown.now('back');
   if (at.kind === 'minutes') return STAGE_TEXT.countdown.minutes('back', at.minutes);
   const parts = clock(at.atMs);
   return STAGE_TEXT.countdown.at('back', parts ? `${parts.time} ${parts.period}` : '—');
@@ -55,6 +55,8 @@ class CountdownRing {
     this.last = at;
     const face = ringFace(at, clock);
     this.ring.setValue(face.value, face.unit);
+    // `interval-now` (F31): «Ara» breathes while the Break's time is up; minutes again if its end moves later.
+    setData(this.ring.root, 'now', at.kind === 'now' ? '' : null);
     this.root.setAttribute('aria-label', countdownWords(at, clock));
   }
 

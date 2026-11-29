@@ -1,0 +1,56 @@
+// The Break's countdown ring as the projector draws it (render/interval.ts), on a fake DOM (support/fake-dom.ts): whole
+// minutes, the last one «1» (never «<1») and «Ara» breathing once the time is up (the user's F31, 29 Nov).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeElement, installFakeDom } from '../support/fake-dom.ts';
+import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
+import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
+import { stageView } from '../../../../stage/view.ts';
+
+installFakeDom();
+// The sponsor wall lays itself out in a frame: nothing is laid out here.
+Object.assign(globalThis, { requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+const { IntervalScene } = await import('../../../../stage/render/interval.ts');
+
+const NOW = 1_800_000_000_000;
+const MIN = 60_000;
+
+/** The Break fixture with its guide end at `endMs`. */
+function breakView(endMs: number) {
+  const base = FIXTURES.interval(NOW).state as FlowState;
+  const state = { ...base, interval: { ...base.interval!, sinceMs: NOW - 2 * MIN, guideEndMs: endMs } };
+  const view = stageView(state, flowOf(state), null, null);
+  if (view.body.scene !== 'interval') throw new Error(view.body.scene);
+  return view.body;
+}
+
+/** What the ring shows: its number, its unit (null when hidden), and whether «Ara» breathes. */
+function face(scene: InstanceType<typeof IntervalScene>): { value: string; unit: string | null; now: boolean; label: string | null } {
+  const root = scene.root as unknown as FakeElement;
+  const ring = root.querySelector('.interval__ring')!;
+  const value = root.querySelector('.ring__value')!;
+  const unit = root.querySelector('.ring__unit')!;
+  const timer = root.querySelector('.interval__countdown')!;
+  return {
+    value: value.firstChild?.data ?? '',
+    unit: unit.hidden ? null : unit.textContent,
+    now: 'now' in ring.dataset,
+    label: timer.getAttribute('aria-label'),
+  };
+}
+
+test('the Break\'s ring: whole minutes, the last one «1», «Ara» at the end (F31)', () => {
+  const scene = new IntervalScene({ random: () => 0.5, reducedMotion: () => false, box: () => ({ width: 1920, height: 1080 }) });
+  const end = NOW + 3 * MIN;
+  scene.render(breakView(end));
+  scene.tick(NOW);
+  assert.deepEqual(face(scene), { value: '3', unit: 'min', now: false, label: "Tornem d'aquí a uns 3 minuts" });
+  scene.tick(end - 59_000);
+  assert.deepEqual(face(scene), { value: '1', unit: 'min', now: false, label: "Tornem d'aquí a un minut" }, 'a minute left');
+  scene.tick(end - 1000);
+  assert.deepEqual(face(scene), { value: '1', unit: 'min', now: false, label: "Tornem d'aquí a un minut" }, 'the last second: still «1», never «<1»');
+  scene.tick(end);
+  assert.deepEqual(face(scene), { value: 'Ara', unit: null, now: true, label: 'Tornem ara!' }, 'the time is up: «Ara», breathing');
+  scene.tick(end + 5 * MIN);
+  assert.deepEqual(face(scene).value, 'Ara', 'overdue: still «Ara» (rounds start by hand)');
+});

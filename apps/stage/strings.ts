@@ -89,8 +89,8 @@ export const STAGE_TEXT = {
   /** The sponsors' sticker strip before the Game and the Break's wall, its accessible name. */
   sponsorsLabel: 'Patrocinadors',
   minutesUnit: 'min',
-  /** The Interval ring's number under a minute. */
-  ringSoon: '<1',
+  /** The Interval ring's face once the Break's time is up (F31; Londrina's capitals: «ARA»). */
+  ringNow: 'Ara',
   suspense: '?',
   drumPlaceholder: 'Tambor · a la pàgina del show',
   link: { offline: 'Sense connexió', noShow: 'Esperant el show' },
@@ -98,6 +98,6 @@ export const STAGE_TEXT = {
     minutes: (ctx: CountdownContext, min: number) =>
       `${ctx === 'start' ? 'Comencem' : 'Tornem'} d'aquí a ${min === 1 ? 'un minut' : `uns ${min} minuts`}`,
     at: (ctx: CountdownContext, clock: string) => `${ctx === 'start' ? 'Comencem' : 'Tornem'} a les ${clock}`,
-    soon: (ctx: CountdownContext) => (ctx === 'start' ? 'Comencem de seguida!' : 'Tornem de seguida!'),
+    now: (ctx: CountdownContext) => (ctx === 'start' ? 'Comencem de seguida!' : 'Tornem ara!'),
   },
 } as const;

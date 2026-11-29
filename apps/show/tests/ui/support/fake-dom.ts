@@ -58,6 +58,19 @@ export class FakeElement {
     return this.children[0] ?? null;
   }
 
+  get firstChild(): FakeElement | null {
+    return this.children[0] ?? null;
+  }
+
+  /** A text node's text, as `Text.data` (the same as its `textContent`). */
+  get data(): string {
+    return this.textContent;
+  }
+
+  set data(value: string) {
+    this.textContent = value;
+  }
+
   get lastElementChild(): FakeElement | null {
     return this.children.at(-1) ?? null;
   }
@@ -140,7 +153,11 @@ export function installFakeDom(): void {
   };
   Object.assign(globalThis, {
     HTMLElement: FakeElement,
-    document: { createElement: create, createElementNS: (_ns: string, tag: string) => create(tag) },
+    document: {
+      createElement: create,
+      createElementNS: (_ns: string, tag: string) => create(tag),
+      createTextNode: (text: string) => Object.assign(new FakeElement('#text'), { textContent: text }),
+    },
     window: { addEventListener() {}, removeEventListener() {} },
   });
 }
