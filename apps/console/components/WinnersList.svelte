@@ -28,7 +28,7 @@
               <MiniButton {...MINI.winnerEdit} label={editing === w.claimId ? S.winnerForm.close : S.winnerForm.edit} class="winners-list__edit" aria-expanded={editing === w.claimId} onclick={() => (editing = editing === w.claimId ? null : w.claimId)} />
             </div>
             {#if w.notes && editing !== w.claimId}<p class="winners-list__notes">{w.notes}</p>{/if}
-            {#if editing === w.claimId}<WinnerForm claimId={w.claimId} name={w.name} notes={w.notes} />{/if}
+            {#if editing === w.claimId}<WinnerForm winner={w} />{/if}
           </li>
         {/each}
       </ul>

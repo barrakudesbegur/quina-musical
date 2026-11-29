@@ -1,10 +1,10 @@
 // The console's state, one per page: the engine's view (ShowStore, through ui/client), the Game plan, the
 // printed cards, this device's label and theme, its helpers' tab and Futur reveal, the round's
 // counted songs gathered from the snapshots (Estat, Futur) and the songs to come when a tab needs them (Cerca,
-// Futur), the Cerca tab's search, the claim pad, the finalists' pad and the Dempeus tab's finale switches, and the
-// toasts. It derives what the components need from the pure logic in logic/, and `act` is the one way commands leave
+// Futur), the Cerca tab's search, the claim pad, the finalists' pad and the Dempeus tab's finale switches, the winner
+// forms' text, and the toasts. It derives what the components need from the pure logic in logic/, and `act` is the one way commands leave
 // the console.
-import { roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton } from '@quina/protocol';
+import { roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
 import { createShow, type ShowStore } from '../../packages/ui/client/show.svelte.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { followPlanPushes, loadPlanForPage, planStoreForPage } from '../../packages/ui/data/plan-store.ts';
@@ -47,6 +47,7 @@ import { cloudView, consoleAlert, isOnline, looksUnpaired } from './logic/status
 import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
 import { noCardsWarning } from './logic/no-cards.ts';
 import { testModeAfter } from './logic/tests-mode.ts';
+import { draftOf, followWinners, saveArgs, typed, unsaved, type WinnerDraft, type WinnerField } from './logic/winner-drafts.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, pushToast, releaseToasts, shownToasts, type Toast, type ToastTone } from './logic/toasts.ts';
 import { S, commandText, reasonText } from './strings.ts';
 import { readStored, writeStored } from './storage.ts';
@@ -152,6 +153,9 @@ export class ConsoleModel {
   cardsAddOutcome = $state.raw<CardsAddOutcome | null>(null);
   /** The add this console sent (its reqId), until the engine answers: `cards.lastAdd`, or a refusal. Not reactive. */
   private cardsAddSent: string | null = null;
+  /** The winner forms' text typed here, by claim (logic/winner-drafts.ts; F11): kept across snapshots and the forms'
+   *  re-renders until the engine has it. Only the forms typed in have one. */
+  winnerDrafts = $state.raw<ReadonlyMap<string, WinnerDraft>>(new Map());
   /** This console's presses of Parlem and Aguanta, from the touch screen and the Wii (the lock mirror, D234). */
   private readonly lockPresses = new LockPresses();
   /** The same, for the lock (`lockedBy`). */
@@ -294,6 +298,9 @@ export class ConsoleModel {
         }
         this.landingLog = recordLandings(this.landingLog, event);
         this.followStanding(event);
+        // The winner forms keep what's typed here; a field nobody typed in follows the engine (F11).
+        const drafts = followWinners(this.winnerDrafts, event.winners);
+        if (drafts !== this.winnerDrafts) this.winnerDrafts = drafts;
         // a-glide: Pausa turns on or off, so A's badge moves: note where it is before the screen changes (D128).
         const paused = event.pause != null;
         if (paused !== this.pausedSeen) captureA();
@@ -534,6 +541,22 @@ export class ConsoleModel {
     this.cardsAddSent = reqId;
     this.cardsAddOutcome = null;
     return true;
+  }
+
+  /** A Winner's form as this console shows it: what's typed here, else the engine's values. */
+  winnerDraft(winner: WinnerInfo): WinnerDraft {
+    return this.winnerDrafts.get(winner.claimId) ?? draftOf(winner);
+  }
+
+  /** A winner form's field typed in. */
+  typeWinner(winner: WinnerInfo, field: WinnerField, text: string): void {
+    this.winnerDrafts = new Map(this.winnerDrafts).set(winner.claimId, typed(this.winnerDraft(winner), field, text));
+  }
+
+  /** «Desa»: the form's name and notes go to the engine (PRIVATE). */
+  saveWinner(claimId: string): string | null {
+    const draft = this.winnerDrafts.get(claimId);
+    return draft && unsaved(draft) ? this.act('winnerInfo', saveArgs(claimId, draft)) : null;
   }
 
   /** Plan B: resume a round by hand on this laptop (a replacement one, or after a restart). */
