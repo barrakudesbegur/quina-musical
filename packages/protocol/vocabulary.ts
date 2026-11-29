@@ -258,10 +258,11 @@ export function autoSoundsOf(settings: SoundSettings): AutoSounds {
 
 /**
  * The sound test's kinds (D229): one per volume slider that has a sound of its own, played in turn at that slider's
- * level so the tech sets the PA on the day. `master` scales them all and `doors` has no sound yet, so neither is a kind.
+ * level so the tech sets the PA on the day. `master` scales them all and `doors` has no test of its own (the doors play
+ * the break playlist, D366), so neither is a kind; `holdMusic` has no sound since the chiptune went (D366).
  */
 export const SOUND_TEST_KINDS = [
-  'songs', 'songsParlem', 'djFx', 'padFx', 'ticks', 'check', 'holdMusic', 'win', 'fail', 'finalLap', 'intros', 'breaks',
+  'songs', 'songsParlem', 'djFx', 'padFx', 'ticks', 'check', 'win', 'fail', 'finalLap', 'intros', 'breaks',
   'pausa', 'throws', 'end', 'voices',
 ] as const satisfies readonly VolumeKey[];
 export type SoundTestKind = (typeof SOUND_TEST_KINDS)[number];

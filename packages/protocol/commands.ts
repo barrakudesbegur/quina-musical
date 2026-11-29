@@ -63,8 +63,6 @@ export const COMMANDS = Object.freeze({
    * under review (D118) it switches Parlem on or off in place: the round stays in the Check's Hold, nothing lands.
    */
   hold: { on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true } },
-  /** Switch to Hold music now (enters Hold if needed). */
-  holdMusic: {},
   /**
    * Suspense: start the next song's transition and hold it open (`on: true`, or no `on` when none is open):
    * the playing song repeats its phrase while the build intensifies over it, and the drum hovers over a few
@@ -90,6 +88,8 @@ export const COMMANDS = Object.freeze({
     /** The phones' «LÍNIA!»/«QUINA!» over a card that completes one (GameSettings.announceWins, default true). The engine
      * only keeps and journals it. */
     announceWins: { type: 'boolean', optional: true },
+    /** The safety net on or off (GameSettings.safetyNet, D366, default true): music back after an unasked silence. */
+    safetyNet: { type: 'boolean', optional: true },
   },
   /** The sound test (D229): plays `kind` on a loop at its slider's level (`setVolume` moves it live); null ends it.
    * Only before the first round's intro (scene `before`), with nothing playing; any scene change ends it. Not journaled. */

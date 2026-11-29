@@ -44,7 +44,7 @@ test('every journal entry keeps the replayed record equal to the show (random co
       () => makeCommand('next'),
       () => makeCommand('back'),
       () => makeCommand('hold', { on: rnd() < 0.5 }),
-      () => makeCommand('holdMusic'),
+      () => makeCommand('pause'),
       () => makeCommand('setPace', { delta: rnd() < 0.5 ? -2 : 2 }),
       () => makeCommand('setPace', { locked: rnd() < 0.5 }),
       () => makeCommand('setGame', { remoteShake: rnd() < 0.5 }),
@@ -294,10 +294,13 @@ test('a resumed Game comes back in a Check: undecided Claims queued, the Check s
   });
   assert.equal(r.show.scene, 'check');
   assert.deepEqual(r.show.claims.map((c) => c.status), ['valid', 'queued']);
-  const out = r.send('unlock');
+  const unlocked = r.send('unlock');
+  // A page restarted mid-Check comes back in Pausa (D366); the Check comes back on screen when Pausa ends.
+  assert.ok(r.show.pause && unlocked.some((e) => e.type === 'pausaMusic' && e.on), 'Pausa, not Hold music');
+  assert.ok(!r.show.holdMusic);
+  const out = r.send('pause', { on: false });
   assert.ok(out.some((e) => e.type === 'emit' && e.message.type === 'check.started'), 'its Check on screen again, nothing revealed');
   assert.equal(r.show.claims[1].status, 'checking');
-  assert.ok(r.show.holdMusic, 'Hold music under it');
   r.pressCue('cl-2');
   r.advance(FLOW.check.nextCardSec + 0.1);
   assert.equal(r.show.scene, 'play');
@@ -315,7 +318,8 @@ test('1.6: a page reloaded mid-Check comes back at its reveals: the marks, no so
   assert.deepEqual(journalOf(h.log).flatMap((e) => (e.kind === 'claim.revealed' && e.claimId === 'cl-2' ? [e.revealed] : [])), [1, 2, 3, 2]);
   assert.equal(record.claims[1].revealed, 2);
   const before = h.show.check?.info.revealed.map((m) => [m.songId, m.landed]);
-  const out = r.send('unlock');
+  r.send('unlock'); // in Pausa (D366), until the presenters end it
+  const out = r.send('pause', { on: false });
   const started = out.flatMap((e) => (e.type === 'emit' && e.message.type === 'check.started' ? [e.message.check] : []));
   assert.deepEqual(started.map((c) => c.revealed.map((m) => [m.songId, m.landed])), [before], 'its marks again, as they were');
   assert.ok(!out.some((e) => e.type === 'checkReveal'), 'no song replayed');
@@ -361,6 +365,7 @@ test('a valid Line checked across a reload still celebrates, though the Claim an
   assert.deepEqual(r.show.record(), record, 'nothing changes by resuming');
   assert.deepEqual(r.show.batch?.claimIds, ['cl-1'], 'the Check under way is still the Claim that began it');
   r.send('unlock');
+  r.send('pause', { on: false }); // a restarted page comes back in Pausa (D366)
   r.pressCue('cl-1');
   assert.equal(r.show.scene, 'celebration', 'the Line is celebrated, not a failed Check');
   assert.deepEqual(r.show.celebration?.cardIds, [card.id]);
@@ -378,7 +383,7 @@ test('a late Claim during a Celebration, checked across a reload, fails: the Cel
     for (const step of [0, 1]) h.send('checkNext', { claimId: 'cl-2', step });
   });
   assert.equal(record.scene, 'check');
-  const out = [...r.send('unlock')];
+  const out = [...r.send('unlock'), ...r.send('pause', { on: false })]; // in Pausa first (D366)
   assert.equal(r.show.check?.info.claimId, 'cl-2', 'its Check on screen again');
   out.push(...r.pressCue('cl-2'), ...r.advance(FLOW.check.nextCardSec + 0.1));
   assert.equal(r.show.claims[1].status, 'invalid');

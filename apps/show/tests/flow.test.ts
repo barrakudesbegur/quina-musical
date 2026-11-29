@@ -66,7 +66,7 @@ const lastClaimId = (h: Harness) => {
 test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
   // The rehearsal test tools too (TEST_COMMANDS, gated by the relay's --test and the page's relay.mode).
   const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'revealPrizes', 'twoLevelHold', 'testReset', 'testJump'];
-  const PLAY: CommandName[] = ['next', 'back', 'hold', 'holdMusic', 'suspense', 'confirmLine'];
+  const PLAY: CommandName[] = ['next', 'back', 'hold', 'suspense', 'confirmLine'];
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
     // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
@@ -79,10 +79,10 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     // The corn-seed storm in the night's last round too (D155).
     ['play, the last round', { scene: 'play', lastRound: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'storm']],
     // Parlem on a review's screen (D118); during the reveals the −/+ hold means review.
-    ['check, under review', { scene: 'check', reviewing: true }, ['back', 'holdMusic', 'claim', ...CHECK, 'celebrationMusic', 'hold']],
-    ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'holdMusic', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
+    ['check, under review', { scene: 'check', reviewing: true }, ['back', 'claim', ...CHECK, 'celebrationMusic', 'hold']],
+    ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
     ['interval after the last round', { scene: 'interval', lastRound: true }, ['roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
-    ['check', { scene: 'check' }, ['back', 'holdMusic', 'claim', ...CHECK, 'celebrationMusic']],
+    ['check', { scene: 'check' }, ['back', 'claim', ...CHECK, 'celebrationMusic']],
     // Parlem in every Celebration (D117).
     ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic']],
     ['celebration (Bingo)', { scene: 'celebration', celebrating: 'bingo' }, ['hold', 'confirmLine', 'roundIntro', 'claim', 'celebrationMusic', 'interval']],
@@ -117,7 +117,7 @@ test('a command in the wrong scene is rejected as wrongScene; a fresh Game is `b
   assert.deepEqual(rejected(h.send('checkNext', { claimId: 'cl-1', step: 0 })), ['wrongScene']);
   // Nothing plays a song at the doors (D299, D304): Next, Enrere, Parlem or Aguanta (its release lands a song), Suspens,
   // the Shuffle without an intro.
-  for (const cmd of ['next', 'back', 'hold', 'holdMusic', 'suspense', 'confirmLine', 'newRound'] as const) {
+  for (const cmd of ['next', 'back', 'hold', 'suspense', 'confirmLine', 'newRound'] as const) {
     assert.deepEqual(rejected(h.send(cmd)), ['wrongScene'], cmd);
   }
   assert.equal(h.show.status, 'idle');
@@ -371,12 +371,15 @@ test("D345: Back of the round's first landing puts back the intro the first Spin
 test('D345: Back over the fail music plays the previous song out of it; a previous song not decoded comes back once it is', () => {
   const h = flow();
   landSongs(h, 3);
-  h.send('holdMusic');
+  h.send('claim', { cardId: loser.id });
+  h.pressCue(h.show.claims[0].claimId);
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  assert.ok(h.show.holdMusic && h.show.hold?.reason === 'checkFailed', 'the fail songs');
   const back = h.send('back');
   const replay = find(back, 'replaySong');
   assert.ok(replay && replay.fromMusic, 'out of the Hold music');
   assert.equal(h.show.holdMusic, false);
-  // Not decoded: Hold music (not the fail music) until it is.
+  // Not decoded: nothing else starts meanwhile (no Hold music, no Pausa); it comes back once decoded.
   let ready = true;
   const h2 = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, decoded: (id) => ready || id !== QUEUE[1] });
   h2.send('unlock');
@@ -384,7 +387,7 @@ test('D345: Back over the fail music plays the previous song out of it; a previo
   ready = false; // as after a restarted page: the song before isn't decoded
   const wait = h2.send('back');
   assert.equal(find(wait, 'replaySong'), undefined);
-  assert.equal(find(wait, 'holdMusic')?.mood, 'hold');
+  assert.ok(!find(wait, 'holdMusic') && !find(wait, 'pausaMusic'));
   ready = true;
   const later = h2.show.decoded(QUEUE[1]);
   assert.equal(find(later, 'replaySong')?.songId, QUEUE[1]);
@@ -689,7 +692,7 @@ test('Back during a Check undoes the landing; undecided Claims survive and wait 
   assert.deepEqual(rejected(h.send('hold', { on: false })), ['wrongScene'], 'the Check decides first');
 });
 
-test('the Celebration music changes without blocking anything; Hold music in the Celebration is a choice; Parlem only ducks it (D117)', () => {
+test('the Celebration music changes without blocking anything; «Música de fons» is refused since D366; Parlem only ducks it (D117)', () => {
   const h = flow();
   landSongs(h, 4);
   h.send('claim', { cardId: card.id });
@@ -705,10 +708,10 @@ test('the Celebration music changes without blocking anything; Hold music in the
   const up = h.send('hold', { on: false });
   assert.equal(find(up, 'bedDuck')?.db, 0);
   assert.equal(h.show.scene, 'celebration', 'only the duck went');
-  h.send('celebrationMusic', { choice: 'holdMusic' });
-  assert.equal(h.show.holdMusic, true);
-  assert.equal(h.show.bed, null);
-  assert.deepEqual(rejected(h.send('holdMusic')), ['wrongScene']);
+  assert.deepEqual(rejected(h.send('celebrationMusic', { choice: 'holdMusic' })), ['invalid'], 'no chiptune (D366)');
+  assert.equal(h.show.holdMusic, false);
+  assert.equal(h.show.bed, 'victory');
+  assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'holdMusic', reqId: 'm' })), ['invalid'], 'no «Música d\'espera» command any more');
   assert.deepEqual(rejected(h.send('interval')), ['wrongScene'], 'only after a Bingo');
   // Parlem off with no Parlem on (a console that read the Celebration's Hold as Parlem): nothing ends, nothing lands
   // (whats-left 2.3). Aguanta has nothing to hold there. Only Next goes back to the round.
@@ -973,7 +976,7 @@ test('fuzz: random show-flow commands never break the invariants, and the journa
       // Songs land far more often than anything else happens, so rounds get far enough for real wins.
       () => h.send('next'), () => h.send('next'), () => h.send('next'), () => h.send('next'), () => h.send('next'), () => h.send('next'),
       () => h.send('next'), () => h.send('next'), () => h.send('next'), () => h.send('next'), () => h.send('back'), () => h.send('hold'),
-      () => h.send('hold', { on: false }), () => h.send('holdMusic'), () => h.send('suspense'), () => h.send('suspense', { on: false, cancel: pick([true, false]) }),
+      () => h.send('hold', { on: false }), () => h.send('pause'), () => h.send('suspense'), () => h.send('suspense', { on: false, cancel: pick([true, false]) }),
       () => h.send('claim', { cardId: pick([card.id, loser.id, 9999, 410]) }), () => h.send('claim', { cardId: card.id, kind: pick(['line', 'bingo'] as const) }),
       // A presenter pressing the Check on screen: a reveal, or its cue (and the shared Celebration's press).
       ...Array.from({ length: 4 }, () => () => {
@@ -1004,7 +1007,8 @@ test('fuzz: random show-flow commands never break the invariants, and the journa
       const s = h.show;
       const where = `seed ${seed} step ${step}: ${s.scene} ${s.status}`;
       assert.ok(['idle', 'playing', 'transition', 'hold'].includes(s.status), where);
-      if (s.status === 'hold' && !s.pause) assert.ok(s.current || s.holdMusic || s.bed, `${where}: hold in silence`);
+      // Hold music is only ever the fail songs, after a failed Check (D366).
+      assert.ok(!h.log.some((e) => e.type === 'holdMusic' && e.mood !== 'error'), `${where}: no other Hold music`);
       if (s.status === 'playing') assert.ok(s.current && (s.scene === 'play' || s.scene === 'before'), `${where}: a song plays outside the round`);
       if (s.status === 'transition') assert.ok((s.transition || s.suspense) && ['play', 'check'].includes(s.scene), where);
       if (s.scene === 'check') assert.ok(s.claims.some((c) => c.status === 'queued' || c.status === 'checking' || c.status === 'reviewing') || s.celebrationNext || s.check?.info.cue != null || s.status === 'transition' || s.pause, `${where}: a Check with nothing to decide`);
@@ -1071,7 +1075,7 @@ test('the Celebration music can be picked during the Check; the pick is in the s
   const g = flow(5);
   landSongs(g, 2);
   g.send('claim', { cardId: card.id });
-  g.send('celebrationMusic', { choice: 'holdMusic' });
+  g.send('celebrationMusic', { choice: 'victory' });
   g.pressCue('cl-1');
   g.advance(FLOW.check.nextCardSec + 0.1);
   assert.equal(g.show.snapshot().celebrationChoice, null);
@@ -1127,4 +1131,23 @@ test("the night's rounds are the plan's (whats-left 1.2): after the last round's
   e.pressCue();
   e.advance(FLOW.celebration.toIntervalSec + 0.1);
   assert.deepEqual([e.show.scene, e.show.interval?.nextRound], ['interval', 2]);
+});
+
+test("D366: Back of a first landing that built out of Pausa brings Pausa back (a real Pausa); of one out of a Celebration's music, that music", () => {
+  const h = flow(3, { doors: true });
+  h.send('roundIntro');
+  h.send('newRound');
+  h.advance(FLOW.shuffleSec + 0.1);
+  h.send('pause', { on: true });
+  h.send('next'); // A in Pausa: the Spin builds out of the pause set
+  h.until(() => h.show.position === 0 && h.show.status === 'playing');
+  const back = h.send('back');
+  assert.ok(h.show.pause, 'Pausa again');
+  assert.ok(find(back, 'pausaMusic')?.on && find(back, 'pauseOverlay')?.on, 'its set and «Tornem de seguida»');
+  // A Celebration's music before (as the engine keeps it with the landing): it comes back.
+  const g = flow();
+  landSongs(g, 1);
+  g.show.restoreMusic({ bed: 'victory', bedSet: 'breaks', holdMusic: false, winningSongId: null, hookId: null }, g.clock.t);
+  assert.equal(g.show.bed, 'victory');
+  assert.ok(g.show.flush().some((e) => e.type === 'celebrationMusic' && e.choice === 'victory'));
 });

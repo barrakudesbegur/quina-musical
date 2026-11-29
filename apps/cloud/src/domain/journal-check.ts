@@ -80,6 +80,8 @@ const settings: FieldCheck = (value) => {
     volumes: optional(volumes),
     remoteShake: optional(boolean),
     announceWins: optional(boolean),
+    // D366: absent from older journals (default on).
+    safetyNet: optional(boolean),
   });
 };
 

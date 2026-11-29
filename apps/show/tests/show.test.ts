@@ -145,7 +145,7 @@ test("auto-advance lands on the phrases near each song's own slot: a first play 
   near(gaps.slice(7), first, 'round 2, the new songs');
 });
 
-test('Hold ducks the song, a long Parlem keeps it (U205), the Hold music button hands over, and releasing moves on', () => {
+test('Hold ducks the song, a long Parlem keeps it (U205), and releasing moves on', () => {
   const h = setup();
   startAndLand(h);
   const out = h.send('hold');
@@ -155,27 +155,17 @@ test('Hold ducks the song, a long Parlem keeps it (U205), the Hold music button 
   const long = h.advance(60);
   assert.equal(find(long, 'songToHoldMusic'), undefined, 'Parlem never hands over by itself');
   assert.ok(h.show.current, 'the song plays on, ducked');
-  const later = h.send('holdMusic');
-  assert.equal(get(later, 'songToHoldMusic').mood, 'hold');
-  assert.equal(h.show.current, null);
-  assert.equal(h.show.holdMusic, true);
   const position = h.show.position;
-  // Parlem off over Hold music only ends Parlem (D347): the music plays on, idle, until Next.
   const off = h.send('hold', { on: false });
-  assert.ok(!find(off, 'startTransition'));
-  assert.equal(h.show.status, 'idle');
-  assert.equal(h.show.holdMusic, true);
-  assert.equal(find(h.advance(20), 'startTransition'), undefined, 'nothing lands by itself');
-  // Parlem on again: the Hold comes back over the same music.
-  const on = h.send('hold', { on: true });
-  assert.ok(!find(on, 'holdMusic') && !find(on, 'songToHoldMusic'));
-  assert.equal(h.show.status, 'hold');
-  // «Reprèn» (the console sends Next with no song): the next song builds out of the Hold music.
-  const start = find(h.send('next'), 'startTransition');
-  assert.ok(start && start.fromHoldMusic, 'Next on Hold music starts the next song from it');
-  assert.equal(start.plan.a, null);
-  h.until(() => h.show.status === 'playing');
-  assert.equal(h.show.position, position + 1);
+  assert.equal(get(off, 'duck').db, 0);
+  assert.equal(h.show.status, 'playing');
+  assert.equal(h.show.position, position);
+  // Parlem with nothing playing (D366, the user): Parlem only, the silence stays, as after Panic.
+  const p = setup();
+  p.send('unlock');
+  const quiet = p.send('hold', { on: true });
+  assert.equal(p.show.status, 'hold');
+  assert.ok(!find(quiet, 'holdMusic') && !find(quiet, 'pausaMusic') && !find(quiet, 'introMusic'));
 });
 
 test('releasing a short Hold un-ducks the song and auto-advance resumes after a breather', () => {
@@ -230,10 +220,9 @@ test('Back undoes the last landing: the song becomes next again, the drum turns 
   assert.equal(h.show.position, -1);
   assert.equal(h.show.current, null);
   assert.deepEqual(rejected(h.send('back')), ['nothingToUndo']);
-  // Next lands the first song again, out of Hold music.
+  // Next lands the first song again (out of what played before it: here nothing).
   const start = get(h.send('next'), 'startTransition');
   assert.equal(start.drum.targetId, first);
-  assert.ok(start.fromHoldMusic);
 });
 
 test('Back during a Spin cancels it; the outgoing song stays if its exit had not started', () => {
@@ -410,8 +399,17 @@ test('a song still decoding waits; a decode failure is rejected and covered by H
   f.send('next');
   const failed = f.show.decodeFailed(f.show.queue[0], 'boom');
   assert.deepEqual(rejected(failed), ['decodeFailed']);
-  assert.ok(find(failed, 'holdMusic'));
-  assert.equal(f.show.status, 'hold');
+  // The safety net (D366): nothing landed yet, so the round's intro; the consoles' alert names the song.
+  assert.ok(find(failed, 'introMusic') && !find(failed, 'holdMusic'));
+  assert.equal(f.show.snapshot().musicAlert?.kind, 'loadFailed');
+  assert.equal(f.show.snapshot().musicAlert?.song?.songId, f.show.queue[0]);
+  // Off: no music back, the alert still shows.
+  const g = setup({ decoded: () => false, settings: { safetyNet: false } });
+  g.send('unlock');
+  g.send('next');
+  const quiet = g.show.decodeFailed(g.show.queue[0], 'boom');
+  assert.ok(!find(quiet, 'introMusic') && !find(quiet, 'replaySong') && !find(quiet, 'holdMusic'));
+  assert.equal(g.show.snapshot().musicAlert?.kind, 'loadFailed');
 });
 
 test('Pace changes the Spin; locking it stops Drift nudges', () => {
@@ -448,7 +446,7 @@ test('Panic stops everything; the same seed gives the same show', () => {
 test('fuzz: random commands at random times never break the invariants (the music never stops by accident)', () => {
   const cmds: (() => Command)[] = [
     () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('back'), () => makeCommand('hold'),
-    () => makeCommand('hold', { on: false }), () => makeCommand('holdMusic'), () => makeCommand('setPace', { delta: 3 }),
+    () => makeCommand('hold', { on: false }), () => makeCommand('pause'), () => makeCommand('setPace', { delta: 3 }),
     () => makeCommand('setPace', { delta: -3 }), () => makeCommand('setGame', { autoAdvance: false }), () => makeCommand('setGame', { autoAdvance: true }),
     () => makeCommand('setGame', { phaseOverride: 'final' }), () => makeCommand('setGame', { phaseOverride: null }),
   ];
@@ -465,7 +463,8 @@ test('fuzz: random commands at random times never break the invariants (the musi
       assert.ok(['idle', 'playing', 'transition', 'hold'].includes(s.status), where);
       assert.ok(s.position >= -1 && s.position < s.queue.length, where);
       if (s.status === 'playing') assert.ok(s.current, `${where}: playing without a song`);
-      if (s.status === 'hold') assert.ok(s.current || s.holdMusic, `${where}: hold in silence`);
+      // Hold music is only ever the fail songs (D366); a Hold with nothing playing keeps the silence (Parlem on nothing).
+      assert.ok(!h.log.some((e) => e.type === 'holdMusic' && e.mood !== 'error'), `${where}: no other Hold music`);
       if (s.status === 'transition') assert.ok(s.transition, where);
       else assert.equal(s.transition, null, where);
       const live = s.landings.filter((l) => !l.undone).map((l) => l.position);
@@ -824,7 +823,7 @@ test("Parlem over a song with a long dead tail: it loops before its audio dies a
 test('the drum only ever shows songs still to play (and the last landing under the pointer), in the drum order: Next, Back, Hold, Aguanta and Suspense', () => {
   const cmds: (() => Command)[] = [
     () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('back'), () => makeCommand('hold'),
-    () => makeCommand('hold', { on: true, duck: false }), () => makeCommand('hold', { on: false }), () => makeCommand('holdMusic'),
+    () => makeCommand('hold', { on: true, duck: false }), () => makeCommand('hold', { on: false }), () => makeCommand('pause'),
     () => makeCommand('suspense'), () => makeCommand('suspense', { on: false }),
   ];
   for (let seed = 1; seed <= 8; seed++) {
@@ -863,4 +862,53 @@ test('the drum only ever shows songs still to play (and the last landing under t
       for (const id of drum) assert.ok(allowed.has(id), `${where}: song ${id} on the drum has already played`);
     }
   }
+});
+
+test('the safety net (D366): an unasked silence in a round brings the last landed song back from its hook, with an alert; off, only the alert', () => {
+  for (const safetyNet of [true, false]) {
+    const h = setup({ seed: 6, settings: { autoAdvance: false, safetyNet } });
+    startAndLand(h);
+    const last = h.show.queue[h.show.position];
+    h.send('hold'); // Parlem over it, then its audio dies (the runtime's watchdog hears nothing)
+    const out = h.show.silenceHeard();
+    const replay = find(out, 'replaySong');
+    assert.equal(replay?.songId, safetyNet ? last : undefined, `net ${safetyNet}`);
+    assert.ok(!find(out, 'holdMusic') && !find(out, 'pausaMusic') && !find(out, 'introMusic'), 'never Pausa or other music');
+    assert.equal(h.show.snapshot().musicAlert?.kind, 'silence');
+    if (safetyNet) {
+      assert.equal(h.show.current?.songId, last);
+      assert.equal(h.show.hold?.ducked, true, 'still under Parlem');
+    }
+  }
+  // Panic's silence is asked for: nothing comes back, no alert; Parlem on it keeps it (D366, the user).
+  const p = setup({ seed: 6 });
+  startAndLand(p);
+  p.send('panic');
+  assert.ok(!find(p.show.silenceHeard(), 'replaySong'));
+  p.send('hold', { on: true });
+  assert.ok(!find(p.show.silenceHeard(), 'replaySong'), 'Parlem on Panic\'s silence: still silence');
+  assert.equal(p.show.snapshot().musicAlert ?? null, null);
+  // The setting is journaled, as the others.
+  const s = setup({ seed: 6 });
+  s.send('unlock');
+  const changed = s.send('setGame', { safetyNet: false });
+  assert.ok(changed.some((e) => e.type === 'journal' && e.entry.kind === 'settings.changed' && e.entry.settings.safetyNet === false));
+});
+
+test('the safety net in the Descans restarts its set (D228 pick kept), and at the doors their break playlist (D366)', () => {
+  const h = setup({ seed: 4, settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.show.startInterval();
+  h.advance(0.05);
+  h.send('intervalSet', { set: 'pausa' });
+  const again = h.show.silenceHeard();
+  assert.equal(find(again, 'intervalMusic')?.set, 'pausa', 'the set the presenters picked');
+  assert.equal(h.show.snapshot().musicAlert?.kind, 'silence');
+  const off = setup({ seed: 4, shuffled: false, settings: { safetyNet: false } });
+  off.send('unlock');
+  assert.equal(find(off.show.silenceHeard(), 'intervalMusic'), undefined, 'off: nothing');
+  const doors = setup({ seed: 4, shuffled: false });
+  doors.send('unlock');
+  const restart = find(doors.show.silenceHeard(), 'intervalMusic');
+  assert.deepEqual([restart?.set, restart?.doors], ['breaks', true]);
 });

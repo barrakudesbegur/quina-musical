@@ -134,7 +134,9 @@
         <span class="alert-banner__fix">{S.alerts.noCardsFix}<Icon name="chevron" /></span>
       </button>
     {:else if model.alert}
-      <p class="alert-banner" role="alert" data-state={model.alert}>{S.alerts[model.alert]}</p>
+      <!-- D366: a song that didn't load is named (PRIVATE: the consoles only). -->
+      {@const failed = model.alert === 'loadFailed' ? snap?.musicAlert?.song?.title : null}
+      <p class="alert-banner" role="alert" data-state={model.alert}>{S.alerts[model.alert]}{failed ? `: «${failed}»` : ''}</p>
     {/if}
   </div>
 

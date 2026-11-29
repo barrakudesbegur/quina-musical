@@ -238,9 +238,9 @@ dataTest('Hold music, Pausa and a cancelled Spin: null when no song is heard; Pa
   assert.ok(onDownbeat, "anchored on one of the song's downbeats where the resumed clock plays it");
   assert.deepEqual(resumed, heardNow(h));
   assert.ok(phaseOffMs(playing, resumed.downbeatAtMs) > BEAT.driftMs, 'moved by the paused time (7.77 s is no whole bar here)');
-  // Hold music takes over: null.
-  assert.equal(lastState(h.send('holdMusic')).beat, null);
-  // From Hold music, a Spin has no outgoing song: B's beat at once. Cancelled after that: back to Hold music, null.
+  // Pausa: null.
+  assert.equal(lastState(h.send('pause', { on: true })).beat, null);
+  // From Pausa, a Spin has no outgoing song: B's beat at once. Cancelled after that: back to Pausa (D366), null.
   const spin = h.send('next');
   assert.ok(lastState(spin).beat);
   h.advance(0.5);

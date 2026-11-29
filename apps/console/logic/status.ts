@@ -75,7 +75,7 @@ export function driftChip(schedule: Pick<ScheduleInfo, 'roundDriftSec'>, scene: 
 }
 
 /** The one alert the console shows above everything, most serious first. */
-export type ConsoleAlert = 'disconnected' | 'unpaired' | 'showOffline' | 'waiting' | 'audioStalled' | 'locked' | 'noCards';
+export type ConsoleAlert = 'disconnected' | 'unpaired' | 'showOffline' | 'waiting' | 'audioStalled' | 'musicStopped' | 'loadFailed' | 'locked' | 'noCards';
 
 export interface AlertInput {
   connected: boolean;
@@ -86,16 +86,20 @@ export interface AlertInput {
   unpaired?: boolean;
   /** The show page's audio clock stopped (D284, `ShowState.audioStalled`): nothing advances until it's fixed. */
   audioStalled?: boolean;
+  /** The safety net's alert (D366, `ShowState.musicAlert`): the music stopped by itself, or the next song didn't load. */
+  musicAlert?: 'silence' | 'loadFailed' | null;
   /** No valid cards in play for the round in play or about to be shuffled (D335, logic/no-cards.ts noCardsWarning). */
   noCards?: boolean;
 }
 
-export function consoleAlert({ connected, showOnline, hasState, status, unpaired = false, audioStalled = false, noCards = false }: AlertInput): ConsoleAlert | null {
+export function consoleAlert({ connected, showOnline, hasState, status, unpaired = false, audioStalled = false, musicAlert = null, noCards = false }: AlertInput): ConsoleAlert | null {
   if (!connected) return 'disconnected';
   if (unpaired) return 'unpaired';
   if (!showOnline) return 'showOffline';
   if (!hasState) return 'waiting';
   if (audioStalled) return 'audioStalled';
+  if (musicAlert === 'silence') return 'musicStopped';
+  if (musicAlert === 'loadFailed') return 'loadFailed';
   if (status === 'locked') return 'locked';
   if (noCards) return 'noCards';
   return null;

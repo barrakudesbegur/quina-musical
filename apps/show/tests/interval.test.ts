@@ -300,9 +300,10 @@ const skipRejected = (h: Harness) => rejected(h.send('intervalSkip'));
 
 test('the show: each moment\'s music (D129), the intro track, the breaks\' and the end\'s sets, their track in the state, the skip only while a set plays', () => {
   const h = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
-  h.send('unlock');
-  assert.equal(h.show.snapshot().intervalMusic, null);
-  assert.deepEqual(skipRejected(h), ['wrongScene'], 'no set before the Game');
+  const doors = h.send('unlock');
+  // The doors play the break playlist, on the doors' slider (D366).
+  assert.deepEqual([find(doors, 'intervalMusic')?.set, find(doors, 'intervalMusic')?.doors], ['breaks', true]);
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'breaks', track: null });
 
   // A round's intro plays its intro track, low as if in Parlem, not a set.
   const intro = h.send('roundIntro');
@@ -425,11 +426,10 @@ test('U205: Parlem never hands over to Hold music by itself, it loops; Back stil
   assert.ok(!('holdMusicAtMs' in (h.show.snapshot().hold ?? {})), 'no takeover countdown');
   // The setting is gone: setGame refuses it.
   assert.ok(!checkCommand({ v: 1, type: 'cmd', cmd: 'setGame', holdMusicOn: false }).ok);
-  // Back of the round's first landing: what played before it comes back, never the fail music (D345).
+  // Back of the round's first landing: what played before it comes back (here nothing), never the fail music (D345, D366).
   h.send('hold', { on: false });
   const back = h.send('back');
-  assert.notEqual(find(back, 'holdMusic')?.mood, 'error');
-  assert.ok(h.show.holdMusic || h.show.bed != null, 'music, never silence');
+  assert.equal(find(back, 'holdMusic'), undefined);
   // A journal from before U205, with the old switch and delay: read and ignored.
   const fresh = setup({ seed: 6 });
   const record = replayJournal(journalOf(fresh.log));

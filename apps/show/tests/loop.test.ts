@@ -58,9 +58,12 @@ test('a song left playing always loops: ahead, its last phrase or bars before th
   assert.deepEqual(stayLoop(noHook, 193, 8), { fromSec: 104, toSec: 112, fromIndex: 52, bars: 4, outSec: 114 });
   // Past the last downbeat (118 s, context 198.5 = 118.5 s): back at once.
   assert.deepEqual(stayLoop(song, 198.5, 8), { fromSec: 84, toSec: 100, fromIndex: 42, bars: 8, outSec: 118.5 });
-  // No beat grid: nothing to loop.
+  // No beat grid (fewer than 5 downbeats): back to its hook's pickup, with a crossfade (D366); without a pickup, nothing.
   const gridless = { ...song, analysis: { downbeats: [0, 2, 4, 6], source: { durationSec: 120 } } as unknown as Analysis };
   assert.equal(stayLoop(gridless, 150, 8), null);
+  assert.deepEqual(stayLoop({ ...gridless, pickupSec: 30, pickupXfadeSec: 0.15 }, 150, 8), { fromSec: 30, toSec: 112, fromIndex: -1, bars: 0, xfadeSec: 0.15 });
+  assert.deepEqual(stayLoop({ ...gridless, pickupSec: 30, pickupXfadeSec: 0.15 }, 195, 8), { fromSec: 30, toSec: 112, fromIndex: -1, bars: 0, xfadeSec: 0.15, outSec: 115 }, 'past it: back at once');
+  assert.equal(stayLoop({ ...gridless, pickupSec: 30, audibleEndSec: 100 }, 150, 8)?.toSec, 100, 'before its audio dies');
 });
 
 test("a Stay's tail is the longer of the outro and what follows the song's audible end; once the audio is dead it jumps back at once", () => {

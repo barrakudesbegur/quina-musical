@@ -6,7 +6,6 @@
   import { resumeCommand } from '../logic/hold-modes.ts';
   import { S, holdReasonText } from '../strings.ts';
   import Icon from './Icon.svelte';
-  import Switch from '../../../packages/ui/components/Switch.svelte';
 
   const model = getConsole();
   const snap = $derived(model.show.state);
@@ -25,13 +24,6 @@
     <p class="hold-panel__reason">{holdReasonText(hold.reason)}</p>
     <p class="hold-panel__since">{S.hold.since(formatCountdown(elapsedSec(hold.sinceMs, model.show.now)))}</p>
     <div class="hold-panel__actions">
-      <Switch
-        label={S.hold.holdMusic}
-        checked={snap.holdMusic}
-        note={snap.holdMusic ? S.hold.holdMusicOn : null}
-        disabled={snap.holdMusic || !model.can('holdMusic')}
-        onchange={() => model.act('holdMusic')}
-      />
       <button type="button" class="action" data-color="orange" data-anim="press" disabled={!resume || !model.can(resume.cmd)} onclick={press}>
         <Icon name="play" /><span>{S.hold.resume}</span>
       </button>

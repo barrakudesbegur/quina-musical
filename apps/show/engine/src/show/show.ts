@@ -101,7 +101,8 @@ import type { BlendSource, Plan, PlanMemory, SignatureSource } from '../plan/pla
 import type { PlanEvent, StemName } from '../plan/recipes.ts';
 
 /** Which Hold music fits: 'error' after Back and a failed Check, 'hold' otherwise. */
-export type HoldMood = 'hold' | 'error';
+/** Hold music's one mood (D366): a failed Check's fail songs. */
+export type HoldMood = 'error';
 /** Scene music that is not Hold music: the Celebration's ('winningSong', 'victory'), a music set's ('interval', the
  * set in `bedSet`), a round's intro track, or the Pausa set a Next builds out of as Pausa ends. */
 export type Bed = 'winningSong' | 'victory' | 'interval' | 'intro' | 'pausa';
@@ -156,6 +157,9 @@ export interface MusicBefore {
   bed: Bed | null;
   bedSet: MusicSet;
   holdMusic: boolean;
+  /** A Celebration's music (bed 'winningSong' or 'victory'): its Winning song and hook. */
+  winningSongId?: number | null;
+  hookId?: string | null;
 }
 
 /** An open Suspense: its loop runs bar by bar until it is released (or releases itself). */
@@ -181,6 +185,8 @@ export interface SuspenseState {
   /** The outgoing song as it was when its exit started (a Spin turned Suspense after A's exit started): a Back,
    * Parlem, Aguanta or cancel brings it back on this clock (D347). */
   exitedA?: PlayingSong | null;
+  /** The music it started from with no outgoing song (D345's rule, D366): a cancel puts it back, and its landing's Back. */
+  before?: MusicBefore | null;
 }
 
 export interface Landing {
@@ -223,6 +229,8 @@ export interface CueEffect {
   songId: number;
   at: number;
   offset: number;
+  /** The crossfade into it, when not the click guard (LOOP.fadeSec): a song with no beat grid's pickup loop (D366). */
+  fadeSec?: number;
 }
 
 /** Send an event to the remotes. */
@@ -399,7 +407,7 @@ export interface CancelCheckEffect {
 /**
  * The Celebration's music from `at`: whatever plays (a ducked song, Hold music) gives way. 'winningSong' loops
  * the Winning song's hook (`hookId`, the one it landed on, else its best) in whole bars; 'victory' is the
- * 'celebration' mood; 'holdMusic' is ordinary Hold music.
+ * 'celebration' mood. 'holdMusic' (the chiptune) is refused since D366.
  */
 export interface CelebrationMusicEffect {
   type: 'celebrationMusic';
@@ -420,6 +428,8 @@ export interface IntervalMusicEffect {
   at: number;
   fadeSec: number;
   levelDb: number;
+  /** The doors (D366): the break playlist on the doors' slider. */
+  doors?: true;
 }
 /** A set moves on to its next track on the playing track's next downbeat. */
 export interface IntervalSkipEffect {
@@ -758,6 +768,12 @@ export class Show {
   pending: PendingNext | null = null;
   /** Back is waiting for this previous song to be decoded, to play it again (D345). */
   replayWanted: number | null = null;
+  /** setPause is under way (its cancels run first). */
+  pausing = false;
+  /** This page resumed a round from the journal (a restarted show page): it unlocks into Pausa (D366). */
+  restoredMidRound = false;
+  /** Panic's silence: the safety net leaves it alone until a Spin, a Suspense or a scene's music starts. */
+  silenceAsked = false;
   hold: HoldState | null = null;
   holdMusic = false;
   /** The playing song repeating a phrase, or null. */
@@ -844,6 +860,8 @@ export class Show {
   celebration: CelebrationInfo | null = null;
   /** The hook the Winning song landed on, for its Celebration loop. */
   winningHook: string | null = null;
+  /** The Winning song of the Celebration just left (its music plays on into the next Spin). */
+  lastWinningSongId: number | null = null;
   interval: IntervalInfo | null = null;
   /** The Interval playlist's track playing (the runtime reports it on each handover), while its music plays. */
   intervalNow: IntervalTrackInfo | null = null;
@@ -859,13 +877,15 @@ export class Show {
   /** A two-level button held on a console (D234), the state's `twoLevelHeld`; `until`: when it clears by itself (audio
    * clock). Not journaled. */
   twoLevelHeld: { button: TwoLevelButton; clientId: string; sinceMs: number; until: number } | null = null;
+  /** The safety net's alert for the consoles (D366, `musicAlert`): until the next landing or scene. Not journaled. */
+  musicAlert: { kind: 'silence' | 'loadFailed'; sinceMs: number; song: SongRef | null } | null = null;
   /** The runtime's report of a stalled audio clock (D284, `audioStalled`), else null. Not journaled. */
   audioStall: { sinceMs: number } | null = null;
   /** A test jump settling (`testJump`): Panic stopped what played, and it lands at its `at`. Never set on the night. */
   jump: TestJumpTarget | null = null;
   /** The phones' next Heat sample (`heat.sample`, audio clock), drawn at the last landing. */
   heatSample: { at: number; value: number } | null = null;
-  holdMusicMood: HoldMood = 'hold';
+  holdMusicMood: HoldMood = 'error';
   /** The volume sliders (D139). `volumesSet`: this Game set them (a slider, or the plan's while it had none). */
   volumes: Volumes = { ...VOLUME_DEFAULTS };
   volumesSet = false;
@@ -889,6 +909,7 @@ export class Show {
       autoAdvanceFinal: false,
       remoteShake: true,
       announceWins: true,
+      safetyNet: true,
       phaseOverride: null,
       nextRecipe: null,
       ...settings,
@@ -994,9 +1015,6 @@ export class Show {
         else this.release(reqId);
         break;
       }
-      case 'holdMusic':
-        this.holdMusicNow();
-        break;
       case 'suspense':
         if (c.on ?? !this.suspense) this.startSuspense(reqId);
         else if (!this.suspense) this.reject(reqId, c.cmd, 'noSuspense');
@@ -1014,11 +1032,13 @@ export class Show {
         this.setAutoSound(c.key, c.on);
         break;
       case 'soundTest':
-        if (c.kind && (this.current || this.transition || this.holdMusic || this.bed)) {
+        if (c.kind && (this.current || this.transition || this.holdMusic || (this.bed && !this.doorsMusic()))) {
           this.reject(c.reqId, 'soundTest', 'busy');
           return this.flush();
         }
         this.setSoundTest(c.kind ?? null);
+        // The test stopped at the doors: their music comes back (D366). Panic or a scene change stop it silently.
+        if (!c.kind && this.scene === 'before' && !this.bed && !this.current) this.startDoorsMusic();
         break;
       case 'setVolume':
         this.setVolume(c.key, c.percent);
@@ -1106,6 +1126,11 @@ export class Show {
         this.winnerInfo(reqId, c);
         break;
       case 'celebrationMusic':
+        // «Música de fons» was the synthesized chiptune, gone since D366.
+        if (c.choice === 'holdMusic') {
+          this.reject(c.reqId, 'celebrationMusic', 'invalid', 'no background music since D366');
+          return this.flush();
+        }
         // In a Check it is kept for the Celebration that may follow.
         if (this.celebration) this.celebrationMusic(c.choice);
         else this.celebrationChoice = c.choice;
@@ -1247,15 +1272,9 @@ export class Show {
           this.timers.autoAt = null;
           this.next(null);
           this.emitState();
-        } else if (!this.autoAdvanceAllowed() && !this.looping(cur) && now >= this.runOutAt(cur)) {
-          this.enterHold('end', { music: true });
-          this.emitState();
         }
-      } else if (this.status === 'hold' && !this.looping(cur) && now >= this.runOutAt(cur)) {
-        // Only a song with no beat grid to loop (stayLoop): Hold music rather than silence.
-        this.toHoldMusic();
-        this.emitState();
       }
+      // A song left playing never runs out: it loops (tickStay), a song with no beat grid back to its hook (D366).
     }
   }
 
@@ -1293,7 +1312,7 @@ export class Show {
       this.beginTransition(p.reqId, p.songId, p.targetPos);
       this.emitState();
     }
-    // Back was waiting for the previous song (it wasn't decoded): it comes back now, out of the Hold music.
+    // Back was waiting for the previous song (it wasn't decoded): it comes back now.
     if (this.replayWanted === songId) {
       this.replayWanted = null;
       if (this.status === 'hold' && this.hold?.reason === 'back' && !this.current && this.queue[this.position] === songId) {
@@ -1309,8 +1328,8 @@ export class Show {
     if (p && p.songId === songId) {
       this.pending = null;
       this.reject(p.reqId, 'next', 'decodeFailed', detail);
-      // The music never stops by accident: with nothing playing, Hold music covers.
-      if (!this.current && !this.holdMusic) this.enterHold('music', { music: true });
+      // Nothing playing: the same path as the silence watchdog's (D366, the user: an error).
+      if (!this.current && !this.holdMusic && this.bed == null) this.silence('loadFailed', songId);
       this.emitState();
     }
     return this.flush();
@@ -1465,8 +1484,11 @@ export class Show {
     if (previous !== 'play') this.emit({ type: 'scene.changed', scene: 'play', previous, atMs: nowMs });
     this.out.push(this.drumResetEffect(position));
     this.prefetch();
-    // The music never stops by accident: Hold music until the presenters press Next.
-    if (this.unlocked) this.enterHold('music', { music: true });
+    // A show resumed mid-round comes back in Pausa until the presenters press Next (D366).
+    if (this.unlocked) {
+      this.enterHold('music');
+      this.autoPausa();
+    }
   }
 
   /** The state's `resume`: how to resume this round by hand elsewhere (null for a fixed test Queue, and before the night's
@@ -1561,6 +1583,7 @@ export class Show {
   // ------------------------------------------------------------------------------------- journal
   /** Resume the Game in `record` (see ShowOptions.restore). Writes no journal entry: nothing new happened. */
   restore(record: GameRecord, round: RecordedRound) {
+    this.restoredMidRound = true;
     this.gameId = record.gameId;
     this.journalSeq = record.seq;
     if (record.settings) {
@@ -1788,8 +1811,80 @@ export class Show {
   setSoundTest(kind: SoundTestKind | null) {
     if ((this.soundTest?.kind ?? null) === kind) return;
     const songIds = kind ? [...this.catalog.keys()].slice(0, 8) : [];
+    // At the doors the test takes over from the doors' music (the runtime stops it), which comes back after it (D366).
+    if (kind && this.doorsMusic()) this.bed = null;
     this.out.push({ type: 'soundTest', kind, songIds, parlemDb: this.parlemDb() });
     this.soundTest = kind ? { kind, sinceMs: this.env.nowMs() } : null;
+  }
+
+  /** The doors play the break playlist (D366), on the doors' slider, from the unlock until the night starts. */
+  startDoorsMusic() {
+    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb, doors: true });
+    this.bed = 'interval';
+    this.bedSet = 'breaks';
+    this.holdMusic = false;
+  }
+
+  doorsMusic(): boolean {
+    return this.scene === 'before' && this.bed === 'interval';
+  }
+
+  /**
+   * Real Pausa by itself (D366), as when a presenter turns it on (the pause set, «Tornem de seguida»): only a show page
+   * restarted mid-round or mid-Check, and Back of a first landing that built out of Pausa. A or «Següent» ends it into
+   * the next song.
+   */
+  autoPausa() {
+    if (this.pause || this.pausing) return;
+    this.setPause(true);
+  }
+
+  /**
+   * The safety net (D366, the user: "Put the music back", with a switch to turn it off): silence the show did not ask
+   * for (the runtime's watchdog) or nothing left to play (the next song failed to load with nothing playing). The
+   * consoles get an alert either way (`musicAlert`). With the net on, music comes back: in a round the last landed
+   * song from its hook (under the Hold's duck if Parlem is on; it loops if left playing), or before any landing the
+   * round's intro; at the doors, a round's intro, the Descans and the end that scene's own music. Never Pausa.
+   */
+  silence(kind: 'silence' | 'loadFailed', songId: number | null = null) {
+    this.musicAlert = { kind, sinceMs: this.env.nowMs(), song: songId != null ? this.songRef(songId) : null };
+    if (this.game.safetyNet === false) return;
+    if (this.scene === 'before' || this.scene === 'roundStart' || this.scene === 'interval' || this.scene === 'after') return this.sceneMusicAgain();
+    const last = this.position >= 0 ? this.queue[this.position] : null;
+    if (last != null && this.replayFromHook(last, this.env.now() + 0.05)) {
+      if (this.status === 'idle') this.status = 'playing';
+      return;
+    }
+    // No landed song yet (or it isn't decoded): the round's intro.
+    this.out.push({ type: 'introMusic', at: this.env.now(), fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
+    this.bed = 'intro';
+    this.holdMusic = false;
+  }
+
+  /** The runtime's watchdog heard nothing for two checks (main.ts): what the machine thinks plays didn't. */
+  silenceHeard(): Effect[] {
+    if (this.status === 'locked' || this.pause || this.transition || this.suspense || this.pending) return this.flush();
+    // After Panic: silence asked for, until something plays again (Parlem on it keeps it, D366).
+    if (this.silenceAsked) return this.flush();
+    this.silence('silence');
+    this.emitState();
+    return this.flush();
+  }
+
+  /** The doors', the intro's, the Descans' or the end's music again (its player had stopped). */
+  sceneMusicAgain() {
+    const now = this.env.now();
+    if (this.scene === 'before') return this.startDoorsMusic();
+    if (this.scene === 'roundStart') {
+      this.out.push({ type: 'introMusic', at: now, fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
+      this.bed = 'intro';
+      return;
+    }
+    // The Descans (its set, D228's pick kept) and the end.
+    const set: MusicSet = this.scene === 'after' ? 'end' : this.bedSet;
+    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb });
+    this.bed = 'interval';
+    this.bedSet = set;
   }
 
   /** One automatic sound on or off (D237): applied at once, journaled with the settings. */
@@ -1932,7 +2027,7 @@ export class Show {
       aExitStart: plan.a?.exitStart ?? null,
       fromHoldMusic: this.holdMusic || this.bed != null,
       afterLanding: null,
-      before: A ? null : { bed: this.bed, bedSet: this.bedSet, holdMusic: this.holdMusic },
+      before: A ? null : this.musicNow(),
     };
     // Without a usable outgoing song (it ran out), the runtime fades whatever is left of it.
     if (!A) this.current = null;
@@ -1942,6 +2037,7 @@ export class Show {
     const removeId = this.position >= 0 ? this.queue[this.position] : null;
     // Hold music, or the Interval's or Celebration's music, gives way to the build.
     const spinSeed = drumSpinSeed(seed);
+    this.silenceAsked = false;
     this.out.push({ type: 'startTransition', plan, fromHoldMusic: this.holdMusic || this.bed != null, drum: { removeId, targetId: songId, minLaps: 1, seed: spinSeed } });
     this.bed = null;
     // A "final lap" fanfare as the drum starts, once per climb (towards the Line, then the Bingo), the
@@ -2029,6 +2125,7 @@ export class Show {
       id, reqId, songId, targetPos, open, seed, startedAt: now, autoReleaseAt: now + SUSPENSE.autoReleaseSec, nextBar: 0,
       fromSongId: A ? A.songId : null, fromHoldMusic, hover, teases: 0, fromStay,
       exitedA: !A && cur && spin?.fromSongId === cur.songId ? { ...cur } : null,
+      before: A || (cur && spin?.fromSongId === cur.songId) ? null : spin ? spin.before ?? null : this.musicNow(),
     };
     if (open.loop && cur) {
       // A keeps playing: its phrase repeats from its end until the release lands B on it.
@@ -2042,6 +2139,7 @@ export class Show {
     const removeId = !spin && this.position >= 0 ? this.queue[this.position] : null;
     // The Spin's build and B's part stop where the Suspense takes over: at once over A, else where A's exit ends.
     const fromSpin = spin ? { keepA: A != null, cutAt: A ? now : open.loopStart } : undefined;
+    this.silenceAsked = false;
     this.out.push({ type: 'startSuspense', open, fromHoldMusic: !spin && fromHoldMusic, drum: { removeId, targetId: songId }, ...(fromSpin ? { fromSpin } : {}) });
     this.bed = null;
     this.holdMusic = false;
@@ -2144,6 +2242,7 @@ export class Show {
       aExitStart: overLoop ? plan.a?.exitStart ?? null : null,
       fromHoldMusic: s.fromHoldMusic,
       afterLanding: null,
+      before: s.before ?? null,
     };
     const spinSeed = drumSpinSeed(s.seed);
     this.out.push({ type: 'startTransition', plan, fromHoldMusic: false, drum: { removeId: null, targetId: s.songId, minLaps: 0, brake: true, seed: spinSeed } });
@@ -2196,10 +2295,15 @@ export class Show {
     if (comesBack && exited) {
       const at = now + HOLD.recueLeadSec;
       this.replay({ ...exited, startCtx: at, offset: exited.offset + (at - exited.startCtx) * exited.rate }, HOLD.recueFadeSec);
-      return this.enterHold(reason === 'back' ? 'back' : 'cancel', { music: false, duck: !stay });
+      return this.enterHold(reason === 'back' ? 'back' : 'cancel', { duck: !stay });
     }
-    if (!backOut || !keepOutgoing) return this.enterHold(reason === 'back' ? 'back' : 'cancel', { music: !keepOutgoing });
-    if (s.fromStay) return this.enterHold('hold', { music: false, duck: false });
+    if (!backOut || !keepOutgoing) {
+      this.enterHold(reason === 'back' ? 'back' : 'cancel');
+      // No outgoing song: what the Suspense started from comes back (D345's rule, D366).
+      if (!keepOutgoing) this.restoreMusic(s.before ?? null, now);
+      return;
+    }
+    if (s.fromStay) return this.enterHold('hold', { duck: false });
     // The song plays on, as it did before the Suspense (with the auto-advance off, D145, nothing lands by itself).
     this.status = 'playing';
     this.hold = null;
@@ -2207,6 +2311,7 @@ export class Show {
   }
 
   land(t: Transition) {
+    this.musicAlert = null; // a song landed: the music is back
     const plan = t.plan;
     const analysis = this.env.analysis(t.songId);
     const duration = analysis?.source?.durationSec ?? plan.hook.downbeatSec + 60;
@@ -2232,9 +2337,9 @@ export class Show {
     this.scheduleHeatSample(t.T, t.targetPos);
     this.updateNudge();
     if (t.afterLanding === 'back') this.undo();
-    else if (t.afterLanding === 'hold' || t.afterLanding === 'claim') this.enterHold(t.afterLanding, { music: false });
+    else if (t.afterLanding === 'hold' || t.afterLanding === 'claim') this.enterHold(t.afterLanding);
     // A Suspense pressed in the Spin's last moment (D177): B is held, so the new song goes into Aguanta.
-    else if (t.afterLanding === 'stay') this.enterHold('hold', { music: false, duck: false });
+    else if (t.afterLanding === 'stay') this.enterHold('hold', { duck: false });
     else this.scheduleAuto(t.T, completes);
     this.prefetch();
     this.emitState();
@@ -2299,7 +2404,7 @@ export class Show {
         this.timers.autoAt = null;
         return;
       }
-      this.enterHold('hold', { music: !this.current, duck });
+      this.enterHold('hold', { duck });
       return;
     }
     if (!duck) this.holdMode(false);
@@ -2340,15 +2445,14 @@ export class Show {
     return this.phrasePress(press + LOOKAHEAD_SEC + dTarget, slot, now + PACE.minAfterHoldSec) ?? press;
   }
 
-  enterHold(reason: HoldReason, { music, musicDelaySec = 0, duck = true }: { music: boolean; musicDelaySec?: number; duck?: boolean }) {
+  /** The Hold over the song playing; with none, only the Hold (Parlem with nothing playing: the silence stays, D366). */
+  enterHold(reason: HoldReason, { duck = true }: { duck?: boolean } = {}) {
     const now = this.env.now();
     this.status = 'hold';
     this.hold = { since: now, reason, ducked: true };
     this.timers.autoAt = null;
-    if (music || !this.current) {
-      if (this.current) this.toHoldMusic();
-      else this.startHoldMusic(now + musicDelaySec);
-    } else if (!duck) {
+    if (!this.current) return;
+    if (!duck) {
       // Aguanta: the song keeps playing at full volume.
       this.hold.ducked = false;
     } else {
@@ -2382,7 +2486,9 @@ export class Show {
     if (!analysis) return;
     const after = now + LOOP.aheadSec + 0.05;
     // However late (Aguanta or auto-advance off in the outro): its last phrase, jumping back on the next downbeat.
-    const song = { analysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex, audibleEndSec: this.env.audibleEndSec?.(cur.songId) ?? null };
+    const hook = analysis.hooks.find((h) => h.id === cur.hookId);
+    const pickupSec = hook ? Math.max(0, hook.downbeatSec - (hook.pickupSec || 0)) : null;
+    const song = { analysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex, audibleEndSec: this.env.audibleEndSec?.(cur.songId) ?? null, pickupSec, pickupXfadeSec: LOOP.pickupXfadeSec };
     const phrase = stayLoop(song, after, LOOP.stayTailSec);
     if (phrase) this.loop = { songId: cur.songId, phrase, nextAt: Math.max(after, firstRepeatAt(cur, phrase)), until: null, purpose: 'stay' };
   }
@@ -2413,7 +2519,7 @@ export class Show {
     while (now >= loop.nextAt - LOOP.aheadSec && (loop.until == null || loop.nextAt < loop.until - 1e-6)) {
       const at = loop.nextAt;
       const endPos = cur.offset + (cur.endCtx - cur.startCtx) * cur.rate;
-      this.out.push({ type: 'cue', songId: cur.songId, at, offset: loop.phrase.fromSec });
+      this.out.push({ type: 'cue', songId: cur.songId, at, offset: loop.phrase.fromSec, ...(loop.phrase.xfadeSec ? { fadeSec: loop.phrase.xfadeSec } : {}) });
       cur.startCtx = at;
       cur.offset = loop.phrase.fromSec;
       cur.endCtx = at + (endPos - loop.phrase.fromSec) / cur.rate;
@@ -2421,34 +2527,10 @@ export class Show {
     }
   }
 
-  startHoldMusic(at: number) {
-    if (this.holdMusic) return;
-    const mood = this.holdMood();
-    // Scene music playing (the Interval's, the Celebration's) cross-fades to it.
-    this.out.push({ type: 'holdMusic', at, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.holdMusicFadeInSec, mood, switch: this.bed != null });
-    this.holdMusic = true;
-    this.holdMusicMood = mood;
-    this.bed = null;
-  }
-
-  /** The fail music only in a failed Check's Hold (D345: never after Back). */
-  holdMood(): HoldMood {
-    return this.hold?.reason === 'checkFailed' ? 'error' : 'hold';
-  }
-
-  // The ducked song hands over to Hold music (a long Hold, or the song is running out).
-  toHoldMusic() {
-    if (this.current) {
-      const mood = this.holdMood();
-      this.out.push({ type: 'songToHoldMusic', fadeSec: 3, mood });
-      this.current = null;
-      this.holdMusic = true;
-      this.holdMusicMood = mood;
-    } else this.startHoldMusic(this.env.now());
-  }
-
-  /** Hold music of `mood` now: the song washes out into it, or other music (another mood, a bed) cross-fades to it. */
-  switchToHoldMusic(mood: HoldMood) {
+  /** The music fails over to Pausa if it would stop (D366); the fail songs play only after a failed Check (failMusic). */
+  /** A failed Check's fail songs (D366: only there): the song washes out into them, or other music cross-fades to them. */
+  failMusic() {
+    const mood: HoldMood = 'error';
     if (this.current) {
       this.out.push({ type: 'songToHoldMusic', fadeSec: 3, mood });
       this.current = null;
@@ -2461,15 +2543,6 @@ export class Show {
     this.bed = null;
   }
 
-  holdMusicNow() {
-    if (this.transition) {
-      this.cancel(this.transition, 'hold');
-      if (this.transition) return; // too close to the landing: it holds right after
-    }
-    if (this.status !== 'hold') this.enterHold('music', { music: true });
-    else this.toHoldMusic();
-  }
-
   // -------------------------------------------------------------------------------------- Back
   back(reqId: string | null) {
     // In a Check, Enrere acts only while revealing (D127, D134): after a cue its result is on screen and the Check moves
@@ -2477,7 +2550,7 @@ export class Show {
     if (this.scene === 'check' && (this.check?.info.cue != null || this.celebrationNext)) return this.reject(reqId, 'back', 'invalid', 'the Check had its cue');
     if (this.pending) {
       this.pending = null;
-      this.enterHold('back', { music: !this.current });
+      this.enterHold('back'); // what plays (the Next was still loading) plays on
       return;
     }
     if (this.transition) return this.cancel(this.transition, 'back');
@@ -2517,11 +2590,8 @@ export class Show {
     this.replayWanted = null;
     if (prevId != null) {
       if (this.replayFromHook(prevId, at)) this.out.push({ type: 'duck', db: this.parlemDb(), seconds: HOLD.duckSec, at: Math.max(now, at - HOLD.duckSec) });
-      else {
-        // Not decoded (a restarted page): Hold music until it is, then it comes back (decoded).
-        this.replayWanted = prevId;
-        this.startHoldMusic(at);
-      }
+      // Not decoded (a restarted page): it comes back as soon as it is (decoded).
+      else this.replayWanted = prevId;
     } else this.restoreMusic(landing?.before ?? null, rewound ? now + HOLD.rewindSec * 0.5 : at); // fading in under the rewind's end
     this.emit({ type: 'landing.undone', songId: undoneId, position: this.position + 1, atMs: this.env.toEpochMs(now) });
     this.prefetch();
@@ -2554,19 +2624,37 @@ export class Show {
     this.bed = null;
   }
 
-  /** Back of the round's first landing: the music the first Spin built out of comes back (D345), else Hold music. */
+  /** The music playing with no song now, as a Spin or a Suspense starts from it (MusicBefore). */
+  musicNow(): MusicBefore {
+    const celebration = this.bed === 'winningSong' || this.bed === 'victory';
+    return { bed: this.bed, bedSet: this.bedSet, holdMusic: this.holdMusic, ...(celebration ? { winningSongId: this.celebration?.winningSongId ?? this.lastWinningSongId, hookId: this.winningHook } : {}) };
+  }
+
+  /**
+   * What played before, back (D345's rule, D366; the Orchestrator's proposal to the user, 29 Nov): a round's intro, a
+   * break set (the Descans' pause-set pick, D228, the allowed exception), a Celebration's music (the Winning song's loop
+   * or the victory track), the fail songs it came out of, or Pausa itself when it built out of Pausa (a real Pausa,
+   * the overlay included). Nothing before: nothing.
+   */
   restoreMusic(before: MusicBefore | null, at: number) {
-    if (before?.bed === 'intro') {
+    if (!before) return;
+    if (before.bed === 'intro') {
       this.out.push({ type: 'introMusic', at, fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
       this.bed = 'intro';
       this.holdMusic = false;
-    } else if (before?.bed === 'interval') {
+    } else if (before.bed === 'interval') {
       this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb });
       this.bed = 'interval';
       this.bedSet = before.bedSet;
       this.holdMusic = false;
-    } else if (this.holdMusic) this.switchToHoldMusic(this.holdMood()); // the fail music gives way to Hold music
-    else this.startHoldMusic(at);
+    } else if (before.bed === 'pausa') this.autoPausa();
+    else if (before.bed === 'winningSong' || before.bed === 'victory') {
+      const c = FLOW.celebration;
+      const choice = before.bed;
+      this.out.push({ type: 'celebrationMusic', choice, songId: before.winningSongId ?? null, hookId: before.hookId ?? null, at, fadeSec: c.musicFadeSec, levelDb: choice === 'winningSong' ? c.winningSongDb : c.victoryDb });
+      this.bed = choice;
+      this.holdMusic = false;
+    } else if (before.holdMusic) this.failMusic();
   }
 
   // Cancel the running Spin `t` (Back or Hold pressed during it). The outgoing song stays, even after its exit
@@ -2592,7 +2680,9 @@ export class Show {
     const lastId = this.position >= 0 ? this.queue[this.position] : null;
     this.out.push({ type: 'cancelTransition', planId: t.id, keepOutgoing, drum: { insertId: lastId, selectId: lastId, ids: this.drumIds(this.position) }, ...(recueA ? { recueA } : {}) });
     this.emit({ type: 'transition.cancelled', id: t.id, reason, keptOutgoing: keepOutgoing, atMs: this.env.toEpochMs(now) });
-    this.enterHold(reason === 'back' ? 'back' : 'cancel', { music: !keepOutgoing, duck: !(stay && keepOutgoing) });
+    this.enterHold(reason === 'back' ? 'back' : 'cancel', { duck: !(stay && keepOutgoing) });
+    // No outgoing song: the music the Spin built out of comes back (D345's rule, D366).
+    if (!keepOutgoing) this.restoreMusic(t.before ?? null, now);
   }
 
   // ------------------------------------------------------------------------------------ settings
@@ -2624,6 +2714,7 @@ export class Show {
   }
 
   panic() {
+    this.silenceAsked = true; // the watchdog leaves this silence alone, Parlem on it included (D366)
     this.announceCancel('panic');
     this.setSoundTest(null);
     this.cutVoice();
@@ -2738,6 +2829,8 @@ export class Show {
   setScene(scene: ShowScene, round = this.round.number, roundKind: RoundKind = this.round.kind, cardType: string = this.round.cardType, side: number = this.round.side, { again = false }: { again?: boolean } = {}) {
     if (scene === this.scene && !again) return;
     this.setSoundTest(null); // a scene change ends the sound test (D229)
+    this.musicAlert = null;
+    this.silenceAsked = false;
     const previous = this.scene;
     const atMs = this.env.nowMs();
     this.scene = scene;
@@ -3235,7 +3328,7 @@ export class Show {
     this.status = 'hold';
     this.hold = { since: this.hold?.since ?? this.env.now(), reason, ducked: true };
     this.timers.autoAt = null;
-    if (reason === 'checkFailed') this.switchToHoldMusic('error');
+    if (reason === 'checkFailed') this.failMusic();
   }
 
   /** The Check on screen as the state and events show it (auto as it applies to this Check). */
@@ -3415,7 +3508,7 @@ export class Show {
 
   /** Whether `choice` is what plays as the scene's music now. */
   celebrationMusicOn(choice: CelebrationMusic): boolean {
-    return choice === 'holdMusic' ? this.holdMusic && this.bed == null && this.holdMusicMood === 'hold' : this.bed === choice;
+    return choice !== 'holdMusic' && this.bed === choice;
   }
 
   /** The Celebration's music from `at`: a ducked song or Hold music gives way to it. */
@@ -3424,13 +3517,14 @@ export class Show {
     const levelDb = choice === 'winningSong' ? c.winningSongDb : choice === 'victory' ? c.victoryDb : HOLD.holdMusicLevelDb;
     this.out.push({ type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec: c.musicFadeSec, levelDb });
     this.current = null;
-    this.holdMusic = choice === 'holdMusic';
-    this.holdMusicMood = 'hold';
+    this.holdMusic = false;
     this.bed = choice === 'holdMusic' ? null : choice;
   }
 
   /** From a Line's Celebration back to the round (its music gives way to the next Spin's build). */
   leaveCelebration() {
+    // Its music plays on into the next Spin, which remembers it (musicNow): its Winning song with it.
+    this.lastWinningSongId = this.celebration?.winningSongId ?? null;
     this.celebration = null;
     this.setScene('play');
   }
@@ -3889,8 +3983,10 @@ export class Show {
     if (!on) return this.endPause();
     // Within 0.15 s of a landing a Spin can no longer be cancelled: press again.
     if (this.transition && this.transition.T - this.env.now() < HOLD.cancelMinSec) return this.reject(reqId, 'pause', 'busy');
+    this.pausing = true; // a cancel below must not start a Pausa of its own (autoPausa)
     if (this.transition) this.cancel(this.transition, 'hold');
     if (this.suspense) this.cancelSuspense(this.suspense, 'hold');
+    this.pausing = false;
     this.pending = null;
     // A voice cue stops; a held effect stops without landing.
     this.cutVoice();
@@ -3930,6 +4026,12 @@ export class Show {
   endPause({ forNext = false }: { forNext?: boolean } = {}) {
     const pause = this.pause;
     if (!pause) return;
+    // Nothing to come back to in a round (a Pausa the show came into by itself, D366): it ends into the next song.
+    const intoNext = !forNext && this.scene === 'play' && !this.current && !this.holdMusic && this.bed == null && !this.throwSong?.playing && this.position + 1 < this.queue.length;
+    if (intoNext) {
+      this.endPause({ forNext: true });
+      return this.next(null);
+    }
     this.pause = null;
     this.pausaNow = null;
     const now = this.env.now();
@@ -3967,7 +4069,7 @@ export class Show {
     }
     // In a round, Parlem comes back on over what resumes (D128).
     if (this.scene === 'play' || this.scene === 'before') {
-      if (this.status === 'playing' && cur) this.enterHold('pause', { music: false });
+      if (this.status === 'playing' && cur) this.enterHold('pause');
       else if (this.status === 'hold' && this.hold && !this.hold.ducked) this.holdMode(true);
     }
     if (run && run.info.revealed.length && run.info.cue == null) this.out.push({ type: 'checkDuck', on: true });
@@ -4017,12 +4119,20 @@ export class Show {
       case 'roundStart':
         return this.playIntroMusic();
       case 'check':
-        // The Checks go on (a running one was queued again), with Hold music under them.
-        if (this.status !== 'hold') this.enterHold('claim', { music: true });
+        // The Checks go on (a running one was queued again), in Pausa until the presenters end it (D366).
         this.autoCheck = true;
+        if (this.status !== 'hold') this.enterHold('claim');
+        if (this.restoredMidRound) this.autoPausa();
         return;
       case 'before':
+        // The doors play the break playlist (D366).
+        return this.startDoorsMusic();
       case 'play':
+        // A show page restarted mid-round: Pausa until the presenters press Next (D366, superseding D346).
+        if (this.restoredMidRound && !this.current) {
+          this.enterHold('music');
+          this.autoPausa();
+        }
         return;
       default:
         this.scene satisfies never;
@@ -4342,6 +4452,7 @@ export class Show {
       voiceNext: this.voiceNext(),
       padHold: this.padHeld ? { effect: this.padHeld.effect, sinceMs: this.padHeld.sinceMs, intensity: this.padHeld.intensity } : null,
       audioStalled: this.audioStall ? { ...this.audioStall } : null,
+      musicAlert: this.musicAlert ? { ...this.musicAlert } : null,
     };
   }
 

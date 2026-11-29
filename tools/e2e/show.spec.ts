@@ -4,7 +4,7 @@
 // round's intro and Shuffle from the console's own buttons. Each step waits for the engine's state, then checks every
 // screen through its stable hooks (data-scene, data-testid; agreed with the UI session) and what the phones follow; at
 // the end, that the phones never got anything private:
-//   the show page unlocks by itself (no «Start show») → the doors, where nothing plays → «Començar la nit» (round 1's
+//   the show page unlocks by itself (no «Start show») → the doors, with the break playlist → «Començar la nit» (round 1's
 //   intro) → the sold cards → «Barreja» → three landings → Parlem → Aguanta → Suspense → a claim put under review
 //   and discarded → a Line claimed, checked press by press, «Cartró correcte!», celebrated → back to the round → a
 //   Bingo claimed for two cards, checked with automatic reveal (the first passes, the second fails), celebrated → the
@@ -131,11 +131,12 @@ test('one whole show, every screen following', async ({ browser }) => {
   // ---- the show page starts by itself, the screens connect: the doors ---------------------------------------
   // Silent (mute), fresh (no local journal), no auto-advance, the shortest Pace (Spins of about 4 s). Launched with the
   // night's flag (--autoplay-policy=no-user-gesture-required, playwright.config.ts) the page unlocks its audio by itself
-  // and «Start show» never shows (whats-left 1.1, D299, D313): no click here. The unlock plays nothing (D304).
+  // and «Start show» never shows (whats-left 1.1, D299, D313): no click here. The doors play the break playlist (D366).
   await show.goto(`${relay.url}/show/show.html?fresh=1&auto=0&mute=1&pace=8&queue=${QUEUE.join(',')}`);
   const doors = await remote.until('the show unlocked by itself', (s) => s.status !== 'locked');
   expect(doors.scene, 'the unlock starts nothing: the doors').toBe('before');
-  expect(doors.current, 'nothing plays at the doors').toBe(null);
+  expect(doors.current, 'no song at the doors').toBe(null);
+  expect(doors.intervalMusic?.set, 'the doors play the break playlist (D366)').toBe('breaks');
   await expect(show.locator('#start-overlay'), '«Start show» never shows with the night\'s flag').toBeHidden();
   await consolePage.goto(`${relay.url}/console/`);
   await player.goto(`${relay.url}/player/?feed=relay#/26/${CARDS[0]}`);

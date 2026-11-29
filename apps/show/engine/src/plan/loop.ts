@@ -15,6 +15,8 @@ export interface PhraseLoop {
   fromIndex: number;
   bars: number;
   outSec?: number;
+  /** The crossfade at each jump back, when not the click guard (LOOP.fadeSec): a song with no beat grid's pickup loop. */
+  xfadeSec?: number;
 }
 
 /** What the loop finders need: the song, where it plays, and the hook it landed on (its phrases count from there). */
@@ -107,13 +109,24 @@ export function lastBarsLoop(song: { analysis: Analysis; deck: DeckClock }, afte
  *   last 4 bars), else the 4 bars up to the next downbeat, and the deck jumps back on the next downbeat. A jump from
  *   the outro is not a phrase end, but far better than the song running out. Once the audio is dead (past
  *   `audibleEndSec`, or past the last downbeat) it jumps back at once.
- * The tail is the longer of `tailSec` and what follows the song's audible end.
- * @returns null only for a song with fewer than 5 downbeats (no beat grid to loop)
+ * The tail is the longer of `tailSec` and what follows the song's audible end. A song with no beat grid (fewer than 5
+ * downbeats) loops back to its hook's pickup (`pickupSec`) from before its tail, with a crossfade (`pickupXfadeSec`), as
+ * the Check's pickup loop does (D366: it never runs out).
+ * @returns null only for a song with no beat grid and no pickup to go back to
  */
-export function stayLoop(song: LoopSong & { audibleEndSec?: number | null }, after: number, tailSec: number): PhraseLoop | null {
+export function stayLoop(song: LoopSong & { audibleEndSec?: number | null; pickupSec?: number | null; pickupXfadeSec?: number }, after: number, tailSec: number): PhraseLoop | null {
   const { analysis, audibleEndSec } = song;
   const duration = analysis.source.durationSec;
   const tail = audibleEndSec != null ? Math.max(tailSec, duration - audibleEndSec) : tailSec;
+  if (analysis.downbeats.length < 5) {
+    if (song.pickupSec == null) return null;
+    const pickup = song.pickupSec;
+    const audible = Math.min(duration, audibleEndSec ?? duration);
+    // Before the tail when there is room for a second of song, else its whole audible part.
+    const out = duration - tail > pickup + 1 ? duration - tail : Math.max(pickup + 1, audible);
+    const from = posAt(song.deck, after);
+    return { fromSec: pickup, toSec: out, fromIndex: -1, bars: 0, xfadeSec: song.pickupXfadeSec, ...(from > out ? { outSec: from } : {}) };
+  }
   const ahead = lastPhraseLoop(song, after, tail) ?? lastBarsLoop(song, after, tail);
   if (ahead) return ahead;
   const downbeats = analysis.downbeats;

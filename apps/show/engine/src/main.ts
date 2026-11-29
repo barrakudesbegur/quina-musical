@@ -107,6 +107,8 @@ interface MixerDebug {
   holdMusic: HoldMusic;
   intervalPlayer: IntervalPlayer;
   sets: Record<MusicSet, IntervalPlayer>;
+  /** The doors' break playlist (D366). */
+  doorsPlayer: IntervalPlayer;
   throwPlayer: ThrowPlayer;
   voicePlayer: VoicePlayer;
   drumRoll: DrumRoll;
@@ -214,14 +216,18 @@ const loader = new SongLoader(ctx);
 const holdMusic = new HoldMusic(graph);
 // The music sets (D129), each on its own player and slider; how far a Game's order has got is kept per pool and set,
 // so a reload doesn't repeat tracks. The end's set is the breaks' tracks in their playlist order for now (U97).
-const setPlayer = (set: MusicSet, folder: string, ordered: boolean) => {
-  const player = new IntervalPlayer(graph, { source: { set, folder, ordered }, out: graph.vol[set], storage: browserStorage(), storageKey: () => `${storagePrefix}.interval.${set}` });
+const setPlayer = (set: MusicSet, folder: string, ordered: boolean, out: AudioNode = graph.vol[set], key: string = set) => {
+  const player = new IntervalPlayer(graph, { source: { set, folder, ordered }, out, storage: browserStorage(), storageKey: () => `${storagePrefix}.interval.${key}` });
   player.onTrack = (track, at) => show && run(show.intervalTrack(track, at, set));
   return player;
 };
 const sets: Record<MusicSet, IntervalPlayer> = { breaks: setPlayer('breaks', 'breaks', false), pausa: setPlayer('pausa', 'pausa', false), end: setPlayer('end', 'breaks', true) };
+/** The doors (D366): the break playlist, on the doors' slider («Música d'entrada»). */
+const doorsPlayer = setPlayer('breaks', 'breaks', false, graph.vol.doors, 'doors');
+/** The player a set's music plays on now: the doors' while it plays the doors' break playlist. */
+const playerOf = (set: MusicSet) => (set === 'breaks' && doorsPlayer.playing ? doorsPlayer : sets[set]);
 const intervalPlayer = sets.breaks;
-const allSets = () => Object.values(sets);
+const allSets = () => [...Object.values(sets), doorsPlayer];
 /** The sets give way (to a Spin's build, Hold music, the Celebration's music). */
 const stopSets = (options: { at?: number; fadeSec?: number }) => {
   for (const player of allSets()) player.stop(options);
@@ -231,7 +237,7 @@ const voicePlayer = new VoicePlayer(graph);
 const drumRoll = new DrumRoll(graph);
 throwPlayer.onEnded = () => show && run(show.throwEnded());
 /** What Pausa saved (D128): the song deck and every bed, each where it was. */
-let paused: { deck: Deck | null; hold: SuspendedHold | null; loop: SuspendedLoop | null; sets: Partial<Record<MusicSet, SuspendedInterval>>; throwAt: ReturnType<ThrowPlayer['suspend']> } | null = null;
+let paused: { deck: Deck | null; hold: SuspendedHold | null; loop: SuspendedLoop | null; sets: Partial<Record<MusicSet, SuspendedInterval>>; doors: SuspendedInterval | null; throwAt: ReturnType<ThrowPlayer['suspend']> } | null = null;
 const stems = new StemStore(ctx);
 const signatures = new SignatureStore(ctx);
 const blends = new BlendStore(ctx);
@@ -431,8 +437,7 @@ function run(effects: readonly Effect[]): void {
     try {
       apply(effect);
     } catch (error) {
-      console.error('effect failed', effect.type, error);
-      ensureMusic();
+      console.error('effect failed', effect.type, error); // the watchdog hears a silence it causes (silenceHeard)
     }
   }
 }
@@ -462,7 +467,7 @@ function apply(effect: Effect): void {
       return replaySong(effect);
     case 'cue':
       // A repeat of the phrase loop (Aguanta, Suspense): the playing song jumps back to the phrase's start.
-      if (rt.current?.songId === effect.songId) rt.current.cue(effect.at, effect.offset, LOOP.fadeSec);
+      if (rt.current?.songId === effect.songId) rt.current.cue(effect.at, effect.offset, effect.fadeSec ?? LOOP.fadeSec);
       return;
     case 'holdMusic': {
       const start = { at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: effect.mood };
@@ -531,11 +536,12 @@ function apply(effect: Effect): void {
       holdMusic.stop({ at: effect.at, fadeSec: effect.fadeSec });
       void holdMusic.starting?.then(() => holdMusic.stop({ fadeSec: effect.fadeSec })); // one still loading gives way too
       // Another set (the breaks' as the end's begins, or Pausa's as a break switches back, D228) fades out under it.
-      for (const set of MUSIC_SETS) if (set !== effect.set) sets[set].stop({ at: effect.at, fadeSec: effect.fadeSec });
-      return sets[effect.set].start({ levelDb: effect.levelDb, gameId: machine().gameId, from });
+      for (const set of MUSIC_SETS) if (set !== effect.set || effect.doors) sets[set].stop({ at: effect.at, fadeSec: effect.fadeSec });
+      if (!effect.doors) doorsPlayer.stop({ at: effect.at, fadeSec: effect.fadeSec });
+      return (effect.doors ? doorsPlayer : sets[effect.set]).start({ levelDb: effect.levelDb, gameId: machine().gameId, from });
     }
     case 'intervalSkip':
-      if (!sets[effect.set].skip()) console.info(`${effect.set}: nothing to skip yet`);
+      if (!playerOf(effect.set).skip()) console.info(`${effect.set}: nothing to skip yet`);
       return;
     case 'introMusic':
       // A round's intro track (D129) on the Hold music player; whatever plays gives way.
@@ -865,9 +871,10 @@ async function celebrationMusic({ choice, songId, hookId, at, fadeSec, levelDb }
     }
   }
   winningLoop.stop({ at, fadeSec });
-  const mood = choice === 'holdMusic' ? 'hold' : 'celebration';
-  const level = choice === 'holdMusic' ? HOLD.holdMusicLevelDb : choice === 'victory' ? levelDb : FLOW.celebration.victoryDb;
-  await holdMusic.switchTo({ at, levelDb: level, fadeSec, mood }).catch((e) => console.error('celebration music', e));
+  // «Música de fons» (the chiptune) is gone (D366): the engine refuses it, so only the victory track comes here.
+  if (choice === 'holdMusic') return console.warn('celebration: no background music since D366');
+  const level = choice === 'victory' ? levelDb : FLOW.celebration.victoryDb;
+  await holdMusic.switchTo({ at, levelDb: level, fadeSec, mood: 'celebration' }).catch((e) => console.error('celebration music', e));
 }
 
 function stopAll(fadeSec: number): void {
@@ -1035,11 +1042,10 @@ function soundTest(effect: EffectOf<'soundTest'>): void {
       return every(2, (t) => {
         for (let i = 0; i < 12; i++) drumTick(ctx, graph.drumBus, t + i * 0.09, 11);
       });
-    case 'holdMusic':
     case 'win':
     case 'fail':
     case 'intros': {
-      const mood = kind === 'holdMusic' ? 'hold' : kind === 'win' ? 'celebration' : kind === 'fail' ? 'error' : 'intro';
+      const mood = kind === 'win' ? 'celebration' : kind === 'fail' ? 'error' : 'intro';
       void holdMusic.switchTo({ at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood });
       stops.push(() => holdMusic.stop({ fadeSec: fade }));
       // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare and impact, a failed Check's.
@@ -1084,6 +1090,7 @@ function pausePlayback(at: number, fadeSec: number): void {
     hold: holdMusic.suspend({ at, fadeSec }),
     loop: winningLoop.suspend({ at, fadeSec }),
     sets: {},
+    doors: doorsPlayer.suspend({ at, fadeSec }),
     throwAt: throwPlayer.suspend(at, fadeSec),
   };
   for (const set of ['breaks', 'end'] as const) {
@@ -1115,27 +1122,20 @@ function resumePlayback({ at, fadeSec, song, discard }: EffectOf<'resumePlayback
     const s = saved.sets[set];
     if (s) sets[set].resume(s, { at, fadeSec });
   }
+  if (saved.doors) doorsPlayer.resume(saved.doors, { at, fadeSec });
   if (saved.throwAt) void throwPlayer.play(at, saved.throwAt.posSec, saved.throwAt.track);
 }
 
-// The music never stops by accident: whatever went wrong, Hold music covers silence the machine did not ask for.
-function ensureMusic(): void {
-  // Idle with music on (Parlem tapped off over Hold music, D347) is still a show that must not go silent.
-  if (!show || show.status === 'locked' || (show.status === 'idle' && !show.holdMusic && show.bed == null)) return;
-  if (rt.current || rt.incoming || holdMusic.playing || winningLoop.playing || allSets().some((p) => p.playing) || throwPlayer.playing) return;
-  console.warn('watchdog: no music while', show.status, '— starting Hold music');
-  holdMusic.start({ levelDb: HOLD.holdMusicLevelDb, fadeSec: 1 }).catch((e) => console.error('hold music', e));
-}
-
+// The silence the machine did not ask for: the show decides what plays (Show.silenceHeard, D366).
 // Act only when the silence lasts two checks in a row (a track may be starting).
 let silentChecks = 0;
 function watchdog(): void {
-  if (ctx.state !== 'running' || !show || show.status === 'locked' || (show.status === 'idle' && !show.holdMusic && show.bed == null)) return;
+  if (ctx.state !== 'running' || !show || show.status === 'locked') return;
   const silent = !rt.current && !rt.incoming && !holdMusic.playing && !winningLoop.playing && !allSets().some((p) => p.playing) && !throwPlayer.playing;
   silentChecks = silent ? silentChecks + 1 : 0;
   if (silentChecks >= 2) {
     silentChecks = 0;
-    ensureMusic();
+    run(show.silenceHeard());
   }
 }
 
@@ -1343,7 +1343,6 @@ $('start-button').addEventListener('click', unlock);
 $('btn-next').addEventListener('click', () => send('next'));
 $('btn-back').addEventListener('click', () => send('back'));
 $('btn-hold').addEventListener('click', () => send('hold'));
-$('btn-hold-music').addEventListener('click', () => send('holdMusic'));
 $('btn-suspense').addEventListener('click', () => send('suspense'));
 $('btn-panic').addEventListener('click', () => send('panic'));
 $('btn-line').addEventListener('click', () => send('confirmLine'));
@@ -1377,8 +1376,7 @@ document.addEventListener('keydown', (e) => {
   else if (key === ' ') {
     e.preventDefault();
     send('hold');
-  } else if (key === 'm') send('holdMusic');
-  else if (key === 's') send('suspense');
+  } else if (key === 's') send('suspense');
   else if (key === 'Escape') send('panic');
   else if (key === '+' || key === '=') send('setPace', { delta: PACE.fineStepSec });
   else if (key === '-') send('setPace', { delta: -PACE.fineStepSec });
@@ -1400,7 +1398,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Exposed for tests and debugging.
-window.mixer = { get show() { return show; }, rt, ctx, clock, graph, loader, drum, holdMusic, intervalPlayer, sets, throwPlayer, voicePlayer, drumRoll, send, bus, checkPlayer, winningLoop };
+window.mixer = { get show() { return show; }, rt, ctx, clock, graph, loader, drum, holdMusic, intervalPlayer, sets, doorsPlayer, throwPlayer, voicePlayer, drumRoll, send, bus, checkPlayer, winningLoop };
 boot().catch((error: unknown) => {
   console.error(error);
   showStatusLine(`Failed to start: ${errorText(error)}`);

@@ -122,6 +122,12 @@ export interface GameSettings {
    * Default true. Optional in the type only: an older journal lacks it, and absent means true.
    */
   announceWins?: boolean;
+  /**
+   * The safety net (D366): on an unasked silence (the show page's watchdog) or when the next song fails to load with
+   * nothing playing, the engine puts music back (in a round the last landed song, else that scene's music). Off: no
+   * music comes back; the consoles' alert still shows. Default true. Optional in the type only: an older journal lacks it.
+   */
+  safetyNet?: boolean;
   /** The sounds the engine plays by itself, each on or off (D237, AUTO_SOUNDS; `setAutoSound`), every key. A journal
    * from before D237 lacks it (JournalSettings; autoSoundsOf reads its old switches). */
   autoSounds: AutoSounds;
@@ -598,6 +604,13 @@ export interface ShowState {
    * journaled. Null when the clock is fine. Optional in the type only, as `voice`: the engine always sends it.
    */
   audioStalled?: { sinceMs: number } | null;
+  /**
+   * The safety net's alert (D366): the music stopped by itself (`silence`, the show page's watchdog) or the next song
+   * couldn't be loaded with nothing playing (`loadFailed`, `song` the one that failed), since `sinceMs`; whether music
+   * came back is `game.safetyNet`. Until the next landing or a scene change. PRIVATE: for the consoles' alert, never the
+   * projector or the public feed; not journaled. Optional in the type only, as `audioStalled`.
+   */
+  musicAlert?: { kind: 'silence' | 'loadFailed'; sinceMs: number; song: SongRef | null } | null;
   /** The round in play is the night's last: the plan's last round (whats-left 1.2; never without a plan). The corn-seed
    * storm's button shows in it (D155; SceneContext.lastRound), and after it comes only the end of the night. */
   lastRound: boolean;

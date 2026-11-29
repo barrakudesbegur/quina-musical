@@ -1,4 +1,4 @@
-// The volume sliders in the menu (D139, D157–D159): every key in VOLUME_KEYS, 0 to VOLUME_MAX (150 %), each with its
+// The volume sliders in the menu (D139, D157–D159): every key in VOLUME_KEYS but `holdMusic` (no sound since D366), 0 to VOLUME_MAX (150 %), each with its
 // default marked on the track. The engine owns the values (`game.volumes`, every key) and applies each `setVolume` at
 // once; it journals them once the sliders have been still for a second, so the menu sends freely while a finger
 // drags. The throws and the corn-seed storm share one slider, `throws` (D159). Pure.
@@ -10,7 +10,7 @@ export type VolumeGroup = 'general' | 'songs' | 'music' | 'moments' | 'effects';
 export const VOLUME_GROUPS: readonly { group: VolumeGroup; keys: readonly VolumeKey[] }[] = [
   { group: 'general', keys: ['master'] },
   { group: 'songs', keys: ['songs', 'songsParlem', 'check'] },
-  { group: 'music', keys: ['doors', 'intros', 'breaks', 'pausa', 'holdMusic', 'end', 'voices'] },
+  { group: 'music', keys: ['doors', 'intros', 'breaks', 'pausa', 'end', 'voices'] },
   { group: 'moments', keys: ['throws', 'win', 'fail', 'finalLap'] },
   { group: 'effects', keys: ['djFx', 'padFx', 'ticks'] },
 ];

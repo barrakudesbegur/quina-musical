@@ -8,10 +8,11 @@ import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
 
-test('the menu lists every key of the protocol exactly once, each with its Catalan label', () => {
+test('the menu lists every key of the protocol exactly once (but holdMusic, silent since D366), each with its Catalan label', () => {
   const order = VOLUME_GROUPS.flatMap((g) => g.keys);
-  assert.equal(order.length, VOLUME_KEYS.length);
-  assert.deepEqual([...order].sort(), [...VOLUME_KEYS].sort());
+  const shown = VOLUME_KEYS.filter((k) => k !== 'holdMusic');
+  assert.equal(order.length, shown.length);
+  assert.deepEqual([...order].sort(), [...shown].sort());
   for (const key of VOLUME_KEYS) assert.ok(S.volumes.keys[key].label, `missing label for ${key}`);
   for (const g of VOLUME_GROUPS) assert.ok(S.volumes.groups[g.group], `missing group ${g.group}`);
   assert.deepEqual(VOLUME_GROUPS.find((g) => g.keys.includes('throws'))?.keys.filter((k) => k === 'throws'), ['throws'], 'one slider for both chaotic moments (D159)');

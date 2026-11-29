@@ -15,7 +15,8 @@
 
   const model = getConsole();
   const uid = $props.id();
-  const CHOICES: readonly CelebrationMusic[] = ['winningSong', 'victory', 'holdMusic'];
+  // D366: no «Música de fons» any more (it was the chiptune; the engine refuses it).
+  const CHOICES: readonly CelebrationMusic[] = ['winningSong', 'victory'];
   const suggested = $derived<CelebrationMusic>(kind === 'line' ? 'winningSong' : 'victory');
   const selected = $derived(current ?? suggested);
   const enabled = $derived(model.can('celebrationMusic'));
@@ -25,7 +26,7 @@
   <h3 class="panel__subtitle" id="{uid}-title"><Icon name="music" /> {S.celebration.music}</h3>
   <SegmentedControl
     labelledby="{uid}-title"
-    weights={[1.5, 1, 1]}
+    weights={[1.5, 1]}
     options={CHOICES.map((choice) => ({ id: choice, label: S.celebration.choices[choice], note: choice === suggested ? S.celebration.suggested : null }))}
     value={selected}
     disabled={!enabled}

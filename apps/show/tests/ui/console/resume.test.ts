@@ -15,3 +15,13 @@ test('«Reprèn» with no song starts the next one; Parlem off there only ends P
   assert.deepEqual(resumeCommand({ current: null }), { cmd: 'next' });
   assert.deepEqual(holdPress('talk', 'talk'), { on: false }, 'Parlem off stays hold {on: false}: the engine keeps the music');
 });
+
+test("the safety net's alert (D366): after the audio stall, before the rest; the music stopped, or a song that didn't load", async () => {
+  const { consoleAlert } = await import('../../../../console/logic/status.ts');
+  const ok = { connected: true, showOnline: true, hasState: true, status: 'playing' as const };
+  assert.equal(consoleAlert({ ...ok, musicAlert: 'silence' }), 'musicStopped');
+  assert.equal(consoleAlert({ ...ok, musicAlert: 'loadFailed' }), 'loadFailed');
+  assert.equal(consoleAlert({ ...ok, musicAlert: 'silence', audioStalled: true }), 'audioStalled');
+  assert.equal(consoleAlert({ ...ok, musicAlert: 'silence', noCards: true }), 'musicStopped');
+  assert.equal(consoleAlert({ ...ok, musicAlert: null }), null);
+});

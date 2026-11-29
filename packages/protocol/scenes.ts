@@ -69,7 +69,6 @@ const RULES = {
   // In any Celebration Parlem ducks its music (D117). In a Check only during a review (D118): there it switches the
   // duck in place and never leaves the Check's Hold; during the reveals the −/+ hold means "Revisió manual".
   hold: (c) => PLAY.includes(c.scene) || c.scene === 'celebration' || (c.scene === 'check' && c.reviewing === true),
-  holdMusic: ['play', 'check'],
   suspense: PLAY,
   confirmLine: ['play', 'celebration'],
   newRound: (c) => c.scene === 'roundStart' && c.introduced,

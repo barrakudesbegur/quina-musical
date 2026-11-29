@@ -246,6 +246,8 @@ export const LOOP = Object.freeze({
   tailWindowSec: 0.25,
   tailDropDb: -12,
   tailRefSec: 3,
+  /** A song with no beat grid loops back to its hook's pickup with a crossfade this long (D366), as a Check's does. */
+  pickupXfadeSec: 0.15,
 });
 
 /**
@@ -816,7 +818,7 @@ export const FLOW = Object.freeze({
     /** Near its end the song repeats its last phrase, as a song left playing does anywhere else (D239, LOOP: the same
      * phrase, the same tail, the same crossfade). A song with no beat grid, and the snippet (until the song is decoded,
      * or when it can't be), jump back to the hook's pickup instead, with an equal-power crossfade this long. */
-    pickupXfadeSec: 0.15,
+    pickupXfadeSec: LOOP.pickupXfadeSec,
     /** The next pass is scheduled this long before its jump. */
     loopAheadSec: 1,
     /** The song's audio counts as dead (trailing silence, the end of a fade-out) once its RMS over windows of

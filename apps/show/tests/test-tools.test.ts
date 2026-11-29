@@ -102,7 +102,7 @@ function assertClean(h: Harness, where: string) {
   assert.equal(s.jump, null, `${where}: landed`);
   for (const [name, value] of Object.entries({
     transition: s.transition, suspense: s.suspense, pending: s.pending, loop: s.loop, check: s.check, batch: s.batch,
-    celebrationNext: s.celebrationNext, celebration: s.celebration, interval: s.interval, shuffle: s.shuffle, pause: s.pause,
+    celebrationNext: s.celebrationNext, celebration: s.celebration, interval: s.interval, shuffle: s.shuffle,
     padHeld: s.padHeld, throwSong: s.throwSong, soundTest: s.soundTest, finale: s.finale,
   })) assert.equal(value, null, `${where}: no ${name}`);
   assert.ok(s.claims.every((c) => c.status === 'valid' || c.status === 'invalid' || c.status === 'discarded'), `${where}: no Claim left open`);
@@ -181,7 +181,7 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record(), `${name}: then the Shuffle`);
   });
 
-  test(`testJump from ${name}: round 4 in play with 5 songs counted, as resumeAt, in Hold music`, () => {
+  test(`testJump from ${name}: round 4 in play with 5 songs counted, as resumeAt, in Pausa (D366)`, () => {
     const h = night({ doors });
     reach(h);
     assert.ok(there(h), `reached ${name}`);
@@ -196,8 +196,9 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.deepEqual(s.claims, [], 'the round starts with no Claims');
     assert.equal(s.status, 'hold');
     assert.equal(s.hold?.reason, 'music');
-    assert.equal(s.holdMusic, true, 'Hold music until Next');
-    assert.ok(find(landed, 'holdMusic'), 'Hold music starts on landing');
+    assert.ok(s.pause, 'Pausa until Next (D366: no Hold music)');
+    assert.ok(find(landed, 'pausaMusic')?.on && find(landed, 'pauseOverlay')?.on, 'the pause set and «Tornem de seguida»');
+    assert.equal(find(landed, 'holdMusic'), undefined);
     assert.equal(s.voice, null, 'no voice cue');
     if (fromCelebration) assert.ok(all(landed, 'bedDuck').some((e) => e.db === 0), "Parlem's duck of the Celebration's music lets go");
     assert.deepEqual(written.map((e) => e.kind), ['round.resumed'], 'only what resumeAt writes');
@@ -287,6 +288,7 @@ test('testJump refuses a planned side the card types lack, and stops nothing', (
 test('an intro jump from a Desgraciat finale calls the finale off (one already cued stays, as at a round\'s end)', () => {
   const h = night({ plan: true });
   jump(h, { round: 5, songs: 3 }, 'into the Desgraciat');
+  h.show.dropPause(); // a jump into play comes back in Pausa (D366); the finale is set outside it
   const standing = h.show.standing()?.cardIds ?? [];
   assert.ok(standing.length >= 2, 'cards standing');
   assert.deepEqual(rejections(h.send('finale', { cardIds: standing.slice(0, 2) })), []);
@@ -299,6 +301,7 @@ test('an intro jump from a Desgraciat finale calls the finale off (one already c
 
   // A finale already cued (its winner celebrated) is the round's history: it stays, as it does at a round's end.
   jump(h, { round: 5, songs: 3 }, 'into the Desgraciat again');
+  h.show.dropPause();
   const [a, b] = h.show.standing()?.cardIds ?? [];
   h.send('finale', { cardIds: [a, b] });
   h.send('finale', { cardIds: [a] }); // removed by hand: the one left wins

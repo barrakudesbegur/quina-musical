@@ -249,6 +249,7 @@ export class ConsoleModel {
       hasState: this.show.state !== null,
       status: this.show.state?.status ?? null,
       audioStalled: Boolean(this.show.state?.audioStalled),
+      musicAlert: this.show.state?.musicAlert?.kind ?? null,
       noCards: this.noCards,
       unpaired: looksUnpaired({
         connected: this.show.connected,

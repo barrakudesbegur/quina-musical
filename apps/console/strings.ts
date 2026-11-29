@@ -77,6 +77,10 @@ export const S = {
     noCards: 'Cap cartró en joc per a aquesta quina',
     /** The fix drawn inside the banner (decoration: the banner itself is the button). */
     noCardsFix: 'Afegeix cartrons',
+    /** D366, the safety net's alert (ShowState.musicAlert): the music stopped by itself. */
+    musicStopped: "La música s'ha aturat",
+    /** …or the next song couldn't be loaded with nothing playing (its title follows). */
+    loadFailed: "No s'ha pogut carregar la cançó",
   },
 
   status: { locked: 'Bloquejat', idle: 'Preparat', playing: 'Sonant', transition: 'Girant', hold: 'En espera' } satisfies Record<ShowStatus, string>,
@@ -412,7 +416,7 @@ export const S = {
       back: "S'ha desfet l'última cançó",
       cancel: "S'ha cancel·lat el gir",
       end: "S'ha acabat la cua de cançons",
-      music: "Música d'espera",
+      music: 'En espera',
       claim: 'Comprovant un cartró',
       checkFailed: "Comprovació fallida: música d'error fins a «Reprèn»",
       discarded: 'Cartró descartat',
@@ -420,8 +424,6 @@ export const S = {
     } satisfies Partial<Record<HoldReason, string>> as Partial<Record<HoldReason, string>>,
     reasonFallback: 'En espera',
     since: (clock: string) => `des de fa ${clock}`,
-    holdMusic: "Música d'espera",
-    holdMusicOn: "Sona la música d'espera. «Reprèn» torna a les cançons.",
     resume: 'Reprèn',
   },
 
@@ -659,7 +661,7 @@ export const S = {
       intros: { label: 'Presentació de cada quina', note: null },
       breaks: { label: 'Música del descans', note: null },
       pausa: { label: 'Música de la pausa', note: null },
-      holdMusic: { label: "Música d'espera", note: "El botó «Música d'espera» i després d'Enrere" },
+      holdMusic: { label: "Música d'espera", note: null }, // not shown: no sound since D366 (the key stays for old plans)
       end: { label: 'Música del final', note: null },
       voices: { label: 'Veus', note: "El nom de cada quina, el compte enrere de les portes i l'avís del descans" },
       throws: { label: 'Llançament i tempesta', note: 'Un sol control per als dos; més forts que les cançons' },
@@ -733,7 +735,6 @@ export const S = {
     { keys: '←', action: 'Enrere' },
     { keys: 'Espai', action: 'Parlem / Reprèn' },
     { keys: 'S', action: 'Suspens' },
-    { keys: 'M', action: "Música d'espera" },
     { keys: 'Esc', action: 'Pànic' },
     { keys: '+ / −', action: 'Ritme ±1 s' },
     { keys: 'L', action: 'Bloqueja el ritme' },
@@ -851,6 +852,9 @@ export const S = {
     pauseNote: 'Projector i mòbils: «Tornem de seguida»',
     /** The phones' «LÍNIA!»/«QUINA!» over a card that completes one (D289; logic/announce-wins.ts), on by default. */
     announceWins: 'Anunciar Línia i Quina als mòbils',
+    /** D366: music back after an unasked silence, on by default (GameSettings.safetyNet). */
+    safetyNet: "Xarxa de seguretat: torna a posar música si s'atura",
+    safetyNetNote: "Encesa, si la música s'atura sola o la cançó següent no es pot carregar, torna l'última cançó (o la música del moment). Apagada, el silenci es queda; l'avís surt igualment.",
     announceWinsNote: `Encès, el mòbil mostra «${CA.shout.line}» o «${CA.shout.bingo}» sobre el cartró que la fa. Apagat, el cartró només queda marcat.`,
     phase: 'Fase',
     phaseAuto: 'Automàtica',
@@ -925,7 +929,6 @@ export const S = {
       intros: 'La música de presentació de cada quina',
       breaks: 'La llista del descans',
       pausa: 'La llista de la pausa',
-      holdMusic: "La música d'espera",
       end: 'La llista del final',
       voices: 'Una frase de les portes, amb la campaneta',
       throws: 'La cançó del llançament',
@@ -1023,7 +1026,6 @@ export const S = {
     next: 'Següent',
     back: 'Enrere',
     hold: 'Parlem',
-    holdMusic: "Música d'espera",
     suspense: 'Suspens',
     setPace: 'Ritme',
     setGame: 'Configuració',
