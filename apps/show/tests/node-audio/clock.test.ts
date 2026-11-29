@@ -14,7 +14,7 @@ import { createShowContext } from '../../engine/src/hosts/node/audio.ts';
  * at wall t + `offsetSec` and renders the whole buffer at once, so currentTime jumps to its end. Its first frame is
  * heard outputLatency later. Every 50th callback is 40 % of a buffer late (the device still calls on time after it).
  */
-function fakeContext(offsetSec: number, frames = 128) {
+function fakeContext(offsetSec: number, frames = 128, renderMs = 0) {
   const buffer = frames / 48000;
   const source = { currentTime: 0, outputLatency: (frames + 144) / 48000, baseLatency: 0, state: 'running' as AudioContextState };
   let offset = offsetSec;
@@ -26,14 +26,18 @@ function fakeContext(offsetSec: number, frames = 128) {
       const t = ms / 1000 - offset;
       const k = Math.floor(t / buffer); // the latest callback due
       const late = k % 50 === 0 && t - k * buffer < 0.4 * buffer;
-      source.currentTime = Math.max(0, (late ? k : k + 1) * buffer);
+      // A slow render (every other callback, `renderMs`): currentTime climbs a quantum at a time over that long.
+      const into = (t - k * buffer) * 1000;
+      const quanta = frames / 128;
+      const partial = renderMs > 0 && k % 2 === 1 && into < renderMs ? Math.floor((into / renderMs) * quanta) : quanta;
+      source.currentTime = Math.max(0, late ? k * buffer : k * buffer + (partial / quanta) * buffer);
     },
   };
 }
 
-for (const frames of [128, 1024]) {
-  test(`the clock maps context time to the sound leaving, from the lower envelope plus a step (${frames}-frame buffers)`, () => {
-    const fake = fakeContext(0.3, frames);
+for (const [frames, renderMs] of [[128, 0], [1024, 0], [1024, 5]] as const) {
+  test(`the clock maps context time to the sound leaving, from the lower envelope plus a step (${frames}-frame buffers${renderMs ? `, half of them rendered over ${renderMs} ms` : ''})`, () => {
+    const fake = fakeContext(0.3, frames, renderMs);
     let now = 10_000;
     const clock = new NodeClock(fake.source, { deviceLatencySec: 0.0144, now: () => now, timeOrigin: 1_700_000_000_000 });
     clock.extraLatencySec = 0.008;

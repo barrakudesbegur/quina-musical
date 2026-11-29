@@ -6,7 +6,7 @@
 // the context time at the step's start, is handed over; outputLatency counts from there (the binding's playback minus
 // callback time: the buffer still playing, CoreAudio's latency and safety offset). The lower envelope of the sawtooth
 // plus one step is that moment: late callbacks (load, a stall) only raise the samples, never lower them, and the step
-// is the median of currentTime's jumps. (The median of the sawtooth sat half a step early: 1.3 ms with 128-frame
+// is the median callback's jump (a slow render moves currentTime a quantum at a time, over several samples: added up). (The median of the sawtooth sat half a step early: 1.3 ms with 128-frame
 // buffers, 10.7 ms with 1024.) The sound leaves after that by the context's outputLatency, the output device's own
 // constant (CoreAudio's stream latency, which the binding leaves out: the supervisor passes it in), and the graph's
 // limiter look-ahead (the core sets `extraLatencySec`).
@@ -36,6 +36,9 @@ export interface NodeClockOptions {
 const WINDOW_MS = 2000;
 /** How old the estimate may get before ctxToEpochMs takes the envelope again. */
 const ESTIMATE_EVERY_MS = 100;
+/** Jumps in samples this close (and no sample between without one) are one callback's render. The callbacks come at
+ * least a 128-frame buffer (2.67 ms) apart. */
+const BURST_GAP_MS = 1.5;
 /** After a device change, how much of a window must refill before the new mapping is announced. */
 const SETTLED_MS = 1000;
 
@@ -49,9 +52,12 @@ export class NodeClock implements OutputClock {
   private readonly timeOrigin: number;
   /** [wall ms, wall s − context s] pairs, oldest first. */
   private samples: { atMs: number; offset: number }[] = [];
-  /** currentTime's jumps between two samples, seconds, oldest first. */
+  /** The callbacks' buffers, seconds, oldest first: currentTime's jumps, a burst's added up. */
   private steps: { atMs: number; sec: number }[] = [];
   private lastContextTime: number | null = null;
+  /** The jumps of the callback being rendered: the render thread moves currentTime a 128-frame quantum at a time, so
+   * a slow render (under load) shows one buffer as jumps in consecutive samples. */
+  private burst: { lastAtMs: number; sec: number } | null = null;
   private estimate: { atMs: number; offset: number } | null = null;
   private restartedAt: number | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -81,8 +87,13 @@ export class NodeClock implements OutputClock {
     if (this.source.state !== 'running') return;
     const contextTime = this.source.currentTime;
     this.samples.push({ atMs, offset: atMs / 1000 - contextTime });
-    if (this.lastContextTime != null && contextTime > this.lastContextTime) this.steps.push({ atMs, sec: contextTime - this.lastContextTime });
+    const jump = this.lastContextTime != null && contextTime > this.lastContextTime ? contextTime - this.lastContextTime : 0;
     this.lastContextTime = contextTime;
+    if (this.burst && (jump === 0 || atMs - this.burst.lastAtMs > BURST_GAP_MS)) {
+      this.steps.push({ atMs: this.burst.lastAtMs, sec: this.burst.sec });
+      this.burst = null;
+    }
+    if (jump > 0) this.burst = this.burst ? { lastAtMs: atMs, sec: this.burst.sec + jump } : { lastAtMs: atMs, sec: jump };
     const oldest = atMs - this.windowMs;
     dropBefore(this.samples, oldest);
     dropBefore(this.steps, oldest);
@@ -98,6 +109,7 @@ export class NodeClock implements OutputClock {
     this.samples = [];
     this.steps = [];
     this.lastContextTime = null;
+    this.burst = null;
     this.estimate = null;
     this.restartedAt = atMs;
   }
@@ -117,7 +129,7 @@ export class NodeClock implements OutputClock {
     return offset;
   }
 
-  /** The output's buffer, seconds: the median of currentTime's jumps over the window (0 before the first). */
+  /** The output's buffer, seconds: the median callback's jump over the window (0 before the first). */
   step(): number {
     if (this.steps.length === 0) return 0;
     const sorted = this.steps.map((s) => s.sec).sort((a, b) => a - b);
