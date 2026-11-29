@@ -194,7 +194,7 @@ The user decided to move the engine and its audio out of the Chrome show page in
 
 ## 14. 29 Nov evening: the user's Mac app test notes (F1–F24)
 
-The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the orchestrator's scratchpad, briefs/user-feedback-29nov.md). Six agents built every one in one batch: **not pushed yet** (sha: to fill). The agents saw each on the Node show in headless Chrome; nobody has listened to any of it.
+The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the table below). Six agents built every one in one batch: **pushed** as d6468fa1…273ca5d4 (29 Nov, ~9:15 pm; tests and the e2e green at 273ca5d4). The agents saw each on the Node show in headless Chrome; nobody has listened to any of it.
 
 | F | What | State |
 |---|---|---|
