@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ICON_FILE, VARIANTS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+import { ICON_FILE, VARIANTS, destProblem, linkedNodeModules, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 
@@ -96,6 +96,48 @@ test("a fresh clone's packages: npm ci with the bundled Node's npm before the ap
     assert.equal(packagesInstall(repo, '/c/node-v26'), null);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('never npm ci through linked node_modules (an agent’s worktree): it would empty the other checkout’s folders', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'quina-links-')));
+  try {
+    const main = path.join(root, 'main');
+    const wt = path.join(root, 'wt');
+    const lock = JSON.stringify({ packages: { '': {}, 'node_modules/ws': { version: '8.22.2' } } });
+    for (const d of [main, wt]) {
+      fs.mkdirSync(path.join(d, 'apps', 'show'), { recursive: true });
+      fs.mkdirSync(path.join(d, 'packages', 'protocol'), { recursive: true });
+      fs.writeFileSync(path.join(d, 'package-lock.json'), lock);
+    }
+    fs.mkdirSync(path.join(main, 'node_modules'));
+    fs.mkdirSync(path.join(main, 'apps', 'show', 'node_modules'));
+    fs.mkdirSync(path.join(main, 'packages', 'protocol', 'node_modules'));
+    assert.deepEqual(linkedNodeModules(main), []);
+    assert.equal(packagesInstall(main, '/c/node-v26')?.missing, 1, 'a real checkout installs as before');
+
+    // As link-node-modules.sh lays out a worktree: its own root folder, the apps' folders linked to main's.
+    fs.mkdirSync(path.join(wt, 'node_modules'));
+    fs.symlinkSync(path.join(main, 'apps', 'show', 'node_modules'), path.join(wt, 'apps', 'show', 'node_modules'));
+    assert.deepEqual(linkedNodeModules(wt), ['apps/show/node_modules']);
+    assert.throws(() => packagesInstall(wt, '/c/node-v26'), (e: Error) => {
+      assert.match(e.message, /node_modules are links \(apps\/show\/node_modules\)/);
+      assert.ok(e.message.includes(`Run \`npm ci\` by hand in ${main}, then build again.`), e.message);
+      return true;
+    });
+    // A whole linked node_modules, and a package's.
+    fs.rmSync(path.join(wt, 'node_modules'), { recursive: true });
+    fs.symlinkSync(path.join(main, 'node_modules'), path.join(wt, 'node_modules'));
+    fs.symlinkSync(path.join(main, 'packages', 'protocol', 'node_modules'), path.join(wt, 'packages', 'protocol', 'node_modules'));
+    assert.deepEqual(linkedNodeModules(wt), ['node_modules', 'apps/show/node_modules', 'packages/protocol/node_modules']);
+    assert.throws(() => packagesInstall(wt, '/c/node-v26'), new RegExp(`by hand in ${main.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, then`));
+    // Up to date: nothing to install, links or not.
+    fs.writeFileSync(path.join(main, 'node_modules', '.package-lock.json'), JSON.stringify({ packages: { 'node_modules/ws': { version: '8.22.2' } } }));
+    assert.equal(packagesInstall(wt, '/c/node-v26'), null);
+    // Nothing in main was touched.
+    assert.deepEqual(fs.readdirSync(path.join(main, 'apps', 'show', 'node_modules')), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

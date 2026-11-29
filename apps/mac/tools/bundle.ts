@@ -198,14 +198,43 @@ export interface PackagesInstall {
   path: string;
 }
 
+/** The checkout's node_modules folders that are symlinks (the root's, apps/*'s, packages/*'s): an agent's worktree
+ * linked to another checkout's packages. */
+export function linkedNodeModules(repo: string): string[] {
+  const dirs = ['node_modules'];
+  for (const parent of ['apps', 'packages']) {
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(path.join(repo, parent));
+    } catch {
+      continue;
+    }
+    for (const n of names.sort()) dirs.push(path.join(parent, n, 'node_modules'));
+  }
+  return dirs.filter((d) => fs.lstatSync(path.join(repo, d), { throwIfNoEntry: false })?.isSymbolicLink());
+}
+
 /**
  * `npm ci` when the checkout's packages are missing or out of date with package-lock.json (a fresh clone, a pull that
  * changed the lock), else null: the supervisor imports them (@quina/protocol, ws) before «Prepara aquest portàtil»
  * could install them, so without them the app can't start at all. The developers' path (D379's released app ships them).
+ * Never through linked node_modules: npm ci empties a linked folder's target, another checkout's packages (it emptied
+ * the main checkout's apps/show/node_modules once, 29 Nov); it throws and names the checkout to run it in by hand.
  */
 export function packagesInstall(repo: string, nodeDir: string, pathEnv = process.env.PATH ?? ''): PackagesInstall | null {
   const missing = missingPackages(repo);
   if (missing === 0) return null;
+  const linked = linkedNodeModules(repo);
+  if (linked.length) {
+    // <checkout>/node_modules, or <checkout>/<apps|packages>/<name>/node_modules.
+    const first = linked[0] ?? 'node_modules';
+    const real = fs.realpathSync(path.join(repo, first));
+    const target = first === 'node_modules' ? path.dirname(real) : path.resolve(real, '../../..');
+    throw new Error(
+      `the checkout's packages are missing or out of date with package-lock.json (${missing}), and its node_modules are links ` +
+        `(${linked.join(', ')}): npm ci here would empty the folders they point to. Run \`npm ci\` by hand in ${target}, then build again.`,
+    );
+  }
   const node = path.join(nodeDir, 'bin', 'node');
   return { missing, node, args: [npmCli(node), 'ci', '--no-audit', '--no-fund'], cwd: repo, path: `${path.join(nodeDir, 'bin')}:${pathEnv}` };
 }
