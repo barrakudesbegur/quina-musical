@@ -68,6 +68,25 @@ export function motionAt(motion: MotionView | null, nowMs: number): MotionPhase 
 }
 
 /**
+ * Whether the drum turns at `nowMs` as the play screen's title sees it (29 Nov, F3, ANIMATIONS.md `spin`): from a Spin's
+ * (or a Suspense's) start until its own landing is on screen (`newestAtMs`, the newest landed song's landing time, is
+ * from its start on; a page that joined mid-Spin knows only its landing time) or the snapshot drops it (cancelled).
+ * Unlike `motionAt`, a Spin whose landing time has passed but whose landing hasn't arrived yet still turns, and its
+ * landing ends it even before the snapshot that drops it: the `transition.landed` event and the state come apart.
+ */
+export function turningAt(motion: MotionView | null, nowMs: number, newestAtMs: number | null): boolean {
+  if (!motion || (motion.startAtMs !== null && nowMs < motion.startAtMs)) return false;
+  // Without its start (the stage drops the Spin's note at its `transition.landed`, and the snapshot that still has the
+  // Spin can come after it), a landing just before its landing time is its own: the engine stamps the two times apart,
+  // a few µs off, and the landing before was a whole Spin earlier.
+  const since = motion.startAtMs ?? (motion.landAtMs === null ? null : motion.landAtMs - OWN_LANDING_SLACK_MS);
+  return newestAtMs === null || since === null || newestAtMs < since;
+}
+
+/** How far before a Spin's landing time a landing still counts as its own, when its start isn't known (`turningAt`). */
+const OWN_LANDING_SLACK_MS = 1000;
+
+/**
  * The Suspense "?" breathing period at `nowMs`: `slowMs` when it opens, speeding up linearly to `fastMs` at
  * the auto-release (ANIMATIONS.md `suspense`).
  */

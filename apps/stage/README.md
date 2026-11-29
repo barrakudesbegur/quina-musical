@@ -25,6 +25,7 @@ The projector is 4:3 and far from the audience, but the stage must also work at 
   - the round's name on its gold plate in the top-left corner, over the Heat garland;
   - the current song's ink-stroked title and gold artist under the band (from 640 px); a long one shrinks to fit one line, down to a floor (title 72 px, artist 40 px), then wraps to two balanced lines at the floor; never «…» (D344: model/text-fit.ts's rule, render/text-fit.ts measures on the real fonts, the CSS's `--text-fit-*` give the range);
   - the 3 songs before it in one row 36 px off the bottom, fading along the row.
+  - from a Spin's (or a Suspense's) start until its landing there is no title: the current song has become the row's newest card, its words and its cover (from the drum's window) flying there (29 Nov, F3: ANIMATIONS.md `spin`, `model/songs.ts` `playLayout`); the landed song's title slams in at the landing.
 - At a round's start the band stays covered until the Shuffle's covers are in: during the intro the drum still holds the last round.
 
 ## Structure

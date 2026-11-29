@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STAGE } from '../../../../stage/config.ts';
-import { visibleSongs, type StageSong } from '../../../../stage/model/songs.ts';
+import { playLayout, type StageSong } from '../../../../stage/model/songs.ts';
 
 const STAGE_DIR = new URL('../../../../stage/', import.meta.url);
 const CSS = readFileSync(new URL('stage.css', STAGE_DIR), 'utf8');
@@ -47,9 +47,10 @@ test('the title in white with a 10 px ink stroke, the artist in gold, from 640 p
 test('the row shows the three songs before the current one, fading along it', () => {
   const song = (songId: number, atMs: number): StageSong => ({ songId, atMs, title: `t${songId}`, artist: `a${songId}` });
   const songs = [song(5, 500), song(4, 400), song(3, 300), song(2, 200), song(1, 100)];
-  const visible = visibleSongs(songs, 1000, STAGE.recentSongs + 1);
-  assert.deepEqual(visible.slice(1).map((s) => s.songId), [4, 3, 2], 'the current one (5) is the title, not a tile');
-  assert.match(PLAY, /tile\.set\(visible\[i \+ 1\] \?\? null\)/);
+  const layout = playLayout(songs, null, 1000, STAGE.recentSongs);
+  assert.equal(layout.title?.songId, 5, 'the current one (5) is the title, not a tile');
+  assert.deepEqual(layout.row.map((s) => s.songId), [4, 3, 2]);
+  assert.match(PLAY, /playLayout\(this\.songs, this\.body\?\.motion/, 'the scene draws that layout (and the Spin\'s: songs.test.ts)');
   const row = rule('.play__recent');
   assert.ok(row.includes('bottom: 36px') && row.includes('inset-inline: 40px') && row.includes('gap: 28px'));
   assert.ok(rule('.play__recent .song-tile:nth-child(2)').includes('opacity: 0.92'));

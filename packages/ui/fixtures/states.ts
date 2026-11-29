@@ -699,6 +699,41 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       }),
     };
   },
+  /**
+   * A Spin as it happens (29 Nov, F3; ANIMATIONS.md `spin`, `landing`): «Boig per tu» plays; 1.5 s in the Spin starts and
+   * its title flies down into the played cards (the others slide on), with no title while it turns; at 8.5 s «Waka Waka»
+   * lands and its title slams in, the row as it was. (Fixtures have no drum: the cover's flight from it shows on the
+   * projector page.)
+   */
+  spinFlow: (now) => {
+    const s = baseState(now);
+    const startAt = now + 1500;
+    const landAt = now + 8500;
+    const position = FIXTURE_LANDED.length;
+    const turning = withFlow(s, { status: 'transition', autoAtMs: null, transition: { id: 'tr-25', recipe: 'R7', phase: 'late', to: 74, landAtMs: landAt } });
+    const scheduled: IncomingEvent = {
+      v: PROTOCOL_VERSION, type: 'transition.scheduled', id: 'tr-25', reqId: null, from: 7, to: 74, position, phase: 'late', recipe: 'R7', recipeName: '',
+      exit: null, shape: 'S1', spinStartAtMs: startAt, exitAtMs: startAt, landAtMs: landAt, durationMs: landAt - startAt, hookId: 'h1', bpm: null,
+      drum: { removeId: 7, targetId: 74, minLaps: 1 }, spinSeed: 2026,
+    };
+    const landed = withFlow(s, {
+      status: 'playing',
+      transition: null,
+      current: { ...song(74), hookId: 'h1', firstPlay: true, posSec: 0, endsAtMs: landAt + 60000 },
+      next: song(5),
+      queue: { position, length: 77 },
+      landings: landings(now, [...FIXTURE_LANDED, 74], landAt),
+    });
+    return {
+      state: s,
+      events: [
+        { afterMs: 1300, event: scheduled },
+        { afterMs: 1300, event: later(turning, 2, now + 1300) },
+        { afterMs: 8500, event: { v: PROTOCOL_VERSION, type: 'transition.landed', id: 'tr-25', songId: 74, position, atMs: landAt } },
+        { afterMs: 8500, event: later(landed, 3, landAt) },
+      ],
+    };
+  },
   /** Quina 3's first Spin, right after its Shuffle: nothing has landed yet, and the drum turns to its first song. */
   firstSpin: (now) => {
     const s = baseState(now);

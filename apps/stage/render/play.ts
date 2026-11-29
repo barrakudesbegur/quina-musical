@@ -3,11 +3,18 @@
 // the Heat garland, the current song's ink-stroked title and gold artist under the drum, and a row of the three songs
 // before it, fading along the row. No QR or URL here. A song is named only from its landing time (`visibleSongs`). In
 // the Desgraciat's finale the drum's band is smaller and the row gives way to the finalists' stage (render/finale.ts).
+//
+// As a Spin starts the title becomes the newest played card (29 Nov, F3; ANIMATIONS.md `spin`, model/songs.ts
+// `playLayout`): its words fly down into the row's first tile and its cover flies there from the drum's window (the
+// drum's leaving card, render/drum.ts `data-leaving`), the other tiles slide one place on; while the drum turns there is
+// no title, and the landed song's slams in at the landing (`landing`). A cancelled Spin plays it backwards. The flights
+// are copies in a layer of their own (`.play__ghosts`), moved by the Web Animations API, transform and opacity only.
 import { STAGE } from '../config.ts';
 import type { GarlandLook } from '../model/garland.ts';
 import type { AnimDetail } from '../model/moments.ts';
 import { breathPeriodMs, motionAt, type MotionPhase } from '../model/motion.ts';
-import { songsKey, visibleSongs, type StageSong } from '../model/songs.ts';
+import { layoutKey, playLayout, visibleSongs, type PlayLayout, type StageSong } from '../model/songs.ts';
+import { parseCssTime } from '../model/timing.ts';
 import { STAGE_TEXT } from '../strings.ts';
 import type { PlayView, StageView } from '../view.ts';
 import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
@@ -16,6 +23,51 @@ import { FinaleStage } from './finale.ts';
 import { FitLine } from './text-fit.ts';
 import { RoundTitle, SongTile } from './parts.ts';
 import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
+
+/** A box in the scene's own px (the 1440 × 1080 box's, before it is scaled to the screen). */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A line of the title as it was: the element's box, its words' box and its font size (scene px). */
+interface Words {
+  el: Box;
+  text: Box;
+  fontPx: number;
+}
+
+/** The drum's card in the window as it was: its box, its cover image and its frame (scene px). */
+interface Cover {
+  box: Box;
+  image: string;
+  border: number;
+  radius: number;
+}
+
+/** Where things were before a change (`measure`): each tile by song, and the title's words and cover. */
+interface Before {
+  tiles: Map<number, { box: Box; opacity: number }>;
+  title: { songId: number; title: Words; artist: Words; cover: Cover | null } | null;
+}
+
+const centre = (b: Box): { x: number; y: number } => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+
+/** The motion's times and easings, from stage.css (`--stage-dur-fly`, …). */
+interface Timing {
+  flyMs: number;
+  fly: string;
+  leaveMs: number;
+  leave: string;
+  enterMs: number;
+  enter: string;
+  fadeMs: number;
+}
+
+/** A change met after a gap this long between frames (the scene was away, or it is the first) shows without moving. */
+const STALE_TICK_MS = 500;
 
 export class PlayScene implements SceneRenderer<PlayView> {
   readonly root = sceneRoot('play');
@@ -30,18 +82,26 @@ export class PlayScene implements SceneRenderer<PlayView> {
   private readonly artistFit: FitLine;
   private readonly suspense: HTMLElement;
   private readonly recent: HTMLElement;
-  private readonly tiles: SongTile[];
+  /** The flying copies (`spin`): above everything in the scene, never hit by the pointer. */
+  private readonly ghosts: HTMLElement;
+  /** The row's tiles by song: a tile keeps its song (and its cover) as it moves along the row. */
+  private readonly tiles = new Map<number, SongTile>();
+  private readonly spareTiles: SongTile[] = [];
   private readonly finale: FinaleStage;
+  private readonly env: SceneEnv;
   /** The drum's band (test hook `drum`, with the landed song's id). */
   private band!: HTMLElement;
   private songs: StageSong[] = [];
   private body: PlayView | null = null;
+  private shown: PlayLayout | null = null;
   private shownKey: string | null = null;
+  private lastTickMs = Number.NEGATIVE_INFINITY;
   private motion: MotionPhase = 'idle';
   private breathMs = 0;
   private finaleOn = false;
 
   constructor(env: SceneEnv) {
+    this.env = env;
     this.garland = new Garland(STAGE.garland, env.random);
     this.round.root.dataset.color = 'gold';
     this.title = h('p', 'play__title');
@@ -52,12 +112,12 @@ export class PlayScene implements SceneRenderer<PlayView> {
     document.fonts.addEventListener('loadingdone', () => this.refit());
     this.now = h('div', { class: 'play__now', attrs: { 'aria-live': 'polite' } }, this.title, this.artist);
     this.suspense = h('p', { class: 'play__suspense', hidden: true, attrs: { 'aria-hidden': 'true' } }, STAGE_TEXT.suspense);
-    this.tiles = Array.from({ length: STAGE.recentSongs }, () => new SongTile('li'));
-    this.recent = h('ol', 'play__recent', ...this.tiles.map((t) => t.root));
+    this.recent = h('ol', 'play__recent');
+    this.ghosts = h('div', { class: 'play__ghosts', attrs: { 'aria-hidden': 'true' } });
     const band = h('div', { class: 'play__band', data: { testid: 'drum', landedId: '' } }, this.now, this.suspense);
     this.band = band;
     this.finale = new FinaleStage(env);
-    this.root.append(this.finale.root, this.garland.root, this.round.root, band, this.recent);
+    this.root.append(this.finale.root, this.garland.root, this.round.root, band, this.recent, this.ghosts);
   }
 
   render(body: PlayView, view: StageView): void {
@@ -74,25 +134,253 @@ export class PlayScene implements SceneRenderer<PlayView> {
   }
 
   tick(nowMs: number): void {
-    // The current song, then the ones before it for the row.
-    const visible = visibleSongs(this.songs, nowMs, STAGE.recentSongs + 1);
-    const key = songsKey(visible);
+    // The landed songs, newest first: the title and the row, or, while the drum turns, the row alone (F3).
+    const layout = playLayout(this.songs, this.body?.motion ?? null, nowMs, STAGE.recentSongs);
+    const key = layoutKey(layout);
+    // A change seen as it happens moves; one met as the scene comes back (or at the first frame) just shows.
+    const live = nowMs - this.lastTickMs < STALE_TICK_MS;
+    this.lastTickMs = nowMs;
     if (key !== this.shownKey) {
       this.shownKey = key;
-      const current = visible[0] ?? null;
-      setData(this.band, 'landedId', current ? String(current.songId) : '');
-      setText(this.title, current?.title ?? '');
-      setText(this.artist, current?.artist ?? '');
-      setHidden(this.now, current === null);
-      this.titleFit.fit(current?.title ?? '');
-      this.artistFit.fit(current?.artist ?? '');
-      this.tiles.forEach((tile, i) => tile.set(visible[i + 1] ?? null));
+      this.show(layout, live, visibleSongs(this.songs, nowMs, 1)[0] ?? null);
     }
     this.setMotion(motionAt(this.body?.motion ?? null, nowMs), nowMs);
     this.finale.tick(nowMs);
   }
 
-  /** `spin` dims the title; `suspense` swaps it for a breathing "?"; idle brings it back. */
+  /** Draw `layout`, moving from the one shown (`spin`, a cancel, a landing whose Spin wasn't seen) when `live`. */
+  private show(layout: PlayLayout, live: boolean, newest: StageSong | null): void {
+    const from = this.shown;
+    this.shown = layout;
+    const before = live && from ? this.measure(from) : null;
+    // The title: the landed song's words, or none while the drum turns (the box keeps the last words, unseen, so the
+    // band keeps its height and the Suspense's «?» its place).
+    const title = layout.title;
+    setData(this.band, 'landedId', title ? String(title.songId) : '');
+    if (title) {
+      setText(this.title, title.title ?? '');
+      setText(this.artist, title.artist ?? '');
+      this.titleFit.fit(title.title ?? '');
+      this.artistFit.fit(title.artist ?? '');
+    }
+    setData(this.now, 'gone', title ? null : '');
+    setHidden(this.now, title === null && newest === null);
+    // The row: a tile per song, in order; a tile whose song left is a spare again (after its way out, `move`).
+    const left: [songId: number, tile: SongTile][] = [];
+    const keep = new Set(layout.row.map((s) => s.songId));
+    for (const [songId, tile] of this.tiles) {
+      if (keep.has(songId)) continue;
+      this.tiles.delete(songId);
+      left.push([songId, tile]);
+    }
+    const row = layout.row.map((song) => {
+      let tile = this.tiles.get(song.songId);
+      if (!tile) {
+        tile = this.spareTiles.pop() ?? new SongTile('li');
+        this.tiles.set(song.songId, tile);
+      }
+      tile.set(song);
+      return tile.root;
+    });
+    this.recent.replaceChildren(...row);
+    if (before && from) this.move(before, from, layout, left);
+    else for (const [, tile] of left) this.retire(tile);
+  }
+
+  /** A tile back with the spares, empty and in no place. */
+  private retire(tile: SongTile): void {
+    tile.set(null);
+    tile.root.remove();
+    tile.root.removeAttribute('style');
+    if (!this.spareTiles.includes(tile)) this.spareTiles.push(tile);
+  }
+
+  // ------------------------------------------------------------------------------------------- the motion (F3)
+  /** The scene's px of a rect on screen. */
+  private box(rect: DOMRect): Box {
+    const own = this.root.getBoundingClientRect();
+    const scale = this.root.offsetWidth > 0 ? own.width / this.root.offsetWidth : 1;
+    return { x: (rect.left - own.left) / scale, y: (rect.top - own.top) / scale, w: rect.width / scale, h: rect.height / scale };
+  }
+
+  /** The words' own box in an element (their glyphs, not the line's full width). */
+  private textBox(el: HTMLElement): Box {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return this.box(range.getBoundingClientRect());
+  }
+
+  /** Where the tiles and the title are now, before `from` changes. */
+  private measure(from: PlayLayout): Before {
+    const tiles = new Map<number, { box: Box; opacity: number }>();
+    for (const song of from.row) {
+      const tile = this.tiles.get(song.songId);
+      if (!tile || tile.root.hidden) continue;
+      tiles.set(song.songId, { box: this.box(tile.root.getBoundingClientRect()), opacity: Number(getComputedStyle(tile.root).opacity) });
+    }
+    let title: Before['title'] = null;
+    if (from.title && !this.now.hidden && this.now.dataset.gone === undefined) {
+      // The cover in the drum's window: the drum's leaving card (render/drum.ts `data-leaving`), when it is this song's.
+      const card = document.querySelector<HTMLElement>(`.drum-band .card[data-leaving][data-song-id="${from.title.songId}"]`);
+      const art = card?.querySelector<HTMLElement>('.art');
+      const rect = card?.getBoundingClientRect();
+      let cover: Cover | null = null;
+      if (card && art && rect && rect.width > 0) {
+        const box = this.box(rect);
+        const style = getComputedStyle(card);
+        // The card's frame, from its own px (the band's scale) to the scene's.
+        const k = box.w / rect.width;
+        cover = { box, image: art.style.backgroundImage, border: parseFloat(style.borderTopWidth) * k, radius: parseFloat(style.borderTopLeftRadius) * k };
+      }
+      title = {
+        songId: from.title.songId,
+        title: { el: this.box(this.title.getBoundingClientRect()), text: this.textBox(this.title), fontPx: parseFloat(getComputedStyle(this.title).fontSize) },
+        artist: { el: this.box(this.artist.getBoundingClientRect()), text: this.textBox(this.artist), fontPx: parseFloat(getComputedStyle(this.artist).fontSize) },
+        cover,
+      };
+    }
+    return { tiles, title };
+  }
+
+  private timing(): Timing {
+    const style = getComputedStyle(this.root);
+    const ease = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+    return {
+      flyMs: parseCssTime(style.getPropertyValue('--stage-dur-fly'), 650),
+      fly: ease('--stage-ease-in-out', 'ease-in-out'),
+      leaveMs: parseCssTime(style.getPropertyValue('--stage-dur-tile-leave'), 400),
+      leave: ease('--stage-ease-in', 'ease-in'),
+      enterMs: parseCssTime(style.getPropertyValue('--stage-dur-tile-slide'), 220),
+      enter: ease('--ease-out', 'ease-out'),
+      fadeMs: parseCssTime(style.getPropertyValue('--stage-dur-fly-fade'), 300),
+    };
+  }
+
+  /**
+   * From `before` (as `from` was drawn) to what the DOM shows now (`to`; `left`, the tiles whose songs left the row): the
+   * tiles slide to their new places, the title flies into the row's first tile (its cover from the drum) or a cancel's
+   * tile flies back up into the title, a tile that left slides out to the right. Reduced motion: cross-fades in place.
+   */
+  private move(before: Before, from: PlayLayout, to: PlayLayout, left: [number, SongTile][]): void {
+    const t = this.timing();
+    const reduced = this.env.reducedMotion();
+    /** `el` fades in to its own opacity, from `startAt` of `ms`. */
+    const appear = (el: HTMLElement, ms: number, startAt: number) =>
+      el.animate([{ opacity: 0 }, { opacity: 0, offset: startAt }, { opacity: getComputedStyle(el).opacity }], { duration: ms, easing: 'linear' });
+    to.row.forEach((song, i) => {
+      const el = this.tiles.get(song.songId)?.root;
+      if (!el) return;
+      const last = this.box(el.getBoundingClientRect());
+      if (last.w <= 0) return; // no row (the finale)
+      const was = before.tiles.get(song.songId);
+      if (was) {
+        if (Math.abs(was.box.x - last.x) < 0.5 && Math.abs(was.box.y - last.y) < 0.5) return;
+        if (reduced) return void appear(el, t.fadeMs, 0);
+        el.animate([{ transform: `translate(${was.box.x - last.x}px, ${was.box.y - last.y}px)`, opacity: was.opacity }, { transform: 'none', opacity: getComputedStyle(el).opacity }], { duration: t.flyMs, easing: t.fly });
+      } else if (before.title?.songId === song.songId) {
+        // The title becomes this card: the tile's paper fades in under the flying copies.
+        if (reduced) return void appear(el, t.fadeMs, 0);
+        appear(el, t.flyMs, 0.4);
+        this.flyDown(before.title, el, t);
+      } else if (i === 0 && !reduced) {
+        // A landing whose Spin this page didn't see start: the new tile slides in from the left (`landing`).
+        el.animate([{ transform: `translateX(calc(-100% - ${getComputedStyle(this.recent).columnGap}))`, opacity: 0 }, { transform: 'none', opacity: getComputedStyle(el).opacity }], { duration: t.enterMs, easing: t.enter });
+      } else appear(el, reduced ? t.fadeMs : t.enterMs, 0);
+    });
+    const backToTitle = to.title && from.row.some((s) => s.songId === to.title!.songId) ? to.title.songId : null;
+    for (const [songId, tile] of left) {
+      const was = before.tiles.get(songId);
+      if (!was) {
+        this.retire(tile);
+        continue;
+      }
+      // The tile itself goes on as its own copy: out of the row, where it was.
+      const el = tile.root;
+      Object.assign(el.style, { position: 'absolute', left: `${was.box.x}px`, top: `${was.box.y}px`, width: `${was.box.w}px`, height: `${was.box.h}px`, margin: '0' });
+      this.ghosts.append(el);
+      let out: Animation;
+      if (songId === backToTitle && !reduced) {
+        // A cancelled Spin: the card's words grow back up into the title (the title's own copy, from the tile's words
+        // to its place), the title shows as they arrive, and the card fades where it is.
+        const words = el.querySelector<HTMLElement>('.song-tile__title');
+        if (words) this.flyUp(this.title, words, t);
+        const by = el.querySelector<HTMLElement>('.song-tile__artist');
+        if (by && !by.hidden) this.flyUp(this.artist, by, t);
+        appear(this.now, t.flyMs, 0.95);
+        out = el.animate([{ opacity: was.opacity }, { opacity: 0 }], { duration: t.leaveMs, easing: t.leave });
+      } else if (reduced) {
+        out = el.animate([{ opacity: was.opacity }, { opacity: 0 }], { duration: t.fadeMs, easing: 'linear' });
+        if (songId === backToTitle) appear(this.now, t.fadeMs, 0);
+      } else {
+        out = el.animate([{ transform: 'none', opacity: was.opacity }, { transform: 'translateX(40px)', opacity: 0 }], { duration: t.leaveMs, easing: t.leave });
+      }
+      void out.finished.catch(() => {}).finally(() => this.retire(tile));
+    }
+    // The title leaving with reduced motion: its words fade out where they were.
+    if (reduced && before.title && !to.title) {
+      for (const [line, was] of [[this.title, before.title.title], [this.artist, before.title.artist]] as const) {
+        if (was.text.w <= 0) continue;
+        const ghost = this.ghostOf(line, was.el);
+        void ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t.fadeMs, easing: 'linear' }).finished.catch(() => {}).finally(() => ghost.remove());
+      }
+    }
+  }
+
+  /** A copy of `el` (its words, classes and inline fit), at `at` in the ghosts' layer. */
+  private ghostOf(el: HTMLElement, at: Box): HTMLElement {
+    const ghost = el.cloneNode(true) as HTMLElement;
+    ghost.classList.add('play__ghost');
+    Object.assign(ghost.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px`, textAlign: getComputedStyle(el).textAlign });
+    this.ghosts.append(ghost);
+    return ghost;
+  }
+
+  /** The title flies down into the row's new first tile: its words onto the tile's, its cover from the drum onto the tile's. */
+  private flyDown(from: NonNullable<Before['title']>, tile: HTMLElement, t: Timing): void {
+    const options: KeyframeAnimationOptions = { duration: t.flyMs, easing: t.fly };
+    /** A copy of `source` from where its words were onto `target`'s words, shrinking by their font sizes, fading out late. */
+    const words = (source: HTMLElement, was: Words, target: HTMLElement | null) => {
+      if (!target || target.hidden || was.text.w <= 0) return;
+      const ghost = this.ghostOf(source, was.el);
+      const onto = this.textBox(target);
+      const k = parseFloat(getComputedStyle(target).fontSize) / Math.max(1, was.fontPx);
+      ghost.style.transformOrigin = `${centre(was.text).x - was.el.x}px ${centre(was.text).y - was.el.y}px`;
+      void ghost
+        .animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.65 }, { transform: `translate(${centre(onto).x - centre(was.text).x}px, ${centre(onto).y - centre(was.text).y}px) scale(${k})`, opacity: 0 }], options)
+        .finished.catch(() => {})
+        .finally(() => ghost.remove());
+    };
+    words(this.title, from.title, tile.querySelector<HTMLElement>('.song-tile__title'));
+    words(this.artist, from.artist, tile.querySelector<HTMLElement>('.song-tile__artist'));
+    const cover = tile.querySelector<HTMLElement>('.song-tile__cover');
+    const c = from.cover;
+    if (!c || !cover) return;
+    const onto = this.box(cover.getBoundingClientRect());
+    const ghost = h('div', 'play__ghost-cover');
+    Object.assign(ghost.style, { left: `${c.box.x}px`, top: `${c.box.y}px`, width: `${c.box.w}px`, height: `${c.box.h}px`, backgroundImage: c.image, borderWidth: `${c.border}px`, borderRadius: `${c.radius}px` });
+    this.ghosts.append(ghost);
+    void ghost
+      .animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.65 }, { transform: `translate(${onto.x - c.box.x}px, ${onto.y - c.box.y}px) scale(${onto.w / Math.max(1, c.box.w)})`, opacity: 0 }], options)
+      .finished.catch(() => {})
+      .finally(() => ghost.remove());
+  }
+
+  /** A copy of the title's line `line` from the tile's words `from` (their size and place) up to its own place, growing. */
+  private flyUp(line: HTMLElement, from: HTMLElement, t: Timing): void {
+    const text = this.textBox(line);
+    const el = this.box(line.getBoundingClientRect());
+    if (text.w <= 0) return;
+    const start = this.textBox(from);
+    const k = parseFloat(getComputedStyle(from).fontSize) / Math.max(1, parseFloat(getComputedStyle(line).fontSize));
+    const ghost = this.ghostOf(line, el);
+    ghost.style.transformOrigin = `${centre(text).x - el.x}px ${centre(text).y - el.y}px`;
+    void ghost
+      .animate([{ transform: `translate(${centre(start).x - centre(text).x}px, ${centre(start).y - centre(text).y}px) scale(${k})`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1 }], { duration: t.flyMs, easing: t.fly })
+      .finished.catch(() => {})
+      .finally(() => ghost.remove());
+  }
+
+  /** `suspense` swaps the title for a breathing "?"; the Spin's start has already taken the title away (F3). */
   private setMotion(motion: MotionPhase, nowMs: number): void {
     if (motion === 'suspense') {
       // Quantised to 100 ms: changing the animation's duration restarts its cycle.
@@ -106,11 +394,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
     this.motion = motion;
     setData(this.root, 'motion', motion);
     setHidden(this.suspense, motion !== 'suspense');
-    if (motion === 'spin') setData(this.now, 'anim', 'spin');
-    else if (motion === 'suspense') {
-      setData(this.now, 'anim', 'spin');
-      setData(this.suspense, 'anim', 'suspense');
-    } else if (this.now.dataset.anim === 'spin') setData(this.now, 'anim', null);
+    if (motion === 'suspense') setData(this.suspense, 'anim', 'suspense');
   }
 
   private refit(): void {
@@ -125,7 +409,6 @@ export class PlayScene implements SceneRenderer<PlayView> {
   onAnim(detail: AnimDetail): void {
     if (detail.name === 'landing') {
       playAnim(this.now, 'landing');
-      playAnim(this.recent, 'landing');
     } else if (detail.name === 'heat') {
       playAnim(this.garland.root, 'heat');
     } else {

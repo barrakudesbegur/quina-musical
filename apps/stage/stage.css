@@ -51,7 +51,6 @@
   --stage-panel: var(--color-surface);
   --stage-radius: var(--radius-lg);
   --stage-dim-opacity: 0.22;
-  --stage-spin-opacity: 0.3;
   /* Game pieces: ink outlines, chunky drop shadows, outlined display text */
   --stage-outline: 0.3125rem;
   --stage-drop: 0.5rem;
@@ -113,7 +112,9 @@
   --stage-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --stage-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
   /* Motion lengths that tokens.css doesn't have yet (ANIMATIONS.md numbers) */
-  --stage-dur-title-out: 400ms;
+  --stage-dur-fly: 650ms; /* `spin`: the title flies into the row, the tiles slide one place on (F3) */
+  --stage-dur-fly-fade: 300ms; /* … its cross-fade with reduced motion */
+  --stage-dur-tile-leave: 400ms; /* … and the oldest tile slides out of the row */
   --stage-dur-tile-slide: var(--dur-base);
   --stage-artist-delay: 120ms;
   --stage-dur-vignette: 3s;
@@ -1393,22 +1394,35 @@
   text-shadow: 0 calc(5px * var(--text-fit-scale, 1)) 0 var(--color-line);
 }
 
-/* `spin`: the title slides down 40 px and fades to 30 % while the drum spins. */
-.play__now {
-  transition: opacity var(--stage-dur-title-out) var(--stage-ease-in);
+/* `spin` (F3): from the Spin's start the title has become the newest played card (render/play.ts flies it there), so
+   there is no title while the drum turns; its box stays, unseen, so the band keeps its height and the «?» its place. */
+.play__now[data-gone] {
+  visibility: hidden;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .play__now {
-    transition:
-      opacity var(--stage-dur-title-out) var(--stage-ease-in),
-      transform var(--stage-dur-title-out) var(--stage-ease-in);
-  }
+/* The flying copies (`spin`): the title's words, its cover from the drum, a tile on its way out. Above the scene, in the
+   box's px; render/play.ts places and moves them (transform and opacity only). */
+.play__ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.play__now[data-anim='spin'] {
-  opacity: var(--stage-spin-opacity);
-  transform: translateY(var(--stage-title-drop));
+.play__ghost,
+.play__ghost-cover {
+  position: absolute;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.play__ghost-cover {
+  transform-origin: 0 0;
+  border: 0 solid var(--color-line);
+  background: var(--color-paper) center / cover no-repeat;
+}
+
+.play__ghosts .song-tile {
+  box-shadow: 0 7px 0 var(--color-shadow);
 }
 
 /* `landing`: the title slams in (1.35 → 1, bounce); the artist follows 120 ms later. */
@@ -1503,27 +1517,8 @@
   display: none;
 }
 
-/* `landing` in the row: the tiles shift one place right and the new one slides in from the left. */
-.play__recent[data-anim='landing'] .song-tile {
-  transition: opacity var(--stage-dur-tile-slide) var(--ease-out);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .play__recent[data-anim='landing'] .song-tile {
-    transition:
-      transform var(--stage-dur-tile-slide) var(--ease-out),
-      opacity var(--stage-dur-tile-slide) var(--ease-out);
-  }
-}
-
-.play__recent[data-anim='landing'].is-entering .song-tile {
-  transform: translateX(calc(-100% - var(--stage-gap)));
-  transition: none;
-}
-
-.play__recent[data-anim='landing'].is-entering .song-tile:first-child {
-  opacity: 0;
-}
+/* The row moves as the title becomes its first tile (`spin`) and on a landing whose Spin wasn't seen (`landing`):
+   render/play.ts slides the tiles (Web Animations, `--stage-dur-fly`, `--stage-dur-tile-slide`). */
 
 /* `celebrate-end` after a Line (F9): the last-3 row slides up into its place from under the screen's bottom edge, as the
    drum slides down into its band. Reduced motion: it fades in with the scene. */
@@ -3433,9 +3428,7 @@
 
   /* The "from" states that would slide or scale in: the elements start where they end, and only fade. */
   .scene[data-anim='scene-enter'].is-entering,
-  .play__now[data-anim='spin'],
   .play__now[data-anim='landing'].is-entering,
-  .play__recent[data-anim='landing'].is-entering .song-tile,
   .shuffle__tile.is-flying,
   .shuffle__tile.is-flying .shuffle__lift,
   .shuffle__tile.is-flying .shuffle__spin,

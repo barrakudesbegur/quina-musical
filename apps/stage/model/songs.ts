@@ -3,6 +3,7 @@
 // `transition.to` or the drum's target. A revealed song shows from its landing time (`atMs`, the show's
 // clock), so a message that arrives a little early never names it before the drum stops. Pure.
 import type { LandingUndone, ShowState, TransitionLanded } from '@quina/protocol';
+import { turningAt, type MotionView } from './motion.ts';
 
 /** A landed song, as the stage may draw it. */
 export interface StageSong {
@@ -78,3 +79,27 @@ export function visibleSongs(songs: readonly StageSong[], nowMs: number, count: 
 
 /** A stable key for a list of visible songs (to skip DOM writes when nothing changed). */
 export const songsKey = (songs: readonly StageSong[]): string => songs.map((s) => `${s.songId}@${s.atMs}`).join(',');
+
+/** The play screen at a moment (29 Nov, F3): the title (none while the drum turns) and the played cards' row, newest first. */
+export interface PlayLayout {
+  title: StageSong | null;
+  row: StageSong[];
+}
+
+/**
+ * The play screen's title and row at `nowMs`, from the round's revealed songs (`songs`, newest first, each from its
+ * landing time) and the drum's motion: the newest landed by then is the title and the `count` before it the row. While
+ * the drum turns (`turningAt`: from a Spin's or a Suspense's start until its landing shows) the title has become the
+ * newest played card (ANIMATIONS.md `spin`): no title, and the row the `count` newest. So too while a landing is known
+ * but its time hasn't come (the snapshot that names it can arrive a moment before the drum stops): the landed song is
+ * the title from its landing time, never the previous one back for a moment, and the row stays as it was.
+ */
+export function playLayout(songs: readonly StageSong[], motion: MotionView | null, nowMs: number, count: number): PlayLayout {
+  const visible = visibleSongs(songs, nowMs, count + 1);
+  const landing = songs.some((s) => s.atMs > nowMs);
+  if (landing || turningAt(motion, nowMs, visible[0]?.atMs ?? null)) return { title: null, row: visible.slice(0, count) };
+  return { title: visible[0] ?? null, row: visible.slice(1, 1 + count) };
+}
+
+/** A stable key for a play layout (to skip DOM writes when nothing changed). */
+export const layoutKey = (layout: PlayLayout): string => `${layout.title ? songsKey([layout.title]) : '-'}|${songsKey(layout.row)}`;

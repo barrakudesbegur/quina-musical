@@ -1,7 +1,7 @@
 // The drum's motion as the stage knows it: timestamps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { breathPeriodMs, motionAt, motionView, pruneSpinNote, type SpinNote } from '../../../../stage/model/motion.ts';
+import { breathPeriodMs, motionAt, motionView, pruneSpinNote, turningAt, type SpinNote } from '../../../../stage/model/motion.ts';
 
 const spinNote: SpinNote = { id: 'tr-1', spinStartAtMs: 1000, landAtMs: 8000, autoReleaseAtMs: null };
 const transition = { id: 'tr-1', recipe: 'R7' as const, phase: 'late' as const, to: 74, landAtMs: 8000 };
@@ -54,4 +54,20 @@ test('a Spin turned into a Suspense (D177, `fromSpin`): same id, no cancel first
     assert.equal(motionAt(m, 9000), 'suspense', 'still open past the Spin’s landing time');
   }
   assert.equal(pruneSpinNote(turned, { transition: null, suspense }), turned, 'the note outlives the snapshot, as the same run');
+});
+
+test("the title's drum turns from the Spin's start until its own landing shows or the snapshot drops it (F3)", () => {
+  const m = motionView({ transition, suspense: null }, spinNote);
+  assert.equal(turningAt(m, 900, 500), false, 'before its start');
+  assert.equal(turningAt(m, 1000, 500), true, 'from its start');
+  assert.equal(turningAt(m, 8200, 500), true, 'past its landing time while its landing has not come in');
+  assert.equal(motionAt(m, 8200), 'idle', "(the drum's own motion has landed)");
+  assert.equal(turningAt(m, 8200, 8000), false, 'its landing on screen ends it, before the snapshot drops it');
+  assert.equal(turningAt(motionView({ transition: null, suspense: null }, null), 8200, 500), false, 'landed or cancelled: no motion');
+  const joined = motionView({ transition, suspense: null }, null);
+  assert.equal(turningAt(joined, 500, 400), true, 'a late join is already turning…');
+  assert.equal(turningAt(joined, 8100, 8000), false, '… until the landing at its landing time shows');
+  assert.equal(turningAt(joined, 8100, 7999.99), false, 'a landing stamped a hair before its landing time is still its own');
+  const suspense = motionView({ transition: null, suspense: { id: 'tr-1', sinceMs: 2000, autoReleaseAtMs: 60_000 } }, null);
+  assert.equal(turningAt(suspense, 2500, 500), true, 'a Suspense turns too');
 });
