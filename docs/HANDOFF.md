@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D384**, **U251**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D396**, **U260**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -21,7 +21,15 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (29 Nov, ~7 pm; the user cleared the session here): 0.1.3 released; the user's from-scratch test under way
+## Now (29 Nov, ~11 pm): 0.1.4 released and deployed; 0.1.5 being integrated
+
+The user tested 0.1.3 and sent notes F1–F32 (docs/whats-left.md §14 has F1–F24's table; D387–D395; U253–U259). "Fix all of them autonomously and push and deploy"; later "Dont wait for my okay to release, you can release always you think it is a good moment" (memory: releases need no OK now).
+- **0.1.4 = 4b414a38** (F1–F24 as pushed in 273ca5d4; all suites + e2e green there). Release run 46313982975 OK; cloud deployed (version 14906a27) from 4b414a38: /mac/ 302 to mac-v0.1.4, appcast lists 0.1.4. New covers (Break/Pausa/hold) and hold titles pushed to R2 (163 + 7 blobs).
+- **0.1.5 integration:** the orchestrator's scratchpad worktree wt-main = origin/main + 18 commits: the combined verify's fixes (the title flight vs the Line Celebration's end, no doubled title/cover, the ✓ badge from the 2nd Check, Svelte derived_inert in the hold gesture, F25 Check catch-up on projector and console, F17 `comingSpin` so «+N s» is the real Spin, the victory track's name/cover) and the Break round (F32 Parlem ducks the Break's music, F31 `intervalEnd` command + journal kind `interval.end` + console ±min / exact time, projector «1» not «<1» and «ARA» at the end, F29 played count in the header). **Blocked on:** the e2e (show.spec.ts) failing at the follow-ups' candidate 496895de: the show stays in its claim hold after the Line's Celebration; an agent is bisecting it. **Deploy order for 0.1.5:** the cloud first (new journal kind), then the release.
+- **Waiting on the user (asked in chat, numbered there):** 1–6 → U253–U259; 7–10 the kind of loop per place (Repeat vs phrase loop; the seam; Suspense; game tracks) with the GLOSSARY terms Repeat / Phrase loop / Track loop / Music set / Seam; 11 the 2 s «Línia correcta!» plaque after «Celebrem»; 12 «ARA» at the Break's end (built as default); 13 Parlem at the doors and the end screen (today a tap does nothing; recommend duck like the Break); 14 the Heat (temperature) rule: noise can lower it within a Phase (as specified) vs only climbing within a climb. Log them as U260+ when next touching open-questions.
+- **Follow-ups named by agents:** autoAdvanceFinal still in protocol/journal; canvas boards not redrawn for this batch; dark sponsor logos hard to see on the night sky; event.md still mentions slips (organizers' facts).
+
+## Before (29 Nov, ~7 pm; the user cleared the session here): 0.1.3 released; the user's from-scratch test under way
 
 - **0.1.3 released and deployed (174b22f3):** the /mac/ links redirect to mac-v0.1.3. 0.1.2 pulled 16 blobs at once but fetch put them on one HTTP/2 connection; 0.1.3 downloads each on its own HTTP/1.1 connection (about 25 MB/s from Cyprus, 8 GB in about 6 min). The user let 0.1.2's download finish, then updates to 0.1.3 with «Cerca actualitzacions…» (the first real Sparkle update, through our 302 then GitHub's). A release run takes about 5 min. A release tag needs the user's explicit OK (auto mode refuses it otherwise).
 - **Released:** 0.1.1 (Developer ID, notarized) at https://quina.barrakudesbegur.org/mac/QuinaMusical.dmg (Admin › Eines); the cloud's `/mac/` routes redirect to `mac-v<apps/mac/package.json version>` (immutable releases, D379's note); release steps in operations.md. mac-v0.1.0 (never used) and an empty `mac-latest` prerelease remain on GitHub (deleting mac-latest: ask the user).
