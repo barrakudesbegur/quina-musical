@@ -97,6 +97,8 @@ export class CloudLink {
   private relayTimer: NodeJS.Timeout | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
   private lastJournalRequestMs = 0;
+  /** The `fromSeq` of the last journal request sent. */
+  private lastJournalFrom = 0;
   private lastStatusWriteMs = 0;
   private showConnected = false;
   private running = false;
@@ -187,6 +189,12 @@ export class CloudLink {
       case 'journal.entry':
         return this.addEntries([message.entry]);
       case 'journal.entries':
+        // A show on another Game than this copy's (the show process restarted with --fresh for a new Game: a testReset,
+        // «Partida nova») has none of it from where this copy stands, so the answer is empty: ask that Game from 1, once.
+        if (message.gameId && message.gameId !== this.journal.currentGameId && message.entries.length === 0 && this.lastJournalFrom !== 1) {
+          this.lastJournalRequestMs = 0;
+          return this.requestJournal(1);
+        }
         return this.addEntries(message.entries);
       case 'relay.clients': {
         // The show page (re)connected: it may have journalled while this link wasn't listening.
@@ -235,6 +243,7 @@ export class CloudLink {
     const now = this.options.now();
     if (this.relay?.readyState !== WebSocket.OPEN || now - this.lastJournalRequestMs < 5000) return;
     this.lastJournalRequestMs = now;
+    this.lastJournalFrom = fromSeq;
     this.relay.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'cmd', cmd: 'getJournal', reqId: newReqId('link'), fromSeq }));
   }
 

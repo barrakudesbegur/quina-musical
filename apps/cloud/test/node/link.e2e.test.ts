@@ -377,3 +377,31 @@ test('a hole in the journal copy is asked for again until filled, even after a r
     await relay.close();
   }
 });
+
+test('a show restarted on a new Game (--fresh, a testReset) is asked for that Game from 1, not from where the old one stood', async () => {
+  const relay = await fakeRelay();
+  const link = makeLink(relay.url, 'ws://127.0.0.1:9');
+  const asks = () => relay.received.filter((m) => (m as { cmd?: string }).cmd === 'getJournal') as { fromSeq: number }[];
+  try {
+    link.start();
+    await until('the link on the relay', () => link.status().relay);
+    const old = JournalBuilder.sampleGame('g-old');
+    relay.emit({ v, type: 'journal.entries', reqId: 'x', gameId: 'g-old', entries: old.entries.slice(0, 3) });
+    await until('the old Game copied', () => link.status().journalled === 3);
+    // The show process comes back on a new Game whose first entry went out before the link listened again: asked from
+    // where the old Game stood, it answers with its own Game and nothing from there.
+    const fresh = JournalBuilder.sampleGame('g-new');
+    relay.emit({ v, type: 'journal.entries', reqId: 'y', gameId: 'g-new', entries: [] });
+    await until('the new Game asked from 1', () => asks().at(-1)?.fromSeq === 1, 3000);
+    relay.emit({ v, type: 'journal.entries', reqId: 'z', gameId: 'g-new', entries: fresh.entries.slice(0, 1) });
+    await until('the link on the new Game', () => link.status().gameId === 'g-new');
+    // An empty answer for a Game it already asked from 1 asks nothing more.
+    const count = asks().length;
+    relay.emit({ v, type: 'journal.entries', reqId: 'w', gameId: 'g-other', entries: [] });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(asks().length, count);
+  } finally {
+    link.stop();
+    await relay.close();
+  }
+});
