@@ -258,3 +258,21 @@ def test_a_hold_tracks_cover_is_its_embedded_picture_and_its_json_says_so(tmp_pa
     assert dimensions(tmp_path / "cache" / "pictured.jpg") == ("mjpeg", 640, 640)
     assert json.loads((tmp_path / "data" / "plain.json").read_text())["cover"] is False
     assert not (tmp_path / "cache" / "plain.jpg").exists()
+
+
+@needs_ffmpeg
+def test_a_hold_tracks_title_and_artist_come_from_its_tags_without_invisible_marks(tmp_path, monkeypatch):
+    monkeypatch.setattr(hold, "OUT", tmp_path / "data")
+    (tmp_path / "data").mkdir()
+    song = synth_song(tmp_path / "plain.mp3", 0.5, seconds=2)
+    tagged = tmp_path / "tagged.mp3"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(song), "-c", "copy",
+                    "-metadata", "title=Grand Prix - 1st Place\u200e", "-metadata", "artist=Ryu Nagamatsu", str(tagged)], check=True)
+    for src in (song, tagged):
+        result = {"name": src.stem, "file": src.name}
+        (tmp_path / "data" / f"{src.stem}.json").write_text(json.dumps(result))
+        hold.save_tags(src, result)
+    saved = json.loads((tmp_path / "data" / "tagged.json").read_text())
+    assert (saved["title"], saved["artist"]) == ("Grand Prix - 1st Place", "Ryu Nagamatsu")
+    plain = json.loads((tmp_path / "data" / "plain.json").read_text())
+    assert (plain["title"], plain["artist"]) == (None, None)

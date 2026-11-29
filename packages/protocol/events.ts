@@ -363,6 +363,9 @@ export interface CelebrationInfo {
   music: CelebrationMusic;
   /** Parlem is on (D117): its music is ducked under the presenters' voices (`hold`). */
   parlem: boolean;
+  /** The victory track playing as its music (`music` 'victory'), once the engine has started it: its title and artist
+   *  from the track's tags, its cover on the relay (`/holdcovers/<name>.jpg`, F23) or null. Absent otherwise. */
+  track?: { title: string; artist: string | null; cover: string | null };
 }
 
 /** A Claim the presenters decided valid. */

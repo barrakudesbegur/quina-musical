@@ -77,3 +77,12 @@ test("a Celebration names its own music once its song has gone: the Winning song
   assert.equal(celebrationBed({ ...gone, celebration: { ...gone.celebration, winningSongId: 9999 } }), null);
   assert.equal(celebrationBed({ ...gone, celebration: null }), null);
 });
+
+test("the Celebration's victory track is named with its cover once the engine says which (F23), as the Break's tracks are", () => {
+  const bingo = FIXTURES.celebrationBingo(NOW).state;
+  const track = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+  const playing = { ...bingo, current: null, celebration: { ...bingo.celebration!, track } };
+  assert.deepEqual(nowLine(playing, 'celebration', null).sound, { kind: 'playlist', ...track });
+  assert.deepEqual(celebrationBed({ ...playing, celebration: { ...playing.celebration, track: { ...track, artist: null, cover: null } } }), { kind: 'playlist', title: track.title, artist: '', cover: null });
+  assert.deepEqual(celebrationBed({ ...bingo, current: null }), { kind: 'music', music: 'victory' }, 'not started yet: «Música de celebració»');
+});

@@ -7,7 +7,7 @@
   last resort. A cover inside a rounded frame keeps its corners concentric: its radius is the frame's minus the space
   between them (song-tile.css).
 
-  Slots: `leading` (data: an index, «+1»), the cover (data: `songId`), `kicker` (data) or `head` (a snippet in its
+  Slots: `leading` (data: an index, «+1»), the cover (data: `songId`, or `cover`: a music track's own, F23), `kicker` (data) or `head` (a snippet in its
   place: a panel's heading), `title` and `artist` (data), `meta` (a snippet under the artist: a chip or a tag),
   `trailing` (a snippet at the end: the ring, the card marks, a countdown). `morph` marks the cover, title and artist
   for the console's next-to-now morph (`data-morph`). Native attributes and `class` pass through; `as` picks the
@@ -22,6 +22,8 @@
 
   interface Props {
     songId: number | null;
+    /** A music track's own cover instead of a song's (Cover's `src`, F23: the Celebration's victory track). */
+    cover?: string | null;
     title: string;
     artist?: string | null;
     layout?: Layout;
@@ -40,6 +42,7 @@
 
   let {
     songId,
+    cover = null,
     title,
     artist = null,
     layout = 'row',
@@ -59,7 +62,7 @@
 
 <svelte:element this={as} {...rest} class="song-tile {className}" data-layout={layout}>
   {#if leading}<span class="song-tile__leading" aria-hidden="true">{leading}</span>{/if}
-  {#if layout !== 'headline'}<Cover {songId} fallback={coverFallback} class="song-tile__cover" morph={morph ? 'cover' : null} />{/if}
+  {#if layout !== 'headline'}<Cover {songId} src={cover} fallback={coverFallback} class="song-tile__cover" morph={morph ? 'cover' : null} />{/if}
   <span class="song-tile__text">
     {#if head}{@render head()}{:else if kicker}<span class="song-tile__kicker">{kicker}</span>{/if}
     <span class="song-tile__title" {lang} data-morph={morph ? 'title' : undefined}>{title}</span>

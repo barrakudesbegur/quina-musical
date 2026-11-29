@@ -68,6 +68,9 @@ interface TrackLoop {
 interface FileTrack {
   title: string;
   name: string;
+  /** What the screens name it by (F23, the victory track): its tags' title and artist (tools/prep/hold.py), and its cover
+   *  on the relay, or null. */
+  label: HoldTrackLabel;
   mood: HoldMusicMood;
   preferred: 0 | 1;
   loops: TrackLoop[];
@@ -76,6 +79,13 @@ interface FileTrack {
 }
 
 export type HoldTrack = FileTrack;
+
+/** A track as the screens name it (the state's Celebration `track`). */
+export interface HoldTrackLabel {
+  title: string | null;
+  artist: string | null;
+  cover: string | null;
+}
 
 /** The loop playing now, of `mood`. */
 interface HoldVoice {
@@ -132,6 +142,8 @@ export class HoldMusic {
   voice: HoldVoice | null;
   starting: Promise<void> | null;
   turns?: Map<HoldMusicMood, number>; // per mood, how many times a track was picked
+  /** A track starts (not a loop's repeat, nor Pausa's resume): its mood and how the screens name it. */
+  onTrack: ((mood: HoldMusicMood, label: HoldTrackLabel) => void) | null = null;
 
   constructor(graph: AudioGraph) {
     this.graph = graph;
@@ -168,9 +180,11 @@ export class HoldMusic {
         if (category !== 'error' && category !== 'celebration' && category !== 'intro') continue;
         // The composer's loop body (analysis `preferred`) plays first; bar loops are fallbacks.
         const ordered = [...loops].sort((a, b) => Number(Boolean(b.preferred)) - Number(Boolean(a.preferred)));
+        const text = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : null);
         this.tracks.push({
           title: name,
           name,
+          label: { title: text(meta.title), artist: text(meta.artist), cover: meta.cover === true ? `/holdcovers/${encodeURIComponent(name)}.jpg` : null },
           mood: category,
           preferred: ordered[0]?.preferred ? 1 : 0,
           loops: ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: l.gainToTargetDb ?? 0, bpm: l.bpm,
@@ -289,6 +303,7 @@ export class HoldMusic {
       source, gain, lpf, title: `${track.title}${track.loops.length > 1 ? ` · loop ${(track.next - 1) % track.loops.length + 1}` : ''}`, trackGain, levelDb, mood: asked, grid,
       startAt: when, offsetSec: 0, bars: loop.bars, beatsPerBar: loop.beatsPerBar,
     };
+    this.onTrack?.(asked, track.label);
   }
 
   /** A mood's slider (D139): the fail's, the win's (the victory track), the intros'. */

@@ -7,7 +7,7 @@
 //     as NowPlaying names it);
 //   - the round's song (`current`);
 //   - a Celebration's own music once the song before it has gone (celebrationBed): its Winning song's loop, or the
-//     victory track;
+//     victory track (named, with its cover, once the engine says which: F23);
 //   - nothing.
 // In a Check, the music from before it keeps playing far down (D118, D191): `low`. Pure.
 import type { ShowScene, ShowState, ThrowSong } from '@quina/protocol';
@@ -17,6 +17,7 @@ export type InsteadMusic = 'hold' | 'error';
 
 export type NowSound =
   | { kind: 'throw'; song: ThrowSong; title: string; artist: string }
+  /** A music track: a set's (the Break's, Pausa's, the end's), or a Celebration's victory track. */
   | { kind: 'playlist'; title: string; artist: string; cover: string | null }
   | { kind: 'music'; music: InsteadMusic | 'victory' }
   | { kind: 'song'; songId: number; title: string; artist: string }
@@ -49,10 +50,11 @@ function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
  * still current, or for a Winning song the landings don't name. (A Celebration's «Ara sona» said «No sona cap cançó»
  * while its Winning song played on, on both hosts: the console read `current` alone.)
  */
-export function celebrationBed(state: ShowState): Extract<NowSound, { kind: 'song' } | { kind: 'music' }> | null {
+export function celebrationBed(state: ShowState): Extract<NowSound, { kind: 'song' } | { kind: 'music' } | { kind: 'playlist' }> | null {
   const c = state.celebration;
   if (!c || state.current) return null;
-  if (c.music === 'victory') return { kind: 'music', music: 'victory' };
+  // The victory track by its name and cover once the engine has started it, as the Break's tracks are.
+  if (c.music === 'victory') return c.track ? { kind: 'playlist', title: c.track.title, artist: c.track.artist ?? '', cover: c.track.cover } : { kind: 'music', music: 'victory' };
   const won = c.music === 'winningSong' ? state.landings.find((l) => l.songId === c.winningSongId && !l.undone) : null;
   return won ? { kind: 'song', songId: won.songId, title: won.title, artist: won.artist } : null;
 }

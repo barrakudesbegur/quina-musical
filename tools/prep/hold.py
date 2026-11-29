@@ -28,10 +28,11 @@ For each track:
      loops spread over the sections, with their loudness, and mark each as inside the intro/outro or not;
   7. render cache/hold/audition/<name>-<k>.flac (each loop 3 times) and measure the seam jumps in them;
   8. its cover (F23), when the file has one embedded: cache/hold/<name>.jpg (steps/cover_art.py), which the relay
-     serves at /holdcovers/<name>.jpg; made for an up-to-date track too, without analysing it again.
+     serves at /holdcovers/<name>.jpg, and its title and artist from the file's tags (the screens name the track: the
+     Celebration's victory track); both made for an up-to-date track too, without analysing it again.
 
-Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved) and
-data/hold-report.md.
+Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved, `title` and
+`artist`, null without a tag) and data/hold-report.md.
 """
 from __future__ import annotations
 
@@ -41,6 +42,7 @@ import hashlib
 import json
 import re
 import subprocess
+import unicodedata
 import sys
 import time
 from pathlib import Path
@@ -1123,6 +1125,37 @@ def analyze(src: Path, category: str, force: bool) -> dict:
     return result
 
 
+def source_tags(src: Path) -> tuple[str | None, str | None]:
+    """The source's own title and artist tags (the container's, else its audio stream's), without invisible
+    formatting characters (a gamerip's title ends in a left-to-right mark); None for a tag it lacks."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=title,artist:stream_tags=title,artist",
+                              "-of", "json", str(src)], capture_output=True, text=True, check=False).stdout
+        doc = json.loads(out or "{}")
+    except (OSError, ValueError):
+        return None, None
+    tags = [doc.get("format", {}).get("tags") or {}] + [s.get("tags") or {} for s in doc.get("streams") or []]
+
+    def tag(key: str) -> str | None:
+        for t in tags:
+            value = next((v for k, v in t.items() if k.lower() == key), None)
+            clean = "".join(ch for ch in str(value or "") if unicodedata.category(ch) != "Cf").strip()
+            if clean:
+                return clean
+        return None
+
+    return tag("title"), tag("artist")
+
+
+def save_tags(src: Path, result: dict) -> None:
+    """The track's title and artist from its source's tags (the screens name the track with them: the Celebration's
+    victory track), in data/hold/<name>.json (written only when they changed; null without a tag)."""
+    title, artist = source_tags(src)
+    if result.get("title") != title or result.get("artist") != artist or "title" not in result:
+        result["title"], result["artist"] = title, artist
+        (OUT / f"{result['name']}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False))
+
+
 def save_cover(src: Path, result: dict, force: bool) -> bool:
     """The track's embedded cover as cache/hold/<name>.jpg (these files come with no playlist, so no URL to fall back
     on), and its `cover` in data/hold/<name>.json (written only when it changed)."""
@@ -1318,6 +1351,7 @@ def main() -> int:
             continue
         result = analyze(src, category, args.force)
         save_cover(src, result, args.force)
+        save_tags(src, result)
 
     results = [json.loads((OUT / f"{p.stem}.json").read_text()) for p, _ in files if (OUT / f"{p.stem}.json").exists()]
     index = {
@@ -1332,6 +1366,7 @@ def main() -> int:
                                     "endSample": loop["endSample"]} for loop in r["loops"] if loop.get("preferred")), None),
             "flags": r["flags"],
             "cover": r.get("cover") is True,
+            "title": r.get("title"), "artist": r.get("artist"),
         } for r in results],
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1, allow_nan=False))

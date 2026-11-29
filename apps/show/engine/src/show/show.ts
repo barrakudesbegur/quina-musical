@@ -929,6 +929,8 @@ export class Show {
   winningHook: string | null = null;
   /** The Winning song of the Celebration just left (its music plays on into the next Spin). */
   lastWinningSongId: number | null = null;
+  /** The victory track the Celebration's music started (the runtime says which, holdTrack): the state names it (F23). */
+  victoryTrack: { title: string; artist: string | null; cover: string | null } | null = null;
   interval: IntervalInfo | null = null;
   /** The Interval playlist's track playing (the runtime reports it on each handover), while its music plays. */
   intervalNow: IntervalTrackInfo | null = null;
@@ -3649,6 +3651,18 @@ export class Show {
     this.emit({ type: 'celebration.started', celebration: { ...celebration, cardIds: [...celebration.cardIds] } });
   }
 
+  /**
+   * The runtime started a Hold music track (audio/holdmusic.ts onTrack): a Celebration's victory track is named in the
+   * state, with its cover (F23), as the Break's tracks are. Other moods are named by kind only.
+   */
+  holdTrack(mood: 'error' | 'celebration' | 'intro', label: { title: string | null; artist: string | null; cover: string | null }): Effect[] {
+    if (mood === 'celebration' && this.celebration?.music === 'victory' && label.title) {
+      this.victoryTrack = { title: label.title, artist: label.artist, cover: label.cover };
+      this.emitState();
+    }
+    return this.flush();
+  }
+
   /** The Celebration's Clear fanfare and impact, now (on the win's slider). */
   celebrationSounds() {
     const at = this.env.now() + 0.05;
@@ -3708,6 +3722,7 @@ export class Show {
     const c = FLOW.celebration;
     const levelDb = choice === 'winningSong' ? c.winningSongDb : choice === 'victory' ? c.victoryDb : HOLD.holdMusicLevelDb;
     this.out.push({ type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec: c.musicFadeSec, levelDb });
+    this.victoryTrack = null; // until the runtime says which track it started (holdTrack)
     this.current = null;
     this.holdMusic = false;
     this.bed = choice === 'holdMusic' ? null : choice;
@@ -4641,7 +4656,9 @@ export class Show {
       claims: this.claims.map(copyClaim),
       check: this.checkInfo(),
       celebrationNext: this.celebrationNext ? { ...this.celebrationNext } : null,
-      celebration: this.celebration ? { ...this.celebration, cardIds: [...this.celebration.cardIds] } : null,
+      celebration: this.celebration
+        ? { ...this.celebration, cardIds: [...this.celebration.cardIds], ...(this.celebration.music === 'victory' && this.victoryTrack ? { track: { ...this.victoryTrack } } : {}) }
+        : null,
       interval: this.interval ? { ...this.interval } : null,
       winners: this.winners.map((w) => ({ ...w })),
       resume: this.resumeToken(),

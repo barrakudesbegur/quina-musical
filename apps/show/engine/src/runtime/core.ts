@@ -158,6 +158,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
   let core: EngineCore;
   const loader = new SongLoader(ctx);
   const holdMusic = new HoldMusic(graph);
+  holdMusic.onTrack = (mood, label) => core.show && core.run(core.show.holdTrack(mood, label));
   // The music sets (D129), each on its own player and slider; how far a Game's order has got is kept per pool and set,
   // so a reload doesn't repeat tracks. The end's set is the breaks' tracks in their playlist order for now (U97).
   const setPlayer = (set: MusicSet, folder: string, ordered: boolean, out: AudioNode = graph.vol[set], key: string = set) => {

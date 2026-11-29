@@ -34,9 +34,10 @@
   const music = $derived(!ring?.holdMusic ? null : ring.state === 'checkFailed' ? 'error' : ring.state === 'paused' ? 'pause' : 'hold');
   /** A throw song playing on its own (no song, no music instead, no playlist under it: IntervalMusic names that one). */
   const thrown = $derived(snap ? soloThrow(snap, music) : null);
-  /** A Celebration's own music once its song has gone: the Winning song's loop (named as the song), or the victory track. */
+  /** A Celebration's own music once its song has gone: the Winning song's loop (named as the song), or the victory track
+   *  (by its name and cover once the engine says which; until then «Música de celebració»). */
   const bed = $derived(snap && !music ? celebrationBed(snap) : null);
-  const song = $derived(snap?.current ?? (bed?.kind === 'song' ? bed : null));
+  const song = $derived(snap?.current ?? (bed?.kind === 'song' || bed?.kind === 'playlist' ? bed : null));
   const since = $derived(ring?.sinceMs != null ? formatCountdown(elapsedSec(ring.sinceMs, model.show.now)) : '0:00');
   const chip = $derived.by(() => {
     if (!ring) return null;
@@ -72,7 +73,8 @@
     <SongTile
       layout="feature"
       class="now-playing__tile"
-      songId={music ? null : (song?.songId ?? null)}
+      songId={music || !song || !('songId' in song) ? null : song.songId}
+      cover={bed?.kind === 'playlist' ? bed.cover : null}
       title={name}
       artist={music ? null : (song?.artist ?? thrown?.artist ?? null)}
       morph={!music && snap.current !== null}
