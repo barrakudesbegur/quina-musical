@@ -4,6 +4,15 @@ import assert from 'node:assert/strict';
 import { activeHeatSample, garlandLook, garlandWings, heatDisplay } from '../../../../stage/model/garland.ts';
 import { garlandLayout } from '../../../../../packages/ui/motion/garland.ts';
 import { STAGE } from '../../../../stage/config.ts';
+import { readFileSync } from 'node:fs';
+
+const CSS = readFileSync(new URL('../../../../stage/stage.css', import.meta.url), 'utf8');
+/** A px token of the stage's root (stage.css). */
+const px = (name: string): number => {
+  const m = CSS.match(new RegExp(`${name}: (-?[\\d.]+)px;`));
+  assert.ok(m, name);
+  return Number(m[1]);
+};
 
 test('cool, warm and hot looks, each with its pattern', () => {
   const cool = garlandLook(0);
@@ -72,4 +81,18 @@ test('the wings past the box: the same swags and bulb spacing, the box\'s part d
   });
   assert.deepEqual(garlandWings(box, 0), { shape: box, wing: 0, first: 0 }, 'no wings');
   assert.equal(garlandWings(box, 1).wing, 0, 'one swag would hold 8.5 bulbs: left out');
+});
+
+test('every bulb shows whole, the ones by the hooks too: the garland hangs from the screen\'s top edge (F5)', () => {
+  const box = STAGE.garland;
+  const top = px('--stage-garland-top');
+  const { shape } = garlandWings(box, box.wingSwags);
+  // A bulb's cap starts its border above where it hangs from the wire (stage.css .garland__shell::before).
+  const highest = Math.min(...garlandLayout(shape).lights.map((l) => l.y)) - px('--stage-bulb-border');
+  assert.ok(top + highest >= 0, `the highest bulb's cap at ${top + highest} px`);
+  assert.ok(top + box.top >= 0, 'the hooks on the screen, not above it');
+  // …and no lower than it needs: the swags' lowest bulbs stay over the top of the drum's band (72 px down), whose covers
+  // start well under it.
+  const lowest = Math.max(...garlandLayout(shape).lights.map((l) => l.y)) + px('--stage-bulb-cap-h') + px('--stage-bulb-h');
+  assert.ok(top + lowest <= STAGE.drumBand.top + 40, `the lowest bulb's foot at ${top + lowest} px`);
 });
