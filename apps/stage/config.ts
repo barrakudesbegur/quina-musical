@@ -55,7 +55,6 @@ export const STAGE = Object.freeze({
    * (the user's canvas comment #86). A null moment leaves the sticker out (its plaque centres its text instead).
    * - `checkFailed`: the squashed ninos beside a failed Check's big ✗ (`check-result`), by card number.
    * - `before`: the sitting nino on the QR's top-right corner before the Game.
-   * - `interval`: the two ninos either side of the Interval's countdown, by the coming round.
    * - The Desgraciat round: `standUp`, a hands-up nino beside the round's name at its intro ("everyone stand up"; its
    *   Celebration is a Quina's, D331); `checkFallen`, the sitting nino beside a fallen card's big ✗ (`check-fallen`: the
    *   card sat down).
@@ -70,7 +69,6 @@ export const STAGE = Object.freeze({
     checkFallen: 'fallen' as NinoMoment | null,
     standUp: 'standUp' as NinoMoment | null,
     before: 'before' as NinoMoment | null,
-    interval: 'break' as NinoMoment | null,
     pause: 'pause' as NinoMoment | null,
     celebration: Object.freeze({ line: 'lineCelebration', bingo: 'bingoCelebration' } as Record<CelebrationLook, NinoMoment | null>),
   }),
@@ -115,6 +113,20 @@ export const STAGE = Object.freeze({
    * `perPage` tiles a row (as many as fit the 1440 px box) and `pageMs` a page.
    */
   sponsorStrip: Object.freeze({ rows: 1, pxPerSec: 60, tileStepPx: 264, perPage: 5, pageMs: 8000 }),
+  /**
+   * The Break (board Projector-Descans-D342, approved by D359), in the box (px):
+   * - `timeline`: the night's timeline at the top, its row `top` and `height` (the pill 100 px high, 8 px round the
+   *   balls); 84 px balls `gap` apart, the long Descans's gap `longGap` (model/break-timeline.ts).
+   * - `wall`: the two-row sticker wall (D339, D342; packages/ui sticker-wall-dom.ts), `top` and `height` (both rows and
+   *   the gap between them: the tallest sticker fills a row, 221 px as on the board, the top row's bottom at 846 px and
+   *   the bottom row 28 px under it, so a very tall sticker in the bottom row is cut by the screen's edge, as drawn),
+   *   `gap` between stickers and between the rows, at `sponsorStrip.pxPerSec`.
+   * The countdown and the price sit centred in the room between the two (stage.css).
+   */
+  break: Object.freeze({
+    timeline: Object.freeze({ top: 36, height: 110, ball: 84, gap: 22, longGap: 120, pillPad: 8 }),
+    wall: Object.freeze({ top: 625, height: 470, gap: 28 }),
+  }),
   shuffle: Object.freeze({
     /** Where the grid of covers lies, in the box (px). */
     area: Object.freeze({ x: 40, y: 40, width: 1360, height: 1000 }),

@@ -21,7 +21,8 @@ import { cardTypeBadge, checkCells, checkTypeOk, NO_CHECK_MEMORY, shownCheck, ve
 import { nightCardTypes, type NightCardType } from './model/night.ts';
 import { shuffleTimeline, type ShuffleTimeline } from './model/shuffle.ts';
 import { playerAppLink } from './model/qr.ts';
-import { STAGE_TEXT, nextRoundLabel } from './strings.ts';
+import { breakTimeline, type BreakTimeline } from './model/break-timeline.ts';
+import { STAGE_TEXT } from './strings.ts';
 
 /** A sponsor as the projector shows it (`label`: its public name; a winner's name never gets here). `logo` is its
  * sticker, the prepared file shown as it is (D328), or null while it has none (its name shows). */
@@ -94,28 +95,29 @@ export interface CelebrationView {
   sponsors: SponsorView[];
 }
 
-/** The Interval: the next round and the countdown guide. No winning card numbers, no QR, no prizes. */
+/** The Interval (the Break, D308, D359): the night's timeline, the countdown guide, the coming round's card price and the
+ * sponsors. No round name (the timeline says it), no winning card numbers, no QR, no prizes. */
 export interface IntervalView {
   scene: 'interval';
   /** The round about to start (named `nextRound`: `next` is the private next song everywhere else). */
   nextRound: RoundView;
-  /** "Següent: Quina 4" (strings.ts nextRoundLabel; no total, D305). */
-  plate: string;
+  /** The night so far, the coming round and the rest (model/break-timeline.ts), or null without a plan. */
+  timeline: BreakTimeline | null;
   sinceMs: number;
   guideEndMs: number | null;
   sponsors: SponsorView[];
-  /** The coming round's card and its price (ANIMATIONS.md `price-tag`), or null when no price is set. */
+  /** What a card costs for the coming round (D61, D64: card-types.json through comingRoundPrice), or null when no price
+   * is set. */
   price: PriceView | null;
 }
 
-/** A card type's price tag: its name and colour, and the price in cents. */
+/** The coming round's card: its type's name and the price in cents. */
 export interface PriceView {
   label: string;
-  color: string;
   cents: number;
 }
 
-const priceView = (p: ComingRoundPrice | null): PriceView | null => (p ? { label: p.label.name, color: p.label.color, cents: p.cents } : null);
+const priceView = (p: ComingRoundPrice | null): PriceView | null => (p ? { label: p.label.name, cents: p.cents } : null);
 
 /** Thanks and the sponsors' credits; no winning card numbers. */
 export interface AfterView {
@@ -257,7 +259,7 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       return {
         scene,
         nextRound: roundView(next, plan),
-        plate: nextRoundLabel(next, plan),
+        timeline: breakTimeline(plan, number),
         sinceMs: i?.sinceMs ?? 0,
         guideEndMs: i?.guideEndMs ?? null,
         sponsors: sponsorsOf(plan),

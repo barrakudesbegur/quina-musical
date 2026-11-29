@@ -10,6 +10,7 @@ import { celebrationSponsors, moneySponsors } from '../../../../../packages/ui/p
 import { parseCards, type Catalog } from '../../../../../packages/ui/data/catalog.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { stageView, type StageView } from '../../../../stage/view.ts';
+import { breakTimeline } from '../../../../stage/model/break-timeline.ts';
 import { checkReveal, firstMiss, NO_CHECK_MEMORY, plaqueSpot, typeReveal } from '../../../../stage/model/check.ts';
 import { STAGE_TEXT } from '../../../../stage/strings.ts';
 
@@ -313,7 +314,8 @@ test('a missing plan hides the sponsors', () => {
   assert.equal(view.body.scene, 'interval');
   if (view.body.scene !== 'interval') return;
   assert.deepEqual(view.body.sponsors, []);
-  assert.equal(view.body.plate, 'Següent: Quina 4', 'the number from the plan number; no total (D305)');
+  assert.equal(view.body.nextRound.label, 'Quina 4', 'the number from the plan number; no total (D305)');
+  assert.equal(view.body.timeline, null, 'no plan, no timeline of the night');
 });
 
 test('check: the card grid from the catalog, the Line row, the songs revealed so far', () => {
@@ -571,14 +573,14 @@ test("the Especial round's Check draws the especial card's side 2, and its badge
   assert.equal(one.body.check.cardType?.label, 'Desgraciat');
 });
 
-test('interval: the next round, the count and the countdown guide; no winners, no QR, no prizes', () => {
+test('interval: the next round, the timeline and the countdown guide; no winners, no QR, no prizes', () => {
   const state = withSecrets('interval');
   const view = stageView(state, flowOf(state), SAMPLE_PLAN, CATALOG);
   if (view.body.scene !== 'interval') return assert.fail('not interval');
   assert.deepEqual(view.body, {
     scene: 'interval',
     nextRound: { number: 4, special: false, desgraciat: false, label: 'Quina 4' },
-    plate: 'Següent: Quina 4',
+    timeline: breakTimeline(SAMPLE_PLAN, 4),
     sinceMs: NOW - 40_000,
     guideEndMs: NOW + 140_000,
     sponsors: SAMPLE_PLAN.sponsors.map((s) => ({ label: s.name, logo: s.logo })),
@@ -589,7 +591,7 @@ test('interval: the next round, the count and the countdown guide; no winners, n
   const withPrice = stageView(state, flowOf(state), SAMPLE_PLAN, priced);
   if (withPrice.body.scene !== 'interval') return assert.fail('not interval');
   const left = SAMPLE_PLAN.rounds.filter((r) => r.kind === 'normal' && r.number >= 4).length;
-  assert.deepEqual(withPrice.body.price, { label: 'Cartró normal', color: '#cfe8ff', cents: 150 * left });
+  assert.deepEqual(withPrice.body.price, { label: 'Cartró normal', cents: 150 * left });
 });
 
 test('after: thanks and the sponsors only', () => {
@@ -651,7 +653,8 @@ test('the Desgraciat round is named "Quina del Desgraciat" in play, at its intro
   const intervalState = FIXTURES.intervalDesgraciat(NOW).state;
   const interval = stageView(intervalState, flowOf(intervalState), SAMPLE_PLAN, CATALOG);
   assert.ok(interval.body.scene === 'interval' && interval.body.nextRound.desgraciat && interval.body.nextRound.number === 5);
-  assert.equal(interval.body.plate, 'Següent: Quina del Desgraciat', 'no number, no total');
+  assert.equal(interval.body.nextRound.label, 'Quina del Desgraciat', 'no number, no total');
+  assert.equal(interval.body.timeline?.balls.find((b) => b.state === 'next')?.label, 'Quina del Desgraciat');
 });
 
 test('a normal round after a special one is named by its Quina number, everywhere the stage names it', () => {
@@ -668,7 +671,8 @@ test('a normal round after a special one is named by its Quina number, everywher
   const before8: FlowState = { ...interval, interval: interval.interval && { ...interval.interval, nextRound: 8 } };
   const next = stageView(before8, flowOf(before8), SAMPLE_PLAN, null);
   assert.ok(next.body.scene === 'interval');
-  assert.equal(next.body.plate, 'Següent: Quina 6', 'its name alone: no round total (D305)');
+  assert.equal(next.body.nextRound.label, 'Quina 6', 'its name alone: no round total (D305)');
+  assert.equal(next.body.timeline?.balls.find((b) => b.state === 'next')?.quina, 6, "the timeline's coming ball reads 6");
   // Without the plan the stage can't count the specials: a normal round keeps its plan number.
   const bare = stageView(last, flowOf(last), null, null);
   assert.ok(bare.body.scene === 'play' && bare.body.round?.label === 'Quina 8');

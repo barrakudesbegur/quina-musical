@@ -1,7 +1,6 @@
 // The projector's words, in Catalan. Shared terms (Quina N, Línia, QUINA!, the check results…) come from
 // ui/i18n/ca.ts; this file holds what only the projector says. Pure, so the formatting is tested.
 import { CA } from '../../packages/ui/i18n/ca.ts';
-import { roundTitle, type GamePlan, type RoundPlan } from '../../packages/ui/plan.ts';
 import type { CheckVerdict } from './model/check.ts';
 import type { CelebrationLook } from './view.ts';
 
@@ -33,12 +32,6 @@ export function priceLabel(cents: number | null): string | null {
   const whole = Math.floor(cents / 100);
   const rest = Math.round(cents % 100);
   return rest ? `${whole},${String(rest).padStart(2, '0')} €` : `${whole} €`;
-}
-
-/** The Interval's plate: "Següent: Quina 4" by its Quina number, "Següent: Quina Especial", "Següent: Quina del
- * Desgraciat" (plan.ts roundTitle). No round total on any screen (D305). */
-export function nextRoundLabel(round: Pick<RoundPlan, 'number' | 'kind'>, plan: Pick<GamePlan, 'rounds'> | null): string {
-  return CA.nextRound(roundTitle(round, plan));
 }
 
 /** What a rough countdown says. `start`: before the Game; `back`: the Interval. */
@@ -74,14 +67,17 @@ export const STAGE_TEXT = {
   specialRoundName: CA.specialRound,
   desgraciatRoundName: CA.desgraciatRound,
   priceOf: (name: string, price: string | null) => (price ? `${name}: ${price}` : name),
-  /** The Interval's price tag (U5): what a card costs for the coming round. */
+  /** The Break's price (U5, D61): what a card costs for the coming round, its accessible name. */
   priceFor: (price: string) => `Cartró: ${price}`,
+  /** The word under the Break's price, as big as it (D342; Londrina's capitals: «CARTRÓ»). */
+  cardWord: 'Cartró',
+  /** The Break's timeline of the night, its accessible name (D308). */
+  nightTimeline: 'La nit',
   sponsorsTitle: 'Amb el suport de',
   /** A Celebration's sticker collage, its accessible name: the sponsors of the prize it celebrates (D312). */
   prizeSponsors: 'Patrocinadors del premi',
-  /** The sponsors' sticker strip before the Game, its accessible name. */
+  /** The sponsors' sticker strip before the Game and the Break's wall, its accessible name. */
   sponsorsLabel: 'Patrocinadors',
-  intervalTitle: CA.scene.interval,
   minutesUnit: 'min',
   /** The Interval ring's number under a minute. */
   ringSoon: '<1',

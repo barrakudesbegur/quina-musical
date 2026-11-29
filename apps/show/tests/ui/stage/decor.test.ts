@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import QRCode from 'qrcode';
 import { playerAppLink, qrPathData } from '../../../../stage/model/qr.ts';
-import { joinCa, nextRoundLabel, priceLabel, STAGE_TEXT } from '../../../../stage/strings.ts';
+import { joinCa, priceLabel, STAGE_TEXT } from '../../../../stage/strings.ts';
 
 test('the QR path draws one run per row of dark modules, inside a quiet zone', () => {
   const dark = new Set(['0,0', '0,1', '1,1']);
@@ -47,11 +47,4 @@ test('card prices: whole euros, or with cents', () => {
   assert.equal(priceLabel(5), '0,05 €');
   assert.equal(priceLabel(null), null);
   assert.equal(priceLabel(-1), null);
-});
-
-test('the Interval\'s plate names the next round by its name alone: no round total on any screen (D305)', () => {
-  const plan = { rounds: [{ number: 1, kind: 'normal' as const }, { number: 2, kind: 'special' as const }, { number: 3, kind: 'normal' as const }] };
-  assert.equal(nextRoundLabel({ number: 1, kind: 'normal' }, plan), 'Següent: Quina 1');
-  assert.equal(nextRoundLabel({ number: 2, kind: 'special' }, plan), 'Següent: Quina Especial', 'the special round has no number');
-  assert.equal(nextRoundLabel({ number: 3, kind: 'normal' }, plan), 'Següent: Quina 2', 'the special round before it does not count');
 });

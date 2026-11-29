@@ -23,9 +23,10 @@ import {
   type CheckStepView,
   type CheckVerdict,
 } from '../../../../stage/model/check.ts';
-import { checkResultDetail, nextRoundLabel, STAGE_TEXT } from '../../../../stage/strings.ts';
+import { checkResultDetail, STAGE_TEXT } from '../../../../stage/strings.ts';
 import { UNKNOWN_CARD_TYPE_COLOR, knownCardTypes, readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
+import { roundTitle } from '../../../../../packages/ui/plan.ts';
 
 const card = { id: 57, type: 'normal', lines: [[5, 14, 64, 75], [15, 18, 60, 69], [2, 62, 16, 20]] };
 const steps: CheckStepView[] = [2, 62, 16, 20].map((songId, i) => ({ songId, landed: songId !== 20, atMs: 1000 + i * 3000, durationMs: 2500 }));
@@ -309,9 +310,9 @@ test("a fallen card's ✗ lands over the half of the card away from the song tha
 });
 
 test('the round names: "Quina del Desgraciat", never with a number; the normal rounds after it count one less', () => {
-  assert.equal(nextRoundLabel({ number: 5, kind: 'desgraciat' }, SAMPLE_PLAN), 'Següent: Quina del Desgraciat');
-  assert.equal(nextRoundLabel({ number: 5, kind: 'normal' }, null), 'Següent: Quina 5', 'no plan: the plan number');
-  assert.equal(nextRoundLabel({ number: 6, kind: 'normal' }, SAMPLE_PLAN), 'Següent: Quina 5');
+  assert.equal(roundTitle({ number: 5, kind: 'desgraciat' }, SAMPLE_PLAN), 'Quina del Desgraciat');
+  assert.equal(roundTitle({ number: 5, kind: 'normal' }, null), 'Quina 5', 'no plan: the plan number');
+  assert.equal(roundTitle({ number: 6, kind: 'normal' }, SAMPLE_PLAN), 'Quina 5');
 });
 
 // ---- what the stage keeps between snapshots: odd snapshots, the last card's fail, a discard
