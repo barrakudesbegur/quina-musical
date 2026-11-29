@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_PROTOCOL_VERSION, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_CHECKLIST, APP_PROTOCOL_VERSION, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
@@ -20,7 +20,7 @@ import { RelayClient } from './relay-client.ts';
 import { appendPreset, readPresets } from './presets.ts';
 import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs } from './screens.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
-import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type Settings } from './settings.ts';
+import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, tickChecklist, type Settings } from './settings.ts';
 import { CLOUD_ORIGIN, accessHeaders, cloudKeyFact, cloudVars, credentials, envLinkFile, keyAnswer, pingKey, readCloudKey, signInUrl, type Credentials, type KeyAnswer } from './cloud-key.ts';
 import { MACWIIPAIR, NEEDS_CLOUD_KEY, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
 import { detectSetup, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
@@ -604,6 +604,12 @@ export class Supervisor {
       case 'openLocalScreens':
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
         this.openWindows(['screens']);
+        return done;
+      case 'checklist':
+        // «Preparació» (F1): any time but while the show stops (the stop unticks them all).
+        if (!APP_CHECKLIST.includes(c.item) || typeof c.done !== 'boolean') return refuse(T.ack.badValue);
+        if (this.world.life.kind === 'stopping') return refuse(T.ack.notNow);
+        this.saveSettings(tickChecklist(this.world.settings, c.item, c.done));
         return done;
       default:
         return this.unknown(c);
@@ -1349,6 +1355,8 @@ export class Supervisor {
     this.showFailures = 0;
     this.forceStop = false;
     this.world.remote = null;
+    // The night is over (or stopped to be started again): «Preparació» starts again unticked (F1).
+    if (this.world.settings.checklist.length) this.saveSettings({ ...this.world.settings, checklist: [] });
     this.setLife({ kind: 'stopped' });
     void this.recheck();
   }

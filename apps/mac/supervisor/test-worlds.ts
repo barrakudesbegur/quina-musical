@@ -210,7 +210,8 @@ export const WORLDS: Record<string, () => World> = {
     ...ready(),
     life: { kind: 'startFailed', sinceMs: NOW - 9000, steps: steps(START_STEPS, ['done', 'failed']), failed: 'show', why: { kind: 'portTaken', port: 5174 } },
   }),
-  's05-doors': doors,
+  // At the doors with «Preparació» four-sixths done (F1): the resume code comes at the Shuffle, the sound check still to do.
+  's05-doors': () => err(doors(), (w) => { w.settings.checklist = ['hotspot', 'charger', 'autolock', 'reach']; }),
   's05t-doors-test-mode': () => ({ ...doors(), testMode: true }),
   's06-round': round,
   's07a-pause': () => running(roundGame({ paused: true, status: 'hold' }), NOW - 72 * MIN),

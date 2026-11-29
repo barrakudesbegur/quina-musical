@@ -578,3 +578,45 @@ describe('the show process wired (M8a)', () => {
     assert.deepEqual([macWiiPair.state, macWiiPair.detail, macWiiPair.button?.title], ['failed', "No s'ha pogut fer: MacWiiPair: HTTP 503", 'Instal·la']);
   });
 });
+
+describe("Comprovacions › «Preparació» (F1: the console's setup checklist, in the Mac app)", () => {
+  const TITLES = [
+    "Apagada automàtica del punt d'accés desactivada",
+    "Mòbil del punt d'accés al carregador",
+    'Bloqueig automàtic de la tauleta: mai',
+    "Portàtil i tauleta provats al punt d'accés de debò",
+    'A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)',
+    'Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)',
+  ];
+
+  test("the user's six checks, in the console's words and order, with the footer", () => {
+    const c = V('s02-ready').comprovacions.checklist;
+    assert.equal(c.title, 'Preparació');
+    assert.deepEqual(c.items.map((i) => i.title), TITLES);
+    assert.deepEqual(c.items.map((i) => i.id), ['hotspot', 'charger', 'autolock', 'reach', 'resumeCode', 'tabletClicks']);
+    assert.equal(c.footer, 'Es marquen a mà i no impedeixen engegar el show. En aturar el show, es desmarquen totes.');
+    assert.ok(c.items.every((i) => !i.done && i.enabled), 'stopped, nothing ticked yet: each one can be ticked');
+  });
+
+  test('ticked from the settings; tickable in every state but while the show stops', () => {
+    assert.deepEqual(V('s05-doors').comprovacions.checklist.items.filter((i) => i.done).map((i) => i.id), ['hotspot', 'charger', 'autolock', 'reach']);
+    for (const name of Object.keys(WORLDS)) {
+      const v = V(name);
+      const stopping = v.state === 'stopping' || v.state === 'stoppingStuck';
+      assert.ok(v.comprovacions.checklist.items.every((i) => i.enabled === !stopping), name);
+    }
+  });
+
+  test('informational: unticked checks never hold the start, light anything or mark a pane', () => {
+    const unticked = V('s02-ready');
+    assert.ok(unticked.comprovacions.checklist.items.every((i) => !i.done));
+    assert.equal(unticked.toolbar.primary.enabled, true, '«Engegar el show» with none ticked');
+    const w = WORLDS['s05-doors']!();
+    const ticked = view({ ...w, settings: { ...w.settings, checklist: ['hotspot', 'charger', 'autolock', 'reach', 'resumeCode', 'tabletClicks'] } });
+    const none = view({ ...w, settings: { ...w.settings, checklist: [] } });
+    assert.deepEqual(none.estat, ticked.estat, 'the same lights, banners and header');
+    assert.deepEqual(none.sidebar, ticked.sidebar, 'the same marks');
+    assert.deepEqual(none.menu, ticked.menu);
+    assert.deepEqual(none.icon, ticked.icon);
+  });
+});

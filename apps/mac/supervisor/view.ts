@@ -6,6 +6,7 @@ import {
   type AppComandament, type AppComprovacions, type AppEstat, type AppLevel, type AppLight, type AppLightId, type AppMenuEntry, type AppPane,
   type AppPantalles, type AppPicker, type AppScreenRow, type AppSettings, type AppSo, type AppStartSheet, type AppStateName, type AppStep,
   type AppStepGroup, type AppView, type AppAdreces, type AppCalibrateSheet, type AppAudioDevice, APP_PANES, type AppSetupStepId,
+  APP_CHECKLIST,
 } from '@quina/protocol';
 import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
@@ -873,7 +874,15 @@ function comprovacions(w: World, s: AppStateName): AppComprovacions {
   const count = (st: CheckFact['status']) => checks?.filter((c) => c.status === st).length ?? 0;
   const agoText = p.atMs === null ? '' : T.checks.ago(w.nowMs - p.atMs);
   const detail = p.running ? T.checks.running : !checks ? T.checks.never : p.scope === 'stopped' ? T.checks.stoppedDetail(agoText) : T.checks.runningDetail(agoText);
+  // «Preparació» (F1): ticked by hand, informational (never a light, a mark or a refused start); not while the show
+  // stops, which unticks them all.
+  const stopping = s === 'stopping' || s === 'stoppingStuck';
   return {
+    checklist: {
+      title: T.checklist.title,
+      items: APP_CHECKLIST.map((id) => ({ id, title: T.checklist.items[id], done: w.settings.checklist.includes(id), enabled: !stopping })),
+      footer: T.checklist.footer,
+    },
     summary: { title: checks ? T.checks.summary(count('fail'), count('warn'), count('pass')) : T.checks.never, detail: checks ? detail : p.running ? T.checks.running : '' },
     run: button(T.checks.run, cmd({ cmd: 'runChecks' }), { enabled: !busy && !p.running }),
     running: p.running,

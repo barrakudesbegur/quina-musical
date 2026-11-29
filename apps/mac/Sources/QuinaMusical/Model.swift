@@ -70,6 +70,10 @@ struct AppCommand: Codable, Equatable, Sendable {
   static func setSetting(_ key: String, _ value: Bool) -> AppCommand {
     AppCommand(["cmd": .string("setSetting"), "key": .string(key), "value": .bool(value)])
   }
+  /// A «Preparació» check ticked or unticked in Comprovacions (AppChecklistItem).
+  static func checklist(_ item: String, done: Bool) -> AppCommand {
+    AppCommand(["cmd": .string("checklist"), "item": .string(item), "done": .bool(done)])
+  }
   /// The add-projector sheet's «Desa».
   static func addPreset(name: String, lagMs: Int, includes: String) -> AppCommand {
     AppCommand(["cmd": .string("addPreset"), "name": .string(name), "lagMs": .number(Double(lagMs)), "includes": .string(includes)])
@@ -531,9 +535,20 @@ struct AppCheckRow: Codable, Equatable {
   var word: String
 }
 
+/// One «Preparació» check (F1): a checkbox whose flip sends `AppCommand.checklist`.
+struct AppChecklistItem: Codable, Equatable, Identifiable {
+  var id: String
+  var title: String
+  var done: Bool
+  var enabled: Bool
+}
+
 struct AppComprovacions: Codable, Equatable {
   struct Summary: Codable, Equatable { var title: String; var detail: String }
   struct Group: Codable, Equatable { var title: String; var rows: [AppCheckRow]; var empty: String? }
+  /// «Preparació»: the night's checks by hand, first in the pane.
+  struct Checklist: Codable, Equatable { var title: String; var items: [AppChecklistItem]; var footer: String }
+  var checklist: Checklist
   var summary: Summary
   var run: AppButton
   var running: Bool

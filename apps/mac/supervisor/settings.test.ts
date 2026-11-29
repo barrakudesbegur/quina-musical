@@ -1,10 +1,11 @@
-// settings.json (plan §1.4): defaults, a damaged file, the Screens list's changes, written private and atomically.
+// settings.json (plan §1.4): defaults, a damaged file, the Screens list's changes, «Preparació»'s ticks (F1), written
+// private and atomically.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { addScreen, changeScreen, defaultSettings, loadSettings, parseSettings, removeScreen, saveSettings, settingsFile } from './settings.ts';
+import { addScreen, changeScreen, defaultSettings, loadSettings, parseSettings, removeScreen, saveSettings, settingsFile, tickChecklist } from './settings.ts';
 
 const home = () => fs.mkdtempSync(path.join(os.tmpdir(), 'quina-settings-'));
 
@@ -15,6 +16,7 @@ test('no file: the defaults (one local screen at 12 m, port 5174, the local scre
   assert.deepEqual(s.screens, [{ n: 1, name: 'Projector 1', where: 'local', displayId: null, preset: null, lagMs: 0, distanceM: 12 }]);
   assert.equal(s.openScreensAtStart, true);
   assert.equal(s.laptopOnly, false);
+  assert.deepEqual(s.checklist, [], '«Preparació» starts unticked');
 });
 
 test('saved and read back, private to this user; the test mode is never kept (D356)', () => {
@@ -53,4 +55,20 @@ test('the Screens list: add numbers on, never the last one removed, changes chec
   assert.deepEqual(s.screens[1], { n: 3, name: "Pantalla de l'escenari", where: 'online', displayId: null, preset: null, lagMs: 120, distanceM: 18 });
   assert.equal(changeScreen(s, 9, { name: 'x' }), null);
   assert.equal(changeScreen(s, 3, { name: '  ' }), null, 'a name is never empty');
+});
+
+test("«Preparació»'s ticks (F1): kept in the file in the list's order, each once; unknown ones dropped", () => {
+  let s = defaultSettings('2026');
+  s = tickChecklist(s, 'tabletClicks', true);
+  s = tickChecklist(s, 'hotspot', true);
+  s = tickChecklist(s, 'hotspot', true);
+  assert.deepEqual(s.checklist, ['hotspot', 'tabletClicks'], "APP_CHECKLIST's order, never twice");
+  s = tickChecklist(s, 'tabletClicks', false);
+  s = tickChecklist(s, 'reach', false);
+  assert.deepEqual(s.checklist, ['hotspot']);
+  const h = home();
+  saveSettings(h, s);
+  assert.deepEqual(loadSettings(h, '2026').checklist, ['hotspot'], 'across launches');
+  assert.deepEqual(parseSettings({ checklist: ['reach', 'bogus', 3, 'charger', 'reach'] }, '2026').checklist, ['charger', 'reach']);
+  assert.deepEqual(parseSettings({ checklist: 'hotspot' }, '2026').checklist, []);
 });

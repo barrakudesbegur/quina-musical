@@ -1,13 +1,15 @@
 // The show process as the supervisor holds it (D374), against a fake show (a scratch repo whose
 // apps/show/night/main.ts speaks night/ipc.ts's socket): started detached, `ready`, a message and its ack, a second
-// supervisor finding it after the first let go (it plays on), and «Aturar» stopping it, its pid file gone; and a show
-// restarted after a crash keeping the show's start, so a supervisor that reattaches later reads «En marxa fa …» right.
+// supervisor finding it after the first let go (it plays on), and «Aturar» stopping it, its pid file gone; a show
+// restarted after a crash keeping the show's start, so a supervisor that reattaches later reads «En marxa fa …» right;
+// and «Preparació»'s ticks (F1), kept in settings.json until «Aturar el show» unticks them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { continuedFrom, runningShowPid } from '../../../show/night/ipc.ts';
+import { loadSettings } from '../settings.ts';
 import { Supervisor } from '../supervisor.ts';
 import { FakeHid } from '../wii/fake-hid.ts';
 import { ShowProcess, isShowProcess, showArgs } from './show.ts';
@@ -103,6 +105,38 @@ test('«En marxa fa …» after a crashed show and then a respawned supervisor: 
     assert.equal(since(b), startedAtMs, 'after a restart and a respawn: still the show\'s start');
   } finally {
     for (const sup of supervisors) await sup.shutdown('replaced');
+    const pid = runningShowPid(s.home);
+    if (pid) process.kill(pid, 'SIGKILL');
+    s.done();
+  }
+});
+
+test("«Preparació»'s ticks (F1): saved as they're ticked, refused while the show stops, all unticked once it has", async () => {
+  const s = scratch();
+  const sup = new Supervisor({ home: s.home, repo: s.repo, port: 5999, log: () => {}, onExit: () => {}, hid: async () => new FakeHid() });
+  const life = () => (sup as unknown as { world: { life: { kind: string } } }).world.life.kind;
+  try {
+    const show = ShowProcess.start({ repo: s.repo, home: s.home, args: { ...args, fresh: false } });
+    assert.ok(await show.waitReady(10_000));
+    show.detach();
+    await sup.start(async () => ({ clients: () => [], broadcast: () => {}, close: async () => {} }));
+    assert.equal(life(), 'running', 'reattached to the show');
+    assert.deepEqual(await sup.command({ cmd: 'checklist', item: 'reach', done: true }), { ok: true, message: null });
+    assert.deepEqual(await sup.command({ cmd: 'checklist', item: 'hotspot', done: true }), { ok: true, message: null });
+    assert.deepEqual(loadSettings(s.home, '2026').checklist, ['hotspot', 'reach'], 'in settings.json at once');
+    const bogus = { cmd: 'checklist', item: 'bogus', done: true } as unknown as Parameters<Supervisor['command']>[0];
+    assert.equal((await sup.command(bogus)).ok, false);
+    assert.deepEqual(await sup.command({ cmd: 'stop', force: true }), { ok: true, message: null });
+    assert.equal(life(), 'stopping');
+    assert.equal((await sup.command({ cmd: 'checklist', item: 'charger', done: true })).ok, false, 'not while it stops');
+    for (let t = 0; t < 100 && life() !== 'stopped'; t += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(life(), 'stopped');
+    assert.deepEqual(loadSettings(s.home, '2026').checklist, [], 'the next night starts with them to do');
+    // Ticked while stopped: kept for the next start.
+    assert.deepEqual(await sup.command({ cmd: 'checklist', item: 'charger', done: true }), { ok: true, message: null });
+    assert.deepEqual(loadSettings(s.home, '2026').checklist, ['charger']);
+  } finally {
+    await sup.shutdown('replaced');
     const pid = runningShowPid(s.home);
     if (pid) process.kill(pid, 'SIGKILL');
     s.done();

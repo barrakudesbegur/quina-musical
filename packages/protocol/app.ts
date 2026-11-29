@@ -127,6 +127,11 @@ export type AppInbound = AppHello | AppUi | AppDisplays | AppAudioDevices | AppW
 export const APP_SETUP_STEPS = ['disk', 'macWiiPair', 'cloudKey', 'media', 'plan', 'remotePairing'] as const;
 export type AppSetupStepId = (typeof APP_SETUP_STEPS)[number];
 
+/** «Preparació»: the night's checks the presenters tick by hand in Comprovacions (F1: the console's setup checklist,
+ * moved to the Mac app), in their order. Informational: an unticked one never blocks «Engegar el show». */
+export const APP_CHECKLIST = ['hotspot', 'charger', 'autolock', 'reach', 'resumeCode', 'tabletClicks'] as const;
+export type AppChecklistId = (typeof APP_CHECKLIST)[number];
+
 /** A setting changed in the Settings window. `repertoire` and `testMode` only while the show is stopped. */
 export type AppSettingChange =
   | { key: 'repertoire'; value: string }
@@ -180,7 +185,9 @@ export type AppCommand =
   | { cmd: 'rumble' }
   | { cmd: 'openMacWiiPair' }
   | { cmd: 'openConsoleWindow' }
-  | { cmd: 'openLocalScreens' };
+  | { cmd: 'openLocalScreens' }
+  /** A «Preparació» check ticked (`done`) or unticked (AppChecklistItem). */
+  | { cmd: 'checklist'; item: AppChecklistId; done: boolean };
 
 export type AppCommandName = AppCommand['cmd'];
 
@@ -579,7 +586,17 @@ export interface AppCheckRow {
   word: string;
 }
 
+/** One «Preparació» check, a checkbox: flipping it sends `{cmd: 'checklist', item: id, done: <the new value>}`. */
+export interface AppChecklistItem {
+  id: AppChecklistId;
+  title: string;
+  done: boolean;
+  enabled: boolean;
+}
+
 export interface AppComprovacions {
+  /** «Preparació» (F1), first in the pane: the checks by hand, kept in the laptop's settings until the show stops. */
+  checklist: { title: string; items: AppChecklistItem[]; footer: string };
   summary: { title: string; detail: string };
   run: AppButton;
   running: boolean;

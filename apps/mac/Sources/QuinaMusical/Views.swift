@@ -542,6 +542,16 @@ struct ComprovacionsPane: View {
   var c: AppComprovacions { v.comprovacions }
   var body: some View {
     Form {
+      // «Preparació» (F1): checkboxes ticked by hand, before the checks the app runs itself.
+      FormSection(header: c.checklist.title, footer: c.checklist.footer) {
+        ForEach(c.checklist.items) { item in
+          Toggle(isOn: Binding(get: { item.done }, set: { store.send(.checklist(item.id, done: $0)) })) {
+            Text(item.title).fixedSize(horizontal: false, vertical: true)
+          }
+          .toggleStyle(.checkbox)
+          .disabled(!item.enabled)
+        }
+      }
       Section {
         HStack(alignment: .center) {
           VStack(alignment: .leading, spacing: 2) {

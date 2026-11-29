@@ -1488,6 +1488,48 @@
       "footer": "Bluetooth i AirPlay no: el retard trenca les arribades al ritme. A la prova de so, apugeu els altaveus uns 6 dB. La prova de so i els volums són a la consola."
     },
     "comprovacions": {
+      "checklist": {
+        "title": "Preparació",
+        "items": [
+          {
+            "id": "hotspot",
+            "title": "Apagada automàtica del punt d'accés desactivada",
+            "done": false,
+            "enabled": true
+          },
+          {
+            "id": "charger",
+            "title": "Mòbil del punt d'accés al carregador",
+            "done": false,
+            "enabled": true
+          },
+          {
+            "id": "autolock",
+            "title": "Bloqueig automàtic de la tauleta: mai",
+            "done": false,
+            "enabled": true
+          },
+          {
+            "id": "reach",
+            "title": "Portàtil i tauleta provats al punt d'accés de debò",
+            "done": false,
+            "enabled": true
+          },
+          {
+            "id": "resumeCode",
+            "title": "A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)",
+            "done": false,
+            "enabled": true
+          },
+          {
+            "id": "tabletClicks",
+            "title": "Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)",
+            "done": false,
+            "enabled": true
+          }
+        ],
+        "footer": "Es marquen a mà i no impedeixen engegar el show. En aturar el show, es desmarquen totes."
+      },
       "summary": {
         "title": "0 FALLA, 2 AVÍS, 30 OK: A punt",
         "detail": "Fa 2 min. L'app ho torna a comprovar cada 5 minuts."

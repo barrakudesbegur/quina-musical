@@ -2,7 +2,7 @@
 // (temp/mac-app/mac-app-spec.md, mockups/render/src/*.swift, with D369's defaults). Only view.ts reads this file.
 // Style (spec, Words): big actions in the infinitive («Engegar el show»), small ones in the imperative («Desa»),
 // notes after a «·», glossary terms as the Console writes them.
-import type { AppLevel, AppLightId, AppPane, AppSetupStepId, RoundKind, ShowScene } from '@quina/protocol';
+import type { AppChecklistId, AppLevel, AppLightId, AppPane, AppSetupStepId, RoundKind, ShowScene } from '@quina/protocol';
 import type { StartStepId, StopStepId } from './world.ts';
 
 /** 3.14 → «3,1» (Catalan decimals). */
@@ -530,6 +530,19 @@ export const T = {
       'macOS settings': 'Configuració de macOS',
     } as Record<string, string>,
     ago: (ms: number) => (ms < 60_000 ? 'Fa un moment' : `Fa ${duration(ms)}`),
+  },
+  /** «Preparació» (F1): the console's setup checklist, in the user's words; «menú ›» is still the console's menu. */
+  checklist: {
+    title: 'Preparació',
+    items: {
+      hotspot: "Apagada automàtica del punt d'accés desactivada",
+      charger: "Mòbil del punt d'accés al carregador",
+      autolock: 'Bloqueig automàtic de la tauleta: mai',
+      reach: "Portàtil i tauleta provats al punt d'accés de debò",
+      resumeCode: 'A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)',
+      tabletClicks: 'Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)',
+    } satisfies Record<AppChecklistId, string>,
+    footer: 'Es marquen a mà i no impedeixen engegar el show. En aturar el show, es desmarquen totes.',
   },
 
   // ---- the menu-bar menu (§1.2, D350) ----------------------------------------------------------------------------

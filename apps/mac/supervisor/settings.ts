@@ -1,9 +1,10 @@
 // Each laptop's own settings (plan §1.4), in `<home>/settings.json`: the screens and their delays, the output device,
-// «Sense tauleta», opening the screens at the start, opening the app at login, the relay's port. The test mode is not
-// kept: it's off at every launch (D356). A missing or unreadable file gives the defaults; every value read is checked.
+// «Sense tauleta», opening the screens at the start, opening the app at login, the relay's port, and «Preparació»'s ticks
+// (F1) until the show stops. The test mode is not kept: it's off at every launch (D356). A missing or unreadable file
+// gives the defaults; every value read is checked.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AppAudioTransport } from '@quina/protocol';
+import { APP_CHECKLIST, type AppAudioTransport, type AppChecklistId } from '@quina/protocol';
 
 export interface ScreenSetting {
   /** Its number, also in its address (`/projector/?screen=N`); never reused while the screen exists. */
@@ -34,6 +35,9 @@ export interface Settings {
   openAtLogin: boolean;
   /** The relay's port (5174; another one so a verify run never collides). */
   port: number;
+  /** «Preparació»'s checks ticked by hand (F1), in APP_CHECKLIST's order: kept across launches and the show's restarts,
+   * all unticked when the show stops, so the next night starts with them to do. */
+  checklist: AppChecklistId[];
 }
 
 export const DEFAULT_PORT = 5174;
@@ -49,6 +53,7 @@ export function defaultSettings(repertoire: string): Settings {
     openScreensAtStart: true,
     openAtLogin: true,
     port: DEFAULT_PORT,
+    checklist: [],
   };
 }
 
@@ -89,6 +94,7 @@ export function parseSettings(json: unknown, repertoire: string): Settings {
     openScreensAtStart: typeof s.openScreensAtStart === 'boolean' ? s.openScreensAtStart : d.openScreensAtStart,
     openAtLogin: typeof s.openAtLogin === 'boolean' ? s.openAtLogin : d.openAtLogin,
     port: isInt(s.port, 1024, 65535) ? s.port : d.port,
+    checklist: Array.isArray(s.checklist) ? APP_CHECKLIST.filter((id) => (s.checklist as unknown[]).includes(id)) : d.checklist,
   };
 }
 
@@ -122,6 +128,11 @@ export function addScreen(s: Settings): Settings {
 export function removeScreen(s: Settings, n: number): Settings | null {
   if (s.screens.length < 2 || !s.screens.some((x) => x.n === n)) return null;
   return { ...s, screens: s.screens.filter((x) => x.n !== n) };
+}
+
+/** A «Preparació» check ticked or unticked: the list stays in APP_CHECKLIST's order, each check once. */
+export function tickChecklist(s: Settings, item: AppChecklistId, done: boolean): Settings {
+  return { ...s, checklist: APP_CHECKLIST.filter((id) => (id === item ? done : s.checklist.includes(id))) };
 }
 
 export function changeScreen(s: Settings, n: number, change: Partial<Omit<ScreenSetting, 'n'>>): Settings | null {
