@@ -57,7 +57,7 @@
   const NEXT_SONG = [
     { caption: 'in play: the next song, private to the console (dashed), the long title', model: stub('play', { next: true }) },
     { caption: 'a Spin landing on it: no countdown here, it’s in the ring’s centre (F17)', model: stub('spin', { next: true }) },
-    { caption: 'a Suspense: its countdown', model: stub('suspense', { next: true }) },
+    { caption: 'a Suspense: «Suspens obert» (its countdown is the ring’s)', model: stub('suspense', { next: true }) },
   ];
 </script>
 
@@ -98,7 +98,7 @@
     The cluster’s bottom place (ThumbCluster) holds the scene’s main action, under the thumbs: what the remote’s A sends
     when it’s the default. «Barreja» and «Passa al descans» moved here from the round’s and the Celebration’s panels.
   </p>
-  <div class="ds-gallery__grid ds-cmp__grid">
+  <div class="ds-gallery__grid ds-cmp__grid ds-cmp__grid--big">
     {#each BIG as b (b.caption)}
       {#snippet s()}<Button {...b.preset} />{/snippet}
       {@render cell(b.caption, s)}
@@ -124,6 +124,11 @@
   }
 
   .ds-cmp__grid--now {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
+  }
+
+  /* The cluster's column on the tablet (its big place is about 34rem wide), so the big labels keep to one line */
+  .ds-cmp__grid--big {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
   }
 
