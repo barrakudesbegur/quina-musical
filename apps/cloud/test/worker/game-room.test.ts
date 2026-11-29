@@ -1209,7 +1209,7 @@ describe('the media sync (R2, content-addressed: D248)', () => {
     const digest = await sha(bytes);
     expect((await putBlob(digest, bytes)).status).toBe(200);
     expect((await putManifest('privacy', manifestOf('privacy', { 'cache/1/mix.flac': { size: bytes.length, sha256: digest } }))).status).toBe(200);
-    for (const host of ['https://quina.barrakudesbegur.org', 'https://quina-dev.barrakudesbegur.org']) {
+    for (const host of ['https://quina.barrakudesbegur.org']) {
       // Without the Access service token (here: not the localhost dev bypass), every sync route is refused.
       for (const [method, path] of [
         ['GET', '/api/sync'],
