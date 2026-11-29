@@ -3391,16 +3391,21 @@
   margin: 0;
 }
 
-.winner-form__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 .winner-form__privacy,
-.winner-form__saved {
+.winner-form__status {
+  margin: 0;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
+}
+
+/* Where «Desa» was (F12): one line kept, so the form doesn't jump as it saves */
+.winner-form__status {
+  min-height: 1lh;
+}
+
+.winner-form__status[data-status='offline'] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-strong);
 }
 
 .winners-list__items {

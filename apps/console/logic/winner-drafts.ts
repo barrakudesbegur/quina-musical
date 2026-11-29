@@ -1,9 +1,10 @@
-// The winner forms' text on this console (F11): each Winner's name and notes as typed here, kept apart from the
+// The winner forms' text on this console (F11, F12): each Winner's name and notes as typed here, kept apart from the
 // engine's snapshots. A field drawn straight from a snapshot loses what's typed at the next one (a new snapshot brings
 // new winner objects: a Celebration music change, any state at all); here the text stays until the engine has it, and
 // across the form's re-renders (the Celebration's panel going, the menu closing). A field follows the engine's value
 // (another console's edit) only while nothing typed here differs from the value it had; otherwise what's typed stays,
-// and its save follows. Pure.
+// and its save follows. ConsoleModel saves as it's typed (F12): a pause in the typing, or the field left; a save that
+// couldn't leave, or got lost, goes again from a later snapshot. Pure.
 import type { CommandFields, WinnerInfo } from '@quina/protocol';
 
 export type WinnerField = 'name' | 'notes';
@@ -76,3 +77,20 @@ export function followWinners(drafts: ReadonlyMap<string, WinnerDraft>, winners:
 
 /** The save: both fields as typed, trimmed (an empty one clears it). */
 export const saveArgs = (claimId: string, d: WinnerDraft): CommandFields['winnerInfo'] => ({ claimId, name: d.name.text.trim(), notes: d.notes.text.trim() });
+
+/** What the form says where its «Desa» was (F12): nothing to say yet, saving («Desant…»), saved («Desat»), or waiting
+ *  for the connection (it's sent once a snapshot comes again). */
+export type SaveStatus = 'empty' | 'saving' | 'saved' | 'offline';
+
+export function saveStatus(d: WinnerDraft, online: boolean): SaveStatus {
+  if (unsaved(d)) return online ? 'saving' : 'offline';
+  return WINNER_FIELDS.some((f) => d[f].engine !== '') ? 'saved' : 'empty';
+}
+
+/**
+ * Whether a draft's save goes out now, from a snapshot (a lost save, or one that couldn't leave while offline, is sent
+ * again): something unsaved, no save waiting for the typing to pause, and none sent in the last `retryMs`.
+ */
+export function shouldResend(d: WinnerDraft, { waiting, sentAtMs, nowMs, retryMs }: { waiting: boolean; sentAtMs: number | null; nowMs: number; retryMs: number }): boolean {
+  return unsaved(d) && !waiting && (sentAtMs === null || nowMs - sentAtMs >= retryMs);
+}

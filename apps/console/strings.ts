@@ -565,8 +565,10 @@ export const S = {
   winnerForm: {
     name: 'Nom (opcional)',
     notes: 'Notes',
-    save: 'Desa',
+    /** Where «Desa» was (F12: the form saves as it's typed). */
+    saving: 'Desant…',
     saved: 'Desat',
+    offline: 'Sense connexió: es desarà quan torni',
     privacy: 'Privat: només a la consola i a les dades del núvol.',
     edit: 'Edita',
     close: 'Tanca',
@@ -814,7 +816,6 @@ export const S = {
     close: 'Tanca',
     device: 'Aquest dispositiu',
     labelField: 'Nom del dispositiu',
-    labelSave: 'Desa',
     labelNote: 'Les ordres porten el nom nou quan es torna a carregar la pàgina. El nom diu qui ha premut cada botó.',
     theme: 'Tema',
     themes: { light: 'Clar', dark: 'Fosc' } satisfies Record<Theme, string>,

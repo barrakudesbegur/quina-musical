@@ -142,7 +142,6 @@ export const MINI = {
   // ---- Futur
   futureShow: { color: 'gold', icon: 'eye', label: S.future.show },
   // ---- the menu and its dialogs
-  labelSave: { label: S.menu.labelSave },
   wiiConnect: { label: S.wii.connect },
   wiiOpen: { label: S.wii.open },
   wiiClose: { icon: 'close', label: S.wii.close },

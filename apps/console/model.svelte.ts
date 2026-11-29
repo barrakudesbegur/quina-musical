@@ -47,7 +47,7 @@ import { cloudView, consoleAlert, isOnline, looksUnpaired } from './logic/status
 import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
 import { noCardsWarning } from './logic/no-cards.ts';
 import { testModeAfter } from './logic/tests-mode.ts';
-import { draftOf, followWinners, saveArgs, typed, unsaved, type WinnerDraft, type WinnerField } from './logic/winner-drafts.ts';
+import { draftOf, followWinners, saveArgs, saveStatus, shouldResend, typed, unsaved, type SaveStatus, type WinnerDraft, type WinnerField } from './logic/winner-drafts.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, pushToast, releaseToasts, shownToasts, type Toast, type ToastTone } from './logic/toasts.ts';
 import { S, commandText, reasonText } from './strings.ts';
 import { readStored, writeStored } from './storage.ts';
@@ -156,6 +156,10 @@ export class ConsoleModel {
   /** The winner forms' text typed here, by claim (logic/winner-drafts.ts; F11): kept across snapshots and the forms'
    *  re-renders until the engine has it. Only the forms typed in have one. */
   winnerDrafts = $state.raw<ReadonlyMap<string, WinnerDraft>>(new Map());
+  /** Each winner form's save, waiting for the typing to pause (F12, CONSOLE.autosave). Not reactive. */
+  private readonly winnerSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** When each winner form's save last left this console (one with no answer goes again). Not reactive. */
+  private readonly winnerSentAt = new Map<string, number>();
   /** This console's presses of Parlem and Aguanta, from the touch screen and the Wii (the lock mirror, D234). */
   private readonly lockPresses = new LockPresses();
   /** The same, for the lock (`lockedBy`). */
@@ -301,6 +305,7 @@ export class ConsoleModel {
         // The winner forms keep what's typed here; a field nobody typed in follows the engine (F11).
         const drafts = followWinners(this.winnerDrafts, event.winners);
         if (drafts !== this.winnerDrafts) this.winnerDrafts = drafts;
+        this.resendWinners();
         // a-glide: Pausa turns on or off, so A's badge moves: note where it is before the screen changes (D128).
         const paused = event.pause != null;
         if (paused !== this.pausedSeen) captureA();
@@ -548,15 +553,39 @@ export class ConsoleModel {
     return this.winnerDrafts.get(winner.claimId) ?? draftOf(winner);
   }
 
-  /** A winner form's field typed in. */
+  /** A winner form's field typed in: it saves once the typing pauses (F12: no «Desa»). */
   typeWinner(winner: WinnerInfo, field: WinnerField, text: string): void {
-    this.winnerDrafts = new Map(this.winnerDrafts).set(winner.claimId, typed(this.winnerDraft(winner), field, text));
+    const claimId = winner.claimId;
+    this.winnerDrafts = new Map(this.winnerDrafts).set(claimId, typed(this.winnerDraft(winner), field, text));
+    clearTimeout(this.winnerSaveTimers.get(claimId));
+    this.winnerSaveTimers.set(claimId, setTimeout(() => this.saveWinner(claimId), CONSOLE.autosave.textMs));
   }
 
-  /** «Desa»: the form's name and notes go to the engine (PRIVATE). */
-  saveWinner(claimId: string): string | null {
+  /**
+   * Save a winner form now (the typing paused, or a field was left): its name and notes go to the engine (PRIVATE).
+   * Quietly while offline: the form says it waits, and a later snapshot sends it (resendWinners).
+   */
+  saveWinner(claimId: string): void {
+    clearTimeout(this.winnerSaveTimers.get(claimId));
+    this.winnerSaveTimers.delete(claimId);
     const draft = this.winnerDrafts.get(claimId);
-    return draft && unsaved(draft) ? this.act('winnerInfo', saveArgs(claimId, draft)) : null;
+    if (!draft || !unsaved(draft) || !this.can('winnerInfo')) return;
+    if (this.act('winnerInfo', saveArgs(claimId, draft)) !== null) this.winnerSentAt.set(claimId, Date.now());
+  }
+
+  /** What a winner form says where its «Desa» was. */
+  winnerSaveStatus(winner: WinnerInfo): SaveStatus {
+    return saveStatus(this.winnerDraft(winner), this.can('winnerInfo'));
+  }
+
+  /** A snapshot came: a winner form's save that couldn't leave (offline) or got no answer goes again. */
+  private resendWinners(): void {
+    for (const claimId of this.winnerSentAt.keys()) if (!this.winnerDrafts.has(claimId)) this.winnerSentAt.delete(claimId);
+    const nowMs = Date.now();
+    for (const [claimId, draft] of this.winnerDrafts) {
+      const due = shouldResend(draft, { waiting: this.winnerSaveTimers.has(claimId), sentAtMs: this.winnerSentAt.get(claimId) ?? null, nowMs, retryMs: CONSOLE.autosave.retryMs });
+      if (due) this.saveWinner(claimId);
+    }
   }
 
   /** Plan B: resume a round by hand on this laptop (a replacement one, or after a restart). */

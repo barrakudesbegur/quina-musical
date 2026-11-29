@@ -27,6 +27,7 @@
   import { formatClock } from '../../../packages/rules/time.ts';
   import { CONSOLE, type Theme } from '../config.ts';
   import { getConsole, getWii } from '../context.ts';
+  import { normalizeLabel } from '../logic/device.ts';
   import { LINK_NAMES, driftChip, linksOf } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
@@ -83,9 +84,19 @@
     touchRelease('drawerOpen');
   });
 
-  function saveLabel(e: SubmitEvent): void {
+  // The label saves as it's typed (F12): a moment after the last key, at once on Enter or when the field is left.
+  let labelTimer: ReturnType<typeof setTimeout> | undefined;
+  function typeLabel(): void {
+    clearTimeout(labelTimer);
+    labelTimer = setTimeout(saveLabel, CONSOLE.autosave.textMs);
+  }
+  function saveLabel(): void {
+    clearTimeout(labelTimer);
+    if (normalizeLabel(labelDraft, CONSOLE.labelMaxLength) !== model.label) model.setLabel(labelDraft);
+  }
+  function submitLabel(e: SubmitEvent): void {
     e.preventDefault();
-    model.setLabel(labelDraft);
+    saveLabel();
   }
 
   const setPhase = (phaseOverride: PhaseName | null) => model.act('setGame', { phaseOverride });
@@ -106,9 +117,8 @@
     <div class="menu-sheet__column">
       <section class="menu-group" aria-labelledby="{uid}-device">
         <h3 class="menu-group__title" id="{uid}-device"><Icon name="device" />{S.menu.device}</h3>
-        <form class="menu-group__row" onsubmit={saveLabel}>
-          <TextField class="menu-group__name" label={S.menu.labelField} maxlength={CONSOLE.labelMaxLength} autocomplete="off" bind:value={labelDraft} />
-          <MiniButton {...MINI.labelSave} type="submit" />
+        <form class="menu-group__row" onsubmit={submitLabel}>
+          <TextField class="menu-group__name" label={S.menu.labelField} maxlength={CONSOLE.labelMaxLength} autocomplete="off" enterkeyhint="done" bind:value={labelDraft} oninput={typeLabel} onblur={saveLabel} />
         </form>
         <SegmentedControl size="s" label={S.menu.labelField} options={CONSOLE.labelPresets.map((preset) => ({ id: preset, label: preset }))} value={model.label} onchange={(preset) => ((labelDraft = preset), model.setLabel(preset))} />
         <p class="note">{S.menu.labelNote}</p>

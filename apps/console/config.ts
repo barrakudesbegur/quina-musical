@@ -34,6 +34,11 @@ export const CONSOLE = Object.freeze({
   /** An «Efectes» cell's light runs this long after its tap (ANIMATIONS.md › pad-playing): the snapshot has no playing
    *  effect yet; to replace with the engine's when Sound engine sends one. */
   padPlayingMs: 2000,
+  /**
+   * Text fields save as they're typed (F12): `textMs` after the last key (or at once when the field is left); a save
+   * with no answer after `retryMs` (lost, or not sent while offline) goes again from the next snapshot.
+   */
+  autosave: Object.freeze({ textMs: 700, retryMs: 4000 }),
   /** A toast hides by itself after this long (ANIMATIONS.md › toast-in). */
   toastMs: 4000,
   /** At most this many toasts at once; the oldest goes first. */
