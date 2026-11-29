@@ -56,6 +56,8 @@ export interface WallPlacement {
   y: number;
   width: number;
   height: number;
+  /** Degrees, clockwise (CSS `rotate`) about its centre: the Break's small tilt (WALL_TILTS), 0 in a one-row strip. */
+  rotation: number;
 }
 
 export interface Wall {
@@ -69,6 +71,9 @@ export interface Wall {
 
 /** A name sticker's shape: the projector's tile, 240 × 150. */
 const NAME_ASPECT = 1.6;
+/** The Break's tilts, degrees, in turn along each row (the board's gen_b4.py wall4: ±2° at most); the order is the
+ * round's shuffle, so the tilts are seeded with it. */
+export const WALL_TILTS = Object.freeze([-2, 1, -1, 2, 0, -2, 1]);
 /** The windows tried (how many of the next stickers in the order each pair may come from); the evenest lap wins. */
 const WINDOWS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
@@ -128,14 +133,18 @@ export function stickerWall(stickers: readonly WallSticker[], o: WallOptions): W
     laid = laps.reduce((best, l) => (l.uneven < best.uneven - 1e-9 ? l : best));
   }
 
-  const bandTop = (row: 0 | 1) => (o.rows === 2 && row === 0 ? rowHeight + g : 0);
+  // Two rows (the board's wall4): the top row hangs from one line, every top sticker's bottom on it; the bottom row
+  // stands one gap under that line, every brick's top on it, so the two rows are the x gap apart everywhere (D342). The
+  // stickers tilt by the board's cycle, the bricks from its start, the top row three on. A strip: centred, no tilt.
+  const two = o.rows === 2;
+  const tilt = (k: number) => (two ? WALL_TILTS[k % WALL_TILTS.length] : 0);
   const placed: WallPlacement[] = [];
-  for (const { index: i, x } of laid.bottom) {
-    placed.push({ id: stickers[i].id, index: i, row: 0, x, y: bandTop(0) + (rowHeight - heights[i]) / 2, width: widths[i], height: heights[i] });
-  }
-  for (const t of laid.top) {
-    placed.push({ id: stickers[t.index].id, index: t.index, row: 1, x: t.centre - widths[t.index] / 2, y: bandTop(1) + (rowHeight - heights[t.index]) / 2, width: widths[t.index], height: heights[t.index] });
-  }
+  laid.bottom.forEach(({ index: i, x }, k) => {
+    placed.push({ id: stickers[i].id, index: i, row: 0, x, y: two ? rowHeight + g : (rowHeight - heights[i]) / 2, width: widths[i], height: heights[i], rotation: tilt(k) });
+  });
+  laid.top.forEach((t, k) => {
+    placed.push({ id: stickers[t.index].id, index: t.index, row: 1, x: t.centre - widths[t.index] / 2, y: rowHeight - heights[t.index], width: widths[t.index], height: heights[t.index], rotation: tilt(k + 3) });
+  });
   return { placed, period: laid.period, zoom };
 }
 

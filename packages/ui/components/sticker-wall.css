@@ -23,8 +23,10 @@
   min-width: 0;
   overflow: hidden;
   height: var(--sticker-wall-h);
-  /* room for the drop shadow under the bottom row */
-  padding-block-end: 0.5rem;
+  /* room for the drop shadow under the bottom row, and for a tilted sticker's corner above the top row (the Break's
+     ±2°), without moving the wall: the margin takes back what the top padding adds */
+  padding-block: 0.5rem;
+  margin-block-start: -0.5rem;
   mask-image: linear-gradient(to right, transparent, #000 var(--sticker-wall-fade), #000 calc(100% - var(--sticker-wall-fade)), transparent);
 }
 

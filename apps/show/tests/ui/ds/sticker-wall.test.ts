@@ -172,3 +172,29 @@ test('reduced motion: still pages of whole stickers, every bottom sticker on one
     }
   }
 });
+
+test('the top row hangs from one line and the bottom row stands one gap under it: the x gap between them everywhere (D342)', () => {
+  for (const n of [3, 20, 64]) {
+    const wall = stickerWall(seededOrder(stickers(n), wallSeed(n)), BREAK);
+    const line = (BREAK.height - BREAK.gap) / 2;
+    const top = row(wall, 1);
+    const bottom = row(wall, 0);
+    for (const t of top) assert.ok(Math.abs(t.y + t.height - line) < EPS, `${n}: ${t.id} off the line`);
+    for (const b of bottom) assert.ok(Math.abs(b.y - (line + BREAK.gap)) < EPS, `${n}: ${b.id} not a gap under it`);
+    // every top sticker and the two bricks under its joint: exactly the x gap apart vertically
+    for (const t of top) {
+      const centre = t.x + t.width / 2;
+      const under = threeLoops(wall, 0).filter((b) => Math.abs(b.x + b.width + BREAK.gap / 2 - centre) < BREAK.gap || Math.abs(b.x - BREAK.gap / 2 - centre) < BREAK.gap * 3);
+      for (const b of under) assert.ok(Math.abs(b.y - (t.y + t.height) - BREAK.gap) < EPS);
+    }
+  }
+});
+
+test("the Break's stickers tilt at most ±2°, the board's cycle, the same for the same round; a strip doesn't tilt", () => {
+  const wall = (round: number) => stickerWall(seededOrder(stickers(30), wallSeed(round)), BREAK);
+  for (const p of wall(4).placed) assert.ok(Math.abs(p.rotation) <= 2, `${p.id} ${p.rotation}`);
+  assert.deepEqual(wall(4).placed.map((p) => [p.id, p.rotation]), wall(4).placed.map((p) => [p.id, p.rotation]));
+  assert.notDeepEqual(wall(4).placed.map((p) => `${p.id}${p.rotation}`), wall(5).placed.map((p) => `${p.id}${p.rotation}`));
+  assert.deepEqual(row(wall(4), 0).slice(0, 7).map((p) => p.rotation), [-2, 1, -1, 2, 0, -2, 1]);
+  assert.ok(stickerWall(stickers(10), STRIP).placed.every((p) => p.rotation === 0));
+});

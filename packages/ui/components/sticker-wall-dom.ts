@@ -105,7 +105,7 @@ export class StickerWallDom {
     const { start, end, placed } = this.pages[page];
     const left = (view - (end - start)) / 2 - start;
     this.track.style.width = `${view}px`;
-    this.track.replaceChildren(...placed.map((p) => this.sticker(p.index, p.x + left, p.y, p.width, p.height, false)));
+    this.track.replaceChildren(...placed.map((p) => this.sticker(p.index, p.x + left, p.y, p.width, p.height, p.rotation, false)));
     if (!first) {
       this.track.classList.remove('is-turning');
       void this.track.offsetWidth;
@@ -139,7 +139,7 @@ export class StickerWallDom {
       for (const p of wall.placed) {
         const x = p.x + c * wall.period;
         if (x + p.width < 0 || x > wall.period * copies) continue;
-        items.push(this.sticker(p.index, x, p.y, p.width, p.height, c !== 0));
+        items.push(this.sticker(p.index, x, p.y, p.width, p.height, p.rotation, c !== 0));
       }
     }
     this.track.replaceChildren(...items);
@@ -147,10 +147,10 @@ export class StickerWallDom {
     requestAnimationFrame(() => this.startAnywhere());
   }
 
-  private sticker(index: number, x: number, y: number, width: number, height: number, copy: boolean): HTMLElement {
+  private sticker(index: number, x: number, y: number, width: number, height: number, rotation: number, copy: boolean): HTMLElement {
     const sponsor = this.sponsors[index];
     const sticker = this.stickers[index];
-    const style = `left:${x}px;top:${y}px;width:${width}px;height:${height}px;--h:${height}px`;
+    const style = `left:${x}px;top:${y}px;width:${width}px;height:${height}px;--h:${height}px${rotation ? `;rotate:${rotation}deg` : ''}`;
     if (sticker) {
       // the format the browser already read (logo-sticker.ts): from its cache
       const img = document.createElement('img');
