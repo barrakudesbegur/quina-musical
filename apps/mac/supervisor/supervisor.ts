@@ -968,7 +968,8 @@ export class Supervisor {
     this.setStep('checks', 'done');
     await this.awake?.stop();
     this.awake = null;
-    this.setLife({ kind: 'running', sinceMs: Date.now() });
+    // «En marxa fa …» counts from the show's own start, as a supervisor that reattaches to it reads it (D374).
+    this.setLife({ kind: 'running', sinceMs: this.show?.ready?.startedAtMs ?? Date.now() });
   }
 
   /** The windows a start opens: the local screens (a setting), and the Console on this laptop «Sense tauleta». */
@@ -988,10 +989,15 @@ export class Supervisor {
     if (await portTaken(port)) return { kind: 'portTaken', port };
     const fresh = this.freshPending;
     const output = chosenOutput(this.world);
+    // A running show's new process (E1's restart, a test mode's new Game) continues it: «En marxa fa …» keeps its start.
+    const life = this.world.life;
     const show = ShowProcess.start({
       repo: this.repo,
       home: this.home,
-      args: { port, repertoire: this.world.settings.repertoire, test: this.world.testMode, fresh, sink: this.sinkArg(), deviceLatencyMs: output.device?.streamLatencyMs ?? 0 },
+      args: {
+        port, repertoire: this.world.settings.repertoire, test: this.world.testMode, fresh, sink: this.sinkArg(), deviceLatencyMs: output.device?.streamLatencyMs ?? 0,
+        ...(life.kind === 'running' ? { startedAtMs: life.sinceMs } : {}),
+      },
     });
     this.log(`show process started (pid ${show.pid}${fresh ? ', a new Game' : ''})`);
     this.show = show;

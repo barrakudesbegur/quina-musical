@@ -1,26 +1,30 @@
 // The show process as the supervisor holds it (D374), against a fake show (a scratch repo whose
 // apps/show/night/main.ts speaks night/ipc.ts's socket): started detached, `ready`, a message and its ack, a second
-// supervisor finding it after the first let go (it plays on), and «Aturar» stopping it, its pid file gone.
+// supervisor finding it after the first let go (it plays on), and «Aturar» stopping it, its pid file gone; and a show
+// restarted after a crash keeping the show's start, so a supervisor that reattaches later reads «En marxa fa …» right.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { runningShowPid } from '../../../show/night/ipc.ts';
+import { continuedFrom, runningShowPid } from '../../../show/night/ipc.ts';
+import { Supervisor } from '../supervisor.ts';
+import { FakeHid } from '../wii/fake-hid.ts';
 import { ShowProcess, isShowProcess, showArgs } from './show.ts';
 
 const IPC = path.resolve(import.meta.dirname, '../../../show/night/ipc.ts');
 
 const FAKE_SHOW = `
+import fs from 'node:fs';
 import net from 'node:net';
-import { listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine } from ${JSON.stringify(IPC)};
+import { continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine } from ${JSON.stringify(IPC)};
 const args = process.argv.slice(2);
 const home = args[args.indexOf('--home') + 1];
 const lock = takeShowLock(home);
 if (!lock.ok) process.exit(3);
 process.on('exit', lock.release);
 const fresh = args.includes('--fresh');
-const ready = { type: 'ready', pid: process.pid, port: Number(args[args.indexOf('--port') + 1]), lan: [], token: 'FAKETOKEN1234', repertoire: 'fake', test: args.includes('--test'), startedAtMs: Date.now(), gameId: 'g-1', freshPending: fresh };
+const ready = { type: 'ready', pid: process.pid, port: Number(args[args.indexOf('--port') + 1]), lan: [], token: 'FAKETOKEN1234', repertoire: 'fake', test: args.includes('--test'), startedAtMs: continuedFrom(args.includes('--started-at-ms') ? Number(args[args.indexOf('--started-at-ms') + 1]) : NaN, Date.now()), gameId: 'g-1', freshPending: fresh };
 const server = net.createServer((socket) => {
   writeLine(socket, ready);
   writeLine(socket, { type: 'devices', devices: [{ id: '7', label: 'Fake' }], sink: args[args.indexOf('--sink') + 1], lost: false });
@@ -31,6 +35,7 @@ const server = net.createServer((socket) => {
     if (m.type === 'shutdown') setTimeout(() => process.exit(0), 50);
   });
 });
+fs.rmSync(showSocketFile(home), { force: true }); // a crashed show's, as main.ts does
 await listenUnix(server, showSocketFile(home));
 setInterval(() => {}, 1000);
 `;
@@ -50,6 +55,52 @@ const args = { port: 5999, repertoire: 'fake', test: true, fresh: true, sink: 'n
 test('showArgs: the night flags, --fresh only when asked, the device latency rounded', () => {
   assert.deepEqual(showArgs('/h', { ...args, test: false, fresh: false }), ['--home', '/h', '--lan', '--port', '5999', '--repertoire', 'fake', '--sink', 'none', '--device-latency-ms', '14.37']);
   assert.deepEqual(showArgs('/h', args).slice(-2), ['--test', '--fresh']);
+  assert.deepEqual(showArgs('/h', { ...args, startedAtMs: 1764400000000 }).slice(-2), ['--started-at-ms', '1764400000000'], 'a show continued');
+});
+
+test("a show's start: the one a process continues, else its own; never one in the future or not a time", () => {
+  assert.equal(continuedFrom(1000, 5000), 1000);
+  for (const odd of [NaN, 0, -1, 6000, 1.5]) assert.equal(continuedFrom(odd, 5000), 5000, String(odd));
+});
+
+test('«En marxa fa …» after a crashed show and then a respawned supervisor: the show\'s start, not the new process\'s (D374)', async () => {
+  const s = scratch();
+  const supervisors: Supervisor[] = [];
+  const supervisor = async () => {
+    const sup = new Supervisor({ home: s.home, repo: s.repo, port: 5999, log: () => {}, onExit: () => {}, hid: async () => new FakeHid() });
+    supervisors.push(sup);
+    await sup.start(async () => ({ clients: () => [], broadcast: () => {}, close: async () => {} }));
+    return sup;
+  };
+  const since = (sup: Supervisor) => {
+    const life = (sup as unknown as { world: { life: { kind: string; sinceMs?: number } } }).world.life;
+    return life.kind === 'running' ? life.sinceMs : null;
+  };
+  try {
+    // A show running since 40 minutes ago (started by a supervisor gone since), and a supervisor that reattaches to it.
+    const startedAtMs = Date.now() - 40 * 60_000;
+    const first = ShowProcess.start({ repo: s.repo, home: s.home, args: { ...args, fresh: false, startedAtMs } });
+    assert.ok(await first.waitReady(10_000));
+    first.detach();
+    const a = await supervisor();
+    assert.equal(since(a), startedAtMs, 'reattached: the show\'s start');
+    // The show crashes (E1): the supervisor starts it again, and the new process continues the same show.
+    const crashed = runningShowPid(s.home)!;
+    process.kill(crashed, 'SIGKILL');
+    const adopted = () => (a as unknown as { show: ShowProcess | null }).show?.ready?.pid ?? null;
+    for (let t = 0; t < 100 && !(adopted() && adopted() !== crashed); t += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.ok(adopted() && adopted() !== crashed, 'restarted, and the supervisor has the new process');
+    assert.equal(since(a), startedAtMs);
+    // That supervisor goes too (killed); the next one reads the show's start from the restarted process.
+    await supervisors.shift()!.shutdown('replaced');
+    const b = await supervisor();
+    assert.equal(since(b), startedAtMs, 'after a restart and a respawn: still the show\'s start');
+  } finally {
+    for (const sup of supervisors) await sup.shutdown('replaced');
+    const pid = runningShowPid(s.home);
+    if (pid) process.kill(pid, 'SIGKILL');
+    s.done();
+  }
 });
 
 test('started detached, found again by another supervisor, stopped only by «Aturar»', async () => {

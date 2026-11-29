@@ -5,14 +5,16 @@
 // threads, and talking to the hub in-process. The projector is a display page (/stage/ until M5's /projector/).
 //   node apps/show/night/main.ts [--home DIR] [--port 5174] [--lan] [--host ADDR] [--repertoire NAME|PATH] [--test]
 //     [--fresh] [--mute] [--auto 0|1] [--pace SEC] [--queue ID,ID,…] [--sink ID|default|none]
-//     [--device-latency-ms MS] [--dist] [--dist-dir PATH] [--token TOKEN]
+//     [--device-latency-ms MS] [--dist] [--dist-dir PATH] [--token TOKEN] [--started-at-ms MS]
 // --home: where the engine keeps its journal and the music sets' cursors (<home>/engine/<repertoire>/; default
 //   ~/Library/Application Support/Quina). --fresh: a new Game, once (a restart after a crash omits it); the process
 //   says `gameStarted` once that Game's first journal entry is stored. --queue: a fixed Queue for test shows (it
 //   bypasses the Shuffle and keeps the journal in memory). --sink: the output device (enumerateDevices' id), the
 //   system's default (the default), or none (nothing reaches a speaker; the clock runs). --device-latency-ms: the
 //   output device's own delay (CoreAudio's stream latency), which the supervisor will pass. The pages are always the
-//   build's (--dist is accepted for the relay's command line; --dist-dir picks another build).
+//   build's (--dist is accepted for the relay's command line; --dist-dir picks another build). --started-at-ms: when the
+//   show this process continues started (epoch ms; the supervisor passes it on a restart, E1, and a test mode's new
+//   Game), so `ready`'s startedAtMs, the app's «En marxa fa …», stays the show's start; without it, this process's.
 // It runs on its own (D374): the supervisor (apps/mac/supervisor) starts it detached and talks to it over its socket,
 // <home>/show.sock (night/ipc.ts's messages); its pid is in <home>/show.pid, one show per home. A supervisor that goes
 // leaves it playing, and a new one reattaches. It stops only on the supervisor's `shutdown`, SIGTERM or SIGINT.
@@ -30,15 +32,15 @@ import { mediaFetch } from '../engine/src/hosts/node/media-fetch.ts';
 import { createEngine } from '../engine/src/runtime/engine.ts';
 import { mediaRoutes } from '../relay/media-routes.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
-import { listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
+import { continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
 import { nodeStretchPool } from './stretch-pool.ts';
 
 /** The limiter's look-ahead in node-web-audio-api 2.3.0 (384 frames at 48 kHz, measured; Chrome's is 6 ms). */
 const NODE_LIMITER_LOOKAHEAD_SEC = 0.008;
 const LEVEL_EVERY_MS = 100;
 
-const startedAtMs = Date.now();
 const cli = relayCli(process.argv.slice(2));
+const startedAtMs = continuedFrom(Number(cli.value('--started-at-ms', '')), Date.now());
 const flag = (name: string) => cli.args.includes(name);
 /** The supervisors connected to the show's socket: each hears everything the show says. */
 const supervisors = new Set<net.Socket>();

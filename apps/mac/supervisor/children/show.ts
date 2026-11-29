@@ -31,12 +31,15 @@ export interface ShowArgs {
   /** An output device id (the show's own list), 'default' or 'none'. */
   sink: string;
   deviceLatencyMs: number;
+  /** When the show this process continues started (a restart, a test mode's new Game): «En marxa fa …» counts from it. */
+  startedAtMs?: number;
 }
 
 export const showArgs = (home: string, a: ShowArgs): string[] => [
   '--home', home, '--lan', '--port', String(a.port), '--repertoire', a.repertoire, '--sink', a.sink,
   '--device-latency-ms', String(Math.round(a.deviceLatencyMs * 100) / 100),
   ...(a.test ? ['--test'] : []), ...(a.fresh ? ['--fresh'] : []),
+  ...(a.startedAtMs !== undefined ? ['--started-at-ms', String(a.startedAtMs)] : []),
 ];
 
 export class ShowProcess {

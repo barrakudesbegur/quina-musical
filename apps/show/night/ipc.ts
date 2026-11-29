@@ -27,7 +27,8 @@ export type ShowDown =
 export type ShowUp =
   /**
    * The engine runs: its pid, port, the laptop's LAN addresses (best first; empty without --lan), the relay token, the
-   * repertoire it serves, whether it runs in test mode (--test), when it started, and the Game: its id once journalled,
+   * repertoire it serves, whether it runs in test mode (--test), when the show started (`--started-at-ms` when this process
+   * continues one, else this process's start: continuedFrom), and the Game: its id once journalled,
    * and whether a `--fresh` start still waits for the new Game's first entry (a restart before it must be fresh again).
    */
   | { type: 'ready'; pid: number; port: number; lan: string[]; token: string; repertoire: string; test: boolean; startedAtMs: number; gameId: string | null; freshPending: boolean }
@@ -42,6 +43,11 @@ export type ShowUp =
   | { type: 'testReset' }
   | { type: 'error'; message: string }
   | { type: 'ack'; id: string; ok: boolean; message?: string };
+
+/** When the show a process runs started: the `--started-at-ms` it continues (a whole epoch ms, not in the future), else
+ * `nowMs`, this process's own start. */
+export const continuedFrom = (startedAtMs: number, nowMs: number): number =>
+  Number.isSafeInteger(startedAtMs) && startedAtMs > 0 && startedAtMs <= nowMs ? startedAtMs : nowMs;
 
 const DOWN_TYPES = new Set(['calibrate', 'setOutput', 'restartAudio', 'shutdown']);
 
