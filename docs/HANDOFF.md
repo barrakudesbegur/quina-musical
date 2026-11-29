@@ -21,6 +21,13 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
+## Now (29 Nov, early hours, the user asleep): work on alone, few agents
+
+The user (29 Nov, ~3 am): "I go to sleep, work autonumously, and dont make too many agents. in morning i will review what you did. you re in charge of the other session as well." (quina-musical-f5 is the other session.) Keep at most ~3 agents at once; report everything in the morning.
+- **Running:** the claim pad and Check build (D368: the console part now; its engine part only after f5's D366/D367 push lands); the phone stickers' size fix (the upload's 0.6 factor made round stickers 40 px and name plates too big); the Mac app's mockups (D358, native, rendered from throwaway SwiftUI); f5's helper building D366/D367 (music: no chiptune, Pausa rules, the safety net with its console switch, «Música d'espera» removed: a protocol field, so deploy before any linked run).
+- **Then:** the e2e gate and a deploy once f5's push and the sticker fix land; D368's engine part; the canvas update (prepared, needs rebasing on the live canvas and reading before publishing).
+- **Waiting on the user:** the `.env.link` change to quina.barrakudesbegur.org (then D337's phase 2); U248–U250; the drum under a Celebration's sticker collage (keep clear or not).
+
 ## Now (29 Nov, morning): Phase A mostly built; the engine move decided
 
 whats-left.md carries each item's state (built sha, verified or not); its new §13 is the engine move. Summary:
