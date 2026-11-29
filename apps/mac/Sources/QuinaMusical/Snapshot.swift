@@ -60,6 +60,7 @@ final class Snapshotter {
     let appearance = NSAppearance(named: job.look == .dark ? .darkAqua : .aqua)
     NSApp.appearance = appearance
     let controller = Controller()
+    controller.store.drawsAsKey = true
     controller.offscreen = true
     defer {
       for w in [controller.main.window, controller.settings.window] {

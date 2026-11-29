@@ -26,16 +26,20 @@ struct SheetContent: View {
   let store: AppStore
   var body: some View {
     if let v = store.view, let sheet = store.sheet {
-      switch sheet {
-      case .start:
-        if let s = v.sheets.start { StartSheet(s: s, store: store) }
-      case .qr(let qr):
-        QRSheet(qr: qr, common: v.common, store: store)
-      case .calibrate(let n):
-        if let screen = v.pantalles.screens.first(where: { $0.n == n }) { CalibrateSheet(c: screen.calibrateSheet, screen: n, store: store) }
-      case .addProjector:
-        AddProjectorSheet(s: v.sheets.addProjector, store: store)
-      }
+      sheetBody(v, sheet).modifier(KeyLook(on: store.drawsAsKey))
+    }
+  }
+
+  @ViewBuilder func sheetBody(_ v: AppView, _ sheet: AppSheetRef) -> some View {
+    switch sheet {
+    case .start:
+      if let s = v.sheets.start { StartSheet(s: s, store: store) }
+    case .qr(let qr):
+      QRSheet(qr: qr, common: v.common, store: store)
+    case .calibrate(let n):
+      if let screen = v.pantalles.screens.first(where: { $0.n == n }) { CalibrateSheet(c: screen.calibrateSheet, screen: n, store: store) }
+    case .addProjector:
+      AddProjectorSheet(s: v.sheets.addProjector, store: store)
     }
   }
 }

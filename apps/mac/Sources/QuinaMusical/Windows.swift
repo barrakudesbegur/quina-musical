@@ -15,7 +15,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
                       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                       backing: .buffered, defer: false)
     super.init()
-    let host = NSHostingController(rootView: MainContent(store: store))
+    let host = NSHostingController(rootView: MainContent(store: store).modifier(KeyLook(on: store.drawsAsKey)))
     host.sceneBridgingOptions = .all
     window.contentViewController = host
     window.setContentSize(Self.defaultSize)
@@ -40,6 +40,14 @@ final class MainWindowController: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) { onClose() }
 }
 
+/// The Snapshot hook's key-window look (Store.drawsAsKey); the real app's windows draw what they are.
+struct KeyLook: ViewModifier {
+  let on: Bool
+  func body(content: Content) -> some View {
+    if on { content.environment(\.controlActiveState, .key) } else { content }
+  }
+}
+
 /// HIG Settings: a settings window dims its zoom button and has no minimize.
 final class SettingsNSWindow: NSWindow {
   override var isZoomable: Bool { false }
@@ -54,7 +62,7 @@ final class SettingsWindowController {
   init(store: AppStore) {
     window = SettingsNSWindow(contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable, .fullSizeContentView],
                               backing: .buffered, defer: false)
-    let host = NSHostingController(rootView: SettingsContent(store: store))
+    let host = NSHostingController(rootView: SettingsContent(store: store).modifier(KeyLook(on: store.drawsAsKey)))
     host.sceneBridgingOptions = .all
     window.contentViewController = host
     window.setContentSize(Self.size)

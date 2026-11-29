@@ -51,6 +51,8 @@ final class AppStore {
   var addProjector = AddProjectorDraft()
   /// The Comprovacions pane opens scrolled to its end (the Snapshot hook's `scrolledToBottom`).
   var scrolledToBottom = false
+  /// Snapshot runs only: controls draw their key-window look (the mockups' too) though the window is never key.
+  @ObservationIgnored var drawsAsKey = false
 
   /// Performs a button's action (set by the controller).
   @ObservationIgnored var perform: (AppAction) -> Void = { _ in }
