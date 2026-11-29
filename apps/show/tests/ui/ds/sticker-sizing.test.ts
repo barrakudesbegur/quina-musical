@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RgbaPixels } from '../../../../../packages/ui/components/die-cut.ts';
-import { isSticker, makeSticker, planScale, STICKER_SIZING, stickerBox, targetWidth, type Resize } from '../../../../../packages/ui/components/sticker-sizing.ts';
+import { isSticker, makeSticker, medianScale, planScale, STICKER_SIZING, stickerBox, stickerScale, targetWidth, type Resize } from '../../../../../packages/ui/components/sticker-sizing.ts';
+import { PHONE_STICKERS, phoneStickerSize } from '../../../../../packages/ui/components/sticker-zoom.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
 
@@ -105,6 +106,22 @@ test('the plan scale is 1 for stickers at the prepared scale, and the common fac
   // A new sticker at that scale matches them: its width ÷ the formula's is the plan's.
   const matched = makeSticker(DISC, resize, { scale: planScale(shrunk) })!;
   assert.ok(Math.abs(planScale([matched.pixels]) - planScale(shrunk)) < 0.03);
+});
+
+test('each file says its own scale; the phone draws files uploaded at factor 1 and at 0.6 the same size', () => {
+  const prepared = [DISC, WORDMARK].map((l) => makeSticker(l, resize)!.pixels);
+  const shrunk = prepared.map((s) => resize(s, Math.round(s.width * 0.6), Math.round(s.height * 0.6)));
+  for (const s of prepared) assert.ok(Math.abs(stickerScale(s)! - 1) < 0.02);
+  for (const s of shrunk) assert.ok(Math.abs(stickerScale(s)! - 0.6) < 0.03, String(stickerScale(s)));
+  assert.equal(stickerScale(logo(10, 10, () => false)), null);
+  assert.equal(medianScale([]), 1);
+  assert.equal(medianScale([0.6, 0.62, 0.59]), 0.6);
+  // logo-sticker.ts uploadScale is planScale over the files: the phone's sizes match within a pixel
+  const at = (files: RgbaPixels[]) => files.map((f) => phoneStickerSize(f, planScale(files), PHONE_STICKERS.flowMaxWidth));
+  const [disc1, word1] = at(prepared);
+  const [disc06, word06] = at(shrunk);
+  assert.ok(Math.abs(disc1.width - 66) < 3, `round ${disc1.width}`);
+  for (const [a, b] of [[disc1, disc06], [word1, word06]]) assert.ok(Math.abs(a.width - b.width) < 1.5 && Math.abs(a.height - b.height) < 1.5, `${a.width}×${a.height} vs ${b.width}×${b.height}`);
 });
 
 test('a sticker is recognised by its white outline; a transparent logo is not one', () => {

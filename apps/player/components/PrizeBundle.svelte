@@ -2,14 +2,14 @@
   // One bundle on the Premis drawer's page (D244, P2's content; components-v2.md § 11.11): its kind as a chip with how
   // many prizes it holds and whether it was won ("Ja té guanyador", or the phone's own card marks: never a number), the
   // headline prizes on paper, the sponsors' prizes in quiet rows, each beside its sponsor's sticker (D309, D343 (c): the
-  // prepared file at the phone's one zoom, PHONE_STICKERS, a very long one at the rows' max width; the sponsor's name
-  // plate while it has no file; the gift when no sponsor gave it), and the plain ones (a hamper's staples) on one
-  // line, as written.
+  // prepared file at the phone's one zoom, PHONE_STICKERS, in the prepared files' units whatever the upload's factor; a
+  // very long one at the rows' max width; the sponsor's name plate while it has no file; the gift when no sponsor gave
+  // it), and the plain ones (a hamper's staples) on one line, as written.
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import type { ChipColor } from '../../../packages/ui/components/control-types.ts';
   import SponsorSticker from '../../../packages/ui/components/SponsorSticker.svelte';
-  import { logoStickers, type LogoSticker } from '../../../packages/ui/components/logo-sticker.ts';
-  import { fitSticker, namePlateSize, PHONE_STICKERS, prizeBadge } from '../../../packages/ui/components/sticker-zoom.ts';
+  import { logoStickers, uploadScale, type LogoSticker } from '../../../packages/ui/components/logo-sticker.ts';
+  import { PHONE_STICKERS, phoneStickerSize, prizeBadge } from '../../../packages/ui/components/sticker-zoom.ts';
   import PaperCard from '../../../packages/ui/components/PaperCard.svelte';
   import StickerIcon from '../../../packages/ui/icons/StickerIcon.svelte';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
@@ -37,7 +37,8 @@
       live = false;
     };
   });
-  const { zoom, rowMaxWidth } = PHONE_STICKERS;
+  /** The scale the files are at (1 as prepared; the upload's common factor). */
+  const scale = $derived(uploadScale([...stickers.values()]));
   const tag = $derived.by((): ChipColor => {
     const color = PRIZE_COLOR[line.kind];
     return color === 'gold' || color === 'orange' || color === 'green' ? color : 'grey';
@@ -52,7 +53,7 @@
     {:else}
       {@const sticker = prize.logo ? (stickers.get(prize.logo) ?? null) : null}
       <!-- a file not read (yet, or at all) shows the name plate, never an empty space -->
-      <SponsorSticker sponsor={{ name: prize.sponsor ?? '', logo: prize.logo }} {sticker} size={fitSticker(sticker ?? namePlateSize(), zoom, rowMaxWidth)} />
+      <SponsorSticker sponsor={{ name: prize.sponsor ?? '', logo: prize.logo }} {sticker} size={phoneStickerSize(sticker, scale, PHONE_STICKERS.rowMaxWidth)} />
     {/if}
   </span>
 {/snippet}

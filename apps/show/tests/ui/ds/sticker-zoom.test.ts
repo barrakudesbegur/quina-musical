@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitSticker, namePlateSize, PHONE_STICKERS, prizeBadge } from '../../../../../packages/ui/components/sticker-zoom.ts';
+import { fitSticker, namePlateSize, PHONE_STICKERS, phoneStickerSize, prizeBadge } from '../../../../../packages/ui/components/sticker-zoom.ts';
 
 const CSS = readFileSync(new URL('../../../../../packages/ui/components/sponsors.css', import.meta.url), 'utf8');
 const rule = (selector: string) => {
@@ -43,6 +43,28 @@ test('the max width: only a sticker wider than it scales down to fit, its aspect
 test("a sponsor without a file: its name plate, sized as prepare.py sizes a solid 1.6 : 1 box (78 × 49 at the phone's zoom)", () => {
   const plate = fitSticker(namePlateSize(), PHONE_STICKERS.zoom, PHONE_STICKERS.rowMaxWidth);
   assert.ok(Math.abs(plate.width - 78) < 1 && Math.abs(plate.height - 49) < 1, `${plate.width}×${plate.height}`);
+});
+
+test('the phone works in the prepared files\' units: the same sizes for files uploaded at factor 1 and at 0.6', () => {
+  // The 2026 upload shrank every file by 0.6 (D328's one common factor): a round sticker is 275 px, not 458.
+  for (const max of [PHONE_STICKERS.rowMaxWidth, PHONE_STICKERS.flowMaxWidth]) {
+    for (const s of [ROUND, WORDMARK, LONG]) {
+      const prepared = phoneStickerSize(s, 1, max);
+      const shrunk = phoneStickerSize({ width: Math.round(s.width * 0.6), height: Math.round(s.height * 0.6) }, 0.6, max);
+      assert.ok(Math.abs(prepared.width - shrunk.width) < 1 && Math.abs(prepared.height - shrunk.height) < 1, `${s.width}: ${prepared.width} vs ${shrunk.width}`);
+    }
+    // a round sticker about 66 px either way; a very long one at the max width either way
+    assert.ok(Math.abs(phoneStickerSize({ width: 273, height: 273 }, 0.6, max).width - 66) < 1);
+    assert.equal(phoneStickerSize({ width: 960, height: 114 }, 0.6, max).width, max);
+    // a name plate doesn't depend on the files' scale: about a round sticker's area (0.88 of its box) at any factor
+    for (const scale of [1, 0.6]) {
+      const plate = phoneStickerSize(null, scale, max);
+      const round = phoneStickerSize({ width: ROUND.width * scale, height: ROUND.height * scale }, scale, max);
+      assert.ok(Math.abs(plate.width - 78) < 1 && Math.abs(plate.height - 49) < 1, `${plate.width}×${plate.height}`);
+      const share = (plate.width * plate.height) / (round.width * round.height);
+      assert.ok(share > 0.8 && share < 1, String(share));
+    }
+  }
 });
 
 test("a prize row's badge: the sponsor's sticker, its name plate while it has no file, the gift when nobody gave it", () => {

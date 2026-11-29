@@ -1,7 +1,8 @@
 <!--
   G4 · SponsorList (the phone): every sponsor as its sticker (D309), the prepared file as it is, all at the phone's one
-  zoom (D328, D336, D343: PHONE_STICKERS.zoom, sticker-zoom.ts) so their sizes stay in proportion; a very long one
-  gets the flow's max width (`flowMaxWidth`), its aspect kept. `layout='grid'` («Col·laboren aquesta nit», D343 (b)): a
+  zoom (D328, D336, D343: PHONE_STICKERS.zoom × the prepared files' size, whatever the upload's factor:
+  sticker-zoom.ts phoneStickerSize) so their sizes stay in proportion; a very long one gets the flow's max width
+  (`flowMaxWidth`), its aspect kept. `layout='grid'` («Col·laboren aquesta nit», D343 (b)): a
   centred wrapping flow, no tiles or cells, each row centred, the same gap both ways; `layout='row'`: one row that
   scrolls sideways (the Break and the end of the night, boards M31, M32, so 55 sponsors never push the player's cards
   down). A sponsor without a file shows its name plate. A tap opens the sticker larger in a modal dialog with the
@@ -16,9 +17,9 @@
   import { CA } from '../i18n/ca.ts';
   import { imageSources } from '../data/media.ts';
   import SponsorSticker from './SponsorSticker.svelte';
-  import { logoStickers, type LogoSticker } from './logo-sticker.ts';
+  import { logoStickers, uploadScale, type LogoSticker } from './logo-sticker.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
-  import { fitSticker, namePlateSize, PHONE_STICKERS } from './sticker-zoom.ts';
+  import { PHONE_STICKERS, phoneStickerSize } from './sticker-zoom.ts';
   import './sponsors.css';
 
   let {
@@ -45,8 +46,9 @@
       live = false;
     };
   });
-  const { zoom, flowMaxWidth } = PHONE_STICKERS;
-  const sizeOf = (s: LogoSticker | null) => fitSticker(s ?? namePlateSize(), zoom, flowMaxWidth);
+  /** The scale the files are at (1 as prepared; the upload's common factor). */
+  const scale = $derived(stickers ? uploadScale(stickers) : 1);
+  const sizeOf = (s: LogoSticker | null) => phoneStickerSize(s, scale, PHONE_STICKERS.flowMaxWidth);
   let dialog: HTMLDialogElement | undefined = $state();
   /** The sponsor shown in the dialog, and which tile it came from. */
   let open: number | null = $state(null);

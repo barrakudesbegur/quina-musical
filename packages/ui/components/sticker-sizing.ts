@@ -110,19 +110,26 @@ export function makeSticker(logo: RgbaPixels, resize: Resize, options: MakeStick
 }
 
 /**
- * The scale the plan's stickers are at: each one's visible width ÷ the width the formula wants for it (1 for a prepared
- * sticker, within `tolerance`; f for one the upload shrank by f, since the formula depends only on the box's shape and
- * density), the median of them all. 1 when there are none.
+ * The scale one sticker file is at: its visible width ÷ the width the formula wants for it (1 for a prepared sticker,
+ * within `tolerance`; f for one the upload shrank by f, since the formula depends only on the box's shape and density).
+ * Null when nothing in it is visible.
  */
+export function stickerScale(sticker: RgbaPixels): number | null {
+  const b = stickerBox(sticker);
+  return b ? b.width / targetWidth(b.width, b.height, b.density) : null;
+}
+
+/** The scale a set of sticker files is at: the median of their own (`stickerScale`), 1 when there are none. */
+export function medianScale(scales: readonly number[]): number {
+  const sorted = [...scales].sort((a, b) => a - b);
+  if (!sorted.length) return 1;
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** The scale the plan's stickers are at: the median of each one's `stickerScale` (1 when there are none). */
 export function planScale(stickers: readonly RgbaPixels[]): number {
-  const ratios = stickers
-    .map(stickerBox)
-    .filter((b): b is StickerBox => b !== null)
-    .map((b) => b.width / targetWidth(b.width, b.height, b.density))
-    .sort((a, b) => a - b);
-  if (!ratios.length) return 1;
-  const mid = ratios.length >> 1;
-  return ratios.length % 2 ? ratios[mid] : (ratios[mid - 1] + ratios[mid]) / 2;
+  return medianScale(stickers.map(stickerScale).filter((s): s is number => s !== null));
 }
 
 /**
