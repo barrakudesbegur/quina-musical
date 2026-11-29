@@ -3,9 +3,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ICON_FILE, VARIANTS, destProblem, linkedNodeModules, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+import { execFileSync } from 'node:child_process';
+import {
+  ICON_FILE, SPARKLE_CHECK_INTERVAL_S, SPARKLE_FEED_URL, SPARKLE_KEY_FILE, SPARKLE_VERSION, VARIANTS, destProblem, infoPlist, linkedNodeModules,
+  packagesInstall, parseArgs, readNodePin, readSparkleKey, xcodeOnlySwift,
+} from './bundle.ts';
+import { SPARKLE_FRAMEWORK, SPARKLE_REMOVED } from './sign.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
+const KEY = 'DxA4m8t9HhqB2fPwE5FxwsiMfMrRDXNbtQVaMRwKBp8=';
+/** An Info.plist as plutil reads it. */
+const plistJson = (plist: string): Record<string, unknown> => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-plist-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'Info.plist'), plist);
+    return JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(dir, 'Info.plist')], { encoding: 'utf8' })) as Record<string, unknown>;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
 
 test('the person’s app goes to ~/Applications; verify runs name their own folder and variant', () => {
   assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.app, dest: '/Users/x/Applications', identity: '-', release: false });
@@ -34,7 +50,7 @@ test('never under /tmp (macOS refuses notifications there)', () => {
 });
 
 test('Info.plist: local networking, the Local Network reason, Catalan, the variant’s id and home', () => {
-  const plist = infoPlist({ variant: VARIANTS.verify, version: '0.1.0', commit: 'abc12345+' });
+  const plist = infoPlist({ variant: VARIANTS.verify, version: '0.1.0', commit: 'abc12345+', sparkleKey: KEY });
   assert.match(plist, /<key>NSAppTransportSecurity<\/key>\n\t<dict>\n\t\t<key>NSAllowsLocalNetworking<\/key>\n\t\t<true\/>/);
   assert.match(plist, /<key>NSLocalNetworkUsageDescription<\/key>\n\t<string>[^<]+<\/string>/);
   assert.match(plist, /<key>CFBundleDevelopmentRegion<\/key>\n\t<string>ca<\/string>/);
@@ -42,13 +58,68 @@ test('Info.plist: local networking, the Local Network reason, Catalan, the varia
   assert.match(plist, /<key>QuinaHome<\/key>\n\t<string>Quina-verify<\/string>/);
   // The login item is the person's build's only (D374, LoginItem.swift): the verify build says so.
   assert.match(plist, /<key>QuinaVariant<\/key>\n\t<string>verify<\/string>/);
-  assert.match(infoPlist({ variant: VARIANTS.app, version: '0.1.0', commit: 'x' }), /<key>QuinaVariant<\/key>\n\t<string>app<\/string>/);
+  assert.match(infoPlist({ variant: VARIANTS.app, version: '0.1.0', commit: 'x', sparkleKey: KEY }), /<key>QuinaVariant<\/key>\n\t<string>app<\/string>/);
   assert.match(plist, /<key>CFBundleExecutable<\/key>\n\t<string>QuinaMusical<\/string>/);
   assert.match(plist, /<key>CFBundleIconFile<\/key>\n\t<string>AppIcon\.icns<\/string>/);
   // Both versions are package.json's (Sparkle compares CFBundleVersion, R5); the commit has its own key.
   assert.match(plist, /<key>CFBundleShortVersionString<\/key>\n\t<string>0\.1\.0<\/string>/);
   assert.match(plist, /<key>CFBundleVersion<\/key>\n\t<string>0\.1\.0<\/string>/);
   assert.match(plist, /<key>QuinaCommit<\/key>\n\t<string>abc12345\+<\/string>/);
+});
+
+test('Info.plist, Sparkle (D379): the feed on mac-latest, the public key, checks every 6 h in the person’s app only, never an automatic install', () => {
+  const app = plistJson(infoPlist({ variant: VARIANTS.app, version: '0.1.1', commit: 'abc12345', sparkleKey: KEY }));
+  assert.equal(app.SUFeedURL, 'https://github.com/barrakudesbegur/quina-musical/releases/download/mac-latest/appcast.xml');
+  assert.equal(app.SUPublicEDKey, KEY);
+  assert.equal(app.SUEnableAutomaticChecks, true);
+  assert.equal(app.SUScheduledCheckInterval, 21600, 'an integer, in seconds');
+  assert.equal(SPARKLE_CHECK_INTERVAL_S, 6 * 3600);
+  assert.equal(app.SUAutomaticallyUpdate, false);
+  assert.equal(app.SUAllowsAutomaticUpdates, false, 'the update window offers no «install automatically» checkbox');
+  for (const k of ['SUEnableInstallerLauncherService', 'SUEnableDownloaderService']) assert.equal(app[k], undefined, `${k}: not sandboxed, no XPC services`);
+  // A verify build never checks by itself: its checks are the agent's («Cerca actualitzacions…», the test socket).
+  const verify = plistJson(infoPlist({ variant: VARIANTS.verify, version: '0.1.0', commit: 'x', sparkleKey: KEY }));
+  assert.equal(verify.SUEnableAutomaticChecks, false);
+  assert.equal(verify.SUAutomaticallyUpdate, false);
+  assert.equal(verify.SUFeedURL, SPARKLE_FEED_URL);
+});
+
+test('the Sparkle public key: the repo’s file is one; anything else is refused', () => {
+  assert.match(readSparkleKey(path.join(MAC, 'Resources', SPARKLE_KEY_FILE)), /^[A-Za-z0-9+/]{43}=$/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-key-'));
+  try {
+    const f = path.join(dir, 'k.txt');
+    fs.writeFileSync(f, `${KEY}\n`);
+    assert.equal(readSparkleKey(f), KEY, 'the newline generate_keys leaves is fine');
+    for (const bad of ['', 'TODO', KEY.slice(0, 40), `${Buffer.alloc(64).toString('base64')}`]) {
+      fs.writeFileSync(f, bad);
+      assert.throws(() => readSparkleKey(f), /EdDSA public key/, JSON.stringify(bad));
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Sparkle: Package.swift pins one release, Package.resolved agrees, the feed is the release Admin downloads from', () => {
+  const pkg = fs.readFileSync(path.join(MAC, 'Package.swift'), 'utf8');
+  assert.match(pkg, new RegExp(`\\.package\\(url: "https://github\\.com/sparkle-project/Sparkle", exact: "${SPARKLE_VERSION.replace(/\./g, '\\.')}"\\)`));
+  assert.match(pkg, /dependencies: \[\.product\(name: "Sparkle", package: "Sparkle"\)\]/);
+  // The executable finds the framework where build.ts puts it.
+  assert.match(pkg, /"-rpath", "-Xlinker", "@executable_path\/\.\.\/Frameworks"/);
+  assert.equal(SPARKLE_FRAMEWORK, 'Contents/Frameworks/Sparkle.framework');
+  const resolved = JSON.parse(fs.readFileSync(path.join(MAC, 'Package.resolved'), 'utf8')) as { pins: { identity: string; state: { version: string } }[] };
+  assert.deepEqual(resolved.pins.map((p) => [p.identity, p.state.version]), [['sparkle', SPARKLE_VERSION]]);
+  const admin = fs.readFileSync(path.join(MAC, '../admin/config.ts'), 'utf8').match(/downloadUrl: '([^']+)'/)?.[1] ?? '';
+  assert.equal(path.posix.dirname(SPARKLE_FEED_URL), path.posix.dirname(admin), 'appcast.xml beside QuinaMusical.dmg on mac-latest');
+});
+
+test('build.ts: Sparkle.framework from SwiftPM’s build into Contents/Frameworks, links kept, without its XPC services', () => {
+  const build = fs.readFileSync(path.join(MAC, 'tools/build.ts'), 'utf8');
+  assert.match(build, /sparkleFramework\(path\.join\(bin, 'Sparkle\.framework'\), path\.join\(staging, SPARKLE_FRAMEWORK\)\)/);
+  assert.match(build, /fs\.cpSync\(from, to, \{ recursive: true, verbatimSymlinks: true \}\)/);
+  assert.match(build, /for \(const p of SPARKLE_REMOVED\) fs\.rmSync\(path\.join\(to, p\)/);
+  assert.deepEqual(SPARKLE_REMOVED, ['XPCServices', 'Versions/B/XPCServices']);
+  assert.match(build, /readSparkleKey\(path\.join\(MAC, 'Resources', SPARKLE_KEY_FILE\)\)/);
 });
 
 test('the app shows its version with the commit, as Info.plist carries them', () => {

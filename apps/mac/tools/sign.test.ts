@@ -42,15 +42,18 @@ test('the Mach-O files in the app’s code: by their first bytes, deepest first,
   }
 });
 
-test('inside-out: each native, then node with its entitlements and identifier, then the app; hardened runtime and a secure timestamp', () => {
+test('inside-out: each native, Sparkle’s helpers then its framework, node with its entitlements and identifier, then the app; hardened runtime and a secure timestamp', () => {
   const app = '/w/Quina Musical.app';
   const natives = [`${app}/Contents/Resources/app/node_modules/a/a.node`, `${app}/Contents/Resources/app/node_modules/b.node`];
   const steps = signSteps({ app, bundleId: 'org.barrakudesbegur.quina-musical', identity: 'ABCDEF', natives, nodeEntitlements: '/s/node.entitlements' });
-  assert.deepEqual(steps.map((s) => s.target), [...natives, `${app}/Contents/MacOS/node`, app]);
+  const fw = `${app}/Contents/Frameworks/Sparkle.framework`;
+  assert.deepEqual(steps.map((s) => s.target), [...natives, `${fw}/Versions/B/Autoupdate`, `${fw}/Versions/B/Updater.app`, fw, `${app}/Contents/MacOS/node`, app]);
   const base = ['--force', '--sign', 'ABCDEF', '--options', 'runtime', '--timestamp'];
   assert.deepEqual(steps[0]?.args, [...base, natives[0]]);
-  assert.deepEqual(steps[2]?.args, [...base, '--identifier', 'org.barrakudesbegur.quina-musical.node', '--entitlements', '/s/node.entitlements', `${app}/Contents/MacOS/node`]);
-  assert.deepEqual(steps[3]?.args, [...base, app], 'the app itself has no entitlements');
+  assert.deepEqual(steps[2]?.args, [...base, `${fw}/Versions/B/Autoupdate`], 'Sparkle’s pieces keep their own identifiers');
+  assert.deepEqual(steps[4]?.args, [...base, fw]);
+  assert.deepEqual(steps[5]?.args, [...base, '--identifier', 'org.barrakudesbegur.quina-musical.node', '--entitlements', '/s/node.entitlements', `${app}/Contents/MacOS/node`]);
+  assert.deepEqual(steps[6]?.args, [...base, app], 'the app itself has no entitlements');
   // Ad hoc: Apple's timestamp service signs only real identities.
   const adHoc = signSteps({ app, bundleId: 'b', identity: '-', natives: [], nodeEntitlements: '/s/e' });
   for (const s of adHoc) assert.deepEqual(s.args.slice(0, 6), ['--force', '--sign', '-', '--options', 'runtime', '--timestamp=none']);

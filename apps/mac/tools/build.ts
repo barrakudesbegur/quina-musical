@@ -7,7 +7,8 @@
 // packagesInstall: the slice copies them); its node as Contents/MacOS/node (no npm); the pages built (`npm run build`)
 // and the app's own copy of the checkout in Contents/Resources/app (slice.ts: the code, the pages, the manifests, a
 // production node_modules), so the app needs nothing from this checkout once built (D381); the icon (Resources/AppIcon.icns,
-// D386); Info.plist; signed inside-out
+// D386); Sparkle.framework as SwiftPM built it, in Contents/Frameworks without its XPC services (D379); Info.plist, with
+// Sparkle's feed and the public key in Resources/sparkle-public-key.txt; signed inside-out
 // with the hardened runtime (sign.ts: ad hoc unless --identity names a certificate) and checked with codesign --verify;
 // installed as <dest>/Quina Musical.app (default ~/Applications). The person's app opens at the end; the verify variant
 // (its own bundle id and home) is left for the agent to launch with --home and --port. --release is the release
@@ -18,8 +19,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_NAME, EXECUTABLE, ICON_FILE, MIN_MACOS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
-import { NODE_ENTITLEMENTS, entitlementsPlist, machOFiles, signSteps } from './sign.ts';
+import { APP_NAME, EXECUTABLE, ICON_FILE, MIN_MACOS, SPARKLE_KEY_FILE, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, readSparkleKey, xcodeOnlySwift } from './bundle.ts';
+import { NODE_ENTITLEMENTS, SPARKLE_FRAMEWORK, SPARKLE_REMOVED, entitlementsPlist, machOFiles, signSteps } from './sign.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 const REPO = path.resolve(MAC, '../..');
@@ -40,9 +41,12 @@ async function main(): Promise<void> {
   const forbidden = xcodeOnlySwift(path.join(MAC, 'Sources'));
   if (forbidden.length) throw new Error(`Xcode-only SwiftUI (no @State, @Entry or #Preview: the app must build with the Command Line Tools):\n  ${forbidden.join('\n  ')}`);
 
+  const sparkleKey = readSparkleKey(path.join(MAC, 'Resources', SPARKLE_KEY_FILE));
+
   say('swift build -c release');
   execFileSync('swift', ['build', '-c', 'release', '--arch', 'arm64'], { cwd: MAC, stdio: 'inherit' });
-  const binary = path.join(run('swift', ['build', '-c', 'release', '--arch', 'arm64', '--show-bin-path']), EXECUTABLE);
+  const bin = run('swift', ['build', '-c', 'release', '--arch', 'arm64', '--show-bin-path']);
+  const binary = path.join(bin, EXECUTABLE);
 
   const nodeDir = await officialNode();
 
@@ -66,11 +70,12 @@ async function main(): Promise<void> {
   execFileSync('vtool', ['-set-build-version', 'macos', MIN_MACOS, sdk, '-replace', '-output', path.join(contents, 'MacOS', EXECUTABLE), binary], { stdio: 'inherit' });
   fs.copyFileSync(path.join(nodeDir, 'bin', 'node'), path.join(contents, 'MacOS', 'node'));
   fs.copyFileSync(path.join(MAC, 'Resources', ICON_FILE), path.join(resources, ICON_FILE));
+  sparkleFramework(path.join(bin, 'Sparkle.framework'), path.join(staging, SPARKLE_FRAMEWORK));
   await appCode(path.join(resources, 'app'));
 
   const pkg = JSON.parse(fs.readFileSync(path.join(MAC, 'package.json'), 'utf8')) as { version: string };
   const sha = run('git', ['rev-parse', '--short=8', 'HEAD'], REPO);
-  fs.writeFileSync(path.join(contents, 'Info.plist'), infoPlist({ variant: o.variant, version: pkg.version, commit: `${sha}${dirty}` }));
+  fs.writeFileSync(path.join(contents, 'Info.plist'), infoPlist({ variant: o.variant, version: pkg.version, commit: `${sha}${dirty}`, sparkleKey }));
 
   sign(staging, o.variant.bundleId, o.identity);
 
@@ -80,10 +85,19 @@ async function main(): Promise<void> {
   if (o.variant.name === 'app' && !o.release) execFileSync('open', [app]);
 }
 
+/** Sparkle.framework as SwiftPM built it (its links kept: Versions/Current, the top-level names), without the XPC
+ * services only a sandboxed app uses (D379). */
+function sparkleFramework(from: string, to: string): void {
+  if (!fs.existsSync(path.join(from, 'Versions', 'B', 'Sparkle'))) throw new Error(`${from}: swift build left no Sparkle.framework (Package.swift's Sparkle dependency)`);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+  for (const p of SPARKLE_REMOVED) fs.rmSync(path.join(to, p), { recursive: true, force: true });
+}
+
 /** Inside-out with the hardened runtime (sign.ts), then codesign's strict check of the whole bundle. */
 function sign(app: string, bundleId: string, identity: string): void {
   const natives = machOFiles(path.join(app, 'Contents', 'Resources', 'app'));
-  say(`signing (${identity === '-' ? 'ad hoc' : identity}, hardened runtime): ${natives.length} natives, node, the app`);
+  say(`signing (${identity === '-' ? 'ad hoc' : identity}, hardened runtime): ${natives.length} natives, Sparkle, node, the app`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-sign-'));
   try {
     const nodeEntitlements = path.join(scratch, 'node.entitlements');

@@ -11,6 +11,18 @@ export const EXECUTABLE = 'QuinaMusical';
  * iconset at 16–1024 px, then `iconutil -c icns`); build.ts copies it into Contents/Resources. */
 export const ICON_FILE = 'AppIcon.icns';
 
+/** Sparkle (D379): Package.swift pins this release (`exact:`), and the release workflow's generate_appcast is the one
+ * SwiftPM fetched with it (.build/artifacts/sparkle/Sparkle/bin). */
+export const SPARKLE_VERSION = '2.10.1';
+/** The appcast, on the fixed prerelease `mac-latest` beside the dmg (the release workflow uploads it): its enclosure
+ * is the versioned release's dmg, so an older app updates to that exact file. */
+export const SPARKLE_FEED_URL = 'https://github.com/barrakudesbegur/quina-musical/releases/download/mac-latest/appcast.xml';
+/** The person's app checks by itself every 6 h, and only while the show is stopped (Updates.swift's gate). */
+export const SPARKLE_CHECK_INTERVAL_S = 6 * 60 * 60;
+/** The EdDSA public key Sparkle checks every update against (Info.plist SUPublicEDKey): apps/mac/Resources/<this>. Its
+ * private half is only the release workflow's secret SPARKLE_EDDSA_PRIVATE_KEY. */
+export const SPARKLE_KEY_FILE = 'sparkle-public-key.txt';
+
 export interface Variant {
   name: 'app' | 'verify';
   bundleId: string;
@@ -92,10 +104,11 @@ export function xcodeOnlySwift(sourcesDir: string): string[] {
 
 const xml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-type PlistValue = string | boolean | string[] | { [key: string]: PlistValue };
+type PlistValue = string | number | boolean | string[] | { [key: string]: PlistValue };
 
 function plistValue(v: PlistValue, indent: string): string {
   if (typeof v === 'boolean') return `${indent}<${v}/>`;
+  if (typeof v === 'number') return `${indent}<integer>${Math.trunc(v)}</integer>`;
   if (typeof v === 'string') return `${indent}<string>${xml(v)}</string>`;
   if (Array.isArray(v)) return [`${indent}<array>`, ...v.map((s) => plistValue(s, `${indent}\t`)), `${indent}</array>`].join('\n');
   return [
@@ -106,9 +119,11 @@ function plistValue(v: PlistValue, indent: string): string {
 }
 
 /** The app's Info.plist (plan §1.6): local networking allowed, the Local Network prompt's reason, Catalan. Both
- * versions are apps/mac's package.json version (Sparkle compares CFBundleVersion, R5); QuinaCommit is the checkout's
- * short sha, with `+` when a tracked file was changed (never in a release). */
-export function infoPlist(o: { variant: Variant; version: string; commit: string }): string {
+ * versions are apps/mac's package.json version (Sparkle compares CFBundleVersion); QuinaCommit is the checkout's
+ * short sha, with `+` when a tracked file was changed (never in a release). Sparkle (D379): the feed, the public key,
+ * checks by itself every 6 h in the person's app and never in a verify build (whose checks are asked for), and never
+ * an automatic install (nor the update window's checkbox that would turn one on). */
+export function infoPlist(o: { variant: Variant; version: string; commit: string; sparkleKey: string }): string {
   const dict: Record<string, PlistValue> = {
     CFBundleIdentifier: o.variant.bundleId,
     CFBundleName: APP_NAME,
@@ -133,6 +148,12 @@ export function infoPlist(o: { variant: Variant; version: string; commit: string
     /** The app registers its login item only when this says "app" (LoginItem.swift, D374). */
     QuinaVariant: o.variant.name,
     QuinaCommit: o.commit,
+    SUFeedURL: SPARKLE_FEED_URL,
+    SUPublicEDKey: o.sparkleKey,
+    SUEnableAutomaticChecks: o.variant.name === 'app',
+    SUScheduledCheckInterval: SPARKLE_CHECK_INTERVAL_S,
+    SUAutomaticallyUpdate: false,
+    SUAllowsAutomaticUpdates: false,
   };
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -142,6 +163,15 @@ export function infoPlist(o: { variant: Variant; version: string; commit: string
     '</plist>',
     '',
   ].join('\n');
+}
+
+/** The public key in apps/mac/Resources/sparkle-public-key.txt: an Ed25519 key, base64 (generate_keys prints it). */
+export function readSparkleKey(file: string): string {
+  const key = fs.readFileSync(file, 'utf8').trim();
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(key) || Buffer.from(key, 'base64').length !== 32) {
+    throw new Error(`${file}: needs Sparkle's EdDSA public key (generate_keys -p prints it: 32 bytes, base64)`);
+  }
+  return key;
 }
 
 export interface NodePin {
