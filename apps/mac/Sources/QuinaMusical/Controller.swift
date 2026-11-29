@@ -16,6 +16,10 @@ final class Controller {
   /// The WKWebView windows `view.windows` asks for (live runs only; never in a Snapshot run).
   private(set) var webWindows: WebWindows?
   private var loginItem: LoginItem?
+  /// Sparkle (Updates.swift, D379): live runs only.
+  private(set) var updater: Updates?
+  /// An install waits for the supervisor's quit: called with true once it said goodbye and closed its socket.
+  private var updateQuit: ((Bool) -> Void)?
   /// The permission alert last asked (Comandament's Input Monitoring), asked once per id.
   private var askedPermission: String?
   /// The «sign in again» alert last asked (the cloud refused the key), asked once per id.
@@ -56,9 +60,11 @@ final class Controller {
     web.onEvent = { [weak self] id, event in self?.client?.send(.windowEvent(windowId: id, event: event)) }
     webWindows = web
     loginItem = LoginItem()
+    updater = Updates(host: self)
     client.onConnect = { [weak self] in self?.connected() }
     client.onDisconnect = { [weak self] in self?.disconnected() }
     client.onMessage = { [weak self] in self?.received($0) }
+    client.onGone = { [weak self] in self?.gone() }
     client.onSpawnProblem = { [weak self] problem in
       guard let self else { return }
       self.store.ownMessage = problem
@@ -105,7 +111,26 @@ final class Controller {
 
   private func disconnected() {
     pending.removeAll()
-    if quitting { NSApp.terminate(nil) }
+    // Gone without its goodbye (the client respawns it): no install this time.
+    if let done = updateQuit {
+      updateQuit = nil
+      quitting = false
+      done(false)
+    } else if quitting {
+      NSApp.terminate(nil)
+    }
+  }
+
+  /// The supervisor said goodbye for a quit and closed its socket: the install goes on (Sparkle quits the app and
+  /// opens the new one), or the app quits.
+  private func gone() {
+    pending.removeAll()
+    if let done = updateQuit {
+      updateQuit = nil
+      done(true)
+    } else if quitting {
+      NSApp.terminate(nil)
+    }
   }
 
   private func received(_ message: AppOutbound) {
@@ -114,7 +139,13 @@ final class Controller {
     case .ack(let id, let ok, let text):
       let cmd = pending.removeValue(forKey: id)
       if !ok {
-        if cmd?.name == "quit" { quitting = false }
+        if cmd?.name == "quit" {
+          quitting = false
+          if let done = updateQuit {
+            updateQuit = nil
+            done(false)
+          }
+        }
         if let text, let v = store.view { showWindow(); alerts.showMessage(text, button: v.common.close, on: main.window) }
       }
     case .notify(let id, let title, let body, let pane):
@@ -122,6 +153,8 @@ final class Controller {
     case .bye(let reason):
       if reason == "quit" || quitting {
         quitting = true
+        // An install waits for the socket's close (gone()): the end of the supervisor's shutdown.
+        if updateQuit != nil { return }
         client?.stop()
         NSApp.terminate(nil)
       }
@@ -140,6 +173,7 @@ final class Controller {
     if case .start = store.sheet, view.sheets.start == nil { store.sheet = nil }
     if case .calibrate(let n) = store.sheet, !view.pantalles.screens.contains(where: { $0.n == n }) { store.sheet = nil }
     webWindows?.update(view.windows)
+    updater?.start()
     if let toggle = view.settings.toggles.first(where: { $0.id == "openAtLogin" }) { loginItem?.apply(toggle.value) }
     // macOS won't let the app read the Wii remote: say so once, over the Comandament pane; «Ara no» sends nothing.
     if let ask = view.comandament.permission {
@@ -236,6 +270,8 @@ final class Controller {
       settings.show()
     case .window:
       showWindow()
+    case .checkForUpdates:
+      updater?.check()
     }
   }
 
@@ -323,27 +359,15 @@ final class Controller {
       NSApp.mainMenu = bar
       return
     }
-    let entries = view.menu
-    func isSettings(_ e: AppMenuEntry) -> Bool { if case .item(_, _, _, .settings) = e { return true }; return false }
-    func isQuit(_ e: AppMenuEntry) -> Bool {
-      if case .item(_, _, _, .cmd(let c, _)) = e { return c.name == "quit" }
-      return false
-    }
-    func isWindow(_ e: AppMenuEntry) -> Bool { if case .item(_, _, _, .window) = e { return true }; return false }
+    let sections = Controller.menuBarSections(view.menu)
     let target = MenuTarget.shared
     target.handler = { [weak self] in self?.perform($0) }
     let sel = #selector(MenuTarget.performItem(_:))
 
-    let app = entries.filter(isSettings) + [.separator] + entries.filter(isQuit)
-    for item in buildMenu(app, target: target, selector: sel).items { item.menu?.removeItem(item); appMenu.addItem(item) }
+    for item in buildMenu(sections.app, target: target, selector: sel).items { item.menu?.removeItem(item); appMenu.addItem(item) }
 
-    // «Show»: the menu-bar menu's items after its state lines, without what the other menus hold.
-    let firstSeparator = entries.firstIndex(of: .separator) ?? entries.startIndex
-    var show = entries[firstSeparator...].filter { !isSettings($0) && !isQuit($0) && !isWindow($0) }
-    while show.first == .separator { show.removeFirst() }
-    while show.last == .separator { show.removeLast() }
     let showItem = NSMenuItem()
-    showItem.submenu = buildMenu(show, target: target, selector: sel)
+    showItem.submenu = buildMenu(sections.show, target: target, selector: sel)
     showItem.submenu?.title = view.menuBar.show
     bar.addItem(showItem)
 
@@ -367,12 +391,36 @@ final class Controller {
     window.addItem(withTitle: w.zoom, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
     window.addItem(withTitle: w.close, action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
     window.addItem(.separator())
-    for item in buildMenu(entries.filter(isWindow), target: target, selector: sel).items { item.menu?.removeItem(item); window.addItem(item) }
+    for item in buildMenu(sections.window, target: target, selector: sel).items { item.menu?.removeItem(item); window.addItem(item) }
     let windowItem = NSMenuItem()
     windowItem.submenu = window
     bar.addItem(windowItem)
     NSApp.mainMenu = bar
     NSApp.windowsMenu = window
+  }
+
+  /// The app menu bar's menus from `view.menu`, by what each item does.
+  struct MenuBarSections: Equatable {
+    /// The app menu, as macOS apps have it: «Cerca actualitzacions…», Configuració…, Sortir.
+    var app: [AppMenuEntry]
+    /// «Show»: the menu-bar menu's items after its state lines, without what the other menus hold.
+    var show: [AppMenuEntry]
+    /// The Window menu's «Obre Quina Musical».
+    var window: [AppMenuEntry]
+  }
+
+  nonisolated static func menuBarSections(_ entries: [AppMenuEntry]) -> MenuBarSections {
+    func does(_ e: AppMenuEntry, _ what: (AppAction) -> Bool) -> Bool { if case .item(_, _, _, let a) = e { return what(a) }; return false }
+    let isSettings = { (e: AppMenuEntry) in does(e) { $0 == .settings } }
+    let isQuit = { (e: AppMenuEntry) in does(e) { if case .cmd(let c, _) = $0 { return c.name == "quit" }; return false } }
+    let isWindow = { (e: AppMenuEntry) in does(e) { $0 == .window } }
+    let isUpdates = { (e: AppMenuEntry) in does(e) { $0 == .checkForUpdates } }
+    let app = entries.filter(isUpdates) + [.separator] + entries.filter(isSettings) + [.separator] + entries.filter(isQuit)
+    let firstSeparator = entries.firstIndex(of: .separator) ?? entries.startIndex
+    var show = entries[firstSeparator...].filter { !isSettings($0) && !isQuit($0) && !isWindow($0) && !isUpdates($0) }
+    while show.first == .separator { show.removeFirst() }
+    while show.last == .separator { show.removeLast() }
+    return MenuBarSections(app: app, show: show, window: entries.filter(isWindow))
   }
 
   // MARK: Displays and output devices
@@ -412,6 +460,30 @@ final class Controller {
     let short = info?["CFBundleShortVersionString"] as? String ?? "dev"
     let commit = info?["QuinaCommit"] as? String ?? "?"
     return "\(short) (\(commit))"
+  }
+}
+
+// MARK: Sparkle's host (Updates.swift)
+
+extension Controller: UpdateHost {
+  var updates: AppUpdates? { store.view?.updates }
+
+  func refuseUpdate(_ text: String) {
+    guard let v = store.view else { return }
+    showWindow()
+    alerts.showMessage(text, button: v.common.close, on: main.window)
+  }
+
+  /// The supervisor's plain quit (the show is stopped: the gate allowed the install); the reply waits for its goodbye.
+  func quitSupervisorForUpdate(_ done: @escaping (Bool) -> Void) {
+    guard client != nil else { return done(false) }
+    updateQuit = done
+    send(.quit)
+  }
+
+  func updateFailed() {
+    quitting = false
+    client?.start()
   }
 }
 

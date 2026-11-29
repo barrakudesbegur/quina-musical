@@ -286,7 +286,10 @@ export type AppAction =
   /** The Settings window (⌘,). */
   | { do: 'settings' }
   /** The main window (⌘0). */
-  | { do: 'window' };
+  | { do: 'window' }
+  /** Sparkle's check for an update, asked by the person («Cerca actualitzacions…», D379): enabled only while
+   * `AppView.updates.allowed`. */
+  | { do: 'checkForUpdates' };
 
 export interface AppButton {
   title: string;
@@ -644,12 +647,22 @@ export interface AppWindow {
 }
 
 /** The app's own menu bar while the window is open (D369's index: standard menus plus the show's items). The app menu
- * takes Configuració… and Sortir from `menu`; «Show» takes `menu`'s items after its state lines (but those two and
- * «Obre Quina Musical», which goes to the Window menu); these are the words of the rest. */
+ * takes Cerca actualitzacions…, Configuració… and Sortir from `menu`; «Show» takes `menu`'s items after its state lines
+ * (but those three and «Obre Quina Musical», which goes to the Window menu); these are the words of the rest. */
 export interface AppMenuBar {
   show: string;
   edit: { title: string; undo: string; redo: string; cut: string; copy: string; paste: string; selectAll: string };
   window: { title: string; minimize: string; zoom: string; close: string };
+}
+
+/** Sparkle's updates (D379, apps/mac Updates.swift): it checks (by itself every 6 h in the person's app, or when asked),
+ * downloads and installs only while `allowed`, and installing first asks the supervisor to quit. */
+export interface AppUpdates {
+  /** The show is stopped and nothing is starting, stopping or preparing. */
+  allowed: boolean;
+  /** Said when the person picks an update's install while it isn't allowed (it was found while it was), or when a
+   * check is asked for then. */
+  refused: string;
 }
 
 export interface AppView {
@@ -684,6 +697,7 @@ export interface AppView {
   /** The first time the window closes, a one-time notification (D369 (5)). */
   notices: { firstClose: { title: string; body: string } };
   windows: AppWindow[];
+  updates: AppUpdates;
   /** Words every pane shares. */
   common: { open: string; copy: string; qr: string; close: string; cancel: string; save: string; copied: string };
 }

@@ -2,7 +2,8 @@
 // one JSON answer per line. It lets an agent see and drive the real app while its window stays wherever it is (often
 // another Space, out of Accessibility's reach) and without taking the person's focus or Screen Recording:
 //   {"do":"state"}                                   the pane, sheet, alert, window, the view's code
-//   {"do":"snapshot","path":"/x.png","window":"main"|"settings"}   the window drawn to a PNG (Snapshot.swift)
+//   {"do":"snapshot","path":"/x.png","window":"main"|"settings"|<a window's title>}   the window drawn to a PNG
+//                                                     (Snapshot.swift; by title: Sparkle's windows)
 //   {"do":"press","path":"toolbar.primary"}         a button of the view, as a click (paths as index.json's)
 //   {"do":"menu","title":"Aturar el show…"}         a menu-bar menu item, by its title
 //   {"do":"pane","pane":"so"}  {"do":"window","open":true|false}
@@ -12,6 +13,12 @@
 //   {"do":"cloudKey","id":…,"secret":…,"cloud":…,"by":…}   verify builds only: a scratch key as the sign-in would give
 //                                                     it (into the verify build's own Keychain item, then to the
 //                                                     supervisor), to link the app to a local wrangler dev
+// Sparkle (Updates.swift, D379):
+//   {"do":"updates"}                                  the gate (the view's), Sparkle's state, the last check refused
+//   {"do":"checkForUpdates"}                          Sparkle's check as «Cerca actualitzacions…» asks, even with the
+//                                                     item dimmed (so the gate's own refusal shows)
+//   {"do":"windows"}                                  every visible window: its title, class and buttons
+//   {"do":"click","title":"Instal·la i reinicia"}     a button of any visible window (Sparkle's), by its title
 // The WKWebView windows (WebWindows.swift):
 //   {"do":"web"}                                      each one: id, kind, url, loaded, visible, frame, its web process, crashes
 //   {"do":"webSnapshot","id":"screen-1","path":"/x.png"}   the page as WebKit draws it (takeSnapshot)
@@ -147,7 +154,15 @@ final class TestSocket {
       return answer
     case "snapshot":
       guard let path = m["path"] as? String else { return ["ok": false, "error": "path"] }
-      let window = (m["window"] as? String) == "settings" ? c.settings.window : c.main.window
+      let name = m["window"] as? String
+      let window: NSWindow
+      switch name {
+      case nil, "main": window = c.main.window
+      case "settings": window = c.settings.window
+      case let title?:
+        guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title == title }) else { return ["ok": false, "error": "no window \(title)"] }
+        window = w
+      }
       guard let image = Snapshotter.image(of: window) else { return ["ok": false, "error": "no image"] }
       do { try Snapshotter.writePNG(image, to: URL(fileURLWithPath: path)) } catch { return ["ok": false, "error": "\(error)"] }
       return ["ok": true]
@@ -195,8 +210,40 @@ final class TestSocket {
       guard let id = m["id"] as? String, let secret = m["secret"] as? String, let cloud = m["cloud"] as? String, let by = m["by"] as? String,
             ![id, secret, cloud, by].contains(where: \.isEmpty) else { return ["ok": false, "error": "id, secret, cloud, by"] }
       return c.link(AppCloudKey(id: id, secret: secret, cloud: cloud, by: by)) ? ["ok": true] : ["ok": false, "error": "the Keychain refused it"]
+    case "updates":
+      let u = c.updater?.updater
+      return ["ok": true, "allowed": c.updates?.allowed ?? NSNull(), "started": u != nil, "canCheck": u?.canCheckForUpdates ?? false,
+              "sessionInProgress": u?.sessionInProgress ?? false, "automaticChecks": u?.automaticallyChecksForUpdates ?? false,
+              "feed": u?.feedURL?.absoluteString ?? NSNull(), "lastRefusal": c.updater?.lastRefusal ?? NSNull(),
+              "supervisorQuit": c.updater?.driver.supervisorQuit ?? false,
+              "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? NSNull()]
+    case "checkForUpdates":
+      guard let u = c.updater else { return ["ok": false, "error": "no updater"] }
+      u.check()
+      return ["ok": true]
+    case "windows":
+      return ["ok": true, "windows": NSApp.windows.filter(\.isVisible).map { w -> [String: Any] in
+        ["title": w.title, "class": String(describing: type(of: w)), "key": w.isKeyWindow,
+         "buttons": Self.buttons(in: w.contentView).map { ["title": $0.title, "enabled": $0.isEnabled] }]
+      }]
+    case "click":
+      guard let title = m["title"] as? String else { return ["ok": false, "error": "title"] }
+      for w in NSApp.windows where w.isVisible {
+        if let b = Self.buttons(in: w.contentView).first(where: { $0.title == title }) {
+          guard b.isEnabled else { return ["ok": false, "error": "\(title) is dimmed"] }
+          b.performClick(nil)
+          return ["ok": true, "window": w.title]
+        }
+      }
+      return ["ok": false, "error": "no button \(title)"]
     default:
       return ["ok": false, "error": "unknown \(verb)"]
     }
+  }
+
+  /// Every NSButton under `view`, depth first.
+  private static func buttons(in view: NSView?) -> [NSButton] {
+    guard let view else { return [] }
+    return ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap { buttons(in: $0) }
   }
 }

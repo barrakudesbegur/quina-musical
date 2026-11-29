@@ -1799,6 +1799,15 @@
         }
       },
       {
+        "kind": "item",
+        "title": "Cerca actualitzacions…",
+        "enabled": false,
+        "key": null,
+        "action": {
+          "do": "checkForUpdates"
+        }
+      },
+      {
         "kind": "separator"
       },
       {
@@ -1987,6 +1996,10 @@
         "fullScreen": true
       }
     ],
+    "updates": {
+      "allowed": false,
+      "refused": "Ara no es pot actualitzar Quina Musical: el show està engegat. Atura'l i torna a cercar actualitzacions."
+    },
     "common": {
       "open": "Obre",
       "copy": "Copia",

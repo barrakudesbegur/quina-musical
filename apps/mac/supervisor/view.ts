@@ -91,6 +91,8 @@ export function stateName(w: World): AppStateName {
 const RUNNING: readonly AppStateName[] = ['doors', 'round', 'paused', 'interval', 'end'];
 const SETUP: readonly AppStateName[] = ['notSetUp', 'preparing', 'needsHand'];
 const STOPPED: readonly AppStateName[] = [...SETUP, 'ready', 'readyAfterGame', 'startFailed'];
+/** Sparkle may check and install (D379): stopped, and not preparing (an install quits the supervisor). */
+const updatesAllowed = (s: AppStateName) => STOPPED.includes(s) && s !== 'preparing';
 /** «Calibra» and «Identifica»: only at the doors and in a Break (D349, D355). */
 const paMayClick = (s: AppStateName) => s === 'doors' || s === 'interval';
 const inRound = (s: AppStateName) => s === 'round' || s === 'paused';
@@ -908,6 +910,7 @@ function menu(w: World, s: AppStateName, shorts: { level: AppLevel; text: string
       ? { kind: 'item', title: T.menu.stop, enabled: running, key: null, action: cmd({ cmd: 'stop', force: false }, stopAlert(s)) }
       : { kind: 'item', title: T.menu.start, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: startAction(w) },
     { kind: 'item', title: T.menu.settings, enabled: true, key: ',', action: { do: 'settings' } },
+    { kind: 'item', title: T.menu.checkForUpdates, enabled: updatesAllowed(s), key: null, action: { do: 'checkForUpdates' } },
     { kind: 'separator' },
     running
       ? { kind: 'item', title: T.menu.quitEllipsis, enabled: true, key: 'q', action: cmd({ cmd: 'quit' }, quitAlert(s)) }
@@ -1031,6 +1034,7 @@ export function view(w: World): AppView {
       : null,
     notices: { firstClose: { ...T.firstClose } },
     windows: w.windows,
+    updates: { allowed: updatesAllowed(s), refused: s === 'preparing' ? T.updates.refusedPreparing : T.updates.refusedShow },
     common: { ...T.common },
   };
 }

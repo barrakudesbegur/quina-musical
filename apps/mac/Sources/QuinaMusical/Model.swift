@@ -60,6 +60,8 @@ struct AppCommand: Codable, Equatable, Sendable {
   /// The command's name (`cmd`).
   var name: String { json["cmd"]?.string ?? "" }
 
+  /// The supervisor's quit, as Sparkle's install asks for it first (Updates.swift).
+  static let quit = AppCommand(["cmd": .string("quit")])
   /// The start sheet's «Engegar» (app.ts AppStartSheet.confirm).
   static func start(game: String) -> AppCommand {
     AppCommand(["cmd": .string("start"), "game": .string(game), "takeOver": .bool(false)])
@@ -249,6 +251,8 @@ enum AppAction: Codable, Equatable {
   case forgetCloudKey(confirm: AppAlert)
   case settings
   case window
+  /// Sparkle's «Cerca actualitzacions…» (D379, Updates.swift).
+  case checkForUpdates
 
   private enum K: String, CodingKey { case `do`, cmd, confirm, sheet, pane, url, text, failed }
   init(from decoder: Decoder) throws {
@@ -263,6 +267,7 @@ enum AppAction: Codable, Equatable {
     case "forgetCloudKey": self = .forgetCloudKey(confirm: try c.decode(AppAlert.self, forKey: .confirm))
     case "settings": self = .settings
     case "window": self = .window
+    case "checkForUpdates": self = .checkForUpdates
     case let other: throw DecodingError.dataCorruptedError(forKey: .do, in: c, debugDescription: "unknown action \(other)")
     }
   }
@@ -278,6 +283,7 @@ enum AppAction: Codable, Equatable {
     case .forgetCloudKey(let confirm): try c.encode("forgetCloudKey", forKey: .do); try c.encode(confirm, forKey: .confirm)
     case .settings: try c.encode("settings", forKey: .do)
     case .window: try c.encode("window", forKey: .do)
+    case .checkForUpdates: try c.encode("checkForUpdates", forKey: .do)
     }
   }
 }
@@ -617,6 +623,13 @@ struct AppMenuBar: Codable, Equatable {
   var window: Window
 }
 
+/// When Sparkle may check and install (D379): only while the show is stopped (Updates.swift's gate).
+struct AppUpdates: Codable, Equatable {
+  var allowed: Bool
+  /// Said when an install is picked, or a check asked for, while it isn't allowed.
+  var refused: String
+}
+
 struct AppView: Codable, Equatable {
   struct Icon: Codable, Equatable {
     enum Badge: String, Codable { case none, busy, ok, warn, fail }
@@ -671,6 +684,7 @@ struct AppView: Codable, Equatable {
   var prompt: AppPrompt?
   var notices: Notices
   var windows: [AppWindow]
+  var updates: AppUpdates
   var common: Common
 }
 

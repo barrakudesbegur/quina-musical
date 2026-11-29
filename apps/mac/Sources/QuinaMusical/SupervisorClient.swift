@@ -27,12 +27,17 @@ final class SupervisorClient: @unchecked Sendable {
   var onMessage: (AppOutbound) -> Void = { _ in }
   /// The supervisor didn't start (three spawns in a row exited before it answered); nil once it answers.
   var onSpawnProblem: (OwnMessage?) -> Void = { _ in }
+  /// The supervisor said goodbye for a quit and then closed its socket (the end of its shutdown): the client neither
+  /// reconnects nor respawns it, until start() again.
+  var onGone: () -> Void = {}
 
   private let queue = DispatchQueue(label: "quina.supervisor-client")
   private var fd: Int32 = -1
   private var reader: DispatchSourceRead?
   private var buffer = Data()
   private var stopped = false
+  /// The supervisor's `bye` for a quit has come: its socket's close is the end, not a reason to respawn it.
+  private var saidBye = false
   /// The supervisor this app spawned and hasn't seen exit, and when.
   private var spawnedPid: pid_t = 0
   private var spawnedAt = Date.distantPast
@@ -51,7 +56,11 @@ final class SupervisorClient: @unchecked Sendable {
   }
 
   func start() {
-    queue.async { self.attempt() }
+    queue.async {
+      self.stopped = false
+      self.saidBye = false
+      self.attempt()
+    }
   }
 
   /// Closes the socket for good (the app quits): the supervisor keeps running unless it was told to quit.
@@ -151,6 +160,7 @@ final class SupervisorClient: @unchecked Sendable {
       guard !line.isEmpty else { continue }
       do {
         let message = try decoder.decode(AppOutbound.self, from: Data(line))
+        if case .bye(let reason) = message, reason == "quit" { saidBye = true }
         DispatchQueue.main.async { self.onMessage(message) }
       } catch {
         NSLog("quina: a line from the supervisor didn't decode: \(error)")
@@ -165,10 +175,15 @@ final class SupervisorClient: @unchecked Sendable {
     fd = -1
   }
 
-  /// The supervisor went away: reconnect, and respawn it if it's gone.
+  /// The supervisor went away: reconnect, and respawn it if it's gone (unless it said goodbye for a quit).
   private func lost() {
     closeSocket()
     guard !stopped else { return }
+    if saidBye {
+      stopped = true
+      DispatchQueue.main.async { self.onGone() }
+      return
+    }
     DispatchQueue.main.async { self.onDisconnect() }
     attempt()
   }

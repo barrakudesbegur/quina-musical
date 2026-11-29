@@ -334,14 +334,38 @@ describe('E1–E13 (spec §3)', () => {
 describe('the menu-bar menu (spec §1.2, D350)', () => {
   test('its items in order, stopped and running', () => {
     const titles = (v: AppView) => v.menu.map((m) => (m.kind === 'separator' ? '—' : m.title));
-    assert.deepEqual(titles(V('s02-ready')), ['Preparat', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Engegar el show', 'Configuració…', '—', 'Sortir de Quina Musical']);
-    assert.deepEqual(titles(V('s06-round')), ['En joc · Quina 3 · 14 cançons comptades', 'Tot correcte', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Aturar el show…', 'Configuració…', '—', 'Sortir de Quina Musical…']);
+    assert.deepEqual(titles(V('s02-ready')), ['Preparat', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Engegar el show', 'Configuració…', 'Cerca actualitzacions…', '—', 'Sortir de Quina Musical']);
+    assert.deepEqual(titles(V('s06-round')), ['En joc · Quina 3 · 14 cançons comptades', 'Tot correcte', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Aturar el show…', 'Configuració…', 'Cerca actualitzacions…', '—', 'Sortir de Quina Musical…']);
     assert.equal(menuItem(V('s02-ready'), 'Obre la consola en aquest portàtil')!.enabled, false);
     assert.equal(menuItem(V('s02-ready'), 'Obre Quina Musical')!.key, '0');
     // «Aturar el show…» never stops from the menu: it opens the stop alert.
     assert.ok(confirmOf(menuItem(V('s06-round'), 'Aturar el show…')!.action));
     const header = V('s10a-stopping').menu[0]!;
     assert.equal(header.kind === 'header' && header.title, 'Aturant… · Pujant 12 entrades al núvol');
+  });
+});
+
+describe('Sparkle’s updates (D379): only while the show is stopped', () => {
+  test('«Cerca actualitzacions…» and the gate: allowed stopped, never running, starting, stopping or preparing', () => {
+    const allowed: string[] = [];
+    const refused: string[] = [];
+    for (const name of Object.keys(WORLDS)) {
+      const v = V(name);
+      const item = menuItem(v, 'Cerca actualitzacions…');
+      assert.ok(item, `${name}: the item is always there (dimmed, never hidden)`);
+      assert.deepEqual(item.action, { do: 'checkForUpdates' });
+      assert.equal(item.key, null);
+      assert.equal(item.enabled, v.updates.allowed, `${name}: the item is enabled exactly when the gate is open`);
+      (v.updates.allowed ? allowed : refused).push(v.state);
+      if (v.running) assert.equal(v.updates.allowed, false, `${name}: never while the show runs`);
+    }
+    assert.deepEqual([...new Set(allowed)].sort(), ['needsHand', 'notSetUp', 'ready', 'readyAfterGame', 'startFailed']);
+    assert.deepEqual([...new Set(refused)].sort(), ['doors', 'end', 'interval', 'paused', 'preparing', 'round', 'starting', 'stopping', 'stoppingStuck']);
+  });
+
+  test('the words when an install is picked while it isn’t allowed', () => {
+    assert.equal(V('s06-round').updates.refused, "Ara no es pot actualitzar Quina Musical: el show està engegat. Atura'l i torna a cercar actualitzacions.");
+    assert.equal(V('s01b-preparing').updates.refused, "Ara no es pot actualitzar Quina Musical: s'està preparant el portàtil. Quan acabi, torna a cercar actualitzacions.");
   });
 });
 

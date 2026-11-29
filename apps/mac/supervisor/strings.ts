@@ -541,10 +541,17 @@ export const T = {
     start: 'Engegar el show',
     stop: 'Aturar el show…',
     settings: 'Configuració…',
+    checkForUpdates: 'Cerca actualitzacions…',
     quit: 'Sortir de Quina Musical',
     quitEllipsis: 'Sortir de Quina Musical…',
     proves: 'Proves',
     accessibility: (state: string) => `Quina Musical: ${state}`,
+  },
+
+  // ---- Sparkle's updates (D379): only with the show stopped ----------------------------------------------------
+  updates: {
+    refusedShow: "Ara no es pot actualitzar Quina Musical: el show està engegat. Atura'l i torna a cercar actualitzacions.",
+    refusedPreparing: "Ara no es pot actualitzar Quina Musical: s'està preparant el portàtil. Quan acabi, torna a cercar actualitzacions.",
   },
 
   // ---- Configuració (§2.9) ---------------------------------------------------------------------------------------
