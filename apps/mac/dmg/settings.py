@@ -1,8 +1,11 @@
-# The dmg the release workflow publishes (D379, .github/workflows/mac-release.yml), for dmgbuild 1.6.7:
+# The dmg the release workflow publishes (D379, .github/workflows/mac-release.yml), for dmgbuild 1.6.7 with
+# pyobjc-framework-Quartz 13.0:
 #   dmgbuild -s apps/mac/dmg/settings.py -D app="<dir>/Quina Musical.app" "Quina Musical" QuinaMusical.dmg
 # One window: the app on the left, an arrow, and a link to Applications to drag it onto. The background is plain with
-# the arrow (background.svg; background.png and @2x are its renders: rsvg-convert -w 640 / -w 1280). The disk's own
-# icon is the app's icon (Info.plist CFBundleIconFile, in Contents/Resources).
+# the arrow (background.svg; background.png and @2x are its renders: rsvg-convert -w 640 / -w 1280). The mounted disk's
+# icon is macOS's own removable-disk icon with the app's icon on it (D386: badge_icon, the app's CFBundleIconFile;
+# dmgbuild draws it with PyObjC's Quartz). The .dmg file itself keeps Finder's plain dmg icon: a custom icon on a file
+# lives in its extended attributes and resource fork, which a download drops.
 import inspect
 import os
 import plistlib
@@ -13,9 +16,7 @@ app_name = os.path.basename(app)
 
 with open(os.path.join(app, "Contents", "Info.plist"), "rb") as f:
     info = plistlib.load(f)
-icon_file = info.get("CFBundleIconFile")
-if icon_file:
-    icon = os.path.join(app, "Contents", "Resources", icon_file if icon_file.endswith(".icns") else icon_file + ".icns")
+badge_icon = os.path.join(app, "Contents", "Resources", info["CFBundleIconFile"])
 
 format = "ULFO"
 filesystem = "HFS+"

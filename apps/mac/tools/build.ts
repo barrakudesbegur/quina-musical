@@ -6,7 +6,8 @@
 // with that Node's npm when the checkout's packages are missing or out of date with package-lock.json (bundle.ts
 // packagesInstall: the slice copies them); its node as Contents/MacOS/node (no npm); the pages built (`npm run build`)
 // and the app's own copy of the checkout in Contents/Resources/app (slice.ts: the code, the pages, the manifests, a
-// production node_modules), so the app needs nothing from this checkout once built (D381); Info.plist; signed inside-out
+// production node_modules), so the app needs nothing from this checkout once built (D381); the icon (Resources/AppIcon.icns,
+// D386); Info.plist; signed inside-out
 // with the hardened runtime (sign.ts: ad hoc unless --identity names a certificate) and checked with codesign --verify;
 // installed as <dest>/Quina Musical.app (default ~/Applications). The person's app opens at the end; the verify variant
 // (its own bundle id and home) is left for the agent to launch with --home and --port. --release is the release
@@ -17,7 +18,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_NAME, EXECUTABLE, MIN_MACOS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+import { APP_NAME, EXECUTABLE, ICON_FILE, MIN_MACOS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
 import { NODE_ENTITLEMENTS, entitlementsPlist, machOFiles, signSteps } from './sign.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
@@ -64,6 +65,7 @@ async function main(): Promise<void> {
   const sdk = run('xcrun', ['--sdk', 'macosx', '--show-sdk-version']);
   execFileSync('vtool', ['-set-build-version', 'macos', MIN_MACOS, sdk, '-replace', '-output', path.join(contents, 'MacOS', EXECUTABLE), binary], { stdio: 'inherit' });
   fs.copyFileSync(path.join(nodeDir, 'bin', 'node'), path.join(contents, 'MacOS', 'node'));
+  fs.copyFileSync(path.join(MAC, 'Resources', ICON_FILE), path.join(resources, ICON_FILE));
   await appCode(path.join(resources, 'app'));
 
   const pkg = JSON.parse(fs.readFileSync(path.join(MAC, 'package.json'), 'utf8')) as { version: string };

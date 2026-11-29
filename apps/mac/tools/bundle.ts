@@ -7,6 +7,9 @@ export const APP_NAME = 'Quina Musical';
 /** Package.swift's `.macOS(.v15)`. */
 export const MIN_MACOS = '15.0';
 export const EXECUTABLE = 'QuinaMusical';
+/** The app's icon (D386): apps/mac/Resources/AppIcon.icns, made from AppIcon-1024.svg beside it (rendered into an
+ * iconset at 16–1024 px, then `iconutil -c icns`); build.ts copies it into Contents/Resources. */
+export const ICON_FILE = 'AppIcon.icns';
 
 export interface Variant {
   name: 'app' | 'verify';
@@ -112,6 +115,7 @@ export function infoPlist(o: { variant: Variant; version: string; commit: string
     CFBundleDisplayName: APP_NAME,
     CFBundleExecutable: EXECUTABLE,
     CFBundlePackageType: 'APPL',
+    CFBundleIconFile: ICON_FILE,
     CFBundleShortVersionString: o.version,
     CFBundleVersion: o.version,
     CFBundleDevelopmentRegion: 'ca',

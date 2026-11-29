@@ -58,8 +58,12 @@ test('in order: build --release, smoke, notarize + staple the app, the dmg signe
   assert.match(workflow, /gh release create mac-latest --target "\$GITHUB_SHA" --prerelease --latest=false/);
 });
 
-test('the dmg: the app and an Applications link over a plain background with its arrow, at 1x and 2x', () => {
+test('the dmg: the app and an Applications link over a plain background with its arrow, at 1x and 2x; the disk icon badged', () => {
   const settings = fs.readFileSync(path.join(MAC, 'dmg/settings.py'), 'utf8');
+  // The app's icon on macOS's removable-disk icon (D386), drawn with PyObjC's Quartz, which the workflow installs.
+  assert.match(settings, /^badge_icon = os\.path\.join\(app, "Contents", "Resources", info\["CFBundleIconFile"\]\)$/m);
+  assert.doesNotMatch(settings, /^icon = /m, 'badge_icon only: dmgbuild uses a plain icon instead when both are set');
+  assert.match(workflow, /pip" install --quiet dmgbuild==1\.6\.7 ds_store==1\.3\.3 mac_alias==2\.2\.3 \\\n\s+pyobjc-core==13\.0 pyobjc-framework-Cocoa==13\.0 pyobjc-framework-Quartz==13\.0\n/);
   assert.match(settings, /symlinks = \{"Applications": "\/Applications"\}/);
   assert.match(settings, /icon_locations = \{app_name: \(180, 190\), "Applications": \(460, 190\)\}/);
   assert.match(settings, /window_rect = \(\(\d+, \d+\), \(640, 400\)\)/);

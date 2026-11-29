@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { VARIANTS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+import { ICON_FILE, VARIANTS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 
@@ -44,6 +44,7 @@ test('Info.plist: local networking, the Local Network reason, Catalan, the varia
   assert.match(plist, /<key>QuinaVariant<\/key>\n\t<string>verify<\/string>/);
   assert.match(infoPlist({ variant: VARIANTS.app, version: '0.1.0', commit: 'x' }), /<key>QuinaVariant<\/key>\n\t<string>app<\/string>/);
   assert.match(plist, /<key>CFBundleExecutable<\/key>\n\t<string>QuinaMusical<\/string>/);
+  assert.match(plist, /<key>CFBundleIconFile<\/key>\n\t<string>AppIcon\.icns<\/string>/);
   // Both versions are package.json's (Sparkle compares CFBundleVersion, R5); the commit has its own key.
   assert.match(plist, /<key>CFBundleShortVersionString<\/key>\n\t<string>0\.1\.0<\/string>/);
   assert.match(plist, /<key>CFBundleVersion<\/key>\n\t<string>0\.1\.0<\/string>/);
@@ -104,6 +105,16 @@ test('the app finds its code and its Node where build.ts puts them, and gives th
   assert.match(build, /path\.join\(contents, 'MacOS', 'node'\)/, 'build.ts: Contents/MacOS/node');
   assert.match(build, /appCode\(path\.join\(resources, 'app'\)\)/, 'build.ts: Contents/Resources/app');
   assert.doesNotMatch(build, /node_modules', 'npm'|'repo'\)/, 'no npm, no repo path file');
+  // The icon (D386) for every build: Contents/Resources/AppIcon.icns, the name Info.plist gives, from apps/mac/Resources.
+  assert.match(build, /fs\.copyFileSync\(path\.join\(MAC, 'Resources', ICON_FILE\), path\.join\(resources, ICON_FILE\)\)/);
+  assert.equal(ICON_FILE, 'AppIcon.icns');
+  const icns = fs.readFileSync(path.join(MAC, 'Resources', ICON_FILE));
+  assert.equal(icns.subarray(0, 4).toString('latin1'), 'icns', 'an .icns file');
+  assert.equal(icns.readUInt32BE(4), icns.length, 'whole (its header gives its length)');
+  const types = new Set<string>();
+  for (let at = 8; at + 8 <= icns.length; at += icns.readUInt32BE(at + 4)) types.add(icns.subarray(at, at + 4).toString('latin1'));
+  for (const t of ['ic10', 'ic09', 'ic08', 'ic07']) assert.ok(types.has(t), `${t}: the 1024, 512, 256 and 128 px images`);
+  assert.match(fs.readFileSync(path.join(MAC, 'Resources', 'AppIcon-1024.svg'), 'utf8'), /^<svg [^>]*width="1024" height="1024"/, 'its source');
   const main = read('Sources/QuinaMusical/main.swift');
   assert.match(main, /resourceURL\?\.appendingPathComponent\("app", isDirectory: true\)/);
   assert.match(main, /executableURL\?\.deletingLastPathComponent\(\)\.appendingPathComponent\("node"\)/);

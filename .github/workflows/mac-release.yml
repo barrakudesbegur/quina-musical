@@ -122,7 +122,9 @@ jobs:
       - name: Build the dmg; sign, notarize and staple it
         run: |
           python3 -m venv "$RUNNER_TEMP/dmgbuild"
-          "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet dmgbuild==1.6.7 ds_store==1.3.3 mac_alias==2.2.3
+          # PyObjC's Quartz draws the app's icon onto the disk icon (settings.py badge_icon).
+          "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet dmgbuild==1.6.7 ds_store==1.3.3 mac_alias==2.2.3 \
+            pyobjc-core==13.0 pyobjc-framework-Cocoa==13.0 pyobjc-framework-Quartz==13.0
           "$RUNNER_TEMP/dmgbuild/bin/dmgbuild" -s apps/mac/dmg/settings.py -D app="$WORK/Quina Musical.app" "Quina Musical" "$WORK/QuinaMusical.dmg"
           codesign --force --sign "$IDENTITY" --timestamp "$WORK/QuinaMusical.dmg"
           apps/mac/tools/notarize.sh "$WORK/QuinaMusical.dmg"
