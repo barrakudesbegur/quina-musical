@@ -745,7 +745,7 @@ export interface CommandRejected {
   detail?: string;
 }
 
-/** Every 5 s, from the show page's runtime. */
+/** Every 5 s, from the show engine's runtime. */
 export interface EngineHealth {
   v: ProtocolVersion;
   type: 'engine.health';
@@ -758,6 +758,21 @@ export interface EngineHealth {
   longTasks: number;
   /** The Hold music track playing, or null. */
   holdMusic: string | null;
+  /** The show process's resident memory, MB, and whether it is over the engine's budget (Node only; absent on a page). */
+  rssMB?: number;
+  memoryOver?: boolean;
+  /** The audio output where the host can tell (Node): what plays, whether the wanted device is lost (E7), the
+   * underruns since the start and the render thread's load (0–1). */
+  output?: EngineOutputHealth;
+}
+
+export interface EngineOutputHealth {
+  /** A device id, 'default' or 'none'. */
+  sink: string;
+  lost: boolean;
+  underrunEvents: number;
+  renderLoad: number;
+  renderPeak: number;
 }
 
 /**

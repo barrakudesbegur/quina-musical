@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node relay/server.ts",
+    "night": "node night/main.ts",
     "start": "vite build && node relay/server.ts --dist",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && svelte-check --tsconfig ./tsconfig.json --threshold error",
@@ -18,6 +19,7 @@
   "dependencies": {
     "@echogarden/rubberband-wasm": "0.2.0",
     "@quina/protocol": "*",
+    "node-web-audio-api": "2.3.0",
     "qrcode": "1.5.4",
     "ws": "^8.18.0"
   },

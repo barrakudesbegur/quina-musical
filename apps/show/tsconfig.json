@@ -19,5 +19,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["engine/src", "remote", "../console", "../stage", "../../packages/protocol"]
+  "include": ["engine/src", "remote", "../console", "../stage", "../../packages/protocol"],
+  // The show process's host is Node code (tsconfig.node.json checks it with night/).
+  "exclude": ["engine/src/hosts/node"]
 }

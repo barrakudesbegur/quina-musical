@@ -1,7 +1,7 @@
 // What the engine's core (runtime/engine.ts) needs from where it runs: today the Chrome show page
 // (hosts/browser.ts), and the show process in Node next (M4b, D348). The core touches no browser global; everything
 // that differs between the two comes through here, and today's URL parameters come as EngineOptions.
-import type { PhaseName } from '@quina/protocol';
+import type { EngineOutputHealth, PhaseName } from '@quina/protocol';
 import type { BlendRenderer } from '../audio/blend.ts';
 import type { KeyValueStorage } from '../journal-store.ts';
 import type { Transport } from '../net/bus.ts';
@@ -39,8 +39,16 @@ export interface EngineHost {
   log: EngineLog;
   /** Epoch ms now. */
   nowMs: () => number;
-  /** What `engine.health` says of the host itself, where it can tell (Chrome's heap and long tasks). */
-  vitals?: () => { jsHeapMB: number | null; longTasks: number };
+  /** What `engine.health` says of the host itself, where it can tell (Chrome's heap and long tasks; the show process's
+   * memory and output). */
+  vitals?: () => HostVitals;
+}
+
+export interface HostVitals {
+  jsHeapMB: number | null;
+  longTasks: number;
+  rssMB?: number;
+  output?: EngineOutputHealth;
 }
 
 /** Today's URL parameters, as the host reads them. */

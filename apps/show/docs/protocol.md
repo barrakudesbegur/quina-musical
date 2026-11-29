@@ -149,7 +149,7 @@ The scene is where the show is in the Game; `status` stays the audio state under
 | `transition.cancelled` | `id, reason: 'back'\|'hold', keptOutgoing, atMs` | A Spin was cancelled and nothing landed |
 | `landing.undone` | `songId, position, atMs` | Back undid a landing |
 | `command.rejected` | `reqId, cmd, reason, detail?` | A command was refused |
-| `engine.health` | `atMs, outputLatencyMs, baseLatencyMs, contextState, decodedMB, jsHeapMB, longTasks, holdMusic` | Every 5 s |
+| `engine.health` | `atMs, outputLatencyMs, baseLatencyMs, contextState, decodedMB, jsHeapMB, longTasks, holdMusic`; from the show process also `rssMB, memoryOver` (over ENGINE.rssBudgetMB) and `output: { sink, lost, underrunEvents, renderLoad, renderPeak }` (the device id, `default` or `none`; `lost` while the chosen device is missing, E7) | Every 5 s |
 | `journal.entry` | `entry` | A new Game journal entry (below). PRIVATE: `round.started` carries the whole Queue |
 | `journal.entries` | `reqId, gameId, entries` | The answer to `getJournal`: the entries in `seq` order (`gameId` null before the first entry). PRIVATE |
 | `upcoming` | `reqId, round, position, songs: [{ songId, title, artist }]` | The answer to `getUpcoming`. PRIVATE (tablets only; the cloud never publishes it): `songs[k]` lands k + 1 songs from now |

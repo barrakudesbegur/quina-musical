@@ -173,6 +173,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
       jsHeapMB: vitals.jsHeapMB,
       longTasks: vitals.longTasks,
       holdMusic: core.holdMusic.title,
+      ...(vitals.rssMB != null ? { rssMB: vitals.rssMB, memoryOver: vitals.rssMB > ENGINE.rssBudgetMB } : {}),
+      ...(vitals.output ? { output: vitals.output } : {}),
     }));
   };
 

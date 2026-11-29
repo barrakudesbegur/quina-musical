@@ -920,6 +920,12 @@ export const ENGINE = Object.freeze({
   resumeWithinMs: 12 * 3600 * 1000,
   /** A current song this close to its end is not used as the outgoing deck. */
   minOutgoingTailSec: 0.5,
+  /**
+   * The show process's memory budget (engine.health `memoryOver`, the app's light). Measured in Node (M4b, 29 Nov): about
+   * 0.5 GB at the doors once the Hold music's tracks are cut to their loops, the round's few decoded songs at their float32
+   * size on top (loader.ts), and peaks of 2.5 GB while decodes and Blend renders leave garbage for V8's next collection.
+   */
+  rssBudgetMB: 3000,
   /** Samples the plans play (impacts, D6's comedy bar), loaded at start. */
   fxSamples: ['boom', 'orchestra-hit', 'horn', ...MOVES.fake.comedy] as const,
   /** One-shot fanfares (data/media/stingers). */
