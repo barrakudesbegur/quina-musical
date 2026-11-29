@@ -1,7 +1,7 @@
 // The projector page on the relay (D348): its address, `/projector/?screen=N`, serves apps/stage's page (built at
-// /stage/), and what a projector socket (role `drum`) hears of the show: only the events it draws, the state redacted
-// (packages/protocol/projector.ts). Pure; tested in tests/relay-screens.test.ts.
-import { isEvent, projectorEvent } from '@quina/protocol';
+// /stage/), and what a projector socket (role `drum`) hears of the show: only the events it draws, the state, the plan
+// and the client list redacted (packages/protocol/projector.ts `projectorMessage`, the cloud's too). Pure; tested in tests/relay-screens.test.ts.
+import { isEvent, projectorMessage } from '@quina/protocol';
 
 /** The page's address on the relay, and where its files are in the build. */
 export const PROJECTOR_PATH = '/projector/';
@@ -25,8 +25,7 @@ export function projectorRewrite(url: string): { redirect: string } | { serve: s
  */
 export function forProjector(message: unknown, text: string): string | null {
   if (!isEvent(message)) return null;
-  if (message.type === 'relay.clients' || message.type === 'relay.plan' || message.type === 'relay.mode') return text;
-  const event = projectorEvent(message);
-  if (!event) return null;
-  return event === message ? text : JSON.stringify(event);
+  const out = projectorMessage(message);
+  if (!out) return null;
+  return out === message ? text : JSON.stringify(out);
 }

@@ -1,9 +1,9 @@
-// The projector page's redacted state (packages/protocol/projector.ts, D348): the stage draws the very same view from
-// it as from the full state, in every stage fixture, with or without the plan, the catalog and the notes between
-// snapshots; and none of the private fields reaches the page.
+// The projector page's redacted state and plan (packages/protocol/projector.ts, D348, M6): the stage draws the very same
+// view from them as from the full state and plan, in every stage fixture, with or without the plan, the catalog and the
+// notes between snapshots; and none of the private fields reaches the page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { projectorEvent, projectorState, type ShowState } from '@quina/protocol';
+import { checkGamePlan, projectorClients, projectorEvent, projectorMessage, projectorPlan, projectorState, type GamePlan, type ShowState } from '@quina/protocol';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { FIXTURES, FIXTURE_CARDS, FIXTURE_NAMES, FIXTURE_SONGS } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
@@ -91,4 +91,58 @@ test('a projector page hears only the events it draws: the coming songs, claims 
   assert.equal(projectorEvent({ v: 1, type: 'claim.opened' } as never), null);
   const scheduled = { v: 1, type: 'transition.scheduled', phase: 'final', recipe: 'R7', recipeName: 'Build', spinStartAtMs: 1, landAtMs: 2 } as never;
   assert.deepEqual(projectorEvent(scheduled), { ...(scheduled as object), phase: 'early', recipe: 'FADE', recipeName: '' });
+});
+
+/** The sample plan with every part a projector must not get filled in: prize pictures and details, volumes, the cheat sheet. */
+const PLAN_WITH_SECRETS: GamePlan = {
+  ...SAMPLE_PLAN,
+  rounds: SAMPLE_PLAN.rounds.map((r) => ({
+    ...r,
+    line: r.line.map((p) => ({ ...p, detail: p.detail ?? 'SECRET-PRIZE-DETAIL', image: '/media/0123456789abcdef0123456789abcdef.png' })),
+    bingo: r.bingo.map((p) => ({ ...p, detail: p.detail ?? 'SECRET-PRIZE-DETAIL' })),
+  })),
+  volumes: { music: 77 },
+  cheatSheet: { claimRules: ['SECRET-CLAIM-RULE'], specialRoundRules: ['SECRET-SPECIAL-RULE'] },
+};
+
+test('the stage draws the same view from the projector plan as from the whole one, in every fixture', () => {
+  const plan = projectorPlan(PLAN_WITH_SECRETS);
+  for (const name of FIXTURE_NAMES) {
+    const state = FIXTURES[name]!(NOW).state;
+    for (const catalog of [CATALOG, null]) {
+      for (const notes of NOTES) {
+        assert.deepEqual(stageView(state, flowOf(state), plan, catalog, notes), stageView(state, flowOf(state), PLAN_WITH_SECRETS, catalog, notes), `${name} catalog=${!!catalog}`);
+      }
+    }
+  }
+});
+
+test('the projector plan carries no prize words, pictures or counts, no cheat sheet and no volumes, and still reads as a plan', () => {
+  const plan = projectorPlan(PLAN_WITH_SECRETS);
+  const check = checkGamePlan(JSON.parse(JSON.stringify(plan)));
+  assert.ok(check.ok, check.ok ? '' : check.errors.join('; '));
+  assert.deepEqual(projectorPlan(plan), plan, 'redacting twice changes nothing');
+  const json = JSON.stringify(plan);
+  const prizes = PLAN_WITH_SECRETS.rounds.flatMap((r) => [...r.line, ...r.bingo]);
+  const public_ = new Set([PLAN_WITH_SECRETS.title, ...PLAN_WITH_SECRETS.sponsors.map((s) => s.name)]);
+  const words = [...new Set(prizes.flatMap((p) => [p.title, p.detail ?? '']))].filter((w) => w.length > 3 && !public_.has(w));
+  assert.ok(words.length > 5, 'the sample plan has prizes');
+  for (const word of words) assert.ok(!json.includes(JSON.stringify(word)), word);
+  for (const text of ['SECRET-PRIZE-DETAIL', '/media/0123456789abcdef0123456789abcdef.png', 'SECRET-CLAIM-RULE', 'SECRET-SPECIAL-RULE']) assert.ok(!json.includes(text), text);
+  assert.equal(plan.volumes, undefined);
+  for (const [i, r] of plan.rounds.entries()) {
+    const whole = PLAN_WITH_SECRETS.rounds[i]!;
+    for (const kind of ['line', 'bingo'] as const) {
+      const sponsors = [...new Set(whole[kind].flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])))];
+      assert.deepEqual(r[kind].map((p) => p.sponsorId), sponsors, `round ${r.number} ${kind}: one placeholder per sponsor, in bundle order`);
+    }
+  }
+  assert.deepEqual(plan.sponsors, PLAN_WITH_SECRETS.sponsors, 'the stickers');
+  assert.deepEqual(plan.schedule, PLAN_WITH_SECRETS.schedule, 'the schedule is public (phones have it)');
+});
+
+test('a projector page hears of the connected clients only whether the show page is on', () => {
+  const clients = { v: 1, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1a' }, { role: 'tablet', clientId: 'Tauleta-ab12' }, { role: 'cloud', clientId: 'laptop-3f' }] } as const;
+  assert.deepEqual(projectorMessage(clients as never), { ...clients, clients: [{ role: 'show', clientId: 'show' }] });
+  assert.deepEqual(projectorClients([{ role: 'tablet', clientId: 'Tauleta-ab12' }]), []);
 });
