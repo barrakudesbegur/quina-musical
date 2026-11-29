@@ -11,7 +11,7 @@ import { T, gb, percent, roundName, songsCounted, ago, duration } from './string
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
 import {
   APP_STEPS, HAND_STEPS, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputKind,
-  type CheckFact, type ShowGame, type StepRun, type World,
+  toUpload, type CheckFact, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
 
@@ -233,7 +233,8 @@ function linkLight(w: World): LightRead {
       }],
     };
   }
-  if (st.pending > 0) return { level: 'warn', message: T.light.linkPending(st.pending), short: T.menuShort.linkPending(st.pending), banners: [] };
+  const left = toUpload(st);
+  if (left > 0) return { level: 'warn', message: T.light.linkPending(left), short: T.menuShort.linkPending(left), banners: [] };
   return ok(T.light.linkOk);
 }
 
@@ -607,13 +608,13 @@ function address(id: string, title: string, url: string, o: { note?: string | nu
   };
 }
 
-const localBase = (w: World) => `http://localhost:${w.settings.port}`;
+const localBase = (w: World) => `http://localhost:${w.port}`;
 
 function adreces(w: World, s: AppStateName): AppAdreces {
   const running = RUNNING.includes(s);
   const lan = w.lan;
   const token = w.show.token;
-  const tabletUrl = lan && token ? `http://${lan.address}:${w.settings.port}/console/?t=${token}` : T.addresses.noNetwork;
+  const tabletUrl = lan && token ? `http://${lan.address}:${w.port}/console/?t=${token}` : T.addresses.noNetwork;
   const origin = w.cloud.origin;
   const online = (pathname: string) => (origin ? `${origin}${pathname}` : T.addresses.noCloud);
   return {

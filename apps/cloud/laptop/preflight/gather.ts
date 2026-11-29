@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, SFX_NAMES, STINGER_NAMES, readRemoteStatus, type RemoteStatus } from '@quina/protocol';
+import { PROTOCOL_VERSION, SFX_NAMES, STINGER_NAMES, SUPERVISOR_CLIENT_ID, readRemoteStatus, type RemoteStatus } from '@quina/protocol';
 import { playableSongs } from '../../../show/engine/src/analysis.ts';
 import { CACHE, DATA, loadRepertoire, MEDIA, OUT, REPO, type Repertoire } from '../../../show/relay/repertoire.ts';
 import { distProblem } from '../../../show/relay/build-stamp.ts';
@@ -106,7 +106,8 @@ function relayView(relay: string): Promise<{ clients: { role: string }[]; remote
       const remote = readRemoteStatus(m);
       if (remote) remotes.push(remote);
       if (m.type === 'relay.clients' && Array.isArray(m.clients)) {
-        clients = m.clients.filter((c) => c.clientId !== 'preflight');
+        // Neither this check's own socket nor the Mac app's supervisor (an admin that listens, not a console).
+        clients = m.clients.filter((c) => c.clientId !== 'preflight' && c.clientId !== SUPERVISOR_CLIENT_ID);
         settle ??= setTimeout(done, 400);
       }
     });

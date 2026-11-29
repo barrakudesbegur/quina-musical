@@ -1,0 +1,407 @@
+// view(): each mockup World against the content spec (temp/mac-app/mac-app-spec.md): §3's S1–S11 table (the header,
+// the icon, what's enabled), the E1–E13 table (the light, its level, the banner), §2.2's OK words, §1.2's menu, and
+// the mockups' D369 defaults (alerts, not held buttons; the toolbar's one button).
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import type { AppAction, AppButton, AppLightId, AppView } from '@quina/protocol';
+import { WORLDS } from './test-worlds.ts';
+import { describeGame, view } from './view.ts';
+
+const V = (name: string): AppView => {
+  const w = WORLDS[name];
+  assert.ok(w, name);
+  return view(w());
+};
+const light = (v: AppView, id: AppLightId) => v.estat.lights.find((l) => l.id === id)!;
+const menuItem = (v: AppView, title: string) => v.menu.find((m) => m.kind === 'item' && m.title === title) as Extract<AppView['menu'][number], { kind: 'item' }> | undefined;
+const confirmOf = (a: AppAction) => (a.do === 'cmd' ? a.confirm : undefined);
+const screen = (v: AppView, n: number) => v.pantalles.screens.find((s) => s.n === n)!;
+const enabled = (b: AppButton) => b.enabled;
+
+describe('S1–S11 (spec §3)', () => {
+  test('S1: not set up, its steps, «Prepara aquest portàtil», no start', () => {
+    const v = V('s01a-not-set-up');
+    assert.equal(v.code, 'S1');
+    assert.equal(v.estat.header.title, 'Aquest portàtil no està preparat');
+    assert.deepEqual(v.estat.header.buttons.map((b) => [b.title, b.style]), [['Prepara aquest portàtil', 'prominent'], ['Torna a comprovar', 'plain']]);
+    assert.equal(v.toolbar.primary.title, 'Engegar el show');
+    assert.equal(v.toolbar.primary.enabled, false);
+    assert.equal(v.icon.badge, 'fail', 'neutral, with a failure mark');
+    assert.equal(v.estat.lightsTitle, null);
+    const [auto, hand] = v.estat.steps;
+    assert.equal(auto!.title, "Ho fa l'app");
+    assert.deepEqual(auto!.steps.map((s) => s.name), ['Motor del show', 'Espai al disc', 'Paquets del show', 'Pàgines del show', 'MacWiiPair', 'Fitxers del repertori', 'Pla de la nit']);
+    assert.equal(hand!.title, 'A mà');
+    assert.deepEqual(hand!.steps.map((s) => [s.name, s.state, s.button?.title]), [
+      ['Vinculació amb el núvol', 'needsYou', 'Tria el fitxer…'],
+      ['Aparellar el comandament', 'pending', 'Obre MacWiiPair'],
+    ]);
+    assert.deepEqual(hand!.steps[0]!.button!.action, { do: 'chooseEnvLink' });
+    // The media and the plan need the link's token first.
+    assert.equal(auto!.steps.find((s) => s.id === 'media')!.button!.enabled, false);
+    assert.equal(menuItem(v, 'Falten 5 passos: «Prepara aquest portàtil»')?.enabled, true);
+    assert.equal(menuItem(v, 'Engegar el show')?.enabled, false);
+    assert.equal(menuItem(v, 'Comprova-ho tot')?.enabled, false);
+    assert.equal(v.sidebar.find((s) => s.pane === 'estat')!.mark, 'warn');
+  });
+
+  test('S1 preparing: the running step with its bar, «Atura la preparació»', () => {
+    const v = V('s01b-preparing');
+    assert.equal(v.state, 'preparing');
+    assert.equal(v.estat.header.title, 'Preparant aquest portàtil…');
+    const media = v.estat.steps[0]!.steps.find((s) => s.id === 'media')!;
+    assert.equal(media.state, 'running');
+    assert.equal(media.detail, '3,1 de 7,2 GB · queden uns 6 min');
+    assert.ok(media.progress !== null && Math.abs(media.progress - 3.1 / 7.2) < 1e-9);
+    assert.equal(v.estat.steps[0]!.steps.find((s) => s.id === 'plan')!.detail, 'Després dels fitxers.');
+    assert.deepEqual(v.estat.header.buttons.map((b) => b.title), ['Atura la preparació']);
+    assert.equal(v.icon.badge, 'busy');
+  });
+
+  test('S1 with only the by-hand step left', () => {
+    const v = V('s01c-needs-hand');
+    assert.equal(v.state, 'needsHand');
+    assert.equal(v.estat.header.title, 'Falta un pas a mà');
+    assert.equal(menuItem(v, 'Falta 1 pas: «Prepara aquest portàtil»')?.enabled, true);
+  });
+
+  test('S2: «Preparat», the note, «Engegar» on, the lights «aturat», local addresses greyed', () => {
+    const v = V('s02-ready');
+    assert.equal(v.code, 'S2');
+    assert.equal(v.estat.header.title, 'Preparat');
+    assert.equal(v.estat.header.note, 'Engega el portàtil per a la nit. La nit es comença a la consola: «Començar la nit».');
+    assert.equal(v.subtitle, 'Preparat');
+    assert.deepEqual([v.toolbar.primary.title, v.toolbar.primary.enabled, v.toolbar.primary.style], ['Engegar el show', true, 'prominent']);
+    // No Game anywhere: «Engegar» starts at once, continuing whatever the show has (never a fresh Game by default).
+    assert.deepEqual(v.toolbar.primary.action, { do: 'cmd', cmd: { cmd: 'start', game: 'continue', takeOver: false } });
+    assert.equal(v.sheets.start, null);
+    assert.ok(v.estat.lights.every((l) => l.level === 'off' && l.word === 'aturat' && l.message === ''));
+    assert.equal(v.icon.badge, 'none');
+    const rows = v.adreces.sections.flatMap((s) => s.rows);
+    assert.deepEqual(rows.map((r) => [r.id, r.open.enabled]), [['tablet', false], ['laptop', false], ['online', true], ['adminLaptop', false], ['adminOnline', true]]);
+    assert.equal(screen(v, 1).calibrate.enabled, false);
+    assert.equal(v.comprovacions.summary.title, '0 FALLA, 2 AVÍS, 15 OK: A punt');
+    assert.ok(v.comprovacions.summary.detail.startsWith('Amb el show aturat només es comproven el repertori i el portàtil.'));
+    assert.deepEqual(v.comprovacions.groups.map((g) => [g.title, g.empty]), [['Repertori', null], ['Portàtil', null], ['Xarxa', 'Quan el show estigui engegat.'], ['Núvol', 'Quan el show estigui engegat.']]);
+    assert.equal(v.estat.game!.rows.find((r) => r.label === 'Partida en aquest portàtil')!.value, 'Cap: en engegar, comença a «Abans de començar»');
+  });
+
+  test('test mode (D356): the subtitle, the header line, «Proves» beside the icon', () => {
+    const v = V('s02t-ready-test-mode');
+    assert.equal(v.subtitle, 'Preparat · Mode proves');
+    assert.equal(v.estat.header.testModeLine, 'Mode proves: la consola diu «Proves». Mai la nit.');
+    assert.equal(v.icon.title, 'Proves');
+    assert.equal(v.menu[0]!.kind === 'header' && v.menu[0]!.title, 'Preparat · Mode proves');
+    assert.equal(V('s05t-doors-test-mode').subtitle, 'Abans de començar · Mode proves');
+  });
+
+  test('S3: «Engegant…», the six steps, «Cancel·la» only', () => {
+    const v = V('s03-starting');
+    assert.equal(v.code, 'S3');
+    assert.deepEqual(v.estat.steps[0]!.steps.map((s) => [s.name, s.state]), [
+      ['Portàtil despert', 'done'], ['Show', 'done'], ['So', 'done'], ['Enllaç amb el núvol', 'running'], ['Pantalles locals', 'pending'], ['Comprovacions', 'pending'],
+    ]);
+    assert.equal(v.estat.steps[0]!.steps[3]!.detail, 'Connectant amb quina.barrakudesbegur.org…');
+    assert.deepEqual([v.toolbar.primary.title, v.toolbar.primary.action], ['Cancel·la', { do: 'cmd', cmd: { cmd: 'cancelStart' } }]);
+    assert.equal(v.icon.badge, 'busy');
+    assert.equal(v.menu[0]!.kind === 'header' && v.menu[0]!.title, 'Engegant… · Enllaç amb el núvol');
+    assert.equal(menuItem(v, 'Engegar el show')?.enabled, false);
+  });
+
+  test('S4: «No s\'ha pogut engegar: Show», its fix, «Torna-ho a provar» / «Cancel·la»', () => {
+    const v = V('s04-start-failed');
+    assert.equal(v.code, 'S4');
+    assert.equal(v.estat.header.title, "No s'ha pogut engegar: Show");
+    assert.match(v.estat.header.note!, /El port 5174 ja és ocupat/);
+    assert.equal(v.toolbar.primary.title, 'Torna-ho a provar');
+    assert.deepEqual(v.estat.header.buttons.map((b) => b.title), ['Cancel·la']);
+    assert.equal(v.icon.badge, 'fail');
+  });
+
+  test('S5: the doors, the note, how long, «Aturar» asks (plainly), «Calibra» on, Sortida asks nothing', () => {
+    const v = V('s05-doors');
+    assert.equal(v.code, 'S5');
+    assert.equal(v.estat.header.title, 'Abans de començar');
+    assert.equal(v.estat.header.note, 'Per començar la nit: «Començar la nit» a la consola.');
+    assert.equal(v.estat.header.since, 'En marxa fa 25 min');
+    assert.equal(v.toolbar.primary.title, 'Aturar el show…');
+    const stop = confirmOf(v.toolbar.primary.action)!;
+    assert.deepEqual([stop.title, stop.confirm, stop.destructive, stop.critical], ['Aturar el show?', 'Atura el show', false, false]);
+    assert.equal(stop.message, "La música s'atura i les pantalles es queden sense show. La partida es desa: en tornar a engegar, continua a l'última cançó comptada.");
+    assert.ok(enabled(screen(v, 1).calibrate) && enabled(screen(v, 1).identify));
+    assert.equal(screen(v, 1).footer, null);
+    assert.ok(v.so.output.sections.flatMap((s) => s.options).every((o) => !confirmOf(o.action)));
+    assert.equal(v.icon.badge, 'ok');
+  });
+
+  test('S6: a round, «Aturar» in red with the caution symbol, «Calibra» off, Sortida asks first', () => {
+    const v = V('s06-round');
+    assert.equal(v.code, 'S6');
+    assert.equal(v.estat.header.title, 'Quina 3 · En joc · 14 cançons comptades');
+    assert.equal(v.subtitle, 'Quina 3 · En joc');
+    assert.equal(v.estat.header.since, 'En marxa fa 1 h 12 min');
+    const stop = confirmOf(v.toolbar.primary.action)!;
+    assert.deepEqual([stop.title, stop.destructive, stop.critical], ['Aturar el show? Hi ha una quina en joc.', true, true]);
+    assert.equal(screen(v, 1).calibrate.enabled, false);
+    assert.equal(screen(v, 1).identify.enabled, false);
+    assert.equal(screen(v, 1).footer, 'Calibra i Identifica: només abans de començar o al descans.');
+    const scarlett = v.so.output.sections.flatMap((s) => s.options).find((o) => o.title === 'Scarlett 2i2 · USB')!;
+    assert.equal(confirmOf(scarlett.action)?.title, "Canviar la sortida enmig d'una quina?");
+    const quit = menuItem(v, 'Sortir de Quina Musical…')!;
+    assert.equal(confirmOf(quit.action)?.confirm, 'Atura el show i surt');
+  });
+
+  test('S7: Pausa and the Hold', () => {
+    assert.equal(V('s07a-pause').estat.header.title, 'Quina 3 · En joc · 14 cançons comptades · Pausa');
+    assert.equal(V('s07a-pause').subtitle, 'Quina 3 · Pausa');
+    assert.equal(V('s07b-hold').estat.header.title, 'Quina 3 · En joc · 14 cançons comptades · En espera');
+    assert.equal(V('s07b-hold').code, 'S7');
+    assert.ok(confirmOf(V('s07a-pause').toolbar.primary.action)!.destructive, 'as S6');
+  });
+
+  test('S8: the Break, «Calibra» on', () => {
+    const v = V('s08-break');
+    assert.equal(v.code, 'S8');
+    assert.equal(v.estat.header.title, 'Descans després de la Quina 3');
+    assert.equal(v.subtitle, 'Descans');
+    assert.ok(screen(v, 1).calibrate.enabled);
+    assert.equal(confirmOf(v.toolbar.primary.action)!.destructive, false);
+  });
+
+  test('S9: the end, its note, «Aturar» not red, «Calibra» off', () => {
+    const v = V('s09-end');
+    assert.equal(v.code, 'S9');
+    assert.equal(v.estat.header.title, 'Final de la nit');
+    assert.equal(v.estat.header.note, 'Tot és al núvol: Admin → Importar i exportar.');
+    assert.equal(confirmOf(v.toolbar.primary.action)!.destructive, false);
+    assert.equal(screen(v, 1).calibrate.enabled, false);
+    assert.equal(v.estat.game!.rows.find((r) => r.label === 'Partida en aquest portàtil')!.value, 'Final de la nit · 6 quines jugades');
+  });
+
+  test('S10: «Aturant…», the uploads first, nothing enabled; stuck after 30 s: «Atura igualment…»', () => {
+    const v = V('s10a-stopping');
+    assert.equal(v.code, 'S10');
+    assert.equal(v.estat.header.title, 'Aturant…');
+    assert.deepEqual(v.estat.steps[0]!.steps.map((s) => s.name), ['Pujant 12 entrades al núvol', 'Show', 'Pantalles locals', 'Portàtil despert']);
+    assert.equal(v.estat.steps[0]!.steps[0]!.progress, 0.6);
+    assert.equal(v.toolbar.primary.enabled, false);
+    assert.equal(v.icon.badge, 'busy');
+    assert.deepEqual(v.estat.header.buttons, []);
+    const stuck = V('s10b-stopping-stuck');
+    assert.equal(stuck.state, 'stoppingStuck');
+    const anyway = stuck.estat.header.buttons[0]!;
+    assert.equal(anyway.title, 'Atura igualment…');
+    assert.deepEqual(anyway.action.do === 'cmd' && anyway.action.cmd, { cmd: 'stop', force: true });
+    assert.equal(confirmOf(anyway.action)!.message, 'Queden 12 entrades per pujar al núvol. Es pujaran en tornar a engegar el show.');
+  });
+
+  test('S11: as S2, with this laptop\'s Game and the start sheet', () => {
+    const v = V('s11-ready-after-game');
+    assert.equal(v.code, 'S11');
+    assert.equal(v.estat.header.title, 'Preparat');
+    assert.equal(v.estat.game!.footer, 'En engegar, trieu «Continua la partida» o «Partida nova».');
+    assert.deepEqual(v.toolbar.primary.action, { do: 'sheet', sheet: { sheet: 'start' } });
+    const sheet = v.sheets.start!;
+    assert.deepEqual(sheet.options.map((o) => [o.title, o.detail]), [
+      ['Continua la partida', 'Descans després de la Quina 3 · 41 cançons comptades'],
+      ['Partida nova', "A «Abans de començar», sense cartrons en joc. La partida d'abans (assaig) no continua. Els mòbils guarden els cartrons."],
+    ]);
+    assert.equal(sheet.selected, 'continue');
+    const differs = V('sh-start-cloud-differs').sheets.start!;
+    assert.equal(differs.selected, 'new');
+    assert.match(differs.warning!, /Partides diferents: un assaig\? La nit comença amb una partida nova\./);
+  });
+});
+
+describe('the lights (spec §2.2)', () => {
+  test('all OK, in the spec\'s words', () => {
+    const v = V('s06-round');
+    assert.deepEqual(v.estat.lights.map((l) => [l.name, l.word, l.message]), [
+      ['Show', 'OK', 'En marxa · repertori 2026'],
+      ['So', 'OK', 'Altaveus: Auriculars externs (cable)'],
+      ['Enllaç', 'OK', 'Al dia'],
+      ['Núvol', 'OK', 'Connectat · edició 26'],
+      ['Pantalles', 'OK', '2 de 2 connectades'],
+      ['Consoles', 'OK', 'Tauleta + 1 en línia'],
+      ['Comandament', 'OK', 'Connectat · bateria 80 %'],
+    ]);
+    assert.deepEqual(v.estat.banners, []);
+    assert.equal(menuItem(v, 'Tot correcte')?.enabled, true);
+  });
+});
+
+describe('E1–E13 (spec §3)', () => {
+  const cases: [string, AppLightId | null, 'warn' | 'fail' | 'ok', string][] = [
+    ['e01a-show-crashed', 'show', 'fail', "El show s'ha aturat. Tornant a engegar…"],
+    ['e01b-show-restart-failed', 'show', 'fail', "El show no s'ha pogut tornar a engegar."],
+    ['e01c-show-resumed', 'show', 'ok', 'Represa: la quina espera «Següent».'],
+    ['e02-link-stopped', 'enllac', 'fail', "L'enllaç amb el núvol s'ha aturat. Tornant a engegar…"],
+    ['e03-no-cloud', 'nuvol', 'warn', 'Sense núvol: el show continua.'],
+    ['e04a-cloud-slow', 'nuvol', 'warn', 'Connexió lenta: els mòbils van amb retard.'],
+    ['e04b-cloud-quota', 'nuvol', 'fail', 'Quota diària gairebé exhaurida: passeu a Workers Paid.'],
+    ['e05-uploads-stopped', 'enllac', 'fail', "Les pujades al núvol s'han aturat: els mòbils no s'actualitzen. El show continua."],
+    ['e06-other-laptop-took-over', 'enllac', 'fail', 'Un altre portàtil porta ara la partida: aquest ja no puja res.'],
+    ['e07a-sound-device-gone', 'so', 'fail', 'La sortida de so ha desaparegut: Scarlett 2i2 (USB).'],
+    ['e07b-sound-laptop-speakers', 'so', 'warn', 'El so surt pels altaveus del portàtil.'],
+    ['e08-audio-stalled', 'so', 'fail', "L'àudio s'ha encallat: el show no avança."],
+    ['e09a-remote-lost', 'comandament', 'warn', "Comandament: s'ha desconnectat."],
+    ['e09b-remote-battery-low', 'comandament', 'warn', 'Queda poca bateria: canvieu les piles al descans.'],
+    ['e10-screen-disconnected', 'pantalles', 'fail', 'El Projector 1 no està connectat.'],
+    ['e11a-media-missing', null, 'fail', 'Falten fitxers del repertori: 3 cançons sense àudio.'],
+    ['e11b-wrong-repertoire', 'show', 'fail', 'El show serveix el repertori 2025, no el 2026.'],
+    ['e13-no-console', 'consoles', 'warn', 'Cap consola connectada.'],
+  ];
+  for (const [name, id, level, title] of cases) {
+    test(`${name}: ${id ?? 'no light'} ${level}, «${title}»`, () => {
+      const v = V(name);
+      if (id) assert.equal(light(v, id).level, level);
+      assert.equal(v.estat.banners[0]?.title, title);
+      if (level === 'fail') assert.equal(v.estat.header.tone, 'fail');
+    });
+  }
+
+  test('the link: entries past the cloud\'s ack are still to upload, even with nothing sent (the cloud unreachable)', () => {
+    const w = WORLDS['s06-round']!();
+    w.link.status = { ...w.link.status!, journalled: 125, ackSeq: 120, pending: 0, cloud: 'offline' };
+    assert.deepEqual([light(view(w), 'enllac').level, light(view(w), 'enllac').message], ['warn', '5 entrades per pujar']);
+  });
+
+  test('the banners\' actions', () => {
+    const action = (name: string) => V(name).estat.banners[0]!.action;
+    assert.deepEqual(action('e01b-show-restart-failed')!.action, { do: 'cmd', cmd: { cmd: 'restartShow' } });
+    assert.equal(action('e04b-cloud-quota')!.title, 'Obre Cloudflare');
+    const retake = action('e06-other-laptop-took-over')!;
+    assert.equal(retake.title, 'Torna a agafar el relleu…');
+    assert.deepEqual([confirmOf(retake.action)!.title, confirmOf(retake.action)!.critical], ['Tornar a agafar el relleu?', true]);
+    assert.deepEqual(action('e07a-sound-device-gone')!.action, { do: 'pane', pane: 'so' });
+    assert.deepEqual(action('e08-audio-stalled')!.action, { do: 'cmd', cmd: { cmd: 'restartSound' } });
+    assert.deepEqual(action('e09b-remote-battery-low')!.action, { do: 'cmd', cmd: { cmd: 'rumble' } });
+    assert.deepEqual(action('e10-screen-disconnected')!.action, { do: 'cmd', cmd: { cmd: 'screen', op: 'open', screen: 1 } });
+    assert.deepEqual(action('e11a-media-missing')!.action, { do: 'cmd', cmd: { cmd: 'prepareStep', step: 'media' } });
+    assert.deepEqual(action('e13-no-console')!.action, { do: 'pane', pane: 'adreces' });
+  });
+
+  test('E12: the take-over prompt at the start, held as a standard alert (D369 (1))', () => {
+    const p = V('e12-take-over-at-start').prompt!;
+    assert.deepEqual([p.alert.title, p.alert.confirm, p.alert.cancel, p.alert.critical], ['Un altre portàtil porta la partida', 'Agafa el relleu', 'Cancel·la', true]);
+    assert.deepEqual(p.confirm, { cmd: 'start', game: 'continue', takeOver: true });
+    assert.deepEqual(p.cancel, { cmd: 'cancelStart' });
+  });
+
+  test('the menu lists the lights that aren\'t OK, worst first, with their level word', () => {
+    const items = V('m06-running-fail').menu.filter((m) => m.kind === 'item').map((m) => (m as { title: string }).title);
+    assert.deepEqual(items.slice(0, 2), ["FALLA · So: l'àudio s'ha encallat", 'AVÍS · Comandament: bateria 15 %']);
+    assert.equal(V('m06-running-fail').icon.badge, 'fail');
+    assert.equal(V('m05-running-warn').icon.badge, 'warn');
+  });
+
+  test('a pane with a problem is marked in the sidebar', () => {
+    assert.equal(V('e10-screen-disconnected').sidebar.find((s) => s.pane === 'pantalles')!.mark, 'fail');
+    assert.equal(V('e09b-remote-battery-low').sidebar.find((s) => s.pane === 'comandament')!.mark, 'warn');
+  });
+});
+
+describe('the menu-bar menu (spec §1.2, D350)', () => {
+  test('its items in order, stopped and running', () => {
+    const titles = (v: AppView) => v.menu.map((m) => (m.kind === 'separator' ? '—' : m.title));
+    assert.deepEqual(titles(V('s02-ready')), ['Preparat', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Engegar el show', 'Configuració…', '—', 'Sortir de Quina Musical']);
+    assert.deepEqual(titles(V('s06-round')), ['En joc · Quina 3 · 14 cançons comptades', 'Tot correcte', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Aturar el show…', 'Configuració…', '—', 'Sortir de Quina Musical…']);
+    assert.equal(menuItem(V('s02-ready'), 'Obre la consola en aquest portàtil')!.enabled, false);
+    assert.equal(menuItem(V('s02-ready'), 'Obre Quina Musical')!.key, '0');
+    // «Aturar el show…» never stops from the menu: it opens the stop alert.
+    assert.ok(confirmOf(menuItem(V('s06-round'), 'Aturar el show…')!.action));
+    const header = V('s10a-stopping').menu[0]!;
+    assert.equal(header.kind === 'header' && header.title, 'Aturant… · Pujant 12 entrades al núvol');
+  });
+});
+
+describe('the panes', () => {
+  test('Adreces: the tablet\'s address carries the token, with its note; no network says so', () => {
+    const rows = V('s05-doors').adreces.sections[0]!.rows;
+    assert.equal(rows[0]!.url, 'http://192.168.43.27:5174/console/?t=K7Q2M9XDHT4PVW3N');
+    assert.equal(rows[0]!.note, "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.");
+    assert.equal(rows[1]!.url, 'http://localhost:5174/console/');
+    assert.deepEqual(rows[1]!.open.action, { do: 'cmd', cmd: { cmd: 'openConsoleWindow' } });
+    assert.equal(rows[2]!.url, 'https://quina.barrakudesbegur.org/console/');
+    const none = V('p-adreces-no-network').adreces.sections[0]!.rows[0]!;
+    assert.equal(none.url, 'Sense xarxa');
+    assert.match(none.note!, /^Sense xarxa: connecteu el portàtil al punt d'accés del mòbil/);
+    assert.equal(none.open.enabled, false);
+  });
+
+  test('Pantalles: the delay pop-up, the distance, the total (plan §1.3\'s sign), the pending note', () => {
+    const v = V('s05-doors');
+    const one = screen(v, 1);
+    assert.equal(one.delay.selected, 'epson-eb-w49');
+    assert.deepEqual(one.delay.sections[0]!.options.map((o) => o.title), ['Epson EB-W49 · divisor HDMI (48 ms)', 'BenQ MW560 · HDMI sense fil (95 ms)']);
+    assert.deepEqual(one.delay.extra.map((b) => b.title), ['Afegeix un projector…']);
+    assert.equal(one.lag, null, '«Retard del projector» only with «A mà»');
+    assert.equal(one.distance.suffix, 'm ≈ 35 ms');
+    assert.equal(one.total.value, '-13 ms', '12 m × 2.9 ms − 48 ms');
+    const two = screen(v, 2);
+    assert.equal(two.delay.selected, 'manual');
+    assert.equal(two.lag!.value, '120');
+    assert.deepEqual(two.addresses.map((a) => a.url), ['http://localhost:5174/projector/?screen=2', 'https://quina.barrakudesbegur.org/projector/?screen=2']);
+    assert.equal(screen(V('p-pantalles-round'), 1).total.pending, "S'aplica al proper gir");
+    assert.equal(screen(V('e10-screen-disconnected'), 1).connection.status.text, 'desconnectada');
+    assert.equal(screen(V('e10-screen-disconnected'), 1).connection.status.level, 'fail');
+    const remove = two.remove;
+    assert.deepEqual([remove.title, remove.style, confirmOf(remove.action)!.title], ['Treu…', 'destructive', "Treure «Pantalla de l'escenari»?"]);
+  });
+
+  test('Comandament: connected, lost, not paired (no «Connectar», D325)', () => {
+    const ok = V('s06-round').comandament;
+    assert.deepEqual(ok.rows.map((r) => [r.label, r.value]), [['Estat', 'Connectat · fa 42 min'], ['Bateria', '80 %'], ['Caigudes en els últims 10 minuts', '0'], ['Vist per última vegada', 'ara']]);
+    assert.deepEqual(ok.buttons.map((b) => [b.title, b.enabled]), [['Fes-lo vibrar', true]]);
+    assert.equal(V('e09a-remote-lost').comandament.buttons[0]!.enabled, false);
+    const unpaired = V('p-comandament-not-paired').comandament;
+    assert.equal(unpaired.text, 'Aparelleu-lo un sol cop, a casa, amb MacWiiPair i el botó vermell SYNC (sota la tapa de les piles).');
+    assert.deepEqual(unpaired.buttons.map((b) => b.title), ['Obre MacWiiPair']);
+    assert.ok(!JSON.stringify(V('s06-round')).includes('Connectar»'));
+    assert.equal(ok.keys.rows[0]!.value, 'Següent');
+  });
+
+  test('So: the devices, Bluetooth refused, the level, the clock', () => {
+    const so = V('s06-round').so;
+    assert.deepEqual(so.output.sections.map((s) => s.options.map((o) => [o.title, o.enabled])), [
+      [['Auriculars externs · cable', true], ['Scarlett 2i2 · USB', true], ['LG HDR 4K · HDMI', true], ['Altaveus del MacBook Pro · el portàtil', true]],
+      [['AirPods · Bluetooth: no, el retard trenca les arribades al ritme', false]],
+    ]);
+    assert.equal(so.level.value, 0.62);
+    assert.deepEqual([so.clock.text, so.clock.level], ['avança', 'ok']);
+    assert.deepEqual([V('s02-ready').so.clock.text, V('s02-ready').so.level.value], ['aturat', null]);
+  });
+
+  test('Configuració: the repertoire and the test mode only while stopped', () => {
+    assert.equal(V('s02-ready').settings.repertoire.enabled, true);
+    assert.equal(V('s02-ready').settings.testMode.toggle.enabled, true);
+    assert.equal(V('w-settings-running').settings.repertoire.enabled, false);
+    assert.equal(V('w-settings-running').settings.testMode.toggle.enabled, false);
+    assert.equal(V('w-settings-running').settings.footer, 'El repertori i el mode proves només es canvien amb el show aturat.');
+    assert.deepEqual(V('s02-ready').settings.cloud.rows.map((r) => r.value), ['quina.barrakudesbegur.org', 'Vinculat amb quina.barrakudesbegur.org']);
+  });
+});
+
+describe('words', () => {
+  test('the app\'s own start is never «Començar» (D299, D313): only the note quotes the console\'s', () => {
+    for (const name of Object.keys(WORLDS)) {
+      const v = V(name);
+      const buttons = [v.toolbar.primary, ...v.estat.header.buttons].map((b) => b.title);
+      assert.ok(buttons.every((t) => !t.includes('Començar')), name);
+    }
+  });
+
+  test('no view says undefined, NaN or null as text', () => {
+    for (const name of Object.keys(WORLDS)) {
+      const text = JSON.stringify(V(name));
+      assert.doesNotMatch(text, /undefined|NaN|"null"|\bnull ms\b/, name);
+    }
+  });
+
+  test('describeGame: where a Game is, in the Console\'s words', () => {
+    const g = { scene: 'play', status: 'playing', round: { number: 2, kind: 'normal' }, songsCounted: 1, paused: false, held: false, audioStalled: false } as const;
+    assert.equal(describeGame(g), 'Quina 2 · En joc · 1 cançó comptada');
+    assert.equal(describeGame({ ...g, round: { number: 5, kind: 'desgraciat' }, songsCounted: 9 }), 'Quina del Desgraciat · En joc · 9 cançons comptades');
+    assert.equal(describeGame({ ...g, scene: 'before', songsCounted: 0 }), 'Abans de començar · cap cançó comptada');
+  });
+});

@@ -108,6 +108,7 @@ export function ready(): World {
   return {
     nowMs: NOW,
     settings: settings(),
+    port: 5174,
     testMode: false,
     nightRepertoire: '2026',
     repertoires: ['2026', 'default'],
@@ -149,7 +150,7 @@ export function running(game: ShowGame | null, sinceMs = NOW - 25 * MIN): World 
       clients: [{ role: 'show', clientId: 'show-1' }, { role: 'tablet', clientId: 'tablet-7f3a' }, { role: 'cloud', clientId: 'laptop-3be2a1' }, { role: 'console', clientId: 'cloud:Tauleta-9' }],
       game, token: 'K7Q2M9XDHT4PVW3N',
     },
-    link: { child: 'up', status: { updatedAtMs: NOW - 3000, cloud: 'online', gameId: GAME_ID, pending: 0, uploader: { kind: 'syncing' } } },
+    link: { child: 'up', status: { updatedAtMs: NOW - 3000, cloud: 'online', gameId: GAME_ID, journalled: 120, ackSeq: 120, pending: 0, uploader: { kind: 'syncing' } } },
     cloud: { ...w.cloud, answer: { ...w.cloud.answer!, linkOnline: true, current: { gameId: GAME_ID, seq: 120 } } },
     remote: { connected: true, battery: 0.8, sinceMs: NOW - 42 * MIN, drops: 0, lastDropMs: null },
     sound: { devices: DEVICES, level: 0.62 },

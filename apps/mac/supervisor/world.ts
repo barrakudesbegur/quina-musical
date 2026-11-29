@@ -98,8 +98,13 @@ export interface ShowFacts {
 export interface LinkFacts {
   child: 'off' | 'up' | 'restarting';
   /** `<link dir>/status.json` as the link last wrote it, or null. */
-  status: { updatedAtMs: number; cloud: string; gameId: string | null; pending: number; uploader: { kind: string; reason?: string } } | null;
+  status: { updatedAtMs: number; cloud: string; gameId: string | null; journalled: number; ackSeq: number; pending: number; uploader: { kind: string; reason?: string } } | null;
 }
+
+/** The journal entries not yet in the cloud: the ones on disk past the cloud's ack (the uploader's `pending` only
+ * counts those sent and unanswered, so it reads 0 while the cloud is unreachable). */
+export const toUpload = (status: LinkFacts['status']): number =>
+  status ? Math.max(status.pending, status.journalled - status.ackSeq, 0) : 0;
 
 export interface CloudFacts {
   /** The cloud's https origin from `.env.link`, or null. */
@@ -155,6 +160,8 @@ export interface PreflightFacts {
 export interface World {
   nowMs: number;
   settings: Settings;
+  /** The relay's port this run: the setting, or the supervisor's --port. */
+  port: number;
   /** Test mode for this launch (off at every launch, D356). */
   testMode: boolean;
   /** The night's repertoire name (NIGHT_REPERTOIRE), to name another one only when it differs. */

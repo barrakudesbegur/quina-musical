@@ -588,6 +588,8 @@ export interface AppWindow {
   id: string;
   kind: 'screen' | 'console';
   title: string;
+  /** What to open it on. A later change of an open window's url (`?fresh=1` dropped once it loaded) is for when it
+   * reopens: never navigate an open window to it. */
   url: string;
   /** The display it goes on (a CGDirectDisplayID), or null: a screen on the first display that isn't built in, the Console on the built-in one. */
   displayId: number | null;
