@@ -2,7 +2,7 @@
 // (the player app, covers) never reach the Worker: wrangler.jsonc's `run_worker_first` lists only these paths.
 import type { AccessRule } from '../access.ts';
 
-export type RouteName = 'feed' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'export' | 'stats' | 'health';
+export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'export' | 'stats' | 'health';
 
 export interface Route {
   name: RouteName;
@@ -23,6 +23,12 @@ const SERVICES: AccessRule = { people: false, services: true };
 export const ROUTES: Readonly<Record<string, Route>> = Object.freeze({
   /** Players' phones: the public feed. */
   '/feed': { name: 'feed', websocket: true, access: null, methods: GET },
+  /**
+   * The online projector screens (D300, the plan's M6): `/projector/?screen=N` served from here speaks the relay protocol
+   * as role `drum`, and hears only what a projector draws (protocol projectorMessage). Public, like the feed (U249's
+   * default: no login), so it carries nothing the big screen doesn't show.
+   */
+  '/ws/projector': { name: 'projector', websocket: true, access: null, methods: GET },
   /** The show laptop's cloud link (its Access service token). */
   '/ws/show': { name: 'show', websocket: true, access: SERVICES, methods: GET },
   /** Presenters' and admins' consoles: the relay protocol, through the cloud (organizers). */

@@ -102,5 +102,6 @@ test('routes: phones and health are public, the laptop needs its service token, 
   assert.deepEqual(syncTarget('/api/sync/manifests/2026'), { resource: 'manifest', repertoire: '2026' });
   assert.deepEqual([syncTarget('/api/sync'), syncTarget('/api/sync/blobs'), syncTarget('/api/sync/prune')], [{ resource: 'overview' }, { resource: 'blobs' }, { resource: 'prune' }]);
   const open = Object.entries(ROUTES).filter(([, r]) => r.access === null).map(([path]) => path);
-  assert.deepEqual(open.sort(), ['/api/health', '/feed'], 'nothing else is public');
+  assert.equal(findRoute('/ws/projector')?.websocket, true);
+  assert.deepEqual(open.sort(), ['/api/health', '/feed', '/ws/projector'], 'nothing else is public (the online projector: U249, no login)');
 });

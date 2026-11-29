@@ -4,8 +4,9 @@
 //
 //   link → cloud   link.hello    once per connection: which Game the laptop is playing and how far its journal goes
 //                  link.journal  journal entries, in seq order (idempotent: resending is always safe)
-//                  link.event    one live show event (domain/consoles.ts says which: what phones need, plus
-//                                everything but the journal while a console listens in the cloud)
+//                  link.event    one live show event (domain/consoles.ts says which: what phones and the projector
+//                                pages need, plus everything but the journal while a console listens in the cloud), or
+//                                one of the supervisor's messages for the projector screens (relay.screens, relay.identify)
 //                  link.ping     a keepalive when nothing else was sent for a while (laptop only; phones never)
 //                  link.fetch    send me a Game's entries from fromSeq (a new laptop, or a copy behind the cloud's)
 //                  link.plan     a Game plan saved on the laptop's network with no cloud (the relay's PUT /api/plan),
@@ -26,7 +27,21 @@
 //                  cloud.resume  Admin's manual resume: the show page should resume this Game (then cloud.journal)
 // Close codes: 4001 another laptop connected (this one stops reconnecting), 4002 silent for too long,
 // 4400 a malformed hello.
-import { PROTOCOL_VERSION, WIN_KINDS, isEvent, type Command, type GamePlan, type IncomingEvent, type JournalEntry, type ProtocolVersion } from '@quina/protocol';
+import {
+  PROTOCOL_VERSION,
+  WIN_KINDS,
+  isEvent,
+  isScreenClientId,
+  readRelayIdentify,
+  readRelayScreens,
+  type Command,
+  type GamePlan,
+  type IncomingEvent,
+  type JournalEntry,
+  type ProtocolVersion,
+  type RelayIdentify,
+  type RelayScreens,
+} from '@quina/protocol';
 import { NEVER_FORWARDED } from './domain/consoles.ts';
 
 export interface LinkHello {
@@ -50,8 +65,18 @@ export interface LinkJournal {
   sentAtMs: number;
 }
 
-/** An event the link may forward: any show event or the relay's client list, but never the journal. */
-export type ForwardableEvent = Exclude<IncomingEvent, { type: (typeof NEVER_FORWARDED)[number] }>;
+/** A message for the projector screens that the link forwards (domain/consoles.ts SCREENS_MESSAGE_TYPES). */
+export type ScreensMessage = RelayScreens | RelayIdentify;
+
+/** An event the link may forward: any show event or the relay's client list, but never the journal; or a screens message. */
+export type ForwardableEvent = Exclude<IncomingEvent, { type: (typeof NEVER_FORWARDED)[number] }> | ScreensMessage;
+
+/** One of the supervisor's messages for the projector screens, checked as the relay checks it; null for anything else. */
+export function readScreensMessage(value: unknown): ScreensMessage | null {
+  const screens = readRelayScreens(value);
+  if (screens) return { v: PROTOCOL_VERSION, type: 'relay.screens', screens };
+  return readRelayIdentify(value);
+}
 
 export interface LinkEvent {
   v: ProtocolVersion;
@@ -246,6 +271,7 @@ const isCount = (value: unknown): value is number => Number.isInteger(value) && 
  * (src/domain/projection.ts), the fields it reads. Consoles render the rest as the relay would hand it to them.
  */
 function forwardedEventError(event: unknown): string | null {
+  if (isRecord(event) && (event.type === 'relay.screens' || event.type === 'relay.identify')) return readScreensMessage(event) ? null : `${event.type} is malformed`;
   if (!isRecord(event) || !isEvent(event)) return 'event must be a show event';
   if ((NEVER_FORWARDED as readonly string[]).includes(event.type)) return `event type ${event.type} is not forwarded`;
   switch (event.type) {
@@ -275,6 +301,16 @@ function forwardedEventError(event: unknown): string | null {
     }
     case 'relay.clients':
       return Array.isArray(event.clients) ? null : 'relay.clients needs clients';
+    // The projector pages' (M6): the cloud hands them over as they came (protocol projectorMessage), so their shape is checked here.
+    case 'drum': {
+      const { cards, motion } = event;
+      if (!Array.isArray(cards) || cards.length > 1000 || !cards.every(isCount) || !isTime(event.rest) || !isTime(event.atMs)) return 'drum needs cards (song ids), rest and atMs';
+      if (!(event.selectedId === null || isCount(event.selectedId))) return 'drum.selectedId must be a song id or null';
+      if (motion !== null && !(isRecord(motion) && isRecord(motion.solve) && isTime(motion.startMs) && isTime(motion.landMs) && (motion.targetId === null || isCount(motion.targetId)))) return 'drum.motion must be null or {solve, kind, targetId, startMs, landMs}';
+      return null;
+    }
+    case 'calibrate.tick':
+      return isScreenClientId(event.screenId) && isTime(event.atMs) ? null : 'calibrate.tick needs a screen id and atMs';
     default:
       return null;
   }

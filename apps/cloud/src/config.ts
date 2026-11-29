@@ -42,6 +42,11 @@ export const CLOUD = Object.freeze({
    * comparison is with the last value sent. A new bpm or metre is always sent.
    */
   beatResendMs: 10,
+  /**
+   * A projector page (`/ws/projector`) that arrives while the GameRoom has no state to give it (it woke from hibernation,
+   * which keeps none) asks the show for one through the link, at most this often: a public page can't make it ask more.
+   */
+  projectorStateAskMs: 5_000,
   /** The GameRoom is placed near the venue (Begur, Catalonia). */
   locationHint: 'weur' as DurableObjectLocationHintName,
 });

@@ -1,17 +1,21 @@
 // Consoles through the cloud (milestone C2). A console connected to `/ws/console` sees what it would see on the
 // relay: the show's events, raw, and a `relay.clients` list. Pure: what the laptop forwards, and who is listed.
-import { CLOUD_CONSOLES_MAX, CLOUD_FROM_PREFIX, isCloudConsoleId, type Command, type RelayClients, type Role } from '@quina/protocol';
+import { CLOUD_CONSOLES_MAX, CLOUD_FROM_PREFIX, PROJECTOR_EVENT_TYPES, isCloudConsoleId, type Command, type RelayClients, type Role } from '@quina/protocol';
 import { FORWARDED_EVENT_TYPES } from './projection.ts';
 
 /**
  * Never sent to the cloud as events: the journal travels as `link.journal`; engine health is local chatter; the
  * relay's plan push never rides along (the cloud has its own, and `link.plan` carries a laptop's newer one); the Wii
  * Remote's status (remote.status) is for the laptop's consoles only; so is the relay's test mode (relay.mode, the
- * console's «Proves»), which only the show laptop and a LAN tablet may see. The drum's snapshot (`drum`, D348) stays
- * on the LAN until the cloud's projector pages need it (the plan's M6), and so does a screen's calibration click
- * (`calibrate.tick`, D349).
+ * console's «Proves»), which only the show laptop and a LAN tablet may see.
  */
-export const NEVER_FORWARDED = ['journal.entry', 'journal.entries', 'engine.health', 'relay.plan', 'remote.status', 'relay.mode', 'drum', 'calibrate.tick'] as const;
+export const NEVER_FORWARDED = ['journal.entry', 'journal.entries', 'engine.health', 'relay.plan', 'remote.status', 'relay.mode'] as const;
+
+/**
+ * The supervisor's messages for the projector screens (D349), which the relay hands the link too: every screen's name and
+ * delay, and «Identifica». The cloud gives them to its projector pages only (the online screens, D300).
+ */
+export const SCREENS_MESSAGE_TYPES = ['relay.screens', 'relay.identify'] as const;
 
 /**
  * Commands the cloud never relays: the test tools (the console's «Proves») reset the show page or jump it to a round,
@@ -27,8 +31,12 @@ export function isLaptopOnlyCommand(message: unknown): boolean {
   return typeof cmd === 'string' && (LAPTOP_ONLY_COMMANDS as readonly string[]).includes(cmd);
 }
 
-/** Always forwarded: what phones need, and who is on the relay (tiny and rare). */
-export const ALWAYS_FORWARDED: readonly string[] = [...FORWARDED_EVENT_TYPES, 'relay.clients'];
+/**
+ * Always forwarded: what phones need, what the cloud's projector pages draw (protocol PROJECTOR_EVENT_TYPES: the drum's
+ * snapshots, the Heat samples, a calibration click…, and the screens' messages; the plan's M6), and who is on the relay
+ * (tiny and rare). Each is small, and a few per Spin at most (apps/cloud/docs/deploy-plan.md has the night's budget).
+ */
+export const ALWAYS_FORWARDED: readonly string[] = [...new Set([...FORWARDED_EVENT_TYPES, ...PROJECTOR_EVENT_TYPES, ...SCREENS_MESSAGE_TYPES, 'relay.clients'])];
 
 /** Should the laptop link send this event to the cloud? Everything else only while a console listens there. */
 export function shouldForward(type: string, consolesInCloud: number): boolean {

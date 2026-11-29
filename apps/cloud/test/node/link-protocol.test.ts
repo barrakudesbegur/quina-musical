@@ -31,6 +31,12 @@ test('a hello, an upload, a ping and the forwarded events pass', () => {
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: { sinceMs: 3, overlay: false }, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.clients', clients: [] } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'claim.opened', claim: {} } },
+    // The cloud's projector pages' (M6): the drum's snapshot, a calibration click, the supervisor's screens and «Identifica».
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5, 9, 12], rest: 1.5, selectedId: null, motion: null, atMs: 3 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5, 9], rest: 0, selectedId: 9, motion: { solve: { fn: 'spin', args: [] }, kind: 'spin', targetId: 9, startMs: 1, landMs: 2 }, atMs: 3 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'calibrate.tick', screenId: 'screen-2', atMs: 3 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.screens', screens: [{ id: 'screen-1', name: 'Projector 1', delayMs: -13 }] } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.identify', screenId: 'screen-1', untilMs: 5 } },
   ];
   for (const message of good) assert.ok(checkLinkMessage(message).ok, JSON.stringify(message));
 });
@@ -63,6 +69,12 @@ test('anything malformed, an unknown event type, or the journal as an event, is 
     // The timed Check is gone (step 2).
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'check.scheduled', check: { cardId: 4, kind: 'bingo' } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'check.started', check: { cardId: 4, kind: 'house' } } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: ['5'], rest: 0, selectedId: null, motion: null, atMs: 3 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5], rest: 0, selectedId: null, motion: { kind: 'spin' }, atMs: 3 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'calibrate.tick', screenId: 'show', atMs: 3 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.screens', screens: [{ id: 'screen-1', name: 'x', delayMs: 99_999 }] } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.identify', screenId: 'screen-1' } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.mode', test: true } },
     { v, type: 'cloud.ack', sentAtMs: 1 },
   ];
   for (const message of bad) assert.equal(checkLinkMessage(message).ok, false, JSON.stringify(message));

@@ -157,6 +157,55 @@ test('a tablet on the cloud drives the show through the link, and sees the full 
   }
 });
 
+test('the online projector: the link forwards what it draws and the screens, and gives a new cloud connection the latest again', async () => {
+  const port = await freePort();
+  let server = await startDevServer({ port });
+  const relay = await fakeRelay();
+  const link = makeLink(relay.url, server.ws);
+  /** A projector page on the cloud (role drum): every message it got. */
+  const projector = async () => {
+    const ws = new WebSocket(`${server.ws}/ws/projector`);
+    const seen: { type: string; [key: string]: unknown }[] = [];
+    ws.addEventListener('message', (event) => seen.push(JSON.parse(String(event.data))));
+    await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }));
+    ws.send(JSON.stringify({ v, type: 'hello', role: 'drum', token: null, clientId: 'screen-2' }));
+    return { ws, seen, types: () => seen.map((m) => m.type) };
+  };
+  const drum = { v, type: 'drum', cards: [5, 9, 12], rest: 1, selectedId: 9, motion: null, atMs: Date.now() };
+  const screens = { v, type: 'relay.screens', screens: [{ id: 'screen-2', name: 'Escenari', delayMs: 120 }] };
+  try {
+    link.start();
+    await until('the link on the cloud', () => link.status().cloud === 'online');
+    relay.emit({ v, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1' }, { role: 'cloud', clientId: 'laptop-test' }] });
+    const page = await projector();
+    await until('the page to see the show on', () => page.seen.some((m) => m.type === 'relay.clients' && JSON.stringify(m.clients) === '[{"role":"show","clientId":"show"}]'));
+    relay.emit(drum);
+    relay.emit(screens);
+    relay.emit({ v, type: 'relay.identify', screenId: 'screen-2', untilMs: Date.now() + 5000 });
+    relay.emit({ v, type: 'calibrate.tick', screenId: 'screen-2', atMs: Date.now() });
+    relay.emit({ v, type: 'heat.sample', value: 0.4, fromMs: Date.now(), toMs: Date.now() + 1000 });
+    relay.emit({ v, type: 'landing.undone', position: 3, atMs: Date.now() });
+    relay.emit({ v, type: 'claim.opened', claim: { claimId: 'cl-1', cardId: 12 } }); // console-only, and no console listens
+    await until('the page to get them', () => ['drum', 'relay.screens', 'relay.identify', 'calibrate.tick', 'heat.sample', 'landing.undone'].every((t) => page.types().includes(t)));
+    assert.ok(!page.types().includes('claim.opened'));
+    page.ws.close();
+
+    // The cloud starts again with nothing (a new GameRoom): the link's new connection brings the latest back.
+    await server.stop();
+    server = await startDevServer({ port });
+    await until('the link back on the cloud', () => link.status().cloud === 'online', 20_000);
+    const later = await projector();
+    await until('the new page to get the drum, the screens and the show on', () => later.types().includes('drum') && later.types().includes('relay.screens') && later.seen.some((m) => m.type === 'relay.clients' && (m.clients as unknown[]).length === 1));
+    assert.deepEqual(later.seen.find((m) => m.type === 'drum'), drum);
+    assert.deepEqual(later.seen.find((m) => m.type === 'relay.screens'), screens);
+    later.ws.close();
+  } finally {
+    link.stop();
+    await relay.close();
+    await server.stop();
+  }
+});
+
 test("D234: the link hands the relay the cloud's consoles, again after the relay reconnects, and none once the cloud drops", async () => {
   const server = await startDevServer();
   const relay = await fakeRelay();

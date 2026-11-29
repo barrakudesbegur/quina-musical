@@ -2,7 +2,7 @@
 // survives the GameRoom restarting, and the export replays to the same record.
 import { createExecutionContext, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { PROTOCOL_VERSION, parseResumeToken, publicPlan, replayJournal, type GamePlan, type JournalEntry } from '@quina/protocol';
+import { PROTOCOL_VERSION, parseResumeToken, projectorMessage, publicPlan, replayJournal, type GamePlan, type IncomingEvent, type JournalEntry } from '@quina/protocol';
 import { followFeed, type PublicView } from '@quina/protocol';
 import type { CloudMessage, LinkMessage } from '../../src/link-protocol.ts';
 import { CLOSE } from '../../src/link-protocol.ts';
@@ -862,6 +862,137 @@ describe('the Game plan and its media (Admin)', () => {
     expect((await SELF.fetch('https://quina.example/api/media')).status).toBe(403);
     expect((await SELF.fetch(`https://quina.example/api/media/${'0'.repeat(32)}.jxl`, { method: 'PUT', body: 'x' })).status).toBe(403);
     expect((await SELF.fetch(`${BASE}/api/plan`, { method: 'DELETE' })).status).toBe(405);
+  });
+});
+
+describe('the online projector screens (D300, M6)', () => {
+  /** A show state with every private field filled with something recognisable (what the stage reads stays plain). */
+  const secretState = (atMs: number) => ({
+    v, type: 'state', seq: 7, atMs, status: 'playing', pending: { kind: 'next' }, hold: null, holdMusic: false,
+    current: { songId: 5, title: 'Ara sona', artist: 'X' }, beat: null, next: { songId: 900001, title: 'SECRET-NEXT-TITLE', artist: 'X' },
+    queue: { length: 40, position: 3 }, round: { number: 1, kind: 'normal' }, game: { phaseOverride: 'final', nextRecipe: 'SECRET-RECIPE' },
+    phase: 'final', heat: 0.9, cards: { inPlay: '1-180', inPlayCount: 180, validCount: 170, phaseSource: 'cards', climbingTo: 'line', lastAdd: null },
+    possibleWinners: { line: [{ cardId: 900003, lines: [0], completedBy: 900001 }], bingo: [] }, future: { lineAt: 4242 }, standing: { count: 4545, cardIds: [900005] },
+    pace: { preset: 'normal', nudge: 1.3 }, schedule: { roundEndMs: 1, gameEndMs: 2, roundDriftSec: 3, gameDriftSec: 4 }, autoAtMs: 99,
+    transition: null, suspense: null, landings: [], history: [{ recipe: 'R7', hookId: 'h-secret' }], scene: 'play', pause: null, shuffle: null, intro: null,
+    claims: [], check: null, celebrationNext: null, celebration: null, interval: null,
+    winners: [{ round: 1, kind: 'line', cardId: 12, claimId: 'cl-1', winningSongId: 5, position: 3, atMs, name: 'SECRET-WINNER-NAME', notes: 'SECRET-WINNER-NOTES', slip: 'S-1' }],
+    resume: { text: 'SECRET-RESUME', shuffleSeed: 987654321 }, intervalMusic: null, celebrationChoice: null, throwSong: null, throwSongs: [], voice: null, soundTest: null,
+    voiceNext: null, padHold: null, twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: atMs }, audioStalled: { sinceMs: atMs },
+    musicAlert: { kind: 'silence', sinceMs: atMs, song: null }, checkParlem: true, lastRound: false, finale: null,
+  });
+  const SECRETS = ['SECRET-NEXT-TITLE', 'SECRET-RECIPE', 'SECRET-WINNER-NAME', 'SECRET-WINNER-NOTES', 'SECRET-RESUME', '987654321', '900001', '900003', '900005', 'h-secret', 'Tauleta-ab12', '1-180', 'R7', SECRET_PRIZE, PLAN.cheatSheet.claimRules[0]!, 'Productes locals', 'laptop-1'];
+  const drum = (atMs: number) => ({ v, type: 'drum', cards: [5, 9, 12, 33], rest: 1, selectedId: 9, motion: null, atMs });
+  const screens = { v, type: 'relay.screens', screens: [{ id: 'screen-1', name: 'Projector 1', delayMs: -13 }, { id: 'screen-2', name: 'Escenari', delayMs: 120 }] };
+  const event = (link: Client, body: Record<string, unknown>) => link.send({ v, type: 'link.event', sentAtMs: now(), event: body });
+  async function projector(clientId = 'screen-2') {
+    const client = await connect('/ws/projector');
+    client.send({ v, type: 'hello', role: 'drum', token: null, clientId });
+    return client;
+  }
+  /** Every message a projector socket gets is already as a projector may hear it, and names no secret. */
+  function assertProjectorSafe(messages: unknown[]): void {
+    for (const m of messages) {
+      const type = (m as { type: string }).type;
+      if (type === 'relay.screens' || type === 'relay.identify' || type === 'clock.pong') continue;
+      expect(projectorMessage(m as IncomingEvent), type).toEqual(m);
+    }
+    const all = JSON.stringify(messages);
+    for (const secret of SECRETS) expect(all, secret).not.toContain(secret);
+  }
+
+  it('hears only what a projector draws: the state redacted, the plan as the stage needs it, whether the show is on, the drum and the screens; never a secret', async () => {
+    await getJson('/api/stats'); // the GameRoom running, so it can be evicted: no laptop or page left over from other tests
+    await evictDurableObject(roomOf(env), { webSockets: 'close' });
+    expect((await SELF.fetch(`${BASE}/api/plan`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-quina-plan-base': String(((await getJson('/api/plan')) as { savedAtMs: number | null }).savedAtMs ?? 'none') }, body: JSON.stringify(PLAN) })).status).toBe(200);
+    const { client: link } = await laptop(null);
+    event(link, { v, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show-1' }, { role: 'tablet', clientId: 'Tauleta-ab12' }, { role: 'cloud', clientId: 'laptop-1' }] });
+    event(link, secretState(now()));
+    event(link, drum(now()));
+    event(link, screens);
+    const p = await projector();
+    const greeting = await p.until(isType('relay.clients'), 'relay.clients');
+    expect(greeting.map((m) => (m as { type: string }).type)).toEqual(['state', 'drum', 'relay.screens', 'relay.plan', 'relay.clients']);
+    expect((greeting[4] as { clients: unknown }).clients).toEqual([{ role: 'show', clientId: 'show' }]);
+    const plan = (greeting[3] as { plan: GamePlan }).plan;
+    expect(plan.sponsors).toEqual(PLAN.sponsors);
+    expect(plan.rounds.map((r) => r.bingo.map((x) => x.sponsorId))).toEqual([[], ['forn']]);
+    expect(greeting[2]).toEqual(screens);
+
+    // Live: what the stage draws passes, the rest never.
+    event(link, { v, type: 'claim.opened', claim: { claimId: 'cl-2', cardId: 900003 } });
+    event(link, { v, type: 'upcoming', songs: [{ songId: 900001 }] });
+    event(link, { v, type: 'transition.scheduled', id: 't', phase: 'final', recipe: 'R7', recipeName: 'SECRET-RECIPE', to: 5, drum: { targetId: 5, removeId: 9, minLaps: 1 }, spinStartAtMs: now(), landAtMs: now() + 4000 });
+    event(link, { v, type: 'heat.sample', value: 0.5, fromMs: now(), toMs: now() + 1000 });
+    event(link, { v, type: 'calibrate.tick', screenId: 'screen-2', atMs: now() });
+    event(link, { v, type: 'relay.identify', screenId: 'screen-2', untilMs: now() + 5000 });
+    event(link, { v, type: 'transition.landed', id: 't', songId: 5, position: 4, atMs: now() });
+    const live = await p.until(isType('transition.landed'), 'transition.landed');
+    expect(live.map((m) => (m as { type: string }).type)).toEqual(['transition.scheduled', 'heat.sample', 'calibrate.tick', 'relay.identify', 'transition.landed']);
+    expect(live[0]).toMatchObject({ phase: 'early', recipe: 'FADE', recipeName: '', drum: { targetId: 5 } });
+
+    // The clock (on the laptop's: every time it hears is), and its own getState answered here, never sent to the show.
+    p.send({ v, type: 'clock.ping', id: 1, sentMs: 123.5 });
+    const pong = (await p.next()) as { type: string; id: number; sentMs: number; relayMs: number };
+    expect(pong).toMatchObject({ type: 'clock.pong', id: 1, sentMs: 123.5 });
+    expect(Math.abs(pong.relayMs - now())).toBeLessThan(2000);
+    p.send({ v, type: 'cmd', cmd: 'getState', reqId: 'r-1' });
+    expect(await p.next()).toMatchObject({ type: 'state', phase: 'early', next: null });
+    p.send({ v, type: 'cmd', cmd: 'next', reqId: 'r-2' }); // never a command for the show
+    event(link, { v, type: 'relay.clients', clients: [{ role: 'cloud', clientId: 'laptop-1' }] }); // the show page went
+    const after = await p.until(isType('relay.clients'), 'relay.clients');
+    expect((after.at(-1) as { clients: unknown }).clients).toEqual([]);
+    assertProjectorSafe([...greeting, ...live, pong, ...after]);
+    // The link heard nothing from the projector: its next message is the answer to a ping of its own.
+    link.send({ v, type: 'link.fetch', gameId: 'g-none', fromSeq: 1, sentAtMs: now() });
+    expect(await link.next()).toMatchObject({ type: 'cloud.journal', gameId: 'g-none' });
+
+    // The plan saved again: the projector gets it, redacted.
+    expect((await SELF.fetch(`${BASE}/api/plan`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-quina-plan-base': String(((await getJson('/api/plan')) as { savedAtMs: number }).savedAtMs) }, body: JSON.stringify({ ...PLAN, title: 'Quina 2' }) })).status).toBe(200);
+    const saved = await p.until(isType('relay.plan'), 'relay.plan');
+    expect((saved.at(-1) as { plan: GamePlan }).plan.title).toBe('Quina 2');
+    assertProjectorSafe(saved);
+    await Promise.all([p, link].map(hangUp));
+  });
+
+  it("a hello not a projector's is closed; before its hello a socket hears nothing", async () => {
+    const odd = await connect('/ws/projector');
+    odd.send({ v, type: 'hello', role: 'tablet', clientId: 'Tauleta-1' });
+    expect((await odd.closing()).code).toBe(CLOSE.badHello);
+    const silent = await connect('/ws/projector');
+    silent.send({ v, type: 'clock.ping', id: 1, sentMs: 1 });
+    await expect(silent.next(300)).rejects.toThrow();
+    const bad = await connect('/ws/projector');
+    bad.send({ v, type: 'hello', role: 'drum', clientId: 'show' });
+    expect((await bad.closing()).code).toBe(CLOSE.badHello);
+    await hangUp(silent);
+  });
+
+  it('after a hibernation the drum and the screens are still there; the state is asked of the show, once for many pages', async () => {
+    const { client: link } = await laptop(null);
+    event(link, drum(now()));
+    event(link, screens);
+    await hangUp(link);
+    await evictDurableObject(roomOf(env), { webSockets: 'close' });
+    const { client: again } = await laptop(null);
+    const p = await projector('screen-1');
+    const greeting = await p.until(isType('relay.clients'), 'relay.clients');
+    expect(greeting.map((m) => (m as { type: string }).type)).toEqual(['drum', 'relay.screens', 'relay.plan', 'relay.clients']);
+    expect(await again.next()).toMatchObject({ type: 'cloud.command', command: { type: 'cmd', cmd: 'getState' } });
+    const q = await projector('screen-3');
+    await q.until(isType('relay.clients'), 'relay.clients');
+    // A second page within CLOUD.projectorStateAskMs asks nothing more: the link's next message is its own fetch's answer.
+    again.send({ v, type: 'link.fetch', gameId: 'g-none', fromSeq: 1, sentAtMs: now() });
+    expect(await again.next()).toMatchObject({ type: 'cloud.journal' });
+    // The show answers: both pages get the state.
+    event(again, secretState(now()));
+    for (const page of [p, q]) assertProjectorSafe(await page.until(isType('state'), 'state'));
+    // No laptop: no clock (there is no show clock to give).
+    await hangUp(again);
+    p.send({ v, type: 'clock.ping', id: 2, sentMs: 1 });
+    const left = await p.until(isType('relay.clients'), 'relay.clients after the link left');
+    expect(left.some(isType('clock.pong'))).toBe(false);
+    await Promise.all([p, q].map(hangUp));
   });
 });
 

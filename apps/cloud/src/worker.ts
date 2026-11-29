@@ -135,6 +135,7 @@ export default {
       case 'stats':
         return json(await room.getStats());
       case 'feed':
+      case 'projector':
       case 'show':
       case 'console': {
         // The identity header is always the Worker's own, never a client's.

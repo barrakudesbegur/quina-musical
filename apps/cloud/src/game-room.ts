@@ -5,9 +5,12 @@
 //
 // WebSockets use the Hibernation API, so idle phones cost nothing. Phones send nothing; the laptop sends its
 // journal, a few live events and a keepalive. An alarm notices a laptop that went silent. Consoles (C2) speak the
-// relay protocol on /ws/console: their commands go to the laptop link, the show's events come back to them.
+// relay protocol on /ws/console: their commands go to the laptop link, the show's events come back to them. The online
+// projector screens (D300, the plan's M6) speak it on /ws/projector as role `drum`, public, and hear only what a projector
+// draws (protocol projectorMessage, the relay's too); they send nothing but their hello and their clock's pings.
 //
-// SQLite: `journal` (game_id, seq) → canonical entry JSON, and `snapshot` (one row). On wake the GameRoom reads
+// SQLite: `journal` (game_id, seq) → canonical entry JSON, `snapshot` (one row), and `projector` (the latest drum
+// snapshot and screens, for a projector page that arrives after a hibernation). On wake the GameRoom reads
 // the snapshot only; it reads a Game's history back only to switch to another Game or to export.
 import { DurableObject } from 'cloudflare:workers';
 import {
@@ -15,16 +18,22 @@ import {
   PROTOCOL_VERSION,
   checkCommand,
   checkGamePlan,
+  isScreenClientId,
+  makeCommand,
+  projectorMessage,
+  readClockPing,
   publicPlan,
   revealedRounds,
   formatResumeToken,
   emptyRecord,
   extendJournal,
   replayJournal,
+  type ClockPong,
   type CommandRejected,
   type GamePlan,
   type PublicPlan,
   type GameRecord,
+  type IncomingEvent,
   type JournalEntry,
   type RelayClients,
   type RelayPlan,
@@ -51,7 +60,7 @@ import {
   type PublicSnapshot,
   type PublicState,
 } from '@quina/protocol';
-import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
+import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
 
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
 export const IDENTITY_HEADER = 'x-quina-identity';
@@ -102,7 +111,15 @@ interface PhoneAttachment {
   connectedAtMs: number;
 }
 
-type Attachment = ShowAttachment | PhoneAttachment | ConsoleAttachment;
+/** An online projector screen (`/ws/projector`, role `drum`). */
+interface ProjectorAttachment {
+  role: 'projector';
+  /** Its hello's clientId, `screen-N`; null before the hello (it hears nothing until then). */
+  screenId: string | null;
+  connectedAtMs: number;
+}
+
+type Attachment = ShowAttachment | PhoneAttachment | ConsoleAttachment | ProjectorAttachment;
 type SocketTag = Attachment['role'];
 
 type RoomEnv = Env & AccessEnv;
@@ -148,8 +165,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private readonly sql: SqlStorage;
   private room: RoomSnapshot;
   private readonly stats: RoomStats;
+  /** The latest drum snapshot and screens for the projector pages, as read from or written to SQLite (keepForProjectors). */
+  private readonly projectorKept = new Map<'drum' | 'screens', string | null>();
   /** The show's last `state`, for a console that connects (memory only: after hibernation, its getState asks again). */
   private lastState: string | null = null;
+  /** The same state as a projector page has it (protocol projectorMessage), or null with no state. Memory only too. */
+  private lastProjectorState: string | null = null;
+  /** When a projector page last made the GameRoom ask the show for its state (CLOUD.projectorStateAskMs). */
+  private projectorAskedAtMs = Number.NEGATIVE_INFINITY;
 
   /** Today's usage against the free plan's daily limits (domain/usage.ts), saved now and then. */
   private readonly usage: UsageCounter;
@@ -179,6 +202,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return text(426, 'expected a WebSocket');
     const url = new URL(request.url);
     if (url.pathname === '/feed') return this.acceptPhone(url);
+    if (url.pathname === '/ws/projector') return this.acceptProjector();
     const identity = request.headers.get(IDENTITY_HEADER) ?? 'unknown';
     if (url.pathname === '/ws/show') return this.acceptShow(identity);
     if (url.pathname === '/ws/console') return this.acceptConsole(identity);
@@ -221,6 +245,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  private acceptProjector(): Response {
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server, ['projector']);
+    server.serializeAttachment({ role: 'projector', screenId: null, connectedAtMs: Date.now() } satisfies ProjectorAttachment);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     this.stats.messagesIn += 1;
     this.usage.count('wsMessagesIn', 1, Date.now());
@@ -230,6 +262,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       return;
     }
     if (attachment.role === 'console') return this.onConsoleMessage(ws, attachment, message);
+    if (attachment.role === 'projector') return this.onProjectorMessage(ws, attachment, message);
     const now = Date.now();
     if (typeof message !== 'string' || message.length > CLOUD.maxLinkMessageBytes) return this.refuse(ws, 'messages must be JSON text of at most 1 MB', null);
     let parsed: unknown;
@@ -372,11 +405,126 @@ export class GameRoom extends DurableObject<RoomEnv> {
       ws.serializeAttachment({ ...show, relayClients: event.clients } satisfies ShowAttachment);
       return this.sendClients();
     }
+    // The supervisor's screens and «Identifica»: for the projector pages only, as on the relay.
+    if (event.type === 'relay.screens' || event.type === 'relay.identify') {
+      const text = JSON.stringify(event);
+      if (event.type === 'relay.screens') this.keepForProjectors('screens', text);
+      for (const projector of this.projectors()) this.send(projector, text);
+      return;
+    }
     this.publish(projectEvent(this.room.feed.state, event, ctx));
     // Consoles get the show's events raw, as the relay would hand them over.
     const text = JSON.stringify(event);
     if (event.type === 'state') this.lastState = text;
     for (const consoleWs of this.consoles()) this.send(consoleWs, text);
+    this.toProjectors(event, text);
+  }
+
+  // ---- the online projector screens (D300, M6) ----------------------------------------------------------------
+  /**
+   * A projector page's message: its hello (role `drum`, clientId `screen-N`), then only `clock.ping`s and its own
+   * `getState`s. Never a command for the show: whatever else it sends is ignored.
+   */
+  private onProjectorMessage(ws: WebSocket, attachment: ProjectorAttachment, message: string | ArrayBuffer): void {
+    if (typeof message !== 'string' || message.length > 4096) return;
+    let m: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(message);
+      if (!parsed || typeof parsed !== 'object') return;
+      m = parsed as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (m.v !== PROTOCOL_VERSION) return;
+    if (m.type === 'hello') {
+      if (m.role !== 'drum' || !isScreenClientId(m.clientId)) return ws.close(CLOSE.badHello, 'a projector says hello as drum, with a screen-N clientId');
+      ws.serializeAttachment({ ...attachment, screenId: m.clientId } satisfies ProjectorAttachment);
+      return this.projectorHello(ws);
+    }
+    if (attachment.screenId === null) return;
+    if (m.type === 'clock.ping') return this.clockPong(ws, m);
+    if (m.type === 'cmd' && m.cmd === 'getState') return this.sendProjectorState(ws);
+  }
+
+  /** A projector page said hello: what it needs to draw now, as the relay gives it on a hello. */
+  private projectorHello(ws: WebSocket): void {
+    this.sendProjectorState(ws);
+    const texts = [this.keptForProjectors('drum'), this.keptForProjectors('screens'), this.projectorText(this.planMessage()), this.projectorText(this.clientsMessage())];
+    for (const text of texts) if (text) this.send(ws, text);
+  }
+
+  /**
+   * The show's state for a projector page. After a hibernation the GameRoom has none, so it asks the show for it through
+   * the link, at most every CLOUD.projectorStateAskMs whoever asks; the answer reaches every page as the show's next state.
+   */
+  private sendProjectorState(ws: WebSocket): void {
+    if (this.lastProjectorState === null && this.lastState !== null) this.lastProjectorState = this.projectorText(JSON.parse(this.lastState) as IncomingEvent);
+    if (this.lastProjectorState) return this.send(ws, this.lastProjectorState);
+    const show = this.sockets('show')[0];
+    const now = Date.now();
+    if (!show || now - this.projectorAskedAtMs < CLOUD.projectorStateAskMs) return;
+    this.projectorAskedAtMs = now;
+    this.reply(show, { type: 'cloud.command', command: makeCommand('getState') });
+  }
+
+  /**
+   * A projector page's clock against the show's (its round trips, D277): the cloud's clock turned into the laptop's with
+   * the link's offset (domain/clock.ts), since every time a projector hears is on the laptop's clock. That offset holds the
+   * link's shortest one-way delay, so this clock runs that much behind the laptop's (a few tens of ms at most, steady):
+   * the screen's delay, calibrated with its flash, takes it in. No answer while the link is away: there is no show clock.
+   */
+  private clockPong(ws: WebSocket, message: Record<string, unknown>): void {
+    const ping = readClockPing(message);
+    const show = this.sockets('show')[0];
+    const offsetMs = show ? (show.deserializeAttachment() as ShowAttachment).offsetMs : null;
+    if (!ping || offsetMs === null) return;
+    const pong: ClockPong = { v: PROTOCOL_VERSION, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: Date.now() - offsetMs };
+    this.send(ws, JSON.stringify(pong));
+  }
+
+  /** One show event to every projector page, as a projector may hear it; the latest drum snapshot is kept for later ones. */
+  private toProjectors(event: Exclude<ForwardableEvent, { type: 'relay.screens' | 'relay.identify' }>, text: string): void {
+    const out = this.projectorText(event, text);
+    if (event.type === 'state') this.lastProjectorState = out;
+    if (event.type === 'drum' && out) this.keepForProjectors('drum', out);
+    if (!out) return;
+    for (const projector of this.projectors()) this.send(projector, out);
+  }
+
+  /** What a projector page hears of a message (protocol projectorMessage), as text; `text` is the message's own. */
+  private projectorText(message: IncomingEvent, text?: string): string | null {
+    const out = projectorMessage(message);
+    if (!out) return null;
+    return out === message && text !== undefined ? text : JSON.stringify(out);
+  }
+
+  /** Projector pages that said hello. */
+  private projectors(): WebSocket[] {
+    return this.sockets('projector').filter((ws) => (ws.deserializeAttachment() as ProjectorAttachment).screenId !== null);
+  }
+
+  /** Keep the latest drum snapshot or screens list (SQLite, a row each: it outlives a hibernation). */
+  private keepForProjectors(key: 'drum' | 'screens', text: string): void {
+    this.projectorKept.set(key, text);
+    this.rows('INSERT INTO projector (key, body) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET body = excluded.body', key, text);
+  }
+
+  private keptForProjectors(key: 'drum' | 'screens'): string | null {
+    if (!this.projectorKept.has(key)) this.projectorKept.set(key, (this.rows('SELECT body FROM projector WHERE key = ?', key)[0]?.body as string | undefined) ?? null);
+    return this.projectorKept.get(key) ?? null;
+  }
+
+  /** The client list a projector page gets: whether the show is on (the laptop's link online, its relay listing it). */
+  private clientsMessage(): RelayClients {
+    const show = this.sockets('show')[0];
+    const relayClients = show ? (show.deserializeAttachment() as ShowAttachment).relayClients : null;
+    return { v: PROTOCOL_VERSION, type: 'relay.clients', clients: mergedClients(relayClients, Boolean(show), []) };
+  }
+
+  /** Who is on, to every projector page (when the relay's list changed, or the link went). */
+  private sendProjectorClients(): void {
+    const text = this.projectorText(this.clientsMessage());
+    if (text) for (const projector of this.projectors()) this.send(projector, text);
   }
 
   // ---- consoles ----------------------------------------------------------------------------------------------
@@ -447,6 +595,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const list: RelayClients = { v: PROTOCOL_VERSION, type: 'relay.clients', clients: mergedClients(relayClients, Boolean(show), consoles) };
     const text = JSON.stringify(list);
     for (const ws of this.consoles(closing)) this.send(ws, text);
+    this.sendProjectorClients();
   }
 
   // ---- the Game ------------------------------------------------------------------------------------------
@@ -483,6 +632,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private markOffline(now: number): void {
     if (this.room.feed.state.link.online) this.publish([{ kind: 'link', link: { online: false, sinceMs: now } }]);
     this.lastState = null;
+    this.lastProjectorState = null;
     this.sendClients();
   }
 
@@ -610,6 +760,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
     for (const show of this.sockets('show')) this.reply(show, { type: 'cloud.plan', plan, savedAtMs });
     const text = JSON.stringify(this.planMessage());
     for (const consoleWs of this.consoles()) this.send(consoleWs, text);
+    const projectorText = this.projectorText(this.planMessage());
+    if (projectorText) for (const projector of this.projectors()) this.send(projector, projectorText);
   }
 
   /** The plan for a console, as the relay pushes it to the laptop's screens (protocol RelayPlan). */
@@ -837,6 +989,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.rows('CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID');
     // The plans saves replaced (setPlan), by their version: at most CLOUD.planHistory rows of at most maxPlanBytes.
     this.rows('CREATE TABLE IF NOT EXISTS plan_history (saved_at_ms REAL PRIMARY KEY, replaced_at_ms REAL NOT NULL, body TEXT NOT NULL) WITHOUT ROWID');
+    // The projector pages' latest drum snapshot and screens (keepForProjectors): two rows, `drum` and `screens`.
+    this.rows('CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID');
   }
 
   private load(): RoomSnapshot {

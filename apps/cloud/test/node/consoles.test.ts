@@ -1,21 +1,23 @@
 // Consoles through the cloud: what the laptop forwards, and who the consoles see connected.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVENT_TYPES } from '@quina/protocol';
+import { EVENT_TYPES, PROJECTOR_EVENT_TYPES } from '@quina/protocol';
 import { ALWAYS_FORWARDED, cloudConsoleIds, isLaptopOnlyCommand, mergedClients, shouldForward, stampCloudCommand } from '../../src/domain/consoles.ts';
 import type { Command } from '@quina/protocol';
 
-test('the journal, engine health, the drum snapshot and a calibration click never go out as events; what phones need always does', () => {
-  for (const type of ['journal.entry', 'journal.entries', 'engine.health', 'drum', 'calibrate.tick']) {
+test('the journal and engine health never go out as events; what phones and the projector pages need always does', () => {
+  for (const type of ['journal.entry', 'journal.entries', 'engine.health']) {
     assert.equal(shouldForward(type, 0), false, type);
     assert.equal(shouldForward(type, 3), false, `${type} with consoles`);
   }
   for (const type of ALWAYS_FORWARDED) assert.equal(shouldForward(type, 0), true, type);
   assert.ok(shouldForward('relay.clients', 0), 'who is on the relay is tiny and rare');
+  // The cloud's projector pages (M6): everything they draw, and the supervisor's screens and «Identifica».
+  for (const type of [...PROJECTOR_EVENT_TYPES, 'relay.screens', 'relay.identify']) assert.equal(shouldForward(type, 0), true, type);
 });
 
 test('everything else goes out only while a console listens through the cloud', () => {
-  const consoleOnly = EVENT_TYPES.filter((t) => !ALWAYS_FORWARDED.includes(t) && !['journal.entry', 'journal.entries', 'engine.health', 'drum', 'calibrate.tick'].includes(t));
+  const consoleOnly = EVENT_TYPES.filter((t) => !ALWAYS_FORWARDED.includes(t) && !['journal.entry', 'journal.entries', 'engine.health'].includes(t));
   assert.ok(consoleOnly.includes('claim.opened'));
   assert.ok(consoleOnly.includes('command.rejected'));
   for (const type of consoleOnly) {

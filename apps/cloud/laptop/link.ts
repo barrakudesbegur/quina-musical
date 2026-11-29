@@ -1,7 +1,9 @@
 // The show laptop's cloud link: a Node process next to the relay (ADR 0003). It follows the relay like a remote,
 // keeps its own copy of the Game journal on disk, uploads it to the edition's GameRoom, and forwards live events
-// (domain/consoles.ts `shouldForward`: what phones need, and everything but the journal while a console listens
-// through the cloud; `state` at most every LINK.stateEveryMs). Towards the show it sends only `getJournal` and
+// (domain/consoles.ts `shouldForward`: what phones and the cloud's projector pages need, and everything but the journal
+// while a console listens through the cloud; `state` at most every LINK.stateEveryMs), and the supervisor's messages for
+// the projector screens (`relay.screens`, `relay.identify`), which the relay hands it for the online screens. It sends the
+// latest state, client list, drum snapshot and screens again on each cloud connection. Towards the show it sends only `getJournal` and
 // the consoles' commands, which the cloud has already checked, so a cloud problem can't touch playback, and the
 // list of consoles connected through the cloud (`cloud.consoles`, D234's lock: their `cloud:<id>`s, the `from` on
 // their commands), so the engine lets go of a two-level button a cloud console held when it goes.
@@ -20,7 +22,7 @@ import { cloudConsolesMessage, isEvent, newReqId, PROTOCOL_VERSION, type Journal
 import { LINK } from '../src/config.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { reconnectDelayMs } from '@quina/protocol';
-import { CLOSE, isCloudMessage, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkMessage, type LinkPlan } from '../src/link-protocol.ts';
+import { CLOSE, isCloudMessage, readScreensMessage, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkMessage, type LinkPlan } from '../src/link-protocol.ts';
 import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, readStoredPlan, type StoredPlan } from '../../show/relay/plan.ts';
 import { fetchPlanMedia } from './plan-media.ts';
 import { JournalCopy } from './journal-copy.ts';
@@ -75,6 +77,8 @@ export class CloudLink {
   private cloudOpenedAtMs = 0;
   private lastSentAtMs = 0;
   private latestState: ForwardableEvent | null = null;
+  /** The latest of what a projector page or console needs on arrival, sent again on each cloud connection (resendLatest). */
+  private latest: { clients: ForwardableEvent | null; drum: ForwardableEvent | null; screens: ForwardableEvent | null } = { clients: null, drum: null, screens: null };
   private consoles = 0;
   /** The cloud's last list of its consoles' ids, as given to the relay; sent again whenever the relay socket reconnects. */
   private consoleIds: string[] = [];
@@ -172,6 +176,12 @@ export class CloudLink {
     }
     // The relay's plan changed (maybe Admin saved one on the laptop): the cloud may need it.
     if (message && typeof message === 'object' && (message as { type?: unknown }).type === 'relay.plan') return this.offerLocalPlan();
+    // The supervisor's screens and «Identifica», for the cloud's projector pages (the online screens).
+    const screens = readScreensMessage(message);
+    if (screens) {
+      if (screens.type === 'relay.screens') this.latest.screens = screens;
+      return this.forward(screens);
+    }
     if (!isEvent(message)) return;
     switch (message.type) {
       case 'journal.entry':
@@ -183,8 +193,12 @@ export class CloudLink {
         const show = message.clients.some((c) => c.role === 'show');
         if (show && !this.showConnected) this.requestJournal(this.nextWanted());
         this.showConnected = show;
+        this.latest.clients = message;
         break;
       }
+      case 'drum':
+        this.latest.drum = message;
+        break;
     }
     if (shouldForward(message.type, this.consoles)) this.forward(message as ForwardableEvent);
   }
@@ -282,8 +296,7 @@ export class CloudLink {
         this.log(`cloud: edition ${message.edition}, Game ${message.gameId ?? '(none)'} at entry ${message.ackSeq}`);
         this.sendUpload(this.uploader.welcome(message.gameId, message.ackSeq, now));
         this.fetchIfBehind(message.gameId, message.current);
-        if (this.latestState) this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.event', event: this.latestState, sentAtMs: now } as LinkEvent);
-        return;
+        return this.resendLatest(now);
       case 'cloud.ack':
         return this.sendUpload(this.uploader.ack(message.gameId, message.ackSeq, now));
       case 'cloud.need':
@@ -326,6 +339,13 @@ export class CloudLink {
         if (Array.isArray(message.ids)) this.keepConsoleIds(message.ids);
         return;
       }
+    }
+  }
+
+  /** A new cloud connection: the latest state, client list, drum snapshot and screens, so its pages need not wait for the next. */
+  private resendLatest(now: number): void {
+    for (const event of [this.latestState, this.latest.clients, this.latest.drum, this.latest.screens]) {
+      if (event) this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.event', event, sentAtMs: now } as LinkEvent);
     }
   }
 
