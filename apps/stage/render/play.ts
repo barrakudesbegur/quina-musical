@@ -99,6 +99,9 @@ export class PlayScene implements SceneRenderer<PlayView> {
   /** When the scene last came on screen (show clock), and whether it came in with a Spin about to start (`tick`). */
   private enteredAtMs = Number.NEGATIVE_INFINITY;
   private waitForSpin = false;
+  /** When the row's entrance after a Line's Celebration ends (`celebrate-end`: it slides up from under the screen),
+   * on the page's clock (performance.now()): a flight into it lands as it arrives. */
+  private rowArrivesAt = Number.NEGATIVE_INFINITY;
   private motion: MotionPhase = 'idle';
   private breathMs = 0;
   private finaleOn = false;
@@ -267,6 +270,18 @@ export class PlayScene implements SceneRenderer<PlayView> {
   }
 
   /**
+   * How far the row is drawn from its place now: its entrance's offset while one runs (`celebrate-end` slides it up from
+   * under the screen), else none (scene px). Its box on screen against its layout box (`offsetLeft`/`offsetTop`, which
+   * no transform moves; the scene is the row's offset parent): read, never parsed from the `translate` it runs on (a
+   * transition's value can still hold its `calc(100% + …)`).
+   */
+  private rowShift(): { x: number; y: number } {
+    const drawn = this.box(this.recent.getBoundingClientRect());
+    if (this.recent.offsetParent !== this.root) return { x: 0, y: 0 };
+    return { x: drawn.x - this.recent.offsetLeft, y: drawn.y - this.recent.offsetTop };
+  }
+
+  /**
    * From `before` (as `from` was drawn) to what the DOM shows now (`to`; `left`, the tiles whose songs left the row): the
    * tiles slide to their new places, the title flies into the row's first tile (its cover from the drum) or a cancel's
    * tile flies back up into the title, a tile that left slides out to the right. Reduced motion: cross-fades in place.
@@ -274,6 +289,10 @@ export class PlayScene implements SceneRenderer<PlayView> {
   private move(before: Before, from: PlayLayout, to: PlayLayout, left: [number, SongTile][]): void {
     const t = this.timing();
     const reduced = this.env.reducedMotion();
+    // A flight into the row lands where the tiles end, not where the row's entrance has them now, and as the row
+    // arrives: it lasts until the entrance ends when that is later (the two motions end together, `celebrate-end`).
+    const shift = this.rowShift();
+    const landMs = Math.max(t.flyMs, this.rowArrivesAt - performance.now());
     /** `el` fades in to its own opacity, from `startAt` of `ms`. */
     const appear = (el: HTMLElement, ms: number, startAt: number) =>
       el.animate([{ opacity: 0 }, { opacity: 0, offset: startAt }, { opacity: getComputedStyle(el).opacity }], { duration: ms, easing: 'linear' });
@@ -290,8 +309,8 @@ export class PlayScene implements SceneRenderer<PlayView> {
       } else if (before.title?.songId === song.songId) {
         // The title becomes this card: the tile's paper fades in under the flying copies.
         if (reduced) return void appear(el, t.fadeMs, 0);
-        appear(el, t.flyMs, 0.4);
-        this.flyDown(before.title, el, t);
+        appear(el, landMs, 0.4);
+        this.flyDown(before.title, el, t, landMs, shift);
       } else if (i === 0 && !reduced) {
         // A landing whose Spin this page didn't see start: the new tile slides in from the left (`landing`).
         el.animate([{ transform: `translateX(calc(-100% - ${getComputedStyle(this.recent).columnGap}))`, opacity: 0 }, { transform: 'none', opacity: getComputedStyle(el).opacity }], { duration: t.enterMs, easing: t.enter });
@@ -346,13 +365,15 @@ export class PlayScene implements SceneRenderer<PlayView> {
   }
 
   /** The title flies down into the row's new first tile: its words onto the tile's, its cover from the drum onto the tile's. */
-  private flyDown(from: NonNullable<Before['title']>, tile: HTMLElement, t: Timing): void {
-    const options: KeyframeAnimationOptions = { duration: t.flyMs, easing: t.fly };
+  private flyDown(from: NonNullable<Before['title']>, tile: HTMLElement, t: Timing, ms: number, shift: { x: number; y: number }): void {
+    const options: KeyframeAnimationOptions = { duration: ms, easing: t.fly };
+    /** Where `el` ends: its box now, less the row's entrance offset. */
+    const final = (b: Box): Box => ({ ...b, x: b.x - shift.x, y: b.y - shift.y });
     /** A copy of `source` from where its words were onto `target`'s words, shrinking by their font sizes, fading out late. */
     const words = (source: HTMLElement, was: Words, target: HTMLElement | null) => {
       if (!target || target.hidden || was.text.w <= 0) return;
       const ghost = this.ghostOf(source, was.el);
-      const onto = this.textBox(target);
+      const onto = final(this.textBox(target));
       const k = parseFloat(getComputedStyle(target).fontSize) / Math.max(1, was.fontPx);
       ghost.style.transformOrigin = `${centre(was.text).x - was.el.x}px ${centre(was.text).y - was.el.y}px`;
       void ghost
@@ -365,7 +386,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
     const cover = tile.querySelector<HTMLElement>('.song-tile__cover');
     const c = from.cover;
     if (!c || !cover) return;
-    const onto = this.box(cover.getBoundingClientRect());
+    const onto = final(this.box(cover.getBoundingClientRect()));
     const ghost = h('div', 'play__ghost-cover');
     Object.assign(ghost.style, { left: `${c.box.x}px`, top: `${c.box.y}px`, width: `${c.box.w}px`, height: `${c.box.h}px`, backgroundImage: c.image, borderWidth: `${c.border}px`, borderRadius: `${c.radius}px` });
     this.ghosts.append(ghost);
@@ -417,6 +438,11 @@ export class PlayScene implements SceneRenderer<PlayView> {
   }
 
   onAnim(detail: AnimDetail): void {
+    if (detail.name === 'celebrate-end' && detail.scene === 'play' && !this.env.reducedMotion()) {
+      // The row slides up into place from under the screen (stage.css): it is there this long after now.
+      const style = getComputedStyle(this.root);
+      this.rowArrivesAt = performance.now() + parseCssTime(style.getPropertyValue('--stage-delay-row-return'), 240) + parseCssTime(style.getPropertyValue('--stage-dur-row-return'), 600);
+    }
     if (detail.name === 'landing') {
       playAnim(this.now, 'landing');
     } else if (detail.name === 'heat') {
