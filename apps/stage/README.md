@@ -96,7 +96,7 @@ Each event fires at the show-clock time from its timestamp, never when the messa
    - It sits above the drum and the page, and below `.hud` (5), `.flash` (6) and `.start-overlay` (10), so "Start show" stays visible.
    - Clicks and keys pass through to the page.
 
-2. **`apps/show/engine/src/main.ts`:** mount it right after the Bus is created and before `boot()`. That way it sees the first `state` from `created.flush()`, since `bus.emit` delivers locally even before `bus.connect()`.
+2. **`apps/show/engine/src/hosts/browser.ts`:** mount it right after the Bus is created and before `boot()`. That way it sees the first `state` from `created.flush()`, since `bus.emit` delivers locally even before `bus.connect()`.
 
    ```ts
    import { mountStage } from '../../stage/stage.ts';
