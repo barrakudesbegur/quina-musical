@@ -1,5 +1,6 @@
-// Sparkle (D379): the app updates itself from the appcast on the fixed prerelease mac-latest (Info.plist SUFeedURL,
-// checked against SUPublicEDKey), and never while the show runs. Sparkle's own standard windows (in its Catalan) show
+// Sparkle (D379): the app updates itself from the cloud's /mac/appcast.xml (Info.plist SUFeedURL), which redirects to
+// the newest mac-vX.Y.Z release's appcast, checked against SUPublicEDKey, and never while the show runs. Sparkle's own
+// standard windows (in its Catalan) show
 // the update with its notes, the download and «Instal·la i reinicia»: D357's plain macOS look, nothing of ours to
 // draw. GatedUserDriver sits between Sparkle and those windows, and Updates is Sparkle's delegate:
 //   - no check unless the view allows it (`AppView.updates.allowed`: stopped, not preparing): updater(_:mayPerform:)

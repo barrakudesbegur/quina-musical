@@ -8,6 +8,7 @@ import type { CloudMessage, LinkMessage } from '../../src/link-protocol.ts';
 import { CLOSE } from '../../src/link-protocol.ts';
 import type { EditionExport, RoomStats } from '../../src/api.ts';
 import type { GameRoom } from '../../src/game-room.ts';
+import { MAC_RELEASE_TAG } from '../../src/domain/mac-release.ts';
 import worker, { isDigestMismatch, roomOf } from '../../src/worker.ts';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { PLAN, SECRET_PRIZE } from '../support/plan.ts';
@@ -1356,4 +1357,21 @@ describe("show-night health: today's usage against the free plan", () => {
     void p1;
     void p2;
   }, 20_000);
+});
+
+describe("the Mac app's stable links (D379)", () => {
+  it('redirect to the versioned release, briefly cached, with no login: the dev bypass is off away from localhost', async () => {
+    for (const file of ['QuinaMusical.dmg', 'appcast.xml']) {
+      const response = await SELF.fetch(`https://quina.barrakudesbegur.org/mac/${file}`, { redirect: 'manual' });
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(`https://github.com/barrakudesbegur/quina-musical/releases/download/${MAC_RELEASE_TAG}/${file}`);
+      expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+      expect((await SELF.fetch(`https://quina.barrakudesbegur.org/mac/${file}`, { method: 'HEAD', redirect: 'manual' })).status).toBe(302);
+    }
+    // The same request's neighbours are still closed or unknown.
+    expect((await SELF.fetch('https://quina.barrakudesbegur.org/api/stats')).status).toBe(403);
+    expect((await SELF.fetch('https://quina.barrakudesbegur.org/mac/')).status).toBe(404);
+    expect((await SELF.fetch('https://quina.barrakudesbegur.org/mac/QuinaMusical.zip')).status).toBe(404);
+    expect((await SELF.fetch('https://quina.barrakudesbegur.org/mac/appcast.xml', { method: 'POST' })).status).toBe(405);
+  });
 });

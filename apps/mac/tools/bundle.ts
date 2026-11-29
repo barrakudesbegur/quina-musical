@@ -14,9 +14,10 @@ export const ICON_FILE = 'AppIcon.icns';
 /** Sparkle (D379): Package.swift pins this release (`exact:`), and the release workflow's generate_appcast is the one
  * SwiftPM fetched with it (.build/artifacts/sparkle/Sparkle/bin). */
 export const SPARKLE_VERSION = '2.10.1';
-/** The appcast, on the fixed prerelease `mac-latest` beside the dmg (the release workflow uploads it): its enclosure
- * is the versioned release's dmg, so an older app updates to that exact file. */
-export const SPARKLE_FEED_URL = 'https://github.com/barrakudesbegur/quina-musical/releases/download/mac-latest/appcast.xml';
+/** The appcast, through the cloud: /mac/appcast.xml redirects to the one on the newest release `mac-vX.Y.Z` (the release
+ * workflow puts it there; GitHub's releases are immutable, so no fixed release can hold it), beside the dmg Admin's
+ * /mac/QuinaMusical.dmg redirects to. Its enclosure is that versioned release's dmg, so an app updates to that exact file. */
+export const SPARKLE_FEED_URL = 'https://quina.barrakudesbegur.org/mac/appcast.xml';
 /** The person's app checks by itself every 6 h, and only while the show is stopped (Updates.swift's gate). */
 export const SPARKLE_CHECK_INTERVAL_S = 6 * 60 * 60;
 /** The EdDSA public key Sparkle checks every update against (Info.plist SUPublicEDKey): apps/mac/Resources/<this>. Its

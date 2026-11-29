@@ -3,6 +3,7 @@
 import { identityLabel, requireAccess, type AccessEnv, type AccessIdentity } from './access.ts';
 import { laptopKey, type LaptopKeyEnv } from './laptop-key.ts';
 import { CLOUD } from './config.ts';
+import { MAC_REDIRECT_CACHE_CONTROL, macReleaseUrl } from './domain/mac-release.ts';
 import { findRoute, jxlUploadKey, mediaId, planHistoryVersion, SYNC_METHODS, syncTarget, wantsJxl, type SyncTarget } from './domain/routes.ts';
 import { PLAN_BASE_HEADER, parsePlanBase } from './domain/plan-versions.ts';
 import {
@@ -55,6 +56,7 @@ export default {
     }
 
     if (route.name === 'health') return json({ ok: true, edition: env.EDITION });
+    if (route.name === 'macRelease') return new Response(null, { status: 302, headers: { location: macReleaseUrl(url.pathname) as string, 'cache-control': MAC_REDIRECT_CACHE_CONTROL } });
     // Its route is people-only, so there is always someone here.
     if (route.name === 'laptopKey') return who ? laptopKey(url, env, who) : text(403, 'forbidden: not signed in');
     if (route.name === 'media') return media(request, env, ctx, mediaId(url.pathname) as string, wantsJxl(url.pathname));

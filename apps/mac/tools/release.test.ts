@@ -59,9 +59,7 @@ test('in order: build --release, smoke, notarize + staple the app, the dmg signe
     'node apps/mac/tools/sparkle-key.ts --check apps/mac/Resources/sparkle-public-key.txt',
     'cp "$WORK/QuinaMusical.dmg" "$WORK/appcast/QuinaMusical.dmg"',
     'generate_appcast --ed-key-file -',
-    'gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" --verify-tag --prerelease --latest=false',
-    'gh release upload mac-latest "$WORK/QuinaMusical.dmg" --clobber',
-    'gh release upload mac-latest "$WORK/appcast/appcast.xml" --clobber',
+    'gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" "$WORK/appcast/appcast.xml" --verify-tag --prerelease --latest=false',
   ];
   let at = -1;
   for (const line of order) {
@@ -69,22 +67,26 @@ test('in order: build --release, smoke, notarize + staple the app, the dmg signe
     assert.ok(i > at, `${line} (after the one before)`);
     at = i;
   }
-  assert.match(workflow, /gh release create mac-latest --target "\$GITHUB_SHA" --prerelease --latest=false/);
+  // The repository's releases are immutable: both files go up in the one create (gh uploads them before it publishes),
+  // and nothing is ever uploaded to or edited on a published release.
+  assert.equal((workflow.match(/^ +gh release /gm) ?? []).length, 1);
+  assert.doesNotMatch(workflow, /mac-latest|--clobber|gh release (upload|edit)/);
 });
 
-test('the appcast (D379): on mac-latest as the apps’ feed, its enclosure the versioned release’s dmg, the release’s notes', () => {
-  // The feed every app reads is the file this workflow uploads to mac-latest.
-  assert.equal(path.posix.basename(SPARKLE_FEED_URL), 'appcast.xml');
-  assert.match(SPARKLE_FEED_URL, /\/releases\/download\/mac-latest\/appcast\.xml$/);
+test('the appcast (D379): on the versioned release, the apps’ feed through the cloud’s redirect, its enclosure that release’s dmg, the release’s notes', () => {
+  // The feed every app reads is the cloud's /mac/appcast.xml, which redirects to the file this workflow puts on
+  // mac-v<package.json's version> (apps/cloud/src/domain/mac-release.ts; apps/cloud/test/node/mac-release.test.ts).
+  assert.equal(SPARKLE_FEED_URL, 'https://quina.barrakudesbegur.org/mac/appcast.xml');
+  // generate_appcast's download URL prefix is this release's download folder, so the enclosure is its dmg.
   assert.match(workflow, /dmg_url="\$GITHUB_SERVER_URL\/\$GITHUB_REPOSITORY\/releases\/download\/\$GITHUB_REF_NAME\/QuinaMusical\.dmg"/);
   assert.match(workflow, /--download-url-prefix "\$\{dmg_url%QuinaMusical\.dmg\}" --embed-release-notes "\$WORK\/appcast"/);
   assert.match(workflow, /grep -F "url=\\"\$dmg_url\\"" "\$WORK\/appcast\/appcast\.xml"/);
   assert.match(workflow, /grep -F "<sparkle:version>\$VERSION<\/sparkle:version>"/);
-  // R4's release notes for the release and mac-latest; the update window gets only their version line (the user's (b)).
+  // R4's release notes for the release; the update window gets only their version line (the user's (b)).
   assert.match(workflow, /echo "NOTES=Quina Musical \$version per a Mac \(\$\{GITHUB_SHA::8\}\)\. Obre QuinaMusical\.dmg i arrossega l'app a Aplicacions\."/);
   assert.match(workflow, /echo "UPDATE_NOTES=Quina Musical \$version per a Mac \(\$\{GITHUB_SHA::8\}\)\."\n/);
   assert.match(workflow, /printf '%s\\n' "\$UPDATE_NOTES" > "\$WORK\/appcast\/QuinaMusical\.txt"/);
-  assert.equal((workflow.match(/--notes "\$NOTES"/g) ?? []).length, 2);
+  assert.equal((workflow.match(/--notes "\$NOTES"/g) ?? []).length, 1);
   // generate_appcast is the pinned Sparkle's own (SwiftPM's artifact of Package.swift's exact version).
   assert.match(fs.readFileSync(path.join(MAC, 'Package.swift'), 'utf8'), new RegExp(`exact: "${SPARKLE_VERSION.replace(/\./g, '\\.')}"`));
 });

@@ -82,7 +82,7 @@ test('the dev bypass works on localhost only', async () => {
   assert.equal(await check(undefined, PEOPLE, { ACCESS_DEV: 'yes' }, 'http://localhost:8787/api/export'), 403, 'only the exact value');
 });
 
-test('routes: phones and health are public, the laptop needs its service token, admin routes need a person', () => {
+test('routes: phones, health and the Mac app’s links are public, the laptop needs its service token, admin routes need a person', () => {
   assert.equal(findRoute('/feed')?.access, null);
   assert.equal(findRoute('/api/health')?.access, null);
   assert.deepEqual(findRoute('/ws/show')?.access, SERVICES);
@@ -103,5 +103,8 @@ test('routes: phones and health are public, the laptop needs its service token, 
   assert.deepEqual([syncTarget('/api/sync'), syncTarget('/api/sync/blobs'), syncTarget('/api/sync/prune')], [{ resource: 'overview' }, { resource: 'blobs' }, { resource: 'prune' }]);
   const open = Object.entries(ROUTES).filter(([, r]) => r.access === null).map(([path]) => path);
   assert.equal(findRoute('/ws/projector')?.websocket, true);
-  assert.deepEqual(open.sort(), ['/api/health', '/feed', '/ws/projector'], 'nothing else is public (the online projector: U249, no login)');
+  // The Mac app's download and Sparkle feed (D379): redirects to GitHub, for anyone; nothing else under /mac/.
+  for (const path of ['/mac/QuinaMusical.dmg', '/mac/appcast.xml']) assert.deepEqual([findRoute(path)?.name, findRoute(path)?.access], ['macRelease', null], path);
+  for (const path of ['/mac', '/mac/', '/mac/QuinaMusical.dmg/', '/mac/appcast.xml.sig']) assert.equal(findRoute(path), null, path);
+  assert.deepEqual(open.sort(), ['/api/health', '/feed', '/mac/QuinaMusical.dmg', '/mac/appcast.xml', '/ws/projector'], 'nothing else is public (the online projector: U249, no login)');
 });

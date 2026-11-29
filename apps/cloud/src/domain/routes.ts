@@ -2,7 +2,7 @@
 // (the player app, covers) never reach the Worker: wrangler.jsonc's `run_worker_first` lists only these paths.
 import type { AccessRule } from '../access.ts';
 
-export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health';
+export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease';
 
 export interface Route {
   name: RouteName;
@@ -74,6 +74,12 @@ export const ROUTES: Readonly<Record<string, Route>> = Object.freeze({
   '/api/laptop/key': { name: 'laptopKey', websocket: false, access: PEOPLE, methods: GET },
   /** Liveness, without waking the GameRoom. */
   '/api/health': { name: 'health', websocket: false, access: null, methods: GET },
+  /**
+   * The Mac app's stable links (D379, mac-release.ts): Admin's «Descarrega l'app per a Mac» and every app's Sparkle feed
+   * redirect to the newest `mac-v<version>` release. Public: anyone may download the app, and Sparkle never signs in.
+   */
+  '/mac/QuinaMusical.dmg': { name: 'macRelease', websocket: false, access: null, methods: ['GET', 'HEAD'] },
+  '/mac/appcast.xml': { name: 'macRelease', websocket: false, access: null, methods: ['GET', 'HEAD'] },
 });
 
 /** Uploaded media, by content hash: public and immutable (phones, the projector). WebP: uploads from before JXL. */

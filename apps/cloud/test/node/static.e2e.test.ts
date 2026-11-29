@@ -9,7 +9,7 @@ import { startDevServer } from '../../loadtest/dev-server.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
-test("static files: the kill switch for last year's service worker is never cached; _headers stays private; a card link's page and its logos share one origin", async () => {
+test("static files: the kill switch for last year's service worker is never cached; _headers stays private; a card link's page and its logos share one origin; /mac/ is the Worker's", async () => {
   const server = await startDevServer();
   try {
     const sw = await fetch(`${server.http}/sw.js`);
@@ -22,6 +22,10 @@ test("static files: the kill switch for last year's service worker is never cach
     const page = await fetch(`${server.http}/26/123`, { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate' } });
     assert.equal(page.status, 200, 'a card link opens the player (SPA fallback)');
     assert.match(await page.text(), /<html/);
+    // The Mac app's download (D379) is the Worker's redirect, never the player's page, even for a browser's navigation.
+    const dmg = await fetch(`${server.http}/mac/QuinaMusical.dmg`, { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate' }, redirect: 'manual' });
+    assert.equal(dmg.status, 302);
+    assert.match(dmg.headers.get('location') ?? '', /^https:\/\/github\.com\/barrakudesbegur\/quina-musical\/releases\/download\/mac-v\d+\.\d+\.\d+\/QuinaMusical\.dmg$/);
     // A logo the plan names (/media/…) comes from the page's own origin: canvases read its pixels (the stickers, D287).
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 5, 4, 3, 2]);
     const uploaded = await fetch(`${server.http}/api/media`, { method: 'POST', headers: { 'content-type': 'image/png' }, body: png });

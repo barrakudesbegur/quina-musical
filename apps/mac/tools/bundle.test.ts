@@ -67,9 +67,9 @@ test('Info.plist: local networking, the Local Network reason, Catalan, the varia
   assert.match(plist, /<key>QuinaCommit<\/key>\n\t<string>abc12345\+<\/string>/);
 });
 
-test('Info.plist, Sparkle (D379): the feed on mac-latest, the public key, checks every 6 h in the person’s app only, never an automatic install', () => {
+test('Info.plist, Sparkle (D379): the feed through the cloud, the public key, checks every 6 h in the person’s app only, never an automatic install', () => {
   const app = plistJson(infoPlist({ variant: VARIANTS.app, version: '0.1.1', commit: 'abc12345', sparkleKey: KEY }));
-  assert.equal(app.SUFeedURL, 'https://github.com/barrakudesbegur/quina-musical/releases/download/mac-latest/appcast.xml');
+  assert.equal(app.SUFeedURL, 'https://quina.barrakudesbegur.org/mac/appcast.xml');
   assert.equal(app.SUPublicEDKey, KEY);
   assert.equal(app.SUEnableAutomaticChecks, true);
   assert.equal(app.SUScheduledCheckInterval, 21600, 'an integer, in seconds');
@@ -110,7 +110,7 @@ test('Sparkle: Package.swift pins one release, Package.resolved agrees, the feed
   const resolved = JSON.parse(fs.readFileSync(path.join(MAC, 'Package.resolved'), 'utf8')) as { pins: { identity: string; state: { version: string } }[] };
   assert.deepEqual(resolved.pins.map((p) => [p.identity, p.state.version]), [['sparkle', SPARKLE_VERSION]]);
   const admin = fs.readFileSync(path.join(MAC, '../admin/config.ts'), 'utf8').match(/downloadUrl: '([^']+)'/)?.[1] ?? '';
-  assert.equal(path.posix.dirname(SPARKLE_FEED_URL), path.posix.dirname(admin), 'appcast.xml beside QuinaMusical.dmg on mac-latest');
+  assert.equal(path.posix.dirname(SPARKLE_FEED_URL), path.posix.dirname(admin), 'appcast.xml beside QuinaMusical.dmg, both the cloud’s /mac/ redirects');
 });
 
 test('build.ts: Sparkle.framework from SwiftPM’s build into Contents/Frameworks, links kept, without its XPC services', () => {

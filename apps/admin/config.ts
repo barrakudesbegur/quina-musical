@@ -23,10 +23,11 @@ export const MANAGE_CONFIG = Object.freeze({
   cardTypesUrl: '/cards/card-types.json',
   /** The hook audition page (the relay maps /show/* to engine/*). */
   auditionUrl: '/show/audition.html',
-  /** The Mac app's dmg (D379): the release workflow (.github/workflows/mac-release.yml) uploads each version's to the
-   * fixed prerelease `mac-latest`, so this URL never changes; every version is on the releases page. */
+  /** The Mac app's dmg (D379): the release workflow (.github/workflows/mac-release.yml) puts each version's on its
+   * release `mac-vX.Y.Z`, and the cloud's /mac/QuinaMusical.dmg redirects to the newest (apps/cloud/src/domain/
+   * mac-release.ts), so this URL never changes; every version is on the releases page. */
   macApp: Object.freeze({
-    downloadUrl: 'https://github.com/barrakudesbegur/quina-musical/releases/download/mac-latest/QuinaMusical.dmg',
+    downloadUrl: 'https://quina.barrakudesbegur.org/mac/QuinaMusical.dmg',
     releasesUrl: 'https://github.com/barrakudesbegur/quina-musical/releases',
   }),
   /** How many sent commands the feedback log keeps. */

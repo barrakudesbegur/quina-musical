@@ -1,10 +1,13 @@
 # The Mac app's release (D379): a `mac-vX.Y.Z` tag builds the app signed with the Developer ID certificate and the
 # hardened runtime (apps/mac/tools/build.ts --release), smoke-tests it (smoke.ts), notarizes and staples it, wraps it
 # in a dmg (apps/mac/dmg/settings.py) that is signed, notarized and stapled too, checks both with Gatekeeper, and
-# publishes QuinaMusical.dmg on the release `mac-vX.Y.Z` and on the fixed prerelease `mac-latest`, whose download URL
-# never changes (Admin's «Descarrega l'app per a Mac»). Both are prereleases and never "latest", so the editions'
-# releases keep that place. Sparkle's appcast.xml (D379), signed with the EdDSA key, goes on `mac-latest` beside the
-# dmg (the apps' SUFeedURL); its enclosure is the versioned release's dmg, so an older app updates to that exact file.
+# publishes QuinaMusical.dmg and Sparkle's appcast.xml (D379, signed with the EdDSA key) on the prerelease `mac-vX.Y.Z`,
+# never "latest", so the editions' releases keep that place. The repository's releases are immutable (no file can be
+# added to or replaced on a published release), so both files go up in the one `gh release create`, which uploads them
+# before it publishes. The stable links are the cloud's, quina.barrakudesbegur.org/mac/QuinaMusical.dmg (Admin's
+# «Descarrega l'app per a Mac») and /mac/appcast.xml (the apps' SUFeedURL): the Worker redirects them to the release of
+# apps/mac/package.json's version, so the cloud is deployed after this workflow succeeds. The appcast's enclosure is
+# this release's dmg, so an older app updates to that exact file.
 # The signing team lives only in the `mac-release` environment's secrets (only `mac-v*` tags may use them): moving to
 # another Apple team (next year's NGO account) is a change of secrets, not of this file. Apple's secrets reach only the
 # step that puts them in a temporary keychain, which the last step deletes whatever happened; Sparkle's private key
@@ -160,21 +163,14 @@ jobs:
           grep -F 'sparkle:edSignature="' "$WORK/appcast/appcast.xml" > /dev/null
           cat "$WORK/appcast/appcast.xml"
 
-      - name: Publish mac-v${{ env.VERSION }} and mac-latest
+      - name: Publish mac-v${{ env.VERSION }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" --verify-tag --prerelease --latest=false \
+          # One call: gh uploads both files before it publishes, and a published release can't take more (immutable).
+          gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" "$WORK/appcast/appcast.xml" --verify-tag --prerelease --latest=false \
             --title "Quina Musical $VERSION (Mac)" --notes "$NOTES"
-          if ! gh release view mac-latest > /dev/null 2>&1; then
-            gh release create mac-latest --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Quina Musical per a Mac" --notes "$NOTES"
-          fi
-          gh release upload mac-latest "$WORK/QuinaMusical.dmg" --clobber
-          # Last: the apps find the new version only once its dmg is there.
-          gh release upload mac-latest "$WORK/appcast/appcast.xml" --clobber
-          gh release edit mac-latest --notes "$NOTES Totes les versions: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
 
       - name: Delete the temporary keychain
         if: always()
