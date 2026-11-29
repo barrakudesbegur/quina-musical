@@ -72,8 +72,15 @@ export const LINK = Object.freeze({
 
 /** The media sync (laptop/media-sync.ts, `npm run media -- push|pull`). */
 export const MEDIA_SYNC = Object.freeze({
-  /** Blobs moving at once. */
+  /** Blobs going up at once (a push, from the main laptop). */
   concurrency: 4,
+  /**
+   * Blobs coming down at once (a pull, «Prepara aquest portàtil»'s media step). Each blob streams through the Worker
+   * from R2 (WEUR) at only about 1–1.5 MB/s on its own far from the bucket (measured 29 Nov from Larnaca: one stream
+   * 0.8 MB/s, 4 at once about 1 MB/s in all, 12 at once 17 MB/s on a 30 MB/s line), so a pull runs many at once: 8 GB
+   * in minutes, not hours.
+   */
+  downloadConcurrency: 16,
   /**
    * Tries per request (each blob's upload or download, a page of the bucket's list, a manifest's GET and PUT, a prune) when the failure may pass: a
    * network error (an HTTP/2 stream reset killed a 2,796-file push once), HTTP 5xx or 429, or a download cut off.

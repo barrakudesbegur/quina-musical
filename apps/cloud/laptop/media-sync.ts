@@ -426,7 +426,7 @@ export async function pull(o: SyncOptions): Promise<SyncReport> {
     o.onProgress({ doneBytes: bytes + partial, totalBytes: downloadBytes, files: downloaded, totalFiles: downloads.length });
   };
   report(true);
-  await inParallel([...byBlob], o.concurrency ?? MEDIA_SYNC.concurrency, async ([sha256, targets]) => {
+  await inParallel([...byBlob], o.concurrency ?? MEDIA_SYNC.downloadConcurrency, async ([sha256, targets]) => {
     const size = sizeOf.get(sha256) as number;
     let source = here.get(sha256);
     let rest = targets;
