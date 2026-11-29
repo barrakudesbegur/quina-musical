@@ -129,7 +129,7 @@ _From event.md › Claims and checks, Atmosphere and style; the decisions doc �
 - **The Check's sound:**
   - the card's songs play in the card's order, each when a presenter reveals it (D107), from its hook on and into the rest of the song until the next reveal, a step back or the Check's end; near its end it loops its last phrase, as in Aguanta (D239, D314). A Pausa saves it and brings it back;
   - a song that has landed gets ✓; one that hasn't plays from its hook at the same level, turns "broken" or sad after about 2 s and loops like that until the presenters' cue (the Failure fanfare with the fail music), and gets ✗ (D319);
-  - the Desgraciat has no public Check: its finale on stage replaces it (D166), and it has no shared win (D180);
+  - the Desgraciat has no public Check: its finale on stage replaces it (D166), and it has no shared win (D180). A claim checked in that round (D279's fallback) is on the console only, the projector staying on the round (D383), and it keeps its sounds: the reveal snippets, the fanfare if it passes (D384);
   - Parlem in a Check is the Check's own (D368; built d5346c43): it ducks the revealed song and the ✗ loop and never lands. A claim made in Parlem starts the Check in it; «Destapa», «Seguides» and the cue end it; Parlem stops «Seguides»; Pausa's end turns it on, as in a round (D373). «Destapa» held on one console shows locked on the others (D234);
   - after a restart mid-Check, ending the automatic Pausa brings the last landed song back ducked, with no alert (D371).
 - **A failed Check:** the Failure fanfare on the presenters' cue, or at the end of an automatic reveal (D109, D117), then the fail songs until the presenters press "Reprèn".
