@@ -82,6 +82,11 @@ jobs:
       - name: "Mac: typecheck and tests (the supervisor, the build tools)"
         run: npm test -w @quina/mac
 
+      # Its recorded hashes are darwin-arm64's Math.sin/cos/exp bits, so the ubuntu job skips it (the test says why).
+      - name: "Show: the drum solver's recorded results (darwin-arm64)"
+        working-directory: apps/show
+        run: node --test tests/drum-solver-golden.test.ts
+
       - name: "Mac: Swift tests"
         working-directory: apps/mac
         run: swift test

@@ -3,6 +3,11 @@
 // stand-in below hashes, byte for byte (positions and velocities as stored, ticks, every scalar), to the value recorded
 // in support/drum-solver-golden.json. A faster solver must keep them all; a change to the physics is a change to the
 // show and needs Sound engine's agreement before the file is rewritten (QUINA_WRITE_GOLDEN=1 rewrites it).
+// The hashes hold on the platform they were recorded on (the file's `platform`: darwin-arm64, where they were recorded and where
+// CI's mac job runs them) and are skipped, with the reason, on any other: the physics steps through Math.sin, cos and exp, and
+// Node's arm64 build compiles V8's libm (v8::base::ieee754) with fused multiply-adds while its x64 build has none, so
+// a few of those results differ in the last bit between the two, and the chaotic runs carry the difference into
+// their positions (on CI's ubuntu x64, 14 of the 300 changed).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -13,6 +18,10 @@ import { simulate, solveSpin, type SimRun, type Solution } from '../../../packag
 import { spinSolution } from '../../player/logic/drum.ts';
 
 const FILE = path.join(import.meta.dirname, 'support', 'drum-solver-golden.json');
+const PLATFORM = `${process.platform}-${process.arch}`;
+const WRITE = process.env.QUINA_WRITE_GOLDEN === '1';
+const golden = JSON.parse(fs.readFileSync(FILE, 'utf8')) as { platform: string; hashes: string[] };
+const OTHER_PLATFORM = !WRITE && golden.platform !== PLATFORM && `the hashes are ${golden.platform}'s Math.sin/cos/exp bits; this is ${PLATFORM}`;
 
 function hashSolution(s: Solution): string {
   const h = createHash('sha256');
@@ -64,14 +73,14 @@ function cases(): { name: string; hash: () => string }[] {
   return out;
 }
 
-test('the shared drum solver gives exactly its recorded results (Spins, stand-ins, natural runs)', () => {
+test('the shared drum solver gives exactly its recorded results (Spins, stand-ins, natural runs)', { skip: OTHER_PLATFORM }, () => {
   const all = cases();
   const hashes = all.map((c) => c.hash());
-  if (process.env.QUINA_WRITE_GOLDEN === '1') {
-    fs.writeFileSync(FILE, `${JSON.stringify({ about: 'drum-solver-golden.test.ts: the solver results as of 6128a700', hashes }, null, 0)}\n`);
+  if (WRITE) {
+    fs.writeFileSync(FILE, `${JSON.stringify({ about: 'drum-solver-golden.test.ts: the solver results as of 6128a700', platform: PLATFORM, hashes }, null, 0)}\n`);
     return;
   }
-  const { hashes: expected } = JSON.parse(fs.readFileSync(FILE, 'utf8')) as { hashes: string[] };
+  const expected = golden.hashes;
   assert.equal(expected.length, all.length);
   const differ = all.filter((_, i) => hashes[i] !== expected[i]).map((c) => c.name);
   assert.deepEqual(differ, [], `${differ.length} of ${all.length} results changed`);
