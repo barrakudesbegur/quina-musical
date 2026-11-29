@@ -405,13 +405,14 @@ export class Supervisor {
         this.log(`media key ${m.key}: ${this.wii.mediaKey(m.key) ? 'sent' : 'nothing to send'}`);
         return;
       case 'cmd':
-        void this.command(m.cmd).then(
-          (r) => client.send({ type: 'ack', id: m.id, ok: r.ok, message: r.message }),
-          (error: unknown) => {
+        // Every command gets its ack, a refusing one when it fails: never a crash for a command (an app newer than this
+        // supervisor sends some it doesn't know, and those are refused too).
+        void this.command(m.cmd)
+          .catch((error: unknown): Result => {
             this.log(`cmd ${m.cmd.cmd} failed: ${error instanceof Error ? error.stack : String(error)}`);
-            client.send({ type: 'ack', id: m.id, ok: false, message: T.ack.notNow });
-          },
-        );
+            return refuse(T.ack.notNow);
+          })
+          .then((r) => client.send({ type: 'ack', id: m.id, ok: r.ok, message: r.message }));
     }
   }
 
@@ -545,7 +546,15 @@ export class Supervisor {
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
         this.openWindows(['screens']);
         return done;
+      default:
+        return this.unknown(c);
     }
+  }
+
+  /** A command, setting or op this supervisor doesn't know (the socket's types say which it does): refused, logged. */
+  private unknown(c: never): Result {
+    this.log(`cmd ${JSON.stringify(c).slice(0, 200)}: not one this supervisor knows`);
+    return refuse(T.ack.notYet);
   }
 
   private setSetting(c: Extract<AppCommand, { cmd: 'setSetting' }>, stopped: boolean): Result {
@@ -569,6 +578,8 @@ export class Supervisor {
         if (typeof c.value !== 'boolean') return refuse(T.ack.badValue);
         this.saveSettings({ ...this.world.settings, [c.key]: c.value });
         return done;
+      default:
+        return this.unknown(c);
     }
   }
 
@@ -611,6 +622,8 @@ export class Supervisor {
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
         this.openWindows(['screens'], c.screen);
         return done;
+      default:
+        return this.unknown(c);
     }
     if (!next) return refuse(T.ack.badValue);
     // A delay changed during a Spin applies at the next one (D349): the row says so until this one ends.
@@ -709,6 +722,8 @@ export class Supervisor {
         this.pushScreens();
         this.changed();
         return done;
+      default:
+        return this.unknown(c);
     }
   }
 

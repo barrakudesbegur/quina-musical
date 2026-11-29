@@ -664,6 +664,9 @@ export function readAppInbound(line: string): AppInbound | null {
   const m = value as { type?: unknown; id?: unknown; cmd?: unknown };
   if (typeof m.type !== 'string' || !(INBOUND_TYPES as readonly string[]).includes(m.type)) return null;
   if (m.type === 'cmd' && (typeof m.id !== 'string' || !m.cmd || typeof m.cmd !== 'object' || typeof (m.cmd as { cmd?: unknown }).cmd !== 'string')) return null;
+  // The two lists the supervisor keeps as they come: a list of objects, or not a message.
+  const list = m.type === 'displays' ? (value as { displays?: unknown }).displays : m.type === 'audioDevices' ? (value as { devices?: unknown }).devices : [];
+  if (!Array.isArray(list) || !list.every((x) => x && typeof x === 'object')) return null;
   return value as AppInbound;
 }
 
