@@ -15,11 +15,6 @@ No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 
 
 **The user picked (b) on 28 Nov:** "i will do it now, keep a question open on what is the conclusion". Open until the user says which, if any, to swap.
 
-### U248 · How the Mac app reaches a spare laptop
-A .app downloaded onto another Mac is quarantined. With a paid Apple Developer account it can be notarized and opens with no warning; unsigned, macOS asks once in System Settings → Privacy & Security → «Open Anyway». (laptop-app.md says the user may have an account; never confirmed.)
-- (a) Unsigned, with the one-time «Open Anyway» written in the setup steps (the orchestrator's recommendation unless the account exists: no cost, one click per laptop).
-- (b) Notarized with the Apple Developer account.
-
 ### U249 · The online projector's address and login (D300)
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
@@ -283,7 +278,7 @@ Asked in chat on 2026-11-25 after checking event.md against the 2025 hamper shee
 
 ## Tasks only the user can do
 
-- **U250 · The devices' facts for the night (from the setup session's device map, temp/mac-app/device-map.md):** which phones A and B are (iPhone or Android decides whether the tablet reaches the laptop over the hotspot with USB tethering), the tablet's model, who holds it and how it charges for 5 hours, the cable from the tech's table to the stage, projector A's owner and model, the hotspot on 5 GHz. The backup remote: nothing to build until it's bought; the app's media keys (D356) also catch Bluetooth media remotes.
+- **U250 · The devices' facts for the night** (the night laptop is this MacBook Pro 16", M1 Pro, 16 GB, read from the Mac itself; still open, from the setup session's device map, temp/mac-app/device-map.md):** which phones A and B are (iPhone or Android decides whether the tablet reaches the laptop over the hotspot with USB tethering), the tablet's model, who holds it and how it charges for 5 hours, the cable from the tech's table to the stage, projector A's owner and model, the hotspot on 5 GHz. The backup remote: nothing to build until it's bought; the app's media keys (D356) also catch Bluetooth media remotes.
 
 ### U220 · Try the Wii remote on this laptop · before the tech rehearsal
 The runbook's old step (pair in System Settings) can't work, and 2025's WiimotePair fails on macOS 26 and 27 (docs/research/reports/wii-remote-mac.md). With the real remote:
@@ -327,6 +322,7 @@ Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/h
 
 ## Answered
 
+- **U248 · How the Mac app reaches a spare laptop** → D379: notarized with the Apple Developer account, shipped as a .dmg from GitHub Actions, Sparkle updates (29 Nov).
 - **U245 · Songs landing while the claim pad is open** (2026-11-29) → D363: no forced Parlem; «Algú més?» goes; Parlem through the Check; «Seguides» on the reveal (drawn first).
 - **U246 · Ending the night after the last round** (2026-11-29) → D364: (b), the big button.
 - **U247 · The console after «Acabar la nit»** (2026-11-29) → D365: (b), nothing round-specific.
