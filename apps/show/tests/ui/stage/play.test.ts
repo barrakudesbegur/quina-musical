@@ -50,7 +50,7 @@ test('the row shows the three songs before the current one, fading along it', ()
   const layout = playLayout(songs, null, 1000, STAGE.recentSongs);
   assert.equal(layout.title?.songId, 5, 'the current one (5) is the title, not a tile');
   assert.deepEqual(layout.row.map((s) => s.songId), [4, 3, 2]);
-  assert.match(PLAY, /playLayout\(this\.songs, this\.body\?\.motion/, 'the scene draws that layout (and the Spin\'s: songs.test.ts)');
+  assert.match(PLAY, /playLayout\(this\.songs, motion, nowMs, STAGE\.recentSongs, this\.waitForSpin\)/, 'the scene draws that layout (and the Spin\'s: songs.test.ts)');
   const row = rule('.play__recent');
   assert.ok(row.includes('bottom: 36px') && row.includes('inset-inline: 40px') && row.includes('gap: 28px'));
   assert.ok(rule('.play__recent .song-tile:nth-child(2)').includes('opacity: 0.92'));

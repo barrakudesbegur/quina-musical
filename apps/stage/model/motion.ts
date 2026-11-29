@@ -83,6 +83,12 @@ export function turningAt(motion: MotionView | null, nowMs: number, newestAtMs: 
   return newestAtMs === null || since === null || newestAtMs < since;
 }
 
+/** Whether a Spin (or a Suspense) is announced but hasn't started by `nowMs` (pressed during a song, it starts on the
+ * music's phrase; after a Line's Celebration, a moment after the Celebration ends). */
+export function spinPending(motion: MotionView | null, nowMs: number): boolean {
+  return motion !== null && motion.startAtMs !== null && nowMs < motion.startAtMs;
+}
+
 /** How far before a Spin's landing time a landing still counts as its own, when its start isn't known (`turningAt`). */
 const OWN_LANDING_SLACK_MS = 1000;
 

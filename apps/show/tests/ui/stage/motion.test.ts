@@ -1,7 +1,7 @@
 // The drum's motion as the stage knows it: timestamps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { breathPeriodMs, motionAt, motionView, pruneSpinNote, turningAt, type SpinNote } from '../../../../stage/model/motion.ts';
+import { breathPeriodMs, motionAt, motionView, pruneSpinNote, spinPending, turningAt, type SpinNote } from '../../../../stage/model/motion.ts';
 
 const spinNote: SpinNote = { id: 'tr-1', spinStartAtMs: 1000, landAtMs: 8000, autoReleaseAtMs: null };
 const transition = { id: 'tr-1', recipe: 'R7' as const, phase: 'late' as const, to: 74, landAtMs: 8000 };
@@ -70,4 +70,12 @@ test("the title's drum turns from the Spin's start until its own landing shows o
   assert.equal(turningAt(joined, 8100, 7999.99), false, 'a landing stamped a hair before its landing time is still its own');
   const suspense = motionView({ transition: null, suspense: { id: 'tr-1', sinceMs: 2000, autoReleaseAtMs: 60_000 } }, null);
   assert.equal(turningAt(suspense, 2500, 500), true, 'a Suspense turns too');
+});
+
+test('a Spin is pending from its announcement until its start', () => {
+  const m = motionView({ transition, suspense: null }, spinNote);
+  assert.equal(spinPending(m, 900), true);
+  assert.equal(spinPending(m, 1000), false);
+  assert.equal(spinPending(motionView({ transition, suspense: null }, null), 500), false, 'a late join: no start known, already turning');
+  assert.equal(spinPending(null, 500), false);
 });

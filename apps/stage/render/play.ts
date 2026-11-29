@@ -12,7 +12,7 @@
 import { STAGE } from '../config.ts';
 import type { GarlandLook } from '../model/garland.ts';
 import type { AnimDetail } from '../model/moments.ts';
-import { breathPeriodMs, motionAt, type MotionPhase } from '../model/motion.ts';
+import { breathPeriodMs, motionAt, spinPending, type MotionPhase } from '../model/motion.ts';
 import { layoutKey, playLayout, visibleSongs, type PlayLayout, type StageSong } from '../model/songs.ts';
 import { parseCssTime } from '../model/timing.ts';
 import { STAGE_TEXT } from '../strings.ts';
@@ -96,6 +96,9 @@ export class PlayScene implements SceneRenderer<PlayView> {
   private shown: PlayLayout | null = null;
   private shownKey: string | null = null;
   private lastTickMs = Number.NEGATIVE_INFINITY;
+  /** When the scene last came on screen (show clock), and whether it came in with a Spin about to start (`tick`). */
+  private enteredAtMs = Number.NEGATIVE_INFINITY;
+  private waitForSpin = false;
   private motion: MotionPhase = 'idle';
   private breathMs = 0;
   private finaleOn = false;
@@ -134,17 +137,24 @@ export class PlayScene implements SceneRenderer<PlayView> {
   }
 
   tick(nowMs: number): void {
-    // The landed songs, newest first: the title and the row, or, while the drum turns, the row alone (F3).
-    const layout = playLayout(this.songs, this.body?.motion ?? null, nowMs, STAGE.recentSongs);
-    const key = layoutKey(layout);
+    const motion = this.body?.motion ?? null;
     // A change seen as it happens moves; one met as the scene comes back (or at the first frame) just shows.
     const live = nowMs - this.lastTickMs < STALE_TICK_MS;
     this.lastTickMs = nowMs;
+    if (!live) this.enteredAtMs = nowMs;
+    // The screen comes in with a Spin about to start (Següent ends a Line's Celebration and starts one about 100 ms
+    // later): no title from its first frame, the current song already the row's newest card; the title never comes in
+    // only to leave. Until that motion is over.
+    if (!motion) this.waitForSpin = false;
+    else if (spinPending(motion, nowMs) && nowMs - this.enteredAtMs < STAGE.celebrateEndMs) this.waitForSpin = true;
+    // The landed songs, newest first: the title and the row, or, while the drum turns, the row alone (F3).
+    const layout = playLayout(this.songs, motion, nowMs, STAGE.recentSongs, this.waitForSpin);
+    const key = layoutKey(layout);
     if (key !== this.shownKey) {
       this.shownKey = key;
       this.show(layout, live, visibleSongs(this.songs, nowMs, 1)[0] ?? null);
     }
-    this.setMotion(motionAt(this.body?.motion ?? null, nowMs), nowMs);
+    this.setMotion(motionAt(motion, nowMs), nowMs);
     this.finale.tick(nowMs);
   }
 

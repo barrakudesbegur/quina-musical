@@ -108,3 +108,20 @@ test('the title becomes the newest played card as the Spin starts, and the lande
   assert.notEqual(layoutKey(playLayout(played, null, 6000, 3)), layoutKey(playLayout(played, spin, 6100, 3)));
   assert.equal(layoutKey(playLayout(played, spin, 6100, 3)), layoutKey(playLayout(landed, null, 6990, 3)));
 });
+
+// The verify of 29 Nov (273ca5d4): Següent ends a Line's Celebration and starts a Spin about 100 ms later; the play
+// screen came in with the previous title, which faded in over the Celebration's plate and then flew into the row.
+test('a play screen that comes in with a Spin about to start shows no title: the current song is already the newest card', () => {
+  const song = (songId: number, atMs: number) => ({ songId, title: `T${songId}`, artist: `A${songId}`, atMs });
+  const played = [song(5, 5000), song(4, 4000), song(3, 3000), song(2, 2000)];
+  const spin: MotionView = { kind: 'spin', startAtMs: 20_115, landAtMs: 27_000, sinceMs: null, autoReleaseAtMs: null };
+  const ids = (layout: PlayLayout) => ({ title: layout.title?.songId ?? null, row: layout.row.map((s) => s.songId) });
+  // Without waiting (a Spin pressed during a song starts on the music's phrase): the title stays until the Spin starts.
+  assert.deepEqual(ids(playLayout(played, spin, 20_000, 3)), { title: 5, row: [4, 3, 2] });
+  // Waiting for it: no title before it starts, and the same once it turns, so nothing moves at its start.
+  assert.deepEqual(ids(playLayout(played, spin, 20_000, 3, true)), { title: null, row: [5, 4, 3] });
+  assert.equal(layoutKey(playLayout(played, spin, 20_000, 3, true)), layoutKey(playLayout(played, spin, 20_200, 3, true)));
+  // Its landing shows the landed title as usual; without a motion, waiting changes nothing.
+  assert.deepEqual(ids(playLayout([song(9, 27_000), ...played], spin, 27_000, 3, true)), { title: 9, row: [5, 4, 3] });
+  assert.deepEqual(ids(playLayout(played, null, 20_000, 3, true)), { title: 5, row: [4, 3, 2] });
+});

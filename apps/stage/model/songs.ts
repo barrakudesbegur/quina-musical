@@ -3,7 +3,7 @@
 // `transition.to` or the drum's target. A revealed song shows from its landing time (`atMs`, the show's
 // clock), so a message that arrives a little early never names it before the drum stops. Pure.
 import type { LandingUndone, ShowState, TransitionLanded } from '@quina/protocol';
-import { turningAt, type MotionView } from './motion.ts';
+import { spinPending, turningAt, type MotionView } from './motion.ts';
 
 /** A landed song, as the stage may draw it. */
 export interface StageSong {
@@ -92,12 +92,15 @@ export interface PlayLayout {
  * the drum turns (`turningAt`: from a Spin's or a Suspense's start until its landing shows) the title has become the
  * newest played card (ANIMATIONS.md `spin`): no title, and the row the `count` newest. So too while a landing is known
  * but its time hasn't come (the snapshot that names it can arrive a moment before the drum stops): the landed song is
- * the title from its landing time, never the previous one back for a moment, and the row stays as it was.
+ * the title from its landing time, never the previous one back for a moment, and the row stays as it was. With
+ * `waitForSpin` (the screen came in with a Spin about to start: Següent ends a Line's Celebration and starts one), a
+ * Spin not started yet counts as turning too, so the title never comes in only to leave a moment later.
  */
-export function playLayout(songs: readonly StageSong[], motion: MotionView | null, nowMs: number, count: number): PlayLayout {
+export function playLayout(songs: readonly StageSong[], motion: MotionView | null, nowMs: number, count: number, waitForSpin = false): PlayLayout {
   const visible = visibleSongs(songs, nowMs, count + 1);
   const landing = songs.some((s) => s.atMs > nowMs);
-  if (landing || turningAt(motion, nowMs, visible[0]?.atMs ?? null)) return { title: null, row: visible.slice(0, count) };
+  const turning = turningAt(motion, nowMs, visible[0]?.atMs ?? null) || (waitForSpin && spinPending(motion, nowMs));
+  if (landing || turning) return { title: null, row: visible.slice(0, count) };
   return { title: visible[0] ?? null, row: visible.slice(1, 1 + count) };
 }
 
