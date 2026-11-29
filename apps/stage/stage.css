@@ -133,6 +133,18 @@
   --stage-dur-discard: 400ms; /* a Check discarded from its review fades out with the plate */
   --stage-delay-stand-up: 300ms; /* the Desgraciat intro's nino, after the name */
   --stage-dur-flash: 120ms;
+  /* celebrate-end (F9): the next screen's pieces come in from the edges; STAGE.celebrateEndMs covers the longest */
+  --stage-dur-drum-return: 700ms;
+  --stage-delay-drum-return: 120ms;
+  --stage-dur-row-return: 600ms;
+  --stage-delay-row-return: 240ms;
+  --stage-dur-edge-in: 600ms; /* the Break's timeline, the end's title */
+  --stage-dur-edge-rise: 700ms; /* the Break's wall, the end's credits */
+  --stage-delay-edge-rise: 100ms;
+  --stage-delay-credits-rise: 150ms;
+  --stage-dur-grow-in: 500ms; /* the Break's countdown and price, from 0.9 */
+  --stage-delay-grow-in: 200ms;
+  --stage-dur-grow-fade: 200ms;
   --stage-dur-slam: 600ms;
   --stage-dur-rays: 20s;
   --stage-dur-rotate: 400ms;
@@ -260,15 +272,13 @@
   height: var(--band-h);
 }
 
+/* Cut at the band's edges, as the show page's backdrop cuts the drum there. */
 .stage__drum-slot {
-  display: grid;
-  place-items: center;
+  overflow: hidden;
 }
 
-/* The projector page (D348): the page draws the drum in the band, on the same sky, cut at the band's edges as the
-   show page's backdrop cuts it there. */
-.stage-root[data-mode='projector'] .stage__drum-slot {
-  overflow: hidden;
+/* The projector page (D348) and a fixture: the page draws the drum in the band, on the same sky. */
+.stage-root:is([data-mode='projector'], [data-mode='standalone']) .stage__drum-slot {
   background-color: var(--color-bg);
   background-image: var(--sky-stars-large);
   background-size: var(--sky-stars-large-size);
@@ -276,8 +286,17 @@
   background-attachment: fixed;
 }
 
+/* The rail: what holds the drum (the page's, `StageHandle.drumSlot`) or its stand-in, the whole band. After a Line's
+   Celebration it slides back down into the band (`celebrate-end`, below). */
+.stage__drum-rail {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
 /* Standalone: a labelled stand-in for the drum. No frame: the real drum is edge to edge. */
-.stage-root[data-mode='standalone'] .stage__drum-slot {
+.stage-root[data-mode='standalone'] .stage__drum-rail {
   background: radial-gradient(ellipse 60% 70% at center, var(--color-surface), var(--color-bg));
 }
 
@@ -318,6 +337,24 @@
    the plain night sky (F9: no drum behind it). Reduced motion has no flash: the band fades as usual. */
 @media (prefers-reduced-motion: no-preference) {
   .stage-root[data-scene='celebration'] .stage__drum-cover {
+    transition: none;
+  }
+}
+
+/* `celebrate-end` after a Line (F9): the band's cover goes at once and the drum slides down into the band from just
+   above it, cut at its top edge, so it comes down from behind the garland. The show page's own drum (overlay) can't
+   slide: its band's cover fades as usual. Reduced motion: the cover fades, the drum appears where it stands. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage-root:is([data-mode='projector'], [data-mode='standalone'])[data-enter='celebrate-end'] .stage__drum-cover {
+    transition: none;
+  }
+
+  .stage__drum-rail[data-anim='celebrate-end'] {
+    transition: translate var(--stage-dur-drum-return) var(--ease-out) var(--stage-delay-drum-return);
+  }
+
+  .stage__drum-rail[data-anim='celebrate-end'].is-entering {
+    translate: 0 -100%;
     transition: none;
   }
 }
@@ -440,6 +477,13 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* `celebrate-end` (F9): the screen after a Celebration fades in where it stands (no rise) as the Celebration fades out,
+   and its pieces come in from the edges they live by (each scene's own rules below). The fade runs either way. */
+.scene[data-anim='celebrate-end'].is-entering {
+  opacity: 0;
+  transition: none;
 }
 
 /* `idle`: titles before, between and after the rounds float gently. */
@@ -1479,6 +1523,19 @@
 
 .play__recent[data-anim='landing'].is-entering .song-tile:first-child {
   opacity: 0;
+}
+
+/* `celebrate-end` after a Line (F9): the last-3 row slides up into its place from under the screen's bottom edge, as the
+   drum slides down into its band. Reduced motion: it fades in with the scene. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene--play[data-anim='celebrate-end'] .play__recent {
+    transition: translate var(--stage-dur-row-return) var(--ease-out) var(--stage-delay-row-return);
+  }
+
+  .scene--play[data-anim='celebrate-end'].is-entering .play__recent {
+    translate: 0 calc(100% + 36px);
+    transition: none;
+  }
 }
 
 /* ---------------------------------------------------------------------- the Desgraciat's finale on stage */
@@ -3059,6 +3116,41 @@
   inset-inline: 0;
 }
 
+/* `celebrate-end` after a Quina (F9): the Break comes in from its edges: the timeline drops in from above the screen's
+   top edge, the countdown and the price grow in from 0.9, the sticker wall rises from under the bottom edge. Reduced
+   motion: they fade in with the scene. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene--interval[data-anim='celebrate-end'] .interval__timeline {
+    transition: translate var(--stage-dur-edge-in) var(--ease-out);
+  }
+
+  .scene--interval[data-anim='celebrate-end'].is-entering .interval__timeline {
+    translate: -50% calc(-1 * (var(--timeline-top) + var(--timeline-h)));
+    transition: none;
+  }
+
+  .scene--interval[data-anim='celebrate-end'] .interval__main {
+    transition:
+      scale var(--stage-dur-grow-in) var(--ease-bounce) var(--stage-delay-grow-in),
+      opacity var(--stage-dur-grow-fade) var(--ease-out) var(--stage-delay-grow-in);
+  }
+
+  .scene--interval[data-anim='celebrate-end'].is-entering .interval__main {
+    scale: 0.9;
+    opacity: 0;
+    transition: none;
+  }
+
+  .scene--interval[data-anim='celebrate-end'] .interval__wall {
+    transition: translate var(--stage-dur-edge-rise) var(--ease-out) var(--stage-delay-edge-rise);
+  }
+
+  .scene--interval[data-anim='celebrate-end'].is-entering .interval__wall {
+    translate: 0 100%;
+    transition: none;
+  }
+}
+
 /* ------------------------------------------------------------------------------------------- after */
 .scene--after {
   display: grid;
@@ -3101,6 +3193,28 @@
 @media (prefers-reduced-motion: no-preference) {
   .credits[data-anim='credits'] .credits__roll {
     animation: stage-credits var(--credits-ms) linear infinite;
+  }
+}
+
+/* `celebrate-end` after the night's last Quina (F9, D364): «Gràcies…» drops in from above the screen's top edge and the
+   credits rise from under its bottom edge. Reduced motion: they fade in with the scene. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene--after[data-anim='celebrate-end'] .after__title {
+    transition: translate var(--stage-dur-edge-in) var(--ease-out);
+  }
+
+  .scene--after[data-anim='celebrate-end'].is-entering .after__title {
+    translate: 0 calc(-100% - var(--stage-pad));
+    transition: none;
+  }
+
+  .scene--after[data-anim='celebrate-end'] .credits {
+    transition: translate var(--stage-dur-edge-rise) var(--ease-out) var(--stage-delay-credits-rise);
+  }
+
+  .scene--after[data-anim='celebrate-end'].is-entering .credits {
+    translate: 0 100%;
+    transition: none;
   }
 }
 

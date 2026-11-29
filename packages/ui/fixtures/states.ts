@@ -833,6 +833,28 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       }),
     };
   },
+  /**
+   * A Line's Celebration that ends 4 s in: the round comes back (the projector's `celebrate-end`, F9: the drum slides
+   * down into its band, the last-3 row up into its place).
+   */
+  celebrationEnd: (now) => {
+    const celebrating = FIXTURES.celebration(now).state as FullState;
+    const back = withFlow(celebrating, { scene: 'play', celebration: null, status: 'playing' });
+    return { state: celebrating, events: [{ afterMs: 4000, event: later(back, 2, now + 4000) }] };
+  },
+  /** A Quina's Celebration that ends 4 s in: the Break comes in from its edges (`celebrate-end`, F9). */
+  celebrationBingoEnd: (now) => {
+    const celebrating = FIXTURES.celebrationBingo(now).state as FullState;
+    const breakState = FIXTURES.interval(now + 4000).state as FullState;
+    const toBreak = withFlow(celebrating, { scene: 'interval', celebration: null, current: null, next: null, interval: { ...breakState.interval!, sinceMs: now + 4000 }, intervalMusic: breakState.intervalMusic });
+    return { state: celebrating, events: [{ afterMs: 4000, event: later(toBreak, 2, now + 4000) }] };
+  },
+  /** The night's last Quina's Celebration, ended 4 s in with «Acabar la nit» (D364): the end comes in (`celebrate-end`). */
+  celebrationLastEnd: (now) => {
+    const celebrating = withFlow(FIXTURES.celebrationBingo(now).state as FullState, { lastRound: true });
+    const end = withFlow(celebrating, { scene: 'after', status: 'idle', celebration: null, current: null, next: null });
+    return { state: celebrating, events: [{ afterMs: 4000, event: later(end, 2, now + 4000) }] };
+  },
   interval: (now) => {
     const s = baseState(now);
     return {

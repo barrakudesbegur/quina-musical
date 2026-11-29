@@ -84,6 +84,12 @@ export const STAGE = Object.freeze({
    */
   celebrationCollage: Object.freeze({ top: 124, inset: 24, margin: 16, pageMs: 6000 }),
   /**
+   * `celebrate-end` (F9): how long the next screen's entrance from the edges runs, all its pieces in place (the drum
+   * 120 + 700 ms, the last-3 row 240 + 600 ms; the Break's wall 100 + 700 ms), with a frame or two to spare. Its times
+   * are stage.css's.
+   */
+  celebrateEndMs: 1000,
+  /**
    * The sponsors' stickers before the night (D309; packages/ui sticker-wall-dom.ts): one row, the tallest sticker
    * `height` px (the logo strip's tile was 150), `gap` px apart, panning at `sponsorStrip.pxPerSec` (its pages under
    * reduced motion every `sponsorStrip.pageMs`). Every sticker at one zoom (D336).

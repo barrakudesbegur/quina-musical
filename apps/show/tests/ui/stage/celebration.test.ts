@@ -104,3 +104,46 @@ test("the failed Check's nino is the squashed one with the dizzy drawing over it
   assert.match(sticker, /rotate: 0deg;/);
   assert.match(rule('.check-result:is([data-result=\'incomplete\'], [data-result=\'notValid\'])'), /rotate: -6deg;/);
 });
+
+/** The `@media (prefers-reduced-motion: no-preference)` blocks of stage.css, as one text. */
+function withMotion(): string {
+  const out: string[] = [];
+  const open = '@media (prefers-reduced-motion: no-preference) {';
+  for (let at = CSS.indexOf(open); at >= 0; at = CSS.indexOf(open, at + 1)) {
+    let depth = 0;
+    let end = at + open.length - 1;
+    for (; end < CSS.length; end++) {
+      if (CSS[end] === '{') depth++;
+      else if (CSS[end] === '}' && --depth === 0) break;
+    }
+    out.push(CSS.slice(at, end + 1));
+  }
+  return out.join('\n');
+}
+
+test("after a Celebration the next screen comes in from its edges (celebrate-end, F9), only with motion; it fades either way", () => {
+  const motion = withMotion();
+  // after a Line: the drum's rail slides down from above the band, the last-3 row up from under the screen
+  assert.match(motion, /\.stage__drum-rail\[data-anim='celebrate-end'\]\.is-entering \{\n    translate: 0 -100%;/);
+  assert.match(motion, /\.scene--play\[data-anim='celebrate-end'\]\.is-entering \.play__recent \{\n    translate: 0 calc\(100% \+ 36px\);/);
+  // the Break: the timeline from above, the countdown and price from 0.9, the wall from below
+  assert.match(motion, /\.scene--interval\[data-anim='celebrate-end'\]\.is-entering \.interval__timeline \{\n    translate: -50% calc\(-1 \* \(var\(--timeline-top\) \+ var\(--timeline-h\)\)\);/);
+  assert.match(motion, /\.scene--interval\[data-anim='celebrate-end'\]\.is-entering \.interval__main \{\n    scale: 0\.9;/);
+  assert.match(motion, /\.scene--interval\[data-anim='celebrate-end'\]\.is-entering \.interval__wall \{\n    translate: 0 100%;/);
+  // the night's end: the title from above, the credits from below
+  assert.match(motion, /\.scene--after\[data-anim='celebrate-end'\]\.is-entering \.after__title \{\n    translate: 0 calc\(-100% - var\(--stage-pad\)\);/);
+  assert.match(motion, /\.scene--after\[data-anim='celebrate-end'\]\.is-entering \.credits \{\n    translate: 0 100%;/);
+  // the scene itself only fades in, with or without motion (no rise)
+  assert.match(rule(".scene[data-anim='celebrate-end'].is-entering"), /opacity: 0;/);
+  assert.doesNotMatch(rule(".scene[data-anim='celebrate-end'].is-entering"), /transform/);
+  // every piece is in place within STAGE.celebrateEndMs (the drum's 120 + 700 ms is the longest)
+  const ms = (name: string) => Number(CSS.match(new RegExp(`${name}: (\\d+)ms;`))?.[1]);
+  const longest = Math.max(
+    ms('--stage-delay-drum-return') + ms('--stage-dur-drum-return'),
+    ms('--stage-delay-row-return') + ms('--stage-dur-row-return'),
+    ms('--stage-delay-edge-rise') + ms('--stage-dur-edge-rise'),
+    ms('--stage-delay-credits-rise') + ms('--stage-dur-edge-rise'),
+    ms('--stage-delay-grow-in') + ms('--stage-dur-grow-in'),
+  );
+  assert.ok(longest > 0 && longest <= STAGE.celebrateEndMs, `${longest} ms`);
+});

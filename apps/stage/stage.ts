@@ -63,7 +63,8 @@ export interface StageOptions {
 
 export interface StageHandle {
   readonly root: HTMLElement;
-  /** The drum's band, the whole width of the screen. In the show page, place the drum over its rect. */
+  /** Where the projector page draws the drum: the band's rail, the whole width of the screen, which slides the drum back
+   * down after a Line's Celebration (`celebrate-end`). In the show page, place the drum over its rect. */
   readonly drumSlot: HTMLElement;
   /** The scene on screen. */
   readonly scene: ShowScene;
@@ -110,6 +111,10 @@ class Stage {
   private readonly random: () => number;
   private readonly box: HTMLElement;
   private readonly slot: HTMLElement;
+  /** Inside the band: what holds the drum (the page's) or its placeholder, and slides (`celebrate-end`). */
+  private readonly rail: HTMLElement;
+  /** While a `celebrate-end` entrance runs (`data-enter` on the root). */
+  private enterTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly pause: HTMLElement;
   private readonly link: HTMLElement;
   private readonly scenes: Renderers;
@@ -162,7 +167,8 @@ class Stage {
     };
 
     // Layers: backdrop (everything but the drum's band) · the band · its cover · the scaled box · the link dot.
-    this.slot = h('div', { class: 'stage__drum-slot', attrs: { 'aria-hidden': 'true' } }, h('p', 'stage__drum-label', STAGE_TEXT.drumPlaceholder));
+    this.rail = h('div', 'stage__drum-rail', h('p', 'stage__drum-label', STAGE_TEXT.drumPlaceholder));
+    this.slot = h('div', { class: 'stage__drum-slot', attrs: { 'aria-hidden': 'true' } }, this.rail);
     // The Pausa (ANIMATIONS.md › pause): the meditating nino breathes over «Tornem de seguida» (still with reduced motion).
     const pauseMoment = STAGE.stickers.pause;
     const pauseNino = pauseMoment ? ninoElement({ pose: ninoFor(pauseMoment, 0), motion: 'breathe' }, 'sticker stage__pause-nino') : null;
@@ -209,7 +215,7 @@ class Stage {
     const self = this;
     this.handle = {
       root,
-      drumSlot: this.slot,
+      drumSlot: this.rail,
       get scene() {
         return self.view.body.scene;
       },
@@ -399,7 +405,14 @@ class Stage {
   private fire(detail: AnimDetail): void {
     switch (detail.name) {
       case 'scene-enter':
+        this.entering(null);
         playAnim(this.scenes[detail.scene].root, 'scene-enter');
+        break;
+      case 'celebrate-end':
+        // The next screen comes in from its edges (F9); after a Line the drum slides back down into its band.
+        this.entering('celebrate-end');
+        playAnim(this.scenes[detail.scene].root, 'celebrate-end');
+        if (detail.scene === 'play') playAnim(this.rail, 'celebrate-end');
         break;
       case 'pause':
         if (detail.on) playAnim(this.pause, 'pause');
@@ -415,6 +428,14 @@ class Stage {
     const scene = this.active ? this.scenes[this.active] : null;
     scene?.onAnim?.(detail);
     this.root.dispatchEvent(new CustomEvent<AnimDetail>(ANIM_EVENT, { detail, bubbles: true }));
+  }
+
+  /** Mark the root while an entrance from the edges runs (stage.css: the band's cover goes at once), for its length. */
+  private entering(name: 'celebrate-end' | null): void {
+    if (this.enterTimer) clearTimeout(this.enterTimer);
+    this.enterTimer = null;
+    setData(this.root, 'enter', name);
+    if (name) this.enterTimer = setTimeout(() => setData(this.root, 'enter', null), STAGE.celebrateEndMs);
   }
 
   /** The finale shrinks the drum's band and back: it glides (`is-band-moving`, 500 ms), then the layout is plain again. */
@@ -454,11 +475,12 @@ class Stage {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
     if (this.bandTimer) clearTimeout(this.bandTimer);
+    if (this.enterTimer) clearTimeout(this.enterTimer);
     for (const off of this.cleanups.splice(0)) off();
     this.source.dispose();
     this.root.replaceChildren();
     this.root.classList.remove('stage-root');
-    for (const key of ['mode', 'scene', 'drum', 'link', 'paused', 'catalog', 'density', 'ground', 'wide']) delete this.root.dataset[key];
+    for (const key of ['mode', 'scene', 'drum', 'link', 'paused', 'catalog', 'density', 'ground', 'wide', 'enter']) delete this.root.dataset[key];
     if (this.mode === 'overlay') {
       document.documentElement.style.removeProperty('--stage-band-top');
       document.documentElement.style.removeProperty('--stage-band-height');

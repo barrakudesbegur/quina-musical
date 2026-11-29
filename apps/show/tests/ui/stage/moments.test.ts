@@ -34,7 +34,7 @@ function paced(revealed: number, patch: { cue?: 'pass' | 'fail'; reviewing?: boo
 
 test('the hook names are exactly the ANIMATIONS.md projector hooks', () => {
   assert.deepEqual([...ANIM_NAMES].sort(), [
-    'celebrate', 'check-enter', 'check-result', 'check-review', 'check-step', 'check-type', 'check-unreveal', 'credits',
+    'celebrate', 'celebrate-end', 'check-enter', 'check-result', 'check-review', 'check-step', 'check-type', 'check-unreveal', 'credits',
     'finale-back', 'finale-clear', 'finale-enter', 'finale-fall', 'finale-safe', 'finale-win',
     'heat', 'idle', 'interval-rotate', 'landing', 'link-lost', 'pause', 'scene-enter', 'shuffle', 'spin', 'sponsor-pages', 'suspense',
   ]);
@@ -157,9 +157,27 @@ test('scene changes: check → celebration → interval', () => {
     { name: 'celebrate', kind: 'line' },
   ]);
   const interval = momentsOf(viewOf(FIXTURES.interval(NOW).state), inputs(NOW));
-  assert.deepEqual(names(diffMoments(celebration, interval)), ['scene-enter', 'idle']);
+  // Out of a Celebration the next screen comes in from its edges (F9): `celebrate-end` in place of its `scene-enter`.
+  assert.deepEqual(diffMoments(celebration, interval), [
+    { name: 'celebrate-end', scene: 'interval' },
+    { name: 'idle', scene: 'interval' },
+  ]);
   const after = momentsOf(viewOf(FIXTURES.after(NOW).state), inputs(NOW));
   assert.deepEqual(names(diffMoments(interval, after)), ['scene-enter', 'idle', 'credits']);
+  assert.deepEqual(diffMoments(celebration, after), [
+    { name: 'celebrate-end', scene: 'after' },
+    { name: 'idle', scene: 'after' },
+    { name: 'credits' },
+  ]);
+});
+
+test("after a Line's Celebration the round comes back with `celebrate-end` (the drum slides down, the row up: F9)", () => {
+  const celebration = momentsOf(viewOf(FIXTURES.celebration(NOW).state), inputs(NOW));
+  const play = momentsOf(viewOf(FIXTURES.play(NOW).state), inputs(NOW));
+  assert.deepEqual(diffMoments(celebration, play).filter((a) => a.name === 'scene-enter' || a.name === 'celebrate-end'), [{ name: 'celebrate-end', scene: 'play' }]);
+  // and only out of a Celebration: a Check back to the round rises as before
+  const check = momentsOf(viewOf(FIXTURES.check(NOW).state), inputs(NOW));
+  assert.deepEqual(diffMoments(check, play).filter((a) => a.name === 'scene-enter' || a.name === 'celebrate-end'), [{ name: 'scene-enter', scene: 'play' }]);
 });
 
 test('the next card\'s Check enters again without leaving the scene', () => {

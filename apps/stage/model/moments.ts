@@ -30,6 +30,7 @@ export const ANIM_NAMES = [
   'check-review',
   'check-result',
   'celebrate',
+  'celebrate-end',
   'finale-enter',
   'finale-fall',
   'finale-clear',
@@ -62,6 +63,8 @@ export type AnimDetail =
   | { name: 'check-review'; on: boolean }
   | { name: 'check-result'; result: CheckVerdict }
   | { name: 'celebrate'; kind: CelebrationLook }
+  /** The scene left a Celebration for `scene` (F9): that scene's entrance from the edges, in place of its `scene-enter`. */
+  | { name: 'celebrate-end'; scene: ShowScene }
   /** The Desgraciat's finale (D161): finalists come on stage, fall, leave at the next Spin, come back with Enrere, are
    * saved together («Salvats!», D181), or one is left. Their numbers are public: they're on stage. */
   | { name: 'finale-enter'; numbers: number[] }
@@ -219,7 +222,12 @@ export function diffMoments(prev: Moments | null, next: Moments): AnimDetail[] {
   if (prev.linkLost !== next.linkLost) out.push({ name: 'link-lost', lost: next.linkLost });
 
   const sceneChanged = prev.sceneKey !== next.sceneKey || prev.check?.key !== next.check?.key;
-  if (sceneChanged) out.push(...(prev.scene === next.scene && next.check ? enterScene(next).filter((a) => a.name !== 'scene-enter') : enterScene(next)));
+  if (sceneChanged) {
+    const entered = prev.scene === next.scene && next.check ? enterScene(next).filter((a) => a.name !== 'scene-enter') : enterScene(next);
+    // Out of a Celebration, the next screen comes in from its edges (`celebrate-end`, F9) instead of rising.
+    const fromCelebration = prev.scene === 'celebration' && next.scene !== 'celebration';
+    out.push(...(fromCelebration ? entered.map((a): AnimDetail => (a.name === 'scene-enter' ? { name: 'celebrate-end', scene: a.scene } : a)) : entered));
+  }
 
   if (prev.motion !== next.motion) {
     if (next.motion === 'spin') out.push({ name: 'spin' });
