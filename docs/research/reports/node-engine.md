@@ -92,6 +92,14 @@ The limiter (on every sound, reached 0 dBFS: clipping at the PA possible); the u
 
 Absolute output latency (no acoustic loopback); the display's own delay after a frame (same as today); following the default device, unplugging, a USB or HDMI PA; D284's actual failure in Node; long runs (147 s max); load skew (30–70); headed Chrome's clock under load; the Blend beyond 2 bars, with bass or vocals.
 
+## After the port: underruns under memory pressure (29 Nov, the 3-hour soak and the fix, acb768f2)
+
+- The soak (the Mac app, 3 h 05 min, master at 0 on the real output, the Mac short of memory) logged 38 underruns, most within a few seconds of a landing. The cause: macOS paged out the show's decoded audio, and the render thread waited for it inside a 128-frame (2.67 ms) callback.
+- 10-minute runs under an 11 GB memory hog (20–30 MB free, about 6.8 M swapins): 141 underruns with 128-frame buffers; 96 with the landing's decodes moved to 1 s after T alone; 1 with 1024-frame buffers; 0 with both. Kept: latencyHint 'playback' (1024 frames, outputLatency 24.3 ms on the MacBook speakers, 5.7 ms before) and the decodes at T + 1 s (ENGINE.decodeAfterLandingSec).
+- Each latency hint gets the buffer plus 144 frames of outputLatency, counted from the callback, so the clock maps from the lower envelope of wall − currentTime plus one callback's jump (the old median was half a buffer early). Under load currentTime moves a quantum at a time inside a callback; jumps under 1.5 ms apart count as one callback.
+- engine.health reports the worst render peak since the last status, the underruns' time, and `pagedOut` (resident memory below the decoded audio); the preflight's Laptop › Memòria warns under 2 GB available or with 1 GB of swap in use.
+- Still open: the absolute output latency (an acoustic loopback; check the projectors' sync by eye at the next rehearsal), and a Check's extra decoded songs (about +250 MB while it runs; the soak peaked at 2.1 GB, churn, not a leak).
+
 ## Files (in the setup session's scratch folder, scratchpad/node-engine/, not in the repo)
 
 src/harness.mjs, engine-node.mjs, engine-chrome-entry.mjs, build.mjs, compare-engine.mjs (offline comparison); src/blend-node.mjs, media.mjs, serve.mjs, run-chrome*.sh (Blend and media); src/probe-features*.mjs, probe-getchanneldata.mjs, repro-suspend.mjs (API probes); src/live.mjs, drum-page-entry.mjs with web/drum.html, clock-node.mjs, web/clock.html, swift/latency.swift (live, clock, drum page); results/*.json; listen/{blend,spin,check}-{chrome,node,difference}.wav; out/ (raw renders, about 420 MB).
