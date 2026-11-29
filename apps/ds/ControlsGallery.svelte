@@ -80,9 +80,9 @@
   <h2 id="b1">B1 · Switch</h2>
   <p class="ds-prose">
     An on/off setting: <code>checked</code> (from the parent; a press asks for the opposite through <code>onchange</code>),
-    <code>label</code>, <code>note</code>, <code>icon</code>, <code>layout</code> (row | inline | embedded), <code>onText</code> /
-    <code>offText</code>, <code>disabled</code>, <code>sound</code>. The knob is centred by the track’s layout (#35). A setting has no
-    stripes: they mark a temporary «on» (R3), such as «Seguides», the pressed Button that embeds a switch (#36).
+    <code>label</code>, <code>note</code>, <code>icon</code>, <code>layout</code> (row | inline),
+    <code>disabled</code>, <code>sound</code>. The knob is centred by the track’s layout (#35). A setting has no
+    stripes: they mark a temporary «on» (R3), such as «Seguides» on «Destapa» (D368).
   </p>
   <div class="ds-gallery__grid">
     {#snippet s1()}<Switch label="Avanç automàtic a la fase final" checked={off} onchange={(v) => (off = v)} />{/snippet}
@@ -93,10 +93,6 @@
     {@render cell('inline, with an icon', s3)}
     {#snippet s4()}<Switch label="Sacsejar per fer Suspens" note="Amb B premut, 3 cops" checked={false} disabled />{/snippet}
     {@render cell('disabled', s4)}
-    {#snippet s5()}<span class="ds-gallery__strip"><Switch layout="embedded" label="Seguides" checked={false} onText="Sí" offText="No" /></span>{/snippet}
-    {@render cell('embedded · off: a drawing inside a toggle', s5)}
-    {#snippet s6()}<span class="ds-gallery__strip"><Switch layout="embedded" label="Seguides" checked onText="Sí" offText="No" /></span>{/snippet}
-    {@render cell('embedded · on', s6)}
     {#snippet s7()}<Switch label="Un nom molt llarg per a un ajust que no hi cap en una sola línia de cap manera" checked={off} onchange={(v) => (off = v)} />{/snippet}
     {@render cell('a long label wraps (R6); the track keeps its size', s7)}
   </div>
