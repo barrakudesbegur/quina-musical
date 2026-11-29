@@ -1,7 +1,8 @@
 <!--
   «Ara sona» in one line (logic/now-line.ts; D196, D199), at the top of the left column where the full panel has no
   room: the claim pad, the finalists' pad, Cerca while its box has the focus (console.css shows it only then), and the
-  Check board. Drawn as the Consola-Comprovacio-Revisio board's line: the cover (or a music tile), «Ara sona», a small
+  Check board. Drawn as the Consola-Comprovacio-Revisio board's line: the cover (a playlist track's too, F23; else a
+  music tile), «Ara sona», a small
   «baixa, d'abans de la comprovació» chip in a Check (D118, D191), then the title and its artist. No motion: it changes
   with the song.
 -->
@@ -38,6 +39,8 @@
   <section class="now-line" data-testid="now-line" data-sound={sound.kind} data-low={view.low || undefined} aria-label={S.nowLine.aria(name.artist ? `${name.title}, ${name.artist}` : name.title, view.low)}>
     {#if sound.kind === 'song'}
       <Cover songId={sound.songId} size="sm" />
+    {:else if sound.kind === 'playlist' && sound.cover}
+      <Cover songId={null} src={sound.cover} size="sm" />
     {:else}
       <span class="cover cover--sm cover--missing" data-music={sound.kind === 'music' ? sound.music : undefined} aria-hidden="true"><Icon name="music" alone /></span>
     {/if}

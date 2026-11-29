@@ -1,6 +1,7 @@
 // D4 · Cover, the part every surface shares (components-v2.md § 5): where a song's cover comes from, the size ladder,
 // and the projector's DOM version (`coverElement`), so the stage (plain TS) draws the same markup as Cover.svelte and
-// shares cover.css. JPEG XL with a JPEG fallback, never WebP (R2-Q28), wherever the server has the .jxl files.
+// shares cover.css. JPEG XL with a JPEG fallback, never WebP (R2-Q28), wherever the server has the .jxl files. A music
+// track (the Break's, Pausa's, F23) has its own cover, a JPEG at a path the state names (`{ src }`).
 import { coverUrl } from '../data/catalog.ts';
 import './cover.css';
 
@@ -12,9 +13,13 @@ export interface CoverSource {
 
 export const DEFAULT_COVER_SOURCE: CoverSource = { base: '/covers/', jxl: false };
 
-/** The cover's files: the JPEG always, the JPEG XL only where the server has it. */
-export function coverFiles(songId: number, source: CoverSource = DEFAULT_COVER_SOURCE): { jpg: string; jxl: string | null } {
-  return { jpg: coverUrl(songId, source.base, 'jpg'), jxl: source.jxl ? coverUrl(songId, source.base, 'jxl') : null };
+/** Whose cover: a round's song by its id, or a music track's own file (a JPEG the relay serves; its path from the state). */
+export type CoverOf = number | { src: string };
+
+/** The cover's files: the JPEG always, the JPEG XL only where the server has it (a song's; a track's is a JPEG only). */
+export function coverFiles(of: CoverOf, source: CoverSource = DEFAULT_COVER_SOURCE): { jpg: string; jxl: string | null } {
+  if (typeof of !== 'number') return { jpg: of.src, jxl: null };
+  return { jpg: coverUrl(of, source.base, 'jpg'), jxl: source.jxl ? coverUrl(of, source.base, 'jxl') : null };
 }
 
 /** The size ladder (D4, px at each board's own scale): a name, or any number of px. Omitted, the context sizes it. */
@@ -41,7 +46,7 @@ const NOTE = ['M9 18V5l11-2v13', 'M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', 'M20 16a3
  */
 export function coverElement(opts: { fallback?: CoverFallback; source?: CoverSource; className?: string } = {}): {
   root: HTMLElement;
-  set(songId: number | null): void;
+  set(of: CoverOf | null): void;
 } {
   const fallback = opts.fallback ?? 'note';
   const root = document.createElement('span');
@@ -70,19 +75,20 @@ export function coverElement(opts: { fallback?: CoverFallback; source?: CoverSou
   root.append(picture, note);
   img.addEventListener('load', () => (root.dataset.state = 'ok'));
   img.addEventListener('error', () => (root.dataset.state = 'missing'));
-  let shown: number | null | undefined;
+  let shown: string | null | undefined;
   return {
     root,
-    set(songId) {
-      if (songId === shown) return;
-      shown = songId;
-      if (songId === null) {
+    set(of) {
+      const key = of === null ? null : typeof of === 'number' ? `song:${of}` : `src:${of.src}`;
+      if (key === shown) return;
+      shown = key;
+      if (of === null) {
         img.removeAttribute('src');
         source.remove();
         root.dataset.state = 'missing';
         return;
       }
-      const files = coverFiles(songId, opts.source);
+      const files = coverFiles(of, opts.source);
       if (files.jxl) {
         source.srcset = files.jxl;
         picture.prepend(source);

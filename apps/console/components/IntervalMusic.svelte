@@ -1,7 +1,8 @@
 <!--
   The playlist of the breaks, Pausa or the end while it plays (its «Ara sona» names the region, undrawn: F16) (state.intervalMusic): in the Interval,
   while a round is introduced and shuffled, after the Game, and in play until the first Spin. It opens the left column
-  (D196), drawn like NowPlaying (the Consola-Llancament-Tempesta board): a music tile, the track's title, its artist,
+  (D196), drawn like NowPlaying (the Consola-Llancament-Tempesta board): the track's cover (F23; the music tile when it
+  has none, or a throw song plays over it), the track's title, its artist,
   which music and which track («Música del descans · cançó 3 de 50»), and «Salta la cançó» (the engine hands over on
   the next downbeat). The volumes are in the menu (VolumeSliders, D139).
   While a throw song plays over it («Llançament» or «Tempesta», D138, D151), the panel names that song, with its chip,
@@ -19,6 +20,7 @@
   import { isBreakSet } from '../logic/scene.ts';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import { S } from '../strings.ts';
+  import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
   import ThrowChip from './ThrowChip.svelte';
 
@@ -34,7 +36,11 @@
 
 {#if music}
   <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-set={music.set} data-throw={thrown ? (thrown.playing ? 'playing' : 'stopped') : undefined}>
-    <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name="music" alone /></span>
+    {#if track?.cover && !thrown?.playing}
+      <Cover songId={null} src={track.cover} size="md" />
+    {:else}
+      <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name="music" alone /></span>
+    {/if}
     <div class="now-playing__song">
       {#if thrown?.playing}
         <h2 class="panel__label interval-music__label" id="{uid}-title">

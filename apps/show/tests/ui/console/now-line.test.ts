@@ -27,13 +27,14 @@ test('in a Check the music from before it is named, far down (D118, D191)', () =
 
 test('a throw song playing over the break music comes first; stopped, the break music is named again', () => {
   assert.deepEqual(lineOf('intervalThrow').sound, { kind: 'throw', song: 'throw', title: FIXTURES.intervalThrow(NOW).state.throwSong!.title, artist: FIXTURES.intervalThrow(NOW).state.throwSong!.artist });
-  assert.deepEqual(lineOf('intervalThrowStopped').sound, { kind: 'playlist', title: 'Last Christmas', artist: 'Wham!' });
+  assert.deepEqual(lineOf('intervalThrowStopped').sound, { kind: 'playlist', title: 'Last Christmas', artist: 'Wham!', cover: '/intervalcovers/breaks/last-christmas-wham.jpg' });
   assert.equal(lineOf('afterStorm').sound.kind, 'throw');
 });
 
-test('the playlist is named once its track is known; before that, what plays instead or the song', () => {
-  assert.deepEqual(lineOf('interval').sound, { kind: 'playlist', title: 'Last Christmas', artist: 'Wham!' });
-  assert.deepEqual(lineOf('afterMusic').sound, { kind: 'playlist', title: 'Feliz Navidad', artist: 'José Feliciano' });
+test('the playlist is named once its track is known, with its cover (F23); before that, what plays instead or the song', () => {
+  assert.deepEqual(lineOf('interval').sound, { kind: 'playlist', title: 'Last Christmas', artist: 'Wham!', cover: '/intervalcovers/breaks/last-christmas-wham.jpg' });
+  assert.deepEqual(lineOf('afterMusic').sound, { kind: 'playlist', title: 'Feliz Navidad', artist: 'José Feliciano', cover: '/intervalcovers/breaks/feliz-navidad-jose-feliciano.jpg' });
+  assert.deepEqual(lineOf('intervalPausa').sound, { kind: 'playlist', title: 'Snowman', artist: 'Sia', cover: null }, 'a track whose file has none: the music tile');
   assert.deepEqual(lineOf('after').sound, { kind: 'none' });
   assert.deepEqual(lineOf('stay', 'hold').sound, { kind: 'music', music: 'hold' });
   assert.deepEqual(lineOf('checkFailed', 'error').sound, { kind: 'music', music: 'error' });

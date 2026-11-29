@@ -2,7 +2,8 @@
   D4 · Cover: a song's cover art, one component for the phone and the console (components-v2.md § 5); the projector
   builds the same markup with cover.ts › coverElement and shares cover.css.
 
-  Props say what it draws: `songId` (null = no song: the Hold's music), `size` (a step of the ladder, any px, or none:
+  Props say what it draws: `songId` (null = no song: the Hold's music), `src` (a music track's own cover, a JPEG at a path
+  the state names, F23: drawn instead of a song's), `size` (a step of the ladder, any px, or none:
   the context sizes it), `alt` (decorative by default: the title sits beside it), `fallback` (a navy tile with a note,
   or the surface's own empty box), `blurred` (the phone's drum while it turns; set once, never animated), and `morph`
   (the console's next-to-now hook). JPEG XL with a JPEG fallback where the app's provider says the server has it
@@ -16,6 +17,7 @@
 
   interface Props extends Omit<HTMLAttributes<HTMLSpanElement>, 'class'> {
     songId: number | null;
+    src?: string | null;
     size?: CoverSize | number | null;
     alt?: string;
     fallback?: CoverFallback;
@@ -24,10 +26,10 @@
     class?: string;
   }
 
-  let { songId, size = null, alt = '', fallback = 'note', blurred = false, morph = null, class: className = '', ...rest }: Props = $props();
+  let { songId, src = null, size = null, alt = '', fallback = 'note', blurred = false, morph = null, class: className = '', ...rest }: Props = $props();
 
   const { covers } = useDs();
-  const files = $derived(songId === null ? null : coverFiles(songId, covers));
+  const files = $derived(src !== null ? coverFiles({ src }, covers) : songId === null ? null : coverFiles(songId, covers));
   const px = $derived(coverPx(size));
   /** The file that failed, so a new song tries again. */
   let failed = $state<string | null>(null);
