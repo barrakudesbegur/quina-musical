@@ -13,7 +13,7 @@
   import { getConsole } from '../context.ts';
   import { elapsedSec } from '../logic/countdown.ts';
   import { nowRing } from '../logic/now-ring.ts';
-  import { soloThrow } from '../logic/now-line.ts';
+  import { celebrationBed, soloThrow } from '../logic/now-line.ts';
   import { S } from '../strings.ts';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
   import Icon from './Icon.svelte';
@@ -34,6 +34,9 @@
   const music = $derived(!ring?.holdMusic ? null : ring.state === 'checkFailed' ? 'error' : ring.state === 'paused' ? 'pause' : 'hold');
   /** A throw song playing on its own (no song, no music instead, no playlist under it: IntervalMusic names that one). */
   const thrown = $derived(snap ? soloThrow(snap, music) : null);
+  /** A Celebration's own music once its song has gone: the Winning song's loop (named as the song), or the victory track. */
+  const bed = $derived(snap && !music ? celebrationBed(snap) : null);
+  const song = $derived(snap?.current ?? (bed?.kind === 'song' ? bed : null));
   const since = $derived(ring?.sinceMs != null ? formatCountdown(elapsedSec(ring.sinceMs, model.show.now)) : '0:00');
   const chip = $derived.by(() => {
     if (!ring) return null;
@@ -62,16 +65,16 @@
 </script>
 
 {#if snap && ring}
-  {@const name = music ? (music === 'error' ? S.nowPlaying.errorMusic : music === 'pause' ? S.intervalMusic.sets.pausa : S.nowPlaying.holdMusic) : (snap.current?.title ?? thrown?.title ?? S.nowPlaying.nothing)}
+  {@const name = music ? (music === 'error' ? S.nowPlaying.errorMusic : music === 'pause' ? S.intervalMusic.sets.pausa : S.nowPlaying.holdMusic) : bed?.kind === 'music' ? S.celebration.music : (song?.title ?? thrown?.title ?? S.nowPlaying.nothing)}
   <section bind:this={root} class="panel now-playing" data-testid="now-playing" data-song-id={snap.current?.songId ?? ''} data-state={snap.status} data-ring-state={ring.state} aria-labelledby="{uid}-title">
     <!-- The design system's SongTile, `feature` (D5): a long title stops at two lines (#81). Hold or error music shows
          the note on its tile instead of a cover. -->
     <SongTile
       layout="feature"
       class="now-playing__tile"
-      songId={music ? null : (snap.current?.songId ?? null)}
+      songId={music ? null : (song?.songId ?? null)}
       title={name}
-      artist={music ? null : (snap.current?.artist ?? thrown?.artist ?? null)}
+      artist={music ? null : (song?.artist ?? thrown?.artist ?? null)}
       morph={!music && snap.current !== null}
       data-music={music ?? undefined}
       data-throw={thrown ? 'playing' : undefined}

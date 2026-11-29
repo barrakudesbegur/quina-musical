@@ -28,7 +28,7 @@
       case 'song':
         return { title: sound.title, artist: sound.artist };
       case 'music':
-        return { title: sound.music === 'error' ? S.nowPlaying.errorMusic : S.nowPlaying.holdMusic, artist: '' };
+        return { title: sound.music === 'error' ? S.nowPlaying.errorMusic : sound.music === 'victory' ? S.celebration.music : S.nowPlaying.holdMusic, artist: '' };
       default:
         return { title: S.nowPlaying.nothing, artist: '' };
     }

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { nowLine, nowPanels, soloThrow } from '../../../../console/logic/now-line.ts';
+import { celebrationBed, nowLine, nowPanels, soloThrow } from '../../../../console/logic/now-line.ts';
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
@@ -59,4 +59,21 @@ test('at the doors NowPlaying names «Llançament» playing on its own; over a p
   assert.equal(soloThrow(FIXTURES.before(NOW).state, null), null, 'nothing thrown');
   assert.equal(soloThrow(doors, 'hold'), null, 'hold music names itself');
   assert.equal(soloThrow({ ...doors, throwSong: { ...doors.throwSong!, playing: false } }, null), null, 'stopped: nothing plays');
+});
+
+test("a Celebration names its own music once its song has gone: the Winning song's loop, or the victory track", () => {
+  // The engine's state in a Celebration (show.ts startCelebrationMusic): no `current`, the Celebration's music in `celebration`.
+  const line = FIXTURES.celebration(NOW).state;
+  const winning = line.landings.at(-1)!;
+  const gone = { ...line, current: null, celebration: { ...line.celebration!, winningSongId: winning.songId } };
+  const sound = { kind: 'song', songId: winning.songId, title: winning.title, artist: winning.artist };
+  assert.deepEqual(nowLine(gone, 'celebration', null).sound, sound, 'never «No sona cap cançó» while it loops');
+  assert.deepEqual(celebrationBed(gone), sound);
+  const bingo = FIXTURES.celebrationBingo(NOW).state;
+  assert.deepEqual(nowLine({ ...bingo, current: null }, 'celebration', null).sound, { kind: 'music', music: 'victory' });
+  // While the song before it is still current, that song; a Winning song no landing names, nothing.
+  assert.equal(nowLine({ ...gone, current: line.current }, 'celebration', null).sound.kind, 'song');
+  assert.equal(celebrationBed({ ...gone, current: line.current }), null);
+  assert.equal(celebrationBed({ ...gone, celebration: { ...gone.celebration, winningSongId: 9999 } }), null);
+  assert.equal(celebrationBed({ ...gone, celebration: null }), null);
 });
