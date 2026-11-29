@@ -125,15 +125,16 @@ _From event.md › One round, Timing; the mixer decisions › Pace, auto-advance
 _From event.md › Claims and checks, Atmosphere and style; the decisions doc › Rules (Check, Celebration)._
 
 - **The music never stops,** unless the silence is intended: during claims, pauses and Intervals too.
-- **Hold music** is looping background tracks, such as a video-game waiting tune. It never takes over during a Hold (D318); outside Pausa it plays only where a presenter asks for it (the remaining cases go to the user, D318).
+- **No Hold music (D366, D367; built 6b0e62d5):** the synthesized chiptune is gone. Pausa plays the pause playlist; the break, the doors and the end play the break playlist; the fail songs play only after a failed Check (and when Back restores them). The safety net puts music back after a silence nobody asked for (in a round the last landed song from its hook, ducked under Parlem; before a landing the intro; elsewhere the scene's break set; never Pausa), with the consoles' alert and a switch in their menu.
 - **The Check's sound:**
   - the card's songs play in the card's order, each when a presenter reveals it (D107), from its hook on and into the rest of the song until the next reveal, a step back or the Check's end; near its end it loops its last phrase, as in Aguanta (D239, D314). A Pausa saves it and brings it back;
   - a song that has landed gets ✓; one that hasn't plays from its hook at the same level, turns "broken" or sad after about 2 s and loops like that until the presenters' cue (the Failure fanfare with the fail music), and gets ✗ (D319);
   - the Desgraciat has no public Check: its finale on stage replaces it (D166), and it has no shared win (D180);
-  - the Hold music stays ducked far down throughout.
-- **A failed Check:** the Failure fanfare on the presenters' cue, or at the end of an automatic reveal (D109, D117), then the error Hold music until the presenters press "Reprèn".
+  - Parlem in a Check is the Check's own (D368; built d5346c43): it ducks the revealed song and the ✗ loop and never lands. A claim made in Parlem starts the Check in it; «Destapa», «Seguides» and the cue end it; Parlem stops «Seguides»; Pausa's end turns it on, as in a round (D373). «Destapa» held on one console shows locked on the others (D234);
+  - after a restart mid-Check, ending the automatic Pausa brings the last landed song back ducked, with no alert (D371).
+- **A failed Check:** the Failure fanfare on the presenters' cue, or at the end of an automatic reveal (D109, D117), then the fail songs until the presenters press "Reprèn".
 - **A Check under review:** no fanfare or effect; whatever was playing keeps playing, still far down, as during the Check (D191). Pausa only if a presenter turns it on (D118). After a discard, the music from before the Check comes back in Parlem, with the auto-advance suspended until "Següent" (D122; how, pending U84).
-- More Hold loops and victory tracks would repeat less (pending U20). Today there are 3 Hold loops and 1 victory track.
+- More victory tracks would repeat less (pending U20); today there is 1.
 
 ## The Celebration's music
 
