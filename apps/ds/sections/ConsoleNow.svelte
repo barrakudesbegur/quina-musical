@@ -60,7 +60,9 @@
   <h2 id="cmp-now">Console compositions: NowPlaying, NowLine, NextSong</h2>
   <p class="ds-prose">
     The console’s own compositions of the design system’s pieces (SongTile, Ring, Cover, Panel), with the demo fixtures’ states.
-    Their clock stands at the page’s load, so the rings and countdowns hold still here.
+    Their clock stands at the page’s load, so the rings and countdowns hold still here. NowPlaying and NextSong draw no
+    «Ara sona» or «Següent» label (F16, 29 Nov): their headings are visually hidden, the regions’ names for a screen
+    reader; the one-line NowLine keeps its «Ara sona».
   </p>
 
   <h3>NowPlaying</h3>

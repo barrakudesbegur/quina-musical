@@ -1,0 +1,34 @@
+// The song panels on the console's left column draw no «Ara sona» or «Següent» label (the user's F16, 29 Nov): the
+// headings stay, visually hidden, as the regions' only names for a screen reader. NowLine (the one-line «Ara sona» over
+// the pads and the Check board) keeps its label.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const CONSOLE_DIR = path.resolve(import.meta.dirname, '../../../../console/components');
+const read = (f: string) => fs.readFileSync(path.join(CONSOLE_DIR, f), 'utf8');
+
+test('«Ara sona» names NowPlaying and IntervalMusic, undrawn; a throw song keeps its chip', () => {
+  const now = read('NowPlaying.svelte');
+  assert.match(now, /<h2 class="visually-hidden" id="\{uid\}-title">\{S\.nowPlaying\.title\}<\/h2>/);
+  assert.match(now, /<span class="visually-hidden">\{S\.nowPlaying\.title\}<\/span><ThrowChip song=\{thrown\.song\} \/>/);
+  assert.doesNotMatch(now, /<h2 class="panel__label" id="\{uid\}-title">\{S\.nowPlaying\.title\}/);
+  const music = read('IntervalMusic.svelte');
+  assert.match(music, /<h2 class="visually-hidden" id="\{uid\}-title">\{S\.intervalMusic\.title\}<\/h2>/);
+  assert.match(music, /<span class="visually-hidden">\{S\.intervalMusic\.title\}<\/span><ThrowChip/);
+});
+
+test('«Següent» names NextSong, undrawn, with «private» spoken', () => {
+  const next = read('NextSong.svelte');
+  const headings = [...next.matchAll(/<h2 class="([^"]+)" id="\{uid\}-title">([^<]*)<\/h2>/g)];
+  assert.equal(headings.length, 2, 'the song, and «Final de la cua»');
+  for (const [, cls, text] of headings) {
+    assert.equal(cls, 'visually-hidden');
+    assert.equal(text, '{S.nextSong.title} ({S.nextSong.private})');
+  }
+});
+
+test('the one-line «Ara sona» keeps its label', () => {
+  assert.match(read('NowLine.svelte'), /<p class="panel__label now-line__label">\s*\{S\.nowLine\.label\}/);
+});

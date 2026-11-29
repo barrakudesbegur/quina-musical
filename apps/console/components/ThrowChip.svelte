@@ -1,6 +1,7 @@
 <!--
-  The throw song's name as a chip beside «Ara sona» («Llançament», «Tempesta»; D138, D151), in its button's colour
+  The throw song's name as a chip over its title («Llançament», «Tempesta»; D138, D151), in its button's colour
   (ACTIONS): IntervalMusic while it plays over a playlist, NowPlaying while it plays with no playlist (at the doors).
+  Since F16 no «Ara sona» is drawn beside it, so it starts the line.
 -->
 <script lang="ts">
   import type { ThrowSong } from '@quina/protocol';
@@ -16,7 +17,6 @@
   @layer app {
   .throw-chip {
     display: inline-block;
-    margin-inline-start: var(--space-2);
     padding: 0 8px;
     border: var(--line-width-thin) solid var(--color-ink);
     border-radius: var(--radius-pill);

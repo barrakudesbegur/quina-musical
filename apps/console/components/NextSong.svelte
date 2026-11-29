@@ -1,5 +1,5 @@
 <!--
-  The next song (PRIVATE: presenters only; the dashed frame marks it), with its cover, and while a transition
+  The next song (PRIVATE: presenters only; the dashed frame marks it, and no «Següent» label is drawn: F16), with its cover, and while a transition
   runs the seconds to its landing, big, so a presenter can say it on the hit.
 -->
 <script lang="ts">
@@ -34,7 +34,8 @@
     {#if next && !finaleOver}
       <!-- The design system's SongTile, `compact` (D5): one line for a long title (#81). -->
       <SongTile layout="compact" class="next-song__tile" songId={next.songId} title={next.title} artist={next.artist} morph>
-        {#snippet head()}<h2 class="panel__label" id="{uid}-title">{S.nextSong.title}<span class="visually-hidden"> ({S.nextSong.private})</span></h2>{/snippet}
+        {#snippet head()}<!-- No visible «Següent» (the user's F16, 29 Nov): the dashed frame marks the next one; the
+             heading names the region for a screen reader. --><h2 class="visually-hidden" id="{uid}-title">{S.nextSong.title} ({S.nextSong.private})</h2>{/snippet}
         {#snippet meta()}{#if snap.pending === 'next'}<p class="next-song__pending">{S.nextSong.decoding}</p>{/if}{/snippet}
         {#snippet trailing()}
           {#if landing}
@@ -49,7 +50,7 @@
       </SongTile>
     {:else}
       <div class="next-song__song">
-        <h2 class="panel__label" id="{uid}-title">{S.nextSong.title}</h2>
+        <h2 class="visually-hidden" id="{uid}-title">{S.nextSong.title} ({S.nextSong.private})</h2>
         <p class="next-song__none">{finaleOver ? S.finale.nextDone : S.nextSong.none}</p>
       </div>
     {/if}

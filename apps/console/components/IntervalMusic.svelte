@@ -1,5 +1,5 @@
 <!--
-  «Ara sona» with the playlist of the breaks, Pausa or the end while it plays (state.intervalMusic): in the Interval,
+  The playlist of the breaks, Pausa or the end while it plays (its «Ara sona» names the region, undrawn: F16) (state.intervalMusic): in the Interval,
   while a round is introduced and shuffled, after the Game, and in play until the first Spin. It opens the left column
   (D196), drawn like NowPlaying (the Consola-Llancament-Tempesta board): a music tile, the track's title, its artist,
   which music and which track («Música del descans · cançó 3 de 50»), and «Salta la cançó» (the engine hands over on
@@ -38,13 +38,13 @@
     <div class="now-playing__song">
       {#if thrown?.playing}
         <h2 class="panel__label interval-music__label" id="{uid}-title">
-          {S.intervalMusic.title}<ThrowChip song={thrown.song} />
+          <span class="visually-hidden">{S.intervalMusic.title}</span><ThrowChip song={thrown.song} />
         </h2>
         <p class="now-playing__name">{thrown.title}</p>
         {#if thrown.artist}<p class="now-playing__artist">{thrown.artist}</p>{/if}
         <p class="interval-music__where">{track ? S.throws.under(track.title) : S.throws.underWaiting}</p>
       {:else}
-        <h2 class="panel__label" id="{uid}-title">{S.intervalMusic.title}</h2>
+        <h2 class="visually-hidden" id="{uid}-title">{S.intervalMusic.title}</h2>
         {#if track}
           <p class="now-playing__name">{track.title}</p>
           {#if track.artist}<p class="now-playing__artist">{track.artist}</p>{/if}

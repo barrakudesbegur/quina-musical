@@ -5,7 +5,7 @@
   who started the last Spin (the user's F15, 29 Nov: it was useless, and read «automàtic» for their own presses). While Hold music (or a failed Check's error music)
   plays instead of the song, the panel names that music instead. While a throw song plays with no song and no playlist
   under it (at the doors, D138: IntervalMusic names it when a playlist plays), the panel names the throw song, with its
-  chip beside «Ara sona», as IntervalMusic does in a break.
+  chip over the title, as IntervalMusic does in a break. «Ara sona» isn't drawn (F16): it only names the region.
 -->
 <script lang="ts">
   import { CONSOLE } from '../config.ts';
@@ -77,7 +77,15 @@
       data-music={music ?? undefined}
       data-throw={thrown ? 'playing' : undefined}
     >
-      {#snippet head()}<h2 class="panel__label" id="{uid}-title">{S.nowPlaying.title}{#if thrown}<ThrowChip song={thrown.song} />{/if}</h2>{/snippet}
+      {#snippet head()}
+        <!-- No visible «Ara sona» (the user's F16, 29 Nov): the heading only names the region for a screen reader; a
+             throw song's chip still shows. -->
+        {#if thrown}
+          <h2 class="panel__label" id="{uid}-title"><span class="visually-hidden">{S.nowPlaying.title}</span><ThrowChip song={thrown.song} /></h2>
+        {:else}
+          <h2 class="visually-hidden" id="{uid}-title">{S.nowPlaying.title}</h2>
+        {/if}
+      {/snippet}
       {#snippet meta()}
         {#if chip}
           <p class="now-playing__chip" data-state={ring.state}>
