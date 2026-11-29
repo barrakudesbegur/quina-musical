@@ -110,6 +110,8 @@ export function infoPlist(o: { variant: Variant; version: string; build: string 
     NSLocalNetworkUsageDescription:
       'Quina Musical serveix el show a la xarxa local: la consola a la tauleta, els mòbils i les pantalles.',
     QuinaHome: o.variant.home,
+    /** The app registers its login item only when this says "app" (LoginItem.swift, D374). */
+    QuinaVariant: o.variant.name,
   };
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

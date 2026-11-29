@@ -31,6 +31,9 @@ test('Info.plist: local networking, the Local Network reason, Catalan, the varia
   assert.match(plist, /<key>CFBundleDevelopmentRegion<\/key>\n\t<string>ca<\/string>/);
   assert.match(plist, /<key>CFBundleIdentifier<\/key>\n\t<string>org\.barrakudesbegur\.quina-musical\.verify<\/string>/);
   assert.match(plist, /<key>QuinaHome<\/key>\n\t<string>Quina-verify<\/string>/);
+  // The login item is the person's build's only (D374, LoginItem.swift): the verify build says so.
+  assert.match(plist, /<key>QuinaVariant<\/key>\n\t<string>verify<\/string>/);
+  assert.match(infoPlist({ variant: VARIANTS.app, version: '0.1.0', build: 'x' }), /<key>QuinaVariant<\/key>\n\t<string>app<\/string>/);
   assert.match(plist, /<key>CFBundleExecutable<\/key>\n\t<string>QuinaMusical<\/string>/);
   assert.match(plist, /<key>CFBundleVersion<\/key>\n\t<string>abc12345<\/string>/);
 });
@@ -48,4 +51,10 @@ test('the pinned Node is the official darwin-arm64 tarball with its SHA-256', ()
   assert.match(pin.version, /^v\d+\.\d+\.\d+$/);
   assert.equal(pin.file, `node-${pin.version}-darwin-arm64.tar.gz`);
   assert.match(pin.sha256, /^[0-9a-f]{64}$/);
+});
+
+test('only the person’s bundle id may register the login item (LoginItem.swift, D374)', () => {
+  const swift = fs.readFileSync(path.join(MAC, 'Sources/QuinaMusical/LoginItem.swift'), 'utf8');
+  assert.match(swift, new RegExp(`nonisolated static let personBundleId = "${VARIANTS.app.bundleId.replace(/\./g, '\\.')}"`));
+  assert.notEqual(VARIANTS.verify.bundleId, VARIANTS.app.bundleId);
 });
