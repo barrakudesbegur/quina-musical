@@ -142,8 +142,9 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   const decided = entries.find((e) => e.kind === 'claim.decided') as JournalEntry;
   for (const outcome of ['complete', 'fellLast', 'fallen', 'incomplete']) assert.ok(checkJournalEntry({ ...decided, outcome }).ok, `the Check's outcome ${outcome}`);
   const noted = entries.find((e) => e.kind === 'winner.noted') as JournalEntry;
-  assert.ok(checkJournalEntry({ ...noted, slip: '17' }).ok, "a winner's slip");
-  assert.ok(checkJournalEntry({ ...noted, slip: null }).ok, 'a slip cleared');
+  // D388: no slip any more; an older journal's entry with one (stored, or sent again) still checks, as an extra field.
+  assert.ok(checkJournalEntry({ ...noted, slip: '17' }).ok, "an older journal's slip");
+  assert.ok(checkJournalEntry({ ...noted, slip: null }).ok, "an older journal's slip cleared");
   // The presenter-paced Check's Review (D118–D121): under review, continued, discarded, or decided by hand.
   const base = { gameId: decided.gameId, seq: 99, atMs: 1, round: 1, claimId: 'c1' };
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.reviewing' }).ok, 'a Check put under review');
@@ -201,7 +202,6 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
     ['the old guess below 0', { ...changed, settings: { ...changed.settings, songsUntilWinner: -1 } }],
     ['win kind', { ...opened, winKind: 'quina' }],
     ['an outcome the protocol does not know', { ...decided, outcome: 'won' }],
-    ['a slip longer than 16', { ...noted, slip: 'x'.repeat(17) }],
     ['verdict fallen (a live Check outcome, never journalled)', { ...entries.find((e) => e.kind === 'claim.decided'), verdict: 'fallen' }],
     ['card type with a dash (the resume code splits on it)', { ...started, cardType: 'cartro-groc' }],
     ['card type in capitals', { ...intro, cardType: 'Especial' }],

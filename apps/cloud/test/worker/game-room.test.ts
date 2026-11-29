@@ -879,7 +879,7 @@ describe('the online projector screens (D300, M6)', () => {
     pace: { preset: 'normal', nudge: 1.3 }, schedule: { roundEndMs: 1, gameEndMs: 2, roundDriftSec: 3, gameDriftSec: 4 }, autoAtMs: 99,
     transition: null, suspense: null, landings: [], history: [{ recipe: 'R7', hookId: 'h-secret' }], scene: 'play', pause: null, shuffle: null, intro: null,
     claims: [], check: null, celebrationNext: null, celebration: null, interval: null,
-    winners: [{ round: 1, kind: 'line', cardId: 12, claimId: 'cl-1', winningSongId: 5, position: 3, atMs, name: 'SECRET-WINNER-NAME', notes: 'SECRET-WINNER-NOTES', slip: 'S-1' }],
+    winners: [{ round: 1, kind: 'line', cardId: 12, claimId: 'cl-1', winningSongId: 5, position: 3, atMs, name: 'SECRET-WINNER-NAME', notes: 'SECRET-WINNER-NOTES' }],
     resume: { text: 'SECRET-RESUME', shuffleSeed: 987654321 }, intervalMusic: null, celebrationChoice: null, throwSong: null, throwSongs: [], voice: null, soundTest: null,
     voiceNext: null, padHold: null, twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: atMs }, audioStalled: { sinceMs: atMs },
     musicAlert: { kind: 'silence', sinceMs: atMs, song: null }, checkParlem: true, lastRound: false, finale: null,
@@ -1066,8 +1066,10 @@ describe("a new laptop, and Admin's manual resume", () => {
     expect(games.find((g) => g.gameId === 'g-flagged')?.flaggedDecisions).toMatchObject([{ cardId: 34, kind: 'bingo', outcome: 'incomplete' }]);
     const exported = await getJson<EditionExport>('/api/export');
     expect(exported.games.find((g) => g.gameId === 'g-flagged')?.flaggedDecisions).toHaveLength(1);
-    // The slip is kept with the winner, and never public.
-    expect(exported.games.find((g) => g.gameId === 'g-flagged')?.record?.winners.find((w) => w.cardId === 34)).toMatchObject({ slip: '17' });
+    // A journal from before D388 noted a slip: it still replays, the winner without it, and nothing of it goes public.
+    const winner = exported.games.find((g) => g.gameId === 'g-flagged')?.record?.winners.find((w) => w.cardId === 34);
+    expect(winner).toMatchObject({ cardId: 34, name: null });
+    expect(winner).not.toHaveProperty('slip');
     expect(JSON.stringify(exported.publicState)).not.toContain('"slip"');
   });
 

@@ -166,7 +166,7 @@
   <div class="ds-gallery__grid ds-gallery__grid--wide">
     {#snippet f1()}<TextField label="Nom (opcional)" placeholder="Per exemple: Àvia" bind:value={name} />{/snippet}
     {@render cell('m: label, placeholder as a hint', f1)}
-    {#snippet f2()}<TextField label="Nom de qui ha guanyat" value="" invalid hint="Escriu un nom o un número de butlleta." />{/snippet}
+    {#snippet f2()}<TextField label="Nom de qui ha guanyat" value="" invalid hint="Escriu el nom de qui ha guanyat." />{/snippet}
     {@render cell('invalid, with its hint', f2)}
     {#snippet f3()}<search><TextField type="search" size="l" label="Cerca una cançó" placeholder="Títol o artista" prefixIcon="magnifier" clearable clearLabel="Esborra la cerca" autocomplete="off" spellcheck="false" enterkeyhint="search" bind:value={query} /></search>{/snippet}
     {@render cell('l · search: big text, the leading icon, the clear button (D-f)', f3)}

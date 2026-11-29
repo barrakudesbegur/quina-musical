@@ -70,7 +70,7 @@ test('every journal entry keeps the replayed record equal to the show (random co
       () => makeCommand('reviewEnd', { claimId: `cl-${1 + Math.floor(rnd() * 4)}`, outcome: (['continue', 'win', 'lose', 'discard'] as const)[Math.floor(rnd() * 4)] }),
       () => makeCommand('setVolume', { key: 'songs', percent: Math.round(rnd() * 100) }),
       () => makeCommand('winnerInfo', { claimId: `cl-${1 + Math.floor(rnd() * 4)}`, notes: 'fila 2' }),
-      () => makeCommand('winnerInfo', { claimId: `cl-${1 + Math.floor(rnd() * 4)}`, slip: rnd() < 0.8 ? `A${Math.floor(rnd() * 99)}` : '' }),
+      () => makeCommand('winnerInfo', { claimId: `cl-${1 + Math.floor(rnd() * 4)}`, name: rnd() < 0.8 ? `Àvia ${Math.floor(rnd() * 99)}` : '' }),
       () => makeCommand('interval'),
       () => makeCommand('roundIntro'),
       () => makeCommand('pause'),

@@ -564,8 +564,6 @@ export const S = {
 
   winnerForm: {
     name: 'Nom (opcional)',
-    /** The numbered slip handed to a winner instead of (or as well as) taking a name. */
-    slip: 'Número de butlleta (opcional)',
     notes: 'Notes',
     save: 'Desa',
     saved: 'Desat',
@@ -575,8 +573,6 @@ export const S = {
   },
 
   winnersList: {
-    /** A winner known by the numbered slip they were given. */
-    slip: (n: string) => `Butlleta ${n}`,
     title: CA.winners,
     empty: 'Encara no hi ha guanyadors.',
     item: (kind: WinKind, cardId: number) => `${kindLabel[kind]} · ${CA.card(cardId)}`,

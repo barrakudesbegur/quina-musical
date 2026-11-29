@@ -24,11 +24,11 @@
           <li class="winners-list__item" data-kind={w.kind}>
             <div class="winners-list__row">
               <span class="winners-list__what">{S.winnersList.item(w.kind, w.cardId)}</span>
-              <span class="winners-list__name" data-state={w.name || w.slip ? 'named' : 'unnamed'}>{w.name ?? (w.slip ? S.winnersList.slip(w.slip) : S.winnersList.noName)}{#if w.name && w.slip}<span class="winners-list__slip"> · {S.winnersList.slip(w.slip)}</span>{/if}</span>
+              <span class="winners-list__name" data-state={w.name ? 'named' : 'unnamed'}>{w.name ?? S.winnersList.noName}</span>
               <MiniButton {...MINI.winnerEdit} label={editing === w.claimId ? S.winnerForm.close : S.winnerForm.edit} class="winners-list__edit" aria-expanded={editing === w.claimId} onclick={() => (editing = editing === w.claimId ? null : w.claimId)} />
             </div>
             {#if w.notes && editing !== w.claimId}<p class="winners-list__notes">{w.notes}</p>{/if}
-            {#if editing === w.claimId}<WinnerForm claimId={w.claimId} name={w.name} slip={w.slip ?? null} notes={w.notes} />{/if}
+            {#if editing === w.claimId}<WinnerForm claimId={w.claimId} name={w.name} notes={w.notes} />{/if}
           </li>
         {/each}
       </ul>

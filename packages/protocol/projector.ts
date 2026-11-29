@@ -84,7 +84,7 @@ export function projectorState(s: ShowState): ShowState {
     celebrationNext: s.celebrationNext,
     celebration: s.celebration,
     interval: s.interval,
-    winners: s.winners.map((w) => ({ ...w, name: null, notes: null, slip: null })),
+    winners: s.winners.map((w) => ({ ...w, name: null, notes: null })),
     resume: null,
     intervalMusic: null,
     celebrationChoice: null,

@@ -157,8 +157,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   // The marks the Check has on screen (1.6: a reloaded page comes back at them); at most a Bingo's 12 songs.
   'claim.revealed': { round, claimId, revealed: integer(0, 20) },
   'claim.discarded': { round, claimId },
-  // `slip`: the numbered slip handed to the winner instead of a name (absent in older journals). Private, like the name.
-  'winner.noted': { claimId, name: nullable(text(80, true)), notes: nullable(text(500, true)), slip: optional(nullable(text(16, true))) },
+  // An older journal's entries may also carry `slip` (a numbered slip, removed by D388): an extra field, let through.
+  'winner.noted': { claimId, name: nullable(text(80, true)), notes: nullable(text(500, true)) },
   'prizes.revealed': { round, by: oneOf('presenters', 'intro') },
 };
 

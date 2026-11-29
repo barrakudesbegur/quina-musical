@@ -368,8 +368,6 @@ export interface WinnerInfo {
   name: string | null;
   /** PRIVATE. */
   notes: string | null;
-  /** PRIVATE: the number of the slip handed to the winner, if one was. Optional in the type only (added later in v1). */
-  slip?: string | null;
 }
 
 export interface IntervalInfo {

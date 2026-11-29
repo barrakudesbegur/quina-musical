@@ -206,8 +206,6 @@ export interface WinnerNotedEntry extends EntryBase {
   claimId: string;
   name: string | null;
   notes: string | null;
-  /** The slip handed to the winner (absent in an older journal). */
-  slip?: string | null;
 }
 
 /**
@@ -572,7 +570,6 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       if (!winner) throw new JournalError(`entry ${entry.seq}: no winner for claim ${entry.claimId}`);
       winner.name = entry.name;
       winner.notes = entry.notes;
-      winner.slip = entry.slip ?? null;
       return;
     }
     default:

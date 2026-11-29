@@ -4224,13 +4224,12 @@ export class Show {
   }
 
   /** A Winner's name and notes (PRIVATE), set or edited at any time; an empty string clears one. */
-  winnerInfo(reqId: string | null, { claimId, name, notes, slip }: CommandFields['winnerInfo']) {
+  winnerInfo(reqId: string | null, { claimId, name, notes }: CommandFields['winnerInfo']) {
     const winner = this.winners.find((w) => w.claimId === claimId);
     if (!winner) return this.reject(reqId, 'winnerInfo', 'unknownClaim', `no winner for claim ${claimId}`);
     if (name !== undefined) winner.name = name.trim() || null;
     if (notes !== undefined) winner.notes = notes.trim() || null;
-    winner.slip = slip !== undefined ? slip.trim() || null : winner.slip ?? null;
-    this.journal({ kind: 'winner.noted', claimId, name: winner.name, notes: winner.notes, slip: winner.slip });
+    this.journal({ kind: 'winner.noted', claimId, name: winner.name, notes: winner.notes });
   }
 
   // ---------------------------------------------------------------------------------- the phones' Heat

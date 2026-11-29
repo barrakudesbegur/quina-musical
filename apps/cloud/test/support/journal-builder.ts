@@ -229,7 +229,7 @@ export class JournalBuilder {
     return this;
   }
 
-  /** `slip`: the numbered slip handed over instead of a name (absent, as an older journal). */
+  /** `slip`: as a journal from before D388 noted it (the numbered slip, gone since), so its replay is checked. */
   note(claimId: string, name: string | null, notes: string | null, slip?: string | null): this {
     this.push({ kind: 'winner.noted', claimId, name, notes, ...(slip !== undefined ? { slip } : {}) }, 1_000);
     return this;
