@@ -116,6 +116,12 @@ export class DrumView {
   /** The card list drawn (DrumMotion.cardsVersion) and the selection drawn on it. */
   private drawnCards = -1;
   private drawnSelection: number | null = null;
+  /**
+   * Each song's card, made the first time the song is on this drum and kept for the page's life: a card that leaves
+   * the drum (a landing, as the next Spin starts) stays in the list, hidden, and a new card list (a Spin, a Back, a
+   * snapshot, a new round) only places them. So a cover loads and decodes once a page, and never fades in again.
+   */
+  private readonly cardEls = new Map<number, HTMLLIElement>();
   /** The motion whose ticks kick the flapper, and its next tick. */
   private kicking: DrumSpin | null = null;
   private visualTick = 0;
@@ -144,7 +150,12 @@ export class DrumView {
     const { motion } = this;
     if (motion.cardsVersion !== this.drawnCards) {
       this.drawnCards = motion.cardsVersion;
-      this.drumEl.replaceChildren(...motion.cards.map((card, i) => createAlbumCard(card, i)));
+      for (const card of motion.cards) {
+        if (this.cardEls.has(card.id)) continue;
+        const el = createAlbumCard(card);
+        this.cardEls.set(card.id, el);
+        this.drumEl.append(el);
+      }
       this.drawnSelection = null;
       this.clearSelection();
       this.layout();
@@ -156,8 +167,8 @@ export class DrumView {
     }
   }
 
-  // The cards are drawn again from scratch (a rebuild, a new size). The drum's size is drum.css's, from the band; the
-  // card's width is read for the motion blur.
+  // The cards are placed again from scratch (a new card list, a new size). The drum's size is drum.css's, from the
+  // band; the card's width is read for the motion blur.
   layout(): void {
     for (const card of this.inView) card.style.visibility = '';
     this.inView.clear();
@@ -178,8 +189,8 @@ export class DrumView {
     this.drawnAt = position;
     const shown = new Set<HTMLElement>();
     for (const { index, offset } of cardsInView(position, this.motion.cards.length)) {
-      const card = this.drumEl.children[index];
-      if (!(card instanceof HTMLElement)) continue;
+      const card = this.cardAt(index);
+      if (!card) continue;
       shown.add(card);
       card.style.transform = cardTransform(offset, this.stepDegrees);
       const shade = card.lastElementChild;
@@ -201,7 +212,13 @@ export class DrumView {
     if (index < 0) return;
     this.reticle.dataset.state = 'locked';
     this.drumEl.classList.add('has-selection');
-    this.drumEl.children[index]?.classList.add('is-selected');
+    this.cardAt(index)?.classList.add('is-selected');
+  }
+
+  /** The card at `index` along the drum (the list's elements are in the order the songs first came, not the drum's). */
+  private cardAt(index: number): HTMLLIElement | undefined {
+    const card = this.motion.cards[index];
+    return card && this.cardEls.get(card.id);
   }
 
   // Called every animation frame with the audible context time: the motion lands and ends here (DrumMotion.advance).

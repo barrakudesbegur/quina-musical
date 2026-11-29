@@ -1,0 +1,105 @@
+// The projector's drum keeps its cards (apps/stage/render/drum.ts): one element per song for the page's life, so each
+// cover loads and decodes once. On 29 Nov every Spin's start (the last landing leaves the drum) drew all the cards
+// again, on the show page and on the projector page: every cover vanished and faded back in as the drum spun ("when the
+// spin starts all covers unload, and load again as it spins"). Here the drum view draws on a fake DOM
+// (support/fake-dom.ts), from the engine's own motion and from the projector page's snapshots.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeElement, installFakeDom, made } from '../support/fake-dom.ts';
+import { DrumMotion } from '../../../../../packages/rules/drum-motion.ts';
+import type { DrumSnapshot } from '@quina/protocol';
+
+installFakeDom();
+const { DrumView, fillDrumBand } = await import('../../../../stage/render/drum.ts');
+type DrumCard = import('../../../../stage/render/drum.ts').DrumCard;
+
+const IDS = Array.from({ length: 20 }, (_, i) => 40 + i);
+const cardOf = (id: number): DrumCard => ({ id, title: '', artist: '', cover: `/covers/${id}.jpg` });
+
+/** A drum view on a fake band, drawing `motion`. */
+function drumOn(motion: DrumMotion<DrumCard>) {
+  const band = new FakeElement('section');
+  const view = new DrumView({ ...fillDrumBand(band as unknown as HTMLElement), motion, reducedMotion: false });
+  view.sync();
+  const list = view.drumEl as unknown as FakeElement;
+  /** The song of a card element, from its cover. */
+  const songOf = (card: FakeElement): number => Number(/covers\/(\d+)\.jpg/.exec(String(card.querySelector('.art')?.style.backgroundImage))?.[1]);
+  /** The list's card elements, by song. */
+  const cards = () => new Map(list.children.map((card) => [songOf(card), card]));
+  /** The songs drawn in view, at the last frame. */
+  const shown = () => list.children.filter((card) => card.style.visibility === 'visible').map(songOf).sort((a, b) => a - b);
+  return { view, list, cards, shown };
+}
+
+const madeCards = () => made.get('li') ?? 0;
+
+test("a Spin's start keeps every card: the landing that leaves stays hidden, and no card is made again", () => {
+  const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
+  motion.setCards(IDS.map(cardOf), 5);
+  const { view, list, cards, shown } = drumOn(motion);
+  const first = cards();
+  assert.equal(first.size, IDS.length, 'a card a song');
+  const madeBefore = madeCards();
+  // Three Spins as the engine runs them (runtime/drum.ts spinDrum): the last landing leaves, then the Spin.
+  let at = 10;
+  let landing: number | null = null;
+  for (const [k, targetId] of [IDS[12]!, IDS[3]!, IDS[17]!].entries()) {
+    motion.settle();
+    if (landing != null) motion.removeCard(landing);
+    motion.startSpin({ targetId, startCtx: at, landAt: at + 6, durationSec: 6, minLaps: 1, seed: 77 + k });
+    view.sync();
+    for (let t = at; t <= at + 8; t += 1 / 30) view.render(t);
+    assert.equal(motion.selectedId, targetId, `Spin ${k + 1} landed`);
+    assert.equal(motion.cards.length, IDS.length - k, `Spin ${k + 1}: ${k} landing(s) off the drum`);
+    landing = targetId;
+    at += 20;
+    assert.equal(madeCards(), madeBefore, `Spin ${k + 1}: no card made again`);
+    const now = cards();
+    assert.equal(now.size, IDS.length, `Spin ${k + 1}: every card still in the list`);
+    for (const [id, card] of first) assert.equal(now.get(id), card, `Spin ${k + 1}: song ${id}'s card is the same element`);
+    const onDrum = new Set(motion.cards.map((c) => c.id));
+    assert.deepEqual(shown().filter((id) => !onDrum.has(id)), [], `Spin ${k + 1}: the cards off the drum are hidden`);
+    assert.equal(shown().length, 9, `Spin ${k + 1}: nine cards in view`);
+    assert.ok(list.querySelector('.is-selected') === first.get(targetId), `Spin ${k + 1}: its card selected`);
+  }
+  // A Back undoes the third landing: the second (off the drum since the third Spin started) comes back to its own
+  // place with its own card (drum-back, D249).
+  const back = IDS.filter((id) => id !== IDS[12]);
+  motion.turnBack({ audible: at, cards: back.map(cardOf), targetId: IDS[3]!, select: true });
+  view.sync();
+  for (let t = at; t <= at + 3; t += 1 / 30) view.render(t);
+  assert.equal(motion.selectedId, IDS[3], 'the Back is on the card');
+  assert.equal(madeCards(), madeBefore, 'a Back makes no card');
+  assert.ok(list.querySelector('.is-selected') === first.get(IDS[3]!), "the card that came back is its own element");
+});
+
+test("the projector page's snapshots: a Spin's start or a new round makes only the songs it has never drawn", () => {
+  const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
+  const load = (cards: number[], rest: number, motionAt: number | null): void => {
+    const snapshot: Pick<DrumSnapshot, 'cards' | 'rest' | 'selectedId' | 'motion'> = {
+      cards, rest, selectedId: null,
+      motion: motionAt == null ? null : {
+        solve: { solver: 'spin', cardCount: cards.length, fromIndex: rest, targetIndex: (rest + 7) % cards.length, durationSec: 6, isCalm: false, minLaps: 1, seed: motionAt },
+        kind: 'spin', targetId: cards[(rest + 7) % cards.length]!, startMs: motionAt * 1000, landMs: (motionAt + 6) * 1000,
+      },
+    };
+    motion.load(snapshot, cardOf, (ms) => ms / 1000);
+  };
+  load(IDS, 0, null);
+  const { view, cards } = drumOn(motion);
+  const first = cards();
+  const madeBefore = madeCards();
+  // The Spin's snapshot: the last landing off the drum, the motion from its call.
+  load(IDS.slice(1), 0, 10);
+  view.sync();
+  for (let t = 10; t <= 17; t += 1 / 30) view.render(t);
+  assert.equal(madeCards(), madeBefore, "a Spin's snapshot makes no card");
+  for (const [id, card] of first) assert.equal(cards().get(id), card, `song ${id}'s card is the same element`);
+  // A new round: its own drum order, some songs new to this page. Only those get a card; the others keep theirs.
+  const round2 = [...IDS.slice(10).reverse(), 90, 91, 92];
+  load(round2, 0, null);
+  view.sync();
+  view.render(30);
+  assert.equal(madeCards(), madeBefore + 3, 'a card for each new song only');
+  for (const id of IDS.slice(10)) assert.equal(cards().get(id), first.get(id), `song ${id} keeps its card`);
+});

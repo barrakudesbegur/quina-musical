@@ -18,7 +18,7 @@
 // showing) is left out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import type { JournalEntry, PublicMessage, ShowState } from '@quina/protocol';
 import { PLAN, SECRET_PRIZE, savePlan } from '../../apps/cloud/test/support/plan.ts';
 import { Phone, startCloud, type Cloud } from './support/cloud.ts';
@@ -168,7 +168,27 @@ test('one whole show, every screen following', async ({ browser }) => {
   // ---- three landings --------------------------------------------------------------------------------------
   let state = await land(null);
   await expectScenes(screens, 'play');
+  // The drum keeps its covers (apps/stage/render/drum.ts): each Spin's start takes the last landing off the drum, and
+  // no card is drawn again and no cover asked for again (29 Nov: every cover vanished and loaded again as it spun).
+  const coverRequests: string[] = [];
+  const onRequest = (request: Request) => {
+    if (new URL(request.url()).pathname.startsWith('/covers/')) coverRequests.push(request.url());
+  };
+  show.on('request', onRequest);
+  await show.evaluate(() => {
+    const seen = { added: 0, removed: 0 };
+    new MutationObserver((records) => {
+      for (const r of records) {
+        seen.added += r.addedNodes.length;
+        seen.removed += r.removedNodes.length;
+      }
+    }).observe(document.getElementById('drum') as HTMLElement, { childList: true });
+    Object.assign(window, { e2eDrumCards: seen });
+  });
   for (let i = 0; i < 2; i++) state = await land(state.current?.songId ?? null);
+  show.off('request', onRequest);
+  soft(await show.evaluate(() => (window as unknown as { e2eDrumCards: unknown }).e2eDrumCards), 'two Spins draw no drum card again').toEqual({ added: 0, removed: 0 });
+  soft(coverRequests, 'two Spins ask for no cover again').toEqual([]);
   const playing = state.current?.songId;
   await soft(consolePage.getByTestId('now-playing')).toHaveAttribute('data-song-id', String(playing));
   await soft(player.getByTestId('now')).toHaveAttribute('data-song-id', String(playing));

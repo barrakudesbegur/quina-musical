@@ -62,14 +62,13 @@ export function createCoverElement(album: Album): HTMLDivElement {
 /**
  * A card on the projector's drum (D294, board Abans-28nov-Projector-Joc): the cover alone in its ink frame, with no
  * caption (the stage names the landed song under the drum), and a black layer the drum view darkens it with as it
- * turns away from the window (drum-look.ts `shadeAt`).
+ * turns away from the window (drum-look.ts `shadeAt`). The drum view makes one per song and keeps it (render/drum.ts).
  */
-export function createAlbumCard(album: Album, index: number): HTMLLIElement {
+export function createAlbumCard(album: Album): HTMLLIElement {
   const shade = document.createElement('div');
   shade.className = 'shade';
   const card = document.createElement('li');
   card.className = 'card';
-  card.dataset.index = String(index);
   card.append(createCoverElement(album), shade);
   return card;
 }
