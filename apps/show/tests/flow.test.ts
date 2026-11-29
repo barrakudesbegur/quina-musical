@@ -215,7 +215,7 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   assert.deepEqual(emitted(decided, 'check.cue').map((e) => [e.claimId, e.cue, e.manual ?? false]), [['cl-1', 'pass', false]]);
   assert.deepEqual(emitted(decided, 'claim.decided').map((e) => [e.claimId, e.verdict]), [['cl-1', 'valid']]);
   assert.deepEqual(h.show.winners.map((w) => [w.claimId, w.kind, w.cardId, w.winningSongId, w.position, w.name]), [['cl-1', 'line', card.id, winningSong, 3, null]]);
-  // The last card's plaque «Cartró correcte!» first, as between two cards (whats-left 3.4): no fanfare yet, its song on.
+  // The last card's plaque «Línia correcta!» first, as between two cards (whats-left 3.4): no fanfare yet, its song on.
   assert.deepEqual([h.show.scene, h.show.check?.info.cue], ['check', 'pass']);
   assert.deepEqual([sfxNames(decided), find(decided, 'cancelCheck')], [[], undefined]);
   h.advance(FLOW.check.passPlaqueSec - 0.1);

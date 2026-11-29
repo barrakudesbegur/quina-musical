@@ -122,7 +122,7 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     assert.ok(predicate(), 'condition never met');
     return out;
   };
-  /** The last card's pass shows its plaque «Cartró correcte!» for a moment (FLOW.check.passPlaqueSec): until its
+  /** The last card's pass shows its plaque («Línia correcta!» or «Quina correcta!») for a moment (FLOW.check.passPlaqueSec): until its
    * Celebration starts. */
   const throughPlaque = () => (show.check?.passAt != null ? until(() => show.check?.passAt == null, 10) : []);
   /** The presenter-paced Check (D107) on screen pressed through: each reveal, then its cue (and a last pass's plaque). */

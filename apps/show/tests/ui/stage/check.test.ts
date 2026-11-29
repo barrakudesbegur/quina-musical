@@ -23,7 +23,8 @@ import {
   type CheckStepView,
   type CheckVerdict,
 } from '../../../../stage/model/check.ts';
-import { checkResultDetail, STAGE_TEXT } from '../../../../stage/strings.ts';
+import { checkResultDetail, checkResultTitle, STAGE_TEXT } from '../../../../stage/strings.ts';
+import { S } from '../../../../player/strings.ts';
 import { UNKNOWN_CARD_TYPE_COLOR, knownCardTypes, readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { roundTitle } from '../../../../../packages/ui/plan.ts';
@@ -169,7 +170,14 @@ test('a Bingo\'s plaque, or one with no grid, sits over the middle of the card',
 test('the plate names the card being checked; the result plaque\'s words', () => {
   assert.equal(STAGE_TEXT.checkPlate(57), 'Cartró #57');
   assert.equal(STAGE_TEXT.checkResult.incomplete, 'Aquest cartró no té premi');
-  assert.equal(STAGE_TEXT.checkResult.complete, 'Cartró correcte!');
+  assert.equal(checkResultTitle('incomplete', 'line'), 'Aquest cartró no té premi');
+});
+
+test('a valid card\'s plaque names the win, as the phones\' ribbon does (D383, D315): «Línia correcta!», «Quina correcta!»', () => {
+  assert.equal(checkResultTitle('complete', 'line'), 'Línia correcta!');
+  assert.equal(checkResultTitle('complete', 'bingo'), 'Quina correcta!');
+  assert.equal(checkResultTitle('complete', 'line'), S.checkValid.line, 'the same words as the ribbon');
+  assert.equal(checkResultTitle('complete', 'bingo'), S.checkValid.bingo);
 });
 
 // ---- the card-type step: the badge, and when it gets its mark

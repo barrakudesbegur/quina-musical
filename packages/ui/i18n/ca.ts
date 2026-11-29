@@ -32,7 +32,9 @@ export const CA = {
   sponsors: { list: 'Patrocinadors', show: (name: string) => `${name}: mostra el logo més gran`, close: 'Tanca' },
   /** Under a bundle's headline prizes: how many smaller ones come with them. */
   morePrizes: (n: number) => (n === 1 ? 'i 1 premi més' : `i ${n} premis més`),
-  checkValid: 'Cartró correcte!',
+  /** A passing Check names its win, on the phones' ribbon (D315) and the projector's plaque (D383). The Desgraciat's
+   * standing win ends on stage, never in a projector Check (D383); the phones say «Tenim desgraciat!» for it (D316). */
+  checkValid: { line: 'Línia correcta!', bingo: 'Quina correcta!' } satisfies Record<Exclude<WinKind, 'standing'>, string>,
   checkInvalid: 'Aquest cartró no té premi',
   landed: 'Ha sonat',
   notLanded: 'No ha sonat',

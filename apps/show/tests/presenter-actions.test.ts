@@ -136,7 +136,7 @@ test("Aguanta in a Spin's last 0.15 s holds the song that lands at full volume: 
 });
 
 // ---------------------------------------------------------------------------------------- the last card's plaque
-test("the last card's pass shows «Cartró correcte!» before its Celebration (whats-left 3.4); a claim meanwhile is checked first", () => {
+test("the last card's pass shows its plaque («Línia correcta!», D383) before its Celebration (whats-left 3.4); a claim meanwhile is checked first", () => {
   const h = flow();
   landSongs(h, 4);
   h.send('claim', { cardId: card.id });

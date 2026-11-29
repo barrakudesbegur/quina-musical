@@ -6,7 +6,7 @@
 // the end, that the phones never got anything private:
 //   the show page unlocks by itself (no «Start show») → the doors, with the break playlist → «Començar la nit» (round 1's
 //   intro) → the sold cards → «Barreja» → three landings → Parlem → Aguanta → Suspense → a claim put under review
-//   and discarded → a Line claimed, checked press by press, «Cartró correcte!», celebrated → back to the round → a
+//   and discarded → a Line claimed, checked press by press, «Línia correcta!», celebrated → back to the round → a
 //   Bingo claimed for two cards, checked with automatic reveal (the first passes, the second fails), celebrated → the
 //   Interval → «Comença la quina» (round 2's intro) → «Barreja» → its first landing.
 // The claims are real wins: the Check decides (a card that fails it can't be accepted), so the show runs a fixed
@@ -270,9 +270,9 @@ test('one whole show, every screen following', async ({ browser }) => {
   await remote.until('«Destapa» ended Parlem', (s) => s.checkParlem === false && (s.check?.revealed.length ?? 0) === 1);
   const lineDone = await remote.checkByPresses(lineId);
   expect(lineDone.claims.find((c) => c.claimId === lineId)?.status, 'the Line passed its Check').toBe('valid');
-  // The last card's «Cartró correcte!» stays on screen before its Celebration (whats-left 3.4, 4c0de6a9:
+  // The last card's «Línia correcta!» stays on screen before its Celebration (whats-left 3.4, 4c0de6a9:
   // FLOW.check.passPlaqueSec, 2 s): the Check's cue `pass` on the projector, then the Celebration by itself.
-  await soft(show.getByTestId('check'), "the projector's «Cartró correcte!»").toHaveAttribute('data-cue', 'pass');
+  await soft(show.getByTestId('check'), "the projector's «Línia correcta!»").toHaveAttribute('data-cue', 'pass');
   await remote.until('the Line celebrated', (s) => s.scene === 'celebration' && s.celebration?.kind === 'line');
   // The Check's reveals were journaled as they came, so a reload comes back at them (whats-left 1.6, 5ac741bf): the
   // journal goes to the cloud link only, so they are read from the link's copy.

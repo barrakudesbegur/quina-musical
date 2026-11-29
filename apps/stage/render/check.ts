@@ -31,7 +31,7 @@ import {
   type TypeState,
 } from '../model/check.ts';
 import type { AnimDetail } from '../model/moments.ts';
-import { checkResultDetail, STAGE_TEXT } from '../strings.ts';
+import { checkResultDetail, checkResultTitle, STAGE_TEXT } from '../strings.ts';
 import type { CheckSceneView } from '../view.ts';
 import { CellParts, iconElement, type CellLook } from '../../../packages/ui/components/card-cell.ts';
 import { cellLook } from '../../../packages/ui/components/card-looks.ts';
@@ -333,7 +333,7 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
     const sank = fallen && miss ? (this.byStep.get(miss.step) ?? null) : null;
     for (const nodes of this.cells) setData(nodes.root, 'lifted', nodes === sank ? 'true' : null);
     if (!result) return;
-    const title = STAGE_TEXT.checkResult[result];
+    const title = checkResultTitle(result, check.kind);
     setText(this.resultTitle, title);
     const detail = checkResultDetail(result, miss?.title ?? null);
     this.result.setAttribute('aria-label', detail ? `${title}. ${detail}` : title);

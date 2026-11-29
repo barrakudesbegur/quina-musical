@@ -176,7 +176,7 @@ export const S = {
   // The Check's ribbon (D315, D316, D334): the words on the left, the card's number (`cardNumber`) on the right.
   checking: 'Comprovant',
   checkInvalid: { line: 'Línia incorrecta!', bingo: 'Quina incorrecta!', standing: 'Quina incorrecta!' } satisfies Record<PublicWinKind, string>,
-  checkValid: { line: 'Línia correcta!', bingo: 'Quina correcta!', standing: 'Tenim desgraciat!' } satisfies Record<PublicWinKind, string>,
+  checkValid: { ...CA.checkValid, standing: 'Tenim desgraciat!' } satisfies Record<PublicWinKind, string>,
 
   // Pause, offline, reconnecting
   pause: CA.pause,
