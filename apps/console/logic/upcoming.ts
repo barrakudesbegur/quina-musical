@@ -147,7 +147,7 @@ export interface Completion {
 
 /** When `card` completes its first Line or its Quina with the known order; null when it never does this round. */
 export function completionOf(card: PlayerCard, songs: RoundSongs, kind: 'line' | 'bingo'): Completion | null {
-  const at = (n: number | null): number | null => (n === null || songs.upcoming === null || n === 0 ? null : songs.upcoming[n - 1]);
+  const at = (n: number | null): number | null => (n === null || songs.upcoming === null || n === 0 ? null : (songs.upcoming[n - 1] ?? null));
   if (kind === 'bingo') {
     const n = songsUntil(songs, card.lines.flat());
     return n === null ? null : { n, rows: [], songId: at(n) };

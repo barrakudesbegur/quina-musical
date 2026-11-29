@@ -4,9 +4,8 @@
 // drops it publishes, the media keys, and macOS's refusal (Input Monitoring).
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID } from '@quina/protocol';
+import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, type ShowState } from '@quina/protocol';
 import { WII } from '../../../console/config.ts';
-import { FIXTURES } from '../../../../packages/ui/fixtures/states.ts';
 import type { RelayClient, RelayListener } from '../relay-client.ts';
 import { FakeHid, NOT_PERMITTED_ERROR, RECORDED, buttonsReport, hex, statusReport } from './fake-hid.ts';
 import { IDENTIFY_RUMBLE, SupervisorRemote } from './remote.ts';
@@ -53,6 +52,12 @@ class FakeRelay {
     return m.reqId as string;
   }
 }
+
+/** The UI's sample states (packages/ui/fixtures/states.ts), loaded by URL: they're the UI's test data, which its own
+ * config type-checks (this config's noUncheckedIndexedAccess isn't theirs). */
+const { FIXTURES } = (await import(new URL('../../../../packages/ui/fixtures/states.ts', import.meta.url).href)) as {
+  FIXTURES: Record<string, (now: number) => { state: ShowState }>;
+};
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(what: string, ok: () => boolean, ms = 2000): Promise<void> {

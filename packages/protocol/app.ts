@@ -11,8 +11,10 @@
 
 export const APP_PROTOCOL_VERSION = 1 as const;
 
-/** The supervisor's client id on the relay (it listens to the show's state there, as an admin that is not a console). */
-export const SUPERVISOR_CLIENT_ID = 'mac-app';
+/** The supervisor's client id on the relay (it listens to the show's state there, as an admin that is not a console,
+ * and hosts the Wii remote, M7). A console names a holder of D234's lock by the part before the dash, so the tablet
+ * reads «la manté Comandament» while the remote holds Aguanta or Parlem. */
+export const SUPERVISOR_CLIENT_ID = 'Comandament-mac';
 
 // ---- Swift → supervisor ----------------------------------------------------------------------------------------
 

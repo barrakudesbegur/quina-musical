@@ -4,14 +4,8 @@
 // x, y, z of the accelerometer's 8 high bits; at rest about 0x80 0x80 0x9a, 1 g on z); the status report carries the
 // battery in its sixth byte (0xc8 is a fresh pair of AAs).
 import { EventEmitter } from 'node:events';
-import { WII_BUTTONS, type WiiButton } from '../../../console/wii/report.ts';
+import { BITS, WII_BUTTONS, type WiiButton } from '../../../console/wii/report.ts';
 import type { HidBackend, HidDeviceInfo, HidHandle } from './hid.ts';
-
-/** The button bits of a report's first two bytes (as report.ts reads them). */
-const BITS: Record<WiiButton, readonly [number, number]> = {
-  left: [0, 0x01], right: [0, 0x02], down: [0, 0x04], up: [0, 0x08], plus: [0, 0x10],
-  two: [1, 0x01], one: [1, 0x02], b: [1, 0x04], a: [1, 0x08], minus: [1, 0x10], home: [1, 0x80],
-};
 
 /** Recorded reports, as hex: the remote at rest, a few keys held, a status report at 80 % and at 15 %. */
 export const RECORDED = {

@@ -93,7 +93,7 @@ export function missingCounts(cards: readonly PlayerCard[], landed: readonly num
   for (const card of cards) {
     const m = missingOf(card, set, kind);
     while (counts.length <= m) counts.push(0);
-    counts[m]++;
+    counts[m] = (counts[m] ?? 0) + 1;
   }
   return counts;
 }

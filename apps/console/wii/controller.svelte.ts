@@ -41,7 +41,7 @@ export class WiiController {
   /** The remote's battery (0..1) on this console, when it hosts the remote and the remote has said. */
   battery = $state<number | null>(null);
   /** What the other consoles' remotes report (through the relay). */
-  hosts = $state.raw<RemoteSummary>({ connected: false, lost: false, battery: null, drops: 0 });
+  hosts = $state.raw<RemoteSummary>({ connected: false, lost: false, battery: null, drops: 0, inApp: false });
   /** A remote is connected on this console or on another one. */
   readonly anyConnected = $derived(this.status === 'connected' || this.hosts.connected);
   /** The console shows each control's Wii button while a remote is connected anywhere. */

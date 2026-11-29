@@ -65,14 +65,16 @@ export function nearWins(card: PlayerCard, marks: CardMarks, { lineConfirmed, ro
       if (!marks.marked[li]?.[si]) missing.push(id);
     }),
   );
-  if (missing.length === 1) out.push({ cardId: card.id, kind: 'bingo', line: null, missingSongId: missing[0] });
+  const [only] = missing;
+  if (missing.length === 1 && only !== undefined) out.push({ cardId: card.id, kind: 'bingo', line: null, missingSongId: only });
   if (!lineConfirmed) {
     const seen = new Set<number>();
     card.lines.forEach((line, li) => {
       const gaps = line.filter((_, si) => !marks.marked[li]?.[si]);
-      if (gaps.length === 1 && !seen.has(gaps[0])) {
-        seen.add(gaps[0]);
-        out.push({ cardId: card.id, kind: 'line', line: li, missingSongId: gaps[0] });
+      const [gap] = gaps;
+      if (gaps.length === 1 && gap !== undefined && !seen.has(gap)) {
+        seen.add(gap);
+        out.push({ cardId: card.id, kind: 'line', line: li, missingSongId: gap });
       }
     });
   }

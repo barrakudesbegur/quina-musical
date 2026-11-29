@@ -805,6 +805,8 @@ export const S = {
     demo: 'Comandament de prova (només en desenvolupament)',
     /** The remote is connected to another console (the laptop's): this one shows it, it can't connect it. */
     elsewhere: "Connectat a la consola del portàtil.",
+    /** The remote is the Mac app's (its supervisor reads it, M7). */
+    inApp: "Connectat a l'app Quina Musical del portàtil.",
     battery: (level: number) => `Bateria ${Math.round(level * 100)} %`,
     batteryLow: 'Queda poca bateria: canvieu les piles al descans.',
     /** The remote's range (wii/drops.ts): how often it dropped lately. */

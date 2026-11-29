@@ -1,4 +1,4 @@
-// The supervisor as the Wii remote's console (D325, D361): on the supervisor's relay socket (client `mac-app`, an admin
+// The supervisor as the Wii remote's console (D325, D361): on the supervisor's relay socket (SUPERVISOR_CLIENT_ID, an admin
 // on this laptop), it keeps what the console's model keeps for the remote (the show's state, the Game plan, who is
 // connected) and does what the console does for it: works out the default action as the console draws it (with no pad
 // open: the supervisor has no screen), sends the commands, keeps D234's mirror of the two-level buttons and its

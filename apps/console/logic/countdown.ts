@@ -27,7 +27,10 @@ export function countdownBetween(startMs: number, endMs: number, nowMs: number):
 
 /** When the last counted song landed, or null. */
 export function lastLandingAtMs(state: ShowState): number | null {
-  for (let i = state.landings.length - 1; i >= 0; i--) if (!state.landings[i].undone) return state.landings[i].atMs;
+  for (let i = state.landings.length - 1; i >= 0; i--) {
+    const landing = state.landings[i];
+    if (landing && !landing.undone) return landing.atMs;
+  }
   return null;
 }
 

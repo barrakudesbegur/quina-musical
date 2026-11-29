@@ -37,7 +37,8 @@ export function helperTabAfter(tab: HelperTab, memory: TabMemory, state: Pick<Sh
   const next: TabMemory = { key, last };
   if (desgraciat && (key !== memory.key || (last && !memory.last))) return { tab: 'standing', memory: next };
   const tabs = helperTabsFor(state.round.kind);
-  if (!tabs.includes(tab)) return { tab: tabs[0], memory: next };
+  // helperTabsFor always lists five tabs: the first is the default.
+  if (!tabs.includes(tab)) return { tab: tabs[0] ?? tab, memory: next };
   return { tab, memory: next };
 }
 
@@ -72,7 +73,7 @@ export function standingSummary(standing: StandingInfo | null | undefined, valid
     seated: total === null ? null : total - count,
     share: total === null ? null : count / total,
     ids,
-    last: count === 1 && ids?.length === 1 ? ids[0] : null,
+    last: count === 1 && ids?.length === 1 ? (ids[0] ?? null) : null,
     gold: count >= 1 && count <= STANDING_GOLD_FROM,
   };
 }

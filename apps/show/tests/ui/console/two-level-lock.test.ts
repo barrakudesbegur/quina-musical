@@ -2,6 +2,7 @@
 // and this console's presses from the touch screen and the Wii, told to the engine once each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { SUPERVISOR_CLIENT_ID } from '@quina/protocol';
 import { LOCK_BUTTON, LockPresses, NO_PRESSES, WiiLockGate, consoleIds, heldByOther, holderName, isLockRefusal, isOwnId, lockedBy, wiiLockButton } from '../../../../console/logic/two-level-lock.ts';
 import { CONSOLE } from '../../../../console/config.ts';
 
@@ -84,6 +85,7 @@ test("the holder's name: its device label, accents back for the presets; none fo
   assert.equal(holderName('Mobil_admin-x1y2', presets), 'Mòbil admin');
   assert.equal(holderName('Tauleta-3f2a', presets), 'Tauleta');
   assert.equal(holderName('Portatil_tecnic-9z', presets), 'Portatil tecnic');
+  assert.equal(holderName(SUPERVISOR_CLIENT_ID, presets), 'Comandament', "the Mac app's remote (M7): «la manté Comandament»");
   assert.equal(holderName('tablet-ab12c', presets), null, "the Bus's default");
   assert.equal(holderName('local', presets), null, "the show page's own");
   assert.equal(holderName('', presets), null);

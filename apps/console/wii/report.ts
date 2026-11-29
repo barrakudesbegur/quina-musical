@@ -6,7 +6,7 @@ export const WII_BUTTONS = ['left', 'right', 'down', 'up', 'plus', 'two', 'one',
 export type WiiButton = (typeof WII_BUTTONS)[number];
 
 /** [byte index, bit mask] per button. */
-const BITS: Record<WiiButton, readonly [number, number]> = {
+export const BITS: Record<WiiButton, readonly [0 | 1, number]> = {
   left: [0, 0x01],
   right: [0, 0x02],
   down: [0, 0x04],
@@ -51,11 +51,13 @@ export interface AccelCalibration {
 export function parseReport(reportId: number, bytes: Uint8Array, cal: AccelCalibration): WiiReport | null {
   if ((reportId !== REPORT.buttons && reportId !== REPORT.buttonsAccel) || bytes.length < 2) return null;
   const pressed = new Set<WiiButton>();
+  const [b0 = 0, b1 = 0, x = 0, y = 0, z = 0] = bytes;
+  const buttons = [b0, b1] as const;
   for (const b of WII_BUTTONS) {
     const [i, mask] = BITS[b];
-    if (bytes[i] & mask) pressed.add(b);
+    if (buttons[i] & mask) pressed.add(b);
   }
-  const accel = reportId === REPORT.buttonsAccel && bytes.length >= 5 ? { x: (bytes[2] - cal.zero) / cal.perG, y: (bytes[3] - cal.zero) / cal.perG, z: (bytes[4] - cal.zero) / cal.perG } : null;
+  const accel = reportId === REPORT.buttonsAccel && bytes.length >= 5 ? { x: (x - cal.zero) / cal.perG, y: (y - cal.zero) / cal.perG, z: (z - cal.zero) / cal.perG } : null;
   return { pressed, accel };
 }
 
@@ -73,6 +75,7 @@ const BATTERY_FULL = 0xc8;
 
 /** A status report's battery level, 0..1, or null when it's too short. */
 export function parseStatus(bytes: Uint8Array): { battery: number } | null {
-  if (bytes.length < 6) return null;
-  return { battery: Math.min(1, bytes[5] / BATTERY_FULL) };
+  const level = bytes[5];
+  if (bytes.length < 6 || level === undefined) return null;
+  return { battery: Math.min(1, level / BATTERY_FULL) };
 }
