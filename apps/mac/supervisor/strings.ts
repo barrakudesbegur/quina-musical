@@ -413,7 +413,7 @@ export const T = {
     lagPlaceholder: 'Mil·lisegons',
     includes: 'Què inclou',
     includesPlaceholder: 'Un divisor, un HDMI sense fil…',
-    footer: "Es desa al repositori: cal fer-ne commit perquè el tingui l'altre portàtil.",
+    footer: 'Es desa en aquest portàtil.',
   },
 
   // ---- Adreces (§2.3) --------------------------------------------------------------------------------------------

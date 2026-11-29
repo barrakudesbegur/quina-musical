@@ -10,7 +10,8 @@ enum OwnMessage: Equatable {
   case appIncomplete(String)
   /// The bundled Node didn't start the supervisor (it keeps trying).
   case nodeFailed(String)
-  /// The supervisor can't start because the checkout's packages aren't installed (its log names the one missing).
+  /// The supervisor can't start because a package is missing from the app's code (its log names it): the app carries
+  /// its packages (D381), so it is a damaged copy.
   case packagesMissing(String)
 
   var title: String {
@@ -24,7 +25,7 @@ enum OwnMessage: Equatable {
     switch self {
     case .appIncomplete(let path): "A l'app \(path) li falta una part. Torneu-la a instal·lar."
     case .nodeFailed(let detail): "L'app ho torna a provar sola. \(detail)"
-    case .packagesMissing(let name): "El motor de l'app no troba «\(name)» a node_modules. Torneu a fer «npm run mac» des del codi, que els instal·la; l'app ho torna a provar sola."
+    case .packagesMissing(let name): "El motor de l'app no troba «\(name)». Torneu a instal·lar l'app."
     }
   }
 

@@ -1964,7 +1964,7 @@
           "value": "",
           "placeholder": "Un divisor, un HDMI sense fil…"
         },
-        "footer": "Es desa al repositori: cal fer-ne commit perquè el tingui l'altre portàtil.",
+        "footer": "Es desa en aquest portàtil.",
         "cancel": "Cancel·la",
         "save": "Desa"
       }

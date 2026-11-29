@@ -23,7 +23,7 @@ import Testing
     let m = OwnMessage.supervisorExited(code: 1, logPath: "/h/logs/supervisor.log", logTail: missing)
     #expect(m == .packagesMissing("@quina/protocol"))
     #expect(m.title == "Falten els paquets del codi")
-    #expect(m.detail.contains("«@quina/protocol»") && m.detail.contains("npm run mac"))
+    #expect(m.detail.contains("«@quina/protocol»") && m.detail.contains("Torneu a instal·lar l'app"))
   }
 
   @Test func anyOtherExitKeepsTheCodeAndTheLog() {
