@@ -225,6 +225,8 @@ export class Supervisor {
    */
   async shutdown(reason: 'quit' | 'idle' | 'replaced'): Promise<void> {
     this.server?.broadcast({ type: 'bye', reason });
+    // A setup step runs in its own process group: it goes with the supervisor (it resumes from its button).
+    this.setupRun?.run.stop();
     this.relay?.stop();
     this.relay = null;
     this.show?.detach();
@@ -1030,6 +1032,8 @@ export class Supervisor {
     this.world.sound.none = ready.test && engine?.sink === 'none' && !engine.lost;
     keepAwakeForShow(show.pid);
     this.adoptShow(show, ready);
+    // A calibration the last supervisor left clicking has no sheet any more: the clicks stop.
+    void show.send({ type: 'calibrate', screenId: null });
     this.setLife({ kind: 'running', sinceMs: ready.startedAtMs });
     if (this.world.cloud.origin) this.startLinkChild();
     // The windows the app keeps open (a new supervisor's view must list them, or the app would close them).
