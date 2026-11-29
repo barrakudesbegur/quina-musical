@@ -211,13 +211,16 @@ test('heat fires when a new sample starts; pause and link-lost when they change'
 });
 
 test('the Interval countdown ticks when what it says changes, once a minute at most', () => {
-  // guideEndMs = NOW + 140000: "3 minutes" until NOW + 20000, then "2 minutes"; under a minute it's "soon".
+  // guideEndMs = NOW + 140000: "3 minutes" until NOW + 20000, then "2 minutes", "1" for the last minute (F31), then
+  // "soon" once the time is up.
   const state = FIXTURES.interval(NOW).state;
   const at = (ms: number) => momentsOf(viewOf(state), inputs(NOW + ms));
   assert.deepEqual(diffMoments(at(0), at(19999)), []);
   assert.deepEqual(diffMoments(at(19999), at(20000)), [{ name: 'interval-rotate' }]);
-  assert.deepEqual(diffMoments(at(79999), at(80000)), [{ name: 'interval-rotate' }], '"soon"');
-  assert.deepEqual(diffMoments(at(80000), at(200000)), [], 'stays "soon" when overdue');
+  assert.deepEqual(diffMoments(at(79999), at(80000)), [{ name: 'interval-rotate' }], '"1"');
+  assert.deepEqual(diffMoments(at(80000), at(139999)), [], 'the last minute stays «1»');
+  assert.deepEqual(diffMoments(at(139999), at(140000)), [{ name: 'interval-rotate' }], 'the time is up');
+  assert.deepEqual(diffMoments(at(140000), at(200000)), [], 'and stays so when overdue');
 });
 
 test('the card type: marked after the lead, before the first reveal; a wrong type only at its cue, with the result', () => {

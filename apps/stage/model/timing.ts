@@ -12,11 +12,15 @@ export interface RoughCountdownOptions {
   coarseStepMin: number;
 }
 
-/** The rough countdown to `targetMs`, or null without a target. Under a minute (or overdue) is "soon". */
+/**
+ * The rough countdown to `targetMs`, or null without a target. Whole minutes round up, so the last minute reads 1
+ * (29 Nov, the user's F31: "dont show "<1" simply "1" min"); "soon" only once the time is up (or overdue: rounds start
+ * by hand).
+ */
 export function roughCountdown(targetMs: number | null, nowMs: number, options: RoughCountdownOptions): RoughCountdown | null {
   if (targetMs === null || !Number.isFinite(targetMs)) return null;
   const leftMin = (targetMs - nowMs) / 60_000;
-  if (leftMin <= 1) return { kind: 'soon' };
+  if (leftMin <= 0) return { kind: 'soon' };
   if (leftMin > options.clockAboveMin) return { kind: 'at', atMs: targetMs };
   if (leftMin < options.fineBelowMin) return { kind: 'minutes', minutes: Math.ceil(leftMin) };
   const step = Math.max(1, options.coarseStepMin);

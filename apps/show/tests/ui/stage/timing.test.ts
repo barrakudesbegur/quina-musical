@@ -15,14 +15,17 @@ test('the Interval ring empties from its start to the guide end, and never goes 
   assert.equal(ringLeft(10, 10, 0), 0);
 });
 
-test('a rough countdown: clock time when far, rounded minutes, then "soon"', () => {
+test('a rough countdown: clock time when far, rounded minutes, the last minute «1», then "soon" (F31)', () => {
   const min = 60_000;
   assert.equal(roughCountdown(null, 0, OPTS), null);
   assert.deepEqual(roughCountdown(120 * min, 0, OPTS), { kind: 'at', atMs: 120 * min });
   assert.deepEqual(roughCountdown(42 * min, 0, OPTS), { kind: 'minutes', minutes: 40 });
   assert.deepEqual(roughCountdown(8.2 * min, 0, OPTS), { kind: 'minutes', minutes: 9 });
   assert.deepEqual(roughCountdown(1.5 * min, 0, OPTS), { kind: 'minutes', minutes: 2 });
-  assert.deepEqual(roughCountdown(0.5 * min, 0, OPTS), { kind: 'soon' });
+  assert.deepEqual(roughCountdown(1 * min, 0, OPTS), { kind: 'minutes', minutes: 1 });
+  assert.deepEqual(roughCountdown(0.5 * min, 0, OPTS), { kind: 'minutes', minutes: 1 }, 'under a minute: «1», never «<1»');
+  assert.deepEqual(roughCountdown(1000, 0, OPTS), { kind: 'minutes', minutes: 1 }, 'down to the end');
+  assert.deepEqual(roughCountdown(0, 0, OPTS), { kind: 'soon' }, 'the time is up');
   assert.deepEqual(roughCountdown(-3 * min, 0, OPTS), { kind: 'soon' }, 'overdue: rounds start by hand');
 });
 
