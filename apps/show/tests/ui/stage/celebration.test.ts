@@ -1,6 +1,7 @@
 // The Celebration and the failed Check as the user approved them on 28 Nov: the title and its plate in the middle of the
 // screen with the light behind the title (D330), the Desgraciat's end as a Quina's (D331, no «QUINA POTRA!» on the
-// projector), and the failed Check's dizzy squashed nino (D332).
+// projector), and the failed Check's dizzy squashed nino (D332); and calm and clean since 29 Nov (F9): no drum behind it,
+// no ninos, cutting in under its flash.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -41,12 +42,22 @@ test("the rays turn behind the title's middle, so the light comes from behind «
   assert.ok(lightAt < plateTop);
 });
 
-test("the drum's victory lap shows through dimmed to half behind a Celebration (D330)", () => {
-  assert.match(CSS, /--stage-celebration-drum-cover: 0\.5;/);
-  assert.match(rule(".stage-root[data-scene='celebration'][data-drum='shown'] .stage__drum-cover"), /opacity: var\(--stage-celebration-drum-cover\);/);
+test('no drum and no ninos behind or round a Celebration: it draws on the plain night sky (F9)', () => {
+  assert.doesNotMatch(CSS, /celebration-drum-cover|celebration__sticker|stage-delay-ninos/);
+  assert.ok(!('celebration' in STAGE.stickers), 'no nino pool for a Celebration');
+  const source = readFileSync(new URL('render/celebration.ts', STAGE_DIR), 'utf8');
+  assert.doesNotMatch(source, /ninosFor|setNino|stickerImage/);
 });
 
-test("the Desgraciat's end is a Quina's Celebration (D331): «QUINA!», the Quina's ninos, the plate naming the round", () => {
+test('the Celebration cuts in under its flash: the drum\'s band and the scene before it go at once, it doesn\'t rise (F9)', () => {
+  // With motion: no fade of the band's cover, no rise or fade of the scene; stage.ts hides the scene before it at once.
+  assert.match(CSS, /@media \(prefers-reduced-motion: no-preference\) \{\n  \.stage-root\[data-scene='celebration'\] \.stage__drum-cover \{\n    transition: none;/);
+  assert.match(CSS, /@media \(prefers-reduced-motion: no-preference\) \{\n  \.scene--celebration\[data-anim='scene-enter'\]\.is-entering \{\n    opacity: 1;\n    transform: none;/);
+  const stage = readFileSync(new URL('stage.ts', STAGE_DIR), 'utf8');
+  assert.match(stage, /if \(scene === 'celebration' && !this\.reducedMotion\) \{\n      previous\.classList\.remove\('is-leaving'\);\n      setHidden\(previous, true\);/);
+});
+
+test("the Desgraciat's end is a Quina's Celebration (D331): «QUINA!», the plate naming the round", () => {
   assert.equal(celebrationLook('standing'), 'bingo');
   assert.equal(celebrationLook('bingo'), 'bingo');
   assert.equal(celebrationLook('line'), 'line');
@@ -56,10 +67,8 @@ test("the Desgraciat's end is a Quina's Celebration (D331): «QUINA!», the Quin
     if (view.body.scene !== 'celebration') return assert.fail(`${name}: ${view.body.scene}`);
     assert.equal(view.body.kind, 'bingo', name);
     assert.equal(STAGE_TEXT.shout[view.body.kind], 'QUINA!');
-    assert.equal(STAGE.stickers.celebration[view.body.kind], 'bingoCelebration');
     assert.equal(view.body.round.label, 'Quina del Desgraciat');
   }
-  assert.deepEqual(Object.keys(STAGE.stickers.celebration).sort(), ['bingo', 'line']);
   assert.deepEqual(Object.keys(STAGE.confetti).sort(), ['bingo', 'line']);
   assert.ok(!('lastStanding' in NINO_FOR), 'no pool of its own');
 });

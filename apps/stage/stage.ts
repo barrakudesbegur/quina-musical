@@ -321,13 +321,20 @@ class Stage {
     this.step();
   }
 
-  /** Swap scenes: the old one fades out, the new one enters (its `scene-enter` comes from the moments). */
+  /**
+   * Swap scenes: the old one fades out, the new one enters (its `scene-enter` or `celebrate-end` comes from the moments).
+   * The Celebration cuts in under its flash instead (`celebrate` ①, F9): the old scene goes at once, with no cross-fade.
+   */
   private show(scene: ShowScene): void {
     if (scene === this.active) return;
     const previous = this.active ? this.scenes[this.active].root : null;
     this.active = scene;
     this.enter(this.scenes[scene].root);
-    if (previous) this.leave(previous, () => this.active !== null && this.scenes[this.active].root !== previous);
+    if (!previous) return;
+    if (scene === 'celebration' && !this.reducedMotion) {
+      previous.classList.remove('is-leaving');
+      setHidden(previous, true);
+    } else this.leave(previous, () => this.active !== null && this.scenes[this.active].root !== previous);
   }
 
   private enter(el: HTMLElement): void {

@@ -1,9 +1,8 @@
 // The projector stage's tunables: the one place for the numbers the stage uses. Geometry is in the
-// reference box (1440×1080, the 4:3 projector), which is scaled to fit any screen and letterboxed. Look
+// reference box (1440×1080, the 4:3 projector), which is scaled to just fit the screen and then grows to fill it (F7). Look
 // values (colours, type, durations of CSS motion) are not here: they are CSS custom properties in
 // ui/tokens.css and stage/stage.css. Timings here are the ones the pure timing logic needs.
 import type { NinoMoment } from '../../packages/ui/concepts.ts';
-import type { CelebrationLook } from './view.ts';
 import type { NinoPose } from '../../packages/ui/ninos.ts';
 
 export const STAGE = Object.freeze({
@@ -62,22 +61,19 @@ export const STAGE = Object.freeze({
    *   Celebration is a Quina's, D331).
    * - `pause`: the meditating nino over «Tornem de seguida» while the presenters' Pausa is on; it breathes
    *   (ANIMATIONS.md › pause).
-   * - `celebration`: the Celebration's ninos at the sides (ANIMATIONS.md `celebrate` ⑥; board Projector-Linia), a pool
-   *   per look: a Line's and a Quina's one in each corner (the Desgraciat's end is a Quina's, D331), a different set
-   *   for each Celebration.
+   * A Celebration has no ninos (F9, 29 Nov): only its sponsors' stickers.
    */
   stickers: Object.freeze({
     checkFailed: 'failedCheck' as NinoMoment | null,
     standUp: 'standUp' as NinoMoment | null,
     before: 'before' as NinoMoment | null,
     pause: 'pause' as NinoMoment | null,
-    celebration: Object.freeze({ line: 'lineCelebration', bingo: 'bingoCelebration' } as Record<CelebrationLook, NinoMoment | null>),
   }),
   /**
    * The Celebration's layout in the box (px; boards Projector-Linia-D302, D330): «LÍNIA!» or «QUINA!» and the round's
-   * gold plate sit together in the middle of the screen, over the drum's victory lap (dimmed, stage.css
-   * `--stage-celebration-drum-dim`). `titleTop` and `plateTop` are their tops; `lightAt` is where the rays turn, behind
-   * the title's middle (its 272 px type at line height 0.9: 300 + 122), so the light comes from behind the shout (D330).
+   * gold plate sit together in the middle of the screen, on the plain night sky (F9: no drum behind them). `titleTop`
+   * and `plateTop` are their tops; `lightAt` is where the rays turn, behind the title's middle (its 272 px type at line
+   * height 0.9: 300 + 122), so the light comes from behind the shout (D330).
    */
   celebration: Object.freeze({ titleTop: 300, plateTop: 610, lightAt: 422 }),
   /**

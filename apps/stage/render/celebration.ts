@@ -1,15 +1,14 @@
-// The Celebration: "LÍNIA!" or "QUINA!" huge and tilted over the drum's victory lap (never the winning card numbers),
-// the round's name on its gold plate under it (U175 item 7), no prize (none on the projector for now, D311), a flash,
-// rays, the slow paper confetti raining (D185) and four ninos bouncing in at the corners (ANIMATIONS.md `celebrate`;
-// boards Projector-Linia and Projector-Linia-D302). The title and its plate sit together in the middle of the screen,
-// the rays turn behind the title (D330), and the drum's lap shows through dimmed behind them (stage.css). The
-// Desgraciat's end is a Quina's Celebration, «QUINA!» with the plate naming its round (D331). Each look's ninos come
-// from its own pool (`STAGE.stickers.celebration`). The scene itself moves on to play (Line) or the Interval (Bingo,
-// last standing) when the engine's scene changes. The Heat garland comes along across the top in the `win` pattern:
-// the party colours, a burst of light running along the string, flames when very hot (#84, D-t; ANIMATIONS.md
-// `celebrate` ⑦). The sponsors who gave the prize, with the money-only ones spread to the round (D312, D317), slap on
-// as their stickers round the title, its plate and the ninos (packages/ui sticker-collage-dom.ts; `celebrate` ⑤): each
-// prepared file as it is, all at one zoom (D328, D336), measured from the scene once it is laid out.
+// The Celebration, calm and clean (the user's F9, 29 Nov; ANIMATIONS.md `celebrate`; boards Projector-Linia and
+// Projector-Linia-D302): it cuts in under its flash on the plain night sky (no drum behind it, no other background, no
+// ninos): "LÍNIA!" or "QUINA!" huge and tilted (never the winning card numbers), the round's name on its gold plate under
+// it (U175 item 7), no prize (none on the projector for now, D311), rays turning behind the title (D330) and the slow
+// paper confetti raining (D185). The Desgraciat's end is a Quina's Celebration, «QUINA!» with the plate naming its round
+// (D331). The scene itself moves on to play (Line) or the Interval (Bingo, last standing) when the engine's scene
+// changes (`celebrate-end`). The Heat garland comes along across the top in the `win` pattern: the party colours, a
+// burst of light running along the string, flames when very hot (#84, D-t; ANIMATIONS.md `celebrate` ⑦). The sponsors
+// who gave the prize, with the money-only ones spread to the round (D312, D317), slap on as their stickers spread over
+// the screen round the title and its plate (packages/ui sticker-collage-dom.ts; `celebrate` ⑥): each prepared file as it
+// is, all at one zoom (D328, D336), measured from the scene once it is laid out.
 import { STAGE } from '../config.ts';
 import type { GarlandLook } from '../model/garland.ts';
 import type { AnimDetail } from '../model/moments.ts';
@@ -17,26 +16,13 @@ import { runPaperConfetti } from '../../../packages/ui/motion/paper-confetti.ts'
 import { paperCount } from '../model/layout.ts';
 import { STAGE_TEXT } from '../strings.ts';
 import type { CelebrationView } from '../view.ts';
-import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
+import { h, playAnim, setData, setText, setVar } from './dom.ts';
 import { Garland } from './garland.ts';
-import { stickerImage } from './parts.ts';
 import '../../../packages/ui/components/sticker.css';
 import '../../../packages/ui/components/particles.css';
-import { ninosFor } from '../../../packages/ui/concepts.ts';
-import { setNino } from '../../../packages/ui/components/nino-dom.ts';
 import { StickerCollageDom } from '../../../packages/ui/components/sticker-collage-dom.ts';
 import { boxObstacle, type CollageObstacle } from '../../../packages/ui/components/sticker-collage.ts';
 import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
-
-/** The corners the ninos stand in, one each. */
-const SPOTS = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
-
-/** A small number from a string key, the same for the same key. */
-function seedOf(key: string): number {
-  let n = 0;
-  for (const ch of key) n = (n * 31 + ch.charCodeAt(0)) % 9973;
-  return n;
-}
 
 export class CelebrationScene implements SceneRenderer<CelebrationView> {
   readonly root = sceneRoot('celebration');
@@ -54,8 +40,6 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
   private readonly shoutText: HTMLElement;
   /** The round's name under the shout: «QUINA 3», «QUINA DEL DESGRACIAT». */
   private readonly roundPlate: HTMLElement;
-  /** The ninos at the corners, one per spot, shown when the look has a pool. */
-  private readonly stickers: HTMLImageElement[];
   /** The prize's sponsors as stickers (D312). */
   private readonly collage = new StickerCollageDom('projector', STAGE_TEXT.prizeSponsors, 'celebration__collage');
   private key: string | null = null;
@@ -70,12 +54,6 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     this.shout = h('h1', 'shout', this.shoutText);
     // G2's plate, gold: the round's name is always gold (U175 item 7; it was orange).
     this.roundPlate = h('p', { class: 'plate celebration__round', data: { color: 'gold' } });
-    this.stickers = SPOTS.map((spot) => {
-      const img = stickerImage('lineCelebration', `celebration__sticker celebration__sticker--${spot}`) as HTMLImageElement;
-      img.dataset.spot = spot;
-      img.hidden = true;
-      return img;
-    });
     this.stagePanel = h(
       'div',
       'celebration',
@@ -85,7 +63,6 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
       this.shout,
       this.roundPlate,
       this.collage.root,
-      ...this.stickers,
     );
     this.stagePanel.dataset.testid = 'celebration';
     // Where the title, its plate and the rays' centre sit in the box (D330).
@@ -100,13 +77,6 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     setData(this.stagePanel, 'kind', body.kind);
     setText(this.shoutText, STAGE_TEXT.shout[body.kind]);
     setText(this.roundPlate, body.round.label);
-    // The look's ninos at the corners, different ones each Celebration (its key); none without a pool.
-    const moment = STAGE.stickers.celebration[body.kind];
-    const poses = moment ? ninosFor(moment, seedOf(body.key), this.stickers.length) : [];
-    this.stickers.forEach((img, i) => {
-      setHidden(img, i >= poses.length);
-      if (i < poses.length) setNino(img, { pose: poses[i] });
-    });
     if (body.key !== this.key) {
       this.key = body.key;
       this.showSponsors(body);
@@ -135,15 +105,14 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     }
   }
 
-  /** The prize's sponsors' collage, once the ninos and the fonts are in (so it measures them as drawn). */
+  /** The prize's sponsors' stickers, once the fonts are in (so it measures the title as drawn). */
   private showSponsors(body: CelebrationView): void {
     const key = body.key;
     this.pageAtMs = null;
     this.collage.clear();
     if (!body.sponsors.length) return;
-    const ninos = this.stickers.filter((img) => !img.hidden).map((img) => img.decode().catch(() => undefined));
     const fonts = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.then(() => undefined) : Promise.resolve();
-    void Promise.all([...ninos, fonts]).then(() => {
+    void fonts.then(() => {
       if (this.key !== key) return;
       void this.collage.show(
         body.sponsors.map((s) => ({ name: s.label, logo: s.logo })),
@@ -155,8 +124,8 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
 
   /**
    * Where the stickers may go, in the box's px, from the layout (offsets, which the entry's scale and slam don't
-   * change): below the garland and in from the edges, off the title's words, the plate and each nino shown, the first
-   * nearest the middle of the space under the plate. Null while the scene isn't laid out.
+   * change): below the garland and in from the edges, off the title's words and the plate, the first nearest the middle
+   * of the space under the plate. Null while the scene isn't laid out.
    */
   private collagePlace(): { region: { x: number; y: number; width: number; height: number }; obstacles: CollageObstacle[]; focus: { x: number; y: number } } | null {
     const panel = this.stagePanel;
@@ -174,10 +143,6 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     // The plate is placed by `left: 50%` and moved back by half its width (`translate`, which offsets don't count).
     const plateBox = { x: plate.offsetLeft - plate.offsetWidth / 2, y: plate.offsetTop, width: plate.offsetWidth, height: plate.offsetHeight };
     if (plateBox.width) obstacles.push(boxObstacle(grown(plateBox.x, plateBox.y, plateBox.width, plateBox.height), 2));
-    for (const img of this.stickers) {
-      if (img.hidden || !img.offsetWidth) continue;
-      obstacles.push(boxObstacle(grown(img.offsetLeft, img.offsetTop, img.offsetWidth, img.offsetHeight), turn(img)));
-    }
     const region = { x: collageInset, y: collageTop, width: width - 2 * collageInset, height: height - collageTop - collageInset };
     const below = plateBox.width ? plateBox.y + plateBox.height : height / 2;
     return { region, obstacles, focus: { x: width / 2, y: (below + height) / 2 } };

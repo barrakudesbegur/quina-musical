@@ -134,8 +134,6 @@
   --stage-delay-stand-up: 300ms; /* the Desgraciat intro's nino, after the name */
   --stage-dur-flash: 120ms;
   --stage-dur-slam: 600ms;
-  --stage-delay-ninos: 600ms; /* celebrate ⑥: a Celebration's ninos pop in as the title lands */
-  --stage-celebration-drum-cover: 0.5; /* a Celebration's cover over the drum's lap: dimmed to half (D330) */
   --stage-dur-rays: 20s;
   --stage-dur-rotate: 400ms;
   --stage-dur-idle: 8s;
@@ -316,9 +314,12 @@
   opacity: 1;
 }
 
-/* A Celebration: the drum's victory lap shows through dimmed, so the shout reads over it (D330). */
-.stage-root[data-scene='celebration'][data-drum='shown'] .stage__drum-cover {
-  opacity: var(--stage-celebration-drum-cover);
+/* `celebrate` ①: the drum's band goes at once under the Celebration's flash, with no fade, and the Celebration draws on
+   the plain night sky (F9: no drum behind it). Reduced motion has no flash: the band fades as usual. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage-root[data-scene='celebration'] .stage__drum-cover {
+    transition: none;
+  }
 }
 
 /* The whole screen, in box px (F7): nothing letterboxed. */
@@ -430,6 +431,15 @@
   opacity: 0;
   transform: translateY(var(--stage-rise));
   transition: none;
+}
+
+/* `celebrate` ①: the Celebration comes in where it stands, at once, under its flash (F9: no rise, no cross-fade; the
+   scene it replaces goes at once too, stage.ts). Reduced motion: it fades in, as every scene. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene--celebration[data-anim='scene-enter'].is-entering {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* `idle`: titles before, between and after the rounds float gently. */
@@ -2767,64 +2777,12 @@
   height: 100%;
 }
 
-/* The prize's sponsors as stickers (D312; celebration.ts packs them round the title, the plate and the ninos, in the
-   box's px): the whole box, under the ninos, never catching a click. */
+/* The prize's sponsors as stickers (D312; celebration.ts spreads them over the screen round the title and the plate, in
+   the box's px, F9): the whole screen, never catching a click. */
 .celebration__collage {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-
-/* The ninos at the corners (`celebrate` ⑥): a Line's and a Quina's four as board Projector-Linia draws them. */
-.celebration__sticker {
-  position: absolute;
-  width: auto;
-}
-
-.celebration__sticker--topLeft {
-  left: 2.75rem;
-  top: 6rem;
-  height: 14.75rem;
-  rotate: -8deg;
-}
-
-.celebration__sticker--topRight {
-  right: 3.25rem;
-  top: 6.25rem;
-  height: 14.375rem;
-  rotate: 9deg;
-}
-
-.celebration__sticker--bottomLeft {
-  left: 4.5rem;
-  bottom: 2.75rem;
-  height: 18.125rem;
-  rotate: -4deg;
-}
-
-.celebration__sticker--bottomRight {
-  right: 4rem;
-  bottom: 2.5rem;
-  height: 18.75rem;
-  rotate: 5deg;
-}
-
-.celebration[data-anim='celebrate'] .celebration__sticker {
-  transition: opacity var(--dur-fast) linear var(--stage-delay-ninos);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .celebration[data-anim='celebrate'] .celebration__sticker {
-    transition:
-      transform var(--stage-dur-sticker) var(--ease-bounce) var(--stage-delay-ninos),
-      opacity var(--dur-fast) linear var(--stage-delay-ninos);
-  }
-}
-
-.celebration[data-anim='celebrate'].is-entering .celebration__sticker {
-  transform: translateY(var(--stage-title-drop)) scale(0.4);
-  opacity: 0;
-  transition: none;
 }
 
 .celebration__rays {
@@ -3367,7 +3325,7 @@
   .shuffle__tile.is-flying,
   .shuffle__tile.is-flying .shuffle__lift,
   .shuffle__tile.is-flying .shuffle__spin,
-  .celebration[data-anim='celebrate'].is-entering :is(.shout, .celebration__sticker) {
+  .celebration[data-anim='celebrate'].is-entering .shout {
     transform: none;
   }
 
