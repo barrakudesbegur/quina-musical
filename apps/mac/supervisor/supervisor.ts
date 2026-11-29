@@ -725,6 +725,15 @@ export class Supervisor {
     for (let k = 2; presets.some((p) => p.id === id); k += 1) id = `${base}-${k}`;
     writePresets(this.repo, [...presets, { id, name, lagMs: c.lagMs, includes }]);
     this.world.presets = readPresets(this.repo);
+    // «Desa com a projector…» from a calibration: that screen takes the new preset, its calibration done.
+    const cal = this.world.calibration;
+    if (cal) {
+      void this.show?.send({ type: 'calibrate', screenId: null });
+      this.world.calibration = null;
+      const next = changeScreen(this.world.settings, cal.screen, { preset: id });
+      if (next) this.saveSettings(next);
+      else this.pushScreens();
+    }
     this.changed();
     return done;
   }
