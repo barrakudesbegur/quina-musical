@@ -611,6 +611,13 @@ export interface ShowState {
    * projector or the public feed; not journaled. Optional in the type only, as `audioStalled`.
    */
   musicAlert?: { kind: 'silence' | 'loadFailed'; sinceMs: number; song: SongRef | null } | null;
+  /**
+   * The Check's own Parlem (D363, D368; `hold` in scene `check`): the revealed song, and a ✗'s broken loop, ducked under
+   * the presenters' voices. The round's Hold under the Check says nothing about it. A claim made in Parlem starts its
+   * Check with it on; «Destapa» (a reveal) and the cue end it; turning it on turns «Seguides» off; Pausa's end turns it
+   * on (D128). False outside a Check. PRIVATE (consoles); not journaled. Optional in the type only, as `musicAlert`.
+   */
+  checkParlem?: boolean;
   /** The round in play is the night's last: the plan's last round (whats-left 1.2; never without a plan). The corn-seed
    * storm's button shows in it (D155; SceneContext.lastRound), and after it comes only the end of the night. */
   lastRound: boolean;

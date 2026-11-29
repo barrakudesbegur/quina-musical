@@ -164,9 +164,10 @@ test('a command the table does not know is left to the engine', () => {
   assert.equal(sceneAllows('overrideNextRecipe', sceneContext(flowOf(null))), true);
 });
 
-test('no Hold toggle during a Check: releasing it would bring the song back mid-Check (engine rule)', () => {
+test("the Check's own Parlem through the whole Check (D368); no Aguanta there: nothing lands in a Check", () => {
   const c = controlsModel(fixture('check'));
-  assert.equal(c.hold.enabled, false);
+  assert.equal(c.hold.enabled, true);
+  assert.equal(c.stay.enabled, false);
 });
 
 test('Skip follows the Interval playlist exactly as the engine does', () => {

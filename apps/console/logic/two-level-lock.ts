@@ -1,5 +1,5 @@
-// The lock mirror of the two-level buttons (D234): while one console holds Parlem (→ Pausa) or Aguanta (→ Suspens), the
-// other consoles show that button locked until it's let go. Each console tells the engine when it presses and lets go of
+// The lock mirror of the two-level buttons (D234): while one console holds Parlem (→ Pausa), Aguanta (→ Suspens) or the
+// Check's «Destapa» (→ «Seguides», D368), the other consoles show that button locked until it's let go. Each console tells the engine when it presses and lets go of
 // one (`twoLevelHold { button, on }`), from the touch screen and from the Wii remote (B is Aguanta's, − and + Parlem's);
 // the state's `twoLevelHeld` names the holder (the relay's `from`, a clientId). Only a mirror: `hold`, `pause` and
 // `suspense` still do the work, and the engine refuses another console's press `busy`, which the lock explains (no
@@ -108,10 +108,10 @@ export function lockedBy(
 }
 
 /** The commands D234's lock covers: the engine refuses them from any console but the holder's. */
-const LOCKED_COMMANDS: ReadonlySet<string> = new Set(['hold', 'pause', 'suspense', 'twoLevelHold']);
+const LOCKED_COMMANDS: ReadonlySet<string> = new Set(['hold', 'pause', 'suspense', 'checkNext', 'checkAuto', 'twoLevelHold']);
 
 /**
- * A refusal the lock explains: `hold`, `pause`, `suspense` (or the mirror's own `twoLevelHold`) refused `busy`, «held by
+ * A refusal the lock explains: `hold`, `pause`, `suspense`, a Check's `checkNext` and `checkAuto` (or the mirror's own `twoLevelHold`) refused `busy`, «held by
  * <clientId>», because another console holds a two-level button (the engine enforces D234: of two presses within the
  * network latency, the first wins). No toast: the lock says so on the screen, and the remote rumbles its «no».
  */

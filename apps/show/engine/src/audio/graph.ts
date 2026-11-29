@@ -3,7 +3,7 @@
 //   the breaks' and the end's sets (tracks, their echo-outs) → [breaks] [end] → intervalBus → holdDuck ┘ (under the music)
 //   Hold music → [holdMusic], the error Hold music → [fail], the victory track and the Celebration's loop → [win],
 //     the intro track → [intros] → holdBus → bedDuck (Parlem in a Celebration) → checkDuck.hold ┤
-//   a Check's revealed songs (a ✗'s through its broken tape) and knocks → checkBus → [check] ┤
+//   a Check's revealed songs (a ✗'s through its broken tape) and knocks → checkBus (its gain: the Check's Parlem) → [check] ┤
 //   deck fader → echo send → echo (delay ⟲ HPF · feedback) → echo return → [djFx] ┤
 //   deck fader → reverb send → convolver → HPF → reverb return → [djFx] ┤
 //   synth layers (riser, snare roll, swell, impact) → synthBus → [djFx] ┤
@@ -76,7 +76,7 @@ export class AudioGraph {
    * high-pass treat it like the songs. */
   intervalBus: GainNode;
   holdBus: GainNode;
-  /** A Check's snippets: never ducked. */
+  /** A Check's sounds: never under the Hold or Check ducks; its gain is the Check's own Parlem (`checkTalk`, D368). */
   checkBus: GainNode;
   /** Parlem in a Celebration (D117): the Hold music bus (its victory track or loop) ducks under the voices. */
   bedDuck: GainNode;

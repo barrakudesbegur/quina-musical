@@ -238,6 +238,12 @@ test('one whole show, every screen following', async ({ browser }) => {
   await soft(consolePage.getByTestId('check-board')).toHaveAttribute('data-card-id', String(CARDS[0]));
   await soft(show.getByTestId('check'), 'the projector, nothing revealed yet').toHaveAttribute('data-revealed', '0');
   const lineId = checking.check?.claimId as string;
+  // The Check's own Parlem (D363, D368): on through the Check, shown pressed on the console's board; «Destapa» ends it.
+  await remote.command('hold', { on: true, duck: true });
+  await remote.until("the Check's Parlem", (s) => s.checkParlem === true && s.scene === 'check');
+  await soft(consolePage.getByTestId('check-board').locator('.check-board__talk button'), 'Parlem pressed in the Check').toHaveAttribute('aria-pressed', 'true');
+  await remote.command('checkNext', { claimId: lineId, step: 0 });
+  await remote.until('«Destapa» ended Parlem', (s) => s.checkParlem === false && (s.check?.revealed.length ?? 0) === 1);
   const lineDone = await remote.checkByPresses(lineId);
   expect(lineDone.claims.find((c) => c.claimId === lineId)?.status, 'the Line passed its Check').toBe('valid');
   // The last card's «Cartró correcte!» stays on screen before its Celebration (whats-left 3.4, 4c0de6a9:

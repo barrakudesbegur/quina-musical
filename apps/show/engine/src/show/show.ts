@@ -443,6 +443,13 @@ export interface IntroMusicEffect {
   fadeSec: number;
   levelDb: number;
 }
+/** The Check's own Parlem (D363, D368): its sounds (the revealed song, a ✗'s broken loop, the knocks) duck to `db`, or
+ * come back (0). */
+export interface CheckTalkEffect {
+  type: 'checkTalk';
+  db: number;
+  seconds: number;
+}
 /** Parlem in a Celebration (D117): the Hold music bus (its victory track or loop) ducks to `db`, or comes back (0). */
 export interface BedDuckEffect {
   type: 'bedDuck';
@@ -561,6 +568,7 @@ export type Effect =
   | SuspenseHoverEffect
   | CheckRevealEffect
   | CheckDuckEffect
+  | CheckTalkEffect
   | CancelCheckEffect
   | CelebrationMusicEffect
   | IntervalMusicEffect
@@ -845,8 +853,10 @@ export class Show {
   reviewMarks = new Map<string, { revealed: CheckStep[]; autoOff: boolean }>();
   /** The marks each Claim's Check has as last journaled (`claim.revealed`), by claim id; none at 0. */
   journaledReveals = new Map<string, number>();
-  /** `checkAuto`: reveal in a row (the Wii's A held, or the tablet's toggle). */
+  /** `checkAuto`: reveal in a row (the Wii's A held, or «Destapa» held on the tablet, D368). */
   checkAutoOn = false;
+  /** The Check's own Parlem (D363, D368; the state's `checkParlem`): its sounds ducked under the voices. Not journaled. */
+  checkParlem = false;
   /** The Desgraciat's finale (D161, D166–D172): its finalists in order; `byHand`, a removal left one standing. */
   finale: { cardIds: number[]; byHand: boolean } | null = null;
   /** The presenters gave the finale's cue (the Celebration is on). */
@@ -1002,9 +1012,9 @@ export class Show {
           this.celebrationHold(reqId, c.on, c.duck);
           break;
         }
-        // A review's Parlem (D118): the duck in place; the round never leaves the Check's Hold.
+        // The Check's own Parlem (D363, D368): it ducks the Check's sounds; the round never leaves the Check's Hold.
         if (this.scene === 'check') {
-          this.holdMode(c.on ?? !(this.hold?.ducked ?? true));
+          this.checkHold(reqId, c.on, c.duck);
           break;
         }
         const on = c.on;
@@ -1786,12 +1796,15 @@ export class Show {
    * own press again (the other button) takes over. It clears by itself after TWO_LEVEL.timeoutSec.
    */
   /**
-   * The two-level button a command belongs to (D234's lock): Pausa is Parlem's (`hold`), Suspens Aguanta's (`stay`);
-   * a `hold` is the button of the mode it enters, and its tap off (or a toggle while holding) the current mode's.
+   * The two-level button a command belongs to (D234's lock): Pausa is Parlem's (`hold`), Suspens Aguanta's (`stay`),
+   * a Check's reveal and «Seguides» «Destapa»'s (`reveal`, D368); a `hold` is the button of the mode it enters, and its
+   * tap off (or a toggle while holding) the current mode's. In a Check a `hold` is always Parlem's.
    */
   twoLevelButtonOf(c: Command): TwoLevelButton | null {
     if (c.cmd === 'pause') return 'hold';
     if (c.cmd === 'suspense') return 'stay';
+    if (c.cmd === 'checkNext' || c.cmd === 'checkAuto') return 'reveal';
+    if (c.cmd === 'hold' && this.scene === 'check') return 'hold';
     if (c.cmd !== 'hold') return null;
     if (c.duck !== undefined && c.on !== false) return c.duck ? 'hold' : 'stay';
     const holding = this.status === 'hold' && this.hold != null;
@@ -1901,6 +1914,7 @@ export class Show {
     this.volumesMovedAt = this.env.now();
     this.pushVolumes();
     // The song under Parlem follows its slider at once.
+    if (key === 'songsParlem' && this.checkParlem) this.out.push({ type: 'checkTalk', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     if (key === 'songsParlem' && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     }
@@ -2818,7 +2832,6 @@ export class Show {
       scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, paused: this.pause != null,
       intervalMusic: this.pause != null || this.bed === 'interval',
       lastRound: this.isLastRound(),
-      reviewing: this.check?.info.reviewing === true,
     };
   }
 
@@ -2836,6 +2849,7 @@ export class Show {
     this.scene = scene;
     this.endThrow();
     if (previous === 'celebration') this.out.push({ type: 'bedDuck', db: 0, seconds: HOLD.releaseSec });
+    if (previous === 'check') this.setCheckParlem(false);
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
     this.sceneSinceMs = atMs;
     this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}) }, atMs);
@@ -2887,6 +2901,8 @@ export class Show {
    */
   claim(cardId: number, kind: WinKind) {
     const from = this.scene;
+    // Parlem on as the claim comes in (the round's, or a Celebration's): the Check starts with its own Parlem on (D368).
+    const talking = from === 'celebration' ? this.celebration?.parlem === true : from === 'play' && this.status === 'hold' && this.hold != null && this.hold.ducked !== false;
     // A Spin in flight is cancelled like Hold does ('hold'); too close to its landing, the Hold comes right after.
     this.holdOn(null);
     if (this.transition?.afterLanding === 'hold') this.transition.afterLanding = 'claim';
@@ -2911,6 +2927,7 @@ export class Show {
       this.setScene('check');
     }
     (this.batch ??= { claimIds: [], celebration: null }).claimIds.push(claim.claimId);
+    if (talking && !this.pause) this.setCheckParlem(true);
     // A new card to check: the Celebration waits for it.
     this.celebrationNext = null;
     this.autoCheck = true;
@@ -3075,6 +3092,8 @@ export class Show {
     const k = run.info.revealed.length;
     const song = run.songs[k];
     if (!song) return;
+    // «Destapa» ends the Check's Parlem (D368): the revealed song plays out.
+    this.setCheckParlem(false);
     const at = this.env.now() + FLOW.check.revealLeadSec;
     const { sound, durationSec } = stepSound(song, claim.kind, FLOW.check);
     // From the first reveal the music goes far down under the sounds (U85: as before, for now).
@@ -3128,6 +3147,8 @@ export class Show {
   /** `checkAuto` (D117): reveal in a row while on. Turning it on reveals at once a Check waiting for its first press. */
   setCheckAuto(on: boolean) {
     this.checkAutoOn = on;
+    // «Seguides» reveals: it ends the Check's Parlem, as «Destapa» does (and Parlem turns it off, checkHold).
+    if (on) this.setCheckParlem(false);
     const run = this.check;
     if (!run) return;
     if (!on) {
@@ -3184,6 +3205,8 @@ export class Show {
    */
   cue(run: CheckRun, claim: ClaimInfo, pass: boolean, manual = false) {
     const atMs = this.env.nowMs();
+    // The cue ends the Check's Parlem (D368): «Celebrem!» or «Fallada» once they've finished talking.
+    this.setCheckParlem(false);
     run.autoAt = null;
     run.awaitPress = false;
     run.info.cue = pass ? 'pass' : 'fail';
@@ -3211,6 +3234,31 @@ export class Show {
     // as between two cards, and the round goes back to the fail moment's Hold.
     if (this.batchWinners().length) this.celebrationNext = { claimId: claim.claimId, step: run.info.revealed.length + 1 };
     else run.failAt = this.env.now() + FLOW.check.nextCardSec;
+  }
+
+  /**
+   * The Check's own Parlem (D363, D368): a tap toggles it (`hold {on, duck}`, as on the play screen). It ducks the
+   * Check's sounds (the revealed song, a ✗'s broken loop) and turns «Seguides» off (D368: it stops reveals in a row). It
+   * never lands a song and never leaves the Check's Hold: the round's music under the Check stays as it is. Aguanta has
+   * nothing to hold in a Check (nothing lands there anyway).
+   */
+  checkHold(reqId: string | null, on: boolean | undefined, duck: boolean | undefined) {
+    if (duck === false && on !== false) return this.reject(reqId, 'hold', 'invalid', 'no Aguanta in a Check: nothing lands there');
+    if (on ?? !this.checkParlem) {
+      if (this.checkParlem) return;
+      this.setCheckParlem(true);
+      if (this.checkAutoOn) this.setCheckAuto(false);
+      return;
+    }
+    if (!this.checkParlem) return this.reject(reqId, 'hold', 'notHolding', 'Parlem is off');
+    this.setCheckParlem(false);
+  }
+
+  /** The Check's Parlem on or off, its sounds ducked to the Parlem level (the songsParlem slider) or back up. */
+  setCheckParlem(on: boolean) {
+    if (this.checkParlem === on) return;
+    this.checkParlem = on;
+    this.out.push({ type: 'checkTalk', db: on ? this.parlemDb() : 0, seconds: on ? HOLD.duckSec : HOLD.releaseSec });
   }
 
   /** A Claim decided by its cue (or by hand from a Review), journaled. A valid Claim makes a Winner. */
@@ -4073,6 +4121,10 @@ export class Show {
       else if (this.status === 'hold' && this.hold && !this.hold.ducked) this.holdMode(true);
     }
     if (run && run.info.revealed.length && run.info.cue == null) this.out.push({ type: 'checkDuck', on: true });
+    if (this.scene === 'check') {
+      // In a Check, its own Parlem comes back on over what resumes (D128, D368), until «Destapa» or the cue.
+      this.setCheckParlem(true);
+    }
   }
 
   /**
@@ -4453,6 +4505,7 @@ export class Show {
       padHold: this.padHeld ? { effect: this.padHeld.effect, sinceMs: this.padHeld.sinceMs, intensity: this.padHeld.intensity } : null,
       audioStalled: this.audioStall ? { ...this.audioStall } : null,
       musicAlert: this.musicAlert ? { ...this.musicAlert } : null,
+      checkParlem: this.checkParlem,
     };
   }
 

@@ -224,11 +224,11 @@ export function canToggleAuto(check: CheckInfo | null): boolean {
 
 /**
  * The mode Parlem's button shows pressed (D363, D368), on the claim pad and through the whole Check: in a Check its own
- * Parlem, which only ducks the revealed song (the round stays in the Check's Hold underneath, so the round's Hold says
- * nothing about it); anywhere else the round's Hold (logic/hold-modes.ts).
+ * Parlem (`checkParlem`), which only ducks the revealed song (the round stays in the Check's Hold underneath, so the
+ * round's Hold says nothing about it); anywhere else the round's Hold (logic/hold-modes.ts).
  */
-export function talkMode(state: Pick<ShowState, 'status' | 'hold' | 'scene' | 'celebration'> | null): HoldMode | null {
-  if (state?.scene === 'check') return null;
+export function talkMode(state: Pick<ShowState, 'status' | 'hold' | 'scene' | 'celebration' | 'checkParlem'> | null): HoldMode | null {
+  if (state?.scene === 'check') return state.checkParlem ? 'talk' : null;
   return activeHoldMode(state);
 }
 

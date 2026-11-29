@@ -130,7 +130,7 @@ test('the remote under the lock: a key of a button held elsewhere is refused who
 
 test('the refusals the lock explains: hold, pause, suspense or the mirror itself, busy, held by another console', () => {
   const busy = (cmd: string, detail?: string) => ({ cmd, reason: 'busy' as const, detail });
-  for (const cmd of ['hold', 'pause', 'suspense', 'twoLevelHold']) assert.equal(isLockRefusal(busy(cmd, 'held by Mobil_admin-x1y2')), true, cmd);
+  for (const cmd of ['hold', 'pause', 'suspense', 'checkNext', 'checkAuto', 'twoLevelHold']) assert.equal(isLockRefusal(busy(cmd, 'held by Mobil_admin-x1y2')), true, cmd);
   assert.equal(isLockRefusal(busy('hold')), false, 'busy for another reason');
   assert.equal(isLockRefusal(busy('endGame', 'held by x')), false);
   assert.equal(isLockRefusal({ cmd: 'hold', reason: 'wrongScene', detail: 'held by x' }), false);

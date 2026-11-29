@@ -10,7 +10,8 @@
     «Vàlid · següent» or «Fallada», or the shared Celebration's «Celebrem!» (`celebrationNext`). The big button is the
     default action (A, → or PageDown; hook check-pace). «Destapa» is a TwoLevelButton: a tap reveals one; held
     (CONSOLE.escalateHoldMs) «Seguides» latches on (`checkAuto`, D107): «Destapant…», the body sunk and panning its
-    stripes, the strip solid «SEGUIDES»; a tap (or A) stops it. Its strip also shows the remote's A held, which reveals
+    stripes, the strip solid «SEGUIDES»; a tap (or A) stops it. Held on another console it shows locked here (D234: the
+    padlock, «la manté <console>»), as Parlem and Aguanta do. Its strip also shows the remote's A held, which reveals
     in a row while it's held. The cue has no second level. In the night's last round «Tempesta» (the corn-seed storm,
     D155) sits in the top row between «Enrere» and «Revisió manual», far from the big button. During Pausa the board
     has no pause panel: Parlem shows it (locked on, «PAUSA» on its strip) and carries A, which ends it.
@@ -33,6 +34,7 @@
     talkMode,
   } from '../logic/check.ts';
   import { CONSOLE } from '../config.ts';
+  import { holderName } from '../logic/two-level-lock.ts';
   import { summarizeClaims } from '../logic/claims.ts';
   import { songTitleOf } from '../logic/show-data.ts';
   import { S } from '../strings.ts';
@@ -86,6 +88,11 @@
   /** «Destapa» while revealing, «Destapant…» while «Seguides» is on (the two-level big button), else the cue's. */
   const form = $derived(bigButton(state, check));
   const autoOn = $derived(form?.form === 'seguides');
+  /** D234: «Destapa» held on another console, by name, while it's locked here. */
+  const revealHeldBy = $derived.by(() => {
+    const label = model.heldElsewhere('reveal');
+    return label === null ? null : (holderName(label, CONSOLE.labelPresets) ?? S.cluster.anotherConsole);
+  });
   /** The cue's big button (no second level), from the Check's stage. */
   const cue = $derived.by(() => {
     const B = S.check.big;
@@ -162,7 +169,7 @@
         <TwoLevelButton
           {...look}
           class="check-board__go"
-          note={next ? null : autoOn ? S.check.big.revealingNote : S.check.big.revealNote}
+          note={revealHeldBy !== null ? S.cluster.heldElsewhere(revealHeldBy) : next ? null : autoOn ? S.check.big.revealingNote : S.check.big.revealNote}
           lead={S.cluster.holdFor}
           busy={autoOn}
           active={autoOn ? 2 : null}
@@ -170,9 +177,12 @@
           holdMs={CONSOLE.escalateHoldMs}
           data-anim="check-pace"
           data-stage={state?.stage}
-          disabled={!press || !model.can(press.cmd)}
+          disabled={!press || !model.can(press.cmd) || revealHeldBy !== null}
+          badge={revealHeldBy !== null ? { icon: 'lock', label: S.cluster.heldElsewhereLong(revealHeldBy) } : null}
           ontap={go}
           onescalate={() => model.act('checkAuto', { on: true })}
+          onpress={() => model.twoLevelPress('reveal', 'touch')}
+          onletgo={() => model.twoLevelRelease('reveal', 'touch')}
         >
           {@render nextSong()}
         </TwoLevelButton>

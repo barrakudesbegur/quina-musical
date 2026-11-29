@@ -78,11 +78,10 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['play', { scene: 'play' }, [...PLAY, 'claim', 'finale', 'finaleCue']],
     // The corn-seed storm in the night's last round too (D155).
     ['play, the last round', { scene: 'play', lastRound: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'storm']],
-    // Parlem on a review's screen (D118); during the reveals the −/+ hold means review.
-    ['check, under review', { scene: 'check', reviewing: true }, ['back', 'claim', ...CHECK, 'celebrationMusic', 'hold']],
-    ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
+    // The Check's own Parlem through the whole Check (D368).
+    ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
     ['interval after the last round', { scene: 'interval', lastRound: true }, ['roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'throw']],
-    ['check', { scene: 'check' }, ['back', 'claim', ...CHECK, 'celebrationMusic']],
+    ['check', { scene: 'check' }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic']],
     // Parlem in every Celebration (D117).
     ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic']],
     ['celebration (Bingo)', { scene: 'celebration', celebrating: 'bingo' }, ['hold', 'confirmLine', 'roundIntro', 'claim', 'celebrationMusic', 'interval']],
@@ -582,22 +581,80 @@ test('the songs still to come (D162, D170): only when the tablet asks, in the Qu
   assert.ok(!JSON.stringify(h.show.snapshot()).includes(JSON.stringify(QUEUE.slice(3, 8))), 'the order is not in the state');
 });
 
-test('Parlem on a review\'s screen (D118): the duck in place, the round still in its Check, nothing lands', () => {
+test('the Check\'s own Parlem (D368): through the whole Check it ducks the revealed song, never lands, the round\'s Hold untouched', () => {
   const h = flow();
   landSongs(h, 4);
   h.send('claim', { cardId: card.id });
-  assert.deepEqual(rejected(h.send('hold', { on: false })), ['wrongScene'], 'not while revealing');
-  h.send('checkReview', { claimId: 'cl-1' });
-  assert.equal(h.show.sceneContext().reviewing, true);
-  const off = h.send('hold', { on: false });
-  assert.deepEqual(rejected(off), []);
-  assert.equal(find(off, 'duck')?.db, 0, 'Parlem off: the song comes back up');
-  assert.deepEqual([h.show.scene, h.show.status, h.show.hold?.ducked], ['check', 'hold', false]);
+  assert.equal(h.show.snapshot().checkParlem, false, 'opening a Check (Parlem off before the claim) leaves it off');
+  h.send('checkNext', { claimId: 'cl-1', step: 0 });
+  const on = h.send('hold', { on: true, duck: true });
+  assert.deepEqual(rejected(on), []);
+  assert.ok((find(on, 'checkTalk')?.db ?? 0) < 0, 'the revealed song ducks under the voices');
+  assert.ok(!find(on, 'duck'), "the round's music under the Check stays as it is");
+  assert.deepEqual([h.show.snapshot().checkParlem, h.show.scene, h.show.status, h.show.hold?.reason], [true, 'check', 'hold', 'claim']);
   const position = h.show.position;
   h.advance(30);
-  assert.equal(h.show.position, position, 'nothing lands during a review');
-  assert.ok((find(h.send('hold', { on: true }), 'duck')?.db ?? 0) < 0, 'and Parlem on again');
-  assert.equal(h.show.hold?.ducked, true);
+  assert.equal(h.show.position, position, 'nothing lands while they talk');
+  assert.deepEqual(rejected(h.send('hold', { on: true, duck: false })), ['invalid'], 'no Aguanta in a Check');
+  const off = h.send('hold', { on: false });
+  assert.equal(find(off, 'checkTalk')?.db, 0, 'Parlem off: the revealed song comes back up');
+  assert.deepEqual(rejected(h.send('hold', { on: false })), ['notHolding']);
+  // A toggle (no `on`) and a review: Parlem works there too.
+  h.send('hold', {});
+  assert.equal(h.show.snapshot().checkParlem, true);
+  h.send('checkReview', { claimId: 'cl-1' });
+  h.send('hold', {});
+  assert.equal(h.show.snapshot().checkParlem, false, 'under review as well');
+});
+
+test('«Destapa», «Seguides» and the cue end the Check\'s Parlem; Parlem turns «Seguides» off; a claim in Parlem starts in it (D368)', () => {
+  const h = flow();
+  landSongs(h, 4);
+  h.send('hold', { on: true, duck: true }); // Parlem on the play screen, as the claim comes in
+  h.send('claim', { cardId: card.id });
+  assert.equal(h.show.snapshot().checkParlem, true, 'the Check starts in Parlem');
+  const reveal = h.send('checkNext', { claimId: 'cl-1', step: 0 });
+  assert.equal(find(reveal, 'checkTalk')?.db, 0, '«Destapa» ends it: the revealed song plays out');
+  assert.equal(h.show.snapshot().checkParlem, false);
+  // «Seguides» on, then Parlem: the reveals in a row stop.
+  h.send('checkAuto', { on: true });
+  assert.equal(h.show.checkAutoOn, true);
+  h.send('hold', { on: true, duck: true });
+  assert.deepEqual([h.show.checkAutoOn, h.show.check?.info.auto, h.show.snapshot().checkParlem], [false, false, true]);
+  // «Seguides» on again ends Parlem (it reveals, as «Destapa» does).
+  h.send('checkAuto', { on: true });
+  assert.equal(h.show.snapshot().checkParlem, false);
+  h.send('checkAuto', { on: false });
+  // Up to the cue, Parlem while they talk, then the cue ends it.
+  h.until(() => h.show.check?.info.revealed.length === h.show.check?.info.revealed.length);
+  for (let i = 0; i < 12 && !h.show.claims[0].cueNext; i++) h.send('checkNext', { claimId: 'cl-1', step: h.show.check!.info.revealed.length });
+  assert.ok(h.show.claims[0].cueNext, 'at the cue');
+  h.send('hold', { on: true, duck: true });
+  assert.equal(h.show.snapshot().checkParlem, true, 'Parlem at the cue while they talk');
+  const cue = h.send('checkNext', { claimId: 'cl-1', step: h.show.check!.info.revealed.length });
+  assert.equal(find(cue, 'checkTalk')?.db, 0, '«Celebrem!» ends it');
+  assert.equal(h.show.snapshot().checkParlem, false);
+  h.until(() => h.show.scene === 'celebration');
+  assert.equal(h.show.snapshot().checkParlem, false, 'false outside a Check');
+});
+
+test('Pausa in a Check: the revealed song saved and resumed, «Tornem de seguida», then the Check\'s Parlem back on (D368, D128)', () => {
+  const h = flow();
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  h.send('checkNext', { claimId: 'cl-1', step: 0 });
+  h.advance(1);
+  const paused = h.send('pause', { on: true });
+  assert.ok(find(paused, 'pausePlayback'), 'the revealed song saved with the rest of the playback (D314)');
+  assert.equal(find(paused, 'pauseOverlay')?.on, true, '«Tornem de seguida»');
+  assert.deepEqual(rejected(h.send('checkNext', { claimId: 'cl-1', step: 1 })), ['wrongScene'], 'the reveals wait');
+  const back = h.send('pause', { on: false });
+  assert.equal(find(back, 'resumePlayback')?.discard, false, 'it resumes');
+  assert.ok(back.some((e) => e.type === 'checkDuck' && e.on), 'the music far down again under the Check');
+  assert.ok((find(back, 'checkTalk')?.db ?? 0) < 0, 'Parlem back on over what resumes');
+  assert.ok(!find(back, 'replaySong'), 'no restart: nothing replayed');
+  assert.equal(h.show.snapshot().checkParlem, true);
+  assert.equal(h.show.snapshot().musicAlert ?? null, null);
 });
 
 test('a discarded Review: no sound, the next card, or the round back in plain Parlem over the music from before the Check', () => {
@@ -689,7 +746,9 @@ test('Back during a Check undoes the landing; undecided Claims survive and wait 
   assert.deepEqual(live(h).check?.info.revealed, []);
   assert.equal(h.show.claims[0].outcome, 'incomplete');
   assert.deepEqual(rejected(h.send('next')), ['wrongScene']);
-  assert.deepEqual(rejected(h.send('hold', { on: false })), ['wrongScene'], 'the Check decides first');
+  // Parlem off in a Check is the Check's own Parlem (D368): it never releases the round's Hold; the Check decides first.
+  assert.deepEqual(rejected(h.send('hold', { on: false })), ['notHolding'], 'the Check decides first');
+  assert.equal(h.show.status, 'hold');
 });
 
 test('the Celebration music changes without blocking anything; «Música de fons» is refused since D366; Parlem only ducks it (D117)', () => {

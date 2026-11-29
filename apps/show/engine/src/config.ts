@@ -1033,7 +1033,7 @@ export const DRUMROLL = Object.freeze({
  * releases by itself (SUSPENSE.autoReleaseSec), so its lock waits that long too.
  */
 export const TWO_LEVEL = Object.freeze({
-  timeoutSec: Object.freeze({ hold: 0.8 + 10, stay: 0.8 + SUSPENSE.autoReleaseSec + 10 }),
+  timeoutSec: Object.freeze({ hold: 0.8 + 10, stay: 0.8 + SUSPENSE.autoReleaseSec + 10, reveal: 0.8 + 10 }),
 });
 
 /**

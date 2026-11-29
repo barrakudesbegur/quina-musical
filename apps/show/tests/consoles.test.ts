@@ -188,6 +188,11 @@ const LOCKED = {
     ['suspense', { on: false }],
     ['suspense', { on: false, cancel: true }],
   ],
+  reveal: [
+    ['checkAuto', { on: true }],
+    ['checkAuto', { on: false }],
+    ['checkNext', { claimId: 'cl-1', step: 0 }],
+  ],
 } as const;
 const lockedBy = (h: ReturnType<typeof setup>, sender: string | null, button: TwoLevelButton = 'hold') =>
   LOCKED[button].map(([cmd, fields]) => rejection(from(h, sender, cmd, fields as never)));
@@ -211,6 +216,25 @@ test('D234: while a console holds a button, another’s commands of that button 
     // Other commands are not the lock's.
     assert.deepEqual(rejected(from(h, LAPTOP, 'setVolume', { key: 'master', percent: 80 })), []);
   }
+});
+
+test('D234 and D368: «Destapa» held on one console locks the Check\'s reveals and «Seguides» for the others; Parlem still works', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  h.send('claim', { cardId: 17 });
+  assert.equal(h.show.scene, 'check');
+  twoLevel(h, TABLET, { button: 'reveal', on: true });
+  assert.equal(heldOf(h)?.button, 'reveal');
+  for (const r of lockedBy(h, LAPTOP, 'reveal')) assert.equal(r?.reason, 'busy');
+  assert.equal(h.show.check?.info.revealed.length, 0, 'nothing revealed by the other console');
+  assert.deepEqual(rejected(from(h, LAPTOP, 'hold', { on: true, duck: true })), [], "the Check's Parlem is another button");
+  assert.deepEqual(rejected(from(h, TABLET, 'checkAuto', { on: true })), [], 'the holder latches «Seguides»');
+  assert.equal(h.show.checkAutoOn, true);
+  twoLevel(h, TABLET, { button: 'reveal', on: false });
+  assert.deepEqual(rejected(from(h, LAPTOP, 'checkAuto', { on: false })), [], 'let go: everyone again');
+  assert.ok(TWO_LEVEL.timeoutSec.reveal > 0.8, 'a lost release clears by itself');
 });
 
 test('D234: the other two-level button works as usual on another console (screens.md)', () => {

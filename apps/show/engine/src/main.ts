@@ -524,6 +524,8 @@ function apply(effect: Effect): void {
       return checkPlayer.reveal(effect.claimId, effect.step, effect.nextSongId);
     case 'checkDuck':
       return checkPlayer.duck(effect.on);
+    case 'checkTalk':
+      return graph.glide(graph.checkBus.gain, effect.db, effect.seconds);
     case 'cancelCheck':
       return checkPlayer.cancel();
     case 'celebrationMusic':
