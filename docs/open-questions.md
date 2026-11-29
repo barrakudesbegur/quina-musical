@@ -8,6 +8,41 @@ The only list of what waits on the user: decisions with the default in force mea
 
 ## Decisions
 
+### U253 · «menú ›» in the Mac app's «Preparació» (D389)
+Two of the setup checklist's items, now in the Mac app's Comprovacions, point at the console's menu: «A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)» and «Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)». Inside the Mac app, «menú» could be read as the app's own menu.
+- (a) Keep the words as the console had them (built).
+- (b) Say «menú de la consola ›» in both (the build agent's and the orchestrator's recommendation; it changes words the user quoted, so it's the user's call).
+
+### U254 · When the «Preparació» ticks clear (D389)
+The ticks are kept in the laptop's settings.json, so they survive the app's, the supervisor's and the show's restarts.
+- (a) Every time the show is stopped («Aturar el show», or «Sortir» while it runs); anything ticked while it's stopped stays for the next start (built; the orchestrator's default, the build agent's recommendation). A new Game comes after the evening's preparation, so clearing there would wipe the ticks made before the start.
+- (b) Only when a new Game starts («Partida nova»): the last night's ticks stay visible until then.
+
+### U255 · The «Ara sona» label over the pads and the Check (D390)
+The user's F16 took the «Ara sona» and «Següent» labels off the console's song panels. The compact one-line «Ara sona» over the claim pad, the finalists' pad, Cerca and the Check board (D199) still shows its label: there it tells the song playing from the card's songs being revealed in a Check.
+- (a) Keep the label there (built; the build agent's recommendation).
+- (b) Remove it there too.
+
+### U256 · The laptop's Enter in the claim pad (D391)
+On the screen, ↵ under the 9 makes the typed number a candidate (the user's F20). On the laptop's keyboard, + adds a candidate and Enter means «Comprovar», like the Wii's A and the clicker.
+- (a) Enter stays «Comprovar» (built; the build agent's recommendation: Enter means "submit" everywhere else, and a single card is checked with one key).
+- (b) Enter matches the on-screen ↵ and adds a candidate.
+
+### U257 · Songs whose end loop reaches into a quieter ending (F19)
+A song left playing (D239: Parlem, Aguanta, the auto-advance off) loops its last 8-bar phrase, else 4 bars, before its last 8 s. With Besos fixed (F19), 23 of the 135 songs' end loops still reach into a clearly quieter ending, 4–14 dB down: among them Barbie Girl, Like a Prayer, Hey Ya!, The Way You Make Me Feel, Fiebre and Mamma Mia. The loop is meant to repeat the song before its ending, but the engine only keeps the last 8 s out.
+- (a) Bound the loop by the bars' levels in the analysis, so it repeats before the ending gets quieter; it needs an ear check on those songs (the build agent's recommendation; not built, since it's a new rule).
+- (b) Leave it as it is.
+
+### U258 · The drum's slide back after a failed Check (D394)
+After a Line's Celebration the drum slides down into its band and the last-3 row slides up (the user's F9). A failed Check still returns to the round with the old fade.
+- (a) The same slide after a failed Check too, for consistency (the build agent's recommendation).
+- (b) Only after a Celebration, as the user asked (built).
+
+### U259 · The stickers beside «QUINA!» on a 4:3 screen (D394)
+On a 4:3 screen «QUINA!» leaves too little room beside it for a sticker, so with 4 to 7 sponsors they sit lower and at the sides; on 16:9 some also go beside the title.
+- (a) Fine as it is (the build agent's recommendation).
+- (b) Shrink them so some also fit beside the title on 4:3.
+
 ### U238 · Four songs flagged for quality, before the cards
 No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 and #83 (remix titles; data/out/repertoires/2026/quality.json). #73 and #133 were kept. A swap needs a download, prep, an R2 push and new cards before 4 Dec.
 - (a) Keep all four (the recommendation, unless one sounds bad to the user; D270 already says #117 is the right song).
@@ -65,11 +100,6 @@ Before the finale the engine only sees the cards in play, unsold ones included (
 - (b) Entry also accepts a card that fell on the latest landing, and the finale applies D180 among the finalists: the landing that took them all doesn't count, and they're back in, with no "Enrere".
 - (c) Nothing: the presenters start the finale earlier (with about 5–10 standing, as the growing button suggests), so it doesn't happen.
 Built as (b) (Sound engine, 593fef2), as a reading of D180 applied among the finalists being entered. It's easy to change if the user picks otherwise.
-
-### U159 · The numbered slip for winners
-The user on the canvas: "What is this field? we dont papereta concept. please read glosary. If it is the card, it should be readonly or no field directly". The field was labelled "Papereta", which isn't the glossary's word. The model does have a **numbered slip**: the glossary's Winner is "noted by name or by a numbered slip handed to them", event.md says "their name, or a numbered slip we hand them", and the organizers' 2025 notes say "s'entrega un paper amb un número per a identificar posteriorment a la persona". The card's number is already known from the claim.
-- (a) Keep the slip: the winner form has an optional slip number next to the name, with a clearer label.
-- (b) Drop slips: the card's number identifies the winner, who shows the card to collect the prize. The glossary and event.md change.
 
 ### U150 · The finalists on the phones
 - (a) The phones show the finalists' figures too.
@@ -322,6 +352,7 @@ Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/h
 
 ## Answered
 
+- **U159 · The numbered slip for winners** (2026-11-29) → D388: (b), for the software: no slip number; the card's number, which every Claim carries, identifies the winner.
 - **U252 · The app icon** (2026-11-29) → D386: (b), the ball of covers, centred, its hanger to the top edge, a thicker badge grid.
 - **U251 · The sound of a claim checked in the Desgraciat round** (2026-11-29) → D384: (a), its sounds stay.
 - **U248 · How the Mac app reaches a spare laptop** → D379: notarized with the Apple Developer account, shipped as a .dmg from GitHub Actions, Sparkle updates (29 Nov).

@@ -40,14 +40,14 @@ After the tech rehearsal comes the code freeze (timeline.md), so P1 must be done
 
 | # | P | What's wrong | Source | Owner |
 |---|---|---|---|---|
-| 2.1 | P0 | **The claim pad hides Parlem, Aguanta and Següent, and songs keep landing while numbers are typed** (fairness; game-rules: the presenters stop new songs on a claim) **28 Nov night:** the agreed pad board covers the cluster; asked the user (U245). | V, F | Frontend |
+| 2.1 | P0 | **The claim pad hides Parlem, Aguanta and Següent, and songs keep landing while numbers are typed** (fairness; game-rules: the presenters stop new songs on a claim) **28 Nov night:** the agreed pad board covers the cluster; asked the user (U245). **29 Nov evening (§14, D391):** no song lands while the pad is open (it holds the round in Aguanta). | V, F | Frontend |
 | 2.2 | P0 | **False winners after a discarded Bingo:** the button read «CELEBREM! el #76 i el #261 han guanyat», #76 being the Line's winner; the projector showed an empty screen (logic/check.ts:230-232) **Built (1b5b803a):** the console named every valid Claim once no Check was on screen; the projector kept a faded card on an empty Check scene (now the round shows while an earlier pass waits for «Celebrem!»). The engine was right. Verify pending. | V (new) | Frontend |
 | 2.3 | P0 | **Parlem shows as on (striped) at every intro, Interval and Celebration**, and a tap there ends a Line's Celebration straight into the next song (D117: Parlem only ducks) **Built (00d3fe00):** Parlem shows on only when on; in a Celebration it only ducks; Aguanta disabled there. | V, F, S | Frontend and Sound engine |
 | 2.4 | P0 | **Engine presenter actions reproduced wrong by Sound engine:** Back after a Check's cue leaves the round stuck; Pausa from Aguanta blocks Next; the two-level lock refuses every other console's hold; `newRound` kills the intro track; Aguanta in a Spin's last 0.15 s becomes Parlem; Parlem off over Hold music lands a song; `newRound` mid-play throws the round away. V found the plain cases of Parlem, Pausa and Aguanta right **Built (a3edb1c1):** Enrere after a cue refused, Pausa from Aguanta, the lock per button; Aguanta in a Spin's last 0.15 s was already right. Parlem off over Hold music stays «Reprèn» (with f5's Hold-music questions); newRound's two bugs are in the night-start work. | S | Sound engine |
 | 2.5 | P1 | «Següent» names the pre-drawn Queue's song at the doors, intros and breaks, then another after the Shuffle **Built (51df6301):** no next song named before the Shuffle. | V, F | Sound engine (1.1) and Frontend |
 | 2.6 | P1 | A console that joins late or reloads has no song history («Aquesta consola no ha vist…») | V (new) | Frontend, Sound engine |
-| 2.7 | P1 | «Ara sona» wrong (D196): «No sona cap cançó» under the Celebration's and victory music, two cards stacked in Pausa, none at the intro; the doors show Enrere and Comprovar greyed (D195) | V, F | Frontend |
-| 2.8 | P1 | Auto-advance stops at every final Phase while «Auto» stays green **The cause removed (c63dcb76):** the 20-song guess that sent every round to its final Phase is gone (D335). | F | Sound engine, Frontend |
+| 2.7 | P1 | «Ara sona» wrong (D196): «No sona cap cançó» under the Celebration's and victory music, two cards stacked in Pausa, none at the intro; the doors show Enrere and Comprovar greyed (D195) **29 Nov evening (§14):** a Celebration's «Ara sona» names its music. | V, F | Frontend |
+| 2.8 | P1 | Auto-advance stops at every final Phase while «Auto» stays green **The cause removed (c63dcb76):** the 20-song guess that sent every round to its final Phase is gone (D335). **29 Nov evening (D387):** the final Phase no longer turns auto-advance off at all. | F | Sound engine, Frontend |
 | 2.9 | P1 | Sizes: at 1194×834 the doors, Celebration and Pausa pages overflow (header and cluster scroll away); on a 390 px phone the cluster takes a third of the screen and the Check's buttons fall off it | V, F | Frontend |
 | 2.10 | P1 | Not built: the remote's drawing (Comandament, D93), the voices and drum roll (Veus-Redoble, D198), Horari in the menu, D291 | V, F | Frontend, Sound engine |
 | 2.11 | P2 | The menu's «Xuleta del pla B» can't close; generic «ara no es pot fer»; the header keeps the finished round; tablet-portrait header clipping; «Llançament» after every round; Pace messages before the night **29 Nov (25703741):** «Llançament» slim on the phone's doors; the schedule chip and the menu agree; Futur says it fills after the Barreja; the test tools' text. Ritme and Auto at the doors stay (the agreed Consola-Portes ② draws them). The end-of-night header: U247. | V, F | Frontend |
@@ -60,10 +60,10 @@ After the tech rehearsal comes the code freeze (timeline.md), so P1 must be done
 | 3.1 | P0 | **The public Shuffle shows all 135 covers of the repertoire, not the round's 70:** half the covers flying into the drum can never come up (fairness: event.md › Fairness) **Built (3cc36d66):** the Shuffle shows the round's pool (70). | V, F | Sound engine and Frontend |
 | 3.2 | P1 | **In play, and the Desgraciat's play: not the agreed look (D294, `Abans-28nov-Projector-Joc`).** Live: three huge flat covers, a thin window, a small «QUINA 1» over the left cover, a plain title and lilac artist, the current song plus two earlier. Agreed: about 9 covers on a curved drum with a floor shadow, a thick glowing gold window and ink pointer, the gold «QUINA N» plate, an ink-stroked title with a gold artist, the oval-lamp garland, the starfield, the three earlier songs **Being built (28 Nov night).** The Celebrations show this drum dimmed behind them (D330), so they show the live drum until it lands. **Built (a9ea68b3):** the agreed drum (about 9 covers on the curve, the gold window, the ink pointer, the floor shadow), the gold «QUINA N» plate, the ink-stroked title and gold artist, the three earlier songs, the starfield on every scene; no titles on the drum's covers; the Celebrations show it dimmed. Long titles: D344. Verify pending. | V, F | Frontend |
 | 3.3 | P1 | **The other scenes: built to the board the user picks** (before the night D297, the Check D303, the Line D302, the finale D301, the Break D308, «QUINA POTRA!» D310; every sponsor a sticker, D309), with the agreed look's starfield and ink-stroked titles **28 Nov night:** built the Line's and the Quina's Celebration to the approved board (D330: centred, the light from behind the title), the Desgraciat's end as a Quina's (D331, no «QUINA POTRA!» on the projector) and the failed Check's nino (D332) (b2b5189f); the drum behind them is still the live one until 3.2. The Break (D333) and the phones' ribbon (D334) are with the user for a second look. | V, F | Frontend, after the answers |
-| 3.4 | P1 | Wrong whatever the board: the Check's «CARTRÓ #N» grey from the first reveal (orange until a fail on both boards); the type badge's ✓ an empty disc from the second Check; the failed ✗ half size and low; «Cartró correcte!» never shown for the last card (the engine goes straight to the Celebration); a round total «de 12» shown (D305: none on any screen); the intro's drum shows the last round's song; an empty lower half between the Shuffle and the first Spin; a «?» and a blank cover in the grid; no rough countdown before the night **Built:** «Cartró correcte!» for the last card, 2 s before the Celebration (4c0de6a9; `FLOW.check.passPlaqueSec`, to set by eye); no round total (6f0b31f9). **The intro's drum (a9ea68b3):** covered (starry sky) until the Shuffle's covers are in. | V, F | Frontend; Sound engine for «Cartró correcte!» |
+| 3.4 | P1 | Wrong whatever the board: the Check's «CARTRÓ #N» grey from the first reveal (orange until a fail on both boards); the type badge's ✓ an empty disc from the second Check; the failed ✗ half size and low; «Cartró correcte!» never shown for the last card (the engine goes straight to the Celebration); a round total «de 12» shown (D305: none on any screen); the intro's drum shows the last round's song; an empty lower half between the Shuffle and the first Spin; a «?» and a blank cover in the grid; no rough countdown before the night **Built:** «Cartró correcte!» for the last card, 2 s before the Celebration (4c0de6a9; `FLOW.check.passPlaqueSec`, to set by eye); no round total (6f0b31f9). **The intro's drum (a9ea68b3):** covered (starry sky) until the Shuffle's covers are in. **29 Nov evening (D394):** the fanfare and impact sound on «Celebrem!», before the plaque. | V, F | Frontend; Sound engine for «Cartró correcte!» |
 | 3.6 | P1 | **No prizes on the projector for now (D311):** take them out of a round's intro (the Especial's and the Desgraciat's too), the Quina's Celebration and «QUINA POTRA!»; D311 lists every place, as the starting point for later **Built (56d45198):** every prize off the projector; the places are listed in D311. Seen at 16:9 and 4:3 by the build agent; verify pending. | the user | Frontend |
 | 3.7 | P1 | The projector's "playing" mark per reveal still lasts 2.5 s, while the revealed song now plays on (D314) | f5 | Frontend |
-| 3.5 | P2 | At 16:9 the sponsor strips and end credits stay in a centred 4:3 box; the end roll has small logos, text-only sponsors and 10–15 s of empty screen between loops (Projector-Final draws a big static grid); 9 finalists' plates touch; the Shuffle's and the finale's sound cues aren't played | V, F | Frontend, Sound engine |
+| 3.5 | P2 | At 16:9 the sponsor strips and end credits stay in a centred 4:3 box; the end roll has small logos, text-only sponsors and 10–15 s of empty screen between loops (Projector-Final draws a big static grid); 9 finalists' plates touch; the Shuffle's and the finale's sound cues aren't played **29 Nov evening (D393):** every scene fills the screen; the sponsor strips and the credits span it, with no fade at its edges. | V, F | Frontend, Sound engine |
 | — | — | Not a go to build: the sponsor sticker collage (D287), fireworks C (D285) | F | — |
 
 ## 4. The phone
@@ -191,6 +191,48 @@ The user decided to move the engine and its audio out of the Chrome show page in
 - **Now (D370, the user: the new Mac app ready for a test from scratch), one at a time on the engine, by the orchestrator's agents** (was: after the cards): (a) the engine's core in Node behind the same interface, with a Node harness for its tests and the e2e; (b) the display-only projector page with per-screen delays; (c) the Mac app shell (its form proposed per D350, its screens from D351's mockups); (d) the switch: the full e2e and a rehearsal, then the Chrome engine page removed (D84).
 - **After the move:** the drum's spinning ticks on the beat's subdivisions (D352), as one self-contained commit the user can revert after hearing it.
 - Items above that assume the engine in the show page (1.7's single show page, 6.4's cold start, D299/D313's unlock) are settled by the move; their Chrome-side fixes stay until the switch.
+
+## 14. 29 Nov evening: the user's Mac app test notes (F1–F24)
+
+The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the orchestrator's scratchpad, briefs/user-feedback-29nov.md). Six agents built every one in one batch: **not pushed yet** (sha: to fill). The agents saw each on the Node show in headless Chrome; nobody has listened to any of it.
+
+| F | What | State |
+|---|---|---|
+| F1 | The setup checklist moves from the console to the Mac app's Comprovacions | Built (D389; U253, U254 open) |
+| F2, F22 | «Barreja» and «Passa al descans» as the big button and the default action | Built (D390) |
+| F3 | The title becomes the newest of the last 3 at a Spin's start | Built (D392) |
+| F4 | Some Spins fake out at the last second | Built (D392) |
+| F5 | The garland comes down, every bulb whole | Built (D393) |
+| F6 | The final Phase no longer turns auto-advance off | Built (D387) |
+| F7 | The projector fills every screen, no fade at its edges | Built (D393) |
+| F8 | No song lands while the claim pad is open | Built (D391) |
+| F9 | The Celebration on the plain stage, its stickers spread, the next screen sliding in, the fanfare on «Celebrem!» | Built (D394; U258, U259 open) |
+| F10 | No slip number on the winner form | Built (D388) |
+| F11 | A form keeps what's typed when the state changes | Built (D391) |
+| F12 | Text fields save as they're typed | Built (D391) |
+| F13 | The claim pad knows what is claimed | Built (D391) |
+| F14, F15, F16, F21 | No «Girant…» chip, no «Últim gir», no labels on the song panels, «Destapant» without «…» | Built (D390; U255 open) |
+| F17 | «+7 s» at the ring's corner, the Spin's countdown in its centre | Built (D390) |
+| F18 | A filter left on the next song after a transition | Fixed (below) |
+| F19 | Besos doesn't loop well when left playing | Fixed (below; U257 open) |
+| F20 | ↵ under the 9 instead of «+ Candidat» | Built (D391; U256 open) |
+| F23 | Every music track keeps its cover | Built (D395); shows once the prep has run (below) |
+| F24 | A Spin starts from the covers on screen | Built (D392) |
+
+**Bugs fixed:**
+- **F18:** a transition's reset was timed before the end of the sweep it undoes, and Web Audio orders a parameter's events by time, so wherever no gap came before the next song's pickup (about half the early R7 builds, and every landing on Besos) the music bus stayed high-passed at 300–500 Hz until the next build, or a low-passed Tease left the landed song low-passed (Besos lost about 21 dB of its bass). Each sweep now ends by its reset. Tested on the whole engine offline on the Node host; the Chrome engine path wasn't run.
+- **F19:** Besos left playing looped from the start of its quieter ending back into the chorus: the stay loop skipped the phrase the song was in. It now counts it, and songs with a 4-bar end loop drop from 26 to 3. U257 asks about the 23 songs whose loop still reaches a quieter ending.
+- **A Celebration's «Ara sona»** said «No sona cap cançó» while its music played (the engine has no current song then): it now names the Winning song with its cover, or «Música de celebració» (2.7's first case).
+
+**Follow-ups the agents named:**
+- `GameSettings.autoAdvanceFinal` is still in the protocol and the journal: make it optional in the cloud's journal check, deploy, then drop it from the engine and the protocol (D387).
+- **Deploy together (D388):** a console page from before the batch sends `slip` with every winner save and the new engine refuses it, so the cloud's console and the Mac app go out together and open console tabs are reloaded.
+- The canvas boards aren't redrawn yet: Consola-Joc, Consola-Anell, the claim pad, the Celebration and play boards still show the old places, labels, ring and drum (the UI session, D236).
+- The real sponsor images on the projector are plain logos on boxes, not the prepared stickers (D328); a few dark ones (LEBAGÚ, CANKAI) are hard to see on the night sky.
+- The «+N s» can be off by about a second: it's the Spin planned for the song playing, and the planner picks the real one on a phrase at the press (D390).
+- F23's covers reach the screens only after a prep run (interval.py, then hold.py) into data/, a media push and each laptop's pull.
+- The claim pad shows no sign that the round is held in Aguanta while it's open, so the presenters may not notice it (D391).
+- Not seen: a real click on a «Preparació» checkbox in the running app (only the command and the supervisor are tested); the ring's flight and reduced motion on a real iPad; the Wii's A and B on real hardware; the projector's motion in the app's WebKit window and on the real projector; any of it by ear.
 
 ## The plan
 
