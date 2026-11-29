@@ -25,7 +25,7 @@ test('in play it is Següent; during a Spin Següent stays the default but is di
   assert.deepEqual(of('hold'), { control: 'next', command: { cmd: 'next' }, enabled: true }, 'Següent ends Parlem (D142)');
 });
 
-test("the night's last round's Celebration: no Interval after it, so no default (the night ends from the menu)", () => {
+test("the night's last round's Celebration: no Interval after it, so no default: A never ends the night (D364)", () => {
   assert.equal(of('celebrationBingo')?.control, 'interval');
   const last = { ...FIXTURES.celebrationBingo(NOW).state, lastRound: true };
   assert.equal(defaultAction(input(last)), null);

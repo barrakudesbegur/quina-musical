@@ -6,10 +6,13 @@
 //   - a break (D195): «Comença la quina» is the big button. «Llançament» is a slim line along the top, where «Enrere»
 //     and «Comprovar» were: neither can act in a break (the engine takes no claim and no Enrere there), so they go;
 //   - the end (D194, D199): «Tempesta» alone in the big place, under Parlem and Aguanta; no «Enrere» or «Comprovar»;
+//   - the night's last round's Celebration of its Quina (D364; a Bingo, or the last card standing): «Acabar la nit» in
+//     Següent's place, a long press so a stray tap can't end the night (the Wii's A does nothing there:
+//     logic/default-action.ts). A Line's Celebration keeps Següent (back to the round);
 //   - before the night (D304): «Començar la nit» is the big button, a tap only (the Wii's A does nothing there:
 //     logic/default-action.ts). «Llançament» is the slim line along the top, as in a break: «Enrere» and «Comprovar»
 //     can't act before the night either (nothing has played).
-import type { ShowScene, ThrowSong } from '@quina/protocol';
+import type { ShowScene, ThrowSong, WinKind } from '@quina/protocol';
 
 export interface ClusterLayout {
   /** «Enrere» and «Comprovar» in the top row. */
@@ -18,11 +21,13 @@ export interface ClusterLayout {
   line: ThrowSong | null;
   /** «Tempesta» in the top row, between «Enrere» and «Comprovar» (the night's last round), or null. */
   top: ThrowSong | null;
-  /** The big bottom place: Següent, «Comença la quina» (a break), «Començar la nit» (the doors), or a throw song's button. */
-  big: 'next' | 'roundIntro' | 'nightStart' | ThrowSong;
+  /** The big bottom place: Següent, «Comença la quina» (a break), «Començar la nit» (the doors), «Acabar la nit» (the
+   *  last round's Celebration, D364), or a throw song's button. */
+  big: 'next' | 'roundIntro' | 'nightStart' | 'nightEnd' | ThrowSong;
 }
 
-export function clusterLayout(scene: ShowScene, lastRound: boolean): ClusterLayout {
+/** `celebration`: the Celebration's kind, in that scene (`flow.celebration.kind`). */
+export function clusterLayout(scene: ShowScene, lastRound: boolean, celebration: WinKind | null = null): ClusterLayout {
   switch (scene) {
     case 'before':
       return { backAndClaim: false, line: 'throw', top: null, big: 'nightStart' };
@@ -33,8 +38,9 @@ export function clusterLayout(scene: ShowScene, lastRound: boolean): ClusterLayo
     case 'play':
     case 'check':
       return { backAndClaim: true, line: null, top: lastRound ? 'storm' : null, big: 'next' };
-    case 'roundStart':
     case 'celebration':
+      return { backAndClaim: true, line: null, top: null, big: lastRound && celebration !== null && celebration !== 'line' ? 'nightEnd' : 'next' };
+    case 'roundStart':
       return { backAndClaim: true, line: null, top: null, big: 'next' };
   }
 }

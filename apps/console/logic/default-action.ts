@@ -14,7 +14,9 @@
 //     ANIMATIONS.md › standing-last); the engine's auto-advance stops there;
 //   - the Desgraciat's finale: Següent while it goes on (D187: A never opens it), then «Celebrem!» (`finaleCue`) once
 //     one finalist is left, with no public Check (D166, D169);
-//   - a Line's Celebration: Següent (back to the round); a Bingo's or the last card standing's: the Interval;
+//   - a Line's Celebration: Següent (back to the round); a Bingo's or the last card standing's: the Interval, except
+//     after the night's last round, where nothing: its big button is «Acabar la nit», a long press on the tablet only
+//     (D364), so neither a tap nor a hold of A ends the night;
 //   - the Interval: start the next round;
 //   - before the night and after it: nothing. The doors' «Començar la nit» is a tap only, on purpose (D304): an A pressed
 //     while testing the remote mustn't start the show.
@@ -92,7 +94,7 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
       return next(input);
     case 'celebration':
       if (flow.celebration?.kind === 'line') return next(input);
-      // The night's last round has no Interval after it (whats-left 1.2): the night ends from the menu.
+      // The night's last round has no Interval after it (whats-left 1.2): «Acabar la nit», on the tablet only (D364).
       if (state.lastRound) return null;
       if (flow.celebration?.kind === 'bingo' || flow.celebration?.kind === 'standing') return { control: 'interval', command: { cmd: 'interval' }, enabled: can('interval') };
       return null;

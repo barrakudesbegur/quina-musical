@@ -31,6 +31,20 @@ test("«Tempesta» joins the top row in the night's last round, in play and in i
   for (const scene of ['roundStart', 'celebration'] as const) assert.deepEqual(clusterLayout(scene, true), { backAndClaim: true, line: null, top: null, big: 'next' }, scene);
 });
 
+test("the last round's Celebration of its Quina: «Acabar la nit» in Següent's place (D364); a Line's keeps Següent", () => {
+  assert.deepEqual(clusterLayout('celebration', true, 'bingo'), { backAndClaim: true, line: null, top: null, big: 'nightEnd' });
+  assert.deepEqual(clusterLayout('celebration', true, 'standing'), { backAndClaim: true, line: null, top: null, big: 'nightEnd' });
+  assert.equal(clusterLayout('celebration', true, 'line').big, 'next', 'back to the round');
+  for (const kind of ['line', 'bingo', 'standing'] as const) assert.equal(clusterLayout('celebration', false, kind).big, 'next', kind);
+  // Only the Celebration: the last round's other scenes keep their big button.
+  for (const scene of SHOW_SCENES) if (scene !== 'celebration') assert.notEqual(clusterLayout(scene, true, 'bingo').big, 'nightEnd', scene);
+  // The last round's Bingo Celebration, from the fixtures: the engine takes «Acabar la nit» there.
+  const state = { ...FIXTURES.celebrationBingo(NOW).state, lastRound: true };
+  const flow = flowOf(state);
+  assert.equal(clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null).big, 'nightEnd');
+  assert.equal(canSend('endGame', { state, flow, online: true }), true);
+});
+
 test('every button shown is one the scene rules allow, and Enrere and Comprovar only go where neither can ever act', () => {
   const cases = { before: 'before', interval: 'interval', afterMusic: 'after', lastRound: 'play', checkLastRound: 'check', play: 'play', celebration: 'celebration' } as const;
   for (const [name, scene] of Object.entries(cases)) {

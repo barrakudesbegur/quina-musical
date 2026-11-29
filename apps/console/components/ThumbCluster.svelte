@@ -10,7 +10,8 @@
   board): in a break (D195) «Comença la quina» is the big button (A's default) and «Llançament» a slim line along the
   top, with no Enrere or Comprovar (neither can act there); on the end screen «Tempesta» alone takes the big place under
   Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Llançament»
-  as the break's slim line (D304); in
+  as the break's slim line (D304); in the last round's Celebration of its Quina «Acabar la nit» takes Següent's place, a
+  long press, and A does nothing there (D364); in
   the night's last round «Tempesta» joins the top row, between Enrere (which doesn't move) and a narrower Comprovar.
   The throw songs' taps are logic/throw-songs.ts. Parlem and Aguanta are one pair (logic/hold-modes.ts): a tap on the active one releases
   it, a tap on the other switches (`hold { on, duck }`). Each has a second level on a strip along its
@@ -44,7 +45,7 @@
   const c = $derived(model.controls);
   const active = $derived(activeHoldMode(model.show.state));
   const nextIsDefault = $derived(model.defaultAction?.control === 'next');
-  const layout = $derived(clusterLayout(model.show.flow.scene, model.show.state?.lastRound === true));
+  const layout = $derived(clusterLayout(model.show.flow.scene, model.show.state?.lastRound === true, model.show.flow.celebration?.kind ?? null));
   /** The layout's name for console.css: a break's (D195) and the end's (D194, D199) have no Enrere or Comprovar. */
   const shape = $derived(layout.backAndClaim ? undefined : layout.line ? 'break' : 'end');
   const interval = $derived(model.show.flow.interval);
@@ -132,6 +133,15 @@
         data-testid="night-start"
         disabled={!model.can('roundIntro')}
         onclick={() => model.act('roundIntro', roundIntroArgs(model.plan, 1))}
+      />
+    {:else if layout.big === 'nightEnd'}
+      <!-- D364: a long press ends the night; the Wii's A does nothing here (logic/default-action.ts). The menu keeps it too. -->
+      <LongPressButton
+        {...ACTIONS.nightEnd}
+        class="thumb-cluster__intro"
+        data-testid="night-end"
+        disabled={!model.can('endGame')}
+        onconfirm={() => model.act('endGame')}
       />
     {:else if layout.big === 'roundIntro'}
       <Button

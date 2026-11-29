@@ -565,7 +565,6 @@ export const S = {
     continueLine: 'Prem «Següent» per continuar la quina.',
     toInterval: 'Passa al descans',
     toIntervalNote: "També hi passa sola al cap d'una estona.",
-    lastRound: "Era l'última quina: acabeu la nit des del menú.",
     winnersTitle: 'Guanyadors',
   },
 
