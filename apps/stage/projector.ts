@@ -89,6 +89,8 @@ export class Projector {
   /** The flash due (show clock) and when it ends. */
   private flash: { atMs: number; dueMs: number; endMs: number; shown: boolean } | null = null;
   private frameShowMs = 0;
+  /** A motion this page took after its landing was due (it joined late): its landing is no frame of ours to log. */
+  private joinedLate: DrumSpin | null = null;
   private pingId = 0;
   private pingTimer: ReturnType<typeof setTimeout> | null = null;
   private frame = 0;
@@ -198,6 +200,7 @@ export class Projector {
       // A new motion starts with the delay given last (never one changed mid-Spin).
       if (snapshot.motion) this.appliedDelayMs = this.delayMs;
       this.motion.load(snapshot, cardOf, toDrumSec);
+      if (snapshot.motion && snapshot.motion.landMs + this.appliedDelayMs < show) this.joinedLate = this.motion.spin;
       this.drum?.sync();
     }
     this.frameShowMs = show;
@@ -221,7 +224,7 @@ export class Projector {
   }
 
   private landed(spin: DrumSpin): void {
-    if (!this.measure || spin.kind !== 'spin') return;
+    if (!this.measure || spin.kind !== 'spin' || spin === this.joinedLate) return;
     const landing = this.drum?.lastLanding;
     const landMs = spin.landAt * 1000 + BASE_MS;
     this.log('landing', this.landings, {
