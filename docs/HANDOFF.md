@@ -21,13 +21,14 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (29 Nov, ~11:20 am; the user away until ~4–5 pm): fixes from the first verify, then a re-verify with the 3-hour soak
+## Now (29 Nov, ~1 pm; the user away until ~4–5 pm): the re-verify and 3-hour soak on the self-contained app
 
 The user's rules for today: at most 1–2 agents at a time, never stop running ones, agent effort medium or high (xhigh only where real thinking is needed), only ONE agent runs heavy tests (full checks, e2e, app builds) at a time; the others do light runs and wait for the orchestrator's "go checks"; stay focused.
-- **Pushed today, after the first verify (M9, report …/scratchpad/m9/report.md):** R1, the data root `QUINA_ROOT` (d2fade76); the covers no longer fade at a Spin's start (df7f0729); batch A (038473cc…2d423132): «Seguides» no longer stalls, D383 both parts, the phones' ribbon shows the winner, «Comprovar» goes with the round, the remote dialog (D380), Europe/Madrid times, the console's Núvol and Mòbils chips (`link.cloud`). D384 (U251 a).
-- **Running:** batch B (brief …/scratchpad/briefs/fix-night-b.md, wt-fixb: the online projector counted as connected through the link, the supervisor's unknown command, «En marxa fa» after a respawn, `npm run mac` running npm ci on a fresh clone); R2, the self-contained bundle (r2-bundle.md, wt-r2; told to go "quiet" during the soak).
-- **Next:** batch B's checks, push, deploy (last deploy c222b9bd from f73cfcac); then M9b (…/scratchpad/briefs/m9b-reverify-soak.md): a fresh clone, `npm run mac`, «Prepara», the re-verify of every fixed item inside a 3-hour soak on a quiet Mac; then R2's checks. R3 (the cloud key by the organizers' sign-in) waits on the user's OK for the Worker secrets.
-- **With the user when back:** the drum's 3D look and the covers in the app's own window (the display sleeps while they're away: WKWebView doesn't draw); U250's device facts; the app icon (R7); R3's OK.
+- **Pushed today after the first verify (M9, report …/scratchpad/m9/report.md):** R1 (d2fade76); the covers (df7f0729); batch A (038473cc…2d423132); batch B (4c60f3c6…38f71b3f); R2, the self-contained app (bc8d3a4e…bd8340d3). Deployed 9d150023 from 38f71b3f. D384 (U251 a).
+- **Running:** M9b (…/scratchpad/briefs/m9b-reverify-soak.md, sha bd8340d3): a fresh clone, `npm run mac`, a ditto copy of the app launched outside the clone, «Prepara», then the re-verify of the 12 fixed items inside a 3-hour soak; the only heavy runner until ~4:15 pm; report ~4:45–5 pm. R4 + R6 (r4-release.md, wt-r4, commits 41fe7490…180a4f63, local): the release workflow, hardened-runtime signing (allow-jit + disable-library-validation, measured), the dmg, CI's mac job, Admin's «Descarrega l'app per a Mac»; waiting for "go" after the soak (one release build ad hoc, its smoke, the dmg, the tests). Its smoke run was blocked once by auto mode's classifier: if it is again, that's the user's to allow, not the orchestrator's.
+- **Then:** push R4/R6 after review; the first `mac-v0.1.0` tag and the release only with the user's OK (the dmg has the default icon until R7); deploy R6 only after the first release exists (its link would 404 before).
+- **Asked the user (29 Nov, ~12:45 pm):** R3's OK: store the laptop's existing cloud access token as two Worker secrets and deploy the sign-in endpoint. Built after the soak.
+- **With the user when back:** the drum's 3D look and the covers in the app's own window (the display sleeps while they're away); U250's device facts; the app icon (R7).
 
 ## Now (29 Nov, ~4 am): the Mac app with the engine inside, built now (D370)
 
