@@ -147,3 +147,11 @@ test("after a Celebration the next screen comes in from its edges (celebrate-end
   );
   assert.ok(longest > 0 && longest <= STAGE.celebrateEndMs, `${longest} ms`);
 });
+
+test('a Celebration on screen spreads its stickers again when the screen changes shape (F7: a window moved to another display)', () => {
+  const stage = readFileSync(new URL('stage.ts', STAGE_DIR), 'utf8');
+  const layout = stage.slice(stage.indexOf('  private layout(): void {'));
+  assert.match(layout.slice(0, layout.indexOf('\n  }\n')), /this\.scenes\.celebration\.relayout\(fit\.width\);/);
+  const source = readFileSync(new URL('render/celebration.ts', STAGE_DIR), 'utf8');
+  assert.match(source, /relayout\(boxWidth: number\): void \{\n    if \(!this\.body \|\| this\.root\.hidden \|\| boxWidth === this\.spreadWidth\) return;\n    this\.showSponsors\(this\.body\);/);
+});

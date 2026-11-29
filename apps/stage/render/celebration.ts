@@ -43,6 +43,9 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
   /** The prize's sponsors as stickers (D312). */
   private readonly collage = new StickerCollageDom('projector', STAGE_TEXT.prizeSponsors, 'celebration__collage');
   private key: string | null = null;
+  /** The Celebration on screen, and the box width its stickers were spread over (they spread again on another). */
+  private body: CelebrationView | null = null;
+  private spreadWidth = 0;
   /** When the collage's page last turned (the scene's clock). */
   private pageAtMs: number | null = null;
 
@@ -74,6 +77,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
   }
 
   render(body: CelebrationView): void {
+    this.body = body;
     setData(this.stagePanel, 'kind', body.kind);
     setText(this.shoutText, STAGE_TEXT.shout[body.kind]);
     setText(this.roundPlate, body.round.label);
@@ -103,6 +107,15 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
       this.pageAtMs = nowMs;
       this.collage.turn();
     }
+  }
+
+  /**
+   * The screen's size changed (stage.ts layout): a Celebration on screen spreads its stickers again over the new box
+   * (F7: a window moved to a screen of another shape), the same seed's layout for that shape.
+   */
+  relayout(boxWidth: number): void {
+    if (!this.body || this.root.hidden || boxWidth === this.spreadWidth) return;
+    this.showSponsors(this.body);
   }
 
   /** The prize's sponsors' stickers, once the fonts are in (so it measures the title as drawn). */
@@ -144,6 +157,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     const plateBox = { x: plate.offsetLeft - plate.offsetWidth / 2, y: plate.offsetTop, width: plate.offsetWidth, height: plate.offsetHeight };
     if (plateBox.width) obstacles.push(boxObstacle(grown(plateBox.x, plateBox.y, plateBox.width, plateBox.height), 2));
     const region = { x: collageInset, y: collageTop, width: width - 2 * collageInset, height: height - collageTop - collageInset };
+    this.spreadWidth = width;
     return { region, obstacles };
   }
 

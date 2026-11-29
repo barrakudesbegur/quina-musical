@@ -468,6 +468,8 @@ class Stage {
       document.documentElement.style.setProperty('--stage-band-height', `${band.height}px`);
     }
     this.root.dispatchEvent(new CustomEvent(LAYOUT_EVENT, { detail: { band: this.slot.getBoundingClientRect(), scale: fit.scale }, bubbles: true }));
+    // A Celebration on screen spreads its stickers again over a box of another width.
+    this.scenes.celebration.relayout(fit.width);
   }
 
   private destroy(): void {
