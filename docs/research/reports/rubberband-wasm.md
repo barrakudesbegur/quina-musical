@@ -36,6 +36,8 @@ Timing against the grid (stretch.py's verify() xcorr), identical native and WASM
 
 Phones or other machines; FLAC decode/encode in the port; a SIMD build; other songs, ratios or tempo drift (one song at −4.7%); the Beat This! part of verify(); library versions are from build scripts, not a runtime call.
 
+**Ported (M3a, 29 Nov, a143aa37, apps/show/engine/src/audio/stretch/):** on four 2026 Blends (12→11, 24→8, 6→4, 19→26) drums and bass have zero differing 16-bit samples against stretch.py; vocals 0, 0, 3 and 6 samples off by 1 LSB (the native build's Apple FFT against the WebAssembly build's own); a synthetic plucked bass 22 samples. So "zero differing at 16 bits" holds for the sliced parts, and the tonal stems are within 1 LSB. Downbeats identical by stretch.py's verify() (median 0 ms, max 1 ms). The stretch alone 1.91 s on 8 threads (stretch.py's 1.36–1.59 s).
+
 ## Files (in the setup session's scratch folder, not in the repo)
 
 listen/ (two native-vs-WASM pairs, mix part, 16-bit WAV), src/rbcore.mjs (the JS port), src/prep_native.py, src/bench-node.mjs, src/run-chrome.sh with web/, src/compare.py, results/ (raw JSON), out/ (renders, planar float32).
