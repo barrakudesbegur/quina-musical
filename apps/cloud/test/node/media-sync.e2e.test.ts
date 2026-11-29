@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { prune, pull, push, referenceFile, type RootDir } from '../../laptop/media-sync.ts';
+import { prune, pull, push, referenceFile, type PullProgress, type RootDir } from '../../laptop/media-sync.ts';
 import type { MediaManifest, SyncOverview } from '../../src/domain/media-sync.ts';
 import { startDevServer } from '../../loadtest/dev-server.ts';
 import { tempDir } from '../support/temp.ts';
@@ -47,7 +47,13 @@ test('push, then pull on another laptop: the same files; only changes move; noth
     assert.equal((await push({ ...cloud, roots: main.roots, dataDir: main.dataDir })).moved, 3, 'not the stretch render');
 
     const spare = laptop({ 'covers/99.jpg': 'only on the spare laptop' });
-    assert.equal((await pull({ ...cloud, roots: spare.roots, dataDir: spare.dataDir })).moved, 3);
+    const progress: PullProgress[] = [];
+    assert.equal((await pull({ ...cloud, roots: spare.roots, dataDir: spare.dataDir, onProgress: (p) => progress.push(p) })).moved, 3);
+    // The Mac app's bar (media.ts --json-progress): from nothing to every byte of the three blobs, never past it.
+    const total = 'song twelve'.length + 'drums'.length + 'cover'.length;
+    assert.deepEqual(progress[0], { doneBytes: 0, totalBytes: total, files: 0, totalFiles: 3 });
+    assert.deepEqual(progress.at(-1), { doneBytes: total, totalBytes: total, files: 3, totalFiles: 3 });
+    assert.ok(progress.every((p, i) => p.doneBytes <= total && (i === 0 || p.doneBytes >= progress[i - 1]!.doneBytes)), 'it only grows');
     for (const rel of ['cache/12/mix.flac', 'cache/12/stems/drums.48000.flac', 'covers/12.jpg']) {
       assert.equal(fs.readFileSync(path.join(spare.base, rel), 'utf8'), fs.readFileSync(path.join(main.base, rel), 'utf8'), rel);
     }

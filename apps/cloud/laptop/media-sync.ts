@@ -68,6 +68,17 @@ export interface SyncOptions extends CloudOptions {
   /** Push only: say what would be uploaded, by root, and upload nothing (the manifest stays as it is). */
   dryRun?: boolean;
   concurrency?: number;
+  /** Pull only: how far the download is (bytes received, a blob's partial bytes included), at most twice a second
+   * and once at the end (the Mac app's progress bar, `media.ts pull --json-progress`). */
+  onProgress?: (progress: PullProgress) => void;
+}
+
+export interface PullProgress {
+  doneBytes: number;
+  totalBytes: number;
+  /** Blobs downloaded, of those to download. */
+  files: number;
+  totalFiles: number;
 }
 
 export interface SyncReport {
@@ -403,14 +414,32 @@ export async function pull(o: SyncOptions): Promise<SyncReport> {
   const moved = progress('downloaded', downloads.length, downloadBytes, log);
   let bytes = 0;
   let written = 0;
+  // The bytes of the blobs on their way (a retry starts its blob at 0 again), for onProgress.
+  const inflight = new Map<string, number>();
+  let downloaded = 0;
+  let lastReportMs = 0;
+  const report = (force = false) => {
+    if (!o.onProgress || (!force && Date.now() - lastReportMs < 500)) return;
+    lastReportMs = Date.now();
+    let partial = 0;
+    for (const n of inflight.values()) partial += n;
+    o.onProgress({ doneBytes: bytes + partial, totalBytes: downloadBytes, files: downloaded, totalFiles: downloads.length });
+  };
+  report(true);
   await inParallel([...byBlob], o.concurrency ?? MEDIA_SYNC.concurrency, async ([sha256, targets]) => {
     const size = sizeOf.get(sha256) as number;
     let source = here.get(sha256);
     let rest = targets;
     if (!source) {
       const [first, ...others] = targets as [{ syncPath: string; target: string }, ...{ syncPath: string; target: string }[]];
-      await download(o, sha256, size, first.target, first.syncPath);
+      await download(o, sha256, size, first.target, first.syncPath, (sofar) => {
+        inflight.set(sha256, sofar);
+        report();
+      });
+      inflight.delete(sha256);
       bytes += size;
+      downloaded += 1;
+      report();
       moved(size);
       written += 1;
       source = first.target;
@@ -421,6 +450,7 @@ export async function pull(o: SyncOptions): Promise<SyncReport> {
       written += 1;
     }
   });
+  report(true);
   await scan(o.roots, o.dataDir); // refresh the index with the new files
   if (skipped.length === 0) writeReference(o, remote);
   for (const line of skipped) log(`  skipped ${line}`);
@@ -429,7 +459,7 @@ export async function pull(o: SyncOptions): Promise<SyncReport> {
 }
 
 /** One blob into `target`: through `<target>.part`, renamed only when its size and SHA-256 are right. */
-async function download(o: SyncOptions, sha256: string, expectedSize: number, target: string, syncPath: string): Promise<void> {
+async function download(o: SyncOptions, sha256: string, expectedSize: number, target: string, syncPath: string, onBytes?: (sofar: number) => void): Promise<void> {
   const what = `download ${syncPath}`;
   await withRetry(o, what, async () => {
     const response = await send(blobUrl(o, sha256), { headers: o.headers }, what);
@@ -445,9 +475,11 @@ async function download(o: SyncOptions, sha256: string, expectedSize: number, ta
     let failed: 'body' | 'file' | undefined;
     body.on('error', () => (failed ??= 'body'));
     file.on('error', () => (failed ??= 'file'));
+    onBytes?.(0);
     body.on('data', (chunk: Buffer) => {
       hash.update(chunk);
       size += chunk.length;
+      onBytes?.(size);
     });
     try {
       await pipeline(body, file);
