@@ -1,6 +1,6 @@
 // The projector drum's agreed look (D294: board Abans-28nov-Projector-Joc, «THE AGREED LOOK»): about nine covers on a
 // curved drum, each turned on its own a fixed step from the next, the ones away from the window darker. Pure: the
-// drum view (drum.ts) turns and shades the cards with these numbers; drum.css draws the rest in the board's px (the
+// drum view (render/drum.ts) turns and shades the cards with these numbers; render/drum.css draws the rest in the board's px (the
 // 380 px card, the 980 px radius `--drum-radius`, the 1900 px perspective, the window and the pointer), scaled with
 // the band.
 //

@@ -1,13 +1,15 @@
-// The 3D drum from shuffle-test, drawn from the engine's DrumMotion (packages/rules/drum-motion.ts: the cards, the
-// motion and the selected card, on the audible audio clock). This only draws: the DOM structure and blur come from
-// shuffle-test/main.js; cards from shuffle-test/cards.js. Its look is the agreed board's (D294,
-// Abans-28nov-Projector-Joc; drum-look.ts): the cards near the window on a curved drum, a fixed step apart, darker as
-// they turn away; the rest of the round's cards wait out of view.
-import { Flapper, FIXED_STEP } from './physics.ts';
-import { positionAt, velocityAt } from './solver.ts';
-import { createAlbumCard, type Album } from './shuffle-cards.ts';
-import { DRUM_LOOK, cardTransform, cardsInView, shadeAt } from './drum-look.ts';
-import type { DrumMotion, DrumSpin } from '../../../../../packages/rules/drum-motion.ts';
+// The projector's 3D drum (from shuffle-test), drawn from a DrumMotion (packages/rules/drum-motion.ts: the cards, the
+// motion and the selected card, on a clock in seconds): the engine's own on today's show page, the one the projector
+// page rebuilds from each `drum` snapshot (D348, projector.ts). This only draws: the DOM structure and blur come from
+// shuffle-test/main.js; cards from shuffle-test/cards.js (drum-cards.ts). Its look is the agreed board's (D294,
+// Abans-28nov-Projector-Joc; model/drum-look.ts, drum.css): the cards near the window on a curved drum, a fixed step
+// apart, darker as they turn away; the rest of the round's cards wait out of view.
+import { Flapper, FIXED_STEP } from '../../../packages/rules/drum-physics.ts';
+import { positionAt, velocityAt } from '../../../packages/rules/drum-solver.ts';
+import { createAlbumCard, type Album } from './drum-cards.ts';
+import { DRUM_LOOK, cardTransform, cardsInView, shadeAt } from '../model/drum-look.ts';
+import type { DrumMotion, DrumSpin } from '../../../packages/rules/drum-motion.ts';
+import './drum.css';
 
 const MOTION_BLUR_MIN_PIXELS_PER_FRAME = 6;
 const MOTION_BLUR_STRENGTH = 0.2;
@@ -27,16 +29,70 @@ export interface DrumLanding {
   frameLateMs: number;
 }
 
-export interface DrumViewOptions {
+/** The drum's parts, as `fillDrumBand` makes them. */
+export interface DrumParts {
   drum: HTMLElement;
   viewport: HTMLElement;
   flapper: HTMLElement;
   reticle: HTMLElement;
   blurNode: SVGFEGaussianBlurElement;
-  /** What it draws: the engine's drum. */
+}
+
+export interface DrumViewOptions extends DrumParts {
+  /** What it draws: the engine's drum, or the projector page's copy of it. */
   motion: DrumMotion<DrumCard>;
   reducedMotion: boolean;
   onLand?: (spin: DrumSpin) => void;
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** An element with a class, and `aria-hidden` for the drawn parts (the cards' list keeps its label). */
+function part<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, hidden = true): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  el.className = className;
+  if (hidden) el.setAttribute('aria-hidden', 'true');
+  return el;
+}
+
+/**
+ * The drum's parts inside `band` (a `.drum-band` element: the show page's section, or the projector page's in the
+ * stage's band): the floor's shadow, the viewport with the cards' list, the window, the pointer and the motion blur's
+ * filter (its id is the page's: one drum a page).
+ */
+export function fillDrumBand(band: HTMLElement): DrumParts {
+  band.classList.add('drum-band');
+  const floor = part('div', 'drum-floor');
+  const viewport = part('div', 'viewport', false);
+  viewport.id = 'viewport';
+  const drum = part('ul', 'drum', false);
+  drum.id = 'drum';
+  drum.setAttribute('aria-label', 'Songs');
+  viewport.append(drum);
+  const reticle = part('div', 'reticle');
+  reticle.id = 'reticle';
+  const flapper = part('div', 'flapper');
+  flapper.id = 'flapper';
+  const arrow = document.createElementNS(SVG, 'svg');
+  arrow.setAttribute('viewBox', '0 0 76 70');
+  arrow.setAttribute('focusable', 'false');
+  for (const d of ['M10 8h56L38 62z', 'M24 16h22']) {
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', d);
+    arrow.append(path);
+  }
+  flapper.append(arrow);
+  const filters = document.createElementNS(SVG, 'svg');
+  for (const [name, value] of [['width', '0'], ['height', '0'], ['aria-hidden', 'true'], ['focusable', 'false'], ['class', 'drum-filters']]) filters.setAttribute(name, value);
+  const filter = document.createElementNS(SVG, 'filter');
+  for (const [name, value] of [['id', 'motion-blur'], ['x', '-5%'], ['y', '0'], ['width', '110%'], ['height', '100%'], ['color-interpolation-filters', 'sRGB']]) filter.setAttribute(name, value);
+  const blurNode = document.createElementNS(SVG, 'feGaussianBlur');
+  blurNode.id = 'motion-blur-node';
+  blurNode.setAttribute('stdDeviation', '0 0');
+  filter.append(blurNode);
+  filters.append(filter);
+  band.replaceChildren(floor, viewport, reticle, flapper, filters);
+  return { drum, viewport, flapper, reticle, blurNode };
 }
 
 export class DrumView {

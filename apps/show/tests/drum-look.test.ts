@@ -3,9 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DRUM_LOOK, cardTransform, cardsInView, shadeAt } from '../engine/src/wheel/drum-look.ts';
+import { DRUM_LOOK, cardTransform, cardsInView, shadeAt } from '../../stage/model/drum-look.ts';
 
-const CSS = readFileSync(new URL('../engine/css/drum.css', import.meta.url), 'utf8');
+const CSS = readFileSync(new URL('../../stage/render/drum.css', import.meta.url), 'utf8');
+/** Today's show page, which places the same drum in the stage's band (D348). */
+const SHOW_CSS = readFileSync(new URL('../engine/css/show.css', import.meta.url), 'utf8');
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 test('at rest on a card: it in the window and four each side, as the board draws them', () => {
@@ -64,8 +66,9 @@ test('a card is turned its steps round the axis and out to the rim; the board nu
     'width: calc(408 * var(--drum-unit))',
     '0 0 0 calc(8 * var(--drum-unit)) var(--drum-gold)',
     'width: calc(1300 * var(--drum-unit))',
-    '--drum-unit: calc(var(--stage-band-height, 60vh) / 560)',
+    '--drum-unit: calc(var(--band-h) / 560)',
   ]) assert.ok(CSS.includes(piece), `drum.css: ${piece}`);
+  assert.ok(SHOW_CSS.includes('--drum-unit: calc(var(--stage-band-height, 60vh) / 560)'), "show.css: the show page's drum from the stage's band");
   // No caption under a cover: nothing names a song on the drum before (or after) it lands.
   assert.ok(!/\.caption\b/.test(CSS));
 });

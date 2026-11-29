@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Quina musical · show</title>
-    <link rel="stylesheet" href="css/drum.css" />
+    <link rel="stylesheet" href="css/show.css" />
   </head>
   <body>
     <main class="app">
@@ -18,14 +18,8 @@
         </p>
       </header>
 
-      <section class="stage" aria-label="Song drum">
-        <div class="drum-floor" aria-hidden="true"></div>
-        <div class="viewport" id="viewport">
-          <ul class="drum" id="drum" aria-label="Songs"></ul>
-        </div>
-        <div class="reticle" id="reticle" aria-hidden="true"></div>
-        <div class="flapper" id="flapper" aria-hidden="true"><svg viewBox="0 0 76 70" focusable="false"><path d="M10 8h56L38 62z"/><path d="M24 16h22"/></svg></div>
-      </section>
+      <!-- The drum: apps/stage/render/drum.ts draws it in here, as on the projector page. -->
+      <section class="drum-band" id="drum-band" aria-label="Song drum"></section>
 
       <p class="result" id="result" aria-live="polite"><span class="result-status">Loading…</span></p>
 
@@ -72,11 +66,6 @@
       <p>Audio needs one click (or launch Chrome with <code>--autoplay-policy=no-user-gesture-required</code>).</p>
     </div>
 
-    <svg width="0" height="0" aria-hidden="true" focusable="false" class="filters">
-      <filter id="motion-blur" x="-5%" y="0" width="110%" height="100%" color-interpolation-filters="sRGB">
-        <feGaussianBlur id="motion-blur-node" stdDeviation="0 0" />
-      </filter>
-    </svg>
     <div id="stage"></div>
     <script type="module" src="src/hosts/browser.ts"></script>
   </body>

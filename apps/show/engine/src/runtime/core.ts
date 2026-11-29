@@ -16,7 +16,7 @@ import { PreverbStore } from '../audio/preverb.ts';
 import { CheckPlayer, SnippetStore } from '../audio/check.ts';
 import { WinningLoop, type SuspendedLoop } from '../audio/celebration.ts';
 import type { SolutionMethod } from '../wheel/solver.ts';
-import type { Album } from '../wheel/shuffle-cards.ts';
+import type { Album } from '../../../../stage/render/drum-cards.ts';
 import { DrumMotion } from '../../../../../packages/rules/drum-motion.ts';
 import { Bus } from '../net/bus.ts';
 import { LocalJournal } from '../journal-store.ts';

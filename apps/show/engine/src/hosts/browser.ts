@@ -5,7 +5,7 @@
 import { AudioClock } from '../clock.ts';
 import { isRecord } from '../audio/loader.ts';
 import { RelayBlendRenderer } from '../audio/blend-relay.ts';
-import { DrumView } from '../wheel/drum.ts';
+import { DrumView, fillDrumBand } from '../../../../stage/render/drum.ts';
 import { DemoRecorder } from '../demo-recorder.ts';
 import { WebSocketTransport } from '../net/websocket.ts';
 import type { KeyValueStorage } from '../journal-store.ts';
@@ -119,13 +119,10 @@ if (stageEl && stageMounted) {
   if (readStored(CONTROLS_KEY) !== 'shown') document.body.classList.add('hide-controls');
 }
 
-// The drum, drawn from the engine's motion: after each change, and on every frame (where it lands).
+// The drum (the projector's, apps/stage/render/drum.ts), drawn from the engine's motion: after each change, and on every
+// frame (where it lands).
 const drum = new DrumView({
-  drum: $('drum'),
-  viewport: $('viewport'),
-  flapper: $('flapper'),
-  reticle: $('reticle'),
-  blurNode: $('motion-blur-node', SVGFEGaussianBlurElement),
+  ...fillDrumBand($('drum-band')),
   motion: core.drum,
   reducedMotion,
   onLand: (spin) => showNowPlaying(spin.targetId),

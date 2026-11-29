@@ -1,0 +1,218 @@
+/*
+ * The projector's drum (render/drum.ts), on the projector page and on today's show page alike (D348). Its look is the
+ * agreed board's (D294, Abans-28nov-Projector-Joc): 380 px covers in a 7 px ink frame on a curved drum (radius 980 px,
+ * 22° apart, perspective 1900 px), darker away from the window (render/drum.ts shades them), over a soft floor shadow;
+ * only the cards near the window are shown (model/drum-look.ts). Every number is the board's px, in `--drum-unit` (one
+ * board px; the band is 560 of them): bare, a 200 px card at most; in the stage's band, from the band's height.
+ */
+@layer app {
+.drum-band {
+  --drum-unit: calc(clamp(110px, 18vmin, 200px) / 380);
+  --drum-ink: #17132b;
+  --drum-gold: #ffc531;
+  --drum-paper: #fff6e5;
+  /* Declared here, under the band's `--drum-unit` (a custom property's var() resolves where it is declared). */
+  --drum-radius: calc(980 * var(--drum-unit));
+  position: relative;
+  height: calc(560 * var(--drum-unit));
+}
+
+/* In the stage's band (the projector page): the band's height is 560 board px, and the drum fills it. */
+.stage-root .drum-band {
+  --drum-unit: calc(var(--band-h) / 560);
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+.drum-floor {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: calc(8 * var(--drum-unit));
+  width: calc(1300 * var(--drum-unit));
+  height: calc(90 * var(--drum-unit));
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0));
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  perspective: calc(1900 * var(--drum-unit));
+  perspective-origin: 50% 50%;
+}
+
+.drum {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(-1 * var(--drum-radius)));
+}
+
+/* Hidden until the drum view turns it into view (its inline `transform` and `visibility`). */
+.card {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(380 * var(--drum-unit));
+  height: calc(380 * var(--drum-unit));
+  translate: -50% -50%;
+  overflow: hidden;
+  border: calc(7 * var(--drum-unit)) solid var(--drum-ink);
+  border-radius: calc(26 * var(--drum-unit));
+  background: var(--drum-paper);
+  backface-visibility: hidden;
+  visibility: hidden;
+}
+
+.card .cover {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The card's darkness away from the window: a black layer, as the board's brightness(1 − 0.16 × steps). */
+.shade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+/* ---------- Generated album covers ---------- */
+
+.cover {
+  container-type: inline-size;
+  aspect-ratio: 1;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  box-shadow:
+    0 0.6rem 1.4rem rgb(0 0 0 / 0.55),
+    inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+.art.has-image {
+  animation: fade-in 0.6s both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.art {
+  --base: linear-gradient(var(--tilt, 160deg), hsl(var(--hue-a, 260) 70% 48%), hsl(var(--hue-b, 320) 75% 26%));
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--base) center / cover;
+
+  /* Letters from the title, plus a soft sheen. */
+  &::after {
+    content: attr(data-initials);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 34cqi;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: rgb(255 255 255 / 0.88);
+    text-shadow: 0 0.04em 0.3em rgb(0 0 0 / 0.35);
+    background: linear-gradient(135deg, rgb(255 255 255 / 0.22), transparent 42%);
+  }
+}
+
+.art-0 {
+  background-image:
+    repeating-radial-gradient(circle at 30% 70%, transparent 0 7cqi, rgb(255 255 255 / 0.16) 7cqi 8.5cqi), var(--base);
+}
+
+.art-1 {
+  background-image:
+    repeating-linear-gradient(calc(var(--tilt) + 90deg), rgb(255 255 255 / 0.13) 0 6cqi, transparent 6cqi 14cqi),
+    var(--base);
+}
+
+.art-2 {
+  background-image:
+    radial-gradient(circle at 50% 58%, hsl(var(--hue-b) 90% 72%) 0 24cqi, transparent 24.5cqi),
+    linear-gradient(180deg, transparent 58%, rgb(0 0 0 / 0.35) 58%), var(--base);
+}
+
+.art-3 {
+  background-image: radial-gradient(rgb(255 255 255 / 0.28) 1.2cqi, transparent 1.6cqi), var(--base);
+  background-size:
+    9cqi 9cqi,
+    cover;
+}
+
+.art-4 {
+  background-image:
+    conic-gradient(from var(--tilt) at 70% 30%, rgb(255 255 255 / 0.16) 0 25%, transparent 0 50%, rgb(0 0 0 / 0.18) 0 75%, transparent 0),
+    var(--base);
+}
+
+/* ---------- The window and the pointer ---------- */
+/* The thick glowing gold window round the card at the front (408 px, an 8 px ring), and over it the ink-outlined gold
+   pointer, which kicks as each card's edge passes (render/drum.ts, its `rotate`). */
+.reticle {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: calc(408 * var(--drum-unit));
+  height: calc(408 * var(--drum-unit));
+  translate: -50% -50%;
+  border-radius: calc(32 * var(--drum-unit));
+  box-shadow:
+    0 0 0 calc(8 * var(--drum-unit)) var(--drum-gold),
+    0 0 calc(70 * var(--drum-unit)) calc(16 * var(--drum-unit)) rgb(255 197 49 / 0.6);
+  pointer-events: none;
+}
+
+.flapper {
+  position: absolute;
+  inset-block-start: calc(6 * var(--drum-unit));
+  inset-inline-start: 50%;
+  width: calc(96 * var(--drum-unit));
+  height: calc(86 * var(--drum-unit));
+  margin-inline-start: calc(-48 * var(--drum-unit));
+  /* It swings from the middle of its top edge. */
+  transform-origin: 50% 12%;
+  filter: drop-shadow(0 calc(6 * var(--drum-unit)) 0 rgb(10 14 38 / 0.6));
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  path:first-child {
+    fill: var(--drum-gold);
+    stroke: var(--drum-ink);
+    stroke-width: 6;
+    stroke-linejoin: round;
+  }
+
+  path:last-child {
+    fill: none;
+    stroke: var(--drum-paper);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+}
+
+/* The motion blur's filter: an SVG with nothing to draw. */
+.drum-filters {
+  position: absolute;
+}
+}

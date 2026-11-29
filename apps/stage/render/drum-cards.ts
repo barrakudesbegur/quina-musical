@@ -1,4 +1,5 @@
-// shuffle-test's cards.js, typed and as an ES module: the album cards on the drum (their look since D294: drum.css).
+// shuffle-test's cards.js, typed and as an ES module: the album cards on the projector's drum (render/drum.ts; their
+// look since D294: drum.css).
 
 const ART_STYLE_COUNT = 5;
 const ARTICLES = /^(the|a|an|of)$/i;

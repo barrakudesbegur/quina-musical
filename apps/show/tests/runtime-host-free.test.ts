@@ -79,7 +79,7 @@ const core = reachable(runtimeFiles);
 test('the core loads the engine, never the page: no DOM drum, no page host, no AudioClock of its own', () => {
   const rel = core.map((f) => path.relative(ENGINE, f));
   for (const needed of ['runtime/engine.ts', 'show/show.ts', 'audio/graph.ts', 'net/bus.ts', '../../../../packages/rules/drum-motion.ts']) assert.ok(rel.includes(needed), needed);
-  for (const page of ['hosts/browser.ts', 'wheel/drum.ts', 'wheel/shuffle-cards.ts', 'clock.ts', 'dom.ts', 'net/websocket.ts', 'demo-recorder.ts']) assert.ok(!rel.includes(page), `${page} is the page's`);
+  for (const page of ['hosts/browser.ts', '../../../stage/render/drum.ts', '../../../stage/render/drum-cards.ts', 'clock.ts', 'dom.ts', 'net/websocket.ts', 'demo-recorder.ts']) assert.ok(!rel.includes(page), `${page} is the page's`);
 });
 
 test('nothing the core loads touches a browser-only global (not even typeof window)', () => {
