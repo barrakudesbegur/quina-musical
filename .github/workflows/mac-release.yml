@@ -62,7 +62,8 @@ jobs:
             echo "VERSION=$version"
             echo "WORK=$RUNNER_TEMP/quina"
             echo "KEYCHAIN=$RUNNER_TEMP/quina-signing.keychain-db"
-            # The release's notes, also the update window's (the appcast's).
+            # The update window's notes (the appcast's): the version line only. The release's add how to install.
+            echo "UPDATE_NOTES=Quina Musical $version per a Mac (${GITHUB_SHA::8})."
             echo "NOTES=Quina Musical $version per a Mac (${GITHUB_SHA::8}). Obre QuinaMusical.dmg i arrossega l'app a Aplicacions."
           } >> "$GITHUB_ENV"
 
@@ -150,7 +151,7 @@ jobs:
           # generate_appcast from the Sparkle release Package.swift pins (SwiftPM fetched it for the build, checksum checked).
           mkdir "$WORK/appcast"
           cp "$WORK/QuinaMusical.dmg" "$WORK/appcast/QuinaMusical.dmg"
-          printf '%s\n' "$NOTES" > "$WORK/appcast/QuinaMusical.txt"
+          printf '%s\n' "$UPDATE_NOTES" > "$WORK/appcast/QuinaMusical.txt"
           dmg_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/QuinaMusical.dmg"
           printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | apps/mac/.build/artifacts/sparkle/Sparkle/bin/generate_appcast --ed-key-file - \
             --download-url-prefix "${dmg_url%QuinaMusical.dmg}" --embed-release-notes "$WORK/appcast"

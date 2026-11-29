@@ -80,9 +80,10 @@ test('the appcast (D379): on mac-latest as the apps’ feed, its enclosure the v
   assert.match(workflow, /--download-url-prefix "\$\{dmg_url%QuinaMusical\.dmg\}" --embed-release-notes "\$WORK\/appcast"/);
   assert.match(workflow, /grep -F "url=\\"\$dmg_url\\"" "\$WORK\/appcast\/appcast\.xml"/);
   assert.match(workflow, /grep -F "<sparkle:version>\$VERSION<\/sparkle:version>"/);
-  // The release notes R4 writes, once: the release's, mac-latest's and the update window's.
+  // R4's release notes for the release and mac-latest; the update window gets only their version line (the user's (b)).
   assert.match(workflow, /echo "NOTES=Quina Musical \$version per a Mac \(\$\{GITHUB_SHA::8\}\)\. Obre QuinaMusical\.dmg i arrossega l'app a Aplicacions\."/);
-  assert.match(workflow, /printf '%s\\n' "\$NOTES" > "\$WORK\/appcast\/QuinaMusical\.txt"/);
+  assert.match(workflow, /echo "UPDATE_NOTES=Quina Musical \$version per a Mac \(\$\{GITHUB_SHA::8\}\)\."\n/);
+  assert.match(workflow, /printf '%s\\n' "\$UPDATE_NOTES" > "\$WORK\/appcast\/QuinaMusical\.txt"/);
   assert.equal((workflow.match(/--notes "\$NOTES"/g) ?? []).length, 2);
   // generate_appcast is the pinned Sparkle's own (SwiftPM's artifact of Package.swift's exact version).
   assert.match(fs.readFileSync(path.join(MAC, 'Package.swift'), 'utf8'), new RegExp(`exact: "${SPARKLE_VERSION.replace(/\./g, '\\.')}"`));
