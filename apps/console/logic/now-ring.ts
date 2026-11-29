@@ -9,6 +9,7 @@ import type { ShowState } from '@quina/protocol';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
 import { autoAdvanceCountdown, autoAdvanceStatus, autoModeOn, landingCountdown, suspenseCountdown, type Countdown } from './countdown.ts';
 import { activeHoldMode } from './hold-modes.ts';
+import { secondsLeft } from '../../../packages/rules/time.ts';
 
 export const RING_STATES = [
   'auto',
@@ -57,10 +58,9 @@ export interface RingView {
   cardId: number | null;
   /** The coming Spin's length, in whole seconds, for the ring's bottom-right («+7 s», the user's F17): while a song
    *  plays in a round, the Queue has a next one and no Spin runs yet; null otherwise. When the Spin starts it becomes the
-   *  countdown to the landing, in the centre. It is the Spin the engine plans for the song playing (`pace.spinSec`,
-   *  the planner's target from the Pace and the Phase), rounded up as the countdown rounds its seconds, so a Spin that
-   *  lands on plan starts its countdown from the same number; the planner may land it a second or so either side, on a
-   *  phrase, and the countdown then starts from one more or one less. */
+   *  countdown to the landing, in the centre. It is the Spin the engine has already planned (`comingSpin`: the plan its
+   *  press then plays), from auto-advance's press, or from a press now (it changes as the song plays), rounded up as the
+   *  countdown rounds its seconds, so the Spin's countdown starts from the same number. */
   spinSec: number | null;
 }
 
@@ -68,10 +68,18 @@ export interface RingView {
  *  countdown, «press Següent», a Hold that Següent or its release ends). */
 const SPIN_AHEAD: ReadonlySet<RingState> = new Set(['auto', 'autoLast', 'manual', 'waiting', 'talk', 'stay']);
 
-/** The coming Spin's length for the ring's corner (RingView.spinSec). */
-export function comingSpinSec(state: ShowState, ring: RingState): number | null {
+/**
+ * The coming Spin's length for the ring's corner (RingView.spinSec): from its press (auto-advance's, or now) to where the
+ * engine's plan lands it (`comingSpin.lands`, the entry for that press). Null until the engine has planned it (the next
+ * song still decoding): nothing rather than a guess (F17: the Pace's target was 11 s off a 4 s Spin).
+ */
+export function comingSpinSec(state: ShowState, ring: RingState, nowMs: number): number | null {
   if (state.scene !== 'play' || !state.current || state.holdMusic || !state.next || !SPIN_AHEAD.has(ring)) return null;
-  return Math.max(1, Math.ceil(state.pace.spinSec));
+  const coming = state.comingSpin;
+  if (!coming) return null;
+  const pressMs = coming.pressAtMs ?? nowMs;
+  const land = coming.lands.findLast((l) => l.fromMs <= pressMs) ?? coming.lands[0];
+  return land ? Math.max(1, secondsLeft(land.landAtMs, pressMs) ?? 1) : null;
 }
 
 export interface RingInput {
@@ -90,7 +98,7 @@ export function modeBadge(state: Pick<ShowState, 'game'>): 'auto' | 'autoOff' {
 /** The ring's state, most pressing first: a pause, a Hold (by kind), a Suspense, a Spin, then auto-advance. */
 export function nowRing(input: RingInput): RingView {
   const view = ringState(input);
-  return { ...view, spinSec: comingSpinSec(input.state, view.state) };
+  return { ...view, spinSec: comingSpinSec(input.state, view.state, input.nowMs) };
 }
 
 function ringState({ state, flow, nowMs, lastSec }: RingInput): Omit<RingView, 'spinSec'> {

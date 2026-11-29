@@ -97,7 +97,7 @@ const freshDrumSeed = (): number => Math.floor(secureRandom() * 2 ** 32) >>> 0;
 import type { Analysis, Hook } from '../analysis.ts';
 import type { Card } from '../game/cards.ts';
 import type { PhaseStep } from '../game/phase.ts';
-import type { BlendSource, Plan, PlanMemory, SignatureSource } from '../plan/planner.ts';
+import type { BlendSource, Plan, PlanError, PlanMemory, SignatureSource } from '../plan/planner.ts';
 import type { PlanEvent, StemName } from '../plan/recipes.ts';
 
 /** Which Hold music fits: 'error' after Back and a failed Check, 'hold' otherwise. */
@@ -743,6 +743,46 @@ function assignDefined<T, K extends keyof T>(target: T, source: Partial<Pick<T, 
   if (value !== undefined) target[key] = value;
 }
 
+/** The coming Spin's preview (F17): how far ahead a press now's landings are worked out, and how finely. */
+const COMING_SPIN = Object.freeze({ aheadSec: 240, stepSec: 0.25, edgeSec: 0.005 });
+const sameT = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && Math.abs(a - b) < 1e-3;
+/** Where a press at `t` lands, by the landings worked out ahead (the last that starts by `t`). */
+const landsAt = (lands: readonly { from: number; T: number }[], t: number): number | null =>
+  lands.findLast((l) => l.from <= t + 1e-9)?.T ?? lands[0]?.T ?? null;
+function sameComing(a: Show['comingSpin'], b: Show['comingSpin']): boolean {
+  if (!a || !b) return a === b;
+  return a.pressAt === b.pressAt && a.lands.length === b.lands.length && a.lands.every((l, k) => sameT(l.T, b.lands[k].T) && Math.abs(l.from - b.lands[k].from) < 1e-3);
+}
+
+/**
+ * A press now's landings from `now` to `until` (F17), from the plan's landing for a press at each time (`landAt`):
+ * sampled every COMING_SPIN.stepSec, each change of landing found to COMING_SPIN.edgeSec. It stops where no plan fits.
+ */
+export function comingLands(now: number, until: number, T: number, landAt: (t: number) => number | null): { from: number; T: number }[] {
+  const lands = [{ from: now, T }];
+  let at = now;
+  let last = T;
+  for (let t = now + COMING_SPIN.stepSec; t <= until; t += COMING_SPIN.stepSec) {
+    const next = landAt(t);
+    if (next == null) break;
+    if (!sameT(next, last)) {
+      let lo = at;
+      let hi = t;
+      while (hi - lo > COMING_SPIN.edgeSec) {
+        const mid = (lo + hi) / 2;
+        if (sameT(landAt(mid), last)) lo = mid;
+        else hi = mid;
+      }
+      const edge = landAt(hi) ?? next;
+      lands.push({ from: hi, T: edge });
+      if (!sameT(edge, next)) lands.push({ from: t, T: next });
+      last = next;
+    }
+    at = t;
+  }
+  return lands;
+}
+
 export class Show {
   readonly env: Env;
   /** Every printed card (cards.json); only the ones in play, of the round's type, count, on the round's side. */
@@ -808,6 +848,18 @@ export class Show {
   suspense: SuspenseState | null = null;
   /** The next song's hook, chosen early so its Blend render can be prepared. */
   nextHook: { songId: number; hook: Hook } | null = null;
+  /**
+   * The next transition's seed (its plan's draws: the recipe, the hook's moves, the drum's Spin), drawn once and kept
+   * until a Spin starts with it, so the plan the state shows before the press (`comingSpin`) is the one the press then
+   * plays (F17).
+   */
+  spinSeed: number | null = null;
+  /**
+   * The coming Spin, planned as the press will plan it (F17): at auto-advance's press (`pressAt`), else a press now,
+   * whose landing moves on as the playing song's phrase boundaries leave its reach: `lands`, where a press from each
+   * `from` on lands (`T`), worked out ahead so the state needs sending again only when they stop being right.
+   */
+  comingSpin: { pressAt: number | null; lands: { from: number; T: number }[] } | null = null;
   /** The songs counted in this Game's earlier rounds (GameRecord.playedBefore, D174); `played` looks them up. */
   playedBefore: number[] = [];
   played = new Set<number>();
@@ -1291,6 +1343,7 @@ export class Show {
       }
       // A song left playing never runs out: it loops (tickStay), a song with no beat grid back to its hook (D366).
     }
+    this.previewSpin(now);
   }
 
   /**
@@ -1998,31 +2051,29 @@ export class Show {
     this.beginTransition(reqId, songId, targetPos);
   }
 
-  beginTransition(reqId: string | null, songId: number, targetPos: number) {
-    const now = this.env.now();
-    const phase = PHASES[this.phaseName()];
-    const spin = this.spin();
+  /**
+   * The transition into `songId` a press at `now` plans: the planner's call, with what the machine and the audio stores
+   * have then, and nothing else changed (the press and the coming Spin's preview share it, F17).
+   * @returns null while the song is not decoded
+   */
+  planInto(songId: number, now: number, seed: number, id: string): { planned: Plan | PlanError; A: { songId: number } | null } | null {
+    const analysis = this.env.analysis(songId);
+    if (!analysis) return null;
     const cur = this.current;
     const aAnalysis = cur ? this.env.analysis(cur.songId) : null;
     const A = cur && aAnalysis && cur.endCtx > now + ENGINE.minOutgoingTailSec
       ? { songId: cur.songId, analysis: aAnalysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex, signatures: this.env.signatures?.(cur.songId) ?? null }
       : null;
-    const analysis = this.env.analysis(songId);
-    if (!analysis) return this.reject(reqId, 'next', 'notReady');
-    const seed = Math.floor(this.env.random() * 2 ** 32) >>> 0;
     const chosen = this.nextHook?.songId === songId ? this.nextHook.hook : null;
     const blend = A && chosen ? this.env.blend?.(A.songId, chosen.id) ?? null : null;
-    this.nextHook = null;
-    this.blendRequested = '';
     const planner = this.env.plan ?? planTransition;
-    const id = `tr-${++this.transitionCount}`;
     const planned = planner({
       now,
       A,
       B: { songId, analysis, stems: this.env.stems?.(songId) ?? null, blend, signatures: this.env.signatures?.(songId) ?? null },
       hookOverride: chosen,
-      phase: this.hookPhase(phase, songId),
-      spin,
+      phase: this.hookPhase(PHASES[this.phaseName()], songId),
+      spin: this.spin(),
       history: this.history,
       rng: seededRandom(seed),
       // An override that is not a recipe id is ignored, as the planner would ignore it.
@@ -2030,6 +2081,66 @@ export class Show {
       kind: 'next',
       id,
     });
+    return { planned, A };
+  }
+
+  /** The next transition's seed (spinSeed), drawn when first needed. */
+  nextSpinSeed(): number {
+    this.spinSeed ??= Math.floor(this.env.random() * 2 ** 32) >>> 0;
+    return this.spinSeed;
+  }
+
+  /**
+   * The coming Spin (F17): the transition a press would plan, at auto-advance's press when one is scheduled, else now,
+   * published (`comingSpin`) only while a press would start a Spin from the song playing in a round. The press then
+   * plans with the same seed and inputs, so it plays that plan (a press now a loop's tick after the preview: the same
+   * landing unless one of A's downbeats left its reach in between). A press now lands on the next of the playing song's
+   * phrase boundaries in reach, which moves on as the song plays: its landings ahead are worked out once (comingLands),
+   * and checked at every tick against the plan a press now would get; only when they stop being right (the inputs
+   * changed: a landing, a decode, the Pace, a loop's jump) are they worked out and sent again.
+   */
+  previewSpin(now: number) {
+    const was = this.comingSpin;
+    const coming = this.comingSpinAt(now, was);
+    if (coming === was) return;
+    this.comingSpin = coming;
+    if (!sameComing(coming, was)) this.emitState();
+  }
+
+  /** The coming Spin at `now`: `was` while it is still right, else worked out again (null when no press would Spin). */
+  comingSpinAt(now: number, was: Show['comingSpin']): Show['comingSpin'] {
+    if (this.scene !== 'play' || !this.current || this.transition || this.pending || this.suspense || this.pause) return null;
+    if (this.status !== 'playing' && this.status !== 'hold') return null;
+    const songId = this.queue[this.position + 1];
+    if (songId == null || !this.env.isDecoded(songId) || this.shuffleRunning()) return null;
+    const pressAt = this.status === 'playing' && this.timers.autoAt != null ? Math.max(now, this.timers.autoAt) : null;
+    const landAt = (t: number): number | null => {
+      const result = this.planInto(songId, t, this.nextSpinSeed(), 'preview');
+      return result && !('error' in result.planned) ? result.planned.T : null;
+    };
+    const T = landAt(pressAt ?? now);
+    if (T == null) return null;
+    if (pressAt != null) return was?.pressAt === pressAt && sameT(was.lands[0]?.T, T) ? was : { pressAt, lands: [{ from: pressAt, T }] };
+    if (was && was.pressAt == null && sameT(landsAt(was.lands, now), T)) return was;
+    // The song's own clock holds until its end, or a loop's next jump back.
+    const cur = this.current;
+    const until = Math.min(now + COMING_SPIN.aheadSec, cur.endCtx, this.loop?.songId === cur.songId ? this.loop.nextAt : Infinity);
+    return { pressAt: null, lands: comingLands(now, until, T, landAt) };
+  }
+
+  beginTransition(reqId: string | null, songId: number, targetPos: number) {
+    const now = this.env.now();
+    if (!this.env.analysis(songId)) return this.reject(reqId, 'next', 'notReady');
+    // The seed the coming Spin's preview planned with (F17); a new one for the transition after.
+    const seed = this.nextSpinSeed();
+    this.spinSeed = null;
+    const id = `tr-${++this.transitionCount}`;
+    const into = this.planInto(songId, now, seed, id);
+    this.nextHook = null;
+    this.blendRequested = '';
+    if (!into) return this.reject(reqId, 'next', 'notReady');
+    const { planned, A } = into;
+    this.comingSpin = null;
     if ('error' in planned) return this.reject(reqId, 'next', 'planFailed', planned.error);
     this.startPlaying();
     const plan: ShowPlan = { ...planned, seed, reqId, targetPos };
@@ -4512,6 +4623,9 @@ export class Show {
       pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: PACE.defaultSec, locked: this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
       schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec) },
       autoAtMs: toMs(this.timers.autoAt),
+      comingSpin: this.comingSpin
+        ? { pressAtMs: toMs(this.comingSpin.pressAt), lands: this.comingSpin.lands.map((l) => ({ fromMs: this.env.toEpochMs(l.from), landAtMs: this.env.toEpochMs(l.T) })) }
+        : null,
       transition: this.transition
         ? { id: this.transition.id, recipe: this.transition.plan.recipe, phase: this.transition.plan.phase, to: this.transition.songId, landAtMs: this.env.toEpochMs(this.transition.T) }
         : null,

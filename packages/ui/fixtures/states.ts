@@ -140,6 +140,8 @@ export function baseState(now: number): FullState {
     pace: { sec: 14, firstPlaySec: 22, locked: false, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
     schedule: { roundEndMs: now + 27 * 60000, gameEndMs: now + 140 * 60000, roundDriftSec: 120, gameDriftSec: 300 },
     autoAtMs: now + 9000,
+    // The Spin auto-advance presses then, as the engine has planned it: 7 s (F17).
+    comingSpin: { pressAtMs: now + 9000, lands: [{ fromMs: now + 9000, landAtMs: now + 16000 }] },
     transition: null,
     suspense: null,
     landings: landings(now),

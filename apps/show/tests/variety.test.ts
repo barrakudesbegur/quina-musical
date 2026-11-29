@@ -42,15 +42,20 @@ test('whole nights: every transition keeps the landing invariants and the hard r
   }
 });
 
-test('whole nights: the Desgraciat round plays to its last card standing, climbing to final like any round', () => {
+test('whole nights: the Desgraciat round plays to its last card standing, climbing to its last bands like any round', () => {
+  const ends: string[] = [];
   for (const log of nights()) {
     assert.equal(log.desgraciat, 7, `night ${log.seed}: round 7 is the Desgraciat`);
     const round = roundsOf(log).find((r) => r[0]?.round === log.desgraciat);
     assert.ok(round && round.length >= 10, `night ${log.seed}: a Desgraciat round of ${round?.length} songs`);
     const phases = round.map((t) => t.phase);
     assert.equal(phases[0], 'early');
-    assert.equal(phases.at(-1), 'final', `night ${log.seed}: the last card is left standing in final`);
+    // Its Phase is the band of the cards still standing before each landing (game/phase.ts standingPlan): final when few
+    // stood, late when the last landing knocked several out at once, as it can for a Queue (the Shuffle's luck).
+    assert.ok(phases.at(-1) === 'final' || phases.at(-1) === 'late', `night ${log.seed}: the last card is left standing in ${phases.at(-1)}`);
+    ends.push(phases.at(-1) ?? '');
   }
+  assert.ok(ends.filter((p) => p === 'final').length > ends.length / 2, `most nights end the Desgraciat in final: ${ends.join(', ')}`);
 });
 
 test('whole nights: the sameness table stays under its thresholds', () => {

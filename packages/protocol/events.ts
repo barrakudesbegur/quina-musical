@@ -242,6 +242,17 @@ export interface TransitionInfo {
   landAtMs: number;
 }
 
+/**
+ * The coming Spin, before its press (ShowState.comingSpin, F17): it lasts landAtMs − its press. `pressAtMs`:
+ * auto-advance's press, with one entry in `lands`; or null, a press now, which lands on the next of the playing song's
+ * phrase boundaries in reach: `lands` says where a press from each `fromMs` on lands (the last entry that starts by the
+ * press; worked out ahead, so the state is sent again only when they change).
+ */
+export interface ComingSpinInfo {
+  pressAtMs: number | null;
+  lands: { fromMs: number; landAtMs: number }[];
+}
+
 /** A Suspense held open (it becomes a normal `transition` once released). */
 export interface SuspenseInfo {
   id: string;
@@ -537,6 +548,11 @@ export interface ShowState {
   schedule: ScheduleInfo;
   /** When auto-advance will press Next, or null. */
   autoAtMs: number | null;
+  /**
+   * The coming Spin (F17), as the engine has already planned it, the plan the press then plays: while a press would
+   * start a Spin from the song playing in a round. Null otherwise; absent from an older engine. See ComingSpinInfo.
+   */
+  comingSpin?: ComingSpinInfo | null;
   transition: TransitionInfo | null;
   suspense: SuspenseInfo | null;
   /** The last 10 landings. */

@@ -107,16 +107,23 @@ test("the Desgraciat's last card standing: the ring points at its Check, not at 
   assert.notEqual(ring(fixture('celebrationStanding')).state, 'lastStanding', 'won: «comprova el #57» goes with the round');
 });
 
-test("the coming Spin's length at the ring's bottom-right while a song plays (the user's F17): «+7 s», from pace.spinSec", () => {
+test("the coming Spin's length at the ring's bottom-right while a song plays (the user's F17): «+7 s», as the engine planned it", () => {
   const s = baseState(NOW);
-  assert.equal(s.pace.spinSec, 7);
-  assert.equal(ring(s).spinSec, 7, 'auto-advance counting down');
+  assert.deepEqual(s.comingSpin, { pressAtMs: NOW + 9000, lands: [{ fromMs: NOW + 9000, landAtMs: NOW + 16000 }] });
+  assert.equal(ring(s).spinSec, 7, 'auto-advance counting down: its press to its landing');
   assert.equal(ring(s, NOW + 6_000).spinSec, 7, 'its last seconds too');
-  assert.equal(ring({ ...s, autoAtMs: null, game: { ...s.game, autoAdvance: false } }).spinSec, 7, '«press Següent»');
-  assert.equal(ring(fixture('hold')).spinSec, 7, 'Parlem: Següent ends it with a Spin');
-  // Whole seconds rounded up, as the landing countdown counts them: a Spin on plan starts its countdown from this number.
-  assert.equal(ring({ ...s, pace: { ...s.pace, spinSec: 10.46 } }).spinSec, 11);
-  assert.equal(ring({ ...s, pace: { ...s.pace, spinSec: 6.2 } }).spinSec, 7);
+  assert.equal(ring({ ...s, pace: { ...s.pace, spinSec: 11 } }).spinSec, 7, 'the plan, not the Pace\'s target (11 s, then a 4.3 s Spin)');
+  // A press now: it lands on the next of the playing song's phrase boundaries in reach, so it shortens as the song plays
+  // and jumps when that boundary leaves its reach (the engine's landings ahead).
+  const manual = { ...s, autoAtMs: null, game: { ...s.game, autoAdvance: false }, comingSpin: { pressAtMs: null, lands: [{ fromMs: NOW, landAtMs: NOW + 9500 }, { fromMs: NOW + 3000, landAtMs: NOW + 17500 }] } };
+  assert.equal(ring(manual).spinSec, 10, '«press Següent»');
+  assert.equal(ring(manual, NOW + 2_000).spinSec, 8);
+  assert.equal(ring(manual, NOW + 3_000).spinSec, 15, 'that boundary left its reach: the next one');
+  assert.equal(ring({ ...fixture('hold'), comingSpin: manual.comingSpin }, NOW).spinSec, 10, 'Parlem: Següent ends it with a Spin');
+  // Whole seconds rounded up, as the landing countdown counts them: the Spin's countdown starts from this number.
+  assert.equal(ring({ ...s, comingSpin: { pressAtMs: NOW + 9000, lands: [{ fromMs: NOW + 9000, landAtMs: NOW + 19460 }] } }).spinSec, 11);
+  assert.equal(ring({ ...s, comingSpin: { pressAtMs: NOW + 9000, lands: [{ fromMs: NOW + 9000, landAtMs: NOW + 15200 }] } }).spinSec, 7);
+  assert.equal(ring({ ...s, comingSpin: null }).spinSec, null, 'not planned yet (the next song decoding): nothing rather than a guess');
   // Nothing to show: no song a Spin will take over, or the Spin already runs.
   const spin = ring(fixture('spin'));
   assert.deepEqual([spin.state, spin.spinSec], ['spinning', null], 'the Spin runs: its countdown is in the centre instead');

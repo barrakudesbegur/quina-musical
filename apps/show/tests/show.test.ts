@@ -569,6 +569,10 @@ test('approved Signatures reach the planner for both songs, and a planned one is
   h.until(() => h.show.status === 'playing');
   h.send('next');
   h.until(() => h.show.position === 1 && h.show.status === 'playing');
+  // The presses' own plans (the coming Spin's previews plan the same way in between, F17).
+  const presses = requests.filter((r) => r.id !== 'preview');
+  assert.ok(requests.some((r) => r.id === 'preview' && r.B.songId === h.show.queue[1]), 'the second Spin was planned ahead');
+  requests.splice(0, requests.length, ...presses);
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[0].B.signatures, fake(h.show.queue[0]));
   assert.equal(requests[0].A, null, 'nothing played before the first song');
