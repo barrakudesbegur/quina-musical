@@ -801,10 +801,11 @@ export const S = {
     open: 'Veure el comandament',
     close: 'Tancar',
     connectNote: "Aparelleu-lo abans, un sol cop, al portàtil amb l'app MacWiiPair i el botó vermell SYNC (sota la tapa de les piles); després, «Connectar» i trieu-lo a la llista.",
-    unsupportedNote: 'Aquest navegador no pot connectar el comandament. Es connecta a la consola oberta amb Chrome al portàtil, on està aparellat.',
+    /** Any computer's console in Chrome can host the remote, or the Mac app (D380): not only the laptop's. */
+    unsupportedNote: "Aquest navegador no pot connectar el comandament. Connecteu-lo des d'una consola oberta amb Chrome en un ordinador (Mac, Windows o Linux) o des de l'app Quina Musical del Mac, allà on estigui aparellat.",
     demo: 'Comandament de prova (només en desenvolupament)',
-    /** The remote is connected to another console (the laptop's): this one shows it, it can't connect it. */
-    elsewhere: "Connectat a la consola del portàtil.",
+    /** The remote is connected to another console (any computer's, D380): this one shows it, it can't connect it. */
+    elsewhere: 'Connectat a una altra consola.',
     /** The remote is the Mac app's (its supervisor reads it, M7). */
     inApp: "Connectat a l'app Quina Musical del portàtil.",
     battery: (level: number) => `Bateria ${Math.round(level * 100)} %`,

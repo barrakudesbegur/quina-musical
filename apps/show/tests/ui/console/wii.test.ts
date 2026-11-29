@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SUPERVISOR_CLIENT_ID } from '@quina/protocol';
 import { WII } from '../../../../console/config.ts';
+import { S } from '../../../../console/strings.ts';
 import { buttonChanges, parseReport, REPORT } from '../../../../console/wii/report.ts';
 import { ShakeDetector } from '../../../../console/wii/shake.ts';
 import { WiiMapper, type WiiContext, type WiiOutput } from '../../../../console/wii/mapping.ts';
@@ -26,6 +27,12 @@ const reviewing: WiiContext = { ...idle, nextIsDefault: false, check: { back: nu
 const cmds = (outs: WiiOutput[]) => outs.map((o) => o.command);
 const rest = { x: 0, y: 0, z: 1 };
 const jolt = { x: 3.2, y: 0.4, z: 1 };
+
+test("the remote's dialog: any computer's console in Chrome hosts it, or the Mac app (D380), not only the laptop's", () => {
+  assert.ok(!/portàtil/.test(S.wii.unsupportedNote) && !/portàtil/.test(S.wii.elsewhere), 'not only the laptop');
+  assert.match(S.wii.unsupportedNote, /Chrome en un ordinador \(Mac, Windows o Linux\)/);
+  assert.match(S.wii.unsupportedNote, /app Quina Musical/);
+});
 
 test('reports: buttons from the first two bytes, the accelerometer in g from 0x31 only', () => {
   const r = parseReport(REPORT.buttonsAccel, new Uint8Array([0x08, 0x0c, 128, 154, 128]), WII.accel);
