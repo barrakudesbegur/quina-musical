@@ -10,7 +10,7 @@
 // The snapshot carries only the round's last 10 landings, so the console gathers the counted songs from the
 // snapshots it sees (`recordLandings`): a console opened mid-round knows them all only after a short round.
 // Pure.
-import type { FutureInfo, PossibleWinners, RoundInfo, ShowState } from '@quina/protocol';
+import type { FutureInfo, PossibleWinners, RoundInfo, ShowScene, ShowState } from '@quina/protocol';
 import { cardsForRound, type PlayerCard } from '../../../packages/rules/marks.ts';
 import { cardFace, type CatalogCard } from '../../../packages/ui/data/catalog.ts';
 import { possibleWinnersOf, possibleWinnersView, type CardsInPlay, type PossibleWinnersView } from './possible-winners.ts';
@@ -157,6 +157,12 @@ export interface ChartView {
   gap: ChartGap | null;
   /** The cards counted this round, when known. */
   validCount: number | null;
+}
+
+/** Where the night is, for Estat: before it, on (a round has started), or after it (D365: no round's histogram and
+ *  no «Han sonat» list, only the end note). */
+export function estatNight(scene: ShowScene): 'before' | 'on' | 'after' {
+  return scene === 'before' ? 'before' : scene === 'after' ? 'after' : 'on';
 }
 
 export function chartView({ engine, printed, inPlay, cardType, side, counted, lineConfirmed, night = 'on' }: ChartInput): ChartView {

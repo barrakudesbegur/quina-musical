@@ -1048,6 +1048,11 @@
   min-height: 0;
 }
 
+/* After the night (D365): only the end note, no «Han sonat» list beside it */
+.state-tab[data-night='after'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .state-tab__chart,
 .future__side {
   display: flex;
