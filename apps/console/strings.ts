@@ -716,7 +716,6 @@ export const S = {
     specialRules: CA.specialRound,
     claimRules: 'Normes per cantar',
     keys: 'Tecles del portàtil (pla B)',
-    checklist: 'Preparació',
   },
 
   /** The laptop's Plan B keys, from the mixer README's "Show keys". */
@@ -733,15 +732,6 @@ export const S = {
     { keys: 'D', action: 'Informació de depuració' },
     { keys: 'H', action: 'Amaga els controls (projector)' },
     { keys: '[ / ]', action: 'Desfasament de pantalla ±5 ms' },
-  ] as const,
-
-  checklist: [
-    { id: 'hotspot', text: "Apagada automàtica del punt d'accés desactivada" },
-    { id: 'charger', text: "Mòbil del punt d'accés al carregador" },
-    { id: 'autolock', text: 'Bloqueig automàtic de la tauleta: mai' },
-    { id: 'reach', text: "Portàtil i tauleta provats al punt d'accés de debò" },
-    { id: 'resumeCode', text: 'A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)' },
-    { id: 'tabletClicks', text: 'Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)' },
   ] as const,
 
   sounds: {
@@ -851,7 +841,7 @@ export const S = {
     phaseAuto: 'Automàtica',
     winners: CA.winners,
     planB: 'Xuleta del pla B',
-    planBNote: 'Tecles del portàtil i preparació',
+    planBNote: 'Tecles del portàtil',
     tools: 'Eines',
     confirmLine: 'Confirmar la línia sense comprovació',
     confirmLineNote: "Mantén premut · només si no s'ha pogut comprovar",

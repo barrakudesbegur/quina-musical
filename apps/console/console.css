@@ -3509,7 +3509,7 @@
   font-weight: var(--font-weight-strong);
 }
 
-/* ---- menu: cheat sheet keys, checklist ------------------------------------------------------------------ */
+/* ---- menu: cheat sheet keys ----------------------------------------------------------------------------- */
 .key-list {
   display: flex;
   flex-direction: column;
@@ -3535,35 +3535,6 @@ kbd {
   background: var(--color-chip);
   font-family: inherit;
   font-size: var(--text-xs);
-}
-
-.checklist__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.checklist__label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap-min);
-  cursor: pointer;
-}
-
-.checklist__label input {
-  flex: none;
-  width: var(--space-5);
-  min-height: var(--space-5);
-  height: var(--space-5);
-  accent-color: var(--color-ok);
-}
-
-.checklist__item[data-state='done'] {
-  color: var(--color-text-muted);
 }
 
 /* ---- dialogs: the design system's Dialog and Sheet (packages/ui/components: dialog.css, sheet.css) ------------------- */

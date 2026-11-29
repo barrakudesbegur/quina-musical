@@ -1,5 +1,5 @@
 // This device's localStorage, made safe: private windows and blocked storage read as empty and ignore
-// writes, never throw. Only per-device conveniences live here (label, theme, checklist); the show's state
+// writes, never throw. Only per-device conveniences live here (label, theme, touch sounds…); the show's state
 // always comes from the engine.
 
 function storage(): Storage | null {

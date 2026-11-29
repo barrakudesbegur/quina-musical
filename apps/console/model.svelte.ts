@@ -1,5 +1,5 @@
 // The console's state, one per page: the engine's view (ShowStore, through ui/client), the Game plan, the
-// printed cards, this device's label, theme and checklist, its helpers' tab and Futur reveal, the round's
+// printed cards, this device's label and theme, its helpers' tab and Futur reveal, the round's
 // counted songs gathered from the snapshots (Estat, Futur) and the songs to come when a tab needs them (Cerca,
 // Futur), the Cerca tab's search, the claim pad, the finalists' pad and the Dempeus tab's finale switches, and the
 // toasts. It derives what the components need from the pure logic in logic/, and `act` is the one way commands leave
@@ -17,7 +17,7 @@ const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedi
 import type { AnyCommandArgs, AnyCommandName } from '../../packages/ui/flow.ts';
 import type { GamePlan } from '../../packages/ui/plan.ts';
 import { CONSOLE, DEFAULT_THEME, type Theme } from './config.ts';
-import { lastSpinOf, parseChecklist, resolveLabel, resolveTheme, normalizeLabel, type LastSpin } from './logic/device.ts';
+import { lastSpinOf, resolveLabel, resolveTheme, normalizeLabel, type LastSpin } from './logic/device.ts';
 import { EMPTY_LANDING_LOG, countedSongs, recordLandings, roundCards, roundKey, type LandingLog } from './logic/future.ts';
 import { cardsInPlay } from './logic/possible-winners.ts';
 import { addAnswer, refusalError, type CardsAddOutcome } from './logic/cards-add.ts';
@@ -115,7 +115,6 @@ export class ConsoleModel {
   /** The last Spin and who asked for it (a device label, or null for auto-advance). */
   lastSpin = $state.raw<LastSpin | null>(null);
   theme = $state<Theme>(DEFAULT_THEME);
-  checklist = $state.raw<readonly string[]>([]);
   toasts = $state.raw<readonly Toast[]>([]);
   /** The toasts on screen (the others wait for an open dialog to close). */
   readonly visibleToasts = $derived(shownToasts(this.toasts));
@@ -337,7 +336,6 @@ export class ConsoleModel {
     });
 
     this.theme = resolveTheme(readStored(CONSOLE.storage.theme), DEFAULT_THEME, this.show.demo ? new URLSearchParams(location.search).get('theme') : null);
-    this.checklist = parseChecklist(readStored(CONSOLE.storage.checklist), S.checklist.map((c) => c.id));
   }
 
   /**
@@ -652,10 +650,5 @@ export class ConsoleModel {
   revealFuture(on: boolean): void {
     const state = this.show.state;
     this.futureRevealedFor = on && state ? roundKey(state.round) : null;
-  }
-
-  toggleChecklist(id: string): void {
-    this.checklist = this.checklist.includes(id) ? this.checklist.filter((x) => x !== id) : [...this.checklist, id];
-    writeStored(CONSOLE.storage.checklist, JSON.stringify(this.checklist));
   }
 }

@@ -32,17 +32,6 @@ export function resolveTheme(stored: string | null, fallback: Theme, demoParam: 
   return isTheme(demoParam) ? demoParam : isTheme(stored) ? stored : fallback;
 }
 
-/** The setup checklist's ticked items, from storage; unknown ids are dropped. Never throws. */
-export function parseChecklist(raw: string | null, knownIds: readonly string[]): string[] {
-  if (!raw) return [];
-  try {
-    const value: unknown = JSON.parse(raw);
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && knownIds.includes(v)) : [];
-  } catch {
-    return [];
-  }
-}
-
 /**
  * The link for another device to open this console (the menu's QR): this origin's /console/ with the given
  * label preset. Null when the page is on localhost, where another device can't reach it.

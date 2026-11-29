@@ -7,7 +7,6 @@ export const CONSOLE = Object.freeze({
   storage: {
     label: 'quina.console.label.v1',
     theme: 'quina.console.theme.v1',
-    checklist: 'quina.console.checklist.v1',
     /** The latest resume code (plan B), kept so a replacement laptop can be resumed from this device. */
     resume: 'quina.console.resume.v1',
     /** The Dempeus tab's «Al revés» during the finale: this tablet's own way of facing the stage. */

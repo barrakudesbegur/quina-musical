@@ -5,7 +5,7 @@ import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, wiiLink } from '../../../../console/logic/status.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, liveToasts, pushToast, releaseToasts, shownToasts, type Toast } from '../../../../console/logic/toasts.ts';
-import { consoleLinkFor, lastSpinOf, normalizeLabel, parseChecklist, resolveLabel, resolveTheme, senderOf } from '../../../../console/logic/device.ts';
+import { consoleLinkFor, lastSpinOf, normalizeLabel, resolveLabel, resolveTheme, senderOf } from '../../../../console/logic/device.ts';
 import { defaultClaimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { PROTOCOL_VERSION } from '@quina/protocol';
@@ -144,15 +144,12 @@ test('device label: cleaned, ?label= wins and is stored once', () => {
   assert.deepEqual(resolveLabel('', null, 24), { label: null, store: false });
 });
 
-test('theme and checklist from storage', () => {
+test('theme from storage', () => {
   assert.equal(resolveTheme('dark', 'light'), 'dark');
   assert.equal(resolveTheme('neon', 'light'), 'light');
   assert.equal(resolveTheme(null, 'light'), 'light');
   assert.equal(resolveTheme('light', 'light', 'dark'), 'dark', "a demo URL's ?theme= wins");
   assert.equal(resolveTheme('dark', 'light', 'neon'), 'dark');
-  assert.deepEqual(parseChecklist('["hotspot","bogus",3]', ['hotspot', 'charger']), ['hotspot']);
-  assert.deepEqual(parseChecklist('{', ['hotspot']), []);
-  assert.deepEqual(parseChecklist(null, ['hotspot']), []);
 });
 
 test('the LAN link for another device is this origin’s /console/ with the label, never localhost', () => {
