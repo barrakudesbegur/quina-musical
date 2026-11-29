@@ -11,7 +11,8 @@
 // between the floor (the set's average sticker readable from the back of the room) and the ceiling; when they can't
 // all be placed at it, the largest below it that places them, found by bisection. A sticker's room is its distance to
 // the stickers already placed and the obstacles, and to the region's edges counted double (an edge is half a
-// neighbour, so none hugs it); never less than `gap` to another sticker. For one zoom the stickers go in one at a time,
+// neighbour, so none hugs it); never less than `gap` to another sticker, and each sticker's whole rectangle (its image,
+// tilted) inside the region, `clearance` in from its edges. For one zoom the stickers go in one at a time,
 // the headline (first in plan order) first, then the longest, each in the spot whose room is nearest half the even
 // spacing (so the free space isn't cut into pieces too small for the rest): a coarse grid of spots, then a fine one
 // round the best, a little seeded noise choosing between spots almost as good. Then they settle apart: each in turn
@@ -98,7 +99,7 @@ export interface StickerPlacement {
   height: number;
   /** Degrees, clockwise (CSS `rotate`), about the centre. */
   rotation: number;
-  /** When it enters and how it stacks: 0 first and lowest (the headline), then outward from it. */
+  /** When it enters and how it stacks: 0 first and lowest (the headline), then the two sides of the middle in turn. */
   order: number;
 }
 
@@ -167,7 +168,7 @@ export function stickerCollage(stickers: readonly CollageSticker[], options: Col
   const lo = Math.min(options.floor.height, hi);
   const all = plan.map((_, i) => i);
   const attempt = (unit: number, ids: readonly number[], box: Box) => place(plan, ids, zoomOf(unit), box, options);
-  const finish = (placed: StickerPlacement[], box: Box) => entryOrder(settle(plan, placed, box, options));
+  const finish = (placed: StickerPlacement[], box: Box) => entryOrder(settle(plan, placed, box, options), box);
   // The unit aimed for: the stickers' boxes cover `fill` of the free space (F9: spread out, never packed), within the
   // floor and the ceiling; below it when they can't all be placed at it.
   const aimFor = (ids: readonly number[], box: Box) => {
@@ -327,11 +328,22 @@ function largest(lo: number, hi: number, got: StickerPlacement[], at: (unit: num
   return { unit: a, placed: best };
 }
 
-/** The headline first, then outward from it: the order they slap on and stack in. */
-function entryOrder(placed: StickerPlacement[]): StickerPlacement[] {
+/**
+ * The order they slap on and stack in: the headline first, then the two sides of the region's middle in turn, each
+ * side's nearest to the headline first, so the screen fills evenly as they come and no half stays empty meanwhile.
+ */
+function entryOrder(placed: StickerPlacement[], region: Box): StickerPlacement[] {
   const head = placed.find((p) => p.index === 0) ?? placed[0];
-  const dist = (p: StickerPlacement) => (p === head ? -1 : (p.x - head.x) ** 2 + (p.y - head.y) ** 2);
-  return [...placed].sort((a, b) => dist(a) - dist(b) || a.index - b.index).map((p, order) => ({ ...p, order }));
+  if (!head) return [];
+  const middle = region.x + region.width / 2;
+  const dist = (p: StickerPlacement) => (p.x - head.x) ** 2 + (p.y - head.y) ** 2;
+  const byDistance = (a: StickerPlacement, b: StickerPlacement) => dist(a) - dist(b) || a.index - b.index;
+  const rest = placed.filter((p) => p !== head);
+  const sides = [rest.filter((p) => p.x < middle).sort(byDistance), rest.filter((p) => p.x >= middle).sort(byDistance)];
+  const out = [head];
+  // the other side from the headline's first
+  for (let side = head.x < middle ? 1 : 0; sides[0].length || sides[1].length; side = 1 - side) out.push((sides[side].length ? sides[side] : sides[1 - side]).shift()!);
+  return out.map((p, order) => ({ ...p, order }));
 }
 
 // ---------------------------------------------------------------------------------------------------- the placing
@@ -391,7 +403,10 @@ function extent(points: readonly Point[], n: Point): [number, number] {
  */
 class Mover {
   readonly offsets: Point[];
+  /** The outline's extents (what the stickers keep apart by). */
   readonly box: { minX: number; minY: number; maxX: number; maxY: number };
+  /** The whole image's extents, tilted: its rectangle, transparent corners and all, which stays inside the region. */
+  readonly frame: { minX: number; minY: number; maxX: number; maxY: number };
   private readonly axes: Point[];
   private readonly own: [number, number][];
 
@@ -399,6 +414,8 @@ class Mover {
     this.offsets = placedPolygon({ x: 0, y: 0, width, height, rotation }, hull);
     const s = shapeOf(this.offsets);
     this.box = { minX: s.minX, minY: s.minY, maxX: s.maxX, maxY: s.maxY };
+    const f = shapeOf(placedPolygon({ x: 0, y: 0, width, height, rotation }));
+    this.frame = { minX: f.minX, minY: f.minY, maxX: f.maxX, maxY: f.maxY };
     this.axes = s.axes;
     this.own = s.ranges;
   }
@@ -457,10 +474,10 @@ const CAP_SHARE = 0.5;
  * noise. Higher is better.
  */
 function roomer(m: Mover, tests: readonly Test[], region: Box, clearance: number, key: string, cap: number): (cx: number, cy: number) => number {
-  const x0 = region.x + clearance - m.box.minX;
-  const x1 = region.x + region.width - clearance - m.box.maxX;
-  const y0 = region.y + clearance - m.box.minY;
-  const y1 = region.y + region.height - clearance - m.box.maxY;
+  const x0 = region.x + clearance - m.frame.minX;
+  const x1 = region.x + region.width - clearance - m.frame.maxX;
+  const y0 = region.y + clearance - m.frame.minY;
+  const y1 = region.y + region.height - clearance - m.frame.maxY;
   const seed = hashString(key);
   const jitter = NOISE * Math.sqrt(region.width * region.width + region.height * region.height);
   return (cx, cy) => {
@@ -482,10 +499,10 @@ function roomer(m: Mover, tests: readonly Test[], region: Box, clearance: number
  * distance alone would leave a sticker held by one edge stuck in a corner of the space. Lower is better.
  */
 function crowder(m: Mover, tests: readonly Test[], region: Box, clearance: number): (cx: number, cy: number) => number {
-  const x0 = region.x + clearance - m.box.minX;
-  const x1 = region.x + region.width - clearance - m.box.maxX;
-  const y0 = region.y + clearance - m.box.minY;
-  const y1 = region.y + region.height - clearance - m.box.maxY;
+  const x0 = region.x + clearance - m.frame.minX;
+  const x1 = region.x + region.width - clearance - m.frame.maxX;
+  const y0 = region.y + clearance - m.frame.minY;
+  const y1 = region.y + region.height - clearance - m.frame.maxY;
   const push = (d: number) => 1 / Math.max(1, d) ** 2;
   return (cx, cy) => {
     if (cx < x0 || cx > x1 || cy < y0 || cy > y1) return Infinity;
@@ -598,10 +615,10 @@ const DIRECTIONS = [
 /** The roomiest spot for one sticker (`room`, -Infinity where it can't go): a coarse grid over the region, then a fine
  * one round the few best. */
 function bestSpot(m: Mover, region: Box, room: (x: number, y: number) => number): { x: number; y: number } | null {
-  const x0 = region.x - m.box.minX;
-  const x1 = region.x + region.width - m.box.maxX;
-  const y0 = region.y - m.box.minY;
-  const y1 = region.y + region.height - m.box.maxY;
+  const x0 = region.x - m.frame.minX;
+  const x1 = region.x + region.width - m.frame.maxX;
+  const y0 = region.y - m.frame.minY;
+  const y1 = region.y + region.height - m.frame.maxY;
   if (x0 > x1 || y0 > y1) return null;
   const step = Math.max(4, Math.max(region.width, region.height) / 28);
   const found: { x: number; y: number; r: number }[] = [];

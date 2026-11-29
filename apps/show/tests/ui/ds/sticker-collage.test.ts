@@ -131,8 +131,10 @@ function checkCollage(c: Collage, stickers: readonly CollageSticker[], o: Collag
   const polys = c.placed.map((p) => hullOf(p, stickers));
   c.placed.forEach((p, k) => {
     const poly = polys[k];
-    for (const q of poly) {
-      assert.ok(q.x >= region.x - 1e-6 && q.x <= region.x + region.width + 1e-6 && q.y >= region.y - 1e-6 && q.y <= region.y + region.height + 1e-6, `${p.id} leaves the region`);
+    // its whole image, tilted, transparent corners and all, `clearance` inside the region
+    for (const q of [...poly, ...placedPolygon(p)]) {
+      const m = o.clearance - 1e-6;
+      assert.ok(q.x >= region.x + m && q.x <= region.x + region.width - m && q.y >= region.y + m && q.y <= region.y + region.height - m, `${p.id} leaves the region`);
     }
     for (const ob of o.obstacles ?? []) assert.ok(!overlap(poly, ob.points), `${p.id} touches an obstacle`);
     // sizes: the file's natural size × the collage's one zoom; no side over the ceiling's

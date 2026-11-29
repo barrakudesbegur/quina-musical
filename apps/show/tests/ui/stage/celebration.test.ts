@@ -155,3 +155,50 @@ test('a Celebration on screen spreads its stickers again when the screen changes
   const source = readFileSync(new URL('render/celebration.ts', STAGE_DIR), 'utf8');
   assert.match(source, /relayout\(boxWidth: number\): void \{\n    if \(!this\.body \|\| this\.root\.hidden \|\| boxWidth === this\.spreadWidth\) return;\n    this\.showSponsors\(this\.body\);/);
 });
+
+test("the Celebration's stickers lie inside the screen on every shape, and spread to both sides of the title (F7, F9)", async () => {
+  const { fitBox } = await import('../../../../stage/model/layout.ts');
+  const { COLLAGE_LOOKS, boxObstacle, placedPolygon, stickerCollagePages } = await import('../../../../../packages/ui/components/sticker-collage.ts');
+  // prepared stickers of every shape, about one area (the logo-soup sizing, D336): badges, wordmarks, a tall one
+  const aspects = [1.05, 1, 4.2, 1.35, 1, 1.6, 0.8, 2.1];
+  const stickers = aspects.map((aspect, i) => {
+    const width = Math.sqrt(aspect) * 455 * (0.85 + 0.075 * (i % 5));
+    return { id: `s${i}`, width, height: width / aspect };
+  });
+  const { top, inset, margin } = STAGE.celebrationCollage;
+  const look = COLLAGE_LOOKS.projector;
+  for (const [vw, vh] of [[1024, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1080]]) {
+    // the box as stage.ts lays it out: the whole screen (F7); the shout and its plate in its middle, as the stage measures
+    // them (celebration.ts collagePlace: grown by `margin`, at their tilts)
+    const box = fitBox(vw, vh, STAGE.box.width, STAGE.box.height);
+    const grown = (x: number, y: number, w: number, h: number) => ({ x: x - margin, y: y - margin, width: w + 2 * margin, height: h + 2 * margin });
+    const obstacles = [
+      boxObstacle(grown((box.width - 700) / 2, STAGE.celebration.titleTop, 700, 245), -5),
+      boxObstacle(grown((box.width - 360) / 2, STAGE.celebration.plateTop, 360, 132), 2),
+    ];
+    const region = { x: inset, y: top, width: box.width - 2 * inset, height: box.height - top - inset };
+    const middle = box.width / 2;
+    for (const n of [3, 5, 8]) {
+      const pages = stickerCollagePages(stickers.slice(0, n), { ...look, region, obstacles, seed: `3:bingo@${vw}` });
+      assert.equal(pages.flatMap((p) => p.placed).length, n, `${vw}×${vh}, ${n}: every sticker placed`);
+      for (const page of pages) {
+        for (const p of page.placed) {
+          // the whole rectangle on the screen, at least the region's inset and the clearance from its edges
+          const min = inset + look.clearance - 1e-6;
+          for (const q of placedPolygon(p)) {
+            assert.ok(q.x >= min && q.x <= box.width - min && q.y >= top + look.clearance - 1e-6 && q.y <= box.height - min, `${vw}×${vh}, ${n}: ${p.id} at ${q.x.toFixed(0)},${q.y.toFixed(0)} leaves the ${box.width}×${box.height} screen`);
+          }
+        }
+        if (page.placed.length < 3) continue;
+        // balanced: stickers on both sides of the title, their weight near the middle, no half of the screen empty
+        assert.ok(page.placed.some((p) => p.x < middle) && page.placed.some((p) => p.x > middle), `${vw}×${vh}, ${n}: both halves`);
+        const area = page.placed.reduce((sum, p) => sum + p.width * p.height, 0);
+        const cx = page.placed.reduce((sum, p) => sum + p.x * p.width * p.height, 0) / area;
+        assert.ok(Math.abs(cx - middle) < 0.15 * box.width, `${vw}×${vh}, ${n}: weighted to ${cx.toFixed(0)} of ${box.width}`);
+        // they come in alternating sides of the middle, so no half waits empty while they slap on
+        const sides = [...page.placed].sort((a, b) => a.order - b.order).slice(0, 3).map((p) => p.x < middle);
+        assert.ok(sides[1] !== sides[0] || sides[2] !== sides[0], `${vw}×${vh}, ${n}: the first three all on one side`);
+      }
+    }
+  }
+});

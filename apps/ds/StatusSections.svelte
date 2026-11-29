@@ -497,7 +497,7 @@
     {projector ? 'a quarter' : 'a third'} of the free space; the set’s average sticker never under the floor
     ({projector ? 'the SponsorStrip’s 240 × 150 tile' : '112 × 70, the phone’s logo tile'}), bigger for fewer; tilted 3–9°, a wordmark less; never nearer each
     other than {projector ? '48' : '12'} px, then settled apart over the whole space (every neighbour pushes, an edge at half a neighbour’s distance: a
-    blue-noise spread). No ninos round them (F9). The same seed (the Celebration’s key) draws the same collage. They slap on one at a time from the first outward
+    blue-noise spread). No ninos round them (F9). The same seed (the Celebration’s key) draws the same collage. They slap on one at a time, the first sponsor first, then the two sides in turn
     ({projector ? 'from 900 ms, 110 ms apart' : 'from 200 ms, 80 ms apart'}); reduced motion: they fade in together. A sponsor with no logo gets its name.
   </p>
   <div class="ds-s__collage-bar">
