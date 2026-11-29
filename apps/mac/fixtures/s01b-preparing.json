@@ -1,0 +1,1718 @@
+{
+  "v": 1,
+  "name": "s01b-preparing",
+  "view": {
+    "state": "preparing",
+    "code": "S1",
+    "running": false,
+    "subtitle": "Preparant",
+    "testMode": false,
+    "icon": {
+      "badge": "busy",
+      "title": null,
+      "accessibilityLabel": "Quina Musical: Preparant aquest portàtil…"
+    },
+    "toolbar": {
+      "primary": {
+        "title": "Engegar el show",
+        "enabled": false,
+        "style": "plain",
+        "symbol": "play.fill",
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "start",
+            "game": "continue",
+            "takeOver": false
+          }
+        }
+      }
+    },
+    "sidebar": [
+      {
+        "pane": "estat",
+        "title": "Estat",
+        "symbol": "gauge.with.dots.needle.67percent",
+        "mark": "warn"
+      },
+      {
+        "pane": "pantalles",
+        "title": "Pantalles",
+        "symbol": "display.2",
+        "mark": null
+      },
+      {
+        "pane": "adreces",
+        "title": "Adreces",
+        "symbol": "link",
+        "mark": null
+      },
+      {
+        "pane": "comandament",
+        "title": "Comandament",
+        "symbol": "av.remote",
+        "mark": null
+      },
+      {
+        "pane": "so",
+        "title": "So",
+        "symbol": "speaker.wave.2",
+        "mark": null
+      },
+      {
+        "pane": "comprovacions",
+        "title": "Comprovacions",
+        "symbol": "checklist",
+        "mark": null
+      }
+    ],
+    "estat": {
+      "header": {
+        "symbol": "wrench.and.screwdriver",
+        "tone": "secondary",
+        "title": "Preparant aquest portàtil…",
+        "testModeLine": null,
+        "note": "Podeu fer servir el Mac mentrestant. Si es talla, «Prepara aquest portàtil» continua on era.",
+        "since": null,
+        "buttons": [
+          {
+            "title": "Atura la preparació",
+            "enabled": true,
+            "style": "plain",
+            "symbol": null,
+            "action": {
+              "do": "cmd",
+              "cmd": {
+                "cmd": "stopPreparing"
+              }
+            }
+          }
+        ]
+      },
+      "banners": [],
+      "steps": [
+        {
+          "title": "Ho fa l'app",
+          "footer": null,
+          "steps": [
+            {
+              "id": "engine",
+              "name": "Motor del show",
+              "detail": "Inclòs a l'app: no cal instal·lar Node.",
+              "state": "done",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            },
+            {
+              "id": "disk",
+              "name": "Espai al disc",
+              "detail": "Calen 10 GB lliures · n'hi ha 84 GB.",
+              "state": "done",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            },
+            {
+              "id": "packages",
+              "name": "Paquets del show",
+              "detail": "Instal·lats.",
+              "state": "done",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            },
+            {
+              "id": "pages",
+              "name": "Pàgines del show",
+              "detail": "Al dia.",
+              "state": "done",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            },
+            {
+              "id": "macWiiPair",
+              "name": "MacWiiPair",
+              "detail": "A Aplicacions.",
+              "state": "done",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            },
+            {
+              "id": "media",
+              "name": "Fitxers del repertori",
+              "detail": "3,1 de 7,2 GB · queden uns 6 min",
+              "state": "running",
+              "progress": 0.4305555555555556,
+              "progressLabel": "Progrés de la baixada",
+              "button": null
+            },
+            {
+              "id": "plan",
+              "name": "Pla de la nit",
+              "detail": "Després dels fitxers.",
+              "state": "pending",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            }
+          ]
+        },
+        {
+          "title": "A mà",
+          "footer": "Aquests passos no els pot fer l'app.",
+          "steps": [
+            {
+              "id": "envLink",
+              "name": "Vinculació amb el núvol",
+              "detail": "Vinculat amb quina.barrakudesbegur.org.",
+              "state": "done",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            },
+            {
+              "id": "remotePairing",
+              "name": "Aparellar el comandament",
+              "detail": "Un sol cop: obriu MacWiiPair i premeu el botó vermell SYNC (sota la tapa de les piles). Opcional.",
+              "state": "pending",
+              "progress": null,
+              "progressLabel": null,
+              "button": {
+                "title": "Obre MacWiiPair",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "openMacWiiPair"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "lightsTitle": null,
+      "lights": [],
+      "game": null
+    },
+    "pantalles": {
+      "screens": [
+        {
+          "n": 1,
+          "header": "Projector 1",
+          "name": {
+            "label": "Nom",
+            "value": "Projector 1",
+            "placeholder": "Nom",
+            "enabled": true,
+            "kind": "text",
+            "min": null,
+            "max": null,
+            "step": null,
+            "suffix": null,
+            "edit": {
+              "edit": "screenName",
+              "screen": 1
+            }
+          },
+          "connection": {
+            "label": "Connexió",
+            "where": {
+              "label": "Connexió",
+              "selected": "display-2",
+              "enabled": true,
+              "sections": [
+                {
+                  "title": null,
+                  "options": [
+                    {
+                      "id": "display-2",
+                      "title": "Local · LG HDR 4K",
+                      "enabled": true,
+                      "action": {
+                        "do": "cmd",
+                        "cmd": {
+                          "cmd": "screen",
+                          "op": "display",
+                          "screen": 1,
+                          "where": "local",
+                          "displayId": 2
+                        }
+                      }
+                    },
+                    {
+                      "id": "online",
+                      "title": "En línia · un altre ordinador",
+                      "enabled": true,
+                      "action": {
+                        "do": "cmd",
+                        "cmd": {
+                          "cmd": "screen",
+                          "op": "display",
+                          "screen": 1,
+                          "where": "online"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "extra": []
+            },
+            "status": {
+              "text": "desconnectada",
+              "level": "off"
+            }
+          },
+          "delay": {
+            "label": "Desfasament",
+            "selected": "epson-eb-w49",
+            "enabled": true,
+            "sections": [
+              {
+                "title": "Projectors",
+                "options": [
+                  {
+                    "id": "epson-eb-w49",
+                    "title": "Epson EB-W49 · divisor HDMI (48 ms)",
+                    "enabled": true,
+                    "action": {
+                      "do": "cmd",
+                      "cmd": {
+                        "cmd": "screen",
+                        "op": "delay",
+                        "screen": 1,
+                        "preset": "epson-eb-w49"
+                      }
+                    }
+                  },
+                  {
+                    "id": "benq-mw560",
+                    "title": "BenQ MW560 · HDMI sense fil (95 ms)",
+                    "enabled": true,
+                    "action": {
+                      "do": "cmd",
+                      "cmd": {
+                        "cmd": "screen",
+                        "op": "delay",
+                        "screen": 1,
+                        "preset": "benq-mw560"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "title": null,
+                "options": [
+                  {
+                    "id": "manual",
+                    "title": "A mà · 0 ms",
+                    "enabled": true,
+                    "action": {
+                      "do": "cmd",
+                      "cmd": {
+                        "cmd": "screen",
+                        "op": "delay",
+                        "screen": 1,
+                        "preset": null
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "extra": [
+              {
+                "title": "Afegeix un projector…",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "addProjector"
+                  }
+                }
+              }
+            ]
+          },
+          "lag": null,
+          "distance": {
+            "label": "Distància dels altaveus",
+            "value": "12",
+            "placeholder": "Metres",
+            "enabled": true,
+            "kind": "integer",
+            "min": 0,
+            "max": 200,
+            "step": 1,
+            "suffix": "m ≈ 35 ms",
+            "edit": {
+              "edit": "screenDistance",
+              "screen": 1
+            }
+          },
+          "total": {
+            "label": "Total",
+            "value": "-13 ms",
+            "pending": null
+          },
+          "addresses": [
+            {
+              "id": "screen-1-local",
+              "title": "Adreça local",
+              "url": "http://localhost:5174/projector/?screen=1",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "screen",
+                    "op": "open",
+                    "screen": 1
+                  }
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "http://localhost:5174/projector/?screen=1"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Projector 1 · local",
+                      "url": "http://localhost:5174/projector/?screen=1",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "screen-1-online",
+              "title": "Adreça en línia",
+              "url": "https://quina.barrakudesbegur.org/projector/?screen=1",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "url",
+                  "url": "https://quina.barrakudesbegur.org/projector/?screen=1"
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "https://quina.barrakudesbegur.org/projector/?screen=1"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Projector 1 · en línia",
+                      "url": "https://quina.barrakudesbegur.org/projector/?screen=1",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "calibrate": {
+            "title": "Calibra…",
+            "enabled": false,
+            "style": "plain",
+            "symbol": null,
+            "action": {
+              "do": "sheet",
+              "sheet": {
+                "sheet": "calibrate",
+                "screen": 1
+              }
+            }
+          },
+          "identify": {
+            "title": "Identifica",
+            "enabled": false,
+            "style": "plain",
+            "symbol": null,
+            "action": {
+              "do": "cmd",
+              "cmd": {
+                "cmd": "screen",
+                "op": "identify",
+                "screen": 1
+              }
+            }
+          },
+          "remove": {
+            "title": "Treu…",
+            "enabled": true,
+            "style": "destructive",
+            "symbol": null,
+            "action": {
+              "do": "cmd",
+              "cmd": {
+                "cmd": "screen",
+                "op": "remove",
+                "screen": 1
+              },
+              "confirm": {
+                "title": "Treure «Projector 1»?",
+                "message": "Deixa de rebre el show. Es pot tornar a afegir amb «Afegeix una pantalla».",
+                "confirm": "Treu",
+                "cancel": "Cancel·la",
+                "destructive": true,
+                "critical": false
+              }
+            }
+          },
+          "footer": "Calibra i Identifica: només abans de començar o al descans.",
+          "calibrateSheet": {
+            "title": "Calibra · Projector 1",
+            "clicks": "Els altaveus faran clics.",
+            "distance": {
+              "label": "Filmeu des de",
+              "value": "12",
+              "placeholder": "Metres",
+              "enabled": true,
+              "kind": "integer",
+              "min": 0,
+              "max": 200,
+              "step": 1,
+              "suffix": "m dels altaveus",
+              "edit": {
+                "edit": "calibrateDistance",
+                "screen": 1
+              }
+            },
+            "running": false,
+            "explanation": "Els altaveus fan un clic cada 1,5 s i la pantalla fa un flaix quan s'hauria de sentir.",
+            "toggle": {
+              "title": "Comença",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "start",
+                  "screen": 1,
+                  "filmDistanceM": 12
+                }
+              }
+            },
+            "instruction": "Filmeu la pantalla i el so junts, a càmera lenta, des del mig de la carpa, a uns 12 m de l'escenari.",
+            "rule": "Si el flaix va abans del clic: +5 ms. Si el clic va abans: −5 ms.",
+            "value": {
+              "label": "Desfasament",
+              "value": "-13 ms"
+            },
+            "minus": {
+              "title": "−5 ms",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "nudge",
+                  "deltaMs": -5
+                }
+              }
+            },
+            "plus": {
+              "title": "+5 ms",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "nudge",
+                  "deltaMs": 5
+                }
+              }
+            },
+            "footer": "Es desa el retard propi del projector, 48 ms (els 35 ms del so menys -13 ms), sense la distància: serveix en un altre lloc. S'aplica a partir del proper gir.",
+            "saveAsPreset": {
+              "title": "Desa com a projector…",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "sheet",
+                "sheet": {
+                  "sheet": "addProjector"
+                }
+              }
+            },
+            "cancel": {
+              "title": "Cancel·la",
+              "enabled": true,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "cancel"
+                }
+              }
+            },
+            "save": {
+              "title": "Desa",
+              "enabled": false,
+              "style": "prominent",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "save"
+                }
+              }
+            }
+          }
+        },
+        {
+          "n": 2,
+          "header": "Pantalla de l'escenari",
+          "name": {
+            "label": "Nom",
+            "value": "Pantalla de l'escenari",
+            "placeholder": "Nom",
+            "enabled": true,
+            "kind": "text",
+            "min": null,
+            "max": null,
+            "step": null,
+            "suffix": null,
+            "edit": {
+              "edit": "screenName",
+              "screen": 2
+            }
+          },
+          "connection": {
+            "label": "Connexió",
+            "where": {
+              "label": "Connexió",
+              "selected": "online",
+              "enabled": true,
+              "sections": [
+                {
+                  "title": null,
+                  "options": [
+                    {
+                      "id": "display-2",
+                      "title": "Local · LG HDR 4K",
+                      "enabled": true,
+                      "action": {
+                        "do": "cmd",
+                        "cmd": {
+                          "cmd": "screen",
+                          "op": "display",
+                          "screen": 2,
+                          "where": "local",
+                          "displayId": 2
+                        }
+                      }
+                    },
+                    {
+                      "id": "online",
+                      "title": "En línia · un altre ordinador",
+                      "enabled": true,
+                      "action": {
+                        "do": "cmd",
+                        "cmd": {
+                          "cmd": "screen",
+                          "op": "display",
+                          "screen": 2,
+                          "where": "online"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "extra": []
+            },
+            "status": {
+              "text": "desconnectada",
+              "level": "off"
+            }
+          },
+          "delay": {
+            "label": "Desfasament",
+            "selected": "manual",
+            "enabled": true,
+            "sections": [
+              {
+                "title": "Projectors",
+                "options": [
+                  {
+                    "id": "epson-eb-w49",
+                    "title": "Epson EB-W49 · divisor HDMI (48 ms)",
+                    "enabled": true,
+                    "action": {
+                      "do": "cmd",
+                      "cmd": {
+                        "cmd": "screen",
+                        "op": "delay",
+                        "screen": 2,
+                        "preset": "epson-eb-w49"
+                      }
+                    }
+                  },
+                  {
+                    "id": "benq-mw560",
+                    "title": "BenQ MW560 · HDMI sense fil (95 ms)",
+                    "enabled": true,
+                    "action": {
+                      "do": "cmd",
+                      "cmd": {
+                        "cmd": "screen",
+                        "op": "delay",
+                        "screen": 2,
+                        "preset": "benq-mw560"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "title": null,
+                "options": [
+                  {
+                    "id": "manual",
+                    "title": "A mà · 120 ms",
+                    "enabled": true,
+                    "action": {
+                      "do": "cmd",
+                      "cmd": {
+                        "cmd": "screen",
+                        "op": "delay",
+                        "screen": 2,
+                        "preset": null
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "extra": [
+              {
+                "title": "Afegeix un projector…",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "addProjector"
+                  }
+                }
+              }
+            ]
+          },
+          "lag": {
+            "label": "Retard del projector",
+            "value": "120",
+            "placeholder": "Mil·lisegons",
+            "enabled": true,
+            "kind": "integer",
+            "min": -1000,
+            "max": 2000,
+            "step": null,
+            "suffix": "ms",
+            "edit": {
+              "edit": "screenLag",
+              "screen": 2
+            }
+          },
+          "distance": {
+            "label": "Distància dels altaveus",
+            "value": "18",
+            "placeholder": "Metres",
+            "enabled": true,
+            "kind": "integer",
+            "min": 0,
+            "max": 200,
+            "step": 1,
+            "suffix": "m ≈ 52 ms",
+            "edit": {
+              "edit": "screenDistance",
+              "screen": 2
+            }
+          },
+          "total": {
+            "label": "Total",
+            "value": "-68 ms",
+            "pending": null
+          },
+          "addresses": [
+            {
+              "id": "screen-2-local",
+              "title": "Adreça local",
+              "url": "http://localhost:5174/projector/?screen=2",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "url",
+                  "url": "http://localhost:5174/projector/?screen=2"
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "http://localhost:5174/projector/?screen=2"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Pantalla de l'escenari · local",
+                      "url": "http://localhost:5174/projector/?screen=2",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "screen-2-online",
+              "title": "Adreça en línia",
+              "url": "https://quina.barrakudesbegur.org/projector/?screen=2",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "url",
+                  "url": "https://quina.barrakudesbegur.org/projector/?screen=2"
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "https://quina.barrakudesbegur.org/projector/?screen=2"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Pantalla de l'escenari · en línia",
+                      "url": "https://quina.barrakudesbegur.org/projector/?screen=2",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "calibrate": {
+            "title": "Calibra…",
+            "enabled": false,
+            "style": "plain",
+            "symbol": null,
+            "action": {
+              "do": "sheet",
+              "sheet": {
+                "sheet": "calibrate",
+                "screen": 2
+              }
+            }
+          },
+          "identify": {
+            "title": "Identifica",
+            "enabled": false,
+            "style": "plain",
+            "symbol": null,
+            "action": {
+              "do": "cmd",
+              "cmd": {
+                "cmd": "screen",
+                "op": "identify",
+                "screen": 2
+              }
+            }
+          },
+          "remove": {
+            "title": "Treu…",
+            "enabled": true,
+            "style": "destructive",
+            "symbol": null,
+            "action": {
+              "do": "cmd",
+              "cmd": {
+                "cmd": "screen",
+                "op": "remove",
+                "screen": 2
+              },
+              "confirm": {
+                "title": "Treure «Pantalla de l'escenari»?",
+                "message": "Deixa de rebre el show. Es pot tornar a afegir amb «Afegeix una pantalla».",
+                "confirm": "Treu",
+                "cancel": "Cancel·la",
+                "destructive": true,
+                "critical": false
+              }
+            }
+          },
+          "footer": "Calibra i Identifica: només abans de començar o al descans.",
+          "calibrateSheet": {
+            "title": "Calibra · Pantalla de l'escenari",
+            "clicks": "Els altaveus faran clics.",
+            "distance": {
+              "label": "Filmeu des de",
+              "value": "18",
+              "placeholder": "Metres",
+              "enabled": true,
+              "kind": "integer",
+              "min": 0,
+              "max": 200,
+              "step": 1,
+              "suffix": "m dels altaveus",
+              "edit": {
+                "edit": "calibrateDistance",
+                "screen": 2
+              }
+            },
+            "running": false,
+            "explanation": "Els altaveus fan un clic cada 1,5 s i la pantalla fa un flaix quan s'hauria de sentir.",
+            "toggle": {
+              "title": "Comença",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "start",
+                  "screen": 2,
+                  "filmDistanceM": 18
+                }
+              }
+            },
+            "instruction": "Filmeu la pantalla i el so junts, a càmera lenta, des del mig de la carpa, a uns 12 m de l'escenari.",
+            "rule": "Si el flaix va abans del clic: +5 ms. Si el clic va abans: −5 ms.",
+            "value": {
+              "label": "Desfasament",
+              "value": "-68 ms"
+            },
+            "minus": {
+              "title": "−5 ms",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "nudge",
+                  "deltaMs": -5
+                }
+              }
+            },
+            "plus": {
+              "title": "+5 ms",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "nudge",
+                  "deltaMs": 5
+                }
+              }
+            },
+            "footer": "Es desa el retard propi del projector, 120 ms (els 52 ms del so menys -68 ms), sense la distància: serveix en un altre lloc. S'aplica a partir del proper gir.",
+            "saveAsPreset": {
+              "title": "Desa com a projector…",
+              "enabled": false,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "sheet",
+                "sheet": {
+                  "sheet": "addProjector"
+                }
+              }
+            },
+            "cancel": {
+              "title": "Cancel·la",
+              "enabled": true,
+              "style": "plain",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "cancel"
+                }
+              }
+            },
+            "save": {
+              "title": "Desa",
+              "enabled": false,
+              "style": "prominent",
+              "symbol": null,
+              "action": {
+                "do": "cmd",
+                "cmd": {
+                  "cmd": "calibrate",
+                  "op": "save"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "add": {
+        "title": "Afegeix una pantalla",
+        "enabled": true,
+        "style": "plain",
+        "symbol": null,
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "screen",
+            "op": "add"
+          }
+        }
+      }
+    },
+    "adreces": {
+      "sections": [
+        {
+          "title": "Consola",
+          "footer": null,
+          "rows": [
+            {
+              "id": "tablet",
+              "title": "Consola a la tauleta",
+              "url": "Sense xarxa",
+              "note": "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.",
+              "open": {
+                "title": "Obre",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "url",
+                  "url": "Sense xarxa"
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "Sense xarxa"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Consola a la tauleta",
+                      "url": "Sense xarxa",
+                      "note": "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto."
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "laptop",
+              "title": "Consola en aquest portàtil",
+              "url": "http://localhost:5174/console/",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "openConsoleWindow"
+                  }
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "http://localhost:5174/console/"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Consola en aquest portàtil",
+                      "url": "http://localhost:5174/console/",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "online",
+              "title": "Consola en línia",
+              "url": "https://quina.barrakudesbegur.org/console/",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "url",
+                  "url": "https://quina.barrakudesbegur.org/console/"
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "https://quina.barrakudesbegur.org/console/"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Consola en línia",
+                      "url": "https://quina.barrakudesbegur.org/console/",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "title": "Admin",
+          "footer": "Les adreces de les pantalles són a Pantalles. L'adreça de la tauleta canvia amb la xarxa; aquí sempre hi ha l'actual.",
+          "rows": [
+            {
+              "id": "adminLaptop",
+              "title": "Admin en aquest portàtil",
+              "url": "http://localhost:5174/admin/#nit",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "url",
+                  "url": "http://localhost:5174/admin/#nit"
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "http://localhost:5174/admin/#nit"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": false,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Admin en aquest portàtil",
+                      "url": "http://localhost:5174/admin/#nit",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "adminOnline",
+              "title": "Admin en línia",
+              "url": "https://quina.barrakudesbegur.org/admin/",
+              "note": null,
+              "open": {
+                "title": "Obre",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "url",
+                  "url": "https://quina.barrakudesbegur.org/admin/"
+                }
+              },
+              "copy": {
+                "title": "Copia",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "copy",
+                  "text": "https://quina.barrakudesbegur.org/admin/"
+                }
+              },
+              "qr": {
+                "title": "QR…",
+                "enabled": true,
+                "style": "plain",
+                "symbol": null,
+                "action": {
+                  "do": "sheet",
+                  "sheet": {
+                    "sheet": "qr",
+                    "qr": {
+                      "title": "Admin en línia",
+                      "url": "https://quina.barrakudesbegur.org/admin/",
+                      "note": null
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "comandament": {
+      "title": "Comandament de la Wii",
+      "rows": [
+        {
+          "label": "Estat",
+          "value": "Desconnectat · no aparellat",
+          "level": "off",
+          "symbol": null
+        }
+      ],
+      "text": "Aparelleu-lo un sol cop, a casa, amb MacWiiPair i el botó vermell SYNC (sota la tapa de les piles).",
+      "buttons": [
+        {
+          "title": "Obre MacWiiPair",
+          "enabled": true,
+          "style": "plain",
+          "symbol": null,
+          "action": {
+            "do": "cmd",
+            "cmd": {
+              "cmd": "openMacWiiPair"
+            }
+          }
+        }
+      ],
+      "warning": null,
+      "lost": {
+        "title": "Si es desconnecta",
+        "lines": [
+          "Premeu un botó del comandament: es torna a connectar sol.",
+          "Acosteu-vos al portàtil o tingueu la tauleta a mà."
+        ]
+      },
+      "keys": {
+        "title": "Tecles multimèdia",
+        "rows": [
+          {
+            "symbol": "forward.fill",
+            "label": "Tecla ⏭ (F9)",
+            "value": "Següent"
+          },
+          {
+            "symbol": "playpause.fill",
+            "label": "Tecla ⏯ (F8)",
+            "value": "Parlem / Reprèn"
+          },
+          {
+            "symbol": "backward.fill",
+            "label": "Tecla ⏮ (F7)",
+            "value": "res: Enrere vol una pulsació llarga a la consola"
+          }
+        ],
+        "footer": "Funcionen encara que una altra app estigui al davant. Opcional: la consola fa tot el que fa el comandament."
+      }
+    },
+    "so": {
+      "title": "So",
+      "output": {
+        "label": "Sortida",
+        "selected": "BuiltInHeadphoneOutputDevice",
+        "enabled": true,
+        "sections": [
+          {
+            "title": null,
+            "options": [
+              {
+                "id": "BuiltInHeadphoneOutputDevice",
+                "title": "Auriculars externs · cable",
+                "enabled": true,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "setOutput",
+                    "uid": "BuiltInHeadphoneOutputDevice"
+                  }
+                }
+              },
+              {
+                "id": "AppleUSBAudioEngine:Focusrite:Scarlett 2i2",
+                "title": "Scarlett 2i2 · USB",
+                "enabled": true,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "setOutput",
+                    "uid": "AppleUSBAudioEngine:Focusrite:Scarlett 2i2"
+                  }
+                }
+              },
+              {
+                "id": "LG-HDR-4K-HDMI",
+                "title": "LG HDR 4K · HDMI",
+                "enabled": true,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "setOutput",
+                    "uid": "LG-HDR-4K-HDMI"
+                  }
+                }
+              },
+              {
+                "id": "BuiltInSpeakerDevice",
+                "title": "Altaveus del MacBook Pro · el portàtil",
+                "enabled": true,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "setOutput",
+                    "uid": "BuiltInSpeakerDevice"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "title": null,
+            "options": [
+              {
+                "id": "AirPods-Bluetooth",
+                "title": "AirPods · Bluetooth: no, el retard trenca les arribades al ritme",
+                "enabled": false,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "setOutput",
+                    "uid": "AirPods-Bluetooth"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "extra": []
+      },
+      "level": {
+        "label": "Nivell",
+        "value": null,
+        "accessibilityLabel": "Nivell del que sona",
+        "accessibilityValue": "silenci"
+      },
+      "volume": {
+        "label": "Volum del Mac",
+        "value": "75 %"
+      },
+      "clock": {
+        "label": "Rellotge d'àudio",
+        "text": "aturat",
+        "level": "off"
+      },
+      "footer": "Bluetooth i AirPlay no: el retard trenca les arribades al ritme. A la prova de so, apugeu els altaveus uns 6 dB. La prova de so i els volums són a la consola."
+    },
+    "comprovacions": {
+      "summary": {
+        "title": "Encara no s'ha comprovat.",
+        "detail": ""
+      },
+      "run": {
+        "title": "Comprova-ho tot",
+        "enabled": false,
+        "style": "plain",
+        "symbol": null,
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "runChecks"
+          }
+        }
+      },
+      "running": false,
+      "groups": [
+        {
+          "title": "Repertori",
+          "rows": [],
+          "empty": "Encara no s'ha comprovat."
+        },
+        {
+          "title": "Portàtil",
+          "rows": [],
+          "empty": "Encara no s'ha comprovat."
+        },
+        {
+          "title": "Xarxa",
+          "rows": [],
+          "empty": "Quan el show estigui engegat."
+        },
+        {
+          "title": "Núvol",
+          "rows": [],
+          "empty": "Quan el show estigui engegat."
+        }
+      ]
+    },
+    "menu": [
+      {
+        "kind": "header",
+        "title": "Preparant aquest portàtil…"
+      },
+      {
+        "kind": "item",
+        "title": "Falten 2 passos: «Prepara aquest portàtil»",
+        "enabled": true,
+        "key": null,
+        "action": {
+          "do": "pane",
+          "pane": "estat"
+        }
+      },
+      {
+        "kind": "separator"
+      },
+      {
+        "kind": "item",
+        "title": "Obre Quina Musical",
+        "enabled": true,
+        "key": "0",
+        "action": {
+          "do": "window"
+        }
+      },
+      {
+        "kind": "item",
+        "title": "Obre la consola en aquest portàtil",
+        "enabled": false,
+        "key": null,
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "openConsoleWindow"
+          }
+        }
+      },
+      {
+        "kind": "item",
+        "title": "Obre les pantalles locals",
+        "enabled": false,
+        "key": null,
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "openLocalScreens"
+          }
+        }
+      },
+      {
+        "kind": "item",
+        "title": "Comprova-ho tot",
+        "enabled": false,
+        "key": null,
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "runChecks"
+          }
+        }
+      },
+      {
+        "kind": "separator"
+      },
+      {
+        "kind": "item",
+        "title": "Engegar el show",
+        "enabled": false,
+        "key": null,
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "start",
+            "game": "continue",
+            "takeOver": false
+          }
+        }
+      },
+      {
+        "kind": "item",
+        "title": "Configuració…",
+        "enabled": true,
+        "key": ",",
+        "action": {
+          "do": "settings"
+        }
+      },
+      {
+        "kind": "separator"
+      },
+      {
+        "kind": "item",
+        "title": "Sortir de Quina Musical",
+        "enabled": true,
+        "key": "q",
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "quit"
+          }
+        }
+      }
+    ],
+    "settings": {
+      "title": "Configuració de Quina Musical",
+      "repertoire": {
+        "label": "Repertori",
+        "selected": "2026",
+        "enabled": true,
+        "sections": [
+          {
+            "title": null,
+            "options": [
+              {
+                "id": "2026",
+                "title": "2026",
+                "enabled": true,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "setSetting",
+                    "key": "repertoire",
+                    "value": "2026"
+                  }
+                }
+              },
+              {
+                "id": "default",
+                "title": "default",
+                "enabled": true,
+                "action": {
+                  "do": "cmd",
+                  "cmd": {
+                    "cmd": "setSetting",
+                    "key": "repertoire",
+                    "value": "default"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "extra": []
+      },
+      "toggles": [
+        {
+          "id": "laptopOnly",
+          "title": "Sense tauleta: la consola en aquest portàtil",
+          "value": false,
+          "enabled": true
+        },
+        {
+          "id": "openScreensAtStart",
+          "title": "Obre les pantalles locals en engegar",
+          "value": true,
+          "enabled": true
+        },
+        {
+          "id": "openAtLogin",
+          "title": "Obre l'app en iniciar la sessió",
+          "value": true,
+          "enabled": true
+        }
+      ],
+      "footer": "Sense tauleta, l'engegada també obre la consola en aquest portàtil i les comprovacions no la demanen.",
+      "testMode": {
+        "toggle": {
+          "id": "testMode",
+          "title": "Mode proves",
+          "value": false,
+          "enabled": true
+        },
+        "footer": "Per assajar a casa: la consola diu «Proves». Només amb el show aturat; es desactiva cada cop que s'obre l'app. Mai la nit."
+      },
+      "cloud": {
+        "title": "Núvol",
+        "rows": [
+          {
+            "label": "Adreça",
+            "value": "quina.barrakudesbegur.org",
+            "level": null,
+            "symbol": null
+          },
+          {
+            "label": "Vinculació",
+            "value": "Vinculat amb quina.barrakudesbegur.org",
+            "level": "ok",
+            "symbol": null
+          }
+        ]
+      }
+    },
+    "sheets": {
+      "start": null,
+      "addProjector": {
+        "title": "Afegeix un projector",
+        "name": {
+          "label": "Nom",
+          "value": "",
+          "placeholder": "El model del projector"
+        },
+        "lag": {
+          "label": "Retard del projector (ms)",
+          "value": "",
+          "placeholder": "Mil·lisegons"
+        },
+        "includes": {
+          "label": "Què inclou",
+          "value": "",
+          "placeholder": "Un divisor, un HDMI sense fil…"
+        },
+        "footer": "Es desa al repositori: cal fer-ne commit perquè el tingui l'altre portàtil.",
+        "cancel": "Cancel·la",
+        "save": "Desa"
+      }
+    },
+    "prompt": null,
+    "notices": {
+      "firstClose": {
+        "title": "El show continua a la barra de menús",
+        "body": "Tancar la finestra no atura res. Torneu-la a obrir des de la icona de la barra de menús."
+      }
+    },
+    "windows": [],
+    "common": {
+      "open": "Obre",
+      "copy": "Copia",
+      "qr": "QR…",
+      "close": "Tanca",
+      "cancel": "Cancel·la",
+      "save": "Desa",
+      "copied": "Copiat al porta-retalls."
+    }
+  }
+}

@@ -1,0 +1,653 @@
+// The Mac app's socket protocol (D360, temp/mac-app/plan.md §1.5): the Swift app (AppKit + SwiftUI, apps/mac) and the
+// Node supervisor (apps/mac/supervisor) talk newline-delimited JSON over a Unix socket, `<home>/supervisor.sock`
+// (mode 600; home is ~/Library/Application Support/Quina, or the supervisor's --home). One JSON object per line.
+//
+// The supervisor computes every state, rule, enabled flag and Catalan word; Swift only renders `AppView` and sends
+// back what the person did. Swift owns only which sheet is open and two messages of its own ("the repo is missing",
+// "Node didn't start"). Every type here is plain JSON: no Dates, no undefined in arrays, optional fields only where
+// marked. apps/mac/fixtures/*.json hold one AppView per mockup state; Swift's tests decode every one.
+//
+// Changes stay backwards compatible within APP_PROTOCOL_VERSION: add optional fields, never rename or remove.
+
+export const APP_PROTOCOL_VERSION = 1 as const;
+
+/** The supervisor's client id on the relay (it listens to the show's state there, as an admin that is not a console). */
+export const SUPERVISOR_CLIENT_ID = 'mac-app';
+
+// ---- Swift → supervisor ----------------------------------------------------------------------------------------
+
+/** The first message on every connection. The supervisor answers with a whole `view`. */
+export interface AppHello {
+  type: 'hello';
+  v: typeof APP_PROTOCOL_VERSION;
+  /** The app's version, for the log (for example "1.0 (b23564c7)"). */
+  app: string;
+  windowOpen: boolean;
+}
+
+/** The main window opened or closed (notifications only go out while it's closed, D354). */
+export interface AppUi {
+  type: 'ui';
+  windowOpen: boolean;
+}
+
+/** One NSScreen. `id` is its CGDirectDisplayID. */
+export interface AppDisplay {
+  id: number;
+  name: string;
+  builtIn: boolean;
+  /** Mirroring another display (the projector must never be a mirror). */
+  mirrored: boolean;
+  frame: { x: number; y: number; width: number; height: number };
+}
+
+/** Every NSScreen, sent on connect and whenever they change. */
+export interface AppDisplays {
+  type: 'displays';
+  displays: AppDisplay[];
+}
+
+/** CoreAudio's transport type, as one word. */
+export type AppAudioTransport =
+  | 'builtin' | 'usb' | 'hdmi' | 'displayport' | 'thunderbolt' | 'pci' | 'firewire'
+  | 'bluetooth' | 'airplay' | 'virtual' | 'aggregate' | 'unknown';
+
+/** One CoreAudio output device. */
+export interface AppAudioDevice {
+  uid: string;
+  name: string;
+  transport: AppAudioTransport;
+  /** The system's default output now. */
+  isDefault: boolean;
+  /** kAudioDevicePropertyLatency and the output stream's kAudioStreamPropertyLatency, in frames. */
+  latencyFrames: number;
+  streamLatencyFrames: number;
+  sampleRate: number;
+  /** The device's output volume, 0..1, or null when it has no volume control. */
+  volume: number | null;
+  muted: boolean | null;
+}
+
+/** Every output device, sent on connect and whenever they change. */
+export interface AppAudioDevices {
+  type: 'audioDevices';
+  devices: AppAudioDevice[];
+}
+
+/** One of the WKWebView windows `AppView.windows` asked for. */
+export interface AppWindowEvent {
+  type: 'windowEvent';
+  windowId: string;
+  event: 'opened' | 'loaded' | 'closed' | 'crashed';
+}
+
+/** A media key pressed while any app is in front (D356): ⏭ = the Console's default action, ⏯ = Parlem / Reprèn. */
+export interface AppMediaKey {
+  type: 'mediaKey';
+  key: 'next' | 'playPause';
+}
+
+/** Something the person did. The supervisor always answers with an `ack` carrying the same id. */
+export interface AppCmd {
+  type: 'cmd';
+  /** Unique per connection (a counter is enough). */
+  id: string;
+  cmd: AppCommand;
+}
+
+export type AppInbound = AppHello | AppUi | AppDisplays | AppAudioDevices | AppWindowEvent | AppMediaKey | AppCmd;
+
+/** The setup steps «Prepara aquest portàtil» runs, in its order, and the two by hand (D362). */
+export const APP_SETUP_STEPS = ['engine', 'disk', 'packages', 'pages', 'macWiiPair', 'envLink', 'media', 'plan', 'remotePairing'] as const;
+export type AppSetupStepId = (typeof APP_SETUP_STEPS)[number];
+
+/** A setting changed in the Settings window. `repertoire` and `testMode` only while the show is stopped. */
+export type AppSettingChange =
+  | { key: 'repertoire'; value: string }
+  | { key: 'laptopOnly'; value: boolean }
+  | { key: 'openScreensAtStart'; value: boolean }
+  | { key: 'openAtLogin'; value: boolean }
+  | { key: 'testMode'; value: boolean };
+
+/** A Screens list change (D349). `delay`'s fields are each optional: only what changed. */
+export type AppScreenCommand =
+  | { cmd: 'screen'; op: 'add' }
+  | { cmd: 'screen'; op: 'remove'; screen: number }
+  | { cmd: 'screen'; op: 'rename'; screen: number; name: string }
+  | { cmd: 'screen'; op: 'delay'; screen: number; preset?: string | null; lagMs?: number; distanceM?: number }
+  /** Local on that display (null: the first display that isn't the built-in one), or online. */
+  | { cmd: 'screen'; op: 'display'; screen: number; where: 'local' | 'online'; displayId?: number | null }
+  | { cmd: 'screen'; op: 'identify'; screen: number }
+  /** Open (or bring back) that local screen's window. */
+  | { cmd: 'screen'; op: 'open'; screen: number };
+
+/** The calibration of one screen (D349, the sheet «Calibra»): the PA clicks every 1.5 s, ±5 ms, then save. */
+export type AppCalibrateCommand =
+  | { cmd: 'calibrate'; op: 'start'; screen: number; filmDistanceM: number }
+  | { cmd: 'calibrate'; op: 'stop' }
+  | { cmd: 'calibrate'; op: 'nudge'; deltaMs: number }
+  | { cmd: 'calibrate'; op: 'save' }
+  | { cmd: 'calibrate'; op: 'cancel' };
+
+/** The closed set of commands (plan §1.5). */
+export type AppCommand =
+  | { cmd: 'prepare' }
+  | { cmd: 'prepareStep'; step: AppSetupStepId }
+  | { cmd: 'stopPreparing' }
+  | { cmd: 'recheck' }
+  /** The `.env.link` file the person chose («Tria el fitxer…»): copied into the repo, private to this user. */
+  | { cmd: 'importEnvLink'; path: string }
+  | { cmd: 'start'; game: 'continue' | 'new'; takeOver: boolean }
+  | { cmd: 'cancelStart' }
+  | { cmd: 'retryStart' }
+  /** `force`: stop without waiting for the uploads (S10's «Atura igualment»). */
+  | { cmd: 'stop'; force: boolean }
+  /** Stop the show if it runs, then the supervisor exits (after `bye`). */
+  | { cmd: 'quit' }
+  | { cmd: 'restartShow' }
+  | { cmd: 'restartSound' }
+  | { cmd: 'retakeOver' }
+  | { cmd: 'runChecks' }
+  | ({ cmd: 'setSetting' } & AppSettingChange)
+  | { cmd: 'setOutput'; uid: string }
+  | AppScreenCommand
+  | AppCalibrateCommand
+  | { cmd: 'addPreset'; name: string; lagMs: number; includes: string }
+  | { cmd: 'rumble' }
+  | { cmd: 'openMacWiiPair' }
+  | { cmd: 'openConsoleWindow' }
+  | { cmd: 'openLocalScreens' };
+
+export type AppCommandName = AppCommand['cmd'];
+
+// ---- supervisor → Swift ----------------------------------------------------------------------------------------
+
+/** The whole view: on connect, and after every change (debounced about 100 ms). `seq` increases. */
+export interface AppViewMessage {
+  type: 'view';
+  v: typeof APP_PROTOCOL_VERSION;
+  seq: number;
+  view: AppView;
+}
+
+/** The answer to one `cmd`. `message` is Catalan, for the person, or null. */
+export interface AppAck {
+  type: 'ack';
+  id: string;
+  ok: boolean;
+  message: string | null;
+}
+
+/** A macOS notification: only while the window is closed, only for a new FALLA (D354). Clicking it opens `pane`. */
+export interface AppNotify {
+  type: 'notify';
+  id: string;
+  title: string;
+  body: string;
+  pane: AppPane;
+}
+
+/** The supervisor is going (a quit, or stopped with no app connected). */
+export interface AppBye {
+  type: 'bye';
+  reason: 'quit' | 'idle' | 'replaced';
+}
+
+export type AppOutbound = AppViewMessage | AppAck | AppNotify | AppBye;
+
+// ---- the view ----------------------------------------------------------------------------------------------------
+
+/** The app's state (the spec's S1–S11; S1 has three forms, S7 is Pausa and the Hold alike, S10 has its stuck form). */
+export type AppStateName =
+  | 'notSetUp' | 'preparing' | 'needsHand'
+  | 'ready' | 'starting' | 'startFailed'
+  | 'doors' | 'round' | 'paused' | 'interval' | 'end'
+  | 'stopping' | 'stoppingStuck' | 'readyAfterGame';
+
+export type AppStateCode = 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'S6' | 'S7' | 'S8' | 'S9' | 'S10' | 'S11';
+
+export const APP_STATE_CODES: Record<AppStateName, AppStateCode> = {
+  notSetUp: 'S1', preparing: 'S1', needsHand: 'S1',
+  ready: 'S2', starting: 'S3', startFailed: 'S4',
+  doors: 'S5', round: 'S6', paused: 'S7', interval: 'S8', end: 'S9',
+  stopping: 'S10', stoppingStuck: 'S10', readyAfterGame: 'S11',
+};
+
+/** A status level: the spec's OK, AVÍS, FALLA and «aturat», plus a step in progress and one not started. */
+export type AppLevel = 'ok' | 'warn' | 'fail' | 'off' | 'busy' | 'pending';
+
+/** The window's six panes (D369's sidebar). */
+export type AppPane = 'estat' | 'pantalles' | 'adreces' | 'comandament' | 'so' | 'comprovacions';
+export const APP_PANES = ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions'] as const satisfies readonly AppPane[];
+
+/** A sheet Swift opens over the main window. Its content is in the view (`AppView.sheets`, or the screen's row). */
+export type AppSheetRef =
+  | { sheet: 'start' }
+  | { sheet: 'qr'; qr: AppQr }
+  | { sheet: 'calibrate'; screen: number }
+  | { sheet: 'addProjector' };
+
+/** A standard alert (D369 (1): no held buttons). «Cancel·la» is always the cancel button; never a default on a destructive one. */
+export interface AppAlert {
+  title: string;
+  message: string;
+  confirm: string;
+  cancel: string;
+  /** The confirm button in red (destructive). */
+  destructive: boolean;
+  /** The caution symbol: only where loss is possible and unexpected (a round in play, a take-over). */
+  critical: boolean;
+}
+
+/** What a button, a menu item or a pop-up option does. */
+export type AppAction =
+  /** Send this command; with `confirm`, only after that alert's confirm button. */
+  | { do: 'cmd'; cmd: AppCommand; confirm?: AppAlert }
+  | { do: 'sheet'; sheet: AppSheetRef }
+  /** Show the main window on this pane. */
+  | { do: 'pane'; pane: AppPane }
+  /** Open in the default browser. */
+  | { do: 'url'; url: string }
+  /** Copy to the clipboard, then show `AppView.common.copied` beside the row for a moment. */
+  | { do: 'copy'; text: string }
+  /** An open panel for the `.env.link` file («Tria el fitxer…»); the file chosen goes back as `importEnvLink`. */
+  | { do: 'chooseEnvLink' }
+  /** The Settings window (⌘,). */
+  | { do: 'settings' }
+  /** The main window (⌘0). */
+  | { do: 'window' };
+
+export interface AppButton {
+  title: string;
+  enabled: boolean;
+  /** `prominent`: the view's one default-looking button; `destructive`: red. */
+  style: 'plain' | 'prominent' | 'destructive';
+  /** An SF Symbol name, or null for a text-only button. */
+  symbol: string | null;
+  action: AppAction;
+}
+
+/** One state light (D282, spec §2.2). */
+export type AppLightId = 'show' | 'so' | 'enllac' | 'nuvol' | 'pantalles' | 'consoles' | 'comandament';
+export const APP_LIGHTS = ['show', 'so', 'enllac', 'nuvol', 'pantalles', 'consoles', 'comandament'] as const satisfies readonly AppLightId[];
+
+export interface AppLight {
+  id: AppLightId;
+  /** «Show», «So», «Enllaç»… */
+  name: string;
+  level: AppLevel;
+  /** The level's one word: «OK», «AVÍS», «FALLA», «aturat», or "" (busy, pending). */
+  word: string;
+  /** One line, for example «Connectat · bateria 80 %»; "" while the show is stopped. */
+  message: string;
+  /** The pane its row opens. */
+  pane: AppPane;
+}
+
+/** A warning or error row under the header (E1–E13), worst first. */
+export interface AppBanner {
+  id: string;
+  level: AppLevel;
+  title: string;
+  /** "" when none; may hold line breaks (numbered steps). */
+  detail: string;
+  action: AppButton | null;
+}
+
+export type AppStepState = 'done' | 'running' | 'pending' | 'failed' | 'needsYou';
+
+export interface AppStep {
+  /** A setup step (AppSetupStepId), a start step or a stop step. */
+  id: string;
+  name: string;
+  detail: string;
+  state: AppStepState;
+  /** 0..1 for a determinate bar, or null. */
+  progress: number | null;
+  /** The bar's accessibility label, when there is a bar. */
+  progressLabel: string | null;
+  button: AppButton | null;
+}
+
+export interface AppStepGroup {
+  title: string;
+  footer: string | null;
+  steps: AppStep[];
+}
+
+export interface AppRow {
+  label: string;
+  value: string;
+}
+
+export interface AppEstat {
+  header: {
+    /** SF Symbol and its tone. */
+    symbol: string;
+    tone: 'secondary' | 'ok' | 'warn' | 'fail';
+    title: string;
+    /** «Mode proves: la consola diu «Proves». Mai la nit.», or null. */
+    testModeLine: string | null;
+    note: string | null;
+    /** «En marxa fa 25 min», or null. */
+    since: string | null;
+    /** The header's own buttons (S1, S4, S10), trailing; the first may be prominent. */
+    buttons: AppButton[];
+  };
+  banners: AppBanner[];
+  steps: AppStepGroup[];
+  /** «Llums», or null when the lights are hidden (S1, S3, S4, S10). */
+  lightsTitle: string | null;
+  lights: AppLight[];
+  /** «Partida», or null when hidden. */
+  game: { title: string; rows: AppRow[]; footer: string | null } | null;
+}
+
+/** A pop-up button. Choosing an option performs its action (the selected one does nothing). */
+export interface AppPicker {
+  label: string;
+  /** The selected option's id, or null. */
+  selected: string | null;
+  enabled: boolean;
+  sections: { title: string | null; options: AppPickerOption[] }[];
+  /** Items after a divider («Afegeix un projector…»). */
+  extra: AppButton[];
+}
+
+export interface AppPickerOption {
+  id: string;
+  title: string;
+  enabled: boolean;
+  action: AppAction;
+}
+
+/** An editable field. The value typed goes back as `editCommand(edit, value)`. */
+export interface AppField {
+  label: string;
+  /** The current value, as text ("12", "Projector 1"). */
+  value: string;
+  placeholder: string;
+  enabled: boolean;
+  kind: 'text' | 'integer';
+  min: number | null;
+  max: number | null;
+  /** For integer fields with a stepper. */
+  step: number | null;
+  /** The text after the field («ms», «m ≈ 35 ms»), or null. */
+  suffix: string | null;
+  edit: AppEdit;
+}
+
+/** What an edited field changes. */
+export type AppEdit =
+  | { edit: 'screenName'; screen: number }
+  | { edit: 'screenLag'; screen: number }
+  | { edit: 'screenDistance'; screen: number }
+  /** The calibrate sheet's «Filmeu des de»: kept by Swift until «Comença» sends it. */
+  | { edit: 'calibrateDistance'; screen: number };
+
+/** The command an edited field sends, or null when it only stays in the sheet (or the value isn't valid). */
+export function editCommand(edit: AppEdit, value: string): AppCommand | null {
+  const n = Number(value.trim());
+  const integer = /^-?\d+$/.test(value.trim()) ? n : null;
+  switch (edit.edit) {
+    case 'screenName':
+      return value.trim() ? { cmd: 'screen', op: 'rename', screen: edit.screen, name: value.trim() } : null;
+    case 'screenLag':
+      return integer === null ? null : { cmd: 'screen', op: 'delay', screen: edit.screen, lagMs: integer };
+    case 'screenDistance':
+      return integer === null ? null : { cmd: 'screen', op: 'delay', screen: edit.screen, distanceM: integer };
+    case 'calibrateDistance':
+      return null;
+  }
+}
+
+/** The QR sheet's content (D338). Swift draws the QR from `url`. */
+export interface AppQr {
+  title: string;
+  url: string;
+  /** The pairing-code note, or null. */
+  note: string | null;
+}
+
+/** One address with «Obre», «Copia» and «QR…» (D338). */
+export interface AppAddressRow {
+  id: string;
+  title: string;
+  /** The address in full, or the reason there is none («Sense xarxa»). */
+  url: string;
+  note: string | null;
+  open: AppButton;
+  copy: AppButton;
+  qr: AppButton;
+}
+
+export interface AppScreenRow {
+  /** The screen's number, also in its address (`/projector/?screen=2`). */
+  n: number;
+  /** The section's header: the screen's name. */
+  header: string;
+  name: AppField;
+  connection: {
+    label: string;
+    /** Local on a display, or online. */
+    where: AppPicker;
+    status: { text: string; level: AppLevel };
+  };
+  /** «Desfasament»: the presets, «A mà», «Afegeix un projector…». */
+  delay: AppPicker;
+  /** «Retard del projector» (ms), only with «A mà». */
+  lag: AppField | null;
+  /** «Distància dels altaveus» (m), with «m ≈ 35 ms» after it. */
+  distance: AppField;
+  total: { label: string; value: string; pending: string | null };
+  addresses: AppAddressRow[];
+  calibrate: AppButton;
+  identify: AppButton;
+  remove: AppButton;
+  footer: string | null;
+  /** The calibrate sheet for this screen. */
+  calibrateSheet: AppCalibrateSheet;
+}
+
+export interface AppCalibrateSheet {
+  title: string;
+  clicks: string;
+  distance: AppField;
+  /** The clicks are running (between «Comença» and «Atura»). */
+  running: boolean;
+  explanation: string;
+  /** «Comença» or «Atura». */
+  toggle: AppButton;
+  instruction: string;
+  rule: string;
+  value: { label: string; value: string };
+  minus: AppButton;
+  plus: AppButton;
+  footer: string;
+  saveAsPreset: AppButton;
+  cancel: AppButton;
+  save: AppButton;
+}
+
+export interface AppAddProjectorSheet {
+  title: string;
+  name: AppSheetField;
+  lag: AppSheetField;
+  includes: AppSheetField;
+  footer: string;
+  cancel: string;
+  /** «Desa»: sends `{cmd: 'addPreset', name, lagMs, includes}` from the three fields. */
+  save: string;
+}
+
+export interface AppSheetField {
+  label: string;
+  value: string;
+  placeholder: string;
+}
+
+export interface AppPantalles {
+  screens: AppScreenRow[];
+  add: AppButton;
+}
+
+export interface AppAdreces {
+  sections: { title: string; rows: AppAddressRow[]; footer: string | null }[];
+}
+
+export interface AppValueRow {
+  label: string;
+  value: string;
+  /** A status symbol beside the value, or null. */
+  level: AppLevel | null;
+  /** An SF Symbol for the value (a battery), or null. */
+  symbol: string | null;
+}
+
+export interface AppComandament {
+  title: string;
+  rows: AppValueRow[];
+  /** The not-paired line, or null. */
+  text: string | null;
+  buttons: AppButton[];
+  warning: { level: AppLevel; text: string } | null;
+  lost: { title: string; lines: string[] };
+  keys: { title: string; rows: { symbol: string; label: string; value: string }[]; footer: string };
+}
+
+export interface AppSo {
+  title: string;
+  output: AppPicker;
+  level: { label: string; value: number | null; accessibilityLabel: string; accessibilityValue: string };
+  volume: AppRow;
+  clock: { label: string; text: string; level: AppLevel };
+  footer: string;
+}
+
+export interface AppCheckRow {
+  level: AppLevel;
+  name: string;
+  detail: string;
+  word: string;
+}
+
+export interface AppComprovacions {
+  summary: { title: string; detail: string };
+  run: AppButton;
+  running: boolean;
+  /** Repertori · Portàtil · Xarxa · Núvol; a group not run yet has `empty` instead of rows. */
+  groups: { title: string; rows: AppCheckRow[]; empty: string | null }[];
+}
+
+export type AppMenuEntry =
+  | { kind: 'header'; title: string }
+  | { kind: 'item'; title: string; enabled: boolean; /** ⌘ + this key, or null. */ key: string | null; action: AppAction }
+  | { kind: 'separator' };
+
+/** A switch: flipping it sends `{cmd: 'setSetting', key: id, value: <the new value>}`. */
+export interface AppToggle {
+  id: 'laptopOnly' | 'openScreensAtStart' | 'openAtLogin' | 'testMode';
+  title: string;
+  value: boolean;
+  enabled: boolean;
+}
+
+export interface AppSettings {
+  title: string;
+  repertoire: AppPicker;
+  toggles: AppToggle[];
+  footer: string;
+  testMode: { toggle: AppToggle; footer: string };
+  cloud: { title: string; rows: AppValueRow[] };
+}
+
+export interface AppStartSheet {
+  title: string;
+  /** Swift's label for the radio group (hidden). */
+  label: string;
+  options: { game: 'continue' | 'new'; title: string; detail: string }[];
+  selected: 'continue' | 'new';
+  /** The cloud's Game isn't this laptop's, or null. */
+  warning: string | null;
+  cancel: string;
+  /** «Engegar»: sends `{cmd: 'start', game: <the chosen option>, takeOver: false}`. */
+  confirm: string;
+}
+
+/** An alert the supervisor asks for (E12's take-over at the start): confirm or cancel sends its command. */
+export interface AppPrompt {
+  id: string;
+  alert: AppAlert;
+  confirm: AppCommand;
+  cancel: AppCommand;
+}
+
+/** A WKWebView window the app should have open: Swift opens the new ones, closes the missing ones, and reports with `windowEvent`. */
+export interface AppWindow {
+  id: string;
+  kind: 'screen' | 'console';
+  title: string;
+  url: string;
+  /** The display it goes on (a CGDirectDisplayID), or null: a screen on the first display that isn't built in, the Console on the built-in one. */
+  displayId: number | null;
+  /** Borderless and full screen with the cursor hidden (a projector screen), or a normal window (the Console). */
+  fullScreen: boolean;
+}
+
+export interface AppView {
+  state: AppStateName;
+  code: AppStateCode;
+  /** The show is running (the doors to the end). */
+  running: boolean;
+  /** The window's subtitle, on every pane («Quina 3 · En joc», «Preparat · Mode proves»). */
+  subtitle: string;
+  testMode: boolean;
+  /** The menu-bar icon: a template image with a badge per level (D369 (4)), «Proves» beside it in test mode. */
+  icon: { badge: 'none' | 'busy' | 'ok' | 'warn' | 'fail'; title: string | null; accessibilityLabel: string };
+  /** The toolbar's one start/stop button, trailing. */
+  toolbar: { primary: AppButton };
+  sidebar: { pane: AppPane; title: string; symbol: string; mark: 'warn' | 'fail' | null }[];
+  estat: AppEstat;
+  pantalles: AppPantalles;
+  adreces: AppAdreces;
+  comandament: AppComandament;
+  so: AppSo;
+  comprovacions: AppComprovacions;
+  /** The menu-bar menu, top to bottom (D350). */
+  menu: AppMenuEntry[];
+  settings: AppSettings;
+  sheets: {
+    /** The start sheet's content, or null when «Engegar el show» starts at once (no Game anywhere). */
+    start: AppStartSheet | null;
+    addProjector: AppAddProjectorSheet;
+  };
+  prompt: AppPrompt | null;
+  /** The first time the window closes, a one-time notification (D369 (5)). */
+  notices: { firstClose: { title: string; body: string } };
+  windows: AppWindow[];
+  /** Words every pane shares. */
+  common: { open: string; copy: string; qr: string; close: string; cancel: string; save: string; copied: string };
+}
+
+// ---- reading lines ------------------------------------------------------------------------------------------------
+
+const INBOUND_TYPES: readonly AppInbound['type'][] = ['hello', 'ui', 'displays', 'audioDevices', 'windowEvent', 'mediaKey', 'cmd'];
+
+/** One line from Swift as a message, or null when it isn't one (the supervisor ignores it and logs it). */
+export function readAppInbound(line: string): AppInbound | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (!value || typeof value !== 'object') return null;
+  const m = value as { type?: unknown; id?: unknown; cmd?: unknown };
+  if (typeof m.type !== 'string' || !(INBOUND_TYPES as readonly string[]).includes(m.type)) return null;
+  if (m.type === 'cmd' && (typeof m.id !== 'string' || !m.cmd || typeof m.cmd !== 'object' || typeof (m.cmd as { cmd?: unknown }).cmd !== 'string')) return null;
+  return value as AppInbound;
+}
+
+/** One line to the other side: JSON and a newline. */
+export const appLine = (message: AppInbound | AppOutbound): string => `${JSON.stringify(message)}\n`;
