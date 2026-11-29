@@ -53,10 +53,18 @@ export function parseSink(value: string): SinkChoice {
   return { kind: 'device', id: value };
 }
 
-/** The show's realtime context: 48 kHz, 'interactive', on `sink`. */
+/**
+ * The output's buffer (latencyHint): 'playback', 1024 frames (21.3 ms) a callback instead of 'interactive''s 128
+ * (2.67 ms), so the render thread can stall for most of a buffer without an underrun: reading pages macOS had paged
+ * out, under memory pressure (the soak of 29 Nov). Nothing in the show reacts to input, so only the sound's own delay
+ * grows (outputLatency, which the clock adds); everything is scheduled ahead on the context's clock.
+ */
+export const OUTPUT_LATENCY_HINT = 'playback';
+
+/** The show's realtime context: 48 kHz, OUTPUT_LATENCY_HINT, on `sink`. */
 export function createShowContext(sink: SinkChoice): NodeAudioContext {
   installWebAudioGlobals();
-  return new webaudio.AudioContext({ sampleRate: 48000, latencyHint: 'interactive', sinkId: sinkIdOf(sink) } as AudioContextOptions) as unknown as NodeAudioContext;
+  return new webaudio.AudioContext({ sampleRate: 48000, latencyHint: OUTPUT_LATENCY_HINT, sinkId: sinkIdOf(sink) } as AudioContextOptions) as unknown as NodeAudioContext;
 }
 
 /**

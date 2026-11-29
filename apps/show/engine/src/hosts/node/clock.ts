@@ -1,9 +1,15 @@
 // When the show process's sound leaves the laptop (D277, D348). node-web-audio-api has no getOutputTimestamp, so the
-// clock watches its context: the wall time against currentTime every millisecond, and the median of their difference
-// over the last 2 s is when a context time is rendered (currentTime moves in 128-frame steps, sometimes 256–768 under
-// load; the median ignores those catch-up bursts, docs/research/reports/node-engine.md). The sound leaves after that
-// by the context's outputLatency, the output device's own constant (CoreAudio's stream latency, which the binding
-// leaves out: the supervisor passes it in), and the graph's limiter look-ahead (the core sets `extraLatencySec`).
+// clock watches its context: the wall time against currentTime every millisecond, over the last 2 s. The output asks
+// for a buffer at a time (its callback): the render thread renders it at once, and currentTime jumps by the whole
+// buffer (one step; several under load, docs/research/reports/node-engine.md). So wall − currentTime is a sawtooth:
+// lowest just after a callback, a step higher just before the next. The callback is when the buffer's first frame,
+// the context time at the step's start, is handed over; outputLatency counts from there (the binding's playback minus
+// callback time: the buffer still playing, CoreAudio's latency and safety offset). The lower envelope of the sawtooth
+// plus one step is that moment: late callbacks (load, a stall) only raise the samples, never lower them, and the step
+// is the median of currentTime's jumps. (The median of the sawtooth sat half a step early: 1.3 ms with 128-frame
+// buffers, 10.7 ms with 1024.) The sound leaves after that by the context's outputLatency, the output device's own
+// constant (CoreAudio's stream latency, which the binding leaves out: the supervisor passes it in), and the graph's
+// limiter look-ahead (the core sets `extraLatencySec`).
 // A device change shifts the mapping (by about 63 ms on this Mac): on `sinkchange` the window starts over, and once it
 // has a second of samples again the host is told, so the engine sends the drum's snapshot again with the new times.
 import type { OutputClock } from '../../runtime/host.ts';
@@ -19,7 +25,7 @@ export interface ClockSource {
 export interface NodeClockOptions {
   /** The output device's own delay, seconds (CoreAudio's stream latency; the supervisor passes it, else 0). */
   deviceLatencySec?: number;
-  /** The window the median is taken over. */
+  /** The window the envelope and the step are taken over. */
   windowMs?: number;
   /** Wall ms on performance's timeline (tests give their own). */
   now?: () => number;
@@ -28,7 +34,7 @@ export interface NodeClockOptions {
 }
 
 const WINDOW_MS = 2000;
-/** How old the estimate may get before ctxToEpochMs takes the median again. */
+/** How old the estimate may get before ctxToEpochMs takes the envelope again. */
 const ESTIMATE_EVERY_MS = 100;
 /** After a device change, how much of a window must refill before the new mapping is announced. */
 const SETTLED_MS = 1000;
@@ -43,6 +49,9 @@ export class NodeClock implements OutputClock {
   private readonly timeOrigin: number;
   /** [wall ms, wall s − context s] pairs, oldest first. */
   private samples: { atMs: number; offset: number }[] = [];
+  /** currentTime's jumps between two samples, seconds, oldest first. */
+  private steps: { atMs: number; sec: number }[] = [];
+  private lastContextTime: number | null = null;
   private estimate: { atMs: number; offset: number } | null = null;
   private restartedAt: number | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -70,11 +79,13 @@ export class NodeClock implements OutputClock {
   /** One sample of the two clocks (the timer's; tests call it themselves). */
   sample(atMs = this.now()): void {
     if (this.source.state !== 'running') return;
-    this.samples.push({ atMs, offset: atMs / 1000 - this.source.currentTime });
+    const contextTime = this.source.currentTime;
+    this.samples.push({ atMs, offset: atMs / 1000 - contextTime });
+    if (this.lastContextTime != null && contextTime > this.lastContextTime) this.steps.push({ atMs, sec: contextTime - this.lastContextTime });
+    this.lastContextTime = contextTime;
     const oldest = atMs - this.windowMs;
-    let drop = 0;
-    while (drop < this.samples.length && this.samples[drop].atMs < oldest) drop++;
-    if (drop) this.samples.splice(0, drop);
+    dropBefore(this.samples, oldest);
+    dropBefore(this.steps, oldest);
     if (this.restartedAt != null && atMs - this.restartedAt >= SETTLED_MS) {
       this.restartedAt = null;
       this.estimate = null;
@@ -85,22 +96,32 @@ export class NodeClock implements OutputClock {
   /** The output device changed: what was measured before belongs to the old one. */
   restart(atMs = this.now()): void {
     this.samples = [];
+    this.steps = [];
+    this.lastContextTime = null;
     this.estimate = null;
     this.restartedAt = atMs;
   }
 
-  /** Wall s − context s at which a context time is rendered: the median over the window. */
+  /** Wall s − context s at which a context time is handed to the output: the window's lower envelope plus one step. */
   private offset(): number {
     const atMs = this.now();
     if (this.estimate && atMs - this.estimate.atMs < ESTIMATE_EVERY_MS) return this.estimate.offset;
     let offset: number;
     if (this.samples.length === 0) offset = atMs / 1000 - this.source.currentTime;
     else {
-      const sorted = this.samples.map((s) => s.offset).sort((a, b) => a - b);
-      offset = sorted[Math.floor(sorted.length / 2)];
+      let lowest = Infinity;
+      for (const s of this.samples) lowest = Math.min(lowest, s.offset);
+      offset = lowest + this.step();
     }
     this.estimate = { atMs, offset };
     return offset;
+  }
+
+  /** The output's buffer, seconds: the median of currentTime's jumps over the window (0 before the first). */
+  step(): number {
+    if (this.steps.length === 0) return 0;
+    const sorted = this.steps.map((s) => s.sec).sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
   }
 
   /** From rendered to heard: the context's output latency, the device's own, and the graph's look-ahead. */
@@ -122,4 +143,11 @@ export class NodeClock implements OutputClock {
       baseLatencyMs: Math.round((this.source.baseLatency || 0) * 1000),
     };
   }
+}
+
+/** Drop the entries older than `oldestMs` (the list is oldest first). */
+function dropBefore(list: { atMs: number }[], oldestMs: number): void {
+  let drop = 0;
+  while (drop < list.length && list[drop].atMs < oldestMs) drop++;
+  if (drop) list.splice(0, drop);
 }

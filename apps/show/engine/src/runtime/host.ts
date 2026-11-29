@@ -25,7 +25,8 @@ export interface EngineLog {
 }
 
 export interface EngineHost {
-  /** The realtime context the show plays on (48 kHz, 'interactive'). OfflineAudioContext is a global too. */
+  /** The realtime context the show plays on (48 kHz; the page's 'interactive', the show process's OUTPUT_LATENCY_HINT).
+   * OfflineAudioContext is a global too. */
   ctx: AudioContext;
   clock: OutputClock;
   /** The master limiter's look-ahead on this host's Web Audio (AudioGraph's GraphOptions): Chrome 0.006, Node 0.008. */
