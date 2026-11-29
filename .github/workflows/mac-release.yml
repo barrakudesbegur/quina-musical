@@ -3,10 +3,12 @@
 # in a dmg (apps/mac/dmg/settings.py) that is signed, notarized and stapled too, checks both with Gatekeeper, and
 # publishes QuinaMusical.dmg on the release `mac-vX.Y.Z` and on the fixed prerelease `mac-latest`, whose download URL
 # never changes (Admin's «Descarrega l'app per a Mac»). Both are prereleases and never "latest", so the editions'
-# releases keep that place.
+# releases keep that place. Sparkle's appcast.xml (D379), signed with the EdDSA key, goes on `mac-latest` beside the
+# dmg (the apps' SUFeedURL); its enclosure is the versioned release's dmg, so an older app updates to that exact file.
 # The signing team lives only in the `mac-release` environment's secrets (only `mac-v*` tags may use them): moving to
-# another Apple team (next year's NGO account) is a change of secrets, not of this file. The secrets reach only the
-# step that puts them in a temporary keychain, which the last step deletes whatever happened.
+# another Apple team (next year's NGO account) is a change of secrets, not of this file. Apple's secrets reach only the
+# step that puts them in a temporary keychain, which the last step deletes whatever happened; Sparkle's private key
+# only the appcast step, on generate_appcast's stdin, never on disk.
 # Every action is pinned by its commit (the tag it was, in the comment).
 name: Mac release
 
@@ -60,6 +62,8 @@ jobs:
             echo "VERSION=$version"
             echo "WORK=$RUNNER_TEMP/quina"
             echo "KEYCHAIN=$RUNNER_TEMP/quina-signing.keychain-db"
+            # The release's notes, also the update window's (the appcast's).
+            echo "NOTES=Quina Musical $version per a Mac (${GITHUB_SHA::8}). Obre QuinaMusical.dmg i arrossega l'app a Aplicacions."
           } >> "$GITHUB_ENV"
 
       - name: The certificate and the notary key, in a temporary keychain
@@ -136,21 +140,40 @@ jobs:
           spctl -a -vv -t exec "$WORK/Quina Musical.app"
           spctl -a -vv -t open --context context:primary-signature "$WORK/QuinaMusical.dmg"
 
+      - name: Sparkle's appcast, signed with the EdDSA key
+        env:
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          # The key every app checks updates against (Info.plist SUPublicEDKey) must be this key's public half.
+          printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | node apps/mac/tools/sparkle-key.ts --check apps/mac/Resources/sparkle-public-key.txt
+          # generate_appcast from the Sparkle release Package.swift pins (SwiftPM fetched it for the build, checksum checked).
+          mkdir "$WORK/appcast"
+          cp "$WORK/QuinaMusical.dmg" "$WORK/appcast/QuinaMusical.dmg"
+          printf '%s\n' "$NOTES" > "$WORK/appcast/QuinaMusical.txt"
+          dmg_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/QuinaMusical.dmg"
+          printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | apps/mac/.build/artifacts/sparkle/Sparkle/bin/generate_appcast --ed-key-file - \
+            --download-url-prefix "${dmg_url%QuinaMusical.dmg}" --embed-release-notes "$WORK/appcast"
+          grep -F "url=\"$dmg_url\"" "$WORK/appcast/appcast.xml" > /dev/null
+          grep -F "<sparkle:version>$VERSION</sparkle:version>" "$WORK/appcast/appcast.xml" > /dev/null
+          grep -F 'sparkle:edSignature="' "$WORK/appcast/appcast.xml" > /dev/null
+          cat "$WORK/appcast/appcast.xml"
+
       - name: Publish mac-v${{ env.VERSION }} and mac-latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          commit=${GITHUB_SHA::8}
-          notes="Quina Musical $VERSION per a Mac ($commit). Obre QuinaMusical.dmg i arrossega l'app a Aplicacions."
           gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" --verify-tag --prerelease --latest=false \
-            --title "Quina Musical $VERSION (Mac)" --notes "$notes"
+            --title "Quina Musical $VERSION (Mac)" --notes "$NOTES"
           if ! gh release view mac-latest > /dev/null 2>&1; then
             gh release create mac-latest --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Quina Musical per a Mac" --notes "$notes"
+              --title "Quina Musical per a Mac" --notes "$NOTES"
           fi
           gh release upload mac-latest "$WORK/QuinaMusical.dmg" --clobber
-          gh release edit mac-latest --notes "$notes Totes les versions: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
+          # Last: the apps find the new version only once its dmg is there.
+          gh release upload mac-latest "$WORK/appcast/appcast.xml" --clobber
+          gh release edit mac-latest --notes "$NOTES Totes les versions: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
 
       - name: Delete the temporary keychain
         if: always()

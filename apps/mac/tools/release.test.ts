@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { SPARKLE_FEED_URL, SPARKLE_VERSION } from './bundle.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 const REPO = path.resolve(MAC, '../..');
@@ -18,14 +19,23 @@ test('a mac-v tag, the mac-release environment, an arm64 macOS runner; every act
   for (const u of uses) assert.match(u, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/, `${u} is pinned by its commit`);
 });
 
-test('the secrets reach only the keychain step, and the keychain is deleted whatever happened', () => {
+test('Apple’s secrets reach only the keychain step, Sparkle’s key only the appcast step; the keychain is deleted whatever happened', () => {
   const steps = workflow.split(/\n {6}- /);
   const withSecrets = steps.filter((s) => s.includes('secrets.'));
-  assert.equal(withSecrets.length, 1);
-  assert.match(withSecrets[0] ?? '', /^name: The certificate and the notary key, in a temporary keychain/);
+  assert.equal(withSecrets.length, 2);
+  const [keychain, appcast] = withSecrets;
+  assert.match(keychain ?? '', /^name: The certificate and the notary key, in a temporary keychain/);
   for (const s of ['APPLE_TEAM_ID', 'MACOS_CERTIFICATE_P12_BASE64', 'MACOS_CERTIFICATE_PASSWORD', 'APP_STORE_CONNECT_KEY_ID', 'APP_STORE_CONNECT_ISSUER_ID', 'APP_STORE_CONNECT_API_KEY_P8_BASE64']) {
-    assert.match(withSecrets[0] ?? '', new RegExp(`${s}: \\$\\{\\{ secrets\\.${s} \\}\\}`), s);
+    assert.match(keychain ?? '', new RegExp(`${s}: \\$\\{\\{ secrets\\.${s} \\}\\}`), s);
   }
+  assert.doesNotMatch(keychain ?? '', /SPARKLE/);
+  // D379: the EdDSA private key, from the mac-release environment, on stdin only (never in a file, never echoed).
+  assert.match(appcast ?? '', /^name: Sparkle's appcast, signed with the EdDSA key\n {8}env:\n {10}SPARKLE_EDDSA_PRIVATE_KEY: \$\{\{ secrets\.SPARKLE_EDDSA_PRIVATE_KEY \}\}\n {8}run:/);
+  assert.deepEqual([...(appcast ?? '').matchAll(/secrets\.(\w+)/g)].map((m) => m[1]), ['SPARKLE_EDDSA_PRIVATE_KEY']);
+  const uses = (appcast ?? '').split('\n').filter((l) => l.includes('$SPARKLE_EDDSA_PRIVATE_KEY'));
+  assert.equal(uses.length, 2);
+  for (const l of uses) assert.match(l, /^\s+printf '%s' "\$SPARKLE_EDDSA_PRIVATE_KEY" \| /, `${l.trim()}: piped, nothing else`);
+  assert.match(appcast ?? '', /\| apps\/mac\/\.build\/artifacts\/sparkle\/Sparkle\/bin\/generate_appcast --ed-key-file - \\/);
   // No team id or certificate name in the file: next year's team is a change of secrets.
   assert.doesNotMatch(workflow, /Developer ID Application: [A-Z]|\([A-Z0-9]{10}\)/);
   const last = steps.at(-1) ?? '';
@@ -46,8 +56,12 @@ test('in order: build --release, smoke, notarize + staple the app, the dmg signe
     'xcrun stapler staple "$WORK/QuinaMusical.dmg"',
     'spctl -a -vv -t exec "$WORK/Quina Musical.app"',
     'spctl -a -vv -t open --context context:primary-signature "$WORK/QuinaMusical.dmg"',
+    'node apps/mac/tools/sparkle-key.ts --check apps/mac/Resources/sparkle-public-key.txt',
+    'cp "$WORK/QuinaMusical.dmg" "$WORK/appcast/QuinaMusical.dmg"',
+    'generate_appcast --ed-key-file -',
     'gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" --verify-tag --prerelease --latest=false',
     'gh release upload mac-latest "$WORK/QuinaMusical.dmg" --clobber',
+    'gh release upload mac-latest "$WORK/appcast/appcast.xml" --clobber',
   ];
   let at = -1;
   for (const line of order) {
@@ -56,6 +70,22 @@ test('in order: build --release, smoke, notarize + staple the app, the dmg signe
     at = i;
   }
   assert.match(workflow, /gh release create mac-latest --target "\$GITHUB_SHA" --prerelease --latest=false/);
+});
+
+test('the appcast (D379): on mac-latest as the apps’ feed, its enclosure the versioned release’s dmg, the release’s notes', () => {
+  // The feed every app reads is the file this workflow uploads to mac-latest.
+  assert.equal(path.posix.basename(SPARKLE_FEED_URL), 'appcast.xml');
+  assert.match(SPARKLE_FEED_URL, /\/releases\/download\/mac-latest\/appcast\.xml$/);
+  assert.match(workflow, /dmg_url="\$GITHUB_SERVER_URL\/\$GITHUB_REPOSITORY\/releases\/download\/\$GITHUB_REF_NAME\/QuinaMusical\.dmg"/);
+  assert.match(workflow, /--download-url-prefix "\$\{dmg_url%QuinaMusical\.dmg\}" --embed-release-notes "\$WORK\/appcast"/);
+  assert.match(workflow, /grep -F "url=\\"\$dmg_url\\"" "\$WORK\/appcast\/appcast\.xml"/);
+  assert.match(workflow, /grep -F "<sparkle:version>\$VERSION<\/sparkle:version>"/);
+  // The release notes R4 writes, once: the release's, mac-latest's and the update window's.
+  assert.match(workflow, /echo "NOTES=Quina Musical \$version per a Mac \(\$\{GITHUB_SHA::8\}\)\. Obre QuinaMusical\.dmg i arrossega l'app a Aplicacions\."/);
+  assert.match(workflow, /printf '%s\\n' "\$NOTES" > "\$WORK\/appcast\/QuinaMusical\.txt"/);
+  assert.equal((workflow.match(/--notes "\$NOTES"/g) ?? []).length, 2);
+  // generate_appcast is the pinned Sparkle's own (SwiftPM's artifact of Package.swift's exact version).
+  assert.match(fs.readFileSync(path.join(MAC, 'Package.swift'), 'utf8'), new RegExp(`exact: "${SPARKLE_VERSION.replace(/\./g, '\\.')}"`));
 });
 
 test('the dmg: the app and an Applications link over a plain background with its arrow, at 1x and 2x; the disk icon badged', () => {
