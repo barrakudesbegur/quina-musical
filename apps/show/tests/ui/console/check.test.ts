@@ -216,3 +216,19 @@ test("U217 (b): the side's chip goes when it repeats the kind's («Desgraciat» 
   assert.equal(sideChip(typeChip('especial', types, null, 2), S.check.kind.bingo)?.label, 'Especial');
   assert.equal(sideChip(null, S.check.kind.line), null);
 });
+
+test('quick «Destapa» presses: a cell gets its full mark as the next song is revealed; spaced presses as before; the cue marks every one (F25)', () => {
+  const { check, claim } = onScreen('checkStarted');
+  const row = (c: typeof check, nowMs: number) => checkCells(c, claim, nowMs).filter((x) => x.inCheck).map((x) => (x.playing ? 'P' : x.revealed ? 'R' : '.'));
+  // four presses within 150 ms, 2.5 s snippets (the 4th a 1.2 s broken record)
+  const quick = { ...check, startAtMs: NOW - 2000, revealed: [2, 62, 16, 20].map((songId, i) => ({ songId, landed: songId !== 20, atMs: NOW + i * 50, durationMs: songId === 20 ? 1200 : 2500 })) };
+  assert.deepEqual(row({ ...quick, revealed: quick.revealed.slice(0, 2) }, NOW + 60), ['R', 'P', '.', '.'], 'the second press marks the first at once');
+  assert.deepEqual(row(quick, NOW + 160), ['R', 'R', 'R', 'P'], 'one song behind the presses at most');
+  assert.deepEqual(row(quick, NOW + 150 + 1200), ['R', 'R', 'R', 'R'], 'the last one at its own snippet\'s end');
+  // spaced presses keep their whole snippets
+  const spaced = { ...quick, revealed: quick.revealed.map((r, i) => ({ ...r, atMs: NOW + i * 3000 })) };
+  assert.deepEqual(row({ ...spaced, revealed: spaced.revealed.slice(0, 1) }, NOW + 2400), ['P', '.', '.', '.'], 'still its snippet');
+  assert.deepEqual(row({ ...spaced, revealed: spaced.revealed.slice(0, 2) }, NOW + 3100), ['R', 'P', '.', '.']);
+  // the cue, right after the presses: every revealed song full, none playing
+  for (const cue of ['pass', 'fail'] as const) assert.deepEqual(row({ ...quick, cue }, NOW + 200), ['R', 'R', 'R', 'R'], cue);
+});

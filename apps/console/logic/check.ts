@@ -35,7 +35,8 @@ export interface CheckCell {
   /** The room has seen it (a full mark, from the end of its snippet); before that the mark is the presenters' alone
    * (dotted). */
   revealed: boolean;
-  /** Revealed, its song playing now (for `durationMs`, though the song plays on, D314): highlighted (ANIMATIONS.md › check-step, console). */
+  /** Revealed, its song playing now (for `durationMs` or until the next reveal, though the song plays on, D314; F25):
+   * highlighted (ANIMATIONS.md › check-step, console). */
   playing: boolean;
   /** The next press reveals it («Següent»). */
   next: boolean;
@@ -70,9 +71,13 @@ export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: num
   return card.map((s, index) => {
     const at = order.get(index) ?? null;
     const step = at === null ? undefined : check.revealed[at];
-    // A reveal from before this Check came on screen (a review resumed after another card's Check, D121) was heard
-    // then: no snippet replays it, so it is never «playing» again.
-    const heard = step !== undefined && (nowMs >= step.atMs + step.durationMs || step.atMs < check.startAtMs);
+    // Its snippet ends at its own end or at the next song's reveal, whichever comes first (F25: a quick «Destapa» moves
+    // the sound on, and the board keeps up, one song behind the presses at most, as the projector does); the cue marks
+    // every revealed song. A reveal from before this Check came on screen (a review resumed after another card's Check,
+    // D121) was heard then: no snippet replays it, so it is never «playing» again.
+    const next = at === null ? undefined : check.revealed[at + 1];
+    const ends = step === undefined ? Infinity : Math.min(step.atMs + step.durationMs, next ? next.atMs : Infinity);
+    const heard = step !== undefined && (check.cue !== null || nowMs >= ends || step.atMs < check.startAtMs);
     return {
       songId: s.songId,
       row: Math.floor(index / COLS),
