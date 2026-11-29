@@ -24,11 +24,14 @@ test('Suspense loops the 4-bar phrase that starts at the next boundary from the 
   assert.equal(loopSeconds({ ...song.deck, rate: 1.04 }, loop), 8 / 1.04);
 });
 
-test('Aguanta loops the last full 8-bar phrase before the outro, else a 4-bar one', () => {
+test('Aguanta loops the last full 8-bar phrase before the outro, else a 4-bar one; the phrase it is in counts (F19)', () => {
   // Phrases of 8 from bar 10: 2, 10, 18, 26, 34, 42, 50 (bars); the outro's last 8 s (from 112 s) stays out.
   assert.deepEqual(lastPhraseLoop(song, 100, 8), { fromSec: 84, toSec: 100, fromIndex: 42, bars: 8 });
-  // Too close to the end for an 8-bar phrase that ends by 112 s: the last 4-bar one.
-  assert.deepEqual(lastPhraseLoop(song, 175, 8), { fromSec: 100, toSec: 108, fromIndex: 50, bars: 4 });
+  // At 95 s it is inside that phrase (84–100 s): it plays on to 100 s and repeats it, rather than the 4 bars after it,
+  // nearer the ending (Besos looped its ending's first bar back into the chorus).
+  assert.deepEqual(lastPhraseLoop(song, 175, 8), { fromSec: 84, toSec: 100, fromIndex: 42, bars: 8 });
+  // Past it (101 s), no 8-bar phrase ends by 112 s: the last 4-bar one.
+  assert.deepEqual(lastPhraseLoop(song, 181, 8), { fromSec: 100, toSec: 108, fromIndex: 50, bars: 4 });
   assert.equal(lastPhraseLoop(song, 190, 8), null, 'nothing left before the outro');
 });
 

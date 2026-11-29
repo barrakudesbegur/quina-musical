@@ -66,16 +66,19 @@ export function currentPhraseLoop(song: LoopSong, after: number, bars = 4): { ph
 }
 
 /**
- * The song's last full phrase that ends at least `tailSec` before the song does (its outro and fade stay out),
- * 8 bars when one fits after `after`, else 4. It plays through once, then repeats.
- * @returns null when no phrase fits between `after` and the tail
+ * The song's last full phrase that ends at least `tailSec` before the song does (its outro and fade stay out), and
+ * after `after`: 8 bars when one fits, else 4. The phrase the song is in counts (F19): the song plays on to its end,
+ * then repeats it. (Asked when the song is 40 s from its end, Besos was a few seconds into its last 8-bar phrase
+ * before the tail: only phrases still to start counted, so it looped the 4 bars after it, whose last bar is its
+ * quieter ending, back into the chorus.)
+ * @returns null when no phrase ends between `after` and the tail
  */
 export function lastPhraseLoop(song: LoopSong, after: number, tailSec: number): PhraseLoop | null {
   const downbeats = song.analysis.downbeats;
   const from = posAt(song.deck, after);
   const until = song.analysis.source.durationSec - tailSec;
   for (const bars of [8, 4]) {
-    const fits = phraseStarts(song, bars).filter((k) => downbeats[k] >= from && downbeats[k + bars] <= until);
+    const fits = phraseStarts(song, bars).filter((k) => downbeats[k + bars] >= from && downbeats[k + bars] <= until);
     const start = fits.at(-1);
     if (start != null) return { fromSec: downbeats[start], toSec: downbeats[start + bars], fromIndex: start, bars };
   }

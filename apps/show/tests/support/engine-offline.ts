@@ -2,7 +2,8 @@
 // 25 ms loop), on node-web-audio-api's OfflineAudioContext instead of a speaker, with the night's repertoire read
 // through the relay's route table (support/node-audio.ts). No relay: the test sends the commands. The render runs far
 // ahead of the wall clock: it suspends every 25 ms of the context's time, where the test's script and the engine's loop
-// run, and waits for the fetches and decodes they started before it resumes, so a decode takes no context time.
+// run, and waits for the fetches and decodes they started before it resumes, so a decode takes no context time. The night
+// starts as the presenters start it (round 1's intro, its Shuffle); the script runs from the end of the Shuffle on.
 import { makeCommand, type CommandArgs, type CommandName } from '@quina/protocol';
 import { createEngine, type Engine } from '../../engine/src/runtime/engine.ts';
 import type { EngineHost, EngineOptions } from '../../engine/src/runtime/host.ts';
@@ -10,11 +11,10 @@ import type { EngineCore } from '../../engine/src/runtime/core.ts';
 import { allSets } from '../../engine/src/runtime/core.ts';
 import type { BlendRenderer } from '../../engine/src/audio/blend.ts';
 import type { Effect, Show } from '../../engine/src/show/show.ts';
-import { ENGINE } from '../../engine/src/config.ts';
+import { ENGINE, FLOW } from '../../engine/src/config.ts';
 import { seededRandom } from '../../engine/src/rng.ts';
 import { SuspendRaced } from '../../engine/src/offline-render.ts';
 import { NODE_GRAPH, SR, channelsOf, seedMathRandom, useNightMedia } from './node-audio.ts';
-import { shuffleRound1 } from './harness.ts';
 
 /** Epoch ms at context time 0. */
 const EPOCH_MS = 1_800_000_000_000;
@@ -36,8 +36,9 @@ export interface EngineRun {
 }
 
 export interface EngineRenderOptions {
+  /** How long the render goes on once round 1's Shuffle is over (the script's time). */
   seconds: number;
-  /** Round 1's Queue (a fixed test Queue, as `--queue`), in play as its Shuffle leaves it. */
+  /** Round 1's Queue (a fixed test Queue, as `--queue`, drawn at its Shuffle). */
   queue: number[];
   /** The machine's randomness (the plans, the Phase), seeded. */
   seed?: number;
@@ -45,7 +46,8 @@ export interface EngineRenderOptions {
   phase?: EngineOptions['phase'];
   /** Rendered channels: 1 (mono, half the memory of a long render) or 2. */
   channels?: number;
-  /** Runs at every step, before the engine's loop, with the context time; it may wait (the render waits too). */
+  /** Runs at every step from the end of round 1's Shuffle on, before the engine's loop, with the context time; it may
+   * wait (the render waits too). */
   script: (run: EngineRun, now: number) => void | Promise<void>;
 }
 
@@ -84,7 +86,9 @@ export async function renderEngine({ seconds, queue, seed = 1, auto = false, pha
   useNightMedia();
   const restoreRandom = seedMathRandom(seed);
   try {
-    const ctx = new OfflineAudioContext(channelCount, Math.round(seconds * SR), SR);
+    // The intro and the Shuffle's animation come first.
+    const total = seconds + FLOW.shuffleSec + 1;
+    const ctx = new OfflineAudioContext(channelCount, Math.round(total * SR), SR);
     const flight = inFlight(ctx);
     const log: string[] = [];
     const line = (level: string) => (...data: unknown[]) => void log.push(`${ctx.currentTime.toFixed(3)} ${level} ${data.map((d) => (d instanceof Error ? d.message : typeof d === 'string' ? d : JSON.stringify(d))).join(' ')}`);
@@ -110,22 +114,28 @@ export async function renderEngine({ seconds, queue, seed = 1, auto = false, pha
     // What boot loads without waiting (the fanfares and effects, the music sets), loaded before the render starts.
     await Promise.all([core.graph.loadSamples(ENGINE.stingers, '/stingers/'), core.graph.loadSamples(ENGINE.fxSamples), ...allSets(core).map((p) => p.prepare())]);
     await flight.settle();
+    // The night's start as the presenters make it: the doors, round 1's intro (its music: the doors' set gives way),
+    // its Shuffle; the script starts once the Shuffle's animation has left the round in play.
     core.run(show.command(makeCommand('unlock')));
-    shuffleRound1(show);
-    core.run(show.flush());
+    core.run(show.command(makeCommand('roundIntro', { number: 1 })));
+    core.run(show.command(makeCommand('newRound', { number: 1 })));
     const run: EngineRun = {
       engine, core, show, ctx, effects, log,
       send: (cmd, ...fields) => core.run(show.command({ ...makeCommand(cmd, ...fields), reqId: `test-${cmd}` })),
     };
     let refused: string | null = null;
     let failure: unknown = null;
+    let started = false;
     const quantum = 128 / SR;
-    for (let k = 1; k * STEP_SEC < seconds - 2 * quantum; k++) {
+    for (let k = 1; k * STEP_SEC < total - 2 * quantum; k++) {
       const at = Math.ceil((k * STEP_SEC) / quantum - 1e-9) * quantum;
       ctx.suspend(at).then(async () => {
         try {
           if (failure == null) {
-            await script(run, ctx.currentTime);
+            if (show.scene === 'play' || started) {
+              started = true;
+              await script(run, ctx.currentTime);
+            }
             engine.tick();
             await flight.settle();
           }
