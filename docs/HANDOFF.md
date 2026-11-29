@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D369**, **U251**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D371**, **U251**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -21,7 +21,14 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (29 Nov, early hours, the user asleep): work on alone, few agents
+## Now (29 Nov, ~4 am): the Mac app with the engine inside, built now (D370)
+
+The user: "I expect that when you finish, you leave everything deployed and the new Mac app ready so I can make a new test from scratch, and I want it to not be a fail like the previous one." So D348 (the engine in Node, display-only projector pages) and D360 (the app) are built now; "ready" only after a verify agent runs the user's test from scratch on the built app (D370). Keep about three agents at a time.
+- **Done tonight:** the phones' stickers sized after the 0.6 upload (28165cbd); deployed 626a6c50 from e1e7bf85; the Mac app's mockups with D369's defaults (https://claude.ai/code/artifact/b28f8858-a230-42e6-8ac5-78194b50258c; images in …/scratchpad/macmock/final, the throwaway renderer in macmock/render).
+- **Waiting to push:** D368's console part (…/scratchpad/wt-claimpad: 7c5e7d6c, d645af64), held until f5's D366/D367 lands, then its engine part (plan in the agent's report: `hold` in the whole Check, a private `checkParlem`, «Destapa» in TWO_LEVEL_BUTTONS; remove the unused Switch `embedded` variant).
+- **Next:** a plan agent for the engine port and the app (interfaces, order, the from-scratch test), then the build agents.
+
+## Before (29 Nov, early hours, the user asleep): work on alone, few agents
 
 The user (29 Nov, ~3 am): "I go to sleep, work autonumously, and dont make too many agents. in morning i will review what you did. you re in charge of the other session as well." (quina-musical-f5 is the other session.) Keep at most ~3 agents at once; report everything in the morning.
 - **Running:** the claim pad and Check build (D368: the console part now; its engine part only after f5's D366/D367 push lands); the phone stickers' size fix (the upload's 0.6 factor made round stickers 40 px and name plates too big); the Mac app's mockups (D358, native, rendered from throwaway SwiftUI); f5's helper building D366/D367 (music: no chiptune, Pausa rules, the safety net with its console switch, «Música d'espera» removed: a protocol field, so deploy before any linked run).

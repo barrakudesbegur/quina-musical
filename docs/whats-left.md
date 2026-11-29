@@ -168,9 +168,10 @@ The generator works today: the final cards in both layouts from repertoire 2026,
 ## 13. The engine in the Mac app (D348, 29 Nov)
 
 The user decided to move the engine and its audio out of the Chrome show page into the Mac app's Node process; every projector becomes a display page (D348), each with its own delay set in the app (D349); the app lives in the menu bar (D350) and its screens are designed first (D351).
-- **Now:** the setup session's one-day check, read-only (the real graph against Chrome, the drum's landing on a display page, the PA output through CoreAudio).
-- **Until then:** engine work lands in today's engine (quina-musical-f5's D345–D347); no new engine-architecture work.
-- **After the cards (4–5 Dec), one at a time on the engine, by the orchestrator's agents:** (a) the engine's core in Node behind the same interface, with a Node harness for its tests and the e2e; (b) the display-only projector page with per-screen delays; (c) the Mac app shell (its form proposed per D350, its screens from D351's mockups); (d) the switch: the full e2e and a rehearsal, then the Chrome engine page removed (D84).
+- **Done:** the one-day check (docs/research/reports/node-engine.md): the graph plays the same in Node, with two must-fixes (the master limiter, the echo's feedback); the drum lands on a display page within a frame; the output device unknowns (no getOutputTimestamp, a per-device latency constant). The mockups are drawn (D369, https://claude.ai/code/artifact/b28f8858-a230-42e6-8ac5-78194b50258c).
+- **Until f5's D366/D367 lands:** engine work stays in today's engine; the port starts after it.
+- **Ready (D370)** only when a verify agent has run the user's test from scratch on the built app, screen by screen against the boards and the requirements.
+- **Now (D370, the user: the new Mac app ready for a test from scratch), one at a time on the engine, by the orchestrator's agents** (was: after the cards): (a) the engine's core in Node behind the same interface, with a Node harness for its tests and the e2e; (b) the display-only projector page with per-screen delays; (c) the Mac app shell (its form proposed per D350, its screens from D351's mockups); (d) the switch: the full e2e and a rehearsal, then the Chrome engine page removed (D84).
 - **After the move:** the drum's spinning ticks on the beat's subdivisions (D352), as one self-contained commit the user can revert after hearing it.
 - Items above that assume the engine in the show page (1.7's single show page, 6.4's cold start, D299/D313's unlock) are settled by the move; their Chrome-side fixes stay until the switch.
 
