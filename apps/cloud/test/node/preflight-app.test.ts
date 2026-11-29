@@ -49,3 +49,29 @@ test('the Catalan of a few verdicts: the app\'s words, no terminal commands, no 
   assert.equal(checks.gameCheck({ updatedAtMs: 0, cloud: 'online', gameId: 'g', journalled: 3, ackSeq: 3, pending: 0, uploader: { kind: 'syncing' } }, { gameId: 'g', seq: 3 }, '26', null, CA).detail, 'La mateixa que la del portàtil');
   for (const detail of [checks.distCheck('dist is stale', CA).detail, checks.songsCheck(new Set(), new Set(), [], [], CA).detail]) assert.doesNotMatch(detail, /npm /);
 });
+
+test("this Mac's memory: little available or swap in use warns (the show's audio gets paged out)", () => {
+  const vmStat = (free: number, fileBacked: number) => [
+    'Mach Virtual Memory Statistics: (page size of 16384 bytes)',
+    `Pages free:                                     ${free}.`,
+    'Pages active:                                 341676.',
+    'Pages inactive:                               341507.',
+    'Pages speculative:                               531.',
+    'Pages purgeable:                                6120.',
+    `File-backed pages:                            ${fileBacked}.`,
+    'Anonymous pages:                              498622.',
+  ].join('\n');
+  const swap = (usedM: number) => `vm.swapusage: total = 4096.00M  used = ${usedM.toFixed(2)}M  free = ${(4096 - usedM).toFixed(2)}M  (encrypted)\n`;
+  // A rested laptop: plenty available, no swap.
+  assert.deepEqual(checks.memoryCheck(vmStat(200_000, 300_000), swap(0), CA), { group: 'Laptop', name: 'Memory', status: 'pass', detail: '8,3 GB disponibles' });
+  assert.equal(checks.memoryCheck(vmStat(200_000, 300_000), swap(0)).detail, '8.3 GB available');
+  // The soak's Mac (29 Nov): 3 GB of swap in use, though the file cache leaves 3.3 GB available.
+  const soak = checks.memoryCheck(vmStat(7484, 185_092), swap(3029), CA);
+  assert.equal(soak.status, 'warn');
+  assert.match(soak.detail, /^3,3 GB disponibles · 3,0 GB d'intercanvi en ús: macOS pot treure de la memòria l'àudio del show/);
+  // Little available, no swap yet.
+  assert.equal(checks.memoryCheck(vmStat(3000, 60_000), swap(0)).status, 'warn');
+  assert.match(checks.memoryCheck(vmStat(3000, 60_000), swap(0)).detail, /^1\.1 GB available: macOS may page/);
+  assert.equal(checks.memoryCheck(null, null, CA).detail, 'No es pot llegir la memòria');
+  assert.equal(checks.memoryCheck(null, null).status, 'warn');
+});

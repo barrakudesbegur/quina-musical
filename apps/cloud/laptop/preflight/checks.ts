@@ -376,6 +376,34 @@ export function diskCheck(freeBytes: number, w: Words = EN): Check {
   return check('Laptop', 'Disk', 'pass', w.diskFree(gb.toFixed(0)));
 }
 
+/** Memory the show can still grow into, and swap: below or above these, macOS pages the show's decoded audio out. */
+const MEMORY_WARN_AVAILABLE_GB = 2;
+const MEMORY_WARN_SWAP_GB = 1;
+
+/**
+ * This Mac's memory, from `vm_stat` and `sysctl vm.swapusage`. Available is what macOS can hand out without paging
+ * anything out: free pages, the file cache and purgeable pages (Activity Monitor's free plus cached files). Under 2 GB
+ * (the show grows by a song's decode and its garbage at every landing), or 1 GB of swap in use, the show's decoded audio
+ * gets paged out and the render thread stalls reading it back: underruns at the landings (the soak of 29 Nov: 62 MB
+ * free, 3 GB of swap, the show resident at 139 MB with 380 MB decoded). WARN, never FAIL: the show still plays.
+ */
+export function memoryCheck(vmStat: string | null, swapUsage: string | null, w: Words = EN): Check {
+  const pages = (label: string): number | null => {
+    const match = vmStat ? new RegExp(`^${label}:\\s+(\\d+)\\.`, 'm').exec(vmStat) : null;
+    return match ? Number(match[1]) : null;
+  };
+  const pageSize = Number((vmStat ? /page size of (\d+) bytes/.exec(vmStat) : null)?.[1] ?? NaN);
+  const free = pages('Pages free');
+  const fileBacked = pages('File-backed pages');
+  if (!Number.isFinite(pageSize) || free == null || fileBacked == null) return check('Laptop', 'Memory', 'warn', w.memoryUnknown);
+  const availableGb = ((free + fileBacked + (pages('Pages purgeable') ?? 0)) * pageSize) / 1e9;
+  const swap = swapUsage ? /used = ([\d.]+)([MG])/.exec(swapUsage) : null;
+  const swapGb = swap ? Number(swap[1]) / (swap[2] === 'G' ? 1 : 1024) : 0;
+  const detail = w.memory(availableGb.toFixed(1), swapGb >= 0.05 ? swapGb.toFixed(1) : null);
+  if (availableGb < MEMORY_WARN_AVAILABLE_GB || swapGb >= MEMORY_WARN_SWAP_GB) return check('Laptop', 'Memory', 'warn', w.memoryShort(detail));
+  return check('Laptop', 'Memory', 'pass', detail);
+}
+
 /**
  * Hooks bulk-approved as provisional (hooks_auto.py --provisional, D227): a song whose best valid hook carries
  * `provisional: true` lands on a hook nobody has chosen yet. It only warns: the show plays them; the user decides each on

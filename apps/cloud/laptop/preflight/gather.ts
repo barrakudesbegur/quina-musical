@@ -253,6 +253,7 @@ async function laptopChecks(o: PreflightOptions): Promise<checks.Check[]> {
     if (o.app?.keepAwake) out.push(checks.keepAwakeCheck(w));
     else out.push(...checks.sleepChecks((await shell('pmset', ['-g'])) ?? '', (await shell('pmset', ['-g', 'assertions'])) ?? '', w));
     out.push(checks.powerCheck((await shell('pmset', ['-g', 'batt'])) ?? '', w));
+    out.push(checks.memoryCheck(await shell('vm_stat', []), await shell('sysctl', ['vm.swapusage']), w));
     out.push(checks.clockCheck(await shell('sntp', ['-t', '3', 'time.apple.com']), w));
   } else {
     out.push({ group: 'Laptop', name: 'macOS settings', status: 'warn', detail: `not macOS (${process.platform}): check the audio output and sleep by hand` });

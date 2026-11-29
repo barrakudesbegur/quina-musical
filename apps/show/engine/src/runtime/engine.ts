@@ -97,6 +97,14 @@ const cloudCopy: CloudCopy = {
   },
 };
 
+/**
+ * engine.health's memory words where the host knows its resident memory (the show process): over the engine's budget,
+ * and below the decoded audio's size, which only happens once macOS has paged part of that audio out.
+ */
+export function memoryHealth(rssMB: number, decodedMB: number): { rssMB: number; memoryOver: boolean; pagedOut: boolean } {
+  return { rssMB, memoryOver: rssMB > ENGINE.rssBudgetMB, pagedOut: rssMB < decodedMB };
+}
+
 export function createEngine(host: EngineHost, options: EngineOptions): Engine {
   const effectListeners = new Set<(effect: Effect) => void>();
   const drumListeners = new Set<() => void>();
@@ -170,16 +178,17 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
 
   const emitHealth = (): void => {
     const vitals = host.vitals?.() ?? { jsHeapMB: null, longTasks: 0 };
+    const decodedMB = core.loader.decodedMB() + core.checkSongs.decodedMB();
     bus.emit(makeEvent({
       type: 'engine.health',
       atMs: host.nowMs(),
       ...host.clock.latencyMs(),
       contextState: ctx.state,
-      decodedMB: core.loader.decodedMB() + core.checkSongs.decodedMB(),
+      decodedMB,
       jsHeapMB: vitals.jsHeapMB,
       longTasks: vitals.longTasks,
       holdMusic: core.holdMusic.title,
-      ...(vitals.rssMB != null ? { rssMB: vitals.rssMB, memoryOver: vitals.rssMB > ENGINE.rssBudgetMB } : {}),
+      ...(vitals.rssMB != null ? memoryHealth(vitals.rssMB, decodedMB) : {}),
       ...(vitals.output ? { output: vitals.output } : {}),
     }));
   };

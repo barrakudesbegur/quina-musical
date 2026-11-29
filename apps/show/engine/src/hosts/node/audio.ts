@@ -81,10 +81,15 @@ export interface OutputStatus {
   playing: SinkChoice;
   /** The wanted device is missing: the show plays on 'none' until it is back. */
   lost: boolean;
+  /** The output's underruns since the start (playbackStats): how many, how long in all, and when the count last rose
+   * (epoch ms, seen within AUDIO_WATCHDOG.sampleMs; null before the first). */
   underrunEvents: number;
   underrunSec: number;
+  lastUnderrunAtMs: number | null;
   /** The render thread's load over the last second, 0–1 (renderCapacity). */
   renderLoad: number;
+  /** The render thread's highest load in one block since the last status(), 0–1 and more (over 1, a block took longer
+   * than its share of real time: an underrun unless the buffer had room). */
   renderPeak: number;
 }
 
@@ -115,7 +120,11 @@ export class Output {
   private readonly stall = new AudioStallDetector(AUDIO_WATCHDOG);
   private stalledAt: number | null = null;
   private renderLoad = 0;
+  /** The highest peak since the last status(), and the latest second's (where the next window starts). */
   private renderPeak = 0;
+  private lastPeak = 0;
+  private underruns = 0;
+  private lastUnderrunAtMs: number | null = null;
   private timers: ReturnType<typeof setInterval>[] = [];
   private switching: Promise<void> = Promise.resolve();
   /** The device list changed (the app's Sortida). */
@@ -131,24 +140,30 @@ export class Output {
     this.log = log;
     this.timers.push(setInterval(() => void this.poll(), pollMs));
     this.timers.push(setInterval(() => this.watchClock(), AUDIO_WATCHDOG.sampleMs));
+    // Each update is one second's; a status every 5 s (engine.health) keeps the highest of them, so a peak isn't lost.
     ctx.renderCapacity.onupdate = (e) => {
       this.renderLoad = e.averageLoad;
-      this.renderPeak = e.peakLoad;
+      this.lastPeak = e.peakLoad;
+      this.renderPeak = Math.max(this.renderPeak, e.peakLoad);
     };
     ctx.renderCapacity.start({ updateInterval: 1 });
     void this.poll();
   }
 
+  /** What plays and how the output is doing; its renderPeak is the highest since the previous status(). */
   status(): OutputStatus {
     const stats = this.ctx.playbackStats;
+    const renderPeak = this.renderPeak;
+    this.renderPeak = this.lastPeak;
     return {
       wanted: this.wanted,
       playing: this.playing,
       lost: this.wanted.kind === 'device' && this.playing.kind === 'none',
       underrunEvents: stats.underrunEvents,
       underrunSec: stats.underrunDuration,
+      lastUnderrunAtMs: this.lastUnderrunAtMs,
       renderLoad: this.renderLoad,
-      renderPeak: this.renderPeak,
+      renderPeak,
     };
   }
 
@@ -225,6 +240,7 @@ export class Output {
    * where the clock runs on its own; back on the wanted output once it has run well for the detector's window.
    */
   private watchClock(): void {
+    this.watchUnderruns();
     const since = this.stall.sample(performance.now(), this.ctx.currentTime, this.ctx.state === 'running');
     if (since != null && this.stalledAt == null && this.playing.kind !== 'none') {
       this.stalledAt = since;
@@ -237,6 +253,15 @@ export class Output {
         void this.playOn(this.wanted).catch((error) => this.log(`audio output: back on ${describe(this.wanted)} failed: ${String(error)}`));
       }
     }
+  }
+
+  /** A new underrun: when, for engine.health, and a line in the log to match it with the journal. */
+  private watchUnderruns(): void {
+    const { underrunEvents, underrunDuration } = this.ctx.playbackStats;
+    if (underrunEvents <= this.underruns) return;
+    this.lastUnderrunAtMs = Date.now();
+    this.log(`audio output: ${underrunEvents - this.underruns} new underrun(s), ${underrunEvents} in all (${(underrunDuration * 1000).toFixed(1)} ms), render peak ${this.renderPeak.toFixed(2)}`);
+    this.underruns = underrunEvents;
   }
 }
 

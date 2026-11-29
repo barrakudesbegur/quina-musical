@@ -761,6 +761,9 @@ export interface EngineHealth {
   /** The show process's resident memory, MB, and whether it is over the engine's budget (Node only; absent on a page). */
   rssMB?: number;
   memoryOver?: boolean;
+  /** The resident memory is below `decodedMB`: macOS has paged part of the decoded audio out (compressed or swapped),
+   * so the render thread may stall reading it back and the sound break up. This Mac is short of memory (Node only). */
+  pagedOut?: boolean;
   /** The audio output where the host can tell (Node): what plays, whether the wanted device is lost (E7), the
    * underruns since the start and the render thread's load (0–1). */
   output?: EngineOutputHealth;
@@ -771,7 +774,11 @@ export interface EngineOutputHealth {
   sink: string;
   lost: boolean;
   underrunEvents: number;
+  /** How long the underruns lasted in all, seconds, and when the last one was seen (epoch ms; null before the first). */
+  underrunSec: number;
+  lastUnderrunAtMs: number | null;
   renderLoad: number;
+  /** The highest load of one render block since the last engine.health. */
   renderPeak: number;
 }
 

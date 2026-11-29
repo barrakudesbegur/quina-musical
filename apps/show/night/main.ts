@@ -143,7 +143,10 @@ const engine = createEngine(
         jsHeapMB: Math.round(process.memoryUsage().heapUsed / 1e6),
         longTasks: 0,
         rssMB: Math.round(process.memoryUsage.rss() / 1e6),
-        output: { sink: sinkName(s.playing), lost: s.lost, underrunEvents: s.underrunEvents, renderLoad: round3(s.renderLoad), renderPeak: round3(s.renderPeak) },
+        output: {
+          sink: sinkName(s.playing), lost: s.lost, underrunEvents: s.underrunEvents, underrunSec: round3(s.underrunSec), lastUnderrunAtMs: s.lastUnderrunAtMs,
+          renderLoad: round3(s.renderLoad), renderPeak: round3(s.renderPeak),
+        },
       };
     },
   },
@@ -200,8 +203,13 @@ engine.onEffect((effect) => {
     up({ type: 'testReset' });
   }
 });
+// The decoded audio paged out (engine.health `pagedOut`): said once each time it starts, in the log.
+let pagedOut = false;
 core.bus.on((message, { local }) => {
-  if (local && isRecord(message) && message.type === 'engine.health') up({ type: 'health', health: message as never });
+  if (!local || !isRecord(message) || message.type !== 'engine.health') return;
+  up({ type: 'health', health: message as never });
+  if (message.pagedOut === true && !pagedOut) console.warn(`show: the decoded audio is paged out (resident ${String(message.rssMB)} MB, decoded ${String(message.decodedMB)} MB): this Mac is short of memory and the sound may break up; close other apps`);
+  pagedOut = message.pagedOut === true;
 });
 
 // The output's level, for the app's meter: the graph's last node, before any mute.

@@ -1,5 +1,6 @@
 // The show process's host pieces (engine/src/hosts/node/): the file store the journal lives in, the engine's fetch on
-// the relay's own route table, and the output that follows a device that goes and comes back (E7).
+// the relay's own route table, the output that follows a device that goes and comes back (E7), and the health it reports
+// (the render peak, the underruns, the memory warnings).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,8 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { FileStore, fileNameOf } from '../../engine/src/hosts/node/file-store.ts';
 import { mediaFetch } from '../../engine/src/hosts/node/media-fetch.ts';
-import { Output, createShowContext, startSink, type OutputDevice } from '../../engine/src/hosts/node/audio.ts';
+import { Output, createShowContext, startSink, type NodeAudioContext, type OutputDevice } from '../../engine/src/hosts/node/audio.ts';
 import { LocalJournal } from '../../engine/src/journal-store.ts';
+import { memoryHealth } from '../../engine/src/runtime/engine.ts';
+import { ENGINE } from '../../engine/src/config.ts';
 import { mediaRoutes } from '../../relay/media-routes.ts';
 import { loadRepertoire } from '../../relay/repertoire.ts';
 import type { JournalEntry } from '@quina/protocol';
@@ -113,4 +116,46 @@ test('a chosen device not plugged in at the start: the show starts on no device 
     output.stop();
     await ctx.close();
   }
+});
+
+test("the output's health: the highest render peak since the last status, and each underrun's count, time and moment", async () => {
+  // A fake context: its render thread's updates and playback stats are the test's (no audio at all).
+  const stats = { underrunEvents: 0, underrunDuration: 0, totalDuration: 0 };
+  const capacity = { start() {}, stop() {}, onupdate: null as ((e: { averageLoad: number; peakLoad: number; underrunRatio: number }) => void) | null };
+  const ctx = { currentTime: 0, state: 'running', sinkId: '', setSinkId: async () => {}, playbackStats: stats, renderCapacity: capacity } as unknown as NodeAudioContext;
+  const lines: string[] = [];
+  const output = new Output(ctx, { kind: 'default' }, { pollMs: 60_000, list: async () => [], log: (line) => lines.push(line) });
+  try {
+    const update = (peakLoad: number) => capacity.onupdate?.({ averageLoad: 0.05, peakLoad, underrunRatio: 0 });
+    update(0.3);
+    update(2.16); // one second's spike, then quiet seconds before the next status
+    update(0.2);
+    update(0.25);
+    assert.equal(output.status().renderPeak, 2.16, 'the spike, not the last second');
+    assert.equal(output.status().renderPeak, 0.25, 'the next window starts from the latest second');
+    update(0.4);
+    assert.equal(output.status().renderPeak, 0.4);
+    assert.equal(output.status().lastUnderrunAtMs, null);
+    const before = Date.now();
+    stats.underrunEvents = 2;
+    stats.underrunDuration = 0.0053;
+    // The watchdog's sample (once a second) sees the new underruns.
+    await new Promise((r) => setTimeout(r, 1100));
+    const s = output.status();
+    assert.equal(s.underrunEvents, 2);
+    assert.equal(s.underrunSec, 0.0053);
+    assert.ok(s.lastUnderrunAtMs != null && s.lastUnderrunAtMs >= before && s.lastUnderrunAtMs <= Date.now());
+    assert.deepEqual(lines.filter((l) => l.includes('underrun')).length, 1);
+    assert.match(lines.find((l) => l.includes('underrun')) ?? '', /2 new underrun\(s\), 2 in all \(5\.3 ms\)/);
+  } finally {
+    output.stop();
+  }
+});
+
+test("engine.health's memory warnings: over the budget, and the decoded audio paged out (resident below its size)", () => {
+  assert.deepEqual(memoryHealth(500, 380), { rssMB: 500, memoryOver: false, pagedOut: false });
+  // The soak's reading (29 Nov): 139 MB resident with 380 MB of decoded audio.
+  assert.deepEqual(memoryHealth(139, 380), { rssMB: 139, memoryOver: false, pagedOut: true });
+  assert.equal(memoryHealth(ENGINE.rssBudgetMB + 1, 380).memoryOver, true);
+  assert.equal(memoryHealth(120, 0).pagedOut, false, 'nothing decoded yet');
 });
