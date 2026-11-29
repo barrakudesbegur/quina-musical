@@ -2404,8 +2404,9 @@ export class Show {
     // The finale: never past its winner, nor past its last finalist standing (D169).
     const finale = this.finaleInfo();
     if (finale && (finale.winner || finale.standing.length <= 1)) return false;
-    const phase = this.phaseName();
-    return phase === 'final' ? this.game.autoAdvanceFinal : this.game.autoAdvance;
+    // D387: the final Phase no longer turns it off by itself (nobody could see it had); a landing that probably completes a
+    // card still gets its longer slot (autoPressAfter's completionStretch), so the players have time to shout.
+    return this.game.autoAdvance;
   }
 
   // -------------------------------------------------------------------------------------- Hold

@@ -4,7 +4,7 @@
   - this device (label, theme), the connections, the Wii remote (its status, Connectar, and the Comandament
     dialog), a QR to open the console on another phone;
   - the night (rounds in total, the night's expected end with the header's Drift chip, start the night), the game (the
-    technical pause, which is the Pausa, auto-advance in the final phase, the phones' «LÍNIA!»/«QUINA!» announce (D289), a Phase override), the tools (a Line
+    technical pause, which is the Pausa, the phones' «LÍNIA!»/«QUINA!» announce (D289), a Phase override), the tools (a Line
     confirmed without a Check);
   - the Game's Winners, plan B resume, and the Plan B cheat sheet (the laptop's keys) behind a disclosure; last,
     «Proves» (TestsPanel), only while the relay runs with `--test`. The night's setup checklist is the Mac app's
@@ -173,7 +173,6 @@
         <section class="menu-group" aria-labelledby="{uid}-game">
           <h3 class="menu-group__title" id="{uid}-game"><Icon name="gauge" />{S.menu.game}</h3>
           <Switch label={S.menu.pause} note={S.menu.pauseNote} checked={flow.pause !== null} disabled={!model.can('pause')} onchange={(on) => model.act('pause', { on })} />
-          <Switch label={S.pace.autoFinal} checked={snap.game.autoAdvanceFinal} disabled={!model.can('setGame')} onchange={(autoAdvanceFinal) => model.act('setGame', { autoAdvanceFinal })} />
           <Switch label={S.menu.announceWins} note={S.menu.announceWinsNote} checked={announceWinsNow(snap.game)} disabled={!model.can('setGame')} data-testid="announce-wins" onchange={(on) => model.act('setGame', announceWinsArgs(on))} />
           <Switch label={S.menu.safetyNet} note={S.menu.safetyNetNote} checked={snap.game.safetyNet !== false} disabled={!model.can('setGame')} data-testid="safety-net" onchange={(safetyNet) => model.act('setGame', { safetyNet })} />
           <span class="menu-group__field" id="{uid}-phase">{S.menu.phase}</span>

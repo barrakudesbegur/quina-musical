@@ -2,7 +2,7 @@
 // glance. It counts down to the next auto-advance, spins with a transition, counts a Suspense down to its
 // auto-release, says "press Següent" when nothing will advance by itself, and shows why the show is waiting
 // (Parlem, Aguanta, a Check, a failed Check, a technical pause). A badge on its corner names the mode (auto,
-// auto off, final phase, Parlem, Aguanta, held), and a chip under the song says the state in words.
+// auto off, the Desgraciat's end, Parlem, Aguanta, held), and a chip under the song says the state in words.
 // Pure: the snapshot, its show-flow fields and the clock come in as arguments.
 import type { ShowState } from '@quina/protocol';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
@@ -15,7 +15,6 @@ export const RING_STATES = [
   'spinning',
   'suspense',
   'manual',
-  'manualFinal',
   'lastStanding',
   'finaleWinner',
   'talk',
@@ -29,8 +28,7 @@ export const RING_STATES = [
  * - auto: counting down to the next auto-advance; autoLast: its last seconds;
  * - spinning: a transition runs, the next song lands at `landAtMs`;
  * - suspense: a Suspense is open, counting down to its auto-release;
- * - manual: auto-advance is off, so a presenter must press Següent; manualFinal: the same because the final
- *   phase stops auto-advance;
+ * - manual: auto-advance is off, so a presenter must press Següent (the final Phase no longer turns it off, D387);
  * - lastStanding: a Desgraciat round with one card left standing. Auto-advance never takes it out, and the
  *   presenters' next step is to check that card (the Dempeus tab's "Comprovar #N", the default action), not Següent;
  * - finaleWinner: the Desgraciat's finale has its winner (D180): no more songs land until the presenters' «Celebrem!»;
@@ -41,7 +39,8 @@ export const RING_STATES = [
  */
 export type RingState = (typeof RING_STATES)[number];
 
-/** The badge on the ring's corner: the auto-advance mode, or the kind of wait. Null: no badge. */
+/** The badge on the ring's corner: the auto-advance mode, or the kind of wait (`final`: the Desgraciat's end, where
+ *  nothing lands by itself: its last card standing, the finale's winner). Null: no badge. */
 export type RingBadge = 'auto' | 'autoOff' | 'final' | 'talk' | 'stay' | 'held' | null;
 
 export interface RingView {
@@ -65,10 +64,9 @@ export interface RingInput {
   lastSec: number;
 }
 
-/** The auto-advance mode's badge: on, off, or off because of the final phase. */
-export function modeBadge(state: Pick<ShowState, 'game' | 'phase'>): 'auto' | 'autoOff' | 'final' {
-  if (autoModeOn(state)) return 'auto';
-  return state.game.autoAdvance ? 'final' : 'autoOff';
+/** The auto-advance mode's badge: on or off (D387: the same in the final Phase). */
+export function modeBadge(state: Pick<ShowState, 'game'>): 'auto' | 'autoOff' {
+  return autoModeOn(state) ? 'auto' : 'autoOff';
 }
 
 /** The ring's state, most pressing first: a pause, a Hold (by kind), a Suspense, a Spin, then auto-advance. */
@@ -108,6 +106,5 @@ export function nowRing({ state, flow, nowMs, lastSec }: RingInput): RingView {
     return { ...base, state: last ? 'autoLast' : 'auto', badge, countdown };
   }
   if (why === 'off') return { ...base, state: 'manual', badge };
-  if (why === 'offFinal') return { ...base, state: 'manualFinal', badge };
   return { ...base, state: 'waiting', badge };
 }

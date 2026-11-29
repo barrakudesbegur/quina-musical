@@ -58,8 +58,9 @@ test('autoAdvanceStatus explains a missing ring', () => {
   assert.equal(autoAdvanceStatus({ ...s, status: 'transition' }), 'spinning');
   assert.equal(autoAdvanceStatus({ ...s, status: 'hold' }), 'held');
   assert.equal(autoAdvanceStatus({ ...s, game: { ...s.game, autoAdvance: false } }), 'off');
-  assert.equal(autoAdvanceStatus({ ...s, phase: 'final', game: { ...s.game, autoAdvanceFinal: false } }), 'offFinal');
-  assert.equal(autoAdvanceStatus({ ...s, phase: 'final', game: { ...s.game, autoAdvanceFinal: true } }), 'waiting');
+  // D387: the final Phase no longer turns auto-advance off by itself.
+  assert.equal(autoAdvanceStatus({ ...s, phase: 'final', game: { ...s.game, autoAdvanceFinal: false } }), 'waiting');
+  assert.equal(autoAdvanceStatus({ ...s, phase: 'final', game: { ...s.game, autoAdvance: false } }), 'off');
 });
 
 test('the landing countdown follows transition.landAtMs over the planned Spin', () => {
@@ -108,10 +109,9 @@ test('elapsedSec never goes negative', () => {
   assert.equal(elapsedSec(NOW + 5_000, NOW), 0);
 });
 
-test('the auto badge: auto-advance on, and on in the final phase only if that is allowed', () => {
+test('the auto badge: auto-advance on or off, the same in the final Phase (D387)', () => {
   const s = baseState(1_800_000_000_000);
   assert.equal(autoModeOn(s), true);
   assert.equal(autoModeOn({ ...s, game: { ...s.game, autoAdvance: false } }), false);
-  assert.equal(autoModeOn({ ...s, phase: 'final' }), false, 'the fixture keeps it off in the final phase');
-  assert.equal(autoModeOn({ ...s, phase: 'final', game: { ...s.game, autoAdvanceFinal: true } }), true);
+  assert.equal(autoModeOn({ ...s, phase: 'final' }), true, 'the final Phase keeps it on (the fixture\'s old autoAdvanceFinal false is ignored)');
 });

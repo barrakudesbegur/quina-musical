@@ -91,7 +91,6 @@ function render() {
     if (button instanceof HTMLElement) button.dataset.active = String(Number(button.dataset.pace) === s.pace.sec);
   }
   $('auto', HTMLInputElement).checked = s.game.autoAdvance;
-  $('auto-final', HTMLInputElement).checked = s.game.autoAdvanceFinal;
   $('final-lap', HTMLInputElement).checked = s.game.autoSounds.finalLap;
   $('schedule').textContent = `Round ends ≈ ${clockTime(s.schedule.roundEndMs)} (${drift(s.schedule.roundDriftSec)}) · game ends ≈ ${clockTime(s.schedule.gameEndMs)}`;
   if (document.activeElement !== $('cards-in-play')) $('cards-in-play', HTMLInputElement).value = s.cards.inPlay;
@@ -188,7 +187,6 @@ $('pace-down').addEventListener('click', () => send('setPace', { delta: -PACE_FI
 $('pace-up').addEventListener('click', () => send('setPace', { delta: PACE_FINE_STEP_SEC }));
 $('pace-lock').addEventListener('change', (e) => send('setPace', { locked: targetOf(e, HTMLInputElement).checked }));
 $('auto').addEventListener('change', (e) => send('setGame', { autoAdvance: targetOf(e, HTMLInputElement).checked }));
-$('auto-final').addEventListener('change', (e) => send('setGame', { autoAdvanceFinal: targetOf(e, HTMLInputElement).checked }));
 $('final-lap').addEventListener('change', (e) => send('setAutoSound', { key: 'finalLap', on: targetOf(e, HTMLInputElement).checked }));
 $('phase-override').addEventListener('change', (e) => {
   const phase = targetOf(e, HTMLSelectElement).value;

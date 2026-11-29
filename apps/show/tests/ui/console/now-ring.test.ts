@@ -34,12 +34,13 @@ test('spinning: a transition counts down to its landing; suspense wins over the 
   assert.equal(suspense.countdown?.secondsLeft, 22);
 });
 
-test('manual: auto-advance off, or off in the final phase, asks for Següent', () => {
+test('manual: auto-advance off asks for Següent; the final Phase no longer does by itself (D387)', () => {
   const s = baseState(NOW);
   const off = ring({ ...s, autoAtMs: null, game: { ...s.game, autoAdvance: false } });
   assert.deepEqual([off.state, off.badge, off.countdown], ['manual', 'autoOff', null]);
-  const final = ring({ ...s, autoAtMs: null, phase: 'final', game: { ...s.game, autoAdvanceFinal: false } });
-  assert.deepEqual([final.state, final.badge], ['manualFinal', 'final']);
+  const final = ring({ ...s, phase: 'final', game: { ...s.game, autoAdvanceFinal: false } });
+  assert.deepEqual([final.state, final.badge], ['auto', 'auto'], 'counting down, with the auto badge');
+  assert.equal((RING_STATES as readonly string[]).includes('manualFinal'), false);
   const waiting = ring({ ...s, autoAtMs: null });
   assert.deepEqual([waiting.state, waiting.badge], ['waiting', 'auto']);
 });
@@ -87,11 +88,11 @@ test('every fixture maps to a known state', () => {
   }
 });
 
-test('modeBadge: auto, off, or off for the final phase', () => {
+test('modeBadge: auto or off, the same in the final Phase (D387)', () => {
   const s = baseState(NOW);
   assert.equal(modeBadge(s), 'auto');
   assert.equal(modeBadge({ ...s, game: { ...s.game, autoAdvance: false } }), 'autoOff');
-  assert.equal(modeBadge({ ...s, phase: 'final' }), 'final');
+  assert.equal(modeBadge({ ...s, phase: 'final' }), 'auto');
   assert.equal(modeBadge({ ...s, phase: 'final', game: { ...s.game, autoAdvance: false } }), 'autoOff');
 });
 

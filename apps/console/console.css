@@ -741,8 +741,7 @@
   --chip-bg: var(--color-gold-subtle);
 }
 
-.now-playing__chip[data-state='manual'],
-.now-playing__chip[data-state='manualFinal'] {
+.now-playing__chip[data-state='manual'] {
   --chip-bg: var(--color-orange);
   --chip-text: #ffffff;
 }

@@ -134,7 +134,6 @@ export const S = {
         spinning: (s: number | null) => (s === null ? 'Girant' : `Girant: la cançó nova aterra en ${s} ${s === 1 ? 'segon' : 'segons'}`),
         suspense: (s: number | null) => (s === null ? 'Suspens obert' : `Suspens obert: s'allibera sol en ${s} ${s === 1 ? 'segon' : 'segons'}`),
         manual: 'Avanç manual: prem Següent',
-        manualFinal: 'Fase final: sense avanç automàtic. Prem Següent',
         lastStanding: "Només en queda un dempeus: comproveu-lo",
         held: 'En espera: sense avanç automàtic',
         checking: 'En espera: comprovant un cartró',
@@ -147,7 +146,6 @@ export const S = {
       chip: {
         suspense: 'Suspens obert · deixa anar per aterrar',
         manual: 'Manual · prem «Següent»',
-        manualFinal: 'Fase final · prem «Següent»',
         lastStanding: (cardId: number | null) => (cardId === null ? "Últim cartró dempeus · comprova'l" : `Últim cartró dempeus · comprova el #${cardId}`),
         talk: (since: string) => `Parlem · des de fa ${since}`,
         stay: (since: string) => `Aguanta · des de fa ${since}`,
@@ -180,7 +178,6 @@ export const S = {
     lockNote: "Bloqueja el ritme: sense correccions per recuperar l'horari",
     auto: 'Auto',
     autoNote: 'Avanç automàtic',
-    autoFinal: 'Avanç automàtic a la fase final',
     /** Each preset's name, keyed by its seconds; a preset without one shows only its seconds. */
     names: { 11: 'Molt ràpid', 14: 'Ràpid', 18: 'Normal', 22: 'Tranquil' } as Readonly<Partial<Record<number, string>>>,
     recommended: 'Recomanat',

@@ -14,7 +14,6 @@ export const RING_LOOKS = {
   spinning: { arc: 'segments', color: next, face: 'record' },
   suspense: { arc: 'progress', color: CONCEPTS.suspense.color as RingColor, face: 'icon', icon: 'drum', bold: true },
   manual: { arc: 'none', color: next, face: 'disc', icon: 'skip', pulse: true },
-  manualFinal: { arc: 'none', color: next, face: 'disc', icon: 'skip', pulse: true },
   lastStanding: { arc: 'none', color: next, face: 'disc', icon: 'rosette', pulse: true },
   finaleWinner: { arc: 'none', color: next, face: 'disc', icon: 'star', pulse: true },
   talk: { arc: 'full', color: CONCEPTS.hold.color as RingColor, face: 'bars' },

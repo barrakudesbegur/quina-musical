@@ -35,20 +35,20 @@ export function lastLandingAtMs(state: ShowState): number | null {
 }
 
 /** Why the auto-advance ring is running or not. */
-export type AutoAdvance = 'running' | 'off' | 'offFinal' | 'held' | 'spinning' | 'waiting';
+export type AutoAdvance = 'running' | 'off' | 'held' | 'spinning' | 'waiting';
 
 export function autoAdvanceStatus(state: ShowState): AutoAdvance {
   if (state.autoAtMs !== null) return 'running';
   if (state.status === 'transition') return 'spinning';
   if (state.status === 'hold') return 'held';
   if (!state.game.autoAdvance) return 'off';
-  if (state.phase === 'final' && !state.game.autoAdvanceFinal) return 'offFinal';
   return 'waiting';
 }
 
-/** Auto-advance applies now (the green badge on the ring): it is on, and on in the final phase too if that's the Phase. */
-export function autoModeOn(state: Pick<ShowState, 'game' | 'phase'>): boolean {
-  return state.game.autoAdvance && (state.phase !== 'final' || state.game.autoAdvanceFinal);
+/** Auto-advance applies now (the green badge on the ring): it is on, in every Phase (D387: the final Phase no longer
+ *  turns it off). */
+export function autoModeOn(state: Pick<ShowState, 'game'>): boolean {
+  return state.game.autoAdvance;
 }
 
 /**

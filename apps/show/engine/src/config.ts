@@ -141,7 +141,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     duckDb: -4,
     impactSamples: [['orchestra-hit', -3], ['boom', -5]],
     hookTags: ['best'],
-    autoAdvance: false, // the presenters advance by hand, unless they keep it on
+    autoAdvance: true, // D387: as the presenters set it, as in every Phase
     dress: { riser: 1, riserDb: 0, whooshDb: -5 },
   },
 });

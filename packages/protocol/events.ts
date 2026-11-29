@@ -110,7 +110,8 @@ export interface GameSettings {
   /** No Drift nudges. */
   paceLocked: boolean;
   autoAdvance: boolean;
-  /** Keep auto-advance on in the final phase. */
+  /** Unused since D387 (the final Phase no longer turns auto-advance off; nothing reads or sets it). Kept while journals
+   *  carry it: the cloud's journal check (apps/cloud/src/domain/journal-check.ts) still requires it. */
   autoAdvanceFinal: boolean;
   /**
    * The remote's shake gesture (D148): the console paired with the remote turns it on or off; every console shows the

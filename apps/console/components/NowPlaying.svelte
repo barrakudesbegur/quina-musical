@@ -41,7 +41,6 @@
     switch (ring.state) {
       case 'suspense':
       case 'manual':
-      case 'manualFinal':
       case 'checkFailed':
         return C[ring.state];
       case 'talk':
@@ -89,7 +88,7 @@
       {#snippet meta()}
         {#if chip}
           <p class="now-playing__chip" data-state={ring.state}>
-            {#if ring.state === 'manual' || ring.state === 'manualFinal'}<Icon name="next" />{:else if ring.state === 'lastStanding'}<Icon name="claim" />{:else if ring.state === 'finaleWinner'}<Icon name="star" />{/if}<span>{chip}</span>
+            {#if ring.state === 'manual'}<Icon name="next" />{:else if ring.state === 'lastStanding'}<Icon name="claim" />{:else if ring.state === 'finaleWinner'}<Icon name="star" />{/if}<span>{chip}</span>
           </p>
         {/if}
       {/snippet}

@@ -282,18 +282,20 @@ test('Hold during a Spin cancels it too (no new song lands)', () => {
   assert.equal(h.show.position, 0);
 });
 
-test('final phase: auto-advance is off by default; a song left playing loops instead of handing over (D239)', () => {
-  const h = setup({ settings: { phaseOverride: 'final' } });
+test('final phase: auto-advance stays as the presenters set it (D387); a song left playing with it off loops instead of handing over (D239)', () => {
+  const on = setup({ settings: { phaseOverride: 'final' } });
+  startAndLand(on);
+  assert.equal(on.show.phaseName(), 'final');
+  assert.notEqual(on.show.timers.autoAt, null, 'the final Phase no longer turns auto-advance off by itself');
+  const h = setup({ settings: { phaseOverride: 'final', autoAdvance: false } });
   startAndLand(h);
-  assert.equal(h.show.phaseName(), 'final');
   assert.equal(h.show.timers.autoAt, null);
   const endAt = h.show.current!.endCtx;
   const out = h.until(() => h.clock.t > endAt + 30, 600);
   assert.equal(find(out, 'songToHoldMusic'), undefined, JSON.stringify(types(out)));
   assert.deepEqual([h.show.status, h.show.holdMusic, h.show.loop?.purpose], ['playing', false, 'stay']);
-  // Keeping auto-advance on in final: the slot stretches (late/final timing) and the landing goes on a phrase
-  // boundary near it.
-  const k = setup({ seed: 5, settings: { phaseOverride: 'final', autoAdvanceFinal: true, pace: 14 } });
+  // Auto-advance in final: the slot stretches (late/final timing) and the landing goes on a phrase boundary near it.
+  const k = setup({ seed: 5, settings: { phaseOverride: 'final', pace: 14 } });
   startAndLand(k);
   // A first play: 22 s, stretched ×1.25.
   const { offset, phrase } = autoLanding(k.show, lastLandedAt(k.log));

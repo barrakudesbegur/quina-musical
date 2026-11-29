@@ -85,7 +85,7 @@
     stripes: they mark a temporary «on» (R3), such as «Seguides» on «Destapa» (D368).
   </p>
   <div class="ds-gallery__grid">
-    {#snippet s1()}<Switch label="Avanç automàtic a la fase final" checked={off} onchange={(v) => (off = v)} />{/snippet}
+    {#snippet s1()}<Switch label="Anunciar Línia i Quina als mòbils" checked={off} onchange={(v) => (off = v)} />{/snippet}
     {@render cell('row · off', s1)}
     {#snippet s2()}<Switch label="Música de fons automàtica" note="Comença sola als 2 minuts" checked={on} onchange={(v) => (on = v)} />{/snippet}
     {@render cell('row · on, with a note', s2)}

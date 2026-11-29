@@ -205,7 +205,7 @@
             progress={0.62 - i * 0.02}
             value={state === 'waiting' ? null : state === 'autoLast' ? '2' : state === 'suspense' ? '12' : '7'}
             unit=" s"
-            badge={state === 'auto' ? RING_BADGES.auto : state === 'manual' ? RING_BADGES.autoOff : state === 'manualFinal' ? RING_BADGES.final : state === 'talk' ? RING_BADGES.talk : state === 'stay' ? RING_BADGES.stay : null}
+            badge={state === 'auto' ? RING_BADGES.auto : state === 'manual' ? RING_BADGES.autoOff : state === 'lastStanding' || state === 'finaleWinner' ? RING_BADGES.final : state === 'talk' ? RING_BADGES.talk : state === 'stay' ? RING_BADGES.stay : null}
             label={state}
             faceKey={state}
           />

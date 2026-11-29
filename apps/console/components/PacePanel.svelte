@@ -6,8 +6,7 @@
   selected. The current value is named next to the label only when it isn't a preset. At the title row's end,
   «Cançons noves: 22 s»: a song's first play in the Game gets the Pace × 22/14 (D174). While the engine bends
   the Pace to recover the Schedule, an orange notice says how much each song changes (never before the night: no round
-  runs yet). Auto-advance in the
-  final phase is in the menu.
+  runs yet). Auto-advance is the same in every Phase (D387).
 -->
 <script lang="ts">
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';

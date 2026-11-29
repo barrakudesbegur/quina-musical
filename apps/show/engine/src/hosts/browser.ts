@@ -239,7 +239,6 @@ function renderState(state: ShowState): void {
   $('phase-badge').dataset.phase = state.phase;
   $('phase-select', HTMLSelectElement).value = state.game.phaseOverride || '';
   $('auto-advance', HTMLInputElement).checked = state.game.autoAdvance;
-  $('auto-final', HTMLInputElement).checked = state.game.autoAdvanceFinal;
   $('pace', HTMLInputElement).value = String(state.pace.sec);
   $('pace-lock', HTMLInputElement).checked = state.pace.locked;
   $('btn-hold').textContent = state.status === 'hold' ? '▶ Release' : '❚❚ Hold';
@@ -324,7 +323,6 @@ $('phase-select').addEventListener('change', (e) => {
   send('setGame', { phaseOverride: isPhaseName(phase) ? phase : null });
 });
 $('auto-advance').addEventListener('change', (e) => send('setGame', { autoAdvance: targetOf(e, HTMLInputElement).checked }));
-$('auto-final').addEventListener('change', (e) => send('setGame', { autoAdvanceFinal: targetOf(e, HTMLInputElement).checked }));
 for (const preset of PACE.presets) {
   const option = document.createElement('option');
   option.value = String(preset);
