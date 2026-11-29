@@ -3,7 +3,7 @@
 The audience screen's scenes, in plain TypeScript and the DOM. It follows the show, never commands it. The brief is `docs/show-ui-and-platform-decisions.md` › Projector, and the motion is `packages/ui/ANIMATIONS.md` › Projector.
 
 - **In the show page:** it mounts over the drum with `mountStage(el, { bus })` (see Integration).
-- **The projector page** (`/projector/?screen=N`, D348; the relay serves this folder's page there, `/stage/` too): display only, client id `screen-N`, role `drum`. It mounts the stage with `{ projector: { client, now } }` and draws the drum itself in the band (`projector.ts`, below). With a fixture, `?demo=<fixture>`, it mounts `{ client }` instead and the band holds a placeholder (fixtures have no drum). Add `?debug` to log every animation moment, and `?measure=1` to log each landing's and calibration flash's frame against when it was due (`window.quinaProjector.landings`, `.flashes`).
+- **The projector page** (`/projector/?screen=N`, D348; the relay serves this folder's page there, `/stage/` too, and the cloud at the same address for the online screens, D300: its socket there is `/ws/projector`): display only, client id `screen-N`, role `drum`. It mounts the stage with `{ projector: { client, now } }` and draws the drum itself in the band (`projector.ts`, below). With a fixture, `?demo=<fixture>`, it mounts `{ client }` instead and the band holds a placeholder (fixtures have no drum). Add `?debug` to log every animation moment, and `?measure=1` to log each landing's and calibration flash's frame against when it was due (`window.quinaProjector.landings`, `.flashes`).
 
 ## The projector page (D348, D349, D355)
 
@@ -11,7 +11,7 @@ The audience screen's scenes, in plain TypeScript and the DOM. It follows the sh
 - **Its clock:** round trips to the relay (`clock.ping`/`clock.pong`, packages/rules/time.ts `RoundTripClock`, the best of the last 16), mapping the show's sound-out epoch ms to this page's clock.
 - **Its delay** (`relay.screens` from the Mac app): the page draws at the show clock minus its delay (positive = the picture later, D372), the stage's scenes too. A new delay is taken while the drum stands still or as a new motion starts, never mid-Spin.
 - **«Identifica»** (`relay.identify`): its name, large, until `untilMs`. **Calibra** (`calibrate.tick`): a white flash at the click's `atMs` plus its delay (the latest delay at once), 100 ms.
-- **Privacy:** the relay sends a projector page only the events the stage draws, the state redacted (packages/protocol/projector.ts `projectorState`; tests/ui/stage/projector-state.test.ts: the stage draws the very same view from it, in every fixture).
+- **Privacy:** the relay and the cloud send a projector page only the events the stage draws, the state and the plan redacted (packages/protocol/projector.ts `projectorMessage`, `projectorState`, `projectorPlan`; tests/ui/stage/projector-state.test.ts: the stage draws the very same view from them, in every fixture). Online, the plan comes only as that push (the page's cloud plan store keeps it by its `savedAtMs`); `/api/plan` is behind the organizers' login.
 
 ## Layout
 

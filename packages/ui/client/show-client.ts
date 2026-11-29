@@ -90,7 +90,7 @@ export class ShowClient {
     this.token = token;
     this.bus = new Bus<unknown>({ role, token, clientId: clientId ?? (tag ? `${tag}-${randomSuffix()}` : undefined) });
     // The relay's socket only when no transport is given (a test's or the demo's never opens one).
-    const inner = transport ?? (typeof location === 'undefined' ? new WebSocketTransport() : new WebSocketTransport(controlSocketUrl(location.href)));
+    const inner = transport ?? (typeof location === 'undefined' ? new WebSocketTransport() : new WebSocketTransport(controlSocketUrl(location.href, role)));
     this.transport = new ObservedTransport(inner, () => this.changed());
   }
 

@@ -916,8 +916,9 @@ export interface CelebrationStarted {
  * The drum as the engine has it (D348), whole, on every change: its cards, where it rests, the card selected and the
  * motion playing. A page draws it by solving the motion's call again (`solveMotion`, packages/rules/drum-motion.ts:
  * the same samples, so the same tile at the same time) and replaying it between `startMs` and its end, on its own
- * clock mapped to the show's (D277). The relay keeps the latest for a page that connects later. LAN only for now: the
- * link doesn't forward it to the cloud. Times are sound-out epoch ms: when the sound of that moment leaves the speakers.
+ * clock mapped to the show's (D277). The relay keeps the latest for a page that connects later; the link forwards it
+ * to the cloud, which keeps the latest for its projector pages (the online screens, D300). Times are sound-out epoch
+ * ms: when the sound of that moment leaves the speakers.
  */
 export interface DrumSnapshot {
   v: ProtocolVersion;
@@ -940,8 +941,8 @@ export interface DrumSnapshot {
 /**
  * A calibration click (D349, D355): the engine plays a click for one projector screen and says when it is heard
  * (`atMs`, sound-out epoch ms); that screen's page (`screenId`, its client id `screen-N`) flashes at `atMs` + its delay,
- * so whoever calibrates sees the flash against the click. The engine sends it (only at the doors or in a Break); never
- * forwarded to the cloud yet (the online screens, the plan's M6).
+ * so whoever calibrates sees the flash against the click. The engine sends it (only at the doors or in a Break); the link
+ * forwards it to the cloud, for an online screen.
  */
 export interface CalibrateTick {
   v: ProtocolVersion;

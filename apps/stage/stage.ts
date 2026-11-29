@@ -252,7 +252,7 @@ class Stage {
         break;
       case 'plan':
         // The relay's push: the store checks it and, when it changed, its subscription above redraws.
-        this.planStore.receive?.(event.plan);
+        this.planStore.receive?.(event.plan, event.savedAtMs);
         return;
     }
     this.update();

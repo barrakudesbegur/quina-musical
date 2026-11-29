@@ -79,7 +79,7 @@ test('the relay\'s plan push reaches the stage from the transport (it is public)
   source.onEvent((e) => heard.push(e));
   const push = { v: PROTOCOL_VERSION, type: 'relay.plan', plan: { title: 'x' }, savedAtMs: NOW };
   for (const listener of bus.listeners) listener(push, { local: false });
-  assert.deepEqual(heard, [{ kind: 'plan', plan: { title: 'x' } }]);
+  assert.deepEqual(heard, [{ kind: 'plan', plan: { title: 'x' }, savedAtMs: NOW }], 'with its version, which the cloud store needs');
   source.dispose();
 });
 

@@ -13,6 +13,12 @@ test('LAN pages use the relay; cloud pages the console socket, over wss', () => 
   assert.equal(controlSocketUrl('https://control.example.org/console/'), 'wss://control.example.org/ws/console');
 });
 
+test("a projector page takes the cloud's public projector socket; on the LAN the relay, like everyone", () => {
+  assert.equal(controlSocketUrl('https://quina.barrakudesbegur.org/projector/?screen=2', 'drum'), 'wss://quina.barrakudesbegur.org/ws/projector');
+  assert.equal(controlSocketUrl('http://localhost:5174/projector/?screen=1', 'drum'), 'ws://localhost:5174/ws');
+  assert.equal(controlSocketUrl('https://quina.barrakudesbegur.org/console/', 'tablet'), 'wss://quina.barrakudesbegur.org/ws/console');
+});
+
 test('labels become safe id prefixes', () => {
   assert.equal(labelForId('Mòbil admin'), 'Mobil_admin');
   assert.equal(labelForId('Tauleta'), 'Tauleta');

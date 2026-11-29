@@ -6,7 +6,8 @@
 // It copies static/ (committed: the kill switch for last year's service worker, _headers, a placeholder page).
 // Unless --quick, it then adds, as agreed with the UI session:
 //   - the UI build (`npm run build` in apps/show): the player at the root (the SPA fallback serves it for
-//     /26/123), console/, admin/, assets/; never stage/ (the projector runs on the laptop);
+//     /26/123), console/, admin/, assets/, and the projector page at projector/ (apps/stage's page, built at stage/:
+//     the online screens, /projector/?screen=N, D300; the relay serves the same page at the same address);
 //   - the player's PWA (D221, D222), at the root: player-sw.js, player.webmanifest and icons/ (static/_headers
 //     never lets phones keep them);
 //   - the repertoire's printed cards: cards/cards.json, and card-types.json from the same folder (each type's name,
@@ -57,6 +58,7 @@ if (!quick) {
     ['player/index.html', 'index.html'],
     ['console', 'console'],
     ['admin', 'admin'],
+    ['stage', 'projector'],
     ['assets', 'assets'],
   ];
   for (const [from, to] of ui) {

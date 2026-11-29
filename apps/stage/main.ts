@@ -1,4 +1,4 @@
-// The projector page (D348): `/projector/?screen=N` on the relay (later the cloud, the plan's M6), display only. Client
+// The projector page (D348): `/projector/?screen=N` on the relay and on the cloud (the online screens, D300), display only. Client
 // id `screen-N`, role `drum`: it hears the show's events (the state redacted, packages/protocol/projector.ts), draws the
 // stage's scenes and, in their band, the drum from the engine's `drum` snapshots (projector.ts), at this screen's delay
 // (D349). It never sends a command. `?demo=<fixture>` shows a fixture instead (development; the band holds a

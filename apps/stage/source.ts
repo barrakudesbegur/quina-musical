@@ -19,8 +19,9 @@ export type StageEvent =
   | { kind: 'undone'; position: number; atMs: number }
   /** The engine's Heat sample, the same one phones get: the projector and the phones show the same Heat. */
   | { kind: 'heat'; value: number; fromMs: number; toMs: number }
-  /** The Game plan the relay pushes (`relay.plan`): public, the same plan phones get. Unchecked here. */
-  | { kind: 'plan'; plan: unknown }
+  /** The Game plan the relay or the cloud pushes (`relay.plan`, as a projector may have it: protocol projectorPlan), with
+   *  its version (`savedAtMs`: the cloud's plan store keeps only versioned pushes). Unchecked here. */
+  | { kind: 'plan'; plan: unknown; savedAtMs: number | null }
   /** A Check went under review («Revisió manual»): from then its marks stay as they were. */
   | { kind: 'reviewing'; claimId: string; atMs: number }
   /** A step back inside a Check: the mark at `index` went, and the song before it replays. */
@@ -59,7 +60,7 @@ export function toStageEvent(event: IncomingEvent): StageEvent | null {
     case 'heat.sample':
       return { kind: 'heat', value: event.value, fromMs: event.fromMs, toMs: event.toMs };
     case 'relay.plan':
-      return { kind: 'plan', plan: event.plan };
+      return { kind: 'plan', plan: event.plan, savedAtMs: event.savedAtMs };
     case 'check.reviewing':
       return { kind: 'reviewing', claimId: event.claimId, atMs: event.atMs };
     case 'check.unrevealed':

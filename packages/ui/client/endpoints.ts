@@ -2,8 +2,10 @@
 // - Served by the show laptop on the hotspot LAN (localhost, a private IPv4 or a .local name): the laptop's
 //   relay at `/ws`.
 // - Served by the cloud hostname: the cloud's console socket at `/ws/console`. It speaks the same relay
-//   protocol, behind Cloudflare Access.
+//   protocol, behind Cloudflare Access. A projector page (role `drum`, D300) takes the cloud's public projector
+//   socket instead, `/ws/projector`, which hears only what a projector draws.
 // Either way the socket is on the page's own origin, so nothing needs configuring. Pure, with a URL passed in.
+import type { Role } from '@quina/protocol';
 
 /** Is this hostname the show laptop on a local network (or this machine)? */
 export function isLocalHost(hostname: string): boolean {
@@ -15,11 +17,12 @@ export function isLocalHost(hostname: string): boolean {
   return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
 }
 
-/** The control socket's URL for a page at `pageUrl`: the relay on the LAN, the console socket in the cloud. */
-export function controlSocketUrl(pageUrl: string | URL): string {
+/** The control socket's URL for a page at `pageUrl`: the relay on the LAN; in the cloud the console socket, or a
+ *  projector page's (`role` drum) own. */
+export function controlSocketUrl(pageUrl: string | URL, role: Role | null = null): string {
   const url = new URL(pageUrl);
   const scheme = url.protocol === 'https:' ? 'wss' : 'ws';
-  const path = isLocalHost(url.hostname) ? '/ws' : '/ws/console';
+  const path = isLocalHost(url.hostname) ? '/ws' : role === 'drum' ? '/ws/projector' : '/ws/console';
   return `${scheme}://${url.host}${path}`;
 }
 
