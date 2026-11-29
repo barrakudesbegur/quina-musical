@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D396**, **U260**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D401**, **U268**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -21,13 +21,17 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (29 Nov, ~11 pm): 0.1.4 released and deployed; 0.1.5 being integrated
+## Now (30 Nov, ~12:30 am): 0.1.5 released and deployed; the user's questions U253–U267 open
 
-The user tested 0.1.3 and sent notes F1–F32 (docs/whats-left.md §14 has F1–F24's table; D387–D395; U253–U259). "Fix all of them autonomously and push and deploy"; later "Dont wait for my okay to release, you can release always you think it is a good moment" (memory: releases need no OK now).
-- **0.1.4 = 4b414a38** (F1–F24 as pushed in 273ca5d4; all suites + e2e green there). Release run 46313982975 OK; cloud deployed (version 14906a27) from 4b414a38: /mac/ 302 to mac-v0.1.4, appcast lists 0.1.4. New covers (Break/Pausa/hold) and hold titles pushed to R2 (163 + 7 blobs).
-- **0.1.5 integration:** the orchestrator's scratchpad worktree wt-main = origin/main + 18 commits: the combined verify's fixes (the title flight vs the Line Celebration's end, no doubled title/cover, the ✓ badge from the 2nd Check, Svelte derived_inert in the hold gesture, F25 Check catch-up on projector and console, F17 `comingSpin` so «+N s» is the real Spin, the victory track's name/cover) and the Break round (F32 Parlem ducks the Break's music, F31 `intervalEnd` command + journal kind `interval.end` + console ±min / exact time, projector «1» not «<1» and «ARA» at the end, F29 played count in the header). **Blocked on:** the e2e (show.spec.ts) failing at the follow-ups' candidate 496895de: the show stays in its claim hold after the Line's Celebration; an agent is bisecting it. **Deploy order for 0.1.5:** the cloud first (new journal kind), then the release.
-- **Waiting on the user (asked in chat, numbered there):** 1–6 → U253–U259; 7–10 the kind of loop per place (Repeat vs phrase loop; the seam; Suspense; game tracks) with the GLOSSARY terms Repeat / Phrase loop / Track loop / Music set / Seam; 11 the 2 s «Línia correcta!» plaque after «Celebrem»; 12 «ARA» at the Break's end (built as default); 13 Parlem at the doors and the end screen (today a tap does nothing; recommend duck like the Break); 14 the Heat (temperature) rule: noise can lower it within a Phase (as specified) vs only climbing within a climb. Log them as U260+ when next touching open-questions.
-- **Follow-ups named by agents:** autoAdvanceFinal still in protocol/journal; canvas boards not redrawn for this batch; dark sponsor logos hard to see on the night sky; event.md still mentions slips (organizers' facts).
+The user tested 0.1.3 and sent notes F1–F32 (docs/whats-left.md §14; D387–D400). "Fix all of them autonomously and push and deploy"; later "Dont wait for my okay to release, you can release always you think it is a good moment" (memory: releases need no OK now).
+- **0.1.4 = 4b414a38** (F1–F24; release run 46313982975; cloud 14906a27). **0.1.5 = 6429122f** (the combined verify's fixes, F25, F17's `comingSpin`, the victory track named, the Break: F29/F31/F32, the relay surviving a Python that can't start; gates: all suites + e2e at 6429122f, CI green; release run 46317457201; cloud 66f31489). R2 has the Break/Pausa/hold covers and the hold titles.
+- **How this batch ran:** briefs and the user's verbatim notes in the orchestrator's scratchpad (briefs/user-feedback-29nov.md, a-…k-*.md); six build agents in their own worktrees, merged by cherry-pick into an integration worktree, the full gate (npm test + test:e2e) there, then push, tag, deploy. A combined verify agent (driving the night on the Node show with the projector and the console) caught what each agent's own checks missed: run one before every release.
+- **Waiting on the user:** U253–U259 (D389–D394 defaults) and U260–U267 (the loop kind per place, its seam, Suspense, game tracks; the 2 s plaque; «ARA»; Parlem at the doors/end; the temperature rule). When U260–U263 are answered: build the loops and add the GLOSSARY terms in U260.
+- **Small leftovers:** apps/show/docs/protocol.md lacks `intervalEnd`, `interval.end`, `interval.parlem`; packages/ui/ANIMATIONS.md › ring-spin-ahead still says `pace.spinSec`; autoAdvanceFinal still in protocol/journal; canvas boards not redrawn for F1–F32; dark sponsor logos hard to see on the night sky; event.md still mentions slips (organizers' facts); the e2e's teardown hangs 6 min after a relay crash (cosmetic).
+
+## Before (29 Nov, ~11 pm): 0.1.4 released; 0.1.5 integrating
+
+(Superseded by the Now block above.)
 
 ## Before (29 Nov, ~7 pm; the user cleared the session here): 0.1.3 released; the user's from-scratch test under way
 
