@@ -2,7 +2,10 @@
  * G5 · QrBlock: the «scan your card» QR on its panel, before the Game only (components-v2.md § 8; the projector builds it
  * in apps/stage/render/qr.ts). Since the user's canvas comment #89 (27 Nov) the panel is pure white, the QR's own
  * paper, so the code and its panel read as one white square, with one more step of padding round it (18 → 24 px).
- * Sizes are variables in :where(), so the scene sets the panel's size.
+ * Sizes are variables in :where(), so the scene sets the panel's size. The square is set by width and height, not by
+ * aspect-ratio (D377): WebKit (Safari, the Mac app's windows) resolves the code's `height: 100%` against an aspect-ratio's
+ * border-box height, padding and border not taken off, so the code overflowed and the panel's automatic minimum height
+ * grew it taller than wide (566.8 × 628.8 px on the projector) where Chrome drew the square.
  */
 
 @layer components {
@@ -18,7 +21,7 @@
   box-sizing: border-box;
   display: block;
   width: var(--qr-block-size);
-  aspect-ratio: 1;
+  height: var(--qr-block-size);
   padding: var(--qr-block-pad);
   border: var(--qr-block-border) solid var(--color-ink);
   border-radius: var(--qr-block-radius);

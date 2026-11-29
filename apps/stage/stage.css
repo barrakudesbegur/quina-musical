@@ -815,13 +815,9 @@
   position: relative;
 }
 
-/* G5's panel (packages/ui/components/qr-block.css), as large as the spot allows. Its height is set, not left to its
-   aspect-ratio (D377): WebKit (Safari, the Mac app's windows) resolves the code's `height: 100%` against the
-   aspect-ratio's border-box height, padding and border not taken off, so the code overflowed and the panel's automatic
-   minimum height grew it to 566.8 × 628.8 px where Chrome draws the 566.8 px square. */
+/* G5's panel (packages/ui/components/qr-block.css), as large as the spot allows. */
 .before__qr {
   --qr-block-size: var(--stage-qr-box);
-  height: var(--qr-block-size);
 }
 
 /* The sitting nino, on the QR box's top-right corner. */
