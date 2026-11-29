@@ -2275,8 +2275,10 @@ By: the user. Source: the user's message of 29 Nov. Amends: D110, D164. Lives in
 
 ### D364 · «Acabar la nit» on the last Celebration's big button · 2026-11-29 · Active
 Answers U246 with (b): after the night's last round (the Especial), its Celebration's big button becomes «Acabar la nit», with a long press so a stray tap can't end the night; the menu keeps it too.
+Built 29 Nov (cd917871 in f12853d8): in Següent's place, orange like «Començar la nit»; only after the last round's Quina (a Line's Celebration keeps «Següent»); the Wii's A does nothing there.
 By: the user ("u246 your recomendation"). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Console.
 
 ### D365 · After the night, the console shows nothing round-specific · 2026-11-29 · Active
 Answers U247 with (b): after «Acabar la nit», the console's header reads «Quina Musical» with an empty meter as at the doors, no drift chip, and Estat shows no round's histogram; it amends the end frame of the agreed board Consola-Llancament-Tempesta.
+Built 29 Nov (f12853d8): «Quina Musical», the empty meter, no drift chip (nor in the menu's «Final previst»); Estat shows only «La nit s'ha acabat: ja no es compta res.», no histogram and no «Han sonat» list.
 By: the user ("u247 your recommnedation"). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Console.
