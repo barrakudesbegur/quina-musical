@@ -1,0 +1,108 @@
+// The sound test (D229): one kind at a time, on a loop, through that slider's node, so the tech sets the PA on the
+// day with the real levels. Songs and the Check play their 3 s hook snippets (trimmed as in a Check; the Check's every
+// other one through a ✗'s broken tape, broken from the start); the music kinds play their own player; the short
+// sounds repeat every few seconds. A new kind, or null, stops the last one. A switched-off automatic sound (D237) mutes
+// its node, so while a test plays the mutes are lifted, and stopping it puts the last ones back.
+import { brokenTape } from '../audio/fx/broken-tape.ts';
+import { SYNTHS } from '../audio/synth/fx.ts';
+import { drumTick } from '../audio/synth/clicks.ts';
+import type { EffectOf } from '../show/show.ts';
+import { AUTO_SOUNDS_DEFAULT, SFX_NAMES } from '@quina/protocol';
+import { FLOW, HOLD, INTERVAL, INTRO, THROW } from '../config.ts';
+import { playSfx } from './music.ts';
+import { addTask, machine, type EngineCore } from './core.ts';
+
+export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void {
+  const { ctx, graph, holdMusic, sets, throwPlayer, voicePlayer, testSnippets } = core;
+  const wasTesting = core.soundTestStop != null;
+  core.soundTestStop?.();
+  core.soundTestStop = null;
+  const kind = effect.kind;
+  if (kind) graph.setVolumes(core.lastVolumes, AUTO_SOUNDS_DEFAULT);
+  else if (wasTesting) graph.setVolumes(core.lastVolumes, core.lastAutoSounds);
+  if (!kind) return;
+  const fade = 0.4;
+  let alive = true;
+  const stops: (() => void)[] = [() => (alive = false)];
+  core.soundTestStop = () => stops.forEach((stop) => stop());
+  /** `play(t)` now and every `sec` after, until stopped. */
+  const every = (sec: number, play: (t: number, k: number) => void) => {
+    const tick = (t: number, k: number) => {
+      if (!alive) return;
+      play(t, k);
+      addTask(core, t + sec - 0.2, () => tick(t + sec, k + 1));
+    };
+    tick(ctx.currentTime + 0.1, 0);
+  };
+  const snippets = (out: AudioNode, gainDb = 0, broken?: (k: number) => boolean) => {
+    void testSnippets.loadIndex();
+    every(3.5, (t, k) => {
+      const id = effect.songIds[k % Math.max(1, effect.songIds.length)];
+      if (id == null) return;
+      void testSnippets.get(id).then((buffer) => {
+        if (!buffer || !alive) return;
+        const source = ctx.createBufferSource();
+        const level = ctx.createGain();
+        level.gain.value = 10 ** (((testSnippets.gains.get(id) ?? 0) + gainDb) / 20);
+        source.buffer = buffer;
+        const start = Math.max(t, ctx.currentTime + 0.02);
+        const tape = broken?.(k) ? brokenTape(ctx, out, { ...FLOW.check.brokenTape, breakAt: -Infinity }) : null;
+        source.connect(level).connect(tape?.input ?? out);
+        source.start(start);
+        tape?.stop(start + buffer.duration + 0.1);
+      });
+    });
+  };
+  switch (kind) {
+    case 'songs':
+      return snippets(graph.musicBus);
+    case 'songsParlem':
+      return snippets(graph.musicBus, effect.parlemDb);
+    case 'check':
+      return snippets(graph.vol.check, 0, (k) => k % 2 === 1);
+    case 'djFx':
+      return every(4, (t) => {
+        SYNTHS.riser(ctx, graph.synthBus, { t0: t, t1: t + 2, fromHz: 700, toHz: 9500, fromDb: -36, toDb: -12 });
+        SYNTHS.impact(ctx, graph.synthBus, { at: t + 2, level: 1 });
+      });
+    case 'padFx':
+      return every(3, (t, k) => void playSfx(core, SFX_NAMES[k % SFX_NAMES.length], t, graph.vol.padFx));
+    case 'finalLap':
+      return every(6, (t) => void playSfx(core, 'mkwii-final-lap', t, graph.vol.finalLap));
+    case 'ticks':
+      return every(2, (t) => {
+        for (let i = 0; i < 12; i++) drumTick(ctx, graph.drumBus, t + i * 0.09, 11);
+      });
+    case 'win':
+    case 'fail':
+    case 'intros': {
+      const mood = kind === 'win' ? 'celebration' : kind === 'fail' ? 'error' : 'intro';
+      void holdMusic.switchTo({ at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood });
+      stops.push(() => holdMusic.stop({ fadeSec: fade }));
+      // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare and impact, a failed Check's.
+      if (kind === 'win')
+        every(12, (t) => {
+          void playSfx(core, FLOW.celebration.fanfare, t, graph.vol.winFx);
+          void playSfx(core, FLOW.celebration.impact, t, graph.vol.winFx);
+        });
+      else if (kind === 'fail') every(12, (t) => void playSfx(core, FLOW.failureFanfare, t, graph.vol.failFx));
+      return;
+    }
+    case 'breaks':
+    case 'pausa':
+    case 'end':
+      sets[kind].start({ levelDb: INTERVAL.volumeDb, gameId: machine(core).gameId });
+      stops.push(() => sets[kind].stop({ fadeSec: fade }));
+      return;
+    case 'throws': {
+      const { name, trimDb, hookSec } = THROW.songs.throw;
+      throwPlayer.play(ctx.currentTime + 0.1, hookSec, { name, trimDb });
+      stops.push(() => throwPlayer.stop(ctx.currentTime, fade));
+      return;
+    }
+    case 'voices':
+      every(8, (t) => void voicePlayer.play('doors-15', 'chime', t));
+      stops.push(() => voicePlayer.stop());
+      return;
+  }
+}

@@ -31,7 +31,7 @@ function fakeRenderer(rendered: Partial<BlendRendered>): BlendRenderer & { reque
 const request = { aSongId: 12, aBpm: 122.17, aHookId: '12-best-0', bSongId: 11, hookId: '11-best-0', beatsPerBar: 4, tight: false };
 
 function store(renderer: BlendRenderer): BlendStore {
-  const blends = new BlendStore(fakeDecodingContext as unknown as BaseAudioContext, renderer);
+  const blends = new BlendStore(renderer);
   blends.keys = new Map(); // no data/keys: no bass or voice over A
   return blends;
 }

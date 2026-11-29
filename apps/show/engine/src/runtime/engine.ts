@@ -1,0 +1,270 @@
+// The show engine's core: wires the pure show state machine (show/show.ts) to Web Audio, the drum's motion and the
+// relay. The machine decides; this carries out its effects. Commands from the relay and from the host (a page's keys
+// and buttons) all go through the same protocol (@quina/protocol). It touches no browser global: the host gives it
+// the audio context, its clock, storage, the relay's transport, the Blend's renderer and a log (runtime/host.ts), so
+// the same core runs on the Chrome show page (hosts/browser.ts) and in the show process in Node (D348).
+import { fetchJson, isRecord } from '../audio/loader.ts';
+import { plannerWithInputs } from '../audio/plan-inputs.ts';
+import { drumTick } from '../audio/synth/clicks.ts';
+import { indexPools, playableSongs } from '../analysis.ts';
+import { LocalJournal, chooseResume, parseJournalLines, type CloudCopy } from '../journal-store.ts';
+import { Show, type Effect, type ShowOptions } from '../show/show.ts';
+import type { PrintedCard } from '../game/cards.ts';
+import { secureRandom } from '../rng.ts';
+import { AUDIO_WATCHDOG, ENGINE, THROW } from '../config.ts';
+import {
+  checkGamePlan,
+  isPoolId,
+  isRelayMode,
+  isSide,
+  isTestCommand,
+  makeCommand,
+  makeEvent,
+  type CardTypeSides,
+  type CommandArgs,
+  type CommandName,
+  type GameRecord,
+} from '@quina/protocol';
+import { apply } from './effects.ts';
+import { songAudibleEnd } from './music.ts';
+import { audioWatchdog, silenceWatchdog } from './watchdogs.ts';
+import { allSets, createCore, type EngineCore } from './core.ts';
+import type { EngineHost, EngineOptions } from './host.ts';
+
+/** How a boot resumed a Game: from the laptop's own journal or the cloud's copy, and where in it. */
+export interface Resumed {
+  from: 'cloud' | 'local';
+  round: NonNullable<GameRecord['round']>;
+}
+
+export interface Engine {
+  /** The audio objects and the state the effects share (tests, the page's HUD and debugging). */
+  readonly core: EngineCore;
+  /** Load the repertoire, resume or start the Game, connect to the relay and start the loops. */
+  start(): Promise<{ resumed: Resumed | null }>;
+  /** A command from the host itself (a page's keys and buttons); a test tool only while the relay is in test mode. */
+  send<C extends CommandName>(cmd: C, ...fields: CommandArgs<C>): void;
+  /** Hear every effect once it has been carried out (what only a page shows is the host's: a flash, the status line). */
+  onEffect(listener: (effect: Effect) => void): void;
+  /** Hear every drum change (its cards, motion or selection). */
+  onDrum(listener: () => void): void;
+}
+
+const isArray = (x: unknown): x is readonly unknown[] => Array.isArray(x);
+const isCardSongRef = (x: unknown) => Number.isInteger(x) || (isRecord(x) && Number.isInteger(x.id));
+const isLines = (x: unknown) => isArray(x) && x.every((line) => isArray(line) && line.every(isCardSongRef));
+const isCard = (x: unknown): x is PrintedCard =>
+  isRecord(x) && Number.isInteger(x.id) && typeof x.type === 'string' &&
+  (isLines(x.lines) || (isArray(x.sides) && x.sides.length > 0 && x.sides.every((s) => isRecord(s) && isSide(s.side) && isLines(s.lines))));
+
+/** apps/cards' cards.json, checked: card ids, types, sides and song ids (titles are trusted). */
+function checkCards(json: unknown): readonly PrintedCard[] {
+  if (!isArray(json) || !json.every(isCard)) throw new Error('cards.json: not a list of cards');
+  return json;
+}
+
+/** apps/cards' card-types.json, as far as sides go (D178): a type without sides has one, side 1 on pool 1. */
+function checkCardTypes(json: unknown): CardTypeSides[] {
+  if (!isArray(json)) throw new Error('card-types.json: not a list');
+  return json.flatMap((t): CardTypeSides[] => {
+    if (!isRecord(t) || typeof t.type !== 'string') return [];
+    const sides = isArray(t.sides) ? t.sides.flatMap((s) => (isRecord(s) && isSide(s.side) && isPoolId(s.pool) ? [{ side: s.side, pool: s.pool, ...(typeof s.label === 'string' ? { label: s.label } : {}) }] : [])) : undefined;
+    return [{ type: t.type, ...(typeof t.name === 'string' ? { name: t.name } : {}), ...(sides?.length ? { sides } : {}) }];
+  });
+}
+
+// What the laptop's cloud link left for the show (relay /cloud/, read-only); anything missing reads as null.
+const cloudCopy: CloudCopy = {
+  resume: async () => {
+    const r = await fetchJson('/cloud/resume.json').catch(() => null);
+    return isRecord(r) && typeof r.gameId === 'string' && Number.isInteger(r.seq) && typeof r.atMs === 'number' ? { gameId: r.gameId, seq: Number(r.seq), atMs: r.atMs } : null;
+  },
+  current: async () => {
+    const response = await fetch('/cloud/current', { cache: 'no-store' }).catch(() => null);
+    const text = response?.ok ? (await response.text()).trim() : '';
+    return text || null;
+  },
+  journal: async (gameId) => {
+    const response = await fetch(`/cloud/journal/${encodeURIComponent(gameId)}.jsonl`, { cache: 'no-store' }).catch(() => null);
+    return response?.ok ? parseJournalLines(await response.text()) : null;
+  },
+};
+
+export function createEngine(host: EngineHost, options: EngineOptions): Engine {
+  const effectListeners = new Set<(effect: Effect) => void>();
+  const drumListeners = new Set<() => void>();
+  const core = createCore(
+    host,
+    options,
+    (core, effects) => {
+      for (const effect of effects) {
+        try {
+          apply(core, effect);
+        } catch (error) {
+          host.log.error('effect failed', effect.type, error); // the watchdog hears a silence it causes (silenceHeard)
+          continue;
+        }
+        for (const listener of effectListeners) listener(effect);
+      }
+    },
+    () => {
+      for (const listener of drumListeners) listener();
+    },
+  );
+  const { ctx, bus } = core;
+
+  /** Whether a command may reach the machine: any but a test tool, which needs the relay in test mode. */
+  const testToolAllowed = (cmd: unknown): boolean => {
+    if (!isTestCommand(cmd) || core.relayTestMode) return true;
+    host.log.warn(`${cmd}: ignored, the relay is not in test mode (start it with --test, for test runs only)`);
+    return false;
+  };
+
+  const send = <C extends CommandName>(cmd: C, ...fields: CommandArgs<C>): void => {
+    if (!core.show || !testToolAllowed(cmd)) return;
+    // Commands from the host carry a `local-` reqId instead of the one makeCommand draws.
+    core.run(core.show.command({ ...makeCommand(cmd, ...fields), reqId: `local-${Date.now().toString(36)}` }));
+  };
+
+  // The 25 ms loop: the drum's ticks, the pad's roll, the sets' and the Check's own timing, the tasks due, the machine.
+  const tick = (): void => {
+    const { show, rt } = core;
+    if (ctx.state !== 'running' || !show) return;
+    const now = ctx.currentTime;
+    for (const t of core.drum.ticksDue(now)) drumTick(ctx, core.graph.drumBus, t.when, t.speed);
+    core.drumRoll.tick(now);
+    for (const player of allSets(core)) player.tick();
+    core.checkPlayer.tick();
+    const due = rt.tasks.filter((task) => task.at <= now);
+    if (due.length) {
+      rt.tasks = rt.tasks.filter((task) => task.at > now);
+      for (const task of due) task.fn();
+    }
+    core.run(show.tick());
+  };
+
+  const emitHealth = (): void => {
+    const vitals = host.vitals?.() ?? { jsHeapMB: null, longTasks: 0 };
+    bus.emit(makeEvent({
+      type: 'engine.health',
+      atMs: host.nowMs(),
+      ...host.clock.latencyMs(),
+      contextState: ctx.state,
+      decodedMB: core.loader.decodedMB() + core.checkSongs.decodedMB(),
+      jsHeapMB: vitals.jsHeapMB,
+      longTasks: vitals.longTasks,
+      holdMusic: core.holdMusic.title,
+    }));
+  };
+
+  async function start(): Promise<{ resumed: Resumed | null }> {
+    const { rt, loader, stems, signatures, blends, preverbs } = core;
+    const repertoire = await fetchJson('/api/repertoire').catch(() => null);
+    const repertoireName = isRecord(repertoire) && typeof repertoire.name === 'string' && /^[a-z0-9-]+$/.test(repertoire.name) ? repertoire.name : 'default';
+    // Storage is per repertoire (the relay's --repertoire): ids restart at 1 in every repertoire. The default repertoire
+    // keeps the original key names, so what is already stored stays.
+    if (repertoireName !== 'default') core.storagePrefix = `mixer.${repertoireName}`;
+    // The Game journal: kept in the host's storage so a restart resumes the Game. A test show with a fixed Queue or
+    // without a journal keeps it in memory only; `fresh` starts a new Game (the old journal stays).
+    core.journal = new LocalJournal(options.journal ? host.storage : null, `${core.storagePrefix}.journal`);
+    const songs = playableSongs(await fetchJson('/analysis/index.json'));
+    let cards: readonly PrintedCard[] = [];
+    try {
+      cards = checkCards(await fetchJson('/cards/cards.json'));
+    } catch (error) {
+      host.log.warn('cards.json not available; the Phase falls back to the placeholder', error);
+    }
+    let cardTypes: CardTypeSides[] = [];
+    try {
+      cardTypes = checkCardTypes(await fetchJson('/cards/card-types.json'));
+    } catch (error) {
+      host.log.warn('card-types.json not available; every card type plays one side, on pool 1', error);
+    }
+    for (const s of songs) rt.catalog.set(s.id, { id: s.id, title: s.title, artist: s.artist, cover: `/covers/${s.id}.jpg` });
+    const settings: NonNullable<ShowOptions['settings']> = {};
+    if (options.phase) settings.phaseOverride = options.phase;
+    if (!options.auto) settings.autoAdvance = false;
+    if (options.pace != null) settings.pace = options.pace;
+    // Resume: Admin's manual resume from the cloud, else this laptop's own journal, else the cloud copy's current
+    // Game (a new laptop). `fresh` starts a new Game; old journals are never deleted.
+    let restore: ShowOptions['restore'] = null;
+    let resumedFrom: Resumed['from'] | null = null;
+    if (options.journal && !options.fresh) {
+      const choice = await chooseResume({ local: core.journal, cloud: cloudCopy, nowMs: host.nowMs(), maxAgeMs: ENGINE.resumeWithinMs });
+      for (const warning of choice.warnings) host.log.warn(warning);
+      if (choice.source !== 'none') {
+        restore = choice.record;
+        resumedFrom = choice.source;
+      }
+    }
+    const created = new Show({
+      env: {
+        now: () => ctx.currentTime,
+        nowMs: host.nowMs,
+        toEpochMs: (t) => host.clock.ctxToEpochMs(t),
+        analysis: (id) => loader.get(id)?.analysis ?? null,
+        isDecoded: (id) => loader.isReady(id),
+        stems: (id) => stems.summary(id),
+        signatures: (id) => signatures.summary(id),
+        blend: (aSongId, hookId) => blends.summary(aSongId, hookId),
+        audibleEndSec: (id) => songAudibleEnd(core, id),
+        // The planner plus what the audio stores have for the two songs (A's stem lanes, B's pre-verbs, keys).
+        plan: plannerWithInputs({ stems, preverbs, blends }),
+        random: secureRandom,
+      },
+      // Each song with its pools (D178, D268): a round's Queue is a Shuffle of its side's pool's members.
+      songs: songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s) })),
+      cards,
+      cardTypes,
+      // The cards in play are the Game's (D341): a resumed Game's come from its journal; a new Game starts with none,
+      // until «Cartrons venuts» (or a test show's `cards`).
+      cardsInPlay: options.cards,
+      fixedQueue: options.queue,
+      settings,
+      restore,
+    });
+    core.show = created;
+    core.run(created.flush());
+    const round = restore?.round;
+    if (round) host.log.info(`resumed game ${created.gameId} (${resumedFrom}): round ${round.number}, song ${round.position + 1} of ${round.queue.length}`);
+    bus.on((message, { local }) => {
+      if (!local && isRelayMode(message)) core.relayTestMode = message.test;
+      if (!local && isRecord(message) && message.type === 'cmd' && testToolAllowed(message.cmd)) core.run(created.command(message));
+      // Who is connected: a two-level button held on a console that left is let go (D234).
+      if (!local && isRecord(message) && message.type === 'relay.clients' && Array.isArray(message.clients)) {
+        core.run(created.clientsChanged(message.clients.flatMap((c: unknown) => (isRecord(c) && typeof c.clientId === 'string' ? [c.clientId] : []))));
+      }
+      // The edition's plan, pushed by the relay: the Schedule and the Interval's countdown follow it.
+      if (!local && isRecord(message) && message.type === 'relay.plan') {
+        const check = message.plan == null ? null : checkGamePlan(message.plan);
+        core.run(created.setPlan(check?.ok ? check.plan : null));
+      }
+    });
+    bus.onOpen = () => {
+      core.relayTestMode = false; // until this connection's relay says otherwise (relay.mode comes right after the hello)
+      core.run(created.command(makeCommand('getState')));
+    };
+    bus.connect(host.transport);
+    core.graph.loadSamples(ENGINE.fxSamples);
+    blends.loadKeys();
+    core.graph.loadSamples(ENGINE.stingers, '/stingers/');
+    core.holdMusic.prepare().catch((error) => host.log.warn('hold music', error));
+    for (const player of allSets(core)) void player.prepare();
+    for (const song of Object.values(THROW.songs)) void core.throwPlayer.load(song.name);
+    void core.voicePlayer.load();
+    void core.snippets.loadIndex();
+    setInterval(tick, ENGINE.taskIntervalMs);
+    setInterval(emitHealth, ENGINE.healthIntervalMs);
+    setInterval(silenceWatchdog(core), 1000);
+    setInterval(audioWatchdog(core), AUDIO_WATCHDOG.sampleMs);
+    return { resumed: round && resumedFrom ? { from: resumedFrom, round } : null };
+  }
+
+  return {
+    core,
+    start,
+    send,
+    onEffect: (listener) => void effectListeners.add(listener),
+    onDrum: (listener) => void drumListeners.add(listener),
+  };
+}

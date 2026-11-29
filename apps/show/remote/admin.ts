@@ -2,6 +2,7 @@
 // through the relay and renders the engine's events. It holds no game logic: everything it shows comes
 // from the engine's `state` snapshots; countdowns are computed locally from their epoch-ms times.
 import { Bus } from '../engine/src/net/bus.ts';
+import { WebSocketTransport } from '../engine/src/net/websocket.ts';
 import { el as $, targetOf } from '../engine/src/dom.ts';
 import {
   makeCommand,
@@ -54,7 +55,7 @@ bus.on((message, { local }) => {
   }
 });
 bus.onOpen = () => send('getState');
-bus.connect();
+bus.connect(new WebSocketTransport());
 
 let messageTimer: ReturnType<typeof setTimeout> | undefined;
 function say(text: string) {

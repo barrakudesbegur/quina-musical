@@ -7,7 +7,6 @@ import { LAYERING } from '../config.ts';
 import { compatible } from '../plan/keys.ts';
 import type { KeyInfo, Mode } from '../plan/keys.ts';
 import type { BlendSource } from '../plan/planner.ts';
-import { RelayBlendRenderer } from './blend-relay.ts';
 import { isRecord } from './loader.ts';
 import type { StemBuffers } from './stems.ts';
 import type { TempoMode } from './stretch/blend-plan.ts';
@@ -108,8 +107,8 @@ export class BlendStore {
   renders: Map<string, BlendRender>;
   keys: Map<number, KeysIndexSong> | null;
 
-  /** The renderer is the host's; the Chrome page's is the relay's until it passes its own (M4a). */
-  constructor(ctx: BaseAudioContext, renderer: BlendRenderer = new RelayBlendRenderer(ctx)) {
+  /** The renderer is the host's (EngineHost.blendRenderer): the Chrome page's is the relay's (blend-relay.ts). */
+  constructor(renderer: BlendRenderer) {
     this.renderer = renderer;
     this.renders = new Map(); // `${aSongId}:${hookId}` → { ready, summary, buffers, scale, error }
     this.keys = null; // songId → data/keys entry

@@ -1,5 +1,5 @@
 // Message bus for @quina/protocol messages. In-page listeners and, when connected, a Transport (the
-// relay's WebSocket today; a cloud socket or a direct device link later) see the same messages, so the
+// relay's WebSocket on a page, net/websocket.ts; the show process's own link to its relay) see the same messages, so the
 // remotes and the on-page controls are interchangeable and the protocol does not care how it travels.
 // What arrives through a transport is untrusted JSON: listeners get `unknown` and check it with the
 // protocol (the show engine with `checkCommand`, a remote with `isEvent`).
@@ -25,51 +25,6 @@ export interface Transport {
   connect(handlers: TransportHandlers): void;
   /** Send one frame; false when not connected (the message is dropped, never queued). */
   send(text: string): boolean;
-}
-
-/** The relay's WebSocket on this page's host (`/ws`). */
-export function relayUrl(): string {
-  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-}
-
-/** A WebSocket that reconnects with backoff (0.5 s doubling to 5 s). */
-export class WebSocketTransport implements Transport {
-  readonly url: string;
-  socket: WebSocket | null = null;
-
-  constructor(url = relayUrl()) {
-    this.url = url;
-  }
-
-  get connected(): boolean {
-    return this.socket?.readyState === WebSocket.OPEN;
-  }
-
-  connect(handlers: TransportHandlers): void {
-    let retry = 500;
-    const open = () => {
-      const socket = new WebSocket(this.url);
-      this.socket = socket;
-      socket.addEventListener('open', () => {
-        retry = 500;
-        handlers.open();
-      });
-      socket.addEventListener('message', (event: MessageEvent<unknown>) => handlers.message(String(event.data)));
-      socket.addEventListener('close', () => {
-        handlers.close();
-        setTimeout(open, retry);
-        retry = Math.min(retry * 2, 5000);
-      });
-      socket.addEventListener('error', () => socket.close());
-    };
-    open();
-  }
-
-  send(text: string): boolean {
-    if (!this.connected || !this.socket) return false;
-    this.socket.send(text);
-    return true;
-  }
 }
 
 export interface BusOptions {
@@ -135,8 +90,8 @@ export class Bus<Out> {
     return this.transport?.send(JSON.stringify(message)) ?? false;
   }
 
-  /** Connect through `transport` (the relay's WebSocket by default) and say hello on every connection. */
-  connect(transport: Transport = new WebSocketTransport()): void {
+  /** Connect through `transport` (a page's is net/websocket.ts's WebSocketTransport) and say hello on every connection. */
+  connect(transport: Transport): void {
     this.transport = transport;
     transport.connect({
       open: () => {

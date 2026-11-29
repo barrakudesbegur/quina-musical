@@ -6,7 +6,7 @@ Owned by the UI/UX session. The apps that use it:
 - `apps/player/`: the player app, Svelte 5;
 - `apps/admin/`: Admin, Svelte 5.
 
-Each app imports only from `packages/ui/`, `packages/rules/`, `@quina/protocol` and `apps/show/engine/src/net/bus.ts`, never from engine internals.
+Each app imports only from `packages/ui/`, `packages/rules/`, `@quina/protocol` and `apps/show/engine/src/net/` (bus.ts, and websocket.ts for the relay's socket), never from engine internals.
 
 ## Layers
 
