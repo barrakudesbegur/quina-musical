@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, isVoiceCue, autoSoundsOf, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, isVoiceCue, autoSoundsOf, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   AutoSounds,
@@ -944,6 +944,9 @@ export class Show {
   interval: IntervalInfo | null = null;
   /** Parlem is on in the Break (F32); each Break starts without it. */
   breakTalk = false;
+  /** When this Break ends, as the presenters set it (F31, `intervalEnd`); null: the plan's guide. Each Break starts
+   * without it. */
+  breakEndMs: number | null = null;
   /** The Interval playlist's track playing (the runtime reports it on each handover), while its music plays. */
   intervalNow: IntervalTrackInfo | null = null;
   winners: WinnerInfo[] = [];
@@ -1227,6 +1230,9 @@ export class Show {
       case 'intervalSet':
         // D228: the break's set, picked by the presenters; the scene rules keep it to a break.
         this.playIntervalMusic(c.set);
+        break;
+      case 'intervalEnd':
+        this.setBreakEnd(reqId, c.endMs);
         break;
       case 'intervalSkip':
         // The scene rules let it through only while a set plays; the runtime picks the downbeat.
@@ -1752,7 +1758,10 @@ export class Show {
       const kind = roundWin(this.claims.filter((c) => c.status === 'valid').map((c) => c.kind));
       this.celebration = this.celebrationOf(kind, this.sceneSinceMs, kind === 'line' ? 'winningSong' : 'victory');
     }
-    if (this.scene === 'interval') this.interval = this.intervalFrom(this.sceneSinceMs);
+    if (this.scene === 'interval') {
+      this.breakEndMs = record.intervalEndMs ?? null;
+      this.interval = this.intervalFrom(this.sceneSinceMs);
+    }
     // A finale already celebrated (or past it) had its cue.
     this.finaleCued = this.finale != null && (this.scene === 'celebration' || this.scene === 'interval' || this.scene === 'after');
   }
@@ -3789,14 +3798,34 @@ export class Show {
   startInterval() {
     this.celebration = null;
     this.breakTalk = false;
+    this.breakEndMs = null;
     this.interval = this.intervalFrom(this.env.nowMs());
     this.setScene('interval');
     this.playIntervalMusic('breaks');
   }
 
-  /** The Interval after this round: its countdown guide is the plan's Interval plus any Throw planned after it. */
+  /** The Interval after this round: its countdown guide is the plan's Interval plus any Throw planned after it, unless the
+   * presenters set when it ends (F31). */
   intervalFrom(sinceMs: number): IntervalInfo {
-    return { sinceMs, nextRound: this.round.number + 1, guideEndMs: sinceMs + 1000 * this.breakSecAfter(this.round.number) };
+    return { sinceMs, nextRound: this.round.number + 1, guideEndMs: this.breakEndMs ?? sinceMs + 1000 * this.breakSecAfter(this.round.number) };
+  }
+
+  /**
+   * When this Break ends (F31: the consoles move it by minutes or set a clock time): its guide's end, so the projector's
+   * and the phones' countdown, the consoles' and the «2 minutes» voice cue follow it at once. Journaled, as the Break's
+   * start is (its `scene.changed`); a Plan pushed later keeps it. Rounds still start by hand.
+   */
+  setBreakEnd(reqId: string | null, endMs: number) {
+    const i = this.interval;
+    if (!i) return;
+    const end = Math.round(endMs);
+    if (end < i.sinceMs || end > i.sinceMs + INTERVAL_END_MAX_SEC * 1000) {
+      return this.reject(reqId, 'intervalEnd', 'invalid', `the Break ends after it started, within ${INTERVAL_END_MAX_SEC / 3600} h`);
+    }
+    if (end === i.guideEndMs) return;
+    this.breakEndMs = end;
+    this.interval = this.intervalFrom(i.sinceMs);
+    this.journal({ kind: 'interval.end', round: this.round.number, endMs: end });
   }
 
   /** The planned Interval (the plan's intervalMinutes), else the default guide. */

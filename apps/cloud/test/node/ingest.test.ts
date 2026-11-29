@@ -146,6 +146,10 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   assert.ok(checkJournalEntry({ ...noted, slip: '17' }).ok, "an older journal's slip");
   assert.ok(checkJournalEntry({ ...noted, slip: null }).ok, "an older journal's slip cleared");
   // The presenter-paced Check's Review (D118–D121): under review, continued, discarded, or decided by hand.
+  // F31: a break's end as the presenters set it.
+  const end = { gameId: decided.gameId, seq: 99, atMs: 1, kind: 'interval.end', round: 1, endMs: 1_800_000_000_000 };
+  assert.ok(checkJournalEntry(end).ok, "a break's end");
+  assert.equal(checkJournalEntry({ ...end, endMs: 'soon' }).ok, false, "a break's end must be a time");
   const base = { gameId: decided.gameId, seq: 99, atMs: 1, round: 1, claimId: 'c1' };
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.reviewing' }).ok, 'a Check put under review');
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.continued' }).ok, 'a Review that goes on with the Check');

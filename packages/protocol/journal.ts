@@ -230,6 +230,15 @@ export interface FinaleSetEntry extends EntryBase {
   byHand?: true;
 }
 
+/** When the break ends, as the presenters set it (`intervalEnd`, the user's F31): its guide's end, epoch ms. Only in a
+ * break, and only that break's: the next scene forgets it. */
+export interface IntervalEndEntry extends EntryBase {
+  kind: 'interval.end';
+  /** The round the break follows. */
+  round: number;
+  endMs: number;
+}
+
 export type JournalEntry =
   | RoundStartedEntry
   | RoundResumedEntry
@@ -247,7 +256,8 @@ export type JournalEntry =
   | ClaimDiscardedEntry
   | WinnerNotedEntry
   | PrizesRevealedEntry
-  | FinaleSetEntry;
+  | FinaleSetEntry
+  | IntervalEndEntry;
 export type JournalEntryKind = JournalEntry['kind'];
 type WithoutBase<E> = E extends unknown ? Omit<E, keyof EntryBase> : never;
 /** An entry as the engine builds it, before the journal stamps `gameId`, `seq` and `atMs`. */
@@ -316,6 +326,8 @@ export interface GameRecord {
   sceneSinceMs: number;
   /** In `roundStart` before its Shuffle, the round being introduced (`cardType` as for RecordedRound). */
   intro: { round: number; kind: RoundKind; cardType?: string; side?: number } | null;
+  /** In `interval`, the break's end as the presenters set it (`interval.end`); absent otherwise (the plan's guide). */
+  intervalEndMs?: number;
   /** The round in progress's Claims, oldest first. */
   claims: RecordedClaim[];
   /**
@@ -485,6 +497,10 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     case 'prizes.revealed':
       if (!record.prizesRevealed.some((r) => r.round === entry.round && r.by === entry.by)) record.prizesRevealed.push({ round: entry.round, by: entry.by });
       return;
+    case 'interval.end':
+      if (record.scene !== 'interval') throw new JournalError(`entry ${entry.seq}: a break's end outside a break`);
+      record.intervalEndMs = entry.endMs;
+      return;
     case 'finale.set': {
       const round = currentRound(record, entry);
       if (round.kind !== 'desgraciat') throw new JournalError(`entry ${entry.seq}: a finale in a ${round.kind} round`);
@@ -498,6 +514,8 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     case 'scene.changed':
       record.scene = entry.scene;
       record.sceneSinceMs = entry.atMs;
+      // A break's end set by the presenters is that break's only.
+      delete record.intervalEndMs;
       // Leaving the Check ends its batch; entering it keeps the Claim journaled just before, which began it.
       if (entry.scene !== 'check') {
         record.checkClaimIds = [];

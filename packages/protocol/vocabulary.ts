@@ -169,6 +169,9 @@ export const PACE_DEFAULT_SEC = Object.freeze({ firstPlay: 22, repeat: 14 });
 /** A first play's slot from the Pace: the Pace × 22/14, so changing or locking the Pace scales both. */
 export const firstPlaySec = (pace: number): number => (pace * PACE_DEFAULT_SEC.firstPlay) / PACE_DEFAULT_SEC.repeat;
 
+/** How late a break's end can be set (`intervalEnd`, F31): at most this long after the break started. */
+export const INTERVAL_END_MAX_SEC = 3 * 3600;
+
 /** Per Phase, the [low, high] range of the Heat (0..1) the engine draws for it: a Phase starts where its band does. */
 export const HEAT_BANDS: Readonly<Record<PhaseName, readonly [number, number]>> = Object.freeze({
   early: Object.freeze([0.05, 0.3] as const),

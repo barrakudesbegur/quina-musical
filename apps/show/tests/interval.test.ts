@@ -5,7 +5,7 @@ import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
+import { AUTO_SOUNDS_DEFAULT, INTERVAL_END_MAX_SEC, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
 import { FLOW, INTERVAL, INTRO } from '../engine/src/config.ts';
 import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, intervalTrackProblems, type IntervalTrack } from '../engine/src/interval/tracks.ts';
 import {
@@ -560,4 +560,39 @@ test("F32: Parlem in the Break ducks its music on Parlem's slider and brings it 
   h.show.startInterval();
   assert.equal(h.show.snapshot().interval?.parlem, false);
   assert.equal(h.show.setLevelDb(), INTERVAL.volumeDb);
+});
+
+test("F31: the presenters set when the Break ends: its guide's end moves at once, journaled, kept by a Plan pushed later and by a restart; the next Break starts on the plan's", () => {
+  const h = setup({ seed: 4, settings: { autoAdvance: false } });
+  h.send('unlock');
+  assert.deepEqual(rejected(h.send('intervalEnd', { endMs: h.env.nowMs() + 60_000 })), ['wrongScene'], 'only in a break');
+  h.show.startInterval();
+  h.advance(0.05);
+  const before = h.show.snapshot().interval;
+  assert.ok(before);
+  const later = before.guideEndMs + 5 * 60_000;
+  assert.deepEqual(rejected(h.send('intervalEnd', { endMs: later })), []);
+  assert.equal(h.show.snapshot().interval?.guideEndMs, later, 'the countdown follows at once');
+  const entry = journalOf(h.log).at(-1);
+  assert.deepEqual(entry?.kind === 'interval.end' && [entry.round, entry.endMs], [h.show.round.number, later]);
+  // Not before the Break started, nor more than INTERVAL_END_MAX_SEC after it.
+  assert.deepEqual(rejected(h.send('intervalEnd', { endMs: before.sinceMs - 1 })), ['invalid']);
+  assert.deepEqual(rejected(h.send('intervalEnd', { endMs: before.sinceMs + INTERVAL_END_MAX_SEC * 1000 + 1 })), ['invalid']);
+  assert.equal(h.show.snapshot().interval?.guideEndMs, later, 'a refused one changes nothing');
+  // A Plan pushed now keeps it (the guide is the presenters' now).
+  const plan = checkGamePlan({ v: 3, edition: '26', title: 'Q', prizeReveal: 'perRound', sponsors: [], rounds: [{ number: 1, kind: 'normal', line: [], bingo: [] }, { number: 2, kind: 'normal', line: [], bingo: [] }], schedule: { startAtMs: null, roundMinutes: 25, intervalMinutes: 9 }, cheatSheet: { claimRules: [], specialRoundRules: [] } });
+  assert.ok(plan.ok);
+  h.show.setPlan(plan.plan);
+  assert.equal(h.show.snapshot().interval?.guideEndMs, later);
+  // The journal brings it back after a restart, and the record agrees with the engine's.
+  const entries = journalOf(h.log);
+  const record = replayJournal(entries);
+  assert.equal(record.intervalEndMs, later);
+  const r = setup({ seed: 4, restore: record, startSec: 0.5 });
+  assert.equal(r.show.snapshot().interval?.guideEndMs, later);
+  // The record forgets it once the scene changes, and the next Break is the plan's again.
+  assert.deepEqual(rejected(h.send('roundIntro', { number: 2 })), []);
+  assert.equal(replayJournal(journalOf(h.log)).intervalEndMs, undefined);
+  h.show.startInterval();
+  assert.equal(h.show.snapshot().interval?.guideEndMs, h.show.interval!.sinceMs + 9 * 60_000);
 });

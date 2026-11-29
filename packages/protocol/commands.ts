@@ -259,6 +259,10 @@ export const COMMANDS = Object.freeze({
   /** In a break (the Interval scene), which set plays (D228): the breaks' pop or Pausa's lofi; the music cross-fades
    * to it. Each break starts on `breaks` again. Not journaled. */
   intervalSet: { set: { type: 'string', oneOf: BREAK_SETS } },
+  /** In a break, when it ends (the user's F31): its guide countdown's end (`interval.guideEndMs`), epoch ms, which the
+   * consoles move by minutes or set to a clock time. After the break's start and within INTERVAL_END_MAX_SEC of it, else
+   * `invalid`. Journaled (`interval.end`); a later Plan change keeps it. Rounds still start by hand. */
+  intervalEnd: { endMs: { type: 'number', min: 0 } },
   /**
    * "Llançament", the throw song (D138), at full volume while the break music fades out. A tap (no `restart`)
    * starts it from its throw hook, stops it while it plays, and resumes it where it stopped; `restart: true` (a long

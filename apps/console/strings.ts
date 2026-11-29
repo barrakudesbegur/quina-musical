@@ -585,6 +585,15 @@ export const S = {
     title: CA.scene.interval,
     guide: 'Compte enrere orientatiu',
     over: (clock: string) => `+${clock}`,
+    /** When the Break ends (F31): the end, the ± steps and the exact time's picker, each saved at once. */
+    ends: (clock: string) => `Acaba a les ${clock}`,
+    endsGroup: 'Quan acaba el descans',
+    step: (min: number) => (min > 0 ? `+${min}` : `−${Math.abs(min)}`),
+    stepLabel: (min: number) => (min > 0 ? `Allarga el descans ${min} min` : `Escurça el descans ${Math.abs(min)} min`),
+    exact: 'Hora exacta',
+    hour: 'Hora',
+    minute: 'Minuts',
+    period: 'Abans o després de migdia',
     /** The cluster's big button in a break (D195), A's default. */
     start: 'Comença la quina',
     startNote: 'primer anuncieu els premis',
@@ -1036,6 +1045,7 @@ export const S = {
     finaleCue: 'Celebrem!',
     getUpcoming: 'Les properes cançons',
     intervalSet: 'Música del descans',
+    intervalEnd: 'Final del descans',
     setAutoSound: 'Sons automàtics',
     soundTest: 'Prova de so',
     addCardsInPlay: 'Cartrons venuts',

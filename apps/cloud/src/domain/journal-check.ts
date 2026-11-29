@@ -160,6 +160,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   // An older journal's entries may also carry `slip` (a numbered slip, removed by D388): an extra field, let through.
   'winner.noted': { claimId, name: nullable(text(80, true)), notes: nullable(text(500, true)) },
   'prizes.revealed': { round, by: oneOf('presenters', 'intro') },
+  // The break's end as the presenters set it (F31).
+  'interval.end': { round, endMs: finite },
 };
 
 const BASE: Record<string, FieldCheck> = {
