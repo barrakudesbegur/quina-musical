@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { APP_NAME, EXECUTABLE, ICON_FILE, MIN_MACOS, SPARKLE_KEY_FILE, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, readSparkleKey, xcodeOnlySwift } from './bundle.ts';
-import { NODE_ENTITLEMENTS, SPARKLE_FRAMEWORK, SPARKLE_REMOVED, entitlementsPlist, machOFiles, signSteps } from './sign.ts';
+import { APP_ENTITLEMENTS, NODE_ENTITLEMENTS, SPARKLE_FRAMEWORK, SPARKLE_REMOVED, entitlementsPlist, machOFiles, signSteps } from './sign.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 const REPO = path.resolve(MAC, '../..');
@@ -102,7 +102,9 @@ function sign(app: string, bundleId: string, identity: string): void {
   try {
     const nodeEntitlements = path.join(scratch, 'node.entitlements');
     fs.writeFileSync(nodeEntitlements, entitlementsPlist(NODE_ENTITLEMENTS));
-    for (const step of signSteps({ app, bundleId, identity, natives, nodeEntitlements })) execFileSync('codesign', step.args, { stdio: 'inherit' });
+    const appEntitlements = path.join(scratch, 'app.entitlements');
+    fs.writeFileSync(appEntitlements, entitlementsPlist(APP_ENTITLEMENTS));
+    for (const step of signSteps({ app, bundleId, identity, natives, nodeEntitlements, appEntitlements })) execFileSync('codesign', step.args, { stdio: 'inherit' });
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }

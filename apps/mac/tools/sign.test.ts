@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { NODE_ENTITLEMENTS, entitlementsPlist, isMachO, machOFiles, signSteps } from './sign.ts';
+import { APP_ENTITLEMENTS, NODE_ENTITLEMENTS, entitlementsPlist, isMachO, machOFiles, signSteps } from './sign.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 const write = (file: string, bytes: Buffer | string) => {
@@ -45,7 +45,7 @@ test('the Mach-O files in the app’s code: by their first bytes, deepest first,
 test('inside-out: each native, Sparkle’s helpers then its framework, node with its entitlements and identifier, then the app; hardened runtime and a secure timestamp', () => {
   const app = '/w/Quina Musical.app';
   const natives = [`${app}/Contents/Resources/app/node_modules/a/a.node`, `${app}/Contents/Resources/app/node_modules/b.node`];
-  const steps = signSteps({ app, bundleId: 'org.barrakudesbegur.quina-musical', identity: 'ABCDEF', natives, nodeEntitlements: '/s/node.entitlements' });
+  const steps = signSteps({ app, bundleId: 'org.barrakudesbegur.quina-musical', identity: 'ABCDEF', natives, nodeEntitlements: '/s/node.entitlements', appEntitlements: '/s/app.entitlements' });
   const fw = `${app}/Contents/Frameworks/Sparkle.framework`;
   assert.deepEqual(steps.map((s) => s.target), [...natives, `${fw}/Versions/B/Autoupdate`, `${fw}/Versions/B/Updater.app`, fw, `${app}/Contents/MacOS/node`, app]);
   const base = ['--force', '--sign', 'ABCDEF', '--options', 'runtime', '--timestamp'];
@@ -53,9 +53,10 @@ test('inside-out: each native, Sparkle’s helpers then its framework, node with
   assert.deepEqual(steps[2]?.args, [...base, `${fw}/Versions/B/Autoupdate`], 'Sparkle’s pieces keep their own identifiers');
   assert.deepEqual(steps[4]?.args, [...base, fw]);
   assert.deepEqual(steps[5]?.args, [...base, '--identifier', 'org.barrakudesbegur.quina-musical.node', '--entitlements', '/s/node.entitlements', `${app}/Contents/MacOS/node`]);
-  assert.deepEqual(steps[6]?.args, [...base, app], 'the app itself has no entitlements');
+  assert.deepEqual(steps[6]?.args, [...base, '--entitlements', '/s/app.entitlements', app], 'the app loads Sparkle.framework: library validation off');
+  assert.deepEqual(APP_ENTITLEMENTS, ['com.apple.security.cs.disable-library-validation']);
   // Ad hoc: Apple's timestamp service signs only real identities.
-  const adHoc = signSteps({ app, bundleId: 'b', identity: '-', natives: [], nodeEntitlements: '/s/e' });
+  const adHoc = signSteps({ app, bundleId: 'b', identity: '-', natives: [], nodeEntitlements: '/s/e', appEntitlements: '/s/a' });
   for (const s of adHoc) assert.deepEqual(s.args.slice(0, 6), ['--force', '--sign', '-', '--options', 'runtime', '--timestamp=none']);
 });
 
@@ -74,7 +75,7 @@ test('node’s entitlements: JIT, and loading the natives an ad hoc build signs 
 
 test('build.ts signs with sign.ts and checks the bundle', () => {
   const build = fs.readFileSync(path.join(MAC, 'tools/build.ts'), 'utf8');
-  assert.match(build, /signSteps\(\{ app, bundleId, identity, natives, nodeEntitlements \}\)/);
+  assert.match(build, /signSteps\(\{ app, bundleId, identity, natives, nodeEntitlements, appEntitlements \}\)/);
   assert.match(build, /machOFiles\(path\.join\(app, 'Contents', 'Resources', 'app'\)\)/);
   assert.match(build, /'codesign', \['--verify', '--deep', '--strict'/);
   assert.doesNotMatch(build, /'--sign', '-', '--timestamp=none', staging/, 'no more ad hoc signing of the bundle alone');

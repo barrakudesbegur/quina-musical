@@ -7,7 +7,7 @@
 //    are removed before (SPARKLE_REMOVED): the app isn't sandboxed, so Sparkle never uses them.
 // 3. Contents/MacOS/node, with NODE_ENTITLEMENTS (the official Node's own signature is replaced: the app's team signs
 //    every piece, as the notary service wants).
-// 4. The app, which signs its main executable (QuinaMusical) and seals everything above.
+// 4. The app, which signs its main executable (QuinaMusical) with APP_ENTITLEMENTS and seals everything above.
 // The identity is a Developer ID Application certificate's name or SHA-1 (the release workflow's temporary keychain),
 // or `-` for ad hoc (developers, verify runs). Apple's timestamp service signs only real identities.
 import fs from 'node:fs';
@@ -17,6 +17,11 @@ import path from 'node:path';
  * code MAP_JIT; allow-unsigned-executable-memory is not needed). disable-library-validation lets the ad hoc build load
  * its natives: an ad hoc signature has no team, and dyld refuses a library whose team differs from node's. */
 export const NODE_ENTITLEMENTS = ['com.apple.security.cs.allow-jit', 'com.apple.security.cs.disable-library-validation'];
+/** The app's executable links Sparkle.framework (D379). Measured 29 Nov 2026 on a verify build: signed ad hoc with the
+ * hardened runtime, dyld refuses to load the ad hoc framework at launch («Library not loaded … code signature … not
+ * valid for use in process»: an ad hoc signature has no team), so the app exits before main. Every identity signs the
+ * same way, so the Developer ID build carries it too (the notary service accepts it; the app isn't sandboxed). */
+export const APP_ENTITLEMENTS = ['com.apple.security.cs.disable-library-validation'];
 
 /** Where build.ts puts Sparkle (D379); the executable finds it by its rpath, @executable_path/../Frameworks. */
 export const SPARKLE_FRAMEWORK = 'Contents/Frameworks/Sparkle.framework';
@@ -67,18 +72,18 @@ export interface SignStep {
 /** codesign's arguments for each step, in order; `natives` from machOFiles(Contents/Resources/app). Sparkle's parts keep
  * their own identifiers. Node gets the app's bundle id with `.node` as its identifier, the same with every identity (ad
  * hoc would make up `node-<hash>`). Every identity signs the same pieces the same way. */
-export function signSteps(o: { app: string; bundleId: string; identity: string; natives: string[]; nodeEntitlements: string }): SignStep[] {
+export function signSteps(o: { app: string; bundleId: string; identity: string; natives: string[]; nodeEntitlements: string; appEntitlements: string }): SignStep[] {
   const base = ['--force', '--sign', o.identity, '--options', 'runtime', o.identity === '-' ? '--timestamp=none' : '--timestamp'];
   const node = path.join(o.app, 'Contents', 'MacOS', 'node');
   return [
     ...o.natives.map((target) => ({ target, args: [...base, target] })),
     ...sparkleTargets(o.app).map((target) => ({ target, args: [...base, target] })),
     { target: node, args: [...base, '--identifier', `${o.bundleId}.node`, '--entitlements', o.nodeEntitlements, node] },
-    { target: o.app, args: [...base, o.app] },
+    { target: o.app, args: [...base, '--entitlements', o.appEntitlements, o.app] },
   ];
 }
 
-/** An entitlements plist (build.ts writes NODE_ENTITLEMENTS to a scratch file for codesign). */
+/** An entitlements plist (build.ts writes NODE_ENTITLEMENTS and APP_ENTITLEMENTS to scratch files for codesign). */
 export function entitlementsPlist(keys: string[]): string {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
