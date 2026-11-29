@@ -165,7 +165,7 @@ The scene is where the show is in the Game; `status` stays the audio state under
 | `claim.decided` | `claimId, cardId, verdict: 'valid'\|'invalid', atMs` | A Claim's cue (or a Review won or lost by hand) decided it |
 | `celebration.started` | `celebration` (a `CelebrationInfo`) | A Celebration starts (or another Winner joins it) |
 | `drum` | `cards, rest, selectedId, motion: { solve, kind, targetId, startMs, landMs } \| null, atMs` (`DrumSnapshot`) | The whole drum, on every change (D348; below, The drum's order and Spins). The relay keeps the latest for a late page; the link forwards it to the cloud (always, and again on each cloud connection), which keeps the latest for its projector pages |
-| `calibrate.tick` | `screenId, atMs` (`CalibrateTick`) | A calibration click for one projector screen (D349): heard at `atMs` (sound-out epoch ms); that screen's page flashes at `atMs` + its delay. Only at the doors or in a Break (the engine's rule; its sender comes with the Node engine, M4b/M8). The link forwards it to the cloud, for an online screen |
+| `calibrate.tick` | `screenId, atMs` (`CalibrateTick`) | A calibration click for one projector screen (D349): heard at `atMs` (sound-out epoch ms), sent about 0.4 s ahead; that screen's page flashes at `atMs` + its delay. Every 1.5 s while the Mac app calibrates that screen (the show process's `calibrate`, runtime/calibrate.ts), only at the doors or in a Break: a round starting stops the clicks. The link forwards it to the cloud, for an online screen |
 
 ### `state`
 

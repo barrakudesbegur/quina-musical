@@ -13,32 +13,37 @@
 //   system's default (the default), or none (nothing reaches a speaker; the clock runs). --device-latency-ms: the
 //   output device's own delay (CoreAudio's stream latency), which the supervisor will pass. The pages are always the
 //   build's (--dist is accepted for the relay's command line; --dist-dir picks another build).
-// Forked with IPC by the supervisor (apps/mac/supervisor), it speaks night/ipc.ts's messages; it exits when the channel
-// closes, on SIGTERM or SIGINT, and on `shutdown`.
+// It runs on its own (D374): the supervisor (apps/mac/supervisor) starts it detached and talks to it over its socket,
+// <home>/show.sock (night/ipc.ts's messages); its pid is in <home>/show.pid, one show per home. A supervisor that goes
+// leaves it playing, and a new one reattaches. It stops only on the supervisor's `shutdown`, SIGTERM or SIGINT.
+import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { BlendRenderer } from '../engine/src/audio/blend.ts';
 import { isRecord } from '../engine/src/audio/loader.ts';
 import { WasmBlendRenderer } from '../engine/src/audio/stretch/wasm-renderer.ts';
-import { createShowContext, describe, Output, parseSink, type SinkChoice } from '../engine/src/hosts/node/audio.ts';
+import { createShowContext, describe, Output, outputDevices, parseSink, startSink, type SinkChoice } from '../engine/src/hosts/node/audio.ts';
 import { NodeClock } from '../engine/src/hosts/node/clock.ts';
 import { FileStore } from '../engine/src/hosts/node/file-store.ts';
 import { mediaFetch } from '../engine/src/hosts/node/media-fetch.ts';
 import { createEngine } from '../engine/src/runtime/engine.ts';
 import { mediaRoutes } from '../relay/media-routes.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
-import { readDown, type ShowDown, type ShowUp } from './ipc.ts';
+import { listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
 import { nodeStretchPool } from './stretch-pool.ts';
 
 /** The limiter's look-ahead in node-web-audio-api 2.3.0 (384 frames at 48 kHz, measured; Chrome's is 6 ms). */
 const NODE_LIMITER_LOOKAHEAD_SEC = 0.008;
 const LEVEL_EVERY_MS = 100;
 
+const startedAtMs = Date.now();
 const cli = relayCli(process.argv.slice(2));
 const flag = (name: string) => cli.args.includes(name);
-const ipc = typeof process.send === 'function';
+/** The supervisors connected to the show's socket: each hears everything the show says. */
+const supervisors = new Set<net.Socket>();
 const up = (message: ShowUp): void => {
-  if (ipc) process.send?.(message);
+  for (const socket of supervisors) writeLine(socket, message);
 };
 const fail = (message: string): never => {
   console.error(`show: ${message}`);
@@ -47,6 +52,33 @@ const fail = (message: string): never => {
 };
 
 const home = path.resolve(cli.value('--home', path.join(os.homedir(), 'Library', 'Application Support', 'Quina')));
+const lock = takeShowLock(home);
+if (!lock.ok) {
+  console.error(`show: another show process (pid ${lock.pid}) runs for ${home}`);
+  process.exit(3);
+}
+const releaseLock = lock.release;
+process.on('exit', releaseLock);
+const fresh = flag('--fresh');
+
+// The supervisors' socket, open from the start so a supervisor waiting for `ready` hears a failure too. Once the engine
+// runs, each one hears where the show is as it connects, then everything the show says.
+let started: { hello: () => ShowUp[]; onDown: (message: ShowDown) => Promise<void> } | null = null;
+const socketServer = net.createServer((socket) => {
+  supervisors.add(socket);
+  socket.on('close', () => supervisors.delete(socket));
+  socket.on('error', () => supervisors.delete(socket));
+  readLines(socket, (raw) => {
+    const message = readDown(raw);
+    if (!message) return;
+    if (started) void started.onDown(message);
+    else if (message.id) writeLine(socket, { type: 'ack', id: message.id, ok: false, message: 'the show is starting' });
+  });
+  for (const message of started?.hello() ?? []) writeLine(socket, message);
+});
+fs.rmSync(showSocketFile(home), { force: true });
+await listenUnix(socketServer, showSocketFile(home));
+fs.chmodSync(showSocketFile(home), 0o600);
 const queueArg = cli.value('--queue', '');
 const queue = queueArg ? queueArg.split(',').map(Number).filter(Number.isInteger) : null;
 const paceArg = cli.value('--pace', '');
@@ -69,8 +101,11 @@ try {
 
 // The engine's host.
 globalThis.fetch = mediaFetch({ routes: mediaRoutes(repertoire), repertoire: repertoire.name });
-const ctx = createShowContext(sink);
-const output = new Output(ctx, sink);
+// A chosen device that isn't plugged in yet: the show starts on no device and moves onto it once it is listed (E7).
+const startOn = startSink(sink, await outputDevices().catch(() => []));
+if (startOn.kind !== sink.kind) console.warn(`audio output: ${describe(sink)} is not listed: starting on no device until it is`);
+const ctx = createShowContext(startOn);
+const output = new Output(ctx, sink, { playing: startOn });
 const clock = new NodeClock(ctx, { deviceLatencySec: deviceLatencyMs / 1000 });
 clock.start();
 const pool = await nodeStretchPool();
@@ -111,7 +146,7 @@ const engine = createEngine(
     },
   },
   {
-    fresh: flag('--fresh'),
+    fresh,
     queue,
     journal: queue == null,
     auto: cli.value('--auto', '1') !== '0',
@@ -132,9 +167,12 @@ ctx.addEventListener('sinkchange', () => {
   sendDevices();
 });
 output.onDevices = () => sendDevices();
-function sendDevices(): void {
+function devicesMessage(): ShowUp {
   const s = output.status();
-  up({ type: 'devices', devices: [...output.listed()], sink: sinkName(s.playing), lost: s.lost });
+  return { type: 'devices', devices: [...output.listed()], sink: sinkName(s.playing), lost: s.lost };
+}
+function sendDevices(): void {
+  up(devicesMessage());
 }
 
 // What the supervisor hears: health as the engine says it, and the new Game's id once it is stored.
@@ -155,9 +193,9 @@ engine.onEffect((effect) => {
     const lands = (p.T - clock.audible()).toFixed(2);
     console.log(`show: plan ${p.id} ${p.recipe} ${p.recipeName} ${p.phase}${p.blend ? `, Blend ${p.blend.bars} bars @ ${p.blend.toBpm.toFixed(1)}` : ''}, landing ${p.landing}, D ${p.D.toFixed(2)} s, lands in ${lands} s`);
   } else if (effect.type === 'reloadFresh') {
-    // testReset (rehearsal test runs): the page reloads itself with fresh=1; the process can't yet (M8's supervisor).
-    console.warn('testReset: restart the show process with --fresh for a new Game');
-    up({ type: 'error', message: 'testReset: restart the show with --fresh for a new Game' });
+    // testReset (rehearsal test runs): the page reloads itself with fresh=1; the supervisor restarts this process with --fresh.
+    console.log('testReset: asking the supervisor to restart the show with --fresh');
+    up({ type: 'testReset' });
   }
 });
 core.bus.on((message, { local }) => {
@@ -169,7 +207,8 @@ const meter = ctx.createAnalyser();
 meter.fftSize = 2048;
 core.graph.output.connect(meter);
 const frame = new Float32Array(meter.fftSize);
-const levelTimer = ipc ? setInterval(() => {
+const levelTimer = setInterval(() => {
+  if (supervisors.size === 0) return;
   meter.getFloatTimeDomainData(frame);
   let peak = 0;
   let sum = 0;
@@ -179,7 +218,7 @@ const levelTimer = ipc ? setInterval(() => {
   }
   const db = (x: number) => (x > 0 ? Math.round(20 * Math.log10(x) * 10) / 10 : null);
   up({ type: 'level', peakDb: db(peak), rmsDb: db(Math.sqrt(sum / frame.length)) });
-}, LEVEL_EVERY_MS) : null;
+}, LEVEL_EVERY_MS);
 
 try {
   const { resumed } = await engine.start();
@@ -202,7 +241,13 @@ else {
 }
 const lan = (await relay.lanAddresses()).map((a) => a.address);
 console.log(`show: the engine runs (${describe(output.status().playing)}${flag('--mute') ? ', muted' : ''}); its files in ${path.join(home, 'engine', repertoire.name)}`);
-up({ type: 'ready', port: relay.port, lan, token: relay.token });
+const ready = (): ShowUp => ({
+  type: 'ready', pid: process.pid, port: relay.port, lan, token: relay.token, repertoire: repertoire.name, test: flag('--test'), startedAtMs,
+  gameId: journaledGame ?? gameKnown ?? null,
+  // A fresh start whose new Game has no journal entry yet: a restart now must start it fresh again.
+  freshPending: fresh && journaledGame == null,
+});
+up(ready());
 sendDevices();
 
 // ---- the supervisor's messages, and the way out ------------------------------------------------------------
@@ -210,11 +255,17 @@ let stopping = false;
 async function shutdown(code = 0): Promise<void> {
   if (stopping) return;
   stopping = true;
-  if (levelTimer) clearInterval(levelTimer);
+  clearInterval(levelTimer);
+  engine.calibrate(null);
+  for (const socket of supervisors) socket.end();
+  socketServer.close();
+  fs.rmSync(showSocketFile(home), { force: true });
+  releaseLock();
   clock.stop();
   output.stop();
   pool.close();
-  await relay.close().catch(() => {});
+  // The relay waits for its sockets to close; pages left open (a projector, a console) must not hold the way out.
+  await Promise.race([relay.close().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 2000))]);
   await ctx.close().catch(() => {});
   process.exit(code);
 }
@@ -224,31 +275,35 @@ async function onDown(message: ShowDown): Promise<void> {
   switch (message.type) {
     case 'setOutput':
       try {
+        // The new device's own latency first, so the clock's next estimate after the switch carries it.
+        if (message.deviceLatencyMs !== undefined) clock.deviceLatencySec = message.deviceLatencyMs / 1000;
         await output.set(parseSink(message.sink));
         ack(true);
       } catch (error) {
         ack(false, error instanceof Error ? error.message : String(error));
       }
       return;
+    case 'restartAudio':
+      try {
+        await output.restart();
+        console.log(`audio output: restarted, now ${describe(output.status().playing)}`);
+        ack(true);
+      } catch (error) {
+        ack(false, error instanceof Error ? error.message : String(error));
+      }
+      return;
+    case 'calibrate': {
+      const r = engine.calibrate(message.screenId);
+      if (r.ok) console.log(message.screenId ? `calibration: clicks for ${message.screenId}` : 'calibration: stopped');
+      return void ack(r.ok, r.ok ? undefined : r.reason);
+    }
     case 'shutdown':
       ack(true);
       return shutdown(0);
-    case 'setScreens':
-    case 'identify':
-      // The supervisor says these to the relay itself, as `relay.screens` and `relay.identify` (relay/screens.ts, M5).
-      return void ack(false, `${message.type}: send it to the relay as relay.${message.type === 'setScreens' ? 'screens' : 'identify'}`);
-    case 'calibrate':
-      return void ack(false, 'calibrate: not yet (the engine\'s calibration clicks, M8)');
   }
 }
 
-if (ipc) {
-  process.on('message', (raw) => {
-    const message = readDown(raw);
-    if (message) void onDown(message);
-  });
-  process.on('disconnect', () => void shutdown(0));
-}
+started = { hello: () => [ready(), devicesMessage()], onDown };
 process.on('SIGTERM', () => void shutdown(0));
 process.on('SIGINT', () => void shutdown(0));
 process.on('uncaughtException', (error) => {
