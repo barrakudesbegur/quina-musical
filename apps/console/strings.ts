@@ -483,7 +483,8 @@ export const S = {
     big: {
       reveal: 'Destapa',
       revealNote: 'toca: la següent cançó',
-      revealing: 'Destapant…',
+      /** The button's own three dots step after it (`busy`, ANIMATIONS.md › busy), so no «…» in the words. */
+      revealing: 'Destapant',
       revealingNote: 'fins al senyal · toca: atura-les',
       /** Its second level, on its strip (D368): held, «Seguides» (D107) reveals in a row until a tap or A stops it; the
        *  remote's A held at the strip's end reveals in a row while it's held. */

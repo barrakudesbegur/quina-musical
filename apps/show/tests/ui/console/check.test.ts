@@ -133,7 +133,7 @@ test('«Destapa» is two-level while revealing (a tap reveals; held, «Seguides�
   // Its looks: the strip «Seguides» with the remote's A held at its end; on, «Destapant…» with the body's stripes (R3).
   assert.equal(ACTIONS.checkReveal.level2.label, 'Seguides');
   assert.deepEqual(ACTIONS.checkReveal.level2.wii, { keys: ['a'], hold: true, size: 'sm' });
-  assert.equal(ACTIONS.checkRevealing.label, 'Destapant…');
+  assert.equal(ACTIONS.checkRevealing.label, 'Destapant', 'no «…»: the button steps its own three dots (busy)');
   assert.equal(ACTIONS.checkRevealing.pattern, 'stripes');
   assert.equal('wii' in ACTIONS.checkReview, false, '«Revisió manual» is the tablet\'s only: the remote\'s − + held is Pausa (D368)');
 });

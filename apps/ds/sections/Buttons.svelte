@@ -95,7 +95,7 @@
         <span class="ds-gallery__song"><span class="ds-gallery__cover" aria-hidden="true">♪</span><span><b>SUPERESTRELLA</b><br />Aitana · 4 de 4</span></span>
       </TwoLevelButton>
     {/snippet}
-    {@render cell('level 2 on, latched: «Destapant…», busy, the body’s stripes panning, the strip solid', d2)}
+    {@render cell('level 2 on, latched: «Destapant» with busy’s three stepping dots (no «…» in the words), the body’s stripes panning, the strip solid', d2)}
   </div>
   <h3>The Throw’s two buttons</h3>
   <div class="ds-gallery__grid ds-gallery__grid--wide ds-buttons__tall">

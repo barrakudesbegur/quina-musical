@@ -77,7 +77,7 @@ export const ACTIONS = {
   checkReview: { color: colorOf('review'), label: S.check.review, note: S.check.reviewNote },
   addCandidate: { color: colorOf('claim'), icon: 'plus', label: S.check.add },
   // «Destapa» (D368), a TwoLevelButton: a tap reveals one; held, «Seguides» latches on, the body panning its stripes
-  // and the label «Destapant…» (checkRevealing).
+  // and the label «Destapant», its three dots stepping after it (`busy`; checkRevealing).
   checkReveal: { color: colorOf('checkReveal'), pattern: 'stripes', icon: 'eye', label: S.check.big.reveal, note: S.check.big.revealNote, level2: { label: S.check.big.strip, icon: 'fast-forward', wii: WII.revealAuto } },
   checkRevealing: { color: colorOf('checkReveal'), pattern: 'stripes', icon: 'fast-forward', label: S.check.big.revealing, level2: { label: S.check.big.strip, icon: 'fast-forward', wii: WII.revealAuto } },
   checkValid: { color: colorOf('claim'), icon: 'check', label: S.check.big.validNext, note: S.check.big.validNextNote },
