@@ -28,7 +28,9 @@ function drumOn(motion: DrumMotion<DrumCard>) {
   const cards = () => new Map(list.children.map((card) => [songOf(card), card]));
   /** The songs drawn in view, at the last frame. */
   const shown = () => list.children.filter((card) => card.style.visibility === 'visible').map(songOf).sort((a, b) => a - b);
-  return { view, list, cards, shown };
+  /** The songs drawn in view and where (their transforms), at the last frame. */
+  const placed = () => new Map(list.children.filter((card) => card.style.visibility === 'visible').map((card) => [songOf(card), card.style.transform]));
+  return { view, list, cards, shown, placed, songOf };
 }
 
 const madeCards = () => made.get('li') ?? 0;
@@ -102,4 +104,39 @@ test("the projector page's snapshots: a Spin's start or a new round makes only t
   view.render(30);
   assert.equal(madeCards(), madeBefore + 3, 'a card for each new song only');
   for (const id of IDS.slice(10)) assert.equal(cards().get(id), first.get(id), `song ${id} keeps its card`);
+});
+
+// 29 Nov, F24 (the user: «on the drumb, when a spin starts it replaces the covers. it should start with the same ones in
+// the same positions visible on the start of the animation»): the last landing left the drum as the Spin was pressed,
+// so the card in the window vanished and the cards past it stepped one place towards the window. Now the drum draws them
+// as they were until the landing's place has turned out of view (`drum-depart`).
+test("a Spin starts from the covers on screen: the same cards in the same places, the landing hidden only as it starts", () => {
+  const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
+  motion.setCards(IDS.map(cardOf), 5);
+  const { view, list, placed, songOf } = drumOn(motion);
+  view.render(0);
+  const atRest = placed();
+  assert.equal(atRest.size, 9);
+  // The Spin is pressed: its landing leaves the order now, and the Spin starts on the music's phrase, a second later.
+  motion.removeCard(IDS[5]!);
+  motion.startSpin({ targetId: IDS[14]!, startCtx: 2, landAt: 9, durationSec: 7, minLaps: 1, seed: 3 });
+  view.sync();
+  view.render(1);
+  assert.deepEqual(placed(), atRest, 'until it starts, nothing moves: the landing is still in the window');
+  const leaving = list.children.find((card) => songOf(card) === IDS[5]);
+  assert.equal(leaving?.dataset.leaving, '', 'the landing is marked as leaving (the stage flies its cover from there)');
+  assert.equal(leaving?.dataset.songId, String(IDS[5]));
+  // It starts: the landing leaves the window (hidden: its cover flies into the played cards), every other card is where it was.
+  view.render(2 + 1e-4);
+  const started = placed();
+  assert.ok(!started.has(IDS[5]!), 'the landing is gone from the drum');
+  assert.deepEqual([...started.keys()].sort(), [...atRest.keys()].filter((id) => id !== IDS[5]).sort(), 'the same covers');
+  for (const [id, transform] of started) {
+    const angle = (t: string | undefined) => Number(/rotateY\((-?[\d.]+)deg\)/.exec(t ?? '')?.[1]);
+    assert.ok(Math.abs(angle(transform) - angle(atRest.get(id))) < 0.5, `song ${id} in its place`);
+  }
+  // Once the drum has turned it out of view, today's order is drawn and nothing is leaving.
+  for (let t = 2; t <= 10; t += 1 / 30) view.render(t);
+  assert.equal(leaving?.dataset.leaving, undefined, 'no card leaving after the landing');
+  assert.equal(motion.selectedId, IDS[14]);
 });

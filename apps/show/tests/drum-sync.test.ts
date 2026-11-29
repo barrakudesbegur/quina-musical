@@ -2,8 +2,10 @@
 // Spin's start). On the real engine, Spin after
 // Spin: the phone's tiles and start tile (apps/player/logic/drum.ts, from public fields only) equal the projector's drum
 // as the engine's DrumMotion (packages/rules/drum-motion.ts) builds it from the engine's effects; the phone's solved Spin for the landed tile is the
-// projector's very trajectory (the same solveSpin call with the public spinSeed); and before the landing is public the
-// phone shows nothing the projector doesn't: the same songs, never at rest, nothing selected.
+// projector's very trajectory (the same solveSpin call with the public spinSeed); the phone
+// draws the Spin's start as the projector does, the last landing at its place until it turns out of view (`drum-depart`,
+// F24); and before the landing is public the phone shows nothing the projector doesn't: the same songs, never at rest,
+// nothing selected.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drumRandom, type PublicLanding, type PublicSpin } from '@quina/protocol';
@@ -14,7 +16,7 @@ import { seededRandom } from '../engine/src/rng.ts';
 import type { Effect } from '../engine/src/show/show.ts';
 import { positionAt } from '../engine/src/wheel/solver.ts';
 import { DrumMotion } from '../../../packages/rules/drum-motion.ts';
-import { DRUM, PhoneDrum, roundOrder, roundSongs, spinSolution, spinStart } from '../../player/logic/drum.ts';
+import { DRUM, PhoneDrum, lastLanding, ringOf, roundOrder, roundSongs, spinSolution, spinStart } from '../../player/logic/drum.ts';
 import { parseCards } from '../../../packages/ui/data/catalog.ts';
 
 type EffectOf<T extends Effect['type']> = Extract<Effect, { type: T }>;
@@ -81,18 +83,25 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
       for (let t = 0; t <= durationSec + 0.5; t += 0.05) {
         assert.ok(Math.abs(positionAt(exact, t) - positionAt(projectorSpin, t)) < 1e-3, `spin ${spinNo}: the same keyframe at ${t.toFixed(2)} s`);
       }
-      // The phone's drum, frame by frame, with the target: the projector's position up to the landing, nothing
+      // The phone's drum, frame by frame, with the target: the projector's picture up to the landing (its tiles and
+      // position as the projector draws them, the last landing kept at its place while it is in view: F24), nothing
       // selected, the words' phase still turning; at landAtMs on the target's tile.
       const exactDrum = new PhoneDrum();
       exactDrum.frame({ order, landings, spin: null, nowMs: spin.startAtMs - 1000, reduced: false });
       let g = exactDrum.frame({ order, landings, spin, nowMs: spin.startAtMs, reduced: false });
+      let departed = false;
       for (let ms = spin.startAtMs; ms <= scheduled.landAtMs + 100; ms += 20) {
         g = exactDrum.frame({ order, landings, spin, nowMs: ms, reduced: false });
         const t = (ms - spin.startAtMs) / 1000;
-        assert.ok(Math.abs(g.position - positionAt(projectorSpin, t)) < 1e-3, `spin ${spinNo}: the projector's position at ${t.toFixed(2)} s (${g.position} vs ${positionAt(projectorSpin, t)})`);
+        const drawn = projector.shown(positionAt(projectorSpin, t), DRUM.departReach);
+        if (drawn.leaving) departed = true;
+        assert.deepEqual(g.ring, drawn.cards.map((card) => card.id), `spin ${spinNo}: the projector's tiles at ${t.toFixed(2)} s`);
+        assert.ok(Math.abs(g.position - drawn.position) < 1e-3, `spin ${spinNo}: the projector's position at ${t.toFixed(2)} s (${g.position} vs ${drawn.position})`);
         assert.equal(g.selectedId, null, 'nothing selected before the landing is public');
         assert.equal(g.phase, 'spinning');
       }
+      assert.equal(departed, start.drum.removeId != null, `spin ${spinNo}: the last landing leaves from its place, as the projector draws it`);
+      assert.deepEqual(g.ring, tiles(), `spin ${spinNo}: today's tiles once it is out of view`);
       const n = g.ring.length;
       assert.equal(g.ring[((Math.round(g.position) % n) + n) % n], scheduled.drum.targetId, 'on the target at landAtMs');
       // The landing goes public 100 ms after landAtMs: the drum rests there at once (no glide), selected.
@@ -107,9 +116,13 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
       const { targetId: _target, ...noTarget } = spin;
       const drum = new PhoneDrum();
       drum.frame({ order, landings, spin: null, nowMs: spin.startAtMs - 1000, reduced: false });
+      // While the last landing turns out of view the phone draws the ring as it was with it (F24), then today's.
+      const withLast = ringOf(order, landings, lastLanding(landings)?.songId ?? null);
+      let leaving = start.drum.removeId != null;
       for (let ms = spin.startAtMs; ms <= scheduled.landAtMs + 3000; ms += 40) {
         const f = drum.frame({ order, landings, spin: noTarget, nowMs: ms, reduced: false });
-        assert.deepEqual(f.ring, tiles());
+        if (leaving && f.ring.length === tiles().length) leaving = false;
+        assert.deepEqual(f.ring, leaving ? withLast : tiles(), "the projector's songs, and the last landing while it leaves");
         assert.equal(f.selectedId, null, 'nothing selected before the landing is public');
         assert.ok(f.phase === 'spinning' || f.phase === 'waiting');
         assert.ok(ms < spin.startAtMs + 1000 || Math.abs(f.velocity) >= DRUM.creepFloor - 1e-9, 'never at rest once under way');

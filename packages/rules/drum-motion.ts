@@ -106,6 +106,44 @@ export function solveMotion(call: DrumSolve): Solution {
   }
 }
 
+/**
+ * The card that left the drum as a motion started (the last landing, `removeCard`; 29 Nov, F24, ANIMATIONS.md
+ * `drum-depart`): the cards as they were with it, and its place among them. A page keeps drawing them so until the drum
+ * has turned that place out of view (`departedView`): a Spin starts from the covers on screen.
+ */
+export interface DrumDeparture<C extends DrumMotionCard = DrumMotionCard> {
+  cards: readonly C[];
+  index: number;
+}
+
+/**
+ * The drum as a page draws it with the drum at `position` (cards along today's order: the motion's) while `departure`
+ * is in view: the cards before it left and the position along them; null once its place is out of view (more than
+ * `reach` cards from the window, the page's look) and today's order is drawn as it is. `from` is where the motion started
+ * along today's order (the card that was after the departed one). Turning away from the cards after it, the old order is
+ * drawn as it was; turning towards them, it gains that one card over the first `reach − 1` cards of travel (a
+ * smoothstep), so it meets today's order with no jump. A drum with every card in view (2 × reach + 1 or fewer) has none.
+ */
+export function departedView<T>(departure: { readonly cards: readonly T[]; readonly index: number }, from: number, position: number, reach: number): { cards: readonly T[]; position: number } | null {
+  if (departure.cards.length <= 2 * reach + 1) return null;
+  const travel = position - from;
+  if (travel >= 0) {
+    const ramp = reach - 1;
+    if (travel >= ramp) return null;
+    const u = travel / ramp;
+    return { cards: departure.cards, position: departure.index + travel + u * u * (3 - 2 * u) };
+  }
+  if (-travel > reach) return null;
+  return { cards: departure.cards, position: departure.index + travel };
+}
+
+/** `before` with exactly one card gone (`after`'s ids, in the same order), the one at `rest`: that departure, else null. */
+function departureOf<C extends DrumMotionCard>(before: readonly C[], after: readonly number[], rest: number): DrumDeparture<C> | null {
+  if (before.length !== after.length + 1) return null;
+  const index = mod(Math.round(rest), before.length);
+  return after.every((id, i) => before[i < index ? i : i + 1]!.id === id) ? { cards: before, index } : null;
+}
+
 /** The motion the drum is replaying, on the audible audio clock (context seconds). */
 export interface DrumSpin {
   /** The solver call that made `solution`. */
@@ -155,6 +193,10 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
   selectedId: number | null = null;
   /** The last Spin's direction (±1): a Back with no card to come back turns the other way. */
   lastDirection = 1;
+  /** The last landing that left as the motion `spin` started (F24), while a page still draws it (`shown`). */
+  departure: (DrumDeparture<C> & { spin: DrumSpin }) | null = null;
+  /** The card `removeCard` took out, for the motion that starts next. */
+  private leaving: DrumDeparture<C> | null = null;
   /** The snapshot motion `load` last took (its start and call), so the same one is never replayed. */
   private loaded: string | null = null;
 
@@ -163,6 +205,8 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
   }
 
   setCards(cards: readonly C[], restIndex = 0): void {
+    this.departure = null;
+    this.leaving = null;
     this.cards = [...cards];
     this.cardsVersion++;
     this.restPosition = restIndex;
@@ -183,6 +227,8 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     const index = this.indexOf(id);
     if (index < 0 || this.spin) return;
     const local = mod(Math.round(this.restPosition), this.cards.length);
+    // The card under the window: the next motion starts from the covers on screen (`departure`).
+    this.leaving = index === local ? { cards: this.cards, index } : null;
     this.cards = this.cards.filter((_, i) => i !== index);
     this.cardsVersion++;
     const m = this.cards.length;
@@ -204,6 +250,28 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     if (!spin) return { position: this.restPosition, velocity: 0 };
     const t = audible - spin.startCtx;
     return { position: positionAt(spin.solution, t), velocity: velocityAt(spin.solution, t) };
+  }
+
+  /**
+   * What a page draws with the drum at `position` (the motion's, `motionAt`): today's cards, or, while the last landing
+   * that left as the motion started is still in view (`departedView`, `reach` the page's cards each side of the window),
+   * the cards as they were and the position along them, with that card (`leaving`). Once it is out of view the departure
+   * ends, for every later frame.
+   */
+  shown(position: number, reach: number): { cards: readonly C[]; position: number; leaving: C | null } {
+    const departure = this.departure;
+    if (departure && departure.spin === this.spin) {
+      const view = departedView(departure, departure.spin.solution.fromIndex, position, reach);
+      if (view) return { ...view, leaving: departure.cards[departure.index] ?? null };
+    }
+    this.departure = null;
+    return { cards: this.cards, position, leaving: null };
+  }
+
+  /** The motion just started takes the card `removeCard` took out as its departure. */
+  private depart(): void {
+    this.departure = this.leaving && this.spin ? { ...this.leaving, spin: this.spin } : null;
+    this.leaving = null;
   }
 
   // A cancelled Spin or Suspense (Back, Hold, a backed-out Suspense). `cards` is the engine's order with `targetId`
@@ -271,6 +339,8 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     const local = position - Math.floor(position / n) * n;
     const near = Math.round(local) % n;
     const id = this.cards[near]?.id;
+    this.departure = null;
+    this.leaving = null;
     this.cards = [...cards];
     this.cardsVersion++;
     const index = id == null ? -1 : this.indexOf(id);
@@ -293,6 +363,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     this.selectedId = null;
     this.lastDirection = solution.direction || 1;
     this.spin = this.motion(call, solution, startCtx, landAt, targetId, 'spin', false);
+    this.depart();
     return solution;
   }
 
@@ -308,6 +379,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     const call: DrumSolve = { solver: 'coast', cardCount: n, fromIndex: this.currentIndex, durationSec, spinUpSec, minLaps: n < 3 ? 0 : 1,
       amp1: Math.min(amp1, n / 3), period1, amp2: Math.min(amp2, n / 6), period2, seed };
     this.spin = this.motion(call, solveMotion(call), startCtx, startCtx + durationSec, null, 'coast', true);
+    this.depart();
   }
 
   // Over a Suspense's loop: from wherever it is, swing to `targetId` (a pending song being teased) by `arriveAt`,
@@ -350,7 +422,14 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
    */
   load(snapshot: Pick<DrumSnapshot, 'cards' | 'rest' | 'selectedId' | 'motion'>, cardOf: (id: number) => C, toClock: (epochMs: number) => number): void {
     const ids = snapshot.cards;
-    if (ids.length !== this.cards.length || ids.some((id, i) => this.cards[i]!.id !== id)) this.setCards(ids.map(cardOf), snapshot.rest);
+    let leaving: DrumDeparture<C> | null = null;
+    if (ids.length !== this.cards.length || ids.some((id, i) => this.cards[i]!.id !== id)) {
+      // The last landing taken out as a motion starts (a Spin's or a Suspense's snapshot): the card under the window,
+      // where the drum rests or the motion playing comes to rest. It stays drawn until it turns out of view (F24).
+      const rest = this.spin ? this.spin.solution.fromIndex + this.spin.solution.traveled : this.restPosition;
+      leaving = departureOf(this.cards, ids, rest);
+      this.setCards(ids.map(cardOf), snapshot.rest);
+    }
     const m = snapshot.motion;
     const key = m && `${m.startMs}:${JSON.stringify(m.solve)}`;
     if (key && key === this.loaded) return; // already playing, or played to its end here
@@ -358,6 +437,8 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     this.restPosition = snapshot.rest;
     this.selectedId = snapshot.selectedId;
     this.spin = m && this.motion(m.solve, solveMotion(m.solve), toClock(m.startMs), toClock(m.landMs), m.targetId, m.kind, m.targetId == null);
+    this.leaving = m && (m.kind === 'spin' || m.kind === 'coast') ? leaving : null;
+    this.depart();
   }
 
   /** The tick sounds due by `now` + the look-ahead (the engine's 25 ms loop schedules them on the audio clock). */

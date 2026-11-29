@@ -5,7 +5,8 @@
 //   the songs still to come plus the last landing, as the engine's `drumReset` gives the projector.
 // - **A Spin:** the last landing leaves the ring as it starts (the projector's `removeCard`), and the ring turns by the
 //   projector's solver (packages/rules/drum-solver.ts) with the same tile count, start tile, duration, laps and the
-//   Spin's public `spinSeed`. Since D277 (U206 answered) the Spin's landing song is public from its start
+//   Spin's public `spinSeed`. The picture keeps the last landing's tile at its place until the drum has turned it out
+//   of view (the projector's `departedView`, F24): the Spin starts from the tiles on screen. Since D277 (U206 answered) the Spin's landing song is public from its start
 //   (`spin.targetId`): the phone solves the projector's very Spin onto that tile and rests on it at `landAtMs`, as the
 //   projector does. The song shows only at the public landing (the selection here, the words in Reel.svelte).
 // - **Without `targetId`** (an older feed, a Spin turned into a held Suspense): the phone solves towards a stand-in
@@ -18,6 +19,7 @@
 //   round (the solver's `hoverSpin` with no sway).
 import { drumOrder, drumRandom, type PublicLanding, type PublicSpin } from '../feed/public.ts';
 import { coastSpin, hoverSpin, landingBrake, positionAt, simulate, solveSpin, velocityAt, type Solution } from '../../../packages/rules/drum-solver.ts';
+import { departedView } from '../../../packages/rules/drum-motion.ts';
 import type { Catalog } from '../../../packages/ui/data/catalog.ts';
 
 export const DRUM = Object.freeze({
@@ -42,6 +44,9 @@ export const DRUM = Object.freeze({
   glidePerTileSec: 0.03,
   glideMinSec: 0.5,
   glideMaxSec: 1.4,
+  /** The last landing's tile stays drawn while it is this many tiles or fewer from the window (`drum-depart`, the
+   * projector's DRUM_LOOK.reach: the phone shows fewer, so it is out of view well before). */
+  departReach: 4.5,
   /** A Suspense: the projector's coast (SUSPENSE in the engine's config), a bar taken as 2 s (the phone has no bpm). */
   coast: { spinUpSec: 3, wanderTiles: [3, 1.5] as const, wanderSec: [8, 22] as const, lastsSec: 120 },
 });
@@ -235,6 +240,8 @@ export type SpinSolver = (inputs: SpinInputs) => Solution | null;
 export class PhoneDrum {
   private motion: Motion | null = null;
   private last: DrumFrame | null = null;
+  /** The Spin (its start and tile count) whose last landing has turned out of view (`shown`). */
+  private departed: string | null = null;
   private readonly solve: SpinSolver;
 
   constructor(solve: SpinSolver = (inputs) => spinSolution(inputs)) {
@@ -244,7 +251,27 @@ export class PhoneDrum {
   frame(input: DrumInput): DrumFrame {
     const frame = this.compute(input);
     this.last = frame;
-    return frame;
+    return this.shown(frame, input);
+  }
+
+  /**
+   * The frame as drawn: while a Spin or a Suspense turns from its start, the last landing's tile stays at its place until
+   * the drum has turned it out of view (`drum-depart`, the projector's `departedView`): the ring as it was before the Spin
+   * and the position along it. The motion's own frame (`last`) keeps today's ring, for what follows.
+   */
+  private shown(frame: DrumFrame, { order, landings, spin }: DrumInput): DrumFrame {
+    const last = lastLanding(landings);
+    // Only a Spin's (or a Suspense's) own turn from its start: not once its landing is public, not a released Suspense's brake.
+    if (!spin || !last || last.atMs >= spin.startAtMs || this.motion?.kind === 'brake' || this.motion?.kind === 'glide') return frame;
+    const key = `${spin.startAtMs}:${frame.ring.length}`;
+    if (this.departed === key) return frame;
+    const before = ringOf(order, landings, last.songId);
+    const view = departedView({ cards: before, index: before.indexOf(last.songId) }, spinStart(order, landings).fromIndex, frame.position, DRUM.departReach);
+    if (!view) {
+      this.departed = key;
+      return frame;
+    }
+    return { ...frame, ring: view.cards, position: view.position };
   }
 
   private compute({ order, landings, spin, nowMs, reduced }: DrumInput): DrumFrame {

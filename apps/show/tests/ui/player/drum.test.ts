@@ -262,3 +262,21 @@ test("a song row's card icons pack zig-zag: one, a pair, a triangle, a rhombus",
   assert.equal(five.spots.filter((s) => s.top === 21).length, 3, 'three below');
   assert.equal(five.spots.filter((s) => s.top === 1).length, 2, 'two above');
 });
+
+// 29 Nov, F24 (`drum-depart`): the phone's drum starts a Spin from the tiles on screen, as the projector does: the last
+// landing stays at its place (its tile turning away with the drum) until it is out of view, then today's ring; no jump.
+test('a Spin starts from the tiles on screen: the last landing turns away with the drum, then the ring goes on without it', () => {
+  const landings = [landing(0, ORDER[5]!, T), landing(1, ORDER[9]!, T + 1000)];
+  const withLast = ringOf(ORDER, landings, ORDER[9]!);
+  const drum = new PhoneDrum();
+  const rest = drum.frame({ order: ORDER, landings, spin: null, nowMs: T + 5000, reduced: false });
+  assert.equal(under(rest), ORDER[9]);
+  const spin: PublicSpin = { startAtMs: T + 6000, landAtMs: T + 13_000, spinSeed: 77, targetId: ORDER[40]! };
+  const input = () => ({ order: ORDER, landings, spin, reduced: false });
+  const start = drum.frame({ ...input(), nowMs: spin.startAtMs });
+  assert.deepEqual(start.ring, withLast, 'the ring as it was, with the last landing');
+  assert.equal(under(start), ORDER[9], 'still under the window as it starts');
+  const end = run(drum, input, spin.startAtMs, spin.landAtMs!);
+  assert.deepEqual(end.ring, spinStart(ORDER, landings).ring, "today's ring once it has turned away");
+  assert.equal(under(end), ORDER[40], 'and on the song at the landing');
+});

@@ -108,9 +108,12 @@ export class DrumView {
   cardWidth: number;
   stepDegrees: number;
   currentBlur: number;
-  /** The cards drawn in view at the last draw (the others are hidden), and where the drum was then. */
+  /** The cards drawn in view at the last draw (the others are hidden), and where the drum was then, along which cards. */
   inView: Set<HTMLElement>;
   drawnAt: number | null;
+  private drawnList: readonly DrumCard[] | null = null;
+  /** The last landing leaving the drum (F24, `drum-depart`) as last drawn: its card, hidden once the motion is under way. */
+  private drawnLeaving: { el: HTMLElement; hidden: boolean } | null = null;
   lastAudible: number | null;
   lastLanding?: DrumLanding;
   /** The card list drawn (DrumMotion.cardsVersion) and the selection drawn on it. */
@@ -153,6 +156,8 @@ export class DrumView {
       for (const card of motion.cards) {
         if (this.cardEls.has(card.id)) continue;
         const el = createAlbumCard(card);
+        // Its song: a hook for the stage, which finds the leaving landing's card by it (`data-leaving`).
+        el.dataset.songId = String(card.id);
         this.cardEls.set(card.id, el);
         this.drumEl.append(el);
       }
@@ -182,19 +187,31 @@ export class DrumView {
     this.draw(this.motion.restPosition, 0);
   }
 
-  // The cards in view at `position`: each turned to its place and shaded by its distance from the window; the cards
-  // that left the view are hidden. Nothing is written while the drum stands still.
-  placeCards(position: number): void {
-    if (position === this.drawnAt) return;
+  // The cards in view with the drum at `position` along `cards`: each turned to its place and shaded by its distance from
+  // the window; the cards that left the view are hidden. The last landing leaving the drum (`leaving`, F24) is drawn at
+  // its place, marked `data-leaving` (the stage flies its cover into the played cards from there), and hidden once the
+  // motion is under way (`hidden`). Nothing is written while the drum stands still.
+  placeCards(cards: readonly DrumCard[], position: number, leaving: { id: number; hidden: boolean } | null = null): void {
+    const leavingEl = leaving ? (this.cardEls.get(leaving.id) ?? null) : null;
+    const leavingSame = leavingEl === (this.drawnLeaving?.el ?? null) && (leaving?.hidden ?? false) === (this.drawnLeaving?.hidden ?? false);
+    if (position === this.drawnAt && cards === this.drawnList && leavingSame) return;
     this.drawnAt = position;
+    this.drawnList = cards;
+    if (!leavingSame) {
+      if (this.drawnLeaving && this.drawnLeaving.el !== leavingEl) delete this.drawnLeaving.el.dataset.leaving;
+      if (leavingEl) leavingEl.dataset.leaving = '';
+      this.drawnLeaving = leavingEl && leaving ? { el: leavingEl, hidden: leaving.hidden } : null;
+    }
     const shown = new Set<HTMLElement>();
-    for (const { index, offset } of cardsInView(position, this.motion.cards.length)) {
-      const card = this.cardAt(index);
+    for (const { index, offset } of cardsInView(position, cards.length)) {
+      const id = cards[index]?.id;
+      const card = id == null ? undefined : this.cardEls.get(id);
       if (!card) continue;
-      shown.add(card);
       card.style.transform = cardTransform(offset, this.stepDegrees);
       const shade = card.lastElementChild;
       if (shade instanceof HTMLElement) shade.style.opacity = shadeAt(offset).toFixed(3);
+      if (card === leavingEl && leaving?.hidden) continue;
+      shown.add(card);
       if (!this.inView.has(card)) card.style.visibility = 'visible';
     }
     for (const card of this.inView) if (!shown.has(card)) card.style.visibility = '';
@@ -208,17 +225,10 @@ export class DrumView {
   }
 
   select(id: number): void {
-    const index = this.motion.indexOf(id);
-    if (index < 0) return;
+    if (this.motion.indexOf(id) < 0) return;
     this.reticle.dataset.state = 'locked';
     this.drumEl.classList.add('has-selection');
-    this.cardAt(index)?.classList.add('is-selected');
-  }
-
-  /** The card at `index` along the drum (the list's elements are in the order the songs first came, not the drum's). */
-  private cardAt(index: number): HTMLLIElement | undefined {
-    const card = this.motion.cards[index];
-    return card && this.cardEls.get(card.id);
+    this.cardEls.get(id)?.classList.add('is-selected');
   }
 
   // Called every animation frame with the audible context time: the motion lands and ends here (DrumMotion.advance).
@@ -228,9 +238,11 @@ export class DrumView {
     const { motion } = this;
     let position = motion.restPosition;
     let velocity = 0;
+    let underWay = false;
     const spin = motion.spin;
     if (spin) {
       const t = audible - spin.startCtx;
+      underWay = t >= 0;
       position = positionAt(spin.solution, t);
       velocity = velocityAt(spin.solution, t);
       if (spin !== this.kicking) {
@@ -260,11 +272,13 @@ export class DrumView {
     }
     for (let left = dt; left > 1e-6; left -= FIXED_STEP) this.flapper.step(Math.min(FIXED_STEP, left));
     this.sync();
-    this.draw(position, velocity);
+    this.draw(position, velocity, underWay);
   }
 
-  draw(position: number, velocity: number): void {
-    this.placeCards(position);
+  /** The drum at `position` (the motion's: `motion.shown` draws a leaving landing, F24), moving at `velocity`. */
+  draw(position: number, velocity: number, underWay = false): void {
+    const shown = this.motion.shown(position, DRUM_LOOK.reach);
+    this.placeCards(shown.cards, shown.position, shown.leaving && { id: shown.leaving.id, hidden: underWay });
     this.flapperEl.style.rotate = `${this.flapper.angle}deg`;
     const pixelsPerFrame = (Math.abs(velocity) * this.cardWidth) / 60;
     const isBlurred = !this.reducedMotion && pixelsPerFrame >= MOTION_BLUR_MIN_PIXELS_PER_FRAME;
