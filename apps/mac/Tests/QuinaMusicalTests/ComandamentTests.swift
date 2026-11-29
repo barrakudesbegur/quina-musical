@@ -18,8 +18,8 @@ let swiftFixturesDir = fixturesDir.deletingLastPathComponent().appendingPathComp
     }
   }
 
-  /// The Input Monitoring alert, from the view (M7 adds the supervisor's side): it decodes, opens System Settings, and
-  /// today's fixtures don't ask for it.
+  /// The Input Monitoring alert, from the view: it decodes, opens System Settings, and of the supervisor's fixtures only
+  /// p-comandament-permission (macOS refused the remote, M7) asks for it, with the same alert.
   @Test func permissionAlertFromTheView() throws {
     let data = try Data(contentsOf: swiftFixturesDir.appendingPathComponent("comandament-permission.json"))
     let v = try JSONDecoder().decode(AppFixture.self, from: data).view
@@ -28,6 +28,10 @@ let swiftFixturesDir = fixturesDir.deletingLastPathComponent().appendingPathComp
     #expect(ask.alert.cancel == "Ara no")
     guard case .url(let url) = ask.confirm else { Issue.record("confirm isn't a url"); return }
     #expect(url.hasPrefix("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"))
-    for name in fixtureNames() { #expect(try load(name).comandament.permission == nil, "\(name)") }
+    for name in fixtureNames() where name != "p-comandament-permission" { #expect(try load(name).comandament.permission == nil, "\(name)") }
+    let refused = try #require(try load("p-comandament-permission").comandament.permission)
+    #expect(refused.alert.confirm == "Obre la configuració")
+    guard case .url(let refusedUrl) = refused.confirm else { Issue.record("confirm isn't a url"); return }
+    #expect(refusedUrl == url)
   }
 }

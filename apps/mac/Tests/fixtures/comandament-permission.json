@@ -1329,7 +1329,7 @@
         "id": "input-monitoring",
         "alert": {
           "title": "Quina Musical necessita permís per llegir el comandament",
-          "message": "Activeu Quina Musical a Configuració del Sistema › Privadesa i seguretat › Monitoratge de l'entrada. Les tecles multimèdia també el fan servir.",
+          "message": "Activeu Quina Musical a Configuració del Sistema › Privadesa i seguretat › Monitoratge de l'entrada.",
           "confirm": "Obre la configuració",
           "cancel": "Ara no",
           "destructive": false,
