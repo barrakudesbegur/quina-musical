@@ -32,8 +32,17 @@ export function pickRemote(remotes: Iterable<RemoteStatus>): RemoteStatus | null
   return [...remotes].sort((a, b) => Number(b.connected) - Number(a.connected) || b.sinceMs - a.sinceMs)[0] ?? null;
 }
 
+/** Who else reads the supervisor's socket (the Wii remote's console, wii/relay-console.ts): every message as it
+ * comes, the socket's hello done, and its close. */
+export interface RelayListener {
+  open(): void;
+  message(m: Record<string, unknown>): void;
+  closed(): void;
+}
+
 export class RelayClient {
   private socket: WebSocket | null = null;
+  private readonly listeners = new Set<RelayListener>();
   private wanted = false;
   private retry: NodeJS.Timeout | null = null;
   private remotes = new Map<string, RemoteStatus>();
@@ -69,7 +78,22 @@ export class RelayClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'relay.identify', screenId, untilMs }));
   }
 
+  /** Hear the socket too; returns a function that stops. */
+  listen(listener: RelayListener): () => void {
+    this.listeners.add(listener);
+    if (this.socket?.readyState === WebSocket.OPEN) listener.open();
+    return () => void this.listeners.delete(listener);
+  }
+
+  /** Send a message on the socket (a command, the remote's status); false when it isn't open. */
+  send(message: object): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify(message));
+    return true;
+  }
+
   stop(): void {
+    for (const l of this.listeners) l.closed();
     this.wanted = false;
     if (this.retry) clearTimeout(this.retry);
     this.socket?.terminate();
@@ -84,6 +108,7 @@ export class RelayClient {
     ws.on('open', () => {
       ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hello', role: 'admin', clientId: SUPERVISOR_CLIENT_ID }));
       if (this.screens) ws.send(this.screens);
+      for (const l of this.listeners) l.open();
     });
     ws.on('message', (data) => {
       let m: { type?: string; clients?: { role: string; clientId: string }[]; clientId?: string };
@@ -92,6 +117,7 @@ export class RelayClient {
       } catch {
         return;
       }
+      if (m && typeof m === 'object') for (const l of this.listeners) l.message(m as Record<string, unknown>);
       if (m.type === 'state') this.facts = { ...this.facts, game: showGame(m as Partial<ShowState>) };
       else if (m.type === 'relay.clients' && Array.isArray(m.clients)) this.facts = { ...this.facts, clients: m.clients.filter((c) => c.clientId !== SUPERVISOR_CLIENT_ID) };
       else {
@@ -105,6 +131,7 @@ export class RelayClient {
     ws.on('close', () => {
       if (this.socket !== ws) return;
       this.socket = null;
+      for (const l of this.listeners) l.closed();
       this.facts = { clients: null, game: this.facts.game, remote: this.facts.remote };
       this.onChange();
       if (this.wanted) this.retry = setTimeout(() => this.connect(), 1000);

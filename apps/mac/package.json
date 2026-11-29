@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@quina/protocol": "*",
+    "node-hid": "3.4.0",
     "ws": "8.22.2"
   },
   "devDependencies": {

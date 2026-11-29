@@ -514,6 +514,10 @@ export interface AppComandament {
   warning: { level: AppLevel; text: string } | null;
   lost: { title: string; lines: string[] };
   keys: { title: string; rows: { symbol: string; label: string; value: string }[]; footer: string };
+  /** macOS refused to open the remote for lack of Input Monitoring (M7): the alert, whose confirm opens that pane of
+   * System Settings (`{do: 'url'}`, x-apple.systempreferences:…Privacy_ListenEvent); null otherwise. The app shows it
+   * once per `id`. */
+  permission: { id: string; alert: AppAlert; confirm: AppAction } | null;
 }
 
 export interface AppSo {

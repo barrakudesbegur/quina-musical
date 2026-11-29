@@ -1345,7 +1345,8 @@
           }
         ],
         "footer": "Funcionen encara que una altra app estigui al davant. Opcional: la consola fa tot el que fa el comandament."
-      }
+      },
+      "permission": null
     },
     "so": {
       "title": "So",

@@ -25,6 +25,8 @@ import { MACWIIPAIR, NEEDS_ENV_LINK, RUNNABLE_STEPS, runStep, type RunningStep }
 import { cloudOrigin, detectSetup, envLinkFile, importEnvLink, readEnvLink, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
 import { T } from './strings.ts';
 import { audioClock, failures, kindWord, levelFromDb, stateName, view } from './view.ts';
+import { nodeHid, type HidBackend } from './wii/hid.ts';
+import { SupervisorRemote } from './wii/remote.ts';
 import {
   APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, toUpload,
   type LastGame, type Life, type ProjectorPreset, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
@@ -54,6 +56,8 @@ export interface SupervisorOptions {
   log?: (line: string) => void;
   /** Called when the supervisor should exit (a quit, or idle). */
   onExit?: (reason: 'quit' | 'idle') => void;
+  /** The Wii remote's HID backend (M7): node-hid unless a test gives a fake remote (wii/fake-hid.ts). */
+  hid?: () => Promise<HidBackend>;
 }
 
 type Result = { ok: boolean; message: string | null };
@@ -136,6 +140,8 @@ export class Supervisor {
   /** Keep-awake while starting (`caffeinate -w <supervisor>`); the show keeps its own from then on (keepAwakeForShow). */
   private awake: Child | null = null;
   private relay: RelayClient | null = null;
+  /** The Wii remote and the media keys (M7, wii/remote.ts): read for the supervisor's whole life. */
+  private readonly wii: SupervisorRemote;
   /** Each start gets a token; a cancel or a new start makes the old one's steps stop where they are. */
   private run = { id: 0, game: 'continue' as 'continue' | 'new' };
   private showFailures = 0;
@@ -176,6 +182,7 @@ export class Supervisor {
       link: { child: 'off', status: null },
       cloud: { origin: null, answer: null, downSinceMs: null },
       remote: null,
+      remoteRefused: false,
       sound: { devices: null, engine: null, level: null, none: false },
       displays: [],
       screens: [],
@@ -186,6 +193,7 @@ export class Supervisor {
       takeOver: null,
       windows: [],
     };
+    this.wii = new SupervisorRemote({ backend: o.hid ?? nodeHid, log: this.log, onChange: () => this.changed() });
   }
 
   // ---- lifecycle ---------------------------------------------------------------------------------------------
@@ -195,6 +203,7 @@ export class Supervisor {
     await this.recheck();
     await this.reattach();
     this.server = await serve({ onMessage: (c, m) => this.onMessage(c, m), onDisconnect: () => this.onDisconnect() });
+    this.wii.start();
     this.every(CLOUD_EVERY_MS, () => void this.pollCloud());
     this.every(10_000, () => void this.pollLan());
     this.every(2000, () => this.pollLink());
@@ -232,6 +241,7 @@ export class Supervisor {
     this.show?.detach();
     this.show = null;
     await Promise.all([this.link?.stop(), this.awake?.stop()]);
+    await this.wii.stop();
     for (const t of this.timers) clearInterval(t);
     if (this.viewTimer) clearTimeout(this.viewTimer);
     if (this.idleTimer) clearTimeout(this.idleTimer);
@@ -339,6 +349,9 @@ export class Supervisor {
   current(): AppView {
     this.world.nowMs = Date.now();
     this.world.screens = this.screensLive();
+    // The remote: this laptop's own (M7), else what another host reports through the relay.
+    this.world.remote = this.wii.status(this.relay?.facts.remote ?? null);
+    this.world.remoteRefused = this.wii.permissionRefused;
     return view(this.world);
   }
 
@@ -402,8 +415,9 @@ export class Supervisor {
         this.changed();
         return;
       case 'mediaKey':
-        // D356: the Console's default action and Parlem, through the same resolver as the Wii remote (M7).
-        this.log(`media key ${m.key}: arrives with the remote's resolver (M7)`);
+        // D356: ⏭ the Console's default action, ⏯ Parlem (or out of Pausa), through the Wii remote's resolver.
+        if (m.key !== 'next' && m.key !== 'playPause') return;
+        this.log(`media key ${m.key}: ${this.wii.mediaKey(m.key) ? 'sent' : 'nothing to send'}`);
         return;
       case 'cmd':
         void this.command(m.cmd).then(
@@ -533,8 +547,7 @@ export class Supervisor {
         return r.ok ? done : refuse(T.ack.soundFailed);
       }
       case 'rumble':
-        // The Wii remote in the supervisor (M7).
-        return refuse(T.ack.notYet);
+        return this.wii.rumble() ? done : refuse(T.ack.notNow);
       case 'openMacWiiPair':
         if (!this.world.setup.macWiiPair.done) return refuse(T.ack.noMacWiiPair);
         spawn('open', ['-a', 'MacWiiPair'], { stdio: 'ignore', detached: true }).unref();
@@ -1006,6 +1019,7 @@ export class Supervisor {
     this.world.show = { ...this.world.show, child: 'up', repertoire: ready.repertoire, token: ready.token };
     this.relay?.stop();
     this.relay = new RelayClient(`ws://127.0.0.1:${ready.port}/ws`, () => this.onRelay(), (line) => this.log(line));
+    this.wii.use(this.relay);
     this.pushScreens();
     this.relay.start();
     show.onExit(() => this.onShowExit(show));

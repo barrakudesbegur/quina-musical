@@ -749,6 +749,9 @@ function pantalles(w: World, s: AppStateName): AppPantalles {
   return { screens: w.settings.screens.map((x) => screenRow(w, s, x)), add: button(T.screens.add, cmd({ cmd: 'screen', op: 'add' })) };
 }
 
+/** System Settings › Privacy & Security › Input Monitoring. */
+export const INPUT_MONITORING_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent';
+
 function comandament(w: World): AppComandament {
   const r = w.remote;
   const paired = w.setup.remotePairing.done;
@@ -785,11 +788,20 @@ function comandament(w: World): AppComandament {
     text = t.waitLine;
     buttons = [rumble(false)];
   }
+  // macOS won't let the app read the remote: say so instead of «press a button», and open the setting from here too.
+  const openSettings: AppAction = { do: 'url', url: INPUT_MONITORING_URL };
+  if (w.remoteRefused) {
+    text = t.permissionText;
+    buttons = [button(t.permissionOpen, openSettings)];
+  }
   return {
     title: t.title, rows, text, buttons,
     warning: lowBattery ? { level: 'warn', text: t.lowBattery } : null,
     lost: { title: t.lostTitle, lines: [...t.lostLines] },
     keys: { title: t.keysTitle, rows: t.keys.map((k) => ({ ...k })), footer: t.keysFooter },
+    permission: w.remoteRefused
+      ? { id: 'inputMonitoring', alert: { title: t.permissionTitle, message: t.permissionText, confirm: t.permissionOpen, cancel: t.permissionLater, destructive: false, critical: false }, confirm: openSettings }
+      : null,
   };
 }
 

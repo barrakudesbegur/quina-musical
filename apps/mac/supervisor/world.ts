@@ -194,6 +194,8 @@ export interface World {
   cloud: CloudFacts;
   /** The Wii remote, or null when no host reported one. */
   remote: RemoteStatus | null;
+  /** macOS refused to open the remote for lack of Input Monitoring (wii/hid.ts; until it opens). */
+  remoteRefused: boolean;
   sound: SoundFacts;
   displays: AppDisplay[];
   screens: ScreenLive[];

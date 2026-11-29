@@ -267,7 +267,7 @@
     },
     {
       "image": "al-permission-input",
-      "fixture": "s05-doors",
+      "fixture": "p-comandament-permission",
       "pane": "comandament",
       "open": "swift:inputMonitoring"
     },

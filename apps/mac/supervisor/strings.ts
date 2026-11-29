@@ -464,6 +464,11 @@ export const T = {
       { symbol: 'backward.fill', label: 'Tecla ⏮ (F7)', value: 'res: Enrere vol una pulsació llarga a la consola' },
     ],
     keysFooter: 'Funcionen encara que una altra app estigui al davant. Opcional: la consola fa tot el que fa el comandament.',
+    // Input Monitoring (wii/hid.ts): only when macOS refuses to open the remote. The media keys don't need it.
+    permissionTitle: 'Quina Musical necessita permís per llegir el comandament',
+    permissionText: "Activeu Quina Musical a Configuració del Sistema › Privadesa i seguretat › Monitoratge de l'entrada.",
+    permissionOpen: 'Obre la configuració',
+    permissionLater: 'Ara no',
   },
 
   // ---- So (§2.6) -------------------------------------------------------------------------------------------------

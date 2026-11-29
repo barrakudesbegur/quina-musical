@@ -360,6 +360,24 @@ describe('the panes', () => {
     assert.deepEqual(unpaired.buttons.map((b) => b.title), ['Obre MacWiiPair']);
     assert.ok(!JSON.stringify(V('s06-round')).includes('Connectar»'));
     assert.equal(ok.keys.rows[0]!.value, 'Següent');
+    assert.equal(ok.permission, null, 'no alert while macOS lets the app read the remote');
+  });
+
+  test('Comandament: macOS refused the remote (Input Monitoring): the alert opens the setting, and says nothing of the media keys', () => {
+    const c = V('p-comandament-permission').comandament;
+    const url = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent';
+    assert.deepEqual(c.permission, {
+      id: 'inputMonitoring',
+      alert: {
+        title: 'Quina Musical necessita permís per llegir el comandament',
+        message: "Activeu Quina Musical a Configuració del Sistema › Privadesa i seguretat › Monitoratge de l'entrada.",
+        confirm: 'Obre la configuració', cancel: 'Ara no', destructive: false, critical: false,
+      },
+      confirm: { do: 'url', url },
+    });
+    assert.ok(!/multimèdia/.test(JSON.stringify(c.permission)), 'the media keys need no permission (mac-app-form.md)');
+    assert.equal(c.text, c.permission!.alert.message, 'not «press a button»: pressing does nothing until it is allowed');
+    assert.deepEqual(c.buttons.map((b) => [b.title, b.action]), [['Obre la configuració', { do: 'url', url }]]);
   });
 
   test('So: the devices, Bluetooth refused, the level, the clock', () => {
