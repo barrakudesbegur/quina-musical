@@ -3019,6 +3019,7 @@ export class Show {
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
     this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, passAt: null };
+    this.waitForPress(this.check);
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
     this.emit({ type: 'check.started', check: this.checkInfo()! });
@@ -3062,6 +3063,17 @@ export class Show {
   passes(claim: ClaimInfo): boolean {
     if (claim.outcome == null) this.evaluate(claim);
     return isPassingOutcome(claim.outcome, claim.kind);
+  }
+
+  /**
+   * The Check's next reveal waits for a press (D107): a card's Check as it comes on screen, Pausa (U107), a Review
+   * continued. «Seguides» goes off with it (D117: it goes no further than the cue), so the big button reads «Destapa»
+   * and a tap reveals, never a «Destapant…» that reveals nothing until Parlem turns it off (verify #2).
+   */
+  waitForPress(run: CheckRun) {
+    run.awaitPress = true;
+    run.autoAt = null;
+    this.checkAutoOn = false;
   }
 
   /** Auto reveals on this Check now (D117, D134): on, not turned off for it, after its first press, before its cue. */
@@ -3314,7 +3326,7 @@ export class Show {
     if (outcome === 'continue') {
       claim.status = 'checking';
       run.info.reviewing = false;
-      run.awaitPress = true;
+      this.waitForPress(run);
       claim.cueNext = run.until == null || (run.info.revealed.length > 0 && run.info.revealed.length > run.until);
       this.journal({ kind: 'claim.continued', round: claim.round, claimId: claim.claimId });
       return;
@@ -4050,8 +4062,7 @@ export class Show {
     if (run) {
       // Its marks stay; auto stops and the next reveal waits for a press (U107). The revealed song is saved with the
       // rest of the playback (pausePlayback) and resumes with it, under the Check's duck again.
-      run.autoAt = null;
-      run.awaitPress = true;
+      this.waitForPress(run);
       run.soundEndAt = null;
     }
     const t = this.throwSong;

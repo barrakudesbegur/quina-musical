@@ -3,13 +3,15 @@
 // real cards.
 import { HAS_DATA, NO_CARD, dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
-import { COMMAND_NAMES, VOLUME_DEFAULTS, checkGamePlan, replayJournal, volumeDb, type CommandName, type EventOf, type JournalEntry, type ShowEvent, type ShowEventType, type ShowScene } from '@quina/protocol';
+import { COMMAND_NAMES, PROTOCOL_VERSION, VOLUME_DEFAULTS, checkGamePlan, replayJournal, volumeDb, type CommandName, type EventOf, type JournalEntry, type ShowEvent, type ShowEventType, type ShowScene } from '@quina/protocol';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { FLOW, HOLD, INTERVAL, THROW } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
 import type { Effect, EffectOf, EffectType } from '../engine/src/show/show.ts';
 import { hookLoop, bestHook } from '../engine/src/plan/hookloop.ts';
 import { setup, songs, allCards, analyses, type Harness } from './support/harness.ts';
+import { flowOf } from '../../../packages/ui/flow.ts';
+import { checkPress } from '../../console/logic/check.ts';
 
 const find = <T extends EffectType>(effects: readonly Effect[], type: T) => effects.find((e): e is EffectOf<T> => e.type === type);
 const all = <T extends EffectType>(effects: readonly Effect[], type: T) => effects.filter((e): e is EffectOf<T> => e.type === type);
@@ -725,9 +727,49 @@ test('auto reveals in a row, one snippet after another, through the cue and no f
   assert.equal(h.show.check?.info.claimId, 'cl-2');
   h.advance(10);
   assert.deepEqual(h.show.check?.info.revealed, [], 'the next card waits for a press');
-  h.send('checkNext', { claimId: 'cl-2', step: 0 });
+  assert.equal(h.show.snapshot().check?.auto, false, '«Seguides» went off with the cue (D368: «Destapa» again)');
+  h.send('checkAuto', { on: true }); // held again
   h.until(() => h.show.scene !== 'check' || h.show.celebrationNext != null, 30);
   assert.ok(h.show.celebrationNext, 'and goes no further than the cue');
+});
+
+test('«Seguides» never stalls: a Check that waits for a press has it off, so «Destapa» reveals (verify #2)', () => {
+  const h = flow();
+  landSongs(h, 4);
+  // What the console's big button (and A) sends now (D368: «Destapa» reveals, «Destapant…» stops «Seguides»).
+  const press = () => {
+    const p = checkPress(flowOf({ v: PROTOCOL_VERSION, ...h.show.snapshot() }));
+    assert.ok(p);
+    return p;
+  };
+  h.send('claim', { cardIds: [card.id, loser.id] });
+  h.send(press().cmd, press().args);
+  // «Seguides» on, then Pausa: its end waits for a press, under the Check's Parlem (D373), and «Destapa» reveals.
+  h.send('checkAuto', { on: true });
+  h.send('pause', { on: true });
+  h.send('pause', { on: false });
+  assert.deepEqual([h.show.snapshot().check?.auto, h.show.snapshot().checkParlem], [false, true]);
+  const revealed = h.show.check!.info.revealed.length;
+  assert.equal(press().cmd, 'checkNext');
+  h.send(press().cmd, press().args);
+  assert.equal(h.show.check?.info.revealed.length, revealed + 1, 'the tap revealed');
+  // «Seguides» through the first card's cue: the next card comes on screen by itself, waiting for its first press, at
+  // «Destapa», not a «Destapant…» that waits.
+  h.send('checkAuto', { on: true });
+  h.until(() => h.show.check?.info.claimId === 'cl-2', 40);
+  assert.equal(h.show.snapshot().check?.auto, false);
+  assert.equal(press().cmd, 'checkNext');
+  h.send(press().cmd, press().args);
+  assert.equal(h.show.check?.info.revealed.length, 1, 'the tap revealed');
+  // Its fail cue, the first card's Celebration, then a later claim (verify #2: again in the Especial): at «Destapa» too.
+  h.send('checkAuto', { on: true });
+  h.until(() => h.show.scene !== 'check' || h.show.celebrationNext != null, 40);
+  if (h.show.celebrationNext) h.send('checkNext', { ...h.show.celebrationNext });
+  assert.equal(h.show.scene, 'celebration');
+  h.send('claim', { cardId: loser.id, kind: 'bingo' });
+  assert.equal(h.show.check?.info.claimId, 'cl-3');
+  assert.equal(h.show.snapshot().check?.auto, false);
+  assert.equal(press().cmd, 'checkNext');
 });
 
 test('Back during a Check undoes the landing; undecided Claims survive and wait to be checked again', () => {
