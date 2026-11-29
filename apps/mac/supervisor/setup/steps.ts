@@ -14,7 +14,10 @@ export const NEED_FREE_BYTES = 10e9;
 
 /** Where each step looks. Paths, so a test can point every one at a scratch folder. */
 export interface SetupPlaces {
+  /** The code: the packages, the pages, `.env.link`. */
   repo: string;
+  /** The data root (QUINA_ROOT, else the repo): the disk step measures its volume, where the media goes. */
+  root: string;
   /** The cloud link's folder (data/link, or QUINA_LINK_DIR): the media manifest, the Game plan. */
   linkDir: string;
   repertoire: string;
@@ -147,7 +150,7 @@ export async function systemBluetooth(): Promise<unknown> {
 }
 
 export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
-  const disk = fs.statfsSync(p.repo);
+  const disk = fs.statfsSync(p.root);
   const freeBytes = disk.bavail * disk.bsize;
   const missing = missingPackages(p.repo);
   const pagesProblem = p.distProblem(path.join(p.repo, 'apps', 'show', 'dist'), p.repo);

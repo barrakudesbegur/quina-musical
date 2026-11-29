@@ -10,13 +10,15 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { DATA } from '../../../apps/show/relay/repertoire.ts';
 
 export const REPO = path.resolve(import.meta.dirname, '../../..');
 export const SHOW = path.join(REPO, 'apps', 'show');
 
-/** The default repertoire is prepared on this machine (its analysis and decoded audio exist). */
+/** The default repertoire is prepared on this machine (its analysis and decoded audio exist, in the repo's data/ or
+ * QUINA_ROOT's, where the relay reads them). */
 export function hasPreparedRepertoire(): boolean {
-  return fs.existsSync(path.join(REPO, 'data', 'out', 'analysis', 'index.json')) && fs.existsSync(path.join(REPO, 'data', 'cache'));
+  return fs.existsSync(path.join(DATA, 'out', 'analysis', 'index.json')) && fs.existsSync(path.join(DATA, 'cache'));
 }
 
 async function freePort(): Promise<number> {

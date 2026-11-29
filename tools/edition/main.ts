@@ -25,7 +25,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { printedCardTypes, poolSongCounts } from '../../apps/cloud/laptop/preflight/checks.ts';
-import { loadRepertoire } from '../../apps/show/relay/repertoire.ts';
+import { DATA, loadRepertoire } from '../../apps/show/relay/repertoire.ts';
 import { checkEdition } from '@quina/protocol';
 import { buildEdition } from './build.ts';
 import { logoFiles, uploadLogos } from './logos.ts';
@@ -33,7 +33,7 @@ import { checkPlan, venueTimeMs, withStart, type PlanContext } from './plan.ts';
 import { uploadPlan } from './upload.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const BACKUPS = path.join(ROOT, 'data/link/backups');
+const BACKUPS = path.join(DATA, 'link', 'backups');
 const ENV_LINK = path.join(ROOT, 'apps/cloud/.env.link');
 /** Where npm was run from: relative paths are the caller's. */
 const CALLER = process.env.INIT_CWD ?? process.cwd();

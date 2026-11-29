@@ -98,7 +98,7 @@ test('detectSetup: every step, in a scratch repo', async () => {
   const apps = path.join(repo, 'Applications');
   fs.mkdirSync(path.join(apps, 'MacWiiPair.app'), { recursive: true });
   const places: SetupPlaces = {
-    repo, linkDir: link, repertoire: '2026', roots: [{ root: 'cache', dir: path.join(repo, 'cache') }],
+    repo, root: repo, linkDir: link, repertoire: '2026', roots: [{ root: 'cache', dir: path.join(repo, 'cache') }],
     analysisIndex: path.join(repo, 'index.json'), cacheDir: path.join(repo, 'cache'), applications: apps,
     nodeVersion: 'v26.13.0', execPath: '/Users/x/Applications/Quina Musical.app/Contents/Resources/node/bin/node',
     bluetooth: async () => null, playable: () => [1, 2], distProblem: () => null,
@@ -113,4 +113,15 @@ test('detectSetup: every step, in a scratch repo', async () => {
   assert.equal(s.media.songsWithoutAudio, 1, 'song 2 has no mix.flac');
   const stale = await detectSetup({ ...places, distProblem: () => 'dist/ was built from other sources' });
   assert.deepEqual([stale.pages.done, stale.pages.problem], [false, 'dist/ was built from other sources']);
+});
+
+test("detectSetup: the disk step measures the data root's volume (QUINA_ROOT), where the media goes, not the code's", async () => {
+  const root = scratch();
+  const free = fs.statfsSync(root);
+  const s = await detectSetup({
+    repo: path.join(root, 'no-such-repo'), root, linkDir: path.join(root, 'data', 'link'), repertoire: '2026', roots: [],
+    analysisIndex: path.join(root, 'none.json'), cacheDir: path.join(root, 'cache'), applications: path.join(root, 'Applications'),
+    nodeVersion: 'v26.13.0', execPath: '/usr/local/bin/node', bluetooth: async () => null, playable: () => [], distProblem: () => null,
+  });
+  assert.ok(s.disk.freeBytes > 0 && Math.abs(s.disk.freeBytes - free.bavail * free.bsize) < 1e9, `${s.disk.freeBytes} free`);
 });

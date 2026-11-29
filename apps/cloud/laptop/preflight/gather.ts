@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION, SFX_NAMES, STINGER_NAMES, SUPERVISOR_CLIENT_ID, readRemoteStatus, type RemoteStatus } from '@quina/protocol';
 import { playableSongs } from '../../../show/engine/src/analysis.ts';
-import { CACHE, DATA, loadRepertoire, MEDIA, OUT, REPO, type Repertoire } from '../../../show/relay/repertoire.ts';
+import { CACHE, loadRepertoire, MEDIA, OUT, REPO, ROOT, type Repertoire } from '../../../show/relay/repertoire.ts';
 import { distProblem } from '../../../show/relay/build-stamp.ts';
 import { CLOUD_PLAN_FILE } from '../../../show/relay/plan.ts';
 import { referenceFile, scan } from '../media-sync.ts';
@@ -201,9 +201,10 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
     ...STINGER_NAMES.filter((n) => !fs.existsSync(path.join(MEDIA, 'stingers', `${n}.mp3`))),
     ...SFX_NAMES.filter((n) => !fs.existsSync(path.join(MEDIA, 'fx', `${n}.mp3`))),
   ];
+  // The Hold index names each track's audio relative to the data root (data/cache/hold/<name>.flac).
   const holdIndex = readJson(path.join(OUT, 'hold', 'index.json')) as { files?: { name: string; pcm: string }[] } | null;
   const hold = holdIndex?.files ?? [];
-  out.push(...checks.soundsCheck(missingSounds, hold.length, hold.filter((h) => !fs.existsSync(path.resolve(REPO, h.pcm))).map((h) => h.name), w));
+  out.push(...checks.soundsCheck(missingSounds, hold.length, hold.filter((h) => !fs.existsSync(path.resolve(ROOT, h.pcm))).map((h) => h.name), w));
   // The two playlists (D366): Pausa's, and the Break's (also the doors' and the end's).
   for (const set of ['pausa', 'breaks'] as const) {
     out.push(checks.musicSetCheck(set, readJson(path.join(OUT, 'interval', set, 'index.json')), (slug) => fs.existsSync(path.join(CACHE, 'interval', set, `${slug}.flac`)), w));
@@ -256,7 +257,8 @@ async function laptopChecks(o: PreflightOptions): Promise<checks.Check[]> {
   } else {
     out.push({ group: 'Laptop', name: 'macOS settings', status: 'warn', detail: `not macOS (${process.platform}): check the audio output and sleep by hand` });
   }
-  const disk = fs.statfsSync(DATA);
+  // The media's disk: the data root's (it exists before its data/ does).
+  const disk = fs.statfsSync(ROOT);
   out.push(checks.diskCheck(disk.bavail * disk.bsize, w));
   out.push(checks.distCheck(distProblem(path.join(REPO, 'apps/show/dist'), REPO), w));
   // Chrome only for the show page and the console in Chrome (until the switch, D348): the Mac app opens its own windows.

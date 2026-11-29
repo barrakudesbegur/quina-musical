@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { RUNBOOK_COMMANDS, ensureChromeProfiles } from '../../apps/cloud/laptop/chrome-profiles.ts';
-import { NIGHT_REPERTOIRE, RepertoireError, loadRepertoire } from '../../apps/show/relay/repertoire.ts';
+import { NIGHT_REPERTOIRE, ROOT, RepertoireError, loadRepertoire } from '../../apps/show/relay/repertoire.ts';
 
 const REPO = path.resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
@@ -73,7 +73,7 @@ if (rubberband) ok(`Rubber Band (${rubberband})`);
 else missing.push('Rubber Band, for the Blend renders: brew install rubberband');
 if (fs.existsSync('/Applications/Google Chrome.app')) ok('Google Chrome');
 else missing.push('Google Chrome, for the show page in kiosk mode: https://www.google.com/chrome/');
-const free = fs.statfsSync(REPO);
+const free = fs.statfsSync(ROOT); // where the media goes: the repo, or QUINA_ROOT
 const freeGb = (free.bavail * free.bsize) / 1e9;
 if (freeGb >= MIN_FREE_GB) ok(`${freeGb.toFixed(0)} GB free`);
 else missing.push(`at least ${MIN_FREE_GB} GB free for the repertoire's media (${freeGb.toFixed(1)} GB now)`);

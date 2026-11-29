@@ -6,9 +6,10 @@ import path from 'node:path';
 import type { Repertoire } from '../../../show/relay/repertoire.ts';
 import { isSyncPath } from '../../src/domain/media-sync.ts';
 
-// repertoire.ts reads where data/out and data/link are when it loads, so these tests clear the variables that move
+// repertoire.ts reads where data/, data/out and data/link are when it loads, so these tests clear the variables that move
 // them before importing it: they test the checkout's own folders, whatever the caller's shell sets (the deploy cycle
 // sets QUINA_OUT_DIR to the main checkout's data/out for the e2e, which is outside a worktree's repo).
+delete process.env.QUINA_ROOT;
 delete process.env.QUINA_OUT_DIR;
 delete process.env.QUINA_LINK_DIR;
 delete process.env.QUINA_REPERTOIRE;
@@ -79,5 +80,5 @@ test('pull --into puts every folder at its place under another folder, keeping w
   for (const [i, r] of under.entries()) assert.equal(r.dir, path.join('/tmp/empty', path.relative(REPO, roots[i]?.dir ?? '')), r.root);
   assert.equal(under.find((r) => r.root === 'hold-cache')?.dir, path.join('/tmp/empty', 'data', 'cache', 'hold'));
   assert.equal(under.find((r) => r.root === 'cache')?.exclude?.('stretch/1/x.flac'), true);
-  assert.throws(() => rootsUnder([{ root: 'covers', dir: '/elsewhere/covers' }], '/tmp/empty', REPO), /outside the repo/);
+  assert.throws(() => rootsUnder([{ root: 'covers', dir: '/elsewhere/covers' }], '/tmp/empty', REPO), /outside the data root/);
 });

@@ -13,11 +13,12 @@ import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
 import { playableSongs } from '../../show/engine/src/analysis.ts';
 import { distProblem } from '../../show/relay/build-stamp.ts';
 import { defaultRouteInterface, lanAddresses } from '../../show/relay/lan.ts';
-import { LINK, NIGHT_REPERTOIRE, REPO, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
+import { LINK, NIGHT_REPERTOIRE, REPO, ROOT, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
 import { forkChild, keepAwake, type Child } from './children/children.ts';
 import { ShowProcess, keepAwakeForShow, type ShowReady } from './children/show.ts';
 import type { ShowUp } from '../../show/night/ipc.ts';
 import { RelayClient } from './relay-client.ts';
+import { appendPreset, readPresets } from './presets.ts';
 import { lagFromCalibration, relayScreens, screenDelayMs } from './screens.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type Settings } from './settings.ts';
@@ -29,7 +30,7 @@ import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
   APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, toUpload,
-  type LastGame, type Life, type ProjectorPreset, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
+  type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
 export const SHOW_READY_TIMEOUT_MS = 60_000;
@@ -52,7 +53,10 @@ export interface SupervisorOptions {
   home: string;
   /** The relay's port for this run (--port), instead of the setting. */
   port?: number;
+  /** The code (the repo, or the app's copy of it). */
   repo?: string;
+  /** The data root (QUINA_ROOT, else the repo): the media, the outputs, the cloud link's folder, the laptop's presets. */
+  root?: string;
   log?: (line: string) => void;
   /** Called when the supervisor should exit (a quit, or idle). */
   onExit?: (reason: 'quit' | 'idle') => void;
@@ -101,29 +105,12 @@ const readJson = (file: string): unknown => {
   }
 };
 
-const presetsFile = (repo: string): string => path.join(repo, 'data', 'projectors.json');
-
-/** Projector presets: the tracked data/projectors.json (D349), when there is one. */
-function readPresets(repo: string): ProjectorPreset[] {
-  const list = readJson(presetsFile(repo));
-  if (!Array.isArray(list)) return [];
-  return list.filter((p): p is ProjectorPreset =>
-    Boolean(p) && typeof p.id === 'string' && typeof p.name === 'string' && Number.isInteger(p.lagMs) && typeof p.includes === 'string');
-}
-
-/** The presets written back (a temp file, then a rename), as the repo keeps its JSON: two spaces, a final newline. */
-function writePresets(repo: string, presets: readonly ProjectorPreset[]): void {
-  const file = presetsFile(repo);
-  const temp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(presets.map(({ id, name, lagMs, includes }) => ({ id, name, lagMs, includes })), null, 2)}\n`);
-  fs.renameSync(temp, file);
-}
-
 const steps = <K extends string>(ids: readonly K[]): Record<K, StepRun> => Object.fromEntries(ids.map((id) => [id, 'pending'])) as Record<K, StepRun>;
 
 export class Supervisor {
   readonly home: string;
   readonly repo: string;
+  readonly root: string;
   private readonly portOverride: number | undefined;
   private readonly log: (line: string) => void;
   private readonly onExit: (reason: 'quit' | 'idle') => void;
@@ -161,6 +148,7 @@ export class Supervisor {
   constructor(o: SupervisorOptions) {
     this.home = o.home;
     this.repo = o.repo ?? REPO;
+    this.root = o.root ?? ROOT;
     this.portOverride = o.port;
     this.log = o.log ?? ((line) => console.log(`[supervisor] ${line}`));
     this.onExit = o.onExit ?? (() => process.exit(0));
@@ -173,7 +161,7 @@ export class Supervisor {
       testMode: false,
       nightRepertoire: NIGHT_REPERTOIRE,
       repertoires: availableRepertoires(),
-      presets: readPresets(this.repo),
+      presets: readPresets(this.repo, this.root),
       setup: null as unknown as SetupFacts,
       preparing: null,
       setupFailure: null,
@@ -280,6 +268,7 @@ export class Supervisor {
     const repertoire = loadRepertoire(this.world.settings.repertoire);
     return {
       repo: this.repo,
+      root: this.root,
       linkDir: LINK,
       repertoire: repertoire.name,
       roots: repertoireRoots(repertoire),
@@ -335,7 +324,7 @@ export class Supervisor {
   /** The setup steps again (S1), and the stopped preflight once set up. */
   async recheck(preflight = true): Promise<void> {
     this.world.setup = await detectSetup(this.places());
-    this.world.presets = readPresets(this.repo);
+    this.world.presets = readPresets(this.repo, this.root);
     this.pushScreens();
     const env = readEnvLink(envLinkFile(this.repo));
     this.world.cloud.origin = env.ok ? cloudOrigin(env.cloudUrl) : null;
@@ -727,17 +716,18 @@ export class Supervisor {
     }
   }
 
-  /** «Afegeix un projector» (D349): a preset in the tracked data/projectors.json, for every laptop once committed. */
+  /** «Afegeix un projector» (D349): a preset in this laptop's data/projectors.json (presets.ts: the data root's; without
+   * QUINA_ROOT the tracked one, for every laptop once committed). */
   private addPreset(c: Extract<AppCommand, { cmd: 'addPreset' }>): Result {
     const name = c.name.trim();
     const includes = c.includes.trim();
     if (!name || name.length > 80 || includes.length > 200 || !Number.isInteger(c.lagMs) || c.lagMs < -1000 || c.lagMs > 2000) return refuse(T.ack.badValue);
-    const presets = readPresets(this.repo);
+    const presets = readPresets(this.repo, this.root);
     const base = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projector';
     let id = base;
     for (let k = 2; presets.some((p) => p.id === id); k += 1) id = `${base}-${k}`;
-    writePresets(this.repo, [...presets, { id, name, lagMs: c.lagMs, includes }]);
-    this.world.presets = readPresets(this.repo);
+    appendPreset(this.root, { id, name, lagMs: c.lagMs, includes });
+    this.world.presets = readPresets(this.repo, this.root);
     // «Desa com a projector…» from a calibration: that screen takes the new preset, its calibration done.
     const cal = this.world.calibration;
     if (cal) {

@@ -2,18 +2,25 @@
 // The TypeScript twin of tools/prep/repertoire.py: apps/show/README.md › "Repertoires" documents the manifest format, and
 // tools/prep/tests/test_repertoire.py checks that both resolve a manifest to the same paths. It also names the repo's
 // layout (where media, outputs and the cloud link's folder live), so the relay, the tests and the cloud agree.
+// The data can live outside the repo (D379): QUINA_ROOT names the folder that holds data/ (for the Mac app's build,
+// ~/Library/Application Support/Quina), while the code, the manifests and the songs lists stay with the code. Unset, it
+// is the repo. Its Python twin doesn't read it: the preparation works in a checkout.
 //   node apps/show/relay/repertoire.ts [NAME|PATH]    prints the resolved repertoire as JSON
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** The repo root: relative manifest paths resolve against it. */
+/** The repo root: the code, and the tracked repertoire manifests and songs lists. */
 export const REPO = path.resolve(import.meta.dirname, '../../..');
 /** apps/show: the engine, the relay and their tests. */
 export const SHOW = path.resolve(import.meta.dirname, '..');
-/** The repo's data: what the show reads and the preparation writes, outside the apps' code. */
-export const DATA = path.join(REPO, 'data');
-/** Repertoire manifests, each repertoire's songs list and hand overrides (tracked). */
-export const REPERTOIRES_DIR = path.join(DATA, 'repertoires');
+/** The data root: the folder that holds data/ (media, outputs, cache, the cloud link's folder). The repo unless
+ * QUINA_ROOT names another (the Mac app's, D379); a manifest's relative paths, but its songs list, resolve against it. */
+export const ROOT = process.env.QUINA_ROOT ? path.resolve(process.env.QUINA_ROOT) : REPO;
+/** The data: what the show reads and the preparation writes, outside the apps' code. */
+export const DATA = path.join(ROOT, 'data');
+/** Repertoire manifests and each one's songs list (tracked, in the repo). Its hand overrides are data: by default
+ * data/repertoires/<name>/overrides under the data root. */
+export const REPERTOIRES_DIR = path.join(REPO, 'data', 'repertoires');
 /** Audio and covers: songs, effects (tracked), stingers, Hold music, celebration, Interval, covers. */
 export const MEDIA = path.join(DATA, 'media');
 /** What the preparation writes: analysis, stems and keys metadata, Signatures, Hold and Interval indexes, reports.
@@ -26,7 +33,8 @@ export const CACHE = path.join(DATA, 'cache');
  * served at /cloud/. QUINA_LINK_DIR moves it (the relay audit uses a scratch folder).
  */
 export const LINK = process.env.QUINA_LINK_DIR ? path.resolve(process.env.QUINA_LINK_DIR) : path.join(DATA, 'link');
-/** tools/prep: the preparation pipeline (Python), which the relay also runs during the show. */
+/** tools/prep: the preparation pipeline (Python), which the relay also runs during the show (the Chrome show page's
+ * Blend renders, the audition page's re-derive); it resolves the repertoire against the repo, never QUINA_ROOT. */
 export const PREP = path.join(REPO, 'tools', 'prep');
 export const REPERTOIRE_ENV = 'QUINA_REPERTOIRE';
 /**
@@ -113,16 +121,17 @@ export function loadRepertoire(spec?: string): Repertoire {
   if (!NAME_RE.test(name)) throw new RepertoireError(`${display(file)}: bad name ${JSON.stringify(name)} (lowercase letters, digits, - and _)`);
   if (inRepertoiresDir && path.basename(file, '.json') !== name) throw new RepertoireError(`${display(file)}: name ${JSON.stringify(name)} must match the file name`);
 
-  // Absolute paths stay; relative ones resolve against the repo root. Outputs default to data/out and data/cache,
-  // never to data/repertoires, which holds the tracked inputs.
-  const resolve = (value: string) => path.resolve(REPO, value);
+  // Absolute paths stay; relative ones resolve against the data root, but the songs list, which is tracked beside its
+  // manifest in the repo. Outputs default to data/out and data/cache, never to data/repertoires, which holds the
+  // tracked inputs.
+  const resolve = (value: string) => path.resolve(ROOT, value);
   const opt = (key: string, fallback: string) => resolve(str(key) || fallback);
   const dataDir = opt('dataDir', `data/out/repertoires/${name}`);
   const cacheDir = opt('cacheDir', `data/cache/repertoires/${name}`);
   return {
     name,
     manifest: file,
-    songsJson: resolve(str('songsJson')),
+    songsJson: path.resolve(REPO, str('songsJson')),
     audioDir: resolve(str('audioDir')),
     coversDir: opt('coversDir', path.join(cacheDir, 'covers')),
     cardsJson: str('cardsJson') ? resolve(str('cardsJson')) : null,
