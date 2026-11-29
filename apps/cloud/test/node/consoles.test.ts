@@ -5,8 +5,8 @@ import { EVENT_TYPES } from '@quina/protocol';
 import { ALWAYS_FORWARDED, cloudConsoleIds, isLaptopOnlyCommand, mergedClients, shouldForward, stampCloudCommand } from '../../src/domain/consoles.ts';
 import type { Command } from '@quina/protocol';
 
-test('the journal and engine health never go out as events; what phones need always does', () => {
-  for (const type of ['journal.entry', 'journal.entries', 'engine.health']) {
+test('the journal, engine health and the drum snapshot never go out as events; what phones need always does', () => {
+  for (const type of ['journal.entry', 'journal.entries', 'engine.health', 'drum']) {
     assert.equal(shouldForward(type, 0), false, type);
     assert.equal(shouldForward(type, 3), false, `${type} with consoles`);
   }
@@ -15,7 +15,7 @@ test('the journal and engine health never go out as events; what phones need alw
 });
 
 test('everything else goes out only while a console listens through the cloud', () => {
-  const consoleOnly = EVENT_TYPES.filter((t) => !ALWAYS_FORWARDED.includes(t) && !['journal.entry', 'journal.entries', 'engine.health'].includes(t));
+  const consoleOnly = EVENT_TYPES.filter((t) => !ALWAYS_FORWARDED.includes(t) && !['journal.entry', 'journal.entries', 'engine.health', 'drum'].includes(t));
   assert.ok(consoleOnly.includes('claim.opened'));
   assert.ok(consoleOnly.includes('command.rejected'));
   for (const type of consoleOnly) {

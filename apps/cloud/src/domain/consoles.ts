@@ -7,9 +7,10 @@ import { FORWARDED_EVENT_TYPES } from './projection.ts';
  * Never sent to the cloud as events: the journal travels as `link.journal`; engine health is local chatter; the
  * relay's plan push never rides along (the cloud has its own, and `link.plan` carries a laptop's newer one); the Wii
  * Remote's status (remote.status) is for the laptop's consoles only; so is the relay's test mode (relay.mode, the
- * console's «Proves»), which only the show laptop and a LAN tablet may see.
+ * console's «Proves»), which only the show laptop and a LAN tablet may see. The drum's snapshot (`drum`, D348) stays
+ * on the LAN until the cloud's projector pages need it (the plan's M6).
  */
-export const NEVER_FORWARDED = ['journal.entry', 'journal.entries', 'engine.health', 'relay.plan', 'remote.status', 'relay.mode'] as const;
+export const NEVER_FORWARDED = ['journal.entry', 'journal.entries', 'engine.health', 'relay.plan', 'remote.status', 'relay.mode', 'drum'] as const;
 
 /**
  * Commands the cloud never relays: the test tools (the console's «Proves») reset the show page or jump it to a round,

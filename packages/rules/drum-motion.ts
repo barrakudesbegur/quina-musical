@@ -4,9 +4,10 @@
 // wheel/drum.ts today, the projector page later, D348). Every motion is one call to the shared solver
 // (drum-solver.ts), written down as a `DrumSolve` (the call and its arguments, its seed included), so a page that is
 // sent it solves the very same motion (`solveMotion`), as the phones replay a Spin from its public seed (D237).
-// Pure: no DOM, no audio, no clock of its own.
-import { drumRandom } from '@quina/protocol';
+// Pure: no DOM, no audio, no clock of its own. The call's type (DrumSolve) is the protocol's: the `drum` event carries it.
+import { drumRandom, type DrumMotionKind, type DrumSolve } from '@quina/protocol';
 import { FIXED_STEP } from './drum-physics.ts';
+export type { DrumMotionKind, DrumSolve } from '@quina/protocol';
 import { brakeRest, brakeSpin, coastSpin, glideSpin, hoverSpin, landingBrake, positionAt, solveSpin, tickTimes, velocityAt, type Solution, type Tick } from './drum-solver.ts';
 
 // drum-back (D249): a card that comes back (Back, a cancelled Spin or Suspense) goes to its own place in the round's
@@ -78,26 +79,6 @@ export function returnOnto(cardCount: number, from: number, velocity: number, ta
   return chained(brake, at, glide);
 }
 
-/**
- * One motion as the solver call that makes it, with every argument (a seed, never a random source), so anyone who has
- * it solves the same motion (`solveMotion`). Positions are in cards of the drum's order, times in seconds.
- * - `spin`: a Spin onto card `targetIndex` in `durationSec` (solveSpin, from the public spinSeed, D237);
- * - `coast`: a Suspense's coast (coastSpin), its resting card and second wander's phase drawn from `seed`;
- * - `hover`: over a Suspense's loop, swing onto a teased card by `arriveSec` and hover there (hoverSpin);
- * - `landingBrake`: a released Suspense brakes onto its card at the landing (landingBrake);
- * - `return`: a cancel, or a Back while the drum moves: brake, then glide onto `target` (returnOnto, GLIDE_SEC);
- * - `turn`: a Back from rest: glide the short way onto `target` (glideOnto, TURN_SEC);
- * - `still`: on card `index` at once (reduced motion, or nothing to move).
- */
-export type DrumSolve =
-  | { solver: 'spin'; cardCount: number; fromIndex: number; targetIndex: number; durationSec: number; isCalm: boolean; minLaps: number; seed: number }
-  | { solver: 'coast'; cardCount: number; fromIndex: number; durationSec: number; spinUpSec: number; minLaps: number; amp1: number; period1: number; amp2: number; period2: number; seed: number }
-  | { solver: 'hover'; cardCount: number; fromPosition: number; velocity: number; targetIndex: number; arriveSec: number; durationSec: number }
-  | { solver: 'landingBrake'; cardCount: number; fromPosition: number; velocity: number; targetIndex: number; durationSec: number }
-  | { solver: 'return'; cardCount: number; from: number; velocity: number; target: number | null }
-  | { solver: 'turn'; cardCount: number; from: number; velocity: number; target: number }
-  | { solver: 'still'; cardCount: number; index: number };
-
 /** The motion a `DrumSolve` describes: the same call the engine made, so the same samples. */
 export function solveMotion(call: DrumSolve): Solution {
   switch (call.solver) {
@@ -124,9 +105,6 @@ export function solveMotion(call: DrumSolve): Solution {
       return glideSpin({ cardCount: call.cardCount, fromIndex: call.index, delta: 0, durationSec: FIXED_STEP });
   }
 }
-
-/** A Spin lands on its target; a brake (cancelled Spin) or a turn (Back) stops on a card; a coast never lands. */
-export type DrumMotionKind = 'spin' | 'brake' | 'turn' | 'coast';
 
 /** The motion the drum is replaying, on the audible audio clock (context seconds). */
 export interface DrumSpin {

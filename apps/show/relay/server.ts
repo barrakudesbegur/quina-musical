@@ -39,6 +39,7 @@ import { TEST_MODE_BANNER, relayAcceptsCommand, relayModeMessage } from './gate.
 import { defaultRouteInterface, describeAddress, lanAddresses, type LanAddress } from './lan.ts';
 import { LaptopPlan, PLAN_BASE_HEADER, parsePlanBase, type CurrentPlan } from './plan.ts';
 import { ShowStates } from './show-states.ts';
+import { LatestDrum } from './drum-snapshot.ts';
 import { CACHE, LINK, MEDIA, NIGHT_REPERTOIRE, OUT, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
 
 const args = process.argv.slice(2);
@@ -509,6 +510,7 @@ function isEnginePath(pathname: string): boolean {
 // - Every paired socket hears the relay's test mode (`relay.mode`) right after its hello.
 // - The show page's `state` is kept per show socket (relay/show-states.ts): a hello hears the latest sender's; when that
 //   page closes the listeners get the remaining page's (or it is asked for it), and with none left, no state at all.
+// - So is its latest `drum` snapshot (relay/drum-snapshot.ts, D348): a hello hears it after the state; it goes with the page.
 interface Client {
   role: Role | 'unknown';
   clientId: string;
@@ -522,6 +524,8 @@ PLAN.start();
 const wss = new WebSocketServer({ noServer: true });
 /** Each show page's last state, by socket: the consoles hear the latest sender's, and never a closed page's. */
 const showStates = new ShowStates<WebSocket>();
+/** The show page's latest `drum` snapshot, for a page that connects later. */
+const latestDrum = new LatestDrum<WebSocket>();
 const LOCAL_ROLES: readonly Role[] = ['show', 'cloud'];
 const LISTENERS: readonly Role[] = ['tablet', 'admin', 'drum', 'cloud'];
 const JOURNAL_EVENTS = new Set(['journal.entry', 'journal.entries']);
@@ -559,6 +563,8 @@ wss.on('connection', (socket: WebSocket, req: http.IncomingMessage) => {
       if (self.role === 'show') showStates.connected(socket);
       const state = showStates.current();
       if (state && receives(self, 'state')) socket.send(JSON.stringify(state));
+      const drum = latestDrum.current();
+      if (drum && receives(self, 'drum')) socket.send(drum);
       socket.send(JSON.stringify(planMessage(PLAN.current())));
       socket.send(JSON.stringify(relayModeMessage(TEST_MODE)));
       if (isConsole(self)) for (const [clientId, status] of remoteStatuses) if (clientId !== self.clientId) socket.send(JSON.stringify(status));
@@ -587,6 +593,7 @@ wss.on('connection', (socket: WebSocket, req: http.IncomingMessage) => {
       if (!relayAcceptsCommand(message.cmd, self.role, TEST_MODE)) return;
     } else if (self.role !== 'show') return;
     if (message.type === 'state') showStates.sent(socket, message as unknown as ShowState);
+    if (message.type === 'drum') latestDrum.sent(socket, JSON.stringify(message));
     // Who sent a command (D234's lock mirror): the relay's word, overwriting any a console set, so none can speak for
     // another. On the link's socket a `cloud:<id>` the cloud stamped is kept (each cloud console is its own sender),
     // else they carry the link's; a client without a clientId sends none.
@@ -616,6 +623,7 @@ wss.on('connection', (socket: WebSocket, req: http.IncomingMessage) => {
  * left they keep "no show page" (relay.clients), and a console that says hello hears no state.
  */
 function showPageLeft(socket: WebSocket): void {
+  latestDrum.left(socket);
   const left = showStates.left(socket);
   if (left.kind === 'replay') {
     const text = JSON.stringify(left.state);

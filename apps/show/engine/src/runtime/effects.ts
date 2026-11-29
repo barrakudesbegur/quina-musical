@@ -1,15 +1,15 @@
-// The machine's effects, carried out on the engine's audio objects (runtime/core.ts). What only a page shows (the
-// flash of a rejected command, the status line, the pause overlay, a fresh reload) is the host's: it hears every
-// effect after this (Engine.onEffect).
+// The machine's effects, carried out on the engine's audio objects (runtime/core.ts). The drum's part of an effect
+// comes right after it (runtime/drum.ts). What only a page shows (the flash of a rejected command, the status line,
+// the pause overlay, a fresh reload) is the host's: it hears every effect after this (Engine.onEffect).
 import { makeEvent, AUTO_SOUNDS_DEFAULT, MUSIC_SETS } from '@quina/protocol';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { Effect } from '../show/show.ts';
 import { HOLD, LOOP, THROW } from '../config.ts';
-import { cancelTransition, landed, replaySong, startSuspense, startTransition, suspenseBar, suspenseHover } from './transitions.ts';
+import { cancelTransition, landed, replaySong, startSuspense, startTransition, suspenseBar } from './transitions.ts';
 import { celebrationMusic, dropCurrentSong, playSfx, prefetch, songToHoldMusic, stopAll } from './music.ts';
 import { pausePlayback, resumePlayback } from './pause.ts';
 import { soundTest } from './sound-test.ts';
-import { addTask, cardsFor, machine, playerOf, stopSets, type EngineCore } from './core.ts';
+import { addTask, machine, playerOf, stopSets, type EngineCore } from './core.ts';
 
 export function apply(core: EngineCore, effect: Effect): void {
   const { ctx, graph, rt, holdMusic, winningLoop, sets, doorsPlayer, throwPlayer, voicePlayer, drumRoll, checkPlayer, host } = core;
@@ -53,18 +53,9 @@ export function apply(core: EngineCore, effect: Effect): void {
       SYNTHS.downlifter(ctx, graph.synthBus, { t0: now + 0.02, t1: now + HOLD.rewindSec + 0.2, peakDb: -15 });
       return;
     case 'drumBack':
-      core.drum.turnBack({ audible: host.clock.audible(), cards: cardsFor(core, effect.ids), targetId: effect.insertId, select: effect.selectId != null });
-      core.drumChanged();
-      return;
-    case 'drumReset': {
-      core.drum.spin = null;
-      // A restored Game's last landing stays under the pointer; otherwise any card may be.
-      // The engine's order (drumOrder from the round's public drumSeed, D237), so the phones lay out the same drum.
-      const cards = cardsFor(core, effect.ids);
-      core.drum.setCards(cards, Math.max(0, cards.findIndex((card) => card.id === effect.selectId)));
-      core.drumChanged();
-      return;
-    }
+    case 'drumReset':
+    case 'suspenseHover':
+      return; // the drum's alone (runtime/drum.ts)
     case 'stopAll':
       return stopAll(core, effect.fadeSec);
     case 'sfx':
@@ -80,8 +71,6 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'suspenseBar':
       if (core.spinCut) return void core.spinCut.bars.push(effect);
       return suspenseBar(core, effect);
-    case 'suspenseHover':
-      return suspenseHover(core, effect);
     case 'prepareBlend':
       core.blends.retain([effect.aSongId]);
       return void core.blends.prepare(effect);

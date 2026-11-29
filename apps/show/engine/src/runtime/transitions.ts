@@ -1,16 +1,15 @@
 // The Spin, the Suspense and their cancel, as the machine's effects carry them out: B scheduled sample-exactly so its
-// hook downbeat sounds at T, A's exit, the build's bars, and the drum's motion onto the card.
+// hook downbeat sounds at T, A's exit, the build's bars. The drum's part of each comes after it (runtime/drum.ts).
 import { Deck } from '../audio/deck.ts';
 import { applyPlan } from '../audio/scheduler.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { DecoyEvent } from '../plan/recipes.ts';
 import type { EffectOf, ShowPlan } from '../show/show.ts';
 import { HOLD, SUSPENSE } from '../config.ts';
-import { randomSeed } from '../rng.ts';
-import { addTask, cardsFor, stopSets, type EngineCore } from './core.ts';
+import { addTask, stopSets, type EngineCore } from './core.ts';
 
 export function startTransition(core: EngineCore, { plan, fromHoldMusic, drum: wheel }: EffectOf<'startTransition'>): void {
-  const { rt, graph, drum } = core;
+  const { rt, graph } = core;
   finishSpinCut(core); // a Suspense released before its Spin was cut
   const entry = core.loader.get(plan.b.songId);
   if (!entry) throw new Error(`song ${plan.b.songId} is not decoded`);
@@ -37,22 +36,6 @@ export function startTransition(core: EngineCore, { plan, fromHoldMusic, drum: w
   rt.incoming = deck;
   rt.outgoing = outgoing;
   rt.current = outgoing;
-
-  if (wheel.brake) {
-    // The drum has been coasting since the Suspense opened: it brakes onto the card exactly at T.
-    drum.brakeTo({ audible: core.host.clock.audible(), targetId: wheel.targetId, landAt: plan.T });
-    core.drumChanged();
-    return;
-  }
-  // Drum: the last counted card leaves, then a solved Spin lands on the target at T.
-  drum.settle();
-  if (wheel.removeId != null) drum.removeCard(wheel.removeId);
-  const t0 = performance.now();
-  // The public spinSeed (D237): a phone's solver replays this very Spin.
-  const solution = drum.startSpin({ targetId: wheel.targetId, startCtx: plan.spinStart, landAt: plan.T, durationSec: plan.D, minLaps: wheel.minLaps, seed: wheel.seed });
-  const cards = drum.cards.length;
-  core.spinStats.set(plan, { method: solution.method, scale: solution.scale, laps: Math.abs(solution.traveled) / cards, solveMs: performance.now() - t0, cards });
-  core.drumChanged();
 }
 
 // A Decoy (a Suspense tease of a song the drum hovers over): low-passed, cut off by a tape stop. It plays through the fx
@@ -124,8 +107,8 @@ export function finishSpinCut(core: EngineCore): void {
   for (const bar of cut.bars) suspenseBar(core, bar);
 }
 
-export function startSuspense(core: EngineCore, { open, fromHoldMusic, drum: wheel, fromSpin }: EffectOf<'startSuspense'>): void {
-  const { rt, drum } = core;
+export function startSuspense(core: EngineCore, { open, fromHoldMusic, fromSpin }: EffectOf<'startSuspense'>): void {
+  const { rt } = core;
   if (fromSpin) spinIntoSuspense(core, fromSpin);
   // Over A's loop A keeps playing (its phrase repeats by `cue` effects); otherwise it exits, or fades if it can't.
   const keepsA = open.loop != null && rt.current?.songId === open.loop.songId;
@@ -141,25 +124,6 @@ export function startSuspense(core: EngineCore, { open, fromHoldMusic, drum: whe
   rt.incoming = null;
   rt.outgoing = outgoing;
   rt.current = outgoing;
-  drum.settle();
-  if (wheel.removeId != null) drum.removeCard(wheel.removeId);
-  drum.coast({
-    startCtx: open.spinStart,
-    durationSec: SUSPENSE.autoReleaseSec + 15,
-    spinUpSec: SUSPENSE.coastSpinUpSec,
-    amp1: SUSPENSE.wanderCards[0],
-    period1: SUSPENSE.wanderBars[0] * open.bar,
-    amp2: SUSPENSE.wanderCards[1],
-    period2: SUSPENSE.wanderBars[1] * open.bar,
-    seed: randomSeed(), // secure: where it waits gives nothing away; a page re-solves the coast from it
-  });
-  core.drumChanged();
-}
-
-/** Over a Suspense's loop the drum swings to the song being teased. */
-export function suspenseHover(core: EngineCore, { cardId, at, until }: EffectOf<'suspenseHover'>): void {
-  core.drum.hoverTo({ audible: core.host.clock.audible(), targetId: cardId, arriveAt: at, until });
-  core.drumChanged();
 }
 
 export function landed(core: EngineCore, plan: ShowPlan): void {
@@ -176,7 +140,7 @@ export function landed(core: EngineCore, plan: ShowPlan): void {
 
 // A cancelled Spin: the build stops at once. A cancelled Suspense (`backOut`, D144) backs out instead: the build's
 // layers, echoes and high-pass fade away over SUSPENSE.backOutSec while the song comes back up, under a long fall.
-export function cancelTransition(core: EngineCore, { keepOutgoing, drum: wheel, backOut = false, recueA }: EffectOf<'cancelTransition'>): void {
+export function cancelTransition(core: EngineCore, { keepOutgoing, backOut = false, recueA }: EffectOf<'cancelTransition'>): void {
   const { rt, ctx, graph } = core;
   finishSpinCut(core);
   const now = ctx.currentTime;
@@ -196,8 +160,6 @@ export function cancelTransition(core: EngineCore, { keepOutgoing, drum: wheel, 
   }
   rt.outgoing = null;
   SYNTHS.downlifter(ctx, graph.synthBus, { t0: now, t1: now + (backOut ? fade + 0.8 : 0.9), peakDb: backOut ? -18 : -14 });
-  core.drum.cancelSpin({ audible: core.host.clock.audible(), cards: cardsFor(core, wheel.ids), targetId: wheel.insertId, select: wheel.selectId != null });
-  core.drumChanged();
 }
 
 /**

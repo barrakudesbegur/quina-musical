@@ -28,3 +28,27 @@ export function drumOrder(songIds: readonly number[], drumSeed: number): number[
   }
   return out;
 }
+
+/**
+ * One drum motion as the solver call that makes it (packages/rules/drum-motion.ts `solveMotion`), with every argument
+ * and its seed, so a page solves the very motion the engine plays (D348: the projector page re-solves, as the phones do,
+ * D237). Positions are in cards along the drum's order, times in seconds.
+ * - `spin`: a Spin onto card `targetIndex` in `durationSec`, from the public spinSeed;
+ * - `coast`: a Suspense's coast, its resting card and second wander's phase drawn from `seed`;
+ * - `hover`: over a Suspense's loop, swing onto a teased card by `arriveSec` and hover there;
+ * - `landingBrake`: a released Suspense brakes onto its card at the landing;
+ * - `return`: a cancel, or a Back while the drum moves: it brakes, then glides onto `target`;
+ * - `turn`: a Back from rest: it glides the short way onto `target`;
+ * - `still`: on card `index` at once (reduced motion, or nothing to move).
+ */
+export type DrumSolve =
+  | { solver: 'spin'; cardCount: number; fromIndex: number; targetIndex: number; durationSec: number; isCalm: boolean; minLaps: number; seed: number }
+  | { solver: 'coast'; cardCount: number; fromIndex: number; durationSec: number; spinUpSec: number; minLaps: number; amp1: number; period1: number; amp2: number; period2: number; seed: number }
+  | { solver: 'hover'; cardCount: number; fromPosition: number; velocity: number; targetIndex: number; arriveSec: number; durationSec: number }
+  | { solver: 'landingBrake'; cardCount: number; fromPosition: number; velocity: number; targetIndex: number; durationSec: number }
+  | { solver: 'return'; cardCount: number; from: number; velocity: number; target: number | null }
+  | { solver: 'turn'; cardCount: number; from: number; velocity: number; target: number }
+  | { solver: 'still'; cardCount: number; index: number };
+
+/** A Spin lands on its target; a brake (a cancelled Spin) or a turn (Back) stops on a card; a coast never lands. */
+export type DrumMotionKind = 'spin' | 'brake' | 'turn' | 'coast';

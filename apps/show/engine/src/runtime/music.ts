@@ -100,8 +100,6 @@ export function stopAll(core: EngineCore, fadeSec: number): void {
   finishSpinCut(core);
   const now = ctx.currentTime;
   graph.glide(graph.master.gain, -80, fadeSec);
-  core.drum.freeze(core.host.clock.audible());
-  core.drumChanged();
   const decks = [rt.current, rt.incoming, rt.outgoing];
   rt.current = rt.incoming = rt.outgoing = null;
   core.checkPlayer.cancel();

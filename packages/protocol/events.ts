@@ -32,6 +32,7 @@ import {
   type WinKind,
 } from './vocabulary.ts';
 import { isCloudConsoleId } from './commands.ts';
+import type { DrumMotionKind, DrumSolve } from './drum.ts';
 import type { JournalEntry } from './journal.ts';
 import type { GamePlan } from './plan.ts';
 
@@ -896,6 +897,31 @@ export interface CelebrationStarted {
   celebration: CelebrationInfo;
 }
 
+/**
+ * The drum as the engine has it (D348), whole, on every change: its cards, where it rests, the card selected and the
+ * motion playing. A page draws it by solving the motion's call again (`solveMotion`, packages/rules/drum-motion.ts:
+ * the same samples, so the same tile at the same time) and replaying it between `startMs` and its end, on its own
+ * clock mapped to the show's (D277). The relay keeps the latest for a page that connects later. LAN only for now: the
+ * link doesn't forward it to the cloud. Times are sound-out epoch ms: when the sound of that moment leaves the speakers.
+ */
+export interface DrumSnapshot {
+  v: ProtocolVersion;
+  type: 'drum';
+  /** The cards on the drum, in its order (the round's drumOrder, D237; song ids). */
+  cards: number[];
+  /** Where the drum rests while no motion plays, in cards along `cards`. */
+  rest: number;
+  /** The card the pointer is locked on (a landing's, or a card that came back), or null. */
+  selectedId: number | null;
+  /**
+   * The motion playing, or null. It starts at `startMs` from where the drum is; at `landMs` it is on `targetId`'s card
+   * (selected then), or, with no target, it stops or keeps coasting; once its samples are over the drum rests where it
+   * ended.
+   */
+  motion: { solve: DrumSolve; kind: DrumMotionKind; targetId: number | null; startMs: number; landMs: number } | null;
+  atMs: number;
+}
+
 /** Everything the show engine emits. */
 export type ShowEvent =
   | ShowState
@@ -919,7 +945,8 @@ export type ShowEvent =
   | CheckCue
   | CheckReviewing
   | ClaimDecided
-  | CelebrationStarted;
+  | CelebrationStarted
+  | DrumSnapshot;
 export type ShowEventType = ShowEvent['type'];
 /** One event by type, for example `EventOf<'transition.landed'>`. */
 export type EventOf<T extends ShowEventType> = Extract<ShowEvent, { type: T }>;
@@ -947,6 +974,7 @@ export const EVENT_TYPES = Object.freeze([
   'check.reviewing',
   'claim.decided',
   'celebration.started',
+  'drum',
 ] as const satisfies readonly ShowEventType[]);
 
 // ---- relay messages -------------------------------------------------------------------------------------

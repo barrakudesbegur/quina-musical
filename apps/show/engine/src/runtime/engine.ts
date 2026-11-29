@@ -10,7 +10,7 @@ import { indexPools, playableSongs } from '../analysis.ts';
 import { LocalJournal, chooseResume, parseJournalLines, type CloudCopy } from '../journal-store.ts';
 import { Show, type Effect, type ShowOptions } from '../show/show.ts';
 import type { PrintedCard } from '../game/cards.ts';
-import { secureRandom } from '../rng.ts';
+import { randomSeed, secureRandom } from '../rng.ts';
 import { AUDIO_WATCHDOG, ENGINE, THROW } from '../config.ts';
 import {
   checkGamePlan,
@@ -26,9 +26,10 @@ import {
   type GameRecord,
 } from '@quina/protocol';
 import { apply } from './effects.ts';
+import { drumEffect, drumSnapshot } from './drum.ts';
 import { songAudibleEnd } from './music.ts';
 import { audioWatchdog, silenceWatchdog } from './watchdogs.ts';
-import { allSets, createCore, type EngineCore } from './core.ts';
+import { allSets, cardsFor, createCore, type EngineCore } from './core.ts';
 import type { EngineHost, EngineOptions } from './host.ts';
 
 /** How a boot resumed a Game: from the laptop's own journal or the cloud's copy, and where in it. */
@@ -100,6 +101,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
       for (const effect of effects) {
         try {
           apply(core, effect);
+          applyDrum(core, effect);
         } catch (error) {
           host.log.error('effect failed', effect.type, error); // the watchdog hears a silence it causes (silenceHeard)
           continue;
@@ -107,11 +109,28 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         for (const listener of effectListeners) listener(effect);
       }
     },
-    () => {
+    // Every drum change: the whole drum to the relay and the pages (D348), then whoever draws it here.
+    (core) => {
+      core.bus.emit(drumSnapshot(core.drum, (t) => host.clock.ctxToEpochMs(t), host.nowMs()));
       for (const listener of drumListeners) listener();
     },
   );
   const { ctx, bus } = core;
+
+  /** An effect's drum part, after its sound: the motion, a Spin's solve stats for the HUD, and the snapshot. */
+  function applyDrum(core: EngineCore, effect: Effect): void {
+    const t0 = performance.now();
+    const { changed, spin } = drumEffect(core.drum, effect, {
+      audible: () => host.clock.audible(),
+      cards: (ids) => cardsFor(core, ids),
+      seed: () => randomSeed(), // secure: where a Suspense's coast waits gives nothing away; a page re-solves it from it
+    });
+    if (spin && effect.type === 'startTransition') {
+      const cards = core.drum.cards.length;
+      core.spinStats.set(effect.plan, { method: spin.method, scale: spin.scale, laps: Math.abs(spin.traveled) / cards, solveMs: performance.now() - t0, cards });
+    }
+    if (changed) core.drumChanged();
+  }
 
   /** Whether a command may reach the machine: any but a test tool, which needs the relay in test mode. */
   const testToolAllowed = (cmd: unknown): boolean => {
