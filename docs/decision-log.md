@@ -2291,3 +2291,12 @@ The user, to quina-musical-f5, after hearing where the engine starts the synthes
 - The playlists: Pool 1 and Pool 2 for the rounds; «pause» (Spotify 0XTlZPUpt7xPoPxk4AUU3O) in Pausa; «break» (Spotify 0fvoRGCC8zXqDyj5uLhJVg) for the Break, the doors (start) and the end; Zelda's «Parasail Minigame» (Breath of the Wild) for a round's intro.
 - Proposed by f5, pending the user: remove «Música d'espera» (it would do what Pausa does); Parlem with nothing playing only turns Parlem on, with no music; D228 (picking the pause set in the Descans) conflicts and is asked.
 By: the user (to quina-musical-f5). Source: its report of 29 Nov. Supersedes: D346. Amends: D318, D345, D347, D268 (part C), U97. Lives in: requirements/show-and-music.md › Hold music, Pausa; event.md › The songs.
+
+### D367 · D366's details: Parlem alone stays silent, the Descans keeps the pause set, Back puts back what played · 2026-11-29 · Active; the watchdog and a failed load pending
+The user's answers to quina-musical-f5 on D366's pending parts:
+- Parlem pressed with nothing playing: "(a) Parlem only turns Parlem on, and the silence stays, as after Panic."
+- D228: "(b) Keep the choice as an exception": the Descans can still play the pause set without Pausa mode.
+- The silence watchdog entering Pausa: rejected ("I dont think thi is a good idea"), and the next song failing to load is an error like it ("maybe this should also be an exeption because it is an error"); both pending one question with the user: (a) put the music back (in a round, the last landed song looping, ducked under Parlem; elsewhere the break set) plus a console alert (f5's recommendation); (b) an alert only; (c) nothing.
+- The rare Back cases and a song too short to loop (the user asked "Should this be an exeption:?"; f5 answered and builds unless the user objects): Back puts back what played before the landing (D345): a pause-set start brings Pausa mode back with it, a Celebration's music comes back, a Suspense what it started from; a song too short to loop loops back to its hook.
+- «Música d'espera» is removed (no objection). So Pausa comes on by itself only after a restarted show page and when Back restores a pause-set start.
+By: the user (to quina-musical-f5). Source: its report of 29 Nov. Amends: D366, D228, D345. Lives in: requirements/show-and-music.md › Hold music, Pausa.
