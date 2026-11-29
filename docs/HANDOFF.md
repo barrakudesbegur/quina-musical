@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D375**, **U251**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D376**, **U251**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -27,7 +27,7 @@ The user: "I expect that when you finish, you leave everything deployed and the 
 - **Done tonight:** the phones' stickers sized after the 0.6 upload (28165cbd); deployed 626a6c50 from e1e7bf85; the Mac app's mockups with D369's defaults (https://claude.ai/code/artifact/b28f8858-a230-42e6-8ac5-78194b50258c; images in …/scratchpad/macmock/final, the throwaway renderer in macmock/render).
 - **Deployed 98a6e66a from 34759da1** (D366/D367, D368, D371).
 - **The plan:** temp/mac-app/plan.md (git-ignored; with the one-day check's harness, the Rubber Band port and the mockups copied beside it): milestones M1–M10 in three lanes (App, Swift, Engine), the must-fixes' places, the from-scratch test. Defaults taken: the test on this Mac in a fresh clone, the real 7 GB download, the online projector public (U249 still open), rounds 1–2 fully then «Mode proves» jumps, the spare laptop Apple silicon (U250).
-- **Running (two agents until the user wakes, the user's limit):** M2 (the Swift app and `npm run mac`; brief …/scratchpad/briefs/m2-swift.md, worktree wt-m2) and M4a (the engine's core split and the pure drum motion; m4a-core-split.md, wt-m4a). Built and pushed: M1 (e89e178e), M3a (a143aa37), D368 whole (23a06e9e, bbdeac74, d5346c43), D371 (34759da1). Next: M4b (the Node host) after M4a; M5 (the display page) after M4a and M2; M7 (the Wii remote in the supervisor).
+- **Running (two agents until the user wakes, the user's limit):** M6 (the online projector through the cloud; brief …/scratchpad/briefs/m6-cloud-projector.md, wt-m6) and M8a (the supervisor runs the real show; m8a-wire-supervisor.md, wt-m8a). Built and pushed: M1, M2, M3a, M4a, M4b (facf4dd0), M5 (7f80a9e7), D368 whole, D371. Next: M8b (the Swift side: WebWindows for the screens and the Console, the WKWebView drum check, the login item), M7 (the Wii remote and media keys in the supervisor), then M9 (the from-scratch verify, plan §5) and the 3-hour soak. Deploy after M6 (protocol and cloud changes since 98a6e66a).
 
 ## Before (29 Nov, early hours, the user asleep): work on alone, few agents
 
