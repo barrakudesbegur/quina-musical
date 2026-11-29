@@ -37,6 +37,7 @@ import { ShowStates } from './show-states.ts';
 import { LatestDrum } from './drum-snapshot.ts';
 import { hearsScreens, ScreensHub } from './screens.ts';
 import { clockPong, relayClockMs } from './clock-ping.ts';
+import { Faults } from './faults.ts';
 import { forProjector, projectorRewrite } from './projector.ts';
 import { CACHE, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
 
@@ -437,6 +438,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   const latestDrum = new LatestDrum<Peer>();
   /** The projector screens' names and delays, and «Identifica» (relay/screens.ts, D349). */
   const screens = new ScreensHub();
+  /** What a handler threw, logged once per kind; its message is dropped (relay/faults.ts). */
+  const faults = new Faults();
   const LOCAL_ROLES: readonly Role[] = ['show', 'cloud'];
   const LISTENERS: readonly Role[] = ['tablet', 'admin', 'drum', 'cloud'];
   const JOURNAL_EVENTS = new Set(['journal.entry', 'journal.entries']);
@@ -469,6 +472,13 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       } catch {
         return;
       }
+      try {
+        handle(message);
+      } catch (error) {
+        faults.report({ where: 'message', role: self.role, type: message.type }, error);
+      }
+    };
+    function handle(message: Record<string, unknown>): void {
       if (message.v !== PROTOCOL_VERSION) return; // wrong or missing protocol version
       if (message.type === 'hello') {
         const role = (ROLES as readonly unknown[]).includes(message.role) ? (message.role as Role) : null;
@@ -546,21 +556,25 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         if (other === peer || !other.open) continue;
         if (isCommand ? info.role !== 'show' : !receives(info, message.type)) continue;
         // A projector page hears only what it draws, the state redacted (relay/projector.ts), worked out once per message.
-        if (info.role === 'drum' && !isCommand) projectorText ??= forProjector(message, text);
+        if (info.role === 'drum' && !isCommand) projectorText ??= projectorTextOf(message, text);
         const out = info.role === 'drum' && !isCommand ? projectorText : text;
         if (out) other.send(out);
       }
-    };
+    }
     const close = (): void => {
       clients.delete(peer);
-      showPageLeft(peer);
-      // The host's remote goes with its socket: the other consoles see it disconnected.
-      if (remoteHosts.get(self.clientId) === peer) {
-        remoteHosts.delete(self.clientId);
-        rememberRemote(null, self.clientId, { connected: false, battery: null, sinceMs: Date.now() });
+      try {
+        showPageLeft(peer);
+        // The host's remote goes with its socket: the other consoles see it disconnected.
+        if (remoteHosts.get(self.clientId) === peer) {
+          remoteHosts.delete(self.clientId);
+          rememberRemote(null, self.clientId, { connected: false, battery: null, sinceMs: Date.now() });
+        }
+        broadcast(clientList());
+        if (self.role === 'cloud') sendLinkCloud();
+      } catch (error) {
+        faults.report({ where: 'close', role: self.role, type: null }, error);
       }
-      broadcast(clientList());
-      if (self.role === 'cloud') sendLinkCloud();
     };
     return { message, close };
   }
@@ -601,7 +615,17 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
 
   /** What `client` hears of a show message: a projector page (role `drum`) only what it draws (relay/projector.ts). */
   function textFor(client: Client, message: unknown, text: string): string | null {
-    return client.role === 'drum' ? forProjector(message, text) : text;
+    return client.role === 'drum' ? projectorTextOf(message, text) : text;
+  }
+
+  /** A show message redacted for a projector page, or null; one it can't redact (a malformed state) is dropped. */
+  function projectorTextOf(message: unknown, text: string): string | null {
+    try {
+      return forProjector(message, text);
+    } catch (error) {
+      faults.report({ where: 'projector', role: 'show', type: (message as { type?: unknown } | null)?.type }, error);
+      return null;
+    }
   }
 
   /** Paired consoles: the presenters' tablets and Admin (never the drum, the show engine or the cloud link). */
