@@ -54,3 +54,22 @@ test('the Break\'s ring: whole minutes, the last one «1», «Ara» at the end (
   scene.tick(end + 5 * MIN);
   assert.deepEqual(face(scene).value, 'Ara', 'overdue: still «Ara» (rounds start by hand)');
 });
+
+test('an end moved later brings the minutes back at once, and an end moved earlier «Ara» at once: nothing stale (F31)', () => {
+  const scene = new IntervalScene({ random: () => 0.5, reducedMotion: () => false, box: () => ({ width: 1920, height: 1080 }) });
+  const end = NOW + 3 * MIN;
+  scene.render(breakView(end));
+  scene.tick(end + 5 * MIN);
+  assert.equal(face(scene).value, 'Ara');
+  // the presenters move the end 4 minutes past now: the next frame counts again, from the new end
+  const later = end + 9 * MIN;
+  scene.render(breakView(later));
+  scene.tick(end + 5 * MIN + 1);
+  assert.deepEqual(face(scene), { value: '4', unit: 'min', now: false, label: "Tornem d'aquí a uns 4 minuts" });
+  scene.tick(later - 30_000);
+  assert.equal(face(scene).value, '1');
+  // and back to the old end, already past: «Ara» at once
+  scene.render(breakView(end));
+  scene.tick(later - 29_000);
+  assert.deepEqual(face(scene), { value: 'Ara', unit: null, now: true, label: 'Tornem ara!' });
+});

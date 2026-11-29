@@ -287,3 +287,12 @@ test("quick «Destapa» presses: each reveal stamps the song before at once, and
     assert.deepEqual(out, [{ name: 'check-step', index: 3, songId: 20, state: last }, { name: 'check-result', result: verdict }], cue);
   }
 });
+
+test("the Break's end moved later after «Ara»: the minutes come back with their tick (F31)", () => {
+  const base = FIXTURES.interval(NOW).state;
+  const withEnd = (endMs: number) => ({ ...base, interval: { ...base.interval!, guideEndMs: endMs } });
+  const atEnd = momentsOf(viewOf(withEnd(NOW)), inputs(NOW + 1000));
+  const moved = momentsOf(viewOf(withEnd(NOW + 4 * 60_000)), inputs(NOW + 1000));
+  assert.deepEqual(diffMoments(atEnd, moved), [{ name: 'interval-rotate' }]);
+  assert.deepEqual(diffMoments(moved, atEnd), [{ name: 'interval-rotate' }], 'and «Ara» again at once when it moves back');
+});
