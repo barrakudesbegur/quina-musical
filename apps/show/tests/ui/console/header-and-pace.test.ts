@@ -62,7 +62,7 @@ test('header chips: LAN is up only when the laptop’s relay and its show page b
 });
 
 test('Núvol and Mòbils follow the real link (verify #5): the relay\'s word on the LAN, the client list through the cloud', () => {
-  const lan = (online: boolean, phones: number | null) => cloudView(false, { online, phones }, [{ role: 'cloud', clientId: 'laptop' }]);
+  const lan = (online: boolean, phones: number | null) => cloudView(false, { online, phones, screens: [] }, [{ role: 'cloud', clientId: 'laptop' }]);
   const chips = (connected: boolean, cloud: ReturnType<typeof cloudView>) => {
     const c = headerChips(linksOf(connected, true, 'unsupported', cloud));
     return [c.cloud, c.feed, phonesCount(connected, cloud)];

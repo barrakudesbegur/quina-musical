@@ -1,9 +1,10 @@
-// What the app reads from the show's state (S5–S9's scene, the round, the songs counted, Pausa or a Hold) and which
-// Wii remote it shows when several hosts report one.
+// What the app reads from the show's state (S5–S9's scene, the round, the songs counted, Pausa or a Hold), which
+// Wii remote it shows when several hosts report one, and the online projector screens the cloud link reports.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ShowState } from '@quina/protocol';
-import { pickRemote, showGame } from './relay-client.ts';
+import { WebSocketServer } from 'ws';
+import { PROTOCOL_VERSION, linkCloudMessage, type ShowState } from '@quina/protocol';
+import { RelayClient, pickRemote, showGame } from './relay-client.ts';
 
 const state = (o: Partial<ShowState>): Partial<ShowState> => ({
   scene: 'play', status: 'playing', round: { number: 3, kind: 'normal' } as ShowState['round'], queue: { position: 13, length: 70 }, pause: null, hold: null, ...o,
@@ -27,4 +28,37 @@ test('several remote hosts: a connected remote first, else the latest change', (
   assert.equal(pickRemote([a, b, c]), b);
   assert.equal(pickRemote([a, c]), c);
   assert.equal(pickRemote([]), null);
+});
+
+test("the online projector screens: the link's link.cloud as the relay passes it on; none once offline or the socket goes", async () => {
+  const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await new Promise<void>((resolve) => wss.once('listening', () => resolve()));
+  const port = (wss.address() as { port: number }).port;
+  const sockets: import('ws').WebSocket[] = [];
+  wss.on('connection', (ws) => sockets.push(ws));
+  let changes = 0;
+  const client = new RelayClient(`ws://127.0.0.1:${port}/ws`, () => (changes += 1), () => {});
+  const until = async (what: string, check: () => boolean) => {
+    for (let t = 0; t < 200 && !check(); t += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(check(), what);
+  };
+  try {
+    client.start();
+    await until('connected', () => sockets.length === 1);
+    assert.deepEqual(client.facts.onlineScreens, []);
+    sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: true, phones: 3, screens: [{ screen: 2 }] })));
+    await until('Projector 2 online', () => client.facts.onlineScreens.length === 1);
+    assert.deepEqual(client.facts.onlineScreens, [2]);
+    assert.ok(changes > 0, 'the view is told');
+    sockets[0]!.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'link.cloud', online: 'yes', screens: [{ screen: 3 }] }));
+    sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: false, phones: null, screens: [{ screen: 2 }] })));
+    await until('offline: none', () => client.facts.onlineScreens.length === 0);
+    sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: true, phones: 3, screens: [{ screen: 2 }] })));
+    await until('again', () => client.facts.onlineScreens.length === 1);
+    sockets[0]!.close();
+    await until('the relay socket gone: none', () => client.facts.onlineScreens.length === 0);
+  } finally {
+    client.stop();
+    await new Promise<void>((resolve) => wss.close(() => resolve()));
+  }
 });

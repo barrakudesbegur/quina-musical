@@ -1,6 +1,6 @@
 // Consoles through the cloud (milestone C2). A console connected to `/ws/console` sees what it would see on the
 // relay: the show's events, raw, and a `relay.clients` list. Pure: what the laptop forwards, and who is listed.
-import { CLOUD_CONSOLES_MAX, CLOUD_FROM_PREFIX, PROJECTOR_EVENT_TYPES, isCloudConsoleId, type Command, type RelayClients, type Role } from '@quina/protocol';
+import { CLOUD_CONSOLES_MAX, CLOUD_FROM_PREFIX, PROJECTOR_EVENT_TYPES, RELAY_SCREENS_MAX, isCloudConsoleId, screenNumberOf, type Command, type OnlineScreen, type RelayClients, type Role } from '@quina/protocol';
 import { FORWARDED_EVENT_TYPES } from './projection.ts';
 
 /**
@@ -60,6 +60,20 @@ export function mergedClients(relayClients: readonly Client[] | null, linkOnline
   // The relay lists the cloud's consoles too (`cloud:<id>`, from `cloud.consoles`): listed once, as the cloud sees them.
   const relay = linkOnline && relayClients ? relayClients.filter((c) => !isCloudConsoleId(c.clientId)) : [];
   return [...relay, ...cloudConsoles];
+}
+
+/**
+ * The online projector screens the link hears (`cloud.screens`, then protocol `link.cloud`): the screen numbers of the
+ * projector pages that said hello, each once, lowest first, at most RELAY_SCREENS_MAX (the page is public, D376: more
+ * pages of one screen are one, and a crowd of made-up numbers can't push the laptop's own screens out).
+ */
+export function onlineScreens(screenIds: readonly (string | null)[]): OnlineScreen[] {
+  const numbers = new Set<number>();
+  for (const id of screenIds) {
+    const n = screenNumberOf(id);
+    if (n !== null) numbers.add(n);
+  }
+  return [...numbers].sort((a, b) => a - b).slice(0, RELAY_SCREENS_MAX).map((screen) => ({ screen }));
 }
 
 /** A cloud console's sender id (D234's lock through the cloud): `cloud:` and its hello clientId, or null when that isn't a plain id. */

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readRelayScreens } from '@quina/protocol';
-import { lagFromCalibration, relayScreens, screenDelayMs, soundMs, totalDelayMs } from './screens.ts';
+import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs, soundMs, totalDelayMs } from './screens.ts';
 
 test('the sound takes about 2.9 ms per metre (12 m ≈ 35 ms, D349)', () => {
   assert.equal(soundMs(12), 35);
@@ -40,4 +40,15 @@ test("the projector pages' list (relay.screens, D349): each screen's client id, 
   const message = relayScreens(screens, presets);
   assert.deepEqual(message.screens, [{ id: 'screen-1', name: 'Projector 1', delayMs: -13 }, { id: 'screen-3', name: 'Escenari', delayMs: 35 }]);
   assert.deepEqual(readRelayScreens(JSON.parse(JSON.stringify(message))), message.screens);
+});
+
+test('a screen is connected with its page on the relay or on the cloud (an online screen, D300, verify #3)', () => {
+  const screens = [{ n: 1 }, { n: 2 }, { n: 3 }];
+  const relay = [{ clientId: 'screen-1' }, { clientId: 'Tauleta-1' }, { clientId: 'screen-12' }];
+  assert.deepEqual(liveScreens(screens, relay, [2], new Set([3])), [
+    { n: 1, connected: true, pendingDelay: false },
+    { n: 2, connected: true, pendingDelay: false },
+    { n: 3, connected: false, pendingDelay: true },
+  ]);
+  assert.deepEqual(liveScreens(screens, [], [], new Set()).map((s) => s.connected), [false, false, false]);
 });

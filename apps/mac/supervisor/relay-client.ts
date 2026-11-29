@@ -1,14 +1,19 @@
 // The supervisor on the relay: an admin socket from this laptop (no token needed) that is not a console, so it hears
-// the show's private state, who is connected and the Wii remote's status. Reconnects while wanted.
+// the show's private state, who is connected (the relay's own list, and the online projector screens the cloud link
+// reports in its `link.cloud`) and the Wii remote's status. Reconnects while wanted.
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, readRemoteStatus, type RelayScreens, type RemoteStatus, type ShowState } from '@quina/protocol';
+import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, readLinkCloud, readRemoteStatus, type RelayScreens, type RemoteStatus, type ShowState } from '@quina/protocol';
 import type { ShowGame } from './world.ts';
 
 export interface RelayFacts {
   clients: { role: string; clientId: string }[] | null;
+  /** The projector screens on the cloud's /ws/projector (D300), by number, as the link last said; none while it's offline. */
+  onlineScreens: number[];
   game: ShowGame | null;
   remote: RemoteStatus | null;
 }
+
+const NO_FACTS: RelayFacts = { clients: null, onlineScreens: [], game: null, remote: null };
 
 /** The show's `state` as far as the app reads it. */
 export function showGame(state: Partial<ShowState>): ShowGame | null {
@@ -48,7 +53,7 @@ export class RelayClient {
   private remotes = new Map<string, RemoteStatus>();
   /** The screens' names and delays the projector pages should have: sent on every (re)connection and every change. */
   private screens: string | null = null;
-  facts: RelayFacts = { clients: null, game: null, remote: null };
+  facts: RelayFacts = NO_FACTS;
 
   private readonly url: string;
   private readonly onChange: () => void;
@@ -98,7 +103,7 @@ export class RelayClient {
     if (this.retry) clearTimeout(this.retry);
     this.socket?.terminate();
     this.socket = null;
-    this.facts = { clients: null, game: null, remote: null };
+    this.facts = NO_FACTS;
     this.remotes.clear();
   }
 
@@ -120,7 +125,11 @@ export class RelayClient {
       if (m && typeof m === 'object') for (const l of this.listeners) l.message(m as Record<string, unknown>);
       if (m.type === 'state') this.facts = { ...this.facts, game: showGame(m as Partial<ShowState>) };
       else if (m.type === 'relay.clients' && Array.isArray(m.clients)) this.facts = { ...this.facts, clients: m.clients.filter((c) => c.clientId !== SUPERVISOR_CLIENT_ID) };
-      else {
+      else if (m.type === 'link.cloud') {
+        const cloud = readLinkCloud(m);
+        if (!cloud) return;
+        this.facts = { ...this.facts, onlineScreens: cloud.screens.map((s) => s.screen) };
+      } else {
         const remote = readRemoteStatus(m);
         if (!remote) return;
         this.remotes.set(m.clientId ?? '', remote);
@@ -132,7 +141,7 @@ export class RelayClient {
       if (this.socket !== ws) return;
       this.socket = null;
       for (const l of this.listeners) l.closed();
-      this.facts = { clients: null, game: this.facts.game, remote: this.facts.remote };
+      this.facts = { ...NO_FACTS, game: this.facts.game, remote: this.facts.remote };
       this.onChange();
       if (this.wanted) this.retry = setTimeout(() => this.connect(), 1000);
     });

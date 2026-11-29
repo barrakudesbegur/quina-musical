@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EVENT_TYPES, PROJECTOR_EVENT_TYPES } from '@quina/protocol';
-import { ALWAYS_FORWARDED, cloudConsoleIds, isLaptopOnlyCommand, mergedClients, shouldForward, stampCloudCommand } from '../../src/domain/consoles.ts';
+import { ALWAYS_FORWARDED, cloudConsoleIds, isLaptopOnlyCommand, mergedClients, onlineScreens, shouldForward, stampCloudCommand } from '../../src/domain/consoles.ts';
 import type { Command } from '@quina/protocol';
 
 test('the journal and engine health never go out as events; what phones and the projector pages need always does', () => {
@@ -77,4 +77,11 @@ test('the test tools stay on the laptop: relay.mode is never forwarded, testRese
   assert.equal(isLaptopOnlyCommand({ v: 1, type: 'cmd', cmd: 'testJump', reqId: 'r-2', round: 3, songs: 5 }), true);
   for (const cmd of ['next', 'hold', 'getState', 'testreset', 'test', 'roundIntro', 'resumeAt']) assert.equal(isLaptopOnlyCommand({ v: 1, type: 'cmd', cmd, reqId: 'r-1' }), false, cmd);
   for (const message of [null, undefined, 'testReset', 42, [], { cmd: 7 }]) assert.equal(isLaptopOnlyCommand(message), false, JSON.stringify(message));
+});
+
+test('the online screens for the laptop: each projector page that said hello, each number once, lowest first, at most 16', () => {
+  assert.deepEqual(onlineScreens(['screen-2', null, 'screen-1', 'screen-2', 'show', 'screen-0']), [{ screen: 1 }, { screen: 2 }]);
+  assert.deepEqual(onlineScreens([]), []);
+  const crowd = Array.from({ length: 40 }, (_, i) => `screen-${40 - i}`);
+  assert.deepEqual(onlineScreens(crowd).map((s) => s.screen), Array.from({ length: 16 }, (_, i) => i + 1));
 });

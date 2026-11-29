@@ -1,11 +1,12 @@
-// The consoles' Núvol and Mòbils chips (verify #5): the laptop link tells the relay whether it is online and how many
-// phones follow the feed (protocol link.cloud), the count read from the cloud's /api/stats. A fake relay and a fake
-// cloud (a WebSocket for /ws/show and /api/stats), no wrangler.
+// The consoles' Núvol and Mòbils chips (verify #5) and the Mac app's Pantalles (verify #3): the laptop link tells the
+// relay whether it is online, how many phones follow the feed and which online projector screens are on (protocol
+// link.cloud), the count read from the cloud's /api/stats, the screens from the cloud's `cloud.screens`. A fake relay and
+// a fake cloud (a WebSocket for /ws/show and /api/stats), no wrangler.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
-import { readLinkCloud, type LinkCloud } from '@quina/protocol';
+import { PROTOCOL_VERSION, readLinkCloud, type LinkCloud } from '@quina/protocol';
 import { CloudLink } from '../../laptop/link.ts';
 import { fakeRelay } from '../../loadtest/fake-relay.ts';
 import { freePort } from '../../loadtest/dev-server.ts';
@@ -42,6 +43,8 @@ async function fakeCloud() {
   return {
     url: `ws://127.0.0.1:${port}/ws/show`,
     state,
+    /** A message from the cloud to the laptop. */
+    send: (message: object) => sockets.forEach((ws) => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, nowMs: Date.now(), ...message }))),
     /** The cloud drops the laptop (a deploy, the internet gone). */
     drop: () => sockets.forEach((ws) => ws.terminate()),
     close: () => new Promise<void>((resolve) => {
@@ -57,7 +60,7 @@ test('the link tells the relay its cloud: online, the phones on the feed as /api
   cloud.state.phones = 312;
   const link = new CloudLink({
     relayUrl: relay.url, cloudUrl: cloud.url, cloudHeaders: { 'CF-Access-Client-Id': 'test-id' }, dataDir: tempDir('quina-link-cloud-'),
-    clientId: 'laptop-test', log: () => {}, reconnectFirstMs: 5000, reconnectCapMs: 5000, phonesEveryMs: 100,
+    clientId: 'laptop-test', log: () => {}, random: () => 1, reconnectFirstMs: 5000, reconnectCapMs: 5000, phonesEveryMs: 100,
   });
   const said = () => relay.received.map(readLinkCloud).filter((m): m is LinkCloud => m !== null);
   try {
@@ -71,12 +74,43 @@ test('the link tells the relay its cloud: online, the phones on the feed as /api
     assert.equal(said().length, before, 'nothing again while nothing changed');
     cloud.drop();
     await until('offline', () => said().at(-1)?.online === false);
-    assert.deepEqual(said().at(-1), { online: false, phones: null });
+    assert.deepEqual(said().at(-1), { online: false, phones: null, screens: [] });
     // The relay restarts: the link says it again on its new socket.
     const count = said().length;
     relay.drop();
     await until('said again after the relay reconnected', () => said().length > count);
-    assert.deepEqual(said().at(-1), { online: false, phones: null });
+    assert.deepEqual(said().at(-1), { online: false, phones: null, screens: [] });
+  } finally {
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+test('the link tells the relay which online projector screens are on, as the cloud says, and none once it drops', async () => {
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud();
+  const link = new CloudLink({
+    relayUrl: relay.url, cloudUrl: cloud.url, cloudHeaders: {}, dataDir: tempDir('quina-link-screens-'),
+    clientId: 'laptop-test', log: () => {}, random: () => 1, reconnectFirstMs: 5000, reconnectCapMs: 5000, phonesEveryMs: 60_000,
+  });
+  const said = () => relay.received.map(readLinkCloud).filter((m): m is LinkCloud => m !== null);
+  try {
+    link.start();
+    await until('the link online', () => said().some((m) => m.online));
+    assert.deepEqual(said().at(-1)?.screens, [], 'none until the cloud says');
+    cloud.send({ type: 'cloud.screens', screens: [{ screen: 2 }] });
+    await until('Projector 2 online', () => said().at(-1)?.screens.length === 1);
+    assert.deepEqual(said().at(-1)?.screens, [{ screen: 2 }]);
+    cloud.send({ type: 'cloud.screens', screens: [{ screen: 2 }, { screen: 3 }] });
+    await until('a second one', () => said().at(-1)?.screens.length === 2);
+    cloud.send({ type: 'cloud.screens', screens: [] });
+    await until('both gone', () => said().at(-1)?.screens.length === 0);
+    cloud.send({ type: 'cloud.screens', screens: [{ screen: 2 }] });
+    await until('back', () => said().at(-1)?.screens.length === 1);
+    cloud.drop();
+    await until('offline', () => said().at(-1)?.online === false);
+    assert.deepEqual(said().at(-1), { online: false, phones: null, screens: [] }, 'offline, no screen is online');
   } finally {
     link.stop();
     await relay.close();

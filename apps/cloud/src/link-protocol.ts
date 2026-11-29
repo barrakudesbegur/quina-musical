@@ -21,6 +21,9 @@
 //                                their ids (`cloud:<hello clientId>`, D234's lock): on the link's hello and whenever a
 //                                console comes or goes; the link hands the ids to the relay as protocol `cloud.consoles`.
 //                                An older link reads only `count` and ignores `ids`
+//                  cloud.screens the online projector screens on /ws/projector (D300, D349), by number: on the link's
+//                                hello and whenever one says hello or goes; the link hands them to the relay in its
+//                                protocol `link.cloud`, for the Mac app's Pantalles. An older link ignores it
 //                  cloud.plan    the Game plan and when it was saved, on hello and on every change (the laptop keeps
 //                                a copy: cloud-plan.json, which the relay pushes to the laptop's screens)
 //                  cloud.journal entries the link asked for, or Admin's resume pushed, in chunks (`done` on the last)
@@ -38,6 +41,7 @@ import {
   type GamePlan,
   type IncomingEvent,
   type JournalEntry,
+  type OnlineScreen,
   type ProtocolVersion,
   type RelayIdentify,
   type RelayScreens,
@@ -181,6 +185,14 @@ export interface CloudConsoles {
   nowMs: number;
 }
 
+/** The online projector screens: every `/ws/projector` page that said hello, each number once (protocol readOnlineScreens). */
+export interface CloudScreens {
+  v: ProtocolVersion;
+  type: 'cloud.screens';
+  screens: OnlineScreen[];
+  nowMs: number;
+}
+
 /** The edition's Game plan (null before Admin saves one), and when it was saved (cloud clock; null without a plan). */
 export interface CloudPlan {
   v: ProtocolVersion;
@@ -213,7 +225,7 @@ export interface CloudResume {
   nowMs: number;
 }
 
-export type CloudMessage = CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudPlan | CloudJournal | CloudResume;
+export type CloudMessage = CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume;
 
 export const CLOSE = Object.freeze({
   /** Another laptop connected and took over: don't reconnect. */
@@ -324,5 +336,5 @@ export function linkMessage<M extends LinkMessage>(body: Omit<M, 'v' | 'sentAtMs
 /** Accept a message from the cloud on the laptop. It trusts the cloud for the fields. */
 export function isCloudMessage(value: unknown): value is CloudMessage {
   if (!isRecord(value) || value.v !== PROTOCOL_VERSION || typeof value.type !== 'string') return false;
-  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.plan', 'cloud.journal', 'cloud.resume'].includes(value.type);
+  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume'].includes(value.type);
 }

@@ -19,7 +19,7 @@ import { ShowProcess, keepAwakeForShow, type ShowReady } from './children/show.t
 import type { ShowUp } from '../../show/night/ipc.ts';
 import { RelayClient } from './relay-client.ts';
 import { appendPreset, readPresets } from './presets.ts';
-import { lagFromCalibration, relayScreens, screenDelayMs } from './screens.ts';
+import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs } from './screens.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type Settings } from './settings.ts';
 import { MACWIIPAIR, NEEDS_ENV_LINK, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
@@ -367,14 +367,10 @@ export class Supervisor {
     for (const id of [...this.notified]) if (!now.some((f) => f.id === id)) this.notified.delete(id);
   }
 
-  /** Which screens are on the relay (their projector pages, `screen-N`), and which wait for the next Spin's delay. */
+  /** Which screens are on (their projector pages, `screen-N`, on the relay or on the cloud's /ws/projector as the link
+   * says, D300), and which wait for the next Spin's delay. */
   private screensLive(): World['screens'] {
-    const clients = this.world.show.clients ?? [];
-    return this.world.settings.screens.map((s) => ({
-      n: s.n,
-      connected: clients.some((c) => c.clientId === `screen-${s.n}`),
-      pendingDelay: this.pendingDelays.has(s.n),
-    }));
+    return liveScreens(this.world.settings.screens, this.world.show.clients ?? [], this.relay?.facts.onlineScreens ?? [], this.pendingDelays);
   }
 
   // ---- the socket --------------------------------------------------------------------------------------------

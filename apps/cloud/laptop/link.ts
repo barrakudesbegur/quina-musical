@@ -7,8 +7,9 @@
 // the consoles' commands, which the cloud has already checked, so a cloud problem can't touch playback, and the
 // list of consoles connected through the cloud (`cloud.consoles`, D234's lock: their `cloud:<id>`s, the `from` on
 // their commands), so the engine lets go of a two-level button a cloud console held when it goes. It also tells the relay
-// whether it is online and how many phones follow the feed (`link.cloud`, the consoles' Núvol and Mòbils chips), the
-// count read from the cloud's /api/stats every `phonesEveryMs` while online.
+// whether it is online, how many phones follow the feed and which online projector screens are on (`link.cloud`, the
+// consoles' Núvol and Mòbils chips and the Mac app's Pantalles), the count read from the cloud's /api/stats every
+// `phonesEveryMs` while online, the screens as the cloud says them (`cloud.screens`).
 //
 // To the cloud it authenticates with an Access service token (headers, which a browser WebSocket can't set).
 // Offline, it keeps journalling to disk; on reconnect the cloud's ackSeq says where to resume. It also keeps the
@@ -20,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, type JournalEntry } from '@quina/protocol';
+import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readOnlineScreens, type JournalEntry, type OnlineScreen } from '@quina/protocol';
 import { LINK } from '../src/config.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { reconnectDelayMs } from '@quina/protocol';
@@ -113,6 +114,8 @@ export class CloudLink {
   private phones: number | null = null;
   private phonesReadAtMs = 0;
   private readingPhones = false;
+  /** The online projector screens, as the cloud last said (none since the cloud went). */
+  private screens: OnlineScreen[] = [];
   /** The `link.cloud` last sent on the relay socket. */
   private sentLinkCloud = '';
 
@@ -298,6 +301,7 @@ export class CloudLink {
       this.offeredPlanAtMs = null;
       this.fetching = null; // a fetch cut off is asked again after the next welcome
       this.phones = null;
+      this.screens = [];
       if (code === CLOSE.replaced) {
         this.cloudState = 'replaced';
         this.sendLinkCloud();
@@ -360,6 +364,9 @@ export class CloudLink {
         this.writeFile('resume.json', { gameId: message.gameId, seq: message.seq, by: message.by, atMs: message.nowMs });
         this.log(`cloud: MANUAL RESUME of Game ${message.gameId} at entry ${message.seq} (asked by ${message.by})`);
         return;
+      case 'cloud.screens':
+        this.screens = readOnlineScreens(message.screens);
+        return this.sendLinkCloud();
       case 'cloud.consoles': {
         const before = this.consoles;
         this.consoles = message.count;
@@ -389,10 +396,11 @@ export class CloudLink {
     if (this.relay?.readyState === WebSocket.OPEN) this.relay.send(JSON.stringify(cloudConsolesMessage(this.consoleIds)));
   }
 
-  /** Online, and the phones on the feed, to the relay for its consoles (protocol `link.cloud`): on a change, or `again`. */
+  /** Online, the phones on the feed and the online screens, to the relay for its consoles and the supervisor (protocol
+   * `link.cloud`): on a change, or `again`. */
   private sendLinkCloud(again = false): void {
     if (this.relay?.readyState !== WebSocket.OPEN) return;
-    const text = JSON.stringify(linkCloudMessage({ online: this.cloudState === 'online', phones: this.phones }));
+    const text = JSON.stringify(linkCloudMessage({ online: this.cloudState === 'online', phones: this.phones, screens: this.screens }));
     if (!again && text === this.sentLinkCloud) return;
     this.sentLinkCloud = text;
     this.relay.send(text);

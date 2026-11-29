@@ -5,7 +5,7 @@
 // right stores lag = distance × 2.9 − that total, so a saved projector keeps only its own lag (another venue, another
 // distance, the same preset).
 import { PROTOCOL_VERSION, screenClientId, type RelayScreens } from '@quina/protocol';
-import type { ProjectorPreset } from './world.ts';
+import type { ProjectorPreset, ScreenLive } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
 
 export const MS_PER_METRE = 2.9;
@@ -34,3 +34,17 @@ export const relayScreens = (screens: readonly ScreenSetting[], presets: readonl
   type: 'relay.screens',
   screens: screens.map((s) => ({ id: screenClientId(s.n), name: s.name, delayMs: screenDelayMs(s, presets) })),
 });
+
+/**
+ * Which screens are on: a page `screen-N` on the relay, or the online screen N the cloud link reports (D300, the
+ * cloud's /ws/projector): either one draws. And which wait for the next Spin's delay (D349).
+ */
+export function liveScreens(
+  screens: readonly Pick<ScreenSetting, 'n'>[], relayClients: readonly { clientId: string }[], onlineScreens: readonly number[], pendingDelays: ReadonlySet<number>,
+): ScreenLive[] {
+  return screens.map((s) => ({
+    n: s.n,
+    connected: relayClients.some((c) => c.clientId === screenClientId(s.n)) || onlineScreens.includes(s.n),
+    pendingDelay: pendingDelays.has(s.n),
+  }));
+}

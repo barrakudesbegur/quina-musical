@@ -46,7 +46,7 @@ import { CLOUD } from './config.ts';
 import { nextClockOffset, toCloudMs } from './domain/clock.ts';
 import { flaggedDecisions } from './domain/flags.ts';
 import { journalledVolumes, keepingVolumes, withVolumes } from './domain/volumes.ts';
-import { cloudConsoleIds, isConsoleRole, isLaptopOnlyCommand, mergedClients, stampCloudCommand, type ConsoleRole } from './domain/consoles.ts';
+import { cloudConsoleIds, isConsoleRole, isLaptopOnlyCommand, mergedClients, onlineScreens, stampCloudCommand, type ConsoleRole } from './domain/consoles.ts';
 import { UsageCounter, usageReport, type DailyUsage, type UsageReport } from './domain/usage.ts';
 import { ingest } from './domain/ingest.ts';
 import { projectEntry, projectEvent, type ProjectionContext } from './domain/projection.ts';
@@ -60,7 +60,7 @@ import {
   type PublicSnapshot,
   type PublicState,
 } from '@quina/protocol';
-import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
+import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
 
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
 export const IDENTITY_HEADER = 'x-quina-identity';
@@ -305,6 +305,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const attachment = ws.deserializeAttachment() as Attachment | null;
     if (attachment?.role === 'show' && this.sockets('show').every((other) => other === ws)) this.markOffline(Date.now());
     if (attachment?.role === 'console') this.consolesChanged(ws);
+    if (attachment?.role === 'projector' && attachment.screenId !== null) this.screensChanged(ws);
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
@@ -332,6 +333,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const ackSeq = hello.gameId !== null && this.room.game?.gameId === hello.gameId ? this.room.game.seq : 0;
     this.reply(ws, { type: 'cloud.welcome', edition: this.env.EDITION, gameId: hello.gameId, ackSeq, current });
     this.reply(ws, this.consolesMessage(null));
+    this.reply(ws, this.screensMessage(null));
     this.reply(ws, { type: 'cloud.plan', plan: this.room.plan ?? null, savedAtMs: this.planSavedAtMs() });
   }
 
@@ -439,7 +441,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (m.type === 'hello') {
       if (m.role !== 'drum' || !isScreenClientId(m.clientId)) return ws.close(CLOSE.badHello, 'a projector says hello as drum, with a screen-N clientId');
       ws.serializeAttachment({ ...attachment, screenId: m.clientId } satisfies ProjectorAttachment);
-      return this.projectorHello(ws);
+      this.projectorHello(ws);
+      return this.screensChanged(null);
     }
     if (attachment.screenId === null) return;
     if (m.type === 'clock.ping') return this.clockPong(ws, m);
@@ -498,9 +501,20 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return out === message && text !== undefined ? text : JSON.stringify(out);
   }
 
-  /** Projector pages that said hello. */
-  private projectors(): WebSocket[] {
-    return this.sockets('projector').filter((ws) => (ws.deserializeAttachment() as ProjectorAttachment).screenId !== null);
+  /** Projector pages that said hello (but `closing`, a socket going). */
+  private projectors(closing: WebSocket | null = null): WebSocket[] {
+    return this.sockets('projector').filter((ws) => ws !== closing && (ws.deserializeAttachment() as ProjectorAttachment).screenId !== null);
+  }
+
+  /** A projector page came or went: the laptop hears which screens are online (the Mac app's Pantalles, D349). */
+  private screensChanged(closing: WebSocket | null): void {
+    const message = this.screensMessage(closing);
+    for (const show of this.sockets('show')) this.reply(show, message);
+  }
+
+  /** The online screens, for the link: from the live sockets' attachments, so it survives hibernation. */
+  private screensMessage(closing: WebSocket | null): Omit<CloudScreens, 'v' | 'nowMs'> {
+    return { type: 'cloud.screens', screens: onlineScreens(this.projectors(closing).map((ws) => (ws.deserializeAttachment() as ProjectorAttachment).screenId)) };
   }
 
   /** Keep the latest drum snapshot or screens list (SQLite, a row each: it outlives a hibernation). */

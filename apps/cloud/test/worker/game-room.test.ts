@@ -155,9 +155,9 @@ async function laptop(gameId: string | null, lastSeq = 0) {
   client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId, lastSeq, sentAtMs: now() });
   const welcome = (await client.next()) as CloudMessage;
   expect(welcome.type).toBe('cloud.welcome');
-  // The rest of the greeting: how many consoles listen, and the Game plan.
-  const greeting = [(await client.next()) as CloudMessage, (await client.next()) as CloudMessage];
-  expect(greeting.map((m) => m.type)).toEqual(['cloud.consoles', 'cloud.plan']);
+  // The rest of the greeting: how many consoles listen, which online projector screens are on, and the Game plan.
+  const greeting = [(await client.next()) as CloudMessage, (await client.next()) as CloudMessage, (await client.next()) as CloudMessage];
+  expect(greeting.map((m) => m.type)).toEqual(['cloud.consoles', 'cloud.screens', 'cloud.plan']);
   return { client, welcome, greeting };
 }
 
@@ -272,6 +272,7 @@ describe('the laptop and the phones', () => {
     client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId: 'g-a', lastSeq: a.entries.length, sentAtMs: now() });
     expect(await client.next()).toMatchObject({ type: 'cloud.welcome', gameId: 'g-a', ackSeq: a.entries.length });
     expect(await client.next()).toMatchObject({ type: 'cloud.consoles' });
+    expect(await client.next()).toMatchObject({ type: 'cloud.screens' });
     expect(await client.next()).toMatchObject({ type: 'cloud.plan' });
     view = await p.view();
     expect(view.state.gameId).toBe('g-a');
@@ -301,6 +302,7 @@ describe('the laptop and the phones', () => {
     client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId: 'g-quiet', lastSeq: off.length, sentAtMs: now() });
     expect(await client.next()).toMatchObject({ type: 'cloud.welcome', gameId: 'g-quiet' });
     expect(await client.next()).toMatchObject({ type: 'cloud.consoles' });
+    expect(await client.next()).toMatchObject({ type: 'cloud.screens' });
     expect(await client.next()).toMatchObject({ type: 'cloud.plan' });
     view = await p.view();
     expect(view.state.gameId).toBe('g-quiet');
@@ -553,7 +555,7 @@ describe('the Game plan and its media (Admin)', () => {
     expect(messages).toContainEqual(expect.objectContaining({ type: 'cloud.plan', plan: PLAN }));
 
     const { greeting } = await laptop(null); // a laptop connecting later gets it too
-    expect(greeting[1]).toMatchObject({ type: 'cloud.plan', plan: PLAN });
+    expect(greeting[2]).toMatchObject({ type: 'cloud.plan', plan: PLAN });
   });
 
   it('a plan stored in an older shape is read as the current one after a restart: v2 card types become each round\'s', async () => {
@@ -943,7 +945,9 @@ describe('the online projector screens (D300, M6)', () => {
     const after = await p.until(isType('relay.clients'), 'relay.clients');
     expect((after.at(-1) as { clients: unknown }).clients).toEqual([]);
     assertProjectorSafe([...greeting, ...live, pong, ...after]);
-    // The link heard nothing from the projector: its next message is the answer to a ping of its own.
+    // The link heard nothing from the projector but that it is on (cloud.screens): its next message is the answer to a
+    // fetch of its own.
+    expect(await link.next()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 2 }] });
     link.send({ v, type: 'link.fetch', gameId: 'g-none', fromSeq: 1, sentAtMs: now() });
     expect(await link.next()).toMatchObject({ type: 'cloud.journal', gameId: 'g-none' });
 
@@ -953,6 +957,31 @@ describe('the online projector screens (D300, M6)', () => {
     expect((saved.at(-1) as { plan: GamePlan }).plan.title).toBe('Quina 2');
     assertProjectorSafe(saved);
     await Promise.all([p, link].map(hangUp));
+  });
+
+  it('the laptop hears which online screens are on (the Mac app counts them, verify #3): on its hello, as each page says hello or goes, each number once', async () => {
+    await getJson('/api/stats');
+    await evictDurableObject(roomOf(env), { webSockets: 'close' });
+    const { client: link, greeting } = await laptop(null);
+    expect(greeting[1]).toMatchObject({ type: 'cloud.screens', screens: [] });
+    // The next cloud.screens the laptop hears (a page with no state to draw also asks the show for one).
+    const screensNext = async () => (await link.until(isType('cloud.screens'), 'cloud.screens')).at(-1);
+    const p2 = await projector('screen-2');
+    expect(await screensNext()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 2 }] });
+    const again2 = await projector('screen-2'); // the page opened twice (it is public, D376): still one screen
+    expect(await screensNext()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 2 }] });
+    const p1 = await projector('screen-1');
+    expect(await screensNext()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 1 }, { screen: 2 }] });
+    const silent = await connect('/ws/projector'); // no hello: not a screen
+    await hangUp(p2);
+    expect(await screensNext()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 1 }, { screen: 2 }] });
+    await hangUp(again2);
+    expect(await screensNext()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 1 }] });
+    // A laptop that connects later hears them in its greeting.
+    await hangUp(link);
+    const { client: later, greeting: laterGreeting } = await laptop(null);
+    expect(laterGreeting[1]).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 1 }] });
+    await Promise.all([p1, silent, later].map(hangUp));
   });
 
   it("a hello not a projector's is closed; before its hello a socket hears nothing", async () => {
@@ -979,8 +1008,10 @@ describe('the online projector screens (D300, M6)', () => {
     const greeting = await p.until(isType('relay.clients'), 'relay.clients');
     expect(greeting.map((m) => (m as { type: string }).type)).toEqual(['drum', 'relay.screens', 'relay.plan', 'relay.clients']);
     expect(await again.next()).toMatchObject({ type: 'cloud.command', command: { type: 'cmd', cmd: 'getState' } });
+    expect(await again.next()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 1 }] });
     const q = await projector('screen-3');
     await q.until(isType('relay.clients'), 'relay.clients');
+    expect(await again.next()).toMatchObject({ type: 'cloud.screens', screens: [{ screen: 1 }, { screen: 3 }] });
     // A second page within CLOUD.projectorStateAskMs asks nothing more: the link's next message is its own fetch's answer.
     again.send({ v, type: 'link.fetch', gameId: 'g-none', fromSeq: 1, sentAtMs: now() });
     expect(await again.next()).toMatchObject({ type: 'cloud.journal' });

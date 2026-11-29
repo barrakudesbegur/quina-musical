@@ -1135,20 +1135,29 @@ export function readCloudConsoles(message: unknown): string[] | null {
 }
 
 /**
- * The laptop's cloud link as the consoles' Núvol and Mòbils chips show it (screens.md: the connections always visible):
- * whether the link's socket to the cloud is open, and how many phones follow the feed (the cloud's own count, `phones`,
- * null until the link has it). The link sends it to the relay on its socket on every (re)connect and whenever it
- * changes; the relay accepts it only from the `cloud` socket, keeps the latest and sends it to its paired consoles
- * (tablet, admin) on change and on their hello, `{ online: false, phones: null }` while no link is on it. Never sent
- * to the cloud, the show page or a projector page.
+ * The laptop's cloud link as the consoles' Núvol and Mòbils chips and the Mac app's Pantalles show it (screens.md: the
+ * connections always visible): whether the link's socket to the cloud is open, how many phones follow the feed (the
+ * cloud's own count, `phones`, null until the link has it), and which online projector screens are on the cloud's
+ * `/ws/projector` (`screens`, D300, D349: the GameRoom tells the link as each comes or goes). The link sends it to the
+ * relay on its socket on every (re)connect and whenever it changes; the relay accepts it only from the `cloud` socket,
+ * keeps the latest and sends it to its paired consoles (tablet, admin: the supervisor too) on change and on their hello,
+ * `{ online: false, phones: null, screens: [] }` while no link is on it. Never sent to the cloud, the show page or a
+ * projector page. A link from before `screens` sends none: read as no online screens.
  */
 export const LINK_CLOUD_TYPE = 'link.cloud';
 /** The most phones a `link.cloud` may count; more reads as unknown. */
 export const LINK_CLOUD_PHONES_MAX = 100_000;
 
+/** A projector screen on the cloud's `/ws/projector`: its number (its page's `screen-N`). */
+export interface OnlineScreen {
+  screen: number;
+}
+
 export interface LinkCloud {
   online: boolean;
   phones: number | null;
+  /** The online projector screens, each once, by number; none while offline. */
+  screens: OnlineScreen[];
 }
 
 export interface LinkCloudMessage extends LinkCloud {
@@ -1156,22 +1165,42 @@ export interface LinkCloudMessage extends LinkCloud {
   type: typeof LINK_CLOUD_TYPE;
 }
 
-export const linkCloudMessage = (s: LinkCloud): LinkCloudMessage => ({ v: PROTOCOL_VERSION, type: LINK_CLOUD_TYPE, online: s.online, phones: s.online ? s.phones : null });
+export const linkCloudMessage = (s: LinkCloud): LinkCloudMessage => ({
+  v: PROTOCOL_VERSION, type: LINK_CLOUD_TYPE, online: s.online, phones: s.online ? s.phones : null, screens: s.online ? s.screens : [],
+});
+
+/** The screen number of a `screen-N` client id, or null. */
+export const screenNumberOf = (clientId: unknown): number | null => (isScreenClientId(clientId) ? Number(clientId.slice('screen-'.length)) : null);
+
+/**
+ * Online screens (untrusted): each a whole screen number as `screen-N` allows, each once, in order, at most
+ * RELAY_SCREENS_MAX; anything else (a missing list, an odd entry) reads as none of it.
+ */
+export function readOnlineScreens(value: unknown): OnlineScreen[] {
+  if (!Array.isArray(value) || value.length > RELAY_SCREENS_MAX) return [];
+  const numbers: number[] = [];
+  for (const entry of value) {
+    const screen = entry && typeof entry === 'object' ? (entry as { screen?: unknown }).screen : undefined;
+    if (!Number.isInteger(screen) || !isScreenClientId(screenClientId(screen as number))) return [];
+    numbers.push(screen as number);
+  }
+  return [...new Set(numbers)].sort((a, b) => a - b).map((screen) => ({ screen }));
+}
 
 /** A `link.cloud` message (untrusted), or null. A count that isn't a whole number from 0 to LINK_CLOUD_PHONES_MAX reads as
- * unknown, and so does any count while offline. */
+ * unknown, and so does any count while offline; offline, no screen is online. */
 export function readLinkCloud(message: unknown): LinkCloud | null {
   if (!message || typeof message !== 'object') return null;
   const m = message as Record<string, unknown>;
   if (m.v !== PROTOCOL_VERSION || m.type !== LINK_CLOUD_TYPE || typeof m.online !== 'boolean') return null;
   const phones = Number.isInteger(m.phones) && (m.phones as number) >= 0 && (m.phones as number) <= LINK_CLOUD_PHONES_MAX ? (m.phones as number) : null;
-  return { online: m.online, phones: m.online ? phones : null };
+  return { online: m.online, phones: m.online ? phones : null, screens: m.online ? readOnlineScreens(m.screens) : [] };
 }
 
 /** What the relay's consoles hear of the cloud (`link.cloud`), from what each cloud link on it last said (null: nothing
  * yet, offline until it does): an online one's, else offline; offline with no link on the relay. */
 export function currentLinkCloud(links: readonly (LinkCloud | null)[]): LinkCloud {
-  return links.find((l) => l?.online) ?? { online: false, phones: null };
+  return links.find((l) => l?.online) ?? { online: false, phones: null, screens: [] };
 }
 
 /** The relay's client list with the cloud's consoles folded in, each as role `console` with its `cloud:` id. */
