@@ -21,7 +21,6 @@ import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import {
   CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, publicPlan, readCloudConsoles, readLinkCloud, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
@@ -40,6 +39,7 @@ import { clockPong, relayClockMs } from './clock-ping.ts';
 import { Faults } from './faults.ts';
 import { forProjector, projectorRewrite } from './projector.ts';
 import { CACHE, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
+import { runPython } from './python.ts';
 
 /** With --lan, how often the relay checks whether the laptop's address changed (and prints the console URL again). */
 const LAN_RECHECK_MS = 10_000;
@@ -204,15 +204,9 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   const TOKEN = relayToken(opts.token);
 
   /** Run an analysis script on this relay's repertoire. */
-  function runAnalysis(script: string, argv: string[]): Promise<{ code: number | null; output: string }> {
-    return new Promise((resolve) => {
-      const child = spawn(PYTHON, [path.join(PREP, script), '--repertoire', REPERTOIRE.manifest, ...argv], { cwd: REPO });
-      let output = '';
-      child.stdout.on('data', (d) => (output += d));
-      child.stderr.on('data', (d) => (output += d));
-      child.on('error', (error) => (output += String(error)));
-      child.on('close', (code) => resolve({ code, output: output.split('\n').filter((l) => !/warn/i.test(l)).join('\n').trim() }));
-    });
+  async function runAnalysis(script: string, argv: string[]): Promise<{ code: number | null; output: string }> {
+    const { code, out, err } = await runPython(PYTHON, [path.join(PREP, script), '--repertoire', REPERTOIRE.manifest, ...argv], { cwd: REPO });
+    return { code, output: `${out}${err}`.split('\n').filter((l) => !/warn/i.test(l)).join('\n').trim() };
   }
 
   /** Re-apply a song's overrides: the analysis, then the Signature approvals. */
@@ -226,31 +220,23 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
 
   let stretchQueue: Promise<unknown> = Promise.resolve();
   function stretchRender({ song, hook, toBpm, bars, afterBars }: StretchRequest): Promise<StretchResult> {
-    const run = () =>
-      new Promise<StretchResult>((resolve) => {
-        const argv = [path.join(PREP, 'stretch.py'), '--repertoire', REPERTOIRE.manifest, '--song', String(song), '--hook', hook,
-          '--to-bpm', String(toBpm), '--bars', String(bars), '--after-bars', String(afterBars), '--stems', '--json'];
-        const child = spawn(PYTHON, argv, { cwd: REPO });
-        let out = '';
-        let err = '';
-        const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
-        child.stdout.on('data', (d) => (out += d));
-        child.stderr.on('data', (d) => (err += d));
-        child.on('close', (code) => {
-          clearTimeout(timer);
-          if (code !== 0) return resolve({ ok: false, code, reason: code === 2 ? 'unreachable' : 'failed', log: err.split('\n').slice(-5).join('\n') });
-          try {
-            const r = JSON.parse(out);
-            const dir = path.basename(r.dir);
-            const parts = ['drums', 'bass', 'vocals', 'other', 'mix'].filter((p) => fs.existsSync(path.join(r.dir, `${p}.flac`)));
-            resolve({ ok: true, song, hookId: r.hookId, dir, parts, partGain: r.partGain, ratio: r.ratio, effectiveBpm: r.effectiveBpm,
-              request: r.request, beatsPerBar: r.output?.beatsPerBar?.[0] ?? 4, timeMap: r.timeMap?.points ?? [], warnings: r.warnings ?? [],
-              seconds: r.seconds });
-          } catch (error) {
-            resolve({ ok: false, reason: 'badOutput', log: String(error) });
-          }
-        });
-      });
+    const run = async (): Promise<StretchResult> => {
+      const argv = [path.join(PREP, 'stretch.py'), '--repertoire', REPERTOIRE.manifest, '--song', String(song), '--hook', hook,
+        '--to-bpm', String(toBpm), '--bars', String(bars), '--after-bars', String(afterBars), '--stems', '--json'];
+      // No python here (no tools/prep/.venv) is a failed render, as any: the page's Blend goes without it.
+      const { code, out, err } = await runPython(PYTHON, argv, { cwd: REPO, timeoutMs: 60_000 });
+      if (code !== 0) return { ok: false, code, reason: code === 2 ? 'unreachable' : 'failed', log: err.split('\n').slice(-5).join('\n') };
+      try {
+        const r = JSON.parse(out);
+        const dir = path.basename(r.dir);
+        const parts = ['drums', 'bass', 'vocals', 'other', 'mix'].filter((p) => fs.existsSync(path.join(r.dir, `${p}.flac`)));
+        return { ok: true, song, hookId: r.hookId, dir, parts, partGain: r.partGain, ratio: r.ratio, effectiveBpm: r.effectiveBpm,
+          request: r.request, beatsPerBar: r.output?.beatsPerBar?.[0] ?? 4, timeMap: r.timeMap?.points ?? [], warnings: r.warnings ?? [],
+          seconds: r.seconds };
+      } catch (error) {
+        return { ok: false, reason: 'badOutput', log: String(error) };
+      }
+    };
     const job = stretchQueue.then(run, run);
     stretchQueue = job;
     return job;

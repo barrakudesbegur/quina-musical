@@ -48,6 +48,7 @@ export interface Relay {
   ws: string;
   /** Its scratch cloud link folder (QUINA_LINK_DIR): the test's cloud link writes there too. */
   linkDir: string;
+  /** Its output, and how it ended if it did (a failure's report says whether the relay itself went away). */
   log: () => string;
   stop: () => Promise<void>;
 }
@@ -68,6 +69,7 @@ export async function startRelay(show: ShowStart = {}): Promise<Relay> {
   let output = '';
   child.stdout?.on('data', (d) => (output += d));
   child.stderr?.on('data', (d) => (output += d));
+  child.on('exit', (code, signal) => (output += `\n[the relay process exited: code ${code}, signal ${signal}, at ${new Date().toISOString()}]\n`));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
     try {

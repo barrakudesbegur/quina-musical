@@ -74,6 +74,7 @@ test.afterEach(async ({}, testInfo) => {
   await testInfo.attach('screens-console.txt', { body: logs.join('\n') || '(nothing)', contentType: 'text/plain' });
   const tail = remote.events.slice(-80).map((e) => JSON.stringify(e).slice(0, 400));
   await testInfo.attach('last-events.txt', { body: tail.join('\n'), contentType: 'text/plain' });
+  await testInfo.attach('relay.txt', { body: relay.log().slice(-20_000) || '(nothing)', contentType: 'text/plain' });
 });
 
 test.afterAll(async () => {
