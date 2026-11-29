@@ -175,7 +175,7 @@ _D130._
 _From event.md › One round, The night, step by step._
 
 - **The Interval** is the time between rounds: relaxed music while the organizers note the winners and reset.
-  - Its music is a local playlist, played by the same engine with simple transitions and no drum, so a round flows into it with no silence. Since 26 Nov its source is the Spotify playlist 0XTlZPUpt7xPoPxk4AUU3O (D104). Pausa plays it too. A track we can't download is left out (D106).
+  - Its music is a local playlist, played by the same engine with simple transitions and no drum, so a round flows into it with no silence. Its music is the «break» playlist 0fvoRGCC8zXqDyj5uLhJVg (D129, D366: 50 tracks, all prepared), which also plays at the doors and the end. Pausa plays the «pause» playlist 0XTlZPUpt7xPoPxk4AUU3O, and only in Pausa (D366): 37 of its 39 tracks; #15 and #22 have no YouTube Music match and are left out (D106; rechecked 29 Nov).
   - The next round starts only when the presenters press "Comença la quina" (its intro). The Interval's countdown is only a guide.
 - **The throw breaks ("parón"):** between some rounds, a break of about 5 minutes.
   - Organizers throw things to the crowd, such as fuets, sweets or chocolates, so people get up off their chairs and the night doesn't drag.
