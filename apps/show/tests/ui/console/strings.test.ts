@@ -43,3 +43,9 @@ test('«Nova partida» points at the doors’ button: no click on the show page 
 test('a Spin has no chip under the song (the user, F14): «Girant · aterra en N s» repeated the countdown beside it', () => {
   assert.equal('spinning' in S.nowPlaying.ring.chip, false);
 });
+
+test('the next song shows no «N s per aterrar» (the user, F17): the landing countdown is in the ring by «Ara sona»', () => {
+  assert.equal('toLand' in S.nextSong, false);
+  assert.equal('landsIn' in S.nextSong, false);
+  assert.equal(S.nowPlaying.ring.spinAhead.value(7) + S.nowPlaying.ring.spinAhead.unit, '+7 s');
+});

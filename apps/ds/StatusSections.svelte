@@ -192,7 +192,7 @@
   <h2 id="s-e1">E1 · Ring</h2>
   <p class="ds-prose">
     Props say what it draws: <code>arc</code> (progress, full, segments, none) in a <code>color</code>, <code>progress</code> (the share left: it
-    empties as time passes), <code>pattern="hazard"</code>, <code>halo</code>, the <code>face</code> (number, icon, disc, record, bars),
+    empties as time passes), <code>pattern="hazard"</code>, <code>halo</code>, the <code>face</code> (number, icon, disc, bars; the Spin's record is gone since F17: its seconds to the landing take the centre),
     <code>pulse</code>, <code>tick</code> and a corner <code>badge</code>. The console’s show states are its looks table (ring-looks.ts), shown here
     one per state.
   </p>

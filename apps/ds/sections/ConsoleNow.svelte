@@ -36,9 +36,9 @@
   }
 
   const NOW_PLAYING = [
-    { caption: 'in play, auto-advance counting down to the next Spin; the long title stops at two lines (R9)', model: stub('play', { current: true }) },
-    { caption: 'a Spin landing (no line names who started it: F15)', model: stub('spin', { current: true }) },
-    { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted', model: stub('hold', { current: true }) },
+    { caption: 'in play, auto-advance counting down to the next Spin, «+7 s» at the ring’s bottom-right: the Spin’s length (F17); the long title stops at two lines (R9)', model: stub('play', { current: true }) },
+    { caption: 'a Spin landing: its seconds in the ring’s centre, the dashes turning (F17; no chip, F14; no line names who started it, F15)', model: stub('spin', { current: true }) },
+    { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted, «+7 s» for the Spin Següent starts', model: stub('hold', { current: true }) },
   ];
   const NOW_LINE = [
     { caption: 'in a Check: the song playing, «baixa» (the music is low)', model: stub('check', { current: true }) },
@@ -56,7 +56,7 @@
   const noop = () => {};
   const NEXT_SONG = [
     { caption: 'in play: the next song, private to the console (dashed), the long title', model: stub('play', { next: true }) },
-    { caption: 'a Spin landing on it: its countdown', model: stub('spin', { next: true }) },
+    { caption: 'a Spin landing on it: no countdown here, it’s in the ring’s centre (F17)', model: stub('spin', { next: true }) },
     { caption: 'a Suspense: its countdown', model: stub('suspense', { next: true }) },
   ];
 </script>

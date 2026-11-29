@@ -1,7 +1,7 @@
 <!--
   E1 · Ring (components-v2.md § 6): a circular countdown that also shows a state. Props say what it draws (RingLook in
   types.ts): `arc` (progress | full | segments | none) in `color`, `progress` (0–1, the share left: it empties as time
-  passes), `pattern='hazard'`, `halo`, the `face` (number | icon | disc | record | bars) with its `icon`, `value` and
+  passes), `pattern='hazard'`, `halo`, the `face` (number | icon | disc | bars) with its `icon`, `value` and
   `unit` (the unit keeps its case, D114), `pulse` (breathes), `tick` (a new value ticks in), `bold`, a corner `badge`,
   and `label`, its spoken name (role timer). Which state looks like what is the app's looks table (the console's
   ring-looks.ts). Motion: ANIMATIONS.md › countdown-ring, ring-last, ring-spin, ring-manual, ring-state.
@@ -89,15 +89,7 @@
       <circle class="ring__full" cx="56" cy="56" {r} style:stroke={pattern === 'hazard' ? `url(#${uid}-hazard)` : undefined} />
     {/if}
     {#if framed}<circle class="ring__hub" cx="56" cy="56" r="31.5" />{/if}
-    {#if face === 'record'}
-      <g class="ring__record">
-        <circle class="ring__record-disc" cx="56" cy="56" r="24" />
-        <circle class="ring__record-groove" cx="56" cy="56" r="17" />
-        <circle class="ring__record-label" cx="56" cy="56" r="8" />
-        <circle class="ring__record-hole" cx="56" cy="56" r="2.5" />
-        <path class="ring__record-shine" d="M41 47a17 17 0 0 1 8-8" />
-      </g>
-    {:else if face === 'bars'}
+    {#if face === 'bars'}
       <rect class="ring__bar" x="38" y="36" width="13" height="40" rx="4" />
       <rect class="ring__bar" x="61" y="36" width="13" height="40" rx="4" />
     {:else if disc}

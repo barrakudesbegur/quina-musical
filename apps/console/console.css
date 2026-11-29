@@ -840,27 +840,53 @@
   line-height: 1;
 }
 
-.next-song__seconds {
-  font-family: var(--font-display);
-  text-transform: none; /* seconds: their «s» keeps its case (D114) */
-  font-size: var(--text-2xl);
-  font-weight: var(--font-weight-strong);
-  color: var(--color-title);
-  font-variant-numeric: tabular-nums;
-}
-
-.next-song__to-land {
-  font-size: var(--text-xs);
-  font-weight: 800;
-  color: var(--color-text-muted);
-}
-
 .next-song__landing--suspense {
   font-weight: var(--font-weight-strong);
   color: var(--color-title);
 }
 
-/* The ring by Ara sona is the generic Ring (packages/ui/components/ring.css), with ring-looks.ts's looks. */
+/* The ring by Ara sona is the generic Ring (packages/ui/components/ring.css), with ring-looks.ts's looks. NowRing wraps
+   it to add, at its bottom-right while a song plays, the coming Spin's length («+7 s», the user's F17), as the mode's
+   badge sits at its top-right; when the Spin starts it flies into the centre (ring-spin-in, ring-spin-in.ts). */
+.now-ring {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.now-ring__spin {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: inline-flex;
+  align-items: baseline;
+  padding: 2px 8px 1px;
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: var(--font-weight-strong);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  white-space: nowrap;
+  /* It comes back as the Spin lands: a fade (opacity carries meaning, so it runs with reduced motion too) */
+  animation: now-ring-spin-in var(--dur-ring-state) ease-out;
+}
+
+.now-ring__unit {
+  font-size: 0.7em;
+  text-transform: none; /* a unit keeps its case (D114) */
+}
+
+@keyframes now-ring-spin-in {
+  from {
+    opacity: 0;
+  }
+}
 
 /* ---- pace --------------------------------------------------------------------------------------------- */
 .pace {

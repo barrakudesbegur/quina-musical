@@ -6,6 +6,7 @@ import type { ShowState } from '@quina/protocol';
 import { FIXTURES, baseState } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { RING_STATES, modeBadge, nowRing, type RingView } from '../../../../console/logic/now-ring.ts';
+import { RING_LOOKS } from '../../../../console/ring-looks.ts';
 
 const NOW = 1_800_000_000_000;
 const LAST = 3;
@@ -104,4 +105,34 @@ test("the Desgraciat's last card standing: the ring points at its Check, not at 
   const spin = fixture('desgraciatLast');
   assert.equal(ring({ ...spin, status: 'hold', hold: { reason: 'claim', sinceMs: NOW, ducked: true, holdMusic: false } as ShowState['hold'] }).state, 'checking', 'a Check wins');
   assert.notEqual(ring(fixture('celebrationStanding')).state, 'lastStanding', 'won: «comprova el #57» goes with the round');
+});
+
+test("the coming Spin's length at the ring's bottom-right while a song plays (the user's F17): «+7 s», from pace.spinSec", () => {
+  const s = baseState(NOW);
+  assert.equal(s.pace.spinSec, 7);
+  assert.equal(ring(s).spinSec, 7, 'auto-advance counting down');
+  assert.equal(ring(s, NOW + 6_000).spinSec, 7, 'its last seconds too');
+  assert.equal(ring({ ...s, autoAtMs: null, game: { ...s.game, autoAdvance: false } }).spinSec, 7, '«press Següent»');
+  assert.equal(ring(fixture('hold')).spinSec, 7, 'Parlem: Següent ends it with a Spin');
+  // Whole seconds rounded up, as the landing countdown counts them: a Spin on plan starts its countdown from this number.
+  assert.equal(ring({ ...s, pace: { ...s.pace, spinSec: 10.46 } }).spinSec, 11);
+  assert.equal(ring({ ...s, pace: { ...s.pace, spinSec: 6.2 } }).spinSec, 7);
+  // Nothing to show: no song a Spin will take over, or the Spin already runs.
+  const spin = ring(fixture('spin'));
+  assert.deepEqual([spin.state, spin.spinSec], ['spinning', null], 'the Spin runs: its countdown is in the centre instead');
+  assert.equal(ring(fixture('suspense')).spinSec, null);
+  assert.equal(ring(fixture('pause')).spinSec, null, 'Pausa');
+  assert.equal(ring(fixture('check')).spinSec, null, 'a Check');
+  assert.equal(ring({ ...s, next: null }).spinSec, null, 'the Queue has no next song');
+  assert.equal(ring({ ...s, current: null }).spinSec, null, 'no song playing');
+  assert.equal(ring({ ...s, holdMusic: true }).spinSec, null, 'music instead of the song');
+  assert.equal(ring(fixture('desgraciatLast')).spinSec, null, "the Desgraciat's last card standing: its Check comes next");
+  for (const name of ['before', 'roundStart', 'shuffle', 'celebration', 'interval', 'afterMusic']) assert.equal(ring(fixture(name)).spinSec, null, name);
+});
+
+test('a Spin shows its seconds to the landing in the centre (F17): the countdown, not the record', () => {
+  const spin = ring(fixture('spin'));
+  assert.equal(spin.countdown?.secondsLeft, 6);
+  assert.equal(RING_LOOKS.spinning.face, 'number');
+  assert.equal(RING_LOOKS.spinning.arc, 'segments', 'the dashes still turn round it');
 });

@@ -1,5 +1,6 @@
 // The ring next to "Ara sona" (the Consola-Anell board): what the show is doing about the next song, at a
-// glance. It counts down to the next auto-advance, spins with a transition, counts a Suspense down to its
+// glance. It counts down to the next auto-advance, spins with a transition (the seconds to the landing in its centre,
+// the user's F17), shows the coming Spin's length at its bottom-right while a song plays («+7 s»), counts a Suspense down to its
 // auto-release, says "press Següent" when nothing will advance by itself, and shows why the show is waiting
 // (Parlem, Aguanta, a Check, a failed Check, a technical pause). A badge on its corner names the mode (auto,
 // auto off, the Desgraciat's end, Parlem, Aguanta, held), and a chip under the song says the state in words.
@@ -26,7 +27,7 @@ export const RING_STATES = [
 ] as const;
 /**
  * - auto: counting down to the next auto-advance; autoLast: its last seconds;
- * - spinning: a transition runs, the next song lands at `landAtMs`;
+ * - spinning: a transition runs, the next song lands at `landAtMs`: its seconds in the ring's centre (F17);
  * - suspense: a Suspense is open, counting down to its auto-release;
  * - manual: auto-advance is off, so a presenter must press Següent (the final Phase no longer turns it off, D387);
  * - lastStanding: a Desgraciat round with one card left standing. Auto-advance never takes it out, and the
@@ -54,6 +55,23 @@ export interface RingView {
   holdMusic: boolean;
   /** The card being checked (state checking), when known. */
   cardId: number | null;
+  /** The coming Spin's length, in whole seconds, for the ring's bottom-right («+7 s», the user's F17): while a song
+   *  plays in a round, the Queue has a next one and no Spin runs yet; null otherwise. When the Spin starts it becomes the
+   *  countdown to the landing, in the centre. It is the Spin the engine plans for the song playing (`pace.spinSec`,
+   *  the planner's target from the Pace and the Phase), rounded up as the countdown rounds its seconds, so a Spin that
+   *  lands on plan starts its countdown from the same number; the planner may land it a second or so either side, on a
+   *  phrase, and the countdown then starts from one more or one less. */
+  spinSec: number | null;
+}
+
+/** The ring states that can show the coming Spin's length: a song playing that a Spin will take over (auto-advance's
+ *  countdown, «press Següent», a Hold that Següent or its release ends). */
+const SPIN_AHEAD: ReadonlySet<RingState> = new Set(['auto', 'autoLast', 'manual', 'waiting', 'talk', 'stay']);
+
+/** The coming Spin's length for the ring's corner (RingView.spinSec). */
+export function comingSpinSec(state: ShowState, ring: RingState): number | null {
+  if (state.scene !== 'play' || !state.current || state.holdMusic || !state.next || !SPIN_AHEAD.has(ring)) return null;
+  return Math.max(1, Math.ceil(state.pace.spinSec));
 }
 
 export interface RingInput {
@@ -70,7 +88,12 @@ export function modeBadge(state: Pick<ShowState, 'game'>): 'auto' | 'autoOff' {
 }
 
 /** The ring's state, most pressing first: a pause, a Hold (by kind), a Suspense, a Spin, then auto-advance. */
-export function nowRing({ state, flow, nowMs, lastSec }: RingInput): RingView {
+export function nowRing(input: RingInput): RingView {
+  const view = ringState(input);
+  return { ...view, spinSec: comingSpinSec(input.state, view.state) };
+}
+
+function ringState({ state, flow, nowMs, lastSec }: RingInput): Omit<RingView, 'spinSec'> {
   const base = { countdown: null, sinceMs: null, holdMusic: state.holdMusic, cardId: null };
   if (flow.pause) return { ...base, state: 'paused', badge: null, sinceMs: flow.pause.sinceMs, holdMusic: true };
 

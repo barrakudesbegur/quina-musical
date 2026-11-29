@@ -11,7 +11,8 @@ const next = CONCEPTS.next.color as RingColor;
 export const RING_LOOKS = {
   auto: { arc: 'progress', color: next, face: 'number' },
   autoLast: { arc: 'progress', color: 'red', face: 'number', halo: true, tick: true },
-  spinning: { arc: 'segments', color: next, face: 'record' },
+  // F17 (29 Nov): the seconds to the landing in the centre, the dashes turning round them.
+  spinning: { arc: 'segments', color: next, face: 'number' },
   suspense: { arc: 'progress', color: CONCEPTS.suspense.color as RingColor, face: 'icon', icon: 'drum', bold: true },
   manual: { arc: 'none', color: next, face: 'disc', icon: 'skip', pulse: true },
   lastStanding: { arc: 'none', color: next, face: 'disc', icon: 'rosette', pulse: true },

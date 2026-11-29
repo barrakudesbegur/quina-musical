@@ -1,11 +1,12 @@
 <!--
-  The next song (PRIVATE: presenters only; the dashed frame marks it, and no «Següent» label is drawn: F16), with its cover, and while a transition
-  runs the seconds to its landing, big, so a presenter can say it on the hit.
+  The next song (PRIVATE: presenters only; the dashed frame marks it, and no «Següent» label is drawn: F16), with its
+  cover. The seconds to its landing are in the now-playing ring's centre while the Spin runs (the user's F17, 29 Nov:
+  not here); while a Suspense is open, it says so.
 -->
 <script lang="ts">
   import Panel from '../../../packages/ui/components/Panel.svelte';
   import { getConsole } from '../context.ts';
-  import { landingCountdown, suspenseCountdown } from '../logic/countdown.ts';
+  import { landingCountdown } from '../logic/countdown.ts';
   import { S } from '../strings.ts';
   import { registerMorphRoot } from '../morph.ts';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
@@ -20,7 +21,7 @@
   const snap = $derived(model.show.state);
   const next = $derived(snap?.next ?? null);
   const landing = $derived(snap ? landingCountdown(snap, model.show.now) : null);
-  const suspense = $derived(snap ? suspenseCountdown(snap, model.show.now) : null);
+  const suspense = $derived(snap?.suspense != null);
   /** The finale has its winner: no more songs land (D180), so the next one isn't shown. */
   const finaleOver = $derived(snap?.finale?.winner != null);
   /** The round in play has played its whole Queue («Final de la cua»). */
@@ -38,14 +39,7 @@
              heading names the region for a screen reader. --><h2 class="visually-hidden" id="{uid}-title">{S.nextSong.title} ({S.nextSong.private})</h2>{/snippet}
         {#snippet meta()}{#if snap.pending === 'next'}<p class="next-song__pending">{S.nextSong.decoding}</p>{/if}{/snippet}
         {#snippet trailing()}
-          {#if landing}
-            <p class="next-song__landing" role="timer" aria-label={S.nextSong.landsIn(landing.secondsLeft)}>
-              <span class="next-song__seconds" aria-hidden="true">{S.nextSong.seconds(landing.secondsLeft)}</span>
-              <span class="next-song__to-land" aria-hidden="true">{S.nextSong.toLand}</span>
-            </p>
-          {:else if suspense}
-            <p class="next-song__landing next-song__landing--suspense">{S.nextSong.suspenseOpen}</p>
-          {/if}
+          {#if suspense}<p class="next-song__landing next-song__landing--suspense">{S.nextSong.suspenseOpen}</p>{/if}
         {/snippet}
       </SongTile>
     {:else}

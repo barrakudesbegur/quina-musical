@@ -142,6 +142,12 @@ export const S = {
         waiting: 'Esperant «Següent»',
       },
       badge: { auto: 'Avança sol', autoOff: 'Avanç manual', final: 'Fase final', talk: 'Parlem', stay: 'Aguanta', held: 'En espera' },
+      /** The coming Spin's length at the ring's bottom-right while a song plays (F17): «+7 s», and spoken. */
+      spinAhead: {
+        value: (s: number) => `+${s}`,
+        unit: ' s',
+        label: (s: number) => `El gir durarà uns ${s} ${s === 1 ? 'segon' : 'segons'}`,
+      },
       /** No chip while a Spin runs (the user's F14, 29 Nov): the ring counts down to the landing by itself. */
       chip: {
         suspense: 'Suspens obert · deixa anar per aterrar',
@@ -161,11 +167,8 @@ export const S = {
     title: 'Següent',
     private: 'Privat: només a la consola',
     none: 'Final de la cua',
-    landsIn: (s: number) => `Aterra en ${s} s`,
-    toLand: 'per aterrar',
     suspenseOpen: 'Suspens obert',
     decoding: 'Carregant la cançó…',
-    seconds,
   },
 
   pace: {

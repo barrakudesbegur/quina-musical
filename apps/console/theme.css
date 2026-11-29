@@ -53,9 +53,9 @@
   --dur-toast: 200ms;
   --dur-conn: 200ms;
   --dur-ring-step: 250ms;
-  /* The ring by Ara sona (ANIMATIONS.md › ring-spin, ring-last, ring-manual, ring-state) */
+  /* The ring by Ara sona (ANIMATIONS.md › ring-spin, ring-spin-in, ring-last, ring-manual, ring-state) */
   --dur-ring-spin: 1.2s;
-  --dur-ring-record: 1.8s;
+  --dur-ring-spin-in: 400ms; /* ring-spin-in: «+7 s» flies from the ring's corner into its centre as the Spin starts (F17) */
   --dur-ring-breathe: 1.6s;
   --dur-ring-tick: 300ms;
   --dur-ring-state: 150ms;

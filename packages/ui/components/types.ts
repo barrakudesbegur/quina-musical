@@ -132,8 +132,8 @@ export interface RingLook {
   /** The faint outer halo (the last seconds). */
   readonly halo?: boolean;
   /** The centre: the value and unit; an icon (with the value small under it, if any); a coloured disc with an icon;
-   *  the spinning record; the two pause bars. */
-  readonly face: 'number' | 'icon' | 'disc' | 'record' | 'bars';
+   *  the two pause bars. */
+  readonly face: 'number' | 'icon' | 'disc' | 'bars';
   readonly icon?: IconName | null;
   /** The centre breathes (ring-manual). */
   readonly pulse?: boolean;

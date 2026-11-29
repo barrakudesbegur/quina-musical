@@ -26,6 +26,22 @@ export function invert(from: Box, to: Box): Invert {
   };
 }
 
+/** The move that puts an element laid out at `to` back where `from` was, centre on centre, scaled evenly by height (a
+ *  text that grows: `ring-spin-in`, «+7 s» flying into the ring's centre). For a transform-origin at the centre. */
+export interface Grow {
+  dx: number;
+  dy: number;
+  scale: number;
+}
+
+export function growFrom(from: Box, to: Box): Grow {
+  return {
+    dx: from.left + from.width / 2 - (to.left + to.width / 2),
+    dy: from.top + from.height / 2 - (to.top + to.height / 2),
+    scale: to.height > 0 ? from.height / to.height : 1,
+  };
+}
+
 /**
  * Morph only when the song that landed is the one the console was showing as next, and motion is allowed.
  * Back (an undone landing) and a next song changed before it lands swap at once, so they never get here.

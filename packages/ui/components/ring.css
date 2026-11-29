@@ -9,7 +9,6 @@
 :where(.ring) {
   --ring-step: var(--dur-ring-step, 250ms);
   --ring-spin: var(--dur-ring-spin, 1.2s);
-  --ring-record: var(--dur-ring-record, 1.8s);
   --ring-breathe: var(--dur-ring-breathe, 1.6s);
   --ring-tick: var(--dur-ring-tick, 300ms);
   --ring-state: var(--dur-ring-state, 150ms);
@@ -70,47 +69,16 @@
   opacity: 0.45;
 }
 
-/* ring-spin: twelve dashes turn round a spinning record */
+/* ring-spin: twelve dashes turn round the face (the console's Spin: the seconds to its landing, F17) */
 .ring__spin,
-.ring__record,
 .ring__disc {
   transform-box: view-box;
   transform-origin: 56px 56px;
 }
 
-.ring__record-disc {
-  fill: var(--color-ink);
-}
-
-.ring__record-groove {
-  fill: none;
-  stroke: #3a3360;
-  stroke-width: 2;
-}
-
-.ring__record-label {
-  fill: var(--palette-solid);
-}
-
-.ring__record-hole {
-  fill: var(--color-chip, var(--color-surface));
-}
-
-.ring__record-shine {
-  fill: none;
-  stroke: var(--color-white);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  opacity: 0.8;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .ring[data-arc='segments'] .ring__spin {
     animation: ds-ring-turn var(--ring-spin) linear infinite;
-  }
-
-  .ring[data-face='record'] .ring__record {
-    animation: ds-ring-turn var(--ring-record) linear infinite;
   }
 }
 
