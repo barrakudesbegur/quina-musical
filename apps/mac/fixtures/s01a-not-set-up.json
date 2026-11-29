@@ -186,19 +186,21 @@
           "footer": "Aquests passos no els pot fer l'app.",
           "steps": [
             {
-              "id": "envLink",
+              "id": "cloudKey",
               "name": "Vinculació amb el núvol",
-              "detail": "Falta el fitxer .env.link. Demaneu-lo als organitzadors; mai per xat ni correu.",
+              "detail": "Inicia la sessió amb el compte de Barrakudes, el mateix que l'Admin. Només cal un cop per portàtil.",
               "state": "needsYou",
               "progress": null,
               "progressLabel": null,
               "button": {
-                "title": "Tria el fitxer…",
+                "title": "Vincula amb el núvol",
                 "enabled": true,
                 "style": "plain",
                 "symbol": null,
                 "action": {
-                  "do": "chooseEnvLink"
+                  "do": "signIn",
+                  "url": "https://quina.barrakudesbegur.org/api/laptop/key",
+                  "failed": "No s'ha pogut vincular amb el núvol. Torna-ho a provar."
                 }
               }
             },
@@ -225,6 +227,7 @@
           ]
         }
       ],
+      "signInAgain": null,
       "lightsTitle": null,
       "lights": [],
       "game": null
@@ -443,7 +446,7 @@
             {
               "id": "screen-1-online",
               "title": "Adreça en línia",
-              "url": "Sense núvol: falta el fitxer .env.link",
+              "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
               "open": {
                 "title": "Obre",
@@ -452,7 +455,7 @@
                 "symbol": null,
                 "action": {
                   "do": "url",
-                  "url": "Sense núvol: falta el fitxer .env.link"
+                  "url": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "copy": {
@@ -462,7 +465,7 @@
                 "symbol": null,
                 "action": {
                   "do": "copy",
-                  "text": "Sense núvol: falta el fitxer .env.link"
+                  "text": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "qr": {
@@ -476,7 +479,7 @@
                     "sheet": "qr",
                     "qr": {
                       "title": "Projector 1 · en línia",
-                      "url": "Sense núvol: falta el fitxer .env.link",
+                      "url": "Sense núvol: falta «Vincula amb el núvol»",
                       "note": null
                     }
                   }
@@ -866,7 +869,7 @@
             {
               "id": "screen-2-online",
               "title": "Adreça en línia",
-              "url": "Sense núvol: falta el fitxer .env.link",
+              "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
               "open": {
                 "title": "Obre",
@@ -875,7 +878,7 @@
                 "symbol": null,
                 "action": {
                   "do": "url",
-                  "url": "Sense núvol: falta el fitxer .env.link"
+                  "url": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "copy": {
@@ -885,7 +888,7 @@
                 "symbol": null,
                 "action": {
                   "do": "copy",
-                  "text": "Sense núvol: falta el fitxer .env.link"
+                  "text": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "qr": {
@@ -899,7 +902,7 @@
                     "sheet": "qr",
                     "qr": {
                       "title": "Pantalla de l'escenari · en línia",
-                      "url": "Sense núvol: falta el fitxer .env.link",
+                      "url": "Sense núvol: falta «Vincula amb el núvol»",
                       "note": null
                     }
                   }
@@ -1179,7 +1182,7 @@
             {
               "id": "online",
               "title": "Consola en línia",
-              "url": "Sense núvol: falta el fitxer .env.link",
+              "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
               "open": {
                 "title": "Obre",
@@ -1188,7 +1191,7 @@
                 "symbol": null,
                 "action": {
                   "do": "url",
-                  "url": "Sense núvol: falta el fitxer .env.link"
+                  "url": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "copy": {
@@ -1198,7 +1201,7 @@
                 "symbol": null,
                 "action": {
                   "do": "copy",
-                  "text": "Sense núvol: falta el fitxer .env.link"
+                  "text": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "qr": {
@@ -1212,7 +1215,7 @@
                     "sheet": "qr",
                     "qr": {
                       "title": "Consola en línia",
-                      "url": "Sense núvol: falta el fitxer .env.link",
+                      "url": "Sense núvol: falta «Vincula amb el núvol»",
                       "note": null
                     }
                   }
@@ -1271,7 +1274,7 @@
             {
               "id": "adminOnline",
               "title": "Admin en línia",
-              "url": "Sense núvol: falta el fitxer .env.link",
+              "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
               "open": {
                 "title": "Obre",
@@ -1280,7 +1283,7 @@
                 "symbol": null,
                 "action": {
                   "do": "url",
-                  "url": "Sense núvol: falta el fitxer .env.link"
+                  "url": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "copy": {
@@ -1290,7 +1293,7 @@
                 "symbol": null,
                 "action": {
                   "do": "copy",
-                  "text": "Sense núvol: falta el fitxer .env.link"
+                  "text": "Sense núvol: falta «Vincula amb el núvol»"
                 }
               },
               "qr": {
@@ -1304,7 +1307,7 @@
                     "sheet": "qr",
                     "qr": {
                       "title": "Admin en línia",
-                      "url": "Sense núvol: falta el fitxer .env.link",
+                      "url": "Sense núvol: falta «Vincula amb el núvol»",
                       "note": null
                     }
                   }
@@ -1714,11 +1717,22 @@
           },
           {
             "label": "Vinculació",
-            "value": "Sense vincular: falta el fitxer .env.link",
+            "value": "Sense vincular",
             "level": "warn",
             "symbol": null
           }
-        ]
+        ],
+        "button": {
+          "title": "Vincula amb el núvol",
+          "enabled": true,
+          "style": "plain",
+          "symbol": null,
+          "action": {
+            "do": "signIn",
+            "url": "https://quina.barrakudesbegur.org/api/laptop/key",
+            "failed": "No s'ha pogut vincular amb el núvol. Torna-ho a provar."
+          }
+        }
       }
     },
     "sheets": {

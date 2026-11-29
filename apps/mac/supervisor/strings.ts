@@ -72,7 +72,7 @@ export const T = {
   },
   needsHand: {
     title: (n: number) => (n === 1 ? 'Falta un pas a mà' : `Falten ${n} passos a mà`),
-    note: (envLink: boolean) => (envLink ? "L'app ja ha fet la seva part. Falta el fitxer de vinculació." : "L'app ja ha fet la seva part."),
+    note: (cloudKey: boolean) => (cloudKey ? "L'app ja ha fet la seva part. Falta «Vincula amb el núvol»." : "L'app ja ha fet la seva part."),
   },
   ready: {
     title: 'Preparat',
@@ -95,21 +95,24 @@ export const T = {
   handFooter: "Aquests passos no els pot fer l'app.",
   setupSteps: {
     disk: 'Espai al disc', macWiiPair: 'MacWiiPair',
-    envLink: 'Vinculació amb el núvol', media: 'Fitxers del repertori', plan: 'Pla de la nit', remotePairing: 'Aparellar el comandament',
+    cloudKey: 'Vinculació amb el núvol', media: 'Fitxers del repertori', plan: 'Pla de la nit', remotePairing: 'Aparellar el comandament',
   } satisfies Record<AppSetupStepId, string>,
   setupDetail: {
     disk: (needGb: number, free: string) => `Calen ${needGb} GB lliures · n'hi ha ${free} GB.`,
     macWiiPairDone: 'A Aplicacions.',
     macWiiPairMissing: 'Es baixa, es comprova i es mou a Aplicacions.',
-    envLinkDone: (host: string) => `Vinculat amb ${host}.`,
-    envLinkMissing: 'Falta el fitxer .env.link. Demaneu-lo als organitzadors; mai per xat ni correu.',
-    envLinkIncomplete: 'El fitxer .env.link no és complet. Demaneu-lo de nou als organitzadors; mai per xat ni correu.',
+    /** Signed in (D382). */
+    cloudKeyBy: (email: string) => `Vinculat per ${email}.`,
+    /** A developer's `.env.link`. */
+    cloudKeyFile: (host: string) => `Vinculat amb ${host}.`,
+    cloudKeyMissing: "Inicia la sessió amb el compte de Barrakudes, el mateix que l'Admin. Només cal un cop per portàtil.",
+    cloudKeyIncomplete: "El fitxer .env.link no és complet. Inicia la sessió amb el compte de Barrakudes, el mateix que l'Admin. Només cal un cop per portàtil.",
+    cloudKeyRefused: "El núvol ja no accepta la clau d'aquest portàtil. Torna a iniciar la sessió.",
     mediaDone: (size: string) => `${size} GB · coincideixen amb el manifest.`,
     mediaMissing: 'Uns 7 GB. Si es talla, continua on era.',
     mediaSome: (n: number, size: string) => `Falten ${n} fitxers (${size} GB). Si es talla, continua on era.`,
     mediaProgress: (done: string, total: string, etaMs: number | null) =>
       `${done} de ${total} GB${etaMs === null ? '' : etaMs < 60_000 ? " · queda menys d'1 min" : ` · queden uns ${duration(etaMs)}`}`,
-    needsEnvLink: 'Després de la vinculació amb el núvol.',
     afterMedia: 'Després dels fitxers.',
     planDone: (title: string, rounds: number) => `${title} · ${rounds} quines.`,
     planMissing: 'Falta.',
@@ -119,7 +122,15 @@ export const T = {
     remoteMissing: 'Un sol cop: obriu MacWiiPair i premeu el botó vermell SYNC (sota la tapa de les piles). Opcional.',
   },
   setupButtons: {
-    install: 'Instal·la', media: 'Baixa els fitxers', plan: 'Baixa el pla de la nit', envLink: 'Tria el fitxer…', macWiiPair: 'Obre MacWiiPair',
+    install: 'Instal·la', media: 'Baixa els fitxers', plan: 'Baixa el pla de la nit', cloudKey: 'Vincula amb el núvol', macWiiPair: 'Obre MacWiiPair',
+  },
+  /** The sign-in ended without a key (anything but the person's own cancel). */
+  signInFailed: "No s'ha pogut vincular amb el núvol. Torna-ho a provar.",
+  /** /api/ping refused the key: asked once (estat.signInAgain). */
+  signInAgain: {
+    title: "El núvol ja no accepta la clau d'aquest portàtil.",
+    message: 'Torna a iniciar la sessió.',
+    later: 'Ara no',
   },
   progressLabel: 'Progrés de la baixada',
   stepsLeft: (n: number) => (n === 1 ? "Falta 1 pas: «Prepara aquest portàtil»" : `Falten ${n} passos: «Prepara aquest portàtil»`),
@@ -257,6 +268,7 @@ export const T = {
     e4warnDetail: 'Passat el 85 %, passeu a Workers Paid.',
     refused: "El núvol refusa la vinculació d'aquest portàtil.",
     refusedDetail: 'Comproveu el fitxer .env.link (CF_ACCESS_CLIENT_ID i CF_ACCESS_CLIENT_SECRET) amb els organitzadors.',
+    refusedKeyDetail: "El núvol ja no accepta la clau d'aquest portàtil. Torna a iniciar la sessió.",
     e5: "Les pujades al núvol s'han aturat: els mòbils no s'actualitzen. El show continua.",
     e5Detail: (reason: string | null) => `${reason ? `El núvol ha dit: ${reason}. ` : ''}Cal arreglar-ho a mà: torneu a publicar el pla de la nit (deploy-plan).`,
     e6: 'Un altre portàtil porta ara la partida: aquest ja no puja res.',
@@ -428,7 +440,7 @@ export const T = {
     noNetwork: 'Sense xarxa',
     noNetworkNote: "Sense xarxa: connecteu el portàtil al punt d'accés del mòbil (amb només l'USB, la tauleta no hi pot entrar).",
     tokenNote: "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.",
-    noCloud: 'Sense núvol: falta el fitxer .env.link',
+    noCloud: 'Sense núvol: falta «Vincula amb el núvol»',
     footer: "Les adreces de les pantalles són a Pantalles. L'adreça de la tauleta canvia amb la xarxa; aquí sempre hi ha l'actual.",
   },
 
@@ -549,8 +561,15 @@ export const T = {
     cloud: 'Núvol',
     cloudAddress: 'Adreça',
     pairing: 'Vinculació',
+    pairedBy: (email: string) => `Vinculat per ${email}`,
+    /** A developer's `.env.link`. */
     paired: (host: string) => `Vinculat amb ${host}`,
-    notPaired: 'Sense vincular: falta el fitxer .env.link',
+    notPaired: 'Sense vincular',
+    refused: "El núvol ja no accepta la clau d'aquest portàtil",
+    unlink: 'Desvincula aquest portàtil…',
+    unlinkTitle: 'Vols desvincular aquest portàtil del núvol?',
+    unlinkMessage: "La clau del núvol s'esborra d'aquest Mac. Per tornar-lo a vincular caldrà iniciar la sessió amb el compte de Barrakudes.",
+    unlinkConfirm: 'Desvincula',
     none: '—',
   },
 
@@ -569,11 +588,9 @@ export const T = {
     notSetUp: 'Aquest portàtil encara no està preparat.',
     badValue: 'Aquest valor no és vàlid.',
     lastScreen: "No es pot treure l'última pantalla.",
-    envLinkBad: 'Aquest fitxer no és un .env.link: li falten QUINA_CLOUD_URL, CF_ACCESS_CLIENT_ID o CF_ACCESS_CLIENT_SECRET.',
-    envLinkUnreadable: "No s'ha pogut llegir el fitxer.",
     noMacWiiPair: 'MacWiiPair no és a Aplicacions.',
     nothingToPrepare: "L'app ja ha fet tots els seus passos.",
-    needsEnvLink: 'Primer cal el fitxer de vinculació (.env.link).',
+    needsCloudKey: 'Primer cal «Vincula amb el núvol».',
     soundFailed: "No s'ha pogut tornar a engegar el so: mireu el registre del show.",
     outputFailed: "El show no ha pogut canviar de sortida: mireu el registre del show.",
     screenNotConnected: 'Aquesta pantalla no està connectada.',

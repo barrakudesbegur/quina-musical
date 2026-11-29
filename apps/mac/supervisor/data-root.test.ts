@@ -1,6 +1,7 @@
 // The supervisor's data root (D379, D381), against a real supervisor process (main.ts) with QUINA_ROOT naming a new,
-// empty folder, as the app starts it on a new laptop: it makes the root's data/, and it reads `.env.link` from the
-// root when its code has none (the app's code never does), and «Tria el fitxer…» writes it there.
+// empty folder, as the app starts it on a new laptop: it makes the root's data/, and it reads a developer's `.env.link`
+// from the root when its code has none (the app's code never does). The app's own way in is the sign-in's key
+// (cloud-key-supervisor.test.ts).
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ async function socketUp(home: string, timeoutMs = 20_000): Promise<void> {
   throw new Error('no socket');
 }
 
-test("QUINA_ROOT: the supervisor makes the root's data/, reads `.env.link` there and imports it there", async (t) => {
+test("QUINA_ROOT: the supervisor makes the root's data/ and reads `.env.link` there", async (t) => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-root-'));
   const home = path.join(scratch, 'home');
   const root = path.join(scratch, 'root');
@@ -48,7 +49,7 @@ test("QUINA_ROOT: the supervisor makes the root's data/, reads `.env.link` there
   assert.ok(fs.statSync(path.join(root, 'data')).isDirectory(), "the root's data/ is made when missing");
 
   const app = await connectApp(home, { app: 'test' });
-  const envLinkStep = (v: Awaited<ReturnType<typeof app.untilView>>) => v.estat.steps.flatMap((g) => g.steps).find((s) => s.id === 'envLink')!;
+  const keyStep = (v: Awaited<ReturnType<typeof app.untilView>>) => v.estat.steps.flatMap((g) => g.steps).find((s) => s.id === 'cloudKey')!;
   const first = await app.untilView(() => true);
   assert.equal(first.code, 'S1', 'a new laptop: not set up');
   if (fs.existsSync(CODE_ENV_LINK)) {
@@ -57,16 +58,14 @@ test("QUINA_ROOT: the supervisor makes the root's data/, reads `.env.link` there
     app.close();
     return;
   }
-  assert.equal(envLinkStep(first).state, 'needsYou');
+  assert.equal(keyStep(first).state, 'needsYou');
+  assert.equal(keyStep(first).button?.title, 'Vincula amb el núvol');
 
-  // «Tria el fitxer…»: the chosen file goes to the root (never into the code).
-  const chosen = path.join(scratch, 'from-the-password-manager.env');
-  fs.writeFileSync(chosen, ENV);
-  assert.equal((await app.cmd({ cmd: 'importEnvLink', path: chosen })).ok, true);
-  assert.equal(fs.readFileSync(path.join(root, '.env.link'), 'utf8'), ENV);
-  assert.equal(fs.statSync(path.join(root, '.env.link')).mode & 0o777, 0o600);
-  assert.ok(!fs.existsSync(CODE_ENV_LINK), 'nothing written into the code');
-  const linked = await app.untilView((v) => envLinkStep(v).state === 'done');
-  assert.equal(envLinkStep(linked).detail, 'Vinculat amb quina.example.org.');
+  // A developer's file, put in the root by hand: read there (never from the code, which has none).
+  fs.writeFileSync(path.join(root, '.env.link'), ENV, { mode: 0o600 });
+  assert.equal((await app.cmd({ cmd: 'recheck' })).ok, true);
+  const linked = await app.untilView((v) => keyStep(v).state === 'done');
+  assert.equal(keyStep(linked).detail, 'Vinculat amb quina.example.org.');
+  assert.equal(linked.settings.cloud.button, null, "a developer's file isn't the app's to unlink");
   app.close();
 });

@@ -41,7 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let info = Bundle.main.infoDictionary
     let version = "\(info?["CFBundleShortVersionString"] as? String ?? "dev") (\(info?["CFBundleVersion"] as? String ?? "?"))"
-    let client = SupervisorClient(config: SupervisorConfig(node: node, code: code, home: home, port: options.port, appVersion: version))
+    if options.cloud != nil && !BundlePaths.isVerifyBuild { NSLog("quina: --cloud is for verify builds only: ignored") }
+    let cloud = BundlePaths.isVerifyBuild ? options.cloud : nil
+    let client = SupervisorClient(config: SupervisorConfig(node: node, code: code, home: home, port: options.port, cloud: cloud, appVersion: version))
     controller.start(client: client, askNotificationPermission: options.askNotificationPermission, openWindow: !options.hidden)
   }
 

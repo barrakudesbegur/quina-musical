@@ -16,7 +16,9 @@ export interface CheckFact {
 export type SetupFact =
   | { step: 'disk'; done: boolean; freeBytes: number; needBytes: number }
   | { step: 'macWiiPair'; done: boolean }
-  | { step: 'envLink'; done: boolean; cloudHost: string | null; problem: 'missing' | 'incomplete' | null }
+  /** The cloud key (D382): the organizers' sign-in's (`key`, by an organizer's email; `refused` once /api/ping refuses
+   * it), or a developer's `.env.link` (`file`); none: `missing`, or an `incomplete` `.env.link`. */
+  | { step: 'cloudKey'; done: boolean; source: 'key' | 'file' | null; cloudHost: string | null; by: string | null; problem: 'missing' | 'incomplete' | 'refused' | null }
   /** Against the media manifest by size (the preflight hashes them); `songsWithoutAudio`: playable songs whose
    * decoded audio isn't there (E11, even with every listed file present). */
   | { step: 'media'; done: boolean; files: number; missing: number; bytes: number; missingBytes: number; hasReference: boolean; songsWithoutAudio: number }
@@ -114,12 +116,12 @@ export const toUpload = (status: LinkFacts['status']): number =>
   status ? Math.max(status.pending, status.journalled - status.ackSeq, 0) : 0;
 
 export interface CloudFacts {
-  /** The cloud's https origin from `.env.link`, or null. */
+  /** The cloud's https origin: the key's, else `.env.link`'s, or null (cloud-key.ts credentials). */
   origin: string | null;
   /** The last answer to `/api/health` and `/api/stats`, or null before the first. */
   answer: null | {
     ok: boolean;
-    /** 403: the service token refused. */
+    /** 401, 403, or a redirect to the login: the service token refused (cloud-key.ts keyAnswer). */
     refused: boolean;
     edition: string | null;
     ms: number;
@@ -182,6 +184,8 @@ export interface World {
   repertoires: string[];
   presets: ProjectorPreset[];
   setup: SetupFacts;
+  /** Where «Vincula amb el núvol» signs in (cloud-key.ts signInUrl): at CLOUD_ORIGIN, or a verify run's --cloud. */
+  signInUrl: string;
   preparing: Preparing | null;
   /** The last step «Prepara aquest portàtil» ran that failed, and its last line, until a step runs again. */
   setupFailure: { step: AppSetupStepId; message: string } | null;
@@ -280,10 +284,10 @@ export function chosenOutput(w: Pick<World, 'settings' | 'sound'>): { device: Ou
 }
 
 /** The required setup steps (the remote's are optional: the Console does everything the remote does). */
-export const REQUIRED_STEPS: readonly AppSetupStepId[] = ['disk', 'envLink', 'media', 'plan'];
-/** The steps the app does itself, in «Prepara aquest portàtil»'s order; the media and the plan need `.env.link` first. */
+export const REQUIRED_STEPS: readonly AppSetupStepId[] = ['disk', 'cloudKey', 'media', 'plan'];
+/** The steps the app does itself, in «Prepara aquest portàtil»'s order; the media and the plan need the cloud key first. */
 export const APP_STEPS: readonly AppSetupStepId[] = ['disk', 'macWiiPair', 'media', 'plan'];
 /** The steps by hand (D362). */
-export const HAND_STEPS: readonly AppSetupStepId[] = ['envLink', 'remotePairing'];
+export const HAND_STEPS: readonly AppSetupStepId[] = ['cloudKey', 'remotePairing'];
 
 export const isSetUp = (setup: SetupFacts): boolean => REQUIRED_STEPS.every((s) => setup[s].done);

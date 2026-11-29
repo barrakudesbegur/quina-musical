@@ -13,6 +13,8 @@ struct SupervisorConfig {
   var home: URL
   /// The relay's port, for verify runs (`--port`), or nil for the setting's.
   var port: Int?
+  /// Where «Vincula amb el núvol» signs in, for verify builds (`--cloud`), or nil for the one cloud.
+  var cloud: String?
   /// The app's version, for the supervisor's log.
   var appVersion: String
 }
@@ -180,6 +182,7 @@ final class SupervisorClient: @unchecked Sendable {
     let main = config.code.appendingPathComponent("apps/mac/supervisor/main.ts").path
     var args = [config.node.path, main, "--home", config.home.path]
     if let p = config.port { args += ["--port", String(p)] }
+    if let c = config.cloud { args += ["--cloud", c] }
 
     var env = ProcessInfo.processInfo.environment
     // A Finder-launched app has no shell PATH: the bundled Node first, then the system's tools (caffeinate, …).

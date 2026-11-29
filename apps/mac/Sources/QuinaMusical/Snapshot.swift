@@ -6,7 +6,7 @@
 //   --snapshot-dir <dir>        the live app: the window after every view from the supervisor, and the menu
 // `--open` takes index.json's words: sheet:start, sheet:calibrate:<n>, sheet:addProjector, sheet:<path to a button>,
 // alert:<path to a button>, alert:menu.quit, alert:so.output[<option title>], prompt, settings, menu,
-// copied:<address row id>, scrolledToBottom.
+// copied:<address row id>, scrolledToBottom, swift:inputMonitoring, swift:cloudKeyRefused.
 import AppKit
 import ObjectiveC
 import QuartzCore
@@ -28,6 +28,8 @@ final class Snapshotter {
   static let notDrawable = ["notify", "notices.firstClose"]
   /// Comandament's Input Monitoring alert, drawn when the fixture's view asks for it (`comandament.permission`).
   static let permissionAlert = "swift:inputMonitoring"
+  /// The «sign in again» alert, drawn when the fixture's view asks for it (`estat.signInAgain`, D382).
+  static let signInAgainAlert = "swift:cloudKeyRefused"
 
   // MARK: Running jobs
 
@@ -124,7 +126,7 @@ final class Snapshotter {
 
   static func open(_ open: String, in c: Controller, view v: AppView) throws {
     if open.isEmpty { return }
-    if open == "prompt" || open == permissionAlert { c.apply(v); return }
+    if open == "prompt" || open == permissionAlert || open == signInAgainAlert { c.apply(v); return }
     if open == "scrolledToBottom" { c.store.scrolledToBottom = true; return }
     if open.hasPrefix("copied:") {
       let id = String(open.dropFirst(7))

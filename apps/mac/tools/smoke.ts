@@ -91,7 +91,7 @@ async function main(): Promise<void> {
   const view = await conn.untilView(() => true, 30_000);
   check(view.code === 'S1', `the supervisor reaches S1 (${view.code} ${view.estat.header.title})`);
   const ids = view.estat.steps.map((g) => g.steps.map((s) => s.id).join(','));
-  check(ids.join(' | ') === 'disk,macWiiPair,media,plan | envLink,remotePairing', `S1 lists only the steps a laptop still needs (${ids.join(' | ')})`);
+  check(ids.join(' | ') === 'disk,macWiiPair,media,plan | cloudKey,remotePairing', `S1 lists only the steps a laptop still needs (${ids.join(' | ')})`);
   check(fs.existsSync(path.join(root, 'data')), "the supervisor made the data root's data/");
   const supervisorStray = strayFiles(supervisor.pid!);
   check(supervisorStray.length === 0, `the supervisor holds nothing outside the app and the scratch folder${supervisorStray.length ? `: ${supervisorStray.join(', ')}` : ''}`);

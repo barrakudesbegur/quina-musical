@@ -70,6 +70,8 @@ func indexEntries() throws -> [IndexEntry] {
         #expect(confirm != nil, "\(e.image)")
       } else if open.hasPrefix("alert:") {
         let b = try Snapshotter.button(at: String(open.dropFirst(6)), in: v)
+        // «Desvincula aquest portàtil…» asks first too, though its confirm is Swift's (the Keychain), not a command.
+        if case .forgetCloudKey = b.action { continue }
         guard case .cmd(_, let confirm) = b.action else { Issue.record("\(e.image): not a command"); continue }
         #expect(confirm != nil, "\(e.image)")
       } else if open.hasPrefix("sheet:"), !["sheet:start", "sheet:addProjector"].contains(open), !open.hasPrefix("sheet:calibrate:") {
@@ -79,6 +81,8 @@ func indexEntries() throws -> [IndexEntry] {
         #expect(v.sheets.start != nil, "\(e.image)")
       } else if open == "prompt" {
         #expect(v.prompt != nil, "\(e.image)")
+      } else if open == Snapshotter.signInAgainAlert {
+        #expect(v.estat.signInAgain != nil, "\(e.image)")
       }
     }
   }
@@ -173,6 +177,11 @@ func indexEntries() throws -> [IndexEntry] {
     let cmd = try json(.cmd(id: "7", cmd: .start(game: "new")))
     #expect(cmd == .object(["type": .string("cmd"), "id": .string("7"), "cmd": .object(["cmd": .string("start"), "game": .string("new"), "takeOver": .bool(false)])]))
     #expect(try json(.mediaKey("next")) == .object(["type": .string("mediaKey"), "key": .string("next")]))
+    let key = AppCloudKey(id: "k.access", secret: "s", cloud: "https://quina.barrakudesbegur.org", by: "a@b.org")
+    #expect(try json(.cloudKey(key)) == .object(["type": .string("cloudKey"), "key": .object([
+      "id": .string("k.access"), "secret": .string("s"), "cloud": .string("https://quina.barrakudesbegur.org"), "by": .string("a@b.org"),
+    ])]))
+    #expect(try json(.cloudKey(nil)) == .object(["type": .string("cloudKey"), "key": .null]), "no key is an explicit null")
     #expect(try json(.setSettingProbe()) == .object(["type": .string("cmd"), "id": .string("1"), "cmd": .object(["cmd": .string("setSetting"), "key": .string("testMode"), "value": .bool(true)])]))
   }
 

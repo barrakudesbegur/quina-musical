@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_PROTOCOL_VERSION, screenClientId, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_PROTOCOL_VERSION, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
@@ -21,8 +21,9 @@ import { appendPreset, readPresets } from './presets.ts';
 import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs } from './screens.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type Settings } from './settings.ts';
-import { MACWIIPAIR, NEEDS_ENV_LINK, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
-import { cloudOrigin, detectSetup, envLinkFile, envLinkVars, importEnvLink, readEnvLink, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
+import { CLOUD_ORIGIN, accessHeaders, cloudKeyFact, cloudVars, credentials, envLinkFile, keyAnswer, pingKey, readCloudKey, signInUrl, type Credentials, type KeyAnswer } from './cloud-key.ts';
+import { MACWIIPAIR, NEEDS_CLOUD_KEY, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
+import { detectSetup, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
 import { T } from './strings.ts';
 import { audioClock, failures, kindWord, levelFromDb, stateName, view } from './view.ts';
 import { nodeHid, type HidBackend } from './wii/hid.ts';
@@ -55,8 +56,10 @@ export interface SupervisorOptions {
   /** The code (the repo, or the app's copy of it, Contents/Resources/app). */
   repo?: string;
   /** The data root (QUINA_ROOT, else the repo): the media, the outputs, the cloud link's folder, the laptop's presets,
-   * the app's `.env.link`. The supervisor makes its data/ when it is missing (a new laptop). */
+   * a developer's `<root>/.env.link`. The supervisor makes its data/ when it is missing (a new laptop). */
   root?: string;
+  /** Where «Vincula amb el núvol» signs in (main.ts --cloud, verify runs): CLOUD_ORIGIN unless named. */
+  cloud?: string;
   log?: (line: string) => void;
   /** Called when the supervisor should exit (a quit, or idle). */
   onExit?: (reason: 'quit' | 'idle') => void;
@@ -86,10 +89,11 @@ function portTaken(port: number): Promise<boolean> {
   });
 }
 
+/** Never following a redirect: Access sends a refused service token to its login page, which would read as a 200. */
 async function getJson(url: string, headers: Record<string, string> = {}, timeoutMs = 5000): Promise<{ ok: boolean; status: number; body: unknown; ms: number }> {
   const t0 = Date.now();
   try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
     const body: unknown = res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text();
     return { ok: res.ok, status: res.status, body, ms: Date.now() - t0 };
   } catch {
@@ -141,11 +145,18 @@ export class Supervisor {
   /** Screens whose delay changed during a Spin: «S'aplica al proper gir» until it ends (D349). */
   private pendingDelays = new Set<number>();
 
+  /** The cloud key the app sent from the Keychain (D382): in memory only, never written or logged. */
+  private cloudKey: AppCloudKey | null = null;
+  /** What /api/ping last said of that key. */
+  private keyAnswer: KeyAnswer = 'unknown';
+  /** The credentials in use (the key, else `.env.link`) as of the last recheck. */
+  private creds: Credentials = { source: null, problem: 'missing' };
+  /** The Access headers for this supervisor's own requests (cloud-key.ts accessHeaders). */
   private envHeaders: Record<string, string> = {};
   /** shutdown() began: no show is (re)started from here on. */
   private closed = false;
-  /** `.env.link`'s values for the children that talk to the cloud (setup/steps.ts envLinkVars). */
-  private envLinkVars: Record<string, string> = {};
+  /** What the children that talk to the cloud get in their env (cloud-key.ts cloudVars). */
+  private cloudVars: Record<string, string> = {};
   /** When the running link started (its status file must be newer). */
   private linkSinceMs = 0;
 
@@ -168,6 +179,7 @@ export class Supervisor {
       repertoires: availableRepertoires(),
       presets: readPresets(this.repo, this.root),
       setup: null as unknown as SetupFacts,
+      signInUrl: signInUrl(o.cloud ?? CLOUD_ORIGIN),
       preparing: null,
       setupFailure: null,
       life: { kind: 'stopped' },
@@ -274,8 +286,8 @@ export class Supervisor {
   private places(): SetupPlaces {
     const repertoire = loadRepertoire(this.world.settings.repertoire);
     return {
-      repo: this.repo,
       root: this.root,
+      cloudKey: cloudKeyFact(this.creds, this.keyAnswer),
       linkDir: LINK,
       repertoire: repertoire.name,
       roots: repertoireRoots(repertoire),
@@ -305,7 +317,7 @@ export class Supervisor {
         downloads: path.join(this.home, 'downloads'),
         macWiiPair: MACWIIPAIR,
         openApp: (app) => spawn('open', [app], { stdio: 'ignore', detached: true }).unref(),
-        env: { ...process.env, ...this.envLinkVars },
+        env: { ...process.env, ...this.cloudVars },
       }, (progress) => {
         if (this.world.preparing?.step !== step) return;
         this.world.preparing = { ...this.world.preparing, progress };
@@ -328,16 +340,59 @@ export class Supervisor {
 
   /** The setup steps again (S1), and the stopped preflight once set up. */
   async recheck(preflight = true): Promise<void> {
+    this.useCredentials();
     this.world.setup = await detectSetup(this.places());
     this.world.presets = readPresets(this.repo, this.root);
     this.pushScreens();
-    const file = envLinkFile(this.repo, this.root);
-    const env = readEnvLink(file);
-    this.world.cloud.origin = env.ok ? cloudOrigin(env.cloudUrl) : null;
-    this.envHeaders = env.ok ? { 'CF-Access-Client-Id': env.id, 'CF-Access-Client-Secret': env.secret } : {};
-    this.envLinkVars = envLinkVars(file);
     this.changed();
     if (preflight && isSetUp(this.world.setup) && this.world.life.kind === 'stopped') void this.preflight();
+  }
+
+  /** The key, else `.env.link` (cloud-key.ts credentials): the cloud's origin, the headers, the children's env. */
+  private useCredentials(): void {
+    this.creds = credentials(this.cloudKey, envLinkFile(this.repo, this.root));
+    const origin = this.creds.source ? this.creds.origin : null;
+    if (origin !== this.world.cloud.origin) this.world.cloud = { origin, answer: null, downSinceMs: null };
+    this.envHeaders = accessHeaders(this.creds);
+    this.cloudVars = cloudVars(this.creds);
+  }
+
+  /**
+   * `cloudKey` from the app (after every hello, a sign-in, «Desvincula aquest portàtil…»): kept in memory, checked
+   * with /api/ping, then the setup again. The same key again changes nothing.
+   */
+  private async takeCloudKey(sent: AppCloudKey | null): Promise<void> {
+    const key = readCloudKey(sent);
+    if (sent && !key) this.log('cloud key from the app: not a key (ignored)');
+    const same = (a: AppCloudKey | null, b: AppCloudKey | null) => a?.id === b?.id && a?.secret === b?.secret && a?.cloud === b?.cloud && a?.by === b?.by;
+    if (same(key, this.cloudKey)) return;
+    this.cloudKey = key;
+    this.keyAnswer = 'unknown';
+    this.log(key ? `cloud key from the app for ${new URL(key.cloud).host}` : 'no cloud key in the app');
+    if (key) {
+      this.keyAnswer = await pingKey({ origin: key.cloud, id: key.id, secret: key.secret });
+      if (this.cloudKey !== key) return;
+      this.log(`cloud key: /api/ping says ${this.keyAnswer}`);
+    }
+    await this.recheck();
+    void this.pollCloud();
+    // While the show runs, the link starts (or starts again) with it: a supervisor that reattached to a running show
+    // hears the key only once the app says hello, and a sign-in again replaces a refused one.
+    if (this.world.life.kind === 'running' && this.creds.source) {
+      if (this.link) void this.link.stop();
+      else this.startLinkChild();
+    }
+  }
+
+  /** /api/ping's answer for the key (every cloud poll): a refusal unlinks it at once, whatever the show is doing. */
+  private keyPinged(status: number): void {
+    if (this.creds.source !== 'key') return;
+    const answer = keyAnswer(status);
+    if (answer === 'unknown' || answer === this.keyAnswer) return;
+    this.keyAnswer = answer;
+    this.log(`cloud key: /api/ping says ${answer}`);
+    this.world.setup = { ...this.world.setup, cloudKey: cloudKeyFact(this.creds, answer) };
+    this.changed();
   }
 
   // ---- the view ----------------------------------------------------------------------------------------------
@@ -406,6 +461,9 @@ export class Supervisor {
         if (m.event === 'closed') this.world.windows = this.world.windows.filter((w) => w.id !== m.windowId);
         this.changed();
         return;
+      case 'cloudKey':
+        void this.takeCloudKey(m.key);
+        return;
       case 'mediaKey':
         // D356: ⏭ the Console's default action, ⏯ Parlem (or out of Pausa), through the Wii remote's resolver.
         if (m.key !== 'next' && m.key !== 'playPause') return;
@@ -446,16 +504,16 @@ export class Supervisor {
     const stopped = this.world.life.kind === 'stopped' || this.world.life.kind === 'startFailed';
     switch (c.cmd) {
       case 'prepare': {
-        // Every step the app runs that is still missing, in order; the media and the plan only once `.env.link` is in.
+        // Every step the app runs that is still missing, in order; the media and the plan only once the cloud key is in.
         if (this.world.life.kind !== 'stopped' || this.world.preparing) return refuse(T.ack.notNow);
-        const queue = APP_STEPS.filter((id) => RUNNABLE_STEPS.includes(id) && !this.world.setup[id].done && (!NEEDS_ENV_LINK.includes(id) || this.world.setup.envLink.done));
+        const queue = APP_STEPS.filter((id) => RUNNABLE_STEPS.includes(id) && !this.world.setup[id].done && (!NEEDS_CLOUD_KEY.includes(id) || this.world.setup.cloudKey.done));
         if (!queue.length) return refuse(T.ack.nothingToPrepare);
         void this.prepare(queue);
         return done;
       }
       case 'prepareStep':
         if (this.world.life.kind !== 'stopped' || this.world.preparing || !RUNNABLE_STEPS.includes(c.step)) return refuse(T.ack.notNow);
-        if (NEEDS_ENV_LINK.includes(c.step) && !this.world.setup.envLink.done) return refuse(T.ack.needsEnvLink);
+        if (NEEDS_CLOUD_KEY.includes(c.step) && !this.world.setup.cloudKey.done) return refuse(T.ack.needsCloudKey);
         void this.prepare([c.step]);
         return done;
       case 'stopPreparing':
@@ -466,12 +524,6 @@ export class Supervisor {
       case 'recheck':
         await this.recheck();
         return done;
-      case 'importEnvLink': {
-        const r = importEnvLink(c.path, this.repo, this.root);
-        if (r !== 'ok') return refuse(r === 'bad' ? T.ack.envLinkBad : T.ack.envLinkUnreadable);
-        await this.recheck();
-        return done;
-      }
       case 'start':
         if (s !== 'ready' && s !== 'readyAfterGame') return refuse(isSetUp(this.world.setup) ? T.ack.notNow : T.ack.notSetUp);
         void this.startShow(c.game, c.takeOver);
@@ -788,12 +840,13 @@ export class Supervisor {
     const health = await getJson(`${origin}/api/health`);
     const [ping, stats] = await Promise.all([getJson(`${origin}/api/ping`, this.envHeaders), getJson(`${origin}/api/stats`, this.envHeaders)]);
     if (this.world.cloud.origin !== origin) return;
+    this.keyPinged(ping.status);
     const p = ping.body as { current?: { gameId: string; seq: number } | null } | null;
     const st = stats.body as { today?: { shares?: Record<string, number>; level?: 'pass' | 'warn' | 'fail' }; link?: { online?: boolean } } | null;
     const shares = st?.today?.shares ? Object.values(st.today.shares).filter((x) => typeof x === 'number') : [];
     this.world.cloud.answer = {
       ok: health.ok,
-      refused: ping.status === 403 || stats.status === 403,
+      refused: keyAnswer(ping.status) === 'refused' || keyAnswer(stats.status) === 'refused',
       edition: (health.body as { edition?: string } | null)?.edition ?? null,
       ms: health.ms,
       usage: stats.ok && st?.today?.level ? { share: Math.max(0, ...shares), level: st.today.level } : null,
@@ -1226,7 +1279,7 @@ export class Supervisor {
   /** The cloud link (apps/cloud/laptop/main.ts, unchanged); E2: restarted when it dies while the show runs. */
   private startLinkChild(): void {
     const child = forkChild(path.join(this.repo, 'apps/cloud/laptop/main.ts'), ['--relay', `ws://127.0.0.1:${this.port()}/ws`], {
-      cwd: path.join(this.repo, 'apps/cloud'), logFile: path.join(this.home, 'logs', 'link.log'), env: { ...process.env, ...this.envLinkVars },
+      cwd: path.join(this.repo, 'apps/cloud'), logFile: path.join(this.home, 'logs', 'link.log'), env: { ...process.env, ...this.cloudVars },
     });
     this.link = child;
     this.linkSinceMs = Date.now();

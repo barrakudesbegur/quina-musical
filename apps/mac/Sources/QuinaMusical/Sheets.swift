@@ -231,6 +231,13 @@ struct SettingsContent: View {
         }
         Section(s.cloud.title) {
           ForEach(Array(s.cloud.rows.enumerated()), id: \.offset) { _, r in ValueRowView(row: r) }
+          // «Vincula amb el núvol» or «Desvincula aquest portàtil…» (D382), trailing as a form's action row.
+          if let b = s.cloud.button {
+            HStack {
+              Spacer()
+              ViewButton(button: b, store: store)
+            }
+          }
         }
       }
       .formStyle(.grouped)

@@ -9,6 +9,9 @@
 //   {"do":"alert","button":"confirm"|"cancel"}      clicks the open alert's button
 //   {"do":"key","key":"return"|"escape"}             the sheet's default or cancel button, as the keyboard does
 //   {"do":"quit"}                                    as ⌘Q
+//   {"do":"cloudKey","id":…,"secret":…,"cloud":…,"by":…}   verify builds only: a scratch key as the sign-in would give
+//                                                     it (into the verify build's own Keychain item, then to the
+//                                                     supervisor), to link the app to a local wrangler dev
 // The WKWebView windows (WebWindows.swift):
 //   {"do":"web"}                                      each one: id, kind, url, loaded, visible, frame, its web process, crashes
 //   {"do":"webSnapshot","id":"screen-1","path":"/x.png"}   the page as WebKit draws it (takeSnapshot)
@@ -187,6 +190,11 @@ final class TestSocket {
     case "quit":
       c.quit()
       return ["ok": true]
+    case "cloudKey":
+      guard BundlePaths.isVerifyBuild else { return ["ok": false, "error": "verify builds only"] }
+      guard let id = m["id"] as? String, let secret = m["secret"] as? String, let cloud = m["cloud"] as? String, let by = m["by"] as? String,
+            ![id, secret, cloud, by].contains(where: \.isEmpty) else { return ["ok": false, "error": "id, secret, cloud, by"] }
+      return c.link(AppCloudKey(id: id, secret: secret, cloud: cloud, by: by)) ? ["ok": true] : ["ok": false, "error": "the Keychain refused it"]
     default:
       return ["ok": false, "error": "unknown \(verb)"]
     }

@@ -272,6 +272,16 @@
       "open": "swift:inputMonitoring"
     },
     {
+      "image": "al-cloud-key-refused",
+      "fixture": "p-cloud-key-refused",
+      "open": "swift:cloudKeyRefused"
+    },
+    {
+      "image": "al-unlink",
+      "fixture": "s02-ready",
+      "open": "alert:settings.cloud.button"
+    },
+    {
       "image": "sh-qr-tablet-console",
       "fixture": "s05-doors",
       "pane": "adreces",

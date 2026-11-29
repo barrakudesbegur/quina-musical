@@ -2,12 +2,14 @@
 // an app crash (the app reattaches through the socket) and only one runs per home (the lock). The show process it
 // starts outlives it (D374): a supervisor that exits for any reason but «Sortir» (which stops the show first) leaves the
 // show playing, and the next one reattaches to it (<home>/show.pid, <home>/show.sock).
-//   node apps/mac/supervisor/main.ts [--home <dir>] [--port <relay port>]
+//   node apps/mac/supervisor/main.ts [--home <dir>] [--port <relay port>] [--cloud <origin>]
+// --cloud: where «Vincula amb el núvol» signs in (a verify run's local wrangler dev); the person's app never names it.
 // The home is ~/Library/Application Support/Quina unless named (it also holds the Chrome profiles: verify runs and
 // tests always name their own). Its socket is <home>/supervisor.sock; its logs, <home>/logs/.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { cloudOriginProblem } from './cloud-key.ts';
 import { takeLock } from './lock.ts';
 import { startAppServer } from './server.ts';
 import { Supervisor } from './supervisor.ts';
@@ -22,6 +24,12 @@ const portText = flag('--port');
 const port = portText === undefined ? undefined : Number(portText);
 if (port !== undefined && !(Number.isInteger(port) && port >= 1024 && port <= 65535)) {
   console.error(`supervisor: --port must be a port number (1024–65535), not ${portText}`);
+  process.exit(2);
+}
+const cloud = flag('--cloud');
+const cloudProblem = cloud === undefined ? null : cloudOriginProblem(cloud);
+if (cloudProblem) {
+  console.error(`supervisor: --cloud: ${cloudProblem}`);
   process.exit(2);
 }
 
@@ -40,6 +48,7 @@ let exiting = false;
 const supervisor = new Supervisor({
   home,
   port,
+  cloud,
   log,
   onExit: (reason) => void exit(reason),
 });

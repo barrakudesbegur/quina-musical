@@ -22,8 +22,8 @@ export const MACWIIPAIR = Object.freeze({
 
 /** The steps the app runs itself. The disk (room to make) has nothing to run. */
 export const RUNNABLE_STEPS: readonly AppSetupStepId[] = ['macWiiPair', 'media', 'plan'];
-/** Steps that need `.env.link` (the cloud's address and the laptop's token). */
-export const NEEDS_ENV_LINK: readonly AppSetupStepId[] = ['media', 'plan'];
+/** Steps that need the cloud key (the cloud's address and the laptop's token, in the step's env). */
+export const NEEDS_CLOUD_KEY: readonly AppSetupStepId[] = ['media', 'plan'];
 
 export interface RunPlaces {
   /** The code: the app's own copy of the checkout (Contents/Resources/app), or a checkout. */
@@ -76,7 +76,7 @@ export function runStep(step: AppSetupStepId, p: RunPlaces, onProgress: (progres
     case 'macWiiPair':
       return installMacWiiPair(p, log);
     case 'disk':
-    case 'envLink':
+    case 'cloudKey':
     case 'remotePairing':
       return { done: Promise.resolve(`${step}: not a step the app runs`), stop: () => {} };
   }

@@ -18,6 +18,10 @@ final class Controller {
   private var loginItem: LoginItem?
   /// The permission alert last asked (Comandament's Input Monitoring), asked once per id.
   private var askedPermission: String?
+  /// The «sign in again» alert last asked (the cloud refused the key), asked once per id.
+  private var askedSignInAgain: String?
+  /// «Vincula amb el núvol»'s web session (D382).
+  private let signIn = CloudSignInSession()
   private var notifier: Notifier?
   private var nextCommand = 1
   /// Commands sent and not yet acknowledged, by id.
@@ -93,6 +97,8 @@ final class Controller {
 
   private func connected() {
     client?.send(.hello(app: appVersion(), windowOpen: main.isOpen))
+    // The cloud key lives in the Keychain; the supervisor keeps it in memory only, so it hears it on every connection.
+    client?.send(.cloudKey(CloudKeychain.load()))
     sendDisplays(force: true)
     sendAudioDevices(force: true)
   }
@@ -149,6 +155,20 @@ final class Controller {
       askedPermission = nil
       alerts.withdraw(id: "permission:\(id)")
     }
+    // The cloud refused the laptop's key: ask once to sign in again; «Ara no» does nothing.
+    if let ask = view.estat.signInAgain {
+      if askedSignInAgain != ask.id {
+        askedSignInAgain = ask.id
+        store.pane = .estat
+        showWindow()
+        alerts.show(ask.alert, id: "signInAgain:\(ask.id)", on: main.window) { [weak self] ok in
+          if ok { self?.perform(ask.confirm) }
+        }
+      }
+    } else if let id = askedSignInAgain {
+      askedSignInAgain = nil
+      alerts.withdraw(id: "signInAgain:\(id)")
+    }
     // The supervisor's question (E12's take-over at the start): ask it once; take it away when the view drops it.
     if let prompt = view.prompt {
       if askedPrompt != prompt.id {
@@ -190,21 +210,49 @@ final class Controller {
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(text, forType: .string)
       store.showCopied(text)
-    case .chooseEnvLink:
-      let panel = NSOpenPanel()
-      panel.canChooseFiles = true
-      panel.canChooseDirectories = false
-      panel.allowsMultipleSelection = false
-      panel.showsHiddenFiles = true  // `.env.link` starts with a dot
+    case .signIn(let url, let failed):
+      // From Settings too: the sign-in sits over the window it was asked from.
+      let window = NSApp.keyWindow ?? main.window
+      if window === main.window { showWindow() }
+      signIn.start(urlText: url, on: window) { [weak self] outcome in
+        guard let self else { return }
+        switch outcome {
+        case .linked(let key):
+          if !self.link(key) { self.say(failed) }
+        case .cancelled:
+          break
+        case .failed:
+          self.say(failed)
+        }
+      }
+    case .forgetCloudKey(let confirm):
       showWindow()
-      panel.beginSheetModal(for: main.window) { [weak self] response in
-        if response == .OK, let url = panel.url { self?.send(.importEnvLink(path: url.path)) }
+      alerts.show(confirm, on: main.window) { [weak self] ok in
+        guard ok else { return }
+        CloudKeychain.delete()
+        self?.client?.send(.cloudKey(nil))
       }
     case .settings:
       settings.show()
     case .window:
       showWindow()
     }
+  }
+
+  /// A checked key (the sign-in's, or a verify run's scratch one from the test socket): into the Keychain, then to the
+  /// supervisor. False when the Keychain refused it.
+  @discardableResult
+  func link(_ key: AppCloudKey) -> Bool {
+    guard CloudKeychain.save(key) else { return false }
+    client?.send(.cloudKey(key))
+    return true
+  }
+
+  /// A one-button alert over the window, with the view's «Tanca».
+  private func say(_ text: String) {
+    guard let v = store.view else { return }
+    showWindow()
+    alerts.showMessage(text, button: v.common.close, on: main.window)
   }
 
   func send(_ cmd: AppCommand) {

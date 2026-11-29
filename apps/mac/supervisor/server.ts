@@ -59,7 +59,8 @@ export async function startAppServer(o: AppServerOptions): Promise<AppServer> {
         if (!line) continue;
         const message = readAppInbound(line);
         if (!message) {
-          o.log(`app socket: dropped a line that isn't a message (${line.slice(0, 80)})`);
+          // Never a cloud key's secret in the log, even from a line that doesn't read.
+          o.log(`app socket: dropped a line that isn't a message (${/secret/i.test(line) ? 'it names a secret: not shown' : line.slice(0, 80)})`);
           continue;
         }
         if (message.type === 'hello') {

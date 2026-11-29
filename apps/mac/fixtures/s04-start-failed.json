@@ -150,6 +150,7 @@
           ]
         }
       ],
+      "signInAgain": null,
       "lightsTitle": null,
       "lights": [],
       "game": {
@@ -1760,11 +1761,28 @@
           },
           {
             "label": "Vinculació",
-            "value": "Vinculat amb quina.barrakudesbegur.org",
+            "value": "Vinculat per organitzacio@barrakudesbegur.org",
             "level": "ok",
             "symbol": null
           }
-        ]
+        ],
+        "button": {
+          "title": "Desvincula aquest portàtil…",
+          "enabled": true,
+          "style": "plain",
+          "symbol": null,
+          "action": {
+            "do": "forgetCloudKey",
+            "confirm": {
+              "title": "Vols desvincular aquest portàtil del núvol?",
+              "message": "La clau del núvol s'esborra d'aquest Mac. Per tornar-lo a vincular caldrà iniciar la sessió amb el compte de Barrakudes.",
+              "confirm": "Desvincula",
+              "cancel": "Cancel·la",
+              "destructive": true,
+              "critical": false
+            }
+          }
+        }
       }
     },
     "sheets": {

@@ -55,6 +55,9 @@ const worst = (levels: readonly AppLevel[]): AppLevel | null => (levels.length ?
 
 const host = (origin: string | null): string | null => (origin ? new URL(origin).host : null);
 
+/** «Vincula amb el núvol» (D382): the organizers' sign-in, at the cloud this supervisor signs in at. */
+const signIn = (w: World): AppAction => ({ do: 'signIn', url: w.signInUrl, failed: T.signInFailed });
+
 // ---- the state -----------------------------------------------------------------------------------------------------
 
 
@@ -268,7 +271,14 @@ function cloudLight(w: World): LightRead {
   if (!c.origin) return { level: 'fail', message: T.light.cloudNone, short: T.light.cloudNone.toLowerCase(), banners: [] };
   const a = c.answer;
   if (!a) return { level: 'warn', message: T.light.linkConnecting, short: T.light.linkConnecting.toLowerCase(), banners: [] };
-  if (a.refused) return { level: 'fail', message: T.light.cloudRefused, short: T.menuShort.cloudRefused, banners: [{ id: 'refused', level: 'fail', title: T.banner.refused, detail: T.banner.refusedDetail, action: null }] };
+  if (a.refused) {
+    // The signed-in key: sign in again from here; a developer's `.env.link`: check the file.
+    const key = w.setup.cloudKey.source === 'key';
+    const banner: AppBanner = key
+      ? { id: 'refused', level: 'fail', title: T.banner.refused, detail: T.banner.refusedKeyDetail, action: button(T.setupButtons.cloudKey, signIn(w), { style: 'prominent' }) }
+      : { id: 'refused', level: 'fail', title: T.banner.refused, detail: T.banner.refusedDetail, action: null };
+    return { level: 'fail', message: T.light.cloudRefused, short: T.menuShort.cloudRefused, banners: [banner] };
+  }
   if (!a.ok) {
     const since = w.nowMs - (c.downSinceMs ?? w.nowMs);
     return { level: 'warn', message: T.light.cloudDown(since), short: T.menuShort.cloudDown, banners: [{ id: 'e3', level: 'warn', title: T.banner.e3, detail: T.banner.e3Detail, action: null }] };
@@ -378,7 +388,7 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
   const p = w.preparing;
   const running = p?.step === id;
   const queued = p?.queue.includes(id) ?? false;
-  const envLink = w.setup.envLink.done;
+  const cloudKey = w.setup.cloudKey.done;
   let detail = '';
   let btn: AppButton | null = null;
   const step = (title: string, enabled = true) => button(title, cmd({ cmd: 'prepareStep', step: id }), { enabled });
@@ -390,20 +400,21 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
       detail = f.done ? d.macWiiPairDone : d.macWiiPairMissing;
       if (!f.done) btn = step(T.setupButtons.install);
       break;
-    case 'envLink':
-      detail = f.done ? d.envLinkDone(f.cloudHost ?? '?') : f.problem === 'incomplete' ? d.envLinkIncomplete : d.envLinkMissing;
-      if (!f.done) btn = button(T.setupButtons.envLink, { do: 'chooseEnvLink' });
+    case 'cloudKey':
+      detail = f.done ? (f.source === 'key' ? d.cloudKeyBy(f.by ?? '?') : d.cloudKeyFile(f.cloudHost ?? '?'))
+        : f.problem === 'refused' ? d.cloudKeyRefused : f.problem === 'incomplete' ? d.cloudKeyIncomplete : d.cloudKeyMissing;
+      if (!f.done) btn = button(T.setupButtons.cloudKey, signIn(w));
       break;
     case 'media':
       if (running && p?.progress) {
         detail = d.mediaProgress(gb(p.progress.doneBytes), gb(p.progress.totalBytes), p.progress.etaS === null ? null : p.progress.etaS * 1000);
       } else if (f.done) detail = d.mediaDone(gb(f.bytes));
       else detail = f.hasReference && f.missing < f.files ? d.mediaSome(f.missing, gb(f.missingBytes)) : d.mediaMissing;
-      if (!f.done) btn = step(T.setupButtons.media, envLink);
+      if (!f.done) btn = step(T.setupButtons.media, cloudKey);
       break;
     case 'plan':
       detail = f.done && f.title ? d.planDone(f.title, f.rounds ?? 0) : d.planMissing;
-      if (!f.done) btn = step(T.setupButtons.plan, envLink);
+      if (!f.done) btn = step(T.setupButtons.plan, cloudKey);
       break;
     case 'remotePairing':
       detail = f.done ? d.remoteDone : d.remoteMissing;
@@ -418,7 +429,7 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
   // The step that failed last: why, on its row; its button runs it again.
   const failed = !running && !f.done && w.setupFailure?.step === id;
   if (failed) detail = d.failed(w.setupFailure!.message);
-  const state: AppStep['state'] = running ? 'running' : f.done ? 'done' : failed ? 'failed' : id === 'envLink' ? 'needsYou' : 'pending';
+  const state: AppStep['state'] = running ? 'running' : f.done ? 'done' : failed ? 'failed' : id === 'cloudKey' ? 'needsYou' : 'pending';
   const progress = running && p?.progress ? p.progress.doneBytes / Math.max(1, p.progress.totalBytes) : null;
   return { id, name: T.setupSteps[id], detail, state, progress, progressLabel: progress === null ? null : T.progressLabel, button: btn };
 }
@@ -538,7 +549,7 @@ function estat(w: World, s: AppStateName, banners: AppBanner[], lights: AppLight
   let note: string | null = null;
   if (s === 'notSetUp') note = T.notSetUp.note;
   else if (s === 'preparing') note = T.preparing.note;
-  else if (s === 'needsHand') note = T.needsHand.note(!w.setup.envLink.done);
+  else if (s === 'needsHand') note = T.needsHand.note(!w.setup.cloudKey.done);
   else if (s === 'ready' || s === 'readyAfterGame') note = T.ready.note;
   else if (s === 'doors') note = T.doors.note;
   else if (s === 'end') note = T.end.note;
@@ -564,6 +575,13 @@ function estat(w: World, s: AppStateName, banners: AppBanner[], lights: AppLight
     header: { symbol, tone, title: headerTitle(w, s), testModeLine: w.testMode ? T.testModeLine : null, note, since, buttons },
     banners,
     steps: stepGroups(w, s),
+    signInAgain: w.setup.cloudKey.problem === 'refused'
+      ? {
+        id: 'cloudKeyRefused',
+        alert: { title: T.signInAgain.title, message: T.signInAgain.message, confirm: T.setupButtons.cloudKey, cancel: T.signInAgain.later, destructive: false, critical: false },
+        confirm: signIn(w),
+      }
+      : null,
     lightsTitle: showLights ? T.lightsTitle : null,
     lights: showLights ? lights : [],
     game: showGame ? gameSection(w, s) : null,
@@ -902,6 +920,7 @@ function settings(w: World, s: AppStateName): AppSettings {
   const stopped = STOPPED.includes(s);
   const t = T.settings;
   const h = host(w.cloud.origin);
+  const k = w.setup.cloudKey;
   return {
     title: t.title,
     repertoire: {
@@ -920,10 +939,24 @@ function settings(w: World, s: AppStateName): AppSettings {
       title: t.cloud,
       rows: [
         { label: t.cloudAddress, value: h ?? t.none, level: null, symbol: null },
-        { label: t.pairing, value: h && w.setup.envLink.done ? t.paired(h) : t.notPaired, level: h && w.setup.envLink.done ? 'ok' : 'warn', symbol: null },
+        { label: t.pairing, value: pairing(w), level: k.done ? 'ok' : 'warn', symbol: null },
       ],
+      // Unlinking only with the show stopped: a running link keeps the key it started with.
+      button: k.source === 'key' && k.problem === null
+        ? button(t.unlink, { do: 'forgetCloudKey', confirm: alert(t.unlinkTitle, t.unlinkMessage, t.unlinkConfirm, { destructive: true }) }, { enabled: stopped })
+        : k.source === 'file' ? null
+        : button(T.setupButtons.cloudKey, signIn(w)),
     },
   };
+}
+
+/** Settings › Núvol › Vinculació. */
+function pairing(w: World): string {
+  const k = w.setup.cloudKey;
+  const t = T.settings;
+  if (k.problem === 'refused') return t.refused;
+  if (!k.done) return t.notPaired;
+  return k.source === 'key' ? t.pairedBy(k.by ?? '?') : t.paired(k.cloudHost ?? '?');
 }
 
 function icon(w: World, s: AppStateName, lights: AppLight[], line: string): AppView['icon'] {

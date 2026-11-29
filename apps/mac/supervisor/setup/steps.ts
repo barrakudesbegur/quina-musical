@@ -14,11 +14,11 @@ export const NEED_FREE_BYTES = 10e9;
 
 /** Where each step looks. Paths, so a test can point every one at a scratch folder. */
 export interface SetupPlaces {
-  /** The code (the app's copy, or a checkout): where `.env.link` is looked for first. */
-  repo: string;
-  /** The data root (QUINA_ROOT, else the repo): the disk step measures its volume, where the media goes; the app's
-   * `.env.link` (envLinkFile). */
+  /** The data root (QUINA_ROOT, else the repo): the disk step measures its volume, where the media goes. */
   root: string;
+  /** «Vincula amb el núvol»: the supervisor knows it (the key it holds, else `.env.link`, and /api/ping's answer:
+   * cloud-key.ts cloudKeyFact). */
+  cloudKey: SetupFacts['cloudKey'];
   /** The cloud link's folder (data/link, or QUINA_LINK_DIR): the media manifest, the Game plan. */
   linkDir: string;
   repertoire: string;
@@ -42,42 +42,6 @@ const readJson = (file: string): unknown => {
     return null;
   }
 };
-
-/** `.env.link`: the cloud's address and the laptop's service token, all three keys (setup.ts step 4). */
-export function readEnvLink(file: string): { ok: true; cloudUrl: string; id: string; secret: string } | { ok: false; problem: 'missing' | 'incomplete' } {
-  let text: string;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return { ok: false, problem: 'missing' };
-  }
-  const env = Object.fromEntries(text.split('\n').filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
-  const cloudUrl = env.QUINA_CLOUD_URL;
-  const id = env.CF_ACCESS_CLIENT_ID;
-  const secret = env.CF_ACCESS_CLIENT_SECRET;
-  if (!cloudUrl || !id || !secret || !/^wss?:\/\//.test(cloudUrl)) return { ok: false, problem: 'incomplete' };
-  return { ok: true, cloudUrl, id, secret };
-}
-
-/** The cloud's https origin from the link's WebSocket address (as the preflight derives it). */
-export const cloudOrigin = (wsUrl: string): string => new URL(wsUrl.replace(/^ws/, 'http')).origin;
-
-/**
- * Where `.env.link` is (until R3's sign-in puts the key in the Keychain): the code's apps/cloud/.env.link, as the CLIs
- * read it, else the data root's `<root>/.env.link` (the app's: its own code is never written to). Without QUINA_ROOT
- * the data root is the code, so it is the code's.
- */
-export function envLinkFile(repo: string, root: string): string {
-  const inCode = path.join(repo, 'apps', 'cloud', '.env.link');
-  return root === repo || fs.existsSync(inCode) ? inCode : path.join(root, '.env.link');
-}
-
-/** What `.env.link` gives the children that talk to the cloud (the link, the media pull, the plan), in their env: they
- * read it from the code's apps/cloud/.env.link themselves, which the app doesn't have. */
-export function envLinkVars(file: string): Record<string, string> {
-  const env = readEnvLink(file);
-  return env.ok ? { QUINA_CLOUD_URL: env.cloudUrl, CF_ACCESS_CLIENT_ID: env.id, CF_ACCESS_CLIENT_SECRET: env.secret } : {};
-}
 
 /** The media against the manifest (this laptop's copy of the cloud's, written by every pull and push), by size. */
 export function mediaFacts(p: Pick<SetupPlaces, 'linkDir' | 'repertoire' | 'roots'>): Omit<SetupFacts['media'], 'step' | 'songsWithoutAudio'> {
@@ -141,7 +105,6 @@ export async function systemBluetooth(): Promise<unknown> {
 export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
   const disk = fs.statfsSync(p.root);
   const freeBytes = disk.bavail * disk.bsize;
-  const env = readEnvLink(envLinkFile(p.repo, p.root));
   let songsWithoutAudio = 0;
   try {
     songsWithoutAudio = p.playable(readJson(p.analysisIndex)).filter((id) => !fs.existsSync(path.join(p.cacheDir, String(id), 'mix.flac'))).length;
@@ -151,33 +114,9 @@ export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
   return {
     disk: { step: 'disk', done: freeBytes >= NEED_FREE_BYTES, freeBytes, needBytes: NEED_FREE_BYTES },
     macWiiPair: { step: 'macWiiPair', done: fs.existsSync(path.join(p.applications, 'MacWiiPair.app')) },
-    envLink: env.ok
-      ? { step: 'envLink', done: true, cloudHost: new URL(cloudOrigin(env.cloudUrl)).host, problem: null }
-      : { step: 'envLink', done: false, cloudHost: null, problem: env.problem },
+    cloudKey: p.cloudKey,
     media: { step: 'media', ...mediaFacts(p), songsWithoutAudio },
     plan: { step: 'plan', ...planFacts(p.linkDir) },
     remotePairing: { step: 'remotePairing', done: remotePaired(await p.bluetooth()) },
   };
-}
-
-/** `.env.link` copied in from the file the person chose (D362: by hand, from the organizers' password manager), private,
- * to where envLinkFile reads it. */
-export function importEnvLink(from: string, repo: string, root: string): 'ok' | 'unreadable' | 'bad' {
-  let text: string;
-  try {
-    text = fs.readFileSync(from, 'utf8');
-  } catch {
-    return 'unreadable';
-  }
-  const target = envLinkFile(repo, root);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  const temp = path.join(path.dirname(target), `.env.link.${process.pid}.tmp`);
-  fs.writeFileSync(temp, text, { mode: 0o600 });
-  if (!readEnvLink(temp).ok) {
-    fs.rmSync(temp, { force: true });
-    return 'bad';
-  }
-  fs.renameSync(temp, target);
-  fs.chmodSync(target, 0o600);
-  return 'ok';
 }

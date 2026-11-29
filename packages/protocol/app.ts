@@ -97,11 +97,34 @@ export interface AppCmd {
   cmd: AppCommand;
 }
 
-export type AppInbound = AppHello | AppUi | AppDisplays | AppAudioDevices | AppWindowEvent | AppMediaKey | AppCmd;
+/**
+ * The laptop's cloud key (D382): the laptop's Access service token, as the organizers' sign-in handed it to the app
+ * (apps/cloud/src/laptop-key.ts). Swift keeps it in the Keychain; the supervisor keeps it in memory only.
+ */
+export interface AppCloudKey {
+  /** CF-Access-Client-Id. */
+  id: string;
+  /** CF-Access-Client-Secret. Never logged, never written to a file. */
+  secret: string;
+  /** The cloud's origin it came from (`https://quina.barrakudesbegur.org`). */
+  cloud: string;
+  /** The organizer who signed in (an email): only for «Vinculat per …». */
+  by: string;
+}
+
+/** The key in the Keychain, or null when there is none: after every `hello`, after a sign-in and after
+ * «Desvincula aquest portàtil…». */
+export interface AppCloudKeyMessage {
+  type: 'cloudKey';
+  key: AppCloudKey | null;
+}
+
+export type AppInbound = AppHello | AppUi | AppDisplays | AppAudioDevices | AppWindowEvent | AppMediaKey | AppCloudKeyMessage | AppCmd;
 
 /** The setup steps «Prepara aquest portàtil» runs, in its order, and the two by hand (D362). The app carries its own
- * engine, packages and pages (D381), so those are never steps. */
-export const APP_SETUP_STEPS = ['disk', 'macWiiPair', 'envLink', 'media', 'plan', 'remotePairing'] as const;
+ * engine, packages and pages (D381), so those are never steps. `cloudKey`: «Vincula amb el núvol» (D382; a developer's
+ * `.env.link` does too). */
+export const APP_SETUP_STEPS = ['disk', 'macWiiPair', 'cloudKey', 'media', 'plan', 'remotePairing'] as const;
 export type AppSetupStepId = (typeof APP_SETUP_STEPS)[number];
 
 /** A setting changed in the Settings window. `repertoire` and `testMode` only while the show is stopped. */
@@ -138,9 +161,6 @@ export type AppCommand =
   | { cmd: 'prepareStep'; step: AppSetupStepId }
   | { cmd: 'stopPreparing' }
   | { cmd: 'recheck' }
-  /** The `.env.link` file the person chose («Tria el fitxer…»): copied in, private to this user (the app's to its data
-   * root, a checkout's to apps/cloud/.env.link: supervisor/setup/steps.ts envLinkFile). */
-  | { cmd: 'importEnvLink'; path: string }
   | { cmd: 'start'; game: 'continue' | 'new'; takeOver: boolean }
   | { cmd: 'cancelStart' }
   | { cmd: 'retryStart' }
@@ -254,8 +274,15 @@ export type AppAction =
   | { do: 'url'; url: string }
   /** Copy to the clipboard, then show `AppView.common.copied` beside the row for a moment. */
   | { do: 'copy'; text: string }
-  /** An open panel for the `.env.link` file («Tria el fitxer…»); the file chosen goes back as `importEnvLink`. */
-  | { do: 'chooseEnvLink' }
+  /**
+   * «Vincula amb el núvol» (D382): the organizers' sign-in in an ephemeral ASWebAuthenticationSession on `url` plus
+   * `?state=<random>`, callback scheme `quinamusical-auth`. Swift checks the callback's state and that its cloud is
+   * `url`'s origin, keeps the key in the Keychain and sends it as `cloudKey`; any other ending (but the person's cancel)
+   * shows `failed`.
+   */
+  | { do: 'signIn'; url: string; failed: string }
+  /** «Desvincula aquest portàtil…»: after `confirm`, Swift removes the key from the Keychain and sends `cloudKey` null. */
+  | { do: 'forgetCloudKey'; confirm: AppAlert }
   /** The Settings window (⌘,). */
   | { do: 'settings' }
   /** The main window (⌘0). */
@@ -340,6 +367,8 @@ export interface AppEstat {
   };
   banners: AppBanner[];
   steps: AppStepGroup[];
+  /** The cloud refused the laptop's key (/api/ping): the alert to show once, whose confirm signs in again; null otherwise. */
+  signInAgain: AppAsk | null;
   /** «Llums», or null when the lights are hidden (S1, S3, S4, S10). */
   lightsTitle: string | null;
   lights: AppLight[];
@@ -519,9 +548,16 @@ export interface AppComandament {
   lost: { title: string; lines: string[] };
   keys: { title: string; rows: { symbol: string; label: string; value: string }[]; footer: string };
   /** macOS refused to open the remote for lack of Input Monitoring (M7): the alert, whose confirm opens that pane of
-   * System Settings (`{do: 'url'}`, x-apple.systempreferences:…Privacy_ListenEvent); null otherwise. The app shows it
-   * once per `id`. */
-  permission: { id: string; alert: AppAlert; confirm: AppAction } | null;
+   * System Settings (`{do: 'url'}`, x-apple.systempreferences:…Privacy_ListenEvent); null otherwise. */
+  permission: AppAsk | null;
+}
+
+/** An alert the view asks for, shown once per `id` (taken away when the view drops it): its confirm performs `confirm`
+ * (a Swift action, never a command); its cancel does nothing. */
+export interface AppAsk {
+  id: string;
+  alert: AppAlert;
+  confirm: AppAction;
 }
 
 export interface AppSo {
@@ -567,7 +603,9 @@ export interface AppSettings {
   toggles: AppToggle[];
   footer: string;
   testMode: { toggle: AppToggle; footer: string };
-  cloud: { title: string; rows: AppValueRow[] };
+  /** The address and the link; `button`: «Vincula amb el núvol» while unlinked, «Desvincula aquest portàtil…» for a
+   * signed-in key, null for a developer's `.env.link`. */
+  cloud: { title: string; rows: AppValueRow[]; button: AppButton | null };
 }
 
 export interface AppStartSheet {
@@ -652,7 +690,7 @@ export interface AppView {
 
 // ---- reading lines ------------------------------------------------------------------------------------------------
 
-const INBOUND_TYPES: readonly AppInbound['type'][] = ['hello', 'ui', 'displays', 'audioDevices', 'windowEvent', 'mediaKey', 'cmd'];
+const INBOUND_TYPES: readonly AppInbound['type'][] = ['hello', 'ui', 'displays', 'audioDevices', 'windowEvent', 'mediaKey', 'cloudKey', 'cmd'];
 
 /** One line from Swift as a message, or null when it isn't one (the supervisor ignores it and logs it). */
 export function readAppInbound(line: string): AppInbound | null {
@@ -666,6 +704,10 @@ export function readAppInbound(line: string): AppInbound | null {
   const m = value as { type?: unknown; id?: unknown; cmd?: unknown };
   if (typeof m.type !== 'string' || !(INBOUND_TYPES as readonly string[]).includes(m.type)) return null;
   if (m.type === 'cmd' && (typeof m.id !== 'string' || !m.cmd || typeof m.cmd !== 'object' || typeof (m.cmd as { cmd?: unknown }).cmd !== 'string')) return null;
+  if (m.type === 'cloudKey') {
+    const key = (value as { key?: unknown }).key;
+    if (key !== null && !(key && typeof key === 'object' && (['id', 'secret', 'cloud', 'by'] as const).every((k) => typeof (key as Record<string, unknown>)[k] === 'string'))) return null;
+  }
   // The two lists the supervisor keeps as they come: a list of objects, or not a message.
   const list = m.type === 'displays' ? (value as { displays?: unknown }).displays : m.type === 'audioDevices' ? (value as { devices?: unknown }).devices : [];
   if (!Array.isArray(list) || !list.every((x) => x && typeof x === 'object')) return null;

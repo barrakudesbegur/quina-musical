@@ -35,10 +35,13 @@ describe('S1–S11 (spec §3)', () => {
     assert.deepEqual(auto!.steps.map((s) => s.name), ['Espai al disc', 'MacWiiPair', 'Fitxers del repertori', 'Pla de la nit']);
     assert.equal(hand!.title, 'A mà');
     assert.deepEqual(hand!.steps.map((s) => [s.name, s.state, s.button?.title]), [
-      ['Vinculació amb el núvol', 'needsYou', 'Tria el fitxer…'],
+      ['Vinculació amb el núvol', 'needsYou', 'Vincula amb el núvol'],
       ['Aparellar el comandament', 'pending', 'Obre MacWiiPair'],
     ]);
-    assert.deepEqual(hand!.steps[0]!.button!.action, { do: 'chooseEnvLink' });
+    // D382: one organizers' sign-in, the same as Admin's; no file to choose.
+    assert.equal(hand!.steps[0]!.detail, "Inicia la sessió amb el compte de Barrakudes, el mateix que l'Admin. Només cal un cop per portàtil.");
+    assert.deepEqual(hand!.steps[0]!.button!.action, { do: 'signIn', url: 'https://quina.barrakudesbegur.org/api/laptop/key', failed: "No s'ha pogut vincular amb el núvol. Torna-ho a provar." });
+    assert.equal(v.estat.signInAgain, null);
     // The media and the plan need the link's token first.
     assert.equal(auto!.steps.find((s) => s.id === 'media')!.button!.enabled, false);
     assert.equal(menuItem(v, 'Falten 4 passos: «Prepara aquest portàtil»')?.enabled, true);
@@ -64,7 +67,32 @@ describe('S1–S11 (spec §3)', () => {
     const v = V('s01c-needs-hand');
     assert.equal(v.state, 'needsHand');
     assert.equal(v.estat.header.title, 'Falta un pas a mà');
+    assert.equal(v.estat.header.note, "L'app ja ha fet la seva part. Falta «Vincula amb el núvol».");
     assert.equal(menuItem(v, 'Falta 1 pas: «Prepara aquest portàtil»')?.enabled, true);
+  });
+
+  test('S1 when the cloud refuses the key (D382): the step says so, the alert asks once to sign in again', () => {
+    const v = V('p-cloud-key-refused');
+    assert.equal(v.code, 'S1');
+    const step = v.estat.steps.flatMap((g) => g.steps).find((s) => s.id === 'cloudKey')!;
+    assert.deepEqual([step.state, step.detail, step.button?.title], ['needsYou', "El núvol ja no accepta la clau d'aquest portàtil. Torna a iniciar la sessió.", 'Vincula amb el núvol']);
+    const signIn = { do: 'signIn', url: 'https://quina.barrakudesbegur.org/api/laptop/key', failed: "No s'ha pogut vincular amb el núvol. Torna-ho a provar." };
+    assert.deepEqual(v.estat.signInAgain, {
+      id: 'cloudKeyRefused',
+      alert: { title: "El núvol ja no accepta la clau d'aquest portàtil.", message: 'Torna a iniciar la sessió.', confirm: 'Vincula amb el núvol', cancel: 'Ara no', destructive: false, critical: false },
+      confirm: signIn,
+    });
+    assert.deepEqual(v.settings.cloud.rows.map((r) => [r.value, r.level]), [['quina.barrakudesbegur.org', null], ["El núvol ja no accepta la clau d'aquest portàtil", 'warn']]);
+    assert.deepEqual(v.settings.cloud.button?.action, signIn);
+    // While the show runs, the cloud light's banner offers the same sign-in.
+    const w = WORLDS['s06-round']!();
+    w.setup.cloudKey = { ...w.setup.cloudKey, done: false, problem: 'refused' };
+    w.cloud.answer = { ...w.cloud.answer!, refused: true };
+    const running = view(w);
+    const banner = running.estat.banners.find((b) => b.id === 'refused')!;
+    assert.equal(banner.detail, "El núvol ja no accepta la clau d'aquest portàtil. Torna a iniciar la sessió.");
+    assert.deepEqual(banner.action?.action, signIn);
+    assert.equal(running.estat.signInAgain?.id, 'cloudKeyRefused');
   });
 
   test('S2: «Preparat», the note, «Engegar» on, the lights «aturat», local addresses greyed', () => {
@@ -398,7 +426,32 @@ describe('the panes', () => {
     assert.equal(V('w-settings-running').settings.repertoire.enabled, false);
     assert.equal(V('w-settings-running').settings.testMode.toggle.enabled, false);
     assert.equal(V('w-settings-running').settings.footer, 'El repertori i el mode proves només es canvien amb el show aturat.');
-    assert.deepEqual(V('s02-ready').settings.cloud.rows.map((r) => r.value), ['quina.barrakudesbegur.org', 'Vinculat amb quina.barrakudesbegur.org']);
+    assert.deepEqual(V('s02-ready').settings.cloud.rows.map((r) => r.value), ['quina.barrakudesbegur.org', 'Vinculat per organitzacio@barrakudesbegur.org']);
+  });
+
+  test('Configuració: «Desvincula aquest portàtil…» for the signed-in key, behind a standard alert, only while stopped', () => {
+    const b = V('s02-ready').settings.cloud.button!;
+    assert.equal(b.title, 'Desvincula aquest portàtil…');
+    assert.equal(b.enabled, true);
+    assert.deepEqual(b.action, {
+      do: 'forgetCloudKey',
+      confirm: {
+        title: 'Vols desvincular aquest portàtil del núvol?',
+        message: "La clau del núvol s'esborra d'aquest Mac. Per tornar-lo a vincular caldrà iniciar la sessió amb el compte de Barrakudes.",
+        confirm: 'Desvincula', cancel: 'Cancel·la', destructive: true, critical: false,
+      },
+    });
+    assert.equal(V('w-settings-running').settings.cloud.button!.enabled, false, 'a running link keeps the key it started with');
+    const unlinked = V('s01a-not-set-up').settings;
+    assert.deepEqual(unlinked.cloud.rows.map((r) => r.value), ['—', 'Sense vincular']);
+    assert.equal(unlinked.cloud.button?.title, 'Vincula amb el núvol');
+    // A developer's `.env.link`: linked, nothing to unlink here.
+    const w = WORLDS['s02-ready']!();
+    w.setup.cloudKey = { step: 'cloudKey', done: true, source: 'file', cloudHost: 'quina.barrakudesbegur.org', by: null, problem: null };
+    const dev = view(w);
+    assert.deepEqual(dev.settings.cloud.rows.map((r) => r.value), ['quina.barrakudesbegur.org', 'Vinculat amb quina.barrakudesbegur.org']);
+    assert.equal(dev.settings.cloud.button, null);
+    assert.equal(dev.estat.steps.length, 0);
   });
 });
 

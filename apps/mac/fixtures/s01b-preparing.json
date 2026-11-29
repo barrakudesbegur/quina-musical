@@ -138,9 +138,9 @@
           "footer": "Aquests passos no els pot fer l'app.",
           "steps": [
             {
-              "id": "envLink",
+              "id": "cloudKey",
               "name": "Vinculació amb el núvol",
-              "detail": "Vinculat amb quina.barrakudesbegur.org.",
+              "detail": "Vinculat per organitzacio@barrakudesbegur.org.",
               "state": "done",
               "progress": null,
               "progressLabel": null,
@@ -169,6 +169,7 @@
           ]
         }
       ],
+      "signInAgain": null,
       "lightsTitle": null,
       "lights": [],
       "game": null
@@ -1658,11 +1659,28 @@
           },
           {
             "label": "Vinculació",
-            "value": "Vinculat amb quina.barrakudesbegur.org",
+            "value": "Vinculat per organitzacio@barrakudesbegur.org",
             "level": "ok",
             "symbol": null
           }
-        ]
+        ],
+        "button": {
+          "title": "Desvincula aquest portàtil…",
+          "enabled": true,
+          "style": "plain",
+          "symbol": null,
+          "action": {
+            "do": "forgetCloudKey",
+            "confirm": {
+              "title": "Vols desvincular aquest portàtil del núvol?",
+              "message": "La clau del núvol s'esborra d'aquest Mac. Per tornar-lo a vincular caldrà iniciar la sessió amb el compte de Barrakudes.",
+              "confirm": "Desvincula",
+              "cancel": "Cancel·la",
+              "destructive": true,
+              "critical": false
+            }
+          }
+        }
       }
     },
     "sheets": {

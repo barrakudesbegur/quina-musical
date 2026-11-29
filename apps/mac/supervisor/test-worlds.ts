@@ -34,11 +34,14 @@ export function settings(): Settings {
   };
 }
 
+/** Who signed the laptop in (D382): a made-up organizers' address. */
+const BY = 'organitzacio@barrakudesbegur.org';
+
 export function setupDone(): SetupFacts {
   return {
     disk: { step: 'disk', done: true, freeBytes: 84e9, needBytes: 10e9 },
     macWiiPair: { step: 'macWiiPair', done: true },
-    envLink: { step: 'envLink', done: true, cloudHost: 'quina.barrakudesbegur.org', problem: null },
+    cloudKey: { step: 'cloudKey', done: true, source: 'key', cloudHost: 'quina.barrakudesbegur.org', by: BY, problem: null },
     media: { step: 'media', done: true, files: 1612, missing: 0, bytes: 7.2e9, missingBytes: 0, hasReference: true, songsWithoutAudio: 0 },
     plan: { step: 'plan', done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26' },
     remotePairing: { step: 'remotePairing', done: true },
@@ -115,6 +118,7 @@ export function ready(): World {
       { id: 'benq-mw560', name: 'BenQ MW560 · HDMI sense fil', lagMs: 95, includes: 'Kit HDMI sense fil de 5 GHz' },
     ],
     setup: setupDone(),
+    signInUrl: 'https://quina.barrakudesbegur.org/api/laptop/key',
     preparing: null,
     setupFailure: null,
     life: { kind: 'stopped' },
@@ -164,10 +168,12 @@ export function running(game: ShowGame | null, sinceMs = NOW - 25 * MIN): World 
 const doorsGame: ShowGame = { scene: 'before', status: 'idle', round: { number: 0, kind: 'normal' }, songsCounted: 0, paused: false, held: false, audioStalled: false };
 const lastGameAt = (g: ShowGame, atMs: number): LastGame => ({ ...g, atMs, gameId: GAME_ID, roundsInPlan: 6 });
 
+const NOT_LINKED: SetupFacts['cloudKey'] = { step: 'cloudKey', done: false, source: null, cloudHost: null, by: null, problem: 'missing' };
+
 const notSetUpSetup = (): SetupFacts => ({
   ...setupDone(),
   macWiiPair: { step: 'macWiiPair', done: false },
-  envLink: { step: 'envLink', done: false, cloudHost: null, problem: 'missing' },
+  cloudKey: NOT_LINKED,
   media: { step: 'media', done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false, songsWithoutAudio: 0 },
   plan: { step: 'plan', done: false, title: null, rounds: null, edition: null },
   remotePairing: { step: 'remotePairing', done: false },
@@ -187,13 +193,13 @@ export const WORLDS: Record<string, () => World> = {
   's01a-not-set-up': () => ({ ...ready(), setup: notSetUpSetup(), cloud: { origin: null, answer: null, downSinceMs: null }, preflight: { checks: null, atMs: null, running: false, scope: 'stopped' } }),
   's01b-preparing': () => ({
     ...ready(),
-    setup: { ...notSetUpSetup(), macWiiPair: { step: 'macWiiPair', done: true }, envLink: setupDone().envLink },
+    setup: { ...notSetUpSetup(), macWiiPair: { step: 'macWiiPair', done: true }, cloudKey: setupDone().cloudKey },
     preparing: { step: 'media', queue: ['plan'], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } },
     preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
   }),
   's01c-needs-hand': () => ({
     ...ready(),
-    setup: { ...setupDone(), envLink: { step: 'envLink', done: false, cloudHost: null, problem: 'missing' } },
+    setup: { ...setupDone(), cloudKey: NOT_LINKED },
     cloud: { origin: null, answer: null, downSinceMs: null },
     preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
   }),
@@ -254,6 +260,12 @@ export const WORLDS: Record<string, () => World> = {
   'p-pantalles-round': () => err(round(), (w) => { w.screens[0]!.pendingDelay = true; }),
   'p-adreces-no-network': () => err(doors(), (w) => { w.lan = null; }),
   'p-comandament-not-paired': () => err(ready(), (w) => { w.setup.remotePairing.done = false; }),
+  // /api/ping refused the signed-in key (D382): not linked any more; the alert asks to sign in again.
+  'p-cloud-key-refused': () => err(ready(), (w) => {
+    w.setup.cloudKey = { ...w.setup.cloudKey, done: false, problem: 'refused' };
+    w.cloud.answer = { ...w.cloud.answer!, refused: true, usage: null, current: null };
+    w.preflight = { checks: null, atMs: null, running: false, scope: 'stopped' };
+  }),
   // macOS refused to open the remote (Input Monitoring): it never connected.
   'p-comandament-permission': () => err(doors(), (w) => { w.remote = null; w.remoteRefused = true; }),
   'sh-start-cloud-differs': () => err(WORLDS['s11-ready-after-game']!(), (w) => { w.cloud.answer!.current = { gameId: 'g-2026-12-26-r2x9', seq: 61 }; }),
@@ -294,6 +306,8 @@ export const MOCKUPS: { image: string; fixture: string; pane?: string; open?: st
   { image: 'al-output-change-in-round', fixture: 's06-round', pane: 'so', open: 'alert:so.output[Scarlett 2i2]' },
   { image: 'al-remove-screen', fixture: 's05-doors', pane: 'pantalles', open: 'alert:pantalles.screens[1].remove' },
   { image: 'al-permission-input', fixture: 'p-comandament-permission', pane: 'comandament', open: 'swift:inputMonitoring' },
+  { image: 'al-cloud-key-refused', fixture: 'p-cloud-key-refused', open: 'swift:cloudKeyRefused' },
+  { image: 'al-unlink', fixture: 's02-ready', open: 'alert:settings.cloud.button' },
   { image: 'sh-qr-tablet-console', fixture: 's05-doors', pane: 'adreces', open: 'sheet:adreces.sections[0].rows[0].qr' },
   { image: 'sh-qr-projector-online', fixture: 's05-doors', pane: 'pantalles', open: 'sheet:pantalles.screens[1].addresses[1].qr' },
   { image: 'sh-calibrate', fixture: 'sh-calibrate', pane: 'pantalles', open: 'sheet:calibrate:1' },

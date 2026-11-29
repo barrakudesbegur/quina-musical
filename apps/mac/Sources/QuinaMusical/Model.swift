@@ -64,10 +64,6 @@ struct AppCommand: Codable, Equatable, Sendable {
   static func start(game: String) -> AppCommand {
     AppCommand(["cmd": .string("start"), "game": .string(game), "takeOver": .bool(false)])
   }
-  /// The file chosen with «Tria el fitxer…».
-  static func importEnvLink(path: String) -> AppCommand {
-    AppCommand(["cmd": .string("importEnvLink"), "path": .string(path)])
-  }
   /// A switch in the Settings window flipped (AppToggle).
   static func setSetting(_ key: String, _ value: Bool) -> AppCommand {
     AppCommand(["cmd": .string("setSetting"), "key": .string(key), "value": .bool(value)])
@@ -139,6 +135,8 @@ enum AppInbound: Encodable {
   case audioDevices([AppAudioDevice])
   case windowEvent(windowId: String, event: String)
   case mediaKey(String)
+  /// The Keychain's cloud key (D382), or nil when there is none: after every hello, a sign-in, «Desvincula…».
+  case cloudKey(AppCloudKey?)
   case cmd(id: String, cmd: AppCommand)
 
   private enum K: String, CodingKey { case type, v, app, windowOpen, displays, devices, windowId, event, key, id, cmd }
@@ -153,6 +151,10 @@ enum AppInbound: Encodable {
     case .audioDevices(let d): try c.encode("audioDevices", forKey: .type); try c.encode(d, forKey: .devices)
     case .windowEvent(let w, let e): try c.encode("windowEvent", forKey: .type); try c.encode(w, forKey: .windowId); try c.encode(e, forKey: .event)
     case .mediaKey(let k): try c.encode("mediaKey", forKey: .type); try c.encode(k, forKey: .key)
+    case .cloudKey(let k):
+      try c.encode("cloudKey", forKey: .type)
+      // `key: null` must be on the wire (the supervisor reads a missing key as a bad line).
+      if let k { try c.encode(k, forKey: .key) } else { try c.encodeNil(forKey: .key) }
     case .cmd(let id, let cmd): try c.encode("cmd", forKey: .type); try c.encode(id, forKey: .id); try c.encode(cmd, forKey: .cmd)
     }
   }
@@ -241,11 +243,14 @@ enum AppAction: Codable, Equatable {
   case pane(AppPane)
   case url(String)
   case copy(String)
-  case chooseEnvLink
+  /// «Vincula amb el núvol» (D382): the organizers' sign-in at `url`; `failed` when it ends without a key.
+  case signIn(url: String, failed: String)
+  /// «Desvincula aquest portàtil…»: after `confirm`, the key leaves the Keychain.
+  case forgetCloudKey(confirm: AppAlert)
   case settings
   case window
 
-  private enum K: String, CodingKey { case `do`, cmd, confirm, sheet, pane, url, text }
+  private enum K: String, CodingKey { case `do`, cmd, confirm, sheet, pane, url, text, failed }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: K.self)
     switch try c.decode(String.self, forKey: .do) {
@@ -254,7 +259,8 @@ enum AppAction: Codable, Equatable {
     case "pane": self = .pane(try c.decode(AppPane.self, forKey: .pane))
     case "url": self = .url(try c.decode(String.self, forKey: .url))
     case "copy": self = .copy(try c.decode(String.self, forKey: .text))
-    case "chooseEnvLink": self = .chooseEnvLink
+    case "signIn": self = .signIn(url: try c.decode(String.self, forKey: .url), failed: try c.decode(String.self, forKey: .failed))
+    case "forgetCloudKey": self = .forgetCloudKey(confirm: try c.decode(AppAlert.self, forKey: .confirm))
     case "settings": self = .settings
     case "window": self = .window
     case let other: throw DecodingError.dataCorruptedError(forKey: .do, in: c, debugDescription: "unknown action \(other)")
@@ -268,7 +274,8 @@ enum AppAction: Codable, Equatable {
     case .pane(let p): try c.encode("pane", forKey: .do); try c.encode(p, forKey: .pane)
     case .url(let u): try c.encode("url", forKey: .do); try c.encode(u, forKey: .url)
     case .copy(let t): try c.encode("copy", forKey: .do); try c.encode(t, forKey: .text)
-    case .chooseEnvLink: try c.encode("chooseEnvLink", forKey: .do)
+    case .signIn(let url, let failed): try c.encode("signIn", forKey: .do); try c.encode(url, forKey: .url); try c.encode(failed, forKey: .failed)
+    case .forgetCloudKey(let confirm): try c.encode("forgetCloudKey", forKey: .do); try c.encode(confirm, forKey: .confirm)
     case .settings: try c.encode("settings", forKey: .do)
     case .window: try c.encode("window", forKey: .do)
     }
@@ -343,6 +350,8 @@ struct AppEstat: Codable, Equatable {
   var header: Header
   var banners: [AppBanner]
   var steps: [AppStepGroup]
+  /// The cloud refused the laptop's key: the alert to show once, its confirm signing in again; nil otherwise.
+  var signInAgain: AppPermissionAsk?
   var lightsTitle: String?
   var lights: [AppLight]
   var game: Game?
@@ -486,12 +495,12 @@ struct AppComandament: Codable, Equatable {
   var lost: Lost
   var keys: Keys
   /// macOS hasn't let the app read the Wii remote (Input Monitoring): the alert to show once, its confirm opening System
-  /// Settings there; nil otherwise. Not in app.ts yet: M7 adds it (`AppComandament.permission`); absent decodes as nil.
+  /// Settings there; nil otherwise.
   var permission: AppPermissionAsk?
 }
 
-/// An alert the view asks for once (by id) whose confirm is a Swift action (opening System Settings), not a command;
-/// its cancel («Ara no») sends nothing.
+/// An alert the view asks for once (by id) whose confirm is a Swift action (opening System Settings, signing in again),
+/// not a command; its cancel («Ara no») sends nothing (app.ts AppAsk).
 struct AppPermissionAsk: Codable, Equatable {
   var id: String
   var alert: AppAlert
@@ -563,7 +572,8 @@ struct AppToggle: Codable, Equatable, Identifiable {
 
 struct AppSettings: Codable, Equatable {
   struct TestMode: Codable, Equatable { var toggle: AppToggle; var footer: String }
-  struct Cloud: Codable, Equatable { var title: String; var rows: [AppValueRow] }
+  /// `button`: «Vincula amb el núvol», «Desvincula aquest portàtil…», or nil (a developer's `.env.link`).
+  struct Cloud: Codable, Equatable { var title: String; var rows: [AppValueRow]; var button: AppButton? }
   var title: String
   var repertoire: AppPicker
   var toggles: [AppToggle]

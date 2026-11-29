@@ -7,6 +7,8 @@
 //                                the first real launch)
 //   --snapshot-dir <dir>         the live Snapshot hook (Snapshot.swift)
 //   --test-socket                the Snapshot hook's socket, <home>/app-test.sock (TestSocket.swift)
+//   --cloud <origin>             verify builds only: where «Vincula amb el núvol» signs in (a local wrangler dev),
+//                                passed to the supervisor; the person's app always signs in at the one cloud
 //   --fixture <name|file.json> [--pane p] [--open what] [--appearance light|dark] --snapshot <file.png>
 //   --snapshot-index <dir>       every mockup image's fixture, light and dark (Snapshot.swift)
 import AppKit
@@ -18,6 +20,7 @@ struct LaunchOptions {
   var askNotificationPermission = true
   var snapshotDir: String?
   var testSocket = false
+  var cloud: String?
   var fixture: String?
   var pane: AppPane?
   var open: String?
@@ -39,6 +42,7 @@ struct LaunchOptions {
       case "--no-notification-request": askNotificationPermission = false
       case "--snapshot-dir": snapshotDir = value()
       case "--test-socket": testSocket = true
+      case "--cloud": cloud = value()
       case "--fixture": fixture = value()
       case "--pane": pane = value().flatMap(AppPane.init(rawValue:))
       case "--open": open = value()
@@ -66,6 +70,8 @@ enum BundlePaths {
     return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/\(name)", isDirectory: true)
   }
   static func fixtures(code: URL?) -> URL? { code?.appendingPathComponent("apps/mac/fixtures", isDirectory: true) }
+  /// The verify variant (Info.plist QuinaVariant, tools/bundle.ts): verify runs' own flags and test hooks.
+  static var isVerifyBuild: Bool { Bundle.main.object(forInfoDictionaryKey: "QuinaVariant") as? String == "verify" }
 }
 
 MainActor.assumeIsolated {
