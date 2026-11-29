@@ -17,10 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       runSnapshots()
       return
     }
-    let repo = BundlePaths.repo
-    guard let repo, FileManager.default.fileExists(atPath: repo.appendingPathComponent("apps/mac/supervisor/main.ts").path),
-          let node = BundlePaths.node else {
-      controller.startWithout(.repoMissing(repo?.path ?? "?"))
+    guard let code = BundlePaths.code, FileManager.default.fileExists(atPath: code.appendingPathComponent("apps/mac/supervisor/main.ts").path),
+          let node = BundlePaths.node, FileManager.default.isExecutableFile(atPath: node.path) else {
+      controller.startWithout(.appIncomplete(Bundle.main.bundlePath))
       return
     }
     let home = options.home.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? BundlePaths.defaultHome
@@ -42,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let info = Bundle.main.infoDictionary
     let version = "\(info?["CFBundleShortVersionString"] as? String ?? "dev") (\(info?["CFBundleVersion"] as? String ?? "?"))"
-    let client = SupervisorClient(config: SupervisorConfig(node: node, repo: repo, home: home, port: options.port, appVersion: version))
+    let client = SupervisorClient(config: SupervisorConfig(node: node, code: code, home: home, port: options.port, appVersion: version))
     controller.start(client: client, askNotificationPermission: options.askNotificationPermission, openWindow: !options.hidden)
   }
 
@@ -71,17 +70,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let jobs: [SnapshotJob]
     do {
       if let dir = options.snapshotIndex {
-        guard let fixtures = BundlePaths.fixtures(repo: BundlePaths.repo) else { throw Snapshotter.OpenError.notFound("the repo (Contents/Resources/repo)") }
+        guard let fixtures = BundlePaths.fixtures(code: BundlePaths.code) else { throw Snapshotter.OpenError.notFound("the app's code (Contents/Resources/app)") }
         jobs = try Snapshotter.indexJobs(fixtures: fixtures, dir: URL(fileURLWithPath: dir, isDirectory: true))
       } else {
         guard let name = options.fixture, let out = options.snapshot else { throw Snapshotter.OpenError.notFound("--fixture") }
         let file: URL
         if name.hasSuffix(".json") {
           file = URL(fileURLWithPath: name)
-        } else if let fixtures = BundlePaths.fixtures(repo: BundlePaths.repo) {
+        } else if let fixtures = BundlePaths.fixtures(code: BundlePaths.code) {
           file = fixtures.appendingPathComponent("\(name).json")
         } else {
-          throw Snapshotter.OpenError.notFound("the repo (Contents/Resources/repo); pass the fixture's .json path")
+          throw Snapshotter.OpenError.notFound("the app's code (Contents/Resources/app); pass the fixture's .json path")
         }
         jobs = [SnapshotJob(fixture: file, pane: options.pane, open: options.open, look: options.appearance, out: URL(fileURLWithPath: out))]
       }

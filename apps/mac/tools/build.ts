@@ -1,11 +1,12 @@
 // `npm run mac` (D362, plan §1.7): builds the Mac app from this checkout and installs it.
 //   node apps/mac/tools/build.ts [--variant app|verify] [--dest <dir>]
-// Node's own modules only: it runs before `npm ci` on a fresh clone. Steps: refuse Xcode-only SwiftUI (bundle.ts);
-// `swift build -c release` (arm64); the official Node tarball pinned in node-version.json, downloaded once into
-// ~/Library/Caches/Quina/ and checked against its SHA-256 (Homebrew's node can't be copied into a bundle); `npm ci` with
-// that Node's npm when the checkout's packages are missing or out of date with package-lock.json (the supervisor needs
-// them to start: bundle.ts packagesInstall); its node and
-// npm into Contents/Resources/node/; Info.plist; Contents/Resources/repo with this checkout's path; ad-hoc signing;
+// Node's own modules only at the top: it runs before `npm ci` on a fresh clone. Steps: refuse Xcode-only SwiftUI
+// (bundle.ts); `swift build -c release` (arm64); the official Node tarball pinned in node-version.json, downloaded once
+// into ~/Library/Caches/Quina/ and checked against its SHA-256 (Homebrew's node can't be copied into a bundle); `npm ci`
+// with that Node's npm when the checkout's packages are missing or out of date with package-lock.json (bundle.ts
+// packagesInstall: the slice copies them); its node as Contents/MacOS/node (no npm); the pages built (`npm run build`)
+// and the app's own copy of the checkout in Contents/Resources/app (slice.ts: the code, the pages, the manifests, a
+// production node_modules), so the app needs nothing from this checkout once built (D381); Info.plist; ad-hoc signing;
 // installed as <dest>/Quina Musical.app (default ~/Applications). The person's app opens at the end; the verify variant
 // (its own bundle id and home) is left for the agent to launch with --home and --port.
 import { execFileSync } from 'node:child_process';
@@ -49,32 +50,46 @@ async function main(): Promise<void> {
   const contents = path.join(staging, 'Contents');
   const resources = path.join(contents, 'Resources');
   fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
-  fs.mkdirSync(path.join(resources, 'node', 'bin'), { recursive: true });
-  fs.mkdirSync(path.join(resources, 'node', 'lib', 'node_modules'), { recursive: true });
+  fs.mkdirSync(resources, { recursive: true });
 
   // The binary records the SDK it was built against: SwiftPM's default build system writes the deployment target
   // there instead (15.0), and AppKit and SwiftUI then draw the old look (macOS 15's footers, controls). Stamp the real one.
   const sdk = run('xcrun', ['--sdk', 'macosx', '--show-sdk-version']);
   execFileSync('vtool', ['-set-build-version', 'macos', MIN_MACOS, sdk, '-replace', '-output', path.join(contents, 'MacOS', EXECUTABLE), binary], { stdio: 'inherit' });
-  fs.copyFileSync(path.join(nodeDir, 'bin', 'node'), path.join(resources, 'node', 'bin', 'node'));
-  fs.cpSync(path.join(nodeDir, 'lib', 'node_modules', 'npm'), path.join(resources, 'node', 'lib', 'node_modules', 'npm'), { recursive: true, verbatimSymlinks: true });
-  // npm and npx as the tarball has them: links into lib/node_modules/npm.
-  for (const tool of ['npm', 'npx']) fs.symlinkSync(fs.readlinkSync(path.join(nodeDir, 'bin', tool)), path.join(resources, 'node', 'bin', tool));
+  fs.copyFileSync(path.join(nodeDir, 'bin', 'node'), path.join(contents, 'MacOS', 'node'));
+  await appCode(path.join(resources, 'app'));
 
   const pkg = JSON.parse(fs.readFileSync(path.join(MAC, 'package.json'), 'utf8')) as { version: string };
   const sha = run('git', ['rev-parse', '--short=8', 'HEAD'], REPO);
-  const dirty = run('git', ['status', '--porcelain', '--', 'apps/mac', 'packages/protocol'], REPO) ? '+' : '';
+  // The app carries the whole slice: a changed tracked file anywhere marks the build.
+  const dirty = run('git', ['status', '--porcelain', '--untracked-files=no'], REPO) ? '+' : '';
   fs.writeFileSync(path.join(contents, 'Info.plist'), infoPlist({ variant: o.variant, version: pkg.version, build: `${sha}${dirty}` }));
-  fs.writeFileSync(path.join(resources, 'repo'), `${REPO}\n`);
 
   say('signing (ad hoc)');
   execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', staging], { stdio: 'inherit' });
 
   fs.rmSync(app, { recursive: true, force: true });
   fs.renameSync(staging, app);
-  say(`${o.variant.name === 'verify' ? 'verify build' : 'installed'}: ${app} (${o.variant.bundleId}, ${sha}${dirty}, Node ${path.basename(nodeDir)})`);
+  say(`${o.variant.name === 'verify' ? 'verify build' : 'installed'}: ${app} (${o.variant.bundleId}, ${sha}${dirty}, Node ${path.basename(nodeDir)}, ${mb(du(app))} MB)`);
   if (o.variant.name === 'app') execFileSync('open', [app]);
 }
+
+/**
+ * The app's own copy of the checkout (D381, slice.ts): the pages built first (their build stamp must match the sources
+ * the slice carries), then the slice copied into Contents/Resources/app. Imported here, not at the top: slice.ts reads
+ * esbuild, which exists only once the checkout's packages are installed.
+ */
+async function appCode(dest: string): Promise<void> {
+  say('npm run build (the pages)');
+  execFileSync('npm', ['run', 'build'], { cwd: REPO, stdio: 'inherit' });
+  const { sliceList, writeSlice } = await import('./slice.ts');
+  const list = await sliceList(REPO);
+  const bytes = writeSlice(REPO, dest, list);
+  say(`the app's code: ${list.files.length} files, ${list.dirs.join(', ')}, ${list.modules.length} packages (${list.modules.map((m) => path.basename(m.dir)).join(', ')}), ${mb(bytes)} MB`);
+}
+
+const mb = (bytes: number): string => (bytes / 1e6).toFixed(1);
+const du = (dir: string): number => Number(run('du', ['-sk', dir]).split(/\s+/)[0]) * 1024;
 
 /** The pinned official Node, downloaded once and checked; returns its extracted folder. */
 async function officialNode(): Promise<string> {

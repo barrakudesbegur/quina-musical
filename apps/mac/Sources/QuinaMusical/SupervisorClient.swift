@@ -5,11 +5,11 @@ import Darwin
 import Foundation
 
 struct SupervisorConfig {
-  /// The bundled Node (Contents/Resources/node/bin/node).
+  /// The app's own Node (Contents/MacOS/node).
   var node: URL
-  /// The checkout the app was built from.
-  var repo: URL
-  /// The supervisor's home (its socket, settings, logs).
+  /// The app's own code (Contents/Resources/app): the supervisor runs from it.
+  var code: URL
+  /// The supervisor's home (its socket, settings, logs), and the data root (QUINA_ROOT, D379): <home>/data.
   var home: URL
   /// The relay's port, for verify runs (`--port`), or nil for the setting's.
   var port: Int?
@@ -177,13 +177,15 @@ final class SupervisorClient: @unchecked Sendable {
     let logs = config.home.appendingPathComponent("logs")
     try? FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     let log = logs.appendingPathComponent("supervisor.log").path
-    let main = config.repo.appendingPathComponent("apps/mac/supervisor/main.ts").path
+    let main = config.code.appendingPathComponent("apps/mac/supervisor/main.ts").path
     var args = [config.node.path, main, "--home", config.home.path]
     if let p = config.port { args += ["--port", String(p)] }
 
     var env = ProcessInfo.processInfo.environment
     // A Finder-launched app has no shell PATH: the bundled Node first, then the system's tools (caffeinate, …).
     env["PATH"] = "\(config.node.deletingLastPathComponent().path):/usr/bin:/bin:/usr/sbin:/sbin"
+    // The data lives in the home, never in the app (D379): the supervisor and everything it starts read data/ there.
+    env["QUINA_ROOT"] = config.home.path
     let envp = env.map { "\($0.key)=\($0.value)" }
 
     var attr: posix_spawnattr_t?
@@ -195,7 +197,7 @@ final class SupervisorClient: @unchecked Sendable {
     posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
     posix_spawn_file_actions_addopen(&actions, 1, log, O_WRONLY | O_CREAT | O_APPEND, 0o600)
     posix_spawn_file_actions_adddup2(&actions, 1, 2)
-    posix_spawn_file_actions_addchdir_np(&actions, config.repo.path)
+    posix_spawn_file_actions_addchdir_np(&actions, config.code.path)
     defer {
       posix_spawnattr_destroy(&attr)
       posix_spawn_file_actions_destroy(&actions)

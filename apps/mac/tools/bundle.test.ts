@@ -77,3 +77,15 @@ test("a fresh clone's packages: npm ci with the bundled Node's npm before the ap
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test('the app finds its code and its Node where build.ts puts them, and gives the supervisor its data root (D381)', () => {
+  const read = (f: string) => fs.readFileSync(path.join(MAC, f), 'utf8');
+  const build = read('tools/build.ts');
+  assert.match(build, /path\.join\(contents, 'MacOS', 'node'\)/, 'build.ts: Contents/MacOS/node');
+  assert.match(build, /appCode\(path\.join\(resources, 'app'\)\)/, 'build.ts: Contents/Resources/app');
+  assert.doesNotMatch(build, /node_modules', 'npm'|'repo'\)/, 'no npm, no repo path file');
+  const main = read('Sources/QuinaMusical/main.swift');
+  assert.match(main, /resourceURL\?\.appendingPathComponent\("app", isDirectory: true\)/);
+  assert.match(main, /executableURL\?\.deletingLastPathComponent\(\)\.appendingPathComponent\("node"\)/);
+  assert.match(read('Sources/QuinaMusical/SupervisorClient.swift'), /env\["QUINA_ROOT"\] = config\.home\.path/);
+});

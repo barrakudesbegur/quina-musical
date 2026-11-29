@@ -6,8 +6,8 @@ import Observation
 
 /// Swift's own messages (app.ts header): everything else on screen comes from the view.
 enum OwnMessage: Equatable {
-  /// The checkout the app was built from isn't there any more (Contents/Resources/repo).
-  case repoMissing(String)
+  /// The app's own code or Node is missing from its bundle (a damaged copy).
+  case appIncomplete(String)
   /// The bundled Node didn't start the supervisor (it keeps trying).
   case nodeFailed(String)
   /// The supervisor can't start because the checkout's packages aren't installed (its log names the one missing).
@@ -15,14 +15,14 @@ enum OwnMessage: Equatable {
 
   var title: String {
     switch self {
-    case .repoMissing: "No es troba el codi de Quina Musical"
+    case .appIncomplete: "No es troba el codi de Quina Musical"
     case .nodeFailed: "El motor de l'app no s'ha pogut engegar"
     case .packagesMissing: "Falten els paquets del codi"
     }
   }
   var detail: String {
     switch self {
-    case .repoMissing(let path): "L'app es va construir a \(path) i aquesta carpeta ja no hi és. Torneu a fer «npm run mac» des del codi."
+    case .appIncomplete(let path): "A l'app \(path) li falta una part. Torneu-la a instal·lar."
     case .nodeFailed(let detail): "L'app ho torna a provar sola. \(detail)"
     case .packagesMissing(let name): "El motor de l'app no troba «\(name)» a node_modules. Torneu a fer «npm run mac» des del codi, que els instal·la; l'app ho torna a provar sola."
     }
