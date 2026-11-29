@@ -275,10 +275,18 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
     }
   }
 
-  /** The type badge's ✓ / ✗: the icon family's check or cross, as the songs' badges (D3). */
+  /**
+   * The type badge's ✓ / ✗: the icon family's check or cross, as the songs' badges (D3). Emptied (null), it forgets its
+   * mark too, so the next Check's ✓ goes in again (it kept `data-mark`, and from a page's second Check on the badge
+   * showed an empty green dot).
+   */
   private setTypeMark(mark: 'ok' | 'wrong' | null): void {
     setHidden(this.typeMark, mark === null);
-    if (mark === null) return void this.typeMark.replaceChildren();
+    if (mark === null) {
+      this.typeMark.replaceChildren();
+      setData(this.typeMark, 'mark', null);
+      return;
+    }
     if (this.typeMark.dataset.mark !== mark) this.typeMark.replaceChildren(iconElement(mark === 'ok' ? 'check' : 'close', { outline: true }));
     this.typeMark.dataset.mark = mark;
   }

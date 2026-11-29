@@ -1,6 +1,6 @@
-// Just enough DOM for a node test of the projector's drum drawing (apps/stage/render/drum.ts and drum-cards.ts): elements
-// with classes, inline style, data attributes, attributes and children, made by `document.createElement(NS)`, and
-// `window` and `HTMLElement` for what the drum view checks. `installFakeDom()` also makes a `.css` import an empty
+// Just enough DOM for a node test of the projector's drawing (apps/stage/render/drum.ts and drum-cards.ts, the Check's
+// render/check.ts): elements with classes, inline style, data attributes, attributes, text and children, made by
+// `document.createElement(NS)`, and `window` and `HTMLElement` for what the drum view checks. `installFakeDom()` also makes a `.css` import an empty
 // module, so a page module that imports its stylesheet loads. Call it before importing such a module, with a dynamic
 // `await import(…)`. Nothing is laid out or drawn: `offsetWidth` is a fixed number.
 import { registerHooks } from 'node:module';
@@ -10,6 +10,15 @@ export class FakeStyle {
   [name: string]: unknown;
   setProperty(name: string, value: string): void {
     this[name] = value;
+  }
+
+  getPropertyValue(name: string): string {
+    const value = this[name];
+    return typeof value === 'string' ? value : '';
+  }
+
+  removeProperty(name: string): void {
+    delete this[name];
   }
 }
 
@@ -21,6 +30,9 @@ export class FakeElement {
   readonly attributes = new Map<string, string>();
   readonly children: FakeElement[] = [];
   parent: FakeElement | null = null;
+  hidden = false;
+  /** A text node's text (`#text`), or what a renderer set. */
+  textContent = '';
   readonly offsetWidth = 100;
   private readonly classes = new Set<string>();
   readonly classList = {
@@ -58,15 +70,29 @@ export class FakeElement {
     return this.attributes.get(name) ?? null;
   }
 
-  append(...nodes: FakeElement[]): void {
-    for (const node of nodes) {
+  hasAttribute(name: string): boolean {
+    return this.attributes.has(name);
+  }
+
+  removeAttribute(name: string): void {
+    this.attributes.delete(name);
+  }
+
+  /** Nothing is dispatched: listeners are only kept off. */
+  addEventListener(): void {}
+  removeEventListener(): void {}
+
+  /** A string becomes a text node (`#text`), as the DOM's `append` makes one. */
+  append(...nodes: (FakeElement | string)[]): void {
+    for (const item of nodes) {
+      const node = typeof item === 'string' ? Object.assign(new FakeElement('#text'), { textContent: item }) : item;
       node.parent?.removeChild(node);
       node.parent = this;
       this.children.push(node);
     }
   }
 
-  replaceChildren(...nodes: FakeElement[]): void {
+  replaceChildren(...nodes: (FakeElement | string)[]): void {
     for (const child of this.children.splice(0)) child.parent = null;
     this.append(...nodes);
   }
