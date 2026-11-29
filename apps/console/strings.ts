@@ -249,6 +249,7 @@ export const S = {
     unknown: '—',
     gaps: {
       before: 'Es comptarà quan comenci la primera quina.',
+      after: "La nit s'ha acabat: ja no es compta res.",
       cards: 'Falten els cartrons impresos (cards.json).',
       inPlay: 'No hi ha cartrons en joc registrats.',
       landings: "Aquesta consola no ha vist totes les cançons d'aquesta quina.",

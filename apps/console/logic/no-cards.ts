@@ -8,13 +8,13 @@ import { roundCardType, roundSide, type IntroInfo, type ShowScene } from '@quina
 import type { CatalogCard } from '../../../packages/ui/data/catalog.ts';
 import { validCards } from './future.ts';
 
-/** How the header's Heat meter looks: before the night (no round yet), switched off (no valid cards in play for the
- * round), or on. */
-export type HeatMeterLook = 'before' | 'off' | 'on';
+/** How the header's Heat meter looks: empty and unnamed before the night (no round yet) and after it (D365: as at the
+ * doors), switched off (no valid cards in play for the round), or on. */
+export type HeatMeterLook = 'empty' | 'off' | 'on';
 
 /** `validCount`: the engine's valid cards in play for the round it plays (`cards.validCount`). */
 export function heatMeterLook(scene: ShowScene, validCount: number): HeatMeterLook {
-  if (scene === 'before') return 'before';
+  if (scene === 'before' || scene === 'after') return 'empty';
   return validCount > 0 ? 'on' : 'off';
 }
 

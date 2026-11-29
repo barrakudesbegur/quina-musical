@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, wiiLink } from '../../../../console/logic/status.ts';
+import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, wiiLink } from '../../../../console/logic/status.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, liveToasts, pushToast, releaseToasts, shownToasts, type Toast } from '../../../../console/logic/toasts.ts';
 import { consoleLinkFor, lastSpinOf, normalizeLabel, parseChecklist, resolveLabel, resolveTheme, senderOf } from '../../../../console/logic/device.ts';
 import { defaultClaimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
@@ -83,6 +83,18 @@ test('round on screen: none before the night, the introduced one at round start'
   assert.equal(S.menu.subtitle('Tauleta', S.round({ number: 6, kind: 'normal' }, SAMPLE_PLAN)), 'Tauleta · Quina 5', 'no total (D305)');
   assert.equal(S.menu.subtitle(null, null), '');
   assert.equal(roundOnScreen(null, flowOf(null)), null);
+});
+
+test("the header's round: «Quina Musical» before the night and after it (D365), the round on screen otherwise", () => {
+  const after = FIXTURES.afterMusic(NOW).state;
+  assert.equal(flowOf(after).scene, 'after');
+  assert.equal(headerRound(after, flowOf(after)), null);
+  assert.ok(roundOnScreen(after, flowOf(after)), 'the engine still has the last round (the Premis tab reads it)');
+  const before = FIXTURES.before(NOW).state;
+  assert.equal(headerRound(before, flowOf(before)), null);
+  const play = FIXTURES.play(NOW).state;
+  assert.deepEqual(headerRound(play, flowOf(play)), roundOnScreen(play, flowOf(play)));
+  assert.equal(S.header.noRound, 'Quina Musical');
 });
 
 test('toasts: bounded, expire, dismiss', () => {

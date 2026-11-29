@@ -57,8 +57,9 @@ test('the banner is the last alert: anything more serious shows first', () => {
 });
 
 test('the Heat meter: empty before the night, switched off without valid cards, else on', () => {
-  assert.equal(heatMeterLook('before', 0), 'before');
-  assert.equal(heatMeterLook('before', 200), 'before');
+  assert.equal(heatMeterLook('before', 0), 'empty');
+  assert.equal(heatMeterLook('before', 200), 'empty');
+  assert.equal(heatMeterLook('after', 200), 'empty', 'after the night, as at the doors (D365)');
   assert.equal(heatMeterLook('play', 0), 'off');
   assert.equal(heatMeterLook('interval', 0), 'off');
   assert.equal(heatMeterLook('play', 200), 'on');

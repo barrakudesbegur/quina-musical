@@ -74,7 +74,8 @@ test('one Drift for the header and the menu: the engine’s measured one, none b
   // said «a l'hora». Both read driftChip now.
   const schedule = { roundEndMs: 0, gameEndMs: 0, roundDriftSec: -780, gameDriftSec: null };
   assert.deepEqual(driftChip(schedule, 'play'), { text: '−13 min', tone: 'early' });
-  assert.deepEqual(driftChip({ ...schedule, roundDriftSec: 300 }, 'after'), { text: '+5 min', tone: 'late' });
+  assert.deepEqual(driftChip({ ...schedule, roundDriftSec: 300 }, 'celebration'), { text: '+5 min', tone: 'late' });
+  assert.equal(driftChip({ ...schedule, roundDriftSec: 300 }, 'after'), null, 'the night is over (D365)');
   assert.equal(driftChip(schedule, 'before'), null, 'no round to be late in');
 });
 

@@ -1,10 +1,11 @@
 <!--
   Always visible, in three panels (they stack on a phone):
   - the round: "Quina N" (or "Quina Especial", or "Desgraciat", the Quina del Desgraciat's short name: D251) and the
-    real Heat, with the Phase marked on it (HeatMeter); before the night (no round yet) the bar is empty and unnamed;
+    real Heat, with the Phase marked on it (HeatMeter); before the night (no round yet) and after it (D365) «Quina
+    Musical» and the bar empty and unnamed;
     without valid cards in play for the round it is switched off, «Sense cartrons en joc» (D335, logic/no-cards.ts);
   - the time: the clock, the round's and the night's expected ends (flag, moon), and the Drift chip (not before the
-    night: there is no round to be late in);
+    night or after it: there is no round to be late in);
   - the links: the connection chips and the menu. This device's label lives in the menu; it still names
     who pressed what.
 -->
@@ -16,7 +17,7 @@
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
-  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, roundOnScreen } from '../logic/status.ts';
+  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import ConnChip from './ConnChip.svelte';
   import HeatMeter from './HeatMeter.svelte';
@@ -29,10 +30,10 @@
   const wii = getWii();
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
-  const round = $derived(roundOnScreen(snap, flow));
-  /** The Drift chip, the menu's too (none before the night: the engine's is a placeholder round's). */
+  const round = $derived(headerRound(snap, flow));
+  /** The Drift chip, the menu's too (none before the night, the engine's is a placeholder round's; none after it). */
   const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
-  const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'before');
+  const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'empty');
   const clock = $derived(clockParts(model.show.now));
   const chips = $derived(headerChips(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus)));
 </script>
@@ -43,7 +44,7 @@
     {#if snap}
       <HeatMeter
         percent={look === 'on' ? heatPercent(snap.heat) : null}
-        phase={look === 'before' ? null : snap.phase}
+        phase={look === 'empty' ? null : snap.phase}
         off={look === 'off'}
         zones={ZONES}
         fixed={snap.game.phaseOverride !== null}

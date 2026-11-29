@@ -66,11 +66,11 @@ export interface DriftChip {
  * The one Drift the console shows, in the header and in the menu's «Final previst de la nit», so the two always agree.
  * It is the engine's `roundDriftSec`, the only Drift it measures (against the round's target end, which it fixes at
  * the round's start; the night's expected end carries it on): its `gameDriftSec` has no target to measure against and
- * is always null, which read as «a l'hora» in the menu while the header said «−13 min». None before the night: there
- * is no round to be late in.
+ * is always null, which read as «a l'hora» in the menu while the header said «−13 min». None before the night and
+ * none after it (D365): there is no round to be late in.
  */
 export function driftChip(schedule: Pick<ScheduleInfo, 'roundDriftSec'>, scene: ShowScene): DriftChip | null {
-  if (scene === 'before') return null;
+  if (scene === 'before' || scene === 'after') return null;
   return { text: formatDrift(schedule.roundDriftSec), tone: driftTone(schedule.roundDriftSec) };
 }
 
@@ -129,6 +129,14 @@ export function roundOnScreen(state: ShowState | null, flow: FlowFields): RoundO
   if (flow.scene === 'roundStart' && flow.shuffle) return of(flow.shuffle.round);
   if (flow.scene === 'before' || state.round.number < 1) return null;
   return of(state.round.number);
+}
+
+/**
+ * The round the header names: none before the first round and none after the night (D365: «Quina Musical», as at
+ * the doors), else roundOnScreen's.
+ */
+export function headerRound(state: ShowState | null, flow: FlowFields): RoundOnScreen | null {
+  return flow.scene === 'after' ? null : roundOnScreen(state, flow);
 }
 
 /** This machine (the laptop itself), where the relay needs no token. */

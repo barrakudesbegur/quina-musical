@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LandingInfo, PossibleWinners, RoundInfo } from '@quina/protocol';
 import { cardFace, type CatalogCard } from '../../../../../packages/ui/data/catalog.ts';
+import { S } from '../../../../console/strings.ts';
 import {
   EMPTY_LANDING_LOG,
   chartView,
@@ -130,8 +131,14 @@ test('the chart: what the console can’t count shows as a gap, never a guess', 
 
 test('the chart before the night: no histogram, whatever the console could count', () => {
   const engine = { lineAt: null, bingoAt: null, toLine: [0, 0, 0, 0, 210], toBingo: [0, 0, 0, 0, 210], markCounts: [] };
-  assert.deepEqual(chartView(chartInput({ started: false })), { kind: 'line', bars: null, gap: 'before', validCount: null });
-  assert.equal(chartView(chartInput({ engine, started: false })).bars, null);
+  assert.deepEqual(chartView(chartInput({ night: 'before' })), { kind: 'line', bars: null, gap: 'before', validCount: null });
+  assert.equal(chartView(chartInput({ engine, night: 'before' })).bars, null);
+});
+
+test('the chart after the night (D365): no round\'s histogram, an end note instead', () => {
+  const engine = { lineAt: 23, bingoAt: 40, toLine: [0, 2, 1], toBingo: [3, 0, 1], markCounts: [] };
+  assert.deepEqual(chartView(chartInput({ engine, night: 'after' })), { kind: 'line', bars: null, gap: 'after', validCount: null });
+  assert.equal(S.estat.gaps.after, "La nit s'ha acabat: ja no es compta res.");
 });
 
 test("the chart from the engine's future: the whole round, even on a console opened late", () => {
