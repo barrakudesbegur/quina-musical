@@ -857,6 +857,9 @@ export class Show {
   checkAutoOn = false;
   /** The Check's own Parlem (D363, D368; the state's `checkParlem`): its sounds ducked under the voices. Not journaled. */
   checkParlem = false;
+  /** A show page restarted mid-Check came back in Pausa (D366): when that Pausa ends, the restart puts the last landed
+   * song back itself, under the Check's duck, with no `musicAlert` (D371). */
+  restartSongDue = false;
   /** The Desgraciat's finale (D161, D166–D172): its finalists in order; `byHand`, a removal left one standing. */
   finale: { cardIds: number[]; byHand: boolean } | null = null;
   /** The presenters gave the finale's cue (the Celebration is on). */
@@ -2849,7 +2852,10 @@ export class Show {
     this.scene = scene;
     this.endThrow();
     if (previous === 'celebration') this.out.push({ type: 'bedDuck', db: 0, seconds: HOLD.releaseSec });
-    if (previous === 'check') this.setCheckParlem(false);
+    if (previous === 'check') {
+      this.setCheckParlem(false);
+      this.restartSongDue = false;
+    }
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
     this.sceneSinceMs = atMs;
     this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}) }, atMs);
@@ -4124,6 +4130,14 @@ export class Show {
     if (this.scene === 'check') {
       // In a Check, its own Parlem comes back on over what resumes (D128, D368), until «Destapa» or the cue.
       this.setCheckParlem(true);
+      // A page restarted mid-Check (D371): nothing was saved to resume, so the restart puts the last landed song back
+      // itself, under the Check's Hold (ducked as the Check has it), with no alert: the silence was expected.
+      const restart = this.restartSongDue;
+      this.restartSongDue = false;
+      const last = this.position >= 0 ? this.queue[this.position] : null;
+      if (restart && !this.current && !this.holdMusic && this.bed == null && last != null && this.replayFromHook(last, at)) {
+        this.out.push({ type: 'duck', db: this.parlemDb(), seconds: HOLD.duckSec, at: Math.max(now, at - HOLD.duckSec) });
+      }
     }
   }
 
@@ -4174,7 +4188,10 @@ export class Show {
         // The Checks go on (a running one was queued again), in Pausa until the presenters end it (D366).
         this.autoCheck = true;
         if (this.status !== 'hold') this.enterHold('claim');
-        if (this.restoredMidRound) this.autoPausa();
+        if (this.restoredMidRound) {
+          this.autoPausa();
+          this.restartSongDue = this.pause != null;
+        }
         return;
       case 'before':
         // The doors play the break playlist (D366).

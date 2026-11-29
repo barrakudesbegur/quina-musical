@@ -301,6 +301,17 @@ test('a resumed Game comes back in a Check: undecided Claims queued, the Check s
   const out = r.send('pause', { on: false });
   assert.ok(out.some((e) => e.type === 'emit' && e.message.type === 'check.started'), 'its Check on screen again, nothing revealed');
   assert.equal(r.show.claims[1].status, 'checking');
+  // D371: nothing was saved to resume, so the restart itself puts the last landed song back, under the Check's Hold
+  // (ducked), with no alert; the Check's Parlem comes back on (D128, D368).
+  const replayed = out.find((e) => e.type === 'replaySong');
+  assert.equal(replayed?.type === 'replaySong' ? replayed.songId : null, r.show.queue[r.show.position], 'the last landed song');
+  assert.ok(out.some((e) => e.type === 'duck' && e.db < 0), 'ducked as the Check has it');
+  assert.equal(r.show.current?.songId, r.show.queue[r.show.position]);
+  assert.equal(r.show.snapshot().musicAlert ?? null, null, 'no «La música s\'ha aturat»: the silence was expected');
+  assert.equal(r.show.snapshot().checkParlem, true);
+  // A Pausa of the presenters' own later in the Check saves and resumes what plays: no second replay.
+  r.send('pause', { on: true });
+  assert.ok(!r.send('pause', { on: false }).some((e) => e.type === 'replaySong'), 'the restart\'s song once');
   r.pressCue('cl-2');
   r.advance(FLOW.check.nextCardSec + 0.1);
   assert.equal(r.show.scene, 'play');
