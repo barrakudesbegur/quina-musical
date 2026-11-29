@@ -113,7 +113,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
 - **Takeover by a spare laptop** is covered by link.e2e and unit tests, but has never been done between two real laptops.
 - **The laptop-only presenters' rehearsal** has never been rehearsed.
 - **Admin's manual resume** is covered by the cloud's tests, but has never been done by a person.
-- **Access on quina.barrakudesbegur.org** (D337, deploy-plan step 7.4) isn't set yet: until it is, organizers and the laptop stay on quina-dev.
+- **Access on quina.barrakudesbegur.org** (D337, deploy-plan step 7.4) is set (29 Nov), but the laptop's `.env.link` still points at quina-dev until the user moves it; quina-dev goes after that (step 7.6).
 
 ### 3. The rehearsal tooling, and why it passed while the test went wrong
 
@@ -386,7 +386,7 @@ Nothing half-built. Card type per round and the Desgraciat round are done on Pla
 ## Waiting on the user
 
 - **deploy-plan step 6:** this year's repertoire (the playlist isn't final). Don't start.
-- **D337, one name:** Access destinations for `quina.barrakudesbegur.org` (deploy-plan step 7.4), the laptop's `.env.link` moved to it, then quina-dev dropped (step 7.6).
+- **D337, one name:** Access on `quina.barrakudesbegur.org` is set (deploy-plan step 7.4, 29 Nov); left: the laptop's `.env.link` moved to it (`QUINA_CLOUD_URL=wss://quina.barrakudesbegur.org/ws/show`), then quina-dev dropped (step 7.6).
 - **Open questions** in `docs/open-questions.md`: the player checked on desktop only (U19). The printed cards being public is answered (D78: public unless there's a reason).
 - **The logo library** isn't uploaded yet. Admin's upload needs a person's Google login. The user offered to sign in and let Platform drive their Chrome, but that was called off. Only start it if the user asks directly.
 
