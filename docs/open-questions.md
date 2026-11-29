@@ -25,22 +25,6 @@ A projector screen opened from the cloud on another computer: its address (the s
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
 - (b) Behind the organizers' login, like the Console.
 
-### U247 · The console after «Acabar la nit»
-After the night ends, the console's header still names the last round («Quina Especial») with its Final Phase and a drift chip, and Estat still shows that round's «per a línia» histogram: exactly what the agreed board Consola-Llancament-Tempesta draws in its end frame ⑦, which looks copied from the frames before it.
-- (a) Keep it as the board draws it.
-- (b) Nothing round-specific after the end: «Quina Musical», an empty meter as at the doors, no drift chip, no histogram (the orchestrator's recommendation: the night is over, and «Quina Especial · per a línia» after its Quina was won reads as wrong).
-
-### U246 · Ending the night after the last round
-Since 1db48b1b the night's rounds are the plan's: after the last round's Quina (the Especial) there's no Interval, and its Celebration plays on until the presenters end the night. Today the console says «Era l'última quina: acabeu la nit des del menú.» and «Acabar la nit» is only in ☰, like «Començar la nit» was (whats-left 1.3: the user couldn't find it).
-- (a) Keep «Acabar la nit» in the menu only, with the note.
-- (b) The Celebration's big button becomes «Acabar la nit», with a long press so a stray tap can't end the night (the orchestrator's recommendation: the same place as D304's «Començar la nit»).
-
-### U245 · Songs landing while the claim pad is open
-On a claim the presenters press Parlem first, then «Comprovar cartró» (game-rules › Claims). The agreed board (Consola-Comprovacio-Ritme ①) draws the claim pad over Parlem, Aguanta and Següent, so a presenter who opens the pad first can't stop the songs while typing the numbers (only the Wii remote's −/+ can; «Torna a la quina» throws the typed numbers away). Found on 28 Nov (whats-left 2.1).
-- (a) The pad keeps Parlem, Aguanta and Següent on screen: a new pad board at the three sizes, then the build.
-- (b) Opening the pad turns Parlem on by itself; it stays on after «Torna a la quina», and «Següent» ends it as usual (the orchestrator's recommendation: it is the rule, with no extra tap under pressure, and it fits the phone's small screen).
-- (c) Keep the agreed board and the rule «Parlem first».
-
 ### U230 · Where the install button goes on the phone (replaces U193)
 U193's reading put the install button in the spot the empty list's big add-card button left once a phone had cards. D290 removed that spot: a phone with no cards shows a centred heading and two floating buttons, gone at the first card. And the user's condition, "only if +card button is not showing", now holds exactly when there are no cards. Only where the browser can install the app and it isn't installed; never on iPhones (Ajustos there).
 - (a) Once the phone has cards: a quiet row «Instal·lar l'app» at the end of the Cartrons list, under the last card. Frontend's recommendation: the empty state stays about cards, and it reaches people once they're settled in.
@@ -343,6 +327,9 @@ Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/h
 
 ## Answered
 
+- **U245 · Songs landing while the claim pad is open** (2026-11-29) → D363: no forced Parlem; «Algú més?» goes; Parlem through the Check; «Seguides» on the reveal (drawn first).
+- **U246 · Ending the night after the last round** (2026-11-29) → D364: (b), the big button.
+- **U247 · The console after «Acabar la nit»** (2026-11-29) → D365: (b), nothing round-specific.
 - **U244 · The Phase when no cards in play are entered** (2026-11-28) → D335: (a), no guess; the console's warning opens «Cartrons venuts».
 - **U16 · Check the sponsors' cleaned logos** (2026-11-28) → D329: approved; 6 sponsors still without a logo show as name plates.
 - **U205 · Parlem's switch to Hold music after 40 s** (2026-11-28) → D318: (a), the ducked song loops; no Hold music or Pausa by itself.

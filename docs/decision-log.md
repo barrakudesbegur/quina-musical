@@ -2263,3 +2263,20 @@ By: the user (to quina-musical-79). Source: its report of 29 Nov. Confirms: D325
 ### D362 · The Mac app installs everything it needs with one button · 2026-11-29 · Active
 The user: "And it should make it super easy to install everything it needs, including the wii remote tool so mac can connect to it, and any other lib". One «Prepara aquest portàtil» button: the runtime (Node, ideally bundled inside the app), the packages, MacWiiPair (downloaded, verified, moved to Applications, opened for the one-time SYNC), the media (~7 GB, resumable), the Game plan, each step ticked as it's done. By hand only: the link's secret `.env.link` (from the organizers' password manager), pressing SYNC, and getting the app onto the laptop the first time. Amends D353 ("installs stay a developer's job" was option text, not the user's words). The app's spec: temp/mac-app/mac-app-spec.md (git-ignored); the device map: temp/mac-app/device-map.md.
 By: the user (to quina-musical-79). Source: its report of 29 Nov. Amends: D353, R2-Q26. Lives in: requirements/operations.md › The spare laptop.
+
+### D363 · The claim pad: no «Algú més?», Parlem and Pausa through the whole Check, «Seguides» on the reveal · 2026-11-29 · Active; to draw first
+Answers U245 with none of the options: "they will usually press parlem, but i dont want to force them to be inn parlem mode. the "algu mes?" panel is unnecesary, get rid of it. and the rest of the check flow should also show the parlem/pause button, and consider what to do with the seguides on too, i think seguides is already on second level of reveal, so maybe we can move the add card there. please think well the consequences of this, i guess the destapa label should change when seguides is enabled and also have the animated bg."
+- Opening the claim pad doesn't turn Parlem on: the presenters usually press it themselves.
+- The «Algú més?» panel goes.
+- Parlem (and its hold, Pausa) shows through the rest of the Check flow.
+- «Seguides» (the reveals in a row) is on the reveal button's second level; «+ Candidat» (add a card) may take its old place. With «Seguides» on, the «Destapa» button's label changes and it gets the animated background (on = panning stripes).
+- The consequences (several claims at once, D110; a late claim during the Check; the Desgraciat's claims; the remote's buttons) are worked through and drawn, side by side with today's, before building.
+By: the user. Source: the user's message of 29 Nov. Amends: D110, D164. Lives in: requirements/screens.md › Console; game-rules.md › Claims.
+
+### D364 · «Acabar la nit» on the last Celebration's big button · 2026-11-29 · Active
+Answers U246 with (b): after the night's last round (the Especial), its Celebration's big button becomes «Acabar la nit», with a long press so a stray tap can't end the night; the menu keeps it too.
+By: the user ("u246 your recomendation"). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Console.
+
+### D365 · After the night, the console shows nothing round-specific · 2026-11-29 · Active
+Answers U247 with (b): after «Acabar la nit», the console's header reads «Quina Musical» with an empty meter as at the doors, no drift chip, and Estat shows no round's histogram; it amends the end frame of the agreed board Consola-Llancament-Tempesta.
+By: the user ("u247 your recommnedation"). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Console.
