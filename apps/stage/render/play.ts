@@ -66,6 +66,9 @@ interface Timing {
   fadeMs: number;
 }
 
+/** The end of a flight into the row in which its copies and the tile's own words and cover cross-fade (`flyDown`). */
+const LAND = 0.08;
+
 /** A change met after a gap this long between frames (the scene was away, or it is the first) shows without moving. */
 const STALE_TICK_MS = 500;
 
@@ -84,6 +87,8 @@ export class PlayScene implements SceneRenderer<PlayView> {
   private readonly recent: HTMLElement;
   /** The flying copies (`spin`): above everything in the scene, never hit by the pointer. */
   private readonly ghosts: HTMLElement;
+  /** The tiles on their way out of the row: under it, so the tiles sliding into their places pass over them. */
+  private readonly outgoing: HTMLElement;
   /** The row's tiles by song: a tile keeps its song (and its cover) as it moves along the row. */
   private readonly tiles = new Map<number, SongTile>();
   private readonly spareTiles: SongTile[] = [];
@@ -120,10 +125,11 @@ export class PlayScene implements SceneRenderer<PlayView> {
     this.suspense = h('p', { class: 'play__suspense', hidden: true, attrs: { 'aria-hidden': 'true' } }, STAGE_TEXT.suspense);
     this.recent = h('ol', 'play__recent');
     this.ghosts = h('div', { class: 'play__ghosts', attrs: { 'aria-hidden': 'true' } });
+    this.outgoing = h('div', { class: 'play__ghosts play__ghosts--under', attrs: { 'aria-hidden': 'true' } });
     const band = h('div', { class: 'play__band', data: { testid: 'drum', landedId: '' } }, this.now, this.suspense);
     this.band = band;
     this.finale = new FinaleStage(env);
-    this.root.append(this.finale.root, this.garland.root, this.round.root, band, this.recent, this.ghosts);
+    this.root.append(this.finale.root, this.garland.root, this.round.root, band, this.outgoing, this.recent, this.ghosts);
   }
 
   render(body: PlayView, view: StageView): void {
@@ -336,10 +342,10 @@ export class PlayScene implements SceneRenderer<PlayView> {
         this.retire(tile);
         continue;
       }
-      // The tile itself goes on as its own copy: out of the row, where it was.
+      // The tile itself goes on as its own copy: out of the row, where it was, under the tiles that slide on.
       const el = tile.root;
       Object.assign(el.style, { position: 'absolute', left: `${was.box.x}px`, top: `${was.box.y}px`, width: `${was.box.w}px`, height: `${was.box.h}px`, margin: '0' });
-      this.ghosts.append(el);
+      this.outgoing.append(el);
       let out: Animation;
       if (songId === backToTitle && !reduced) {
         // A cancelled Spin: the card's words grow back up into the title (the title's own copy, from the tile's words
@@ -377,22 +383,33 @@ export class PlayScene implements SceneRenderer<PlayView> {
     return ghost;
   }
 
-  /** The title flies down into the row's new first tile: its words onto the tile's, its cover from the drum onto the tile's. */
+  /**
+   * The title flies down into the row's new first tile: its words onto the tile's, its cover from the drum onto the
+   * tile's. The tile's own words and cover stay hidden until the copies are there (the last `LAND` of the flight, a
+   * cross-fade), so nothing shows twice. The copies move with the flight's easing; their fade and the tile's are on
+   * time, so the cross-fade comes when they are a pixel or two away.
+   */
   private flyDown(from: NonNullable<Before['title']>, tile: HTMLElement, t: Timing, ms: number, shift: { x: number; y: number }): void {
-    const options: KeyframeAnimationOptions = { duration: ms, easing: t.fly };
     /** Where `el` ends: its box now, less the row's entrance offset. */
     const final = (b: Box): Box => ({ ...b, x: b.x - shift.x, y: b.y - shift.y });
-    /** A copy of `source` from where its words were onto `target`'s words, shrinking by their font sizes, fading out late. */
+    /** `ghost` moves to `to` and fades as it lands; the tile's `own` part shows as it does. */
+    const land = (ghost: HTMLElement, to: string, own: HTMLElement) => {
+      void ghost
+        .animate([{ transform: 'none' }, { transform: to }], { duration: ms, easing: t.fly })
+        .finished.catch(() => {})
+        .finally(() => ghost.remove());
+      ghost.animate([{ opacity: 1 }, { opacity: 1, offset: 1 - LAND }, { opacity: 0 }], { duration: ms, easing: 'linear' });
+      own.animate([{ opacity: 0 }, { opacity: 0, offset: 1 - LAND }, { opacity: 1 }], { duration: ms, easing: 'linear' });
+    };
+    const text = tile.querySelector<HTMLElement>('.song-tile__text');
+    /** A copy of `source` from where its words were onto `target`'s words, shrinking by their font sizes. */
     const words = (source: HTMLElement, was: Words, target: HTMLElement | null) => {
-      if (!target || target.hidden || was.text.w <= 0) return;
+      if (!target || target.hidden || !text || was.text.w <= 0) return;
       const ghost = this.ghostOf(source, was.el);
       const onto = final(this.textBox(target));
       const k = parseFloat(getComputedStyle(target).fontSize) / Math.max(1, was.fontPx);
       ghost.style.transformOrigin = `${centre(was.text).x - was.el.x}px ${centre(was.text).y - was.el.y}px`;
-      void ghost
-        .animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.65 }, { transform: `translate(${centre(onto).x - centre(was.text).x}px, ${centre(onto).y - centre(was.text).y}px) scale(${k})`, opacity: 0 }], options)
-        .finished.catch(() => {})
-        .finally(() => ghost.remove());
+      land(ghost, `translate(${centre(onto).x - centre(was.text).x}px, ${centre(onto).y - centre(was.text).y}px) scale(${k})`, target);
     };
     words(this.title, from.title, tile.querySelector<HTMLElement>('.song-tile__title'));
     words(this.artist, from.artist, tile.querySelector<HTMLElement>('.song-tile__artist'));
@@ -403,10 +420,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
     const ghost = h('div', 'play__ghost-cover');
     Object.assign(ghost.style, { left: `${c.box.x}px`, top: `${c.box.y}px`, width: `${c.box.w}px`, height: `${c.box.h}px`, backgroundImage: c.image, borderWidth: `${c.border}px`, borderRadius: `${c.radius}px` });
     this.ghosts.append(ghost);
-    void ghost
-      .animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.65 }, { transform: `translate(${onto.x - c.box.x}px, ${onto.y - c.box.y}px) scale(${onto.w / Math.max(1, c.box.w)})`, opacity: 0 }], options)
-      .finished.catch(() => {})
-      .finally(() => ghost.remove());
+    land(ghost, `translate(${onto.x - c.box.x}px, ${onto.y - c.box.y}px) scale(${onto.w / Math.max(1, c.box.w)})`, cover);
   }
 
   /** A copy of the title's line `line` from the tile's words `from` (their size and place) up to its own place, growing. */

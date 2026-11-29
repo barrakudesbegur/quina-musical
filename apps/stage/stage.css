@@ -1400,8 +1400,9 @@
   visibility: hidden;
 }
 
-/* The flying copies (`spin`): the title's words, its cover from the drum, a tile on its way out. Above the scene, in the
-   box's px; render/play.ts places and moves them (transform and opacity only). */
+/* The flying copies (`spin`): the title's words and its cover from the drum, above the row; and, in a layer of the same
+   kind under the row (`--under`), the tiles on their way out, so the tiles sliding into their places pass over them. In
+   the box's px; render/play.ts places and moves them (transform and opacity only). */
 .play__ghosts {
   position: absolute;
   inset: 0;
