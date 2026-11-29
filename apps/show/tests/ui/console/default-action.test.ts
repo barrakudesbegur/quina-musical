@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type AnyCommandName, type FlowState } from '../../../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../../../packages/ui/plan.ts';
-import { defaultAction, sendDefault, type DefaultActionInput } from '../../../../console/logic/default-action.ts';
+import { clusterLayout, type ClusterLayout } from '../../../../console/logic/cluster-layout.ts';
+import { defaultAction, sendDefault, type DefaultActionInput, type DefaultControl } from '../../../../console/logic/default-action.ts';
 import { canSend, controlsModel } from '../../../../console/logic/scene.ts';
 
 const NOW = 1_800_000_000_000;
@@ -57,6 +58,25 @@ test('round start: Barreja once introduced, nothing during the Shuffle, then Seg
   const shuffle = FIXTURES.shuffle(NOW).state.shuffle;
   assert.ok(shuffle);
   assert.deepEqual(of('shuffle', shuffle.endAtMs), { control: 'next', command: { cmd: 'next' }, enabled: true }, 'shuffled: the first song');
+});
+
+test("the default action is the cluster's big button wherever it is one of the big place's (the user's F2 and F22)", () => {
+  const BIG: Partial<Record<DefaultControl, ClusterLayout['big']>> = { next: 'next', shuffle: 'shuffle', interval: 'interval', roundIntro: 'roundIntro' };
+  let seen = 0;
+  for (const [name, make] of Object.entries(FIXTURES)) {
+    const state = make(NOW).state;
+    const flow = flowOf(state);
+    const action = defaultAction(input(state));
+    const big = action ? BIG[action.control] : undefined;
+    // The Check board takes the cluster's place in a Check.
+    if (!big || flow.scene === 'check') continue;
+    seen++;
+    assert.equal(clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null).big, big, name);
+  }
+  assert.ok(seen > 5);
+  // «Barreja» at a round's start, «Passa al descans» after a Bingo: what A sends is the big button.
+  assert.equal(of('roundStart')?.control, 'shuffle');
+  assert.equal(of('celebrationBingo')?.control, 'interval');
 });
 
 test('Celebration: Següent after a Line, the Interval after a Bingo', () => {

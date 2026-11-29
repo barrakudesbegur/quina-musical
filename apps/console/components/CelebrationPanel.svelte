@@ -1,6 +1,7 @@
 <!--
   The Celebration: what was won and by which cards, the music override, the winners' names and notes, and
-  the way on (Next for a Line; the Interval for a Bingo; after the night's last round, the cluster's «Acabar la nit»).
+  the way on for a Line (Next). After a Bingo the way on is the cluster's big button: «Passa al descans», in Següent's
+  place (the user's F22, 29 Nov), or after the night's last round «Acabar la nit» (D364).
 -->
 <script lang="ts">
   import { getConsole } from '../context.ts';
@@ -8,7 +9,6 @@
   import { CA, S } from '../strings.ts';
   import CelebrationMusic from './CelebrationMusic.svelte';
   import Icon from './Icon.svelte';
-  import WiiBadge from './WiiBadge.svelte';
   import WinnerForm from './WinnerForm.svelte';
 
   const model = getConsole();
@@ -17,10 +17,6 @@
   const celebration = $derived(flow.celebration);
   const winners = $derived(celebrationWinners(flow.winners, celebration));
   const song = $derived(celebration ? songTitleOf(celebration.winningSongId, snap, model.catalog) : null);
-  const isDefault = $derived(model.defaultAction?.control === 'interval');
-  /** The night's last round (the plan's, whats-left 1.2): no Interval after it; the cluster's big button ends the night
-   *  (D364, ThumbCluster), so the panel adds nothing. */
-  const lastRound = $derived(snap?.lastRound === true);
 </script>
 
 {#if celebration}
@@ -42,12 +38,6 @@
 
     {#if celebration.kind === 'line'}
       <p class="note">{S.celebration.continueLine}</p>
-    {:else if !lastRound}
-      <button type="button" class="action action--big" data-color="orange" data-anim="press" data-default={isDefault || undefined} data-ring={isDefault ? 'orange' : undefined} disabled={!model.can('interval')} onclick={() => model.act('interval')}>
-        <Icon name="next" /><span>{S.celebration.toInterval}</span>
-        {#if isDefault}<WiiBadge button="a" />{/if}
-      </button>
-      <p class="note">{S.celebration.toIntervalNote}</p>
     {/if}
   </section>
 {/if}

@@ -1,13 +1,16 @@
 <!--
   The gallery's console compositions (console density only): NowPlaying, NowLine and NextSong, the app's own
-  components, each in its main looks from the demo fixtures (packages/ui/fixtures/states.ts) with the long title
+  components, and the cluster's big button in each of its scenes (ThumbCluster's bottom place, ACTIONS presets), each in its main looks from the demo fixtures (packages/ui/fixtures/states.ts) with the long title
   (R9: «All I Want for Christmas Is You») where a song shows. Each specimen gets a ConsoleModel stand-in
   (ConsoleStub.svelte) with that fixture's state and a clock fixed at the page's load, so a snapshot is the same every
   time. Captions in English (GLOSSARY.md); the panels' words are Catalan.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Button from '../../../packages/ui/components/Button.svelte';
+  import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
   import { flowOf } from '../../../packages/ui/flow.ts';
+  import { ACTIONS, asDefault } from '../../console/actions.ts';
   import { FIXTURE_SONGS, FIXTURES, type FullState } from '../../../packages/ui/fixtures/states.ts';
   import NextSong from '../../console/components/NextSong.svelte';
   import NowLine from '../../console/components/NowLine.svelte';
@@ -42,6 +45,15 @@
     { caption: 'in play: the song playing', model: stub('play', { current: true }) },
     { caption: 'a throw song (the Interval’s): its chip in its colour', model: stub('intervalThrow') },
   ];
+  /** The big place at the cluster's foot, as ThumbCluster draws it per scene (logic/cluster-layout.ts). */
+  const BIG = [
+    { caption: 'in play: Següent, the default action (A, the orange ring)', preset: asDefault(ACTIONS.next, true) },
+    { caption: 'a round introduced: «Barreja», the default action in Següent’s place (F2, 29 Nov)', preset: asDefault(ACTIONS.shuffle, true) },
+    { caption: 'a Bingo’s Celebration: «Passa al descans», the default action in Següent’s place (F22, 29 Nov)', preset: asDefault(ACTIONS.toInterval, true) },
+    { caption: 'a break: «Comença la quina», the default action (D195)', preset: asDefault(ACTIONS.roundIntro, true) },
+    { caption: 'the doors: «Començar la nit», a tap only, never A’s (D304)', preset: ACTIONS.nightStart },
+  ];
+  const noop = () => {};
   const NEXT_SONG = [
     { caption: 'in play: the next song, private to the console (dashed), the long title', model: stub('play', { next: true }) },
     { caption: 'a Spin landing on it: its countdown', model: stub('spin', { next: true }) },
@@ -57,7 +69,7 @@
 {/snippet}
 
 <section class="ds-gallery__section" aria-labelledby="cmp-now">
-  <h2 id="cmp-now">Console compositions: NowPlaying, NowLine, NextSong</h2>
+  <h2 id="cmp-now">Console compositions: NowPlaying, NowLine, the cluster’s big button, NextSong</h2>
   <p class="ds-prose">
     The console’s own compositions of the design system’s pieces (SongTile, Ring, Cover, Panel), with the demo fixtures’ states.
     Their clock stands at the page’s load, so the rings and countdowns hold still here. NowPlaying and NextSong draw no
@@ -79,6 +91,20 @@
       {#snippet b()}<ConsoleStub model={s.model}><NowLine /></ConsoleStub>{/snippet}
       {@render cell(s.caption, b)}
     {/each}
+  </div>
+
+  <h3>The cluster’s big button</h3>
+  <p class="ds-prose">
+    The cluster’s bottom place (ThumbCluster) holds the scene’s main action, under the thumbs: what the remote’s A sends
+    when it’s the default. «Barreja» and «Passa al descans» moved here from the round’s and the Celebration’s panels.
+  </p>
+  <div class="ds-gallery__grid ds-cmp__grid">
+    {#each BIG as b (b.caption)}
+      {#snippet s()}<Button {...b.preset} />{/snippet}
+      {@render cell(b.caption, s)}
+    {/each}
+    {#snippet end()}<LongPressButton {...ACTIONS.nightEnd} onconfirm={noop} />{/snippet}
+    {@render cell('the last round’s Celebration of its Quina: «Acabar la nit», a long press, never A’s (D364)', end)}
   </div>
 
   <h3>NextSong</h3>

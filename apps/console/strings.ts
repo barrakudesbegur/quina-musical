@@ -553,8 +553,9 @@ export const S = {
     suggested: 'suggerida',
     musicForLater: 'Si el cartró és bo, la celebració començarà amb aquesta música.',
     continueLine: 'Prem «Següent» per continuar la quina.',
+    /** The cluster's big button after a Bingo or the last card standing (F22), A's default, and its note. */
     toInterval: 'Passa al descans',
-    toIntervalNote: "També hi passa sola al cap d'una estona.",
+    toIntervalNote: "també hi passa sola al cap d'una estona",
     winnersTitle: 'Guanyadors',
   },
 
@@ -670,10 +671,11 @@ export const S = {
 
   roundStart: {
     announce: 'Premis per anunciar',
+    /** The cluster's big button once the round is introduced (F2), A's default, and its note. */
     shuffle: 'Barreja',
+    shuffleNote: 'quan hàgiu anunciat els premis',
     shuffling: (s: number) => `Barrejant… ${s} s`,
     shuffled: 'Barrejat. Prem «Següent» per a la primera cançó.',
-    shuffleNote: 'Quan hàgiu anunciat els premis.',
   },
 
   before: {

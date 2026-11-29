@@ -52,6 +52,10 @@ export const ACTIONS = {
   hold: { color: colorOf('hold'), pattern: 'stripes', icon: 'mic', label: S.cluster.talk, note: S.cluster.talkNote, wii: WII.hold, level2: { label: S.cluster.pauseLevel, icon: 'pause', wii: WII.pause } },
   stay: { color: colorOf('stay'), pattern: 'stripes', icon: 'hand', label: S.cluster.stay, note: S.cluster.stayNote, wii: WII.stay, level2: { label: S.cluster.suspense, icon: 'drum', wii: WII.suspense } },
   next: { color: colorOf('next'), size: 'l', icon: 'skip', label: S.cluster.next },
+  // Following Següent's place and look, as A's default: «Barreja» once a round is introduced (the user's F2, 29 Nov),
+  // «Passa al descans» after a Bingo or the last card standing (F22).
+  shuffle: { color: colorOf('next'), size: 'l', icon: 'shuffle', label: S.roundStart.shuffle, note: S.roundStart.shuffleNote },
+  toInterval: { color: colorOf('next'), size: 'l', icon: 'cup', label: S.celebration.toInterval, note: S.celebration.toIntervalNote },
   roundIntro: { color: colorOf('next'), size: 'l', icon: 'play', label: S.interval.start, note: S.interval.startNote },
   // The doors' big button (D304): «Comença la quina»'s look; a tap only, never A's default.
   nightStart: { color: colorOf('next'), size: 'l', icon: 'play', label: S.before.start, note: S.before.startNote },

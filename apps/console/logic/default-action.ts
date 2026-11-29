@@ -9,12 +9,14 @@
 //     Celebration's press (`celebrationNext`); while «Seguides» reveals in a row, a press stops it. Nothing under
 //     review (D135: the review's choices are the tablet's only) or between two cards;
 //   - play: Següent;
-//   - round start: Barreja once the round is introduced, nothing while the Shuffle runs, then Següent;
+//   - round start: Barreja once the round is introduced (the cluster's big button, in Següent's place: the user's F2),
+//     nothing while the Shuffle runs, then Següent;
 //   - the Desgraciat round with one card left standing: "Comprovar #57" (`claim` for the last card standing,
 //     ANIMATIONS.md › standing-last); the engine's auto-advance stops there;
 //   - the Desgraciat's finale: Següent while it goes on (D187: A never opens it), then «Celebrem!» (`finaleCue`) once
 //     one finalist is left, with no public Check (D166, D169);
-//   - a Line's Celebration: Següent (back to the round); a Bingo's or the last card standing's: the Interval, except
+//   - a Line's Celebration: Següent (back to the round); a Bingo's or the last card standing's: the Interval («Passa al
+//     descans», the cluster's big button in Següent's place: F22), except
 //     after the night's last round, where nothing: its big button is «Acabar la nit», a long press on the tablet only
 //     (D364), so neither a tap nor a hold of A ends the night;
 //   - the Interval: start the next round;

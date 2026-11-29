@@ -10,15 +10,17 @@
   board): in a break (D195) «Comença la quina» is the big button (A's default) and «Llançament» a slim line along the
   top, with no Enrere or Comprovar (neither can act there); on the end screen «Tempesta» alone takes the big place under
   Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Llançament»
-  as the break's slim line (D304); in the last round's Celebration of its Quina «Acabar la nit» takes Següent's place, a
-  long press, and A does nothing there (D364); in
+  as the break's slim line (D304); at a round's start, once it's introduced, «Barreja» takes Següent's place as A's default
+  until the Shuffle is drawn (the user's F2, 29 Nov), and after a Bingo «Passa al descans» does (F22); in the last
+  round's Celebration of its Quina «Acabar la nit» takes Següent's place, a long press, and A does nothing there (D364); in
   the night's last round «Tempesta» joins the top row, between Enrere (which doesn't move) and a narrower Comprovar.
   The throw songs' taps are logic/throw-songs.ts. Parlem and Aguanta are one pair (logic/hold-modes.ts): a tap on the active one releases
   it, a tap on the other switches (`hold { on, duck }`). Each has a second level on a strip along its
   bottom, reached by holding it (HoldModeButton, on the generic TwoLevelButton): Parlem → Pausa (`pause`), Aguanta → Suspens (`suspense`,
   landing when let go). Següent stays at the bottom, under the thumbs.
   While a Wii remote is connected each button shows its Wii button (WiiBadge): 1·2 held on Enrere, −+ and B on
-  Parlem and Aguanta (their presets), and A on Següent or «Comença la quina» when it's the default action (data-default).
+  Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Comença la
+  quina») when it's the default action (data-default).
   The Desgraciat's finale (logic/finale.ts; the Consola-Desgraciat-Final board): in that round the claim slot is «Final
   a l'escenari» (podium icon), which grows as fewer stand (`data-finale`: the top row widens, Enrere stays small at its
   top) and opens the finalists' pad; once the finale is on it is «+ Finalista». With one finalist left, Següent's place
@@ -45,7 +47,10 @@
   const c = $derived(model.controls);
   const active = $derived(activeHoldMode(model.show.state));
   const nextIsDefault = $derived(model.defaultAction?.control === 'next');
-  const layout = $derived(clusterLayout(model.show.flow.scene, model.show.state?.lastRound === true, model.show.flow.celebration?.kind ?? null));
+  const flow = $derived(model.show.flow);
+  const layout = $derived(clusterLayout(flow.scene, model.show.state?.lastRound === true, flow.celebration?.kind ?? null, flow.intro !== null));
+  const shuffleIsDefault = $derived(model.defaultAction?.control === 'shuffle');
+  const intervalIsDefault = $derived(model.defaultAction?.control === 'interval');
   /** The layout's name for console.css: a break's (D195) and the end's (D194, D199) have no Enrere or Comprovar. */
   const shape = $derived(layout.backAndClaim ? undefined : layout.line ? 'break' : 'end');
   const interval = $derived(model.show.flow.interval);
@@ -125,6 +130,10 @@
       />
     {:else if layout.big === 'next'}
       <Button {...asDefault(ACTIONS.next, nextIsDefault)} disabled={!c.next.enabled} onclick={() => model.act('next')} />
+    {:else if layout.big === 'shuffle'}
+      <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.act('newRound')} />
+    {:else if layout.big === 'interval'}
+      <Button {...asDefault(ACTIONS.toInterval, intervalIsDefault)} data-testid="to-interval" disabled={!model.can('interval')} onclick={() => model.act('interval')} />
     {:else if layout.big === 'nightStart'}
       <!-- D304: only a tap starts the night (the Wii's A does nothing before it: an A pressed while testing the remote). -->
       <Button

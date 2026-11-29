@@ -160,8 +160,8 @@ test('one whole show, every screen following', async ({ browser }) => {
   expect(remote.state?.next ?? null, 'no next song before the Shuffle').toBe(null);
   // The sold cards, before the round's «Barreja» (the runbook): the console's ☰ → «Cartrons venuts».
   await remote.command('addCardsInPlay', { ranges: '1-300' });
-  // «Barreja» on the console: the Queue is drawn there, in public.
-  await consolePage.locator('.round-start').getByRole('button', { name: 'Barreja' }).click();
+  // «Barreja» on the console, the cluster's big button (F2): the Queue is drawn there, in public.
+  await consolePage.getByTestId('shuffle').click();
   const shuffled = await remote.until('the Shuffle drawn', (s) => s.shuffle !== null && s.shuffle.round === 1);
   await remote.waitFor(() => Date.now() > (shuffled.shuffle?.endAtMs ?? 0) + 200, 60_000);
 
@@ -317,7 +317,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   await remote.until('round 2 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 2);
   await expect.poll(() => phone.view?.state.plan?.rounds.find((r) => r.number === 2)?.revealed, { message: "round 2's prizes revealed at its intro", timeout: 20_000 }).toBe(true);
   expect(phone.everything()).toContain(SECRET_PRIZE);
-  await consolePage.locator('.round-start').getByRole('button', { name: 'Barreja' }).click();
+  await consolePage.getByTestId('shuffle').click();
   const shuffled2 = await remote.until('round 2 Shuffle', (s) => s.shuffle !== null && s.shuffle.round === 2);
   await remote.waitFor(() => Date.now() > (shuffled2.shuffle?.endAtMs ?? 0) + 200, 60_000);
   state = await land(null);
