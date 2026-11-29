@@ -21,6 +21,8 @@ export interface IntervalTrack {
   edges: { startSec: number; endSec: number; fadeStartSec: number; firstDownbeatSec: number | null };
   /** To the songs' loudness (−14 LUFS). */
   gainToTargetDb: number;
+  /** Its cover is saved beside its audio (F23: /intervalcovers/<set>/<slug>.jpg); false for a file from before covers. */
+  cover: boolean;
 }
 
 type JsonObject = { readonly [key: string]: unknown };
@@ -38,6 +40,11 @@ function sortedNumbers(x: unknown): x is number[] {
     previous = value;
   }
   return true;
+}
+
+/** Where the relay serves a track's cover (F23: tools/prep saves it beside its audio), or null when it has none. */
+export function intervalCoverUrl(folder: string, track: Pick<IntervalTrack, 'slug' | 'cover'>): string | null {
+  return track.cover ? `/intervalcovers/${encodeURIComponent(folder)}/${encodeURIComponent(track.slug)}.jpg` : null;
 }
 
 /** @returns the slugs a set's index.json lists, in playlist order (an unreadable entry is skipped) */
@@ -67,6 +74,7 @@ export function intervalTrackProblems(json: unknown, sampleRate?: number): strin
     edges.endSec <= edges.startSec || (edges.firstDownbeatSec != null && !isNum(edges.firstDownbeatSec))
   ) problems.push('edges');
   if (!isRecord(loudness) || (loudness.gainToTargetDb != null && !isNum(loudness.gainToTargetDb))) problems.push('loudness');
+  if (json.cover != null && typeof json.cover !== 'boolean') problems.push('cover');
   return problems;
 }
 
@@ -80,6 +88,7 @@ export function checkIntervalTrack(json: unknown, sampleRate?: number): Interval
     tempo: { bpm: number; beatsPerBar: number }; beats: number[]; downbeats: number[];
     edges: { startSec: number; endSec: number; fadeStartSec: number; firstDownbeatSec?: number | null };
     loudness: { gainToTargetDb?: number | null };
+    cover?: boolean | null;
   };
   return {
     slug: t.slug,
@@ -93,5 +102,6 @@ export function checkIntervalTrack(json: unknown, sampleRate?: number): Interval
     downbeats: t.downbeats,
     edges: { startSec: t.edges.startSec, endSec: t.edges.endSec, fadeStartSec: t.edges.fadeStartSec, firstDownbeatSec: t.edges.firstDownbeatSec ?? null },
     gainToTargetDb: t.loudness.gainToTargetDb ?? 0,
+    cover: t.cover === true,
   };
 }

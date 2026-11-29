@@ -3688,7 +3688,7 @@ export class Show {
    * comes after the music gave way is ignored. Pausa's set (D129) has its own.
    */
   intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'>, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
-    const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, sinceMs: Math.round(this.env.toEpochMs(at)) };
+    const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, cover: track.cover, sinceMs: Math.round(this.env.toEpochMs(at)) };
     if (set === 'pausa') {
       if (!this.pause) return this.flush();
       this.pausaNow = info;

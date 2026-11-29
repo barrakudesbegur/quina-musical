@@ -12,7 +12,7 @@
 // hpf · feedback) → return → level. A bed handed over keeps its own bus. Only the playing track and the next one
 // stay decoded.
 import { INTERVAL } from '../config.ts';
-import { checkIntervalTrack, intervalSlugs, type IntervalTrack } from '../interval/tracks.ts';
+import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, type IntervalTrack } from '../interval/tracks.ts';
 import {
   gameSeed,
   naturalHandoverSec,
@@ -51,6 +51,7 @@ export interface IntervalTrackNow {
   artist: string;
   index: number;
   count: number;
+  cover: string | null;
 }
 
 /** Somewhere to keep how far this Game's order has got, so a reload doesn't play the same tracks again. */
@@ -411,7 +412,7 @@ export class IntervalPlayer {
     const { track } = voice;
     if (!track || !this.onTrack) return;
     const count = this.tracks.length;
-    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count }, at);
+    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count, cover: intervalCoverUrl(this.source.folder, track) }, at);
   }
 
   // ---------------------------------------------------------------------------------------------- voices

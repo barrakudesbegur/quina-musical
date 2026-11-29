@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
 import { FLOW, INTERVAL, INTRO } from '../engine/src/config.ts';
-import { checkIntervalTrack, intervalSlugs, intervalTrackProblems, type IntervalTrack } from '../engine/src/interval/tracks.ts';
+import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, intervalTrackProblems, type IntervalTrack } from '../engine/src/interval/tracks.ts';
 import {
   gameSeed,
   loopGrid,
@@ -50,7 +50,7 @@ function track(slug: string, bpm: number, shape: TrackShape = {}): IntervalTrack
   return {
     slug, title: slug, artist: 'Test', position: null, sampleRate: 48000, durationSec,
     tempo: { bpm, beatsPerBar }, beats, downbeats,
-    edges: { startSec, endSec, fadeStartSec, firstDownbeatSec: first }, gainToTargetDb: 0,
+    edges: { startSec, endSec, fadeStartSec, firstDownbeatSec: first }, gainToTargetDb: 0, cover: false,
   };
 }
 
@@ -291,6 +291,13 @@ test('the track contract: a written track passes, a broken one names its problem
   assert.equal(checkIntervalTrack(good).gainToTargetDb, -1.1);
   assert.deepEqual(intervalTrackProblems({ ...good, slug: '../x', beats: [2, 1], sampleRate: 44100 }, 48000), ['slug', 'sampleRate 44100', 'beats']);
   assert.throws(() => checkIntervalTrack({ ...good, edges: { startSec: 5, endSec: 1, fadeStartSec: 0 } }), /edges/);
+  // Its cover (F23): saved beside its audio, served by the relay; a file from before covers has none.
+  assert.equal(checkIntervalTrack(good).cover, false);
+  const covered = checkIntervalTrack({ ...good, cover: true });
+  assert.equal(covered.cover, true);
+  assert.deepEqual(intervalTrackProblems({ ...good, cover: 'yes' }, 48000), ['cover']);
+  assert.equal(intervalCoverUrl('pausa', covered), '/intervalcovers/pausa/cupcake-carpe.jpg');
+  assert.equal(intervalCoverUrl('pausa', checkIntervalTrack(good)), null);
   assert.deepEqual(intervalSlugs({ tracks: [{ slug: 'a' }, { slug: 'A b' }, { slug: 'a' }, { slug: 'b-2' }] }), ['a', 'b-2']);
   assert.throws(() => intervalSlugs({}));
 });
@@ -333,10 +340,11 @@ test('the show: each moment\'s music (D129), the intro track, the breaks\' and t
   assert.deepEqual(find(skip, 'intervalSkip'), { type: 'intervalSkip', set: 'end' });
   assert.ok(!skip.some((e) => e.type === 'emit'), 'nothing changes until the next track takes over');
   const at = h.clock.t + 0.4;
-  const reported = h.show.intervalTrack({ title: 'cupcake.', artist: 'Carpe', index: 3, count: 17 }, at, 'end');
-  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'end', track: { title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, sinceMs: Math.round(h.env.toEpochMs(at)) } });
+  const cover = '/intervalcovers/breaks/cupcake-carpe.jpg';
+  const reported = h.show.intervalTrack({ title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover }, at, 'end');
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'end', track: { title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover, sinceMs: Math.round(h.env.toEpochMs(at)) } });
   assert.ok(reported.some((e) => e.type === 'emit' && e.message.type === 'state'));
-  h.show.intervalTrack({ title: 'stale', artist: '', index: 1, count: 9 }, at, 'breaks');
+  h.show.intervalTrack({ title: 'stale', artist: '', index: 1, count: 9, cover: null }, at, 'breaks');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'cupcake.', 'another set\'s report is ignored');
 
   // A new round from the end screen: its intro, then its Shuffle under the intro track.

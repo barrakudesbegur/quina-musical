@@ -384,6 +384,10 @@ export interface IntervalTrackInfo {
   /** Its place in this Game's shuffled order, 1-based (it wraps after `count` tracks), and the playlist's length. */
   index: number;
   count: number;
+  /** Its cover on the show's relay (F23: tools/prep saves it from the track's file, /intervalcovers/<set>/<slug>.jpg), or
+   * null when its source has none: the screens show the music note then (and when the file can't be loaded, as a
+   * console through the cloud can't). */
+  cover: string | null;
   /** When it took over from the music before it. */
   sinceMs: number;
 }
