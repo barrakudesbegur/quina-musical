@@ -1,7 +1,8 @@
 // The Wii Remote over WebHID (desktop Chrome): find or ask for the remote, open it, ask for buttons plus the
 // accelerometer, and rumble. Browser-only glue; the parsing and the mapping are pure (report.ts, mapping.ts).
 import { WII } from '../config.ts';
-import { parseReport, parseStatus, REPORT, STATUS_REPORT, type WiiReport } from './report.ts';
+import { CONTINUOUS, OUTPUT, parseReport, parseStatus, REPORT, STATUS_REPORT, type WiiReport } from './report.ts';
+import { RumblePlayer } from './rumble.ts';
 
 /** The bits of WebHID this uses (TypeScript's DOM types don't include WebHID). */
 interface HidDevice {
@@ -23,13 +24,9 @@ const hid = (): Hid | null => (typeof navigator !== 'undefined' && 'hid' in navi
 /** Whether this browser can talk to a remote at all. */
 export const wiiSupported = (): boolean => hid() !== null;
 
-const OUT = { leds: 0x11, reportMode: 0x12, status: 0x15 } as const;
-/** Report mode byte 0: 0x04 = send reports continuously (the accelerometer needs it). */
-const CONTINUOUS = 0x04;
-
 export class WiiRemote {
   readonly device: HidDevice;
-  private rumbleTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly rumbler = new RumblePlayer((on) => void this.send(OUTPUT.leds, [WII.leds | (on ? 0x01 : 0x00)]));
   private listener: ((e: { reportId: number; data: DataView }) => void) | null = null;
 
   constructor(device: HidDevice) {
@@ -45,20 +42,20 @@ export class WiiRemote {
         const status = parseStatus(bytes);
         if (status) onBattery(status.battery);
         // After a status report the remote stops its data reports until the mode is set again.
-        void this.send(OUT.reportMode, [CONTINUOUS, REPORT.buttonsAccel]);
+        void this.send(OUTPUT.reportMode, [CONTINUOUS, REPORT.buttonsAccel]);
         return;
       }
       const report = parseReport(e.reportId, bytes, WII.accel);
       if (report) onReport(report);
     };
     this.device.addEventListener('inputreport', this.listener);
-    await this.send(OUT.leds, [WII.leds]);
-    await this.send(OUT.reportMode, [CONTINUOUS, REPORT.buttonsAccel]);
+    await this.send(OUTPUT.leds, [WII.leds]);
+    await this.send(OUTPUT.reportMode, [CONTINUOUS, REPORT.buttonsAccel]);
   }
 
   /** Ask for a status report (the battery comes back through `onBattery`). */
   requestStatus(): void {
-    void this.send(OUT.status, [0x00]);
+    void this.send(OUTPUT.status, [0x00]);
   }
 
   /**
@@ -66,26 +63,15 @@ export class WiiRemote {
    * vibration that lasts). A new pattern cuts the previous one, its loop included; an empty one stops the motor.
    */
   rumble(pattern: readonly number[], loop: readonly number[] = []): void {
-    if (this.rumbleTimer) clearTimeout(this.rumbleTimer);
-    this.rumbleTimer = null;
-    const repeat = loop.reduce((sum, ms) => sum + ms, 0) > 0;
-    const step = (steps: readonly number[], i: number): void => {
-      if (i >= steps.length) {
-        if (repeat) return step(loop, 0);
-        return void this.send(OUT.leds, [WII.leds]);
-      }
-      void this.send(OUT.leds, [WII.leds | (i % 2 === 0 ? 0x01 : 0x00)]);
-      this.rumbleTimer = setTimeout(() => step(steps, i + 1), steps[i]);
-    };
-    step(pattern, 0);
+    this.rumbler.play(pattern, loop);
   }
 
   async stop(): Promise<void> {
-    if (this.rumbleTimer) clearTimeout(this.rumbleTimer);
+    this.rumbler.cancel();
     if (this.listener) this.device.removeEventListener('inputreport', this.listener);
     this.listener = null;
     try {
-      await this.send(OUT.leds, [0]);
+      await this.send(OUTPUT.leds, [0]);
       await this.device.close();
     } catch {
       // Already gone.

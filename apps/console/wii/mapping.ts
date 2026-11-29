@@ -87,6 +87,11 @@ export interface WiiCheckContext {
 
 const out = (command: WiiCommand | null, rumble: RumbleName | null = 'tap'): WiiOutput[] => [{ command, rumble }];
 
+/** A tap of − or +: Parlem on or off (a Check's own Parlem in a Check), or out of Pausa. The Mac's ⏯ key is the same
+ * tap (D356). */
+export const talkTap = (ctx: Pick<WiiContext, 'paused' | 'holdMode'>): WiiCommand =>
+  ctx.paused ? { cmd: 'pause', args: { on: false } } : { cmd: 'hold', args: holdPress('talk', ctx.holdMode) };
+
 /**
  * The Suspens the remote is in, if any:
  * - window: just started by `key` (A after B, B alone with manual advance, or `ab`: B after A, A still held); letting
@@ -217,7 +222,7 @@ export class WiiMapper {
     if ((button === 'minus' || button === 'plus') && this.talkSince !== null) {
       const tapped = !this.talkFired;
       this.talkSince = null;
-      if (tapped) return out(ctx.paused ? { cmd: 'pause', args: { on: false } } : { cmd: 'hold', args: holdPress('talk', ctx.holdMode) });
+      if (tapped) return out(talkTap(ctx));
     }
     return [];
   }

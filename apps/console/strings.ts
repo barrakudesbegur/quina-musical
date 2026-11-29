@@ -14,7 +14,7 @@ import type { VolumeGroup } from './logic/volumes.ts';
 import type { FinalePadMode, FinaleRefusal, FinaleSize, FinaleTabView, FinaleVerdict } from './logic/finale.ts';
 import { STANDING_LIST_MAX } from '@quina/protocol';
 import type { ConsoleCommand, Theme } from './config.ts';
-import type { WiiStatus } from './wii/controller.svelte.ts';
+import type { WiiStatus } from './wii/session.ts';
 
 export { CA };
 

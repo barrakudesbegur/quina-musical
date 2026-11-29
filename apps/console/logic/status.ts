@@ -3,7 +3,7 @@
 import type { RoundKind, ScheduleInfo, ShowScene, ShowState, ShowStatus } from '@quina/protocol';
 import { formatDrift } from '../../../packages/rules/time.ts';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
-import type { WiiStatus } from '../wii/controller.svelte.ts';
+import type { WiiStatus } from '../wii/session.ts';
 
 export const LINK_NAMES = ['relay', 'show', 'cloud', 'feed', 'wii'] as const;
 /** relay: this console ↔ the laptop's relay; show: the show page on the relay; wii: a remote on this device;

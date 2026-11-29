@@ -22,6 +22,12 @@ const BITS: Record<WiiButton, readonly [number, number]> = {
 
 export const REPORT = { buttons: 0x30, buttonsAccel: 0x31 } as const;
 
+/** The output reports this reads the remote with: LEDs (and the rumble bit, 0x01, in every output report), report mode,
+ * status request. */
+export const OUTPUT = { leds: 0x11, reportMode: 0x12, status: 0x15 } as const;
+/** Report mode byte 0: 0x04 = send reports continuously (the accelerometer needs it). */
+export const CONTINUOUS = 0x04;
+
 /** Acceleration in g on each axis (≈ 1 g on one axis at rest). */
 export interface Accel {
   x: number;

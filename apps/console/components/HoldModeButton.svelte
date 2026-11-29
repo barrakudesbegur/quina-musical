@@ -10,7 +10,7 @@
   a tap ends Pausa. On the Check's board (D368), which has no pause panel, Pausa's end is the default action here: A
   and the orange ring (`isDefault`), in place of its − + corner keys.
   The lock mirror (D234, logic/two-level-lock.ts): every press and let-go of this button here, and of its Wii keys
-  (wii/controller.svelte.ts), tells the engine (`twoLevelHold`); while another console holds it (`twoLevelHeld`), this
+  (wii/session.ts), tells the engine (`twoLevelHold`); while another console holds it (`twoLevelHeld`), this
   one shows it locked: disabled, the padlock, «la manté <console>» as its note, no pattern (ANIMATIONS.md ›
   hold-locked-elsewhere).
 -->
