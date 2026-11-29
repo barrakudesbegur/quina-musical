@@ -1,6 +1,6 @@
 <!--
-  G4 · StickerCollage (D285, D287, D312): a Celebration's sponsors as their stickers, packed together in its box by
-  sticker-collage.ts around what the box holds (`obstacles`, in the box's px), within the look's size and tilt
+  G4 · StickerCollage (D285, D287, D312): a Celebration's sponsors as their stickers, spread out in its box by
+  sticker-collage.ts around what the box holds (`obstacles`, in the box's px; F9), within the look's size and tilt
   thresholds; the same `seed` (the Celebration's key) draws the same collage. Each sponsor's `logo` is its prepared
   sticker file (D328), shown as it is at its natural size × the collage's one zoom (D336), packed by the hull of its
   alpha (logo-sticker.ts); a sponsor with no logo gets its name on a white sticker of the set's average size. The box
@@ -9,7 +9,7 @@
   same markup in sticker-collage-dom.ts. Entry: sticker-collage.css.
 -->
 <script lang="ts">
-  import { COLLAGE_LOOKS, stickerCollage, type Collage, type CollageObstacle, type Point } from './sticker-collage.ts';
+  import { COLLAGE_LOOKS, stickerCollage, type Collage, type CollageObstacle } from './sticker-collage.ts';
   import { logoStickers, stickerHull, type LogoSticker } from './logo-sticker.ts';
   import { keepFitted } from './fit-text.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
@@ -20,7 +20,6 @@
     seed,
     look = 'phone',
     obstacles = [],
-    focus = null,
     grow = null,
     label,
   }: {
@@ -30,8 +29,6 @@
     look?: keyof typeof COLLAGE_LOOKS;
     /** What the stickers keep off, in the box's px (a title's corners, a nino's outline). */
     obstacles?: readonly CollageObstacle[];
-    /** Where the collage grows from, in the box's px (default: the box's middle). */
-    focus?: Point | null;
     /** The tallest the box may grow to (px) when the floor needs it. */
     grow?: number | null;
     /** The group's accessible name («Patrocinadors del premi»). */
@@ -69,7 +66,6 @@
       ...COLLAGE_LOOKS[look],
       region: { x: 0, y: 0, width, height: base },
       obstacles,
-      focus: focus ?? undefined,
       seed,
       ...(grow ? { grow } : {}),
     });

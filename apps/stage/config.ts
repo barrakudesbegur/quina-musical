@@ -77,12 +77,12 @@ export const STAGE = Object.freeze({
    */
   celebration: Object.freeze({ titleTop: 300, plateTop: 610, lightAt: 422 }),
   /**
-   * A Celebration's sticker collage, the prize's sponsors (D312, D317; packages/ui sticker-collage.ts): it packs into
-   * the box below the garland (`top`, px) and `inset` in from the other edges, round the title's words, its plate and
-   * the ninos (each grown by `margin` for their ink outline and drop), the first sticker nearest the middle of the space
-   * under the plate. More than fit at the floor turn pages every `pageMs`.
+   * A Celebration's sticker collage, the prize's sponsors (D312, D317; packages/ui sticker-collage.ts): spread over the
+   * whole screen (F9) below the garland (`top`, px: its lowest bulbs and their halos) and `inset` in from the other
+   * edges, round the title's words and its plate (each grown by `margin` for their ink outline and drop). More than fit
+   * at the floor turn pages every `pageMs`.
    */
-  celebrationCollage: Object.freeze({ top: 100, inset: 24, margin: 16, pageMs: 6000 }),
+  celebrationCollage: Object.freeze({ top: 124, inset: 24, margin: 16, pageMs: 6000 }),
   /**
    * The sponsors' stickers before the night (D309; packages/ui sticker-wall-dom.ts): one row, the tallest sticker
    * `height` px (the logo strip's tile was 150), `gap` px apart, panning at `sponsorStrip.pxPerSec` (its pages under

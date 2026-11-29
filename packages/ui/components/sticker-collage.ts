@@ -1,16 +1,22 @@
-// G4 · the sticker collage (D285, D287): a Celebration's sponsor stickers slapped together on the screen, packed by
-// their shapes into the free space round the title (the user, 28 Nov: "places them together dynamically based on
-// their sizes and space available (including around the QUINA! in the projector, not just under it), and within some
-// rotation and size thresholds"). The projector (apps/stage) lays out with it; the gallery shows the phone's look.
+// G4 · the sticker collage (D285, D287): a Celebration's sponsor stickers slapped on the screen by their shapes, in the
+// free space round the title (the user, 28 Nov: "places them together dynamically based on their sizes and space
+// available (including around the QUINA! in the projector, not just under it), and within some rotation and size
+// thresholds"), spread out over it (29 Nov, F9: "try that they get more spread out, they tend to get as close as
+// possible"). The projector (apps/stage) lays out with it; the gallery shows the phone's look.
 //
 // How: each sticker is the prepared file (tools/logos, D328) at its natural size × one zoom for the whole collage, so
 // their sizes stay exactly in proportion (D336: no bigger headline sponsor, no random size variety); the prepared
 // files already have the sizes that look even. Each gets a seeded tilt, alternating sides, that a wide one keeps small.
-// For one zoom the stickers go in one at a time, the headline (first in plan order) first, each where it sits closest
-// to the focus (under the title) without touching an obstacle or another sticker beyond the rims, keeping the group's
-// weight centred; a coarse grid of spots, then a fine one round the best. The zoom is the largest that places them
-// all, between the floor (the set's average sticker readable from the back of the room) and the ceiling, found by
-// bisection. When even the floor can't place them all, the first that fit make a page and the rest wait for the next
+// The zoom is the one at which the stickers cover `fill` of the free space (the region less the obstacles), kept
+// between the floor (the set's average sticker readable from the back of the room) and the ceiling; when they can't
+// all be placed at it, the largest below it that places them, found by bisection. A sticker's room is its distance to
+// the stickers already placed and the obstacles, and to the region's edges counted double (an edge is half a
+// neighbour, so none hugs it); never less than `gap` to another sticker. For one zoom the stickers go in one at a time,
+// the headline (first in plan order) first, then the longest, each in the spot whose room is nearest half the even
+// spacing (so the free space isn't cut into pieces too small for the rest): a coarse grid of spots, then a fine one
+// round the best, a little seeded noise choosing between spots almost as good. Then they settle apart: each in turn
+// slides to more room while it can, round after round, so the gaps even out over the whole space (a blue-noise
+// spread, F9). When even the floor can't place them all, the first that fit make a page and the rest wait for the next
 // (as `sponsor-pages`), or, on a phone, the region grows downward and the screen scrolls.
 //
 // Pure and deterministic: no DOM, no clock, no Math.random. The same seed (the Celebration's key) draws the same
@@ -42,7 +48,7 @@ export interface CollageSticker {
   hull?: readonly Point[] | null;
 }
 
-/** Something the stickers keep off: a convex polygon in the region's px (a tilted title's corners, a nino's hull). */
+/** Something the stickers keep off: a convex polygon in the region's px (a tilted title's corners, a plate's). */
 export interface CollageObstacle {
   points: readonly Point[];
 }
@@ -56,18 +62,18 @@ export interface CollageLook {
   /** Degrees each way. `rise`: a tilt never lifts a sticker's end by more than this share of its height, so a wide
    * wordmark tilts less than a badge. */
   tilt: { min: number; max: number; rise: number };
-  /** Between stickers, px; negative lets the white rims overlap (never the logos: the rim is wider). */
+  /** The least room between two stickers, px (F9: spread out, never touching). */
   gap: number;
   /** From the obstacles and the region's edges, px. */
   clearance: number;
+  /** The share of the free space (the region less its obstacles) the stickers' boxes cover at the zoom aimed for. */
+  fill: number;
 }
 
 export interface CollageOptions extends CollageLook {
   /** The box to fill, px. */
   region: Box;
   obstacles?: readonly CollageObstacle[];
-  /** Where the collage grows from (default: the region's centre); the headline takes the spot nearest it. */
-  focus?: Point;
   /** The same seed draws the same collage: the Celebration's key. */
   seed: string;
   /** When the floor can't place them all, the region may grow downward to this height (a phone's screen scrolls);
@@ -116,24 +122,26 @@ export interface Collage {
  * 40 % of the screen). Phone: the floor 112 × 70, the design system's 68–70 px phone logo tile (components-v2.md › G4),
  * which at reading distance is about twice the visual angle of the projector's floor from the back row, and three still
  * fit across a 390 px phone; the ceiling 288 × 180, no side over 300 px (the panel is 342). Tilts 3–9°, the ninos' own
- * range; a wordmark's ends rise at most a quarter of its height. The rims may overlap a little (6 px, 3 px on a phone;
- * the prepared rim is 20 px, about 4 % of a sticker), so they read as stickers slapped on one surface, every logo whole.
- * No headline favour and no size variety (D336): one zoom for all.
+ * range; a wordmark's ends rise at most a quarter of its height. Spread out (F9, 29 Nov): never nearer than 48 px to
+ * each other on the projector (12 on a phone), covering about a quarter of the free space (a third on a phone, whose
+ * panel is small). No headline favour and no size variety (D336): one zoom for all.
  */
 export const COLLAGE_LOOKS = Object.freeze({
   projector: Object.freeze<CollageLook>({
     floor: { width: 240, height: 150 },
     ceiling: { unit: 300, side: 560 },
     tilt: { min: 3, max: 9, rise: 0.25 },
-    gap: -6,
+    gap: 48,
     clearance: 14,
+    fill: 0.25,
   }),
   phone: Object.freeze<CollageLook>({
     floor: { width: 112, height: 70 },
     ceiling: { unit: 180, side: 300 },
     tilt: { min: 3, max: 9, rise: 0.25 },
-    gap: -3,
+    gap: 12,
     clearance: 6,
+    fill: 0.33,
   }),
 });
 
@@ -159,26 +167,17 @@ export function stickerCollage(stickers: readonly CollageSticker[], options: Col
   const lo = Math.min(options.floor.height, hi);
   const all = plan.map((_, i) => i);
   const attempt = (unit: number, ids: readonly number[], box: Box) => place(plan, ids, zoomOf(unit), box, options);
-  // Above the floor a unit must also compose well: the headline on the focus (its outline within reach of it, its
-  // centre over it), so one big sticker sits under the title instead of being pushed aside by its own size; and from
-  // three stickers the group's weight over the focus, so no side stays empty. At the floor anywhere will do.
-  const centred = (unit: number, ids: readonly number[], box: Box) => {
-    const got = attempt(unit, ids, box);
-    const head = got?.find((p) => p.index === 0);
-    if (!got || !head) return null;
-    const focus = options.focus ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const reach = reachOf(box);
-    if (distanceTo(placedPolygon(head, plan[0].hull), focus) > reach || Math.abs(head.x - focus.x) > reach) return null;
-    if (got.length >= 3) {
-      const area = got.reduce((s, p) => s + p.width * p.height, 0);
-      const cx = got.reduce((s, p) => s + p.x * p.width * p.height, 0) / area;
-      if (Math.abs(cx - focus.x) > BALANCE * box.width) return null;
-    }
-    return got;
-  };
   const finish = (placed: StickerPlacement[], box: Box) => entryOrder(settle(plan, placed, box, options));
+  // The unit aimed for: the stickers' boxes cover `fill` of the free space (F9: spread out, never packed), within the
+  // floor and the ceiling; below it when they can't all be placed at it.
+  const aimFor = (ids: readonly number[], box: Box) => {
+    const area = ids.reduce((sum, i) => sum + plan[i].width * plan[i].height, 0);
+    const free = Math.max(0, box.width * box.height - (options.obstacles ?? []).reduce((sum, ob) => sum + polygonArea(ob.points), 0));
+    const zoom = area > 0 ? Math.sqrt((options.fill * free) / area) : 0;
+    return Math.min(hi, Math.max(lo, zoom * unitAtOne));
+  };
 
-  // Everything fits at the floor: the largest unit that still places them all.
+  // Everything fits at the floor: the unit aimed for, or the largest below it that still places them all.
   let box = region;
   let atFloor = attempt(lo, all, box);
   if (!atFloor && options.grow && options.grow > region.height) {
@@ -191,7 +190,7 @@ export function stickerCollage(stickers: readonly CollageSticker[], options: Col
     }
   }
   if (atFloor) {
-    const { unit, placed } = largest(lo, hi, atFloor, (u) => centred(u, all, box));
+    const { unit, placed } = largest(lo, aimFor(all, box), atFloor, (u) => attempt(u, all, box));
     return { placed: finish(placed, box), overflow: [], unit, zoom: zoomOf(unit), height: box.height };
   }
 
@@ -211,7 +210,7 @@ export function stickerCollage(stickers: readonly CollageSticker[], options: Col
   }
   if (!k) return { placed: [], overflow: all, unit: lo, zoom: zoomOf(lo), height: box.height };
   const ids = all.slice(0, k);
-  const { unit, placed } = largest(lo, hi, best, (u) => centred(u, ids, box));
+  const { unit, placed } = largest(lo, aimFor(ids, box), best, (u) => attempt(u, ids, box));
   return { placed: finish(placed, box), overflow: all.slice(k), unit, zoom: zoomOf(unit), height: box.height };
 }
 
@@ -262,11 +261,6 @@ export function placedPolygon(p: Pick<StickerPlacement, 'x' | 'y' | 'width' | 'h
 /** An obstacle from a box tilted about its centre (a title rotated −5°, a plate rotated 2°), as CSS draws it. */
 export function boxObstacle(box: Box, rotation = 0): CollageObstacle {
   return { points: placedPolygon({ x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height, rotation }) };
-}
-
-/** An obstacle from an image's hull (a nino's, alphaHull) drawn in `box`, tilted about its centre. */
-export function hullObstacle(hull: readonly Point[], box: Box, rotation = 0): CollageObstacle {
-  return { points: placedPolygon({ x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height, rotation }, hull) };
 }
 
 // ---------------------------------------------------------------------------------------------------- the plan
@@ -426,37 +420,104 @@ interface Test {
   theirs: [number, number][];
 }
 
-/** Clear of the shape by `gap` along some axis (a negative gap allows that much overlap). */
-function clear(t: Test, cx: number, cy: number, box: Mover['box']): boolean {
-  if (cx + box.maxX + t.gap <= t.shape.minX || t.shape.maxX + t.gap <= cx + box.minX) return true;
-  if (cy + box.maxY + t.gap <= t.shape.minY || t.shape.maxY + t.gap <= cy + box.minY) return true;
+/**
+ * How far a sticker centred at (cx, cy) stands from a fixed shape, px (negative when they overlap): the widest gap along
+ * any axis that parts them, their boxes' and their edges' normals. A lower bound of the true distance, exact for two
+ * shapes side by side; it is the separating-axis test, so a spot is clear of the shape by `gap` when this is ≥ `gap`.
+ */
+function separation(t: Test, cx: number, cy: number, box: Mover['box']): number {
+  let best = Math.max(t.shape.minX - (cx + box.maxX), cx + box.minX - t.shape.maxX, t.shape.minY - (cy + box.maxY), cy + box.minY - t.shape.maxY);
   for (let i = 0; i < t.axes.length; i++) {
     const n = t.axes[i];
     const at = cx * n.x + cy * n.y;
-    if (t.mine[i][1] + at + t.gap <= t.theirs[i][0] || t.theirs[i][1] + t.gap <= t.mine[i][0] + at) return true;
+    const g = Math.max(t.theirs[i][0] - (t.mine[i][1] + at), t.mine[i][0] + at - t.theirs[i][1]);
+    if (g > best) best = g;
   }
-  return false;
+  return best;
+}
+
+/** An edge of the region counts this many times its distance against a neighbour's: an edge is half a neighbour, so
+ * the stickers keep about half their spacing from it and none hugs it. */
+const EDGE = 2;
+/** The seeded noise, as a share of the region's diagonal (about 30 px on the projector): it chooses between spots
+ * almost as roomy, so each Celebration draws its own spread without loosening it. */
+const NOISE = 0.015;
+/**
+ * Placing aims each sticker at this share of the even spacing (the gap the stickers would have, spread evenly over the
+ * free space), no more: a spot with more room than that counts as less roomy by as much again, so the stickers go in as
+ * the tightest spot with room enough and the free space isn't cut into pieces too small for the rest (a plain
+ * roomiest-spot placing fits half as many at the floor). Settling then spreads them as far apart as it can.
+ */
+const CAP_SHARE = 0.5;
+
+/**
+ * The room a sticker has at (cx, cy), px: its least distance to the fixed shapes (the obstacles and the stickers placed)
+ * and, counted `EDGE` times, to the region's edges; -Infinity where it can't go (outside the region less `clearance`, or
+ * nearer a shape than its gap). Room past `cap` counts against it (placing's aim, CAP_SHARE). Plus the spot's seeded
+ * noise. Higher is better.
+ */
+function roomer(m: Mover, tests: readonly Test[], region: Box, clearance: number, key: string, cap: number): (cx: number, cy: number) => number {
+  const x0 = region.x + clearance - m.box.minX;
+  const x1 = region.x + region.width - clearance - m.box.maxX;
+  const y0 = region.y + clearance - m.box.minY;
+  const y1 = region.y + region.height - clearance - m.box.maxY;
+  const seed = hashString(key);
+  const jitter = NOISE * Math.sqrt(region.width * region.width + region.height * region.height);
+  return (cx, cy) => {
+    if (cx < x0 || cx > x1 || cy < y0 || cy > y1) return -Infinity;
+    let room = EDGE * Math.min(cx - x0, x1 - cx, cy - y0, y1 - cy);
+    for (const t of tests) {
+      const d = separation(t, cx, cy, m.box);
+      if (d < t.gap) return -Infinity;
+      if (d < room) room = d;
+    }
+    return (room > cap ? 2 * cap - room : room) + jitter * noise(seed, Math.round(cx), Math.round(cy));
+  };
+}
+
+/**
+ * How crowded a sticker is at (cx, cy): the sum of 1 / distance² to each fixed shape (the obstacles and the other
+ * stickers) and to each of the region's edges (its distance counted `EDGE` times); Infinity where it can't go. Every
+ * neighbour pushes, the nearest most, so settling on it spreads the stickers evenly over the free space, where the least
+ * distance alone would leave a sticker held by one edge stuck in a corner of the space. Lower is better.
+ */
+function crowder(m: Mover, tests: readonly Test[], region: Box, clearance: number): (cx: number, cy: number) => number {
+  const x0 = region.x + clearance - m.box.minX;
+  const x1 = region.x + region.width - clearance - m.box.maxX;
+  const y0 = region.y + clearance - m.box.minY;
+  const y1 = region.y + region.height - clearance - m.box.maxY;
+  const push = (d: number) => 1 / Math.max(1, d) ** 2;
+  return (cx, cy) => {
+    if (cx < x0 || cx > x1 || cy < y0 || cy > y1) return Infinity;
+    let crowd = push(EDGE * (cx - x0 + clearance)) + push(EDGE * (x1 - cx + clearance)) + push(EDGE * (cy - y0 + clearance)) + push(EDGE * (y1 - cy + clearance));
+    for (const t of tests) {
+      const d = separation(t, cx, cy, m.box);
+      if (d < t.gap) return Infinity;
+      crowd += push(d);
+    }
+    return crowd;
+  };
 }
 
 /** One attempt: place `ids` (the plan's indices) at one zoom, or null when one of them finds no spot. */
 function place(plan: readonly Planned[], ids: readonly number[], zoom: number, region: Box, o: CollageOptions): StickerPlacement[] | null {
-  const focus = o.focus ?? { x: region.x + region.width / 2, y: region.y + region.height / 2 };
   const obstacles = (o.obstacles ?? []).filter((ob) => ob.points.length >= 3).map((ob) => shapeOf(ob.points));
   const fixed: { shape: Shape; gap: number }[] = obstacles.map((shape) => ({ shape, gap: o.clearance }));
   const placed: StickerPlacement[] = [];
   // The headline first, then the longest (hardest to fit) first; ties in plan order.
   const sizes = new Map(ids.map((i) => [i, sizeAt(plan[i], zoom)]));
+  const free = Math.max(1, region.width * region.height - obstacles.reduce((sum, sh) => sum + polygonArea(sh.points), 0));
+  const mean = [...sizes.values()].reduce((sum, z) => sum + Math.sqrt(z.width * z.height), 0) / Math.max(1, sizes.size);
+  const cap = Math.max(o.gap, CAP_SHARE * (Math.sqrt(free / Math.max(1, ids.length)) - mean));
   const order = [...ids].sort((a, b) => (a === 0 ? -1 : b === 0 ? 1 : 0) || longest(sizes.get(b)!) - longest(sizes.get(a)!) || a - b);
-  let weightX = 0;
-  let weight = 0;
   for (const i of order) {
     const p = plan[i];
     const { width, height } = sizes.get(i)!;
-    const score = scorer(focus, region, weightX, weight, width * height, `${o.seed}|${i}`);
     let spot: { x: number; y: number; rotation: number } | null = null;
     // its own tilt; if no spot takes it, its mirror image, then half of it
     for (const rotation of [p.tilt, -p.tilt, p.tilt / 2]) {
-      const found = bestSpot(new Mover(p.hull, width, height, rotation), fixed, region, o.clearance, score);
+      const m = new Mover(p.hull, width, height, rotation);
+      const found = bestSpot(m, region, roomer(m, fixed.map(({ shape, gap }) => ({ shape, gap, ...m.against(shape) })), region, o.clearance, `${o.seed}|${i}`, cap));
       if (found) {
         spot = { ...found, rotation };
         break;
@@ -466,93 +527,49 @@ function place(plan: readonly Planned[], ids: readonly number[], zoom: number, r
     const placement = { id: p.id, index: i, x: spot.x, y: spot.y, width, height, rotation: spot.rotation, order: 0 };
     placed.push(placement);
     fixed.push({ shape: shapeOf(placedPolygon(placement, p.hull)), gap: o.gap });
-    weightX += spot.x * width * height;
-    weight += width * height;
   }
   return placed;
 }
 
 const longest = (s: { width: number; height: number }) => Math.max(s.width, s.height);
 
-/** How far from the focus the headline's outline may stay when the unit is above the floor: 8 % of the region's
- * diagonal (about 135 px on the projector, 40 on a phone). */
-const reachOf = (region: Box) => 0.08 * Math.sqrt(region.width * region.width + region.height * region.height);
-
-/** From a point to a convex polygon (either winding): 0 inside it, else to its nearest edge. */
-function distanceTo(poly: readonly Point[], p: Point): number {
-  let left = false;
-  let right = false;
-  let best = Infinity;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i];
-    const b = poly[(i + 1) % poly.length];
-    const ex = b.x - a.x;
-    const ey = b.y - a.y;
-    const side = ex * (p.y - a.y) - ey * (p.x - a.x);
-    if (side < 0) left = true;
-    if (side > 0) right = true;
-    const len = ex * ex + ey * ey;
-    const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / len)) : 0;
-    best = Math.min(best, Math.sqrt((a.x + t * ex - p.x) ** 2 + (a.y + t * ey - p.y) ** 2));
+/** A convex polygon's area (either winding), px². */
+function polygonArea(points: readonly Point[]): number {
+  let twice = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    twice += a.x * b.y - b.x * a.y;
   }
-  return left && right ? best : 0;
+  return Math.abs(twice) / 2;
 }
-
-/** The score a spot gets: near the focus, the group's weight over it, a little seeded noise. Lower is better. */
-function scorer(focus: Point, region: Box, weightX: number, weight: number, area: number, key: string): (x: number, y: number) => number {
-  const span = Math.sqrt(region.width * region.width + region.height * region.height);
-  const seed = hashString(key);
-  return (x, y) => {
-    const d = Math.sqrt((x - focus.x) ** 2 + (y - focus.y) ** 2) / span;
-    const lean = Math.abs((weightX + x * area) / (weight + area) - focus.x) / region.width;
-    return d + LEAN * lean + NOISE * noise(seed, Math.round(x), Math.round(y));
-  };
-}
-
-/** How much the group's balance counts against nearness (1.5: a sticker crosses to the lighter side rather than
- * crowd one), and the seeded noise (so each Celebration draws its own collage without loosening it). */
-const LEAN = 1.5;
-/** Above the floor, the group's weight stays within this share of the region's width from the focus (110 px on the
- * projector). */
-const BALANCE = 0.08;
-const NOISE = 0.025;
 
 /**
- * Settle: each sticker in turn, the headline last, slides towards a better spot in shrinking steps (8, 4, 2, 1 px)
- * while it touches nothing, so the gaps the grid left close up and the group draws together.
+ * Settle: each sticker in turn, the headline last, slides where it is less crowded (`crowder`) in shrinking steps (64
+ * down to 2 px) while it touches nothing, six rounds, so the stickers push each other apart, the gaps even out and the
+ * spread relaxes over the whole free space, like blue noise.
  */
 function settle(plan: readonly Planned[], placed: StickerPlacement[], region: Box, o: CollageOptions): StickerPlacement[] {
-  const focus = o.focus ?? { x: region.x + region.width / 2, y: region.y + region.height / 2 };
   const out = placed.map((p) => ({ ...p }));
   const obstacles = (o.obstacles ?? []).filter((ob) => ob.points.length >= 3).map((ob) => ({ shape: shapeOf(ob.points), gap: o.clearance }));
   const shapes = out.map((p) => shapeOf(placedPolygon(p, plan[p.index].hull)));
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < 6; round++) {
     for (let k = out.length - 1; k >= 0; k--) {
       const p = out[k];
-      const others = out.filter((_, j) => j !== k);
-      const weight = others.reduce((s, q) => s + q.width * q.height, 0);
-      const weightX = others.reduce((s, q) => s + q.x * q.width * q.height, 0);
-      const score = scorer(focus, region, weightX, weight, p.width * p.height, `${o.seed}|${p.index}`);
       const m = new Mover(plan[p.index].hull, p.width, p.height, p.rotation);
       const tests: Test[] = [...obstacles, ...shapes.filter((_, j) => j !== k).map((shape) => ({ shape, gap: o.gap }))].map(({ shape, gap }) => ({ shape, gap, ...m.against(shape) }));
-      const x0 = region.x + o.clearance - m.box.minX;
-      const x1 = region.x + region.width - o.clearance - m.box.maxX;
-      const y0 = region.y + o.clearance - m.box.minY;
-      const y1 = region.y + region.height - o.clearance - m.box.maxY;
-      const ok = (x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && tests.every((t) => clear(t, x, y, m.box));
+      const crowd = crowder(m, tests, region, o.clearance);
       let { x, y } = p;
-      let s = score(x, y);
-      for (const step of [8, 4, 2, 1]) {
+      let r = crowd(x, y);
+      for (const step of [64, 32, 16, 8, 4, 2]) {
         for (let moved = true, tries = 0; moved && tries < 24; tries++) {
           moved = false;
           for (const [dx, dy] of DIRECTIONS) {
-            const nx = x + dx * step;
-            const ny = y + dy * step;
-            const ns = score(nx, ny);
-            if (ns < s && ok(nx, ny)) {
-              x = nx;
-              y = ny;
-              s = ns;
+            const nr = crowd(x + dx * step, y + dy * step);
+            if (nr < r) {
+              x += dx * step;
+              y += dy * step;
+              r = nr;
               moved = true;
             }
           }
@@ -578,17 +595,16 @@ const DIRECTIONS = [
   [-1, -1],
 ] as const;
 
-/** The best spot for one sticker: a coarse grid over the region, then a fine one round the few best. */
-function bestSpot(m: Mover, fixed: readonly { shape: Shape; gap: number }[], region: Box, clearance: number, score: (x: number, y: number) => number): { x: number; y: number } | null {
-  const x0 = region.x + clearance - m.box.minX;
-  const x1 = region.x + region.width - clearance - m.box.maxX;
-  const y0 = region.y + clearance - m.box.minY;
-  const y1 = region.y + region.height - clearance - m.box.maxY;
+/** The roomiest spot for one sticker (`room`, -Infinity where it can't go): a coarse grid over the region, then a fine
+ * one round the few best. */
+function bestSpot(m: Mover, region: Box, room: (x: number, y: number) => number): { x: number; y: number } | null {
+  const x0 = region.x - m.box.minX;
+  const x1 = region.x + region.width - m.box.maxX;
+  const y0 = region.y - m.box.minY;
+  const y1 = region.y + region.height - m.box.maxY;
   if (x0 > x1 || y0 > y1) return null;
-  const tests: Test[] = fixed.map(({ shape, gap }) => ({ shape, gap, ...m.against(shape) }));
-  const ok = (x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && tests.every((t) => clear(t, x, y, m.box));
   const step = Math.max(4, Math.max(region.width, region.height) / 28);
-  const found: { x: number; y: number; s: number }[] = [];
+  const found: { x: number; y: number; r: number }[] = [];
   const nx = Math.floor((x1 - x0) / step);
   const ny = Math.floor((y1 - y0) / step);
   for (let gy = 0; gy <= ny; gy++) {
@@ -596,35 +612,34 @@ function bestSpot(m: Mover, fixed: readonly { shape: Shape; gap: number }[], reg
       // spread the grid evenly over the span, both ends included
       const x = nx ? x0 + ((x1 - x0) * gx) / nx : (x0 + x1) / 2;
       const y = ny ? y0 + ((y1 - y0) * gy) / ny : (y0 + y1) / 2;
-      if (ok(x, y)) found.push({ x, y, s: score(x, y) });
+      const r = room(x, y);
+      if (r > -Infinity) found.push({ x, y, r });
     }
   }
-  found.sort((a, b) => a.s - b.s);
+  found.sort((a, b) => b.r - a.r);
   let best = found[0] ?? null;
-  // The fine grid round the four best coarse spots (and round the coarse cells' corners, where a tight gap may be).
-  const seeds = found.length ? found.slice(0, 4) : [];
-  if (!seeds.length) {
+  if (!best) {
     // Nothing on the coarse grid: the fine grid everywhere, a last look for a tight spot.
     const fine = step / 3;
-    for (let y = y0; y <= y1; y += fine) for (let x = x0; x <= x1; x += fine) if (ok(x, y)) {
-      const s = score(x, y);
-      if (!best || s < best.s) best = { x, y, s };
+    for (let y = y0; y <= y1; y += fine) for (let x = x0; x <= x1; x += fine) {
+      const r = room(x, y);
+      if (r > -Infinity && (!best || r > best.r)) best = { x, y, r };
     }
     return best ? { x: best.x, y: best.y } : null;
   }
+  // The fine grid round the four roomiest coarse spots.
   const fine = step / 5;
-  for (const c of seeds) {
+  for (const c of found.slice(0, 4)) {
     for (let dy = -5; dy <= 5; dy++) {
       for (let dx = -5; dx <= 5; dx++) {
         const x = c.x + dx * fine;
         const y = c.y + dy * fine;
-        if (!ok(x, y)) continue;
-        const s = score(x, y);
-        if (s < best!.s) best = { x, y, s };
+        const r = room(x, y);
+        if (r > best.r) best = { x, y, r };
       }
     }
   }
-  return best ? { x: best.x, y: best.y } : null;
+  return { x: best.x, y: best.y };
 }
 
 // ---------------------------------------------------------------------------------------------------- the numbers

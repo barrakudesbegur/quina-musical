@@ -124,10 +124,10 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
 
   /**
    * Where the stickers may go, in the box's px, from the layout (offsets, which the entry's scale and slam don't
-   * change): below the garland and in from the edges, off the title's words and the plate, the first nearest the middle
-   * of the space under the plate. Null while the scene isn't laid out.
+   * change): the whole screen below the garland and in from the edges, off the title's words and the plate (F9: spread
+   * over it). Null while the scene isn't laid out.
    */
-  private collagePlace(): { region: { x: number; y: number; width: number; height: number }; obstacles: CollageObstacle[]; focus: { x: number; y: number } } | null {
+  private collagePlace(): { region: { x: number; y: number; width: number; height: number }; obstacles: CollageObstacle[] } | null {
     const panel = this.stagePanel;
     const width = panel.offsetWidth;
     const height = panel.offsetHeight;
@@ -144,8 +144,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     const plateBox = { x: plate.offsetLeft - plate.offsetWidth / 2, y: plate.offsetTop, width: plate.offsetWidth, height: plate.offsetHeight };
     if (plateBox.width) obstacles.push(boxObstacle(grown(plateBox.x, plateBox.y, plateBox.width, plateBox.height), 2));
     const region = { x: collageInset, y: collageTop, width: width - 2 * collageInset, height: height - collageTop - collageInset };
-    const below = plateBox.width ? plateBox.y + plateBox.height : height / 2;
-    return { region, obstacles, focus: { x: width / 2, y: (below + height) / 2 } };
+    return { region, obstacles };
   }
 
   /** The Heat's look in the `win` pattern (the controller paints it with the Heat, `garlandLook(…, 'win')`). */

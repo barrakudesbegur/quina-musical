@@ -506,7 +506,7 @@
           <div class="ds-s__collage-nino" style:left="{SCENE.left.x}px" style:top="{SCENE.left.y}px" style:height="{SCENE.left.height}px"><Nino pose="mans-adalt" size={SCENE.left.height} tilt={-4} motion="none" /></div>
           <div class="ds-s__collage-nino" style:left="{SCENE.right.x}px" style:top="{SCENE.right.y}px" style:height="{SCENE.right.height}px"><Nino pose="angel" size={SCENE.right.height} tilt={5} motion="none" /></div>
           <div class="ds-s__collage-box">
-            {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={SCENE_OBSTACLES} focus={{ x: 720 - 32, y: 830 - 32 }} label="Patrocinadors del premi" />{/if}
+            {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={SCENE_OBSTACLES} label="Patrocinadors del premi" />{/if}
           </div>
         </div>
       </div>

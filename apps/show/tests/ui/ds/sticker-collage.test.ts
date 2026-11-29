@@ -1,13 +1,13 @@
-// The sticker collage (packages/ui/components/sticker-collage.ts; D285, D287): a Celebration's sponsor stickers packed
-// round the title within the size and tilt thresholds, the same for the same seed, never on an obstacle, every sticker
-// at its natural size × one zoom (D328, D336: no headline favour, no size variety).
+// The sticker collage (packages/ui/components/sticker-collage.ts; D285, D287): a Celebration's sponsor stickers spread
+// over the screen round the title (F9, 29 Nov: never packed together) within the size and tilt thresholds, the same for
+// the same seed, never on an obstacle, never nearer each other than the look's gap, every sticker at its natural size ×
+// one zoom (D328, D336: no headline favour, no size variety).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COLLAGE_LOOKS,
   boxObstacle,
   cosDeg,
-  hullObstacle,
   placedPolygon,
   sinDeg,
   stickerCollage,
@@ -20,38 +20,26 @@ import {
 } from '../../../../../packages/ui/components/sticker-collage.ts';
 
 // ---------------------------------------------------------------------------------------------------- the scenes
-/** A nino's rough outline (normalised): a figure narrower at its feet, as alphaHull gives one. */
-const NINO: Point[] = [
-  { x: 0.3, y: 0 },
-  { x: 0.75, y: 0.05 },
-  { x: 1, y: 0.4 },
-  { x: 0.85, y: 1 },
-  { x: 0.15, y: 1 },
-  { x: 0, y: 0.45 },
-];
-
-/** The projector's Quina Celebration as built (1440 × 1080; projector_screens): the tilted «QUINA!», the gold round
- * plate under it, a nino in each corner, the garland across the top. */
+/** The projector's Quina Celebration as built on a 16:9 screen (1920 × 1080 box px, F7): the tilted «QUINA!» and the gold
+ * round plate under it in the middle, the garland across the top (the region starts under it); no ninos (F9). */
 const PROJECTOR: CollageOptions = {
   ...COLLAGE_LOOKS.projector,
-  region: { x: 32, y: 96, width: 1376, height: 952 },
-  obstacles: [
-    boxObstacle({ x: 330, y: 168, width: 780, height: 262 }, -5),
-    boxObstacle({ x: 555, y: 486, width: 330, height: 132 }, 2),
-    hullObstacle(NINO, { x: 40, y: 70, width: 200, height: 236 }, -8),
-    hullObstacle(NINO, { x: 1180, y: 80, width: 196, height: 230 }, 9),
-    hullObstacle(NINO, { x: 40, y: 746, width: 250, height: 290 }, -4),
-    hullObstacle(NINO, { x: 1112, y: 746, width: 260, height: 300 }, 5),
-  ],
-  focus: { x: 720, y: 720 },
+  region: { x: 24, y: 124, width: 1872, height: 932 },
+  obstacles: [boxObstacle({ x: 570, y: 284, width: 780, height: 278 }, -5), boxObstacle({ x: 779, y: 594, width: 362, height: 164 }, 2)],
   seed: '3:bingo@1764358800000',
+};
+
+/** The same on a 4:3 screen (1440 × 1080). */
+const PROJECTOR_43: CollageOptions = {
+  ...PROJECTOR,
+  region: { x: 24, y: 124, width: 1392, height: 932 },
+  obstacles: [boxObstacle({ x: 330, y: 284, width: 780, height: 278 }, -5), boxObstacle({ x: 539, y: 594, width: 362, height: 164 }, 2)],
 };
 
 /** A phone's Celebration box between the shout and «Tancar» (390 × 844, the panel 342 wide). */
 const PHONE: CollageOptions = {
   ...COLLAGE_LOOKS.phone,
   region: { x: 0, y: 0, width: 342, height: 400 },
-  focus: { x: 171, y: 0 },
   seed: '3:bingo@1764358800000',
 };
 
@@ -111,24 +99,28 @@ function overlap(a: readonly Point[], b: readonly Point[]): boolean {
   return inside(a, b[0]) || inside(b, a[0]);
 }
 
-/** How deep two convex polygons overlap (the least push along an edge normal that parts them); 0 when apart. */
-function depth(a: readonly Point[], b: readonly Point[]): number {
+/** The distance between two convex polygons (0 when they share any area): the least from a corner of one to an edge
+ * of the other. */
+function distance(a: readonly Point[], b: readonly Point[]): number {
+  if (overlap(a, b)) return 0;
+  const toSegment = (p: Point, q: Point, r: Point) => {
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((r.x - p.x) * dx + (r.y - p.y) * dy) / len)) : 0;
+    return Math.hypot(p.x + t * dx - r.x, p.y + t * dy - r.y);
+  };
   let least = Infinity;
-  for (const poly of [a, b]) {
-    for (let i = 0; i < poly.length; i++) {
-      const p = poly[i];
-      const q = poly[(i + 1) % poly.length];
-      const len = Math.hypot(q.x - p.x, q.y - p.y);
-      const n = { x: -(q.y - p.y) / len, y: (q.x - p.x) / len };
-      const proj = (s: readonly Point[]) => s.map((v) => v.x * n.x + v.y * n.y);
-      const pa = proj(a);
-      const pb = proj(b);
-      const o = Math.min(Math.max(...pa), Math.max(...pb)) - Math.max(Math.min(...pa), Math.min(...pb));
-      if (o <= 0) return 0;
-      least = Math.min(least, o);
-    }
+  for (const [from, to] of [[a, b], [b, a]] as const) {
+    for (let i = 0; i < to.length; i++) for (const r of from) least = Math.min(least, toSegment(to[i], to[(i + 1) % to.length], r));
   }
   return least;
+}
+
+/** Each sticker's gap to its nearest neighbour (px). */
+function nearestGaps(c: Collage, stickers: readonly CollageSticker[]): number[] {
+  const polys = c.placed.map((p) => hullOf(p, stickers));
+  return polys.map((a, i) => Math.min(...polys.map((b, j) => (i === j ? Infinity : distance(a, b)))));
 }
 
 const aspectOf = (s: CollageSticker) => (s.width && s.height ? s.width / s.height : (s.aspect ?? 1.6));
@@ -155,9 +147,9 @@ function checkCollage(c: Collage, stickers: readonly CollageSticker[], o: Collag
     assert.ok((aspect / 2) * sinDeg(tilt) <= o.tilt.rise + 1e-3, `${p.id}'s ends rise too much`);
     assert.ok(tilt >= Math.min(o.tilt.min, 1) / 2 - 1e-9, `${p.id} is tilted (${tilt}°)`);
   });
-  // stickers overlap at most into each other's rims
+  // never nearer each other than the look's gap (F9: spread out, never touching)
   for (let a = 0; a < polys.length; a++) {
-    for (let b = a + 1; b < polys.length; b++) assert.ok(depth(polys[a], polys[b]) <= Math.max(0, -o.gap) + 1e-6, `${c.placed[a].id} and ${c.placed[b].id} overlap`);
+    for (let b = a + 1; b < polys.length; b++) assert.ok(distance(polys[a], polys[b]) >= o.gap - 1e-6, `${c.placed[a].id} and ${c.placed[b].id} are ${distance(polys[a], polys[b]).toFixed(1)} px apart`);
   }
   // the entry order: 0 first, every order once
   assert.deepEqual(c.placed.map((p) => p.order), c.placed.map((_, i) => i));
@@ -165,15 +157,18 @@ function checkCollage(c: Collage, stickers: readonly CollageSticker[], o: Collag
 }
 
 // ---------------------------------------------------------------------------------------------------- the tests
-for (const n of [1, 2, 3, 5, 6, 10, 15]) {
-  test(`projector, ${n} sticker(s): inside the region, off every obstacle, within the size and tilt thresholds`, () => {
-    const stickers = SHAPES.slice(0, n);
-    const pages = stickerCollagePages(stickers, PROJECTOR);
-    const all = pages.flatMap((p) => p.placed.map((s) => s.index)).sort((a, b) => a - b);
-    assert.deepEqual(all, stickers.map((_, i) => i), 'every sticker on exactly one page');
-    for (const page of pages) checkCollage(page, stickers, PROJECTOR);
-    if (n <= 6) assert.equal(pages.length, 1, 'up to six fit at once');
-  });
+for (const n of [1, 2, 3, 5, 6, 7, 10, 15]) {
+  for (const [shape, o] of [['16:9', PROJECTOR], ['4:3', PROJECTOR_43]] as const) {
+    test(`projector ${shape}, ${n} sticker(s): inside the region, off every obstacle, apart, within the size and tilt thresholds`, () => {
+      const stickers = SHAPES.slice(0, n);
+      const pages = stickerCollagePages(stickers, o);
+      const all = pages.flatMap((p) => p.placed.map((s) => s.index)).sort((a, b) => a - b);
+      assert.deepEqual(all, stickers.map((_, i) => i), 'every sticker on exactly one page');
+      for (const page of pages) checkCollage(page, stickers, o);
+      // a real night's Celebrations have 1 to 7 sponsors (2026's plan): always one page
+      if (n <= 7) assert.equal(pages.length, 1, 'up to seven fit at once');
+    });
+  }
 
   test(`phone, ${n} sticker(s): one collage that grows downward when needed, every rule kept`, () => {
     const stickers = SHAPES.slice(0, n);
@@ -216,7 +211,7 @@ test('one zoom: every sticker keeps its natural size relative to the others, wit
     { id: 'small', width: 300, height: 260 },
   ];
   for (const seed of ['a', 'b', 'c']) {
-    const c = stickerCollage(stickers, { ...PROJECTOR, seed, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined, ceiling: { unit: 200, side: 1000 } });
+    const c = stickerCollage(stickers, { ...PROJECTOR, seed, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], ceiling: { unit: 200, side: 1000 } });
     assert.equal(c.placed.length, 4);
     for (const p of c.placed) {
       const s = stickers[p.index];
@@ -230,14 +225,14 @@ test('one zoom: every sticker keeps its natural size relative to the others, wit
 
 test('the zoom stops where the longest side reaches the ceiling', () => {
   const stickers: CollageSticker[] = [{ id: 'long', width: 2000, height: 250 }, { id: 'badge', width: 455, height: 455 }];
-  const c = stickerCollage(stickers, { ...PROJECTOR, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined });
+  const c = stickerCollage(stickers, { ...PROJECTOR, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [] });
   assert.ok(Math.abs(Math.max(...c.placed.map((p) => p.width)) - PROJECTOR.ceiling.side) < 1e-6);
 });
 
 test('a sponsor without a logo (its name) gets the set\'s average area at its aspect, and none of it changes the others', () => {
   const logos: CollageSticker[] = [{ id: 'a', width: 455, height: 455 }, { id: 'b', width: 800, height: 260 }];
   const withName = [...logos, { id: 'name', aspect: 1.6 }];
-  const o = { ...PROJECTOR, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], focus: undefined, ceiling: { unit: 200, side: 1000 } };
+  const o = { ...PROJECTOR, region: { x: 0, y: 0, width: 4000, height: 4000 }, obstacles: [], ceiling: { unit: 200, side: 1000 } };
   const c = stickerCollage(withName, o);
   const name = c.placed.find((p) => p.id === 'name')!;
   const mean = Math.sqrt(455 * 455 * 800 * 260);
@@ -254,13 +249,29 @@ test("a very wide or very tall logo still fits, its tilt kept small enough that 
   assert.ok(Math.abs(wide.rotation) < 4, `${wide.rotation}`);
 });
 
-test('the group stays balanced round the focus: its weight over the focus, both sides used', () => {
-  for (const n of [5, 6, 10]) {
-    const c = stickerCollagePages(SHAPES.slice(0, n), PROJECTOR)[0];
-    const area = c.placed.reduce((s, p) => s + p.width * p.height, 0);
-    const cx = c.placed.reduce((s, p) => s + p.x * p.width * p.height, 0) / area;
-    assert.ok(Math.abs(cx - PROJECTOR.focus!.x) < PROJECTOR.region.width * 0.08, `${n}: centred at ${cx.toFixed(0)}`);
-    assert.ok(c.placed.some((p) => p.x < PROJECTOR.focus!.x - 100) && c.placed.some((p) => p.x > PROJECTOR.focus!.x + 100), `${n}: both sides`);
+test('spread over the screen, never packed together (F9): well apart on average, on both sides of the title', () => {
+  for (const [shape, o, title] of [['16:9', PROJECTOR, { left: 570, right: 1350 }], ['4:3', PROJECTOR_43, { left: 330, right: 1110 }]] as const) {
+    for (const n of [2, 3, 4, 5, 6, 7]) {
+      const stickers = SHAPES.slice(0, n);
+      const c = stickerCollage(stickers, o);
+      const gaps = nearestGaps(c, stickers);
+      const mean = gaps.reduce((s, g) => s + g, 0) / gaps.length;
+      // packed, the gaps were the rims' overlap (−6 px); spread, the mean is well over the least gap allowed
+      assert.ok(mean >= 1.5 * o.gap, `${shape} ${n}: a mean gap of ${mean.toFixed(0)} px (${gaps.map((g) => g.toFixed(0))})`);
+      assert.ok(c.placed.some((p) => p.x < title.left) && c.placed.some((p) => p.x > title.right), `${shape} ${n}: both sides of the title`);
+    }
+  }
+  // the whole width: from one side of the screen to the other
+  const seven = stickerCollage(SHAPES.slice(0, 7), PROJECTOR);
+  const xs = seven.placed.map((p) => p.x);
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 0.7 * PROJECTOR.region.width, `${xs.map((x) => x.toFixed(0))}`);
+});
+
+test('on a wide screen, four or more use the room beside the title as well as the room under its plate', () => {
+  // (at 4:3 the title leaves too little room beside it for a sticker at these sizes)
+  for (const n of [4, 5, 6, 7]) {
+    const c = stickerCollage(SHAPES.slice(0, n), PROJECTOR);
+    assert.ok(c.placed.some((p) => p.y < 594) && c.placed.some((p) => p.y > 758), `${n}: ${c.placed.map((p) => p.y.toFixed(0))}`);
   }
 });
 
@@ -274,7 +285,7 @@ test('the tilts alternate sides in plan order, so neighbours lean apart', () => 
 });
 
 test('more than fit at the floor: pages in plan order, split evenly, each at its own best zoom within the limits', () => {
-  const small: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 700, height: 420 }, obstacles: [], focus: undefined };
+  const small: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 700, height: 420 }, obstacles: [] };
   const pages = stickerCollagePages(SHAPES, small);
   assert.ok(pages.length >= 2);
   assert.ok(pages[0].placed.some((p) => p.index === 0), 'the headline on the first page');
@@ -291,8 +302,8 @@ test('more than fit at the floor: pages in plan order, split evenly, each at its
 test('10 sponsors that need two pages: 5 + 5, not 8 + 2', () => {
   const ten = SHAPES.slice(0, 10);
   // a region where about eight fit at the floor
-  for (const height of [520, 560, 600, 640]) {
-    const o: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 900, height }, obstacles: [], focus: undefined };
+  for (let height = 480; height <= 900; height += 40) {
+    const o: CollageOptions = { ...PROJECTOR, region: { x: 0, y: 0, width: 900, height }, obstacles: [] };
     const pages = stickerCollagePages(ten, o);
     if (pages.length !== 2) continue;
     assert.deepEqual(pages.map((p) => p.placed.length), [5, 5]);

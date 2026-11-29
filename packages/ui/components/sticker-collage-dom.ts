@@ -1,11 +1,11 @@
 // G4 · StickerCollage for the plain-TypeScript projector (D287, D312): the same markup and look as StickerCollage.svelte
 // (sticker-collage.css), built as DOM. Each sponsor's `logo` is its prepared sticker file, drawn as it is at its natural
-// size × the collage's one zoom (D328, D336), packed by sticker-collage.ts round what the scene holds; a sponsor with no
+// size × the collage's one zoom (D328, D336), spread by sticker-collage.ts round what the scene holds; a sponsor with no
 // logo gets its name on a white sticker of the set's average size. More sponsors than fit at the floor make pages,
 // every page at the first page's zoom or less; the scene turns them (`turn`).
 import { logoStickers, stickerHull, type LogoSticker } from './logo-sticker.ts';
 import { keepFitted } from './fit-text.ts';
-import { COLLAGE_LOOKS, stickerCollagePages, type Box, type Collage, type CollageObstacle, type CollageSticker, type Point } from './sticker-collage.ts';
+import { COLLAGE_LOOKS, stickerCollagePages, type Box, type Collage, type CollageObstacle, type CollageSticker } from './sticker-collage.ts';
 import type { SponsorLogo } from './sponsor-types.ts';
 import './sticker-collage.css';
 
@@ -13,7 +13,6 @@ import './sticker-collage.css';
 export interface CollagePlace {
   region: Box;
   obstacles: readonly CollageObstacle[];
-  focus?: Point;
 }
 
 /** A name sticker's shape: the projector's tile, 240 × 150. */
@@ -59,7 +58,7 @@ export class StickerCollageDom {
       const s = stickers[i];
       return s ? { id: String(i), width: s.width, height: s.height, hull: stickerHull(s) } : { id: String(i), aspect: NAME_ASPECT };
     });
-    this.pages = stickerCollagePages(items, { ...COLLAGE_LOOKS[this.look], region: where.region, obstacles: where.obstacles, focus: where.focus, seed });
+    this.pages = stickerCollagePages(items, { ...COLLAGE_LOOKS[this.look], region: where.region, obstacles: where.obstacles, seed });
     this.page = 0;
     this.draw();
   }
