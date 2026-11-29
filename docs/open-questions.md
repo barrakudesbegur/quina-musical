@@ -15,6 +15,13 @@ No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 
 
 **The user picked (b) on 28 Nov:** "i will do it now, keep a question open on what is the conclusion". Open until the user says which, if any, to swap.
 
+### U251 · The sound of a claim checked in the Desgraciat round (D383)
+D383 keeps a Desgraciat claim's Check on the console only: the projector stays on the round. The Check still plays its sounds in the room: each revealed song's snippet, then the fanfare if it passes.
+- (a) Keep the sounds.
+- (b) No reveal snippets in that round; a passing card's Celebration keeps its fanfare. This is the build agent's and the orchestrator's recommendation: with nothing on the screen, the snippets only give the moment away.
+
+**Until answered:** (a), as built.
+
 ### U249 · The online projector's address and login (D300)
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
