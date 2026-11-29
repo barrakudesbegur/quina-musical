@@ -9,6 +9,13 @@
 //   {"do":"alert","button":"confirm"|"cancel"}      clicks the open alert's button
 //   {"do":"key","key":"return"|"escape"}             the sheet's default or cancel button, as the keyboard does
 //   {"do":"quit"}                                    as ⌘Q
+// The WKWebView windows (WebWindows.swift):
+//   {"do":"web"}                                      each one: id, kind, url, loaded, visible, frame, its web process, crashes
+//   {"do":"webSnapshot","id":"screen-1","path":"/x.png"}   the page as WebKit draws it (takeSnapshot)
+//   {"do":"webEval","id":"screen-1","js":"<expression>"}   the expression's value, as JSON text
+//   {"do":"webFrame","id":"screen-1","frame":[x,y,w,h]}    moves and sizes it (a verify run keeps a projector screen
+//                                                     small, in a corner, so it never covers the person's screen)
+//   {"do":"webClose","id":"console"}                 as the window's close button
 import AppKit
 import Darwin
 
@@ -67,11 +74,13 @@ final class TestSocket {
         while let nl = buffer.firstIndex(of: 0x0A) {
           let line = Data(buffer[buffer.startIndex..<nl])
           buffer.removeSubrange(buffer.startIndex...nl)
-          let answer = self?.handle(line) ?? ["ok": false]
-          if var out = try? JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys]) {
-            out.append(0x0A)
-            _ = out.withUnsafeBytes { write(c, $0.baseAddress, $0.count) }
+          let send: ([String: Any]) -> Void = { answer in
+            if var out = try? JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys]) {
+              out.append(0x0A)
+              _ = out.withUnsafeBytes { write(c, $0.baseAddress, $0.count) }
+            }
           }
+          if let self { self.handle(line, reply: send) } else { send(["ok": false]) }
         }
       }
     }
@@ -79,10 +88,50 @@ final class TestSocket {
     sources.append(source)
   }
 
-  private func handle(_ line: Data) -> [String: Any] {
+  private func handle(_ line: Data, reply: @escaping ([String: Any]) -> Void) {
     guard let m = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let verb = m["do"] as? String else {
-      return ["ok": false, "error": "not a request"]
+      reply(["ok": false, "error": "not a request"])
+      return
     }
+    if verb.hasPrefix("web") { web(verb, m, reply: reply) } else { reply(handle(verb, m)) }
+  }
+
+  private func web(_ verb: String, _ m: [String: Any], reply: @escaping ([String: Any]) -> Void) {
+    let all = controller.webWindows?.windows ?? [:]
+    if verb == "web" {
+      reply(["ok": true, "windows": all.values.sorted { $0.spec.id < $1.spec.id }.map { w -> [String: Any] in
+        let f = w.window.frame
+        return ["id": w.spec.id, "kind": w.spec.kind, "url": w.webView.url?.absoluteString ?? NSNull(), "loaded": w.loaded,
+                "visible": w.window.isVisible, "frame": [f.minX, f.minY, f.width, f.height], "webProcess": w.webProcessId ?? NSNull(),
+                "crashes": w.crashes, "screen": (w.window.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber) ?? NSNull()]
+      }])
+      return
+    }
+    guard let id = m["id"] as? String, let w = all[id] else { reply(["ok": false, "error": "no web window \(m["id"] ?? "")"]); return }
+    switch verb {
+    case "webSnapshot":
+      guard let path = m["path"] as? String else { reply(["ok": false, "error": "path"]); return }
+      w.snapshot(to: URL(fileURLWithPath: path)) { error in reply(error.map { ["ok": false, "error": $0] } ?? ["ok": true]) }
+    case "webEval":
+      guard let js = m["js"] as? String else { reply(["ok": false, "error": "js"]); return }
+      w.webView.evaluateJavaScript("JSON.stringify(\(js))") { value, error in
+        MainActor.assumeIsolated {
+          if let error { reply(["ok": false, "error": "\(error)"]) } else { reply(["ok": true, "json": value ?? NSNull()]) }
+        }
+      }
+    case "webClose":
+      w.window.performClose(nil)
+      reply(["ok": true])
+    case "webFrame":
+      guard let f = m["frame"] as? [Double], f.count == 4 else { reply(["ok": false, "error": "frame [x,y,w,h]"]); return }
+      w.window.setFrame(NSRect(x: f[0], y: f[1], width: f[2], height: f[3]), display: true)
+      reply(["ok": true])
+    default:
+      reply(["ok": false, "error": "unknown \(verb)"])
+    }
+  }
+
+  private func handle(_ verb: String, _ m: [String: Any]) -> [String: Any] {
     let c = controller
     switch verb {
     case "state":

@@ -13,6 +13,8 @@ final class Controller {
   private(set) var statusItem: StatusItemController?
   private var client: SupervisorClient?
   private var mediaKeys: MediaKeys?
+  /// The WKWebView windows `view.windows` asks for (live runs only; never in a Snapshot run).
+  private(set) var webWindows: WebWindows?
   private var notifier: Notifier?
   private var nextCommand = 1
   /// Commands sent and not yet acknowledged, by id.
@@ -43,6 +45,9 @@ final class Controller {
       self?.showWindow()
     }
     wireStore()
+    let web = WebWindows()
+    web.onEvent = { [weak self] id, event in self?.client?.send(.windowEvent(windowId: id, event: event)) }
+    webWindows = web
     client.onConnect = { [weak self] in self?.connected() }
     client.onDisconnect = { [weak self] in self?.disconnected() }
     client.onMessage = { [weak self] in self?.received($0) }
@@ -124,6 +129,7 @@ final class Controller {
     // A sheet whose content the view no longer has closes (the start sheet once nothing asks which Game).
     if case .start = store.sheet, view.sheets.start == nil { store.sheet = nil }
     if case .calibrate(let n) = store.sheet, !view.pantalles.screens.contains(where: { $0.n == n }) { store.sheet = nil }
+    webWindows?.update(view.windows)
     // The supervisor's question (E12's take-over at the start): ask it once; take it away when the view drops it.
     if let prompt = view.prompt {
       if askedPrompt != prompt.id {
