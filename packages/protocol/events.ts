@@ -1134,6 +1134,46 @@ export function readCloudConsoles(message: unknown): string[] | null {
   return m.ids.every(isCloudConsoleId) ? [...new Set(m.ids as string[])] : null;
 }
 
+/**
+ * The laptop's cloud link as the consoles' Núvol and Mòbils chips show it (screens.md: the connections always visible):
+ * whether the link's socket to the cloud is open, and how many phones follow the feed (the cloud's own count, `phones`,
+ * null until the link has it). The link sends it to the relay on its socket on every (re)connect and whenever it
+ * changes; the relay accepts it only from the `cloud` socket, keeps the latest and sends it to its paired consoles
+ * (tablet, admin) on change and on their hello, `{ online: false, phones: null }` while no link is on it. Never sent
+ * to the cloud, the show page or a projector page.
+ */
+export const LINK_CLOUD_TYPE = 'link.cloud';
+/** The most phones a `link.cloud` may count; more reads as unknown. */
+export const LINK_CLOUD_PHONES_MAX = 100_000;
+
+export interface LinkCloud {
+  online: boolean;
+  phones: number | null;
+}
+
+export interface LinkCloudMessage extends LinkCloud {
+  v: ProtocolVersion;
+  type: typeof LINK_CLOUD_TYPE;
+}
+
+export const linkCloudMessage = (s: LinkCloud): LinkCloudMessage => ({ v: PROTOCOL_VERSION, type: LINK_CLOUD_TYPE, online: s.online, phones: s.online ? s.phones : null });
+
+/** A `link.cloud` message (untrusted), or null. A count that isn't a whole number from 0 to LINK_CLOUD_PHONES_MAX reads as
+ * unknown, and so does any count while offline. */
+export function readLinkCloud(message: unknown): LinkCloud | null {
+  if (!message || typeof message !== 'object') return null;
+  const m = message as Record<string, unknown>;
+  if (m.v !== PROTOCOL_VERSION || m.type !== LINK_CLOUD_TYPE || typeof m.online !== 'boolean') return null;
+  const phones = Number.isInteger(m.phones) && (m.phones as number) >= 0 && (m.phones as number) <= LINK_CLOUD_PHONES_MAX ? (m.phones as number) : null;
+  return { online: m.online, phones: m.online ? phones : null };
+}
+
+/** What the relay's consoles hear of the cloud (`link.cloud`), from what each cloud link on it last said (null: nothing
+ * yet, offline until it does): an online one's, else offline; offline with no link on the relay. */
+export function currentLinkCloud(links: readonly (LinkCloud | null)[]): LinkCloud {
+  return links.find((l) => l?.online) ?? { online: false, phones: null };
+}
+
 /** The relay's client list with the cloud's consoles folded in, each as role `console` with its `cloud:` id. */
 export function withCloudConsoles(clients: RelayClients['clients'], cloudIds: readonly string[]): RelayClients['clients'] {
   return [...clients, ...cloudIds.map((clientId) => ({ role: 'console' as const, clientId }))];

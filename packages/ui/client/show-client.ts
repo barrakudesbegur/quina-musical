@@ -8,8 +8,10 @@ import {
   PROTOCOL_VERSION,
   isEvent,
   newReqId,
+  readLinkCloud,
   type CommandRejected,
   type IncomingEvent,
+  type LinkCloud,
   type RelayClients,
   type Role,
   type ShowState,
@@ -72,6 +74,9 @@ export class ShowClient {
   state: ShowState | null = null;
   flow: FlowFields = flowOf(null);
   clients: RelayClients['clients'] = [];
+  /** The laptop's cloud link as the relay last told (`link.cloud`: online, the phones on the feed), null until it does
+   * (a page through the cloud never hears it). */
+  linkCloud: LinkCloud | null = null;
   lastRejection: CommandRejected | null = null;
   private readonly transport: Transport;
   private readonly listeners = new Set<ClientListener>();
@@ -99,7 +104,14 @@ export class ShowClient {
     if (this.started) return this;
     this.started = true;
     this.bus.on((message, { local }) => {
-      if (local || !isEvent(message)) return;
+      if (local) return;
+      const cloud = readLinkCloud(message);
+      if (cloud) {
+        this.linkCloud = cloud;
+        this.changed();
+        return;
+      }
+      if (!isEvent(message)) return;
       this.handle(message);
     });
     this.bus.onOpen = () => void this.send('getState');

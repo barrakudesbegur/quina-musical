@@ -43,7 +43,8 @@ import { acceptUpcoming, forecastWins, freshUpcoming, roundSongs, shouldAskUpcom
 import { canSend, controlsModel, sceneContext } from './logic/scene.ts';
 import { EMPTY_TAB_MEMORY, fallenBetween, helperTabAfter, type HelperTab, type TabMemory } from './logic/standing.ts';
 import { nextSavedCode, resumeCommand } from '../../packages/rules/resume.ts';
-import { consoleAlert, isOnline, looksUnpaired } from './logic/status.ts';
+import { cloudView, consoleAlert, isOnline, looksUnpaired } from './logic/status.ts';
+import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
 import { noCardsWarning } from './logic/no-cards.ts';
 import { testModeAfter } from './logic/tests-mode.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, pushToast, releaseToasts, shownToasts, type Toast, type ToastTone } from './logic/toasts.ts';
@@ -185,6 +186,8 @@ export class ConsoleModel {
 
   /** Commands can reach the engine (relay connected, show page on it). */
   readonly online = $derived(isOnline(this.show.connected, this.show.showOnline));
+  /** The laptop's cloud link as this console knows it (the Núvol and Mòbils chips; logic/status.ts cloudView). */
+  readonly cloud = $derived(cloudView(!this.show.demo && typeof location !== 'undefined' && !isLocalHost(location.hostname), this.show.linkCloud, this.show.clients));
   readonly scene = $derived(sceneContext(this.show.flow, this.show.state));
   readonly controls = $derived(controlsModel({ state: this.show.state, flow: this.show.flow, online: this.online }));
   /** The pad's rules: card numbers, and the printed ones when the catalogue is loaded (else the engine checks). */

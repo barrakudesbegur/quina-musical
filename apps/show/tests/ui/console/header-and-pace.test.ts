@@ -7,7 +7,7 @@ import { DEFAULT_PACE_SEC, HEAT_BANDS } from '../../../../console/logic/engine-r
 import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
 import { recommendedPreset, recoveryNotice } from '../../../../console/logic/pace-panel.ts';
 import { phaseZones, zoneColumns, zoneMarks } from '../../../../console/logic/phase-zones.ts';
-import { driftChip, driftTone, headerChips, linksOf } from '../../../../console/logic/status.ts';
+import { cloudView, driftChip, driftTone, headerChips, linksOf, phonesCount } from '../../../../console/logic/status.ts';
 import { S } from '../../../../console/strings.ts';
 
 test('the Phase zones come from the engine’s Heat bands: each Phase starts where its band does', () => {
@@ -59,6 +59,23 @@ test('header chips: LAN is up only when the laptop’s relay and its show page b
   assert.deepEqual(headerChips(linksOf(true, true)), { cloud: 'unknown', lan: 'up', feed: 'unknown', wii: 'unknown' });
   assert.equal(headerChips(linksOf(true, false)).lan, 'down', 'the show page is closed');
   assert.equal(headerChips(linksOf(false, false)).lan, 'down');
+});
+
+test('Núvol and Mòbils follow the real link (verify #5): the relay\'s word on the LAN, the client list through the cloud', () => {
+  const lan = (online: boolean, phones: number | null) => cloudView(false, { online, phones }, [{ role: 'cloud', clientId: 'laptop' }]);
+  const chips = (connected: boolean, cloud: ReturnType<typeof cloudView>) => {
+    const c = headerChips(linksOf(connected, true, 'unsupported', cloud));
+    return [c.cloud, c.feed, phonesCount(connected, cloud)];
+  };
+  assert.deepEqual(chips(true, lan(true, 312)), ['up', 'up', 312], 'online: «Mòbils 312»');
+  assert.deepEqual(chips(true, lan(true, null)), ['up', 'up', null], 'online, the count not read yet: «Mòbils —»');
+  assert.deepEqual(chips(true, lan(false, null)), ['down', 'down', null], 'the link offline: the phones get nothing new');
+  assert.deepEqual(chips(true, cloudView(false, null, [])), ['unknown', 'unknown', null], 'before the relay says');
+  assert.deepEqual(chips(false, lan(true, 312)), ['unknown', 'unknown', null], 'no relay: nothing known');
+  // A console through the cloud hears no link.cloud: the laptop's list (the link in it) comes only while it is online.
+  assert.deepEqual(chips(true, cloudView(true, null, [{ role: 'show', clientId: 's' }, { role: 'cloud', clientId: 'laptop' }])), ['up', 'up', null]);
+  assert.deepEqual(chips(true, cloudView(true, null, [{ role: 'console', clientId: 'cloud:t' }])), ['down', 'down', null]);
+  assert.equal(S.links.states.unknown, 'encara no disponible');
 });
 
 test('the Drift chip’s tone agrees with its words', () => {

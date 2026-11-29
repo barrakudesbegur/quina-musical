@@ -17,7 +17,7 @@
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
-  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound } from '../logic/status.ts';
+  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import ConnChip from './ConnChip.svelte';
   import HeatMeter from './HeatMeter.svelte';
@@ -35,7 +35,8 @@
   const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
   const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'empty');
   const clock = $derived(clockParts(model.show.now));
-  const chips = $derived(headerChips(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus)));
+  const chips = $derived(headerChips(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud)));
+  const phones = $derived(phonesCount(model.show.connected, model.cloud));
 </script>
 
 <header class="header" data-scene={flow.scene} data-stale={!model.online || undefined}>
@@ -78,8 +79,8 @@
   <div class="header__panel header__panel--links">
     <ul class="header__links" aria-label={S.links.title}>
       {#each HEADER_CHIPS as id (id)}
-        <!-- The phones' count has no source yet: "Mòbils —". -->
-        <ConnChip {id} label={S.links.chips[id]} link={chips[id]} value={id === 'feed' ? null : undefined} />
+        <!-- The phones on the feed, "Mòbils 312", or "Mòbils —" while not known. -->
+        <ConnChip {id} label={S.links.chips[id]} link={chips[id]} value={id === 'feed' ? phones : undefined} />
       {/each}
     </ul>
     {#if model.show.demo}<span class="header__demo">{S.header.demo(model.show.demo)}</span>{/if}

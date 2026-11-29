@@ -24,8 +24,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import {
-  CLOUD_CONSOLES_TYPE, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, makeCommand, publicPlan, readCloudConsoles, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
-  type RelayClients, type RelayPlan, type RemoteStatus, type RemoteStatusMessage, type Role, type ShowState,
+  CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, publicPlan, readCloudConsoles, readLinkCloud, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
+  type LinkCloud, type RelayClients, type RelayPlan, type RemoteStatus, type RemoteStatusMessage, type Role, type ShowState,
 } from '@quina/protocol';
 import type { Transport, TransportHandlers } from '../engine/src/net/bus.ts';
 import { distProblem } from './build-stamp.ts';
@@ -412,6 +412,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   // - Commands come only from paired remotes and the link, and go to the show; `getJournal` only from the link; the test
   //   tools only with `--test`, and never from the link (relay/gate.ts).
   // - The cloud's consoles (`cloud.consoles`) come only from the link, and go out folded into `relay.clients`.
+  // - So does the link's cloud (`link.cloud`: online, the phones on the feed), which goes to the paired consoles only, on
+  //   change and on their hello; offline while no link is on the relay.
   // - Every paired socket hears the relay's test mode (`relay.mode`) right after its hello.
   // - The show engine's `state` is kept per show socket (relay/show-states.ts): a hello hears the latest sender's; when
   //   that engine leaves the listeners get the remaining one's (or it is asked for it), and with none left, no state.
@@ -421,6 +423,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     clientId: string;
     /** The link's latest `cloud.consoles` (only on the `cloud` socket): they leave with its socket. */
     cloudConsoles: string[];
+    /** The link's latest `link.cloud` (only on the `cloud` socket), null until it says. */
+    linkCloud: LinkCloud | null;
   }
   const clients = new Map<Peer, Client>();
   /** The laptop's Game plan (cloud-plan.json or local-plan.json in the link folder, the newest), pushed on change. */
@@ -454,7 +458,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
 
   /** A new connection to the hub; `local` when it comes from this laptop. */
   function attach(peer: Peer, local: boolean): { message(text: string): void; close(): void } {
-    const self: Client = { role: 'unknown', clientId: '', cloudConsoles: [] };
+    const self: Client = { role: 'unknown', clientId: '', cloudConsoles: [], linkCloud: null };
     clients.set(peer, self);
     const message = (data: string): void => {
       let message: Record<string, unknown>;
@@ -482,6 +486,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         peer.send(JSON.stringify(planMessage(PLAN.current())));
         peer.send(JSON.stringify(relayModeMessage(TEST_MODE)));
         if (isConsole(self)) for (const [clientId, status] of remoteStatuses) if (clientId !== self.clientId) peer.send(JSON.stringify(status));
+        if (isConsole(self)) peer.send(linkCloudText());
         broadcast(clientList());
         return;
       }
@@ -502,6 +507,15 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         if (!ids) return;
         self.cloudConsoles = ids;
         broadcast(clientList());
+        return;
+      }
+      // The link's cloud (the consoles' Núvol and Mòbils chips): kept per link socket, sent to the paired consoles.
+      if (message.type === LINK_CLOUD_TYPE) {
+        if (self.role !== 'cloud') return;
+        const status = readLinkCloud(message);
+        if (!status) return;
+        self.linkCloud = status;
+        sendLinkCloud();
         return;
       }
       // ---- the projector screens (D348, D349): a page's clock ping; the supervisor's screens and «Identifica».
@@ -546,8 +560,23 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         rememberRemote(null, self.clientId, { connected: false, battery: null, sinceMs: Date.now() });
       }
       broadcast(clientList());
+      if (self.role === 'cloud') sendLinkCloud();
     };
     return { message, close };
+  }
+
+  /** What the consoles hear of the cloud now (protocol link.cloud), from the links on the relay. */
+  function linkCloudText(): string {
+    return JSON.stringify(linkCloudMessage(currentLinkCloud([...clients.values()].filter((c) => c.role === 'cloud').map((c) => c.linkCloud))));
+  }
+
+  let sentLinkCloud = '';
+  /** The link's cloud changed (or a link left): to the paired consoles, once per change. */
+  function sendLinkCloud(): void {
+    const text = linkCloudText();
+    if (text === sentLinkCloud) return;
+    sentLinkCloud = text;
+    for (const [peer, info] of clients) if (isConsole(info) && peer.open) peer.send(text);
   }
 
   /**

@@ -62,7 +62,7 @@
   const flow = $derived(model.show.flow);
   /** The header's Drift chip, the same one (logic/status.ts driftChip). */
   const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
-  const links = $derived(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus));
+  const links = $derived(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud));
   const THEMES: readonly Theme[] = ['light', 'dark'];
   // The engine's round count (what the total counts is pending U163).
   const subtitle = $derived(S.menu.subtitle(model.label, snap && snap.round.number >= 1 ? S.round(snap.round, model.plan) : null));

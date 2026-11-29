@@ -1,13 +1,13 @@
 // What the always-visible header shows: the connections, the console-wide alert, the round on screen, the
 // Heat and the Drift. Pure: everything comes in as arguments.
-import type { RoundKind, ScheduleInfo, ShowScene, ShowState, ShowStatus } from '@quina/protocol';
+import type { LinkCloud, RelayClients, RoundKind, ScheduleInfo, ShowScene, ShowState, ShowStatus } from '@quina/protocol';
 import { formatDrift } from '../../../packages/rules/time.ts';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
 import type { WiiStatus } from '../wii/session.ts';
 
 export const LINK_NAMES = ['relay', 'show', 'cloud', 'feed', 'wii'] as const;
-/** relay: this console ↔ the laptop's relay; show: the show page on the relay; wii: a remote on this device;
- *  cloud, feed (phones): not wired yet. */
+/** relay: this console ↔ the laptop's relay; show: the show page on the relay; cloud: the show reaches the cloud (the
+ *  laptop's cloud link is online); feed: the phones' feed, live while it does; wii: a remote on this device. */
 export type LinkName = (typeof LINK_NAMES)[number];
 export type LinkState = 'up' | 'down' | 'unknown';
 export type Links = Record<LinkName, LinkState>;
@@ -22,16 +22,54 @@ export function wiiLink(status: WiiStatus): LinkState {
   return status === 'lost' ? 'down' : 'unknown';
 }
 
-/** The connection chips. Cloud and the phones' feed have no source yet, so they read "unknown". */
-export function linksOf(connected: boolean, showOnline: boolean, wii: WiiStatus = 'unsupported'): Links {
+/** What this console knows of the laptop's cloud link: the Núvol and Mòbils chips. */
+export interface CloudView {
+  /** This console reaches the show through the cloud (its page isn't on the laptop's network: endpoints.ts isLocalHost). */
+  viaCloud: boolean;
+  /** The relay's word on the link (`link.cloud`: online, the phones on the feed), null until it says. */
+  link: LinkCloud | null;
+  /** The client list names the laptop's cloud link (role `cloud`). Through the cloud, the laptop's list comes only while
+   * the link is online (the cloud's mergedClients). */
+  linkListed: boolean;
+}
+
+/** Nothing known of the cloud (a test, the demo). */
+export const NO_CLOUD: CloudView = Object.freeze({ viaCloud: false, link: null, linkListed: false });
+
+/** This console's CloudView from what it hears: its page's place, the relay's `link.cloud` and the client list. */
+export const cloudView = (viaCloud: boolean, link: LinkCloud | null, clients: RelayClients['clients']): CloudView => ({
+  viaCloud,
+  link,
+  linkListed: clients.some((c) => c.role === 'cloud'),
+});
+
+/**
+ * The cloud's chip: up while the show reaches the cloud. On the laptop's network the relay says (`link.cloud`); through
+ * the cloud, the laptop's link is listed only while it is online. Unknown without the relay, or before it says.
+ */
+function cloudLink(connected: boolean, cloud: CloudView): LinkState {
+  if (!connected) return 'unknown';
+  if (cloud.viaCloud) return cloud.linkListed ? 'up' : 'down';
+  return cloud.link ? (cloud.link.online ? 'up' : 'down') : 'unknown';
+}
+
+/** The connection chips. The phones' feed is live exactly while the show reaches the cloud (the phones follow the cloud). */
+export function linksOf(connected: boolean, showOnline: boolean, wii: WiiStatus = 'unsupported', cloud: CloudView = NO_CLOUD): Links {
+  const toCloud = cloudLink(connected, cloud);
   return {
     relay: connected ? 'up' : 'down',
     // Without the relay we can't know whether the show page is open.
     show: !connected ? 'unknown' : showOnline ? 'up' : 'down',
-    cloud: 'unknown',
-    feed: 'unknown',
+    cloud: toCloud,
+    feed: toCloud,
     wii: wiiLink(wii),
   };
+}
+
+/** The Mòbils chip's count: the phones following the feed, as the laptop's link read it from the cloud; null ("—") when
+ * not known (no relay, the cloud down, not read yet, or a console through the cloud, which the relay doesn't tell). */
+export function phonesCount(connected: boolean, cloud: CloudView): number | null {
+  return connected && !cloud.viaCloud && cloud.link?.online ? cloud.link.phones : null;
 }
 
 /** The header's chips (the menu lists every link): the cloud, the LAN link to the laptop, the phones, the Wii. */

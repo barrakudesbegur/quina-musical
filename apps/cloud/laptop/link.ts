@@ -6,7 +6,9 @@
 // latest state, client list, drum snapshot and screens again on each cloud connection. Towards the show it sends only `getJournal` and
 // the consoles' commands, which the cloud has already checked, so a cloud problem can't touch playback, and the
 // list of consoles connected through the cloud (`cloud.consoles`, D234's lock: their `cloud:<id>`s, the `from` on
-// their commands), so the engine lets go of a two-level button a cloud console held when it goes.
+// their commands), so the engine lets go of a two-level button a cloud console held when it goes. It also tells the relay
+// whether it is online and how many phones follow the feed (`link.cloud`, the consoles' Núvol and Mòbils chips), the
+// count read from the cloud's /api/stats every `phonesEveryMs` while online.
 //
 // To the cloud it authenticates with an Access service token (headers, which a browser WebSocket can't set).
 // Offline, it keeps journalling to disk; on reconnect the cloud's ackSeq says where to resume. It also keeps the
@@ -18,7 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { cloudConsolesMessage, isEvent, newReqId, PROTOCOL_VERSION, type JournalEntry } from '@quina/protocol';
+import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, type JournalEntry } from '@quina/protocol';
 import { LINK } from '../src/config.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { reconnectDelayMs } from '@quina/protocol';
@@ -44,7 +46,12 @@ export interface LinkOptions {
   /** Reconnect backoff to the cloud (tests shorten it). */
   reconnectFirstMs?: number;
   reconnectCapMs?: number;
+  /** How often the phones on the feed are read (GET /api/stats) while online, for the consoles' Mòbils chip. */
+  phonesEveryMs?: number;
 }
+
+/** The phones on the feed are read this often while the cloud is online: a glance on a chip, one request each. */
+export const PHONES_EVERY_MS = 30_000;
 
 export interface LinkStatus {
   relay: boolean;
@@ -102,6 +109,12 @@ export class CloudLink {
   private lastStatusWriteMs = 0;
   private showConnected = false;
   private running = false;
+  /** Phones following the feed, as the cloud last said (null: not known since the cloud came online). */
+  private phones: number | null = null;
+  private phonesReadAtMs = 0;
+  private readingPhones = false;
+  /** The `link.cloud` last sent on the relay socket. */
+  private sentLinkCloud = '';
 
   constructor(options: LinkOptions) {
     this.options = {
@@ -110,6 +123,7 @@ export class CloudLink {
       random: Math.random,
       reconnectFirstMs: LINK.reconnectFirstMs,
       reconnectCapMs: LINK.reconnectCapMs,
+      phonesEveryMs: PHONES_EVERY_MS,
       ...options,
     };
     this.journal = new JournalCopy(options.dataDir);
@@ -159,6 +173,7 @@ export class CloudLink {
       this.requestJournal(this.nextWanted());
       // The relay dropped the cloud's consoles with the old socket.
       if (this.consoleIds.length > 0) this.sendConsoleIds();
+      this.sendLinkCloud(true);
     });
     ws.on('message', (data) => this.onRelayMessage(String(data)));
     ws.on('close', () => {
@@ -258,6 +273,8 @@ export class CloudLink {
       this.cloudState = 'online';
       this.log('cloud: connected');
       this.sendHello();
+      this.sendLinkCloud();
+      void this.readPhones();
     });
     ws.on('message', (data) => {
       let message: unknown;
@@ -280,12 +297,15 @@ export class CloudLink {
       this.cloudPlan = null;
       this.offeredPlanAtMs = null;
       this.fetching = null; // a fetch cut off is asked again after the next welcome
+      this.phones = null;
       if (code === CLOSE.replaced) {
         this.cloudState = 'replaced';
+        this.sendLinkCloud();
         this.log('cloud: another laptop took over; this link stops uploading (restart it to take over again)');
         return;
       }
       this.cloudState = 'offline';
+      this.sendLinkCloud();
       if (!this.running) return;
       if (this.cloudOpenedAtMs && this.options.now() - this.cloudOpenedAtMs >= LINK.stableAfterMs) this.cloudAttempt = 0;
       this.cloudOpenedAtMs = 0;
@@ -367,6 +387,37 @@ export class CloudLink {
 
   private sendConsoleIds(): void {
     if (this.relay?.readyState === WebSocket.OPEN) this.relay.send(JSON.stringify(cloudConsolesMessage(this.consoleIds)));
+  }
+
+  /** Online, and the phones on the feed, to the relay for its consoles (protocol `link.cloud`): on a change, or `again`. */
+  private sendLinkCloud(again = false): void {
+    if (this.relay?.readyState !== WebSocket.OPEN) return;
+    const text = JSON.stringify(linkCloudMessage({ online: this.cloudState === 'online', phones: this.phones }));
+    if (!again && text === this.sentLinkCloud) return;
+    this.sentLinkCloud = text;
+    this.relay.send(text);
+  }
+
+  /** The phones following the feed now, from the cloud's /api/stats (the laptop's token may read it). A failed read keeps
+   * the last count; it goes with the connection. */
+  private async readPhones(): Promise<void> {
+    if (this.readingPhones || this.cloudState !== 'online') return;
+    this.readingPhones = true;
+    this.phonesReadAtMs = this.options.now();
+    try {
+      const base = this.options.cloudUrl.replace(/^ws/, 'http').replace(/\/ws\/show$/, '');
+      const res = await fetch(`${base}/api/stats`, { headers: this.options.cloudHeaders, signal: AbortSignal.timeout(LINK.mediaFetchTimeoutMs) });
+      const stats: unknown = res.ok ? await res.json() : null;
+      const phones = stats && typeof stats === 'object' ? (stats as { phonesConnected?: unknown }).phonesConnected : undefined;
+      if (this.cloudState === 'online' && Number.isInteger(phones) && (phones as number) >= 0) {
+        this.phones = phones as number;
+        this.sendLinkCloud();
+      }
+    } catch {
+      // Unreachable for a moment: the next read tries again.
+    } finally {
+      this.readingPhones = false;
+    }
   }
 
   /** Keep the cloud's plan on disk, for the laptop's screens with no internet; then settle a local plan. */
@@ -500,6 +551,7 @@ export class CloudLink {
     if (this.cloud?.readyState === WebSocket.OPEN && now - this.lastSentAtMs >= LINK.keepaliveMs) {
       this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.ping', sentAtMs: now });
     }
+    if (this.cloudState === 'online' && now - this.phonesReadAtMs >= this.options.phonesEveryMs) void this.readPhones();
   }
 
   private log(line: string): void {
