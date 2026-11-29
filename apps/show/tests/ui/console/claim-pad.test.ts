@@ -1,9 +1,26 @@
 // The claim pad (D110, D126): chips with «+ Candidat», a number no printed card has refused in private, the claim
-// «Comprovar» sends, and the engine's `unknownCard` rejection marking the chips it names.
+// «Comprovar» sends, and the engine's `unknownCard` rejection marking the chips it names. And F8: no song lands while
+// it's open (the round kept in Aguanta, let go as the pad closes).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addTyped, openPad, padAfterUnknown, padClaim, padKey, removeChip, type ClaimPadRules, type ClaimPadState } from '../../../../console/logic/claim-pad.ts';
+import type { ShowState } from '@quina/protocol';
+import {
+  addTyped,
+  NO_PAD_HOLD,
+  openPad,
+  PAD_HOLD,
+  padAfterUnknown,
+  padClaim,
+  padHoldAfter,
+  padKey,
+  padReleaseCommand,
+  removeChip,
+  type ClaimPadRules,
+  type ClaimPadState,
+  type PadHold,
+} from '../../../../console/logic/claim-pad.ts';
 import { S } from '../../../../console/strings.ts';
+import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 
 const PRINTED = new Set([57, 123, 204]);
 const rules: ClaimPadRules = { maxDigits: 4, max: 9999, maxCards: 3, known: (id) => PRINTED.has(id) };
@@ -67,4 +84,53 @@ test('the pad says what «Comprovar» claims', () => {
   assert.equal(S.numpad.submit([57]), 'Comprovar el #57');
   assert.equal(S.numpad.submit([57, 204]), 'Comprovar 2 cartrons');
   assert.equal(S.numpad.submitNote('line', [57, 204]), 'Línia · #57 i #204');
+});
+
+const NOW = 1_800_000_000_000;
+const at = (name: string) => FIXTURES[name]!(NOW).state as ShowState;
+/** The snapshots one after another, the pad open throughout: each step's ask, and the memory at the end. */
+function run(states: ShowState[], open = true, memory: PadHold = NO_PAD_HOLD) {
+  const asks: boolean[] = [];
+  for (const state of states) {
+    const step = padHoldAfter(state, memory, open);
+    asks.push(step.ask);
+    memory = step.memory;
+  }
+  return { asks, memory };
+}
+
+test('F8: opening the pad over a round in play holds it in Aguanta, once, and again after any let-go while it is open', () => {
+  assert.deepEqual(PAD_HOLD, { on: true, duck: false }, 'Aguanta (the song at full volume), never Parlem (D363)');
+  // Opens while a song plays; the next snapshot still says playing (the hold on its way): asked once.
+  const opened = run([at('play'), at('play')]);
+  assert.deepEqual(opened.asks, [true, false]);
+  assert.deepEqual(opened.memory, { held: true, asked: true });
+  // The Aguanta shows; then Parlem is tapped off on the pad (or the remote's B let go): playing again, asked again.
+  const letGo = run([at('stay'), at('play'), at('stay')], true, opened.memory);
+  assert.deepEqual(letGo.asks, [false, true, false]);
+  // A Spin in flight is held too (the Aguanta cancels it, as Aguanta does), and a Suspens.
+  assert.equal(run([at('spin')]).asks[0], true);
+  assert.equal(run([at('suspense')]).asks[0], true);
+});
+
+test('F8: already held (Parlem, Aguanta, Pausa), or in a Check or a Celebration, the pad asks for nothing', () => {
+  for (const name of ['hold', 'stay', 'pause', 'check', 'celebration', 'roundStart']) {
+    const { asks, memory } = run([at(name)]);
+    assert.deepEqual(asks, [false], name);
+    assert.equal(memory.held, false, `${name}: nothing of the pad's to let go`);
+  }
+  assert.deepEqual(run([at('play')], false).asks, [false], 'the pad closed: nothing');
+});
+
+test("F8: closing the pad lets its Aguanta go; Parlem chosen since, someone else's Hold, or a claim's Check stay", () => {
+  const held = { held: true, asked: false };
+  assert.deepEqual(padReleaseCommand(at('stay'), held), { on: false }, 'the round plays on as before');
+  assert.equal(padReleaseCommand(at('hold'), held), null, 'Parlem pressed on the pad: the presenters\' choice stays');
+  assert.equal(padReleaseCommand(at('pause'), held), null);
+  assert.equal(padReleaseCommand(at('stay'), NO_PAD_HOLD), null, 'an Aguanta that was on before the pad opened');
+  assert.deepEqual(padReleaseCommand(at('play'), { held: true, asked: true }), { on: false }, 'closed before its Aguanta showed: both reach the engine, in order');
+  assert.equal(padReleaseCommand(null, held), null);
+  // The claim went: its Check takes the round over, and the pad's memory goes (the pad is closed by then).
+  assert.deepEqual(run([at('stay'), at('check')], false, held).memory, NO_PAD_HOLD);
+  assert.deepEqual(run([at('stay')], false, held).memory, held, 'the claim on its way (an unknown card brings the pad back): kept');
 });

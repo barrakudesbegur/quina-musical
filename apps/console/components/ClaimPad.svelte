@@ -11,6 +11,8 @@
   A number that isn't a printed card is refused here, in private: it stays typed, in red, and shakes once; a chip the
   engine refused (its `unknownCard` rejection) comes back marked. Physical keys: digits, Backspace, Delete, + (Un
   Candidat), Enter (Comprovar), Escape (Torna a la quina). The pad's state is the model's (logic/claim-pad.ts).
+  While it's open no song lands (F8): the model keeps the round in Aguanta, the song at full volume (Parlem is still
+  the presenters' to press), and «Torna a la quina» lets it go.
 -->
 <script lang="ts">
   import IconButton from '../../../packages/ui/components/IconButton.svelte';

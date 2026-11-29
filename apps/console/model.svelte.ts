@@ -22,7 +22,22 @@ import { EMPTY_LANDING_LOG, countedSongs, recordLandings, roundCards, roundKey, 
 import { cardsInPlay } from './logic/possible-winners.ts';
 import { addAnswer, refusalError, type CardsAddOutcome } from './logic/cards-add.ts';
 import { LockPresses, NO_PRESSES, consoleIds, heldByOther, isLockRefusal, lockedBy, type LockSource, type OwnPresses } from './logic/two-level-lock.ts';
-import { addTyped, openPad, padAfterUnknown, padClaim, padKey, removeChip, type AddOutcome, type ClaimPadRules, type ClaimPadState } from './logic/claim-pad.ts';
+import {
+  addTyped,
+  NO_PAD_HOLD,
+  openPad,
+  PAD_HOLD,
+  padAfterUnknown,
+  padClaim,
+  padHoldAfter,
+  padKey,
+  padReleaseCommand,
+  removeChip,
+  type AddOutcome,
+  type ClaimPadRules,
+  type ClaimPadState,
+  type PadHold,
+} from './logic/claim-pad.ts';
 import { defaultAction } from './logic/default-action.ts';
 import {
   checkFinalist,
@@ -172,6 +187,8 @@ export class ConsoleModel {
   private readonly lockRefusalListeners = new Set<(reqId: string) => void>();
   /** The claim the pad sent last: the engine's `unknownCard` rejection brings it back, its chips marked (D126). */
   private padSent: { reqId: string; claim: CommandFields['claim'] } | null = null;
+  /** What the claim pad did about the round's Hold (F8: no song lands while it's open; logic/claim-pad.ts). Not reactive. */
+  private padHold: PadHold = NO_PAD_HOLD;
   /** The finalists' pad as it was sent: a refusal of the set brings it back, the refused numbers in red. */
   private finaleSent: { reqId: string; pad: FinalePadState } | null = null;
   /** The finale was on in the last snapshot (the Dempeus tab is selected as it starts). Not reactive. */
@@ -308,6 +325,7 @@ export class ConsoleModel {
         const drafts = followWinners(this.winnerDrafts, event.winners);
         if (drafts !== this.winnerDrafts) this.winnerDrafts = drafts;
         this.resendWinners();
+        this.keepPadHold(event);
         // a-glide: Pausa turns on or off, so A's badge moves: note where it is before the screen changes (D128).
         const paused = event.pause != null;
         if (paused !== this.pausedSeen) captureA();
@@ -385,13 +403,35 @@ export class ConsoleModel {
     return reqId;
   };
 
-  /** Open the claim pad. */
+  /** Open the claim pad: from now until it closes, no song lands (F8). */
   openPad(): void {
     this.pad = openPad();
+    this.padHold = NO_PAD_HOLD;
+    this.keepPadHold(this.show.state);
   }
 
+  /** «Torna a la quina»: the pad closes, and the round plays on as it did before it opened (F8). */
   closePad(): void {
     this.pad = null;
+    this.releasePadHold();
+  }
+
+  /**
+   * F8: while the claim pad is open, the round is kept in Aguanta (logic/claim-pad.ts padHoldAfter), as it opens and
+   * after any let-go. Quietly, as the lock's mirror: a command that can't leave, or a refusal, toasts nothing.
+   */
+  private keepPadHold(state: ShowState | null): void {
+    if (!state) return;
+    const step = padHoldAfter(state, this.padHold, this.pad !== null);
+    if (step.ask && this.show.send('hold', PAD_HOLD) === null) return;
+    this.padHold = step.memory;
+  }
+
+  /** The pad's Aguanta goes (the pad closed without a claim, or its claim was refused). */
+  private releasePadHold(): void {
+    const release = padReleaseCommand(this.show.state, this.padHold);
+    if (release) this.show.send('hold', release);
+    this.padHold = NO_PAD_HOLD;
   }
 
   padPress(key: PadKey): void {
@@ -622,12 +662,17 @@ export class ConsoleModel {
         return;
       }
     }
-    // A number that isn't a printed card (D126): privately, on the pad, never as a toast.
+    // A number that isn't a printed card (D126): privately, on the pad, never as a toast. The pad's Aguanta stays on.
     const sent = this.padSent;
     if (rejection.reason === 'unknownCard' && sent?.reqId === rejection.reqId) {
       this.padSent = null;
       this.pad = padAfterUnknown(sent.claim, rejection.detail);
       return;
+    }
+    // The pad's claim refused for any other reason (the toast says why): the round plays on, as when the pad closes.
+    if (sent?.reqId === rejection.reqId) {
+      this.padSent = null;
+      this.releasePadHold();
     }
     // The finalists the pad sent, refused (D168): back on the pad, privately, the refused number in red.
     const finale = rejection.cmd === 'finale' ? finaleRefusal(rejection.reason, rejection.detail) : null;

@@ -3,7 +3,7 @@
 // prize, of the kind the show is at (show-data.ts claimKind: the pad never asks, F13). A number that isn't a printed card is refused here, in private: it stays
 // typed, in red, and nothing reaches the engine. The console knows the printed numbers from the cards catalogue when
 // it has one; without it the engine checks, and its `unknownCard` rejection names the chips to mark. Pure.
-import type { CommandFields } from '@quina/protocol';
+import type { CommandFields, ShowState } from '@quina/protocol';
 import { padPress, padValue, type PadKey, type PadLimits } from './numpad.ts';
 import type { ClaimKind } from './show-data.ts';
 
@@ -69,4 +69,50 @@ export const claimedCards = (claim: CommandFields['claim']): number[] => claim.c
 export function padAfterUnknown(claim: CommandFields['claim'], detail: string | null | undefined): ClaimPadState {
   const unknown = new Set((detail ?? '').split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0));
   return { digits: '', refused: false, chips: claimedCards(claim).map((cardId) => ({ cardId, unknown: unknown.has(cardId) })) };
+}
+
+// ---- F8: no song lands while the pad is open ------------------------------------------------------------------
+// The pad keeps the round in Aguanta, the Stay (`hold {duck: false}`: the song plays on at full volume and nothing
+// lands, as the presenters' Aguanta does; opening the pad still never turns Parlem on, D363): as it opens over a round
+// in play, and again whenever the round is let go while it's still open (Parlem tapped off on the pad, the remote's B
+// let go, another console's Aguanta tapped off). Already held (Parlem, Aguanta, Pausa) it asks for nothing, and in a
+// Check or a Celebration nothing lands by itself. Closing the pad without a claim lets its Aguanta go; a claim's Check
+// takes the round over from it.
+
+/** The pad's Aguanta. */
+export const PAD_HOLD: CommandFields['hold'] = { on: true, duck: false };
+
+/** What the pad did about the round's Hold. */
+export interface PadHold {
+  /** The pad put the round in Aguanta: closing it without a claim lets that go. */
+  held: boolean;
+  /** Its Aguanta was asked for and no Hold has shown since: it isn't asked for again until one has. */
+  asked: boolean;
+}
+
+export const NO_PAD_HOLD: PadHold = Object.freeze({ held: false, asked: false });
+
+/**
+ * A snapshot (or the pad opening): whether to ask for the pad's Aguanta now, and what the pad remembers after.
+ * `open`: the pad is open on this console.
+ */
+export function padHoldAfter(state: ShowState, memory: PadHold, open: boolean): { ask: boolean; memory: PadHold } {
+  // A claim's Check took over, or another scene: the pad holds nothing any more.
+  if (state.scene !== 'play') return { ask: false, memory: NO_PAD_HOLD };
+  // Held (the pad's Aguanta, Parlem, Pausa): nothing to ask; a later let-go asks again.
+  if (state.status === 'hold' || state.pause !== null) return { ask: false, memory: memory.asked ? { ...memory, asked: false } : memory };
+  const wouldPlay = state.status === 'playing' || state.status === 'transition';
+  if (!open || memory.asked || !wouldPlay) return { ask: false, memory };
+  return { ask: true, memory: { held: true, asked: true } };
+}
+
+/**
+ * Closing the pad without a claim (or the claim refused): what lets its Aguanta go, so the round plays on as before; a
+ * Hold the presenters chose since (Parlem) stays. One asked for and not seen yet goes too: the engine takes the two in
+ * order.
+ */
+export function padReleaseCommand(state: ShowState | null, memory: PadHold): CommandFields['hold'] | null {
+  if (!memory.held || !state || state.scene !== 'play' || state.pause !== null) return null;
+  if (memory.asked) return { on: false };
+  return state.status === 'hold' && state.hold?.ducked === false ? { on: false } : null;
 }
