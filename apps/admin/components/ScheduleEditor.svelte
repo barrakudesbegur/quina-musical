@@ -6,7 +6,7 @@
   import { formatClock } from '../../../packages/rules/time.ts';
   import type { PlanSession } from '../state/plan-session.svelte.ts';
   import { errorsAt } from '../logic/plan-check.ts';
-  import { doorsAfterStart, fromLocalInput, plannedEndMs, throwSlots, toLocalInput, withThrow, withoutThrow } from '../logic/plan-edit.ts';
+  import { doorsAfterStart, fromNightInput, plannedEndMs, throwSlots, toNightInput, withThrow, withoutThrow } from '../logic/plan-edit.ts';
   import { roundAt } from '../../../packages/ui/plan.ts';
   import { S } from '../strings.ts';
 
@@ -25,7 +25,7 @@
 
   /** An empty or junk doors' time leaves the field out, as a plan without it reads (the protocol's `doorsAtMs?`). */
   function setDoors(value: string): void {
-    const ms = fromLocalInput(value);
+    const ms = fromNightInput(value);
     if (ms === null) delete session.draft.schedule.doorsAtMs;
     else session.draft.schedule.doorsAtMs = ms;
   }
@@ -51,8 +51,8 @@
       <input
         id="schedule-doors"
         type="datetime-local"
-        value={toLocalInput(schedule.doorsAtMs ?? null)}
-        max={toLocalInput(schedule.startAtMs) || undefined}
+        value={toNightInput(schedule.doorsAtMs ?? null)}
+        max={toNightInput(schedule.startAtMs) || undefined}
         aria-invalid={doorsLate}
         aria-describedby={doorsLate ? 'schedule-doors-late' : undefined}
         onchange={(e) => setDoors(e.currentTarget.value)}
@@ -64,7 +64,7 @@
     </div>
     <div class="field">
       <label class="field__label" for="schedule-start">{S.schedule.start}</label>
-      <input id="schedule-start" type="datetime-local" value={toLocalInput(schedule.startAtMs)} onchange={(e) => (session.draft.schedule.startAtMs = fromLocalInput(e.currentTarget.value))} />
+      <input id="schedule-start" type="datetime-local" value={toNightInput(schedule.startAtMs)} onchange={(e) => (session.draft.schedule.startAtMs = fromNightInput(e.currentTarget.value))} />
       {#if schedule.startAtMs !== null}
         <button type="button" class="schedule__clear" onclick={() => (session.draft.schedule.startAtMs = null)}>{S.schedule.clearStart}</button>
       {/if}

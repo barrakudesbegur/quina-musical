@@ -7,6 +7,7 @@ import type { PlannedThrow } from '@quina/protocol';
 import { PLAN_VERSION, breakMinutes, quinaNumber, type CheatSheet, type GamePlan, type Prize, type PrizeBundle, type RoundPlan, type SchedulePlan } from '../../../packages/ui/plan.ts';
 import { cardTypeSides, defaultCardType, roundCardType, roundSide, type RoundKind } from '@quina/protocol';
 import { typeSideLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
+import { fromNightWallTime, nightWallTime } from '../../../packages/rules/time.ts';
 
 export const blankPrize = (headline = false): Prize => ({ title: '', detail: null, sponsorId: null, image: null, headline });
 
@@ -264,22 +265,23 @@ export function removeSponsor(plan: GamePlan, id: string): { plan: GamePlan; cle
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Epoch ms → the value of an `<input type="datetime-local">` in this device's time zone ("" for null). */
-export function toLocalInput(ms: number | null): string {
+/** Epoch ms → the value of an `<input type="datetime-local">` at the night's place (Europe/Madrid, as every screen
+ * shows it, whatever this device's time zone), "" for null. */
+export function toNightInput(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms)) return '';
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const w = nightWallTime(ms);
+  return `${w.year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
 }
 
-/** An `<input type="datetime-local">` value → epoch ms in this device's time zone; null when empty or junk. */
-export function fromLocalInput(value: string): number | null {
+/** An `<input type="datetime-local">` value, read at the night's place → epoch ms; null when empty or junk. */
+export function fromNightInput(value: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
   if (!m) return null;
-  const [y, mo, d, h, mi, s] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)));
-  const date = new Date(y, mo - 1, d, h, mi, s);
-  // Reject dates the Date constructor rolled over (2026-02-30 → March 2).
-  if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
-  return date.getTime();
+  const [year, month, day, hour, minute, second] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)));
+  // Reject dates that would roll over (2026-02-30 → March 2).
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return null;
+  return fromNightWallTime({ year, month, day, hour, minute, second });
 }
 
 /** The doors open (`doorsAtMs`, D150) after the first round's start: checkGamePlan refuses it, and the field says so. */

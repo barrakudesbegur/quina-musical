@@ -89,21 +89,68 @@ export function formatCountdown(totalSec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** A local clock time split for display: "10:14" and "pm". 12-hour clock, as the user asked for every screen. */
+/**
+ * The night's place (Begur): every clock time on every screen is its time there, whatever time zone the device is set
+ * to (a phone from abroad, a laptop left on another zone), so the start, the ends and the schedule agree everywhere.
+ */
+export const NIGHT_TIME_ZONE = 'Europe/Madrid';
+
+/** A wall-clock time at the night's place: month 1–12, hour 0–23. */
+export interface WallTime {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+const NIGHT_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: NIGHT_TIME_ZONE,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+/** The wall-clock time at the night's place of an epoch-ms moment. */
+export function nightWallTime(ms: number): WallTime {
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(NIGHT_PARTS.formatToParts(ms).find((p) => p.type === type)?.value ?? 0);
+  return { year: part('year'), month: part('month'), day: part('day'), hour: part('hour') % 24, minute: part('minute'), second: part('second') };
+}
+
+/**
+ * The epoch-ms moment a wall-clock time at the night's place names (the inverse of nightWallTime): the zone's offset
+ * there, checked once more across a daylight-saving change. An hour the spring change skips reads as the one after it.
+ */
+export function fromNightWallTime(w: WallTime): number {
+  const asUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
+  let ms = asUtc;
+  for (let i = 0; i < 2; i++) {
+    const seen = nightWallTime(ms);
+    ms = asUtc - (Date.UTC(seen.year, seen.month - 1, seen.day, seen.hour, seen.minute, seen.second) - ms);
+  }
+  return ms;
+}
+
+/** A clock time at the night's place split for display: "10:14" and "pm". 12-hour clock, as the user asked for every
+ * screen. */
 export interface ClockParts {
   time: string;
   period: 'am' | 'pm';
 }
 
-/** The parts of a local clock time, or null without a time. Midnight is "12:00 am", noon "12:00 pm". */
+/** The parts of a clock time at the night's place, or null without a time. Midnight is "12:00 am", noon "12:00 pm". */
 export function clockParts(ms: number | null | undefined): ClockParts | null {
   if (!ms) return null;
-  const d = new Date(ms);
-  const h = d.getHours();
-  return { time: `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, period: h < 12 ? 'am' : 'pm' };
+  const { hour: h, minute } = nightWallTime(ms);
+  return { time: `${h % 12 || 12}:${String(minute).padStart(2, '0')}`, period: h < 12 ? 'am' : 'pm' };
 }
 
-/** "10:14 pm", 12-hour local clock time, or "—". */
+/** "10:14 pm", 12-hour clock time at the night's place, or "—". */
 export function formatClock(ms: number | null | undefined): string {
   const parts = clockParts(ms);
   return parts ? `${parts.time} ${parts.period}` : '—';

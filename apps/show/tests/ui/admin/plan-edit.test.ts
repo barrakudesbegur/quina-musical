@@ -18,7 +18,7 @@ import {
   withCardType,
   withRoundKind,
   blankPrize,
-  fromLocalInput,
+  fromNightInput,
   lockedRoundCount,
   movePrize,
   moveRound,
@@ -33,7 +33,7 @@ import {
   sortBundle,
   sponsorIdFor,
   sponsorUsage,
-  toLocalInput,
+  toNightInput,
 } from '../../../../admin/logic/plan-edit.ts';
 
 const numbers = (rounds: { number: number }[]) => rounds.map((r) => r.number);
@@ -265,15 +265,19 @@ test('removing a sponsor clears its prizes and says how many', () => {
   assert.equal(checkGamePlan(plan).ok, true);
 });
 
-test('local date-time inputs round-trip in this time zone, junk reads as null', () => {
-  const ms = new Date(2026, 11, 26, 18, 30).getTime();
-  assert.equal(toLocalInput(ms), '2026-12-26T18:30');
-  assert.equal(fromLocalInput('2026-12-26T18:30'), ms);
-  assert.equal(fromLocalInput(toLocalInput(ms)), ms);
-  assert.equal(toLocalInput(null), '');
-  assert.equal(fromLocalInput(''), null);
-  assert.equal(fromLocalInput('2026-02-30T10:00'), null);
-  assert.equal(fromLocalInput('demà'), null);
+test("the schedule's date-time inputs are the night's place's time (Europe/Madrid), whatever this device's zone; junk reads as null", () => {
+  const ms = Date.UTC(2026, 11, 26, 17, 30); // 18:30 in Begur (CET, UTC+1)
+  assert.equal(toNightInput(ms), '2026-12-26T18:30');
+  assert.equal(fromNightInput('2026-12-26T18:30'), ms);
+  assert.equal(fromNightInput(toNightInput(ms)), ms);
+  const summer = Date.UTC(2026, 6, 4, 19, 0); // 21:00 in Begur (CEST, UTC+2)
+  assert.equal(toNightInput(summer), '2026-07-04T21:00');
+  assert.equal(fromNightInput('2026-07-04T21:00'), summer);
+  assert.equal(toNightInput(null), '');
+  assert.equal(fromNightInput(''), null);
+  assert.equal(fromNightInput('2026-02-30T10:00'), null);
+  assert.equal(fromNightInput('2026-12-26T24:30'), null);
+  assert.equal(fromNightInput('demà'), null);
 });
 
 test('the planned end adds the rounds and the Intervals between them', () => {
