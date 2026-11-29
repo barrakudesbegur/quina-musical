@@ -219,25 +219,19 @@ test('the card type: marked after the lead, before the first reveal; a wrong typ
   assert.deepEqual(entered.filter((a) => a.name === 'check-type'), [{ name: 'check-type', ok: false }], 'joined after the cue');
 });
 
-test("a fallen standing Check ends with `check-fallen` (not `check-result`); a valid one with the plaque's `check-result`", () => {
+test("the Desgraciat round's Check plays no Check moment on the projector (D383): it stays on the round", () => {
   const state = FIXTURES.checkFallen(NOW).state;
-  const check = state.check;
-  assert.ok(check);
-  const at = (s: FlowState, ms: number) => momentsOf(viewOf(s), inputs(ms));
-  const sank = check.revealed.length - 1;
-  const markAt = check.revealed[sank].atMs + check.revealed[sank].durationMs;
-  const playing: FlowState = { ...state, check: { ...check, revealed: check.revealed.map((r) => ({ ...r, atMs: r.atMs + 10_000 })) } };
-  assert.deepEqual(diffMoments(at(playing, markAt + 10_000 - 1), at(playing, markAt + 10_000)), [{ name: 'check-step', index: sank, songId: 41, state: 'landed' }]);
-  const cued: FlowState = { ...state, check: { ...check, cue: 'fail' } };
-  assert.deepEqual(diffMoments(at(state, NOW), at(cued, NOW)), [{ name: 'check-fallen', cardId: 23 }]);
-
+  assert.ok(state.check);
+  const cued: FlowState = { ...state, check: { ...state.check, cue: 'fail' } };
   const valid = FIXTURES.checkStandingValid(NOW).state;
   assert.ok(valid.check);
   const passed: FlowState = { ...valid, check: { ...valid.check, cue: 'pass' } };
-  const entered = momentsOf(viewOf(passed), inputs(NOW));
-  assert.equal(entered.check?.result, 'complete');
-  assert.deepEqual(names(diffMoments(null, entered)), ['scene-enter', 'check-enter'], 'joining late never replays the result');
-  assert.deepEqual(diffMoments(momentsOf(viewOf(valid), inputs(NOW)), entered), [{ name: 'check-result', result: 'complete' }]);
+  const checkMoments = (from: FlowState | null, to: FlowState) =>
+    names(diffMoments(from && momentsOf(viewOf(from), inputs(NOW)), momentsOf(viewOf(to), inputs(NOW)))).filter((n) => n.startsWith('check-'));
+  assert.deepEqual(checkMoments(FIXTURES.desgraciatLast(NOW).state, state), [], 'no check-enter');
+  assert.deepEqual(checkMoments(state, cued), [], 'no check-fallen');
+  assert.deepEqual(checkMoments(valid, passed), [], 'no check-result');
+  assert.deepEqual(checkMoments(null, passed), []);
 });
 
 test("the Desgraciat celebration: `celebrate` as a Quina's (D331)", () => {

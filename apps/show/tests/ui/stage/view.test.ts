@@ -267,7 +267,8 @@ test("check: the badge is named from card-types.json; a wrong type's ✗ only fr
 test('nothing tells the room the result before the cue: no verdict, no ✗ on the type, no word of it', () => {
   for (const name of FIXTURE_NAMES) {
     const state = FIXTURES[name](NOW).state;
-    if (!state.check || state.check.cue !== null) continue;
+    // The Desgraciat's Check never shows (D383): its own test below.
+    if (!state.check || state.check.cue !== null || state.round.kind === 'desgraciat') continue;
     for (const catalog of [CATALOG, null]) {
       const view = stageView(state, flowOf(state), SAMPLE_PLAN, catalog);
       if (view.body.scene !== 'check') return assert.fail(`${name}: not check`);
@@ -286,7 +287,6 @@ test('at the cue: the result as the cue says, its look from the finding', () => 
   assert.equal(at(FIXTURES.checkCuePass(NOW).state), 'complete');
   assert.equal(at(FIXTURES.checkCueFail(NOW).state), 'incomplete');
   assert.equal(at(FIXTURES.checkCelebrateNext(NOW).state), 'incomplete', "the last card's ✗, while one more press starts the Celebration");
-  assert.equal(at(FIXTURES.checkCueFallen(NOW).state), 'fallen');
   assert.equal(at(cued('checkWrongType', 'fail')), 'notValid');
   assert.equal(at(cued('checkFailed', 'pass')), 'complete', 'won by hand from a review');
 });
@@ -566,11 +566,6 @@ test("the Especial round's Check draws the especial card's side 2, and its badge
   if (view.body.scene !== 'check') return assert.fail('not check');
   assert.deepEqual(view.body.check.cells.map((c) => c.songId), SIDE_2_OF_508.flat(), "side 2's 12 songs, never side 1's");
   assert.deepEqual(view.body.check.cardType, { type: 'especial', label: 'Especial', color: '#ffd9e8', special: true, ok: true });
-  const desgraciat: FlowState = { ...state, round: { ...round, number: 5, kind: 'desgraciat', side: 1, pool: '1' }, check: state.check && { ...state.check, side: 1 } };
-  const one = stageView(desgraciat, flowOf(desgraciat), SAMPLE_PLAN, CATALOG);
-  if (one.body.scene !== 'check') return assert.fail('not check');
-  assert.deepEqual(one.body.check.cells.slice(0, 4).map((c) => c.songId), [31, 32, 39, 74], "the Desgraciat round: side 1's top row");
-  assert.equal(one.body.check.cardType?.label, 'Desgraciat');
 });
 
 test('interval: the next round, the timeline and the countdown guide; no winners, no QR, no prizes', () => {
@@ -678,32 +673,27 @@ test('a normal round after a special one is named by its Quina number, everywher
   assert.ok(bare.body.scene === 'play' && bare.body.round?.label === 'Quina 8');
 });
 
-test('a standing Check: all 12 songs, no row dimmed; a fallen one names the song that sank it and lands its ✗ away from it', () => {
-  const running = FIXTURES.checkStanding(NOW).state;
-  const view = stageView(running, flowOf(running), SAMPLE_PLAN, null);
-  assert.equal(view.body.scene, 'check');
-  if (view.body.scene !== 'check') return;
-  assert.equal(view.body.check.kind, 'standing');
-  assert.equal(view.body.check.row, null, 'no row dims');
-  assert.equal(view.body.check.verdict, null);
-  assert.equal(plaqueSpot(view.body.check).over, 'card');
-
-  const fallen = FIXTURES.checkCueFallen(NOW).state;
-  const fell = stageView(fallen, flowOf(fallen), SAMPLE_PLAN, null);
-  if (fell.body.scene !== 'check') return assert.fail('not check');
-  assert.equal(fell.body.check.verdict, 'fallen');
-  // Without the catalog only the revealed songs: «Limbo», the 7th, sank it.
-  assert.deepEqual(firstMiss(fell.body.check), { step: 6, songId: 41, title: 'Limbo' });
-
-  const valid = cued('checkStandingValid', 'pass');
-  const passed = stageView(valid, flowOf(valid), SAMPLE_PLAN, CATALOG);
-  assert.ok(passed.body.scene === 'check');
-  if (passed.body.scene !== 'check') return;
-  assert.equal(passed.body.check.verdict, 'complete');
-  assert.equal(passed.body.check.cells.length, 12);
-  assert.ok(passed.body.check.cells.every((cell) => cell.step !== null), 'every song can be revealed');
-  assert.equal(passed.body.check.steps.length, 12);
-  assert.equal(firstMiss(passed.body.check), null);
+test("the Desgraciat round's Check never shows on the projector: it stays on the round (D383, D166, D279's fallback)", () => {
+  const states = ['checkStanding', 'checkFallen', 'checkCueFallen', 'checkStandingValid'].map((name) => FIXTURES[name as keyof typeof FIXTURES](NOW).state);
+  states.push(cued('checkStandingValid', 'pass'));
+  for (const state of states) {
+    assert.ok(state.check && state.round.kind === 'desgraciat');
+    for (const catalog of [CATALOG, null]) {
+      const view = stageView(state, flowOf(state), SAMPLE_PLAN, catalog);
+      if (view.body.scene !== 'play') return assert.fail(`${view.body.scene}: not the round`);
+      assert.equal(view.body.round?.desgraciat, true);
+      assert.ok(!/"cardId"|"verdict"|"steps"/.test(JSON.stringify(view.body)), 'nothing of the Check');
+    }
+  }
+  // A failed last card goes back to the round (`checkFailed`) with its Check remembered: still the round.
+  const fallen = FIXTURES.checkFallen(NOW).state;
+  const back: FlowState = { ...fallen, scene: 'play', check: null, claims: fallen.claims.map((c) => ({ ...c, status: 'invalid' as const })), hold: fallen.hold && { ...fallen.hold, reason: 'checkFailed' } };
+  const memory = { ...NO_CHECK_MEMORY, last: fallen.check && { ...fallen.check, cue: 'fail' as const } };
+  assert.equal(stageView(back, flowOf(back), SAMPLE_PLAN, CATALOG, { landed: [], spin: null, check: memory }).body.scene, 'play');
+  // Any other round's Check still shows (the Especial's here).
+  const started = FIXTURES.checkStarted(NOW).state;
+  const especial: FlowState = { ...started, round: { ...started.round, number: 7, kind: 'special', cardType: 'especial', side: 2, pool: '2' } };
+  assert.equal(stageView(especial, flowOf(especial), SAMPLE_PLAN, CATALOG).body.scene, 'check');
 });
 
 test('the last card standing is celebrated with no prize (D311) and no card number', () => {

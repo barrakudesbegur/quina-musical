@@ -211,11 +211,13 @@ function checkView(shown: { check: CheckInfo; discarded: boolean }, plan: GamePl
 
 function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | null, catalog: Catalog | null, lookup: SongLookup, notes: LiveNotes): SceneView {
   const memory = notes.check ?? NO_CHECK_MEMORY;
-  const shown = shownCheck(flow, state?.hold?.reason ?? null, memory.last);
-  const scene = shown ? 'check' : stageScene(flow);
-  const link = playerAppLink(plan?.edition, STAGE.playerApp);
   const roundNumber = state?.round.number ?? 0;
   const current = roundOf(roundNumber, plan, state);
+  // The Desgraciat round's Check is the console's only (D383): the finale on stage is the public moment (D166), and a
+  // claim checked there (D279's fallback for one card left standing) leaves the projector on the round.
+  const shown = current?.kind === 'desgraciat' ? null : shownCheck(flow, state?.hold?.reason ?? null, memory.last);
+  const scene = shown ? 'check' : stageScene(flow);
+  const link = playerAppLink(plan?.edition, STAGE.playerApp);
   const play = (): PlayView => {
     const motion = motionView(state, notes.spin);
     // A Spin (or a Suspens) since the last landing clears the fallen from the stage (`finale-clear`).

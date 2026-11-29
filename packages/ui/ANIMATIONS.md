@@ -279,6 +279,8 @@ The rules (GLOSSARY, decisions › Changes): everyone stands; a card is out ("As
 
 ### Projector
 
+**D383 (29 Nov): the projector never shows this round's Check.** The finale on stage is the public moment (D166); a claim checked in this round (D279's fallback, one card left standing) is checked on the console only, and the projector stays on the round (apps/stage/view.ts). So the standing rows `check-enter`, `check-step`, `check-result` and `check-fallen` below no longer play; they stay as the record of the look.
+
 | Hook | Trigger | What moves | Time · easing | Sound (engine) | Reduced motion |
 |---|---|---|---|---|---|
 | `scene-enter` (the round's intro) | `roundStart` for a Desgraciat round | Same as any intro: the name "Quina del Desgraciat" (D251) rises in (no prize on the projector for now, D311). Then the hands-up nino (nino-mans-adalt) bounces in beside the name: the "everyone stand up" cue. The presenters explain the rules out loud | Name 480 ms ease-out; nino 600 ms `--ease-bounce`, 300 ms after | Interval music, as for any intro | The name fades in; the nino appears, still |
