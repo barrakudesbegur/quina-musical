@@ -35,7 +35,7 @@ _From event.md › When and where (Projection), The night, step by step, Claims 
 
 | State | What it shows |
 |---|---|
-| Before the Game | The edition's name; a preview of the night's rounds (regular, the Desgraciat with a sad face, the Especial with a star); each card type with its colour and the rounds it plays (the normal card: Quines 1–10; the special card: the Desgraciat and the Especial, D243); the price of a card for round 1 (D69: 15 €); a large "scan your card" QR on a pure white panel with generous padding (D216); the sponsors; a rough countdown |
+| Before the Game | The edition's name; a preview of the night's rounds (regular, the Desgraciat with a sad face, the Especial with a star); each card type with its colour and the rounds it plays (the normal card: Quines 1–10; the special card: the Desgraciat and the Especial, D243); the price of a card for round 1 (D69: 15 €); a large "scan your card" QR on a pure white panel with generous padding (D216); the sponsors as a sticker wall (D309); a rough countdown |
 | A round's intro | "Quina N" (or "Quina Especial", "Quina del Desgraciat"). **No prizes for now** (D311: the presenters read them; how to show them is a later task); its sponsors pending U240 |
 | The Shuffle | Every cover in a grid, shaken, flying into the drum |
 | In play | A big edge-to-edge drum of pending songs; the current song big after each landing; only the last 3 songs in a row under the drum; the round's name; the Heat |
@@ -117,10 +117,10 @@ _From event.md › Players' phones; the decisions doc › Changes._
 - **Layout (D73):** one home screen, two corner buttons and stacked drawers. The tabs are gone, with no fallback layout kept in the code (built in 71caa9c).
   - the home screen: the drum on top, then the current round's songs ("Historial", including the one playing now) and the player's cards as grids;
   - the Premis corner button opens the current round's bundle and sponsors, with future rounds locked. The drawer (D244): the round selector from board P1 and the content from P2; a locked round shows «Premis sorpresa» with its sponsors under it; bigger sponsor cards; it scrolls;
-  - the sponsors show as big logos in a scrolling list, and a tap opens a logo larger in a dialog (D216);
+  - the sponsors show as their stickers (D309, D343): «Col·laboren aquesta nit» is a centred wrapping flow of the prepared stickers at one phone zoom (×0.145, a round sticker about 66 px; a very long one capped at 176 px wide), a revealed round's prize rows show each prize's sponsor sticker beside it at the same zoom (capped at 112 px), a sponsor without a file shows its name plate, and a tap opens a sticker larger in a dialog (D216). The zoom works in the prepared files' units, so the upload's common factor (0.6 for 2026) never shows (built 28165cbd);
   - the Horari corner button opens the schedule, with real times for what has happened and "~" predictions for what's next: "Venda de cartrons" first (D152), then the rounds with the night's one "Descans" among them, then "Fi" (D150, D192; a "Comencem" row and "+ llançament", pending U168). Breaks are "Descans" on every screen (D149);
   - more drawers: adding a card, the menu (the player's cards, sounds, last year's card, "Esborrar dades") and last year's card.
-  - The corner buttons use style B, with matching icons, and the drawers use hierarchy J2; the menu drawer is titled with a settings word, not "Menu" (D87). The prizes drawer (D244, answering U30): the round selector ‹ round › at its top, each round's bundles under it, and a locked round's «Premis sorpresa» with the night's sponsors as big tiles.
+  - The corner buttons use style B, with matching icons, and the drawers use hierarchy J2; the menu drawer is titled with a settings word, not "Menu" (D87). The prizes drawer (D244, answering U30): the round selector ‹ round › at its top, each round's bundles under it, and a locked round's «Premis sorpresa» with the night's sponsors as stickers (D343).
   - **Being built to match the boards (D132)**; the prizes drawer to `Mobil-Premis-D244`.
 - **The card's side (D102):** a normal card has two sides with the same number. Pending U50, the phone shows the side of the current or coming round by itself.
 - **Before the Game:** the night's rounds and the card types, round 1's prizes, and adding cards. No how-to-play text. The card types' preview: **Not built yet** (the phone shows the rounds and prizes).
@@ -194,4 +194,4 @@ _From event.md › The presenters (Their equipment); the decisions doc › Chang
 
 _From event.md › Prizes and sponsors (Mention everyone)._
 
-- Every sponsor in the plan appears somewhere on the projector during the night: before the start, in a round's intro, in the Interval's thanks or in the closing credits. Money donors are thanked too, without a prize. Before the start and in the Interval, a strip of much bigger logos pans slowly so all of them show, starting at a random point so it isn't always the same ones first (D216). The closing credits roll the whole list.
+- Every sponsor in the plan appears somewhere on the projector during the night: before the start, in a round's intro, in the Interval's thanks or in the closing credits. Money donors are thanked too, without a prize. Before the start and in the Break, every sponsor shows as a sticker (D309): in the Break a two-row wall like bricks, each row panning edge to edge in a seamless loop, shuffled every round (D342, D359); before the start a sticker wall too. The closing credits roll the whole list as stickers.
