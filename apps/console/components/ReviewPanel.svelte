@@ -1,8 +1,8 @@
 <!--
   A Check under review («Revisió manual», D119–D125), the right side of the Check board (board
   Consola-Comprovacio-Revisio, a draft: U77). The card stays on the left with its marks. Here: what keeps playing
-  (D118) with «En revisió · #88»; Parlem and Pausa as on the game screen (−/+ held is Pausa, D135; Parlem in a Check is
-  still refused by the engine, U78); «Continua la comprovació»; and the three decisions by hand (D121): «Dona-la per
+  (D118) with «En revisió · #88»; Parlem and Pausa as on the game screen and through the whole Check (−/+ held is Pausa,
+  D135, D368); «Continua la comprovació»; and the three decisions by hand (D121): «Dona-la per
   bona», «Dona-la per dolenta», «Descarta el cartró». A decision against the card has a triangle, and asks first
   (hook check-review: the design system's Dialog scales in, and out as it closes; Esc keeps the review). A does
   nothing here: the decisions are the tablet's only.
@@ -10,7 +10,7 @@
 <script lang="ts">
   import type { CheckInfo, ClaimInfo } from '../../../packages/ui/flow.ts';
   import { getConsole } from '../context.ts';
-  import { checkPasses, checkVerdict, nextReveal, reviewNeedsConfirm } from '../logic/check.ts';
+  import { checkPasses, checkVerdict, nextReveal, reviewNeedsConfirm, talkMode } from '../logic/check.ts';
   import { songTitleOf } from '../logic/show-data.ts';
   import Notice from '../../../packages/ui/components/Notice.svelte';
   import { S } from '../strings.ts';
@@ -68,9 +68,8 @@
   </section>
 
   <div class="review-panel__talk">
-    <!-- Parlem's own level in a review is U78 (the engine refuses `hold` in a Check, so a tap does nothing); holding
-         it is Pausa, as on the game screen (D135). Drawn unpressed, as on the board. -->
-    <HoldModeButton mode="talk" active={null} enabled={model.controls.hold.enabled} />
+    <!-- The Check's Parlem (D363): a tap ducks what plays; holding it is Pausa, as on the game screen (D135). -->
+    <HoldModeButton mode="talk" active={talkMode(snap)} enabled={model.controls.hold.enabled} isDefault={model.defaultAction?.control === 'endPause'} />
   </div>
 
   <Button {...ACTIONS.reviewContinue} class="review-panel__continue" note={S.review.continueNote(next ? title(next.songId) : null)} disabled={!canEnd} onclick={() => decide('continue')} />

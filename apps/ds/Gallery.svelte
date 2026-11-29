@@ -169,11 +169,11 @@
       {#snippet s3()}<Button color="grey" label="Revisió manual" note="sense resultat" />{/snippet}
       {@render cell('label + note, no icon', s3)}
       {#snippet s4()}
-        <Button {...ACTIONS.checkReveal} class="ds-gallery__destapa" note={null}>
+        <Button color={ACTIONS.checkValid.color} icon="check" label="Vàlid">
           <span class="ds-gallery__song"><span class="ds-gallery__cover" aria-hidden="true">♪</span><span><b>{nextSong.title}</b><br />{nextSong.artist}</span></span>
         </Button>
       {/snippet}
-      {@render cell('children: «Destapa» shows the next song inside (D-i: not a TwoLevelButton)', s4)}
+      {@render cell('children: free content under the note (a song; «Destapa» is a TwoLevelButton since D368, A3)', s4)}
     </div>
 
     <h3>States</h3>
@@ -254,7 +254,7 @@
       <div class="ds-gallery__grid">
         {#snippet k1()}<Button color="red" icon="undo" label="Enrere" note="treu una marca" wii={WII.checkBack} />{/snippet}
         {@render cell('1 / 2: the same inset from the top and the side', k1)}
-        {#snippet k2()}<Button color="grey" label="Revisió manual" wii={WII.review} />{/snippet}
+        {#snippet k2()}<Button color="cyan" icon="pause" label="Pausa" wii={WII.pause} />{/snippet}
         {@render cell('− + held: the hold ring', k2)}
         {#snippet k3()}<Button color="orange" size="xs" label="Editar" wii={WII.a} />{/snippet}
         {@render cell('a short button: the key centres', k3)}

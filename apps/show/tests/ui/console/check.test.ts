@@ -7,6 +7,7 @@ import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import {
   batchWinners,
+  bigButton,
   canToggleAuto,
   checkBackCommand,
   checkCells,
@@ -21,8 +22,10 @@ import {
   stepBackOnScreen,
   stepMark,
   sideChip,
+  talkMode,
   typeChip,
 } from '../../../../console/logic/check.ts';
+import { ACTIONS, SCREENS } from '../../../../console/actions.ts';
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
@@ -113,6 +116,38 @@ test('the big button sends the step it expects: a reveal, the cue, the shared Ce
   assert.deepEqual(checkPress(flowAt('checkAuto')), { cmd: 'checkAuto', args: { on: false } });
   assert.equal(checkPress(flowAt('checkReview')), null, 'under review A does nothing (D135)');
   assert.equal(checkPress(flowAt('checkCuePass')), null, 'between cards: nothing to press');
+});
+
+test('«Destapa» is two-level while revealing (a tap reveals; held, «Seguides» latches on; on, a tap stops it); the cue has no second level (D368)', () => {
+  const form = (name: string) => {
+    const flow = flowAt(name);
+    return bigButton(checkState(flow), flow.check);
+  };
+  assert.deepEqual(form('checkStarted'), { form: 'reveal', latch: true }, 'before the first reveal');
+  assert.deepEqual(form('check'), { form: 'reveal', latch: true });
+  assert.deepEqual(form('checkAuto'), { form: 'seguides' }, '«Destapant…», level 2 on');
+  assert.deepEqual(checkPress(flowAt('checkAuto')), { cmd: 'checkAuto', args: { on: false } }, 'a tap (or A) on «Destapant…» stops «Seguides»');
+  for (const name of ['checkValid', 'checkTwo', 'checkFailed', 'checkWrongType', 'checkCuePass', 'checkCelebrateNext']) assert.deepEqual(form(name), { form: 'cue' }, name);
+  assert.equal(form('checkReview'), null, "under review the review's own column");
+  assert.equal(form('play'), null);
+  // Its looks: the strip «Seguides» with the remote's A held at its end; on, «Destapant…» with the body's stripes (R3).
+  assert.equal(ACTIONS.checkReveal.level2.label, 'Seguides');
+  assert.deepEqual(ACTIONS.checkReveal.level2.wii, { keys: ['a'], hold: true, size: 'sm' });
+  assert.equal(ACTIONS.checkRevealing.label, 'Destapant…');
+  assert.equal(ACTIONS.checkRevealing.pattern, 'stripes');
+  assert.equal('wii' in ACTIONS.checkReview, false, '«Revisió manual» is the tablet\'s only: the remote\'s − + held is Pausa (D368)');
+});
+
+test('Parlem shows on the claim pad and through the whole Check, in Parlem\'s place; «+ Candidat» in Aguanta\'s (D363, D368)', () => {
+  assert.deepEqual(SCREENS.check, ['checkBack', 'checkReview', 'hold', 'addCandidate', 'checkReveal']);
+  // Outside a Check the round's Hold; in a Check its own Parlem (the round's Hold underneath says nothing about it).
+  assert.equal(talkMode(FIXTURES.hold(NOW).state), 'talk');
+  assert.equal(talkMode(FIXTURES.play(NOW).state), null);
+  const inCheck = FIXTURES.check(NOW).state;
+  assert.equal(inCheck.status, 'hold', 'the round is held under the Check');
+  assert.equal(talkMode(inCheck), null, 'Parlem off in a Check until a presenter presses it');
+  assert.equal(S.numpad.title, 'Qui ha cantat?');
+  assert.equal('moreTitle' in S.numpad, false, '«Algú més?» is gone from the pad');
 });
 
 test('«Enrere» takes the last revealed mark off, only while revealing; «Revisió manual» before the cue', () => {

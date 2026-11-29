@@ -3,10 +3,11 @@
 // the reveals stop (`revealUntil`), the verdict and the warnings. The room sees a song only when a press reveals it,
 // and the result only on the cue. Each press says which step it expects (`checkNext { claimId, step }`), so two
 // presses at once reveal once. Everything here is derived from the engine's snapshot. Pure.
-import { DEFAULT_SIDE, defaultCardType, isPassingOutcome, type CommandFields } from '@quina/protocol';
+import { DEFAULT_SIDE, defaultCardType, isPassingOutcome, type CommandFields, type ShowState } from '@quina/protocol';
 import { cardTypeLabel, typeSideLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
 import type { CheckInfo, ClaimInfo, FlowFields, WinKind } from '../../../packages/ui/flow.ts';
 import { roundCardType, type GamePlan } from '../../../packages/ui/plan.ts';
+import { activeHoldMode, type HoldMode } from './hold-modes.ts';
 
 /** A song's mark, which always means "good for the claim": ✓ (`ok`) or ✗ (`bad`). */
 export type Mark = 'ok' | 'bad';
@@ -180,6 +181,29 @@ export function checkPress(flow: Pick<FlowFields, 'check' | 'claims' | 'celebrat
   }
 }
 
+/**
+ * The big button's form (D368), in Següent's place: «Destapa», the two-level button, while the Check reveals (a tap
+ * reveals one; held, «Seguides» latches on, `latch` saying whether it can now); «Destapant…» while «Seguides» runs (its
+ * level 2 on: a tap stops it); a plain button from the cue on, with no second level (the cue, the shared Celebration's
+ * press, the moment after a cue); nothing under review (the review's own column) or with no Check.
+ */
+export type BigButton = { form: 'reveal'; latch: boolean } | { form: 'seguides' } | { form: 'cue' } | null;
+
+export function bigButton(state: CheckState | null, check: CheckInfo | null): BigButton {
+  switch (state?.stage) {
+    case 'reveal':
+      return { form: 'reveal', latch: canToggleAuto(check) };
+    case 'auto':
+      return { form: 'seguides' };
+    case 'cue':
+    case 'cued':
+    case 'celebrateNext':
+      return { form: 'cue' };
+    default:
+      return null;
+  }
+}
+
 /** «Enrere» inside a Check (D127, D134): the last revealed mark comes off. Only while revealing. */
 export function checkBackCommand(check: CheckInfo | null): CommandFields['checkBack'] | null {
   if (!check || check.reviewing || check.cue !== null || check.revealed.length === 0) return null;
@@ -192,9 +216,20 @@ export function checkReviewCommand(check: CheckInfo | null): CommandFields['chec
   return { claimId: check.claimId };
 }
 
-/** «Seguides» can be switched: revealing or at the cue (it then plays the cue by itself), with songs to reveal. */
+/** «Seguides» (D107, D368: «Destapa»'s second level) can be switched: revealing or at the cue (it then plays the cue by
+ * itself), with songs to reveal. */
 export function canToggleAuto(check: CheckInfo | null): boolean {
   return check !== null && !check.reviewing && check.cue === null && check.total > 0;
+}
+
+/**
+ * The mode Parlem's button shows pressed (D363, D368), on the claim pad and through the whole Check: in a Check its own
+ * Parlem, which only ducks the revealed song (the round stays in the Check's Hold underneath, so the round's Hold says
+ * nothing about it); anywhere else the round's Hold (logic/hold-modes.ts).
+ */
+export function talkMode(state: Pick<ShowState, 'status' | 'hold' | 'scene' | 'celebration'> | null): HoldMode | null {
+  if (state?.scene === 'check') return null;
+  return activeHoldMode(state);
 }
 
 /** «Ara destapes»: the next song to reveal and where it is in the reveals ("3 de 4": up to where they stop). */

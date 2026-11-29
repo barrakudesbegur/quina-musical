@@ -1,10 +1,12 @@
 <!--
-  The claim pad (D110, D126; boards Consola-Comprovacio-Ritme ①, -Casos ⑤), over the whole body under the header,
-  from «Comprovar cartró» or a Check's «+ Candidat»:
+  The claim pad (D110, D126, D368; boards Consola-Comprovacio-Ritme ①, -Casos ⑤, D363-Consola-Reclamacio), over the
+  whole body under the header, from «Comprovar cartró» or a Check's «+ Candidat»:
   - left: «Qui ha cantat?», Línia or Quina (no choice in the Desgraciat round), the numbers so far as chips and the
     one being typed, then the keys;
-  - right: «Torna a la quina» (D164: back to the round's screen) and «+ Candidat» (the typed number becomes a chip,
-    hook claim-chip-add), «Algú més?», and the big «Comprovar» (the default action: A, → or PageDown).
+  - right: «Torna a la quina» (D164: back to the round's screen; it leaves Parlem as it is) and «+ Candidat» (the typed
+    number becomes a chip, hook claim-chip-add); Parlem alone, the full width (D363: opening the pad doesn't turn it on,
+    the presenters press it; its hold is Pausa, as on the play screen); and the big «Comprovar» (the default action: A,
+    → or PageDown). On a phone that column pins at the bottom, under the scrolling keys (R2-Q21).
   A number that isn't a printed card is refused here, in private: it stays typed, in red, and shakes once; a chip the
   engine refused (its `unknownCard` rejection) comes back marked. Physical keys: digits, Backspace, Delete, + (Un
   Candidat), Enter (Comprovar), Escape (Torna a la quina). The pad's state is the model's (logic/claim-pad.ts).
@@ -14,6 +16,7 @@
   import { onMount } from 'svelte';
   import { getConsole } from '../context.ts';
   import { claimedCards } from '../logic/claim-pad.ts';
+  import { talkMode } from '../logic/check.ts';
   import { padKeyFromKeyboard, type PadKey } from '../logic/numpad.ts';
   import { claimKindsOf } from '../logic/show-data.ts';
   import Notice from '../../../packages/ui/components/Notice.svelte';
@@ -23,6 +26,7 @@
   import NumberField from '../../../packages/ui/components/NumberField.svelte';
   import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
+  import HoldModeButton from './HoldModeButton.svelte';
   import NowLine from './NowLine.svelte';
   import { touchPress, touchTap } from '../../../packages/ui/sounds/touch.ts';
 
@@ -141,10 +145,9 @@
     <div class="claim-pad__actions">
       <Button {...ACTIONS.padCancel} class="claim-pad__cancel" onclick={() => model.closePad()} />
       <Button {...ACTIONS.padAdd} class="claim-pad__add" disabled={!pad.digits || full} onclick={add} />
-      <section class="panel claim-pad__more" aria-labelledby="{uid}-more">
-        <h2 class="claim-pad__more-title" id="{uid}-more">{S.numpad.moreTitle}</h2>
-        <p class="claim-pad__more-text">{S.numpad.moreText}</p>
-      </section>
+      <div class="claim-pad__talk">
+        <HoldModeButton mode="talk" active={talkMode(model.show.state)} enabled={model.controls.hold.enabled} />
+      </div>
       <Button
         {...asDefault(ACTIONS.padSubmit, isDefault)}
         class="claim-pad__submit"

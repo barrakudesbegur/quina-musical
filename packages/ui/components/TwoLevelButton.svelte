@@ -21,10 +21,13 @@
     never the stripes (#23, 2b853e91);
   - `level2={null}`: no strip; the hold's light sweeps the whole body (the last round's top row).
   `pulse` (0..1) makes the strip pulse while level 2 is on, faster towards 1 (hook suspense-hold); `timer` is the
-  strip's countdown text; `meter` a time bar in the body (a Throw song's position). Structure as Button's
+  strip's countdown text; `meter` a time bar in the body (a Throw song's position); `busy` steps Button's three dots
+  after the label (a level that runs by itself: «Destapant…»); `children`, free content under the note (the Check's
+  «Destapa» carries the next song, D368). Structure as Button's
   (button.css): the <button> is `ds-pushable`, `.button__piece` (`ds-piece`) sinks.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
   import { CA } from '../i18n/ca.ts';
@@ -61,6 +64,10 @@
     /** What the hold does, for screen readers; by default «Mantén premut per passar a <level 2>». */
     how?: string | null;
     meter?: Meter | null;
+    /** Something runs by itself: Button's three dots step after the label. */
+    busy?: boolean;
+    /** Free content in the body, under the note. */
+    children?: Snippet;
     /** The press's touch sound; the escalation plays `holdDone` (holdSounds). */
     sound?: UiSound | null;
     ontap?: () => void;
@@ -96,6 +103,8 @@
     pulse = null,
     how = null,
     meter = null,
+    busy = false,
+    children,
     sound = 'big',
     ontap,
     onescalate,
@@ -165,6 +174,7 @@
   data-anim="press {level2 ? 'escalate-hold' : 'long-press-confirm'}{level2On && pulse !== null ? ' suspense-hold' : ''}"
   style="--progress: {hold.progress}; --pulse-progress: {pulse ?? 0}"
   aria-pressed={active !== null}
+  aria-busy={busy || undefined}
   aria-labelledby={sub ? `${uid}-label ${uid}-sub` : `${uid}-label`}
   aria-describedby={describedBy}
   {disabled}
@@ -183,6 +193,7 @@
           <span class="button__label" id="{uid}-label">{label}</span>
           {#if sub}<span class="two-level__sub" id="{uid}-sub">{sub}</span>{/if}
         </span>
+        {#if busy}<span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>{/if}
       </span>
       {#if note}<span class="button__note" id="{uid}-note">{note}</span>{/if}
       {#if meter}
@@ -196,6 +207,7 @@
           <span class="two-level__meter-total">{meter.end}</span>
         </span>
       {/if}
+      {@render children?.()}
       {#if !level2}<span class="two-level__percent" aria-hidden="true">{CA.controls.percent(Math.round(hold.progress * 100))}</span>{/if}
     </span>
     {#if level2}

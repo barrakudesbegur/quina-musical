@@ -35,8 +35,8 @@ export const WII = {
   suspense: { keys: ['b'], hold: true, withA: true, size: 'sm' },
   /** Enrere inside a Check: a single press takes the last mark off (D127, D134). */
   checkBack: { keys: ['one', 'two'], size: 'sm' },
-  /** − or + held in a Check: «Revisió manual» (D128). */
-  review: { keys: ['minus', 'plus'], hold: true, size: 'sm' },
+  /** A held in a Check: «Seguides» while it's held, on «Destapa»'s strip (D107). */
+  revealAuto: { keys: ['a'], hold: true, size: 'sm' },
 } as const satisfies Record<string, WiiKeySpec>;
 
 /** A concept's colour, from the shared registry (only the colours a Button takes). */
@@ -73,11 +73,13 @@ export const ACTIONS = {
 
   // ---- the Check (CheckPanel) ----
   checkBack: { color: colorOf('back'), icon: 'undo', label: S.check.back, note: S.check.backNote, wii: WII.checkBack },
-  checkReview: { color: colorOf('review'), label: S.check.review, note: S.check.reviewNote, wii: WII.review },
+  // «Revisió manual» is the tablet's only (D368): the remote's − / + held is Pausa in a Check too.
+  checkReview: { color: colorOf('review'), label: S.check.review, note: S.check.reviewNote },
   addCandidate: { color: colorOf('claim'), icon: 'plus', label: S.check.add },
-  checkAuto: { color: colorOf('hold'), pattern: 'stripes', icon: 'fast-forward', iconPlacement: 'top', label: S.check.auto.label },
-  checkReveal: { color: colorOf('checkReveal'), icon: 'eye', label: S.check.big.reveal, note: S.check.big.revealNote },
-  checkRevealing: { color: colorOf('checkReveal'), icon: 'fast-forward', label: S.check.big.revealing },
+  // «Destapa» (D368), a TwoLevelButton: a tap reveals one; held, «Seguides» latches on, the body panning its stripes
+  // and the label «Destapant…» (checkRevealing).
+  checkReveal: { color: colorOf('checkReveal'), pattern: 'stripes', icon: 'eye', label: S.check.big.reveal, note: S.check.big.revealNote, level2: { label: S.check.big.strip, icon: 'fast-forward', wii: WII.revealAuto } },
+  checkRevealing: { color: colorOf('checkReveal'), pattern: 'stripes', icon: 'fast-forward', label: S.check.big.revealing, level2: { label: S.check.big.strip, icon: 'fast-forward', wii: WII.revealAuto } },
   checkValid: { color: colorOf('claim'), icon: 'check', label: S.check.big.validNext, note: S.check.big.validNextNote },
   checkCelebrate: { color: colorOf('celebration'), icon: 'star', label: S.check.big.celebrate, note: S.check.big.celebrateNote, ring: 'gold' },
   checkFail: { color: colorOf('checkFail'), icon: 'close', label: S.check.big.fail, note: S.check.big.failNote, ring: 'red' },
@@ -188,7 +190,7 @@ export const ICONS = {
 /** The controls that show together on one screen: no two may share a Wii key (the registry test checks it). */
 export const SCREENS = {
   cluster: ['back', 'claim', 'hold', 'stay', 'next'],
-  check: ['checkBack', 'checkReview', 'addCandidate', 'checkAuto', 'checkReveal'],
+  check: ['checkBack', 'checkReview', 'hold', 'addCandidate', 'checkReveal'],
   review: ['reviewContinue', 'reviewWin', 'reviewLose', 'reviewDiscard'],
 } as const satisfies Record<string, readonly ConsoleActionId[]>;
 

@@ -7,7 +7,8 @@
   With a Wii remote connected: Parlem −+ (a tap) and Pausa −+ held; Aguanta B held, Suspens B + A held at the strip's
   right end (D144, D147), after the shake «×3 / » while the shake is switched on (D148, D-j), until a Suspens is open.
   During Pausa Parlem shows on and locked (D128): a padlock and the panning zigzag, never the stripes (#23, 2b853e91);
-  a tap ends Pausa.
+  a tap ends Pausa. On the Check's board (D368), which has no pause panel, Pausa's end is the default action here: A
+  and the orange ring (`isDefault`), in place of its − + corner keys.
   The lock mirror (D234, logic/two-level-lock.ts): every press and let-go of this button here, and of its Wii keys
   (wii/controller.svelte.ts), tells the engine (`twoLevelHold`); while another console holds it (`twoLevelHeld`), this
   one shows it locked: disabled, the padlock, «la manté <console>» as its note, no pattern (ANIMATIONS.md ›
@@ -21,7 +22,7 @@
   import { holderName, LOCK_BUTTON } from '../logic/two-level-lock.ts';
   import type { TwoLevelAction } from '../../../packages/ui/components/hold/two-level.ts';
   import { S } from '../strings.ts';
-  import { ACTIONS, WII } from '../actions.ts';
+  import { ACTIONS, WII, asDefault } from '../actions.ts';
   import TwoLevelButton from '../../../packages/ui/components/TwoLevelButton.svelte';
 
   interface Props {
@@ -29,13 +30,15 @@
     /** The Hold in progress, if any (its mode shows pressed). */
     active: HoldMode | null;
     enabled: boolean;
+    /** The default action is this button's (Pausa's end on the Check's board): A and the orange ring. */
+    isDefault?: boolean;
   }
 
-  let { mode, active, enabled }: Props = $props();
+  let { mode, active, enabled, isDefault = false }: Props = $props();
 
   const model = getConsole();
   const wii = getWii();
-  const preset = $derived(mode === 'talk' ? ACTIONS.hold : ACTIONS.stay);
+  const preset = $derived(asDefault(mode === 'talk' ? ACTIONS.hold : ACTIONS.stay, isDefault));
 
   const level2 = $derived(
     secondLevel(mode, {

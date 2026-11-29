@@ -479,24 +479,14 @@ export const S = {
     /** After «Enrere» (D134): what sounds again, and «Seguides» off for this card. */
     backDone: (title: string | null, autoOff: boolean) =>
       `${title ? `Enrere: torna a sonar «${title}».` : "Enrere: torna la música d'abans de la comprovació."}${autoOff ? " «Seguides» s'ha apagat." : ''}`,
-    /** «Seguides» (D107, D117): reveal in a row. */
-    auto: {
-      label: 'Seguides',
-      off: "toca: una rere l'altra",
-      on: 'toca: atura-les',
-      cue: 'toca: fa el senyal sol',
-      none: 'no hi ha res a destapar',
-      yes: 'Sí',
-      no: 'No',
-    },
     /** The big button (ANIMATIONS.md › check-pace). */
     big: {
       reveal: 'Destapa',
       revealNote: 'toca: la següent cançó',
       revealing: 'Destapant…',
-      revealingHeld: 'mentre mantens A, fins al senyal',
       revealingNote: 'fins al senyal · toca: atura-les',
-      /** Its strip: holding A reveals in a row. No «mantén» on a play button (D91): the remote's A shows held. */
+      /** Its second level, on its strip (D368): held, «Seguides» (D107) reveals in a row until a tap or A stops it; the
+       *  remote's A held at the strip's end reveals in a row while it's held. */
       strip: 'Seguides',
       celebrate: 'Celebrem!',
       celebrateNote: 'prem quan acabeu de parlar',
@@ -799,8 +789,6 @@ export const S = {
     cancel: 'Torna a la quina',
     add: 'Candidat',
     full: (n: number) => `Com a màxim ${n} cartrons alhora`,
-    moreTitle: 'Algú més?',
-    moreText: "Pregunteu-ho mentre aneu cap al cartró. Cada número és un xip; es comproven seguits, en aquest ordre. Si algú crida durant la comprovació, «+ Candidat» encara l'afegeix.",
     submit: (ids: readonly number[]) => (ids.length === 0 ? 'Comprovar' : ids.length === 1 ? `Comprovar el #${ids[0]}` : `Comprovar ${ids.length} cartrons`),
     submitNote: (kind: WinKind, ids: readonly number[]) => [kindLabel[kind], ids.length ? listing(ids.map((id) => `#${id}`)) : null].filter(Boolean).join(' · '),
   },

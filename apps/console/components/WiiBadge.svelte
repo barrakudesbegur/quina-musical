@@ -3,8 +3,8 @@
   placement of the generic WiiKey (B5, packages/ui/components/WiiKey.svelte), which draws the keys: white, as on the
   boards; «− +» and «1 2» as two keys (D91). A key that must be held has a three-quarter ring round it. `plus`: a
   second key held with it (Suspens: B + A, D144). `shake`: the remote shaken 3 times (Suspens, while the shake is
-  switched on, D148). Decorative: the control's own label says what it does. `place`: in a corner of its control, or
-  at the right (or left: `strip-start`) end of a two-level button's strip. A's badge glides to its new place when
+  switched on, D148). Decorative: the control's own label says what it does. It sits in a corner of its control (a
+  two-level button's strip places its own keys, TwoLevelButton). A's badge glides to its new place when
   Pausa starts or ends (hook a-glide, a-glide.ts). The callers name the remote's groups ('talk' is − and +, 'back' is
   1 and 2); the keys come from keysOf.
 -->
@@ -23,10 +23,9 @@
     /** Held together with this one. */
     plus?: 'a' | null;
     size?: 'md' | 'sm';
-    place?: 'corner' | 'strip' | 'strip-start';
   }
 
-  let { button, hold = false, plus = null, size = 'md', place = 'corner' }: Props = $props();
+  let { button, hold = false, plus = null, size = 'md' }: Props = $props();
 
   const wii = getWii();
   /** The remote's keys a group names. */
@@ -54,7 +53,6 @@
     class="wii-badge"
     data-wii={button}
     data-size={size}
-    data-place={place}
     data-hold={hold || undefined}
     data-anim="wii-badge{button === 'a' && !hold ? ' a-glide' : ''}"
     aria-hidden="true"

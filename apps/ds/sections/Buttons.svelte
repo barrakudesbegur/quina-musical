@@ -65,6 +65,8 @@
     pattern; level 1 on pans the stripes; level 2 on fills the strip with the full colour, its words in Londrina, while the
     body pans the stripes; locked on pans the zigzag, never the stripes, with a bare padlock at half opacity (R3,
     #17–#23, 2b853e91; the board's look, 28 Nov). The Throw's two buttons are the same component with a meter; their icons are line icons in the outline look (D245).
+    The Check's «Destapa» too (D368): <code>children</code> carry the next song, and level 2, «Seguides», runs by itself
+    (<code>busy</code>: the three dots) until a tap stops it.
   </p>
   <div class="ds-gallery__grid ds-buttons__tall">
     {#snippet t1()}<TwoLevelButton {...ACTIONS.hold} iconPlacement="top" lead="mantén" />{/snippet}
@@ -79,6 +81,21 @@
     {@render cell('the strip’s keys: «×3 / B+A», OR is «/» (D-j, #12)', t5)}
     {#snippet t6()}<TwoLevelButton {...ACTIONS.hold} iconPlacement="top" lead="mantén" disabled />{/snippet}
     {@render cell('disabled', t6)}
+  </div>
+  <h3>The Check’s «Destapa»</h3>
+  <div class="ds-gallery__grid ds-gallery__grid--wide ds-buttons__tall">
+    {#snippet d1()}
+      <TwoLevelButton {...ACTIONS.checkReveal} note={null} lead="mantén" level2={{ ...ACTIONS.checkReveal.level2, wii: phone ? null : ACTIONS.checkReveal.level2.wii }}>
+        <span class="ds-gallery__song"><span class="ds-gallery__cover" aria-hidden="true">♪</span><span><b>Cuídate</b><br />La Oreja de Van Gogh · 3 de 4</span></span>
+      </TwoLevelButton>
+    {/snippet}
+    {@render cell('off: a tap reveals the song inside; held, «Seguides»', d1)}
+    {#snippet d2()}
+      <TwoLevelButton {...ACTIONS.checkRevealing} note={null} active={2} busy level2={{ ...ACTIONS.checkRevealing.level2, wii: phone ? null : ACTIONS.checkRevealing.level2.wii }}>
+        <span class="ds-gallery__song"><span class="ds-gallery__cover" aria-hidden="true">♪</span><span><b>SUPERESTRELLA</b><br />Aitana · 4 de 4</span></span>
+      </TwoLevelButton>
+    {/snippet}
+    {@render cell('level 2 on, latched: «Destapant…», busy, the body’s stripes panning, the strip solid', d2)}
   </div>
   <h3>The Throw’s two buttons</h3>
   <div class="ds-gallery__grid ds-gallery__grid--wide ds-buttons__tall">

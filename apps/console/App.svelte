@@ -150,7 +150,7 @@
     </main>
   {:else if board === 'check'}
     <main class="console__board">
-      <PausePanel />
+      <!-- No pause panel here (D368): Parlem shows Pausa, locked on, and carries A, which ends it. -->
       <CheckPanel onclaim={openPad} />
     </main>
   {:else}

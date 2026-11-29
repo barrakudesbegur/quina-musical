@@ -1,6 +1,6 @@
-// The claim pad (D110, D126; boards Consola-Comprovacio-Ritme ①, -Casos ⑤): the presenter types a number while
-// asking «Algú més?», and «+ Un altre» turns it into a chip; «Comprovar» claims every chip (and the number still
-// typed), in that order, for one prize. A number that isn't a printed card is refused here, in private: it stays
+// The claim pad (D110, D126; boards Consola-Comprovacio-Ritme ①, -Casos ⑤): the presenter types a number, and
+// «+ Candidat» turns it into a chip; «Comprovar» claims every chip (and the number still typed), in that order, for one
+// prize. A number that isn't a printed card is refused here, in private: it stays
 // typed, in red, and nothing reaches the engine. The console knows the printed numbers from the cards catalogue when
 // it has one; without it the engine checks, and its `unknownCard` rejection names the chips to mark. Pure.
 import type { CommandFields } from '@quina/protocol';

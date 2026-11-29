@@ -2248,14 +2248,14 @@
     --button-label-size: var(--text-lg);
   }
 
-  /* The two-level buttons: the icon beside the words, a thinner strip */
+  /* The two-level buttons (on the pad and in the Check too, D368): the icon beside the words, a thinner strip */
   .two-level {
     --two-level-strip: 2.125rem;
     --two-level-strip-size: var(--text-sm);
     --two-level-strip-icon: 1.25rem;
   }
 
-  .thumb-cluster .two-level[data-icon-placement='top'] .button__body {
+  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__body {
     display: grid;
     grid-template-columns: auto auto;
     align-items: center;
@@ -2263,15 +2263,15 @@
     row-gap: 0;
   }
 
-  .thumb-cluster .two-level[data-icon-placement='top'] .button__head {
+  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__head {
     display: contents;
   }
 
-  .thumb-cluster .two-level[data-icon-placement='top'] .button__icon {
+  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__icon {
     grid-row: 1 / span 2;
   }
 
-  .thumb-cluster .two-level[data-icon-placement='top'] :is(.two-level__words, .button__note) {
+  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] :is(.two-level__words, .button__note) {
     grid-column: 2;
     justify-self: start;
     align-items: flex-start;
@@ -2363,7 +2363,8 @@
 
 /* ---- the Check board (boards Consola-Comprovacio-Ritme, -Casos, -Revisio, -Desgraciat) ------------------- */
 /* The card on the left (with «Cartrons cantats» over it), the controls on the right where the game screen's cluster
-   is, in three rows: Enrere · Revisió manual (2fr/3fr, short); + Candidat · Seguides (medium); the big button. */
+   is and in its places (D368), in three rows: Enrere · Revisió manual (2fr/3fr, short); Parlem · + Candidat (medium);
+   the big button. */
 .check-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2424,9 +2425,22 @@
   grid-column: span 6;
 }
 
-.check-board__add,
-.check-board__auto {
+.check-board__talk,
+.check-board__add {
   grid-column: span 5;
+}
+
+/* Parlem (HoldModeButton), sized as on the play screen */
+.check-board__talk,
+.claim-pad__talk {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.check-board__talk > *,
+.claim-pad__talk > * {
+  flex: 1;
 }
 
 .check-board__add {
@@ -2475,52 +2489,14 @@
   --button-icon-size: 1.75rem;
 }
 
-/* «Seguides»: a tile with an on/off strip along its bottom (pressed while on) */
-.check-board__auto {
-  --button-pad-bottom: 3.25rem;
-  --button-label-size: calc(var(--text-xl) * 0.85);
-  --button-icon-size: 2rem;
-}
-
-/* Its strip and «Destapa»'s sit on the button's piece, at its foot (the body doesn't position them) */
-.check-board__auto .button__body,
-.check-board__go .button__body,
+/* The review's alert sits on the button's piece, at its corner (the body doesn't position it) */
 .review-panel__decision .button__body {
   position: static;
 }
 
-.check-board__switch {
-  position: absolute;
-  inset: auto 0 0;
-  border-radius: 0 0 calc(var(--ds-radius) - var(--ds-border)) calc(var(--ds-radius) - var(--ds-border));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  height: 2.625rem;
-  border-top: var(--line-width-bold) solid var(--color-line);
-  background: var(--color-cyan-light);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-strong);
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-}
-
-.check-board__auto[aria-pressed='true'] .check-board__switch {
-  background: var(--color-snow);
-}
-
-/* The strip's switch is a drawing (B1 `embedded`): the button is the toggle. */
-.check-board__switch .switch {
-  --switch-track-w: 2.5rem;
-  --switch-track-h: 1.375rem;
-  --switch-knob: 0.875rem;
-}
-
-/* The big button: «Destapa» → «Destapant…» (busy) → the cue, «Celebrem!» ringed in gold or «Fallada» in light red
-   (the presets' rings, R1) (hook check-pace: the label crossfades 150 ms) */
+/* The big button: «Destapa» (a TwoLevelButton, D368: its strip «mantén ⏩ Seguides»; held, «Destapant…», busy, the
+   body panning its stripes and the strip solid «SEGUIDES») → the cue, «Celebrem!» ringed in gold or «Fallada» in
+   light red (the presets' rings, R1) (hook check-pace: the label crossfades 150 ms) */
 .check-board__go {
   --button-label-size: clamp(var(--text-2xl), 4.5vw, 3.125rem);
   --button-icon-size: 3rem;
@@ -2533,40 +2509,6 @@
 .check-board__go .button__head,
 .check-board__go .button__note {
   animation: check-pace-in var(--dur-step-mark) var(--ease-out);
-}
-
-.check-board__go[data-strip] {
-  --button-pad-bottom: 3.25rem;
-}
-
-/* Its strip: holding A reveals in a row */
-.check-board__strip {
-  position: absolute;
-  inset: auto 0 0;
-  border-radius: 0 0 calc(var(--ds-radius) - var(--ds-border)) calc(var(--ds-radius) - var(--ds-border));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  height: 2.75rem;
-  border-top: var(--line-width-bold) solid var(--color-line);
-  background: var(--palette-pale);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: var(--text-md);
-  font-weight: var(--font-weight-strong);
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-}
-
-.check-board__go[aria-busy='true'] .check-board__strip {
-  background: var(--color-snow);
-}
-
-.check-board__strip .icon {
-  width: 1.375rem;
-  height: 1.375rem;
-  stroke: var(--color-ink);
 }
 
 @keyframes check-pace-in {
@@ -2643,21 +2585,77 @@
   text-shadow: none;
 }
 
-/* A phone (Mòbil admin): one scrolling column, the card first, then the controls in rows of natural height; the
-   buttons keep their label over their note */
+/* A phone (Mòbil admin): the card (or the pad's entry and keys) scrolls on its own, and the controls, in rows of
+   natural height, stay pinned at the bottom under it, as the play screen's cluster (R2-Q21, D368). The buttons keep
+   their label over their note. Under review the whole board scrolls as one column (the review's choices are tall). */
 @media (orientation: portrait), (max-width: 47.99rem) {
   .check-board,
   .claim-pad {
     display: flex;
-    flex: none;
+    flex: 1 1 0;
     flex-direction: column;
-    min-height: auto;
+    gap: var(--space-2);
+    min-height: 0;
   }
 
   .check-board__left,
+  .claim-pad__left {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* room for the panels' drop shadow and focus rings */
+    padding: 2px 2px var(--space-2);
+  }
+
+  .check-board:has(> .review-panel) {
+    flex: none;
+  }
+
+  .check-board:has(> .review-panel) > .check-board__left {
+    flex: none;
+    overflow: visible;
+  }
+
+  /* (`.claim-pad` before its parts: the pad's own rules come later in this file) */
   .check-board__right,
+  .claim-pad .claim-pad__actions {
+    flex: none;
+    padding-top: var(--space-2);
+    border-top: var(--line-width-bold) solid var(--color-line);
+    background: var(--color-bg);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .check-board__right > *,
+  .claim-pad .claim-pad__actions > * {
+    grid-column: span 1;
+  }
+
+  .check-board__right > .check-board__go,
+  .claim-pad .claim-pad__actions > :is(.claim-pad__talk, .claim-pad__submit) {
+    grid-column: span 2;
+  }
+
+  /* The last round's top row: Enrere, «Tempesta» and «Revisió manual» share it, a third each */
+  .check-board__right[data-top] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .check-board__right[data-top] > :is(.check-board__back, .check-board__storm, .check-board__review) {
+    grid-column: span 2;
+  }
+
+  .check-board__right[data-top] > :is(.check-board__talk, .check-board__add) {
+    grid-column: span 3;
+  }
+
+  .check-board__right[data-top] > .check-board__go {
+    grid-column: span 6;
+  }
+
   .review-panel,
-  .claim-pad__actions,
   .check-board .check-card,
   .claim-pad__entry {
     flex: none;
@@ -2666,7 +2664,7 @@
 
   .check-board__right,
   .review-panel,
-  .claim-pad__actions {
+  .claim-pad .claim-pad__actions {
     grid-template-rows: none;
     grid-auto-rows: auto;
   }
@@ -2677,19 +2675,19 @@
     --button-min-height: 4rem;
   }
 
+  /* The pinned rows, compact as the play screen's cluster: the short top row, Parlem's row, the big button */
+  :is(.check-board, .claim-pad) :is(.check-board__back, .check-board__review, .claim-pad__cancel, .claim-pad__add) {
+    --button-min-height: 3.25rem;
+    --button-label-size: var(--text-md);
+    --button-icon-size: 1.5rem;
+    --button-note-size: 0.75rem;
+  }
+
   .check-board .check-board__go,
   .claim-pad .claim-pad__submit {
-    --button-min-height: 7rem;
-  }
-
-  .check-board .check-board__auto,
-  .check-board .check-board__go[data-strip] {
-    --button-pad-bottom: 2.75rem;
-  }
-
-  .check-board__switch,
-  .check-board__strip {
-    height: 2.25rem;
+    --button-min-height: 6rem;
+    --button-label-size: var(--text-xl);
+    --button-icon-size: 2rem;
   }
 
   .check-board__song .cover {
@@ -3334,25 +3332,9 @@
   --button-label-size: var(--text-xl);
 }
 
-.claim-pad__more {
+/* Parlem alone, the full width, where «Algú més?» was (D363, D368) */
+.claim-pad__talk {
   grid-column: span 6;
-  justify-content: center;
-}
-
-.claim-pad__more-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: var(--font-weight-strong);
-  line-height: 1;
-  color: var(--color-title);
-  text-transform: uppercase;
-}
-
-.claim-pad__more-text {
-  margin: 0;
-  font-weight: 800;
-  color: var(--color-text-muted);
 }
 
 .claim-pad__submit {
@@ -4422,13 +4404,6 @@ kbd {
   right: 8px;
 }
 
-/* On a two-level button's strip: at its right end, centred */
-.wii-badge[data-place='strip'] {
-  top: 50%;
-  right: 12px;
-  translate: 0 -50%;
-}
-
 /* A's badge gliding to where Pausa moved it (ANIMATIONS.md › a-glide): no pop on top */
 .wii-badge[data-glide] {
   animation: none;
@@ -4439,16 +4414,6 @@ kbd {
     opacity: 0;
     transform: scale(0.4);
   }
-}
-
-/* The «Seguides» strip (CheckPanel): the badge at the right end */
-.wii-badge[data-place='strip'] {
-  right: 9px;
-}
-
-/* A held key on a strip stays centred on it (its ring inside the strip) */
-.wii-badge[data-place='strip'][data-hold] {
-  top: 50%;
 }
 
 /* A two-level button's strip (TwoLevelButton places them at its right end, D94): with B + A or the shake there, the
