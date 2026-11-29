@@ -6,12 +6,15 @@ Nothing here reads the real playlist: its audio is copyrighted and gitignored.
 from __future__ import annotations
 
 import json
+import subprocess
 
 import numpy as np
 import pytest
 from conftest import needs_ffmpeg, run_script, synth_song
 
+import hold
 import interval as iv
+from steps import cover_art
 
 # The real playlist's shape: spotDL entries with `list_position`; #4 and #16 are one recording, #15 has no file.
 PLAYLIST = [
@@ -139,8 +142,119 @@ def test_the_step_on_a_synthetic_playlist(tmp_path):
     assert track["edges"]["startSec"] < 0.5 and track["edges"]["endSec"] > 23
     assert (cache / "first-groove-test-band.flac").exists() and track["pcm"] == "cache/interval/first-groove-test-band.flac"
     assert "gainToTargetDb" in track["loudness"]
+    # No picture in the files and no cover_url in the playlist: no cover.
+    assert track["cover"] is False and [t["cover"] for t in index["tracks"]] == [False, False]
+    assert not list(cache.glob("*.jpg"))
 
     again = run_script("interval.py", *args)
     assert again.returncode == 0
     assert again.stdout.count("up to date") == 2
     assert json.loads((out / "index.json").read_text()) == index
+
+
+# ------------------------------------------------------------------------------------------- covers (F23)
+
+def image(path, size: str, codec_args=()):
+    """A one-frame test image (`size` "WxH"): its format from the file's extension."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=s={size}",
+                    "-frames:v", "1", *codec_args, str(path)], check=True)
+    return path
+
+
+def with_picture(song, picture, dest):
+    """`song` with `picture` embedded as its cover (an ID3 attached picture, as spotDL writes one)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(song), "-i", str(picture), "-map", "0:a",
+                    "-map", "1:v", "-c", "copy", "-id3v2_version", "3", "-disposition:v:0", "attached_pic", str(dest)],
+                   check=True)
+    return dest
+
+
+def dimensions(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=codec_name,width,height",
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout.strip()
+    codec, width, height = out.split(",")
+    return codec, int(width), int(height)
+
+
+@needs_ffmpeg
+def test_a_cover_comes_from_the_file_a_jpeg_as_it_is_anything_else_as_a_jpeg_that_fits(tmp_path):
+    song = synth_song(tmp_path / "song.mp3", 0.5, seconds=2)
+    small = image(tmp_path / "small.jpg", "320x320")
+    assert cover_art.from_audio(with_picture(song, small, tmp_path / "a.mp3"), tmp_path / "a.jpg")
+    assert (tmp_path / "a.jpg").read_bytes() == small.read_bytes()  # copied, never re-encoded
+    big = image(tmp_path / "big.png", "1000x800")
+    assert cover_art.from_audio(with_picture(song, big, tmp_path / "b.mp3"), tmp_path / "b.jpg")
+    assert (tmp_path / "b.jpg").read_bytes()[:3] == cover_art.JPEG_MAGIC
+    assert dimensions(tmp_path / "b.jpg") == ("mjpeg", 640, 512)  # scaled to fit, its shape kept
+    assert not cover_art.from_audio(song, tmp_path / "none.jpg") and not (tmp_path / "none.jpg").exists()
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+@needs_ffmpeg
+def test_a_cover_comes_from_the_url_when_the_file_has_none_and_stays_once_saved(tmp_path):
+    song = synth_song(tmp_path / "song.mp3", 0.5, seconds=2)
+    png = image(tmp_path / "art.png", "200x200")
+    dest = tmp_path / "out" / "track.jpg"
+    assert cover_art.save(song, dest, png.as_uri())
+    assert dimensions(dest) == ("mjpeg", 200, 200)
+    # Kept as it is on the next run, even with a URL that no longer answers; without either, no cover.
+    before = dest.read_bytes()
+    assert cover_art.save(song, dest, (tmp_path / "gone.jpg").as_uri())
+    assert dest.read_bytes() == before
+    assert cover_art.save(song, dest, (tmp_path / "gone.jpg").as_uri(), force=True)  # it can't be made again: it stays
+    assert not cover_art.save(song, tmp_path / "out" / "other.jpg", None)
+    # The file's own picture wins over the URL.
+    pictured = with_picture(song, image(tmp_path / "own.jpg", "64x64"), tmp_path / "own.mp3")
+    assert cover_art.save(pictured, tmp_path / "out" / "own.jpg", png.as_uri())
+    assert dimensions(tmp_path / "out" / "own.jpg") == ("mjpeg", 64, 64)
+
+
+@needs_ffmpeg
+def test_the_step_saves_each_tracks_cover_even_when_its_analysis_is_up_to_date(tmp_path):
+    source, out, cache = tmp_path / "interval", tmp_path / "data", tmp_path / "cache"
+    groove = synth_song(tmp_path / "groove.mp3", 0.5, seconds=16)
+    with_picture(groove, image(tmp_path / "embedded.jpg", "96x96"), source / "01 Pictured - Band.mp3")
+    synth_song(source / "02 Linked - Band.mp3", 0.6, seconds=16)
+    linked = image(tmp_path / "linked.jpg", "48x48")
+    entries = [
+        {"name": "Pictured", "artist": "Band", "artists": ["Band"], "list_position": 1, "duration": 16},
+        {"name": "Linked", "artist": "Band", "artists": ["Band"], "list_position": 2, "duration": 16, "cover_url": linked.as_uri()},
+    ]
+    (source / iv.PLAYLIST).write_text(json.dumps(entries))
+    args = ("--source", str(source), "--out", str(out), "--cache", str(cache), "--set", "breaks")
+    first = run_script("interval.py", *args)
+    assert first.returncode == 0, first.stdout + first.stderr
+    index = json.loads((out / "index.json").read_text())
+    assert [(t["slug"], t["cover"]) for t in index["tracks"]] == [("pictured-band", True), ("linked-band", True)]
+    assert json.loads((out / "pictured-band.json").read_text())["cover"] is True
+    assert dimensions(cache / "pictured-band.jpg") == ("mjpeg", 96, 96)
+    assert (cache / "linked-band.jpg").read_bytes() == linked.read_bytes()
+    # A cover lost (or a step from before covers): the next run makes it again and analyses nothing.
+    (cache / "linked-band.jpg").unlink()
+    doc = json.loads((out / "linked-band.json").read_text())
+    del doc["cover"]
+    (out / "linked-band.json").write_text(json.dumps(doc))
+    again = run_script("interval.py", *args)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert again.stdout.count("up to date") == 2
+    assert (cache / "linked-band.jpg").exists() and json.loads((out / "linked-band.json").read_text())["cover"] is True
+    assert json.loads((out / "index.json").read_text()) == index
+
+
+@needs_ffmpeg
+def test_a_hold_tracks_cover_is_its_embedded_picture_and_its_json_says_so(tmp_path, monkeypatch):
+    monkeypatch.setattr(hold, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(hold, "OUT", tmp_path / "data")
+    (tmp_path / "data").mkdir()
+    song = synth_song(tmp_path / "plain.mp3", 0.5, seconds=2)
+    pictured = with_picture(song, image(tmp_path / "art.png", "1400x1400"), tmp_path / "pictured.mp3")
+    for src in (song, pictured):
+        result = {"name": src.stem, "file": src.name}
+        (tmp_path / "data" / f"{src.stem}.json").write_text(json.dumps(result))
+        hold.save_cover(src, result, force=False)
+    assert json.loads((tmp_path / "data" / "pictured.json").read_text())["cover"] is True
+    assert dimensions(tmp_path / "cache" / "pictured.jpg") == ("mjpeg", 640, 640)
+    assert json.loads((tmp_path / "data" / "plain.json").read_text())["cover"] is False
+    assert not (tmp_path / "cache" / "plain.jpg").exists()

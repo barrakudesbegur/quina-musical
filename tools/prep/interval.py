@@ -22,9 +22,13 @@ from the playlist entry; a file without one falls back to its own name.
      where the closing fade starts, and the first downbeat.
   6. Two kept tracks whose loudness envelopes are the same (and durations within 1.5 s) are one recording under
      two names: the later one is dropped too.
+  7. Its cover (F23), when its source has one: the picture spotDL embedded in the file, else the playlist entry's
+     `cover_url`, as cache/interval/<set>/<slug>.jpg (steps/cover_art.py), which the relay serves at
+     /intervalcovers/<set>/<slug>.jpg. Made for an up-to-date track too, without decoding or analysing it again.
 
-Writes data/interval/<set>/<slug>.json and data/interval/<set>/index.json (playlist order). Copyrighted audio and
-anything decoded from it stays in cache/ (gitignored); data/interval/ holds only metadata and beat grids.
+Writes data/interval/<set>/<slug>.json and data/interval/<set>/index.json (playlist order), each track's `cover`
+(true when its cover is saved). Copyrighted audio, its covers and anything decoded from it stay in cache/
+(gitignored); data/interval/ holds only metadata and beat grids.
 """
 from __future__ import annotations
 
@@ -44,6 +48,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from steps import beats as beats_step  # noqa: E402
+from steps import cover_art  # noqa: E402
 from steps import loudness as loud_step  # noqa: E402
 from steps import tempo as tempo_step  # noqa: E402
 
@@ -95,6 +100,7 @@ class Track:
     artists: list[str]
     spotify_id: str | None = None
     duration_sec: float | None = None
+    cover_url: str | None = None
     slug: str = ""
     duplicate_of: int | None = None  # the kept track's position
     duplicate_reason: str = ""
@@ -135,7 +141,8 @@ def match_tracks(files: list[str], playlist: dict[int, dict]) -> tuple[list[Trac
             title = entry.get("name") or title
             artist = entry.get("artist") or (artists[0] if artists else artist)
             tracks.append(Track(name, position, title, artist, artists or [artist], entry.get("song_id"),
-                                float(entry["duration"]) if isinstance(entry.get("duration"), (int, float)) else None))
+                                float(entry["duration"]) if isinstance(entry.get("duration"), (int, float)) else None,
+                                entry.get("cover_url") if isinstance(entry.get("cover_url"), str) and entry.get("cover_url") else None))
         else:
             tracks.append(Track(name, position, title, artist, [artist] if artist else []))
     have = {t.position for t in tracks}
@@ -366,12 +373,14 @@ def write_if_changed(path: Path, doc: dict) -> bool:
 
 
 def analyze(track: Track, src: Path, out: Path, cache: Path, force: bool, label: str = "") -> dict:
-    """Decode, analyse and write one kept track (skipped while its source, decode and derivation are current)."""
+    """Decode, analyse and write one kept track (skipped while its source, decode and derivation are current), and
+    save its cover (also for a track that is up to date: then only its `cover` is written)."""
     import soundfile as sf
 
     flac = cache / f"{track.slug}.flac"
     digest = sha256(src)
     out_path = out / f"{track.slug}.json"
+    cover = cover_art.save(src, cache / f"{track.slug}.jpg", track.cover_url, force)
     if out_path.exists() and flac.exists() and not force:
         try:
             prev = json.loads(out_path.read_text())
@@ -381,7 +390,10 @@ def analyze(track: Track, src: Path, out: Path, cache: Path, force: bool, label:
                 and prev.get("schemaVersion") == SCHEMA_VERSION and prev.get("title") == track.title
                 and prev.get("artist") == track.artist and prev.get("position") == track.position
                 and prev.get("pcm") == f"cache/interval/{label}{track.slug}.flac"):
-            print(f"{track.position or '-':>3} {track.slug}: up to date")
+            if prev.get("cover") != cover:
+                prev["cover"] = cover
+                write_if_changed(out_path, prev)
+            print(f"{track.position or '-':>3} {track.slug}: up to date{'' if cover else ', no cover'}")
             return prev
     raw = load_raw(src, flac, cache / f"{track.slug}.raw.json", digest, force)
     signal, sr = sf.read(flac, dtype="float32", always_2d=True)
@@ -397,12 +409,14 @@ def analyze(track: Track, src: Path, out: Path, cache: Path, force: bool, label:
         "source": {"file": track.file, "sha256": digest, "decoder": raw.get("decoder")},
         "pcm": f"cache/interval/{label}{track.slug}.flac",
         "sampleRate": sr,
+        "cover": cover,
         **derive(track, raw, signal, sr),
         "createdAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     changed = write_if_changed(out_path, doc)
     print(f"{track.position or '-':>3} {track.slug}: {doc['tempo']['bpm']} BPM, {doc['durationSec']:.0f} s, "
           f"gain {doc['loudness']['gainToTargetDb']:+.1f} dB{' ' + ','.join(doc['flags']) if doc['flags'] else ''}"
+          f"{'' if cover else ', no cover'}"
           f"{'' if changed else ' (unchanged)'}")
     return doc
 
@@ -485,7 +499,7 @@ def run_set(source: Path, out: Path, cache: Path, force: bool, name: str) -> int
                           for e in playlist.values()), None),
         "tracks": [{
             "slug": d["slug"], "title": d["title"], "artist": d["artist"], "position": d["position"],
-            "durationSec": d["durationSec"], "bpm": d["tempo"]["bpm"], "flags": d["flags"],
+            "durationSec": d["durationSec"], "bpm": d["tempo"]["bpm"], "flags": d["flags"], "cover": d.get("cover") is True,
             "json": f"data/interval/{label}{d['slug']}.json",
         } for d in docs],
         "dropped": [{"file": t.file, "position": t.position, "title": t.title, "artist": t.artist,
@@ -493,7 +507,7 @@ def run_set(source: Path, out: Path, cache: Path, force: bool, name: str) -> int
         "missing": missing,
     }
     write_if_changed(out / "index.json", index)
-    print(f"index.json: {len(docs)} tracks, {len(dropped)} duplicates dropped"
+    print(f"index.json: {len(docs)} tracks ({sum(d.get('cover') is True for d in docs)} with a cover), {len(dropped)} duplicates dropped"
           + "".join(f"\n  dropped #{t.position} {t.title} (= #{t.duplicate_of}: {t.duplicate_reason})" for t in dropped)
           + "".join(f"\n  missing #{m['position']} {m['title']}: no file" for m in missing))
     return 0

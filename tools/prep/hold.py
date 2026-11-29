@@ -26,9 +26,12 @@ For each track:
      few ms so the waveforms line up (no click);
   6. keep the body loop as the preferred loop when its seam is clean, plus the best non-overlapping bar
      loops spread over the sections, with their loudness, and mark each as inside the intro/outro or not;
-  7. render cache/hold/audition/<name>-<k>.flac (each loop 3 times) and measure the seam jumps in them.
+  7. render cache/hold/audition/<name>-<k>.flac (each loop 3 times) and measure the seam jumps in them;
+  8. its cover (F23), when the file has one embedded: cache/hold/<name>.jpg (steps/cover_art.py), which the relay
+     serves at /holdcovers/<name>.jpg; made for an up-to-date track too, without analysing it again.
 
-Writes data/hold/<name>.json, data/hold/index.json and data/hold-report.md.
+Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved) and
+data/hold-report.md.
 """
 from __future__ import annotations
 
@@ -47,6 +50,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).parent))
 from steps import beats as beats_step  # noqa: E402
+from steps import cover_art  # noqa: E402
 from steps import loudness as loud_step  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent  # the repo: the paths stored in index.json are relative to it
@@ -1119,6 +1123,18 @@ def analyze(src: Path, category: str, force: bool) -> dict:
     return result
 
 
+def save_cover(src: Path, result: dict, force: bool) -> bool:
+    """The track's embedded cover as cache/hold/<name>.jpg (these files come with no playlist, so no URL to fall back
+    on), and its `cover` in data/hold/<name>.json (written only when it changed)."""
+    cover = cover_art.save(src, CACHE / f"{result['name']}.jpg", None, force)
+    if result.get("cover") != cover:
+        result["cover"] = cover
+        (OUT / f"{result['name']}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False))
+    if not cover:
+        print(f"{result['name']}: no cover in {src.name}")
+    return cover
+
+
 def fmt_time(sec: float) -> str:
     sec = max(0.0, sec)
     return f"{int(sec // 60)}:{sec % 60:06.3f}"
@@ -1300,7 +1316,8 @@ def main() -> int:
     for src, category in files:
         if wanted and src.name not in wanted and src.stem not in wanted:
             continue
-        analyze(src, category, args.force)
+        result = analyze(src, category, args.force)
+        save_cover(src, result, args.force)
 
     results = [json.loads((OUT / f"{p.stem}.json").read_text()) for p, _ in files if (OUT / f"{p.stem}.json").exists()]
     index = {
@@ -1314,6 +1331,7 @@ def main() -> int:
             "preferredLoop": next(({"kind": loop["kind"], "startSample": loop["startSample"],
                                     "endSample": loop["endSample"]} for loop in r["loops"] if loop.get("preferred")), None),
             "flags": r["flags"],
+            "cover": r.get("cover") is True,
         } for r in results],
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1, allow_nan=False))
