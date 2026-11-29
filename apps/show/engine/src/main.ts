@@ -25,8 +25,9 @@ import { WinningLoop } from './audio/celebration.ts';
 import { bestHook, hookLoop } from './plan/hookloop.ts';
 import { audibleEndSec } from './plan/checksong.ts';
 import { SYNTHS } from './audio/synth/fx.ts';
-import { solveSpin, type SolutionMethod } from './wheel/solver.ts';
+import type { SolutionMethod } from './wheel/solver.ts';
 import { DrumView, type DrumCard } from './wheel/drum.ts';
+import { DrumMotion } from '../../../../packages/rules/drum-motion.ts';
 import { DemoRecorder } from './demo-recorder.ts';
 import { Bus } from './net/bus.ts';
 import { LocalJournal, chooseResume, parseJournalLines, type CloudCopy, type KeyValueStorage } from './journal-store.ts';
@@ -59,7 +60,7 @@ import {
 import { indexPools, playableSongs } from './analysis.ts';
 import { AUDIO_WATCHDOG, ENGINE, FLOW, HOLD, INTERVAL, INTRO, LOOP, PACE, SUSPENSE, THROW, isStingerName } from './config.ts';
 import { drumTick } from './audio/synth/clicks.ts';
-import { seededRandom, secureRandom } from './rng.ts';
+import { randomSeed, secureRandom } from './rng.ts';
 import { el as $, targetOf } from './dom.ts';
 import type { PrintedCard } from './game/cards.ts';
 
@@ -100,6 +101,8 @@ interface MixerDebug {
   readonly show: Show | null;
   rt: Runtime;
   ctx: AudioContext;
+  /** The drum's motion (packages/rules/drum-motion.ts); `drum` draws it. */
+  drumMotion: DrumMotion<DrumCard>;
   clock: AudioClock;
   graph: AudioGraph;
   loader: SongLoader;
@@ -281,17 +284,20 @@ function machine(): Show {
   return show;
 }
 
+// The drum: its motion (pure; the 25 ms loop schedules its ticks), and the page's drawing of it.
+const drumMotion = new DrumMotion<DrumCard>({ reducedMotion });
 const drum = new DrumView({
   drum: $('drum'),
   viewport: $('viewport'),
   flapper: $('flapper'),
   reticle: $('reticle'),
   blurNode: $('motion-blur-node', SVGFEGaussianBlurElement),
-  ctx,
-  tickDestination: () => graph.drumBus,
+  motion: drumMotion,
   reducedMotion,
   onLand: (spin) => showNowPlaying(spin.targetId),
 });
+/** After each drum change: the page draws its new cards and selection. */
+const drumChanged = () => drum.sync();
 
 // ---------------------------------------------------------------------------------------------- boot
 async function boot() {
@@ -485,17 +491,19 @@ function apply(effect: Effect): void {
       SYNTHS.downlifter(ctx, graph.synthBus, { t0: now + 0.02, t1: now + HOLD.rewindSec + 0.2, peakDb: -15 });
       return;
     case 'drumBack':
-      drum.turnBack({ audible: clock.audible(), cards: cardsFor(effect.ids), targetId: effect.insertId, select: effect.selectId != null });
+      drumMotion.turnBack({ audible: clock.audible(), cards: cardsFor(effect.ids), targetId: effect.insertId, select: effect.selectId != null });
+      drumChanged();
       if (effect.selectId == null) showStatusLine('');
       return;
     case 'drumReset':
-      drum.spin = null;
+      drumMotion.spin = null;
       // A restored Game's last landing stays under the pointer; otherwise any card may be.
       // The engine's order (drumOrder from the round's public drumSeed, D237), so the phones lay out the same drum.
       {
         const cards = cardsFor(effect.ids);
-        drum.setCards(cards, Math.max(0, cards.findIndex((card) => card.id === effect.selectId)));
+        drumMotion.setCards(cards, Math.max(0, cards.findIndex((card) => card.id === effect.selectId)));
       }
+      drumChanged();
       showStatusLine(show?.status === 'locked' ? 'Loading…' : 'Press Next to start');
       return;
     case 'stopAll':
@@ -515,7 +523,8 @@ function apply(effect: Effect): void {
       if (spinCut) return void spinCut.bars.push(effect);
       return suspenseBar(effect);
     case 'suspenseHover':
-      drum.hoverTo({ audible: clock.audible(), targetId: effect.cardId, arriveAt: effect.at, until: effect.until });
+      drumMotion.hoverTo({ audible: clock.audible(), targetId: effect.cardId, arriveAt: effect.at, until: effect.until });
+      drumChanged();
       return;
     case 'prepareBlend':
       blends.retain([effect.aSongId]);
@@ -635,27 +644,21 @@ function startTransition({ plan, fromHoldMusic, drum: wheel }: EffectOf<'startTr
 
   if (wheel.brake) {
     // The drum has been coasting since the Suspense opened: it brakes onto the card exactly at T.
-    drum.brakeTo({ audible: clock.audible(), targetId: wheel.targetId, landAt: plan.T });
+    drumMotion.brakeTo({ audible: clock.audible(), targetId: wheel.targetId, landAt: plan.T });
+    drumChanged();
     showStatusLine('♪');
     renderHud();
     return;
   }
   // Drum: the last counted card leaves, then a solved Spin lands on the target at T.
-  drum.settle();
-  if (wheel.removeId != null) drum.removeCard(wheel.removeId);
-  const targetIndex = drum.indexOf(wheel.targetId);
+  drumMotion.settle();
+  if (wheel.removeId != null) drumMotion.removeCard(wheel.removeId);
   const t0 = performance.now();
-  const solution = solveSpin({
-    cardCount: drum.cards.length,
-    fromIndex: drum.currentIndex,
-    targetIndex,
-    durationSec: plan.D,
-    isCalm: reducedMotion,
-    minLaps: drum.cards.length < 3 ? 0 : wheel.minLaps,
-    random: seededRandom(wheel.seed), // the public spinSeed (D237): a phone's solver replays this very Spin
-  });
-  spinStats.set(plan, { method: solution.method, scale: solution.scale, laps: Math.abs(solution.traveled) / drum.cards.length, solveMs: performance.now() - t0, cards: drum.cards.length });
-  drum.startSpin({ solution, startCtx: plan.spinStart, landAt: plan.T, targetId: wheel.targetId });
+  // The public spinSeed (D237): a phone's solver replays this very Spin.
+  const solution = drumMotion.startSpin({ targetId: wheel.targetId, startCtx: plan.spinStart, landAt: plan.T, durationSec: plan.D, minLaps: wheel.minLaps, seed: wheel.seed });
+  const cards = drumMotion.cards.length;
+  spinStats.set(plan, { method: solution.method, scale: solution.scale, laps: Math.abs(solution.traveled) / cards, solveMs: performance.now() - t0, cards });
+  drumChanged();
   showStatusLine('♪');
   renderHud();
 }
@@ -743,9 +746,9 @@ function startSuspense({ open, fromHoldMusic, drum: wheel, fromSpin }: EffectOf<
   rt.incoming = null;
   rt.outgoing = outgoing;
   rt.current = outgoing;
-  drum.settle();
-  if (wheel.removeId != null) drum.removeCard(wheel.removeId);
-  drum.coast({
+  drumMotion.settle();
+  if (wheel.removeId != null) drumMotion.removeCard(wheel.removeId);
+  drumMotion.coast({
     startCtx: open.spinStart,
     durationSec: SUSPENSE.autoReleaseSec + 15,
     spinUpSec: SUSPENSE.coastSpinUpSec,
@@ -753,8 +756,9 @@ function startSuspense({ open, fromHoldMusic, drum: wheel, fromSpin }: EffectOf<
     period1: SUSPENSE.wanderBars[0] * open.bar,
     amp2: SUSPENSE.wanderCards[1],
     period2: SUSPENSE.wanderBars[1] * open.bar,
-    random: secureRandom,
+    seed: randomSeed(), // secure: where it waits gives nothing away; a page re-solves the coast from it
   });
+  drumChanged();
   showStatusLine('Suspense…');
   renderHud();
 }
@@ -791,7 +795,8 @@ function cancelTransition({ keepOutgoing, drum: wheel, backOut = false, recueA }
   }
   rt.outgoing = null;
   SYNTHS.downlifter(ctx, graph.synthBus, { t0: now, t1: now + (backOut ? fade + 0.8 : 0.9), peakDb: backOut ? -18 : -14 });
-  drum.cancelSpin({ audible: clock.audible(), cards: cardsFor(wheel.ids), targetId: wheel.insertId, select: wheel.selectId != null });
+  drumMotion.cancelSpin({ audible: clock.audible(), cards: cardsFor(wheel.ids), targetId: wheel.insertId, select: wheel.selectId != null });
+  drumChanged();
   if (wheel.selectId == null) showStatusLine('');
 }
 
@@ -883,7 +888,8 @@ function stopAll(fadeSec: number): void {
   finishSpinCut();
   const now = ctx.currentTime;
   graph.glide(graph.master.gain, -80, fadeSec);
-  drum.freeze(clock.audible());
+  drumMotion.freeze(clock.audible());
+  drumChanged();
   const decks = [rt.current, rt.incoming, rt.outgoing];
   rt.current = rt.incoming = rt.outgoing = null;
   checkPlayer.cancel();
@@ -1183,7 +1189,7 @@ function addTask(at: number, fn: () => void): void {
 function tick(): void {
   if (ctx.state !== 'running' || !show) return;
   const now = ctx.currentTime;
-  drum.scheduleTicks(now);
+  for (const tick of drumMotion.ticksDue(now)) drumTick(ctx, graph.drumBus, tick.when, tick.speed);
   drumRoll.tick(now);
   for (const player of allSets()) player.tick();
   checkPlayer.tick();
@@ -1285,7 +1291,7 @@ function renderState(state: ShowState): void {
 }
 
 function showHoldLine(state: ShowState): void {
-  if (drum.spin) return;
+  if (drumMotion.spin) return;
   if (!state.current && state.queue.position < 0) showStatusLine(state.holdMusic ? 'Hold ♫' : 'Hold');
 }
 
@@ -1400,7 +1406,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Exposed for tests and debugging.
-window.mixer = { get show() { return show; }, rt, ctx, clock, graph, loader, drum, holdMusic, intervalPlayer, sets, doorsPlayer, throwPlayer, voicePlayer, drumRoll, send, bus, checkPlayer, winningLoop };
+window.mixer = { get show() { return show; }, rt, ctx, drumMotion, clock, graph, loader, drum, holdMusic, intervalPlayer, sets, doorsPlayer, throwPlayer, voicePlayer, drumRoll, send, bus, checkPlayer, winningLoop };
 boot().catch((error: unknown) => {
   console.error(error);
   showStatusLine(`Failed to start: ${errorText(error)}`);

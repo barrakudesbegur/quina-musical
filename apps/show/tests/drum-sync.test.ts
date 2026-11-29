@@ -1,7 +1,7 @@
 // The phone's drum is the projector's (D237; §8 Y1, the user's second production test; D277: the target public from the
 // Spin's start). On the real engine, Spin after
 // Spin: the phone's tiles and start tile (apps/player/logic/drum.ts, from public fields only) equal the projector's drum
-// as main.ts and wheel/drum.ts build it from the engine's effects; the phone's solved Spin for the landed tile is the
+// as the engine's DrumMotion (packages/rules/drum-motion.ts) builds it from the engine's effects; the phone's solved Spin for the landed tile is the
 // projector's very trajectory (the same solveSpin call with the public spinSeed); and before the landing is public the
 // phone shows nothing the projector doesn't: the same songs, never at rest, nothing selected.
 import test from 'node:test';
@@ -12,35 +12,12 @@ import { setup } from './support/harness.ts';
 import { FLOW } from '../engine/src/config.ts';
 import { seededRandom } from '../engine/src/rng.ts';
 import type { Effect } from '../engine/src/show/show.ts';
-import { solveSpin, positionAt } from '../engine/src/wheel/solver.ts';
+import { positionAt } from '../engine/src/wheel/solver.ts';
+import { DrumMotion } from '../../../packages/rules/drum-motion.ts';
 import { DRUM, PhoneDrum, roundOrder, roundSongs, spinSolution, spinStart } from '../../player/logic/drum.ts';
 import { parseCards } from '../../../packages/ui/data/catalog.ts';
 
 type EffectOf<T extends Effect['type']> = Extract<Effect, { type: T }>;
-
-/** The projector's drum (wheel/drum.ts) as its card list and rest: drumReset's setCards, and a Spin's settle and removeCard. */
-class ProjectorDrum {
-  cards: number[] = [];
-  rest = 0;
-  reset(e: EffectOf<'drumReset'>): void {
-    this.cards = [...e.ids];
-    this.rest = Math.max(0, e.selectId == null ? 0 : this.cards.indexOf(e.selectId));
-  }
-  get currentIndex(): number {
-    const n = this.cards.length;
-    return n ? ((Math.round(this.rest) % n) + n) % n : 0;
-  }
-  /** removeCard, verbatim in effect. */
-  remove(id: number): void {
-    const index = this.cards.indexOf(id);
-    if (index < 0) return;
-    const n = this.cards.length;
-    const local = ((Math.round(this.rest) % n) + n) % n;
-    this.cards.splice(index, 1);
-    const m = this.cards.length;
-    this.rest = m ? (index < local ? local - 1 : local) % m : 0;
-  }
-}
 
 test("drumRandom is the engine's seededRandom: the shared solver draws the same seeds", () => {
   for (const seed of [0, 1, 42, 2 ** 31, 4_294_967_295]) {
@@ -73,27 +50,25 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
     assert.ok(started?.kind === 'round.started' && started.drumSeed != null);
     // The phone knows the round's songs (its pool, printed on the cards: here the Queue's songs, sorted) and the seed.
     const order = roundOrder([...started.queue].sort((a, b) => a - b), started.drumSeed, started.round);
-    const projector = new ProjectorDrum();
-    for (const e of h.log) if (e.type === 'drumReset') projector.reset(e);
-    assert.deepEqual(order, projector.cards, 'the round starts with the same drum');
+    // The projector's drum, as the engine drives it (runtime: drumReset's setCards; a Spin's settle, removeCard, startSpin).
+    const projector = new DrumMotion({ reducedMotion: false });
+    const tiles = () => projector.cards.map((card) => card.id);
+    for (const e of h.log) if (e.type === 'drumReset') projector.setCards(e.ids.map((id) => ({ id })), Math.max(0, e.ids.findIndex((id) => id === e.selectId)));
+    assert.deepEqual(order, tiles(), 'the round starts with the same drum');
     const landings: PublicLanding[] = [];
     for (let spinNo = 0; spinNo < 6; spinNo++) {
       const out = h.send('next');
       const start = out.find((e): e is EffectOf<'startTransition'> => e.type === 'startTransition');
       const scheduled = out.flatMap((e) => (e.type === 'emit' && e.message.type === 'transition.scheduled' ? [e.message] : []))[0];
       assert.ok(start && scheduled, `spin ${spinNo}`);
-      // The projector (main.ts startTransition): settle, removeCard, then solveSpin with the public seed.
-      if (spinNo > 0) projector.rest = projector.cards.indexOf(landings.at(-1)!.songId);
-      if (start.drum.removeId != null) projector.remove(start.drum.removeId);
+      // The projector (the engine's startTransition): settle, removeCard, then the Spin from the public seed.
+      projector.settle();
+      if (start.drum.removeId != null) projector.removeCard(start.drum.removeId);
       const fromIndex = projector.currentIndex;
-      const targetIndex = projector.cards.indexOf(start.drum.targetId);
-      const projectorSpin = solveSpin({
-        cardCount: projector.cards.length, fromIndex, targetIndex, durationSec: start.plan.D, isCalm: false,
-        minLaps: projector.cards.length < 3 ? 0 : start.drum.minLaps, random: seededRandom(start.drum.seed),
-      });
+      const projectorSpin = projector.startSpin({ targetId: start.drum.targetId, startCtx: start.plan.spinStart, landAt: start.plan.T, durationSec: start.plan.D, minLaps: start.drum.minLaps, seed: start.drum.seed });
       // The phone, from public fields only.
       const phone = spinStart(order, landings);
-      assert.deepEqual(phone.ring, projector.cards, `spin ${spinNo}: the same tiles, in the same order`);
+      assert.deepEqual(phone.ring, tiles(), `spin ${spinNo}: the same tiles, in the same order`);
       assert.equal(phone.fromIndex, fromIndex, `spin ${spinNo}: the same start tile`);
       // D277: the Spin's landing song is public from its start (the cloud and project.ts copy drum.targetId).
       const spin: PublicSpin = { startAtMs: scheduled.spinStartAtMs, landAtMs: scheduled.landAtMs, spinSeed: scheduled.spinSeed, targetId: scheduled.drum.targetId };
@@ -134,7 +109,7 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
       drum.frame({ order, landings, spin: null, nowMs: spin.startAtMs - 1000, reduced: false });
       for (let ms = spin.startAtMs; ms <= scheduled.landAtMs + 3000; ms += 40) {
         const f = drum.frame({ order, landings, spin: noTarget, nowMs: ms, reduced: false });
-        assert.deepEqual(f.ring, projector.cards);
+        assert.deepEqual(f.ring, tiles());
         assert.equal(f.selectedId, null, 'nothing selected before the landing is public');
         assert.ok(f.phase === 'spinning' || f.phase === 'waiting');
         assert.ok(ms < spin.startAtMs + 1000 || Math.abs(f.velocity) >= DRUM.creepFloor - 1e-9, 'never at rest once under way');

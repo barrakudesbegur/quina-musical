@@ -1,5 +1,5 @@
 // Solve a drum spin that lands on a chosen card at a chosen time, using shuffle-test's WheelPhysics
-// unchanged. Shared by the projector (apps/show/engine › main.ts, wheel/drum.ts) and the phones (apps/player › logic/
+// unchanged. Shared by the projector (packages/rules/drum-motion.ts, the engine's drum) and the phones (apps/player › logic/
 // drum.ts), so a phone replays the projector's very Spin from its public spinSeed (D237, §8 Y1). Moved here unchanged
 // from apps/show/engine/src/wheel/solver.ts (27 Nov), which re-exports it; its seeded source is @quina/protocol's
 // drumRandom, the same mulberry32 as the engine's rng.ts seededRandom. Pure. Two facts make this cheap:
