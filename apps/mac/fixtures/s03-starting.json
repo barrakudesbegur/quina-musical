@@ -1381,7 +1381,7 @@
     },
     "comprovacions": {
       "summary": {
-        "title": "0 FALLA, 2 AVÍS, 15 OK: A punt",
+        "title": "0 FALLA, 2 AVÍS, 16 OK: A punt",
         "detail": "Amb el show aturat només es comproven el repertori i el portàtil. Fa 1 min."
       },
       "run": {
@@ -1404,49 +1404,61 @@
             {
               "level": "ok",
               "name": "Cançons",
-              "detail": "all 135 songs analysed, with their audio",
+              "detail": "135 amb àudio",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Ganxos",
-              "detail": "135 songs, every hook reviewed",
+              "detail": "Tots triats",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Cartrons",
-              "detail": "699 printed cards (temporary)",
+              "detail": "699 (699 normal)",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Tipus de cartró",
-              "detail": "Normal: «Normal»; Especial: «Especial»",
+              "detail": "2: Normal i Especial",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Fanfàrries i efectes",
-              "detail": "every sound the console can play is there",
+              "detail": "Tots",
+              "word": "OK"
+            },
+            {
+              "level": "ok",
+              "name": "Música d'error i de celebració",
+              "detail": "3 cançons",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Música de pausa",
-              "detail": "37 songs",
+              "detail": "37 cançons",
+              "word": "OK"
+            },
+            {
+              "level": "ok",
+              "name": "Música del descans",
+              "detail": "50 cançons",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Veus",
-              "detail": "every voice cue is there",
+              "detail": "Totes",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Fitxers",
-              "detail": "1612 files match the cloud's manifest (index)",
+              "detail": "Coincideixen amb el manifest",
               "word": "OK"
             }
           ],
@@ -1458,55 +1470,49 @@
             {
               "level": "ok",
               "name": "Sortida d'àudio",
-              "detail": "Auriculars externs (builtin). At the sound check, turn the PA up about 6 dB: the show plays 6 dB lower inside than last year",
+              "detail": "Auriculars externs (cable)",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Projector",
-              "detail": "LG HDR 4K by HDMI, not mirrored",
+              "detail": "LG HDR 4K, no duplicada",
               "word": "OK"
             },
             {
               "level": "warn",
               "name": "Reduir el moviment",
-              "detail": "on: the projector's drum would spin in its calm mode and not match the phones. Turn it off in System Settings › Accessibility › Display",
+              "detail": "Activat: el tambor del projector giraria en mode calma i no coincidiria amb els mòbils. Desactiveu-lo a Configuració del Sistema › Accessibilitat › Pantalla.",
               "word": "AVÍS"
             },
             {
               "level": "ok",
-              "name": "Repòs del sistema",
-              "detail": "prevented now (setting: 10 min)",
-              "word": "OK"
-            },
-            {
-              "level": "ok",
-              "name": "Repòs de la pantalla",
-              "detail": "prevented now (setting: 10 min)",
+              "name": "Repòs del sistema i de la pantalla",
+              "detail": "L'app manté el portàtil despert",
               "word": "OK"
             },
             {
               "level": "warn",
               "name": "Alimentació",
-              "detail": "on battery (64%): plug the laptop in",
+              "detail": "Amb bateria (64 %): endolleu el portàtil.",
               "word": "AVÍS"
             },
             {
               "level": "ok",
               "name": "Rellotge",
-              "detail": "in sync (off by 0.012 s)",
+              "detail": "Sincronitzat",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Disc",
-              "detail": "84 GB free",
+              "detail": "84 GB lliures",
               "word": "OK"
             },
             {
               "level": "ok",
               "name": "Versió del show",
-              "detail": "built from b23564c7",
+              "detail": "Al dia",
               "word": "OK"
             }
           ],

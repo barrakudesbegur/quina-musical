@@ -174,7 +174,7 @@ const LIGHT_PANES: Record<AppLightId, AppPane> = {
 const battery = (b: number | null): string | null => (b === null ? null : percent(b));
 
 /** The kind word in a light or the output list: «cable», «USB», «el portàtil». */
-function kindWord(d: Pick<AppAudioDevice, 'transport' | 'name'>): string {
+export function kindWord(d: Pick<AppAudioDevice, 'transport' | 'name'>): string {
   if (d.transport === 'builtin') return outputKind(d) === 'speakers' ? T.transports.builtin : T.cable;
   if (d.transport === 'unknown') return T.cable;
   return T.transports[d.transport];

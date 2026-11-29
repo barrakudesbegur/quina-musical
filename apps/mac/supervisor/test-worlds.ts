@@ -50,47 +50,48 @@ export function setupDone(): SetupFacts {
 
 const check = (group: CheckFact['group'], name: string, status: CheckFact['status'], detail: string): CheckFact => ({ group, name, status, detail });
 
-/** The preflight as checks.ts words it (its details are English until the preflight's M8 changes). */
+/** The preflight as the app runs it (checks.ts with words.ts's Catalan and the app's facts, plan §4), the mockups' rows. */
 export function preflightChecks(scope: 'stopped' | 'running'): CheckFact[] {
   const repertoire = [
-    check('Repertoire', 'Songs', 'pass', 'all 135 songs analysed, with their audio'),
-    check('Repertoire', 'Hooks', 'pass', '135 songs, every hook reviewed'),
-    check('Repertoire', 'Cards', 'pass', '699 printed cards (temporary)'),
-    check('Repertoire', 'Card types', 'pass', 'Normal: «Normal»; Especial: «Especial»'),
-    check('Repertoire', 'Fanfares and effects', 'pass', 'every sound the console can play is there'),
-    check('Repertoire', 'Hold music', 'pass', '37 songs'),
-    check('Repertoire', 'Voices', 'pass', 'every voice cue is there'),
-    check('Repertoire', 'Media files', 'pass', "1612 files match the cloud's manifest (index)"),
+    check('Repertoire', 'Songs', 'pass', '135 amb àudio'),
+    check('Repertoire', 'Hooks', 'pass', 'Tots triats'),
+    check('Repertoire', 'Cards', 'pass', '699 (699 normal)'),
+    check('Repertoire', 'Card types', 'pass', '2: Normal i Especial'),
+    check('Repertoire', 'Fanfares and effects', 'pass', 'Tots'),
+    check('Repertoire', 'Hold music', 'pass', '3 cançons'),
+    check('Repertoire', 'Pause music', 'pass', '37 cançons'),
+    check('Repertoire', 'Break music', 'pass', '50 cançons'),
+    check('Repertoire', 'Voices', 'pass', 'Totes'),
+    check('Repertoire', 'Media files', 'pass', 'Coincideixen amb el manifest'),
   ];
   const laptop = [
-    check('Laptop', 'Audio output', 'pass', 'Auriculars externs (builtin). At the sound check, turn the PA up about 6 dB: the show plays 6 dB lower inside than last year'),
-    check('Laptop', 'Projector', 'pass', 'LG HDR 4K by HDMI, not mirrored'),
-    check('Laptop', 'Reduce motion', 'warn', "on: the projector's drum would spin in its calm mode and not match the phones. Turn it off in System Settings › Accessibility › Display"),
-    check('Laptop', 'System sleep', 'pass', 'prevented now (setting: 10 min)'),
-    check('Laptop', 'Display sleep', 'pass', 'prevented now (setting: 10 min)'),
-    check('Laptop', 'Power', 'warn', 'on battery (64%): plug the laptop in'),
-    check('Laptop', 'Clock', 'pass', 'in sync (off by 0.012 s)'),
-    check('Laptop', 'Disk', 'pass', '84 GB free'),
-    check('Laptop', 'Show build', 'pass', 'built from b23564c7'),
+    check('Laptop', 'Audio output', 'pass', 'Auriculars externs (cable)'),
+    check('Laptop', 'Projector', 'pass', 'LG HDR 4K, no duplicada'),
+    check('Laptop', 'Reduce motion', 'warn', 'Activat: el tambor del projector giraria en mode calma i no coincidiria amb els mòbils. Desactiveu-lo a Configuració del Sistema › Accessibilitat › Pantalla.'),
+    check('Laptop', 'Sleep', 'pass', "L'app manté el portàtil despert"),
+    check('Laptop', 'Power', 'warn', 'Amb bateria (64 %): endolleu el portàtil.'),
+    check('Laptop', 'Clock', 'pass', 'Sincronitzat'),
+    check('Laptop', 'Disk', 'pass', '84 GB lliures'),
+    check('Laptop', 'Show build', 'pass', 'Al dia'),
   ];
   if (scope === 'stopped') return [...repertoire, ...laptop];
   return [
     ...repertoire,
     ...laptop,
-    check('Network', 'Relay', 'pass', 'up, repertoire 2026'),
-    check('Network', 'Show page', 'pass', 'connected; also on the relay: tablet, cloud'),
-    check('Network', 'Console', 'pass', '1 connected'),
-    check('Network', 'Audio clock', 'pass', "the show page's audio clock is advancing"),
-    check('Network', 'Wii remote', 'pass', 'connected for 42 min, battery 80%, no drops in the last 10 min'),
-    check('Network', 'Console on the LAN', 'pass', 'http://192.168.43.27:5174/console/'),
-    check('Cloud', 'Cloud', 'pass', 'https://quina.barrakudesbegur.org, edition 26'),
-    check('Cloud', 'Laptop sign-in', 'pass', 'round trip 180 ms, laptop clock behind by 4 ms'),
-    check('Cloud', 'Daily usage', 'pass', 'requests 12 % (12,000 of 100,000)'),
-    check('Cloud', 'Cloud link', 'pass', 'online, journal in sync'),
-    check('Cloud', 'Game', 'pass', 'edition 26; the same Game on the laptop and in the cloud'),
-    check('Cloud', 'Game plan', 'pass', '6 rounds, edition 26'),
-    check('Cloud', 'Card prices', 'pass', 'as in the plan'),
-    check('Cloud', 'Card sides', 'pass', 'every side has its songs'),
+    check('Network', 'Relay', 'pass', 'Respon · repertori 2026'),
+    check('Network', 'Screens', 'pass', '2 de 2 connectades'),
+    check('Network', 'Console', 'pass', 'Tauleta connectada'),
+    check('Network', 'Audio clock', 'pass', 'Avança'),
+    check('Network', 'Wii remote', 'pass', 'Connectat · bateria 80 %'),
+    check('Network', 'Console on the LAN', 'pass', 'Respon a 192.168.43.27'),
+    check('Cloud', 'Cloud', 'pass', 'quina.barrakudesbegur.org respon'),
+    check('Cloud', 'Laptop sign-in', 'pass', 'Acceptada'),
+    check('Cloud', 'Daily usage', 'pass', '12 %'),
+    check('Cloud', 'Cloud link', 'pass', 'Al dia'),
+    check('Cloud', 'Game', 'pass', 'La mateixa que la del portàtil'),
+    check('Cloud', 'Game plan', 'pass', '6 quines · edició 26'),
+    check('Cloud', 'Card prices', 'pass', 'Iguals al pla'),
+    check('Cloud', 'Card sides', 'pass', 'Totes'),
   ];
 }
 
@@ -248,7 +249,7 @@ export const WORLDS: Record<string, () => World> = {
   'e10-screen-disconnected': () => err(round(), (w) => { w.screens[0]!.connected = false; }),
   'e11a-media-missing': () => err(ready(), (w) => {
     w.setup.media.songsWithoutAudio = 3;
-    w.preflight.checks = w.preflight.checks!.map((c) => (c.name === 'Songs' ? { ...c, status: 'fail', detail: 'playable songs without their decoded audio: 41, 87, 112' } : c));
+    w.preflight.checks = w.preflight.checks!.map((c) => (c.name === 'Songs' ? { ...c, status: 'fail', detail: '3 cançons sense àudio: 41, 87, 112. «Baixa els fitxers»' } : c));
   }),
   'e11b-wrong-repertoire': () => err(round(), (w) => { w.show.repertoire = '2025'; }),
   'e12-take-over-at-start': () => err(WORLDS['s11-ready-after-game']!(), (w) => { w.cloud.answer!.linkOnline = true; w.takeOver = { game: 'continue' }; }),

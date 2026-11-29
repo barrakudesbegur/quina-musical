@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { APP_PROTOCOL_VERSION, screenClientId, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
+import { CA } from '../../cloud/laptop/preflight/words.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
 import { playableSongs } from '../../show/engine/src/analysis.ts';
 import { distProblem } from '../../show/relay/build-stamp.ts';
@@ -23,7 +24,7 @@ import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, type
 import { MACWIIPAIR, NEEDS_ENV_LINK, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
 import { cloudOrigin, detectSetup, envLinkFile, importEnvLink, readEnvLink, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
 import { T } from './strings.ts';
-import { failures, levelFromDb, stateName, view } from './view.ts';
+import { audioClock, failures, kindWord, levelFromDb, stateName, view } from './view.ts';
 import {
   APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, toUpload,
   type LastGame, type Life, type ProjectorPreset, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
@@ -812,6 +813,8 @@ export class Supervisor {
         fast: true,
         laptopOnly: this.world.settings.laptopOnly,
         only: running ? undefined : ['Repertoire', 'Laptop'],
+        words: CA,
+        app: this.preflightFacts(),
       });
       this.world.preflight = { checks, atMs: Date.now(), running: false, scope: running ? 'running' : 'stopped' };
     } catch (error) {
@@ -819,6 +822,26 @@ export class Supervisor {
       this.world.preflight = { ...this.world.preflight, running: false };
     }
     this.changed();
+  }
+
+  /** What the app knows for its preflight (plan §4): its keep-awake, its screens, the engine's output and clock. */
+  private preflightFacts(): NonNullable<Parameters<typeof runPreflight>[0]['app']> {
+    const w = { ...this.world, nowMs: Date.now() };
+    const live = this.screensLive();
+    const { device, gone, none } = chosenOutput(w);
+    const chosen = w.settings.output;
+    const output = none ? null
+      : gone && chosen ? { name: `${chosen.name} (${kindWord(chosen)})`, transport: chosen.transport, lost: true }
+      : device ? { name: `${device.name} (${kindWord(device)})`, transport: device.transport, lost: false }
+      : { name: T.sound.system, transport: 'unknown', lost: false };
+    return {
+      // The show keeps the laptop and its display awake for as long as it runs (caffeinate -w <show>).
+      keepAwake: true,
+      screens: w.settings.screens.map((s) => ({ name: s.name, where: s.where, connected: live.find((x) => x.n === s.n)?.connected ?? false })),
+      output,
+      audioClock: audioClock(w),
+      game: null,
+    };
   }
 
   // ---- the show's life ---------------------------------------------------------------------------------------
@@ -1004,7 +1027,7 @@ export class Supervisor {
     // «Cap: sense so» isn't kept anywhere: a test-mode show on no device with no device chosen was set to it.
     for (let t = 0; t < 2000 && !this.world.sound.engine; t += 100) await sleep(100);
     const engine = this.world.sound.engine;
-    this.world.sound.none = ready.test && engine?.sink === 'none' && !engine.lost && !this.world.settings.output;
+    this.world.sound.none = ready.test && engine?.sink === 'none' && !engine.lost;
     keepAwakeForShow(show.pid);
     this.adoptShow(show, ready);
     this.setLife({ kind: 'running', sinceMs: ready.startedAtMs });

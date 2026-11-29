@@ -14,6 +14,7 @@ import { CLOUD_PLAN_FILE } from '../../../show/relay/plan.ts';
 import { referenceFile, scan } from '../media-sync.ts';
 import { repertoireRoots } from '../repertoire-roots.ts';
 import * as checks from './checks.ts';
+import { EN, type Words } from './words.ts';
 
 const run = promisify(execFile);
 
@@ -33,6 +34,25 @@ export interface PreflightOptions {
   laptopOnly?: boolean;
   /** Only these groups (all when absent). */
   only?: readonly checks.Check['group'][];
+  /** The details' words: English (the command line), or the Mac app's Catalan (words.ts). */
+  words?: Words;
+  /** Run by the Mac app (D348, plan §4): what it knows instead of a show page in Chrome and a terminal. */
+  app?: AppFacts;
+}
+
+/** The Mac app's facts for its preflight (plan §4): no Chrome, no show page. */
+export interface AppFacts {
+  /** The app keeps the laptop and its display awake while the show runs (caffeinate -dis -w <show>). */
+  keepAwake: boolean;
+  /** The projector screens of its settings and whether each one's page is on the relay. */
+  screens: { name: string; where: 'local' | 'online'; connected: boolean }[];
+  /** The output the show plays on (its device's name and CoreAudio transport, lost while it's missing), or null:
+   * no device by choice (test mode). */
+  output: { name: string; transport: string; lost: boolean } | null;
+  /** The engine's audio clock, or null while the show doesn't run. */
+  audioClock: 'running' | 'stalled' | null;
+  /** Where the engine's Game is (its state on the relay), for the Game check. */
+  game: checks.ShowStateLike | null;
 }
 
 const readJson = (file: string): unknown => {
@@ -156,9 +176,10 @@ function printedCards(repertoire: Repertoire): { cards: unknown; types: unknown 
 }
 
 async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Promise<checks.Check[]> {
+  const w = o.words ?? EN;
   const out: checks.Check[] = [];
   const songs = readJson(repertoire.songsJson);
-  const { pools, problems: poolProblems } = checks.songPools(songs);
+  const { pools, problems: poolProblems } = checks.songPools(songs, w);
   const songIds = new Set(pools.keys());
   let playableEntries: { id: number; hooks: unknown[] }[] = [];
   try {
@@ -168,12 +189,12 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
   }
   const playable = playableEntries.map((s) => s.id);
   const missingAudio = playable.filter((id) => !fs.existsSync(path.join(repertoire.cacheDir, String(id), 'mix.flac')));
-  out.push(checks.songsCheck(songIds, new Set(playable), missingAudio, poolProblems));
-  const hooks = checks.provisionalHooksCheck(playableEntries);
+  out.push(checks.songsCheck(songIds, new Set(playable), missingAudio, poolProblems, w));
+  const hooks = checks.provisionalHooksCheck(playableEntries, w);
   if (hooks) out.push(hooks);
   const printed = printedCards(repertoire);
-  out.push(checks.cardsCheck(printed.cards, checks.printedCardTypes(printed.types), pools, new Set(playable)));
-  const cardTypes = checks.cardTypesCheck(printed.types);
+  out.push(checks.cardsCheck(printed.cards, checks.printedCardTypes(printed.types), pools, new Set(playable), w));
+  const cardTypes = checks.cardTypesCheck(printed.types, w);
   if (cardTypes) out.push(cardTypes);
 
   const missingSounds = [
@@ -182,8 +203,12 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
   ];
   const holdIndex = readJson(path.join(OUT, 'hold', 'index.json')) as { files?: { name: string; pcm: string }[] } | null;
   const hold = holdIndex?.files ?? [];
-  out.push(...checks.soundsCheck(missingSounds, hold.length, hold.filter((h) => !fs.existsSync(path.resolve(REPO, h.pcm))).map((h) => h.name)));
-  out.push(checks.voicesCheck(readJson(path.join(OUT, 'voice', 'index.json')), (name) => fs.existsSync(path.join(CACHE, 'voice', `${name}.flac`))));
+  out.push(...checks.soundsCheck(missingSounds, hold.length, hold.filter((h) => !fs.existsSync(path.resolve(REPO, h.pcm))).map((h) => h.name), w));
+  // The two playlists (D366): Pausa's, and the Break's (also the doors' and the end's).
+  for (const set of ['pausa', 'breaks'] as const) {
+    out.push(checks.musicSetCheck(set, readJson(path.join(OUT, 'interval', set, 'index.json')), (slug) => fs.existsSync(path.join(CACHE, 'interval', set, `${slug}.flac`)), w));
+  }
+  out.push(checks.voicesCheck(readJson(path.join(OUT, 'voice', 'index.json')), (name) => fs.existsSync(path.join(CACHE, 'voice', `${name}.flac`)), w));
 
   // The cloud's manifest; when it can't be fetched, this laptop's copy (its last push or pull), named with its date:
   // a copy from before a push elsewhere would read as missing files (checks.mediaCheck makes that a WARN).
@@ -192,19 +217,19 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
   if (o.cloud) {
     const remote = await getJson(`${o.cloud}/api/sync/manifests/${repertoire.name}`, o.headers);
     const files = (remote.body as { files?: Record<string, { size: number; sha256: string }> } | undefined)?.files;
-    if (remote.ok && files && Object.keys(files).length > 0) reference = { files, source: "the cloud's manifest" };
+    if (remote.ok && files && Object.keys(files).length > 0) reference = { files, source: w.mediaCloudSource };
     else cloudProblem = remote.error ? `no answer: ${remote.error}` : !remote.ok ? `HTTP ${remote.status}` : 'it lists no files';
   }
   if (!reference) {
     const file = referenceFile(o.dataDir, repertoire.name);
     const copy = readJson(file) as { files?: Record<string, { size: number; sha256: string }> } | null;
-    if (copy?.files) reference = { files: copy.files, source: "this laptop's copy", savedAtMs: fs.statSync(file).mtimeMs };
+    if (copy?.files) reference = { files: copy.files, source: w.mediaCopySource, savedAtMs: fs.statSync(file).mtimeMs };
   }
   // Re-hashing reads every byte (about 8 s for 6 GB); --fast trusts the index kept by size and mtime.
   const indexDir = o.fast ? o.dataDir : fs.mkdtempSync(path.join(os.tmpdir(), 'quina-preflight-'));
   try {
     const local = await scan(repertoireRoots(repertoire), indexDir);
-    out.push(checks.mediaCheck(reference, local, !o.fast, cloudProblem));
+    out.push(checks.mediaCheck(reference, local, !o.fast, cloudProblem, w));
   } finally {
     if (!o.fast) fs.rmSync(indexDir, { recursive: true, force: true });
   }
@@ -212,45 +237,57 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
 }
 
 async function laptopChecks(o: PreflightOptions): Promise<checks.Check[]> {
+  const w = o.words ?? EN;
   const out: checks.Check[] = [];
   if (process.platform === 'darwin') {
-    const profile = await shell('system_profiler', ['SPAudioDataType', '-json']);
-    out.push(checks.audioOutputCheck(profile ? JSON.parse(profile) : null));
+    // The Mac app's show plays on its own output (the engine's sink, CoreAudio's kind), not the system's default.
+    if (o.app) out.push(checks.engineOutputCheck(o.app.output, w));
+    else {
+      const profile = await shell('system_profiler', ['SPAudioDataType', '-json']);
+      out.push(checks.audioOutputCheck(profile ? JSON.parse(profile) : null, w));
+    }
     const displays = await shell('system_profiler', ['SPDisplaysDataType', '-json']);
-    out.push(checks.displaysCheck(displays ? JSON.parse(displays) : null, o.laptopOnly === true));
-    out.push(checks.reduceMotionCheck(await command('defaults', ['read', 'com.apple.universalaccess', 'reduceMotion'])));
-    out.push(...checks.sleepChecks((await shell('pmset', ['-g'])) ?? '', (await shell('pmset', ['-g', 'assertions'])) ?? ''));
-    out.push(checks.powerCheck((await shell('pmset', ['-g', 'batt'])) ?? ''));
-    out.push(checks.clockCheck(await shell('sntp', ['-t', '3', 'time.apple.com'])));
+    out.push(checks.displaysCheck(displays ? JSON.parse(displays) : null, o.laptopOnly === true, w));
+    out.push(checks.reduceMotionCheck(await command('defaults', ['read', 'com.apple.universalaccess', 'reduceMotion']), w));
+    if (o.app?.keepAwake) out.push(checks.keepAwakeCheck(w));
+    else out.push(...checks.sleepChecks((await shell('pmset', ['-g'])) ?? '', (await shell('pmset', ['-g', 'assertions'])) ?? '', w));
+    out.push(checks.powerCheck((await shell('pmset', ['-g', 'batt'])) ?? '', w));
+    out.push(checks.clockCheck(await shell('sntp', ['-t', '3', 'time.apple.com']), w));
   } else {
     out.push({ group: 'Laptop', name: 'macOS settings', status: 'warn', detail: `not macOS (${process.platform}): check the audio output and sleep by hand` });
   }
   const disk = fs.statfsSync(DATA);
-  out.push(checks.diskCheck(disk.bavail * disk.bsize));
-  out.push(checks.distCheck(distProblem(path.join(REPO, 'apps/show/dist'), REPO)));
-  const processes = ((await shell('ps', ['-axo', 'command'])) ?? '').split('\n');
-  out.push(checks.browserCheck(processes));
-  out.push(checks.chromeProfilesCheck(processes, o.laptopOnly === true));
+  out.push(checks.diskCheck(disk.bavail * disk.bsize, w));
+  out.push(checks.distCheck(distProblem(path.join(REPO, 'apps/show/dist'), REPO), w));
+  // Chrome only for the show page and the console in Chrome (until the switch, D348): the Mac app opens its own windows.
+  if (!o.app) {
+    const processes = ((await shell('ps', ['-axo', 'command'])) ?? '').split('\n');
+    out.push(checks.browserCheck(processes));
+    out.push(checks.chromeProfilesCheck(processes, o.laptopOnly === true));
+  }
   return out;
 }
 
 async function networkChecks(o: PreflightOptions, repertoireName: string, { answer: relayAnswer, view }: RelayFacts): Promise<checks.Check[]> {
+  const w = o.words ?? EN;
   const out: checks.Check[] = [];
-  out.push(checks.relayCheck(repertoireName, { ok: relayAnswer.ok, name: (relayAnswer.body as { name?: string } | undefined)?.name, error: relayAnswer.error }));
-  out.push(checks.showPageCheck(view?.clients ?? null));
-  out.push(checks.consoleCheck(view?.clients ?? null, o.laptopOnly === true));
-  const audioClock = checks.audioClockCheck(view?.clients ?? null, view?.state ?? null, Date.now());
+  out.push(checks.relayCheck(repertoireName, { ok: relayAnswer.ok, name: (relayAnswer.body as { name?: string } | undefined)?.name, error: relayAnswer.error }, w));
+  // The Mac app: its projector screens, several by design, instead of the one show page.
+  out.push(o.app ? checks.screensCheck(o.app.screens, w) : checks.showPageCheck(view?.clients ?? null));
+  out.push(checks.consoleCheck(view?.clients ?? null, o.laptopOnly === true, w));
+  const audioClock = o.app ? checks.engineClockCheck(o.app.audioClock, w) : checks.audioClockCheck(view?.clients ?? null, view?.state ?? null, Date.now());
   if (audioClock) out.push(audioClock);
-  if (view) out.push(checks.wiiRemoteCheck(view.remote, Date.now()));
+  if (view) out.push(checks.wiiRemoteCheck(view.remote, Date.now(), w));
   const lan = await lanAddress();
   const port = new URL(o.relay).port || '80';
   const lanUrl = lan ? `http://${lan.address}:${port}/console/` : null;
   const lanAnswer = lanUrl ? await getJson(lanUrl, {}, 3000) : null;
-  out.push(checks.lanCheck(lanUrl, Boolean(lanAnswer?.ok), o.laptopOnly === true, lan));
+  out.push(checks.lanCheck(lanUrl, Boolean(lanAnswer?.ok), o.laptopOnly === true, lan, w));
   return out;
 }
 
 async function cloudChecks(o: PreflightOptions, repertoire: Repertoire, view: RelayFacts['view']): Promise<checks.Check[]> {
+  const w = o.words ?? EN;
   const out: checks.Check[] = [];
   // The cloud's plan as the link keeps it ({ savedAtMs, plan }); the relay serves the newest to the screens.
   const plan = (readJson(path.join(o.dataDir, CLOUD_PLAN_FILE)) as { plan?: unknown } | null)?.plan ?? null;
@@ -259,32 +296,34 @@ async function cloudChecks(o: PreflightOptions, repertoire: Repertoire, view: Re
   let cloudCurrent: { gameId: string; seq: number } | null = null;
   let edition: string | null = planEdition;
   if (!o.cloud) {
-    out.push({ group: 'Cloud', name: 'Cloud', status: 'fail', detail: 'no cloud configured: set QUINA_CLOUD_URL in apps/cloud/.env.link' });
+    out.push({ group: 'Cloud', name: 'Cloud', status: 'fail', detail: w.cloudNone });
   } else {
     const health = await getJson(`${o.cloud}/api/health`);
     edition = (health.body as { edition?: string } | undefined)?.edition ?? edition;
-    out.push(checks.cloudCheck(o.cloud, { ok: health.ok, status: health.status, edition: edition ?? undefined, error: health.error }, planEdition));
+    out.push(checks.cloudCheck(o.cloud, { ok: health.ok, status: health.status, edition: edition ?? undefined, error: health.error }, planEdition, w));
     const t0 = Date.now();
     const ping = await getJson(`${o.cloud}/api/ping`, o.headers);
     const t1 = Date.now();
     const body = ping.body as { nowMs?: number; current?: { gameId: string; seq: number } | null } | undefined;
     cloudCurrent = body?.current ?? null;
-    out.push(checks.cloudAuthCheck({ ok: ping.ok && typeof body?.nowMs === 'number', status: ping.status, rttMs: t1 - t0, offsetMs: (body?.nowMs ?? 0) - (t0 + t1) / 2, error: ping.error }));
+    out.push(checks.cloudAuthCheck({ ok: ping.ok && typeof body?.nowMs === 'number', status: ping.status, rttMs: t1 - t0, offsetMs: (body?.nowMs ?? 0) - (t0 + t1) / 2, error: ping.error }, w));
     // Today's usage against the free plan's daily limits, as the cloud counts it.
     const stats = await getJson(`${o.cloud}/api/stats`, o.headers);
-    out.push(checks.usageCheck(stats.ok ? (stats.body as checks.CloudStats) : null, Date.now()));
+    out.push(checks.usageCheck(stats.ok ? (stats.body as checks.CloudStats) : null, Date.now(), w));
   }
-  out.push(checks.linkCheck(link, Date.now()));
+  out.push(checks.linkCheck(link, Date.now(), w));
   const rounds = (plan as { rounds?: unknown[] } | null)?.rounds;
-  const show: checks.ShowPageView | null = view
-    ? { connected: view.clients.filter((c) => c.role === 'show').length, state: view.state, roundsInPlan: Array.isArray(rounds) ? rounds.length : null }
-    : null;
-  out.push(checks.gameCheck(link, cloudCurrent, edition, show));
-  out.push(checks.planCheck(plan, checks.printedByType(printedCards(repertoire).cards)));
-  const prices = checks.cardPricesCheck(printedCards(repertoire).types, plan);
+  const roundsInPlan = Array.isArray(rounds) ? rounds.length : null;
+  // The Mac app's engine is the show: its state, not a show page's.
+  const show: checks.ShowPageView | null = o.app
+    ? { connected: 1, state: o.app.game, roundsInPlan }
+    : view ? { connected: view.clients.filter((c) => c.role === 'show').length, state: view.state, roundsInPlan } : null;
+  out.push(checks.gameCheck(link, cloudCurrent, edition, show, w));
+  out.push(checks.planCheck(plan, checks.printedByType(printedCards(repertoire).cards), w));
+  const prices = checks.cardPricesCheck(printedCards(repertoire).types, plan, w);
   if (prices) out.push(prices);
   const songs = readJson(repertoire.songsJson);
-  const sides = checks.sidesCheck(plan, printedCards(repertoire).types, checks.poolSongCounts(songs), checks.sharedSongCount(songs));
+  const sides = checks.sidesCheck(plan, printedCards(repertoire).types, checks.poolSongCounts(songs), checks.sharedSongCount(songs), w);
   if (sides) out.push(sides);
   return out;
 }

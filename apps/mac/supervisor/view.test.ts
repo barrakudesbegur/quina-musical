@@ -81,7 +81,7 @@ describe('S1–S11 (spec §3)', () => {
     const rows = v.adreces.sections.flatMap((s) => s.rows);
     assert.deepEqual(rows.map((r) => [r.id, r.open.enabled]), [['tablet', false], ['laptop', false], ['online', true], ['adminLaptop', false], ['adminOnline', true]]);
     assert.equal(screen(v, 1).calibrate.enabled, false);
-    assert.equal(v.comprovacions.summary.title, '0 FALLA, 2 AVÍS, 15 OK: A punt');
+    assert.equal(v.comprovacions.summary.title, '0 FALLA, 2 AVÍS, 16 OK: A punt');
     assert.ok(v.comprovacions.summary.detail.startsWith('Amb el show aturat només es comproven el repertori i el portàtil.'));
     assert.deepEqual(v.comprovacions.groups.map((g) => [g.title, g.empty]), [['Repertori', null], ['Portàtil', null], ['Xarxa', 'Quan el show estigui engegat.'], ['Núvol', 'Quan el show estigui engegat.']]);
     assert.equal(v.estat.game!.rows.find((r) => r.label === 'Partida en aquest portàtil')!.value, 'Cap: en engegar, comença a «Abans de començar»');

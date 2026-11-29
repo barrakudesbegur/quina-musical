@@ -1,6 +1,6 @@
 // The preflight's checks: pure functions from facts (gathered by gather.ts) to a verdict, so each rule is tested
 // on its own. FAIL is anything that would hurt the show; WARN is worth a look. Details are plain language for
-// whoever sets the laptop up.
+// whoever sets the laptop up: words.ts's, English for the command line by default, Catalan for the Mac app (`w`).
 import {
   DEFAULT_CARD_TYPE, DEFAULT_SIDE, VOICE_CUES, cardTypeSides, checkGamePlan, defaultCardType, isCardTypeId, isPoolId, roundCardPrice, sideWarnings,
   type CardTypePrice, type CardTypeSides, type RemoteStatus, type ShowState,
@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { readPrintedCardTypes, UNKNOWN_CARD_TYPE_COLOR } from '../../../../packages/ui/data/card-types.ts';
 import { AUTOPLAY_FLAG, SHOW_CHROME_FLAGS, isChromeMain, isTemporary, temporaryDirs, userDataDir } from '../chrome-profiles.ts';
+import { EN, type Words } from './words.ts';
 
 export type Status = 'pass' | 'warn' | 'fail';
 
@@ -44,31 +45,30 @@ export function printedCardTypes(json: unknown): CardTypeSides[] | null {
  * alone) in a neutral grey instead of their pastels: FAIL. Null when there's no card-types.json (the cards check
  * warns about that).
  */
-export function cardTypesCheck(json: unknown): Check | null {
+export function cardTypesCheck(json: unknown, w: Words = EN): Check | null {
   if (json === null || json === undefined) return null;
   const read = readPrintedCardTypes(json);
-  const fallback = `so the phones and the projector show stand-in names ("Cartró <type>") in grey (${UNKNOWN_CARD_TYPE_COLOR}) instead of each card's name and colour`;
   if (!read) {
-    const why = cardTypesMissing(json);
-    return check('Repertoire', 'Card types', 'fail', `card-types.json: ${why.length ? `${why.slice(0, 4).join('; ')}${why.length > 4 ? ` (+${why.length - 4} more)` : ''}` : 'not what apps/cards writes'}: the screens read no card types from it, ${fallback}; regenerate it with apps/cards`);
+    const why = cardTypesMissing(json, w);
+    return check('Repertoire', 'Card types', 'fail', w.cardTypesFail(why.length ? w.list(why, 4) : null, w.cardTypesFallback(UNKNOWN_CARD_TYPE_COLOR)));
   }
-  return check('Repertoire', 'Card types', 'pass', read.map((t) => `${t.shortName}: ${t.sides.map((s) => `«${s.checkLabel}»`).join(', ')}`).join('; '));
+  return check('Repertoire', 'Card types', 'pass', w.cardTypesPass(read.map((t) => ({ shortName: t.shortName, labels: t.sides.map((s) => s.checkLabel) }))));
 }
 
 /** Which type or side lacks a field the screens' reader requires (D266): a type's `shortName`, a side's `checkLabel`.
  * Only to say why readPrintedCardTypes read nothing; it decides. */
-function cardTypesMissing(json: unknown): string[] {
+function cardTypesMissing(json: unknown, w: Words): string[] {
   if (!Array.isArray(json)) return [];
   const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
   return json.flatMap((raw: unknown, i) => {
     const t = (raw && typeof raw === 'object' ? raw : {}) as { type?: unknown; shortName?: unknown; sides?: unknown };
-    const where = `card type ${typeof t.type === 'string' ? `"${t.type}"` : `#${i + 1}`}`;
+    const where = w.cardTypeWhere(typeof t.type === 'string' ? t.type : null, i + 1);
     const sides = Array.isArray(t.sides) ? (t.sides as unknown[]) : [];
     return [
-      ...(text(t.shortName) ? [] : [`${where} has no shortName`]),
+      ...(text(t.shortName) ? [] : [w.noShortName(where)]),
       ...sides.flatMap((s, j) => {
         const side = (s && typeof s === 'object' ? s : {}) as { side?: unknown; checkLabel?: unknown };
-        return text(side.checkLabel) ? [] : [`${where}, side ${typeof side.side === 'number' ? side.side : `#${j + 1}`} has no checkLabel`];
+        return text(side.checkLabel) ? [] : [w.noCheckLabel(where, typeof side.side === 'number' ? String(side.side) : `#${j + 1}`)];
       }),
     ];
   });
@@ -88,7 +88,7 @@ export function printedByType(cards: unknown): Map<string, number> | null {
  * `pool` is ignored. A song whose `pools` is missing, empty, repeats a pool or holds a non-pool id is a problem, and
  * stays in the map with no pools (it's in the repertoire, but no round can shuffle it).
  */
-export function songPools(songs: unknown): { pools: Map<number, readonly string[]>; problems: string[] } {
+export function songPools(songs: unknown, w: Words = EN): { pools: Map<number, readonly string[]>; problems: string[] } {
   const pools = new Map<number, readonly string[]>();
   const problems: string[] = [];
   if (!Array.isArray(songs)) return { pools, problems };
@@ -99,7 +99,7 @@ export function songPools(songs: unknown): { pools: Map<number, readonly string[
     if (Array.isArray(list) && list.length > 0 && list.every(isPoolId) && new Set(list).size === list.length) pools.set(id, list);
     else {
       pools.set(id, []);
-      problems.push(list === undefined ? `song ${id} has no pools` : `song ${id} has pools ${JSON.stringify(list)}, not a list of distinct pool ids ("1", "2")`);
+      problems.push(list === undefined ? w.songNoPools(id) : w.songBadPools(id, JSON.stringify(list)));
     }
   }
   return { pools, problems };
@@ -124,8 +124,8 @@ export const sharedSongCount = (songs: unknown): number => [...songPools(songs).
  * the types. A side whose pool has no songs here was drawn from the whole repertoire (apps/cards does that for test
  * cards): it warns.
  */
-export function cardsCheck(cards: unknown, types: readonly CardTypeSides[] | null, pools: ReadonlyMap<number, readonly string[]>, playableIds: ReadonlySet<number>): Check {
-  if (!Array.isArray(cards) || cards.length === 0) return check('Repertoire', 'Cards', 'fail', 'no cards.json, or it is empty: the cards are not generated yet');
+export function cardsCheck(cards: unknown, types: readonly CardTypeSides[] | null, pools: ReadonlyMap<number, readonly string[]>, playableIds: ReadonlySet<number>, w: Words = EN): Check {
+  if (!Array.isArray(cards) || cards.length === 0) return check('Repertoire', 'Cards', 'fail', w.cardsNone);
   const known = types ?? [...new Set(Object.values(DEFAULT_CARD_TYPE))].map((type) => ({ type }));
   const poolsHere = new Set([...pools.values()].flat());
   const problems: string[] = [];
@@ -134,37 +134,37 @@ export function cardsCheck(cards: unknown, types: readonly CardTypeSides[] | nul
   const unpooled = new Set<string>();
   for (const raw of cards as CardLike[]) {
     if (!raw || !Number.isInteger(raw.id)) {
-      problems.push('a card without an id');
+      problems.push(w.cardNoId);
       continue;
     }
-    if (seen.has(raw.id)) problems.push(`card ${raw.id} twice`);
+    if (seen.has(raw.id)) problems.push(w.cardTwice(raw.id));
     seen.add(raw.id);
     const type = known.find((t) => t.type === raw.type);
-    if (!type) problems.push(`card ${raw.id} has type ${JSON.stringify(raw.type)}, not in card-types.json (${known.map((t) => t.type).join(', ')})`);
+    if (!type) problems.push(w.cardBadType(raw.id, JSON.stringify(raw.type), known.map((t) => t.type).join(', ')));
     const printed = raw.sides?.length ? raw.sides : raw.lines ? [{ side: DEFAULT_SIDE, lines: raw.lines }] : null;
     if (!printed) {
-      problems.push(`card ${raw.id} has no sides`);
+      problems.push(w.cardNoSides(raw.id));
       continue;
     }
     // Sides and pools only against a card-types.json: without one there's nothing to say what a type prints.
     const expected = types && type ? cardTypeSides(type) : null;
-    for (const want of expected ?? []) if (!printed.some((s) => s.side === want.side)) problems.push(`card ${raw.id} has no side ${want.side}`);
+    for (const want of expected ?? []) if (!printed.some((s) => s.side === want.side)) problems.push(w.cardMissingSide(raw.id, want.side));
     for (const face of printed) {
       const want = expected?.find((e) => e.side === face.side);
       if (expected && !want) {
-        problems.push(`card ${raw.id} has a side ${face.side}, which its type doesn't print`);
+        problems.push(w.cardExtraSide(raw.id, face.side));
         continue;
       }
       if (!Array.isArray(face.lines) || face.lines.length !== 3 || face.lines.some((l) => !Array.isArray(l) || l.length !== 4)) {
-        problems.push(`card ${raw.id} side ${face.side} is not 3 lines of 4`);
+        problems.push(w.cardBadShape(raw.id, face.side));
         continue;
       }
       for (const song of face.lines.flat()) {
         const songPoolList = pools.get(song?.id);
-        if (songPoolList === undefined) problems.push(`card ${raw.id} has song ${String(song?.id)}, not in the repertoire`);
+        if (songPoolList === undefined) problems.push(w.cardUnknownSong(raw.id, String(song?.id)));
         else {
           if (want && !songPoolList.includes(want.pool)) {
-            if (poolsHere.has(want.pool)) problems.push(`card ${raw.id} side ${face.side} has song ${song.id} from ${songPoolList.length === 0 ? 'no pool' : `pool${songPoolList.length > 1 ? 's' : ''} ${songPoolList.join(', ')}`}, not pool ${want.pool}`);
+            if (poolsHere.has(want.pool)) problems.push(w.cardWrongPool(raw.id, face.side, song.id, songPoolList, want.pool));
             else unpooled.add(want.pool);
           }
           if (!playableIds.has(song.id)) unplayable.add(song.id);
@@ -172,38 +172,51 @@ export function cardsCheck(cards: unknown, types: readonly CardTypeSides[] | nul
       }
     }
   }
-  if (unplayable.size > 0) problems.push(`songs on cards that can't play (no analysis or hook): ${[...unplayable].sort((a, b) => a - b).join(', ')}`);
-  if (problems.length > 0) return check('Repertoire', 'Cards', 'fail', `${problems.slice(0, 4).join('; ')}${problems.length > 4 ? ` (+${problems.length - 4} more)` : ''}`);
-  const byType = [...(printedByType(cards) ?? [])].map(([t, n]) => `${n} ${t}`).join(', ');
-  const detail = `${cards.length} cards (${byType}), every song on them playable`;
-  if (!types) return check('Repertoire', 'Cards', 'warn', `${detail}; no card-types.json beside cards.json (apps/cards writes it): screens and phones can't name the card types`);
-  if (unpooled.size > 0) {
-    const list = [...unpooled].sort().map((p) => `pool ${p}`).join(', ');
-    return check('Repertoire', 'Cards', 'warn', `${detail}; ${list} has no songs here, so those sides were drawn from the whole repertoire (test cards): a round of that side can't be played`);
-  }
-  return check('Repertoire', 'Cards', 'pass', `${detail}, each side from its pool`);
+  if (unplayable.size > 0) problems.push(w.cardsUnplayable([...unplayable].sort((a, b) => a - b)));
+  if (problems.length > 0) return check('Repertoire', 'Cards', 'fail', w.list(problems, 4));
+  const byType = [...(printedByType(cards) ?? [])].map(([t, n]) => w.cardsByType(n, t)).join(', ');
+  const detail = w.cardsCount(cards.length, byType);
+  if (!types) return check('Repertoire', 'Cards', 'warn', w.cardsNoTypes(detail));
+  if (unpooled.size > 0) return check('Repertoire', 'Cards', 'warn', w.cardsUnpooled(detail, [...unpooled].sort()));
+  return check('Repertoire', 'Cards', 'pass', w.cardsPass(detail));
 }
 
 /** The songs: how many the repertoire has, and how many are ready to play. */
-export function songsCheck(songIds: ReadonlySet<number>, playableIds: ReadonlySet<number>, missingAudio: readonly number[], poolProblems: readonly string[]): Check {
-  if (playableIds.size === 0) return check('Repertoire', 'Songs', 'fail', 'no playable song: pull the prepared media (npm run media -- pull, or npm run setup:laptop), or prepare the repertoire (npm run prep in apps/show)');
-  if (poolProblems.length > 0) return check('Repertoire', 'Songs', 'fail', `songs.json: ${poolProblems.slice(0, 4).join('; ')}${poolProblems.length > 4 ? ` (+${poolProblems.length - 4} more)` : ''}; no round can shuffle those songs`);
-  if (missingAudio.length > 0) return check('Repertoire', 'Songs', 'fail', `playable songs without their decoded audio: ${missingAudio.slice(0, 10).join(', ')}${missingAudio.length > 10 ? '…' : ''}`);
+export function songsCheck(songIds: ReadonlySet<number>, playableIds: ReadonlySet<number>, missingAudio: readonly number[], poolProblems: readonly string[], w: Words = EN): Check {
+  if (playableIds.size === 0) return check('Repertoire', 'Songs', 'fail', w.songsNonePlayable);
+  if (poolProblems.length > 0) return check('Repertoire', 'Songs', 'fail', w.songsPoolProblems(poolProblems));
+  if (missingAudio.length > 0) return check('Repertoire', 'Songs', 'fail', w.songsMissingAudio(missingAudio));
   const notReady = [...songIds].filter((id) => !playableIds.has(id));
-  if (notReady.length > 0) return check('Repertoire', 'Songs', 'warn', `${playableIds.size} of ${songIds.size} playable; not ready: ${notReady.slice(0, 10).join(', ')}${notReady.length > 10 ? '…' : ''}`);
-  return check('Repertoire', 'Songs', 'pass', `all ${playableIds.size} songs analysed, with their audio`);
+  if (notReady.length > 0) return check('Repertoire', 'Songs', 'warn', w.songsNotReady(playableIds.size, songIds.size, notReady));
+  return check('Repertoire', 'Songs', 'pass', w.songsPass(playableIds.size));
 }
 
 /** Every fanfare and effect the console can play, and the Hold music, on disk. */
-export function soundsCheck(missingSounds: readonly string[], holdCount: number, missingHold: readonly string[]): Check[] {
+export function soundsCheck(missingSounds: readonly string[], holdCount: number, missingHold: readonly string[], w: Words = EN): Check[] {
   return [
     missingSounds.length > 0
-      ? check('Repertoire', 'Fanfares and effects', 'fail', `missing: ${missingSounds.join(', ')}`)
-      : check('Repertoire', 'Fanfares and effects', 'pass', 'every sound the console can play is there'),
+      ? check('Repertoire', 'Fanfares and effects', 'fail', w.soundsMissing(missingSounds))
+      : check('Repertoire', 'Fanfares and effects', 'pass', w.soundsPass),
     holdCount === 0 || missingHold.length > 0
-      ? check('Repertoire', 'Hold music', 'fail', holdCount === 0 ? 'no Hold music prepared (tools/prep/hold.py)' : `missing decoded files: ${missingHold.join(', ')}`)
-      : check('Repertoire', 'Hold music', 'pass', `${holdCount} tracks`),
+      ? check('Repertoire', 'Hold music', 'fail', holdCount === 0 ? w.holdNone : w.holdMissing(missingHold))
+      : check('Repertoire', 'Hold music', 'pass', w.holdPass(holdCount)),
   ];
+}
+
+/**
+ * The music sets (D366, D367): Pausa's playlist («pause», in data/out/interval/pausa) and the Break's, the doors' and
+ * the end's («break», data/out/interval/breaks), each track with its decoded audio (data/cache/interval/<set>/). A set
+ * missing or a track without its audio fails: Pausa or the Break would play nothing. `index`: the set's index.json
+ * (null: none); `hasFile(slug)`: whether that track's audio exists.
+ */
+export function musicSetCheck(set: 'pausa' | 'breaks', index: unknown, hasFile: (slug: string) => boolean, w: Words = EN): Check {
+  const name = set === 'pausa' ? 'Pause music' : 'Break music';
+  const tracks = index && typeof index === 'object' && Array.isArray((index as { tracks?: unknown }).tracks) ? ((index as { tracks: unknown[] }).tracks as { slug?: unknown }[]) : null;
+  const slugs = (tracks ?? []).flatMap((t) => (typeof t?.slug === 'string' ? [t.slug] : []));
+  if (!slugs.length) return check('Repertoire', name, 'fail', w.musicSetNone(set));
+  const missing = slugs.filter((slug) => !hasFile(slug));
+  if (missing.length) return check('Repertoire', name, 'fail', w.musicSetMissing(missing.length, missing));
+  return check('Repertoire', name, 'pass', w.musicSetPass(slugs.length));
 }
 
 /** What the media files are compared with: the cloud's manifest, or this laptop's copy of it (its last push or pull). */
@@ -225,15 +238,13 @@ const copyTime = (ms: number): string =>
  * this laptop's copy after a failed fetch, differences are a WARN, not a FAIL: a stale copy (from before the last push
  * elsewhere) can't prove media is missing. With no cloud configured the copy is all there is, so they still fail.
  */
-export function mediaCheck(reference: MediaReference | null, local: ReadonlyMap<string, { size: number; sha256: string }>, rehashed: boolean, cloudProblem: string | null = null): Check {
-  const unreached = cloudProblem ? `couldn't reach the cloud's manifest (${cloudProblem}); ` : '';
+export function mediaCheck(reference: MediaReference | null, local: ReadonlyMap<string, { size: number; sha256: string }>, rehashed: boolean, cloudProblem: string | null = null, w: Words = EN): Check {
+  const unreached = cloudProblem ? w.mediaUnreached(cloudProblem) : '';
   if (!reference) {
-    return check('Repertoire', 'Media files', 'warn', cloudProblem
-      ? `${unreached}no copy on this laptop either: ${local.size} files here, nothing to compare with. Re-run the preflight when online`
-      : `${local.size} files here, no reference to compare with: run "npm run media -- push" once`);
+    return check('Repertoire', 'Media files', 'warn', cloudProblem ? w.mediaNoReferenceOffline(unreached, local.size) : w.mediaNoReference(local.size));
   }
-  const source = reference.savedAtMs === undefined ? reference.source : `${reference.source} from ${copyTime(reference.savedAtMs)}`;
-  const against = cloudProblem ? `${unreached}compared with ${source}` : `against ${source}`;
+  const source = reference.savedAtMs === undefined ? reference.source : w.mediaSourceFrom(reference.source, copyTime(reference.savedAtMs));
+  const against = cloudProblem ? w.mediaComparedWith(unreached, source) : w.mediaAgainst(source);
   const missing: string[] = [];
   const changed: string[] = [];
   for (const [path, file] of Object.entries(reference.files)) {
@@ -241,19 +252,14 @@ export function mediaCheck(reference: MediaReference | null, local: ReadonlyMap<
     if (!here) missing.push(path);
     else if (here.sha256 !== file.sha256 || here.size !== file.size) changed.push(path);
   }
-  const how = rehashed ? 'every file re-hashed' : 'hashes from the index (--fast)';
+  const how = rehashed ? w.mediaRehashed : w.mediaFast;
   if (missing.length > 0 || changed.length > 0) {
-    const list = [...missing.map((p) => `missing ${p}`), ...changed.map((p) => `different ${p}`)];
-    const shown = `${list.slice(0, 3).join('; ')}${list.length > 3 ? ` (+${list.length - 3} more)` : ''}`;
-    if (cloudProblem) {
-      return check('Repertoire', 'Media files', 'warn',
-        `${against}: ${shown}. That copy may be older than the cloud's, so this doesn't prove media is missing: re-run the preflight when online, ` +
-        `or "npm run media -- pull" (or "-- push", if this laptop has the newest files)`);
-    }
-    return check('Repertoire', 'Media files', 'fail', `${shown}; ${against}`);
+    const shown = w.mediaShown([...missing.map((p) => w.mediaMissingFile(p)), ...changed.map((p) => w.mediaDifferentFile(p))]);
+    if (cloudProblem) return check('Repertoire', 'Media files', 'warn', w.mediaStaleCopy(against, shown));
+    return check('Repertoire', 'Media files', 'fail', w.mediaFail(shown, against));
   }
   const count = Object.keys(reference.files).length;
-  return check('Repertoire', 'Media files', 'pass', cloudProblem ? `${against}: ${count} files match (${how})` : `${count} files match ${source} (${how})`);
+  return check('Repertoire', 'Media files', 'pass', cloudProblem ? w.mediaPassOffline(against, count, how) : w.mediaPass(count, source, how));
 }
 
 // ---- the laptop -------------------------------------------------------------------------------------------
@@ -265,21 +271,37 @@ interface AudioDevice {
 }
 
 /** The default audio output, from `system_profiler SPAudioDataType -json`. Wireless outputs add seconds of delay. */
-export function audioOutputCheck(profile: unknown): Check {
+export function audioOutputCheck(profile: unknown, w: Words = EN): Check {
   const devices = ((profile as { SPAudioDataType?: { _items?: AudioDevice[] }[] })?.SPAudioDataType ?? []).flatMap((item) => item._items ?? []);
   const output = devices.find((d) => d.coreaudio_default_audio_output_device === 'spaudio_yes');
-  if (!output) return check('Laptop', 'Audio output', 'fail', 'no default audio output found');
+  if (!output) return check('Laptop', 'Audio output', 'fail', w.audioNoDefault);
   const transport = (output.coreaudio_device_transport ?? '').replace('coreaudio_device_type_', '');
   const name = `${output._name ?? '?'}${output.coreaudio_output_source && output.coreaudio_output_source !== output._name ? ` (${output.coreaudio_output_source})` : ''}`;
-  if (transport === 'bluetooth' || transport === 'airplay') return check('Laptop', 'Audio output', 'fail', `${name} is ${transport}: its delay breaks the landings on the beat. Use the headphone jack, USB or HDMI`);
-  if (transport === 'virtual') return check('Laptop', 'Audio output', 'warn', `${name} is a virtual device: is the PA really fed from it?`);
-  if (transport === 'builtin' && /speaker/i.test(name)) return check('Laptop', 'Audio output', 'warn', `${name}: the laptop's own speakers. Plug the PA in (headphone jack, USB or HDMI)`);
+  return outputVerdict(name, transport, w);
+}
+
+/** The output's verdict by its CoreAudio transport: wireless fails, virtual and the laptop's own speakers warn. */
+function outputVerdict(name: string, transport: string, w: Words): Check {
+  if (transport === 'bluetooth' || transport === 'airplay') return check('Laptop', 'Audio output', 'fail', w.audioWireless(name, transport));
+  if (transport === 'virtual' || transport === 'aggregate') return check('Laptop', 'Audio output', 'warn', w.audioVirtual(name));
+  if (transport === 'builtin' && /speaker|altaveu/i.test(name)) return check('Laptop', 'Audio output', 'warn', w.audioSpeakers(name));
   // The engine plays the whole show 6 dB lower inside (D157), so the sound check sets the PA higher than last year's.
-  return check('Laptop', 'Audio output', 'pass', `${name} (${transport || 'unknown'}). At the sound check, turn the PA up about 6 dB: the show plays 6 dB lower inside than last year`);
+  return check('Laptop', 'Audio output', 'pass', w.audioPass(name, transport || 'unknown'));
+}
+
+/**
+ * The output the show process plays on (the Mac app, D348): the engine's own sink, with the device's kind from
+ * CoreAudio (the app's). `output`: null while the show plays on no device by choice (test mode); `lost` while the
+ * chosen device is missing (E7, the show silent until it's back).
+ */
+export function engineOutputCheck(output: { name: string; transport: string; lost: boolean } | null, w: Words = EN): Check {
+  if (!output) return check('Laptop', 'Audio output', 'warn', w.audioNone);
+  if (output.lost) return check('Laptop', 'Audio output', 'fail', w.audioLost(output.name));
+  return outputVerdict(output.name, output.transport, w);
 }
 
 /** Sleep, from `pmset -g` and `pmset -g assertions`: the laptop and its display must never sleep during the show. */
-export function sleepChecks(pmset: string, assertions: string): Check[] {
+export function sleepChecks(pmset: string, assertions: string, w: Words = EN): Check[] {
   const setting = (key: string): { minutes: number; prevented: boolean } | null => {
     const match = new RegExp(`^\\s*${key}\\s+(\\d+)(.*)$`, 'm').exec(pmset);
     return match ? { minutes: Number(match[1]), prevented: /prevented/.test(match[2] ?? '') } : null;
@@ -287,41 +309,42 @@ export function sleepChecks(pmset: string, assertions: string): Check[] {
   const asserted = (name: string) => new RegExp(`^\\s*${name}\\s+1\\s*$`, 'm').test(assertions);
   const verdict = (label: string, key: string, assertion: string, fix: string): Check => {
     const s = setting(key);
-    if (s && s.minutes === 0) return check('Laptop', label, 'pass', 'never');
-    if (s?.prevented || asserted(assertion)) return check('Laptop', label, 'pass', `prevented now (setting: ${s?.minutes ?? '?'} min)`);
-    return check('Laptop', label, 'fail', `after ${s?.minutes ?? '?'} min idle. ${fix}`);
+    if (s && s.minutes === 0) return check('Laptop', label, 'pass', w.sleepNever);
+    if (s?.prevented || asserted(assertion)) return check('Laptop', label, 'pass', w.sleepPrevented(String(s?.minutes ?? '?')));
+    return check('Laptop', label, 'fail', w.sleepAfter(String(s?.minutes ?? '?'), fix));
   };
   return [
-    verdict('System sleep', 'sleep', 'PreventUserIdleSystemSleep', 'Run "caffeinate -dis" in a terminal for the whole show'),
-    verdict('Display sleep', 'displaysleep', 'PreventUserIdleDisplaySleep', 'The projector would go dark: run "caffeinate -dis"'),
+    verdict('System sleep', 'sleep', 'PreventUserIdleSystemSleep', w.systemSleepFix),
+    verdict('Display sleep', 'displaysleep', 'PreventUserIdleDisplaySleep', w.displaySleepFix),
   ];
 }
 
+/** The Mac app keeps the laptop and its display awake while the show runs (`caffeinate -dis -w <show>`): one row. */
+export const keepAwakeCheck = (w: Words = EN): Check => check('Laptop', 'Sleep', 'pass', w.keepAwake);
+
 /** Power, from `pmset -g batt`. */
-export function powerCheck(batt: string): Check {
-  if (/AC Power/.test(batt)) return check('Laptop', 'Power', 'pass', 'plugged in');
-  const percent = /(\d+)%/.exec(batt)?.[1];
-  return check('Laptop', 'Power', 'warn', `on battery${percent ? ` (${percent}%)` : ''}: plug the laptop in`);
+export function powerCheck(batt: string, w: Words = EN): Check {
+  if (/AC Power/.test(batt)) return check('Laptop', 'Power', 'pass', w.powerPass);
+  return check('Laptop', 'Power', 'warn', w.powerBattery(/(\d+)%/.exec(batt)?.[1] ?? null));
 }
 
 /** The laptop clock's offset that's worth a look, and the one that would play the doors cues at the wrong time (D203). */
 const CLOCK_WARN_MS = 2000;
 const CLOCK_FAIL_MS = 60_000;
-const CLOCK_FIX = 'the doors cues follow the plan\'s start time by this clock: set it automatically (System Settings → General → Date & Time)';
 
 /**
  * The laptop clock against Apple's time server (`sntp -t 3 time.apple.com`), with or without the cloud: the voice's
  * doors cues count down to the plan's start by this clock (D203). FAIL past a minute; WARN past 2 s, or when there's
  * no internet to check it (compare it with a phone). Reading macOS's "set automatically" switch needs admin rights.
  */
-export function clockCheck(sntpOutput: string | null): Check {
+export function clockCheck(sntpOutput: string | null, w: Words = EN): Check {
   const match = sntpOutput ? /^\s*([+-]?\d+(?:\.\d+)?)\s+\+\/-/m.exec(sntpOutput) : null;
-  if (!match) return check('Laptop', 'Clock', 'warn', 'could not ask time.apple.com (no internet?): compare the laptop clock with a phone, to the second');
+  if (!match) return check('Laptop', 'Clock', 'warn', w.clockUnknown);
   const offsetMs = Math.round(Number(match[1]) * 1000);
   // sntp's offset is what the clock must move: positive, the laptop is behind.
-  const detail = `${offsetMs >= 0 ? 'behind' : 'ahead'} time.apple.com by ${Math.abs(offsetMs)} ms`;
-  if (Math.abs(offsetMs) > CLOCK_FAIL_MS) return check('Laptop', 'Clock', 'fail', `${detail}: ${CLOCK_FIX}`);
-  if (Math.abs(offsetMs) > CLOCK_WARN_MS) return check('Laptop', 'Clock', 'warn', `${detail}: ${CLOCK_FIX}`);
+  const detail = w.clockOffset(offsetMs);
+  if (Math.abs(offsetMs) > CLOCK_FAIL_MS) return check('Laptop', 'Clock', 'fail', w.withFix(detail, w.clockFix));
+  if (Math.abs(offsetMs) > CLOCK_WARN_MS) return check('Laptop', 'Clock', 'warn', w.withFix(detail, w.clockFix));
   return check('Laptop', 'Clock', 'pass', detail);
 }
 
@@ -337,20 +360,20 @@ export interface CommandResult {
  * in its calm mode (`prefers-reduced-motion: reduce`), which the phones' drum (D237) doesn't model. WARN when it
  * prints 1; a missing key (or domain) is the default, off.
  */
-export function reduceMotionCheck(read: CommandResult): Check {
+export function reduceMotionCheck(read: CommandResult, w: Words = EN): Check {
   const value = read.ok ? read.stdout.trim() : null;
-  if (value === '1') return check('Laptop', 'Reduce motion', 'warn', "on: the projector's drum would spin in its calm mode and stop matching the phones'. Turn off Reduce motion: System Settings → Accessibility → Display");
-  if (value === '0') return check('Laptop', 'Reduce motion', 'pass', 'off');
-  if (!read.ok && /does not exist|Could not find key|not found/.test(read.stderr)) return check('Laptop', 'Reduce motion', 'pass', 'off (never set)');
-  return check('Laptop', 'Reduce motion', 'warn', "couldn't read it (defaults): check System Settings → Accessibility → Display → Reduce motion is off");
+  if (value === '1') return check('Laptop', 'Reduce motion', 'warn', w.reduceMotionOn);
+  if (value === '0') return check('Laptop', 'Reduce motion', 'pass', w.reduceMotionOff);
+  if (!read.ok && /does not exist|Could not find key|not found/.test(read.stderr)) return check('Laptop', 'Reduce motion', 'pass', w.reduceMotionNeverSet);
+  return check('Laptop', 'Reduce motion', 'warn', w.reduceMotionUnknown);
 }
 
 /** Free disk space where the show writes (the journal, the Blend renders). */
-export function diskCheck(freeBytes: number): Check {
+export function diskCheck(freeBytes: number, w: Words = EN): Check {
   const gb = freeBytes / 1e9;
-  if (gb < 1) return check('Laptop', 'Disk', 'fail', `${gb.toFixed(1)} GB free: make room before the show`);
-  if (gb < 5) return check('Laptop', 'Disk', 'warn', `${gb.toFixed(1)} GB free`);
-  return check('Laptop', 'Disk', 'pass', `${gb.toFixed(0)} GB free`);
+  if (gb < 1) return check('Laptop', 'Disk', 'fail', w.diskLow(gb.toFixed(1)));
+  if (gb < 5) return check('Laptop', 'Disk', 'warn', w.diskFree(gb.toFixed(1)));
+  return check('Laptop', 'Disk', 'pass', w.diskFree(gb.toFixed(0)));
 }
 
 /**
@@ -358,13 +381,13 @@ export function diskCheck(freeBytes: number): Check {
  * `provisional: true` lands on a hook nobody has chosen yet. It only warns: the show plays them; the user decides each on
  * the audition page, and the flag goes. Null with no playable songs (songsCheck says so).
  */
-export function provisionalHooksCheck(songs: readonly { id: number; hooks: readonly unknown[] }[]): Check | null {
+export function provisionalHooksCheck(songs: readonly { id: number; hooks: readonly unknown[] }[], w: Words = EN): Check | null {
   if (songs.length === 0) return null;
   const isBestProvisional = (h: unknown) => Boolean(h) && typeof h === 'object' && (h as { tag?: unknown }).tag === 'best' && Boolean((h as { valid?: unknown }).valid) && (h as { provisional?: unknown }).provisional === true;
   const ids = songs.filter((s) => s.hooks.some(isBestProvisional)).map((s) => s.id);
-  if (ids.length === 0) return check('Repertoire', 'Hooks', 'pass', "every song's best hook was chosen on the audition page");
+  if (ids.length === 0) return check('Repertoire', 'Hooks', 'pass', w.hooksPass);
   const shown = ids.slice(0, 12).join(', ') + (ids.length > 12 ? '…' : '');
-  return check('Repertoire', 'Hooks', 'warn', `${ids.length} of ${songs.length} songs land on a provisional hook, not chosen yet: decide them on the audition page (songs ${shown})`);
+  return check('Repertoire', 'Hooks', 'warn', w.hooksProvisional(ids.length, songs.length, shown));
 }
 
 /**
@@ -372,29 +395,26 @@ export function provisionalHooksCheck(songs: readonly { id: number; hooks: reado
  * data/cache/voice/ (FAIL: the cue would play silence), and WARN while any is a placeholder, not the user's recording.
  * `index`: the index's JSON (null: none); `hasFile(name)`: whether its prepared file exists.
  */
-export function voicesCheck(index: unknown, hasFile: (name: string) => boolean): Check {
+export function voicesCheck(index: unknown, hasFile: (name: string) => boolean, w: Words = EN): Check {
   const names = [...VOICE_CUES, 'chime', 'fanfare'];
   const voices = index && typeof index === 'object' && Array.isArray((index as { voices?: unknown }).voices) ? ((index as { voices: unknown[] }).voices as { name?: unknown; placeholder?: unknown }[]) : null;
-  if (!voices) return check('Repertoire', 'Voices', 'fail', 'no data/out/voice/index.json: prepare them with tools/prep/voices.py (or pull the media)');
+  if (!voices) return check('Repertoire', 'Voices', 'fail', w.voicesNone);
   const listed = new Map(voices.filter((v) => typeof v?.name === 'string').map((v) => [v.name as string, v.placeholder === true]));
   const missing = names.filter((n) => !listed.has(n) || !hasFile(n));
-  if (missing.length) return check('Repertoire', 'Voices', 'fail', `${missing.length} voice cue(s) missing or without their file: ${missing.join(', ')}`);
+  if (missing.length) return check('Repertoire', 'Voices', 'fail', w.voicesMissing(missing));
   const placeholders = names.filter((n) => listed.get(n));
-  if (placeholders.length) return check('Repertoire', 'Voices', 'warn', `${placeholders.length} of ${names.length} voice cues are still placeholders, not the user's recordings`);
-  return check('Repertoire', 'Voices', 'pass', `all ${names.length} voice cues recorded`);
+  if (placeholders.length) return check('Repertoire', 'Voices', 'warn', w.voicesPlaceholders(placeholders.length, names.length));
+  return check('Repertoire', 'Voices', 'pass', w.voicesPass(names.length));
 }
-
-/** How to rebuild the show the relay serves (`npm start` serves apps/show/dist). */
-export const DIST_FIX = 'cd apps/show && npm run build, then restart the relay';
 
 /**
  * The show's build, apps/show/dist, what the relay serves with `npm start`: built from exactly the sources checked out
  * (Sound engine's build stamp, dist/build.json, f89d972). On 27 Nov a production test ran a build two days old, with no
  * Pausa, no paced Check and no voices. `problem`: distProblem's reason, or null when the stamp matches.
  */
-export function distCheck(problem: string | null): Check {
-  if (problem) return check('Laptop', 'Show build', 'fail', `apps/show/${problem}: ${DIST_FIX}`);
-  return check('Laptop', 'Show build', 'pass', 'apps/show/dist was built from the sources checked out');
+export function distCheck(problem: string | null, w: Words = EN): Check {
+  if (problem) return check('Laptop', 'Show build', 'fail', w.distFail(problem));
+  return check('Laptop', 'Show build', 'pass', w.distPass);
 }
 
 export { SHOW_CHROME_FLAGS };
@@ -476,26 +496,46 @@ export interface CloudStats {
 }
 
 /** The cloud's daily usage against the free plan: WARN from 60 % of a limit, FAIL from 85 %, with when it resets. */
-export function usageCheck(stats: CloudStats | null, nowMs: number): Check {
-  if (!stats?.today) return check('Cloud', 'Daily usage', 'warn', "couldn't read the cloud's usage (/api/stats)");
+export function usageCheck(stats: CloudStats | null, nowMs: number, w: Words = EN): Check {
+  if (!stats?.today) return check('Cloud', 'Daily usage', 'warn', w.usageUnknown);
   const t = stats.today;
   const pct = (share: number) => `${Math.round(share * 100)} %`;
-  const reset = new Date(t.resetAtMs).toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
-  const inMin = Math.max(0, Math.round((t.resetAtMs - nowMs) / 60_000));
-  const detail =
-    `requests ${pct(t.shares.requests)} (${t.billedRequests.toLocaleString('en')} of ${t.limits.requests.toLocaleString('en')}), ` +
-    `rows written ${pct(t.shares.rowsWritten)}, rows read ${pct(t.shares.rowsRead)}; ` +
-    `${stats.phonesConnected} phones now, ${t.phonesPeak} at most today; resets at ${reset} (in ${Math.floor(inMin / 60)} h ${inMin % 60} min)` +
-    (stats.link.journalDelayMs !== null ? `; the journal reached the cloud ${(stats.link.journalDelayMs / 1000).toFixed(1)} s late` : '');
-  if (t.level === 'fail') return check('Cloud', 'Daily usage', 'fail', `${detail}. Near the free plan's daily limit: phones may stop updating. Upgrade to Workers Paid now (deploy plan step 5), or wait for the reset`);
-  if (t.level === 'warn') return check('Cloud', 'Daily usage', 'warn', `${detail}. Watch it: past 85 % upgrade to Workers Paid (deploy plan step 5)`);
+  const detail = w.usageDetail({
+    requests: pct(t.shares.requests), billed: t.billedRequests, limit: t.limits.requests, rowsWritten: pct(t.shares.rowsWritten), rowsRead: pct(t.shares.rowsRead),
+    phones: stats.phonesConnected, peak: t.phonesPeak,
+    reset: new Date(t.resetAtMs).toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
+    inMin: Math.max(0, Math.round((t.resetAtMs - nowMs) / 60_000)),
+    journalDelayS: stats.link.journalDelayMs !== null ? (stats.link.journalDelayMs / 1000).toFixed(1) : null,
+  });
+  if (t.level === 'fail') return check('Cloud', 'Daily usage', 'fail', w.usageFail(detail));
+  if (t.level === 'warn') return check('Cloud', 'Daily usage', 'warn', w.usageWarn(detail));
   return check('Cloud', 'Daily usage', 'pass', detail);
 }
 
-export function relayCheck(repertoire: string, answer: { ok: boolean; name?: string; error?: string }): Check {
-  if (!answer.ok) return check('Network', 'Relay', 'fail', `not running (${answer.error ?? 'no answer'}): start it with "npm start" in apps/show`);
-  if (answer.name !== repertoire) return check('Network', 'Relay', 'fail', `it serves repertoire "${answer.name}", not "${repertoire}": restart it with --repertoire ${repertoire}`);
-  return check('Network', 'Relay', 'pass', `up, repertoire ${repertoire}`);
+export function relayCheck(repertoire: string, answer: { ok: boolean; name?: string; error?: string }, w: Words = EN): Check {
+  if (!answer.ok) return check('Network', 'Relay', 'fail', w.relayDown(answer.error ?? 'no answer'));
+  if (answer.name !== repertoire) return check('Network', 'Relay', 'fail', w.relayWrong(String(answer.name), repertoire));
+  return check('Network', 'Relay', 'pass', w.relayPass(repertoire));
+}
+
+/**
+ * The projector screens (the Mac app, D348, D349): each screen of the settings connected as its page
+ * (`/projector/?screen=N`). Several are normal, unlike the old show page. A local one missing fails (it is on this
+ * laptop's display), an online one warns (another computer opens it).
+ */
+export function screensCheck(screens: readonly { name: string; where: 'local' | 'online'; connected: boolean }[], w: Words = EN): Check {
+  if (!screens.length) return check('Network', 'Screens', 'warn', w.screensNone);
+  const missing = screens.filter((s) => !s.connected);
+  const connected = screens.length - missing.length;
+  if (missing.some((s) => s.where === 'local')) return check('Network', 'Screens', 'fail', w.screensMissing(missing.map((s) => s.name)));
+  if (missing.length) return check('Network', 'Screens', 'warn', w.screensMissing(missing.map((s) => s.name)));
+  return check('Network', 'Screens', 'pass', w.screensPass(connected, screens.length));
+}
+
+/** The engine's audio clock in the show process (D284, D348): stalled fails; null while the show doesn't run. */
+export function engineClockCheck(clock: 'running' | 'stalled' | null, w: Words = EN): Check | null {
+  if (clock === null) return null;
+  return clock === 'stalled' ? check('Network', 'Audio clock', 'fail', w.engineClockStalled) : check('Network', 'Audio clock', 'pass', w.engineClockPass);
 }
 
 /**
@@ -609,28 +649,25 @@ export function lanAddressFrom(routeOutput: string | null, interfaces: Readonly<
  * tech drives from the laptop's own screen) it isn't needed, so a missing one only warns. A VPN on the address's
  * interface warns whatever the answer: the tablet can't come in through the tunnel.
  */
-export function lanCheck(url: string | null, reachable: boolean, laptopOnly = false, lan?: LanAddress | null): Check {
-  if (!url) return check('Network', 'Console on the LAN', 'warn', 'no network: join the phone hotspot (USB tethering alone gives the tablet no way in)');
-  const others = lan?.others.length ? ` (this laptop's other addresses: ${lan.others.map((o) => `${o.address} on ${o.iface}`).join(', ')})` : '';
-  if (lan && isVpnInterface(lan.iface)) {
-    return check('Network', 'Console on the LAN', 'warn',
-      `a VPN is on (${lan.iface}): the tablet can't reach the console through it at ${url}. Turn the VPN off for the night, or the tablet uses the cloud console${others}`);
-  }
-  if (!reachable && laptopOnly) return check('Network', 'Console on the LAN', 'warn', `${url} doesn't answer: fine without the tablet, but start the relay with "npm start -- --lan" if the tech's phone should reach the console`);
-  if (!reachable) return check('Network', 'Console on the LAN', 'fail', `${url} doesn't answer: start the relay with "npm start -- --lan" (it listens only on this laptop otherwise), and check the firewall`);
-  return check('Network', 'Console on the LAN', 'pass', `${url} (if the tablet can't open it, the hotspot isolates its clients: see the runbook)${others}`);
+export function lanCheck(url: string | null, reachable: boolean, laptopOnly = false, lan?: LanAddress | null, w: Words = EN): Check {
+  if (!url) return check('Network', 'Console on the LAN', 'warn', w.lanNone);
+  const others = lan?.others.length ? w.lanOthers(lan.others.map((o) => w.lanOther(o.address, o.iface)).join(', ')) : '';
+  if (lan && isVpnInterface(lan.iface)) return check('Network', 'Console on the LAN', 'warn', w.lanVpn(lan.iface, url, others));
+  if (!reachable && laptopOnly) return check('Network', 'Console on the LAN', 'warn', w.lanQuietLaptopOnly(url));
+  if (!reachable) return check('Network', 'Console on the LAN', 'fail', w.lanQuiet(url));
+  return check('Network', 'Console on the LAN', 'pass', w.lanPass(url, others));
 }
 
 /**
  * A console on the relay (tablet or admin role). Without the tablet (`laptopOnly`) the tech drives from the
  * console on the laptop's own screen, so it must be open; with the tablet, it may not be connected yet.
  */
-export function consoleCheck(clients: readonly { role: string }[] | null, laptopOnly: boolean): Check {
-  if (!clients) return check('Network', 'Console', 'warn', "couldn't ask the relay who is connected");
+export function consoleCheck(clients: readonly { role: string }[] | null, laptopOnly: boolean, w: Words = EN): Check {
+  if (!clients) return check('Network', 'Console', 'warn', w.noClients);
   const consoles = clients.filter((c) => c.role === 'tablet' || c.role === 'admin').length;
-  if (consoles > 0) return check('Network', 'Console', 'pass', `${consoles} connected`);
-  if (laptopOnly) return check('Network', 'Console', 'fail', 'no console: open it on the laptop\'s own screen (runbook: "Without the tablet")');
-  return check('Network', 'Console', 'warn', 'no console connected yet: open it on the tablet (runbook step 6)');
+  if (consoles > 0) return check('Network', 'Console', 'pass', w.consolePass(consoles));
+  if (laptopOnly) return check('Network', 'Console', 'fail', w.consoleLaptopOnly);
+  return check('Network', 'Console', 'warn', w.consoleNone);
 }
 
 interface DisplayLike {
@@ -646,19 +683,19 @@ interface DisplayLike {
  * laptop's screen goes up on the projector: with the console there (`laptopOnly`), the next song and the possible
  * winners would be on screen for everyone, so that fails; otherwise it only warns (the terminals, the pairing token).
  */
-export function displaysCheck(profile: unknown, laptopOnly: boolean): Check {
+export function displaysCheck(profile: unknown, laptopOnly: boolean, w: Words = EN): Check {
   const gpus = (profile as { SPDisplaysDataType?: { spdisplays_ndrvs?: DisplayLike[] }[] } | null)?.SPDisplaysDataType;
-  if (!Array.isArray(gpus)) return check('Laptop', 'Projector', 'warn', "couldn't read the displays (system_profiler)");
+  if (!Array.isArray(gpus)) return check('Laptop', 'Projector', 'warn', w.displaysUnknown);
   const displays = gpus.flatMap((g) => g.spdisplays_ndrvs ?? []).filter((d) => d.spdisplays_online !== 'spdisplays_no');
   const external = displays.filter((d) => d.spdisplays_connection_type !== 'spdisplays_internal');
-  if (external.length === 0) return check('Laptop', 'Projector', 'warn', 'no projector connected: plug it in by HDMI, as a separate display (not mirrored)');
+  if (external.length === 0) return check('Laptop', 'Projector', 'warn', w.displaysNone);
   const names = external.map((d) => d._name ?? 'display').join(', ');
   if (displays.some((d) => d.spdisplays_mirror === 'spdisplays_on')) {
-    if (laptopOnly) return check('Laptop', 'Projector', 'fail', `${names} mirrors the laptop's screen: the console (the next song, possible winners) would be on the projector. System Settings → Displays → use it as a separate display`);
-    return check('Laptop', 'Projector', 'warn', `${names} mirrors the laptop's screen (terminals, the tablet's pairing token): use it as a separate display`);
+    if (laptopOnly) return check('Laptop', 'Projector', 'fail', w.displaysMirrorConsole(names));
+    return check('Laptop', 'Projector', 'warn', w.displaysMirror(names));
   }
   const main = displays.find((d) => d.spdisplays_main === 'spdisplays_yes');
-  return check('Laptop', 'Projector', 'pass', `${names}, a separate display${main ? ` (main display: ${main._name ?? '?'})` : ''}`);
+  return check('Laptop', 'Projector', 'pass', w.displaysPass(names, main ? main._name ?? '?' : null));
 }
 
 /** As the console warns (apps/console/config.ts WII): batteries below this, and this many drops in its window. */
@@ -672,36 +709,36 @@ const WII_DROPS_WARN = 2;
  * counts its drops over the last 10 minutes (`drops`, summed over hosts): from 2, it's at the edge of its range.
  * The runbook's walk test is still the range check.
  */
-export function wiiRemoteCheck(status: RemoteStatus | null, nowMs: number): Check {
-  if (!status) return check('Network', 'Wii remote', 'warn', "no Wii remote connected (optional: the console does everything it does). Pair it once with MacWiiPair and its SYNC button, then on this laptop's console: Comandament → Connectar (night runbook, step 7)");
+export function wiiRemoteCheck(status: RemoteStatus | null, nowMs: number, w: Words = EN): Check {
+  if (!status) return check('Network', 'Wii remote', 'warn', w.wiiNone);
   const minutes = Math.max(0, Math.round((nowMs - status.sinceMs) / 60_000));
-  const battery = status.battery === null ? 'battery unknown' : `battery ${Math.round(status.battery * 100)}%`;
-  const lastDrop = typeof status.lastDropMs === 'number' ? `, the latest ${Math.max(0, Math.round((nowMs - status.lastDropMs) / 60_000))} min ago` : '';
-  const drops = status.drops === undefined ? '' : status.drops === 0 ? ', no drops in the last 10 min' : `, ${status.drops} drop${status.drops === 1 ? '' : 's'} in the last 10 min${lastDrop}`;
-  if (!status.connected) return check('Network', 'Wii remote', 'warn', `disconnected ${minutes} min ago${drops}: check its batteries and its range from the stage (night runbook, step 7: the range test)`);
-  if ((status.drops ?? 0) >= WII_DROPS_WARN) return check('Network', 'Wii remote', 'warn', `connected, but it dropped ${status.drops} times in the last 10 min${lastDrop}: it's at the edge of its range. Move the laptop nearer the stage (night runbook, step 7)`);
-  if (status.battery !== null && status.battery < WII_BATTERY_LOW) return check('Network', 'Wii remote', 'warn', `connected, but ${battery}: change the batteries`);
-  return check('Network', 'Wii remote', 'pass', `connected for ${minutes} min, ${battery}${drops}. Its range: the night runbook's range test (step 7)`);
+  const battery = w.wiiBattery(status.battery);
+  const lastDrop = typeof status.lastDropMs === 'number' ? w.wiiLastDrop(Math.max(0, Math.round((nowMs - status.lastDropMs) / 60_000))) : '';
+  const drops = w.wiiDrops(status.drops, lastDrop);
+  if (!status.connected) return check('Network', 'Wii remote', 'warn', w.wiiLost(minutes, drops));
+  if ((status.drops ?? 0) >= WII_DROPS_WARN) return check('Network', 'Wii remote', 'warn', w.wiiEdge(status.drops ?? 0, lastDrop));
+  if (status.battery !== null && status.battery < WII_BATTERY_LOW) return check('Network', 'Wii remote', 'warn', w.wiiLowBattery(battery));
+  return check('Network', 'Wii remote', 'pass', w.wiiPass(minutes, battery, drops));
 }
 
-export function cloudCheck(cloud: string, answer: { ok: boolean; status?: number; edition?: string; error?: string }, planEdition: string | null): Check {
-  if (!answer.ok) return check('Cloud', 'Cloud', 'fail', `${cloud} unreachable (${answer.error ?? answer.status}). The show can still run offline (Plan B), but phones get nothing`);
-  if (planEdition && answer.edition !== planEdition) return check('Cloud', 'Cloud', 'fail', `the cloud serves edition ${answer.edition}, the Game plan is for ${planEdition}`);
-  return check('Cloud', 'Cloud', 'pass', `${cloud}, edition ${answer.edition}`);
+export function cloudCheck(cloud: string, answer: { ok: boolean; status?: number; edition?: string; error?: string }, planEdition: string | null, w: Words = EN): Check {
+  if (!answer.ok) return check('Cloud', 'Cloud', 'fail', w.cloudDown(cloud, String(answer.error ?? answer.status)));
+  if (planEdition && answer.edition !== planEdition) return check('Cloud', 'Cloud', 'fail', w.cloudEdition(answer.edition, planEdition));
+  return check('Cloud', 'Cloud', 'pass', w.cloudPass(cloud, answer.edition));
 }
 
 /** The service token and the clocks, from an authenticated ping: round trip, and the laptop's clock against the cloud's. */
-export function cloudAuthCheck(answer: { ok: boolean; status?: number; rttMs?: number; offsetMs?: number; error?: string }): Check {
+export function cloudAuthCheck(answer: { ok: boolean; status?: number; rttMs?: number; offsetMs?: number; error?: string }, w: Words = EN): Check {
   if (!answer.ok) {
-    if (answer.status === 403) return check('Cloud', 'Laptop sign-in', 'fail', 'refused (403): check CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET in cloud/.env.link');
-    return check('Cloud', 'Laptop sign-in', 'fail', `no answer (${answer.error ?? answer.status})`);
+    if (answer.status === 403) return check('Cloud', 'Laptop sign-in', 'fail', w.signInRefused);
+    return check('Cloud', 'Laptop sign-in', 'fail', w.signInNoAnswer(String(answer.error ?? answer.status)));
   }
   const rtt = Math.round(answer.rttMs ?? 0);
   const offset = Math.round(answer.offsetMs ?? 0);
-  const detail = `round trip ${rtt} ms, laptop clock ${offset >= 0 ? 'behind' : 'ahead'} by ${Math.abs(offset)} ms`;
-  if (Math.abs(offset) > CLOCK_FAIL_MS) return check('Cloud', 'Laptop sign-in', 'fail', `${detail}: ${CLOCK_FIX}`);
-  if (Math.abs(offset) > CLOCK_WARN_MS) return check('Cloud', 'Laptop sign-in', 'warn', `${detail}: ${CLOCK_FIX}`);
-  if (rtt > 1500) return check('Cloud', 'Laptop sign-in', 'warn', `${detail}: a slow connection`);
+  const detail = w.signInDetail(rtt, offset);
+  if (Math.abs(offset) > CLOCK_FAIL_MS) return check('Cloud', 'Laptop sign-in', 'fail', w.withFix(w.clockOffset(offset), w.clockFix));
+  if (Math.abs(offset) > CLOCK_WARN_MS) return check('Cloud', 'Laptop sign-in', 'warn', w.withFix(w.clockOffset(offset), w.clockFix));
+  if (rtt > 1500) return check('Cloud', 'Laptop sign-in', 'warn', w.signInSlow(detail));
   return check('Cloud', 'Laptop sign-in', 'pass', detail);
 }
 
@@ -716,14 +753,14 @@ export interface LinkStatusFile {
 }
 
 /** The laptop's cloud link, from the status file it writes every few seconds. */
-export function linkCheck(status: LinkStatusFile | null, nowMs: number): Check {
-  if (!status) return check('Cloud', 'Cloud link', 'fail', 'not running: start it with "npm run link" in apps/cloud');
+export function linkCheck(status: LinkStatusFile | null, nowMs: number, w: Words = EN): Check {
+  if (!status) return check('Cloud', 'Cloud link', 'fail', w.linkNone);
   const age = Math.round((nowMs - status.updatedAtMs) / 1000);
-  if (age > 60) return check('Cloud', 'Cloud link', 'fail', `silent for ${age} s: is "npm run link" still running?`);
-  if (status.uploader.kind === 'stopped') return check('Cloud', 'Cloud link', 'fail', `uploads stopped: ${status.uploader.reason ?? '?'}`);
-  if (status.cloud !== 'online') return check('Cloud', 'Cloud link', 'fail', `cloud ${status.cloud}${status.cloud === 'replaced' ? ': another laptop took over' : ''}`);
-  if (status.pending > 0) return check('Cloud', 'Cloud link', 'warn', `online, ${status.pending} journal entries still to upload`);
-  return check('Cloud', 'Cloud link', 'pass', 'online, journal in sync');
+  if (age > 60) return check('Cloud', 'Cloud link', 'fail', w.linkSilent(age));
+  if (status.uploader.kind === 'stopped') return check('Cloud', 'Cloud link', 'fail', w.linkStopped(status.uploader.reason ?? '?'));
+  if (status.cloud !== 'online') return check('Cloud', 'Cloud link', 'fail', w.linkCloud(status.cloud));
+  if (status.pending > 0) return check('Cloud', 'Cloud link', 'warn', w.linkPending(status.pending));
+  return check('Cloud', 'Cloud link', 'pass', w.linkPass);
 }
 
 /** What the relay says about the show page, for the Game check: how many are connected, and the state it last sent. */
@@ -743,17 +780,19 @@ export function gameCheck(
   cloudCurrent: { gameId: string; seq: number } | null,
   edition: string | null,
   show: ShowPageView | null,
+  w: Words = EN,
 ): Check {
-  const page = !show ? "couldn't ask the relay for the show page"
-    : show.connected === 0 ? 'no show page connected'
-    : show.connected > 1 ? `${show.connected} show pages connected (the Show page check)`
-    : !show.state ? "the show page hasn't sent its state yet"
-    : `the show page: ${describeShowGame(show.state, show.roundsInPlan)}`;
-  const copy = link?.gameId ? `the link's copy: Game ${link.gameId}, ${link.journalled} entries` : link ? 'the link has no Game yet' : 'no link status';
-  const there = cloudCurrent ? `the cloud's current Game ${cloudCurrent.gameId} (${cloudCurrent.seq} entries)` : 'none in the cloud';
-  const detail = `edition ${edition ?? '?'}; ${page}; ${copy}; ${there}`;
-  if (!edition) return check('Cloud', 'Game', 'warn', `${detail}: no edition known (no cloud and no Game plan)`);
-  if (link?.gameId && cloudCurrent && link.gameId !== cloudCurrent.gameId) return check('Cloud', 'Game', 'warn', `${detail}. Different Games: a rehearsal? The night starts with a fresh show page (?fresh=1)`);
+  const page = !show ? w.gameNoRelay
+    : show.connected === 0 ? w.gameNoPage
+    : show.connected > 1 ? w.gamePages(show.connected)
+    : !show.state ? w.gameNoState
+    : w.gamePage(describeShowGame(show.state, show.roundsInPlan));
+  const copy = link?.gameId ? w.gameCopy(link.gameId, link.journalled) : link ? w.gameLinkNoGame : w.gameNoLink;
+  const there = cloudCurrent ? w.gameCloud(cloudCurrent.gameId, cloudCurrent.seq) : w.gameCloudNone;
+  const detail = w.gameDetail(edition, page, copy, there);
+  if (!edition) return check('Cloud', 'Game', 'warn', w.gameNoEdition(detail));
+  if (link?.gameId && cloudCurrent && link.gameId !== cloudCurrent.gameId) return check('Cloud', 'Game', 'warn', w.gameDiffers(detail));
+  if (link?.gameId && cloudCurrent) return check('Cloud', 'Game', 'pass', w.gameSame(detail));
   return check('Cloud', 'Game', 'pass', detail);
 }
 
@@ -762,20 +801,20 @@ export function gameCheck(
  * round's card type must have printed cards (`printed`, by type; null when there's no cards.json, which the
  * cards check already fails), or that round could never be won.
  */
-export function planCheck(plan: unknown, printed: ReadonlyMap<string, number> | null): Check {
-  if (!plan || typeof plan !== 'object') return check('Cloud', 'Game plan', 'warn', 'no Game plan on this laptop (prizes, sponsors): save one in Admin with the link running');
+export function planCheck(plan: unknown, printed: ReadonlyMap<string, number> | null, w: Words = EN): Check {
+  if (!plan || typeof plan !== 'object') return check('Cloud', 'Game plan', 'warn', w.planNone);
   const read = checkGamePlan(plan);
-  if (!read.ok) return check('Cloud', 'Game plan', 'fail', `the plan doesn't pass the protocol's check (the screens would ignore it): ${read.errors.slice(0, 3).join('; ')}`);
+  if (!read.ok) return check('Cloud', 'Game plan', 'fail', w.planInvalid(read.errors));
   const { title, rounds, edition } = read.plan;
   const typeOf = (r: (typeof rounds)[number]) => r.cardType ?? defaultCardType(r.kind);
   const unprinted = rounds.filter((r) => printed && !printed.get(typeOf(r)));
   if (unprinted.length > 0) {
-    return check('Cloud', 'Game plan', 'fail', unprinted.map((r) => `round ${r.number} plays "${typeOf(r)}" cards, but no printed card has that type`).join('; '));
+    return check('Cloud', 'Game plan', 'fail', unprinted.map((r) => w.planUnprinted(r.number, typeOf(r))).join('; '));
   }
   const perType = new Map<string, number>();
   for (const r of rounds) perType.set(typeOf(r), (perType.get(typeOf(r)) ?? 0) + 1);
   const types = [...perType].map(([type, n]) => `${n} ${type}`).join(', ');
-  return check('Cloud', 'Game plan', 'pass', `"${title}", ${rounds.length} rounds${types ? ` (${types})` : ''}, edition ${edition}`);
+  return check('Cloud', 'Game plan', 'pass', w.planPass(title, rounds.length, types, edition));
 }
 
 const euros = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
@@ -787,7 +826,7 @@ const PRICE_RULES = ['perRegularRound', 'fixed'];
  * roundCardPrice. A missing price only warns (no price shows); an unknown rule fails (the screens would misread it).
  * Null when there's no valid plan to check against (the plan check says why).
  */
-export function cardPricesCheck(types: unknown, plan: unknown): Check | null {
+export function cardPricesCheck(types: unknown, plan: unknown, w: Words = EN): Check | null {
   const read = plan ? checkGamePlan(plan) : null;
   if (!read?.ok) return null;
   const listed = Array.isArray(types) ? (types as ({ type?: unknown } & Partial<CardTypePrice>)[]) : [];
@@ -796,7 +835,7 @@ export function cardPricesCheck(types: unknown, plan: unknown): Check | null {
     const rule = listed.find((t) => t.type === id)?.priceRule;
     return rule !== undefined && !PRICE_RULES.includes(rule);
   });
-  if (unknownRule.length) return check('Cloud', 'Card prices', 'fail', `card-types.json: unknown priceRule for ${unknownRule.join(', ')} (perRegularRound or fixed)`);
+  if (unknownRule.length) return check('Cloud', 'Card prices', 'fail', w.pricesUnknownRule(unknownRule));
   const priced: string[] = [];
   const missing: string[] = [];
   for (const id of played) {
@@ -807,10 +846,10 @@ export function cardPricesCheck(types: unknown, plan: unknown): Check | null {
     }
     const first = read.plan.rounds.find((r) => (r.cardType ?? defaultCardType(r.kind)) === id);
     const before = first ? roundCardPrice(read.plan, first.number, { priceCents: type.priceCents, priceRule: type.priceRule }) : null;
-    priced.push(type.priceRule === 'fixed' ? `${id} ${euros(type.priceCents)}` : `${id} ${euros(type.priceCents)} a round${before !== null && first ? ` (${euros(before)} before round ${first.number})` : ''}`);
+    priced.push(type.priceRule === 'fixed' ? w.priceFixed(id, euros(type.priceCents)) : w.pricePerRound(id, euros(type.priceCents), before !== null && first ? euros(before) : null, first ? first.number : null));
   }
-  if (missing.length) return check('Cloud', 'Card prices', 'warn', `no price in card-types.json for ${missing.join(', ')}: the projector shows none before its rounds${priced.length ? `; ${priced.join('; ')}` : ''}`);
-  return check('Cloud', 'Card prices', 'pass', priced.join('; '));
+  if (missing.length) return check('Cloud', 'Card prices', 'warn', w.pricesMissing(missing, priced));
+  return check('Cloud', 'Card prices', 'pass', w.pricesPass(priced));
 }
 
 /**
@@ -818,21 +857,21 @@ export function cardPricesCheck(types: unknown, plan: unknown): Check | null {
  * type hasn't printed, or whose pool has no songs here, FAILs (that round can't be played); a printed side that no
  * round plays only WARNs. Null when there's no valid plan or no card-types.json (their own checks say why).
  */
-export function sidesCheck(plan: unknown, types: unknown, poolSongs: Readonly<Record<string, number>>, sharedSongs: number): Check | null {
+export function sidesCheck(plan: unknown, types: unknown, poolSongs: Readonly<Record<string, number>>, sharedSongs: number, w: Words = EN): Check | null {
   const read = plan ? checkGamePlan(plan) : null;
   if (!read?.ok || !Array.isArray(types) || types.length === 0) return null;
-  const warnings = sideWarnings(read.plan, types as CardTypeSides[], poolSongs).map((w) => {
-    const index = /^plan\.rounds\[(\d+)\]/.exec(w.path)?.[1];
+  const warnings = sideWarnings(read.plan, types as CardTypeSides[], poolSongs).map((warning) => {
+    const index = /^plan\.rounds\[(\d+)\]/.exec(warning.path)?.[1];
     const round = index === undefined ? null : read.plan.rounds[Number(index)];
-    return { blocking: round !== null, message: round ? `round ${round.number}: ${w.message}` : w.message };
+    return { blocking: round !== null, message: round ? w.sidesRound(round.number, warning.message) : warning.message };
   });
-  const list = (ws: typeof warnings) => `${ws.slice(0, 3).map((w) => w.message).join('; ')}${ws.length > 3 ? ` (+${ws.length - 3} more)` : ''}`;
+  const list = (ws: typeof warnings) => w.list(ws.map((x) => x.message), 3);
   const blocking = warnings.filter((w) => w.blocking);
   if (blocking.length) return check('Cloud', 'Card sides', 'fail', list(blocking));
   if (warnings.length) return check('Cloud', 'Card sides', 'warn', list(warnings));
-  const pools = Object.entries(poolSongs).sort(([a], [b]) => a.localeCompare(b)).map(([pool, n]) => `pool ${pool}: ${n} songs`);
-  if (sharedSongs > 0) pools.push(`${sharedSongs} in ${pools.length === 2 ? 'both' : 'more than one'}`);
-  return check('Cloud', 'Card sides', 'pass', `every round's side is printed, and every printed side is played${pools.length ? ` (${pools.join(', ')})` : ''}`);
+  const pools = Object.entries(poolSongs).sort(([a], [b]) => a.localeCompare(b)).map(([pool, n]) => w.sidesPool(pool, n));
+  if (sharedSongs > 0) pools.push(w.sidesShared(sharedSongs, pools.length === 2));
+  return check('Cloud', 'Card sides', 'pass', w.sidesPass(pools));
 }
 
 /** Exit status: 1 when anything failed. */
