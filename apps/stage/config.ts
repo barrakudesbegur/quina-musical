@@ -57,8 +57,7 @@ export const STAGE = Object.freeze({
    * - `checkFailed`: the squashed ninos beside a failed Check's big ✗ (`check-result`), by card number.
    * - `before`: the sitting nino on the QR's top-right corner before the Game.
    * - The Desgraciat round: `standUp`, a hands-up nino beside the round's name at its intro ("everyone stand up"; its
-   *   Celebration is a Quina's, D331); `checkFallen`, the sitting nino beside a fallen card's big ✗ (`check-fallen`: the
-   *   card sat down).
+   *   Celebration is a Quina's, D331).
    * - `pause`: the meditating nino over «Tornem de seguida» while the presenters' Pausa is on; it breathes
    *   (ANIMATIONS.md › pause).
    * - `celebration`: the Celebration's ninos at the sides (ANIMATIONS.md `celebrate` ⑥; board Projector-Linia), a pool
@@ -67,7 +66,6 @@ export const STAGE = Object.freeze({
    */
   stickers: Object.freeze({
     checkFailed: 'failedCheck' as NinoMoment | null,
-    checkFallen: 'fallen' as NinoMoment | null,
     standUp: 'standUp' as NinoMoment | null,
     before: 'before' as NinoMoment | null,
     pause: 'pause' as NinoMoment | null,

@@ -29,7 +29,6 @@ export const ANIM_NAMES = [
   'check-unreveal',
   'check-review',
   'check-result',
-  'check-fallen',
   'celebrate',
   'finale-enter',
   'finale-fall',
@@ -62,8 +61,6 @@ export type AnimDetail =
   /** The Check went under review («Revisió manual»: the plaque slides down), or the review went on (it slides up). */
   | { name: 'check-review'; on: boolean }
   | { name: 'check-result'; result: CheckVerdict }
-  /** The Desgraciat round: a standing claim's card has fallen (its result, instead of `check-result`). */
-  | { name: 'check-fallen'; cardId: number }
   | { name: 'celebrate'; kind: CelebrationLook }
   /** The Desgraciat's finale (D161): finalists come on stage, fall, leave at the next Spin, come back with Enrere, are
    * saved together («Salvats!», D181), or one is left. Their numbers are public: they're on stage. */
@@ -190,10 +187,6 @@ export function momentsOf(view: StageView, { nowMs, heat, linkLost, checkMarkAt,
 
 const IDLE_SCENES: ReadonlySet<ShowScene> = new Set(['before', 'interval', 'after']);
 
-/** A Check's result moment: `check-fallen` for a card that fell in the Desgraciat round, else `check-result`. */
-const resultMoment = (cardId: number, result: CheckVerdict): AnimDetail =>
-  result === 'fallen' ? { name: 'check-fallen', cardId } : { name: 'check-result', result };
-
 /** What entering a scene starts. */
 function enterScene(next: Moments): AnimDetail[] {
   const out: AnimDetail[] = [{ name: 'scene-enter', scene: next.scene }];
@@ -201,7 +194,7 @@ function enterScene(next: Moments): AnimDetail[] {
   // A Check with no songs to reveal (a card of the wrong type) seen after its cue has its type mark and result at once.
   if (next.check && next.check.steps.length === 0) {
     if (next.check.type && next.check.type !== 'pending') out.push({ name: 'check-type', ok: next.check.type === 'ok' });
-    if (next.check.result) out.push(resultMoment(next.check.cardId, next.check.result));
+    if (next.check.result) out.push({ name: 'check-result', result: next.check.result });
   }
   if (next.celebration) out.push({ name: 'celebrate', kind: next.celebration.kind });
   if (IDLE_SCENES.has(next.scene)) out.push({ name: 'idle', scene: next.scene });
@@ -245,7 +238,7 @@ export function diffMoments(prev: Moments | null, next: Moments): AnimDetail[] {
       if (state !== 'pending' && state !== pc.steps[index]) out.push({ name: 'check-step', index, songId: nc.songIds[index], state });
     });
     if (nc.reviewing !== pc.reviewing) out.push({ name: 'check-review', on: nc.reviewing });
-    if (nc.result && !pc.result) out.push(resultMoment(nc.cardId, nc.result));
+    if (nc.result && !pc.result) out.push({ name: 'check-result', result: nc.result });
   }
 
   const ps = prev.shuffle;

@@ -34,7 +34,7 @@ function paced(revealed: number, patch: { cue?: 'pass' | 'fail'; reviewing?: boo
 
 test('the hook names are exactly the ANIMATIONS.md projector hooks', () => {
   assert.deepEqual([...ANIM_NAMES].sort(), [
-    'celebrate', 'check-enter', 'check-fallen', 'check-result', 'check-review', 'check-step', 'check-type', 'check-unreveal', 'credits',
+    'celebrate', 'check-enter', 'check-result', 'check-review', 'check-step', 'check-type', 'check-unreveal', 'credits',
     'finale-back', 'finale-clear', 'finale-enter', 'finale-fall', 'finale-safe', 'finale-win',
     'heat', 'idle', 'interval-rotate', 'landing', 'link-lost', 'pause', 'scene-enter', 'shuffle', 'spin', 'sponsor-pages', 'suspense',
   ]);
@@ -229,7 +229,7 @@ test("the Desgraciat round's Check plays no Check moment on the projector (D383)
   const checkMoments = (from: FlowState | null, to: FlowState) =>
     names(diffMoments(from && momentsOf(viewOf(from), inputs(NOW)), momentsOf(viewOf(to), inputs(NOW)))).filter((n) => n.startsWith('check-'));
   assert.deepEqual(checkMoments(FIXTURES.desgraciatLast(NOW).state, state), [], 'no check-enter');
-  assert.deepEqual(checkMoments(state, cued), [], 'no check-fallen');
+  assert.deepEqual(checkMoments(state, cued), [], 'no fail moment');
   assert.deepEqual(checkMoments(valid, passed), [], 'no check-result');
   assert.deepEqual(checkMoments(null, passed), []);
 });

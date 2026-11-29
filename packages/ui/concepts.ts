@@ -67,8 +67,6 @@ export const NINO_FOR = {
   pause: ['meditant'],
   /** Beside the big ✗: the squashed nino with the dizzy drawing over its head (a spiral, stars and two birds; D303, D332). */
   failedCheck: ['espatxarrat-efecte'],
-  /** A card that sat down in the Desgraciat round (D72). */
-  fallen: ['sentat'],
   finaleWinner: ['confeti'],
   legacy: ['confeti'],
   endOfNight: ['fent-una-torre', 'dimoni', 'ballet-2'],

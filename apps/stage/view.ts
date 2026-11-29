@@ -195,7 +195,7 @@ function checkView(shown: { check: CheckInfo; discarded: boolean }, plan: GamePl
     cardId: c.cardId,
     kind: c.kind,
     cardType: cardTypeBadge(c.cardType, c.side ?? DEFAULT_SIDE, checkTypeOk(c), knownCardTypes(catalog?.cardTypes), plan),
-    verdict: verdictOf(c.outcome, c.cue, c.kind),
+    verdict: verdictOf(c.outcome, c.cue),
     row,
     total: c.total,
     // A card of the wrong type has nothing to reveal: no grid, only its type (and, at the cue, its big card).

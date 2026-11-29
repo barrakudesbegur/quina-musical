@@ -11,18 +11,16 @@ const GAME_GOES_ON = 'El\u00a0joc\u00a0continua!';
 /**
  * A failed Check's words, which the projector doesn't print (the big ✗ says it) but gives the result as its
  * accessible label: "Falta «title». El joc continua!", naming the first song that didn't sound when its title
- * is known, else "El joc continua!"; for a card that fell in the Desgraciat round, "«title» ja ha sonat. El joc
- * continua!", naming the song that sank it. A valid one has none.
+ * is known, else "El joc continua!". A valid one has none.
  */
 export function checkResultDetail(verdict: CheckVerdict, songTitle: string | null): string | null {
   if (verdict === 'complete') return null;
-  if (verdict === 'fallen' && songTitle) return `«${songTitle}» ja ha sonat. ${GAME_GOES_ON}`;
   return verdict === 'incomplete' && songTitle ? `Falta «${songTitle}». ${GAME_GOES_ON}` : GAME_GOES_ON;
 }
 
 /**
  * The Check's result plaque: a valid card names its win, «Línia correcta!» or «Quina correcta!», as the phones' ribbon
- * does (D383, D315); a standing claim never reaches the projector's Check (D383), and would read as a Quina's (D331).
+ * does (D383, D315); a standing claim never reaches the projector's Check (D383).
  * A failed one's words are only its accessible label (the big ✗ says it).
  */
 export function checkResultTitle(verdict: CheckVerdict, kind: WinKind): string {
@@ -64,7 +62,7 @@ export const STAGE_TEXT = {
   /** The Check's card-type badge, for its accessible label: "Cartró normal: correcte". */
   checkType: (name: string, ok: boolean | null) => (ok === null ? name : `${name}: ${ok ? 'correcte' : 'no val per a aquesta quina'}`),
   /** A failed Check's words (a valid one's: checkResultTitle). */
-  checkResult: { incomplete: CA.checkInvalid, fallen: 'Cartró caigut', notValid: 'Cartró no vàlid' } satisfies Record<Exclude<CheckVerdict, 'complete'>, string>,
+  checkResult: { incomplete: CA.checkInvalid, notValid: 'Cartró no vàlid' } satisfies Record<Exclude<CheckVerdict, 'complete'>, string>,
   /** A Check's marks mean "good for the claim": ✓, else ✗ (model/check.ts stepMark). */
   mark: { ok: '✓', bad: '✗' },
   /** What a checked song's tile says, by what happened to the song (the same in every round). */

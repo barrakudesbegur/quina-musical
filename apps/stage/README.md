@@ -59,6 +59,7 @@ Songs are named only from landings (the `transition.landed` event, or the snapsh
 - **`cards.json` or covers missing:** titles still show, from the snapshot. A Check grid shows only the revealed songs.
 - **An odd Check in a snapshot** (no `revealed`, an older engine): it draws as a Check with nothing revealed, never a crash (the stage runs inside the show page).
 - **The last card's fail:** the engine goes straight back to the round (scene `play`, Hold `checkFailed`) as the cue plays, so the stage keeps that Check on screen, with its fail moment, while that Hold lasts (`model/check.ts` › `shownCheck`). A projector reloaded meanwhile shows the round.
+- **The Desgraciat round's Check** (D383): the console's only. The projector stays on the round (`view.ts` › `sceneView`), so it draws no standing Check and plays no Check moment there; the finale on stage is the public moment (D166).
 - **No plan:** the night's preview and the sponsor blocks hide (no prize shows on the projector for now, plan or not: D311). A normal round is named by its plan number ("Quina N"; no screen shows a round total, D305). The Check's type badge still names the type (below).
 - **`card-types.json` missing or broken:** card type names, colours and prices fall back to the plan's old copy (`plan.cardTypes`, deprecated) while plans carry one, then to "Cartró <id>" in a neutral colour.
 - **QR can't be drawn:** the short link shows in its place.
@@ -80,13 +81,13 @@ A theme targets these hooks without touching any logic:
 - `data-scene` on each scene's `<section>`, plus `data-scene` on the root for the current scene;
 - `data-anim` with the ANIMATIONS.md hook names;
 - `data-state` on Check cells (`pending`, `playing`, `landed`, `missed`, `idle`), `data-replay` on the cell whose snippet a step back replays, and covers (`loading`, `loaded`, `missing`, `empty`);
-- on the Check's `.check` (`data-testid="check"`): `data-revealed` (how many songs are revealed), `data-cue` (`pass` or `fail`, once the cue has played), `data-reviewing` (under review, «Revisió manual»), `data-discarded` (discarded from its review: it fades out), `data-result` (`pending`, then the verdict), `data-verdict` (`complete`, `incomplete`, `fallen`, `fellLast`, `notValid`) once the result shows, `data-wrong-type` for a card of the wrong type, `data-plaque` (`rows`, `row`, `card`) and `--plaque-at` for where the result (plaque or ✗) sits (`model/check.ts` › `plaqueSpot`); `data-state` (`pending`, `ok`, `wrong`) on the type badge `.check__type`; `data-sticker` on the result when its nino shows;
+- on the Check's `.check` (`data-testid="check"`): `data-revealed` (how many songs are revealed), `data-cue` (`pass` or `fail`, once the cue has played), `data-reviewing` (under review, «Revisió manual»), `data-discarded` (discarded from its review: it fades out), `data-result` (`pending`, then the verdict), `data-verdict` (`complete`, `incomplete`, `notValid`) once the result shows, `data-wrong-type` for a card of the wrong type, `data-plaque` (`rows`, `row`, `card`) and `--plaque-at` for where the result (plaque or ✗) sits (`model/check.ts` › `plaqueSpot`); `data-state` (`pending`, `ok`, `wrong`) on the type badge `.check__type`; `data-sticker` on the result when its nino shows;
 - the BEM classes;
 - `data-drum="shown|hidden"`, `data-link` and `data-paused` on the root.
 
 On each hook, the basic theme plays a short CSS transition: the element is held in `.is-entering` for one frame, then transitions in. The root also dispatches `quina:anim` events with `detail.name`, one of:
 - `scene-enter`, `spin`, `landing`, `suspense`, `heat`;
-- `shuffle`, `check-enter`, `check-type`, `check-step`, `check-unreveal`, `check-review`, `check-result`, `check-fallen`;
+- `shuffle`, `check-enter`, `check-type`, `check-step`, `check-unreveal`, `check-review`, `check-result`;
 - `celebrate`, `interval-rotate`, `idle`, `credits`, `pause`, `link-lost`;
 - `finale-enter`, `finale-fall`, `finale-clear`, `finale-back`, `finale-safe`, `finale-win`.
 

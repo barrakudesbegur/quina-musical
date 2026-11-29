@@ -7,10 +7,7 @@
 // From the presenters' cue the result shows: a valid card's gold plaque; a failed card's huge red ✗ over red light
 // beams with the dizzy squashed nino (D332), and no text (the failed song keeps its ✗ in the row). A card of the wrong
 // type shows a big card in its colour under the ✗. A Check discarded from its review fades out with the plate.
-// The Desgraciat round's standing Check: a ✓ marks a song that has NOT sounded, and the Check stops on the first one
-// that has (its ✗, grey cover). Fallen (`check-fallen`): the ✗ lands over the half of the card away from that song,
-// whose tile is lifted above the scrim and pops; the sitting nino tumbles in beside the ✗ (the card sat down), and
-// the songs never revealed fade to 10 %.
+// The Desgraciat round's Check is the console's only (D383): it never comes here.
 // Everything is read from the timestamps (`checkReveal`, `typeReveal`) and the pure rules in model/check.ts.
 // Hooks on the Check's root (`data-testid="check"`): `data-revealed` (how many songs are revealed), `data-cue`
 // (`pass` or `fail` once the cue has played), `data-reviewing` (under review), `data-discarded`.
@@ -21,7 +18,6 @@ import {
   gridKey,
   isFailed,
   plaqueSpot,
-  resultX,
   stepMark,
   typeReveal,
   type CheckCell,
@@ -117,10 +113,7 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
   private readonly bigCard = new MiniCard('check-result__card');
   /** The nino beside a failed Check's ✗; null while the stage has no sticker for it (STAGE.stickers). */
   private readonly sticker: HTMLImageElement | null;
-  /** The sitting nino beside a fallen card's ✗ (the Desgraciat round), instead of the one above. */
-  private readonly fallenSticker: HTMLImageElement | null;
   private check: CheckView | null = null;
-  private cells: CellNodes[] = [];
   /** Cell nodes by step index. */
   private byStep = new Map<number, CellNodes>();
   /** What each step index shows now (its state and the result it was drawn with). */
@@ -144,15 +137,12 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
     this.resultTitle = h('p', 'check-result__title');
     this.sticker = stickerImage(STAGE.stickers.checkFailed, 'check-result__sticker');
     if (this.sticker) this.sticker.hidden = true;
-    this.fallenSticker = stickerImage(STAGE.stickers.checkFallen, 'check-result__sticker check-result__sticker--fallen');
-    if (this.fallenSticker) this.fallenSticker.hidden = true;
     this.result = h(
       'div',
       { class: 'check-result', hidden: true, attrs: { role: 'status', 'aria-live': 'assertive' } },
       this.bigCard.root,
       bigCross(),
       this.sticker,
-      this.fallenSticker,
       this.resultTitle,
     );
     this.review = h('div', { class: 'check-review', attrs: { role: 'status' } }, magnifier(), h('p', 'check-review__title', STAGE_TEXT.checkReview));
@@ -214,7 +204,6 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
     const spot = plaqueSpot(check);
     setData(this.panel, 'plaque', spot.over);
     setVar(this.panel, '--plaque-at', String(spot.at));
-    this.placeResult(check);
     this.buildGrid(check);
     this.gridShown = grid;
     this.shown = [];
@@ -223,7 +212,6 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
 
   private buildGrid(check: CheckView): void {
     const rows = [...new Set(check.cells.map((c) => c.row))].sort((a, b) => a - b);
-    this.cells = [];
     this.byStep = new Map();
     let deal = 0;
     const rowEls = rows.map((row) => {
@@ -239,11 +227,8 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
         parts.badge.classList.add('card-grid__mark');
         const root = h('figure', { class: 'card-grid__cell', data: { state: cell.step === null ? 'idle' : 'pending' } }, art, h('figcaption', 'card-grid__title card-cell__title', cell.title ?? ''));
         parts.set(root, stepLook('pending', null, false));
-        // Not revealed (yet): a song after the one that sank a standing claim fades once the card falls.
-        root.classList.add('is-unchecked');
         root.style.setProperty('--deal-index', String(deal++));
         const nodes: CellNodes = { root, art, parts, cell, shownMark: null, liftedMark: null };
-        this.cells.push(nodes);
         if (cell.step !== null) this.byStep.set(cell.step, nodes);
         rowEl.append(root);
       }
@@ -272,15 +257,12 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
       const key = `${state}:${reveal.result ?? ''}:${replay}`;
       if (this.shown[i] !== key) {
         this.shown[i] = key;
-        // The mark means "good for the claim" (in a standing Check, a song that hasn't sounded); the label says what
-        // happened to the song.
-        const mark = stepMark(check.kind, state);
+        const mark = stepMark(state);
         nodes.liftedMark = mark === null ? nodes.shownMark : null;
         nodes.shownMark = mark;
         setData(nodes.root, 'state', state);
         setData(nodes.root, 'mark', mark);
         nodes.parts.set(nodes.root, stepLook(state, mark, replay));
-        nodes.root.classList.toggle('is-unchecked', i >= reveal.steps.length);
         nodes.root.setAttribute('aria-label', `${nodes.cell.title ?? ''} ${state === 'landed' ? STAGE_TEXT.markLabel.landed : state === 'missed' ? STAGE_TEXT.markLabel.missed : ''}`.trim());
       }
       setData(nodes.root, 'replay', replay ? 'true' : null);
@@ -301,37 +283,21 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
     this.typeMark.dataset.mark = mark;
   }
 
-  /** Across the card, where the result lands: away from the song that sank a fallen card, else the middle. */
-  private placeResult(check: CheckView): void {
-    const x = resultX(check);
-    setData(this.panel, 'side', x < 0.5 ? 'left' : x > 0.5 ? 'right' : null);
-    setVar(this.panel, '--plaque-x', String(x));
-  }
-
-  /**
-   * The verdict: a valid card's plaque, or a failed card's big ✗ with the nino (and no text on screen). A fallen
-   * card's sinking song is lifted above the scrim (`data-lifted`), and the sitting nino replaces the squashed one.
-   */
+  /** The verdict: a valid card's plaque, or a failed card's big ✗ with the nino (and no text on screen). */
   private showResult(check: CheckView, result: CheckVerdict | null): void {
     const failed = result !== null && isFailed(result);
-    const fallen = result === 'fallen';
-    this.placeResult(check);
     setHidden(this.result, result === null);
     setData(this.panel, 'verdict', result);
     // G2's plate: orange «CARTRÓ #57», slate once the Check failed (§ 11's plate table).
-    setData(this.plate, 'color', result === 'incomplete' || result === 'fallen' || result === 'notValid' ? 'slate' : 'orange');
+    setData(this.plate, 'color', failed ? 'slate' : 'orange');
     setData(this.result, 'result', result);
-    if (this.sticker) setHidden(this.sticker, !failed || (fallen && this.fallenSticker !== null));
-    if (this.fallenSticker) setHidden(this.fallenSticker, !fallen);
+    if (this.sticker) setHidden(this.sticker, !failed);
     pickSticker(this.sticker, STAGE.stickers.checkFailed, check.cardId);
-    pickSticker(this.fallenSticker, STAGE.stickers.checkFallen, check.cardId);
-    const sticker = fallen && this.fallenSticker ? this.fallenSticker : failed && this.sticker ? this.sticker : null;
+    const sticker = failed && this.sticker ? this.sticker : null;
     setData(this.result, 'sticker', sticker ? `nino-${sticker.dataset.pose}` : null);
     setHidden(this.bigCard.root, !(failed && check.cardType?.ok === false));
     setHidden(this.resultTitle, failed);
     const miss = firstMiss(check);
-    const sank = fallen && miss ? (this.byStep.get(miss.step) ?? null) : null;
-    for (const nodes of this.cells) setData(nodes.root, 'lifted', nodes === sank ? 'true' : null);
     if (!result) return;
     const title = checkResultTitle(result, check.kind);
     setText(this.resultTitle, title);
@@ -368,11 +334,6 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
     } else if (detail.name === 'check-result') {
       playAnim(this.result, 'check-result');
       if (isFailed(detail.result)) playAnim(this.plate, 'check-result');
-    } else if (detail.name === 'check-fallen') {
-      // The plate shakes, the ✗ slams in, the song that sank the card pops above the scrim, the nino tumbles in.
-      playAnim(this.result, 'check-fallen');
-      playAnim(this.plate, 'check-fallen');
-      for (const nodes of this.cells) if (nodes.root.dataset.lifted === 'true') playAnim(nodes.root, 'check-fallen');
     }
   }
 }

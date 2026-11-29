@@ -14,7 +14,6 @@ import {
   isFailed,
   plaqueSpot,
   readCheck,
-  resultX,
   shownCheck,
   stepMark,
   typeMarkAt,
@@ -45,7 +44,7 @@ test('the grid is the card, 3 × 4, each song of the row linked to its place in 
   }
   assert.equal(gridKey(checkCells(card, [], 2, title)), gridKey(checkCells(card, steps, 2, title)), 'a reveal never redraws the grid');
   const bingo = checkCells(card, [], null, title);
-  assert.deepEqual(bingo.map((c) => c.step), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 'a Bingo or a standing claim: card order');
+  assert.deepEqual(bingo.map((c) => c.step), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 'a Bingo: card order');
 });
 
 test('without the card (or a card that lacks the revealed songs): only the revealed songs', () => {
@@ -77,16 +76,14 @@ test('marking at the start is a setting', () => {
 });
 
 test('the result comes from the cue only; the finding just shapes its look', () => {
-  for (const outcome of ['complete', 'incomplete', 'wrongType', 'fallen', 'fellLast'] as const) assert.equal(verdictOf(outcome, null, 'line'), null, outcome);
-  assert.equal(verdictOf('complete', 'pass', 'line'), 'complete');
-  assert.equal(verdictOf('incomplete', 'fail', 'line'), 'incomplete');
-  assert.equal(verdictOf('wrongType', 'fail', 'line'), 'notValid');
-  assert.equal(verdictOf('unknownCard', 'fail', 'bingo'), 'notValid');
-  assert.equal(verdictOf('fallen', 'fail', 'standing'), 'fallen');
+  for (const outcome of ['complete', 'incomplete', 'wrongType'] as const) assert.equal(verdictOf(outcome, null), null, outcome);
+  assert.equal(verdictOf('complete', 'pass'), 'complete');
+  assert.equal(verdictOf('incomplete', 'fail'), 'incomplete');
+  assert.equal(verdictOf('wrongType', 'fail'), 'notValid');
+  assert.equal(verdictOf('unknownCard', 'fail'), 'notValid');
   // A Review decided by hand, against the card (D121): the cue is what shows.
-  assert.equal(verdictOf('incomplete', 'pass', 'line'), 'complete', 'won by hand');
-  assert.equal(verdictOf('complete', 'fail', 'bingo'), 'incomplete', 'lost by hand');
-  assert.equal(verdictOf('complete', 'fail', 'standing'), 'fallen');
+  assert.equal(verdictOf('incomplete', 'pass'), 'complete', 'won by hand');
+  assert.equal(verdictOf('complete', 'fail'), 'incomplete', 'lost by hand');
 });
 
 test('under review the marks stay as the room saw them, and no ring plays; a step back replays the song before', () => {
@@ -248,7 +245,7 @@ test('a wrong-type card has no songs: its type fails at its cue, with the result
   assert.equal(typeReveal(before, 99999, 900), 'pending');
   const cued = { ...before, cardType: cardTypeBadge('especial', 1, checkTypeOk({ total: 0, cue: 'fail' }), TYPES, null) };
   assert.equal(typeReveal(cued, 0, 900), 'wrong');
-  assert.equal(checkReveal(revealOf([], verdictOf('wrongType', 'fail', 'line')), 0).result, 'notValid');
+  assert.equal(checkReveal(revealOf([], verdictOf('wrongType', 'fail')), 0).result, 'notValid');
 });
 
 test('the grid is redrawn within a Check only when its cells change (the catalog arriving late)', () => {
@@ -259,62 +256,14 @@ test('the grid is redrawn within a Check only when its cells change (the catalog
   assert.notEqual(gridKey(checkCells(null, steps.slice(0, 3), 2, () => null)), bare, 'without the catalog, each reveal adds a cell');
 });
 
-// ---- the Desgraciat round's standing Check
-
-/** #57's 12 songs in card order, checked up to `sankAt` (that song landed), as the engine schedules them. */
-const standingSteps = (sankAt: number | null): CheckStepView[] =>
-  card.lines
-    .flat()
-    .slice(0, sankAt === null ? 12 : sankAt + 1)
-    .map((songId, i) => ({ songId, landed: i === sankAt, atMs: 1000 + i * 900, durationMs: i === sankAt ? 2500 : 550 }));
-
-test("a standing Check's marks mean good for the claim: ✓ for a song that hasn't sounded, ✗ for one that has", () => {
-  assert.equal(stepMark('standing', 'missed'), 'ok');
-  assert.equal(stepMark('standing', 'landed'), 'bad');
-  assert.equal(stepMark('bingo', 'landed'), 'ok');
-  assert.equal(stepMark('line', 'missed'), 'bad');
-  assert.equal(stepMark('standing', 'playing'), null);
-  assert.equal(stepMark('line', 'pending'), null);
+test("a Check's marks: ✓ for a song that sounded, ✗ for one that didn't; the tile's words say which", () => {
+  assert.equal(stepMark('landed'), 'ok');
+  assert.equal(stepMark('missed'), 'bad');
+  assert.equal(stepMark('playing'), null);
+  assert.equal(stepMark('pending'), null);
   assert.deepEqual(STAGE_TEXT.mark, { ok: '✓', bad: '✗' });
-  // No shared win (D180): a standing card's landed song is its ✗; only a pass is a valid card.
-  assert.equal(verdictOf('fallen', 'pass', 'standing'), 'complete', 'won by hand');
-  assert.equal(isFailed('fallen'), true);
-  // The tile's words say what happened to the song, the same in every round.
   assert.deepEqual(STAGE_TEXT.markLabel, { landed: 'Ha sonat', missed: 'No ha sonat' });
-});
-
-test('a fallen card: the verdict, the song that sank it, and its words', () => {
-  assert.equal(verdictOf('fallen', 'fail', 'standing'), 'fallen');
-  assert.equal(isFailed('fallen'), true);
-  const steps = standingSteps(6); // SUPERESTRELLA, row 2, 3rd song
-  const cells = checkCells(card, steps, null, title);
-  assert.equal(cells.length, 12);
-  assert.deepEqual(cells.filter((c) => (c.step ?? 99) >= steps.length).map((c) => c.songId), [69, 2, 62, 16, 20], 'the songs after it are never revealed');
-  const miss = firstMiss({ kind: 'standing', steps, cells });
-  assert.deepEqual(miss, { step: 6, songId: 60, title: 'T60' });
-  assert.equal(checkResultDetail('fallen', miss?.title ?? null), '«T60» ja ha sonat. El\u00a0joc\u00a0continua!');
-  assert.equal(checkResultDetail('fallen', null), 'El\u00a0joc\u00a0continua!');
-  assert.equal(STAGE_TEXT.checkResult.fallen, 'Cartró caigut');
-  // A standing card that passed has no ✗.
-  assert.equal(firstMiss({ kind: 'standing', steps: standingSteps(null), cells }), null);
-  const reveal = checkReveal(revealOf(steps), 1000 + 6 * 900 + 2500);
-  assert.deepEqual(reveal.steps, ['missed', 'missed', 'missed', 'missed', 'missed', 'missed', 'landed']);
-});
-
-test("a fallen card's ✗ lands over the half of the card away from the song that sank it", () => {
-  const x = (sankAt: number) => {
-    const steps = standingSteps(sankAt);
-    return resultX({ kind: 'standing', verdict: 'fallen', steps, cells: checkCells(card, steps, null, title) });
-  };
-  assert.equal(x(6), 0.25, '3rd column: the ✗ on the left half');
-  assert.equal(x(3), 0.25, '4th column');
-  assert.equal(x(4), 0.75, '1st column: the right half');
-  assert.equal(x(9), 0.75, '2nd column');
-  const steps = standingSteps(6);
-  const cells = checkCells(card, steps, null, title);
-  assert.equal(resultX({ kind: 'standing', verdict: 'complete', steps: standingSteps(null), cells }), 0.5, 'a valid card: the middle');
-  assert.equal(resultX({ kind: 'bingo', verdict: 'incomplete', steps, cells }), 0.5);
-  assert.deepEqual(plaqueSpot({ row: null, cells }), { at: 0.5, over: 'card' });
+  assert.deepEqual(plaqueSpot({ row: null, cells: checkCells(card, steps, null, title) }), { at: 0.5, over: 'card' });
 });
 
 test('the round names: "Quina del Desgraciat", never with a number; the normal rounds after it count one less', () => {

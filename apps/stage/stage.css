@@ -73,8 +73,6 @@
   --stage-review-edge: #6573b8;
   --stage-review-title: 6.5rem;
   --stage-review-icon: 6rem;
-  --stage-lift-pop: 1.12; /* check-fallen: the sinking song's tile pops to this, then settles at --stage-lift */
-  --stage-lift: 1.06;
   --stage-light: 1.375rem;
   /* the Heat garland (S2 on Projector-Joc: 1440 × 120, hung 26 px above the top; the phones' bulbs) */
   --stage-garland-top: -26px;
@@ -127,13 +125,10 @@
   --stage-dur-result: 400ms;
   --stage-dur-sticker: 600ms;
   --stage-delay-sticker: 200ms;
-  --stage-dur-lift: 500ms; /* check-fallen: the sinking song's tile pops, 150 ms after the ✗; the nino 200 ms later */
-  --stage-delay-lift: 150ms;
   --stage-dur-unreveal: 240ms; /* check-unreveal: a step back's mark lifts off */
   --stage-dur-review-in: 400ms; /* check-review: the plaque slides down … */
   --stage-dur-review-out: 300ms; /* … and back up when the Check goes on */
   --stage-dur-discard: 400ms; /* a Check discarded from its review fades out with the plate */
-  --stage-delay-fallen-nino: 350ms;
   --stage-delay-stand-up: 300ms; /* the Desgraciat intro's nino, after the name */
   --stage-dur-flash: 120ms;
   --stage-dur-slam: 600ms;
@@ -2370,7 +2365,7 @@
   transition: opacity var(--stage-dur-result) var(--ease-out);
 }
 
-.check:is([data-verdict='incomplete'], [data-verdict='fallen'], [data-verdict='notValid']) .check__beams {
+.check:is([data-verdict='incomplete'], [data-verdict='notValid']) .check__beams {
   opacity: 1;
 }
 
@@ -2381,7 +2376,7 @@
 .check__rays,
 .check__glow {
   position: absolute;
-  left: calc(var(--plaque-x, 0.5) * 100%);
+  left: 50%;
   top: calc(var(--plaque-at, 0.5) * 100%);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -2416,8 +2411,7 @@
   transition: opacity var(--stage-dur-result) var(--ease-out);
 }
 
-.check[data-verdict='incomplete'][data-plaque='card'] .check__scrim,
-.check[data-verdict='fallen'] .check__scrim {
+.check[data-verdict='incomplete'][data-plaque='card'] .check__scrim {
   opacity: 1;
 }
 
@@ -2428,7 +2422,7 @@
   --plaque-edge: var(--color-accent-edge);
   position: absolute;
   z-index: 3;
-  left: calc(var(--plaque-x, 0.5) * 100%);
+  left: 50%;
   top: calc(var(--plaque-at, 0.5) * 100%);
   translate: -50% -50%;
   rotate: var(--stage-plaque-tilt);
@@ -2469,7 +2463,7 @@
 
 /* A failed card: no plaque and no text, only the huge red ✗ (tilted −6°), the dizzy squashed nino beside it, and for
    a card of the wrong type a big card in its type's colour under the ✗. */
-.check-result:is([data-result='incomplete'], [data-result='fallen'], [data-result='notValid']) {
+.check-result:is([data-result='incomplete'], [data-result='notValid']) {
   width: var(--stage-cross);
   aspect-ratio: 1;
   padding: 0;
@@ -2489,7 +2483,7 @@
   overflow: visible;
 }
 
-.check-result:is([data-result='incomplete'], [data-result='fallen'], [data-result='notValid']) .check-result__cross {
+.check-result:is([data-result='incomplete'], [data-result='notValid']) .check-result__cross {
   display: block;
 }
 
@@ -2582,83 +2576,6 @@
   .check__plate[data-anim='check-result'] {
     animation: stage-shake-x var(--stage-dur-shake) linear;
   }
-}
-
-/* `check-fallen` (the Desgraciat round: a standing claim's card has fallen). Like a failed Bingo (slate plate with a
-   shake, the scrim, red beams, the big ✗), but the ✗ lands over the half of the card away from the song that sank it
-   (`--plaque-x`, `data-side`), that song's tile is lifted above the scrim and pops (1 → 1.12 → 1.06) with its ✗, the
-   sitting nino tumbles in beside the ✗, and the songs never checked fade to 10 %. */
-.check[data-verdict='fallen'] .card-grid {
-  z-index: auto; /* no stacking context, so the lifted tile can rise above the scrim */
-}
-
-.check[data-verdict='fallen'] .card-grid__cell.is-unchecked {
-  opacity: var(--stage-fail-dim-opacity);
-  transition: opacity var(--stage-dur-result) var(--ease-out);
-}
-
-.check[data-verdict='fallen'] .card-grid__cell[data-lifted='true'] {
-  position: relative;
-  z-index: 3;
-  scale: var(--stage-lift);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .card-grid__cell[data-anim='check-fallen'] {
-    animation: stage-lift-pop var(--stage-dur-lift) var(--ease-bounce) var(--stage-delay-lift) both;
-  }
-}
-
-@keyframes stage-lift-pop {
-  0% {
-    scale: 1;
-  }
-  60% {
-    scale: var(--stage-lift-pop);
-  }
-  100% {
-    scale: var(--stage-lift);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .check__plate[data-anim='check-fallen'] {
-    animation: stage-shake-x var(--stage-dur-shake) linear;
-  }
-}
-
-.check-result[data-anim='check-fallen'].is-entering {
-  transform: scale(2.2) rotate(-10deg);
-  opacity: 0;
-  transition: none;
-}
-
-/* The sitting nino, beside the ✗ on the card's inner side (the ✗ is tilted −6°, so it sits at about −6°). */
-.check-result__sticker--fallen {
-  z-index: 2;
-  left: 69%;
-  top: 70%;
-  width: 46%;
-  rotate: 0deg;
-  transition: opacity var(--dur-fast) linear var(--stage-delay-fallen-nino);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .check-result__sticker--fallen {
-    transition:
-      transform var(--stage-dur-sticker) var(--ease-bounce) var(--stage-delay-fallen-nino),
-      opacity var(--dur-fast) linear var(--stage-delay-fallen-nino);
-  }
-}
-
-.check[data-side='right'] .check-result__sticker--fallen {
-  left: -15%;
-}
-
-.check-result[data-anim='check-fallen'].is-entering .check-result__sticker {
-  transform: translate(-20%, -160%) rotate(-1turn);
-  opacity: 0;
-  transition: none;
 }
 
 /* `check-unreveal`: a step back's mark lifts off its cover (1 → 1.25, fading out); the cover waits again. */

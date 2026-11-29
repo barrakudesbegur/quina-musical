@@ -93,5 +93,5 @@ test("the failed Check's nino is the squashed one with the dizzy drawing over it
   const sticker = rule('.check-result__sticker');
   assert.match(sticker, /width: 61\.5%;/);
   assert.match(sticker, /rotate: 0deg;/);
-  assert.match(rule('.check-result:is([data-result=\'incomplete\'], [data-result=\'fallen\'], [data-result=\'notValid\'])'), /rotate: -6deg;/);
+  assert.match(rule('.check-result:is([data-result=\'incomplete\'], [data-result=\'notValid\'])'), /rotate: -6deg;/);
 });

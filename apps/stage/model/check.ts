@@ -6,8 +6,7 @@
 // nothing to reveal and gets its ✗ with the result). A step back (`check.unrevealed`) takes the last mark off; a
 // review («Revisió manual») keeps the marks the room already saw. A failed Check places its big ✗ where it hides
 // nothing that was checked, and names the first song that didn't sound in its accessible label. The Desgraciat
-// round's standing Check reads the other way round: a ✓ is a song that has NOT sounded, it stops on the first one
-// that has, and that card has fallen (`check-fallen`). Pure.
+// round's Check is the console's only (D383): the projector stays on the round. Pure.
 import type { CheckInfo, CheckOutcome, FlowFields, WinKind } from '../../../packages/ui/flow.ts';
 import type { PlayerCard } from '../../../packages/rules/marks.ts';
 import { defaultCardType } from '@quina/protocol';
@@ -65,9 +64,8 @@ export function checkTypeOk(check: Pick<CheckInfo, 'total' | 'cue'>): boolean | 
   return check.cue == null ? null : check.cue === 'pass';
 }
 
-/** What the projector says once the Check is over: `fallen` is a standing claim for a card one of whose songs has
- * landed (the Desgraciat round; a landing that would take out everyone left counts for none of them, D180). */
-export type CheckVerdict = 'complete' | 'incomplete' | 'fallen' | 'notValid';
+/** What the projector says once the Check is over. */
+export type CheckVerdict = 'complete' | 'incomplete' | 'notValid';
 
 export interface CheckCell {
   songId: number;
@@ -89,7 +87,7 @@ export interface CheckView {
   cardType: CardTypeBadge | null;
   /** The result, from the presenters' cue; null until then. */
   verdict: CheckVerdict | null;
-  /** A Line's row (0–2), whose songs it reveals; the other rows dim. Null for a Bingo and a standing Check. */
+  /** A Line's row (0–2), whose songs it reveals; the other rows dim. Null for a Bingo. */
   row: number | null;
   /** How many songs its Check can reveal: 12, a Line's 4, 0 for a card of the wrong type. */
   total: number;
@@ -110,20 +108,18 @@ export interface CheckView {
 
 /**
  * The result as the projector shows it, from the cue only (`cue` null: none yet). The engine's private finding only
- * shapes its look once the cue has played: a card of the wrong type, a fallen standing card, or any other failure; a
- * pass is a valid card.
+ * shapes its look once the cue has played: a card of the wrong type, or any other failure; a pass is a valid card.
  */
-export function verdictOf(outcome: CheckOutcome, cue: CheckInfo['cue'] | undefined, kind: WinKind): CheckVerdict | null {
+export function verdictOf(outcome: CheckOutcome, cue: CheckInfo['cue'] | undefined): CheckVerdict | null {
   if (cue == null) return null;
   if (cue === 'pass') return 'complete';
-  if (outcome === 'wrongType' || outcome === 'unknownCard') return 'notValid';
-  return kind === 'standing' ? 'fallen' : 'incomplete';
+  return outcome === 'wrongType' || outcome === 'unknownCard' ? 'notValid' : 'incomplete';
 }
 
 /**
  * The grid for a checked card. With the card in the catalog (holding every revealed song where its Check reveals it):
  * its 3 × 4 songs, each song the Check can reveal linked to its place in the reveal order (a Line's row left to right;
- * a Bingo's or a standing claim's 12 in card order), so the grid stays the same as the songs are revealed. Otherwise
+ * a Bingo's 12 in card order), so the grid stays the same as the songs are revealed. Otherwise
  * the revealed songs alone, 4 per row (a Line's on its own row).
  */
 export function checkCells(
@@ -197,14 +193,10 @@ export function checkReveal(
   return { steps, playing, replaying, result: check.verdict };
 }
 
-/**
- * A checked song's mark, which always means "good for the claim" (ANIMATIONS.md): ✓ (`ok`) or ✗ (`bad`); null before
- * it's marked. For a Line or a Bingo a landed song is good; in a standing Check (the Desgraciat round) a song that has
- * NOT landed is, and the landed one is the ✗ that sank the card.
- */
-export function stepMark(kind: WinKind, state: StepState): 'ok' | 'bad' | null {
+/** A checked song's mark: ✓ (`ok`) for a landed song, ✗ (`bad`) for one that didn't; null before it's marked. */
+export function stepMark(state: StepState): 'ok' | 'bad' | null {
   if (state !== 'landed' && state !== 'missed') return null;
-  return (state === 'landed') !== (kind === 'standing') ? 'ok' : 'bad';
+  return state === 'landed' ? 'ok' : 'bad';
 }
 
 /** The card-type step: not yet, passed (✓) or failed (✗). */
@@ -228,7 +220,7 @@ export function typeReveal(check: Pick<CheckView, 'startAtMs' | 'steps' | 'cardT
   return nowMs < typeMarkAt(check, leadMs) ? 'pending' : 'ok';
 }
 
-/** A Check that ends without a prize: the card is incomplete, fallen, or not valid. */
+/** A Check that ends without a prize: the card is incomplete or not valid. */
 export const isFailed = (verdict: CheckVerdict): boolean => verdict !== 'complete';
 
 /** The song a failed Check names: the first step (in the order they played) marked ✗. */
@@ -240,32 +232,12 @@ export interface CheckMiss {
   title: string | null;
 }
 
-/**
- * The first step marked ✗: for a Line or a Bingo the first song that didn't land; in a standing Check (`kind`
- * 'standing') the song that landed and sank the card, its last step.
- */
-export function firstMiss(check: Pick<CheckView, 'steps' | 'cells'> & { kind?: WinKind }): CheckMiss | null {
-  const standing = check.kind === 'standing';
-  const step = check.steps.findIndex((s) => s.landed === standing);
+/** The first step marked ✗: the first song that didn't land. */
+export function firstMiss(check: Pick<CheckView, 'steps' | 'cells'>): CheckMiss | null {
+  const step = check.steps.findIndex((s) => !s.landed);
   if (step < 0) return null;
   const cell = check.cells.find((c) => c.step === step);
   return { step, songId: check.steps[step].songId, title: cell?.title ?? null };
-}
-
-/** Columns on a card. */
-export const CARD_COLS = 4;
-
-/**
- * Where a fallen card's big ✗ lands across the card (a share of its width): over the half away from the song that
- * sank it (`check-fallen`), so that song's lifted tile stays in plain view beside it. 0.5 (the middle) for every other
- * result, or when the sinking song isn't on the grid.
- */
-export function resultX(check: Pick<CheckView, 'verdict' | 'steps' | 'cells' | 'kind'>): number {
-  if (check.verdict !== 'fallen') return 0.5;
-  const miss = firstMiss(check);
-  const cell = miss ? check.cells.find((c) => c.step === miss.step) : undefined;
-  if (!cell) return 0.5;
-  return cell.col < CARD_COLS / 2 ? 0.75 : 0.25;
 }
 
 /** Rows on a card. The grid keeps all three slots even when it only knows the played songs. */

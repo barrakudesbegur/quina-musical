@@ -80,7 +80,7 @@ export const PAGES: readonly CheckPage[] = [
   stage1610('before', 'before'),
   stage1610('play', 'play'),
   stage1610('check', 'check'),
-  stage1610('check-failed', 'checkCueFallen'),
+  stage1610('check-failed', 'checkCueFail'),
   stage1610('celebration', 'celebration'),
   stage1610('interval', 'interval'),
   stage1610('desgraciat', 'desgraciat'),
