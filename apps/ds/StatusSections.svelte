@@ -77,10 +77,22 @@
     { name: 'Ferreteria i Subministraments Industrials de Begur', logo: null },
     { name: 'Pàdel', logo: shape(260, 160, `<rect x="4" y="4" width="252" height="152" rx="30" fill="#17132B"/>${word(130, 100, 56, '#3EE07F', 'PÀDEL')}`) },
   ];
-  /** The demo Celebration on the projector (the 1440 × 1080 box, drawn at 60 %): the title tilted −5°, the round's plate,
-   * two ninos at the bottom corners; the module keeps off their boxes, and grows the collage from under the plate. */
-  const SCENE = { title: { x: 330, y: 168, width: 780, height: 262 }, plate: { x: 555, y: 486, width: 330, height: 132 }, left: { x: 48, y: 760, width: 230, height: 270 }, right: { x: 1162, y: 760, width: 230, height: 270 } };
-  const SCENE_OBSTACLES = [boxObstacle(SCENE.title, -5), boxObstacle(SCENE.plate, 2), boxObstacle(SCENE.left, -4), boxObstacle(SCENE.right, 5)].map((o) => ({ points: o.points.map((q) => ({ x: q.x - 32, y: q.y - 32 })) }));
+  /**
+   * The demo Celebration on the projector, as the stage draws it on two screen shapes (F7: the box is the whole screen,
+   * 1080 box px high; F9: no ninos, no drum behind), drawn at 45 %: the title tilted −5° and the round's plate in the
+   * middle, the stickers spread over the rest of the screen under the garland (the stage's region: 124 px down, 24 in
+   * from the other edges; the title and plate grown by 16 px for their outline and drop).
+   */
+  const CELEBRATION_SHAPES = [
+    { label: '16:9, 1920 × 1080', width: 1920 },
+    { label: '4:3, 1440 × 1080', width: 1440 },
+  ].map((shape) => {
+    const title = { x: (shape.width - 780) / 2, y: 300, width: 780, height: 262 };
+    const plate = { x: (shape.width - 330) / 2, y: 610, width: 330, height: 132 };
+    const grown = (b: typeof title) => ({ x: b.x - 16, y: b.y - 16, width: b.width + 32, height: b.height + 32 });
+    const obstacles = [boxObstacle(grown(title), -5), boxObstacle(grown(plate), 2)].map((o) => ({ points: o.points.map((q) => ({ x: q.x - 24, y: q.y - 124 })) }));
+    return { ...shape, title, plate, obstacles };
+  });
   let collageCount = $state(5);
   let collageSeed = $state(1);
   let collageRun = $state(0);
@@ -459,7 +471,8 @@
       Every sponsor as its prepared sticker (D309, D328), all at one zoom, their natural sizes in proportion (D336): the tallest fills its row. One row
       before the night (160 px); the Break’s two rows laid like bricks (D339), each top sticker centred on a joint of the row below. The order is
       shuffled for every round by its seed (<code>wallSeed(round)</code>): the same round, the same order. It pans like the logo strip (60 px/s, from a
-      random point; reduced motion: still, a page every 8 s); the loop is the wall drawn twice, so it never shows a seam. The stand-ins are stickers
+      random point; reduced motion: still, a page every 8 s); the loop is the wall drawn twice, so it never shows a seam. No fade at its ends (F7, 29 Nov):
+      on the projector it runs from one edge of the screen to the other, and a sticker slides in and out across the screen’s edge. The stand-ins are stickers
       made here from drawn logos, never real ones. Not yet placed in the Break (the Orchestrator places it after the user’s look).
     </p>
     <div class="ds-s__collage-bar">
@@ -478,11 +491,13 @@
   <h3>Sticker collage</h3>
   <p class="ds-prose">
     A Celebration’s sponsors (D285, D287, D312): those who gave its prize, with the money-only sponsors spread to its round (D317), as their prepared
-    sticker files shown as they are (D328: no die-cut in the browser; the hull from each file’s alpha), packed together by <code>sticker-collage.ts</code>
-    round what the box holds, by their real shapes: every sticker at one zoom, its natural size × the zoom, so their sizes stay in proportion (D336: no
-    bigger headline sponsor, no random size variety); the set’s average sticker never under the floor
-    ({projector ? 'the SponsorStrip’s 240 × 150 tile' : '112 × 70, the phone’s logo tile'}), bigger for fewer; tilted 3–9°, a wordmark less; the white rims may
-    overlap, never a logo. The same seed (the Celebration’s key) draws the same collage. They slap on one at a time from the first outward
+    sticker files shown as they are (D328: no die-cut in the browser; the hull from each file’s alpha), spread out by <code>sticker-collage.ts</code>
+    round what the box holds, by their real shapes (F9, 29 Nov: never packed together): every sticker at one zoom, its natural size × the zoom, so their
+    sizes stay in proportion (D336: no bigger headline sponsor, no random size variety), the one at which they cover about
+    {projector ? 'a quarter' : 'a third'} of the free space; the set’s average sticker never under the floor
+    ({projector ? 'the SponsorStrip’s 240 × 150 tile' : '112 × 70, the phone’s logo tile'}), bigger for fewer; tilted 3–9°, a wordmark less; never nearer each
+    other than {projector ? '48' : '12'} px, then settled apart over the whole space (every neighbour pushes, an edge at half a neighbour’s distance: a
+    blue-noise spread). No ninos round them (F9). The same seed (the Celebration’s key) draws the same collage. They slap on one at a time from the first outward
     ({projector ? 'from 900 ms, 110 ms apart' : 'from 200 ms, 80 ms apart'}); reduced motion: they fade in together. A sponsor with no logo gets its name.
   </p>
   <div class="ds-s__collage-bar">
@@ -494,22 +509,23 @@
   </div>
   {#key `${collageRun}`}
     {#if projector}
-      <!-- sized inline too, so the design system page's static snapshots keep the 60 % box -->
-      <div class="ds-s__collage-stage" style="width: 864px; height: 648px; overflow: hidden">
-        <div class="ds-s__collage-scene" style="width: 1440px; height: 1080px; transform: scale(0.6); transform-origin: 0 0">
-          <div class="ds-s__collage-title" style:left="{SCENE.title.x}px" style:top="{SCENE.title.y}px" style:width="{SCENE.title.width}px" style:height="{SCENE.title.height}px">
-            <StickerTitle text="Quina!" size="hero" color="gold" fit />
-          </div>
-          <div class="ds-s__collage-plate" style:left="{SCENE.plate.x}px" style:top="{SCENE.plate.y}px" style:width="{SCENE.plate.width}px" style:height="{SCENE.plate.height}px">
-            <Plate color="gold" size="l" label="Quina 3" />
-          </div>
-          <div class="ds-s__collage-nino" style:left="{SCENE.left.x}px" style:top="{SCENE.left.y}px" style:height="{SCENE.left.height}px"><Nino pose="mans-adalt" size={SCENE.left.height} tilt={-4} motion="none" /></div>
-          <div class="ds-s__collage-nino" style:left="{SCENE.right.x}px" style:top="{SCENE.right.y}px" style:height="{SCENE.right.height}px"><Nino pose="angel" size={SCENE.right.height} tilt={5} motion="none" /></div>
-          <div class="ds-s__collage-box">
-            {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={SCENE_OBSTACLES} label="Patrocinadors del premi" />{/if}
+      {#each CELEBRATION_SHAPES as shape (shape.label)}
+        <h3>{shape.label}</h3>
+        <!-- sized inline too, so the design system page's static snapshots keep the 45 % box -->
+        <div class="ds-s__collage-stage" style="width: {shape.width * 0.45}px; height: 486px; overflow: hidden">
+          <div class="ds-s__collage-scene" style="width: {shape.width}px; height: 1080px; transform: scale(0.45); transform-origin: 0 0">
+            <div class="ds-s__collage-title" style:left="{shape.title.x}px" style:top="{shape.title.y}px" style:width="{shape.title.width}px" style:height="{shape.title.height}px">
+              <StickerTitle text="Quina!" size="hero" color="gold" fit />
+            </div>
+            <div class="ds-s__collage-plate" style:left="{shape.plate.x}px" style:top="{shape.plate.y}px" style:width="{shape.plate.width}px" style:height="{shape.plate.height}px">
+              <Plate color="gold" size="l" label="Quina 3" />
+            </div>
+            <div class="ds-s__collage-box">
+              {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={shape.obstacles} label="Patrocinadors del premi" />{/if}
+            </div>
           </div>
         </div>
-      </div>
+      {/each}
     {:else}
       <div class="ds-s__collage-phone">
         {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="phone" grow={1200} label="Patrocinadors del premi" />{/if}
@@ -689,11 +705,10 @@
     width: auto;
   }
 
-  /* The projector's 1440 × 1080 box at 60 %: the module packs in the box's own px (a transform doesn't change them). */
+  /* The projector's whole screen at 45 % (1920 or 1440 × 1080 box px): the module lays out in the box's own px (a
+     transform doesn't change them). */
   .ds-s__collage-stage {
-    width: 864px;
     max-width: 100%;
-    aspect-ratio: 4 / 3;
     overflow: hidden;
     border-radius: var(--radius-lg);
     background: var(--color-bg, #18204a);
@@ -701,15 +716,12 @@
 
   .ds-s__collage-scene {
     position: relative;
-    width: 1440px;
     height: 1080px;
-    transform: scale(0.6);
     transform-origin: 0 0;
   }
 
   .ds-s__collage-title,
-  .ds-s__collage-plate,
-  .ds-s__collage-nino {
+  .ds-s__collage-plate {
     position: absolute;
     display: grid;
     place-items: center;
@@ -723,9 +735,10 @@
     rotate: 2deg;
   }
 
+  /* The stage's region: under the garland, 24 px in from the other edges (STAGE.celebrationCollage). */
   .ds-s__collage-box {
     position: absolute;
-    inset: 32px;
+    inset: 124px 24px 24px;
     display: grid;
   }
 

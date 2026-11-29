@@ -109,7 +109,7 @@
   {:else}
     <p class="ds-prose">
       The Heat as a garland of lights across the top, never a bar that fills (D-t): its colour and glow follow the value, and its
-      lights play a pattern for the Heat’s level ({mode === 'phone' ? '13 bulbs on 2 swags, 390 px wide, stretched to the screen' : '34 bulbs on 4 swags across the 1440 px box, hung 26 px above its top'}).
+      lights play a pattern for the Heat’s level ({mode === 'phone' ? '13 bulbs on 2 swags, 390 px wide, stretched to the screen' : '34 bulbs on 4 swags across the boards’ 1440 px, centred on the screen with its wings past them on a wider one, hung from the screen’s top edge so every bulb shows whole (F5)'}).
       Only each bulb’s lamp moves, by opacity, on CSS keyframes (with motion allowed{mode === 'phone' ? ' and the phone’s data-motion="full"' : ''}).
       Reduced motion: the lights stand still and still show the Heat.
     </p>
@@ -161,7 +161,7 @@
     }
   }
 
-  /* The projector's: the top of the 1440 px box, which hides the hooks above it. */
+  /* The projector's: the top of the screen's middle 1440 px, the hooks on its top edge (F5). */
   .ds-e2__stack {
     display: grid;
     gap: var(--space-6);
@@ -175,7 +175,7 @@
   .ds-e2__projector {
     position: relative;
     inline-size: 1440px;
-    block-size: 112px;
+    block-size: 136px;
     overflow: hidden;
     border-radius: var(--radius-md);
     background-color: var(--color-night);
