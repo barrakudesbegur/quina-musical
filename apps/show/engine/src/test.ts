@@ -27,6 +27,8 @@ import type { ExitName, PhaseName } from '@quina/protocol';
 
 const SR = 48000;
 const SONG_SEC = 120;
+/** This page runs in Chrome: its limiter's look-ahead (hosts/browser.ts). */
+const CHROME_GRAPH = { processingLatencySec: 0.006 };
 
 /**
  * What a case gives the planner and the decks besides A and B: A's stem lanes, B's render (and its stretched
@@ -155,7 +157,7 @@ function songWithStems(ctx: BaseAudioContext, mode: Mode | 'quiet'): { mix: Audi
 async function runCase(c: RenderCase, mode: Mode): Promise<RenderResult> {
   const seconds = 24;
   const ctx = new OfflineAudioContext(1, SR * seconds, SR);
-  const graph = new AudioGraph(ctx);
+  const graph = new AudioGraph(ctx, CHROME_GRAPH);
   if (mode !== 'mix') {
     // Measure B (or A) alone: no impacts, risers, rolls or whoosh, and a transparent limiter.
     graph.fxBus.gain.value = 0;
@@ -387,7 +389,7 @@ async function laneRateCheck(): Promise<CheckResult> {
     const seconds = 3;
     const render = async (withLane: boolean) => {
       const ctx = new OfflineAudioContext(1, SR * seconds, SR);
-      const graph = new AudioGraph(ctx);
+      const graph = new AudioGraph(ctx, CHROME_GRAPH);
       graph.limiter.threshold.value = 0;
       graph.limiter.ratio.value = 1;
       const vocals = buffer(ctx, 20, noise(0.1));
@@ -436,7 +438,7 @@ async function laneCheck(songId = 1): Promise<CheckResult> {
     }
     const render = async (parts: readonly ('drums' | 'bass' | 'vocals' | 'other')[], song: AudioBuffer = mix) => {
       const off = new OfflineAudioContext(2, SR * seconds, SR);
-      const graph = new AudioGraph(off);
+      const graph = new AudioGraph(off, CHROME_GRAPH);
       graph.limiter.threshold.value = 0;
       graph.limiter.ratio.value = 1;
       const deck = new Deck(graph, { songId, buffer: song, analysis: fakeAnalysis({ songId, bpm: 120, seconds: 10, hookBar: 1 }) });
@@ -541,7 +543,7 @@ async function runAll(): Promise<TestResults> {
 
 async function measureLimiterLatency(): Promise<number> {
   const ctx = new OfflineAudioContext(1, SR, SR);
-  const graph = new AudioGraph(ctx);
+  const graph = new AudioGraph(ctx, CHROME_GRAPH);
   const src = ctx.createBufferSource();
   src.buffer = buffer(ctx, 0.5, (d) => (d[Math.round(0.1 * SR)] = 0.5));
   src.connect(graph.musicBus);

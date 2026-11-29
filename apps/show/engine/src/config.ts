@@ -1042,6 +1042,10 @@ export const TWO_LEVEL = Object.freeze({
  */
 export const MIX = Object.freeze({
   headroomDb: -6,
+  /** Nothing leaves the show above this (the ceiling after the limiter, graph.ts ceilingCurve). */
+  ceilingDb: -1,
+  /** The ceiling is transparent up to here, then bends towards `ceilingDb`. */
+  ceilingKneeDb: -3,
 });
 
 /**

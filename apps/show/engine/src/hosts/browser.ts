@@ -79,6 +79,8 @@ const engine = createEngine(
   {
     ctx,
     clock,
+    // Chrome's DynamicsCompressor delays its output by a fixed 6 ms pre-delay (measured on test.html).
+    processingLatencySec: 0.006,
     storage: browserStorage(),
     transport: new WebSocketTransport(),
     blendRenderer: new RelayBlendRenderer(ctx),
@@ -103,7 +105,7 @@ const { rt, graph, loader, checkSongs, holdMusic, bus } = core;
 const intervalPlayer = core.sets.breaks;
 const send = engine.send;
 // ?record=1: record what the page plays, with a cue per transition and show moment, for the listening demo.
-const recorder = params.get('record') === '1' ? new DemoRecorder(ctx, graph.limiter) : null;
+const recorder = params.get('record') === '1' ? new DemoRecorder(ctx, graph.output) : null;
 if (recorder) window.demo = recorder;
 
 // The projector stage (stage/, the UI session's): scenes drawn around the drum. Read-only on the engine's bus;

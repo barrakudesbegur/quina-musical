@@ -13,7 +13,8 @@
 //   the Pausa set → [pausa] ┤
 //   everything above but fx, the Check and Pausa → throwDuck (a throw song's music under it) ┘
 //   throwDuck, the throw song [throws], the doors' music [doors], the Pausa set [pausa] → voiceDuck (the music under a voice cue) ┤
-//   the voice cues (chime, fanfare, voice) → [voices] ┤→ master → [master] → headroom (MIX.headroomDb) → limiter → destination
+//   the voice cues (chime, fanfare, voice) → [voices] ┤→ master → [master] → headroom (MIX.headroomDb) → limiter → ceiling
+//     → destination (`output`: the last node, which the host's mute and recorder tap)
 
 import { AUTO_SOUNDS, AUTO_SOUNDS_DEFAULT, VOLUME_KEYS, type AutoSound, type AutoSounds, type VolumeKey } from '@quina/protocol';
 import { MIX } from '../config.ts';
@@ -57,6 +58,37 @@ const SLIDER_NODES: Readonly<Record<VolumeKey, readonly VolumeNode[]>> = Object.
   fail: ['fail', 'failFx'],
 });
 
+export interface GraphOptions {
+  /**
+   * The master limiter's look-ahead where the graph runs, which delays everything it plays: the host's (Chrome's
+   * DynamicsCompressor 6 ms, measured on test.html; node-web-audio-api's 8 ms, docs/research/reports/node-engine.md).
+   * The clock adds it to every screen's timestamps.
+   */
+  processingLatencySec: number;
+}
+
+/**
+ * The ceiling after the limiter (MIX.ceilingDb): a WaveShaper, transparent up to MIX.ceilingKneeDb, then bending what
+ * the limiter let through (its attack lets a transient's first milliseconds past, and node-web-audio-api's compressor
+ * limits less than Chrome's) smoothly towards the ceiling, which nothing passes. Without oversampling: '2x' delays the
+ * output by 128 frames in node-web-audio-api (measured), and the bend is rare and gentle.
+ * The shaper's input is the signal at half scale (CEILING_INPUT_GAIN), so its curve covers ±2 (+6 dBFS): an over the
+ * limiter let through reaches the curve's bend, not the end of its domain.
+ */
+const CEILING_INPUT_GAIN = 0.5;
+export function ceilingCurve(points = 8193): Float32Array<ArrayBuffer> {
+  const ceiling = 10 ** (MIX.ceilingDb / 20);
+  const knee = 10 ** (MIX.ceilingKneeDb / 20);
+  const curve = new Float32Array(points);
+  for (let i = 0; i < points; i++) {
+    const x = ((i / (points - 1)) * 2 - 1) / CEILING_INPUT_GAIN;
+    const m = Math.abs(x);
+    const y = m <= knee ? m : knee + (ceiling - knee) * Math.tanh((m - knee) / (ceiling - knee));
+    curve[i] = Math.sign(x) * y;
+  }
+  return curve;
+}
+
 /** A loaded sound effect and the gain that peak-normalizes it. */
 export interface FxSample {
   buffer: AudioBuffer;
@@ -67,6 +99,10 @@ export class AudioGraph {
   ctx: BaseAudioContext;
   master: GainNode;
   limiter: DynamicsCompressorNode;
+  /** After the limiter: nothing passes MIX.ceilingDb (ceilingCurve). */
+  ceiling: WaveShaperNode;
+  /** The graph's last node, into the destination (a muted host taps it, and so does the page's recorder). */
+  output: AudioNode;
   processingLatencySec: number;
   busHpf: BiquadFilterNode;
   holdDuck: GainNode;
@@ -96,7 +132,7 @@ export class AudioGraph {
   reverb: ReverbBus;
   samples: Map<string, FxSample>;
 
-  constructor(ctx: BaseAudioContext) {
+  constructor(ctx: BaseAudioContext, { processingLatencySec }: GraphOptions) {
     this.ctx = ctx;
     this.master = ctx.createGain();
     this.limiter = ctx.createDynamicsCompressor();
@@ -109,13 +145,18 @@ export class AudioGraph {
     this.vol = Object.fromEntries(VOLUME_NODES.map((n) => [n, ctx.createGain()])) as Record<VolumeNode, GainNode>;
     this.headroom = ctx.createGain();
     this.headroom.gain.value = 10 ** (MIX.headroomDb / 20);
-    this.master.connect(this.vol.master).connect(this.headroom).connect(this.limiter).connect(ctx.destination);
+    const ceilingIn = ctx.createGain();
+    ceilingIn.gain.value = CEILING_INPUT_GAIN;
+    this.ceiling = ctx.createWaveShaper();
+    this.ceiling.curve = ceilingCurve();
+    this.ceiling.oversample = 'none';
+    this.output = this.ceiling;
+    this.master.connect(this.vol.master).connect(this.headroom).connect(this.limiter).connect(ceilingIn).connect(this.ceiling).connect(ctx.destination);
     this.voiceDuck = ctx.createGain();
     this.voiceDuck.connect(this.master);
     this.throwDuck = ctx.createGain();
     this.throwDuck.connect(this.voiceDuck);
-    // Chrome's compressor delays its output by a fixed 6 ms pre-delay (measured on test.html).
-    this.processingLatencySec = 0.006;
+    this.processingLatencySec = processingLatencySec;
 
     // Music bus with a high-pass the builds sweep up (off instantly at the landing), and the Hold duck
     // that keeps the songs under the presenters' voices.

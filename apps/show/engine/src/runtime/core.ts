@@ -144,13 +144,13 @@ export function cardsFor(core: EngineCore, ids: readonly number[]): DrumCard[] {
 /** The audio objects, wired as the show page always had them; nothing plays until the machine says. */
 export function createCore(host: EngineHost, options: EngineOptions, run: (core: EngineCore, effects: readonly Effect[]) => void, drumChanged: (core: EngineCore) => void): EngineCore {
   const { ctx } = host;
-  const graph = new AudioGraph(ctx);
+  const graph = new AudioGraph(ctx, { processingLatencySec: host.processingLatencySec });
   // Muted: everything runs and is scheduled as usual, but nothing reaches the speakers (headless smoke tests).
   if (options.mute) {
     const silent = ctx.createGain();
     silent.gain.value = 0;
-    graph.limiter.disconnect();
-    graph.limiter.connect(silent).connect(ctx.destination);
+    graph.output.disconnect();
+    graph.output.connect(silent).connect(ctx.destination);
   }
   // Built in the show page's order. The players' callbacks reach the machine through `core`, only once it exists.
   let core: EngineCore;

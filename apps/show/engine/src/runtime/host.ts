@@ -28,6 +28,8 @@ export interface EngineHost {
   /** The realtime context the show plays on (48 kHz, 'interactive'). OfflineAudioContext is a global too. */
   ctx: AudioContext;
   clock: OutputClock;
+  /** The master limiter's look-ahead on this host's Web Audio (AudioGraph's GraphOptions): Chrome 0.006, Node 0.008. */
+  processingLatencySec: number;
   /** The Game's local copy (the journal, the music sets' cursors); null when there is none. */
   storage: KeyValueStorage | null;
   /** To the relay. */
