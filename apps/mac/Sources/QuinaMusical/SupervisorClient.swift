@@ -24,7 +24,7 @@ final class SupervisorClient: @unchecked Sendable {
   var onDisconnect: () -> Void = {}
   var onMessage: (AppOutbound) -> Void = { _ in }
   /// The supervisor didn't start (three spawns in a row exited before it answered); nil once it answers.
-  var onSpawnProblem: (String?) -> Void = { _ in }
+  var onSpawnProblem: (OwnMessage?) -> Void = { _ in }
 
   private let queue = DispatchQueue(label: "quina.supervisor-client")
   private var fd: Int32 = -1
@@ -209,7 +209,7 @@ final class SupervisorClient: @unchecked Sendable {
     spawnedAt = Date()
     guard rc == 0 else {
       failedSpawns += 1
-      report("posix_spawn: \(String(cString: strerror(rc)))")
+      report(.nodeFailed("posix_spawn: \(String(cString: strerror(rc)))"))
       return
     }
     spawnedPid = pid
@@ -227,15 +227,24 @@ final class SupervisorClient: @unchecked Sendable {
       // 3: another supervisor already runs for this home (the lock): not a failure, the socket answers.
       if self.fd < 0 && code != 3 {
         self.failedSpawns += 1
-        if self.failedSpawns >= 3 { self.report("exit \(code); \(log)") }
+        if self.failedSpawns >= 3 { self.report(.supervisorExited(code: code, logPath: log, logTail: Self.tail(of: log))) }
       }
     }
     exitWatchers.append(watcher)
     watcher.resume()
   }
 
-  private func report(_ detail: String) {
-    NSLog("quina: the supervisor didn't start: \(detail)")
-    DispatchQueue.main.async { self.onSpawnProblem(detail) }
+  private func report(_ problem: OwnMessage) {
+    NSLog("quina: the supervisor didn't start: \(problem.detail)")
+    DispatchQueue.main.async { self.onSpawnProblem(problem) }
+  }
+
+  /// The last few KB of the supervisor's log (where Node writes why it exited).
+  private static func tail(of path: String) -> String {
+    guard let handle = FileHandle(forReadingAtPath: path) else { return "" }
+    defer { try? handle.close() }
+    let size = (try? handle.seekToEnd()) ?? 0
+    try? handle.seek(toOffset: size > 8192 ? size - 8192 : 0)
+    return String(decoding: handle.readDataToEndOfFile(), as: UTF8.self)
   }
 }

@@ -55,9 +55,9 @@ final class Controller {
     client.onConnect = { [weak self] in self?.connected() }
     client.onDisconnect = { [weak self] in self?.disconnected() }
     client.onMessage = { [weak self] in self?.received($0) }
-    client.onSpawnProblem = { [weak self] detail in
+    client.onSpawnProblem = { [weak self] problem in
       guard let self else { return }
-      self.store.ownMessage = detail.map { OwnMessage.nodeFailed($0) }
+      self.store.ownMessage = problem
       if self.store.view == nil { self.statusItem?.update(view: nil, own: self.store.ownMessage) }
     }
     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in

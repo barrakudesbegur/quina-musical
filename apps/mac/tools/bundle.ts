@@ -2,6 +2,9 @@
 // the rule that keeps the app buildable with the Command Line Tools alone. Node's own modules only.
 import fs from 'node:fs';
 import path from 'node:path';
+// Node's own modules only too (their @quina/protocol imports are types): they run before the packages are there.
+import { npmCli } from '../supervisor/setup/run.ts';
+import { missingPackages } from '../supervisor/setup/steps.ts';
 
 export const APP_NAME = 'Quina Musical';
 /** Package.swift's `.macOS(.v15)`. */
@@ -136,4 +139,27 @@ export function readNodePin(file: string): NodePin {
   }
   if (!pin.file.endsWith('-darwin-arm64.tar.gz')) throw new Error(`${file}: the app is arm64 only (${pin.file})`);
   return pin as NodePin;
+}
+
+/** How `npm run mac` installs the checkout's packages with the bundled Node's own npm (native binaries match it). */
+export interface PackagesInstall {
+  /** Packages package-lock.json lists that node_modules lacks, or has at another version. */
+  missing: number;
+  node: string;
+  args: string[];
+  cwd: string;
+  /** PATH for npm's scripts: that Node first. */
+  path: string;
+}
+
+/**
+ * `npm ci` when the checkout's packages are missing or out of date with package-lock.json (a fresh clone, a pull that
+ * changed the lock), else null: the supervisor imports them (@quina/protocol, ws) before «Prepara aquest portàtil»
+ * could install them, so without them the app can't start at all. The developers' path (D379's released app ships them).
+ */
+export function packagesInstall(repo: string, nodeDir: string, pathEnv = process.env.PATH ?? ''): PackagesInstall | null {
+  const missing = missingPackages(repo);
+  if (missing === 0) return null;
+  const node = path.join(nodeDir, 'bin', 'node');
+  return { missing, node, args: [npmCli(node), 'ci', '--no-audit', '--no-fund'], cwd: repo, path: `${path.join(nodeDir, 'bin')}:${pathEnv}` };
 }

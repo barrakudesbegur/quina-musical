@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { VARIANTS, destProblem, infoPlist, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+import { VARIANTS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 
@@ -57,4 +57,23 @@ test('only the person’s bundle id may register the login item (LoginItem.swift
   const swift = fs.readFileSync(path.join(MAC, 'Sources/QuinaMusical/LoginItem.swift'), 'utf8');
   assert.match(swift, new RegExp(`nonisolated static let personBundleId = "${VARIANTS.app.bundleId.replace(/\./g, '\\.')}"`));
   assert.notEqual(VARIANTS.verify.bundleId, VARIANTS.app.bundleId);
+});
+
+test("a fresh clone's packages: npm ci with the bundled Node's npm before the app is built; none when they match the lock", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-bundle-'));
+  try {
+    const lock = { packages: { '': {}, 'node_modules/ws': { version: '8.22.2' }, 'node_modules/@quina/protocol': { link: true } } };
+    fs.writeFileSync(path.join(repo, 'package-lock.json'), JSON.stringify(lock));
+    const install = packagesInstall(repo, '/c/node-v26', '/usr/bin');
+    assert.deepEqual(install, {
+      missing: 1, node: '/c/node-v26/bin/node', args: ['/c/node-v26/lib/node_modules/npm/bin/npm-cli.js', 'ci', '--no-audit', '--no-fund'], cwd: repo, path: '/c/node-v26/bin:/usr/bin',
+    });
+    fs.mkdirSync(path.join(repo, 'node_modules'));
+    fs.writeFileSync(path.join(repo, 'node_modules', '.package-lock.json'), JSON.stringify({ packages: { 'node_modules/ws': { version: '8.22.1' } } }));
+    assert.equal(packagesInstall(repo, '/c/node-v26')?.missing, 1, 'out of date with the lock');
+    fs.writeFileSync(path.join(repo, 'node_modules', '.package-lock.json'), JSON.stringify({ packages: { 'node_modules/ws': { version: '8.22.2' } } }));
+    assert.equal(packagesInstall(repo, '/c/node-v26'), null);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
 });

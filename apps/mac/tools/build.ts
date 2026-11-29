@@ -2,7 +2,9 @@
 //   node apps/mac/tools/build.ts [--variant app|verify] [--dest <dir>]
 // Node's own modules only: it runs before `npm ci` on a fresh clone. Steps: refuse Xcode-only SwiftUI (bundle.ts);
 // `swift build -c release` (arm64); the official Node tarball pinned in node-version.json, downloaded once into
-// ~/Library/Caches/Quina/ and checked against its SHA-256 (Homebrew's node can't be copied into a bundle); its node and
+// ~/Library/Caches/Quina/ and checked against its SHA-256 (Homebrew's node can't be copied into a bundle); `npm ci` with
+// that Node's npm when the checkout's packages are missing or out of date with package-lock.json (the supervisor needs
+// them to start: bundle.ts packagesInstall); its node and
 // npm into Contents/Resources/node/; Info.plist; Contents/Resources/repo with this checkout's path; ad-hoc signing;
 // installed as <dest>/Quina Musical.app (default ~/Applications). The person's app opens at the end; the verify variant
 // (its own bundle id and home) is left for the agent to launch with --home and --port.
@@ -11,7 +13,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_NAME, EXECUTABLE, MIN_MACOS, destProblem, infoPlist, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
+import { APP_NAME, EXECUTABLE, MIN_MACOS, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, xcodeOnlySwift } from './bundle.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
 const REPO = path.resolve(MAC, '../..');
@@ -34,6 +36,12 @@ async function main(): Promise<void> {
   const binary = path.join(run('swift', ['build', '-c', 'release', '--arch', 'arm64', '--show-bin-path']), EXECUTABLE);
 
   const nodeDir = await officialNode();
+
+  const install = packagesInstall(REPO, nodeDir);
+  if (install) {
+    say(`the checkout's packages are missing or out of date with package-lock.json (${install.missing}): npm ci`);
+    execFileSync(install.node, install.args, { cwd: install.cwd, stdio: 'inherit', env: { ...process.env, PATH: install.path } });
+  }
 
   const app = path.join(o.dest, `${APP_NAME}.app`);
   const staging = path.join(o.dest, `.${APP_NAME}.app.building`);

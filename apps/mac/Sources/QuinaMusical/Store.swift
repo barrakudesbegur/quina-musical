@@ -4,24 +4,38 @@
 import Foundation
 import Observation
 
-/// Swift's two messages of its own (app.ts header): everything else on screen comes from the view.
+/// Swift's own messages (app.ts header): everything else on screen comes from the view.
 enum OwnMessage: Equatable {
   /// The checkout the app was built from isn't there any more (Contents/Resources/repo).
   case repoMissing(String)
   /// The bundled Node didn't start the supervisor (it keeps trying).
   case nodeFailed(String)
+  /// The supervisor can't start because the checkout's packages aren't installed (its log names the one missing).
+  case packagesMissing(String)
 
   var title: String {
     switch self {
     case .repoMissing: "No es troba el codi de Quina Musical"
     case .nodeFailed: "El motor de l'app no s'ha pogut engegar"
+    case .packagesMissing: "Falten els paquets del codi"
     }
   }
   var detail: String {
     switch self {
     case .repoMissing(let path): "L'app es va construir a \(path) i aquesta carpeta ja no hi és. Torneu a fer «npm run mac» des del codi."
     case .nodeFailed(let detail): "L'app ho torna a provar sola. \(detail)"
+    case .packagesMissing(let name): "El motor de l'app no troba «\(name)» a node_modules. Torneu a fer «npm run mac» des del codi, que els instal·la; l'app ho torna a provar sola."
     }
+  }
+
+  /// Why the supervisor exited before it answered, from the end of its log: a package Node can't find names the cause.
+  static func supervisorExited(code: Int32, logPath: String, logTail: String) -> OwnMessage {
+    let marker = "Cannot find package '"
+    if logTail.contains("ERR_MODULE_NOT_FOUND"), let start = logTail.range(of: marker, options: .backwards),
+       let end = logTail[start.upperBound...].firstIndex(of: "'") {
+      return .packagesMissing(String(logTail[start.upperBound..<end]))
+    }
+    return .nodeFailed("exit \(code); \(logPath)")
   }
 }
 
