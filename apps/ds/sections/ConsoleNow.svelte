@@ -47,6 +47,7 @@
     { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time', look: null },
     { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57)', model: breakStub('interval'), panel: 'prizes', look: null },
     { caption: 'on a wider column all on one row; «Salta la cançó» keeps its busy dots’ room, so a press never moves the row (music-skip)', model: breakStub('interval'), panel: 'music', look: 'wide' },
+    { caption: 'the prizes with less room than they need (the tablet’s Break): they scroll inside the panel, fading out at an edge with more beyond it (list-fade), never cut silently', model: breakStub('interval'), panel: 'prizes', look: 'short' },
   ] as const;
 
   const NOW_PLAYING = [
@@ -178,6 +179,16 @@
 
   .ds-cmp__break[data-look='wide'] {
     max-inline-size: 52rem;
+  }
+
+  /* As the tablet's Break leaves the prizes: less room than they need */
+  .ds-cmp__break[data-look='short'] {
+    block-size: 12rem;
+  }
+
+  .ds-cmp__break[data-look='short'] > :global(.round-prizes) {
+    flex: 0 1 auto;
+    min-height: 0;
   }
   }
 </style>
