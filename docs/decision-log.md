@@ -2720,3 +2720,7 @@ The user to the ordering session (quina-musical-f4) on 30 Nov, relayed to the or
 - Ordering's data lives in its own D1 database (quina-ordering), never in the GameRoom's rows (D424 keeps the Free plan).
 - The ordering session builds and deploys it, gated like every push (the Mac app's tests included) and deploying only from the latest main.
 By: the user (to quina-musical-f4). Source: the ordering session's relay of 30 Nov. Amends: D401 (its status). Lives in: requirements/screens.md › Player app (Ordering); apps/player/ordering/UX.md.
+
+### D441 · Old song data: the 2026-before-final set and the draft dry run's prep output are deleted · 2026-11-30 · Active; done (quina-musical-3d, 30 Nov)
+The user's answer to U55, through quina-musical-3d's disk cleanup on 30 Nov: "(b)", delete the 2026-before-final set only, and explicitly also the 24–25 Nov draft-playlist dry run's prep output. Deleted: data/cache/repertoires/2026-before-final, data/out/repertoires/2026-before-final, data/cache/repertoires/draft and data/out/repertoires/draft (4 songs from data/media/draft/songs4.json, prepared 25 Nov; no data/repertoires/draft.json). Kept: last year's 77 test songs, and data/media/draft (its pool.json, overrides and audio): if that pool is prepared again it gets a new repertoire and a fresh prep.
+By: the user (to quina-musical-3d). Source: quina-musical-3d's relay of 30 Nov. Answers: U55. Lives in: data/ only (gitignored).

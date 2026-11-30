@@ -456,12 +456,6 @@ Not heard yet: phrase landings, the lighter early palette and rare impacts, Sign
 - **Suspense release:** it lands on the outgoing song's phrase boundary, up to about 9 s after the release. The alternative is a 2-bar boundary, about twice as fast. **Default:** the phrase.
 - **Signatures are rarer:** about 5% of transitions (38 of last year's 77 songs get one). Options: keep it; lower the automatic pick's score (0.6); pick more by hand. **Default:** keep, and pick by hand while reviewing this year's songs.
 
-### U55 · Old song data on the laptop's disk
-Both final pools are prepared (27 Nov). Two old sets are kept and wait for the user's OK to delete (D80): last year's 77 test songs (about 6 GB), and 2026's data from before the final playlists, set aside in `data/out|cache/repertoires/2026-before-final` (about 2.5 GB). The laptop has about 70 GiB free, so there's no hurry.
-- (a) Keep both for now.
-- (b) Delete the 2026-before-final set only.
-- (c) Delete both.
-
 ### U56 · Cutting the hook approval from 7 hours
 About 2 minutes a song is about 4.7 hours for 140 songs. Sound engine's options: (a) a quick-review mode on the audition page, playing the top automatic hook (Enter accepts, the arrows step through candidates, the next song loads by itself), so 30–40 s a song and about 1.4 hours, at half a day of work; (b) one approved hook per song instead of two, which also cuts stems, disk and storage (each song plays in 5 rounds now, not 10); (c) other organizers review one set each, on the same page over the local network.
 **Default:** (a) and (b); (c) if the user wants it.
@@ -529,6 +523,10 @@ Rounds in order, a card type and side per round, prize bundles, sponsors, the do
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+### U55 · Old song data on the laptop's disk → D441
+(b), plus the 24–25 Nov draft dry run's prep output (the user, 30 Nov, through quina-musical-3d).
+
 
 - **U159 · The numbered slip for winners** (2026-11-29) → D388: (b), for the software: no slip number; the card's number, which every Claim carries, identifies the winner.
 - **U252 · The app icon** (2026-11-29) → D386: (b), the ball of covers, centred, its hanger to the top edge, a thicker badge grid.
