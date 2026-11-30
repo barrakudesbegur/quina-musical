@@ -13,5 +13,5 @@
     "noUnusedLocals": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "support", "css-order"]
+  "include": ["*.ts", "support", "css-order", "ordering"]
 }

@@ -6,6 +6,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
+  // Ordering's specs have their own stack and config (ordering/playwright.config.ts: npm run test:e2e:ordering).
+  testIgnore: 'ordering/**',
   globalSetup: './support/global-setup.ts',
   // One show at a time: a show page owns the relay.
   workers: 1,

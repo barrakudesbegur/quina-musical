@@ -1,23 +1,15 @@
 // The Cistella and paying (agent G; apps/player/ordering/UX.md § 3.1–§ 3.6, § 3.9, § 4.5, § 7), headless against
-// tools/comandes-mock, on phone viewports. Runnable alone: `npx playwright test tools/e2e/ordering/g-checkout.spec.ts`.
-// It starts the mock (fake payments) and a Vite dev server of the pages itself, on G_MOCK_PORT (8794) and G_PAGE_PORT
-// (8795), and serves a stand-in for Stripe.js (g-fake-stripe.ts) that pays, declines and passes 3-D Secure as Stripe's
-// test cards do. With G_STRIPE=real and G_STRIPE_KEY_FILE (a file with the sandbox's pk_test_…) the mock runs in
-// `--stripe` mode through the logged-in Stripe CLI and the cards are typed into Stripe's own iframes (test mode only).
-// Screenshots go to G_SHOTS (default: the folder beside the repo, g-shots/).
-import { spawn, type ChildProcess } from 'node:child_process';
+// tools/comandes-mock on the shared stack (stack.ts), on phone viewports, with a stand-in for Stripe.js
+// (g-fake-stripe.ts) that pays, declines and passes 3-D Secure as Stripe's test cards do. With ORDERING_E2E_STRIPE=real
+// the mock runs in `--stripe` mode through the logged-in Stripe CLI and the cards are typed into Stripe's own iframes
+// (test mode only).   npm run test:e2e:ordering -- g-checkout
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createServer, type ViteDevServer } from 'vite';
+import { MOCK_PAYMENT_METHOD_CONFIGURATION } from '../../comandes-mock/seed.ts';
 import { useFakeStripe } from './g-fake-stripe.ts';
+import { MOCK, PLAYER, REAL_STRIPE as REAL, SHOTS, comandesHint } from './stack.ts';
 
-const REPO = path.resolve(import.meta.dirname, '../../..');
-const MOCK_PORT = Number(process.env['G_MOCK_PORT'] ?? 8794);
-const PAGE_PORT = Number(process.env['G_PAGE_PORT'] ?? 8795);
-const MOCK = `http://localhost:${String(MOCK_PORT)}`;
-const REAL = process.env['G_STRIPE'] === 'real';
-const SHOTS = process.env['G_SHOTS'] ?? path.join(REPO, '..', 'g-shots');
 const SIZES = [
   { width: 390, height: 844 },
   { width: 360, height: 780 },
@@ -26,48 +18,9 @@ const SIZES = [
 const CARDS = { ok: '4242424242424242', declined: '4000000000000002', threeDs: '4000002760003184' } as const;
 
 test.describe.configure({ mode: 'serial' });
-test.use({
-  channel: 'chrome',
-  headless: true,
-  viewport: SIZES[0],
-  hasTouch: true,
-  isMobile: true,
-  deviceScaleFactor: 2,
-  launchOptions: { args: ['--disable-audio-output'] },
-});
-test.setTimeout(90_000);
 
-let mock: ChildProcess | null = null;
-let vite: ViteDevServer | null = null;
-
-async function until(url: string): Promise<void> {
-  for (let i = 0; i < 100; i += 1) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {
-      // not yet
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`${url} never answered`);
-}
-
-test.beforeAll(async () => {
+test.beforeAll(() => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const stripe = REAL ? ['--stripe', '--stripe-publishable-key-file', process.env['G_STRIPE_KEY_FILE'] ?? ''] : [];
-  mock = spawn(process.execPath, ['tools/comandes-mock/main.ts', '--port', String(MOCK_PORT), ...stripe], { cwd: REPO, stdio: 'ignore' });
-  await until(`${MOCK}/_mock`);
-  vite = await createServer({
-    configFile: path.join(REPO, 'apps/show/vite.config.ts'),
-    logLevel: 'warn',
-    server: { port: PAGE_PORT, strictPort: true, host: 'localhost', fs: { strict: false } },
-  });
-  await vite.listen();
-});
-
-test.afterAll(async () => {
-  await vite?.close();
-  mock?.kill();
 });
 
 // ---- the mock ----------------------------------------------------------------------------------------------------
@@ -155,7 +108,7 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
     { ordering, player, wallet: seed.wallet ?? null },
   );
   if (!REAL) await useFakeStripe(page, MOCK);
-  await page.goto(`http://localhost:${String(PAGE_PORT)}/player/?comandes=${MOCK}/v1&open=bar&tab=cistella`);
+  await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
   await expect(page.getByTestId('cart-screen')).toBeVisible();
 }
 
@@ -177,21 +130,31 @@ async function typeCard(page: Page, number: string): Promise<void> {
   await frame.locator('input[name="cvc"]').fill('123');
 }
 
-/** Stripe's 3-D Secure test page: complete or fail it (real mode only; the stand-in decides by itself). */
+/** Stripe's 3-D Secure test page (3DS2, in frames inside a dialog): «Complete» or «Fail» (real mode only; the stand-in decides by itself). */
 async function answerThreeDs(page: Page, complete: boolean): Promise<void> {
   if (!REAL) return;
-  const id = complete ? '#test-source-authorize-3ds' : '#test-source-fail-3ds';
-  await expect.poll(async () => {
-    for (const frame of page.frames()) if ((await frame.locator(id).count()) > 0) return true;
-    return false;
-  }).toBe(true);
-  for (const frame of page.frames()) {
-    const button = frame.locator(id);
-    if ((await button.count()) > 0) {
-      await button.click();
-      return;
+  const name = complete ? 'Complete' : 'Fail';
+  const button = async () => {
+    for (const frame of page.frames()) {
+      const found = frame.getByRole('button', { name, exact: true });
+      if ((await found.count()) > 0) return found;
     }
-  }
+    return null;
+  };
+  // The test page draws its buttons before it listens to them: tap until it goes (Stripe's own dialog, over the sheet,
+  // where Playwright's hit test can't see past the frames, hence `force`).
+  await expect
+    .poll(
+      async () => {
+        const found = await button();
+        if (found === null) return 'waiting';
+        await found.click({ force: true }).catch(() => undefined);
+        await page.waitForTimeout(1500);
+        return (await button()) === null ? 'answered' : 'again';
+      },
+      { timeout: 45_000, intervals: [500] },
+    )
+    .toBe('answered');
 }
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -208,7 +171,15 @@ async function shotBoth(page: Page, name: string): Promise<void> {
   await page.setViewportSize(SIZES[0]);
 }
 
-const fakeStripe = (page: Page) => page.evaluate(() => Reflect.get(window, '__fakeStripe') as { confirms: { captureMethod: string; amount: number; returnUrl: string }[]; walletFailures: number; lastSheet?: unknown });
+const fakeStripe = (page: Page) =>
+  page.evaluate(
+    () =>
+      Reflect.get(window, '__fakeStripe') as {
+        confirms: { captureMethod: string; paymentMethodConfiguration: string; amount: number; returnUrl: string }[];
+        walletFailures: number;
+        lastSheet?: unknown;
+      },
+  );
 
 // ---- the four card cases -----------------------------------------------------------------------------------------
 test('4242: the order placed paying now, paid, and the Order page takes the Cistella’s place', async ({ page }) => {
@@ -224,6 +195,7 @@ test('4242: the order placed paying now, paid, and the Order page takes the Cist
     const fake = await fakeStripe(page);
     expect(fake.confirms).toHaveLength(1);
     expect(fake.confirms[0]?.captureMethod).toBe('automatic_async');
+    expect(fake.confirms[0]?.paymentMethodConfiguration).toBe(MOCK_PAYMENT_METHOD_CONFIGURATION);
     expect(fake.confirms[0]?.amount).toBe(500);
     expect(fake.confirms[0]?.returnUrl).toMatch(/[?&]order=ord_/u);
   }
@@ -357,7 +329,7 @@ test('unpaidLimitReached: «En rebre-ho» disabled with its reason, «Ara» chos
   await orderButton(page).click();
   await expect(sheetTitle(page)).toHaveText(/Comanda \d+/u);
   // The phone knows its unpaid order: prevention before the tap.
-  await page.goto(`http://localhost:${String(PAGE_PORT)}/player/?comandes=${MOCK}/v1&open=bar&tab=cistella`);
+  await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
   await expect(page.getByTestId('cart-screen')).toBeVisible();
   await expect(page.getByText('La cistella és buida')).toBeVisible();
   await shot(page, 'g-empty');

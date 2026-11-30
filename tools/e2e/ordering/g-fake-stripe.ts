@@ -132,7 +132,7 @@ export function fakeStripeScript(mockBase: string): string {
         const card = group.active === 'wallet' ? fake.walletCard : group.cardNumber;
         group.active = null;
         const intent = intentOf(clientSecret);
-        fake.confirms.push({ intent, card, amount: group.options.amount, captureMethod: group.options.captureMethod, returnUrl: confirmParams?.return_url, redirect });
+        fake.confirms.push({ intent, card, amount: group.options.amount, captureMethod: group.options.captureMethod, paymentMethodConfiguration: group.options.paymentMethodConfiguration, returnUrl: confirmParams?.return_url, redirect });
         if (fake.connection === 'lost') return { error: { type: 'api_connection_error', message: 'Network error' } };
         if (card === '4000000000000002') return { error: { type: 'card_error', code: 'card_declined', decline_code: 'generic_decline', message: 'Tu tarjeta ha sido rechazada.' } };
         if (card === '4000002760003184' && fake.threeDs === 'fail') {

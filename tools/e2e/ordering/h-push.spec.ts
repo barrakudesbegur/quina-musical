@@ -1,115 +1,39 @@
-// «Avisa'm» end to end (D401; UX.md § 9), on the production path: the show's build served by the local cloud
-// (`wrangler dev`, with a fresh VAPID key pair and a test webhook secret) at the site's root, so the player registers
-// its service worker; the cloud's /ordering.json names the comandes mock's event (Admin's link saved for a Game); the
-// mock sends its signed webhooks to the cloud's /hooks/comandes. A phone that ordered opens its order with
-// notifications already allowed, and «Avisa'm» turns on by itself: its subscription goes to the cloud (201). The bar
-// makes the order ready: the mock's webhook reaches the cloud, which decides the «ready» push. The worker then gets
-// that push and shows it (nothing while the page is on screen), and the notification's page (/26/?order=<id>) opens
-// the order.
+// «Avisa'm» end to end (D401; UX.md § 9), on the production path: the show's build served by the local cloud (stack.ts:
+// `wrangler dev` with a fresh VAPID pair, the mock's webhook secret and its proof key) at the site's root, so the
+// player registers its service worker; the cloud's /ordering.json names the comandes mock's event (Admin's link saved
+// for a Game whose doors are open); the mock sends its signed webhooks to the cloud's /hooks/comandes. A phone that
+// ordered opens its order with notifications already allowed, and «Avisa'm» turns on by itself: its subscription, with
+// comandes's customer proof, goes to the cloud (201), which refuses a forged proof (403). The bar makes the order
+// ready: the mock's webhook reaches the cloud, which decides the «ready» push. The worker then gets that push and
+// shows it (nothing while the page is on screen), and the notification's page (/26/?order=<id>) opens the order.
 //
 // Headless Chrome has no push service: its pushManager.subscribe refuses («Registration failed - permission denied»
 // with notifications granted), so the page's PushManager is a stand-in at the browser's boundary (a real P-256 key, an
 // FCM-shaped endpoint the cloud accepts), and the push the cloud would send through FCM is delivered to the worker by
 // DevTools (ServiceWorker.deliverPushMessage: a trusted push event, the message built as the cloud builds it). The
 // cloud's encryption and sending are apps/cloud's tests; a tap on a notification can't be made headless, and its
-// handler is apps/show/tests/ui/player/sw-push.test.ts's. Needs the show built (npm run build in apps/show).
-//   npx playwright test tools/e2e/ordering/h-push.spec.ts
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+// handler is apps/show/tests/ui/player/sw-push.test.ts's.
+//   npm run test:e2e:ordering -- h-push
 import { expect, test, type Page } from '@playwright/test';
-import { PROTOCOL_VERSION } from '../../../packages/protocol/index.ts';
 import { buildOrderPush } from '../../../packages/protocol/order-push.ts';
-import { signWebhook } from '../../../packages/comandes/webhooks.ts';
-import { startDevServer, type DevServer } from '../../../apps/cloud/loadtest/dev-server.ts';
-import { generateVapidKeys } from '../../../apps/cloud/src/ordering/push-crypto.ts';
-import { NIGHT_PLAN, nightJournal } from '../../../apps/cloud/test/support/night-plan.ts';
-import { savePlan } from '../../../apps/cloud/test/support/plan.ts';
-import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SEED } from '../../comandes-mock/seed.ts';
-import { startMock, type MockServer } from '../../comandes-mock/server.ts';
-import { Bar, REPO, shot, type Stack } from './h-support.ts';
+import { SEED } from '../../comandes-mock/seed.ts';
+import { Bar, shot } from './h-support.ts';
+import { CLOUD, MOCK } from './stack.ts';
 
-test.use({ channel: 'chrome', headless: true, launchOptions: { args: ['--disable-audio-output'] } });
-test.describe.configure({ mode: 'serial', timeout: 180_000 });
+test.describe.configure({ mode: 'serial' });
 
-const CLOUD_PORT = Number(process.env['H_CLOUD_PORT'] ?? 8804);
-const MOCK_PORT = Number(process.env['H_PUSH_MOCK_PORT'] ?? 8805);
-const GAME = 'g-h-push';
-/** A test-only webhook secret, shared by the mock (it signs) and the Worker (it verifies). */
-const WEBHOOK_SECRET = `whsec_${Buffer.from('quina-h-push-webhook-secret-test-only').toString('base64')}`;
+const bar = new Bar();
 
-let cloud: DevServer;
-let mock: MockServer;
-let assets: string;
-let bar: Bar;
-/** What the cloud answered each of the mock's webhooks. */
-const hookAnswers: { type: string; status: number; body: Record<string, unknown> }[] = [];
+test.beforeEach(async () => {
+  await bar.reset();
+});
 
-/** The laptop's link on /ws/show: its hello for the Game, then the journal up to the doors. */
-async function openTheDoors(server: DevServer): Promise<void> {
-  const ws = new WebSocket(`${server.ws}/ws/show`);
-  const inbox: { type: string }[] = [];
-  ws.addEventListener('message', (event) => inbox.push(JSON.parse(String(event.data)) as { type: string }));
-  await new Promise((resolve, reject) => {
-    ws.addEventListener('open', resolve, { once: true });
-    ws.addEventListener('error', reject, { once: true });
-  });
-  const next = async (type: string) => {
-    await expect.poll(() => inbox.some((m) => m.type === type), { timeout: 20_000 }).toBe(true);
-    inbox.splice(0, inbox.findIndex((m) => m.type === type) + 1);
-  };
-  ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'link.hello', clientId: 'h-push-laptop', gameId: GAME, lastSeq: 0, sentAtMs: Date.now() }));
-  await next('cloud.welcome');
-  const { builder, at } = nightJournal(GAME);
-  ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'link.journal', gameId: GAME, entries: builder.entries.slice(0, at.get('doors')), sentAtMs: Date.now() }));
-  await next('cloud.ack');
-  ws.close();
+/** What the cloud answered the mock's webhook of this type about this order (the mock keeps its start). */
+async function hookAnswer(orderId: string, type: string): Promise<{ status: number; body: unknown } | null> {
+  const { deliveries } = (await (await fetch(`${MOCK}/_mock/webhooks`)).json()) as { deliveries: { type: string; orderId?: string; status: string; lastStatus: number; lastAnswer: string }[] };
+  const found = deliveries.findLast((d) => d.orderId === orderId && d.type === type && d.status !== 'pending');
+  return found === undefined ? null : { status: found.lastStatus, body: JSON.parse(found.lastAnswer) as unknown };
 }
-
-test.beforeAll(async () => {
-  const dist = path.join(REPO, 'apps/show/dist');
-  test.skip(!fs.existsSync(path.join(dist, 'player-sw.js')), 'build the show first: npm run build in apps/show');
-  assets = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-h-push-assets-'));
-  execFileSync(process.execPath, ['scripts/assets.ts', '--repertoire', 'default', '--ui', dist, '--out', assets], { cwd: path.join(REPO, 'apps/cloud'), stdio: 'ignore' });
-  mock = await startMock({
-    port: MOCK_PORT,
-    designDir: null,
-    payments: 'fake',
-    webhook: { url: `http://127.0.0.1:${String(CLOUD_PORT)}/hooks/comandes`, secret: WEBHOOK_SECRET, sign: signWebhook },
-    webhookRetryDelaysMs: [250, 500, 1000],
-    fetch: async (input, init) => {
-      const response = await fetch(input, init);
-      if (String(input).endsWith('/hooks/comandes') && typeof init?.body === 'string') {
-        const { type } = JSON.parse(init.body) as { type: string };
-        hookAnswers.push({ type, status: response.status, body: (await response.clone().json()) as Record<string, unknown> });
-      }
-      return response;
-    },
-  });
-  const vapid = await generateVapidKeys();
-  cloud = await startDevServer({
-    port: CLOUD_PORT,
-    assets,
-    vars: { COMANDES_SECRET_KEY: MOCK_SECRET_KEY, COMANDES_WEBHOOK_SECRET: WEBHOOK_SECRET, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey },
-  });
-  expect((await savePlan(cloud.http, NIGHT_PLAN)).status).toBe(200);
-  await openTheDoors(cloud);
-  const link = { enabled: true, apiBase: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY, eventId: SEED.eventId, cardEntries: { normal: SEED.cards.normal.entryId, especial: SEED.cards.special.entryId } };
-  const saved = await fetch(`${cloud.http}/api/ordering/link`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(link) });
-  expect(saved.status).toBe(200);
-  const config = (await (await fetch(`${cloud.http}/ordering.json`)).json()) as { enabled: boolean; push: { vapidPublicKey: string } | null };
-  expect(config.enabled).toBe(true);
-  expect(config.push?.vapidPublicKey).toBe(vapid.publicKey);
-  const stack: Stack = { mock, player: `${cloud.http}/26/`, api: `${mock.origin}/v1`, stop: async () => {} };
-  bar = new Bar(stack);
-});
-
-test.afterAll(async () => {
-  await cloud?.stop();
-  await mock?.close();
-  if (assets) fs.rmSync(assets, { recursive: true, force: true });
-});
 
 /** The page's PushManager, standing in for the push service headless Chrome lacks: a real P-256 key, an FCM-shaped endpoint. */
 function standInPushManager(): void {
@@ -131,14 +55,16 @@ function standInPushManager(): void {
 }
 
 test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» reaches the worker, shown, and its page opens the order', async ({ browser }) => {
-  const origin = cloud.http;
+  const origin = CLOUD;
   const beer = await bar.entry('Cervesa');
   const placed = await bar.place([{ entry: beer, quantity: 2 }], { token: null });
   const n = String(placed.order.number);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await context.grantPermissions(['notifications'], { origin });
   const page = await context.newPage();
-  const kept = { v: 1, checkout: {}, events: { [SEED.eventId]: { customer: placed.customer, cart: [], usedAtMs: 1 } } };
+  const customer = placed.customer;
+  if (customer === undefined) throw new Error('the first order made no customer');
+  const kept = { v: 1, checkout: {}, events: { [SEED.eventId]: { customer, cart: [], usedAtMs: 1 } } };
   await page.addInitScript((data) => {
     if (localStorage.getItem('quina.ordering.v1') === null) localStorage.setItem('quina.ordering.v1', data);
   }, JSON.stringify(kept));
@@ -154,8 +80,12 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
   const answer = await followed;
   expect(answer.status()).toBe(201);
   const body = answer.request().postDataJSON() as { eventId: string; customerId: string; customerProof: string; subscription: { endpoint: string } };
-  expect([body.eventId, body.customerId]).toEqual([SEED.eventId, placed.customer?.customerId]);
+  expect([body.eventId, body.customerId, body.customerProof]).toEqual([SEED.eventId, customer.customerId, customer.customerProof]);
   expect(body.subscription.endpoint).toMatch(/^https:\/\/fcm\.googleapis\.com\/fcm\/send\//);
+  // comandes's proof is what lets the cloud link pushes to this customer: a forged one is refused.
+  const forged = `${customer.customerProof.slice(0, -2)}${customer.customerProof.endsWith('AA') ? 'BB' : 'AA'}`;
+  const refused = await fetch(`${origin}/push/subscriptions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, customerProof: forged }) });
+  expect(refused.status).toBe(403);
   const notify = page.getByTestId('notify');
   await expect(notify).toHaveAttribute('aria-checked', 'true');
   await expect(notify).toContainText('T’avisarem');
@@ -164,7 +94,7 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
 
   // The bar makes it ready: the cloud takes the mock's webhook and decides the «ready» push for the customer.
   await bar.step(placed.order.id, 'ready');
-  await expect.poll(() => hookAnswers.find((h) => h.type === 'order.ready'), { timeout: 20_000 }).toMatchObject({ status: 200, body: { ok: true, push: 'ready' } });
+  await expect.poll(() => hookAnswer(placed.order.id, 'order.ready'), { timeout: 20_000 }).toMatchObject({ status: 200, body: { ok: true, push: 'ready' } });
 
   // The push, as the cloud built it, delivered to the worker as the push service would (DevTools, from a page's session).
   const message = buildOrderPush({ status: 'ready', eventId: SEED.eventId, orderId: placed.order.id, number: placed.order.number ?? null, handover: 'pickup', atMs: Date.now() }, origin, '26');
@@ -195,8 +125,31 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
   // No player page open: shown as the message says.
   const blank = await context.newPage();
   await page.close();
+  // The worker sees the closed page go a moment later (more under load): until then it's still the window on screen,
+  // and the push would be the page's to say. Deliver once the worker has no window left.
+  const windows = async () => {
+    const worker = context.serviceWorkers().find((w) => w.url() === `${origin}/player-sw.js`);
+    if (!worker) return null;
+    return worker.evaluate(async () => (await (self as unknown as { clients: { matchAll(options: object): Promise<unknown[]> } }).clients.matchAll({ type: 'window', includeUncontrolled: true })).length);
+  };
+  await expect.poll(windows, { timeout: 10_000 }).toBe(0);
   await deliver(blank);
-  await expect.poll(notifications, { timeout: 20_000 }).toEqual([{ title: `La ${n} és llesta!`, body: 'Passa a la barra', tag: `order-${placed.order.id}`, url: `/26/?order=${placed.order.id}` }]);
+  // In two full runs of three (30 Nov), after every other spec, this saw no notification; it passes alone, after any one
+  // spec, and in the third full run. Should it happen again, say what the worker had.
+  await expect
+    .poll(notifications, { timeout: 20_000 })
+    .toEqual([{ title: `La ${n} és llesta!`, body: 'Passa a la barra', tag: `order-${placed.order.id}`, url: `/26/?order=${placed.order.id}` }])
+    .catch(async (error: unknown) => {
+      const worker = context.serviceWorkers().find((w) => w.url() === `${origin}/player-sw.js`);
+      const seen = worker
+        ? await worker.evaluate(async () => {
+            const scope = self as unknown as { registration: ServiceWorkerRegistration; Notification?: { permission: string } };
+            return JSON.stringify({ permission: scope.Notification?.permission ?? 'none', shown: (await scope.registration.getNotifications()).length, active: scope.registration.active?.state ?? null });
+          })
+        : 'no worker';
+      console.log(`the worker after the push: ${String(context.serviceWorkers().length)} workers, ${seen}`);
+      throw error;
+    });
 
   // Its page: the order, ready.
   await blank.goto(`${origin}/26/?order=${placed.order.id}`);

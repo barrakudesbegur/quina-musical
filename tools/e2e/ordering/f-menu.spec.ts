@@ -1,18 +1,15 @@
 // Agent F's flows on the player's bar drawer (apps/player/ordering/UX.md § 3.1 to the Cistella, § 3.2 up to
 // «Afegeix», § 3.3 «Repeteix», § 3.11 a card «Durant la quina»), the menu changing live (a price, a sell-out, a pause
 // and its end), and the Menú's states (loading, error, empty, offline, closed), against tools/comandes-mock and the
-// show's Vite dev server, both started here. Headless Chrome at 390×844 and 360×780; screenshots go to $F_SHOTS
-// (default tools/e2e/results/ordering-f). Alone: `npx playwright test tools/e2e/ordering/f-menu.spec.ts`.
+// player's Vite dev server on the shared stack (stack.ts). Headless Chrome at 390×844 and 360×780.
+//   npm run test:e2e:ordering -- f-menu
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createServer, type ViteDevServer } from 'vite';
-import { defaultDesignDir } from '../../comandes-mock/design.ts';
 import { MOCK_CLIENT_KEY, SEED } from '../../comandes-mock/seed.ts';
-import { startMock, type MockServer } from '../../comandes-mock/server.ts';
+import { useFakeStripe } from './g-fake-stripe.ts';
+import { API, MOCK, PLAYER, REAL_STRIPE, SHOTS, comandesHint } from './stack.ts';
 
-const REPO = path.resolve(import.meta.dirname, '../../..');
-const SHOTS = process.env['F_SHOTS'] ?? path.join(REPO, 'tools/e2e/results/ordering-f');
 const SIZES = [
   { width: 390, height: 844 },
   { width: 360, height: 780 },
@@ -24,9 +21,7 @@ interface WireEntry {
   readonly variants: readonly { readonly id: string; readonly name: string }[];
 }
 
-let mock: MockServer;
-let vite: ViteDevServer;
-let base = '';
+const base = PLAYER;
 let entries: readonly WireEntry[] = [];
 
 const EURO = new Intl.NumberFormat('ca', { style: 'currency', currency: 'EUR' });
@@ -35,8 +30,8 @@ const euro = (cents: number): string => EURO.format(cents / 100);
 /** The cart bar's name. */
 const barName = (count: number, cents: number): string => `Cistella: ${String(count)} coses, ${euro(cents)}. Obre-la`;
 
-const api = (): string => `${mock.origin}/v1/events/${SEED.eventId}`;
-const hint = (): string => `comandes=${encodeURIComponent(`${mock.origin}/v1`)}`;
+const api = (): string => `${API}/events/${SEED.eventId}`;
+const hint = comandesHint;
 
 function entry(name: string): WireEntry {
   const found = entries.find((candidate) => candidate.name === name);
@@ -45,13 +40,13 @@ function entry(name: string): WireEntry {
 }
 
 async function control(route: string, body: unknown = {}): Promise<void> {
-  const response = await fetch(`${mock.origin}/_mock/${route}`, { method: 'POST', body: JSON.stringify(body) });
+  const response = await fetch(`${MOCK}/_mock/${route}`, { method: 'POST', body: JSON.stringify(body) });
   expect(response.ok, `/_mock/${route}`).toBe(true);
 }
 
 async function shot(page: Page, name: string): Promise<void> {
   const width = page.viewportSize()?.width ?? 0;
-  await page.screenshot({ path: path.join(SHOTS, `${String(width)}-${name}.png`) });
+  await page.screenshot({ path: path.join(SHOTS, `f-${String(width)}-${name}.png`) });
 }
 
 /** The bar drawer on Menú, the menu read. */
@@ -66,37 +61,20 @@ async function openMenu(page: Page, url: string): Promise<void> {
 const row = (page: Page, name: string) => page.locator(`[data-testid="product-row"][data-entry="${entry(name).id}"]`);
 const cartBar = (page: Page) => page.locator('[data-testid="cart-bar"] button');
 
-test.use({ channel: 'chrome', headless: true, hasTouch: true, isMobile: true, deviceScaleFactor: 2, launchOptions: { args: ['--disable-audio-output'] } });
-
 test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
   test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
   test.beforeAll(async () => {
     fs.mkdirSync(SHOTS, { recursive: true });
-    mock = await startMock({ port: 0, designDir: defaultDesignDir(), payments: 'fake' });
-    // The fonts come from the workspace's install, wherever it really lives (an agent's worktree links to another).
-    const fonts = path.dirname(fs.realpathSync(path.join(REPO, 'node_modules/@fontsource')));
-    vite = await createServer({
-      configFile: path.join(REPO, 'apps/show/vite.config.ts'),
-      server: { port: 0, host: 'localhost', fs: { allow: [REPO, fonts] } },
-      logLevel: 'warn',
-    });
-    await vite.listen();
-    const address = vite.httpServer?.address();
-    if (address === null || address === undefined || typeof address === 'string') throw new Error('no dev server port');
-    base = `http://localhost:${String(address.port)}/player/`;
     const menu: unknown = await (await fetch(`${api()}/menu`, { headers: { 'Comandes-Client': MOCK_CLIENT_KEY } })).json();
     if (typeof menu !== 'object' || menu === null || !('entries' in menu) || !Array.isArray(menu.entries)) throw new Error('no menu');
     entries = menu.entries as WireEntry[];
   });
 
-  test.afterAll(async () => {
-    await vite.close();
-    await mock.close();
-  });
-
-  test.beforeEach(async () => {
+  test.beforeEach(async ({ page }) => {
     await control('reset');
+    // Stripe.js loads once the cart has something: the stand-in, as the mock's fake payments have no real key.
+    if (!REAL_STRIPE) await useFakeStripe(page, MOCK);
   });
 
   for (const size of SIZES) {
@@ -169,8 +147,8 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         // Every roll settled (total-tick: 260 ms per digit, 30 ms apart), then the two amounts up close.
         await page.waitForTimeout(1200);
         await shot(page, 'b4-combinat');
-        await product.locator('.product__price').screenshot({ path: path.join(SHOTS, `${String(size.width)}-b4z-price.png`) });
-        await add.screenshot({ path: path.join(SHOTS, `${String(size.width)}-b4z-add.png`) });
+        await product.locator('.product__price').screenshot({ path: path.join(SHOTS, `f-${String(size.width)}-b4z-price.png`) });
+        await add.screenshot({ path: path.join(SHOTS, `f-${String(size.width)}-b4z-add.png`) });
         await add.click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(3, 1000));
       });

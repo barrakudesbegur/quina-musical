@@ -2,31 +2,16 @@
 // the Comandes tab's states (empty, the list, offline, a list that didn't load); an order made ready, taken and handed
 // over by the bar, live on its Order page and on the home (the ready pill, the corner's state); cancelling, unpaid and
 // paid (refunded), refused with «Demana-ho a la barra.» when the bar took a payment, rejected by the bar; an order
-// left unpaid expiring; «Repeteix»; «Afegeix el cartró»; «Activa el so». Screenshots in <worktree>/../h-shots/.
-//   npx playwright test tools/e2e/ordering/h-orders.spec.ts
+// left unpaid expiring (the PayOrder's Stripe elements going with it); «Repeteix»; «Afegeix el cartró»; «Activa el
+// so». On the shared stack (stack.ts): `npm run test:e2e:ordering -- h-orders`.
 import { expect, test } from '@playwright/test';
 import { SEED } from '../../comandes-mock/seed.ts';
-import { Bar, PHONES, openBar, openPlayer, phone, realErrors, shot, startStack, type Stack } from './h-support.ts';
+import { Bar, PHONES, openBar, openPlayer, phone, realErrors, shot } from './h-support.ts';
+import { MOCK } from './stack.ts';
 
-test.use({ channel: 'chrome', headless: true, launchOptions: { args: ['--disable-audio-output'] } });
-test.describe.configure({ mode: 'serial', timeout: 120_000 });
+test.describe.configure({ mode: 'serial' });
 
-const MOCK_PORT = Number(process.env['H_MOCK_PORT'] ?? 8802);
-const VITE_PORT = Number(process.env['H_VITE_PORT'] ?? 8803);
-/** Orders paid now expire this fast here (comandes: 15 minutes). */
-const EXPIRE_MS = 8000;
-
-let stack: Stack;
-let bar: Bar;
-
-test.beforeAll(async () => {
-  stack = await startStack({ mockPort: MOCK_PORT, vitePort: VITE_PORT, expireAfterMs: EXPIRE_MS });
-  bar = new Bar(stack);
-});
-
-test.afterAll(async () => {
-  await stack.stop();
-});
+const bar = new Bar();
 
 test.beforeEach(async () => {
   await bar.reset();
@@ -45,7 +30,7 @@ for (const { name, viewport } of PHONES) {
   test.describe(`at ${name}`, () => {
     test('Comandes with no orders: empty, and «Veure el menú» goes to the menu', async ({ browser }) => {
       const { context, page, errors } = await phone(browser, viewport, null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await page.locator('#bar-tab-orders').click();
       await expect(page.getByTestId('orders-empty')).toContainText('Encara no has demanat res.');
@@ -62,7 +47,7 @@ for (const { name, viewport } of PHONES) {
       const placed = await bar.place([{ entry: beer, quantity: 2 }, { entry: card, quantity: 1 }], { token: null, handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } } });
       const n = String(placed.order.number);
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, rebuda`);
       await openBar(page);
       // An open order: the drawer opens on Comandes.
@@ -117,7 +102,7 @@ for (const { name, viewport } of PHONES) {
       const placed = await bar.place([{ entry: water, quantity: 1 }], { token: null });
       const n = String(placed.order.number);
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await bar.step(placed.order.id, 'ready');
       const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
       await expect(pill).toContainText(`La ${n} és llesta!`);
@@ -143,7 +128,7 @@ for (const { name, viewport } of PHONES) {
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const n = String(placed.order.number);
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await openOrder(page);
       await page.getByTestId('cancel-order').click();
@@ -174,7 +159,7 @@ for (const { name, viewport } of PHONES) {
       const placed = await bar.place([{ entry: combinat, quantity: 2 }], { token: null, payNow: true });
       await bar.step(placed.order.id, 'pay');
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await openOrder(page);
       await expect(page.locator('.order-page__chip')).toHaveText('Pagada');
@@ -185,7 +170,7 @@ for (const { name, viewport } of PHONES) {
       await expect(status(page)).toHaveText('Cancel·lada. L’has cancel·lada tu.');
       await expect(page.locator('.order-page__chip')).toHaveText('Retornada');
       await shot(page, `${name}-13-cancelled-refunded`);
-      const { orders } = (await (await fetch(`${stack.mock.origin}/_mock/orders`)).json()) as { orders: { id: string; refunded: boolean; refunds: unknown[] }[] };
+      const { orders } = (await (await fetch(`${MOCK}/_mock/orders`)).json()) as { orders: { id: string; refunded: boolean; refunds: unknown[] }[] };
       const after = orders.find((o) => o.id === placed.order.id);
       expect(after?.refunded).toBe(true);
       expect(after?.refunds.length).toBe(1);
@@ -199,7 +184,7 @@ for (const { name, viewport } of PHONES) {
       // A member takes the money in cash at the bar.
       await bar.step(placed.order.id, 'pay');
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await openOrder(page);
       await page.getByTestId('cancel-order').click();
@@ -216,7 +201,7 @@ for (const { name, viewport } of PHONES) {
       const beer = await bar.entry('Cervesa');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await openOrder(page);
       await bar.step(placed.order.id, 'reject', { reason: 'Se’ns ha acabat el gel' });
@@ -232,17 +217,24 @@ for (const { name, viewport } of PHONES) {
       const beer = await bar.entry('Cervesa');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null, payNow: true });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra: comanda per pagar');
       await openOrder(page);
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('La teva comanda');
-      await expect(status(page)).toHaveText('Pendent de pagar · Caduca d’aquí a 1 min');
+      await expect(status(page)).toHaveText('Pendent de pagar · Caduca d’aquí a 15 min');
       await expect(page.locator('.order-page__chip')).toHaveText('Per pagar · 2,50 €');
+      // The pay area with its card form (Stripe's elements, the stand-in for the mock's `pk_test_mock`).
+      await expect(page.getByTestId('pay-order')).toBeVisible();
       await shot(page, `${name}-16-awaiting-payment`);
-      await expect(status(page)).toHaveText('Caducada. No s’ha pagat a temps. No t’hem cobrat res.', { timeout: EXPIRE_MS + 10_000 });
+      // Its 15 minutes run out (the mock's timer, at once): the pay area goes, Stripe's elements with it, and the
+      // page finishes the update: «Torna a demanar», no «Cancel·la la comanda».
+      await bar.step(placed.order.id, 'expire');
+      await expect(status(page)).toHaveText('Caducada. No s’ha pagat a temps. No t’hem cobrat res.');
       await expect(page.locator('.order-page__stamp')).toContainText('Caducada');
       await expect(page.getByRole('button', { name: 'Torna a demanar' })).toBeVisible();
+      await expect(page.getByTestId('cancel-order')).toHaveCount(0);
+      await expect(page.getByTestId('pay-order')).toHaveCount(0);
       await page.waitForTimeout(400);
       await shot(page, `${name}-17-expired`);
       expect(realErrors(errors)).toEqual([]);
@@ -255,7 +247,7 @@ for (const { name, viewport } of PHONES) {
       await bar.step(placed.order.id, 'ready');
       await bar.step(placed.order.id, 'handed-over');
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await page.locator('#bar-tab-orders').click();
       const row = page.getByTestId('past-order').first();
@@ -280,7 +272,7 @@ for (const { name, viewport } of PHONES) {
         while (holding && route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 100));
         await route.fallback();
       });
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await page.locator('#bar-tab-orders').click();
       await expect(page.getByTestId('orders')).toContainText('Carregant les comandes…');
@@ -303,7 +295,7 @@ for (const { name, viewport } of PHONES) {
       let streamDown = true;
       await page.route(/\/v1\/events\/[^/]+\/orders(\?|$)/, (route) => (failing && route.request().method() === 'GET' ? route.abort() : route.fallback()));
       await page.route(/\/v1\/events\/[^/]+\/customers\/me\/stream/, (route) => (streamDown ? route.abort() : route.fallback()));
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await openBar(page);
       await page.locator('#bar-tab-orders').click();
       await expect(page.getByRole('alert')).toContainText('No s’han pogut carregar les comandes.');
@@ -328,7 +320,7 @@ for (const { name, viewport } of PHONES) {
       const beer = await bar.entry('Cervesa');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      await openPlayer(page, stack);
+      await openPlayer(page);
       await page.getByRole('button', { name: 'Ajustos' }).click();
       await page.getByRole('switch', { name: 'Sons' }).click();
       await page.keyboard.press('Escape');
