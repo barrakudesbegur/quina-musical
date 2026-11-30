@@ -183,7 +183,7 @@ const fakeStripe = (page: Page) =>
 
 // ---- the four card cases -----------------------------------------------------------------------------------------
 test('4242: the order placed paying now, paid, and the Order page takes the Cistella’s place', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 2 }], name: 'Laia' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }], name: 'Laia' });
   await shotBoth(page, 'g-cistella');
   await typeCard(page, CARDS.ok);
   await expect(orderButton(page)).toHaveText(/Demana i paga 5,00/u);
@@ -202,7 +202,7 @@ test('4242: the order placed paying now, paid, and the Order page takes the Cist
 });
 
 test('a declined card: the order waits, «Torna-ho a provar» pays that same order with another card', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 2 }] });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }] });
   await typeCard(page, CARDS.declined);
   await orderButton(page).click();
   await expect(page.getByText('La targeta no ha passat. Prova’n una altra.')).toBeVisible({ timeout: 30_000 });
@@ -227,7 +227,7 @@ test('3-D Secure: completed, paid; abandoned, «No s’ha completat el pagament�
   await expect(page.getByText('No s’ha completat el pagament.')).toBeVisible({ timeout: 30_000 });
   await shot(page, 'g-3ds-failed');
   await page.getByText('Deixa-ho estar').click();
-  await expect(orderButton(page)).toHaveText(/Demana i paga 2,00/u);
+  await expect(orderButton(page)).toHaveText(/Demana i paga 2,50/u);
   await expect.poll(async () => (await orders()).map((o) => o.status)).toEqual(['cancelled']);
   await page.evaluate(() => {
     Reflect.set(Reflect.get(window, '__fakeStripe') as object, 'threeDs', 'pass');
@@ -240,7 +240,7 @@ test('3-D Secure: completed, paid; abandoned, «No s’ha completat el pagament�
 });
 
 test('a cancel after paying refunds it', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 1 }] });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }] });
   await typeCard(page, CARDS.ok);
   await orderButton(page).click();
   await expect.poll(async () => (await orders())[0]?.status, { timeout: 30_000 }).toBe('placed');
@@ -263,7 +263,7 @@ test('a cancel after paying refunds it', async ({ page }) => {
 // ---- the wallet and paying at handover ---------------------------------------------------------------------------
 test('a wallet (Apple Pay here): its button is the action, the sheet gets the lines, and it pays', async ({ page }) => {
   test.skip(REAL, 'no wallet in headless Chrome');
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 2 }, { name: 'Patates xips', quantity: 1 }], wallet: 'applePay' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }, { name: 'Patates xips', quantity: 1 }], wallet: 'applePay' });
   await expect(page.getByText('Apple Pay o targeta')).toBeVisible();
   await expect(page.getByText('Paga amb targeta')).toBeVisible();
   await expect(orderButton(page)).toHaveCount(0);
@@ -271,13 +271,13 @@ test('a wallet (Apple Pay here): its button is the action, the sheet gets the li
   await page.locator('[data-fake-wallet]').click();
   await expect(sheetTitle(page)).toHaveText(/Comanda \d+/u);
   const fake = await fakeStripe(page);
-  expect(fake.lastSheet).toEqual({ lineItems: [{ name: '2 × Cervesa', amount: 500 }, { name: 'Patates xips', amount: 150 }] });
+  expect(fake.lastSheet).toEqual({ lineItems: [{ name: '2 × Birra', amount: 500 }, { name: 'Patates xips', amount: 150 }] });
   expect((await orders()).map((o) => [o.status, o.paymentState])).toEqual([['placed', 'paid']]);
 });
 
 test('no wallet here: the card form is the way («Amb targeta»), and «Paga amb targeta» opens it next to a wallet', async ({ page }) => {
   test.skip(REAL, 'the stand-in decides the wallets');
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 1 }], wallet: 'googlePay' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], wallet: 'googlePay' });
   await expect(page.getByTestId('card-form')).toHaveCount(0);
   await page.getByText('Paga amb targeta').click();
   await expect(page.getByTestId('card-form')).toBeVisible();
@@ -285,7 +285,7 @@ test('no wallet here: the card form is the way («Amb targeta»), and «Paga amb
 });
 
 test('paying at handover: «Demana · 5,00 €», placed with its number, no payment', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 2 }], payment: 'atHandover', handover: 'pickup' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }], payment: 'atHandover', handover: 'pickup' });
   await expect(orderButton(page)).toContainText('Pagues en rebre-ho');
   await shotBoth(page, 'g-later');
   await orderButton(page).click();
@@ -294,7 +294,7 @@ test('paying at handover: «Demana · 5,00 €», placed with its number, no pay
 });
 
 test('«En un altre lloc» needs a place: «Digues on ets» until it’s typed', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 1 }], payment: 'atHandover', handover: 'place' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], payment: 'atHandover', handover: 'place' });
   await expect(orderButton(page)).toHaveText(/Digues on ets/u);
   await expect(orderButton(page)).toBeDisabled();
   await page.getByLabel('On ets?').fill('Al costat de l’escenari');
@@ -307,7 +307,7 @@ test('priceChanged: the price changes while the Cistella is open (the phone hear
   // Heard live: the line shows the old price struck, the notice, the new total.
   await setCardPrice(1700);
   await expect(notice(page)).toHaveText('El preu del cartró ha canviat.');
-  await expect(page.locator('.cart-line__was')).toHaveText(/15,00/u);
+  await expect(page.locator('.cart-line__was')).toHaveText(/12,00/u);
   await expect(orderButton(page)).toHaveText(/Demana · 17,00/u);
   await shotBoth(page, 'g-price-changed');
   // Not heard (the stream is down): comandes refuses with the new total; the menu is read again.
@@ -325,7 +325,7 @@ test('priceChanged: the price changes while the Cistella is open (the phone hear
 });
 
 test('unpaidLimitReached: «En rebre-ho» disabled with its reason, «Ara» chosen', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 1 }], payment: 'atHandover', handover: 'pickup' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], payment: 'atHandover', handover: 'pickup' });
   await orderButton(page).click();
   await expect(sheetTitle(page)).toHaveText(/Comanda \d+/u);
   // The phone knows its unpaid order: prevention before the tap.
@@ -334,7 +334,7 @@ test('unpaidLimitReached: «En rebre-ho» disabled with its reason, «Ara» chos
   await expect(page.getByText('La cistella és buida')).toBeVisible();
   await shot(page, 'g-empty');
   const mockInfo = await info();
-  const beer = (await entries()).find((entry) => entry.name === 'Cervesa');
+  const beer = (await entries()).find((entry) => entry.name === 'Birra');
   await page.evaluate(
     ({ eventId, entryId, variantId }) => {
       const kept = JSON.parse(localStorage.getItem('quina.ordering.v1') ?? '{}') as { events: Record<string, { cart: unknown[] }> };
@@ -358,7 +358,7 @@ test('unpaidLimitReached: «En rebre-ho» disabled with its reason, «Ara» chos
 });
 
 test('paused mid-checkout: the button says why, the cart stays, and it lights up again on «Ja pots demanar!»', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 1 }], payment: 'atHandover', handover: 'pickup' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], payment: 'atHandover', handover: 'pickup' });
   await control('event', { paused: true });
   await expect(orderButton(page)).toHaveText(/Ara no es pot demanar/u);
   await expect(notice(page)).toHaveText('La barra està plena. Torna-ho a provar d’aquí a uns minuts.');
@@ -380,7 +380,7 @@ test('paused mid-checkout: the button says why, the cart stays, and it lights up
 });
 
 test('offline mid-checkout: «Sense connexió» before the tap; a lost request is sent again with the same key, one order', async ({ page, context }) => {
-  await openCistella(page, { lines: [{ name: 'Cervesa', quantity: 1 }], payment: 'atHandover', handover: 'pickup' });
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], payment: 'atHandover', handover: 'pickup' });
   await context.setOffline(true);
   await expect(orderButton(page)).toHaveText(/Sense connexió/u);
   await expect(orderButton(page)).toBeDisabled();

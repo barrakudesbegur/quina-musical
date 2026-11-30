@@ -92,17 +92,17 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await row(page, 'Clara').getByRole('button', { name: 'Afegir Clara' }).click();
         await expect(page.locator('dialog[open] .fly-layer')).toHaveCount(1);
         await shot(page, 'a2-add-fly');
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 200));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 250));
         await expect(row(page, 'Clara').locator('output')).toContainText('1 a la cistella');
         await expect(page.locator('dialog[open] .fly-layer')).toHaveCount(0);
         await row(page, 'Clara').getByRole('button', { name: 'Afegir Clara' }).click();
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 400));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 500));
         await page.waitForTimeout(700);
         await shot(page, 'a3-cart-bar');
         await row(page, 'Clara').getByRole('button', { name: 'Treure Clara' }).click();
         await row(page, 'Clara').getByRole('button', { name: 'Treure Clara' }).click();
         await expect(page.getByTestId('cart-bar')).toHaveCount(0);
-        await row(page, 'Patates xips').getByRole('button', { name: 'Afegir Patates xips' }).click();
+        await row(page, 'Crispetes').getByRole('button', { name: 'Afegir Crispetes' }).click();
         await cartBar(page).click();
         await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('Cistella');
       });
@@ -123,7 +123,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         // The sticker that stays (the one spinning away is inert while it goes: sticker-swap).
         const sticker = product.locator('.product__sticker img:not([inert])');
         await expect(sticker).toHaveAttribute('src', /product-refresc/u);
-        await product.getByRole('radio', { name: /Fanta taronja/u }).click();
+        await product.getByRole('radio', { name: /Fanta Taronja/u }).click();
         await expect(sticker).toHaveAttribute('src', /variant-refresc-fanta-taronja/u);
         await expect(add).toBeEnabled();
         await product.getByRole('button', { name: 'Afegir Refresc' }).click();
@@ -136,9 +136,11 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(row(page, 'Refresc')).toContainText('2');
         await page.waitForTimeout(700);
         await shot(page, 'b3-back-with-bar');
-        // The combinat: two required groups, Red Bull +1 €, the gin tonic's own sticker, a note.
+        // The combinat: two required groups, Red Bull +1 €, the gin tonic's own sticker, a note (the real menu takes
+        // none: the bar's manager allows one, to try it).
+        await control(`entries/${entry('Combinat').id}`, { allowNotes: true });
         await row(page, 'Combinat').getByRole('button', { name: /Tria Combinat/u }).click();
-        await product.getByRole('radio', { name: 'Gin' }).click();
+        await product.getByRole('radio', { name: 'Ginebra' }).click();
         await product.getByRole('radio', { name: /Tònica/u }).click();
         await expect(sticker).toHaveAttribute('src', /combination-combinat-gin-tonica/u);
         await product.getByRole('radio', { name: /Red Bull/u }).click();
@@ -187,7 +189,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
             ],
             handover: { kind: 'pickup' },
             paymentChoice: 'atHandover',
-            expectedTotalCents: 500,
+            expectedTotalCents: 550,
           }),
         });
         const placed = (await created.json()) as { order: { id: string }; customer: { token: string; customerId: string } };
@@ -204,7 +206,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(strip).toContainText('L’última: Clara, 2 × Patates xips');
         await shot(page, 'c1-reorder-strip');
         await strip.getByRole('button', { name: /Repeteix/u }).click();
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(3, 500));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(3, 550));
         await page.waitForTimeout(900);
         await shot(page, 'c2-reordered');
       });
@@ -214,7 +216,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await openMenu(page, `${base}?demo=play&${hint()}`);
         await row(page, 'Clara').getByRole('button', { name: 'Afegir Clara' }).click();
         await row(page, 'Aigua').getByRole('button', { name: 'Afegir Aigua' }).click();
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 350));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 400));
         await page.waitForTimeout(700);
 
         await control(`entries/${card.entryId}`, { availability: { kind: 'unavailable', reason: 'Durant la quina' } });
@@ -225,7 +227,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         // aria-disabled: Playwright waits for an enabled control unless forced; the phone's tap lands all the same.
         await cardRow.getByRole('button', { name: 'Afegir Cartró normal' }).click({ force: true });
         await expect(cardRow.getByRole('status')).toHaveText('Es torna a vendre quan s’acabi la quina.');
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 350));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 400));
         await shot(page, 'd1-card-during-round');
         await control(`entries/${card.entryId}`, { availability: { kind: 'available' }, prices: { variants: [{ variantId: card.variantId, priceCents: 1000 }] } });
         await expect(cardRow).not.toContainText('Durant la quina');
@@ -234,14 +236,14 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
 
         // A price change in the cart: the row and the bar's total follow.
         const clara = entry('Clara');
-        await control(`entries/${clara.id}`, { prices: { variants: [{ variantId: clara.variants[0]?.id, priceCents: 250 }] } });
-        await expect(row(page, 'Clara')).toContainText(euro(250));
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 400));
+        await control(`entries/${clara.id}`, { prices: { variants: [{ variantId: clara.variants[0]?.id, priceCents: 300 }] } });
+        await expect(row(page, 'Clara')).toContainText(euro(300));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 450));
         // A sell-out: «Esgotat», its + refuses, and the bar's total leaves it out.
         await control(`entries/${entry('Aigua').id}`, { availability: { kind: 'soldOut' } });
         await expect(row(page, 'Aigua')).toContainText('Esgotat');
         await expect(row(page, 'Aigua').getByRole('button', { name: 'Afegir Aigua' })).toHaveAttribute('aria-disabled', 'true');
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 250));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 300));
         await page.waitForTimeout(500);
         await shot(page, 'd2-live-changes');
 

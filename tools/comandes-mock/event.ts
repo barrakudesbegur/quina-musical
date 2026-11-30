@@ -1,5 +1,6 @@
 // The mock's comandes event: its menu, tables, customers and orders, and the rules comandes applies to them
-// (domain.md and the contract): prices and stock through packages/comandes's own rules, order numbers 1–99 skipping
+// (domain.md and the contract): prices and stock through packages/comandes's own rules, the shared stock items and the
+// quick picks as comandes d31d68b has them (stock.ts), order numbers 1–99 skipping
 // open ones, the unpaid limits, the order states and who may move them, payments and refunds, and expiry. Every change
 // appends to the event log (seq), which the streams and the webhooks send out. No HTTP here: server.ts maps it.
 import {
@@ -27,7 +28,8 @@ import {
   type Tables,
 } from '../../packages/comandes/index.ts';
 import { newId, newToken } from './ids.ts';
-import { seedEvent, seedMenu, seedTables, type MockStripePublic } from './seed.ts';
+import { SEED, seedEvent, seedMenu, seedStock, seedTables, type MockStockItem, type MockStripePublic } from './seed.ts';
+import { reserveItems, shownEntry, type ItemQuantity } from './stock.ts';
 
 /** A problem as comandes answers it: its HTTP status and its problem+json body. */
 export interface Problem {
@@ -230,6 +232,21 @@ function availabilityOf(input: AvailabilityInput): MenuEntry['availability'] {
   }
 }
 
+/** One ticket per station with lines: ready from the start at «Cartrons», which prepares nothing (comandes d31d68b). */
+function ticketsOf(lines: readonly OrderLine[], at: string): Order['tickets'] {
+  const byStation = new Map<string, string[]>();
+  for (const line of lines) {
+    if (line.kind !== 'menuEntry') continue;
+    byStation.set(line.stationId, [...(byStation.get(line.stationId) ?? []), line.id]);
+  }
+  return [...byStation].map(([stationId, lineIds]) =>
+    stationId === SEED.stations.cartrons ? { stationId, status: 'ready', lineIds, readyAt: at } : { stationId, status: 'preparing', lineIds },
+  );
+}
+
+/** A manager's menu change: the PATCH's fields a secret key may send, and whether the entry takes a note. */
+export type ManagerPatch = MenuEntryPatch & { readonly allowNotes?: boolean };
+
 export interface MockEvent {
   readonly payments: Payments;
   publicEvent(): PublicEvent;
@@ -254,7 +271,10 @@ export interface MockEvent {
   hasIntent(intentId: string): boolean;
   /** Stripe's state of one of the mock's PaymentIntents, or of its refunds (others are ignored). */
   stripeUpdate(update: StripeUpdate): void;
-  patchEntry(entryId: string, patch: MenuEntryPatch): Outcome<MenuEntry>;
+  /** A menu entry's PATCH: the integration's fields, or a manager's (the control API), which may also allow notes. */
+  patchEntry(entryId: string, patch: ManagerPatch): Outcome<MenuEntry>;
+  /** A manager counting a stock item (`remaining`: the units left now); every entry linked to it shows the change. */
+  setStock(stockItemId: string, remaining: number): Outcome<MockStockItem>;
   // The control API (a member's actions, and the manager's switches).
   control(orderId: string, action: ControlAction, reason?: string): Promise<Outcome<Order>>;
   setEvent(change: { readonly open?: boolean; readonly paused?: boolean; readonly message?: string }): EventState;
@@ -275,7 +295,11 @@ export type ControlAction = (typeof CONTROL_ACTIONS)[number];
 export function createMockEvent(options: MockEventOptions): MockEvent {
   const { payments } = options;
   let event = seedEvent(options.stripe);
+  /** The menu as stored: the variants' and options' stock links, not what they show from them (stock.ts). */
   let menu = seedMenu(options.origin);
+  const stock = new Map(seedStock().map((item) => [item.id, item]));
+  /** What each order took from the stock items, given back when it's cancelled or expires. */
+  const stockTaken = new Map<string, readonly ItemQuantity[]>();
   const tables = seedTables();
   const customers = new Map<string, Customer>();
   const orders = new Map<string, Order>();
@@ -296,13 +320,50 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     return seq;
   }
 
-  function entryById(id: string): MenuEntry | undefined {
+  const itemOf = (stockItemId: string): MockStockItem | undefined => stock.get(stockItemId);
+
+  /** An entry as stored. */
+  function storedById(id: string): MenuEntry | undefined {
     return menu.entries.find((entry) => entry.id === id);
+  }
+
+  /** An entry as the menu shows it (its stock, its quick picks): what orders are priced against. */
+  function entryById(id: string): MenuEntry | undefined {
+    const entry = storedById(id);
+    return entry === undefined ? undefined : shownEntry(entry, itemOf);
   }
 
   function replaceEntry(next: MenuEntry): void {
     menu = { ...menu, entries: menu.entries.map((entry) => (entry.id === next.id ? next : entry)) };
-    log({ kind: 'menu', entry: next });
+    log({ kind: 'menu', entry: shownEntry(next, itemOf) });
+  }
+
+  /** Stock items' counts changed: each entry linked to one shows it (`menu.entry_updated`, as comandes sends). */
+  function stockMoved(changed: ReadonlySet<string>): void {
+    for (const entry of menu.entries) {
+      const links = [...entry.variants, ...entry.optionGroups.flatMap((group) => group.options)].map((item) => item.stockLink?.stockItemId);
+      if (links.some((id) => id !== undefined && changed.has(id))) log({ kind: 'menu', entry: shownEntry(entry, itemOf) });
+    }
+  }
+
+  /** An order's stock items, taken or given back. Items with no count change nothing. */
+  function moveItems(quantities: readonly ItemQuantity[], direction: 'take' | 'restore'): void {
+    const changed = new Set<string>();
+    for (const { stockItemId, quantity } of quantities) {
+      const item = stock.get(stockItemId);
+      if (item?.remaining === undefined) continue;
+      const remaining = direction === 'take' ? item.remaining - quantity : item.remaining + quantity;
+      stock.set(stockItemId, { ...item, remaining: Math.max(0, remaining) });
+      changed.add(stockItemId);
+    }
+    if (changed.size > 0) stockMoved(changed);
+  }
+
+  /** An order closed without being handed over: its entries' stock and its stock items back. */
+  function restoreAll(order: Order): void {
+    changeStock(order.lines, 'restore');
+    moveItems(stockTaken.get(order.id) ?? [], 'restore');
+    stockTaken.delete(order.id);
   }
 
   function changeStock(lines: readonly OrderLine[], direction: 'take' | 'restore'): void {
@@ -311,7 +372,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (line.kind === 'menuEntry') totals.set(line.menuEntryId, (totals.get(line.menuEntryId) ?? 0) + line.quantity);
     }
     for (const [entryId, quantity] of totals) {
-      const entry = entryById(entryId);
+      const entry = storedById(entryId);
       if (entry === undefined) continue;
       const next = direction === 'take' ? takeStock(entry.availability, quantity) : restoreStock(entry.availability, quantity);
       if (JSON.stringify(next) !== JSON.stringify(entry.availability)) replaceEntry({ ...entry, availability: next, updatedAt: iso() });
@@ -368,7 +429,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       const intentId = intents.get(payment.id);
       if (payment.status === 'pending' && intentId !== undefined) void payments.cancel(intentId);
     }
-    changeStock(order.lines, 'restore');
+    restoreAll(order);
     save(
       {
         ...order,
@@ -449,7 +510,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (payment.status === 'pending' && intentId !== undefined) await payments.cancel(intentId);
     }
     const refunds = await refundPhonePayments(order);
-    changeStock(order.lines, 'restore');
+    restoreAll(order);
     const cancelled = save(
       {
         ...order,
@@ -503,7 +564,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     payments,
     publicEvent: () => ({ ...event, seq: seq === 0 ? 1 : seq }),
     eventState: () => ({ status: event.status, customerOrdering: event.customerOrdering }),
-    menu: () => ({ ...menu, ...(seq === 0 ? {} : { seq }) }),
+    menu: () => ({ ...menu, entries: menu.entries.map((entry) => shownEntry(entry, itemOf)), ...(seq === 0 ? {} : { seq }) }),
     tables: () => tables,
     readyBoard: () => board,
     seq: () => seq,
@@ -530,6 +591,9 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       }
       const priced = priceCart(entryById, input.lines, input.expectedTotalCents);
       if (!priced.ok) return fail(priced.problem.code, priced.problem);
+      // Then the exact counts of the stock items (the phone only sees them from 5 down).
+      const items = reserveItems(storedById, itemOf, input.lines);
+      if (!items.ok) return fail(items.shortage.code, items.shortage);
       const totalCents = priced.value.totalCents;
       const customer = known ?? null;
       if (input.paymentChoice === 'atHandover') {
@@ -563,7 +627,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
               : { kind: 'delivery', destination: { kind: 'place', place: handover.destination.place.trim() } },
         paymentChoice: input.paymentChoice,
         lines,
-        tickets: [{ stationId: lines[0]?.kind === 'menuEntry' ? lines[0].stationId : '', status: 'preparing', lineIds: lines.map((line) => (line.kind === 'menuEntry' ? line.id : '')) }],
+        tickets: ticketsOf(lines, iso()),
         paymentState: 'unpaid',
         refunded: false,
         money: { itemsCents: 0, giveAwayCents: 0, dueCents: 0, paidCents: 0, balanceCents: 0, refundedCents: 0, pendingCents: 0, vat: [] },
@@ -578,12 +642,16 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
 
       if (input.paymentChoice === 'atHandover') {
         changeStock(lines, 'take');
+        moveItems(items.taken, 'take');
+        stockTaken.set(draft.id, items.taken);
         const order = save(place(draft), 'order.placed', true);
         return { ok: true, value: { order, ...(known === undefined ? { customer: issued } : {}) } };
       }
       const started = await startPayment(draft, totalCents);
       if (started === null) return fail('paymentProviderUnavailable');
       changeStock(lines, 'take');
+      moveItems(items.taken, 'take');
+      stockTaken.set(draft.id, items.taken);
       const expiresAt = new Date(options.now() + options.expireAfterMs).toISOString();
       const order = save({ ...draft, payments: [started.payment], expiresAt }, 'order.created', true);
       const timer = setTimeout(() => {
@@ -673,7 +741,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     },
 
     patchEntry(entryId, patch) {
-      const entry = entryById(entryId);
+      const entry = storedById(entryId);
       if (entry === undefined) return fail('notFound');
       const variantPrices = new Map((patch.prices?.variants ?? []).map((price) => [price.variantId, price.priceCents]));
       const optionPrices = new Map((patch.prices?.options ?? []).map((price) => [price.optionId, price.priceDeltaCents]));
@@ -690,12 +758,22 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
           })),
         })),
         availability: patch.availability === undefined ? entry.availability : availabilityOf(patch.availability),
+        allowNotes: patch.allowNotes ?? entry.allowNotes,
       };
       // Sending the same values again is harmless: nothing changes, nothing is logged.
-      if (JSON.stringify({ ...next, updatedAt: '' }) === JSON.stringify({ ...entry, updatedAt: '' })) return { ok: true, value: entry };
+      if (JSON.stringify({ ...next, updatedAt: '' }) === JSON.stringify({ ...entry, updatedAt: '' })) return { ok: true, value: shownEntry(entry, itemOf) };
       const updated = { ...next, updatedAt: iso() };
       replaceEntry(updated);
-      return { ok: true, value: updated };
+      return { ok: true, value: shownEntry(updated, itemOf) };
+    },
+
+    setStock(stockItemId, remaining) {
+      const item = stock.get(stockItemId);
+      if (item === undefined) return fail('notFound');
+      const next = { ...item, remaining };
+      stock.set(stockItemId, next);
+      if (item.remaining !== remaining) stockMoved(new Set([stockItemId]));
+      return { ok: true, value: next };
     },
 
     async control(orderId, action, reason) {

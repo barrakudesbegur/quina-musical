@@ -56,7 +56,7 @@ function standInPushManager(): void {
 
 test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» reaches the worker, shown, and its page opens the order', async ({ browser }) => {
   const origin = CLOUD;
-  const beer = await bar.entry('Cervesa');
+  const beer = await bar.entry('Birra');
   const placed = await bar.place([{ entry: beer, quantity: 2 }], { token: null });
   const n = String(placed.order.number);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });

@@ -204,7 +204,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('titles stay on one line, stepping down the type scale: «La teva comanda», a product, «Cistella»', async ({ context }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null, payNow: true });
       const { page, logs } = await phoneAt(context, placed.customer ?? null);
       await page.goto(`${PLAYER}?${comandesHint()}`);
@@ -281,6 +281,8 @@ for (const { name, viewport, motion } of RUNS) {
       const { page, logs } = await phoneAt(context);
       if (motion === 'reduced') await page.emulateMedia({ reducedMotion: 'reduce' });
       const tag = motion === 'reduced' ? 'rm-' : '';
+      // The real menu takes no note; the bar's manager allows one on the Combinat, to try it.
+      await control(`entries/${(await entryId('Combinat')).id}`, { allowNotes: true });
       await page.goto(`${PLAYER}?${comandesHint()}#/26/t/k7m2q`);
       await expect(page.locator('.drawer--bar[open] [data-testid="menu"]')).toBeVisible({ timeout: 20_000 });
       // Stripe.js comes only with the cart's first item (UX.md § 7.3), never on the home or an empty menu.
@@ -291,12 +293,12 @@ for (const { name, viewport, motion } of RUNS) {
       await page.waitForTimeout(500);
       expect(stripeLoads).toBe(0);
       await row(page, 'Cartró normal').getByRole('button', { name: 'Afegir Cartró normal' }).tap();
-      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 1 coses, ${euro(1500)}. Obre-la`);
+      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 1 coses, ${euro(1200)}. Obre-la`);
       await expect.poll(() => stripeLoads).toBe(1);
       await row(page, 'Combinat').getByRole('button', { name: /Tria Combinat/u }).tap();
       const product = page.getByTestId('product');
       await expect(sheetTitle(page)).toHaveText('Combinat');
-      await product.getByRole('radio', { name: 'Gin' }).tap();
+      await product.getByRole('radio', { name: 'Ginebra' }).tap();
       await product.getByRole('radio', { name: /Red Bull/u }).tap();
       await product.getByLabel('Nota per a la barra').fill('Poc gel');
       const add = page.getByTestId('product-add');
@@ -305,14 +307,14 @@ for (const { name, viewport, motion } of RUNS) {
       await shot(page, `${tag}20-product-combinat`);
       await add.tap();
       await expect(sheetTitle(page)).toHaveText('Barra');
-      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 2 coses, ${euro(2100)}. Obre-la`);
+      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 2 coses, ${euro(1800)}. Obre-la`);
       await page.waitForTimeout(700);
       await shot(page, `${tag}21-cart-bar`);
       await cartBar(page).tap();
       await expect(sheetTitle(page)).toHaveText('Cistella');
       await expect(page.getByTestId('cart-screen')).toContainText('A la taula 🌵');
       await page.getByTestId('card-form').locator('input[name="number"]').fill('4242424242424242');
-      await expect(orderButton(page)).toHaveText(/Demana i paga 21,00/u);
+      await expect(orderButton(page)).toHaveText(/Demana i paga 18,00/u);
       await page.waitForTimeout(400);
       await shot(page, `${tag}22-cistella-pay-now`);
       await orderButton(page).tap();

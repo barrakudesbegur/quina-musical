@@ -42,7 +42,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('a delivery made ready, taken and handed over: live on its page and on the home', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const card = await bar.entry(SEED.cards.normal.entryId);
       const placed = await bar.place([{ entry: beer, quantity: 2 }, { entry: card, quantity: 1 }], { token: null, handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } } });
       const n = String(placed.order.number);
@@ -124,7 +124,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('cancelling an unpaid order: the Dialog, the stamp at once, then «Abans»', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const n = String(placed.order.number);
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
@@ -179,7 +179,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('a cancel refused because the bar took a payment: «Demana-ho a la barra.», the stamp lifts off', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       // A member takes the money in cash at the bar.
       await bar.step(placed.order.id, 'pay');
@@ -198,7 +198,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('rejected by the bar while its page shows: its reason, stamped', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page);
@@ -214,7 +214,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('left unpaid: the minutes to pay, then expired, with «Torna a demanar»', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null, payNow: true });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page);
@@ -263,7 +263,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('loading: «Carregant les comandes…» over two still skeleton cards', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       // The orders' GET and the customer stream are slow to answer.
@@ -286,7 +286,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('offline: the last orders, marked stale; a list that didn’t load: «Torna-ho a provar»', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       // Neither the orders' GET nor the customer stream answers; then «Torna-ho a provar» reads them (the stream still
@@ -317,7 +317,7 @@ for (const { name, viewport } of PHONES) {
     });
 
     test('«Activa el so» shows only while «Sons» is off, and turns it on', async ({ browser }) => {
-      const beer = await bar.entry('Cervesa');
+      const beer = await bar.entry('Birra');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page);

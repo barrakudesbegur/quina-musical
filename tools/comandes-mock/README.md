@@ -38,26 +38,39 @@ in [seed.ts](seed.ts) (`SEED`, `MOCK_CLIENT_KEY`, `MOCK_SECRET_KEY`, `MOCK_PROOF
 ## What's seeded
 
 One open event, «Quina Musical 2026 (mock)», with a placeholder seller (no real NIF or address), the unpaid limits
-(1 order, 30 €), and:
+(1 order, 30 €), and the Quina's real menu as comandes's staging has it (comandes d31d68b's `apps/api/src/seed/quina.ts`),
+in its order:
 
-- **Begudes:** Aigua 1,50 €; Refresc 2 € (Coca-Cola, Coca-Cola Zero, Fanta taronja, Fanta llimona, Nestea, Aquarius).
-- **Cerveses i vi:** Cervesa 2,50 € (Estrella Damm, Daura), Clara 2 €, Free Damm 2,50 €, Vi blanc 3 €.
-- **Combinats:** Combinat 5 € (Alcohol: Gin, Rom, Vodka, Whisky; Amb què?: Coca-Cola, Tònica, Llimona, Taronja,
-  Red Bull +1 €; Gin + Tònica has its own illustration; notes allowed), Xarrup 2 €.
-- **Menjar:** Patates xips 1,50 €, Crispetes 1 €, Fruits secs 1 €, Olives 1,50 €, Tall de pizza 3 € (Pernil i formatge,
-  Formatges; limited to 8), Entrepà 3 € (Formatge i pernil, Nutella). Olives and the sandwich have no 2025 price: theirs
-  are placeholders.
-- **Cartrons:** Cartró normal 15 €, Cartró especial 5 €, one variant each (`SEED.cards`).
+- **Refrescs:** Aigua 1,50 €; Refresc 2 € (Fanta Llimona, Fanta Taronja, Coca-Cola, Coca-Cola Zero, Nestea, Aquarius,
+  Red Bull).
+- **Cerveses:** Clara 2,50 € («Cervesa amb llimona»), Birra 2,50 € (Estrella, Daura), Vi blanc 3 €.
+- **Combinats:** Combinat 5 € (Alcohol: Ginebra, Rom, Vodka, Jäger, Whisky; Amb què?: Coca-Cola, Coca-Cola Zero,
+  Fanta Taronja, Fanta Llimona, Nestea, Tònica, Red Bull +1 €), with six named combinations in order: Gintònic,
+  Roncola, Vodka llimona, Whisky-cola, Vodka Red Bull, Jäger Red Bull.
+- **Xarrups:** Xarrup 2 € (Què?: the five spirits).
+- **Menjar:** Patates xips 1,50 € (Ruedas, Caseras), Barreja de fruits secs 1 €, Crispetes 1 €, Palitos, fuet i formatge
+  4 €, Bikini 3,50 € (Pernil, Formatge, Nutella, Pernil i formatge).
+- **Cartrons:** Cartró normal 12 €, Cartró especial 5 €, one variant each (`SEED.cards`), at the «Cartrons» station,
+  which prepares nothing: a card's ticket starts ready (`SEED.stations`).
+- **Shared stock items** (`SEED.stock`): Nestea 25 and Red Bull 48, each linked to the Refresc's variant and the
+  Combinat's mixer, so both take from one count.
 - **Tables** (D406 ids): `k7m2q` 🌵, `3hx9d` 🎺, `p4w8n` 1, `z2c6f` 2, `m9t3r` 3, `8vbkj` 🌽, `a5e7g` Escenari 🎤,
   `h6y2s` 4, in the areas «Carpa» and «Zona descoberta».
 
-Prices are 2025's; categories carry comandes's token icons and tones; entries their sticker illustrations.
+Categories carry comandes's token icons and tones; entries their sticker illustrations. No note is allowed, as on
+staging.
 
 ## What it does
 
 As comandes's spec and contract say: an order checks the event (open, not paused), the table, the lines (comandes's
 rules: variant, options and their groups' min and max, sold-out options, notes), the stock across lines, the expected
-total (`priceChanged`), and for paying at handover the unpaid limits. Stock is taken when the order is created and given
+total (`priceChanged`), and for paying at handover the unpaid limits. The shared stock items as comandes d31d68b keeps
+them ([stock.ts](stock.ts)): the menu shows each linked variant and option `soldOut` and, at 5 or fewer left,
+`remaining`; an order takes its claims all or nothing in its lines' order, refused with `soldOut` (`variantId`,
+`stockItemId`) or `optionSoldOut` (`stockItemId`, `remaining`, `requested`) with the exact count; a cancelled or
+expired order gives back what it took, and every entry linked to a changed item is sent as `menu.entry_updated`. The
+quick picks (`suggestions`): the catalog's combinations that make a whole pick on sale, in their order, at most 4 (the
+mock doesn't rank them by the night's orders, as comandes does once a pick has 3). Stock is taken when the order is created and given
 back when it's cancelled or expires. Numbers go 1–99 skipping the ones open orders hold (100 up when all are held).
 Pay-now orders await their payment and expire. A customer cancels while it's awaiting payment or placed (what they
 paid on the phone is refunded; an order also paid at the bar gets `cancelNeedsBar`). Paying now under Stripe's 0,50 €
@@ -78,8 +91,9 @@ what it missed, a connection that can't resume starts with a snapshot; a comment
 | `POST /_mock/orders/<orderId>/cancel` · `/reject` `{ "reason"?: "…" }` | A member cancels, or the bar rejects (the reason is shown); paid phone payments are refunded. |
 | `POST /_mock/orders/<orderId>/pay` | An order awaiting payment: the phone's payment succeeds (fake mode only). A placed or ready one: a member takes the rest in cash. |
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |
-| `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"? }` | A manager's menu change, of any entry: the PATCH's fields, absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
+| `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "allowNotes"? }` | A manager's menu change, of any entry: the PATCH's fields and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
+| `POST /_mock/stock/<stockItemId>` `{ "remaining": 2 }` | A manager counts a shared stock item (`SEED.stock.nestea`, `SEED.stock.redBull`): every entry linked to it shows it. |
 | `POST /_mock/reset` | Back to the seed: the streams end (`event: done`) and reconnect to a snapshot. The orders still awaiting payment go, their intents cancelled (as when the mock stops), so the sandbox keeps none open. |
 | `GET /_mock/webhooks` | The webhook deliveries: type, seq, the order, attempts, status, and the receiver's last status and answer (its first 500 characters). |
 

@@ -14,6 +14,7 @@ import {
   type MenuEntry,
   type MenuEntryPatch,
   type OrderCreateInput,
+  type OrderLineInput,
   type PublicStreamEvent,
   type Result,
 } from '../../packages/comandes/index.ts';
@@ -68,12 +69,12 @@ async function menuEntry(name: string): Promise<MenuEntry> {
   return entry;
 }
 
-async function cervesaOrder(overrides: Partial<OrderCreateInput> = {}, quantity = 1): Promise<OrderCreateInput> {
-  const cervesa = await menuEntry('Cervesa');
-  const variant = cervesa.variants[0];
+async function birraOrder(overrides: Partial<OrderCreateInput> = {}, quantity = 1): Promise<OrderCreateInput> {
+  const birra = await menuEntry('Birra');
+  const variant = birra.variants[0];
   assert.ok(variant !== undefined);
   return {
-    lines: [{ kind: 'menuEntry', menuEntryId: cervesa.id, variantId: variant.id, optionIds: [], quantity }],
+    lines: [{ kind: 'menuEntry', menuEntryId: birra.id, variantId: variant.id, optionIds: [], quantity }],
     handover: { kind: 'pickup' },
     paymentChoice: 'atHandover',
     expectedTotalCents: 250 * quantity,
@@ -91,25 +92,36 @@ test('the reads parse with the client: the event, the menu, the tables', async (
   assert.equal(event.stripe?.publishableKey, 'pk_test_mock');
   assert.equal(event.stripe.paymentMethodConfiguration, MOCK_PAYMENT_METHOD_CONFIGURATION);
   const menu = valueOf(await client.getMenu({ eventId }));
-  assert.ok(menu.entries.length >= 15);
+  assert.deepEqual(
+    menu.entries.map((entry) => entry.name),
+    ['Aigua', 'Refresc', 'Clara', 'Birra', 'Combinat', 'Xarrup', 'Vi blanc', 'Patates xips', 'Barreja de fruits secs', 'Crispetes', 'Palitos, fuet i formatge', 'Bikini', 'Cartró normal', 'Cartró especial'],
+    'comandes staging’s menu, in its order',
+  );
   const combinat = menu.entries.find((entry) => entry.name === 'Combinat');
   assert.equal(combinat?.optionGroups.length, 2);
-  assert.equal(combinat.combinations.length, 1);
+  assert.equal(combinat.combinations.length, 6);
+  assert.deepEqual(combinat.suggestions?.map((pick) => pick.label), ['Gintònic', 'Roncola', 'Vodka llimona', 'Whisky-cola']);
+  assert.equal(menu.entries.find((entry) => entry.name === 'Xarrup')?.suggestions, undefined, 'a pick of one choice gets none');
+  const cards = menu.entries.filter((entry) => entry.id === SEED.cards.normal.entryId || entry.id === SEED.cards.special.entryId);
+  assert.deepEqual(cards.map((entry) => [entry.stationId, entry.variants[0]?.id]), [
+    [SEED.stations.cartrons, SEED.cards.normal.variantId],
+    [SEED.stations.cartrons, SEED.cards.special.variantId],
+  ]);
   const tables = valueOf(await client.listTables({ eventId }));
   assert.deepEqual(tables.tables.find((table) => table.id === 'k7m2q')?.label, '🌵');
   assert.equal(problemCode(await client.getEvent({ eventId: 'evt_other' })), 'notFound');
 });
 
 test('paying at handover: placed with a number, a new customer, then the unpaid limit', async () => {
-  const first = valueOf(await place(await cervesaOrder()));
+  const first = valueOf(await place(await birraOrder()));
   assert.equal(first.order.status, 'placed');
   assert.equal(first.order.number, 1);
   assert.equal(first.order.paymentState, 'unpaid');
   assert.equal(first.order.money.dueCents, 250);
   const token = first.customer?.token;
   assert.ok(token !== undefined);
-  assert.equal(problemCode(await place(await cervesaOrder(), token)), 'unpaidLimitReached');
-  assert.equal(problemCode(await place(await cervesaOrder({}, 13))), 'unpaidLimitReached');
+  assert.equal(problemCode(await place(await birraOrder(), token)), 'unpaidLimitReached');
+  assert.equal(problemCode(await place(await birraOrder({}, 13))), 'unpaidLimitReached');
   const mine = valueOf(await client.listOrders({ eventId, auth: token }));
   assert.deepEqual(
     mine.items.map((order) => order.id),
@@ -118,7 +130,7 @@ test('paying at handover: placed with a number, a new customer, then the unpaid 
 });
 
 test('paying now: awaiting payment with a client secret, then placed with its number once paid', async () => {
-  const created = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+  const created = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' })));
   assert.equal(created.order.status, 'awaitingPayment');
   assert.equal(created.order.number, undefined);
   assert.ok(created.order.expiresAt !== undefined);
@@ -137,7 +149,7 @@ test('paying now: awaiting payment with a client secret, then placed with its nu
 });
 
 test('an order awaiting payment expires at once through the control API: its stock back, nothing more to pay', async () => {
-  const created = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+  const created = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' })));
   const token = created.customer?.token;
   assert.ok(token !== undefined);
   await control(`orders/${created.order.id}/expire`);
@@ -149,18 +161,19 @@ test('an order awaiting payment expires at once through the control API: its sto
 });
 
 test('refusals: price changed, sold out, unknown table, a broken body, paused, closed', async () => {
-  assert.equal(problemCode(await place(await cervesaOrder({ expectedTotalCents: 200 }))), 'priceChanged');
-  const pizza = await menuEntry('Tall de pizza');
-  const variant = pizza.variants[0];
+  assert.equal(problemCode(await place(await birraOrder({ expectedTotalCents: 200 }))), 'priceChanged');
+  const bikini = await menuEntry('Bikini');
+  await control(`entries/${bikini.id}`, { availability: { kind: 'limited', remaining: 8 } });
+  const variant = bikini.variants[0];
   assert.ok(variant !== undefined);
   const tooMany = await place({
-    lines: [{ kind: 'menuEntry', menuEntryId: pizza.id, variantId: variant.id, optionIds: [], quantity: 9 }],
+    lines: [{ kind: 'menuEntry', menuEntryId: bikini.id, variantId: variant.id, optionIds: [], quantity: 9 }],
     handover: { kind: 'pickup' },
     paymentChoice: 'payNow',
-    expectedTotalCents: 2700,
+    expectedTotalCents: 3150,
   });
   assert.ok(!tooMany.ok && tooMany.error.kind === 'problem' && tooMany.error.problem.code === 'soldOut' && tooMany.error.problem.remaining === 8);
-  assert.equal(problemCode(await place(await cervesaOrder({ handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'zzzzz' } } }))), 'unknownTable');
+  assert.equal(problemCode(await place(await birraOrder({ handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'zzzzz' } } }))), 'unknownTable');
   const broken = await fetch(`${mock.origin}/v1/events/${eventId}/orders`, {
     method: 'POST',
     headers: { 'Comandes-Client': MOCK_CLIENT_KEY, 'Idempotency-Key': `"${key()}"`, 'Content-Type': 'application/json' },
@@ -169,13 +182,13 @@ test('refusals: price changed, sold out, unknown table, a broken body, paused, c
   assert.equal(broken.status, 400);
   assert.equal(broken.headers.get('Content-Type'), 'application/problem+json');
   await control('event', { paused: true, message: 'La barra està plena' });
-  assert.equal(problemCode(await place(await cervesaOrder())), 'orderingPaused');
+  assert.equal(problemCode(await place(await birraOrder())), 'orderingPaused');
   await control('event', { paused: false, open: false });
-  assert.equal(problemCode(await place(await cervesaOrder())), 'eventNotOpen');
+  assert.equal(problemCode(await place(await birraOrder())), 'eventNotOpen');
 });
 
 test('idempotency: the same key replays the same order; a different body is refused; a missing key too', async () => {
-  const order = await cervesaOrder();
+  const order = await birraOrder();
   const idempotencyKey = key();
   const first = valueOf(await client.createOrder({ eventId, order, idempotencyKey }));
   const replay = valueOf(await client.createOrder({ eventId, order, idempotencyKey }));
@@ -192,7 +205,7 @@ test('idempotency: the same key replays the same order; a different body is refu
 });
 
 test('a customer cancels until ready: paid on the phone it is refunded; paid at the bar it needs the bar', async () => {
-  const paidNow = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+  const paidNow = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' })));
   const token = paidNow.customer?.token;
   assert.ok(token !== undefined);
   await control(`orders/${paidNow.order.id}/pay`);
@@ -205,7 +218,7 @@ test('a customer cancels until ready: paid on the phone it is refunded; paid at 
   assert.equal(refunded.refunds[0]?.status, 'succeeded');
   assert.equal(refunded.cancellation?.by, 'customer');
 
-  const atHandover = valueOf(await place(await cervesaOrder(), token));
+  const atHandover = valueOf(await place(await birraOrder(), token));
   await control(`orders/${atHandover.order.id}/pay`);
   const cash = valueOf(await client.getOrder({ eventId, orderId: atHandover.order.id, auth: token }));
   assert.equal(cash.payments[0]?.method, 'cash');
@@ -222,23 +235,24 @@ test('a customer cancels until ready: paid on the phone it is refunded; paid at 
 });
 
 test('an order paid now expires without its payment, and gives its stock back', async () => {
-  const pizza = await menuEntry('Tall de pizza');
-  const variant = pizza.variants[0];
+  const bikini = await menuEntry('Bikini');
+  await control(`entries/${bikini.id}`, { availability: { kind: 'limited', remaining: 8 } });
+  const variant = bikini.variants[0];
   assert.ok(variant !== undefined);
   const created = valueOf(
     await place({
-      lines: [{ kind: 'menuEntry', menuEntryId: pizza.id, variantId: variant.id, optionIds: [], quantity: 8 }],
+      lines: [{ kind: 'menuEntry', menuEntryId: bikini.id, variantId: variant.id, optionIds: [], quantity: 8 }],
       handover: { kind: 'pickup' },
       paymentChoice: 'payNow',
-      expectedTotalCents: 2400,
+      expectedTotalCents: 2800,
     }),
   );
-  assert.deepEqual((await menuEntry('Tall de pizza')).availability, { kind: 'soldOut', cause: 'stock' });
+  assert.deepEqual((await menuEntry('Bikini')).availability, { kind: 'soldOut', cause: 'stock' });
   await new Promise((resolve) => setTimeout(resolve, 500));
   const token = created.customer?.token;
   assert.ok(token !== undefined);
   assert.equal(valueOf(await client.getOrder({ eventId, orderId: created.order.id, auth: token })).status, 'expired');
-  assert.deepEqual((await menuEntry('Tall de pizza')).availability, { kind: 'limited', remaining: 8 });
+  assert.deepEqual((await menuEntry('Bikini')).availability, { kind: 'limited', remaining: 8 });
 });
 
 test('the illustrations and icons come from comandes’s design folder', { skip: !hasDesign && 'no ../comandes/design here' }, async () => {
@@ -265,7 +279,7 @@ test('order numbers: the first after the last issued that no open order holds; p
 test('numbers count up as orders are placed', async () => {
   const numbers: number[] = [];
   for (let index = 0; index < 3; index += 1) {
-    const created = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+    const created = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' })));
     await control(`orders/${created.order.id}/pay`);
     const token = created.customer?.token;
     assert.ok(token !== undefined);
@@ -285,8 +299,8 @@ test('the card entries: the scoped secret key PATCHes them, absolute and harmles
   assert.deepEqual(updated.availability, { kind: 'unavailable', reason: 'Durant la quina' });
   const again = valueOf(await client.updateMenuEntry({ eventId, entryId, patch, secretKey: MOCK_SECRET_KEY }));
   assert.equal(again.updatedAt, updated.updatedAt);
-  const cervesa = await menuEntry('Cervesa');
-  assert.equal(problemCode(await client.updateMenuEntry({ eventId, entryId: cervesa.id, patch: { availability: { kind: 'soldOut' } }, secretKey: MOCK_SECRET_KEY })), 'forbidden');
+  const birra = await menuEntry('Birra');
+  assert.equal(problemCode(await client.updateMenuEntry({ eventId, entryId: birra.id, patch: { availability: { kind: 'soldOut' } }, secretKey: MOCK_SECRET_KEY })), 'forbidden');
   assert.equal(problemCode(await client.updateMenuEntry({ eventId, entryId, patch: { availability: { kind: 'available' } }, secretKey: 'csk_wrong' })), 'unauthorized');
   assert.equal(problemCode(await place(cardOrder(entryId, variantId))), 'unavailable');
 });
@@ -296,14 +310,14 @@ test('customers come with a proof signed by the mock’s cpr_ key, and GET custo
   assert.ok(typeof info === 'object' && info !== null && 'proofKey' in info);
   assert.equal(info.proofKey, MOCK_PROOF_KEY);
 
-  const first = valueOf(await place(await cervesaOrder()));
+  const first = valueOf(await place(await birraOrder()));
   const customer = first.customer;
   assert.ok(customer !== undefined);
   assert.ok(await verifyCustomerProof(MOCK_PROOF_KEY, eventId, customer.customerId, customer.customerProof));
   assert.equal(await verifyCustomerProof(MOCK_PROOF_KEY, 'evt_other', customer.customerId, customer.customerProof), false);
   const me = valueOf(await client.getMyCustomer({ eventId, customerToken: customer.token }));
   assert.deepEqual(me, { customerId: customer.customerId, customerProof: customer.customerProof });
-  const second = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' }), customer.token));
+  const second = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' }), customer.token));
   assert.equal(second.customer, undefined);
 
   const issued = valueOf(await client.createCustomer({ eventId, idempotencyKey: key() }));
@@ -326,23 +340,23 @@ test('paying now under Stripe’s 0,50 € minimum is amountTooLow; the same ord
 });
 
 test('the control API changes any entry as a manager would: a price, an option sold out, sold out, back', async () => {
-  const cervesa = await menuEntry('Cervesa');
-  const [daura] = cervesa.variants.slice(1);
+  const birra = await menuEntry('Birra');
+  const [daura] = birra.variants.slice(1);
   assert.ok(daura !== undefined);
-  const priced = await control(`entries/${cervesa.id}`, { prices: { variants: [{ variantId: daura.id, priceCents: 300 }] } });
+  const priced = await control(`entries/${birra.id}`, { prices: { variants: [{ variantId: daura.id, priceCents: 300 }] } });
   assert.ok(typeof priced === 'object' && priced !== null && 'variants' in priced);
-  assert.equal((await menuEntry('Cervesa')).variants[1]?.priceCents, 300);
+  assert.equal((await menuEntry('Birra')).variants[1]?.priceCents, 300);
   const combinat = await menuEntry('Combinat');
   const redBull = combinat.optionGroups[1]?.options.find((option) => option.name === 'Red Bull');
   assert.ok(redBull !== undefined);
   await control(`entries/${combinat.id}`, { soldOutOptionIds: [redBull.id], prices: { options: [{ optionId: redBull.id, priceDeltaCents: 150 }] } });
   const after = (await menuEntry('Combinat')).optionGroups[1]?.options.find((option) => option.id === redBull.id);
   assert.deepEqual([after?.soldOut, after?.priceDeltaCents], [true, 150]);
-  await control(`entries/${cervesa.id}`, { availability: { kind: 'soldOut' } });
-  assert.equal((await menuEntry('Cervesa')).availability.kind, 'soldOut');
-  await control(`entries/${cervesa.id}`, { availability: { kind: 'available' }, prices: { variants: [{ variantId: daura.id, priceCents: 250 }] } });
-  assert.equal((await menuEntry('Cervesa')).availability.kind, 'available');
-  const refused = await fetch(`${mock.origin}/_mock/entries/${cervesa.id}`, { method: 'POST', body: JSON.stringify({ prices: { variants: [{ variantId: daura.id, priceCents: -1 }] } }) });
+  await control(`entries/${birra.id}`, { availability: { kind: 'soldOut' } });
+  assert.equal((await menuEntry('Birra')).availability.kind, 'soldOut');
+  await control(`entries/${birra.id}`, { availability: { kind: 'available' }, prices: { variants: [{ variantId: daura.id, priceCents: 250 }] } });
+  assert.equal((await menuEntry('Birra')).availability.kind, 'available');
+  const refused = await fetch(`${mock.origin}/_mock/entries/${birra.id}`, { method: 'POST', body: JSON.stringify({ prices: { variants: [{ variantId: daura.id, priceCents: -1 }] } }) });
   assert.equal(refused.status, 400);
 });
 
@@ -373,7 +387,7 @@ test('the streams: the public one carries the event, the menu and the ready boar
   await until(() => publicEvents.length === 1);
   assert.equal(publicEvents[0]?.type, 'snapshot');
 
-  const created = valueOf(await place(await cervesaOrder()));
+  const created = valueOf(await place(await birraOrder()));
   const token = created.customer?.token;
   assert.ok(token !== undefined);
   const customerEvents: CustomerStreamEvent[] = [];
@@ -412,4 +426,56 @@ test('CORS: localhost and quina.barrakudesbegur.org, with a day-long preflight',
   assert.equal(other.headers.get('Access-Control-Allow-Origin'), null);
   const local = await fetch(`${mock.origin}/v1/events/${eventId}`, { headers: { Origin: 'http://localhost:5174', 'Comandes-Client': MOCK_CLIENT_KEY } });
   assert.equal(local.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5174');
+});
+
+test('shared stock: Nestea sold as a Refresc and as a Combinat’s mixer takes from one count, refused in order, given back', async () => {
+  const nesteaOf = async () => {
+    const refresc = await menuEntry('Refresc');
+    const combinat = await menuEntry('Combinat');
+    const variant = refresc.variants.find((candidate) => candidate.name === 'Nestea');
+    const option = combinat.optionGroups[1]?.options.find((candidate) => candidate.name === 'Nestea');
+    const gin = combinat.optionGroups[0]?.options.find((candidate) => candidate.name === 'Ginebra');
+    assert.ok(variant !== undefined && option !== undefined && gin !== undefined);
+    return { refresc, combinat, variant, option, gin };
+  };
+  const first = await nesteaOf();
+  assert.deepEqual([first.variant.stockLink?.stockItemId, first.variant.soldOut, first.variant.remaining], [SEED.stock.nestea, false, undefined], '25 left: no count shown');
+  await control(`stock/${SEED.stock.nestea}`, { remaining: 2 });
+  const two = await nesteaOf();
+  assert.deepEqual([two.variant.remaining, two.option.remaining], [2, 2], '«Queden 2» on both');
+  const refrescLine: OrderLineInput = { kind: 'menuEntry', menuEntryId: two.refresc.id, variantId: two.variant.id, optionIds: [], quantity: 1 };
+  const combinatLine = (quantity: number): OrderLineInput => ({
+    kind: 'menuEntry',
+    menuEntryId: two.combinat.id,
+    variantId: two.combinat.variants[0]?.id ?? '',
+    optionIds: [two.gin.id, two.option.id],
+    quantity,
+  });
+  const refused = await place({ lines: [refrescLine, combinatLine(2)], handover: { kind: 'pickup' }, paymentChoice: 'atHandover', expectedTotalCents: 1200 });
+  assert.ok(!refused.ok && refused.error.kind === 'problem');
+  assert.deepEqual(
+    refused.error.problem.code === 'optionSoldOut' ? [refused.error.problem.optionId, refused.error.problem.remaining, refused.error.problem.requested] : refused.error.problem.code,
+    [two.option.id, 1, 2],
+    'the Refresc took 1 of the 2 first',
+  );
+  const placed = valueOf(await place({ lines: [refrescLine, combinatLine(1)], handover: { kind: 'pickup' }, paymentChoice: 'atHandover', expectedTotalCents: 700 }));
+  const none = await nesteaOf();
+  assert.deepEqual([none.variant.soldOut, none.variant.remaining, none.option.soldOut, none.option.soldOutCause, none.option.remaining], [true, 0, true, 'stock', 0]);
+  const soldOut = await place({ lines: [refrescLine], handover: { kind: 'pickup' }, paymentChoice: 'atHandover', expectedTotalCents: 200 });
+  assert.ok(!soldOut.ok && soldOut.error.kind === 'problem' && soldOut.error.problem.code === 'soldOut');
+  assert.equal(soldOut.error.problem.variantId, two.variant.id);
+  assert.deepEqual(none.combinat.suggestions?.map((pick) => pick.label), ['Gintònic', 'Roncola', 'Vodka llimona', 'Whisky-cola']);
+  await control(`orders/${placed.order.id}/cancel`);
+  assert.deepEqual((await nesteaOf()).variant.remaining, 2, 'the cancelled order gave its 2 back');
+  // Above 5 the phone sees no count; comandes still refuses with the exact one.
+  await control(`stock/${SEED.stock.nestea}`, { remaining: 7 });
+  const many = await place({ lines: [combinatLine(8)], handover: { kind: 'pickup' }, paymentChoice: 'payNow', expectedTotalCents: 4000 });
+  assert.ok(!many.ok && many.error.kind === 'problem' && many.error.problem.code === 'optionSoldOut');
+  assert.deepEqual([many.error.problem.remaining, many.error.problem.stockItemId], [7, SEED.stock.nestea]);
+});
+
+test('a card’s ticket starts ready at «Cartrons», which prepares nothing', async () => {
+  const { entryId, variantId } = SEED.cards.normal;
+  const order = valueOf(await place({ ...cardOrder(entryId, variantId), paymentChoice: 'atHandover' })).order;
+  assert.deepEqual(order.tickets.map((ticket) => [ticket.stationId, ticket.status]), [[SEED.stations.cartrons, 'ready']]);
 });

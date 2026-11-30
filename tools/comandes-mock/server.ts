@@ -130,6 +130,10 @@ const EventControlSchema = z.object({
   paused: z.exactOptional(z.boolean()),
   message: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(120))),
 });
+/** A manager's change of an entry: the integration's PATCH, and `allowNotes` (members only in comandes). */
+const ManagerPatchSchema = z.extend(MenuEntryPatchSchema, { allowNotes: z.exactOptional(z.boolean()) });
+/** A stock item counted by a manager (comandes's MAX_STOCK_COUNT is 100 000). */
+const StockControlSchema = z.object({ remaining: z.int().check(z.gte(0), z.lte(100_000)) });
 
 export async function startMock(options: MockOptions): Promise<MockServer> {
   const now = options.now ?? Date.now;
@@ -388,11 +392,19 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       return change.success ? answer(200, event.setEvent(change.data)) : invalid(issuesOf(change.error, ['body']));
     }
     if (method === 'POST' && parts[0] === 'entries' && parts[1] !== undefined && parts.length === 2) {
-      // A manager's change, of any entry: the PATCH's fields (prices, availability, sold-out options), no scope.
-      const change = MenuEntryPatchSchema.safeParse(body);
+      // A manager's change, of any entry: the PATCH's fields (prices, availability, sold-out options) and whether it
+      // takes a note, no scope.
+      const change = ManagerPatchSchema.safeParse(body);
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
       const updated = event.patchEntry(parts[1], change.data);
       return updated.ok ? answer(200, updated.value) : fromProblem(updated.problem);
+    }
+    if (method === 'POST' && parts[0] === 'stock' && parts[1] !== undefined && parts.length === 2) {
+      // A manager's count of a shared stock item (`SEED.stock`): every entry linked to it shows it.
+      const change = StockControlSchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const counted = event.setStock(parts[1], change.data.remaining);
+      return counted.ok ? answer(200, counted.value) : fromProblem(counted.problem);
     }
     const action = CONTROL_ACTIONS.find((candidate) => candidate === parts[2]);
     if (method === 'POST' && parts[0] === 'orders' && parts[1] !== undefined && action !== undefined && parts.length === 3) {

@@ -161,7 +161,7 @@ describe('the cloud against the local comandes', () => {
       const doors = await synced();
       assert.deepEqual(doors.event, { ok: true, name: 'Quina Musical 2026 (mock)' });
       assert.deepEqual(doors.problems, []);
-      assert.deepEqual(await cardEntries(), { normal: '1500 available', especial: '500 available' });
+      assert.deepEqual(await cardEntries(), { normal: '1200 available', especial: '500 available' });
 
       // Quina 1's Intro: normal cards off sale (its price already the next round's), the especial untouched.
       await laptop.upload(builder.entries.slice(at.get('doors'), at.get('intro 1')));
