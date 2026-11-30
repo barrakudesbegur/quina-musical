@@ -309,7 +309,13 @@ export class CloudLink {
       if (isCloudMessage(message)) this.guarded(`cloud ${message.type}`, () => this.onCloudMessage(message));
     });
     ws.on('unexpected-response', (_request, response) => {
-      this.log(`cloud: refused with HTTP ${response.statusCode} (check the Access service token)`);
+      // 503: the cloud couldn't take the laptop now (its alarm or «online» wasn't saved: a day its writes are refused, or a
+      // GameRoom call that failed); nothing changed there. Anything else is Access's answer.
+      this.log(
+        response.statusCode === 503
+          ? 'cloud: refused for now with HTTP 503 (the cloud could not take the laptop: maybe its writes are refused today); retrying'
+          : `cloud: refused with HTTP ${response.statusCode} (check the Access service token)`,
+      );
       ws.terminate();
     });
     ws.on('close', (code, reason) => {

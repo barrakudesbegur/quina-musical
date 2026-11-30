@@ -80,7 +80,12 @@ export class JournalCopy {
   private writeToDisk(): void {
     try {
       if (this.currentUnwritten && this.currentGameId !== null) {
-        writeAtomic(path.join(this.dir, 'current'), this.currentGameId);
+        try {
+          writeAtomic(path.join(this.dir, 'current'), this.currentGameId);
+        } catch (error) {
+          this.dropStalePointer();
+          throw error;
+        }
         this.currentUnwritten = false;
       }
       while (this.unwritten.length > 0) {
@@ -91,6 +96,27 @@ export class JournalCopy {
       this.writeError = null;
     } catch (error) {
       this.writeError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  /**
+   * The `current` on disk still names the previous Game: a link restarted now would say hello with it, and the cloud
+   * would switch every phone back to that Game until the show's entries came. So it is removed (or emptied, where the
+   * folder refuses a removal but the file takes a write), and a restart starts with no Game, as a new laptop does: it
+   * asks the show's journal from 1 and takes the cloud's current Game. Written again with the next entry the disk takes.
+   */
+  private dropStalePointer(): void {
+    const file = path.join(this.dir, 'current');
+    try {
+      fs.rmSync(file, { force: true });
+      return;
+    } catch {
+      // a folder that refuses changes: empty the file in place instead
+    }
+    try {
+      fs.truncateSync(file, 0);
+    } catch {
+      // nothing more to try: the disk refuses everything (the warning says so)
     }
   }
 

@@ -28,11 +28,8 @@ export const MESSAGE_CAPS = Object.freeze({
 
 export type CappedRole = keyof typeof MESSAGE_CAPS.perWindow;
 
-/**
- * The close code for a socket over its cap. Cloud-only (the link and the browsers reconnect on any code but the link's
- * `replaced`), so it is no part of the link protocol's CLOSE.
- */
-export const FLOOD_CLOSE = 4429;
+/** The close code for a socket over its cap (close-codes.ts). */
+export { FLOOD_CLOSE } from './close-codes.ts';
 
 /** One socket's messages over the last `windowMs`. */
 export class MessageRate {

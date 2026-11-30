@@ -50,6 +50,7 @@ import { cloudConsoleIds, isConsoleRole, isLaptopOnlyCommand, mergedClients, onl
 import { UsageCounter, usageReport, type DailyUsage, type UsageReport } from './domain/usage.ts';
 import { WRITE_GUARD, WriteGuard, statementOf, type Statement, type WriteGuardState } from './domain/write-guard.ts';
 import { FLOOD_CLOSE, MessageRate, floodReason, type CappedRole } from './domain/rate-cap.ts';
+import { TRY_AGAIN_CLOSE } from './domain/close-codes.ts';
 import { ingest } from './domain/ingest.ts';
 import { projectEntry, projectEvent, type ProjectionContext } from './domain/projection.ts';
 import {
@@ -66,12 +67,6 @@ import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type Cl
 
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
 export const IDENTITY_HEADER = 'x-quina-identity';
-
-/**
- * The close code for a laptop's socket the cloud couldn't serve now (its hello's Game switch wasn't saved): reconnect and
- * say hello again. Cloud-only, as FLOOD_CLOSE: the link reconnects on any code but `replaced`.
- */
-export const TRY_AGAIN_CLOSE = 4503;
 
 const SCHEMA_VERSION = 1;
 

@@ -11,6 +11,7 @@ import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
 import { PROTOCOL_VERSION } from '@quina/protocol';
 import { CloudLink } from '../../laptop/link.ts';
 import { JournalCopy } from '../../laptop/journal-copy.ts';
+import { TRY_AGAIN_CLOSE } from '../../src/domain/close-codes.ts';
 import { LOCAL_PLAN_FILE } from '../../../show/relay/plan.ts';
 import { fakeRelay } from '../../loadtest/fake-relay.ts';
 import { freePort } from '../../loadtest/dev-server.ts';
@@ -39,7 +40,9 @@ type Message = { type: string } & Record<string, unknown>;
  * A stand-in cloud: it records what the laptop sends and answers as the GameRoom would: a welcome to a hello, an ack to
  * each upload (the cloud has them all), and to a link.plan its own plan back (it keeps its newer one).
  */
-async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }) {
+async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }, { closeHellos = 0 } = {}) {
+  /** Hellos for a Game answered by closing the socket with the GameRoom's TRY_AGAIN_CLOSE, as when its switch isn't saved. */
+  let toClose = closeHellos;
   const port = await freePort();
   const received: Message[] = [];
   const sockets = new Set<ServerSocket>();
@@ -54,6 +57,10 @@ async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }) {
       ws.on('message', (data) => {
         const m = JSON.parse(String(data)) as Message;
         received.push(m);
+        if (m.type === 'link.hello' && m.gameId !== null && toClose > 0) {
+          toClose -= 1;
+          return ws.close(TRY_AGAIN_CLOSE, 'the cloud could not switch to this Game now: reconnect and say hello again');
+        }
         if (m.type === 'link.hello') {
           send(ws, { type: 'cloud.welcome', edition: '26', gameId: m.gameId, ackSeq: 0, current: null });
           send(ws, { type: 'cloud.plan', ...cloudPlan });
@@ -193,5 +200,83 @@ test('a handler that throws is logged once and the link carries on: it never end
     link.stop();
     await relay.close();
     await cloud.close();
+  }
+});
+
+test("a hello the cloud closes with TRY_AGAIN_CLOSE (its Game switch wasn't saved): the link reconnects, says hello again and uploads", async () => {
+  const dataDir = tempDir('quina-link-try-again-');
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud({ plan: null, savedAtMs: 0 }, { closeHellos: 2 });
+  const lines: string[] = [];
+  const link = newLink(relay.url, cloud.url, dataDir, lines);
+  const game = new JournalBuilder('g-try-again').startRound().land(2);
+  try {
+    link.start();
+    await until('the link online', () => cloud.of('link.hello').length > 0);
+    relay.journal(game.entries); // the show's new Game: the link says hello with it, and the cloud closes the socket (twice)
+    await until('every entry uploaded', () => cloud.of('link.journal').some((m) => (m.entries as { seq: number }[]).some((e) => e.seq === game.entries.length)));
+    // Its hello on each new connection's open, as always: no hello was sent again on the closed ones.
+    assert.deepEqual(cloud.of('link.hello').map((m) => m.gameId), [null, 'g-try-again', 'g-try-again', 'g-try-again']);
+    assert.equal(lines.filter((l) => l.includes(`cloud: closed (${TRY_AGAIN_CLOSE} the cloud could not switch`)).length, 2, 'the reason is logged');
+    assert.equal(link.status().cloud, 'online');
+  } finally {
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+/** A journal copy whose `current` says g-old, the Game the show played before. */
+function copyOnOldGame(prefix: string): string {
+  const dataDir = tempDir(prefix);
+  const old = new JournalCopy(dataDir);
+  for (const entry of new JournalBuilder('g-old').startRound().land(2).entries) old.add(entry);
+  assert.equal(new JournalCopy(dataDir).currentGameId, 'g-old');
+  return dataDir;
+}
+
+test("a new Game whose `current` pointer the disk refuses: the stale one is removed, so a restarted link doesn't switch the phones back", async () => {
+  const dataDir = copyOnOldGame('quina-copy-pointer-');
+  const blocker = path.join(dataDir, 'current.tmp');
+  fs.mkdirSync(blocker); // the pointer's write (to current.tmp, then a rename) fails, as on a full disk
+  const copy = new JournalCopy(dataDir);
+  const game = new JournalBuilder('g-new').startRound().land(2);
+  assert.equal(copy.add(game.entries[0]), 'new');
+  assert.equal(copy.currentGameId, 'g-new');
+  assert.ok(copy.writeError, 'the refusal is known (the link says it loudly)');
+  assert.equal(new JournalCopy(dataDir).currentGameId, null, 'a restart has no Game, rather than the previous one');
+
+  // A link restarted now says hello with no Game: the cloud switches nothing.
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud({ plan: null, savedAtMs: 0 });
+  const link = newLink(relay.url, cloud.url, dataDir, []);
+  try {
+    link.start();
+    await until('its first hello', () => cloud.of('link.hello').length > 0);
+    assert.equal(cloud.of('link.hello')[0]?.gameId, null);
+  } finally {
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+
+  // Once the disk takes it, the next entry writes the pointer again.
+  fs.rmdirSync(blocker);
+  assert.equal(copy.add(game.entries[1]), 'new');
+  assert.equal(copy.writeError, null);
+  assert.equal(new JournalCopy(dataDir).currentGameId, 'g-new');
+});
+
+test('the same with a folder that refuses changes: the stale pointer is emptied in place', { skip: asRoot }, () => {
+  const dataDir = copyOnOldGame('quina-copy-pointer-ro-');
+  fs.chmodSync(dataDir, 0o555); // nothing can be made or removed in it; the pointer file itself still takes a write
+  try {
+    const copy = new JournalCopy(dataDir);
+    assert.equal(copy.add(new JournalBuilder('g-new').startRound().entries[0]), 'new');
+    assert.ok(copy.writeError);
+    assert.equal(fs.existsSync(path.join(dataDir, 'current')), true);
+    assert.equal(new JournalCopy(dataDir).currentGameId, null);
+  } finally {
+    fs.chmodSync(dataDir, 0o755);
   }
 });
