@@ -42,6 +42,7 @@
   let narrow = $state<TabId>('two');
   let withExtra = $state<TabId>('two');
   let three3 = $state<TabId>('one');
+  let onlyLast = $state<TabId>('five');
   let mode = $state<'a' | 'b'>('a');
   let shown = $state(true);
   let name = $state('');
@@ -138,9 +139,10 @@
   <p class="ds-prose">
     Folder tabs over one panel: <code>tabs</code> (<code>id</code>, <code>label</code>, <code>icon</code>, <code>badge</code>),
     <code>selected</code>, <code>label</code>, <code>panel</code> (a snippet), <code>extras</code> (a snippet per tab id: the tab’s own control,
-    drawn on the selected tab, D-g, #41), <code>sound</code>. The tabs and their focus ring sit behind the panel (#39); the bar’s insets
-    are equal (#40). When the tabs’ own width is too small, the tabs that aren’t selected show their icon only (a container query,
-    #44). Arrows, Home and End move and select.
+    drawn on the selected tab, D-g, #41), <code>collapsed</code>, <code>sound</code>; a tab’s <code>disabled</code> fades it and the arrows skip it.
+    The tabs and their focus ring sit behind the panel (#39); the bar’s insets are equal (#40), clear of the panel’s corner (F40), and the bar is
+    always as tall as the selected tab, so switching never moves the panel (F40). When the tabs’ own width is too small, or with
+    <code>collapsed</code>, the tabs that aren’t selected show their icon only (a container query, #44). Arrows, Home and End move and select.
   </p>
   {#snippet body(id: string)}<p class="ds-prose">Contingut de la pestanya «{FIVE.find((t) => t.id === id)?.label}».</p>{/snippet}
   {#snippet modes()}<SegmentedControl size="s" class="ds-gallery__tab-modes" label="Mode" options={[{ id: 'a', label: 'Una', icon: 'music' }, { id: 'b', label: 'Altra', icon: 'grid' }]} bind:value={mode} />{/snippet}
@@ -154,6 +156,8 @@
     {@render cell('extras: a segmented control on «Segona», a switch on «Tercera»; the others collapse to make room', t3)}
     {#snippet t4()}<div class="ds-gallery__tabs" style:width="30rem"><Tabs tabs={FIVE.slice(0, 3)} bind:selected={three3} label="Tres" panel={body} /></div>{/snippet}
     {@render cell('three tabs: wider padding', t4)}
+    {#snippet t5()}<div class="ds-gallery__tabs" style:width="46rem"><Tabs tabs={FIVE.map((t) => (t.id === 'five' ? t : { ...t, disabled: true }))} bind:selected={onlyLast} label="Només una" panel={body} collapsed /></div>{/snippet}
+    {@render cell('collapsed, the others disabled: one usable tab at any width (the console’s Break, F54)', t5)}
   </div>
 </section>
 

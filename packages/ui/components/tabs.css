@@ -4,8 +4,8 @@
  * ::after, tethered to the selected tab by anchor positioning) is in front of the panel and hides its top line under
  * the selected tab, so the two read as one piece; the extra control is in front of all.
  * Narrow (#44): a container query collapses the tabs that aren't selected to their icon. The widths below are the
- * tab bars' natural widths (five tabs ≈ 34.5 rem with their labels, 35.75 with «Dempeus»; with a selected tab's extra control, more), so
- * a bar collapses exactly when its labels would no longer fit.
+ * tab bars' natural widths with their 1 rem insets (F40) (five tabs ≈ 35.5 rem with their labels, 36.75 with «Dempeus»;
+ * with a selected tab's extra control, more), so a bar collapses exactly when its labels would no longer fit.
  * Every size is a custom property in :where().
  */
 
@@ -15,8 +15,9 @@
   --tabs-idle-h: 42px;
   --tabs-selected-h: 48px;
   --tabs-gap: 4px;
-  /* the bar's inset, the same at both ends (#40) */
-  --tabs-inset: var(--space-2);
+  /* the bar's inset, the same at both ends (#40): the panel's corner radius less its line (F40), so the first tab
+     stands where the panel's top line runs straight, not on its corner's curve (8 px hung on it) */
+  --tabs-inset: calc(var(--tabs-panel-radius) - var(--tabs-line));
   --tabs-pad-inline: var(--space-2);
   --tabs-radius: var(--radius-md);
   --tabs-font: var(--text-md);
@@ -41,10 +42,14 @@
 }
 
 /* ---- the bar ----------------------------------------------------------------------------------------------------- */
+/* As tall as the selected tab, always (F40): while one tab rises and the other sinks, neither is the full height for
+   a moment, and a bar sized by its tabs shrank under them, moving the panel up and down (the jitter). */
 .tabs__bar {
   position: relative;
   display: flex;
   flex: none;
+  box-sizing: content-box;
+  height: var(--tabs-selected-h);
   min-width: 0;
   padding-inline: var(--tabs-inset);
 }
@@ -105,7 +110,7 @@
       background-color var(--tabs-dur) var(--ease-out);
   }
 
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .tabs__tab:active:not([aria-selected='true']) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .tabs__tab:active:not([aria-selected='true'], :disabled) {
     translate: 0 3px;
     transition-duration: var(--tabs-dur), var(--dur-press, 80ms), var(--tabs-dur);
   }
@@ -261,35 +266,40 @@
   text-overflow: ellipsis;
 }
 
-@container tabs (width < 28rem) {
+@container tabs (width < 28.5rem) {
   .tabs[data-count='4']:not([data-extra]) > .tabs__bar {
     --tabs-collapsed: yes;
   }
 }
 
-@container tabs (width < 36rem) {
+@container tabs (width < 37rem) {
   .tabs[data-count='5']:not([data-extra]) > .tabs__bar {
     --tabs-collapsed: yes;
   }
 }
 
-@container tabs (width < 41rem) {
+@container tabs (width < 41.5rem) {
   .tabs[data-count='6']:not([data-extra]) > .tabs__bar {
     --tabs-collapsed: yes;
   }
 }
 
 /* With the selected tab's extra control (a segmented control or a switch, up to about 14 rem) */
-@container tabs (width < 42rem) {
+@container tabs (width < 42.5rem) {
   .tabs[data-extra]:is([data-count='2'], [data-count='3']) > .tabs__bar {
     --tabs-collapsed: yes;
   }
 }
 
-@container tabs (width < 52rem) {
+@container tabs (width < 52.5rem) {
   .tabs[data-extra]:is([data-count='4'], [data-count='5'], [data-count='6']) > .tabs__bar {
     --tabs-collapsed: yes;
   }
+}
+
+/* `collapsed`: at any width (the console's Break, F54) */
+.tabs[data-collapsed] > .tabs__bar {
+  --tabs-collapsed: yes;
 }
 
 @container style(--tabs-collapsed: yes) {

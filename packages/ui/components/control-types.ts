@@ -33,6 +33,8 @@ export interface TabSpec<T extends string = string> {
   readonly icon: IconName;
   /** A count after the label («Premis, 3»). */
   readonly badge?: string | number | null;
+  /** It can't be chosen now (faded; the arrows skip it). */
+  readonly disabled?: boolean;
 }
 
 /** B4 · Chip. */

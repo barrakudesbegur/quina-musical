@@ -11,6 +11,11 @@
     (Safari before 26: an iPad on iPadOS 18), the selected tab's edges are measured instead (tabs.css).
   - **Narrow** (#44, the user's pick): a container query on the tabs collapses the tabs that aren't selected to their
     icon (the label stays as the accessible name); the selected one shows its icon, label and extra control.
+    `collapsed` does the same at any width (the console's Break, where only Efectes is usable: F54).
+  - **Disabled** (a tab's `disabled`): faded, never chosen; the arrows skip it.
+  - **Steady** (F40): the bar is always as tall as the selected tab, so the tabs rising and sinking never move the
+    panel; the bar's insets are the panel's corner radius less its line, so the first tab stands clear of the corner's
+    curve.
   - **The panel is in front** (#39): the tabs, their focus ring included, sit behind the panel, and the selected one
     joins it through a bridge (the tabs' ::after, tethered to the selected tab) that hides the panel's top line under
     it. The bar's insets are the same at both ends (#40).
@@ -32,12 +37,14 @@
     panel: Snippet<[T]>;
     /** A tab's own control, drawn on that tab while it's selected. */
     extras?: Partial<Record<T, Snippet>>;
+    /** Every tab but the selected one shows its icon only, whatever the width. */
+    collapsed?: boolean;
     sound?: UiSound | null;
     onselect?: (id: T) => void;
     class?: string;
   }
 
-  let { tabs, selected = $bindable(), label, panel, extras = {}, sound = 'tab', onselect, class: className = '' }: Props = $props();
+  let { tabs, selected = $bindable(), label, panel, extras = {}, collapsed = false, sound = 'tab', onselect, class: className = '' }: Props = $props();
 
   const uid = $props.id();
   const buttons: HTMLButtonElement[] = $state([]);
@@ -86,6 +93,7 @@
   class="tabs {className}"
   data-count={tabs.length}
   data-extra={extra ? '' : undefined}
+  data-collapsed={collapsed || undefined}
   data-measured={at ? '' : undefined}
   style:--tabs-anchor="--tabs-{uid}"
   style:--tabs-at-top={at && `${at.top}px`}
@@ -108,6 +116,7 @@
           data-testid="tab-{tab.id}"
           data-touch={sound ?? 'none'}
           aria-selected={on}
+          disabled={tab.disabled && !on}
           tabindex={on ? 0 : -1}
           onclick={() => select(tab.id)}
           onkeydown={(e) => onkeydown(e, i)}
