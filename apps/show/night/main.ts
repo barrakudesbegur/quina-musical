@@ -18,7 +18,8 @@
 // It runs on its own (D374): the supervisor (apps/mac/supervisor) starts it detached and talks to it over its socket,
 // <home>/show.sock (night/ipc.ts's messages); its pid is in <home>/show.pid, one show per home. A supervisor that goes
 // leaves it playing, and a new one reattaches. It stops only on the supervisor's `shutdown`, SIGTERM or SIGINT. It says
-// `heartbeat` every second: a show that says nothing for 8 s is hung, and the supervisor kills and restarts it (E1).
+// `heartbeat` every second: a show that says nothing for 8 s is hung, and the supervisor kills and restarts it (E1); so
+// is one that says its audio clock is stalled (`audioStall`) for 15 s and still is 10 s after «Torna a engegar el so».
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -33,7 +34,7 @@ import { mediaFetch } from '../engine/src/hosts/node/media-fetch.ts';
 import { createEngine } from '../engine/src/runtime/engine.ts';
 import { mediaRoutes } from '../relay/media-routes.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
-import { SHOW_HEARTBEAT_MS, continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
+import { SHOW_HEARTBEAT_MS, audioStallOf, continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
 import { nodeStretchPool } from './stretch-pool.ts';
 
 /** The limiter's look-ahead in node-web-audio-api 2.3.0 (384 frames at 48 kHz, measured; Chrome's is 6 ms). */
@@ -208,8 +209,19 @@ engine.onEffect((effect) => {
 });
 // The decoded audio paged out (engine.health `pagedOut`): said once each time it starts, in the log.
 let pagedOut = false;
+// The audio clock's watchdog (D284), from the state the engine emits: the supervisor hears each change, and restarts the
+// sound, then the show, when it stays stalled (apps/mac/supervisor/children/show-watch.ts StallWatch).
+let audioStalledSinceMs: number | null = null;
 core.bus.on((message, { local }) => {
-  if (!local || !isRecord(message) || message.type !== 'engine.health') return;
+  if (!local || !isRecord(message)) return;
+  if (message.type === 'state') {
+    const since = audioStallOf(message);
+    if (since === audioStalledSinceMs) return;
+    audioStalledSinceMs = since;
+    up({ type: 'audioStall', sinceMs: since });
+    return;
+  }
+  if (message.type !== 'engine.health') return;
   up({ type: 'health', health: message as never });
   if (message.pagedOut === true && !pagedOut) console.warn(`show: the decoded audio is paged out (resident ${String(message.rssMB)} MB, decoded ${String(message.decodedMB)} MB): this Mac is short of memory and the sound may break up; close other apps`);
   pagedOut = message.pagedOut === true;
@@ -317,7 +329,7 @@ async function onDown(message: ShowDown): Promise<void> {
   }
 }
 
-started = { hello: () => [ready(), devicesMessage()], onDown };
+started = { hello: () => [ready(), devicesMessage(), ...(audioStalledSinceMs !== null ? [{ type: 'audioStall', sinceMs: audioStalledSinceMs } as const] : [])], onDown };
 process.on('SIGTERM', () => void shutdown(0));
 process.on('SIGINT', () => void shutdown(0));
 process.on('uncaughtException', (error) => {

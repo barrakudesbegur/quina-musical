@@ -61,6 +61,9 @@ export class ShowProcess {
   ready: ShowReady | null = null;
   /** When it last said anything (performance.now()): show-watch.ts's sign of life. */
   lastHeardMs = performance.now();
+  /** Its last `audioStall`: since when its audio clock has been stalled (epoch ms), or null while it advances (show-watch.ts
+   * StallWatch). */
+  audioStalledSinceMs: number | null = null;
 
   private constructor(pid: number, home: string, logFile: string, logFrom: number) {
     this.pid = pid;
@@ -123,6 +126,7 @@ export class ShowProcess {
         const message = readUp(raw);
         if (!message) return;
         if (message.type === 'ready') this.ready = message;
+        if (message.type === 'audioStall') this.audioStalledSinceMs = typeof message.sinceMs === 'number' ? message.sinceMs : null;
         if (message.type === 'ack') {
           this.pending.get(message.id)?.({ ok: message.ok, message: message.message ?? null });
           this.pending.delete(message.id);

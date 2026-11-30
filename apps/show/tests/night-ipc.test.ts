@@ -6,7 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { connectUnix, listenUnix, readDown, readLines, readUp, runningShowPid, showPidFile, takeShowLock } from '../night/ipc.ts';
+import { audioStallOf, connectUnix, listenUnix, readDown, readLines, readUp, runningShowPid, showPidFile, takeShowLock } from '../night/ipc.ts';
 
 test('readDown: only the four messages a supervisor sends, with their fields checked', () => {
   assert.deepEqual(readDown({ type: 'calibrate', id: 'a', screenId: 'screen-2' }), { type: 'calibrate', id: 'a', screenId: 'screen-2' });
@@ -23,7 +23,15 @@ test('readDown: only the four messages a supervisor sends, with their fields che
   assert.equal(readDown({ type: 'shutdown', id: 7 }), null);
   assert.equal(readUp({ type: 'testReset' })?.type, 'testReset');
   assert.equal(readUp({ type: 'heartbeat' })?.type, 'heartbeat', "the supervisor's watchdog hears it");
+  assert.deepEqual(readUp({ type: 'audioStall', sinceMs: 5 }), { type: 'audioStall', sinceMs: 5 }, "the supervisor's stall watch hears it");
   assert.equal(readUp({ type: 'whatever' }), null);
+});
+
+test("audioStallOf: the stall a state carries, as the show says it to the supervisor (`audioStall`)", () => {
+  assert.equal(audioStallOf({ type: 'state', audioStalled: { sinceMs: 1_764_500_000_000 } }), 1_764_500_000_000);
+  assert.equal(audioStallOf({ type: 'state', audioStalled: null }), null);
+  assert.equal(audioStallOf({ type: 'state' }), null, 'an older engine says nothing of it');
+  assert.equal(audioStallOf({ type: 'state', audioStalled: { sinceMs: '5' } }), null);
 });
 
 test('one show per home: a live pid file refuses another; a dead one is taken over; release removes only its own', () => {

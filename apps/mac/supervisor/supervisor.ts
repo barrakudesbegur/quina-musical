@@ -14,8 +14,8 @@ import { playableSongs } from '../../show/engine/src/analysis.ts';
 import { defaultRouteInterface, lanAddresses } from '../../show/relay/lan.ts';
 import { LINK, NIGHT_REPERTOIRE, REPO, ROOT, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
 import { forkChild, keepAwake, type Child } from './children/children.ts';
-import { ShowProcess, keepAwakeForShow, type ShowReady } from './children/show.ts';
-import { SHOW_SILENT_MS, SHOW_TERM_GRACE_MS, SHOW_WATCH_TICK_MS, SOUND_ANSWER_MS, ShowWatch, type WatchTime } from './children/show-watch.ts';
+import { ShowProcess, keepAwakeForShow, type ShowAnswer, type ShowReady } from './children/show.ts';
+import { SHOW_SILENT_MS, SHOW_TERM_GRACE_MS, SHOW_WATCH_TICK_MS, SOUND_ANSWER_MS, STALL_RESTART_MS, STALL_SOUND_MS, ShowWatch, StallWatch, type WatchTime } from './children/show-watch.ts';
 import type { ShowUp } from '../../show/night/ipc.ts';
 import { RelayClient } from './relay-client.ts';
 import { appendPreset, readPresets } from './presets.ts';
@@ -103,6 +103,12 @@ export interface SupervisorWaits {
   showTermGraceMs: number;
   /** «Torna a engegar el so» unanswered for this long: the show is hung (SOUND_ANSWER_MS). */
   soundAnswerMs: number;
+  /** The show's audio clock stalled this long: the supervisor restarts the sound itself (show-watch.ts STALL_SOUND_MS). */
+  stallSoundMs: number;
+  /** Still stalled this long after «Torna a engegar el so»: the show is hung (STALL_RESTART_MS). */
+  stallRestartMs: number;
+  /** E1's restart worked once it has run this long with its audio clock advancing then (RESTART_STABLE_MS). */
+  showStableMs: number;
 }
 
 type Result = { ok: boolean; message: string | null };
@@ -176,12 +182,13 @@ export class Supervisor {
   /** Each start gets a token; a cancel or a new start makes the old one's steps stop where they are. */
   private run = { id: 0, game: 'continue' as 'continue' | 'new' };
   /** Restarts in a row that didn't work (E1's cap, E1b): one that never came up, or one that ended (a crash, a hang)
-   * before it had run RESTART_STABLE_MS. */
+   * before it had run showStableMs with its audio clock advancing then. */
   private showFailures = 0;
-  /** Pending while the last restart hasn't run RESTART_STABLE_MS yet; null once it has (or with no restart). */
+  /** Pending while the last restart hasn't worked yet (armStable); null once it has (or with no restart). */
   private stableTimer: NodeJS.Timeout | null = null;
-  /** The running show's watchdog (show-watch.ts), from its adoption; `hung` once it is being stopped for its silence. */
-  private watched: { show: ShowProcess; watch: ShowWatch; hung: boolean } | null = null;
+  /** The running show's watchdogs (show-watch.ts), from its adoption: its silence and its audio clock's stall; `hung`
+   * once it is being stopped for either. */
+  private watched: { show: ShowProcess; watch: ShowWatch; stall: StallWatch; hung: boolean } | null = null;
   private forceStop = false;
   /** The next show start must be `--fresh`: «Partida nova» (or testReset) until the new Game's first journal entry. */
   private freshPending = false;
@@ -228,7 +235,8 @@ export class Supervisor {
     this.onExit = o.onExit ?? (() => process.exit(0));
     this.waits = {
       linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, cloudStatsMs: CLOUD_STATS_EVERY_MS,
-      showSilentMs: SHOW_SILENT_MS, showTermGraceMs: SHOW_TERM_GRACE_MS, soundAnswerMs: SOUND_ANSWER_MS, ...o.waits,
+      showSilentMs: SHOW_SILENT_MS, showTermGraceMs: SHOW_TERM_GRACE_MS, soundAnswerMs: SOUND_ANSWER_MS,
+      stallSoundMs: STALL_SOUND_MS, stallRestartMs: STALL_RESTART_MS, showStableMs: RESTART_STABLE_MS, ...o.waits,
     };
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
@@ -662,15 +670,9 @@ export class Supervisor {
         return this.addPreset(c);
       case 'restartSound': {
         if (this.world.life.kind !== 'running' || !this.show) return refuse(T.ack.notNow);
-        const show = this.show;
-        const r = await show.send({ type: 'restartAudio' }, this.waits.soundAnswerMs);
-        if (r.ok) return done;
-        // No answer at all: the show itself is hung (30 Nov), so the whole show restarts (E1), not only its sound.
-        if (r.timedOut) {
-          this.hung(show, `didn't answer «Torna a engegar el so» in ${this.waits.soundAnswerMs / 1000} s`);
-          return done;
-        }
-        return refuse(T.ack.soundFailed);
+        // No answer at all: the show itself is hung (30 Nov), and restarts (E1): taken all the same.
+        const r = await this.restartSound(this.show);
+        return r.ok || r.timedOut ? done : refuse(T.ack.soundFailed);
       }
       case 'rumble':
         return this.wii.rumble() ? done : refuse(T.ack.notNow);
@@ -1242,15 +1244,44 @@ export class Supervisor {
     this.pushScreens();
     this.relay.start();
     show.onExit(() => this.onShowExit(show));
-    this.watched = { show, watch: new ShowWatch(watchNow(), { silentMs: this.waits.showSilentMs }), hung: false };
+    const now = watchNow();
+    this.watched = {
+      show, hung: false,
+      watch: new ShowWatch(now, { silentMs: this.waits.showSilentMs }),
+      stall: new StallWatch(now, { soundMs: this.waits.stallSoundMs, restartMs: this.waits.stallRestartMs }),
+    };
     this.changed();
   }
 
-  /** E1 for a hung show (show-watch.ts): a running show that says nothing for showSilentMs is stopped and restarted. */
+  /**
+   * E1 for a hung show (show-watch.ts): a running show that says nothing for showSilentMs is stopped and restarted; so is
+   * one whose audio clock it says is stalled, once the supervisor's own «Torna a engegar el so» (sent after
+   * stallSoundMs), or a person's, hasn't brought it back in stallRestartMs.
+   */
   private watchShow(): void {
     const w = this.watched;
     if (!w || w.hung || w.show !== this.show || this.closed || this.world.life.kind !== 'running' || this.world.show.child !== 'up') return;
-    if (w.watch.tick(watchNow(), w.show.lastHeardMs)) this.hung(w.show, `has said nothing for ${this.waits.showSilentMs / 1000} s`);
+    const now = watchNow();
+    const silent = w.watch.tick(now, w.show.lastHeardMs);
+    const stall = w.stall.tick(now, w.show.audioStalledSinceMs !== null);
+    const seconds = (ms: number | null) => Math.round((ms ?? 0) / 1000);
+    if (silent) this.hung(w.show, `has said nothing for ${this.waits.showSilentMs / 1000} s`);
+    else if (stall === 'hung') {
+      this.hung(w.show, `has said its audio clock is stalled for ${seconds(w.stall.stalledForMs(now))} s, and «Torna a engegar el so» didn't bring it back in ${this.waits.stallRestartMs / 1000} s`);
+    } else if (stall === 'restartSound') {
+      this.log(`the show's audio clock has been stalled for ${seconds(w.stall.stalledForMs(now))} s: restarting its sound (E8), and the show if that doesn't bring it back in ${this.waits.stallRestartMs / 1000} s`);
+      void this.restartSound(w.show);
+    }
+  }
+
+  /** «Torna a engegar el so» (E8), a person's or the stall watch's: the show's output closed and opened again. A show that
+   * doesn't answer is hung, and restarts (E1). */
+  private async restartSound(show: ShowProcess): Promise<ShowAnswer> {
+    if (this.watched?.show === show) this.watched.stall.soundRestarted(watchNow());
+    const r = await show.send({ type: 'restartAudio' }, this.waits.soundAnswerMs);
+    if (r.timedOut) this.hung(show, `didn't answer «Torna a engegar el so» in ${this.waits.soundAnswerMs / 1000} s`);
+    else if (!r.ok) this.log(`«Torna a engegar el so» failed: ${r.message ?? ''}`);
+    return r;
   }
 
   /** A running show that stopped answering: SIGTERM, then SIGKILL; its exit is E1's (a restart from its journal, the
@@ -1328,6 +1359,9 @@ export class Supervisor {
       }
       case 'testReset':
         void this.testReset();
+        return;
+      case 'audioStall':
+        this.log(m.sinceMs === null ? "the show says its audio clock advances again" : `the show says its audio clock is stalled (since ${new Date(m.sinceMs).toISOString()})`);
         return;
       case 'error':
         this.log(`the show says: ${m.message}`);
@@ -1417,12 +1451,12 @@ export class Supervisor {
     this.world.sound.level = null;
     if (this.world.life.kind !== 'running') return;
     this.log(`the show exited: ${show.lastLine() ?? ''}`);
-    // A restart that ended before it had run RESTART_STABLE_MS didn't work either: it counts towards E1b.
+    // A restart that ended before it worked (armStable) didn't work either: it counts towards E1b.
     if (this.stableTimer) {
       clearTimeout(this.stableTimer);
       this.stableTimer = null;
       this.showFailures += 1;
-      this.log(`the show's restart ended before it had run ${RESTART_STABLE_MS / 1000} s (${this.showFailures})`);
+      this.log(`the show's restart ended before it had run ${this.waits.showStableMs / 1000} s with its audio clock advancing (${this.showFailures})`);
     }
     this.world.show = { ...this.world.show, clients: null, repertoire: null, resumedAtMs: null, health: null };
     if (this.world.calibration) this.world.calibration = { ...this.world.calibration, running: false };
@@ -1446,11 +1480,7 @@ export class Supervisor {
     if (this.world.life.kind !== 'running') return;
     if (up === 'up') {
       this.world.show = { ...this.world.show, resumedAtMs: Date.now() };
-      if (this.stableTimer) clearTimeout(this.stableTimer);
-      this.stableTimer = setTimeout(() => {
-        this.stableTimer = null;
-        this.showFailures = 0;
-      }, RESTART_STABLE_MS);
+      this.armStable(this.waits.showStableMs);
       this.changed();
       return;
     }
@@ -1463,6 +1493,21 @@ export class Supervisor {
       await sleep(1000);
       void this.restartShowChild();
     }
+  }
+
+  /**
+   * E1b's count: a restart worked once it has run showStableMs with its audio clock advancing then; stalled then, it
+   * works only once the clock runs again. A show restarted into the same stall is stopped again by the stall watch
+   * about 28 s after it comes up with the night's waits (3 s for the show to say it, 15 s, 10 s), as late as showStableMs
+   * itself: that must count, or E1 would restart it for ever.
+   */
+  private armStable(ms: number): void {
+    if (this.stableTimer) clearTimeout(this.stableTimer);
+    this.stableTimer = setTimeout(() => {
+      if (this.watched?.show === this.show && this.show?.audioStalledSinceMs != null) return this.armStable(SHOW_WATCH_TICK_MS);
+      this.stableTimer = null;
+      this.showFailures = 0;
+    }, ms);
   }
 
   /**

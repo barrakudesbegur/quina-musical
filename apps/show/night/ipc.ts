@@ -45,10 +45,21 @@ export type ShowUp =
   | { type: 'ack'; id: string; ok: boolean; message?: string }
   /** Every SHOW_HEARTBEAT_MS from the main thread: the supervisor's watchdog takes a show that says nothing at all for
    * SHOW_SILENT_MS (apps/mac/supervisor/children/show-watch.ts) as hung, and restarts it (E1). */
-  | { type: 'heartbeat' };
+  | { type: 'heartbeat' }
+  /** The engine's audio clock (D284's watchdog, the state's `audioStalled`): stalled since `sinceMs` (epoch ms), or null
+   * once it advances again; said as it changes, and to a supervisor that connects during a stall. A clock that stays
+   * stalled after «Torna a engegar el so» is a hung show to the supervisor (show-watch.ts StallWatch), its main thread
+   * alive or not. */
+  | { type: 'audioStall'; sinceMs: number | null };
 
 /** How often the show says `heartbeat`. */
 export const SHOW_HEARTBEAT_MS = 1000;
+
+/** The stall a state the engine emits carries (`audioStalled.sinceMs`, D284), or null: what `audioStall` says. */
+export function audioStallOf(state: Record<string, unknown>): number | null {
+  const stalled = state.audioStalled as { sinceMs?: unknown } | null | undefined;
+  return typeof stalled?.sinceMs === 'number' ? stalled.sinceMs : null;
+}
 
 /** When the show a process runs started: the `--started-at-ms` it continues (a whole epoch ms, not in the future), else
  * `nowMs`, this process's own start. */
@@ -68,7 +79,7 @@ export function readDown(message: unknown): ShowDown | null {
   return m as ShowDown;
 }
 
-const UP_TYPES = new Set(['ready', 'gameStarted', 'health', 'devices', 'level', 'testReset', 'error', 'ack', 'heartbeat']);
+const UP_TYPES = new Set(['ready', 'gameStarted', 'health', 'devices', 'level', 'testReset', 'error', 'ack', 'heartbeat', 'audioStall']);
 
 /** A message from the show, as far as its type goes; null otherwise. */
 export function readUp(message: unknown): ShowUp | null {
