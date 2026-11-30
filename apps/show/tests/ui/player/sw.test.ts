@@ -1,10 +1,28 @@
 // The player's service worker (D222): which requests it answers (only the player's pages and the hashed build
-// files; never the console, Admin, the API, the socket, the audio, last year's /sw.js, a non-GET or another origin),
-// what it keeps for offline, and its caches' names (kept by the legacy cleanup).
+// files; never the console, Admin, the API, the socket, the audio, last year's /sw.js, the cloud's ordering routes, a
+// non-GET or another origin), what it keeps for offline, and its caches' names (kept by the legacy cleanup). «Avisa'm»
+// (sw/push.ts, D401): what an order's push shows, when a page on screen says it instead, where a tap goes, and what the
+// phone follows (the bodies for the cloud, kept in the worker's own cache across builds).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LEGACY } from '../../../../player/config.ts';
 import { DEFAULT_CLEANUP } from '../../../../player/logic/cleanup.ts';
+import { buildOrderPush } from '../../../../../packages/protocol/order-push.ts';
+import {
+  PUSH_CACHE,
+  anyOn,
+  followBody,
+  followOf,
+  keyBytes,
+  notificationOf,
+  pageOnScreen,
+  readFollows,
+  readSubscription,
+  tapUrl,
+  unfollowBody,
+  windowForTap,
+  withFollow,
+} from '../../../../player/sw/push.ts';
 import { cacheKeyOf, cacheName, cacheable, isOldCache, isPlayerPage, routeOf, SHELL_KEY, SW_CACHE_PREFIX } from '../../../../player/sw/routing.ts';
 
 const ORIGIN = 'https://quina.barrakudesbegur.org';
@@ -35,6 +53,12 @@ test('never answered: the console, Admin, the API, the socket, the audio, both w
     get('/player-sw.js'),
     get('/player-sw.js?v=2'),
     get('/cards/cards.json'),
+    // the cloud's ordering routes (D401): always the network's
+    get('/ordering.json'),
+    get('/push/subscriptions'),
+    { ...get('/push/subscriptions'), method: 'POST' },
+    { ...get('/push/subscriptions'), method: 'DELETE' },
+    { ...get('/hooks/comandes'), method: 'POST' },
     get('/covers/12.jxl'),
     get('/player.webmanifest'),
     get('/icons/player-192.png'),
@@ -91,4 +115,79 @@ test('caches: one per build, older builds’ deleted, nobody else’s touched; t
   assert.ok(DEFAULT_CLEANUP.isOurCache(current));
   assert.ok(DEFAULT_CLEANUP.isOurWorker(`${ORIGIN}/player-sw.js`));
   assert.ok(!DEFAULT_CLEANUP.isOurWorker(`${ORIGIN}/sw.js`));
+});
+
+test('the push cache: kept across builds by the worker, and by the legacy cleanup', () => {
+  assert.equal(PUSH_CACHE, 'quina-player-push');
+  assert.ok(!isOldCache(PUSH_CACHE, cacheName('abc123')));
+  assert.ok(DEFAULT_CLEANUP.isOurCache(PUSH_CACHE));
+});
+
+const ready = buildOrderPush({ status: 'ready', eventId: 'evt_1', orderId: 'ord_1', number: 23, handover: 'pickup', atMs: 1_800_000_000_000 }, ORIGIN, '26');
+
+test('an order’s push: shown as its Declarative Web Push message says, with the app’s icon; anything else ignored', () => {
+  const shown = notificationOf(JSON.parse(JSON.stringify(ready)));
+  assert.deepEqual(shown, {
+    title: 'La 23 és llesta!',
+    options: {
+      body: 'Passa a la barra',
+      tag: 'order-ord_1',
+      renotify: true,
+      lang: 'ca',
+      timestamp: 1_800_000_000_000,
+      icon: '/icons/player-192.png',
+      badge: '/icons/player-badge-96.png',
+      data: { v: 1, status: 'ready', eventId: 'evt_1', orderId: 'ord_1', number: 23, url: '/26/?order=ord_1', navigate: `${ORIGIN}/26/?order=ord_1` },
+    },
+  });
+  assert.equal(notificationOf({ title: 'Hola' }), null);
+  assert.equal(notificationOf({ web_push: 8030, notification: { title: 'x' } }), null);
+  assert.equal(notificationOf(null), null);
+});
+
+test('a player page on screen and focused says it itself: the worker shows nothing then', () => {
+  assert.ok(pageOnScreen([{ url: `${ORIGIN}/26/`, focused: true, visibilityState: 'visible' }]));
+  assert.ok(!pageOnScreen([{ url: `${ORIGIN}/26/`, focused: false, visibilityState: 'visible' }]));
+  assert.ok(!pageOnScreen([{ url: `${ORIGIN}/26/`, focused: true, visibilityState: 'hidden' }]));
+  assert.ok(!pageOnScreen([]));
+});
+
+test('a tap: a focused player window first, then any player window, else a new one; at the push’s own page on this origin', () => {
+  const windows = [
+    { url: `${ORIGIN}/console/`, focused: true, visibilityState: 'visible' },
+    { url: `${ORIGIN}/26/123`, focused: false, visibilityState: 'hidden' },
+    { url: `${ORIGIN}/26/`, focused: true, visibilityState: 'visible' },
+  ];
+  assert.equal(windowForTap(windows, ORIGIN), 2);
+  assert.equal(windowForTap(windows.slice(0, 2), ORIGIN), 1, 'the console is never taken over');
+  assert.equal(windowForTap([windows[0]!, { url: 'https://other.example/26/', focused: false, visibilityState: 'hidden' }], ORIGIN), null);
+  assert.equal(windowForTap([{ url: `${ORIGIN}/`, focused: false, visibilityState: 'hidden' }], ORIGIN), 0, 'the root is the player too');
+  assert.equal(tapUrl(ready.notification.data, ORIGIN), `${ORIGIN}/26/?order=ord_1`);
+  assert.equal(tapUrl({ url: '//evil.example/x' }, ORIGIN), `${ORIGIN}/`, 'another origin: the player instead');
+  assert.equal(tapUrl({ url: 'https://evil.example/' }, ORIGIN), `${ORIGIN}/`);
+  assert.equal(tapUrl(null, ORIGIN), `${ORIGIN}/`);
+});
+
+test('what the phone follows: the cloud’s bodies (the customer’s proof in each), kept per event, read back checked', () => {
+  const follow = { eventId: 'evt_1', customerId: 'cus_1', customerProof: 'proof', on: true, key: 'BPkey' };
+  const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'p', auth: 'a' } };
+  assert.deepEqual(followBody(follow, subscription), { eventId: 'evt_1', customerId: 'cus_1', customerProof: 'proof', subscription });
+  assert.deepEqual(unfollowBody(follow, subscription.endpoint), { eventId: 'evt_1', customerId: 'cus_1', customerProof: 'proof', endpoint: subscription.endpoint });
+  assert.deepEqual(readSubscription({ ...subscription, expirationTime: null }), subscription);
+  assert.equal(readSubscription({ endpoint: 'x', keys: { p256dh: 'p' } }), null);
+  const list = withFollow([follow, { ...follow, eventId: 'evt_2', on: false }], { ...follow, customerId: 'cus_2' });
+  assert.deepEqual(list.map((f) => [f.eventId, f.customerId]), [['evt_2', 'cus_1'], ['evt_1', 'cus_2']], 'one follow per event');
+  assert.equal(followOf(list, 'evt_2')?.on, false);
+  assert.ok(anyOn(list));
+  assert.ok(!anyOn([{ ...follow, on: false }]));
+  assert.deepEqual(readFollows([follow, { eventId: 'evt_3' }, 'junk', { ...follow, customerProof: 7 }]), [follow], 'a broken entry is dropped alone');
+  assert.deepEqual(readFollows({ not: 'a list' }), []);
+});
+
+test('the VAPID key as applicationServerKey: base64url to its 65 bytes', () => {
+  const key = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+  const bytes = keyBytes(key);
+  assert.equal(bytes.length, 65);
+  assert.equal(bytes[0], 0x04, 'an uncompressed P-256 point');
+  assert.equal(Buffer.from(bytes).toString('base64url'), key);
 });

@@ -34,6 +34,7 @@ function shell(answers: unknown[], storage = new MemoryStore(), mockApi: string 
       return {
         tableArrival,
         createOrderingStore: (options: ConstructorParameters<typeof OrderingStore>[0]) => new OrderingStore({ ...options, client: fake.client }),
+        followPush: () => {},
       } as never;
     },
   });

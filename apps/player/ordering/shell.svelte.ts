@@ -174,6 +174,7 @@ export class OrderingShell {
     if (store === null) return;
     store.setVisible(this.visible);
     this.stopStore = store.start();
+    live.followPush(store);
     this.store = store;
   }
 

@@ -3,6 +3,7 @@
 // picker. Nothing else imports these files directly, so the app's first chunk stays without them.
 import { createComandesClient } from '../../../packages/comandes/index.ts';
 import { OrderingStore, type OrderingStoreOptions } from './model.svelte.ts';
+import { pushFor } from './push.svelte.ts';
 
 export { tableArrival } from './logic/table.ts';
 export { default as BarDrawer } from './components/BarDrawer.svelte';
@@ -14,6 +15,11 @@ export function createOrderingStore(options: Omit<OrderingStoreOptions, 'client'
   if (key === null) return null;
   const client = createComandesClient({ baseUrl: options.config.apiBase, clientKey: key });
   return new OrderingStore({ ...options, client });
+}
+
+/** «Avisa'm» as ordering turns on (agent H): what the browser can do, and this event's follow renewed. */
+export function followPush(store: OrderingStore): void {
+  void pushFor(store).start();
 }
 
 /** The config's key as comandes's type has it (`cpk_…`), or null. */

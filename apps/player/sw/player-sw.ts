@@ -8,7 +8,26 @@
 //   The page reloads itself into the new version at a quiet moment (apps/player/device/updates.ts).
 // - Network first, always: the cache only answers when the network fails (offline), or when an old page asks for a
 //   build file the new deploy no longer has.
-// - Answers only the player's pages and /assets/ (routing.ts); everything else never reaches respondWith.
+// - Answers only the player's pages and /assets/ (routing.ts); everything else never reaches respondWith, so
+//   /push/subscriptions and /ordering.json always reach the cloud.
+// - «Avisa'm» (D401, push.ts): an order's push is shown as its Declarative Web Push message says (Chrome and Firefox
+//   hand it here; Safari shows it by itself), unless a player page is focused on screen; a tap takes a player window to
+//   the order, or opens one; a subscription the browser replaced is made again and the cloud told.
+import {
+  FOLLOWS_KEY,
+  PUSH_CACHE,
+  SUBSCRIPTIONS_PATH,
+  followBody,
+  keyBytes,
+  notificationOf,
+  pageOnScreen,
+  readFollows,
+  readSubscription,
+  tapUrl,
+  unfollowBody,
+  windowForTap,
+  type PushFollow,
+} from './push.ts';
 import { cacheKeyOf, cacheName, cacheable, isOldCache, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
 
 declare const __QUINA_BUILD__: string;
@@ -23,13 +42,41 @@ interface FetchEventLike extends ExtendableEventLike {
   readonly preloadResponse: Promise<Response | undefined>;
   respondWith(response: Promise<Response>): void;
 }
+interface PushEventLike extends ExtendableEventLike {
+  readonly data: { json(): unknown } | null;
+}
+interface NotificationClickLike extends ExtendableEventLike {
+  readonly notification: { readonly data: unknown; close(): void };
+}
+interface SubscriptionChangeLike extends ExtendableEventLike {
+  readonly oldSubscription: PushSubscription | null;
+  readonly newSubscription: PushSubscription | null;
+}
+interface WindowClientLike {
+  readonly url: string;
+  readonly focused: boolean;
+  readonly visibilityState: string;
+  focus(): Promise<WindowClientLike>;
+  navigate(url: string): Promise<WindowClientLike | null>;
+}
 interface WorkerScope {
   readonly location: Location;
-  readonly registration: { readonly navigationPreload?: { enable(): Promise<void> } };
-  readonly clients: { claim(): Promise<void> };
+  readonly registration: {
+    readonly navigationPreload?: { enable(): Promise<void> };
+    readonly pushManager: PushManager;
+    showNotification(title: string, options: NotificationOptions): Promise<void>;
+  };
+  readonly clients: {
+    claim(): Promise<void>;
+    matchAll(options: { type: 'window'; includeUncontrolled: boolean }): Promise<readonly WindowClientLike[]>;
+    openWindow(url: string): Promise<WindowClientLike | null>;
+  };
   skipWaiting(): Promise<void>;
   addEventListener(type: 'install' | 'activate', listener: (event: ExtendableEventLike) => void): void;
   addEventListener(type: 'fetch', listener: (event: FetchEventLike) => void): void;
+  addEventListener(type: 'push', listener: (event: PushEventLike) => void): void;
+  addEventListener(type: 'notificationclick', listener: (event: NotificationClickLike) => void): void;
+  addEventListener(type: 'pushsubscriptionchange', listener: (event: SubscriptionChangeLike) => void): void;
 }
 const worker = self as unknown as WorkerScope;
 
@@ -90,4 +137,75 @@ async function networkFirst(event: FetchEventLike, route: Exclude<SwRoute, null>
 worker.addEventListener('fetch', (event) => {
   const route = routeOf(event.request, worker.location.origin);
   if (route) event.respondWith(networkFirst(event, route));
+});
+
+// ---- «Avisa'm» -----------------------------------------------------------------------------------------------------
+
+const windows = () => worker.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+worker.addEventListener('push', (event) => {
+  let message: unknown = null;
+  try {
+    message = event.data?.json() ?? null;
+  } catch {
+    return; // not JSON: not ours
+  }
+  const shown = notificationOf(message);
+  if (!shown) return;
+  event.waitUntil(
+    (async () => {
+      if (pageOnScreen(await windows())) return;
+      await worker.registration.showNotification(shown.title, shown.options);
+    })(),
+  );
+});
+
+worker.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const origin = worker.location.origin;
+  const url = tapUrl(event.notification.data, origin);
+  event.waitUntil(
+    (async () => {
+      const open = await windows();
+      const at = windowForTap(open, origin);
+      const target = at === null ? null : open[at];
+      if (!target) {
+        await worker.clients.openWindow(url);
+        return;
+      }
+      const focused = await target.focus();
+      // navigate() works only on a page this worker controls; one it doesn't is left focused where it is.
+      await focused.navigate(url).catch(() => null);
+    })(),
+  );
+});
+
+async function keptFollows(): Promise<PushFollow[]> {
+  const kept = await (await caches.open(PUSH_CACHE)).match(FOLLOWS_KEY);
+  return kept ? readFollows(await kept.json().catch(() => null)) : [];
+}
+
+async function tellCloud(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>): Promise<void> {
+  await fetch(SUBSCRIPTIONS_PATH, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+}
+
+// The browser replaced (or dropped) the subscription: make it again with the key it was made with, and follow again
+// every customer this phone follows, so no page has to be opened for the pushes to keep coming.
+worker.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      const follows = (await keptFollows()).filter((f) => f.on);
+      const first = follows[0];
+      if (!first) return;
+      const fresh =
+        event.newSubscription ??
+        (await worker.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(first.key) }).catch(() => null));
+      const subscription = fresh ? readSubscription(fresh.toJSON()) : null;
+      const old = event.oldSubscription?.endpoint ?? null;
+      for (const follow of follows) {
+        if (old && old !== subscription?.endpoint) await tellCloud('DELETE', unfollowBody(follow, old));
+        if (subscription) await tellCloud('POST', followBody(follow, subscription));
+      }
+    })(),
+  );
 });

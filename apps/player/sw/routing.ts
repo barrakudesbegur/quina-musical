@@ -66,8 +66,14 @@ export const cacheable = (response: ResponseLike): boolean => response.status ==
 /** This build's cache. */
 export const cacheName = (build: string): string => `${SW_CACHE_PREFIX}${build}`;
 
+/**
+ * What this phone follows for «Avisa'm» (sw/push.ts): kept across builds, never a build's cache. Its name has the
+ * prefix, so the legacy cleanup keeps it too.
+ */
+export const PUSH_CACHE = `${SW_CACHE_PREFIX}push`;
+
 /** An older build's cache, to delete when this one takes over (other names are none of the worker's business). */
-export const isOldCache = (name: string, current: string): boolean => name.startsWith(SW_CACHE_PREFIX) && name !== current;
+export const isOldCache = (name: string, current: string): boolean => name.startsWith(SW_CACHE_PREFIX) && name !== current && name !== PUSH_CACHE;
 
 /** The cache key a response is kept under: every page under the shell's key, a build file under its own URL. */
 export const cacheKeyOf = (route: Exclude<SwRoute, null>, url: string): string => (route === 'page' ? SHELL_KEY : url);
