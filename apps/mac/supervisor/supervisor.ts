@@ -94,6 +94,8 @@ export interface SupervisorWaits {
   linkSilentMs: number;
   /** A link run worked when it was still writing its status this long after its start (RESTART_STABLE_MS). */
   linkStableMs: number;
+  /** /api/stats at most this often while the show runs (CLOUD_STATS_EVERY_MS). */
+  cloudStatsMs: number;
 }
 
 type Result = { ok: boolean; message: string | null };
@@ -211,7 +213,7 @@ export class Supervisor {
     this.portOverride = o.port;
     this.log = o.log ?? ((line) => console.log(`[supervisor] ${line}`));
     this.onExit = o.onExit ?? (() => process.exit(0));
-    this.waits = { linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, ...o.waits };
+    this.waits = { linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, cloudStatsMs: CLOUD_STATS_EVERY_MS, ...o.waits };
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
@@ -904,7 +906,7 @@ export class Supervisor {
     if (this.cloudTimer) clearTimeout(this.cloudTimer);
     this.cloudTimer = null;
     this.cloudPolledAtMs = Date.now();
-    const due = this.world.life.kind === 'running' && this.cloudFailures === 0 && Date.now() - this.cloudStatsAtMs >= CLOUD_STATS_EVERY_MS;
+    const due = this.world.life.kind === 'running' && this.cloudFailures === 0 && Date.now() - this.cloudStatsAtMs >= this.waits.cloudStatsMs;
     const stats = o.stats === true || due;
     try {
       await this.askCloud(stats);

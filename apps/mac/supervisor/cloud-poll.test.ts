@@ -1,8 +1,8 @@
 // The supervisor's cloud poll against a fake cloud on this machine (a scratch repo's apps/cloud/.env.link names it):
-// /api/health and /api/ping every CLOUD_EVERY_MS while it answers, and /api/stats only while the show runs; while it
-// fails (30 Nov: the GameRoom down for the day, its health still answering), each poll in a row waits twice as long,
-// up to CLOUD_BACKOFF_MAX_MS; the window opening, or the link reaching the cloud again, asks at once. Each request to
-// the cloud is a Worker request, and /api/ping and /api/stats also a GameRoom one.
+// /api/health and /api/ping every CLOUD_EVERY_MS while it answers, and /api/stats only while the show runs, at most
+// every CLOUD_STATS_EVERY_MS; while it fails (30 Nov: the GameRoom down for the day, its health still answering), each
+// poll in a row waits twice as long, up to CLOUD_BACKOFF_MAX_MS; the window opening, or the link reaching the cloud
+// again, asks at once. Each request to the cloud is a Worker request, and /api/ping and /api/stats also a GameRoom one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -22,7 +22,7 @@ import { FakeHid } from './wii/fake-hid.ts';
 // when it loads, so the supervisor is imported after it is set.
 const LINK_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-link-'));
 process.env.QUINA_LINK_DIR = LINK_DIR;
-const { CLOUD_BACKOFF_MAX_MS, CLOUD_EVERY_MS, Supervisor, cloudPollDelayMs } = await import('./supervisor.ts');
+const { CLOUD_BACKOFF_MAX_MS, CLOUD_EVERY_MS, CLOUD_STATS_EVERY_MS, Supervisor, cloudPollDelayMs } = await import('./supervisor.ts');
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -95,9 +95,10 @@ test('the wait between polls: CLOUD_EVERY_MS while the cloud answers, doubling w
   assert.deepEqual([0, 1, 2, 3, 4, 5, 20].map(cloudPollDelayMs), [10_000, 20_000, 40_000, 80_000, 120_000, 120_000, 120_000]);
   assert.equal(cloudPollDelayMs(0), CLOUD_EVERY_MS);
   assert.equal(cloudPollDelayMs(1000), CLOUD_BACKOFF_MAX_MS, 'no overflow after a day of failures');
+  assert.equal(CLOUD_STATS_EVERY_MS, 60_000);
 });
 
-test('stopped: no /api/stats; a GameRoom that is down is asked less often; the window opening asks at once', { timeout: 40_000 }, async () => {
+test('stopped: no /api/stats; a GameRoom that is down is asked less and less often; the window opening asks at once', { timeout: 60_000 }, async () => {
   const cloud = await fakeCloud();
   const s = scratchWithCloud(cloud.port);
   const lines: string[] = [];
@@ -112,17 +113,25 @@ test('stopped: no /api/stats; a GameRoom that is down is asked less often; the w
     assert.deepEqual(cloud.seen, ['/api/health', '/api/ping'], 'one poll, and never /api/stats while the show is stopped');
     assert.ok(lines.some((l) => l === "the cloud doesn't answer (health 200, ping 500): asking it less often until it does"), lines.join('\n'));
 
-    // The cloud is back, and the person opens the window: asked at once, not at the end of the wait.
-    cloud.status.ping = 200;
+    // The window opens while it still fails: asked at once, and that second failure in a row waits 40 s, not 20 s.
     send({ type: 'ui', windowOpen: true });
     assert.ok(await until(() => cloud.seen.length === 4, 3000), `asked when the window opened: ${cloud.seen.join(' ')}`);
-    assert.deepEqual(cloud.seen.slice(2), ['/api/health', '/api/ping']);
+    const t2 = cloud.at[2]!;
+    await sleep(cloudPollDelayMs(1) + 1500 - (Date.now() - t2));
+    assert.equal(cloud.seen.length, 4, `nothing ${cloudPollDelayMs(1) / 1000} s after the second failure: ${cloud.seen.join(' ')}`);
+
+    // The cloud is back, and the person opens the window again: asked at once, not at the end of the wait.
+    cloud.status.ping = 200;
+    send({ type: 'ui', windowOpen: false });
+    send({ type: 'ui', windowOpen: true });
+    assert.ok(await until(() => cloud.seen.length === 6, 3000), `asked when the window opened: ${cloud.seen.join(' ')}`);
+    assert.deepEqual(cloud.seen.slice(4), ['/api/health', '/api/ping']);
     assert.ok(await until(() => lines.includes('the cloud answers again'), 1000));
     // Answering, the window opening again asks nothing more (the poll keeps its CLOUD_EVERY_MS).
     send({ type: 'ui', windowOpen: false });
     send({ type: 'ui', windowOpen: true });
     await sleep(500);
-    assert.equal(cloud.seen.length, 4);
+    assert.equal(cloud.seen.length, 6);
   } finally {
     await sup.shutdown('replaced');
     await cloud.close();
@@ -130,21 +139,17 @@ test('stopped: no /api/stats; a GameRoom that is down is asked less often; the w
   }
 });
 
-test('running: the first poll asks /api/stats too (the lights show its usage)', { timeout: 30_000 }, async () => {
+test('running: /api/stats on the first poll, then at most every CLOUD_STATS_EVERY_MS (15 s here), with health and ping every 10 s', { timeout: 40_000 }, async () => {
   const cloud = await fakeCloud();
   const s = scratchWithCloud(cloud.port);
-  const show = ShowProcess.start({ repo: s.repo, home: s.home, args: { port: 5998, repertoire: 'fake', test: true, fresh: false, sink: 'none', deviceLatencyMs: 0 } });
-  assert.ok(await show.waitReady(10_000));
-  show.detach();
-  const { sup } = await supervisor(s, []);
+  const { sup } = await runningSupervisor(s, [], { cloudStatsMs: 15_000 });
   try {
-    assert.equal((sup as unknown as { world: { life: { kind: string } } }).world.life.kind, 'running', 'reattached to the show');
-    assert.ok(await until(() => cloud.seen.includes('/api/stats'), 5000), cloud.seen.join(' '));
-    assert.deepEqual([...cloud.seen].sort(), ['/api/health', '/api/ping', '/api/stats']);
+    // Polls at about 0, 10 and 20 s: stats at 0 and 20 (cba47adf's poll asked it every 10 s; d6db4aef's, only every 60 s).
+    assert.ok(await until(() => cloud.polls().length === 3 && cloud.polls()[2]!.length === 3, 2 * CLOUD_EVERY_MS + 5000), cloud.seen.join(' '));
+    assert.deepEqual(cloud.polls(), [['/api/health', '/api/ping', '/api/stats'], ['/api/health', '/api/ping'], ['/api/health', '/api/ping', '/api/stats']]);
   } finally {
     await sup.shutdown('replaced');
-    const pid = runningShowPid(s.home);
-    if (pid) process.kill(pid, 'SIGKILL');
+    killShow(s.home);
     await cloud.close();
     s.done();
   }
