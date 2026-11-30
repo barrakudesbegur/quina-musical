@@ -63,3 +63,27 @@ test('midnight UTC with a save that is itself counted (the GameRoom\'s row writt
   for (let i = 0; i < 500; i++) c.count('rowsRead', 1, now + i);
   assert.ok(saved.length <= 4, `a few saves for 500 counts, not ${saved.length}`);
 });
+
+test("the counter's own save, counted by hand, is in today's rows but never calls for another save", () => {
+  // The GameRoom writes the usage row outside its counted SQL and counts that row with countOwnSave (game-room.ts saveUsage).
+  const saved: DailyUsage[] = [];
+  let now = T;
+  let c: UsageCounter | null = null;
+  c = new UsageCounter(null, T, (u) => {
+    saved.push(u);
+    c?.countOwnSave(0, 1, now);
+  }, 3, 60_000);
+  for (let i = 0; i < 9; i++) c.count('requests', 1, (now = T + i));
+  assert.equal(saved.length, 3, 'every 3 counts, and the saves themselves add none');
+  assert.equal(c.read(now).rowsWritten, 3, 'each save its row');
+  // Across midnight too, with a count still waiting: the old day saved once, that save's row in the new day.
+  c.count('requests', 1, (now = T + 9));
+  now = Date.UTC(2026, 11, 21, 0, 0, 1);
+  c.count('requests', 1, now);
+  assert.equal(saved.length, 4);
+  assert.equal(saved.at(-1)?.day, utcDay(T));
+  assert.deepEqual(c.read(now), { ...emptyUsage(now), requests: 1, rowsWritten: 1 });
+  c.flush(now);
+  c.flush(now);
+  assert.equal(saved.length, 5, 'a flush with nothing new saves nothing, its own row included');
+});

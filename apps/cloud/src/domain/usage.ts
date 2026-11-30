@@ -84,6 +84,17 @@ export class UsageCounter {
     if (this.pending >= this.flushEvery || nowMs - this.savedAtMs >= this.flushAfterMs) this.flush(nowMs);
   }
 
+  /**
+   * The rows the counter's own save read and wrote, counted by hand: into today's counts, but never as a reason to save
+   * again (no pending count, no flush), so a save can't lead to another save however it is wired. They are saved with
+   * the next save; a day's last one stays in memory (one row a day the saved counts may miss).
+   */
+  countOwnSave(rowsRead: number, rowsWritten: number, nowMs: number): void {
+    this.rollOver(nowMs);
+    this.current.rowsRead += Math.max(0, rowsRead);
+    this.current.rowsWritten += Math.max(0, rowsWritten);
+  }
+
   phones(connected: number, nowMs: number): void {
     this.rollOver(nowMs);
     if (connected > this.current.phonesPeak) {
