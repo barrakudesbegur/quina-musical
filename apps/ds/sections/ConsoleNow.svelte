@@ -60,12 +60,23 @@
     const state = { ...show.state, current: null, hold, holdMusic: true, holdMusicTrack: track };
     return { show: { ...show, state, flow: flowOf(state) } };
   }
+  /** The round's Hold after Parlem cancelled the Spin out of a Line's Celebration on the victory track: that track plays
+   *  on (D367: the same one, past its intro), `celebrationMusicPlaying`, named once heard. */
+  function afterCelebrationStub(heard: boolean) {
+    const { show } = stub('hold');
+    const hold = show.state.hold && { ...show.state.hold, reason: 'cancel' as const };
+    const track = heard ? { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' } : null;
+    const state = { ...show.state, current: null, celebration: null, hold, celebrationMusicPlaying: { music: 'victory' as const, winningSongId: null, track } };
+    return { show: { ...show, state, flow: flowOf(state) } };
+  }
   const NOW_PLAYING = [
     { caption: 'in play, auto-advance counting down to the next Spin, «+7 s» at the ring’s bottom-right: the Spin’s length (F17); the long title stops at two lines (R9)', model: stub('play', { current: true }) },
     { caption: 'a Spin landing: its seconds in the ring’s centre, the dashes turning (F17; no chip, F14; no line names who started it, F15)', model: stub('spin', { current: true }) },
     { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted, «+7 s» for the Spin Següent starts', model: stub('hold', { current: true }) },
     { caption: 'the round’s Hold after a fail: «Música d’error», by its kind until the room hears its fail song', model: failHoldStub(false) },
     { caption: 'the same Hold once its fail song comes in: its name and cover (F77; the cover comes from the relay)', model: failHoldStub(true) },
+    { caption: 'Parlem cancelled the Spin out of a Line’s Celebration on the victory track, which comes back (D367): «Música de celebració» until the room hears it, never «No sona cap cançó»', model: afterCelebrationStub(false) },
+    { caption: 'the same once it comes in: its name and cover', model: afterCelebrationStub(true) },
   ];
   /** A Check's fixture with Hold music playing with it instead of the round's song (F77, the engine's `check.music`):
    *  no Celebration (it waits for the Check) and no song. */

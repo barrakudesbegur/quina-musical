@@ -10,7 +10,8 @@
 //     and cover once the room hears it (F77, `holdMusicTrack`), else «Música d'error» (or «Música d'espera»);
 //   - the round's song (`current`);
 //   - a Celebration's own music once the song before it has gone (celebrationBed): its Winning song's loop, or the
-//     victory track (named, with its cover, once the engine says which: F23);
+//     victory track (named, with its cover, once the engine says which: F23); also with no Celebration on, as the
+//     engine's `celebrationMusicPlaying` says (a cancelled Spin brings it back, D367);
 //   - nothing.
 // In a Check, the music from before it keeps playing far down (D118, D191): `low`; the Hold music with it is low only as
 // the engine says (`check.music.low`: a track the cue started plays at its level, and nothing is ducked before the first
@@ -54,12 +55,14 @@ function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
 /**
  * A Celebration's own music, once the song before it has washed out: the engine then has no `current` song, and its
  * `celebration` says what plays instead (show.ts startCelebrationMusic): a Line's Winning song looping its hook (it
- * landed in this round, so the landings name it), or the victory track. Null outside a Celebration, while a song is
- * still current, or for a Winning song the landings don't name. (A Celebration's «Ara sona» said «No sona cap cançó»
- * while its Winning song played on, on both hosts: the console read `current` alone.)
+ * landed in this round, so the landings name it), or the victory track. With no Celebration on, `celebrationMusicPlaying`
+ * says so when that music still plays: a cancelled Spin or Back brings it back (D367), and the console said «No sona cap
+ * cançó» over the victory track (the 0.1.8 verify). Null when neither says so, while a song is still current, or for a
+ * Winning song the landings don't name. (A Celebration's «Ara sona» said «No sona cap cançó» while its Winning song
+ * played on, on both hosts: the console read `current` alone.)
  */
 export function celebrationBed(state: ShowState): Extract<NowSound, { kind: 'song' } | { kind: 'music' } | { kind: 'playlist' }> | null {
-  const c = state.celebration;
+  const c = state.celebration ?? state.celebrationMusicPlaying;
   if (!c || state.current) return null;
   if (c.music === 'victory') return holdTrackSound('victory', c.track);
   const won = c.music === 'winningSong' ? state.landings.find((l) => l.songId === c.winningSongId && !l.undone) : null;

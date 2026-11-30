@@ -76,6 +76,7 @@ import type {
   ThrowInfo,
   ThrowTrackInfo,
   HoldTrackInfo,
+  CelebrationMusicPlaying,
   CheckMusicInfo,
   VolumeKey,
   Volumes,
@@ -188,6 +189,8 @@ export interface MusicBefore {
   /** A Celebration's music (bed 'winningSong' or 'victory'): its Winning song and hook. */
   winningSongId?: number | null;
   hookId?: string | null;
+  /** The victory track (bed 'victory') by name, when the machine picked it (Env.holdPick): the one that comes back. */
+  victoryTrack?: string | null;
 }
 
 /** An open Suspense: its loop runs bar by bar until it is released (or releases itself). */
@@ -464,6 +467,11 @@ export interface CelebrationMusicEffect {
   levelDb: number;
   /** The victory track to start, the machine's pick (Env.holdPick, F77); absent: the runtime picks. */
   track?: string;
+  /**
+   * The victory track comes back (restoreMusic: a cancelled Spin, a cancelled Suspense, Back): from its loop, past its
+   * intro, so a track with its own fanfare at its start (F77) never plays it again with no win. Absent: from its start.
+   */
+  skipIntro?: true;
 }
 /**
  * A music set (audio/interval.ts) at `levelDb`: the music playing (the victory track, Hold music, the Winning song's
@@ -1014,6 +1022,9 @@ export class Show {
    * names it (F23), on the plaque already when «Celebrem!» started it, and in a late Claim's Check over it (F77,
    * `check.music`). */
   victoryTrack: HoldTrackInfo | null = null;
+  /** That victory track by name, as the machine picked it (Env.holdPick; null when the runtime picked): a cancelled
+   * Spin built out of it brings the same one back (restoreMusic). */
+  victoryTrackName: string | null = null;
   /** The fail song Hold music plays (the runtime says which once it is heard, holdTrack): the state names it in the
    * round's Hold (`holdMusicTrack`) and with a Check (`check.music`), F77. Null until then, and for a file with no title. */
   failTrack: HoldTrackInfo | null = null;
@@ -2925,7 +2936,11 @@ export class Show {
   /** The music playing with no song now, as a Spin or a Suspense starts from it (MusicBefore). */
   musicNow(): MusicBefore {
     const celebration = this.bed === 'winningSong' || this.bed === 'victory';
-    return { bed: this.bed, bedSet: this.bedSet, holdMusic: this.holdMusic, ...(celebration ? { winningSongId: this.celebration?.winningSongId ?? this.lastWinningSongId, hookId: this.winningHook } : {}) };
+    return {
+      bed: this.bed, bedSet: this.bedSet, holdMusic: this.holdMusic,
+      ...(celebration ? { winningSongId: this.celebration?.winningSongId ?? this.lastWinningSongId, hookId: this.winningHook } : {}),
+      ...(this.bed === 'victory' ? { victoryTrack: this.victoryTrackName } : {}),
+    };
   }
 
   /**
@@ -2947,9 +2962,18 @@ export class Show {
       this.holdMusic = false;
     } else if (before.bed === 'pausa') this.autoPausa();
     else if (before.bed === 'winningSong' || before.bed === 'victory') {
+      // The Celebration's music, as it played: the Winning song's loop, or the same victory track from its loop, past its
+      // intro (a track with its own fanfare there must not play it again: nothing was won, F77).
       const c = FLOW.celebration;
       const choice = before.bed;
-      this.out.push({ type: 'celebrationMusic', choice, songId: before.winningSongId ?? null, hookId: before.hookId ?? null, at, fadeSec: c.musicFadeSec, levelDb: choice === 'winningSong' ? c.winningSongDb : c.victoryDb });
+      const track = choice === 'victory' ? before.victoryTrack ?? null : null;
+      this.out.push({
+        type: 'celebrationMusic', choice, songId: before.winningSongId ?? null, hookId: before.hookId ?? null, at, fadeSec: c.musicFadeSec,
+        levelDb: choice === 'winningSong' ? c.winningSongDb : c.victoryDb, ...(choice === 'victory' ? { skipIntro: true as const, ...(track ? { track } : {}) } : {}),
+      });
+      // Its name stays while the same track comes back; another (the runtime's pick) is named as it comes in.
+      if (choice === 'victory' && (!track || track !== this.victoryTrackName)) this.victoryTrack = null;
+      this.victoryTrackName = track;
       this.bed = choice;
       this.holdMusic = false;
     } else if (before.holdMusic) this.failMusic();
@@ -3998,6 +4022,18 @@ export class Show {
     this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: HOLD.releaseSec });
   }
 
+  /**
+   * A Celebration's music playing with no Celebration on and no song (the state's `celebrationMusicPlaying`): the bed a
+   * Line's Celebration left (its Next, until the Spin starts out of it; what a cancelled Spin or Back brings back), the
+   * Celebration a late Claim's Check interrupted, the victory track «Celebrem!» started on the plaque. None in Pausa.
+   */
+  celebrationMusicPlaying(): CelebrationMusicPlaying | null {
+    if (this.celebration || this.current || this.pause) return null;
+    if (this.bed === 'victory') return { music: 'victory', winningSongId: null, track: this.victoryTrack && { ...this.victoryTrack } };
+    if (this.bed === 'winningSong') return { music: 'winningSong', winningSongId: this.batch?.celebration?.winningSongId ?? this.lastWinningSongId, track: null };
+    return null;
+  }
+
   /** The round's Celebration of `kind`: every valid Claim of that kind shares it; the earliest Winning song leads. */
   celebrationOf(kind: WinKind, sinceMs: number, music: CelebrationMusic): CelebrationInfo {
     const ids = new Set(this.claims.filter((c) => c.status === 'valid' && c.kind === kind).map((c) => c.claimId));
@@ -4035,6 +4071,7 @@ export class Show {
     const track = choice === 'victory' ? (pick === undefined ? this.holdPick('celebration') : pick) : null;
     this.out.push({ type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec, levelDb, ...(track ? { track: track.track } : {}) });
     this.victoryTrack = null; // until the runtime says which track it started (holdTrack)
+    this.victoryTrackName = track?.track ?? null;
     this.current = null;
     this.holdMusic = false;
     this.bed = choice === 'holdMusic' ? null : choice;
@@ -5062,6 +5099,7 @@ export class Show {
       holdMusic: this.holdMusic,
       // The fail song the room hears, by its name (F77): none in Pausa, which plays its own set instead.
       holdMusicTrack: this.holdMusic && !this.pause && this.failTrack ? { ...this.failTrack } : null,
+      celebrationMusicPlaying: this.celebrationMusicPlaying(),
       current: cur ? { ...this.songRef(cur.songId), hookId: cur.hookId, firstPlay: this.isFirstPlay(cur.songId), posSec: round2(cur.offset + (now - cur.startCtx) * cur.rate), endsAtMs: toMs(cur.endCtx) } : null,
       beat: this.beat.info ? { ...this.beat.info } : null,
       next: this.queueAhead() ? this.songInfo(this.queue[this.position + 1]) : null,

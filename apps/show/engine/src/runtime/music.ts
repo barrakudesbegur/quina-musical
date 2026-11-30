@@ -72,7 +72,7 @@ export function songAudibleEnd(core: EngineCore, songId: number): number | null 
 
 // The Celebration's music: the Winning song's hook looped in whole bars, the victory track, or Hold music.
 // The song still playing (ducked under the Check) washes out. Without a usable Winning song, the victory track.
-export async function celebrationMusic(core: EngineCore, { choice, songId, hookId, at, fadeSec, levelDb, track }: EffectOf<'celebrationMusic'>): Promise<void> {
+export async function celebrationMusic(core: EngineCore, { choice, songId, hookId, at, fadeSec, levelDb, track, skipIntro }: EffectOf<'celebrationMusic'>): Promise<void> {
   const { loader, holdMusic, winningLoop, host } = core;
   dropCurrentSong(core, Math.min(2, fadeSec + 0.5));
   stopSets(core, { at, fadeSec });
@@ -93,8 +93,9 @@ export async function celebrationMusic(core: EngineCore, { choice, songId, hookI
   // «Música de fons» (the chiptune) is gone (D366): the engine refuses it, so only the victory track comes here.
   if (choice === 'holdMusic') return host.log.warn('celebration: no background music since D366');
   const level = choice === 'victory' ? levelDb : FLOW.celebration.victoryDb;
-  // The machine's pick (F77: it decided the fanfare with it); a victory track already playing plays on.
-  await holdMusic.switchTo({ at, levelDb: level, fadeSec, mood: 'celebration', ...(track != null ? { track } : {}) }).catch((e) => host.log.error('celebration music', e));
+  // The machine's pick (F77: it decided the fanfare with it); a victory track already playing plays on. One that comes
+  // back (a cancelled Spin built out of it) starts past its intro, where a track with its own fanfare has it.
+  await holdMusic.switchTo({ at, levelDb: level, fadeSec, mood: 'celebration', ...(track != null ? { track } : {}), ...(skipIntro ? { skipIntro } : {}) }).catch((e) => host.log.error('celebration music', e));
 }
 
 export function stopAll(core: EngineCore, fadeSec: number): void {

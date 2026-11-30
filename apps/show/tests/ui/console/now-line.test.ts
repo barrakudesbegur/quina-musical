@@ -142,3 +142,18 @@ test("the round's Hold after a fail names its fail song once the room hears it (
   assert.equal(holdMusicNamed(named, 'pause'), null);
   assert.equal(holdMusicNamed(named, null), null);
 });
+
+test("a Celebration's music still playing with no Celebration on (a cancelled Spin built out of it, D367) is named, never «No sona cap cançó» (the 0.1.8 verify)", () => {
+  // The engine's state after a Line's Celebration, its Next and Parlem during the Spin: the round in a Hold, no song, no
+  // Celebration, and `celebrationMusicPlaying` saying what plays.
+  const hold = FIXTURES.hold(NOW).state;
+  const held = { ...hold, current: null, celebration: null, hold: { ...hold.hold!, reason: 'cancel' as const } };
+  const track = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+  assert.deepEqual(nowLine({ ...held, celebrationMusicPlaying: { music: 'victory', winningSongId: null, track } }, 'play', null).sound, { kind: 'playlist', ...track });
+  assert.deepEqual(nowLine({ ...held, celebrationMusicPlaying: { music: 'victory', winningSongId: null, track: null } }, 'play', null).sound, { kind: 'music', music: 'victory' }, 'not heard yet: «Música de celebració»');
+  const winning = held.landings.at(-1)!;
+  assert.deepEqual(celebrationBed({ ...held, celebrationMusicPlaying: { music: 'winningSong', winningSongId: winning.songId, track: null } }), { kind: 'song', songId: winning.songId, title: winning.title, artist: winning.artist }, "the Winning song's loop, named as the song");
+  // Nothing playing (an older engine sends no field): as before.
+  assert.deepEqual(nowLine({ ...held, celebrationMusicPlaying: null }, 'play', null).sound, { kind: 'none' });
+  assert.deepEqual(nowLine(held, 'play', null).sound, { kind: 'none' });
+});

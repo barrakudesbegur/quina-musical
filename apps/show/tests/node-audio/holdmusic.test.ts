@@ -247,6 +247,31 @@ test('F77: a track is named once it comes in, not as it is scheduled; one stoppe
   assert.match(named[2], /^error /);
 });
 
+test('a victory track coming back (a cancelled Spin) starts past its intro, where its own fanfare is; from its start otherwise', async () => {
+  const at = (sec: number) => Math.round(sec * SR);
+  /** A composer's loop that plays its intro first: half a second of silence (the intro), then a second's body of sine. */
+  const render = (skipIntro: boolean) =>
+    renderWithSuspends(async () => {
+      const ctx = new OfflineAudioContext(2, Math.round(1.5 * SR), SR);
+      const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
+      const buffer = ctx.createBuffer(2, Math.round(1.5 * SR), SR);
+      const body = Float32Array.from({ length: SR }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 660 * i) / SR));
+      for (let c = 0; c < 2; c++) buffer.copyToChannel(body, c, at(0.5));
+      const t = track('victory', 'celebration', buffer, false);
+      t.loops[0] = { ...t.loops[0], withIntro: true, loopStartSec: 0.5 };
+      hold.tracks = [t];
+      await hold.start({ mood: 'celebration', at: 0, fadeSec: 0.01, skipIntro });
+      const offset = hold.voice?.offsetSec;
+      return { offset, out: channelsOf(await ctx.startRendering()) };
+    });
+  const { result: past } = await render(true);
+  assert.equal(past.offset, 0.5, 'from its loop');
+  assert.ok(db(rmsOf(past.out, at(0.05), at(0.45))) > -40, 'its body at once');
+  const { result: whole } = await render(false);
+  assert.equal(whole.offset, 0);
+  assert.ok(db(rmsOf(whole.out, at(0.05), at(0.45))) < -80, 'its intro first');
+});
+
 test('F77: a track\'s `fanfare` comes from its data/hold JSON, true when it says nothing', async () => {
   const ctx = new OfflineAudioContext(2, SR, SR);
   const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);

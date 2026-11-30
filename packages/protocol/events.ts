@@ -381,6 +381,22 @@ export interface CheckMusicInfo {
   low: boolean;
 }
 
+/**
+ * A Celebration's music that plays with no Celebration on and no song (`ShowState.celebrationMusicPlaying`), so the
+ * consoles name what the room hears: the Line's Celebration's music from its Next until the Spin starts out of it; what
+ * a cancelled Spin, a cancelled Suspense or Back built out of it brings back (D345's rule, D367: the same victory track,
+ * from its loop); the Celebration a late Claim's Check interrupted; the victory track a last card's «Celebrem!» started
+ * (F77; with the Check, `check.music` names it too).
+ */
+export interface CelebrationMusicPlaying {
+  music: 'winningSong' | 'victory';
+  /** The Winning song looping its hook ('winningSong'); null for the victory track. */
+  winningSongId: number | null;
+  /** The victory track by its name once the room hears it, as `CelebrationInfo.track`; null until then, for a file with
+   *  no title, and for the Winning song. */
+  track: HoldTrackInfo | null;
+}
+
 /** A Hold music track as the screens name it (a victory track, a fail song): its title and artist from the track's tags,
  *  its cover on the relay (`/holdcovers/<name>.jpg`, F23) or null. */
 export interface HoldTrackInfo {
@@ -578,6 +594,12 @@ export interface ShowState {
    * music plays. Not journaled. Optional in the type only: the engine always sends it.
    */
   holdMusicTrack?: HoldTrackInfo | null;
+  /**
+   * A Celebration's music that plays with no Celebration on and no song (CelebrationMusicPlaying): the victory track or
+   * the Winning song's loop after a cancelled Spin, for example, which `celebration` no longer names. Null otherwise, and
+   * in Pausa (its own set plays). Not journaled. Optional in the type only: the engine always sends it.
+   */
+  celebrationMusicPlaying?: CelebrationMusicPlaying | null;
   current: CurrentSong | null;
   /** PUBLIC: the pulse of the song the room hears, for the phones' marks to move in time (BeatInfo). null when no
    * song is heard. Optional in the type only (added later in v1): the engine always sends it. Not journaled. */

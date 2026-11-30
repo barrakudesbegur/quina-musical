@@ -37,8 +37,9 @@
   const named = $derived(snap ? holdMusicNamed(snap, music) : null);
   /** A throw song playing on its own (no song, no music instead, no playlist under it: IntervalMusic names that one). */
   const thrown = $derived(snap ? soloThrow(snap, music) : null);
-  /** A Celebration's own music once its song has gone: the Winning song's loop (named as the song), or the victory track
-   *  (by its name and cover once the engine says which; until then «Música de celebració»). */
+  /** A Celebration's own music once its song has gone, in its Celebration or still playing after it (a cancelled Spin
+   *  brings it back, D367): the Winning song's loop (named as the song), or the victory track (by its name and cover once
+   *  the engine says which; until then «Música de celebració»). */
   const bed = $derived(snap && !music ? celebrationBed(snap) : null);
   const song = $derived(snap?.current ?? (bed?.kind === 'song' || bed?.kind === 'playlist' ? bed : null));
   const since = $derived(ring?.sinceMs != null ? formatCountdown(elapsedSec(ring.sinceMs, model.show.now)) : '0:00');

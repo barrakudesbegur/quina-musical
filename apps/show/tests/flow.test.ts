@@ -3,7 +3,7 @@
 // real cards.
 import { HAS_DATA, NO_CARD, dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
-import { COMMAND_NAMES, PROTOCOL_VERSION, VOLUME_DEFAULTS, checkGamePlan, replayJournal, volumeDb, type CommandName, type EventOf, type JournalEntry, type ShowEvent, type ShowEventType, type ShowScene } from '@quina/protocol';
+import { COMMAND_NAMES, PROTOCOL_VERSION, VOLUME_DEFAULTS, checkGamePlan, replayJournal, volumeDb, type CommandName, type EventOf, type JournalEntry, type ShowEvent, type ShowEventType, type ShowScene, type ShowState } from '@quina/protocol';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { FLOW, HOLD, INTERVAL, THROW } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
@@ -12,6 +12,7 @@ import { hookLoop, bestHook } from '../engine/src/plan/hookloop.ts';
 import { setup, songs, allCards, analyses, type Harness } from './support/harness.ts';
 import { flowOf } from '../../../packages/ui/flow.ts';
 import { checkPress } from '../../console/logic/check.ts';
+import { nowLine } from '../../console/logic/now-line.ts';
 
 const find = <T extends EffectType>(effects: readonly Effect[], type: T) => effects.find((e): e is EffectOf<T> => e.type === type);
 const all = <T extends EffectType>(effects: readonly Effect[], type: T) => effects.filter((e): e is EffectOf<T> => e.type === type);
@@ -1652,4 +1653,68 @@ test("D366: Back of a first landing that built out of Pausa brings Pausa back (a
   g.show.restoreMusic({ bed: 'victory', bedSet: 'breaks', holdMusic: false, winningSongId: null, hookId: null }, g.clock.t);
   assert.equal(g.show.bed, 'victory');
   assert.ok(g.show.flush().some((e) => e.type === 'celebrationMusic' && e.choice === 'victory'));
+});
+
+test("A Spin out of a Line's Celebration on the victory track, cancelled by Parlem: the same track comes back past its intro (no second fanfare), and the state and the console name it (the 0.1.8 verify)", () => {
+  const VICTORY = 'mkwii-grand-prix-1st-place';
+  const label = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+  // The machine's pick (Env.holdPick): a victory track with its own fanfare at its start (F77).
+  const holdPick = (mood: FanfareMood): HoldMusicPick | null => (mood === 'celebration' ? { track: VICTORY, fanfare: false } : null);
+  const state = (h: Harness): ShowState => ({ v: PROTOCOL_VERSION, ...h.show.snapshot() });
+  const lineOn = (choice: 'victory' | 'winningSong', env: Partial<Env> = {}) => {
+    const h = flow(3, { env });
+    landSongs(h, 4);
+    h.send('claim', { cardId: card.id });
+    h.pressCue();
+    h.send('celebrationMusic', { choice });
+    assert.deepEqual([h.show.scene, h.show.celebration?.kind, h.show.bed], ['celebration', 'line', choice]);
+    return h;
+  };
+  /** Next out of the Celebration, then Parlem during its Spin, which cancels it. */
+  const cancelled = (h: Harness) => {
+    h.send('next');
+    h.advance(0.5);
+    assert.equal(h.show.status, 'transition');
+    return h.send('hold');
+  };
+
+  const h = lineOn('victory', { holdPick });
+  h.log.push(...h.show.holdTrack('celebration', label));
+  const out = cancelled(h);
+  const back = find(out, 'celebrationMusic');
+  assert.deepEqual(back && [back.choice, back.track, back.skipIntro], ['victory', VICTORY, true], 'the same track, from its loop');
+  assert.ok(!out.some((e) => e.type === 'sfx'), 'no fanfare');
+  const s = state(h);
+  assert.deepEqual([s.status, s.hold?.reason, s.current, s.celebration, s.holdMusic], ['hold', 'cancel', null, null, false]);
+  assert.deepEqual(s.celebrationMusicPlaying, { music: 'victory', winningSongId: null, track: label }, 'the state says what plays');
+  assert.deepEqual(nowLine(s, 'play', null).sound, { kind: 'playlist', title: label.title, artist: label.artist, cover: label.cover }, '«Ara sona» names it');
+  // Pausa plays its own set: nothing else named; back after it.
+  h.send('pause', { on: true });
+  assert.equal(state(h).celebrationMusicPlaying, null);
+  h.send('pause', { on: false });
+  assert.deepEqual(state(h).celebrationMusicPlaying?.track, label);
+  // A song lands: it is the round's song again.
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  assert.equal(state(h).celebrationMusicPlaying, null);
+
+  // Without the machine's pick (the runtime picks): any victory track, still past its intro, named once heard.
+  const r = lineOn('victory');
+  r.log.push(...r.show.holdTrack('celebration', label));
+  const rOut = cancelled(r);
+  const rBack = find(rOut, 'celebrationMusic');
+  assert.deepEqual(rBack && [rBack.choice, rBack.track, rBack.skipIntro], ['victory', undefined, true]);
+  assert.deepEqual(state(r).celebrationMusicPlaying, { music: 'victory', winningSongId: null, track: null });
+  assert.deepEqual(nowLine(state(r), 'play', null).sound, { kind: 'music', music: 'victory' }, '«Música de celebració» until heard');
+  r.log.push(...r.show.holdTrack('celebration', label));
+  assert.deepEqual(state(r).celebrationMusicPlaying?.track, label);
+
+  // The Winning song's loop: named as that song.
+  const w = lineOn('winningSong');
+  const winning = w.show.celebration?.winningSongId;
+  cancelled(w);
+  const ws = state(w);
+  assert.deepEqual(ws.celebrationMusicPlaying, { music: 'winningSong', winningSongId: winning, track: null });
+  const sound = nowLine(ws, 'play', null).sound;
+  assert.equal(sound.kind === 'song' ? sound.songId : null, winning);
 });

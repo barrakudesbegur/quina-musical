@@ -144,6 +144,9 @@ export interface HoldMusicStart {
   /** This one of the mood's tracks, by name: the machine's pick (F77: it decided the fanfare with it, Env.holdPick).
    *  Absent, or when it doesn't load: a pick. */
   track?: string;
+  /** Start at its loop, past the intro a composer's loop plays first (a track with its own fanfare has it there, F77):
+   *  the victory track coming back after a cancelled Spin. A loop with no intro starts as usual. */
+  skipIntro?: boolean;
 }
 
 export const HOLD_LEVEL_DB = -12; // under the presenters' voices
@@ -300,7 +303,7 @@ export class HoldMusic {
     return this.start(options);
   }
 
-  async startNow({ at = this.ctx.currentTime, levelDb = HOLD_LEVEL_DB, fadeSec = 1.5, mood, track: named }: HoldMusicStart): Promise<void> {
+  async startNow({ at = this.ctx.currentTime, levelDb = HOLD_LEVEL_DB, fadeSec = 1.5, mood, track: named, skipIntro = false }: HoldMusicStart): Promise<void> {
     if (!this.tracks.length) await this.prepare();
     const asked = mood;
     const wanted = named == null ? undefined : this.tracks.find((t) => t.name === named && t.mood === mood);
@@ -345,14 +348,17 @@ export class HoldMusic {
     gain.gain.setValueAtTime(0, when);
     gain.gain.linearRampToValueAtTime(trackGain * 10 ** (levelDb / 20), when + fadeSec);
     source.connect(lpf).connect(gain).connect(this.out(asked));
-    source.start(when);
-    const grid = loop.bars ? loopGrid({ startAt: when, offsetSec: 0, loopStartSec: source.loopStart, loopEndSec: source.loopEnd, bars: loop.bars, beatsPerBar: loop.beatsPerBar }) : null;
+    // Past the intro (skipIntro): from the loop's start, where the source loops from anyway.
+    const offsetSec = skipIntro ? source.loopStart : 0;
+    source.start(when, offsetSec);
+    const grid = loop.bars ? loopGrid({ startAt: when, offsetSec, loopStartSec: source.loopStart, loopEndSec: source.loopEnd, bars: loop.bars, beatsPerBar: loop.beatsPerBar }) : null;
     this.voice = {
       track, source, gain, lpf, title: `${track.title}${track.loops.length > 1 ? ` · loop ${index + 1}` : ''}`, trackGain, levelDb, mood: asked, grid,
-      startAt: when, offsetSec: 0, bars: loop.bars, beatsPerBar: loop.beatsPerBar,
+      startAt: when, offsetSec, bars: loop.bars, beatsPerBar: loop.beatsPerBar,
     };
     // One line per track started, so the log says which one played.
-    console.info(`hold music: ${asked} ${this.voice.title}${track.fanfare ? '' : ' (its own fanfare)'}, in at ${when.toFixed(2)} s over ${fadeSec} s`);
+    const intro = offsetSec > 0 ? ', past its intro' : track.fanfare ? '' : ' (its own fanfare)';
+    console.info(`hold music: ${asked} ${this.voice.title}${intro}, in at ${when.toFixed(2)} s over ${fadeSec} s`);
     this.nameWhenHeard(this.voice);
   }
 
