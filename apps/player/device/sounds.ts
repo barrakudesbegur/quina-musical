@@ -95,6 +95,8 @@ const BLIPS: Record<Blip, Note[]> = {
   onTheWay: CUE,
   /** Cancelled by the bar, or expired: the fall's notes. */
   orderGone: FALL,
+  /** Ordering open again after a pause («Ja pots demanar!», `ordering-resumed`): the soft cue blip. */
+  resumed: CUE,
 };
 
 /** How long a blip sounds, in s. */

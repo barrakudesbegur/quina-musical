@@ -225,6 +225,12 @@ Animations API (`add-fly`, `reorder`). Pure geometry (the arc's control point) i
 
 The label stays visible and the badge never covers it. `aria-label` stays the caller's (with the state, UX.md § 5.1).
 
+### A1 · `Button`
+
+| New prop | Type | Default | What it draws |
+|---|---|---|---|
+| `rolling` | `boolean` | `false` | The label drawn as a `RollingNumber` in the label's own type: its changed characters roll (`total-tick`), so an amount in it ticks («Afegeix · 8,00 €», «Demana i paga 7,50 €») |
+
 ### C3 · `Sheet`
 
 | New | Type | What it draws |
@@ -246,9 +252,9 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `BarCorner.svelte` | The right corner with its badge and kick, from the cart and the open orders | `CornerButton` |
 | `InfoDrawer.svelte` | «Info»: the tabs and the two views | `Drawer`, `SegmentedControl`, `PrizesView`, `ScheduleView` |
 | `BarDrawer.svelte` | «Barra»: the tabs, the `PageStack`, the footer (cart bar or pay area), the banner | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
-| `MenuPage.svelte` | The table chip, the reorder strip, the category chips, the sections, the +18 line, the states | `Chip`, `ChoiceChips` (`scroll`), `ProductRow`, `Notice` |
+| `screens/MenuScreen.svelte` | The table chip, the reorder strip, the category chips, the sections, the +18 line, the states | `Chip`, `ChoiceChips` (`scroll`), `ProductRow`, `Notice` |
 | `ProductRow.svelte` | A menu row: sticker, name, description, price, chips, its control | `StickerImage`, `Chip`, `QuantityStepper`, `Button` (`Tria`) |
-| `ProductPage.svelte` | The big sticker, the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
+| `screens/ProductScreen.svelte` | The big sticker, the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
 | `CheckoutPage.svelte` | The lines, the handover, the name, the payment choice, the card form | `CartLine`, `RadioCardGroup`, `RadioCard`, `TextField`, `PayArea` |
 | `CartLine.svelte` | A line: sticker, name, picks, the stepper, the total, its problem and fix | `StickerImage`, `QuantityStepper`, `TextLink`, `RollingNumber` |
 | `PayArea.svelte` | The footer: the total, the legal lines, the Express Checkout Element, «Paga amb targeta», the order button | `RollingNumber`, `LegalLines`, `Button`, `TextLink`, Stripe's elements |
@@ -260,7 +266,9 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `ReadyPill.svelte` | The home's floating pill and the drawers' banner | `Button` (`floating`, `green`, `icon: 'check'`, `sub`) |
 | `TablePicker.svelte` | The stacked drawer: areas and tables as radio rows | `Drawer`, `RadioCardGroup`, `RadioCard`, `Notice` |
 | `TableRow.svelte` | Ajustos's «La teva taula» row | Ajustos's `menu__row-button` |
-| `SkeletonRows.svelte` | Still placeholder rows for loading | `Panel` (dashed), no motion |
+| `MenuSkeleton.svelte` | The menu's still placeholder rows while it loads | sticker discs and bars on the sheet, no motion |
+| `CartBar.svelte` | The Menú's footer: the cart's count and total, opening the Cistella; the flights' target and the cart's live region | `SummaryBar` (with `cart-bar.svelte.ts`) |
+| `ReorderStrip.svelte` | «L'última: … · Repeteix» | `StickerImage`, `Button` (`ORDER.reorder`), `Notice` |
 
 ## 4. Reused as they are
 

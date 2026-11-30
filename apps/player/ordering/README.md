@@ -101,6 +101,25 @@ The page's own content scrolls in the sheet's body (PageStack keeps each page's 
 another covers them. The tabs stick to the top and say their height as `--tab-panels-tabs`, so the menu's category
 chips can stick under them (`top: var(--tab-panels-tabs)`).
 
+**The Menú and the product page (agent F):** the cart bar is the Menú's footer (`components/CartBar.svelte`), not the
+product page's (its footer is «Afegeix», UX.md § 4.4: adding pops back to Menú, where the bar bumps). What the other
+screens can reuse:
+
+- `components/cart-bar.svelte.ts`: `cartBarOf(store)` → `{ bump, target, shown, fly(from, host, { waitMs?, cue? }) }`:
+  a sticker flies into the cart bar's count disc (`add-fly`), then the bar bumps and `cartLand` plays (at once
+  without a flight).
+- `components/sticker.ts`: `stickerSrc(resolved | illustration | null)` (comandes's match, a line's kept illustration,
+  or the placeholder the app draws, `PLACEHOLDER_STICKER`), `stickerTilt(id)` (−4° … 4°).
+- `components/refuse.ts`: `refuse(el)` (`refused-tap`'s shake, the thud, Android's error buzz) for a control the touch
+  rules can't refuse (a disabled `Button`'s tap), and `refusedBuzz()` where the delegate already shook it.
+- «Canvia» on a Cistella line: `nav.push({ kind: 'product', entryId, lineId })`; the page opens with the line's picks,
+  note and quantity, and «Desa · 8,00 €» saves back to that line (`store.replace`) and pops.
+- `logic/menu-rows.ts` (sections, a row's price, state and control, the reorder strip, the Menú's notice) and
+  `logic/product-page.ts` (the groups and their rules, the picks, what's missing, the live price, the sticker, the
+  quantity's top), pure and tested.
+- The Menú's pause notice says comandes's own `message` when it gives one, and plays the `resumed` cue as ordering opens
+  again («Ja pots demanar!» for 3 s).
+
 **Already done here, so the screens don't:** the ready moment (the corner's kick, `orderReady`, the doorbell buzz,
 after the game's quiet window) and the taken blip are the app's (`PlayerApp.orderMoment`), as are the ready pill on the
 home and the drawers' banner (`components/ReadyPill.svelte`); the Order page animates its own steps.

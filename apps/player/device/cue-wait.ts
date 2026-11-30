@@ -11,9 +11,9 @@ export interface QuietWindow {
 }
 
 /** The ordering cues (sounds.ts synthesises them). */
-export type OrderCue = 'cartLand' | 'placed' | 'paid' | 'orderReady' | 'onTheWay' | 'orderGone';
+export type OrderCue = 'cartLand' | 'placed' | 'paid' | 'orderReady' | 'onTheWay' | 'orderGone' | 'resumed';
 
-export const ORDER_CUES: readonly OrderCue[] = ['cartLand', 'placed', 'paid', 'orderReady', 'onTheWay', 'orderGone'];
+export const ORDER_CUES: readonly OrderCue[] = ['cartLand', 'placed', 'paid', 'orderReady', 'onTheWay', 'orderGone', 'resumed'];
 
 /** How long each one may wait for the quiet before it's dropped: the ready ding-dong is the sound a player waits for. */
 export const CUE_PATIENCE_MS: Readonly<Record<OrderCue, number>> = {
@@ -23,6 +23,7 @@ export const CUE_PATIENCE_MS: Readonly<Record<OrderCue, number>> = {
   orderReady: 4000,
   onTheWay: 1000,
   orderGone: 1000,
+  resumed: 1000,
 };
 
 /** A landing's window: 1.5 s before and after its public `landAtMs` (on this page's clock). */

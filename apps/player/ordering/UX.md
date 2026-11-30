@@ -872,6 +872,7 @@ adds **cues** (synthesised, no new recording) and reuses the **touch classes** a
 | `orderReady` | Ready (once per order) | 988, 0, 0.16 sine with a soft triangle an octave up at 20 % · 784, 0.17, 0.22 (a ding-dong) | 390 ms, one of two cues allowed over 200 ms (with `celebrate`): it's the one sound a player waits for |
 | `onTheWay` | Taken | `cue` (880, 0, 0.04) | 40 ms |
 | `orderGone` | Cancelled by the bar, expired | The Desgraciat's `fall` notes | 180 ms |
+| `resumed` | Ordering open again after a pause («Ja pots demanar!», `ordering-resumed`) | `cue` (880, 0, 0.04) | 40 ms |
 
 - **Priority:** game cues first. `CUE_PRIORITY` stays as it is; an ordering cue that comes while a game cue plays, or
   inside a landing's window, waits for the quiet window (§ 5.4) rather than being skipped. `orderReady` waits up to

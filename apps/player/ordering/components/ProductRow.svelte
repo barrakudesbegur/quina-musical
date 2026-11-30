@@ -1,0 +1,272 @@
+<script lang="ts">
+  // A menu row (UX.md § 4.3, § 3.11; COMPONENTS.md ProductRow): the sticker, the name, the description, the price
+  // («des de» when choices change it, rolling to a new one: `total-tick`), its chips (+18, «En queden 3», «Esgotat», a
+  // reason «Durant la quina»), and its control: the stepper, a lone «+» at 0 (`add-morph`), for an entry that needs no
+  // choice, else «Tria ▸» with the count already in the cart. «+» adds at once (the cart is local) and the sticker flies
+  // into the cart bar (`add-fly`). A row that can't add is faded and its «+» or «Tria» refuses (`refused-tap`); a card
+  // entry off sale «Durant la quina» says for 3 s when it comes back (D403). Coming back on sale, its chip fades out
+  // and its control pops back.
+  import { fade } from 'svelte/transition';
+  import Button from '../../../../packages/ui/components/Button.svelte';
+  import Chip from '../../../../packages/ui/components/Chip.svelte';
+  import QuantityStepper from '../../../../packages/ui/components/QuantityStepper.svelte';
+  import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
+  import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
+  import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
+  import type { MenuEntry } from '../../../../packages/comandes/index.ts';
+  import { AVAILABILITY_CHIP, ORDER } from '../actions.ts';
+  import { haptic, tick as iphoneTick } from '../haptics.ts';
+  import { rowControl, rowFaded, rowPrice, rowRefuses, rowState } from '../logic/menu-rows.ts';
+  import { euro } from '../logic/money.ts';
+  import type { OrderingStore } from '../model.svelte.ts';
+  import type { BarNavigator, OrderingHost } from '../screens/types.ts';
+  import { O } from '../strings.ts';
+  import { cartBarOf } from './cart-bar.svelte.ts';
+  import { refuse, refusedBuzz } from './refuse.ts';
+  import { stickerSrc, stickerTilt } from './sticker.ts';
+
+  interface Props {
+    store: OrderingStore;
+    nav: BarNavigator;
+    host: OrderingHost;
+    entry: MenuEntry;
+    /** A card entry («Cartró normal», «Cartró especial»): its own words off sale (D403). */
+    card: boolean;
+    /** The event isn't open: nothing can go in. */
+    closed: boolean;
+  }
+
+  let { store, nav, host, entry, card, closed }: Props = $props();
+
+  /** How long the card's «Es torna a vendre…» stays under the row. */
+  const NOTE_MS = 3000;
+
+  const availability = $derived(rowState(entry));
+  const control = $derived(rowControl(entry, store.cart, closed));
+  const price = $derived(rowPrice(entry));
+  const faded = $derived(rowFaded(availability));
+  const refuses = $derived(rowRefuses(availability, closed));
+  const priceText = $derived(price.from ? O.from(euro(price.cents)) : euro(price.cents));
+  const offSale = $derived(availability.kind === 'unavailable' ? (availability.reason ?? O.unavailable) : null);
+
+  let sticker: HTMLSpanElement | undefined = $state();
+  let controlBox: HTMLDivElement | undefined = $state();
+  let note = $state(false);
+  let noteTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function showWhy(): void {
+    if (!card || availability.kind !== 'unavailable') return;
+    note = true;
+    if (noteTimer !== null) clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      note = false;
+      noteTimer = null;
+    }, NOTE_MS);
+  }
+
+  $effect(() => () => {
+    if (noteTimer !== null) clearTimeout(noteTimer);
+  });
+
+  // Back on sale (the round ended, a restock): the control pops back (1.06-ish spring from 0.6), the note goes.
+  let wasRefusing: boolean | null = null;
+  $effect(() => {
+    const now = refuses;
+    const before = wasRefusing;
+    wasRefusing = now;
+    if (before !== true || now) return;
+    note = false;
+    const box = controlBox;
+    if (box === undefined || !motionAllowed(box)) return;
+    box.animate([{ scale: 0.6 }, { scale: 1 }], { duration: 240, easing: motionToken(box, '--ease-bounce', 'ease-out') });
+  });
+
+  function step(next: number): void {
+    if (control.kind !== 'stepper') return;
+    const { value, lineId, pick } = control;
+    if (next > value) {
+      const change = store.add(pick, next - value);
+      if (!change.ok) {
+        refusedBuzz();
+        return;
+      }
+      haptic(value === 0 ? 'add' : 'step');
+      if (sticker !== undefined) void cartBarOf(store).fly(sticker, host);
+      return;
+    }
+    if (lineId === null) return;
+    const line = store.cart.find((candidate) => candidate.id === lineId);
+    if (line === undefined) return;
+    store.setQuantity(lineId, line.quantity - (value - next));
+    haptic('step');
+  }
+
+  /** A tap the stepper refused (its + at the top, or nothing addable): the delegate shakes it; the buzz and why. */
+  function refusedTap(event: MouseEvent): void {
+    if (!(event.target instanceof Element) || event.target.closest('[aria-disabled="true"]') === null) return;
+    refusedBuzz();
+    showWhy();
+  }
+
+  function choose(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
+    if (refuses) {
+      refuse(event.currentTarget);
+      showWhy();
+      return;
+    }
+    nav.push({ kind: 'product', entryId: entry.id, lineId: null });
+  }
+</script>
+
+<li class="product-row" data-faded={faded || undefined} data-testid="product-row" data-entry={entry.id}>
+  <StickerImage src={stickerSrc(entry.illustration)} size="s" tilt={stickerTilt(entry.id)} bind:element={sticker} class="product-row__sticker" />
+  <div class="product-row__text">
+    <span class="product-row__name">{entry.name}</span>
+    {#if entry.description !== undefined}<span class="product-row__description">{entry.description}</span>{/if}
+    <span class="product-row__meta">
+      <span class="product-row__price"><RollingNumber value={priceText} font="body" size="s" /></span>
+      {#if entry.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
+      {#if availability.kind === 'soldOut'}
+        <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.soldOut} size="s" /></span>
+      {:else if availability.kind === 'limited' && availability.few}
+        <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.limited} size="s" label={O.left(availability.remaining)} /></span>
+      {:else if offSale !== null}
+        <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.unavailable} size="s" label={offSale} /></span>
+      {/if}
+    </span>
+  </div>
+  <div class="product-row__side">
+    <!-- The capture only hears the stepper's own buttons' clicks (keyboard clicks included), for the refused buzz. -->
+    <div class="product-row__control" bind:this={controlBox} onclickcapture={refusedTap}>
+      {#if control.kind === 'stepper'}
+        <div use:iphoneTick={'.quantity-stepper__button'}>
+          <QuantityStepper
+            value={control.value}
+            max={control.max}
+            collapse
+            removeIcon
+            sound={control.value === 0 ? 'iconPick' : 'digit'}
+            lessLabel={O.lessLabel(entry.name)}
+            moreLabel={O.addLabel(entry.name)}
+            valueLabel={O.inCart(control.value)}
+            onchange={step}
+          />
+        </div>
+      {:else}
+        <span class="product-row__choose">
+          {#if control.inCart > 0}<span aria-hidden="true"><Chip label={String(control.inCart)} color="orange" variant="solid" size="s" /></span>{/if}
+          <span use:iphoneTick>
+            <Button
+              {...ORDER.choose}
+              aria-disabled={refuses ? 'true' : undefined}
+              aria-label={control.inCart > 0 ? `${O.choose} ${entry.name}, ${O.inCart(control.inCart)}` : `${O.choose} ${entry.name}`}
+              onclick={choose}
+            />
+          </span>
+        </span>
+      {/if}
+    </div>
+  </div>
+  {#if note}
+    <p class="product-row__note" role="status" transition:fade={{ duration: 160 }}>{O.cardBackSoon}</p>
+  {/if}
+</li>
+
+<style>
+  @layer app {
+    .product-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'sticker text side'
+        'note note note';
+      align-items: center;
+      column-gap: var(--space-3);
+      min-height: 72px;
+      padding-block: var(--space-2);
+    }
+
+    .product-row + :global(.product-row) {
+      border-top: 2px solid rgb(255 255 255 / 0.06);
+    }
+
+    .product-row :global(.product-row__sticker) {
+      grid-area: sticker;
+    }
+
+    /* Faded: the sticker, the words and the price; the chips stay readable and the control says it can't. */
+    .product-row[data-faded] :is(:global(.product-row__sticker), .product-row__name, .product-row__description, .product-row__price) {
+      opacity: 0.45;
+    }
+
+    .product-row__text {
+      grid-area: text;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .product-row__name {
+      color: var(--color-text);
+      font-weight: 900;
+      font-size: 1.0625rem;
+      line-height: 1.2;
+      text-wrap: balance;
+    }
+
+    .product-row__description {
+      overflow: hidden;
+      color: var(--color-text-soft);
+      font-size: 0.875rem;
+      font-weight: 700;
+      line-height: 1.25;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .product-row__meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1) var(--space-2);
+    }
+
+    .product-row__side {
+      grid-area: side;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    /* A lone «+»: the stepper keeps its full width laid out (add-morph grows into it), but the row gives the words the
+       room of its hidden − and number (two of its 2.75rem cells), so a name fits on one line at 360 px. */
+    .product-row__side:has(:global(.quantity-stepper[data-collapsed])) {
+      margin-inline-start: -5.5rem;
+    }
+
+    .product-row__price {
+      color: var(--color-text);
+    }
+
+    .product-row__control {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .product-row__choose {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .product-row__note {
+      grid-area: note;
+      margin: var(--space-1) 0 0;
+      color: var(--color-text-soft);
+      font-size: 0.875rem;
+      font-weight: 800;
+      text-wrap: pretty;
+    }
+  }
+</style>
