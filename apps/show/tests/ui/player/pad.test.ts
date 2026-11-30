@@ -2,7 +2,8 @@
 // saves, a number the player already has, and when leaving asks first.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveNeedsConfirm, padCatalog, padRules, padValue } from '../../../../player/logic/pad.ts';
+import { leaveNeedsConfirm, padRules, padValue } from '../../../../player/logic/pad.ts';
+import { padCatalog } from '../../../../../packages/ui/components/number-pad.ts';
 
 /** A small printed run: cards 1–360, plus 4120 (a four-digit one). */
 const CATALOG = padCatalog([...Array.from({ length: 360 }, (_, i) => i + 1), 4120]);

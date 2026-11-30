@@ -7,6 +7,7 @@
 import { roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
 import { createShow, type ShowStore } from '../../packages/ui/client/show.svelte.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
+import { padCatalog } from '../../packages/ui/components/number-pad.ts';
 import { followPlanPushes, loadPlanForPage, planStoreForPage } from '../../packages/ui/data/plan-store.ts';
 import { tick } from 'svelte';
 import { capture, play, type Captured } from './morph.ts';
@@ -212,10 +213,12 @@ export class ConsoleModel {
   readonly cloud = $derived(cloudView(!this.show.demo && typeof location !== 'undefined' && !isLocalHost(location.hostname), this.show.linkCloud, this.show.clients));
   readonly scene = $derived(sceneContext(this.show.flow, this.show.state));
   readonly controls = $derived(controlsModel({ state: this.show.state, flow: this.show.flow, online: this.online }));
-  /** The pad's rules: card numbers, and the printed ones when the catalogue is loaded (else the engine checks). */
+  /** The printed cards' numbers for the keypads (F43: a key that can't lead to one is disabled), once cards.json loads. */
+  readonly padCatalog = $derived(this.catalog ? padCatalog(this.catalog.cards.keys()) : null);
+  /** The pads' rules: card numbers, and the printed ones when the catalogue is loaded (else the engine checks). */
   readonly padRules = $derived.by((): ClaimPadRules => {
     const cards = this.catalog?.cards ?? null;
-    return { maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax, maxCards: CONSOLE.claimMaxCards, known: (id) => (cards ? cards.has(id) : null) };
+    return { maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax, catalog: this.padCatalog, maxCards: CONSOLE.claimMaxCards, known: (id) => (cards ? cards.has(id) : null) };
   });
   /** What a Claim is now (F13: the pad never asks; show-data.ts claimKind). */
   readonly claimKind = $derived(claimKind(this.show.state));

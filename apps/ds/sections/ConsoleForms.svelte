@@ -1,6 +1,7 @@
 <!--
   The console's forms of 29 Nov: the claim pad's entry (F13, F20: its heading says what's claimed, no Línia / Quina
-  choice; ↵ under the 9 makes the typed number a chip), with the console's own pad logic; and the winner form (F11,
+  choice; ↵ under the 9 makes the typed number a chip; F43: a key that can't lead to a printed card's number is
+  disabled, as on the phone), with the console's own pad logic; and the winner form (F11,
   F12), the console's own WinnerForm, in each look of its save status (where «Desa» was: nothing, «Desant…», «Desat»,
   waiting for the connection). Each form gets a ConsoleModel stand-in (ConsoleStub.svelte) holding only what it reads;
   in the live one, typing saves a moment later, as the engine's echo would. Console only. Captions in English with
@@ -13,10 +14,12 @@
   import NumberField from '../../../packages/ui/components/NumberField.svelte';
   import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
   import type { PadKey } from '../../../packages/ui/components/control-types.ts';
+  import { padCatalog } from '../../../packages/ui/components/number-pad.ts';
   import { ICONS } from '../../console/actions.ts';
   import WinnerForm from '../../console/components/WinnerForm.svelte';
   import { CONSOLE } from '../../console/config.ts';
   import { addTyped, openPad, padKey, removeChip, type ClaimPadRules } from '../../console/logic/claim-pad.ts';
+  import { padEnabled } from '../../console/logic/numpad.ts';
   import { draftOf, followWinners, saveStatus, typed, unsaved, type WinnerDraft, type WinnerField } from '../../console/logic/winner-drafts.ts';
   import { CA, S } from '../../console/strings.ts';
   import ConsoleStub from './ConsoleStub.svelte';
@@ -24,7 +27,13 @@
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
 
   // The claim pad's entry, live: the console's own pad logic, printed cards 1–500.
-  const padRules: ClaimPadRules = { maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax, maxCards: CONSOLE.claimMaxCards, known: (id) => id >= 1 && id <= 500 };
+  const padRules: ClaimPadRules = {
+    maxDigits: CONSOLE.cardDigits,
+    max: CONSOLE.cardMax,
+    catalog: padCatalog(Array.from({ length: 500 }, (_, i) => i + 1)),
+    maxCards: CONSOLE.claimMaxCards,
+    known: (id) => id >= 1 && id <= 500,
+  };
   let pad = $state.raw(openPad());
   function padPress(key: PadKey): void {
     pad = key === 'enter' ? addTyped(pad, padRules).pad : padKey(pad, key, padRules);
@@ -86,10 +95,10 @@
           {/each}
         </ul>
         <NumberField label={S.numpad.display} value={pad.digits} invalid={pad.refused} />
-        <NumberPad label={S.numpad.keypad} backLabel={S.numpad.back} enter enterLabel={S.numpad.enter} canEnter={pad.digits !== ''} onkey={padPress} />
+        <NumberPad label={S.numpad.keypad} backLabel={S.numpad.back} enabled={padEnabled(pad.digits, padRules)} canDelete={pad.digits !== ''} enter enterLabel={S.numpad.enter} canEnter={pad.digits !== ''} onkey={padPress} />
       </div>
     {/snippet}
-    {@render cell('a Line’s claim: the chips, the number being typed, the keys with ↵ under the 9', k1)}
+    {@render cell('a Line’s claim: the chips, the number being typed, the keys with ↵ under the 9; printed cards 1–500, so after «5» only 0 works (F43)', k1)}
     {#snippet k2()}<h3 class="panel__label">{S.numpad.title('bingo')}</h3>{/snippet}
     {@render cell('after the round’s Line: a Bingo’s', k2)}
     {#snippet k3()}<h3 class="panel__label">{S.numpad.title('standing')}</h3>{/snippet}

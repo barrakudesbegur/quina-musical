@@ -9,6 +9,8 @@
     alone, the full width (D363: opening the pad doesn't turn it on, the presenters press it; its hold is Pausa, as on
     the play screen); and the big «Comprovar» (the default action: A, → or PageDown). On a phone that column pins at the
     bottom, under the scrolling keys (R2-Q21).
+  The keys are the phone's smart keypad (F43): a digit that can't lead to a printed card's number is disabled (and
+  ignored from the keyboard), ⌫ only once something is typed.
   A number that isn't a printed card is refused here, in private: it stays typed, in red, and shakes once; a chip the
   engine refused (its `unknownCard` rejection) comes back marked. Physical keys: digits, Backspace, Delete, + (Un
   Candidat), Enter (Comprovar), Escape (Torna a la quina). The pad's state is the model's (logic/claim-pad.ts).
@@ -21,7 +23,7 @@
   import { getConsole } from '../context.ts';
   import { claimedCards } from '../logic/claim-pad.ts';
   import { talkMode } from '../logic/check.ts';
-  import { padKeyFromKeyboard, type PadKey } from '../logic/numpad.ts';
+  import { padEnabled, padKeyFromKeyboard, type PadKey } from '../logic/numpad.ts';
   import Notice from '../../../packages/ui/components/Notice.svelte';
   import { S } from '../strings.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
@@ -46,6 +48,8 @@
   const ids = $derived(claim ? claimedCards(claim) : (pad?.chips.map((c) => c.cardId) ?? []));
   const isDefault = $derived(model.defaultAction?.control === 'claimPad');
   const full = $derived(pad !== null && pad.chips.length >= model.padRules.maxCards);
+  /** The digits that can still lead to a printed card's number (F43: the others are disabled, as on the phone). */
+  const enabled = $derived(padEnabled(pad?.digits ?? '', model.padRules));
 
   onMount(() => root?.focus());
 
@@ -96,6 +100,8 @@
     const key = padKeyFromKeyboard(e.key);
     if (key === null) return;
     e.preventDefault();
+    // A digit whose key is disabled types nothing, and sounds nothing.
+    if (key !== 'back' && key !== 'clear' && !enabled.has(key)) return;
     // A physical key sounds like the pad's own.
     touchTap(key === 'back' || key === 'clear' ? 'backspace' : 'digit');
     press(key);
@@ -140,6 +146,8 @@
           class="claim-pad__keys"
           label={S.numpad.keypad}
           backLabel={S.numpad.back}
+          {enabled}
+          canDelete={pad.digits !== ''}
           enter
           enterLabel={S.numpad.enter}
           canEnter={Boolean(pad.digits) && !full}

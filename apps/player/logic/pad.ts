@@ -1,10 +1,9 @@
 // "Afegir cartró"'s smart keypad (boards "App · calaix per afegir un cartró" and "afegir cartró: casos especials"):
-// what typing a key does, which keys can still lead to a printed card's number, when "Desar" saves, when the number
-// is already one of the player's cards, and when leaving asks first. Pure.
+// what typing a key does, which keys can still lead to a printed card's number (the DS's padDigits, shared with the
+// console's keypads), when "Desar" saves, when the number is already one of the player's cards, and when leaving asks
+// first. Pure.
 import { PLAYER_CONFIG } from '../config.ts';
-
-export const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] as const;
-export type Digit = (typeof DIGITS)[number];
+import { padDigits, type PadCatalog, type PadDigit } from '../../../packages/ui/components/number-pad.ts';
 
 /** The longest number a card can have (cardIdMax's digits). */
 const MAX_DIGITS = String(PLAYER_CONFIG.cardIdMax).length;
@@ -21,26 +20,9 @@ export function padValue(current: string, key: string): string {
 /** Leaving "Afegir cartró" (close, back, a drag) asks first when a number has been typed; with nothing typed it just closes. */
 export const leaveNeedsConfirm = (typed: string): boolean => typed.length > 0;
 
-/** The printed cards' numbers, and every start of one ("4", "41", "412"), so each key is one lookup. */
-export interface PadCatalog {
-  ids: ReadonlySet<number>;
-  starts: ReadonlySet<string>;
-}
-
-export function padCatalog(ids: Iterable<number>): PadCatalog {
-  const all = new Set<number>();
-  const starts = new Set<string>();
-  for (const id of ids) {
-    all.add(id);
-    const s = String(id);
-    for (let i = 1; i <= s.length; i++) starts.add(s.slice(0, i));
-  }
-  return { ids: all, starts };
-}
-
 export interface PadRules {
   /** The digit keys that can still lead to a card number (the others take the dashed, disabled look). */
-  digits: ReadonlySet<Digit>;
+  digits: ReadonlySet<PadDigit>;
   /** Something is typed, so the delete key works. */
   canDelete: boolean;
   /** "Desar" lights up: the number is a printed card that isn't one of the player's cards yet. */
@@ -59,12 +41,7 @@ const inRange = (n: number): boolean => Number.isInteger(n) && n >= PLAYER_CONFI
  * block #12).
  */
 export function padRules(typed: string, ownIds: readonly number[], catalog: PadCatalog | null): PadRules {
-  const digits = new Set<Digit>();
-  for (const d of DIGITS) {
-    const next = padValue(typed, d);
-    if (next === typed) continue;
-    if (catalog ? catalog.starts.has(next) : inRange(Number(next))) digits.add(d);
-  }
+  const digits = padDigits(typed, { catalog, min: PLAYER_CONFIG.cardIdMin, max: PLAYER_CONFIG.cardIdMax });
   const n = typed ? Number(typed) : null;
   const owned = n !== null && ownIds.includes(n) ? n : null;
   const real = n !== null && (catalog ? catalog.ids.has(n) : inRange(n));

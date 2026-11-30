@@ -9,7 +9,8 @@
     fuzzy search (logic/fuzzy.ts), the matched letters marked, each saying whether it played («Ha sonat: la 14a, fa
     9», «Encara no ha sonat»), never when it will. While the box has the focus the tab grows over the column, so the
     tablet's keyboard doesn't cover the results (HelperTabs' data-typing).
-  - Cartró: the number on the tab's own keypad, in one row (the tablet's keyboard never opens); ↵ shows the card
+  - Cartró: the number on the tab's own keypad, in one row (the tablet's keyboard never opens), the phone's smart keypad
+    (F43: a digit that can't lead to a printed card's number is disabled); ↵ shows the card
     (CardPeek). «Mostra el futur» is the card's own, apart from the Futur tab's reveal.
   Its state lives in the model (`search`), so it survives a tab switch or a Check.
 -->
@@ -20,7 +21,7 @@
   import { knownCardTypes } from '../../../packages/ui/data/card-types.ts';
   import { typeChip } from '../logic/check.ts';
   import { peekCard, roundSongIds, searchSongs } from '../logic/lookup.ts';
-  import { padKeyFromKeyboard, padPress, padValue, type PadKey } from '../logic/numpad.ts';
+  import { padEnabled, padKeyFromKeyboard, padPress, padValue, type PadKey } from '../logic/numpad.ts';
   import { hasPlayed, type SongStatus } from '../logic/upcoming.ts';
   import { S } from '../strings.ts';
   import CardPeek from './CardPeek.svelte';
@@ -37,7 +38,9 @@
   const search = model.search;
   const snap = $derived(model.show.state);
   const songs = $derived(model.roundSongs);
-  const limits = { maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax };
+  const limits = $derived({ maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax, catalog: model.padCatalog });
+  /** The digits that can still lead to a printed card's number (F43: the others are disabled, as on the phone). */
+  const enabled = $derived(padEnabled(search.digits, limits));
   const MODES = ['songs', 'card'] as const;
 
   function setMode(mode: 'songs' | 'card'): void {
@@ -215,7 +218,7 @@
       </ul>
     {/if}
   {:else if search.cardId === null}
-    <NumberPad row label={S.cerca.keypad} backLabel={S.cerca.erase} enter enterLabel={S.cerca.enter} canEnter={padValue(search.digits, limits) !== null} onkey={press} />
+    <NumberPad row label={S.cerca.keypad} backLabel={S.cerca.erase} {enabled} canDelete={search.digits !== ''} enter enterLabel={S.cerca.enter} canEnter={padValue(search.digits, limits) !== null} onkey={press} />
     <p class="note">{S.cerca.hint}</p>
   {:else if peek?.status === 'ok' && snap}
     <CardPeek {peek} side={roundSide(snap.round)} future={search.cardFuture} />

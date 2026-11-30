@@ -17,7 +17,8 @@
   // card's mark, and asks whether to add another: «+ Un altre» brings a fresh form (`pad-again`); «Fet», or closing it
   // any other way, closes the drawers and shows the new card on the home.
   import { PLAYER_CONFIG } from '../config.ts';
-  import { leaveNeedsConfirm, padCatalog, padRules, padValue } from '../logic/pad.ts';
+  import { leaveNeedsConfirm, padRules, padValue } from '../logic/pad.ts';
+  import { padCatalog } from '../../../packages/ui/components/number-pad.ts';
   import { nextColor, type SavedCard } from '../logic/storage.ts';
   import { S } from '../strings.ts';
   import CardMark from './CardMark.svelte';
