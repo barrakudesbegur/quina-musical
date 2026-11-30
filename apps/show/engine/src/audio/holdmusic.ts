@@ -5,7 +5,8 @@
 // cache/hold/<name>.flac (served at /holdaudio/) and picks seamless whole-bar loops (data/hold/<name>.json).
 // Moods come from the folder: hold/ is fail music (category "error"), celebration/ is victory music, intro/ the
 // rounds' intro. A mood with no track plays nothing (never another mood's). Each start picks one of the mood's tracks at
-// random, never the one heard last (F72).
+// random, never the one heard last (F72); the machine asks for that pick first where it decides the fanfare with it
+// (F77: a track with its own fanfare at its start, `fanfare: false`, takes the app's fanfare's place).
 // Loops always start and end inside the track (never a restart from the top), on checked seams. Hold music is never a pool song, so players can't
 // mistake it for one.
 import { isRecord } from './loader.ts';
@@ -74,6 +75,10 @@ interface FileTrack {
    *  on the relay, or null. */
   label: HoldTrackLabel;
   mood: HoldMusicMood;
+  /** It plays after the app's fanfare (F77): false when it has its own at its start (data/hold/<name>.json `fanfare`,
+   *  from the user's data/media/<folder>/<name>.json; tools/prep/hold.py), so the app's doesn't play and it starts in its
+   *  place. */
+  fanfare: boolean;
   preferred: 0 | 1;
   loops: TrackLoop[];
   next: number;
@@ -136,6 +141,9 @@ export interface HoldMusicStart {
   levelDb?: number;
   fadeSec?: number;
   mood: HoldMusicMood;
+  /** This one of the mood's tracks, by name: the machine's pick (F77: it decided the fanfare with it, Env.holdPick).
+   *  Absent, or when it doesn't load: a pick. */
+  track?: string;
 }
 
 export const HOLD_LEVEL_DB = -12; // under the presenters' voices
@@ -199,6 +207,7 @@ export class HoldMusic {
           name,
           label: { title: text(meta.title), artist: text(meta.artist), cover: meta.cover === true ? `/holdcovers/${encodeURIComponent(name)}.jpg` : null },
           mood: category,
+          fanfare: meta.fanfare !== false,
           preferred: ordered[0]?.preferred ? 1 : 0,
           loops: ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: l.gainToTargetDb ?? 0, bpm: l.bpm,
             kind: l.kind ?? 'bars', withIntro: Boolean(l.kind === 'body' && l.preferred && l.afterIntro !== false),
@@ -253,7 +262,8 @@ export class HoldMusic {
    */
   pick(mood: HoldMusicMood, skip: ReadonlySet<HoldTrack> = new Set()): HoldTrack | null {
     const fitting = this.tracks.filter((t) => t.mood === mood && !skip.has(t));
-    const others = fitting.filter((t) => t !== this.last.get(mood));
+    const last = this.heardLast(mood);
+    const others = fitting.filter((t) => t !== last);
     const from = others.length ? others : fitting;
     if (!from.length) return null;
     return from[Math.floor(this.random() * from.length)];
@@ -289,15 +299,17 @@ export class HoldMusic {
     return this.start(options);
   }
 
-  async startNow({ at = this.ctx.currentTime, levelDb = HOLD_LEVEL_DB, fadeSec = 1.5, mood }: HoldMusicStart): Promise<void> {
+  async startNow({ at = this.ctx.currentTime, levelDb = HOLD_LEVEL_DB, fadeSec = 1.5, mood, track: named }: HoldMusicStart): Promise<void> {
     if (!this.tracks.length) await this.prepare();
     const asked = mood;
+    const wanted = named == null ? undefined : this.tracks.find((t) => t.name === named && t.mood === mood);
+    if (named != null && !wanted) console.warn(`hold music: no ${mood} track ${named}`);
     // A track that fails to load sits this start out (another of the mood plays) and is tried again at a later one:
     // load() forgets a failed decode.
     const failed = new Set<HoldTrack>();
     let track: HoldTrack | null = null;
     while (!track) {
-      const picked = this.pick(mood, failed);
+      const picked = wanted && !failed.has(wanted) ? wanted : this.pick(mood, failed);
       if (!picked) return console.warn(`hold music: no ${mood} track${failed.size ? ' loads' : ''}`);
       try {
         track = await this.load(picked);
@@ -339,7 +351,7 @@ export class HoldMusic {
       startAt: when, offsetSec: 0, bars: loop.bars, beatsPerBar: loop.beatsPerBar,
     };
     // One line per track started, so the log says which one played (F72: the console names it only by its kind).
-    console.info(`hold music: ${asked} ${this.voice.title}, in at ${when.toFixed(2)} s over ${fadeSec} s`);
+    console.info(`hold music: ${asked} ${this.voice.title}${track.fanfare ? '' : ' (its own fanfare)'}, in at ${when.toFixed(2)} s over ${fadeSec} s`);
     this.onTrack?.(asked, track.label);
   }
 
@@ -422,6 +434,15 @@ export class HoldMusic {
     gain.gain.setValueAtTime(gain.gain.value, now);
     gain.gain.linearRampToValueAtTime(trackGain * 10 ** (levelDb / 20), now + seconds);
     this.voice.levelDb = levelDb;
+  }
+
+  /**
+   * The track of `mood` heard last: the voice playing, once it has come in (the machine picks the next fail song while
+   * the one before still plays, F77), else the last one that left (F72).
+   */
+  heardLast(mood: HoldMusicMood): HoldTrack | undefined {
+    const voice = this.voice;
+    return voice?.mood === mood && this.ctx.currentTime > voice.startAt ? voice.track : this.last.get(mood);
   }
 
   /** A voice leaves at `t`: its track is the one heard last of its mood if it had come in by then (F72). */

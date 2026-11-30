@@ -4,20 +4,21 @@ import type { Deck } from '../audio/deck.ts';
 import { bestHook, hookLoop } from '../plan/hookloop.ts';
 import { audibleEndSec } from '../plan/checksong.ts';
 import { bufferFrames } from '../frames.ts';
-import type { EffectOf, HoldMood } from '../show/show.ts';
+import type { EffectOf } from '../show/show.ts';
 import type { SoundName } from '@quina/protocol';
 import { FLOW, HOLD, LOOP, isStingerName } from '../config.ts';
 import { finishSpinCut } from './transitions.ts';
 import { addTask, allSets, machine, stopSets, type EngineCore } from './core.ts';
 
-// The (usually ducked) song washes out into reverb under Hold music: a crossfade. A newly picked track (F72) starts as
-// soon as its loop is ready, at `at` at the earliest (after the fail fanfare), and comes up over HOLD.handoverInSec; only
-// once it is scheduled does the song start fading (over `fadeSec`), so there is never a gap while a track loads.
-export function songToHoldMusic(core: EngineCore, at: number, fadeSec: number, mood: HoldMood): void {
+// The (usually ducked) song washes out into reverb under Hold music: a crossfade. A newly picked track (F72; the
+// machine's, `track`, F77) starts as soon as its loop is ready, at `at` at the earliest (after the fail fanfare), and
+// comes up over `inSec` (HOLD.handoverInSec; at once for a track with its own fanfare, F77); only once it is scheduled
+// does the song start fading (over `fadeSec`), so there is never a gap while a track loads.
+export function songToHoldMusic(core: EngineCore, { at, fadeSec, mood, inSec = HOLD.handoverInSec, track }: EffectOf<'songToHoldMusic'>): void {
   const deck = core.rt.current;
   core.rt.current = null;
   const wash = () => washOut(core, deck, fadeSec, 'crossfade');
-  core.holdMusic.replace({ at, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.handoverInSec, mood }).then(wash, (e) => {
+  core.holdMusic.replace({ at, levelDb: HOLD.holdMusicLevelDb, fadeSec: inSec, mood, ...(track != null ? { track } : {}) }).then(wash, (e) => {
     core.host.log.error('hold music', e);
     wash();
   });
@@ -71,7 +72,7 @@ export function songAudibleEnd(core: EngineCore, songId: number): number | null 
 
 // The Celebration's music: the Winning song's hook looped in whole bars, the victory track, or Hold music.
 // The song still playing (ducked under the Check) washes out. Without a usable Winning song, the victory track.
-export async function celebrationMusic(core: EngineCore, { choice, songId, hookId, at, fadeSec, levelDb }: EffectOf<'celebrationMusic'>): Promise<void> {
+export async function celebrationMusic(core: EngineCore, { choice, songId, hookId, at, fadeSec, levelDb, track }: EffectOf<'celebrationMusic'>): Promise<void> {
   const { loader, holdMusic, winningLoop, host } = core;
   dropCurrentSong(core, Math.min(2, fadeSec + 0.5));
   stopSets(core, { at, fadeSec });
@@ -92,7 +93,8 @@ export async function celebrationMusic(core: EngineCore, { choice, songId, hookI
   // «Música de fons» (the chiptune) is gone (D366): the engine refuses it, so only the victory track comes here.
   if (choice === 'holdMusic') return host.log.warn('celebration: no background music since D366');
   const level = choice === 'victory' ? levelDb : FLOW.celebration.victoryDb;
-  await holdMusic.switchTo({ at, levelDb: level, fadeSec, mood: 'celebration' }).catch((e) => host.log.error('celebration music', e));
+  // The machine's pick (F77: it decided the fanfare with it); a victory track already playing plays on.
+  await holdMusic.switchTo({ at, levelDb: level, fadeSec, mood: 'celebration', ...(track != null ? { track } : {}) }).catch((e) => host.log.error('celebration music', e));
 }
 
 export function stopAll(core: EngineCore, fadeSec: number): void {

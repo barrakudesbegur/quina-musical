@@ -7,7 +7,7 @@ import { COMMAND_NAMES, PROTOCOL_VERSION, VOLUME_DEFAULTS, checkGamePlan, replay
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { FLOW, HOLD, INTERVAL, THROW } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
-import type { Effect, EffectOf, EffectType, Env } from '../engine/src/show/show.ts';
+import type { Effect, EffectOf, EffectType, Env, FanfareMood, HoldMusicPick } from '../engine/src/show/show.ts';
 import { hookLoop, bestHook } from '../engine/src/plan/hookloop.ts';
 import { setup, songs, allCards, analyses, type Harness } from './support/harness.ts';
 import { flowOf } from '../../../packages/ui/flow.ts';
@@ -460,6 +460,194 @@ test('F72: Pausa in the ✗ moment: the fail Hold waits for its end, and nothing
   h.send('pause', { on: false });
   assert.deepEqual(music(h.advance(0.1)), [], 'the pick Pausa saved comes back');
   assert.equal(h.show.hold?.reason, 'checkFailed');
+});
+
+// ---------------------------------------------------------------- F77: a fail song or victory track with its own fanfare
+/** The runtime's picks (Env.holdPick), each mood's in turn, and the moods asked, in order. */
+function picker(picks: Partial<Record<FanfareMood, HoldMusicPick[]>>) {
+  const asked: FanfareMood[] = [];
+  const holdPick: NonNullable<Env['holdPick']> = (mood) => {
+    asked.push(mood);
+    return picks[mood]?.shift() ?? null;
+  };
+  return { asked, holdPick };
+}
+const OWN_FAIL: HoldMusicPick = { track: 'own-fail', fanfare: false };
+const PLAIN_FAIL: HoldMusicPick = { track: 'windows-error-remix', fanfare: true };
+const OWN_VICTORY: HoldMusicPick = { track: 'mkwii-grand-prix-1st-place', fanfare: false };
+const PLAIN_VICTORY: HoldMusicPick = { track: 'plain-victory', fanfare: true };
+const near = (a: number | undefined, b: number) => a != null && Math.abs(a - b) < 1e-9;
+
+/** Press a Check through to its cue (no further: a pass's plaque is still on). */
+function pressToCue(h: Harness, claimId: string): Effect[] {
+  const out: Effect[] = [];
+  for (let n = 0; n < 30; n++) {
+    const run = h.show.check;
+    if (!run || run.info.claimId !== claimId || run.info.cue != null) break;
+    out.push(...h.send('checkNext', { claimId, step: run.info.revealed.length }));
+  }
+  return out;
+}
+
+test('F77: a fail song with its own fanfare is picked on the cue and comes in then, in the Failure fanfare\'s place; the Hold picks none', () => {
+  const { asked, holdPick } = picker({ error: [OWN_FAIL] });
+  const h = flow(3, { env: { soundSec: fanfareSec, holdPick } });
+  landSongs(h, 3);
+  h.send('claim', { cardId: loser.id });
+  const cue = pressToCue(h, lastClaimId(h));
+  const cueAt = h.clock.t;
+  assert.equal(h.show.check?.info.cue, 'fail');
+  assert.deepEqual(asked, ['error'], 'picked on the cue, to decide the fanfare');
+  assert.deepEqual(sfxNames(cue), [], 'no Failure fanfare');
+  // The music under the Check comes back up at once, and the round's song washes out into it from the cue (D366's wash).
+  assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+  const wash = find(cue, 'songToHoldMusic');
+  assert.ok(wash, "the round's song washes out into it");
+  assert.deepEqual([wash.track, wash.inSec, wash.fadeSec, wash.mood], [OWN_FAIL.track, FLOW.ownFanfareSec, 3, 'error']);
+  assert.ok(near(wash.at, cueAt), `on the cue: ${(wash.at - cueAt).toFixed(3)} s after it`);
+  assert.ok(h.show.holdMusic && h.show.current == null);
+  // Its ✗ shows for the usual moment, and the round's Hold then picks nothing more.
+  const back = h.advance(FLOW.check.nextCardSec + 0.1);
+  assert.equal(h.show.hold?.reason, 'checkFailed');
+  assert.equal(failStart(back), undefined, 'the Hold picks none');
+  assert.deepEqual(asked, ['error']);
+});
+
+test('F77: the cue picks every fail song: one that plays after the fanfare comes in at its end, named; one with its own crosses the fail song before on the cue', () => {
+  const { asked, holdPick } = picker({ error: [PLAIN_FAIL, OWN_FAIL, PLAIN_FAIL] });
+  const h = flow(3, { env: { soundSec: fanfareSec, holdPick } });
+  landSongs(h, 3);
+  // The first, over the round's song: the Failure fanfare, and the Hold starts the cue's pick at the fanfare's end.
+  const first = failClaim(h, losers[0]);
+  assert.deepEqual(asked, ['error'], 'picked on the cue, before the Hold');
+  const wash = find(h.advance(FLOW.check.nextCardSec + 0.1), 'songToHoldMusic');
+  assert.ok(wash && wash.track === PLAIN_FAIL.track && near(wash.at, first.cueAt + FANFARE_SEC) && wash.inSec == null, 'the pick, after the fanfare');
+  assert.deepEqual(asked, ['error'], 'the Hold asks for no other');
+  h.advance(10);
+  // The second, over the first one's fail song: its own fanfare, so no Failure fanfare and the pick on the cue, what
+  // played going at once.
+  h.send('claim', { cardId: losers[1].id });
+  const cue = pressToCue(h, lastClaimId(h));
+  const cueAt = h.clock.t;
+  assert.deepEqual(sfxNames(cue), []);
+  const pick = failStart(cue);
+  assert.ok(pick?.type === 'holdMusic', 'a fail song before plays: Hold music crosses it');
+  assert.deepEqual([pick.track, pick.fadeSec, pick.outSec, pick.switch], [OWN_FAIL.track, FLOW.ownFanfareSec, FLOW.ownFanfareSec, true]);
+  assert.ok(near(pick.at, cueAt));
+  assert.equal(failStart(h.advance(FLOW.check.nextCardSec + 0.1)), undefined, 'the Hold picks none');
+  h.advance(10);
+  // The third: one without, over the fail song with its own: the fanfare again, the pick at its end.
+  const third = failClaim(h, losers[2]);
+  const again = failStart(third.cue);
+  assert.ok(again?.type === 'holdMusic' && again.track === PLAIN_FAIL.track && near(again.at, third.cueAt + FANFARE_SEC) && again.outSec === FLOW.check.endFadeSec);
+  assert.deepEqual(asked, ['error', 'error', 'error']);
+});
+
+test('F77: a fail cue that leads to no fail song (another card next) plays the Failure fanfare and picks nothing', () => {
+  const { asked, holdPick } = picker({ error: [OWN_FAIL] });
+  const h = flow(3, { env: { soundSec: fanfareSec, holdPick } });
+  landSongs(h, 3);
+  h.send('claim', { cardIds: [losers[0].id, losers[1].id] });
+  assert.equal(h.show.claims.length, 2, 'one claim of two cards: two Checks in a row');
+  const cue = pressToCue(h, h.show.check?.info.claimId ?? '');
+  assert.equal(h.show.check?.info.cue, 'fail');
+  assert.deepEqual(sfxNames(cue), [FLOW.failureFanfare], 'another card is checked next: no fail song yet');
+  assert.deepEqual(asked, []);
+});
+
+test('F77: with «Fanfàrria de fallada» off nothing takes the muted fanfare\'s place: a fail song with its own comes in with the Hold, as any', () => {
+  const { holdPick } = picker({ error: [OWN_FAIL] });
+  const h = flow(3, { env: { soundSec: fanfareSec, holdPick } });
+  landSongs(h, 3);
+  h.send('setAutoSound', { key: 'failFanfare', on: false });
+  const { cue, cueAt } = failClaim(h, losers[0]);
+  assert.equal(failStart(cue), undefined);
+  const wash = find(h.advance(FLOW.check.nextCardSec + 0.1), 'songToHoldMusic');
+  assert.ok(wash && wash.track === OWN_FAIL.track && wash.inSec == null && Math.abs(wash.at - (cueAt + FLOW.check.nextCardSec)) < 0.1, 'with the Hold, named');
+});
+
+test('F77: a Line\'s Celebration on a victory track with its own fanfare: the track starts on «Celebrem!» in the Clear fanfare\'s and impact\'s place, and the Celebration keeps it', () => {
+  const { asked, holdPick } = picker({ celebration: [OWN_VICTORY] });
+  const h = flow(3, { env: { holdPick } });
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  // The presenters pick the victory track for the Line (the Mario Kart one, which has its own fanfare).
+  h.send('celebrationMusic', { choice: 'victory' });
+  const cue = pressToCue(h, 'cl-1');
+  const cueAt = h.clock.t;
+  assert.deepEqual([h.show.scene, h.show.check?.info.cue], ['check', 'pass'], 'its plaque first');
+  assert.deepEqual(asked, ['celebration'], 'picked on the cue');
+  assert.deepEqual(sfxNames(cue), [], 'no Clear fanfare, no impact');
+  // The music under the Check comes back up at once (the revealed song gives way), and the track starts on the beat
+  // the fanfare would have, at its level.
+  assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+  const music = find(cue, 'celebrationMusic');
+  assert.ok(music);
+  assert.deepEqual([music.choice, music.track, music.fadeSec, music.levelDb], ['victory', OWN_VICTORY.track, FLOW.ownFanfareSec, FLOW.celebration.victoryDb]);
+  assert.ok(near(music.at, cueAt + FLOW.celebration.fanfareLeadSec), "on the fanfare's beat");
+  assert.equal(h.show.bed, 'victory');
+  // The runtime names it as it starts (F23), on the plaque already.
+  const label = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+  h.show.holdTrack('celebration', label);
+  const celebration = h.throughPlaque();
+  assert.equal(h.show.scene, 'celebration');
+  assert.equal(h.show.celebration?.music, 'victory');
+  assert.equal(find(celebration, 'celebrationMusic'), undefined, 'no second start: it plays on');
+  assert.deepEqual(sfxNames(celebration), []);
+  assert.deepEqual(h.show.snapshot().celebration?.track, label);
+  assert.deepEqual(asked, ['celebration']);
+});
+
+test('F77: a victory track that plays after the fanfare is the one the cue picked; with «Fanfàrria de victòria» off one with its own comes in as before', () => {
+  const plain = picker({ celebration: [PLAIN_VICTORY] });
+  const h = flow(3, { env: { holdPick: plain.holdPick } });
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  h.send('celebrationMusic', { choice: 'victory' });
+  const cue = pressToCue(h, 'cl-1');
+  assert.deepEqual(sfxNames(cue), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
+  assert.equal(find(cue, 'celebrationMusic'), undefined);
+  const plaqueEnd = h.clock.t + FLOW.check.passPlaqueSec;
+  const music = find(h.throughPlaque(), 'celebrationMusic');
+  assert.ok(music && music.track === PLAIN_VICTORY.track && music.fadeSec === FLOW.celebration.musicFadeSec, 'the pick, under the fanfare');
+  assert.ok(Math.abs(music.at - (plaqueEnd + FLOW.celebration.musicDelaySec)) < 0.05);
+  assert.deepEqual(plain.asked, ['celebration'], 'the Celebration asks for no other');
+  // The win's fanfares off (D237): the Clear fanfare's muted place stays, and the track comes in as before.
+  const own = picker({ celebration: [OWN_VICTORY] });
+  const off = flow(3, { env: { holdPick: own.holdPick } });
+  landSongs(off, 4);
+  off.send('setAutoSound', { key: 'winFanfare', on: false });
+  off.send('claim', { cardId: card.id });
+  off.send('celebrationMusic', { choice: 'victory' });
+  const offCue = pressToCue(off, 'cl-1');
+  assert.deepEqual(sfxNames(offCue), [FLOW.celebration.fanfare, FLOW.celebration.impact], 'muted by the graph');
+  assert.equal(find(offCue, 'celebrationMusic'), undefined);
+  const offMusic = find(off.throughPlaque(), 'celebrationMusic');
+  assert.ok(offMusic && offMusic.track === OWN_VICTORY.track && offMusic.fadeSec === FLOW.celebration.musicFadeSec);
+});
+
+test('F77: a Celebration that starts without a plaque opens with its victory track\'s own fanfare too; one over a victory track already playing keeps it, with the Clear fanfare', () => {
+  const { asked, holdPick } = picker({ celebration: [OWN_VICTORY] });
+  const h = flow(3, { env: { holdPick } });
+  landSongs(h, 2);
+  h.show.flush();
+  // A Line's Celebration on the victory track that starts at once (as the finale's cue or a win by hand from a Review
+  // start theirs).
+  h.show.celebrationChoice = 'victory';
+  h.show.celebrate('line', null);
+  const out = h.show.flush();
+  assert.deepEqual(sfxNames(out), []);
+  const music = all(out, 'celebrationMusic');
+  assert.equal(music.length, 1, 'one start, on the opening');
+  assert.deepEqual([music[0].track, music[0].fadeSec], [OWN_VICTORY.track, FLOW.ownFanfareSec]);
+  assert.ok(near(music[0].at, h.clock.t + FLOW.celebration.fanfareLeadSec));
+  assert.deepEqual(asked, ['celebration']);
+  // A Bingo's Celebration over it, on the victory track too: the track plays on (no own fanfare heard), so the Clear
+  // fanfare and impact.
+  h.show.celebrate('bingo', h.show.celebration);
+  const over = h.show.flush();
+  assert.deepEqual(sfxNames(over), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
+  assert.equal(find(over, 'celebrationMusic')?.choice, 'victory');
 });
 
 test("D345: Back of the round's first landing puts back the intro the first Spin built out of; Back twice steps back a song each time", () => {

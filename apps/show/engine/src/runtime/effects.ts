@@ -45,10 +45,11 @@ export function apply(core: EngineCore, effect: Effect): void {
         winningLoop.stop({ fadeSec: outSec });
         stopSets(core, { fadeSec: outSec });
       }
-      return void holdMusic.replace({ at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: effect.mood }, outSec).catch((e) => host.log.error('hold music', e));
+      const start = { at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: effect.mood, ...(effect.track != null ? { track: effect.track } : {}) };
+      return void holdMusic.replace(start, outSec).catch((e) => host.log.error('hold music', e));
     }
     case 'songToHoldMusic':
-      return songToHoldMusic(core, effect.at, effect.fadeSec, effect.mood);
+      return songToHoldMusic(core, effect);
     case 'rewind':
       rt.current?.rewindOut(now + 0.02, HOLD.rewindSec);
       rt.current = null;
@@ -79,7 +80,7 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'checkReveal':
       return checkPlayer.reveal(effect.claimId, effect.step, effect.nextSongId);
     case 'checkDuck':
-      return checkPlayer.duck(effect.on);
+      return checkPlayer.duck(effect.on, effect.fadeSec);
     case 'checkTalk':
       return graph.glide(graph.checkBus.gain, effect.db, effect.seconds);
     case 'cancelCheck':

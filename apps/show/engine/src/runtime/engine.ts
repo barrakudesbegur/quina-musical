@@ -252,6 +252,11 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         blend: (aSongId, hookId) => blends.summary(aSongId, hookId),
         audibleEndSec: (id) => songAudibleEnd(core, id),
         soundSec: (name) => core.graph.samples.get(name)?.buffer.duration ?? null,
+        // The track Hold music would start now for the mood: the machine decides the fanfare with it (F77).
+        holdPick: (mood) => {
+          const track = core.holdMusic.pick(mood);
+          return track && { track: track.name, fanfare: track.fanfare };
+        },
         // The planner plus what the audio stores have for the two songs (A's stem lanes, B's pre-verbs, keys).
         plan: plannerWithInputs({ stems, preverbs, blends }),
         random: secureRandom,

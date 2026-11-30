@@ -106,6 +106,27 @@ import type { PlanEvent, StemName } from '../plan/recipes.ts';
 /** Which Hold music fits: 'error' after Back and a failed Check, 'hold' otherwise. */
 /** Hold music's one mood (D366): a failed Check's fail songs. */
 export type HoldMood = 'error';
+/** The moods whose track the machine picks before it decides a fanfare (F77): a failed Check's fail song, a Celebration's
+ * victory track. */
+export type FanfareMood = HoldMood | 'celebration';
+/**
+ * The track the runtime would start now for a mood (Env.holdPick: at random, never the one heard last, F72) and whether
+ * it plays after the app's fanfare: false when it has its own at its start (F77, the user's
+ * data/media/<folder>/<name>.json `"fanfare": false`), so it takes the fanfare's place. The effect that starts it names it.
+ */
+export interface HoldMusicPick {
+  track: string;
+  fanfare: boolean;
+}
+/**
+ * A Celebration's opening (celebrationOpening), on «Celebrem!» (F9) or as it starts: the Clear fanfare and impact, or a
+ * victory track with its own fanfare started in their place (`started`, F77). `pick`: the victory track it picked, which
+ * the Celebration's music then plays.
+ */
+export interface CelebrationOpening {
+  started: CelebrationMusic | null;
+  pick: HoldMusicPick | null;
+}
 /** Scene music that is not Hold music: the Celebration's ('winningSong', 'victory'), a music set's ('interval', the
  * set in `bedSet`), a round's intro track, or the Pausa set a Next builds out of as Pausa ends. */
 export type Bed = 'winningSong' | 'victory' | 'interval' | 'intro' | 'pausa';
@@ -337,6 +358,8 @@ export interface HoldMusicEffect {
   /** How fast what plays gives way; absent: over `fadeSec`. A fail song under a failed Check goes under its fanfare as
    * the revealed song does (FLOW.check.endFadeSec, F72). */
   outSec?: number;
+  /** The track to start, the machine's pick (Env.holdPick, F77); absent: the runtime picks. */
+  track?: string;
 }
 /** The song washes out (over `fadeSec`, from now) into a newly picked track of `mood`, which comes in at `at` (F72). */
 export interface SongToHoldMusicEffect {
@@ -344,6 +367,10 @@ export interface SongToHoldMusicEffect {
   at: number;
   fadeSec: number;
   mood: HoldMood;
+  /** How fast the pick comes up; absent: HOLD.handoverInSec. A fail song with its own fanfare comes in at once (F77). */
+  inSec?: number;
+  /** The track to start, the machine's pick (Env.holdPick, F77); absent: the runtime picks. */
+  track?: string;
 }
 export interface RewindEffect {
   type: 'rewind';
@@ -404,6 +431,8 @@ export interface CheckRevealEffect {
 export interface CheckDuckEffect {
   type: 'checkDuck';
   on: boolean;
+  /** Over this long; absent: FLOW.check.duckFadeSec. A track with its own fanfare starts on the cue at its level (F77). */
+  fadeSec?: number;
 }
 /** Answer `getJournal` with a `journal.entries` event from the local journal (the runtime keeps the entries). */
 export interface JournalRequestEffect {
@@ -429,6 +458,8 @@ export interface CelebrationMusicEffect {
   at: number;
   fadeSec: number;
   levelDb: number;
+  /** The victory track to start, the machine's pick (Env.holdPick, F77); absent: the runtime picks. */
+  track?: string;
 }
 /**
  * A music set (audio/interval.ts) at `levelDb`: the music playing (the victory track, Hold music, the Winning song's
@@ -635,10 +666,15 @@ export interface CheckRun {
    * when «Fanfàrria de fallada» is off. */
   fanfareEndAt: number | null;
   /** The last card's fail cue already picked the fail song that follows its fanfare (a fail song played under the
-   * Check, F72): the round's Hold picks none. */
+   * Check, F72; one with its own fanfare, F77): the round's Hold picks none. */
   failSongPicked: boolean;
+  /** The last card's fail cue with nothing valid: the fail song it picked (F77: picked then, to decide the fanfare),
+   * which the round's Hold starts; null when the runtime knows none. */
+  failPick: HoldMusicPick | null;
   /** After the last card's pass cue: when its Celebration starts (its plaque shows meanwhile). */
   passAt: number | null;
+  /** The last card's pass cue opened its Celebration (F9: the fanfare on «Celebrem!»; F77: or its victory track). */
+  opening: CelebrationOpening | null;
 }
 
 /** Everything the machine needs from the outside world. Times: `now` audio-clock seconds, `nowMs` epoch ms. */
@@ -665,6 +701,9 @@ export interface Env {
   /** A short sound's length in seconds once loaded (the graph's samples: the stingers load at boot); null or absent
    * when not known. What follows the fail fanfare waits for its end (F72). */
   soundSec?: (name: SoundName) => number | null;
+  /** The Hold music track the runtime would start now for `mood` (audio/holdmusic.ts pick), and whether it plays after
+   * the app's fanfare (F77); null or absent: none known, so the fanfare plays and the runtime picks. */
+  holdPick?: (mood: FanfareMood) => HoldMusicPick | null;
 }
 
 export interface SongInfo {
@@ -735,6 +774,8 @@ const throwTrackInfo = (song: ThrowSong): ThrowTrackInfo => {
 };
 /** The Celebration a set of valid Claims makes: the round's end (a Bingo, the last card standing) over a Line. */
 const roundWin = (kinds: readonly WinKind[]): WinKind => (kinds.includes('standing') ? 'standing' : kinds.includes('bingo') ? 'bingo' : 'line');
+/** A Celebration's music when the presenters picked none: a Line loops its Winning song, a Bingo plays the victory track. */
+const defaultCelebrationMusic = (kind: WinKind): CelebrationMusic => (kind === 'line' ? 'winningSong' : 'victory');
 /** The Shuffle's Tie rule for a round: one last card standing in the Desgraciat round, else no shared first win. */
 const tieRule = (kind: RoundKind): TieRule => (kind === 'desgraciat' ? 'none' : 'firstWins');
 /** What a round's Phase climbs towards from its first song: the Line, or the Desgraciat round's last card standing. */
@@ -2724,18 +2765,31 @@ export class Show {
     }
   }
 
+  /** The runtime's pick of `mood` now (Env.holdPick, F77), or null when it knows none. */
+  holdPick(mood: FanfareMood): HoldMusicPick | null {
+    return this.env.holdPick?.(mood) ?? null;
+  }
+
   /** The music fails over to Pausa if it would stop (D366); the fail songs play only after a failed Check (failMusic). */
   /**
    * A failed Check's fail songs (D366: only there): the song washes out into them, or other music cross-fades to them.
    * Each one picks a track again (F72), even over the fail song of a fail before: it comes in at `at` (after the
-   * fanfare), and what plays gives way at once (over `outSec`, absent: as the pick fades in).
+   * fanfare), and what plays gives way at once (over `outSec`, absent: as the pick fades in). `pick`: the track (F77: the
+   * cue picked it to decide its fanfare; absent: the runtime's pick now; null: the runtime picks as it starts), coming
+   * up over `inSec` (absent: as Hold music does).
    */
-  failMusic(at = this.env.now(), outSec?: number) {
+  failMusic(at = this.env.now(), { outSec, inSec, pick = this.holdPick('error') }: { outSec?: number; inSec?: number; pick?: HoldMusicPick | null } = {}) {
     const mood: HoldMood = 'error';
+    const track = pick ? { track: pick.track } : {};
     if (this.current) {
-      this.out.push({ type: 'songToHoldMusic', at, fadeSec: 3, mood });
+      this.out.push({ type: 'songToHoldMusic', at, fadeSec: 3, mood, ...(inSec != null ? { inSec } : {}), ...track });
       this.current = null;
-    } else this.out.push({ type: 'holdMusic', at, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.holdMusicFadeInSec, mood, switch: this.holdMusic || this.bed != null, ...(outSec != null ? { outSec } : {}) });
+    } else {
+      this.out.push({
+        type: 'holdMusic', at, levelDb: HOLD.holdMusicLevelDb, fadeSec: inSec ?? HOLD.holdMusicFadeInSec, mood, switch: this.holdMusic || this.bed != null,
+        ...(outSec != null ? { outSec } : {}), ...track,
+      });
+    }
     this.holdMusic = true;
     this.holdMusicMood = mood;
     this.bed = null;
@@ -3222,7 +3276,7 @@ export class Show {
     // Its next press: another reveal, or the cue once the reveals are over (as `reveal` leaves it).
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
-    this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, passAt: null };
+    this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
     this.waitForPress(this.check);
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
@@ -3414,8 +3468,8 @@ export class Show {
     if (run.passAt != null && now >= run.passAt && !this.pause) {
       run.passAt = null;
       this.out.push({ type: 'cancelCheck', claimId: run.info.claimId });
-      // Its fanfare sounded on the cue (F9).
-      this.finishBatch(true, 'checkFailed', true);
+      // Its fanfare sounded on the cue (F9), or its victory track started there (F77): run.opening.
+      this.finishBatch(true);
       return true;
     }
     return false;
@@ -3427,7 +3481,9 @@ export class Show {
    * Check comes on screen by itself after a moment, or (none left) the batch ends: the last card's pass shows its plaque
    * too, its song playing on under it, and its Celebration follows a moment later (whats-left 3.4). That cue is the
    * presenters' «Celebrem!»: the Celebration's fanfare and impact sound on it, at once (F9: they came with the
-   * Celebration, FLOW.check.passPlaqueSec after the press), and the Celebration then starts without them.
+   * Celebration, FLOW.check.passPlaqueSec after the press), and the Celebration then starts without them. A victory
+   * track with its own fanfare starts there in their place, its song giving way (F77). The last card's fail picks its
+   * fail song on the cue: one with its own fanfare comes in then, in the Failure fanfare's place (F77).
    */
   cue(run: CheckRun, claim: ClaimInfo, pass: boolean, manual = false) {
     const atMs = this.env.nowMs();
@@ -3445,10 +3501,16 @@ export class Show {
     const plaque = pass && !more && !manual;
     if (!plaque) this.out.push({ type: 'cancelCheck', claimId: claim.claimId });
     this.emit({ type: 'check.cue', claimId: claim.claimId, cue: run.info.cue, ...(manual ? { manual: true } : {}), atMs });
+    // The fail song that follows this cue (the last card's, with nothing valid in a batch outside a Celebration), picked
+    // now to decide the fanfare (F77): one with its own takes the Failure fanfare's place, unless «Fanfàrria de fallada»
+    // is off (D237: then no fanfare plays anyway, and nothing takes its place).
+    const failHold = !pass && !more && !this.batchWinners().length && !this.batch?.celebration;
+    run.failPick = failHold ? this.holdPick('error') : null;
+    const ownFanfare = this.game.autoSounds.failFanfare && run.failPick?.fanfare === false;
     if (!pass) {
-      this.out.push({ type: 'sfx', name: FLOW.failureFanfare, volume: 'failFx' });
+      if (!ownFanfare) this.out.push({ type: 'sfx', name: FLOW.failureFanfare, volume: 'failFx' });
       // With «Fanfàrria de fallada» off (D237) the graph mutes it: nothing to wait for, or its length would be silence.
-      const fanfareSec = this.game.autoSounds.failFanfare ? (this.env.soundSec?.(FLOW.failureFanfare) ?? 0) : 0;
+      const fanfareSec = this.game.autoSounds.failFanfare && !ownFanfare ? (this.env.soundSec?.(FLOW.failureFanfare) ?? 0) : 0;
       run.fanfareEndAt = this.env.now() + fanfareSec;
     }
     if (more) {
@@ -3458,7 +3520,7 @@ export class Show {
     }
     if (plaque) {
       run.passAt = this.env.now() + FLOW.check.passPlaqueSec;
-      this.celebrationSounds();
+      run.opening = this.celebrationOpening(this.batchCelebrationMusic());
       return;
     }
     if (pass) return this.finishBatch(true);
@@ -3469,11 +3531,17 @@ export class Show {
       return;
     }
     run.failAt = this.env.now() + FLOW.check.nextCardSec;
-    // A fail song from a fail before plays under the Check (no song, no bed): it goes under the fanfare now, as the
-    // revealed song does, and a newly picked one comes in at the fanfare's end, so nothing but the fanfare plays between
-    // them (F72: «a random one should play after the fanfare»). Never in Pausa: the Hold, after it, picks then.
-    if (!this.pause && !this.current && this.holdMusic && this.bed == null && !this.batch?.celebration) {
-      this.failMusic(Math.max(this.env.now(), run.fanfareEndAt ?? 0), FLOW.check.endFadeSec);
+    if (ownFanfare) {
+      // Its fail song comes in on the cue, at its level, as the fanfare would have (F77): the music under the Check comes
+      // back up as fast, the round's song washes out under it from now (D366's wash), a fail song before goes at once.
+      this.out.push({ type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+      this.failMusic(this.env.now(), { outSec: FLOW.ownFanfareSec, inSec: FLOW.ownFanfareSec, pick: run.failPick });
+      run.failSongPicked = true;
+    } else if (!this.pause && !this.current && this.holdMusic && this.bed == null && !this.batch?.celebration) {
+      // A fail song from a fail before plays under the Check (no song, no bed): it goes under the fanfare now, as the
+      // revealed song does, and a newly picked one comes in at the fanfare's end, so nothing but the fanfare plays
+      // between them (F72: «a random one should play after the fanfare»). Never in Pausa: the Hold, after it, picks then.
+      this.failMusic(Math.max(this.env.now(), run.fanfareEndAt ?? 0), { outSec: FLOW.check.endFadeSec, pick: run.failPick });
       run.failSongPicked = true;
     }
   }
@@ -3594,16 +3662,18 @@ export class Show {
    * interrupted comes back, or the round goes back to a Hold: the fail moment's error Hold music, or after a discard
    * plain Parlem over the music from before the Check.
    */
-  finishBatch(celebrate: boolean, reason: 'checkFailed' | 'discarded' = 'checkFailed', soundedOnCue = false) {
+  finishBatch(celebrate: boolean, reason: 'checkFailed' | 'discarded' = 'checkFailed') {
     const batch = this.batch;
     const won = this.batchWinners();
     const fanfareEndAt = this.check?.fanfareEndAt ?? null;
     const failSongPicked = this.check?.failSongPicked ?? false;
+    const failPick = this.check?.failPick ?? null;
+    const opening = this.check?.opening ?? null;
     this.batch = null;
     this.autoCheck = false;
     this.celebrationNext = null;
     this.check = null;
-    if (celebrate && won.length) return this.celebrate(roundWin(won.map((c) => c.kind)), batch?.celebration ?? null, soundedOnCue);
+    if (celebrate && won.length) return this.celebrate(roundWin(won.map((c) => c.kind)), batch?.celebration ?? null, opening);
     if (batch?.celebration) {
       // A late Claim during a Celebration was not valid: the Celebration goes on. Its music too: it played on under the
       // Check, unless the page was reloaded meanwhile (Hold music under the resumed Check).
@@ -3620,9 +3690,9 @@ export class Show {
     this.status = 'hold';
     this.hold = { since: this.hold?.since ?? this.env.now(), reason, ducked: true };
     this.timers.autoAt = null;
-    // The fail song comes in after the last card's fail fanfare (F72); what plays under it washes out from now (D366).
-    // A fail song under the Check was replaced on the cue already.
-    if (reason === 'checkFailed' && !failSongPicked) this.failMusic(Math.max(this.env.now(), fanfareEndAt ?? 0));
+    // The fail song the cue picked comes in after the last card's fail fanfare (F72, F77); what plays under it washes out
+    // from now (D366). A fail song under the Check, or one with its own fanfare, came in from the cue already.
+    if (reason === 'checkFailed' && !failSongPicked) this.failMusic(Math.max(this.env.now(), fanfareEndAt ?? 0), { pick: failPick });
   }
 
   /** The Check on screen as the state and events show it (auto as it applies to this Check). */
@@ -3738,14 +3808,14 @@ export class Show {
   // ---------------------------------------------------------------------------------- Celebration
   /**
    * A valid Line (it confirms the Line: the Phase climbs towards the Bingo) or a valid Bingo (the round is
-   * over): the Clear fanfare, an impact, then the Celebration's music. A Claim during a Celebration that
-   * adds a Winner of the same kind keeps its music. `soundedOnCue`: the fanfare and impact already sounded on the
-   * presenters' cue, before the plaque (cue).
+   * over): the Clear fanfare, an impact, then the Celebration's music; or a victory track with its own fanfare at once
+   * in their place (F77). A Claim during a Celebration that adds a Winner of the same kind keeps its music. `opened`:
+   * the opening already happened on the presenters' cue, before the plaque (cue, F9).
    */
-  celebrate(kind: WinKind, previous: CelebrationInfo | null, soundedOnCue = false) {
+  celebrate(kind: WinKind, previous: CelebrationInfo | null, opened: CelebrationOpening | null = null) {
     if (kind === 'line' && !this.round.lineConfirmed) this.confirmLine();
     const same = previous?.kind === kind;
-    const music: CelebrationMusic = previous && same ? previous.music : this.celebrationChoice ?? (kind === 'line' ? 'winningSong' : 'victory');
+    const music: CelebrationMusic = previous && same ? previous.music : this.celebrationChoice ?? defaultCelebrationMusic(kind);
     this.celebrationChoice = null;
     const celebration = this.celebrationOf(kind, this.env.nowMs(), music);
     if (!same) this.winningHook = this.hookOf(celebration.winningSongId);
@@ -3753,9 +3823,18 @@ export class Show {
     this.setScene('celebration');
     this.flowHold('claim');
     const now = this.env.now();
-    if (!soundedOnCue) this.celebrationSounds();
-    if (!same) this.startCelebrationMusic(music, now + FLOW.celebration.musicDelaySec);
+    const opening = opened ?? this.celebrationOpening(same ? null : music);
+    // The music it opened with plays on; another (the presenters changed it during the plaque) comes in under the fanfare.
+    if (!same && opening.started !== music) this.startCelebrationMusic(music, now + FLOW.celebration.musicDelaySec, opening.pick ? { pick: opening.pick } : {});
     this.emit({ type: 'celebration.started', celebration: { ...celebration, cardIds: [...celebration.cardIds] } });
+  }
+
+  /** The music the batch's Celebration starts (celebrate's rule), or null when it keeps the one playing (it adds a
+   * Winner to a Celebration of the same kind). */
+  batchCelebrationMusic(): CelebrationMusic | null {
+    const kind = roundWin(this.batchWinners().map((c) => c.kind));
+    if (this.batch?.celebration?.kind === kind) return null;
+    return this.celebrationChoice ?? defaultCelebrationMusic(kind);
   }
 
   /**
@@ -3763,18 +3842,34 @@ export class Show {
    * state, with its cover (F23), as the Break's tracks are. Other moods are named by kind only.
    */
   holdTrack(mood: 'error' | 'celebration' | 'intro', label: { title: string | null; artist: string | null; cover: string | null }): Effect[] {
-    if (mood === 'celebration' && this.celebration?.music === 'victory' && label.title) {
+    // The victory track is the scene's music from its start: the Celebration's, or its plaque's when it has its own
+    // fanfare (F77: it starts on «Celebrem!», before the Celebration).
+    if (mood === 'celebration' && this.bed === 'victory' && label.title) {
       this.victoryTrack = { title: label.title, artist: label.artist, cover: label.cover };
       this.emitState();
     }
     return this.flush();
   }
 
-  /** The Celebration's Clear fanfare and impact, now (on the win's slider). */
-  celebrationSounds() {
-    const at = this.env.now() + 0.05;
+  /**
+   * The Celebration's opening, now: the Clear fanfare and impact (on the win's slider); or, when the music it starts
+   * (`music`; null: it keeps the music playing) is a victory track with its own fanfare at its start (F77), picked now,
+   * that track at once in their place, on their beat, with «Fanfàrria de victòria» on (D237: off, no fanfare plays, so
+   * nothing takes its place). The track's own fanfare is the fanfare and its hit: the impact goes with the app's. The
+   * music under the Check comes back up as fast, and the revealed song gives way. A victory track already playing (a
+   * Celebration over one) plays on, so the app's fanfare plays.
+   */
+  celebrationOpening(music: CelebrationMusic | null): CelebrationOpening {
+    const at = this.env.now() + FLOW.celebration.fanfareLeadSec;
+    const pick = music === 'victory' && this.bed !== 'victory' ? this.holdPick('celebration') : null;
+    if (pick?.fanfare === false && this.game.autoSounds.winFanfare) {
+      this.out.push({ type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+      this.startCelebrationMusic('victory', at, { pick, fadeSec: FLOW.ownFanfareSec });
+      return { started: 'victory', pick };
+    }
     this.out.push({ type: 'sfx', name: FLOW.celebration.fanfare, at, volume: 'winFx' });
     this.out.push({ type: 'sfx', name: FLOW.celebration.impact, at, volume: 'winFx' });
+    return { started: null, pick };
   }
 
   /**
@@ -3854,11 +3949,15 @@ export class Show {
     return choice !== 'holdMusic' && this.bed === choice;
   }
 
-  /** The Celebration's music from `at`: a ducked song or Hold music gives way to it. */
-  startCelebrationMusic(choice: CelebrationMusic, at: number) {
+  /**
+   * The Celebration's music from `at`, fading in over `fadeSec`: a ducked song or Hold music gives way to it. The
+   * victory track is `pick` (F77: the opening picked it to decide the fanfare; absent: the runtime's pick now).
+   */
+  startCelebrationMusic(choice: CelebrationMusic, at: number, { pick, fadeSec = FLOW.celebration.musicFadeSec }: { pick?: HoldMusicPick | null; fadeSec?: number } = {}) {
     const c = FLOW.celebration;
     const levelDb = choice === 'winningSong' ? c.winningSongDb : choice === 'victory' ? c.victoryDb : HOLD.holdMusicLevelDb;
-    this.out.push({ type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec: c.musicFadeSec, levelDb });
+    const track = choice === 'victory' ? (pick === undefined ? this.holdPick('celebration') : pick) : null;
+    this.out.push({ type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec, levelDb, ...(track ? { track: track.track } : {}) });
     this.victoryTrack = null; // until the runtime says which track it started (holdTrack)
     this.current = null;
     this.holdMusic = false;

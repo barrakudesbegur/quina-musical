@@ -202,9 +202,10 @@ export class CheckPlayer {
   }
 
   /** The music under the Check goes far down (from the first reveal), or comes back up: then the revealed song gives
-   * way (a step back to none, the Check's end). */
-  duck(on: boolean): void {
-    for (const node of [this.graph.checkDuck.music, this.graph.checkDuck.hold]) this.graph.glide(node.gain, on ? this.tuning.duckDb : 0, this.tuning.duckFadeSec);
+   * way (a step back to none, the Check's end). Over `fadeSec` (a track with its own fanfare starting on the cue comes
+   * up at once, F77). */
+  duck(on: boolean, fadeSec = this.tuning.duckFadeSec): void {
+    for (const node of [this.graph.checkDuck.music, this.graph.checkDuck.hold]) this.graph.glide(node.gain, on ? this.tuning.duckDb : 0, fadeSec);
     if (!on) this.stopSounds(this.graph.ctx.currentTime, this.tuning.endFadeSec);
   }
 

@@ -1,8 +1,9 @@
 // The sound test (D229): one kind at a time, on a loop, through that slider's node, so the tech sets the PA on the
 // day with the real levels. Songs and the Check play their 3 s hook snippets (trimmed as in a Check; the Check's every
 // other one through a ✗'s broken tape, broken from the start); the music kinds play their own player; the short
-// sounds repeat every few seconds. A new kind, or null, stops the last one. A switched-off automatic sound (D237) mutes
-// its node, so while a test plays the mutes are lifted, and stopping it puts the last ones back.
+// sounds repeat every few seconds (the win's and the fail's fanfares not over a track with its own, F77). A new kind, or
+// null, stops the last one. A switched-off automatic sound (D237) mutes its node, so while a test plays the mutes are
+// lifted, and stopping it puts the last ones back.
 import { brokenTape } from '../audio/fx/broken-tape.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import { drumTick } from '../audio/synth/clicks.ts';
@@ -77,9 +78,13 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     case 'fail':
     case 'intros': {
       const mood = kind === 'win' ? 'celebration' : kind === 'fail' ? 'error' : 'intro';
-      void holdMusic.switchTo({ at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood });
+      // The track it plays: the one of the mood playing on, else a pick (named, as the machine names its picks, F77).
+      const track = holdMusic.voice?.mood === mood ? holdMusic.voice.track : holdMusic.pick(mood);
+      void holdMusic.switchTo({ at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood, ...(track ? { track: track.name } : {}) });
       stops.push(() => holdMusic.stop({ fadeSec: fade }));
-      // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare and impact, a failed Check's.
+      // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare and impact, a failed Check's;
+      // none over a track with its own fanfare at its start, as on the night (F77).
+      if (track?.fanfare === false) return;
       if (kind === 'win')
         every(12, (t) => {
           void playSfx(core, FLOW.celebration.fanfare, t, graph.vol.winFx);

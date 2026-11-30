@@ -2,11 +2,17 @@
 // mood's track at random (a seeded random here), never the one heard last (a pick stopped before it came in was never
 // heard); replace() picks again even over a track of that mood (each failed Check's fail song); a track that fails to
 // load sits that start out and is tried again later; and a track that waits for the fail fanfare's end is silent until
-// then, even when stopped before it starts, as is a voice Pausa resumes. Synthetic tracks (no night's files needed).
+// then, even when stopped before it starts, as is a voice Pausa resumes. F77: a track's `fanfare` (false: its own at its
+// start) comes from its data/hold JSON; the machine picks first and names the track to start; the sound test plays no
+// app fanfare over a track with its own. Synthetic tracks (no night's files needed).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { HoldMusic, type HoldMusicMood, type HoldTrack } from '../../engine/src/audio/holdmusic.ts';
+import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS } from '@quina/protocol';
+import { FLOW } from '../../engine/src/config.ts';
+import type { EngineCore } from '../../engine/src/runtime/core.ts';
+import { soundTest } from '../../engine/src/runtime/sound-test.ts';
 import { renderSuspended } from '../../engine/src/offline-render.ts';
 import { seededRandom } from '../../engine/src/rng.ts';
 import { NODE_GRAPH, SR, channelsOf, rmsOf } from '../support/node-audio.ts';
@@ -22,10 +28,11 @@ function sine(ctx: BaseAudioContext, hz: number): AudioBuffer {
   return buffer;
 }
 
-/** A track whose one loop is decoded already (`buffer`), or not (`load` decodes it, as decodeLoops does). */
-function track(name: string, mood: HoldMusicMood, buffer?: AudioBuffer): HoldTrack {
+/** A track whose one loop is decoded already (`buffer`), or not (`load` decodes it, as decodeLoops does); `fanfare`:
+ * false when it has its own (F77). */
+function track(name: string, mood: HoldMusicMood, buffer?: AudioBuffer, fanfare = true): HoldTrack {
   return {
-    title: name, name, label: { title: null, artist: null, cover: null }, mood, preferred: 1, next: 0,
+    title: name, name, label: { title: null, artist: null, cover: null }, mood, fanfare, preferred: 1, next: 0,
     loops: [{ startSample: 0, endSample: SR, gainDb: 0, bpm: null, kind: 'body', withIntro: false, bars: null, beatsPerBar: 4, buffer, loopStartSec: buffer ? 0 : undefined }],
   };
 }
@@ -203,4 +210,91 @@ test('F72: a voice Pausa resumes is silent until it comes back, even when replac
   assert.ok(db(rmsOf(out, 0, at(0.3))) > -40, 'it plays before Pausa');
   // The resumed voice glides from 0 (its gain was 1 until its start): nothing until the new pick.
   assert.ok(db(rmsOf(out, at(0.6), at(2.4))) < -80, `the replaced resume stays silent: ${db(rmsOf(out, at(0.6), at(2.4))).toFixed(1)} dBFS`);
+});
+
+test('F77: a track\'s `fanfare` comes from its data/hold JSON, true when it says nothing', async () => {
+  const ctx = new OfflineAudioContext(2, SR, SR);
+  const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
+  const loop = { startSample: 0, endSample: SR, kind: 'body', preferred: true, afterIntro: true };
+  const files: Record<string, unknown> = {
+    '/data/hold/index.json': { files: [{ name: 'own' }, { name: 'plain' }, { name: 'said-true' }] },
+    '/data/hold/own.json': { sampleRate: SR, category: 'celebration', loops: [loop], fanfare: false },
+    '/data/hold/plain.json': { sampleRate: SR, category: 'error', loops: [loop] },
+    '/data/hold/said-true.json': { sampleRate: SR, category: 'error', loops: [loop], fanfare: true },
+  };
+  const fetched = globalThis.fetch;
+  const warn = console.warn;
+  globalThis.fetch = (async (url: string) => (url in files ? Response.json(files[url]) : new Response(null, { status: 404 }))) as typeof fetch;
+  console.warn = () => {}; // prepare() decodes the tracks too: no audio here
+  try {
+    await hold.prepare();
+    await Promise.allSettled(hold.tracks.map((t) => t.loading));
+  } finally {
+    globalThis.fetch = fetched;
+    console.warn = warn;
+  }
+  assert.deepEqual(hold.tracks.map((t) => [t.name, t.fanfare]), [['own', false], ['plain', true], ['said-true', true]]);
+});
+
+test('F77: the machine\'s pick names the track to start; a name the mood has no track of is a pick', async () => {
+  // The random would always pick the first.
+  const { hold } = holdOf(() => 0, ['a', 'b', 'c']);
+  await hold.replace({ mood: 'error', at: 0, fadeSec: 0.1, track: 'c' });
+  assert.equal(hold.voice?.title, 'c');
+  await hold.replace({ mood: 'celebration', at: 0, fadeSec: 0.1, track: 'victory' });
+  assert.equal(hold.voice?.title, 'victory');
+  const warn = console.warn;
+  const warned: unknown[] = [];
+  console.warn = (...args: unknown[]) => void warned.push(args.join(' '));
+  try {
+    await hold.replace({ mood: 'error', at: 0, fadeSec: 0.1, track: 'victory' }); // another mood's: never played as this one
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(hold.voice?.title, 'a');
+  assert.deepEqual(warned, ['hold music: no error track victory']);
+});
+
+test('F77: the pick the machine asks for while a fail song plays counts that one as heard, once it has come in', async () => {
+  const seen: (string | undefined)[] = [];
+  await renderWithSuspends(async () => {
+    seen.length = 0;
+    const { ctx, hold } = holdOf(() => 0, ['a', 'b']);
+    await hold.start({ mood: 'error', at: 0.5, fadeSec: 0.05 });
+    assert.equal(hold.voice?.title, 'a');
+    const steps = [
+      // Before it comes in: not heard yet, so it may come up again.
+      { at: 0.25, run: () => void seen.push(hold.pick('error')?.name) },
+      // Playing: the next pick (a failed Check's cue, before the voice leaves) is another one.
+      { at: 0.75, run: () => void seen.push(hold.pick('error')?.name) },
+    ];
+    return channelsOf(await renderSuspended(ctx, steps));
+  });
+  assert.deepEqual(seen, ['a', 'b']);
+});
+
+test('F77: the sound test plays the win\'s and the fail\'s fanfares only over a track without its own', async () => {
+  for (const [kind, own, expected] of [
+    ['win', false, [FLOW.celebration.fanfare, FLOW.celebration.impact]],
+    ['win', true, []],
+    ['fail', false, [FLOW.failureFanfare]],
+    ['fail', true, []],
+  ] as const) {
+    const ctx = new OfflineAudioContext(2, SR, SR);
+    const graph = new AudioGraph(ctx, NODE_GRAPH);
+    const hold = new HoldMusic(graph, () => 0);
+    hold.tracks = [track('fail', 'error', sine(ctx, 330), !own), track('victory', 'celebration', sine(ctx, 660), !own)];
+    const played: string[] = [];
+    graph.loadSamples = async () => {};
+    graph.playSample = (name) => {
+      played.push(name);
+      return null;
+    };
+    const core = { ctx, graph, holdMusic: hold, rt: { tasks: [] }, soundTestStop: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT } as unknown as EngineCore;
+    soundTest(core, { type: 'soundTest', kind, songIds: [], parlemDb: 0 });
+    await hold.starting;
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(hold.voice?.title, kind === 'win' ? 'victory' : 'fail', `${kind}: its track plays`);
+    assert.deepEqual(played, expected, `${kind}, ${own ? 'its own fanfare' : 'the app\'s fanfare'}`);
+  }
 });

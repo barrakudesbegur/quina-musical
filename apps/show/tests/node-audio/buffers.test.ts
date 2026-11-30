@@ -142,7 +142,7 @@ test('a Hold music loop (cut from the decoded track)', { skip: SKIP_WITHOUT_NIGH
   const name = 'directed-by-robert-b-weide';
   const meta = await (await fetch(`/data/hold/${name}.json`)).json() as { loops: { startSample: number; endSample: number }[] };
   const loop = meta.loops[0];
-  const track: HoldTrack = { title: name, name, label: { title: null, artist: null, cover: null }, mood: 'error', preferred: 1, next: 0,
+  const track: HoldTrack = { title: name, name, label: { title: null, artist: null, cover: null }, mood: 'error', fanfare: true, preferred: 1, next: 0,
     loops: [{ startSample: loop.startSample, endSample: loop.endSample, gainDb: 0, bpm: null, kind: 'bars', withIntro: false, bars: 16, beatsPerBar: 4 }] };
   await hold.decodeLoops(track);
   const buffer = track.loops[0].buffer;

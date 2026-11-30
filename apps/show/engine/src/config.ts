@@ -834,9 +834,10 @@ export const FLOW = Object.freeze({
     stillDb: -12,
   }),
   celebration: Object.freeze({
-    /** The Clear fanfare and an impact on the Celebration's start. */
+    /** The Clear fanfare and an impact on the Celebration's start, this far ahead of the audio clock. */
     fanfare: 'mkwii-mission-clear' as StingerName,
     impact: 'orchestra-hit' as SoundName,
+    fanfareLeadSec: 0.05,
     /** The Celebration's music comes in under the fanfare. */
     musicDelaySec: 1.2,
     musicFadeSec: 1.5,
@@ -850,6 +851,13 @@ export const FLOW = Object.freeze({
   }),
   /** The Failure fanfare on an invalid Claim. */
   failureFanfare: 'mkwii-mission-failure' as StingerName,
+  /**
+   * A fail song or victory track with its own fanfare at its start (F77: the user's data/media/<folder>/<name>.json says
+   * `"fanfare": false`) takes the app's fanfare's place: no Failure fanfare or Clear fanfare and impact, and the track
+   * starts on the beat they would have, coming up this fast, while the music under the Check comes back up as fast
+   * and what played gives way.
+   */
+  ownFanfareSec: 0.02,
   /** The Interval's countdown is only a guide. Its music: INTERVAL below. */
   intervalGuideSec: SCHEDULE.intervalSec,
   /** The phones' Heat (`heat.sample`): a random 4–15 s after a landing, never at it; held 15 s at most when no
