@@ -62,6 +62,12 @@ export interface CallOptions {
   readonly signal?: AbortSignal;
   /** This call's time limit; past it, the call returns `{ kind: 'network', reason: 'timeout' }`. */
   readonly timeoutMs?: number;
+  /**
+   * fetch's redirect mode. Default: fetch's own (`follow`). `manual` never follows one: a 3xx comes back as the call's
+   * answer (`badResponse`), so a credential (quina's secret key) never goes to where comandes would redirect it.
+   * Cloudflare Workers refuse `error`, hence only these two.
+   */
+  readonly redirect?: 'follow' | 'manual';
 }
 
 interface EventScoped extends CallOptions {
@@ -212,6 +218,7 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
     if (request.idempotencyKey !== undefined) headers['Idempotency-Key'] = `"${request.idempotencyKey}"`;
     if (request.ifMatch !== undefined) headers['If-Match'] = `"${String(request.ifMatch)}"`;
     const init: RequestInit = { method: request.method, headers };
+    if (callOptions.redirect !== undefined) init.redirect = callOptions.redirect;
     if (request.body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(request.body);
@@ -257,6 +264,7 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
     return {
       ...(params.signal === undefined ? {} : { signal: params.signal }),
       ...(params.timeoutMs === undefined ? {} : { timeoutMs: params.timeoutMs }),
+      ...(params.redirect === undefined ? {} : { redirect: params.redirect }),
     };
   }
 

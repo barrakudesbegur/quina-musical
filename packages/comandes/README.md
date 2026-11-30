@@ -114,7 +114,8 @@ const client = createComandesClient({
 });
 ```
 
-Every method takes `eventId`, and `signal?` (an AbortSignal) and `timeoutMs?`. It sends `Comandes-Client`,
+Every method takes `eventId`, and `signal?` (an AbortSignal), `timeoutMs?` and `redirect?` (`'manual'` never follows a
+redirect: quina's cloud sends its `csk_` PATCH so; Workers refuse fetch's `'error'`). It sends `Comandes-Client`,
 `Authorization: Bearer ct_…` or `csk_…` where the operation needs one, `Idempotency-Key` quoted (`"<key>"`, the
 IETF draft's Structured Field string) and `If-Match: "<version>"`.
 
@@ -261,6 +262,13 @@ $effect(() => {
 `totalCents`, `balanceCents`, `takenAt?`, `reason?`, `updatedAt`, `version`), `menu.entry_updated`, `event.updated`,
 `webhook.test`, and `unknown` (acknowledge and skip). Verify it first with `verifyWebhook` from webhooks.ts; drop
 duplicates by `webhook-id` and stale updates by `seq`.
+
+## Customer proofs (quina's cloud)
+
+`customerProof(proofKey, eventId, customerId)` and `verifyCustomerProof(proofKey, eventId, customerId, proof)`
+(customer-proof.ts, comandes 1c59a49): `base64url_nopad(HMAC-SHA256(cpr_ key, "<eventId>.<customerId>"))`, 43
+characters. comandes gives the phone its proof with its customer; the phone sends both to the cloud, which verifies the
+proof with its `cpr_` key (constant time, anything malformed false) before linking pushes to that customer.
 
 ## Bundle cost
 

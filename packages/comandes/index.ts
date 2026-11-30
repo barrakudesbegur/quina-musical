@@ -15,6 +15,7 @@ export type { ComandesError, Result } from './result.ts';
 export type { ComandesStream, StreamHandlers, StreamStatus } from './stream.ts';
 export type { EventStreamTuning } from './sse.ts';
 
+export { CUSTOMER_PROOF_PATTERN, customerProof, verifyCustomerProof } from './customer-proof.ts';
 export { resolveIllustration } from './illustration.ts';
 export type { IllustratedEntry, IllustrationPick, ResolvedIllustration } from './illustration.ts';
 export { fromPriceCents, priceCart, priceLine, showsVariants } from './pricing.ts';
