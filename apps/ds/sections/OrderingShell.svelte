@@ -83,6 +83,16 @@
     {@render cell('ORDER.reorderAgain: «Torna a demanar»', b7)}
     {#snippet b8()}<Button {...ORDER.readyPill} label={O.readyPill(23)} sub={O.pillSubPickup} />{/snippet}
     {@render cell('ORDER.readyPill: the home’s pill and the drawers’ banner', b8)}
+    {#snippet b9()}<Button {...ORDER.cancelYes} />{/snippet}
+    {@render cell('ORDER.cancelYes: the cancel Dialog’s «Sí, cancel·la-la»', b9)}
+    {#snippet b10()}<Button {...ORDER.cancelNo} />{/snippet}
+    {@render cell('ORDER.cancelNo: «No, la vull», the safe one, focused', b10)}
+    {#snippet b11()}<Button {...ORDER.addCard} />{/snippet}
+    {@render cell('ORDER.addCard: «Afegeix el cartró» after a card’s handover (Q8)', b11)}
+    {#snippet b12()}<Button {...ORDER.seeMenu} />{/snippet}
+    {@render cell('ORDER.seeMenu: an empty Comandes', b12)}
+    {#snippet b13()}<Button {...ORDER.retry} />{/snippet}
+    {@render cell('ORDER.retry: «Torna-ho a provar» on a list that didn’t load', b13)}
   </div>
 
   <h3>C5 · PageStack: pages inside one sheet</h3>
