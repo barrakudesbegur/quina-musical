@@ -124,9 +124,11 @@ export async function startOrderingStack(log: (line: string) => void = console.l
       port: PORT + 2,
       assets,
       vars: {
-        COMANDES_SECRET_KEY: MOCK_SECRET_KEY,
-        COMANDES_WEBHOOK_SECRET: WEBHOOK_SECRET,
-        COMANDES_PROOF_KEY: MOCK_PROOF_KEY,
+        // The local mock counts as comandes's staging (ORDERING_DEV_HOSTS, set by startDevServer), so its keys go under
+        // the staging names; the production names stay unset, as on a cloud that only ever talks to staging.
+        COMANDES_STAGING_SECRET_KEY: MOCK_SECRET_KEY,
+        COMANDES_STAGING_WEBHOOK_SECRET: WEBHOOK_SECRET,
+        COMANDES_STAGING_PROOF_KEY: MOCK_PROOF_KEY,
         VAPID_PUBLIC_KEY: vapid.publicKey,
         VAPID_PRIVATE_KEY: vapid.privateKey,
       },
