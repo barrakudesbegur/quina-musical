@@ -25,7 +25,7 @@ import { CLOUD_ORIGIN, accessHeaders, cloudKeyFact, cloudVars, credentials, envL
 import { MACWIIPAIR, NEEDS_CLOUD_KEY, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
 import { detectSetup, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
 import { T } from './strings.ts';
-import { audioClock, failures, kindWord, levelFromDb, stateName, view } from './view.ts';
+import { LINK_SILENT_MS, audioClock, failures, kindWord, levelFromDb, stateName, view } from './view.ts';
 import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
@@ -54,14 +54,15 @@ export const CLOUD_BACKOFF_MAX_MS = 2 * 60_000;
 export const CLOUD_STATS_EVERY_MS = 60_000;
 /** The wait before the next cloud poll after `failures` failed ones in a row. */
 export const cloudPollDelayMs = (failures: number): number => Math.min(CLOUD_EVERY_MS * 2 ** failures, CLOUD_BACKOFF_MAX_MS);
-/** E2: a link that exits is started again after this; after each exit in a row within RESTART_STABLE_MS of its start,
- * twice as long. */
+/** E2: a link that exits, or that E2's silence stopped, is started again after this; after each run in a row that ended
+ * before it worked (still writing its status RESTART_STABLE_MS after its start), twice as long. */
 export const LINK_RESTART_MS = 1000;
-/** E2b: after this many exits in a row within RESTART_STABLE_MS of their start, the link isn't started again until
- * «Torna a engegar» (a link that crashed at once was restarted every second, each a /ws/show upgrade on the cloud).
- * E2b's words say «cinc cops» (strings.ts). */
+/** E2b: after this many runs in a row that ended before they worked, the link isn't started again until «Torna a
+ * engegar». A link that crashed at once was restarted every second, and one that ran but never wrote its status (a full
+ * disk, a folder it can't write) every 61 s, each start a /ws/show upgrade on the cloud. E2b's words say «cinc cops»
+ * (strings.ts). */
 export const LINK_FAILURES_MAX = 5;
-/** The wait before the link starts again after `failures` quick exits in a row (0: it had been up a while). */
+/** The wait before the link starts again after `failures` runs in a row that ended before they worked (0: it worked). */
 export const linkRestartDelayMs = (failures: number): number => LINK_RESTART_MS * 2 ** Math.max(0, failures - 1);
 export const SETUP_EVERY_MS = 60_000;
 /** Stopped with no app connected for this long, the supervisor exits (plan §1.4; Swift respawns it within ~1 s). */
@@ -84,6 +85,15 @@ export interface SupervisorOptions {
   onExit?: (reason: 'quit' | 'idle') => void;
   /** The Wii remote's HID backend (M7): node-hid unless a test gives a fake remote (wii/fake-hid.ts). */
   hid?: () => Promise<HidBackend>;
+  /** Waits a test shortens; the night's are the constants named in SupervisorWaits. */
+  waits?: Partial<SupervisorWaits>;
+}
+
+export interface SupervisorWaits {
+  /** E2: a link with no fresh status for this long is stopped (LINK_SILENT_MS). */
+  linkSilentMs: number;
+  /** A link run worked when it was still writing its status this long after its start (RESTART_STABLE_MS). */
+  linkStableMs: number;
 }
 
 type Result = { ok: boolean; message: string | null };
@@ -137,6 +147,7 @@ export class Supervisor {
   private readonly portOverride: number | undefined;
   private readonly log: (line: string) => void;
   private readonly onExit: (reason: 'quit' | 'idle') => void;
+  private readonly waits: SupervisorWaits;
   private server: AppServer | null = null;
   private world: World;
   private seq = 0;
@@ -178,10 +189,11 @@ export class Supervisor {
   private cloudVars: Record<string, string> = {};
   /** When the running link started (its status file must be newer). */
   private linkSinceMs = 0;
-  /** The link's exits in a row within RESTART_STABLE_MS of its start (E2, E2b). */
+  /** The link's runs in a row that ended before they worked (E2, E2b; linkWorked). */
   private linkFailures = 0;
-  /** The link the supervisor stopped to start again (not a failure), until it has exited. */
-  private linkRestartAsked: Child | null = null;
+  /** The link the supervisor is stopping, until it has exited: to start it again on purpose ('asked', never counted), or
+   * because it was silent too long ('silent', E2: its end counts as a crash's). */
+  private linkStopping: { child: Child; why: 'asked' | 'silent' } | null = null;
   /** The link's next start after an exit. */
   private linkTimer: NodeJS.Timeout | null = null;
   /** The cloud's next poll, its failed polls in a row, when the last one began, and when /api/stats was last asked. */
@@ -197,6 +209,7 @@ export class Supervisor {
     this.portOverride = o.port;
     this.log = o.log ?? ((line) => console.log(`[supervisor] ${line}`));
     this.onExit = o.onExit ?? (() => process.exit(0));
+    this.waits = { linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, ...o.waits };
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
@@ -949,20 +962,35 @@ export class Supervisor {
   }
 
   private pollLink(): void {
-    if (!this.link) return;
-    // A status file from before this link started (an earlier run's) says nothing about this one.
-    const read = readJson(path.join(LINK, 'status.json')) as World['link']['status'];
-    const st = read && read.updatedAtMs >= this.linkSinceMs ? read : null;
+    const link = this.link;
+    if (!link) return;
+    const st = this.linkStatus();
     const prev = this.world.link.status;
     if (JSON.stringify(st) !== JSON.stringify(prev)) {
       this.world.link.status = st;
       this.changed();
     }
-    // E2: silent for over a minute → restart it.
-    if (this.world.link.child === 'up' && Date.now() - Math.max(st?.updatedAtMs ?? 0, this.linkSinceMs) > 60_000) {
-      this.log('the link has been silent for over 60 s: restarting it');
-      void this.restartLink();
+    // E2: silent for over LINK_SILENT_MS → stop it; it starts again as after a crash, counted unless it worked (a link
+    // that runs but can't write its status was started again every 61 s, forever).
+    if (this.world.link.child === 'up' && this.linkStopping?.child !== link && Date.now() - Math.max(st?.updatedAtMs ?? 0, this.linkSinceMs) > this.waits.linkSilentMs) {
+      this.log(`the link has been silent for over ${this.waits.linkSilentMs / 1000} s: stopping it`);
+      this.linkStopping = { child: link, why: 'silent' };
+      void link.stop();
     }
+  }
+
+  /** `<link dir>/status.json` as the running link last wrote it; a file from before it started (an earlier run's) says
+   * nothing about this one. */
+  private linkStatus(): World['link']['status'] {
+    const read = readJson(path.join(LINK, 'status.json')) as World['link']['status'];
+    return read && read.updatedAtMs >= this.linkSinceMs ? read : null;
+  }
+
+  /** The link run that just ended worked: it was still writing its status linkStableMs after its start. One that ended
+   * sooner, or ran without writing it (a full disk, a folder it can't write, a hung loop), didn't. */
+  private linkWorked(): boolean {
+    const st = this.linkStatus();
+    return st !== null && st.updatedAtMs - this.linkSinceMs >= this.waits.linkStableMs;
   }
 
   private async preflight(): Promise<void> {
@@ -1359,9 +1387,9 @@ export class Supervisor {
   }
 
   /**
-   * The cloud link (apps/cloud/laptop/main.ts, unchanged). E2: started again when it exits while the show runs, after
-   * LINK_RESTART_MS, twice as long after each exit in a row within RESTART_STABLE_MS of its start; E2b: after
-   * LINK_FAILURES_MAX of those, not until «Torna a engegar».
+   * The cloud link (apps/cloud/laptop/main.ts, unchanged). E2: started again when it exits (or E2's silence stops it)
+   * while the show runs, after LINK_RESTART_MS, twice as long after each run in a row that ended before it worked
+   * (linkWorked); E2b: after LINK_FAILURES_MAX of those, not until «Torna a engegar».
    */
   private startLinkChild(): void {
     if (this.linkTimer) clearTimeout(this.linkTimer);
@@ -1376,8 +1404,8 @@ export class Supervisor {
     void child.exited.then((code) => {
       if (this.link !== child) return;
       this.link = null;
-      const asked = this.linkRestartAsked === child;
-      this.linkRestartAsked = null;
+      const why = this.linkStopping?.child === child ? this.linkStopping.why : null;
+      this.linkStopping = null;
       const life = this.world.life.kind;
       // A supervisor shutting down starts nothing (the next one starts the link with the show it reattaches to).
       if (this.closed || (life !== 'running' && life !== 'starting')) {
@@ -1385,16 +1413,18 @@ export class Supervisor {
         this.changed();
         return;
       }
-      // Stopped to start again (a new key, «Torna a agafar el relleu», E2's silence), or up a while: not failing.
-      this.linkFailures = asked || Date.now() - this.linkSinceMs >= RESTART_STABLE_MS ? 0 : this.linkFailures + 1;
+      // Stopped to start again on purpose (a new key, «Torna a agafar el relleu», «Torna a engegar»), or a run that
+      // worked: not failing. A crash, or E2's stop of a silent link, before it worked: one more in a row.
+      this.linkFailures = why === 'asked' || this.linkWorked() ? 0 : this.linkFailures + 1;
+      const ended = why === 'silent' ? 'was stopped for its silence' : `exited (${code ?? 'signal'})`;
       if (this.linkFailures >= LINK_FAILURES_MAX) {
-        this.log(`the link exited (${code ?? 'signal'}), ${this.linkFailures} times in a row within ${RESTART_STABLE_MS / 1000} s of its start: not starting it again until «Torna a engegar»`);
+        this.log(`the link ${ended}: ${this.linkFailures} runs in a row ended before it worked for ${this.waits.linkStableMs / 1000} s; not starting it again until «Torna a engegar»`);
         this.world.link = { child: 'failed', status: null };
         this.changed();
         return;
       }
       const delay = linkRestartDelayMs(this.linkFailures);
-      this.log(`the link exited (${code ?? 'signal'}): restarting it in ${delay / 1000} s`);
+      this.log(`the link ${ended}: restarting it in ${delay / 1000} s`);
       this.world.link = { ...this.world.link, child: 'restarting' };
       this.changed();
       this.linkTimer = setTimeout(() => {
@@ -1405,12 +1435,12 @@ export class Supervisor {
     });
   }
 
-  /** The link started again on purpose (a new key, «Torna a agafar el relleu», «Torna a engegar», E2's silence): a
-   * running one is stopped and starts again after LINK_RESTART_MS, else one starts now; its failures count from 0. */
+  /** The link started again on purpose (a new key, «Torna a agafar el relleu», «Torna a engegar»): a running one is
+   * stopped and starts again after LINK_RESTART_MS, else one starts now; its failures count from 0. */
   private async restartLink(): Promise<void> {
     this.linkFailures = 0;
     if (this.link) {
-      this.linkRestartAsked = this.link;
+      this.linkStopping = { child: this.link, why: 'asked' };
       await this.link.stop();
       return;
     }
