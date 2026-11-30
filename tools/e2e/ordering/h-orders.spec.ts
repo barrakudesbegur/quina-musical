@@ -34,6 +34,13 @@ test.beforeEach(async () => {
 
 const status = (page: import('@playwright/test').Page) => page.getByTestId('order-status');
 
+/** The open order's card: its page slides in (`bar-push`). */
+async function openOrder(page: import('@playwright/test').Page): Promise<void> {
+  await page.getByTestId('order-card').click();
+  await page.getByTestId('order-page').last().waitFor();
+  await page.waitForTimeout(500);
+}
+
 for (const { name, viewport } of PHONES) {
   test.describe(`at ${name}`, () => {
     test('Comandes with no orders: empty, and «Veure el menú» goes to the menu', async ({ browser }) => {
@@ -63,7 +70,7 @@ for (const { name, viewport } of PHONES) {
       await expect(page.getByTestId('order-card')).toContainText('La barra ja la prepara.');
       await shot(page, `${name}-02-orders-now`);
 
-      await page.getByTestId('order-card').click();
+      await openOrder(page);
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText(`Comanda ${n}`);
       await expect(status(page)).toHaveText('La barra ja la prepara.');
       await expect(page.locator('.order-page .status-steps__step[aria-current="step"]')).toContainText('Rebuda');
@@ -138,7 +145,7 @@ for (const { name, viewport } of PHONES) {
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page, stack);
       await openBar(page);
-      await page.getByTestId('order-card').click();
+      await openOrder(page);
       await page.getByTestId('cancel-order').click();
       const dialog = page.getByRole('alertdialog', { name: `Cancel·lar la comanda ${n}?` });
       await expect(dialog).toBeVisible();
@@ -169,7 +176,7 @@ for (const { name, viewport } of PHONES) {
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page, stack);
       await openBar(page);
-      await page.getByTestId('order-card').click();
+      await openOrder(page);
       await expect(page.locator('.order-page__chip')).toHaveText('Pagada');
       await page.getByTestId('cancel-order').click();
       const dialog = page.getByRole('alertdialog');
@@ -194,7 +201,7 @@ for (const { name, viewport } of PHONES) {
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page, stack);
       await openBar(page);
-      await page.getByTestId('order-card').click();
+      await openOrder(page);
       await page.getByTestId('cancel-order').click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, cancel·la-la' }).click();
       await expect(page.getByRole('alert')).toHaveText('Demana-ho a la barra.');
@@ -211,7 +218,7 @@ for (const { name, viewport } of PHONES) {
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page, stack);
       await openBar(page);
-      await page.getByTestId('order-card').click();
+      await openOrder(page);
       await bar.step(placed.order.id, 'reject', { reason: 'Se’ns ha acabat el gel' });
       await expect(status(page)).toHaveText('Cancel·lada. La barra diu: Se’ns ha acabat el gel');
       await expect(page.locator('.order-page__stamp')).toContainText('Cancel·lada');
@@ -228,7 +235,7 @@ for (const { name, viewport } of PHONES) {
       await openPlayer(page, stack);
       await openBar(page);
       await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra: comanda per pagar');
-      await page.getByTestId('order-card').click();
+      await openOrder(page);
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('La teva comanda');
       await expect(status(page)).toHaveText('Pendent de pagar · Caduca d’aquí a 1 min');
       await expect(page.locator('.order-page__chip')).toHaveText('Per pagar · 2,50 €');
@@ -263,13 +270,39 @@ for (const { name, viewport } of PHONES) {
       await context.close();
     });
 
+    test('loading: «Carregant les comandes…» over two still skeleton cards', async ({ browser }) => {
+      const beer = await bar.entry('Cervesa');
+      const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
+      const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
+      // The orders' GET and the customer stream are slow to answer.
+      let holding = true;
+      await page.route(/\/v1\/events\/[^/]+\/(orders(\?|$)|customers\/me\/stream)/, async (route) => {
+        while (holding && route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 100));
+        await route.fallback();
+      });
+      await openPlayer(page, stack);
+      await openBar(page);
+      await page.locator('#bar-tab-orders').click();
+      await expect(page.getByTestId('orders')).toContainText('Carregant les comandes…');
+      await expect(page.locator('.orders__skeleton')).toHaveCount(2);
+      await page.waitForTimeout(400);
+      await shot(page, `${name}-22-orders-loading`);
+      holding = false;
+      await expect(page.getByTestId('order-card')).toBeVisible();
+      expect(realErrors(errors)).toEqual([]);
+      await context.close();
+    });
+
     test('offline: the last orders, marked stale; a list that didn’t load: «Torna-ho a provar»', async ({ browser }) => {
       const beer = await bar.entry('Cervesa');
       const placed = await bar.place([{ entry: beer, quantity: 1 }], { token: null });
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
-      // Neither the orders' GET nor the customer stream answers; then «Torna-ho a provar» reads them.
+      // Neither the orders' GET nor the customer stream answers; then «Torna-ho a provar» reads them (the stream still
+      // down, so the list is the retry's).
       let failing = true;
-      await page.route(/\/v1\/events\/[^/]+\/(orders(\?|$)|customers\/me\/stream)/, (route) => (failing && route.request().method() === 'GET' ? route.abort() : route.fallback()));
+      let streamDown = true;
+      await page.route(/\/v1\/events\/[^/]+\/orders(\?|$)/, (route) => (failing && route.request().method() === 'GET' ? route.abort() : route.fallback()));
+      await page.route(/\/v1\/events\/[^/]+\/customers\/me\/stream/, (route) => (streamDown ? route.abort() : route.fallback()));
       await openPlayer(page, stack);
       await openBar(page);
       await page.locator('#bar-tab-orders').click();
@@ -278,6 +311,7 @@ for (const { name, viewport } of PHONES) {
       failing = false;
       await page.getByRole('button', { name: 'Torna-ho a provar' }).click();
       await expect(page.getByTestId('order-card')).toBeVisible();
+      streamDown = false;
 
       await context.setOffline(true);
       await expect(page.locator('.orders[data-stale]')).toBeVisible();
@@ -299,7 +333,7 @@ for (const { name, viewport } of PHONES) {
       await page.getByRole('switch', { name: 'Sons' }).click();
       await page.keyboard.press('Escape');
       await openBar(page);
-      await page.getByTestId('order-card').click();
+      await openOrder(page);
       const soundOn = page.getByTestId('sound-on');
       await expect(soundOn).toBeVisible();
       await shot(page, `${name}-21-sound-on-row`);
