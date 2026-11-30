@@ -93,7 +93,7 @@ export class Projector {
   private joinedLate: DrumSpin | null = null;
   private pingId = 0;
   /** Pings sent since the last pong. The cloud answers none while the laptop's link is away (it has no show clock), so
-   * after a burst's worth with no answer the page pings at the slow rate until pongs flow again. */
+   * after a burst's worth with no answer the page pings only every PROJECTOR.clock.unansweredEveryMs until a pong comes. */
   private unanswered = 0;
   private pingTimer: ReturnType<typeof setTimeout> | null = null;
   private frame = 0;
@@ -168,8 +168,13 @@ export class Projector {
   private onRelay(message: unknown): void {
     const pong = readClockPong(message);
     if (pong) {
+      const slowed = this.unanswered >= PROJECTOR.clock.burst;
       this.unanswered = 0;
-      return this.clock.add(pong.sentMs, pong.relayMs, pageMs());
+      this.clock.add(pong.sentMs, pong.relayMs, pageMs());
+      // The first pong after the unanswered wait (the link is back): the next ping at the usual cadence from now, a
+      // burst while the clock has few round trips, not at the end of the 10 s wait.
+      if (slowed) this.nextPing();
+      return;
     }
     const screens = readRelayScreens(message);
     if (screens) {
@@ -185,14 +190,23 @@ export class Projector {
    * Round trips to the relay: a quick burst until there are a few, then one now and then (the clock may drift). The
    * burst only while pongs come back: a projector page on the cloud with the link away used to ping every 120 ms for as
    * long as it stayed open (its clock never got its samples), about 1,500 GameRoom requests an hour (the cloud review
-   * after the 30 Nov outage). A ping that wasn't sent (the socket down) costs nothing and waits for no answer.
+   * after the 30 Nov outage). After a burst's worth with no pong it pings every 10 s: every message to the cloud is
+   * billed (20 make a request) and nothing comes back until the link does. A ping that wasn't sent (the socket down)
+   * costs nothing and waits for no answer. The relay on the LAN answers every one, so there it never slows.
    */
   private ping(): void {
     const message: ClockPing = { v: PROTOCOL_VERSION, type: 'clock.ping', id: ++this.pingId, sentMs: pageMs() };
     if (this.client.bus.sendRemote(message)) this.unanswered++;
-    const { burst, burstEveryMs, everyMs } = PROJECTOR.clock;
-    const bursting = this.clock.count < burst && this.unanswered < burst;
-    this.pingTimer = setTimeout(() => this.ping(), bursting ? burstEveryMs : everyMs);
+    this.nextPing();
+  }
+
+  /** The next ping, from now: every 10 s while pings go unanswered, else the burst until the clock has its round
+   * trips, then every 2 s. */
+  private nextPing(): void {
+    const { burst, burstEveryMs, everyMs, unansweredEveryMs } = PROJECTOR.clock;
+    if (this.pingTimer) clearTimeout(this.pingTimer);
+    const waitMs = this.unanswered >= burst ? unansweredEveryMs : this.clock.count < burst ? burstEveryMs : everyMs;
+    this.pingTimer = setTimeout(() => this.ping(), waitMs);
   }
 
   // ------------------------------------------------------------------------------------------ render

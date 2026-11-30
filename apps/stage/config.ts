@@ -179,8 +179,9 @@ export const STAGE = Object.freeze({
 export const PROJECTOR = Object.freeze({
   /** The round trips to the relay (packages/rules/time.ts RoundTripClock): the best of the last `keep`; `burst` of them
    * `burstEveryMs` apart at the start, then one every `everyMs`. `burst` pings in a row with no pong (the cloud with the
-   * laptop's link away) also slow it to `everyMs`, until a pong comes. */
-  clock: Object.freeze({ keep: 16, burst: 8, burstEveryMs: 120, everyMs: 2000 }),
+   * laptop's link away) slow it to one every `unansweredEveryMs` until a pong comes, which brings the usual cadence
+   * back at once. */
+  clock: Object.freeze({ keep: 16, burst: 8, burstEveryMs: 120, everyMs: 2000, unansweredEveryMs: 10_000 }),
   /** The calibration flash's length: about six frames, one flash per click (1.5 s apart, far under three a second). */
   flashMs: 100,
 });
