@@ -36,7 +36,7 @@ test('the hook names are exactly the ANIMATIONS.md projector hooks', () => {
   assert.deepEqual([...ANIM_NAMES].sort(), [
     'celebrate', 'celebrate-end', 'check-enter', 'check-result', 'check-review', 'check-step', 'check-type', 'check-unreveal', 'credits',
     'finale-back', 'finale-clear', 'finale-enter', 'finale-fall', 'finale-safe', 'finale-win',
-    'heat', 'idle', 'interval-rotate', 'landing', 'link-lost', 'pause', 'scene-enter', 'shuffle', 'spin', 'sponsor-pages', 'suspense',
+    'heat', 'idle', 'interval-rotate', 'landing', 'link-lost', 'pause', 'round-leave', 'scene-enter', 'shuffle', 'spin', 'sponsor-pages', 'suspense',
   ]);
 });
 

@@ -90,6 +90,12 @@ export const STAGE = Object.freeze({
    */
   celebrateEndMs: 1000,
   /**
+   * `round-leave` (F65): `celebrate-end`'s return after a Line, backwards (the row 600 ms, the drum 700 ms, the rest
+   * fading over 480 ms, all from the swap: gone by 700 ms), with a frame or two to spare; then the round's screen hides
+   * and the band's cover comes back. Its times are stage.css's.
+   */
+  roundLeaveMs: 760,
+  /**
    * The sponsors' stickers before the night (D309; packages/ui sticker-wall-dom.ts): one row, the tallest sticker
    * `height` px (the logo strip's tile was 150), `gap` px apart, panning at `sponsorStrip.pxPerSec` (its pages under
    * reduced motion every `sponsorStrip.pageMs`). Every sticker at one zoom (D336).

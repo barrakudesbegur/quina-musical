@@ -115,6 +115,8 @@ class Stage {
   private readonly rail: HTMLElement;
   /** While a `celebrate-end` entrance runs (`data-enter` on the root). */
   private enterTimer: ReturnType<typeof setTimeout> | null = null;
+  /** While a `round-leave` runs (`data-leave` on the root). */
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly pause: HTMLElement;
   private readonly link: HTMLElement;
   private readonly scenes: Renderers;
@@ -330,14 +332,18 @@ class Stage {
   /**
    * Swap scenes: the old one fades out, the new one enters (its `scene-enter` or `celebrate-end` comes from the moments).
    * The Celebration cuts in under its flash instead (`celebrate` ①, F9): the old scene goes at once, with no cross-fade.
+   * The round leaving for a Check or a Celebration goes as it comes back after a Line, backwards (`round-leave`, F65),
+   * under the scene that comes in at once, so the Check, the flash, the fanfare's shout and its sound keep their times.
    */
   private show(scene: ShowScene): void {
     if (scene === this.active) return;
-    const previous = this.active ? this.scenes[this.active].root : null;
+    const from = this.active;
+    const previous = from ? this.scenes[from].root : null;
     this.active = scene;
     this.enter(this.scenes[scene].root);
     if (!previous) return;
-    if (scene === 'celebration' && !this.reducedMotion) {
+    if (from === 'play' && (scene === 'check' || scene === 'celebration') && !this.reducedMotion) this.roundLeave(previous, scene);
+    else if (scene === 'celebration' && !this.reducedMotion) {
       previous.classList.remove('is-leaving');
       setHidden(previous, true);
     } else this.leave(previous, () => this.active !== null && this.scenes[this.active].root !== previous);
@@ -345,7 +351,31 @@ class Stage {
 
   private enter(el: HTMLElement): void {
     el.classList.remove('is-leaving');
+    if (el.dataset.anim === 'round-leave') delete el.dataset.anim;
     setHidden(el, false);
+  }
+
+  /**
+   * `round-leave` (F65): the round's screen (`play`) leaves for `scene` as `celebrate-end` brings it back after a Line,
+   * backwards: the last-3 row slides down off the screen's bottom edge, the drum slides up out of its band (cut at its
+   * top edge, behind the garland), and the rest fades where it stands (stage.css). The band's cover stays off until the
+   * drum is out (`data-leave`); the drum waits out of its band until it is shown again (`step`: at once under the cover,
+   * or by `celebrate-end`'s slide back down). Then the scene hides.
+   */
+  private roundLeave(el: HTMLElement, scene: ShowScene): void {
+    playAnim(el, 'round-leave');
+    playAnim(this.rail, 'round-leave');
+    if (this.leaveTimer) clearTimeout(this.leaveTimer);
+    setData(this.root, 'leave', 'round');
+    this.leaveTimer = setTimeout(() => {
+      this.leaveTimer = null;
+      setData(this.root, 'leave', null);
+      if (el.dataset.anim !== 'round-leave') return;
+      delete el.dataset.anim;
+      if (this.active !== null && this.scenes[this.active].root !== el) setHidden(el, true);
+    }, STAGE.roundLeaveMs);
+    const detail: AnimDetail = { name: 'round-leave', scene };
+    this.root.dispatchEvent(new CustomEvent<AnimDetail>(ANIM_EVENT, { detail, bubbles: true }));
   }
 
   /** Fade `el` out (`is-leaving`, `--dur-slow`), then hide it if it should still go by then. */
@@ -375,7 +405,11 @@ class Stage {
     active?.tick(now);
 
     const shuffle = body.scene === 'roundStart' && body.shuffle ? shufflePhaseAt(body.shuffle, now) : null;
-    setData(this.root, 'drum', drumShown(body.scene, shuffle, this.view.paused) ? 'shown' : 'hidden');
+    const drum = drumShown(body.scene, shuffle, this.view.paused);
+    setData(this.root, 'drum', drum ? 'shown' : 'hidden');
+    // The drum shown again after `round-leave` took it up out of its band: back in its place, under the band's cover as
+    // it fades (a Check that failed, a new round's Shuffle), or slid back down by `celebrate-end` (fired below).
+    if (drum && this.rail.dataset.anim === 'round-leave') delete this.rail.dataset.anim;
 
     const landAtMs = body.scene === 'play' ? (body.motion?.landAtMs ?? null) : null;
     if (now - this.lastHeatPaint >= STAGE.heatRepaintMs && !nearLanding(landAtMs, now, STAGE.quietBeforeLandingMs)) {
@@ -478,11 +512,12 @@ class Stage {
     cancelAnimationFrame(this.frame);
     if (this.bandTimer) clearTimeout(this.bandTimer);
     if (this.enterTimer) clearTimeout(this.enterTimer);
+    if (this.leaveTimer) clearTimeout(this.leaveTimer);
     for (const off of this.cleanups.splice(0)) off();
     this.source.dispose();
     this.root.replaceChildren();
     this.root.classList.remove('stage-root');
-    for (const key of ['mode', 'scene', 'drum', 'link', 'paused', 'catalog', 'density', 'ground', 'wide', 'enter']) delete this.root.dataset[key];
+    for (const key of ['mode', 'scene', 'drum', 'link', 'paused', 'catalog', 'density', 'ground', 'wide', 'enter', 'leave']) delete this.root.dataset[key];
     if (this.mode === 'overlay') {
       document.documentElement.style.removeProperty('--stage-band-top');
       document.documentElement.style.removeProperty('--stage-band-height');

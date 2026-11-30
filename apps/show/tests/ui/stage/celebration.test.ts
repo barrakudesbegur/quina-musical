@@ -148,6 +148,25 @@ test("after a Celebration the next screen comes in from its edges (celebrate-end
   assert.ok(longest > 0 && longest <= STAGE.celebrateEndMs, `${longest} ms`);
 });
 
+test("F65: the round leaves for a Check or a Celebration as it comes back after a Line, backwards (round-leave), only with motion", () => {
+  const motion = withMotion();
+  const stage = readFileSync(new URL('stage.ts', STAGE_DIR), 'utf8');
+  // From the round to a Check or a Celebration, with motion; the incoming scene comes in at once as before.
+  assert.match(stage, /if \(from === 'play' && \(scene === 'check' \|\| scene === 'celebration'\) && !this\.reducedMotion\) this\.roundLeave\(previous, scene\);/);
+  assert.match(stage, /playAnim\(el, 'round-leave'\);\n    playAnim\(this\.rail, 'round-leave'\);/);
+  // The drum slides up out of its band (the way it came down), the band's cover off meanwhile; the row down off the screen.
+  assert.match(motion, /\.stage__drum-rail\[data-anim='round-leave'\] \{\n    translate: 0 -100%;\n    transition: translate var\(--stage-dur-drum-return\) var\(--stage-ease-in\);/);
+  assert.match(motion, /\[data-leave='round'\] \.stage__drum-cover \{\n    opacity: 0;\n    transition: none;/);
+  assert.match(motion, /\.scene--play\[data-anim='round-leave'\] \.play__recent \{\n    translate: 0 calc\(100% \+ 36px\);\n    transition: translate var\(--stage-dur-row-return\) var\(--stage-ease-in\);/);
+  // The rest fades where it stands; the row doesn't (the scene's root keeps its opacity, so the row is seen going).
+  assert.match(motion, /\.scene--play\[data-anim='round-leave'\] > :not\(\.play__recent\) \{\n    opacity: 0;/);
+  assert.doesNotMatch(CSS, /\.scene--play\[data-anim='round-leave'\] \{\n    opacity: 0;/);
+  // All of it is gone before the round's screen hides; the drum comes back when it is shown again.
+  const ms = (name: string) => Number(CSS.match(new RegExp(`${name}: (\\d+)ms;`))?.[1]);
+  assert.ok(Math.max(ms('--stage-dur-drum-return'), ms('--stage-dur-row-return')) < STAGE.roundLeaveMs);
+  assert.match(stage, /if \(drum && this\.rail\.dataset\.anim === 'round-leave'\) delete this\.rail\.dataset\.anim;/);
+});
+
 test('a Celebration on screen spreads its stickers again when the screen changes shape (F7: a window moved to another display)', () => {
   const stage = readFileSync(new URL('stage.ts', STAGE_DIR), 'utf8');
   const layout = stage.slice(stage.indexOf('  private layout(): void {'));

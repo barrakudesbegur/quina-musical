@@ -139,6 +139,9 @@
   --stage-delay-drum-return: 120ms;
   --stage-dur-row-return: 600ms;
   --stage-delay-row-return: 240ms;
+  /* round-leave (F65): the return after a Line backwards: the same paths and lengths, all from the swap, accelerating
+     out (--stage-ease-in) where the return settles in; the rest fades in --dur-slow. All gone by 700 ms
+     (STAGE.roundLeaveMs). */
   --stage-dur-edge-in: 600ms; /* the Break's timeline, the end's title */
   --stage-dur-edge-rise: 700ms; /* the Break's wall, the end's credits */
   --stage-delay-edge-rise: 100ms;
@@ -357,6 +360,29 @@
 
   .stage__drum-rail[data-anim='celebrate-end'].is-entering {
     translate: 0 -100%;
+    transition: none;
+  }
+}
+
+/* `round-leave` (F65, the user: «same way we made a smooth animation to show the projector elements after the
+   celebration, we should also do an animation for when they hide and celebration comes. same animation in reverse»):
+   as the round leaves for a Check or a Celebration, the drum slides up out of its band, cut at its top edge (behind the
+   garland), on `celebrate-end`'s motion backwards; the band's cover stays off until it is out (`data-leave`, stage.ts),
+   and the drum waits up there until it is shown again. The show page's own drum (overlay) can't slide: its band's cover
+   fades as usual. Reduced motion never plays it (stage.ts): the round fades out as any scene. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage-root:is([data-mode='projector'], [data-mode='standalone'])[data-leave='round'] .stage__drum-cover {
+    opacity: 0;
+    transition: none;
+  }
+
+  .stage__drum-rail[data-anim='round-leave'] {
+    translate: 0 -100%;
+    transition: translate var(--stage-dur-drum-return) var(--stage-ease-in);
+  }
+
+  .stage__drum-rail[data-anim='round-leave'].is-entering {
+    translate: none;
     transition: none;
   }
 }
@@ -1575,6 +1601,32 @@
 
   .scene--play[data-anim='celebrate-end'].is-entering .play__recent {
     translate: 0 calc(100% + 36px);
+    transition: none;
+  }
+}
+
+/* `round-leave` (F65): the round leaves for a Check or a Celebration as it came back after a Line, backwards: the last-3
+   row slides down off the screen's bottom edge, whole (the scene itself doesn't fade, so the row is seen going), and the
+   round's plate, the title, the garland and any flight in progress fade where they stand, under the Check (or the
+   Celebration) coming in at once (the drum: the band's rules above). */
+@media (prefers-reduced-motion: no-preference) {
+  .scene--play[data-anim='round-leave'] > :not(.play__recent) {
+    opacity: 0;
+    transition: opacity var(--dur-slow) var(--ease-out);
+  }
+
+  .scene--play[data-anim='round-leave'].is-entering > :not(.play__recent) {
+    opacity: 1;
+    transition: none;
+  }
+
+  .scene--play[data-anim='round-leave'] .play__recent {
+    translate: 0 calc(100% + 36px);
+    transition: translate var(--stage-dur-row-return) var(--stage-ease-in);
+  }
+
+  .scene--play[data-anim='round-leave'].is-entering .play__recent {
+    translate: none;
     transition: none;
   }
 }

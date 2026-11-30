@@ -31,6 +31,7 @@ export const ANIM_NAMES = [
   'check-result',
   'celebrate',
   'celebrate-end',
+  'round-leave',
   'finale-enter',
   'finale-fall',
   'finale-clear',
@@ -65,6 +66,9 @@ export type AnimDetail =
   | { name: 'celebrate'; kind: CelebrationLook }
   /** The scene left a Celebration for `scene` (F9): that scene's entrance from the edges, in place of its `scene-enter`. */
   | { name: 'celebrate-end'; scene: ShowScene }
+  /** The round left for a Check or a Celebration (`scene`, F65): `celebrate-end`'s return after a Line, backwards (the
+   * stage fires it as it swaps the scenes, not from the moments). */
+  | { name: 'round-leave'; scene: ShowScene }
   /** The Desgraciat's finale (D161): finalists come on stage, fall, leave at the next Spin, come back with Enrere, are
    * saved together («Salvats!», D181), or one is left. Their numbers are public: they're on stage. */
   | { name: 'finale-enter'; numbers: number[] }

@@ -525,6 +525,14 @@ const FINALE_FIXTURES: Record<string, (now: number) => DemoScript> = {
     const landsAt = now + 1500;
     return { state: finaleState(now, 21, now - 12500), events: [{ afterMs: 1500, event: later(finaleState(now, 22, landsAt), 2, landsAt) }] };
   },
+  /** The finale on stage; 2.5 s in, the presenters' cue: its Celebration starts straight from the round (`round-leave`, F65,
+   * under the flash and the shout). */
+  finaleCelebrationStart: (now) => {
+    const at = now + 2500;
+    const celebrating = FINALE_FIXTURES.finaleCelebration!(at).state as FullState;
+    const started = withFlow(celebrating, { celebration: { ...celebrating.celebration!, sinceMs: at } });
+    return { state: finaleState(now, 22, now - 60000), events: [{ afterMs: 2500, event: later(started, 2, at) }] };
+  },
   /** The presenters' cue: the Desgraciat Celebration, a Quina's on the projector (D331). */
   finaleCelebration: (now) => {
     const s = finaleState(now, 22, now - 60000);
@@ -884,6 +892,24 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const celebrating = FIXTURES.celebration(now).state as FullState;
     const back = withFlow(celebrating, { scene: 'play', celebration: null, status: 'playing' });
     return { state: celebrating, events: [{ afterMs: 4000, event: later(back, 2, now + 4000) }] };
+  },
+  /**
+   * In play; 2.5 s in, #57 is claimed and its Check comes on screen: the round leaves as it comes back after a Line,
+   * backwards (the projector's `round-leave`, F65: the drum slides up out of its band, the last-3 row down off the screen).
+   * 6 s in the Line is celebrated, and 10 s in the round comes back (`celebrate-end`: the drum down, the row up).
+   */
+  checkFromPlay: (now) => {
+    const checking = FIXTURES.checkStarted(now + 2500).state as FullState;
+    const celebrating = FIXTURES.celebration(now + 6000).state as FullState;
+    const back = withFlow(celebrating, { scene: 'play', celebration: null, status: 'playing' });
+    return {
+      state: baseState(now),
+      events: [
+        { afterMs: 2500, event: later(checking, 2, now + 2500) },
+        { afterMs: 6000, event: later(celebrating, 3, now + 6000) },
+        { afterMs: 10_000, event: later(back, 4, now + 10_000) },
+      ],
+    };
   },
   /** A Quina's Celebration that ends 4 s in: the Break comes in from its edges (`celebrate-end`, F9). */
   celebrationBingoEnd: (now) => {
