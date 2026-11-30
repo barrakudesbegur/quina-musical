@@ -1,0 +1,144 @@
+// What ordering keeps on the phone (UX.md § 1.3 "Remember everything", § 6), in localStorage under its own key: per
+// comandes event, the customer (token and id), the cart, the order attempt's idempotency key and the order paid now
+// whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the place
+// typed, the name, how they paid). A cart from the «Assaig» rehearsal never shows on the night: each event has its
+// own (D404). The token also has a cookie copy (token-cookie.ts); the table is the player's data (logic/storage.ts).
+// Pure: the JSON in and out; the store does the I/O.
+import { isCustomerToken, type CustomerToken, type PaymentChoice } from '../../../../packages/comandes/index.ts';
+import { isCartLine, type CartLine } from './cart.ts';
+import type { Attempt } from './place.ts';
+
+export const ORDERING_KEY = 'quina.ordering.v1';
+const VERSION = 1;
+/** Events kept at once (the oldest used goes first). */
+export const MAX_EVENTS = 3;
+
+/** How the player last wanted it: the Cistella starts from these. */
+export interface CheckoutChoices {
+  /** «A la taula» (the saved table), «A la barra», or «En un altre lloc». */
+  readonly handover: 'table' | 'pickup' | 'place';
+  /** The last place typed for «En un altre lloc». */
+  readonly place: string;
+  /** The last name given («Com et cridem?»). */
+  readonly name: string;
+  readonly payment: PaymentChoice;
+}
+
+/** UX.md Q4's (a): with a saved table, «A la taula» first; paying now. */
+export const DEFAULT_CHECKOUT: CheckoutChoices = Object.freeze({ handover: 'table', place: '', name: '', payment: 'payNow' });
+
+export interface KeptCustomer {
+  readonly token: CustomerToken;
+  readonly customerId: string | null;
+}
+
+/** An order paid now whose payment is pending: the cart it was made from stays until it's placed. */
+export interface AwaitingPayment {
+  readonly orderId: string;
+  /** The cart's fingerprint when it was placed (a cart changed since is kept). */
+  readonly fingerprint: string;
+}
+
+export interface EventData {
+  readonly customer: KeptCustomer | null;
+  readonly cart: readonly CartLine[];
+  readonly attempt: Attempt | null;
+  readonly awaiting: AwaitingPayment | null;
+  /** When it was last changed: the oldest event goes first past MAX_EVENTS. */
+  readonly usedAtMs: number;
+}
+
+export interface OrderingData {
+  readonly v: typeof VERSION;
+  readonly checkout: CheckoutChoices;
+  readonly events: Readonly<Record<string, EventData>>;
+}
+
+export const EMPTY_EVENT: EventData = Object.freeze({ customer: null, cart: [], attempt: null, awaiting: null, usedAtMs: 0 });
+export const emptyOrderingData = (): OrderingData => ({ v: VERSION, checkout: DEFAULT_CHECKOUT, events: {} });
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.slice(0, max) : '');
+
+function readCheckout(value: unknown): CheckoutChoices {
+  if (!isRecord(value)) return DEFAULT_CHECKOUT;
+  const { handover, place, name, payment } = value;
+  return {
+    handover: handover === 'pickup' || handover === 'place' ? handover : 'table',
+    place: text(place, 80),
+    name: text(name, 40),
+    payment: payment === 'atHandover' ? 'atHandover' : 'payNow',
+  };
+}
+
+function readCustomer(value: unknown): KeptCustomer | null {
+  if (!isRecord(value)) return null;
+  const { token, customerId } = value;
+  if (typeof token !== 'string' || !isCustomerToken(token)) return null;
+  return { token, customerId: typeof customerId === 'string' && customerId !== '' ? customerId : null };
+}
+
+function readAttempt(value: unknown): Attempt | null {
+  if (!isRecord(value)) return null;
+  const { key, fingerprint } = value;
+  return typeof key === 'string' && key !== '' && typeof fingerprint === 'string' ? { key, fingerprint } : null;
+}
+
+function readAwaiting(value: unknown): AwaitingPayment | null {
+  if (!isRecord(value)) return null;
+  const { orderId, fingerprint } = value;
+  return typeof orderId === 'string' && orderId !== '' && typeof fingerprint === 'string' ? { orderId, fingerprint } : null;
+}
+
+function readEvent(value: unknown): EventData | null {
+  if (!isRecord(value)) return null;
+  const cart = Array.isArray(value['cart']) ? value['cart'].filter(isCartLine) : [];
+  const usedAtMs = value['usedAtMs'];
+  return {
+    customer: readCustomer(value['customer']),
+    cart,
+    attempt: readAttempt(value['attempt']),
+    awaiting: readAwaiting(value['awaiting']),
+    usedAtMs: typeof usedAtMs === 'number' && Number.isFinite(usedAtMs) ? usedAtMs : 0,
+  };
+}
+
+/** Kept data read back; anything unreadable starts empty (a bad event or line is dropped on its own). */
+export function readOrderingData(raw: string | null): OrderingData {
+  if (raw === null) return emptyOrderingData();
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return emptyOrderingData();
+  }
+  if (!isRecord(json) || json['v'] !== VERSION) return emptyOrderingData();
+  const events: Record<string, EventData> = {};
+  const kept = json['events'];
+  if (isRecord(kept)) {
+    for (const [eventId, value] of Object.entries(kept)) {
+      const event = readEvent(value);
+      if (event !== null) events[eventId] = event;
+    }
+  }
+  return { v: VERSION, checkout: readCheckout(json['checkout']), events };
+}
+
+/** One event's data. */
+export function eventData(data: OrderingData, eventId: string): EventData {
+  return data.events[eventId] ?? EMPTY_EVENT;
+}
+
+/** `patch` into one event (now its latest use), the oldest events going first past MAX_EVENTS. */
+export function withEventData(data: OrderingData, eventId: string, patch: Partial<Omit<EventData, 'usedAtMs'>>, nowMs: number): OrderingData {
+  const next: EventData = { ...eventData(data, eventId), ...patch, usedAtMs: nowMs };
+  const entries = Object.entries({ ...data.events, [eventId]: next })
+    .toSorted(([, a], [, b]) => b.usedAtMs - a.usedAtMs)
+    .slice(0, MAX_EVENTS);
+  return { ...data, events: Object.fromEntries(entries) };
+}
+
+export function withCheckout(data: OrderingData, patch: Partial<CheckoutChoices>): OrderingData {
+  return { ...data, checkout: { ...data.checkout, ...patch } };
+}
