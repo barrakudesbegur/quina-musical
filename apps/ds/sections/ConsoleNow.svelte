@@ -46,7 +46,7 @@
     { caption: '«Llançament» playing over it: its chip and its cover (F48)', model: breakStub('intervalThrow'), panel: 'music', look: null },
     { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time', look: null },
     { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57)', model: breakStub('interval'), panel: 'prizes', look: null },
-    { caption: 'on a wider column all on one row', model: breakStub('interval'), panel: 'music', look: 'wide' },
+    { caption: 'on a wider column all on one row; «Salta la cançó» keeps its busy dots’ room, so a press never moves the row (music-skip)', model: breakStub('interval'), panel: 'music', look: 'wide' },
   ] as const;
 
   const NOW_PLAYING = [

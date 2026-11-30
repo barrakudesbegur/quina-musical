@@ -15,7 +15,8 @@
   track (or the throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip, music-cover-swap.
   Layout: the song keeps a usable width (10rem); where the picker and the skip don't fit beside it (the tablet's
   1180 × 820), the two go together to a row of their own under the song, the skip still at the picker's right; on a
-  narrow panel (a phone) that row runs under the cover too.
+  narrow panel (a phone) that row runs under the cover too. A press never moves the row: the skip keeps its busy dots'
+  room (not on a phone, which has none to spare).
 -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
@@ -165,6 +166,23 @@
   .interval-music__side :global(.interval-music__skip) {
     --button-label-size: 1.45rem;
     --button-icon-size: 1.125rem;
+  }
+
+  /* music-skip: the busy dots' room stays while it isn't busy, so a press never widens it (it moved the picker and the
+     title about 30 px, twice a skip). The room is the dots' own box (packages/ui/components/button.css › .button__dots:
+     three 1em dots and two 0.3em gaps at 0.3 of the label size), after the head's gap as theirs. */
+  .interval-music__side :global(.interval-music__skip:not([aria-busy]) .button__head)::after {
+    content: '';
+    flex: none;
+    inline-size: 3.6em;
+    font-size: calc(var(--button-label-size) * 0.3);
+  }
+
+  /* A phone has no room for it (the picker and the skip already fill the panel): there the dots still widen it */
+  @container (inline-size < 30rem) {
+    .interval-music__side :global(.interval-music__skip:not([aria-busy]) .button__head)::after {
+      content: none;
+    }
   }
 
   .interval-music__label {
