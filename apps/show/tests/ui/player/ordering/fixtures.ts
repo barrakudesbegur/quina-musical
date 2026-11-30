@@ -60,6 +60,9 @@ export function menuOf(...entries: MenuEntry[]): Menu {
 
 export const MENU = menuOf(cartro, cervesa, combinat, refresc, pizza);
 
+/** The menu's entries by id, as the store's `entryOf` hands the cart's rules. */
+export const entryOf = (menuEntryId: string): MenuEntry | null => MENU.entries.find((entry) => entry.id === menuEntryId) ?? null;
+
 export const EVENT: PublicEvent = {
   id: 'evt_1',
   slug: 'quina',

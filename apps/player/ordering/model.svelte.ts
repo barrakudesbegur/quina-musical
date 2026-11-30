@@ -20,6 +20,7 @@ import {
   orderingBlock,
   priceCart,
   priceLine,
+  stockUse,
   type ComandesClient,
   type ComandesStream,
   type HandoverInput,
@@ -556,6 +557,9 @@ export class OrderingStore {
     return this.menu?.entries.find((entry) => entry.id === menuEntryId) ?? null;
   }
 
+  /** `entry` as a function to hand the cart's rules (the stock items entries share). */
+  readonly entryOf = (menuEntryId: string): MenuEntry | null => this.entry(menuEntryId);
+
   /** An order of this phone, or null. */
   order(orderId: string): Order | null {
     return this.orders.find((order) => order.id === orderId) ?? null;
@@ -567,17 +571,17 @@ export class OrderingStore {
     if (entry === null) return { ok: false, reason: 'unknown' };
     const priced = priceLine(entry, { kind: 'menuEntry', menuEntryId: entry.id, variantId: pick.variantId, optionIds: [...pick.optionIds], quantity: 1 });
     if (!priced.ok) return { ok: false, reason: addReason(priced.problem) };
-    return this.changeCart(addToCart(this.cart, entry, pick, quantity, priced.value.unitPriceCents, this.newId()));
+    return this.changeCart(addToCart(this.cart, entry, pick, quantity, priced.value.unitPriceCents, this.newId(), this.entryOf));
   }
 
   /** A line's quantity (a stepper); 0 removes it. */
   setQuantity(lineId: string, quantity: number): CartChange {
     const line = this.cart.find((candidate) => candidate.id === lineId);
-    return this.changeCart(setLineQuantity(this.cart, lineId, quantity, line === undefined ? null : this.entry(line.menuEntryId)));
+    return this.changeCart(setLineQuantity(this.cart, lineId, quantity, line === undefined ? null : this.entry(line.menuEntryId), this.entryOf));
   }
 
   remove(lineId: string): CartChange {
-    return this.changeCart(setLineQuantity(this.cart, lineId, 0, null));
+    return this.changeCart(setLineQuantity(this.cart, lineId, 0, null, this.entryOf));
   }
 
   /** A line edited on the product page («Desa»). */
@@ -586,7 +590,7 @@ export class OrderingStore {
     if (entry === null) return { ok: false, reason: 'unknown' };
     const priced = priceLine(entry, { kind: 'menuEntry', menuEntryId: entry.id, variantId: pick.variantId, optionIds: [...pick.optionIds], quantity: 1 });
     if (!priced.ok) return { ok: false, reason: addReason(priced.problem) };
-    return this.changeCart(replaceLine(this.cart, lineId, entry, pick, quantity, priced.value.unitPriceCents));
+    return this.changeCart(replaceLine(this.cart, lineId, entry, pick, quantity, priced.value.unitPriceCents, this.entryOf));
   }
 
   clearCart(): void {
@@ -621,8 +625,8 @@ export class OrderingStore {
   }
 
   /** Whether a pick can go in at all now (comandes's checkAdd against the cart): a row's «+» before it's tapped. */
-  addable(entry: MenuEntry, optionIds: readonly string[] = []): boolean {
-    return checkAdd(entry, { optionIds, inCart: unitsOf(this.cart, entry.id) }).ok;
+  addable(entry: MenuEntry, variantId: string | null = null, optionIds: readonly string[] = []): boolean {
+    return checkAdd(entry, { variantId, optionIds, inCart: unitsOf(this.cart, entry.id), stockUsed: stockUse(this.entryOf, this.cart) }).ok;
   }
 
   /** «En rebre-ho» is allowed for this total: the event allows unpaid orders, within its limits (orders paid now don't count). */
@@ -991,7 +995,7 @@ export class OrderingStore {
 function addReason(problem: PricingProblem): Exclude<CartChange, { ok: true }>['reason'] {
   switch (problem.code) {
     case 'soldOut':
-      return 'soldOut';
+      return problem.variantId === undefined ? 'soldOut' : 'variantSoldOut';
     case 'optionSoldOut':
       return 'optionSoldOut';
     case 'unavailable':

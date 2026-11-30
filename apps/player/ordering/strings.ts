@@ -26,7 +26,7 @@ export const O = {
   adults: '+18 · No venem alcohol a menors.',
   idCheck: 'Et podem demanar el DNI.',
   from: (x: string) => `des de ${x}`,
-  left: (c: number) => `En queden ${String(c)}`,
+  left: (c: number) => `Queden ${String(c)}`,
   unavailable: 'Ara no es ven',
   cardBackSoon: 'Es torna a vendre quan s’acabi la quina.',
   addLabel: (name: string) => `Afegir ${name}`,
@@ -236,4 +236,8 @@ export const O = {
   orderMissing: 'No trobem aquesta comanda en aquest mòbil.',
   ordersError: 'No s’han pogut carregar les comandes.',
 
+  // ---- Agent W's additions (comandes d31d68b: quick picks) ---------------------------------------------------------
+  /** The product page's quick picks' heading («Gintònic», «Roncola»): comandes's own word for them. */
+  quickPicks: 'Suggeriments',
+  // ---- end of agent W's additions ---------------------------------------------------------------------------------
 } as const;

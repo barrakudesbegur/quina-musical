@@ -1,6 +1,6 @@
 <script lang="ts">
   // A menu row (UX.md § 4.3, § 3.11; COMPONENTS.md ProductRow): the sticker, the name, the description, the price
-  // («des de» when choices change it, rolling to a new one: `total-tick`), its chips (+18, «En queden 3», «Esgotat», a
+  // («des de» when choices change it, rolling to a new one: `total-tick`), its chips (+18, «Queden 3», «Esgotat», a
   // reason «Durant la quina»), and its control: the stepper, a lone «+» at 0 (`add-morph`), for an entry that needs no
   // choice, else «Tria ▸» with the count already in the cart. «+» adds at once (the cart is local) and the sticker flies
   // into the cart bar (`add-fly`). A row that can't add is faded and its «+» or «Tria» refuses (`refused-tap`); a card
@@ -44,7 +44,7 @@
   const NOTE_MS = 3000;
 
   const availability = $derived(rowState(entry));
-  const control = $derived(rowControl(entry, store.cart, closed));
+  const control = $derived(rowControl(entry, store.cart, closed, store.entryOf));
   const price = $derived(rowPrice(entry));
   const faded = $derived(rowFaded(availability));
   const refuses = $derived(rowRefuses(availability, closed));

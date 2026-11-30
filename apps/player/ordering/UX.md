@@ -180,7 +180,8 @@ wallet's sheet shows the failure and closes; nothing was charged (the order was 
 | Code | Where it shows | What the player sees | What they do |
 |---|---|---|---|
 | `priceChanged` (with `total`) | A red-edged Notice at the top of the Cistella, and each changed line | «Han canviat els preus. Revisa-ho.» The menu is fetched again; each changed line shows its old price struck through and the new one ticking in (`price-changed`); the total ticks to the new one; the button reads the new total | Tap the button again (1 tap, + the wallet's) |
-| `soldOut` (with `remaining`) | The line, red-edged, and a Notice | `remaining > 0`: «Cervesa: en queden 2», with a one-tap «Deixa'n 2» on the line. `0`: «Cervesa: s'ha esgotat», the line greyed with «Treu-ho». The menu row shows «Esgotat» or «En queden 2» | One tap fixes the line, then order again |
+| `soldOut` (with `remaining`) | The line, red-edged, and a Notice | `remaining > 0`: «Cervesa: en queden 2», with a one-tap «Deixa'n 2» on the line. `0`: «Cervesa: s'ha esgotat», the line greyed with «Treu-ho». The menu row shows «Esgotat» or «Queden 2» | One tap fixes the line, then order again |
+| `soldOut` with `variantId`, `optionSoldOut` (shared stock: comandes d31d68b) | The first line with that variant or option, red-edged, and a Notice | A variant's stock item ran short (Refresc · Nestea): «Nestea: en queden 2» with «Deixa'n 2», or «Nestea: s'ha esgotat» with «Canvia» (another variant). An option's (a Combinat's Nestea, `remaining` sent): the same with the option's name; sold out by hand: «Canvia». The line keeps it at once, even when the menu read again doesn't say how many are left (it says only from 5 down); the stream's `soldOut` and `remaining` keep the menu's chips true | One tap fixes the line, then order again |
 | `orderingPaused` | A Notice at the top of every bar page, and the button | «La barra està plena. Torna-ho a provar d'aquí a uns minuts.» The button disables: «Ara no es pot demanar». The cart is kept. When the public stream says ordering resumed, the Notice turns green, «Ja pots demanar!», and the button lights up with a pop (`ordering-resumed`) | Wait; nothing to tap |
 | `unpaidLimitReached` | «Com pagues?» and a Notice | «Ja tens una comanda per pagar. Paga aquesta ara.» «En rebre-ho» disables with that reason; «Ara» is chosen (`choice-pick`) and the footer turns back to the Apple Pay button | 1 tap (+ the wallet's) |
 | `amountTooLow` (a card payment under 0,50 €, Stripe's minimum; comandes 1c59a49) | «Com pagues?» and a Notice | «Amb targeta, mínim 0,50 €. Tria «En rebre-ho».» «Ara» disables with that reason and «En rebre-ho» is chosen (`choice-pick`) | 1 tap |
@@ -381,8 +382,10 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
     (the orchestrator's (b) to agent F's question, 30 Nov).
 - **Availability** (from the menu, live from the public stream):
   - `available`: normal;
-  - `limited` (`remaining` ≤ 5): an orange chip «En queden 3»; the stepper's + stops at `remaining`;
-  - `soldOut`: «Esgotat» chip, the row faded, «+» disabled (a tap: `refused-tap`);
+  - `limited` (`remaining` ≤ 5): an orange chip «Queden 3»; the stepper's + stops at `remaining`;
+  - `soldOut`: «Esgotat» chip, the row faded, «+» disabled (a tap: `refused-tap`). A row on sale with no whole pick
+    left (every variant's stock item ran out, or a required group's options) reads the same;
+  - a product with one variant on a stock item with 5 or fewer left: «Queden 3», as `limited`;
   - `unavailable`: its `reason` as a slate chip («Durant la quina»), or «Ara no es ven»; faded; disabled.
 - **States:**
 
@@ -403,12 +406,15 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │            ╭─────────╮               │
 │            │  [🍹]   │  ← big sticker (160 px); swaps with the choices
 │            ╰─────────╯               │
-│  Combinat (+18)              7,00 €  │
+│  Combinat (+18)              5,00 €  │
 │  Et podem demanar el DNI.            │
-│ QUIN? · tria'n 1                     │
-│ (Gin) (Rom) (Vodka) (Whisky)         │  ← ChoiceChips, single
+│ SUGGERIMENTS                         │
+│ (Gintònic) (Roncola) (Vodka llimona) │  ← quick picks: one tap fills both groups
+│ ALCOHOL · tria'n 1                   │
+│ (Ginebra) (Rom) (Vodka) (Jäger)      │  ← ChoiceChips, single
+│ (Whisky [Esgotat])                   │
 │ AMB QUÈ? · tria'n 1                  │
-│ (Llimona) (Tònica) (Coca-Cola)       │
+│ (Coca-Cola) (Tònica) (Nestea [Queden 2])│
 │ (Red Bull +1,00 €)                   │
 │ NOTA PER A LA BARRA (opcional)       │  ← only if the entry allows notes
 │ ┌──────────────────────────────────┐ │
@@ -426,14 +432,22 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 - **Groups:** the variant first («Quin?», only when the product has 2+ variants), then each option group in its order.
   Each heading says its rule: «tria'n 1» (min = max = 1), «tria'n fins a 3», «tria'n almenys 1», «opcional». Single
   groups are radio chips; multi groups toggle chips (a chip that would exceed `max` refuses: `refused-tap`). A sold-out
-  option (`soldOutOptions`) is faded with «Esgotat» and can't be picked. Each chip shows its price change, «+1,00 €».
+  variant or option (by hand, or its stock item ran out: comandes d31d68b's `soldOut`) is faded with «Esgotat» and
+  can't be picked; one with 5 or fewer left (`remaining`) shows an orange «Queden 2». Each chip shows its price change,
+  «+1,00 €».
+- **Quick picks** («Suggeriments», comandes's `suggestions`: up to 4 whole picks, best first, e.g. «Gintònic»,
+  «Roncola»): small chips above the groups, on an entry whose pick takes two or more choices (the Combinat). One tap
+  fills the variant and every option (`quick-pick`: the chips it picked pop, the sticker swaps); the chip shows picked
+  while the picks are exactly it, and picking by hand works as always. One that stopped being on sale since the menu
+  was read is left out.
 - **Nothing is preselected** in a required single group with 2+ choices, so a player never orders the wrong drink by
   accident. A group with one choice is preselected and hidden.
 - **The button** reads «Afegeix · 8,00 €» with the line total, ticking as picks change. Disabled until valid; a tap
   while disabled shakes it, scrolls to the first group missing a pick, and rings that group's heading for 1 s: «Tria'n
   un primer».
 - **Editing a line** (from the Cistella's «Canvia»): the same page with the line's picks, and the button «Desa · 8,00 €».
-- **Quantity:** 1 to 20, or to `remaining` for a limited entry.
+- **Quantity:** 1 to 20, or to what's left: a limited entry's `remaining`, or a stock item's that the picks take (the
+  Nestea cans are shared by Refresc · Nestea and a Combinat's Nestea, so the cart's other lines count too).
 - **States:** loading (the menu is already loaded, so none); the entry turns unavailable while open: a Notice at the top
   «Ara no es ven» and the button disabled; offline: as normal (it only adds to the local cart).
 
@@ -958,7 +972,7 @@ label, `{x}` an amount.
 | `idCheck` | Et podem demanar el DNI. | The product page of an alcohol entry |
 | `from(x)` | des de {x} | A row's price when choices change it |
 | `soldOut` | Esgotat | A row's or option's chip |
-| `left(c)` | En queden {c} | A limited row's chip |
+| `left(c)` | Queden {c} | A limited row's chip; a variant's or an option's chip on the product page (comandes's own words) |
 | `unavailable` | Ara no es ven | An unavailable row without a reason |
 | `cardBackSoon` | Es torna a vendre quan s'acabi la quina. | The note under a card entry «Durant la quina», on tap |
 | `choose` | Tria | A row that needs choices |
@@ -976,6 +990,7 @@ label, `{x}` an amount.
 | Key | Catalan | Where |
 |---|---|---|
 | `variantTitle` | Quin? | The variant group's heading |
+| `quickPicks` | Suggeriments | The quick picks' heading on the product page («Gintònic», «Roncola») |
 | `pickOne` | tria'n 1 | A group with min = max = 1 |
 | `pickUpTo(m)` | tria'n fins a {m} | max > 1, min 0 |
 | `pickAtLeast(m)` | tria'n almenys {m} | min ≥ 1, max > 1 or none |

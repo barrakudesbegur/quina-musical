@@ -1,10 +1,21 @@
 // The product page (UX.md § 4.4): the groups a player picks from (the variant first, «Quin?», then each option group
 // in its order, a group with one required option picked by itself and hidden), each group's rule, the picks (nothing
 // preselected in a required choice of 2 or more), what's still missing, the live price, the sticker the picks show,
-// and the quantity's top. Comandes's own rules price the line and say what can be added (priceLine's checks through
-// the store, checkAdd). Pure.
-import { checkAdd, resolveIllustration, type Illustration, type MenuEntry, type ResolvedIllustration } from '../../../../packages/comandes/index.ts';
-import { cleanNote, unitsOf, type CartLine, type CartPick } from './cart.ts';
+// the quantity's top, and the quick picks («Gintònic»: one tap fills the variant and the options). A variant or an
+// option whose stock ran out reads «Esgotat», one with few left «Queden N» (comandes d31d68b). Comandes's own rules
+// price the line and say what can be added (priceLine's checks through the store, checkAdd). Pure.
+import {
+  checkAdd,
+  pickKey,
+  quickPicks,
+  resolveIllustration,
+  stockUse,
+  type Illustration,
+  type MenuEntry,
+  type MenuSuggestion,
+  type ResolvedIllustration,
+} from '../../../../packages/comandes/index.ts';
+import { cleanNote, unitsOf, type CartLine, type CartPick, type EntryLookup } from './cart.ts';
 import { MAX_QUANTITY, isFixedGroup } from './menu-rows.ts';
 
 /** The variant's group id: it never clashes with comandes's ids (`grp_…`). */
@@ -24,7 +35,15 @@ export interface GroupOption {
   readonly priceCents: number | null;
   /** An option's price change is signed («+1,00 €», «−0,50 €»); a variant's is a price. */
   readonly delta: boolean;
+  /** «Esgotat»: sold out by hand, or its stock item ran out. */
   readonly soldOut: boolean;
+  /** «Queden N»: comandes says how many are left once 5 or fewer are; null otherwise (and when sold out). */
+  readonly left: number | null;
+}
+
+/** «Queden N» from a variant's or an option's `remaining` (0 is «Esgotat», never «Queden 0»). */
+function leftOf(soldOut: boolean, remaining: number | undefined): number | null {
+  return soldOut || remaining === undefined || remaining === 0 ? null : remaining;
 }
 
 export interface ProductGroup {
@@ -58,7 +77,10 @@ export function productGroups(entry: MenuEntry): ProductGroup[] {
       mode: 'single',
       max: 1,
       min: 1,
-      options: entry.variants.map((variant) => ({ id: variant.id, name: variant.name, priceCents: prices.size > 1 ? variant.priceCents : null, delta: false, soldOut: false })),
+      options: entry.variants.map((variant) => {
+        const soldOut = variant.soldOut === true;
+        return { id: variant.id, name: variant.name, priceCents: prices.size > 1 ? variant.priceCents : null, delta: false, soldOut, left: leftOf(soldOut, variant.remaining) };
+      }),
     });
   }
   for (const group of entry.optionGroups) {
@@ -77,6 +99,7 @@ export function productGroups(entry: MenuEntry): ProductGroup[] {
         priceCents: option.priceDeltaCents === 0 ? null : option.priceDeltaCents,
         delta: true,
         soldOut: option.soldOut,
+        left: leftOf(option.soldOut, option.remaining),
       })),
     });
   }
@@ -91,7 +114,7 @@ export interface Picks {
 
 /**
  * The page's first picks: a cart line's («Canvia»), else the one variant and the fixed groups' options, nothing in a
- * choice of 2 or more (UX.md § 4.4: never the wrong drink by accident).
+ * choice of 2 or more (UX.md § 4.4: never the wrong drink by accident; a quick pick is the one tap instead).
  */
 export function initialPicks(entry: MenuEntry, line: CartLine | null): Picks {
   const options: Record<string, string[]> = {};
@@ -163,10 +186,55 @@ export function pageIllustration(entry: MenuEntry, picks: Picks): ResolvedIllust
 }
 
 /**
- * The quantity's top on the page: the stock beyond what the cart already holds of the entry (its other lines, when
- * editing `lineId`), the page's 20; 0 when nothing can be added (sold out, off sale, a picked option sold out).
+ * The quantity's top on the page: the stock beyond what the cart already holds (of the entry, and of the stock items
+ * its picks share with other entries; its other lines when editing `lineId`), the page's 20; 0 when nothing can be
+ * added (sold out, off sale, a picked variant or option sold out).
  */
-export function quantityMax(entry: MenuEntry, cart: readonly CartLine[], lineId: string | null, optionIds: readonly string[]): number {
-  const check = checkAdd(entry, { optionIds, inCart: unitsOf(cart, entry.id, lineId) });
+export function quantityMax(entry: MenuEntry, cart: readonly CartLine[], lineId: string | null, picks: Picks, entryOf: EntryLookup): number {
+  const others = cart.filter((line) => line.id !== lineId);
+  const check = checkAdd(entry, {
+    variantId: picks.variantId,
+    optionIds: pickedOptions(entry, picks),
+    inCart: unitsOf(cart, entry.id, lineId),
+    stockUsed: stockUse(entryOf, others),
+  });
   return check.ok ? Math.min(check.maxQuantity, MAX_QUANTITY) : 0;
+}
+
+// ---- quick picks (comandes's `suggestions`) -------------------------------------------------------------------------
+
+/** A quick pick on the page: comandes's suggestion, and the key its chip goes by. */
+export interface QuickPick {
+  readonly key: string;
+  readonly suggestion: MenuSuggestion;
+}
+
+/** The entry's quick picks still whole and on sale now, best first (none for a pick of one choice). */
+export function pageQuickPicks(entry: MenuEntry): QuickPick[] {
+  return quickPicks(entry).map((suggestion) => ({ key: pickKey(entry, suggestion), suggestion }));
+}
+
+/** The quick pick the page's picks make now (its chip shows picked), or null. */
+export function pickedQuickPick(entry: MenuEntry, picks: Picks, quick: readonly QuickPick[]): string | null {
+  const key = pickKey(entry, { ...(picks.variantId === null ? {} : { variantId: picks.variantId }), optionIds: pickedOptions(entry, picks) });
+  return quick.find((pick) => pick.key === key)?.key ?? null;
+}
+
+/**
+ * One tap on a quick pick: its variant (when it names one) and exactly its options, each in its group; the fixed
+ * groups keep theirs. `changed`: the groups whose picks it changed (their chips pop).
+ */
+export function applyQuickPick(entry: MenuEntry, picks: Picks, suggestion: MenuSuggestion): { readonly picks: Picks; readonly changed: readonly string[] } {
+  const wanted = new Set(suggestion.optionIds);
+  const variantId = suggestion.variantId !== undefined && entry.variants.some((variant) => variant.id === suggestion.variantId) ? suggestion.variantId : picks.variantId;
+  const options: Record<string, string[]> = {};
+  const changed: string[] = [];
+  if (variantId !== picks.variantId) changed.push(VARIANT_GROUP);
+  for (const group of entry.optionGroups) {
+    const ids = isFixedGroup(group) ? group.options.map((option) => option.id) : group.options.filter((option) => wanted.has(option.id)).map((option) => option.id);
+    options[group.id] = ids;
+    const before = picks.options[group.id] ?? [];
+    if (ids.length !== before.length || ids.some((id) => !before.includes(id))) changed.push(group.id);
+  }
+  return { picks: { variantId, options }, changed };
 }

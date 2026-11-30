@@ -71,7 +71,7 @@ menu's category chips.
 
 | Prop | Type | Default | What it draws |
 |---|---|---|---|
-| `options` | `readonly { id: T; label: string; sub?: string \| null; disabled?: boolean; note?: string \| null }[]` | — | Each chip: its label, a smaller `sub` after it («+1,00 €»), a `note` chip on a disabled one («Esgotat») |
+| `options` | `readonly { id: T; label: string; sub?: string \| null; disabled?: boolean; note?: string \| null; noteColor?: 'slate' \| 'orange' }[]` | — | Each chip: its label, a smaller `sub` after it («+1,00 €»), a `note` chip after it in `noteColor` (slate «Esgotat» on a disabled one, orange «Queden 2» on one still on sale) |
 | `mode` | `'single' \| 'multi'` | `'single'` | `radiogroup` of radios, or a group of checkboxes |
 | `value` | `readonly T[]` | — | The picked ids |
 | `max` | `number \| null` | `null` | A pick past it refuses (`refused-tap`) |
@@ -254,7 +254,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `BarDrawer.svelte` | «Barra»: the tabs, the `PageStack`, the footer (cart bar or pay area), the banner | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
 | `screens/MenuScreen.svelte` | The table chip, the reorder strip, the category chips, the sections, the +18 line, the states | `Chip`, `ChoiceChips` (`scroll`), `ProductRow`, `Notice` |
 | `ProductRow.svelte` | A menu row: sticker, name, description, price, chips, its control | `StickerImage`, `Chip`, `QuantityStepper`, `Button` (`Tria`) |
-| `screens/ProductScreen.svelte` | The big sticker, the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
+| `screens/ProductScreen.svelte` | The big sticker, the quick picks («Suggeriments»), the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
 | `CheckoutPage.svelte` | The lines, the handover, the name, the payment choice, the card form | `CartLine`, `RadioCardGroup`, `RadioCard`, `TextField`, `PayArea` |
 | `CartLine.svelte` | A line: sticker, name, picks, the stepper, the total, its problem and fix | `StickerImage`, `QuantityStepper`, `TextLink`, `RollingNumber` |
 | `PayArea.svelte` | The footer: the total, the legal lines, the Express Checkout Element, «Paga amb targeta», the order button | `RollingNumber`, `LegalLines`, `Button`, `TextLink`, Stripe's elements |

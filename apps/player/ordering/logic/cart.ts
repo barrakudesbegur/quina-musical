@@ -2,13 +2,15 @@
 // changes are local and instant (optimistic by nature: nothing waits for a server). The menu changes under it (the
 // public stream), so a cart is always shown reconciled with the menu as it is now: each line priced and checked with
 // comandes's own rules (priceLine, priceCart), a price change shown beside the price the player saw, and a line that
-// can't be ordered (sold out, off sale, gone, past the stock) flagged with its reason and kept out of the total, never
-// dropped by itself. Pure.
+// can't be ordered (sold out, off sale, gone, past the stock: the entry's own, or a stock item it shares with other
+// entries, such as the Nestea cans) flagged with its reason and kept out of the total, never dropped by itself. Pure.
 import {
   LIMITS,
   checkAdd,
   priceCart,
   priceLine,
+  lineShortages,
+  stockUse,
   type Illustration,
   type Menu,
   type MenuEntry,
@@ -16,6 +18,7 @@ import {
   type PricingProblem,
   type ResolvedIllustration,
   type SelectionIssue,
+  type StockShortage,
 } from '../../../../packages/comandes/index.ts';
 
 /** One line of the cart: a menu entry with its picks. */
@@ -47,6 +50,13 @@ export type LineIssue =
   | { readonly kind: 'gone' }
   /** «Esgotat». */
   | { readonly kind: 'soldOut' }
+  /** Its variant's stock item ran out (Refresc · Nestea): «Canvia» to another. */
+  | { readonly kind: 'variantSoldOut'; readonly variantId: string }
+  /**
+   * A stock item it shares with other entries (the Nestea cans) can't cover it after the lines above it: what comandes
+   * would answer, with how many of its variant or option still fit («Deixa'n 2»), or none («Canvia»).
+   */
+  | { readonly kind: 'stockShort'; readonly source: StockShortage }
   /** Off sale now (a card entry «Durant la quina», D403), with comandes's reason if it gave one. */
   | { readonly kind: 'unavailable'; readonly reason: string | null }
   /** Limited stock: the cart's lines of this entry ask for more than `remaining`. */
@@ -127,17 +137,24 @@ export type CartChange =
   | { readonly ok: true; readonly cart: readonly CartLine[]; readonly lineId: string; readonly quantity: number }
   /** Why it can't go in: comandes's checkAdd says no, or nothing more fits. */
   /** `invalid`: a required choice is missing, or a pick isn't the entry's. */
-  | { readonly ok: false; readonly reason: 'soldOut' | 'unavailable' | 'noneLeft' | 'optionSoldOut' | 'unknown' | 'full' | 'invalid' };
+  | {
+      readonly ok: false;
+      readonly reason: 'soldOut' | 'unavailable' | 'noneLeft' | 'variantSoldOut' | 'optionSoldOut' | 'unknown' | 'full' | 'invalid';
+    };
 
-function blocked(entry: MenuEntry, optionIds: readonly string[], inCart: number): CartChange | number {
-  const check = checkAdd(entry, { optionIds, inCart });
+/** The menu's entries by id (the store's `entry`): the other lines' entries, for the stock they share. */
+export type EntryLookup = (menuEntryId: string) => MenuEntry | null;
+
+function blocked(entry: MenuEntry, pick: { readonly variantId: string; readonly optionIds: readonly string[] }, others: readonly CartLine[], entryOf: EntryLookup): CartChange | number {
+  const check = checkAdd(entry, { variantId: pick.variantId, optionIds: pick.optionIds, inCart: unitsOf(others, entry.id), stockUsed: stockUse(entryOf, others) });
   if (check.ok) return check.maxQuantity;
   return { ok: false, reason: check.block.kind };
 }
 
 /**
  * Add `quantity` of a pick at its unit price now (`unitCents`, what the player sees): into the same line when there is
- * one, else a new line `newId`. The quantity is capped by the stock left and comandes's per-line limit.
+ * one, else a new line `newId`. The quantity is capped by the stock left (the entry's, and its stock items' beyond
+ * what the cart's lines already take) and comandes's per-line limit.
  */
 export function addToCart(
   cart: readonly CartLine[],
@@ -146,10 +163,11 @@ export function addToCart(
   quantity: number,
   unitCents: number,
   newId: string,
+  entryOf: EntryLookup,
 ): CartChange {
   const optionIds = sortedIds(pick.optionIds);
   const existing = cart.find((line) => sameLine(line, pick));
-  const room = blocked(entry, optionIds, unitsOf(cart, entry.id));
+  const room = blocked(entry, { variantId: pick.variantId, optionIds }, cart, entryOf);
   if (typeof room !== 'number') return room;
   const wanted = Math.max(1, Math.floor(quantity));
   if (existing === undefined) {
@@ -179,7 +197,7 @@ export function addToCart(
  * lines and the per-line limit (a + past it is refused: `full`). Without the entry (gone from the menu) it can only go
  * down.
  */
-export function setLineQuantity(cart: readonly CartLine[], lineId: string, quantity: number, entry: MenuEntry | null): CartChange {
+export function setLineQuantity(cart: readonly CartLine[], lineId: string, quantity: number, entry: MenuEntry | null, entryOf: EntryLookup): CartChange {
   const line = cart.find((candidate) => candidate.id === lineId);
   if (line === undefined) return { ok: false, reason: 'unknown' };
   const wanted = Math.floor(quantity);
@@ -188,7 +206,7 @@ export function setLineQuantity(cart: readonly CartLine[], lineId: string, quant
     return { ok: true, cart: cart.map((c) => (c.id === lineId ? { ...c, quantity: wanted } : c)), lineId, quantity: wanted };
   }
   if (entry === null) return { ok: false, reason: 'unavailable' };
-  const room = blocked(entry, line.optionIds, unitsOf(cart, entry.id, lineId));
+  const room = blocked(entry, line, cart.filter((other) => other.id !== lineId), entryOf);
   if (typeof room !== 'number') return room;
   const next = Math.min(wanted, room, LIMITS.lineQuantity);
   if (next <= line.quantity) return { ok: false, reason: 'full' };
@@ -203,11 +221,12 @@ export function replaceLine(
   pick: CartPick,
   quantity: number,
   unitCents: number,
+  entryOf: EntryLookup,
 ): CartChange {
   const index = cart.findIndex((line) => line.id === lineId);
   if (index < 0) return { ok: false, reason: 'unknown' };
   const others = cart.filter((line) => line.id !== lineId);
-  const room = blocked(entry, sortedIds(pick.optionIds), unitsOf(others, entry.id));
+  const room = blocked(entry, { variantId: pick.variantId, optionIds: sortedIds(pick.optionIds) }, others, entryOf);
   if (typeof room !== 'number') return room;
   const twin = others.find((line) => sameLine(line, pick));
   const wanted = Math.min(Math.max(1, Math.floor(quantity)), room, LIMITS.lineQuantity);
@@ -230,6 +249,17 @@ export function replaceLine(
     seenUnitCents: unitCents,
   };
   return { ok: true, cart: cart.map((line) => (line.id === lineId ? edited : line)), lineId, quantity: wanted };
+}
+
+/**
+ * A line's stepper top: its quantity plus what more the stock allows beyond the other lines (the entry's own count,
+ * and its stock items'), at most comandes's per-line limit; just its quantity when nothing more can go in.
+ */
+export function lineMax(cart: readonly CartLine[], view: Pick<CartLineView, 'line' | 'entry'>, entryOf: EntryLookup): number {
+  const { line, entry } = view;
+  if (entry === null) return line.quantity;
+  const room = blocked(entry, line, cart.filter((other) => other.id !== line.id), entryOf);
+  return typeof room === 'number' ? Math.max(line.quantity, Math.min(room, LIMITS.lineQuantity)) : line.quantity;
 }
 
 /** A line as comandes takes it. */
@@ -256,6 +286,7 @@ function issueOf(problem: PricingProblem): LineIssue {
     case 'unavailable':
       return { kind: 'unavailable', reason: problem.reason ?? null };
     case 'soldOut':
+      if (problem.variantId !== undefined) return { kind: 'variantSoldOut', variantId: problem.variantId };
       return problem.remaining > 0 ? { kind: 'tooMany', remaining: problem.remaining } : { kind: 'soldOut' };
     case 'optionSoldOut':
       return { kind: 'optionSoldOut', optionId: problem.optionId };
@@ -310,6 +341,14 @@ export function reconcileCart(cart: readonly CartLine[], menu: Menu | null, card
     for (const [i, view] of lines.entries()) {
       if (view.line.menuEntryId === menuEntryId) lines[i] = { ...view, totalCents: 0, issue };
     }
+  }
+  // Then the stock items lines share across entries (the Nestea cans), in the cart's order, as comandes takes them:
+  // each line they can't cover is flagged with how many still fit there, and the lines after it get what's left.
+  const fine = lines.flatMap((view, i) => (view.issue === null && view.entry !== null ? [{ view, i }] : []));
+  const shortages = lineShortages((id) => entries.get(id), fine.map(({ view }) => view.line));
+  for (const [k, { view, i }] of fine.entries()) {
+    const short = shortages[k];
+    if (short !== undefined && short !== null) lines[i] = { ...view, totalCents: 0, issue: { kind: 'stockShort', source: short } };
   }
   const order = orderLines(cart);
   const totalCents = lines.reduce((sum, view) => sum + view.totalCents, 0);

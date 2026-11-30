@@ -27,6 +27,7 @@ import {
   payOptions,
   priceNotice,
   refusalView,
+  refusedLine,
   returnUrl,
   shownHandover,
   shownPayment,
@@ -38,6 +39,7 @@ import {
   type PayPhase,
 } from '../../../../../player/ordering/logic/checkout.ts';
 import { reconcileCart, type CartLine } from '../../../../../player/ordering/logic/cart.ts';
+import type { MenuEntry } from '../../../../../../packages/comandes/index.ts';
 import type { OrderRefusal } from '../../../../../player/ordering/logic/place.ts';
 import { O } from '../../../../../player/ordering/strings.ts';
 import { EVENT, MENU, cartro, cervesa, combinat, menuOf, order, pizza, refresc } from './fixtures.ts';
@@ -199,14 +201,16 @@ test('confirmPayment → the next phase: paid; processing or lost (the order pag
   assert.deepEqual(afterConfirm({ kind: 'incomplete' }, 'o1', 300), { kind: 'unpaid', orderId: 'o1', amountCents: 300, failure: null });
 });
 
-const NAMES = { entry: (id: string) => (id === cervesa.id ? 'Cervesa' : '?'), option: () => 'Gin' };
+const NAMES = { entry: (id: string) => (id === cervesa.id ? 'Cervesa' : '?'), variant: () => 'Coca-Cola', option: () => 'Gin' };
 
 test('a refusal → what the Cistella shows (§ 3.4): the words, the limits, the wait, the line', () => {
   const view = (refusal: OrderRefusal) => refusalView(refusal, NAMES);
   assert.deepEqual(view({ kind: 'priceChanged', totalCents: 900 }).notice, { text: 'Han canviat els preus. Revisa-ho.', look: 'error' });
-  assert.equal(view({ kind: 'soldOut', menuEntryId: cervesa.id, remaining: 2 }).notice?.text, 'Cervesa: en queden 2');
-  assert.equal(view({ kind: 'soldOut', menuEntryId: cervesa.id, remaining: 0 }).notice?.text, 'Cervesa: s’ha esgotat');
-  assert.equal(view({ kind: 'optionSoldOut', menuEntryId: combinat.id, optionId: 'opt_gin' }).notice?.text, 'Gin: s’ha esgotat');
+  assert.equal(view({ kind: 'soldOut', menuEntryId: cervesa.id, variantId: null, remaining: 2 }).notice?.text, 'Cervesa: en queden 2');
+  assert.equal(view({ kind: 'soldOut', menuEntryId: cervesa.id, variantId: null, remaining: 0 }).notice?.text, 'Cervesa: s’ha esgotat');
+  assert.equal(view({ kind: 'soldOut', menuEntryId: refresc.id, variantId: 'var_cola', remaining: 1 }).notice?.text, 'Coca-Cola: en queden 1', 'a variant’s stock item');
+  assert.equal(view({ kind: 'optionSoldOut', menuEntryId: combinat.id, optionId: 'opt_gin', remaining: null }).notice?.text, 'Gin: s’ha esgotat');
+  assert.equal(view({ kind: 'optionSoldOut', menuEntryId: combinat.id, optionId: 'opt_gin', remaining: 2 }).notice?.text, 'Gin: en queden 2');
   assert.equal(view({ kind: 'unavailable', menuEntryId: cervesa.id, reason: null }).notice?.text, 'Cervesa ara no es ven: treu-ho per demanar.');
   assert.deepEqual(view({ kind: 'orderingPaused' }).notice, { text: O.paused, look: 'paused' });
   assert.deepEqual(view({ kind: 'eventNotOpen', when: 'after' }).notice, { text: 'La barra ha tancat. Gràcies!', look: 'closed' });
@@ -215,13 +219,13 @@ test('a refusal → what the Cistella shows (§ 3.4): the words, the limits, the
   assert.equal(limit.notice?.text, 'Ja tens una comanda per pagar. Paga aquesta ara.');
   assert.equal(limit.laterRefused, true);
   assert.equal(view({ kind: 'rateLimited', retryAfterS: 4.2 }).waitS, 5);
-  assert.equal(view({ kind: 'invalid', lineIndex: 1 }).lineIndex, 1);
+  assert.equal(view({ kind: 'invalid', lineIndex: 1 }).notice?.text, O.checkCart);
   assert.equal(view({ kind: 'blocked' }).notice?.text, 'No pots demanar des d’aquest mòbil. Parla amb la barra.');
   assert.equal(view({ kind: 'notSent' }).notice?.text, 'No s’ha pogut enviar. Torna-ho a provar.');
   assert.equal(view({ kind: 'failed' }).notice?.text, 'Alguna cosa ha fallat. Torna-ho a provar.');
   assert.equal(view({ kind: 'unknownTable' }).notice?.text, 'No trobem aquesta taula.');
   assert.equal(view({ kind: 'failed' }).shake, true, 'the button shakes, the thud, the buzz');
-  assert.deepEqual(view({ kind: 'busy' }), { notice: null, laterRefused: false, minimumCents: null, waitS: 0, lineIndex: null, shake: false });
+  assert.deepEqual(view({ kind: 'busy' }), { notice: null, laterRefused: false, minimumCents: null, waitS: 0, shake: false });
 });
 
 test('notices before any tap: the bar paused or not open, and a changed price', () => {
@@ -272,7 +276,9 @@ test("a line's problem and its one-tap fix (§ 4.5's prevention, § 3.11)", () =
   const fine = reconcileCart([gintonic], MENU, CARDS).lines[0];
   assert.ok(fine);
   assert.equal(lineProblem(fine, [gintonic]), null);
-  assert.deepEqual(lineProblem(fine, [gintonic], true), { text: O.checkCart, fix: { kind: 'edit' } }, 'a refusal named it');
+  const named = refusedLine({ kind: 'invalid', lineIndex: 0 }, [fine]);
+  assert.deepEqual(named, { lineId: fine.line.id, problem: { text: O.checkCart, fix: { kind: 'edit' } } });
+  assert.deepEqual(lineProblem(fine, [gintonic], named?.problem ?? null), { text: O.checkCart, fix: { kind: 'edit' } }, 'a refusal named it');
   assert.equal(fixLabel({ kind: 'remove' }), 'Treu-ho');
   assert.equal(fixLabel({ kind: 'keep', quantity: 2 }), 'Deixa’n 2');
   assert.equal(fixLabel({ kind: 'edit' }), 'Canvia');
@@ -312,4 +318,45 @@ test('the expiry minutes and the page Stripe comes back to', () => {
   assert.equal(minutesLeft(undefined, now), null);
   assert.equal(returnUrl('https://quina.barrakudesbegur.org/26/', 'ord_1'), 'https://quina.barrakudesbegur.org/26/?order=ord_1');
   assert.equal(returnUrl('http://localhost:8792/player/?demo=play#x', 'ord_1'), 'http://localhost:8792/player/?demo=play&order=ord_1');
+});
+
+test('shared stock (the Nestea cans): the line past what’s left is flagged with its fix, and a refusal points at its line', () => {
+  const link = { stockItemId: 'sti_nestea', quantity: 1 };
+  const refrescN: MenuEntry = { ...refresc, variants: [...refresc.variants, { id: 'var_nestea', name: 'Nestea', priceCents: 200, stockLink: link, soldOut: false, remaining: 2 }] };
+  const mixer = (soldOut: boolean, remaining?: number) => ({ id: 'opt_nestea', name: 'Nestea', priceDeltaCents: 0, soldOut, stockLink: link, ...(remaining === undefined ? {} : { remaining }) });
+  const combinatN = (soldOut: boolean, remaining?: number): MenuEntry => ({
+    ...combinat,
+    optionGroups: combinat.optionGroups.map((g) => (g.id === 'grp_mixer' ? { ...g, options: [...g.options, mixer(soldOut, remaining)] } : g)),
+  });
+  const nestea = line({ id: 'r', menuEntryId: refresc.id, variantId: 'var_nestea', quantity: 1, seenUnitCents: 200 });
+  const ginNestea = line({ id: 'c', menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_gin', 'opt_nestea'], quantity: 3, seenUnitCents: 500 });
+  const cart = [nestea, ginNestea];
+  const view = reconcileCart(cart, menuOf(refrescN, combinatN(false, 2)), CARDS);
+  const [first, second] = view.lines;
+  assert.ok(first && second);
+  assert.equal(first.issue, null, 'the Refresc takes 1 of the 2 first');
+  assert.deepEqual(lineProblem(second, cart), { text: 'Nestea: en queden 1', fix: { kind: 'keep', quantity: 1 } });
+  assert.equal(view.orderable, false);
+  assert.equal(view.totalCents, 200);
+  const gone = reconcileCart([ginNestea], menuOf(refrescN, combinatN(true, 0)), CARDS).lines[0];
+  assert.ok(gone);
+  assert.deepEqual(lineProblem(gone, [ginNestea]), { text: 'Nestea: s’ha esgotat', fix: { kind: 'edit' } });
+  const variantGone = reconcileCart([nestea], menuOf({ ...refrescN, variants: refrescN.variants.map((v) => (v.id === 'var_nestea' ? { ...v, soldOut: true, remaining: 0 } : v)) }), CARDS).lines[0];
+  assert.ok(variantGone);
+  assert.deepEqual(lineProblem(variantGone, [nestea]), { text: 'Nestea: s’ha esgotat', fix: { kind: 'edit' } }, '«Canvia» to another Refresc');
+
+  // comandes counted 7 left (the menu says nothing above 5): the refusal points at the line itself.
+  const refrescPlenty: MenuEntry = { ...refrescN, variants: refrescN.variants.map(({ remaining: _r, ...v }) => v) };
+  const plenty = reconcileCart(cart, menuOf(refrescPlenty, combinatN(false)), CARDS).lines;
+  assert.equal(plenty[1]?.issue, null);
+  assert.deepEqual(refusedLine({ kind: 'optionSoldOut', menuEntryId: combinat.id, optionId: 'opt_nestea', remaining: 2 }, plenty), {
+    lineId: 'c',
+    problem: { text: 'Nestea: en queden 2', fix: { kind: 'keep', quantity: 2 } },
+  });
+  const withNestea = reconcileCart([nestea], menuOf(refrescPlenty), CARDS).lines;
+  assert.deepEqual(refusedLine({ kind: 'soldOut', menuEntryId: refresc.id, variantId: 'var_nestea', remaining: 0 }, withNestea), {
+    lineId: 'r',
+    problem: { text: 'Nestea: s’ha esgotat', fix: { kind: 'edit' } },
+  });
+  assert.equal(refusedLine({ kind: 'priceChanged', totalCents: 1 }, withNestea), null);
 });

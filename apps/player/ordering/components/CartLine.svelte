@@ -8,10 +8,9 @@
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
-  import { LIMITS } from '../../../../packages/comandes/index.ts';
   import { haptic, tick } from '../haptics.ts';
   import type { CartLine, CartLineView } from '../logic/cart.ts';
-  import { editable, fixLabel, lineDetails, lineName, lineProblem, type LineFix } from '../logic/checkout.ts';
+  import { editable, fixLabel, lineDetails, lineName, lineProblem, type LineFix, type LineProblem } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
   import { O } from '../strings.ts';
 
@@ -19,22 +18,23 @@
     view: CartLineView;
     /** Every line (a limited entry's stock is shared by its lines). */
     cart: readonly CartLine[];
-    /** A refusal named this line. */
-    invalid: boolean;
+    /** What a refusal said of this line (checkout.ts `refusedLine`), while the menu doesn't say it itself. */
+    refused: LineProblem | null;
+    /** The stepper's top (cart.ts `lineMax`: the stock left beyond the other lines, its stock items' included). */
+    max: number;
     /** Placing or paying: the line can't change. */
     locked: boolean;
     onquantity: (quantity: number) => void;
     onfix: (fix: LineFix) => void;
   }
 
-  let { view, cart, invalid, locked, onquantity, onfix }: Props = $props();
+  let { view, cart, refused, max, locked, onquantity, onfix }: Props = $props();
 
   const name = $derived(lineName(view));
   const details = $derived(lineDetails(view));
-  const problem = $derived(lineProblem(view, cart, invalid));
+  const problem = $derived(lineProblem(view, cart, refused));
   const canEdit = $derived(problem === null && editable(view.entry));
   const sticker = $derived(view.illustration !== null && view.illustration.level !== 'placeholder' ? view.illustration.illustration.url : null);
-  const max = $derived(view.entry?.availability.kind === 'limited' ? Math.max(view.line.quantity, Math.min(LIMITS.lineQuantity, view.entry.availability.remaining)) : LIMITS.lineQuantity);
 
   function step(next: number): void {
     haptic('step');

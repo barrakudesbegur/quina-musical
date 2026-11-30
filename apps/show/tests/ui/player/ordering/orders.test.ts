@@ -79,7 +79,10 @@ test('the badge: an open order over the cart\'s count, over nothing; the kick on
 test("comandes's refusals as the Cistella shows them", () => {
   const p = (code: string, extra: Record<string, unknown> = {}) => ({ type: 't', title: code, status: 409, httpStatus: 409, code, ...extra }) as never;
   assert.deepEqual(refusalOfProblem(p('priceChanged', { totalCents: 650, expectedTotalCents: 600 })), { kind: 'priceChanged', totalCents: 650 });
-  assert.deepEqual(refusalOfProblem(p('soldOut', { menuEntryId: 'e', remaining: 2, requested: 3 })), { kind: 'soldOut', menuEntryId: 'e', remaining: 2 });
+  assert.deepEqual(refusalOfProblem(p('soldOut', { menuEntryId: 'e', remaining: 2, requested: 3 })), { kind: 'soldOut', menuEntryId: 'e', variantId: null, remaining: 2 });
+  assert.deepEqual(refusalOfProblem(p('soldOut', { menuEntryId: 'e', variantId: 'v', stockItemId: 's', remaining: 0, requested: 1 })), { kind: 'soldOut', menuEntryId: 'e', variantId: 'v', remaining: 0 }, 'a variant’s stock item');
+  assert.deepEqual(refusalOfProblem(p('optionSoldOut', { menuEntryId: 'e', optionId: 'o' })), { kind: 'optionSoldOut', menuEntryId: 'e', optionId: 'o', remaining: null }, 'sold out by hand');
+  assert.deepEqual(refusalOfProblem(p('optionSoldOut', { menuEntryId: 'e', optionId: 'o', stockItemId: 's', remaining: 2, requested: 3 })), { kind: 'optionSoldOut', menuEntryId: 'e', optionId: 'o', remaining: 2 }, 'its stock item ran short');
   assert.deepEqual(refusalOfProblem(p('unavailable', { menuEntryId: 'e', reason: 'Durant la quina' })), { kind: 'unavailable', menuEntryId: 'e', reason: 'Durant la quina' });
   assert.deepEqual(refusalOfProblem(p('eventNotOpen', { eventStatus: 'draft' })), { kind: 'eventNotOpen', when: 'before' });
   assert.deepEqual(refusalOfProblem(p('eventNotOpen', { eventStatus: 'closed' })), { kind: 'eventNotOpen', when: 'after' });

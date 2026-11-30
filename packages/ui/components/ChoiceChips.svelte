@@ -1,7 +1,8 @@
 <!--
   B12 · ChoiceChips: a wrapping set of chips to pick one (radios) or several (checkboxes): a product's variant and its
   option groups, the menu's category chips (apps/player/ordering/COMPONENTS.md). Props say what it draws: `options`
-  (each its `label`, a smaller `sub` after it «+1,00 €», `disabled`, and a `note` chip on a disabled one «Esgotat»),
+  (each its `label`, a smaller `sub` after it «+1,00 €», `disabled`, and a `note` chip after it in `noteColor`: slate
+  «Esgotat» on a disabled one, orange «Queden 2» on one still on sale),
   `mode` ('single': a radiogroup with one Tab stop and the arrow keys, roving.ts; 'multi': a group of checkboxes),
   `value` (the picked ids), `max` (multi: past it the other chips refuse a pick, `refused-tap`), `label` or
   `labelledby` (the group's name), `size` (s 36 px, m 44 px), `scroll` (one line that scrolls sideways, fading at the
@@ -20,8 +21,10 @@
     /** Smaller, after the label: «+1,00 €». */
     readonly sub?: string | null;
     readonly disabled?: boolean;
-    /** A chip on a disabled one: why («Esgotat»). */
+    /** A small chip after the label: why it's disabled («Esgotat»), or a warning on one still on sale («Queden 2»). */
     readonly note?: string | null;
+    /** The note's colour (solid); slate by default. */
+    readonly noteColor?: 'slate' | 'orange';
   }
 </script>
 
@@ -189,7 +192,7 @@
         <span class="choice-chips__piece ds-piece">
           <span class="choice-chips__label">{option.label}</span>
           {#if option.sub !== undefined && option.sub !== null && option.sub !== ''}<span class="choice-chips__sub">{option.sub}</span>{/if}
-          {#if option.note !== undefined && option.note !== null && option.note !== '' && option.disabled === true}<Chip label={option.note} size="s" color="slate" variant="solid" class="choice-chips__note" />{/if}
+          {#if option.note !== undefined && option.note !== null && option.note !== ''}<Chip label={option.note} size="s" color={option.noteColor ?? 'slate'} variant="solid" class="choice-chips__note" />{/if}
         </span>
       </button>
     {/each}

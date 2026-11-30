@@ -1,14 +1,15 @@
 <script lang="ts">
   // The product page (UX.md § 4.4, § 3.2; ANIMATIONS.md › Ordering `sticker-swap`, `choice-pick`, `stepper-tick`,
   // `total-tick`, `add-fly`, `bar-pop`): the big sticker, which follows the picks (comandes's most specific match), the
-  // name and price, the variant («Quin?») and the option groups as chips with their rules (nothing preselected in a
-  // required choice of 2 or more; a group with one required option picked and hidden; sold-out options faded with
-  // «Esgotat»; a multi group past its `max` refuses), the note (only with `allowNotes`, at most 140), the quantity, and
+  // name and price, the quick picks («Suggeriments»: «Gintònic» fills every group in one tap, `quick-pick`), the variant
+  // («Quin?») and the option groups as chips with their rules (nothing preselected in a required choice of 2 or more; a
+  // group with one required option picked and hidden; sold-out variants and options faded with «Esgotat», few left
+  // «Queden 2»; a multi group past its `max` refuses), the note (only with `allowNotes`, at most 140), the quantity, and
   // «Afegeix · 8,00 €» as its footer, ticking with the picks and disabled until every group is valid. A tap on it while
   // disabled shakes it, scrolls to the first group missing a pick and rings it for 1 s («Tria'n un primer»). Adding
   // flies the sticker to the cart bar as the page pops back. From the Cistella's «Canvia» it opens with the line's
   // picks and saves back to it («Desa · 8,00 €»). An entry that goes off sale while it's open says so at the top.
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import ChoiceChips, { type ChoiceOption } from '../../../../packages/ui/components/ChoiceChips.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
@@ -17,7 +18,7 @@
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
   import TextField from '../../../../packages/ui/components/TextField.svelte';
-  import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
+  import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
   import { LIMITS, type MenuEntry } from '../../../../packages/comandes/index.ts';
   import { AVAILABILITY_CHIP, ORDER } from '../actions.ts';
   import { cartBarOf, BAR_RISE_WAIT_MS } from '../components/cart-bar.svelte.ts';
@@ -27,12 +28,14 @@
   import { rowState } from '../logic/menu-rows.ts';
   import { euro } from '../logic/money.ts';
   import {
+    applyQuickPick,
     cartPick,
     initialPicks,
     missingGroup,
     pageIllustration,
+    pageQuickPicks,
     picked,
-    pickedOptions,
+    pickedQuickPick,
     productGroups,
     quantityMax,
     unitCents,
@@ -63,8 +66,9 @@
   let quantity = $state(start.quantity);
 
   const groups = $derived(entry === null ? [] : productGroups(entry));
-  const optionIds = $derived(entry === null ? [] : pickedOptions(entry, picks));
-  const maxQuantity = $derived(entry === null ? 0 : quantityMax(entry, store.cart, lineId, optionIds));
+  const quick = $derived(entry === null ? [] : pageQuickPicks(entry));
+  const quickPicked = $derived(entry === null ? null : pickedQuickPick(entry, picks, quick));
+  const maxQuantity = $derived(entry === null ? 0 : quantityMax(entry, store.cart, lineId, picks, store.entryOf));
   const shownQuantity = $derived(Math.min(Math.max(1, quantity), Math.max(1, maxQuantity)));
   const pick = $derived(entry === null ? null : cartPick(entry, picks, note));
   const unit = $derived(entry === null ? 0 : unitCents(entry, picks));
@@ -75,6 +79,7 @@
   const valid = $derived(pick !== null && maxQuantity > 0 && !closed && !offSale);
   const illustration = $derived(entry === null ? null : pageIllustration(entry, picks));
 
+  let page: HTMLDivElement | undefined = $state();
   let sticker: HTMLSpanElement | undefined = $state();
   let addButton: HTMLButtonElement | undefined = $state();
   let ringed = $state<string | null>(null);
@@ -111,7 +116,35 @@
 
   function chipOf(option: GroupOption): ChoiceOption<string> {
     const price = option.priceCents === null ? null : option.delta ? `${option.priceCents > 0 ? '+' : '−'}${euro(Math.abs(option.priceCents))}` : euro(option.priceCents);
-    return { id: option.id, label: option.name, sub: price, disabled: option.soldOut, note: option.soldOut ? O.soldOut : null };
+    if (option.soldOut) return { id: option.id, label: option.name, sub: price, disabled: true, note: O.soldOut };
+    return { id: option.id, label: option.name, sub: price, note: option.left === null ? null : O.left(option.left), noteColor: 'orange' };
+  }
+
+  /** How far apart the groups' chips pop after a quick pick (`quick-pick`). */
+  const QUICK_STAGGER_MS = 60;
+
+  /** A quick pick («Gintònic»): every group's picks at once; the chips it picked pop, one group after another. */
+  function quickPick(key: string): void {
+    const suggestion = quick.find((pick) => pick.key === key)?.suggestion;
+    if (entry === null || suggestion === undefined) return;
+    const applied = applyQuickPick(entry, picks, suggestion);
+    picks = applied.picks;
+    haptic('pick');
+    if (ringed !== null && applied.changed.includes(ringed)) ringed = null;
+    void popGroups(applied.changed);
+  }
+
+  async function popGroups(changed: readonly string[]): Promise<void> {
+    await tick();
+    const root = page;
+    if (root === undefined || !motionAllowed(root)) return;
+    const easing = motionToken(root, '--ease-bounce', 'ease-out');
+    const shown = groups.filter((group) => changed.includes(group.id));
+    for (const [index, group] of shown.entries()) {
+      for (const piece of root.querySelectorAll(`[data-group="${group.id}"] .choice-chips__chip[data-picked] > .choice-chips__piece`)) {
+        piece.animate([{ scale: 1.12 }, { scale: 1 }], { duration: 220, delay: index * QUICK_STAGGER_MS, easing, fill: 'backwards' });
+      }
+    }
   }
 
   function choose(id: string, ids: string[]): void {
@@ -181,7 +214,7 @@
   </div>
 {/snippet}
 
-<div class="product" data-testid="product" data-entry={entryId}>
+<div class="product" data-testid="product" data-entry={entryId} bind:this={page}>
   {#if entry === null || offSale || closed}
     <Notice
       layout="strip"
@@ -208,8 +241,27 @@
       {#if entry.alcohol}<p class="product__id-check">{O.idCheck}</p>{/if}
     </div>
 
+    {#if quick.length > 0}
+      <section class="product__group" aria-labelledby="product-quick-{entryId}" data-testid="product-quick">
+        <h3 class="product__group-title" id="product-quick-{entryId}">{O.quickPicks}</h3>
+        <div use:iphoneTick={'.choice-chips__chip'}>
+          <ChoiceChips
+            options={quick.map((pick) => ({ id: pick.key, label: pick.suggestion.label }))}
+            value={quickPicked === null ? [] : [quickPicked]}
+            labelledby="product-quick-{entryId}"
+            size="s"
+            color="orange"
+            onchange={(keys: string[]) => {
+              const key = keys.at(-1);
+              if (key !== undefined) quickPick(key);
+            }}
+          />
+        </div>
+      </section>
+    {/if}
+
     {#each groups as group (group.id)}
-      <section class="product__group" aria-labelledby={groupId(group.id)}>
+      <section class="product__group" aria-labelledby={groupId(group.id)} data-group={group.id}>
         <h3 class="product__group-title" id={groupId(group.id)} data-ringed={ringed === group.id || undefined}>
           <span>{group.name ?? O.variantTitle}</span>
           <span class="product__rule">· {ruleText(group.rule)}</span>

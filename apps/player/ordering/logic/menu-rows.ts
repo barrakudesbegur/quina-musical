@@ -4,7 +4,10 @@
 // says how a row looks and what its control does. Pure.
 import {
   checkAdd,
+  entryLeft,
   fromPriceCents,
+  hasPickOnSale,
+  stockUse,
   type Category,
   type Menu,
   type MenuEntry,
@@ -12,11 +15,11 @@ import {
   type OrderingBlock,
   type PublicEvent,
 } from '../../../../packages/comandes/index.ts';
-import { unitsOf, type CartLine, type CartPick } from './cart.ts';
+import { unitsOf, type CartLine, type CartPick, type EntryLookup } from './cart.ts';
 
 /** The most a stepper offers on a row or the product page (UX.md § 4.4: 1 to 20, or to `remaining`). */
 export const MAX_QUANTITY = 20;
-/** A limited entry shows «En queden N» from this many left down (UX.md § 4.3). */
+/** A limited entry shows «Queden N» from this many left down (UX.md § 4.3; comandes sends a stock item's from 5). */
 export const FEW_LEFT = 5;
 
 export interface MenuSection {
@@ -84,21 +87,27 @@ export function rowPrice(entry: MenuEntry): RowPrice {
 /** How a row stands now (its chips and whether it's faded). */
 export type RowState =
   | { readonly kind: 'available' }
-  /** «En queden N» (only at FEW_LEFT or fewer). */
+  /** «Queden N» (only at FEW_LEFT or fewer). */
   | { readonly kind: 'limited'; readonly remaining: number; readonly few: boolean }
   /** «Esgotat», faded. */
   | { readonly kind: 'soldOut' }
   /** Off sale with its reason («Durant la quina», D403: never «Esgotat»), or «Ara no es ven»; faded. */
   | { readonly kind: 'unavailable'; readonly reason: string | null };
 
+/**
+ * A row on sale reads «Esgotat» once no whole pick is left (every variant's stock ran out, or a required group's
+ * options; comandes's hasPickOnSale), and «Queden N» from its own count or its only variant's stock item.
+ */
 export function rowState(entry: MenuEntry): RowState {
   if (!entry.customerVisible) return { kind: 'unavailable', reason: null };
   const { availability } = entry;
   switch (availability.kind) {
     case 'available':
-      return { kind: 'available' };
-    case 'limited':
-      return { kind: 'limited', remaining: availability.remaining, few: availability.remaining <= FEW_LEFT };
+    case 'limited': {
+      if (!hasPickOnSale(entry)) return { kind: 'soldOut' };
+      const left = entryLeft(entry);
+      return left === null ? { kind: 'available' } : { kind: 'limited', remaining: left, few: left <= FEW_LEFT };
+    }
     case 'soldOut':
       return { kind: 'soldOut' };
     case 'unavailable':
@@ -132,16 +141,17 @@ export type RowControl =
 
 /**
  * The row's control against the cart. `closed`: the event isn't open, so nothing can go in («+» disabled, the stepper
- * can still take things out). Paused ordering still fills the cart (UX.md § 3.10).
+ * can still take things out). Paused ordering still fills the cart (UX.md § 3.10). `entryOf`: the menu, for the stock
+ * items the cart's other entries share with this one.
  */
-export function rowControl(entry: MenuEntry, cart: readonly CartLine[], closed: boolean): RowControl {
+export function rowControl(entry: MenuEntry, cart: readonly CartLine[], closed: boolean, entryOf: EntryLookup): RowControl {
   const inCart = unitsOf(cart, entry.id);
   const pick = plainPick(entry);
   if (pick === null) return { kind: 'choose', inCart };
   const lines = cart.filter((line) => line.menuEntryId === entry.id);
   const plain = lines.find((line) => line.variantId === pick.variantId && line.note === null && line.optionIds.length === pick.optionIds.length);
   const lineId = (plain ?? lines.at(-1))?.id ?? null;
-  const check = checkAdd(entry, { optionIds: pick.optionIds, inCart });
+  const check = checkAdd(entry, { variantId: pick.variantId, optionIds: pick.optionIds, inCart, stockUsed: stockUse(entryOf, cart) });
   const room = closed || !check.ok ? 0 : check.maxQuantity;
   const max = room === 0 ? inCart : Math.min(inCart + room, Math.max(MAX_QUANTITY, inCart));
   return { kind: 'stepper', value: inCart, max, lineId, pick };

@@ -20,14 +20,14 @@ import {
   rowRefuses,
   rowState,
 } from '../../../../../player/ordering/logic/menu-rows.ts';
-import { EVENT, cartro, cervesa, combinat, menuOf, order, pizza, refresc } from './fixtures.ts';
+import { EVENT, cartro, cervesa, combinat, entryOf, menuOf, order, pizza, refresc } from './fixtures.ts';
 
 const CARDS = ['ent_cartro_normal'];
 
 function cartWith(entry: MenuEntry, quantity: number, id = 'l1'): CartLine[] {
   const pick = plainPick(entry);
   assert.ok(pick !== null);
-  const change = addToCart([], entry, pick, quantity, entry.variants[0]?.priceCents ?? 0, id);
+  const change = addToCart([], entry, pick, quantity, entry.variants[0]?.priceCents ?? 0, id, entryOf);
   assert.ok(change.ok);
   return [...change.cart];
 }
@@ -66,7 +66,7 @@ test('price: the lowest it can be ordered at, «des de» when a variant or an op
   assert.deepEqual(rowPrice(two), { cents: 300, from: true });
 });
 
-test('state: limited shows «En queden» only from FEW_LEFT down; sold out and off sale are faded; off sale is never «Esgotat»', () => {
+test('state: limited shows «Queden» only from FEW_LEFT down; sold out and off sale are faded; off sale is never «Esgotat»', () => {
   assert.deepEqual(rowState(pizza), { kind: 'limited', remaining: 3, few: true });
   assert.deepEqual(rowState({ ...pizza, availability: { kind: 'limited', remaining: FEW_LEFT + 1 } }), { kind: 'limited', remaining: FEW_LEFT + 1, few: false });
   const duringRound: MenuEntry = { ...cartro, availability: { kind: 'unavailable', reason: 'Durant la quina' } };
@@ -79,19 +79,19 @@ test('state: limited shows «En queden» only from FEW_LEFT down; sold out and o
 });
 
 test('control: the stepper counts the entry in the cart, its top is the stock; nothing addable leaves a «+» that refuses', () => {
-  const none = rowControl(cervesa, [], false);
+  const none = rowControl(cervesa, [], false, entryOf);
   assert.ok(none.kind === 'stepper');
   assert.deepEqual([none.value, none.max, none.lineId], [0, MAX_QUANTITY, null]);
-  const two = rowControl(pizza, cartWith(pizza, 2), false);
+  const two = rowControl(pizza, cartWith(pizza, 2), false, entryOf);
   assert.ok(two.kind === 'stepper');
   assert.deepEqual([two.value, two.max, two.lineId], [2, 3, 'l1'], 'limited to 3');
-  const closed = rowControl(cervesa, cartWith(cervesa, 2), true);
+  const closed = rowControl(cervesa, cartWith(cervesa, 2), true, entryOf);
   assert.ok(closed.kind === 'stepper');
   assert.deepEqual([closed.value, closed.max], [2, 2], 'closed: only − works');
-  const soldOut = rowControl({ ...cervesa, availability: { kind: 'soldOut', cause: 'stock' } }, [], false);
+  const soldOut = rowControl({ ...cervesa, availability: { kind: 'soldOut', cause: 'stock' } }, [], false, entryOf);
   assert.ok(soldOut.kind === 'stepper');
   assert.equal(soldOut.max, 0);
-  assert.deepEqual(rowControl(refresc, [], false), { kind: 'choose', inCart: 0 });
+  assert.deepEqual(rowControl(refresc, [], false, entryOf), { kind: 'choose', inCart: 0 });
 });
 
 test('the reorder strip: the newest past order with lines, in one line', () => {

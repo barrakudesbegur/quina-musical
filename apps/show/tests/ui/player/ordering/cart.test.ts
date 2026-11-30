@@ -16,14 +16,14 @@ import {
   setLineQuantity,
   type CartLine,
 } from '../../../../../player/ordering/logic/cart.ts';
-import { MENU, cartro, cervesa, combinat, menuOf, pizza, refresc } from './fixtures.ts';
+import { MENU, cartro, cervesa, combinat, entryOf, menuOf, pizza, refresc } from './fixtures.ts';
 
 const CARDS = ['ent_cartro_normal', 'ent_cartro_especial'];
 const gintonic = { menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_tonica', 'opt_gin'] };
 const beer = { menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [] };
 
-function added(cart: readonly CartLine[], ...args: Parameters<typeof addToCart> extends [unknown, ...infer R] ? R : never): readonly CartLine[] {
-  const change = addToCart(cart, ...args);
+function added(cart: readonly CartLine[], ...args: Parameters<typeof addToCart> extends [unknown, ...infer R, unknown] ? R : never): readonly CartLine[] {
+  const change = addToCart(cart, ...args, entryOf);
   assert.ok(change.ok, `added: ${JSON.stringify(change)}`);
   return change.cart;
 }
@@ -42,9 +42,9 @@ test('the stock caps a line: a limited entry counts across the cart, and none le
   const slice = { menuEntryId: pizza.id, variantId: 'var_pizza', optionIds: [] };
   const cart = added([], pizza, slice, 5, 300, 'p1');
   assert.equal(cart[0]?.quantity, 3, 'only 3 left');
-  assert.deepEqual(addToCart(cart, pizza, slice, 1, 300, 'p2'), { ok: false, reason: 'noneLeft' });
-  assert.deepEqual(addToCart([], { ...cervesa, availability: { kind: 'soldOut', cause: 'stock' } }, beer, 1, 250, 'x'), { ok: false, reason: 'soldOut' });
-  assert.deepEqual(addToCart([], { ...cartro, availability: { kind: 'unavailable', reason: 'Durant la quina' } }, { menuEntryId: cartro.id, variantId: 'var_cartro_normal', optionIds: [] }, 1, 750, 'x'), {
+  assert.deepEqual(addToCart(cart, pizza, slice, 1, 300, 'p2', entryOf), { ok: false, reason: 'noneLeft' });
+  assert.deepEqual(addToCart([], { ...cervesa, availability: { kind: 'soldOut', cause: 'stock' } }, beer, 1, 250, 'x', entryOf), { ok: false, reason: 'soldOut' });
+  assert.deepEqual(addToCart([], { ...cartro, availability: { kind: 'unavailable', reason: 'Durant la quina' } }, { menuEntryId: cartro.id, variantId: 'var_cartro_normal', optionIds: [] }, 1, 750, 'x', entryOf), {
     ok: false,
     reason: 'unavailable',
   });
@@ -53,29 +53,29 @@ test('the stock caps a line: a limited entry counts across the cart, and none le
 test("a stepper's quantity: 0 removes the line, more is capped by the stock beyond the other lines", () => {
   const slice = { menuEntryId: pizza.id, variantId: 'var_pizza', optionIds: [] };
   let cart = added([], pizza, slice, 1, 300, 'p1');
-  const up = setLineQuantity(cart, 'p1', 9, pizza);
+  const up = setLineQuantity(cart, 'p1', 9, pizza, entryOf);
   assert.ok(up.ok && up.quantity === 3);
   cart = up.cart;
-  assert.deepEqual(setLineQuantity(cart, 'p1', 4, pizza), { ok: false, reason: 'full' }, 'the + at its stock: refused (refused-tap)');
-  const down = setLineQuantity(cart, 'p1', 0, pizza);
+  assert.deepEqual(setLineQuantity(cart, 'p1', 4, pizza, entryOf), { ok: false, reason: 'full' }, 'the + at its stock: refused (refused-tap)');
+  const down = setLineQuantity(cart, 'p1', 0, pizza, entryOf);
   assert.ok(down.ok);
   assert.deepEqual(down.cart, []);
-  assert.deepEqual(setLineQuantity(cart, 'nope', 1, pizza), { ok: false, reason: 'unknown' });
-  const gone = setLineQuantity(cart, 'p1', 1, null);
+  assert.deepEqual(setLineQuantity(cart, 'nope', 1, pizza, entryOf), { ok: false, reason: 'unknown' });
+  const gone = setLineQuantity(cart, 'p1', 1, null, entryOf);
   assert.ok(gone.ok && gone.quantity === 1, 'a gone entry can still go down');
-  assert.deepEqual(setLineQuantity(cart, 'p1', 9, null), { ok: false, reason: 'unavailable' }, 'but not up');
+  assert.deepEqual(setLineQuantity(cart, 'p1', 9, null, entryOf), { ok: false, reason: 'unavailable' }, 'but not up');
 });
 
 test('editing a line («Desa»): its picks replaced, merged into an identical line if there is one', () => {
   let cart = added([], combinat, gintonic, 1, 500, 'a');
   cart = added(cart, combinat, { ...gintonic, optionIds: ['opt_rom', 'opt_cola'] }, 1, 500, 'b');
-  const edited = replaceLine(cart, 'b', combinat, gintonic, 2, 500);
+  const edited = replaceLine(cart, 'b', combinat, gintonic, 2, 500, entryOf);
   assert.ok(edited.ok);
   assert.deepEqual(
     edited.cart.map((l) => [l.id, l.quantity]),
     [['a', 3]],
   );
-  const alone = replaceLine(cart, 'b', combinat, { ...gintonic, optionIds: ['opt_rom', 'opt_redbull'] }, 1, 600);
+  const alone = replaceLine(cart, 'b', combinat, { ...gintonic, optionIds: ['opt_rom', 'opt_redbull'] }, 1, 600, entryOf);
   assert.ok(alone.ok);
   assert.deepEqual(alone.cart[1], { id: 'b', menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_redbull', 'opt_rom'], quantity: 1, note: null, seenUnitCents: 600 });
 });

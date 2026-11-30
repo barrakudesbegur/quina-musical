@@ -27,7 +27,7 @@
   import CartLine from '../components/CartLine.svelte';
   import PayArea from '../components/PayArea.svelte';
   import { haptic, tick } from '../haptics.ts';
-  import type { CartView } from '../logic/cart.ts';
+  import { lineMax, type CartView } from '../logic/cart.ts';
   import {
     blockNotice,
     cardShown,
@@ -42,13 +42,16 @@
     payOptions,
     priceNotice,
     refusalView,
+    refusedLine,
     shownHandover,
     shownPayment,
     unpaidOrderFor,
+    variantName,
     waitingOrder,
     walletLines,
     type HandoverChoice,
     type LineFix,
+    type LineProblem,
     type NoticeView,
     type PayRefusals,
   } from '../logic/checkout.ts';
@@ -168,7 +171,8 @@
   let refusalNotice = $state.raw<NoticeView | null>(null);
   /** `rateLimited` with an order of this phone still waiting for its payment: the notice points to it. */
   let waitingId = $state<string | null>(null);
-  let invalidLine = $state<number | null>(null);
+  /** The line a refusal pointed at, with what it said and its fix. */
+  let refusedAt = $state.raw<{ readonly lineId: string; readonly problem: LineProblem } | null>(null);
   let waitS = $state(0);
   let resumedShown = $state(false);
   let resumed = $state(0);
@@ -176,11 +180,12 @@
   function refused(refusal: OrderRefusal): void {
     const shown = refusalView(refusal, {
       entry: (id) => store.entry(id)?.name ?? O.unavailable,
+      variant: (entryId, variantId) => variantName(store.entry(entryId), variantId),
       option: (entryId, optionId) => optionName(store.entry(entryId), optionId),
     });
     if (refusal.kind === 'busy') return;
     refusalNotice = shown.notice;
-    invalidLine = shown.lineIndex;
+    refusedAt = refusedLine(refusal, store.cartView.lines);
     waitingId = refusal.kind === 'rateLimited' ? (waitingOrder(store.orders)?.id ?? null) : null;
     if (shown.laterRefused) {
       payRefusals = { ...payRefusals, laterRefused: true };
@@ -207,7 +212,7 @@
     cartSeen = cart;
     untrack(() => {
       if (refusalNotice?.look === 'error') refusalNotice = null;
-      invalidLine = null;
+      refusedAt = null;
       waitingId = null;
     });
   });
@@ -289,7 +294,7 @@
     if (action.kind !== 'go') return;
     store.acknowledgePrices();
     refusalNotice = null;
-    invalidLine = null;
+    refusedAt = null;
     waitingId = null;
     saveTexts();
     if (flow.phase.kind === 'idle' && payment === 'atHandover') {
@@ -396,12 +401,13 @@
     {/if}
 
     <section class="cart-screen__lines" aria-label={O.cart}>
-      {#each view.lines as lineView, index (lineView.line.id)}
+      {#each view.lines as lineView (lineView.line.id)}
         <div class="cart-screen__line" animate:lineMove out:lineOut>
           <CartLine
             view={lineView}
             cart={store.cart}
-            invalid={invalidLine === index}
+            refused={refusedAt?.lineId === lineView.line.id ? refusedAt.problem : null}
+            max={lineMax(store.cart, lineView, store.entryOf)}
             locked={working || unpaid !== null}
             onquantity={(quantity: number) => {
               store.setQuantity(lineView.line.id, quantity);

@@ -65,11 +65,19 @@
   ];
   let kind: ('gin' | 'rom' | 'vodka' | 'whisky')[] = $state(['gin']);
   const MIXERS: ChoiceOption<'llimona' | 'tonica' | 'cola' | 'redbull'>[] = [
-    { id: 'llimona', label: 'Llimona' },
+    { id: 'llimona', label: 'Fanta Llimona' },
     { id: 'tonica', label: 'Tònica' },
     { id: 'cola', label: 'Coca-Cola' },
-    { id: 'redbull', label: 'Red Bull', sub: '+1,00 €' },
+    { id: 'redbull', label: 'Red Bull', sub: '+1,00 €', note: 'Queden 2', noteColor: 'orange' },
   ];
+  /** The product page's quick picks (comandes's `suggestions`): one tap fills every group. */
+  const QUICK: ChoiceOption<'gintonic' | 'roncola' | 'vodka-llimona' | 'whisky-cola'>[] = [
+    { id: 'gintonic', label: 'Gintònic' },
+    { id: 'roncola', label: 'Roncola' },
+    { id: 'vodka-llimona', label: 'Vodka llimona' },
+    { id: 'whisky-cola', label: 'Whisky-cola' },
+  ];
+  let quick: ('gintonic' | 'roncola' | 'vodka-llimona' | 'whisky-cola')[] = $state(['gintonic']);
   let mixers: ('llimona' | 'tonica' | 'cola' | 'redbull')[] = $state(['tonica', 'redbull']);
   const CATEGORIES: ChoiceOption<string>[] = ['Cartrons', 'Begudes', 'Cerveses', 'Vins', 'Combinats', 'Menjar', 'Postres'].map((label) => ({ id: label.toLowerCase(), label }));
   let category: string[] = $state(['cartrons']);
@@ -205,7 +213,9 @@
     {#snippet c1()}<ChoiceChips options={KINDS} value={kind} label="Quin?" onchange={(v) => (kind = v)} />{/snippet}
     {@render cell('single (a radiogroup: Tab once, arrows move and pick); a disabled chip with its note (Esgotat): a pick pops (choice-pick)', c1)}
     {#snippet c2()}<ChoiceChips options={MIXERS} mode="multi" max={2} value={mixers} label="Amb què?" onchange={(v) => (mixers = v)} />{/snippet}
-    {@render cell('multi, max 2: full, the others refuse a pick (aria-disabled); a sub after the label', c2)}
+    {@render cell('multi, max 2: full, the others refuse a pick (aria-disabled); a sub after the label; an orange note on a chip still on sale (Queden 2, noteColor)', c2)}
+    {#snippet c5()}<ChoiceChips options={QUICK} value={quick} size="s" color="orange" label="Suggeriments" onchange={(v) => (quick = v)} />{/snippet}
+    {@render cell('size s, orange: the product page’s quick picks («Suggeriments»); a tap fills every group, whose chips pop one group after another (quick-pick); none picked once a pick is changed by hand', c5)}
     {#snippet c3()}
       <div class="ds-ordering__stack">
         <ChoiceChips options={CATEGORIES} value={category} scroll size="s" label="Categories" onchange={(v) => (category = v)} />

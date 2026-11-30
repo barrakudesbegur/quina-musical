@@ -1,24 +1,29 @@
 // The product page (apps/player/ordering/logic/product-page.ts; UX.md § 4.4): the groups and their rules, the first
 // picks (nothing preselected in a choice of 2 or more, a line's own picks for «Canvia»), what's missing, the pick the
-// cart takes, the live price, the sticker the picks show, and the quantity's top.
+// cart takes, the live price, the sticker the picks show, the quantity's top, the stock chips («Esgotat», «Queden 2»)
+// and the quick picks («Gintònic»).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { MenuEntry } from '../../../../../../packages/comandes/index.ts';
 import type { CartLine } from '../../../../../player/ordering/logic/cart.ts';
 import {
   VARIANT_GROUP,
+  applyQuickPick,
   cartPick,
   groupRule,
   initialPicks,
   missingGroup,
   pageIllustration,
+  pageQuickPicks,
   picked,
+  pickedQuickPick,
   productGroups,
   quantityMax,
   unitCents,
   withPicked,
+  type Picks,
 } from '../../../../../player/ordering/logic/product-page.ts';
-import { cervesa, combinat, pizza, refresc } from './fixtures.ts';
+import { cervesa, combinat, entryOf, pizza, refresc } from './fixtures.ts';
 
 const line = (overrides: Partial<CartLine> = {}): CartLine => ({
   id: 'l1',
@@ -103,10 +108,73 @@ test('the sticker follows the picks: product, an option, the combination', () =>
 });
 
 test('the quantity’s top: 20, the stock beyond the cart’s other lines, 0 when nothing can go in', () => {
-  assert.equal(quantityMax(cervesa, [], null, []), 20);
+  const plain = (variantId: string): Picks => ({ variantId, options: {} });
+  assert.equal(quantityMax(cervesa, [], null, plain('var_cervesa'), entryOf), 20);
   const inCart = [line({ id: 'p1', menuEntryId: 'ent_pizza', variantId: 'var_pizza', optionIds: [], quantity: 2, note: null })];
-  assert.equal(quantityMax(pizza, inCart, null, []), 1, '3 left, 2 in the cart');
-  assert.equal(quantityMax(pizza, inCart, 'p1', []), 3, 'editing that line: its own units are free');
+  assert.equal(quantityMax(pizza, inCart, null, plain('var_pizza'), entryOf), 1, '3 left, 2 in the cart');
+  assert.equal(quantityMax(pizza, inCart, 'p1', plain('var_pizza'), entryOf), 3, 'editing that line: its own units are free');
   const soldOutOption: MenuEntry = { ...combinat, optionGroups: combinat.optionGroups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o, soldOut: o.id === 'opt_redbull' })) })) };
-  assert.equal(quantityMax(soldOutOption, [], null, ['opt_gin', 'opt_redbull']), 0);
+  assert.equal(quantityMax(soldOutOption, [], null, { variantId: 'var_combinat', options: { grp_spirit: ['opt_gin'], grp_mixer: ['opt_redbull'] } }, entryOf), 0);
+});
+
+test('stock on the chips: a sold-out variant can’t be picked, few left read «Queden N», 0 is «Esgotat»', () => {
+  const withNestea: MenuEntry = {
+    ...refresc,
+    variants: [
+      ...refresc.variants,
+      { id: 'var_nestea', name: 'Nestea', priceCents: 200, stockLink: { stockItemId: 'sti_nestea', quantity: 1 }, soldOut: false, remaining: 2 },
+      { id: 'var_redbull', name: 'Red Bull', priceCents: 200, stockLink: { stockItemId: 'sti_redbull', quantity: 1 }, soldOut: true, remaining: 0 },
+    ],
+  };
+  const variants = productGroups(withNestea)[0]?.options ?? [];
+  assert.deepEqual(
+    variants.map((option) => [option.name, option.soldOut, option.left]),
+    [
+      ['Coca-Cola', false, null],
+      ['Gasosa', false, null],
+      ['Nestea', false, 2],
+      ['Red Bull', true, null],
+    ],
+  );
+  const byStock: MenuEntry = {
+    ...combinat,
+    optionGroups: combinat.optionGroups.map((group) => ({
+      ...group,
+      options: group.options.map((option) => (option.id === 'opt_redbull' ? { ...option, soldOut: true, soldOutCause: 'stock' as const, remaining: 0 } : option)),
+    })),
+  };
+  const redBull = productGroups(byStock)[1]?.options.find((option) => option.id === 'opt_redbull');
+  assert.deepEqual([redBull?.soldOut, redBull?.left], [true, null], 'sold out by stock reads like by hand');
+  assert.equal(quantityMax(withNestea, [], null, { variantId: 'var_nestea', options: {} }, () => withNestea), 2, '«Queden 2» caps the quantity');
+  assert.equal(quantityMax(withNestea, [], null, { variantId: 'var_redbull', options: {} }, () => withNestea), 0);
+});
+
+test('quick picks: one tap fills every group, the chip shows picked while the picks are exactly it', () => {
+  const entry: MenuEntry = {
+    ...combinat,
+    suggestions: [
+      { optionIds: ['opt_gin', 'opt_tonica'], label: 'Gintònic' },
+      { optionIds: ['opt_rom', 'opt_cola'], label: 'Roncola' },
+    ],
+  };
+  const quick = pageQuickPicks(entry);
+  assert.deepEqual(quick.map((pick) => pick.suggestion.label), ['Gintònic', 'Roncola']);
+  let picks = initialPicks(entry, null);
+  assert.equal(pickedQuickPick(entry, picks, quick), null);
+  const roncola = quick[1]?.suggestion;
+  assert.ok(roncola !== undefined);
+  picks = withPicked(picks, 'grp_spirit', ['opt_rom']);
+  const applied = applyQuickPick(entry, picks, roncola);
+  assert.deepEqual(applied.picks.options, { grp_spirit: ['opt_rom'], grp_mixer: ['opt_cola'] });
+  assert.deepEqual(applied.changed, ['grp_mixer'], 'only the mixer changed: only its chip pops');
+  assert.equal(pickedQuickPick(entry, applied.picks, quick), quick[1]?.key);
+  assert.deepEqual(cartPick(entry, applied.picks, null), { menuEntryId: entry.id, variantId: 'var_combinat', optionIds: ['opt_rom', 'opt_cola'], note: null });
+  const byHand = withPicked(applied.picks, 'grp_mixer', ['opt_tonica']);
+  assert.equal(pickedQuickPick(entry, byHand, quick), null, 'picking by hand leaves it');
+  const noTonic: MenuEntry = {
+    ...entry,
+    optionGroups: entry.optionGroups.map((group) => ({ ...group, options: group.options.map((option) => ({ ...option, soldOut: option.id === 'opt_tonica' })) })),
+  };
+  assert.deepEqual(pageQuickPicks(noTonic).map((pick) => pick.suggestion.label), ['Roncola'], 'one no longer on sale is left out');
+  assert.deepEqual(pageQuickPicks(refresc), []);
 });

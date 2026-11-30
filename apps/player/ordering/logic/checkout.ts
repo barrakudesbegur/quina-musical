@@ -384,17 +384,19 @@ export interface RefusalView {
   readonly minimumCents: number | null;
   /** Seconds the button waits, counting down (`rateLimited`). */
   readonly waitS: number;
-  /** The line comandes named (red-edged, «Canvia»). */
-  readonly lineIndex: number | null;
   /** The button shakes, the refused thud and the error buzz (`refused-tap`, `notice-drop`). */
   readonly shake: boolean;
 }
 
-/** Names for a refusal's words: an entry's, and an option's within it. */
+/** Names for a refusal's words: an entry's, and a variant's or an option's within it. */
 export interface Names {
   readonly entry: (menuEntryId: string) => string;
+  readonly variant: (menuEntryId: string, variantId: string) => string;
   readonly option: (menuEntryId: string, optionId: string) => string;
 }
+
+/** «Nestea: en queden 2», or «Nestea: s'ha esgotat» with none. */
+const leftText = (name: string, remaining: number): string => (remaining > 0 ? O.soldOutLeft(name, remaining) : O.soldOutNone(name));
 
 const error = (text: string): NoticeView => ({ text, look: 'error' });
 const refusal = (notice: NoticeView | null, extra: Partial<Omit<RefusalView, 'notice'>> = {}): RefusalView => ({
@@ -402,7 +404,6 @@ const refusal = (notice: NoticeView | null, extra: Partial<Omit<RefusalView, 'no
   laterRefused: false,
   minimumCents: null,
   waitS: 0,
-  lineIndex: null,
   shake: true,
   ...extra,
 });
@@ -412,11 +413,11 @@ export function refusalView(refused: OrderRefusal, names: Names): RefusalView {
     case 'priceChanged':
       return refusal(error(O.priceChanged));
     case 'soldOut': {
-      const name = names.entry(refused.menuEntryId);
-      return refusal(error(refused.remaining > 0 ? O.soldOutLeft(name, refused.remaining) : O.soldOutNone(name)));
+      const name = refused.variantId === null ? names.entry(refused.menuEntryId) : names.variant(refused.menuEntryId, refused.variantId);
+      return refusal(error(leftText(name, refused.remaining)));
     }
     case 'optionSoldOut':
-      return refusal(error(O.soldOutNone(names.option(refused.menuEntryId, refused.optionId))));
+      return refusal(error(leftText(names.option(refused.menuEntryId, refused.optionId), refused.remaining ?? 0)));
     case 'unavailable':
       return refusal(error(O.notOnSale(names.entry(refused.menuEntryId))));
     case 'orderingPaused':
@@ -430,7 +431,7 @@ export function refusalView(refused: OrderRefusal, names: Names): RefusalView {
     case 'rateLimited':
       return refusal(error(O.slowDown), { waitS: Math.max(1, Math.ceil(refused.retryAfterS)) });
     case 'invalid':
-      return refusal(error(O.checkCart), { lineIndex: refused.lineIndex });
+      return refusal(error(O.checkCart));
     case 'unknownTable':
       return refusal(error(O.tableUnknown));
     case 'blocked':
@@ -523,6 +524,11 @@ export function editable(entry: MenuEntry | null): boolean {
   return entry !== null && (showsVariants(entry) || entry.optionGroups.length > 0 || entry.allowNotes);
 }
 
+/** A variant's name within an entry («Nestea»), or the entry's own when it isn't there any more. */
+export function variantName(entry: MenuEntry | null, variantId: string): string {
+  return entry?.variants.find((candidate) => candidate.id === variantId)?.name ?? entry?.name ?? O.unavailable;
+}
+
 /** An option's name within an entry («Gin»), or the entry's own when it isn't there any more. */
 export function optionName(entry: MenuEntry | null, optionId: string): string {
   for (const group of entry?.optionGroups ?? []) {
@@ -532,14 +538,21 @@ export function optionName(entry: MenuEntry | null, optionId: string): string {
   return entry?.name ?? O.unavailable;
 }
 
+/** A line's fix when its pick has to change: «Canvia» on a line with choices, else «Treu-ho». */
+const changeOrRemove = (entry: MenuEntry | null): LineFix => (editable(entry) ? { kind: 'edit' } : { kind: 'remove' });
+
+/** «Deixa'n N» while some still fit, else the line's pick has to change. */
+const keepOrChange = (entry: MenuEntry | null, keep: number): LineFix => (keep > 0 ? { kind: 'keep', quantity: keep } : changeOrRemove(entry));
+
 /**
  * A line that can't be ordered as it is, with its fix (§ 4.5's prevention, § 3.11). `cart`: every line (the stock of a
- * limited entry is shared by its lines). `invalid`: a refusal named this line («Alguna cosa no quadra»).
+ * limited entry is shared by its lines). `refused`: what a refusal said of this line (`refusedLine`), shown while the
+ * menu doesn't say it itself.
  */
-export function lineProblem(view: CartLineView, cart: readonly CartLine[], invalid = false): LineProblem | null {
+export function lineProblem(view: CartLineView, cart: readonly CartLine[], refused: LineProblem | null = null): LineProblem | null {
   const { issue, line } = view;
   const name = lineName(view);
-  if (issue === null) return invalid ? { text: O.checkCart, fix: editable(view.entry) ? { kind: 'edit' } : { kind: 'remove' } } : null;
+  if (issue === null) return refused;
   switch (issue.kind) {
     case 'gone':
       // Gone from the menu: its name is gone too («Ara no es ven» stands in for it), so only the fix shows.
@@ -553,12 +566,78 @@ export function lineProblem(view: CartLineView, cart: readonly CartLine[], inval
       const keep = issue.remaining - others;
       return { text: O.soldOutLeft(name, issue.remaining), fix: keep > 0 ? { kind: 'keep', quantity: keep } : { kind: 'remove' } };
     }
+    case 'variantSoldOut':
+      return { text: O.soldOutNone(variantName(view.entry, issue.variantId)), fix: changeOrRemove(view.entry) };
     case 'optionSoldOut':
       return { text: O.soldOutNone(optionName(view.entry, issue.optionId)), fix: { kind: 'edit' } };
+    case 'stockShort': {
+      const { source } = issue;
+      const what = source.code === 'soldOut' ? variantName(view.entry, source.variantId) : optionName(view.entry, source.optionId);
+      return { text: leftText(what, source.remaining), fix: keepOrChange(view.entry, source.remaining) };
+    }
     case 'invalid':
-      return { text: O.checkCart, fix: editable(view.entry) ? { kind: 'edit' } : { kind: 'remove' } };
+      return { text: O.checkCart, fix: changeOrRemove(view.entry) };
     default:
       return issue satisfies never;
+  }
+}
+
+/**
+ * The line a refusal points at, and its fix, for the Cistella to show at once (the menu read again may not say it: a
+ * stock item's count shows only at 5 or fewer). A sold-out variant or option: the first line with it, «Deixa'n N»
+ * while some still fit (comandes counted the lines before it), else «Canvia»; the entry's own stock: «Deixa'n N»
+ * less the entry's other lines, else «Treu-ho»; a line comandes named: «Alguna cosa no quadra». Null for anything else.
+ */
+export function refusedLine(refused: OrderRefusal, views: readonly CartLineView[]): { readonly lineId: string; readonly problem: LineProblem } | null {
+  const at = (find: (view: CartLineView) => boolean, problem: (view: CartLineView) => LineProblem) => {
+    const view = views.find(find);
+    return view === undefined ? null : { lineId: view.line.id, problem: problem(view) };
+  };
+  switch (refused.kind) {
+    case 'soldOut': {
+      const { menuEntryId, variantId, remaining } = refused;
+      if (variantId !== null) {
+        return at(
+          (view) => view.line.menuEntryId === menuEntryId && view.line.variantId === variantId,
+          (view) => ({ text: leftText(variantName(view.entry, variantId), remaining), fix: keepOrChange(view.entry, remaining) }),
+        );
+      }
+      return at(
+        (view) => view.line.menuEntryId === menuEntryId,
+        (view) => {
+          const others = views.reduce((sum, other) => (other.line.menuEntryId === menuEntryId && other !== view ? sum + other.line.quantity : sum), 0);
+          const keep = remaining - others;
+          return { text: leftText(lineName(view), remaining), fix: keep > 0 ? { kind: 'keep', quantity: keep } : { kind: 'remove' } };
+        },
+      );
+    }
+    case 'optionSoldOut': {
+      const { menuEntryId, optionId, remaining } = refused;
+      return at(
+        (view) => view.line.menuEntryId === menuEntryId && view.line.optionIds.includes(optionId),
+        (view) => ({ text: leftText(optionName(view.entry, optionId), remaining ?? 0), fix: remaining === null ? { kind: 'edit' } : keepOrChange(view.entry, remaining) }),
+      );
+    }
+    case 'invalid': {
+      const view = refused.lineIndex === null ? undefined : views[refused.lineIndex];
+      return view === undefined ? null : { lineId: view.line.id, problem: { text: O.checkCart, fix: changeOrRemove(view.entry) } };
+    }
+    case 'priceChanged':
+    case 'unavailable':
+    case 'orderingPaused':
+    case 'eventNotOpen':
+    case 'unpaidLimitReached':
+    case 'amountTooLow':
+    case 'rateLimited':
+    case 'unknownTable':
+    case 'blocked':
+    case 'cart':
+    case 'busy':
+    case 'notSent':
+    case 'failed':
+      return null;
+    default:
+      return refused satisfies never;
   }
 }
 

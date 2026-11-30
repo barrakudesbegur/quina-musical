@@ -6,9 +6,10 @@ import type { ComandesError, PricingProblem, Problem } from '../../../../package
 export type OrderRefusal =
   /** The total changed (`totalCents`: comandes's): the menu is read again and the lines show it. */
   | { readonly kind: 'priceChanged'; readonly totalCents: number }
-  /** Not enough left (`remaining` 0: sold out). */
-  | { readonly kind: 'soldOut'; readonly menuEntryId: string; readonly remaining: number }
-  | { readonly kind: 'optionSoldOut'; readonly menuEntryId: string; readonly optionId: string }
+  /** Not enough left (`remaining` 0: sold out); `variantId`: its variant's stock item ran short (Refresc · Nestea). */
+  | { readonly kind: 'soldOut'; readonly menuEntryId: string; readonly variantId: string | null; readonly remaining: number }
+  /** An option sold out; `remaining`: its stock item ran short, and this many with it still fit. */
+  | { readonly kind: 'optionSoldOut'; readonly menuEntryId: string; readonly optionId: string; readonly remaining: number | null }
   /** Off sale now (a card «Durant la quina»). */
   | { readonly kind: 'unavailable'; readonly menuEntryId: string; readonly reason: string | null }
   /** The bar is full: customer ordering is paused. */
@@ -42,9 +43,9 @@ export function refusalOfProblem(problem: Problem): OrderRefusal {
     case 'priceChanged':
       return { kind: 'priceChanged', totalCents: problem.totalCents };
     case 'soldOut':
-      return { kind: 'soldOut', menuEntryId: problem.menuEntryId, remaining: problem.remaining };
+      return { kind: 'soldOut', menuEntryId: problem.menuEntryId, variantId: problem.variantId ?? null, remaining: problem.remaining };
     case 'optionSoldOut':
-      return { kind: 'optionSoldOut', menuEntryId: problem.menuEntryId, optionId: problem.optionId };
+      return { kind: 'optionSoldOut', menuEntryId: problem.menuEntryId, optionId: problem.optionId, remaining: problem.remaining ?? null };
     case 'unavailable':
       return { kind: 'unavailable', menuEntryId: problem.menuEntryId, reason: problem.reason ?? null };
     case 'orderingPaused':
