@@ -10,7 +10,6 @@ import {
   NO_REFUSALS,
   afterConfirm,
   blockNotice,
-  cardShown,
   cleanText,
   confirmOutcome,
   editable,
@@ -23,7 +22,6 @@ import {
   lineProblem,
   minutesLeft,
   payAction,
-  payNowSub,
   payOptions,
   priceNotice,
   refusalView,
@@ -34,7 +32,6 @@ import {
   unpaidOrderFor,
   waitingOrder,
   walletLines,
-  walletOf,
   type ActionInput,
   type PayPhase,
 } from '../../../../../player/ordering/logic/checkout.ts';
@@ -111,20 +108,6 @@ test('the way to pay shown chosen: the last choice while allowed, else the other
   assert.deepEqual(NO_REFUSALS, { laterRefused: false, minimumCents: null });
 });
 
-test('the wallet: Apple Pay or Google Pay from the element, none, and «Ara»’s sub', () => {
-  assert.equal(walletOf(undefined), 'none');
-  assert.equal(walletOf({ applePay: false, googlePay: false }), 'none');
-  assert.equal(walletOf({ applePay: true, googlePay: true }), 'applePay');
-  assert.equal(walletOf({ applePay: false, googlePay: true }), 'googlePay');
-  assert.equal(payNowSub('applePay'), 'Apple Pay o targeta');
-  assert.equal(payNowSub('googlePay'), 'Google Pay o targeta');
-  assert.equal(payNowSub('none'), 'Amb targeta');
-  assert.equal(cardShown('payNow', 'none', false), true, 'no wallet: the card form is the way');
-  assert.equal(cardShown('payNow', 'applePay', false), false);
-  assert.equal(cardShown('payNow', 'applePay', true), true, '«Paga amb targeta»');
-  assert.equal(cardShown('atHandover', 'none', true), false);
-});
-
 const READY: ActionInput = {
   phase: { kind: 'idle' },
   placing: null,
@@ -137,16 +120,17 @@ const READY: ActionInput = {
   handoverReady: true,
   waitS: 0,
   stripe: 'ready',
-  wallet: 'none',
-  cardOpen: false,
+  method: 'card',
   totalCents: 750,
 };
 
 test('the order button: what it says, and why it can’t be tapped (prevention before the tap)', () => {
   assert.deepEqual(payAction(READY), { kind: 'go', label: 'Demana i paga 7,50\u00a0€', sub: null });
-  assert.deepEqual(payAction({ ...READY, wallet: 'applePay' }), { kind: 'wallet' }, 'the wallet is the action');
-  assert.deepEqual(payAction({ ...READY, wallet: 'unknown' }), { kind: 'wallet' }, 'its height kept while Stripe decides');
-  assert.deepEqual(payAction({ ...READY, wallet: 'applePay', cardOpen: true }), { kind: 'go', label: 'Demana i paga 7,50\u00a0€', sub: null });
+  assert.deepEqual(payAction({ ...READY, method: 'applePay' }), { kind: 'wallet', wallet: 'applePay' }, 'Apple Pay picked: its own button is the action');
+  assert.deepEqual(payAction({ ...READY, method: 'googlePay' }), { kind: 'wallet', wallet: 'googlePay' });
+  assert.deepEqual(payAction({ ...READY, method: null }), { kind: 'busy', label: 'Demana i paga 7,50\u00a0€' }, 'busy while the wallets answer');
+  assert.deepEqual(payAction({ ...READY, method: 'applePay', payment: 'atHandover' }), { kind: 'go', label: 'Demana · 7,50\u00a0€', sub: 'Pagues en rebre-ho' }, 'paying at handover: ours, whatever the pick');
+  assert.deepEqual(payAction({ ...READY, method: 'applePay', online: false }), { kind: 'blocked', label: 'Sense connexió' }, 'offline: ours, saying why, not the wallet');
   assert.deepEqual(payAction({ ...READY, payment: 'atHandover' }), { kind: 'go', label: 'Demana · 7,50\u00a0€', sub: 'Pagues en rebre-ho' });
   assert.deepEqual(payAction({ ...READY, stripe: 'loading' }), { kind: 'busy', label: 'Demana i paga 7,50\u00a0€' }, '§ 4.5: busy until Stripe is ready');
   assert.deepEqual(payAction({ ...READY, stripe: 'failed' }), { kind: 'reload', label: O.retry });

@@ -2,7 +2,8 @@
 // comandes client and a fake Stripe.js (Node's module hooks hand the flow a fake `@stripe/stripe-js/pure`): the card
 // form places the order and confirms it; a declined card keeps the order, and the retry pays that same order through
 // `createOnlinePayment`, never placing a second one; a wallet's sheet fails with `paymentFailed` when comandes refuses
-// the order; paying at handover places it with no payment; the store is busy while anything is on its way.
+// the order; each wallet's own element says whether it works here; paying at handover places it with no payment; the
+// store is busy while anything is on its way.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -15,10 +16,12 @@ interface StripeScript {
   results: { error?: { type: string; code?: string }; paymentIntent?: { status: string } }[];
   submitError: { type: string } | null;
   handlers: Map<string, (event: unknown) => void>;
-  /** Each element's life, as Stripe.js keeps it: 'mounted', 'unmounted' or 'destroyed', by its type. */
+  /** Each element's life, as Stripe.js keeps it: 'mounted', 'unmounted' or 'destroyed', by its type (a wallet's: its wallet). */
   lives: { type: string; state: string }[];
+  /** Each Elements group's amount updates, in the order the groups were made. */
+  updates: unknown[][];
 }
-const script: StripeScript = { confirms: [], results: [], submitError: null, handlers: new Map(), lives: [] };
+const script: StripeScript = { confirms: [], results: [], submitError: null, handlers: new Map(), lives: [], updates: [] };
 (globalThis as Record<string, unknown>)['__gStripe'] = script;
 
 registerHooks({
@@ -37,8 +40,13 @@ registerHooks({
         return Promise.resolve({
           elements(options) {
             const group = { options: { ...options } };
+            const updates = [];
+            s.updates.push(updates);
             return {
-              create(type) {
+              create(kind, elementOptions) {
+                // A wallet's element is named after the one wallet it shows: «expressCheckout.applePay».
+                const wallets = elementOptions?.paymentMethods ?? {};
+                const type = kind === 'expressCheckout' ? kind + '.' + Object.keys(wallets).find((name) => wallets[name] === 'auto') : kind;
                 // As Stripe.js: any use of a destroyed element throws, its unmount and destroy included.
                 const life = { type, state: 'created' };
                 s.lives.push(life);
@@ -52,7 +60,7 @@ registerHooks({
                   destroy() { alive(); life.state = 'destroyed'; },
                 };
               },
-              update(next) { Object.assign(group.options, next); },
+              update(next) { updates.push(next.amount); Object.assign(group.options, next); },
               submit: async () => (s.submitError === null ? {} : { error: s.submitError }),
               group,
             };
@@ -78,7 +86,7 @@ Object.assign(globalThis, {
 });
 
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
-const { PayFlow, DONE_HOLD_MS } = await import('../../../../../player/ordering/pay/flow.svelte.ts');
+const { PayFlow, DONE_HOLD_MS, WALLET_WAIT_MS } = await import('../../../../../player/ordering/pay/flow.svelte.ts');
 
 const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
 const beer = { menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [] };
@@ -90,6 +98,7 @@ function setup(answers: Parameters<typeof fakeClient>[0], storage = new MemorySt
   script.submitError = null;
   script.handlers.clear();
   script.lives = [];
+  script.updates = [];
   const fake = fakeClient({ getEvent: ok({ ...EVENT, stripe: STRIPE }), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: [] }), ...answers });
   let id = 0;
   const store = new OrderingStore({
@@ -205,10 +214,10 @@ test("a wallet: the sheet opens at once with the lines; comandes's refusal close
   const flow = s.make();
   await flow.load(s.store.event);
   let resolved: unknown = null;
-  script.handlers.get('expressCheckout:click')?.({ resolve: (details: unknown) => (resolved = details), reject: () => {} });
+  script.handlers.get('expressCheckout.applePay:click')?.({ resolve: (details: unknown) => (resolved = details), reject: () => {} });
   assert.deepEqual(resolved, { lineItems: [{ name: '2 × Cervesa', amount: 500 }] }, 'no network before the sheet');
   let failed = 0;
-  script.handlers.get('expressCheckout:confirm')?.({ paymentFailed: () => (failed += 1) });
+  script.handlers.get('expressCheckout.applePay:confirm')?.({ paymentFailed: () => (failed += 1) });
   await sleep(10);
   assert.equal(failed, 1);
   assert.deepEqual(s.refused, ['priceChanged']);
@@ -253,13 +262,15 @@ test('the elements go once, whichever teardown comes first: the flow’s own (an
   const stop = first.start();
   await first.load(a.store.event);
   const unmountCard = first.attachCard(slot);
-  const unmountWallet = first.attachWallet(slot);
-  assert.deepEqual(states(), ['expressCheckout:mounted', 'payment:mounted']);
+  const unmountWallet = first.walletSlots.applePay(slot);
+  const unmountOther = first.walletSlots.googlePay(slot);
+  assert.deepEqual(states(), ['expressCheckout.applePay:mounted', 'expressCheckout.googlePay:mounted', 'payment:mounted']);
   stop();
-  assert.deepEqual(states(), ['expressCheckout:destroyed', 'payment:destroyed']);
+  assert.deepEqual(states(), ['expressCheckout.applePay:destroyed', 'expressCheckout.googlePay:destroyed', 'payment:destroyed']);
   assert.doesNotThrow(() => {
     unmountCard?.();
     unmountWallet?.();
+    unmountOther?.();
     stop();
   }, 'a destroyed element is left alone');
 
@@ -270,9 +281,9 @@ test('the elements go once, whichever teardown comes first: the flow’s own (an
   const stopB = second.start();
   await second.load(b.store.event);
   second.attachCard(slot)?.();
-  assert.deepEqual(states(), ['expressCheckout:created', 'payment:unmounted']);
+  assert.deepEqual(states(), ['expressCheckout.applePay:created', 'expressCheckout.googlePay:created', 'payment:unmounted']);
   stopB();
-  assert.deepEqual(states(), ['expressCheckout:destroyed', 'payment:destroyed']);
+  assert.deepEqual(states(), ['expressCheckout.applePay:destroyed', 'expressCheckout.googlePay:destroyed', 'payment:destroyed']);
 
   // Stripe destroyed one by itself (it couldn't load: a bad key, no network): its slot's teardown and the flow's still
   // never throw.
@@ -289,4 +300,45 @@ test('the elements go once, whichever teardown comes first: the flow’s own (an
     unmountC?.();
     stopC();
   });
+});
+
+test("each wallet's own element says whether it works here; one that never answers counts as not; the amount reaches every group", async (context) => {
+  const s = setup({});
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  const stop = flow.start();
+  await flow.load(s.store.event);
+  assert.deepEqual(flow.wallets, { applePay: 'unknown', googlePay: 'unknown' });
+  const slot = {} as HTMLElement;
+  flow.walletSlots.applePay(slot);
+  flow.walletSlots.googlePay(slot);
+  // An iPhone: Apple Pay's element reports Apple Pay; Google Pay's reports nothing.
+  script.handlers.get('expressCheckout.applePay:availablepaymentmethodschange')?.({ paymentMethods: { applePay: { available: true } } });
+  assert.deepEqual(flow.wallets, { applePay: 'yes', googlePay: 'unknown' });
+  script.handlers.get('expressCheckout.googlePay:availablepaymentmethodschange')?.({ paymentMethods: undefined });
+  assert.deepEqual(flow.wallets, { applePay: 'yes', googlePay: 'no' });
+  // A load error is a no too.
+  script.handlers.get('expressCheckout.applePay:loaderror')?.({});
+  assert.deepEqual(flow.wallets, { applePay: 'no', googlePay: 'no' });
+  // The cart's total changes: every group's amount follows (each wallet's sheet and the card form show the page's).
+  s.store.add(beer, 1);
+  flow.syncAmount();
+  assert.deepEqual(script.updates, [[750], [750], [750]]);
+  stop();
+
+  // An element that never reports: after WALLET_WAIT_MS it counts as not working (the list drops its still card).
+  const t = setup({});
+  await t.store.refresh();
+  const quiet = t.make();
+  const stopQuiet = quiet.start();
+  await quiet.load(t.store.event);
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  quiet.walletSlots.googlePay(slot);
+  context.mock.timers.tick(WALLET_WAIT_MS - 1);
+  assert.deepEqual(quiet.wallets, { applePay: 'unknown', googlePay: 'unknown' });
+  context.mock.timers.tick(1);
+  assert.deepEqual(quiet.wallets, { applePay: 'unknown', googlePay: 'no' });
+  stopQuiet();
+  context.mock.timers.reset();
 });

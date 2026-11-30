@@ -1,12 +1,14 @@
 // A stand-in for Stripe.js (js.stripe.com) for the ordering specs against tools/comandes-mock's fake payments, where the
 // publishable key is `pk_test_mock` and no real PaymentIntent exists. It is served in place of Stripe's script by
 // Playwright's routing (never in the app): `Stripe()`, `elements()` in the deferred mode, the Express Checkout Element
-// (a plain button when the test gives the phone a wallet, and its click → resolve → confirm events), the Payment Element
+// (one per wallet, as the app makes them: a plain button when the test gives the phone that wallet, its
+// `availablepaymentmethodschange` saying so, and its click → resolve → confirm events), the Payment Element
 // (a plain card-number field), `submit()` and `confirmPayment()`. A payment's outcome follows Stripe's test cards:
 // 4242 4242 4242 4242 pays (the mock's control API pays the order, as Stripe's webhook would), 4000 0000 0000 0002 is
 // declined, 4000 0027 6000 3184 passes 3-D Secure (or fails it, with `window.__fakeStripe.threeDs = 'fail'`). The test
-// drives it through `window.__fakeStripe`: `wallet` (null: none; 'applePay' or 'googlePay'), `walletCard` (the card a
-// wallet pays with), `connection` ('lost': the confirm call is lost), and reads `confirms` and `walletFailures`.
+// drives it through `window.__fakeStripe`: `wallets` (the wallets this phone has: none, 'applePay', 'googlePay' or
+// both), `walletCard` (the card a wallet pays with), `connection` ('lost': the confirm call is lost), and reads
+// `confirms`, `walletFailures`, `lastSheet` and `mounts` (each wallet element's mounts: a pick never remounts one).
 import type { Page } from '@playwright/test';
 
 /** The script served as https://js.stripe.com/<train>/stripe.js; `mockBase` is the mock's origin (its control API). */
@@ -14,7 +16,8 @@ export function fakeStripeScript(mockBase: string): string {
   return `
 (() => {
   const MOCK = ${JSON.stringify(mockBase)};
-  const fake = (window.__fakeStripe ??= { wallet: null, walletCard: '4242424242424242', threeDs: 'pass', connection: 'ok', confirms: [], walletFailures: 0, groups: [] });
+  const fake = (window.__fakeStripe ??= { wallets: [], walletCard: '4242424242424242', threeDs: 'pass', connection: 'ok', confirms: [], walletFailures: 0, groups: [] });
+  fake.mounts ??= {};
   const intentOf = (secret) => secret.split('_secret_')[0];
   async function orderOf(intent) {
     const all = await (await fetch(MOCK + '/_mock/orders')).json();
@@ -37,9 +40,12 @@ export function fakeStripeScript(mockBase: string): string {
       emit(type, event) { for (const fn of handlers[type] ?? []) fn(event); },
     };
   }
-  function walletElement(group) {
+  function walletElement(group, options) {
     const ev = emitter();
     const life = lifecycle();
+    // The one wallet this element shows (the app sets the others to 'never').
+    const methods = options?.paymentMethods ?? {};
+    const kind = ['applePay', 'googlePay'].find((name) => methods[name] !== 'never') ?? null;
     let node = null;
     const element = {
       ...ev,
@@ -48,17 +54,20 @@ export function fakeStripeScript(mockBase: string): string {
         life.alive();
         node = typeof target === 'string' ? document.querySelector(target) : target;
         node.replaceChildren();
-        if (fake.wallet !== null) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = fake.wallet === 'applePay' ? ' Pay' : 'G Pay';
-          button.dataset.fakeWallet = fake.wallet;
-          button.style.cssText = 'display:block;width:100%;height:48px;border-radius:12px;background:#fff;color:#000;font:600 18px system-ui;border:0';
+        fake.mounts[kind] = (fake.mounts[kind] ?? 0) + 1;
+        const has = kind !== null && fake.wallets.includes(kind);
+        if (has) {
+          // A plain element, not a <button>: the real one is in Stripe's iframe, where the page's styles never reach.
+          const button = document.createElement('div');
+          button.setAttribute('role', 'button');
+          button.textContent = kind === 'applePay' ? 'Apple Pay (stand-in)' : 'Google Pay (stand-in)';
+          button.dataset.fakeWallet = kind;
+          button.style.cssText = 'width:100%;height:' + (options?.buttonHeight ?? 44) + 'px;border-radius:' + (group.options.appearance?.variables?.borderRadius ?? '4px') + ';background:#fff;color:#000;font:600 18px/1 system-ui;border:0;display:grid;place-items:center;cursor:pointer';
           button.onclick = () => {
             let opened = null;
             ev.emit('click', {
               elementType: 'expressCheckout',
-              expressPaymentType: fake.wallet === 'applePay' ? 'apple_pay' : 'google_pay',
+              expressPaymentType: kind === 'applePay' ? 'apple_pay' : 'google_pay',
               resolve: (details) => { opened = details ?? {}; },
               reject: () => { opened = false; },
             });
@@ -67,13 +76,17 @@ export function fakeStripeScript(mockBase: string): string {
             group.active = 'wallet';
             ev.emit('confirm', {
               elementType: 'expressCheckout',
-              expressPaymentType: fake.wallet === 'applePay' ? 'apple_pay' : 'google_pay',
+              expressPaymentType: kind === 'applePay' ? 'apple_pay' : 'google_pay',
               paymentFailed: () => { fake.walletFailures += 1; },
             });
           };
           node.append(button);
         }
-        setTimeout(() => ev.emit('ready', { elementType: 'expressCheckout', availablePaymentMethods: fake.wallet === null ? undefined : { applePay: fake.wallet === 'applePay', googlePay: fake.wallet === 'googlePay', link: false, paypal: false, amazonPay: false, klarna: false } }), 30);
+        // As Stripe.js: the methods it found (undefined: none), then ready.
+        setTimeout(() => {
+          ev.emit('availablepaymentmethodschange', { elementType: 'expressCheckout', paymentMethods: has ? { [kind]: { available: true } } : undefined });
+          ev.emit('ready', { elementType: 'expressCheckout' });
+        }, 30);
       },
       unmount() { life.alive(); node?.replaceChildren(); node = null; },
       destroy() { life.destroy(); node?.replaceChildren(); node = null; },
@@ -113,9 +126,9 @@ export function fakeStripeScript(mockBase: string): string {
         const group = { options: { ...options }, kinds: [], cardNumber: '', active: null };
         fake.groups.push(group);
         return {
-          create(type) {
+          create(type, options) {
             group.kinds.push(type);
-            return type === 'expressCheckout' ? walletElement(group) : cardElement(group);
+            return type === 'expressCheckout' ? walletElement(group, options) : cardElement(group);
           },
           update(next) { Object.assign(group.options, next); },
           async submit() {

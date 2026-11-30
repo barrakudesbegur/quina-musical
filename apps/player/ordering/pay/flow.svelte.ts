@@ -1,9 +1,10 @@
 // Paying one order from the phone (UX.md § 3.1, § 3.5, § 3.9, § 7; comandes's api.md › Paying from the customer's
-// phone): Stripe.js and its two elements, and the steps from a tap to «Pagada ✓». The Cistella and an order awaiting
+// phone): Stripe.js and its elements, and the steps from a tap to «Pagada ✓». The Cistella and an order awaiting
 // payment (agent H's Order page, through PayOrder.svelte) each make one.
-// - **A wallet** (the Express Checkout Element): its `click` opens the sheet at once, with no network call; its
-//   `confirm` submits the sheet, gets the client secret (the order placed now, or the placed order's payment asked
-//   again), and confirms; a refusal closes the sheet with `paymentFailed`.
+// - **A wallet** (Apple Pay, Google Pay: one Express Checkout Element each, in its own Elements group, so each says
+//   by itself whether it works here and the player's pick shows that wallet's own button): its `click` opens the sheet
+//   at once, with no network call; its `confirm` submits the sheet, gets the client secret (the order placed now, or
+//   the placed order's payment asked again), and confirms; a refusal closes the sheet with `paymentFailed`.
 // - **The card form** (the Payment Element): the order button does the same steps.
 // - **At handover:** the order is placed; nothing to pay now.
 // A payment that fails leaves the order placed and awaiting its payment: every next attempt (another card, the wallet
@@ -20,19 +21,20 @@ import type {
 import { untrack } from 'svelte';
 import type { PublicEvent } from '../../../../packages/comandes/index.ts';
 import { haptic } from '../haptics.ts';
-import { afterConfirm, confirmOutcome, returnUrl, walletOf, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState, type Wallet } from '../logic/checkout.ts';
+import { afterConfirm, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
+import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
 import type { OrderRefusal } from '../logic/place.ts';
 import type { OrderingStore, PlaceInput } from '../model.svelte.ts';
 import type { OrderingHost } from '../screens/types.ts';
 import { NUNITO_FILES } from './stripe-fonts.ts';
-import { CARD_OPTIONS, elementsOptions, stripeAppearance, stripeFonts, walletOptions, type StripePublic } from './stripe-options.ts';
+import { CARD_OPTIONS, elementsOptions, stripeAppearance, stripeFonts, walletAppearance, walletOptions, type StripePublic } from './stripe-options.ts';
 import { stripeFor } from './stripe.ts';
 
 /** How long the done face (✓ «Pagada») holds before the order's page (`pay-button`: 500 ms). */
 export const DONE_HOLD_MS = 500;
 /** A wallet's sheet waits for the order: a lost connection is retried this long, then the sheet fails. */
 export const WALLET_RETRY_MS = 10_000;
-/** The wallet's buttons that never report themselves count as none after this long (the card form opens). */
+/** A wallet's element that never reports counts as that wallet not working here after this long. */
 export const WALLET_WAIT_MS = 5000;
 
 /**
@@ -79,9 +81,8 @@ type Obtained =
 export class PayFlow {
   phase = $state.raw<PayPhase>({ kind: 'idle' });
   stripeState = $state<StripeState>('off');
-  wallet = $state<Wallet>('unknown');
-  /** «Paga amb targeta» opened the card form. */
-  cardOpen = $state(false);
+  /** Which wallets work here, as each one's element reported (logic/pay-method.ts). */
+  wallets = $state.raw<WalletAvailability>(WALLETS_UNKNOWN);
   online = $state(true);
   /** Bumped at each refusal or failed payment: the button shakes, the thud, the error buzz (`refused-tap`). */
   refusals = $state(0);
@@ -89,11 +90,11 @@ export class PayFlow {
   private readonly options: PayFlowOptions;
   private stripe: Stripe | null = null;
   private keyLoaded: string | null = null;
-  private walletGroup: StripeElements | null = null;
+  private walletGroups: Record<WalletKind, StripeElements | null> = { applePay: null, googlePay: null };
   private cardGroup: StripeElements | null = null;
-  private walletElement: StripeExpressCheckoutElement | null = null;
+  private walletElements: Record<WalletKind, StripeExpressCheckoutElement | null> = { applePay: null, googlePay: null };
   private cardElement: StripePaymentElement | null = null;
-  private walletTimer: ReturnType<typeof setTimeout> | null = null;
+  private walletTimers: Record<WalletKind, ReturnType<typeof setTimeout> | null> = { applePay: null, googlePay: null };
   private doneTimer: ReturnType<typeof setTimeout> | null = null;
   private amountShown = 0;
   private disposed = false;
@@ -121,7 +122,7 @@ export class PayFlow {
     };
   }
 
-  /** Load Stripe.js for the event's key and make the two Elements groups (again after a failure: «Torna-ho a provar»). */
+  /** Load Stripe.js for the event's key and make the Elements groups (again after a failure: «Torna-ho a provar»). */
   async load(event: PublicEvent | null): Promise<void> {
     const pub = event?.stripe;
     if (pub === undefined) {
@@ -134,6 +135,8 @@ export class PayFlow {
     const stripe = await stripeFor(pub.publishableKey);
     if (this.disposed) return;
     if (stripe === null) {
+      // No wallet can answer without Stripe.js: the list shows «Targeta» alone, and the button «Torna-ho a provar».
+      this.wallets = { applePay: 'no', googlePay: 'no' };
       this.stripeState = 'failed';
       return;
     }
@@ -145,31 +148,40 @@ export class PayFlow {
   private makeGroups(stripe: Stripe, pub: StripePublic, businessName: string | null): void {
     this.destroyElements();
     const root = getComputedStyle(document.documentElement);
+    const token = (name: string): string => root.getPropertyValue(name);
     const reduced = this.options.host.reducedMotion;
-    const appearance = stripeAppearance((name) => root.getPropertyValue(name), reduced);
     const fonts = stripeFonts(NUNITO_FILES, location.href);
     this.amountShown = Math.max(1, this.amountNow());
-    this.walletGroup = stripe.elements(elementsOptions(this.amountShown, pub, appearance, fonts));
-    this.cardGroup = stripe.elements(elementsOptions(this.amountShown, pub, appearance, fonts));
-    const wallet = this.walletGroup.create('expressCheckout', walletOptions(businessName));
-    wallet.on('ready', (event) => {
-      this.clearWalletTimer();
-      this.wallet = walletOf(event.availablePaymentMethods);
-    });
-    wallet.on('loaderror', () => {
-      this.clearWalletTimer();
-      this.wallet = 'none';
-    });
-    wallet.on('click', (event) => {
-      this.walletClick(event);
-    });
-    wallet.on('confirm', (event) => void this.walletConfirm(event));
-    this.walletElement = wallet;
+    this.wallets = WALLETS_UNKNOWN;
+    for (const kind of WALLET_KINDS) {
+      const group = stripe.elements(elementsOptions(this.amountShown, pub, walletAppearance(token), []));
+      const wallet = group.create('expressCheckout', walletOptions(kind, businessName));
+      wallet.on('availablepaymentmethodschange', (event) => {
+        this.walletAnswered(kind, availabilityFrom(kind, event.paymentMethods) === 'yes');
+      });
+      wallet.on('loaderror', () => {
+        this.walletAnswered(kind, false);
+      });
+      wallet.on('click', (event) => {
+        this.walletClick(event);
+      });
+      wallet.on('confirm', (event) => void this.walletConfirm(group, event));
+      this.walletGroups[kind] = group;
+      this.walletElements[kind] = wallet;
+    }
+    this.cardGroup = stripe.elements(elementsOptions(this.amountShown, pub, stripeAppearance(token, reduced), fonts));
     const card = this.cardGroup.create('payment', CARD_OPTIONS);
     card.on('loaderror', () => {
       this.stripeState = 'failed';
     });
     this.cardElement = card;
+  }
+
+  /** A wallet's element said whether its wallet works here (once: a later answer, after a remount, can change it). */
+  private walletAnswered(kind: WalletKind, works: boolean): void {
+    this.clearWalletTimer(kind);
+    const availability = works ? 'yes' : 'no';
+    if (this.wallets[kind] !== availability) this.wallets = { ...this.wallets, [kind]: availability };
   }
 
   /** What's paid now: the placed order's balance, else the caller's amount. */
@@ -182,31 +194,37 @@ export class PayFlow {
     const amount = this.amountNow();
     if (amount <= 0 || amount === this.amountShown || this.phase.kind === 'working') return;
     this.amountShown = amount;
-    void this.walletGroup?.update({ amount });
+    for (const kind of WALLET_KINDS) void this.walletGroups[kind]?.update({ amount });
     void this.cardGroup?.update({ amount });
   }
 
   /**
-   * `{@attach}` for the wallet's slot: the Express Checkout Element mounts there once Stripe is ready. Its teardown
+   * `{@attach}` for each wallet's slot (PayArea keeps both mounted, one over the other, and shows the picked one): its
+   * Express Checkout Element mounts there once Stripe is ready, and says whether its wallet works here. The teardown
    * unmounts it only while it's still this flow's (when the component goes, the flow's own cleanup, `start`'s stop,
    * runs first and destroys the elements), and never throws (takeDown): a throw there stopped Svelte's update half
    * done, and the Order page kept «Cancel·la la comanda» after its order expired.
    */
-  readonly attachWallet = (node: HTMLElement): (() => void) | undefined => {
-    const element = this.stripeState === 'ready' ? this.walletElement : null;
+  readonly walletSlots: Readonly<Record<WalletKind, (node: HTMLElement) => (() => void) | undefined>> = {
+    applePay: (node) => this.attachWallet('applePay', node),
+    googlePay: (node) => this.attachWallet('googlePay', node),
+  };
+
+  private attachWallet(kind: WalletKind, node: HTMLElement): (() => void) | undefined {
+    const element = this.stripeState === 'ready' ? this.walletElements[kind] : null;
     if (element === null) return undefined;
     element.mount(node);
     untrack(() => {
-      if (this.wallet !== 'unknown') return;
-      this.clearWalletTimer();
-      this.walletTimer = setTimeout(() => {
-        if (this.wallet === 'unknown') this.wallet = 'none';
+      if (this.wallets[kind] !== 'unknown') return;
+      this.clearWalletTimer(kind);
+      this.walletTimers[kind] = setTimeout(() => {
+        if (this.wallets[kind] === 'unknown') this.walletAnswered(kind, false);
       }, WALLET_WAIT_MS);
     });
     return () => {
-      if (this.walletElement === element) takeDown(() => { element.unmount(); });
+      if (this.walletElements[kind] === element) takeDown(() => { element.unmount(); });
     };
-  };
+  }
 
   /** `{@attach}` for the card form's slot (its teardown as the wallet's). */
   readonly attachCard = (node: HTMLElement): (() => void) | undefined => {
@@ -218,15 +236,10 @@ export class PayFlow {
     };
   };
 
-  /** «Paga amb targeta»: the card form opens (and the wallet's button gives way to «Demana i paga»). */
-  openCard(): void {
-    this.cardOpen = true;
-  }
-
   // ---- paying ----------------------------------------------------------------------------------------------------
   /** The order button paying now: the card form's details, then the same steps as a wallet's. */
   payWithCard(): Promise<void> {
-    return this.pay('card', null);
+    return this.pay('card', this.cardGroup, null);
   }
 
   /** «Demana · 2,50 €»: placed to pay at handover. */
@@ -252,20 +265,19 @@ export class PayFlow {
     event.resolve(lines.length > 0 && sum === this.amountShown ? { lineItems: [...lines] } : {});
   }
 
-  private walletConfirm(event: StripeExpressCheckoutElementConfirmEvent): Promise<void> {
+  private walletConfirm(group: StripeElements, event: StripeExpressCheckoutElementConfirmEvent): Promise<void> {
     if (!this.idle()) {
       event.paymentFailed({ reason: 'fail' });
       return Promise.resolve();
     }
-    return this.pay('wallet', () => {
+    return this.pay('wallet', group, () => {
       event.paymentFailed({ reason: 'fail' });
     });
   }
 
   /** Submit the element's details, get the client secret, confirm; `fail` closes a wallet's sheet first. */
-  private async pay(via: 'wallet' | 'card', fail: (() => void) | null): Promise<void> {
+  private async pay(via: 'wallet' | 'card', group: StripeElements | null, fail: (() => void) | null): Promise<void> {
     const stripe = this.stripe;
-    const group = via === 'wallet' ? this.walletGroup : this.cardGroup;
     if (stripe === null || group === null || !this.idle()) {
       fail?.();
       return;
@@ -417,26 +429,26 @@ export class PayFlow {
     return this.phase.kind === 'unpaid' ? this.phase.failure : null;
   }
 
-  private clearWalletTimer(): void {
-    if (this.walletTimer !== null) clearTimeout(this.walletTimer);
-    this.walletTimer = null;
+  private clearWalletTimer(kind: WalletKind): void {
+    const timer = this.walletTimers[kind];
+    if (timer !== null) clearTimeout(timer);
+    this.walletTimers[kind] = null;
   }
 
   /** Once per element: they're forgotten first, so a slot's teardown that comes after leaves them alone. */
   private destroyElements(): void {
-    const { walletElement, cardElement } = this;
-    this.walletElement = null;
+    const elements = [...WALLET_KINDS.map((kind) => this.walletElements[kind]), this.cardElement];
+    this.walletElements = { applePay: null, googlePay: null };
+    this.walletGroups = { applePay: null, googlePay: null };
     this.cardElement = null;
-    this.walletGroup = null;
     this.cardGroup = null;
-    if (walletElement !== null) takeDown(() => { walletElement.destroy(); });
-    if (cardElement !== null) takeDown(() => { cardElement.destroy(); });
+    for (const element of elements) if (element !== null) takeDown(() => { element.destroy(); });
   }
 
   private dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.clearWalletTimer();
+    for (const kind of WALLET_KINDS) this.clearWalletTimer(kind);
     if (this.doneTimer !== null) {
       clearTimeout(this.doneTimer);
       this.doneTimer = null;

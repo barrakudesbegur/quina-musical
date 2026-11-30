@@ -76,7 +76,8 @@ interface Seed {
   readonly payment?: 'payNow' | 'atHandover';
   readonly handover?: 'table' | 'pickup' | 'place';
   readonly name?: string;
-  readonly wallet?: 'applePay' | 'googlePay' | null;
+  /** The wallets this phone has (the stand-in's elements report them): none by default. */
+  readonly wallets?: readonly ('applePay' | 'googlePay')[];
 }
 
 /** A phone with this cart, the table 🌵 and its last choices, on the Cistella (`&open=bar&tab=cistella`). */
@@ -98,14 +99,14 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
   };
   const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: 'k7m2q' };
   await page.addInitScript(
-    ({ ordering, player, wallet }) => {
-      Object.assign(window, { __fakeStripe: { wallet, walletCard: '4242424242424242', threeDs: 'pass', connection: 'ok', confirms: [], walletFailures: 0, groups: [] } });
+    ({ ordering, player, wallets }) => {
+      Object.assign(window, { __fakeStripe: { wallets, walletCard: '4242424242424242', threeDs: 'pass', connection: 'ok', confirms: [], walletFailures: 0, groups: [] } });
       if (sessionStorage.getItem('g-seeded') !== null) return;
       localStorage.setItem('quina.ordering.v1', JSON.stringify(ordering));
       localStorage.setItem('quina.player.v1', JSON.stringify(player));
       sessionStorage.setItem('g-seeded', '1');
     },
-    { ordering, player, wallet: seed.wallet ?? null },
+    { ordering, player, wallets: seed.wallets ?? [] },
   );
   if (!REAL) await useFakeStripe(page, MOCK);
   await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
@@ -178,8 +179,16 @@ const fakeStripe = (page: Page) =>
         confirms: { captureMethod: string; paymentMethodConfiguration: string; amount: number; returnUrl: string }[];
         walletFailures: number;
         lastSheet?: unknown;
+        mounts: Record<string, number>;
       },
   );
+
+/** «Com pagues?»'s options in order (their labels), and the one picked. */
+const methodCard = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true });
+const payOptionsShown = (page: Page) => page.getByTestId('cart-screen').getByRole('radiogroup', { name: 'Com pagues?' }).getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-labelledby') === null ? '' : (document.getElementById(radio.getAttribute('aria-labelledby') ?? '')?.textContent ?? '')));
+/** Tap an option of «Com pagues?» (its card: the radio itself lies invisible under it). */
+const pick = (page: Page, label: string) => page.getByTestId('cart-screen').getByRole('radiogroup', { name: 'Com pagues?' }).getByText(label, { exact: true }).click();
+const walletButton = (page: Page, wallet: 'applePay' | 'googlePay') => page.getByTestId(`wallet-${wallet}`).locator('[data-fake-wallet]');
 
 // ---- the four card cases -----------------------------------------------------------------------------------------
 test('4242: the order placed paying now, paid, and the Order page takes the Cistella’s place', async ({ page }) => {
@@ -261,32 +270,102 @@ test('a cancel after paying refunds it', async ({ page }) => {
 });
 
 // ---- the wallet and paying at handover ---------------------------------------------------------------------------
+// The default per phone: Apple Pay where it works, else Google Pay, else «Targeta»; each wallet listed only where it works.
+const PHONES = [
+  { wallets: ['applePay'], listed: ['Apple Pay', 'Targeta', 'En rebre-ho'], picked: 'Apple Pay', shot: 'y-apple-pay' },
+  { wallets: ['googlePay'], listed: ['Google Pay', 'Targeta', 'En rebre-ho'], picked: 'Google Pay', shot: 'y-google-pay' },
+  { wallets: ['applePay', 'googlePay'], listed: ['Apple Pay', 'Google Pay', 'Targeta', 'En rebre-ho'], picked: 'Apple Pay', shot: 'y-both-wallets' },
+  { wallets: [], listed: ['Targeta', 'En rebre-ho'], picked: 'Targeta', shot: 'y-no-wallet' },
+] as const;
+for (const phone of PHONES) {
+  test(`the default with ${phone.wallets.length === 0 ? 'no wallet' : phone.wallets.join(' and ')}: ${phone.picked}, listed ${phone.listed.join(', ')}`, async ({ page }) => {
+    test.skip(REAL, 'the stand-in decides the wallets');
+    await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }], wallets: phone.wallets });
+    await expect(methodCard(page, phone.picked)).toBeChecked();
+    await expect(page.getByTestId('pay-method-wait')).toHaveCount(0);
+    expect(await payOptionsShown(page)).toEqual(phone.listed);
+    if (phone.picked === 'Targeta') {
+      await expect(page.getByTestId('card-form')).toBeVisible();
+      await expect(orderButton(page)).toBeVisible();
+      await expect(orderButton(page)).toHaveText(/Demana i paga 5,00/u);
+    } else {
+      await expect(walletButton(page, phone.picked === 'Apple Pay' ? 'applePay' : 'googlePay')).toBeVisible();
+      await expect(orderButton(page)).toBeHidden();
+      await expect(page.getByTestId('card-form')).toHaveCount(0);
+    }
+    await page.getByRole('radiogroup', { name: 'Com pagues?' }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shotBoth(page, phone.shot);
+  });
+}
+
+test('switching methods: the bottom button and the card form follow the pick, and no wallet element is made again', async ({ page }) => {
+  test.skip(REAL, 'the stand-in decides the wallets');
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], wallets: ['applePay', 'googlePay'] });
+  await expect(walletButton(page, 'applePay')).toBeVisible();
+  await pick(page, 'Targeta');
+  await expect(page.getByTestId('card-form')).toBeVisible();
+  await expect(orderButton(page)).toBeVisible();
+  await expect(orderButton(page)).toHaveText(/Demana i paga 2,50/u);
+  await expect(walletButton(page, 'applePay')).toBeHidden();
+  await page.getByRole('radiogroup', { name: 'Com pagues?' }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shotBoth(page, 'y-card-picked');
+  await pick(page, 'Google Pay');
+  await expect(walletButton(page, 'googlePay')).toBeVisible();
+  await expect(walletButton(page, 'applePay')).toBeHidden();
+  await expect(orderButton(page)).toBeHidden();
+  await expect(page.getByTestId('card-form')).toHaveCount(0);
+  await pick(page, 'En rebre-ho');
+  await expect(orderButton(page)).toBeVisible();
+  await expect(orderButton(page)).toContainText('Pagues en rebre-ho');
+  await expect(walletButton(page, 'googlePay')).toBeHidden();
+  await pick(page, 'Apple Pay');
+  await expect(walletButton(page, 'applePay')).toBeVisible();
+  // The pick is kept this visit: back to the menu and in again, Apple Pay is still the one.
+  await page.locator('.drawer--bar .sheet__back').click();
+  await page.locator('[data-testid="cart-bar"] button').click();
+  await expect(methodCard(page, 'Apple Pay')).toBeChecked();
+  const fake = await fakeStripe(page);
+  expect(fake.mounts).toEqual({ applePay: 2, googlePay: 2 });
+  expect(await orders()).toEqual([]);
+});
+
 test('a wallet (Apple Pay here): its button is the action, the sheet gets the lines, and it pays', async ({ page }) => {
   test.skip(REAL, 'no wallet in headless Chrome');
-  await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }, { name: 'Patates xips', quantity: 1 }], wallet: 'applePay' });
-  await expect(page.getByText('Apple Pay o targeta')).toBeVisible();
-  await expect(page.getByText('Paga amb targeta')).toBeVisible();
-  await expect(orderButton(page)).toHaveCount(0);
-  await shotBoth(page, 'g-wallet');
-  await page.locator('[data-fake-wallet]').click();
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }, { name: 'Patates xips', quantity: 1 }], wallets: ['applePay'] });
+  await expect(methodCard(page, 'Apple Pay')).toBeChecked();
+  await walletButton(page, 'applePay').click();
   await expect(sheetTitle(page)).toHaveText(/Comanda \d+/u);
   const fake = await fakeStripe(page);
   expect(fake.lastSheet).toEqual({ lineItems: [{ name: '2 × Birra', amount: 500 }, { name: 'Patates xips', amount: 150 }] });
   expect((await orders()).map((o) => [o.status, o.paymentState])).toEqual([['placed', 'paid']]);
 });
 
-test('no wallet here: the card form is the way («Amb targeta»), and «Paga amb targeta» opens it next to a wallet', async ({ page }) => {
+test('«Targeta» picked next to Google Pay pays by card, never through the wallet', async ({ page }) => {
   test.skip(REAL, 'the stand-in decides the wallets');
-  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], wallet: 'googlePay' });
-  await expect(page.getByTestId('card-form')).toHaveCount(0);
-  await page.getByText('Paga amb targeta').click();
-  await expect(page.getByTestId('card-form')).toBeVisible();
-  await expect(orderButton(page)).toHaveText(/Demana i paga 2,50/u);
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], wallets: ['googlePay'] });
+  await pick(page, 'Targeta');
+  await typeCard(page, CARDS.ok);
+  await orderButton(page).click();
+  await expect(sheetTitle(page)).toHaveText(/Comanda \d+|La teva comanda/u, { timeout: 30_000 });
+  await expect.poll(async () => (await orders()).map((o) => [o.status, o.paymentState])).toEqual([['placed', 'paid']]);
+  expect((await fakeStripe(page)).lastSheet).toBeUndefined();
+});
+
+test('Google Pay picked: its own button pays through its sheet', async ({ page }) => {
+  test.skip(REAL, 'the stand-in decides the wallets');
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], wallets: ['googlePay'] });
+  await expect(methodCard(page, 'Google Pay')).toBeChecked();
+  await walletButton(page, 'googlePay').click();
+  await expect(sheetTitle(page)).toHaveText(/Comanda \d+/u);
+  expect((await orders()).map((o) => [o.status, o.paymentState])).toEqual([['placed', 'paid']]);
 });
 
 test('paying at handover: «Demana · 5,00 €», placed with its number, no payment', async ({ page }) => {
   await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }], payment: 'atHandover', handover: 'pickup' });
   await expect(orderButton(page)).toContainText('Pagues en rebre-ho');
+  await page.getByRole('radiogroup', { name: 'Com pagues?' }).scrollIntoViewIfNeeded();
   await shotBoth(page, 'g-later');
   await orderButton(page).click();
   await expect(sheetTitle(page)).toHaveText(/Comanda \d+/u);

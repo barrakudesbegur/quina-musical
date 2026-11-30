@@ -1,16 +1,22 @@
 <script lang="ts">
   // Paying an order that awaits its payment (UX.md § 3.5, § 4.7: «Pendent de pagar» with «Paga · 14,00 €»), for agent
-  // H's Order page: the same pay area as the Cistella's (PayArea: the wallet's button and «Paga amb targeta», the card
-  // form, the legal lines, the failure), paying this order's balance through `createOnlinePayment`, never placing
-  // another. Paid: «Pagada ✓» at once (the store's `paidHere`), the `paid` cue and buzz; the page follows the order.
+  // H's Order page: «Com pagues?» with the Cistella's pay-now options (Apple Pay, Google Pay where they work, «Targeta»;
+  // the pick is the store's, shared with the Cistella), and the same pay area (PayArea: the picked wallet's button or
+  // ours, the card form, the legal lines, the failure), paying this order's balance through `createOnlinePayment`,
+  // never placing another. Paid: «Pagada ✓» at once (the store's `paidHere`), the `paid` cue and buzz; the page follows the order.
   // Mount it while the order is `awaitingPayment`: <PayOrder {store} {host} orderId={order.id} amountCents={order.money.balanceCents} />
   import { untrack } from 'svelte';
-  import { cardShown, payAction } from '../logic/checkout.ts';
+  import RadioCardGroup from '../../../../packages/ui/components/RadioCardGroup.svelte';
+  import { haptic, tick } from '../haptics.ts';
+  import { payAction } from '../logic/checkout.ts';
+  import { shownMethod, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
   import type { OrderingHost } from '../screens/types.ts';
+  import { O } from '../strings.ts';
   import CardForm from './CardForm.svelte';
   import PayArea from './PayArea.svelte';
+  import PayMethodCards from './PayMethodCards.svelte';
 
   interface Props {
     store: OrderingStore;
@@ -21,6 +27,7 @@
   }
 
   let { store, host, orderId, amountCents }: Props = $props();
+  const uid = $props.id();
 
   const flow = new PayFlow({
     store: untrack(() => store),
@@ -47,6 +54,7 @@
     flow.syncAmount();
   });
 
+  const method = $derived(shownMethod(store.payMethod, flow.wallets));
   const action = $derived(
     payAction({
       phase: flow.phase,
@@ -60,12 +68,16 @@
       handoverReady: true,
       waitS: 0,
       stripe: flow.stripeState,
-      wallet: flow.wallet,
-      cardOpen: flow.cardOpen,
+      method,
       totalCents: flow.phase.kind === 'unpaid' ? flow.phase.amountCents : amountCents,
     }),
   );
-  const showCard = $derived(cardShown('payNow', flow.wallet, flow.cardOpen));
+  const showCard = $derived(method === 'card');
+
+  function pickMethod(picked: PayMethod): void {
+    haptic('pick');
+    store.setPayMethod(picked);
+  }
 </script>
 
 {#snippet card()}
@@ -75,12 +87,18 @@
 {/snippet}
 
 <div class="pay-order" data-testid="pay-order">
+  <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.radio-card'} inert={flow.phase.kind === 'working'}>
+    <h3 class="pay-order__heading" id="{uid}-pay">{O.payTitle}</h3>
+    <RadioCardGroup labelledby="{uid}-pay">
+      <PayMethodCards wallets={flow.wallets} picked={method} minimumNote={null} onpick={pickMethod} />
+    </RadioCardGroup>
+  </section>
   <PayArea
     {flow}
     {action}
     totalCents={flow.phase.kind === 'unpaid' ? flow.phase.amountCents : amountCents}
     event={store.event}
-    walletWanted={flow.online}
+    walletsWanted={true}
     letGo={false}
     resumed={0}
     onorder={() => {
@@ -98,6 +116,26 @@
   @layer app {
     .pay-order {
       display: grid;
+      gap: var(--space-4);
+    }
+
+    .pay-order__methods {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+      /* The wallets' marks and the card's icon take one width, so the labels line up. */
+      --radio-card-icon-slot: 2.875rem;
+    }
+
+    /* As the Cistella's section headings. */
+    .pay-order__heading {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      font-weight: 900;
+      letter-spacing: var(--title-tracking-sm);
+      text-transform: uppercase;
+      text-wrap: balance;
     }
   }
 </style>

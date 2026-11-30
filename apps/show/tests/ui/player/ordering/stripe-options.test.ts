@@ -4,7 +4,7 @@
 // look and the other methods off, the card form without wallets or Link, and the look from the design system's tokens.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARD_OPTIONS, elementsOptions, stripeAppearance, stripeFonts, walletOptions } from '../../../../../player/ordering/pay/stripe-options.ts';
+import { CARD_OPTIONS, WALLET_BUTTON_HEIGHT, elementsOptions, pixels, stripeAppearance, stripeFonts, walletAppearance, walletOptions } from '../../../../../player/ordering/pay/stripe-options.ts';
 
 const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
 
@@ -23,18 +23,28 @@ test('the Elements groups: the deferred-intent flow with the amount shown, EUR, 
   assert.equal('paymentMethodTypes' in options || 'allowedPaymentMethodTypes' in options, false, "an allowlist can't confirm comandes's automatic-methods intents");
 });
 
-test("the wallet's button: plain, white, 48 px, every other method off, the seller's name on the sheet", () => {
-  assert.deepEqual(walletOptions('Associació Juvenil Barrakudes'), {
+test("each wallet's element: that wallet alone, its plain button, white, 55 px, every other method off, the seller's name on the sheet", () => {
+  assert.equal(WALLET_BUTTON_HEIGHT, 55, "Stripe's most (40–55 px)");
+  assert.deepEqual(walletOptions('applePay', 'Associació Juvenil Barrakudes'), {
     buttonType: { applePay: 'plain', googlePay: 'plain' },
     buttonTheme: { applePay: 'white', googlePay: 'white' },
-    buttonHeight: 48,
-    paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
+    buttonHeight: 55,
+    paymentMethods: { applePay: 'auto', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
     business: { name: 'Associació Juvenil Barrakudes' },
   });
-  assert.equal('business' in walletOptions(null), false);
+  assert.deepEqual(walletOptions('googlePay', null).paymentMethods, { applePay: 'never', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' });
+  assert.equal('business' in walletOptions('googlePay', null), false);
 });
 
-test('the card form: no wallets (they are the button above it) and no Link', () => {
+test("the wallets' buttons take our order button's radius, in pixels", () => {
+  assert.deepEqual(walletAppearance(() => '1.25rem'), { variables: { borderRadius: '20px' } });
+  assert.deepEqual(walletAppearance(() => ' 18px '), { variables: { borderRadius: '18px' } });
+  assert.deepEqual(walletAppearance(() => ''), { variables: { borderRadius: '20px' } }, 'no token: the DS default');
+  assert.equal(pixels('0.875rem', '1px'), '14px');
+  assert.equal(pixels('calc(1rem + 2px)', '20px'), '20px', 'anything else: the fallback');
+});
+
+test('the card form: no wallets (they have their own elements) and no Link', () => {
   assert.deepEqual(CARD_OPTIONS, { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never', link: 'never' } });
 });
 

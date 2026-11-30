@@ -38,6 +38,7 @@ import {
   type Tables,
 } from '../../../packages/comandes/index.ts';
 import type { OrderingOn } from '../../../packages/protocol/ordering-config.ts';
+import type { PayMethod } from './logic/pay-method.ts';
 import type { CookieJarLike, StorageLike } from '../logic/storage.ts';
 import {
   acknowledgePrices,
@@ -197,6 +198,11 @@ export class OrderingStore {
   customer = $state.raw<KeptCustomer | null>(null);
   /** When the cart last changed (the update gate waits a few seconds after it: logic/update-gate.ts). */
   cartTouchedAtMs = $state(0);
+  /**
+   * How the player picked to pay now this visit (Apple Pay, Google Pay, the card; null: the default, logic/pay-method.ts).
+   * Kept in memory only, so the Cistella and an order's page share it while the app is open; never saved.
+   */
+  payMethod = $state<PayMethod | null>(null);
 
   // ---- what's happening ------------------------------------------------------------------------------------------
   placing = $state.raw<Placing | null>(null);
@@ -641,6 +647,11 @@ export class OrderingStore {
     this.data = withCheckout(this.data, patch);
     this.checkout = this.data.checkout;
     this.save();
+  }
+
+  /** «Com pagues?»: Apple Pay, Google Pay or the card picked (paying now). */
+  setPayMethod(method: PayMethod): void {
+    this.payMethod = method;
   }
 
   /** The Cistella's payment started or ended (agent G): the app never reloads into an update meanwhile. */

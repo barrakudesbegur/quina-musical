@@ -1,8 +1,8 @@
 <script lang="ts">
   // The card form (UX.md § 7.2): Stripe's Payment Element in its own box under «Com pagues?», with our Catalan label
-  // outside Stripe's iframe and «El pagament el fa Stripe. No guardem la targeta.» under it. Opened by «Paga amb
-  // targeta», or at once where no wallet shows; it crossfades in (`wallet-in`'s card side). While Stripe.js loads, the
-  // box keeps its height, still.
+  // outside Stripe's iframe and «El pagament el fa Stripe. No guardem la targeta.» under it. Shown while «Targeta» is
+  // picked in «Com pagues?» (the default where no wallet works); it fades in (`card-form-in`). While Stripe.js loads,
+  // the box keeps its height, still.
   import type { PayFlow } from '../pay/flow.svelte.ts';
   import { O } from '../strings.ts';
 

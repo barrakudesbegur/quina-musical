@@ -1,15 +1,17 @@
 // Stripe's options for paying from the phone (UX.md § 7), pure: the Elements groups in the deferred-intent flow (the
-// amount shown, EUR, comandes's `captureMethod` and `paymentMethodConfiguration`), the Express Checkout Element's buttons, the card form, and their look
-// from the design system's tokens. stripe.ts loads Stripe.js; flow.svelte.ts uses both.
+// amount shown, EUR, comandes's `captureMethod` and `paymentMethodConfiguration`), each wallet's Express Checkout
+// Element and its button, the card form, and their looks from the design system's tokens. stripe.ts loads Stripe.js;
+// flow.svelte.ts uses both.
 import type { Appearance, CustomFontSource, StripeElementsOptionsMode, StripeExpressCheckoutElementOptions, StripePaymentElementOptions } from '@stripe/stripe-js';
 import type { PublicEvent } from '../../../../packages/comandes/index.ts';
+import type { WalletKind } from '../logic/pay-method.ts';
 
 export type StripePublic = NonNullable<PublicEvent['stripe']>;
 
 /**
  * An Elements group in the deferred-intent flow: the amount shown, EUR, comandes's capture method and its Payment
- * Method Configuration (card, Apple Pay and Google Pay only: the PaymentIntent uses the same one, so both groups, the
- * wallet's and the card form's, offer exactly what comandes's intent takes).
+ * Method Configuration (card, Apple Pay and Google Pay only: the PaymentIntent uses the same one, so every group, each
+ * wallet's and the card form's, offers exactly what comandes's intent takes).
  */
 export function elementsOptions(amountCents: number, stripe: StripePublic, appearance: Appearance, fonts: readonly CustomFontSource[]): StripeElementsOptionsMode {
   return {
@@ -37,21 +39,45 @@ export function stripeFonts(files: readonly FontFile[], base: string): CustomFon
   return files.map(({ weight, url }) => ({ family: 'Nunito', src: `url(${new URL(url, base).href}) format('woff2')`, weight, style: 'normal', display: 'swap' }));
 }
 
+/** How tall the wallets' buttons are: Stripe's most (its range is 40–55 px), the nearest to our order button's. */
+export const WALLET_BUTTON_HEIGHT = 55;
+
 /**
- * The Express Checkout Element (§ 7.1): the wallets' plain buttons (the logo alone, so no Spanish beside our Catalan),
- * white on the dark sheet, 48 px, every other method off; the seller's name on the sheet.
+ * One wallet's Express Checkout Element (§ 7.1): only that wallet (so its own button is the one shown when the player
+ * picks it, and its availability is its own), every other method off; the wallet's plain button (its mark alone: no
+ * words in another language beside our Catalan, § 7.1), white on the night ground (Apple: "Use on dark-color
+ * backgrounds"; Google: "Use light buttons on dark or colorful backgrounds"), as tall as Stripe allows; the seller's
+ * name on the sheet.
  */
-export function walletOptions(businessName: string | null): StripeExpressCheckoutElementOptions {
+export function walletOptions(kind: WalletKind, businessName: string | null): StripeExpressCheckoutElementOptions {
+  const only = (wallet: WalletKind): 'auto' | 'never' => (wallet === kind ? 'auto' : 'never');
   return {
     buttonType: { applePay: 'plain', googlePay: 'plain' },
     buttonTheme: { applePay: 'white', googlePay: 'white' },
-    buttonHeight: 48,
-    paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
+    buttonHeight: WALLET_BUTTON_HEIGHT,
+    paymentMethods: { applePay: only('applePay'), googlePay: only('googlePay'), link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
     ...(businessName === null ? {} : { business: { name: businessName } }),
   };
 }
 
-/** The card form (§ 7.2): the wallets are the button above it, so none here, and no Link. */
+/** A CSS length as Stripe takes it (pixels): «1.25rem» → «20px» (the root's 16 px), «14px» as it is. */
+export function pixels(length: string, fallback: string): string {
+  const value = length.trim();
+  const rem = /^(\d+(?:\.\d+)?)rem$/u.exec(value);
+  if (rem?.[1] !== undefined) return `${String(Number(rem[1]) * 16)}px`;
+  return /^\d+(?:\.\d+)?px$/u.test(value) ? value : fallback;
+}
+
+/**
+ * The wallets' buttons' look (§ 7.1): only the corner radius is ours to set (through the Appearance API's
+ * `borderRadius`), and it's our order button's (`--radius-lg`), as Apple asks ("Adjust the corner radius to match the
+ * appearance of other buttons") and Google allows ("Fine-tune the button's corner roundness").
+ */
+export function walletAppearance(token: (name: string) => string): Appearance {
+  return { variables: { borderRadius: pixels(token('--radius-lg'), '20px') } };
+}
+
+/** The card form (§ 7.2): the wallets have their own elements, so none here, and no Link. */
 export const CARD_OPTIONS: StripePaymentElementOptions = {
   layout: 'tabs',
   wallets: { applePay: 'never', googlePay: 'never', link: 'never' },

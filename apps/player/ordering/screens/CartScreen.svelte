@@ -3,9 +3,12 @@
   // - The lines (CartLine): the stepper, «Canvia» (the product page on that line), and each line's problem with its fix.
   // - «Com t'ho donem?»: «A la taula 🌵» (the saved table, chosen first: Q4), «A la barra», «En un altre lloc» (a place
   //   typed in); «Canviar taula» opens the table picker. «Com et cridem?», optional.
-  // - «Com pagues?»: «Ara» (hidden while card payments are off) or «En rebre-ho» (only where the event allows unpaid
-  //   orders; disabled with its reason past the limits). The card form opens under it.
-  // - The footer (PayArea): the total with VAT, the legal lines and the pay action.
+  // - «Com pagues?»: Apple Pay, Google Pay (each where it works on this phone) and «Targeta» (all hidden while card
+  //   payments are off), or «En rebre-ho» (only where the event allows unpaid orders; disabled with its reason past the
+  //   limits). The default is Apple Pay, else Google Pay, else the card (logic/pay-method.ts). The card form opens under
+  //   it with «Targeta» picked.
+  // - The footer (PayArea): the total with VAT, the legal lines and the pay action, which follows the pick (the
+  //   wallet's own button, or ours).
   // The choices are the phone's (the store keeps them for the next order). The order is placed with one tap (or the
   // wallet's sheet); a refusal keeps the cart and shows what to fix; a payment that fails keeps the order, and the next
   // attempt pays that same order. Placed or paid, the Order page takes this page's place (`order-sent`).
@@ -26,11 +29,11 @@
   import CardForm from '../components/CardForm.svelte';
   import CartLine from '../components/CartLine.svelte';
   import PayArea from '../components/PayArea.svelte';
+  import PayMethodCards from '../components/PayMethodCards.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { lineMax, type CartView } from '../logic/cart.ts';
   import {
     blockNotice,
-    cardShown,
     cleanText,
     handoverInput,
     laterBlockText,
@@ -38,7 +41,6 @@
     NO_REFUSALS,
     optionName,
     payAction,
-    payNowSub,
     payOptions,
     priceNotice,
     refusalView,
@@ -56,6 +58,7 @@
     type PayRefusals,
   } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
+  import { shownMethod, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderRefusal } from '../logic/place.ts';
   import type { PlaceInput } from '../model.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
@@ -99,6 +102,12 @@
   function pickPayment(choice: PaymentChoice): void {
     haptic('pick');
     store.setCheckout({ payment: choice });
+  }
+
+  /** Apple Pay, Google Pay or «Targeta»: paying now, that way (the bottom button follows: `pay-swap`). */
+  function pickMethod(method: PayMethod): void {
+    store.setPayMethod(method);
+    pickPayment('payNow');
   }
 
   function saveTexts(): void {
@@ -266,6 +275,10 @@
   const pendingMinutes = $derived(unpaid === null ? null : minutesLeft(store.order(unpaid.orderId)?.expiresAt, now));
 
   // ---- the action ----------------------------------------------------------------------------------------------------
+  /** Paying now: chosen, or an order placed from this cart that's still to pay. */
+  const payNow = $derived(payment === 'payNow' || unpaid !== null);
+  /** How: the player's pick this visit while it works here, else Apple Pay, Google Pay or the card (null: still asking). */
+  const method = $derived(shownMethod(store.payMethod, flow.wallets));
   const action = $derived(
     payAction({
       phase: flow.phase,
@@ -278,13 +291,12 @@
       payment,
       handoverReady: handoverInput(store.checkout.handover, store.tableId, place) !== null,
       waitS,
-      stripe: payment === 'payNow' || unpaid !== null ? flow.stripeState : 'off',
-      wallet: flow.wallet,
-      cardOpen: flow.cardOpen,
+      stripe: payNow ? flow.stripeState : 'off',
+      method,
       totalCents: unpaid?.amountCents ?? view.totalCents,
     }),
   );
-  const showCard = $derived(unpaid !== null ? flow.cardOpen || flow.wallet === 'none' : cardShown(payment, flow.wallet, flow.cardOpen));
+  const showCard = $derived(payNow && method === 'card');
 
   function order(): void {
     if (action.kind === 'reload') {
@@ -364,7 +376,7 @@
     {action}
     totalCents={unpaid?.amountCents ?? view.totalCents}
     event={store.event}
-    walletWanted={(payment === 'payNow' || unpaid !== null) && flow.online && store.block === null}
+    walletsWanted={options.now || unpaid !== null}
     letGo={unpaid !== null && !working}
     {resumed}
     onorder={order}
@@ -484,22 +496,17 @@
 
     <section class="cart-screen__section" aria-labelledby="{uid}-pay">
       <h3 class="cart-screen__heading" id="{uid}-pay">{O.payTitle}</h3>
-      <div use:tick={'.radio-card'} inert={working || unpaid !== null}>
+      <div class="cart-screen__pay" use:tick={'.radio-card'} inert={working}>
         <RadioCardGroup labelledby="{uid}-pay">
-          {#if options.now}
-            <RadioCard
-              icon="card-pay"
-              label={O.payNow}
-              sub={payNowSub(flow.wallet)}
-              disabled={options.nowMinimumCents !== null}
-              note={options.nowMinimumCents === null ? null : O.amountTooLow(euro(options.nowMinimumCents))}
-              checked={payment === 'payNow'}
-              onchange={() => {
-                pickPayment('payNow');
-              }}
+          {#if options.now || unpaid !== null}
+            <PayMethodCards
+              wallets={flow.wallets}
+              picked={payNow ? method : null}
+              minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
+              onpick={pickMethod}
             />
           {/if}
-          {#if options.later}
+          {#if options.later && unpaid === null}
             <RadioCard
               icon="hand"
               label={O.payLater}
@@ -514,7 +521,7 @@
           {/if}
         </RadioCardGroup>
       </div>
-      {#if showCard && (payment === 'payNow' || unpaid !== null)}
+      {#if showCard}
         <div inert={working}>
           <CardForm {flow} />
         </div>
@@ -553,6 +560,11 @@
       letter-spacing: var(--title-tracking-sm);
       text-transform: uppercase;
       text-wrap: balance;
+    }
+
+    /* The wallets' marks and the line icons take one width, so the four labels line up. */
+    .cart-screen__pay {
+      --radio-card-icon-slot: 2.875rem;
     }
 
     .cart-screen :global(.cart-screen__table) {

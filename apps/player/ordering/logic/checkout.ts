@@ -19,6 +19,7 @@ import { sameLine, type CartLine, type CartLineView } from './cart.ts';
 import { euro } from './money.ts';
 import type { CheckoutChoices } from './persist.ts';
 import type { OrderRefusal } from './place.ts';
+import type { PayMethod, WalletKind } from './pay-method.ts';
 
 export type HandoverChoice = CheckoutChoices['handover'];
 
@@ -57,9 +58,9 @@ export const CARD_MINIMUM_CENTS = 50;
 
 /** «Com pagues?»: the options shown, and why one can't be picked now. */
 export interface PayOptions {
-  /** «Ara»: card payments are on (`PublicEvent.stripe`). */
+  /** Paying now (Apple Pay, Google Pay, «Targeta»): card payments are on (`PublicEvent.stripe`). */
   readonly now: boolean;
-  /** «Ara» is disabled: the total is under the card minimum («Amb targeta, mínim 0,50 €»). */
+  /** Paying now is disabled: the total is under the card minimum («Amb targeta, mínim 0,50 €»). */
   readonly nowMinimumCents: number | null;
   /** «En rebre-ho»: the event allows unpaid orders. */
   readonly later: boolean;
@@ -108,31 +109,6 @@ export function shownPayment(choice: PaymentChoice, options: PayOptions): Paymen
   if (choice === 'atHandover' && laterOk) return 'atHandover';
   if (nowOk) return 'payNow';
   return laterOk ? 'atHandover' : null;
-}
-
-/** The wallet the Express Checkout Element offers here: not reported yet, none, or the phone's own. */
-export type Wallet = 'unknown' | 'none' | 'applePay' | 'googlePay';
-
-/** From the element's `ready` (or `availablepaymentmethodschange`): Apple Pay first, as Stripe draws it. */
-export function walletOf(methods: { readonly applePay: boolean; readonly googlePay: boolean } | null | undefined): Wallet {
-  if (methods === null || methods === undefined) return 'none';
-  if (methods.applePay) return 'applePay';
-  return methods.googlePay ? 'googlePay' : 'none';
-}
-
-/** «Ara»'s sub: «Apple Pay o targeta», «Google Pay o targeta», or «Amb targeta». */
-export function payNowSub(wallet: Wallet): string {
-  switch (wallet) {
-    case 'applePay':
-      return O.payNowSub('Apple Pay');
-    case 'googlePay':
-      return O.payNowSub('Google Pay');
-    case 'unknown':
-    case 'none':
-      return O.payNowCardOnly;
-    default:
-      return wallet satisfies never;
-  }
 }
 
 // ---- paying ------------------------------------------------------------------------------------------------------
@@ -285,8 +261,8 @@ export type StripeState = 'off' | 'loading' | 'ready' | 'failed';
 export type PayAction =
   /** Disabled, saying why or what to do instead («Treu el cartró per demanar», «Sense connexió»). */
   | { readonly kind: 'blocked'; readonly label: string }
-  /** The wallet's button is the action (paying now, the card form closed): no green button, «Paga amb targeta» under it. */
-  | { readonly kind: 'wallet' }
+  /** The picked wallet's own button is the action (Stripe's Express Checkout Element): no green button. */
+  | { readonly kind: 'wallet'; readonly wallet: WalletKind }
   | { readonly kind: 'go'; readonly label: string; readonly sub: string | null }
   /** Stripe.js didn't load: «Torna-ho a provar» loads it again. */
   | { readonly kind: 'reload'; readonly label: string }
@@ -310,8 +286,8 @@ export interface ActionInput {
   /** Seconds the button still waits after `rateLimited`. */
   readonly waitS: number;
   readonly stripe: StripeState;
-  readonly wallet: Wallet;
-  readonly cardOpen: boolean;
+  /** How the player pays now (logic/pay-method.ts `shownMethod`); null while the wallets haven't answered. */
+  readonly method: PayMethod | null;
   /** What the button names: the cart's total, or what the placed order owes. */
   readonly totalCents: number;
 }
@@ -357,13 +333,9 @@ export function payAction(input: ActionInput): PayAction {
     default:
       return input.stripe satisfies never;
   }
-  const walletFirst = !input.cardOpen && (input.wallet === 'applePay' || input.wallet === 'googlePay' || input.wallet === 'unknown');
-  return walletFirst ? { kind: 'wallet' } : { kind: 'go', label, sub: null };
-}
-
-/** Whether the card form shows: paying now, and the player chose it, or there's no wallet here. */
-export function cardShown(payment: PaymentChoice | null, wallet: Wallet, cardOpen: boolean): boolean {
-  return payment === 'payNow' && (cardOpen || wallet === 'none');
+  // Until the wallets have answered (a fraction of a second, Stripe preloaded), the button waits as it does for Stripe.
+  if (input.method === null) return { kind: 'busy', label };
+  return input.method === 'card' ? { kind: 'go', label, sub: null } : { kind: 'wallet', wallet: input.method };
 }
 
 // ---- refusals and notices ----------------------------------------------------------------------------------------
@@ -378,9 +350,9 @@ export interface NoticeView {
 /** What a refusal changes on the Cistella (§ 3.4's table). */
 export interface RefusalView {
   readonly notice: NoticeView | null;
-  /** «En rebre-ho» is disabled («Ja en tens una per pagar») and «Ara» chosen: `unpaidLimitReached`. */
+  /** «En rebre-ho» is disabled («Ja en tens una per pagar») and paying now chosen: `unpaidLimitReached`. */
   readonly laterRefused: boolean;
-  /** «Ara» is disabled under this amount and «En rebre-ho» chosen: `amountTooLow`. */
+  /** Paying now is disabled under this amount and «En rebre-ho» chosen: `amountTooLow`. */
   readonly minimumCents: number | null;
   /** Seconds the button waits, counting down (`rateLimited`). */
   readonly waitS: number;

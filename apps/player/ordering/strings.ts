@@ -71,16 +71,15 @@ export const O = {
   nameOptional: 'opcional',
   namePlaceholder: 'El teu nom',
   payTitle: 'Com pagues?',
-  payNow: 'Ara',
-  /** «Apple Pay o targeta», «Google Pay o targeta»; with no wallet, `payNowCardOnly`. */
-  payNowSub: (w: string) => `${w} o targeta`,
-  payNowCardOnly: 'Amb targeta',
+  /** «Com pagues?»'s card option (Apple Pay and Google Pay go by their brands' own names, logic/pay-method.ts). */
+  payCard: 'Targeta',
+  /** The sub of Apple Pay, Google Pay and «Targeta»: they pay now, as «En rebre-ho» doesn't. */
+  payNowSub: 'Pagues ara',
   payLater: 'En rebre-ho',
   payLaterSub: 'En efectiu o amb targeta',
   payLaterBusy: 'Ja en tens una per pagar',
   payLaterOver: (x: string) => `Passa de ${x}: paga-la ara`,
-  payByCard: 'Paga amb targeta',
-  cardTitle: 'Targeta',
+  cardTitle: 'Dades de la targeta',
   stripeNote: 'El pagament el fa Stripe. No guardem la targeta.',
   total: 'Total',
   vatIncluded: 'IVA inclòs',

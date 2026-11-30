@@ -1,10 +1,12 @@
 <script lang="ts">
   // The pay area (UX.md § 4.5's footer, § 7, § 8): the total with VAT (it ticks), the legal lines, the payment's
-  // failure, and the action: the wallet's button (Stripe's Express Checkout Element: Apple Pay, Google Pay) with «Paga
-  // amb targeta» under it, or the order button («Demana i paga 7,50 €», «Demana · 2,50 €», «Torna-ho a provar · 3,00 €»,
-  // or why it can't be tapped now), and «Deixa-ho estar» for an order left unpaid. The Cistella's sticky footer, and
-  // the body of PayOrder on an order's page. Its motion: `wallet-in`, `pay-button` (press, busy, ✓ done, the refused
-  // shake and red ring), `total-tick`, `ordering-resumed`'s pop.
+  // failure, and the action, which follows «Com pagues?»'s pick ("each method has its button"): Apple Pay's or Google
+  // Pay's own button (each wallet's Express Checkout Element, both kept mounted in one place, one over the other, so
+  // each can say whether it works here and a pick never reloads one), or our order button («Demana i paga 7,50 €»,
+  // «Demana · 2,50 €», «Torna-ho a provar · 3,00 €», or why it can't be tapped now); and «Deixa-ho estar» for an order
+  // left unpaid. The Cistella's sticky footer, and the body of PayOrder on an order's page. Its motion: `pay-swap` (the
+  // buttons crossfade in place), `pay-button` (press, busy, ✓ done, the refused shake and red ring), `total-tick`,
+  // `ordering-resumed`'s pop.
   import { untrack, type Snippet } from 'svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
@@ -14,6 +16,7 @@
   import { ORDER } from '../actions.ts';
   import { tick } from '../haptics.ts';
   import { failureText, type PayAction } from '../logic/checkout.ts';
+  import { WALLET_KINDS } from '../logic/pay-method.ts';
   import { euro } from '../logic/money.ts';
   import type { PayFlow } from '../pay/flow.svelte.ts';
   import { O } from '../strings.ts';
@@ -24,8 +27,8 @@
     action: PayAction;
     totalCents: number;
     event: PublicEvent | null;
-    /** The wallet's slot is wanted (paying now with card payments on). */
-    walletWanted: boolean;
+    /** The wallets' elements are wanted (card payments on): mounted, hidden until picked, to say which work here. */
+    walletsWanted: boolean;
     /** «Deixa-ho estar» shows (an order placed and left unpaid). */
     letGo: boolean;
     /** Bumped when ordering is open again: the button pops (`ordering-resumed`). */
@@ -36,15 +39,16 @@
     card?: Snippet | undefined;
   }
 
-  let { flow, action, totalCents, event, walletWanted, letGo, resumed, onorder, onletgo, card }: Props = $props();
+  let { flow, action, totalCents, event, walletsWanted, letGo, resumed, onorder, onletgo, card }: Props = $props();
 
-  let buttonBox: HTMLDivElement | undefined = $state();
+  let actionBox: HTMLDivElement | undefined = $state();
   let ring = $state(false);
   const failure = $derived(flow.stripeState === 'failed' ? O.payLoadFailed : flow.failure === null ? null : failureText(flow.failure));
-  const walletKnown = $derived(flow.wallet === 'applePay' || flow.wallet === 'googlePay');
+  /** The wallet whose own button is the action now, or null: ours is. */
+  const walletShown = $derived(action.kind === 'wallet' ? action.wallet : null);
 
-  // A refusal or a failed payment: the button shakes once and wears the red ring for 1.2 s, with the refused thud
-  // (`pay-button`'s refused face; the buzz is the flow's).
+  // A refusal or a failed payment: the button shown (ours, or the wallet's, which can't wear a ring) shakes once, ours
+  // wears the red ring for 1.2 s, with the refused thud (`pay-button`'s refused face; the buzz is the flow's).
   let seenRefusals = 0;
   $effect(() => {
     const count = flow.refusals;
@@ -53,7 +57,8 @@
     untrack(() => {
       touchPress('refused');
       ring = true;
-      const el = buttonBox?.querySelector('button');
+      const shown = actionBox?.querySelector(':scope > [data-shown]');
+      const el = shown?.classList.contains('pay-area__wallet') === true ? shown : shown?.querySelector('button');
       if (el === undefined || el === null) return;
       el.removeAttribute('data-anim');
       requestAnimationFrame(() => {
@@ -62,7 +67,7 @@
     });
     const off = setTimeout(() => {
       ring = false;
-      buttonBox?.querySelector('button')?.removeAttribute('data-anim');
+      for (const el of actionBox?.querySelectorAll('[data-anim="refused-tap"]') ?? []) el.removeAttribute('data-anim');
     }, 1200);
     return () => {
       clearTimeout(off);
@@ -96,20 +101,18 @@
     <p class="pay-area__failure" role="alert">{failure}</p>
   {/if}
   {@render card?.()}
-  {#if walletWanted && flow.stripeState === 'ready'}
-    <div class="pay-area__wallet" hidden={action.kind !== 'wallet'} data-shown={walletKnown || undefined} data-testid="wallet">
-      <div class="pay-area__wallet-slot" {@attach flow.attachWallet}></div>
-    </div>
-  {/if}
-  {#if action.kind === 'wallet'}
-    <div class="pay-area__by-card" data-shown={walletKnown || undefined}>
-      <TextLink label={O.payByCard} onclick={() => { flow.openCard(); }} />
-    </div>
-  {:else}
-    <div class="pay-area__button" data-pop={pop || undefined} bind:this={buttonBox} use:tick>
+  <div class="pay-area__action" bind:this={actionBox}>
+    {#if walletsWanted && flow.stripeState === 'ready'}
+      {#each WALLET_KINDS as kind (kind)}
+        <div class="pay-area__wallet" data-shown={walletShown === kind || undefined} inert={walletShown !== kind} data-testid="wallet-{kind}">
+          <div class="pay-area__wallet-slot" {@attach flow.walletSlots[kind]}></div>
+        </div>
+      {/each}
+    {/if}
+    <div class="pay-area__button" data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick>
       <Button
         {...preset}
-        label={action.label}
+        label={action.kind === 'wallet' ? O.orderPay(euro(totalCents)) : action.label}
         sub={action.kind === 'go' ? action.sub : null}
         icon={action.kind === 'done' ? 'check' : null}
         disabled={action.kind === 'blocked'}
@@ -122,7 +125,7 @@
         }}
       />
     </div>
-  {/if}
+  </div>
   {#if letGo}
     <div class="pay-area__let-go">
       <TextLink label={O.letItGo} color="red" onclick={onletgo} />
@@ -169,27 +172,35 @@
       text-wrap: pretty;
     }
 
-    /* wallet-in: the wallet's button keeps its 48 px (and 8 px of clear space) while Stripe decides, hidden; then it
-       fades in and rises 4 px, and «Paga amb targeta» follows 60 ms later. */
-    .pay-area__wallet {
-      min-block-size: 48px;
-      padding-block: 8px;
+    /* pay-swap: the action's place holds every button, one over the other (the wallets' and ours), so the place keeps
+       the tallest one's height and a new pick never moves the page; the picked one fades in, the others out. The
+       wallets keep 8 px of clear space round their button (Google: "the minimum clear space of 8 dp on all sides";
+       Apple: a tenth of its height). */
+    .pay-area__action {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .pay-area__action > * {
+      grid-area: 1 / 1;
       visibility: hidden;
       opacity: 0;
+      transition:
+        opacity 120ms var(--ease-in),
+        visibility 0s linear 120ms;
 
       &[data-shown] {
         visibility: visible;
         opacity: 1;
+        transition:
+          opacity 160ms var(--ease-out) 60ms,
+          visibility 0s;
       }
     }
 
-    .pay-area__by-card {
-      justify-self: center;
-      opacity: 0;
-
-      &[data-shown] {
-        opacity: 1;
-      }
+    .pay-area__wallet {
+      padding-block: 8px;
     }
 
     .pay-area__button :global(.button) {
@@ -201,12 +212,9 @@
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      :global(.player[data-motion='full']) .pay-area__wallet[data-shown] {
-        animation: pay-area-rise 200ms var(--ease-out) backwards;
-      }
-
-      :global(.player[data-motion='full']) .pay-area__by-card[data-shown] {
-        animation: pay-area-rise 200ms var(--ease-out) 60ms backwards;
+      /* pay-swap: the button coming in also rises 4 px. */
+      :global(.player[data-motion='full']) .pay-area__action > [data-shown] {
+        animation: pay-area-rise 160ms var(--ease-out) 60ms backwards;
       }
 
       /* pay-button's done face: a white ✓ stamps on (2 → 1 from −12°) as the label turns to «Pagada». */
@@ -220,13 +228,8 @@
       }
     }
 
-    /* Reduced motion: the wallet and the ✓ fade in. */
-    @media (prefers-reduced-motion: reduce) {
-      .pay-area__wallet[data-shown],
-      .pay-area__by-card[data-shown] {
-        transition: opacity 160ms;
-      }
-    }
+    /* Reduced motion (or the player's motion off): the crossfade stays (opacity only, no travel); the rise is only
+       in full motion, above. */
 
     @keyframes pay-area-rise {
       from {
