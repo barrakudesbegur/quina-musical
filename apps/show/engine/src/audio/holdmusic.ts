@@ -161,7 +161,8 @@ export class HoldMusic {
   last: Map<HoldMusicMood, HoldTrack>;
   /** Uniform in [0, 1): secure on the night, seeded in tests. */
   readonly random: () => number;
-  /** A track starts (not a loop's repeat, nor Pausa's resume): its mood and how the screens name it. */
+  /** A track the room now hears (nameWhenHeard): its mood and how the screens name it. Once as it comes in (not at a
+   *  loop's repeat), and again as Pausa brings it back. */
   onTrack: ((mood: HoldMusicMood, label: HoldTrackLabel) => void) | null = null;
 
   constructor(graph: AudioGraph, random: () => number = secureRandom) {
@@ -350,9 +351,23 @@ export class HoldMusic {
       track, source, gain, lpf, title: `${track.title}${track.loops.length > 1 ? ` · loop ${index + 1}` : ''}`, trackGain, levelDb, mood: asked, grid,
       startAt: when, offsetSec: 0, bars: loop.bars, beatsPerBar: loop.beatsPerBar,
     };
-    // One line per track started, so the log says which one played (F72: the console names it only by its kind).
+    // One line per track started, so the log says which one played.
     console.info(`hold music: ${asked} ${this.voice.title}${track.fanfare ? '' : ' (its own fanfare)'}, in at ${when.toFixed(2)} s over ${fadeSec} s`);
-    this.onTrack?.(asked, track.label);
+    this.nameWhenHeard(this.voice);
+  }
+
+  /**
+   * The screens name a track once the room hears it (`onTrack`, F77): as it comes in at its `startAt`, not as it is
+   * scheduled (a fail song after the Failure fanfare comes in seconds later), and only if it still plays then: one
+   * stopped or replaced before it comes in is never named.
+   */
+  nameWhenHeard(voice: HoldVoice): void {
+    const name = () => {
+      if (this.voice === voice) this.onTrack?.(voice.mood, voice.track.label);
+    };
+    const waitMs = (voice.startAt - this.ctx.currentTime) * 1000;
+    if (waitMs > 0) setTimeout(name, waitMs);
+    else name();
   }
 
   /** A mood's slider (D139): the fail's, the win's (the victory track), the intros'. */
@@ -398,6 +413,8 @@ export class HoldMusic {
     source.start(when, saved.posSec);
     const grid = saved.bars ? loopGrid({ startAt: when, offsetSec: saved.posSec, loopStartSec: saved.loopStartSec, loopEndSec: saved.loopEndSec, bars: saved.bars, beatsPerBar: saved.beatsPerBar }) : null;
     this.voice = { track: saved.track, source, gain, lpf, title: saved.title, trackGain: saved.trackGain, levelDb: saved.levelDb, mood: saved.mood, grid, startAt: when, offsetSec: saved.posSec, bars: saved.bars, beatsPerBar: saved.beatsPerBar };
+    // Named again as it comes back (a Pausa before it came in dropped its name).
+    this.nameWhenHeard(this.voice);
   }
 
   /**

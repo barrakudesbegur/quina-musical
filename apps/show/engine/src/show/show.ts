@@ -1010,11 +1010,12 @@ export class Show {
   winningHook: string | null = null;
   /** The Winning song of the Celebration just left (its music plays on into the next Spin). */
   lastWinningSongId: number | null = null;
-  /** The victory track the Celebration's music started (the runtime says which, holdTrack): the state names it (F23), on
-   * the plaque already when «Celebrem!» started it, and in a late Claim's Check over it (F77, `check.music`). */
+  /** The victory track the Celebration's music started (the runtime says which once it is heard, holdTrack): the state
+   * names it (F23), on the plaque already when «Celebrem!» started it, and in a late Claim's Check over it (F77,
+   * `check.music`). */
   victoryTrack: HoldTrackInfo | null = null;
-  /** The fail song Hold music plays (the runtime says which, holdTrack), while it plays: a Check names it (F77,
-   * `check.music`). Null for one whose file has no title. */
+  /** The fail song Hold music plays (the runtime says which once it is heard, holdTrack): the state names it in the
+   * round's Hold (`holdMusicTrack`) and with a Check (`check.music`), F77. Null until then, and for a file with no title. */
   failTrack: HoldTrackInfo | null = null;
   interval: IntervalInfo | null = null;
   /** Parlem is on in the Break (F32); each Break starts without it. */
@@ -3886,9 +3887,10 @@ export class Show {
   }
 
   /**
-   * The runtime started a Hold music track (audio/holdmusic.ts onTrack): a Celebration's victory track is named in the
-   * state, with its cover (F23), as the Break's tracks are: `celebration.track`, and with a Check `check.music` (F77), as
-   * a fail song is there. The intro tracks are named by kind only.
+   * The room hears a Hold music track (audio/holdmusic.ts onTrack, as it comes in): a Celebration's victory track is
+   * named in the state, with its cover (F23), as the Break's tracks are: `celebration.track`, and with a Check
+   * `check.music` (F77); a fail song is too: `holdMusicTrack`, and with a Check `check.music`. The intro tracks are named
+   * by kind only.
    */
   holdTrack(mood: 'error' | 'celebration' | 'intro', label: { title: string | null; artist: string | null; cover: string | null }): Effect[] {
     if (!label.title) return this.flush();
@@ -5037,6 +5039,8 @@ export class Show {
       pending: this.pending ? 'next' : null,
       hold: this.hold ? { sinceMs: this.env.toEpochMs(this.hold.since), reason: this.hold.reason, holdMusic: this.holdMusic, ducked: this.hold.ducked } : null,
       holdMusic: this.holdMusic,
+      // The fail song the room hears, by its name (F77): none in Pausa, which plays its own set instead.
+      holdMusicTrack: this.holdMusic && !this.pause && this.failTrack ? { ...this.failTrack } : null,
       current: cur ? { ...this.songRef(cur.songId), hookId: cur.hookId, firstPlay: this.isFirstPlay(cur.songId), posSec: round2(cur.offset + (now - cur.startCtx) * cur.rate), endsAtMs: toMs(cur.endCtx) } : null,
       beat: this.beat.info ? { ...this.beat.info } : null,
       next: this.queueAhead() ? this.songInfo(this.queue[this.position + 1]) : null,

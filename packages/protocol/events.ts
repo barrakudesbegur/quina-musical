@@ -375,8 +375,8 @@ export interface CheckInfo {
  */
 export interface CheckMusicInfo {
   mood: 'celebration' | 'error';
-  /** Its name once the runtime has started it, as `CelebrationInfo.track`; null until then, and for a track whose file
-   *  has no title (the screens name it by its mood). */
+  /** Its name once the room hears it, as `CelebrationInfo.track`; null until then, and for a track whose file has no
+   *  title (the screens name it by its mood). */
   track: HoldTrackInfo | null;
   /** Far down under the Check now (from the first reveal to the cue, a Review included; on the last card's plaque until
    *  its Celebration, unless the cue started it), else at its level: before the first reveal, after a fail cue, and a
@@ -403,8 +403,8 @@ export interface CelebrationInfo {
   music: CelebrationMusic;
   /** Parlem is on (D117): its music is ducked under the presenters' voices (`hold`). */
   parlem: boolean;
-  /** The victory track playing as its music (`music` 'victory'), once the engine has started it (on «Celebrem!»
-   *  already for one with its own fanfare: `CheckInfo.music`). Absent otherwise. */
+  /** The victory track playing as its music (`music` 'victory'), once the room hears it (on «Celebrem!» already for one
+   *  with its own fanfare: `CheckInfo.music`). Absent otherwise. */
   track?: HoldTrackInfo;
 }
 
@@ -574,6 +574,13 @@ export interface ShowState {
   pending: 'next' | null;
   hold: HoldInfo | null;
   holdMusic: boolean;
+  /**
+   * The fail song Hold music plays (`holdMusic`), by its name and cover once the room hears it (F77: it comes in after
+   * the Failure fanfare, or on the cue with its own), so the consoles name it; the same name as a Check's `music.track`.
+   * Null while it is unnamed (not heard yet, or no title in its file), in Pausa (its own set plays), and while no Hold
+   * music plays. Not journaled. Optional in the type only: the engine always sends it.
+   */
+  holdMusicTrack?: HoldTrackInfo | null;
   current: CurrentSong | null;
   /** PUBLIC: the pulse of the song the room hears, for the phones' marks to move in time (BeatInfo). null when no
    * song is heard. Optional in the type only (added later in v1): the engine always sends it. Not journaled. */

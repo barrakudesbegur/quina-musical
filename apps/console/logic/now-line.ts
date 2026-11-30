@@ -6,8 +6,8 @@
 //   - in a Check, the Hold music that plays with it (F77, `check.music`): the victory track (its plaque's, or the
 //     Celebration's a late Claim interrupted) or a fail song (the last card's on its fail cue, or an earlier fail's),
 //     named with its cover once the engine says which, else by its mood;
-//   - the music played instead of the song: the hold music, or a failed Check's error music (the ring's `holdMusic`,
-//     as NowPlaying names it);
+//   - the music played instead of the song (the ring's `holdMusic`, as NowPlaying names it): the fail song by its name
+//     and cover once the room hears it (F77, `holdMusicTrack`), else «Música d'error» (or «Música d'espera»);
 //   - the round's song (`current`);
 //   - a Celebration's own music once the song before it has gone (celebrationBed): its Winning song's loop, or the
 //     victory track (named, with its cover, once the engine says which: F23);
@@ -46,7 +46,7 @@ function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
   if (track) return { kind: 'playlist', title: track.title, artist: track.artist, cover: track.cover };
   const withCheck = state.check?.music;
   if (withCheck) return holdTrackSound(withCheck.mood === 'celebration' ? 'victory' : 'error', withCheck.track);
-  if (instead) return { kind: 'music', music: instead };
+  if (instead) return holdTrackSound(instead, holdMusicNamed(state, instead));
   if (state.current) return { kind: 'song', songId: state.current.songId, title: state.current.title, artist: state.current.artist };
   return celebrationBed(state) ?? { kind: 'none' };
 }
@@ -66,9 +66,17 @@ export function celebrationBed(state: ShowState): Extract<NowSound, { kind: 'son
   return won ? { kind: 'song', songId: won.songId, title: won.title, artist: won.artist } : null;
 }
 
+/**
+ * The fail song that plays instead of the song, by its name once the room hears it (F77, the engine's `holdMusicTrack`):
+ * what NowPlaying and NowLine name for the ring's Hold music. Null in Pausa (its own set plays) and while it is unnamed.
+ */
+export function holdMusicNamed(state: ShowState, instead: InsteadMusic | 'pause' | null): HoldTrackInfo | null {
+  return instead && instead !== 'pause' ? (state.holdMusicTrack ?? null) : null;
+}
+
 /** A Hold music track (the victory track, a fail song) by its name and cover once the engine has said which, as the
  *  Break's tracks are; until then, or with no title in its file, by its mood: «Música de celebració», «Música d'error». */
-function holdTrackSound(music: 'victory' | 'error', track: HoldTrackInfo | null | undefined): Extract<NowSound, { kind: 'music' } | { kind: 'playlist' }> {
+function holdTrackSound(music: InsteadMusic | 'victory', track: HoldTrackInfo | null | undefined): Extract<NowSound, { kind: 'music' } | { kind: 'playlist' }> {
   return track ? { kind: 'playlist', title: track.title, artist: track.artist ?? '', cover: track.cover } : { kind: 'music', music };
 }
 

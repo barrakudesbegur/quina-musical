@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { celebrationBed, nowLine, nowPanels, soloThrow } from '../../../../console/logic/now-line.ts';
+import { celebrationBed, holdMusicNamed, nowLine, nowPanels, soloThrow } from '../../../../console/logic/now-line.ts';
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
@@ -126,4 +126,19 @@ test('a late Claim during a Celebration on the victory track: its Check names th
   const over = (low: boolean) => ({ ...check, current: null, celebration: null, check: { ...check.check!, music: { mood: 'celebration' as const, track, low } } });
   assert.deepEqual(nowLine(over(false), 'check', null), { sound: { kind: 'playlist', ...track }, low: false }, 'nothing revealed yet: at its level');
   assert.deepEqual(nowLine(over(true), 'check', null), { sound: { kind: 'playlist', ...track }, low: true }, 'from the first reveal: far down');
+});
+
+test("the round's Hold after a fail names its fail song once the room hears it (F77), as NowPlaying does; «Música d'error» until then", () => {
+  // The engine's state then: the round in its fail Hold, the fail song instead of the round's song.
+  const hold = FIXTURES.hold(NOW).state;
+  const held = { ...hold, current: null, hold: { ...hold.hold!, reason: 'checkFailed' as const, holdMusic: true } };
+  const track = { title: 'Grand Prix - Low Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-low-place.jpg' };
+  const named = { ...held, holdMusic: true, holdMusicTrack: track };
+  assert.deepEqual(nowLine(named, 'play', 'error'), { sound: { kind: 'playlist', ...track }, low: false });
+  assert.deepEqual(holdMusicNamed(named, 'error'), track, "NowPlaying's name and cover");
+  assert.deepEqual(nowLine({ ...named, holdMusicTrack: null }, 'play', 'error').sound, { kind: 'music', music: 'error' }, 'not heard yet, or no title');
+  assert.deepEqual(nowLine({ ...named, holdMusicTrack: undefined }, 'play', 'error').sound, { kind: 'music', music: 'error' }, 'an older engine');
+  // Pausa's own set plays then (the engine sends none; the ring's «pause» never takes a fail song's name), nor without Hold music.
+  assert.equal(holdMusicNamed(named, 'pause'), null);
+  assert.equal(holdMusicNamed(named, null), null);
 });

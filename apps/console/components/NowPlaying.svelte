@@ -3,7 +3,8 @@
   logic/now-ring.ts): the auto-advance countdown, a Spin, a Suspense, "press Següent", or why the show waits.
   Under the artist, a chip says that state in words (with how long a Hold or pause has lasted). No line names
   who started the last Spin (the user's F15, 29 Nov: it was useless, and read «automàtic» for their own presses). While Hold music (or a failed Check's error music)
-  plays instead of the song, the panel names that music instead. While a throw song plays with no song and no playlist
+  plays instead of the song, the panel names that music instead: its fail song by its name and cover once the room hears it
+  (F77), else by its kind. While a throw song plays with no song and no playlist
   under it (at the doors, D138: IntervalMusic names it when a playlist plays), the panel names the throw song, with its
   chip over the title and its cover (F48), as IntervalMusic does in a break. «Ara sona» isn't drawn (F16): it only names the region.
 -->
@@ -13,7 +14,7 @@
   import { getConsole } from '../context.ts';
   import { elapsedSec } from '../logic/countdown.ts';
   import { nowRing } from '../logic/now-ring.ts';
-  import { celebrationBed, soloThrow } from '../logic/now-line.ts';
+  import { celebrationBed, holdMusicNamed, soloThrow } from '../logic/now-line.ts';
   import { S } from '../strings.ts';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
   import Icon from './Icon.svelte';
@@ -32,6 +33,8 @@
   const ring = $derived(snap ? nowRing({ state: snap, flow: model.show.flow, nowMs: model.show.now, lastSec: CONSOLE.ringLastSec }) : null);
   /** The music playing instead of the song, if any. */
   const music = $derived(!ring?.holdMusic ? null : ring.state === 'checkFailed' ? 'error' : ring.state === 'paused' ? 'pause' : 'hold');
+  /** That music's fail song by its name and cover once the room hears it (F77); until then by its kind. */
+  const named = $derived(snap ? holdMusicNamed(snap, music) : null);
   /** A throw song playing on its own (no song, no music instead, no playlist under it: IntervalMusic names that one). */
   const thrown = $derived(snap ? soloThrow(snap, music) : null);
   /** A Celebration's own music once its song has gone: the Winning song's loop (named as the song), or the victory track
@@ -66,7 +69,7 @@
 </script>
 
 {#if snap && ring}
-  {@const name = music ? (music === 'error' ? S.nowPlaying.errorMusic : music === 'pause' ? S.intervalMusic.sets.pausa : S.nowPlaying.holdMusic) : bed?.kind === 'music' ? S.celebration.music : (song?.title ?? thrown?.title ?? S.nowPlaying.nothing)}
+  {@const name = music ? (named?.title ?? (music === 'error' ? S.nowPlaying.errorMusic : music === 'pause' ? S.intervalMusic.sets.pausa : S.nowPlaying.holdMusic)) : bed?.kind === 'music' ? S.celebration.music : (song?.title ?? thrown?.title ?? S.nowPlaying.nothing)}
   <section bind:this={root} class="panel now-playing" data-testid="now-playing" data-song-id={snap.current?.songId ?? ''} data-state={snap.status} data-ring-state={ring.state} aria-labelledby="{uid}-title">
     <!-- The design system's SongTile, `feature` (D5): a long title stops at two lines (#81). Hold or error music shows
          the note on its tile instead of a cover. -->
@@ -74,9 +77,9 @@
       layout="feature"
       class="now-playing__tile"
       songId={music || !song || !('songId' in song) ? null : song.songId}
-      cover={bed?.kind === 'playlist' ? bed.cover : (thrown?.cover ?? null)}
+      cover={named ? named.cover : bed?.kind === 'playlist' ? bed.cover : (thrown?.cover ?? null)}
       title={name}
-      artist={music ? null : (song?.artist ?? thrown?.artist ?? null)}
+      artist={music ? (named?.artist ?? null) : (song?.artist ?? thrown?.artist ?? null)}
       morph={!music && snap.current !== null}
       data-music={music ?? undefined}
       data-throw={thrown ? 'playing' : undefined}

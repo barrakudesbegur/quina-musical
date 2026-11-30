@@ -52,10 +52,20 @@
     { caption: 'the prizes with less room than they need (the tablet’s Break): they scroll inside the panel, fading out at an edge with more beyond it (list-fade), never cut silently', model: breakStub('interval'), panel: 'prizes', look: 'short' },
   ] as const;
 
+  /** The round's Hold after a fail (`checkFailed`), its fail song playing, named once heard (F77, `holdMusicTrack`). */
+  function failHoldStub(heard: boolean) {
+    const { show } = stub('hold');
+    const hold = show.state.hold && { ...show.state.hold, reason: 'checkFailed' as const, holdMusic: true };
+    const track = heard ? { title: 'Grand Prix - Low Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-low-place.jpg' } : null;
+    const state = { ...show.state, current: null, hold, holdMusic: true, holdMusicTrack: track };
+    return { show: { ...show, state, flow: flowOf(state) } };
+  }
   const NOW_PLAYING = [
     { caption: 'in play, auto-advance counting down to the next Spin, «+7 s» at the ring’s bottom-right: the Spin’s length (F17); the long title stops at two lines (R9)', model: stub('play', { current: true }) },
     { caption: 'a Spin landing: its seconds in the ring’s centre, the dashes turning (F17; no chip, F14; no line names who started it, F15)', model: stub('spin', { current: true }) },
     { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted, «+7 s» for the Spin Següent starts', model: stub('hold', { current: true }) },
+    { caption: 'the round’s Hold after a fail: «Música d’error», by its kind until the room hears its fail song', model: failHoldStub(false) },
+    { caption: 'the same Hold once its fail song comes in: its name and cover (F77; the cover comes from the relay)', model: failHoldStub(true) },
   ];
   /** A Check's fixture with Hold music playing with it instead of the round's song (F77, the engine's `check.music`):
    *  no Celebration (it waits for the Check) and no song. */

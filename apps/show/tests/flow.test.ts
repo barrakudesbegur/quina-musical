@@ -540,6 +540,35 @@ test('F77: the Check names the fail song with its own fanfare from its cue, at i
   assert.deepEqual(h.show.snapshot().check?.music, { mood: 'error', track: null, low: false }, 'the next pick, after the fanfare, not named yet');
 });
 
+test("F77: the round's Hold names the fail song the room hears, once the runtime says it is heard; none in Pausa, none once a song lands", () => {
+  const { holdPick } = picker({ error: [OWN_FAIL, PLAIN_FAIL] });
+  const h = flow(3, { env: { soundSec: fanfareSec, holdPick } });
+  landSongs(h, 3);
+  assert.equal(h.show.snapshot().holdMusicTrack, null, 'a song plays');
+  h.send('claim', { cardId: losers[0].id });
+  pressToCue(h, lastClaimId(h));
+  const label = { title: 'Grand Prix - Low Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-low-place.jpg' };
+  assert.equal(h.show.snapshot().holdMusicTrack, null, 'not heard yet: unnamed');
+  h.show.holdTrack('error', label);
+  assert.deepEqual(h.show.snapshot().holdMusicTrack, label, 'with the Check already (as its `music`)');
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  const held = h.show.snapshot();
+  assert.deepEqual([held.scene, held.hold?.reason, held.check, held.holdMusicTrack], ['play', 'checkFailed', null, label], "the round's Hold names it");
+  // Pausa plays its own set: nothing named; back from it, named again.
+  h.send('pause', { on: true });
+  assert.equal(h.show.snapshot().holdMusicTrack, null, 'in Pausa');
+  h.send('pause', { on: false });
+  assert.deepEqual(h.show.snapshot().holdMusicTrack, label);
+  // The next fail's pick (after its fanfare) is unnamed until it is heard; the next landing ends the Hold music.
+  h.advance(10);
+  failClaim(h, losers[1]);
+  assert.equal(h.show.snapshot().holdMusicTrack, null, 'another pick, not heard yet');
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  h.send('next');
+  h.until(() => h.show.status === 'playing' && !h.show.holdMusic);
+  assert.equal(h.show.snapshot().holdMusicTrack, null, 'a song landed');
+});
+
 test('F77: a late Claim\'s Check over a Celebration on the victory track names that track, at its level until the first reveal and far down from it', () => {
   const { holdPick } = picker({ celebration: [PLAIN_VICTORY] });
   const h = flow(3, { env: { holdPick } });

@@ -212,6 +212,41 @@ test('F72: a voice Pausa resumes is silent until it comes back, even when replac
   assert.ok(db(rmsOf(out, at(0.6), at(2.4))) < -80, `the replaced resume stays silent: ${db(rmsOf(out, at(0.6), at(2.4))).toFixed(1)} dBFS`);
 });
 
+test('F77: a track is named once it comes in, not as it is scheduled; one stopped or replaced before then never is; Pausa names it again as it comes back', async () => {
+  // The offline context's clock stands at 0: a start at `at` comes in (startAt) that far ahead in wall time too.
+  const { hold } = holdOf(() => 0, ['a', 'b']);
+  const label = (name: string) => ({ title: `${name}'s title`, artist: null, cover: null });
+  for (const t of hold.tracks) t.label = label(t.name);
+  const named: string[] = [];
+  hold.onTrack = (mood, l) => named.push(`${mood} ${l.title}`);
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // A fail song after the fanfare: unnamed until it comes in.
+  await hold.replace({ mood: 'error', at: 0.25, fadeSec: 0.1 });
+  assert.deepEqual(named, [], 'scheduled, not heard yet');
+  await wait(320);
+  assert.deepEqual(named, ["error a's title"], 'named as it comes in');
+  // Replaced before it comes in: only the one that does is named.
+  await hold.replace({ mood: 'error', at: 0.25, fadeSec: 0.1 });
+  await hold.replace({ mood: 'error', at: 0.25, fadeSec: 0.1 });
+  await wait(320);
+  assert.equal(named.length, 2, 'the pick replaced unheard is never named, the one that comes in is');
+  // Stopped before it comes in: never named.
+  await hold.replace({ mood: 'error', at: 0.25, fadeSec: 0.1 });
+  hold.stop({ fadeSec: 0.1 });
+  await wait(320);
+  assert.equal(named.length, 2);
+  // Pausa before it came in dropped its name; it is named as Pausa brings it back.
+  await hold.replace({ mood: 'error', at: 0.25, fadeSec: 0.1 });
+  const saved = hold.suspend();
+  assert.ok(saved);
+  await wait(320);
+  assert.equal(named.length, 2, 'in Pausa: not heard');
+  hold.resume(saved, { at: 0.1 });
+  await wait(160);
+  assert.equal(named.length, 3);
+  assert.match(named[2], /^error /);
+});
+
 test('F77: a track\'s `fanfare` comes from its data/hold JSON, true when it says nothing', async () => {
   const ctx = new OfflineAudioContext(2, SR, SR);
   const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
