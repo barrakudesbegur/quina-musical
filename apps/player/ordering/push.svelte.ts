@@ -50,9 +50,12 @@ export interface PushPort {
   permission(): NotificationPermission;
   readFollows(): Promise<PushFollow[]>;
   writeFollows(follows: readonly PushFollow[]): Promise<void>;
-  /** The cloud's `/push/subscriptions`; true when it took it. */
-  send(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>): Promise<boolean>;
+  /** The cloud's `/push/subscriptions`: taken, refused for the customer's proof (403), or anything else. */
+  send(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>): Promise<SendOutcome>;
 }
+
+/** What the cloud did with a follow: `badProof` is its 403 (comandes rotated quina's `cpr_` key, say). */
+export type SendOutcome = 'ok' | 'badProof' | 'failed';
 
 /** Who this phone is at the event, as the cloud's follow needs it. */
 export interface PushCustomer {
@@ -69,6 +72,8 @@ export interface OrderPushOptions {
    * is followed without the proof the cloud checks).
    */
   readonly customer: () => PushCustomer | null;
+  /** comandes's proof asked again (the store's `refreshCustomerProof`), after the cloud refused the kept one. */
+  readonly refreshProof: () => Promise<string | null>;
   readonly port?: PushPort;
 }
 
@@ -153,8 +158,8 @@ export class OrderPush {
     this.failed = false;
     try {
       const subscription = readSubscription((await subscribing).toJSON());
-      const follow: PushFollow = { eventId: this.options.eventId, ...customer, on: true, key };
-      if (subscription === null || !(await this.port.send('POST', followBody(follow, subscription)))) throw new Error('not followed');
+      const follow = subscription === null ? null : await this.link({ eventId: this.options.eventId, ...customer, on: true, key }, subscription);
+      if (follow === null) throw new Error('not followed');
       await this.keep(follow);
     } catch {
       this.on = false;
@@ -195,8 +200,22 @@ export class OrderPush {
     const subscription = await this.currentSubscription(this.manager, key);
     if (subscription === null) return;
     if (kept.customerId !== customer.customerId) await this.port.send('DELETE', unfollowBody(kept, subscription.endpoint));
-    const follow: PushFollow = { eventId: this.options.eventId, customerId: customer.customerId, customerProof: customer.customerProof, on: true, key };
-    if (await this.port.send('POST', followBody(follow, subscription))) await this.keep(follow);
+    const follow = await this.link({ eventId: this.options.eventId, customerId: customer.customerId, customerProof: customer.customerProof, on: true, key }, subscription);
+    if (follow !== null) await this.keep(follow);
+  }
+
+  /**
+   * The cloud's link for this follow: the follow it took, or null. A refused proof is asked of comandes again
+   * (`GET …/customers/me`) and sent once more with the new one.
+   */
+  private async link(follow: PushFollow, subscription: SubscriptionJson): Promise<PushFollow | null> {
+    const sent = await this.port.send('POST', followBody(follow, subscription));
+    if (sent === 'ok') return follow;
+    if (sent === 'failed') return null;
+    const proof = await this.options.refreshProof();
+    if (proof === null || proof === follow.customerProof) return null;
+    const fresh: PushFollow = { ...follow, customerProof: proof };
+    return (await this.port.send('POST', followBody(fresh, subscription))) === 'ok' ? fresh : null;
   }
 
   /** The browser's subscription, made again if it went (allowed without a tap once notifications are). */
@@ -221,20 +240,16 @@ const instances = new WeakMap<OrderingStore, OrderPush>();
 export function pushFor(store: OrderingStore): OrderPush {
   let push = instances.get(store);
   if (push === undefined) {
-    push = new OrderPush({ eventId: store.eventId, key: store.pushKey, customer: () => customerOf(store) });
+    push = new OrderPush({ eventId: store.eventId, key: store.pushKey, customer: () => customerOf(store), refreshProof: () => store.refreshCustomerProof() });
     instances.set(store, push);
   }
   return push;
 }
 
-/**
- * The store's customer with its proof, or null. comandes's proof (`store.customerProof`, from the order answer or
- * `GET /customers/me`) reaches the store with comandes's contract; this is the one place that reads it.
- */
+/** The store's customer with comandes's proof (from the first order's answer, or `GET …/customers/me`), or null. */
 function customerOf(store: OrderingStore): PushCustomer | null {
-  const customerId = store.customerId;
-  const customerProof = 'customerProof' in store ? store.customerProof : null;
-  return customerId === null || typeof customerProof !== 'string' ? null : { customerId, customerProof };
+  const { customerId, customerProof } = store;
+  return customerId === null || customerProof === null ? null : { customerId, customerProof };
 }
 
 /** The real browser's. */
@@ -264,9 +279,9 @@ function browserPort(): PushPort {
     send: async (method, body) => {
       try {
         const response = await fetch(SUBSCRIPTIONS_PATH, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-        return response.ok;
+        return response.ok ? 'ok' : response.status === 403 ? 'badProof' : 'failed';
       } catch {
-        return false;
+        return 'failed';
       }
     },
   };

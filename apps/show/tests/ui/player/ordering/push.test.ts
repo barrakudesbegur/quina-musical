@@ -2,7 +2,8 @@
 // where push can work, and the follow with a fake browser and cloud: the switch on (the browser's subscription, then
 // the cloud's link with the customer and its proof), refused by the prompt or the cloud (back off), off (DELETE, and
 // the subscription goes with the last follow), renewed as the app opens, on by itself once notifications are allowed
-// unless the player turned it off at this event, and nothing at all without the customer's proof.
+// unless the player turned it off at this event, nothing at all without the customer's proof, and a proof the cloud
+// refuses asked of comandes again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
@@ -28,7 +29,7 @@ test('the row: the switch where push works, the install steps in an iPhone’s t
 
 const KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
-function fakeBrowser(options: { permission?: NotificationPermission; follows?: PushFollow[]; subscribed?: boolean; refuse?: 'prompt' | 'cloud' } = {}) {
+function fakeBrowser(options: { permission?: NotificationPermission; follows?: PushFollow[]; subscribed?: boolean; refuse?: 'prompt' | 'cloud'; proofsTaken?: readonly string[] } = {}) {
   const state = {
     permission: options.permission ?? 'default',
     follows: options.follows ?? [],
@@ -68,14 +69,16 @@ function fakeBrowser(options: { permission?: NotificationPermission; follows?: P
     },
     send: async (method, body) => {
       state.sent.push({ method, body });
-      return options.refuse !== 'cloud';
+      if (options.refuse === 'cloud') return 'failed';
+      return options.proofsTaken === undefined || options.proofsTaken.includes(String(body['customerProof'])) ? 'ok' : 'badProof';
     },
   };
   return { port, state };
 }
 
 const customer = { customerId: 'cus_1', customerProof: 'proof_1' };
-const make = (port: Port, who: typeof customer | null = customer, key: string | null = KEY) => new OrderPush({ eventId: 'evt_1', key, customer: () => who, port });
+const make = (port: Port, who: typeof customer | null = customer, key: string | null = KEY, refreshProof: () => Promise<string | null> = async () => null) =>
+  new OrderPush({ eventId: 'evt_1', key, customer: () => who, refreshProof, port });
 const subscriptionJson = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'p256', auth: 'auth' } };
 
 test('on: the browser’s subscription, then the cloud’s link with the customer and its proof, kept for the event', async () => {
@@ -181,4 +184,32 @@ test('no customer proof (or no customer yet): nothing is followed, and the switc
   await push.set(true);
   await push.auto();
   assert.deepEqual([push.on, state.sent.length, state.subscribed], [false, 0, false]);
+});
+
+test('the cloud refuses the kept proof (403): comandes is asked for it again, and the follow is sent once more with the new one', async () => {
+  const { port, state } = fakeBrowser({ proofsTaken: ['proof_2'] });
+  let asked = 0;
+  const push = make(port, customer, KEY, async () => {
+    asked += 1;
+    return 'proof_2';
+  });
+  await push.start();
+  await push.set(true);
+  assert.equal(asked, 1);
+  assert.deepEqual(
+    state.sent.map((s) => [s.method, s.body['customerProof']]),
+    [
+      ['POST', 'proof_1'],
+      ['POST', 'proof_2'],
+    ],
+  );
+  assert.deepEqual(state.follows, [{ eventId: 'evt_1', customerId: 'cus_1', customerProof: 'proof_2', on: true, key: KEY }], 'the proof that worked is kept');
+  assert.deepEqual([push.on, push.failed], [true, false]);
+
+  // No new proof (comandes didn't answer, or gave the same): off, «No s'ha pogut activar l'avís.», sent once.
+  const stuck = fakeBrowser({ proofsTaken: [] });
+  const again = make(stuck.port, customer, KEY, async () => 'proof_1');
+  await again.start();
+  await again.set(true);
+  assert.deepEqual([again.on, again.failed, stuck.state.sent.length], [false, true, 1]);
 });
