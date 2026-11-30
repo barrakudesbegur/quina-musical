@@ -586,9 +586,14 @@ test('F77: a Line\'s Celebration on a victory track with its own fanfare: the tr
   assert.deepEqual([music.choice, music.track, music.fadeSec, music.levelDb], ['victory', OWN_VICTORY.track, FLOW.ownFanfareSec, FLOW.celebration.victoryDb]);
   assert.ok(near(music.at, cueAt + FLOW.celebration.fanfareLeadSec), "on the fanfare's beat");
   assert.equal(h.show.bed, 'victory');
-  // The runtime names it as it starts (F23), on the plaque already.
+  // The plaque's state says the victory track plays (at its level: the consoles don't call it far down), with no
+  // Celebration and no song yet; the runtime names it as it starts (F23), on the plaque already.
+  const plaque = h.show.snapshot();
+  assert.deepEqual([plaque.celebration, plaque.current, plaque.check?.cue, plaque.check?.victory], [null, null, 'pass', { track: null }], 'started, not named yet');
   const label = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
-  h.show.holdTrack('celebration', label);
+  const named = h.show.holdTrack('celebration', label);
+  assert.deepEqual(all(named, 'emit').map((e) => e.message.type), ['state'], 'a state names it at once');
+  assert.deepEqual(h.show.snapshot().check?.victory, { track: label });
   const celebration = h.throughPlaque();
   assert.equal(h.show.scene, 'celebration');
   assert.equal(h.show.celebration?.music, 'victory');
@@ -607,6 +612,7 @@ test('F77: a victory track that plays after the fanfare is the one the cue picke
   const cue = pressToCue(h, 'cl-1');
   assert.deepEqual(sfxNames(cue), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
   assert.equal(find(cue, 'celebrationMusic'), undefined);
+  assert.equal(h.show.snapshot().check?.victory, undefined, 'its plaque: the revealed song plays on, the music far down');
   const plaqueEnd = h.clock.t + FLOW.check.passPlaqueSec;
   const music = find(h.throughPlaque(), 'celebrationMusic');
   assert.ok(music && music.track === PLAIN_VICTORY.track && music.fadeSec === FLOW.celebration.musicFadeSec, 'the pick, under the fanfare');

@@ -56,8 +56,17 @@
     { caption: 'a Spin landing: its seconds in the ring’s centre, the dashes turning (F17; no chip, F14; no line names who started it, F15)', model: stub('spin', { current: true }) },
     { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted, «+7 s» for the Spin Següent starts', model: stub('hold', { current: true }) },
   ];
+  /** The last card's plaque after «Celebrem!» (F77): a victory track with its own fanfare already plays, at its level, in
+   *  the Clear fanfare's place; no Celebration and no song yet (the engine's `check.victory`). */
+  function plaqueStub() {
+    const { show } = stub('checkCuePass');
+    const track = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+    const state = { ...show.state, current: null, celebration: null, check: show.state.check && { ...show.state.check, victory: { track } } };
+    return { show: { ...show, state, flow: flowOf(state) } };
+  }
   const NOW_LINE = [
     { caption: 'in a Check: the song playing, «baixa» (the music is low)', model: stub('check', { current: true }) },
+    { caption: 'the last card’s plaque after «Celebrem!», a victory track with its own fanfare (F77): named from its start (its cover comes from the relay), at its level, so no «baixa»', model: plaqueStub() },
     { caption: 'in play: the song playing', model: stub('play', { current: true }) },
     { caption: 'a throw song (the Interval’s): its chip in its colour', model: stub('intervalThrow') },
   ];

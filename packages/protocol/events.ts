@@ -357,6 +357,21 @@ export interface CheckInfo {
   /** Under review ("Revisió manual"): the projector stays on the Check and says so (D123). Whether phones see it
    * is U79. */
   reviewing: boolean;
+  /**
+   * The last card's plaque (`cue` 'pass') when its «Celebrem!» already started the Celebration's victory track: one with
+   * its own fanfare comes in on the cue at its level, in the Clear fanfare's place, the music under the Check back up
+   * (F77), and the Celebration keeps it. `track` names it once the runtime has started it, as `CelebrationInfo.track`
+   * does then (null until then). Absent otherwise: the music under the Check stays far down until the Celebration.
+   */
+  victory?: { track: VictoryTrackInfo | null };
+}
+
+/** A victory track as the screens name it: its title and artist from the track's tags, its cover on the relay
+ *  (`/holdcovers/<name>.jpg`, F23) or null. */
+export interface VictoryTrackInfo {
+  title: string;
+  artist: string | null;
+  cover: string | null;
 }
 
 export interface CelebrationInfo {
@@ -370,9 +385,9 @@ export interface CelebrationInfo {
   music: CelebrationMusic;
   /** Parlem is on (D117): its music is ducked under the presenters' voices (`hold`). */
   parlem: boolean;
-  /** The victory track playing as its music (`music` 'victory'), once the engine has started it: its title and artist
-   *  from the track's tags, its cover on the relay (`/holdcovers/<name>.jpg`, F23) or null. Absent otherwise. */
-  track?: { title: string; artist: string | null; cover: string | null };
+  /** The victory track playing as its music (`music` 'victory'), once the engine has started it (on «Celebrem!»
+   *  already for one with its own fanfare: `CheckInfo.victory`). Absent otherwise. */
+  track?: VictoryTrackInfo;
 }
 
 /** A Claim the presenters decided valid. */

@@ -75,6 +75,7 @@ import type {
   TwoLevelButton,
   ThrowInfo,
   ThrowTrackInfo,
+  VictoryTrackInfo,
   VolumeKey,
   Volumes,
 } from '@quina/protocol';
@@ -1008,8 +1009,9 @@ export class Show {
   winningHook: string | null = null;
   /** The Winning song of the Celebration just left (its music plays on into the next Spin). */
   lastWinningSongId: number | null = null;
-  /** The victory track the Celebration's music started (the runtime says which, holdTrack): the state names it (F23). */
-  victoryTrack: { title: string; artist: string | null; cover: string | null } | null = null;
+  /** The victory track the Celebration's music started (the runtime says which, holdTrack): the state names it (F23), on
+   * the plaque already when «Celebrem!» started it (F77, `check.victory`). */
+  victoryTrack: VictoryTrackInfo | null = null;
   interval: IntervalInfo | null = null;
   /** Parlem is on in the Break (F32); each Break starts without it. */
   breakTalk = false;
@@ -3715,7 +3717,9 @@ export class Show {
     const run = this.check;
     if (!run) return null;
     const i = run.info;
-    return { ...i, otherRows: [...i.otherRows], revealed: i.revealed.map((s) => ({ ...s })), auto: this.checkAutoOn && !run.autoOff };
+    // The plaque's victory track, started on «Celebrem!» in the Clear fanfare's place (F77), while it is the music.
+    const victory = run.opening?.started === 'victory' && this.bed === 'victory' ? { track: this.victoryTrack && { ...this.victoryTrack } } : null;
+    return { ...i, otherRows: [...i.otherRows], revealed: i.revealed.map((s) => ({ ...s })), auto: this.checkAutoOn && !run.autoOff, ...(victory ? { victory } : {}) };
   }
 
   // ---------------------------------------------------------------------------------- the Desgraciat's finale
@@ -3854,7 +3858,8 @@ export class Show {
 
   /**
    * The runtime started a Hold music track (audio/holdmusic.ts onTrack): a Celebration's victory track is named in the
-   * state, with its cover (F23), as the Break's tracks are. Other moods are named by kind only.
+   * state, with its cover (F23), as the Break's tracks are: `celebration.track`, and on the plaque `check.victory` (F77).
+   * Other moods are named by kind only.
    */
   holdTrack(mood: 'error' | 'celebration' | 'intro', label: { title: string | null; artist: string | null; cover: string | null }): Effect[] {
     // The victory track is the scene's music from its start: the Celebration's, or its plaque's when it has its own
