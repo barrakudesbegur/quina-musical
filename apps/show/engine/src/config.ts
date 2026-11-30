@@ -972,6 +972,9 @@ export interface ThrowTrack {
   /** Where its drop is, and its length (data/out/hold/index.json): the buttons' time bar (ThrowTrackInfo). */
   dropSec: number;
   durationSec: number;
+  /** How long it rises from silence to full volume as its button starts or resumes it, the scene's music fading out
+   * under it over the same time (F33). */
+  riseSec: number;
 }
 
 /**
@@ -988,16 +991,18 @@ const FLYING_FREE = { name: 'flying-free', title: 'Flying Free', artist: 'Pont A
 export const THROW = Object.freeze({
   songs: Object.freeze({
     /** From the build's phrase start (its analysed hook 24-main-0), 10 bars (~16 s) before the drop at 208.8 s, after
-     * the breakdown at 175–181 s, so the presenters can build the hype first (U128). */
-    throw: Object.freeze({ ...FLYING_FREE, hookSec: 193.18 }),
-    /** Right at its drop (its analysed best hook): nobody controls when the throwing starts (U132 (a)). */
-    storm: Object.freeze({ ...FLYING_FREE, hookSec: 208.76 }),
+     * the breakdown at 175–181 s, so the presenters can build the hype first (U128). It rises over 4 s (about 2½ bars
+     * at its 158 BPM, F33: it came in all at once), so it is at full volume some 12 s before the drop. */
+    throw: Object.freeze({ ...FLYING_FREE, hookSec: 193.18, riseSec: 4 }),
+    /** Right at its drop (its analysed best hook): nobody controls when the throwing starts (U132 (a)). It rises over
+     * 3 s (2 bars, F33): the drop's first phrase comes up gently, still while the crowd is throwing. */
+    storm: Object.freeze({ ...FLYING_FREE, hookSec: 208.76, riseSec: 3 }),
   }) satisfies Readonly<Record<ThrowSong, ThrowTrack>>,
   /** A tap sounds this far ahead. */
   leadSec: 0.05,
-  /** It starts and stops with a short fade; the scene's music fades out under it, and back after. */
+  /** A tap stops it with a short fade; the scene's music, faded out under it as it rose (its song's `riseSec`), comes
+   * back over `breakFadeInSec`. */
   fadeSec: 0.15,
-  breakFadeOutSec: 1.5,
   breakFadeInSec: 3,
   /** Ended by a scene change. */
   endFadeSec: 2,

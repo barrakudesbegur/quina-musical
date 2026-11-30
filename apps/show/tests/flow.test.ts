@@ -957,7 +957,9 @@ test('the throw song (D138): a tap starts it from its hook, stops it, resumes it
   const h = flow(3, { doors: true });
   assert.deepEqual(rejected(h.send('throw')), [], 'at the doors');
   const first = find(h.log, 'throwSong');
-  assert.deepEqual([first?.action, first?.offsetSec], ['play', THROW.songs.throw.hookSec]);
+  // It rises over its song's riseSec (F33: it came in at full volume 0.15 s after the tap).
+  assert.deepEqual([first?.action, first?.offsetSec, first?.fadeSec], ['play', THROW.songs.throw.hookSec, THROW.songs.throw.riseSec]);
+  assert.equal(THROW.songs.throw.riseSec, 4);
   assert.deepEqual(h.show.snapshot().throwSong && [h.show.snapshot().throwSong?.song, h.show.snapshot().throwSong?.title, h.show.snapshot().throwSong?.playing], ['throw', THROW.songs.throw.title, true]);
   h.advance(5);
   const stop = find(h.send('throw'), 'throwSong');
@@ -974,7 +976,7 @@ test('the throw song (D138): a tap starts it from its hook, stops it, resumes it
   });
   h.advance(10);
   const resume = find(h.send('throw'), 'throwSong');
-  assert.deepEqual([resume?.action, resume?.offsetSec], ['play', stop?.offsetSec], 'it resumes where it stopped');
+  assert.deepEqual([resume?.action, resume?.offsetSec, resume?.fadeSec], ['play', stop?.offsetSec, THROW.songs.throw.riseSec], 'it resumes where it stopped, rising again');
   const again = find(h.send('throw', { restart: true }), 'throwSong');
   assert.deepEqual([again?.action, again?.offsetSec], ['play', THROW.songs.throw.hookSec], 'a long press: from the hook again');
   // Played to its end: the runtime says so, and it's off.
@@ -1030,6 +1032,7 @@ test('the corn-seed storm (D151): after the Game, its song right from the drop o
   const storm = find(h.send('storm'), 'throwSong');
   assert.deepEqual([storm?.action, storm?.offsetSec, storm?.track?.name], ['play', THROW.songs.storm.hookSec, THROW.songs.storm.name], 'from its own hook');
   assert.equal(THROW.songs.storm.hookSec, 208.76, 'U132 (a): Flying Free from its drop');
+  assert.deepEqual([storm?.fadeSec, THROW.songs.storm.riseSec], [3, 3], 'F33: its drop rises over 3 s');
   assert.equal(h.show.snapshot().throwSong?.song, 'storm');
   h.advance(3);
   assert.equal(find(h.send('storm'), 'throwSong')?.action, 'stop');

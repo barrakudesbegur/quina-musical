@@ -109,7 +109,7 @@ export function apply(core: EngineCore, effect: Effect): void {
       stopSets(core, { at: effect.at, fadeSec: effect.fadeSec });
       return void holdMusic.switchTo({ at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: 'intro' }).catch((e) => host.log.error('intro music', e));
     case 'throwSong':
-      if (effect.action === 'play' && effect.track) return void throwPlayer.play(effect.at, effect.offsetSec, effect.track);
+      if (effect.action === 'play' && effect.track) return void throwPlayer.play(effect.at, effect.offsetSec, effect.track, effect.fadeSec ?? THROW.fadeSec);
       return throwPlayer.stop(effect.at, effect.fadeSec ?? THROW.fadeSec);
     case 'voice': {
       if (effect.action === 'stop' || !effect.cue || !effect.lead) return voicePlayer.stop();

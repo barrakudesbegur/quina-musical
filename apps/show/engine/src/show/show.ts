@@ -472,6 +472,7 @@ export interface ThrowSongEffect {
   action: 'play' | 'stop' | 'end';
   at: number;
   offsetSec: number;
+  /** `play`: how long it rises to full volume (its song's riseSec, F33); `stop`, `end`: how long it fades out. */
   fadeSec?: number;
   /** With `play`: the track (THROW.songs) and its loudness trim. */
   track?: { name: string; trimDb: number };
@@ -4219,8 +4220,8 @@ export class Show {
   playThrow(song: ThrowSong, offsetSec: number) {
     const at = this.env.now() + THROW.leadSec;
     this.throwSong = { song, playing: true, offsetSec, startedAt: at, sinceMs: this.env.toEpochMs(at) };
-    const { name, trimDb } = THROW.songs[song];
-    this.out.push({ type: 'throwSong', action: 'play', at, offsetSec, track: { name, trimDb } });
+    const { name, trimDb, riseSec } = THROW.songs[song];
+    this.out.push({ type: 'throwSong', action: 'play', at, offsetSec, fadeSec: riseSec, track: { name, trimDb } });
   }
 
   /** The throw song on, as the buttons show it: where it is at `sinceMs`. */

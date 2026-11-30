@@ -50,5 +50,5 @@ export function resumePlayback(core: EngineCore, { at, fadeSec, song, discard, s
     if (s) sets[set].resume(s, { at, fadeSec, levelDb: setsLevelDb });
   }
   if (saved.doors) core.doorsPlayer.resume(saved.doors, { at, fadeSec });
-  if (saved.throwAt) void core.throwPlayer.play(at, saved.throwAt.posSec, saved.throwAt.track);
+  if (saved.throwAt) void core.throwPlayer.play(at, saved.throwAt.posSec, saved.throwAt.track, fadeSec);
 }

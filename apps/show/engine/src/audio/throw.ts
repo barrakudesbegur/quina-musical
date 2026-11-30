@@ -1,9 +1,19 @@
 // The throw songs (D138, D151): their tracks (data/media/throw/, decoded by tools/prep/hold.py into
-// /holdaudio/<name>.flac) played from a given point at full volume on the throws slider, while the scene's music (the
-// breaks' or the end's set) fades out under them, and back when they stop or end. A stop keeps nothing: the machine
-// knows where it stopped and plays it again from there.
+// /holdaudio/<name>.flac) played from a given point at full volume on the throws slider. Each rises from silence over
+// its song's rise (F33), on a curve that starts gently (riseCurve), while the scene's music (the breaks' or the end's
+// set, the doors') fades out under it over the same time; that music comes back when it stops or ends, also when it
+// ends while Pausa holds it. A stop keeps nothing: the machine knows where it stopped and plays it again from there.
 import { THROW } from '../config.ts';
 import type { AudioGraph } from './graph.ts';
+
+/**
+ * The rise's gain from 0 to 1, as `points` values for setValueCurveAtTime: the square of the time (−12 dB halfway, −2.5
+ * dB at 75 %), so its first second is soft and its loudness climbs evenly, where a straight line in gain jumps at once.
+ */
+export function riseCurve(points = 64): Float32Array {
+  return Float32Array.from({ length: points }, (_, i) => (i / (points - 1)) ** 2);
+}
+const RISE = riseCurve();
 
 /** Which track, and its loudness trim (config.ts THROW.songs). */
 export interface ThrowTrackRef {
@@ -13,6 +23,9 @@ export interface ThrowTrackRef {
 
 interface ThrowVoice {
   source: AudioBufferSourceNode;
+  /** Its rise (F33), never touched again: a stop fades `gain`, so a stop mid-rise cancels no curve. */
+  rise: GainNode;
+  /** Its trim, and its stop's fade. */
   gain: GainNode;
   startAt: number;
   offsetSec: number;
@@ -27,6 +40,9 @@ export class ThrowPlayer {
   onEnded: (() => void) | null = null;
   private readonly buffers = new Map<string, Promise<AudioBuffer | null>>();
   private voice: ThrowVoice | null = null;
+  /** The scene's music is down under a throw song: from its start until a stop, its end, or a stop while Pausa holds it
+   * (`suspend` leaves it down), whichever comes first. */
+  private ducked = false;
 
   constructor(graph: AudioGraph) {
     this.graph = graph;
@@ -53,8 +69,9 @@ export class ThrowPlayer {
     return this.voice != null;
   }
 
-  /** Play `track` from `offsetSec` at `at`, at full volume; the scene's music fades out under it. */
-  async play(at: number, offsetSec: number, track: ThrowTrackRef): Promise<void> {
+  /** Play `track` from `offsetSec` at `at`, rising to full volume over `riseSec`; the scene's music fades out under it
+   * over the same time. */
+  async play(at: number, offsetSec: number, track: ThrowTrackRef, riseSec: number): Promise<void> {
     const buffer = await this.load(track.name);
     const { ctx } = this.graph;
     if (!buffer) return;
@@ -63,12 +80,14 @@ export class ThrowPlayer {
     const offset = Math.min(Math.max(0, offsetSec + (when - at)), buffer.duration);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    const rise = ctx.createGain();
+    rise.gain.setValueAtTime(0, when);
+    rise.gain.setValueCurveAtTime(RISE, when, Math.max(0.01, riseSec));
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(10 ** (track.trimDb / 20), when + THROW.fadeSec);
-    source.connect(gain).connect(this.graph.vol.throws);
+    gain.gain.value = 10 ** (track.trimDb / 20);
+    source.connect(rise).connect(gain).connect(this.graph.vol.throws);
     source.start(when, offset);
-    const voice: ThrowVoice = { source, gain, startAt: when, offsetSec: offset, track };
+    const voice: ThrowVoice = { source, rise, gain, startAt: when, offsetSec: offset, track };
     source.onended = () => {
       if (this.voice !== voice) return;
       this.voice = null;
@@ -76,7 +95,8 @@ export class ThrowPlayer {
       this.onEnded?.();
     };
     this.voice = voice;
-    this.graph.glide(this.under, -80, THROW.breakFadeOutSec, when);
+    this.ducked = true;
+    this.graph.glide(this.under, -80, riseSec, when);
   }
 
   /** Pausa (D128): it fades out from `at`; returns where it was then, or null when it isn't playing. The break music
@@ -90,11 +110,10 @@ export class ThrowPlayer {
     return { posSec, track: voice.track };
   }
 
-  /** Stop it (a tap, or Pausa): the break music fades back. */
+  /** Stop it (a tap, the scene's end, Panic): the scene's music fades back, also when Pausa had already taken it out. */
   stop(at: number = this.graph.ctx.currentTime, fadeSec: number = THROW.fadeSec): void {
-    if (!this.voice) return;
     this.stopVoice(at, fadeSec);
-    this.breakBack(at);
+    if (this.ducked) this.breakBack(at);
   }
 
   private stopVoice(at: number, fadeSec: number): void {
@@ -108,10 +127,14 @@ export class ThrowPlayer {
     try {
       voice.source.stop(t + fadeSec + 0.02);
     } catch {}
-    setTimeout(() => voice.gain.disconnect(), (t - this.graph.ctx.currentTime + fadeSec) * 1000 + 300);
+    setTimeout(() => {
+      voice.rise.disconnect();
+      voice.gain.disconnect();
+    }, (t - this.graph.ctx.currentTime + fadeSec) * 1000 + 300);
   }
 
   private breakBack(at: number = this.graph.ctx.currentTime): void {
+    this.ducked = false;
     this.graph.glide(this.under, 0, THROW.breakFadeInSec, at);
   }
 }

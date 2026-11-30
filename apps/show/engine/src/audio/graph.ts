@@ -11,8 +11,8 @@
 //   the presenters' effects [padFx], the fanfares [win] [fail] [finalLap] ┤
 //   drum ticks → drumBus → [ticks] ┤
 //   the Pausa set → [pausa] ┤
-//   everything above but fx, the Check and Pausa → throwDuck (a throw song's music under it) ┘
-//   throwDuck, the throw song [throws], the doors' music [doors], the Pausa set [pausa] → voiceDuck (the music under a voice cue) ┤
+//   everything above but fx, the Check and Pausa, plus the doors' music [doors] → throwDuck (a throw song's music under it) ┘
+//   throwDuck, the throw song [throws], the Pausa set [pausa] → voiceDuck (the music under a voice cue) ┤
 //   the voice cues (chime, fanfare, voice) → [voices] ┤→ master → [master] → headroom (MIX.headroomDb) → limiter → ceiling
 //     → destination (`output`: the last node, which the host's mute and recorder tap)
 
@@ -119,7 +119,7 @@ export class AudioGraph {
   bedDuck: GainNode;
   /** The volume sliders (D139): one gain each, set by `setVolumes`. */
   vol: Record<VolumeNode, GainNode>;
-  /** The scene's music (songs, sets, Hold music, the Celebration's) fades under a throw song (D138, D151). */
+  /** The scene's music (songs, sets, the doors', Hold music, the Celebration's) fades under a throw song (D138, D151). */
   throwDuck: GainNode;
   /** The music under a voice cue (D204): everything a cue's voice must be heard over. */
   voiceDuck: GainNode;
@@ -184,7 +184,9 @@ export class AudioGraph {
     this.checkBus = ctx.createGain();
     this.checkBus.connect(this.vol.check).connect(this.master);
     for (const n of ['djFx', 'padFx', 'winFx', 'failFx', 'finalLap', 'ticks', 'voices'] as const) this.vol[n].connect(this.master);
-    for (const n of ['pausa', 'throws', 'doors'] as const) this.vol[n].connect(this.voiceDuck);
+    for (const n of ['pausa', 'throws'] as const) this.vol[n].connect(this.voiceDuck);
+    // The doors' music is a throw's scene music too (a throw at the doors, D138): never under the Hold or a Check.
+    this.vol.doors.connect(this.throwDuck);
 
     this.fxBus = this.bus(-2, this.vol.djFx);
     this.synthBus = this.bus(-3, this.vol.djFx);

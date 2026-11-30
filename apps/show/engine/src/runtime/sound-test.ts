@@ -95,8 +95,8 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
       stops.push(() => sets[kind].stop({ fadeSec: fade }));
       return;
     case 'throws': {
-      const { name, trimDb, hookSec } = THROW.songs.throw;
-      throwPlayer.play(ctx.currentTime + 0.1, hookSec, { name, trimDb });
+      const { name, trimDb, hookSec, riseSec } = THROW.songs.throw;
+      void throwPlayer.play(ctx.currentTime + 0.1, hookSec, { name, trimDb }, riseSec);
       stops.push(() => throwPlayer.stop(ctx.currentTime, fade));
       return;
     }
