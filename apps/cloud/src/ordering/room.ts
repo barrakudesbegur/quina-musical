@@ -1,29 +1,36 @@
 // Ordering through comandes inside the GameRoom (D401, D403, D404): each Game's link, the card sale windows sent to
-// comandes's card entries, and what phones (/ordering.json) and Admin (the «Comandes» panel) read. The GameRoom only
-// calls in (game-room.ts, "ordering through comandes"): after an upload, a Game switch, a plan save, and from its alarm.
-// Its I/O comes in as OrderingDeps, so Node tests run it with fakes; workerd tests run it in the real GameRoom.
+// comandes's card entries, the phones' /ordering.json mirrored into D1, and what Admin (the «Comandes» panel) reads. The
+// GameRoom only calls in (game-room.ts, "ordering through comandes"): after an upload, a Game switch, a plan save, on
+// every call into it, and from its alarm. Its I/O comes in as OrderingDeps, so Node tests run it with fakes; workerd
+// tests run it in the real GameRoom.
 //
 // What it costs the GameRoom's Durable Object (the 30 Nov outage was its rows written): every write is one row of the
 // `ordering` table (`link:<gameId>`, `sync`), counted with the GameRoom's own (its write guard and today's usage). A link
 // saved is one row, a new Game's copy one, and each sync attempt one, plus one for the alarm when it failed in a way that
 // may pass. A night of D192's 12 rounds is about 25 syncs: each round's Intro and its Bingo, nothing else (no landing,
 // Check or Line changes a window). test/node/ordering-room.test.ts counts them. With the link off, nothing is written.
-import { CARD_ENTRY_TYPES, type GamePlan, type GameRecord, type JournalEntry, type OrderingConfig } from '@quina/protocol';
+//
+// The phones' config (public-config.ts) is D1's, not the Durable Object's: the Worker serves /ordering.json from D1's
+// `ordering_config` row and never wakes the GameRoom for it. The GameRoom writes that row when the current Game's config
+// changes (a link save, a new Game, Admin's resume): one D1 row written per change, none when it's the same, and on
+// each wake one statement that writes nothing unless the row is behind. D1 failing never fails a link save: the mirror is
+// tried again on every later call into the GameRoom (at most every configRetryMs) and on its alarm, which it sets for
+// that (one Durable Object row each, only while D1 refuses).
+import { CARD_ENTRY_TYPES, type GamePlan, type GameRecord, type JournalEntry } from '@quina/protocol';
 import type { SecretKey } from '../../../../packages/comandes/index.ts';
 import type { LinkAnswer, LinkSave, OrderingProblem, OrderingStatus } from './api.ts';
 import { loadCardTypePrices, type CardTypePrices } from './card-types.ts';
 import { eventName, isSecretKey, menuVariants, patchCardEntry, type EventCheck, type FetchFn, type MenuVariants, type RequestOutcome } from './comandes.ts';
 import { ORDERING } from './config.ts';
 import { OrderingLinkSchema, linkIssues, linkKey, type OrderingLink } from './link.ts';
+import { publicConfigOf } from './public-config.ts';
 import { saleWindows, type SaleWindows } from './sale-windows.ts';
 import { EMPTY_SYNC, SyncStateSchema, afterAttempt, patchBody, stalePatches, waitingForRetry, wantedPatches, withoutRetry, type Attempted, type SyncState, type WantedPatch } from './sync.ts';
 
-/** The Worker's settings for ordering: a secret and a var (wrangler.jsonc). */
+/** The Worker's settings for the card entries' sync: a secret (wrangler.jsonc). */
 export interface OrderingEnv {
   /** comandes's secret key, `csk_…` (`wrangler secret put COMANDES_SECRET_KEY`): one for both events. */
   COMANDES_SECRET_KEY?: string;
-  /** The VAPID public key phones subscribe with (agent C's Web Push); absent, /ordering.json says `push: null`. */
-  VAPID_PUBLIC_KEY?: string;
 }
 
 /** The GameRoom's `ordering` table, as rows of JSON text by key. `write` throws when SQLite refuses it. */
@@ -42,7 +49,8 @@ export interface OrderingDeps {
   /** Requests to comandes. */
   fetch: FetchFn;
   secretKey(): string | null;
-  vapidPublicKey(): string | null;
+  /** The phones' config as JSON (public-config.ts), into D1's row; throws when D1 refuses it. */
+  publishConfig(json: string): Promise<void>;
   /** The GameRoom's alarm at `atMs`, unless it is already set sooner (it shares it with the laptop's silence check). */
   scheduleAlarm(atMs: number): Promise<void>;
   /** Keep the GameRoom from being evicted until the promise settles (DurableObjectState.waitUntil). */
@@ -74,12 +82,27 @@ export class OrderingRoom {
   /** The sync on its way, and what to do once it's done: nothing, look again, or send everything again. */
   private running: Promise<void> | null = null;
   private again: RunMode | null = null;
+  /** The phones' config as D1's row holds it, as far as this wake knows (null: not known yet). */
+  private published: string | null = null;
+  /** The mirror on its way. */
+  private publishing: Promise<void> | null = null;
+  /** When the mirror is next tried by a call into the GameRoom: 0 at a wake (at once), null once D1 has it. */
+  private publishDueMs: number | null = 0;
 
   constructor(deps: OrderingDeps) {
     this.deps = deps;
   }
 
   // ---- the GameRoom's hooks -------------------------------------------------------------------------------------
+  /**
+   * The GameRoom woke, or something called into it (the Worker, a socket opening, the alarm): the phones' config goes to
+   * D1 when this wake hasn't put it there yet, at once after a wake, then at most every configRetryMs while D1 refuses it.
+   */
+  called(): void {
+    if (this.publishing !== null || this.publishDueMs === null || this.deps.now() < this.publishDueMs) return;
+    this.deps.waitUntil(this.publish());
+  }
+
   /** The laptop's entries were stored: a sync when one of them can move a window. */
   journalled(entries: readonly JournalEntry[]): void {
     if (entries.some((e) => SALE_ENTRY_KINDS.has(e.kind))) this.kick();
@@ -102,6 +125,7 @@ export class OrderingRoom {
         }
       }
     }
+    this.deps.waitUntil(this.publish());
     this.kick();
   }
 
@@ -111,32 +135,28 @@ export class OrderingRoom {
   }
 
   /**
-   * The GameRoom's alarm went off: a retry that is due runs now. Answers when ordering next wants the alarm (a retry not
-   * due yet, or the one this attempt left), or null.
+   * The GameRoom's alarm went off: the phones' config goes to D1 if it's owed, and a sync retry that is due runs now.
+   * Answers when ordering next wants the alarm (a retry not due yet, or the one these attempts left), or null.
    */
   async alarm(nowMs: number): Promise<number | null> {
+    if (this.publishDueMs !== null) await this.publish();
     const retry = this.sync().retry;
-    if (!retry) return null;
-    if (retry.atMs > nowMs) return retry.atMs;
-    await this.run('changed');
-    return this.sync().retry?.atMs ?? null;
+    if (retry && retry.atMs <= nowMs) await this.run('changed');
+    const next = Math.min(this.sync().retry?.atMs ?? Number.POSITIVE_INFINITY, this.publishDueMs ?? Number.POSITIVE_INFINITY);
+    return Number.isFinite(next) ? next : null;
   }
 
-  // ---- phones and Admin -----------------------------------------------------------------------------------------
-  /** /ordering.json: the current Game's comandes event while its link is on. */
-  config(): OrderingConfig {
-    const { link } = this.currentLink();
-    if (link?.enabled !== true) return { enabled: false };
-    const vapidPublicKey = this.deps.vapidPublicKey();
-    return { enabled: true, apiBase: link.apiBase, clientKey: link.clientKey, eventId: link.eventId, cardEntries: link.cardEntries, push: vapidPublicKey !== null && vapidPublicKey !== '' ? { vapidPublicKey } : null };
-  }
-
+  // ---- Admin ----------------------------------------------------------------------------------------------------
   linkNow(): LinkAnswer {
     return this.currentLink();
   }
 
-  /** Admin saves the current Game's link: checked, one row (none when it's the same), then a sync. */
-  saveLink(body: unknown): LinkSave {
+  /**
+   * Admin saves the current Game's link: checked, one row (none when it's the same), then a sync. Answers once the
+   * phones' config is in D1 (so the Worker's purge of its cached copy that follows serves the new one), or D1 refused it
+   * (saved all the same; the mirror tries again later).
+   */
+  async saveLink(body: unknown): Promise<LinkSave> {
     const parsed = OrderingLinkSchema.safeParse(body);
     if (!parsed.success) return { ok: false, issues: linkIssues(parsed.error) };
     const link = parsed.data;
@@ -144,6 +164,7 @@ export class OrderingRoom {
     if (JSON.stringify(before) !== JSON.stringify(link)) this.deps.store.write(linkKey(gameId), JSON.stringify(link));
     this.linkCache = { gameId, link };
     this.kick();
+    await this.publish();
     return { ok: true, gameId, link };
   }
 
@@ -179,6 +200,48 @@ export class OrderingRoom {
       retry: state.retry,
       syncing: this.running !== null,
     };
+  }
+
+  // ---- the phones' config in D1 --------------------------------------------------------------------------------
+  /**
+   * One mirror at a time: a call while one is on its way waits for it, and it puts the config as it is after each write,
+   * so the latest always goes last. Never throws: D1 refusing it is logged, and the mirror is due again in configRetryMs
+   * (on the alarm, set for that, or the next call into the GameRoom).
+   */
+  private publish(): Promise<void> {
+    if (this.publishing !== null) return this.publishing;
+    if (this.wantedConfig() === this.published) {
+      this.publishDueMs = null;
+      return Promise.resolve();
+    }
+    const publishing = this.publishLoop();
+    this.publishing = publishing;
+    return publishing;
+  }
+
+  private async publishLoop(): Promise<void> {
+    try {
+      for (let wanted = this.wantedConfig(); wanted !== this.published; wanted = this.wantedConfig()) {
+        await this.deps.publishConfig(wanted);
+        this.published = wanted;
+      }
+      this.publishDueMs = null;
+      this.publishing = null;
+    } catch (error) {
+      this.publishing = null;
+      const dueMs = this.deps.now() + ORDERING.configRetryMs;
+      this.publishDueMs = dueMs;
+      this.deps.log('ordering config', `the phones' ordering config wasn't written to D1 (tried again within ${String(ORDERING.configRetryMs / 1000)} s): ${errorText(error)}`);
+      try {
+        await this.deps.scheduleAlarm(dueMs);
+      } catch (alarmError) {
+        this.deps.log('ordering config alarm', `no alarm for the ordering config's retry (the next call into the GameRoom tries it): ${errorText(alarmError)}`);
+      }
+    }
+  }
+
+  private wantedConfig(): string {
+    return JSON.stringify(publicConfigOf(this.currentLink().link));
   }
 
   // ---- the sync ---------------------------------------------------------------------------------------------------

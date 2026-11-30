@@ -1,8 +1,10 @@
 // The Worker's handlers for ordering through comandes (D401, D403, D404), after its Access check (route-table.ts says
-// who may call each): the phones' public /ordering.json, cached at the edge, and Admin's API (api.ts), answered by the
-// edition's GameRoom (room.ts).
-import { ORDERING_CONFIG_MAX_AGE_S, ORDERING_CONFIG_PATH, type OrderingConfig } from '@quina/protocol';
+// who may call each): the phones' public /ordering.json, cached at the edge and read from D1 (public-config-store.ts),
+// never the GameRoom; and Admin's API (api.ts), answered by the edition's GameRoom (room.ts).
+import { ORDERING_CONFIG_MAX_AGE_S, ORDERING_CONFIG_PATH } from '@quina/protocol';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './api.ts';
+import { PublicConfigStore } from './public-config-store.ts';
+import { servedConfig, type PublicOrderingConfig } from './public-config.ts';
 import type { OrderingRouteName } from './route-table.ts';
 
 /** What these handlers call on the edition's GameRoom (its stub, game-room.ts › ordering through comandes). */
@@ -11,16 +13,23 @@ export interface OrderingRoomRpc {
   setOrderingLink(body: unknown): Promise<LinkSave>;
   orderingStatus(): Promise<OrderingStatus>;
   syncOrdering(): Promise<OrderingStatus>;
-  orderingConfig(): Promise<OrderingConfig>;
+}
+
+/** What /ordering.json reads of the Worker's environment (wrangler.jsonc). */
+export interface OrderingConfigEnv {
+  /** D1 `quina-ordering`, whose `ordering_config` row the GameRoom keeps (public-config-store.ts). */
+  ORDERING_DB: D1Database;
+  /** The VAPID public key phones subscribe with; empty or absent, /ordering.json says `push: null`. */
+  VAPID_PUBLIC_KEY?: string;
 }
 
 /** Admin's link is a few hundred bytes. */
 const MAX_LINK_BYTES = 4096;
 
-export async function orderingRoute(name: OrderingRouteName, request: Request, ctx: ExecutionContext, room: OrderingRoomRpc): Promise<Response> {
+export async function orderingRoute(name: OrderingRouteName, request: Request, env: OrderingConfigEnv, ctx: ExecutionContext, room: OrderingRoomRpc): Promise<Response> {
   switch (name) {
     case 'orderingConfig':
-      return orderingConfig(request, ctx, room);
+      return orderingConfig(request, env, ctx);
     case 'orderingLink': {
       if (request.method === 'GET') return json(await room.orderingLink());
       const body = await readJson(request);
@@ -40,15 +49,23 @@ export async function orderingRoute(name: OrderingRouteName, request: Request, c
 
 /**
  * GET /ordering.json: hundreds of phones open the player on the night, so it is kept in the edge's cache (the Cache API,
- * per data centre; it does nothing on workers.dev) for ORDERING_CONFIG_MAX_AGE_S, as phones keep it, and only a miss wakes
- * the GameRoom. A saved link drops this data centre's copy at once (the tech's, likely the venue's too); elsewhere it
- * follows within that time.
+ * per data centre; it does nothing on workers.dev) for ORDERING_CONFIG_MAX_AGE_S, as phones keep it, and a miss reads
+ * D1's row (one row read), never the GameRoom. No row yet is ordering off. D1 failing is 503, never cached, so a phone
+ * keeps the config it has rather than hiding the bar corner. A saved link drops this data centre's copy at once (the
+ * tech's, likely the venue's too), after the GameRoom has written the row; elsewhere it follows within that time.
  */
-async function orderingConfig(request: Request, ctx: ExecutionContext, room: OrderingRoomRpc): Promise<Response> {
+async function orderingConfig(request: Request, env: OrderingConfigEnv, ctx: ExecutionContext): Promise<Response> {
   const key = configCacheKey(request);
   const cached = await caches.default.match(key);
   if (cached) return cached;
-  const response = new Response(JSON.stringify(await room.orderingConfig()), {
+  let stored: PublicOrderingConfig | null;
+  try {
+    stored = await new PublicConfigStore(env.ORDERING_DB).read();
+  } catch (error) {
+    console.error(`GET ${ORDERING_CONFIG_PATH}: D1's ordering_config could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    return new Response('the ordering config could not be read now: try again', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '5' } });
+  }
+  const response = new Response(JSON.stringify(servedConfig(stored, env.VAPID_PUBLIC_KEY)), {
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': `public, max-age=${String(ORDERING_CONFIG_MAX_AGE_S)}`,

@@ -1,5 +1,6 @@
 // Ordering through comandes, piece by piece: the link's check, the requests to comandes (the PATCH's errors and
-// statuses), the retries' backoff, card-types.json's prices, the phones' /ordering.json reader, and the routes' access.
+// statuses), the retries' backoff, card-types.json's prices, the phones' /ordering.json (its D1 row as served, and the
+// player's reader), and the routes' access.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readOrderingConfig } from '@quina/protocol';
@@ -10,6 +11,7 @@ import { EMPTY_SYNC, afterAttempt, patchBody, retryDelayMs, stalePatches, wanted
 import { readCardTypePrices } from '../../src/ordering/card-types.ts';
 import { SALE_REASONS } from '../../src/ordering/strings.ts';
 import { OrderingStatusSchema } from '../../src/ordering/api.ts';
+import { publicConfigOf, servedConfig } from '../../src/ordering/public-config.ts';
 import { findRoute } from '../../src/domain/routes.ts';
 import { problemType } from '../../../../packages/comandes/index.ts';
 import { ASSAIG_EVENT, IDS, MENU, ORDERING_LINK } from '../support/night-plan.ts';
@@ -205,6 +207,25 @@ describe('card-types.json’s prices', () => {
   it('a file that isn’t apps/cards’s says so', () => {
     assert.deepEqual(readCardTypePrices({ types: [] }), { ok: false, problem: 'card-types.json is not what apps/cards writes' });
     assert.equal(readCardTypePrices([{ type: 'normal', priceRule: 'weird' }]).ok, false);
+  });
+});
+
+describe('/ordering.json from its D1 row (public-config.ts)', () => {
+  const stored = { enabled: true as const, apiBase: ORDERING_LINK.apiBase, clientKey: IDS.clientKey, eventId: IDS.assaig, cardEntries: ORDERING_LINK.cardEntries };
+
+  it('the row is the link as phones get it while it’s on, else ordering off; never the push key', () => {
+    assert.deepEqual(publicConfigOf(ORDERING_LINK), stored);
+    assert.deepEqual(publicConfigOf({ ...ORDERING_LINK, enabled: false }), { enabled: false });
+    assert.deepEqual(publicConfigOf(null), { enabled: false });
+  });
+
+  it('served with the Worker’s VAPID key (none or empty: push null); no row is ordering off; the player reads it back', () => {
+    assert.deepEqual(servedConfig(stored, 'BKey'), { ...stored, push: { vapidPublicKey: 'BKey' } });
+    assert.deepEqual(servedConfig(stored, ''), { ...stored, push: null });
+    assert.deepEqual(servedConfig(stored, undefined), { ...stored, push: null });
+    assert.deepEqual(servedConfig({ enabled: false }, 'BKey'), { enabled: false });
+    assert.deepEqual(servedConfig(null, 'BKey'), { enabled: false });
+    assert.deepEqual(readOrderingConfig(servedConfig(stored, 'BKey')), servedConfig(stored, 'BKey'));
   });
 });
 

@@ -15,6 +15,12 @@ export const ORDERING = Object.freeze({
   retryCapMs: 60_000,
   /** comandes's `Retry-After` (429, 503) is honoured, up to this long. */
   retryAfterCapMs: 5 * 60_000,
+  /**
+   * The phones' config (/ordering.json) D1 refused is tried again this long after, on the GameRoom's alarm or a call into
+   * it: one alarm (a Durable Object row) per try while D1 is down, about 120 an hour, and phones at most this long behind
+   * once it's back (they keep theirs ORDERING_CONFIG_MAX_AGE_S).
+   */
+  configRetryMs: 30_000,
   /** How long the comandes event's name, shown in Admin to check the link (the «Assaig» event or the Quina's), is kept in memory. */
   eventNameTtlMs: 10 * 60_000,
   /** The longest error text kept for Admin. */

@@ -89,8 +89,8 @@ const routes = {
     if (route.name === 'media') return media(request, env, ctx, mediaId(url.pathname) as string, wantsJxl(url.pathname));
     if (route.name === 'sync') return sync(request, env, url);
     const room = roomOf(env);
-    // ---- Ordering through comandes (D401, D403, D404): /ordering.json and /api/ordering/* (ordering/http.ts) ----
-    if (isOrderingRoute(route.name)) return orderingRoute(route.name, request, ctx, room);
+    // ---- Ordering through comandes (D401, D403, D404): /ordering.json (D1 only: a stub wakes nothing) and /api/ordering/* (ordering/http.ts) ----
+    if (isOrderingRoute(route.name)) return orderingRoute(route.name, request, env, ctx, room);
     switch (route.name) {
       case 'plan': {
         if (request.method === 'GET') return json({ plan: await room.getPlan(), savedAtMs: await room.getPlanSavedAtMs() });

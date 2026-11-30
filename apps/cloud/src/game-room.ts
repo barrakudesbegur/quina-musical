@@ -35,7 +35,6 @@ import {
   type GameRecord,
   type IncomingEvent,
   type JournalEntry,
-  type OrderingConfig,
   type RelayClients,
   type RelayPlan,
   type ResumeToken,
@@ -66,6 +65,7 @@ import {
 } from '@quina/protocol';
 import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
+import { PublicConfigStore } from './ordering/public-config-store.ts';
 import { OrderingRoom, type OrderingEnv } from './ordering/room.ts';
 
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
@@ -269,6 +269,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.room = this.load();
     const saved = this.rows('SELECT body FROM usage ORDER BY day DESC LIMIT 1')[0];
     this.usage = new UsageCounter(saved ? (JSON.parse(String(saved.body)) as DailyUsage) : null, Date.now(), (u) => this.queueUsageSave(u));
+    const configStore = new PublicConfigStore(env.ORDERING_DB);
     this.ordering = new OrderingRoom({
       store: {
         read: (key) => {
@@ -282,18 +283,22 @@ export class GameRoom extends DurableObject<RoomEnv> {
       fetchAsset: (path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')),
       fetch: (input, init) => fetch(input, init),
       secretKey: () => this.env.COMANDES_SECRET_KEY || null,
-      vapidPublicKey: () => this.env.VAPID_PUBLIC_KEY || null,
+      publishConfig: async (json) => void (await configStore.put(json, Date.now())),
       scheduleAlarm: (atMs) => this.scheduleAlarm(atMs),
       waitUntil: (promise) => this.ctx.waitUntil(promise),
       now: () => Date.now(),
       random: () => Math.random(),
       log: (kind, line) => this.logEvery(kind, line),
     });
+    // A wake: the phones' /ordering.json goes to D1 if the row is behind (one statement, no row written when it isn't).
+    this.ordering.called();
   }
 
   /** One request into the GameRoom (a WebSocket upgrade, a call from the Worker, an alarm), for today's usage. */
   private counted(): void {
     this.usage?.count('requests', 1, Date.now());
+    // The phones' /ordering.json in D1, again once due after D1 refused it (ordering/room.ts).
+    this.ordering.called();
   }
 
   // ---- connections -------------------------------------------------------------------------------------
@@ -1222,13 +1227,13 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { nowMs: Date.now(), edition: this.env.EDITION, current: game && game.seq > 0 ? { gameId: game.gameId, seq: game.seq } : null };
   }
 
-  // ---- ordering through comandes (D401, D403, D404): Admin's «Comandes» panel and the phones' /ordering.json ----------
+  // ---- ordering through comandes (D401, D403, D404): Admin's «Comandes» panel (/ordering.json is D1's) ----
   orderingLink(): LinkAnswer {
     this.counted();
     return this.ordering.linkNow();
   }
 
-  setOrderingLink(body: unknown): LinkSave {
+  setOrderingLink(body: unknown): Promise<LinkSave> {
     this.counted();
     return this.ordering.saveLink(body);
   }
@@ -1241,11 +1246,6 @@ export class GameRoom extends DurableObject<RoomEnv> {
   syncOrdering(): Promise<OrderingStatus> {
     this.counted();
     return this.ordering.syncNow();
-  }
-
-  orderingConfig(): OrderingConfig {
-    this.counted();
-    return this.ordering.config();
   }
 
   getStats(): RoomStats & { today: UsageReport; writes: WriteGuardState; link: { online: boolean; lastSeenAgoMs: number | null; journalDelayMs: number | null } } {

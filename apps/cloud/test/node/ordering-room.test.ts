@@ -1,5 +1,6 @@
 // Ordering inside the GameRoom (src/ordering/room.ts) with fake I/O: the links per Game, the card entries' PATCHes
-// through a whole night (and the rows they cost), retries, only the latest values, and what Admin and phones read.
+// through a whole night (and the rows they cost), retries, only the latest values, what Admin reads, and the phones'
+// config mirrored into D1 (one write per change, retried when D1 refuses it).
 // The real GameRoom runs the same code in workerd (test/worker/ordering.test.ts).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -51,9 +52,29 @@ function fakeComandes() {
   };
 }
 
-/** The GameRoom's side, faked: its `ordering` rows, its record and plan, its alarm and its waitUntil. */
+/**
+ * D1's `ordering_config` row, faked as public-config.ts's put keeps it: every statement is counted, a row is written only
+ * when the JSON differs, and `down` makes D1 refuse.
+ */
+function fakeConfigRow() {
+  const d1 = { row: null as unknown, statements: 0, written: [] as unknown[], down: false };
+  const publishConfig: OrderingDeps['publishConfig'] = (json) => {
+    d1.statements += 1;
+    if (d1.down) return Promise.reject(new Error('D1_ERROR: the database is unavailable'));
+    const value: unknown = JSON.parse(json);
+    if (JSON.stringify(value) !== JSON.stringify(d1.row)) {
+      d1.row = value;
+      d1.written.push(value);
+    }
+    return Promise.resolve();
+  };
+  return { d1, publishConfig };
+}
+
+/** The GameRoom's side, faked: its `ordering` rows, D1's config row, its record and plan, its alarm and its waitUntil. */
 function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_secret' as string | null, cardTypes = CARD_TYPES_JSON } = {}) {
   const rows = new Map<string, string>();
+  const config = fakeConfigRow();
   const writes: string[] = [];
   const alarms: number[] = [];
   const pending: Promise<unknown>[] = [];
@@ -73,7 +94,7 @@ function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_
     fetchAsset: () => Promise.resolve(new Response(cardTypes, { headers: { 'content-type': 'application/json' } })),
     fetch: comandes.fetch,
     secretKey: () => secretKey,
-    vapidPublicKey: () => 'BPublicVapidKey',
+    publishConfig: config.publishConfig,
     scheduleAlarm: (atMs) => {
       alarms.push(atMs);
       return Promise.resolve();
@@ -86,10 +107,13 @@ function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_
   const ordering = new OrderingRoom(deps);
   return {
     ordering,
+    deps,
     rows,
     writes,
     alarms,
     comandes,
+    /** D1's config row. */
+    d1: config.d1,
     /** Every background sync started so far, done. */
     async settle() {
       while (pending.length) await pending.shift();
@@ -114,15 +138,18 @@ describe('a Game’s comandes link (D404)', () => {
     room.ordering.journalled([]);
     room.ordering.planChanged();
     await room.settle();
-    assert.deepEqual(room.ordering.config(), { enabled: false });
     assert.deepEqual(room.ordering.linkNow(), { gameId: null, link: null });
     assert.equal(room.comandes.requests.length, 0);
     assert.deepEqual(room.writes, []);
+    // A wake puts the phones' config in D1: ordering off.
+    room.ordering.called();
+    await room.settle();
+    assert.deepEqual(room.d1.written, [{ enabled: false }]);
   });
 
-  it('a body that doesn’t pass is refused with every issue; nothing is written', () => {
+  it('a body that doesn’t pass is refused with every issue; nothing is written', async () => {
     const room = fakeRoom();
-    const saved = room.ordering.saveLink({ ...LINK, apiBase: 'http://comandes.barrakudesbegur.org', clientKey: 'csk_live_oops', cardEntries: { normal: 'x' } });
+    const saved = await room.ordering.saveLink({ ...LINK, apiBase: 'http://comandes.barrakudesbegur.org', clientKey: 'csk_live_oops', cardEntries: { normal: 'x' } });
     assert.equal(saved.ok, false);
     assert.ok(!saved.ok);
     assert.deepEqual(saved.issues, [
@@ -134,45 +161,39 @@ describe('a Game’s comandes link (D404)', () => {
     assert.deepEqual(room.writes, []);
   });
 
-  it('saved for the current Game (one row), normalised, and served to phones with the push key', async () => {
+  it('saved for the current Game (one row), normalised, and in D1 for the phones (without the push key: the Worker adds it)', async () => {
     const room = fakeRoom();
     room.setRecord(replayJournal([], 'g-assaig'));
-    const saved = room.ordering.saveLink({ ...LINK, apiBase: ' https://comandes-staging.barrakudesbegur.org/v1/ ' });
+    const saved = await room.ordering.saveLink({ ...LINK, apiBase: ' https://comandes-staging.barrakudesbegur.org/v1/ ' });
     assert.deepEqual(saved, { ok: true, gameId: 'g-assaig', link: LINK });
     await room.settle();
     assert.deepEqual(room.writes, ['link:g-assaig', 'sync']);
-    assert.deepEqual(room.ordering.config(), {
-      enabled: true,
-      apiBase: LINK.apiBase,
-      clientKey: LINK.clientKey,
-      eventId: LINK.eventId,
-      cardEntries: LINK.cardEntries,
-      push: { vapidPublicKey: 'BPublicVapidKey' },
-    });
-    // The same link again writes nothing (and still syncs: nothing differs, so nothing is sent).
-    room.ordering.saveLink(LINK);
+    assert.deepEqual(room.d1.written, [{ enabled: true, apiBase: LINK.apiBase, clientKey: LINK.clientKey, eventId: LINK.eventId, cardEntries: LINK.cardEntries }]);
+    // The same link again writes nothing, not even to D1 (and still syncs: nothing differs, so nothing is sent).
+    await room.ordering.saveLink(LINK);
     await room.settle();
     assert.deepEqual(room.writes, ['link:g-assaig', 'sync']);
+    assert.equal(room.d1.statements, 1);
   });
 
   it('switched off: phones see ordering off, and nothing is sent', async () => {
     const room = fakeRoom();
-    room.ordering.saveLink({ ...LINK, enabled: false });
+    await room.ordering.saveLink({ ...LINK, enabled: false });
     await room.settle();
-    assert.deepEqual(room.ordering.config(), { enabled: false });
+    assert.deepEqual(room.d1.written, [{ enabled: false }]);
     assert.equal(room.comandes.requests.length, 0);
   });
 
   it('a new Game starts with the Game the cloud was on (one row); an older Game keeps its own', async () => {
     const room = fakeRoom();
     room.setRecord(replayJournal([], 'g-rehearsal'));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     room.setRecord(replayJournal([], 'g-night'));
     room.ordering.gameSwitched('g-rehearsal', 'g-night');
     assert.equal(room.rows.get('link:g-night'), room.rows.get('link:g-rehearsal'));
     // The tech points the night's Game at the Quina's event; the rehearsal's keeps «Assaig».
-    room.ordering.saveLink({ ...LINK, eventId: IDS.quina });
+    await room.ordering.saveLink({ ...LINK, eventId: IDS.quina });
     await room.settle();
     room.setRecord(replayJournal([], 'g-rehearsal'));
     room.ordering.gameSwitched('g-night', 'g-rehearsal');
@@ -185,9 +206,9 @@ describe('a Game’s comandes link (D404)', () => {
     assert.ok(room.comandes.patches().some((p) => p.url.includes(`/events/${IDS.quina}/`)));
   });
 
-  it('a link saved before any Game is the first Game’s', () => {
+  it('a link saved before any Game is the first Game’s', async () => {
     const room = fakeRoom();
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     room.setRecord(replayJournal([], 'g-first'));
     room.ordering.gameSwitched(null, 'g-first');
     assert.deepEqual(room.ordering.linkNow(), { gameId: 'g-first', link: LINK });
@@ -197,7 +218,7 @@ describe('a Game’s comandes link (D404)', () => {
 describe('the card entries’ PATCHes (D403)', () => {
   it('the request: the entry’s path, the secret key, the client key, the absolute values', async () => {
     const room = fakeRoom();
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     const [normal] = patchFor(room, IDS.normal);
     assert.ok(normal);
@@ -215,7 +236,7 @@ describe('the card entries’ PATCHes (D403)', () => {
     const room = fakeRoom();
     const { builder, at } = nightJournal('g-night');
     room.setRecord(replayJournal([], 'g-night'));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     let done = 0;
     for (const [, count] of [...at].sort((a, b) => a[1] - b[1])) {
@@ -252,7 +273,7 @@ describe('the card entries’ PATCHes (D403)', () => {
     const room = fakeRoom();
     const { builder, at } = nightJournal('g-quiet');
     room.setRecord(replayJournal(builder.entries.slice(0, at.get('play 3')), 'g-quiet'));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     const before = room.comandes.patches().length;
     for (const name of ['check 3']) {
@@ -267,7 +288,7 @@ describe('the card entries’ PATCHes (D403)', () => {
     const room = fakeRoom();
     let up = false;
     room.comandes.answerWith(() => (up ? new Response(null, { status: 204 }) : Response.json({ type: problemType('internal'), title: 'Down', status: 503, code: 'internal' }, { status: 503, headers: { 'content-type': 'application/problem+json' } })));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     // First retry about 2 s later (equal jitter: between 1 and 2 s; the fake random gives the middle).
     assert.deepEqual(room.alarms, [room.now + 1500]);
@@ -295,7 +316,7 @@ describe('the card entries’ PATCHes (D403)', () => {
     const { builder, at } = nightJournal('g-outage');
     room.comandes.answerWith(() => new Response(null, { status: 503 }));
     room.setRecord(replayJournal(builder.entries.slice(0, at.get('play 1')), 'g-outage'));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     assert.equal(room.comandes.patches().length, 2);
     // A Check in the round: its scene entries move no window, so nothing goes before the retry's alarm.
@@ -315,7 +336,7 @@ describe('the card entries’ PATCHes (D403)', () => {
   it('comandes’s Retry-After is honoured', async () => {
     const room = fakeRoom();
     room.comandes.answerWith(() => new Response(null, { status: 429, headers: { 'retry-after': '30' } }));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     assert.deepEqual(room.alarms, [room.now + 30_000]);
   });
@@ -323,7 +344,7 @@ describe('the card entries’ PATCHes (D403)', () => {
   it('a failure that needs a person (a wrong entry) isn’t retried by itself; «Sincronitza ara» sends again', async () => {
     const room = fakeRoom();
     room.comandes.answerWith((r) => new Response(null, { status: r.url.endsWith(IDS.normal) ? 404 : 200 }));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     assert.deepEqual(room.alarms, []);
     const status = await room.ordering.status();
@@ -337,7 +358,7 @@ describe('the card entries’ PATCHes (D403)', () => {
 
   it('an entry that isn’t on the event’s menu can’t be priced (a person fixes it); the menu down is retried', async () => {
     const room = fakeRoom();
-    room.ordering.saveLink({ ...LINK, cardEntries: { ...LINK.cardEntries, normal: 'ent_01kd8n0tth3re0000000000000' } });
+    await room.ordering.saveLink({ ...LINK, cardEntries: { ...LINK.cardEntries, normal: 'ent_01kd8n0tth3re0000000000000' } });
     await room.settle();
     let status = await room.ordering.status();
     assert.deepEqual(status.entries.map((e) => [e.last?.ok, e.last?.transient]), [[false, false], [true, false]]);
@@ -347,7 +368,7 @@ describe('the card entries’ PATCHes (D403)', () => {
 
     const down = fakeRoom();
     down.comandes.failMenu(503);
-    down.ordering.saveLink(LINK);
+    await down.ordering.saveLink(LINK);
     await down.settle();
     status = await down.ordering.status();
     assert.equal(down.comandes.patches().length, 0);
@@ -358,7 +379,7 @@ describe('the card entries’ PATCHes (D403)', () => {
   it('no answer (offline, a timeout) is retried', async () => {
     const room = fakeRoom();
     room.comandes.answerWith(() => Promise.reject(new TypeError('fetch failed')));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     const status = await room.ordering.status();
     assert.equal(status.entries[0]?.last?.status, null);
@@ -372,7 +393,7 @@ describe('the card entries’ PATCHes (D403)', () => {
     const release: (() => void)[] = [];
     room.comandes.answerWith(() => new Promise<Response>((resolve) => release.push(() => resolve(new Response(null, { status: 200 })))));
     room.setRecord(replayJournal(builder.entries.slice(0, at.get('doors')), 'g-race'));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(release.length, 2);
     // Quina 1 is introduced, then won, while the doors' PATCHes are still out.
@@ -395,10 +416,10 @@ describe('the card entries’ PATCHes (D403)', () => {
   it('a link switched off drops a retry that was due', async () => {
     const room = fakeRoom();
     room.comandes.answerWith(() => new Response(null, { status: 502 }));
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     assert.ok((await room.ordering.status()).retry);
-    room.ordering.saveLink({ ...LINK, enabled: false });
+    await room.ordering.saveLink({ ...LINK, enabled: false });
     await room.settle();
     assert.equal((await room.ordering.status()).retry, null);
     assert.equal(await room.ordering.alarm(room.now + 60_000), null);
@@ -406,9 +427,9 @@ describe('the card entries’ PATCHes (D403)', () => {
 
   it('a link to another entry sends again; a wake (a new OrderingRoom on the same rows) sends nothing it already sent', async () => {
     const room = fakeRoom();
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
-    room.ordering.saveLink({ ...LINK, cardEntries: { ...LINK.cardEntries, normal: IDS.otherNormal } });
+    await room.ordering.saveLink({ ...LINK, cardEntries: { ...LINK.cardEntries, normal: IDS.otherNormal } });
     await room.settle();
     assert.equal(patchFor(room, IDS.otherNormal).length, 1);
     assert.equal(patchFor(room, IDS.especial).length, 1);
@@ -421,7 +442,7 @@ describe('the card entries’ PATCHes (D403)', () => {
       fetchAsset: () => Promise.resolve(new Response(CARD_TYPES_JSON)),
       fetch: room.comandes.fetch,
       secretKey: () => 'csk_test_secret',
-      vapidPublicKey: () => null,
+      publishConfig: room.deps.publishConfig,
       scheduleAlarm: () => Promise.resolve(),
       waitUntil: (promise) => void pending.push(promise),
       now: () => room.now,
@@ -432,14 +453,130 @@ describe('the card entries’ PATCHes (D403)', () => {
     woken.planChanged();
     await Promise.all(pending);
     assert.equal(room.comandes.patches().length, sent);
-    assert.deepEqual(woken.config(), { enabled: true, apiBase: LINK.apiBase, clientKey: LINK.clientKey, eventId: LINK.eventId, cardEntries: { ...LINK.cardEntries, normal: IDS.otherNormal }, push: null });
+  });
+});
+
+describe('the phones’ config in D1 (/ordering.json never wakes the GameRoom)', () => {
+  const on = (eventId: string) => ({ enabled: true, apiBase: LINK.apiBase, clientKey: LINK.clientKey, eventId, cardEntries: LINK.cardEntries });
+  const RETRY_MS = 30_000;
+
+  it('a save writes it once; a new Game that copies the link writes nothing; Admin’s resume of an older Game writes its own', async () => {
+    const room = fakeRoom();
+    room.setRecord(replayJournal([], 'g-assaig'));
+    await room.ordering.saveLink(LINK);
+    assert.deepEqual(room.d1.written, [on(IDS.assaig)]);
+    // The night's Game starts with the rehearsal's link: the same config, so not even a statement.
+    room.setRecord(replayJournal([], 'g-nit'));
+    room.ordering.gameSwitched('g-assaig', 'g-nit');
+    await room.settle();
+    assert.equal(room.d1.statements, 1);
+    await room.ordering.saveLink({ ...LINK, eventId: IDS.quina });
+    // Admin resumes the rehearsal: its own link («Assaig») goes back to the phones.
+    room.setRecord(replayJournal([], 'g-assaig'));
+    room.ordering.gameSwitched('g-nit', 'g-assaig');
+    await room.settle();
+    assert.deepEqual(room.d1.written, [on(IDS.assaig), on(IDS.quina), on(IDS.assaig)]);
+    assert.equal(room.d1.statements, 3);
+    // Calls into the GameRoom, the journal and a plan save change nothing of it: no statement, no alarm.
+    room.ordering.called();
+    room.ordering.journalled(nightJournal('g-assaig').builder.entries.slice(0, 3));
+    room.ordering.planChanged();
+    await room.settle();
+    assert.equal(room.d1.statements, 3);
+    assert.deepEqual(room.alarms, []);
+  });
+
+  it('a wake puts it with one statement, which writes nothing when D1 already has it', async () => {
+    const room = fakeRoom();
+    await room.ordering.saveLink(LINK);
+    const pending: Promise<unknown>[] = [];
+    const woken = new OrderingRoom({ ...room.deps, waitUntil: (promise) => void pending.push(promise) });
+    woken.called();
+    woken.called();
+    await Promise.all(pending);
+    assert.equal(room.d1.statements, 2);
+    assert.deepEqual(room.d1.written, [on(IDS.assaig)]);
+  });
+
+  it('D1 down: the save still succeeds, and the alarm set for it tries again until D1 takes it', async () => {
+    const room = fakeRoom();
+    room.setRecord(replayJournal([], 'g-assaig'));
+    room.d1.down = true;
+    const saved = await room.ordering.saveLink(LINK);
+    assert.deepEqual(saved, { ok: true, gameId: 'g-assaig', link: LINK });
+    assert.ok(room.rows.has('link:g-assaig'));
+    assert.deepEqual(room.alarms, [room.now + RETRY_MS]);
+    // Calls into the GameRoom before it's due don't hammer D1.
+    room.ordering.called();
+    await room.settle();
+    assert.equal(room.d1.statements, 1);
+    // The alarm with D1 still down: tried, and it wants the alarm again.
+    room.advance(RETRY_MS);
+    assert.equal(await room.ordering.alarm(room.now), room.now + RETRY_MS);
+    assert.equal(room.d1.statements, 2);
+    // D1 back: the next alarm writes it, and wants no other.
+    room.d1.down = false;
+    room.advance(RETRY_MS);
+    assert.equal(await room.ordering.alarm(room.now), null);
+    assert.deepEqual(room.d1.written, [on(IDS.assaig)]);
+    await room.settle();
+    assert.equal(room.d1.statements, 3);
+  });
+
+  it('D1 down: a call into the GameRoom once the retry is due writes it', async () => {
+    const room = fakeRoom();
+    room.d1.down = true;
+    await room.ordering.saveLink(LINK);
+    room.d1.down = false;
+    room.advance(RETRY_MS - 1);
+    room.ordering.called();
+    await room.settle();
+    assert.deepEqual(room.d1.written, []);
+    room.advance(1);
+    room.ordering.called();
+    await room.settle();
+    assert.deepEqual(room.d1.written, [on(IDS.assaig)]);
+  });
+
+  it('D1 down, then the GameRoom evicted: its next wake writes it', async () => {
+    const room = fakeRoom();
+    room.d1.down = true;
+    await room.ordering.saveLink(LINK);
+    room.d1.down = false;
+    const pending: Promise<unknown>[] = [];
+    const woken = new OrderingRoom({ ...room.deps, waitUntil: (promise) => void pending.push(promise) });
+    woken.called();
+    await Promise.all(pending);
+    assert.deepEqual(room.d1.written, [on(IDS.assaig)]);
+  });
+
+  it('a save while D1 is still writing the last one goes once that’s done, so the newest is D1’s', async () => {
+    const room = fakeRoom();
+    let release: () => void = () => {};
+    const order: string[] = [];
+    const slow = new OrderingRoom({
+      ...room.deps,
+      publishConfig: async (json) => {
+        const { eventId } = JSON.parse(json) as { eventId: string };
+        order.push(`start ${eventId}`);
+        if (eventId === IDS.assaig) await new Promise<void>((resolve) => (release = resolve));
+        order.push(`done ${eventId}`);
+        await room.deps.publishConfig(json);
+      },
+    });
+    const first = slow.saveLink(LINK);
+    const second = slow.saveLink({ ...LINK, eventId: IDS.quina });
+    release();
+    await Promise.all([first, second]);
+    assert.deepEqual(order, [`start ${IDS.assaig}`, `done ${IDS.assaig}`, `start ${IDS.quina}`, `done ${IDS.quina}`]);
+    assert.deepEqual(room.d1.written.at(-1), on(IDS.quina));
   });
 });
 
 describe('what Admin reads (GET /api/ordering/status)', () => {
   it('the windows now, the event’s name, each entry’s last result', async () => {
     const room = fakeRoom();
-    room.ordering.saveLink(LINK);
+    await room.ordering.saveLink(LINK);
     await room.settle();
     const status = await room.ordering.status();
     assert.deepEqual(status.event, { ok: true, name: 'Assaig' });
@@ -452,7 +589,7 @@ describe('what Admin reads (GET /api/ordering/status)', () => {
 
   it('says why nothing can be sent: no secret key, no plan, no card types', async () => {
     const noSecret = fakeRoom({ secretKey: null });
-    noSecret.ordering.saveLink(LINK);
+    await noSecret.ordering.saveLink(LINK);
     await noSecret.settle();
     assert.equal(noSecret.comandes.patches().length, 0);
     const status = await noSecret.ordering.status();
@@ -460,20 +597,20 @@ describe('what Admin reads (GET /api/ordering/status)', () => {
     assert.deepEqual(status.entries.map((e) => e.pending), [true, true]);
     // A secret that isn't comandes's (a Stripe key pasted by mistake) is as good as none: never sent.
     const wrongSecret = fakeRoom({ secretKey: 'sk_test_not_comandes' });
-    wrongSecret.ordering.saveLink(LINK);
+    await wrongSecret.ordering.saveLink(LINK);
     await wrongSecret.settle();
     assert.equal(wrongSecret.comandes.patches().length, 0);
     assert.deepEqual((await wrongSecret.ordering.status()).problems, [{ code: 'noSecretKey' }]);
 
     const noPlan = fakeRoom({ plan: null });
-    noPlan.ordering.saveLink(LINK);
+    await noPlan.ordering.saveLink(LINK);
     await noPlan.settle();
     assert.equal(noPlan.comandes.patches().length, 0);
     assert.deepEqual((await noPlan.ordering.status()).problems, [{ code: 'noPlan' }]);
 
     // card-types.json missing (the SPA fallback answers the player's page): availability alone is still sent.
     const noTypes = fakeRoom({ cardTypes: '<!doctype html><title>Quina</title>' });
-    noTypes.ordering.saveLink(LINK);
+    await noTypes.ordering.saveLink(LINK);
     await noTypes.settle();
     const problems = (await noTypes.ordering.status()).problems;
     assert.equal(problems[0]?.code, 'cardTypes');
