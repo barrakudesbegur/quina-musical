@@ -265,6 +265,7 @@ export class OrderingStore {
   private menuRetry: ReturnType<typeof setTimeout> | null = null;
   private menuAttempt = 0;
   private ordersReading: Promise<void> | null = null;
+  private tablesReading: Promise<void> | null = null;
   private proofReading: Promise<string | null> | null = null;
   private readonly listeners = createListeners<OrderChange>();
   private stops: (() => void)[] = [];
@@ -382,9 +383,17 @@ export class OrderingStore {
     this.menuRetry = setTimeout(() => void this.loadMenu(), delay);
   }
 
-  /** The event's tables, once per visit (and again from the picker's «Torna-ho a provar»). */
-  async loadTables(): Promise<void> {
-    if (this.tablesStatus === 'loading') return;
+  /**
+   * The event's tables, once per visit (and again from the picker's «Torna-ho a provar»); one reading at a time, and a
+   * caller during one waits for it (a table link opened as the app starts checks its id against the list, never
+   * against a list still on its way).
+   */
+  loadTables(): Promise<void> {
+    this.tablesReading ??= this.readTables().finally(() => (this.tablesReading = null));
+    return this.tablesReading;
+  }
+
+  private async readTables(): Promise<void> {
     this.tablesStatus = 'loading';
     const read = await this.client.listTables({ eventId: this.eventId });
     if (read.ok) this.tables = read.value;

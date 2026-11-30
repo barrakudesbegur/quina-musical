@@ -295,6 +295,21 @@ test("a table link: checked against the event's tables, saved, the chip's stamp 
   assert.equal(s.table(), null);
 });
 
+test('a table link opened as the app starts waits for the tables on their way: an unknown id is never saved', async () => {
+  let answer: (value: unknown) => void = () => {};
+  const s = setup({ listTables: () => new Promise((resolve) => (answer = resolve)) });
+  // The store's own start asks for the tables, and the link comes while they're on their way.
+  const loading = s.store.loadTables();
+  const unknown = s.store.arrive('zzzzz');
+  const known = s.store.arrive('k7m2q');
+  answer(ok(TABLES));
+  await loading;
+  assert.deepEqual(await unknown, { kind: 'unknown' });
+  assert.deepEqual(await known, { kind: 'saved', tableId: 'k7m2q', label: '🌵' });
+  assert.equal(s.table(), 'k7m2q');
+  assert.equal(s.fake.named('listTables').length, 1, 'one reading');
+});
+
 test('«Esborrar dades»: the carts, the customer and its cookie copy go', async () => {
   const cookies = new FakeCookies();
   const s = await started(setup({}, { storage: withToken(), cookies }));
