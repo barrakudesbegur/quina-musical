@@ -1,9 +1,10 @@
 /*
  * H2 · StickerImage (StickerImage.svelte): a square box of a fixed size (no layout shift as the file loads), the image
  * contained in it, tilted, with a soft drop under the drawing (a static drop-shadow on the image itself, so a swap's
- * transforms move the drawn sticker and its shadow together; the sponsor stickers' --sponsor-sticker-drop is the
- * model). During a swap the two images share the box. Motion: ANIMATIONS.md › Ordering `sticker-swap`. Every size is a
- * custom property in :where().
+ * fade takes the drawn sticker and its shadow together; the sponsor stickers' --sponsor-sticker-drop is the model).
+ * During a swap the layers share the box (sticker-stack.ts): the old one fades out under the new one fading in, at
+ * once, opacity only; a pending one waits unseen while it decodes. Motion: ANIMATIONS.md › Ordering `sticker-swap`, an
+ * opacity crossfade that reduced motion keeps (Principles 5). Every size is a custom property in :where().
  */
 
 @layer components {
@@ -51,5 +52,30 @@
 
 .sticker-image[data-drop] .sticker-image__img {
   filter: drop-shadow(0 var(--sticker-image-drop) var(--sticker-image-blur) var(--sticker-image-shadow));
+}
+
+/* sticker-swap: the still state of each phase, and the crossfade that leads there. */
+.sticker-image__img:is([data-phase='pending'], [data-phase='leaving']) {
+  opacity: 0;
+}
+
+.sticker-image__img[data-phase='arriving'] {
+  animation: sticker-image-in var(--dur-crossfade) linear;
+}
+
+.sticker-image__img[data-phase='leaving'] {
+  animation: sticker-image-out var(--dur-crossfade) linear;
+}
+
+@keyframes sticker-image-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sticker-image-out {
+  from {
+    opacity: 1;
+  }
 }
 }

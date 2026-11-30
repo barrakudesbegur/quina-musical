@@ -120,8 +120,8 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await page.locator('.product-add__catch').click();
         await expect(product.getByRole('status').filter({ hasText: 'Tria’n un primer' })).toBeVisible();
         await shot(page, 'b1-product-missing');
-        // The sticker that stays (the one spinning away is inert while it goes: sticker-swap).
-        const sticker = product.locator('.product__sticker img:not([inert])');
+        // The sticker once it's settled (sticker-swap: during the crossfade the old one leaves under the new one).
+        const sticker = product.locator('.product__sticker img[data-phase="shown"]');
         await expect(sticker).toHaveAttribute('src', /product-refresc/u);
         await product.getByRole('radio', { name: /Fanta Taronja/u }).click();
         await expect(sticker).toHaveAttribute('src', /variant-refresc-fanta-taronja/u);

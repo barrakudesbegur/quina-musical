@@ -46,7 +46,7 @@ const row = (page: Page, id: string) => page.locator(`[data-testid="product-row"
 const cartBar = (page: Page) => page.locator('[data-testid="cart-bar"] button');
 const product = (page: Page) => page.getByTestId('product');
 const add = (page: Page) => page.getByTestId('product-add');
-const sticker = (page: Page) => product(page).locator('.product__sticker img:not([inert])');
+const sticker = (page: Page) => product(page).locator('.product__sticker img[data-phase="shown"]');
 
 async function openMenu(page: Page): Promise<void> {
   if (!REAL_STRIPE) await useFakeStripe(page, MOCK);

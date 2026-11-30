@@ -1,10 +1,12 @@
 // The ordering components' pure parts (apps/player/ordering/COMPONENTS.md; ANIMATIONS.md › Ordering): RollingNumber's
 // columns (`total-tick`) and NumberDisc's spinning strips (`order-number`), QuantityStepper's bounds (`stepper-tick`,
-// `add-morph`), and the flight into the cart (`add-fly`, motion/fly-path.ts).
+// `add-morph`), the flight into the cart (`add-fly`, motion/fly-path.ts), and StickerImage's crossfade layers
+// (`sticker-swap`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FLY, flyPlan, flyTracks } from '../../../../../packages/ui/motion/fly-path.ts';
 import { clampValue, stepValue, stepperLook } from '../../../../../packages/ui/components/quantity-stepper.ts';
+import { stickerPick, stickerReady, stickerSettled, stickerStack, stickerTarget, type StickerStack } from '../../../../../packages/ui/components/sticker-stack.ts';
 import { columnsText, digitsValue, rollColumns, rollCount, rollDirection, spinStrip } from '../../../../../packages/ui/components/rolling-number.ts';
 
 test('RollingNumber: the first value shows still, one column per character, keyed from the right', () => {
@@ -116,4 +118,65 @@ test('add-fly: the tracks: X decelerates over the flight, Y rises for 30 % then 
   const odd = flyTracks(plan, { durationMs: 0, easeOut: 'ease-out', riseShare: 2 });
   assert.equal(odd.fade[1]?.offset, 0);
   assert.equal(odd.y[1]?.offset, 0.9);
+});
+
+const phases = (stack: StickerStack): string[] => stack.layers.map((l) => `${l.src}:${l.phase}`);
+const idOf = (stack: StickerStack, src: string): number => {
+  const layer = stack.layers.find((l) => l.src === src && l.phase === 'pending');
+  assert.ok(layer, `no pending ${src}`);
+  return layer.id;
+};
+
+test('StickerImage: the first file just shows; a new one waits unseen, then crossfades in as the old fades out', () => {
+  let stack = stickerStack('a.svg');
+  assert.deepEqual(phases(stack), ['a.svg:shown']);
+  assert.equal(stickerPick(stack, 'a.svg'), stack);
+  stack = stickerPick(stack, 'b.svg');
+  assert.deepEqual(phases(stack), ['a.svg:shown', 'b.svg:pending']);
+  assert.equal(stickerTarget(stack), 'b.svg');
+  const b = idOf(stack, 'b.svg');
+  stack = stickerReady(stack, b);
+  assert.deepEqual(phases(stack), ['a.svg:leaving', 'b.svg:arriving']);
+  // The leaving one's own end changes nothing; the arriving one's end removes it.
+  assert.equal(stickerSettled(stack, 0), stack);
+  stack = stickerSettled(stack, b);
+  assert.deepEqual(phases(stack), ['b.svg:shown']);
+  assert.equal(stack.layers[0]?.id, b);
+});
+
+test('StickerImage: rapid picks never stack stale pictures or flash empty; the latest pick wins', () => {
+  let stack = stickerPick(stickerStack('a.svg'), 'b.svg');
+  const b = idOf(stack, 'b.svg');
+  // c comes before b is decoded: b is dropped unseen; b's late decode changes nothing.
+  stack = stickerPick(stack, 'c.svg');
+  assert.deepEqual(phases(stack), ['a.svg:shown', 'c.svg:pending']);
+  assert.equal(stickerReady(stack, b), stack);
+  const c = idOf(stack, 'c.svg');
+  stack = stickerReady(stack, c);
+  assert.deepEqual(phases(stack), ['a.svg:leaving', 'c.svg:arriving']);
+  // d is ready mid-fade: that fade ends at once (a goes, c whole), then c fades out as d fades in. Two pictures at most.
+  stack = stickerPick(stack, 'd.svg');
+  assert.deepEqual(phases(stack), ['a.svg:leaving', 'c.svg:arriving', 'd.svg:pending']);
+  const d = idOf(stack, 'd.svg');
+  stack = stickerReady(stack, d);
+  assert.deepEqual(phases(stack), ['c.svg:leaving', 'd.svg:arriving']);
+  // c's fade-in end, cut short, changes nothing now.
+  assert.equal(stickerSettled(stack, c), stack);
+  stack = stickerSettled(stack, d);
+  assert.deepEqual(phases(stack), ['d.svg:shown']);
+});
+
+test('StickerImage: picking back the picture on screen drops the pending one', () => {
+  let stack = stickerPick(stickerStack('a.svg'), 'b.svg');
+  stack = stickerPick(stack, 'a.svg');
+  assert.deepEqual(phases(stack), ['a.svg:shown']);
+  // Mid-fade, back to the arriving one: the pending one goes, the fade carries on.
+  stack = stickerPick(stack, 'b.svg');
+  stack = stickerReady(stack, idOf(stack, 'b.svg'));
+  stack = stickerPick(stack, 'c.svg');
+  stack = stickerPick(stack, 'b.svg');
+  assert.deepEqual(phases(stack), ['a.svg:leaving', 'b.svg:arriving']);
+  // Back to the leaving one: it comes back as a new layer, fading in over the one it was leaving.
+  stack = stickerPick(stack, 'a.svg');
+  assert.deepEqual(phases(stack), ['a.svg:leaving', 'b.svg:arriving', 'a.svg:pending']);
 });

@@ -140,7 +140,7 @@ The player has no table saved and wants a soft drink, paid in cash when collecti
 |---|---|---|
 | 1 | Taps «Barra» (the corner) | The bar drawer grows out of the corner on Menú. |
 | 2 | Taps the «Refresc» row (its «+» says «Tria») | It has a required choice (which soft drink), so the Product page pushes in. «Quin?» lists the variants as chips; nothing is chosen. The footer shows «Afegeix · 2,50 €» greyed (`disabled`). |
-| 3 | Taps «Fanta taronja» | The chip pops (`choice-pick`), the sticker swaps to the orange can (`sticker-swap`), and «Afegeix · 2,50 €» lights up. |
+| 3 | Taps «Fanta taronja» | The chip pops (`choice-pick`), the sticker crossfades to the orange can (`sticker-swap`), and «Afegeix · 2,50 €» lights up. |
 | 4 | Taps «Afegeix · 2,50 €» | Added; the sticker flies to the cart bar, and the page pops back to Menú (`bar-pop`) as the cart bar bumps. |
 | 5 | Taps the cart bar | The Cistella. With no table, «A la barra» is chosen. «Com pagues?» shows «Ara» chosen, and «En rebre-ho» (cash or card when it's handed over), allowed here (no other unpaid order, under 30 €). |
 | 6 | Taps «En rebre-ho» | The footer's Apple Pay button and «Paga amb targeta» crossfade into one green button: «Demana · 2,50 €», with the sub «Pagues en rebre-ho». |
@@ -427,8 +427,9 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 ╰──────────────────────────────────────╯
 ```
 
-- **The sticker** follows comandes's "most specific match wins" rule (packages/comandes `illustration.ts`), and swaps
-  with `sticker-swap` as the picks change (Combinat · Gin + Tònica shows the gin tonic).
+- **The sticker** follows comandes's "most specific match wins" rule (packages/comandes `illustration.ts`), and
+  crossfades as the picks change (`sticker-swap`: the old one fades out as the new one fades in, quickly, in the same
+  place; Combinat · Gin + Tònica shows the gin tonic).
 - **Groups:** the variant first («Quin?», only when the product has 2+ variants), then each option group in its order.
   Each heading says its rule: «tria'n 1» (min = max = 1), «tria'n fins a 3», «tria'n almenys 1», «opcional». Single
   groups are radio chips; multi groups toggle chips (a chip that would exceed `max` refuses: `refused-tap`). A sold-out
@@ -437,7 +438,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   «+1,00 €».
 - **Quick picks** («Suggeriments», comandes's `suggestions`: up to 4 whole picks, best first, e.g. «Gintònic»,
   «Roncola»): small chips above the groups, on an entry whose pick takes two or more choices (the Combinat). One tap
-  fills the variant and every option (`quick-pick`: the chips it picked pop, the sticker swaps); the chip shows picked
+  fills the variant and every option (`quick-pick`: the chips it picked pop, the sticker crossfades); the chip shows picked
   while the picks are exactly it, and picking by hand works as always. One that stopped being on sale since the menu
   was read is left out.
 - **Nothing is preselected** in a required single group with 2+ choices, so a player never orders the wrong drink by

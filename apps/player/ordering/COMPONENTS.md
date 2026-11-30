@@ -186,7 +186,7 @@ An illustration from a URL (comandes's stickers: SVG, PNG or JXL with its fallba
 
 | Prop | Type | Default | What it draws |
 |---|---|---|---|
-| `src` | `string` | — | The file; a change swaps with `sticker-swap` |
+| `src` | `string` | — | The file; a change crossfades once the new file is decoded (`sticker-swap`; the layers in `sticker-stack.ts`) |
 | `size` | `'xs' \| 's' \| 'm' \| 'l'` | `'s'` | 40, 56, 96, 160 px square |
 | `tilt` | `number` | `0` | Degrees, for a hand-placed look in lists (−4 … 4, from the id) |
 | `drop` | `boolean` | `true` | The soft drop, a static `drop-shadow` filter (a new `--sticker-image-drop` token; the sponsor stickers' `--sponsor-sticker-drop` is the model). Never animated |

@@ -351,7 +351,7 @@
         <Button color="grey" size="xs" label="Canvia la tria" onclick={() => swapAt++} />
       </div>
     {/snippet}
-    {@render cell('l 160: a pick that changes the picture swaps it (sticker-swap)', i2)}
+    {@render cell('l 160: a pick that changes the picture crossfades to it, 160 ms, opacity only (sticker-swap); tap fast: the latest wins', i2)}
     {#snippet i3()}<div class="ds-ordering__stickers"><StickerImage src={combinat} size="m" drop={false} /></div>{/snippet}
     {@render cell('drop off', i3)}
   </div>

@@ -205,6 +205,7 @@
   --dur-page: 340ms; /* a page slides inside a drawer (bar-push, bar-pop) */
   --dur-fly: 520ms; /* an item flies into the cart bar (add-fly, reorder) */
   --dur-roll: 260ms; /* a digit rolls (RollingNumber, total-tick) */
+  --dur-crossfade: 160ms; /* one picture fades out as the next fades in (sticker-swap) */
   /* The design resources' motion (ANIMATIONS.md › Design resources): press, pattern-pan, ring-in */
   --dur-press: 80ms; /* the piece goes down */
   --dur-press-up: 240ms; /* and springs back up (--ease-bounce) */
