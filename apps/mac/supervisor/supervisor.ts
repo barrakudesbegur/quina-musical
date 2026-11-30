@@ -917,7 +917,8 @@ export class Supervisor {
     }
   }
 
-  /** The window opened while the cloud fails: ask now, not at the end of a long wait (at most every CLOUD_EVERY_MS). */
+  /** The window opened, or the link reached the cloud again, while the cloud fails: ask now, not at the end of a long
+   * wait (at most every CLOUD_EVERY_MS). */
   private cloudSoon(): void {
     if (this.cloudFailures > 0 && Date.now() - this.cloudPolledAtMs >= CLOUD_EVERY_MS) void this.pollCloud();
   }
@@ -978,6 +979,9 @@ export class Supervisor {
       this.world.link.status = st;
       this.changed();
     }
+    // The link reached the cloud again (its own reconnect waits at most 30 s): ask now, or «Núvol» would say «Sense
+    // núvol» for up to CLOUD_BACKOFF_MAX_MS after «Enllaç» is back (5G back, or the laptop moved to phone B).
+    if (st?.cloud === 'online' && prev?.cloud !== 'online') this.cloudSoon();
     // E2: silent for over LINK_SILENT_MS → stop it; it starts again as after a crash, counted unless it worked (a link
     // that runs but can't write its status was started again every 61 s, forever).
     if (this.world.link.child === 'up' && this.linkStopping?.child !== link && Date.now() - Math.max(st?.updatedAtMs ?? 0, this.linkSinceMs) > this.waits.linkSilentMs) {

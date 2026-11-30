@@ -1,12 +1,13 @@
 // The supervisor's cloud poll against a fake cloud on this machine (a scratch repo's apps/cloud/.env.link names it):
 // /api/health and /api/ping every CLOUD_EVERY_MS while it answers, and /api/stats only while the show runs; while it
 // fails (30 Nov: the GameRoom down for the day, its health still answering), each poll in a row waits twice as long,
-// up to CLOUD_BACKOFF_MAX_MS; the window opening asks at once. Each request to the cloud is a Worker request, and
-// /api/ping and /api/stats also a GameRoom one.
+// up to CLOUD_BACKOFF_MAX_MS; the window opening, or the link reaching the cloud again, asks at once. Each request to
+// the cloud is a Worker request, and /api/ping and /api/stats also a GameRoom one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { AppInbound } from '@quina/protocol';
@@ -14,8 +15,14 @@ import { runningShowPid } from '../../show/night/ipc.ts';
 import { scratch } from './children/fake-show.ts';
 import { ShowProcess } from './children/show.ts';
 import type { AppClient, AppServerHandlers } from './server.ts';
-import { CLOUD_BACKOFF_MAX_MS, CLOUD_EVERY_MS, Supervisor, cloudPollDelayMs } from './supervisor.ts';
+import type { SupervisorWaits } from './supervisor.ts';
 import { FakeHid } from './wii/fake-hid.ts';
+
+// The link's status.json, which the supervisor reads (and the last test writes): repertoire.ts takes QUINA_LINK_DIR
+// when it loads, so the supervisor is imported after it is set.
+const LINK_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-link-'));
+process.env.QUINA_LINK_DIR = LINK_DIR;
+const { CLOUD_BACKOFF_MAX_MS, CLOUD_EVERY_MS, Supervisor, cloudPollDelayMs } = await import('./supervisor.ts');
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -24,13 +31,16 @@ async function until(f: () => boolean, timeoutMs: number): Promise<boolean> {
   return f();
 }
 
-/** The fake cloud: health and ping answer `status` (ping's 500 is a GameRoom that is down), stats the usage. */
+/** The fake cloud: health and ping answer `status` (ping's 500 is a GameRoom that is down), stats the usage; `at` is
+ * when each request came. */
 async function fakeCloud() {
   const seen: string[] = [];
+  const at: number[] = [];
   const status = { health: 200, ping: 200 };
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url ?? '/', 'http://x').pathname;
     seen.push(pathname);
+    at.push(Date.now());
     const json = (code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     if (pathname === '/api/health') return json(status.health, { ok: status.health === 200, edition: '26' });
     if (pathname === '/api/ping') return status.ping === 200 ? json(200, { nowMs: Date.now(), edition: '26', current: null }) : json(status.ping, { error: 'the GameRoom is down' });
@@ -39,20 +49,23 @@ async function fakeCloud() {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
-  return { seen, status, port, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+  /** The requests by poll (each begins with /api/health), each poll's sorted. */
+  const polls = () => seen.reduce<string[][]>((all, p) => (p === '/api/health' || !all.length ? [...all, [p]] : [...all.slice(0, -1), [...all.at(-1)!, p].sort()]), []);
+  return { seen, at, status, port, polls, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
 /** A scratch repo with the fake show, a link that stays up, and `.env.link` naming the fake cloud. */
 function scratchWithCloud(port: number) {
   const s = scratch();
+  fs.rmSync(path.join(LINK_DIR, 'status.json'), { force: true });
   fs.mkdirSync(path.join(s.repo, 'apps/cloud/laptop'), { recursive: true });
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/laptop/main.ts'), 'setInterval(() => {}, 1000);\n');
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), `QUINA_CLOUD_URL=ws://127.0.0.1:${port}/ws/show\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n`);
   return s;
 }
 
-async function supervisor(s: { base: string; repo: string; home: string }, lines: string[]) {
-  const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5998, log: (line) => lines.push(line), onExit: () => {}, hid: async () => new FakeHid() });
+async function supervisor(s: { base: string; repo: string; home: string }, lines: string[], waits: Partial<SupervisorWaits> = {}) {
+  const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5998, log: (line) => lines.push(line), onExit: () => {}, hid: async () => new FakeHid(), waits });
   let handlers: AppServerHandlers | null = null;
   await sup.start(async (h) => {
     handlers = h;
@@ -62,6 +75,21 @@ async function supervisor(s: { base: string; repo: string; home: string }, lines
   const send = (m: AppInbound) => handlers!.onMessage(client, m);
   return { sup, send };
 }
+
+/** A running fake show (detached), and a supervisor reattached to it. */
+async function runningSupervisor(s: { base: string; repo: string; home: string }, lines: string[], waits: Partial<SupervisorWaits> = {}) {
+  const show = ShowProcess.start({ repo: s.repo, home: s.home, args: { port: 5998, repertoire: 'fake', test: true, fresh: false, sink: 'none', deviceLatencyMs: 0 } });
+  assert.ok(await show.waitReady(10_000));
+  show.detach();
+  const r = await supervisor(s, lines, waits);
+  assert.equal((r.sup as unknown as { world: { life: { kind: string } } }).world.life.kind, 'running', 'reattached to the show');
+  return r;
+}
+
+const killShow = (home: string) => {
+  const pid = runningShowPid(home);
+  if (pid) process.kill(pid, 'SIGKILL');
+};
 
 test('the wait between polls: CLOUD_EVERY_MS while the cloud answers, doubling with each failure, at most CLOUD_BACKOFF_MAX_MS', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 20].map(cloudPollDelayMs), [10_000, 20_000, 40_000, 80_000, 120_000, 120_000, 120_000]);
@@ -117,6 +145,34 @@ test('running: the first poll asks /api/stats too (the lights show its usage)', 
     await sup.shutdown('replaced');
     const pid = runningShowPid(s.home);
     if (pid) process.kill(pid, 'SIGKILL');
+    await cloud.close();
+    s.done();
+  }
+});
+
+test('running: the link reaching the cloud again asks it at once, not at the end of the wait', { timeout: 30_000 }, async () => {
+  const cloud = await fakeCloud();
+  const s = scratchWithCloud(cloud.port);
+  const lines: string[] = [];
+  cloud.status.ping = 500;
+  const { sup } = await runningSupervisor(s, lines);
+  const status = (linkCloud: string) => fs.writeFileSync(path.join(LINK_DIR, 'status.json'), JSON.stringify({ updatedAtMs: Date.now(), cloud: linkCloud, gameId: null, journalled: 0, ackSeq: 0, pending: 0, uploader: { kind: 'idle' } }));
+  try {
+    assert.ok(await until(() => cloud.seen.includes('/api/ping'), 5000), 'the first poll fails');
+    const t0 = cloud.at[0]!;
+    status('connecting');
+    // The GameRoom is back; the link's own reconnect gets there first and says so in its status.
+    await sleep(CLOUD_EVERY_MS + 500 - (Date.now() - t0));
+    cloud.status.ping = 200;
+    status('online');
+    // pollLink reads it within 2 s: asked then, well before the poll's own 20 s.
+    assert.ok(await until(() => cloud.polls().length === 2, 5000), cloud.seen.join(' '));
+    const asked = cloud.at[2]! - t0;
+    assert.ok(asked < cloudPollDelayMs(1) - 4000, `asked ${asked} ms after the failure`);
+    assert.ok(await until(() => lines.includes('the cloud answers again'), 2000), lines.join('\n'));
+  } finally {
+    await sup.shutdown('replaced');
+    killShow(s.home);
     await cloud.close();
     s.done();
   }
