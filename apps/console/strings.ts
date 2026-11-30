@@ -674,8 +674,6 @@ export const S = {
     /** The cluster's big button once the round is introduced (F2), A's default, and its note. */
     shuffle: 'Barreja',
     shuffleNote: 'quan hàgiu anunciat els premis',
-    shuffling: (s: number) => `Barrejant… ${s} s`,
-    shuffled: 'Barrejat. Prem «Següent» per a la primera cançó.',
   },
 
   before: {

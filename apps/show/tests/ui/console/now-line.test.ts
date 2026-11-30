@@ -53,6 +53,11 @@ test('one «Ara sona» at the doors: the playlist\'s when one plays, else NowPla
   assert.deepEqual(panelsOf('play'), { music: false, song: true });
 });
 
+test('a round\'s Shuffle looks like the play screen after it (F60): NowPlaying too; its intro does not', () => {
+  assert.equal(panelsOf('shuffle').song, true);
+  assert.equal(panelsOf('roundStart').song, false, 'introduced: the prizes to announce');
+});
+
 test('at the doors NowPlaying names «Llançament» playing on its own; over a playlist IntervalMusic does', () => {
   const doors = FIXTURES.beforeThrow(NOW).state;
   assert.equal(soloThrow(doors, null)?.title, doors.throwSong!.title);

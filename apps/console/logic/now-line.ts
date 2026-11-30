@@ -63,11 +63,14 @@ export function celebrationBed(state: ShowState): Extract<NowSound, { kind: 'son
 /**
  * Which full «Ara sona» panels open the column (App.svelte, D196): IntervalMusic while a playlist plays (`intervalMusic`),
  * NowPlaying in play and a Celebration, and at the doors only while no playlist plays, so the doors never show two
- * «Ara sona» (one of them «No sona cap cançó»). In play before the first Spin both show: NowPlaying holds the ring.
+ * «Ara sona» (one of them «No sona cap cançó»). In play before the first Spin both show: NowPlaying holds the ring. A
+ * round's Shuffle and the wait for its first song (a round's start once no longer introduced) look like that play
+ * screen (the user's F60), NowPlaying included.
  */
 export function nowPanels(state: ShowState, scene: ShowScene): { music: boolean; song: boolean } {
   const music = state.intervalMusic != null;
-  return { music, song: scene === 'play' || scene === 'celebration' || (scene === 'before' && !music) };
+  const shuffled = scene === 'roundStart' && state.intro == null;
+  return { music, song: scene === 'play' || scene === 'celebration' || shuffled || (scene === 'before' && !music) };
 }
 
 /** The throw song NowPlaying names (D138): one playing with no song, no music instead and no playlist under it (at the

@@ -3624,11 +3624,6 @@
   border-radius: var(--radius-md);
 }
 
-.round-start__shuffling {
-  font-size: var(--text-xl);
-  font-weight: var(--font-weight-strong);
-}
-
 /* ---- menu: cheat sheet keys ----------------------------------------------------------------------------- */
 .key-list {
   display: flex;

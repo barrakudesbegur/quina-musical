@@ -2,7 +2,8 @@
   The console: the presenters' control page (the Consola-Joc and Consola-Comprovacio boards). Layout
   (console.css):
   - landscape: the header's three panels across the top; the scene's panels in a column on the left, the
-    helpers' tabs filling the rest of it; the action cluster on the right. The playback opens the column on every
+    helpers' tabs filling the rest of it; the action cluster on the right. A round's Shuffle, and the wait for its
+    first song after it, look exactly like the play screen that follows (the user's F60, 30 Nov): no panel of their own. The playback opens the column on every
     screen (D196): «Ara sona», one panel (IntervalMusic while the breaks', Pausa's or the end's playlist plays, also at
     the doors; else NowPlaying, which names a throw song playing on its own; in play both, the ring being NowPlaying's),
     and in one line (NowLine) where the full panel has no room: over Cerca while its box has the focus, and at the top
@@ -163,10 +164,11 @@
         <BeforePanel />
         <NextSong />
         <PacePanel />
-      {:else if flow.scene === 'roundStart'}
+      {:else if flow.scene === 'roundStart' && model.scene.introduced}
         <RoundStartPanel />
         <NextSong />
-      {:else if flow.scene === 'play'}
+      {:else if flow.scene === 'play' || flow.scene === 'roundStart'}
+        <!-- The Shuffle and the wait for the first song look like the play screen after them (the user's F60). -->
         <NextSong />
         <PacePanel />
       {:else if flow.scene === 'celebration'}
