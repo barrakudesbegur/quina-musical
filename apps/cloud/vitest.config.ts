@@ -7,12 +7,14 @@ import { generateVapidKeys } from './src/ordering/push-crypto.ts';
 export default defineConfig(async () => {
   // ── Ordering through comandes (D401, D403, D404): the local D1 gets migrations/ordering/ (test/worker/ordering-setup.ts
   // applies them), and comandes's secrets, both environments' (src/ordering/secrets.ts), are test-only values, the
-  // webhook secrets made afresh for each run: never real keys. ORDERING_DEV_HOSTS stays unset: the workerd tests run the
-  // deployed rule for comandes's hosts.
+  // webhook secrets made afresh for each run: never real keys. ORDERING_DEV_HOSTS is pinned off: the workerd tests run the
+  // deployed rule for comandes's hosts. Wrangler merges a .dev.vars beside wrangler.jsonc into these tests' env (CI copies
+  // .dev.vars.example, which turns dev hosts on for `wrangler dev`), and these bindings win over it.
   const orderingMigrations = await readD1Migrations('migrations/ordering');
   const vapid = await generateVapidKeys();
   const webhookSecret = () => `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))}`;
   const ordering = {
+    ORDERING_DEV_HOSTS: 'false',
     ORDERING_MIGRATIONS: orderingMigrations,
     VAPID_PUBLIC_KEY: vapid.publicKey,
     VAPID_PRIVATE_KEY: vapid.privateKey,
