@@ -120,11 +120,11 @@ describe('a Game’s comandes link (D404)', () => {
 
   it('a body that doesn’t pass is refused with every issue; nothing is written', () => {
     const room = fakeRoom();
-    const saved = room.ordering.saveLink({ ...LINK, apiBase: 'http://comandes.example.org', clientKey: 'csk_live_oops', cardEntries: { normal: 'x' } });
+    const saved = room.ordering.saveLink({ ...LINK, apiBase: 'http://comandes.barrakudesbegur.org', clientKey: 'csk_live_oops', cardEntries: { normal: 'x' } });
     assert.equal(saved.ok, false);
     assert.ok(!saved.ok);
     assert.deepEqual(saved.issues, [
-      'apiBase: https only (http just for localhost)',
+      'apiBase: https on *.barrakudesbegur.org only (http just for localhost)',
       'clientKey: the client key: cpk_ and 32 lowercase letters and digits (never the secret csk_ key)',
       'cardEntries.normal: a comandes ent_ id: ent_ and 26 lowercase letters and digits',
       'cardEntries.especial: Invalid input: expected string, received undefined',
@@ -135,7 +135,7 @@ describe('a Game’s comandes link (D404)', () => {
   it('saved for the current Game (one row), normalised, and served to phones with the push key', async () => {
     const room = fakeRoom();
     room.setRecord(replayJournal([], 'g-assaig'));
-    const saved = room.ordering.saveLink({ ...LINK, apiBase: ' https://comandes.example.org/v1/ ' });
+    const saved = room.ordering.saveLink({ ...LINK, apiBase: ' https://comandes-staging.barrakudesbegur.org/v1/ ' });
     assert.deepEqual(saved, { ok: true, gameId: 'g-assaig', link: LINK });
     await room.settle();
     assert.deepEqual(room.writes, ['link:g-assaig', 'sync']);
@@ -199,14 +199,14 @@ describe('the card entries’ PATCHes (D403)', () => {
     await room.settle();
     const [normal] = patchFor(room, IDS.normal);
     assert.ok(normal);
-    assert.equal(normal.url, `https://comandes.example.org/v1/events/${IDS.assaig}/menu/entries/${IDS.normal}`);
+    assert.equal(normal.url, `https://comandes-staging.barrakudesbegur.org/v1/events/${IDS.assaig}/menu/entries/${IDS.normal}`);
     assert.equal(normal.headers['authorization'], 'Bearer csk_test_secret');
     assert.equal(normal.headers['comandes-client'], IDS.clientKey);
     assert.equal(normal.headers['content-type'], 'application/json');
     assert.deepEqual(normal.body, { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1500 }] }, availability: { kind: 'available' } });
     assert.deepEqual(patchFor(room, IDS.especial)[0]?.body, { prices: { variants: [{ variantId: IDS.especialVariant, priceCents: 500 }] }, availability: { kind: 'available' } });
     // The variants came from the event's menu, read once.
-    assert.deepEqual(room.comandes.reads.filter((url) => url.endsWith('/menu')), [`https://comandes.example.org/v1/events/${IDS.assaig}/menu`]);
+    assert.deepEqual(room.comandes.reads.filter((url) => url.endsWith('/menu')), [`https://comandes-staging.barrakudesbegur.org/v1/events/${IDS.assaig}/menu`]);
   });
 
   it('a whole night: one PATCH per entry whose window changed, one row per change, no alarm; about 25 rows a Game', async () => {

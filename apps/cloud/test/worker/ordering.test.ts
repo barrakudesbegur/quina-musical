@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    if (url.host !== 'comandes.example.org') return realFetch(input, init);
+    if (url.host !== 'comandes-staging.barrakudesbegur.org') return realFetch(input, init);
     if (request.method === 'GET') return url.pathname.endsWith('/menu') ? Response.json(MENU) : Response.json({ id: IDS.assaig, name: 'Assaig' });
     comandes.patches.push({ url: request.url, body: await request.json(), headers: request.headers });
     return new Response(null, { status: comandes.answer });
@@ -158,7 +158,7 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     await synced();
     expect(comandes.patches).toHaveLength(1);
     const [patch] = comandes.patches;
-    expect(patch?.url).toBe(`https://comandes.example.org/v1/events/${IDS.assaig}/menu/entries/${IDS.normal}`);
+    expect(patch?.url).toBe(`https://comandes-staging.barrakudesbegur.org/v1/events/${IDS.assaig}/menu/entries/${IDS.normal}`);
     expect(patch?.headers.get('authorization')).toBe('Bearer csk_test_vitest');
     expect(patch?.headers.get('comandes-client')).toBe(IDS.clientKey);
     expect(patch?.headers.get('content-type')).toBe('application/json');

@@ -21,7 +21,7 @@ export const IDS = Object.freeze({
 /** A Game's comandes link (D404) as Admin saves it: the rehearsal's «Assaig» event, its two card entries. */
 export const ORDERING_LINK: OrderingLink = {
   enabled: true,
-  apiBase: 'https://comandes.example.org/v1',
+  apiBase: 'https://comandes-staging.barrakudesbegur.org/v1',
   clientKey: IDS.clientKey,
   eventId: IDS.assaig,
   cardEntries: { normal: IDS.normal, especial: IDS.especial },

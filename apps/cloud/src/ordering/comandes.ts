@@ -8,6 +8,7 @@
 // client instead, and `CardEntryPatch` becomes its `MenuEntryPatch`.
 import * as z from 'zod';
 import { ORDERING } from './config.ts';
+import { apiBaseProblem } from './link.ts';
 import type { SaleAvailability } from './sale-windows.ts';
 
 /**
@@ -48,8 +49,13 @@ export interface Keys {
   clientKey: string;
 }
 
-/** Set one card entry's price and availability: `PATCH {apiBase}/events/{eventId}/menu/entries/{entryId}` with the secret key. */
+/**
+ * Set one card entry's price and availability: `PATCH {apiBase}/events/{eventId}/menu/entries/{entryId}` with the secret
+ * key. Never sent to an API base the link's check refuses (link.ts apiBaseProblem): the key goes only to comandes.
+ */
 export async function patchCardEntry(fetchFn: FetchFn, target: EntryTarget, keys: Keys & { secretKey: string }, body: CardEntryPatch): Promise<RequestOutcome> {
+  const refused = apiBaseProblem(target.apiBase);
+  if (refused !== null) return { ok: false, status: null, error: clip(`not sent: ${target.apiBase}: ${refused}`), transient: false, retryAfterMs: null };
   const url = `${target.apiBase}/events/${encodeURIComponent(target.eventId)}/menu/entries/${encodeURIComponent(target.entryId)}`;
   return request(fetchFn, url, {
     method: 'PATCH',

@@ -31,14 +31,14 @@ export const C = {
       especial: 'Cartró especial',
     } satisfies Record<LinkField, string>,
     hints: {
-      apiBase: 'https://…/v1',
+      apiBase: 'https://comandes.barrakudesbegur.org/v1',
       clientKey: 'cpk_…: la pública, mai la csk_',
       eventId: 'evt_…: l’«Assaig» o el de la Quina',
       normal: 'ent_…: l’entrada del menú',
       especial: 'ent_…: l’entrada del menú',
     } satisfies Record<LinkField, string>,
     errors: {
-      apiBase: 'Ha de ser https:// (http només a localhost).',
+      apiBase: 'Només https a *.barrakudesbegur.org (o http a localhost).',
       clientKey: 'Ha de ser cpk_ i 32 lletres o xifres.',
       eventId: 'Ha de ser evt_ i 26 lletres o xifres.',
       normal: 'Ha de ser ent_ i 26 lletres o xifres.',

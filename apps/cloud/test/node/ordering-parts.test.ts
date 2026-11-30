@@ -14,19 +14,39 @@ import { findRoute } from '../../src/domain/routes.ts';
 import { IDS, ORDERING_LINK } from '../support/night-plan.ts';
 
 describe('the link (D404)', () => {
-  it('takes comandes’s base over https, or http on this machine only (the local mock)', () => {
+  it('takes comandes only on https under barrakudesbegur.org, or the local mock over http: the secret key goes nowhere else', () => {
+    const elsewhere = 'https on *.barrakudesbegur.org only (http just for localhost)';
     assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org/v1'), null);
+    assert.equal(apiBaseProblem('https://comandes-staging.barrakudesbegur.org/v1'), null);
+    assert.equal(apiBaseProblem('https://COMANDES.Barrakudesbegur.org/v1'), null);
     assert.equal(apiBaseProblem('http://localhost:8711/v1'), null);
     assert.equal(apiBaseProblem('http://127.0.0.1:8711'), null);
-    assert.equal(apiBaseProblem('http://comandes.barrakudesbegur.org/v1'), 'https only (http just for localhost)');
-    assert.equal(apiBaseProblem('https://user:pw@comandes.example.org'), 'no user, password, query or fragment');
-    assert.equal(apiBaseProblem('https://comandes.example.org/v1?x=1'), 'no user, password, query or fragment');
+    for (const refused of [
+      'https://comandes.example.org/v1',
+      'https://barrakudesbegur.org.evil.example/v1',
+      'https://evilbarrakudesbegur.org/v1',
+      'https://evil.example/comandes.barrakudesbegur.org/v1',
+      'https://barrakudesbegur.org/v1',
+      'http://comandes.barrakudesbegur.org/v1',
+      'https://localhost:8711/v1',
+      'http://192.168.1.10:8711/v1',
+    ]) {
+      assert.equal(apiBaseProblem(refused), elsewhere, refused);
+    }
+    assert.equal(apiBaseProblem('https://user:pw@comandes.barrakudesbegur.org'), 'no user, password, query or fragment');
+    assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org/v1?x=1'), 'no user, password, query or fragment');
     assert.equal(apiBaseProblem('comandes'), 'not a URL');
   });
 
+  it('a link to another host is refused when it is saved', () => {
+    const saved = OrderingLinkSchema.safeParse({ ...ORDERING_LINK, apiBase: 'https://comandes.example.org/v1' });
+    assert.equal(saved.success, false);
+    assert.deepEqual(saved.error?.issues.map((i) => [i.path, i.message]), [[['apiBase'], 'https on *.barrakudesbegur.org only (http just for localhost)']]);
+  });
+
   it('trims, drops a trailing slash, and refuses unknown fields and the secret key in place of the client key', () => {
-    const parsed = OrderingLinkSchema.parse({ ...ORDERING_LINK, apiBase: ' https://comandes.example.org/v1// ', eventId: ` ${IDS.assaig} ` });
-    assert.equal(parsed.apiBase, 'https://comandes.example.org/v1');
+    const parsed = OrderingLinkSchema.parse({ ...ORDERING_LINK, apiBase: ' https://comandes.barrakudesbegur.org/v1// ', eventId: ` ${IDS.assaig} ` });
+    assert.equal(parsed.apiBase, 'https://comandes.barrakudesbegur.org/v1');
     assert.equal(parsed.eventId, IDS.assaig);
     assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, secretKey: 'csk_x' }).success, false);
     assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, clientKey: 'csk_live_x' }).success, false);
@@ -39,9 +59,24 @@ describe('the link (D404)', () => {
 });
 
 describe('the requests to comandes', () => {
-  const target = { apiBase: 'https://comandes.example.org/v1', eventId: 'evt_1', entryId: 'ent_1' };
+  const target = { apiBase: 'https://comandes.barrakudesbegur.org/v1', eventId: 'evt_1', entryId: 'ent_1' };
   const keys = { clientKey: 'cpk_1', secretKey: 'csk_1' };
   const answering = (response: () => Response | Promise<Response>): FetchFn => () => Promise.resolve(response());
+
+  it('the secret key is never sent to a host the link’s check refuses (a link stored before it, say): no request at all', async () => {
+    const asked: string[] = [];
+    const spy: FetchFn = (input) => {
+      asked.push(input);
+      return Promise.resolve(new Response(null, { status: 200 }));
+    };
+    for (const apiBase of ['https://comandes.example.org/v1', 'http://comandes.barrakudesbegur.org/v1']) {
+      const outcome = await patchCardEntry(spy, { ...target, apiBase }, keys, { availability: { kind: 'available' } });
+      assert.deepEqual(outcome, { ok: false, status: null, error: `not sent: ${apiBase}: https on *.barrakudesbegur.org only (http just for localhost)`, transient: false, retryAfterMs: null });
+    }
+    assert.deepEqual(asked, []);
+    assert.deepEqual(await patchCardEntry(spy, { ...target, apiBase: 'http://localhost:8711/v1' }, keys, { availability: { kind: 'available' } }), { ok: true, status: 200 });
+    assert.deepEqual(asked, ['http://localhost:8711/v1/events/evt_1/menu/entries/ent_1']);
+  });
 
   it('a 2xx is taken', async () => {
     assert.deepEqual(await patchCardEntry(answering(() => new Response(null, { status: 204 })), target, keys, { availability: { kind: 'available' } }), { ok: true, status: 204 });

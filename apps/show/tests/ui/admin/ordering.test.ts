@@ -87,6 +87,10 @@ test('the fields the cloud would refuse, by its own check', () => {
   const wrong = { ...formOf(LINK), apiBase: 'http://comandes.barrakudesbegur.org/v1', clientKey: 'csk_live_oops', especial: 'ent_x' };
   assert.deepEqual([...fieldIssues(wrong)].sort(), ['apiBase', 'clientKey', 'especial']);
   assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'http://localhost:8711/v1' })], [], 'the local mock');
+  // The secret key goes only to comandes: https under barrakudesbegur.org (the staging server too).
+  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'https://comandes-staging.barrakudesbegur.org/v1' })], []);
+  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'https://comandes.example.org/v1' })], ['apiBase']);
+  assert.equal(C.link.errors.apiBase, 'Només https a *.barrakudesbegur.org (o http a localhost).');
 });
 
 test('prices as every screen writes them', () => {

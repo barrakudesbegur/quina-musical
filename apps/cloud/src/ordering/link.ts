@@ -13,10 +13,16 @@
 import * as z from 'zod';
 import type { CardEntryType } from '@quina/protocol';
 
-/** This machine, where the local comandes mock runs (tools/comandes-mock): the only place a plain http base is taken. */
-const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+/**
+ * Where comandes may be, since the PATCH carries the secret key there (the user's pick, 30 Nov): https on a host under
+ * Barrakudes's domain (comandes.barrakudesbegur.org, comandes-staging.barrakudesbegur.org), or plain http on this machine,
+ * where the local mock runs (tools/comandes-mock). Checked when a link is saved (ApiBase below) and again before each
+ * PATCH (comandes.ts patchCardEntry), so a stored link can never send the key anywhere else.
+ */
+export const COMANDES_DOMAIN = 'barrakudesbegur.org';
+const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1']);
 
-/** Why a comandes API base can't be used, or null: https only (http on this machine), no credentials, query or fragment. */
+/** Why a comandes API base can't be used, or null. */
 export function apiBaseProblem(value: string): string | null {
   let url: URL;
   try {
@@ -24,9 +30,11 @@ export function apiBaseProblem(value: string): string | null {
   } catch {
     return 'not a URL';
   }
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname))) return 'https only (http just for localhost)';
   if (url.username || url.password || url.search || url.hash) return 'no user, password, query or fragment';
-  return null;
+  const host = url.hostname.toLowerCase();
+  if (url.protocol === 'https:' && host.endsWith(`.${COMANDES_DOMAIN}`)) return null;
+  if (url.protocol === 'http:' && LOCAL_HOSTS.has(host)) return null;
+  return `https on *.${COMANDES_DOMAIN} only (http just for localhost)`;
 }
 
 /** comandes's API base, trimmed, without a trailing slash: `https://comandes.barrakudesbegur.org/v1`. */
