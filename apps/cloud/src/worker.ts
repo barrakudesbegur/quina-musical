@@ -28,6 +28,9 @@ import {
   type SyncOverview,
 } from './domain/media-sync.ts';
 import { GameRoom, IDENTITY_HEADER } from './game-room.ts';
+// ── Ordering pushes (D401): comandes's webhooks and the players' Web Push subscriptions ──
+import { isOrderingPushPath, orderingPush } from './ordering/hooks-route.ts';
+// ── end of ordering pushes ──
 
 export { GameRoom };
 
@@ -57,6 +60,9 @@ export default {
 const routes = {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    // ── Ordering pushes (D401): /hooks/comandes and /push/subscriptions, public, in D1 (never the GameRoom) ──
+    if (isOrderingPushPath(url.pathname)) return orderingPush(request, env, ctx);
+    // ── end of ordering pushes ──
     const route = findRoute(url.pathname);
     if (!route) return text(404, 'not found');
     if (route.websocket && request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return text(426, 'expected a WebSocket');

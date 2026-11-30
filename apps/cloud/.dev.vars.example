@@ -6,3 +6,8 @@ ACCESS_DEV=true
 LAPTOP_KEY_ID=dev-laptop.access
 LAPTOP_KEY_SECRET=dev-laptop-secret
 CF_ACCESS_SERVICE_TOKENS=dev-laptop.access
+# Ordering pushes (D401, src/ordering/): comandes's webhook secret, a test value only (the local mock signs with it:
+# tools/comandes-mock --webhook-secret). For the pushes themselves, make a dev key pair with `node scripts/vapid-keys.ts`
+# and set VAPID_PRIVATE_KEY here and VAPID_PUBLIC_KEY (a var in wrangler.jsonc, overridable here); without them the
+# pushes stay off.
+COMANDES_WEBHOOK_SECRET=whsec_ZGV2LWNvbWFuZGVzLXdlYmhvb2stc2VjcmV0IQ==

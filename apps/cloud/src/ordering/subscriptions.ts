@@ -1,0 +1,34 @@
+// A player's phone asks for its orders' pushes (`POST /push/subscriptions`) and stops them (`DELETE
+// /push/subscriptions`): the bodies, checked with zod, and the subscription's id. The phone names its comandes customer
+// at the event (the order response's `customer`, or POST /customers): one link covers all that customer's orders there.
+// It sends its `PushSubscription.toJSON()`, made with the cloud's VAPID public key as its applicationServerKey
+// (GET /ordering.json's `push.vapidPublicKey`).
+import { z } from 'zod';
+import { base64UrlEncode, decodePushKeys } from './push-crypto.ts';
+import { isAllowedPushEndpoint } from './push-endpoints.ts';
+import { comandesId } from './webhooks-schema.ts';
+
+const Endpoint = z.string().refine(isAllowedPushEndpoint, 'an https endpoint of a known push service (FCM, Mozilla, Apple, WNS)');
+
+/** `PushSubscription.toJSON()`. */
+export const PushSubscriptionJson = z
+  .object({
+    endpoint: Endpoint,
+    expirationTime: z.number().nullish(),
+    keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+  })
+  .refine((subscription) => decodePushKeys(subscription.keys) !== null, { message: 'keys: a P-256 p256dh and a 16-byte auth, base64url', path: ['keys'] });
+
+/** `POST /push/subscriptions`. */
+export const SubscribeBody = z.object({ eventId: comandesId('evt'), customerId: comandesId('cus'), subscription: PushSubscriptionJson });
+export type SubscribeBody = z.infer<typeof SubscribeBody>;
+
+/** `DELETE /push/subscriptions`: the subscription's endpoint is enough to name it. */
+export const UnsubscribeBody = z.object({ eventId: comandesId('evt'), customerId: comandesId('cus'), endpoint: Endpoint });
+export type UnsubscribeBody = z.infer<typeof UnsubscribeBody>;
+
+/** A subscription's id: its endpoint's SHA-256, base64url (43 characters, where endpoints run to hundreds). */
+export async function subscriptionId(endpoint: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return base64UrlEncode(new Uint8Array(digest));
+}
