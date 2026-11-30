@@ -127,7 +127,7 @@ _From D401–D405; the plan is in comandes's spec (`docs/spec/README.md` › qui
 - **Per Game, the setup data names the comandes event and its two card entries** («Cartró normal», «Cartró especial», D404). The tech rehearsal's Game points at comandes's «Assaig» event, the night's at the Quina's event.
 - **quina's cloud sets the card entries' price and availability** at each round change (D403), with a comandes secret key scoped to those entries. The key never goes in git. Members can set both by hand in comandes, for example while the show laptop is offline (its ADR 0004).
 - **comandes sends order webhooks to quina's cloud,** which sends the order pushes with quina's own key. It's the same push setup as U194's, still open.
-- **Apple Pay (D405):** quina's Worker serves Apple's domain-association file at `/.well-known/apple-developer-merchantid-domain-association` on `quina.barrakudesbegur.org`, the payment-method domain registered with Stripe. It's being added now; Apple Pay is verified again in Stripe once it's served.
+- **Apple Pay (D405):** quina's Worker serves Apple's domain-association file at `/.well-known/apple-developer-merchantid-domain-association` on `quina.barrakudesbegur.org`, the payment-method domain registered with Stripe. It's served since 70e14fb9 (live 30 Nov, version 88109992): Stripe's own file, byte for byte, as text/plain (static/_headers), checked by static.e2e.test.ts. The user verifies Apple Pay again in Stripe's Dashboard (Settings › Payment method domains).
 - **comandes's staging** runs in Stripe test mode from Thu 17 Dec (tentative), for development and quina's end-to-end tests.
 
 ## Rehearsals

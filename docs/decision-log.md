@@ -2491,7 +2491,7 @@ Relayed by comandes-98 on 30 Nov; the user: "I don't care about the dates, I wil
 So quina's setup data names the comandes event and its two card entries («Cartró normal», «Cartró especial») per Game: the rehearsal's Game points at «Assaig», the night's at the Quina's event. The tech rehearsal now has a date, tentative; the presenters' rehearsal stays as D82 says.
 By: the user. Source: comandes-98's relay of 30 Nov. Amends: D82 ("no fixed dates", for the tech rehearsal). Lives in: docs/timeline.md; requirements/operations.md › Rehearsals, Ordering through comandes.
 
-### D405 · Apple Pay's domain file is served from quina's Worker now · 2026-11-30 · Active; being built
+### D405 · Apple Pay's domain file is served from quina's Worker now · 2026-11-30 · Active; built (70e14fb9, live as version 88109992), Stripe's re-verify is the user's
 The user's pick of 30 Nov: quina's Worker serves Apple's domain-association file (`/.well-known/apple-developer-merchantid-domain-association`) now, so Apple Pay works on `quina.barrakudesbegur.org`, which is registered with Stripe as a payment-method domain. On 30 Nov the address returned index.html, so Apple Pay is verified again in Stripe once the file is served. quina-dev was retired on 29 Nov (D337), so only the QR domain is registered.
 By: the user (to quina-musical-f4). Source: the user's message of 30 Nov. Implements: D401 (paying). Lives in: requirements/operations.md › Ordering through comandes.
 
