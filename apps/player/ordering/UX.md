@@ -125,7 +125,7 @@ The player sits at table «🎄 7», scans the QR on the table with the phone's 
 |---|---|---|
 | 0 | Scans the table's QR (the camera app) | Opens `/26/t/k7m2q`. The address settles on `/26/`, and the table is saved. The home appears with the **bar drawer opening on Menú at once (Q5)**. Its header's table chip stamps in: «Ets a la taula 🎄 7» (`table-saved`). The corner's badge is empty. |
 | 1 | Taps «+» on «Cervesa» | It has one variant and no required option, so it's added at once. Its sticker flies to the cart bar (`add-fly`), the «+» becomes «− 1 +» (`add-morph`), and the cart bar rises in: «Cistella · 1 · 3,00 €» (`cart-bar-in`). Touch pop; Android 12 ms; iPhone tick (§ 10). |
-| 2 | Taps the cart bar | The Cistella pushes in (`bar-push`). It shows the line, «A la taula 🎄 7» already chosen **(Q4)**, «Com et cridem?» empty, «Com pagues?» on «Ara», the total «3,00 € · IVA inclòs», the legal lines, and the **Apple Pay button** in the footer (Stripe's Express Checkout Element), with «Paga amb targeta» under it. Stripe.js was preloaded when the cart got its first item. |
+| 2 | Taps the cart bar | The Cistella pushes in (`bar-push`). It shows the line, «A la taula 🎄 7» already chosen **(Q4)**, «Com et cridem?» empty, «Com pagues?» on **Apple Pay** (the default on a phone where it works, § 7.1), with «Targeta» and «En rebre-ho» under it, the total «3,00 € · IVA inclòs», the legal lines, and the **Apple Pay button** in the footer (Stripe's Express Checkout Element, the picked method's own button). Stripe.js was preloaded when the cart got its first item. |
 | 3 | Taps the Apple Pay button | Apple's sheet opens at once with «Barrakudes · 3,00 €» (no screen in between). |
 | + | Confirms with Face ID | The app places the order (`payNow`), confirms the payment, and the footer's button goes `busy` («Pagant»). |
 | — | — | Paid: the drawer turns to the **Order** page (`order-sent`). «Pagada ✓» stamps in, and the number rolls like the drum and lands, «23» (`order-number`), as soon as comandes gives it (a second or two). Then «Rebuda · La barra ja la prepara». The `paid` cue plays; Android buzzes 16-60-24. Under it, «Avisa'm quan sigui llesta» offers push (§ 9). The corner's badge turns into «23» with the running orange ring (`corner-live`). |
@@ -142,8 +142,8 @@ The player has no table saved and wants a soft drink, paid in cash when collecti
 | 2 | Taps the «Refresc» row (its «+» says «Tria») | It has a required choice (which soft drink), so the Product page pushes in. «Quin?» lists the variants as chips; nothing is chosen. The footer shows «Afegeix · 2,50 €» greyed (`disabled`). |
 | 3 | Taps «Fanta taronja» | The chip pops (`choice-pick`), the sticker crossfades to the orange can (`sticker-swap`), and «Afegeix · 2,50 €» lights up. |
 | 4 | Taps «Afegeix · 2,50 €» | Added; the sticker flies to the cart bar, and the page pops back to Menú (`bar-pop`) as the cart bar bumps. |
-| 5 | Taps the cart bar | The Cistella. With no table, «A la barra» is chosen. «Com pagues?» shows «Ara» chosen, and «En rebre-ho» (cash or card when it's handed over), allowed here (no other unpaid order, under 30 €). |
-| 6 | Taps «En rebre-ho» | The footer's Apple Pay button and «Paga amb targeta» crossfade into one green button: «Demana · 2,50 €», with the sub «Pagues en rebre-ho». |
+| 5 | Taps the cart bar | The Cistella. With no table, «A la barra» is chosen. «Com pagues?» shows the phone's wallet chosen (Apple Pay or Google Pay), «Targeta», and «En rebre-ho» (cash or card when it's handed over), allowed here (no other unpaid order, under 30 €). |
+| 6 | Taps «En rebre-ho» | The footer's wallet button crossfades into one green button (`pay-swap`): «Demana · 2,50 €», with the sub «Pagues en rebre-ho». |
 | 7 | Taps «Demana · 2,50 €» | `busy` («Enviant»), and in a moment the Order page: «Per pagar · 2,50 €», the number «24» lands, and «Rebuda». |
 | — | (later) | «Llesta! Passa a la barra i digues el 24» (§ 5). They pay at the bar, and the bar marks it handed over: «Recollida». |
 
@@ -159,14 +159,14 @@ The player's beer (order 23) was handed over; they want another and some crisps.
 | 1 | Taps «Barra» | Menú, since no order is open. At its top: «L'última: Cervesa · Repeteix» (`reorder-strip`). |
 | 2 | Taps «Repeteix» | The beer's sticker flies to the cart bar (`reorder`), and the cart bar rises: «Cistella · 1 · 3,00 €». |
 | 3 | Taps «+» on «Patates xips» | Added (`add-fly`); the total ticks to 5,00 € (`total-tick`). |
-| 4 | Taps the cart bar | The Cistella, with the table, the name and «Ara» from last time. |
+| 4 | Taps the cart bar | The Cistella, with the table and the name from last time, and Apple Pay chosen (the method picked earlier in this visit, else the default). |
 | 5 | Taps the Apple Pay button | + the wallet's. |
 
 **4 taps** plus the wallet's; 3 for a plain repeat. «Repeteix» is also on every past order in Comandes (`Torna a
 demanar` on an expired or cancelled one).
 
 - **With an unpaid order still open** (1 is the limit, of at most 30 €; domain.md › Customer limits), «En rebre-ho»
-  is disabled with its reason: «Ja en tens una per pagar». «Ara» stays chosen.
+  is disabled with its reason: «Ja en tens una per pagar». The way to pay now stays chosen (Apple Pay here).
 - **Two open orders** both show in Comandes as big cards, the newest first. The corner's badge shows the one closest to
   done (ready over placed over awaiting payment).
 
@@ -183,8 +183,8 @@ wallet's sheet shows the failure and closes; nothing was charged (the order was 
 | `soldOut` (with `remaining`) | The line, red-edged, and a Notice | `remaining > 0`: «Cervesa: en queden 2», with a one-tap «Deixa'n 2» on the line. `0`: «Cervesa: s'ha esgotat», the line greyed with «Treu-ho». The menu row shows «Esgotat» or «Queden 2» | One tap fixes the line, then order again |
 | `soldOut` with `variantId`, `optionSoldOut` (shared stock: comandes d31d68b) | The first line with that variant or option, red-edged, and a Notice | A variant's stock item ran short (Refresc · Nestea): «Nestea: en queden 2» with «Deixa'n 2», or «Nestea: s'ha esgotat» with «Canvia» (another variant). An option's (a Combinat's Nestea, `remaining` sent): the same with the option's name; sold out by hand: «Canvia». The line keeps it at once, even when the menu read again doesn't say how many are left (it says only from 5 down); the stream's `soldOut` and `remaining` keep the menu's chips true | One tap fixes the line, then order again |
 | `orderingPaused` | A Notice at the top of every bar page, and the button | «La barra està plena. Torna-ho a provar d'aquí a uns minuts.» The button disables: «Ara no es pot demanar». The cart is kept. When the public stream says ordering resumed, the Notice turns green, «Ja pots demanar!», and the button lights up with a pop (`ordering-resumed`) | Wait; nothing to tap |
-| `unpaidLimitReached` | «Com pagues?» and a Notice | «Ja tens una comanda per pagar. Paga aquesta ara.» «En rebre-ho» disables with that reason; «Ara» is chosen (`choice-pick`) and the footer turns back to the Apple Pay button | 1 tap (+ the wallet's) |
-| `amountTooLow` (a card payment under 0,50 €, Stripe's minimum; comandes 1c59a49) | «Com pagues?» and a Notice | «Amb targeta, mínim 0,50 €. Tria «En rebre-ho».» «Ara» disables with that reason and «En rebre-ho» is chosen (`choice-pick`) | 1 tap |
+| `unpaidLimitReached` | «Com pagues?» and a Notice | «Ja tens una comanda per pagar. Paga aquesta ara.» «En rebre-ho» disables with that reason; the phone's way to pay now is chosen (`choice-pick`: Apple Pay, Google Pay or «Targeta», § 7.1) and the footer turns back to its button (`pay-swap`) | 1 tap (+ the wallet's) |
+| `amountTooLow` (a card payment under 0,50 €, Stripe's minimum; comandes 1c59a49) | «Com pagues?» and a Notice | «Amb targeta, mínim 0,50 €. Tria «En rebre-ho».» «Targeta» disables with that reason, the wallets leave the list (Apple: "Don't … make it appear unavailable"), and «En rebre-ho» is chosen (`choice-pick`) | 1 tap |
 | `eventNotOpen` | Every bar page | «La barra està tancada.» (before it opens: «La barra encara no ha obert.»; after: «La barra ha tancat. Gràcies!»). The menu stays readable; the cart bar and the buttons disable | Nothing |
 | `rateLimited` | A Notice | «Espera un moment i torna-ho a provar.» The button is disabled for 5 s, its label counting down | Tap again |
 | `validation` | A Notice | «Alguna cosa no quadra. Revisa la cistella.» A line that fails an option rule is red-edged with «Canvia» | Fix the line |
@@ -202,7 +202,7 @@ taps, so a refusal is rare and the table above is the fallback.
 
 | Case | When | What the player sees | Next |
 |---|---|---|---|
-| **The wallet's sheet is dismissed** | Before the order is placed (the Express Checkout Element's `cancel`) | Nothing changes: no order was created. The Apple Pay button is there again | Tap it again, or «Paga amb targeta» |
+| **The wallet's sheet is dismissed** | Before the order is placed (the Express Checkout Element's `cancel`) | Nothing changes: no order was created. The Apple Pay button is there again | Tap it again, or pick «Targeta» |
 | **The card is declined** (`card_declined`, `insufficient_funds`, `expired_card`, `incorrect_cvc`) | After the order was placed (`awaitingPayment`) | Under the card form, in red: «La targeta no ha passat. Prova'n una altra.» (or the specific line, § 13). The button shakes and comes back: «Torna-ho a provar · 3,00 €». The order holds its stock | Fix the card, tap again: the **same** order is paid (`online-payment` gives its `clientSecret`), never a second one |
 | **3-D Secure abandoned** (`payment_intent_authentication_failure`) | Same | «No s'ha completat el pagament.» The button: «Torna-ho a provar · 3,00 €», and a quiet text link «Deixa-ho estar» | Retry, or let it go (it cancels the order) |
 | **The app is closed mid-payment** | Same | Comandes shows the order as «Pendent de pagar» with «Caduca d'aquí a 12 min» and «Paga» (one tap back into the pay area, with the cart's lines) | Pay, or let it expire |
@@ -256,7 +256,7 @@ The app's own connection strip («Sense connexió · reconnectant…», `offline
 
 | When | What happens |
 |---|---|
-| Offline before tapping the button | The footer's button disables: «Sense connexió». The Apple Pay button hides (it can't work offline). The cart and the choices stay. The moment the connection is back, the button comes back with a pop |
+| Offline before tapping the button | The footer's button disables: «Sense connexió». A wallet's button gives way to it (`pay-swap`: it can't work offline). The cart and the choices stay. The moment the connection is back, the button comes back with a pop |
 | The order request fails on the network | The button stays `busy` and reads «Reconnectant»; the phone retries with the **same idempotency key** when the connection is back (safe: comandes keeps keys 24 h), at most for 60 s, then «No s'ha pogut enviar. Torna-ho a provar.» with the cart intact |
 | Offline after Stripe confirmed, before the number arrived | The Order page shows «Pagada ✓» and the rolling number placeholder «··» with «Esperant el número…». On reconnect the stream (with its `seq` catch-up) or `GET /orders/{id}` gives the number, which lands (`order-number`) |
 | Unknown result (the confirm call itself lost) | On reconnect the phone reads the order (`GET /orders/{id}`) before anything else, and shows what's true: paid, or «Pendent de pagar» with «Paga» |
@@ -478,17 +478,18 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ │ El teu nom                       │ │
 │ └──────────────────────────────────┘ │
 │ COM PAGUES?                          │
-│ (●) Ara       Apple Pay o targeta    │
-│ ( ) En rebre-ho  En efectiu o targeta│
-│ ┌ (card form, collapsed) ──────────┐ │  ← the Payment Element, shown by
-│ └──────────────────────────────────┘ │     «Paga amb targeta» or no wallet
+│ (●) [ Pay] Apple Pay   Pagues ara   │  ← RadioCards; a wallet only where
+│ ( ) [G Pay] Google Pay  Pagues ara   │     it works on this phone (§ 7.1)
+│ ( ) 💳 Targeta          Pagues ara   │
+│ ( ) ✋ En rebre-ho  En efectiu o amb t.│
+│ ┌ DADES DE LA TARGETA ─────────────┐ │  ← the Payment Element, only with
+│ └──────────────────────────────────┘ │     «Targeta» picked
 │▓ Total · IVA inclòs        14,00 € ▓▓│  ← footer: total (ticks)
 │▓ Ven Assoc. Juvenil Barrakudes ·    ▓│  ← the legal lines (§ 8)
 │▓ sense dret de desistiment · Privadesa│
 │▓╭────────────────────────────────╮▓▓│
-│▓│            Apple Pay            │▓▓│  ← Express Checkout Element (plain)
-│▓╰────────────────────────────────╯▓▓│
-│▓        Paga amb targeta           ▓▓│  ← a quiet TextLink
+│▓│             Pay                │▓▓│  ← the picked method's button: the
+│▓╰────────────────────────────────╯▓▓│     wallet's own (Stripe) or ours
 ╰──────────────────────────────────────╯
 ```
 
@@ -500,16 +501,30 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   table picker (§ 4.9) stacked over the bar drawer. With no saved table, the first option reads «A una taula» and
   opens the picker.
 - **Com et cridem?** A TextField, optional, 20 characters, prefilled with the last name used on this phone.
-- **Com pagues?** RadioCards «Ara» and «En rebre-ho». «En rebre-ho» shows only when the event allows unpaid orders,
-  and disables with its reason when this phone already has one open («Ja en tens una per pagar») or the total is over
-  the limit («Passa de 30 €: paga-la ara»; the limit from the event's info).
-- **The footer** (sticky, always visible, as D188's pad): the total, the legal lines, and the pay area:
-  - **«Ara» with a wallet:** the Express Checkout Element (Apple Pay on iPhones and Macs, Google Pay on Android and
-    Chrome) and «Paga amb targeta» under it. «Paga amb targeta» expands the card form in the body (scrolling to it)
-    and turns the footer's action into «Demana i paga 14,00 €».
-  - **«Ara» with no wallet** (the element's `availablepaymentmethodschange` says none, or an in-app browser): the
-    card form is open in the body and the footer's action is «Demana i paga 14,00 €».
-  - **«En rebre-ho»:** «Demana · 14,00 €», sub «Pagues en rebre-ho».
+- **Com pagues?** One RadioCardGroup, each way to pay one card (the user, 30 Nov: «let the user pick google pay,
+  apple pay, card… each method has its button»):
+  - **Apple Pay** and **Google Pay**, each with the brand's own mark (Apple's and Google's artwork, unaltered, in
+    `assets/`) and name, sub «Pagues ara», shown only where its own Express Checkout Element says it works on this
+    phone (§ 7.1). Until both have answered (normally a fraction of a second: Stripe.js is preloaded), a still card
+    keeps the first one's place; the wallet's card fades in there (`method-in`), or the still card folds away when no
+    wallet works here.
+  - **Targeta** (the card icon), sub «Pagues ara»: always, while the event takes card payments. Picked, the card form
+    («Dades de la targeta») opens under the list (`card-form-in`).
+  - **En rebre-ho** (the hand), sub «En efectiu o amb targeta»: only when the event allows unpaid orders; disabled
+    with its reason when this phone already has one open («Ja en tens una per pagar») or the total is over the limit
+    («Passa de 30 €: paga-la ara»; the limit from the event's info).
+  - **The default:** Apple Pay where it works, else Google Pay where it works, else «Targeta» (Apple: "Make Apple Pay
+    the primary payment option when credentials are available … you might pre-select Apple Pay"; Google: "You can
+    also make it the default option"), from Stripe's own answer, never the user agent. The last choice between paying
+    now and «En rebre-ho» is kept as before (§ 6); the method picked is kept in memory for this visit (shared with an
+    order's page), not saved (Q10).
+  - The marks and the line icons take one width (`--radio-card-icon-slot`), so the labels line up.
+- **The footer** (sticky, always visible, as D188's pad): the total, the legal lines, and the pay area, whose button
+  follows the pick ("each method has its button"), crossfading in one place (`pay-swap`, no layout jump):
+  - **Apple Pay or Google Pay:** that wallet's own button (§ 7.1). Its tap opens the wallet's sheet at once.
+  - **Targeta:** «Demana i paga 14,00 €» (ours), with the card form in the body.
+  - **En rebre-ho:** «Demana · 14,00 €», sub «Pagues en rebre-ho».
+  - While the wallets haven't answered, ours waits `busy`, as it does while Stripe.js loads.
 - **Prevention:** lines with a problem (sold out, unavailable, `remaining` exceeded) are red-edged with their one-tap
   fix, and the button says what to do («Treu el cartró per demanar», «Ajusta la cistella»).
 - **States:**
@@ -517,7 +532,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 | State | What shows |
 |---|---|
 | Empty | The empty sticker, «La cistella és buida», «Tria alguna cosa del menú.», «Veure el menú» (pops to Menú) |
-| Stripe loading | The footer's pay area keeps its height with a still placeholder; the button «Demana i paga» shows `busy` until Stripe is ready (normally preloaded) |
+| Stripe loading | The footer's pay area keeps its height with a still placeholder; the button «Demana i paga» shows `busy` until Stripe is ready and the wallets have answered (normally preloaded); «Com pagues?» holds a still card for a wallet |
 | Placing | The button `busy`: «Enviant» or «Pagant»; the page's inputs disabled; ✕ and ‹ still work, and closing doesn't cancel the order |
 | Refused | § 3.4 |
 | Payment failed | § 3.5 |
@@ -720,36 +735,74 @@ The player app's own moments win. The ordering moment waits for a quiet window:
 The flow is comandes's (api.md › Paying from the customer's phone) with Stripe's deferred-intent integration: the
 Elements are created with `mode: 'payment'`, the shown `amount` and `currency: 'eur'`, before any order exists.
 
-### 7.1 The Express Checkout Element (Apple Pay, Google Pay)
+### 7.1 The wallets: one Express Checkout Element each (Apple Pay, Google Pay)
 
-- **Placement:** the first thing in the pay area, full width, above «Paga amb targeta». Apple: "Display the Apple Pay
-  button prominently and above the fold"; Google: "Make Google Pay the primary payment option" and "Display the Google
-  Pay buttons with equal prominence to other buttons". The footer keeps it on screen on every phone.
-- **Options:** `buttonType: { applePay: 'plain', googlePay: 'plain' }` (the logo alone, so no Spanish words beside
-  Catalan ones; the wallets' own sheets follow the phone's language), `buttonTheme: { applePay: 'white', googlePay:
-  'white' }` (light buttons on the dark sheet: Google's "Use light buttons on dark or colorful backgrounds"),
-  `buttonHeight: 48`, the border radius from the DS (`--radius-md`, through the Appearance API), and every other
-  method off (`paymentMethods: { link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' }`). Never
-  restyled beyond those options (Google: "Don't alter the font, color, button radius, or padding within the button").
-  At least 8 px of clear space round it (Google's rule).
-- **Its appearance:** hidden (keeping its height) until `availablepaymentmethodschange`; then it fades in and rises
-  4 px (`wallet-in`). With no wallet, the card form opens instead (§ 4.5).
-- **`click`:** `event.resolve({ lineItems, business: { name } })` immediately, with no network call ("You must call this
-  function within 1 second"; Apple: "The payment sheet must be presented immediately after the user taps the Apple
+The player picks the method in «Com pagues?» (§ 4.5) and the footer shows **that method's own button**. Each wallet has
+its own Express Checkout Element (ECE), in its own Elements group, with every other method `never`
+(`paymentMethods: { applePay: 'auto', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna:
+'never' }` for Apple Pay's, and the other way round for Google Pay's):
+
+- **Why the brand's own button, and why Stripe's.** Neither brand lets a merchant draw a wallet's button. Apple: "Always
+  use the Apple-provided API to display Apple Pay buttons… Don't create custom Apple Pay button designs or try to
+  replicate the Apple-provided ones." Google: "Use only the Google Pay buttons provided by Google" and "Don't create
+  your own Google Pay buttons or alter the font, color, button radius, or padding within the button". The user asked
+  for "the standard pay with google pay button (or apple)", so the bottom button is the wallet's own, drawn by Stripe's
+  ECE.
+  - Apple would allow a neutral button of our own once the list shows the Apple Pay mark ("When using the Apple Pay
+    mark to indicate Apple Pay as the selected payment method, you can create a separate custom button that matches
+    your app or website design"), but only through Stripe's Payment Element with its wallet tab chosen and
+    `elements.submit()` opening the sheet: the Payment Element draws its own method picker (we have ours), and
+    Google's guidelines give no such leave. The ECE has no call that opens its sheet from outside its button, and the
+    Payment Request Button's `show()` is deprecated ("only available in Stripe.js `dahlia` and earlier"; we load
+    `endive`).
+- **Each wallet's availability is its own.** Each element reports on `availablepaymentmethodschange` (`paymentMethods`:
+  its wallet `{ available }`, or undefined when none works here); `loaderror` or no answer in 5 s counts as not
+  working. The `ready` event's `availablePaymentMethods` is deprecated. Apple: "If the device doesn't support Apple
+  Pay, don't present Apple Pay as a payment option."
+- **Both stay mounted**, one over the other in the footer's action place, hidden (`visibility`, `inert`) until picked,
+  so a pick never reloads an element (the ECE's `update()` can't change `paymentMethods`) and the place keeps one
+  height. Paying at handover or offline, ours shows over them.
+- **The look, within the rules:**
+  - `buttonType: { applePay: 'plain', googlePay: 'plain' }`: the mark alone (Q11 asks about worded ones).
+  - `buttonTheme: 'white'` for both, on the night ground (Apple: white is for "dark-color backgrounds", black "Don't use
+    on black or dark backgrounds"; Google: "Use light buttons on dark or colorful backgrounds").
+  - `buttonHeight: 55`, Stripe's most (its range is 40–55 px): the nearest to our green order button's 72 px place, so
+    the swap doesn't jump. Google: "Ensure that the size of the Google Pay buttons remains equal to or larger than other
+    buttons."
+  - The corner radius is our order button's (`--radius-lg`, 20 px), through the Appearance API's `borderRadius`, the
+    one thing we may set (Apple: "Adjust the corner radius to match the appearance of other buttons"; Google: "Fine-tune
+    the button's corner roundness"; Stripe: "The Apple Pay button automatically resizes when border radius increases
+    beyond a certain threshold").
+  - 8 px of clear space above and below inside the action place, and the sheet's own padding at the sides (Google: "the
+    minimum clear space of 8 dp on all sides"; Apple: a tenth of the height). No frame, shadow or stripes of ours round
+    it: Stripe says "You can't fully customize the appearance of Express Checkout Element buttons", and a button inside
+    a frame of ours would read as a button in a button.
+  - What we couldn't adapt: the wallet's colours, its font and words, our hard 3-D drop and pressed motion (it's in
+    Stripe's iframe, which our styles never reach), and Catalan words (below).
+- **The words.** Stripe "attempt[s] to detect your customer's locale and pass it to Apple [Google Pay] so that they can
+  localize the button text", and has no `buttonLocale`. Apple's and Google's own buttons speak Catalan (`ca-ES`; `ca`),
+  but Stripe.js has no `ca` locale, and our Elements are `es` (§ 7.2), so a worded button («Pagar con GPay») could come
+  out Spanish beside our Catalan. The plain button has no words. The wallets' sheets follow the phone's language.
+- **`click`:** `event.resolve({ lineItems, business: { name } })` immediately, with no network call ("You must call
+  this function within 1 second"; Apple: "The payment sheet must be presented immediately after the user taps the Apple
   Pay button, without any interim screens or pop-ups").
-- **`confirm`:** `elements.submit()`, then place the order (`payNow`, `expectedTotalCents`, the idempotency key). A
-  refusal calls `event.paymentFailed({ reason: 'fail' })` and shows § 3.4. Otherwise `stripe.confirmPayment({
-  elements, clientSecret, redirect: 'if_required' })`. Its result decides § 3.5 or the success.
-- **`cancel`:** nothing to undo (no order yet); the amount is reset with `elements.update`.
-- **The amount:** `elements.update({ amount })` whenever the cart's total changes, so the wallet's sheet shows the same
-  total as the page.
+- **`confirm`:** that wallet's group's `elements.submit()`, then place the order (`payNow`, `expectedTotalCents`, the
+  idempotency key). A refusal calls `event.paymentFailed({ reason: 'fail' })` and shows § 3.4. Otherwise
+  `stripe.confirmPayment({ elements, clientSecret, redirect: 'if_required' })` with that group. Its result decides
+  § 3.5 or the success.
+- **`cancel`:** nothing to undo (no order yet).
+- **The amount:** every group's `elements.update({ amount })` whenever the cart's total changes, so whichever sheet
+  opens shows the page's total.
+- **Domains:** Stripe offers a wallet only on a payment method domain registered on its account (the sandbox test said
+  so for Apple Pay on localhost: "You have not registered or verified the domain"). quina.barrakudesbegur.org must be
+  registered on the Stripe account the PaymentIntents belong to (comandes's) for Apple Pay and Google Pay to show.
 
 ### 7.2 The card form (the Payment Element)
 
-- Shown in the body under «Com pagues?», collapsed until «Paga amb targeta», or open when no wallet is available.
-- `wallets: { applePay: 'never', googlePay: 'never' }` (they're in the Express Checkout Element above), the card only,
-  and no Link prompt (Link off, so the form is just the number, expiry and CVC). `layout: 'tabs'` with one method
-  shows no tabs.
+- Shown in the body under «Com pagues?» while «Targeta» is picked, titled «Dades de la targeta»; it opens with
+  `card-form-in` and goes when another method is picked (its details are kept while the Cistella is open).
+- `wallets: { applePay: 'never', googlePay: 'never' }` (each has its own element, § 7.1), the card only, and no Link
+  prompt (Link off, so the form is just the number, expiry and CVC). `layout: 'tabs'` with one method shows no tabs.
 - **Locale:** Stripe.js has no Catalan (its supported locales list it nowhere), so `locale: 'es'`. Our own text around
   it is Catalan, and our own Catalan line replaces Stripe's message for the common errors (§ 3.5).
 - **Appearance:** the Appearance API's `night` theme, tuned to the DS tokens: the sheet's colour, the ink outline, the
@@ -761,7 +814,7 @@ Elements are created with `mode: 'payment'`, the shown `amount` and `currency: '
 ### 7.3 Loading Stripe.js
 
 Stripe.js loads from js.stripe.com (never bundled), preloaded once the cart gets its first item or the Cistella
-opens, so the Apple Pay button is ready when the Cistella shows. The publishable key comes from the event's info
+opens, so the wallets have answered and the Apple Pay button is ready when the Cistella shows. The publishable key comes from the event's info
 (`stripe.publishableKey`, test or live by environment).
 
 ### 7.4 The success
@@ -854,6 +907,7 @@ keep the overlay count small. **(Q9)**: built, then tested on a real iPhone at t
 | A choice chip picked | 8 | tick | At the tap |
 | The order button pressed («Demana», «Demana i paga») | (the press's 10) | tick | At the tap |
 | The Apple Pay / Google Pay button | — | — | The wallet's own sheet has its haptics |
+| A way to pay picked in «Com pagues?» (Apple Pay, Google Pay, Targeta, En rebre-ho) | 8 | tick | A choice chip's (`pick`); the bottom button's swap adds none |
 | Order placed (pay at handover) | 16-60-24 | — | `pad-saved`'s, the "it worked" double tick |
 | Paid | 16-60-24 | — | Once, at «Pagada ✓» |
 | Ready | 40-80-40-80-160 | — | A doorbell: two knocks and a long one; distinct from your-song's 70-50-70 and near-win's 30-40-30 |
@@ -1031,14 +1085,14 @@ label, `{x}` an amount.
 | `nameOptional` | opcional | Beside it |
 | `namePlaceholder` | El teu nom | The field |
 | `payTitle` | Com pagues? | Section |
-| `payNow` | Ara | RadioCard |
-| `payNowSub(w)` | {w} o targeta | Its sub: «Apple Pay o targeta», «Google Pay o targeta», «Amb targeta» |
+| — | Apple Pay · Google Pay | RadioCards, with the brands' marks: their names in English, as both brands require (logic/pay-method.ts) |
+| `payCard` | Targeta | RadioCard |
+| `payNowSub` | Pagues ara | The sub of Apple Pay, Google Pay and «Targeta» |
 | `payLater` | En rebre-ho | RadioCard |
 | `payLaterSub` | En efectiu o amb targeta | Its sub |
 | `payLaterBusy` | Ja en tens una per pagar | Disabled reason |
 | `payLaterOver(x)` | Passa de {x}: paga-la ara | Disabled reason |
-| `payByCard` | Paga amb targeta | Under the wallet button |
-| `cardTitle` | Targeta | The card form's label |
+| `cardTitle` | Dades de la targeta | The card form's label |
 | `stripeNote` | El pagament el fa Stripe. No guardem la targeta. | Under the card form |
 | `total` | Total | The footer |
 | `vatIncluded` | IVA inclòs | Beside «Total» |
@@ -1208,6 +1262,14 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
 - **Q9 · iPhone haptics.** (a) Build the tap-only tick (an invisible switch under «+», the steppers, the chips and
   «Demana»), and keep it only if it works on a real iPhone at the rehearsal. (b) No haptics on iPhones (sound and
   motion only, as today). *Recommended: (a)*.
+- **Q10 · Remembering the way to pay.** (a) Keep the method picked (Apple Pay, Google Pay, «Targeta») only while the
+  app is open; each visit starts on the phone's wallet. (b) Save it on the phone like the table and the name, so a
+  player who chose «Targeta» gets «Targeta» next time. *Recommended: (b)*: Principle 3 ("how they paid last time"),
+  and it's a one-field change; built as (a), as the brief asked.
+- **Q11 · Words on the wallet's button.** (a) The mark alone (Apple's « Pay», Google's «GPay» logo), never Spanish
+  beside our Catalan. (b) The worded button («Pay with GPay», «Order with Apple Pay»), in whatever language Stripe
+  passes the wallet: Catalan only if Stripe passes the phone's `ca`, else possibly Spanish or English. *Recommended:
+  (a)* until a Catalan iPhone and Android show what (b) gives; then it's one option to change.
 
 ## 15. Assumptions to confirm with comandes-98
 
@@ -1239,7 +1301,26 @@ Read on 30 Nov 2026.
   prominently and above the fold"; the sheet "must be presented immediately"; guest checkout);
   [HIG › Apple Pay › Checkout and payment](https://developers.apple.com/design/human-interface-guidelines/apple-pay/overview/checkout-and-payment/).
 - Google: [Google Pay brand guidelines for the web](https://developers.google.com/pay/api/web/guides/brand-guidelines)
-  (equal prominence, 8 dp clear space, light buttons on dark grounds, never alter the button, "Google Pay" in English).
+  (equal prominence, 8 dp clear space, light buttons on dark grounds, never alter the button, "Google Pay" in English;
+  the mark in a payment-method list, "Use only the Google Pay mark that's provided", its clear space, the default
+  option; the acceptance mark from its `Google-Pay-Acceptance.zip`);
+  [ButtonOptions](https://developers.google.com/pay/api/web/reference/request-objects#ButtonOptions) (`buttonRadius`,
+  `buttonLocale` with `ca`, the button types).
+- The method choice and its buttons (read 30 Nov 2026, § 4.5, § 7.1):
+  [Apple HIG › Apple Pay](https://developer.apple.com/design/human-interface-guidelines/apple-pay) (button types and
+  styles, white on dark, the minimum sizes, the corner radius, "Always use the Apple-provided API", a custom button only
+  without the mark, the mark in a payment selection, "make Apple Pay the primary… payment option", "don't present Apple
+  Pay" where it can't work); [Apple Pay marketing guidelines](https://developer.apple.com/apple-pay/marketing/) (the
+  mark's artwork, `Apple-Pay-Mark.zip`);
+  [Apple Pay button locales](https://developer.apple.com/documentation/applepayontheweb/applepaybuttonlocale) (`ca-ES`);
+  [Stripe, Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element) and
+  [its options](https://docs.stripe.com/js/elements_object/create_express_checkout_element) (`paymentMethods` per
+  wallet, `buttonType`, `buttonTheme`, `buttonHeight` 40–55 px, the radius through the Appearance API, the locale passed
+  to the wallets, `availablepaymentmethodschange`, `update()`'s options);
+  [Stripe, Payment Request Button](https://docs.stripe.com/stripe-js/elements/payment-request-button) (deprecated,
+  "only available in Stripe.js `dahlia` and earlier"); [Stripe, finalize payments on the server](https://docs.stripe.com/payments/existing-customers?platform=web&ui=elements)
+  (`elements.submit()` "shows the native payment sheet" from the Payment Element). A headless Chrome against comandes
+  staging's sandbox key showed no wallet (each element answered "none"), as expected without a signed-in wallet.
 - Web Push: [web.dev, Permission UX](https://web.dev/articles/push-notifications-permissions-ux);
   [WebKit, Meet Declarative Web Push](https://webkit.org/blog/16535/meet-declarative-web-push/) (iOS 18.4, `web_push:
   8030`, the service worker fallback); [OneSignal, iOS web push](https://documentation.onesignal.com/docs/en/web-push-for-ios)

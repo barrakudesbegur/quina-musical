@@ -171,4 +171,53 @@
   background: var(--color-surface);
   font-weight: 900;
 }
+
+/* «Com pagues?»: the marks and the line icons take one width. */
+.ds-ordering__pay {
+  --radio-card-icon-slot: 2.875rem;
+}
+
+/* pay-swap's specimen: every button in one place, the picked one shown (PayArea.svelte's `.pay-area__action`). */
+.ds-ordering__action {
+  display: grid;
+  align-items: center;
+  min-height: 5rem;
+}
+
+.ds-ordering__action > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 120ms var(--ease-in),
+    visibility 0s linear 120ms;
+}
+
+.ds-ordering__action > [data-shown] {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity 160ms var(--ease-out) 60ms,
+    visibility 0s;
+}
+
+.ds-ordering__action .button {
+  inline-size: 100%;
+}
+
+.ds-ordering__wallet {
+  display: grid;
+  place-items: center;
+  min-height: 55px;
+  margin-block: 8px;
+  padding-inline: var(--space-3);
+  border: 2px dashed var(--color-ink);
+  border-radius: var(--radius-lg);
+  background: var(--color-snow);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  text-align: center;
+  text-wrap: balance;
+}
 }

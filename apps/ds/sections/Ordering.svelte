@@ -32,6 +32,8 @@
   import redBull from '../stickers/option-combinat-red-bull.svg';
   import cartro from '../stickers/product-cartro-normal.svg';
   import patates from '../stickers/product-patates-xips.svg';
+  import applePayMark from '../../player/ordering/assets/apple-pay-mark.svg';
+  import googlePayMark from '../../player/ordering/assets/google-pay-mark.svg';
   import './ordering.css';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
@@ -94,7 +96,9 @@
 
   // ---- radio cards
   let handover: 'table' | 'bar' | 'place' = $state('table');
-  let pay: 'now' | 'later' = $state('now');
+  let pay: 'applePay' | 'googlePay' | 'card' | 'later' = $state('applePay');
+  const APPLE_PAY_MARK = { src: applePayMark, width: 165.52, height: 105.97 };
+  const GOOGLE_PAY_MARK = { src: googlePayMark, width: 752, height: 400 };
 
   // ---- rolling numbers
   const AMOUNTS = [950, 1000, 1400, 950, 12550];
@@ -243,12 +247,34 @@
     {/snippet}
     {@render cell('checked: the gold dot (it pops), the raised surface, the gold edge; the arrows move the pick (native radios)', r1)}
     {#snippet r2()}
-      <RadioCardGroup label="Com pagues?">
-        <RadioCard icon="card-pay" label="Ara" sub="Apple Pay o targeta" checked={pay === 'now'} onchange={() => (pay = 'now')} />
-        <RadioCard label="En rebre-ho" sub="En efectiu o targeta" note="Ja en tens una per pagar" disabled checked={pay === 'later'} onchange={() => (pay = 'later')} />
+      <div class="ds-ordering__pay">
+        <RadioCardGroup label="Com pagues?">
+          <RadioCard logo={APPLE_PAY_MARK} label="Apple Pay" sub="Pagues ara" checked={pay === 'applePay'} onchange={() => (pay = 'applePay')} />
+          <RadioCard logo={GOOGLE_PAY_MARK} label="Google Pay" sub="Pagues ara" checked={pay === 'googlePay'} onchange={() => (pay = 'googlePay')} />
+          <RadioCard icon="card-pay" label="Targeta" sub="Pagues ara" checked={pay === 'card'} onchange={() => (pay = 'card')} />
+          <RadioCard icon="hand" label="En rebre-ho" sub="En efectiu o amb targeta" checked={pay === 'later'} onchange={() => (pay = 'later')} />
+        </RadioCardGroup>
+      </div>
+    {/snippet}
+    {@render cell('«Com pagues?» (UX.md § 4.5): `logo` draws a brand’s own mark in the icon’s place (never recoloured); `--radio-card-icon-slot` lines the labels up', r2)}
+    {#snippet r3()}
+      <!-- pay-swap: the bottom button follows the pick, crossfading in one place. The wallets' buttons are Stripe's own
+           (an iframe the brands draw; we never copy them), so the gallery shows where they go, not them. -->
+      <div class="ds-ordering__action">
+        <div class="ds-ordering__wallet" data-shown={pay === 'applePay' || undefined}>Stripe’s Apple Pay button: its mark, white, 55 px, our radius</div>
+        <div class="ds-ordering__wallet" data-shown={pay === 'googlePay' || undefined}>Stripe’s Google Pay button: its mark, white, 55 px, our radius</div>
+        <div data-shown={pay === 'card' || undefined}><Button color="green" size="l" label="Demana i paga 14,00 €" /></div>
+        <div data-shown={pay === 'later' || undefined}><Button color="green" size="l" label="Demana · 14,00 €" sub="Pagues en rebre-ho" /></div>
+      </div>
+    {/snippet}
+    {@render cell('pay-swap: the bottom button follows the pick above (the wallet’s own, or ours), crossfading in place', r3)}
+    {#snippet r4()}
+      <RadioCardGroup label="Com pagues? (no wallet)">
+        <RadioCard icon="card-pay" label="Targeta" sub="Pagues ara" checked onchange={() => {}} />
+        <RadioCard icon="hand" label="En rebre-ho" sub="En efectiu o amb targeta" note="Ja en tens una per pagar" disabled checked={false} onchange={() => {}} />
       </RadioCardGroup>
     {/snippet}
-    {@render cell('disabled with its note: the reason replaces the sub line; no icon', r2)}
+    {@render cell('disabled with its note: the reason replaces the sub line; no wallet here, so «Targeta» alone pays now', r4)}
   </div>
 
   <h3>E7 · RollingNumber</h3>

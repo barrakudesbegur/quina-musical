@@ -88,11 +88,13 @@ menu's category chips.
 
 ### B13 · `RadioCard` (with `RadioCardGroup`)
 
-A big choice row: an icon, a label, a sub line, the radio. «Com t'ho donem?» and «Com pagues?».
+A big choice row: an icon (or a brand's mark), a label, a sub line, the radio. «Com t'ho donem?» and «Com pagues?»
+(Apple Pay, Google Pay, «Targeta», «En rebre-ho»).
 
 | Prop | Type | Default | What it draws |
 |---|---|---|---|
 | `icon` | `IconName \| null` | `null` | A line icon at the start |
+| `logo` | `{ src, width, height } \| null` | `null` | An image in the icon's place at its own colours (a brand's mark: Apple Pay's, Google Pay's), `--radio-card-logo` tall (1.5 rem); it wins over `icon` |
 | `label` | `string` | — | Nunito 900 |
 | `sub` | `string \| null` | `null` | A second line, muted |
 | `checked` | `boolean` | — | The gold radio dot, the raised surface, the gold edge |
@@ -101,7 +103,8 @@ A big choice row: an icon, a label, a sub line, the radio. «Com t'ho donem?» a
 | `color` | `'gold'` | `'gold'` | The checked accent |
 | `sound` | `UiSound \| null` | `'tab'` | — |
 
-`RadioCardGroup` (`label`, `children`) is the `radiogroup` with roving focus, and the gap between cards.
+`RadioCardGroup` (`label`, `children`) is the `radiogroup` with roving focus, and the gap between cards. An ancestor's
+`--radio-card-icon-slot` gives every card's icon or logo one width, so the labels line up («Com pagues?»: 2.875 rem).
 Reuses `Panel`'s surface and line tokens, the press resource, `roving.ts`.
 
 ### C5 · `PageStack` (pages inside a sheet)
@@ -203,7 +206,7 @@ An illustration from a URL (comandes's stickers: SVG, PNG or JXL with its fallba
 ### Line icons (H1, `line.ts`)
 
 New: `basket` (the cart's empty state), `table` (a round table seen from the side: «A la taula»), `map-pin` («En un
-altre lloc»), `bell` («Avisa'm»), `glass` («A la barra»), `card-pay` (a card: «Paga amb targeta»). Existing ones used:
+altre lloc»), `bell` («Avisa'm»), `glass` («A la barra»), `card-pay` (a card: «Targeta» in «Com pagues?»). Existing ones used:
 `plus`, `minus`, `trash`, `check`, `cycle` («Repeteix»), `chevron-right`, `chevron-left`, `close`, `ticket`, `lock`,
 `warning`, `wifi-off`, `speaker-loud`, `phone-arrow-down`.
 
@@ -257,7 +260,9 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `screens/ProductScreen.svelte` | The big sticker, the quick picks («Suggeriments»), the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
 | `CheckoutPage.svelte` | The lines, the handover, the name, the payment choice, the card form | `CartLine`, `RadioCardGroup`, `RadioCard`, `TextField`, `PayArea` |
 | `CartLine.svelte` | A line: sticker, name, picks, the stepper, the total, its problem and fix | `StickerImage`, `QuantityStepper`, `TextLink`, `RollingNumber` |
-| `PayArea.svelte` | The footer: the total, the legal lines, the Express Checkout Element, «Paga amb targeta», the order button | `RollingNumber`, `LegalLines`, `Button`, `TextLink`, Stripe's elements |
+| `PayMethodCards.svelte` | «Com pagues?»'s pay-now options inside the caller's RadioCardGroup: Apple Pay and Google Pay (each only where its element says it works, with the brand's own mark from `assets/`), «Targeta»; a still card while a wallet hasn't answered (`method-in`) | `RadioCard` (`logo`, `icon`) |
+| `PayArea.svelte` | The footer: the total, the legal lines, and the picked method's button in one place (`pay-swap`): each wallet's Express Checkout Element (both mounted, the picked one shown) or our order button | `RollingNumber`, `LegalLines`, `Button`, `TextLink`, Stripe's elements |
+| `PayOrder.svelte` | An order awaiting payment: «Com pagues?» (`PayMethodCards`) and the pay area | `RadioCardGroup`, `PayMethodCards`, `PayArea`, `CardForm` |
 | `LegalLines.svelte` | The seller, «Sense dret de desistiment», «Privadesa», «Qui ven» | `TextLink`, `Dialog` |
 | `OrdersPage.svelte` | «Ara» and «Abans», the states | `OrderCard`, `Button` |
 | `OrderCard.svelte` | An open order, big: the number, the payment chip, the steps, the text, the summary | `NumberDisc`, `Chip`, `StatusSteps`, `Panel` |
@@ -273,7 +278,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 ## 4. Reused as they are
 
 `Button` (the order button `green` `l`, «Afegeix» `orange`, «Tria» `navy` `s`, «Repeteix» `navy` `s`, the ready pill
-`floating`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Paga amb targeta», «Canviar taula», «Cancel·la la
+`floating`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Canviar taula», «Cancel·la la
 comanda» in red, «Privadesa»), `TextField` (name, place, note), `Switch` («Avisa'm»), `SegmentedControl` (the two
 drawers' tabs, `semantics='tabs'`), `Chip` (+18, availability, the payment state, the table chip), `Notice` (refusals,
 paused, closed, resumed), `Toast` (table toasts, through the app's toast slot), `Dialog` (cancel, «Qui ven»), `Panel`
