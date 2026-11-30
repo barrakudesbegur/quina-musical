@@ -28,6 +28,7 @@
   --radio-card-pad: var(--space-3) var(--space-4);
   --radio-card-radio: 1.5rem;
   --radio-card-icon: 1.5rem;
+  --radio-card-logo: 1.5rem;
   --radio-card-fill-dur: 120ms;
 }
 
@@ -106,7 +107,17 @@
 
 .radio-card__icon {
   display: inline-flex;
+  justify-content: center;
+  /* A group's one width for its icons and logos, set on an ancestor (inherited: never declared on the card). */
+  min-width: var(--radio-card-icon-slot, auto);
   color: var(--color-text-soft, var(--color-text));
+}
+
+/* A logo keeps its own colours and aspect ratio (a brand's mark may not be recoloured or stretched). */
+.radio-card__logo {
+  display: block;
+  width: auto;
+  height: var(--radio-card-logo);
 }
 
 .radio-card__icon > svg {
