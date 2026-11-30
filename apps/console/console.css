@@ -4906,12 +4906,13 @@ kbd {
 }
 
 /* A plain block scroller round the grid, so the shadows at its edges (sticky pseudo-elements) work; at least one row
-   shows. Its padding is room for the cards' drop and rings, which it would cut at its edges (--picks-ring: a keyboard's
-   focus ring, 3px at 2px, and the fresh finalist's gold one, 4px at 2px); its margin gives the room back, so the grid
-   lines up with the field and the keys. */
+   shows. Its padding is room for the cards' drop and rings, which it would cut at its edges (--picks-ring: a standing
+   card's keyboard focus ring, --focus-width at --ring-gap since it is a pushable control, the widest; the fresh
+   finalist's gold one, 4px at 2px, fits in it); its margin gives the room back, so the grid lines up with the field and
+   the keys. */
 .finale-picks__scroller {
   --picks-shadow: 0.75rem;
-  --picks-ring: 6px;
+  --picks-ring: calc(var(--focus-width) + var(--ring-gap));
   flex: 0 1 auto;
   min-height: calc(var(--tap-min) + 4px + var(--space-2) + 2 * (var(--picks-ring) - 2px));
   margin: calc(-1 * var(--picks-ring));

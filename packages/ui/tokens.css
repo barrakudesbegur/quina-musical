@@ -220,6 +220,7 @@
 
   /* The design resources (packages/ui/ds/resources.css; the user's rules R1–R11 of 27 Nov) */
   --ring-gap: 4px; /* R1: the even gap between a control (3D edge and shadow included) and its ring */
+  --focus-width: 3px; /* R5: the keyboard's focus outline (base.css :focus-visible), at --ring-gap round a pushable control */
   --ring-width: 4px; /* the default action's ring */
   --ring-width-bold: 6px; /* «Recomanat», the celebrate and fail cues */
   --default-ring: var(--color-orange); /* a theme role: the console's light theme darkens it */
