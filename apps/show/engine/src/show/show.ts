@@ -3933,17 +3933,14 @@ export class Show {
 
   /**
    * The runtime: a set's track took over at `at` (audio clock). Shown in the state while that set plays; a report that
-   * comes after the music gave way is ignored. Pausa's set (D129) has its own.
+   * comes after the music gave way is ignored. Pausa's set (D129) plays for Pausa (`pausaNow`) and for a break that
+   * picked it (D228, `intervalNow`): one player, so its reports go to whichever is on.
    */
   intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'>, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
     const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, cover: track.cover, sinceMs: Math.round(this.env.toEpochMs(at)) };
-    if (set === 'pausa') {
-      if (!this.pause) return this.flush();
-      this.pausaNow = info;
-    } else {
-      if (this.bed !== 'interval' || this.bedSet !== set) return this.flush();
-      this.intervalNow = info;
-    }
+    if (set === 'pausa' && this.pause) this.pausaNow = info;
+    else if (this.bed === 'interval' && this.bedSet === set) this.intervalNow = info;
+    else return this.flush();
     this.emitState();
     return this.flush();
   }
@@ -4337,7 +4334,8 @@ export class Show {
       t.sinceMs = this.env.nowMs();
     }
     this.pause = { sinceMs: this.env.nowMs(), since: now };
-    this.pausaNow = null;
+    // A break playing Pausa's set (D228): its track plays on as Pausa's, with no new report to name it.
+    this.pausaNow = this.bed === 'interval' && this.bedSet === 'pausa' ? this.intervalNow : null;
     this.out.push({ type: 'pausePlayback', at: now, fadeSec: PAUSA.fadeOutSec });
     // D128: "the Pausa music plays low, as if in Parlem": the set's level under the Parlem duck (the songsParlem slider).
     this.out.push({ type: 'pausaMusic', on: true, at: now, fadeSec: PAUSA.musicFadeInSec, levelDb: INTERVAL.volumeDb + this.parlemDb() });
@@ -4363,6 +4361,8 @@ export class Show {
       this.endPause({ forNext: true });
       return this.next(null);
     }
+    // A break playing Pausa's set (D228): the track Pausa reported plays on as the break's.
+    if (this.bed === 'interval' && this.bedSet === 'pausa') this.intervalNow = this.pausaNow;
     this.pause = null;
     this.pausaNow = null;
     const now = this.env.now();

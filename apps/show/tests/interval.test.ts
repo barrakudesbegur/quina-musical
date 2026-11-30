@@ -472,6 +472,43 @@ test("D228: in a break the presenters pick the breaks' set or Pausa's; each brea
   assert.equal(find(h.advance(0.05), 'intervalMusic')?.set, 'breaks');
 });
 
+test("D228: a break playing Pausa's set names its track (the console's «Ara sona» and «Salta la cançó»); Pausa over it and out of it keeps naming what plays", () => {
+  const h = setup({ seed: 4, settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.show.startInterval();
+  h.advance(0.05);
+  h.send('intervalSet', { set: 'pausa' });
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: null }, 'loading: the music before it goes on');
+  const sinceMs = (at: number) => Math.round(h.env.toEpochMs(at));
+  const one = { title: 'Lofi One', artist: 'Pausa', index: 1, count: 6, cover: null };
+  const at = h.clock.t + 0.4;
+  const reported = h.show.intervalTrack(one, at, 'pausa');
+  assert.ok(reported.some((e) => e.type === 'emit' && e.message.type === 'state'));
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...one, sinceMs: sinceMs(at) } }, "the break's own track, though Pausa is off");
+  h.show.intervalTrack({ ...one, title: 'stale' }, at, 'breaks');
+  assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi One', "the breaks' set's late report is ignored");
+
+  // Pausa over it: the same player plays on with no new report, so its track is still named right after.
+  h.send('pause', { on: true });
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...one, sinceMs: sinceMs(at) } });
+  const two = { ...one, title: 'Lofi Two', index: 2 };
+  const at2 = h.clock.t + 0.4;
+  h.show.intervalTrack(two, at2, 'pausa');
+  assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi Two');
+  // Out of it: the track Pausa reported plays on as the break's.
+  h.send('pause', { on: false });
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...two, sinceMs: sinceMs(at2) } });
+  assert.deepEqual(find(h.send('intervalSkip'), 'intervalSkip'), { type: 'intervalSkip', set: 'pausa' });
+  const three = { ...one, title: 'Lofi Three', index: 3 };
+  h.show.intervalTrack(three, h.clock.t + 0.4, 'pausa');
+  assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi Three');
+
+  // Back to the breaks' set: Pausa's set's reports are stale now.
+  h.send('intervalSet', { set: 'breaks' });
+  h.show.intervalTrack({ ...one, title: 'stale' }, h.clock.t + 0.4, 'pausa');
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'breaks', track: null });
+});
+
 test("D237: each automatic sound on or off; the runtime mutes its node; journaled and restored; the old setGame switches are gone, an old journal's still restore", () => {
   const h = setup({ seed: 4 });
   h.send('unlock');
