@@ -13,6 +13,9 @@
   of the pool selector, not over it"), in the DS's busy look (held down, its three dots stepping) from the press until
   the new track takes over (its `sinceMs` changes), or CONSOLE.intervalSkipBusyMs at most. The cover crossfades when the
   track (or the throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip, music-cover-swap.
+  Layout: the song keeps a usable width (10rem); where the picker and the skip don't fit beside it (the tablet's
+  1180 × 820), the two go together to a row of their own under the song, the skip still at the picker's right; on a
+  narrow panel (a phone) that row runs under the cover too.
 -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
@@ -61,48 +64,52 @@
         </span>
       {/key}
     </span>
-    <div class="now-playing__song">
-      {#if playingThrow}
-        <h2 class="panel__label interval-music__label" id="{uid}-title">
-          <span class="visually-hidden">{S.intervalMusic.title}</span><ThrowChip song={playingThrow.song} />
-        </h2>
-        <p class="now-playing__name interval-music__line">{playingThrow.title}</p>
-        {#if playingThrow.artist}<p class="now-playing__artist interval-music__line">{playingThrow.artist}</p>{/if}
-      {:else}
-        <h2 class="visually-hidden" id="{uid}-title">{S.intervalMusic.title}</h2>
-        {#if track}
-          <p class="now-playing__name interval-music__line">{track.title}</p>
-          {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
+    <div class="interval-music__body">
+      <div class="now-playing__song">
+        {#if playingThrow}
+          <h2 class="panel__label interval-music__label" id="{uid}-title">
+            <span class="visually-hidden">{S.intervalMusic.title}</span><ThrowChip song={playingThrow.song} />
+          </h2>
+          <p class="now-playing__name interval-music__line">{playingThrow.title}</p>
+          {#if playingThrow.artist}<p class="now-playing__artist interval-music__line">{playingThrow.artist}</p>{/if}
         {:else}
-          <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
-        {/if}
-      {/if}
-    </div>
-    {#if pickable || !playingThrow}
-      <div class="interval-music__side">
-        {#if pickable && isBreakSet(music.set)}
-          <SegmentedControl
-            size="s"
-            label={S.intervalMusic.pick}
-            options={BREAK_SET_OPTIONS}
-            value={music.set}
-            disabled={!model.can('intervalSet')}
-            data-testid="break-set"
-            onchange={(set) => model.act('intervalSet', { set })}
-          />
-        {/if}
-        {#if !playingThrow}
-          <Button {...ACTIONS.intervalSkip} class="interval-music__skip" busy={skipping} data-testid="interval-skip" disabled={!model.can('intervalSkip') || !track} onclick={skip} />
+          <h2 class="visually-hidden" id="{uid}-title">{S.intervalMusic.title}</h2>
+          {#if track}
+            <p class="now-playing__name interval-music__line">{track.title}</p>
+            {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
+          {:else}
+            <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
+          {/if}
         {/if}
       </div>
-    {/if}
+      {#if pickable || !playingThrow}
+        <div class="interval-music__side">
+          {#if pickable && isBreakSet(music.set)}
+            <SegmentedControl
+              size="s"
+              label={S.intervalMusic.pick}
+              options={BREAK_SET_OPTIONS}
+              value={music.set}
+              disabled={!model.can('intervalSet')}
+              data-testid="break-set"
+              onchange={(set) => model.act('intervalSet', { set })}
+            />
+          {/if}
+          {#if !playingThrow}
+            <Button {...ACTIONS.intervalSkip} class="interval-music__skip" busy={skipping} data-testid="interval-skip" disabled={!model.can('intervalSkip') || !track} onclick={skip} />
+          {/if}
+        </div>
+      {/if}
+    </div>
   </section>
 {/if}
 
 <style>
   @layer app {
+  /* A container: on a narrow panel (a phone) the body's two parts go into the panel's own rows (below) */
   .interval-music {
     flex-wrap: wrap;
+    container-type: inline-size;
   }
 
   /* The covers on one spot: the old one fades out as the new one fades in (music-cover-swap). */
@@ -115,11 +122,27 @@
     grid-area: 1 / 1;
   }
 
-  /* The words shrink first (their ellipsis); the picker and the button go under them only when even that won't fit,
-     with room left for the button's busy dots (music-skip), so a press never moves the row */
+  /* The song and the side share a row while the song keeps 10rem; else the side goes to a row of its own under the
+     song (the tablet's 1180 × 820, where the song had 90 px: «Trem…», F49), the skip still at the picker's right */
+  .interval-music__body {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-width: 0;
+  }
+
   .interval-music .now-playing__song {
     flex: 1 1 0;
-    min-width: 5rem;
+    min-width: 10rem;
+  }
+
+  /* A phone: under the song, beside the cover, the side has no room; it takes the panel's width under both */
+  @container (inline-size < 30rem) {
+    .interval-music__body {
+      display: contents;
+    }
   }
 
   /* F49: the title and the artist on one line each, cut with an ellipsis */
@@ -130,11 +153,10 @@
     overflow-wrap: normal;
   }
 
-  /* The picker, then «Salta la cançó» at its right (F49); under the song when the panel is narrow (a phone) */
+  /* The picker, then «Salta la cançó» at its right (F49), always on one row */
   .interval-music__side {
     display: flex;
     flex: none;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }

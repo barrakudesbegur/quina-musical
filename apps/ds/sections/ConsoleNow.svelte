@@ -42,10 +42,11 @@
   /** The Break's panels also read the plan and ask what they may send (nothing is sent from the gallery). */
   const breakStub = (fixture: string) => ({ ...stub(fixture), plan: SAMPLE_PLAN, can: () => true, act: () => null });
   const BREAK = [
-    { caption: 'the Break’s «Ara sona»: one line each, cut with an ellipsis; «Salta la cançó» at the right of «Descans | Pausa» (F49)', model: breakStub('interval'), panel: 'music' },
-    { caption: '«Llançament» playing over it: its chip and its cover (F48)', model: breakStub('intervalThrow'), panel: 'music' },
-    { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time' },
-    { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57)', model: breakStub('interval'), panel: 'prizes' },
+    { caption: 'the Break’s «Ara sona» at about the tablet’s column (1180 × 820): the song keeps its 10rem, so «Descans | Pausa» and «Salta la cançó» go together under it, the skip still at the picker’s right (F49); one line each, cut with an ellipsis', model: breakStub('interval'), panel: 'music', look: null },
+    { caption: '«Llançament» playing over it: its chip and its cover (F48)', model: breakStub('intervalThrow'), panel: 'music', look: null },
+    { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time', look: null },
+    { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57)', model: breakStub('interval'), panel: 'prizes', look: null },
+    { caption: 'on a wider column all on one row', model: breakStub('interval'), panel: 'music', look: 'wide' },
   ] as const;
 
   const NOW_PLAYING = [
@@ -124,9 +125,11 @@
   <div class="ds-gallery__grid ds-cmp__grid ds-cmp__grid--now">
     {#each BREAK as s (s.caption)}
       {#snippet b()}
-        <ConsoleStub model={s.model}>
-          {#if s.panel === 'music'}<IntervalMusic />{:else if s.panel === 'time'}<IntervalPanel />{:else}<RoundPrizes round={4} />{/if}
-        </ConsoleStub>
+        <div class="ds-cmp__break" data-look={s.look ?? undefined}>
+          <ConsoleStub model={s.model}>
+            {#if s.panel === 'music'}<IntervalMusic />{:else if s.panel === 'time'}<IntervalPanel />{:else}<RoundPrizes round={4} />{/if}
+          </ConsoleStub>
+        </div>
       {/snippet}
       {@render cell(s.caption, b)}
     {/each}
@@ -160,6 +163,21 @@
   /* The line runs across the Check's column: one a row */
   .ds-cmp__grid--line {
     grid-template-columns: minmax(0, 52rem);
+  }
+
+  /* The Break's panels at about the tablet's column (589 px at 1180 × 820); a wide one across the grid */
+  .ds-cmp__break {
+    display: flex;
+    flex-direction: column;
+    max-inline-size: 36.75rem;
+  }
+
+  .ds-gallery__cell:has(> .ds-gallery__stage > .ds-cmp__break[data-look='wide']) {
+    grid-column: 1 / -1;
+  }
+
+  .ds-cmp__break[data-look='wide'] {
+    max-inline-size: 52rem;
   }
   }
 </style>
