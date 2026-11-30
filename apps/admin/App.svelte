@@ -111,7 +111,7 @@
     {:else if route === 'preparacio'}
       <PlanErrors errors={session.errors} />
       <PlanMeta {session} printed={printedTypes} />
-      <CardsInPlay {show} {commands} {cardTypes} {catalogFailed} types={knownTypes} />
+      <CardsInPlay {show} {commands} {cardTypes} {catalogFailed} types={knownTypes} plan={session.current} />
       <RoundsEditor {session} {show} printed={printedTypes} />
       <SponsorsEditor {session} />
       <SponsorImport {session} />

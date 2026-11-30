@@ -4,6 +4,7 @@
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
   import { roundIntroFields, type GamePlan } from '../../../packages/ui/plan.ts';
+  import { gameRound } from '../logic/game-round.ts';
   import type { CommandTracker } from '../state/commands.svelte.ts';
   import { S } from '../strings.ts';
   import CommandStatus from './CommandStatus.svelte';
@@ -12,6 +13,8 @@
 
   const snapshot = $derived(show.state);
   const scene = $derived(show.flow.scene);
+  /** The round in play, else the round to come (F73). */
+  const named = $derived(snapshot ? gameRound(snapshot, plan) : null);
   const canStart = $derived(snapshot !== null && scene === 'before' && commands.canSend);
   let confirmText = $state('');
   const confirmed = $derived(confirmText.trim().toUpperCase() === S.night.endWord);
@@ -37,9 +40,8 @@
       <div><dt>{S.night.scene}</dt><dd>{CA.scene[scene]}</dd></div>
       <div><dt>{S.night.status}</dt><dd>{S.night.statusNames[snapshot.status]}</dd></div>
       <div>
-        <dt>{S.night.round}</dt>
-        <!-- The engine's round count (what the total counts is pending U163). -->
-        <dd>{snapshot.round.number > 0 ? S.round(snapshot.round, plan) : '—'}</dd>
+        <dt>{named?.coming ? S.night.nextRound : S.night.round}</dt>
+        <dd>{named?.round ? S.round(named.round, plan) : '—'}</dd>
       </div>
       {#if show.flow.pause}<div><dt>{CA.pause}</dt><dd>✓</dd></div>{/if}
     </dl>

@@ -11,7 +11,7 @@ const state = (o: Partial<ShowState>): Partial<ShowState> => ({
 });
 
 test('the round, its songs counted, Pausa and the Hold', () => {
-  assert.deepEqual(showGame(state({})), { scene: 'play', status: 'playing', round: { number: 3, kind: 'normal' }, songsCounted: 14, paused: false, held: false, audioStalled: false });
+  assert.deepEqual(showGame(state({})), { scene: 'play', status: 'playing', round: { number: 3, kind: 'normal' }, intro: null, songsCounted: 14, paused: false, held: false, audioStalled: false });
   assert.equal(showGame(state({ pause: { sinceMs: 1, overlay: true } }))!.paused, true);
   assert.equal(showGame(state({ status: 'hold', hold: { sinceMs: 1, reason: 'hold', holdMusic: false } as ShowState['hold'] }))!.held, true);
   assert.equal(showGame(state({ scene: 'check', status: 'hold', hold: { sinceMs: 1, reason: 'claim', holdMusic: true } as ShowState['hold'] }))!.held, false, 'a Check is part of the round (S6)');
@@ -60,5 +60,17 @@ test("the online projector screens: the link's link.cloud as the relay passes it
   } finally {
     client.stop();
     await new Promise<void>((resolve) => wss.close(() => resolve()));
+  }
+});
+
+test("a round's intro (F73): the introduced round besides the last one started; the Break keeps the round before, from an engine that says it is out of play or not", () => {
+  const intro = showGame(state({ scene: 'roundStart', intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: 1, afterBreak: true } }));
+  assert.deepEqual([intro!.round, intro!.intro], [{ number: 3, kind: 'normal' }, { number: 4, kind: 'normal' }]);
+  assert.equal(showGame(state({}))!.intro, null, 'in play: none');
+  const interval = { nextRound: 4, guideEndMs: 9, sinceMs: 1 };
+  const next = { number: 4, kind: 'normal' as const, cardType: 'normal', side: 1 };
+  for (const extra of [{ outOfPlay: { previous: 3, next } }, {}]) {
+    const brk = showGame(state({ scene: 'interval', interval, ...extra }));
+    assert.deepEqual([brk!.round, brk!.intro, brk!.songsCounted], [{ number: 3, kind: 'normal' }, null, 14], JSON.stringify(extra));
   }
 });

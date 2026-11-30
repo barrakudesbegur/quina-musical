@@ -131,7 +131,12 @@ export const S = {
     send: 'Enviar al show',
     engine: 'El show té',
     engineNone: 'cap cartró en joc',
-    engineCounts: (inPlay: number, valid: number) => `${plural(inPlay, 'cartró', 'cartrons')} en joc, ${valid} valen per a la quina actual`,
+    /** `round`: the round they count for, «la quina actual» in play, else the round to come («la Quina 4», F73); null when
+     * none comes (after the night's last round). */
+    engineCounts: (inPlay: number, valid: number, round: string | null) =>
+      round ? `${plural(inPlay, 'cartró', 'cartrons')} en joc, ${valid} valen per a ${round}` : `${plural(inPlay, 'cartró', 'cartrons')} en joc`,
+    currentRound: 'la quina actual',
+    comingRound: (round: string) => `la ${round}`,
     matches: 'Coincideix amb el que té el show.',
     differs: 'És diferent del que té el show.',
     error: {
@@ -367,6 +372,8 @@ export const S = {
     scene: 'Escena',
     status: 'Àudio',
     round: 'Quina actual',
+    /** No round in play (F73: the doors, a Break, a round's intro, after the night): the round to come. */
+    nextRound: 'Propera quina',
     noState: 'Encara no hi ha dades del show.',
     statusNames: {
       locked: 'Bloquejat (falta el clic inicial)',

@@ -16,6 +16,13 @@ import { breakTimeline, timelineLayout, type BreakTimeline } from '../../../../s
 import { stageView } from '../../../../stage/view.ts';
 
 const NOW = 1_800_000_000_000;
+
+/** A state made here by hand (another intro, another Break's round after) as an engine with no `outOfPlay` sends it: the
+ * stage then reads the intro and the Break as it always has (F73, protocol outOfPlayOf). */
+const older = (s: FlowState): FlowState => {
+  const { outOfPlay: _sent, ...rest } = s;
+  return rest;
+};
 const STAGE_DIR = new URL('../../../../stage/', import.meta.url);
 const CSS = readFileSync(new URL('stage.css', STAGE_DIR), 'utf8');
 const INTERVAL = readFileSync(new URL('render/interval.ts', STAGE_DIR), 'utf8');
@@ -49,7 +56,7 @@ const CATALOG = { ...parseCards([]), cardTypes: TYPES };
 /** The projector's Break before plan round `nextRound`. */
 function breakBefore(nextRound: number) {
   const base = FIXTURES.interval(NOW).state;
-  const state: FlowState = { ...base, round: { ...base.round, number: nextRound - 1 }, interval: { sinceMs: NOW - 40_000, nextRound, guideEndMs: NOW + 140_000 } };
+  const state: FlowState = older({ ...base, round: { ...base.round, number: nextRound - 1 }, interval: { sinceMs: NOW - 40_000, nextRound, guideEndMs: NOW + 140_000 } });
   const view = stageView(state, flowOf(state), PLAN, CATALOG);
   if (view.body.scene !== 'interval') return assert.fail('not interval');
   return view.body;

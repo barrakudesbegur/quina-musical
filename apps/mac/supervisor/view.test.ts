@@ -198,6 +198,15 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(confirmOf(v.toolbar.primary.action)!.destructive, false);
   });
 
+  test("a round's intro (F73, leak 20): the introduced round, with no count; the Break's line keeps the round before", () => {
+    const v = V('s08b-intro');
+    assert.equal(v.estat.header.title, 'Comença la Quina 4');
+    assert.equal(v.subtitle, 'Comença la Quina 4');
+    assert.equal(v.menu[0]!.kind === 'header' && v.menu[0]!.title, 'Comença la Quina 4', "the menu's state line");
+    assert.equal(v.state, 'round', 'its state is still the round\'s (the app can stop it as one)');
+    assert.equal(V('s08-break').estat.header.title, 'Descans després de la Quina 3');
+  });
+
   test('S9: the end, its note, «Aturar» not red, «Calibra» off', () => {
     const v = V('s09-end');
     assert.equal(v.code, 'S9');
@@ -552,10 +561,18 @@ describe('words', () => {
   });
 
   test('describeGame: where a Game is, in the Console\'s words', () => {
-    const g = { scene: 'play', status: 'playing', round: { number: 2, kind: 'normal' }, songsCounted: 1, paused: false, held: false, audioStalled: false } as const;
+    const g = { scene: 'play', status: 'playing', round: { number: 2, kind: 'normal' }, intro: null, songsCounted: 1, paused: false, held: false, audioStalled: false } as const;
     assert.equal(describeGame(g), 'Quina 2 · En joc · 1 cançó comptada');
     assert.equal(describeGame({ ...g, round: { number: 5, kind: 'desgraciat' }, songsCounted: 9 }), 'Quina del Desgraciat · En joc · 9 cançons comptades');
     assert.equal(describeGame({ ...g, scene: 'before', songsCounted: 0 }), 'Abans de començar · cap cançó comptada');
+    // A round's intro (F73: no round in play yet): the introduced round, with no count; in Pausa, said so.
+    const intro = { ...g, scene: 'roundStart', status: 'hold', songsCounted: 41, intro: { number: 3, kind: 'normal' } } as const;
+    assert.equal(describeGame(intro), 'Comença la Quina 3');
+    assert.equal(describeGame({ ...intro, paused: true }), 'Comença la Quina 3 · Pausa');
+    assert.equal(describeGame({ ...intro, intro: { number: 5, kind: 'desgraciat' } }), 'Comença la Quina del Desgraciat');
+    // A last-game.json from before it has no `intro`: the round's line, as then.
+    const { intro: _none, ...older } = intro;
+    assert.equal(describeGame(older as typeof g & { scene: 'roundStart' }), 'Quina 2 · En joc · 41 cançons comptades');
   });
 });
 

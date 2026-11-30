@@ -16,6 +16,13 @@ import { STAGE_TEXT } from '../../../../stage/strings.ts';
 
 const NOW = 1_800_000_000_000;
 
+/** A state made here by hand (another intro, another Break's round after) as an engine with no `outOfPlay` sends it: the
+ * stage then reads the intro and the Break as it always has (F73, protocol outOfPlayOf). */
+const older = (s: FlowState): FlowState => {
+  const { outOfPlay: _sent, ...rest } = s;
+  return rest;
+};
+
 /** Every prize the sample plan gives away, by title and detail: none may reach the projector for now (D311). */
 const PRIZE_WORDS = [...new Set(SAMPLE_PLAN.rounds.flatMap((r) => [...r.line, ...r.bingo]).flatMap((p) => [p.title, p.detail]).filter((t): t is string => !!t))];
 
@@ -29,7 +36,8 @@ function prizesIn(view: StageView): string[] {
 /** A fixture with every round's prizes revealed (D311: even then the projector shows none). */
 function allRevealed(name: string, patch: Partial<FlowState> = {}): FlowState {
   const { state } = FIXTURES[name](NOW);
-  return { ...state, ...patch, prizes: { revealed: SAMPLE_PLAN.rounds.map((r) => ({ round: r.number, by: 'presenters' as const })) } };
+  const made = { ...state, ...patch, prizes: { revealed: SAMPLE_PLAN.rounds.map((r) => ({ round: r.number, by: 'presenters' as const })) } };
+  return 'intro' in patch ? older(made) : made;
 }
 
 /** A tiny catalog: cards 57 and 508 (the especial one) on both sides, and card 123 as a card from before sides (the
@@ -233,7 +241,7 @@ test('before, this year (D243): the normal card plays Quines 1–10 at 15 €; t
 test("the Break's price, this year (D69, D81): the special card's 5 € before each special round, the normal card's 1,50 € a regular round left", () => {
   const priceBefore = (nextRound: number) => {
     const base = FIXTURES.interval(NOW).state;
-    const state: FlowState = { ...base, round: { ...base.round, number: nextRound - 1 }, interval: { sinceMs: NOW - 40_000, nextRound, guideEndMs: NOW + 140_000 } };
+    const state: FlowState = older({ ...base, round: { ...base.round, number: nextRound - 1 }, interval: { sinceMs: NOW - 40_000, nextRound, guideEndMs: NOW + 140_000 } });
     const view = stageView(state, flowOf(state), EDITION_PLAN, { ...CATALOG, cardTypes: EDITION_TYPES });
     if (view.body.scene !== 'interval') return assert.fail('not interval');
     return view.body.price && [view.body.price.label, view.body.price.cents];
@@ -604,7 +612,7 @@ test('a technical pause shows over any scene', () => {
 
 test('the special round is labelled from the plan', () => {
   const { state } = FIXTURES.roundStart(NOW);
-  const special: FlowState = { ...state, intro: { round: 7, kind: 'special', sinceMs: NOW } };
+  const special: FlowState = older({ ...state, intro: { round: 7, kind: 'special', sinceMs: NOW } });
   const view = stageView(special, flowOf(special), SAMPLE_PLAN, null);
   if (view.body.scene !== 'roundStart') return assert.fail('not roundStart');
   assert.deepEqual(view.body.round, { number: 7, special: true, desgraciat: false, label: 'Quina Especial' }, 'no number');
@@ -615,7 +623,7 @@ test('the special round is labelled from the plan', () => {
 
 test('the round start names the round being introduced, before the Shuffle', () => {
   const { state } = FIXTURES.roundStart(NOW);
-  const introduced: FlowState = { ...state, round: { ...state.round, number: 3 }, intro: { round: 4, kind: 'normal', sinceMs: NOW } };
+  const introduced: FlowState = older({ ...state, round: { ...state.round, number: 3 }, intro: { round: 4, kind: 'normal', sinceMs: NOW } });
   const view = stageView(introduced, flowOf(introduced), SAMPLE_PLAN, null);
   if (view.body.scene !== 'roundStart') return assert.fail('not roundStart');
   assert.equal(view.body.round?.number, 4);
@@ -655,7 +663,7 @@ test('the Desgraciat round is named "Quina del Desgraciat" in play, at its intro
 test('a normal round after a special one is named by its Quina number, everywhere the stage names it', () => {
   // SAMPLE_PLAN: round 5 is the Desgraciat round and round 7 the Especial, so round 6 is Quina 5 and round 8 Quina 6.
   const { state } = FIXTURES.roundStart(NOW);
-  const intro: FlowState = { ...state, intro: { round: 6, kind: 'normal', sinceMs: NOW } };
+  const intro: FlowState = older({ ...state, intro: { round: 6, kind: 'normal', sinceMs: NOW } });
   const start = stageView(intro, flowOf(intro), SAMPLE_PLAN, null);
   assert.ok(start.body.scene === 'roundStart' && start.body.round?.label === 'Quina 5');
   const play = FIXTURES.play(NOW).state;
@@ -663,7 +671,7 @@ test('a normal round after a special one is named by its Quina number, everywher
   const playing = stageView(last, flowOf(last), SAMPLE_PLAN, null);
   assert.ok(playing.body.scene === 'play' && playing.body.round?.label === 'Quina 6');
   const interval = FIXTURES.interval(NOW).state;
-  const before8: FlowState = { ...interval, interval: interval.interval && { ...interval.interval, nextRound: 8 } };
+  const before8: FlowState = older({ ...interval, interval: interval.interval && { ...interval.interval, nextRound: 8 } });
   const next = stageView(before8, flowOf(before8), SAMPLE_PLAN, null);
   assert.ok(next.body.scene === 'interval');
   assert.equal(next.body.nextRound.label, 'Quina 6', 'its name alone: no round total (D305)');
@@ -732,4 +740,12 @@ test("the Desgraciat's end is a Quina's Celebration on the projector (D331): «Q
   assert.equal(STAGE_TEXT.shout[view.body.kind], 'QUINA!');
   assert.equal(view.body.round.label, 'Quina del Desgraciat', 'only the plate names the round');
   assert.ok(!/\b57\b/.test(JSON.stringify(view.body)), 'no winning card number');
+});
+
+test("F73: the stage names an intro's round and a Break's round after from the engine's outOfPlay, as it did from the intro and the Break: the same view", () => {
+  for (const name of ['before', 'roundStart', 'desgraciatIntro', 'interval', 'intervalDesgraciat', 'intervalEnd', 'shuffle', 'play', 'celebration', 'celebrationBingo', 'after']) {
+    const s = FIXTURES[name](NOW).state;
+    assert.notEqual(s.outOfPlay, undefined, name);
+    assert.deepEqual(stageView(s, flowOf(s), SAMPLE_PLAN, CATALOG), stageView(older(s), flowOf(older(s)), SAMPLE_PLAN, CATALOG), name);
+  }
 });

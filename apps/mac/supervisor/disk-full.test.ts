@@ -53,7 +53,7 @@ test("a supervisor whose home refuses writes keeps the Game's place and the sett
   const lines: string[] = [];
   const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5996, log: (line) => lines.push(line), onExit: () => {}, hid: async () => new FakeHid() });
   const inner = sup as unknown as { world: World; keepLastGame(): void; saveSettings(next: World['settings']): void };
-  const game = (songsCounted: number): ShowGame => ({ scene: 'play', status: 'idle', round: { number: 1, kind: 'normal' }, songsCounted, paused: false, held: false, audioStalled: false });
+  const game = (songsCounted: number): ShowGame => ({ scene: 'play', status: 'idle', round: { number: 1, kind: 'normal' }, intro: null, songsCounted, paused: false, held: false, audioStalled: false });
   try {
     await sup.start(async () => ({ clients: () => [], broadcast: () => {}, close: async () => {} }));
     fs.chmodSync(s.home, 0o555);

@@ -60,7 +60,11 @@ export type Life =
 export interface ShowGame {
   scene: ShowScene;
   status: ShowStatus;
+  /** The last round started (the show's `state.round`): the round in play, or out of play the round before (F73). */
   round: { number: number; kind: RoundKind };
+  /** At a round's intro, before its Shuffle, the round being introduced (F73: no round is in play yet), else null. A
+   * last-game.json from before it has none. */
+  intro: { number: number; kind: RoundKind } | null;
   /** Songs counted in the round: the Queue's position + 1. */
   songsCounted: number;
   paused: boolean;

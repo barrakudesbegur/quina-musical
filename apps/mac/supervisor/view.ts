@@ -100,12 +100,17 @@ const inRound = (s: AppStateName) => s === 'round' || s === 'paused';
 
 // ---- the Game's words ------------------------------------------------------------------------------------------------
 
+/** At a round's intro (F73: no round in play yet), «Comença la Quina 4»: the introduced round, with no count; else null. */
+const introLine = (g: ShowGame | null): string | null => (g?.intro ? T.intro(roundName(g.intro.number, g.intro.kind)) : null);
+
 /** Where a Game is: «Quina 3 · En joc · 14 cançons comptades» (CK:531–549's description, in the Console's words). */
 export function describeGame(g: ShowGame & { roundsInPlan?: number | null }): string {
   const round = roundName(g.round.number, g.round.kind);
   if (g.scene === 'before') return `${T.doors.title} · ${songsCounted(0)}`;
   if (g.scene === 'interval') return `${T.interval(round)} · ${songsCounted(g.songsCounted)}`;
   if (g.scene === 'after') return T.game.endLine(g.roundsInPlan ?? null);
+  const intro = introLine(g);
+  if (intro) return g.paused ? `${intro} · ${T.pause}` : intro;
   const how = g.paused ? T.pause : g.held ? T.hold : T.inPlay;
   return `${round} · ${how} · ${songsCounted(g.songsCounted)}`;
 }
@@ -121,8 +126,11 @@ function headerTitle(w: World, s: AppStateName): string {
     case 'starting': return T.starting.title;
     case 'startFailed': return T.startFailed.title(w.life.kind === 'startFailed' ? T.startSteps[w.life.failed] : '');
     case 'doors': return T.doors.title;
-    case 'round': return `${round} · ${T.inPlay} · ${songsCounted(g?.songsCounted ?? 0)}`;
-    case 'paused': return `${round} · ${T.inPlay} · ${songsCounted(g?.songsCounted ?? 0)} · ${g?.paused ? T.pause : T.hold}`;
+    case 'round': return introLine(g) ?? `${round} · ${T.inPlay} · ${songsCounted(g?.songsCounted ?? 0)}`;
+    case 'paused': {
+      const intro = introLine(g);
+      return intro ? `${intro} · ${T.pause}` : `${round} · ${T.inPlay} · ${songsCounted(g?.songsCounted ?? 0)} · ${g?.paused ? T.pause : T.hold}`;
+    }
     case 'interval': return T.interval(round);
     case 'end': return T.end.title;
     case 'stopping': case 'stoppingStuck': return T.stopping.title;
@@ -135,7 +143,7 @@ function subtitle(w: World, s: AppStateName): string {
   const base = {
     notSetUp: T.notSetUp.subtitle, preparing: T.preparing.subtitle, needsHand: T.notSetUp.subtitle,
     ready: T.ready.title, readyAfterGame: T.ready.title, starting: T.starting.subtitle, startFailed: T.startFailed.subtitle,
-    doors: T.doors.title, round: `${round} · ${T.inPlay}`, paused: `${round} · ${g?.paused ? T.pause : T.hold}`,
+    doors: T.doors.title, round: introLine(g) ?? `${round} · ${T.inPlay}`, paused: `${introLine(g) ?? round} · ${g?.paused ? T.pause : T.hold}`,
     interval: T.intervalShort, end: T.end.title, stopping: T.stopping.subtitle, stoppingStuck: T.stopping.subtitle,
   }[s];
   return w.testMode ? `${base}${T.testModeSuffix}` : base;
@@ -147,8 +155,9 @@ function stateLine(w: World, s: AppStateName): string {
   const round = g ? roundName(g.round.number, g.round.kind) : '';
   const counted = songsCounted(g?.songsCounted ?? 0);
   let line: string;
-  if (s === 'round') line = `${T.inPlay} · ${round} · ${counted}`;
-  else if (s === 'paused') line = `${g?.paused ? T.pause : T.hold} · ${round} · ${counted}`;
+  const intro = introLine(g);
+  if (s === 'round') line = intro ?? `${T.inPlay} · ${round} · ${counted}`;
+  else if (s === 'paused') line = intro ? `${g?.paused ? T.pause : T.hold} · ${intro}` : `${g?.paused ? T.pause : T.hold} · ${round} · ${counted}`;
   else if (s === 'starting' && w.life.kind === 'starting') {
     const life = w.life;
     const now = START_STEPS.find((x) => life.steps[x] === 'running');
@@ -614,7 +623,7 @@ function gameSection(w: World, s: AppStateName): NonNullable<AppEstat['game']> {
   const plan = w.setup.plan;
   const edition = w.cloud.answer?.edition ?? plan.edition;
   const running = RUNNING.includes(s);
-  const local = running ? (liveGame(w) ? describeGame({ ...liveGame(w)!, roundsInPlan: plan.rounds }) : describeGame({ scene: 'before', status: 'idle', round: { number: 0, kind: 'normal' }, songsCounted: 0, paused: false, held: false, audioStalled: false }))
+  const local = running ? (liveGame(w) ? describeGame({ ...liveGame(w)!, roundsInPlan: plan.rounds }) : describeGame({ scene: 'before', status: 'idle', round: { number: 0, kind: 'normal' }, intro: null, songsCounted: 0, paused: false, held: false, audioStalled: false }))
     : w.lastGame ? describeGame(w.lastGame) : T.game.none;
   return {
     title: T.game.title,

@@ -85,6 +85,8 @@ export const T = {
   pause: 'Pausa',
   hold: 'En espera',
   interval: (round: string) => `Descans després de la ${round}`,
+  /** A round's intro, before its Shuffle (F73: not in play yet, so no songs counted): the Console's «Comença la quina». */
+  intro: (round: string) => `Comença la ${round}`,
   intervalShort: 'Descans',
   end: { title: 'Final de la nit', note: 'Tot és al núvol: Admin → Importar i exportar.' },
   stopping: { title: 'Aturant…', subtitle: 'Aturant', stuckNote: 'Fa 30 s que les pujades no avancen.' },

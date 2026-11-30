@@ -7,7 +7,7 @@
 // projector for now; D311 lists where they were). `stageView` picks out only what the projector may
 // draw, and the DOM code reads nothing else. Pure; tests/ui/stage/view.test.ts checks that no private field
 // ever comes out.
-import { DEFAULT_SIDE, type RoundKind, type ShowState } from '@quina/protocol';
+import { DEFAULT_SIDE, roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
 import { celebrationSponsors, roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
@@ -212,6 +212,8 @@ function checkView(shown: { check: CheckInfo; discarded: boolean }, plan: GamePl
 function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | null, catalog: Catalog | null, lookup: SongLookup, notes: LiveNotes): SceneView {
   const memory = notes.check ?? NO_CHECK_MEMORY;
   const roundNumber = state?.round.number ?? 0;
+  // The round the screens name (F73, protocol roundOnScreen): an intro's, a Break's round after, else the round in play.
+  const onScreen = state ? roundOnScreen(state, plan) : null;
   const current = roundOf(roundNumber, plan, state);
   // The Desgraciat round's Check is the console's only (D383): the finale on stage is the public moment (D166), and a
   // claim checked there (D279's fallback for one card left standing) leaves the projector on the round.
@@ -232,11 +234,11 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       return { scene, startAtMs: plan?.schedule.startAtMs ?? null, cardTypes, sponsors: sponsorsOf(plan), link };
     }
     case 'roundStart': {
-      // The round being introduced (`intro`, set before the Shuffle) names it; then the Shuffle's; then the state's.
+      // The round being introduced (`intro`, set before the Shuffle) names it (roundOnScreen); then the Shuffle's; then the state's.
       const intro = flow.intro;
-      const number = intro?.round ?? flow.shuffle?.round ?? roundNumber;
+      const number = (intro ? onScreen?.number : null) ?? flow.shuffle?.round ?? roundNumber;
       const s = flow.shuffle;
-      const round = roundOf(number, plan, state, intro?.round === number ? intro.kind : null);
+      const round = roundOf(number, plan, state, intro && onScreen?.number === number ? onScreen.kind : null);
       return {
         scene,
         round: round && roundView(round, plan),
@@ -255,9 +257,10 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       return { scene, key: `${c.round}:${c.kind}@${c.sinceMs}`, kind: celebrationLook(c.kind), round, sponsors };
     }
     case 'interval': {
+      // The round after the Break (roundOnScreen: the engine's outOfPlay.next, else its nextRound and the plan).
       const i = flow.interval;
-      const number = i?.nextRound ?? roundNumber + 1;
-      const next = roundOf(number, plan, state) ?? { number, kind: 'normal' as const };
+      const number = onScreen?.number ?? i?.nextRound ?? roundNumber + 1;
+      const next = roundOf(number, plan, state, onScreen?.number === number ? onScreen.kind : null) ?? { number, kind: 'normal' as const };
       return {
         scene,
         nextRound: roundView(next, plan),

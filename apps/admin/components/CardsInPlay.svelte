@@ -4,6 +4,8 @@
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import type { CommandTracker } from '../state/commands.svelte.ts';
   import { cardTypeLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
+  import type { GamePlan } from '../../../packages/ui/plan.ts';
+  import { gameRound } from '../logic/game-round.ts';
   import { RANGES_MAX_LENGTH, previewCardRanges, sameCards, type CardTypes, type RangesError } from '../logic/cards-preview.ts';
   import { S } from '../strings.ts';
   import CommandStatus from './CommandStatus.svelte';
@@ -14,6 +16,7 @@
     cardTypes,
     catalogFailed,
     types = [],
+    plan = null,
   }: {
     show: ShowStore;
     commands: CommandTracker;
@@ -22,9 +25,17 @@
     catalogFailed: boolean;
     /** The types' names (knownCardTypes). */
     types?: readonly PrintedCardType[];
+    /** The Game plan: the round the engine's count is for (F73: out of play, the round to come). */
+    plan?: GamePlan | null;
   } = $props();
 
   const engine = $derived(show.state?.cards ?? null);
+  /** Who the engine's valid cards count for: the round in play, else the round to come (F73). */
+  const forRound = $derived.by(() => {
+    const named = show.state ? gameRound(show.state, plan) : null;
+    if (!named?.coming) return S.cards.currentRound;
+    return named.round ? S.cards.comingRound(S.round(named.round, plan)) : null;
+  });
   let text = $state('');
   let touched = $state(false);
   // Start from what the engine has, until the admin types.
@@ -104,7 +115,7 @@
   <p class="cards-in-play__engine">
     {S.cards.engine}:
     {#if engine && engine.inPlayCount}
-      <code>{engine.inPlay}</code> — {S.cards.engineCounts(engine.inPlayCount, engine.validCount)}.
+      <code>{engine.inPlay}</code> — {S.cards.engineCounts(engine.inPlayCount, engine.validCount, forRound)}.
       {matchesEngine ? S.cards.matches : S.cards.differs}
     {:else}
       {S.cards.engineNone}.

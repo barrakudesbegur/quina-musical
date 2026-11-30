@@ -23,6 +23,7 @@ export function showGame(state: Partial<ShowState>): ShowGame | null {
     scene: state.scene,
     status: state.status,
     round: { number: state.round.number, kind: state.round.kind },
+    intro: state.scene === 'roundStart' && state.intro ? { number: state.intro.round, kind: state.intro.kind } : null,
     songsCounted: state.scene === 'before' ? 0 : Math.max(0, (state.queue?.position ?? -1) + 1),
     paused: Boolean(state.pause),
     // Parlem or Aguanta while the round plays, as CK:548 reads it (the intro's own Parlem, a Check's or a Celebration's

@@ -98,7 +98,7 @@ export function preflightChecks(scope: 'stopped' | 'running'): CheckFact[] {
 const GAME_ID = 'g-2026-12-27-q3m8';
 
 export const roundGame = (o: Partial<ShowGame> = {}): ShowGame => ({
-  scene: 'play', status: 'playing', round: { number: 3, kind: 'normal' }, songsCounted: 14, paused: false, held: false, audioStalled: false, ...o,
+  scene: 'play', status: 'playing', round: { number: 3, kind: 'normal' }, intro: null, songsCounted: 14, paused: false, held: false, audioStalled: false, ...o,
 });
 
 const steps = <K extends string>(ids: readonly K[], states: StepRun[]): Record<K, StepRun> =>
@@ -165,7 +165,7 @@ export function running(game: ShowGame | null, sinceMs = NOW - 25 * MIN): World 
   };
 }
 
-const doorsGame: ShowGame = { scene: 'before', status: 'idle', round: { number: 0, kind: 'normal' }, songsCounted: 0, paused: false, held: false, audioStalled: false };
+const doorsGame: ShowGame = { scene: 'before', status: 'idle', round: { number: 0, kind: 'normal' }, intro: null, songsCounted: 0, paused: false, held: false, audioStalled: false };
 const lastGameAt = (g: ShowGame, atMs: number): LastGame => ({ ...g, atMs, gameId: GAME_ID, roundsInPlan: 6 });
 
 const NOT_LINKED: SetupFacts['cloudKey'] = { step: 'cloudKey', done: false, source: null, cloudHost: null, by: null, problem: 'missing' };
@@ -216,6 +216,8 @@ export const WORLDS: Record<string, () => World> = {
   's06-round': round,
   's07a-pause': () => running(roundGame({ paused: true, status: 'hold' }), NOW - 72 * MIN),
   's07b-hold': () => running(roundGame({ held: true, status: 'hold' }), NOW - 72 * MIN),
+  // Quina 4's intro after the Break (F73): no round in play yet, so no songs counted; Quina 3's 41 are its own.
+  's08b-intro': () => running(roundGame({ scene: 'roundStart', status: 'hold', songsCounted: 41, intro: { number: 4, kind: 'normal' } }), NOW - 98 * MIN),
   's08-break': () => running(roundGame({ scene: 'interval', status: 'idle', songsCounted: 41 }), NOW - 95 * MIN),
   's09-end': () => running(roundGame({ scene: 'after', status: 'idle', round: { number: 6, kind: 'special' }, songsCounted: 38 }), NOW - 243 * MIN),
   's10a-stopping': () => ({

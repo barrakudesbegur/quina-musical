@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { baseState } from '../../../../../packages/ui/fixtures/states.ts';
+import { FIXTURES, baseState } from '../../../../../packages/ui/fixtures/states.ts';
+import { gameRound } from '../../../../admin/logic/game-round.ts';
 import { routeFromHash } from '../../../../admin/logic/route.ts';
 import { applyRejection, lastCommand, recordCommand, type CommandRecord } from '../../../../admin/logic/command-log.ts';
 import { editDiffers, editOf, winnerInfoFields, winnerRows } from '../../../../admin/logic/winners.ts';
@@ -73,4 +74,29 @@ test("Winners name a card by its number as «#57» (components-v2.md §11, 28 No
   assert.equal(S.night.cardCell(57), '#57');
   assert.equal(S.night.nameLabel(CA.card(57)), 'Nom del guanyador del cartró #57');
   assert.equal(S.night.notesLabel(CA.card(204)), 'Notes del cartró #204');
+});
+
+test("«Estat del show» and the cards in play name the round in play, else the round to come (F73): in the Break the round after, from an engine that says so or not", () => {
+  const NOW = 1_800_000_000_000;
+  const named = (name: string) => {
+    const s = FIXTURES[name](NOW).state;
+    const { outOfPlay: _sent, ...older } = s;
+    const now = gameRound(s, SAMPLE_PLAN);
+    assert.deepEqual(gameRound(older, SAMPLE_PLAN), now, `${name}: the same from an engine that sends no outOfPlay`);
+    return now;
+  };
+  assert.deepEqual(named('play'), { coming: false, round: { number: 3, kind: 'normal' } });
+  assert.deepEqual(named('celebrationBingo'), { coming: false, round: { number: 3, kind: 'normal' } }, 'its Celebration: still in play');
+  assert.deepEqual(named('interval'), { coming: true, round: { number: 4, kind: 'normal' } });
+  assert.deepEqual(named('intervalDesgraciat'), { coming: true, round: { number: 5, kind: 'desgraciat' } });
+  assert.deepEqual(named('desgraciatIntro'), { coming: true, round: { number: 5, kind: 'desgraciat' } });
+  assert.deepEqual(named('before'), { coming: true, round: { number: 1, kind: 'normal' } }, 'the doors: round 1 comes');
+  const last = FIXTURES.celebrationLastEnd(NOW).events?.[0]?.event;
+  assert.ok(last?.type === 'state');
+  assert.deepEqual(gameRound(last, SAMPLE_PLAN), { coming: true, round: null }, "after the night's last round: none");
+  // The words.
+  assert.equal(S.night.nextRound, 'Propera quina');
+  assert.equal(S.cards.engineCounts(251, 41, S.cards.comingRound(S.round({ number: 5, kind: 'desgraciat' }, SAMPLE_PLAN))), '251 cartrons en joc, 41 valen per a la Quina del Desgraciat');
+  assert.equal(S.cards.engineCounts(251, 210, S.cards.currentRound), '251 cartrons en joc, 210 valen per a la quina actual');
+  assert.equal(S.cards.engineCounts(1, 0, null), '1 cartró en joc');
 });
