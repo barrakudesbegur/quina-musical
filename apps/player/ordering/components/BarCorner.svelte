@@ -6,19 +6,22 @@
   // quiet window: App.svelte). Its accessible name carries the same state.
   import CornerButton from '../../../../packages/ui/components/CornerButton.svelte';
   import { PLAYER_CORNERS } from '../../actions.ts';
-  import { barBadgeLook, barCornerLabel } from '../logic/corner.ts';
+  import { barBadgeLook, barCornerLabel, heldBadge } from '../logic/corner.ts';
   import type { OrderingStore } from '../model.svelte.ts';
 
   interface Props {
     store: OrderingStore;
     /** Bumped once per ready moment (`corner-ready`). */
     kick: number;
+    /** Orders turned ready whose moment hasn't played yet: shown as they were until the kick. */
+    held: ReadonlySet<string>;
     onclick: () => void;
   }
 
-  let { store, kick, onclick }: Props = $props();
-  const label = $derived(barCornerLabel(store.badge));
-  const badge = $derived(barBadgeLook(store.badge));
+  let { store, kick, held, onclick }: Props = $props();
+  const shown = $derived(heldBadge(store.badge, held));
+  const label = $derived(barCornerLabel(shown));
+  const badge = $derived(barBadgeLook(shown));
 </script>
 
 <CornerButton {...PLAYER_CORNERS.bar} aria-label={label} {badge} {kick} data-testid="corner-bar" {onclick} />

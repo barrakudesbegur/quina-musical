@@ -135,6 +135,11 @@ export class PlayerApp {
   infoTab = $state<InfoTab>('premis');
   /** Bumped once per ready moment: the «Barra» corner's kick (`corner-ready`). */
   readyKick = $state(0);
+  /**
+   * Orders turned ready whose moment waits for the game's quiet (UX.md § 5.4): until it plays, the corner keeps their
+   * last look and the ready pill stays away, so the badge's green, the pill and the kick land as one beat.
+   */
+  readyHeld = $state.raw<ReadonlySet<string>>(new Set());
 
   // ---- derived ------------------------------------------------------------------------------------------
   /** planOf's plan, dressed by a demo feed (DemoFeed.dressPlan); a closure, as `feed` is set in the constructor. */
@@ -433,7 +438,10 @@ export class PlayerApp {
     const before = previous ? liveStateOf(previous) : null;
     if (now === before || this.hidden) return;
     if (now === 'ready') {
+      const id = order.id;
+      this.readyHeld = new Set([...this.readyHeld, id]);
       this.whenQuiet(() => {
+        this.readyHeld = new Set([...this.readyHeld].filter((held) => held !== id));
         this.readyKick += 1;
         haptic('ready');
       });

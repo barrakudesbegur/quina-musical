@@ -51,6 +51,14 @@ export function barBadgeLook(badge: BarBadge): (OrderBadgeLook & { readonly text
   }
 }
 
+/**
+ * The badge while an order's ready moment waits for the game's quiet (UX.md § 5.4): still the placed order it was, so
+ * its green comes with the kick (`corner-ready` flips the disc to its new look).
+ */
+export function heldBadge(badge: BarBadge, held: ReadonlySet<string>): BarBadge {
+  return badge.kind === 'order' && badge.state === 'ready' && held.has(badge.orderId) ? { ...badge, state: 'placed' } : badge;
+}
+
 /** A change worth the corner's kick (`corner-ready`): an order that wasn't ready is ready now. */
 export function becameReady(previous: BarBadge, next: BarBadge): boolean {
   return next.kind === 'order' && next.state === 'ready' && !(previous.kind === 'order' && previous.orderId === next.orderId && previous.state === 'ready');

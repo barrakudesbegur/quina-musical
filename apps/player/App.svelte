@@ -45,8 +45,11 @@
   const closeAll = () => app.closeAll();
   const ordering = $derived(app.ordering.store);
   const live = $derived(app.ordering.live);
-  /** An order ready (or on its way) the player hasn't opened since (UX.md § 5.2). */
-  const notice = $derived(ordering?.readyNotice ?? null);
+  /** An order ready (or on its way) the player hasn't opened since (UX.md § 5.2), once its moment has played (§ 5.4). */
+  const notice = $derived.by(() => {
+    const ready = ordering?.readyNotice ?? null;
+    return ready && !app.readyHeld.has(ready.id) ? ready : null;
+  });
   const openNotice = () => {
     if (notice) app.openBar({ kind: 'order', orderId: notice.id });
   };
@@ -67,6 +70,7 @@
   data-motion={app.reducedMotion ? 'reduced' : 'full'}
   data-hidden={app.hidden ? 'true' : 'false'}
   data-your-song={app.yourSong ? 'on' : 'off'}
+  data-ready-pill={notice && !app.drawers.length ? 'on' : undefined}
 >
   <!-- The landed song is on one of the player's cards: gold behind everything until the next Spin (`your-song`). -->
   {#if app.yourSong}
@@ -105,7 +109,7 @@
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
   {#if app.home}<HomeFloats {app} />{/if}
 
-  <CornerButtons oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} kick={app.readyKick} />
+  <CornerButtons oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} kick={app.readyKick} held={app.readyHeld} />
   {#if notice && !app.drawers.length}<ReadyPill order={notice} place="home" onopen={openNotice} />{/if}
 
   <!-- Offline, the screen greys under the strip: a veil's opacity (never a filter on phones), and it takes no taps. -->
