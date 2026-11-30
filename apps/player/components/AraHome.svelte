@@ -506,9 +506,10 @@
     >
       {#if app.paused}
         <PauseNotice compact={shown === 'cartrons'} />
-      {:else}
+      {:else if app.state}
         <NowPanel {app} stopped={app.offline} marks={holders.map((h) => h.identity)} onpick={holders.length ? pickCard : undefined} />
       {/if}
+      <!-- With no state (opened offline, `homeShown`), nothing in the drum's place: no scene, no round to show. -->
       <!-- The Check, under the drum (never over it): it rides with the collapse and sticks under the strip (`check`). -->
       <CheckStrip {app} bind:el={checkEl} />
     </div>

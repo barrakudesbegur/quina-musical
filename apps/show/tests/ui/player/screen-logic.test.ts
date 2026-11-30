@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
 import { feedbackFor, type FeedbackSnapshot } from '../../../../player/logic/feedback.ts';
-import { NO_BANNER, connectionProblem, nextBanner, pauseOn, type BannerState, type StatusInput } from '../../../../player/logic/status.ts';
+import { NO_BANNER, connectionProblem, homeShown, nextBanner, pauseOn, type BannerState, type StatusInput } from '../../../../player/logic/status.ts';
 import { addCard, emptyData } from '../../../../player/logic/storage.ts';
 import {
   cardViews,
@@ -64,6 +64,27 @@ test('opened with no state at all and no feed: the short-drop strip, then offlin
   assert.equal(connectionProblem(at({ state: null, connection: feedDown, localNowMs: T + 3000 })), 'reconnecting');
   assert.equal(connectionProblem(at({ state: null, connection: feedDown, localNowMs: T + 20_000 })), 'offline');
   assert.equal(connectionProblem(at({ state: null, connection: online, localNowMs: T + 60_000 })), null, 'connected, waiting for the first snapshot');
+});
+
+test('opened with no state: an empty sky while the first snapshot comes, the cards once «Sense connexió» (30 Nov, the cloud answering 503)', () => {
+  const feedDown = { online: false, sinceMs: T, lastOutageMs: 0 };
+  // The banner a phone steps through, opened at T with no saved state and a feed that never answers.
+  let b: BannerState = NO_BANNER;
+  const shownAt = (ms: number) => {
+    b = nextBanner(b, at({ state: null, connection: feedDown, localNowMs: T + ms }));
+    return homeShown(null, b.banner);
+  };
+  assert.equal(shownAt(0), false, 'loading: the empty sky, never the before-the-night screen (D225)');
+  assert.equal(shownAt(5000), false, '«Reconnectant…»: still the empty sky');
+  assert.equal(shownAt(20_000), true, '«Sense connexió»: the cards, under the strip and the veil');
+  assert.equal(shownAt(200_000), true, 'and they stay while the feed keeps retrying');
+  // The feed answers: the state takes over, with the green «Connectat».
+  b = nextBanner(b, at({ connection: { online: true, sinceMs: T + 200_000, lastOutageMs: 200_000 }, localNowMs: T + 200_000 }));
+  assert.equal(b.banner, 'connected');
+  assert.equal(homeShown(playing(), b.banner), true);
+  // A phone with a state always shows it, whatever the strip says (a reload's saved state, boot-cache.ts, included).
+  for (const banner of [null, 'reconnecting', 'offline', 'connected'] as const) assert.equal(homeShown(playing(), banner), true);
+  assert.equal(homeShown(null, 'connected'), false, 'connected but no snapshot yet: the empty sky');
 });
 
 test('no offline strip before or after the Game, when a switched-off laptop is normal', () => {
@@ -169,6 +190,18 @@ test('card views: only the right kind plays; every landed song is marked; unknow
   const special = cardViews(saved, catalog, { ...round, kind: 'special' });
   assert.deepEqual(special.filter((v) => v.valid && v.card).map((v) => v.saved.id), [412]);
   assert.ok(cardViews(saved, catalog, null).every((v) => v.valid && v.marks === null), 'before any round: all shown, unmarked');
+});
+
+test('the cards with no state come from the static card data alone: side 1, no marks, no count, none resting', () => {
+  const sided = parseCards([
+    { id: 123, type: 'normal', sides: [{ side: 1, lines: [[2, 17, 41, 69], [11, 15, 31, 64], [3, 55, 66, 68]] }, { side: 2, lines: [[71, 72, 73, 74], [75, 76, 77, 78], [79, 80, 81, 82]] }] },
+    { id: 412, type: 'especial', sides: [{ side: 1, lines: [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 12, 13]] }] },
+  ]);
+  const views = cardViews(saved, sided, null);
+  assert.deepEqual(views.map((v) => [v.saved.id, v.valid, v.card?.lines[0] ?? null]), [[123, true, [2, 17, 41, 69]], [412, true, [1, 2, 3, 4]], [999, true, null]]);
+  assert.ok(views.every((v) => v.marks === null && v.remaining === null && v.stand === null), 'no marks, no count, no Desgraciat stand');
+  assert.deepEqual(markKeys(views), []);
+  assert.equal(historyOf(null), null, 'Historial knows no round');
 });
 
 test("a side-2 round (D193: Quines 6–10): the phone shows and marks each normal card's side 2", () => {

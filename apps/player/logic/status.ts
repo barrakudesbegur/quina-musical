@@ -2,7 +2,8 @@
 // - offline: once the laptop's link to the cloud has been down for 20 s, or the phone has had no feed for 20 s.
 //   Only while the show is on (not before or after the Game, when a switched-off laptop is normal), or when the phone
 //   opened with no state at all and its own feed never came (logic/boot-cache.ts covers a reload). The normal
-//   screen stays usable underneath: the strip reads "Sense connexió · reconnectant…" and the screen greys.
+//   screen stays usable underneath: the strip reads "Sense connexió · reconnectant…" and the screen greys. With no
+//   state, that normal screen is the phone's cards with no round (`homeShown`).
 // - reconnecting: the phone's own feed has been down for 3 s (the short-drop pill, "Reconnectant…").
 // - connected: whichever of the two was showing turns green ("Connectat") for 1 s once things are back.
 // One strip at a time: offline wins over reconnecting, so the phone never shows two banners.
@@ -71,6 +72,16 @@ export function nextBanner(prev: BannerState, input: StatusInput, times: StatusT
   if (prev.banner === 'connected' && now - prev.sinceMs < times.connectedMs) return prev;
   return prev.banner === null ? prev : { banner: null, sinceMs: now };
 }
+
+/**
+ * Whether the home (the drum's place, Historial | Cartrons and the cards) is drawn: always with a state. With none (a
+ * first open, a cleared phone, a tab whose saved state is too old) the sky stays empty while the first snapshot is on
+ * its way, never the before-the-night screen by default (D225), until the phone says «Sense connexió»: its own feed
+ * never came. Then it shows its cards from the static card data (cards.json, the covers), on their side 1 as before
+ * any round, with nothing in the drum's place, no marks and no round, under the offline strip and veil, while the feed
+ * keeps retrying (the cloud's GameRoom answering 503, 30 Nov). A phone that had a state keeps it (logic/boot-cache.ts).
+ */
+export const homeShown = (state: PublicState | null, banner: Banner): boolean => state !== null || banner === 'offline';
 
 /** The presenters' technical pause is on. */
 export const pauseOn = (state: PublicState | null): boolean => Boolean(state?.pause);

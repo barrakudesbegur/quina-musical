@@ -85,12 +85,13 @@
       />
     {/if}
     <!-- No state yet (a first open; a reload has this tab's last one): an empty sky until the feed's first snapshot,
-         never the before-the-night screen by default. -->
-    {#if app.state}<AraHome {app} />{/if}
+         never the before-the-night screen by default; once the phone says «Sense connexió», its cards with no round
+         (app.home, logic/status.ts homeShown). -->
+    {#if app.home}<AraHome {app} />{/if}
   </main>
   </div>
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
-  {#if app.state}<HomeFloats {app} />{/if}
+  {#if app.home}<HomeFloats {app} />{/if}
 
   <CornerButtons onprizes={() => app.open({ kind: 'premis' })} onschedule={() => app.open({ kind: 'horari' })} />
 

@@ -42,6 +42,11 @@ are in `strings.ts`, its numbers in `config.ts`, its controls' looks in `actions
   offline, the app still opens and shows its offline screen. Everything else never reaches it: `/console/`, `/admin/`
   (Cloudflare Access's redirect must never be cached), `/api/`, `/ws/`, `/media/`, `/sw.js`, non-GET requests and other
   origins (`sw/routing.ts`, tested in `apps/show/tests/ui/player/sw.test.ts`).
+- **No feed at all** (a first open or a cleared phone while the cloud is down: on 30 Nov its GameRoom answered 503):
+  the sky stays empty while the first snapshot is on its way (D225), and once the phone says «Sense connexió» (20 s)
+  it shows its cards from the static card data (`/cards/cards.json`, the covers), on their side 1, with nothing in the
+  drum's place, no marks and no round, greyed under the strip, while the feed keeps retrying (`logic/status.ts`
+  `homeShown`).
 - **A new version takes over by itself.** The page asks for a new worker when it opens, when it comes back to the
   foreground or gets the focus (at most every 30 s), and every 5 minutes while on screen (`device/updates.ts`). A new
   worker installs, skips waiting and claims the page. The page then reloads into the new code at the first quiet

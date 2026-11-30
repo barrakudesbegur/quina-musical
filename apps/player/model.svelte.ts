@@ -18,7 +18,7 @@ import { nearKeys } from './logic/remaining.ts';
 import { popDrawer, pushDrawer, type Drawer } from './logic/drawers.ts';
 import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
 import type { Route } from './logic/router.ts';
-import { NO_BANNER, nextBanner, pauseOn, type BannerState } from './logic/status.ts';
+import { NO_BANNER, homeShown, nextBanner, pauseOn, type BannerState } from './logic/status.ts';
 import { gameLive } from './logic/awake.ts';
 import { announceWinsOf, showsTiles } from './logic/collapsed.ts';
 import {
@@ -73,8 +73,9 @@ const HEAT_KEEP = 6;
 export class PlayerApp {
   // ---- inputs -------------------------------------------------------------------------------------------
   state = $state.raw<PublicState | null>(null);
-  /** True until the first state is on screen: the screen paints it as it is, with no transition into it (no fade
-   *  from a blank or welcome screen, no offline veil fading in at load; the user, 27 Nov). */
+  /** True until the first state is on screen (or, opened with none, the cards under «Sense connexió»): the screen
+   *  paints it as it is, with no transition into it (no fade from a blank or welcome screen, no offline veil fading in
+   *  at load; the user, 27 Nov). */
   booting = $state(true);
   connection = $state.raw<FeedConnection>({ online: false, sinceMs: Date.now(), lastOutageMs: 0 });
   data = $state.raw<PlayerData>(emptyData(PLAYER_CONFIG.edition));
@@ -149,6 +150,9 @@ export class PlayerApp {
   homeCovered = $derived(this.drawers.length > 0 || this.scene === 'check');
   /** Offline: the normal screen stays usable, greyed under the strip. */
   offline = $derived(this.banner.banner === 'offline');
+  /** The home is drawn: a state is on screen, or the phone opened with none and says «Sense connexió» (its cards from
+   * the static card data, with no round: logic/status.ts `homeShown`). Else the empty sky (D225). */
+  home = $derived(homeShown(this.state, this.banner.banner));
   /** The presenters' technical pause: the meditating nino in the drum's place. */
   paused = $derived(pauseOn(this.state));
   /** The latest landing is on a card that plays this round (not in the Desgraciat round): the gold your-song look
@@ -397,7 +401,14 @@ export class PlayerApp {
   /** The connection strip follows the feed and the clocks (assigned only when it changes). */
   private stepBanner(): void {
     const next = nextBanner(this.banner, { state: this.state, connection: this.connection, localNowMs: this.localNow, cloudNowMs: this.cloudNow });
-    if (next !== this.banner) this.banner = next;
+    if (next === this.banner) return;
+    this.banner = next;
+    // Opened with no state and the feed never came: the home now shows the phone's cards (`home`), on Cartrons for
+    // this visit, and as the first screen painted, the transitions run again after it (drawers slide as usual).
+    if (this.state === null && next.banner === 'offline') {
+      if (this.data.cards.length) this.showCards();
+      this.settle();
+    }
   }
 
   private onFeed({ state, connection }: FeedUpdate): void {

@@ -27,6 +27,8 @@
   <h2 class="history__heading">{S.historyTitle}</h2>
   {#if empty}
     <EmptyCards onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })} />
+  {:else if !app.state}
+    <!-- Opened offline with no state (logic/status.ts homeShown): what has played is unknown, so nothing is said. -->
   {:else if !history?.landings.length}
     <p class="history__empty">{S.noHistory}</p>
   {:else}
