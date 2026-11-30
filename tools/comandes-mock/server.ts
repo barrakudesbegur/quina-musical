@@ -7,7 +7,6 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import path from 'node:path';
 import * as z from 'zod/mini';
 import {
-  AvailabilityInputSchema,
   isCustomerToken,
   MenuEntryPatchSchema,
   OrderCreateInputSchema,
@@ -125,10 +124,6 @@ function bearer(request: IncomingMessage): string | undefined {
 }
 
 const ControlBodySchema = z.object({ reason: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))) });
-const EntryControlSchema = z.object({
-  availability: z.exactOptional(AvailabilityInputSchema),
-  soldOutOptionIds: z.exactOptional(z.array(z.string())),
-});
 const EventControlSchema = z.object({
   open: z.exactOptional(z.boolean()),
   paused: z.exactOptional(z.boolean()),
@@ -384,9 +379,10 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       return change.success ? answer(200, event.setEvent(change.data)) : invalid(issuesOf(change.error, ['body']));
     }
     if (method === 'POST' && parts[0] === 'entries' && parts[1] !== undefined && parts.length === 2) {
-      const change = EntryControlSchema.safeParse(body);
+      // A manager's change, of any entry: the PATCH's fields (prices, availability, sold-out options), no scope.
+      const change = MenuEntryPatchSchema.safeParse(body);
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
-      const updated = event.setEntry(parts[1], change.data);
+      const updated = event.patchEntry(parts[1], change.data);
       return updated.ok ? answer(200, updated.value) : fromProblem(updated.problem);
     }
     const action = CONTROL_ACTIONS.find((candidate) => candidate === parts[2]);

@@ -312,6 +312,27 @@ test('paying now under Stripe’s 0,50 € minimum is amountTooLow; the same ord
   assert.equal(valueOf(await place({ ...order, paymentChoice: 'atHandover' })).order.status, 'placed');
 });
 
+test('the control API changes any entry as a manager would: a price, an option sold out, sold out, back', async () => {
+  const cervesa = await menuEntry('Cervesa');
+  const [daura] = cervesa.variants.slice(1);
+  assert.ok(daura !== undefined);
+  const priced = await control(`entries/${cervesa.id}`, { prices: { variants: [{ variantId: daura.id, priceCents: 300 }] } });
+  assert.ok(typeof priced === 'object' && priced !== null && 'variants' in priced);
+  assert.equal((await menuEntry('Cervesa')).variants[1]?.priceCents, 300);
+  const combinat = await menuEntry('Combinat');
+  const redBull = combinat.optionGroups[1]?.options.find((option) => option.name === 'Red Bull');
+  assert.ok(redBull !== undefined);
+  await control(`entries/${combinat.id}`, { soldOutOptionIds: [redBull.id], prices: { options: [{ optionId: redBull.id, priceDeltaCents: 150 }] } });
+  const after = (await menuEntry('Combinat')).optionGroups[1]?.options.find((option) => option.id === redBull.id);
+  assert.deepEqual([after?.soldOut, after?.priceDeltaCents], [true, 150]);
+  await control(`entries/${cervesa.id}`, { availability: { kind: 'soldOut' } });
+  assert.equal((await menuEntry('Cervesa')).availability.kind, 'soldOut');
+  await control(`entries/${cervesa.id}`, { availability: { kind: 'available' }, prices: { variants: [{ variantId: daura.id, priceCents: 250 }] } });
+  assert.equal((await menuEntry('Cervesa')).availability.kind, 'available');
+  const refused = await fetch(`${mock.origin}/_mock/entries/${cervesa.id}`, { method: 'POST', body: JSON.stringify({ prices: { variants: [{ variantId: daura.id, priceCents: -1 }] } }) });
+  assert.equal(refused.status, 400);
+});
+
 function cardOrder(entryId: string, variantId: string): OrderCreateInput {
   return {
     lines: [{ kind: 'menuEntry', menuEntryId: entryId, variantId, optionIds: [], quantity: 1 }],

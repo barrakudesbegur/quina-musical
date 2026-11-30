@@ -75,7 +75,7 @@ what it missed, a connection that can't resume starts with a snapshot; a comment
 | `POST /_mock/orders/<orderId>/ready` · `/unready` · `/taken` · `/handed-over` | A member's steps (taken: a ready delivery). |
 | `POST /_mock/orders/<orderId>/cancel` · `/reject` `{ "reason"?: "…" }` | A member cancels, or the bar rejects (the reason is shown); paid phone payments are refunded. |
 | `POST /_mock/orders/<orderId>/pay` | An order awaiting payment: the phone's payment succeeds (fake mode only). A placed or ready one: a member takes the rest in cash. |
-| `POST /_mock/entries/<entryId>` `{ "availability"?, "soldOutOptionIds"? }` | A manager's menu change (`availability` as the PATCH takes it). |
+| `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"? }` | A manager's menu change, of any entry: the PATCH's fields, absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
 | `POST /_mock/reset` | Back to the seed: the streams end (`event: done`) and reconnect to a snapshot. |
 | `GET /_mock/webhooks` | The webhook deliveries: type, seq, attempts, status. |

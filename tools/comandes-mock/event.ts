@@ -257,7 +257,6 @@ export interface MockEvent {
   patchEntry(entryId: string, patch: MenuEntryPatch): Outcome<MenuEntry>;
   // The control API (a member's actions, and the manager's switches).
   control(orderId: string, action: ControlAction, reason?: string): Promise<Outcome<Order>>;
-  setEntry(entryId: string, change: { readonly availability?: AvailabilityInput; readonly soldOutOptionIds?: readonly string[] }): Outcome<MenuEntry>;
   setEvent(change: { readonly open?: boolean; readonly paused?: boolean; readonly message?: string }): EventState;
   close(): void;
 }
@@ -768,23 +767,6 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         default:
           return action satisfies never;
       }
-    },
-
-    setEntry(entryId, change) {
-      const entry = entryById(entryId);
-      if (entry === undefined) return fail('notFound');
-      const soldOut = change.soldOutOptionIds === undefined ? null : new Set(change.soldOutOptionIds);
-      const next: MenuEntry = {
-        ...entry,
-        availability: change.availability === undefined ? entry.availability : availabilityOf(change.availability),
-        optionGroups: entry.optionGroups.map((group) => ({
-          ...group,
-          options: group.options.map((option) => ({ ...option, soldOut: soldOut === null ? option.soldOut : soldOut.has(option.id) })),
-        })),
-        updatedAt: iso(),
-      };
-      replaceEntry(next);
-      return { ok: true, value: next };
     },
 
     setEvent(change) {
