@@ -1069,9 +1069,10 @@ export function view(w: World): AppView {
 
 /**
  * FALLA banners that need a person where their light's earlier FALLA didn't: E2's link restarting by itself becomes
- * E2b's «Torna a engegar» on the same light, still FALLA, and that change deserves its own notification.
+ * E2b's «Torna a engegar» on the same light, still FALLA, and E1's show restarting by itself becomes E1b's «Torna a
+ * engegar el show»; each change deserves its own notification.
  */
-const OWN_NOTIFICATION: ReadonlySet<string> = new Set(['e2b']);
+const OWN_NOTIFICATION: ReadonlySet<string> = new Set(['e1b', 'e2b']);
 
 /** The lights that are FALLA in this view, for D354's notifications (a new one, with the window closed). Each is keyed
  * by its light (`id`), or by its light and banner for an OWN_NOTIFICATION banner («enllac-e2b»). */

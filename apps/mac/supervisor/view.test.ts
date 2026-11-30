@@ -365,7 +365,7 @@ describe('E1–E13 (spec §3)', () => {
     assert.equal(V('m05-running-warn').icon.badge, 'warn');
   });
 
-  test("D354's notifications: one per FALLA light, and E2b one of its own after E2's on the same light", () => {
+  test("D354's notifications: one per FALLA light, and E1b and E2b one of their own after E1's and E2's on the same light", () => {
     assert.deepEqual(failures(V('e02-link-stopped')).map((f) => [f.id, f.title, f.body, f.pane]), [
       ['enllac', 'Enllaç: FALLA', "L'enllaç amb el núvol s'ha aturat. Tornant a engegar…", 'comprovacions'],
     ]);
@@ -375,7 +375,9 @@ describe('E1–E13 (spec §3)', () => {
       ['enllac-e2b', 'Enllaç: FALLA', "L'enllaç amb el núvol no s'ha pogut tornar a engegar.", 'comprovacions'],
     ]);
     assert.deepEqual(failures(V('m06-running-fail')).map((f) => f.id), ['so']);
-    assert.deepEqual(failures(V('e01b-show-restart-failed')).map((f) => f.id), ['show']);
+    // E1 → E1b the same way: the show stopped restarting by itself and waits for a person.
+    assert.deepEqual(failures(V('e01a-show-crashed')).map((f) => f.id), ['show']);
+    assert.deepEqual(failures(V('e01b-show-restart-failed')).map((f) => f.id), ['show-e1b']);
     assert.deepEqual(failures(V('e04c-cloud-writes-tripped')), [], 'an AVÍS notifies nothing');
   });
 
