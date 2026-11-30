@@ -52,6 +52,8 @@ export function hintDrawer(open: OpenableDrawer, tab: string | null): Drawer {
     case 'horari':
       return { kind: 'info', tab: open };
     case 'bar': {
+      // `&tab=cistella`: the Cistella over Menú (a review link for the checkout).
+      if (tab === 'cistella') return { kind: 'bar', target: { kind: 'cart' } };
       const barTab: BarTab = tab === 'comandes' ? 'orders' : 'menu';
       return { kind: 'bar', target: { kind: 'tab', tab: barTab } };
     }

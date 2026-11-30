@@ -39,6 +39,7 @@ test('the review links open Info (on a tab), the bar (on a tab), Ajustos, the pa
   assert.deepEqual(hintDrawer('horari', 'premis'), { kind: 'info', tab: 'horari' }, '?open=horari still opens the schedule');
   assert.deepEqual(hintDrawer('bar', null), { kind: 'bar', target: { kind: 'tab', tab: 'menu' } });
   assert.deepEqual(hintDrawer('bar', 'comandes'), { kind: 'bar', target: { kind: 'tab', tab: 'orders' } });
+  assert.deepEqual(hintDrawer('bar', 'cistella'), { kind: 'bar', target: { kind: 'cart' } }, 'the Cistella over Menú');
   assert.deepEqual(hintDrawer('pad', 'horari'), { kind: 'pad' });
 });
 

@@ -120,6 +120,15 @@ screens can reuse:
 - The Menú's pause notice says comandes's own `message` when it gives one, and plays the `resumed` cue as ordering opens
   again («Ja pots demanar!» for 3 s).
 
+**Paying (agent G, `pay/` and the Cistella):** Stripe.js loads from js.stripe.com (`pay/stripe.ts`, once per key; the
+bar drawer starts it when the cart gets its first item), with Elements in the deferred-intent flow (`pay/stripe-options.ts`:
+the amount shown, EUR, `PublicEvent.stripe.captureMethod`). `pay/flow.svelte.ts` (`PayFlow`) is one order's payment: the
+Express Checkout Element's sheet, the card form, paying at handover, and a failed payment paid again through
+`createOnlinePayment`, never a second order. **An order awaiting payment** (the Order page) mounts
+`components/PayOrder.svelte` with `{ store, host, orderId, amountCents }` (`amountCents`: `order.money.balanceCents`): the
+wallet's button, «Paga amb targeta» and the card form, the legal lines, the failure, «Paga · 14,00 €»; paid, the store's
+`paidHere` has it at once and the `paid` cue plays. Review link: `&open=bar&tab=cistella` opens the Cistella.
+
 **Already done here, so the screens don't:** the ready moment (the corner's kick, `orderReady`, the doorbell buzz,
 after the game's quiet window) and the taken blip are the app's (`PlayerApp.orderMoment`), as are the ready pill on the
 home and the drawers' banner (`components/ReadyPill.svelte`); the Order page animates its own steps.

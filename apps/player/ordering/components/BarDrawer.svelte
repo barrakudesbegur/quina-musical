@@ -12,6 +12,7 @@
   import Drawer from '../../components/Drawer.svelte';
   import { ROOT_KEY, pageKey, popPage, pushPage, showOrder, showTab, type BarPage, type BarTab } from '../logic/bar-nav.ts';
   import type { OrderingStore } from '../model.svelte.ts';
+  import { preloadStripe } from '../pay/stripe.ts';
   import CartScreen from '../screens/CartScreen.svelte';
   import MenuScreen from '../screens/MenuScreen.svelte';
   import OrderScreen from '../screens/OrderScreen.svelte';
@@ -104,6 +105,12 @@
   }
   const footerKey = $derived(top.page === null ? `${ROOT_KEY}:${nav.tab}` : top.key);
   const footer = $derived(footers.get(footerKey));
+
+  // Stripe.js starts loading once the cart has something (UX.md § 7.3), so the wallet's button is ready when the
+  // Cistella opens; never on the home (this drawer is open).
+  $effect(() => {
+    if (store.cartView.count > 0) preloadStripe(store.event);
+  });
 
   // An order's page on top: its «ready» (or «on its way») is seen.
   $effect(() => {

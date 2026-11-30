@@ -20,7 +20,7 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
 ## Review links (development and demos)
 
 `?demo=play` (a demo feed), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
-`&tab=horari` (Info) or `&tab=comandes` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, and
+`&tab=horari` (Info), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --
 --port 8750`), which hands over its event and keys at `GET /_mock`. For example
 `/player/?demo=play&comandes=http://localhost:8750/v1&open=bar`, or a table's link `…#/26/t/k7m2q`.

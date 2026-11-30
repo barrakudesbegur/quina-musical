@@ -1,0 +1,220 @@
+// Paying one order (apps/player/ordering/pay/flow.svelte.ts; UX.md § 3.1, § 3.5, § 7) with the real store over a fake
+// comandes client and a fake Stripe.js (Node's module hooks hand the flow a fake `@stripe/stripe-js/pure`): the card
+// form places the order and confirms it; a declined card keeps the order, and the retry pays that same order through
+// `createOnlinePayment`, never placing a second one; a wallet's sheet fails with `paymentFailed` when comandes refuses
+// the order; paying at handover places it with no payment; the store is busy while anything is on its way.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { registerSvelteModules } from '../../support/svelte-modules.ts';
+import { CONFIG, EVENT, MENU, MemoryStore, TABLES, TOKEN, cervesa, fakeClient, ok, order, problem } from './fixtures.ts';
+
+/** What the fake Stripe.js does, test by test. */
+interface StripeScript {
+  confirms: { clientSecret: string; amount: unknown; captureMethod: unknown }[];
+  results: { error?: { type: string; code?: string }; paymentIntent?: { status: string } }[];
+  submitError: { type: string } | null;
+  handlers: Map<string, (event: unknown) => void>;
+}
+const script: StripeScript = { confirms: [], results: [], submitError: null, handlers: new Map() };
+(globalThis as Record<string, unknown>)['__gStripe'] = script;
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === '@stripe/stripe-js/pure') return { url: 'g-fake:stripe', shortCircuit: true };
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url !== 'g-fake:stripe') return nextLoad(url, context);
+    const source = `
+      const s = globalThis.__gStripe;
+      export function loadStripe() {
+        return Promise.resolve({
+          elements(options) {
+            const group = { options: { ...options } };
+            return {
+              create(type) {
+                return {
+                  on(name, fn) { s.handlers.set(type + ':' + name, fn); return this; },
+                  mount() {}, unmount() {}, destroy() {},
+                };
+              },
+              update(next) { Object.assign(group.options, next); },
+              submit: async () => (s.submitError === null ? {} : { error: s.submitError }),
+              group,
+            };
+          },
+          async confirmPayment({ elements, clientSecret }) {
+            s.confirms.push({ clientSecret, amount: elements.group.options.amount, captureMethod: elements.group.options.captureMethod });
+            return s.results.shift() ?? { paymentIntent: { status: 'succeeded' } };
+          },
+        });
+      }`;
+    return { format: 'module', source, shortCircuit: true };
+  },
+});
+registerSvelteModules();
+// The flow reads the design system's tokens from the page and the connection from the navigator.
+Object.assign(globalThis, {
+  document: { documentElement: {} },
+  getComputedStyle: () => ({ getPropertyValue: () => '' }),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+});
+
+const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
+const { PayFlow, DONE_HOLD_MS } = await import('../../../../../player/ordering/pay/flow.svelte.ts');
+
+const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const };
+const beer = { menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [] };
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function setup(answers: Parameters<typeof fakeClient>[0], storage = new MemoryStore()) {
+  script.confirms = [];
+  script.results = [];
+  script.submitError = null;
+  script.handlers.clear();
+  const fake = fakeClient({ getEvent: ok({ ...EVENT, stripe: STRIPE }), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: [] }), ...answers });
+  let id = 0;
+  const store = new OrderingStore({
+    config: CONFIG,
+    client: fake.client,
+    storage,
+    cookies: null,
+    table: { id: null, set: () => {} },
+    newId: () => `id-${String(++id)}`,
+    sleep: async () => {},
+  });
+  const cues: string[] = [];
+  const done: { orderId: string; paid: boolean }[] = [];
+  const refused: string[] = [];
+  const host = { cue: (cue: string) => cues.push(cue), soundsOn: true, toggleSounds: () => {}, reducedMotion: true, openInstall: () => {}, openCardScan: () => {}, quietWindows: () => [] };
+  const make = (initial: ConstructorParameters<typeof PayFlow>[0]['initial'] = { kind: 'idle' }) =>
+    new PayFlow({
+      store,
+      host,
+      place: () => ({ handover: { kind: 'pickup' }, paymentChoice: 'payNow', customerName: 'Laia' }),
+      amount: () => store.cartView.totalCents,
+      walletLines: () => [{ name: '2 × Cervesa', amount: 500 }],
+      initial,
+      onDone: (orderId, paid) => done.push({ orderId, paid }),
+      onRefused: (refusal) => refused.push(refusal.kind),
+      pageHref: () => 'https://quina.barrakudesbegur.org/26/',
+    });
+  return { store, fake, cues, done, refused, make };
+}
+
+const awaiting = order({ id: 'ord_7', status: 'awaitingPayment', paymentChoice: 'payNow', number: undefined, placedAt: undefined, customerId: 'cus_1' });
+const payment = (secret: string) => ({ paymentId: `pay_${secret}`, clientSecret: `pi_${secret}_secret_x`, amountCents: 500, currency: 'eur' as const });
+
+test('the card form: the order placed paying now, then confirmed with its client secret; «Pagada ✓», the paid cue, the order page', async () => {
+  const s = setup({ createOrder: ok({ order: awaiting, customer: { customerId: 'cus_1', token: TOKEN }, payment: payment('a') }) });
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  await flow.load(s.store.event);
+  assert.equal(flow.stripeState, 'ready');
+  const paying = flow.payWithCard();
+  assert.equal(s.store.busy, true, 'the app never reloads mid-payment');
+  await paying;
+  const [created] = s.fake.named('createOrder');
+  assert.equal((created?.params['order'] as { paymentChoice: string }).paymentChoice, 'payNow');
+  assert.deepEqual(script.confirms, [{ clientSecret: 'pi_a_secret_x', amount: 500, captureMethod: 'automatic_async' }]);
+  assert.deepEqual(flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
+  assert.equal(s.store.paidHere.has('ord_7'), true, '«Pagada ✓» before comandes says it');
+  assert.deepEqual(s.cues, ['paid']);
+  await sleep(DONE_HOLD_MS + 50);
+  assert.deepEqual(s.done, [{ orderId: 'ord_7', paid: true }]);
+  assert.equal(s.store.busy, false);
+});
+
+test('a declined card keeps the order; «Torna-ho a provar» pays that same order (createOnlinePayment), never a second one', async () => {
+  const s = setup({
+    createOrder: ok({ order: awaiting, customer: { customerId: 'cus_1', token: TOKEN }, payment: payment('a') }),
+    createOnlinePayment: ok(payment('b')),
+  });
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  await flow.load(s.store.event);
+  script.results.push({ error: { type: 'card_error', code: 'card_declined' } });
+  await flow.payWithCard();
+  assert.deepEqual(flow.phase, { kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: { kind: 'declined' } });
+  assert.equal(flow.refusals, 1, 'the button shakes');
+  assert.equal(s.store.busy, false);
+  await flow.payWithCard();
+  assert.equal(s.fake.named('createOrder').length, 1, 'one order');
+  const [again] = s.fake.named('createOnlinePayment');
+  assert.equal(again?.params['orderId'], 'ord_7');
+  assert.equal(script.confirms[1]?.clientSecret, 'pi_b_secret_x', 'a fresh client secret for what it owes');
+  assert.deepEqual(flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
+  await sleep(DONE_HOLD_MS + 50);
+});
+
+test('3-D Secure abandoned: «No s’ha completat el pagament», and the order waits to be paid', async () => {
+  const s = setup({ createOrder: ok({ order: awaiting, customer: { customerId: 'cus_1', token: TOKEN }, payment: payment('a') }) });
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  await flow.load(s.store.event);
+  script.results.push({ error: { type: 'invalid_request_error', code: 'payment_intent_authentication_failure' } });
+  await flow.payWithCard();
+  assert.deepEqual(flow.failure, { kind: 'notDone' });
+});
+
+test('the card form not filled in: nothing is placed (Stripe shows what’s missing)', async () => {
+  const s = setup({});
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  await flow.load(s.store.event);
+  script.submitError = { type: 'validation_error' };
+  await flow.payWithCard();
+  assert.equal(s.fake.named('createOrder').length, 0);
+  assert.deepEqual(flow.phase, { kind: 'idle' });
+});
+
+test("a wallet: the sheet opens at once with the lines; comandes's refusal closes it with paymentFailed and shows why", async () => {
+  const s = setup({ createOrder: problem('priceChanged', { totalCents: 600, expectedTotalCents: 500 }) });
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  await flow.load(s.store.event);
+  let resolved: unknown = null;
+  script.handlers.get('expressCheckout:click')?.({ resolve: (details: unknown) => (resolved = details), reject: () => {} });
+  assert.deepEqual(resolved, { lineItems: [{ name: '2 × Cervesa', amount: 500 }] }, 'no network before the sheet');
+  let failed = 0;
+  script.handlers.get('expressCheckout:confirm')?.({ paymentFailed: () => (failed += 1) });
+  await sleep(10);
+  assert.equal(failed, 1);
+  assert.deepEqual(s.refused, ['priceChanged']);
+  assert.deepEqual(flow.phase, { kind: 'idle' });
+  assert.equal(script.confirms.length, 0, 'nothing confirmed, nothing charged');
+});
+
+test('paying at handover: placed, nothing to confirm, then the order page', async () => {
+  const placed = order({ id: 'ord_8', number: 24, status: 'placed', paymentChoice: 'atHandover' });
+  const s = setup({ createOrder: ok({ order: placed, customer: { customerId: 'cus_1', token: TOKEN } }) });
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  await flow.placeLater({ handover: { kind: 'pickup' }, paymentChoice: 'atHandover', customerName: null });
+  assert.deepEqual(flow.phase, { kind: 'done', orderId: 'ord_8', paid: false });
+  assert.deepEqual(s.cues, [], 'the number’s landing plays `placed` (the Order page)');
+  await sleep(DONE_HOLD_MS + 50);
+  assert.deepEqual(s.done, [{ orderId: 'ord_8', paid: false }]);
+});
+
+test('an order awaiting payment (the Order page): its payment asked for, then confirmed', async () => {
+  const kept = new MemoryStore();
+  kept.setItem('quina.ordering.v1', JSON.stringify({ v: 1, events: { evt_1: { customer: { token: TOKEN, customerId: 'cus_1' }, cart: [], usedAtMs: 1 } } }));
+  const s = setup({ createOnlinePayment: ok(payment('c')), listOrders: ok({ items: [awaiting] }) }, kept);
+  const flow = s.make({ kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: null });
+  await s.store.refresh();
+  await flow.load(s.store.event);
+  await flow.payWithCard();
+  assert.equal(s.fake.named('createOrder').length, 0);
+  assert.equal(script.confirms[0]?.clientSecret, 'pi_c_secret_x');
+  assert.deepEqual(flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
+  await sleep(DONE_HOLD_MS + 50);
+});

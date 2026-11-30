@@ -1,7 +1,571 @@
 <script lang="ts">
-  // The Cistella (agent G): UX.md § 4.5, § 7 and § 8 (the lines with agent F's CartLine, the handover, the name, how
-  // to pay, the card form) and the pay area as its footer. Empty until G fills it.
+  // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8): the cart and the checkout on one page.
+  // - The lines (CartLine): the stepper, «Canvia» (the product page on that line), and each line's problem with its fix.
+  // - «Com t'ho donem?»: «A la taula 🌵» (the saved table, chosen first: Q4), «A la barra», «En un altre lloc» (a place
+  //   typed in); «Canviar taula» opens the table picker. «Com et cridem?», optional.
+  // - «Com pagues?»: «Ara» (hidden while card payments are off) or «En rebre-ho» (only where the event allows unpaid
+  //   orders; disabled with its reason past the limits). The card form opens under it.
+  // - The footer (PayArea): the total with VAT, the legal lines and the pay action.
+  // The choices are the phone's (the store keeps them for the next order). The order is placed with one tap (or the
+  // wallet's sheet); a refusal keeps the cart and shows what to fix; a payment that fails keeps the order, and the next
+  // attempt pays that same order. Placed or paid, the Order page takes this page's place (`order-sent`).
+  import { untrack } from 'svelte';
+  import { flip } from 'svelte/animate';
+  import { cubicIn, cubicOut } from 'svelte/easing';
+  import type { AnimationConfig } from 'svelte/animate';
+  import type { TransitionConfig } from 'svelte/transition';
+  import Button from '../../../../packages/ui/components/Button.svelte';
+  import Notice from '../../../../packages/ui/components/Notice.svelte';
+  import RadioCard from '../../../../packages/ui/components/RadioCard.svelte';
+  import RadioCardGroup from '../../../../packages/ui/components/RadioCardGroup.svelte';
+  import TextField from '../../../../packages/ui/components/TextField.svelte';
+  import TextLink from '../../../../packages/ui/components/TextLink.svelte';
+  import Icon from '../../../../packages/ui/icons/Icon.svelte';
+  import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
+  import { LIMITS, type PaymentChoice } from '../../../../packages/comandes/index.ts';
+  import CardForm from '../components/CardForm.svelte';
+  import CartLine from '../components/CartLine.svelte';
+  import PayArea from '../components/PayArea.svelte';
+  import { haptic, tick } from '../haptics.ts';
+  import type { CartView } from '../logic/cart.ts';
+  import {
+    blockNotice,
+    cardShown,
+    cleanText,
+    handoverInput,
+    laterBlockText,
+    minutesLeft,
+    NO_REFUSALS,
+    optionName,
+    payAction,
+    payNowSub,
+    payOptions,
+    priceNotice,
+    refusalView,
+    shownHandover,
+    shownPayment,
+    unpaidOrderFor,
+    walletLines,
+    type HandoverChoice,
+    type LineFix,
+    type NoticeView,
+    type PayRefusals,
+  } from '../logic/checkout.ts';
+  import { euro } from '../logic/money.ts';
+  import type { OrderRefusal } from '../logic/place.ts';
+  import type { PlaceInput } from '../model.svelte.ts';
+  import { PayFlow } from '../pay/flow.svelte.ts';
+  import { O } from '../strings.ts';
   import type { ScreenProps } from './types.ts';
 
-  let { store: _store, nav: _nav, host: _host, footer: _footer }: ScreenProps = $props();
+  let { store, nav, host, footer }: ScreenProps = $props();
+
+  const uid = $props.id();
+
+  // ---- the choices (the store keeps them for next time) -----------------------------------------------------------
+  let place = $state(untrack(() => store.checkout.place));
+  let name = $state(untrack(() => store.checkout.name));
+  /** What comandes refused that this phone's lists may not know yet (`unpaidLimitReached`, `amountTooLow`). */
+  let payRefusals = $state.raw<PayRefusals>(NO_REFUSALS);
+  /** Bumped to draw the handover group again from the state (a tap on «A una taula» only opens the picker). */
+  let handoverKey = $state(0);
+
+  const handover = $derived(shownHandover(store.checkout.handover, store.tableId));
+  const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals));
+  const payment = $derived(shownPayment(store.checkout.payment, options));
+
+  function placeInput(): PlaceInput | null {
+    const handoverNow = handoverInput(store.checkout.handover, store.tableId, place);
+    if (handoverNow === null || payment === null) return null;
+    const who = cleanText(name, LIMITS.customerName);
+    return { handover: handoverNow, paymentChoice: payment, customerName: who === '' ? null : who };
+  }
+
+  function pickHandover(choice: HandoverChoice): void {
+    haptic('pick');
+    if (choice === 'table' && store.tableId === null) {
+      store.setCheckout({ handover: 'table' });
+      handoverKey += 1;
+      nav.openTablePicker();
+      return;
+    }
+    store.setCheckout({ handover: choice });
+  }
+
+  function pickPayment(choice: PaymentChoice): void {
+    haptic('pick');
+    store.setCheckout({ payment: choice });
+  }
+
+  function saveTexts(): void {
+    store.setCheckout({ place: cleanText(place, LIMITS.place), name: cleanText(name, LIMITS.customerName) });
+  }
+
+  // ---- paying ------------------------------------------------------------------------------------------------------
+  const flow = new PayFlow({
+    store: untrack(() => store),
+    host: untrack(() => host),
+    place: placeInput,
+    amount: () => store.cartView.totalCents,
+    walletLines: () => walletLines(store.cartView.lines),
+    initial: { kind: 'idle' },
+    onDone: (orderId) => {
+      nav.showOrder(orderId);
+    },
+    onRefused: refused,
+    pageHref: () => location.href,
+  });
+
+  $effect(() => flow.start());
+  $effect(() => {
+    const event = store.event;
+    untrack(() => void flow.load(event));
+  });
+  $effect(() => {
+    flow.syncAmount();
+  });
+
+  /** The lines shown: frozen from the tap until the order's page takes over (placing empties the cart). */
+  let frozen = $state.raw<CartView | null>(null);
+  $effect.pre(() => {
+    const kind = flow.phase.kind;
+    untrack(() => {
+      if (kind === 'working' || kind === 'done') frozen ??= store.cartView;
+      else frozen = null;
+    });
+  });
+  const view = $derived(frozen ?? store.cartView);
+  const empty = $derived(view.lines.length === 0);
+  const working = $derived(flow.phase.kind === 'working' || flow.phase.kind === 'done');
+  /** An order placed from this cart and still to pay: its choices are made. */
+  const unpaid = $derived(flow.phase.kind === 'unpaid' ? flow.phase : null);
+
+  // The order this cart already placed and hasn't paid (the drawer closed mid-payment, the app reopened): pay that one.
+  // A cart changed since goes back to placing a new order; an order paid meanwhile opens its page.
+  $effect(() => {
+    const phase = flow.phase;
+    const cart = store.cart;
+    const orders = store.orders;
+    untrack(() => {
+      if (phase.kind !== 'idle' && phase.kind !== 'unpaid') return;
+      const order = unpaidOrderFor(cart, orders);
+      if (phase.kind === 'idle') {
+        if (order !== null) flow.adopt({ kind: 'unpaid', orderId: order.id, amountCents: order.money.balanceCents, failure: null });
+        return;
+      }
+      if (order?.id === phase.orderId) return;
+      const mine = store.order(phase.orderId);
+      if (mine !== null && (mine.status === 'placed' || mine.status === 'ready' || mine.status === 'handedOver')) {
+        nav.showOrder(mine.id);
+        return;
+      }
+      flow.adopt(order === null ? { kind: 'idle' } : { kind: 'unpaid', orderId: order.id, amountCents: order.money.balanceCents, failure: null });
+    });
+  });
+
+  // ---- refusals and notices ----------------------------------------------------------------------------------------
+  let refusalNotice = $state.raw<NoticeView | null>(null);
+  let invalidLine = $state<number | null>(null);
+  let waitS = $state(0);
+  let resumedShown = $state(false);
+  let resumed = $state(0);
+
+  function refused(refusal: OrderRefusal): void {
+    const shown = refusalView(refusal, {
+      entry: (id) => store.entry(id)?.name ?? O.unavailable,
+      option: (entryId, optionId) => optionName(store.entry(entryId), optionId),
+    });
+    if (refusal.kind === 'busy') return;
+    refusalNotice = shown.notice;
+    invalidLine = shown.lineIndex;
+    if (shown.laterRefused) {
+      payRefusals = { ...payRefusals, laterRefused: true };
+      store.setCheckout({ payment: 'payNow' });
+    }
+    if (shown.minimumCents !== null) payRefusals = { ...payRefusals, minimumCents: shown.minimumCents };
+    if (shown.waitS > 0) waitS = shown.waitS;
+  }
+
+  // `rateLimited`: the button counts down.
+  $effect(() => {
+    if (waitS <= 0) return;
+    const timer = setTimeout(() => (waitS -= 1), 1000);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
+
+  // A changed cart is a new order: the last refusal's words go.
+  let cartSeen = untrack(() => store.cart);
+  $effect(() => {
+    const cart = store.cart;
+    if (cart === cartSeen) return;
+    cartSeen = cart;
+    untrack(() => {
+      if (refusalNotice?.look === 'error') refusalNotice = null;
+      invalidLine = null;
+    });
+  });
+
+  // Paused, then open again: «Ja pots demanar!» for 3 s, and the button pops (`ordering-resumed`).
+  let blockSeen = untrack(() => store.block?.kind ?? null);
+  $effect(() => {
+    const kind = store.block?.kind ?? null;
+    if (kind === blockSeen) return;
+    const was = blockSeen;
+    blockSeen = kind;
+    untrack(() => {
+      if (refusalNotice !== null && refusalNotice.look !== 'error') refusalNotice = null;
+      if (was === 'orderingPaused' && kind === null) {
+        resumedShown = true;
+        resumed += 1;
+      }
+    });
+  });
+  $effect(() => {
+    if (!resumedShown) return;
+    const timer = setTimeout(() => (resumedShown = false), 3000);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
+
+  const notice = $derived<NoticeView | null>(
+    refusalNotice ??
+      (resumedShown ? { text: O.resumed, look: 'resumed' } : null) ??
+      blockNotice(store.block, store.event?.status ?? null) ??
+      priceNotice(view.lines),
+  );
+  const NOTICE_LOOK = {
+    error: { layout: 'box', color: 'red', live: 'assertive', icon: 'warning' },
+    paused: { layout: 'strip', color: 'slate', live: 'polite', icon: null },
+    closed: { layout: 'strip', color: 'slate', live: 'polite', icon: null },
+    resumed: { layout: 'strip', color: 'green', live: 'polite', icon: 'check' },
+  } as const;
+
+  // «Caduca d'aquí a 12 min» for the order left unpaid, read again every 30 s.
+  let now = $state(Date.now());
+  $effect(() => {
+    if (unpaid === null) return;
+    const timer = setInterval(() => (now = Date.now()), 30_000);
+    return () => {
+      clearInterval(timer);
+    };
+  });
+  const pendingMinutes = $derived(unpaid === null ? null : minutesLeft(store.order(unpaid.orderId)?.expiresAt, now));
+
+  // ---- the action ----------------------------------------------------------------------------------------------------
+  const action = $derived(
+    payAction({
+      phase: flow.phase,
+      placing: store.placing?.state ?? null,
+      online: flow.online,
+      block: store.block,
+      menuReady: store.menu !== null,
+      orderable: view.orderable,
+      cardIssue: view.cardIssue,
+      payment,
+      handoverReady: handoverInput(store.checkout.handover, store.tableId, place) !== null,
+      waitS,
+      stripe: payment === 'payNow' || unpaid !== null ? flow.stripeState : 'off',
+      wallet: flow.wallet,
+      cardOpen: flow.cardOpen,
+      totalCents: unpaid?.amountCents ?? view.totalCents,
+    }),
+  );
+  const showCard = $derived(unpaid !== null ? flow.cardOpen || flow.wallet === 'none' : cardShown(payment, flow.wallet, flow.cardOpen));
+
+  function order(): void {
+    if (action.kind === 'reload') {
+      void flow.load(store.event);
+      return;
+    }
+    if (action.kind !== 'go') return;
+    store.acknowledgePrices();
+    refusalNotice = null;
+    invalidLine = null;
+    saveTexts();
+    if (flow.phase.kind === 'idle' && payment === 'atHandover') {
+      const input = placeInput();
+      if (input !== null) void flow.placeLater(input);
+      return;
+    }
+    void flow.payWithCard();
+  }
+
+  async function letGo(): Promise<void> {
+    if (await flow.letGo()) refusalNotice = null;
+  }
+
+  function fix(lineId: string, entryId: string, change: LineFix): void {
+    switch (change.kind) {
+      case 'remove':
+        haptic('step');
+        store.remove(lineId);
+        return;
+      case 'keep':
+        haptic('step');
+        store.setQuantity(lineId, change.quantity);
+        return;
+      case 'edit':
+        nav.push({ kind: 'product', entryId, lineId });
+        return;
+      default:
+        change satisfies never;
+    }
+  }
+
+  // ---- the footer --------------------------------------------------------------------------------------------------
+  $effect(() => {
+    footer(empty ? null : payFooter);
+    return () => {
+      footer(null);
+    };
+  });
+
+  // The cart's live region (§ 12): «3 coses, 14,00 €», 500 ms after the last change.
+  let announced = $state('');
+  $effect(() => {
+    const text = empty ? '' : O.cartStatus(view.count, euro(view.totalCents));
+    const timer = setTimeout(() => (announced = text), 500);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
+
+  // ---- motion ------------------------------------------------------------------------------------------------------
+  /** line-remove: the line slides 24 px to the left and fades. */
+  function lineOut(node: Element): TransitionConfig {
+    if (!motionAllowed(node)) return { duration: 0 };
+    return { duration: 180, easing: cubicIn, css: (t, u) => `translate: ${(-24 * u).toFixed(1)}px 0; opacity: ${t.toFixed(3)}` };
+  }
+
+  /** …then the lines under it slide up into its place (FLIP). */
+  function lineMove(node: Element, rects: { from: DOMRect; to: DOMRect }): AnimationConfig {
+    return motionAllowed(node) ? flip(node, rects, { duration: 240, easing: cubicOut }) : { duration: 0 };
+  }
 </script>
+
+{#snippet payFooter()}
+  <PayArea
+    {flow}
+    {action}
+    totalCents={unpaid?.amountCents ?? view.totalCents}
+    event={store.event}
+    walletWanted={(payment === 'payNow' || unpaid !== null) && flow.online && store.block === null}
+    letGo={unpaid !== null && !working}
+    {resumed}
+    onorder={order}
+    onletgo={() => void letGo()}
+  />
+{/snippet}
+
+<div class="cart-screen" data-testid="cart-screen">
+  <p class="visually-hidden" role="status">{announced}</p>
+  {#if notice !== null}
+    {@const look = NOTICE_LOOK[notice.look]}
+    {#key notice.text}
+      <Notice layout={look.layout} color={look.color} live={look.live} icon={look.icon} text={notice.text} data-anim="notice-drop" data-testid="cart-notice" />
+    {/key}
+  {/if}
+
+  {#if empty}
+    <div class="cart-screen__empty">
+      <span class="cart-screen__empty-icon" aria-hidden="true"><Icon name="basket" alone /></span>
+      <p class="cart-screen__empty-title">{O.cartEmpty}</p>
+      <p class="cart-screen__empty-hint">{O.cartEmptyHint}</p>
+      <Button label={O.seeMenu} color="navy" size="m" sound="small" onclick={() => { nav.showTab('menu'); }} />
+    </div>
+  {:else}
+    {#if unpaid !== null && pendingMinutes !== null}
+      <Notice layout="strip" color="orange" text={O.statusPending(pendingMinutes)} data-testid="cart-pending" />
+    {/if}
+
+    <section class="cart-screen__lines" aria-label={O.cart}>
+      {#each view.lines as lineView, index (lineView.line.id)}
+        <div class="cart-screen__line" animate:lineMove out:lineOut>
+          <CartLine
+            view={lineView}
+            cart={store.cart}
+            invalid={invalidLine === index}
+            locked={working || unpaid !== null}
+            onquantity={(quantity: number) => {
+              store.setQuantity(lineView.line.id, quantity);
+            }}
+            onfix={(change: LineFix) => {
+              fix(lineView.line.id, lineView.line.menuEntryId, change);
+            }}
+          />
+        </div>
+      {/each}
+    </section>
+
+    <section class="cart-screen__section" aria-labelledby="{uid}-handover" inert={working || unpaid !== null}>
+      <h3 class="cart-screen__heading" id="{uid}-handover">{O.handoverTitle}</h3>
+      {#key handoverKey}
+        <div use:tick={'.radio-card'}>
+          <RadioCardGroup labelledby="{uid}-handover">
+            <RadioCard
+              icon="table"
+              label={store.tableId === null ? O.atATable : O.atTable(store.tableLabel ?? O.tableSome)}
+              sub={O.atTableSub}
+              checked={handover === 'table'}
+              onchange={() => {
+                pickHandover('table');
+              }}
+            />
+            <RadioCard
+              icon="glass"
+              label={O.atBar}
+              sub={O.atBarSub}
+              checked={handover === 'pickup'}
+              onchange={() => {
+                pickHandover('pickup');
+              }}
+            />
+            <RadioCard
+              icon="map-pin"
+              label={O.elsewhere}
+              checked={handover === 'place'}
+              onchange={() => {
+                pickHandover('place');
+              }}
+            />
+          </RadioCardGroup>
+        </div>
+      {/key}
+      {#if handover === 'place'}
+        <TextField
+          label={O.placeLabel}
+          placeholder={O.placePlaceholder}
+          bind:value={place}
+          maxlength={LIMITS.place}
+          autocomplete="off"
+          enterkeyhint="done"
+          onchange={saveTexts}
+        />
+      {/if}
+      {#if store.tableId !== null}
+        <TextLink class="cart-screen__table" label={O.changeTable} aria-haspopup="dialog" onclick={() => { nav.openTablePicker(); }} />
+      {/if}
+    </section>
+
+    <section class="cart-screen__section" inert={working || unpaid !== null}>
+      <TextField
+        label="{O.nameTitle} ({O.nameOptional})"
+        placeholder={O.namePlaceholder}
+        bind:value={name}
+        maxlength={LIMITS.customerName}
+        autocomplete="given-name"
+        enterkeyhint="done"
+        onchange={saveTexts}
+      />
+    </section>
+
+    <section class="cart-screen__section" aria-labelledby="{uid}-pay">
+      <h3 class="cart-screen__heading" id="{uid}-pay">{O.payTitle}</h3>
+      <div use:tick={'.radio-card'} inert={working || unpaid !== null}>
+        <RadioCardGroup labelledby="{uid}-pay">
+          {#if options.now}
+            <RadioCard
+              icon="card-pay"
+              label={O.payNow}
+              sub={payNowSub(flow.wallet)}
+              disabled={options.nowMinimumCents !== null}
+              note={options.nowMinimumCents === null ? null : O.amountTooLow(euro(options.nowMinimumCents))}
+              checked={payment === 'payNow'}
+              onchange={() => {
+                pickPayment('payNow');
+              }}
+            />
+          {/if}
+          {#if options.later}
+            <RadioCard
+              icon="hand"
+              label={O.payLater}
+              sub={O.payLaterSub}
+              disabled={options.laterBlock !== null}
+              note={options.laterBlock === null ? null : laterBlockText(options.laterBlock)}
+              checked={payment === 'atHandover'}
+              onchange={() => {
+                pickPayment('atHandover');
+              }}
+            />
+          {/if}
+        </RadioCardGroup>
+      </div>
+      {#if showCard && (payment === 'payNow' || unpaid !== null)}
+        <div inert={working}>
+          <CardForm {flow} />
+        </div>
+      {/if}
+    </section>
+  {/if}
+</div>
+
+<style>
+  .cart-screen {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-end: var(--space-4);
+  }
+
+  .cart-screen__lines {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .cart-screen__section {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .cart-screen__heading {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 900;
+    letter-spacing: var(--title-tracking-sm);
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  .cart-screen :global(.cart-screen__table) {
+    justify-self: start;
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
+
+  .cart-screen__empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-6);
+    text-align: center;
+  }
+
+  .cart-screen__empty-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 4.5rem;
+    block-size: 4.5rem;
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font-size: 2rem;
+  }
+
+  .cart-screen__empty-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 900;
+    text-wrap: balance;
+  }
+
+  .cart-screen__empty-hint {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+    font-weight: 700;
+    text-wrap: pretty;
+  }
+</style>
