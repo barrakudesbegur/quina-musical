@@ -301,6 +301,14 @@ describe('E1–E13 (spec §3)', () => {
     });
   }
 
+  test("E8: what the app does by itself, then what a person does if it comes back; none of Chrome's steps", () => {
+    const b = V('e08-audio-stalled').estat.banners[0]!;
+    assert.equal(b.detail, "L'app torna a engegar el so tota sola i, si així no avança, el show: la partida continua on era. No cal esperar: el botó ho fa ara.\nSi torna a passar: tanqueu les altres apps i, al proper descans, reinicieu el Mac i «Engegar el show».");
+    assert.ok(!/Chrome|coreaudiod|Terminal/.test(b.detail ?? ''));
+    assert.deepEqual([b.action!.title, b.action!.style], ['Torna a engegar el so', 'prominent'], 'the button the detail calls «el botó»');
+    assert.equal(V('m06-running-fail').estat.banners.find((x) => x.id === 'e8')?.detail, b.detail, 'the same words in the window\'s other mockup');
+  });
+
   test('the link: entries past the cloud\'s ack are still to upload, even with nothing sent (the cloud unreachable)', () => {
     const w = WORLDS['s06-round']!();
     w.link.status = { ...w.link.status!, journalled: 125, ackSeq: 120, pending: 0, cloud: 'offline' };

@@ -88,7 +88,7 @@
           "id": "e8",
           "level": "fail",
           "title": "L'àudio s'ha encallat: el show no avança.",
-          "detail": "1. Torneu a engegar el so.\n2. Si no avança: sudo killall coreaudiod al Terminal.\n3. Si tampoc: reinicieu el Mac i «Engegar el show»; la partida continua.",
+          "detail": "L'app torna a engegar el so tota sola i, si així no avança, el show: la partida continua on era. No cal esperar: el botó ho fa ara.\nSi torna a passar: tanqueu les altres apps i, al proper descans, reinicieu el Mac i «Engegar el show».",
           "action": {
             "title": "Torna a engegar el so",
             "enabled": true,

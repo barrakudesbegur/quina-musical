@@ -302,7 +302,9 @@ export const T = {
     e7mutedDetail: 'Activeu el so del Mac: els volums del show són a la consola.',
     openSo: 'Obre So',
     e8: "L'àudio s'ha encallat: el show no avança.",
-    e8Detail: '1. Torneu a engegar el so.\n2. Si no avança: sudo killall coreaudiod al Terminal.\n3. Si tampoc: reinicieu el Mac i «Engegar el show»; la partida continua.',
+    /** What the app does by itself (show-watch.ts StallWatch: the sound after 15 s, the show 10 s later), then what a
+     * person does if it comes back (30 Nov: the decoded audio paged out, this Mac short of memory). */
+    e8Detail: "L'app torna a engegar el so tota sola i, si així no avança, el show: la partida continua on era. No cal esperar: el botó ho fa ara.\nSi torna a passar: tanqueu les altres apps i, al proper descans, reinicieu el Mac i «Engegar el show».",
     e8Action: 'Torna a engegar el so',
     e9lost: "Comandament: s'ha desconnectat.",
     e9lostDetail: 'Premeu un botó del comandament: es torna a connectar sol. Acosteu-vos al portàtil o tingueu la tauleta a mà.',

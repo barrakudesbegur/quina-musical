@@ -72,9 +72,10 @@ export const S = {
     unpaired: "Aquest dispositiu no està vinculat amb el portàtil. Obriu la consola amb l'enllaç o el QR del portàtil (porta el codi «t=»).",
     showOffline: 'La pàgina del show no està oberta al portàtil: les ordres no arriben.',
     waiting: "Esperant l'estat del show…",
-    /** D284: the steps of docs/night-runbook.md › When something goes wrong, in its order. */
+    /** D284 on the Mac app's show (its E8): what the app does by itself (apps/mac/supervisor/children/show-watch.ts
+     * StallWatch), then what a person at the laptop does if it comes back. */
     audioStalled:
-      "L'àudio del portàtil s'ha encallat: el show no avança. 1. Tanqueu tots els Chrome del portàtil (⌘Q a cada un) i torneu-los a obrir. 2. Si continua: «sudo killall coreaudiod» al Terminal, i torneu a obrir Chrome. 3. Si encara: reinicieu el Mac.",
+      "L'àudio del portàtil s'ha encallat: el show no avança. L'app del portàtil torna a engegar el so tota sola i, si així no avança, el show: la partida continua on era. Si torna a passar: tanqueu les altres apps del portàtil i, al proper descans, reinicieu-lo i «Engegar el show».",
     locked: 'La pàgina del show espera un clic a «Start show» al portàtil.',
     /** D335: no valid cards in play for the round; the whole banner opens the menu at «Cartrons venuts». */
     noCards: 'Cap cartró en joc per a aquesta quina',

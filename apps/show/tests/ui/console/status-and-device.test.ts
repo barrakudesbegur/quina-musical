@@ -51,8 +51,8 @@ test("a stopped audio clock (D284) is the alert while the show page is on, and g
   assert.equal(consoleAlert({ ...on, connected: false }), 'disconnected');
   const stalled = FIXTURES.audioStalled(NOW).state;
   assert.ok(stalled.audioStalled && stalled.audioStalled.sinceMs < NOW, 'the fixture: stalled since before now');
-  assert.equal(S.alerts.audioStalled.match(/coreaudiod/g)?.length, 1);
-  assert.ok(/Chrome.*coreaudiod.*reinicieu/s.test(S.alerts.audioStalled), "the runbook's steps, in its order");
+  assert.ok(!/Chrome|coreaudiod|Terminal/.test(S.alerts.audioStalled), "the Mac app's show, not Chrome's (D348)");
+  assert.ok(/tota sola.*partida continua on era.*Si torna a passar.*reinicieu-lo/s.test(S.alerts.audioStalled), 'what the app does by itself, then what a person does if it comes back');
 });
 
 test('Heat as a whole percentage', () => {
