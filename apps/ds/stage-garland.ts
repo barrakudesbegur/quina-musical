@@ -1,9 +1,10 @@
-// The projector's garland for the gallery (E2): its rules and the stage's tokens are lifted at runtime from the text of
-// apps/stage/stage.css (Vite's ?inline, which injects nothing), so the gallery draws the stage's own CSS without
-// loading the scenes' layout (stage.css's .stage-root is a fixed, full-screen box that would cover the page). Kept, each
-// in its own @layer and @media: every rule whose selector names .garland, the @property registrations and @keyframes
-// those rules use, and .stage-root's custom properties, set on `.ds-stage` instead (the gallery's stand-in for the
-// stage's root). Injected once as a <style data-ds-source="apps/stage/stage.css">, so the Tokens section lists the
+// The projector's garland for the gallery (E2), and the stage's own tunings of two design-system components the gallery
+// shows on the projector (the last three's SongTile, `.stage-tile`, F62; the Break's bare Ring, `.interval__ring`, F69):
+// their rules and the stage's tokens are lifted at runtime from the text of apps/stage/stage.css (Vite's ?inline, which
+// injects nothing), so the gallery draws the stage's own CSS without loading the scenes' layout (stage.css's .stage-root
+// is a fixed, full-screen box that would cover the page). Kept, each in its own @layer and @media: every rule whose
+// selector names .garland, .stage-tile or .interval__ring, the @property registrations and @keyframes those rules use,
+// and .stage-root's custom properties, set on `.ds-stage` instead (the gallery's stand-in for the stage's root). Injected once as a <style data-ds-source="apps/stage/stage.css">, so the Tokens section lists the
 // stage's tokens with the other apps'. Development only, like the rest of apps/ds.
 import stageCss from '../stage/stage.css?inline';
 
@@ -11,8 +12,8 @@ export const STAGE_SOURCE = 'apps/stage/stage.css';
 /** The class that stands for the stage's root: its tokens are set on it. */
 export const STAGE_ROOT_CLASS = 'ds-stage';
 
-/** The garland block and its elements (.garland, .garland__lamp…). */
-const GARLAND = /\.garland(?:__[\w-]+)?(?![\w-])/;
+/** The garland block and its elements (.garland, .garland__lamp…), the row's tiles and the Break's ring. */
+const GARLAND = /\.garland(?:__[\w-]+)?(?![\w-])|\.stage-tile(?![\w-])|\.interval__ring(?![\w-])/;
 
 /** The garland's part of stage.css's text, as CSS: its rules, their at-rules, and the stage's tokens on `.ds-stage`. */
 export function stageGarlandCss(source: string = stageCss): string {

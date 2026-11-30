@@ -16,6 +16,7 @@
   import { PLAYER } from '../player/actions.ts';
   import StatusSections from './StatusSections.svelte';
   import CardsSongs from './sections/CardsSongs.svelte';
+  import ProjectorTiles from './sections/ProjectorTiles.svelte';
   import TilesSection from './sections/TilesSection.svelte';
   import EmptyCardsSection from './sections/EmptyCardsSection.svelte';
   import PanelsSection from './PanelsSection.svelte';
@@ -293,6 +294,7 @@
   </section>
 
   {#if !projector}<CardsSongs {phone} {cell} />{/if}
+  {#if projector}<ProjectorTiles />{/if}
   {#if phone}<TilesSection {cell} />{/if}
   {#if phone}<EmptyCardsSection {cell} />{/if}
   <StatusSections {density} />

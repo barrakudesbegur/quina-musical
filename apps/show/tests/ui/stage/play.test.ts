@@ -58,6 +58,43 @@ test('the row shows the three songs before the current one, fading along it', ()
   assert.ok(!/\.song-tile:first-child \{\s*box-shadow/.test(CSS), 'no gold ring on the first tile');
 });
 
+test("F62: the row's titles and artists a little bigger, fitted as the title is (D344): one line, or two at the floor, never «…»", () => {
+  const PARTS = readFileSync(new URL('render/parts.ts', STAGE_DIR), 'utf8');
+  // The stage's tiles carry `stage-tile` and fit their title and artist with the title's FitLine (render/text-fit.ts).
+  assert.match(PARTS, /songTileElement\(\{ layout: 'tile', tag, fallback: 'empty', className: 'stage-tile' \}\)/);
+  assert.match(PARTS, /\['\.song-tile__title', '\.song-tile__artist'\][\s\S]*new FitLine\(el\)/);
+  assert.match(PARTS, /set\(song: StageSong \| null\): void \{\n    this\.tile\.set\(song\);\n    for \(const fit of this\.fits\) fit\.line\.fit\(fit\.text\(\)\);/);
+  // 36 px down to 32 for the title (the design system's tile: 30), 26 down to 23 for the artist (22).
+  const title = rule('.stage-tile .song-tile__title');
+  assert.match(title, /--text-fit-max: 36px;/);
+  assert.match(title, /--text-fit-min: 32px;/);
+  assert.match(title, /-webkit-line-clamp: none;/, 'no clamp: the fit decides the lines, never «…»');
+  assert.match(title, /hyphens: manual;/);
+  const artist = rule('.stage-tile .song-tile__artist');
+  assert.match(artist, /--text-fit-max: 26px;/);
+  assert.match(artist, /--text-fit-min: 23px;/);
+  assert.match(artist, /text-overflow: clip;/);
+  const both = rule('.stage-tile .song-tile__title,\n.stage-tile .song-tile__artist');
+  assert.match(both, /white-space: nowrap;/);
+  assert.match(both, /font-size: calc\(var\(--text-fit-max\) \* var\(--text-fit-scale, 1\)\);/);
+  assert.match(rule(".stage-tile :is(.song-tile__title, .song-tile__artist)[data-lines='2']"), /white-space: normal;\n  text-wrap: balance;/);
+  // Two lines of each fit the cover's 132 px: 2 × 32 × 1.15 + 2 × 23 × 1.2 + the 1 px gap.
+  assert.ok(2 * 32 * 1.15 + 2 * 23 * 1.2 + 1 <= 132);
+  // A missing cover: the words take its column (they had wrapped in the cover's 132 px beside an empty column).
+  assert.match(rule(".stage-tile > .song-tile__cover[data-state='missing']"), /display: none;/);
+  assert.match(rule(".stage-tile:has(> .song-tile__cover[data-state='missing'])"), /grid-template-columns: minmax\(0, 1fr\) auto;/);
+  assert.match(PLAY, /if \(!c \|\| !cover \|\| cover\.dataset\.state === 'missing'\) return;/, 'no cover flies onto a missing one');
+});
+
+test('F71: the tile pushed out of the row moves right with the row, at its opacity, until it is off the screen', () => {
+  // The same length and easing as the tiles sliding one place (t.flyMs, t.fly), no opacity keyframes, as far as a place
+  // along the row or past the screen's right edge, whichever is longer; then retire() takes it away.
+  assert.match(PLAY, /const off = Math\.max\(was\.box\.w \+ this\.slotGap\(\), this\.root\.offsetWidth - was\.box\.x \+ LEAVE_CLEAR_PX\);/);
+  assert.match(PLAY, /el\.style\.opacity = String\(was\.opacity\);\n        out = el\.animate\(\[\{ transform: 'none' \}, \{ transform: `translateX\(\$\{off\}px\)` \}\], \{ duration: t\.flyMs, easing: t\.fly \}\);/);
+  assert.doesNotMatch(PLAY, /translateX\(40px\)/, 'no more the short slide and fade');
+  assert.match(PLAY, /void out\.finished\.catch\(\(\) => \{\}\)\.finally\(\(\) => this\.retire\(tile\)\);/);
+});
+
 test("the ground is the boards' starry night, fixed to the screen like the show page's under the band", () => {
   assert.ok(TOKENS.includes('--sky-stars-large-size: 170px 170px, 104px 104px'));
   const ground = rule('.stage__backdrop,\n.stage__drum-cover');

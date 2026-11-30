@@ -114,7 +114,7 @@
   /* Motion lengths that tokens.css doesn't have yet (ANIMATIONS.md numbers) */
   --stage-dur-fly: 650ms; /* `spin`: the title flies into the row, the tiles slide one place on (F3) */
   --stage-dur-fly-fade: 300ms; /* … its cross-fade with reduced motion */
-  --stage-dur-tile-leave: 400ms; /* … and the oldest tile slides out of the row */
+  --stage-dur-tile-leave: 400ms; /* … and a cancelled Spin's card fades where it is (the oldest tile is pushed out with the slide, F71) */
   --stage-dur-tile-slide: var(--dur-base);
   --stage-artist-delay: 120ms;
   --stage-dur-vignette: 3s;
@@ -1515,8 +1515,52 @@
   opacity: 0.84;
 }
 
-.song-tile__cover[data-state='missing'] {
+.stage-tile > .song-tile__cover[data-state='missing'] {
   display: none;
+}
+
+/* A tile whose cover is missing: its words take the cover's column too (the hidden cover left the grid's first column,
+   132 px, to the title, which wrapped there beside an empty column). */
+.stage-tile:has(> .song-tile__cover[data-state='missing']) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* F62 (the user: «the song title and artist in the projector that are on the bottom cards, can have a slightly bigger
+   font size»): the row's tiles (render/parts.ts SongTile, `stage-tile`, wherever the tile is: in the row, flying, on its
+   way out) set their title and artist a little bigger than the design system's tile (30 and 22 px), and fit them as the
+   title under the drum does (D344, render/text-fit.ts): from the largest size each shrinks until it fits one line, down
+   to its floor, then wraps to two balanced lines at the floor; under the floor only when even that can't fit. Never «…»,
+   never a word broken. The title 36 px, its floor 32; the artist 26, its floor 23: at 16:9 and wider nearly every 2026
+   title shows at 36 px on one line, and at 4:3 (the narrowest, 249 px of text) the long ones wrap at 32, only «All I
+   Want for Christmas Is You» (30) and the one word «SUPERESTRELLA» (29) under the floor. Two lines of each stay inside
+   the cover's height (130 of 132 px), so the tile never grows. */
+.stage-tile .song-tile__title,
+.stage-tile .song-tile__artist {
+  min-width: 0;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: calc(var(--text-fit-max) * var(--text-fit-scale, 1));
+}
+
+.stage-tile .song-tile__title {
+  --text-fit-max: 36px;
+  --text-fit-min: 32px;
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+.stage-tile .song-tile__artist {
+  --text-fit-max: 26px;
+  --text-fit-min: 23px;
+  text-overflow: clip;
+}
+
+.stage-tile :is(.song-tile__title, .song-tile__artist)[data-lines='2'] {
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* The row moves as the title becomes its first tile (`spin`) and on a landing whose Spin wasn't seen (`landing`):

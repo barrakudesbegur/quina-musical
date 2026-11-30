@@ -69,6 +69,10 @@ interface Timing {
 /** The end of a flight into the row in which its copies and the tile's own words and cover cross-fade (`flyDown`). */
 const LAND = 0.08;
 
+/** How far past the screen's right edge a tile pushed out of the row goes before it is taken away (its drop shadow and
+ * frame wholly gone), in scene px. */
+const LEAVE_CLEAR_PX = 24;
+
 /** A change met after a gap this long between frames (the scene was away, or it is the first) shows without moving. */
 const STALE_TICK_MS = 500;
 
@@ -204,6 +208,11 @@ export class PlayScene implements SceneRenderer<PlayView> {
     this.recent.replaceChildren(...row);
     if (before && from) this.move(before, from, layout, left);
     else for (const [, tile] of left) this.retire(tile);
+  }
+
+  /** The row's gap between tiles (scene px): a place along the row is a tile's width and this. */
+  private slotGap(): number {
+    return parseFloat(getComputedStyle(this.recent).columnGap) || 0;
   }
 
   /** A tile back with the spares, empty and in no place. */
@@ -360,7 +369,11 @@ export class PlayScene implements SceneRenderer<PlayView> {
         out = el.animate([{ opacity: was.opacity }, { opacity: 0 }], { duration: t.fadeMs, easing: 'linear' });
         if (songId === backToTitle) appear(this.now, t.fadeMs, 0);
       } else {
-        out = el.animate([{ transform: 'none', opacity: was.opacity }, { transform: 'translateX(40px)', opacity: 0 }], { duration: t.leaveMs, easing: t.leave });
+        // F71: pushed out by the row: it moves right with the row's shift (the same length and easing as the tiles moving
+        // one place), at its own opacity all the way, until it is wholly past the screen's right edge, and goes there.
+        const off = Math.max(was.box.w + this.slotGap(), this.root.offsetWidth - was.box.x + LEAVE_CLEAR_PX);
+        el.style.opacity = String(was.opacity);
+        out = el.animate([{ transform: 'none' }, { transform: `translateX(${off}px)` }], { duration: t.flyMs, easing: t.fly });
       }
       void out.finished.catch(() => {}).finally(() => this.retire(tile));
     }
@@ -415,7 +428,8 @@ export class PlayScene implements SceneRenderer<PlayView> {
     words(this.artist, from.artist, tile.querySelector<HTMLElement>('.song-tile__artist'));
     const cover = tile.querySelector<HTMLElement>('.song-tile__cover');
     const c = from.cover;
-    if (!c || !cover) return;
+    // A tile with its cover missing shows none: nothing for the drum's cover to land on.
+    if (!c || !cover || cover.dataset.state === 'missing') return;
     const onto = final(this.box(cover.getBoundingClientRect()));
     const ghost = h('div', 'play__ghost-cover');
     Object.assign(ghost.style, { left: `${c.box.x}px`, top: `${c.box.y}px`, width: `${c.box.w}px`, height: `${c.box.h}px`, backgroundImage: c.image, borderWidth: `${c.border}px`, borderRadius: `${c.radius}px` });
@@ -458,6 +472,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
   private refit(): void {
     this.titleFit.refit();
     this.artistFit.refit();
+    for (const tile of this.tiles.values()) tile.refit();
   }
 
   paintHeat(look: GarlandLook): void {

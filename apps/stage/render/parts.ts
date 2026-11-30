@@ -9,6 +9,7 @@ import { roughCountdown, sameCountdown, type RoughCountdown } from '../model/tim
 import { clockParts } from '../../../packages/rules/time.ts';
 import { STAGE_TEXT, type CountdownContext } from '../strings.ts';
 import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
+import { FitLine } from './text-fit.ts';
 import { loopRepeats, panTiming, sponsorPage, stripRows } from '../model/sponsors.ts';
 import { logoTileElement } from '../../../packages/ui/components/sponsors-dom.ts';
 import { ninoFor, type NinoMoment } from '../../../packages/ui/concepts.ts';
@@ -211,14 +212,27 @@ function tile(s: SponsorView, copy: boolean): HTMLElement {
 export class SongTile {
   readonly root: HTMLElement;
   private readonly tile: ReturnType<typeof songTileElement>;
+  /** The title and artist shrink to fit, then wrap, never «…» (D344, F62: from a size a little over the design system's
+   * tile, stage.css `.stage-tile`). */
+  private readonly fits: { line: FitLine; text: () => string }[];
 
   constructor(tag: 'li' | 'div' = 'li') {
-    this.tile = songTileElement({ layout: 'tile', tag, fallback: 'empty' });
+    this.tile = songTileElement({ layout: 'tile', tag, fallback: 'empty', className: 'stage-tile' });
     this.root = this.tile.root;
+    this.fits = ['.song-tile__title', '.song-tile__artist'].flatMap((selector) => {
+      const el = this.root.querySelector<HTMLElement>(selector);
+      return el ? [{ line: new FitLine(el), text: () => el.textContent ?? '' }] : [];
+    });
   }
 
   set(song: StageSong | null): void {
     this.tile.set(song);
+    for (const fit of this.fits) fit.line.fit(fit.text());
+  }
+
+  /** Fit again, after the fonts changed. */
+  refit(): void {
+    for (const fit of this.fits) fit.line.refit();
   }
 }
 
