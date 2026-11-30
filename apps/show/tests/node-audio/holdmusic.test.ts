@@ -1,8 +1,8 @@
 // F72: «Música d'error only plays the mario kart song, … a random one should play after the fanfare». HoldMusic picks a
-// mood's track at random (a seeded random here), never the one that started last; replace() picks again even over a
-// track of that mood (each failed Check's fail song); a track that fails to load sits that start out and is tried again
-// later; and a track that waits for the fail fanfare's end is silent until then, even when stopped before it starts.
-// Synthetic tracks (no night's files needed).
+// mood's track at random (a seeded random here), never the one heard last (a pick stopped before it came in was never
+// heard); replace() picks again even over a track of that mood (each failed Check's fail song); a track that fails to
+// load sits that start out and is tried again later; and a track that waits for the fail fanfare's end is silent until
+// then, even when stopped before it starts, as is a voice Pausa resumes. Synthetic tracks (no night's files needed).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
@@ -37,18 +37,20 @@ function holdOf(random: () => number, names: readonly string[]): { ctx: OfflineA
   return { ctx, hold };
 }
 
-/** The track each of `count` replace() calls of `mood` starts. */
+/** The track each of `count` replace() calls of `mood` starts, each heard (it plays half a second) before the next. */
 async function picks(hold: HoldMusic, mood: HoldMusicMood, count: number): Promise<string[]> {
   const out: string[] = [];
   for (let k = 0; k < count; k++) {
     await hold.replace({ mood, at: 0, fadeSec: 0.1 });
-    assert.ok(hold.voice, `start ${k}: a voice`);
-    out.push(hold.voice.title);
+    const voice = hold.voice;
+    assert.ok(voice, `start ${k}: a voice`);
+    out.push(voice.title);
+    hold.stop({ at: voice.startAt + 0.5 });
   }
   return out;
 }
 
-test('F72: each start picks one of the mood\'s tracks at random, never the one that started last; all three come up', async () => {
+test('F72: each start picks one of the mood\'s tracks at random, never the one heard last; all three come up', async () => {
   const { hold } = holdOf(seededRandom(7), ['directed-by', 'mkwii-low-place', 'windows']);
   const played = await picks(hold, 'error', 30);
   played.forEach((title, k) => k && assert.notEqual(title, played[k - 1], `start ${k}: ${title} twice in a row`));
@@ -147,4 +149,58 @@ test('F72: a fail song waiting for the fanfare is silent until it comes in, even
   // Stopped half a second before it would come in: never heard (its gain glides from 0, not from the default 1).
   const { result: stopped } = await render(0.5);
   assert.ok(db(rmsOf(stopped, 0, at(2.5))) < -80, `stopped before it came in: ${db(rmsOf(stopped, 0, at(2.5))).toFixed(1)} dBFS`);
+});
+
+test('F72: a pick stopped before it comes in was never heard: the track heard before it is still the one not to repeat', async () => {
+  // Always the first of the tracks left (random 0).
+  const { hold } = holdOf(() => 0, ['a', 'b', 'c']);
+  assert.deepEqual(await picks(hold, 'error', 1), ['a'], 'a is heard');
+  // A failed Check's pick, for its fanfare's end (5 s); an Enrere or a Spin before then stops it unheard…
+  await hold.replace({ mood: 'error', at: 5, fadeSec: 0.1 });
+  assert.equal(hold.voice?.title, 'b');
+  hold.stop({ fadeSec: 1.2 });
+  assert.equal(hold.last.get('error')?.name, 'a', 'b never came in');
+  // …so the next fail never plays a again (the old rule counted b, and picked a: twice in a row as heard).
+  assert.deepEqual(await picks(hold, 'error', 1), ['b']);
+  // Pausa before a pick comes in saves it unheard; dropped (Next out of Pausa), it never counts either.
+  await hold.replace({ mood: 'error', at: 5, fadeSec: 0.1 });
+  assert.equal(hold.voice?.title, 'a');
+  assert.ok(hold.suspend());
+  assert.equal(hold.last.get('error')?.name, 'b');
+  // Resumed and heard, it does.
+  await hold.replace({ mood: 'error', at: 5, fadeSec: 0.1 });
+  const saved = hold.suspend();
+  assert.ok(saved && saved.track.name === 'a' && saved.posSec === 0, 'saved from its start');
+  hold.resume(saved);
+  const resumed = hold.voice;
+  assert.ok(resumed);
+  hold.stop({ at: resumed.startAt + 0.5 });
+  assert.equal(hold.last.get('error')?.name, 'a');
+});
+
+test('F72: a voice Pausa resumes is silent until it comes back, even when replaced before then', async () => {
+  const at = (sec: number) => Math.round(sec * SR);
+  const { result: out } = await renderWithSuspends(async () => {
+    const ctx = new OfflineAudioContext(2, Math.round(2.5 * SR), SR);
+    const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
+    hold.tracks = [track('a', 'error', sine(ctx, 440)), track('b', 'error', sine(ctx, 550))];
+    await hold.start({ mood: 'error', at: 0, fadeSec: 0.05 });
+    const steps = [
+      // Pausa at 0.3 s; it ends at 0.6 s, the voice due back at 1.5 s (a lead, as PAUSA.resumeLeadSec is)…
+      { at: 0.3, run: () => {
+        saved = hold.suspend({ fadeSec: 0.1 });
+      } },
+      { at: 0.6, run: () => {
+        assert.ok(saved);
+        hold.resume(saved, { at: 1.5, fadeSec: 0.5 });
+      } },
+      // …and the fail Hold after Pausa picks at 0.9 s (what plays goes over the pick's 2 s fade-in), its track due at 2.4 s.
+      { at: 0.9, run: () => hold.replace({ mood: 'error', at: 2.4, fadeSec: 2 }) },
+    ];
+    let saved: ReturnType<HoldMusic['suspend']> = null;
+    return channelsOf(await renderSuspended(ctx, steps));
+  });
+  assert.ok(db(rmsOf(out, 0, at(0.3))) > -40, 'it plays before Pausa');
+  // The resumed voice glides from 0 (its gain was 1 until its start): nothing until the new pick.
+  assert.ok(db(rmsOf(out, at(0.6), at(2.4))) < -80, `the replaced resume stays silent: ${db(rmsOf(out, at(0.6), at(2.4))).toFixed(1)} dBFS`);
 });

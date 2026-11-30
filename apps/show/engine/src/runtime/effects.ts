@@ -40,11 +40,12 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'holdMusic': {
       // A new pick each time (F72): what plays gives way at once (the Celebration's loop, a set, the Hold music
       // playing, of any mood), and the pick comes in at `at`.
+      const outSec = effect.outSec ?? effect.fadeSec;
       if (effect.switch) {
-        winningLoop.stop({ fadeSec: effect.fadeSec });
-        stopSets(core, { fadeSec: effect.fadeSec });
+        winningLoop.stop({ fadeSec: outSec });
+        stopSets(core, { fadeSec: outSec });
       }
-      return void holdMusic.replace({ at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: effect.mood }).catch((e) => host.log.error('hold music', e));
+      return void holdMusic.replace({ at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: effect.mood }, outSec).catch((e) => host.log.error('hold music', e));
     }
     case 'songToHoldMusic':
       return songToHoldMusic(core, effect.at, effect.fadeSec, effect.mood);

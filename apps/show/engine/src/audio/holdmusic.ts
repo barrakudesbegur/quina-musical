@@ -5,7 +5,7 @@
 // cache/hold/<name>.flac (served at /holdaudio/) and picks seamless whole-bar loops (data/hold/<name>.json).
 // Moods come from the folder: hold/ is fail music (category "error"), celebration/ is victory music, intro/ the
 // rounds' intro. A mood with no track plays nothing (never another mood's). Each start picks one of the mood's tracks at
-// random, never the one that started last (F72).
+// random, never the one heard last (F72).
 // Loops always start and end inside the track (never a restart from the top), on checked seams. Hold music is never a pool song, so players can't
 // mistake it for one.
 import { isRecord } from './loader.ts';
@@ -89,8 +89,9 @@ export interface HoldTrackLabel {
   cover: string | null;
 }
 
-/** The loop playing now, of `mood`. */
+/** The loop playing now, of `mood`, a loop of `track`. */
 interface HoldVoice {
+  track: HoldTrack;
   source: AudioBufferSourceNode;
   gain: GainNode;
   lpf: BiquadFilterNode;
@@ -109,6 +110,7 @@ interface HoldVoice {
 
 /** A voice Pausa took off (D128): it comes back from where it was. */
 export interface SuspendedHold {
+  track: HoldTrack;
   buffer: AudioBuffer;
   posSec: number;
   loopStartSec: number;
@@ -143,7 +145,11 @@ export class HoldMusic {
   tracks: HoldTrack[];
   voice: HoldVoice | null;
   starting: Promise<void> | null;
-  /** Per mood, the track that started last: the next pick of that mood is another one when it has one (F72). */
+  /**
+   * Per mood, the track heard last: the next pick of that mood is another one when it has one (F72). A voice counts once
+   * it has come in, as it leaves (heard()): one stopped before then (an Enrere or a Spin before the fail fanfare's end,
+   * a pick Pausa dropped) was never heard, and the track heard before it is still the one not to repeat.
+   */
   last: Map<HoldMusicMood, HoldTrack>;
   /** Uniform in [0, 1): secure on the night, seeded in tests. */
   readonly random: () => number;
@@ -240,9 +246,9 @@ export class HoldMusic {
   }
 
   /**
-   * One of the mood's tracks at random, never the one of that mood that started last when it has another (F72: «a
-   * random one should play», so the same fail music doesn't come back twice in a row), nor one in `skip` (it failed
-   * to load for this start). Null when none is left: a mood with no track has nothing to play (never another mood's
+   * One of the mood's tracks at random, never the one of that mood heard last when it has another (F72: «a random one
+   * should play», so the same fail music doesn't come back twice in a row), nor one in `skip` (it failed to load for
+   * this start). Null when none is left: a mood with no track has nothing to play (never another mood's
    * tracks, D366).
    */
   pick(mood: HoldMusicMood, skip: ReadonlySet<HoldTrack> = new Set()): HoldTrack | null {
@@ -263,12 +269,11 @@ export class HoldMusic {
 
   /**
    * A newly picked track of `mood` (each failed Check's fail song, F72), even over one of that mood: the loop playing,
-   * whatever its mood, fades out at once over `fadeSec`, while the pick (never the track that started last) comes in
-   * at `at`.
+   * whatever its mood, fades out at once over `outSec`, while the pick (never the track heard last) comes in at `at`.
    */
-  async replace(options: HoldMusicStart): Promise<void> {
+  async replace(options: HoldMusicStart, outSec = options.fadeSec ?? 1.2): Promise<void> {
     if (this.starting) await this.starting.catch(() => {});
-    this.stop({ fadeSec: options.fadeSec ?? 1.2 });
+    this.stop({ fadeSec: outSec });
     return this.start(options);
   }
 
@@ -302,7 +307,6 @@ export class HoldMusic {
       }
     }
     if (this.voice) return this.setLevel(levelDb, 0.5); // started meanwhile
-    this.last.set(asked, track);
     // Always the preferred body loop when there is one; otherwise the bar loops take turns.
     const index = track.preferred ? 0 : track.next % track.loops.length;
     const loop = track.loops[index];
@@ -331,7 +335,7 @@ export class HoldMusic {
     source.start(when);
     const grid = loop.bars ? loopGrid({ startAt: when, offsetSec: 0, loopStartSec: source.loopStart, loopEndSec: source.loopEnd, bars: loop.bars, beatsPerBar: loop.beatsPerBar }) : null;
     this.voice = {
-      source, gain, lpf, title: `${track.title}${track.loops.length > 1 ? ` · loop ${index + 1}` : ''}`, trackGain, levelDb, mood: asked, grid,
+      track, source, gain, lpf, title: `${track.title}${track.loops.length > 1 ? ` · loop ${index + 1}` : ''}`, trackGain, levelDb, mood: asked, grid,
       startAt: when, offsetSec: 0, bars: loop.bars, beatsPerBar: loop.beatsPerBar,
     };
     // One line per track started, so the log says which one played (F72: the console names it only by its kind).
@@ -353,7 +357,7 @@ export class HoldMusic {
     const t = Math.max(at, this.ctx.currentTime);
     const posSec = loopPosition(voice.offsetSec, t - voice.startAt, voice.source.loopStart, voice.source.loopEnd);
     const saved: SuspendedHold = {
-      buffer, posSec, loopStartSec: voice.source.loopStart, loopEndSec: voice.source.loopEnd, title: voice.title, trackGain: voice.trackGain,
+      track: voice.track, buffer, posSec, loopStartSec: voice.source.loopStart, loopEndSec: voice.source.loopEnd, title: voice.title, trackGain: voice.trackGain,
       levelDb: voice.levelDb, mood: voice.mood, bars: voice.bars, beatsPerBar: voice.beatsPerBar,
     };
     this.stop({ at: t, fadeSec });
@@ -374,12 +378,14 @@ export class HoldMusic {
     lpf.type = 'lowpass';
     lpf.frequency.value = 22000;
     const gain = ctx.createGain();
+    // Silent until `when`, as a new pick is: a replace() or stop() before then glides from 0, never from 1.
+    gain.gain.value = 0;
     gain.gain.setValueAtTime(0, when);
     gain.gain.linearRampToValueAtTime(saved.trackGain * 10 ** (saved.levelDb / 20), when + Math.max(0.05, fadeSec));
     source.connect(lpf).connect(gain).connect(this.out(saved.mood));
     source.start(when, saved.posSec);
     const grid = saved.bars ? loopGrid({ startAt: when, offsetSec: saved.posSec, loopStartSec: saved.loopStartSec, loopEndSec: saved.loopEndSec, bars: saved.bars, beatsPerBar: saved.beatsPerBar }) : null;
-    this.voice = { source, gain, lpf, title: saved.title, trackGain: saved.trackGain, levelDb: saved.levelDb, mood: saved.mood, grid, startAt: when, offsetSec: saved.posSec, bars: saved.bars, beatsPerBar: saved.beatsPerBar };
+    this.voice = { track: saved.track, source, gain, lpf, title: saved.title, trackGain: saved.trackGain, levelDb: saved.levelDb, mood: saved.mood, grid, startAt: when, offsetSec: saved.posSec, bars: saved.bars, beatsPerBar: saved.beatsPerBar };
   }
 
   /**
@@ -390,6 +396,7 @@ export class HoldMusic {
     const voice = this.voice;
     if (!voice) return null;
     this.voice = null;
+    this.heard(voice, Infinity); // it plays on in the Interval
     voice.gain.disconnect();
     return {
       title: voice.title,
@@ -417,12 +424,18 @@ export class HoldMusic {
     this.voice.levelDb = levelDb;
   }
 
+  /** A voice leaves at `t`: its track is the one heard last of its mood if it had come in by then (F72). */
+  heard(voice: HoldVoice, t: number): void {
+    if (t > voice.startAt) this.last.set(voice.mood, voice.track);
+  }
+
   // Leave: the low-pass closes while it fades, so the next song's build comes out of it.
   stop({ at = this.ctx.currentTime, fadeSec = 1.2 }: { at?: number; fadeSec?: number } = {}): void {
     const voice = this.voice;
     if (!voice) return;
     this.voice = null;
     const t = Math.max(at, this.ctx.currentTime);
+    this.heard(voice, t);
     voice.gain.gain.cancelScheduledValues(t);
     voice.gain.gain.setValueAtTime(voice.gain.gain.value, t);
     voice.gain.gain.linearRampToValueAtTime(0, t + fadeSec);
@@ -436,6 +449,7 @@ export class HoldMusic {
 
   kill(): void {
     if (!this.voice) return;
+    this.heard(this.voice, this.ctx.currentTime);
     try {
       this.voice.source.stop();
     } catch {}

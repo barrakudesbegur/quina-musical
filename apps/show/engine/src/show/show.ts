@@ -334,6 +334,9 @@ export interface HoldMusicEffect {
   mood: HoldMood;
   /** Another bed (Hold music of another mood, the Celebration's or the Interval's music) cross-fades to it. */
   switch: boolean;
+  /** How fast what plays gives way; absent: over `fadeSec`. A fail song under a failed Check goes under its fanfare as
+   * the revealed song does (FLOW.check.endFadeSec, F72). */
+  outSec?: number;
 }
 /** The song washes out (over `fadeSec`, from now) into a newly picked track of `mood`, which comes in at `at` (F72). */
 export interface SongToHoldMusicEffect {
@@ -630,6 +633,9 @@ export interface CheckRun {
   failAt: number | null;
   /** After a fail cue: when its fanfare ends, where the fail song comes in (F72: «after the fanfare»). */
   fanfareEndAt: number | null;
+  /** The last card's fail cue already picked the fail song that follows its fanfare (a fail song played under the
+   * Check, F72): the round's Hold picks none. */
+  failSongPicked: boolean;
   /** After the last card's pass cue: when its Celebration starts (its plaque shows meanwhile). */
   passAt: number | null;
 }
@@ -2721,14 +2727,14 @@ export class Show {
   /**
    * A failed Check's fail songs (D366: only there): the song washes out into them, or other music cross-fades to them.
    * Each one picks a track again (F72), even over the fail song of a fail before: it comes in at `at` (after the
-   * fanfare), and what plays gives way at once.
+   * fanfare), and what plays gives way at once (over `outSec`, absent: as the pick fades in).
    */
-  failMusic(at = this.env.now()) {
+  failMusic(at = this.env.now(), outSec?: number) {
     const mood: HoldMood = 'error';
     if (this.current) {
       this.out.push({ type: 'songToHoldMusic', at, fadeSec: 3, mood });
       this.current = null;
-    } else this.out.push({ type: 'holdMusic', at, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.holdMusicFadeInSec, mood, switch: this.holdMusic || this.bed != null });
+    } else this.out.push({ type: 'holdMusic', at, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.holdMusicFadeInSec, mood, switch: this.holdMusic || this.bed != null, ...(outSec != null ? { outSec } : {}) });
     this.holdMusic = true;
     this.holdMusicMood = mood;
     this.bed = null;
@@ -3215,7 +3221,7 @@ export class Show {
     // Its next press: another reveal, or the cue once the reveals are over (as `reveal` leaves it).
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
-    this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, passAt: null };
+    this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, passAt: null };
     this.waitForPress(this.check);
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
@@ -3393,7 +3399,8 @@ export class Show {
       return true;
     }
     if (run.nextAt != null && now >= run.nextAt && this.autoCheck) return this.maybeAutoCheck();
-    if (run.failAt != null && now >= run.failAt) {
+    // The fail moment's Hold waits for Pausa's end, as the Celebration does (its music would start over Pausa's).
+    if (run.failAt != null && now >= run.failAt && !this.pause) {
       run.failAt = null;
       // A claim that came in meanwhile is checked first.
       if (this.claims.some((c) => c.status === 'queued' || c.status === 'reviewing')) {
@@ -3454,8 +3461,18 @@ export class Show {
     if (pass) return this.finishBatch(true);
     // The last card failed: the Celebration of an earlier one waits for one more press; else its ✗ shows for a moment,
     // as between two cards, and the round goes back to the fail moment's Hold.
-    if (this.batchWinners().length) this.celebrationNext = { claimId: claim.claimId, step: run.info.revealed.length + 1 };
-    else run.failAt = this.env.now() + FLOW.check.nextCardSec;
+    if (this.batchWinners().length) {
+      this.celebrationNext = { claimId: claim.claimId, step: run.info.revealed.length + 1 };
+      return;
+    }
+    run.failAt = this.env.now() + FLOW.check.nextCardSec;
+    // A fail song from a fail before plays under the Check (no song, no bed): it goes under the fanfare now, as the
+    // revealed song does, and a newly picked one comes in at the fanfare's end, so nothing but the fanfare plays between
+    // them (F72: «a random one should play after the fanfare»). Never in Pausa: the Hold, after it, picks then.
+    if (!this.pause && !this.current && this.holdMusic && this.bed == null && !this.batch?.celebration) {
+      this.failMusic(Math.max(this.env.now(), run.fanfareEndAt ?? 0), FLOW.check.endFadeSec);
+      run.failSongPicked = true;
+    }
   }
 
   /**
@@ -3578,6 +3595,7 @@ export class Show {
     const batch = this.batch;
     const won = this.batchWinners();
     const fanfareEndAt = this.check?.fanfareEndAt ?? null;
+    const failSongPicked = this.check?.failSongPicked ?? false;
     this.batch = null;
     this.autoCheck = false;
     this.celebrationNext = null;
@@ -3600,7 +3618,8 @@ export class Show {
     this.hold = { since: this.hold?.since ?? this.env.now(), reason, ducked: true };
     this.timers.autoAt = null;
     // The fail song comes in after the last card's fail fanfare (F72); what plays under it washes out from now (D366).
-    if (reason === 'checkFailed') this.failMusic(Math.max(this.env.now(), fanfareEndAt ?? 0));
+    // A fail song under the Check was replaced on the cue already.
+    if (reason === 'checkFailed' && !failSongPicked) this.failMusic(Math.max(this.env.now(), fanfareEndAt ?? 0));
   }
 
   /** The Check on screen as the state and events show it (auto as it applies to this Check). */

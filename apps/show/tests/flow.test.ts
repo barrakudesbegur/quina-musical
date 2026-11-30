@@ -369,32 +369,71 @@ test('F72: the fail song comes in as the fail fanfare ends; the song under the C
   assert.ok(at != null && Math.abs(at - plain.clock.t) < 0.1);
 });
 
-test('F72: every failed Check picks a fail song again after its fanfare, even while the fail song of the fail before plays', () => {
+/** Normal cards with nothing complete after the first songs of QUEUE: each one's Claim fails. */
+const losers = allCards.filter((c) => c.type === 'normal' && c.id !== card.id && c.id <= 200 && cardSongIds(c).every((row) => row.some((id) => !QUEUE.slice(0, 14).includes(id))));
+const failStart = (effects: readonly Effect[]) => effects.find((e): e is EffectOf<'holdMusic' | 'songToHoldMusic'> => e.type === 'holdMusic' || e.type === 'songToHoldMusic');
+
+/** A failed Claim of `loserCard`, its cue pressed: the cue's effects and when it was pressed. */
+function failClaim(h: Harness, loserCard: Card): { cue: Effect[]; cueAt: number } {
+  h.send('claim', { cardId: loserCard.id });
+  const claim = h.show.claims.at(-1);
+  assert.ok(claim);
+  const cue = h.pressCue(claim.claimId);
+  assert.deepEqual(sfxNames(cue), [FLOW.failureFanfare]);
+  return { cue, cueAt: h.clock.t };
+}
+
+test('F72: every failed Check picks a fail song again after its fanfare; a fail song under the Check goes under the fanfare at its cue', () => {
   const h = flow(3, { env: { soundSec: fanfareSec } });
   landSongs(h, 3);
-  const losers = allCards.filter((c) => c.type === 'normal' && c.id !== card.id && c.id <= 200 && cardSongIds(c).every((row) => row.some((id) => !QUEUE.slice(0, 14).includes(id))));
   assert.ok(losers.length >= 3);
   const starts: EffectOf<'holdMusic' | 'songToHoldMusic'>[] = [];
   for (const [k, loserCard] of losers.slice(0, 3).entries()) {
-    h.send('claim', { cardId: loserCard.id });
-    const claim = h.show.claims.at(-1);
-    assert.ok(claim);
-    h.pressCue(claim.claimId);
-    const cueAt = h.clock.t;
+    const { cue, cueAt } = failClaim(h, loserCard);
     const back = h.advance(FLOW.check.nextCardSec + 0.1);
     assert.equal(h.show.hold?.reason, 'checkFailed', `fail ${k + 1}: back in the Hold`);
-    const start = back.find((e): e is EffectOf<'holdMusic' | 'songToHoldMusic'> => e.type === 'holdMusic' || e.type === 'songToHoldMusic');
+    // The first: the round's song washes out from the Hold (D366). The next two: the fail song of the fail before goes
+    // on the cue, under the fanfare, as the revealed song does; the Hold picks none.
+    const start = k === 0 ? failStart(back) : failStart(cue);
     assert.ok(start, `fail ${k + 1}: a fail song is picked`);
+    if (k > 0) assert.equal(failStart(back), undefined, `fail ${k + 1}: the Hold picks no other`);
     assert.equal(start.mood, 'error');
     assert.ok(Math.abs(start.at - (cueAt + FANFARE_SEC)) < 1e-9, `fail ${k + 1}: in at the fanfare's end`);
     starts.push(start);
     assert.ok(h.show.holdMusic && h.show.current == null);
     h.advance(10); // the fail song plays on: no «Reprèn» before the next Claim
   }
-  // The first washes the round's song out; the next two pick again over the fail song playing (the user's three fails
-  // at 3:06 am heard one Mario Kart track under three fanfares).
+  // The user's three fails at 3:06 am heard one Mario Kart track under three fanfares.
   assert.deepEqual(starts.map((e) => e.type), ['songToHoldMusic', 'holdMusic', 'holdMusic']);
-  assert.ok(starts.slice(1).every((e) => e.type === 'holdMusic' && e.switch && e.levelDb === HOLD.holdMusicLevelDb && e.fadeSec === HOLD.holdMusicFadeInSec));
+  assert.ok(starts.slice(1).every((e) => e.type === 'holdMusic' && e.switch && e.levelDb === HOLD.holdMusicLevelDb && e.fadeSec === HOLD.holdMusicFadeInSec && e.outSec === FLOW.check.endFadeSec));
+});
+
+// (A cue can't come in Pausa: the Check's presses are refused then, and auto waits.)
+test('F72: Pausa in the ✗ moment: the fail Hold waits for its end, and nothing starts a fail song or stops Pausa\'s music meanwhile', () => {
+  const music = (effects: readonly Effect[]) => effects.filter((e) => e.type === 'holdMusic' || e.type === 'songToHoldMusic');
+  // The first fail, over the round's song: the song is saved with Pausa, and washes out into a pick after it.
+  const h = flow(3, { env: { soundSec: fanfareSec } });
+  landSongs(h, 3);
+  failClaim(h, losers[0]);
+  h.send('pause', { on: true });
+  const during = h.advance(FLOW.check.nextCardSec + 3);
+  assert.deepEqual(music(during), [], 'no fail song over Pausa');
+  assert.ok(h.show.pause && h.show.scene === 'check', "Pausa over the ✗, which waits as a pass's plaque does");
+  const off = h.send('pause', { on: false });
+  assert.ok(find(off, 'resumePlayback'));
+  const after = h.advance(0.1);
+  assert.equal(h.show.hold?.reason, 'checkFailed', 'the fail Hold follows Pausa');
+  assert.ok(Math.abs((find(after, 'songToHoldMusic')?.at ?? -1) - h.clock.t) < 0.1, 'the fail song comes in then (its fanfare is over)');
+  // The second, over the fail song of the first: picked on the cue, before Pausa, so Pausa saves the pick (it hasn't come
+  // in yet) and resumes it, and its Hold picks none.
+  h.advance(10);
+  const { cue } = failClaim(h, losers[1]);
+  assert.equal(failStart(cue)?.type, 'holdMusic');
+  h.send('pause', { on: true });
+  assert.deepEqual(music(h.advance(FLOW.check.nextCardSec + 3)), [], 'no other pick over Pausa (it stopped its music: the probe of 889f7dbb)');
+  h.send('pause', { on: false });
+  assert.deepEqual(music(h.advance(0.1)), [], 'the pick Pausa saved comes back');
+  assert.equal(h.show.hold?.reason, 'checkFailed');
 });
 
 test("D345: Back of the round's first landing puts back the intro the first Spin built out of; Back twice steps back a song each time", () => {
