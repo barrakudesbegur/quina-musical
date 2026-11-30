@@ -75,8 +75,8 @@ The Break's big button dropped «primer anuncieu els premis» for its subtitle �
 
 ### U280 · The Hold's time shown twice (D409)
 The time is now in the Parlem or Aguanta button's corner («0:14»), and «Ara sona»'s chip still says «Parlem · des de fa 0:14». The user hasn't commented on the chip.
-- (a) The chip loses its time (the build agent's lean).
-- (b) Keep both (built).
+- (a) Keep both (built).
+- (b) The chip loses its time (the build agent's lean; the questions page's 30 recommends it).
 
 ### U281 · «Revelar premis» and the special round's rules between rounds (D411, D412)
 Both live only in the Premis tab, which is off in the Break and absent at the intro; the prizes reveal themselves at the intro.
