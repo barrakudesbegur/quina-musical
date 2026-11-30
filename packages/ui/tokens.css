@@ -201,12 +201,18 @@
   --dur-check-step: 400ms;
   --dur-celebrate: 1200ms;
   --dur-hold-confirm: 900ms; /* long press to confirm a risky action */
+  /* Ordering (ANIMATIONS.md › Ordering) */
+  --dur-page: 340ms; /* a page slides inside a drawer (bar-push, bar-pop) */
+  --dur-fly: 520ms; /* an item flies into the cart bar (add-fly, reorder) */
+  --dur-roll: 260ms; /* a digit rolls (RollingNumber, total-tick) */
   /* The design resources' motion (ANIMATIONS.md › Design resources): press, pattern-pan, ring-in */
   --dur-press: 80ms; /* the piece goes down */
   --dur-press-up: 240ms; /* and springs back up (--ease-bounce) */
   --dur-pattern-pan: 3.2s; /* one period of the on pattern (R3) */
   --dur-default-ring: 200ms; /* a ring fades in (ring-in) */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The keyword ease-in's own curve, so the sheet's and dialog's exits (which fell back to the keyword) keep their motion. */
+  --ease-in: cubic-bezier(0.42, 0, 1, 1);
   /* A spring (ANIMATIONS.md › Easing): fast start, overshoot to 1.11 at 35 %, one swing back to 0.99, settled at 100 %. */
   --ease-bounce: linear(0, 0.06 1.7%, 0.142 3.6%, 0.242 5.6%, 0.497 10.4%, 0.614 12.7%, 0.73 15.2%, 0.824 17.5%, 0.917 20.2%, 0.99 22.9%, 1.045 25.7%, 1.084 28.6%, 1.1 30.6%, 1.11 32.7%, 1.113 35%, 1.11 37.5%, 1.093 41.8%, 1.019 56.1%, 1.002 61.3%, 0.992 66.7%, 0.988 76%, 1);
   /* The same spring let go with a push: past the end to 1.66 at 17 %, one dip to 0.93, settled (corner-press). */
