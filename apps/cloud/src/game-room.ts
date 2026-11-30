@@ -53,7 +53,7 @@ import { WRITE_GUARD, WriteGuard, statementOf, type Statement, type WriteGuardSt
 import { FLOOD_CLOSE, MessageRate, floodReason, type CappedRole } from './domain/rate-cap.ts';
 import { TRY_AGAIN_CLOSE } from './domain/close-codes.ts';
 import { ingest } from './domain/ingest.ts';
-import { projectEntry, projectEvent, type ProjectionContext } from './domain/projection.ts';
+import { breakOfRecord, projectEntry, projectEvent, type ProjectionContext } from './domain/projection.ts';
 import {
   applyPublic,
   emptyPublicState,
@@ -852,6 +852,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
       // The stored journal was checked on the way in, so this should never happen; keep the GameRoom usable.
       console.error(`game ${gameId}: its stored journal does not replay`, error);
     }
+    // A Game in a Break (L11): its countdown is rebuilt from the record, as the engine works it out.
+    const interval = breakOfRecord(record, this.room.plan ?? null, ctx);
+    if (interval) state = applyPublic(state, [{ kind: 'interval', interval }]);
     // Another Game reveals its own rounds: phones see only what this Game revealed.
     state = { ...state, plan: this.publicPlanFor(this.room.plan ?? null, record) };
     this.commit({ ...this.room, game: record, feed: { seq: this.room.feed.seq + 1, state } });

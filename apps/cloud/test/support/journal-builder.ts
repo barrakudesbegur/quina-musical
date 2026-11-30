@@ -73,6 +73,12 @@ export class JournalBuilder {
     return this;
   }
 
+  /** The Break's end as the presenters set it (`intervalEnd`, F31), in a Break. */
+  intervalEnd(endMs: number): this {
+    this.push({ kind: 'interval.end', round: this.round, endMs }, 1_000);
+    return this;
+  }
+
   cards(ranges: string): this {
     this.push({ kind: 'cards.set', ranges }, 1_000);
     return this;

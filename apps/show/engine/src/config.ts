@@ -2,7 +2,7 @@
 // here instead of keeping their own constants; tests may pass overrides where a function takes `config`.
 // (Recipe-internal shapes, such as riser frequencies, still live next to each recipe in plan/recipes.ts.)
 // The numbers the remotes share (Pace limits and presets, sound names) come from @quina/protocol.
-import { DRUMROLL_LAND_AFTER_SEC, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, SFX_NAMES, STINGER_NAMES } from '@quina/protocol';
+import { BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, SFX_NAMES, STINGER_NAMES } from '@quina/protocol';
 import type { PhaseName, SoundName, StingerName, ThrowSong } from '@quina/protocol';
 
 export type { PhaseName } from '@quina/protocol';
@@ -200,7 +200,7 @@ export const SCHEDULE = Object.freeze({
   /** With the songs × the round's Pace, these match 2025's twelve rounds within about 2 minutes each (tests/schedule.test.ts). */
   lineCheckSec: 100, // last year 70–134 s
   bingoCheckSec: 150, // check plus finish, last year 85–220 s
-  intervalSec: 150, // about 2.5 min
+  intervalSec: BREAK_GUIDE_SEC, // about 2.5 min (the cloud rebuilds a Break's countdown with it too)
 });
 
 export const HOLD = Object.freeze({

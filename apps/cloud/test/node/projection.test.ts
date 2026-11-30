@@ -1,8 +1,8 @@
 // The public projection: phones learn the landings, scenes, Check results and winning cards, and nothing private.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultCardType, emptyRecord, extendJournal, PROTOCOL_VERSION, type GameRecord, type JournalEntry, type JournalSettings, type ShowEvent, type ShowState } from '@quina/protocol';
-import { projectEntry, projectEvent, type ProjectionContext } from '../../src/domain/projection.ts';
+import { BREAK_GUIDE_SEC, checkGamePlan, defaultCardType, emptyRecord, extendJournal, PROTOCOL_VERSION, replayJournal, type GameRecord, type JournalEntry, type JournalSettings, type ShowEvent, type ShowState } from '@quina/protocol';
+import { breakOfRecord, projectEntry, projectEvent, type ProjectionContext } from '../../src/domain/projection.ts';
 import { applyPublic, emptyPublicState, PUBLIC_FEED, type PublicChange, type PublicSpin, type PublicState } from '@quina/protocol';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { CLOUD, LINK } from '../../src/config.ts';
@@ -657,4 +657,29 @@ test('every other event is private', () => {
   for (const type of ['journal.entry', 'engine.health', 'command.rejected', 'claim.opened', 'claim.decided', 'celebration.started', 'scene.changed', 'landing.undone']) {
     assert.deepEqual(projectEvent(state, { v: PROTOCOL_VERSION, type } as unknown as ShowEvent, ctx), [], type);
   }
+});
+
+test("a Game in a Break, rebuilt from its journal (L11, F73): the round after and the countdown's end, the presenters' or the plan's, as the engine works it out", () => {
+  const plan = checkGamePlan({
+    v: 3, edition: '26', title: 'Q', prizeReveal: 'perRound', sponsors: [],
+    rounds: [1, 2, 3].map((number) => ({ number, kind: 'normal', line: [], bingo: [] })),
+    schedule: { startAtMs: null, roundMinutes: 25, intervalMinutes: 3, throws: [{ afterRound: 2, minutes: 10 }] }, cheatSheet: { claimRules: [], specialRoundRules: [] },
+  });
+  assert.ok(plan.ok);
+  const toBreak = (b: JournalBuilder) => {
+    const bingo = b.claim(150, 'bingo');
+    return b.scene('check').decide(bingo, 'valid').scene('celebration').scene('interval');
+  };
+  const b = toBreak(new JournalBuilder('g-break').cards('1-180').settings().startRound().land(10));
+  const sinceMs = b.nowMs;
+  assert.deepEqual(breakOfRecord(replayJournal(b.entries), plan.plan, ctx), { nextRound: 2, guideEndMs: sinceMs + 3 * 60_000 + OFFSET }, 'the plan\'s Interval');
+  assert.deepEqual(breakOfRecord(replayJournal(b.entries), null, ctx), { nextRound: 2, guideEndMs: sinceMs + BREAK_GUIDE_SEC * 1000 + OFFSET }, 'no plan: the engine\'s guide');
+  b.intervalEnd(sinceMs + 7 * 60_000);
+  assert.deepEqual(breakOfRecord(replayJournal(b.entries), plan.plan, ctx), { nextRound: 2, guideEndMs: sinceMs + 7 * 60_000 + OFFSET }, "the presenters' end (F31)");
+  // The Break after round 2 has a Throw planned: it is its length.
+  const thrown = toBreak(b.startRound().land(10));
+  assert.deepEqual(breakOfRecord(replayJournal(thrown.entries), plan.plan, ctx), { nextRound: 3, guideEndMs: thrown.nowMs + 10 * 60_000 + OFFSET });
+  // Not in a Break: nothing.
+  assert.equal(breakOfRecord(replayJournal(thrown.startRound().entries), plan.plan, ctx), null);
+  assert.equal(breakOfRecord(emptyRecord('g-new'), plan.plan, ctx), null);
 });

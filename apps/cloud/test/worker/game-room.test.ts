@@ -2,7 +2,7 @@
 // survives the GameRoom restarting, and the export replays to the same record.
 import { createExecutionContext, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { parseResumeToken, projectorMessage, publicPlan, replayJournal, type GamePlan, type IncomingEvent, type JournalEntry } from '@quina/protocol';
+import { BREAK_GUIDE_SEC, parseResumeToken, projectorMessage, publicPlan, replayJournal, type GamePlan, type IncomingEvent, type JournalEntry } from '@quina/protocol';
 import type { CloudMessage } from '../../src/link-protocol.ts';
 import { CLOSE } from '../../src/link-protocol.ts';
 import type { EditionExport, RoomStats } from '../../src/api.ts';
@@ -128,6 +128,38 @@ describe('the laptop and the phones', () => {
     view = await p.view();
     expect(view.state.gameId).toBe('g-a');
     expect(view.state.winners).toHaveLength(2);
+  });
+
+  it("a Game switched to, or resumed in Admin, during a Break keeps its round after and its countdown (L11), with and without the presenters' end", async () => {
+    const inBreak = (gameId: string) => {
+      const b = new JournalBuilder(gameId).cards('1-180').settings().startRound().land(10);
+      const bingo = b.claim(150, 'bingo');
+      return b.scene('check').decide(bingo, 'valid').scene('celebration').scene('interval');
+    };
+    const guide = inBreak('g-guide');
+    const guideSince = guide.nowMs;
+    const moved = inBreak('g-moved');
+    const movedEnd = moved.nowMs + 9 * 60_000;
+    moved.intervalEnd(movedEnd);
+    const other = new JournalBuilder('g-other').startRound().land(2);
+    const { client } = await laptop('g-guide');
+    await upload(client, 'g-guide', guide.entries);
+    await upload(client, 'g-moved', moved.entries);
+    await upload(client, 'g-other', other.entries);
+    const p = await phone();
+    expect((await p.view()).state.interval).toBeNull();
+    // Admin's resume: the countdown the engine counts, from the Break's start (no plan here: the engine's guide).
+    const resumed = await SELF.fetch(`${BASE}/api/resume`, { method: 'POST', body: JSON.stringify({ gameId: 'g-guide' }) });
+    expect(resumed.status).toBe(200);
+    let view = await p.view();
+    expect(view.state.gameId).toBe('g-guide');
+    expect(view.state.interval).toEqual({ nextRound: 2, guideEndMs: guideSince + BREAK_GUIDE_SEC * 1000 });
+    // A laptop switching to the other Game: the end the presenters set (F31).
+    client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId: 'g-moved', lastSeq: moved.entries.length, sentAtMs: now() });
+    await client.until(isType('cloud.plan'), 'the greeting');
+    view = await p.view();
+    expect(view.state.gameId).toBe('g-moved');
+    expect(view.state.interval).toEqual({ nextRound: 2, guideEndMs: movedEnd });
   });
 
   it("the phones' LÍNIA!/QUINA! switch comes from the journal's settings, and is rebuilt with its Game after a switch or a restart", async () => {

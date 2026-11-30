@@ -8,8 +8,8 @@
 // `announceWins` (the phones' LÍNIA!/QUINA!); of the engine's state, besides the pause, Interval and Game end, only the
 // beat of the song heard (`beat`, never the incoming song's before its Spin's transition.scheduled).
 // Times arrive on the laptop's clock and leave on the cloud's (`toCloudMs`).
-import type { GameRecord, JournalEntry, JournalSettings, ShowEvent, ShowState } from '@quina/protocol';
-import { DEFAULT_SIDE, defaultCardType, roundGameEnd, type PublicBeat, type PublicChange, type PublicRound, type PublicSpin, type PublicState } from '@quina/protocol';
+import type { GamePlan, GameRecord, JournalEntry, JournalSettings, ShowEvent, ShowState } from '@quina/protocol';
+import { BREAK_GUIDE_SEC, DEFAULT_SIDE, breakSecAfter, defaultCardType, roundGameEnd, type PublicBeat, type PublicChange, type PublicInterval, type PublicRound, type PublicSpin, type PublicState } from '@quina/protocol';
 import { CLOUD } from '../config.ts';
 
 export interface ProjectionContext {
@@ -206,6 +206,19 @@ function projectState(state: PublicState, show: ShowState, ctx: ProjectionContex
   if (gameEndMs !== state.gameEndMs) changes.push({ kind: 'gameEnd', gameEndMs });
   changes.push(...beatChange(state, show, ctx));
   return changes;
+}
+
+/**
+ * A Game in a Break, rebuilt from its journal alone (L11, F73: a Game switched to, or resumed in Admin): the live state's
+ * countdown isn't journaled, so the Break's round after and its end come from the record, as the engine works them out:
+ * the presenters' end (F31, `interval.end`), else its start plus the Break after that round (a Throw planned there, else
+ * the plan's Interval, else the engine's guide). Null outside a Break. The laptop's next live state replaces it.
+ */
+export function breakOfRecord(record: GameRecord, plan: Pick<GamePlan, 'schedule'> | null, ctx: ProjectionContext): PublicInterval | null {
+  if (record.scene !== 'interval' || !record.round) return null;
+  const after = record.round.number;
+  const endMs = record.intervalEndMs ?? record.sceneSinceMs + 1000 * breakSecAfter(plan, after, BREAK_GUIDE_SEC);
+  return { nextRound: after + 1, guideEndMs: ctx.toCloudMs(endMs) };
 }
 
 /** The phones' LÍNIA!/QUINA! switch from the Game's settings, when it changed (absent means on, as an older journal). */

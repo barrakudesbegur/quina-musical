@@ -45,6 +45,9 @@ export function comingRound(plan: PlannedRounds | null | undefined, number: numb
   return planned ? { number, kind: planned.kind, cardType: roundCardType(planned), side: roundSide(planned) } : null;
 }
 
+/** A Break's countdown guide without a Game plan, in seconds (about 2.5 min): the engine's SCHEDULE.intervalSec. */
+export const BREAK_GUIDE_SEC = 150;
+
 /**
  * How long the Break after round `n` lasts, in seconds: a Throw planned there sets its length (the throw is inside it),
  * else the plan's Interval, else `fallbackSec` (no plan). The engine's countdown guide and the cloud's rebuilt one.
