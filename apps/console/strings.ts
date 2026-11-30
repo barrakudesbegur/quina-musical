@@ -209,9 +209,12 @@ export const S = {
     firstLine: 'Primera línia',
     bingo: 'Quina',
     now: 'Ja hi és',
+    /** The Line confirmed this round: a ✓ on the box (F44), this its name for assistive technology. */
     done: 'Confirmada',
     atLeast: (n: number) => `com a mínim d'aquí a ${n}`,
-    inSongs: (n: number) => (n === 1 ? 'La següent' : `D'aquí a ${n}`),
+    /** The songs until it (F44: just the number on the box, «14»; «D'AQUÍ A 14» didn't fit), and what it says read out. */
+    inSongs: (n: number) => String(n),
+    inSongsLong: (n: number) => (n === 1 ? 'la següent cançó' : `d'aquí a ${n} cançons`),
     never: 'Cap en aquesta quina',
     winners: 'Possibles guanyadors',
     none: 'Encara cap',

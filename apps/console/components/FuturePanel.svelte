@@ -25,6 +25,7 @@
   import { standingFuture } from '../logic/standing.ts';
   import { forecastTargets, upcomingRows, type Target, type UpcomingTag } from '../logic/upcoming.ts';
   import { S } from '../strings.ts';
+  import Icon from './Icon.svelte';
   import SongRow from './SongRow.svelte';
 
   const model = getConsole();
@@ -70,9 +71,22 @@
   const rows = $derived(model.upcomingSongs ? upcomingRows(model.upcomingSongs, targets) : null);
 
   const aheadText = (a: SongsAhead) =>
-    a.state === 'now' ? (desgraciat ? S.future.lastNow : S.future.now) : a.state === 'done' ? S.future.done : a.state === 'in' ? S.future.inSongs(a.songs) : a.state === 'never' ? S.future.never : S.future.unknown;
+    a.state === 'now' ? (desgraciat ? S.future.lastNow : S.future.now) : a.state === 'in' ? S.future.inSongs(a.songs) : a.state === 'never' ? S.future.never : S.future.unknown;
   const tagText = (tag: NonNullable<UpcomingTag>) => (tag.kind === 'count' ? S.future.count(tag.toward, tag.left) : tag.wins.map((w) => S.future.win(w.kind, w.cardIds)).join(' · '));
 </script>
+
+{#snippet aheadValue(a: SongsAhead)}
+  <!-- F44: the Line confirmed is a ✓, and the songs until a win just their number; the words are read out. -->
+  <span class="future__box-value">
+    {#if a.state === 'done'}
+      <Icon name="check" alone /><span class="visually-hidden">{S.future.done}</span>
+    {:else if a.state === 'in'}
+      <span aria-hidden="true">{S.future.inSongs(a.songs)}</span><span class="visually-hidden">{S.future.inSongsLong(a.songs)}</span>
+    {:else}
+      {aheadText(a)}
+    {/if}
+  </span>
+{/snippet}
 
 {#if view}
   <div class="future" data-state={beforeShuffle ? 'before-shuffle' : model.futureRevealed ? 'revealed' : 'hidden'} data-private="true">
@@ -91,7 +105,7 @@
             <div class="future__ahead">
               <p class="future__box" data-state={standing.ahead.state}>
                 <span class="future__box-label">{S.future.untilLast}</span>
-                <span class="future__box-value">{aheadText(standing.ahead)}</span>
+                {@render aheadValue(standing.ahead)}
               </p>
             </div>
             {#if standing.curve.length}
@@ -113,7 +127,7 @@
               {#each [{ key: 'line', label: S.future.firstLine, ahead: view.line }, { key: 'bingo', label: S.future.bingo, ahead: view.bingo }] as box (box.key)}
                 <p class="future__box" data-state={box.ahead.state}>
                   <span class="future__box-label">{box.label}</span>
-                  <span class="future__box-value">{aheadText(box.ahead)}</span>
+                  {@render aheadValue(box.ahead)}
                   {#if box.ahead.state === 'unknown' && box.ahead.atLeast !== null && box.ahead.atLeast > 0}
                     <span class="future__box-note">{S.future.atLeast(box.ahead.atLeast)}</span>
                   {/if}

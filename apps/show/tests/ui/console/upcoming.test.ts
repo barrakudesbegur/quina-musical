@@ -153,5 +153,8 @@ test("the list's tags, as the board says them", () => {
   assert.deepEqual([S.future.count('line', 3), S.future.count('line', 1), S.future.count('bingo', 26)], ['falten 3', 'falta 1', 'quina: falten 26']);
   assert.equal(S.future.win('line', [112, 204]), 'Línia · #112 #204');
   assert.equal(S.future.win('bingo', []), 'Quina');
-  assert.equal(S.future.inSongs(4), "D'aquí a 4");
+  // F44: the box shows just the number; the words are read out.
+  assert.equal(S.future.inSongs(14), '14');
+  assert.equal(S.future.inSongsLong(14), "d'aquí a 14 cançons");
+  assert.equal(S.future.inSongsLong(1), 'la següent cançó');
 });

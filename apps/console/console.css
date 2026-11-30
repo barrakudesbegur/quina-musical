@@ -1738,6 +1738,21 @@
   text-transform: uppercase;
 }
 
+/* The Line confirmed (F44): a ✓ in a green disc, where «CONFIRMADA» overflowed the box */
+.future__box[data-state='done'] .future__box-value {
+  display: flex;
+}
+
+.future__box[data-state='done'] .future__box-value .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 4px;
+  border: var(--line-width-thin) solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-green);
+  color: #ffffff;
+}
+
 /* The first Line or the Quina is already possible: a green box */
 .future__box[data-state='now'] {
   background: #d3f2df;
