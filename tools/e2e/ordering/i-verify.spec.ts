@@ -395,7 +395,9 @@ for (const { name, viewport } of PHONES) {
       await row(page, 'Aigua').getByRole('button', { name: 'Afegir Aigua' }).tap();
       await cartBar(page).tap();
       await expect(page.getByText('Ja en tens una per pagar')).toBeVisible();
+      await page.getByText('Ja en tens una per pagar').scrollIntoViewIfNeeded();
       await expect(orderButton(page)).toHaveText(/Demana i paga 1,50/u);
+      await page.waitForTimeout(900);
       await shot(page, '32-unpaid-limit');
 
       // A card patched to 0,40 €: under Stripe's minimum, «Ara» can't, «En rebre-ho» can (once the unpaid one is paid).
@@ -407,18 +409,22 @@ for (const { name, viewport } of PHONES) {
       await row(page, 'Cartró especial').getByRole('button', { name: 'Afegir Cartró especial' }).tap();
       await cartBar(page).tap();
       await expect(page.getByTestId('cart-screen')).toContainText('Amb targeta, mínim 0,50 €');
+      await page.getByText('En rebre-ho', { exact: true }).scrollIntoViewIfNeeded();
       await expect(orderButton(page)).toHaveText(/Demana · 0,40/u);
+      await page.waitForTimeout(900);
       await shot(page, '33-amount-too-low');
 
       // The price changes while the Cistella is open: the line and the total follow, with the notice.
       await control(`entries/${special.id}`, { prices: { variants: [{ variantId: special.variantId, priceCents: 500 }] } });
       await expect(page.getByTestId('cart-notice')).toBeVisible();
       await expect(orderButton(page)).toHaveText(/5,00/u);
+      await page.waitForTimeout(900);
       await shot(page, '34-price-changed');
 
       // Paused, resumed, closed.
       await control('event', { paused: true });
       await expect(orderButton(page)).toHaveText(/Ara no es pot demanar/u);
+      await page.waitForTimeout(900);
       await shot(page, '35-paused');
       await control('event', { paused: false });
       await expect(page.getByTestId('cart-notice')).toHaveText('Ja pots demanar!');
