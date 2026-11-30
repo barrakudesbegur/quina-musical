@@ -230,6 +230,21 @@ test('a configuration given (--stripe-payment-method-configuration): the event h
   }
 });
 
+test('a reset, or the mock stopping, cancels the intents still waiting: the sandbox keeps none open', async () => {
+  const sandbox = fakeSandbox();
+  const { mock, client } = await started(sandbox);
+  try {
+    valueOf(await client.createOrder({ eventId, order: await payNowOrder(client), idempotencyKey: key() }));
+    assert.equal(sandbox.intents.get('pi_fake1')?.status, 'requires_payment_method');
+    assert.equal((await fetch(`${mock.origin}/_mock/reset`, { method: 'POST' })).status, 200);
+    assert.equal(sandbox.intents.get('pi_fake1')?.status, 'canceled', 'reset');
+    valueOf(await client.createOrder({ eventId, order: await payNowOrder(client), idempotencyKey: key() }));
+  } finally {
+    await mock.close();
+  }
+  assert.equal(sandbox.intents.get('pi_fake2')?.status, 'canceled', 'stopped');
+});
+
 test('declined: the order keeps awaiting payment with the reason; a canceled intent cancels it', async () => {
   const sandbox = fakeSandbox();
   const { mock, client } = await started(sandbox);

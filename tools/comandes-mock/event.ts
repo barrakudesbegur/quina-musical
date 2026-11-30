@@ -258,7 +258,8 @@ export interface MockEvent {
   // The control API (a member's actions, and the manager's switches).
   control(orderId: string, action: ControlAction, reason?: string): Promise<Outcome<Order>>;
   setEvent(change: { readonly open?: boolean; readonly paused?: boolean; readonly message?: string }): EventState;
-  close(): void;
+  /** The event goes (a reset, the mock stopping): its timers stop, and the intents still waiting are cancelled. */
+  close(): Promise<void>;
 }
 
 export interface OnlinePaymentStart {
@@ -787,9 +788,15 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       return state;
     },
 
-    close() {
+    async close() {
       for (const timer of expiryTimers.values()) clearTimeout(timer);
       expiryTimers.clear();
+      // An order still awaiting its payment leaves no PaymentIntent open behind it (Stripe mode: the sandbox).
+      const waiting = [...orders.values()]
+        .filter((order) => order.status === 'awaitingPayment')
+        .flatMap((order) => order.payments.filter((payment) => payment.status === 'pending').map((payment) => intents.get(payment.id)))
+        .filter((intentId) => intentId !== undefined);
+      await Promise.all(waiting.map((intentId) => payments.cancel(intentId)));
     },
   };
 }

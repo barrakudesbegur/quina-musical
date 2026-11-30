@@ -80,7 +80,7 @@ what it missed, a connection that can't resume starts with a snapshot; a comment
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |
 | `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"? }` | A manager's menu change, of any entry: the PATCH's fields, absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
-| `POST /_mock/reset` | Back to the seed: the streams end (`event: done`) and reconnect to a snapshot. |
+| `POST /_mock/reset` | Back to the seed: the streams end (`event: done`) and reconnect to a snapshot. The orders still awaiting payment go, their intents cancelled (as when the mock stops), so the sandbox keeps none open. |
 | `GET /_mock/webhooks` | The webhook deliveries: type, seq, the order, attempts, status, and the receiver's last status and answer (its first 500 characters). |
 
 ## Stripe test mode

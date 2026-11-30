@@ -166,8 +166,8 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
         });
   const idempotency = new Map<string, { readonly fingerprint: string; readonly answer: Answer } | 'inFlight'>();
 
-  function seed(): void {
-    state?.close();
+  async function seed(): Promise<void> {
+    await state?.close();
     state = createMockEvent({
       origin,
       payments,
@@ -380,7 +380,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     if (method === 'POST' && parts[0] === 'reset' && parts.length === 1) {
       hub.reset();
       idempotency.clear();
-      seed();
+      await seed();
       return answer(200, { reset: true });
     }
     if (method === 'POST' && parts[0] === 'event' && parts.length === 1) {
@@ -495,12 +495,12 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
   if (address === null || typeof address === 'string') throw new Error('The mock is not listening on a port');
   const { port } = address;
   origin = `http://localhost:${String(port)}`;
-  seed();
+  await seed();
   if (options.payments !== 'fake') {
     try {
       listener = await options.payments.cli.listen({ forwardTo: `${origin}/stripe/webhook`, events: STRIPE_EVENTS });
     } catch (error) {
-      current().close();
+      await current().close();
       hub.close();
       webhooks?.close();
       server.close();
@@ -513,16 +513,18 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     port,
     webhookDeliveries: () => webhooks?.deliveries() ?? [],
     webhooksIdle: () => webhooks?.idle() ?? Promise.resolve(),
-    close: () =>
-      new Promise((resolve) => {
-        listener?.stop();
-        current().close();
-        hub.close();
-        webhooks?.close();
-        server.closeAllConnections();
+    close: async () => {
+      // The intents still waiting are cancelled while `stripe listen` still hears their events.
+      await current().close();
+      listener?.stop();
+      hub.close();
+      webhooks?.close();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => {
         server.close(() => {
           resolve();
         });
-      }),
+      });
+    },
   };
 }
