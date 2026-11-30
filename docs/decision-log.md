@@ -2480,8 +2480,8 @@ The user, 30 Nov: "cards cannot be sold during rounds (exept if the card type is
 - during Quina 3, normal cards are off sale and special cards sell at 5 €;
 - during the Desgraciat, special cards are off sale and normal cards sell at 7.50 € (Quina 6's price);
 - normal cards stop after Quina 10 (off sale during it, and no regular round is left after it); special cards stop once the Especial starts.
-quina's cloud sets each card entry's price and availability in comandes (D401, D404), so ordered cards follow the same rule.
-By: the user; the reading quina-musical-f4's. Source: the user's message of 30 Nov. Amends: D71 ("at the start, and during it"). Lives in: event.md › The cards (Sales); requirements/songs-and-cards.md › Prices.
+quina's cloud sets each card entry's price and availability in comandes (D401, D404), so ordered cards follow the same rule. **It covers every sale, not only orders:** paper cards at the bar and between the tables follow it too (the user's "yes", 30 Nov, when asked).
+By: the user; the reading quina-musical-f4's, its scope confirmed by the user. Source: the user's message of 30 Nov. Amends: D71 ("at the start, and during it"). Lives in: event.md › The cards (Sales); requirements/songs-and-cards.md › Prices.
 
 ### D404 · comandes's dates, and the tech rehearsal on Tue 22 Dec on a separate «Assaig» event · 2026-11-30 · Active; the dates tentative, the user may adjust them
 Relayed by comandes-98 on 30 Nov; the user: "I don't care about the dates, I will adjust later, those are fine."
