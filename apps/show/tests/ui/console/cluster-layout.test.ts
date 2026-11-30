@@ -1,39 +1,56 @@
-// The thumb cluster's layout per scene (D138, D155, D194, D195, D199): which buttons show and where.
+// The thumb cluster's layout per scene (D138, D155, D194, D195, D199; F55, F56, F59, F60): which buttons show and where.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHOW_SCENES } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { clusterLayout, shownThrowSongs } from '../../../../console/logic/cluster-layout.ts';
+import { clusterLayout, showsClaim, showsEffects, showsStay, showsTalk, shownThrowSongs } from '../../../../console/logic/cluster-layout.ts';
 import { canSend } from '../../../../console/logic/scene.ts';
 
 const NOW = 1_800_000_000_000;
 
-test('a break: «Introducció» is the big button, «Llançament» a slim line on top, no Enrere or Comprovar (D195)', () => {
-  assert.deepEqual(clusterLayout('interval', false), { backAndClaim: false, line: 'throw', top: null, big: 'roundIntro' });
-  assert.deepEqual(clusterLayout('interval', true), { backAndClaim: false, line: 'throw', top: null, big: 'roundIntro' });
+test('a break (F55): Parlem beside «Llançament» on top, the Efectes pads, «Introducció» the big button; no Enrere, Comprovar or Aguanta', () => {
+  for (const last of [false, true]) assert.deepEqual(clusterLayout('interval', last), { shape: 'break', back: false, line: 'throw', top: null, big: 'roundIntro' });
+  const layout = clusterLayout('interval', false);
+  assert.deepEqual([showsTalk(layout), showsStay(layout), showsClaim(layout), showsEffects(layout)], [true, false, false, true]);
+});
+
+test("a round's intro (F56, F59): Enrere only after a Break, Pausa held, the Efectes pads, «Barreja»; no Parlem, Aguanta or Comprovar", () => {
+  assert.deepEqual(clusterLayout('roundStart', false, null, true, true), { shape: 'intro', back: true, line: null, top: null, big: 'shuffle' });
+  assert.deepEqual(clusterLayout('roundStart', false, null, true, false), { shape: 'intro', back: false, line: null, top: null, big: 'shuffle' }, "round 1's, from the doors: no Enrere");
+  const layout = clusterLayout('roundStart', false, null, true, true);
+  assert.deepEqual([showsTalk(layout), showsStay(layout), showsClaim(layout), showsEffects(layout)], [false, false, false, true]);
+  // From the fixtures: the intro out of a Break, where the engine takes Enrere back to it (K3's F56).
+  const state = FIXTURES.roundStart(NOW).state;
+  const flow = flowOf(state);
+  assert.equal(clusterLayout(flow.scene, state.lastRound, null, flow.intro !== null, flow.intro?.afterBreak === true).back, true);
+  assert.equal(canSend('back', { state, flow, online: true }), true);
+});
+
+test("a round's Shuffle and the wait for its first song look like play (F60)", () => {
+  assert.deepEqual(clusterLayout('roundStart', false, null, false), { shape: 'play', back: true, line: null, top: null, big: 'next' });
 });
 
 test('the end: «Tempesta» alone in the big place, no Throw (D194), no Enrere or Comprovar (D199)', () => {
-  assert.deepEqual(clusterLayout('after', false), { backAndClaim: false, line: null, top: null, big: 'storm' });
-  assert.deepEqual(clusterLayout('after', true), { backAndClaim: false, line: null, top: null, big: 'storm' });
+  assert.deepEqual(clusterLayout('after', false), { shape: 'end', back: false, line: null, top: null, big: 'storm' });
+  assert.deepEqual(clusterLayout('after', true), { shape: 'end', back: false, line: null, top: null, big: 'storm' });
 });
 
 test('before the night (D304): «Començar la nit» is the big button, «Llançament» the slim line on top, no Enrere or Comprovar', () => {
-  assert.deepEqual(clusterLayout('before', false), { backAndClaim: false, line: 'throw', top: null, big: 'nightStart' });
+  assert.deepEqual(clusterLayout('before', false), { shape: 'doors', back: false, line: 'throw', top: null, big: 'nightStart' });
 });
 
 test("«Tempesta» joins the top row in the night's last round, in play and in its Check; never in a Celebration (U138)", () => {
-  assert.deepEqual(clusterLayout('play', true), { backAndClaim: true, line: null, top: 'storm', big: 'next' });
-  assert.deepEqual(clusterLayout('check', true), { backAndClaim: true, line: null, top: 'storm', big: 'next' });
-  assert.deepEqual(clusterLayout('play', false), { backAndClaim: true, line: null, top: null, big: 'next' });
-  assert.deepEqual(clusterLayout('check', false), { backAndClaim: true, line: null, top: null, big: 'next' });
-  for (const scene of ['roundStart', 'celebration'] as const) assert.deepEqual(clusterLayout(scene, true), { backAndClaim: true, line: null, top: null, big: 'next' }, scene);
+  assert.deepEqual(clusterLayout('play', true), { shape: 'play', back: true, line: null, top: 'storm', big: 'next' });
+  assert.deepEqual(clusterLayout('check', true), { shape: 'play', back: true, line: null, top: 'storm', big: 'next' });
+  assert.deepEqual(clusterLayout('play', false), { shape: 'play', back: true, line: null, top: null, big: 'next' });
+  assert.deepEqual(clusterLayout('check', false), { shape: 'play', back: true, line: null, top: null, big: 'next' });
+  for (const scene of ['roundStart', 'celebration'] as const) assert.deepEqual(clusterLayout(scene, true), { shape: 'play', back: true, line: null, top: null, big: 'next' }, scene);
 });
 
 test("a round introduced: «Barreja» in Següent's place (the user's F2), then Següent once the Shuffle is drawn", () => {
   for (const last of [false, true]) {
-    assert.deepEqual(clusterLayout('roundStart', last, null, true), { backAndClaim: true, line: null, top: null, big: 'shuffle' });
+    assert.equal(clusterLayout('roundStart', last, null, true).big, 'shuffle');
     assert.equal(clusterLayout('roundStart', last, null, false).big, 'next', 'shuffled (or shuffling): the first song');
   }
   for (const scene of SHOW_SCENES) if (scene !== 'roundStart') assert.notEqual(clusterLayout(scene, false, null, true).big, 'shuffle', scene);
@@ -46,15 +63,15 @@ test("a round introduced: «Barreja» in Següent's place (the user's F2), then 
 });
 
 test("a Bingo's Celebration (or the last card standing's): «Passa al descans» in Següent's place (F22); a Line's keeps Següent", () => {
-  assert.deepEqual(clusterLayout('celebration', false, 'bingo'), { backAndClaim: true, line: null, top: null, big: 'interval' });
+  assert.deepEqual(clusterLayout('celebration', false, 'bingo'), { shape: 'play', back: true, line: null, top: null, big: 'interval' });
   assert.equal(clusterLayout('celebration', false, 'standing').big, 'interval');
   assert.equal(clusterLayout('celebration', false, 'line').big, 'next');
   assert.equal(clusterLayout('celebration', false, null).big, 'next', 'no Celebration kind yet');
 });
 
 test("the last round's Celebration of its Quina: «Acabar la nit» in Següent's place (D364); a Line's keeps Següent", () => {
-  assert.deepEqual(clusterLayout('celebration', true, 'bingo'), { backAndClaim: true, line: null, top: null, big: 'nightEnd' });
-  assert.deepEqual(clusterLayout('celebration', true, 'standing'), { backAndClaim: true, line: null, top: null, big: 'nightEnd' });
+  assert.deepEqual(clusterLayout('celebration', true, 'bingo'), { shape: 'play', back: true, line: null, top: null, big: 'nightEnd' });
+  assert.deepEqual(clusterLayout('celebration', true, 'standing'), { shape: 'play', back: true, line: null, top: null, big: 'nightEnd' });
   assert.equal(clusterLayout('celebration', true, 'line').big, 'next', 'back to the round');
   assert.equal(clusterLayout('celebration', false, 'line').big, 'next');
   // Only the Celebration: the last round's other scenes keep their big button.
@@ -66,7 +83,7 @@ test("the last round's Celebration of its Quina: «Acabar la nit» in Següent's
   assert.equal(canSend('endGame', { state, flow, online: true }), true);
 });
 
-test('every button shown is one the scene rules allow, and Enrere and Comprovar only go where neither can ever act', () => {
+test('every button shown is one the scene rules allow, and Enrere and Comprovar only go where neither can ever act; nothing disabled at a break or an intro', () => {
   const cases = {
     before: 'before',
     interval: 'interval',
@@ -84,14 +101,16 @@ test('every button shown is one the scene rules allow, and Enrere and Comprovar 
     const state = FIXTURES[name](NOW).state;
     const flow = flowOf(state);
     assert.equal(flow.scene, scene, name);
-    const layout = clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null);
+    const layout = clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null, flow.intro?.afterBreak === true);
     const shown = shownThrowSongs(layout);
     for (const song of shown) assert.equal(canSend(song, { state, flow, online: true }), true, `${name}: ${song}`);
     for (const song of ['throw', 'storm'] as const) if (!shown.includes(song)) assert.equal(canSend(song, { state, flow, online: true }), false, `${name}: no ${song}`);
-    if (!layout.backAndClaim) {
-      assert.equal(canSend('back', { state, flow, online: true }), false, `${name}: Enrere can't act`);
-      assert.equal(canSend('claim', { state, flow, online: true }), false, `${name}: Comprovar can't act`);
-    }
+    if (!layout.back) assert.equal(canSend('back', { state, flow, online: true }), false, `${name}: Enrere can't act`);
+    else if (layout.shape === 'intro') assert.equal(canSend('back', { state, flow, online: true }), true, `${name}: Enrere back to the Break`);
+    if (!showsClaim(layout)) assert.equal(canSend('claim', { state, flow, online: true }), false, `${name}: Comprovar can't act`);
+    // F55, F59: no Aguanta where it can never act; at an intro no Parlem either (Pausa has its own button there).
+    if (!showsStay(layout)) assert.equal(canSend('hold', { state, flow, online: true }) && flow.scene !== 'interval', false, `${name}: Aguanta can't act`);
+    if (layout.shape === 'intro') assert.equal(canSend('pause', { state, flow, online: true }), true, `${name}: Pausa`);
     if (layout.big === 'roundIntro' || layout.big === 'nightStart') assert.equal(canSend('roundIntro', { state, flow, online: true }), true, `${name}: ${layout.big}`);
     if (layout.big === 'shuffle') assert.equal(canSend('newRound', { state, flow, online: true }), true, `${name}: Barreja`);
     if (layout.big === 'interval') assert.equal(canSend('interval', { state, flow, online: true }), true, `${name}: Passa al descans`);

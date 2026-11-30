@@ -40,7 +40,7 @@ export const WII = {
 } as const satisfies Record<string, WiiKeySpec>;
 
 /** A concept's colour, from the shared registry (only the colours a Button takes). */
-function colorOf(id: 'back' | 'next' | 'claim' | 'checkReveal' | 'review' | 'celebration' | 'checkFail' | 'hold' | 'stay' | 'throw' | 'storm'): ButtonColor {
+function colorOf(id: 'back' | 'next' | 'claim' | 'checkReveal' | 'review' | 'celebration' | 'checkFail' | 'hold' | 'pause' | 'stay' | 'throw' | 'storm'): ButtonColor {
   return CONCEPTS[id].color;
 }
 
@@ -52,6 +52,10 @@ export const ACTIONS = {
   hold: { color: colorOf('hold'), pattern: 'stripes', icon: 'mic', label: S.cluster.talk, note: S.cluster.talkNote, wii: WII.hold, level2: { label: S.cluster.pauseLevel, icon: 'pause', wii: WII.pause } },
   stay: { color: colorOf('stay'), pattern: 'stripes', icon: 'hand', label: S.cluster.stay, note: S.cluster.stayNote, wii: WII.stay, level2: { label: S.cluster.suspense, icon: 'drum', wii: WII.suspense } },
   next: { color: colorOf('next'), size: 'l', icon: 'skip', label: S.cluster.next },
+  // A round's intro (F59): Pausa held, where «Comprovar» is (no Parlem there, whose second level it is); while it's on, a
+  // tap there ends it, as Parlem's does.
+  pause: { color: colorOf('pause'), icon: 'pause', label: S.pause.start, note: S.pause.holdNote, wii: WII.pause },
+  pauseEnd: { color: colorOf('pause'), icon: 'play', label: S.pause.end, wii: WII.hold },
   // Following Següent's place and look, as A's default: «Barreja» once a round is introduced (the user's F2, 29 Nov),
   // «Passa al descans» after a Bingo or the last card standing (F22).
   shuffle: { color: colorOf('next'), size: 'l', icon: 'shuffle', label: S.roundStart.shuffle, note: S.roundStart.shuffleNote },
@@ -196,6 +200,7 @@ export const ICONS = {
 /** The controls that show together on one screen: no two may share a Wii key (the registry test checks it). */
 export const SCREENS = {
   cluster: ['back', 'claim', 'hold', 'stay', 'next'],
+  intro: ['back', 'pause', 'shuffle'],
   check: ['checkBack', 'checkReview', 'hold', 'addCandidate', 'checkReveal'],
   review: ['reviewContinue', 'reviewWin', 'reviewLose', 'reviewDiscard'],
 } as const satisfies Record<string, readonly ConsoleActionId[]>;

@@ -7,8 +7,11 @@
     [ Següent (full width, the biggest)         ]
   Enrere, a long press, is narrow (a third of its row) with a small "mantén" under its name; Comprovar
   takes the rest. Where the buttons are changes with the scene (logic/cluster-layout.ts; the Consola-Llancament-Tempesta
-  board): in a break (D195) «Introducció» / «següent quina» (F47) is the big button (A's default) and «Llançament» a slim line along the
-  top, with no Enrere or Comprovar (neither can act there); on the end screen «Tempesta» alone takes the big place under
+  board): in a break (D195, the user's F55, 30 Nov) Parlem and «Llançament» side by side along the top, short, the
+  Efectes pads where Parlem and Aguanta were, and «Introducció» / «següent quina» (F47) as the big button (A's default),
+  with no Enrere, Comprovar or Aguanta (none can act there); at a round's intro before its Shuffle (F59) Enrere (held:
+  back to the Break, F56; only after one) and Pausa held where Comprovar was (while it's on, a tap there ends it), the
+  Efectes pads, and «Barreja» (below): nothing disabled, no Parlem; on the end screen «Tempesta» alone takes the big place under
   Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Llançament»
   as the break's slim line (D304); at a round's start, once it's introduced, «Barreja» takes Següent's place as A's default
   until the Shuffle is drawn (the user's F2, 29 Nov), and after a Bingo «Passa al descans» does (F22); in the last
@@ -34,12 +37,13 @@
   import { getConsole } from '../context.ts';
   import { finaleSlot, finaleTabView } from '../logic/finale.ts';
   import { activeHoldMode } from '../logic/hold-modes.ts';
-  import { clusterLayout } from '../logic/cluster-layout.ts';
+  import { clusterLayout, showsClaim, showsEffects, showsStay, showsTalk } from '../logic/cluster-layout.ts';
   import { roundIntroArgs } from '../logic/show-data.ts';
   import { S } from '../strings.ts';
   import { ACTIONS, asDefault } from '../actions.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
   import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
+  import EffectsPanel from './EffectsPanel.svelte';
   import PodiumIcon from './PodiumIcon.svelte';
   import ThrowButton from './ThrowButton.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
@@ -51,11 +55,12 @@
   const active = $derived(activeHoldMode(model.show.state));
   const nextIsDefault = $derived(model.defaultAction?.control === 'next');
   const flow = $derived(model.show.flow);
-  const layout = $derived(clusterLayout(flow.scene, model.show.state?.lastRound === true, flow.celebration?.kind ?? null, flow.intro !== null));
+  const layout = $derived(clusterLayout(flow.scene, model.show.state?.lastRound === true, flow.celebration?.kind ?? null, flow.intro !== null, flow.intro?.afterBreak === true));
   const shuffleIsDefault = $derived(model.defaultAction?.control === 'shuffle');
   const intervalIsDefault = $derived(model.defaultAction?.control === 'interval');
-  /** The layout's name for console.css: a break's (D195) and the end's (D194, D199) have no Enrere or Comprovar. */
-  const shape = $derived(layout.backAndClaim ? undefined : layout.line ? 'break' : 'end');
+  /** The layout's name for console.css (logic/cluster-layout.ts ClusterShape); play's is the default grid. */
+  const shape = $derived(layout.shape === 'play' ? undefined : layout.shape);
+  const paused = $derived(flow.pause !== null);
   const interval = $derived(model.show.flow.interval);
   const introIsDefault = $derived(model.defaultAction?.control === 'roundIntro');
   const snap = $derived(model.show.state);
@@ -68,15 +73,16 @@
   const backBrings = $derived(snap && finale ? finaleTabView(finale, snap, null, false).fallenShown : false);
 </script>
 
-<section class="thumb-cluster" aria-label={S.cluster.label} data-live={c.live} data-layout={shape} data-top={layout.top ?? undefined} data-finale={slot?.kind === 'start' ? slot.size : undefined}>
+<section class="thumb-cluster" aria-label={S.cluster.label} data-live={c.live} data-layout={shape} data-back={layout.back || undefined} data-top={layout.top ?? undefined} data-finale={slot?.kind === 'start' ? slot.size : undefined}>
   <span hidden data-testid="hold" data-mode={active ?? 'none'}></span>
   {#if layout.line}
     <div class="thumb-cluster__slot thumb-cluster__slot--line">
-      <ThrowButton song={layout.line} variant="line" />
+      <!-- The doors: a slim line along the top; a break: beside Parlem, as short as it (F55). -->
+      <ThrowButton song={layout.line} variant={layout.shape === 'break' ? 'half' : 'line'} />
     </div>
   {/if}
 
-  {#if layout.backAndClaim}
+  {#if layout.back}
   <div class="thumb-cluster__slot thumb-cluster__slot--back">
     <LongPressButton {...ACTIONS.back} note={backBrings ? S.finale.backNote : ACTIONS.back.note} disabled={!c.back.enabled} onconfirm={() => model.act('back')} />
   </div>
@@ -88,7 +94,18 @@
     </div>
   {/if}
 
-  {#if layout.backAndClaim}
+  {#if layout.shape === 'intro'}
+    <!-- A round's intro (F59): Pausa held where «Comprovar» is; while it's on, a tap ends it (as Parlem's tap does). -->
+    <div class="thumb-cluster__slot thumb-cluster__slot--claim thumb-cluster__slot--pause">
+      {#if paused}
+        <Button {...ACTIONS.pauseEnd} pressed data-testid="intro-pause" disabled={!model.can('pause')} onclick={() => model.act('pause', { on: false })} />
+      {:else}
+        <LongPressButton {...ACTIONS.pause} data-testid="intro-pause" disabled={!model.can('pause')} onconfirm={() => model.act('pause', { on: true })} />
+      {/if}
+    </div>
+  {/if}
+
+  {#if showsClaim(layout)}
   <!-- «Final a l'escenari» at its largest is ringed in gold (R1: the ring is the slot's, round the whole button). -->
   <div class="thumb-cluster__slot thumb-cluster__slot--claim" data-ring={slot?.kind === 'start' && slot.size === 'large' ? 'gold' : undefined}>
     {#if slot?.kind === 'start'}
@@ -115,10 +132,19 @@
   {/if}
 
   {#each ['talk', 'stay'] as const as mode (mode)}
-    <div class="thumb-cluster__slot thumb-cluster__slot--{mode}">
-      <HoldModeButton {mode} {active} enabled={mode === 'stay' ? c.stay.enabled : c.hold.enabled} />
-    </div>
+    {#if mode === 'talk' ? showsTalk(layout) : showsStay(layout)}
+      <div class="thumb-cluster__slot thumb-cluster__slot--{mode}">
+        <HoldModeButton {mode} {active} enabled={mode === 'stay' ? c.stay.enabled : c.hold.enabled} />
+      </div>
+    {/if}
   {/each}
+
+  {#if showsEffects(layout)}
+    <!-- A break and a round's intro (F55, F59): the Efectes pads where Parlem and Aguanta were. -->
+    <section class="thumb-cluster__slot thumb-cluster__slot--fx panel" aria-label={S.tabs.effects} data-testid="cluster-effects">
+      <EffectsPanel />
+    </section>
+  {/if}
 
   <div class="thumb-cluster__slot thumb-cluster__slot--next">
     {#if cue !== null && layout.big === 'next'}

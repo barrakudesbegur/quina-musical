@@ -2061,17 +2061,109 @@
   grid-area: top;
 }
 
-/* A break (D195): no Enrere or Comprovar; «Llançament» is a slim line along the top and «Introducció» the big
+/* The doors (D304): no Enrere or Comprovar; «Llançament» is a slim line along the top and «Començar la nit» the big
    button */
-.thumb-cluster[data-layout='break'] {
+.thumb-cluster[data-layout='doors'] {
   grid-template-areas:
     'line line line line line line'
     'talk talk talk stay stay stay'
     'next next next next next next';
 }
 
+/* A break (D195, F55): Parlem and «Llançament» side by side along the top, short; the Efectes pads where Parlem and
+   Aguanta were; «Introducció» the big button. No Enrere, Comprovar or Aguanta: none can act there */
+.thumb-cluster[data-layout='break'] {
+  grid-template-areas:
+    'talk talk talk line line line'
+    'fx fx fx fx fx fx'
+    'next next next next next next';
+}
+
+/* A round's intro, before its Shuffle (F56, F59): Enrere (after a Break) and Pausa held on top, the Efectes pads,
+   «Barreja» the big button */
+.thumb-cluster[data-layout='intro'] {
+  grid-template-areas:
+    'claim claim claim claim claim claim'
+    'fx fx fx fx fx fx'
+    'next next next next next next';
+}
+
+.thumb-cluster[data-layout='intro'][data-back] {
+  grid-template-areas:
+    'back back claim claim claim claim'
+    'fx fx fx fx fx fx'
+    'next next next next next next';
+}
+
 .thumb-cluster__slot--line {
   grid-area: line;
+}
+
+/* The Efectes pads in the cluster (F55, F59): the «Efectes» tab's grids on a panel, centred, their cells a step bigger
+   than the tab's */
+.thumb-cluster__slot--fx {
+  grid-area: fx;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  overflow: auto;
+}
+
+.thumb-cluster__slot--fx .sound-pad-tab {
+  flex: 0 1 auto;
+  width: min(100%, 34rem);
+}
+
+.thumb-cluster__slot--fx .sound-pad {
+  --sound-pad-cell: 3rem;
+  --sound-pad-art: 2rem;
+}
+
+/* The break's top row (F55): Parlem and «Llançament» as short as each other, the icon beside the words */
+.thumb-cluster[data-layout='break'] :is(.thumb-cluster__slot--talk, .thumb-cluster__slot--line) .two-level {
+  --button-min-height: 0;
+  --button-pad-block: var(--space-1);
+  --button-label-size: var(--text-2xl);
+  --button-icon-size: 2.25rem;
+  --button-head-gap: var(--space-2);
+  --button-note-size: 0.8125rem;
+  --button-sub-size: 0.9375rem;
+  --two-level-strip: 32px;
+  --two-level-strip-size: var(--text-sm);
+  --two-level-strip-icon: 1.25rem;
+}
+
+.thumb-cluster[data-layout='break'] .thumb-cluster__slot--talk .two-level[data-icon-placement='top'] .button__head {
+  flex-direction: row;
+  gap: var(--button-head-gap);
+}
+
+/* A phone: the cluster sits under the column, so the break's top row and the pads keep compact; the pads' two grids
+   side by side (the tab's own rule stacks them under 30rem) */
+@media (orientation: portrait), (max-width: 47.99rem) {
+  .thumb-cluster[data-layout='break'] :is(.thumb-cluster__slot--talk, .thumb-cluster__slot--line) .two-level {
+    --button-label-size: var(--text-lg);
+    --button-icon-size: 1.5rem;
+    --button-note-size: 0.6875rem;
+    --button-sub-size: 0.75rem;
+    --two-level-strip: 1.75rem;
+    --two-level-strip-size: 0.75rem;
+    --two-level-strip-icon: 1rem;
+  }
+
+  .thumb-cluster__slot--fx {
+    padding: var(--space-2);
+  }
+
+  .thumb-cluster__slot--fx .sound-pad-tab {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .thumb-cluster__slot--fx .sound-pad {
+    --sound-pad-cell: 2.125rem;
+    --sound-pad-art: 1.5rem;
+  }
 }
 
 /* The end (D194, D199): no Enrere or Comprovar; «Tempesta» alone in the big place, under Parlem and Aguanta */
@@ -3549,6 +3641,11 @@
   .console__main > .round-prizes {
     flex: 0 1 auto;
     min-height: 0;
+  }
+
+  /* A round's intro has no tabs under it (F58): its prizes take the rest of the column */
+  .console[data-scene='roundStart'] .console__main > .round-prizes {
+    flex: 1 1 auto;
   }
 
   .round-prizes > .prize-list {

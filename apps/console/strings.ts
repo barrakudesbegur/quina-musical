@@ -427,6 +427,8 @@ export const S = {
     note: 'El projector i els mòbils mostren «Tornem de seguida». Sona la música de la pausa, baixa com amb Parlem.',
     end: 'Acaba la pausa',
     start: 'Pausa',
+    /** At a round's intro, where «Comprovar cartró» is (F59): Pausa on its own button, held to start. */
+    holdNote: 'mantén: «Tornem de seguida»',
   },
 
   /** The presenter-paced Check (D107–D126; boards Consola-Comprovacio-Ritme, -Casos, -Revisio, -Desgraciat). */

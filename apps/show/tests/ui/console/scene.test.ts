@@ -62,6 +62,15 @@ test('Next as the default action (the Wii\'s A, the → key, the Mac\'s ⏭) sti
   assert.equal(controlsModel(fixture('suspense')).next.byDefault, false);
 });
 
+test('Enrere at a round\'s intro out of a Break goes back to it (F56): enabled there, not at round 1\'s intro', () => {
+  assert.equal(sceneContext(flowOf(FIXTURES.roundStart(NOW).state)).introAfterBreak, true);
+  assert.equal(controlsModel(fixture('roundStart')).back.enabled, true);
+  const first = FIXTURES.roundStart(NOW).state;
+  const doors = { ...first, intro: first.intro ? { ...first.intro, afterBreak: false } : null };
+  assert.equal(controlsModel(input(doors)).back.enabled, false);
+  assert.equal(controlsModel(fixture('shuffle')).back.enabled, false, 'once shuffled, nothing to undo yet');
+});
+
 test('Pausa from Aguanta: Next plays the transition (D128), as the engine lets it', () => {
   const stay = FIXTURES.stay(NOW).state;
   const paused = { ...stay, pause: { sinceMs: NOW, overlay: true } };

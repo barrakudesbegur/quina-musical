@@ -6,8 +6,8 @@
   pattern, like every other button (R3, #20). It shows no player, no time bar (the user's F46, 30 Nov: "the llancament
   and storm buttons dont need to show a player"): its name, its tap's note and the strip; its time is only spoken
   (`how`). Idle, no song name (the user: the banner was unnecessary).
-  `variant`: big (the big bottom place), line (a break's slim line along the top, D195: the name and its note in one
-  row, the strip under them) or top (the last round's top row, between «Enrere» and
+  `variant`: big (the big bottom place), line (the doors' slim line along the top, D195: the name and its note in one
+  row, the strip under them), half (a break: beside Parlem along the top, as short as it, F55) or top (the last round's top row, between «Enrere» and
   «Comprovar»: no strip, the fill sweeps the whole button). The layouts are console.css's (`.throw-button`).
   Its icon is the preset's (actions.ts): crossed swords or a cloud raining corn, in the outline look like the other big
   buttons' (D245). Only on the tablet: no Wii keys, and A never plays it. Hooks: data-testid="throw-button" or
@@ -25,7 +25,7 @@
 
   interface Props {
     song: ThrowSong;
-    variant?: 'big' | 'line' | 'top';
+    variant?: 'big' | 'line' | 'half' | 'top';
   }
 
   let { song, variant = 'big' }: Props = $props();

@@ -12,6 +12,8 @@ export function sceneContext(flow: FlowFields, state: ShowState | null = null): 
     scene: flow.scene,
     celebrating: flow.scene === 'celebration' ? (flow.celebration?.kind ?? null) : null,
     introduced: flow.scene === 'roundStart' && flow.intro !== null,
+    // That intro came out of a Break: Enrere goes back to it (F56).
+    introAfterBreak: flow.intro?.afterBreak === true,
     paused: flow.pause !== null,
     // The Interval playlist is playing: exactly the engine's own test for `intervalSkip`.
     ...(state && 'intervalMusic' in state ? { intervalMusic: state.intervalMusic != null } : {}),
@@ -85,7 +87,8 @@ export function controlsModel(input: ControlsInput): ControlsModel {
     hold: { enabled: canSend('hold', input), holding: state?.status === 'hold' },
     stay: { enabled: canSend('hold', input) && input.flow.scene !== 'celebration' && input.flow.scene !== 'check' && input.flow.scene !== 'interval' },
     suspense: { enabled: canSend('suspense', input) && !spinning, open: suspenseOpen },
-    back: { enabled: canSend('back', input) && somethingToUndo && !checkCued(input.flow) },
+    // At an intro out of a Break there is nothing to undo in the round, but Enrere goes back to the Break (F56).
+    back: { enabled: canSend('back', input) && (somethingToUndo || (input.flow.scene === 'roundStart' && input.flow.intro !== null)) && !checkCued(input.flow) },
     claim: { enabled: canSend('claim', input) },
   };
 }
