@@ -1,0 +1,215 @@
+/*
+ * B11 · QuantityStepper (QuantityStepper.svelte): − and + are framed pieces on the press resource (R4: IconButton's
+ * press), the + in its palette, the − on the raised surface, both with their own 3D edge (R2); the number sits on the
+ * plate between them, an inset rounded rectangle under the whole row. The row is always laid out at its full width; at
+ * its minimum with `collapse` only the + shows, and the plate is folded under it (`add-morph`): its middle scales on X
+ * from its right end while its left cap slides, so the corners keep their radius. Every size is a custom property in
+ * :where().
+ */
+
+@layer components {
+:where(.quantity-stepper) {
+  --ds-radius: var(--radius-md);
+  --ds-border: var(--line-width);
+  --ds-drop: 3px;
+  --ds-edge: 4px;
+  --ds-shine: 2px;
+  --stepper-height: 2.75rem;
+  --stepper-value: 2.75rem;
+  --stepper-icon: 1.375rem;
+  --stepper-hit: var(--tap-dense, 44px);
+  --stepper-plate: var(--color-bg-deep, var(--color-night-deep));
+  --stepper-less: var(--color-surface-raised, var(--color-panel-raised));
+  --stepper-morph: 220ms;
+  --stepper-fold: 180ms;
+}
+
+:where(.quantity-stepper[data-size='s']) {
+  --ds-radius: var(--radius-sm);
+  --ds-edge: 3px;
+  --stepper-height: 2.25rem;
+  --stepper-value: 2.25rem;
+  --stepper-icon: 1.125rem;
+}
+
+.quantity-stepper {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: var(--stepper-height) var(--stepper-value) var(--stepper-height);
+  flex: none;
+  align-items: start;
+  /* the 3D drop under the buttons hangs below the row, as a Button's does */
+  margin-bottom: var(--ds-drop);
+}
+
+/* ---- the plate: an inset track under the row, its two ends under the buttons --------------------------------- */
+.quantity-stepper__plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--stepper-height);
+  pointer-events: none;
+}
+
+.quantity-stepper__cap,
+.quantity-stepper__mid {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  box-sizing: border-box;
+  border: var(--ds-border) solid var(--color-line);
+  background: var(--stepper-plate);
+}
+
+/* The left cap: the plate's rounded left end. Folded, it lies under the + (its right edge at the +'s middle). */
+.quantity-stepper__cap {
+  left: 0;
+  width: calc(2 * var(--ds-radius));
+  border-right: 0;
+  border-radius: var(--ds-radius) 0 0 var(--ds-radius);
+}
+
+/* The middle: from the cap's middle to the +'s middle, scaling from its right end. */
+.quantity-stepper__mid {
+  left: var(--ds-radius);
+  width: calc(100% - var(--ds-radius) - var(--stepper-height) / 2);
+  border-left: 0;
+  transform-origin: 100% 50%;
+}
+
+.quantity-stepper[data-collapsed] .quantity-stepper__cap {
+  translate: calc(var(--stepper-height) * 1.5 + var(--stepper-value) - var(--ds-radius)) 0;
+}
+
+.quantity-stepper[data-collapsed] .quantity-stepper__mid {
+  scale: 0 1;
+}
+
+/* ---- the buttons: framed pieces (R4), a floor-sized target round a smaller frame ------------------------------ */
+.quantity-stepper__button {
+  position: relative;
+  z-index: 1;
+  width: var(--stepper-height);
+  min-width: 0;
+  min-height: 0;
+}
+
+.quantity-stepper__button::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((var(--stepper-height) - var(--stepper-hit)) / 2));
+}
+
+.quantity-stepper__piece {
+  display: grid;
+  place-items: center;
+  height: var(--stepper-height);
+  box-sizing: border-box;
+  padding-bottom: calc(var(--ds-edge) / 2);
+}
+
+.quantity-stepper__more > .quantity-stepper__piece {
+  background: var(--palette-solid);
+  color: var(--palette-contrast);
+}
+
+.quantity-stepper__less > .quantity-stepper__piece {
+  --ds-edge-color: rgb(10 14 38 / 0.32);
+  background: var(--stepper-less);
+  color: var(--color-text);
+}
+
+.quantity-stepper__icon {
+  display: inline-grid;
+}
+
+.quantity-stepper__icon > svg {
+  width: var(--stepper-icon);
+  height: var(--stepper-icon);
+}
+
+/* At a bound: faded, still focusable (aria-disabled), no press. */
+.quantity-stepper__button[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.quantity-stepper__button[aria-disabled='true'] > .quantity-stepper__piece {
+  opacity: 0.45;
+}
+
+.quantity-stepper__button[aria-disabled='true']:active > .quantity-stepper__piece {
+  translate: none;
+}
+
+.quantity-stepper__button[aria-disabled='true']:active > .quantity-stepper__piece::before {
+  opacity: 1;
+}
+
+.quantity-stepper__button[aria-disabled='true']:active > .quantity-stepper__piece::after {
+  opacity: 0;
+}
+
+/* ---- the value: Londrina on the plate, the phone's outline --------------------------------------------------- */
+.quantity-stepper__value {
+  display: grid;
+  place-items: center;
+  height: var(--stepper-height);
+  padding-bottom: 2px;
+  box-sizing: border-box;
+  color: var(--color-snow);
+  -webkit-text-stroke: var(--title-stroke-sm, 4px) var(--color-ink);
+  paint-order: stroke fill;
+  text-shadow: var(--title-drop-sm, 0 3px 0 var(--color-ink));
+}
+
+/* Folded: − and the number hide under the + (no taps, no focus: inert); the plate, folded under it, hides at the end. */
+.quantity-stepper[data-collapsed] :is(.quantity-stepper__less, .quantity-stepper__value) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.quantity-stepper[data-collapsed] .quantity-stepper__plate {
+  visibility: hidden;
+}
+
+.quantity-stepper[data-collapsed] :is(.quantity-stepper__less, .quantity-stepper__value) {
+  translate: 1.5rem 0;
+}
+
+/* add-morph: the plate grows leftwards out of the + as − and the number slide out from under it; the reverse folds
+   them back. Reduced motion: they appear and go, no growth. */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .quantity-stepper :is(.quantity-stepper__cap, .quantity-stepper__mid) {
+    transition:
+      translate var(--stepper-morph) var(--ease-out),
+      scale var(--stepper-morph) var(--ease-out);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .quantity-stepper :is(.quantity-stepper__less, .quantity-stepper__value) {
+    transition:
+      translate var(--stepper-morph) var(--ease-out),
+      opacity var(--stepper-morph) var(--ease-out),
+      visibility var(--stepper-morph) allow-discrete;
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .quantity-stepper[data-collapsed] :is(.quantity-stepper__cap, .quantity-stepper__mid, .quantity-stepper__less, .quantity-stepper__value) {
+    transition-duration: var(--stepper-fold);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .quantity-stepper__plate {
+    transition: visibility var(--stepper-fold) allow-discrete;
+  }
+
+  /* The bin and the minus swap with a small pop (the − at 1 over a min of 0). */
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .quantity-stepper__less .quantity-stepper__icon {
+    animation: quantity-stepper-icon 180ms var(--ease-bounce);
+  }
+}
+
+@keyframes quantity-stepper-icon {
+  from {
+    scale: 0.6;
+  }
+}
+}

@@ -1,0 +1,82 @@
+/*
+ * G7 · Stamp (Stamp.svelte): Londrina capitals in a double-lined rounded box, tilted: the ink and both lines in the
+ * colour's dark shade, the fill its pale tint at 85 % (slate, which has no pale slot, takes the mist). It slams on as
+ * it appears: scale 2 → 1, turning from 8° further round to its tilt, on the spring; its ink fades in fast. Motion:
+ * ANIMATIONS.md › Ordering `paid-stamp`, `order-cancel`. Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.stamp) {
+  --stamp-ink: var(--palette-fg-paper, var(--color-ink));
+  --stamp-fill: var(--palette-subtle, var(--color-snow));
+  --stamp-font: 1.75rem;
+  --stamp-line: 3px;
+  --stamp-gap: 2px;
+  --stamp-pad: 0.35em 0.6em 0.3em;
+  --stamp-slam: 300ms;
+}
+
+:where(.stamp[data-color='slate']) {
+  --stamp-ink: var(--color-slate-edge);
+  --stamp-fill: var(--color-mist);
+}
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: var(--stamp-pad);
+  border: var(--stamp-line) solid var(--stamp-ink);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--stamp-fill) 85%, transparent);
+  /* the second line, inside the first, a gap apart */
+  box-shadow:
+    inset 0 0 0 var(--stamp-gap) color-mix(in oklab, var(--stamp-fill) 85%, transparent),
+    inset 0 0 0 calc(var(--stamp-gap) + var(--stamp-line) * 0.7) var(--stamp-ink);
+  color: var(--stamp-ink);
+  font-family: var(--font-display);
+  font-size: var(--stamp-font);
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  rotate: var(--stamp-tilt, -8deg);
+  pointer-events: none;
+  user-select: none;
+  animation: stamp-ink 160ms var(--ease-out) backwards;
+}
+
+.stamp__icon {
+  display: inline-grid;
+}
+
+.stamp__icon > svg {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+/* The slam: the Check's stamp (scale 2 → 1), from 8° further round; the ink comes in over its first 120 ms. */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .stamp {
+    animation:
+      stamp-slam var(--stamp-slam) var(--ease-bounce) backwards,
+      stamp-ink 120ms linear backwards;
+  }
+}
+
+@keyframes stamp-slam {
+  from {
+    scale: 2;
+    rotate: calc(var(--stamp-tilt, -8deg) - 8deg);
+  }
+}
+
+@keyframes stamp-ink {
+  from {
+    opacity: 0;
+  }
+}
+}

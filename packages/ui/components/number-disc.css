@@ -1,0 +1,201 @@
+/*
+ * G6 · NumberDisc (NumberDisc.svelte): a disc with an ink line and its own 3D edge inside it (R2), so a ring keeps one
+ * gap all round (R1). The figures scale with the disc (container units), in Londrina capitals: ink on the snow paper,
+ * white with the ink outline on the colours. `ring='running'`: CardCell's dashes (pathLength 100, 6 on 4) run round it
+ * one gap out (`corner-live`, as `card-playing`'s pill). The reveal's columns clip as RollingNumber's do. Motion:
+ * ANIMATIONS.md › Ordering `order-number`, `corner-live`. Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.number-disc) {
+  --disc-size: 6rem;
+  --disc-line: var(--line-width-bold);
+  --disc-edge: 6px;
+  --disc-ring-w: 3px;
+  --disc-ring-gap: 3px;
+  --disc-figures: 0.5;
+  --disc-run: var(--dur-cell-run, 1.6s);
+  --disc-wait: 900ms;
+}
+
+:where(.number-disc[data-size='xs']) {
+  --disc-size: 1.5rem;
+  --disc-line: 2px;
+  --disc-edge: 2px;
+  --disc-ring-w: 2px;
+  --disc-ring-gap: 2px;
+  --disc-figures: 0.62;
+}
+
+:where(.number-disc[data-size='s']) {
+  --disc-size: 2.5rem;
+  --disc-line: var(--line-width);
+  --disc-edge: 3px;
+  --disc-figures: 0.55;
+}
+
+:where(.number-disc[data-size='xl']) {
+  --disc-size: 30%;
+  --disc-edge: 8px;
+  --disc-figures: 0.46;
+}
+
+.number-disc {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  width: var(--disc-size);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  container-type: inline-size;
+  border: var(--disc-line) solid var(--color-line);
+  border-radius: 50%;
+  background: var(--palette-solid);
+  box-shadow:
+    inset 0 calc(-1 * var(--disc-edge)) 0 var(--palette-edge),
+    inset 0 calc(var(--disc-edge) / 2) 0 rgb(255 255 255 / 0.35);
+  color: var(--color-white);
+  vertical-align: middle;
+}
+
+.number-disc[data-size='xl'] {
+  min-width: 6rem;
+}
+
+.number-disc[data-color='snow'] {
+  color: var(--color-ink);
+}
+
+.number-disc__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.06em;
+  /* the 3D edge takes the disc's bottom: the figures sit centred above it */
+  padding-bottom: calc(var(--disc-edge) * 0.6);
+  overflow: visible;
+  font-family: var(--font-display);
+  font-size: calc(100cqi * var(--disc-figures));
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* White figures on a colour carry the ink outline, painted under them; ink on paper needs none. */
+.number-disc:not([data-color='snow']) .number-disc__face {
+  -webkit-text-stroke: 0.16em var(--color-ink);
+  paint-order: stroke fill;
+}
+
+/* Two digits and more: a little smaller, so «123» stays inside the paper. */
+.number-disc__face:has(.rolling-number__col:nth-child(3)) {
+  font-size: calc(100cqi * var(--disc-figures) * 0.78);
+}
+
+.number-disc__face .rolling-number {
+  --rolling-number-size: 1em;
+}
+
+.number-disc__icon {
+  display: inline-grid;
+  flex: none;
+  color: currentColor;
+}
+
+.number-disc__icon > svg {
+  width: 0.7em;
+  height: 0.7em;
+}
+
+/* ---- the spinning columns: the reveal's strips, and the «··» while the number hasn't come ---------------------- */
+.number-disc__spin {
+  display: inline-flex;
+}
+
+/* A column's window is one row of its strip: a row is taller than the line (--disc-row), so the outline and the
+   neighbouring digits stay whole and out of sight; the window still takes one line in the layout. */
+.number-disc__col {
+  --disc-row: 1.6em;
+  display: inline-grid;
+  box-sizing: border-box;
+  height: var(--disc-row);
+  margin-block: calc((1em - var(--disc-row)) / 2);
+  overflow-x: visible;
+  overflow-y: clip;
+}
+
+.number-disc__strip {
+  display: grid;
+  grid-auto-rows: var(--disc-row);
+  align-items: center;
+  justify-items: center;
+  align-self: start;
+}
+
+/* «··»: two paper dots that pass down their columns, never landing. */
+.number-disc__strip--wait {
+  align-items: center;
+}
+
+.number-disc__dot {
+  width: 0.2em;
+  height: 0.2em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .number-disc__strip--wait {
+    animation: number-disc-wait var(--disc-wait) linear calc(var(--wait-order, 0) * -300ms) infinite;
+  }
+}
+
+@keyframes number-disc-wait {
+  from {
+    translate: 0 calc(-1 * var(--disc-row, 1.6em));
+  }
+}
+
+/* ---- the running ring (corner-live): one gap out, the dashes divided evenly round it ------------------------------ */
+.number-disc__ring {
+  position: absolute;
+  inset: calc(-1 * (var(--disc-line) + var(--disc-ring-gap) + var(--disc-ring-w)));
+  width: calc(100% + 2 * (var(--disc-line) + var(--disc-ring-gap) + var(--disc-ring-w)));
+  height: calc(100% + 2 * (var(--disc-line) + var(--disc-ring-gap) + var(--disc-ring-w)));
+  overflow: visible;
+  pointer-events: none;
+}
+
+.number-disc__ring circle {
+  cx: 50%;
+  cy: 50%;
+  /* a percentage of r is of the box's normalised diagonal: the side, in a square */
+  r: calc(50% - var(--disc-ring-w) / 2);
+  fill: none;
+  stroke: var(--color-orange);
+  stroke-width: var(--disc-ring-w);
+  stroke-dasharray: 6 4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .number-disc__ring circle {
+    animation: number-disc-run var(--disc-run) linear infinite;
+  }
+}
+
+@keyframes number-disc-run {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+/* ---- the reveal's paper confetti, round the disc ------------------------------------------------------------- */
+.number-disc__confetti {
+  position: absolute;
+  inset: -100%;
+  width: 300%;
+  height: 300%;
+  pointer-events: none;
+}
+}

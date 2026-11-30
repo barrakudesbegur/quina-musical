@@ -1,0 +1,167 @@
+/*
+ * B13 · RadioCard and RadioCardGroup (RadioCard.svelte, RadioCardGroup.svelte): a big choice row on the press resource
+ * (R4) with Panel's surface and line tokens: the surface with its own darker edge; checked, the raised surface, the
+ * gold dot and the gold 3D edge (R2). The native radio lies over the whole card, invisible, so a screen reader's frame
+ * is the card's; the focus ring goes round the card (`:focus-visible` only, R5). Motion: ANIMATIONS.md › Ordering
+ * `choice-pick` (RadioCard.svelte: the dot pops). Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.radio-card-group) {
+  --radio-card-gap: var(--space-3);
+}
+
+.radio-card-group {
+  display: grid;
+  gap: var(--radio-card-gap);
+  /* the last card's drop hangs below the group */
+  padding-bottom: 4px;
+}
+
+:where(.radio-card) {
+  --ds-radius: var(--radius-lg);
+  --ds-border: var(--line-width);
+  --ds-drop: 4px;
+  --ds-edge: 5px;
+  --ds-shine: 3px;
+  --radio-card-min: 4rem;
+  --radio-card-pad: var(--space-3) var(--space-4);
+  --radio-card-radio: 1.5rem;
+  --radio-card-icon: 1.5rem;
+  --radio-card-fill-dur: 120ms;
+}
+
+.radio-card {
+  position: relative;
+}
+
+.radio-card__input {
+  position: absolute;
+  inset: 0 0 var(--ds-drop);
+  z-index: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  appearance: none;
+  pointer-events: none;
+}
+
+.radio-card:has(> .radio-card__input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: var(--ring-gap);
+}
+
+.radio-card__piece {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--radio-card-min);
+  padding: var(--radio-card-pad);
+  padding-bottom: calc(var(--space-3) + var(--ds-edge));
+  box-sizing: border-box;
+  --ds-edge-color: rgb(10 14 38 / 0.32);
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: background-color var(--radio-card-fill-dur) var(--ease-out);
+}
+
+/* No icon: the words take the icon's column. */
+.radio-card__piece:not(:has(> .radio-card__icon)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.radio-card[data-checked] > .radio-card__piece {
+  --ds-edge-color: var(--palette-edge);
+  background: var(--color-surface-raised, var(--color-panel-raised));
+}
+
+/* The radio: an inset ring; checked, the palette's dot inside it, outlined in ink. */
+.radio-card__radio {
+  display: grid;
+  place-items: center;
+  width: var(--radio-card-radio);
+  height: var(--radio-card-radio);
+  box-sizing: border-box;
+  border: var(--line-width) solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-bg-deep, var(--color-night-deep));
+}
+
+.radio-card__radio::after {
+  content: '';
+  width: 55%;
+  height: 55%;
+  border-radius: 50%;
+  background: var(--palette-solid);
+  box-shadow: 0 0 0 2px var(--color-line);
+  scale: 0;
+  transition: scale var(--radio-card-fill-dur) var(--ease-out);
+}
+
+.radio-card[data-checked] .radio-card__radio::after {
+  scale: 1;
+}
+
+.radio-card__icon {
+  display: inline-flex;
+  color: var(--color-text-soft, var(--color-text));
+}
+
+.radio-card__icon > svg {
+  width: var(--radio-card-icon);
+  height: var(--radio-card-icon);
+}
+
+.radio-card__words {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.radio-card__label {
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 900;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.radio-card__sub {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.radio-card__sub[data-note] {
+  color: var(--color-danger-on-night, var(--color-red-light));
+}
+
+/* Disabled: faded, no press; the app's touch rules refuse a tap on it (`refused-tap`). */
+.radio-card[data-disabled] {
+  cursor: not-allowed;
+}
+
+.radio-card[data-disabled] > .radio-card__piece {
+  border-style: dashed;
+}
+
+.radio-card[data-disabled] :is(.radio-card__radio, .radio-card__icon, .radio-card__label) {
+  opacity: 0.5;
+}
+
+.radio-card[data-disabled]:active > .radio-card__piece {
+  translate: none;
+}
+
+.radio-card[data-disabled]:active > .radio-card__piece::before {
+  opacity: 1;
+}
+
+.radio-card[data-disabled]:active > .radio-card__piece::after {
+  opacity: 0;
+}
+}

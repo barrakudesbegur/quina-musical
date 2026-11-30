@@ -1,0 +1,219 @@
+/*
+ * B12 · ChoiceChips (ChoiceChips.svelte): pill chips on the press resource (R4), navy with snow words on the sheet,
+ * the picked ones in the group's palette (gold, the DS's "chosen", or orange) with ink words, each with its own 3D edge
+ * (R2). `scroll`: one line that scrolls sideways; an edge fades while there's more beyond it (a mask, its two bands
+ * registered so they ease in and out), and in a single group the picked fill is one thumb that slides to the new chip
+ * (anchor positioning, behind @supports; without it the chip wears the fill itself). Motion: ANIMATIONS.md › Ordering
+ * `choice-pick` and `menu-scrollspy`. Every size is a custom property in :where().
+ */
+
+@layer components {
+@property --chips-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --chips-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:where(.choice-chips) {
+  --ds-radius: var(--radius-pill);
+  --ds-border: var(--line-width);
+  --ds-drop: 3px;
+  --ds-edge: 3px;
+  --ds-shine: 2px;
+  --chips-height: 2.75rem;
+  --chips-font: 0.9375rem;
+  --chips-pad: 0.875rem;
+  --chips-gap: var(--space-2);
+  --chips-fade: 2rem;
+  --chips-fill-dur: 120ms;
+  --chips-slide: 200ms;
+}
+
+:where(.choice-chips[data-size='s']) {
+  --chips-height: 2.25rem;
+  --chips-font: 0.875rem;
+  --chips-pad: 0.75rem;
+}
+
+.choice-chips {
+  min-width: 0;
+  border-radius: var(--radius-md);
+}
+
+/* The ring round the whole group (R1) keeps the chips' rounded box. */
+.choice-chips[data-ring] {
+  --ds-radius: var(--radius-md);
+}
+
+.choice-chips__track {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--chips-gap) var(--chips-gap);
+  /* room for the chips' drop under the last row */
+  padding-bottom: var(--ds-drop);
+}
+
+/* ---- scroll: one line; the padding keeps a focused chip's ring and its drop inside the scroller's clip ---------- */
+.choice-chips[data-scroll] .choice-chips__track {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--chips-fade);
+  padding: calc(var(--ring-gap) + 3px) var(--space-4) calc(var(--ds-drop) + var(--ring-gap) + 3px);
+  mask-image: linear-gradient(to right, transparent, #000 var(--chips-fade-start), #000 calc(100% - var(--chips-fade-end)), transparent);
+  transition:
+    --chips-fade-start var(--dur-base, 220ms) var(--ease-out),
+    --chips-fade-end var(--dur-base, 220ms) var(--ease-out);
+}
+
+.choice-chips[data-scroll] .choice-chips__track::-webkit-scrollbar {
+  display: none;
+}
+
+.choice-chips[data-more-start] .choice-chips__track {
+  --chips-fade-start: var(--chips-fade);
+}
+
+.choice-chips[data-more-end] .choice-chips__track {
+  --chips-fade-end: var(--chips-fade);
+}
+
+/* ---- a chip ------------------------------------------------------------------------------------------------- */
+.choice-chips__chip {
+  flex: none;
+  max-width: 100%;
+}
+
+.choice-chips__piece {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--chips-height);
+  padding: 0 var(--chips-pad) calc(var(--ds-edge) / 2);
+  box-sizing: border-box;
+  --ds-edge-color: var(--color-navy-edge);
+  background: var(--color-navy);
+  color: var(--color-snow);
+  font-family: var(--font-body);
+  font-size: var(--chips-font);
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  transition: background-color var(--chips-fill-dur) var(--ease-out), color var(--chips-fill-dur) var(--ease-out);
+}
+
+.choice-chips__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.choice-chips__sub {
+  font-size: 0.85em;
+  font-weight: 800;
+  opacity: 0.82;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Picked: the group's palette, ink words, its own edge. */
+.choice-chips__chip[data-picked] > .choice-chips__piece {
+  --ds-edge-color: var(--palette-edge);
+  background: var(--palette-solid);
+  color: var(--palette-contrast);
+}
+
+/* Can't be picked now: faded; the press stays down-less (no sink), the app's touch rules refuse the tap. */
+.choice-chips__chip[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.choice-chips__chip[data-unavailable] > .choice-chips__piece {
+  border-style: dashed;
+}
+
+.choice-chips__chip[data-unavailable] :is(.choice-chips__label, .choice-chips__sub) {
+  opacity: 0.55;
+}
+
+.choice-chips__chip[aria-disabled='true']:active > .choice-chips__piece {
+  translate: none;
+}
+
+.choice-chips__chip[aria-disabled='true']:active > .choice-chips__piece::before {
+  opacity: 1;
+}
+
+.choice-chips__chip[aria-disabled='true']:active > .choice-chips__piece::after {
+  opacity: 0;
+}
+
+.choice-chips__note {
+  margin-inline-start: 0.125rem;
+}
+
+/* ---- menu-scrollspy: one thumb behind the chips slides to the picked one (scroll, single) ------------------------ */
+@supports (anchor-name: --a) {
+  .choice-chips[data-scroll][data-mode='single'] .choice-chips__chip[data-picked] {
+    anchor-name: var(--chips-anchor);
+  }
+
+  .choice-chips[data-scroll][data-mode='single'] .choice-chips__track::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    position-anchor: var(--chips-anchor);
+    top: anchor(top);
+    left: anchor(left);
+    right: anchor(right);
+    bottom: calc(anchor(bottom) + var(--ds-drop));
+    box-sizing: border-box;
+    border: var(--ds-border) solid var(--color-line);
+    border-radius: var(--ds-radius);
+    background: var(--palette-solid);
+    box-shadow:
+      inset 0 calc(-1 * var(--ds-edge)) 0 var(--palette-edge),
+      inset 0 var(--ds-shine) 0 rgb(255 255 255 / 0.35),
+      0 var(--ds-drop) 0 var(--color-shadow);
+    pointer-events: none;
+  }
+
+  .choice-chips[data-scroll][data-mode='single'] .choice-chips__track:not(:has(> [data-picked]))::after {
+    content: none;
+  }
+
+  .choice-chips[data-scroll][data-mode='single'] .choice-chips__chip {
+    z-index: 1;
+  }
+
+  /* The picked chip lets the thumb show through: no face, edge, line or drop of its own (the thumb draws them). */
+  .choice-chips[data-scroll][data-mode='single'] .choice-chips__chip[data-picked] > .choice-chips__piece {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .choice-chips[data-scroll][data-mode='single'] .choice-chips__chip[data-picked] > .choice-chips__piece::before,
+  .choice-chips[data-scroll][data-mode='single'] .choice-chips__chip[data-picked]::before {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where([data-density='console'], [data-density='projector'], [data-motion='full']) .choice-chips[data-scroll][data-mode='single'] .choice-chips__track::after {
+      transition:
+        top var(--chips-slide) var(--ease-out),
+        left var(--chips-slide) var(--ease-out),
+        right var(--chips-slide) var(--ease-out),
+        bottom var(--chips-slide) var(--ease-out);
+    }
+  }
+}
+}

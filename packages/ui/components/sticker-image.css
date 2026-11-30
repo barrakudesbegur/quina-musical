@@ -1,0 +1,55 @@
+/*
+ * H2 · StickerImage (StickerImage.svelte): a square box of a fixed size (no layout shift as the file loads), the image
+ * contained in it, tilted, with a soft drop under the drawing (a static drop-shadow on the image itself, so a swap's
+ * transforms move the drawn sticker and its shadow together; the sponsor stickers' --sponsor-sticker-drop is the
+ * model). During a swap the two images share the box. Motion: ANIMATIONS.md › Ordering `sticker-swap`. Every size is a
+ * custom property in :where().
+ */
+
+@layer components {
+:where(.sticker-image) {
+  --sticker-image-size: 3.5rem;
+  --sticker-image-drop: 3px;
+  --sticker-image-blur: 4px;
+  --sticker-image-shadow: rgb(10 14 38 / 0.4);
+}
+
+:where(.sticker-image[data-size='xs']) {
+  --sticker-image-size: 2.5rem;
+  --sticker-image-drop: 2px;
+  --sticker-image-blur: 3px;
+}
+
+:where(.sticker-image[data-size='m']) {
+  --sticker-image-size: 6rem;
+  --sticker-image-drop: 4px;
+  --sticker-image-blur: 6px;
+}
+
+:where(.sticker-image[data-size='l']) {
+  --sticker-image-size: 10rem;
+  --sticker-image-drop: 6px;
+  --sticker-image-blur: 10px;
+}
+
+.sticker-image {
+  display: inline-grid;
+  flex: none;
+  width: var(--sticker-image-size);
+  height: var(--sticker-image-size);
+  rotate: var(--sticker-tilt, 0deg);
+}
+
+.sticker-image__img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.sticker-image[data-drop] .sticker-image__img {
+  filter: drop-shadow(0 var(--sticker-image-drop) var(--sticker-image-blur) var(--sticker-image-shadow));
+}
+}

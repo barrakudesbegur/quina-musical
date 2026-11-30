@@ -1,0 +1,110 @@
+/*
+ * E7 · RollingNumber (RollingNumber.svelte; rolling-number.ts): one column per character, each a clip box that
+ * reaches --roll-bleed above and below the line, so an ink outline and a drop under the figures stay whole while the
+ * characters roll through it. The new character is in the flow (the column takes its width at once); the old one lies
+ * over it, out of the flow, and rolls away. Motion: ANIMATIONS.md › Ordering `total-tick`. NumberDisc's reveal columns
+ * (number-disc.css) use the same clip box. Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.rolling-number) {
+  --rolling-number-size: 1.375rem;
+  --roll-dur: var(--dur-roll, 260ms);
+  --roll-stagger: 30ms;
+  --roll-bleed: 0.3em;
+}
+
+:where(.rolling-number[data-size='s']) {
+  --rolling-number-size: 1rem;
+}
+
+:where(.rolling-number[data-size='l']) {
+  --rolling-number-size: 2.25rem;
+}
+
+.rolling-number {
+  display: inline-flex;
+  font-size: var(--rolling-number-size);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rolling-number[data-font='display'] {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.rolling-number[data-font='body'] {
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.rolling-number__columns {
+  display: inline-flex;
+}
+
+/* The clip box: clipped above and below only, so a wider old character may spill sideways while it leaves. */
+.rolling-number__col {
+  position: relative;
+  display: inline-grid;
+  padding-block: var(--roll-bleed);
+  margin-block: calc(-1 * var(--roll-bleed));
+  overflow-x: visible;
+  overflow-y: clip;
+}
+
+.rolling-number__col[data-roll='up'] {
+  --roll-dir: 1;
+}
+
+.rolling-number__col[data-roll='down'] {
+  --roll-dir: -1;
+}
+
+.rolling-number__face {
+  white-space: pre;
+}
+
+/* The old character, centred over the new one; still, it never shows (reduced motion: the text changes at once). */
+.rolling-number__face--old {
+  position: absolute;
+  top: var(--roll-bleed);
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  visibility: hidden;
+}
+
+/* total-tick: the new character comes in from below (up) or above (down) as the old one leaves the other way; each
+   changed column 30 ms after the one on its right. */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .rolling-number__col[data-roll] > .rolling-number__face {
+    animation: rolling-number-in var(--roll-dur) var(--ease-out) calc(var(--roll-order, 0) * var(--roll-stagger)) backwards;
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .rolling-number__col[data-roll] > .rolling-number__face--old {
+    visibility: visible;
+    animation-name: rolling-number-out;
+    animation-fill-mode: both;
+  }
+}
+
+@keyframes rolling-number-in {
+  from {
+    translate: 0 calc(var(--roll-dir, 1) * (100% + 2 * var(--roll-bleed)));
+  }
+}
+
+@keyframes rolling-number-out {
+  from {
+    translate: 0 0;
+  }
+
+  to {
+    translate: 0 calc(-1 * var(--roll-dir, 1) * (100% + 2 * var(--roll-bleed)));
+  }
+}
+}

@@ -1,0 +1,122 @@
+/*
+ * A10 · SummaryBar (SummaryBar.svelte): the cart bar. A Button-like piece on the press resource (R4) in its palette's
+ * solid face with its own 3D edge (R2), the count on a disc in the edge's shade, the label and the amount in Londrina
+ * capitals with the phone's ink outline, a chevron. Motion: ANIMATIONS.md › Ordering `cart-bar-in` (here: it rises into
+ * place as it appears) and `cart-bump` (SummaryBar.svelte). Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.summary-bar) {
+  --ds-radius: var(--radius-lg);
+  --ds-border: var(--line-width-bold);
+  --ds-drop: 5px;
+  --ds-edge: 6px;
+  --ds-shine: 4px;
+  --summary-bar-height: 3.5rem;
+  --summary-bar-text: 1.375rem;
+  --summary-bar-disc: 2.125rem;
+  --summary-bar-icon: 1.5rem;
+  --summary-bar-gap: var(--space-3);
+  --summary-bar-in: 360ms;
+}
+
+:where(.summary-bar[data-size='m']) {
+  --ds-drop: 4px;
+  --ds-edge: 5px;
+  --summary-bar-height: 3rem;
+  --summary-bar-text: 1.25rem;
+  --summary-bar-disc: 1.875rem;
+  --summary-bar-icon: 1.375rem;
+}
+
+.summary-bar {
+  width: 100%;
+  transform-origin: 50% 100%;
+}
+
+.summary-bar__piece {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--summary-bar-gap);
+  min-height: var(--summary-bar-height);
+  padding: 0 var(--space-3) var(--ds-edge) var(--space-2);
+  box-sizing: border-box;
+  color: var(--color-snow);
+  font-family: var(--font-display);
+  font-size: var(--summary-bar-text);
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  text-transform: uppercase;
+  -webkit-text-stroke: var(--title-stroke-sm, 4px) var(--color-ink);
+  paint-order: stroke fill;
+  text-shadow: var(--title-drop-sm, 0 3px 0 var(--color-ink));
+}
+
+/* The count: white figures on the palette's dark edge shade, an ink ring; centred, however many digits. */
+.summary-bar__count {
+  display: grid;
+  place-items: center;
+  min-width: var(--summary-bar-disc);
+  height: var(--summary-bar-disc);
+  padding-inline: 0.3em;
+  box-sizing: border-box;
+  border: var(--line-width) solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--palette-edge, var(--color-ink));
+  color: var(--color-white);
+  font-size: calc(var(--summary-bar-text) * 0.8);
+}
+
+.summary-bar__count .rolling-number,
+.summary-bar__amount .rolling-number {
+  --rolling-number-size: 1em;
+}
+
+.summary-bar__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: var(--title-tracking-sm, 0.035em);
+}
+
+.summary-bar__amount {
+  justify-self: end;
+}
+
+.summary-bar__chevron {
+  display: inline-flex;
+  color: var(--color-snow);
+  font-size: var(--summary-bar-text);
+}
+
+.summary-bar__chevron > svg {
+  width: var(--summary-bar-icon);
+  height: var(--summary-bar-icon);
+}
+
+/* cart-bar-in: it rises into the sheet's footer from below its bottom edge, overshooting a little (the spring); the
+   footer clips it at the sheet's edge. Reduced motion: a fade (opacity runs either way, D209). */
+.summary-bar[data-anim='cart-bar-in'] {
+  animation: summary-bar-fade 160ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .summary-bar[data-anim='cart-bar-in'] {
+    animation: summary-bar-rise var(--summary-bar-in) var(--ease-bounce) backwards;
+  }
+}
+
+@keyframes summary-bar-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes summary-bar-rise {
+  from {
+    translate: 0 calc(100% + var(--space-4));
+  }
+}
+}
