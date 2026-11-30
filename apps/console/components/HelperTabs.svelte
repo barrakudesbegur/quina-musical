@@ -7,7 +7,8 @@
   a Check. While a tab needs the songs to come (Cerca, the revealed Futur), they are asked for here, again after each
   landing. While Cerca's search box has the focus, the tab grows over the column (`data-typing`; console.css), so the
   tablet's keyboard doesn't cover the results. A tab's own control sits on the tab while it's selected (D-g, #41):
-  Cerca's «Cançons / Cartró» and the Futur's «Visible» switch.
+  Cerca's «Cançons / Cartró» and the Futur's switch (the track alone, F37: the tab names what it shows; «Visible» is
+  its accessible name).
 -->
 <script lang="ts">
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
@@ -59,7 +60,7 @@
     />
   {/snippet}
   {#snippet futureSwitch()}
-    <Switch layout="inline" class="helpers__future" icon="eye" label={S.future.visible} checked={model.futureRevealed} onchange={(on) => model.revealFuture(on)} />
+    <Switch layout="track" class="helpers__future" label={S.future.visible} checked={model.futureRevealed} onchange={(on) => model.revealFuture(on)} />
   {/snippet}
   <Tabs {tabs} bind:selected={model.helperTab} label={S.tabs.label} extras={{ search: searchModes, future: futureSwitch }}>
     {#snippet panel(id: HelperTab)}

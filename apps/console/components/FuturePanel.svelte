@@ -1,7 +1,8 @@
 <!--
   The Futur tab, the crystal ball (D170; the Consola-Pestanyes-Noves board, frames f and g; PRIVATE: never the public
-  feed, the projector or the phones). Hidden until a presenter taps «Mirar el futur», so the presenters stay curious
-  too; it hides again for a new round, or with the «Visible» switch on its tab (HelperTabs). Revealed (hook reveal: it unblurs and fades in):
+  feed, the projector or the phones). Hidden until a presenter taps «Mirar el futur» (alone in the panel: no note, the
+  user's F37), so the presenters stay curious too; it hides again for a new round, or with the switch on its tab
+  (HelperTabs). Revealed (hook reveal: it unblurs and fades in):
   - on the left, the songs left until the first possible Line and Quina, and the possible winners: the cards that get
     them first, with how far ahead (+4), unsold ones flagged; before the order arrives, the engine's cards that have a
     win now;
@@ -81,7 +82,6 @@
       </div>
     {:else if !model.futureRevealed}
       <div class="future__hidden">
-        <p class="future__hidden-note">{S.future.hiddenNote}</p>
         <MiniButton {...MINI.futureShow} class="future__show" aria-controls="{uid}-body" onclick={() => model.revealFuture(true)} />
       </div>
     {:else}

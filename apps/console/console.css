@@ -1041,11 +1041,11 @@
   inset: -6px 0;
 }
 
+/* The Futur's switch, the track alone (F37): its hit area the tab's whole height, a little wider than the track */
 .helpers__future {
-  --switch-gap: var(--space-2);
-  --switch-label-size: var(--text-sm);
+  align-self: stretch;
   min-height: 0;
-  padding: 0;
+  padding: 0 var(--space-1);
 }
 
 /* ---- the helpers' tabs: Estat, Cerca, Futur (the Consola-Pestanyes-Noves board) ------------------------------- */
@@ -1637,7 +1637,7 @@
   min-height: 0;
 }
 
-/* Hidden: the text and the button centred in the panel */
+/* Hidden: «Mirar el futur» alone, centred in the panel (F37); before the Shuffle, the note alone */
 .future__hidden {
   display: flex;
   flex: 1;
@@ -1649,6 +1649,7 @@
   text-align: center;
 }
 
+/* Before the Shuffle: the note alone (no reveal) */
 .future__hidden-note {
   max-width: 26rem;
   font-size: var(--text-md);

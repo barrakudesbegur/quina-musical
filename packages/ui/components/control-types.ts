@@ -5,8 +5,8 @@
 import type { IconName, PaletteColor, UiSound } from './types.ts';
 
 /** B1 · Switch. `row`: the label, then the track at the end (the menus); `inline`: the track after the words, in a
- *  line of text. */
-export type SwitchLayout = 'row' | 'inline';
+ *  line of text; `track`: the track alone, the label its accessible name but not drawn (the Futur tab's, F37). */
+export type SwitchLayout = 'row' | 'inline' | 'track';
 
 /** The sounds of turning it on and off; `null` is silent (the phone's «Sons» plays its own). */
 export interface SwitchSound {

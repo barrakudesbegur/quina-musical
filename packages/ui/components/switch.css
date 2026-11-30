@@ -78,6 +78,20 @@
   flex: none;
 }
 
+/* track: the track alone; the label stays in the accessibility tree as the switch's name, drawn nowhere (F37). */
+.switch[data-layout='track'] {
+  display: inline-flex;
+}
+
+.switch[data-layout='track'] .switch__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .switch__label {
   font-size: var(--switch-label-size);
   font-weight: var(--font-weight-strong);

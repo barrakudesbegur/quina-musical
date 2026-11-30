@@ -80,7 +80,7 @@
   <h2 id="b1">B1 · Switch</h2>
   <p class="ds-prose">
     An on/off setting: <code>checked</code> (from the parent; a press asks for the opposite through <code>onchange</code>),
-    <code>label</code>, <code>note</code>, <code>icon</code>, <code>layout</code> (row | inline),
+    <code>label</code>, <code>note</code>, <code>icon</code>, <code>layout</code> (row | inline | track: the track alone, its label the accessible name),
     <code>disabled</code>, <code>sound</code>. The knob is centred by the track’s layout (#35). A setting has no
     stripes: they mark a temporary «on» (R3), such as «Seguides» on «Destapa» (D368).
   </p>
@@ -91,6 +91,8 @@
     {@render cell('row · on, with a note', s2)}
     {#snippet s3()}<Switch layout="inline" icon="swap" label="Al revés" checked={on} onchange={(v) => (on = v)} />{/snippet}
     {@render cell('inline, with an icon', s3)}
+    {#snippet s8()}<Switch layout="track" label="Visible" checked={on} onchange={(v) => (on = v)} />{/snippet}
+    {@render cell('track: no label or icon drawn; «Visible» is its name (the Futur tab, F37)', s8)}
     {#snippet s4()}<Switch label="Sacsejar per fer Suspens" note="Amb B premut, 3 cops" checked={false} disabled />{/snippet}
     {@render cell('disabled', s4)}
     {#snippet s7()}<Switch label="Un nom molt llarg per a un ajust que no hi cap en una sola línia de cap manera" checked={off} onchange={(v) => (off = v)} />{/snippet}
@@ -142,7 +144,7 @@
   </p>
   {#snippet body(id: string)}<p class="ds-prose">Contingut de la pestanya «{FIVE.find((t) => t.id === id)?.label}».</p>{/snippet}
   {#snippet modes()}<SegmentedControl size="s" class="ds-gallery__tab-modes" label="Mode" options={[{ id: 'a', label: 'Una', icon: 'music' }, { id: 'b', label: 'Altra', icon: 'grid' }]} bind:value={mode} />{/snippet}
-  {#snippet toggle()}<Switch layout="inline" class="ds-gallery__tab-switch" icon="eye" label="Visible" checked={shown} onchange={(v) => (shown = v)} />{/snippet}
+  {#snippet toggle()}<Switch layout="track" class="ds-gallery__tab-switch" label="Visible" checked={shown} onchange={(v) => (shown = v)} />{/snippet}
   <div class="ds-gallery__stack">
     {#snippet t1()}<div class="ds-gallery__tabs" style:width="46rem"><Tabs tabs={FIVE} bind:selected={wide} label="Exemple" panel={body} /></div>{/snippet}
     {@render cell('five tabs with room: every label shows; a badge on the fourth', t1)}

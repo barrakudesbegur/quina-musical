@@ -5,7 +5,9 @@
   for the opposite through `onchange`, so a refused command can't leave it showing the wrong value. The whole row is
   the target: a <button role="switch"> named by its visible label, its note the description.
   `layout`: `row` (the label, then the track at its end: the menus), `inline` (the same in a line of words, no
-  stretch). (The `embedded` drawing went with «Seguides»' switch, D368; D84: no unused variants.)
+  stretch), `track` (the track alone: the label is still its accessible name, never drawn; the Futur tab's, where the
+  tab already says what it shows, the user's F37). (The `embedded` drawing went with «Seguides»' switch, D368; D84: no
+  unused variants.)
   The knob is centred on the track by the layout, never by a hand-set offset (#35: the board's phone tracks had it
   1 px from the top of a 26 px inside). Sizes are custom properties in :where() (switch.css), set by the density.
   Motion: ANIMATIONS.md › switch-toggle (the knob slides with motion allowed; the track's colour fades either way).
