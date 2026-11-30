@@ -4388,8 +4388,11 @@ export class Show {
       if (this.throwSong) this.endThrow(0);
       return;
     }
-    // A break playing Pausa's set (D228) was never paused: Pausa's music was already it, and it plays on.
-    if (!(this.bed === 'interval' && this.bedSet === 'pausa')) {
+    // A break playing Pausa's set (D228) was never paused: Pausa's music was already it, and it plays on, back up from
+    // Pausa's low level (D128) to the break's as the rest comes back (under Parlem if it's on there, F32).
+    if (this.bed === 'interval' && this.bedSet === 'pausa') {
+      this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb(), seconds: PAUSA.fadeInSec });
+    } else {
       this.out.push({ type: 'pausaMusic', on: false, at, fadeSec: PAUSA.musicFadeOutSec, levelDb: INTERVAL.volumeDb });
     }
     this.out.push({ type: 'resumePlayback', at, fadeSec: PAUSA.fadeInSec, song: cur ? { songId: cur.songId, offset: cur.offset, rate: cur.rate } : null, discard: false, setsLevelDb: this.setLevelDb() });

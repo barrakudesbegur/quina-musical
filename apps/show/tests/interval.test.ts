@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AUTO_SOUNDS_DEFAULT, INTERVAL_END_MAX_SEC, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
-import { FLOW, INTERVAL, INTRO } from '../engine/src/config.ts';
+import { FLOW, INTERVAL, INTRO, PAUSA } from '../engine/src/config.ts';
 import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, intervalTrackProblems, type IntervalTrack } from '../engine/src/interval/tracks.ts';
 import {
   gameSeed,
@@ -460,11 +460,19 @@ test("D228: in a break the presenters pick the breaks' set or Pausa's; each brea
   assert.deepEqual([find(pick, 'intervalMusic')?.set, h.show.snapshot().intervalMusic?.set], ['pausa', 'pausa']);
   assert.equal(find(h.send('intervalSet', { set: 'pausa' }), 'intervalMusic'), undefined, 'already playing it');
   assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'intervalSet', reqId: 'r', set: 'end' })), ['invalid'], 'not a break set');
-  // Pausa over it: Pausa's music is already playing, so ending Pausa doesn't stop it.
-  h.send('pause', { on: true });
+  // Pausa over it: Pausa's music is already playing, low as Pausa has it (D128), so ending Pausa doesn't stop it but
+  // brings it back up to the break's level.
+  const parlem = volumeDb(VOLUME_DEFAULTS.songsParlem);
+  assert.equal(find(h.send('pause', { on: true }), 'pausaMusic')?.levelDb, INTERVAL.volumeDb + parlem);
   const resume = h.send('pause', { on: false });
   assert.equal(resume.find((e) => e.type === 'pausaMusic' && !e.on), undefined);
+  assert.deepEqual(find(resume, 'setLevel'), { type: 'setLevel', set: 'pausa', db: INTERVAL.volumeDb, seconds: PAUSA.fadeInSec });
   assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
+  // Under Parlem in the Break (F32) it comes back ducked.
+  h.send('hold', { on: true, duck: true });
+  h.send('pause', { on: true });
+  assert.equal(find(h.send('pause', { on: false }), 'setLevel')?.db, INTERVAL.volumeDb + parlem);
+  h.send('hold', { on: false });
   assert.equal(find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic')?.set, 'breaks');
   // The next break starts on the breaks' set again.
   h.send('intervalSet', { set: 'pausa' });
