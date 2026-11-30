@@ -25,7 +25,7 @@
     // The VAPID public key, base64url: the players' applicationServerKey (served in /ordering.json). Empty keeps the order
     // pushes off; the deploy makes the pair (`node scripts/vapid-keys.ts`), puts the private half in the secret
     // VAPID_PRIVATE_KEY and this half here. VAPID_SUBJECT is the contact push services see (an https URL, no email).
-    "VAPID_PUBLIC_KEY": "",
+    "VAPID_PUBLIC_KEY": "BIv3zZf6ocv88HjIKVP66HVhKOh09I4DMkHPtS5jlY88h8r8ZW0TUxrsma4JHRz_PcuVXezcf7dqWcSCAMGItvA",
     "VAPID_SUBJECT": "https://quina.barrakudesbegur.org"
     // ── end of ordering pushes ──
   },
@@ -58,7 +58,7 @@
   // here) and applies migrations/ordering/ (`npx wrangler d1 migrations apply quina-ordering --remote`) before the
   // Worker goes out. Tests use a local D1 with the same migrations (vitest.config.ts). The secrets:
   // COMANDES_WEBHOOK_SECRET (comandes's `whsec_…` for /hooks/comandes) and VAPID_PRIVATE_KEY.
-  "d1_databases": [{ "binding": "ORDERING_DB", "database_name": "quina-ordering", "migrations_dir": "migrations/ordering" }],
+  "d1_databases": [{ "binding": "ORDERING_DB", "database_name": "quina-ordering", "database_id": "96de3c81-466a-459d-b031-b01dd3f9e2ef", "migrations_dir": "migrations/ordering" }],
   // ── end of ordering pushes ──
   "observability": { "enabled": true }
 }
