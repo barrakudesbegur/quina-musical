@@ -2,7 +2,7 @@
 // only after a commit, a wake runs no DDL once the schema is current, a laptop's socket is accepted only with its alarm
 // set, a failed usage save breaks nothing, and a socket that floods is closed.
 import { env, evictDurableObject, runInDurableObject, SELF } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CloudMessage } from '../../src/link-protocol.ts';
 import { CLOSE } from '../../src/link-protocol.ts';
 import type { RoomStats } from '../../src/api.ts';
@@ -11,7 +11,7 @@ import { FLOOD_CLOSE, MESSAGE_CAPS } from '../../src/domain/rate-cap.ts';
 import { roomOf } from '../../src/worker.ts';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { PLAN } from '../support/plan.ts';
-import { BASE, connect, getJson, laptop, now, phone, upload, v } from './clients.ts';
+import { BASE, connect, getJson, hangUp, laptop, now, phone, upload, v } from './clients.ts';
 
 /** What SQLite says when the day's rows written are spent (Workers Free). */
 const REFUSED = 'Exceeded allowed rows written in Durable Objects free tier.';
@@ -250,10 +250,43 @@ describe('a socket that floods is closed (the last net for a runaway client)', (
     for (let id = 1; id <= MESSAGE_CAPS.perWindow.projector + 20; id++) runaway.send({ v, type: 'clock.ping', id, sentMs: Date.now() });
     const closed = await runaway.closing();
     expect(closed.code).toBe(FLOOD_CLOSE);
-    expect(closed.reason).toMatch(/too many messages: \d+ in 10 s, at most 150 for a projector/);
+    expect(closed.reason).toMatch(new RegExp(`too many messages: \\d+ in 10 s, at most ${MESSAGE_CAPS.perWindow.projector} for a projector`));
     expect(calm.closed).toBeNull();
     expect((await getJson<RoomStats>('/api/stats')).floodsClosed).toBe(before.floodsClosed + 1);
     calm.ws.close();
+  });
+
+  it('a console dragging a volume slider for 10 s, 120 setVolume a second, stays connected; every command reaches the laptop', async () => {
+    // VolumeSlider.svelte sends setVolume on every 1 % step, one a frame while dragged (apps/console, unthrottled).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let clock = Date.parse('2026-12-27T21:00:00.000Z');
+      vi.setSystemTime(clock);
+      const before = await getJson<RoomStats>('/api/stats');
+      const { client: link } = await laptop('g-slider');
+      const tablet = await connect('/ws/console');
+      tablet.send({ v, type: 'hello', role: 'tablet', clientId: 'Tauleta-ab12' });
+      await link.until((m) => (m as CloudMessage).type === 'cloud.consoles', 'cloud.consoles');
+      let sent = 0;
+      // 12 s, so the cap's whole 10 s window is full of the drag: 12 commands every 100 ms, each handed to the laptop
+      // before the clock moves on (so the GameRoom counts them at the times they were sent).
+      for (let step = 0; step < 120; step++) {
+        for (let k = 0; k < 12; k++) {
+          sent += 1;
+          tablet.send({ v, type: 'cmd', cmd: 'setVolume', key: 'master', percent: sent % 150, reqId: `Tauleta-r${sent}` });
+        }
+        let relayed = 0;
+        await link.until((m) => (m as CloudMessage).type === 'cloud.command' && ++relayed === 12, `the 12 setVolume of step ${step}`);
+        clock += 100;
+        vi.setSystemTime(clock);
+      }
+      expect(sent).toBe(1_440);
+      expect(tablet.closed).toBeNull();
+      expect((await getJson<RoomStats>('/api/stats')).floodsClosed).toBe(before.floodsClosed);
+      await hangUp(tablet);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a phone that sends is closed far sooner; the laptop's link gets room for its bursts", async () => {

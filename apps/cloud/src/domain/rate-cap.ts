@@ -5,19 +5,25 @@
 import { SlidingCount } from './sliding-count.ts';
 
 /**
- * Messages one socket may send in `windowMs`, by role. Far above what each sends on a show night:
+ * Messages one socket may send in `windowMs`, by role. A net for a truly runaway client only (a loop sends thousands a
+ * second), never for a busy one: a socket closed here reconnects within a second or so and costs nearly as much again,
+ * so each cap is many times its role's legitimate peak, and a false positive (a presenter cut off mid-drag) is the worse
+ * mistake.
  * - show (the laptop link): `state` at most 4 a second (LINK.stateEveryMs), a few events per Spin, journal uploads one
- *   at a time (each waits for its ack), a keepalive: under 10 a second even right after a reconnect. 60 a second for
+ *   at a time (each waits for its ack), a keepalive: under 10 a second even right after a reconnect. 300 a second for
  *   10 s is a loop.
  * - projector: a hello, a `getState`, a burst of 8 clock pings 120 ms apart at the start, then one every 2 s
- *   (apps/stage/config.ts). A page that gets no pong (no laptop on the link) stays in its burst, about 8 a second, and
- *   must not be cut for it: 15 a second leaves room.
- * - console: a hello and the presenters' commands, by hand: 10 a second for 10 s is a loop.
+ *   (apps/stage/config.ts). A page that gets no pong (no laptop on the link) stays in its burst, about 8 a second (80
+ *   in a window), and must not be cut for it: 60 a second leaves room for a few times that.
+ * - console: a hello and the presenters' commands. A volume slider (apps/console/components/VolumeSlider.svelte) sends
+ *   `setVolume` on every 1 % step of its 0–150 % with no throttle: dragged, it sends one a frame, 60 to 120 a second
+ *   (1,200 in a window at 120 Hz). 200 a second for 10 s is a loop. (Two sliders dragged at once at 120 Hz, or one
+ *   on a 240 Hz screen, would reach 2,400: not a use the consoles have.)
  * - phone: phones send nothing (whatever arrives is ignored, and billed): 3 a second is already a broken client.
  */
 export const MESSAGE_CAPS = Object.freeze({
   windowMs: 10_000,
-  perWindow: Object.freeze({ show: 600, projector: 150, console: 100, phone: 30 }),
+  perWindow: Object.freeze({ show: 3_000, projector: 600, console: 2_000, phone: 30 }),
 });
 
 export type CappedRole = keyof typeof MESSAGE_CAPS.perWindow;

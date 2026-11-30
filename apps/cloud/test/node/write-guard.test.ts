@@ -144,7 +144,13 @@ test('a socket over its cap is told so once; the caps follow each role', () => {
   assert.equal(i, MESSAGE_CAPS.perWindow.console);
   assert.equal(flood.over, true);
   assert.equal(flood.take(T + 60_000), false, 'once over, it stays over: the socket is closing');
-  assert.ok(MESSAGE_CAPS.perWindow.show > MESSAGE_CAPS.perWindow.projector && MESSAGE_CAPS.perWindow.projector > MESSAGE_CAPS.perWindow.console);
+  // Each cap many times its role's legitimate peak: a console's slider dragged for the whole window at 120 a second (it
+  // sends setVolume on every 1 % step, unthrottled), a projector page in its burst, the link's under 10 a second.
+  const slider = MessageRate.forRole('console');
+  for (let ms = 0; ms < 60_000; ms += 1_000 / 120) assert.equal(slider.take(T + ms), true, `a slider drag cut at ${ms} ms`);
+  assert.ok(MESSAGE_CAPS.perWindow.console >= 1_200 * 1.5);
+  assert.ok(MESSAGE_CAPS.perWindow.projector >= 80 * 5);
+  assert.ok(MESSAGE_CAPS.perWindow.show >= 100 * 10);
   assert.ok(FLOOD_CLOSE >= 4000 && FLOOD_CLOSE < 5000);
   assert.ok(new TextEncoder().encode(floodReason('show', 12_345)).length <= 123, 'fits a close frame');
 });
