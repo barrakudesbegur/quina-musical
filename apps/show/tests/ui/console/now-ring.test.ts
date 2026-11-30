@@ -39,7 +39,7 @@ test('manual: auto-advance off asks for Següent; the final Phase no longer does
   const s = baseState(NOW);
   const off = ring({ ...s, autoAtMs: null, game: { ...s.game, autoAdvance: false } });
   assert.deepEqual([off.state, off.badge, off.countdown], ['manual', 'autoOff', null]);
-  const final = ring({ ...s, phase: 'final', game: { ...s.game, autoAdvanceFinal: false } });
+  const final = ring({ ...s, phase: 'final' });
   assert.deepEqual([final.state, final.badge], ['auto', 'auto'], 'counting down, with the auto badge');
   assert.equal((RING_STATES as readonly string[]).includes('manualFinal'), false);
   const waiting = ring({ ...s, autoAtMs: null });

@@ -24,9 +24,12 @@ export type JournalSettings = Omit<GameSettings, 'nextRecipe' | 'autoSounds'> & 
  * - before whats-left 1.2, `roundsTotal`, the engine's own round count (5 by default, whatever the plan said): the
  *   night's rounds are the plan's;
  * - before D335, `songsUntilWinner`, the Phase's guess without cards in play (20 a Game, one less at every landing):
- *   without cards the Phase stays early.
+ *   without cards the Phase stays early;
+ * - before D387, `autoAdvanceFinal`, whether auto-advance kept going in the final Phase (off by default): the final
+ *   Phase keeps auto-advance as the presenters set it, and nothing read the switch since.
  */
 export interface OldSettings {
+  autoAdvanceFinal?: boolean;
   holdMusicAfterSec?: number;
   holdMusicOn?: boolean;
   roundsTotal?: number;

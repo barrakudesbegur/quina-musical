@@ -7,7 +7,6 @@ const COMMON = {
   pace: 14,
   paceLocked: false,
   autoAdvance: true,
-  autoAdvanceFinal: false,
   phaseOverride: null,
 };
 
@@ -18,8 +17,8 @@ const COMMON = {
  */
 export const SETTINGS = { ...COMMON, autoSounds: { ...AUTO_SOUNDS_DEFAULT } } as JournalSettings;
 
-/** An older engine's settings (before D237): the two switches, no `autoSounds`. */
-export const LEGACY_SETTINGS: JournalSettings = { ...COMMON, finalLapStinger: true, voicesOn: true };
+/** An older engine's settings (before D237): the two switches, no `autoSounds`, and (before D387) `autoAdvanceFinal`. */
+export const LEGACY_SETTINGS: JournalSettings = { ...COMMON, autoAdvanceFinal: false, finalLapStinger: true, voicesOn: true };
 
 /** A deterministic shuffle of songs 1..count (mulberry32). */
 export function shuffledQueue(seed: number, count = 77): number[] {

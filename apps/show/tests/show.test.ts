@@ -304,7 +304,7 @@ test('final phase: auto-advance stays as the presenters set it (D387); a song le
 });
 
 test('cards in play drive the Phase; the landing that completes a card stretches its slot by 50%; Line confirmed resets', () => {
-  const h = setup({ seed: 21, cards: allCards, cardsInPlay: '1-200', settings: { pace: 14, autoAdvanceFinal: true } });
+  const h = setup({ seed: 21, cards: allCards, cardsInPlay: '1-200', settings: { pace: 14 } });
   h.send('unlock');
   const snap0 = h.show.snapshot();
   assert.equal(snap0.cards.phaseSource, 'cards');
@@ -373,6 +373,33 @@ test("D335: a journal from before, with the old «songs until a winner» guess, 
   assert.ok(!('songsUntilWinner' in resumed.show.game), 'read and dropped');
   assert.ok(!('songsUntilWinner' in resumed.show.journalSettings()), 'never written again');
   assert.equal(resumed.show.phaseName(), 'early', 'a guess of 1 would have been final');
+});
+
+test('D387: a journal from before, whose settings carry the old autoAdvanceFinal, still replays and restores; the switch is dropped and never written again', () => {
+  const h = setup({ seed: 6 });
+  startAndLand(h);
+  h.send('setGame', { autoAdvance: false });
+  const entries = h.log.flatMap((e) => (e.type === 'journal' ? [e.entry] : []));
+  assert.ok(entries.every((e) => !('settings' in e) || !('autoAdvanceFinal' in e.settings)), 'this engine journals no autoAdvanceFinal');
+  assert.ok(!('autoAdvanceFinal' in h.show.snapshot().game), 'nor sends it');
+  // The same journal as an engine from before D387 wrote it: the switch in every entry's settings.
+  const old = entries.map((e) => ('settings' in e ? { ...e, settings: { ...e.settings, autoAdvanceFinal: false } } : e));
+  assert.equal(old.filter((e) => 'settings' in e).length, 2, 'the round start and the setGame');
+  const record = replayJournal(old);
+  assert.ok(record.round && record.settings);
+  assert.equal(record.settings.autoAdvanceFinal, false, 'the replay keeps what the journal says');
+  assert.equal(record.settings.autoAdvance, false);
+  const resumed = setup({ seed: 6, restore: record });
+  assert.equal(resumed.show.game.autoAdvance, false, 'the settings come back');
+  assert.ok(!('autoAdvanceFinal' in resumed.show.game), 'read and dropped');
+  assert.ok(!('autoAdvanceFinal' in resumed.show.snapshot().game), 'never in the state');
+  resumed.send('unlock');
+  resumed.send('setGame', { autoAdvance: true });
+  const written = resumed.log.flatMap((e) => (e.type === 'journal' && e.entry.kind === 'settings.changed' ? [e.entry.settings] : []));
+  assert.equal(written.length, 1);
+  assert.ok(!('autoAdvanceFinal' in (written[0] ?? {})), 'never written again');
+  // setGame no longer takes it.
+  assert.ok(!checkCommand({ v: 1, type: 'cmd', cmd: 'setGame', autoAdvanceFinal: true }).ok);
 });
 
 test('the special round only counts special cards in play', () => {
@@ -479,7 +506,7 @@ test('a "final lap" stinger plays once per climb, as the Phase first reaches the
   // Phase per transition, set by the presenters' override: mid, late, late, final.
   const phases: PhaseName[] = ['mid', 'late', 'late', 'final'];
   const run = (settings: Partial<GameSettings>) => {
-    const h = setup({ seed: 8, settings: { phaseOverride: phases[0], autoAdvanceFinal: true, ...settings } });
+    const h = setup({ seed: 8, settings: { phaseOverride: phases[0], ...settings } });
     startAndLand(h);
     for (let k = 0; k < 3; k++) {
       h.send('setGame', { phaseOverride: phases[k + 1] });

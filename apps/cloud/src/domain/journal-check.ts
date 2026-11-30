@@ -65,7 +65,8 @@ const settings: FieldCheck = (value) => {
     pace: finite,
     paceLocked: boolean,
     autoAdvance: boolean,
-    autoAdvanceFinal: boolean,
+    // Before D387 (the final Phase keeps auto-advance as set): a journal from before still checks.
+    autoAdvanceFinal: optional(boolean),
     // Before D335 (no Phase guess without cards in play): a journal from before still checks.
     songsUntilWinner: optional(integer(0)),
     phaseOverride: nullable(phase),

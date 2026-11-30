@@ -18,7 +18,7 @@ const checksIn = (effects: readonly Effect[]) =>
 
 /** A Game whose round 4 is the Desgraciat, introduced and shuffled, ready to play. */
 function desgraciat({ seed = 11, autoAdvance = false } = {}): Harness {
-  const h = setup({ shuffled: false, seed, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance, autoAdvanceFinal: autoAdvance } });
+  const h = setup({ shuffled: false, seed, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance } });
   h.send('unlock');
   h.send('roundIntro', { number: 4, kind: 'desgraciat' });
   h.send('newRound');

@@ -1066,7 +1066,6 @@ export class Show {
       pace: PACE.defaultSec,
       paceLocked: false,
       autoAdvance: true,
-      autoAdvanceFinal: false,
       remoteShake: true,
       announceWins: true,
       safetyNet: true,
@@ -1935,11 +1934,11 @@ export class Show {
   /**
    * A journal's settings over the Game's: its sounds through autoSoundsOf (a journal from before D237 has only the old
    * `finalLapStinger` and `voicesOn`, which the Game no longer keeps), its volumes to the sliders. A journal from before
-   * U205 also has the Hold music switch and delay, one from before whats-left 1.2 its own round count, and one from
-   * before D335 the Phase's «songs until a winner» guess: ignored.
+   * U205 also has the Hold music switch and delay, one from before whats-left 1.2 its own round count, one from before
+   * D335 the Phase's «songs until a winner» guess, and one from before D387 the final Phase's auto-advance switch: ignored.
    */
   takeSettings(settings: JournalSettings) {
-    const { finalLapStinger: _old, voicesOn: _oldVoices, holdMusicOn: _oldSwitch, holdMusicAfterSec: _oldDelay, roundsTotal: _oldCount, songsUntilWinner: _oldGuess, ...rest } = settings;
+    const { finalLapStinger: _old, voicesOn: _oldVoices, holdMusicOn: _oldSwitch, holdMusicAfterSec: _oldDelay, roundsTotal: _oldCount, songsUntilWinner: _oldGuess, autoAdvanceFinal: _oldFinal, ...rest } = settings;
     this.game = { ...this.game, ...rest, autoSounds: autoSoundsOf(settings) };
     this.takeVolumes(this.game);
   }

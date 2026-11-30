@@ -105,7 +105,7 @@ try {
     next: { songId: 42, title: 'SECRET NEXT', artist: 'x' },
     queue: { position: 3, length: 40 },
     round: { number: 1, kind: 'normal', cardType: 'normal', side: 1, pool: '1', startedAtMs: now - 60000, targetEndMs: now + 60000, lineConfirmed: false },
-    game: { pace: 14, paceLocked: false, autoAdvance: true, autoAdvanceFinal: false, phaseOverride: null, nextRecipe: null, autoSounds: { ...AUTO_SOUNDS_DEFAULT } },
+    game: { pace: 14, paceLocked: false, autoAdvance: true, phaseOverride: null, nextRecipe: null, autoSounds: { ...AUTO_SOUNDS_DEFAULT } },
     phase: 'late', heat: 0.5,
     cards: { inPlay: '1-180', inPlayCount: 180, validCount: 170, phaseSource: 'cards', climbingTo: 'line' },
     possibleWinners: { line: [{ cardId: 7, lines: [0], completedBy: 42 }], bingo: [] },

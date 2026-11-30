@@ -58,7 +58,7 @@ test('autoAdvanceStatus explains a missing ring', () => {
   assert.equal(autoAdvanceStatus({ ...s, status: 'hold' }), 'held');
   assert.equal(autoAdvanceStatus({ ...s, game: { ...s.game, autoAdvance: false } }), 'off');
   // D387: the final Phase no longer turns auto-advance off by itself.
-  assert.equal(autoAdvanceStatus({ ...s, phase: 'final', game: { ...s.game, autoAdvanceFinal: false } }), 'waiting');
+  assert.equal(autoAdvanceStatus({ ...s, phase: 'final' }), 'waiting');
   assert.equal(autoAdvanceStatus({ ...s, phase: 'final', game: { ...s.game, autoAdvance: false } }), 'off');
 });
 
@@ -100,5 +100,5 @@ test('the auto badge: auto-advance on or off, the same in the final Phase (D387)
   const s = baseState(1_800_000_000_000);
   assert.equal(autoModeOn(s), true);
   assert.equal(autoModeOn({ ...s, game: { ...s.game, autoAdvance: false } }), false);
-  assert.equal(autoModeOn({ ...s, phase: 'final' }), true, 'the final Phase keeps it on (the fixture\'s old autoAdvanceFinal false is ignored)');
+  assert.equal(autoModeOn({ ...s, phase: 'final' }), true, 'the final Phase keeps it on');
 });

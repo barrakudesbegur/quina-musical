@@ -81,7 +81,6 @@ export const COMMANDS = Object.freeze({
   },
   setGame: {
     autoAdvance: { type: 'boolean', optional: true },
-    autoAdvanceFinal: { type: 'boolean', optional: true },
     phaseOverride: { type: 'phase', optional: true, nullable: true },
     /** The remote's shake gesture on or off (D148), the same on every console. The engine only keeps it. */
     remoteShake: { type: 'boolean', optional: true },

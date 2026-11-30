@@ -8,7 +8,7 @@ import { setup, allCards } from './support/harness.ts';
 
 /** Play `landings` songs on auto-advance; every heat sample with the audio clock it was sent at, and the landings. */
 function run(seed: number, cardsInPlay: string, landings = 12) {
-  const h = setup({ seed, cards: allCards, cardsInPlay, settings: { pace: 11, autoAdvanceFinal: true } });
+  const h = setup({ seed, cards: allCards, cardsInPlay, settings: { pace: 11 } });
   h.send('unlock');
   h.send('next');
   const samples: { sentAt: number; event: EventOf<'heat.sample'> }[] = [];

@@ -46,6 +46,19 @@ test('uploads in batches of any size end in the same record as one replay', () =
   }
 });
 
+test("D387: a journal whose settings carry the old autoAdvanceFinal uploads and replays as before; one without it (this engine's) too", () => {
+  const old = entries.map((e) => ('settings' in e ? { ...e, settings: { ...e.settings, autoAdvanceFinal: false } } : e));
+  assert.ok(entries.every((e) => !('settings' in e) || !('autoAdvanceFinal' in e.settings)), "the builder writes this engine's journal");
+  assert.ok(old.filter((e) => 'settings' in e).length >= 2, 'the round starts and the settings changes carry it');
+  for (const journal of [old, entries]) {
+    const c = cloud(sample.gameId);
+    const result = c.upload(journal);
+    assert.equal(result.stop, null);
+    assert.equal(result.accepted.length, journal.length);
+    assert.deepEqual(c.record, replayJournal(journal));
+  }
+});
+
 test('resending is harmless: the same entries are skipped, the record does not change', () => {
   const c = cloud(sample.gameId);
   c.upload(entries.slice(0, 10));
@@ -195,6 +208,10 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   // The Phase's «songs until a winner» guess (before D335): absent since, a count in an older journal.
   assert.equal('songsUntilWinner' in changed.settings, false, 'the builder writes what the engine writes now');
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, songsUntilWinner: 20 } }).ok, 'an older journal with the guess');
+  // The final Phase's own auto-advance switch (before D387): absent since, a boolean in an older journal.
+  assert.equal('autoAdvanceFinal' in changed.settings, false, 'the builder writes what the engine writes now');
+  assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, autoAdvanceFinal: false } }).ok, 'an older journal with the switch');
+  assert.ok(checkJournalEntry({ ...started, settings: { ...LEGACY_SETTINGS } }).ok, 'an engine from before D237 and D387, at a round start');
   const bad: [string, unknown][] = [
     ['a volume above its most (150%)', { ...changed, settings: { ...changed.settings, volumes: { master: 151 } } }],
     ['a volume as text', { ...started, settings: { ...changed.settings, volumes: { songs: '80' } } }],
@@ -208,6 +225,7 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
     ['the old final-lap switch as text', { ...changed, settings: { ...LEGACY_SETTINGS, finalLapStinger: 'on' } }],
     ['the old voices switch as text', { ...changed, settings: { ...LEGACY_SETTINGS, voicesOn: 1 } }],
     ['the old guess below 0', { ...changed, settings: { ...changed.settings, songsUntilWinner: -1 } }],
+    ['the old final-Phase switch as text', { ...changed, settings: { ...changed.settings, autoAdvanceFinal: 'off' } }],
     ['win kind', { ...opened, winKind: 'quina' }],
     ['an outcome the protocol does not know', { ...decided, outcome: 'won' }],
     ['verdict fallen (a live Check outcome, never journalled)', { ...entries.find((e) => e.kind === 'claim.decided'), verdict: 'fallen' }],
