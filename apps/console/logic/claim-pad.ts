@@ -77,7 +77,8 @@ export function padAfterUnknown(claim: CommandFields['claim'], detail: string | 
 // in play, and again whenever the round is let go while it's still open (Parlem tapped off on the pad, the remote's B
 // let go, another console's Aguanta tapped off). Already held (Parlem, Aguanta, Pausa) it asks for nothing, and in a
 // Check or a Celebration nothing lands by itself. Closing the pad without a claim lets its Aguanta go; a claim's Check
-// takes the round over from it.
+// takes the round over from it. F74: the finalists' pad («Final a l'escenari», «+ Finalista») holds the round the same
+// way, and sending the finalists lets its Aguanta go as closing it does (the finale changes nothing about the Hold).
 
 /** The pad's Aguanta. */
 export const PAD_HOLD: CommandFields['hold'] = { on: true, duck: false };
@@ -94,7 +95,7 @@ export const NO_PAD_HOLD: PadHold = Object.freeze({ held: false, asked: false })
 
 /**
  * A snapshot (or the pad opening): whether to ask for the pad's Aguanta now, and what the pad remembers after.
- * `open`: the pad is open on this console.
+ * `open`: a pad is open on this console (the claim pad, or the finalists' pad).
  */
 export function padHoldAfter(state: ShowState, memory: PadHold, open: boolean): { ask: boolean; memory: PadHold } {
   // A claim's Check took over, or another scene: the pad holds nothing any more.

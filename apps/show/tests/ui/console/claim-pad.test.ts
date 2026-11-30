@@ -1,6 +1,6 @@
 // The claim pad (D110, D126): chips with «+ Candidat», a number no printed card has refused in private, the claim
 // «Comprovar» sends, and the engine's `unknownCard` rejection marking the chips it names. And F8: no song lands while
-// it's open (the round kept in Aguanta, let go as the pad closes).
+// it's open (the round kept in Aguanta, let go as the pad closes); F74: nor while the finalists' pad is open.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ShowState } from '@quina/protocol';
@@ -137,6 +137,33 @@ test("F8: closing the pad lets its Aguanta go; Parlem chosen since, someone else
   // The claim went: its Check takes the round over, and the pad's memory goes (the pad is closed by then).
   assert.deepEqual(run([at('stay'), at('check')], false, held).memory, NO_PAD_HOLD);
   assert.deepEqual(run([at('stay')], false, held).memory, held, 'the claim on its way (an unknown card brings the pad back): kept');
+});
+
+test("F74: the finalists' pad holds a Desgraciat round in Aguanta as the claim pad does, before and during the finale", () => {
+  // «Final a l'escenari» pressed with songs on auto (the round playing, 9 or 143 standing): asked once, as F8.
+  for (const name of ['desgraciat', 'desgraciatNine']) assert.deepEqual(run([at(name), at(name)]).asks, [true, false], name);
+  // «+ Finalista» during the finale: the same.
+  assert.deepEqual(run([at('finale')]).memory, { held: true, asked: true });
+  // The finalists sent: the pad's Aguanta goes, as «Torna a la quina» lets it go (D387: the songs go on as set).
+  assert.deepEqual(padReleaseCommand(at('stay'), { held: true, asked: false }), { on: false });
+});
+
+test("F74: the console wires the finalists' pad into F8's Hold: open, closed, sent (by its button, A or the key), refused", () => {
+  const model = readFileSync(path.resolve(import.meta.dirname, '../../../../console/model.svelte.ts'), 'utf8');
+  const body = (name: string) => {
+    const start = model.indexOf(`\n  ${name}`);
+    assert.ok(start >= 0, name);
+    return model.slice(start, model.indexOf('\n  }', start));
+  };
+  assert.match(body('private keepPadHold('), /padHoldAfter\(state, this\.padHold, this\.pad !== null \|\| this\.finalePad !== null\)/, 'either pad open holds');
+  assert.match(body('openFinalePad('), /this\.keepPadHold\(this\.show\.state\)/, 'the press holds at once');
+  assert.match(body('closeFinalePad('), /this\.releasePadHold\(\)/, '«Torna a la quina» lets it go');
+  // Every way the set leaves goes through `act` (the pad's button, the remote's A, the laptop's key): it closes the pad
+  // and lets the Aguanta go there.
+  assert.match(body('act = '), /cmd === 'finale' && reqId !== null && this\.finalePad\) \{\s*this\.finaleSent = \{ reqId, pad: this\.finalePad \};\s*this\.finalePad = null;\s*this\.releasePadHold\(\);/);
+  assert.match(body('finalePadSubmit('), /this\.act\('finale', command\)/);
+  // A refused set brings the pad back, holding again.
+  assert.match(model, /finalePadAfterRefusal\(this\.finaleSent\.pad, finale\);\s*this\.finaleSent = null;\s*this\.keepPadHold\(this\.show\.state\);/);
 });
 
 test("F20: the claim pad's ↵ is the keypad's, under the 9 (⌫ 0 ↵), doing what the top right's «+ Candidat» did", () => {

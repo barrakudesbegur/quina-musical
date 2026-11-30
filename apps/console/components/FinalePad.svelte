@@ -6,6 +6,8 @@
   - right: «Torna a la quina» (closes the pad; the finale doesn't start), the card of the last number entered, privately,
     with each song's ✓ (not sounded) or ✗ (sounded) on the round's side, and the big «Començar final» (at least 2), or
     «Afegir a la final» during it: the default action (A).
+  While it's open no song lands (F74): the console holds the round in Aguanta, as the claim pad does (F8); closing it,
+  or sending the finalists, lets that go (the model's keepPadHold / releasePadHold).
   The keys are the phone's smart keypad (F43): a digit that can't lead to a printed card's number is disabled (and
   ignored from the keyboard), ⌫ only once something is typed.
   A number that has fallen, isn't printed or isn't of this round is refused here with one short reason, stays typed in

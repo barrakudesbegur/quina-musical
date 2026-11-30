@@ -403,6 +403,13 @@ export class ConsoleModel {
       this.padSent = { reqId, claim: args[0] as CommandFields['claim'] };
       this.pad = null;
     }
+    // The finalists sent from their pad («Començar final» or «Afegir a la final», A, the laptop's key) close it, and its
+    // Aguanta goes: the songs go on as the presenters set them (D387, D180). A refused set brings the pad back (D168).
+    if (cmd === 'finale' && reqId !== null && this.finalePad) {
+      this.finaleSent = { reqId, pad: this.finalePad };
+      this.finalePad = null;
+      this.releasePadHold();
+    }
     return reqId;
   };
 
@@ -421,16 +428,17 @@ export class ConsoleModel {
 
   /**
    * F8: while the claim pad is open, the round is kept in Aguanta (logic/claim-pad.ts padHoldAfter), as it opens and
-   * after any let-go. Quietly, as the lock's mirror: a command that can't leave, or a refusal, toasts nothing.
+   * after any let-go; F74: the finalists' pad too. Quietly, as the lock's mirror: a command that can't leave, or a
+   * refusal, toasts nothing.
    */
   private keepPadHold(state: ShowState | null): void {
     if (!state) return;
-    const step = padHoldAfter(state, this.padHold, this.pad !== null);
+    const step = padHoldAfter(state, this.padHold, this.pad !== null || this.finalePad !== null);
     if (step.ask && this.show.send('hold', PAD_HOLD) === null) return;
     this.padHold = step.memory;
   }
 
-  /** The pad's Aguanta goes (the pad closed without a claim, or its claim was refused). */
+  /** The pad's Aguanta goes (the pad closed without a claim, its claim was refused, or the finalists were sent). */
   private releasePadHold(): void {
     const release = padReleaseCommand(this.show.state, this.padHold);
     if (release) this.show.send('hold', release);
@@ -465,15 +473,22 @@ export class ConsoleModel {
   }
 
   // ---- the Desgraciat's finale (logic/finale.ts) --------------------------------------------------------------
-  /** Open the finalists' pad: to start the finale, or («+ Finalista») to add to it. */
+  /**
+   * Open the finalists' pad: to start the finale, or («+ Finalista») to add to it. From now until it closes, no song
+   * lands (F74, as the claim pad's F8; the pads share what they did about the Hold, so a claim pad it replaces hands its
+   * Aguanta over).
+   */
   openFinalePad(): void {
     const finale = this.show.state?.finale;
     this.pad = null;
     this.finalePad = finale ? openFinalePad('add', finale.cardIds) : openFinalePad('start');
+    this.keepPadHold(this.show.state);
   }
 
+  /** «Torna a la quina» (or Escape): the pad closes, and the round plays on as it did before it opened (F74). */
   closeFinalePad(): void {
     this.finalePad = null;
+    this.releasePadHold();
   }
 
   finalePadPress(key: PadKey): void {
@@ -501,17 +516,10 @@ export class ConsoleModel {
     if (this.finalePad) this.finalePad = finalePadRemove(this.finalePad, cardId);
   }
 
-  /** «Començar final» (or «Afegir a la final»): the set goes to the engine, and the pad closes. */
+  /** «Començar final» (or «Afegir a la final»): the set goes to the engine, and the pad closes (in `act`). */
   finalePadSubmit(): string | null {
-    const pad = this.finalePad;
     const command = this.finaleCommand;
-    if (!pad || !command) return null;
-    const reqId = this.act('finale', command);
-    if (reqId !== null) {
-      this.finaleSent = { reqId, pad };
-      this.finalePad = null;
-    }
-    return reqId;
+    return this.finalePad && command ? this.act('finale', command) : null;
   }
 
   /** «Editar»'s ×: that finalist leaves the finale at once, with no confirmation (D183). */
@@ -677,11 +685,13 @@ export class ConsoleModel {
       this.padSent = null;
       this.releasePadHold();
     }
-    // The finalists the pad sent, refused (D168): back on the pad, privately, the refused number in red.
+    // The finalists the pad sent, refused (D168): back on the pad, privately, the refused number in red; no song lands
+    // again while it's open (F74: its Aguanta is asked for once the release sent with the set shows).
     const finale = rejection.cmd === 'finale' ? finaleRefusal(rejection.reason, rejection.detail) : null;
     if (finale && this.finaleSent?.reqId === rejection.reqId) {
       this.finalePad = finalePadAfterRefusal(this.finaleSent.pad, finale);
       this.finaleSent = null;
+      this.keepPadHold(this.show.state);
       return;
     }
     const text = finale ? S.finale.refusal[finale.refusal] : reasonText(rejection.reason);
