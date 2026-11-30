@@ -33,7 +33,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `cart`, `cartView` | The cart (`CartLine[]`, kept per event) and `reconcileCart`'s view: each line priced by comandes's rules (`unitCents`, `totalCents`, `previousUnitCents` while a price changed, `illustration`, `issue`, `card`), `count`, `totalCents` (the orderable lines'), `orderable`, `priceChanged`, `cardIssue`, `order` (the lines as comandes takes them) |
 | `cartTouchedAtMs` | When the cart last changed (the update gate waits 8 s after it) |
 | `checkout` | The last choices: `handover` (`table` \| `pickup` \| `place`), `place`, `name`, `payment` (`payNow` \| `atHandover`) |
-| `customer`, `customerId` | The customer token (`ct_…`, localStorage plus the `quina_ct` cookie copy) and comandes's customer id |
+| `customer`, `customerId`, `customerProof` | The customer (`KeptCustomer`: the token `ct_…`, the id, the proof), per event in localStorage plus the `quina_ct` cookie copy; comandes's customer id; and comandes's proof of that id for quina's cloud (`customerProof`, 43 base64url characters; null until comandes has given it). The proof comes with the first order's `customer`; a phone with a token but no proof (from before proofs) asks `GET …/customers/me` by itself when the store starts, comes back to the foreground or back online |
 | `orders`, `ordersStatus`, `order(id)` | This phone's orders, newest first, live from the customer stream |
 | `openOrders`, `pastOrders` | «Ara» and «Abans» (an order being cancelled is already out of «Ara») |
 | `liveOrder`, `badge` | The open order the corner shows (closest to done); the corner's badge (`BarBadge`) |
@@ -52,7 +52,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `reorder(orderId)` | «Repeteix», «Torna a demanar»: `{ added, skipped }` (skipped: «Alguna cosa ja no hi és.») |
 | `payLaterAllowed(totalCents)` | «En rebre-ho» allowed: the event allows unpaid orders, within its limits |
 | `setCheckout(patch)`, `setCheckoutBusy(busy)` | The Cistella's choices; a payment in progress (Stripe's sheet, 3-D Secure) |
-| `placeOrder({ handover, paymentChoice, customerName }, { retryWindowMs? })` | One `POST /orders` with the cart's lines and `expectedTotalCents`, nothing read first (call it from Stripe's `confirm`), one Idempotency-Key per order kept across retries; a lost connection is retried with that key for 60 s (or `retryWindowMs`). Returns `{ ok: true, order, payment }` (`payment`: the `clientSecret` for `stripe.confirmPayment`, paying now) or `{ ok: false, refusal: OrderRefusal }` (logic/place.ts: `priceChanged`, `soldOut`, `optionSoldOut`, `unavailable`, `orderingPaused`, `eventNotOpen` with `when`, `unpaidLimitReached`, `rateLimited`, `invalid`, `unknownTable`, `blocked`, `cart` (the phone's own check), `busy`, `notSent`, `failed`). Never throws. The first order creates the customer and keeps its token. Paying at handover empties the cart; paying now keeps it until the payment succeeds |
+| `placeOrder({ handover, paymentChoice, customerName }, { retryWindowMs? })` | One `POST /orders` with the cart's lines and `expectedTotalCents`, nothing read first (call it from Stripe's `confirm`), one Idempotency-Key per order kept across retries; a lost connection is retried with that key for 60 s (or `retryWindowMs`). Returns `{ ok: true, order, payment }` (`payment`: the `clientSecret` for `stripe.confirmPayment`, paying now) or `{ ok: false, refusal: OrderRefusal }` (logic/place.ts: `priceChanged`, `soldOut`, `optionSoldOut`, `unavailable`, `orderingPaused`, `eventNotOpen` with `when`, `unpaidLimitReached`, `amountTooLow` with `minimumCents` (paying now under Stripe's 0,50 €: offer «En rebre-ho», `O.amountTooLow(euro(minimumCents))`), `rateLimited`, `invalid`, `unknownTable`, `blocked`, `cart` (the phone's own check), `busy`, `notSent`, `failed`). Never throws. The first order creates the customer and keeps its token. Paying at handover empties the cart; paying now keeps it until the payment succeeds |
 | `payOrder(orderId)` | The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga»): `{ ok: true, payment }` or `{ ok: false, refusal: 'notSent' \| 'failed' }` |
 | `paymentSucceeded(orderId)` | Stripe confirmed: «Pagada ✓» at once (`paidHere`), the cart it came from emptied |
 | `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
@@ -60,10 +60,16 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `setTable(id \| null)`, `arrive(raw)`, `loadTables()` | The table picker; a table link (App does it); «Torna-ho a provar» |
 | `refresh()`, `loadMenu()`, `loadOrders()` | Read again |
 | `onOrderChange(listener)` | Each order change `{ order, previous }` (stream, answer, reading): for the screens' moments |
+| `refreshCustomerProof()` | Asks comandes for this customer's proof again (`GET …/customers/me`) and keeps it: for push when quina's cloud refuses the kept proof (comandes rotated quina's `cpr_` key). The new proof, or null (no token, or no answer: the kept one stays). One request at a time; never throws |
 
-**For push (agent H):** `store.pushKey` (null: no «Avisa'm»), `store.eventId`, `store.customerId` (from the order
-answer's `customer`, or any order of this customer), `store.onOrderChange`, and `orderPushPath` in
-@quina/protocol. The cloud's routes are `POST`/`DELETE /push/subscriptions` with `{ eventId, customerId, subscription }`.
+**For push (agent H):** `store.pushKey` (null: no «Avisa'm»), `store.eventId`, `store.customerId` and
+`store.customerProof` (from the first order's `customer`, or `GET …/customers/me`), `store.refreshCustomerProof()`,
+`store.onOrderChange`, and `orderPushPath` in @quina/protocol. The cloud's routes are `POST`/`DELETE
+/push/subscriptions` with `{ eventId, customerId, customerProof, subscription }`: the proof
+(`base64url(HMAC-SHA256(cpr_…, "${eventId}.${customerId}"))`, packages/comandes/customer-proof.ts) shows the cloud this
+phone is that customer, since customer ids aren't secret; the token never goes to quina's cloud. «Avisa'm» waits while
+`customerProof` is null; when the cloud refuses the proof, call `refreshCustomerProof()` and subscribe once more with
+the new one.
 A notification's `/26/?order=<id>` opens that order (App: the router's `order` route).
 
 ## The bar drawer's screens (agents F, G and H fill them)

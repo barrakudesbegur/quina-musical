@@ -17,6 +17,8 @@ export type OrderRefusal =
   | { readonly kind: 'eventNotOpen'; readonly when: 'before' | 'after' | 'unknown' }
   /** Over the unpaid limits: «En rebre-ho» isn't allowed now. */
   | { readonly kind: 'unpaidLimitReached' }
+  /** Paying now, under Stripe's minimum (`minimumCents`: 0,50 €): only «En rebre-ho» can take it. */
+  | { readonly kind: 'amountTooLow'; readonly minimumCents: number }
   /** Too many tries: the button waits `retryAfterS`. */
   | { readonly kind: 'rateLimited'; readonly retryAfterS: number }
   /** A line comandes doesn't accept as it is (`lineIndex` when it says which). */
@@ -51,6 +53,8 @@ export function refusalOfProblem(problem: Problem): OrderRefusal {
       return { kind: 'eventNotOpen', when: problem.eventStatus === 'draft' ? 'before' : problem.eventStatus === 'closed' ? 'after' : 'unknown' };
     case 'unpaidLimitReached':
       return { kind: 'unpaidLimitReached' };
+    case 'amountTooLow':
+      return { kind: 'amountTooLow', minimumCents: problem.minimumCents };
     case 'rateLimited':
       return { kind: 'rateLimited', retryAfterS: problem.retryAfterSeconds };
     case 'invalidSelection':
@@ -72,7 +76,6 @@ export function refusalOfProblem(problem: Problem): OrderRefusal {
     case 'idempotencyKeyInUse':
     case 'invalidTransition':
     case 'amountTooHigh':
-    case 'amountTooLow':
     case 'refundTooHigh':
     case 'paymentFailed':
     case 'paymentProviderUnavailable':

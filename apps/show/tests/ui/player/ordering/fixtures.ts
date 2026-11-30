@@ -97,6 +97,9 @@ export function order(overrides: Record<string, unknown> = {}): Order {
 
 export const TOKEN = 'ct_0123456789abcdefghjkmnpqrstvwxyz';
 export const TOKEN_2 = 'ct_zyxwvtsrqpnmkjhgfedcba9876543210';
+/** Customer proofs (comandes's test vectors: packages/contract/test/customer-proof.test.ts). */
+export const PROOF = 'JQQzlrCbqG426jfYIugCbXZ80UmNcHx2SxZ6pcDbIx8';
+export const PROOF_2 = 'vvw6NzAI1CeCRZeOF4uZCO2gC8vNev2sWgx54zWlUvo';
 
 export const CONFIG = {
   enabled: true,
@@ -153,6 +156,7 @@ export function fakeClient(answers: Partial<Record<keyof ComandesClient, unknown
     getMenu: (p: Record<string, unknown>) => answer('getMenu', p) as Promise<Answer<'getMenu'>>,
     listTables: (p: Record<string, unknown>) => answer('listTables', p) as Promise<Answer<'listTables'>>,
     createCustomer: (p: Record<string, unknown>) => answer('createCustomer', p) as Promise<Answer<'createCustomer'>>,
+    getMyCustomer: (p: Record<string, unknown>) => answer('getMyCustomer', p) as Promise<Answer<'getMyCustomer'>>,
     createOrder: (p: Record<string, unknown>) => answer('createOrder', p) as Promise<Answer<'createOrder'>>,
     listOrders: (p: Record<string, unknown>) => answer('listOrders', p) as Promise<Answer<'listOrders'>>,
     getOrder: (p: Record<string, unknown>) => answer('getOrder', p) as Promise<Answer<'getOrder'>>,

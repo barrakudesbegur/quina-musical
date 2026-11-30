@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
-import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, TABLES, TOKEN, cervesa, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
+import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, cervesa, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
 
 registerSvelteModules();
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
@@ -61,7 +61,7 @@ test('the cart: instant, kept per comandes event, and back after a reload', asyn
 
 test("placing to pay at handover: one request with the cart's lines, the shown total and a key; the token kept with its cookie copy", async () => {
   const placed = order({ id: 'ord_9', number: 24, version: 1, customerId: 'cus_9' });
-  const s = await started(setup({ createOrder: ok({ order: placed, customer: { customerId: 'cus_9', token: TOKEN } }) }));
+  const s = await started(setup({ createOrder: ok({ order: placed, customer: { customerId: 'cus_9', token: TOKEN, customerProof: PROOF } }) }));
   s.store.add(beer, 2);
   const result = await s.store.placeOrder(pickup);
   assert.ok(result.ok);
@@ -76,8 +76,11 @@ test("placing to pay at handover: one request with the cart's lines, the shown t
   });
   assert.equal(call?.params['idempotencyKey'], 'id-2');
   assert.equal(call?.params['customerToken'], undefined, 'the first order creates the customer');
-  assert.deepEqual(s.store.customer, { token: TOKEN, customerId: 'cus_9' });
-  assert.match(s.cookies.read(), /quina_ct=1~evt_1\.ct_/, 'the cookie copy (an iPhone Home Screen app keeps it)');
+  assert.deepEqual(s.store.customer, { token: TOKEN, customerId: 'cus_9', customerProof: PROOF });
+  assert.equal(s.store.customerProof, PROOF, 'for push');
+  assert.equal(s.store.customerId, 'cus_9');
+  assert.match(s.cookies.read(), /quina_ct=1~evt_1\.ct_\w+\.cus_9\.JQQz/, 'the cookie copy, with the proof (an iPhone Home Screen app keeps it)');
+  assert.equal(s.fake.named('getMyCustomer').length, 0, 'the answer had the proof: nothing to ask');
   assert.equal(s.store.cart.length, 0, 'the cart is the order now');
   assert.equal(s.store.order('ord_9')?.number, 24);
   assert.equal(s.store.placing, null);
@@ -89,7 +92,7 @@ test("placing to pay at handover: one request with the cart's lines, the shown t
 test('paying now: the order awaits its payment and the cart stays until the payment succeeds', async () => {
   const waiting = order({ id: 'ord_p', status: 'awaitingPayment', paymentChoice: 'payNow', number: undefined, version: 1 });
   const payment = { paymentId: 'pay_1', clientSecret: 'pi_secret', amountCents: 500, currency: 'eur' };
-  const s = await started(setup({ createOrder: ok({ order: waiting, customer: { customerId: 'cus_1', token: TOKEN }, payment }) }));
+  const s = await started(setup({ createOrder: ok({ order: waiting, customer: { customerId: 'cus_1', token: TOKEN, customerProof: PROOF }, payment }) }));
   s.store.add(beer, 2);
   const result = await s.store.placeOrder({ handover: { kind: 'pickup' }, paymentChoice: 'payNow', customerName: null });
   assert.ok(result.ok);
@@ -103,7 +106,7 @@ test('paying now: the order awaits its payment and the cart stays until the paym
 
 test('a lost connection is sent again with the same key until it answers, for at most the window; then «No s\'ha pogut enviar»', async () => {
   const placed = order({ id: 'ord_r', version: 1 });
-  const s = await started(setup({ createOrder: [offline, offline, ok({ order: placed, customer: { customerId: 'cus_1', token: TOKEN } })] }));
+  const s = await started(setup({ createOrder: [offline, offline, ok({ order: placed, customer: { customerId: 'cus_1', token: TOKEN, customerProof: PROOF } })] }));
   s.store.add(beer);
   const result = await s.store.placeOrder(pickup);
   assert.ok(result.ok);
@@ -206,8 +209,49 @@ test("the token comes back from the cookie's copy when localStorage holds none (
   const cookies = new FakeCookies();
   cookies.write(`quina_ct=1~evt_1.${TOKEN}.cus_1; Path=/26/`);
   const s = setup({}, { cookies });
-  assert.deepEqual(s.store.customer, { token: TOKEN, customerId: 'cus_1' });
+  assert.deepEqual(s.store.customer, { token: TOKEN, customerId: 'cus_1', customerProof: null });
   assert.match(s.storage.getItem(ORDERING_KEY) ?? '', /ct_0123/, 'and is kept in localStorage again');
+  const withProof = new FakeCookies();
+  withProof.write(`quina_ct=1~evt_1.${TOKEN}.cus_1.${PROOF}; Path=/26/`);
+  assert.equal(setup({}, { cookies: withProof }).store.customerProof, PROOF, 'the proof comes back too');
+});
+
+test('a phone with a token but no proof (from before proofs) asks comandes once, and keeps it with the token', async () => {
+  const s = await started(setup({ getMyCustomer: ok({ customerId: 'cus_1', customerProof: PROOF }) }, { storage: withToken() }));
+  const [asked] = s.fake.named('getMyCustomer');
+  assert.deepEqual(asked?.params, { eventId: 'evt_1', customerToken: TOKEN });
+  assert.equal(s.store.customerProof, PROOF);
+  assert.deepEqual(JSON.parse(s.storage.getItem(ORDERING_KEY) ?? '{}').events.evt_1.customer, { token: TOKEN, customerId: 'cus_1', customerProof: PROOF });
+  assert.match(s.cookies.read(), /quina_ct=1~evt_1\.ct_\w+\.cus_1\.JQQz/);
+  s.store.setVisible(false);
+  s.store.setVisible(true);
+  await s.store.refresh();
+  assert.equal(s.fake.named('getMyCustomer').length, 1, 'kept: never asked again by itself');
+});
+
+test('refreshCustomerProof: a new proof (quina\'s key rotated) replaces the kept one; no answer keeps it, and gives null', async () => {
+  const s = await started(setup({ getMyCustomer: [ok({ customerId: 'cus_1', customerProof: PROOF }), ok({ customerId: 'cus_1', customerProof: PROOF_2 }), offline] }, { storage: withToken() }));
+  assert.equal(s.store.customerProof, PROOF);
+  const both = [s.store.refreshCustomerProof(), s.store.refreshCustomerProof()];
+  assert.deepEqual(await Promise.all(both), [PROOF_2, PROOF_2], 'one request for both');
+  assert.equal(s.fake.named('getMyCustomer').length, 2);
+  assert.equal(s.store.customerProof, PROOF_2);
+  assert.equal(await s.store.refreshCustomerProof(), null);
+  assert.equal(s.store.customerProof, PROOF_2, 'kept');
+  const none = await started(setup());
+  assert.equal(await none.store.refreshCustomerProof(), null, 'no token: nothing to ask');
+  assert.equal(none.fake.named('getMyCustomer').length, 0);
+});
+
+test('paying now under 0,50 €: comandes\'s amountTooLow is the refusal, the cart stays, and the next try is a new key', async () => {
+  const s = await started(setup({ createOrder: problem('amountTooLow', { minimumCents: 50 }, 422) }));
+  s.store.add(beer);
+  const result = await s.store.placeOrder({ handover: { kind: 'pickup' }, paymentChoice: 'payNow', customerName: null });
+  assert.deepEqual(result, { ok: false, refusal: { kind: 'amountTooLow', minimumCents: 50 } });
+  assert.equal(s.store.cart.length, 1);
+  await s.store.placeOrder(pickup);
+  const keys = s.fake.named('createOrder').map((c) => c.params['idempotencyKey']);
+  assert.notEqual(keys[0], keys[1]);
 });
 
 test('the public stream: a fresh connection after reading the menu reads nothing again; a changed entry reprices the cart', async () => {

@@ -138,6 +138,10 @@ export const O = {
   paused: 'La barra està plena. Torna-ho a provar d’aquí a uns minuts.',
   resumed: 'Ja pots demanar!',
   unpaidLimit: 'Ja tens una comanda per pagar. Paga aquesta ara.',
+  // ---- comandes 1c59a49's `amountTooLow` (not in UX.md § 13 yet) ----
+  /** Paying now under Stripe's minimum (`x`: «0,50 €», the refusal's `minimumCents`): «En rebre-ho» is offered. */
+  amountTooLow: (x: string) => `Amb targeta, mínim ${x}. Tria «En rebre-ho».`,
+  // ---- end of comandes 1c59a49's `amountTooLow` ----
   notOpenYet: 'La barra encara no ha obert.',
   closedNow: 'La barra ha tancat. Gràcies!',
   closed: 'La barra està tancada.',

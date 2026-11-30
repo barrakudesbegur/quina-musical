@@ -4,8 +4,11 @@
 // comes back from here when localStorage holds none. It lives on the app's home path (`/26/`) with SameSite=Strict
 // (and Secure on https), so it rides only on the player's own page loads, which quina's Worker serves without reading
 // any cookie; the token itself is only ever sent to comandes (packages/comandes's Authorization header), never to
-// quina's cloud (push subscriptions name the customer's id, not the token). Pure: the cookie string in and out.
+// quina's cloud (push subscriptions name the customer's id and its proof, not the token). The customer's proof rides
+// along, so a Home Screen app can subscribe to pushes before it has asked comandes anything. Pure: the cookie string
+// in and out.
 import { isCustomerToken, type CustomerToken } from '../../../../packages/comandes/index.ts';
+import { keptProof } from './persist.ts';
 import type { CookieScope } from '../../logic/card-cookie.ts';
 
 export const TOKEN_COOKIE = 'quina_ct';
@@ -21,9 +24,11 @@ export interface SavedCustomer {
   readonly token: CustomerToken;
   /** comandes's id for the customer (a push subscription names it); null until an order or comandes has said it. */
   readonly customerId: string | null;
+  /** comandes's proof of that id for quina's cloud (persist.ts's KeptCustomer); null until comandes has given it. */
+  readonly customerProof: string | null;
 }
 
-// `1~evt_x.ct_y.cus_z~…`: each part URI-encoded with its dots and tildes too, so the separators stay unambiguous.
+// `1~evt_x.ct_y.cus_z.proof~…` (a part without the proof, from before proofs, reads with none): each part URI-encoded with its dots and tildes too, so the separators stay unambiguous.
 const encodePart = (text: string): string => encodeURIComponent(text).replaceAll('.', '%2E').replaceAll('~', '%7E');
 
 function decodePart(text: string): string | null {
@@ -38,7 +43,7 @@ function decodePart(text: string): string | null {
 export function tokenCookieValue(customers: readonly SavedCustomer[]): string {
   const parts = customers
     .slice(0, MAX_TOKEN_EVENTS)
-    .map((c) => [c.eventId, c.token, c.customerId ?? ''].map(encodePart).join('.'));
+    .map((c) => [c.eventId, c.token, c.customerId ?? '', c.customerProof ?? ''].map(encodePart).join('.'));
   return [FORMAT, ...parts].join('~');
 }
 
@@ -61,10 +66,11 @@ export function readTokenCookie(cookies: string): SavedCustomer[] {
   if (format !== FORMAT) return [];
   const out: SavedCustomer[] = [];
   for (const part of parts) {
-    const [eventId, token, customerId] = part.split('.').map(decodePart);
+    const [eventId, token, customerId, customerProof] = part.split('.').map(decodePart);
     if (eventId === undefined || eventId === null || eventId === '' || token === undefined || token === null || !isCustomerToken(token)) continue;
     if (out.some((c) => c.eventId === eventId)) continue;
-    out.push({ eventId, token, customerId: customerId === undefined || customerId === null || customerId === '' ? null : customerId });
+    const id = customerId === undefined || customerId === null || customerId === '' ? null : customerId;
+    out.push({ eventId, token, customerId: id, customerProof: keptProof(id, customerProof) });
     if (out.length >= MAX_TOKEN_EVENTS) break;
   }
   return out;

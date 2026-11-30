@@ -1,9 +1,10 @@
 // What ordering keeps on the phone (UX.md § 1.3 "Remember everything", § 6), in localStorage under its own key: per
-// comandes event, the customer (token and id), the cart, the order attempt's idempotency key and the order paid now
+// comandes event, the customer (token, id and proof), the cart, the order attempt's idempotency key and the order paid now
 // whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the place
 // typed, the name, how they paid). A cart from the «Assaig» rehearsal never shows on the night: each event has its
 // own (D404). The token also has a cookie copy (token-cookie.ts); the table is the player's data (logic/storage.ts).
 // Pure: the JSON in and out; the store does the I/O.
+import { CUSTOMER_PROOF_PATTERN } from '../../../../packages/comandes/customer-proof.ts';
 import { isCustomerToken, type CustomerToken, type PaymentChoice } from '../../../../packages/comandes/index.ts';
 import { isCartLine, type CartLine } from './cart.ts';
 import type { Attempt } from './place.ts';
@@ -30,6 +31,16 @@ export const DEFAULT_CHECKOUT: CheckoutChoices = Object.freeze({ handover: 'tabl
 export interface KeptCustomer {
   readonly token: CustomerToken;
   readonly customerId: string | null;
+  /**
+   * comandes's proof of `customerId` for quina's cloud (push subscriptions send it, never the token). Null on a phone
+   * from before proofs, or with no id yet: the store asks comandes for it (`GET …/customers/me`).
+   */
+  readonly customerProof: string | null;
+}
+
+/** A kept proof, if it has a proof's shape and an id to go with. */
+export function keptProof(customerId: string | null, proof: unknown): string | null {
+  return customerId !== null && typeof proof === 'string' && CUSTOMER_PROOF_PATTERN.test(proof) ? proof : null;
 }
 
 /** An order paid now whose payment is pending: the cart it was made from stays until it's placed. */
@@ -74,9 +85,10 @@ function readCheckout(value: unknown): CheckoutChoices {
 
 function readCustomer(value: unknown): KeptCustomer | null {
   if (!isRecord(value)) return null;
-  const { token, customerId } = value;
+  const { token, customerId, customerProof } = value;
   if (typeof token !== 'string' || !isCustomerToken(token)) return null;
-  return { token, customerId: typeof customerId === 'string' && customerId !== '' ? customerId : null };
+  const id = typeof customerId === 'string' && customerId !== '' ? customerId : null;
+  return { token, customerId: id, customerProof: keptProof(id, customerProof) };
 }
 
 function readAttempt(value: unknown): Attempt | null {

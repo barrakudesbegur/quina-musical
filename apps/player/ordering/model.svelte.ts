@@ -4,7 +4,8 @@
 // - the event's info, its menu and its tables, read when ordering turns on and kept fresh by the public stream while
 //   the app is in the foreground (closed in the background; back in the foreground it resumes, and reads again only
 //   what a fresh snapshot may have missed: one GET at most, never polling);
-// - the customer (the `ct_…` token and its id, per event, in localStorage with a cookie copy: token-cookie.ts);
+// - the customer (the `ct_…` token, its id and comandes's proof of it for quina's cloud, per event, in localStorage
+//   with a cookie copy: token-cookie.ts); a phone with a token but no proof asks comandes for it (`GET …/customers/me`);
 // - the cart, per event, kept on the phone and reconciled with the menu as it changes (logic/cart.ts);
 // - this phone's orders, read with `GET /orders` and kept live by the customer stream (a skipped version reads them
 //   again), with an order being placed shown as `placing` and a cancel shown at once (`cancelling`) and rolled back if
@@ -237,6 +238,11 @@ export class OrderingStore {
   /** Mid-checkout: an order being placed, or a payment in progress (the update gate's). */
   busy: boolean = $derived(this.placing !== null || this.checkoutBusy);
   customerId: string | null = $derived(this.customer?.customerId ?? customerIdOf(this.orders));
+  /**
+   * comandes's proof of `customerId` for quina's cloud (push subscriptions send `{ eventId, customerId, customerProof }`,
+   * never the token); null until comandes has given it (`refreshCustomerProof`).
+   */
+  customerProof: string | null = $derived(this.customer?.customerProof ?? null);
 
   // ---- wiring ----------------------------------------------------------------------------------------------------
   private readonly client: ComandesClient;
@@ -259,6 +265,7 @@ export class OrderingStore {
   private menuRetry: ReturnType<typeof setTimeout> | null = null;
   private menuAttempt = 0;
   private ordersReading: Promise<void> | null = null;
+  private proofReading: Promise<string | null> | null = null;
   private readonly listeners = createListeners<OrderChange>();
   private stops: (() => void)[] = [];
 
@@ -292,6 +299,7 @@ export class OrderingStore {
         this.publicConnection?.retryNow();
         this.customerConnection?.retryNow();
         if (this.menuStatus === 'error') void this.loadMenu();
+        void this.ensureProof();
       };
       const onStorage = (e: StorageEvent): void => {
         if (e.key === null || e.key === ORDERING_KEY) {
@@ -328,11 +336,12 @@ export class OrderingStore {
     this.openPublic();
     this.openCustomer();
     if (this.menuStatus === 'error') void this.loadMenu();
+    void this.ensureProof();
   }
 
   /** Everything read again (the first activation, and «Torna-ho a provar»). */
   async refresh(): Promise<void> {
-    await Promise.all([this.loadEvent(), this.loadMenu(), this.loadTables(), this.loadOrders()]);
+    await Promise.all([this.loadEvent(), this.loadMenu(), this.loadTables(), this.loadOrders(), this.ensureProof()]);
     this.openPublic();
     this.openCustomer();
   }
@@ -410,6 +419,33 @@ export class OrderingStore {
     }
     this.setOrders(mergeOrders(this.orders, items, since));
     this.ordersStatus = 'ready';
+  }
+
+  /**
+   * comandes's proof of this customer for quina's cloud (`GET …/customers/me`), kept with the token: the store asks by
+   * itself when a phone has a token but no proof (one from before proofs); push asks again when quina's cloud refuses
+   * the kept one (comandes rotated quina's key). The new proof, or null (no token, or comandes didn't give one). One
+   * request at a time; never throws.
+   */
+  refreshCustomerProof(): Promise<string | null> {
+    this.proofReading ??= this.readProof().finally(() => (this.proofReading = null));
+    return this.proofReading;
+  }
+
+  private async readProof(): Promise<string | null> {
+    const token = this.customer?.token;
+    if (token === undefined) return null;
+    const read = await this.client.getMyCustomer({ eventId: this.eventId, customerToken: token });
+    const customer = this.customer;
+    // The customer may have gone meanwhile («Esborrar dades»), or be another one.
+    if (!read.ok || customer?.token !== token) return null;
+    this.keepCustomer({ ...customer, customerId: read.value.customerId, customerProof: read.value.customerProof });
+    return read.value.customerProof;
+  }
+
+  /** A token without its proof: ask comandes once (`refreshCustomerProof`). */
+  private async ensureProof(): Promise<void> {
+    if (this.customer !== null && this.customer.customerProof === null) await this.refreshCustomerProof();
   }
 
   // ---- the streams -----------------------------------------------------------------------------------------------
@@ -766,7 +802,7 @@ export class OrderingStore {
         ? this.customer === null
           ? null
           : { ...this.customer, customerId: this.customer.customerId ?? order.customerId ?? null }
-        : { token: created.customer.token, customerId: created.customer.customerId };
+        : { token: created.customer.token, customerId: created.customer.customerId, customerProof: created.customer.customerProof };
     const handover = input.handover.kind === 'pickup' ? 'pickup' : input.handover.destination.kind === 'table' ? 'table' : 'place';
     const place = input.handover.kind === 'delivery' && input.handover.destination.kind === 'place' ? input.handover.destination.place : this.data.checkout.place;
     this.data = withCheckout(this.data, { handover, place, name: input.customerName?.trim() ?? '', payment: input.paymentChoice });
@@ -808,6 +844,7 @@ export class OrderingStore {
       case 'unknownTable':
         void this.loadTables();
         break;
+      case 'amountTooLow':
       case 'rateLimited':
       case 'blocked':
       case 'cart':
@@ -843,9 +880,7 @@ export class OrderingStore {
 
   private afterChange(order: Order, previous: Order | null): void {
     if (this.customer !== null && this.customer.customerId === null && order.customerId !== undefined) {
-      this.customer = { ...this.customer, customerId: order.customerId };
-      this.saveEvent({ customer: this.customer });
-      this.writeCookie();
+      this.keepCustomer({ ...this.customer, customerId: order.customerId });
     }
     const awaiting = this.eventData().awaiting;
     if (awaiting?.orderId === order.id && order.status !== 'awaitingPayment') this.settleAwaiting(order.id, isOpen(order) || order.status === 'handedOver');
@@ -858,6 +893,13 @@ export class OrderingStore {
     if (awaiting?.orderId !== orderId) return;
     if (paid && cartFingerprint(this.cart) === awaiting.fingerprint) this.setCart([]);
     this.saveEvent({ awaiting: null, attempt: null });
+  }
+
+  /** The same customer, with something new about it (its id, its proof): kept, the cookie copy too. */
+  private keepCustomer(customer: KeptCustomer): void {
+    this.customer = customer;
+    this.saveEvent({ customer });
+    this.writeCookie();
   }
 
   private changeCart(change: CartChange): CartChange {
@@ -887,7 +929,7 @@ export class OrderingStore {
     if (customer === null) {
       const copy = readTokenCookie(this.readCookies()).find((c) => c.eventId === this.eventId);
       if (copy !== undefined) {
-        customer = { token: copy.token, customerId: copy.customerId };
+        customer = { token: copy.token, customerId: copy.customerId, customerProof: copy.customerProof };
         this.data = withEventData(this.data, this.eventId, { customer }, this.now());
         this.save();
       }
@@ -927,7 +969,7 @@ export class OrderingStore {
     if (cookies === null) return;
     const others = readTokenCookie(this.readCookies()).filter((c) => c.eventId !== this.eventId);
     const customer = this.customer;
-    const list = forget ? [] : customer === null ? others : withCustomer(others, { eventId: this.eventId, token: customer.token, customerId: customer.customerId });
+    const list = forget ? [] : customer === null ? others : withCustomer(others, { eventId: this.eventId, ...customer });
     try {
       cookies.write(tokenCookieWrite(list, cookies));
     } catch {

@@ -87,6 +87,7 @@ test("comandes's refusals as the Cistella shows them", () => {
   assert.deepEqual(refusalOfProblem(p('rateLimited', { retryAfterSeconds: 5 })), { kind: 'rateLimited', retryAfterS: 5 });
   assert.deepEqual(refusalOfProblem(p('validation', { issues: [{ path: ['lines', 2, 'quantity'], message: 'x' }] })), { kind: 'invalid', lineIndex: 2 });
   assert.deepEqual(refusalOfProblem(p('customerBlocked')), { kind: 'blocked' });
+  assert.deepEqual(refusalOfProblem(p('amountTooLow', { minimumCents: 50 })), { kind: 'amountTooLow', minimumCents: 50 }, 'paying now under 0,50 €');
   assert.deepEqual(refusalOfProblem(p('unknown')), { kind: 'failed' });
 });
 

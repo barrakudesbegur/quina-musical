@@ -10,7 +10,7 @@ import { MAX_TOKEN_EVENTS, readTokenCookie, tokenCookieWrite, withCustomer } fro
 import { tableArrival, tableGroups, tableLabel, usableTableId } from '../../../../../player/ordering/logic/table.ts';
 import { cardCookieValue, readCardCookie, readCookieTable } from '../../../../../player/logic/card-cookie.ts';
 import { PlayerStorage, emptyData, readData, setTable } from '../../../../../player/logic/storage.ts';
-import { CONFIG, FakeCookies, MemoryStore, TABLES, TOKEN, TOKEN_2 } from './fixtures.ts';
+import { CONFIG, FakeCookies, MemoryStore, PROOF, TABLES, TOKEN, TOKEN_2 } from './fixtures.ts';
 
 const SCOPE = { path: '/26/', secure: true };
 
@@ -49,19 +49,22 @@ test('the config is asked for at most once a minute, and an answer that fails ke
   assert.equal(readKeptConfig(null), null);
 });
 
-test("the customer token's cookie copy: newest event first, at most a few, bad parts skipped; Path=/26/, Strict, Secure", () => {
-  let list = withCustomer([], { eventId: 'evt_assaig', token: TOKEN, customerId: 'cus_a' });
-  list = withCustomer(list, { eventId: 'evt_1', token: TOKEN_2, customerId: null });
+test("the customer token's cookie copy, with its proof: newest event first, at most a few, bad parts skipped; Path=/26/, Strict, Secure", () => {
+  let list = withCustomer([], { eventId: 'evt_assaig', token: TOKEN, customerId: 'cus_a', customerProof: PROOF });
+  list = withCustomer(list, { eventId: 'evt_1', token: TOKEN_2, customerId: null, customerProof: null });
   const write = tokenCookieWrite(list, SCOPE);
-  assert.match(write, /^quina_ct=1~evt_1\.ct_[^~]+\.~evt_assaig\.ct_[^~]+\.cus_a; Max-Age=\d+; Path=\/26\/; SameSite=Strict; Secure$/);
+  assert.match(write, /^quina_ct=1~evt_1\.ct_[^~]+\.\.~evt_assaig\.ct_[^~]+\.cus_a\.JQQz[\w-]{39}; Max-Age=\d+; Path=\/26\/; SameSite=Strict; Secure$/);
   const cookie = write.split(';')[0] ?? '';
   assert.deepEqual(readTokenCookie(`a=1; ${cookie}; b=2`), [
-    { eventId: 'evt_1', token: TOKEN_2, customerId: null },
-    { eventId: 'evt_assaig', token: TOKEN, customerId: 'cus_a' },
+    { eventId: 'evt_1', token: TOKEN_2, customerId: null, customerProof: null },
+    { eventId: 'evt_assaig', token: TOKEN, customerId: 'cus_a', customerProof: PROOF },
   ]);
-  assert.deepEqual(readTokenCookie('quina_ct=1~evt_x.not-a-token.~evt_1.' + TOKEN + '.'), [{ eventId: 'evt_1', token: TOKEN, customerId: null }]);
+  assert.deepEqual(readTokenCookie('quina_ct=1~evt_x.not-a-token.~evt_1.' + TOKEN + '.'), [{ eventId: 'evt_1', token: TOKEN, customerId: null, customerProof: null }]);
+  assert.deepEqual(readTokenCookie('quina_ct=1~evt_1.' + TOKEN + '.cus_1'), [{ eventId: 'evt_1', token: TOKEN, customerId: 'cus_1', customerProof: null }], 'a copy from before proofs');
+  assert.deepEqual(readTokenCookie('quina_ct=1~evt_1.' + TOKEN + '.cus_1.not-a-proof'), [{ eventId: 'evt_1', token: TOKEN, customerId: 'cus_1', customerProof: null }]);
+  assert.deepEqual(readTokenCookie('quina_ct=1~evt_1.' + TOKEN + '..' + PROOF), [{ eventId: 'evt_1', token: TOKEN, customerId: null, customerProof: null }], 'a proof without its id');
   assert.deepEqual(readTokenCookie('quina_ct=2~evt_1.' + TOKEN + '.'), [], 'another format');
-  for (let i = 0; i < 5; i++) list = withCustomer(list, { eventId: `evt_${String(i)}`, token: TOKEN, customerId: null });
+  for (let i = 0; i < 5; i++) list = withCustomer(list, { eventId: `evt_${String(i)}`, token: TOKEN, customerId: null, customerProof: null });
   assert.equal(list.length, MAX_TOKEN_EVENTS);
   assert.match(tokenCookieWrite([], SCOPE), /^quina_ct=; Max-Age=0; Path=\/26\/; SameSite=Strict; Secure$/);
   assert.doesNotMatch(tokenCookieWrite(list, { path: '/player/', secure: false }), /Secure/, 'a localhost page may lack it');
@@ -70,12 +73,14 @@ test("the customer token's cookie copy: newest event first, at most a few, bad p
 test('kept per event: the cart, the customer, the attempt; the choices for every event; the oldest event goes first', () => {
   let data = emptyOrderingData();
   data = withEventData(data, 'evt_assaig', { cart: [{ id: 'l', menuEntryId: 'e', variantId: 'v', optionIds: [], quantity: 1, note: null, seenUnitCents: 250 }] }, 1);
-  data = withEventData(data, 'evt_1', { customer: { token: TOKEN, customerId: 'cus_1' } }, 2);
+  data = withEventData(data, 'evt_1', { customer: { token: TOKEN, customerId: 'cus_1', customerProof: PROOF } }, 2);
   data = withCheckout(data, { handover: 'pickup', name: 'Laia' });
   const back = readOrderingData(JSON.stringify(data));
   assert.equal(eventData(back, 'evt_assaig').cart.length, 1);
   assert.deepEqual(eventData(back, 'evt_1').cart, [], "the rehearsal's cart never shows on the night");
-  assert.deepEqual(eventData(back, 'evt_1').customer, { token: TOKEN, customerId: 'cus_1' });
+  assert.deepEqual(eventData(back, 'evt_1').customer, { token: TOKEN, customerId: 'cus_1', customerProof: PROOF });
+  const old = readOrderingData(`{"v":1,"events":{"evt_1":{"customer":{"token":"${TOKEN}","customerId":"cus_1"}}}}`);
+  assert.deepEqual(eventData(old, 'evt_1').customer, { token: TOKEN, customerId: 'cus_1', customerProof: null }, 'kept before proofs');
   assert.deepEqual(back.checkout, { handover: 'pickup', place: '', name: 'Laia', payment: 'payNow' });
   for (let i = 0; i < 5; i++) data = withEventData(data, `evt_${String(i)}`, {}, 10 + i);
   assert.equal(Object.keys(data.events).length, MAX_EVENTS);
