@@ -92,6 +92,9 @@ export class Projector {
   /** A motion this page took after its landing was due (it joined late): its landing is no frame of ours to log. */
   private joinedLate: DrumSpin | null = null;
   private pingId = 0;
+  /** Pings sent since the last pong. The cloud answers none while the laptop's link is away (it has no show clock), so
+   * after a burst's worth with no answer the page pings at the slow rate until pongs flow again. */
+  private unanswered = 0;
   private pingTimer: ReturnType<typeof setTimeout> | null = null;
   private frame = 0;
   private readonly offs: (() => void)[] = [];
@@ -164,7 +167,10 @@ export class Projector {
 
   private onRelay(message: unknown): void {
     const pong = readClockPong(message);
-    if (pong) return this.clock.add(pong.sentMs, pong.relayMs, pageMs());
+    if (pong) {
+      this.unanswered = 0;
+      return this.clock.add(pong.sentMs, pong.relayMs, pageMs());
+    }
     const screens = readRelayScreens(message);
     if (screens) {
       this.screens = screens;
@@ -175,12 +181,18 @@ export class Projector {
     if (identify && identify.screenId === this.screenId) this.identifyUntilMs = identify.untilMs;
   }
 
-  /** Round trips to the relay: a quick burst until there are a few, then one now and then (the clock may drift). */
+  /**
+   * Round trips to the relay: a quick burst until there are a few, then one now and then (the clock may drift). The
+   * burst only while pongs come back: a projector page on the cloud with the link away used to ping every 120 ms for as
+   * long as it stayed open (its clock never got its samples), about 1,500 GameRoom requests an hour (the cloud review
+   * after the 30 Nov outage). A ping that wasn't sent (the socket down) costs nothing and waits for no answer.
+   */
   private ping(): void {
     const message: ClockPing = { v: PROTOCOL_VERSION, type: 'clock.ping', id: ++this.pingId, sentMs: pageMs() };
-    this.client.bus.sendRemote(message);
+    if (this.client.bus.sendRemote(message)) this.unanswered++;
     const { burst, burstEveryMs, everyMs } = PROJECTOR.clock;
-    this.pingTimer = setTimeout(() => this.ping(), this.clock.count < burst ? burstEveryMs : everyMs);
+    const bursting = this.clock.count < burst && this.unanswered < burst;
+    this.pingTimer = setTimeout(() => this.ping(), bursting ? burstEveryMs : everyMs);
   }
 
   // ------------------------------------------------------------------------------------------ render
