@@ -32,9 +32,15 @@ inputs (no custom amounts, give-aways or on-the-spot handovers; `paymentChoice` 
 the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
 members-only `history`.
 
-When comandes ships its own typed client (`packages/client`, a placeholder at the pin), this package becomes a
-vendored copy of it behind the same names: the method names are the contract's operationIds, and the types its
-component names.
+comandes's own typed client (`packages/client`, 5f73dc1) was weighed against this one on 30 Nov, and quina keeps its
+own. That client rejects a whole answer on any new enum value or union member, so a phone already in use would break
+on an additive change. It also costs 73–141 KB gzip in a browser, against about 18 KB here, and it retries POSTs by
+itself, where the order button needs to decide when to retry. Re-evaluate if comandes adds open enums, a customer-only
+entry point on zod/mini, and no automatic retries on unsafe methods. The method names stay the contract's
+operationIds, and the types its component names, so a switch stays possible.
+
+**Idempotency keys:** the contract wants 16–128 characters of `[\w.~:-]`. Use `crypto.randomUUID()`, made once per
+order attempt and reused on its retries.
 
 ## How answers are read
 
