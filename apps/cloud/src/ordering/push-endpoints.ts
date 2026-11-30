@@ -3,7 +3,8 @@
 // have, checked when a subscription is stored and again before every send (against a blind SSRF: an endpoint naming an
 // internal or third-party host, or another API on a push service's host).
 // - Chrome, Android and Chromium browsers: Firebase Cloud Messaging, fcm.googleapis.com (never all of googleapis.com,
-//   which serves storage and other APIs), `/fcm/send/<token>`, or `/wp/<token>` (Chromium's webpush path).
+//   which serves storage and other APIs), `/fcm/send/<token>`, or `/wp/<token>` (Chromium's webpush path). Chrome Beta
+//   and Canary subscribe on jmt17.google.com, `/fcm/send/<token>` only.
 // - Firefox: Mozilla's autopush, updates.push.services.mozilla.com, `/wpush/v1/<token>` or `/wpush/v2/<token>` (v2 with
 //   a VAPID key, as here).
 // - Safari (iOS 16.4+ Home Screen apps, macOS): web.push.apple.com, `/<token>`: one path segment. Apple asks for
@@ -30,6 +31,7 @@ const ONE_SEGMENT = /^\/[^/]+$/u;
 
 export const PUSH_SERVICES: readonly PushService[] = Object.freeze([
   { name: 'FCM', host: { exact: 'fcm.googleapis.com' }, path: under('/fcm/send/', '/wp/') },
+  { name: 'FCM (Chrome Beta, Canary)', host: { exact: 'jmt17.google.com' }, path: under('/fcm/send/') },
   { name: 'Mozilla', host: { suffix: '.push.services.mozilla.com' }, path: under('/wpush/v1/', '/wpush/v2/') },
   { name: 'Apple', host: { suffix: '.push.apple.com' }, path: (url) => ONE_SEGMENT.test(url.pathname) && url.search === '' },
   { name: 'WNS', host: { suffix: '.notify.windows.com' }, path: (url) => url.pathname === '/w/' && url.searchParams.get('token') !== null },

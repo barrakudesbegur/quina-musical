@@ -12,8 +12,9 @@ CF_ACCESS_SERVICE_TOKENS=dev-laptop.access
 # pushes stay off.
 COMANDES_WEBHOOK_SECRET=whsec_ZGV2LWNvbWFuZGVzLXdlYmhvb2stc2VjcmV0IQ==
 # comandes's proof key for quina (`cpr_…`): POST and DELETE /push/subscriptions check the phone's customerProof with it.
-# A dev value only; the local mock must sign its customers' proofs with the same one. Without it the subscriptions answer 503.
-COMANDES_PROOF_KEY=cpr_devdevdevdevdevdevdevdevdevdevde
+# A dev value only: tools/comandes-mock's MOCK_PROOF_KEY, so a local cloud takes the mock's customers' proofs. Without it
+# the subscriptions answer 503.
+COMANDES_PROOF_KEY=cpr_qv1nam0ckpr00fkey000000000000000
 # Ordering through comandes: take comandes on plain http at localhost and 127.0.0.1 (the local mock). Only here and in
 # the tests (loadtest/dev-server.ts), never in wrangler.jsonc: deployed, the secret key goes to comandes's two https hosts only.
 ORDERING_DEV_HOSTS=true
