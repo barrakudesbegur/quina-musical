@@ -8,8 +8,8 @@
   «+2», #78); the playing one's ring runs round it with a play disc (#74, #76); the songs after the reveals stop say
   «no es destaparà». A Line's other rows fade. A card of another type has no songs to reveal: its
   type shows big instead. Under the card, the private verdict: on a pass one centred line; on a fail a big ✗
-  «Fallada» beside the song that failed it. On the tablet the verdict keeps its row whatever the room: the songs scroll
-  inside the card when they don't fit (console.css › cells-fade), the song to reveal next kept in view.
+  «Fallada» beside the song that failed it. On a tablet the verdict keeps its row whatever the room: the songs scroll
+  inside the card when they don't fit (console.css › list-fade), the song to reveal next kept in view.
 -->
 <script lang="ts">
   import { knownCardTypes } from '../../../packages/ui/data/card-types.ts';

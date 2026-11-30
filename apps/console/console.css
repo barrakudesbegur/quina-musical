@@ -3043,21 +3043,34 @@
   list-style: none;
 }
 
-/* On the tablet the verdict always has its row at the card's foot: when the card's songs need more room than the
-   column leaves them (three claims wrap «Cartrons cantats» to two rows, the console-wide alert, both warnings: the
-   verdict was cut off at 1180 × 820, 30 Nov), the songs scroll inside the card instead, fading out at an edge with
-   more beyond it (list-fade), and the song to reveal next is kept in view, clear of the fade (CheckCard). */
-@media (orientation: landscape) and (min-width: 48rem) {
-  .check-card > .check-grid {
+/* On a tablet, either way up, the verdict always has its row at the card's foot: when the card's songs need more room
+   than the column leaves them (three claims wrap «Cartrons cantats» to two rows, the console-wide alert, both
+   warnings: the verdict was cut off at 1180 × 820, and at 820 × 1180 under the fold, 30 Nov), the songs scroll inside
+   the card instead, fading out at an edge with more beyond it (list-fade), and the song to reveal next is kept in
+   view, clear of the fade (CheckCard); a little room under the last row, so its titles end whole at the end of the
+   scroll. A phone's card scrolls with its column, as before: its column has no room to give the songs a window. The
+   Desgraciat's finale pad (FinalePad) shares the card's look, not this: its whole card scrolls. */
+@media (min-width: 48rem) {
+  .check-card:not(.finale-pad__card) > .check-grid {
     --list-fade: 1.5rem;
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
+    padding-block-end: var(--space-2);
     scroll-padding-block: var(--list-fade);
   }
 
   .check-card > .check-verdict {
     flex: none;
+  }
+}
+
+/* A tablet held upright lays the board out as a phone's (the card at its content's height in a pane that scrolls,
+   above), so the card itself shrinks to the pane there, for the songs to scroll and the verdict to stay above the fold */
+@media (orientation: portrait) and (min-width: 48rem) {
+  .check-board .check-card:not(.finale-pad__card) {
+    flex: 0 1 auto;
+    min-height: 0;
   }
 }
 
@@ -3676,11 +3689,12 @@
 }
 
 /* ---- list-fade: a list that scrolls inside its panel fades out at an edge with more beyond it ------------------- */
-/* The Break's prizes (F53) and a Check's songs on the tablet (their verdict keeps its row): cut silently, a hamper's
+/* The Break's prizes (F53) and a Check's songs on a tablet (their verdict keeps its row): cut silently, a hamper's
    last prizes or the card's last row read as missing (30 Nov). The scrollability-affordance fade: the list masked at
    each end by a band that grows from nothing over the first `--list-fade` of scrolling away from that end, so a list
-   that fits, or one at its end, shows whole (ANIMATIONS.md › list-fade). Without scroll-driven animations (Safari
-   before 26, the floor's iPads) the foot's band is always there, over room of its own under the list's end. */
+   that fits, or one at its end, shows whole (ANIMATIONS.md › list-fade); a list that doesn't scroll (the prizes in
+   portrait) has no timeline, so no band. Without scroll-driven animations (Safari before 26, the floor's iPads) the
+   foot's band is always there, over room of its own under the list's end, where the list scrolls. */
 @property --list-fade-start {
   syntax: '<length>';
   inherits: false;
@@ -3705,9 +3719,9 @@
   }
 }
 
-@media (orientation: landscape) and (min-width: 48rem) {
+@media (min-width: 48rem) {
   @supports (animation-timeline: scroll()) {
-    :is(.round-prizes > .prize-list, .check-card > .check-grid) {
+    :is(.round-prizes > .prize-list, .check-card:not(.finale-pad__card) > .check-grid) {
       mask:
         linear-gradient(#000, #000) no-clip subtract,
         linear-gradient(to bottom, #000, transparent) 0 0 / 100% var(--list-fade-start) no-repeat no-clip,
@@ -3723,9 +3737,18 @@
       animation-range: 0 var(--list-fade), calc(100% - var(--list-fade)) 100%;
     }
   }
+}
 
-  @supports not (animation-timeline: scroll()) {
-    :is(.round-prizes > .prize-list, .check-card > .check-grid) {
+@supports not (animation-timeline: scroll()) {
+  @media (orientation: landscape) and (min-width: 48rem) {
+    .round-prizes > .prize-list {
+      padding-block-end: var(--list-fade);
+      mask: linear-gradient(to bottom, #000 calc(100% - var(--list-fade)), transparent);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .check-card:not(.finale-pad__card) > .check-grid {
       padding-block-end: var(--list-fade);
       mask: linear-gradient(to bottom, #000 calc(100% - var(--list-fade)), transparent);
     }
