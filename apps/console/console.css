@@ -2056,7 +2056,7 @@
   grid-area: top;
 }
 
-/* A break (D195): no Enrere or Comprovar; «Llançament» is a slim line along the top and «Comença la quina» the big
+/* A break (D195): no Enrere or Comprovar; «Llançament» is a slim line along the top and «Introducció» the big
    button */
 .thumb-cluster[data-layout='break'] {
   grid-template-areas:
@@ -2190,10 +2190,11 @@
   white-space: normal;
 }
 
-/* «Comença la quina» in a break (D195) and «Començar la nit» at the doors (D304): Següent's size (Button l), a little
-   smaller so their three words fit */
+/* «Introducció» / «següent quina» in a break (D195, F47) and «Començar la nit» at the doors (D304): Següent's size
+   (Button l), a little smaller so their words fit; the subtitle a step under the label (F47: "slightly smaller") */
 .thumb-cluster__intro {
   --button-label-size: clamp(var(--text-2xl), 5vw, 3.5rem);
+  --button-sub-size: clamp(1.25rem, 2.6vw, 1.875rem);
 }
 
 /* Enrere (A2, LongPressButton): narrow (a third of its row), the icon and the word on one line, a small "mantén" under
@@ -2280,7 +2281,7 @@
   --button-pad-inline: var(--space-1);
   --button-label-size: var(--text-lg);
   --button-icon-size: 1.75rem;
-  --two-level-sub-size: 0.6875rem;
+  --button-sub-size: 0.6875rem;
 }
 
 .throw-button[data-layout='top'] .button__head {
@@ -2288,7 +2289,7 @@
   gap: 2px;
 }
 
-.throw-button[data-layout='top'] .two-level__words {
+.throw-button[data-layout='top'] .button__words {
   align-items: center;
 }
 
@@ -2368,7 +2369,7 @@
     grid-row: 1 / span 2;
   }
 
-  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] :is(.two-level__words, .button__note) {
+  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] :is(.button__words, .button__note) {
     grid-column: 2;
     justify-self: start;
     align-items: flex-start;
@@ -2389,7 +2390,7 @@
   }
 
   /* The doors and a break (D304, D195), as on the tablet: «Llançament» a slim line along the top, smaller than the big
-     «Començar la nit» / «Comença la quina» under the thumbs (its 2xl label and full strip made it the biggest block) */
+     «Començar la nit» / «Introducció» under the thumbs (its 2xl label and full strip made it the biggest block) */
   .throw-button[data-layout='line'] {
     --button-label-size: var(--text-lg);
     --button-icon-size: 1.5rem;

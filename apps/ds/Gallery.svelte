@@ -169,6 +169,8 @@
       {@render cell('icon top + label + note', s2)}
       {#snippet s3()}<Button color="grey" label="Revisió manual" note="sense resultat" />{/snippet}
       {@render cell('label + note, no icon', s3)}
+      {#snippet s3b()}<Button color="orange" icon="play" label="Introducció" sub="següent quina" />{/snippet}
+      {@render cell('label + sub: a subtitle under the label, smaller, in Nunito (F47; the Throw’s «de blat de moro» shares it)', s3b)}
       {#snippet s4()}
         <Button color={ACTIONS.checkValid.color} icon="check" label="Vàlid">
           <span class="ds-gallery__song"><span class="ds-gallery__cover" aria-hidden="true">♪</span><span><b>{nextSong.title}</b><br />{nextSong.artist}</span></span>

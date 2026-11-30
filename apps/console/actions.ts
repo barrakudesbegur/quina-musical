@@ -56,8 +56,10 @@ export const ACTIONS = {
   // «Passa al descans» after a Bingo or the last card standing (F22).
   shuffle: { color: colorOf('next'), size: 'l', icon: 'shuffle', label: S.roundStart.shuffle, note: S.roundStart.shuffleNote },
   toInterval: { color: colorOf('next'), size: 'l', icon: 'cup', label: S.celebration.toInterval, note: S.celebration.toIntervalNote },
-  roundIntro: { color: colorOf('next'), size: 'l', icon: 'play', label: S.interval.start, note: S.interval.startNote },
-  // The doors' big button (D304): «Comença la quina»'s look; a tap only, never A's default.
+  // A break's big button (D195): «Introducció» with «següent quina» as its subtitle (F47; no note: the intro's «Barreja»
+  // says «quan hàgiu anunciat els premis»).
+  roundIntro: { color: colorOf('next'), size: 'l', icon: 'play', label: S.interval.start, sub: S.interval.startSub },
+  // The doors' big button (D304): «Introducció»'s look; a tap only, never A's default.
   nightStart: { color: colorOf('next'), size: 'l', icon: 'play', label: S.before.start, note: S.before.startNote },
   // The last round's Celebration (D364): «Acabar la nit» in Següent's place and look, a long press (LongPressButton).
   nightEnd: { color: colorOf('next'), size: 'l', icon: 'power', label: S.menu.end, note: S.menu.endNote },

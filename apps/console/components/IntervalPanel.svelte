@@ -1,6 +1,6 @@
 <!--
   The Interval: the next round and its prizes to announce, and the guide countdown (rounds always start by hand). The
-  round starts from the cluster's big «Comença la quina» (ThumbCluster, D195); the Interval music has its own panel at
+  round starts from the cluster's big «Introducció» (ThumbCluster, D195, F47); the Interval music has its own panel at
   the column's top (IntervalMusic, D196).
   When the Break ends (the user's F31): −5 / −1 / +1 / +5 minutes beside the countdown, and under it «Acaba a les» with the
   end on the console's 12-hour clock (hour, minutes, am/pm), which is also where an exact time is picked. Each press or pick changes the show at once (`intervalEnd`, D391: a tap

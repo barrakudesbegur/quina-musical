@@ -8,7 +8,7 @@
 //   intro) → the sold cards → «Barreja» → three landings → Parlem → Aguanta → Suspense → a claim put under review
 //   and discarded → a Line claimed, checked press by press, «Línia correcta!», celebrated → back to the round → a
 //   Bingo claimed for two cards, checked with automatic reveal (the first passes, the second fails), celebrated → the
-//   Interval → «Comença la quina» (round 2's intro) → «Barreja» → its first landing.
+//   Interval → «Introducció» (round 2's intro) → «Barreja» → its first landing.
 // The claims are real wins: the Check decides (a card that fails it can't be accepted), so the show runs a fixed
 // Queue (?queue=) that completes a Line of the first card, then all of the second card. The Check is the
 // presenter-paced one (D107–D124): each press reveals a song, then the cue.
@@ -316,7 +316,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   // ---- round 2 -------------------------------------------------------------------------------------------
   // Prize secrecy: until round 2's intro, nothing of its prizes has reached a phone.
   expect(phone.everything(), "round 2's prize before its intro").not.toContain(SECRET_PRIZE);
-  // The break's big button on the console, «Comença la quina» (D195): round 2's intro.
+  // The break's big button on the console, «Introducció» (D195, F47): round 2's intro.
   await consolePage.locator('.thumb-cluster__intro').click();
   // The intro names the round to come; the state's round changes when its Shuffle starts it.
   await remote.until('round 2 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 2);

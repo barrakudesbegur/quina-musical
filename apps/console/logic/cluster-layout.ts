@@ -6,7 +6,7 @@
 //     In the night's last round «Tempesta» (the corn-seed storm, D155) joins the top row, between «Enrere» and
 //     «Comprovar» on the play screen and between «Enrere» and «Revisió manual» in its Check (CheckPanel). Not in the last
 //     round's Celebration (U138: today's behaviour);
-//   - a break (D195): «Comença la quina» is the big button. «Llançament» is a slim line along the top, where «Enrere»
+//   - a break (D195): «Introducció» («següent quina», F47) is the big button. «Llançament» is a slim line along the top, where «Enrere»
 //     and «Comprovar» were: neither can act in a break (the engine takes no claim and no Enrere there), so they go;
 //   - the end (D194, D199): «Tempesta» alone in the big place, under Parlem and Aguanta; no «Enrere» or «Comprovar»;
 //   - the night's last round's Celebration of its Quina (D364; a Bingo, or the last card standing): «Acabar la nit» in
@@ -25,7 +25,7 @@ export interface ClusterLayout {
   /** «Tempesta» in the top row, between «Enrere» and «Comprovar» (the night's last round), or null. */
   top: ThrowSong | null;
   /** The big bottom place: Següent, «Barreja» (a round introduced, F2), «Passa al descans» (a Bingo's Celebration,
-   *  F22), «Comença la quina» (a break), «Començar la nit» (the doors), «Acabar la nit» (the last round's Celebration,
+   *  F22), «Introducció» (a break), «Començar la nit» (the doors), «Acabar la nit» (the last round's Celebration,
    *  D364), or a throw song's button. */
   big: 'next' | 'shuffle' | 'interval' | 'roundIntro' | 'nightStart' | 'nightEnd' | ThrowSong;
 }

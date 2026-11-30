@@ -9,7 +9,7 @@ import { canSend } from '../../../../console/logic/scene.ts';
 
 const NOW = 1_800_000_000_000;
 
-test('a break: «Comença la quina» is the big button, «Llançament» a slim line on top, no Enrere or Comprovar (D195)', () => {
+test('a break: «Introducció» is the big button, «Llançament» a slim line on top, no Enrere or Comprovar (D195)', () => {
   assert.deepEqual(clusterLayout('interval', false), { backAndClaim: false, line: 'throw', top: null, big: 'roundIntro' });
   assert.deepEqual(clusterLayout('interval', true), { backAndClaim: false, line: 'throw', top: null, big: 'roundIntro' });
 });

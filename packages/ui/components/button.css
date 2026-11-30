@@ -22,6 +22,7 @@
   --button-head-gap: var(--space-2);
   --button-label-size: 2.25rem;
   --button-label-line: 1.05;
+  --button-sub-size: 1.25rem;
   --button-icon-size: 2.75rem;
   --button-note-size: var(--text-sm);
   --button-stroke: var(--title-stroke-md, 5px);
@@ -160,6 +161,33 @@
   -webkit-text-stroke: var(--button-stroke) var(--color-ink);
   paint-order: stroke fill;
   text-shadow: var(--button-label-drop);
+}
+
+/* The label with its subtitle (`sub`, F47; the Throw's «de blat de moro» since D151): the two lines start together beside
+   the icon, the subtitle in Nunito in its own case (D114), in the palette's contrast colour like the note. */
+.button__words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.button__words:has(> .button__sub) {
+  align-items: flex-start;
+  line-height: 0.95;
+}
+
+.button__sub {
+  color: var(--palette-contrast);
+  font-family: var(--font-body);
+  font-size: var(--button-sub-size);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-transform: none;
+  text-wrap: balance;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
 }
 
 /* Nunito in its own case (D114), in the palette's contrast colour (ink on most fills, snow on navy). */

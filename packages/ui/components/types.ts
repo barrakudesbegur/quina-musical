@@ -95,12 +95,15 @@ export interface ButtonLook {
   icon?: IconName | null;
   iconPlacement?: 'start' | 'top';
   label: string;
+  /** A second line under the label, smaller, in the body font: a subtitle («Tempesta» / «de blat de moro»,
+   *  «Introducció» / «següent quina», F47). Part of the accessible name. */
+  sub?: string | null;
   note?: string | null;
   wii?: WiiKeySpec | null;
 }
 
 /** What a preset in the domain layer may set on a Button: everything but its state. */
-export type ButtonPreset = Pick<ButtonLook, 'color' | 'variant' | 'size' | 'floating' | 'pattern' | 'icon' | 'iconPlacement' | 'label' | 'note' | 'sound' | 'wii' | 'ring' | 'ribbon'>;
+export type ButtonPreset = Pick<ButtonLook, 'color' | 'variant' | 'size' | 'floating' | 'pattern' | 'icon' | 'iconPlacement' | 'label' | 'sub' | 'note' | 'sound' | 'wii' | 'ring' | 'ribbon'>;
 
 /** E3 · Toast: the palettes a toast takes, and its two looks. */
 export type ToastColor = Extract<PaletteColor, 'green' | 'navy' | 'orange' | 'red'>;

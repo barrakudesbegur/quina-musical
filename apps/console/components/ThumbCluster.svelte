@@ -7,7 +7,7 @@
     [ Següent (full width, the biggest)         ]
   Enrere, a long press, is narrow (a third of its row) with a small "mantén" under its name; Comprovar
   takes the rest. Where the buttons are changes with the scene (logic/cluster-layout.ts; the Consola-Llancament-Tempesta
-  board): in a break (D195) «Comença la quina» is the big button (A's default) and «Llançament» a slim line along the
+  board): in a break (D195) «Introducció» / «següent quina» (F47) is the big button (A's default) and «Llançament» a slim line along the
   top, with no Enrere or Comprovar (neither can act there); on the end screen «Tempesta» alone takes the big place under
   Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Llançament»
   as the break's slim line (D304); at a round's start, once it's introduced, «Barreja» takes Següent's place as A's default
@@ -21,7 +21,7 @@
   and starts the Spin (the user's F41: Aguanta stops the auto-advance, not a press); the remote's A, the → key and the
   Mac's ⏭ (the default action) still wait through it, as before (logic/scene.ts, `next.byDefault`).
   While a Wii remote is connected each button shows its Wii button (WiiBadge): 1·2 held on Enrere, −+ and B on
-  Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Comença la quina»)
+  Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Introducció»)
   when it's the default action. The big buttons never wear the orange ring (the user's F35): it marks the one control A
   presses among several (R11), and the big place is A's by itself.
   The Desgraciat's finale (logic/finale.ts; the Consola-Desgraciat-Final board): in that round the claim slot is «Final

@@ -50,7 +50,7 @@
     { caption: 'in play: Següent, the default action (A only: no orange ring on a big button, F35)', preset: asDefault(ACTIONS.next, true) },
     { caption: 'a round introduced: «Barreja», the default action in Següent’s place (F2, 29 Nov)', preset: asDefault(ACTIONS.shuffle, true) },
     { caption: 'a Bingo’s Celebration: «Passa al descans», the default action in Següent’s place (F22, 29 Nov)', preset: asDefault(ACTIONS.toInterval, true) },
-    { caption: 'a break: «Comença la quina», the default action (D195)', preset: asDefault(ACTIONS.roundIntro, true) },
+    { caption: 'a break: «Introducció» with «següent quina» as its subtitle (`sub`, F47), the default action (D195)', preset: asDefault(ACTIONS.roundIntro, true) },
     { caption: 'the doors: «Començar la nit», a tap only, never A’s (D304)', preset: ACTIONS.nightStart },
   ];
   const noop = () => {};

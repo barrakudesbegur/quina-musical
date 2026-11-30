@@ -13,7 +13,6 @@
   /* Level 2 on: the strip's words in Londrina (28 Nov, the board's look) */
   --two-level-strip-on-size: 1.25rem;
   --two-level-strip-on-stroke: 4px;
-  --two-level-sub-size: 1.25rem;
   --button-pad-bottom: calc(var(--two-level-strip) + var(--button-pad-block));
 }
 
@@ -28,30 +27,6 @@
 
 .two-level > .button__piece {
   isolation: isolate;
-}
-
-/* ---- the words: the label with its second line ------------------------------------------------------------------ */
-.two-level__words {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
-
-.two-level:has(.two-level__sub) .two-level__words {
-  align-items: flex-start;
-  line-height: 0.95;
-}
-
-.two-level__sub {
-  color: var(--color-snow);
-  font-family: var(--font-body);
-  font-size: var(--two-level-sub-size);
-  font-weight: 900;
-  line-height: 1.1;
-  text-transform: none;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
 }
 
 /* ---- the strip (level 2) ------------------------------------------------------------------------------------------ */

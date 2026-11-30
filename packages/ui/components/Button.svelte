@@ -10,7 +10,8 @@
   `<Button {...ACTIONS.next} ring={…} onclick={…} />`. There is no `hidden` and no `state` prop (D-b, D-c): the parent
   uses {#if}, and native attributes (`hidden`, `type`, `data-testid`, `aria-*`, events) pass through.
 
-  Slots, in a fixed order: `icon` (data), `label` (data, the accessible name), `note` (data, the description),
+  Slots, in a fixed order: `icon` (data), `label` (data, the accessible name), `sub` (data, a subtitle under the label,
+  smaller, part of the name: «Introducció» / «següent quina», F47; TwoLevelButton's too), `note` (data, the description),
   `children` (a snippet: free content such as a switch drawn inside); `ribbon` and `wii` overlay the body.
   Structure (packages/ui/ds/resources.css): the <button> is the static part (`ds-pushable`: the hit area, the hard
   shadow, the rings, the focus outline), and `.button__piece` (`ds-piece`) is what sinks when pressed.
@@ -46,6 +47,7 @@
     icon = null,
     iconPlacement = 'start',
     label,
+    sub = null,
     note = null,
     wii = null,
     children,
@@ -61,7 +63,7 @@
   const on = $derived(pressed === true && !disabled);
   const describedBy = $derived([note ? `${uid}-note` : null, rest['aria-describedby'] ?? null].filter(Boolean).join(' ') || undefined);
   /** The name is the label (and the ribbon: «…, recomanat»), never the note; an explicit aria-label wins. */
-  const labelledBy = $derived(rest['aria-label'] || rest['aria-labelledby'] ? rest['aria-labelledby'] : `${uid}-label${ribbon ? ` ${uid}-ribbon` : ''}`);
+  const labelledBy = $derived(rest['aria-label'] || rest['aria-labelledby'] ? rest['aria-labelledby'] : `${uid}-label${sub ? ` ${uid}-sub` : ''}${ribbon ? ` ${uid}-ribbon` : ''}`);
 </script>
 
 <button
@@ -87,7 +89,11 @@
     <span class="button__body">
       <span class="button__head">
         {#if icon}<span class="button__icon" aria-hidden="true"><Icon name={icon} outline={variant === 'solid' || variant === 'dashed'} /></span>{/if}
-        <span class="button__label" id="{uid}-label">{label}</span>
+        {#if sub}
+          <span class="button__words"><span class="button__label" id="{uid}-label">{label}</span><span class="button__sub" id="{uid}-sub">{sub}</span></span>
+        {:else}
+          <span class="button__label" id="{uid}-label">{label}</span>
+        {/if}
         {#if busy}<span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>{/if}
       </span>
       {#if note}<span class="button__note" id="{uid}-note">{note}</span>{/if}

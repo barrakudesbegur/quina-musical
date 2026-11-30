@@ -589,9 +589,10 @@ export const S = {
     hour: 'Hora',
     minute: 'Minuts',
     period: 'Abans o després de migdia',
-    /** The cluster's big button in a break (D195), A's default. */
-    start: 'Comença la quina',
-    startNote: 'primer anuncieu els premis',
+    /** The cluster's big button in a break (D195), A's default: the next round's intro, its words on two lines, the
+     *  second smaller (the user's F47: "Introducció següent quina"). */
+    start: 'Introducció',
+    startSub: 'següent quina',
   },
 
   /** «Ara sona» with the playlist of the breaks, Pausa or the end (IntervalMusic; D196: the left column's top). */

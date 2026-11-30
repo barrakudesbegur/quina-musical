@@ -49,7 +49,7 @@
     icon?: IconName | null;
     iconPlacement?: 'start' | 'top';
     label: string;
-    /** A second line beside the label, under it (a Throw's «de blat de moro»). */
+    /** A second line under the label (Button's `sub`: a Throw's «de blat de moro»). */
     sub?: string | null;
     note?: string | null;
     wii?: WiiKeySpec | null;
@@ -194,9 +194,9 @@
         {#if icon}
           <span class="button__icon" aria-hidden="true"><Icon name={icon} outline /></span>
         {/if}
-        <span class="two-level__words">
+        <span class="button__words">
           <span class="button__label" id="{uid}-label">{label}</span>
-          {#if sub}<span class="two-level__sub" id="{uid}-sub">{sub}</span>{/if}
+          {#if sub}<span class="button__sub" id="{uid}-sub">{sub}</span>{/if}
         </span>
         {#if busy}<span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>{/if}
       </span>
