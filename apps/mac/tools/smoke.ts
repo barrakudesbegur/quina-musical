@@ -133,6 +133,8 @@ async function main(): Promise<void> {
   const ready = await until('ready', () => heard.some((m) => m.type === 'ready' || m.type === 'error'));
   const error = heard.find((m): m is Extract<ShowUp, { type: 'error' }> => m.type === 'error');
   check(ready && !error, `the show process says ready${error ? ` (error: ${error.message})` : ''}`);
+  // The hello sends `ready` then `devices` (night/main.ts), and they can reach us in two reads: wait for the second.
+  await until('devices', () => heard.some((m) => m.type === 'devices'), 10_000);
   const devices = heard.findLast((m): m is Extract<ShowUp, { type: 'devices' }> => m.type === 'devices');
   check(devices?.sink === 'none', `it plays on sink none (${devices?.sink ?? 'no devices message'})`);
   const page = await fetch(`http://127.0.0.1:${port}/console/`).catch(() => null);
