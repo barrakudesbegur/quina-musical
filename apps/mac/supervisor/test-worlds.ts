@@ -235,6 +235,8 @@ export const WORLDS: Record<string, () => World> = {
   'e01b-show-restart-failed': () => err(round(), (w) => { w.show.child = 'failed'; w.show.restarts = 2; w.show.repertoire = null; }),
   'e01c-show-resumed': () => err(round(), (w) => { w.show.restarts = 1; w.show.resumedAtMs = NOW - MIN; }),
   'e02-link-stopped': () => err(round(), (w) => { w.link.child = 'restarting'; }),
+  // Five runs in a row ended before they worked: the link waits for «Torna a engegar».
+  'e02b-link-failed': () => err(round(), (w) => { w.link = { child: 'failed', status: null }; }),
   'e03-no-cloud': () => err(round(), (w) => { w.cloud.answer = { ...w.cloud.answer!, ok: false }; w.cloud.downSinceMs = NOW - 2 * MIN; w.link.status!.cloud = 'offline'; }),
   'e04a-cloud-slow': () => err(round(), (w) => { w.cloud.answer!.ms = 2300; }),
   'e04b-cloud-quota': () => err(round(), (w) => { w.cloud.answer!.usage = { share: 0.88, level: 'fail' }; }),

@@ -86,6 +86,10 @@
       "fixture": "e02-link-stopped"
     },
     {
+      "image": "e02b-link-failed",
+      "fixture": "e02b-link-failed"
+    },
+    {
       "image": "e03-no-cloud",
       "fixture": "e03-no-cloud"
     },

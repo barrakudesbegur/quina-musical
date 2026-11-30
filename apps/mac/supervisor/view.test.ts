@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { AppAction, AppButton, AppLightId, AppView } from '@quina/protocol';
 import { NOW, WORLDS } from './test-worlds.ts';
-import { describeGame, levelFromDb, view } from './view.ts';
+import { describeGame, failures, levelFromDb, view } from './view.ts';
 import type { World } from './world.ts';
 
 const V = (name: string): AppView => {
@@ -266,6 +266,7 @@ describe('E1–E13 (spec §3)', () => {
     ['e01b-show-restart-failed', 'show', 'fail', "El show no s'ha pogut tornar a engegar."],
     ['e01c-show-resumed', 'show', 'ok', 'Represa: la quina és en Pausa. Acabeu la Pausa a la consola per continuar.'],
     ['e02-link-stopped', 'enllac', 'fail', "L'enllaç amb el núvol s'ha aturat. Tornant a engegar…"],
+    ['e02b-link-failed', 'enllac', 'fail', "L'enllaç amb el núvol no s'ha pogut tornar a engegar."],
     ['e03-no-cloud', 'nuvol', 'warn', 'Sense núvol: el show continua.'],
     ['e04a-cloud-slow', 'nuvol', 'warn', 'Connexió lenta: els mòbils van amb retard.'],
     ['e04b-cloud-quota', 'nuvol', 'fail', 'Quota diària gairebé exhaurida: passeu a Workers Paid.'],
@@ -300,6 +301,7 @@ describe('E1–E13 (spec §3)', () => {
   test('the banners\' actions', () => {
     const action = (name: string) => V(name).estat.banners[0]!.action;
     assert.deepEqual(action('e01b-show-restart-failed')!.action, { do: 'cmd', cmd: { cmd: 'restartShow' } });
+    assert.deepEqual([action('e02b-link-failed')!.title, action('e02b-link-failed')!.style, action('e02b-link-failed')!.action], ['Torna a engegar', 'prominent', { do: 'cmd', cmd: { cmd: 'restartLink' } }]);
     assert.equal(action('e04b-cloud-quota')!.title, 'Obre Cloudflare');
     const retake = action('e06-other-laptop-took-over')!;
     assert.equal(retake.title, 'Torna a agafar el relleu…');
@@ -361,6 +363,20 @@ describe('E1–E13 (spec §3)', () => {
     assert.deepEqual(items.slice(0, 2), ["FALLA · So: l'àudio s'ha encallat", 'AVÍS · Comandament: bateria 15 %']);
     assert.equal(V('m06-running-fail').icon.badge, 'fail');
     assert.equal(V('m05-running-warn').icon.badge, 'warn');
+  });
+
+  test("D354's notifications: one per FALLA light, and E2b one of its own after E2's on the same light", () => {
+    assert.deepEqual(failures(V('e02-link-stopped')).map((f) => [f.id, f.title, f.body, f.pane]), [
+      ['enllac', 'Enllaç: FALLA', "L'enllaç amb el núvol s'ha aturat. Tornant a engegar…", 'comprovacions'],
+    ]);
+    // The light stays FALLA from E2 to E2b, but now a person has to press «Torna a engegar»: a new key, so a new
+    // notification (keyed by the light alone, E2's would have stood for it).
+    assert.deepEqual(failures(V('e02b-link-failed')).map((f) => [f.id, f.title, f.body, f.pane]), [
+      ['enllac-e2b', 'Enllaç: FALLA', "L'enllaç amb el núvol no s'ha pogut tornar a engegar.", 'comprovacions'],
+    ]);
+    assert.deepEqual(failures(V('m06-running-fail')).map((f) => f.id), ['so']);
+    assert.deepEqual(failures(V('e01b-show-restart-failed')).map((f) => f.id), ['show']);
+    assert.deepEqual(failures(V('e04c-cloud-writes-tripped')), [], 'an AVÍS notifies nothing');
   });
 
   test('a pane with a problem is marked in the sidebar', () => {

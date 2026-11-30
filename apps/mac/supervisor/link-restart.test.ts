@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { runningShowPid } from '../../show/night/ipc.ts';
+import type { AppOutbound } from '@quina/protocol';
 import { scratch } from './children/fake-show.ts';
 import { ShowProcess } from './children/show.ts';
 import { T } from './strings.ts';
@@ -60,7 +61,9 @@ ${body}
   const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5997, log: (line) => lines.push(line), onExit: () => {}, hid: async () => new FakeHid(), waits });
   const world = () => (sup as unknown as { world: { life: { kind: string }; link: { child: string } } }).world;
   const link = () => (sup as unknown as { link: { process: { pid?: number } } | null }).link;
-  await sup.start(async () => ({ clients: () => [], broadcast: () => {}, close: async () => {} }));
+  // The window is closed (no client): D354's notifications go out, and the test keeps them.
+  const notes: { id: string; title: string; body: string }[] = [];
+  await sup.start(async () => ({ clients: () => [], broadcast: (m: AppOutbound) => void (m.type === 'notify' && notes.push(m)), close: async () => {} }));
   assert.equal(world().life.kind, 'running', 'reattached to the show: its link starts');
   const done = async () => {
     await sup.shutdown('replaced');
@@ -68,7 +71,7 @@ ${body}
     if (pid) process.kill(pid, 'SIGKILL');
     s.done();
   };
-  return { s, sup, world, link, lines, startTimes, done };
+  return { s, sup, world, link, lines, startTimes, notes, done };
 }
 
 /** The view's «Enllaç» is FALLA with E2b and its «Torna a engegar». */
@@ -102,8 +105,12 @@ setInterval(() => {}, 1000);`);
     gaps.forEach((gap, i) => assert.ok(gap >= linkRestartDelayMs(i + 1) - 50, `wait ${i + 1}: ${gap} ms`));
     assert.ok(r.lines.includes('the link exited (1): 5 runs in a row ended before it worked for 30 s; not starting it again until «Torna a engegar»'), r.lines.join('\n'));
 
-    // The app shows it as the show's E1b: FALLA on «Enllaç», and the banner's «Torna a engegar».
+    // The app shows it as the show's E1b: FALLA on «Enllaç», and the banner's «Torna a engegar»; with the window
+    // closed, a notification of its own, after E2's on the same light.
     assertE2b(r.sup);
+    assert.ok(await until(() => r.notes.some((n) => n.id.startsWith('enllac-e2b-')), 2000), JSON.stringify(r.notes));
+    assert.deepEqual(r.notes.filter((n) => n.id.startsWith('enllac-e2b-')).map((n) => [n.title, n.body]), [['Enllaç: FALLA', "L'enllaç amb el núvol no s'ha pogut tornar a engegar."]]);
+    assert.ok(r.notes.some((n) => /^enllac-\d+$/.test(n.id) && n.body === "L'enllaç amb el núvol s'ha aturat. Tornant a engegar…"), 'E2 notified before it');
     await sleep(2000);
     assert.equal(r.startTimes().length, LINK_FAILURES_MAX, 'no start while it waits for the person');
 

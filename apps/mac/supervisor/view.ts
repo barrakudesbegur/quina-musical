@@ -1067,11 +1067,19 @@ export function view(w: World): AppView {
   };
 }
 
-/** The lights that are FALLA in this view, for D354's notifications (a new one, with the window closed). */
-export function failures(v: AppView): { id: AppLightId; title: string; body: string; pane: AppPane }[] {
+/**
+ * FALLA banners that need a person where their light's earlier FALLA didn't: E2's link restarting by itself becomes
+ * E2b's «Torna a engegar» on the same light, still FALLA, and that change deserves its own notification.
+ */
+const OWN_NOTIFICATION: ReadonlySet<string> = new Set(['e2b']);
+
+/** The lights that are FALLA in this view, for D354's notifications (a new one, with the window closed). Each is keyed
+ * by its light (`id`), or by its light and banner for an OWN_NOTIFICATION banner («enllac-e2b»). */
+export function failures(v: AppView): { id: string; title: string; body: string; pane: AppPane }[] {
   return v.estat.lights.filter((l) => l.level === 'fail').map((l) => {
     const banner = v.estat.banners.find((b) => b.level === 'fail' && bannerLight(b.id) === l.id);
-    return { id: l.id, title: `${l.name}: ${l.word}`, body: banner?.title ?? l.message, pane: l.pane };
+    const id = banner && OWN_NOTIFICATION.has(banner.id) ? `${l.id}-${banner.id}` : l.id;
+    return { id, title: `${l.name}: ${l.word}`, body: banner?.title ?? l.message, pane: l.pane };
   });
 }
 
