@@ -72,7 +72,7 @@ export interface GarlandLights {
   periodMs: number;
   /** `heat`: the three tones mixed by the Heat; `party`: the six party colours along the string. */
   palette: 'heat' | 'party';
-  /** Flames behind some bulbs (very hot). */
+  /** Flames behind some bulbs: very hot, in the Heat's own patterns only (F66: never with the party colours). */
   fire: boolean;
 }
 
@@ -100,7 +100,11 @@ export const GARLAND_FLASHES_PER_CYCLE: Readonly<Record<GarlandPattern, number>>
 
 const HEAT_PATTERN: Readonly<Record<HeatLevel, Exclude<GarlandPattern, 'none' | 'party' | 'win'>>> = { cold: 'breathe', warm: 'wave', hot: 'chase', fire: 'fire' };
 
-/** The pattern for a Heat (0..1, clamped) and a mood. */
+/**
+ * The pattern for a Heat (0..1, clamped) and a mood. The flames burn only in the Heat's own very-hot pattern: the party
+ * colours (a Celebration's `win`, a phone's `your-song` `party`) never have them (30 Nov, F66, the user: «When light
+ * bulbs show the rainbow effect in celebration, remove the fire because doesnt look good with that effect»).
+ */
 export function garlandLights(heat: number, mood: GarlandMood): GarlandLights {
   const level = heatLevel(Math.min(1, Math.max(0, Number.isFinite(heat) ? heat : 0)));
   const fire = level === 'fire';
@@ -110,9 +114,9 @@ export function garlandLights(heat: number, mood: GarlandMood): GarlandLights {
     case 'idle':
       return { level, pattern: 'breathe', periodMs: GARLAND_PERIOD_MS.idle, palette: 'heat', fire: false };
     case 'party':
-      return { level, pattern: 'party', periodMs: GARLAND_PERIOD_MS.party[level], palette: 'party', fire };
+      return { level, pattern: 'party', periodMs: GARLAND_PERIOD_MS.party[level], palette: 'party', fire: false };
     case 'win':
-      return { level, pattern: 'win', periodMs: GARLAND_PERIOD_MS.win, palette: 'party', fire };
+      return { level, pattern: 'win', periodMs: GARLAND_PERIOD_MS.win, palette: 'party', fire: false };
     case 'live': {
       const pattern = HEAT_PATTERN[level];
       return { level, pattern, periodMs: GARLAND_PERIOD_MS[pattern], palette: 'heat', fire };
@@ -133,7 +137,7 @@ export interface GarlandBulb {
   seed: number;
   /** Its colour in the party palette. */
   party: PartyColor;
-  /** It has a flame when very hot. */
+  /** It has a flame when very hot (in the Heat's own patterns). */
   flame: boolean;
 }
 

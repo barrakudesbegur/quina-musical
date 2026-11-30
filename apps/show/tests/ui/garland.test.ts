@@ -59,13 +59,15 @@ test('the moods: idle is calm, off is dark, party and win take the party colours
     [2400, 1800, 1400, 1100],
     'hotter is faster',
   );
+  // F66: the party colours never have flames, however hot ("doesnt look good with that effect"); only `live`'s `fire` does.
   assert.deepEqual(
     party.map((p) => p.fire),
-    [false, false, false, true],
+    [false, false, false, false],
   );
   const win = garlandLights(0.95, 'win');
-  assert.deepEqual([win.pattern, win.palette, win.fire], ['win', 'party', true]);
+  assert.deepEqual([win.pattern, win.palette, win.fire, win.level], ['win', 'party', false, 'fire']);
   assert.equal(garlandLights(0.2, 'win').fire, false);
+  assert.equal(garlandLights(0.95, 'live').fire, true, 'the very hot pattern outside the Celebration keeps them');
 });
 
 test('no pattern flashes more than three times a second (WCAG 2.3.1)', () => {

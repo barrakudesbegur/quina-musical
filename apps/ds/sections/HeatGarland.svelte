@@ -53,6 +53,7 @@
     ...HEATS.map((h) => ({ caption: caption(`${h.name} · Heat ${h.value}`, h.value, 'live', PLAYER_CONFIG.garland.flameEvery), value: h.value })),
     { caption: caption('party · your song, Heat 0.62', 0.62, 'party', PLAYER_CONFIG.garland.flameEvery), value: 0.62, party: true },
     { caption: caption('win · a Celebration’s scene, Heat 0.62', 0.62, 'win', PLAYER_CONFIG.garland.flameEvery), value: 0.62, win: true },
+    { caption: `${caption('win · very hot, Heat 0.88', 0.88, 'win', PLAYER_CONFIG.garland.flameEvery)}: no flames with the party colours (F66)`, value: 0.88, win: true },
     { caption: caption('off · offline, Heat 0.38', 0.38, 'off', PLAYER_CONFIG.garland.flameEvery), value: 0.38, off: true },
   ];
 
@@ -60,6 +61,7 @@
   const STAGE_CASES: { caption: string; heat: number; mood: 'live' | 'win' }[] = [
     ...HEATS.map((h) => ({ caption: caption(`${h.name} · Heat ${h.value}`, h.value, 'live', STAGE.garland.flameEvery), heat: h.value, mood: 'live' as const })),
     { caption: caption('win · the Celebration, Heat 0.62', 0.62, 'win', STAGE.garland.flameEvery), heat: 0.62, mood: 'win' },
+    { caption: `${caption('win · the Celebration, very hot, Heat 0.88', 0.88, 'win', STAGE.garland.flameEvery)}: no flames with the party colours (F66)`, heat: 0.88, mood: 'win' },
   ];
   /** The stage's own garland DOM, painted before it is attached (so it doesn't ease in from cold). */
   function stageGarland(heat: number, mood: 'live' | 'win') {

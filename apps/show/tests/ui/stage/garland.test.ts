@@ -31,9 +31,9 @@ test('the pattern only changes when the Heat crosses a level, so the CSS animati
   assert.notDeepEqual(garlandLook(0.74).lights, garlandLook(0.76).lights);
 });
 
-test('a Celebration plays the win: the party colours, with flames when very hot', () => {
+test('a Celebration plays the win: the party colours, never with flames (F66), even when very hot', () => {
   const win = garlandLook(0.9, 'win');
-  assert.deepEqual([win.lights.pattern, win.lights.palette, win.lights.fire], ['win', 'party', true]);
+  assert.deepEqual([win.lights.pattern, win.lights.palette, win.lights.fire], ['win', 'party', false]);
   assert.equal(win.glow, 0.9, 'the glow still says the Heat');
   assert.equal(garlandLook(0.2, 'win').lights.fire, false);
 });
