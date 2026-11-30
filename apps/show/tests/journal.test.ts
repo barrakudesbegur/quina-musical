@@ -562,6 +562,39 @@ test("a restart in a late Claim's ✗ during a Celebration: the Celebration come
   assert.deepEqual(replayJournal(journal()), r.show.record());
 });
 
+test("a Celebration that opened before a restart switches to the victory track past its intro: its fanfare never twice (F77, the 0.1.9 verify)", () => {
+  const victory = (effects: readonly Effect[]) => effects.filter((e) => e.type === 'celebrationMusic' && e.choice === 'victory').map((e) => e.type === 'celebrationMusic' && (e.skipIntro ?? false));
+  // A Line's Celebration restored (as its Winning song: its music isn't journaled), then «Victòria».
+  const { r } = gameWithLine();
+  r.send('unlock');
+  assert.equal(r.show.celebration?.music, 'winningSong');
+  assert.deepEqual(victory(r.send('celebrationMusic', { choice: 'victory' })), [true]);
+  // A restart on the last card's plaque: «Celebrem!» again, then «Victòria».
+  const { r: plaque } = restartedIn((h) => {
+    h.send('claim', { cardId: card.id });
+    pressToCue(h, 'cl-1');
+  });
+  plaque.send('checkNext', plaque.show.celebrationNext!);
+  assert.equal(plaque.show.scene, 'celebration');
+  assert.deepEqual(victory(plaque.send('celebrationMusic', { choice: 'victory' })), [true]);
+  // With no restart, as before: the Celebration opened here and «Victòria» starts its track from its start.
+  const h = setup({ seed: 6, cards: allCards, cardsInPlay: '1-150', fixedQueue: QUEUE, settings: { autoAdvance: false } });
+  h.send('unlock');
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  h.pressCue('cl-1');
+  assert.deepEqual(victory(h.send('celebrationMusic', { choice: 'victory' })), [false]);
+  // Nor after a restart before the shared Celebration opened (the last card failed: it opens on the press).
+  const { r: shared } = restartedIn((h) => {
+    h.send('claim', { cardIds: [card.id, loser.id] });
+    pressToCue(h, 'cl-1');
+    h.advance(FLOW.check.nextCardSec + 0.1);
+    pressToCue(h, 'cl-2');
+  });
+  shared.send('checkNext', shared.show.celebrationNext!);
+  assert.deepEqual(victory(shared.send('celebrationMusic', { choice: 'victory' })), [false]);
+});
+
 test('a restart at every journal entry of a Check never strands it: once Pausa ends there is always a card, a Review or a «Celebrem!» to press, or the Check is over', () => {
   const other = allCards.find((c) => c.type === 'normal' && c.id <= 150 && c.id !== card.id && c.id !== loser.id);
   assert.ok(other);
