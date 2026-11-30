@@ -146,8 +146,13 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
 - **Haptics:** `haptics.ts`: `haptic(kind)` (Android's patterns, after a tap; the async ones never two within 1 s) and
   `use:tick` (iPhones: an invisible native switch under the finger, the only tick iOS 26.5 allows; `use:tick={'button'}`
   lays one over each matching descendant, for a design-system component). `setHapticsEnv` is the test seam.
-- **Words:** `strings.ts` (`O`: every string of UX.md § 13, with the pushes' from @quina/protocol). **Looks:**
+- **Words:** `strings.ts` (`O`: every string of UX.md § 13, with the pushes' from @quina/protocol). The few the app
+  needs before ordering loads (the corners, Info, the pill, the table row, the presets in actions.ts) are
+  `strings-shell.ts`'s `SHELL_O`, spread into `O`, so the player's first chunk carries only those; a screen imports `O`.
+  **Looks:**
   `actions.ts` (ORDER, ORDER_BADGE, ORDER_STEPS, ORDER_PAYMENT_CHIP, AVAILABILITY_CHIP). **Amounts:** `logic/money.ts`
   (`euro(cents)`: «7,50 €»).
+- **The e2e:** `npm run test:e2e:ordering` (tools/e2e/ordering: one stack of the mock, the dev page and a local cloud for
+  every spec; not part of `npm run test:e2e`).
 - **Pure logic** in `logic/` (cart, orders, corner, place, bar-nav, menu, table, config, persist, token-cookie),
   tested in apps/show/tests/ui/player/ordering/.
