@@ -191,15 +191,17 @@ export function projectEvent(state: PublicState, event: ShowEvent, ctx: Projecti
 /**
  * From the engine's full state, only the pause, the Interval, the Game's end, rounded, and the beat; and the Spin
  * stops when the engine has nothing in flight (Panic and a new round end a Spin without `transition.cancelled`).
+ * Their times are compared within CLOUD.timeResendMs (`sameTime`), so the clock offset's steps don't re-send them.
  */
 function projectState(state: PublicState, show: ShowState, ctx: ProjectionContext): PublicChange[] {
   const changes: PublicChange[] = [];
   if (state.spin && show.transition === null && show.suspense === null) changes.push({ kind: 'spin', spin: null });
   // "Tornem de seguida" only where the projector shows it too: in a round, a Check or a Celebration (D135).
   const pause = show.pause?.overlay ? { sinceMs: ctx.toCloudMs(show.pause.sinceMs) } : null;
-  if (pause?.sinceMs !== state.pause?.sinceMs) changes.push({ kind: 'pause', pause });
+  if (!sameTime(pause?.sinceMs, state.pause?.sinceMs)) changes.push({ kind: 'pause', pause });
+  // The presenters' new end (F31, by minutes or to a clock time) is far beyond the tolerance: it goes at once.
   const interval = show.interval ? { nextRound: show.interval.nextRound, guideEndMs: ctx.toCloudMs(show.interval.guideEndMs) } : null;
-  if (interval?.nextRound !== state.interval?.nextRound || interval?.guideEndMs !== state.interval?.guideEndMs) changes.push({ kind: 'interval', interval });
+  if (interval?.nextRound !== state.interval?.nextRound || !sameTime(interval?.guideEndMs, state.interval?.guideEndMs)) changes.push({ kind: 'interval', interval });
   const gameEndMs = roundGameEnd(ctx.toCloudMs(show.schedule.gameEndMs));
   if (gameEndMs !== state.gameEndMs) changes.push({ kind: 'gameEnd', gameEndMs });
   changes.push(...beatChange(state, show, ctx));
@@ -214,7 +216,7 @@ function announceWinsChange(state: PublicState, settings: JournalSettings): Publ
 
 /**
  * The beat of the song heard, on the cloud's clock (an older engine sends none: no beat). Sent when it starts or
- * stops, on a new bpm or metre, or when its downbeat moved CLOUD.beatResendMs or more from the one last sent: the
+ * stops, on a new bpm or metre, or when its downbeat moved CLOUD.timeResendMs or more from the one last sent: the
  * clock offset's small steps don't reach every phone, the engine's re-anchors do.
  */
 function beatChange(state: PublicState, show: ShowState, ctx: ProjectionContext): PublicChange[] {
@@ -222,10 +224,16 @@ function beatChange(state: PublicState, show: ShowState, ctx: ProjectionContext)
   const beat: PublicBeat | null = heard && { bpm: heard.bpm, beatsPerBar: heard.beatsPerBar, downbeatAtMs: ctx.toCloudMs(heard.downbeatAtMs) };
   const sent = state.beat ?? null;
   const same =
-    beat === null || sent === null
-      ? beat === sent
-      : beat.bpm === sent.bpm && beat.beatsPerBar === sent.beatsPerBar && Math.abs(beat.downbeatAtMs - sent.downbeatAtMs) < CLOUD.beatResendMs;
+    beat === null || sent === null ? beat === sent : beat.bpm === sent.bpm && beat.beatsPerBar === sent.beatsPerBar && sameTime(beat.downbeatAtMs, sent.downbeatAtMs);
   return same ? [] : [{ kind: 'beat', beat }];
+}
+
+/**
+ * A time from the engine's state on the cloud's clock against the one phones have (absent: none): the same while both
+ * are absent or they are under CLOUD.timeResendMs apart, so a step of the clock offset alone sends nothing.
+ */
+function sameTime(made: number | undefined, sent: number | undefined): boolean {
+  return made === undefined || sent === undefined ? made === sent : Math.abs(made - sent) < CLOUD.timeResendMs;
 }
 
 /** The card's side a round plays (D178), for phones to mark that face: only when it isn't 1, as the journal has it. */

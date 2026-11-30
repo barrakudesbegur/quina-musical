@@ -34,14 +34,19 @@ export const CLOUD = Object.freeze({
     fallbackForJxlMaxAgeS: 300,
   },
   /**
-   * The phones' beat (PublicState.beat) is sent again for the same engine beat only when its downbeat, on the cloud's
-   * clock, moved this many ms or more from the one last sent. The clock offset (domain/clock.ts) only steps down, to a
-   * new smallest (received − sent) sample, by a few ms once settled: this keeps those steps from re-sending the beat to
-   * every phone, while the engine's own re-anchors (drift beyond about 30 ms, a landing, a loop re-cue, a Pausa resume)
-   * always pass. Phones stay within this of the projector, and a slow drift corrects itself once it passes it, since the
-   * comparison is with the last value sent. A new bpm or metre is always sent.
+   * A time phones get from the engine's state, on the cloud's clock, is sent again for the same thing only when it moved
+   * this many ms or more from the one last sent: the beat's downbeat (PublicState.beat), the Pausa's start
+   * (`pause.sinceMs`) and the Break's guide end (`interval.guideEndMs`). The engine keeps each fixed on the laptop's
+   * clock, but the clock offset (domain/clock.ts) only steps down, to a new smallest (received − sent) sample: by a few
+   * ms once settled, and 1 ms at a time while NTP slews the laptop's clock (at NTP's 500 ppm limit, a step every 2 s).
+   * Each change is a stored row and a message to every phone: sent at every step, a Pausa or a Break with states
+   * flowing would be up to 1,800 of them an hour; 180 with this. The engine's own changes always pass: the beat's
+   * re-anchors (drift beyond about 30 ms, a landing, a loop re-cue, a Pausa resume), a new Pausa, the presenters moving
+   * the Break's end by minutes (F31). Phones stay within this of the projector, and a slow drift corrects itself once
+   * it passes it, since the comparison is with the last value sent. A Pausa or a Break starting or ending, a new next
+   * round, bpm or metre always go.
    */
-  beatResendMs: 10,
+  timeResendMs: 10,
   /**
    * A projector page (`/ws/projector`) that arrives while the GameRoom has no state to give it (it woke from hibernation,
    * which keeps none) asks the show for one through the link, at most this often: a public page can't make it ask more.

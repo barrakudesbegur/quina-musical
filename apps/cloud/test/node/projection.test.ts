@@ -5,7 +5,8 @@ import { defaultCardType, emptyRecord, extendJournal, PROTOCOL_VERSION, type Gam
 import { projectEntry, projectEvent, type ProjectionContext } from '../../src/domain/projection.ts';
 import { applyPublic, emptyPublicState, PUBLIC_FEED, type PublicChange, type PublicSpin, type PublicState } from '@quina/protocol';
 import { JournalBuilder } from '../support/journal-builder.ts';
-import { CLOUD } from '../../src/config.ts';
+import { CLOUD, LINK } from '../../src/config.ts';
+import { nextClockOffset, toCloudMs } from '../../src/domain/clock.ts';
 
 const OFFSET = 250;
 const ctx: ProjectionContext = { toCloudMs: (ms) => ms + OFFSET };
@@ -470,8 +471,8 @@ test("the beat of the song heard goes public on the cloud's clock; the clock off
   const sent = applyPublic(start, first);
   assert.deepEqual(projectEvent(sent, show(heard), ctx), [], 'the same beat again changes nothing');
 
-  // The offset steps down to a new smallest sample: under beatResendMs it stays, from there it goes.
-  const step = CLOUD.beatResendMs;
+  // The offset steps down to a new smallest sample: under timeResendMs it stays, from there it goes.
+  const step = CLOUD.timeResendMs;
   assert.equal(step, 10);
   assert.deepEqual(projectEvent(sent, show(heard), offsetBy(-(step - 1))), []);
   assert.deepEqual(projectEvent(sent, show(heard), offsetBy(step - 1)), []);
@@ -497,6 +498,96 @@ test("the beat of the song heard goes public on the cloud's clock; the clock off
   assert.deepEqual(projectEvent(stored, older, ctx), []);
   assert.deepEqual(projectEvent(stored, show(heard), ctx), first);
   assert.deepEqual(forbiddenKeys(first), []);
+});
+
+test("the Pausa's start and the Break's guide end: the clock offset's steps under timeResendMs don't re-send them; a real change goes at once (F31)", () => {
+  const show = (pause: unknown, interval: unknown) =>
+    ({ v: PROTOCOL_VERSION, type: 'state', pause, interval, schedule: { gameEndMs: 0 }, transition: null, suspense: null, beat: null }) as unknown as ShowState;
+  const offsetBy = (ms: number): ProjectionContext => ({ toCloudMs: (t) => t + OFFSET + ms });
+  const start = applyPublic(emptyPublicState('26'), [{ kind: 'gameEnd', gameEndMs: 0 }]);
+  const step = CLOUD.timeResendMs;
+  const under = [-1, -(step - 1), 1, step - 1];
+
+  // A Pausa: the same engine Pausa through the offset's small steps stays as phones have it; from the tolerance on it goes.
+  const paused = show({ sinceMs: 5000, overlay: true }, null);
+  const pausing = applyPublic(start, projectEvent(start, paused, ctx));
+  assert.deepEqual(pausing.pause, { sinceMs: 5000 + OFFSET });
+  for (const ms of under) assert.deepEqual(projectEvent(pausing, paused, offsetBy(ms)), [], `the offset ${ms} ms off`);
+  assert.deepEqual(projectEvent(pausing, paused, offsetBy(-step)), [{ kind: 'pause', pause: { sinceMs: 5000 + OFFSET - step } }]);
+  // Its end and a new Pausa always go, whatever the offset did.
+  assert.deepEqual(projectEvent(pausing, show(null, null), offsetBy(-1)), [{ kind: 'pause', pause: null }]);
+  assert.deepEqual(projectEvent(pausing, show({ sinceMs: 65_000, overlay: true }, null), offsetBy(-1)), [{ kind: 'pause', pause: { sinceMs: 65_000 + OFFSET - 1 } }]);
+  assert.deepEqual(projectEvent(start, paused, offsetBy(-1)), [{ kind: 'pause', pause: { sinceMs: 5000 + OFFSET - 1 } }], 'a Pausa starting');
+
+  // A Break: the same through the offset's small steps.
+  const inBreak = (guideEndMs: number, nextRound = 4) => show(null, { sinceMs: 0, nextRound, guideEndMs });
+  const breaking = applyPublic(start, projectEvent(start, inBreak(600_000), ctx));
+  assert.deepEqual(breaking.interval, { nextRound: 4, guideEndMs: 600_000 + OFFSET });
+  for (const ms of under) assert.deepEqual(projectEvent(breaking, inBreak(600_000), offsetBy(ms)), [], `the offset ${ms} ms off`);
+  assert.deepEqual(projectEvent(breaking, inBreak(600_000), offsetBy(-step)), [{ kind: 'interval', interval: { nextRound: 4, guideEndMs: 600_000 + OFFSET - step } }]);
+  // The presenters move its end (F31): a minute later or earlier, or to a clock time, goes at once, the offset's step with it.
+  for (const guideEndMs of [660_000, 540_000, 600_000 + 1000]) {
+    assert.deepEqual(projectEvent(breaking, inBreak(guideEndMs), offsetBy(-(step - 1))), [{ kind: 'interval', interval: { nextRound: 4, guideEndMs: guideEndMs + OFFSET - (step - 1) } }], String(guideEndMs));
+  }
+  // A new next round on the same end, and the Break ending, always go.
+  assert.deepEqual(projectEvent(breaking, inBreak(600_000, 5), offsetBy(-1)), [{ kind: 'interval', interval: { nextRound: 5, guideEndMs: 600_000 + OFFSET - 1 } }]);
+  assert.deepEqual(projectEvent(breaking, show(null, null), ctx), [{ kind: 'interval', interval: null }]);
+  assert.deepEqual(projectEvent(start, show(null, null), offsetBy(-1)), [], 'no Pausa, no Break: nothing');
+});
+
+test("an hour of NTP slewing the laptop's clock in a Pausa or a Break sends one change per timeResendMs of drift, not one per ms", () => {
+  // The GameRoom's estimate (domain/clock.ts) from a `state` every LINK.stateEveryMs, with the laptop's clock running 500 ppm
+  // fast (NTP's slew limit) over a steady 20 ms one-way delay: the offset steps down 1 ms every 2 s, 1,800 ms in the hour.
+  const base = Date.UTC(2026, 11, 27, 21, 0, 0);
+  const hourMs = 3_600_000;
+  const ppm = 500;
+  const driftMs = (hourMs * ppm) / 1e6;
+  const step = CLOUD.timeResendMs;
+  const run = (show: (atMs: number) => ShowState, onState?: (atMs: number, made: PublicChange[], at: ProjectionContext) => void) => {
+    let offset: number | null = null;
+    let state = applyPublic(emptyPublicState('26'), [{ kind: 'gameEnd', gameEndMs: 0 }]);
+    let changes = 0;
+    let worstMs = 0;
+    for (let atMs = 0; atMs <= hourMs; atMs += LINK.stateEveryMs) {
+      offset = nextClockOffset(offset, base + atMs + 20, base + Math.floor((atMs * (1e6 + ppm)) / 1e6));
+      const at: ProjectionContext = { toCloudMs: (ms) => toCloudMs(ms, offset) };
+      const event = show(atMs);
+      const made = projectEvent(state, event, at);
+      onState?.(atMs, made, at);
+      if (made.length > 0) changes++;
+      state = applyPublic(state, made);
+      // Phones stay within the tolerance of where the projector is.
+      const exact = event.pause ? at.toCloudMs(event.pause.sinceMs) : event.interval ? at.toCloudMs(event.interval.guideEndMs) : null;
+      const sent = state.pause?.sinceMs ?? state.interval?.guideEndMs ?? null;
+      if (exact !== null && sent !== null) worstMs = Math.max(worstMs, Math.abs(exact - sent));
+    }
+    return { changes, worstMs };
+  };
+  const state = (fields: object) =>
+    ({ v: PROTOCOL_VERSION, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 0 }, transition: null, suspense: null, beat: null, ...fields }) as unknown as ShowState;
+  // One change per step would be 1 + 1,800; within the tolerance it is 1 + 180.
+  const most = 1 + Math.ceil(driftMs / step);
+
+  const pausa = run(() => state({ pause: { sinceMs: base - 60_000, overlay: true } }));
+  assert.ok(pausa.changes <= most, `a Pausa: ${pausa.changes} changes`);
+  assert.ok(pausa.changes >= most - 1, `a Pausa: ${pausa.changes} changes, the drift still reaches phones`);
+  assert.ok(pausa.worstMs < step, `phones ${pausa.worstMs} ms off`);
+
+  // A 20-minute Break the presenters move 5 minutes later at half past: that one goes on its own state, at once.
+  const moveAtMs = hourMs / 2;
+  const endMs = (atMs: number) => base + 20 * 60_000 + (atMs >= moveAtMs ? 5 * 60_000 : 0);
+  let moved: { made: PublicChange[]; expected: PublicChange[] } | null = null;
+  const inBreak = run(
+    (atMs) => state({ interval: { sinceMs: base, nextRound: 3, guideEndMs: endMs(atMs) } }),
+    (atMs, made, at) => {
+      if (atMs === moveAtMs) moved = { made, expected: [{ kind: 'interval', interval: { nextRound: 3, guideEndMs: at.toCloudMs(endMs(atMs)) } }] };
+    },
+  );
+  assert.ok(inBreak.changes <= most + 1, `a Break: ${inBreak.changes} changes`);
+  assert.ok(inBreak.worstMs < step, `phones ${inBreak.worstMs} ms off`);
+  assert.ok(moved, 'the move was seen');
+  const { made, expected } = moved as { made: PublicChange[]; expected: PublicChange[] };
+  assert.deepEqual(made, expected, 'the new end goes on the state that carries it, exactly');
 });
 
 test("the engine's state never makes the announcements public: they come only from the journal's settings", () => {
