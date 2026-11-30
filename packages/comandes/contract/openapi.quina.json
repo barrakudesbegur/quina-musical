@@ -1063,7 +1063,7 @@
       "get": {
         "operationId": "listOrders",
         "summary": "List orders",
-        "description": "- **A customer token:** that customer’s orders, newest first.\n- **A member session:** the event’s orders, filtered. Orders awaiting payment are never listed to members.\n- **A secret key** (scope `orders`): with `updatedSince`, the orders changed since then, oldest change first, to catch up on missed webhooks.\n\n**Auth:** a client key and a customer token, or a member session, or a secret key.",
+        "description": "- **A customer token:** that customer’s orders, newest first.\n- **A member session:** the event’s orders, filtered. Orders awaiting payment are never listed to members.\n- **A secret key** (scope `orders`): the orders placed through its own API client; with `updatedSince`, those changed since then, oldest change first, to catch up on missed webhooks.\n\n**Auth:** a client key and a customer token, or a member session, or a secret key.",
         "tags": [
           "Orders"
         ],
@@ -1281,7 +1281,7 @@
       "get": {
         "operationId": "getOrder",
         "summary": "Get an order",
-        "description": "One order with its lines, payments and refunds; members also get its history. A customer token only reaches its own orders; a secret key (scope `orders`) any, as a fallback when a webhook was missed.\n\n**Auth:** a client key and a customer token, or a member session, or a secret key.",
+        "description": "One order with its lines, payments and refunds; members also get its history. A customer token only reaches its own orders; a secret key (scope `orders`) only the orders placed through its own API client, as a fallback when a webhook was missed; any other order is `notFound`.\n\n**Auth:** a client key and a customer token, or a member session, or a secret key.",
         "tags": [
           "Orders"
         ],
@@ -4552,6 +4552,10 @@
           },
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
+          },
+          "name": {
+            "type": "string",
+            "description": "E.g. «Gintònic»."
           }
         },
         "required": [
@@ -4559,7 +4563,7 @@
           "optionIds",
           "illustration"
         ],
-        "description": "An illustration for a specific pick, e.g. Combinat · Gin + Tònica."
+        "description": "An illustration for a specific pick, e.g. Combinat · Ginebra + Tònica. One that makes a whole pick is also a default suggestion."
       },
       "MenuEntry": {
         "type": "object",
@@ -4621,6 +4625,14 @@
             "items": {
               "$ref": "#/components/schemas/MenuCombination"
             }
+          },
+          "suggestions": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/MenuSuggestion"
+            },
+            "description": "Up to 4 whole picks to offer as one-tap chips, best first: the most ordered tonight (each in at least 3 orders), then the catalog’s combinations in their order (`suggestCombinations` in @comandes/domain). Only for entries whose pick takes two or more choices; left out otherwise. Worked out when the menu is read: a change to the suggestions alone is never sent on a stream or as a webhook, so read the menu again to refresh them. Advisory: a client may ignore it (quina’s too), and orders never refer to it."
           },
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
@@ -4753,7 +4765,10 @@
             "items": {
               "$ref": "#/components/schemas/OptionId"
             },
-            "description": "The options sold out now (absolute: options left out are on sale)."
+            "description": "The options sold out by hand now (absolute: options left out are on sale, unless their stock item ran out)."
+          },
+          "stockLinks": {
+            "$ref": "#/components/schemas/MenuStockLinksInput"
           },
           "stationId": {
             "$ref": "#/components/schemas/StationId"
@@ -4853,10 +4868,28 @@
             "description": "Added to the variant’s price when picked. Can be negative."
           },
           "soldOut": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Sold out by hand, or its stock item ran out («Esgotat»). Picking it fails with `optionSoldOut`."
+          },
+          "soldOutCause": {
+            "enum": [
+              "stock",
+              "manual"
+            ],
+            "type": "string",
+            "description": "Sent when sold out. `manual`: set by hand (`soldOutOptionIds`), and it wins. `stock`: its stock item ran out, and a cancelled order can bring it back."
           },
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
+          },
+          "stockLink": {
+            "$ref": "#/components/schemas/StockLink"
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many more can be ordered, from its stock item: sent only once 5 or fewer are left, to show «Queden N». 0 comes with `soldOut`."
           }
         },
         "required": [
@@ -4955,6 +4988,126 @@
           }
         ]
       },
+      "MenuStockLinksInput": {
+        "type": "object",
+        "properties": {
+          "variants": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "variantId": {
+                  "$ref": "#/components/schemas/VariantId"
+                },
+                "stockItemId": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StockItemId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stock item, or `null` to unlink it."
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "Units of the item each one takes. Defaults to 1."
+                }
+              },
+              "required": [
+                "variantId",
+                "stockItemId"
+              ]
+            }
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "properties": {
+                "optionId": {
+                  "$ref": "#/components/schemas/OptionId"
+                },
+                "stockItemId": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StockItemId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stock item, or `null` to unlink it."
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "Units of the item each one takes. Defaults to 1."
+                }
+              },
+              "required": [
+                "optionId",
+                "stockItemId"
+              ]
+            }
+          }
+        },
+        "description": "Links variants and options to the event’s stock items (absolute: those left out keep theirs). Members only: not a field a secret key’s scopes can allow.",
+        "examples": [
+          {
+            "options": [
+              {
+                "optionId": "opt_01mawhdag11000000000000001",
+                "stockItemId": "sti_01mawhdag13r00000000000001"
+              }
+            ]
+          }
+        ]
+      },
+      "MenuSuggestion": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "$ref": "#/components/schemas/VariantId",
+            "description": "Only for an entry with several variants; otherwise pick its only variant."
+          },
+          "optionIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionId"
+            },
+            "description": "Every option to pick, at once."
+          },
+          "label": {
+            "type": "string",
+            "description": "The combination’s name, or its picks’ names: «Ron + Coca-Cola»."
+          },
+          "illustration": {
+            "$ref": "#/components/schemas/Illustration",
+            "description": "What `resolveIllustration` shows for this pick (left out: the placeholder)."
+          }
+        },
+        "required": [
+          "optionIds",
+          "label"
+        ],
+        "description": "A whole pick to offer in one tap, e.g. «Gintònic». Every option in it is on sale, and it satisfies every option group’s minimum and maximum.",
+        "examples": [
+          {
+            "optionIds": [
+              "opt_01mawhdag11000000000000001",
+              "opt_01mawhdag21000000000000002"
+            ],
+            "label": "Gintònic"
+          }
+        ]
+      },
       "MenuVariant": {
         "type": "object",
         "properties": {
@@ -4969,6 +5122,19 @@
           },
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
+          },
+          "stockLink": {
+            "$ref": "#/components/schemas/StockLink"
+          },
+          "soldOut": {
+            "type": "boolean",
+            "description": "Sent for a variant linked to a counted stock item: `true` once it ran out («Esgotat»), and ordering it fails with `soldOut`. Absent: on sale."
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many more can be ordered, from its stock item: sent only once 5 or fewer are left, to show «Queden N». 0 comes with `soldOut`."
           }
         },
         "required": [
@@ -5093,6 +5259,21 @@
           },
           "optionId": {
             "$ref": "#/components/schemas/OptionId"
+          },
+          "stockItemId": {
+            "$ref": "#/components/schemas/StockItemId",
+            "description": "Sent when the option’s stock item ran out."
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many more with this option are left."
+          },
+          "requested": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -5388,7 +5569,9 @@
               "unmatched_payment.attached",
               "customer.blocked",
               "customer.unblocked",
-              "device.revoked"
+              "device.revoked",
+              "stock_item.created",
+              "stock_item.updated"
             ],
             "type": "string"
           },
@@ -7074,6 +7257,13 @@
           "menuEntryId": {
             "$ref": "#/components/schemas/MenuEntryId"
           },
+          "variantId": {
+            "$ref": "#/components/schemas/VariantId",
+            "description": "Sent when the variant’s stock item ran out."
+          },
+          "stockItemId": {
+            "$ref": "#/components/schemas/StockItemId"
+          },
           "remaining": {
             "type": "integer",
             "minimum": 0,
@@ -7135,6 +7325,39 @@
           "lineIds"
         ],
         "description": "The order’s lines for one station. The order is ready when all its tickets are."
+      },
+      "StockItemId": {
+        "type": "string",
+        "pattern": "^sti_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+        "description": "A stock item: one physical thing counted for the event, such as the Nestea cans: a prefixed ULID (`sti_…`). Treat it as opaque.",
+        "examples": [
+          "sti_01mawhdag13r00000000000001"
+        ]
+      },
+      "StockLink": {
+        "type": "object",
+        "properties": {
+          "stockItemId": {
+            "$ref": "#/components/schemas/StockItemId"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Units of the stock item each one ordered takes. Usually 1."
+          }
+        },
+        "required": [
+          "stockItemId",
+          "quantity"
+        ],
+        "description": "A variant’s or an option’s stock item: ordering one takes `quantity` units from it, whichever entry it’s sold through. Members set it; customers and apps can ignore it and read `soldOut` and `remaining` instead.",
+        "examples": [
+          {
+            "stockItemId": "sti_01mawhdag13r00000000000001",
+            "quantity": 1
+          }
+        ]
       },
       "StreamTicket": {
         "type": "string",

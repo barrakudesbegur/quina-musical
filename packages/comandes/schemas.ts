@@ -259,12 +259,25 @@ export const AvailabilitySchema = z.union([
 ]);
 export type Availability = z.infer<typeof AvailabilitySchema>;
 
+/**
+ * A variant's or an option's stock item (comandes d31d68b): one physical thing counted for the event, such as the
+ * Nestea cans, sold as Refresc · Nestea and as a Combinat's mixer, both taking from one count. Each one ordered takes
+ * `quantity` units. The phone reads `soldOut` and `remaining` beside it; the link only says which counts are shared.
+ */
+export const StockLinkSchema = z.object({ stockItemId: Id, quantity: Positive });
+export type StockLink = z.infer<typeof StockLinkSchema>;
+
 /** One priced form of the product. A product with a single variant doesn't show it. */
 export const MenuVariantSchema = z.object({
   id: Id,
   name: Text,
   priceCents: NonNegativeCents,
   illustration: z.exactOptional(IllustrationSchema),
+  stockLink: z.exactOptional(StockLinkSchema),
+  /** Its stock item ran out («Esgotat»): ordering it fails with `soldOut`. Absent: on sale. */
+  soldOut: z.exactOptional(z.boolean()),
+  /** How many more can be ordered, sent only once 5 or fewer are left («Queden N»). */
+  remaining: z.exactOptional(Count),
 });
 export type MenuVariant = z.infer<typeof MenuVariantSchema>;
 
@@ -273,8 +286,14 @@ export const MenuOptionSchema = z.object({
   name: Text,
   /** Added to the variant's price when picked; can be negative. */
   priceDeltaCents: Cents,
+  /** Sold out by hand, or its stock item ran out: «Esgotat» either way. */
   soldOut: z.boolean(),
+  /** Why, when sold out: `manual` (by hand) or `stock` (a cancelled order can bring it back). */
+  soldOutCause: z.exactOptional(openEnum(SOLD_OUT_CAUSES)),
   illustration: z.exactOptional(IllustrationSchema),
+  stockLink: z.exactOptional(StockLinkSchema),
+  /** How many more can be ordered, sent only once 5 or fewer are left («Queden N»). */
+  remaining: z.exactOptional(Count),
 });
 export type MenuOption = z.infer<typeof MenuOptionSchema>;
 
@@ -288,14 +307,28 @@ export const MenuOptionGroupSchema = z.object({
 });
 export type MenuOptionGroup = z.infer<typeof MenuOptionGroupSchema>;
 
-/** An illustration for a specific pick, e.g. Combinat · Gin + Tònica. */
+/** An illustration for a specific pick, e.g. Combinat · Ginebra + Tònica, and its name («Gintònic»). */
 export const MenuCombinationSchema = z.object({
   id: Id,
   variantId: z.exactOptional(Id),
   optionIds: z.array(Id),
   illustration: IllustrationSchema,
+  name: z.exactOptional(Text),
 });
 export type MenuCombination = z.infer<typeof MenuCombinationSchema>;
+
+/**
+ * A whole pick offered in one tap («Gintònic»): every option in it on sale, every group's min and max met. `variantId`
+ * only for an entry with several variants. Advisory: orders never refer to it, only to what it picks.
+ */
+export const MenuSuggestionSchema = z.object({
+  variantId: z.exactOptional(Id),
+  optionIds: z.array(Id),
+  label: Text,
+  /** What `resolveIllustration` shows for this pick (absent: the placeholder). */
+  illustration: z.exactOptional(IllustrationSchema),
+});
+export type MenuSuggestion = z.infer<typeof MenuSuggestionSchema>;
 
 /** A product as offered on this event's menu, with its prices here. */
 export const MenuEntrySchema = z.object({
@@ -315,6 +348,8 @@ export const MenuEntrySchema = z.object({
   variants: z.array(MenuVariantSchema).check(z.minLength(1)),
   optionGroups: z.array(MenuOptionGroupSchema),
   combinations: z.array(MenuCombinationSchema),
+  /** Up to 4 quick picks, best first (the night's most ordered, then the catalog's combinations). */
+  suggestions: z.exactOptional(z.array(MenuSuggestionSchema)),
   illustration: z.exactOptional(IllustrationSchema),
   updatedAt: Timestamp,
 });
@@ -836,8 +871,24 @@ export const ProblemBodySchema = z.union([
     openOrders: Count,
     openTotalCents: NonNegativeCents,
   }),
-  z.extend(ProblemBase, { code: z.literal('soldOut'), menuEntryId: Id, remaining: Count, requested: Positive }),
-  z.extend(ProblemBase, { code: z.literal('optionSoldOut'), menuEntryId: Id, optionId: Id }),
+  z.extend(ProblemBase, {
+    code: z.literal('soldOut'),
+    menuEntryId: Id,
+    /** The variant's stock item ran out (a Refresc · Nestea), not the entry's own count. */
+    variantId: z.exactOptional(Id),
+    stockItemId: z.exactOptional(Id),
+    remaining: Count,
+    requested: Positive,
+  }),
+  z.extend(ProblemBase, {
+    code: z.literal('optionSoldOut'),
+    menuEntryId: Id,
+    optionId: Id,
+    /** Its stock item ran out (not sold out by hand): how many more with it can be ordered, of how many asked. */
+    stockItemId: z.exactOptional(Id),
+    remaining: z.exactOptional(Count),
+    requested: z.exactOptional(Positive),
+  }),
   z.extend(ProblemBase, { code: z.literal('unavailable'), menuEntryId: Id, reason: z.exactOptional(Text) }),
   z.extend(ProblemBase, { code: z.literal('priceChanged'), totalCents: NonNegativeCents, expectedTotalCents: NonNegativeCents }),
   z.extend(ProblemBase, {

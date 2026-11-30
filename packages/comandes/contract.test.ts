@@ -221,6 +221,7 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'updateMenuEntry.body.vatRate: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.alcohol: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.allowNotes: not read': 'outside a secret key’s scopes',
+  'updateMenuEntry.body.stockLinks: not read': 'members only: no secret key’s scope allows it',
 };
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';

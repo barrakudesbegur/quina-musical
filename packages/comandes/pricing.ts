@@ -1,12 +1,14 @@
 /**
- * Prices as the phone shows them, with comandes's own rules (@comandes/domain › pricing.ts and stock.ts at the
- * contract's commit, for the customer channel): a line's unit price (its variant's price plus its options' changes),
- * its checks in the server's order, and a cart's total with its stock. The phone sends the total as
+ * Prices as the phone shows them, with comandes's own rules (@comandes/domain › pricing.ts, stock.ts and
+ * stock-items.ts at the contract's commit, for the customer channel): a line's unit price (its variant's price plus its
+ * options' changes), its checks in the server's order, and a cart's total with its stock (each entry's own count, then
+ * the shared stock items, stock.ts). The phone sends the total as
  * `expectedTotalCents`, and comandes, which always computes the price itself, refuses the order with
  * `priceChanged` if it changed meanwhile. The problems are the problem+json bodies comandes would answer.
  */
 import { resolveIllustration, type ResolvedIllustration } from './illustration.ts';
 import { LIMITS, type Illustration, type MenuEntry, type OrderLineInput, type SelectionIssue } from './schemas.ts';
+import { stockShortage } from './stock.ts';
 
 /** Why a line or a cart can't be ordered as it is: the fields of comandes's problem for it. */
 export type PricingProblem =
@@ -20,8 +22,24 @@ export type PricingProblem =
       readonly max?: number;
     }
   | { readonly code: 'unavailable'; readonly menuEntryId: string; readonly reason?: string }
-  | { readonly code: 'soldOut'; readonly menuEntryId: string; readonly remaining: number; readonly requested: number }
-  | { readonly code: 'optionSoldOut'; readonly menuEntryId: string; readonly optionId: string }
+  | {
+      readonly code: 'soldOut';
+      readonly menuEntryId: string;
+      /** The variant's stock item ran out, not the entry's own count. */
+      readonly variantId?: string;
+      readonly stockItemId?: string;
+      readonly remaining: number;
+      readonly requested: number;
+    }
+  | {
+      readonly code: 'optionSoldOut';
+      readonly menuEntryId: string;
+      readonly optionId: string;
+      /** Its stock item ran short (not sold out by hand): how many more with it fit, of how many asked. */
+      readonly stockItemId?: string;
+      readonly remaining?: number;
+      readonly requested?: number;
+    }
   | { readonly code: 'priceChanged'; readonly totalCents: number; readonly expectedTotalCents: number };
 
 export type Priced<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problem: PricingProblem };
@@ -88,6 +106,11 @@ export function priceLine(entry: MenuEntry, line: OrderLineInput, lineIndex = 0)
 
   const variant = entry.variants.find((candidate) => candidate.id === line.variantId);
   if (variant === undefined) return selection('unknownVariant');
+  // Its stock item ran out (Refresc · Nestea): the entry's other variants are still on sale.
+  if (variant.soldOut === true) {
+    const item = variant.stockLink === undefined ? {} : { stockItemId: variant.stockLink.stockItemId };
+    return { ok: false, problem: { code: 'soldOut', menuEntryId, variantId: variant.id, ...item, remaining: 0, requested: line.quantity } };
+  }
 
   const known = new Set(entry.optionGroups.flatMap((group) => group.options.map((option) => option.id)));
   const seen = new Set<string>();
@@ -126,7 +149,8 @@ export interface PricedCart {
 
 /**
  * A cart as comandes prices an order: each line's picks first, then the stock of each entry with its lines' quantities
- * added up, then (when given) the total the phone showed. `entryOf` reads the current menu.
+ * added up, then the shared stock items as far as the phone knows them (stock.ts), then (when given) the total the
+ * phone showed. `entryOf` reads the current menu.
  */
 export function priceCart(
   entryOf: (menuEntryId: string) => MenuEntry | undefined,
@@ -152,6 +176,8 @@ export function priceCart(
       return { ok: false, problem: { code: 'soldOut', menuEntryId, remaining: availability.remaining, requested } };
     }
   }
+  const short = stockShortage(entryOf, lines);
+  if (short !== null) return { ok: false, problem: short };
   const totalCents = priced.reduce((sum, line) => sum + line.totalCents, 0);
   if (expectedTotalCents !== undefined && expectedTotalCents !== totalCents) {
     return { ok: false, problem: { code: 'priceChanged', totalCents, expectedTotalCents } };

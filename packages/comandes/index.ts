@@ -21,7 +21,11 @@ export type { IllustratedEntry, IllustrationPick, ResolvedIllustration } from '.
 export { fromPriceCents, priceCart, priceLine, showsVariants } from './pricing.ts';
 export type { Priced, PricedCart, PricedLine, PricingProblem } from './pricing.ts';
 export { canPayAtHandover, checkAdd, isOnSale, openUnpaidBalances, orderingBlock } from './availability.ts';
-export type { AddBlock, AddCheck, OrderingBlock } from './availability.ts';
+export type { AddBlock, AddCheck, AddRequest, OrderingBlock } from './availability.ts';
+export { entryLeft, hasPickOnSale, lineShortages, linesClaims, NO_STOCK_USE, pickClaims, stockRoom, stockShortage, stockUse } from './stock.ts';
+export type { StockClaim, StockLine, StockPick, StockShortage, StockSource, StockUse } from './stock.ts';
+export { pickKey, quickPicks, wholePick } from './suggestions.ts';
+export type { SuggestionPick } from './suggestions.ts';
 
 export {
   AvailabilityInputSchema,
@@ -79,6 +83,7 @@ export type {
   MenuOption,
   MenuOptionGroup,
   MenuPricesInput,
+  MenuSuggestion,
   MenuVariant,
   OnlinePayment,
   Order,
@@ -103,6 +108,7 @@ export type {
   Refund,
   SecretKey,
   SelectionIssue,
+  StockLink,
   TableSummary,
   Tables,
   UnpaidOrderLimits,

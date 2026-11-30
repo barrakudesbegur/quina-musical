@@ -1,7 +1,8 @@
 /**
- * What a phone may order right now, and why not, with comandes's rules (@comandes/domain › menu.ts, customers.ts at
- * the contract's commit): the event (open, ordering not paused), each entry's availability, stock and sold-out
- * options, and the unpaid limits for paying at handover. comandes checks again when the order is placed; these keep
+ * What a phone may order right now, and why not, with comandes's rules (@comandes/domain › menu.ts, customers.ts and
+ * stock-items.ts at the contract's commit): the event (open, ordering not paused), each entry's availability and
+ * stock, sold-out variants and options, the shared stock items (stock.ts), and the unpaid limits for paying at
+ * handover. comandes checks again when the order is placed; these keep
  * the phone from offering what it would refuse.
  */
 import {
@@ -13,6 +14,7 @@ import {
   type Order,
   type UnpaidOrderLimits,
 } from './schemas.ts';
+import { NO_STOCK_USE, stockRoom, type StockUse } from './stock.ts';
 
 /** Whether an entry can be added to an order at all (an availability this client doesn't know: no). */
 export function isOnSale(availability: Availability): boolean {
@@ -40,7 +42,9 @@ export type AddBlock =
   | { readonly kind: 'soldOut' }
   /** Not on sale right now, e.g. «Durant la quina» (D403); never shown as «Esgotat». */
   | { readonly kind: 'unavailable'; readonly reason?: string }
-  /** Limited stock, and the cart already holds all that's left. */
+  /** The picked variant's stock item ran out (Refresc · Nestea): another variant may still be on sale. */
+  | { readonly kind: 'variantSoldOut' }
+  /** Limited stock (the entry's, or a shared stock item's), and the cart already holds all that's left. */
   | { readonly kind: 'noneLeft'; readonly remaining: number }
   | { readonly kind: 'optionSoldOut'; readonly optionIds: readonly string[] }
   /** An availability this client doesn't know: not offered. */
@@ -51,10 +55,21 @@ export type AddCheck =
   | { readonly ok: true; readonly maxQuantity: number }
   | { readonly ok: false; readonly block: AddBlock };
 
-/** Whether `entry` can be added with `optionIds`, given that the cart already holds `inCart` units of it. */
+/** What checkAdd asks about: a pick, and what the cart already holds. */
+export interface AddRequest {
+  /** The variant picked (null: not yet, so no variant is checked). */
+  readonly variantId: string | null;
+  readonly optionIds: readonly string[];
+  /** Units of this entry the cart already holds. */
+  readonly inCart: number;
+  /** Units of each shared stock item the cart's other lines take (stock.ts `stockUse`). */
+  readonly stockUsed: StockUse;
+}
+
+/** Whether `entry` can be added with this pick, given what the cart already holds of it and of its stock items. */
 export function checkAdd(
-  entry: Pick<MenuEntry, 'availability' | 'customerVisible' | 'optionGroups'>,
-  request: { readonly optionIds: readonly string[]; readonly inCart: number },
+  entry: Pick<MenuEntry, 'id' | 'availability' | 'customerVisible' | 'variants' | 'optionGroups'>,
+  request: AddRequest,
 ): AddCheck {
   const { availability } = entry;
   let maxQuantity: number = LIMITS.lineQuantity;
@@ -80,13 +95,18 @@ export function checkAdd(
     default:
       return availability satisfies never;
   }
+  const variant = entry.variants.find((candidate) => candidate.id === request.variantId);
+  if (variant?.soldOut === true) return { ok: false, block: { kind: 'variantSoldOut' } };
   const picked = new Set(request.optionIds);
   const soldOut = entry.optionGroups
     .flatMap((group) => group.options)
     .filter((option) => option.soldOut && picked.has(option.id))
     .map((option) => option.id);
   if (soldOut.length > 0) return { ok: false, block: { kind: 'optionSoldOut', optionIds: soldOut } };
-  return { ok: true, maxQuantity };
+  const pick = { variantId: request.variantId, optionIds: request.optionIds };
+  const room = stockRoom(entry, pick, request.stockUsed);
+  if (room <= 0) return { ok: false, block: { kind: 'noneLeft', remaining: stockRoom(entry, pick, NO_STOCK_USE) } };
+  return { ok: true, maxQuantity: Math.min(maxQuantity, room) };
 }
 
 const OPEN: ReadonlySet<string> = new Set(OPEN_ORDER_STATUSES);

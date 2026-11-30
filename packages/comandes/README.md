@@ -96,8 +96,9 @@ if (!placed.ok) {
 
 The codes quina meets: `orderingPaused`, `eventNotOpen`, `customerBlocked`, `unpaidLimitReached` (`maxOpenOrders`,
 `maxTotalCents`, `openOrders`, `openTotalCents`), `amountTooLow` (`minimumCents`: paying now, or an online payment,
-under Stripe's 0,50 €), `soldOut` (`menuEntryId`, `remaining`, `requested`), `optionSoldOut`
-(`menuEntryId`, `optionId`), `unavailable` (`menuEntryId`, `reason?`), `priceChanged` (`totalCents`,
+under Stripe's 0,50 €), `soldOut` (`menuEntryId`, `remaining`, `requested`; `variantId?` and
+`stockItemId?` when a variant's stock item ran short), `optionSoldOut` (`menuEntryId`, `optionId`; `stockItemId?`,
+`remaining?` and `requested?` when its stock item did), `unavailable` (`menuEntryId`, `reason?`), `priceChanged` (`totalCents`,
 `expectedTotalCents`), `invalidSelection` (`issue`, `lineIndex?`, …), `unknownTable` (`tableId`), `invalidTransition`
 (`orderStatus`, `command`), `cancelNeedsBar` (`orderId?`: part of it was paid at the bar), `versionConflict`
 (`currentVersion`), `preconditionRequired`, `idempotencyKeyMissing`, `idempotencyKeyReused`, `idempotencyKeyInUse`
@@ -228,7 +229,7 @@ $effect(() => {
 ```
 
 - **The public stream** (`streamEvent`): `snapshot` (the event's state and the ready board: fetch the menu again too,
-  the snapshot doesn't carry it), `event.updated`, `menu.entry_updated` (the whole entry), `menu.entry_removed`,
+  the snapshot doesn't carry it; nor does any stream carry a change to the quick picks alone), `event.updated`, `menu.entry_updated` (the whole entry), `menu.entry_removed`,
   `ready_board.updated` (with the `change`: chime on `ready`), and `unknown`.
 - **A customer's stream** (`streamCustomerOrders`): `snapshot` (every order of theirs), then `order.created`,
   `order.placed`, `order.ready`, `order.taken`, `order.handed_over`, `order.cancelled`, `order.payment_updated`,
@@ -247,9 +248,12 @@ $effect(() => {
 | Function | What |
 |---|---|
 | `resolveIllustration(entry, { variantId?, optionIds })` | The most specific illustration: a combination (the most picks wins), then an option (in the groups' order), the variant, the product, else `{ level: 'placeholder' }` (draw your own). The same rule as @comandes/domain's |
-| `priceLine(entry, line, lineIndex?)` | `{ ok, value: { unitPriceCents, totalCents, illustration } }` or `{ ok: false, problem }`: comandes's checks in its order (quantity, visibility, availability, variant, options known and once, each group's min and max, sold-out options, the note), with the problem comandes would answer |
-| `priceCart(entryOf, lines, expectedTotalCents?)` | The cart's total, with each entry's stock counted across its lines, then the expected total |
-| `checkAdd(entry, { optionIds, inCart })` | `{ ok: true, maxQuantity }` or why not: `soldOut`, `unavailable` (`reason?`), `noneLeft` (`remaining`), `optionSoldOut`, `unknown` |
+| `priceLine(entry, line, lineIndex?)` | `{ ok, value: { unitPriceCents, totalCents, illustration } }` or `{ ok: false, problem }`: comandes's checks in its order (quantity, visibility, availability, variant, a sold-out variant, options known and once, each group's min and max, sold-out options, the note), with the problem comandes would answer |
+| `priceCart(entryOf, lines, expectedTotalCents?)` | The cart's total, with each entry's stock counted across its lines, then the shared stock items as far as the phone knows them (`stockShortage`), then the expected total |
+| `checkAdd(entry, { variantId, optionIds, inCart, stockUsed })` | `{ ok: true, maxQuantity }` or why not: `soldOut`, `unavailable` (`reason?`), `noneLeft` (`remaining`: the entry's count, or a stock item's), `variantSoldOut`, `optionSoldOut`, `unknown`. `stockUsed`: `stockUse(entryOf, otherLines)` |
+| `stockUse(entryOf, lines)`, `stockRoom(entry, pick, used)`, `stockShortage(entryOf, lines)` | Shared stock items (stock.ts, comandes d31d68b): what lines take from each item, how many more of a pick fit beyond that («Queden 3» Nestea and a Refresc · Nestea in the cart: 2 more Combinats with Nestea), and the first claim of an order that doesn't fit, in comandes's order. Nothing known (more than 5 left): no limit |
+| `hasPickOnSale(entry)`, `entryLeft(entry)` | Whether a whole pick is still on sale (else the row reads «Esgotat»); «Queden N» of an entry (a limited count, or its only variant's) |
+| `quickPicks(entry)`, `wholePick(entry, pick)`, `pickKey(entry, pick)` | The entry's `suggestions` still whole and on sale («Gintònic», «Roncola»), and a pick's key to tell which one is picked now (suggestions.ts) |
 | `isOnSale(availability)` | `available` or `limited` |
 | `orderingBlock(eventState)` | `eventNotOpen`, `orderingPaused` (`message?`), or `null` |
 | `openUnpaidBalances(orders)`, `canPayAtHandover(limits, balances, totalCents)` | Whether «Pagar quan m'ho portin» can be offered (orders paid now don't count) |

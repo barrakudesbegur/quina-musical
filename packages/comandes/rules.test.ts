@@ -7,6 +7,7 @@ import { art, combinat, refresc } from './fixtures.test-data.ts';
 import { resolveIllustration } from './illustration.ts';
 import { fromPriceCents, priceCart, priceLine, showsVariants } from './pricing.ts';
 import type { MenuEntry, OrderLineInput } from './schemas.ts';
+import { NO_STOCK_USE } from './stock.ts';
 
 const line = (entry: MenuEntry, variantId: string, optionIds: string[], quantity = 1, note?: string): OrderLineInput => ({
   kind: 'menuEntry',
@@ -151,20 +152,20 @@ test('from-price, variants shown', () => {
 });
 
 test('what can be added, and why not', () => {
-  assert.deepEqual(checkAdd(refresc, { optionIds: [], inCart: 0 }), { ok: true, maxQuantity: 99 });
+  assert.deepEqual(checkAdd(refresc, { variantId: null, optionIds: [], inCart: 0, stockUsed: NO_STOCK_USE }), { ok: true, maxQuantity: 99 });
   const limited: MenuEntry = { ...refresc, availability: { kind: 'limited', remaining: 3 } };
-  assert.deepEqual(checkAdd(limited, { optionIds: [], inCart: 1 }), { ok: true, maxQuantity: 2 });
-  assert.deepEqual(checkAdd(limited, { optionIds: [], inCart: 3 }), { ok: false, block: { kind: 'noneLeft', remaining: 3 } });
-  assert.deepEqual(checkAdd({ ...refresc, availability: { kind: 'soldOut', cause: 'manual' } }, { optionIds: [], inCart: 0 }), {
+  assert.deepEqual(checkAdd(limited, { variantId: null, optionIds: [], inCart: 1, stockUsed: NO_STOCK_USE }), { ok: true, maxQuantity: 2 });
+  assert.deepEqual(checkAdd(limited, { variantId: null, optionIds: [], inCart: 3, stockUsed: NO_STOCK_USE }), { ok: false, block: { kind: 'noneLeft', remaining: 3 } });
+  assert.deepEqual(checkAdd({ ...refresc, availability: { kind: 'soldOut', cause: 'manual' } }, { variantId: null, optionIds: [], inCart: 0, stockUsed: NO_STOCK_USE }), {
     ok: false,
     block: { kind: 'soldOut' },
   });
-  assert.deepEqual(checkAdd({ ...refresc, availability: { kind: 'unavailable', reason: 'Durant la quina' } }, { optionIds: [], inCart: 0 }), {
+  assert.deepEqual(checkAdd({ ...refresc, availability: { kind: 'unavailable', reason: 'Durant la quina' } }, { variantId: null, optionIds: [], inCart: 0, stockUsed: NO_STOCK_USE }), {
     ok: false,
     block: { kind: 'unavailable', reason: 'Durant la quina' },
   });
-  assert.deepEqual(checkAdd({ ...refresc, availability: { kind: 'unknown' } }, { optionIds: [], inCart: 0 }), { ok: false, block: { kind: 'unknown' } });
-  assert.deepEqual(checkAdd({ ...refresc, customerVisible: false }, { optionIds: [], inCart: 0 }), { ok: false, block: { kind: 'unavailable' } });
+  assert.deepEqual(checkAdd({ ...refresc, availability: { kind: 'unknown' } }, { variantId: null, optionIds: [], inCart: 0, stockUsed: NO_STOCK_USE }), { ok: false, block: { kind: 'unknown' } });
+  assert.deepEqual(checkAdd({ ...refresc, customerVisible: false }, { variantId: null, optionIds: [], inCart: 0, stockUsed: NO_STOCK_USE }), { ok: false, block: { kind: 'unavailable' } });
   const noRedBull: MenuEntry = {
     ...combinat,
     optionGroups: combinat.optionGroups.map((group) => ({
@@ -172,7 +173,7 @@ test('what can be added, and why not', () => {
       options: group.options.map((option) => ({ ...option, soldOut: option.id === 'opt_redbull' })),
     })),
   };
-  assert.deepEqual(checkAdd(noRedBull, { optionIds: ['opt_gin', 'opt_redbull'], inCart: 0 }), {
+  assert.deepEqual(checkAdd(noRedBull, { variantId: 'var_combinat', optionIds: ['opt_gin', 'opt_redbull'], inCart: 0, stockUsed: NO_STOCK_USE }), {
     ok: false,
     block: { kind: 'optionSoldOut', optionIds: ['opt_redbull'] },
   });
