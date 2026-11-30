@@ -6,7 +6,8 @@
   which music and which track any more), and «Salta la cançó» (the engine hands over on the next downbeat).
   The volumes are in the menu (VolumeSliders, D139).
   While a throw song plays over it («Llançament» or «Tempesta», D138, D151), the panel names that song, with its chip
-  and its cover (F48: Flying Free's, `throwSong.cover`); when it ends or a tap stops it, the track underneath shows again.
+  starting the artist's line (in that line's height, so the panel doesn't grow) and its cover (F48: Flying Free's,
+  `throwSong.cover`); when it ends or a tap stops it, the track underneath shows again.
   In a break (the Interval scene), a picker of which set plays (D228, `intervalSet`): «Descans | Pausa», the
   SegmentedControl (B2, BREAK_SET_OPTIONS, size s) showing the engine's `intervalMusic.set`; each break starts on the
   breaks' own. «Salta la cançó» is a plain button at its right (F49: "salta canco can be just a button, and at the right
@@ -15,8 +16,8 @@
   track (or the throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip, music-cover-swap.
   Layout: the song keeps a usable width (10rem); where the picker and the skip don't fit beside it (the tablet's
   1180 × 820), the two go together to a row of their own under the song, the skip still at the picker's right; on a
-  narrow panel (a phone) that row runs under the cover too. A press never moves the row: the skip keeps its busy dots'
-  room (not on a phone, which has none to spare).
+  narrow panel (a phone) that row runs under the cover too. Nothing in the panel moves while it plays: the skip keeps
+  its busy dots' room (not on a phone, which has none to spare), and its place while a throw song hides it.
 -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
@@ -67,40 +68,39 @@
     </span>
     <div class="interval-music__body">
       <div class="now-playing__song">
+        <h2 class="visually-hidden" id="{uid}-title">{S.intervalMusic.title}</h2>
         {#if playingThrow}
-          <h2 class="panel__label interval-music__label" id="{uid}-title">
-            <span class="visually-hidden">{S.intervalMusic.title}</span><ThrowChip song={playingThrow.song} />
-          </h2>
           <p class="now-playing__name interval-music__line">{playingThrow.title}</p>
-          {#if playingThrow.artist}<p class="now-playing__artist interval-music__line">{playingThrow.artist}</p>{/if}
+          <p class="now-playing__artist interval-music__line"><ThrowChip song={playingThrow.song} />{playingThrow.artist ?? ''}</p>
+        {:else if track}
+          <p class="now-playing__name interval-music__line">{track.title}</p>
+          {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
         {:else}
-          <h2 class="visually-hidden" id="{uid}-title">{S.intervalMusic.title}</h2>
-          {#if track}
-            <p class="now-playing__name interval-music__line">{track.title}</p>
-            {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
-          {:else}
-            <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
-          {/if}
+          <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
         {/if}
       </div>
-      {#if pickable || !playingThrow}
-        <div class="interval-music__side">
-          {#if pickable && isBreakSet(music.set)}
-            <SegmentedControl
-              size="s"
-              label={S.intervalMusic.pick}
-              options={BREAK_SET_OPTIONS}
-              value={music.set}
-              disabled={!model.can('intervalSet')}
-              data-testid="break-set"
-              onchange={(set) => model.act('intervalSet', { set })}
-            />
-          {/if}
-          {#if !playingThrow}
-            <Button {...ACTIONS.intervalSkip} class="interval-music__skip" busy={skipping} data-testid="interval-skip" disabled={!model.can('intervalSkip') || !track} onclick={skip} />
-          {/if}
-        </div>
-      {/if}
+      <div class="interval-music__side">
+        {#if pickable && isBreakSet(music.set)}
+          <SegmentedControl
+            size="s"
+            label={S.intervalMusic.pick}
+            options={BREAK_SET_OPTIONS}
+            value={music.set}
+            disabled={!model.can('intervalSet')}
+            data-testid="break-set"
+            onchange={(set) => model.act('intervalSet', { set })}
+          />
+        {/if}
+        <!-- Under a throw song it has nothing to skip: hidden, its place kept, so the row doesn't move -->
+        <Button
+          {...ACTIONS.intervalSkip}
+          class="interval-music__skip"
+          busy={skipping}
+          data-testid="interval-skip"
+          disabled={!model.can('intervalSkip') || !track || playingThrow !== null}
+          onclick={skip}
+        />
+      </div>
     </div>
   </section>
 {/if}
@@ -154,6 +154,11 @@
     overflow-wrap: normal;
   }
 
+  /* A throw song's chip starts the artist's line (F48), in the line's height: the panel keeps its height */
+  .interval-music__line > :global(.throw-chip) {
+    margin-inline-end: 0.4em;
+  }
+
   /* The picker, then «Salta la cançó» at its right (F49), always on one row */
   .interval-music__side {
     display: flex;
@@ -185,9 +190,9 @@
     }
   }
 
-  .interval-music__label {
-    display: flex;
-    align-items: center;
+  /* Under a throw song: hidden, its place kept */
+  .interval-music[data-throw='playing'] .interval-music__side :global(.interval-music__skip) {
+    visibility: hidden;
   }
 
   .interval-music__waiting {
