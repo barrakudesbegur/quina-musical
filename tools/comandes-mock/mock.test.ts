@@ -17,9 +17,10 @@ import {
   type PublicStreamEvent,
   type Result,
 } from '../../packages/comandes/index.ts';
+import { verifyCustomerProof } from '../../packages/comandes/customer-proof.ts';
 import { defaultDesignDir } from './design.ts';
 import { allocateNumber } from './event.ts';
-import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
+import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
 import { startMock, type MockServer } from './server.ts';
 
 let mock: MockServer;
@@ -275,6 +276,40 @@ test('the card entries: the scoped secret key PATCHes them, absolute and harmles
   assert.equal(problemCode(await client.updateMenuEntry({ eventId, entryId: cervesa.id, patch: { availability: { kind: 'soldOut' } }, secretKey: MOCK_SECRET_KEY })), 'forbidden');
   assert.equal(problemCode(await client.updateMenuEntry({ eventId, entryId, patch: { availability: { kind: 'available' } }, secretKey: 'csk_wrong' })), 'unauthorized');
   assert.equal(problemCode(await place(cardOrder(entryId, variantId))), 'unavailable');
+});
+
+test('customers come with a proof signed by the mock’s cpr_ key, and GET customers/me gives it again', async () => {
+  const info: unknown = await (await fetch(`${mock.origin}/_mock`)).json();
+  assert.ok(typeof info === 'object' && info !== null && 'proofKey' in info);
+  assert.equal(info.proofKey, MOCK_PROOF_KEY);
+
+  const first = valueOf(await place(await cervesaOrder()));
+  const customer = first.customer;
+  assert.ok(customer !== undefined);
+  assert.ok(await verifyCustomerProof(MOCK_PROOF_KEY, eventId, customer.customerId, customer.customerProof));
+  assert.equal(await verifyCustomerProof(MOCK_PROOF_KEY, 'evt_other', customer.customerId, customer.customerProof), false);
+  const me = valueOf(await client.getMyCustomer({ eventId, customerToken: customer.token }));
+  assert.deepEqual(me, { customerId: customer.customerId, customerProof: customer.customerProof });
+  const second = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' }), customer.token));
+  assert.equal(second.customer, undefined);
+
+  const issued = valueOf(await client.createCustomer({ eventId, idempotencyKey: key() }));
+  assert.notEqual(issued.customerId, customer.customerId);
+  assert.ok(await verifyCustomerProof(MOCK_PROOF_KEY, eventId, issued.customerId, issued.customerProof));
+  assert.equal(problemCode(await client.getMyCustomer({ eventId, customerToken: 'ct_0000000000000000000000000000000z' })), 'unauthorized');
+});
+
+test('paying now under Stripe’s 0,50 € minimum is amountTooLow; the same order at handover is placed', async () => {
+  const { entryId, variantId } = SEED.cards.special;
+  const patch: MenuEntryPatch = { prices: { variants: [{ variantId, priceCents: 40 }] } };
+  valueOf(await client.updateMenuEntry({ eventId, entryId, patch, secretKey: MOCK_SECRET_KEY }));
+  const order = { ...cardOrder(entryId, variantId), expectedTotalCents: 40 };
+  const refused = await place(order);
+  assert.equal(problemCode(refused), 'amountTooLow');
+  assert.ok(!refused.ok && refused.error.kind === 'problem' && refused.error.problem.code === 'amountTooLow');
+  assert.equal(refused.error.problem.minimumCents, 50);
+  assert.equal(refused.error.problem.httpStatus, 422);
+  assert.equal(valueOf(await place({ ...order, paymentChoice: 'atHandover' })).order.status, 'placed');
 });
 
 function cardOrder(entryId: string, variantId: string): OrderCreateInput {

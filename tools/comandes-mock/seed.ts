@@ -7,6 +7,8 @@ import { seedId } from './ids.ts';
 /** The keys a client of the mock uses (CLI: they can't be changed; they're not secrets). */
 export const MOCK_CLIENT_KEY = 'cpk_qv1nam0ckc11entkey00000000000000';
 export const MOCK_SECRET_KEY = 'csk_qv1nam0cksecretkey00000000000000';
+/** The proof key comandes would hand quina's cloud (`cpr_…`): the mock signs every customer's proof with it. */
+export const MOCK_PROOF_KEY = 'cpr_qv1nam0ckpr00fkey000000000000000';
 
 const TIME = '2026-12-27T16:00:00.000Z';
 const STATION = seedId('sta', 'barra');

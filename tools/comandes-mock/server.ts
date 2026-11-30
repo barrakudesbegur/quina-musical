@@ -14,8 +14,9 @@ import {
   ORDER_STATUSES,
   PAYMENT_STATES,
 } from '../../packages/comandes/index.ts';
+import { customerProof } from '../../packages/comandes/customer-proof.ts';
 import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Problem } from './event.ts';
-import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED } from './seed.ts';
+import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED } from './seed.ts';
 import {
   checkTestMode,
   fakePayments,
@@ -63,6 +64,11 @@ const ALLOWED_ORIGIN = /^(?:http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|https:\
 const IDEMPOTENCY_KEY = /^(?:"[\w.~:-]{16,128}"|[\w.~:-]{16,128})$/u;
 const IF_MATCH = /^(?:"([1-9]\d{0,9})"|([1-9]\d{0,9}))$/u;
 const MAX_BODY_BYTES = 256 * 1024;
+
+interface MockCustomer {
+  readonly id: string;
+  readonly token: string;
+}
 
 interface Answer {
   readonly status: number;
@@ -192,11 +198,20 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     return result;
   }
 
-  function customerOf(request: IncomingMessage): { readonly id: string; readonly token: string } | Answer {
+  function customerOf(request: IncomingMessage): MockCustomer | Answer {
     if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));
     const token = bearer(request);
     const customer = token === undefined ? undefined : current().customerByToken(token);
     return customer ?? fromProblem(problem('unauthorized'));
+  }
+
+  /** Who a customer is, as comandes tells quina's client: with the proof signed by quina's `cpr_` key. */
+  async function identity(customer: MockCustomer): Promise<{ readonly customerId: string; readonly customerProof: string }> {
+    return { customerId: customer.id, customerProof: await customerProof(MOCK_PROOF_KEY, SEED.eventId, customer.id) };
+  }
+  /** An IssuedCustomer: the identity and the token. */
+  async function issued(customer: MockCustomer): Promise<{ readonly customerId: string; readonly customerProof: string; readonly token: string }> {
+    return { ...(await identity(customer)), token: customer.token };
   }
 
   const isAnswer = (value: object): value is Answer => 'status' in value && 'body' in value;
@@ -223,10 +238,12 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     if (route === 'POST /customers') {
       if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));
       if (event.publicEvent().status !== 'open') return fromProblem(problem('eventNotOpen', { eventStatus: event.publicEvent().status }));
-      return idempotent(request, 'customers', text, false, () => {
-        const customer = event.createCustomer();
-        return Promise.resolve(answer(201, { customerId: customer.id, token: customer.token }));
-      });
+      return idempotent(request, 'customers', text, false, async () => answer(201, await issued(event.createCustomer())));
+    }
+
+    if (route === 'GET /customers/me') {
+      const customer = customerOf(request);
+      return isAnswer(customer) ? customer : answer(200, await identity(customer));
     }
 
     if (route === 'POST /orders') {
@@ -242,7 +259,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
         const { order, customer, payment } = created.value;
         return answer(201, {
           order,
-          ...(customer === undefined ? {} : { customer: { customerId: customer.id, token: customer.token } }),
+          ...(customer === undefined ? {} : { customer: await issued(customer) }),
           ...(payment === undefined ? {} : { payment }),
         });
       });
@@ -348,6 +365,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
         eventId: SEED.eventId,
         clientKey: MOCK_CLIENT_KEY,
         secretKey: MOCK_SECRET_KEY,
+        proofKey: MOCK_PROOF_KEY,
         payments: payments.mode,
         webhooks: options.webhook?.url ?? null,
         seed: SEED,

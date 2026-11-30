@@ -21,11 +21,15 @@ node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secre
 | `--design-dir` | comandes's `design` folder, whose `illustrations/` and `icons/` it serves (default: `../comandes/design` beside quina's main checkout). Missing: the images are 404s. |
 
 It prints its keys and ids. The API is `http://localhost:<port>/v1`; the event id, the keys and the seeded ids are
-in [seed.ts](seed.ts) (`SEED`, `MOCK_CLIENT_KEY`, `MOCK_SECRET_KEY`) and at `GET /_mock`.
+in [seed.ts](seed.ts) (`SEED`, `MOCK_CLIENT_KEY`, `MOCK_SECRET_KEY`, `MOCK_PROOF_KEY`) and at `GET /_mock`.
 
 - **Client key** (`Comandes-Client`): `cpk_qv1nam0ckc11entkey00000000000000`.
 - **Secret key** (`Authorization: Bearer`): `csk_qv1nam0cksecretkey00000000000000`, scoped like quina's cloud's: it may
   change the prices, availability and sold-out options of the two card products' entries, and read every order.
+- **Proof key** (`cpr_`, what comandes hands quina's cloud): `cpr_qv1nam0ckpr00fkey000000000000000`. Every customer
+  the mock issues (`POST …/customers`, a first order's `customer`) carries its `customerProof`, signed with it
+  (packages/comandes/customer-proof.ts), and `GET …/customers/me` (the client key and the token) gives it again. A
+  local cloud checks the proofs with this key.
 - **CORS:** `http://localhost:*`, `http://127.0.0.1:*` and `https://quina.barrakudesbegur.org`, preflights cached a
   day (`Access-Control-Max-Age: 86400`).
 
@@ -54,7 +58,9 @@ rules: variant, options and their groups' min and max, sold-out options, notes),
 total (`priceChanged`), and for paying at handover the unpaid limits. Stock is taken when the order is created and given
 back when it's cancelled or expires. Numbers go 1–99 skipping the ones open orders hold (100 up when all are held).
 Pay-now orders await their payment and expire. A customer cancels while it's awaiting payment or placed (what they
-paid on the phone is refunded; an order also paid at the bar gets `cancelNeedsBar`). Idempotency keys replay, refuse
+paid on the phone is refunded; an order also paid at the bar gets `cancelNeedsBar`). Paying now under Stripe's 0,50 €
+(an order, or an online payment's balance) is `amountTooLow` (`minimumCents: 50`); no seeded item is that cheap, but a
+card entry PATCHed to under it is. Idempotency keys replay, refuse
 reuse with another body (`idempotencyKeyReused`) and in-flight duplicates (`idempotencyKeyInUse`); `If-Match` is
 required to cancel. Every change appends to the event log: the streams send it (a reconnect with `Last-Event-ID` gets
 what it missed, a connection that can't resume starts with a snapshot; a comment every 20 s), and so do the webhooks

@@ -51,7 +51,11 @@ const TITLES: Partial<Record<KnownProblemCode, string>> = {
   cancelNeedsBar: 'Part of it was paid at the bar: ask there to cancel it',
   unknownTable: 'No such table at this event',
   paymentProviderUnavailable: 'Stripe can’t be reached right now',
+  amountTooLow: 'Below the minimum for card payments',
 };
+
+/** Stripe's minimum charge in EUR (comandes's STRIPE_MINIMUM_CENTS): a card payment under it is `amountTooLow`. */
+export const STRIPE_MINIMUM_CENTS = 50;
 
 export function problem(code: KnownProblemCode, extra: Readonly<Record<string, unknown>> = {}, detail?: string): Problem {
   const status = PROBLEM_STATUS[code];
@@ -538,6 +542,9 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
           });
         }
       }
+      if (input.paymentChoice === 'payNow' && totalCents > 0 && totalCents < STRIPE_MINIMUM_CENTS) {
+        return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
+      }
       const issued = customer ?? this.createCustomer();
       const lines = linesOf(input, priced.value.lines);
       const draft: Order = settle({
@@ -612,6 +619,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         return { ok: true, value: { paymentId: pending.id, clientSecret: secret, amountCents: pending.amountCents, currency: 'eur' } };
       }
       if (order.money.balanceCents <= 0) return fail('invalidTransition', { orderId, orderStatus: order.status, command: 'pay' });
+      if (order.money.balanceCents < STRIPE_MINIMUM_CENTS) return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
       const started = await startPayment(order, order.money.balanceCents);
       if (started === null) return fail('paymentProviderUnavailable');
       save({ ...order, payments: [...order.payments, started.payment] }, 'order.payment_updated');

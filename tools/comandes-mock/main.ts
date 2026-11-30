@@ -6,7 +6,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { signWebhook } from '../../packages/comandes/webhooks.ts';
 import { defaultDesignDir } from './design.ts';
-import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
+import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
 import { startMock } from './server.ts';
 import { publishableKeyFrom, stripeCli, type StripeMode } from './stripe.ts';
 
@@ -66,6 +66,7 @@ console.log(`comandes mock on ${mock.origin}/v1 (payments: ${stripe === null ? '
 console.log(`  event      ${SEED.eventId}`);
 console.log(`  client key ${MOCK_CLIENT_KEY}`);
 console.log(`  secret key ${MOCK_SECRET_KEY} (may change the card entries)`);
+console.log(`  proof key  ${MOCK_PROOF_KEY} (signs the customer proofs)`);
 console.log(`  cards      normal ${SEED.cards.normal.entryId} · special ${SEED.cards.special.entryId}`);
 if (webhookUrl !== undefined) console.log(`  webhooks → ${webhookUrl}`);
 
