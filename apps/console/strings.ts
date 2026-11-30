@@ -249,10 +249,13 @@ export const S = {
 
   /** The Estat tab (D170, D173): how close everyone is, and the round's songs so far. Nothing of the future. */
   estat: {
-    chart: (kind: 'line' | 'bingo') => `Cartrons segons quantes cançons els falten per a ${kind === 'line' ? 'línia' : 'quina'}`,
-    row: (missing: number, orMore: boolean) => (missing === 0 ? 'Ja en tenen' : orMore ? `Falten ${missing}+` : missing === 1 ? 'Falta 1' : `Falten ${missing}`),
-    rowLabel: (missing: number, orMore: boolean, cards: number) =>
-      `${cards} ${cards === 1 ? 'cartró' : 'cartrons'}: ${missing === 0 ? 'ja en tenen' : `en falten ${missing}${orMore ? ' o més' : ''}`}`,
+    /** The chart's title (F45: short; the bars are cards, the numbers under them the songs missing). */
+    chart: (kind: 'line' | 'bingo') => `Falten per a ${kind === 'line' ? 'línia' : 'quina'}`,
+    /** Under the numbers along the bottom: what they count. */
+    axis: 'cançons',
+    /** A bar, read out. */
+    barLabel: (missing: number, cards: number) =>
+      `${cards} ${cards === 1 ? 'cartró' : 'cartrons'}: ${missing === 0 ? 'ja en tenen' : missing === 1 ? 'en falta 1' : `en falten ${missing}`}`,
     validCount: (n: number) => `${n} cartrons en joc en aquesta quina`,
     unknown: '—',
     gaps: {

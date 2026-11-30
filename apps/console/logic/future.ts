@@ -108,24 +108,19 @@ export function fewestMissing(cards: readonly PlayerCard[], landed: readonly num
 }
 
 // ---- Estat: the chart ----------------------------------------------------------------------------------------
-/** The chart's rows go up to "4+": further than that, the exact number tells the presenters nothing. */
-export const MISSING_ROWS = 4;
+/** The most songs a card can miss (a card is 3 lines of 4 songs, catalog.ts): a Line's 4, the Quina's 12. The chart
+ * draws every number from 0 to it (the user's F45: no «4+» for a Line of 4). */
+export const MISSING_MAX = { line: 4, bingo: 12 } as const satisfies Record<'line' | 'bingo', number>;
 
 export interface MissingBar {
   /** Songs missing (0: they already have it). */
   missing: number;
-  /** The last row, which also counts every card missing more ("Falten 4+"). */
-  orMore: boolean;
   cards: number;
 }
 
-/** The chart's rows: 0, 1, 2, 3 and 4+ songs missing, every row drawn even when empty. */
-export function missingBars(counts: readonly number[], rows: number = MISSING_ROWS): MissingBar[] {
-  return Array.from({ length: rows + 1 }, (_, missing) => ({
-    missing,
-    orMore: missing === rows,
-    cards: missing === rows ? counts.slice(rows).reduce((a, b) => a + b, 0) : (counts[missing] ?? 0),
-  }));
+/** The chart's bars: 0 to `max` songs missing, every bar drawn even when empty. */
+export function missingBars(counts: readonly number[], max: number): MissingBar[] {
+  return Array.from({ length: max + 1 }, (_, missing) => ({ missing, cards: counts[missing] ?? 0 }));
 }
 
 /** Why the chart can't be drawn: before the night (no round yet), no printed cards (cards.json), no cards in play, or
@@ -170,12 +165,12 @@ export function chartView({ engine, printed, inPlay, cardType, side, counted, li
   if (night !== 'on') return { kind, bars: null, gap: night, validCount: null };
   if (engine) {
     const counts = kind === 'line' ? engine.toLine : engine.toBingo;
-    return { kind, bars: missingBars(counts), gap: null, validCount: counts.reduce((a, b) => a + b, 0) };
+    return { kind, bars: missingBars(counts, MISSING_MAX[kind]), gap: null, validCount: counts.reduce((a, b) => a + b, 0) };
   }
   const gap: ChartGap | null = !printed || printed.size === 0 ? 'cards' : !inPlay.ids ? 'inPlay' : !counted.complete ? 'landings' : null;
   if (gap !== null || !printed || !inPlay.ids) return { kind, bars: null, gap, validCount: null };
   const cards = validCards(printed, inPlay.ids, cardType, side);
-  return { kind, bars: missingBars(missingCounts(cards, counted.ids, kind)), gap: null, validCount: cards.length };
+  return { kind, bars: missingBars(missingCounts(cards, counted.ids, kind), MISSING_MAX[kind]), gap: null, validCount: cards.length };
 }
 
 // ---- Futur: the songs to the first wins ------------------------------------------------------------------------

@@ -14,6 +14,7 @@ import {
   fewestMissing,
   futureBeforeShuffle,
   futureView,
+  MISSING_MAX,
   missingBars,
   missingCounts,
   recordLandings,
@@ -83,16 +84,17 @@ test("the round's cards: every printed card of its type on its side; valid ones 
 
 const side1 = (id: number) => cardFace(PRINTED.get(id)!, 1)!;
 
-test("Estat's chart: cards by songs missing for a Line or the Quina, rows 0 to 4+", () => {
+test("Estat's chart: cards by songs missing for a Line (0 to 4) or the Quina (0 to 12)", () => {
   const cards = [side1(1), side1(2)];
   assert.deepEqual(missingCounts(cards, [1, 2, 3, 13], 'line'), [0, 1, 0, 1], 'card 1 misses 1 (row 1), card 2 misses 3');
   assert.deepEqual(missingCounts(cards, [1, 2, 3, 13], 'bingo'), [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1]);
   assert.deepEqual(
-    missingBars([3, 12, 44, 91, 40, 20, 3]).map((b) => [b.missing, b.orMore, b.cards]),
-    [[0, false, 3], [1, false, 12], [2, false, 44], [3, false, 91], [4, true, 63]],
-    'the last row adds up every card missing 4 or more',
+    missingBars([3, 12, 44, 91, 40], MISSING_MAX.line).map((b) => [b.missing, b.cards]),
+    [[0, 3], [1, 12], [2, 44], [3, 91], [4, 40]],
+    'F45: a Line of 4 has no «4+»: 4 is the most a card can miss',
   );
-  assert.deepEqual(missingBars([]).map((b) => b.cards), [0, 0, 0, 0, 0], 'every row drawn, even empty');
+  assert.deepEqual(missingBars([], MISSING_MAX.line).map((b) => b.cards), [0, 0, 0, 0, 0], 'every bar drawn, even empty');
+  assert.deepEqual(missingBars([0, 0, 1, 5, 9, 20, 40], MISSING_MAX.bingo).map((b) => b.missing), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'the Quina: 0 to 12');
 });
 
 test('the fewest songs any card misses: a lower bound on the first Line and Quina', () => {
@@ -119,7 +121,7 @@ test('the chart counted here: towards the Line, then the Quina once the Line is 
   assert.deepEqual(v.bars?.map((b) => b.cards), [0, 1, 0, 1, 0]);
   const bingo = chartView(chartInput({ lineConfirmed: true }));
   assert.equal(bingo.kind, 'bingo');
-  assert.deepEqual(bingo.bars?.map((b) => b.cards), [0, 0, 0, 0, 2], 'both cards miss 9 or more');
+  assert.deepEqual(bingo.bars?.map((b) => b.cards), [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0], 'card 1 misses 9, card 2 misses 11');
   // A side-2 round counts side 2's songs: the same landings mark nothing there.
   assert.deepEqual(chartView(chartInput({ side: 2 })).bars?.map((b) => b.cards), [0, 0, 0, 0, 2]);
 });
@@ -144,11 +146,11 @@ test('Estat after the night (D365): no round\'s histogram and no played songs, a
 });
 
 test("the chart from the engine's future: the whole round, even on a console opened late", () => {
-  const engine = { lineAt: 23, bingoAt: null, toLine: [0, 2, 1, 0, 3, 1], toBingo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 7], markCounts: [] };
+  const engine = { lineAt: 23, bingoAt: null, toLine: [0, 2, 1, 0, 4], toBingo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 7], markCounts: [] };
   const v = chartView(chartInput({ engine, printed: null, counted: { ids: [], complete: false } }));
   assert.deepEqual([v.gap, v.validCount], [null, 7]);
   assert.deepEqual(v.bars?.map((b) => b.cards), [0, 2, 1, 0, 4]);
-  assert.deepEqual(chartView(chartInput({ engine, lineConfirmed: true })).bars?.map((b) => b.cards), [0, 0, 0, 0, 7]);
+  assert.deepEqual(chartView(chartInput({ engine, lineConfirmed: true })).bars?.map((b) => b.cards), [0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0]);
 });
 
 const input = (over: Partial<FutureInput>): FutureInput => ({

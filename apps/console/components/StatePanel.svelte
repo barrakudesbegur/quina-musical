@@ -1,7 +1,9 @@
 <!--
   The Estat tab (D170, D173; the Consola-Pestanyes-Noves board, frame a): the round's state, always visible, nothing of
-  the future. On the left, how many cards miss each number of songs for a Line (for the Quina once the Line is
-  confirmed), the bars growing in with a stagger (hook reveal's bars); on the right, the round's played songs.
+  the future. On the left, a column chart (the user's F45): along the bottom the songs missing, 0 to 4 for a Line
+  (0 to 12 for the Quina once the Line is confirmed), and over each number a bar as tall as the cards that miss that
+  many, the count above it; a short title. The bars grow up with a stagger (hook estat-bars). On the right, the
+  round's played songs.
   What the console can't count shows "—" and why (logic/future.ts chartView); before the night, no histogram: "—" and
   that it counts from the first round; after it (D365), "—" and that the night is over, and no played songs (nothing round-specific).
 -->
@@ -30,7 +32,7 @@
         })
       : null,
   );
-  const widest = $derived(chart?.bars ? Math.max(1, ...chart.bars.map((b) => b.cards)) : 1);
+  const tallest = $derived(chart?.bars ? Math.max(1, ...chart.bars.map((b) => b.cards)) : 1);
 </script>
 
 {#if chart}
@@ -38,15 +40,20 @@
     <section class="state-tab__chart" aria-labelledby="{uid}-chart">
       <h3 class="panel__label" id="{uid}-chart">{S.estat.chart(chart.kind)}</h3>
       {#if chart.bars}
-        <ol class="miss-bars">
-          {#each chart.bars as bar, i (bar.missing)}
-            <li class="miss-bars__row" data-missing={bar.orMore ? 'more' : bar.missing} style:--i={i} aria-label={S.estat.rowLabel(bar.missing, bar.orMore, bar.cards)}>
-              <span class="miss-bars__label" aria-hidden="true">{S.estat.row(bar.missing, bar.orMore)}</span>
-              <span class="miss-bars__track" aria-hidden="true"><span class="miss-bars__fill" style:--share={bar.cards / widest}></span></span>
-              <span class="miss-bars__count" aria-hidden="true">{bar.cards}</span>
-            </li>
-          {/each}
-        </ol>
+        <div class="miss-chart" style:--n={chart.bars.length}>
+          <ol class="miss-bars" aria-labelledby="{uid}-chart">
+            {#each chart.bars as bar, i (bar.missing)}
+              <li class="miss-bars__col" data-missing={bar.missing} data-empty={bar.cards === 0 || undefined} style:--i={i} style:--share={bar.cards / tallest} aria-label={S.estat.barLabel(bar.missing, bar.cards)}>
+                <span class="miss-bars__count" aria-hidden="true">{bar.cards}</span>
+                <span class="miss-bars__fill" aria-hidden="true"></span>
+              </li>
+            {/each}
+          </ol>
+          <div class="miss-chart__axis" aria-hidden="true">
+            {#each chart.bars as bar (bar.missing)}<span>{bar.missing}</span>{/each}
+          </div>
+          <p class="miss-chart__caption" aria-hidden="true">{S.estat.axis}</p>
+        </div>
         {#if chart.validCount !== null}<p class="note">{S.estat.validCount(chart.validCount)}</p>{/if}
       {:else}
         <p class="state-tab__unknown">{S.estat.unknown}</p>
