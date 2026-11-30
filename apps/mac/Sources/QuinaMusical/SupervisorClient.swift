@@ -1,6 +1,7 @@
 // The supervisor's socket (plan §1.4, §1.5): connect to <home>/supervisor.sock; if nothing answers, spawn the
 // supervisor with the bundled Node in its own session (setsid), so it outlives the app; reattach after an app
-// relaunch; respawn a dead one at once. Newline-delimited JSON both ways.
+// relaunch; respawn a dead one at once, unless three spawns in a row failed (SpawnCount). Newline-delimited JSON both
+// ways.
 import Darwin
 import Foundation
 
@@ -17,6 +18,45 @@ struct SupervisorConfig {
   var cloud: String?
   /// The app's version, for the supervisor's log.
   var appVersion: String
+}
+
+/// How many spawns of the supervisor failed in a row: one that exited before it answered, or within `stableAfter` of
+/// answering. From `slowAfter` in a row the client spawns only every 5 s and says why. A supervisor that died soon
+/// after it connected used to start the count again at every connect, so it was respawned at once, forever (each one
+/// reattaching, starting the link and asking the cloud). Pure: the client says what happened and when.
+struct SpawnCount {
+  /// A supervisor still running this long after it answered was a working one: its exit starts the count again.
+  static let stableAfter: TimeInterval = 30
+  static let slowAfter = 3
+  private(set) var failed = 0
+  /// When each supervisor this app spawned first answered.
+  private var answeredAt: [pid_t: Date] = [:]
+
+  /// The supervisor `pid`, spawned by this app, answered (its socket connected) at `now`.
+  mutating func answered(pid: pid_t, at now: Date) {
+    if answeredAt[pid] == nil { answeredAt[pid] = now }
+  }
+
+  /// posix_spawn itself failed.
+  mutating func spawnFailed() {
+    failed += 1
+  }
+
+  /// The supervisor `pid`, spawned by this app, exited with `code` at `now`: true when it was one more failed spawn.
+  mutating func exited(pid: pid_t, code: Int32, at now: Date) -> Bool {
+    let answered = answeredAt.removeValue(forKey: pid)
+    // 3: another supervisor already runs for this home (the lock): not a failure, the socket answers.
+    if code == 3 { return false }
+    if let answered, now.timeIntervalSince(answered) >= Self.stableAfter {
+      failed = 0
+      return false
+    }
+    failed += 1
+    return true
+  }
+
+  /// Spawn only every 5 s, and say so.
+  var slow: Bool { failed >= Self.slowAfter }
 }
 
 /// All its callbacks run on the main queue.
@@ -41,7 +81,7 @@ final class SupervisorClient: @unchecked Sendable {
   /// The supervisor this app spawned and hasn't seen exit, and when.
   private var spawnedPid: pid_t = 0
   private var spawnedAt = Date.distantPast
-  private var failedSpawns = 0
+  private var spawns = SpawnCount()
   private var exitWatchers: [DispatchSourceProcess] = []
   private let decoder = JSONDecoder()
   private let encoder = JSONEncoder()
@@ -102,14 +142,15 @@ final class SupervisorClient: @unchecked Sendable {
   private func attempt() {
     guard !stopped, fd < 0 else { return }
     if connectSocket() {
-      failedSpawns = 0
+      // It counts as working only once it has run SpawnCount.stableAfter (its exit says).
+      if spawnedPid > 0 { spawns.answered(pid: spawnedPid, at: Date()) }
       DispatchQueue.main.async { self.onSpawnProblem(nil); self.onConnect() }
       return
     }
     // Nothing answers: spawn one, unless the one just spawned is still starting.
     let starting = spawnedPid > 0 && Date().timeIntervalSince(spawnedAt) < Self.startupGrace
     if !starting {
-      if failedSpawns >= 3 {
+      if spawns.slow {
         // Keep trying, but slower, and say so.
         if Date().timeIntervalSince(spawnedAt) >= 5 { spawn() }
       } else {
@@ -228,13 +269,14 @@ final class SupervisorClient: @unchecked Sendable {
     let rc = posix_spawn(&pid, config.node.path, &actions, &attr, cArgs, cEnv)
     spawnedAt = Date()
     guard rc == 0 else {
-      failedSpawns += 1
+      spawns.spawnFailed()
       report(.nodeFailed("posix_spawn: \(String(cString: strerror(rc)))"))
       return
     }
     spawnedPid = pid
     NSLog("quina: spawned the supervisor (pid \(pid))")
-    // Reap it when it exits (it is this app's child until then) and count a spawn that never answered.
+    // Reap it when it exits (it is this app's child until then) and count a spawn that never answered, or that died
+    // within SpawnCount.stableAfter of answering.
     let watcher = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: queue)
     watcher.setEventHandler { [weak self, weak watcher] in
       guard let self else { return }
@@ -244,10 +286,8 @@ final class SupervisorClient: @unchecked Sendable {
       self.exitWatchers.removeAll { $0 === watcher }
       if self.spawnedPid == pid { self.spawnedPid = 0 }
       let code = (status >> 8) & 0xff
-      // 3: another supervisor already runs for this home (the lock): not a failure, the socket answers.
-      if self.fd < 0 && code != 3 {
-        self.failedSpawns += 1
-        if self.failedSpawns >= 3 { self.report(.supervisorExited(code: code, logPath: log, logTail: Self.tail(of: log))) }
+      if self.spawns.exited(pid: pid, code: code, at: Date()), self.spawns.slow {
+        self.report(.supervisorExited(code: code, logPath: log, logTail: Self.tail(of: log)))
       }
     }
     exitWatchers.append(watcher)
