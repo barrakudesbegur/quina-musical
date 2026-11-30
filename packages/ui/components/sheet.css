@@ -230,6 +230,12 @@
   }
 }
 
+/* The sheet takes the focus itself when it opens without the keyboard (Sheet.svelte): a box, never ringed; its
+   controls ring as usual once the keyboard reaches them. */
+.sheet:focus-visible {
+  outline: none;
+}
+
 /* ---- the title bar: the drag target on the phone ---------------------------------------------------------------- */
 .sheet__bar {
   position: relative;
@@ -279,6 +285,17 @@
   -webkit-text-stroke: var(--sheet-title-stroke) var(--color-line);
   paint-order: stroke fill;
   text-shadow: var(--title-drop-sm, none);
+}
+
+/* A title that wouldn't fit on one line steps down the type scale (sheet-title.ts); past that it wraps, balanced, at
+   --text-xl. The smallest step takes the small titles' thinner outline. */
+.sheet__title[data-fit='xl'] {
+  font-size: var(--text-xl);
+}
+
+.sheet__title[data-fit='lg'] {
+  font-size: var(--text-lg);
+  -webkit-text-stroke-width: min(var(--sheet-title-stroke), var(--title-stroke-sm, 4px));
 }
 
 .sheet[data-origin='side-right'] .sheet__title {

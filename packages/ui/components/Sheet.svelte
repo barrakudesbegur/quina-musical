@@ -19,6 +19,12 @@
   `banner` (ordering: a region under the title bar, above the content, that never scrolls away: the ready banner; it
   slides down out of the title bar as it comes, `ready-pill`, and back up under it as it goes, motion/presence.ts).
   The app's own closes (after «Desar», a Celebration) unmount it: silent and at once, as ANIMATIONS.md says.
+
+  Focus (R5: a ring for keyboard use only): opened from a control the keyboard focused, the browser's first focus goes
+  in as usual (✕ or ‹, with its ring); opened any other way (a tap, or a link that opens it as the page loads, when Chrome
+  rings a script's focus), the sheet itself takes the focus (`tabindex="-1"`, named by its title, never ringed), and the
+  first Tab goes to ‹ or ✕. The title steps down the type scale to stay on one line (2rem, `--text-xl`, `--text-lg`); a
+  title too long even for that wraps, balanced, at `--text-xl` (sheet-title.ts).
 -->
 <script lang="ts" module>
   /** Where a sheet grows from: a corner button's corner, the bottom edge, or (the console's menu) the right edge. */
@@ -46,6 +52,7 @@
   } from './sheet-drag.ts';
   import { tuckUp } from '../motion/presence.ts';
   import { lightDismiss, settled } from './top-layer.ts';
+  import { fitSheetTitle } from './sheet-title.ts';
   import type { UiSound } from './types.ts';
   import './sheet.css';
 
@@ -130,7 +137,10 @@
       offset = 0;
       outMs = null;
       risen = false;
+      const before = document.activeElement;
+      const byKeyboard = before instanceof Element && before.matches(':focus-visible');
       dialog.showModal();
+      if (!byKeyboard) dialog.focus({ preventScroll: true });
       const shown = dialog;
       void settled(shown).then(() => {
         if (shown.open) risen = true;
@@ -334,6 +344,7 @@
   style:--sheet-pull={pullShare(offset, height)}
   style:--sheet-out-drag={outMs === null ? undefined : `${outMs}ms`}
   aria-labelledby="{uid}-title"
+  tabindex="-1"
   oncancel={(e) => {
     e.preventDefault();
     if (onback) onback();
@@ -354,7 +365,7 @@
         onclick={() => (onback ? onback() : requestClose('self'))}
       />
     {/if}
-    <h1 class="sheet__title" id="{uid}-title">{title}</h1>
+    <h1 class="sheet__title" id="{uid}-title" {@attach (node) => fitSheetTitle(node, title)}>{title}</h1>
     {#if subtitle}<span class="sheet__subtitle">{subtitle}</span>{/if}
     {#if closeText}
       <MiniButton class="sheet__corner sheet__close" icon="close" label={closeLabel} data-touch-release="none" onclick={() => requestClose(closeAll ? 'all' : 'self')} />

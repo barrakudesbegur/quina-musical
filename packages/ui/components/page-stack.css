@@ -24,6 +24,12 @@
   padding-inline: var(--page-stack-inset);
 }
 
+/* The page's region takes the focus when it comes in (PageStack.svelte, `tabindex="-1"`, named by its title): a
+   place for the keyboard to start from, never a control, so it never draws a ring; its controls ring as usual. */
+.page-stack__page:focus-visible {
+  outline: none;
+}
+
 /* A page under the top one keeps its state, out of the layout. */
 .page-stack__page[hidden] {
   display: none;

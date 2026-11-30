@@ -39,6 +39,8 @@
   let withFooter = $state(false);
   /** A sheet holding a form (§8 Y3): `drag="stiff"`; its rows have a grip that owns its own gesture. */
   let stiff = $state(false);
+  /** A title that won't fit on one line at the sheet's own size (360 px: it steps down to --text-lg). */
+  let longTitle = $state(false);
   let formName = $state('');
   let dialog = $state<'s' | 'paper' | 'm' | 'l' | null>(null);
   const ROWS = Array.from({ length: 24 }, (_, i) => `Quina ${i + 1}`);
@@ -131,6 +133,10 @@
     <strong>(28 Nov, edge to edge)</strong> The sheet reaches the screen’s bottom edge, under a phone’s gesture bar: its body’s
     last row, or its footer’s buttons, keep the safe area clear inside (<code>env(safe-area-inset-bottom)</code>), so the
     content scrolls on under the bar.
+    <strong>(30 Nov, ordering)</strong> The title stays on one line, stepping down the type scale (2rem, <code>--text-xl</code>,
+    <code>--text-lg</code>; a longer one wraps at <code>--text-xl</code>). Focus: opened from a control the keyboard focused, ✕
+    or ‹ takes it with its ring; opened by a tap or by a link as the page loads, the sheet itself takes it, with no ring
+    (R5: rings are for the keyboard).
   </p>
   <div class="ds-gallery__grid">
     {#if phone}
@@ -142,6 +148,8 @@
       {@render cell('with a sticky footer (D188)', s4)}
       {#snippet s6()}<Button color="navy" size="s" label="Obre un formulari" onclick={() => ((stiff = true), (withFooter = true), (sheet = 'bottom'))} />{/snippet}
       {@render cell('drag="stiff": a form (pull it: it resists, and closes only past half its height)', s6)}
+      {#snippet s7()}<Button color="navy" size="s" label="Obre amb un títol llarg" onclick={() => ((longTitle = true), (sheet = 'bottom'))} />{/snippet}
+      {@render cell('a long title: one line, a step down the type scale (try it at 360 px)', s7)}
     {:else}
       {#snippet s5()}<Button color="grey" size="s" label="Obre el menú" onclick={() => (sheet = 'side-right')} />{/snippet}
       {@render cell('origin side-right: the console’s menu (✕ with its label, Esc or a tap outside; no drag)', s5)}
@@ -151,7 +159,7 @@
 
 {#if sheet}
   <Sheet
-    title={sheet === 'side-right' ? 'Menú' : stiff ? 'Afegir cartró' : 'Horari'}
+    title={sheet === 'side-right' ? 'Menú' : stiff ? 'Afegir cartró' : longTitle ? 'La teva comanda' : 'Horari'}
     subtitle={sheet === 'side-right' ? 'Tauleta · Quina 3' : null}
     origin={sheet}
     depth={stacked ? 'under' : 'top'}
@@ -161,7 +169,7 @@
     class={phone ? 'drawer' : undefined}
     footer={withFooter ? saveBar : undefined}
     drag={stiff ? 'stiff' : 'free'}
-    onclose={() => ((sheet = null), (withFooter = false), (stiff = false))}
+    onclose={() => ((sheet = null), (withFooter = false), (stiff = false), (longTitle = false))}
   >
     {#if stiff}
       <TextField label="Nom (opcional)" placeholder="Per exemple: Àvia" bind:value={formName} />
