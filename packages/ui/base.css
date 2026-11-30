@@ -52,14 +52,18 @@ h3 {
 }
 
 /* R6 (27 Nov): headings and titles balance their lines; body text avoids a lone last word. Components' own titles and
-   paragraphs that aren't these elements take .ds-title / .ds-prose (ds/resources.css). */
+   paragraphs that aren't these elements take .ds-title / .ds-prose (ds/resources.css). A button's words balance too
+   (the user's F36, 30 Nov: its centred label and note wrap into even lines), every button of every app from this one
+   rule, inherited by the label's and the note's spans; a component that lines its text up at the start (the menu's
+   rows) sets its own. */
 h1,
 h2,
 h3,
 h4,
 legend,
 caption,
-th {
+th,
+button {
   text-wrap: balance;
 }
 

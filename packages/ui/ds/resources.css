@@ -16,7 +16,7 @@
  *                   and its face darkening); held down by :active, aria-pressed="true", aria-busy="true" or data-sunk
  *                   (a hold held by a key); haptics in sounds/delegate.ts. --ds-edge: 0px for a control with no edge
  *   R5 focus        :focus-visible only (base.css; tests/ui/ds/focus-lint.test.ts fails on a bare :focus)
- *   R6 text-wrap    balance on headings and titles, pretty on body text (base.css, .ds-title / .ds-prose)
+ *   R6 text-wrap    balance on headings, titles and buttons, pretty on body text (base.css, .ds-title / .ds-prose)
  *   R7 corners      .ds-corner: the same inset from both sides, centred when the control is too short
  *   R9 long text    .ds-long-text, .ds-clamp-2
  *   R11 marks       recommended (ring gold + .ds-ribbon), suggested (data-variant="dashed": the 3D edge dashed too),

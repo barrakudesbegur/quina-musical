@@ -246,6 +246,8 @@
       {@render cell('a heading: balance', w1)}
       {#snippet w2()}<p class="ds-gallery__narrow">Pregunteu-ho mentre aneu cap al cartró. Cada número és un xip; es comproven seguits, en aquest ordre.</p>{/snippet}
       {@render cell('body text: pretty', w2)}
+      {#snippet w3()}<div class="ds-gallery__narrow"><Button color="grey" label="Introducció de la següent quina" note="presenta els premis abans de la barreja" /></div>{/snippet}
+      {@render cell('a button: balance, its label and its note (F36)', w3)}
     </div>
 
     <h3>R7 · Corners: the Wii keys</h3>
