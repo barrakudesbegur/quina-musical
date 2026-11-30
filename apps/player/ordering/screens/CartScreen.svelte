@@ -243,9 +243,10 @@
   );
   const NOTICE_LOOK = {
     error: { layout: 'box', color: 'red', live: 'assertive', icon: 'warning' },
-    paused: { layout: 'strip', color: 'slate', live: 'polite', icon: null },
-    closed: { layout: 'strip', color: 'slate', live: 'polite', icon: null },
-    resumed: { layout: 'strip', color: 'green', live: 'polite', icon: 'check' },
+    // Notes, not strips: a strip is one line with an ellipsis, and these words must be read whole at 360 px.
+    paused: { layout: 'note', color: 'slate', live: 'polite', icon: null },
+    closed: { layout: 'note', color: 'slate', live: 'polite', icon: null },
+    resumed: { layout: 'note', color: 'green', live: 'polite', icon: 'check' },
   } as const;
 
   // «Caduca d'aquí a 12 min» for the order left unpaid, read again every 30 s.
@@ -391,7 +392,7 @@
     </div>
   {:else}
     {#if unpaid !== null && pendingMinutes !== null}
-      <Notice layout="strip" color="orange" text={O.statusPending(pendingMinutes)} data-testid="cart-pending" />
+      <Notice layout="note" color="orange" text={O.statusPending(pendingMinutes)} data-testid="cart-pending" />
     {/if}
 
     <section class="cart-screen__lines" aria-label={O.cart}>
@@ -517,72 +518,75 @@
 </div>
 
 <style>
-  /* One column that never grows past the sheet: its children shrink (and wrap) instead of widening the page. */
-  .cart-screen {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-    padding-block-end: var(--space-4);
-  }
+  @layer app {
+    /* One column that never grows past the sheet: its children shrink (and wrap) instead of widening the page. */
+    .cart-screen {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+      padding-block-end: var(--space-4);
+    }
 
-  .cart-screen__lines {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
+    .cart-screen__lines {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+    }
 
-  .cart-screen__section {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
+    .cart-screen__section {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
 
-  .cart-screen__heading {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.125rem;
-    font-weight: 900;
-    letter-spacing: var(--title-tracking-sm);
-    text-transform: uppercase;
-    text-wrap: balance;
-  }
+    .cart-screen__heading {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      font-weight: 900;
+      letter-spacing: var(--title-tracking-sm);
+      text-transform: uppercase;
+      text-wrap: balance;
+    }
 
-  .cart-screen :global(.cart-screen__table) {
-    justify-self: start;
-    margin-inline-start: calc(-1 * var(--space-3));
-  }
+    .cart-screen :global(.cart-screen__table) {
+      justify-self: start;
+      margin-inline-start: calc(-1 * var(--space-3));
+    }
 
-  .cart-screen__empty {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-2);
-    padding-block: var(--space-6);
-    text-align: center;
-  }
+    .cart-screen__empty {
+      display: grid;
+      justify-items: center;
+      gap: var(--space-2);
+      padding-block: var(--space-6);
+      text-align: center;
+    }
 
-  .cart-screen__empty-icon {
-    display: grid;
-    place-items: center;
-    inline-size: 4.5rem;
-    block-size: 4.5rem;
-    border-radius: 50%;
-    background: var(--color-surface-raised);
-    color: var(--color-text-muted);
-    font-size: 2rem;
-  }
+    .cart-screen__empty-icon {
+      display: grid;
+      place-items: center;
+      inline-size: 4.5rem;
+      block-size: 4.5rem;
+      border-radius: 50%;
+      background: var(--color-surface-raised);
+      color: var(--color-text-muted);
+      font-size: 2rem;
+    }
 
-  .cart-screen__empty-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 900;
-    text-wrap: balance;
-  }
+    .cart-screen__empty-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-wrap: balance;
+    }
 
-  .cart-screen__empty-hint {
-    margin: 0 0 var(--space-2);
-    color: var(--color-text-muted);
-    font-weight: 700;
-    text-wrap: pretty;
+    .cart-screen__empty-hint {
+      margin: 0 0 var(--space-2);
+      color: var(--color-text-muted);
+      font-weight: 700;
+      text-wrap: pretty;
+    }
   }
 </style>

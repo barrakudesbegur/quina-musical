@@ -51,42 +51,44 @@
 {/if}
 
 <style>
-  .legal-lines {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    color: var(--color-text-muted);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    line-height: 1.35;
-  }
+  @layer app {
+    .legal-lines {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+      color: var(--color-text-muted);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
 
-  .legal-lines__line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 0.35em;
-    margin: 0;
-    text-wrap: pretty;
-  }
-
-  /* The links sit in the lines' small type: a 32 px target, its padding hanging past the line so the words line up. */
-  .legal-lines__line :global(.text-link) {
-    --text-link-size: 0.8125rem;
-    min-height: 32px;
-    margin-block: -6px;
-    padding-inline: var(--space-1);
-  }
-
-  .legal-lines__who {
-    display: grid;
-    gap: var(--space-2);
-    padding-inline: var(--space-4);
-
-    & p {
+    .legal-lines__line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 0.35em;
       margin: 0;
       text-wrap: pretty;
-      overflow-wrap: anywhere;
+    }
+
+    /* The links sit in the lines' small type: a 32 px target, its padding hanging past the line so the words line up. */
+    .legal-lines__line :global(.text-link) {
+      --text-link-size: 0.8125rem;
+      min-height: 32px;
+      margin-block: -6px;
+      padding-inline: var(--space-1);
+    }
+
+    .legal-lines__who {
+      display: grid;
+      gap: var(--space-2);
+      padding-inline: var(--space-4);
+
+      & p {
+        margin: 0;
+        text-wrap: pretty;
+        overflow-wrap: anywhere;
+      }
     }
   }
 </style>

@@ -87,141 +87,143 @@
 </div>
 
 <style>
-  .cart-line {
-    --cart-line-edge: transparent;
-    display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-    column-gap: var(--space-3);
-    row-gap: var(--space-1);
-    align-items: start;
-    padding: var(--space-2) var(--space-3);
-    border-inline-start: 4px solid var(--cart-line-edge);
-    border-radius: var(--radius-sm);
-  }
-
-  .cart-line[data-problem] {
-    --cart-line-edge: var(--color-danger-on-night);
-    background: rgb(232 54 61 / 0.1);
-  }
-
-  .cart-line__sticker {
-    display: grid;
-    place-items: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-  }
-
-  .cart-line__placeholder {
-    display: grid;
-    place-items: center;
-    inline-size: 2.5rem;
-    block-size: 2.5rem;
-    border-radius: 50%;
-    background: var(--color-surface-raised);
-    color: var(--color-text-muted);
-  }
-
-  .cart-line__words {
-    display: grid;
-    gap: 2px;
-    min-inline-size: 0;
-    align-self: center;
-  }
-
-  .cart-line__name {
-    margin: 0;
-    font-weight: 900;
-    font-size: 1.0625rem;
-    line-height: 1.2;
-    text-wrap: balance;
-  }
-
-  .cart-line__details {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 0.875rem;
-    font-weight: 700;
-    line-height: 1.3;
-    text-wrap: pretty;
-    overflow-wrap: anywhere;
-  }
-
-  .cart-line :global(.cart-line__edit) {
-    justify-self: start;
-    min-height: 36px;
-    margin-inline-start: calc(-1 * var(--space-3));
-  }
-
-  .cart-line__end {
-    display: grid;
-    justify-items: end;
-    gap: var(--space-1);
-  }
-
-  .cart-line__total {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    font-weight: 900;
-  }
-
-  .cart-line__was {
-    position: relative;
-    color: var(--color-text-muted);
-    font-size: 0.875rem;
-    text-decoration: none;
-
-    /* price-changed: the strike is drawn from left to right. */
-    &::after {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      inset-block-start: 52%;
-      block-size: 2px;
-      background: currentColor;
-      transform-origin: left center;
-    }
-  }
-
-  .cart-line__problem {
-    grid-column: 2 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
-    margin: 0;
-    color: var(--color-danger-on-night);
-    font-size: 0.875rem;
-    font-weight: 800;
-    text-wrap: pretty;
-  }
-
-  /* price-changed (ANIMATIONS.md › Ordering): the strike from left to right, the new price rolls in after it, and the
-     line's edge flashes orange once. Reduced motion: the struck price and the new one show at once. */
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.player[data-motion='full']) .cart-line[data-changed] {
-      animation: cart-line-flash 400ms var(--ease-out);
+  @layer app {
+    .cart-line {
+      --cart-line-edge: transparent;
+      display: grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      column-gap: var(--space-3);
+      row-gap: var(--space-1);
+      align-items: start;
+      padding: var(--space-2) var(--space-3);
+      border-inline-start: 4px solid var(--cart-line-edge);
+      border-radius: var(--radius-sm);
     }
 
-    :global(.player[data-motion='full']) .cart-line__was::after {
-      animation: cart-line-strike 200ms var(--ease-out) backwards;
+    .cart-line[data-problem] {
+      --cart-line-edge: var(--color-danger-on-night);
+      background: rgb(232 54 61 / 0.1);
     }
-  }
 
-  @keyframes cart-line-strike {
-    from {
-      transform: scaleX(0);
+    .cart-line__sticker {
+      display: grid;
+      place-items: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
     }
-  }
 
-  @keyframes cart-line-flash {
-    0%,
-    100% {
-      border-inline-start-color: var(--cart-line-edge);
+    .cart-line__placeholder {
+      display: grid;
+      place-items: center;
+      inline-size: 2.5rem;
+      block-size: 2.5rem;
+      border-radius: 50%;
+      background: var(--color-surface-raised);
+      color: var(--color-text-muted);
     }
-    40% {
-      border-inline-start-color: var(--color-orange);
+
+    .cart-line__words {
+      display: grid;
+      gap: 2px;
+      min-inline-size: 0;
+      align-self: center;
+    }
+
+    .cart-line__name {
+      margin: 0;
+      font-weight: 900;
+      font-size: 1.0625rem;
+      line-height: 1.2;
+      text-wrap: balance;
+    }
+
+    .cart-line__details {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.875rem;
+      font-weight: 700;
+      line-height: 1.3;
+      text-wrap: pretty;
+      overflow-wrap: anywhere;
+    }
+
+    .cart-line :global(.cart-line__edit) {
+      justify-self: start;
+      min-height: 36px;
+      margin-inline-start: calc(-1 * var(--space-3));
+    }
+
+    .cart-line__end {
+      display: grid;
+      justify-items: end;
+      gap: var(--space-1);
+    }
+
+    .cart-line__total {
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--space-2);
+      font-weight: 900;
+    }
+
+    .cart-line__was {
+      position: relative;
+      color: var(--color-text-muted);
+      font-size: 0.875rem;
+      text-decoration: none;
+
+      /* price-changed: the strike is drawn from left to right. */
+      &::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block-start: 52%;
+        block-size: 2px;
+        background: currentColor;
+        transform-origin: left center;
+      }
+    }
+
+    .cart-line__problem {
+      grid-column: 2 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-1) var(--space-3);
+      margin: 0;
+      color: var(--color-danger-on-night);
+      font-size: 0.875rem;
+      font-weight: 800;
+      text-wrap: pretty;
+    }
+
+    /* price-changed (ANIMATIONS.md › Ordering): the strike from left to right, the new price rolls in after it, and the
+       line's edge flashes orange once. Reduced motion: the struck price and the new one show at once. */
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.player[data-motion='full']) .cart-line[data-changed] {
+        animation: cart-line-flash 400ms var(--ease-out);
+      }
+
+      :global(.player[data-motion='full']) .cart-line__was::after {
+        animation: cart-line-strike 200ms var(--ease-out) backwards;
+      }
+    }
+
+    @keyframes cart-line-strike {
+      from {
+        transform: scaleX(0);
+      }
+    }
+
+    @keyframes cart-line-flash {
+      0%,
+      100% {
+        border-inline-start-color: var(--cart-line-edge);
+      }
+      40% {
+        border-inline-start-color: var(--color-orange);
+      }
     }
   }
 </style>

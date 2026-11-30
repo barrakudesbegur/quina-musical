@@ -95,7 +95,9 @@
 </div>
 
 <style>
-  .pay-order {
-    display: grid;
+  @layer app {
+    .pay-order {
+      display: grid;
+    }
   }
 </style>

@@ -25,55 +25,57 @@
 </section>
 
 <style>
-  .card-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .card-form__title {
-    margin: 0;
-    font-size: 0.9375rem;
-    font-weight: 900;
-  }
-
-  /* While Stripe.js loads, a still box about the card form's height (no shimmer: the drum owns motion). */
-  .card-form__slot[data-waiting] {
-    min-block-size: 12rem;
-    border: var(--line-width) dashed var(--color-divider);
-    border-radius: var(--radius-md);
-  }
-
-  .card-form__note {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    text-wrap: pretty;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.player[data-motion='full']) .card-form {
-      animation: card-form-in 200ms var(--ease-out);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
+  @layer app {
     .card-form {
-      animation: card-form-fade 160ms;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
     }
-  }
 
-  @keyframes card-form-in {
-    from {
-      opacity: 0;
-      translate: 0 4px;
+    .card-form__title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 900;
     }
-  }
 
-  @keyframes card-form-fade {
-    from {
-      opacity: 0;
+    /* While Stripe.js loads, a still box about the card form's height (no shimmer: the drum owns motion). */
+    .card-form__slot[data-waiting] {
+      min-block-size: 12rem;
+      border: var(--line-width) dashed var(--color-divider);
+      border-radius: var(--radius-md);
+    }
+
+    .card-form__note {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      text-wrap: pretty;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.player[data-motion='full']) .card-form {
+        animation: card-form-in 200ms var(--ease-out);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .card-form {
+        animation: card-form-fade 160ms;
+      }
+    }
+
+    @keyframes card-form-in {
+      from {
+        opacity: 0;
+        translate: 0 4px;
+      }
+    }
+
+    @keyframes card-form-fade {
+      from {
+        opacity: 0;
+      }
     }
   }
 </style>
