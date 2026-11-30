@@ -136,7 +136,8 @@ test('it clears after a quiet minute, never while the loop goes on, and logs at 
 
 test('a socket over its cap is told so once; the caps follow each role', () => {
   const r = MessageRate.forRole('projector');
-  // A projector page with no laptop on the link stays in its clock burst, 8 pings a second: never cut.
+  // A projector page pinging at its burst's 8 a second for two minutes (today's page leaves the burst after 8 pings, and
+  // slows to one every 10 s with no pong): never cut.
   for (let ms = 0; ms < 120_000; ms += 120) assert.equal(r.take(T + ms), true);
   const flood = new MessageRate(MESSAGE_CAPS.perWindow.console);
   let i = 0;
@@ -144,8 +145,9 @@ test('a socket over its cap is told so once; the caps follow each role', () => {
   assert.equal(i, MESSAGE_CAPS.perWindow.console);
   assert.equal(flood.over, true);
   assert.equal(flood.take(T + 60_000), false, 'once over, it stays over: the socket is closing');
-  // Each cap many times its role's legitimate peak: a console's slider dragged for the whole window at 120 a second (it
-  // sends setVolume on every 1 % step, unthrottled), a projector page in its burst, the link's under 10 a second.
+  // Each cap many times its role's legitimate peak: a console's slider dragged for the whole window at 120 a second
+  // (the rate before VOLUME_SEND_EVERY_MS, twelve times today's 10 a second), a projector page in its burst, the link's
+  // under 10 a second.
   const slider = MessageRate.forRole('console');
   for (let ms = 0; ms < 60_000; ms += 1_000 / 120) assert.equal(slider.take(T + ms), true, `a slider drag cut at ${ms} ms`);
   assert.ok(MESSAGE_CAPS.perWindow.console >= 1_200 * 1.5);

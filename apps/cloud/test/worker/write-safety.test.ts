@@ -440,7 +440,8 @@ describe('a socket that floods is closed (the last net for a runaway client)', (
   }, 20_000);
 
   it('a console dragging a volume slider for 10 s, 120 setVolume a second, stays connected; every command reaches the laptop', async () => {
-    // VolumeSlider.svelte sends setVolume on every 1 % step, one a frame while dragged (apps/console, unthrottled).
+    // The rate of a slider sending setVolume on every 1 % step, one a frame while dragged: VolumeSlider.svelte did, before
+    // it sent at most one every 100 ms (VOLUME_SEND_EVERY_MS). Twelve times today's, so the cap's margin stays tested.
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       let clock = Date.parse('2026-12-27T21:00:00.000Z');
