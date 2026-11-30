@@ -105,12 +105,19 @@ export class UsageCounter {
     return { ...this.current };
   }
 
+  /**
+   * A new UTC day: the new day's counters first, then the old day's save. The GameRoom's save is itself a row written,
+   * counted back into this counter: saving first found the old day still current, rolled over again, saved again, and
+   * so on until the stack overflowed, with a row written at every level, on every count after midnight (30 Nov: 514,000
+   * rows written in 15 minutes, five days of the free plan, and the GameRoom refused everything until the next reset).
+   */
   private rollOver(nowMs: number): void {
     const day = utcDay(nowMs);
     if (day === this.current.day) return;
-    if (this.pending > 0) this.save({ ...this.current });
+    const old = this.pending > 0 ? this.current : null;
     this.current = emptyUsage(nowMs);
     this.pending = 0;
     this.savedAtMs = nowMs;
+    if (old) this.save({ ...old });
   }
 }

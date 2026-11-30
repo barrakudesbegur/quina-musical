@@ -40,3 +40,26 @@ test('the counter saves now and then, not on every count, and starts again on a 
   assert.equal(new UsageCounter({ ...emptyUsage(T), requests: 7 }, T + 5, () => {}).read(T + 5).requests, 7);
   assert.equal(new UsageCounter({ ...emptyUsage(T), requests: 7 }, tomorrow, () => {}).read(tomorrow).requests, 0);
 });
+
+test('midnight UTC with a save that is itself counted (the GameRoom\'s row written): the old day saved once, no loop', () => {
+  // The GameRoom saves through rows(), which counts the row it wrote back into the same counter (30 Nov: saving the
+  // old day before starting the new one recursed until the stack overflowed, a row written at every level).
+  const saved: DailyUsage[] = [];
+  let c: UsageCounter | null = null;
+  const save = (u: DailyUsage): void => {
+    saved.push(u);
+    c?.count('rowsWritten', 1, now);
+  };
+  let now = T;
+  c = new UsageCounter(null, T, save, 200, 60_000);
+  c.count('requests', 3, now);
+  now = Date.UTC(2026, 11, 21, 0, 0, 0, 5);
+  c.count('requests', 1, now);
+  assert.equal(saved.length, 1, 'the old day saved once');
+  assert.equal(saved[0]?.day, utcDay(T));
+  assert.equal(saved[0]?.requests, 3);
+  // The save's own row belongs to the new day, which carries on counting normally.
+  assert.deepEqual(c.read(now), { ...emptyUsage(now), requests: 1, rowsWritten: 1 });
+  for (let i = 0; i < 500; i++) c.count('rowsRead', 1, now + i);
+  assert.ok(saved.length <= 4, `a few saves for 500 counts, not ${saved.length}`);
+});
