@@ -3,7 +3,7 @@
   it draws: `layout`, `color` (a palette), `fill` ('solid' | 'subtle'), `icon`, `text`, `progress='dots'` (the stepping
   dots), `live` (polite | assertive | off: status, alert, or none). Slots: `children` (the box's chip; the scene's
   figure, above the title) and `trailing` (after the text: actions). Which use is which look is a preset in the app.
-  Other attributes (a role, data-*) pass through.
+  Other attributes (a role, data-*) pass through: `data-anim="notice-drop"` drops it in (ordering; notice.css).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

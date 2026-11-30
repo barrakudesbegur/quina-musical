@@ -1,13 +1,14 @@
 <script lang="ts" module>
   /** The sticker icons, by their drawing. */
-  export type StickerIconName = 'gift' | 'alarm-clock';
+  export type StickerIconName = 'gift' | 'alarm-clock' | 'glass-straw';
 </script>
 
 <script lang="ts">
   // The sticker icons (H1 `sticker` style; style B, the user's pick, D87): flat shapes with a white sticker border, like
   // the card marks and the ninos, named by their drawing. The gift (option C: a cyan box, a pink ribbon, a tall lid) and
-  // the alarm clock, the corner buttons' (A5). Board "Component · botons de cantonada: estils". The art's ink lines are
-  // the icon family's (H1: the stem of the label beside it, sticker.css › .sticker-icon__art). Decorative.
+  // the alarm clock, the corner buttons' (A5). Board "Component · botons de cantonada: estils". The glass with a straw
+  // and a lemon slice (ordering's Q2 (a), apps/player/ordering/COMPONENTS.md): the «Barra» corner's. The art's ink lines
+  // are the icon family's (H1: the stem of the label beside it, sticker.css › .sticker-icon__art). Decorative.
   import './sticker.css';
 
   let { name }: { name: StickerIconName } = $props();
@@ -17,6 +18,12 @@
   const BELLS = ['translate(12.5 14.5) rotate(-38)', 'translate(35.5 14.5) rotate(38)'];
   const LEGS = 'M15 39l-3.5 5M33 39l3.5 5';
   const BOX = 'M9 22h30v17.5a2.5 2.5 0 0 1-2.5 2.5h-25A2.5 2.5 0 0 1 9 39.5Z';
+  // A tumbler a little narrower at its foot, the drink in its lower two-thirds, a bent straw out of it (behind the
+  // glass, so only what rises above the rim shows), and a lemon slice on the rim's left.
+  const GLASS = 'M12.5 16h23l-2.6 25.4a2.6 2.6 0 0 1-2.6 2.4H17.7a2.6 2.6 0 0 1-2.6-2.4Z';
+  const DRINK = 'M13.1 22h21.8l-2 19.4a2.6 2.6 0 0 1-2.6 2.4H17.7a2.6 2.6 0 0 1-2.6-2.4Z';
+  const STRAW = 'M28.6 24L31.2 8.4L38 4.6';
+  const LEMON = { cx: 12.6, cy: 15.2, r: 6.4 };
 </script>
 
 <svg class="sticker-icon sticker-icon--{name}" viewBox="-2 -2 52 52" aria-hidden="true" focusable="false">
@@ -39,7 +46,7 @@
       <path class="sticker-icon__ribbon" d="M24 14c-4-7.5-11.5-6.5-10.4-2.2c.9 3.2 6.2 3.3 10.4 2.2zM24 14c4-7.5 11.5-6.5 10.4-2.2c-.9 3.2-6.2 3.3-10.4 2.2z" />
       <path class="sticker-icon__shine" d="M12.5 29v8M10 17.4h6" />
     </g>
-  {:else}
+  {:else if name === 'alarm-clock'}
     {#snippet clock()}
       <circle cx="24" cy="27" r="14" />
       {#each BELLS as transform (transform)}<path {transform} d={BELL} />{/each}
@@ -56,6 +63,28 @@
       <path class="sticker-icon__hand" d="M24 19v1.9M32 27h-1.9M24 35v-1.9M16 27h1.9M24 27l-4.7-2.7M24 27l6.6-3.8" />
       <circle class="sticker-icon__pin" cx="24" cy="27" r="1.4" />
       <path class="sticker-icon__shine" d="M13.4 21.6a11.6 11.6 0 0 1 4.4-5" />
+    </g>
+  {:else}
+    {#snippet glass()}
+      <path d={GLASS} />
+      <circle cx={LEMON.cx} cy={LEMON.cy} r={LEMON.r} />
+      <!-- The straw is a line: its border is drawn wider, so it clears it as far as it clears the glass (#28). -->
+      <path class="sticker-icon__straw-border" d={STRAW} />
+    {/snippet}
+    <g class="sticker-icon__outline">{@render glass()}</g>
+    <g class="sticker-icon__sticker">{@render glass()}</g>
+    <g class="sticker-icon__art">
+      <path class="sticker-icon__straw-ink" d={STRAW} />
+      <path class="sticker-icon__straw" d={STRAW} />
+      <!-- The glass's fill, the drink and its surface, then the glass's outline over them (as the gift's box, #26). -->
+      <path class="sticker-icon__glass" d={GLASS} />
+      <path class="sticker-icon__drink" d={DRINK} />
+      <path class="sticker-icon__surface" d="M13.1 22h21.8l-.3 3.2H13.4Z" />
+      <path class="sticker-icon__edge" d={GLASS} />
+      <path class="sticker-icon__shine" d="M16.4 27.5v11" />
+      <circle class="sticker-icon__lemon" cx={LEMON.cx} cy={LEMON.cy} r={LEMON.r} />
+      <circle class="sticker-icon__pulp" cx={LEMON.cx} cy={LEMON.cy} r={LEMON.r - 2.2} />
+      <path class="sticker-icon__segments" d="M{LEMON.cx} {LEMON.cy}v-4.2M{LEMON.cx} {LEMON.cy}l3.6 2.1M{LEMON.cx} {LEMON.cy}l-3.6 2.1" />
     </g>
   {/if}
 </svg>

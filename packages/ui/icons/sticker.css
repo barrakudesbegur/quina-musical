@@ -34,6 +34,17 @@
   stroke-width: 6.2;
 }
 
+/* The straw is a line 5.6 wide (its ink and its colour): its border is that much wider, as the legs' */
+.sticker-icon__outline > .sticker-icon__straw-border {
+  fill: none;
+  stroke-width: 11.6;
+}
+
+.sticker-icon__sticker > .sticker-icon__straw-border {
+  fill: none;
+  stroke-width: 8.2;
+}
+
 /* The art's ink lines are the icon family's (H1): the stem of the label beside them */
 .sticker-icon__art * {
   stroke: var(--color-line);
@@ -93,5 +104,53 @@
 .sticker-icon__shine {
   fill: none;
   stroke: rgb(255 255 255 / 0.7);
+}
+
+/* The glass with a straw (the «Barra» corner): a pale glass, an orange drink with a lighter surface, a pink straw in
+   the family's ink, a gold lemon slice with paler pulp and white segments. */
+.sticker-icon__glass {
+  fill: var(--color-cyan-faint);
+  stroke: none;
+}
+
+.sticker-icon__drink {
+  fill: var(--color-orange);
+  stroke: none;
+}
+
+.sticker-icon__surface {
+  fill: var(--color-gold-light);
+  stroke: none;
+}
+
+.sticker-icon__straw-ink,
+.sticker-icon__straw {
+  fill: none;
+  vector-effect: none;
+}
+
+.sticker-icon__straw-ink {
+  stroke-width: 5.6;
+}
+
+.sticker-icon__straw {
+  stroke: var(--card-color-5);
+  stroke-width: 2.8;
+}
+
+.sticker-icon__lemon {
+  fill: var(--color-gold);
+}
+
+.sticker-icon__pulp {
+  fill: var(--color-gold-light);
+  stroke: none;
+}
+
+.sticker-icon__segments {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.2;
+  vector-effect: none;
 }
 }

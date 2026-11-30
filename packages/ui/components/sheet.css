@@ -313,6 +313,40 @@
   background: var(--sheet-corner-bg);
 }
 
+/* ---- the banner (ordering's ready banner, UX.md § 5.2): under the title bar, never scrolling -------------------
+   It slides down out of the title bar (`ready-pill` in a drawer), so while it shows the bar is drawn over it in the
+   sheet's own colour; without a banner the bar stays as it was. Reduced motion: it fades in. */
+.sheet:has(> .sheet__banner) > .sheet__bar {
+  z-index: 1;
+  background: var(--sheet-bg);
+}
+
+.sheet__banner {
+  position: relative;
+  flex: none;
+  display: grid;
+  padding: 0 var(--space-4) var(--space-3);
+  animation: sheet-banner-fade 160ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .sheet__banner {
+    animation: sheet-banner-in var(--sheet-banner-in, 360ms) var(--ease-bounce) backwards;
+  }
+}
+
+@keyframes sheet-banner-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-banner-in {
+  from {
+    translate: 0 -100%;
+  }
+}
+
 /* ---- the content: it scrolls, never the page under it ---------------------------------------------------------- */
 .sheet__body {
   flex: 1;

@@ -190,6 +190,20 @@ export const LINE_ICONS = {
   'sad-face': ['M8 8.5v2.2', 'M16 8.5v2.2', 'M7 18c1.4-2.4 3-3.4 5-3.4s3.6 1 5 3.4'],
   lifebuoy: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M5.6 5.6l3.6 3.6', 'M14.8 14.8l3.6 3.6', 'M18.4 5.6l-3.6 3.6', 'M9.2 14.8l-3.6 3.6'],
 
+  // ---- ordering from the bar (apps/player/ordering/COMPONENTS.md › Line icons)
+  /** A shopping basket: its rim, a body narrowing to the foot, two handles meeting over it, two slats (an empty cart). */
+  basket: ['M2.5 10h19', 'M4 10l1.5 8.3a2 2 0 0 0 2 1.7h9a2 2 0 0 0 2-1.7L20 10', 'M8 10l3-5.5', 'M16 10l-3-5.5', 'M10 13.5v3', 'M14 13.5v3'],
+  /** A round table seen from the side: the top, one leg, its foot («A la taula»). */
+  table: [roundRect(2.5, 6.5, 19, 3.5, 1.75), 'M12 10v9.5', 'M7.5 20h9'],
+  /** A map pin with its hole («En un altre lloc»). */
+  'map-pin': ['M12 21.5c-3.9-4.3-6.8-7.6-6.8-11.6a6.8 6.8 0 0 1 13.6 0c0 4-2.9 7.3-6.8 11.6z', circle(12, 9.9, 2.4)],
+  /** A bell on its hook, the clapper under it («Avisa'm»). */
+  bell: ['M6.2 16.5V11a5.8 5.8 0 0 1 11.6 0v5.5l1.7 2.2H4.5z', 'M10 21a2.1 2.1 0 0 0 4 0', 'M12 3.3v1.9'],
+  /** A cocktail glass: the cone, the stem, the foot («A la barra»). */
+  glass: ['M4.5 4h15L12 12.5z', 'M12 12.5v7.5', 'M8 20.5h8'],
+  /** A bank card: its stripe and a line of figures («Paga amb targeta»). */
+  'card-pay': [roundRect(2.5, 5.5, 19, 13, 2.2), 'M2.5 10h19', 'M6 15h4.5'],
+
   // ---- devices and connections
   camera: ['M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', circle(12, 12.6, 3.6)],
   'camera-off': ['M9.5 4.5h5l1.5 2h2a2 2 0 0 1 2 2V16', 'M17 19H6a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2h1', 'M10 10a3.6 3.6 0 0 0 4.6 5', 'M3 3l18 18'],

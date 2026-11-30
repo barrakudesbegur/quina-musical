@@ -158,6 +158,33 @@
   }
 }
 
+/* notice-drop (ANIMATIONS.md › Ordering): a notice the caller marks `data-anim="notice-drop"` (a refusal, «La barra està
+   plena», «Ja pots demanar!» inside a bar page) drops in from 12 px above, fading in, and stays; the content under it
+   moves down at once (no layout motion). It leaves with the caller's `out:liftAway` (motion/presence.ts). Reduced
+   motion: it fades in. Notices without the hook appear as they always did. */
+.ds-notice[data-anim='notice-drop'] {
+  animation: ds-notice-fade 220ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .ds-notice[data-anim='notice-drop'] {
+    animation: ds-notice-drop 220ms var(--ease-out) backwards;
+  }
+}
+
+@keyframes ds-notice-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ds-notice-drop {
+  from {
+    opacity: 0;
+    translate: 0 -0.75rem;
+  }
+}
+
 @keyframes ds-notice-dot {
   0% {
     opacity: 1;

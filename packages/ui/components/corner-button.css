@@ -1,7 +1,8 @@
 /*
  * A5 · CornerButton (components-v2.md § 2; CornerButton.svelte): the paper quarter-disc in a bottom corner of the
- * page's column, with its sticker and its word in the quarter that shows (style B, D87). Motion: ANIMATIONS.md ›
- * corner-press. The static backdrop blur is one of the phones' two budget exceptions.
+ * page's column, with its sticker and its word in the quarter that shows (style B, D87), and its badge (ordering).
+ * Motion: ANIMATIONS.md › corner-press; › Ordering corner-badge, corner-live, corner-ready (CornerButton.svelte). The
+ * static backdrop blur is one of the phones' two budget exceptions.
  */
 
 @layer components {
@@ -93,6 +94,37 @@
   width: var(--corner-button-icon);
   height: var(--corner-button-icon);
   rotate: var(--corner-button-tilt);
+}
+
+/* The sticker's own box (it wiggles in `corner-ready`): exactly the sticker's size, no line box round it. */
+.corner-button__sticker {
+  display: grid;
+}
+
+/* ---- the badge (ordering, COMPONENTS.md § 2): a NumberDisc on the disc's edge towards the screen's centre ----------
+   Its centre is on the outline's middle line at --corner-badge-angle above the horizontal, so it straddles the edge
+   evenly, the same reach inside the paper as outside it, wherever it sits on the arc; up and inwards from the disc's
+   centre (the column's corner). It never covers the label (under the sticker). */
+:where(.corner-button) {
+  --corner-badge-angle: 36deg;
+  --corner-badge-radius: calc(50% + var(--line-width-bold) / 2);
+}
+
+.corner-button__badge {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - var(--corner-badge-radius) * sin(var(--corner-badge-angle)));
+  display: grid;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.corner-button[data-side='right'] .corner-button__badge {
+  left: calc(50% - var(--corner-badge-radius) * cos(var(--corner-badge-angle)));
+}
+
+.corner-button[data-side='left'] .corner-button__badge {
+  left: calc(50% + var(--corner-badge-radius) * cos(var(--corner-badge-angle)));
 }
 
 /* corner-press (#27): the disc dips and springs back; the sticker tilts 4° further under the finger */

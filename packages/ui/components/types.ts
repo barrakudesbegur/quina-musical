@@ -173,8 +173,8 @@ export interface SoundPadItem {
   wii?: WiiKeySpec | null;
 }
 
-/** E4 · Notice: the palettes a notice takes, and how it fills. */
-export type NoticeColor = Extract<PaletteColor, 'periwinkle' | 'navy' | 'orange' | 'red' | 'green' | 'gold'>;
+/** E4 · Notice: the palettes a notice takes, and how it fills (slate: ordering's paused and closed strips). */
+export type NoticeColor = Extract<PaletteColor, 'periwinkle' | 'navy' | 'orange' | 'red' | 'green' | 'gold' | 'slate'>;
 
 /** What a preset in the domain layer sets on a Notice: its look, never its words. */
 export interface NoticePreset {
