@@ -248,6 +248,12 @@ function soLight(w: World): LightRead {
 
 function linkLight(w: World): LightRead {
   const st = w.link.status;
+  if (w.link.child === 'failed') {
+    return {
+      level: 'fail', message: T.light.linkFailed, short: T.menuShort.linkFailed,
+      banners: [{ id: 'e2b', level: 'fail', title: T.banner.e2b, detail: T.banner.e2bDetail, action: button(T.banner.e2bAction, cmd({ cmd: 'restartLink' }), { style: 'prominent' }) }],
+    };
+  }
   if (w.link.child !== 'up' || (st && w.nowMs - st.updatedAtMs > LINK_SILENT_MS)) {
     return { level: 'fail', message: T.light.linkRestarting, short: T.menuShort.linkRestarting, banners: [{ id: 'e2', level: 'fail', title: T.banner.e2, detail: T.banner.e2Detail, action: null }] };
   }
@@ -1057,6 +1063,6 @@ export function failures(v: AppView): { id: AppLightId; title: string; body: str
 }
 
 const BANNER_LIGHTS: Record<string, AppLightId> = {
-  e1: 'show', e1b: 'show', e11b: 'show', memory: 'show', e7: 'so', e8: 'so', e2: 'enllac', e5: 'enllac', e6: 'enllac', e3: 'nuvol', e4: 'nuvol', refused: 'nuvol', e13: 'consoles', e9: 'comandament',
+  e1: 'show', e1b: 'show', e11b: 'show', memory: 'show', e7: 'so', e8: 'so', e2: 'enllac', e2b: 'enllac', e5: 'enllac', e6: 'enllac', e3: 'nuvol', e4: 'nuvol', refused: 'nuvol', e13: 'consoles', e9: 'comandament',
 };
 const bannerLight = (id: string): AppLightId | null => BANNER_LIGHTS[id] ?? (id.startsWith('e10-') ? 'pantalles' : null);

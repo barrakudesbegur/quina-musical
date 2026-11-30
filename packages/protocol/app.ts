@@ -174,6 +174,8 @@ export type AppCommand =
   /** Stop the show if it runs, then the supervisor exits (after `bye`). */
   | { cmd: 'quit' }
   | { cmd: 'restartShow' }
+  /** E2b's «Torna a engegar»: the cloud link, after it failed to start too many times in a row. */
+  | { cmd: 'restartLink' }
   | { cmd: 'restartSound' }
   | { cmd: 'retakeOver' }
   | { cmd: 'runChecks' }

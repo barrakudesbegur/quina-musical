@@ -105,7 +105,8 @@ export interface ShowFacts {
 }
 
 export interface LinkFacts {
-  child: 'off' | 'up' | 'restarting';
+  /** 'failed': it exited too often in a row just after starting, and waits for «Torna a engegar» (E2b). */
+  child: 'off' | 'up' | 'restarting' | 'failed';
   /** `<link dir>/status.json` as the link last wrote it, or null. */
   status: { updatedAtMs: number; cloud: string; gameId: string | null; journalled: number; ackSeq: number; pending: number; uploader: { kind: string; reason?: string } } | null;
 }

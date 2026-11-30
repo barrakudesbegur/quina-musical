@@ -54,6 +54,15 @@ export const CLOUD_BACKOFF_MAX_MS = 2 * 60_000;
 export const CLOUD_STATS_EVERY_MS = 60_000;
 /** The wait before the next cloud poll after `failures` failed ones in a row. */
 export const cloudPollDelayMs = (failures: number): number => Math.min(CLOUD_EVERY_MS * 2 ** failures, CLOUD_BACKOFF_MAX_MS);
+/** E2: a link that exits is started again after this; after each exit in a row within RESTART_STABLE_MS of its start,
+ * twice as long. */
+export const LINK_RESTART_MS = 1000;
+/** E2b: after this many exits in a row within RESTART_STABLE_MS of their start, the link isn't started again until
+ * «Torna a engegar» (a link that crashed at once was restarted every second, each a /ws/show upgrade on the cloud).
+ * E2b's words say «cinc cops» (strings.ts). */
+export const LINK_FAILURES_MAX = 5;
+/** The wait before the link starts again after `failures` quick exits in a row (0: it had been up a while). */
+export const linkRestartDelayMs = (failures: number): number => LINK_RESTART_MS * 2 ** Math.max(0, failures - 1);
 export const SETUP_EVERY_MS = 60_000;
 /** Stopped with no app connected for this long, the supervisor exits (plan §1.4; Swift respawns it within ~1 s). */
 export const IDLE_EXIT_MS = 60_000;
@@ -169,6 +178,12 @@ export class Supervisor {
   private cloudVars: Record<string, string> = {};
   /** When the running link started (its status file must be newer). */
   private linkSinceMs = 0;
+  /** The link's exits in a row within RESTART_STABLE_MS of its start (E2, E2b). */
+  private linkFailures = 0;
+  /** The link the supervisor stopped to start again (not a failure), until it has exited. */
+  private linkRestartAsked: Child | null = null;
+  /** The link's next start after an exit. */
+  private linkTimer: NodeJS.Timeout | null = null;
   /** The cloud's next poll, its failed polls in a row, when the last one began, and when /api/stats was last asked. */
   private cloudTimer: NodeJS.Timeout | null = null;
   private cloudFailures = 0;
@@ -264,7 +279,7 @@ export class Supervisor {
     await Promise.all([this.link?.stop(), this.awake?.stop()]);
     await this.wii.stop();
     for (const t of this.timers) clearInterval(t);
-    for (const t of [this.stableTimer, this.viewTimer, this.idleTimer, this.cloudTimer]) if (t) clearTimeout(t);
+    for (const t of [this.stableTimer, this.viewTimer, this.idleTimer, this.linkTimer, this.cloudTimer]) if (t) clearTimeout(t);
     await this.server?.close();
   }
 
@@ -394,10 +409,7 @@ export class Supervisor {
     void this.pollCloud();
     // While the show runs, the link starts (or starts again) with it: a supervisor that reattached to a running show
     // hears the key only once the app says hello, and a sign-in again replaces a refused one.
-    if (this.world.life.kind === 'running' && this.creds.source) {
-      if (this.link) void this.link.stop();
-      else this.startLinkChild();
-    }
+    if (this.world.life.kind === 'running' && this.creds.source) void this.restartLink();
   }
 
   /** /api/ping's answer for the key (every cloud poll): a refusal unlinks it at once, whatever the show is doing. */
@@ -586,9 +598,13 @@ export class Supervisor {
         this.showFailures = 0;
         void this.restartShowChild();
         return done;
+      case 'restartLink':
+        if (this.world.life.kind !== 'running' || !this.world.cloud.origin) return refuse(T.ack.notNow);
+        await this.restartLink();
+        return done;
       case 'retakeOver':
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
-        await this.link?.stop();
+        await this.restartLink();
         return done;
       case 'runChecks':
         if (!isSetUp(this.world.setup)) return refuse(T.ack.notSetUp);
@@ -945,7 +961,7 @@ export class Supervisor {
     // E2: silent for over a minute → restart it.
     if (this.world.link.child === 'up' && Date.now() - Math.max(st?.updatedAtMs ?? 0, this.linkSinceMs) > 60_000) {
       this.log('the link has been silent for over 60 s: restarting it');
-      void this.link.stop();
+      void this.restartLink();
     }
   }
 
@@ -1342,8 +1358,14 @@ export class Supervisor {
     }
   }
 
-  /** The cloud link (apps/cloud/laptop/main.ts, unchanged); E2: restarted when it dies while the show runs. */
+  /**
+   * The cloud link (apps/cloud/laptop/main.ts, unchanged). E2: started again when it exits while the show runs, after
+   * LINK_RESTART_MS, twice as long after each exit in a row within RESTART_STABLE_MS of its start; E2b: after
+   * LINK_FAILURES_MAX of those, not until «Torna a engegar».
+   */
   private startLinkChild(): void {
+    if (this.linkTimer) clearTimeout(this.linkTimer);
+    this.linkTimer = null;
     const child = forkChild(path.join(this.repo, 'apps/cloud/laptop/main.ts'), ['--relay', `ws://127.0.0.1:${this.port()}/ws`], {
       cwd: path.join(this.repo, 'apps/cloud'), logFile: path.join(this.home, 'logs', 'link.log'), env: { ...process.env, ...this.cloudVars },
     });
@@ -1354,6 +1376,8 @@ export class Supervisor {
     void child.exited.then((code) => {
       if (this.link !== child) return;
       this.link = null;
+      const asked = this.linkRestartAsked === child;
+      this.linkRestartAsked = null;
       const life = this.world.life.kind;
       // A supervisor shutting down starts nothing (the next one starts the link with the show it reattaches to).
       if (this.closed || (life !== 'running' && life !== 'starting')) {
@@ -1361,16 +1385,45 @@ export class Supervisor {
         this.changed();
         return;
       }
-      this.log(`the link exited (${code ?? 'signal'}): restarting it`);
+      // Stopped to start again (a new key, «Torna a agafar el relleu», E2's silence), or up a while: not failing.
+      this.linkFailures = asked || Date.now() - this.linkSinceMs >= RESTART_STABLE_MS ? 0 : this.linkFailures + 1;
+      if (this.linkFailures >= LINK_FAILURES_MAX) {
+        this.log(`the link exited (${code ?? 'signal'}), ${this.linkFailures} times in a row within ${RESTART_STABLE_MS / 1000} s of its start: not starting it again until «Torna a engegar»`);
+        this.world.link = { child: 'failed', status: null };
+        this.changed();
+        return;
+      }
+      const delay = linkRestartDelayMs(this.linkFailures);
+      this.log(`the link exited (${code ?? 'signal'}): restarting it in ${delay / 1000} s`);
       this.world.link = { ...this.world.link, child: 'restarting' };
       this.changed();
-      setTimeout(() => {
+      this.linkTimer = setTimeout(() => {
+        this.linkTimer = null;
         const now = this.world.life.kind;
-        if ((now === 'running' || now === 'starting') && !this.link) this.startLinkChild();
-      }, 1000);
+        if ((now === 'running' || now === 'starting') && !this.closed && !this.link) this.startLinkChild();
+      }, delay);
     });
   }
 
+  /** The link started again on purpose (a new key, «Torna a agafar el relleu», «Torna a engegar», E2's silence): a
+   * running one is stopped and starts again after LINK_RESTART_MS, else one starts now; its failures count from 0. */
+  private async restartLink(): Promise<void> {
+    this.linkFailures = 0;
+    if (this.link) {
+      this.linkRestartAsked = this.link;
+      await this.link.stop();
+      return;
+    }
+    if (this.world.cloud.origin) this.startLinkChild();
+  }
+
+  /** The link gone with the show: no restart pending, its failures forgotten. */
+  private linkOff(): void {
+    if (this.linkTimer) clearTimeout(this.linkTimer);
+    this.linkTimer = null;
+    this.linkFailures = 0;
+    this.world.link = { child: 'off', status: null };
+  }
 
   /** S10: the link's uploads first (30 s without progress: «Atura igualment»), then the show, the screens, keep-awake. */
   private async stopShow(force: boolean): Promise<void> {
@@ -1397,7 +1450,7 @@ export class Supervisor {
     }
     await this.link?.stop();
     this.link = null;
-    this.world.link = { child: 'off', status: null };
+    this.linkOff();
     set({ steps: { ...life.steps, uploads: 'done', show: 'running' }, uploads: { left: pending(), total }, stuck: false });
     if (this.stableTimer) clearTimeout(this.stableTimer);
     const show = this.show;
@@ -1441,7 +1494,7 @@ export class Supervisor {
     await Promise.all([show?.stop(), link?.stop(), this.awake?.stop()]);
     this.awake = null;
     this.resetShowFacts();
-    this.world.link = { child: 'off', status: null };
+    this.linkOff();
     this.world.windows = [];
     this.world.remote = null;
     this.changed();
