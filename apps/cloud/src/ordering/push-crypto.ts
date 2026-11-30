@@ -70,6 +70,19 @@ export function decodePushKeys(keys: { p256dh: string; auth: string }): PushKeys
   return { p256dh, auth };
 }
 
+/**
+ * Whether a p256dh key is a point on P-256, as WebCrypto imports it: 65 bytes starting 0x04 can still be off the curve,
+ * and such a key fails only when a push is encrypted for it. Checked when a subscription is stored.
+ */
+export async function isOnCurve(p256dh: Uint8Array<ArrayBuffer>): Promise<boolean> {
+  try {
+    await crypto.subtle.importKey('raw', p256dh, { name: 'ECDH', namedCurve: P256 }, true, []);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** An ECDH key pair (Workers' typings have no CryptoKeyPair). */
 export interface EcdhKeyPair {
   privateKey: CryptoKey;

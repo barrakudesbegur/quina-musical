@@ -48,13 +48,14 @@ export function isSecretKey(value: string): value is SecretKey {
 
 /**
  * Set one card entry's price and availability: `PATCH {apiBase}/events/{eventId}/menu/entries/{entryId}` with the secret
- * key. Never sent to an API base the link's check refuses (link.ts apiBaseProblem): the key goes only to comandes.
+ * key. Never sent to an API base the link's check refuses (link.ts apiBaseProblem, with this env's `devHosts`), and never
+ * redirected: a 3xx is a failure that needs a person (the key goes only to comandes).
  */
-export async function patchCardEntry(fetchFn: FetchFn, target: EntryTarget, keys: Keys & { secretKey: SecretKey }, patch: MenuEntryPatch): Promise<RequestOutcome> {
-  const refused = apiBaseProblem(target.apiBase);
+export async function patchCardEntry(fetchFn: FetchFn, target: EntryTarget, keys: Keys & { secretKey: SecretKey }, patch: MenuEntryPatch, devHosts: boolean): Promise<RequestOutcome> {
+  const refused = apiBaseProblem(target.apiBase, devHosts);
   if (refused !== null) return { ok: false, status: null, error: clip(`not sent: ${target.apiBase}: ${refused}`), transient: false, retryAfterMs: null };
   const { client, seen } = clientFor(fetchFn, target.apiBase, keys.clientKey);
-  const result = await client.updateMenuEntry({ eventId: target.eventId, entryId: target.entryId, patch, secretKey: keys.secretKey });
+  const result = await client.updateMenuEntry({ eventId: target.eventId, entryId: target.entryId, patch, secretKey: keys.secretKey, redirect: 'manual' });
   if (result.ok) return { ok: true, status: seen.status ?? HTTP_OK };
   // comandes took the values (a 2xx) but its answer isn't a MenuEntry: the cloud doesn't read it, so it's taken.
   if (result.error.kind === 'badResponse' && isSuccess(result.error.status)) return { ok: true, status: result.error.status };

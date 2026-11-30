@@ -1,15 +1,17 @@
 // comandes's webhooks and the players' order pushes (D401) in workerd, with a local D1 (quina-ordering's migrations)
 // and the push services mocked at fetch: every push the Worker sends is captured, decrypted as the browser would, and
 // answered with the status a test sets (201 by default). Bodies follow comandes's contract draft (044296d).
-import { createExecutionContext, env, SELF, waitOnExecutionContext } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createExecutionContext, createScheduledController, env, SELF, waitOnExecutionContext } from 'cloudflare:test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { customerProof } from '../../../../packages/comandes/index.ts';
 import { signWebhook } from '../../../../packages/comandes/webhooks.ts';
 import { readOrderPush, type OrderPushMessage } from '../../../../packages/protocol/order-push.ts';
 import { orderingPush, type OrderingPushEnv } from '../../src/ordering/hooks-route.ts';
 import { ORDER_PUSHES } from '../../src/ordering/push-config.ts';
-import { base64UrlDecode } from '../../src/ordering/push-crypto.ts';
+import { base64UrlDecode, base64UrlEncode } from '../../src/ordering/push-crypto.ts';
 import { PushStore } from '../../src/ordering/push-store.ts';
 import { subscriptionId } from '../../src/ordering/subscriptions.ts';
+import worker from '../../src/worker.ts';
 import { fakeBrowser, type FakeBrowser } from '../support/push-browser.ts';
 
 const ordering: OrderingPushEnv = env;
@@ -21,12 +23,26 @@ function secret(): string {
   return value;
 }
 
+function proofKey(): string {
+  const value = ordering.COMANDES_PROOF_KEY;
+  if (value === undefined) throw new Error('vitest.config.ts sets COMANDES_PROOF_KEY');
+  return value;
+}
+
 /** A ULID-shaped id body, as comandes makes them (lowercase Crockford base32, the first character 0–7). */
 function ulid(): string {
   const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
   return `0${[...crypto.getRandomValues(new Uint8Array(25))].map((byte) => alphabet[byte % 32] ?? '0').join('')}`;
 }
 const EVENT = `evt_${ulid()}`;
+
+// The current Game's comandes event is EVENT: subscriptions name it (D1's ordering_config row, as the GameRoom mirrors it).
+beforeAll(async () => {
+  const config = { enabled: true, apiBase: 'https://comandes-staging.barrakudesbegur.org/v1', clientKey: `cpk_${'0'.repeat(32)}`, eventId: EVENT, cardEntries: { normal: `ent_${ulid()}`, especial: `ent_${ulid()}` } };
+  await env.ORDERING_DB.prepare("INSERT INTO ordering_config (key, json, updated_at) VALUES ('current', ?1, 0) ON CONFLICT (key) DO UPDATE SET json = excluded.json")
+    .bind(JSON.stringify(config))
+    .run();
+});
 const newOrderId = () => `ord_${ulid()}`;
 const newCustomerId = () => `cus_${ulid()}`;
 let ipCount = 0;
@@ -34,6 +50,10 @@ let ipCount = 0;
 const newIp = () => `203.0.113.${String(++ipCount)}`;
 let endpointCount = 0;
 const newEndpoint = (host = 'fcm.googleapis.com') => `https://${host}/fcm/send/test-${String(++endpointCount)}-${crypto.randomUUID()}`;
+/** Each push service's own path (push-endpoints.ts). */
+const appleEndpoint = () => `https://web.push.apple.com/test-${String(++endpointCount)}-${crypto.randomUUID()}`;
+const mozillaEndpoint = () => `https://updates.push.services.mozilla.com/wpush/v2/test-${String(++endpointCount)}-${crypto.randomUUID()}`;
+const wnsEndpoint = () => `https://wns2-par02p.notify.windows.com/w/?token=test-${String(++endpointCount)}-${crypto.randomUUID()}`;
 
 /** A request through the ordering routes, and its after-answer work (the pushes) awaited. */
 async function call(request: Request, e: OrderingPushEnv = ordering): Promise<Response> {
@@ -88,8 +108,11 @@ function subscriptionsRequest(body: unknown, ip: string, method = 'POST'): Reque
   return new Request(`${BASE}/push/subscriptions`, { method, headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
 }
 
+/** comandes's proof that the phone is this customer of EVENT (vitest.config.ts's test cpr_ key). */
+const proofOf = (customerId: string, eventId = EVENT): Promise<string> => customerProof(proofKey(), eventId, customerId);
+
 async function follow(browser: FakeBrowser, customerId: string, ip = newIp(), e: OrderingPushEnv = ordering): Promise<Response> {
-  return call(subscriptionsRequest({ eventId: EVENT, customerId, subscription: browser.subscription }, ip), e);
+  return call(subscriptionsRequest({ eventId: EVENT, customerId, customerProof: await proofOf(customerId), subscription: browser.subscription }, ip), e);
 }
 
 /** Every request the Worker sent a push service, in order. */
@@ -293,7 +316,7 @@ describe('POST /hooks/comandes', () => {
 
   it('pushes each order of a customer to that customer’s phones only, saying how to get it, and nothing for a member’s order', async () => {
     const [ana, biel] = [newCustomerId(), newCustomerId()];
-    const [anaPhone, anaTablet, bielPhone] = await Promise.all([fakeBrowser(newEndpoint()), fakeBrowser(newEndpoint('web.push.apple.com')), fakeBrowser(newEndpoint())]);
+    const [anaPhone, anaTablet, bielPhone] = await Promise.all([fakeBrowser(newEndpoint()), fakeBrowser(appleEndpoint()), fakeBrowser(newEndpoint())]);
     await follow(anaPhone, ana);
     await follow(anaTablet, ana);
     await follow(bielPhone, biel);
@@ -313,8 +336,8 @@ describe('POST /hooks/comandes', () => {
 
   it('deletes a subscription the push service says is gone (410, 404) from every customer it follows', async () => {
     const [ana, biel, carla] = [newCustomerId(), newCustomerId(), newCustomerId()];
-    const gone = await fakeBrowser(newEndpoint('updates.push.services.mozilla.com'));
-    const alive = await fakeBrowser(newEndpoint('web.push.apple.com'));
+    const gone = await fakeBrowser(mozillaEndpoint());
+    const alive = await fakeBrowser(appleEndpoint());
     const ip = newIp();
     for (const customerId of [ana, biel]) await follow(gone, customerId, ip);
     await follow(alive, ana, ip);
@@ -394,7 +417,8 @@ describe('POST and DELETE /push/subscriptions', () => {
     expect(first.status).toBe(201);
     expect(await first.json()).toEqual({ ok: true, linked: 'added' });
     expect(await (await follow(phone, customerId, ip)).json()).toEqual({ ok: true, linked: 'renewed' });
-    const unlink = () => call(subscriptionsRequest({ eventId: EVENT, customerId, endpoint: phone.subscription.endpoint }, ip, 'DELETE'));
+    const proof = await proofOf(customerId);
+    const unlink = () => call(subscriptionsRequest({ eventId: EVENT, customerId, customerProof: proof, endpoint: phone.subscription.endpoint }, ip, 'DELETE'));
     expect(await (await unlink()).json()).toEqual({ ok: true, removed: true });
     expect(await (await unlink()).json()).toEqual({ ok: true, removed: false });
     expect(await linkCount(customerId)).toBe(0);
@@ -404,8 +428,9 @@ describe('POST and DELETE /push/subscriptions', () => {
     const customerId = newCustomerId();
     const ip = newIp();
     const phone = await fakeBrowser(newEndpoint());
+    const proof = await proofOf(customerId);
     const refused = async (subscription: unknown, ids: Record<string, string> = {}) => {
-      const response = await call(subscriptionsRequest({ eventId: EVENT, customerId, subscription, ...ids }, ip));
+      const response = await call(subscriptionsRequest({ eventId: EVENT, customerId, customerProof: proof, subscription, ...ids }, ip));
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({ ok: false, code: 'validation' });
     };
@@ -419,7 +444,9 @@ describe('POST and DELETE /push/subscriptions', () => {
       'https://fcm.googleapis.com:8443/fcm/send/x',
       'https://169.254.169.254/latest/meta-data',
       'https://localhost/push',
-      `https://fcm.googleapis.com/${'x'.repeat(1100)}`,
+      `https://fcm.googleapis.com/fcm/send/${'x'.repeat(1100)}`,
+      'https://fcm.googleapis.com/v1/projects/p/messages:send',
+      'https://api.push.apple.com/3/device/x',
     ]) {
       await refused(withEndpoint(endpoint));
     }
@@ -428,34 +455,116 @@ describe('POST and DELETE /push/subscriptions', () => {
     await refused(phone.subscription, { customerId: 'cus_bad id' });
     await refused(phone.subscription, { customerId: `ord_${ulid()}` });
     await refused(phone.subscription, { eventId: 'event-1' });
-    for (const endpoint of [newEndpoint('fcm.googleapis.com'), newEndpoint('web.push.apple.com'), newEndpoint('updates.push.services.mozilla.com'), newEndpoint('wns2-par02p.notify.windows.com')]) {
-      expect((await call(subscriptionsRequest({ eventId: EVENT, customerId: newCustomerId(), subscription: withEndpoint(endpoint) }, ip))).status).toBe(201);
+    for (const endpoint of [newEndpoint('fcm.googleapis.com'), appleEndpoint(), mozillaEndpoint(), wnsEndpoint()]) {
+      const other = newCustomerId();
+      expect((await call(subscriptionsRequest({ eventId: EVENT, customerId: other, customerProof: await proofOf(other), subscription: withEndpoint(endpoint) }, ip))).status).toBe(201);
     }
   });
 
-  it('caps the phones per customer and the customers per phone', async () => {
+  it('at the cap of phones per customer, a new phone frees the one used longest ago; a phone over its cap of customers is refused', async () => {
     const ip = newIp();
     const customerId = newCustomerId();
+    const store = new PushStore(env.ORDERING_DB);
     const phones: FakeBrowser[] = [];
+    // Linked an hour apart, the first longest ago.
     for (let i = 0; i < ORDER_PUSHES.maxSubscriptionsPerCustomer; i++) {
       const phone = await fakeBrowser(newEndpoint());
       phones.push(phone);
-      expect((await follow(phone, customerId, ip)).status).toBe(201);
+      const { endpoint, keys } = phone.subscription;
+      const usedAtMs = Date.now() - (ORDER_PUSHES.maxSubscriptionsPerCustomer - i) * 3600_000;
+      expect(await store.addLink({ eventId: EVENT, customerId, subId: await subscriptionId(endpoint), endpoint, p256dh: keys.p256dh, auth: keys.auth, usedAtMs })).toBe('added');
     }
-    const extra = await follow(await fakeBrowser(newEndpoint()), customerId, ip);
-    expect(extra.status).toBe(409);
-    expect(await extra.json()).toMatchObject({ code: 'tooManyForCustomer' });
+    const [oldest, second] = phones;
+    if (!oldest || !second) throw new Error('no phones');
+    // The real phone, on a stranger's links (or its own stale ones): never locked out.
+    const real = await fakeBrowser(newEndpoint());
+    const extra = await follow(real, customerId, ip);
+    expect(extra.status).toBe(201);
+    expect(await extra.json()).toEqual({ ok: true, linked: 'replacedOldest' });
     expect(await linkCount(customerId)).toBe(ORDER_PUSHES.maxSubscriptionsPerCustomer);
-    // Renewing a link it has is never over a cap.
-    const [first] = phones;
-    if (!first) throw new Error('no phone');
-    expect((await follow(first, customerId, ip)).status).toBe(200);
+    const linked = async (phone: FakeBrowser) =>
+      (await env.ORDERING_DB.prepare('SELECT COUNT(*) AS n FROM push_links WHERE customer_id = ?1 AND sub_id = ?2').bind(customerId, await subscriptionId(phone.subscription.endpoint)).first<{ n: number }>())?.n;
+    expect(await linked(oldest)).toBe(0);
+    expect(await linked(second)).toBe(1);
+    expect(await linked(real)).toBe(1);
+    // Renewing a link it has is never over a cap, and frees nothing.
+    expect((await follow(real, customerId, ip)).status).toBe(200);
+    expect(await linkCount(customerId)).toBe(ORDER_PUSHES.maxSubscriptionsPerCustomer);
 
     const phone = await fakeBrowser(newEndpoint());
     for (let i = 0; i < ORDER_PUSHES.maxCustomersPerSubscription; i++) expect((await follow(phone, newCustomerId(), ip)).status).toBe(201);
-    const tooMany = await follow(phone, newCustomerId(), ip);
+    // A phone at its cap of customers, onto a customer at its cap of phones: refused, and nobody's link is freed.
+    const full = newCustomerId();
+    for (let i = 0; i < ORDER_PUSHES.maxSubscriptionsPerCustomer; i++) await follow(await fakeBrowser(newEndpoint()), full, ip);
+    const tooMany = await follow(phone, full, ip);
     expect(tooMany.status).toBe(409);
     expect(await tooMany.json()).toMatchObject({ code: 'tooManyForSubscription' });
+    expect(await linkCount(full)).toBe(ORDER_PUSHES.maxSubscriptionsPerCustomer);
+  });
+
+  it('needs comandes’s proof that the phone is that customer, to follow and to stop: a missing or wrong one is 403', async () => {
+    const [ana, biel] = [newCustomerId(), newCustomerId()];
+    const phone = await fakeBrowser(newEndpoint());
+    const ip = newIp();
+    const post = async (body: Record<string, unknown>) => call(subscriptionsRequest({ eventId: EVENT, customerId: ana, subscription: phone.subscription, ...body }, ip));
+    for (const proof of [{}, { customerProof: await proofOf(biel) }, { customerProof: await proofOf(ana, `evt_${ulid()}`) }, { customerProof: 'x'.repeat(43) }, { customerProof: await customerProof('cpr_zyxwvtsrqpnmkjhgfedcba9876543210', EVENT, ana) }]) {
+      const response = await post(proof);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ ok: false, code: 'badProof' });
+    }
+    expect(await linkCount(ana)).toBe(0);
+    expect((await follow(phone, ana, ip)).status).toBe(201);
+    // Biel can't unlink Ana's phone, even knowing its endpoint.
+    const unlink = async (customerProofValue: string | undefined) =>
+      call(subscriptionsRequest({ eventId: EVENT, customerId: ana, ...(customerProofValue === undefined ? {} : { customerProof: customerProofValue }), endpoint: phone.subscription.endpoint }, ip, 'DELETE'));
+    expect((await unlink(undefined)).status).toBe(403);
+    expect((await unlink(await proofOf(biel))).status).toBe(403);
+    expect(await linkCount(ana)).toBe(1);
+    expect(await (await unlink(await proofOf(ana))).json()).toEqual({ ok: true, removed: true });
+    // Without the proof key the subscriptions are off.
+    expect((await follow(phone, ana, ip, { ...ordering, COMANDES_PROOF_KEY: undefined })).status).toBe(503);
+  });
+
+  it('takes only the current Game’s comandes event (D1’s ordering_config), not any well-formed one', async () => {
+    const customerId = newCustomerId();
+    const other = `evt_${ulid()}`;
+    const response = await call(subscriptionsRequest({ eventId: other, customerId, customerProof: await proofOf(customerId, other), subscription: (await fakeBrowser(newEndpoint())).subscription }, newIp()));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ ok: false, code: 'notCurrentEvent' });
+    expect(await linkCount(customerId)).toBe(0);
+  });
+
+  it('refuses a p256dh key off the curve (it would only fail at the first push)', async () => {
+    const customerId = newCustomerId();
+    const phone = await fakeBrowser(newEndpoint());
+    const off = new Uint8Array(65).fill(1);
+    off[0] = 4;
+    const subscription = { ...phone.subscription, keys: { ...phone.subscription.keys, p256dh: base64UrlEncode(off) } };
+    const response = await call(subscriptionsRequest({ eventId: EVENT, customerId, customerProof: await proofOf(customerId), subscription }, newIp()));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ ok: false, code: 'validation' });
+    expect(await linkCount(customerId)).toBe(0);
+  });
+
+  it('never reads a body past its cap, with or without a content-length (a chunked one is cancelled)', async () => {
+    const ip = newIp();
+    let pulled = 0;
+    const chunk = new Uint8Array(1024).fill(0x20);
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    const chunked = new Request(`${BASE}/push/subscriptions`, { method: 'POST', headers: { 'cf-connecting-ip': ip }, body: endless });
+    expect(chunked.headers.get('content-length')).toBeNull();
+    const response = await call(chunked);
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(ORDER_PUSHES.maxSubscribeBytes / 1024 + 4);
+    const declared = new Request(`${BASE}/push/subscriptions`, { method: 'POST', headers: { 'cf-connecting-ip': ip, 'content-length': String(ORDER_PUSHES.maxSubscribeBytes + 1) }, body: 'x'.repeat(ORDER_PUSHES.maxSubscribeBytes + 1) });
+    expect((await call(declared)).status).toBe(413);
+    const hook = new Request(`${BASE}/hooks/comandes`, { method: 'POST', body: new ReadableStream<Uint8Array>({ pull: (controller) => controller.enqueue(chunk) }) });
+    expect((await call(hook)).status).toBe(413);
   });
 
   it('rate-limits one address, and one subscription, over a minute', async () => {
@@ -467,6 +576,11 @@ describe('POST and DELETE /push/subscriptions', () => {
     expect(await limited.json()).toMatchObject({ code: 'rateLimited' });
     // Another address is unaffected.
     expect((await call(subscriptionsRequest({ nonsense: true }, newIp()))).status).toBe(400);
+    // An IPv6 caller counts by its /64: a new address in it for every request is still the same caller.
+    const prefix = `2001:db8:${String(++ipCount)}:7`;
+    for (let i = 0; i < ORDER_PUSHES.rate.perIp; i++) expect((await call(subscriptionsRequest({ nonsense: true }, `${prefix}::${(i + 1).toString(16)}`))).status).toBe(400);
+    expect((await call(subscriptionsRequest({ nonsense: true }, `${prefix}:ffff:1:2:3`))).status).toBe(429);
+    expect((await call(subscriptionsRequest({ nonsense: true }, `2001:db8:${String(++ipCount)}:7::1`))).status).toBe(400);
 
     const phone = await fakeBrowser(newEndpoint());
     const customerId = newCustomerId();
@@ -481,6 +595,43 @@ describe('POST and DELETE /push/subscriptions', () => {
     const response = await follow(await fakeBrowser(newEndpoint()), newCustomerId(), newIp(), { ...ordering, VAPID_PUBLIC_KEY: '' });
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: 'pushOff' });
+  });
+});
+
+describe('the hourly prune (the Cron Trigger)', () => {
+  it('deletes each link 24 h after its last use and each order 48 h after its last update, whether or not anyone calls', async () => {
+    const store = new PushStore(env.ORDERING_DB);
+    const now = Date.now();
+    const link = async (customerId: string, usedAtMs: number) => {
+      const { endpoint, keys } = (await fakeBrowser(newEndpoint())).subscription;
+      await store.addLink({ eventId: EVENT, customerId, subId: await subscriptionId(endpoint), endpoint, p256dh: keys.p256dh, auth: keys.auth, usedAtMs });
+    };
+    const [expired, justIn] = [newCustomerId(), newCustomerId()];
+    await link(expired, now - ORDER_PUSHES.linkIdleMs);
+    await link(justIn, now - ORDER_PUSHES.linkIdleMs + 60_000);
+    const [old, recent] = [newOrderId(), newOrderId()];
+    await store.recordOrderUpdate({ orderId: old, eventId: EVENT, seq: 1, hookId: 'msg_old', status: 'handedOver', atMs: now - ORDER_PUSHES.orderMemoryMs });
+    await store.recordOrderUpdate({ orderId: recent, eventId: EVENT, seq: 1, hookId: 'msg_recent', status: 'handedOver', atMs: now - ORDER_PUSHES.orderMemoryMs + 60_000 });
+
+    // The Worker's scheduled handler, as Cloudflare runs it at minute 17 of every hour (wrangler.jsonc triggers).
+    await worker.scheduled(createScheduledController({ scheduledTime: now, cron: '17 * * * *' }), env);
+    expect(await linkCount(expired)).toBe(0);
+    expect(await linkCount(justIn)).toBe(1);
+    const orderKept = async (orderId: string) => (await env.ORDERING_DB.prepare('SELECT COUNT(*) AS n FROM orders WHERE order_id = ?1').bind(orderId).first<{ n: number }>())?.n;
+    expect(await orderKept(old)).toBe(0);
+    expect(await orderKept(recent)).toBe(1);
+    // An hour later the other link is past its 24 h too.
+    expect(await store.prune(now + 3600_000)).toMatchObject({ links: expect.any(Number) as number });
+    expect(await linkCount(justIn)).toBe(0);
+  });
+
+  it('finds what to delete through its indexes (EXPLAIN QUERY PLAN), never by reading the whole table', async () => {
+    const plan = async (sql: string) => {
+      const { results } = await env.ORDERING_DB.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(0).run<{ detail: string }>();
+      return results.map((r) => r.detail).join(' | ');
+    };
+    expect(await plan('DELETE FROM push_links WHERE used_at <= ?1')).toMatch(/SEARCH push_links USING (COVERING )?INDEX push_links_by_used \(used_at<\?\)/);
+    expect(await plan('DELETE FROM orders WHERE updated_at <= ?1')).toMatch(/SEARCH orders USING (COVERING )?INDEX orders_by_updated \(updated_at<\?\)/);
   });
 });
 
@@ -524,7 +675,7 @@ describe('rows written', () => {
     return { db: proxy, written: () => written };
   }
 
-  it('a customer’s phone link writes 2 rows, and each of their orders 4 (pickup) or 5 (delivery)', async () => {
+  it('a customer’s phone link writes 3 rows, each of their orders 8 (pickup) or 10 (delivery), and the prune 1 per row it deletes', async () => {
     const meter = counting(env.ORDERING_DB);
     const metered: OrderingPushEnv = { ...ordering, ORDERING_DB: meter.db };
     const customerId = newCustomerId();
@@ -540,14 +691,32 @@ describe('rows written', () => {
       await call(await orderHook('order.handed_over', at('handedOver'), seq + 3), metered);
       return meter.written() - start;
     };
-    await follow(await fakeBrowser(newEndpoint()), customerId, newIp(), metered);
-    // The link: the row and its index entry (local D1's count).
-    expect(meter.written()).toBe(2);
-    // placed 1, payment_updated 1 (the same seq, another webhook id), ready 1, [taken 1], handed_over 1. A push the
-    // service took writes nothing while the link's last use is under an hour old; a duplicate or stale webhook writes
-    // nothing; forgetting the order 48 h later deletes 1 row.
-    expect(await order('pickup', 10)).toBe(4);
-    expect(await order('delivery', 20)).toBe(5);
+    const phone = await fakeBrowser(newEndpoint());
+    await follow(phone, customerId, newIp(), metered);
+    // The link: the row and its two index entries (push_links_by_sub, push_links_by_used), as local D1 counts them.
+    expect(meter.written()).toBe(3);
+    // Each webhook that changes the order writes its row and its orders_by_updated entry (2): placed, payment_updated
+    // (the same seq, another webhook id), ready, [taken], handed_over. A push the service took writes nothing while the
+    // link's last use is under an hour old; a duplicate or stale webhook writes nothing.
+    expect(await order('pickup', 10)).toBe(8);
+    expect(await order('delivery', 20)).toBe(10);
     expect(sent).toHaveLength(3);
+    // A renewal an hour on writes the row and its used_at index entry; one sooner writes nothing.
+    const store = new PushStore(meter.db);
+    const { endpoint, keys } = phone.subscription;
+    const renew = async (usedAtMs: number) => {
+      const start = meter.written();
+      expect(await store.addLink({ eventId: EVENT, customerId, subId: await subscriptionId(endpoint), endpoint, p256dh: keys.p256dh, auth: keys.auth, usedAtMs })).toBe('renewed');
+      return meter.written() - start;
+    };
+    expect(await renew(Date.now() + 60_000)).toBe(0);
+    expect(await renew(Date.now() + ORDER_PUSHES.touchEveryMs)).toBe(2);
+    // The prune, days on: one row written per row deleted (local D1 counts no index entries for a DELETE), this
+    // customer's link and its two orders among whatever else is that old.
+    const start = meter.written();
+    const pruned = await store.prune(Date.now() + 3 * ORDER_PUSHES.orderMemoryMs);
+    expect(meter.written() - start).toBe(pruned.links + pruned.orders);
+    expect(pruned.links).toBeGreaterThanOrEqual(1);
+    expect(pruned.orders).toBeGreaterThanOrEqual(2);
   });
 });

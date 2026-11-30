@@ -72,7 +72,7 @@ function fakeConfigRow() {
 }
 
 /** The GameRoom's side, faked: its `ordering` rows, D1's config row, its record and plan, its alarm and its waitUntil. */
-function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_secret' as string | null, cardTypes = CARD_TYPES_JSON } = {}) {
+function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_secret' as string | null, cardTypes = CARD_TYPES_JSON, devHosts = false } = {}) {
   const rows = new Map<string, string>();
   const config = fakeConfigRow();
   const writes: string[] = [];
@@ -94,6 +94,7 @@ function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_
     fetchAsset: () => Promise.resolve(new Response(cardTypes, { headers: { 'content-type': 'application/json' } })),
     fetch: comandes.fetch,
     secretKey: () => secretKey,
+    devHosts: () => devHosts,
     publishConfig: config.publishConfig,
     scheduleAlarm: (atMs) => {
       alarms.push(atMs);
@@ -153,12 +154,23 @@ describe('a Game’s comandes link (D404)', () => {
     assert.equal(saved.ok, false);
     assert.ok(!saved.ok);
     assert.deepEqual(saved.issues, [
-      'apiBase: https on *.barrakudesbegur.org only (http just for localhost)',
+      'apiBase: https on comandes.barrakudesbegur.org or comandes-staging.barrakudesbegur.org only (or http on localhost)',
       'clientKey: the client key: cpk_ and 32 lowercase letters and digits (never the secret csk_ key)',
       'cardEntries.normal: a comandes ent_ id: ent_ and 26 lowercase letters and digits',
       'cardEntries.especial: Invalid input: expected string, received undefined',
     ]);
     assert.deepEqual(room.writes, []);
+  });
+
+  it('the local mock (http on localhost) only where the env takes dev hosts (wrangler dev, the tests), never deployed', async () => {
+    const mock = { ...LINK, apiBase: 'http://127.0.0.1:8711/v1' };
+    const deployed = fakeRoom();
+    assert.deepEqual(await deployed.ordering.saveLink(mock), { ok: false, issues: ['apiBase: https on comandes.barrakudesbegur.org or comandes-staging.barrakudesbegur.org only'] });
+    assert.deepEqual(deployed.writes, []);
+    assert.equal((await deployed.ordering.status()).devHosts, false);
+    const dev = fakeRoom({ devHosts: true });
+    assert.equal((await dev.ordering.saveLink(mock)).ok, true);
+    assert.equal((await dev.ordering.status()).devHosts, true);
   });
 
   it('saved for the current Game (one row), normalised, and in D1 for the phones (without the push key: the Worker adds it)', async () => {
@@ -442,6 +454,7 @@ describe('the card entries’ PATCHes (D403)', () => {
       fetchAsset: () => Promise.resolve(new Response(CARD_TYPES_JSON)),
       fetch: room.comandes.fetch,
       secretKey: () => 'csk_test_secret',
+      devHosts: () => false,
       publishConfig: room.deps.publishConfig,
       scheduleAlarm: () => Promise.resolve(),
       waitUntil: (promise) => void pending.push(promise),
@@ -502,10 +515,13 @@ describe('the phones’ config in D1 (/ordering.json never wakes the GameRoom)',
     const room = fakeRoom();
     room.setRecord(replayJournal([], 'g-assaig'));
     room.d1.down = true;
+    const failedAt = room.now;
     const saved = await room.ordering.saveLink(LINK);
     assert.deepEqual(saved, { ok: true, gameId: 'g-assaig', link: LINK });
     assert.ok(room.rows.has('link:g-assaig'));
     assert.deepEqual(room.alarms, [room.now + RETRY_MS]);
+    // Admin hears the phones don't see it yet, since the first refusal.
+    assert.deepEqual((await room.ordering.status()).configMirror, { behind: true, sinceMs: failedAt });
     // Calls into the GameRoom before it's due don't hammer D1.
     room.ordering.called();
     await room.settle();
@@ -514,6 +530,7 @@ describe('the phones’ config in D1 (/ordering.json never wakes the GameRoom)',
     room.advance(RETRY_MS);
     assert.equal(await room.ordering.alarm(room.now), room.now + RETRY_MS);
     assert.equal(room.d1.statements, 2);
+    assert.deepEqual((await room.ordering.status()).configMirror, { behind: true, sinceMs: failedAt });
     // D1 back: the next alarm writes it, and wants no other.
     room.d1.down = false;
     room.advance(RETRY_MS);
@@ -521,6 +538,7 @@ describe('the phones’ config in D1 (/ordering.json never wakes the GameRoom)',
     assert.deepEqual(room.d1.written, [on(IDS.assaig)]);
     await room.settle();
     assert.equal(room.d1.statements, 3);
+    assert.deepEqual((await room.ordering.status()).configMirror, { behind: false, sinceMs: null });
   });
 
   it('D1 down: a call into the GameRoom once the retry is due writes it', async () => {

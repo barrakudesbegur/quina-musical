@@ -1,6 +1,7 @@
 // A player's phone asks for its orders' pushes (`POST /push/subscriptions`) and stops them (`DELETE
 // /push/subscriptions`): the bodies, checked with zod, and the subscription's id. The phone names its comandes customer
-// at the event (the order response's `customer`, or POST /customers): one link covers all that customer's orders there.
+// at the event (the order response's `customer`, or POST /customers) with comandes's `customerProof` for it (the route
+// verifies it: a missing or wrong one is a 403, not a 400): one link covers all that customer's orders there.
 // It sends its `PushSubscription.toJSON()`, made with the cloud's VAPID public key as its applicationServerKey
 // (GET /ordering.json's `push.vapidPublicKey`).
 import { z } from 'zod';
@@ -13,7 +14,10 @@ import { isAllowedPushEndpoint } from './push-endpoints.ts';
  */
 const comandesId = (prefix: 'evt' | 'cus'): z.ZodString => z.string().regex(new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$`, 'u'), `a ${prefix}_ id`);
 
-const Endpoint = z.string().refine(isAllowedPushEndpoint, 'an https endpoint of a known push service (FCM, Mozilla, Apple, WNS)');
+const Endpoint = z.string().refine(isAllowedPushEndpoint, 'an https endpoint of a known push service, with its path (FCM, Mozilla, Apple, WNS)');
+
+/** comandes's customer proof, as the phone got it; checked by the route (verifyCustomerProof), so only its size here. */
+const CustomerProof = z.string().max(100).optional();
 
 /** `PushSubscription.toJSON()`. */
 export const PushSubscriptionJson = z
@@ -25,11 +29,11 @@ export const PushSubscriptionJson = z
   .refine((subscription) => decodePushKeys(subscription.keys) !== null, { message: 'keys: a P-256 p256dh and a 16-byte auth, base64url', path: ['keys'] });
 
 /** `POST /push/subscriptions`. */
-export const SubscribeBody = z.object({ eventId: comandesId('evt'), customerId: comandesId('cus'), subscription: PushSubscriptionJson });
+export const SubscribeBody = z.object({ eventId: comandesId('evt'), customerId: comandesId('cus'), customerProof: CustomerProof, subscription: PushSubscriptionJson });
 export type SubscribeBody = z.infer<typeof SubscribeBody>;
 
-/** `DELETE /push/subscriptions`: the subscription's endpoint is enough to name it. */
-export const UnsubscribeBody = z.object({ eventId: comandesId('evt'), customerId: comandesId('cus'), endpoint: Endpoint });
+/** `DELETE /push/subscriptions`: the subscription's endpoint is enough to name it, with the customer's proof. */
+export const UnsubscribeBody = z.object({ eventId: comandesId('evt'), customerId: comandesId('cus'), customerProof: CustomerProof, endpoint: Endpoint });
 export type UnsubscribeBody = z.infer<typeof UnsubscribeBody>;
 
 /** A subscription's id: its endpoint's SHA-256, base64url (43 characters, where endpoints run to hundreds). */

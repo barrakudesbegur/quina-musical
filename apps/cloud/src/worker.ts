@@ -29,7 +29,7 @@ import {
 } from './domain/media-sync.ts';
 import { GameRoom, IDENTITY_HEADER } from './game-room.ts';
 // ── Ordering pushes (D401): comandes's webhooks and the players' Web Push subscriptions ──
-import { isOrderingPushPath, orderingPush } from './ordering/hooks-route.ts';
+import { isOrderingPushPath, orderingPush, pruneOrdering } from './ordering/hooks-route.ts';
 // ── end of ordering pushes ──
 // ---- Ordering through comandes (D401, D403, D404): agent B's routes ----
 import { orderingRoute } from './ordering/http.ts';
@@ -60,6 +60,12 @@ export default {
       return text(503, 'the cloud could not do that now: try again');
     }
   },
+  // ── Ordering pushes (D401): the hourly Cron Trigger (wrangler.jsonc `triggers`) deletes the push links idle past their
+  // 24 h and the orders past their 48 h in D1 (ordering/hooks-route.ts pruneOrdering); it never wakes the GameRoom ──
+  async scheduled(controller, env): Promise<void> {
+    await pruneOrdering(env, controller.scheduledTime);
+  },
+  // ── end of ordering pushes ──
 } satisfies ExportedHandler<WorkerEnv>;
 
 const routes = {

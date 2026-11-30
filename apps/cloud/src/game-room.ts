@@ -65,6 +65,7 @@ import {
 } from '@quina/protocol';
 import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
+import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
 import { OrderingRoom, type OrderingEnv } from './ordering/room.ts';
 
@@ -283,6 +284,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       fetchAsset: (path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')),
       fetch: (input, init) => fetch(input, init),
       secretKey: () => this.env.COMANDES_SECRET_KEY || null,
+      devHosts: () => devHostsOf(this.env),
       publishConfig: async (json) => void (await configStore.put(json, Date.now())),
       scheduleAlarm: (atMs) => this.scheduleAlarm(atMs),
       waitUntil: (promise) => this.ctx.waitUntil(promise),

@@ -15,16 +15,21 @@ import type { CardEntryType } from '@quina/protocol';
 import type { ClientKey } from '../../../../packages/comandes/index.ts';
 
 /**
- * Where comandes may be, since the PATCH carries the secret key there (the user's pick, 30 Nov): https on a host under
- * Barrakudes's domain (comandes.barrakudesbegur.org, comandes-staging.barrakudesbegur.org), or plain http on this machine,
- * where the local mock runs (tools/comandes-mock). Checked when a link is saved (ApiBase below) and again before each
- * PATCH (comandes.ts patchCardEntry), so a stored link can never send the key anywhere else.
+ * Where comandes may be, since the PATCH carries the secret key there: https on port 443 at exactly comandes's two
+ * hosts (production and staging; never any other name under the domain, nor a trailing dot, credentials, a query or a
+ * fragment), or, only where ORDERING_DEV_HOSTS is `true` (`wrangler dev`, the tests; never in wrangler.jsonc), plain http
+ * on this machine, where the local mock runs (tools/comandes-mock). Checked when a link is saved (the GameRoom, with
+ * its env's rule) and again before each PATCH (comandes.ts patchCardEntry), so a stored link can never send the key
+ * anywhere else; the PATCH never follows a redirect either.
  */
-export const COMANDES_DOMAIN = 'barrakudesbegur.org';
+export const COMANDES_HOSTS: ReadonlySet<string> = new Set(['comandes.barrakudesbegur.org', 'comandes-staging.barrakudesbegur.org']);
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1']);
 
-/** Why a comandes API base can't be used, or null. */
-export function apiBaseProblem(value: string): string | null {
+/** Whether this env takes comandes on this machine (ORDERING_DEV_HOSTS: `true` in `wrangler dev` and the tests only). */
+export const devHostsOf = (env: { ORDERING_DEV_HOSTS?: string }): boolean => env.ORDERING_DEV_HOSTS === 'true';
+
+/** Why a comandes API base can't be used, or null. `devHosts`: plain http on localhost and 127.0.0.1 is taken too. */
+export function apiBaseProblem(value: string, devHosts: boolean): string | null {
   let url: URL;
   try {
     url = new URL(value);
@@ -32,10 +37,11 @@ export function apiBaseProblem(value: string): string | null {
     return 'not a URL';
   }
   if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') return 'no user, password, query or fragment';
-  const host = url.hostname.toLowerCase();
-  if (url.protocol === 'https:' && host.endsWith(`.${COMANDES_DOMAIN}`)) return null;
-  if (url.protocol === 'http:' && LOCAL_HOSTS.has(host)) return null;
-  return `https on *.${COMANDES_DOMAIN} only (http just for localhost)`;
+  // URL lowercases the host and drops a default port (https://…:443 has port '').
+  if (url.protocol === 'https:' && url.port === '' && COMANDES_HOSTS.has(url.hostname)) return null;
+  if (devHosts && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname)) return null;
+  const hosts = [...COMANDES_HOSTS].join(' or ');
+  return devHosts ? `https on ${hosts} only (or http on localhost)` : `https on ${hosts} only`;
 }
 
 /** comandes's API base, trimmed, without a trailing slash: `https://comandes.barrakudesbegur.org/v1`. */
@@ -46,7 +52,8 @@ export const ApiBase = z
   .max(200)
   .transform((value) => value.replace(/\/+$/, ''))
   .superRefine((value, ctx) => {
-    const problem = apiBaseProblem(value);
+    // Any host some cloud takes: the GameRoom checks a saved link against its own env's rule (devHostsOf).
+    const problem = apiBaseProblem(value, true);
     if (problem !== null) ctx.addIssue({ code: 'custom', message: problem });
   });
 

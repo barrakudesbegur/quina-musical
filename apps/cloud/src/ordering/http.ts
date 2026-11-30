@@ -3,6 +3,7 @@
 // never the GameRoom; and Admin's API (api.ts), answered by the edition's GameRoom (room.ts).
 import { ORDERING_CONFIG_MAX_AGE_S, ORDERING_CONFIG_PATH } from '@quina/protocol';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './api.ts';
+import { readCappedBody } from './body.ts';
 import { PublicConfigStore } from './public-config-store.ts';
 import { servedConfig, type PublicOrderingConfig } from './public-config.ts';
 import type { OrderingRouteName } from './route-table.ts';
@@ -49,7 +50,7 @@ export async function orderingRoute(name: OrderingRouteName, request: Request, e
 
 /**
  * GET /ordering.json: hundreds of phones open the player on the night, so it is kept in the edge's cache (the Cache API,
- * per data centre; it does nothing on workers.dev) for ORDERING_CONFIG_MAX_AGE_S, as phones keep it, and a miss reads
+ * per data centre, on the custom domain) for ORDERING_CONFIG_MAX_AGE_S, as phones keep it, and a miss reads
  * D1's row (one row read), never the GameRoom. No row yet is ordering off. D1 failing is 503, never cached, so a phone
  * keeps the config it has rather than hiding the bar corner. A saved link drops this data centre's copy at once (the
  * tech's, likely the venue's too), after the GameRoom has written the row; elsewhere it follows within that time.
@@ -80,12 +81,10 @@ async function orderingConfig(request: Request, env: OrderingConfigEnv, ctx: Exe
 const configCacheKey = (request: Request): Request => new Request(new URL(ORDERING_CONFIG_PATH, request.url).toString());
 
 async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; issue: string }> {
-  const declared = Number(request.headers.get('content-length') ?? 0);
-  if (declared > MAX_LINK_BYTES) return { ok: false, issue: `at most ${String(MAX_LINK_BYTES)} bytes` };
-  const text = await request.text();
-  if (text.length > MAX_LINK_BYTES) return { ok: false, issue: `at most ${String(MAX_LINK_BYTES)} bytes` };
+  const body = await readCappedBody(request, MAX_LINK_BYTES);
+  if (body === null) return { ok: false, issue: `at most ${String(MAX_LINK_BYTES)} bytes` };
   try {
-    const value: unknown = JSON.parse(text);
+    const value: unknown = JSON.parse(new TextDecoder().decode(body));
     return { ok: true, value };
   } catch {
     return { ok: false, issue: 'not JSON' };

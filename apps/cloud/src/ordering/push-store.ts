@@ -33,7 +33,8 @@ export interface OrderUpdate {
 /** A webhook to act on, with the order's status before it (null: the first heard of it); or one to drop. */
 export type RecordedUpdate = { outcome: 'new'; before: OrderStatus | null } | { outcome: 'duplicate' | 'stale' };
 
-export type AddLinkOutcome = 'added' | 'renewed' | 'tooManyForCustomer' | 'tooManyForSubscription';
+/** A new link, a renewed one, a new one that freed the customer's link used longest ago (at the cap), or none: the phone follows too many customers. */
+export type AddLinkOutcome = 'added' | 'renewed' | 'replacedOldest' | 'tooManyForSubscription';
 
 /** A status as recordOrderUpdate stored it: one of comandes's, or 'unknown' for one this cloud doesn't know yet. */
 const StoredStatus = z.enum([...ORDER_STATUSES, 'unknown']);
@@ -102,13 +103,19 @@ export class PushStore {
   }
 
   /**
-   * Links a phone to a customer, within the caps, as one transaction: the counts, then an upsert that checks the same
-   * caps for a new link (so two racing requests can't both pass one). A link already there is renewed: its last use
-   * becomes now, written only when the stored one is touchEveryMs old (its keys stay: an endpoint's never change).
-   * Writes 2 rows when added (the row and its index entry), at most 1 when renewed, none when refused.
+   * Links a phone to a customer, as one transaction: the counts; then, when the customer already has
+   * maxSubscriptionsPerCustomer phones, the one used longest ago is freed (so the customer's real phone is never locked
+   * out by stale or stray links); then an upsert that checks the caps again (so two racing requests can't both pass
+   * one). A phone that already follows maxCustomersPerSubscription customers is refused, and frees nothing. A link
+   * already there is renewed: its last use becomes now, written only when the stored one is touchEveryMs old (its keys
+   * stay: an endpoint's never change). Rows written, as local D1 counts them (an insert or update also counts each index
+   * entry it writes, a delete only the row): 3 when added (the row, push_links_by_sub, push_links_by_used), 4 when it
+   * frees one, 2 when renewed (the row and its used_at entry; none within touchEveryMs), none when refused.
    */
   async addLink(link: PushLink): Promise<AddLinkOutcome> {
     const { eventId, customerId, subId } = link;
+    const maxPhones = ORDER_PUSHES.maxSubscriptionsPerCustomer;
+    const maxCustomers = ORDER_PUSHES.maxCustomersPerSubscription;
     const counts = this.db
       .prepare(
         `SELECT
@@ -117,6 +124,16 @@ export class PushStore {
            (SELECT COUNT(*) FROM push_links WHERE event_id = ?1 AND customer_id = ?2 AND sub_id = ?3) AS exists_now`,
       )
       .bind(eventId, customerId, subId);
+    const freeOldest = this.db
+      .prepare(
+        `DELETE FROM push_links
+         WHERE event_id = ?1 AND customer_id = ?2
+           AND sub_id = (SELECT sub_id FROM push_links WHERE event_id = ?1 AND customer_id = ?2 ORDER BY used_at, created_at, sub_id LIMIT 1)
+           AND NOT EXISTS (SELECT 1 FROM push_links WHERE event_id = ?1 AND customer_id = ?2 AND sub_id = ?3)
+           AND (SELECT COUNT(*) FROM push_links WHERE event_id = ?1 AND customer_id = ?2) >= ?4
+           AND (SELECT COUNT(*) FROM push_links WHERE sub_id = ?3) < ?5`,
+      )
+      .bind(eventId, customerId, subId, maxPhones, maxCustomers);
     const upsert = this.db
       .prepare(
         `INSERT INTO push_links (event_id, customer_id, sub_id, endpoint, p256dh, auth, created_at, used_at)
@@ -127,17 +144,16 @@ export class PushStore {
          ON CONFLICT (event_id, customer_id, sub_id) DO UPDATE SET used_at = excluded.used_at
          WHERE push_links.used_at <= excluded.used_at - ?10`,
       )
-      .bind(eventId, customerId, subId, link.endpoint, link.p256dh, link.auth, link.usedAtMs, ORDER_PUSHES.maxSubscriptionsPerCustomer, ORDER_PUSHES.maxCustomersPerSubscription, ORDER_PUSHES.touchEveryMs);
-    const [before, written] = await this.db.batch([counts, upsert]);
+      .bind(eventId, customerId, subId, link.endpoint, link.p256dh, link.auth, link.usedAtMs, maxPhones, maxCustomers, ORDER_PUSHES.touchEveryMs);
+    const [before, freed, written] = await this.db.batch([counts, freeOldest, upsert]);
     const c = LinkCounts.parse(before?.results[0]);
     if (c.exists_now > 0) return 'renewed';
-    if (c.for_customer >= ORDER_PUSHES.maxSubscriptionsPerCustomer) return 'tooManyForCustomer';
-    if (c.for_sub >= ORDER_PUSHES.maxCustomersPerSubscription) return 'tooManyForSubscription';
+    if (c.for_sub >= maxCustomers) return 'tooManyForSubscription';
     if (written?.meta.changes !== 1) throw new Error(`push link for ${customerId} not written, with room for it`);
-    return 'added';
+    return freed?.meta.changes === 1 ? 'replacedOldest' : 'added';
   }
 
-  /** Notes that pushes reached these links, for those whose last use is older than touchEveryMs (1 row each). */
+  /** Notes that pushes reached these links, for those whose last use is older than touchEveryMs (2 rows each: the row and its used_at entry). */
   async touch(links: readonly PushLink[], nowMs: number): Promise<void> {
     const stale = links.filter((link) => nowMs - link.usedAtMs >= ORDER_PUSHES.touchEveryMs);
     if (stale.length === 0) return;
@@ -160,7 +176,10 @@ export class PushStore {
     return meta.changes;
   }
 
-  /** Deletes links idle past their 24 h and orders past the memory (one batch; reads each table once). */
+  /**
+   * Deletes the links idle past linkIdleMs and the orders past orderMemoryMs (one batch), each DELETE through its index
+   * (migrations/ordering/0003): it reads only the rows it deletes. The Worker's hourly Cron Trigger runs it.
+   */
   async prune(nowMs: number): Promise<{ links: number; orders: number }> {
     const [links, orders] = await this.db.batch([
       this.db.prepare('DELETE FROM push_links WHERE used_at <= ?1').bind(nowMs - ORDER_PUSHES.linkIdleMs),

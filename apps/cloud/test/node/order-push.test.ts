@@ -1,14 +1,15 @@
 // The order push's message (packages/protocol/order-push.ts): its texts, its declarative JSON, and the service worker's
 // reader. And the cloud's rules around it: which webhook pushes what, which endpoints and statuses mean what, the
-// retry, and the subscribe routes' rate limit.
+// retry, the subscribe routes' rate limit and the current event they take.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildOrderPush, orderPushPath, readOrderPush, type OrderPushInput } from '../../../../packages/protocol/order-push.ts';
 import { ORDER_PUSHES } from '../../src/ordering/push-config.ts';
-import { generateVapidKeys, importVapidKey } from '../../src/ordering/push-crypto.ts';
-import { isAllowedPushEndpoint } from '../../src/ordering/push-endpoints.ts';
+import { CurrentEvent } from '../../src/ordering/current-event.ts';
+import { base64UrlEncode, generateVapidKeys, importVapidKey, isOnCurve } from '../../src/ordering/push-crypto.ts';
+import { isAllowedPushEndpoint, pushServiceOf } from '../../src/ordering/push-endpoints.ts';
 import { outcomeOf, pushTopic, sendPush, type SendDeps, type VapidSigner } from '../../src/ordering/push-send.ts';
-import { KeyedRate } from '../../src/ordering/subscriptions-rate.ts';
+import { addressKey, KeyedRate } from '../../src/ordering/subscriptions-rate.ts';
 import { pushFor, stillWorthPushing } from '../../src/ordering/webhooks.ts';
 import type { OrderSummary } from '../../../../packages/comandes/index.ts';
 import { fakeBrowser } from '../support/push-browser.ts';
@@ -131,32 +132,64 @@ describe('pushFor', () => {
 });
 
 describe('isAllowedPushEndpoint', () => {
-  it('takes the browsers’ push services and nothing else', () => {
-    for (const ok of [
-      'https://fcm.googleapis.com/fcm/send/abc:APA91b',
-      'https://fcm.googleapis.com/wp/abc',
-      'https://updates.push.services.mozilla.com/wpush/v2/gAAAA',
-      'https://web.push.apple.com/QGuQyavXutnMH',
-      'https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB',
-    ]) {
+  it('takes the browsers’ push services, each with its subscriptions’ path, and nothing else', () => {
+    for (const [ok, service] of [
+      ['https://fcm.googleapis.com/fcm/send/abc:APA91b', 'FCM'],
+      ['https://fcm.googleapis.com/wp/abc', 'FCM'],
+      ['https://fcm.googleapis.com:443/fcm/send/abc', 'FCM'],
+      ['https://updates.push.services.mozilla.com/wpush/v2/gAAAA', 'Mozilla'],
+      ['https://updates.push.services.mozilla.com/wpush/v1/gAAAA', 'Mozilla'],
+      ['https://web.push.apple.com/QGuQyavXutnMH', 'Apple'],
+      ['https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB', 'WNS'],
+    ] as const) {
+      assert.equal(pushServiceOf(ok)?.name, service, ok);
       assert.equal(isAllowedPushEndpoint(ok), true, ok);
     }
     for (const bad of [
       'not a url',
       'http://fcm.googleapis.com/fcm/send/x',
       'https://fcm.googleapis.com.evil.example/x',
+      'https://fcm.googleapis.com./fcm/send/x',
+      'https://fcm.googleapis.com\\@evil.com/x',
       'https://android.googleapis.com/gcm/send/x',
       'https://storage.googleapis.com/x',
       'https://push.apple.com/x',
       'https://evilpush.apple.com/x',
       'https://a@web.push.apple.com/x',
       'https://web.push.apple.com:444/x',
+      'https://fcm.googleapis.com:8443/fcm/send/x',
       'https://10.0.0.1/x',
       'https://[::1]/x',
-      `https://fcm.googleapis.com/${'a'.repeat(1024)}`,
+      `https://fcm.googleapis.com/fcm/send/${'a'.repeat(1024)}`,
+      // A push service's host, but not its subscriptions' path (another API there, or none).
+      'https://fcm.googleapis.com/x',
+      'https://fcm.googleapis.com/fcm/send/',
+      'https://fcm.googleapis.com/v1/projects/p/messages:send',
+      'https://updates.push.services.mozilla.com/x',
+      'https://updates.push.services.mozilla.com/wpush/v3/x',
+      'https://api.push.apple.com/3/device/x',
+      'https://web.push.apple.com/',
+      'https://web.push.apple.com/a/b',
+      'https://web.push.apple.com/x?y=1',
+      'https://wns2-par02p.notify.windows.com/x',
+      'https://wns2-par02p.notify.windows.com/w/',
+      'https://wns2-par02p.notify.windows.com/w/x?token=1',
+      'https://web.push.apple.com/x#frag',
     ]) {
       assert.equal(isAllowedPushEndpoint(bad), false, bad);
     }
+  });
+});
+
+describe('isOnCurve', () => {
+  it('takes a real p256dh key and refuses 65 bytes off the curve (the security review’s probe, r-scripts/offcurve.ts)', async () => {
+    const real = (await fakeBrowser('https://fcm.googleapis.com/fcm/send/1')).subscription.keys.p256dh;
+    const decoded = Uint8Array.from(atob(real.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+    assert.equal(await isOnCurve(decoded), true);
+    const off = new Uint8Array(65).fill(1);
+    off[0] = 4;
+    assert.equal(await isOnCurve(off), false);
+    assert.equal(await isOnCurve(new Uint8Array(0)), false);
   });
 });
 
@@ -203,7 +236,18 @@ describe('sendPush', () => {
     const sent: number[] = [];
     const counting: SendDeps = { ...deps([], waits), fetcher: async () => (sent.push(1), new Response(null, { status: 201 })) };
     assert.deepEqual(await sendPush({ endpoint: 'https://example.com/push', ...keys }, '{}', options, signer, counting), { outcome: 'invalid', status: null });
-    assert.deepEqual(await sendPush({ endpoint: 'https://fcm.googleapis.com/x', p256dh: 'AAAA', auth: keys.auth }, '{}', options, signer, counting), { outcome: 'invalid', status: null });
+    assert.deepEqual(await sendPush({ endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'AAAA', auth: keys.auth }, '{}', options, signer, counting), { outcome: 'invalid', status: null });
+    assert.equal(sent.length, 0);
+  });
+
+  it('never throws for a key WebCrypto refuses as it encrypts (off the curve): it is invalid, so the link goes', async () => {
+    const signer = await vapid();
+    const off = new Uint8Array(65).fill(1);
+    off[0] = 4;
+    const target = { endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: base64UrlEncode(off), auth: base64UrlEncode(new Uint8Array(16)) };
+    const sent: number[] = [];
+    const counting: SendDeps = { ...deps([], []), fetcher: async () => (sent.push(1), new Response(null, { status: 201 })) };
+    assert.deepEqual(await sendPush(target, '{}', options, signer, counting), { outcome: 'invalid', status: null });
     assert.equal(sent.length, 0);
   });
 
@@ -212,6 +256,41 @@ describe('sendPush', () => {
     assert.match(topic, /^[A-Za-z0-9_-]{32}$/);
     assert.equal(await pushTopic('ord_01JABC'), topic);
     assert.notEqual(await pushTopic('ord_01JABD'), topic);
+  });
+});
+
+describe('addressKey', () => {
+  it('counts an IPv4 address as it is and an IPv6 one by its /64, however it is written', () => {
+    assert.equal(addressKey('203.0.113.5'), '203.0.113.5');
+    for (const ip of ['2001:db8:abcd:12::1', '2001:0db8:abcd:0012:ffff:1:2:3', '2001:DB8:ABCD:12:0:0:0:9', '2001:db8:abcd:12::1%en0']) assert.equal(addressKey(ip), '2001:db8:abcd:12::/64', ip);
+    assert.equal(addressKey('2001:db8:abcd:13::1'), '2001:db8:abcd:13::/64');
+    assert.equal(addressKey('2001:db8::'), '2001:db8:0:0::/64');
+    assert.equal(addressKey('::ffff:198.51.100.7'), '198.51.100.7', 'IPv4-mapped');
+    // Not an address: its own key.
+    for (const other of ['unknown', '1::2::3', '1:2:3:4:5:6:7:8:9', '2001:db8::zz']) assert.equal(addressKey(other), other);
+  });
+});
+
+describe('CurrentEvent', () => {
+  it('reads once per TTL, shares a read on its way, and keeps no failure', async () => {
+    const current = new CurrentEvent(30_000);
+    const reads: string[] = [];
+    let next: string | null = 'evt_a';
+    const read = () => {
+      reads.push('read');
+      return Promise.resolve(next);
+    };
+    const t = 1_000_000;
+    assert.deepEqual(await Promise.all([current.get(t, read), current.get(t, read)]), ['evt_a', 'evt_a']);
+    next = 'evt_b';
+    assert.equal(await current.get(t + 29_999, read), 'evt_a');
+    assert.equal(reads.length, 1);
+    assert.equal(await current.get(t + 30_000, read), 'evt_b');
+    next = null;
+    assert.equal(await current.get(t + 60_000, read), null, 'ordering off');
+    await assert.rejects(current.get(t + 90_000, () => Promise.reject(new Error('D1 down'))));
+    assert.equal(await current.get(t + 90_001, read), null);
+    assert.equal(reads.length, 4);
   });
 });
 

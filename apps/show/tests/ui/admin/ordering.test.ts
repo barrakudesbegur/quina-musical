@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GamePlan } from '@quina/protocol';
 import type { OrderingStatus } from '../../../../cloud/src/ordering/api.ts';
-import { DEFAULT_API_BASE, bodyOf, entryViews, euros, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
+import { DEFAULT_API_BASE, bodyOf, entryViews, euros, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
 import { fetchStatus, saveLink, syncNow, type OrderingFetch } from '../../../../admin/ordering/data.ts';
 import { C } from '../../../../admin/ordering/strings.ts';
 import { routeFromHash } from '../../../../admin/logic/route.ts';
@@ -62,6 +62,8 @@ function statusDuringQuina3(overrides: Partial<OrderingStatus> = {}): OrderingSt
     ],
     retry: null,
     syncing: false,
+    configMirror: { behind: false, sinceMs: null },
+    devHosts: false,
     ...overrides,
   };
 }
@@ -82,15 +84,25 @@ test('the form: a new one is on, at comandes’s production API; a saved link fi
 });
 
 test('the fields the cloud would refuse, by its own check', () => {
-  assert.deepEqual([...fieldIssues(formOf(LINK))], []);
-  assert.deepEqual([...fieldIssues(formOf(null))].sort(), ['clientKey', 'especial', 'eventId', 'normal']);
+  assert.deepEqual([...fieldIssues(formOf(LINK), false)], []);
+  assert.deepEqual([...fieldIssues(formOf(null), false)].sort(), ['clientKey', 'especial', 'eventId', 'normal']);
   const wrong = { ...formOf(LINK), apiBase: 'http://comandes.barrakudesbegur.org/v1', clientKey: 'csk_live_oops', especial: 'ent_x' };
-  assert.deepEqual([...fieldIssues(wrong)].sort(), ['apiBase', 'clientKey', 'especial']);
-  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'http://localhost:8711/v1' })], [], 'the local mock');
-  // The secret key goes only to comandes: https under barrakudesbegur.org (the staging server too).
-  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'https://comandes-staging.barrakudesbegur.org/v1' })], []);
-  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'https://comandes.example.org/v1' })], ['apiBase']);
-  assert.equal(C.link.errors.apiBase, 'Només https a *.barrakudesbegur.org (o http a localhost).');
+  assert.deepEqual([...fieldIssues(wrong, false)].sort(), ['apiBase', 'clientKey', 'especial']);
+  // The local mock: only on a cloud that takes it (its status's devHosts: wrangler dev, the tests).
+  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'http://localhost:8711/v1' }, true)], [], 'the local mock');
+  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'http://localhost:8711/v1' }, false)], ['apiBase'], 'deployed');
+  // The secret key goes only to comandes: https at its two hosts, production and staging, nothing else under the domain.
+  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'https://comandes-staging.barrakudesbegur.org/v1' }, false)], []);
+  for (const apiBase of ['https://comandes.example.org/v1', 'https://fitxes.barrakudesbegur.org/v1', 'https://comandes.barrakudesbegur.org./v1']) {
+    assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase }, false)], ['apiBase'], apiBase);
+  }
+  assert.equal(fieldError('apiBase', false), 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org.');
+  assert.equal(fieldError('apiBase', true), 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org (o http a localhost).');
+  assert.equal(fieldError('clientKey', true), C.link.errors.clientKey);
+});
+
+test('the phones’ copy of the link, behind: one short line', () => {
+  assert.equal(C.mirrorBehind, 'Els mòbils encara no ho veuen: reintentant');
 });
 
 test('prices as every screen writes them', () => {

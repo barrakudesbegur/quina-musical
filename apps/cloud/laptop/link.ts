@@ -38,7 +38,7 @@ import { Uploader, type UploaderState } from './uploader.ts';
 export interface LinkOptions {
   /** The relay's WebSocket, for example ws://localhost:5174/ws. */
   relayUrl: string;
-  /** The GameRoom's laptop endpoint, for example wss://quina-cloud.example.workers.dev/ws/show. */
+  /** The GameRoom's laptop endpoint, for example wss://quina.barrakudesbegur.org/ws/show. */
   cloudUrl: string;
   /** The Access service token headers (CF-Access-Client-Id, CF-Access-Client-Secret); none for wrangler dev. */
   cloudHeaders: Record<string, string>;

@@ -6,7 +6,9 @@
   "name": "quina-cloud",
   "main": "src/worker.ts",
   "compatibility_date": "2026-11-01",
-  "workers_dev": true,
+  // Only the custom domain below serves the Worker: the laptop and the Mac app use QUINA_CLOUD_URL
+  // (wss://quina.barrakudesbegur.org), and a workers.dev name would be one more public way in, past the domain's rules.
+  "workers_dev": false,
   // The cloud's hostnames, so Access can protect paths (/api, /ws/console, /ws/show) and leave /feed public.
   // quina: the one name (D337): the printed QR codes (D76; it replaced last year's GitHub Pages CNAME, see
   // docs/deploy-plan.md step 7 for the undo), the organizers and the laptop. The old quina-dev name was retired by
@@ -60,6 +62,10 @@
   // Worker goes out. Tests use a local D1 with the same migrations (vitest.config.ts). The secrets:
   // COMANDES_WEBHOOK_SECRET (comandes's `whsec_…` for /hooks/comandes) and VAPID_PRIVATE_KEY.
   "d1_databases": [{ "binding": "ORDERING_DB", "database_name": "quina-ordering", "database_id": "96de3c81-466a-459d-b031-b01dd3f9e2ef", "migrations_dir": "migrations/ordering" }],
+  // The hourly prune (src/worker.ts `scheduled`): push links go 24 h after their last use and orders 48 h after their
+  // last update, whether or not anyone calls the Worker (personal data kept only as long as it's needed). Minute 17,
+  // off the hour's peak. One invocation an hour, two D1 statements; Workers Free allows 5 Cron Triggers per account.
+  "triggers": { "crons": ["17 * * * *"] },
   // ── end of ordering pushes ──
   "observability": { "enabled": true }
 }

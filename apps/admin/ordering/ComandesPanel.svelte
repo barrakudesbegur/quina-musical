@@ -1,7 +1,8 @@
 <!-- «Comandes» (D401, D403, D404): the current Game's link to comandes (its API, client key, event and two card
      entries, and the on/off switch), what the cloud computes now for each card entry (its price and availability, D403),
      its last sync to comandes, and «Sincronitza ara». Only Admin served from the cloud has it: the link lives in the
-     cloud's GameRoom. The status is read again every ORDERING_POLL_MS while the page is visible. Design system
+     cloud's GameRoom. The status is read again every ORDERING_POLL_MS while the page is visible; while D1 refuses the
+     phones' copy of the link (configMirror.behind), one line says the phones don't see it yet. Design system
      components, all silent (Admin has no UI sounds, D208); no animation of its own. -->
 <script module lang="ts">
   import type { NoticePreset } from '../../../packages/ui/components/types.ts';
@@ -24,7 +25,7 @@
   import type { PrintedCardType } from '../../../packages/ui/data/card-types.ts';
   import type { OrderingStatus } from '../../cloud/src/ordering/api.ts';
   import { fetchStatus, saveLink, syncNow, type OrderingFetch } from './data.ts';
-  import { LINK_FIELDS, ORDERING_POLL_MS, bodyOf, entryViews, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts, type LinkField, type LinkForm } from './logic.ts';
+  import { LINK_FIELDS, ORDERING_POLL_MS, bodyOf, entryViews, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts, type LinkField, type LinkForm } from './logic.ts';
   import { C } from './strings.ts';
 
   let { cloud, plan, types }: { cloud: boolean; plan: GamePlan | null; types: readonly PrintedCardType[] } = $props();
@@ -42,7 +43,8 @@
   let sync = $state<{ kind: 'idle' | 'syncing' | 'done' } | { kind: 'failed'; status: number }>({ kind: 'idle' });
   const inputs = $state<Partial<Record<LinkField, HTMLInputElement | HTMLTextAreaElement>>>({});
 
-  const issues = $derived(fieldIssues(form));
+  const devHosts = $derived(status?.devHosts ?? false);
+  const issues = $derived(fieldIssues(form, devHosts));
   const shownInvalid = (field: LinkField): boolean => issues.has(field) && (blurred[field] || submitted);
   const saved = $derived(status ? formSaved(form, status.link) : false);
   const entries = $derived(status ? entryViews(status, plan, types) : []);
@@ -131,6 +133,9 @@
     {/if}
   {:else}
     <p class="panel__help">{status.gameId !== null ? C.game(status.gameId) : C.noGame}</p>
+    {#if status.configMirror.behind}
+      <Notice {...LOOKS.warn} text={C.mirrorBehind} />
+    {/if}
 
     <form class="comandes__form" onsubmit={submit} novalidate>
       <fieldset class="comandes__fieldset">
@@ -145,7 +150,7 @@
             {#each group as field (field)}
               <TextField
                 label={C.link.fields[field]}
-                hint={shownInvalid(field) ? C.link.errors[field] : C.link.hints[field]}
+                hint={shownInvalid(field) ? fieldError(field, devHosts) : C.link.hints[field]}
                 invalid={shownInvalid(field)}
                 bind:value={form[field]}
                 bind:element={inputs[field]}

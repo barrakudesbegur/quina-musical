@@ -4,6 +4,7 @@
 // apps/show/tests/ui/admin/ordering.test.ts.
 import { CARD_ENTRY_TYPES, type CardEntryType, type GamePlan } from '@quina/protocol';
 import { OrderingLinkSchema, type OrderingLink, type OrderingProblem, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
+import { apiBaseProblem } from '../../cloud/src/ordering/link.ts';
 import type { SaleMoment, SaleWindow } from '../../cloud/src/ordering/sale-windows.ts';
 import { formatClock } from '../../../packages/rules/time.ts';
 import { roundAt, roundTitle } from '../../../packages/ui/plan.ts';
@@ -40,10 +41,13 @@ export function bodyOf(form: LinkForm): Record<string, unknown> {
   return { enabled: form.enabled, apiBase: form.apiBase, clientKey: form.clientKey, eventId: form.eventId, cardEntries: { normal: form.normal, especial: form.especial } };
 }
 
-/** The fields the cloud would refuse, by the same check (empty: it would take it). */
-export function fieldIssues(form: LinkForm): ReadonlySet<LinkField> {
+/**
+ * The fields the cloud would refuse, by the same check (empty: it would take it). `devHosts`: the cloud also takes
+ * comandes on http at localhost (its status says so; only `wrangler dev` and the tests).
+ */
+export function fieldIssues(form: LinkForm, devHosts: boolean): ReadonlySet<LinkField> {
   const parsed = OrderingLinkSchema.safeParse(bodyOf(form));
-  if (parsed.success) return new Set();
+  if (parsed.success) return apiBaseProblem(parsed.data.apiBase, devHosts) === null ? new Set() : new Set(['apiBase']);
   const out = new Set<LinkField>();
   for (const issue of parsed.error.issues) {
     const [first, second] = issue.path;
@@ -52,6 +56,11 @@ export function fieldIssues(form: LinkForm): ReadonlySet<LinkField> {
     if (known !== undefined) out.add(known);
   }
   return out;
+}
+
+/** A field's error, as the cloud's rule for it reads here. */
+export function fieldError(field: LinkField, devHosts: boolean): string {
+  return field === 'apiBase' && devHosts ? C.link.apiBaseDevError : C.link.errors[field];
 }
 
 /** The form says what the Game's link already says (trimmed, as the cloud keeps it). */

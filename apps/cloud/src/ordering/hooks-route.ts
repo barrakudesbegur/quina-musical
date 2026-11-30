@@ -2,18 +2,25 @@
 // - `POST /hooks/comandes`: comandes's signed webhooks (Standard Webhooks). Verified, then dropped when a duplicate or
 //   stale, else recorded; answered at once, and the pushes go out after the answer (ctx.waitUntil), to every phone that
 //   follows the order's customer.
-// - `POST /push/subscriptions` `{ eventId, customerId, subscription }`: a phone follows a customer's orders at an event.
-//   `DELETE /push/subscriptions` `{ eventId, customerId, endpoint }`: it stops.
-// Their rows are in D1 (ORDERING_DB, push-store.ts), never in the GameRoom: these routes never wake it.
-import { ORDER_WEBHOOK_TYPES, WebhookPayloadSchema, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
+// - `POST /push/subscriptions` `{ eventId, customerId, customerProof, subscription }`: a phone follows its customer's
+//   orders at the current Game's comandes event. `customerProof` is comandes's proof that the phone is that customer
+//   (packages/comandes/customer-proof.ts, checked with COMANDES_PROOF_KEY), so nobody follows someone else's orders.
+//   `DELETE /push/subscriptions` `{ eventId, customerId, customerProof, endpoint }`: it stops (the proof again, so
+//   nobody unlinks someone else).
+// Their rows are in D1 (ORDERING_DB, push-store.ts), never in the GameRoom: these routes never wake it. The Worker's
+// hourly Cron Trigger deletes what is past its time (pruneOrdering).
+import { ORDER_WEBHOOK_TYPES, verifyCustomerProof, WebhookPayloadSchema, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
 import { verifyWebhook, WEBHOOK_HEADERS } from '../../../../packages/comandes/webhooks.ts';
 import { buildOrderPush, type OrderPushHandover, type OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
+import { readCappedBody } from './body.ts';
+import { CurrentEvent } from './current-event.ts';
+import { PublicConfigStore } from './public-config-store.ts';
 import { ORDER_PUSHES } from './push-config.ts';
-import { importVapidKey } from './push-crypto.ts';
+import { base64UrlDecode, importVapidKey, isOnCurve } from './push-crypto.ts';
 import { pushTopic, sendPush, type PushResult, type VapidSigner } from './push-send.ts';
 import { PushStore, type PushLink } from './push-store.ts';
 import { SubscribeBody, subscriptionId, UnsubscribeBody } from './subscriptions.ts';
-import { KeyedRate } from './subscriptions-rate.ts';
+import { addressKey, KeyedRate } from './subscriptions-rate.ts';
 import { pushFor, stillWorthPushing } from './webhooks.ts';
 
 /** What these routes need of the Worker's environment (wrangler.jsonc, and the secrets). */
@@ -30,6 +37,8 @@ export interface OrderingPushEnv {
   VAPID_PRIVATE_KEY?: string;
   /** Var: the VAPID `sub`, the contact push services see: https://quina.barrakudesbegur.org. */
   VAPID_SUBJECT: string;
+  /** Secret: comandes's proof key for quina, `cpr_…`, which checks a phone's customerProof. Without it the subscriptions answer 503. */
+  COMANDES_PROOF_KEY?: string;
 }
 
 const HOOK_PATH = '/hooks/comandes';
@@ -40,16 +49,16 @@ export function isOrderingPushPath(pathname: string): boolean {
   return pathname === HOOK_PATH || pathname === SUBSCRIPTIONS_PATH;
 }
 
-/** This isolate's rate limits and last prune (best effort, subscriptions-rate.ts). */
-const perIp = new KeyedRate(ORDER_PUSHES.rate.perIp, ORDER_PUSHES.rate.windowMs, ORDER_PUSHES.rate.maxKeys);
+/** This isolate's rate limits (best effort, subscriptions-rate.ts) and the current Game's event (current-event.ts). */
+const perAddress = new KeyedRate(ORDER_PUSHES.rate.perIp, ORDER_PUSHES.rate.windowMs, ORDER_PUSHES.rate.maxKeys);
 const perSubscription = new KeyedRate(ORDER_PUSHES.rate.perSubscription, ORDER_PUSHES.rate.windowMs, ORDER_PUSHES.rate.maxKeys);
-let lastPruneMs = 0;
+const currentEvent = new CurrentEvent(ORDER_PUSHES.currentEventTtlMs);
 
 export async function orderingPush(request: Request, env: OrderingPushEnv, ctx: ExecutionContext): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === HOOK_PATH) return request.method === 'POST' ? receiveWebhook(request, env, ctx) : methodNotAllowed('POST');
-  if (request.method === 'POST') return subscribe(request, env, ctx);
-  if (request.method === 'DELETE') return unsubscribe(request, env, ctx);
+  if (request.method === 'POST') return subscribe(request, env);
+  if (request.method === 'DELETE') return unsubscribe(request, env);
   return methodNotAllowed('POST, DELETE');
 }
 
@@ -61,7 +70,7 @@ export async function orderingPush(request: Request, env: OrderingPushEnv, ctx: 
 async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: ExecutionContext): Promise<Response> {
   const secret = env.COMANDES_WEBHOOK_SECRET;
   if (secret === undefined || secret === '') return problem(503, 'notConfigured', 'COMANDES_WEBHOOK_SECRET is not set');
-  const body = await readBody(request, ORDER_PUSHES.maxHookBytes);
+  const body = await readCappedBody(request, ORDER_PUSHES.maxHookBytes);
   if (body === null) return problem(413, 'tooLarge', `a webhook of at most ${kb(ORDER_PUSHES.maxHookBytes)}`);
   const nowMs = Date.now();
   const verified = await verifyWebhook({ headers: request.headers, body, secret, nowSec: Math.floor(nowMs / 1000) });
@@ -124,7 +133,6 @@ async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: Executi
       }),
     );
   }
-  maybePrune(ctx, store, nowMs);
   return json({ ok: true, push });
 }
 
@@ -151,9 +159,15 @@ async function pushOrder(env: OrderingPushEnv, store: PushStore, work: OrderPush
   );
   const options = { ttlSec: ORDER_PUSHES.ttlSec[push], urgency: ORDER_PUSHES.urgency[push], topic: await pushTopic(order.id) };
   const text = JSON.stringify(message);
-  const results = await Promise.all(links.map(async (link): Promise<[PushLink, PushResult]> => [link, await sendPush(link, text, options, vapid)]));
+  // Settled one by one: one phone's push failing in any way never keeps the others' from going out or being noted.
+  const results = await Promise.allSettled(links.map(async (link): Promise<[PushLink, PushResult]> => [link, await sendPush(link, text, options, vapid)]));
   const reached: PushLink[] = [];
-  for (const [link, result] of results) {
+  for (const settled of results) {
+    if (settled.status === 'rejected') {
+      console.error(`push ${push} for ${order.id}: ${String(settled.reason)}`);
+      continue;
+    }
+    const [link, result] = settled.value;
     if (result.outcome === 'sent') reached.push(link);
     else console.log(`push ${push} for ${order.id}: ${result.outcome} (${result.status === null ? 'no answer' : String(result.status)})`);
     if (result.outcome === 'gone' || result.outcome === 'invalid') await store.removeSubscription(link.subId);
@@ -178,29 +192,36 @@ function typeOf(raw: unknown): string | null {
   return typeof raw === 'object' && raw !== null && 'type' in raw && typeof raw.type === 'string' ? raw.type : null;
 }
 
-/** `POST /push/subscriptions`: a phone follows a customer. 201 linked, 200 renewed; 409 over a cap; 429. */
-async function subscribe(request: Request, env: OrderingPushEnv, ctx: ExecutionContext): Promise<Response> {
-  if (env.VAPID_PUBLIC_KEY === '') return problem(503, 'pushOff', 'order pushes are off: no VAPID key');
+/**
+ * `POST /push/subscriptions`: a phone follows its customer at the current Game's comandes event. 201 linked (also when
+ * it freed the customer's link used longest ago, at the cap), 200 renewed; 400 a body that isn't one; 403 a missing or
+ * wrong customerProof; 409 another event than the current Game's, or a phone over its cap of customers; 429; 503 off.
+ */
+async function subscribe(request: Request, env: OrderingPushEnv): Promise<Response> {
+  const proofKey = env.COMANDES_PROOF_KEY;
+  if (env.VAPID_PUBLIC_KEY === '' || proofKey === undefined || proofKey === '') return problem(503, 'pushOff', 'order pushes are off: no VAPID key or no COMANDES_PROOF_KEY');
   const nowMs = Date.now();
-  if (!perIp.take(clientIp(request), nowMs)) return rateLimited();
-  const body = await readBody(request, ORDER_PUSHES.maxSubscribeBytes);
+  if (!perAddress.take(addressKey(clientIp(request)), nowMs)) return rateLimited();
+  const body = await readCappedBody(request, ORDER_PUSHES.maxSubscribeBytes);
   if (body === null) return problem(413, 'tooLarge', `at most ${kb(ORDER_PUSHES.maxSubscribeBytes)}`);
   const parsed = SubscribeBody.safeParse(parseJson(body));
-  if (!parsed.success) return problem(400, 'validation', 'send { eventId, customerId, subscription: PushSubscription.toJSON() }', parsed.error.issues);
-  const { eventId, customerId, subscription } = parsed.data;
+  if (!parsed.success) return problem(400, 'validation', 'send { eventId, customerId, customerProof, subscription: PushSubscription.toJSON() }', parsed.error.issues);
+  const { eventId, customerId, customerProof, subscription } = parsed.data;
+  if (!(await provenCustomer(proofKey, eventId, customerId, customerProof))) return badProof();
+  const notCurrent = await notTheCurrentEvent(env, eventId, nowMs);
+  if (notCurrent !== null) return notCurrent;
+  const { p256dh, auth } = subscription.keys;
+  if (!(await isOnCurve(base64UrlDecode(p256dh) ?? new Uint8Array(0)))) return problem(400, 'validation', 'keys.p256dh: not a point on P-256');
   const subId = await subscriptionId(subscription.endpoint);
   if (!perSubscription.take(subId, nowMs)) return rateLimited();
   const store = new PushStore(env.ORDERING_DB);
-  const { p256dh, auth } = subscription.keys;
   const added = await store.addLink({ eventId, customerId, subId, endpoint: subscription.endpoint, p256dh, auth, usedAtMs: nowMs });
-  maybePrune(ctx, store, nowMs);
   switch (added) {
     case 'added':
-      return json({ ok: true, linked: 'added' }, 201);
+    case 'replacedOldest':
+      return json({ ok: true, linked: added }, 201);
     case 'renewed':
       return json({ ok: true, linked: 'renewed' });
-    case 'tooManyForCustomer':
-      return problem(409, added, `at most ${String(ORDER_PUSHES.maxSubscriptionsPerCustomer)} phones follow one customer`);
     case 'tooManyForSubscription':
       return problem(409, added, `one phone follows at most ${String(ORDER_PUSHES.maxCustomersPerSubscription)} customers`);
     default: {
@@ -210,21 +231,55 @@ async function subscribe(request: Request, env: OrderingPushEnv, ctx: ExecutionC
   }
 }
 
-/** `DELETE /push/subscriptions`: a phone stops following a customer. 200, whether or not there was a link. */
-async function unsubscribe(request: Request, env: OrderingPushEnv, ctx: ExecutionContext): Promise<Response> {
+/** `DELETE /push/subscriptions`: a phone stops following its customer (at any event). 200, whether or not there was a link; 403 without the proof. */
+async function unsubscribe(request: Request, env: OrderingPushEnv): Promise<Response> {
+  const proofKey = env.COMANDES_PROOF_KEY;
+  if (proofKey === undefined || proofKey === '') return problem(503, 'pushOff', 'order pushes are off: no COMANDES_PROOF_KEY');
   const nowMs = Date.now();
-  if (!perIp.take(clientIp(request), nowMs)) return rateLimited();
-  const body = await readBody(request, ORDER_PUSHES.maxSubscribeBytes);
+  if (!perAddress.take(addressKey(clientIp(request)), nowMs)) return rateLimited();
+  const body = await readCappedBody(request, ORDER_PUSHES.maxSubscribeBytes);
   if (body === null) return problem(413, 'tooLarge', `at most ${kb(ORDER_PUSHES.maxSubscribeBytes)}`);
   const parsed = UnsubscribeBody.safeParse(parseJson(body));
-  if (!parsed.success) return problem(400, 'validation', 'send { eventId, customerId, endpoint }', parsed.error.issues);
-  const { eventId, customerId, endpoint } = parsed.data;
+  if (!parsed.success) return problem(400, 'validation', 'send { eventId, customerId, customerProof, endpoint }', parsed.error.issues);
+  const { eventId, customerId, customerProof, endpoint } = parsed.data;
+  if (!(await provenCustomer(proofKey, eventId, customerId, customerProof))) return badProof();
   const subId = await subscriptionId(endpoint);
   if (!perSubscription.take(subId, nowMs)) return rateLimited();
-  const store = new PushStore(env.ORDERING_DB);
-  const removed = await store.removeLink(eventId, customerId, subId);
-  maybePrune(ctx, store, nowMs);
+  const removed = await new PushStore(env.ORDERING_DB).removeLink(eventId, customerId, subId);
   return json({ ok: true, removed });
+}
+
+/** Whether the phone proved it is this customer of this event (comandes's customerProof); a missing proof isn't one. */
+function provenCustomer(proofKey: string, eventId: string, customerId: string, proof: string | undefined): Promise<boolean> {
+  return proof === undefined ? Promise.resolve(false) : verifyCustomerProof(proofKey, eventId, customerId, proof);
+}
+
+/**
+ * Null when `eventId` is the current Game's comandes event (D1's ordering_config, kept for currentEventTtlMs); else the
+ * answer: 409 for another event or none (ordering off), 503 when D1 can't say.
+ */
+async function notTheCurrentEvent(env: OrderingPushEnv, eventId: string, nowMs: number): Promise<Response | null> {
+  let current: string | null;
+  try {
+    current = await currentEvent.get(nowMs, async () => {
+      const config = await new PublicConfigStore(env.ORDERING_DB).read();
+      return config?.enabled === true ? config.eventId : null;
+    });
+  } catch (error) {
+    console.error(`push subscriptions: the current event could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    return problem(503, 'tryAgain', 'the current event could not be read now: try again');
+  }
+  return current === eventId ? null : problem(409, 'notCurrentEvent', 'pushes are only for the current Game’s comandes event');
+}
+
+/**
+ * The hourly prune (the Worker's Cron Trigger, wrangler.jsonc): deletes the links idle past their 24 h and the orders
+ * past their 48 h, and logs what went. Throws when D1 refuses it (the next hour's run tries again).
+ */
+export async function pruneOrdering(env: Pick<OrderingPushEnv, 'ORDERING_DB'>, nowMs: number): Promise<{ links: number; orders: number }> {
+  const pruned = await new PushStore(env.ORDERING_DB).prune(nowMs);
+  if (pruned.links > 0 || pruned.orders > 0) console.log(`ordering prune: ${String(pruned.links)} push links and ${String(pruned.orders)} orders deleted`);
+  return pruned;
 }
 
 /** The VAPID identity, or null while its keys aren't both set (or don't make a pair). */
@@ -239,30 +294,9 @@ async function vapidSigner(env: OrderingPushEnv): Promise<VapidSigner | null> {
   return { key, publicKey: env.VAPID_PUBLIC_KEY, subject: env.VAPID_SUBJECT };
 }
 
-/** Deletes idle links and forgotten orders, at most every pruneEveryMs in this isolate, after the answer. */
-function maybePrune(ctx: ExecutionContext, store: PushStore, nowMs: number): void {
-  if (nowMs - lastPruneMs < ORDER_PUSHES.pruneEveryMs) return;
-  lastPruneMs = nowMs;
-  ctx.waitUntil(
-    store.prune(nowMs).then(
-      () => undefined,
-      (error: unknown) => {
-        console.error(`push prune: ${String(error)}`);
-      },
-    ),
-  );
-}
-
 /** The caller's address, as Cloudflare saw it. */
 function clientIp(request: Request): string {
   return request.headers.get('cf-connecting-ip') ?? 'unknown';
-}
-
-/** The request body's bytes, or null when it is bigger than `limit`. */
-async function readBody(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer> | null> {
-  if (Number(request.headers.get('content-length') ?? 0) > limit) return null;
-  const body = new Uint8Array(await request.arrayBuffer());
-  return body.length > limit ? null : body;
 }
 
 function parseJson(body: Uint8Array): unknown {
@@ -284,6 +318,10 @@ function json(body: unknown, status = 200): Response {
 /** A refusal: `{ ok: false, code, error, issues? }`, `code` stable for the player to branch on. */
 function problem(status: number, code: string, error: string, issues?: readonly unknown[]): Response {
   return json({ ok: false, code, error, ...(issues === undefined ? {} : { issues }) }, status);
+}
+
+function badProof(): Response {
+  return problem(403, 'badProof', 'customerProof: comandes’s proof that this phone is that customer');
 }
 
 function rateLimited(): Response {

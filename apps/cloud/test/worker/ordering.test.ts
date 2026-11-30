@@ -137,6 +137,30 @@ describe('Admin’s link (GET and PUT /api/ordering/link)', () => {
     expect((await SELF.fetch(`${BASE}/api/ordering/link`, { method: 'PUT', body: 'not json' })).status).toBe(400);
     expect((await getJson<{ link: unknown }>('/api/ordering/link')).link).toEqual(ORDERING_LINK);
   });
+
+  it('refuses the local mock on a deployed cloud (no ORDERING_DEV_HOSTS), and any other https host', async () => {
+    await putLink(ORDERING_LINK);
+    for (const apiBase of ['http://127.0.0.1:8711/v1', 'https://comandes.barrakudesbegur.org./v1', 'https://evil.barrakudesbegur.org/v1']) {
+      const refused = await putLink({ ...ORDERING_LINK, apiBase });
+      expect(refused.status, apiBase).toBe(400);
+      expect(((await refused.json()) as { issues: string[] }).issues[0], apiBase).toMatch(/^apiBase: https on comandes\.barrakudesbegur\.org or comandes-staging\.barrakudesbegur\.org only/);
+    }
+    expect((await status()).devHosts).toBe(false);
+    expect((await getJson<{ link: unknown }>('/api/ordering/link')).link).toEqual(ORDERING_LINK);
+  });
+
+  it('refuses a save from a page on another site (CSRF), and takes Admin’s own', async () => {
+    const put = (headers: Record<string, string>) =>
+      SELF.fetch(`${BASE}/api/ordering/link`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ ...ORDERING_LINK, enabled: false }) });
+    const crossSite = await put({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' });
+    expect(crossSite.status).toBe(403);
+    expect(await crossSite.text()).toBe('forbidden: a cross-site request\n');
+    expect((await put({ origin: 'https://evil.example' })).status).toBe(403);
+    expect((await SELF.fetch(`${BASE}/api/ordering/sync`, { method: 'POST', headers: { 'sec-fetch-site': 'same-site' } })).status).toBe(403);
+    expect((await getJson<{ link: { enabled: boolean } }>('/api/ordering/link')).link.enabled).toBe(true);
+    expect((await put({ 'sec-fetch-site': 'same-origin', origin: BASE })).status).toBe(200);
+    expect((await getJson<{ link: { enabled: boolean } }>('/api/ordering/link')).link.enabled).toBe(false);
+  });
 });
 
 describe('the card entries’ PATCHes from the GameRoom (D403)', () => {

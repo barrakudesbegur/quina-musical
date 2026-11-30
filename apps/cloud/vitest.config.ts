@@ -6,11 +6,14 @@ import { generateVapidKeys } from './src/ordering/push-crypto.ts';
 
 export default defineConfig(async () => {
   // ── Ordering pushes (D401): the local D1 gets migrations/ordering/ (test/worker/ordering-setup.ts applies them), and
-  // the pushes' secrets are test-only values made afresh for each run, never real keys.
+  // the pushes' secrets are test-only values made afresh for each run, never real keys. ORDERING_DEV_HOSTS stays unset:
+  // the workerd tests run the deployed rule for comandes's hosts.
   const orderingMigrations = await readD1Migrations('migrations/ordering');
   const vapid = await generateVapidKeys();
   const webhookSecret = `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))}`;
-  const ordering = { ORDERING_MIGRATIONS: orderingMigrations, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, COMANDES_WEBHOOK_SECRET: webhookSecret };
+  // comandes's proof key for the phones' customerProof: a test-only cpr_ key (comandes's own test vectors' key).
+  const proofKey = 'cpr_0123456789abcdefghjkmnpqrstvwxyz';
+  const ordering = { ORDERING_MIGRATIONS: orderingMigrations, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, COMANDES_WEBHOOK_SECRET: webhookSecret, COMANDES_PROOF_KEY: proofKey };
   // ── end of ordering pushes ──
   return {
     plugins: [

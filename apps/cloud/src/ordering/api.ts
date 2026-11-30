@@ -78,5 +78,12 @@ export const OrderingStatusSchema = z.object({
   retry: z.object({ attempt: z.number().int(), atMs: z.number() }).nullable(),
   /** A sync is on its way now. */
   syncing: z.boolean(),
+  /**
+   * The phones' /ordering.json in D1 (the GameRoom's mirror): `behind` while D1 refuses the current config, which is
+   * retried every 30 s, since `sinceMs` (the first refusal in a row; null when not behind).
+   */
+  configMirror: z.object({ behind: z.boolean(), sinceMs: z.number().nullable() }),
+  /** This cloud takes comandes on plain http at localhost (ORDERING_DEV_HOSTS: `wrangler dev` and the tests only). */
+  devHosts: z.boolean(),
 });
 export type OrderingStatus = z.output<typeof OrderingStatusSchema>;

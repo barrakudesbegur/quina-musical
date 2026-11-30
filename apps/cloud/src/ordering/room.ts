@@ -22,15 +22,17 @@ import type { LinkAnswer, LinkSave, OrderingProblem, OrderingStatus } from './ap
 import { loadCardTypePrices, type CardTypePrices } from './card-types.ts';
 import { eventName, isSecretKey, menuVariants, patchCardEntry, type EventCheck, type FetchFn, type MenuVariants, type RequestOutcome } from './comandes.ts';
 import { ORDERING } from './config.ts';
-import { OrderingLinkSchema, linkIssues, linkKey, type OrderingLink } from './link.ts';
+import { OrderingLinkSchema, apiBaseProblem, linkIssues, linkKey, type OrderingLink } from './link.ts';
 import { publicConfigOf } from './public-config.ts';
 import { saleWindows, type SaleWindows } from './sale-windows.ts';
 import { EMPTY_SYNC, SyncStateSchema, afterAttempt, patchBody, stalePatches, waitingForRetry, wantedPatches, withoutRetry, type Attempted, type SyncState, type WantedPatch } from './sync.ts';
 
-/** The Worker's settings for the card entries' sync: a secret (wrangler.jsonc). */
+/** The Worker's settings for the card entries' sync: a secret (wrangler.jsonc), and the dev hosts' switch. */
 export interface OrderingEnv {
   /** comandes's secret key, `csk_…` (`wrangler secret put COMANDES_SECRET_KEY`): one for both events. */
   COMANDES_SECRET_KEY?: string;
+  /** `true` takes comandes on plain http at localhost (link.ts): `wrangler dev` and the tests set it, never wrangler.jsonc. */
+  ORDERING_DEV_HOSTS?: string;
 }
 
 /** The GameRoom's `ordering` table, as rows of JSON text by key. `write` throws when SQLite refuses it. */
@@ -49,6 +51,8 @@ export interface OrderingDeps {
   /** Requests to comandes. */
   fetch: FetchFn;
   secretKey(): string | null;
+  /** Whether comandes may be on this machine (link.ts devHostsOf). */
+  devHosts(): boolean;
   /** The phones' config as JSON (public-config.ts), into D1's row; throws when D1 refuses it. */
   publishConfig(json: string): Promise<void>;
   /** The GameRoom's alarm at `atMs`, unless it is already set sooner (it shares it with the laptop's silence check). */
@@ -88,6 +92,8 @@ export class OrderingRoom {
   private publishing: Promise<void> | null = null;
   /** When the mirror is next tried by a call into the GameRoom: 0 at a wake (at once), null once D1 has it. */
   private publishDueMs: number | null = 0;
+  /** Since when D1 has refused the mirror (the first refusal in a row), or null: Admin's «Els mòbils encara no ho veuen». */
+  private mirrorFailingSinceMs: number | null = null;
 
   constructor(deps: OrderingDeps) {
     this.deps = deps;
@@ -160,6 +166,8 @@ export class OrderingRoom {
     const parsed = OrderingLinkSchema.safeParse(body);
     if (!parsed.success) return { ok: false, issues: linkIssues(parsed.error) };
     const link = parsed.data;
+    const hostProblem = apiBaseProblem(link.apiBase, this.deps.devHosts());
+    if (hostProblem !== null) return { ok: false, issues: [`apiBase: ${hostProblem}`] };
     const { gameId, link: before } = this.currentLink();
     if (JSON.stringify(before) !== JSON.stringify(link)) this.deps.store.write(linkKey(gameId), JSON.stringify(link));
     this.linkCache = { gameId, link };
@@ -199,6 +207,8 @@ export class OrderingRoom {
       entries: CARD_ENTRY_TYPES.map((cardType) => ({ cardType, entryId: link?.cardEntries[cardType] ?? null, last: state.last[cardType] ?? null, pending: pending.has(cardType) })),
       retry: state.retry,
       syncing: this.running !== null,
+      configMirror: { behind: this.mirrorFailingSinceMs !== null, sinceMs: this.mirrorFailingSinceMs },
+      devHosts: this.deps.devHosts(),
     };
   }
 
@@ -226,9 +236,11 @@ export class OrderingRoom {
         this.published = wanted;
       }
       this.publishDueMs = null;
+      this.mirrorFailingSinceMs = null;
       this.publishing = null;
     } catch (error) {
       this.publishing = null;
+      this.mirrorFailingSinceMs ??= this.deps.now();
       const dueMs = this.deps.now() + ORDERING.configRetryMs;
       this.publishDueMs = dueMs;
       this.deps.log('ordering config', `the phones' ordering config wasn't written to D1 (tried again within ${String(ORDERING.configRetryMs / 1000)} s): ${errorText(error)}`);
@@ -317,7 +329,7 @@ export class OrderingRoom {
       if (!found) return { ok: false, status: null, error: `${patch.target.entryId} is not on the event's menu (a wrong id, or not visible to customers)`, transient: false, retryAfterMs: null };
       variantIds = found;
     }
-    return patchCardEntry(this.deps.fetch, patch.target, keys, patchBody(patch.values, variantIds));
+    return patchCardEntry(this.deps.fetch, patch.target, keys, patchBody(patch.values, variantIds), this.deps.devHosts());
   }
 
   /** The event's card entries' variants (its menu), kept for the wake. */

@@ -77,7 +77,7 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
   }
   const child: ChildProcess = spawn(
     process.execPath,
-    [wrangler, 'dev', ...config, '--port', String(chosen), '--inspector-port', String(inspector), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ACCESS_DEV:true', '--log-level', 'warn', '--show-interactive-dev-session=false'],
+    [wrangler, 'dev', ...config, '--port', String(chosen), '--inspector-port', String(inspector), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ACCESS_DEV:true', '--var', 'ORDERING_DEV_HOSTS:true', '--log-level', 'warn', '--show-interactive-dev-session=false'],
     { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: wranglerEnv },
   );
   let output = '';

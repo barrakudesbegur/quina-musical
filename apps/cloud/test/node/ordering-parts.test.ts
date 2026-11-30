@@ -17,34 +17,60 @@ import { problemType } from '../../../../packages/comandes/index.ts';
 import { ASSAIG_EVENT, IDS, MENU, ORDERING_LINK } from '../support/night-plan.ts';
 
 describe('the link (D404)', () => {
-  it('takes comandes only on https under barrakudesbegur.org, or the local mock over http: the secret key goes nowhere else', () => {
-    const elsewhere = 'https on *.barrakudesbegur.org only (http just for localhost)';
-    assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org/v1'), null);
-    assert.equal(apiBaseProblem('https://comandes-staging.barrakudesbegur.org/v1'), null);
-    assert.equal(apiBaseProblem('https://COMANDES.Barrakudesbegur.org/v1'), null);
-    assert.equal(apiBaseProblem('http://localhost:8711/v1'), null);
-    assert.equal(apiBaseProblem('http://127.0.0.1:8711'), null);
+  it('takes comandes only on https at its two hosts, or the local mock over http where dev hosts are on: the secret key goes nowhere else', () => {
+    const elsewhere = 'https on comandes.barrakudesbegur.org or comandes-staging.barrakudesbegur.org only';
+    const elsewhereDev = `${elsewhere} (or http on localhost)`;
+    for (const devHosts of [false, true]) {
+      assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org/v1', devHosts), null);
+      assert.equal(apiBaseProblem('https://comandes-staging.barrakudesbegur.org/v1', devHosts), null);
+      assert.equal(apiBaseProblem('https://COMANDES.Barrakudesbegur.org/v1', devHosts), null);
+      assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org:443/v1', devHosts), null, 'the default port, written');
+      // URL decodes a percent-encoded host: fetch goes to comandes itself.
+      assert.equal(apiBaseProblem('https://comandes%2ebarrakudesbegur.org/v1', devHosts), null);
+    }
+    // The local mock: only where ORDERING_DEV_HOSTS is true (wrangler dev, the tests), never deployed.
+    assert.equal(apiBaseProblem('http://localhost:8711/v1', true), null);
+    assert.equal(apiBaseProblem('http://127.0.0.1:8711', true), null);
+    assert.equal(apiBaseProblem('http://localhost:8711/v1', false), elsewhere);
+    assert.equal(apiBaseProblem('http://127.0.0.1:8711', false), elsewhere);
+    // URL reads 0x7f.0.0.1 as 127.0.0.1: this machine, so the same rule.
+    assert.equal(apiBaseProblem('http://0x7f.0.0.1/v1', true), null);
+    assert.equal(apiBaseProblem('http://0x7f.0.0.1/v1', false), elsewhere);
+    // The security review's probe (scratchpad r-scripts/hosts.ts): lookalikes, other names under the domain, a trailing
+    // dot, another port, percent-encoding, IDN, NUL, other loopback spellings.
     for (const refused of [
       'https://comandes.example.org/v1',
       'https://barrakudesbegur.org.evil.example/v1',
       'https://evilbarrakudesbegur.org/v1',
       'https://evil.example/comandes.barrakudesbegur.org/v1',
       'https://barrakudesbegur.org/v1',
+      'https://fitxes.barrakudesbegur.org',
+      'https://quina.barrakudesbegur.org/hooks',
+      'https://comandes.barrakudesbegur.org./v1',
+      'https://comandes.barrakudesbegur.org.evil.com/v1',
+      'https://evil.com\\@comandes.barrakudesbegur.org/v1',
+      'https://comandes.barrakudesbegur.org:8443/v1',
+      'https://xn--comndes-6ve.barrakudesbegur.org',
+      'https://comandes.barrakudesbegur.org%00.evil.com',
       'http://comandes.barrakudesbegur.org/v1',
       'https://localhost:8711/v1',
       'http://192.168.1.10:8711/v1',
+      'http://[::1]/v1',
     ]) {
-      assert.equal(apiBaseProblem(refused), elsewhere, refused);
+      const devProblem = apiBaseProblem(refused, true);
+      assert.ok(devProblem === elsewhereDev || devProblem === 'not a URL', `${refused}: ${String(devProblem)}`);
+      assert.notEqual(apiBaseProblem(refused, false), null, refused);
     }
-    assert.equal(apiBaseProblem('https://user:pw@comandes.barrakudesbegur.org'), 'no user, password, query or fragment');
-    assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org/v1?x=1'), 'no user, password, query or fragment');
-    assert.equal(apiBaseProblem('comandes'), 'not a URL');
+    assert.equal(apiBaseProblem('https://user:pw@comandes.barrakudesbegur.org', false), 'no user, password, query or fragment');
+    assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org/v1?x=1', false), 'no user, password, query or fragment');
+    assert.equal(apiBaseProblem('https://evil.com#@comandes.barrakudesbegur.org', false), 'no user, password, query or fragment');
+    assert.equal(apiBaseProblem('comandes', false), 'not a URL');
   });
 
-  it('a link to another host is refused when it is saved', () => {
+  it('a link to another host is refused when it is saved (the GameRoom then checks its own env’s rule for localhost)', () => {
     const saved = OrderingLinkSchema.safeParse({ ...ORDERING_LINK, apiBase: 'https://comandes.example.org/v1' });
     assert.equal(saved.success, false);
-    assert.deepEqual(saved.error?.issues.map((i) => [i.path, i.message]), [[['apiBase'], 'https on *.barrakudesbegur.org only (http just for localhost)']]);
+    assert.deepEqual(saved.error?.issues.map((i) => [i.path, i.message]), [[['apiBase'], 'https on comandes.barrakudesbegur.org or comandes-staging.barrakudesbegur.org only (or http on localhost)']]);
   });
 
   it('trims, drops a trailing slash, and refuses unknown fields and the secret key in place of the client key', () => {
@@ -72,30 +98,42 @@ describe('the requests to comandes', () => {
       asked.push(String(input));
       return Promise.resolve(new Response(null, { status: 200 }));
     };
-    for (const apiBase of ['https://comandes.example.org/v1', 'http://comandes.barrakudesbegur.org/v1']) {
-      const outcome = await patchCardEntry(spy, { ...target, apiBase }, keys, { availability: { kind: 'available' } });
-      assert.deepEqual(outcome, { ok: false, status: null, error: `not sent: ${apiBase}: https on *.barrakudesbegur.org only (http just for localhost)`, transient: false, retryAfterMs: null });
+    const available = { availability: { kind: 'available' } } as const;
+    for (const apiBase of ['https://comandes.example.org/v1', 'http://comandes.barrakudesbegur.org/v1', 'http://localhost:8711/v1']) {
+      const outcome = await patchCardEntry(spy, { ...target, apiBase }, keys, available, false);
+      assert.deepEqual(outcome, { ok: false, status: null, error: `not sent: ${apiBase}: https on comandes.barrakudesbegur.org or comandes-staging.barrakudesbegur.org only`, transient: false, retryAfterMs: null });
     }
     assert.deepEqual(asked, []);
-    assert.deepEqual(await patchCardEntry(spy, { ...target, apiBase: 'http://localhost:8711/v1' }, keys, { availability: { kind: 'available' } }), { ok: true, status: 200 });
+    assert.deepEqual(await patchCardEntry(spy, { ...target, apiBase: 'http://localhost:8711/v1' }, keys, available, true), { ok: true, status: 200 });
     assert.deepEqual(asked, ['http://localhost:8711/v1/events/evt_1/menu/entries/ent_1']);
+  });
+
+  it('the PATCH never follows a redirect: it asks fetch for `manual`, and a 3xx is a failure that needs a person', async () => {
+    const modes: (string | undefined)[] = [];
+    const redirecting: FetchFn = (_input, init) => {
+      modes.push(init?.redirect);
+      return Promise.resolve(new Response(null, { status: 307, headers: { location: 'https://evil.example/steal' } }));
+    };
+    const outcome = await patchCardEntry(redirecting, target, keys, { availability: { kind: 'available' } }, false);
+    assert.deepEqual(outcome, { ok: false, status: 307, error: 'HTTP 307', transient: false, retryAfterMs: null });
+    assert.deepEqual(modes, ['manual']);
   });
 
   it('a 2xx is taken: the entry comandes answers, or anything else (the cloud doesn’t read it)', async () => {
     const [entry] = MENU.entries;
-    assert.deepEqual(await patchCardEntry(answering(() => Response.json(entry)), target, keys, { availability: { kind: 'available' } }), { ok: true, status: 200 });
-    assert.deepEqual(await patchCardEntry(answering(() => new Response(null, { status: 204 })), target, keys, { availability: { kind: 'available' } }), { ok: true, status: 204 });
+    assert.deepEqual(await patchCardEntry(answering(() => Response.json(entry)), target, keys, { availability: { kind: 'available' } }, false), { ok: true, status: 200 });
+    assert.deepEqual(await patchCardEntry(answering(() => new Response(null, { status: 204 })), target, keys, { availability: { kind: 'available' } }, false), { ok: true, status: 204 });
   });
 
   it('a problem+json error keeps its code, title and detail; 4xx needs a person, 5xx and 429 are retried', async () => {
     const problem = JSON.stringify({ type: problemType('forbidden'), status: 403, code: 'forbidden', title: 'Out of scope', detail: 'ent_1 is not this key’s' });
-    const forbidden = await patchCardEntry(answering(() => new Response(problem, { status: 403, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } });
+    const forbidden = await patchCardEntry(answering(() => new Response(problem, { status: 403, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } }, false);
     assert.deepEqual(forbidden, { ok: false, status: 403, error: 'HTTP 403: forbidden · Out of scope · ent_1 is not this key’s', transient: false, retryAfterMs: null });
-    const busy = await patchCardEntry(answering(() => new Response('busy', { status: 429, headers: { 'retry-after': '7' } })), target, keys, { availability: { kind: 'available' } });
+    const busy = await patchCardEntry(answering(() => new Response('busy', { status: 429, headers: { 'retry-after': '7' } })), target, keys, { availability: { kind: 'available' } }, false);
     assert.deepEqual(busy, { ok: false, status: 429, error: 'HTTP 429', transient: true, retryAfterMs: 7000 });
     // comandes's own rateLimited problem: its retryAfterSeconds, when no header says otherwise.
     const limited = JSON.stringify({ type: problemType('rateLimited'), status: 429, code: 'rateLimited', title: 'Too many requests', retryAfterSeconds: 12 });
-    assert.deepEqual(await patchCardEntry(answering(() => new Response(limited, { status: 429, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } }), {
+    assert.deepEqual(await patchCardEntry(answering(() => new Response(limited, { status: 429, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } }, false), {
       ok: false,
       status: 429,
       error: 'HTTP 429: rateLimited · Too many requests',
@@ -104,7 +142,7 @@ describe('the requests to comandes', () => {
     });
     // A code this client doesn't know keeps its own name.
     const later = JSON.stringify({ type: 'https://comandes.barrakudesbegur.org/problems/later', status: 409, code: 'somethingNew', title: 'Later' });
-    const unknown = await patchCardEntry(answering(() => new Response(later, { status: 409, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } });
+    const unknown = await patchCardEntry(answering(() => new Response(later, { status: 409, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } }, false);
     assert.deepEqual(unknown, { ok: false, status: 409, error: 'HTTP 409: somethingNew · Later', transient: false, retryAfterMs: null });
     for (const status of [408, 425, 429, 500, 502, 503, 504]) assert.equal(isTransient(status), true, String(status));
     for (const status of [400, 401, 403, 404, 409, 422]) assert.equal(isTransient(status), false, String(status));
@@ -112,9 +150,9 @@ describe('the requests to comandes', () => {
 
   it('no answer, or none in time, is retried', async () => {
     const offline: FetchFn = () => Promise.reject(new TypeError('fetch failed'));
-    assert.deepEqual(await patchCardEntry(offline, target, keys, { availability: { kind: 'available' } }), { ok: false, status: null, error: 'no answer: fetch failed', transient: true, retryAfterMs: null });
+    assert.deepEqual(await patchCardEntry(offline, target, keys, { availability: { kind: 'available' } }, false), { ok: false, status: null, error: 'no answer: fetch failed', transient: true, retryAfterMs: null });
     const timeout: FetchFn = () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'));
-    assert.deepEqual(await patchCardEntry(timeout, target, keys, { availability: { kind: 'available' } }), {
+    assert.deepEqual(await patchCardEntry(timeout, target, keys, { availability: { kind: 'available' } }, false), {
       ok: false,
       status: null,
       error: `no answer in ${String(ORDERING.requestTimeoutMs / 1000)} s`,
@@ -156,7 +194,7 @@ describe('the requests to comandes', () => {
       return Promise.resolve(Response.json(MENU));
     };
     await menuVariants(spy, target.apiBase, 'evt_1', keys);
-    await patchCardEntry(spy, target, keys, { availability: { kind: 'available' } });
+    await patchCardEntry(spy, target, keys, { availability: { kind: 'available' } }, false);
     assert.deepEqual(seen.map((h) => [h.get('comandes-client'), h.get('authorization')]), [['cpk_1', null], ['cpk_1', 'Bearer csk_1']]);
   });
 });
@@ -266,6 +304,8 @@ describe('the routes', () => {
       entries: [{ cardType: 'normal', entryId: null, last: null, pending: false }],
       retry: null,
       syncing: false,
+      configMirror: { behind: true, sinceMs: 1 },
+      devHosts: false,
     };
     assert.deepEqual(OrderingStatusSchema.parse(status), status);
   });

@@ -26,14 +26,20 @@ export const ORDER_PUSHES = Object.freeze({
   maxHookBytes: 64 * 1024,
   /** The largest subscribe or unsubscribe body (a PushSubscription's JSON is under 1 KB). */
   maxSubscribeBytes: 4 * 1024,
-  /** Phones that may follow one customer at an event (theirs, a re-subscribed one, a second device). */
+  /**
+   * Phones that may follow one customer at an event (theirs, a re-subscribed one, a second device). A new phone over the
+   * cap frees the one used longest ago, so a customer's real phone is never locked out.
+   */
   maxSubscriptionsPerCustomer: 3,
   /**
    * Customers one phone may follow at once: one per comandes event normally (the Assaig's and the night's), one more
    * when the phone lost its customer token and got a new one.
    */
   maxCustomersPerSubscription: 3,
-  /** A link goes this long after its last use: made or renewed by the phone, or a push the service took. */
+  /**
+   * A link goes this long after its last use: made or renewed by the phone, or a push the service took. No push is sent
+   * on it after that, and the hourly prune deletes it within the next hour.
+   */
   linkIdleMs: 24 * 60 * 60 * 1000,
   /** A link's last use is written at most this often (each write is a row): its 24 h are counted to within this. */
   touchEveryMs: 60 * 60 * 1000,
@@ -42,14 +48,19 @@ export const ORDER_PUSHES = Object.freeze({
    * comandes retries a webhook (24 h), so a late retry is still known as a duplicate or stale.
    */
   orderMemoryMs: 48 * 60 * 60 * 1000,
-  /** Expired links and forgotten orders are deleted at most this often per Worker isolate, after a request. */
-  pruneEveryMs: 10 * 60 * 1000,
+  /**
+   * How long a Worker isolate keeps the current Game's comandes event (D1's ordering_config row), which subscriptions
+   * must name: one D1 read per isolate this often, and a new event is taken within it (the phones' own config is
+   * cached as long, ORDERING_CONFIG_MAX_AGE_S).
+   */
+  currentEventTtlMs: 30_000,
   /**
    * The subscribe and unsubscribe routes' rate limits, per Worker isolate over a sliding minute: a net for a looping
    * client, not a quota. Per IP generously, because a whole square of phones can share one carrier's or the venue's
    * address: 400 orders in a night peak at a few dozen a minute. Per subscription tighter: one phone subscribes once
-   * per customer, and renews now and then. At most `maxKeys` addresses and subscriptions are tracked; the oldest are
-   * forgotten first.
+   * per customer, and renews now and then. An IPv6 address counts by its /64 (one phone or home gets a whole /64, and
+   * could otherwise take a new address for every request). At most `maxKeys` addresses and subscriptions are tracked;
+   * the oldest are forgotten first.
    */
   rate: Object.freeze({ windowMs: 60_000, perIp: 120, perSubscription: 20, maxKeys: 5_000 }),
 });

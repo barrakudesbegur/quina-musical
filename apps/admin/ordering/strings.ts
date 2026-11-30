@@ -38,13 +38,18 @@ export const C = {
       especial: 'ent_…: l’entrada del menú',
     } satisfies Record<LinkField, string>,
     errors: {
-      apiBase: 'Només https a *.barrakudesbegur.org (o http a localhost).',
+      apiBase: 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org.',
       clientKey: 'Ha de ser cpk_ i 32 lletres o xifres.',
       eventId: 'Ha de ser evt_ i 26 lletres o xifres.',
       normal: 'Ha de ser ent_ i 26 lletres o xifres.',
       especial: 'Ha de ser ent_ i 26 lletres o xifres.',
     } satisfies Record<LinkField, string>,
+    /** The API's error on a cloud that also takes the local mock (`wrangler dev`, ORDERING_DEV_HOSTS). */
+    apiBaseDevError: 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org (o http a localhost).',
   },
+
+  /** The phones' /ordering.json is behind the link (D1 refused the GameRoom's copy; it retries every 30 s). */
+  mirrorBehind: 'Els mòbils encara no ho veuen: reintentant',
 
   event: {
     ok: (name: string) => `Esdeveniment a comandes: ${name}`,
