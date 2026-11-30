@@ -3043,6 +3043,24 @@
   list-style: none;
 }
 
+/* On the tablet the verdict always has its row at the card's foot: when the card's songs need more room than the
+   column leaves them (three claims wrap «Cartrons cantats» to two rows, the console-wide alert, both warnings: the
+   verdict was cut off at 1180 × 820, 30 Nov), the songs scroll inside the card instead, fading out at an edge with
+   more beyond it (list-fade), and the song to reveal next is kept in view, clear of the fade (CheckCard). */
+@media (orientation: landscape) and (min-width: 48rem) {
+  .check-card > .check-grid {
+    --list-fade: 1.5rem;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scroll-padding-block: var(--list-fade);
+  }
+
+  .check-card > .check-verdict {
+    flex: none;
+  }
+}
+
 .check-cell {
   display: flex;
   flex-direction: column;
@@ -3658,11 +3676,11 @@
 }
 
 /* ---- list-fade: a list that scrolls inside its panel fades out at an edge with more beyond it ------------------- */
-/* The Break's prizes (F53): cut silently, a hamper's last prizes read as missing (30 Nov). The scrollability-affordance
-   fade: the list masked at each end by a band that grows from nothing over the first `--list-fade` of scrolling away
-   from that end, so a list that fits, or one at its end, shows whole (ANIMATIONS.md › list-fade). Without
-   scroll-driven animations (Safari before 26, the floor's iPads) the foot's band is always there, over room of its own
-   under the list's end. */
+/* The Break's prizes (F53) and a Check's songs on the tablet (their verdict keeps its row): cut silently, a hamper's
+   last prizes or the card's last row read as missing (30 Nov). The scrollability-affordance fade: the list masked at
+   each end by a band that grows from nothing over the first `--list-fade` of scrolling away from that end, so a list
+   that fits, or one at its end, shows whole (ANIMATIONS.md › list-fade). Without scroll-driven animations (Safari
+   before 26, the floor's iPads) the foot's band is always there, over room of its own under the list's end. */
 @property --list-fade-start {
   syntax: '<length>';
   inherits: false;
@@ -3689,7 +3707,7 @@
 
 @media (orientation: landscape) and (min-width: 48rem) {
   @supports (animation-timeline: scroll()) {
-    .round-prizes > .prize-list {
+    :is(.round-prizes > .prize-list, .check-card > .check-grid) {
       mask:
         linear-gradient(#000, #000) no-clip subtract,
         linear-gradient(to bottom, #000, transparent) 0 0 / 100% var(--list-fade-start) no-repeat no-clip,
@@ -3701,7 +3719,7 @@
   }
 
   @supports not (animation-timeline: scroll()) {
-    .round-prizes > .prize-list {
+    :is(.round-prizes > .prize-list, .check-card > .check-grid) {
       padding-block-end: var(--list-fade);
       mask: linear-gradient(to bottom, #000 calc(100% - var(--list-fade)), transparent);
     }

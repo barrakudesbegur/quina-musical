@@ -8,7 +8,8 @@
   «+2», #78); the playing one's ring runs round it with a play disc (#74, #76); the songs after the reveals stop say
   «no es destaparà». A Line's other rows fade. A card of another type has no songs to reveal: its
   type shows big instead. Under the card, the private verdict: on a pass one centred line; on a fail a big ✗
-  «Fallada» beside the song that failed it.
+  «Fallada» beside the song that failed it. On the tablet the verdict keeps its row whatever the room: the songs scroll
+  inside the card when they don't fit (console.css › cells-fade), the song to reveal next kept in view.
 -->
 <script lang="ts">
   import { knownCardTypes } from '../../../packages/ui/data/card-types.ts';
@@ -35,6 +36,17 @@
   /** The side's chip, unless it repeats the kind's («Desgraciat» twice: U217 (b)). */
   const side = $derived(sideChip(type, S.check.kind[check.kind]));
   const cells = $derived(checkCells(check, claim, model.show.now));
+  let grid = $state<HTMLOListElement>();
+  /** The song to reveal next, else the one playing: kept in view when the songs scroll (at once, no glide). */
+  const inView = $derived.by(() => {
+    const next = cells.findIndex((cell) => cell.next);
+    return next >= 0 ? next : cells.findIndex((cell) => cell.playing);
+  });
+
+  $effect(() => {
+    if (!grid || inView < 0 || grid.scrollHeight <= grid.clientHeight) return;
+    grid.children[inView]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
   const verdict = $derived(checkVerdict(check, claim));
   const title = (songId: number) => songTitleOf(songId, snap, model.catalog) ?? `Cançó ${songId}`;
   const pass = $derived(verdict.kind === 'complete');
@@ -85,7 +97,7 @@
   {/if}
 
   {#if cells.length}
-    <ol class="check-grid" data-kind={check.kind}>
+    <ol class="check-grid" data-kind={check.kind} bind:this={grid}>
       {#each cells as cell, i (`${drawn}:${i}`)}
         {@const songTitle = cell.skipped ? S.check.skipped : title(cell.songId)}
         <CardCell
