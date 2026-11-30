@@ -1,0 +1,346 @@
+// The mock over HTTP, through packages/comandes's client, so both are proven together: the reads, placing orders
+// (paid now and at handover), the refusals in comandes's order, idempotency, cancels and their refunds, expiry, the
+// control API, the card entries' PATCH with the scoped secret key, both streams, CORS and the illustrations.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, before, beforeEach, test } from 'node:test';
+import {
+  createComandesClient,
+  type ComandesClient,
+  type ComandesError,
+  type CustomerStreamEvent,
+  type CustomerToken,
+  type MenuEntry,
+  type MenuEntryPatch,
+  type OrderCreateInput,
+  type PublicStreamEvent,
+  type Result,
+} from '../../packages/comandes/index.ts';
+import { defaultDesignDir } from './design.ts';
+import { allocateNumber } from './event.ts';
+import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
+import { startMock, type MockServer } from './server.ts';
+
+let mock: MockServer;
+let client: ComandesClient;
+const eventId = SEED.eventId;
+const designDir = defaultDesignDir();
+const hasDesign = fs.existsSync(path.join(designDir, 'illustrations'));
+
+before(async () => {
+  mock = await startMock({ port: 0, designDir: hasDesign ? designDir : null, payments: 'fake', expireAfterMs: 300 });
+  client = createComandesClient({ baseUrl: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY, stream: { initialRetryMs: 10 } });
+});
+after(async () => {
+  await mock.close();
+});
+beforeEach(async () => {
+  await control('reset');
+});
+
+async function control(route: string, body: unknown = {}): Promise<unknown> {
+  const response = await fetch(`${mock.origin}/_mock/${route}`, { method: 'POST', body: JSON.stringify(body) });
+  const value: unknown = await response.json();
+  return value;
+}
+
+function valueOf<T>(result: Result<T>): T {
+  if (!result.ok) assert.fail(`expected a value, got ${JSON.stringify(result.error)}`);
+  return result.value;
+}
+
+function problemCode<T>(result: Result<T>): string {
+  if (result.ok) assert.fail('expected a problem');
+  const error: ComandesError = result.error;
+  if (error.kind !== 'problem') assert.fail(`expected a problem, got ${JSON.stringify(error)}`);
+  return error.problem.code;
+}
+
+let keys = 0;
+const key = (): string => `test-key-${String(Date.now())}-${String((keys += 1))}`;
+
+async function menuEntry(name: string): Promise<MenuEntry> {
+  const menu = valueOf(await client.getMenu({ eventId }));
+  const entry = menu.entries.find((candidate) => candidate.name === name);
+  assert.ok(entry !== undefined, name);
+  return entry;
+}
+
+async function cervesaOrder(overrides: Partial<OrderCreateInput> = {}, quantity = 1): Promise<OrderCreateInput> {
+  const cervesa = await menuEntry('Cervesa');
+  const variant = cervesa.variants[0];
+  assert.ok(variant !== undefined);
+  return {
+    lines: [{ kind: 'menuEntry', menuEntryId: cervesa.id, variantId: variant.id, optionIds: [], quantity }],
+    handover: { kind: 'pickup' },
+    paymentChoice: 'atHandover',
+    expectedTotalCents: 250 * quantity,
+    ...overrides,
+  };
+}
+
+async function place(order: OrderCreateInput, customerToken?: CustomerToken) {
+  return client.createOrder({ eventId, order, idempotencyKey: key(), ...(customerToken === undefined ? {} : { customerToken }) });
+}
+
+test('the reads parse with the client: the event, the menu, the tables', async () => {
+  const event = valueOf(await client.getEvent({ eventId }));
+  assert.equal(event.status, 'open');
+  assert.equal(event.stripe?.publishableKey, 'pk_test_mock');
+  const menu = valueOf(await client.getMenu({ eventId }));
+  assert.ok(menu.entries.length >= 15);
+  const combinat = menu.entries.find((entry) => entry.name === 'Combinat');
+  assert.equal(combinat?.optionGroups.length, 2);
+  assert.equal(combinat.combinations.length, 1);
+  const tables = valueOf(await client.listTables({ eventId }));
+  assert.deepEqual(tables.tables.find((table) => table.id === 'k7m2q')?.label, '🌵');
+  assert.equal(problemCode(await client.getEvent({ eventId: 'evt_other' })), 'notFound');
+});
+
+test('paying at handover: placed with a number, a new customer, then the unpaid limit', async () => {
+  const first = valueOf(await place(await cervesaOrder()));
+  assert.equal(first.order.status, 'placed');
+  assert.equal(first.order.number, 1);
+  assert.equal(first.order.paymentState, 'unpaid');
+  assert.equal(first.order.money.dueCents, 250);
+  const token = first.customer?.token;
+  assert.ok(token !== undefined);
+  assert.equal(problemCode(await place(await cervesaOrder(), token)), 'unpaidLimitReached');
+  assert.equal(problemCode(await place(await cervesaOrder({}, 13))), 'unpaidLimitReached');
+  const mine = valueOf(await client.listOrders({ eventId, auth: token }));
+  assert.deepEqual(
+    mine.items.map((order) => order.id),
+    [first.order.id],
+  );
+});
+
+test('paying now: awaiting payment with a client secret, then placed with its number once paid', async () => {
+  const created = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+  assert.equal(created.order.status, 'awaitingPayment');
+  assert.equal(created.order.number, undefined);
+  assert.ok(created.order.expiresAt !== undefined);
+  assert.equal(created.payment?.amountCents, 250);
+  assert.match(created.payment.clientSecret, /_secret_/u);
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  const again = valueOf(await client.createOnlinePayment({ eventId, orderId: created.order.id, customerToken: token, idempotencyKey: key() }));
+  assert.equal(again.clientSecret, created.payment.clientSecret);
+  await control(`orders/${created.order.id}/pay`);
+  const paid = valueOf(await client.getOrder({ eventId, orderId: created.order.id, auth: token }));
+  assert.equal(paid.status, 'placed');
+  assert.equal(paid.number, 1);
+  assert.equal(paid.paymentState, 'paid');
+  assert.equal(paid.payments[0]?.status, 'succeeded');
+});
+
+test('refusals: price changed, sold out, unknown table, a broken body, paused, closed', async () => {
+  assert.equal(problemCode(await place(await cervesaOrder({ expectedTotalCents: 200 }))), 'priceChanged');
+  const pizza = await menuEntry('Tall de pizza');
+  const variant = pizza.variants[0];
+  assert.ok(variant !== undefined);
+  const tooMany = await place({
+    lines: [{ kind: 'menuEntry', menuEntryId: pizza.id, variantId: variant.id, optionIds: [], quantity: 9 }],
+    handover: { kind: 'pickup' },
+    paymentChoice: 'payNow',
+    expectedTotalCents: 2700,
+  });
+  assert.ok(!tooMany.ok && tooMany.error.kind === 'problem' && tooMany.error.problem.code === 'soldOut' && tooMany.error.problem.remaining === 8);
+  assert.equal(problemCode(await place(await cervesaOrder({ handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'zzzzz' } } }))), 'unknownTable');
+  const broken = await fetch(`${mock.origin}/v1/events/${eventId}/orders`, {
+    method: 'POST',
+    headers: { 'Comandes-Client': MOCK_CLIENT_KEY, 'Idempotency-Key': `"${key()}"`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lines: [] }),
+  });
+  assert.equal(broken.status, 400);
+  assert.equal(broken.headers.get('Content-Type'), 'application/problem+json');
+  await control('event', { paused: true, message: 'La barra està plena' });
+  assert.equal(problemCode(await place(await cervesaOrder())), 'orderingPaused');
+  await control('event', { paused: false, open: false });
+  assert.equal(problemCode(await place(await cervesaOrder())), 'eventNotOpen');
+});
+
+test('idempotency: the same key replays the same order; a different body is refused; a missing key too', async () => {
+  const order = await cervesaOrder();
+  const idempotencyKey = key();
+  const first = valueOf(await client.createOrder({ eventId, order, idempotencyKey }));
+  const replay = valueOf(await client.createOrder({ eventId, order, idempotencyKey }));
+  assert.equal(replay.order.id, first.order.id);
+  assert.equal(problemCode(await client.createOrder({ eventId, order: { ...order, customerName: 'Laia' }, idempotencyKey })), 'idempotencyKeyReused');
+  const missing = await fetch(`${mock.origin}/v1/events/${eventId}/orders`, {
+    method: 'POST',
+    headers: { 'Comandes-Client': MOCK_CLIENT_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(order),
+  });
+  const refusal: unknown = await missing.json();
+  assert.ok(typeof refusal === 'object' && refusal !== null && 'code' in refusal);
+  assert.equal(refusal.code, 'idempotencyKeyMissing');
+});
+
+test('a customer cancels until ready: paid on the phone it is refunded; paid at the bar it needs the bar', async () => {
+  const paidNow = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+  const token = paidNow.customer?.token;
+  assert.ok(token !== undefined);
+  await control(`orders/${paidNow.order.id}/pay`);
+  const placed = valueOf(await client.getOrder({ eventId, orderId: paidNow.order.id, auth: token }));
+  assert.equal(problemCode(await client.cancelOrder({ eventId, orderId: placed.id, customerToken: token, version: placed.version - 1 })), 'versionConflict');
+  const cancelled = valueOf(await client.cancelOrder({ eventId, orderId: placed.id, customerToken: token, version: placed.version }));
+  assert.equal(cancelled.status, 'cancelled');
+  const refunded = valueOf(await client.getOrder({ eventId, orderId: placed.id, auth: token }));
+  assert.equal(refunded.refunded, true);
+  assert.equal(refunded.refunds[0]?.status, 'succeeded');
+  assert.equal(refunded.cancellation?.by, 'customer');
+
+  const atHandover = valueOf(await place(await cervesaOrder(), token));
+  await control(`orders/${atHandover.order.id}/pay`);
+  const cash = valueOf(await client.getOrder({ eventId, orderId: atHandover.order.id, auth: token }));
+  assert.equal(cash.payments[0]?.method, 'cash');
+  assert.equal(problemCode(await client.cancelOrder({ eventId, orderId: cash.id, customerToken: token, version: cash.version })), 'cancelNeedsBar');
+
+  await control(`orders/${cash.id}/ready`);
+  const ready = valueOf(await client.getOrder({ eventId, orderId: cash.id, auth: token }));
+  assert.equal(problemCode(await client.cancelOrder({ eventId, orderId: ready.id, customerToken: token, version: ready.version })), 'invalidTransition');
+  const noIfMatch = await fetch(`${mock.origin}/v1/events/${eventId}/orders/${ready.id}/cancel`, {
+    method: 'POST',
+    headers: { 'Comandes-Client': MOCK_CLIENT_KEY, Authorization: `Bearer ${token}` },
+  });
+  assert.equal(noIfMatch.status, 428);
+});
+
+test('an order paid now expires without its payment, and gives its stock back', async () => {
+  const pizza = await menuEntry('Tall de pizza');
+  const variant = pizza.variants[0];
+  assert.ok(variant !== undefined);
+  const created = valueOf(
+    await place({
+      lines: [{ kind: 'menuEntry', menuEntryId: pizza.id, variantId: variant.id, optionIds: [], quantity: 8 }],
+      handover: { kind: 'pickup' },
+      paymentChoice: 'payNow',
+      expectedTotalCents: 2400,
+    }),
+  );
+  assert.deepEqual((await menuEntry('Tall de pizza')).availability, { kind: 'soldOut', cause: 'stock' });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  assert.equal(valueOf(await client.getOrder({ eventId, orderId: created.order.id, auth: token })).status, 'expired');
+  assert.deepEqual((await menuEntry('Tall de pizza')).availability, { kind: 'limited', remaining: 8 });
+});
+
+test('the illustrations and icons come from comandes’s design folder', { skip: !hasDesign && 'no ../comandes/design here' }, async () => {
+  const menu = valueOf(await client.getMenu({ eventId }));
+  const urls = [menu.entries[0]?.illustration?.url, menu.categories[0]?.icon?.url];
+  for (const url of urls) {
+    const art = await fetch(url ?? '');
+    assert.equal(art.headers.get('Content-Type'), 'image/svg+xml');
+    assert.ok((await art.text()).includes('<svg'));
+  }
+  assert.equal((await fetch(`${mock.origin}/illustrations/..%2Fsecret.svg`)).status, 404);
+});
+
+test('order numbers: the first after the last issued that no open order holds; past 99 held, from 100', () => {
+  assert.equal(allocateNumber(undefined, new Set()), 1);
+  assert.equal(allocateNumber(3, new Set([4, 5])), 6);
+  assert.equal(allocateNumber(99, new Set([1, 2])), 3);
+  assert.equal(allocateNumber(98, new Set([99])), 1);
+  const all = new Set(Array.from({ length: 99 }, (_, index) => index + 1));
+  assert.equal(allocateNumber(50, all), 100);
+  assert.equal(allocateNumber(100, new Set([...all, 100])), 101);
+});
+
+test('numbers count up as orders are placed', async () => {
+  const numbers: number[] = [];
+  for (let index = 0; index < 3; index += 1) {
+    const created = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+    await control(`orders/${created.order.id}/pay`);
+    const token = created.customer?.token;
+    assert.ok(token !== undefined);
+    numbers.push(valueOf(await client.getOrder({ eventId, orderId: created.order.id, auth: token })).number ?? 0);
+  }
+  assert.deepEqual(numbers, [1, 2, 3]);
+});
+
+test('the card entries: the scoped secret key PATCHes them, absolute and harmless twice; other entries are refused', async () => {
+  const { entryId, variantId } = SEED.cards.normal;
+  const patch: MenuEntryPatch = {
+    prices: { variants: [{ variantId, priceCents: 1200 }] },
+    availability: { kind: 'unavailable', reason: 'Durant la quina' },
+  };
+  const updated = valueOf(await client.updateMenuEntry({ eventId, entryId, patch, secretKey: MOCK_SECRET_KEY }));
+  assert.equal(updated.variants[0]?.priceCents, 1200);
+  assert.deepEqual(updated.availability, { kind: 'unavailable', reason: 'Durant la quina' });
+  const again = valueOf(await client.updateMenuEntry({ eventId, entryId, patch, secretKey: MOCK_SECRET_KEY }));
+  assert.equal(again.updatedAt, updated.updatedAt);
+  const cervesa = await menuEntry('Cervesa');
+  assert.equal(problemCode(await client.updateMenuEntry({ eventId, entryId: cervesa.id, patch: { availability: { kind: 'soldOut' } }, secretKey: MOCK_SECRET_KEY })), 'forbidden');
+  assert.equal(problemCode(await client.updateMenuEntry({ eventId, entryId, patch: { availability: { kind: 'available' } }, secretKey: 'csk_wrong' })), 'unauthorized');
+  assert.equal(problemCode(await place(cardOrder(entryId, variantId))), 'unavailable');
+});
+
+function cardOrder(entryId: string, variantId: string): OrderCreateInput {
+  return {
+    lines: [{ kind: 'menuEntry', menuEntryId: entryId, variantId, optionIds: [], quantity: 1 }],
+    handover: { kind: 'pickup' },
+    paymentChoice: 'payNow',
+    expectedTotalCents: 1200,
+  };
+}
+
+function until(check: () => boolean, ms = 3000): Promise<void> {
+  const started = Date.now();
+  return new Promise((resolve, reject) => {
+    const tick = (): void => {
+      if (check()) resolve();
+      else if (Date.now() - started > ms) reject(new Error('timed out waiting'));
+      else setTimeout(tick, 5);
+    };
+    tick();
+  });
+}
+
+test('the streams: the public one carries the event, the menu and the ready board; the customer one their orders', async () => {
+  const publicEvents: PublicStreamEvent[] = [];
+  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  await until(() => publicEvents.length === 1);
+  assert.equal(publicEvents[0]?.type, 'snapshot');
+
+  const created = valueOf(await place(await cervesaOrder()));
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  const customerEvents: CustomerStreamEvent[] = [];
+  const customerStream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => customerEvents.push(event) } });
+  await until(() => customerEvents.length === 1);
+  assert.ok(customerEvents[0]?.type === 'snapshot' && customerEvents[0].orders.length === 1);
+
+  await control(`orders/${created.order.id}/ready`);
+  await control('event', { paused: true });
+  await client.updateMenuEntry({ eventId, entryId: SEED.cards.special.entryId, patch: { availability: { kind: 'unavailable' } }, secretKey: MOCK_SECRET_KEY });
+  await until(() => customerEvents.some((event) => event.type === 'order.ready'));
+  await until(() => publicEvents.some((event) => event.type === 'menu.entry_updated'));
+  const types = publicEvents.map((event) => event.type);
+  assert.ok(types.includes('ready_board.updated'));
+  assert.ok(types.includes('event.updated'));
+  const ready = publicEvents.findLast((event) => event.type === 'ready_board.updated');
+  assert.ok(ready?.type === 'ready_board.updated' && ready.readyBoard.ready.includes(1));
+
+  // A reset ends both streams; they reconnect and start over from a snapshot.
+  await control('reset');
+  await until(() => publicEvents.filter((event) => event.type === 'snapshot').length === 2);
+  publicStream.close();
+  customerStream.close();
+});
+
+test('CORS: localhost and quina.barrakudesbegur.org, with a day-long preflight', async () => {
+  const preflight = await fetch(`${mock.origin}/v1/events/${eventId}/orders`, {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://quina.barrakudesbegur.org', 'Access-Control-Request-Method': 'POST' },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'https://quina.barrakudesbegur.org');
+  assert.equal(preflight.headers.get('Access-Control-Max-Age'), '86400');
+  assert.match(preflight.headers.get('Access-Control-Allow-Headers') ?? '', /Idempotency-Key/u);
+  const other = await fetch(`${mock.origin}/v1/events/${eventId}`, { headers: { Origin: 'https://evil.example', 'Comandes-Client': MOCK_CLIENT_KEY } });
+  assert.equal(other.headers.get('Access-Control-Allow-Origin'), null);
+  const local = await fetch(`${mock.origin}/v1/events/${eventId}`, { headers: { Origin: 'http://localhost:5174', 'Comandes-Client': MOCK_CLIENT_KEY } });
+  assert.equal(local.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5174');
+});

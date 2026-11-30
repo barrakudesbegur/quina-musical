@@ -1,0 +1,485 @@
+// A local comandes for development, UI tests and the e2e (D401): the /v1 operations quina uses, as the contract
+// has them (packages/comandes's schemas validate what comes in), its two streams, its webhooks to quina's cloud, an
+// optional Stripe test mode, the illustrations and icons from comandes's design folder, and a control API
+// (`/_mock/…`) that does what members and managers do. node:http only.
+import fs from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
+import * as z from 'zod/mini';
+import {
+  AvailabilityInputSchema,
+  isCustomerToken,
+  MenuEntryPatchSchema,
+  OrderCreateInputSchema,
+  ORDER_STATUSES,
+  PAYMENT_STATES,
+} from '../../packages/comandes/index.ts';
+import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Problem } from './event.ts';
+import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED } from './seed.ts';
+import { fakePayments, StripeEventSchema, stripePayments, verifyStripeSignature, type StripeKeys } from './stripe.ts';
+import { createStreamHub } from './streams.ts';
+import { createWebhookSender, type Delivery, type Sign } from './webhooks.ts';
+
+export interface MockOptions {
+  /** 0 picks a free port. */
+  readonly port: number;
+  /** comandes's `design` folder (its `illustrations/` and `icons/`), or null to serve none. */
+  readonly designDir: string | null;
+  /** `fake`: the control API pays. Stripe test-mode keys: real PaymentIntents. */
+  readonly payments: 'fake' | StripeKeys;
+  readonly webhook?: { readonly url: string; readonly secret: string; readonly sign: Sign };
+  /** An order paid now expires after this long without its payment (comandes: 15 minutes). */
+  readonly expireAfterMs?: number;
+  readonly now?: () => number;
+  /** For Stripe's API and the webhooks. */
+  readonly fetch?: typeof fetch;
+  readonly stripeApiBase?: string;
+  readonly logLimit?: number;
+  readonly pingMs?: number;
+  readonly webhookRetryDelaysMs?: readonly number[];
+}
+
+export interface MockServer {
+  /** `http://localhost:<port>`; the API is under `/v1`. */
+  readonly origin: string;
+  readonly port: number;
+  webhookDeliveries(): readonly Delivery[];
+  webhooksIdle(): Promise<void>;
+  close(): Promise<void>;
+}
+
+const ALLOWED_ORIGIN = /^(?:http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|https:\/\/quina\.barrakudesbegur\.org)$/u;
+const IDEMPOTENCY_KEY = /^(?:"[\w.~:-]{16,128}"|[\w.~:-]{16,128})$/u;
+const IF_MATCH = /^(?:"([1-9]\d{0,9})"|([1-9]\d{0,9}))$/u;
+const MAX_BODY_BYTES = 256 * 1024;
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+const answer = (status: number, body: unknown): Answer => ({ status, body });
+const fromProblem = (refusal: Problem): Answer => ({ status: refusal.status, body: refusal.body });
+
+function issuesOf(error: z.core.$ZodError, prefix: readonly (string | number)[] = []): { path: (string | number)[]; message: string }[] {
+  return error.issues.map((issue) => ({
+    path: [...prefix, ...issue.path.map((part) => (typeof part === 'symbol' ? String(part) : part))],
+    message: issue.message,
+  }));
+}
+
+function invalid(issues: { path: (string | number)[]; message: string }[]): Answer {
+  return fromProblem(problem('validation', { issues }));
+}
+
+function readBody(request: IncomingMessage): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= MAX_BODY_BYTES) chunks.push(chunk);
+    });
+    request.on('end', () => {
+      resolve(size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString('utf8'));
+    });
+    request.on('error', reject);
+  });
+}
+
+function parseJson(text: string): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+  if (text.trim() === '') return { ok: true, value: undefined };
+  try {
+    const value: unknown = JSON.parse(text);
+    return { ok: true, value };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function header(request: IncomingMessage, name: string): string | undefined {
+  const value = request.headers[name.toLowerCase()];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function bearer(request: IncomingMessage): string | undefined {
+  const value = header(request, 'authorization');
+  return value?.startsWith('Bearer ') === true ? value.slice('Bearer '.length) : undefined;
+}
+
+const ControlBodySchema = z.object({ reason: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))) });
+const EntryControlSchema = z.object({
+  availability: z.exactOptional(AvailabilityInputSchema),
+  soldOutOptionIds: z.exactOptional(z.array(z.string())),
+});
+const EventControlSchema = z.object({
+  open: z.exactOptional(z.boolean()),
+  paused: z.exactOptional(z.boolean()),
+  message: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(120))),
+});
+
+export async function startMock(options: MockOptions): Promise<MockServer> {
+  const now = options.now ?? Date.now;
+  const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
+  const payments =
+    options.payments === 'fake'
+      ? fakePayments()
+      : stripePayments({
+          secretKey: options.payments.secretKey,
+          fetch: fetchImpl,
+          ...(options.stripeApiBase === undefined ? {} : { apiBase: options.stripeApiBase }),
+        });
+  const publishableKey = options.payments === 'fake' ? 'pk_test_mock' : options.payments.publishableKey;
+  let origin = '';
+  let state: MockEvent | null = null;
+  const current = (): MockEvent => {
+    if (state === null) throw new Error('The mock has no event yet');
+    return state;
+  };
+
+  const hub = createStreamHub({ sources: current, logLimit: options.logLimit ?? 1000, pingMs: options.pingMs ?? 20_000, now });
+  const webhooks =
+    options.webhook === undefined
+      ? null
+      : createWebhookSender({
+          ...options.webhook,
+          fetch: fetchImpl,
+          now,
+          retryDelaysMs: options.webhookRetryDelaysMs ?? [1000, 2000, 5000, 10_000, 30_000],
+        });
+  const idempotency = new Map<string, { readonly fingerprint: string; readonly answer: Answer } | 'inFlight'>();
+
+  function seed(): void {
+    state?.close();
+    state = createMockEvent({
+      origin,
+      payments,
+      publishableKey,
+      expireAfterMs: options.expireAfterMs ?? 15 * 60 * 1000,
+      now,
+      onLog: (entry) => {
+        hub.publish(entry);
+        webhooks?.publish(entry, SEED.eventId);
+      },
+    });
+    // The log's first entry, so every seq a client sees is 1 or more.
+    state.setEvent({});
+  }
+
+  /** Runs `run` once per Idempotency-Key (draft-ietf-httpapi-idempotency-key-header): replays, refuses reuse. */
+  async function idempotent(request: IncomingMessage, scope: string, body: string, required: boolean, run: () => Promise<Answer>): Promise<Answer> {
+    const raw = header(request, 'idempotency-key');
+    if (raw === undefined) return required ? fromProblem(problem('idempotencyKeyMissing')) : run();
+    if (!IDEMPOTENCY_KEY.test(raw)) return invalid([{ path: ['headers', 'idempotency-key'], message: 'Not an idempotency key' }]);
+    const key = `${scope}|${raw.replaceAll('"', '')}`;
+    const fingerprint = `${request.method ?? ''} ${request.url ?? ''} ${body}`;
+    const stored = idempotency.get(key);
+    if (stored === 'inFlight') return fromProblem(problem('idempotencyKeyInUse', { retryAfterSeconds: 1 }));
+    if (stored !== undefined) {
+      return stored.fingerprint === fingerprint ? stored.answer : fromProblem(problem('idempotencyKeyReused'));
+    }
+    idempotency.set(key, 'inFlight');
+    const result = await run();
+    if (result.status >= 500) idempotency.delete(key);
+    else idempotency.set(key, { fingerprint, answer: result });
+    return result;
+  }
+
+  function customerOf(request: IncomingMessage): { readonly id: string; readonly token: string } | Answer {
+    if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));
+    const token = bearer(request);
+    const customer = token === undefined ? undefined : current().customerByToken(token);
+    return customer ?? fromProblem(problem('unauthorized'));
+  }
+
+  const isAnswer = (value: object): value is Answer => 'status' in value && 'body' in value;
+  const clientOrSecret = (request: IncomingMessage): boolean =>
+    header(request, 'comandes-client') === MOCK_CLIENT_KEY || bearer(request) === MOCK_SECRET_KEY;
+
+  async function api(request: IncomingMessage, response: ServerResponse, parts: readonly string[], url: URL): Promise<Answer | null> {
+    const method = request.method ?? 'GET';
+    if (parts[0] === 'health' && parts.length === 1) return answer(200, { status: 'ok', version: 'comandes-mock' });
+    if (parts[0] !== 'events' || parts[1] === undefined) return fromProblem(problem('notFound'));
+    if (parts[1] !== SEED.eventId) return fromProblem(problem('notFound'));
+    const event = current();
+    const rest = parts.slice(2);
+    const route = `${method} /${rest.join('/')}`;
+    const text = method === 'GET' ? '' : await readBody(request);
+    if (text === null) return invalid([{ path: [], message: 'The body is too large' }]);
+    const json = parseJson(text);
+    if (!json.ok) return invalid([{ path: [], message: 'The body is not JSON' }]);
+
+    if (route === 'GET /') return clientOrSecret(request) ? answer(200, event.publicEvent()) : fromProblem(problem('unauthorized'));
+    if (route === 'GET /menu') return clientOrSecret(request) ? answer(200, event.menu()) : fromProblem(problem('unauthorized'));
+    if (route === 'GET /tables') return clientOrSecret(request) ? answer(200, event.tables()) : fromProblem(problem('unauthorized'));
+
+    if (route === 'POST /customers') {
+      if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));
+      if (event.publicEvent().status !== 'open') return fromProblem(problem('eventNotOpen', { eventStatus: event.publicEvent().status }));
+      return idempotent(request, 'customers', text, false, () => {
+        const customer = event.createCustomer();
+        return Promise.resolve(answer(201, { customerId: customer.id, token: customer.token }));
+      });
+    }
+
+    if (route === 'POST /orders') {
+      if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));
+      const token = bearer(request);
+      const known = token === undefined ? undefined : event.customerByToken(token);
+      if (token !== undefined && (known === undefined || !isCustomerToken(token))) return fromProblem(problem('unauthorized'));
+      return idempotent(request, `orders|${token ?? 'new'}`, text, true, async () => {
+        const body = OrderCreateInputSchema.safeParse(json.value);
+        if (!body.success) return invalid(issuesOf(body.error, ['body']));
+        const created = await event.createOrder(body.data, known);
+        if (!created.ok) return fromProblem(created.problem);
+        const { order, customer, payment } = created.value;
+        return answer(201, {
+          order,
+          ...(customer === undefined ? {} : { customer: { customerId: customer.id, token: customer.token } }),
+          ...(payment === undefined ? {} : { payment }),
+        });
+      });
+    }
+
+    if (route === 'GET /orders') {
+      const isSecret = bearer(request) === MOCK_SECRET_KEY;
+      const customer = isSecret ? null : customerOf(request);
+      if (customer !== null && isAnswer(customer)) return customer;
+      const statuses = url.searchParams.getAll('status');
+      const states = url.searchParams.getAll('paymentState');
+      if (![...statuses].every((status) => ORDER_STATUSES.some((known) => known === status))) {
+        return invalid([{ path: ['query', 'status'], message: 'Not an order status' }]);
+      }
+      if (![...states].every((state) => PAYMENT_STATES.some((known) => known === state))) {
+        return invalid([{ path: ['query', 'paymentState'], message: 'Not a payment state' }]);
+      }
+      const since = url.searchParams.get('updatedSince');
+      const all = customer === null ? event.allOrders().toSorted((a, b) => a.updatedAt.localeCompare(b.updatedAt)) : event.ordersOf(customer.id);
+      const matching = all.filter(
+        (order) =>
+          (statuses.length === 0 || statuses.includes(order.status)) &&
+          (states.length === 0 || states.includes(order.paymentState)) &&
+          (since === null || order.updatedAt > since),
+      );
+      const limitAsked = Number(url.searchParams.get('limit') ?? 50);
+      const limit = Number.isInteger(limitAsked) ? Math.min(200, Math.max(1, limitAsked)) : 50;
+      const cursor = Number(url.searchParams.get('cursor') ?? 0);
+      const offset = Number.isInteger(cursor) && cursor > 0 ? cursor : 0;
+      const items = matching.slice(offset, offset + limit);
+      const more = offset + limit < matching.length;
+      return answer(200, { items, ...(more ? { nextCursor: String(offset + limit) } : {}) });
+    }
+
+    const orderId = rest[0] === 'orders' ? rest[1] : undefined;
+    if (orderId !== undefined && method === 'GET' && rest.length === 2) {
+      if (bearer(request) === MOCK_SECRET_KEY) {
+        const order = event.order(orderId);
+        return order === undefined ? fromProblem(problem('notFound')) : answer(200, order);
+      }
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      const order = event.order(orderId);
+      return order?.customerId === customer.id ? answer(200, order) : fromProblem(problem('notFound'));
+    }
+
+    if (orderId !== undefined && method === 'POST' && rest[2] === 'cancel' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      const ifMatch = header(request, 'if-match');
+      if (ifMatch === undefined) return fromProblem(problem('preconditionRequired'));
+      const match = IF_MATCH.exec(ifMatch);
+      if (match === null) return invalid([{ path: ['headers', 'if-match'], message: 'Not a version' }]);
+      const cancelled = await event.cancelByCustomer(orderId, customer.id, Number(match[1] ?? match[2]));
+      return cancelled.ok ? answer(200, cancelled.value) : fromProblem(cancelled.problem);
+    }
+
+    if (orderId !== undefined && method === 'POST' && rest[2] === 'online-payment' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      return idempotent(request, `pay|${customer.id}|${orderId}`, text, true, async () => {
+        const started = await event.onlinePayment(orderId, customer.id);
+        return started.ok ? answer(200, started.value) : fromProblem(started.problem);
+      });
+    }
+
+    if (method === 'PATCH' && rest[0] === 'menu' && rest[1] === 'entries' && rest[2] !== undefined && rest.length === 3) {
+      if (bearer(request) !== MOCK_SECRET_KEY) return fromProblem(problem('unauthorized'));
+      const entry = event.menu().entries.find((candidate) => candidate.id === rest[2]);
+      if (entry === undefined) return fromProblem(problem('notFound'));
+      if (!SECRET_KEY_PRODUCTS.includes(entry.productId)) return fromProblem(problem('forbidden', { action: 'menuEntry.update' }));
+      const patch = MenuEntryPatchSchema.safeParse(json.value);
+      if (!patch.success) return invalid(issuesOf(patch.error, ['body']));
+      const updated = event.patchEntry(entry.id, patch.data);
+      return updated.ok ? answer(200, updated.value) : fromProblem(updated.problem);
+    }
+
+    const lastEventIdText = header(request, 'last-event-id') ?? url.searchParams.get('lastEventId') ?? '';
+    const lastEventId = /^\d+$/u.test(lastEventIdText) ? Number(lastEventIdText) : null;
+    if (route === 'GET /stream') {
+      hub.openPublic(response, lastEventId);
+      return null;
+    }
+    if (route === 'GET /customers/me/stream') {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      hub.openCustomer(response, customer.id, lastEventId);
+      return null;
+    }
+    return fromProblem(problem('notFound'));
+  }
+
+  async function control(request: IncomingMessage, parts: readonly string[]): Promise<Answer> {
+    const method = request.method ?? 'GET';
+    const event = current();
+    const text = method === 'GET' ? '' : await readBody(request);
+    const json = parseJson(text ?? '');
+    const body = json.ok ? json.value ?? {} : null;
+    if (body === null) return invalid([{ path: [], message: 'The body is not JSON' }]);
+    if (method === 'GET' && parts.length === 0) {
+      return answer(200, {
+        apiUrl: `${origin}/v1`,
+        eventId: SEED.eventId,
+        clientKey: MOCK_CLIENT_KEY,
+        secretKey: MOCK_SECRET_KEY,
+        payments: payments.mode,
+        webhooks: options.webhook?.url ?? null,
+        seed: SEED,
+      });
+    }
+    if (method === 'GET' && parts[0] === 'orders' && parts.length === 1) return answer(200, { orders: event.allOrders() });
+    if (method === 'GET' && parts[0] === 'webhooks' && parts.length === 1) return answer(200, { deliveries: webhooks?.deliveries() ?? [] });
+    if (method === 'POST' && parts[0] === 'reset' && parts.length === 1) {
+      hub.reset();
+      idempotency.clear();
+      seed();
+      return answer(200, { reset: true });
+    }
+    if (method === 'POST' && parts[0] === 'event' && parts.length === 1) {
+      const change = EventControlSchema.safeParse(body);
+      return change.success ? answer(200, event.setEvent(change.data)) : invalid(issuesOf(change.error, ['body']));
+    }
+    if (method === 'POST' && parts[0] === 'entries' && parts[1] !== undefined && parts.length === 2) {
+      const change = EntryControlSchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const updated = event.setEntry(parts[1], change.data);
+      return updated.ok ? answer(200, updated.value) : fromProblem(updated.problem);
+    }
+    const action = CONTROL_ACTIONS.find((candidate) => candidate === parts[2]);
+    if (method === 'POST' && parts[0] === 'orders' && parts[1] !== undefined && action !== undefined && parts.length === 3) {
+      const change = ControlBodySchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const moved = await event.control(parts[1], action, change.data.reason);
+      return moved.ok ? answer(200, moved.value) : fromProblem(moved.problem);
+    }
+    return fromProblem(problem('notFound'));
+  }
+
+  async function stripeWebhook(request: IncomingMessage): Promise<Answer> {
+    if (options.payments === 'fake') return fromProblem(problem('notFound'));
+    const text = (await readBody(request)) ?? '';
+    const signature = header(request, 'stripe-signature') ?? '';
+    const valid = verifyStripeSignature({
+      header: signature,
+      body: text,
+      secret: options.payments.webhookSecret,
+      nowSec: Math.floor(now() / 1000),
+    });
+    if (!valid) return answer(400, { error: 'Bad Stripe-Signature' });
+    const json = parseJson(text);
+    const stripeEvent = StripeEventSchema.safeParse(json.ok ? json.value : undefined);
+    if (stripeEvent.success && stripeEvent.data.data.object.object === 'payment_intent') {
+      current().stripeEvent(stripeEvent.data.type, stripeEvent.data.data.object.id, stripeEvent.data.data.object.last_payment_error?.message);
+    }
+    return answer(200, { received: true });
+  }
+
+  function asset(parts: readonly string[], response: ServerResponse, cors: Record<string, string>): void {
+    const [folder, file] = parts;
+    const ok = (folder === 'illustrations' || folder === 'icons') && file !== undefined && /^[a-z0-9-]+\.svg$/u.test(file) && parts.length === 2;
+    const where = ok && options.designDir !== null ? path.join(options.designDir, folder, file) : null;
+    if (where === null || !fs.existsSync(where)) {
+      response.writeHead(404, { ...cors, 'Content-Type': 'text/plain' }).end('Not found');
+      return;
+    }
+    response.writeHead(200, { ...cors, 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' });
+    fs.createReadStream(where).pipe(response);
+  }
+
+  const server = createServer((request, response) => {
+    const requestOrigin = header(request, 'origin');
+    const cors: Record<string, string> =
+      requestOrigin !== undefined && ALLOWED_ORIGIN.test(requestOrigin)
+        ? { 'Access-Control-Allow-Origin': requestOrigin, Vary: 'Origin', 'Access-Control-Expose-Headers': 'Retry-After' }
+        : {};
+    if (request.method === 'OPTIONS') {
+      response
+        .writeHead(204, {
+          ...cors,
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization, Comandes-Client, Content-Type, Idempotency-Key, If-Match, Last-Event-ID',
+          'Access-Control-Max-Age': '86400',
+        })
+        .end();
+      return;
+    }
+    const url = new URL(request.url ?? '/', origin);
+    const parts = url.pathname.split('/').filter((part) => part !== '').map(decodeURIComponent);
+    const send = (result: Answer | null): void => {
+      if (result === null) return;
+      const isProblem = result.status >= 400;
+      const retryAfter =
+        typeof result.body === 'object' && result.body !== null && 'retryAfterSeconds' in result.body ? result.body.retryAfterSeconds : undefined;
+      response
+        .writeHead(result.status, {
+          ...cors,
+          'Content-Type': isProblem ? 'application/problem+json' : 'application/json',
+          'Cache-Control': 'no-store',
+          ...(typeof retryAfter === 'number' ? { 'Retry-After': String(retryAfter) } : {}),
+        })
+        .end(JSON.stringify(result.body));
+    };
+    const handle = async (): Promise<Answer | null> => {
+      if (parts[0] === 'v1') {
+        for (const [key, value] of Object.entries(cors)) response.setHeader(key, value);
+        return api(request, response, parts.slice(1), url);
+      }
+      if (parts[0] === '_mock') return control(request, parts.slice(1));
+      if (parts[0] === 'stripe' && parts[1] === 'webhook' && request.method === 'POST') return stripeWebhook(request);
+      if (request.method === 'GET') {
+        asset(parts, response, cors);
+        return null;
+      }
+      return fromProblem(problem('notFound'));
+    };
+    handle().then(send, (error: unknown) => {
+      console.error(error);
+      send(fromProblem(problem('internal')));
+    });
+  });
+
+  await new Promise<void>((resolve) => {
+    server.listen(options.port, 'localhost', resolve);
+  });
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('The mock is not listening on a port');
+  const { port } = address;
+  origin = `http://localhost:${String(port)}`;
+  seed();
+
+  return {
+    origin,
+    port,
+    webhookDeliveries: () => webhooks?.deliveries() ?? [],
+    webhooksIdle: () => webhooks?.idle() ?? Promise.resolve(),
+    close: () =>
+      new Promise((resolve) => {
+        current().close();
+        hub.close();
+        webhooks?.close();
+        server.closeAllConnections();
+        server.close(() => {
+          resolve();
+        });
+      }),
+  };
+}
