@@ -1,0 +1,92 @@
+// The «Comandes» panel's words (D401, D403, D404), in Catalan, informal and short. Round names come from ui/plan.ts
+// (roundTitle), card type names from card-types.json, times from rules/time.ts (formatClock).
+import type { LinkField } from './logic.ts';
+
+export const C = {
+  title: 'Comandes',
+  notCloud: 'Només des de l’Admin del núvol.',
+  loading: 'Carregant…',
+  loadFailed: (status: number) => (status === 0 ? 'El núvol no respon.' : `El núvol ha respost amb un error (${String(status)}).`),
+  retry: 'Torna-ho a provar',
+
+  game: (gameId: string) => `Partida: ${gameId}`,
+  noGame: 'Encara no hi ha cap partida: serà l’enllaç de la primera.',
+
+  link: {
+    title: 'Enllaç d’aquesta partida',
+    help: 'Una partida nova comença amb el de l’anterior.',
+    enabled: 'Comandes actives',
+    enabledNote: 'Apagat: els mòbils no mostren la barra i no es toquen els cartrons.',
+    save: 'Desa',
+    saving: 'Desant…',
+    saved: 'Desat',
+    unchanged: 'Sense canvis',
+    failed: (status: number) => (status === 0 ? 'No s’ha desat: el núvol no respon.' : `No s’ha desat (${String(status)}).`),
+    refused: 'No s’ha desat: revisa els camps en vermell.',
+    fields: {
+      apiBase: 'Adreça de l’API',
+      clientKey: 'Clau de client',
+      eventId: 'Esdeveniment',
+      normal: 'Cartró normal',
+      especial: 'Cartró especial',
+    } satisfies Record<LinkField, string>,
+    hints: {
+      apiBase: 'https://…/v1',
+      clientKey: 'cpk_…: la pública, mai la csk_',
+      eventId: 'evt_…: l’«Assaig» o el de la Quina',
+      normal: 'ent_…: l’entrada del menú',
+      especial: 'ent_…: l’entrada del menú',
+    } satisfies Record<LinkField, string>,
+    errors: {
+      apiBase: 'Ha de ser https:// (http només a localhost).',
+      clientKey: 'Ha de ser cpk_ i 32 lletres o xifres.',
+      eventId: 'Ha de ser evt_ i 26 lletres o xifres.',
+      normal: 'Ha de ser ent_ i 26 lletres o xifres.',
+      especial: 'Ha de ser ent_ i 26 lletres o xifres.',
+    } satisfies Record<LinkField, string>,
+  },
+
+  event: {
+    ok: (name: string) => `Esdeveniment a comandes: ${name}`,
+    failed: (error: string) => `No s’ha pogut comprovar l’esdeveniment: ${error}`,
+  },
+
+  now: {
+    title: 'Ara',
+    playing: (round: string) => `En joc: ${round}`,
+    between: (round: string) => `Entre quines · ve la ${round}`,
+    noneLeft: 'No queda cap quina',
+    over: 'La nit s’ha acabat',
+    noWindows: 'Sense pla, no es pot calcular.',
+  },
+
+  entry: {
+    price: 'Preu',
+    priceFor: (round: string) => `per a la ${round}`,
+    noPrice: '—',
+    state: 'Venda',
+    onSale: 'A la venda',
+    offSale: 'No es ven',
+    sync: 'A comandes',
+    off: 'Enllaç apagat',
+    pending: 'Pendent d’enviar',
+    sent: (time: string) => `Enviat a les ${time}`,
+    failed: (time: string, error: string) => `Error a les ${time}: ${error}`,
+    retryAt: (time: string) => `Ho torna a provar a les ${time}`,
+    needsPerson: 'No ho torna a provar sol: revisa l’enllaç',
+  },
+
+  problems: {
+    noPlan: 'No hi ha pla al núvol: no s’envia res.',
+    noSecretKey: 'Falta el secret COMANDES_SECRET_KEY al núvol: no s’envia res.',
+    cardTypes: 'No s’ha pogut llegir card-types.json: només s’envia la disponibilitat.',
+    noPrice: (name: string) => `card-types.json no té preu del ${name}: se n’envia només la disponibilitat.`,
+  },
+
+  sync: {
+    now: 'Sincronitza ara',
+    syncing: 'Enviant…',
+    done: 'Enviat',
+    failed: (status: number) => (status === 0 ? 'El núvol no respon.' : `No s’ha pogut (${String(status)}).`),
+  },
+} as const;

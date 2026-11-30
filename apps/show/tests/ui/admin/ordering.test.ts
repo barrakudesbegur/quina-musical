@@ -1,0 +1,181 @@
+// Admin's «Comandes» panel (D401, D403, D404): the link's form and its check (the cloud's own), what it shows of the
+// cloud's status (where the Game stands, each card entry's price, availability and last sync, the problems), and its
+// calls to the cloud. The cloud's side is apps/cloud/test/node/ordering-*.test.ts and test/worker/ordering.test.ts.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { GamePlan } from '@quina/protocol';
+import type { OrderingStatus } from '../../../../cloud/src/ordering/api.ts';
+import { DEFAULT_API_BASE, bodyOf, entryViews, euros, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
+import { fetchStatus, saveLink, syncNow, type OrderingFetch } from '../../../../admin/ordering/data.ts';
+import { C } from '../../../../admin/ordering/strings.ts';
+import { routeFromHash } from '../../../../admin/logic/route.ts';
+import { S } from '../../../../admin/strings.ts';
+import { formatClock } from '../../../../../packages/rules/time.ts';
+import type { PrintedCardType } from '../../../../../packages/ui/data/card-types.ts';
+
+const LINK = {
+  enabled: true,
+  apiBase: 'https://comandes.barrakudesbegur.org/v1',
+  clientKey: 'cpk_qnacnt000000000000000000000000tt',
+  eventId: 'evt_01kd8assag0000000000000000',
+  cardEntries: { normal: 'ent_01kd8n0rma1000000000000000', especial: 'ent_01kd8espec1a10000000000000' },
+};
+
+const TYPES: PrintedCardType[] = [
+  { type: 'normal', name: 'Cartró normal', shortName: 'Normal', color: '#cfe8ff', title: 'QUINA QUINA!', priceCents: 150, priceRule: 'perRegularRound', sides: [{ side: 1, pool: '1', checkLabel: 'Normal 1–5' }] },
+  { type: 'especial', name: 'Cartró especial', shortName: 'Especial', color: '#ffd9e8', title: 'QUINA QUINA!', priceCents: 500, priceRule: 'fixed', sides: [{ side: 1, pool: '1', checkLabel: 'Desgraciat' }] },
+];
+
+const round = (number: number, kind: 'normal' | 'special' | 'desgraciat'): GamePlan['rounds'][number] => ({ number, kind, cardType: kind === 'normal' ? 'normal' : 'especial', line: [], bingo: [] });
+const PLAN = {
+  v: 3,
+  edition: '26',
+  title: 'Quina Quina 3',
+  prizeReveal: 'perRound',
+  rounds: [1, 2, 3, 4, 5].map((n) => round(n, 'normal')).concat([round(6, 'desgraciat')], [7, 8, 9, 10, 11].map((n) => round(n, 'normal')), [round(12, 'special')]),
+  sponsors: [],
+  schedule: { startAtMs: null, roundMinutes: 25, intervalMinutes: 3 },
+  cheatSheet: { claimRules: [], specialRoundRules: [] },
+} satisfies GamePlan;
+
+const AT = Date.parse('2026-12-27T19:34:00Z');
+
+/** A status as the cloud answers it during Quina 3: normal cards off sale, the especial at 5 €. */
+function statusDuringQuina3(overrides: Partial<OrderingStatus> = {}): OrderingStatus {
+  const target = (entryId: string) => ({ apiBase: LINK.apiBase, eventId: LINK.eventId, entryId });
+  return {
+    nowMs: AT,
+    gameId: 'g-2026-12-27-night',
+    link: LINK,
+    event: { ok: true, name: 'Quina Musical 2026' },
+    windows: {
+      moment: { kind: 'playing', round: 3, roundKind: 'normal', cardType: 'normal' },
+      windows: [
+        { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina' }, priceRound: 4, priceCents: 1050 },
+        { cardType: 'especial', why: 'onSale', availability: { kind: 'available' }, priceRound: 4, priceCents: 500 },
+      ],
+    },
+    problems: [],
+    entries: [
+      { cardType: 'normal', entryId: LINK.cardEntries.normal, pending: false, last: { atMs: AT, target: target(LINK.cardEntries.normal), values: { priceCents: 1050, availability: { kind: 'unavailable', reason: 'Durant la quina' } }, ok: true, status: 200, error: null, transient: false } },
+      { cardType: 'especial', entryId: LINK.cardEntries.especial, pending: false, last: { atMs: AT, target: target(LINK.cardEntries.especial), values: { priceCents: 500, availability: { kind: 'available' } }, ok: true, status: 200, error: null, transient: false } },
+    ],
+    retry: null,
+    syncing: false,
+    ...overrides,
+  };
+}
+
+test('the tab: #comandes, named «Comandes»', () => {
+  assert.equal(routeFromHash('#comandes'), 'comandes');
+  assert.equal(S.nav.comandes, 'Comandes');
+});
+
+test('the form: a new one is on, at comandes’s production API; a saved link fills it and reads back the same', () => {
+  assert.deepEqual(formOf(null), { enabled: true, apiBase: DEFAULT_API_BASE, clientKey: '', eventId: '', normal: '', especial: '' });
+  const form = formOf(LINK);
+  assert.deepEqual(bodyOf(form), LINK);
+  assert.equal(formSaved(form, LINK), true);
+  assert.equal(formSaved({ ...form, apiBase: `  ${LINK.apiBase}/ ` }, LINK), true, 'as the cloud keeps it: trimmed, no trailing slash');
+  assert.equal(formSaved({ ...form, enabled: false }, LINK), false);
+  assert.equal(formSaved(form, null), false);
+});
+
+test('the fields the cloud would refuse, by its own check', () => {
+  assert.deepEqual([...fieldIssues(formOf(LINK))], []);
+  assert.deepEqual([...fieldIssues(formOf(null))].sort(), ['clientKey', 'especial', 'eventId', 'normal']);
+  const wrong = { ...formOf(LINK), apiBase: 'http://comandes.barrakudesbegur.org/v1', clientKey: 'csk_live_oops', especial: 'ent_x' };
+  assert.deepEqual([...fieldIssues(wrong)].sort(), ['apiBase', 'clientKey', 'especial']);
+  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'http://localhost:8711/v1' })], [], 'the local mock');
+});
+
+test('prices as every screen writes them', () => {
+  assert.equal(euros(1500), '15 €');
+  assert.equal(euros(1050), '10,50 €');
+  assert.equal(euros(500), '5 €');
+});
+
+test('where the Game stands, in round names', () => {
+  assert.equal(momentText({ kind: 'playing', round: 3, roundKind: 'normal', cardType: 'normal' }, PLAN), 'En joc: Quina 3');
+  assert.equal(momentText({ kind: 'playing', round: 6, roundKind: 'desgraciat', cardType: 'especial' }, PLAN), 'En joc: Quina del Desgraciat');
+  assert.equal(momentText({ kind: 'between', comingRound: 7 }, PLAN), 'Entre quines · ve la Quina 6');
+  assert.equal(momentText({ kind: 'between', comingRound: 12 }, PLAN), 'Entre quines · ve la Quina Especial');
+  assert.equal(momentText({ kind: 'between', comingRound: 13 }, PLAN), C.now.noneLeft);
+  assert.equal(momentText({ kind: 'over' }, PLAN), 'La nit s’ha acabat');
+});
+
+test('each card entry: its price for the coming round, whether it sells and why not, and its last sync', () => {
+  const [normal, especial] = entryViews(statusDuringQuina3(), PLAN, TYPES);
+  assert.deepEqual(normal, {
+    cardType: 'normal',
+    name: 'Cartró normal',
+    entryId: LINK.cardEntries.normal,
+    price: '10,50 €',
+    priceFor: 'per a la Quina 4',
+    onSale: false,
+    state: 'No es ven',
+    reason: 'Durant la quina',
+    sync: `Enviat a les ${formatClock(AT)}`,
+    syncTone: 'ok',
+    syncNext: null,
+  });
+  assert.equal(especial?.state, 'A la venda');
+  assert.equal(especial?.price, '5 €');
+  assert.equal(especial?.reason, null);
+});
+
+test('a sync that failed: when it is tried again, or that it needs a person; pending; the link off', () => {
+  const failed = statusDuringQuina3();
+  const [normalEntry, especialEntry] = failed.entries;
+  assert.ok(normalEntry?.last && especialEntry?.last);
+  const retrying = statusDuringQuina3({
+    entries: [{ ...normalEntry, pending: true, last: { ...normalEntry.last, ok: false, status: 503, error: 'HTTP 503', transient: true } }, { ...especialEntry, pending: true, last: null }],
+    retry: { attempt: 2, atMs: AT + 4000 },
+  });
+  const [normal, especial] = entryViews(retrying, PLAN, TYPES);
+  assert.equal(normal?.sync, `Error a les ${formatClock(AT)}: HTTP 503`);
+  assert.equal(normal?.syncTone, 'error');
+  assert.equal(normal?.syncNext, `Ho torna a provar a les ${formatClock(AT + 4000)}`);
+  assert.equal(especial?.sync, C.entry.pending);
+
+  const wrongEntry = statusDuringQuina3({ entries: [{ ...normalEntry, pending: true, last: { ...normalEntry.last, ok: false, status: 404, error: 'HTTP 404', transient: false } }, especialEntry] });
+  assert.equal(entryViews(wrongEntry, PLAN, TYPES)[0]?.syncNext, C.entry.needsPerson);
+
+  const off = statusDuringQuina3({ link: { ...LINK, enabled: false } });
+  assert.deepEqual(entryViews(off, PLAN, TYPES).map((e) => e.sync), [C.entry.off, C.entry.off]);
+
+  const noPlan = statusDuringQuina3({ windows: null });
+  assert.deepEqual(entryViews(noPlan, PLAN, TYPES).map((e) => [e.price, e.state]), [['—', '—'], ['—', '—']]);
+});
+
+test('the problems and the event, as sentences', () => {
+  assert.deepEqual(problemTexts([{ code: 'noSecretKey' }, { code: 'noPrice', cardType: 'especial' }], TYPES), [C.problems.noSecretKey, 'card-types.json no té preu del Cartró especial: se n’envia només la disponibilitat.']);
+  assert.deepEqual(eventText(statusDuringQuina3()), { text: 'Esdeveniment a comandes: Quina Musical 2026', ok: true });
+  assert.deepEqual(eventText(statusDuringQuina3({ event: { ok: false, error: 'HTTP 404' } })), { text: 'No s’ha pogut comprovar l’esdeveniment: HTTP 404', ok: false });
+  assert.equal(eventText(statusDuringQuina3({ event: null })), null);
+});
+
+test('the calls: the status read and checked with the cloud’s schema, the save, «Sincronitza ara»; never a throw', async () => {
+  const calls: { path: string; method: string; body: unknown }[] = [];
+  let answer: () => Response = () => Response.json(statusDuringQuina3());
+  const fetchImpl: OrderingFetch = async (path, init) => {
+    calls.push({ path, method: init.method, body: init.body === undefined ? undefined : (JSON.parse(init.body) as unknown) });
+    return answer();
+  };
+  assert.deepEqual(await fetchStatus(fetchImpl), { ok: true, value: statusDuringQuina3() });
+  assert.deepEqual(await syncNow(fetchImpl), { ok: true, value: statusDuringQuina3() });
+  answer = () => Response.json({ ok: true, gameId: 'g-1', link: LINK });
+  assert.deepEqual(await saveLink(fetchImpl, bodyOf(formOf(LINK))), { ok: true, link: LINK });
+  assert.deepEqual(calls.map((c) => [c.method, c.path]), [['GET', '/api/ordering/status'], ['POST', '/api/ordering/sync'], ['PUT', '/api/ordering/link']]);
+  assert.deepEqual(calls[2]?.body, LINK);
+
+  answer = () => Response.json({ ok: false, issues: ['clientKey: …'] }, { status: 400 });
+  assert.deepEqual(await saveLink(fetchImpl, {}), { ok: false, status: 400, issues: ['clientKey: …'] });
+  answer = () => new Response('forbidden', { status: 403 });
+  assert.deepEqual(await fetchStatus(fetchImpl), { ok: false, status: 403 });
+  answer = () => Response.json({ not: 'a status' });
+  assert.deepEqual(await fetchStatus(fetchImpl), { ok: false, status: 0 });
+  const down: OrderingFetch = () => Promise.reject(new TypeError('offline'));
+  assert.deepEqual(await syncNow(down), { ok: false, status: 0 });
+  assert.deepEqual(await saveLink(down, {}), { ok: false, status: 0, issues: [] });
+});

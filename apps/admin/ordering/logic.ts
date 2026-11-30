@@ -1,0 +1,161 @@
+// The «Comandes» panel's logic (D401, D403, D404): the link's form, which of its fields don't pass (the cloud's own
+// check, apps/cloud/src/ordering/link.ts), and what the panel shows of the cloud's status: where the Game stands for card
+// sales, each card entry's price, availability and last sync, and the problems. Pure, tested in
+// apps/show/tests/ui/admin/ordering.test.ts.
+import { CARD_ENTRY_TYPES, type CardEntryType, type GamePlan } from '@quina/protocol';
+import { OrderingLinkSchema, type OrderingLink, type OrderingProblem, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
+import type { SaleMoment, SaleWindow } from '../../cloud/src/ordering/sale-windows.ts';
+import { formatClock } from '../../../packages/rules/time.ts';
+import { roundAt, roundTitle } from '../../../packages/ui/plan.ts';
+import { cardTypeLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
+import { C } from './strings.ts';
+
+/** The form's text fields, in screen order. */
+export const LINK_FIELDS = ['apiBase', 'clientKey', 'eventId', 'normal', 'especial'] as const;
+export type LinkField = (typeof LINK_FIELDS)[number];
+
+export interface LinkForm {
+  enabled: boolean;
+  apiBase: string;
+  clientKey: string;
+  eventId: string;
+  normal: string;
+  especial: string;
+}
+
+/** How often the panel reads the cloud's status again while the page is visible (each read is one Worker request). */
+export const ORDERING_POLL_MS = 15_000;
+
+/** comandes's production API (its README › Servers); staging is https://comandes-staging.barrakudesbegur.org/v1. */
+export const DEFAULT_API_BASE = 'https://comandes.barrakudesbegur.org/v1';
+
+/** The form for a link, or a new one (on, at comandes's production API) when the Game has none. */
+export function formOf(link: OrderingLink | null): LinkForm {
+  if (!link) return { enabled: true, apiBase: DEFAULT_API_BASE, clientKey: '', eventId: '', normal: '', especial: '' };
+  return { enabled: link.enabled, apiBase: link.apiBase, clientKey: link.clientKey, eventId: link.eventId, normal: link.cardEntries.normal, especial: link.cardEntries.especial };
+}
+
+/** PUT /api/ordering/link's body. */
+export function bodyOf(form: LinkForm): Record<string, unknown> {
+  return { enabled: form.enabled, apiBase: form.apiBase, clientKey: form.clientKey, eventId: form.eventId, cardEntries: { normal: form.normal, especial: form.especial } };
+}
+
+/** The fields the cloud would refuse, by the same check (empty: it would take it). */
+export function fieldIssues(form: LinkForm): ReadonlySet<LinkField> {
+  const parsed = OrderingLinkSchema.safeParse(bodyOf(form));
+  if (parsed.success) return new Set();
+  const out = new Set<LinkField>();
+  for (const issue of parsed.error.issues) {
+    const [first, second] = issue.path;
+    const field = first === 'cardEntries' ? second : first;
+    const known = LINK_FIELDS.find((f) => f === field);
+    if (known) out.add(known);
+  }
+  return out;
+}
+
+/** The form says what the Game's link already says (trimmed, as the cloud keeps it). */
+export function formSaved(form: LinkForm, link: OrderingLink | null): boolean {
+  if (!link) return false;
+  const parsed = OrderingLinkSchema.safeParse(bodyOf(form));
+  return parsed.success && JSON.stringify(parsed.data) === JSON.stringify(link);
+}
+
+/** A price as the projector writes it (apps/stage priceLabel): «15 €», «10,50 €». */
+export function euros(cents: number): string {
+  const whole = Math.floor(cents / 100);
+  const rest = cents % 100;
+  return rest ? `${String(whole)},${String(rest).padStart(2, '0')} €` : `${String(whole)} €`;
+}
+
+/** A round by its number, named as every screen names it («Quina 4», «Quina del Desgraciat»). */
+const roundName = (plan: GamePlan | null, number: number) => roundTitle(roundAt(plan, number), plan);
+
+/** Where the Game stands for card sales: «En joc: Quina 3», «Entre quines · ve la Quina 4», «La nit s'ha acabat». */
+export function momentText(moment: SaleMoment, plan: GamePlan | null): string {
+  switch (moment.kind) {
+    case 'playing':
+      return C.now.playing(roundTitle({ number: moment.round, kind: moment.roundKind }, plan));
+    case 'between':
+      return plan && !plan.rounds.some((r) => r.number >= moment.comingRound) ? C.now.noneLeft : C.now.between(roundName(plan, moment.comingRound));
+    case 'over':
+      return C.now.over;
+    default:
+      return moment satisfies never;
+  }
+}
+
+export type Tone = 'ok' | 'warn' | 'error' | 'calm';
+
+/** One card entry as the panel shows it. */
+export interface EntryView {
+  cardType: CardEntryType;
+  /** «Cartró normal» (card-types.json). */
+  name: string;
+  entryId: string | null;
+  price: string;
+  /** «per a la Quina 4», or null. */
+  priceFor: string | null;
+  onSale: boolean;
+  state: string;
+  reason: string | null;
+  sync: string;
+  syncTone: Tone;
+  /** The retry's time, or that it needs a person; null otherwise. */
+  syncNext: string | null;
+}
+
+/** Each card entry: its window now, and its last sync. */
+export function entryViews(status: OrderingStatus, plan: GamePlan | null, types: readonly PrintedCardType[]): EntryView[] {
+  return CARD_ENTRY_TYPES.map((cardType) => {
+    const sale: SaleWindow | undefined = status.windows?.windows.find((w) => w.cardType === cardType);
+    const entry = status.entries.find((e) => e.cardType === cardType);
+    const onSale = sale?.availability.kind === 'available';
+    return {
+      cardType,
+      name: cardTypeLabel(cardType, types).name,
+      entryId: entry?.entryId ?? null,
+      price: sale && sale.priceCents !== null ? euros(sale.priceCents) : C.entry.noPrice,
+      priceFor: sale && sale.priceRound !== null ? C.entry.priceFor(roundName(plan, sale.priceRound)) : null,
+      onSale,
+      state: sale ? (onSale ? C.entry.onSale : C.entry.offSale) : C.entry.noPrice,
+      reason: sale?.availability.kind === 'unavailable' ? sale.availability.reason : null,
+      ...syncOf(status, entry),
+    };
+  });
+}
+
+function syncOf(status: OrderingStatus, entry: OrderingStatus['entries'][number] | undefined): Pick<EntryView, 'sync' | 'syncTone' | 'syncNext'> {
+  if (!status.link?.enabled) return { sync: C.entry.off, syncTone: 'calm', syncNext: null };
+  const last = entry?.last ?? null;
+  if (last && !last.ok) {
+    const next = last.transient && status.retry ? C.entry.retryAt(formatClock(status.retry.atMs)) : last.transient ? null : C.entry.needsPerson;
+    return { sync: C.entry.failed(formatClock(last.atMs), last.error ?? ''), syncTone: 'error', syncNext: next };
+  }
+  if (entry?.pending || !last) return { sync: C.entry.pending, syncTone: 'warn', syncNext: null };
+  return { sync: C.entry.sent(formatClock(last.atMs)), syncTone: 'ok', syncNext: null };
+}
+
+/** The status's problems, as sentences. */
+export function problemTexts(problems: readonly OrderingProblem[], types: readonly PrintedCardType[]): string[] {
+  return problems.map((p) => {
+    switch (p.code) {
+      case 'noPlan':
+        return C.problems.noPlan;
+      case 'noSecretKey':
+        return C.problems.noSecretKey;
+      case 'cardTypes':
+        return C.problems.cardTypes;
+      case 'noPrice':
+        return C.problems.noPrice(cardTypeLabel(p.cardType, types).name);
+      default:
+        return p satisfies never;
+    }
+  });
+}
+
+/** Which comandes event the link names, as comandes says (to tell «Assaig» from the Quina's), or null without a link. */
+export function eventText(status: OrderingStatus): { text: string; ok: boolean } | null {
+  if (!status.event) return null;
+  return status.event.ok ? { text: C.event.ok(status.event.name), ok: true } : { text: C.event.failed(status.event.error), ok: false };
+}

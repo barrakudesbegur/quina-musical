@@ -28,6 +28,7 @@ export const S = {
     preparacio: 'Preparació',
     json: 'Importar i exportar',
     nit: 'La nit',
+    comandes: 'Comandes',
     eines: 'Eines',
     xuleta: 'Xuleta',
   } satisfies Record<Route | 'label', string>,

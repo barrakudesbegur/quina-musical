@@ -1,4 +1,4 @@
-<!-- Admin: the organizers' setup and fixes page. One view per hash (#preparacio, #json, #nit, #eines,
+<!-- Admin: the organizers' setup and fixes page. One view per hash (#preparacio, #json, #nit, #comandes, #eines,
      #xuleta); the plan, the show connection and the command log come in from main.ts. -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -32,6 +32,7 @@
   import PlayerSettings from './components/PlayerSettings.svelte';
   import ToolsPanel from './components/ToolsPanel.svelte';
   import CheatSheet from './components/CheatSheet.svelte';
+  import ComandesPanel from './ordering/ComandesPanel.svelte';
 
   let { show, session, commands }: { show: ShowStore; session: PlanSession; commands: CommandTracker } = $props();
 
@@ -126,6 +127,8 @@
       <ManualResume {show} {commands} {catalog} plan={session.current} cloud={session.store.kind === 'cloud'} />
       <PhoneCards />
       <PlayerSettings cloud={session.store.kind === 'cloud'} />
+    {:else if route === 'comandes'}
+      <ComandesPanel cloud={session.store.kind === 'cloud'} plan={session.current} types={knownTypes} />
     {:else if route === 'eines'}
       <ToolsPanel {show} {session} />
     {:else}
