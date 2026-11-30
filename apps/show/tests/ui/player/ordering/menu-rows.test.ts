@@ -1,0 +1,113 @@
+// The Menú's rows (apps/player/ordering/logic/menu-rows.ts; UX.md § 4.3, § 3.10, § 3.11): the sections (cards first,
+// the +18 line once), what a row's «+» adds, its price, its state and control against the cart, the reorder strip's
+// order and words, and the page's notice.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { MenuEntry, PublicEvent } from '../../../../../../packages/comandes/index.ts';
+import { addToCart, type CartLine } from '../../../../../player/ordering/logic/cart.ts';
+import {
+  FEW_LEFT,
+  MAX_QUANTITY,
+  lastPastOrder,
+  menuNotice,
+  menuSections,
+  needsChoice,
+  orderSummary,
+  plainPick,
+  rowControl,
+  rowFaded,
+  rowPrice,
+  rowRefuses,
+  rowState,
+} from '../../../../../player/ordering/logic/menu-rows.ts';
+import { EVENT, cartro, cervesa, combinat, menuOf, order, pizza, refresc } from './fixtures.ts';
+
+const CARDS = ['ent_cartro_normal'];
+
+function cartWith(entry: MenuEntry, quantity: number, id = 'l1'): CartLine[] {
+  const pick = plainPick(entry);
+  assert.ok(pick !== null);
+  const change = addToCart([], entry, pick, quantity, entry.variants[0]?.priceCents ?? 0, id);
+  assert.ok(change.ok);
+  return [...change.cart];
+}
+
+test('sections: the card category first, then the menu order; empty and hidden ones left out; +18 once', () => {
+  const hidden: MenuEntry = { ...pizza, id: 'ent_hidden', customerVisible: false };
+  const menu = menuOf(cervesa, combinat, refresc, cartro, hidden);
+  const sections = menuSections({ ...menu, categories: menu.categories.map((c) => (c.id === 'cat_cartrons' ? { ...c, sortOrder: 9 } : c)) }, CARDS);
+  assert.deepEqual(
+    sections.map((s) => s.category.id),
+    ['cat_cartrons', 'cat_cerveses', 'cat_combinats', 'cat_refrescs'],
+  );
+  assert.deepEqual(
+    sections.map((s) => s.adultsNote),
+    [false, true, false, false],
+    'the +18 line under the first section with alcohol only',
+  );
+  assert.ok(!sections.some((s) => s.entries.some((e) => e.id === 'ent_hidden')), 'menjar had only a hidden entry: gone');
+});
+
+test('a row needs the product page with 2+ variants or a real required choice; a fixed group is picked by itself', () => {
+  assert.equal(needsChoice(cervesa), false);
+  assert.equal(needsChoice(refresc), true, 'two variants');
+  assert.equal(needsChoice(combinat), true, 'required groups of 2+');
+  const fixed: MenuEntry = { ...cervesa, optionGroups: [{ id: 'grp_got', name: 'Got', min: 1, max: 1, options: [{ id: 'opt_got', name: 'Got', priceDeltaCents: 0, soldOut: false }] }] };
+  assert.equal(needsChoice(fixed), false);
+  assert.deepEqual(plainPick(fixed), { menuEntryId: 'ent_cervesa', variantId: 'var_cervesa', optionIds: ['opt_got'] });
+  assert.equal(plainPick(refresc), null);
+});
+
+test('price: the lowest it can be ordered at, «des de» when a variant or an option changes it', () => {
+  assert.deepEqual(rowPrice(cervesa), { cents: 250, from: false });
+  assert.deepEqual(rowPrice(refresc), { cents: 200, from: false }, 'two variants at one price');
+  assert.deepEqual(rowPrice(combinat), { cents: 500, from: true }, 'Red Bull +1 €');
+  const two: MenuEntry = { ...refresc, variants: [{ id: 'a', name: 'Petit', priceCents: 300 }, { id: 'b', name: 'Gran', priceCents: 450 }] };
+  assert.deepEqual(rowPrice(two), { cents: 300, from: true });
+});
+
+test('state: limited shows «En queden» only from FEW_LEFT down; sold out and off sale are faded; off sale is never «Esgotat»', () => {
+  assert.deepEqual(rowState(pizza), { kind: 'limited', remaining: 3, few: true });
+  assert.deepEqual(rowState({ ...pizza, availability: { kind: 'limited', remaining: FEW_LEFT + 1 } }), { kind: 'limited', remaining: FEW_LEFT + 1, few: false });
+  const duringRound: MenuEntry = { ...cartro, availability: { kind: 'unavailable', reason: 'Durant la quina' } };
+  assert.deepEqual(rowState(duringRound), { kind: 'unavailable', reason: 'Durant la quina' });
+  assert.deepEqual(rowState({ ...cartro, availability: { kind: 'unknown' } }), { kind: 'unavailable', reason: null });
+  assert.equal(rowFaded(rowState({ ...cervesa, availability: { kind: 'soldOut', cause: 'manual' } })), true);
+  assert.equal(rowFaded(rowState(pizza)), false);
+  assert.equal(rowRefuses(rowState(cervesa), true), true, 'closed: nothing goes in');
+  assert.equal(rowRefuses(rowState(duringRound), false), true);
+});
+
+test('control: the stepper counts the entry in the cart, its top is the stock; nothing addable leaves a «+» that refuses', () => {
+  const none = rowControl(cervesa, [], false);
+  assert.ok(none.kind === 'stepper');
+  assert.deepEqual([none.value, none.max, none.lineId], [0, MAX_QUANTITY, null]);
+  const two = rowControl(pizza, cartWith(pizza, 2), false);
+  assert.ok(two.kind === 'stepper');
+  assert.deepEqual([two.value, two.max, two.lineId], [2, 3, 'l1'], 'limited to 3');
+  const closed = rowControl(cervesa, cartWith(cervesa, 2), true);
+  assert.ok(closed.kind === 'stepper');
+  assert.deepEqual([closed.value, closed.max], [2, 2], 'closed: only − works');
+  const soldOut = rowControl({ ...cervesa, availability: { kind: 'soldOut', cause: 'stock' } }, [], false);
+  assert.ok(soldOut.kind === 'stepper');
+  assert.equal(soldOut.max, 0);
+  assert.deepEqual(rowControl(refresc, [], false), { kind: 'choose', inCart: 0 });
+});
+
+test('the reorder strip: the newest past order with lines, in one line', () => {
+  const handed = order({ id: 'ord_old', status: 'handedOver' });
+  assert.equal(lastPastOrder([handed])?.id, 'ord_old');
+  assert.equal(lastPastOrder([]), null);
+  assert.equal(orderSummary(handed), '2 × Combinat');
+});
+
+test('the notice: paused (with comandes’s words), resumed for its moment, not open yet, closed', () => {
+  const event: PublicEvent = EVENT;
+  assert.equal(menuNotice(null, event, false), null);
+  assert.deepEqual(menuNotice(null, event, true), { kind: 'resumed' });
+  assert.deepEqual(menuNotice({ kind: 'orderingPaused' }, event, true), { kind: 'paused', message: null });
+  assert.deepEqual(menuNotice({ kind: 'orderingPaused', message: 'Plens!' }, event, false), { kind: 'paused', message: 'Plens!' });
+  assert.deepEqual(menuNotice({ kind: 'eventNotOpen' }, { ...event, status: 'draft' }, false), { kind: 'notOpenYet' });
+  assert.deepEqual(menuNotice({ kind: 'eventNotOpen' }, { ...event, status: 'closed' }, false), { kind: 'closedNow' });
+  assert.deepEqual(menuNotice({ kind: 'eventNotOpen' }, null, false), { kind: 'closed' });
+});
