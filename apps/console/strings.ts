@@ -992,7 +992,8 @@ export const S = {
     noCardsInPlay: 'primer entreu els cartrons venuts (☰ → «Cartrons venuts») i després el codi',
     claimOpen: 'hi ha un cartró en revisió: decidiu-lo primer',
     unknownCard: 'aquest cartró no existeix',
-    nextBlocked: 'deixeu anar Aguanta o el Suspens primer',
+    /** Next while a Suspens is on (D133); Aguanta no longer blocks it (F41). */
+    nextBlocked: 'deixeu anar el Suspens primer',
     finaleDecided: 'la final ja té guanyador: feu el senyal',
   } satisfies Partial<Record<RejectReason, string>> as Partial<Record<RejectReason, string>>,
   reasonFallback: "l'ordre no s'ha acceptat",
