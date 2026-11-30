@@ -3,6 +3,7 @@
 import type { LinkCloud, RelayClients, RoundKind, ScheduleInfo, ShowScene, ShowState, ShowStatus } from '@quina/protocol';
 import { formatDrift } from '../../../packages/rules/time.ts';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
+import { roundAt, type GamePlan } from '../../../packages/ui/plan.ts';
 import type { WiiStatus } from '../wii/session.ts';
 
 export const LINK_NAMES = ['relay', 'show', 'cloud', 'feed', 'wii'] as const;
@@ -191,6 +192,20 @@ export function roundOnScreen(state: ShowState | null, flow: FlowFields): RoundO
  */
 export function headerRound(state: ShowState | null, flow: FlowFields): RoundOnScreen | null {
   return flow.scene === 'after' ? null : roundOnScreen(state, flow);
+}
+
+/**
+ * The round still to come that the header names on its own, its name larger, with no Heat meter and no played count
+ * (the user's F52 and F67, 30 Nov: "in the break: on top left panel, the thermometer and played songs dont make sense,
+ * remove them ... for now just the upcoming quina name larger font size"): in the Break the next round (its kind from
+ * the plan), and at a round's intro before its Shuffle that round (the user's "In the break, while in the next quina
+ * intro"). Null elsewhere: the header's usual round, meter and count.
+ */
+export function upcomingRound(state: ShowState | null, flow: FlowFields, plan: Pick<GamePlan, 'rounds'> | null): RoundOnScreen | null {
+  if (!state) return null;
+  if (flow.scene === 'interval' && flow.interval) return roundAt(plan, flow.interval.nextRound);
+  if (flow.scene === 'roundStart' && flow.intro) return { number: flow.intro.round, kind: flow.intro.kind };
+  return null;
 }
 
 /** This machine (the laptop itself), where the relay needs no token. */

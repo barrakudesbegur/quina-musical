@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, playedCount, wiiLink } from '../../../../console/logic/status.ts';
+import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, playedCount, upcomingRound, wiiLink } from '../../../../console/logic/status.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, liveToasts, pushToast, releaseToasts, shownToasts, type Toast } from '../../../../console/logic/toasts.ts';
 import { consoleLinkFor, normalizeLabel, resolveLabel, resolveTheme } from '../../../../console/logic/device.ts';
 import { claimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
@@ -95,6 +95,21 @@ test("the header's round: «Quina Musical» before the night and after it (D365)
   const play = FIXTURES.play(NOW).state;
   assert.deepEqual(headerRound(play, flowOf(play)), roundOnScreen(play, flowOf(play)));
   assert.equal(S.header.noRound, 'Quina Musical');
+});
+
+test('the Break and the next round\'s intro: the header names only the round to come (F52, F67)', () => {
+  const brk = FIXTURES.interval(NOW).state;
+  const flow = flowOf(brk);
+  assert.equal(flow.scene, 'interval');
+  assert.deepEqual(upcomingRound(brk, flow, SAMPLE_PLAN), { number: flow.interval!.nextRound, kind: 'normal' });
+  assert.notEqual(upcomingRound(brk, flow, SAMPLE_PLAN)?.number, brk.round.number, 'not the round that just ended');
+  const intro = FIXTURES.desgraciatIntro(NOW).state;
+  assert.deepEqual(upcomingRound(intro, flowOf(intro), SAMPLE_PLAN), { number: 5, kind: 'desgraciat' });
+  for (const name of ['play', 'shuffle', 'before', 'afterMusic', 'celebrationBingo'] as const) {
+    const s = FIXTURES[name](NOW).state;
+    assert.equal(upcomingRound(s, flowOf(s), SAMPLE_PLAN), null, name);
+  }
+  assert.equal(upcomingRound(null, flowOf(null), SAMPLE_PLAN), null);
 });
 
 test('toasts: bounded, expire, dismiss', () => {

@@ -3,7 +3,8 @@
   - the round: "Quina N" (or "Quina Especial", or "Desgraciat", the Quina del Desgraciat's short name: D251), how many of
     its songs have played under it («12 cançons», F29: in view without opening Estat, next to the round it counts), and
     the real Heat, with the Phase marked on it (HeatMeter); before the night (no round yet) and after it (D365) «Quina
-    Musical» and the bar empty and unnamed;
+    Musical» and the bar empty and unnamed. In the Break, and at the next round's intro before its Shuffle, only the
+    round to come, its name larger, with no meter and no count (the user's F52, F67: logic/status.ts upcomingRound);
     without valid cards in play for the round it is switched off, «Sense cartrons en joc» (D335, logic/no-cards.ts);
   - the time: the clock, the round's and the night's expected ends (flag, moon), and the Drift chip (not before the
     night or after it: there is no round to be late in);
@@ -18,7 +19,7 @@
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
-  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount, playedCount } from '../logic/status.ts';
+  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount, playedCount, upcomingRound } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import ConnChip from './ConnChip.svelte';
   import HeatMeter from './HeatMeter.svelte';
@@ -31,8 +32,9 @@
   const wii = getWii();
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
-  const round = $derived(headerRound(snap, flow));
-  const played = $derived(playedCount(snap, flow));
+  const upcoming = $derived(upcomingRound(snap, flow, model.plan));
+  const round = $derived(upcoming ?? headerRound(snap, flow));
+  const played = $derived(upcoming ? null : playedCount(snap, flow));
   /** The Drift chip, the menu's too (none before the night, the engine's is a placeholder round's; none after it). */
   const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
   const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'empty');
@@ -42,7 +44,7 @@
 </script>
 
 <header class="header" data-scene={flow.scene} data-stale={!model.online || undefined}>
-  <div class="header__panel header__panel--round">
+  <div class="header__panel header__panel--round" data-upcoming={upcoming ? '' : undefined}>
     <div class="header__round-block">
       <p class="header__round">{round ? S.roundShort(round, model.plan) : S.header.noRound}</p>
       {#if played !== null}
@@ -51,7 +53,7 @@
         </p>
       {/if}
     </div>
-    {#if snap}
+    {#if snap && !upcoming}
       <HeatMeter
         percent={look === 'on' ? heatPercent(snap.heat) : null}
         phase={look === 'empty' ? null : snap.phase}
