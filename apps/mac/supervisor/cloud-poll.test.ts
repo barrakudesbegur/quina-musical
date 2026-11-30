@@ -1,0 +1,123 @@
+// The supervisor's cloud poll against a fake cloud on this machine (a scratch repo's apps/cloud/.env.link names it):
+// /api/health and /api/ping every CLOUD_EVERY_MS while it answers, and /api/stats only while the show runs; while it
+// fails (30 Nov: the GameRoom down for the day, its health still answering), each poll in a row waits twice as long,
+// up to CLOUD_BACKOFF_MAX_MS; the window opening asks at once. Each request to the cloud is a Worker request, and
+// /api/ping and /api/stats also a GameRoom one.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { test } from 'node:test';
+import type { AppInbound } from '@quina/protocol';
+import { runningShowPid } from '../../show/night/ipc.ts';
+import { scratch } from './children/fake-show.ts';
+import { ShowProcess } from './children/show.ts';
+import type { AppClient, AppServerHandlers } from './server.ts';
+import { CLOUD_BACKOFF_MAX_MS, CLOUD_EVERY_MS, Supervisor, cloudPollDelayMs } from './supervisor.ts';
+import { FakeHid } from './wii/fake-hid.ts';
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+async function until(f: () => boolean, timeoutMs: number): Promise<boolean> {
+  for (const t0 = Date.now(); Date.now() - t0 < timeoutMs; await sleep(50)) if (f()) return true;
+  return f();
+}
+
+/** The fake cloud: health and ping answer `status` (ping's 500 is a GameRoom that is down), stats the usage. */
+async function fakeCloud() {
+  const seen: string[] = [];
+  const status = { health: 200, ping: 200 };
+  const server = http.createServer((req, res) => {
+    const pathname = new URL(req.url ?? '/', 'http://x').pathname;
+    seen.push(pathname);
+    const json = (code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    if (pathname === '/api/health') return json(status.health, { ok: status.health === 200, edition: '26' });
+    if (pathname === '/api/ping') return status.ping === 200 ? json(200, { nowMs: Date.now(), edition: '26', current: null }) : json(status.ping, { error: 'the GameRoom is down' });
+    if (pathname === '/api/stats') return json(200, { today: { shares: { requests: 0.01 }, level: 'pass' }, link: { online: false } });
+    return res.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  return { seen, status, port, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+}
+
+/** A scratch repo with the fake show, a link that stays up, and `.env.link` naming the fake cloud. */
+function scratchWithCloud(port: number) {
+  const s = scratch();
+  fs.mkdirSync(path.join(s.repo, 'apps/cloud/laptop'), { recursive: true });
+  fs.writeFileSync(path.join(s.repo, 'apps/cloud/laptop/main.ts'), 'setInterval(() => {}, 1000);\n');
+  fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), `QUINA_CLOUD_URL=ws://127.0.0.1:${port}/ws/show\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n`);
+  return s;
+}
+
+async function supervisor(s: { base: string; repo: string; home: string }, lines: string[]) {
+  const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5998, log: (line) => lines.push(line), onExit: () => {}, hid: async () => new FakeHid() });
+  let handlers: AppServerHandlers | null = null;
+  await sup.start(async (h) => {
+    handlers = h;
+    return { clients: () => [], broadcast: () => {}, close: async () => {} };
+  });
+  const client: AppClient = { id: 1, ready: true, windowOpen: false, app: 'test', send: () => {} };
+  const send = (m: AppInbound) => handlers!.onMessage(client, m);
+  return { sup, send };
+}
+
+test('the wait between polls: CLOUD_EVERY_MS while the cloud answers, doubling with each failure, at most CLOUD_BACKOFF_MAX_MS', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 20].map(cloudPollDelayMs), [10_000, 20_000, 40_000, 80_000, 120_000, 120_000, 120_000]);
+  assert.equal(cloudPollDelayMs(0), CLOUD_EVERY_MS);
+  assert.equal(cloudPollDelayMs(1000), CLOUD_BACKOFF_MAX_MS, 'no overflow after a day of failures');
+});
+
+test('stopped: no /api/stats; a GameRoom that is down is asked less often; the window opening asks at once', { timeout: 40_000 }, async () => {
+  const cloud = await fakeCloud();
+  const s = scratchWithCloud(cloud.port);
+  const lines: string[] = [];
+  cloud.status.ping = 500;
+  const { sup, send } = await supervisor(s, lines);
+  try {
+    const t0 = Date.now();
+    assert.ok(await until(() => cloud.seen.includes('/api/ping'), 5000), 'the first poll, at the start');
+    // The next poll after a failure is CLOUD_EVERY_MS × 2 away: nothing more for over CLOUD_EVERY_MS (the old poll
+    // asked health, ping and stats again every 10 s, whatever they answered).
+    await sleep(CLOUD_EVERY_MS + 1500 - (Date.now() - t0));
+    assert.deepEqual(cloud.seen, ['/api/health', '/api/ping'], 'one poll, and never /api/stats while the show is stopped');
+    assert.ok(lines.some((l) => l === "the cloud doesn't answer (health 200, ping 500): asking it less often until it does"), lines.join('\n'));
+
+    // The cloud is back, and the person opens the window: asked at once, not at the end of the wait.
+    cloud.status.ping = 200;
+    send({ type: 'ui', windowOpen: true });
+    assert.ok(await until(() => cloud.seen.length === 4, 3000), `asked when the window opened: ${cloud.seen.join(' ')}`);
+    assert.deepEqual(cloud.seen.slice(2), ['/api/health', '/api/ping']);
+    assert.ok(await until(() => lines.includes('the cloud answers again'), 1000));
+    // Answering, the window opening again asks nothing more (the poll keeps its CLOUD_EVERY_MS).
+    send({ type: 'ui', windowOpen: false });
+    send({ type: 'ui', windowOpen: true });
+    await sleep(500);
+    assert.equal(cloud.seen.length, 4);
+  } finally {
+    await sup.shutdown('replaced');
+    await cloud.close();
+    s.done();
+  }
+});
+
+test('running: the first poll asks /api/stats too (the lights show its usage)', { timeout: 30_000 }, async () => {
+  const cloud = await fakeCloud();
+  const s = scratchWithCloud(cloud.port);
+  const show = ShowProcess.start({ repo: s.repo, home: s.home, args: { port: 5998, repertoire: 'fake', test: true, fresh: false, sink: 'none', deviceLatencyMs: 0 } });
+  assert.ok(await show.waitReady(10_000));
+  show.detach();
+  const { sup } = await supervisor(s, []);
+  try {
+    assert.equal((sup as unknown as { world: { life: { kind: string } } }).world.life.kind, 'running', 'reattached to the show');
+    assert.ok(await until(() => cloud.seen.includes('/api/stats'), 5000), cloud.seen.join(' '));
+    assert.deepEqual([...cloud.seen].sort(), ['/api/health', '/api/ping', '/api/stats']);
+  } finally {
+    await sup.shutdown('replaced');
+    const pid = runningShowPid(s.home);
+    if (pid) process.kill(pid, 'SIGKILL');
+    await cloud.close();
+    s.done();
+  }
+});

@@ -5,52 +5,14 @@
 // and «Preparació»'s ticks (F1), kept in settings.json until «Aturar el show» unticks them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { continuedFrom, runningShowPid } from '../../../show/night/ipc.ts';
 import { loadSettings } from '../settings.ts';
 import { Supervisor } from '../supervisor.ts';
 import { FakeHid } from '../wii/fake-hid.ts';
+import { scratch } from './fake-show.ts';
 import { ShowProcess, isShowProcess, showArgs } from './show.ts';
-
-const IPC = path.resolve(import.meta.dirname, '../../../show/night/ipc.ts');
-
-const FAKE_SHOW = `
-import fs from 'node:fs';
-import net from 'node:net';
-import { continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine } from ${JSON.stringify(IPC)};
-const args = process.argv.slice(2);
-const home = args[args.indexOf('--home') + 1];
-const lock = takeShowLock(home);
-if (!lock.ok) process.exit(3);
-process.on('exit', lock.release);
-const fresh = args.includes('--fresh');
-const ready = { type: 'ready', pid: process.pid, port: Number(args[args.indexOf('--port') + 1]), lan: [], token: 'FAKETOKEN1234', repertoire: 'fake', test: args.includes('--test'), startedAtMs: continuedFrom(args.includes('--started-at-ms') ? Number(args[args.indexOf('--started-at-ms') + 1]) : NaN, Date.now()), gameId: 'g-1', freshPending: fresh };
-const server = net.createServer((socket) => {
-  writeLine(socket, ready);
-  writeLine(socket, { type: 'devices', devices: [{ id: '7', label: 'Fake' }], sink: args[args.indexOf('--sink') + 1], lost: false });
-  readLines(socket, (raw) => {
-    const m = readDown(raw);
-    if (!m) return;
-    if (m.id) writeLine(socket, { type: 'ack', id: m.id, ok: m.type !== 'calibrate' || m.screenId === null, ...(m.type === 'calibrate' && m.screenId ? { message: 'only at the doors or in a Break' } : {}) });
-    if (m.type === 'shutdown') setTimeout(() => process.exit(0), 50);
-  });
-});
-fs.rmSync(showSocketFile(home), { force: true }); // a crashed show's, as main.ts does
-await listenUnix(server, showSocketFile(home));
-setInterval(() => {}, 1000);
-`;
-
-function scratch(): { repo: string; home: string; done: () => void } {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-showproc-'));
-  const repo = path.join(base, 'repo');
-  fs.mkdirSync(path.join(repo, 'apps/show/night'), { recursive: true });
-  fs.writeFileSync(path.join(repo, 'apps/show/night/main.ts'), FAKE_SHOW);
-  const home = path.join(base, 'h');
-  fs.mkdirSync(home);
-  return { repo, home, done: () => fs.rmSync(base, { recursive: true, force: true }) };
-}
 
 const args = { port: 5999, repertoire: 'fake', test: true, fresh: true, sink: 'none', deviceLatencyMs: 14.37 };
 

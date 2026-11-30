@@ -43,7 +43,17 @@ export const SCREENS_CONNECT_MS = 15_000;
 export const RESTART_STABLE_MS = 30_000;
 export const UPLOADS_STUCK_MS = 30_000;
 export const PREFLIGHT_EVERY_MS = 5 * 60_000;
+/** The cloud's /api/health and /api/ping this often while it answers. */
 export const CLOUD_EVERY_MS = 10_000;
+/** While the cloud fails, each poll in a row waits twice as long, up to this (30 Nov: a GameRoom down for the day was
+ * still asked every 10 s, three requests each time). */
+export const CLOUD_BACKOFF_MAX_MS = 2 * 60_000;
+/** /api/stats (today's usage, another laptop's link) at most this often, and only while the show runs and the cloud
+ * answers: the lights that show it are only lit then, and E12's check at the start asks for it itself. Each answer is a
+ * GameRoom request. */
+export const CLOUD_STATS_EVERY_MS = 60_000;
+/** The wait before the next cloud poll after `failures` failed ones in a row. */
+export const cloudPollDelayMs = (failures: number): number => Math.min(CLOUD_EVERY_MS * 2 ** failures, CLOUD_BACKOFF_MAX_MS);
 export const SETUP_EVERY_MS = 60_000;
 /** Stopped with no app connected for this long, the supervisor exits (plan §1.4; Swift respawns it within ~1 s). */
 export const IDLE_EXIT_MS = 60_000;
@@ -159,6 +169,11 @@ export class Supervisor {
   private cloudVars: Record<string, string> = {};
   /** When the running link started (its status file must be newer). */
   private linkSinceMs = 0;
+  /** The cloud's next poll, its failed polls in a row, when the last one began, and when /api/stats was last asked. */
+  private cloudTimer: NodeJS.Timeout | null = null;
+  private cloudFailures = 0;
+  private cloudPolledAtMs = 0;
+  private cloudStatsAtMs = 0;
 
   constructor(o: SupervisorOptions) {
     this.home = o.home;
@@ -209,7 +224,6 @@ export class Supervisor {
     await this.reattach();
     this.server = await serve({ onMessage: (c, m) => this.onMessage(c, m), onDisconnect: () => this.onDisconnect() });
     this.wii.start();
-    this.every(CLOUD_EVERY_MS, () => void this.pollCloud());
     this.every(10_000, () => void this.pollLan());
     this.every(2000, () => this.pollLink());
     this.every(SETUP_EVERY_MS, () => {
@@ -220,6 +234,7 @@ export class Supervisor {
     });
     // The clock in the view («fa 3 min»): once a minute is enough.
     this.every(30_000, () => this.changed());
+    // The cloud's poll arms its own next one (pollCloud).
     void this.pollCloud();
     void this.pollLan();
     this.armIdle();
@@ -249,9 +264,7 @@ export class Supervisor {
     await Promise.all([this.link?.stop(), this.awake?.stop()]);
     await this.wii.stop();
     for (const t of this.timers) clearInterval(t);
-    if (this.stableTimer) clearTimeout(this.stableTimer);
-    if (this.viewTimer) clearTimeout(this.viewTimer);
-    if (this.idleTimer) clearTimeout(this.idleTimer);
+    for (const t of [this.stableTimer, this.viewTimer, this.idleTimer, this.cloudTimer]) if (t) clearTimeout(t);
     await this.server?.close();
   }
 
@@ -352,7 +365,10 @@ export class Supervisor {
   private useCredentials(): void {
     this.creds = credentials(this.cloudKey, envLinkFile(this.repo, this.root));
     const origin = this.creds.source ? this.creds.origin : null;
-    if (origin !== this.world.cloud.origin) this.world.cloud = { origin, answer: null, downSinceMs: null };
+    if (origin !== this.world.cloud.origin) {
+      this.world.cloud = { origin, answer: null, downSinceMs: null };
+      this.cloudFailures = 0;
+    }
     this.envHeaders = accessHeaders(this.creds);
     this.cloudVars = cloudVars(this.creds);
   }
@@ -445,8 +461,10 @@ export class Supervisor {
         this.log(`app connected: ${m.app || '?'}`);
         // The view as it is now (the last one sent may be a debounce behind).
         client.send({ type: 'view', v: APP_PROTOCOL_VERSION, seq: this.seq, view: this.current() });
+        if (m.windowOpen) this.cloudSoon();
         return;
       case 'ui':
+        if (m.windowOpen) this.cloudSoon();
         this.changed();
         return;
       case 'displays':
@@ -840,24 +858,66 @@ export class Supervisor {
 
   // ---- facts -------------------------------------------------------------------------------------------------
 
-  private async pollCloud(): Promise<void> {
+  /**
+   * The cloud's answers, then the next poll armed: CLOUD_EVERY_MS while it answers, twice as long after each failed poll
+   * in a row (cloudPollDelayMs). `stats`: ask /api/stats now (E12's check at the start); else only while the show runs
+   * and the cloud answers, every CLOUD_STATS_EVERY_MS.
+   */
+  private async pollCloud(o: { stats?: boolean } = {}): Promise<void> {
+    if (this.cloudTimer) clearTimeout(this.cloudTimer);
+    this.cloudTimer = null;
+    this.cloudPolledAtMs = Date.now();
+    const due = this.world.life.kind === 'running' && this.cloudFailures === 0 && Date.now() - this.cloudStatsAtMs >= CLOUD_STATS_EVERY_MS;
+    const stats = o.stats === true || due;
+    try {
+      await this.askCloud(stats);
+    } finally {
+      if (!this.closed) {
+        if (this.cloudTimer) clearTimeout(this.cloudTimer);
+        this.cloudTimer = setTimeout(() => void this.pollCloud(), cloudPollDelayMs(this.cloudFailures));
+        this.cloudTimer.unref();
+      }
+    }
+  }
+
+  /** The window opened while the cloud fails: ask now, not at the end of a long wait (at most every CLOUD_EVERY_MS). */
+  private cloudSoon(): void {
+    if (this.cloudFailures > 0 && Date.now() - this.cloudPolledAtMs >= CLOUD_EVERY_MS) void this.pollCloud();
+  }
+
+  /** /api/health, then /api/ping and maybe /api/stats; without health neither is asked (the same Worker answers them). */
+  private async askCloud(withStats: boolean): Promise<void> {
     const origin = this.world.cloud.origin;
     if (!origin) return;
+    if (withStats) this.cloudStatsAtMs = Date.now();
     const health = await getJson(`${origin}/api/health`);
-    const [ping, stats] = await Promise.all([getJson(`${origin}/api/ping`, this.envHeaders), getJson(`${origin}/api/stats`, this.envHeaders)]);
+    const [ping, stats] = health.ok
+      ? await Promise.all([getJson(`${origin}/api/ping`, this.envHeaders), withStats ? getJson(`${origin}/api/stats`, this.envHeaders) : null])
+      : [null, null];
     if (this.world.cloud.origin !== origin) return;
-    this.keyPinged(ping.status);
-    const p = ping.body as { current?: { gameId: string; seq: number } | null } | null;
-    const st = stats.body as { today?: { shares?: Record<string, number>; level?: 'pass' | 'warn' | 'fail' }; link?: { online?: boolean } } | null;
+    // A refusal is an answer (the key's: its light and banner say so); no answer or an error is a failure.
+    const failed = (r: { ok: boolean; status: number } | null) => r !== null && !r.ok && keyAnswer(r.status) !== 'refused';
+    const before = this.cloudFailures;
+    this.cloudFailures = failed(health) || failed(ping) || failed(stats) ? before + 1 : 0;
+    if (before === 0 && this.cloudFailures > 0) {
+      this.log(`the cloud doesn't answer (health ${health.status}, ping ${ping?.status ?? '-'}): asking it less often until it does`);
+    } else if (before > 0 && this.cloudFailures === 0) this.log('the cloud answers again');
+    if (ping) this.keyPinged(ping.status);
+    const p = ping?.body as { current?: { gameId: string; seq: number } | null } | null;
+    const st = stats?.body as { today?: { shares?: Record<string, number>; level?: 'pass' | 'warn' | 'fail' }; link?: { online?: boolean } } | null;
     const shares = st?.today?.shares ? Object.values(st.today.shares).filter((x) => typeof x === 'number') : [];
+    // Not asked this time: the last answer's usage and link stand (unknown while the cloud is down).
+    const prev = this.world.cloud.answer;
+    const statsFacts = stats
+      ? { usage: stats.ok && st?.today?.level ? { share: Math.max(0, ...shares), level: st.today.level } : null, linkOnline: stats.ok ? Boolean(st?.link?.online) : null }
+      : health.ok ? { usage: prev?.usage ?? null, linkOnline: prev?.linkOnline ?? null } : { usage: null, linkOnline: null };
     this.world.cloud.answer = {
       ok: health.ok,
-      refused: keyAnswer(ping.status) === 'refused' || keyAnswer(stats.status) === 'refused',
+      refused: keyAnswer(ping?.status ?? 0) === 'refused' || keyAnswer(stats?.status ?? 0) === 'refused',
       edition: (health.body as { edition?: string } | null)?.edition ?? null,
       ms: health.ms,
-      usage: stats.ok && st?.today?.level ? { share: Math.max(0, ...shares), level: st.today.level } : null,
-      linkOnline: stats.ok ? Boolean(st?.link?.online) : null,
-      current: ping.ok ? p?.current ?? null : null,
+      ...statsFacts,
+      current: ping?.ok ? p?.current ?? null : null,
     };
     this.world.cloud.downSinceMs = health.ok ? null : this.world.cloud.downSinceMs ?? Date.now();
     this.changed();
@@ -959,7 +1019,7 @@ export class Supervisor {
   private async startShow(game: 'continue' | 'new', takeOver: boolean): Promise<void> {
     // E12: another laptop's link already on the cloud → ask before taking over (/api/stats' link.online).
     if (!takeOver && this.world.cloud.origin) {
-      await this.pollCloud();
+      await this.pollCloud({ stats: true });
       if (this.world.cloud.answer?.linkOnline) {
         this.world.takeOver = { game };
         this.changed();
@@ -1295,7 +1355,8 @@ export class Supervisor {
       if (this.link !== child) return;
       this.link = null;
       const life = this.world.life.kind;
-      if (life !== 'running' && life !== 'starting') {
+      // A supervisor shutting down starts nothing (the next one starts the link with the show it reattaches to).
+      if (this.closed || (life !== 'running' && life !== 'starting')) {
         this.world.link = { child: 'off', status: null };
         this.changed();
         return;
