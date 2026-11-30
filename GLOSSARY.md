@@ -19,7 +19,7 @@ One game of bingo, from its intro until its Bingo (in the Desgraciat round, its 
 _Avoid_: Game, match, ronda
 
 **In play**:
-A round from its Shuffle until the Game leaves its Celebration: it has a Queue, its songs land and its Claims are checked. No round is in play at the doors, in a Break, at a round's intro before its Shuffle, or after the night. Then there is no Phase, Heat or Drift, and the cards sold count for the round coming next (D426).
+A round from its Shuffle until the Game leaves its Celebration: it has a Queue, its songs land and its Claims are checked. No round is in play at the doors, in a Break, at a round's intro before its Shuffle, or after the night. Then there is no Phase, Heat or Drift, and the cards sold count for the round coming next (D426); after the night, even one ended early, there is none (D445).
 _Avoid_: Active round, current round (outside a round in play)
 
 **Special round**:

@@ -144,6 +144,7 @@ _From event.md › Claims and checks; the mixer decisions › Claims, Check and 
 
 - A confirmed win gets an impact and the Clear fanfare, on the presenters' cue («Celebrem!») itself (D394): the last card's plaque shows, then the Celebration and its music. A victory track with its own fanfare replaces both: it starts on «Celebrem!» and the Celebration keeps it (D433; the Mario Kart victory track is one). With «Fanfàrria de victòria» off nothing takes their place.
 - **Its own fanfare (D433):** a fail song or victory track that starts with its own fanfare gets a file beside it in data/media, its name plus `.json`, holding `{"fanfare": false}`; the hold prep copies it in, and the media push carries it.
+- **Never twice (D444):** only a Celebration's opening plays its victory track from the top. A victory track that comes back (after a cancelled Spin, Suspense or Back, or a show restarted in a Celebration or in a late Claim's Check over one) and one chosen with «Victòria» in a Celebration that has opened start past their intro, so a track's own fanfare never sounds a second time. A restored Line's Celebration comes back on its Winning song (the choice isn't journaled; U293).
 - The music is a suggested default the presenters can change without being blocked:
   - after a Line, the Winning song, looping its chorus; then the round plays on;
   - after a Bingo or the Desgraciat's win, a victory track flowing into the Interval.
