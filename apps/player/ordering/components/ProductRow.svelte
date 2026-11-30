@@ -5,7 +5,9 @@
   // choice, else «Tria ▸» with the count already in the cart. «+» adds at once (the cart is local) and the sticker flies
   // into the cart bar (`add-fly`). A row that can't add is faded and its «+» or «Tria» refuses (`refused-tap`); a card
   // entry off sale «Durant la quina» says for 3 s when it comes back (D403). Coming back on sale, its chip fades out
-  // and its control pops back.
+  // and its control pops back. The sticker and the words are one tap target too, opening the product page for every
+  // product: the only way to its optional extras and the note, and a second way in for one with choices (the
+  // orchestrator's (b), 30 Nov).
   import { fade } from 'svelte/transition';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
@@ -49,6 +51,7 @@
   const priceText = $derived(price.from ? O.from(euro(price.cents)) : euro(price.cents));
   const offSale = $derived(availability.kind === 'unavailable' ? (availability.reason ?? O.unavailable) : null);
 
+  const uid = $props.id();
   let sticker: HTMLSpanElement | undefined = $state();
   let controlBox: HTMLDivElement | undefined = $state();
   let note = $state(false);
@@ -108,33 +111,47 @@
     showWhy();
   }
 
+  /** The sticker and the name: the product page, for every product (its optional extras and the note live there). */
+  function open(): void {
+    nav.push({ kind: 'product', entryId: entry.id, lineId: null });
+  }
+
   function choose(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
     if (refuses) {
       refuse(event.currentTarget);
       showWhy();
       return;
     }
-    nav.push({ kind: 'product', entryId: entry.id, lineId: null });
+    open();
   }
 </script>
 
 <li class="product-row" data-faded={faded || undefined} data-testid="product-row" data-entry={entry.id}>
-  <StickerImage src={stickerSrc(entry.illustration)} size="s" tilt={stickerTilt(entry.id)} bind:element={sticker} class="product-row__sticker" />
-  <div class="product-row__text">
-    <span class="product-row__name">{entry.name}</span>
-    {#if entry.description !== undefined}<span class="product-row__description">{entry.description}</span>{/if}
-    <span class="product-row__meta">
-      <span class="product-row__price"><RollingNumber value={priceText} font="body" size="s" /></span>
-      {#if entry.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
-      {#if availability.kind === 'soldOut'}
-        <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.soldOut} size="s" /></span>
-      {:else if availability.kind === 'limited' && availability.few}
-        <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.limited} size="s" label={O.left(availability.remaining)} /></span>
-      {:else if offSale !== null}
-        <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.unavailable} size="s" label={offSale} /></span>
-      {/if}
+  <button
+    type="button"
+    class="product-row__open"
+    aria-label={O.openProduct(entry.name)}
+    aria-describedby="{uid}-meta"
+    data-touch="small"
+    onclick={open}
+  >
+    <StickerImage src={stickerSrc(entry.illustration)} size="s" tilt={stickerTilt(entry.id)} bind:element={sticker} class="product-row__sticker" />
+    <span class="product-row__text">
+      <span class="product-row__name">{entry.name}</span>
+      {#if entry.description !== undefined}<span class="product-row__description">{entry.description}</span>{/if}
+      <span class="product-row__meta" id="{uid}-meta">
+        <span class="product-row__price"><RollingNumber value={priceText} font="body" size="s" /></span>
+        {#if entry.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
+        {#if availability.kind === 'soldOut'}
+          <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.soldOut} size="s" /></span>
+        {:else if availability.kind === 'limited' && availability.few}
+          <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.limited} size="s" label={O.left(availability.remaining)} /></span>
+        {:else if offSale !== null}
+          <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.unavailable} size="s" label={offSale} /></span>
+        {/if}
+      </span>
     </span>
-  </div>
+  </button>
   <div class="product-row__side">
     <!-- The capture only hears the stepper's own buttons' clicks (keyboard clicks included), for the refused buzz. -->
     <div class="product-row__control" bind:this={controlBox} onclickcapture={refusedTap}>
@@ -176,10 +193,10 @@
   @layer app {
     .product-row {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:
-        'sticker text side'
-        'note note note';
+        'open side'
+        'note note';
       align-items: center;
       column-gap: var(--space-3);
       min-height: 72px;
@@ -190,8 +207,27 @@
       border-top: 2px solid rgb(255 255 255 / 0.06);
     }
 
-    .product-row :global(.product-row__sticker) {
-      grid-area: sticker;
+    /* The sticker and the words: one plain tap target opening the product page (no face of its own: the row is it). */
+    .product-row__open {
+      grid-area: open;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--space-3);
+      min-width: 0;
+      min-height: 56px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+    }
+
+    .product-row__open:focus-visible {
+      outline-offset: 4px;
     }
 
     /* Faded: the sticker, the words and the price; the chips stay readable and the control says it can't. */
@@ -200,7 +236,6 @@
     }
 
     .product-row__text {
-      grid-area: text;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -243,6 +278,11 @@
        room of its hidden − and number (two of its 2.75rem cells), so a name fits on one line at 360 px. */
     .product-row__side:has(:global(.quantity-stepper[data-collapsed])) {
       margin-inline-start: -5.5rem;
+    }
+
+    /* …and the hidden − and number never take a tap meant for the name under them. */
+    .product-row__side :global(.quantity-stepper[data-collapsed] :is(.quantity-stepper__less, .quantity-stepper__value)) {
+      pointer-events: none;
     }
 
     .product-row__price {

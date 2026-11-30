@@ -376,6 +376,9 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   price («des de 7,00 €» when choices change it), the chips, and its control:
   - no required choice: «+» (orange, 44 px), then the stepper «− n +» once in the cart;
   - a required choice: «Tria ▸», which pushes the Product page; with some already in the cart, a count chip «2».
+  - the sticker and the name are one tap target too, «Obre Cervesa», pushing the Product page for every product: the
+    only way to a product's optional extras and its note when it needs no choice, a second way in when it does
+    (the orchestrator's (b) to agent F's question, 30 Nov).
 - **Availability** (from the menu, live from the public stream):
   - `available`: normal;
   - `limited` (`remaining` ≤ 5): an orange chip «En queden 3»; the stepper's + stops at `remaining`;

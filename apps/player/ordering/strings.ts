@@ -233,4 +233,8 @@ export const O = {
   tablesEmpty: 'Encara no hi ha taules.',
   tableUnknown: 'No trobem aquesta taula.',
   tableSaved: 'Taula desada',
+
+  // ---- Agent F: the menu row's own tap target (its sticker and name open the product page) -------------------------
+  /** The row's sticker and name: they open the product page (its options and the note). */
+  openProduct: (name: string) => `Obre ${name}`,
 } as const;

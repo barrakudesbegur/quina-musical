@@ -166,9 +166,34 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await product.getByRole('radio', { name: /Red Bull/u }).click();
         await expect(add).toHaveAccessibleName(`Afegeix · ${euro(600)}`);
         await product.getByLabel('Nota per a la barra').fill('Poc gel');
+        // Every roll settled (total-tick: 260 ms per digit, 30 ms apart), then the two amounts up close.
+        await page.waitForTimeout(1200);
         await shot(page, 'b4-combinat');
+        await product.locator('.product__price').screenshot({ path: path.join(SHOTS, `${String(size.width)}-b4z-price.png`) });
+        await add.screenshot({ path: path.join(SHOTS, `${String(size.width)}-b4z-add.png`) });
         await add.click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(3, 1000));
+      });
+
+      test('a row’s sticker and name open its product page, for a product with no choice too (its note, its extras)', async ({ page }) => {
+        await openMenu(page, `${base}?demo=play&${hint()}`);
+        const open = row(page, 'Aigua').getByRole('button', { name: 'Obre Aigua' });
+        await expect(open).toHaveAccessibleDescription(new RegExp(euro(150), 'u'));
+        await page.keyboard.press('Shift');
+        await open.focus();
+        await shot(page, 'g1-row-focus');
+        await open.click();
+        await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('Aigua');
+        const add = page.getByTestId('product-add');
+        await expect(add).toBeEnabled();
+        await expect(add).toHaveAccessibleName(`Afegeix · ${euro(150)}`);
+        await page.waitForTimeout(450);
+        await shot(page, 'g2-no-choice-product');
+        await add.click();
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 150));
+        // One with choices: the name is a second way in, as «Tria» is.
+        await row(page, 'Combinat').getByRole('button', { name: 'Obre Combinat' }).click();
+        await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('Combinat');
       });
 
       test('3.3: «Repeteix» puts the last order back in the cart, its stickers flying', async ({ page, context }) => {
