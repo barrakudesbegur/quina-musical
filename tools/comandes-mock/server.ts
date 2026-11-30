@@ -16,7 +16,19 @@ import {
 } from '../../packages/comandes/index.ts';
 import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Problem } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED } from './seed.ts';
-import { fakePayments, StripeEventSchema, stripePayments, verifyStripeSignature, type StripeKeys } from './stripe.ts';
+import {
+  checkTestMode,
+  fakePayments,
+  intentOfEvent,
+  readStripeEvent,
+  STRIPE_EVENTS,
+  stripeApi,
+  StripeEventSchema,
+  stripePayments,
+  verifyStripeSignature,
+  type StripeListener,
+  type StripeMode,
+} from './stripe.ts';
 import { createStreamHub } from './streams.ts';
 import { createWebhookSender, type Delivery, type Sign } from './webhooks.ts';
 
@@ -25,15 +37,14 @@ export interface MockOptions {
   readonly port: number;
   /** comandes's `design` folder (its `illustrations/` and `icons/`), or null to serve none. */
   readonly designDir: string | null;
-  /** `fake`: the control API pays. Stripe test-mode keys: real PaymentIntents. */
-  readonly payments: 'fake' | StripeKeys;
+  /** `fake`: the control API pays. A Stripe CLI: real test-mode PaymentIntents, and `stripe listen` for the events. */
+  readonly payments: 'fake' | StripeMode;
   readonly webhook?: { readonly url: string; readonly secret: string; readonly sign: Sign };
   /** An order paid now expires after this long without its payment (comandes: 15 minutes). */
   readonly expireAfterMs?: number;
   readonly now?: () => number;
-  /** For Stripe's API and the webhooks. */
+  /** For the webhooks. */
   readonly fetch?: typeof fetch;
-  readonly stripeApiBase?: string;
   readonly logLimit?: number;
   readonly pingMs?: number;
   readonly webhookRetryDelaysMs?: readonly number[];
@@ -121,14 +132,10 @@ const EventControlSchema = z.object({
 export async function startMock(options: MockOptions): Promise<MockServer> {
   const now = options.now ?? Date.now;
   const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
-  const payments =
-    options.payments === 'fake'
-      ? fakePayments()
-      : stripePayments({
-          secretKey: options.payments.secretKey,
-          fetch: fetchImpl,
-          ...(options.stripeApiBase === undefined ? {} : { apiBase: options.stripeApiBase }),
-        });
+  const stripe = options.payments === 'fake' ? null : stripeApi(options.payments);
+  if (stripe !== null) await checkTestMode(stripe);
+  const payments = stripe === null ? fakePayments() : stripePayments(stripe);
+  let listener: StripeListener | null = null;
   const publishableKey = options.payments === 'fake' ? 'pk_test_mock' : options.payments.publishableKey;
   let origin = '';
   let state: MockEvent | null = null;
@@ -375,21 +382,22 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
   }
 
   async function stripeWebhook(request: IncomingMessage): Promise<Answer> {
-    if (options.payments === 'fake') return fromProblem(problem('notFound'));
+    if (stripe === null || listener === null) return fromProblem(problem('notFound'));
     const text = (await readBody(request)) ?? '';
     const signature = header(request, 'stripe-signature') ?? '';
-    const valid = verifyStripeSignature({
-      header: signature,
-      body: text,
-      secret: options.payments.webhookSecret,
-      nowSec: Math.floor(now() / 1000),
-    });
+    const valid = verifyStripeSignature({ header: signature, body: text, secret: listener.webhookSecret, nowSec: Math.floor(now() / 1000) });
     if (!valid) return answer(400, { error: 'Bad Stripe-Signature' });
     const json = parseJson(text);
     const stripeEvent = StripeEventSchema.safeParse(json.ok ? json.value : undefined);
-    if (stripeEvent.success && stripeEvent.data.data.object.object === 'payment_intent') {
-      current().stripeEvent(stripeEvent.data.type, stripeEvent.data.data.object.id, stripeEvent.data.data.object.last_payment_error?.message);
+    if (!stripeEvent.success) return answer(200, { received: true });
+    if (stripeEvent.data.livemode) {
+      stripe.refuseLiveMode(`a live-mode ${stripeEvent.data.type} event`);
+      return answer(400, { error: 'Live mode is refused' });
     }
+    const intentId = intentOfEvent(stripeEvent.data);
+    if (intentId === null || !current().hasIntent(intentId)) return answer(200, { received: true });
+    const update = await readStripeEvent(stripe, stripeEvent.data);
+    if (update !== null) current().stripeUpdate(update);
     return answer(200, { received: true });
   }
 
@@ -465,6 +473,17 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
   const { port } = address;
   origin = `http://localhost:${String(port)}`;
   seed();
+  if (options.payments !== 'fake') {
+    try {
+      listener = await options.payments.cli.listen({ forwardTo: `${origin}/stripe/webhook`, events: STRIPE_EVENTS });
+    } catch (error) {
+      current().close();
+      hub.close();
+      webhooks?.close();
+      server.close();
+      throw error;
+    }
+  }
 
   return {
     origin,
@@ -473,6 +492,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     webhooksIdle: () => webhooks?.idle() ?? Promise.resolve(),
     close: () =>
       new Promise((resolve) => {
+        listener?.stop();
         current().close();
         hub.close();
         webhooks?.close();

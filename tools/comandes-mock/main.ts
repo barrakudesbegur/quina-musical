@@ -1,6 +1,6 @@
 // The mock comandes, from the command line (tools/comandes-mock/README.md):
-//   node tools/comandes-mock/main.ts --port 8710 [--webhook-url <url> --webhook-secret <whsec_…>] [--stripe]
-//     [--expire-after-sec <n>] [--design-dir <comandes/design>]
+//   node tools/comandes-mock/main.ts --port 8710 [--webhook-url <url> --webhook-secret <whsec_…>]
+//     [--stripe [--stripe-publishable-key-file <file>]] [--expire-after-sec <n>] [--design-dir <comandes/design>]
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -8,7 +8,7 @@ import { signWebhook } from '../../packages/comandes/webhooks.ts';
 import { defaultDesignDir } from './design.ts';
 import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
 import { startMock } from './server.ts';
-import { stripeKeysFrom } from './stripe.ts';
+import { publishableKeyFrom, stripeCli, type StripeMode } from './stripe.ts';
 
 function fail(message: string): never {
   console.error(message);
@@ -21,6 +21,7 @@ const { values } = parseArgs({
     'webhook-url': { type: 'string' },
     'webhook-secret': { type: 'string' },
     stripe: { type: 'boolean', default: false },
+    'stripe-publishable-key-file': { type: 'string' },
     'expire-after-sec': { type: 'string', default: '900' },
     'design-dir': { type: 'string' },
   },
@@ -34,8 +35,21 @@ const webhookUrl = values['webhook-url'];
 const webhookSecret = values['webhook-secret'];
 if ((webhookUrl === undefined) !== (webhookSecret === undefined)) fail('--webhook-url and --webhook-secret go together');
 if (webhookSecret !== undefined && !webhookSecret.startsWith('whsec_')) fail('--webhook-secret: whsec_ and base64');
-const keys = values.stripe ? stripeKeysFrom(process.env) : 'fake';
-if (typeof keys === 'string' && keys !== 'fake') fail(keys);
+const keyFile = values['stripe-publishable-key-file'];
+if (keyFile !== undefined && !values.stripe) fail('--stripe-publishable-key-file goes with --stripe');
+let stripe: StripeMode | null = null;
+if (values.stripe) {
+  const publishableKey = publishableKeyFrom(keyFile === undefined ? process.env['STRIPE_PUBLISHABLE_KEY'] ?? '' : fs.readFileSync(keyFile, 'utf8'));
+  if (publishableKey === null) fail(`${keyFile ?? 'STRIPE_PUBLISHABLE_KEY'}: no test-mode publishable key (pk_test_…)`);
+  stripe = {
+    cli: stripeCli(),
+    publishableKey,
+    onLiveMode: (what) => {
+      console.error(`Stripe: ${what}. The mock works in the sandbox only: stopping.`);
+      process.exit(1);
+    },
+  };
+}
 const designDir = values['design-dir'] ?? defaultDesignDir();
 const hasDesign = fs.existsSync(path.join(designDir, 'illustrations'));
 if (!hasDesign) console.warn(`No illustrations at ${designDir}: the menu's images will be 404s (pass --design-dir).`);
@@ -43,12 +57,12 @@ if (!hasDesign) console.warn(`No illustrations at ${designDir}: the menu's image
 const mock = await startMock({
   port,
   designDir: hasDesign ? designDir : null,
-  payments: keys,
+  payments: stripe ?? 'fake',
   expireAfterMs: expireAfterSec * 1000,
   ...(webhookUrl === undefined || webhookSecret === undefined ? {} : { webhook: { url: webhookUrl, secret: webhookSecret, sign: signWebhook } }),
-});
+}).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
 
-console.log(`comandes mock on ${mock.origin}/v1 (payments: ${keys === 'fake' ? 'fake, pay with POST /_mock/orders/<id>/pay' : 'Stripe test mode'})`);
+console.log(`comandes mock on ${mock.origin}/v1 (payments: ${stripe === null ? 'fake, pay with POST /_mock/orders/<id>/pay' : 'Stripe test mode, through the Stripe CLI'})`);
 console.log(`  event      ${SEED.eventId}`);
 console.log(`  client key ${MOCK_CLIENT_KEY}`);
 console.log(`  secret key ${MOCK_SECRET_KEY} (may change the card entries)`);

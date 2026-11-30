@@ -83,8 +83,20 @@ export interface Payments {
   } | null>;
   cancel(intentId: string): Promise<void>;
   /** Refunds the whole PaymentIntent; `pending` until Stripe settles it. */
-  refund(intentId: string, amountCents: number): Promise<{ readonly status: 'succeeded' | 'pending'; readonly refundId: string } | null>;
+  refund(intentId: string, amountCents: number): Promise<{ readonly status: RefundStatus; readonly refundId: string } | null>;
 }
+
+type RefundStatus = 'succeeded' | 'pending' | 'failed';
+
+/** A PaymentIntent's or its refunds' state as Stripe has it now (stripe.ts reads it back for each Stripe event). */
+export type StripeUpdate =
+  | { readonly kind: 'intent'; readonly intentId: string; readonly status: 'succeeded' | 'canceled' }
+  | { readonly kind: 'intent'; readonly intentId: string; readonly status: 'failed'; readonly failureMessage: string }
+  | {
+      readonly kind: 'refunds';
+      readonly intentId: string;
+      readonly refunds: readonly { readonly refundId: string; readonly status: RefundStatus }[];
+    };
 
 /** One entry of the event log, for the streams and the webhooks. */
 export type LogEntry =
@@ -234,8 +246,10 @@ export interface MockEvent {
   ): Promise<Outcome<{ readonly order: Order; readonly customer?: Customer; readonly payment?: OnlinePaymentStart }>>;
   cancelByCustomer(orderId: string, customerId: string, version: number): Promise<Outcome<Order>>;
   onlinePayment(orderId: string, customerId: string): Promise<Outcome<OnlinePaymentStart>>;
-  /** A Stripe event for one of the mock's PaymentIntents. */
-  stripeEvent(type: string, intentId: string, failureMessage?: string): void;
+  /** Whether the PaymentIntent is one this event made (`stripe listen` hears the whole sandbox). */
+  hasIntent(intentId: string): boolean;
+  /** Stripe's state of one of the mock's PaymentIntents, or of its refunds (others are ignored). */
+  stripeUpdate(update: StripeUpdate): void;
   patchEntry(entryId: string, patch: MenuEntryPatch): Outcome<MenuEntry>;
   // The control API (a member's actions, and the manager's switches).
   control(orderId: string, action: ControlAction, reason?: string): Promise<Outcome<Order>>;
@@ -604,19 +618,49 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       return { ok: true, value: started.start };
     },
 
-    stripeEvent(type, intentId, failureMessage) {
-      const paymentId = [...intents.entries()].find(([, intent]) => intent === intentId)?.[0];
+    hasIntent(intentId) {
+      return [...intents.values()].includes(intentId);
+    },
+
+    stripeUpdate(update) {
+      const paymentId = [...intents.entries()].find(([, intent]) => intent === update.intentId)?.[0];
       const order = [...orders.values()].find((candidate) => candidate.payments.some((payment) => payment.id === paymentId));
       if (paymentId === undefined || order === undefined) return;
-      if (type === 'payment_intent.succeeded') {
-        succeed(order.id, paymentId);
-      } else if (type === 'payment_intent.payment_failed') {
-        const failed = order.payments.map((payment) =>
-          payment.id === paymentId ? { ...payment, failureReason: failureMessage ?? 'The payment failed' } : payment,
-        );
-        save({ ...order, payments: failed }, 'order.payment_updated');
-      } else if (type === 'payment_intent.canceled' && order.status === 'awaitingPayment') {
-        void cancel(order, { kind: 'cancelled', by: 'system' });
+      switch (update.kind) {
+        case 'intent':
+          switch (update.status) {
+            case 'succeeded':
+              succeed(order.id, paymentId);
+              return;
+            case 'failed': {
+              const payment = order.payments.find((candidate) => candidate.id === paymentId);
+              if (payment?.status !== 'pending' || payment.failureReason === update.failureMessage) return;
+              const failed = order.payments.map((candidate) =>
+                candidate.id === paymentId ? { ...candidate, failureReason: update.failureMessage } : candidate,
+              );
+              save({ ...order, payments: failed }, 'order.payment_updated');
+              return;
+            }
+            case 'canceled':
+              if (order.status === 'awaitingPayment') void cancel(order, { kind: 'cancelled', by: 'system' });
+              return;
+            default:
+              update satisfies never;
+              return;
+          }
+        case 'refunds': {
+          const stripeStatus = new Map(update.refunds.map((refund) => [refund.refundId, refund.status]));
+          const settled = order.refunds.map((refund) => {
+            const status = refund.stripeRefundId === undefined ? undefined : stripeStatus.get(refund.stripeRefundId);
+            if (status === undefined || status === refund.status) return refund;
+            return { ...refund, status, ...(status === 'succeeded' ? { succeededAt: iso() } : {}) };
+          });
+          if (settled.every((refund, index) => refund === order.refunds[index])) return;
+          save({ ...order, refunds: settled }, 'order.payment_updated');
+          return;
+        }
+        default:
+          update satisfies never;
       }
     },
 

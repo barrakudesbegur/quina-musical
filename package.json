@@ -21,6 +21,7 @@
     "test:ordering": "node --test \"packages/comandes/*.test.ts\" \"tools/comandes-mock/*.test.ts\" \"tools/comandes-sync/*.test.ts\"",
     "lint": "node tools/lint/main.ts",
     "comandes:mock": "node tools/comandes-mock/main.ts",
+    "comandes:mock:stripe-check": "node tools/comandes-mock/stripe-check.ts",
     "comandes:sync": "node tools/comandes-sync/main.ts",
     "setup:laptop": "node tools/laptop/setup.ts",
     "mac": "node apps/mac/tools/build.ts",

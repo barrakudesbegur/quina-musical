@@ -7,15 +7,16 @@ managers do. Node only (`node:http`), no packages beyond the repo's.
 
 ```sh
 npm run comandes:mock -- --port 8710
-node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secret <whsec_…>] [--stripe]
-  [--expire-after-sec <n>] [--design-dir <comandes/design>]
+node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secret <whsec_…>]
+  [--stripe [--stripe-publishable-key-file <file>]] [--expire-after-sec <n>] [--design-dir <comandes/design>]
 ```
 
 | Flag | |
 |---|---|
 | `--port` | Default 8710. It listens on localhost only. |
 | `--webhook-url`, `--webhook-secret` | Send comandes's webhooks there, signed per Standard Webhooks with that `whsec_` secret (e.g. a local cloud's `http://localhost:8787/hooks/comandes`). |
-| `--stripe` | Real Stripe **test-mode** PaymentIntents (below). Without it, payments are fake: the control API pays. |
+| `--stripe` | Real Stripe **test-mode** PaymentIntents through the logged-in Stripe CLI (below). Without it, payments are fake: the control API pays. |
+| `--stripe-publishable-key-file` | A file with the sandbox's `pk_test_…` (bare, or a `STRIPE_PUBLISHABLE_KEY=pk_test_…` line). Without it, `--stripe` reads `STRIPE_PUBLISHABLE_KEY`. |
 | `--expire-after-sec` | How long an order paid now waits for its payment (default 900, comandes's 15 minutes). |
 | `--design-dir` | comandes's `design` folder, whose `illustrations/` and `icons/` it serves (default: `../comandes/design` beside quina's main checkout). Missing: the images are 404s. |
 
@@ -75,31 +76,53 @@ what it missed, a connection that can't resume starts with a snapshot; a comment
 
 ## Stripe test mode
 
-`--stripe` creates real PaymentIntents in Stripe's sandbox, in the shape comandes promises for the deferred-intent
-flow: the order's amount, `eur`, `automatic_payment_methods[enabled]`, `capture_method: automatic_async`, no
-`setup_future_usage`, the API pinned to `2026-10-28.endive`. They're cancelled when an order expires or is cancelled,
-and refunded when a customer cancels a paid one. `GET /v1/events/<id>` hands out the matching publishable key (fake
-mode: `pk_test_mock`, which Stripe.js can't use).
-
-It takes test-mode keys only, from the environment, and refuses anything else; it never prints them:
+Real test payments, in two commands (the CLI logged in to the Barrakudes sandbox once, with `stripe login`):
 
 ```sh
-export STRIPE_SECRET_KEY=sk_test_…        # or a restricted rk_test_…: the sandbox's Developers › API keys
-export STRIPE_PUBLISHABLE_KEY=pk_test_…   # the same page
-export STRIPE_WEBHOOK_SECRET=$(stripe listen --print-secret)
-stripe listen --forward-to localhost:8710/stripe/webhook &
-npm run comandes:mock -- --port 8710 --stripe
+stripe whoami        # «Test mode … sandbox ● active»
+npm run comandes:mock -- --port 8710 --stripe --stripe-publishable-key-file <file with pk_test_…>
 ```
 
-Stripe CLI 1.55 keeps its own keys out of `stripe config --list`, so take them from the sandbox's dashboard. Never put
-them in a file in the repo. `stripe listen` forwards `payment_intent.succeeded` (the order is placed, with its
-number), `.payment_failed` (the payment keeps its failure reason; the customer may try again) and `.canceled`; the
-mock checks each `Stripe-Signature` against `STRIPE_WEBHOOK_SECRET`. In Stripe mode `POST /_mock/orders/<id>/pay` can't
-pay for the phone: confirm with a test card (4242 4242 4242 4242) in the player, or `stripe payment_intents confirm
-<pi_…> --payment-method pm_card_visa`.
+`--stripe` calls Stripe through the **Stripe CLI** (`stripe post` / `stripe get`), which holds its own key: the mock
+never reads, prints or stores a secret key, and leaves `STRIPE_API_KEY` out of the CLI's environment so the CLI uses its
+login. The publishable key is public, but keep it out of the repo too (the orchestrator's is in its scratchpad's
+`stripe-sandbox.env`).
+
+- **At the start** it asks for the balance and goes on only if Stripe answers `livemode: false`.
+- **PaymentIntents** in the shape comandes promises for the deferred-intent flow: the order's amount, `eur`,
+  `automatic_payment_methods[enabled]`, `capture_method=automatic_async`, no `setup_future_usage`, the API pinned to
+  `2026-10-28.endive`, an idempotency key per payment. They're cancelled when an order expires or is cancelled, and
+  refunded when a customer cancels a paid one. `GET /v1/events/<id>` hands out the publishable key (fake mode:
+  `pk_test_mock`, which Stripe.js can't use).
+- **Events:** it runs `stripe listen --forward-to localhost:<port>/stripe/webhook` itself (a child process, stopped with
+  the mock), takes the `whsec_…` it prints, and checks each `Stripe-Signature` with it. It hears
+  `payment_intent.succeeded`, `.payment_failed`, `.canceled` and `charge.refunded`, ignores intents it didn't make
+  (the listener hears the whole sandbox), and reads the intent (or its refunds) back from Stripe before acting,
+  because events come at least once and in any order: paid, the order is placed with its number; declined, it keeps
+  awaiting payment with Stripe's reason (the customer may try again); cancelled, the order is cancelled; a refund
+  settles.
+- **Live mode:** any answer or event with `livemode: true` stops the mock.
+
+In Stripe mode `POST /_mock/orders/<id>/pay` can't pay for the phone: confirm with a test card (4242 4242 4242 4242)
+in the player, or server-side: `stripe post /v1/payment_intents/<pi_…>/confirm -d payment_method=pm_card_visa -d
+return_url=https://quina.barrakudesbegur.org/`.
+
+### The sandbox check
+
+```sh
+npm run comandes:mock:stripe-check -- --stripe-publishable-key-file <file> [--port 8820]
+```
+
+[stripe-check.ts](stripe-check.ts) proves the whole round against the real sandbox, without a browser: it starts the
+mock with `--stripe`, places a pay-now order through packages/comandes's client, confirms its PaymentIntent with
+`pm_card_visa`, waits for Stripe's webhook to place it with a number, cancels it as the customer and finds the refund on
+Stripe; then a `pm_card_chargeDeclined` order stays awaiting payment with the reason, and is cancelled. It leaves no
+intent open, and checks that `stripe listen` stopped with the mock. It needs the network and the CLI's login, so it
+isn't part of `npm test`.
 
 ## Tests
 
 `npm run test:ordering` runs them with packages/comandes's client against a mock on a free port
 ([mock.test.ts](mock.test.ts)), a local webhook receiver that verifies each signature with packages/comandes/webhooks.ts
-([hooks.test.ts](hooks.test.ts)), and a fake Stripe API.
+([hooks.test.ts](hooks.test.ts)), Stripe mode against a faked CLI ([stripe-mode.test.ts](stripe-mode.test.ts)), and the
+CLI runner against a fake `stripe` executable ([stripe.test.ts](stripe.test.ts)).

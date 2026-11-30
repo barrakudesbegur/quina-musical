@@ -1,8 +1,7 @@
 // The mock's webhooks to a local receiver (signed with packages/comandes/webhooks.ts, checked with its verifier, and
-// read with the client's WebhookPayloadSchema), retried after a failure, in seq order; and its Stripe test mode
-// against a fake Stripe API: the PaymentIntent's shape, the signed `payment_intent.succeeded`, a forged one refused.
+// read with the client's WebhookPayloadSchema), retried after a failure, in seq order. Stripe test mode is
+// stripe-mode.test.ts's.
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 import { test } from 'node:test';
 import {
@@ -115,62 +114,5 @@ test('webhooks: signed per Standard Webhooks, read by the client, retried after 
   } finally {
     await mock.close();
     await hooks.close();
-  }
-});
-
-function stripeSignature(body: string, secret: string, timestamp = Math.floor(Date.now() / 1000)): string {
-  const digest = createHmac('sha256', secret).update(`${String(timestamp)}.${body}`).digest('hex');
-  return `t=${String(timestamp)},v1=${digest}`;
-}
-
-test('Stripe test mode: the deferred-intent PaymentIntent, then its signed succeeded event places the order', async () => {
-  const requests: { path: string; form: URLSearchParams; headers: IncomingMessage['headers'] }[] = [];
-  const stripe = createServer((request, response) => {
-    void bodyOf(request).then((text) => {
-      requests.push({ path: request.url ?? '', form: new URLSearchParams(text), headers: request.headers });
-      response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id: 'pi_test_1', client_secret: 'pi_test_1_secret_abc', object: 'payment_intent' }));
-    });
-  });
-  await new Promise<void>((resolve) => stripe.listen(0, 'localhost', resolve));
-  const address = stripe.address();
-  assert.ok(address !== null && typeof address !== 'string');
-  const webhookSecret = 'whsec_test_local';
-  const mock = await startMock({
-    port: 0,
-    designDir: null,
-    payments: { secretKey: 'sk_test_local', publishableKey: 'pk_test_local', webhookSecret },
-    stripeApiBase: `http://localhost:${String(address.port)}`,
-  });
-  try {
-    const { client, created } = await order(mock.origin, 'payNow');
-    assert.equal(created.payment?.clientSecret, 'pi_test_1_secret_abc');
-    const intent = requests[0];
-    assert.equal(intent?.path, '/v1/payment_intents');
-    assert.equal(intent.form.get('amount'), '150');
-    assert.equal(intent.form.get('currency'), 'eur');
-    assert.equal(intent.form.get('automatic_payment_methods[enabled]'), 'true');
-    assert.equal(intent.form.get('capture_method'), 'automatic_async');
-    assert.equal(intent.form.get('setup_future_usage'), null);
-    assert.equal(intent.headers.authorization, 'Bearer sk_test_local');
-    assert.match(String(intent.headers['stripe-version']), /\.endive$/u);
-    assert.equal(valueOf(await client.getEvent({ eventId: SEED.eventId })).stripe?.publishableKey, 'pk_test_local');
-
-    const event = JSON.stringify({ type: 'payment_intent.succeeded', data: { object: { id: 'pi_test_1', object: 'payment_intent' } } });
-    const forged = await fetch(`${mock.origin}/stripe/webhook`, { method: 'POST', headers: { 'Stripe-Signature': stripeSignature(event, 'whsec_other') }, body: event });
-    assert.equal(forged.status, 400);
-    const signed = await fetch(`${mock.origin}/stripe/webhook`, { method: 'POST', headers: { 'Stripe-Signature': stripeSignature(event, webhookSecret) }, body: event });
-    assert.equal(signed.status, 200);
-    const token = created.customer?.token;
-    assert.ok(token !== undefined);
-    const paid = valueOf(await client.getOrder({ eventId: SEED.eventId, orderId: created.order.id, auth: token }));
-    assert.equal(paid.status, 'placed');
-    assert.equal(paid.paymentState, 'paid');
-    assert.equal(paid.number, 1);
-    // In Stripe mode the control API can't pay for the phone.
-    const pay = await fetch(`${mock.origin}/_mock/orders/${created.order.id}/pay`, { method: 'POST' });
-    assert.equal(pay.status, 409);
-  } finally {
-    await mock.close();
-    await new Promise((resolve) => stripe.close(resolve));
   }
 });
