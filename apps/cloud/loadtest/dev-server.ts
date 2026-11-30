@@ -1,6 +1,7 @@
 // Start the Worker locally with `wrangler dev` (workerd, the real wrangler.jsonc) on a free port, with its own
-// throwaway state and the dev Access bypass. Used by the end-to-end tests and the load test.
-import { spawn, type ChildProcess } from 'node:child_process';
+// throwaway state (quina-ordering's local D1 migrated, as the deploy does) and the dev Access bypass. Used by the
+// end-to-end tests and the load test.
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -44,6 +45,8 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
   // Wrangler's own entry point, wherever npm put it (the workspace hoists it to the repo's node_modules).
   const wrangler = path.join(path.dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin', 'wrangler.js');
   const config: string[] = [];
+  /** `--config <copy>` when this server runs a copy of wrangler.jsonc: the D1 migrations read the same one. */
+  const configFile: string[] = [];
   /** Config copies written for this server, removed when it stops. */
   const copies: string[] = [];
   if (!media) {
@@ -56,15 +59,26 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
     if (text === source) throw new Error('wrangler.jsonc has no r2_buckets line to switch off');
     fs.writeFileSync(file, text);
     copies.push(file);
-    config.push('--config', file);
+    configFile.push('--config', file);
+    config.push(...configFile);
   }
   // Another static folder than dist/ (tools/e2e assembles its own build, so a deploy's dist/ is never touched).
   if (assets) config.push('--assets', assets);
   for (const [name, value] of Object.entries(vars)) config.push('--var', `${name}:${value}`);
+  const wranglerEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
+  // quina-ordering's tables in the local D1 (the order pushes, and the phones' /ordering.json the GameRoom mirrors):
+  // without them /ordering.json answers 503 and the GameRoom retries its mirror on the alarm. Applying twice is harmless.
+  try {
+    execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'quina-ordering', '--local', ...configFile, '--persist-to', state], { cwd: ROOT, stdio: 'pipe', env: wranglerEnv });
+  } catch (error) {
+    for (const at of copies) fs.rmSync(at, { force: true });
+    removeState();
+    throw error;
+  }
   const child: ChildProcess = spawn(
     process.execPath,
     [wrangler, 'dev', ...config, '--port', String(chosen), '--inspector-port', String(inspector), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ACCESS_DEV:true', '--log-level', 'warn', '--show-interactive-dev-session=false'],
-    { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } },
+    { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: wranglerEnv },
   );
   let output = '';
   child.stdout?.on('data', (d) => (output += d));

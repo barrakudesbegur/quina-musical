@@ -5,9 +5,7 @@
 // webhooks reach /hooks/comandes, which takes each one and decides the «ready» push. The push itself (to a push
 // service) is test/worker/ordering-push.test.ts's: a dev server can't reach a fake one.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -93,14 +91,8 @@ describe('the cloud against the local comandes', () => {
       fetch: observed,
       webhookRetryDelaysMs: [250, 500, 1000],
     });
-    // The Worker's own throwaway state, with quina-ordering's tables in its local D1.
+    // The Worker's own throwaway state (startDevServer gives its local D1 quina-ordering's tables).
     state = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-cloud-mock-'));
-    const wrangler = path.join(path.dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin', 'wrangler.js');
-    execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'quina-ordering', '--local', '--persist-to', state], {
-      cwd: ROOT,
-      stdio: 'ignore',
-      env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
-    });
     const vapid = await generateVapidKeys();
     server = await startDevServer({
       port,
@@ -160,7 +152,7 @@ describe('the cloud against the local comandes', () => {
       assert.equal(saved.status, 200);
       assert.deepEqual(await saved.json(), { ok: true, gameId: GAME, link: { ...link, apiBase: `${mock.origin}/v1` } });
 
-      // Phones learn the bar is open, at the mock's event.
+      // Phones learn the bar is open, at the mock's event (D1's row, which the save wrote before it answered).
       const config = (await (await fetch(`${server.http}/ordering.json`)).json()) as { enabled: boolean; apiBase?: string; eventId?: string };
       assert.deepEqual([config.enabled, config.apiBase, config.eventId], [true, `${mock.origin}/v1`, SEED.eventId]);
 
