@@ -469,8 +469,9 @@ export interface CelebrationMusicEffect {
   track?: string;
   /**
    * The victory track comes back (restoreMusic: a cancelled Spin, a cancelled Suspense, Back; a show restarted in a
-   * Celebration, or in a late Claim's Check over one): from its loop, past its intro, so a track with its own fanfare at
-   * its start (F77) never plays it again with no win. Absent: from its start.
+   * Celebration, or in a late Claim's Check over one) or the presenters switch an opened Celebration to it: from its
+   * loop, past its intro, so a track with its own fanfare at its start (F77) never plays a second fanfare. Absent (the
+   * Celebration's opening music): from its start.
    */
   skipIntro?: true;
 }
@@ -1019,15 +1020,6 @@ export class Show {
   winningHook: string | null = null;
   /** The Winning song of the Celebration just left (its music plays on into the next Spin). */
   lastWinningSongId: number | null = null;
-  /**
-   * The Celebration on now opened before the show restarted (restored as such, or the one a late Claim's resumed Check
-   * interrupted, or the one a restored last pass's plaque leads to): its fanfare was heard then, so a switch to the
-   * victory track (`celebrationMusic`) starts it past its intro (F77), never its own fanfare again. Not journaled: the
-   * restart restores it, and a Celebration that opens afresh clears it.
-   */
-  celebrationReopened = false;
-  /** A restored last pass's plaque: the Celebration its «Celebrem!» starts had opened before the restart. */
-  reopenOnCelebrate = false;
   /** The victory track the Celebration's music started (the runtime says which once it is heard, holdTrack): the state
    * names it (F23), on the plaque already when «Celebrem!» started it, and in a late Claim's Check over it (F77,
    * `check.music`). */
@@ -1860,16 +1852,11 @@ export class Show {
       // last card's fail; with none the Check ends once it goes on (maybeAutoCheck), as that ✗'s moment would have.
       const last = claimIds.at(-1);
       if (last && this.checkOver() && this.batchWinners().length) this.celebrationNext = { claimId: last, step: 0 };
-      // Opened before the restart: the Celebration a late Claim interrupted, and the one the last card's plaque (its
-      // pass, which opened it on «Celebrem!», F9) leads to. The shared Celebration after a last fail hadn't opened yet.
-      this.celebrationReopened = this.batch.celebration != null;
-      this.reopenOnCelebrate = last != null && this.celebrationNext != null && this.claims.find((c) => c.claimId === last)?.status === 'valid';
     }
     if (this.scene === 'celebration') {
       // Its music isn't journaled: a Line's comes back as its Winning song, a Bingo's as the victory track.
       const kind = roundWin(this.claims.filter((c) => c.status === 'valid').map((c) => c.kind));
       this.celebration = this.celebrationOf(kind, this.sceneSinceMs, kind === 'line' ? 'winningSong' : 'victory');
-      this.celebrationReopened = true;
     }
     if (this.scene === 'interval') {
       this.breakEndMs = record.intervalEndMs ?? null;
@@ -3926,10 +3913,6 @@ export class Show {
     const same = previous?.kind === kind;
     const music: CelebrationMusic = previous && same ? previous.music : this.celebrationChoice ?? defaultCelebrationMusic(kind);
     this.celebrationChoice = null;
-    // One that goes on (a Winner added to it) keeps whether it opened before a restart; a new one opens now, unless a
-    // restored plaque opened it already.
-    this.celebrationReopened = this.reopenOnCelebrate || (same && this.celebrationReopened);
-    this.reopenOnCelebrate = false;
     const celebration = this.celebrationOf(kind, this.env.nowMs(), music);
     if (!same) this.winningHook = this.hookOf(celebration.winningSongId);
     this.celebration = celebration;
@@ -4069,12 +4052,16 @@ export class Show {
     return this.history.findLast((h) => h.songId === songId)?.hookId ?? null;
   }
 
-  /** The presenters change the Celebration's music. */
+  /**
+   * The presenters change the Celebration's music. It has opened already (its fanfare, or a victory track's own in its
+   * place, F77), with or without a restart since: the victory track starts past its intro, so one with its own fanfare
+   * there never plays a second fanfare (F77: «it plays 2 times and sounds bad»). Picked during the Check instead
+   * (`celebrationChoice`), it is the opening's music and starts from its top.
+   */
   celebrationMusic(choice: CelebrationMusic) {
     if (!this.celebration) return;
     this.celebration.music = choice;
-    // A Celebration that opened before a restart: its victory track past its intro, its fanfare heard already (F77).
-    this.startCelebrationMusic(choice, this.env.now(), { again: this.celebrationReopened });
+    this.startCelebrationMusic(choice, this.env.now(), { again: true });
   }
 
   /** Whether `choice` is what plays as the scene's music now. */
@@ -4085,8 +4072,9 @@ export class Show {
   /**
    * The Celebration's music from `at`, fading in over `fadeSec`: a ducked song or Hold music gives way to it. The
    * victory track is `pick` (F77: the opening picked it to decide the fanfare; absent: the runtime's pick now).
-   * `again`: a Celebration that already opened gets its music back (a restarted show): the victory track from its loop,
-   * past its intro, so one with its own fanfare there doesn't play it again (as restoreMusic's after a cancelled Spin).
+   * `again`: a Celebration that already opened gets its music back (a restarted show) or changes it (the presenters):
+   * the victory track from its loop, past its intro, so one with its own fanfare there doesn't play a second fanfare (as
+   * restoreMusic's after a cancelled Spin).
    */
   startCelebrationMusic(choice: CelebrationMusic, at: number, { pick, fadeSec = FLOW.celebration.musicFadeSec, again = false }: { pick?: HoldMusicPick | null; fadeSec?: number; again?: boolean } = {}) {
     const c = FLOW.celebration;
