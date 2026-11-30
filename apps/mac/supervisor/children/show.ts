@@ -76,7 +76,12 @@ export class ShowProcess {
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     const fd = fs.openSync(logFile, 'a');
     const logFrom = fs.fstatSync(fd).size;
-    fs.writeSync(fd, `\n---- ${new Date().toISOString()} ${showArgs(o.home, o.args).join(' ')}\n`);
+    try {
+      fs.writeSync(fd, `\n---- ${new Date().toISOString()} ${showArgs(o.home, o.args).join(' ')}\n`);
+    } catch {
+      // A full disk: the show starts all the same, its lines lost as this one is (E1's restart threw here, unhandled, and
+      // ended the supervisor).
+    }
     const child = spawn(process.execPath, [path.join(o.repo, 'apps/show/night/main.ts'), ...showArgs(o.home, o.args)], {
       cwd: path.join(o.repo, 'apps/show'),
       env: o.env ?? process.env,

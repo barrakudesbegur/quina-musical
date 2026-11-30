@@ -196,6 +196,8 @@ export class Supervisor {
   private linkStopping: { child: Child; why: 'asked' | 'silent' } | null = null;
   /** The link's next start after an exit. */
   private linkTimer: NodeJS.Timeout | null = null;
+  /** keepLastGame's last write failed (said once until one succeeds). */
+  private lastGameUnwritten = false;
   /** The cloud's next poll, its failed polls in a row, when the last one began, and when /api/stats was last asked. */
   private cloudTimer: NodeJS.Timeout | null = null;
   private cloudFailures = 0;
@@ -304,10 +306,16 @@ export class Supervisor {
     return loadSettings(this.home, NIGHT_REPERTOIRE);
   }
 
+  /** The settings in use from now on, and kept in the home; when they can't be written there (a full disk) they still
+   * apply, said in the log (the show's 'devices' calls this, and a throw there ended the supervisor). */
   private saveSettings(next: Settings): void {
     this.world.settings = next;
     this.world.port = this.portOverride ?? next.port;
-    saveSettings(this.home, next);
+    try {
+      saveSettings(this.home, next);
+    } catch (error) {
+      this.log(`the settings can't be written (${error instanceof Error ? error.message : String(error)}): they apply until the supervisor stops`);
+    }
     this.pushScreens();
     this.changed();
   }
@@ -1084,7 +1092,7 @@ export class Supervisor {
 
     // Keep-awake for the start; the show keeps its own from its first moment (keepAwakeForShow), for its whole life.
     this.setStep('keepAwake', 'running');
-    this.awake = keepAwake(path.join(this.home, 'logs', 'caffeinate.log'));
+    this.awake = keepAwake(path.join(this.home, 'logs', 'caffeinate.log'), this.log);
     const awakeFailed = await Promise.race([this.awake.exited.then(() => true), sleep(300).then(() => false)]);
     if (!live()) return;
     if (awakeFailed) return this.failStart('keepAwake', { kind: 'caffeinate', message: this.awake.lastLine() ?? '' });
@@ -1327,7 +1335,8 @@ export class Supervisor {
     this.changed();
   }
 
-  /** Where the Game is, kept so a stopped app can say it (S11). */
+  /** Where the Game is, kept so a stopped app can say it (S11). It runs on the relay's messages: a file that can't be
+   * written (a full disk) is said in the log once, and the place is still kept in memory. */
   private keepLastGame(): void {
     const g = this.world.show.game;
     if (!g) return;
@@ -1335,7 +1344,14 @@ export class Supervisor {
     const prev = this.world.lastGame;
     this.world.lastGame = next;
     if (prev && JSON.stringify({ ...prev, atMs: 0 }) === JSON.stringify({ ...next, atMs: 0 })) return;
-    fs.writeFileSync(this.lastGameFile(), `${JSON.stringify(next)}\n`, { mode: 0o600 });
+    try {
+      fs.writeFileSync(this.lastGameFile(), `${JSON.stringify(next)}\n`, { mode: 0o600 });
+      if (this.lastGameUnwritten) this.log('last-game.json is written again');
+      this.lastGameUnwritten = false;
+    } catch (error) {
+      if (!this.lastGameUnwritten) this.log(`last-game.json can't be written (${error instanceof Error ? error.message : String(error)}): the Game's place is kept in memory only`);
+      this.lastGameUnwritten = true;
+    }
   }
 
   /** E1: the show died while running → restart it from its journal; after two failed restarts, «Torna a engegar». */
@@ -1395,7 +1411,7 @@ export class Supervisor {
     if (this.linkTimer) clearTimeout(this.linkTimer);
     this.linkTimer = null;
     const child = forkChild(path.join(this.repo, 'apps/cloud/laptop/main.ts'), ['--relay', `ws://127.0.0.1:${this.port()}/ws`], {
-      cwd: path.join(this.repo, 'apps/cloud'), logFile: path.join(this.home, 'logs', 'link.log'), env: { ...process.env, ...this.cloudVars },
+      cwd: path.join(this.repo, 'apps/cloud'), logFile: path.join(this.home, 'logs', 'link.log'), env: { ...process.env, ...this.cloudVars }, report: this.log,
     });
     this.link = child;
     this.linkSinceMs = Date.now();
