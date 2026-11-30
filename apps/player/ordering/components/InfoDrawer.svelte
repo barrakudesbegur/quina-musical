@@ -11,7 +11,7 @@
   import ScheduleView from '../../components/ScheduleView.svelte';
   import type { InfoTab } from '../../logic/drawers.ts';
   import type { PlayerApp } from '../../model.svelte.ts';
-  import { O } from '../strings.ts';
+  import { SHELL_O as O } from '../strings-shell.ts';
   import TabPanels from './TabPanels.svelte';
 
   interface Props {

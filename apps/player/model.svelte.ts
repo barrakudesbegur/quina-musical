@@ -49,11 +49,10 @@ import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
 import type { BarTarget } from './ordering/logic/bar-nav.ts';
 import { liveStateOf } from './ordering/logic/orders.ts';
-import { haptic } from './ordering/haptics.ts';
 import type { OrderChange, TablePort } from './ordering/model.svelte.ts';
 import type { OrderingHost } from './ordering/screens/types.ts';
 import { OrderingShell } from './ordering/shell.svelte.ts';
-import { O } from './ordering/strings.ts';
+import { SHELL_O as O } from './ordering/strings-shell.ts';
 
 export interface PlayerAppOptions {
   feed: PlayerFeed;
@@ -339,7 +338,7 @@ export class PlayerApp {
         return;
       case 'saved':
         this.sounds.play('added');
-        haptic('tableSaved');
+        this.ordering.live?.haptic('tableSaved');
         return;
       case 'savedForLater':
         this.showToast(O.tableSaved);
@@ -443,7 +442,7 @@ export class PlayerApp {
       this.whenQuiet(() => {
         this.readyHeld = new Set([...this.readyHeld].filter((held) => held !== id));
         this.readyKick += 1;
-        haptic('ready');
+        this.ordering.live?.haptic('ready');
       });
       this.cue('orderReady');
     } else if (now === 'onItsWay') {

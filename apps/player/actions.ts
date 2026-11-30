@@ -2,7 +2,7 @@
 // spread into a generic component: `<Button {...PLAYER.addCard} onclick={…} />`. Labels come from strings.ts, never
 // typed here. Pure data, tested in apps/show/tests/ui/ds/registry.test.ts.
 import type { ButtonColor, ButtonPreset, IconName, ToastPreset } from '../../packages/ui/components/types.ts';
-import { O } from './ordering/strings.ts';
+import { SHELL_O as O } from './ordering/strings-shell.ts';
 import { S } from './strings.ts';
 
 /** A phone preset: a Button's look, its icon named by its drawing (packages/ui/icons). */

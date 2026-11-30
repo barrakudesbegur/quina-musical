@@ -6,6 +6,8 @@ import { OrderingStore, type OrderingStoreOptions } from './model.svelte.ts';
 import { pushFor } from './push.svelte.ts';
 
 export { tableArrival } from './logic/table.ts';
+// The app's own ordering moments (a table saved, an order ready) buzz through ordering's chunk: they come only once it's loaded.
+export { haptic } from './haptics.ts';
 export { default as BarDrawer } from './components/BarDrawer.svelte';
 export { default as TablePicker } from './components/TablePicker.svelte';
 

@@ -2,32 +2,15 @@
 // informal Catalan. The screens (agents F, G and H) only import these, and never type a string. `{n}` is an order
 // number, `{t}` a table's label, `{x}` an amount already written by logic/money.ts (`euro`), `{c}` a count. The push
 // notifications' words are @quina/protocol's (the cloud builds them), re-exported here so the in-app texts and the
-// pushes stay one list.
+// pushes stay one list. The words the app needs before ordering loads are strings-shell.ts's, spread in here.
 import { ORDER_PUSH_STRINGS } from '../../../packages/protocol/order-push.ts';
-import { S } from '../strings.ts';
+import { SHELL_O } from './strings-shell.ts';
 
-/** The words for an order's state in the corner's accessible name (`cornerBarOrder`). */
-export type CornerOrderWord = 'ready' | 'onItsWay' | 'placed' | 'toPay';
-
-const CORNER_STATES = { ready: 'llesta', onItsWay: 'de camí', placed: 'rebuda', toPay: 'per pagar' } as const satisfies Record<CornerOrderWord, string>;
+export type { CornerOrderWord } from './strings-shell.ts';
 
 export const O = {
-  // ---- 13.1 Corners and Info ------------------------------------------------------------------------------------
-  /** The left corner's label; the Info drawer's title. */
-  cornerInfo: 'Info',
-  /** The right corner's label; the bar drawer's title. */
-  cornerBar: 'Barra',
-  /** The corners' `<nav>` (replaces «Premis i horari»). */
-  cornersLabel: 'Info i barra',
-  /** The corner's name with items in the cart. */
-  cornerBarCart: (c: number) => `Barra: ${String(c)} a la cistella`,
-  /** The corner's name with an open order. */
-  cornerBarOrder: (n: number | null, state: CornerOrderWord) =>
-    n === null ? `Barra: comanda ${CORNER_STATES[state]}` : `Barra: comanda ${String(n)}, ${CORNER_STATES[state]}`,
-  cornerStates: CORNER_STATES,
-  /** The Info drawer's tabs (the app's own names for the two views). */
-  infoTabs: { premis: S.prizesTitle, horari: S.scheduleTitle },
-  infoTabsLabel: 'Què vols veure',
+  // ---- 13.1 Corners and Info: strings-shell.ts (with the pill, the table row and the presets the corner needs) -----
+  ...SHELL_O,
 
   // ---- 13.2 The bar drawer and the menu --------------------------------------------------------------------------
   barTabs: { menu: 'Menú', orders: 'Comandes' },
@@ -38,26 +21,20 @@ export const O = {
   /** The chip while the label loads. */
   tableSome: 'Ets a una taula',
   lastOrder: 'L’última:',
-  reorder: 'Repeteix',
-  reorderAgain: 'Torna a demanar',
   reorderPartial: 'Alguna cosa ja no hi és.',
   categoriesLabel: 'Categories',
   adults: '+18 · No venem alcohol a menors.',
-  chip18: '+18',
   idCheck: 'Et podem demanar el DNI.',
   from: (x: string) => `des de ${x}`,
-  soldOut: 'Esgotat',
   left: (c: number) => `En queden ${String(c)}`,
   unavailable: 'Ara no es ven',
   cardBackSoon: 'Es torna a vendre quan s’acabi la quina.',
-  choose: 'Tria',
   addLabel: (name: string) => `Afegir ${name}`,
   lessLabel: (name: string) => `Treure ${name}`,
   moreLabel: (name: string) => `Afegir ${name}`,
   inCart: (c: number) => `${String(c)} a la cistella`,
   menuLoading: 'Carregant el menú…',
   menuError: 'No s’ha pogut carregar el menú.',
-  retry: 'Torna-ho a provar',
   menuEmpty: 'Ara no hi ha res a la venda.',
 
   // ---- 13.3 The product page -------------------------------------------------------------------------------------
@@ -79,7 +56,6 @@ export const O = {
   cartStatus: (c: number, x: string) => `${String(c)} coses, ${x}`,
   cartEmpty: 'La cistella és buida',
   cartEmptyHint: 'Tria alguna cosa del menú.',
-  seeMenu: 'Veure el menú',
   edit: 'Canvia',
   handoverTitle: 'Com t’ho donem?',
   atTable: (t: string) => `A la taula ${t}`,
@@ -110,7 +86,6 @@ export const O = {
   vatIncluded: 'IVA inclòs',
   orderPay: (x: string) => `Demana i paga ${x}`,
   orderLater: (x: string) => `Demana · ${x}`,
-  orderLaterSub: 'Pagues en rebre-ho',
   sending: 'Enviant',
   paying: 'Pagant',
   reconnecting: 'Reconnectant',
@@ -165,7 +140,6 @@ export const O = {
   ordersLoading: 'Carregant les comandes…',
   ordersThisPhone: 'Només hi surten les d’aquest mòbil.',
   orderTitle: (n: number) => `Comanda ${String(n)}`,
-  orderTitlePending: 'La teva comanda',
   yourNumber: 'El teu número',
   waitingNumber: 'Esperant el número…',
   paid: 'Pagada',
@@ -200,19 +174,10 @@ export const O = {
   cancelTitle: (n: number) => `Cancel·lar la comanda ${String(n)}?`,
   cancelTitlePending: 'Cancel·lar la comanda?',
   cancelPaidNote: 'Te’l retornem a la targeta.',
-  cancelYes: 'Sí, cancel·la-la',
-  cancelNo: 'No, la vull',
   cancelRefused: 'Ja és llesta: ja no es pot cancel·lar.',
   cancelNeedsBar: 'Demana-ho a la barra.',
-  addTheCard: 'Afegeix el cartró',
-  addTheCardSub: 'Escaneja’l o escriu-ne el número',
 
   // ---- 13.8 Notices, push, sound, the table ----------------------------------------------------------------------
-  readyPill: (n: number) => `La ${String(n)} és llesta!`,
-  onTheWayPill: (n: number) => `La ${String(n)} és de camí`,
-  pillSubPickup: 'Passa a la barra',
-  pillSubDelivery: 'Te la portaran',
-  pillLabel: (n: number) => `Comanda ${String(n)} llesta. Obre-la`,
   notify: 'Avisa’m quan sigui llesta',
   notifySub: 'Amb una notificació, encara que tanquis l’app',
   notifyOn: 'T’avisarem',
@@ -221,18 +186,13 @@ export const O = {
   notifyFailed: 'No s’ha pogut activar l’avís.',
   soundOn: 'Activa el so',
   soundOnSub: 'Sonarà quan sigui llesta',
-  /** The notifications' own words (the cloud's builder, @quina/protocol order-push.ts). */
   ...ORDER_PUSH_STRINGS,
-  tableRow: 'La teva taula',
-  tableNone: 'Cap',
   tablePickerTitle: 'La teva taula',
   tablePickerHint: 'El nom és al QR de la taula.',
   tableNoneOption: 'Cap taula',
   tablesLoading: 'Carregant les taules…',
   tablesError: 'No s’han pogut carregar les taules.',
   tablesEmpty: 'Encara no hi ha taules.',
-  tableUnknown: 'No trobem aquesta taula.',
-  tableSaved: 'Taula desada',
 
   // ---- Agent F: the menu row's own tap target (its sticker and name open the product page) -------------------------
   /** The row's sticker and name: they open the product page (its options and the note). */
@@ -275,4 +235,5 @@ export const O = {
   /** The Order page when the order isn't this phone's (an old push, another phone's link). */
   orderMissing: 'No trobem aquesta comanda en aquest mòbil.',
   ordersError: 'No s’han pogut carregar les comandes.',
+
 } as const;

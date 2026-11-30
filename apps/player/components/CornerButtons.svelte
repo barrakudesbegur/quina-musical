@@ -8,7 +8,7 @@
   import { PLAYER_CORNERS } from '../actions.ts';
   import BarCorner from '../ordering/components/BarCorner.svelte';
   import type { OrderingStore } from '../ordering/model.svelte.ts';
-  import { O } from '../ordering/strings.ts';
+  import { SHELL_O as O } from '../ordering/strings-shell.ts';
 
   let { oninfo, onbar, store, kick, held }: { oninfo: () => void; onbar: () => void; store: OrderingStore | null; kick: number; held: ReadonlySet<string> } = $props();
 </script>

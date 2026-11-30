@@ -4,7 +4,7 @@
   // on (Ajustos leaves it out otherwise). Ajustos's own row look (MenuView's `menu__row-button`).
   import Icon from '../../components/Icon.svelte';
   import type { OrderingStore } from '../model.svelte.ts';
-  import { O } from '../strings.ts';
+  import { SHELL_O as O } from '../strings-shell.ts';
 
   let { store, onopen }: { store: OrderingStore; onopen: () => void } = $props();
 

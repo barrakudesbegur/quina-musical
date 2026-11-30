@@ -11,7 +11,7 @@
   import type { Order } from '../../../../packages/comandes/index.ts';
   import { ORDER } from '../actions.ts';
   import { liveStateOf } from '../logic/orders.ts';
-  import { O } from '../strings.ts';
+  import { SHELL_O as O } from '../strings-shell.ts';
 
   interface Props {
     order: Order;

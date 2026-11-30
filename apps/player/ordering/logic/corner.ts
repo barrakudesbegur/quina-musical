@@ -3,7 +3,7 @@
 // actions.ts (ORDER_BADGE), its accessible name from strings.ts. Pure.
 import type { Order } from '../../../../packages/comandes/index.ts';
 import { ORDER_BADGE, type OrderBadgeLook } from '../actions.ts';
-import { O } from '../strings.ts';
+import { SHELL_O as O } from '../strings-shell.ts';
 import { liveStateOf, type LiveState } from './orders.ts';
 
 export type BarBadge =

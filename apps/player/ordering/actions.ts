@@ -5,7 +5,7 @@
 import type { ChipColor, ChipSize, ChipVariant } from '../../../packages/ui/components/control-types.ts';
 import type { ButtonColor, ButtonPreset, IconName, Pattern } from '../../../packages/ui/components/types.ts';
 import type { LiveState } from './logic/orders.ts';
-import { O } from './strings.ts';
+import { SHELL_O as O } from './strings-shell.ts';
 
 /** A Button's preset in the ordering screens: a ButtonPreset with its colour set. */
 export type OrderButtonPreset = Omit<ButtonPreset, 'color' | 'label'> & { readonly color: ButtonColor; readonly label?: string };
