@@ -9,7 +9,8 @@
   // One order (agent H; UX.md § 4.7, § 3.5–§ 3.8, § 3.11, § 9): the number on its paper disc (what the bar calls out),
   // the payment chip, the steps and the status line (`role="status"`), «Avisa'm» and «Activa el so», the lines and the
   // total, how it's handed over, and what can be done: «Cancel·la la comanda» until it's ready (a Dialog first; paid
-  // on the phone, it's refunded), «Repeteix» / «Torna a demanar», «Afegeix el cartró» (Q8). It follows the stream as
+  // on the phone, it's refunded), agent G's pay area (PayOrder) while it awaits payment, «Repeteix» / «Torna a
+  // demanar», «Afegeix el cartró» (Q8). It follows the stream as
   // it changes: the steps fill (`status-step`), a cancel stamps (`order-cancel`, at once when it's the player's, lifted
   // off if comandes refuses), the number rolls in as it comes (`order-number`), and a payment confirmed on this phone
   // slams «PAGADA» on and flies it into the chip (`paid-stamp`). While an open order shows, the screen stays on (Q7).
@@ -29,6 +30,7 @@
   import { keepScreenOn } from '../../device/screen.ts';
   import { ORDER } from '../actions.ts';
   import { Ticker } from '../clock.svelte.ts';
+  import PayOrder from '../components/PayOrder.svelte';
   import { reorderFrom } from '../components/reorder.ts';
   import { haptic } from '../haptics.ts';
   import { handoverLine, orderActions, orderLines, orderSteps, orderTotal, paymentChip, stampOf, statusLine, type OrderContext } from '../logic/order-view.ts';
@@ -211,6 +213,11 @@
         <div class="order-page__stamp" data-anim="order-cancel" out:lift><Stamp label={stamp.label} color={stamp.color} tilt={-8} /></div>
       {/if}
     </section>
+
+    {#if can?.pay}
+      <!-- Awaiting payment: the Cistella's pay area for this order's balance (agent G's PayOrder), never a new order. -->
+      <div class="order-page__pay" data-testid="order-pay"><PayOrder {store} {host} {orderId} amountCents={order.money.balanceCents} /></div>
+    {/if}
 
     {#if can?.notify}
       <div class="order-page__rows">
