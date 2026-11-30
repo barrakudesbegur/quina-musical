@@ -134,6 +134,16 @@ Between rounds the Schedule estimates when the coming round will end, for the co
 - (a) Leave the first plays out (built; the build agent's and the questions page's recommendation).
 - (b) Count them, as for a round in play: a little more accurate; the doors' flag moves about 6 min later and the moon about 2 min, once.
 
+### U292 · The projector's band at a round's intro (D344)
+At a round's intro, before «Barreja», the projector shows the round's name under an empty band of starry night: the drum appears with the round's own covers as the Shuffle ends. The canvas's older intro board drew a drum at rest there. A drum then can't show the round's songs, which aren't drawn until «Barreja», and the engine's drum still holds the round before (its last song in the window), which is why it was taken out on 29 Nov.
+- (a) The empty starry night, as built (the recommendation: every build since 29 Nov works this way, and the drum never shows songs that aren't the round's).
+- (b) A drum at rest with covers, as on the old board: it needs a new choice of covers, for example all the night's.
+
+### U293 · A Line's Celebration after a restart (D444)
+If the show restarts during a Line's Celebration, the Celebration comes back on the Winning song, even if the presenters had switched it to «Victòria»: which music was chosen isn't saved. Pressing «Victòria» again brings the victory track back with no second fanfare.
+- (a) Keep it so, nothing more saved (built; the recommendation: one press, and the record stays as it is).
+- (b) Save the choice, so the Celebration comes back on whatever was playing: a new field in the game record, which the cloud must accept before the Mac app sends it.
+
 ### U260 · Repeat or phrase loop for a song left playing, the Line's Celebration and the Check's reveals (F27)
 The user (29 Nov), on a Celebration's song: "the song plays in a loop, but this kind of loop is not what i meant, i want the song to play to the end, and then start again, not loop a segment of the song. Check if other places also use this loop wrong, so i decide what kind of loop i want, and we also should define in glosary." Today every song the presenters let play (Aguanta, Parlem, the claim pad's hold, manual advance, Enrere, the safety net) repeats its last 8-bar phrase (else 4 bars) once it's within 40 s of its end; the Line's Celebration repeats 8 bars from the Winning song's hook from its start, with no crossfade; the Check's ✓ and ✗ reveals repeat like Aguanta (D314, D319). No decision records the user choosing the phrase loop: "loops if needed" (R2-Q31, D239) named no kind, and D319's own words ("if the song ends, it starts again") are a Repeat.
 - (a) Repeat in all of these: the song plays to its real end, then starts again (the orchestrator's recommendation). The seam is U261.
