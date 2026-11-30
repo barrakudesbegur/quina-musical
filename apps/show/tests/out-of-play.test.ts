@@ -90,10 +90,11 @@ function toBingo(h: Harness, seen: (name: string, s: OutOfPlayFields) => void = 
 }
 
 /**
- * Out of play as `state` says it, read through the helpers: what an engine that sends none works out from the scene, the
- * intro and the Break, and the state's own when it sends one (here the expected value itself, as the engine will).
+ * Out of play as the engine sends it (`state.outOfPlay`), and as the helpers read it: the state's own field, and what an
+ * engine that sends none works out from the scene, the intro and the Break: the same.
  */
 function expectOutOfPlay(name: string, state: OutOfPlayFields, plan: GamePlan | null, expected: OutOfPlay | null) {
+  assert.deepEqual(state.outOfPlay, expected, `${name}: the engine's`);
   const { outOfPlay: _sent, ...older } = state;
   assert.deepEqual(outOfPlayOf(older, plan), expected, `${name}: worked out without the state's field`);
   assert.deepEqual(outOfPlayOf({ ...older, outOfPlay: expected }, plan), expected, `${name}: the state's own field`);
@@ -150,6 +151,89 @@ dataTest('a night through every scene: out of play at the doors, at an intro, in
   expectOutOfPlay('after, with a round after', after, NIGHT, { previous: 2, next: comingRound(NIGHT, 3) });
   assert.equal(roundOnScreen(after, NIGHT), null, 'the end names no round (D365)');
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record(), 'nothing new journaled: the record is the replay');
+});
+
+/** The state's values that only a round in play has (F73), and the cards counted. */
+function playFields(s: ReturnType<Harness['show']['snapshot']>) {
+  return {
+    heat: s.heat,
+    phase: s.phase,
+    future: s.future ?? null,
+    standing: s.standing ?? null,
+    finale: s.finale,
+    possibleWinners: s.possibleWinners,
+    validCount: s.cards.validCount,
+    climbingTo: s.cards.climbingTo,
+    phaseSource: s.cards.phaseSource,
+    ended: s.round.ended ?? false,
+  };
+}
+const NONE = { heat: null, phase: 'early', future: null, standing: null, finale: null, possibleWinners: { line: [], bingo: [] }, phaseSource: 'none' };
+const normalIn200 = allCards.filter((c) => c.type === 'normal' && c.id <= 200).length;
+
+dataTest('the F73 walk: out of play nothing of the ended round shows, the cards count for the round after; a won Celebration is still in play, ended', () => {
+  const h = doors();
+  const at = (name: string) => ({ name, s: h.show.snapshot() });
+  // The doors: round 1 comes, on the normal card.
+  let m = at('the doors');
+  assert.deepEqual(playFields(m.s), { ...NONE, validCount: normalIn200, climbingTo: 'line', ended: false }, m.name);
+  h.send('roundIntro');
+  m = at('round 1 intro');
+  assert.deepEqual(playFields(m.s), { ...NONE, validCount: normalIn200, climbingTo: 'line', ended: false }, m.name);
+  assert.equal(m.s.outOfPlay?.next?.number, m.s.intro?.round, 'the intro is the round after');
+  // The Shuffle: in play, the round's own Phase and Futur.
+  h.send('newRound');
+  m = at('round 1 Shuffle');
+  assert.equal(m.s.outOfPlay, null);
+  assert.deepEqual([m.s.cards.validCount, m.s.cards.climbingTo, m.s.cards.phaseSource], [h.show.phaseModel.valid.length, 'line', 'cards']);
+  assert.ok(m.s.heat != null && m.s.future != null, `${m.name}: its Heat and Futur`);
+  h.advance(FLOW.shuffleSec + 0.1);
+  land(h, 4);
+  h.send('claim', { cardId: card!.id });
+  h.pressCue();
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  land(h, 9);
+  h.send('claim', { cardId: card!.id });
+  h.pressCue();
+  // Its Bingo's Celebration: still in play (its Winners, a late Tie, the stage's look), but ended: no Futur.
+  m = at('the Bingo Celebration');
+  assert.deepEqual([m.s.scene, m.s.outOfPlay, m.s.round.ended, m.s.future], ['celebration', null, true, null]);
+  assert.ok(m.s.heat != null && m.s.possibleWinners.bingo.some((w) => w.cardId === card!.id), `${m.name}: its Heat and its winner stay`);
+  const tie = h.send('claim', { cardId: card!.id + 1, kind: 'bingo' });
+  assert.deepEqual([rejected(tie), h.show.scene], [[], 'check'], 'a late Tie is still taken');
+  h.checkAll();
+  h.until(() => h.show.scene !== 'check', 30);
+  assert.equal(h.show.scene, 'celebration', 'its fail over, the Celebration comes back');
+  // The Break: nothing of round 1; the round after is the Desgraciat, on the especial card, none of which are sold yet.
+  h.send('interval');
+  m = at('the Break');
+  assert.deepEqual(playFields(m.s), { ...NONE, validCount: 0, climbingTo: 'standing', ended: true }, m.name);
+  assert.equal(m.s.outOfPlay?.next?.number, m.s.interval?.nextRound, 'the pin: the Break\'s round after');
+  assert.equal(m.s.next, null);
+  // Especial cards sold in the Break count for it at once; round 1's Phase is left as it ended.
+  const ended = h.show.phaseModel.valid.length;
+  h.send('addCardsInPlay', { ranges: '400-450' });
+  const especial = allCards.filter((c) => c.type === 'especial' && c.id >= 400 && c.id <= 450).length;
+  assert.ok(especial > 0);
+  assert.equal(h.show.snapshot().cards.validCount, especial, 'the cards sold count for the round after');
+  assert.equal(h.show.phaseModel.valid.length, ended, "the ended round's Phase isn't rebuilt");
+  // Its intro, F56's way back to the Break, the intro again: out of play throughout.
+  h.send('roundIntro', { number: 2, kind: 'desgraciat', cardType: 'especial', side: 1 });
+  m = at('round 2 intro');
+  assert.deepEqual(playFields(m.s), { ...NONE, validCount: especial, climbingTo: 'standing', ended: true }, m.name);
+  assert.equal(m.s.outOfPlay?.next?.number, m.s.intro?.round, 'the pin: the intro\'s round');
+  h.send('back');
+  m = at("F56's way back");
+  assert.deepEqual([m.s.scene, m.s.outOfPlay?.next?.number, m.s.interval?.nextRound], ['interval', 2, 2]);
+  assert.deepEqual(playFields(m.s), { ...NONE, validCount: especial, climbingTo: 'standing', ended: true }, m.name);
+  h.send('roundIntro', { number: 2, kind: 'desgraciat', cardType: 'especial', side: 1 });
+  // Its Shuffle: round 2 in play, on the especial cards just sold.
+  h.send('newRound');
+  m = at('round 2 Shuffle');
+  assert.deepEqual([m.s.outOfPlay, m.s.round.number, m.s.round.ended, m.s.cards.validCount, m.s.cards.climbingTo], [null, 2, undefined, especial, 'standing']);
+  assert.ok(m.s.standing != null, 'the Desgraciat round counts its cards standing');
+  assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record(), 'nothing new journaled');
 });
 
 dataTest("an intro straight from a Bingo's Celebration is out of play; the night's last round's end has no round after it", () => {

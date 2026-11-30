@@ -33,6 +33,10 @@ test('a hello, an upload, a ping and the forwarded events pass', () => {
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'check.started', check: { cardId: 4, kind: 'standing' } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: { sinceMs: 3, overlay: false }, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
+    // Out of play (F73): the round before and the round after, forwarded as the engine sends it; in play null; an older
+    // engine sends none (above).
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: { nextRound: 4, guideEndMs: 9 }, schedule: { gameEndMs: 9 }, transition: null, suspense: null, outOfPlay: { previous: 3, next: { number: 4, kind: 'normal', cardType: 'normal', side: 1 } } } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null, outOfPlay: null, round: { number: 3, ended: true } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.clients', clients: [] } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'claim.opened', claim: {} } },
     // The cloud's projector pages' (M6): the drum's snapshot, a calibration click, the supervisor's screens and «Identifica».

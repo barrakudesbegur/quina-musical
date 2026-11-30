@@ -61,6 +61,8 @@ export function projectorState(s: ShowState): ShowState {
     next: null,
     queue: s.queue,
     round: s.round,
+    // The round before and the round after (F73): their numbers, kinds, card types and sides are the plan's, public.
+    ...(s.outOfPlay !== undefined ? { outOfPlay: s.outOfPlay } : {}),
     game: { ...s.game, phaseOverride: null, nextRecipe: null },
     phase: PHASE_PLACEHOLDER,
     heat: null,

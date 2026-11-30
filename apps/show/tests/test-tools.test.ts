@@ -212,6 +212,28 @@ for (const [name, reach, there, doors] of MOMENTS) {
   });
 }
 
+test("L13: a jump from a Break to another round's intro has no Enrere back to that Break; a jump to the Break's own round after has", () => {
+  const h = night();
+  landSongs(h, 3);
+  win(h, 'bingo');
+  h.send('interval');
+  assert.equal(h.show.interval?.nextRound, 2);
+  jump(h, { round: 3 }, 'to round 3');
+  assert.equal(h.show.snapshot().intro?.afterBreak, false, 'the Break after round 1 leads to round 2, not 3');
+  assert.equal(sceneAllows('back', h.show.sceneContext()), false);
+  assert.deepEqual(rejections(h.send('back')), ['wrongScene: scene roundStart']);
+  assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record(), 'the record keeps what the journal says');
+  const k = night();
+  landSongs(k, 3);
+  win(k, 'bingo');
+  k.send('interval');
+  jump(k, { round: 2 }, 'to round 2');
+  assert.equal(k.show.snapshot().intro?.afterBreak, true);
+  assert.deepEqual(rejections(k.send('back')), []);
+  assert.deepEqual([k.show.scene, k.show.interval?.nextRound], ['interval', 2], 'back to the Break it came out of');
+  assert.deepEqual(replayJournal(journalOf(k.log)), k.show.record());
+});
+
 test('testJump with 0 songs: the round in play with nothing landed yet; with its whole Queue, every song counted', () => {
   const h = night();
   landSongs(h, 2);

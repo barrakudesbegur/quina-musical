@@ -128,7 +128,9 @@ test('standing claims: the last card passes all 12, a fallen one stops on the so
   assert.ok(journalOf(h.log).some((e) => e.kind === 'claim.opened' && e.winKind === 'standing'));
   const r = setup({ seed: 5, cards: allCards, restore: record, startSec: 0.5 });
   assert.equal(r.show.phaseModel.kind, 'standing');
-  assert.equal(r.show.snapshot().standing?.count, 1);
+  assert.equal(r.show.standingNow().length, 1);
+  // Out of play (F73): the Break shows nothing of the round that ended.
+  assert.equal(r.show.snapshot().standing, null);
 });
 
 test('D180: a landing that would take out the last cards together counts for none of them; the round goes on to one', () => {
@@ -223,7 +225,8 @@ test('fuzz: random commands through Desgraciat rounds never break the invariants
       if (s.status === 'hold' && !s.pause) assert.ok(s.current || s.holdMusic || s.bed, `${where}: hold in silence`);
       assert.equal(s.phaseModel.kind, 'standing', where);
       assert.equal(s.round.lineConfirmed, false, where);
-      assert.equal(s.snapshot().standing?.count, s.standingNow().length, where);
+      // Out of play (F73: the Break, an intro, after the night) the state shows none.
+      assert.equal(s.snapshot().standing?.count ?? null, s.outOfPlay() ? null : s.standingNow().length, where);
       assert.equal(s.round.kind, 'desgraciat', where);
       assert.ok(s.claims.every((c) => c.kind === 'standing'), `${where}: only standing claims`);
       assert.ok(s.claims.every((c) => c.outcome == null || ['complete', 'fallen', 'fellLast', 'unknownCard', 'wrongType'].includes(c.outcome)), `${where}: a standing Check's outcome`);

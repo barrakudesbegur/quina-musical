@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, isVoiceCue, autoSoundsOf, breakSecAfter, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, isVoiceCue, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   AutoSounds,
@@ -66,6 +66,8 @@ import type {
   SoundName,
   StandingInfo,
   MusicSet,
+  OutOfPlay,
+  RoundRef,
   ThrowSong,
   VoiceCue,
   VoiceLead,
@@ -868,6 +870,8 @@ export class Show {
   cardsInPlay: number[] = [];
   /** The last `addCardsInPlay` taken (D234): the state's `cards.lastAdd`. Not journaled. */
   cardsLastAdd: { reqId: string; added: string; alreadyIn: string } | null = null;
+  /** Out of play (F73), the cards in play valid for the round after, by what they were counted for. */
+  comingValid: { key: string; count: number } | null = null;
   phaseModel: PhaseModel = { kind: 'line', start: 0, seed: 0, valid: [], plan: null };
   /** The round's songs from its Queue and cards in play (its first Bingo or last card standing), or null. */
   expectedSongs: number | null = null;
@@ -1205,8 +1209,7 @@ export class Show {
         try {
           this.setCards(c.ranges);
           this.journal({ kind: 'cards.set', ranges: c.ranges });
-          this.rebuildPhase();
-          this.rescheduleAuto();
+          this.cardsChanged();
         } catch (error) {
           this.reject(reqId, c.cmd, 'invalid', error instanceof Error ? error.message : String(error));
         }
@@ -1356,7 +1359,8 @@ export class Show {
         return this.flush(); // nothing changed
       case 'getUpcoming':
         // PRIVATE, only when asked (D170): the order never rides on the state.
-        this.emit({ type: 'upcoming', reqId, round: this.round.number, position: this.position, songs: this.queueAhead() ? this.queue.slice(this.position + 1).map((id) => this.songRef(id)) : [] });
+        // Out of play (F73) it answers for the round after, whose Queue is drawn at its Shuffle: none yet.
+        this.emit({ type: 'upcoming', reqId, round: this.outOfPlayInfo()?.next?.number ?? this.round.number, position: this.position, songs: this.queueAhead() ? this.queue.slice(this.position + 1).map((id) => this.songRef(id)) : [] });
         return this.flush();
       case 'resumeAt':
         this.resumeAt(c);
@@ -2120,6 +2124,13 @@ export class Show {
     if (!added.length) return;
     this.setCards(merged);
     this.journal({ kind: 'cards.set', ranges: merged });
+    this.cardsChanged();
+  }
+
+  /** The cards in play changed: the round in play's Phase follows them. Out of play (F73) they are the round after's
+   * (the state's `cards.validCount`), and the ended round's Phase stays as it ended: the next Shuffle builds the new one. */
+  cardsChanged() {
+    if (this.outOfPlay()) return;
     this.rebuildPhase();
     this.rescheduleAuto();
   }
@@ -2821,7 +2832,7 @@ export class Show {
    * phones have seen them).
    */
   backToBreak(reqId: string | null) {
-    const from = this.intro?.fromBreak;
+    const from = this.introAfterBreak() ? this.intro?.fromBreak : null;
     if (!from) return this.reject(reqId, 'back', 'invalid', 'this intro came out of no Break');
     this.cutVoice();
     this.intro = null;
@@ -3089,7 +3100,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- show flow
   sceneContext(): SceneContext {
     return {
-      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.intro?.fromBreak != null, paused: this.pause != null,
+      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), paused: this.pause != null,
       intervalMusic: this.pause != null || this.bed === 'interval',
       lastRound: this.isLastRound(),
     };
@@ -4659,6 +4670,8 @@ export class Show {
   // play for the round there is no guess (D335): the Phase stays early, and the Heat is null.
   phaseName(): PhaseName {
     if (this.game.phaseOverride) return this.game.phaseOverride;
+    // Out of play (F73) there is no Phase: the ended round's plan runs on past its Bingo, to the end of its Queue.
+    if (this.outOfPlay()) return 'early';
     return this.phaseStep(this.position + 1)?.phase ?? 'early';
   }
 
@@ -4677,7 +4690,8 @@ export class Show {
    */
   future(): FutureInfo | null {
     const valid = this.phaseModel.valid;
-    if (!valid.length) return null;
+    // Once the round has ended (F73) no song of it comes: nothing to foretell.
+    if (!valid.length || this.roundEnded()) return null;
     const landed = this.landings.filter((l) => !l.undone).map((l) => l.songId);
     const counts = cardCounts(valid, landed);
     const from = this.position + 1;
@@ -4842,6 +4856,47 @@ export class Show {
     return s ? { songId: id, title: s.title, artist: s.artist } : { songId: id, title: String(id), artist: '' };
   }
 
+  // ---------------------------------------------------------------------------------- out of play (F73)
+  /**
+   * No round is in play (F73, protocol/out-of-play.ts): before the night's first Shuffle, at the doors, at a round's intro
+   * (F56's way back included), in a Break and after the night. A round is in play from its Shuffle until the Game leaves
+   * its Celebration. `this.round` is still the last round started (the journal's): out of play, the round before.
+   */
+  outOfPlay(): boolean {
+    return !this.roundInJournal || this.intro != null || this.scene === 'before' || this.scene === 'interval' || this.scene === 'after';
+  }
+
+  /** The state's `outOfPlay`: the round before and the round after, or null while a round is in play. Never journaled. */
+  outOfPlayInfo(): OutOfPlay | null {
+    if (!this.outOfPlay()) return null;
+    // None at the doors, nor at round 1's intro (an older engine drew round 1 at boot: the round is then the intro's own).
+    const previous = this.scene === 'before' || !this.roundInJournal || this.intro?.round === this.round.number ? null : this.round.number;
+    const i = this.intro;
+    const next: RoundRef | null = i ? { number: i.round, kind: i.kind, cardType: i.cardType, side: i.side } : comingRound(this.plan, (previous ?? 0) + 1);
+    return { previous, next };
+  }
+
+  /** The round in play has its Bingo (in the Desgraciat round, its last card standing): no song of it comes (F73). */
+  roundEnded(): boolean {
+    return this.roundInJournal && this.winners.some((w) => w.round === this.round.number && (w.kind === 'bingo' || w.kind === 'standing') && w.atMs >= this.round.startedAtMs);
+  }
+
+  /** The cards in play valid for a round of `round`'s card type and side (out of play, the round after's). */
+  validCountFor(round: RoundRef): number {
+    const key = `${this.cardsInPlayText}|${round.cardType}|${round.side}`;
+    if (this.comingValid?.key !== key) this.comingValid = { key, count: validCards(this.allCards, this.cardsInPlay, round.cardType, round.side).length };
+    return this.comingValid.count;
+  }
+
+  /**
+   * Enrere at this intro goes back to the Break it came out of (F56): only when that Break leads to it, the round after
+   * the one it followed. A test jump from a Break to another round's intro (L13) has nothing to go back to.
+   */
+  introAfterBreak(): boolean {
+    const i = this.intro;
+    return i?.fromBreak != null && i.round === this.round.number + 1;
+  }
+
   /**
    * The Queue on hand is the one whose songs come next (2.5): not at the doors (none yet), at a round's intro (the coming
    * round's is drawn at its Shuffle, R1-Q1), in the Interval, after the night, or once a round's end is celebrated; there
@@ -4864,6 +4919,9 @@ export class Show {
     const cur = this.current;
     const schedule = this.schedule();
     const spin = this.spin();
+    // Out of play (F73): no Phase, Heat, Futur, standing or finale, and the cards in play count for the round after.
+    const out = this.outOfPlayInfo();
+    const coming = out?.next ?? null;
     return {
       type: 'state',
       seq: ++this.seq,
@@ -4876,21 +4934,22 @@ export class Show {
       beat: this.beat.info ? { ...this.beat.info } : null,
       next: this.queueAhead() ? this.songInfo(this.queue[this.position + 1]) : null,
       queue: { position: this.position, length: this.queue.length },
-      round: { ...this.round, drumSeed: this.drumSeed },
+      round: { ...this.round, drumSeed: this.drumSeed, ...(this.roundEnded() ? { ended: true as const } : {}) },
+      outOfPlay: out,
       game: { ...this.game, autoSounds: { ...this.game.autoSounds }, volumes: { ...this.volumes } },
       phase: this.phaseName(),
-      heat: this.phaseStep(this.position + 1)?.heat ?? null,
+      heat: out ? null : this.phaseStep(this.position + 1)?.heat ?? null,
       cards: {
         inPlay: this.cardsInPlayText,
         inPlayCount: this.cardsInPlay.length,
-        validCount: this.phaseModel.valid.length,
-        phaseSource: this.game.phaseOverride ? 'override' : this.phaseModel.plan ? 'cards' : 'none',
-        climbingTo: this.phaseModel.kind,
+        validCount: out ? (coming ? this.validCountFor(coming) : 0) : this.phaseModel.valid.length,
+        phaseSource: this.game.phaseOverride ? 'override' : !out && this.phaseModel.plan ? 'cards' : 'none',
+        climbingTo: out ? (coming ? firstClimb(coming.kind) : 'line') : this.phaseModel.kind,
         lastAdd: this.cardsLastAdd ? { ...this.cardsLastAdd } : null,
       },
-      possibleWinners: this.possibleWinners(),
-      future: this.future(),
-      standing: this.standing(),
+      possibleWinners: out ? { line: [], bingo: [] } : this.possibleWinners(),
+      future: out ? null : this.future(),
+      standing: out ? null : this.standing(),
       prizes: { revealed: this.prizesRevealed.map((r) => ({ ...r })) },
       pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: PACE.defaultSec, locked: this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
       schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec) },
@@ -4909,7 +4968,7 @@ export class Show {
       scene: this.scene,
       pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay() } : null,
       shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt), songIds: [...this.queue].sort((a, b) => a - b) } : null,
-      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.intro.fromBreak != null } : null,
+      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.introAfterBreak() } : null,
       claims: this.claims.map(copyClaim),
       check: this.checkInfo(),
       celebrationNext: this.celebrationNext ? { ...this.celebrationNext } : null,
@@ -4924,7 +4983,7 @@ export class Show {
         : this.bed === 'interval' ? { set: this.bedSet, track: this.intervalNow ? { ...this.intervalNow } : null } : null,
       celebrationChoice: this.celebrationChoice,
       lastRound: this.isLastRound(),
-      finale: this.finaleInfo(),
+      finale: out ? null : this.finaleInfo(),
       throwSong: this.throwInfo(),
       throwSongs: { throw: throwTrackInfo('throw'), storm: throwTrackInfo('storm') },
       voice: this.voice ? { cue: this.voice.cue, sinceMs: this.voice.sinceMs, durationMs: this.voice.durationMs } : null,
