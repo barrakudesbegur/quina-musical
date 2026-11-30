@@ -136,6 +136,12 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
+    }
+
+    /* As the Cistella's sticky footer it never takes more than about half the screen: the rest scrolls inside it. On an
+       order's page (PayOrder) it's part of the page, which scrolls as a whole: capped there, it scrolled inside itself
+       and cut the pay button's edge. */
+    :global(.sheet__footer) .pay-area {
       max-block-size: 45dvh;
       overflow-y: auto;
       overscroll-behavior: contain;
