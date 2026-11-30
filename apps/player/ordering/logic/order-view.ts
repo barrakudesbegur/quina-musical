@@ -122,9 +122,8 @@ export function statusLine(order: Order, context: OrderContext): string | null {
 }
 
 /**
- * Why a cancelled order stopped: the player's own cancel, the bar's words, or a plain «Cancel·lada.» (no reason, a
- * kind this client doesn't know; comandes's `allLinesRemoved`, every line taken off, reads the same once its contract
- * is synced: add it beside `unknown`).
+ * Why a cancelled order stopped: the player's own cancel, the bar's words, or a plain «Cancel·lada.» (no reason;
+ * comandes's `allLinesRemoved`, every line taken off; a kind this client doesn't know).
  */
 function cancelledLine(cancellation: Order['cancellation']): string {
   if (cancellation === undefined) return O.statusCancelled;
@@ -135,6 +134,7 @@ function cancelledLine(cancellation: Order['cancellation']): string {
       return reason === undefined ? O.statusCancelled : O.statusRejected(reason);
     case 'rejected':
       return reason === undefined ? O.statusCancelled : O.statusRejected(reason);
+    case 'allLinesRemoved':
     case 'unknown':
       return O.statusCancelled;
     default:
