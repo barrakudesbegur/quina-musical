@@ -6513,7 +6513,8 @@
             },
             "stripe": {
               "publishableKey": "pk_test_51Example",
-              "livemode": false
+              "livemode": false,
+              "captureMethod": "automatic_async"
             }
           }
         ]
@@ -7012,11 +7013,16 @@
           },
           "livemode": {
             "type": "boolean"
+          },
+          "captureMethod": {
+            "const": "automatic_async",
+            "description": "The capture method of every online PaymentIntent. Pass it to Elements' `captureMethod` in the deferred-intent flow, or `confirmPayment` refuses the intent."
           }
         },
         "required": [
           "publishableKey",
-          "livemode"
+          "livemode",
+          "captureMethod"
         ]
       },
       "TableId": {

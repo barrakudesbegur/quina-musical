@@ -276,6 +276,6 @@ export function seedEvent(publishableKey: string | null): Omit<PublicEvent, 'seq
       noWithdrawal: 'No hi ha dret de desistiment.',
       notAnInvoice: 'Això no és una factura.',
     },
-    ...(publishableKey === null ? {} : { stripe: { publishableKey, livemode: false } }),
+    ...(publishableKey === null ? {} : { stripe: { publishableKey, livemode: false, captureMethod: 'automatic_async' } }),
   };
 }

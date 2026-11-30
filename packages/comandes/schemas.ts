@@ -204,6 +204,9 @@ export const StripePublicSchema = z.object({
   /** Load Stripe.js with this key. A test-mode environment hands out the test key. */
   publishableKey: z.string().check(z.regex(/^pk_(?:live|test)_\w+$/u)),
   livemode: z.boolean(),
+  /** The capture method of every online PaymentIntent: pass it to Elements' `captureMethod` in the deferred-intent
+   *  flow, or `confirmPayment` refuses the intent. */
+  captureMethod: z.literal('automatic_async'),
 });
 
 /** `GET /events/{eventId}`: an event's public info, for customer apps. */

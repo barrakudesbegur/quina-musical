@@ -72,7 +72,7 @@ const publicEvent = {
   unpaidOrderLimits: { maxOpenOrders: 1, maxTotalCents: 3000 },
   seller: { name: 'Associació', taxId: 'G00000000', address: 'Begur', email: 'a@example.org' },
   notices: { ageRestriction: '+18', noWithdrawal: 'No hi ha dret de desistiment.', notAnInvoice: 'No és una factura.' },
-  stripe: { publishableKey: 'pk_test_51Example', livemode: false },
+  stripe: { publishableKey: 'pk_test_51Example', livemode: false, captureMethod: 'automatic_async' },
   somethingNew: { added: 'later in /v1' },
 };
 
