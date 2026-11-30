@@ -1,0 +1,173 @@
+// Ordering through comandes, piece by piece: the link's check, the requests to comandes (the PATCH's errors and
+// statuses), the retries' backoff, card-types.json's prices, the phones' /ordering.json reader, and the routes' access.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { readOrderingConfig } from '@quina/protocol';
+import { OrderingLinkSchema, apiBaseProblem } from '../../src/ordering/link.ts';
+import { eventName, isTransient, patchCardEntry, retryAfter, type FetchFn } from '../../src/ordering/comandes.ts';
+import { ORDERING } from '../../src/ordering/config.ts';
+import { EMPTY_SYNC, afterAttempt, patchBody, retryDelayMs, stalePatches, wantedPatches } from '../../src/ordering/sync.ts';
+import { readCardTypePrices } from '../../src/ordering/card-types.ts';
+import { SALE_REASONS } from '../../src/ordering/strings.ts';
+import { OrderingStatusSchema } from '../../src/ordering/api.ts';
+import { findRoute } from '../../src/domain/routes.ts';
+import { IDS, ORDERING_LINK } from '../support/night-plan.ts';
+
+describe('the link (D404)', () => {
+  it('takes comandes’s base over https, or http on this machine only (the local mock)', () => {
+    assert.equal(apiBaseProblem('https://comandes.barrakudesbegur.org/v1'), null);
+    assert.equal(apiBaseProblem('http://localhost:8711/v1'), null);
+    assert.equal(apiBaseProblem('http://127.0.0.1:8711'), null);
+    assert.equal(apiBaseProblem('http://comandes.barrakudesbegur.org/v1'), 'https only (http just for localhost)');
+    assert.equal(apiBaseProblem('https://user:pw@comandes.example.org'), 'no user, password, query or fragment');
+    assert.equal(apiBaseProblem('https://comandes.example.org/v1?x=1'), 'no user, password, query or fragment');
+    assert.equal(apiBaseProblem('comandes'), 'not a URL');
+  });
+
+  it('trims, drops a trailing slash, and refuses unknown fields and the secret key in place of the client key', () => {
+    const parsed = OrderingLinkSchema.parse({ ...ORDERING_LINK, apiBase: ' https://comandes.example.org/v1// ', eventId: ` ${IDS.assaig} ` });
+    assert.equal(parsed.apiBase, 'https://comandes.example.org/v1');
+    assert.equal(parsed.eventId, IDS.assaig);
+    assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, secretKey: 'csk_x' }).success, false);
+    assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, clientKey: 'csk_live_x' }).success, false);
+    assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, eventId: 'evt_../x' }).success, false);
+    // comandes's id format: a ULID (26 characters, no i, l, o or u), so a typo is caught when it's saved.
+    assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, eventId: 'evt_01kd8assaig000000000000000' }).success, false);
+    assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, eventId: 'evt_01kd8assag00000000000000' }).success, false);
+    assert.equal(OrderingLinkSchema.safeParse({ ...ORDERING_LINK, cardEntries: { ...ORDERING_LINK.cardEntries, plata: IDS.otherNormal } }).success, false);
+  });
+});
+
+describe('the requests to comandes', () => {
+  const target = { apiBase: 'https://comandes.example.org/v1', eventId: 'evt_1', entryId: 'ent_1' };
+  const keys = { clientKey: 'cpk_1', secretKey: 'csk_1' };
+  const answering = (response: () => Response | Promise<Response>): FetchFn => () => Promise.resolve(response());
+
+  it('a 2xx is taken', async () => {
+    assert.deepEqual(await patchCardEntry(answering(() => new Response(null, { status: 204 })), target, keys, { availability: { kind: 'available' } }), { ok: true, status: 204 });
+  });
+
+  it('a problem+json error keeps its code, title and detail; 4xx needs a person, 5xx and 429 are retried', async () => {
+    const problem = JSON.stringify({ type: 'about:blank', code: 'forbidden', title: 'Out of scope', detail: 'ent_1 is not this key’s' });
+    const forbidden = await patchCardEntry(answering(() => new Response(problem, { status: 403, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } });
+    assert.deepEqual(forbidden, { ok: false, status: 403, error: 'HTTP 403: forbidden · Out of scope · ent_1 is not this key’s', transient: false, retryAfterMs: null });
+    const busy = await patchCardEntry(answering(() => new Response('busy', { status: 429, headers: { 'retry-after': '7' } })), target, keys, { availability: { kind: 'available' } });
+    assert.deepEqual(busy, { ok: false, status: 429, error: 'HTTP 429', transient: true, retryAfterMs: 7000 });
+    for (const status of [408, 425, 429, 500, 502, 503, 504]) assert.equal(isTransient(status), true, String(status));
+    for (const status of [400, 401, 403, 404, 409, 422]) assert.equal(isTransient(status), false, String(status));
+  });
+
+  it('no answer in time is retried', async () => {
+    const timeout: FetchFn = () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'));
+    assert.deepEqual(await patchCardEntry(timeout, target, keys, { availability: { kind: 'available' } }), {
+      ok: false,
+      status: null,
+      error: `no answer in ${String(ORDERING.requestTimeoutMs / 1000)} s`,
+      transient: true,
+      retryAfterMs: null,
+    });
+  });
+
+  it('Retry-After as seconds or an HTTP date', () => {
+    assert.equal(retryAfter('120'), 120_000);
+    assert.equal(retryAfter('Wed, 21 Oct 2026 07:28:00 GMT', Date.parse('Wed, 21 Oct 2026 07:27:30 GMT')), 30_000);
+    assert.equal(retryAfter('soon'), null);
+    assert.equal(retryAfter(null), null);
+  });
+
+  it('the event’s name, for Admin’s check', async () => {
+    assert.deepEqual(await eventName(answering(() => Response.json({ id: 'evt_1', name: 'Assaig', open: true })), target.apiBase, 'evt_1', keys), { ok: true, name: 'Assaig' });
+    assert.deepEqual(await eventName(answering(() => new Response(null, { status: 404 })), target.apiBase, 'evt_1', keys), { ok: false, error: 'HTTP 404' });
+  });
+});
+
+describe('the sync’s pieces', () => {
+  const windows = [
+    { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina' }, priceRound: 4, priceCents: 1050 },
+    { cardType: 'especial', why: 'onSale', availability: { kind: 'available' }, priceRound: 4, priceCents: 500 },
+  ] as const;
+
+  it('the body (comandes’s MenuEntryPatch) sends a price for each of the entry’s variants, only when one is known; never a null', () => {
+    assert.deepEqual(patchBody({ priceCents: 1050, availability: { kind: 'available' } }, ['var_1']), { prices: { variants: [{ variantId: 'var_1', priceCents: 1050 }] }, availability: { kind: 'available' } });
+    assert.deepEqual(patchBody({ priceCents: null, availability: { kind: 'unavailable', reason: 'Ja no es ven' } }, ['var_1']), { availability: { kind: 'unavailable', reason: 'Ja no es ven' } });
+    assert.deepEqual(patchBody({ priceCents: 1050, availability: { kind: 'available' } }, []), { availability: { kind: 'available' } });
+  });
+
+  it('the reasons fit comandes’s 40 characters', () => {
+    for (const reason of Object.values(SALE_REASONS)) assert.ok(reason.trim().length > 0 && reason.length <= 40, reason);
+  });
+
+  it('what comandes has is not sent again; the same values for another entry are', () => {
+    const wanted = wantedPatches(ORDERING_LINK, windows);
+    assert.equal(stalePatches(wanted, EMPTY_SYNC).length, 2);
+    const after = afterAttempt(EMPTY_SYNC, wanted.map((patch) => ({ patch, outcome: { ok: true, status: 200 } })), 1000, () => 0.5);
+    assert.deepEqual(stalePatches(wanted, after), []);
+    const moved = wantedPatches({ ...ORDERING_LINK, eventId: IDS.quina }, windows);
+    assert.equal(stalePatches(moved, after).length, 2);
+  });
+
+  it('the retries back off from about 2 s to a minute, with jitter, and never before Retry-After', () => {
+    assert.equal(retryDelayMs(1, () => 0), 1000);
+    assert.equal(retryDelayMs(1, () => 0.999_999), 2000);
+    assert.equal(retryDelayMs(2, () => 0.999_999), 4000);
+    assert.equal(retryDelayMs(6, () => 0.999_999), 60_000);
+    assert.equal(retryDelayMs(30, () => 0), 30_000);
+    assert.equal(retryDelayMs(1, () => 0, 45_000), 45_000);
+    assert.equal(retryDelayMs(1, () => 0, 3_600_000), ORDERING.retryAfterCapMs);
+  });
+});
+
+describe('card-types.json’s prices', () => {
+  it('reads each type’s price and rule, and nothing else', () => {
+    const read = readCardTypePrices([{ type: 'normal', name: 'Cartró normal', priceCents: 150, priceRule: 'perRegularRound', sides: [] }, { type: 'especial', priceCents: 500, priceRule: 'fixed' }]);
+    assert.ok(read.ok);
+    assert.deepEqual([...read.prices], [['normal', { priceCents: 150, priceRule: 'perRegularRound' }], ['especial', { priceCents: 500, priceRule: 'fixed' }]]);
+  });
+
+  it('a file that isn’t apps/cards’s says so', () => {
+    assert.deepEqual(readCardTypePrices({ types: [] }), { ok: false, problem: 'card-types.json is not what apps/cards writes' });
+    assert.equal(readCardTypePrices([{ type: 'normal', priceRule: 'weird' }]).ok, false);
+  });
+});
+
+describe('/ordering.json as the player reads it (protocol readOrderingConfig)', () => {
+  const on = { enabled: true, apiBase: 'https://comandes.example.org/v1', clientKey: 'cpk_1', eventId: 'evt_1', cardEntries: { normal: 'ent_1', especial: 'ent_2' }, push: { vapidPublicKey: 'BKey' } };
+
+  it('reads it on, off, and with no push key; extra fields are fine', () => {
+    assert.deepEqual(readOrderingConfig({ enabled: false }), { enabled: false });
+    assert.deepEqual(readOrderingConfig({ ...on, later: 1 }), on);
+    assert.deepEqual(readOrderingConfig({ ...on, push: null }), { ...on, push: null });
+  });
+
+  it('anything else is null (the player shows no bar corner)', () => {
+    for (const bad of [null, [], 'x', {}, { enabled: 'yes' }, { ...on, eventId: '' }, { ...on, cardEntries: { normal: 'ent_1' } }, { ...on, push: { key: 1 } }, { ...on, push: undefined }]) {
+      assert.equal(readOrderingConfig(bad), null, JSON.stringify(bad));
+    }
+  });
+});
+
+describe('the routes', () => {
+  it('/ordering.json is public; the Admin API is Access’s, and only organizers change anything', () => {
+    assert.deepEqual(findRoute('/ordering.json'), { name: 'orderingConfig', websocket: false, access: null, methods: ['GET'] });
+    assert.deepEqual(findRoute('/api/ordering/link')?.access, { people: true, services: false });
+    assert.deepEqual(findRoute('/api/ordering/link')?.methods, ['GET', 'PUT']);
+    assert.deepEqual(findRoute('/api/ordering/sync'), { name: 'orderingSync', websocket: false, access: { people: true, services: false }, methods: ['POST'] });
+    assert.deepEqual(findRoute('/api/ordering/status')?.access, { people: true, services: true });
+    assert.equal(findRoute('/api/ordering'), null);
+  });
+
+  it('the status schema reads what the room answers (Admin parses it with the same schema)', () => {
+    const status = {
+      nowMs: 1,
+      gameId: null,
+      link: null,
+      event: null,
+      windows: null,
+      problems: [{ code: 'noPlan' }],
+      entries: [{ cardType: 'normal', entryId: null, last: null, pending: false }],
+      retry: null,
+      syncing: false,
+    };
+    assert.deepEqual(OrderingStatusSchema.parse(status), status);
+  });
+});

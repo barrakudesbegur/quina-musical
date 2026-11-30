@@ -1,0 +1,186 @@
+// The card sale windows (D403) through the whole 2026 night (D192): every round's Intro, Shuffle, play, Check, Bingo,
+// Celebration and Break, the Descans, the end; plus an undo (Enrere at an Intro), a Check after the Bingo, a manual resume,
+// the boot's Queue, and a type with no price.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { replayJournal, type CardTypePrice, type GameRecord } from '@quina/protocol';
+import { saleMoment, saleWindows, type SaleWindow } from '../../src/ordering/sale-windows.ts';
+import { SALE_REASONS } from '../../src/ordering/strings.ts';
+import { JournalBuilder } from '../support/journal-builder.ts';
+import { NIGHT_PLAN, nightJournal } from '../support/night-plan.ts';
+
+/** card-types.json's 2026 prices (D69): 1.50 € a regular round still to play, 5 € the especial card. */
+const PRICES: ReadonlyMap<string, CardTypePrice> = new Map([
+  ['normal', { priceCents: 150, priceRule: 'perRegularRound' }],
+  ['especial', { priceCents: 500, priceRule: 'fixed' }],
+]);
+const TYPES = ['normal', 'especial'] as const;
+
+const { builder, at } = nightJournal();
+
+function recordAt(name: string): GameRecord {
+  const count = at.get(name);
+  assert.ok(count !== undefined, `no checkpoint ${name}`);
+  return replayJournal(builder.entries.slice(0, count), builder.gameId);
+}
+
+function windowsAt(record: GameRecord | null): Record<(typeof TYPES)[number], SaleWindow> {
+  const { windows } = saleWindows({ plan: NIGHT_PLAN, record, cardTypes: TYPES, prices: PRICES });
+  const [normal, especial] = windows;
+  assert.ok(normal && especial);
+  return { normal, especial };
+}
+
+const onSale = (cents: number, priceRound: number): Partial<SaleWindow> => ({ why: 'onSale', availability: { kind: 'available' }, priceCents: cents, priceRound });
+const playing = (cents: number | null, priceRound: number | null): Partial<SaleWindow> => ({
+  why: 'playing',
+  availability: { kind: 'unavailable', reason: SALE_REASONS.playing },
+  priceCents: cents,
+  priceRound,
+});
+const noneLeft: Partial<SaleWindow> = { why: 'noRoundsLeft', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null };
+
+function expectWindows(name: string, expected: { normal: Partial<SaleWindow>; especial: Partial<SaleWindow> }): void {
+  const got = windowsAt(recordAt(name));
+  for (const type of TYPES) assert.partialDeepStrictEqual(got[type], expected[type], `${name}: ${type}`);
+}
+
+/** A normal card bought before round `round`: 1.50 € × the regular rounds from it on (D61). */
+const normalBefore = (round: number) => 150 * NIGHT_PLAN.rounds.filter((r) => r.kind === 'normal' && r.number >= round).length;
+
+describe('the sale windows through the 2026 night (D192, D403)', () => {
+  it('before the night: both on sale, the normal card at Quina 1’s 15 €', () => {
+    assert.deepEqual(saleMoment(null), { kind: 'between', comingRound: 1 });
+    expectWindows('doors', { normal: onSale(1500, 1), especial: onSale(500, 1) });
+    // No Game yet reads the same.
+    assert.deepEqual(windowsAt(null).normal, windowsAt(recordAt('doors')).normal);
+  });
+
+  for (const n of [1, 2, 3, 4, 5, 7, 8, 9, 10]) {
+    it(`round ${String(n)} (a regular Quina): normal cards are off sale from its Intro to its Bingo; the especial sells at 5 €`, () => {
+      for (const moment of ['intro', 'shuffled', 'play', 'check'] as const) {
+        expectWindows(`${moment} ${String(n)}`, { normal: playing(normalBefore(n + 1), n + 1), especial: onSale(500, n + 1) });
+        assert.deepEqual(saleMoment(recordAt(`${moment} ${String(n)}`)), { kind: 'playing', round: n, roundKind: 'normal', cardType: 'normal' });
+      }
+      // Its Bingo ends it: the next round's price at once, through its Celebration and the Break.
+      for (const moment of ['won', 'celebration', 'break'] as const) {
+        expectWindows(`${moment} ${String(n)}`, { normal: onSale(normalBefore(n + 1), n + 1), especial: onSale(500, n + 1) });
+      }
+    });
+  }
+
+  it('Quina 5’s Break: the next is the Desgraciat, and a normal card already costs Quina 6’s 7.50 €', () => {
+    expectWindows('break 5', { normal: onSale(750, 6), especial: onSale(500, 6) });
+  });
+
+  it('the Desgraciat (round 6): special cards off sale, normal cards at 7.50 € (D403); its last standing ends it', () => {
+    for (const moment of ['intro', 'shuffled', 'play', 'check'] as const) {
+      expectWindows(`${moment} 6`, { normal: onSale(750, 7), especial: playing(500, 7) });
+      assert.deepEqual(saleMoment(recordAt(`${moment} 6`)), { kind: 'playing', round: 6, roundKind: 'desgraciat', cardType: 'especial' });
+    }
+    expectWindows('won 6', { normal: onSale(750, 7), especial: onSale(500, 7) });
+    expectWindows('celebration 6', { normal: onSale(750, 7), especial: onSale(500, 7) });
+  });
+
+  it('the Descans (the Break after the Desgraciat, with its throw): both on sale', () => {
+    expectWindows('break 6', { normal: onSale(750, 7), especial: onSale(500, 7) });
+  });
+
+  it('Quina 10 (round 11): normal cards off sale during it, and never again after it', () => {
+    expectWindows('play 11', { normal: playing(null, null), especial: onSale(500, 12) });
+    expectWindows('won 11', { normal: noneLeft, especial: onSale(500, 12) });
+    expectWindows('break 11', { normal: noneLeft, especial: onSale(500, 12) });
+  });
+
+  it('the Especial (round 12): special cards stop once it starts; after it nothing sells', () => {
+    for (const moment of ['intro', 'shuffled', 'play', 'check'] as const) {
+      expectWindows(`${moment} 12`, { normal: noneLeft, especial: playing(null, null) });
+    }
+    expectWindows('won 12', { normal: noneLeft, especial: noneLeft });
+    expectWindows('celebration 12', { normal: noneLeft, especial: noneLeft });
+  });
+
+  it('after the night (the end screen): both off sale', () => {
+    const over = { why: 'over', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null } as const;
+    expectWindows('end', { normal: over, especial: over });
+    assert.deepEqual(saleMoment(recordAt('end')), { kind: 'over' });
+  });
+});
+
+describe('the boundary’s edges', () => {
+  const plan = NIGHT_PLAN;
+
+  it('an undo: Enrere at an Intro out of a Break goes back to the Break, and the type sells again', () => {
+    const b = new JournalBuilder('g-undo').cards('1-399');
+    b.startRound('normal', undefined, 'normal', 1).land(12);
+    const win = b.claim(150, 'bingo');
+    b.scene('check').decide(win, 'valid').scene('celebration').scene('interval');
+    b.scene('roundStart', 2, 'normal', 'normal', 1);
+    assert.equal(saleMoment(replayJournal(b.entries)).kind, 'playing');
+    // The engine's backToBreak journals the Break again, with its own start (F56).
+    b.scene('interval', 1, 'normal', 'normal', 1);
+    const w = saleWindows({ plan, record: replayJournal(b.entries), cardTypes: TYPES, prices: PRICES }).windows[0];
+    assert.deepEqual(w?.availability, { kind: 'available' });
+    assert.equal(w?.priceCents, normalBefore(2));
+  });
+
+  it('an undone landing changes nothing: the round goes on', () => {
+    const b = new JournalBuilder('g-back').startRound('normal', undefined, 'normal', 1).land(5).undo();
+    assert.deepEqual(saleMoment(replayJournal(b.entries)), { kind: 'playing', round: 1, roundKind: 'normal', cardType: 'normal' });
+  });
+
+  it('a Line’s Celebration is still the round; a late Claim checked after the Bingo is not', () => {
+    const b = new JournalBuilder('g-line').startRound('normal', undefined, 'normal', 1).land(6);
+    const line = b.claim(33, 'line');
+    b.scene('check').decide(line, 'valid').confirmLine().scene('celebration');
+    assert.equal(saleMoment(replayJournal(b.entries)).kind, 'playing');
+    b.scene('play').land(6);
+    const bingo = b.claim(150, 'bingo');
+    b.scene('check').decide(bingo, 'valid').scene('celebration');
+    const late = b.claim(151, 'bingo');
+    b.scene('check');
+    assert.deepEqual(saleMoment(replayJournal(b.entries)), { kind: 'between', comingRound: 2 });
+    b.decide(late, 'invalid').scene('celebration');
+    assert.deepEqual(saleMoment(replayJournal(b.entries)), { kind: 'between', comingRound: 2 });
+  });
+
+  it('a manual resume (round.resumed, plan B) is the round in play', () => {
+    const b = new JournalBuilder('g-resumed').cards('1-399');
+    b.resume(8, 20, { side: 2 });
+    assert.deepEqual(saleMoment(replayJournal(b.entries)), { kind: 'playing', round: 8, roundKind: 'normal', cardType: 'normal' });
+    const [normal, especial] = saleWindows({ plan, record: replayJournal(b.entries), cardTypes: TYPES, prices: PRICES }).windows;
+    assert.equal(normal?.why, 'playing');
+    assert.equal(normal?.priceCents, normalBefore(9));
+    assert.equal(especial?.why, 'onSale');
+  });
+
+  it('the boot’s Queue for round 1 (drawn at the doors, scene `before`) doesn’t start it', () => {
+    const b = new JournalBuilder('g-boot').boot();
+    assert.deepEqual(saleMoment(replayJournal(b.entries)), { kind: 'between', comingRound: 1 });
+  });
+
+  it('an `endGame` by mistake, then the round introduced again: on sale, then off sale again', () => {
+    const b = new JournalBuilder('g-oops').startRound('normal', undefined, 'normal', 1).scene('after');
+    assert.deepEqual(saleMoment(replayJournal(b.entries)), { kind: 'over' });
+    b.scene('roundStart', 1, 'normal', 'normal', 1);
+    assert.equal(saleMoment(replayJournal(b.entries)).kind, 'playing');
+  });
+
+  it('the round’s own card type counts, whatever its kind’s default (a normal round played with especial cards)', () => {
+    const b = new JournalBuilder('g-odd').startRound('normal', undefined, 'especial', 1);
+    const [normal, especial] = saleWindows({ plan, record: replayJournal(b.entries), cardTypes: TYPES, prices: PRICES }).windows;
+    assert.equal(normal?.why, 'onSale');
+    assert.equal(especial?.why, 'playing');
+  });
+
+  it('a type with no price in card-types.json: its availability still, with no price', () => {
+    const [normal, especial] = saleWindows({ plan, record: null, cardTypes: TYPES, prices: new Map([['especial', { priceCents: null }]]) }).windows;
+    assert.deepEqual(normal, { cardType: 'normal', why: 'onSale', availability: { kind: 'available' }, priceRound: 1, priceCents: null });
+    assert.equal(especial?.priceCents, null);
+  });
+
+  it('a type no round plays is off sale', () => {
+    const [plata] = saleWindows({ plan, record: null, cardTypes: ['plata'], prices: PRICES }).windows;
+    assert.equal(plata?.why, 'noRoundsLeft');
+  });
+});

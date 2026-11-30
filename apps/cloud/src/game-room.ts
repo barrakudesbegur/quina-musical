@@ -35,6 +35,7 @@ import {
   type GameRecord,
   type IncomingEvent,
   type JournalEntry,
+  type OrderingConfig,
   type RelayClients,
   type RelayPlan,
   type ResumeToken,
@@ -64,6 +65,8 @@ import {
   type PublicState,
 } from '@quina/protocol';
 import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
+import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
+import { OrderingRoom, type OrderingEnv } from './ordering/room.ts';
 
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
 export const IDENTITY_HEADER = 'x-quina-identity';
@@ -106,6 +109,8 @@ const SCHEMA_STEPS: readonly SchemaStep[] = [
   { table: 'plan_history', sql: 'CREATE TABLE IF NOT EXISTS plan_history (saved_at_ms REAL PRIMARY KEY, replaced_at_ms REAL NOT NULL, body TEXT NOT NULL) WITHOUT ROWID' },
   // The projector pages' latest drum snapshot and screens (keepForProjectors): two rows, `drum` and `screens`.
   { table: 'projector', sql: 'CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
+  // Ordering through comandes (ordering/room.ts): each Game's link (`link:<gameId>`) and the card entries' sync (`sync`).
+  { table: 'ordering', sql: 'CREATE TABLE IF NOT EXISTS ordering (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
 ];
 
 /**
@@ -177,7 +182,7 @@ interface ProjectorAttachment {
 type Attachment = ShowAttachment | PhoneAttachment | ConsoleAttachment | ProjectorAttachment;
 type SocketTag = Attachment['role'];
 
-type RoomEnv = Env & AccessEnv;
+type RoomEnv = Env & AccessEnv & OrderingEnv;
 
 /**
  * The stored plan as this code reads plans. The snapshot keeps the plan as it was saved, so it goes through
@@ -250,6 +255,11 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private readonly rates = new WeakMap<WebSocket, MessageRate>();
   /** When each kind of failure was last logged (logEvery). */
   private readonly loggedAtMs = new Map<string, number>();
+  /** Ordering through comandes (D401, D403, D404): the Games' links and the card sale windows sent to comandes. */
+  private readonly ordering: OrderingRoom;
+  /** While the alarm runs, the earliest alarm asked for meanwhile (scheduleAlarm): the alarm sets it once at its end. */
+  private alarmWanted: number | null = null;
+  private inAlarm = false;
 
   constructor(ctx: DurableObjectState, env: RoomEnv) {
     super(ctx, env);
@@ -259,6 +269,26 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.room = this.load();
     const saved = this.rows('SELECT body FROM usage ORDER BY day DESC LIMIT 1')[0];
     this.usage = new UsageCounter(saved ? (JSON.parse(String(saved.body)) as DailyUsage) : null, Date.now(), (u) => this.queueUsageSave(u));
+    this.ordering = new OrderingRoom({
+      store: {
+        read: (key) => {
+          const row = this.rows('SELECT body FROM ordering WHERE key = ?', key)[0];
+          return row ? String(row.body) : null;
+        },
+        write: (key, body) => void this.rows('INSERT INTO ordering (key, body) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET body = excluded.body', key, body),
+      },
+      game: () => this.room.game,
+      plan: () => this.room.plan ?? null,
+      fetchAsset: (path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')),
+      fetch: (input, init) => fetch(input, init),
+      secretKey: () => this.env.COMANDES_SECRET_KEY || null,
+      vapidPublicKey: () => this.env.VAPID_PUBLIC_KEY || null,
+      scheduleAlarm: (atMs) => this.scheduleAlarm(atMs),
+      waitUntil: (promise) => this.ctx.waitUntil(promise),
+      now: () => Date.now(),
+      random: () => Math.random(),
+      log: (kind, line) => this.logEvery(kind, line),
+    });
   }
 
   /** One request into the GameRoom (a WebSocket upgrade, a call from the Worker, an alarm), for today's usage. */
@@ -427,18 +457,50 @@ export class GameRoom extends DurableObject<RoomEnv> {
     await this.webSocketClose(ws, 1011, 'error');
   }
 
-  /** The silence check: a laptop that said nothing for CLOUD.showSilenceMs is gone. */
+  /**
+   * The silence check: a laptop that said nothing for CLOUD.showSilenceMs is gone. The alarm is shared with ordering's
+   * retries (ordering/room.ts): each run does both, then sets the alarm once, for whichever is due first.
+   */
   override async alarm(): Promise<void> {
     this.counted();
     const now = Date.now();
-    let latest = 0;
-    for (const ws of this.sockets('show')) {
-      const { lastSeenMs } = ws.deserializeAttachment() as ShowAttachment;
-      if (now - lastSeenMs >= CLOUD.showSilenceMs) ws.close(CLOSE.silent, 'silent for too long');
-      else latest = Math.max(latest, lastSeenMs);
+    this.inAlarm = true;
+    this.alarmWanted = null;
+    let next = Number.POSITIVE_INFINITY;
+    try {
+      let latest = 0;
+      for (const ws of this.sockets('show')) {
+        const { lastSeenMs } = ws.deserializeAttachment() as ShowAttachment;
+        if (now - lastSeenMs >= CLOUD.showSilenceMs) ws.close(CLOSE.silent, 'silent for too long');
+        else latest = Math.max(latest, lastSeenMs);
+      }
+      if (latest > 0) next = latest + CLOUD.showSilenceMs;
+      else this.markOffline(now);
+      try {
+        next = Math.min(next, (await this.ordering.alarm(now)) ?? Number.POSITIVE_INFINITY);
+      } catch (error) {
+        this.logEvery('ordering alarm', `ordering's retry failed in the alarm: ${errorText(error)}`);
+      }
+    } finally {
+      this.inAlarm = false;
+      next = Math.min(next, this.alarmWanted ?? Number.POSITIVE_INFINITY);
+      this.alarmWanted = null;
     }
-    if (latest > 0) await this.setAlarm(latest + CLOUD.showSilenceMs);
-    else this.markOffline(now);
+    if (Number.isFinite(next)) await this.setAlarm(next);
+  }
+
+  /**
+   * The alarm at `atMs` unless one is set sooner: ordering's retries share the alarm with the laptop's silence check. While
+   * the alarm runs, it is noted and set once at its end.
+   */
+  private async scheduleAlarm(atMs: number): Promise<void> {
+    if (this.inAlarm) {
+      this.alarmWanted = Math.min(this.alarmWanted ?? Number.POSITIVE_INFINITY, atMs);
+      return;
+    }
+    const current = await this.ctx.storage.getAlarm();
+    if (current !== null && current <= atMs) return;
+    await this.setAlarm(atMs);
   }
 
   /** setAlarm, counted: Cloudflare bills each as a row written, though no SQL cursor says so. */
@@ -519,6 +581,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       if (last) this.journalDelayMs = Math.max(0, Date.now() - ctx.toCloudMs(last.atMs));
       if (changes.length > 0) this.broadcast(this.deltaMessage(changes));
       if (folded?.plan) this.announcePlan();
+      this.ordering.journalled(entries);
     }
 
     const gameId = upload.gameId;
@@ -775,6 +838,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
   // ---- the Game ------------------------------------------------------------------------------------------
   /** Make `gameId` the current Game: rebuild its record and public state from its stored entries, if any. */
   private switchGame(gameId: string): void {
+    const from = this.room.game?.gameId ?? null;
     const entries = this.entriesOf(gameId);
     let record = emptyRecord(gameId);
     let state = newGamePublicState(this.room.feed.state, gameId);
@@ -792,6 +856,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     state = { ...state, plan: this.publicPlanFor(this.room.plan ?? null, record) };
     this.commit({ ...this.room, game: record, feed: { seq: this.room.feed.seq + 1, state } });
     this.broadcast(this.snapshotMessage());
+    this.ordering.gameSwitched(from, gameId);
   }
 
   /**
@@ -959,6 +1024,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.snapshotSaved();
     if (change) this.broadcast(this.deltaMessage([change]));
     this.announcePlan();
+    this.ordering.planChanged();
   }
 
   /** The room's plan to the laptop (cloud.plan), the consoles and the projector pages (relay.plan). */
@@ -1151,6 +1217,32 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.counted();
     const game = this.room.game;
     return { nowMs: Date.now(), edition: this.env.EDITION, current: game && game.seq > 0 ? { gameId: game.gameId, seq: game.seq } : null };
+  }
+
+  // ---- ordering through comandes (D401, D403, D404): Admin's «Comandes» panel and the phones' /ordering.json ----------
+  orderingLink(): LinkAnswer {
+    this.counted();
+    return this.ordering.linkNow();
+  }
+
+  setOrderingLink(body: unknown): LinkSave {
+    this.counted();
+    return this.ordering.saveLink(body);
+  }
+
+  orderingStatus(): Promise<OrderingStatus> {
+    this.counted();
+    return this.ordering.status();
+  }
+
+  syncOrdering(): Promise<OrderingStatus> {
+    this.counted();
+    return this.ordering.syncNow();
+  }
+
+  orderingConfig(): OrderingConfig {
+    this.counted();
+    return this.ordering.config();
   }
 
   getStats(): RoomStats & { today: UsageReport; writes: WriteGuardState; link: { online: boolean; lastSeenAgoMs: number | null; journalDelayMs: number | null } } {

@@ -37,11 +37,16 @@
   // Only the run_worker_first paths reach it. dist/ is built by `npm run assets` (scripts/assets.ts) from static/,
   // the UI build, the cards and the covers; the player at the root takes every other page (/26/123). /mac/* is the Mac
   // app's redirects (src/domain/mac-release.ts): without it a browser's download would get the player's page.
+  // Ordering through comandes (D401, D403, D404, agent B): the GameRoom reads cards/card-types.json's prices through the
+  // `ASSETS` binding (src/ordering/card-types.ts), and /ordering.json, the phones' comandes link, runs the Worker. The
+  // secret COMANDES_SECRET_KEY (comandes's `csk_…` key, both events) is set with `wrangler secret put`, never here.
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // /hooks/* and /push/*: ordering pushes (D401): comandes's webhooks and the players' push subscriptions.
-    "run_worker_first": ["/feed", "/ws/*", "/api/*", "/media/*", "/mac/*", "/hooks/*", "/push/*"]
+    // /ordering.json: the current Game's comandes link for the phones (D401, D404).
+    "run_worker_first": ["/feed", "/ws/*", "/api/*", "/media/*", "/mac/*", "/hooks/*", "/push/*", "/ordering.json"]
   },
   // R2 for the repertoire's media (C3, laptop sync): the private bucket quina-media (docs/deploy-plan.md step 4). Without
   // the binding /api/sync answers 503 and everything else works (most tests run that way: loadtest/dev-server.ts).

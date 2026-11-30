@@ -17,7 +17,17 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
         // A local R2 bucket for the media sync (deployed, it's off until the user creates the bucket).
-        miniflare: { bindings: { ACCESS_DEV: 'true', ...ordering }, r2Buckets: ['MEDIA'] },
+        miniflare: {
+          bindings: {
+            ACCESS_DEV: 'true',
+            ...ordering,
+            // ---- Ordering through comandes (agent B): a test secret key, and the static files the GameRoom reads (only
+            // cards/card-types.json, the 2026 card types' prices: dist/ has none in tests) ----
+            COMANDES_SECRET_KEY: 'csk_test_vitest',
+          },
+          r2Buckets: ['MEDIA'],
+          assets: { directory: new URL('./test/fixtures/assets', import.meta.url).pathname, binding: 'ASSETS' },
+        },
       }),
     ],
     test: {

@@ -1,8 +1,9 @@
 // The Worker's routes, and who may use each. Pure, so the access table is tested on its own. Static files
 // (the player app, covers) never reach the Worker: wrangler.jsonc's `run_worker_first` lists only these paths.
 import type { AccessRule } from '../access.ts';
+import { ORDERING_ROUTES, type OrderingRouteName } from '../ordering/route-table.ts';
 
-export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease';
+export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease' | OrderingRouteName;
 
 export interface Route {
   name: RouteName;
@@ -80,6 +81,8 @@ export const ROUTES: Readonly<Record<string, Route>> = Object.freeze({
    */
   '/mac/QuinaMusical.dmg': { name: 'macRelease', websocket: false, access: null, methods: ['GET', 'HEAD'] },
   '/mac/appcast.xml': { name: 'macRelease', websocket: false, access: null, methods: ['GET', 'HEAD'] },
+  // ---- Ordering through comandes (D401, D403, D404): /ordering.json and /api/ordering/* (ordering/route-table.ts) ----
+  ...ORDERING_ROUTES,
 });
 
 /** Uploaded media, by content hash: public and immutable (phones, the projector). WebP: uploads from before JXL. */

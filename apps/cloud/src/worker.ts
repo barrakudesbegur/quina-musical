@@ -31,6 +31,11 @@ import { GameRoom, IDENTITY_HEADER } from './game-room.ts';
 // ── Ordering pushes (D401): comandes's webhooks and the players' Web Push subscriptions ──
 import { isOrderingPushPath, orderingPush } from './ordering/hooks-route.ts';
 // ── end of ordering pushes ──
+// ---- Ordering through comandes (D401, D403, D404): agent B's routes ----
+import { orderingRoute } from './ordering/http.ts';
+import { isOrderingRoute } from './ordering/route-table.ts';
+import type { OrderingEnv } from './ordering/room.ts';
+// ---- end of ordering ----
 
 export { GameRoom };
 
@@ -39,7 +44,7 @@ interface MediaEnv {
   MEDIA?: R2Bucket;
 }
 
-type WorkerEnv = Env & AccessEnv & MediaEnv & LaptopKeyEnv;
+type WorkerEnv = Env & AccessEnv & MediaEnv & LaptopKeyEnv & OrderingEnv;
 
 export default {
   /**
@@ -84,6 +89,8 @@ const routes = {
     if (route.name === 'media') return media(request, env, ctx, mediaId(url.pathname) as string, wantsJxl(url.pathname));
     if (route.name === 'sync') return sync(request, env, url);
     const room = roomOf(env);
+    // ---- Ordering through comandes (D401, D403, D404): /ordering.json and /api/ordering/* (ordering/http.ts) ----
+    if (isOrderingRoute(route.name)) return orderingRoute(route.name, request, ctx, room);
     switch (route.name) {
       case 'plan': {
         if (request.method === 'GET') return json({ plan: await room.getPlan(), savedAtMs: await room.getPlanSavedAtMs() });
