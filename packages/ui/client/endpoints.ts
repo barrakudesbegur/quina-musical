@@ -6,6 +6,7 @@
 //   socket instead, `/ws/projector`, which hears only what a projector draws.
 // Either way the socket is on the page's own origin, so nothing needs configuring. Pure, with a URL passed in.
 import type { Role } from '@quina/protocol';
+import { RECONNECT, type ReconnectPolicy } from '../../../apps/show/engine/src/net/websocket.ts';
 
 /** Is this hostname the show laptop on a local network (or this machine)? */
 export function isLocalHost(hostname: string): boolean {
@@ -24,6 +25,12 @@ export function controlSocketUrl(pageUrl: string | URL, role: Role | null = null
   const scheme = url.protocol === 'https:' ? 'wss' : 'ws';
   const path = isLocalHost(url.hostname) ? '/ws' : role === 'drum' ? '/ws/projector' : '/ws/console';
   return `${scheme}://${url.host}${path}`;
+}
+
+/** How the control socket of a page at `pageUrl` retries (net/websocket.ts RECONNECT): quickly to the relay on the LAN,
+ *  slowly toward the cloud, where every try is a billed request. */
+export function controlSocketReconnect(pageUrl: string | URL): ReconnectPolicy {
+  return isLocalHost(new URL(pageUrl).hostname) ? RECONNECT.lan : RECONNECT.cloud;
 }
 
 /**
