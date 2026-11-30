@@ -47,7 +47,7 @@ The new Quina musical is built by several Claude sessions working in parallel, e
 - **Never commit:** copyrighted audio, `data/cache/`, `apps/show/reference/`, `spotify_features.json`, secrets, or personal data (the repo is public).
 - **Cloudflare (approved by the user on 2026-11-24):** Platform may configure and deploy with wrangler or a Cloudflare MCP, within these limits:
   - never touch existing DNS records or projects (`quina`, `fitxes`, …); deploy to `*.workers.dev` or a new subdomain such as `quina-dev`;
-  - free plan only;
+  - the account's plan is the user's (Workers Paid until after the night, D442); never change it;
   - private R2;
   - secrets only through `wrangler secret`;
   - log every change, with how to undo it, in `apps/cloud/docs/deploy-plan.md`.

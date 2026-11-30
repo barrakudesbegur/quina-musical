@@ -2,7 +2,7 @@
 
 What gets deployed, what this session changed in the Cloudflare account, and what needs the user. No secret, token, AUD tag or account ID is written here or anywhere in git: they go in with `wrangler secret put`, or in the gitignored `.dev.vars` and `.env.link`.
 
-Guard-rails (from the user, through the orchestrator, 2026-11-24): never touch existing DNS records or projects (`quina` is still the old app on GitHub Pages, `fitxes` is coin-reader). Deploy to `*.workers.dev` or a NEW subdomain. Free plan only. Private R2 bucket only. Moving `quina.barrakudesbegur.org` to the new app needed the user's explicit OK: given on 2026-11-25 (D76), and done (step 7).
+Guard-rails (from the user, through the orchestrator, 2026-11-24): never touch existing DNS records or projects (`quina` is still the old app on GitHub Pages, `fitxes` is coin-reader). Deploy to `*.workers.dev` or a NEW subdomain. Free plan only (until 30 Nov: the user moved the account to Workers Paid until after the night, D442; the plan is the user's to change). Private R2 bucket only. Moving `quina.barrakudesbegur.org` to the new app needed the user's explicit OK: given on 2026-11-25 (D76), and done (step 7).
 
 ## What gets deployed
 
