@@ -67,9 +67,9 @@ export async function connect(path: string) {
         if (match(message)) return got;
       }
     },
-    /** The close, once the server closed the socket (waits up to 2 s). */
-    async closing(): Promise<{ code: number; reason: string }> {
-      const deadline = Date.now() + WAIT_MS;
+    /** The close, once the server closed the socket (waits up to 2 s, or `timeoutMs`). */
+    async closing(timeoutMs = WAIT_MS): Promise<{ code: number; reason: string }> {
+      const deadline = Date.now() + timeoutMs;
       while (!closed && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
       if (!closed) throw new Error(`${path} was not closed`);
       return closed;
@@ -134,6 +134,26 @@ export async function phone(cards = '12,33') {
 
 export const v = PROTOCOL_VERSION;
 export const now = () => Date.now();
+
+/**
+ * A show `state` as the engine sends it and the link forwards it, as far as the cloud checks it (link-protocol.ts
+ * checkLinkMessage) and phones and projectors read it (domain/projection.ts, protocol projectorMessage): its schedule,
+ * its beat, whether a Spin is in flight. The rest of the engine's state rides along unread.
+ */
+export function showState(
+  atMs: number,
+  songId: number,
+  { beat = null, inSpin = false, gameEndMs = Date.parse('2026-12-27T23:00:00.000Z') }: { beat?: { bpm: number; beatsPerBar: number; downbeatAtMs: number } | null; inSpin?: boolean; gameEndMs?: number } = {},
+) {
+  return {
+    v, type: 'state', seq: 1, atMs, status: 'playing', pending: 'next', hold: null, holdMusic: false,
+    current: { songId, title: 'Cançó', artist: 'Artista' }, beat, next: null, queue: { length: 45, position: 1 },
+    round: { number: 1, kind: 'normal' }, phase: 'early', heat: 0.4, scene: 'play', pause: null, transition: inSpin ? { id: `t-${songId}` } : null, suspense: null,
+    schedule: { gameEndMs }, landings: [], winners: [], claims: [], check: null, intro: null, shuffle: null, interval: null, celebration: null,
+    // What a projector page's copy reads (protocol projectorState).
+    game: {}, cards: { climbingTo: null }, pace: {}, throwSong: null, throwSongs: [], celebrationNext: null, lastRound: false, finale: null,
+  };
+}
 
 export async function laptop(gameId: string | null, lastSeq = 0) {
   const client = await connect('/ws/show');

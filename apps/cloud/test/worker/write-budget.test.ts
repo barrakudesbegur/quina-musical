@@ -204,7 +204,7 @@ describe('a runaway, and the write breaker', () => {
       expect(tripped.rowsWritten - before.rowsWritten).toBeLessThanOrEqual(WRITE_GUARD.tripRows);
       expect(tripped.writes).toMatchObject({ tripped: true, trips: 1 });
       expect(tripped.writes?.top[0]).toMatchObject({ statement: 'INSERT projector' });
-      expect(tripped.today.level).toBe('fail'); // the «Daily usage» warnings show it
+      expect(tripped.today.level).toBe('ok'); // the day's usage as it is: the breaker shows in `writes`, not as a quota
       expect(errors.filter((e) => e.includes('write breaker TRIPPED'))).toHaveLength(1);
       expect(errors[0]).toMatch(/Top: INSERT projector ×\d+/);
 

@@ -67,42 +67,56 @@ import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type Cl
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
 export const IDENTITY_HEADER = 'x-quina-identity';
 
+/**
+ * The close code for a laptop's socket the cloud couldn't serve now (its hello's Game switch wasn't saved): reconnect and
+ * say hello again. Cloud-only, as FLOOD_CLOSE: the link reconnects on any code but `replaced`.
+ */
+export const TRY_AGAIN_CLOSE = 4503;
+
 const SCHEMA_VERSION = 1;
 
-type Run = (sql: string) => Record<string, SqlStorageValue>[];
-
 /**
- * The SQLite schema, step by step. Every step is idempotent, and how many were applied is kept in the sync KV storage
- * (SCHEMA_STEPS_KEY; `PRAGMA user_version` is refused here). A wake with every step applied runs no DDL at all, so on a
- * day when Cloudflare refuses writes the GameRoom still wakes, and phones, /api/ping and the plan's reads still work.
- * A new step goes at the end: each GameRoom applies them all again on its next wake.
+ * One step of the SQLite schema: a table, or a column added to one later, and the DDL that makes it. Every step is
+ * idempotent, and whether it is there is read (sqlite_master, PRAGMA table_info), never assumed: a wake whose schema is
+ * current runs no DDL and writes nothing, so on a day when Cloudflare refuses writes the GameRoom still wakes, and
+ * phones, /api/ping and the plan's reads still work. A new step goes at the end.
  */
-const SCHEMA_STEPS: readonly ((run: Run) => void)[] = [
-  (run) =>
-    run(`CREATE TABLE IF NOT EXISTS journal (
+interface SchemaStep {
+  table: string;
+  /** A column added to `table` after it was made; absent for the table itself. */
+  column?: string;
+  sql: string;
+}
+
+const SCHEMA_STEPS: readonly SchemaStep[] = [
+  {
+    table: 'journal',
+    sql: `CREATE TABLE IF NOT EXISTS journal (
       game_id TEXT NOT NULL,
       seq INTEGER NOT NULL,
       at_ms REAL NOT NULL,
       kind TEXT NOT NULL,
       entry TEXT NOT NULL,
       PRIMARY KEY (game_id, seq)
-    ) WITHOUT ROWID`),
-  (run) => run('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)'),
-  (run) => run('CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, content_type TEXT NOT NULL, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID'),
-  // Added with the JPEG XL pairs: a name for Admin's picker, and each fallback's JXL.
-  (run) => {
-    if (!run('PRAGMA table_info(media)').some((c) => c.name === 'name')) run('ALTER TABLE media ADD COLUMN name TEXT');
+    ) WITHOUT ROWID`,
   },
-  (run) => run('CREATE TABLE IF NOT EXISTS media_jxl (id TEXT PRIMARY KEY, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID'),
+  { table: 'snapshot', sql: 'CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)' },
+  { table: 'media', sql: 'CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, content_type TEXT NOT NULL, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID' },
+  // Added with the JPEG XL pairs: a name for Admin's picker, and each fallback's JXL.
+  { table: 'media', column: 'name', sql: 'ALTER TABLE media ADD COLUMN name TEXT' },
+  { table: 'media_jxl', sql: 'CREATE TABLE IF NOT EXISTS media_jxl (id TEXT PRIMARY KEY, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID' },
   // Today's usage against the free plan's limits (domain/usage.ts): one row a day, saved now and then.
-  (run) => run('CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID'),
+  { table: 'usage', sql: 'CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
   // The plans saves replaced (setPlan), by their version: at most CLOUD.planHistory rows of at most maxPlanBytes.
-  (run) => run('CREATE TABLE IF NOT EXISTS plan_history (saved_at_ms REAL PRIMARY KEY, replaced_at_ms REAL NOT NULL, body TEXT NOT NULL) WITHOUT ROWID'),
+  { table: 'plan_history', sql: 'CREATE TABLE IF NOT EXISTS plan_history (saved_at_ms REAL PRIMARY KEY, replaced_at_ms REAL NOT NULL, body TEXT NOT NULL) WITHOUT ROWID' },
   // The projector pages' latest drum snapshot and screens (keepForProjectors): two rows, `drum` and `screens`.
-  (run) => run('CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID'),
+  { table: 'projector', sql: 'CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
 ];
 
-/** The sync KV key holding how many SCHEMA_STEPS this GameRoom's SQLite has. */
+/**
+ * The sync KV key holding how many SCHEMA_STEPS this GameRoom's SQLite has: a wake that finds it current reads nothing
+ * else. Only a shortcut: without it (the live GameRoom before it, a write of it refused) the schema is read.
+ */
 export const SCHEMA_STEPS_KEY = 'schemaSteps';
 
 const USAGE_SAVE = 'INSERT INTO usage (day, body) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET body = excluded.body';
@@ -441,7 +455,16 @@ export class GameRoom extends DurableObject<RoomEnv> {
   // ---- the laptop's messages ---------------------------------------------------------------------------
   private onHello(ws: WebSocket, hello: LinkHello): void {
     const current = this.room.game && this.room.game.seq > 0 ? { gameId: this.room.game.gameId, seq: this.room.game.seq } : null;
-    if (hello.gameId !== null && hello.gameId !== this.room.game?.gameId) this.switchGame(hello.gameId);
+    if (hello.gameId !== null && hello.gameId !== this.room.game?.gameId) {
+      try {
+        this.switchGame(hello.gameId);
+      } catch (error) {
+        // No welcome without the switch, and the link says hello only on a new connection (or a new Game): close this
+        // one so it reconnects with its backoff and says hello again, rather than wait for a welcome forever.
+        this.logEvery('hello switch', `a laptop's hello for Game ${hello.gameId} couldn't switch to it (closed, it reconnects): ${errorText(error)}`);
+        return ws.close(TRY_AGAIN_CLOSE, 'the cloud could not switch to this Game now: reconnect and say hello again');
+      }
+    }
     const ackSeq = hello.gameId !== null && this.room.game?.gameId === hello.gameId ? this.room.game.seq : 0;
     this.reply(ws, { type: 'cloud.welcome', edition: this.env.EDITION, gameId: hello.gameId, ackSeq, current });
     this.reply(ws, this.consolesMessage(null));
@@ -458,6 +481,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.stats.duplicates += result.duplicates;
 
     if (result.accepted.length > 0) {
+      const entries = result.accepted.map(({ entry }) => entry);
       let state = this.room.feed.state;
       const changes: PublicChange[] = [];
       for (const { entry, record } of result.accepted) {
@@ -465,7 +489,19 @@ export class GameRoom extends DurableObject<RoomEnv> {
         state = applyPublic(state, made);
         changes.push(...made);
       }
-      const next: RoomSnapshot = { ...this.room, game: result.record, feed: changes.length > 0 ? { seq: this.room.feed.seq + 1, state } : this.room.feed };
+      // The volumes the upload's slider moves fold into the plan, and a round's prizes revealed (prizes.revealed) give
+      // phones that round's bundles: both in the same snapshot as the entries, so they are stored with them or not at all.
+      const folded = this.foldedVolumes(entries, ctx);
+      const plan = folded?.plan ?? this.room.plan ?? null;
+      if (folded?.plan || entries.some((e) => e.kind === 'prizes.revealed')) {
+        const publicNow = this.publicPlanFor(plan, result.record);
+        if (JSON.stringify(publicNow) !== JSON.stringify(state.plan)) {
+          const change: PublicChange = { kind: 'plan', plan: publicNow };
+          state = applyPublic(state, [change]);
+          changes.push(change);
+        }
+      }
+      const next: RoomSnapshot = { ...this.room, ...folded, game: result.record, feed: changes.length > 0 ? { seq: this.room.feed.seq + 1, state } : this.room.feed };
       // Memory follows SQLite: the room changes only once the entries and its snapshot are committed. When the commit
       // fails (writes refused), both roll back and the cloud still stands where it last acked, so there is no ack: the
       // link sends the same upload again after its ack timeout, and it is taken then (never an ack from memory followed
@@ -484,17 +520,10 @@ export class GameRoom extends DurableObject<RoomEnv> {
       this.room = next;
       this.snapshotSaved();
       this.stats.entriesStored += result.accepted.length;
-      const last = result.accepted.at(-1)?.entry;
+      const last = entries.at(-1);
       if (last) this.journalDelayMs = Math.max(0, Date.now() - ctx.toCloudMs(last.atMs));
       if (changes.length > 0) this.broadcast(this.deltaMessage(changes));
-      // The entries are stored: whatever follows from them, the link gets its ack.
-      try {
-        // A round's prizes revealed (prizes.revealed): phones get that round's bundles now.
-        if (result.accepted.some(({ entry }) => entry.kind === 'prizes.revealed')) this.refreshPublicPlan();
-        this.foldVolumes(result.accepted.map(({ entry }) => entry), ctx);
-      } catch (error) {
-        this.logEvery('journal follow-up', `after an upload of game ${upload.gameId}, the plan or volumes weren't saved: ${errorText(error)}`);
-      }
+      if (folded?.plan) this.announcePlan();
     }
 
     const gameId = upload.gameId;
@@ -541,12 +570,21 @@ export class GameRoom extends DurableObject<RoomEnv> {
       for (const projector of this.projectors()) this.send(projector, text);
       return;
     }
-    this.publish(projectEvent(this.room.feed.state, event, ctx));
-    // Consoles get the show's events raw, as the relay would hand them over.
+    // Consoles get the show's events raw, as the relay would hand them over, and projector pages what they draw: first,
+    // and whatever the feed's save does (they keep nothing), so on a day when writes are refused they still follow.
     const text = JSON.stringify(event);
     if (event.type === 'state') this.lastState = text;
     for (const consoleWs of this.consoles()) this.send(consoleWs, text);
-    this.toProjectors(event, text);
+    try {
+      this.toProjectors(event, text);
+    } catch (error) {
+      this.logEvery('event projectors', `a ${event.type} didn't reach the projector pages: ${errorText(error)}`);
+    }
+    try {
+      this.publish(projectEvent(this.room.feed.state, event, ctx));
+    } catch (error) {
+      this.logEvery('event publish', `a ${event.type}'s change to the public feed wasn't saved (phones didn't get it): ${errorText(error)}`);
+    }
   }
 
   // ---- the online projector screens (D300, M6) ----------------------------------------------------------------
@@ -756,19 +794,31 @@ export class GameRoom extends DurableObject<RoomEnv> {
       console.error(`game ${gameId}: its stored journal does not replay`, error);
     }
     // Another Game reveals its own rounds: phones see only what this Game revealed.
-    state = { ...state, plan: this.publicPlanFor(record) };
+    state = { ...state, plan: this.publicPlanFor(this.room.plan ?? null, record) };
     this.commit({ ...this.room, game: record, feed: { seq: this.room.feed.seq + 1, state } });
     this.broadcast(this.snapshotMessage());
   }
 
   /**
-   * Apply public changes, store them, and send them to every phone. A feed change only: while the breaker is tripped its
-   * snapshot may wait a few seconds (commitFeed); the phones get it now either way.
+   * Apply public changes, store them, and send them to every phone. A live feed change (the show's events, the link
+   * coming and going): while the breaker is tripped its snapshot may wait a few seconds (commitFeed), and the phones get
+   * it now either way. A change someone is told was saved (Admin's notice and sounds) uses publishSaved.
    */
   private publish(changes: PublicChange[]): void {
     if (changes.length === 0) return;
-    this.commitFeed({ ...this.room, feed: { seq: this.room.feed.seq + 1, state: applyPublic(this.room.feed.state, changes) } });
+    this.commitFeed(this.withChanges(changes));
     this.broadcast(this.deltaMessage(changes));
+  }
+
+  /** As publish, but committed now, whatever the breaker says: the caller answers 200 only once it is in SQLite. */
+  private publishSaved(changes: PublicChange[]): void {
+    if (changes.length === 0) return;
+    this.commit(this.withChanges(changes));
+    this.broadcast(this.deltaMessage(changes));
+  }
+
+  private withChanges(changes: PublicChange[]): RoomSnapshot {
+    return { ...this.room, feed: { seq: this.room.feed.seq + 1, state: applyPublic(this.room.feed.state, changes) } };
   }
 
   private markOffline(now: number): void {
@@ -832,10 +882,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (!check.ok) return check;
     // The volumes stay the cloud's: only the tablet's sliders change them, through the journal (domain/volumes.ts).
     const plan = keepingVolumes(check.plan, this.room.plan ?? null);
-    this.keepReplacedPlan();
     // Never older than the plan it replaces, so a laptop's copy saved a moment ago can't win over it.
     const savedAtMs = Math.max(Date.now(), (own ?? 0) + 1);
-    this.adoptPlan(plan, savedAtMs);
+    this.adoptPlan(plan, savedAtMs, { keepReplaced: true });
     return { ok: true, plan, savedAtMs };
   }
 
@@ -854,7 +903,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
   /**
    * Before a save (Admin's, the edition tool's, the laptop's link.plan) replaces the plan: keep it, and only the
-   * newest CLOUD.planHistory. The volumes folding in (foldVolumes) aren't saves and keep nothing.
+   * newest CLOUD.planHistory. In the save's transaction (adoptPlan). The volumes folding in (foldedVolumes) aren't saves
+   * and keep nothing.
    */
   private keepReplacedPlan(): void {
     const plan = this.room.plan;
@@ -865,19 +915,18 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
   /**
    * The newest slider moves of an upload, folded into the plan's volumes (D139), so the next fresh Game starts with
-   * them. Only when they were journalled after the volumes already folded, so an older Game's late upload can't undo
-   * newer ones. Without a plan there is nothing to fold into.
+   * them: what the room's snapshot gets (onJournal stores it with the entries), or null for no change. Only when they
+   * were journalled after the volumes already folded, so an older Game's late upload can't undo newer ones. Without a
+   * plan there is nothing to fold into.
    */
-  private foldVolumes(entries: readonly JournalEntry[], ctx: ProjectionContext): void {
+  private foldedVolumes(entries: readonly JournalEntry[], ctx: ProjectionContext): Pick<RoomSnapshot, 'plan' | 'planSavedAtMs' | 'volumesAtMs'> | null {
     const found = journalledVolumes(entries);
     const plan = this.room.plan ?? null;
-    if (!found || !plan) return;
+    if (!found || !plan) return null;
     const atMs = ctx.toCloudMs(found.atMs);
-    if (atMs <= (this.room.volumesAtMs ?? -Infinity)) return;
+    if (atMs <= (this.room.volumesAtMs ?? -Infinity)) return null;
     const next = withVolumes(plan, found.volumes);
-    const base: RoomSnapshot = { ...this.room, volumesAtMs: atMs };
-    if (next) this.adoptPlan(next, Math.max(Date.now(), (this.planSavedAtMs() ?? 0) + 1), base);
-    else this.commit(base);
+    return next ? { plan: next, planSavedAtMs: Math.max(Date.now(), (this.planSavedAtMs() ?? 0) + 1), volumesAtMs: atMs } : { volumesAtMs: atMs };
   }
 
   /**
@@ -897,14 +946,30 @@ export class GameRoom extends DurableObject<RoomEnv> {
   }
 
   /**
-   * A new plan (on `base`, the room as it is but for the plan): the phones (public delta), the laptop (cloud.plan) and
-   * the consoles (relay.plan) get it. Nothing changes in memory unless it is saved.
+   * A saved plan, all or nothing: the plan, what phones see of it (only the revealed rounds' prizes) and the plan it
+   * replaces in the history are one transaction. Then the phones (a public delta, if what they see changed), the laptop
+   * (cloud.plan) and the consoles and projector pages (relay.plan) get it. Nothing changes in memory unless it is saved.
+   * An edit to a locked round's prizes or the cheat sheet changes nothing public, and is saved all the same.
    */
-  private adoptPlan(plan: GamePlan, savedAtMs: number, base: RoomSnapshot = this.room): void {
-    // Saved now, whatever phones see of it: an edit to a locked round's prizes or the cheat sheet changes nothing
-    // public, so refreshPublicPlan doesn't save it, and it was lost when the GameRoom restarted.
-    this.commit({ ...base, plan, planSavedAtMs: savedAtMs });
-    this.refreshPublicPlan();
+  private adoptPlan(plan: GamePlan, savedAtMs: number, { keepReplaced }: { keepReplaced: boolean }): void {
+    const publicNow = this.publicPlanFor(plan, this.room.game);
+    const change: PublicChange | null = JSON.stringify(publicNow) !== JSON.stringify(this.room.feed.state.plan) ? { kind: 'plan', plan: publicNow } : null;
+    const feed = change ? { seq: this.room.feed.seq + 1, state: applyPublic(this.room.feed.state, [change]) } : this.room.feed;
+    const next: RoomSnapshot = { ...this.room, plan, planSavedAtMs: savedAtMs, feed };
+    this.ctx.storage.transactionSync(() => {
+      if (keepReplaced) this.keepReplacedPlan();
+      this.saveSnapshot(next);
+    });
+    this.room = next;
+    this.snapshotSaved();
+    if (change) this.broadcast(this.deltaMessage([change]));
+    this.announcePlan();
+  }
+
+  /** The room's plan to the laptop (cloud.plan), the consoles and the projector pages (relay.plan). */
+  private announcePlan(): void {
+    const plan = this.room.plan ?? null;
+    const savedAtMs = this.planSavedAtMs();
     for (const show of this.sockets('show')) this.reply(show, { type: 'cloud.plan', plan, savedAtMs });
     const text = JSON.stringify(this.planMessage());
     for (const consoleWs of this.consoles()) this.send(consoleWs, text);
@@ -917,16 +982,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { v: PROTOCOL_VERSION, type: 'relay.plan', plan: this.room.plan ?? null, savedAtMs: this.planSavedAtMs() };
   }
 
-  /** What phones may see of the plan for this Game: only the revealed rounds' prizes (plan.ts revealedRounds). */
-  private publicPlanFor(record: GameRecord | null): PublicPlan | null {
-    const plan = this.room.plan ?? null;
+  /** What phones may see of `plan` for this Game: only the revealed rounds' prizes (plan.ts revealedRounds). */
+  private publicPlanFor(plan: GamePlan | null, record: GameRecord | null): PublicPlan | null {
     return plan ? publicPlan(plan, revealedRounds(plan, record?.prizesRevealed ?? [])) : null;
-  }
-
-  /** Publish the public plan again if it changed (a new plan, a round's prizes revealed, another Game). */
-  private refreshPublicPlan(): void {
-    const next = this.publicPlanFor(this.room.game);
-    if (JSON.stringify(next) !== JSON.stringify(this.room.feed.state.plan)) this.publish([{ kind: 'plan', plan: next }]);
   }
 
   /**
@@ -941,10 +999,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const savedAtMs = Math.min(ctx.toCloudMs(link.savedAtMs), now);
     const own = this.planSavedAtMs();
     const same = JSON.stringify(plan) === JSON.stringify(this.room.plan ?? null);
-    if (!same && (own === null || savedAtMs > own)) {
-      this.keepReplacedPlan();
-      return this.adoptPlan(plan, savedAtMs);
-    }
+    if (!same && (own === null || savedAtMs > own)) return this.adoptPlan(plan, savedAtMs, { keepReplaced: true });
     this.reply(ws, { type: 'cloud.plan', plan: this.room.plan ?? null, savedAtMs: own });
   }
 
@@ -1085,14 +1140,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
       return { ok: false, error: `notice must be null or a text of at most ${CLOUD.maxNoticeLength} characters` };
     }
     const text = typeof notice === 'string' && notice.trim() ? notice.trim() : null;
-    if (text !== this.room.feed.state.notice) this.publish([{ kind: 'notice', notice: text }]);
+    if (text !== this.room.feed.state.notice) this.publishSaved([{ kind: 'notice', notice: text }]);
     return { ok: true };
   }
 
   setSoundsDefault(soundsDefault: unknown): SettingSave {
     this.counted();
     if (typeof soundsDefault !== 'boolean') return { ok: false, error: 'soundsDefault must be true or false' };
-    if (soundsDefault !== this.room.feed.state.soundsDefault) this.publish([{ kind: 'sounds', soundsDefault }]);
+    if (soundsDefault !== this.room.feed.state.soundsDefault) this.publishSaved([{ kind: 'sounds', soundsDefault }]);
     return { ok: true };
   }
 
@@ -1117,24 +1172,38 @@ export class GameRoom extends DurableObject<RoomEnv> {
       ...this.stats,
       phonesConnected: this.sockets('phone').length,
       consolesConnected: this.consoles().length,
-      // A tripped write breaker shows as the day's usage failing: Admin's, the preflight's and the Mac app's «Daily
-      // usage» warnings say so, with `writes` for what tripped it.
-      today: writes.tripped ? { ...today, level: 'fail' } : today,
+      // The day's usage as it is: a tripped write breaker is no quota problem (its advice, Workers Paid, would be wrong
+      // for a write loop), so it shows in `writes` only (tripped, trippedAtMs, top), which the preflight reads.
+      today,
       writes,
       link: { online: Boolean(show), lastSeenAgoMs: lastSeenMs === null ? null : now - lastSeenMs, journalDelayMs: this.journalDelayMs },
     };
   }
 
   // ---- storage ---------------------------------------------------------------------------------------------
-  /** Apply the schema's steps, unless this SQLite has them all (SCHEMA_STEPS): then a wake writes nothing. */
+  /**
+   * The schema, made current with writes only where reads say a step is missing (SCHEMA_STEPS). A wake whose schema is
+   * current writes nothing; the KV key that lets the next wake skip the reads is written in a try, so a refused write
+   * never takes the constructor (and every request with it) down.
+   */
   private migrate(): void {
     const kv = this.ctx.storage.kv;
     const applied = kv.get<number>(SCHEMA_STEPS_KEY);
     this.countRows({ key: 'KV schemaSteps', kind: null }, 1, 0, Date.now());
     if (applied === SCHEMA_STEPS.length) return;
-    for (const step of SCHEMA_STEPS) step((sql) => this.rows(sql));
-    kv.put(SCHEMA_STEPS_KEY, SCHEMA_STEPS.length);
-    this.countRows(SCHEMA_WRITE, 0, 1, Date.now());
+    const tables = new Set(this.rows("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
+    for (const step of SCHEMA_STEPS) {
+      const present = step.column === undefined ? tables.has(step.table) : this.rows(`PRAGMA table_info(${step.table})`).some((c) => c.name === step.column);
+      if (present) continue;
+      this.rows(step.sql);
+      tables.add(step.table);
+    }
+    try {
+      kv.put(SCHEMA_STEPS_KEY, SCHEMA_STEPS.length);
+      this.countRows(SCHEMA_WRITE, 0, 1, Date.now());
+    } catch (error) {
+      this.logEvery('schema key', `the schema is current, but its KV key wasn't written (the next wake reads the schema again): ${errorText(error)}`);
+    }
   }
 
   private load(): RoomSnapshot {
@@ -1167,9 +1236,10 @@ export class GameRoom extends DurableObject<RoomEnv> {
   }
 
   /**
-   * A change to the public feed only (publish). Committed, unless the write breaker is tripped and a snapshot was saved
-   * less than WRITE_GUARD.snapshotEveryMs ago: then it is the room in memory now, and the latest is saved when that
-   * time is up (savePendingSnapshot), or with the next save that can't wait.
+   * A live change to the public feed only (publish). Committed, unless the write breaker is tripped and a snapshot was
+   * saved less than WRITE_GUARD.snapshotEveryMs ago: then it is the room in memory now, and the latest is saved when that
+   * time is up (savePendingSnapshot, again until it is written), or with the next save that can't wait. Never for a
+   * change someone is told was saved (publishSaved).
    */
   private commitFeed(next: RoomSnapshot): void {
     if (this.writes.maySaveFeedSnapshot(Date.now())) return this.commit(next);
@@ -1187,8 +1257,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
   }
 
   /**
-   * The room's latest snapshot, put off by commitFeed, once the breaker allows it. If SQLite refuses it, it waits for the
-   * next save, which writes the whole room (no timer kept going, which would keep the GameRoom from hibernating).
+   * The room's latest snapshot, put off by commitFeed, once the breaker allows it. If SQLite refuses it, it is tried again
+   * every WRITE_GUARD.snapshotEveryMs until it is written (or a save that can't wait writes the whole room): the timer
+   * keeps the GameRoom awake meanwhile, so memory never stays ahead of SQLite into a hibernation.
    */
   private savePendingSnapshot(): void {
     if (!this.snapshotPending) return;
@@ -1197,7 +1268,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
       this.saveSnapshot(this.room);
       this.snapshotSaved();
     } catch (error) {
-      this.logEvery('snapshot', `the room's snapshot wasn't saved (kept in memory, saved with the next save): ${errorText(error)}`);
+      this.logEvery('snapshot', `the room's snapshot wasn't saved (kept in memory, tried again in ${WRITE_GUARD.snapshotEveryMs / 1000} s): ${errorText(error)}`);
+      this.scheduleSnapshotSave();
     }
   }
 

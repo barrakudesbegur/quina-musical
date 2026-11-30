@@ -527,7 +527,8 @@ export interface CloudStats {
 
 /**
  * The cloud's daily usage against the free plan: WARN from 60 % of a limit, FAIL from 85 %, with when it resets. A
- * tripped write breaker FAILs too (the cloud raises the day's level), named as such: the shares may be low.
+ * tripped write breaker (`writes.tripped`; the day's level stays as its usage is) FAILs too, named as such and without
+ * the quota's advice: the shares may be low, and Workers Paid is no answer to a write loop.
  */
 export function usageCheck(stats: CloudStats | null, nowMs: number, w: Words = EN): Check {
   if (!stats?.today) return check('Cloud', 'Daily usage', 'warn', w.usageUnknown);
