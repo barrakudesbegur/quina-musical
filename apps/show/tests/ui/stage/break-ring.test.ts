@@ -73,3 +73,24 @@ test('an end moved later brings the minutes back at once, and an end moved earli
   scene.tick(later - 29_000);
   assert.deepEqual(face(scene), { value: 'Ara', unit: null, now: true, label: 'Tornem ara!' });
 });
+
+test('F69: the ring, its minutes, a clock time, the unit and «ARA» are all drawn × 1.31, the most the room holds', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../../../../stage/stage.css', import.meta.url), 'utf8');
+  const block = (selector: string): string => {
+    const at = css.indexOf(`${selector} {`);
+    assert.ok(at >= 0, selector);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  const ring = block('.ring.interval__ring');
+  assert.match(ring, /--interval-ring-scale: 1\.31;/);
+  assert.match(ring, /width: calc\(var\(--stage-ring-size\) \* var\(--interval-ring-scale\)\)/);
+  // 336 px × 1.31 = 440 px: the 479 px between the timeline (its pill's drop to 149) and the sticker wall (625), less the
+  // stickers' tilt, with about 15 px clear each side; 1.5 (504 px) would run into both.
+  assert.ok(336 * 1.31 <= 625 - 149 - 2 * 14);
+  assert.ok(336 * 1.5 > 625 - 149);
+  assert.match(block('.ring.interval__ring .ring__value'), /font-size: calc\(var\(--ring-value-size\) \* var\(--interval-ring-scale\)\)/);
+  assert.match(block('.ring.interval__ring .ring__value[data-long]'), /calc\(4\.5rem \* var\(--interval-ring-scale\)\)/);
+  assert.match(block('.ring.interval__ring .ring__unit'), /calc\(2\.5rem \* var\(--interval-ring-scale\)\)/);
+  assert.match(block(".ring.interval__ring[data-now] .ring__value[data-long]"), /calc\(7rem \* var\(--interval-ring-scale\)\)/);
+});

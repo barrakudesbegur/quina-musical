@@ -93,7 +93,7 @@
   --stage-qr-box: 34.25rem;
   --stage-title-big: 9.375rem;
   --stage-logo-tile: #fff; /* logos and QR on white: many logos are drawn for white paper */
-  /* The Break's countdown ring: 336 px (board Projector-Descans-D342) */
+  /* The Break's countdown ring: 336 px (board Projector-Descans-D342); the Break draws it × 1.31 (F69, .interval__ring) */
   --stage-ring-size: 21rem;
   /* The sponsor strip's tile, before the Game and in the Break alike (G4; the user's comment S4: the size knob, with the
      speed and the rows in config.ts STAGE.sponsorStrip) */
@@ -3055,11 +3055,34 @@
   display: grid;
 }
 
-/* The countdown is the generic Ring, bare (packages/ui/components/ring.css), at --stage-ring-size. */
+/* The countdown is the generic Ring, bare (packages/ui/components/ring.css), at --stage-ring-size, enlarged (F69, the
+   user: «the circular progress and time remaining count in projector during break can be made larger, there's space.
+   maybe 50% larger»): the ring, its minutes, their outline and drop, the unit, a clock time and «ARA» all by
+   --interval-ring-scale. 1.5 doesn't fit: the room between the timeline and the sticker wall is 479 px of the 1080 px box
+   at every shape of screen (the box is always 1080 high, F7), less the pill's drop above and the stickers' tilt below, so
+   the ring grows as far as it goes, 336 → 440 px (× 1.31), the number 170 → 223 px; at 4:3 the row (ring, gap, price) is
+   1120 of the 1440 px. */
 .ring.interval__ring {
-  width: var(--stage-ring-size);
+  --interval-ring-scale: 1.31;
+  width: calc(var(--stage-ring-size) * var(--interval-ring-scale));
   height: auto;
   aspect-ratio: 1;
+}
+
+/* The face, from the projector ring's own sizes (ring.css: the number's size, outline and drop are the ring's custom
+   properties; a clock time 4.5rem, the unit 2.5rem). */
+.ring.interval__ring .ring__value {
+  font-size: calc(var(--ring-value-size) * var(--interval-ring-scale));
+  -webkit-text-stroke-width: calc(var(--ring-value-stroke) * var(--interval-ring-scale));
+  text-shadow: 0 calc(var(--ring-value-drop) * var(--interval-ring-scale)) 0 var(--color-ink);
+}
+
+.ring.interval__ring .ring__value[data-long] {
+  font-size: calc(4.5rem * var(--interval-ring-scale));
+}
+
+.ring.interval__ring .ring__unit {
+  font-size: calc(2.5rem * var(--interval-ring-scale));
 }
 
 /* `interval-rotate`: the number ticks (1.08 → 1) when the rough countdown changes. */
@@ -3074,11 +3097,12 @@
   transition: none;
 }
 
-/* `interval-now` (F31): once the Break's time is up the ring's face reads «ARA», as big as the ring holds it (112 px:
-   three letters, where a clock time's 72 px would look like small print), and breathes, calm, until the round starts or
-   the end moves later (then the minutes come back, with their tick). Reduced motion: «ARA», still. */
+/* `interval-now` (F31): once the Break's time is up the ring's face reads «ARA», as big as the ring holds it (112 px on the
+   board's ring, 147 px on F69's: three letters, where a clock time would look like small print), and breathes, calm,
+   until the round starts or the end moves later (then the minutes come back, with their tick). Reduced motion: «ARA»,
+   still. */
 .ring.interval__ring[data-now] .ring__value[data-long] {
-  font-size: 7rem;
+  font-size: calc(7rem * var(--interval-ring-scale));
 }
 
 /* The arc is empty: no round cap left as a dot at its top. */
