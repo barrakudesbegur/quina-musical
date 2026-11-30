@@ -34,7 +34,7 @@ The Desgraciat round's only win: the last card still standing, none of whose son
 _Avoid_: Survivor, reverse bingo
 
 **Intro**:
-The moment a round is presented, when the presenters press "Comença la quina": the projector shows the round and its prize bundles, and the same bundles unlock on phones. The Shuffle comes after it, as its own step.
+The moment a round is presented, when the presenters press «Introducció» in the Break (round 1: «Començar la nit» at the doors): the projector shows the round and its prize bundles, and the same bundles unlock on phones. The Shuffle comes after it, as its own step. Until the Shuffle, Back returns to the Break it came from (D412).
 _Avoid_: Round start
 
 **Card**:
@@ -212,7 +212,7 @@ A short private code for a round's shuffle, noted by the organizers at each Shuf
 _Avoid_: Seed, recovery key
 
 **Back**:
-Undoing the last landing: that song stops counting and becomes the next song again, as if it had never played. The queue's order is untouched.
+Undoing the last landing: that song stops counting and becomes the next song again, as if it had never played. The queue's order is untouched. At a round's intro after a Break, before its Shuffle, Back goes back to that Break instead (D412).
 _Avoid_: Previous, undo, replay, anterior (outside the UI)
 
 **Hold**:
@@ -220,7 +220,7 @@ A state in which no new song lands by itself and the music ducks under the prese
 _Avoid_: Pause, low volume
 
 **Stay**:
-A state in which no new song can land and the current song keeps playing at full volume, looping a phrase if needed, for dancing or crowd moments (labelled "Aguanta" on the console).
+A state in which no new song lands by itself (the auto-advance stops) and the current song keeps playing at full volume, looping a phrase if needed, for dancing or crowd moments (labelled "Aguanta" on the console). "Següent" still plays the next song, and ends it (D408).
 _Avoid_: Freeze, loop mode
 
 **Pause**:

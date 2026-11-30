@@ -105,11 +105,14 @@ _From event.md › What must never fail; the night runbook._
 
 ## The free tier
 
-_From [ADR 0003](../adr/0003-cloud-owns-the-game-laptop-owns-playback.md); the decisions doc › Hosting._
+_From [ADR 0003](../adr/0003-cloud-owns-the-game-laptop-owns-playback.md); the decisions doc › Hosting; D424, D425._
 
-- The free Cloudflare plan comes first.
-- A load test with 400 simulated phones runs before the night, and usage is checked at each rehearsal and in the preflight. A pessimistic night uses about half the daily quota.
-- If a limit is hit on the night, upgrading takes minutes. Meanwhile only the phones and remote consoles pause, never the show.
+- The free Cloudflare plan comes first. Workers Paid (5 USD a month) only once the free tier stops being enough: "not needed for now" (D424).
+- **A spent day takes the whole room down** (seen on 30 Nov): once the day's rows written are spent, Cloudflare refuses the GameRoom's reads too, so the phones, the remote consoles and the laptop's link stay down until 00:00 UTC (01:00 in Catalonia in winter), and nothing on the Free plan brings them back sooner. The show itself goes on (ADR 0003). The free day runs from 01:00 to 01:00 local, and a rehearsal the same day shares it.
+- **So the protection is in the code (D425):** a write breaker where every GameRoom write goes (it trips at 1,000 rows a minute, skips optional writes, spaces out feed-only snapshots, always keeps the journal, and shows in /api/stats and the preflight); a write-budget test that plays a whole night across 00:00 UTC and fails above its budget; and the clients' retry and polling limits (0.1.7). No outside watchdog.
+- **The budget, measured (30 Nov):** a whole night played through the real GameRoom writes 4,548 rows by its own count, 26 in its busiest minute. The cloud review puts a normal night at about 52 % of the Free plan's daily Worker requests and about 9 % of its rows written; the load test of 24 Nov had the rows 3–4 times too low (it left out the usage row, the drum's rows and each alarm set).
+- A load test with 400 simulated phones runs before the night, and usage is checked at each rehearsal and in the preflight.
+- If a limit is hit on the night anyway, upgrading takes minutes. Meanwhile only the phones and remote consoles pause, never the show.
 
 ## Storage
 

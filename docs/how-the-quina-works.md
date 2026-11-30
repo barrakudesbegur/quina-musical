@@ -19,7 +19,7 @@ The goal is a great night, not only great mixing. When the presenters do nothing
 1. **Set-up.** In the afternoon, everyone sets up the tent, the PA, the projector, the laptop and the tablet by the [night runbook](night-runbook.md), runs the preflight, and checks the sound.
 2. **Doors and card sales** (from 17:00). Interval music plays and the bar opens. The projector shows the night's rounds, the card types, a "scan your card" QR and the sponsors. Players add their cards on their phones.
 3. **The welcome.** The presenters explain the game out loud: there's no how-to-play text anywhere.
-4. **A round's intro.** The presenters press "Comença la quina". The projector and phones reveal the round's prize bundles, and the presenters read out every prize and its sponsor.
+4. **A round's intro.** The presenters press «Introducció» (for round 1, «Començar la nit»). The projector and phones reveal the round's prize bundles, and the presenters read out every prize and its sponsor.
 5. **The Shuffle.** "Barreja" decides the round's **Queue** once and in public: every cover flies from a grid into the drum. The organizers note the round's resume code.
 6. **The songs land.** The drum spins and stops on each song exactly as its Hook hits. That **Landing** is when the song counts. Transitions are produced DJ moves, light early and bigger as a win gets close. The songs advance by themselves at a **Pace**, and the presenters can talk ("Parlem"), hold a song ("Aguanta"), build a Suspense, go back ("Enrere") or advance by hand.
 7. **Claims and the Check.** A player shouts "Línia!" or "Quina!". The presenters type the card number, and the projector checks the card song by song, in public. The Check's result decides.
