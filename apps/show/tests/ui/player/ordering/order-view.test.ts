@@ -70,6 +70,8 @@ test('the status line, as UX.md § 4.7 says it', () => {
   assert.equal(line({ status: 'cancelled', cancellation: { kind: 'cancelled', by: 'customer' } }), 'Cancel·lada. L’has cancel·lada tu.');
   assert.equal(line({ status: 'cancelled', cancellation: { kind: 'rejected', by: 'member', reason: 'Se’ns ha acabat el gel' } }), 'Cancel·lada. La barra diu: Se’ns ha acabat el gel');
   assert.equal(line({ status: 'cancelled', cancellation: { kind: 'cancelled', by: 'system' } }), 'Cancel·lada.');
+  assert.equal(line({ status: 'cancelled', cancellation: { kind: 'allLinesRemoved', by: 'member', memberId: 'mem_1' } }), 'Cancel·lada.', 'every line taken off: plain');
+  assert.equal(line({ status: 'cancelled', cancellation: { kind: 'somethingNew', by: 'member', reason: 'x' } }), 'Cancel·lada.', 'a kind this client doesn’t know: plain');
   assert.equal(line({ ...awaiting, status: 'expired' }), 'Caducada. No s’ha pagat a temps. No t’hem cobrat res.');
   assert.equal(line({ status: 'placed' }, { cancelling: true }), 'Cancel·lant…');
   assert.equal(line({ status: 'somethingNew' }), null, 'a state this client doesn’t know: no line');

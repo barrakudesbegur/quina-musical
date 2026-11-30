@@ -7,6 +7,7 @@
 //
 // The subscription is made with the cloud's VAPID key (`/ordering.json`'s `push.vapidPublicKey`) and `userVisibleOnly`;
 // `pushManager.subscribe` runs first thing in the tap's handler, since iOS asks for its prompt only inside the gesture.
+import { servedAtRoot } from '../device/updates.ts';
 import { installPlatform } from '../logic/install.ts';
 import {
   FOLLOWS_KEY,
@@ -244,10 +245,11 @@ function browserPort(): PushPort {
     ios: nav !== null && installPlatform(nav.userAgent, nav.maxTouchPoints) === 'ios',
     pushApi: typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window,
     standalone: () => matchMedia('(display-mode: standalone)').matches || (nav !== null && Reflect.get(nav, 'standalone') === true),
+    // A page that registers the worker (device/updates.ts: the cloud's player, at the root, over HTTPS) waits for it
+    // to be active, as on a first visit it registers while ordering starts; any other page has none.
     pushManager: async () => {
-      if (nav === null || !('serviceWorker' in nav)) return null;
-      const registration = await nav.serviceWorker.getRegistration('/');
-      return registration?.pushManager ?? null;
+      if (nav === null || !('serviceWorker' in nav) || !isSecureContext || !servedAtRoot(location.pathname)) return null;
+      return (await nav.serviceWorker.ready).pushManager;
     },
     permission: () => Notification.permission,
     readFollows: async () => {

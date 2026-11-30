@@ -110,17 +110,35 @@ export function statusLine(order: Order, context: OrderContext): string | null {
     }
     case 'handedOver':
       return order.handover.kind === 'delivery' ? O.statusDelivered : O.statusCollected;
-    case 'cancelled': {
-      const reason = order.cancellation?.reason;
-      if (order.cancellation?.by === 'customer') return O.statusCancelledByYou;
-      return reason === undefined ? O.statusCancelled : O.statusRejected(reason);
-    }
+    case 'cancelled':
+      return cancelledLine(order.cancellation);
     case 'expired':
       return O.statusExpired;
     case 'unknown':
       return null;
     default:
       return order.status satisfies never;
+  }
+}
+
+/**
+ * Why a cancelled order stopped: the player's own cancel, the bar's words, or a plain «Cancel·lada.» (no reason, a
+ * kind this client doesn't know; comandes's `allLinesRemoved`, every line taken off, reads the same once its contract
+ * is synced: add it beside `unknown`).
+ */
+function cancelledLine(cancellation: Order['cancellation']): string {
+  if (cancellation === undefined) return O.statusCancelled;
+  const { reason } = cancellation;
+  switch (cancellation.kind) {
+    case 'cancelled':
+      if (cancellation.by === 'customer') return O.statusCancelledByYou;
+      return reason === undefined ? O.statusCancelled : O.statusRejected(reason);
+    case 'rejected':
+      return reason === undefined ? O.statusCancelled : O.statusRejected(reason);
+    case 'unknown':
+      return O.statusCancelled;
+    default:
+      return cancellation.kind satisfies never;
   }
 }
 
