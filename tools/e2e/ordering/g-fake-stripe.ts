@@ -21,6 +21,14 @@ export function fakeStripeScript(mockBase: string): string {
     const list = Array.isArray(all) ? all : all.orders;
     return list.find((o) => o.payments.some((p) => p.stripePaymentIntentId === intent));
   }
+  // As Stripe.js: any use of a destroyed element throws (so a teardown that unmounts one after it went is caught here).
+  function lifecycle() {
+    let destroyed = false;
+    return {
+      alive() { if (destroyed) throw new Error('IntegrationError: This Element has already been destroyed. Please create a new one.'); },
+      destroy() { this.alive(); destroyed = true; },
+    };
+  }
   function emitter() {
     const handlers = {};
     return {
@@ -31,11 +39,13 @@ export function fakeStripeScript(mockBase: string): string {
   }
   function walletElement(group) {
     const ev = emitter();
+    const life = lifecycle();
     let node = null;
     const element = {
       ...ev,
       on: ev.on, emit: ev.emit,
       mount(target) {
+        life.alive();
         node = typeof target === 'string' ? document.querySelector(target) : target;
         node.replaceChildren();
         if (fake.wallet !== null) {
@@ -65,19 +75,21 @@ export function fakeStripeScript(mockBase: string): string {
         }
         setTimeout(() => ev.emit('ready', { elementType: 'expressCheckout', availablePaymentMethods: fake.wallet === null ? undefined : { applePay: fake.wallet === 'applePay', googlePay: fake.wallet === 'googlePay', link: false, paypal: false, amazonPay: false, klarna: false } }), 30);
       },
-      unmount() { node?.replaceChildren(); node = null; },
-      destroy() { node?.replaceChildren(); node = null; },
-      update() {},
+      unmount() { life.alive(); node?.replaceChildren(); node = null; },
+      destroy() { life.destroy(); node?.replaceChildren(); node = null; },
+      update() { life.alive(); },
     };
     return element;
   }
   function cardElement(group) {
     const ev = emitter();
+    const life = lifecycle();
     let node = null;
     const element = {
       ...ev,
       on: ev.on, emit: ev.emit,
       mount(target) {
+        life.alive();
         node = typeof target === 'string' ? document.querySelector(target) : target;
         const input = document.createElement('input');
         input.name = 'number';
@@ -89,9 +101,9 @@ export function fakeStripeScript(mockBase: string): string {
         node.replaceChildren(input);
         setTimeout(() => ev.emit('ready', { elementType: 'payment' }), 10);
       },
-      unmount() { node?.replaceChildren(); node = null; },
-      destroy() { node?.replaceChildren(); node = null; },
-      update() {},
+      unmount() { life.alive(); node?.replaceChildren(); node = null; },
+      destroy() { life.destroy(); node?.replaceChildren(); node = null; },
+      update() { life.alive(); },
     };
     return element;
   }

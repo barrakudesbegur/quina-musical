@@ -15,8 +15,10 @@ interface StripeScript {
   results: { error?: { type: string; code?: string }; paymentIntent?: { status: string } }[];
   submitError: { type: string } | null;
   handlers: Map<string, (event: unknown) => void>;
+  /** Each element's life, as Stripe.js keeps it: 'mounted', 'unmounted' or 'destroyed', by its type. */
+  lives: { type: string; state: string }[];
 }
-const script: StripeScript = { confirms: [], results: [], submitError: null, handlers: new Map() };
+const script: StripeScript = { confirms: [], results: [], submitError: null, handlers: new Map(), lives: [] };
 (globalThis as Record<string, unknown>)['__gStripe'] = script;
 
 registerHooks({
@@ -34,9 +36,17 @@ registerHooks({
             const group = { options: { ...options } };
             return {
               create(type) {
+                // As Stripe.js: any use of a destroyed element throws, its unmount and destroy included.
+                const life = { type, state: 'created' };
+                s.lives.push(life);
+                const alive = () => {
+                  if (life.state === 'destroyed') throw new Error('IntegrationError: This Element has already been destroyed. Please create a new one.');
+                };
                 return {
                   on(name, fn) { s.handlers.set(type + ':' + name, fn); return this; },
-                  mount() {}, unmount() {}, destroy() {},
+                  mount() { alive(); life.state = 'mounted'; },
+                  unmount() { alive(); life.state = 'unmounted'; },
+                  destroy() { alive(); life.state = 'destroyed'; },
                 };
               },
               update(next) { Object.assign(group.options, next); },
@@ -74,6 +84,7 @@ function setup(answers: Parameters<typeof fakeClient>[0], storage = new MemorySt
   script.results = [];
   script.submitError = null;
   script.handlers.clear();
+  script.lives = [];
   const fake = fakeClient({ getEvent: ok({ ...EVENT, stripe: STRIPE }), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: [] }), ...answers });
   let id = 0;
   const store = new OrderingStore({
@@ -217,4 +228,36 @@ test('an order awaiting payment (the Order page): its payment asked for, then co
   assert.equal(script.confirms[0]?.clientSecret, 'pi_c_secret_x');
   assert.deepEqual(flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
   await sleep(DONE_HOLD_MS + 50);
+});
+
+test('the elements go once, whichever teardown comes first: the flow’s own (an expired order’s page) or the slot’s', async () => {
+  const slot = {} as HTMLElement;
+  const states = () => script.lives.map((life) => `${life.type}:${life.state}`);
+  // The page goes: the flow's cleanup runs before its slots' (Svelte tears an effect's children down in order).
+  const a = setup({});
+  await a.store.refresh();
+  const first = a.make({ kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: null });
+  const stop = first.start();
+  await first.load(a.store.event);
+  const unmountCard = first.attachCard(slot);
+  const unmountWallet = first.attachWallet(slot);
+  assert.deepEqual(states(), ['expressCheckout:mounted', 'payment:mounted']);
+  stop();
+  assert.deepEqual(states(), ['expressCheckout:destroyed', 'payment:destroyed']);
+  assert.doesNotThrow(() => {
+    unmountCard?.();
+    unmountWallet?.();
+    stop();
+  }, 'a destroyed element is left alone');
+
+  // The slot goes first (the card form closed): unmounted, then destroyed with the flow.
+  const b = setup({});
+  await b.store.refresh();
+  const second = b.make();
+  const stopB = second.start();
+  await second.load(b.store.event);
+  second.attachCard(slot)?.();
+  assert.deepEqual(states(), ['expressCheckout:created', 'payment:unmounted']);
+  stopB();
+  assert.deepEqual(states(), ['expressCheckout:destroyed', 'payment:destroyed']);
 });

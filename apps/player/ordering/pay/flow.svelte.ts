@@ -171,7 +171,12 @@ export class PayFlow {
     void this.cardGroup?.update({ amount });
   }
 
-  /** `{@attach}` for the wallet's slot: the Express Checkout Element mounts there once Stripe is ready. */
+  /**
+   * `{@attach}` for the wallet's slot: the Express Checkout Element mounts there once Stripe is ready. Its teardown
+   * unmounts it only while it's still this flow's: when the component goes, the flow's own cleanup (`start`'s stop)
+   * runs first and destroys the elements, and Stripe throws on any use of a destroyed one, which would stop Svelte's
+   * update half done (the Order page kept «Cancel·la la comanda» after its order expired).
+   */
   readonly attachWallet = (node: HTMLElement): (() => void) | undefined => {
     const element = this.stripeState === 'ready' ? this.walletElement : null;
     if (element === null) return undefined;
@@ -184,17 +189,17 @@ export class PayFlow {
       }, WALLET_WAIT_MS);
     });
     return () => {
-      element.unmount();
+      if (this.walletElement === element) element.unmount();
     };
   };
 
-  /** `{@attach}` for the card form's slot. */
+  /** `{@attach}` for the card form's slot (its teardown as the wallet's). */
   readonly attachCard = (node: HTMLElement): (() => void) | undefined => {
     const element = this.stripeState === 'ready' ? this.cardElement : null;
     if (element === null) return undefined;
     element.mount(node);
     return () => {
-      element.unmount();
+      if (this.cardElement === element) element.unmount();
     };
   };
 
@@ -402,16 +407,19 @@ export class PayFlow {
     this.walletTimer = null;
   }
 
+  /** Once per element: they're forgotten first, so a slot's teardown that comes after leaves them alone. */
   private destroyElements(): void {
-    this.walletElement?.destroy();
-    this.cardElement?.destroy();
+    const { walletElement, cardElement } = this;
     this.walletElement = null;
     this.cardElement = null;
     this.walletGroup = null;
     this.cardGroup = null;
+    walletElement?.destroy();
+    cardElement?.destroy();
   }
 
   private dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     this.clearWalletTimer();
     if (this.doneTimer !== null) {
