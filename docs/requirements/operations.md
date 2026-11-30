@@ -1,6 +1,6 @@
 # Operations
 
-Where things run and what must never fail: the cloud, the laptop, the tablet and the phones, the public feed's privacy, Plan B and the fallbacks, the free tier, storage, rehearsals and the day itself.
+Where things run and what must never fail: the cloud, the laptop, the tablet and the phones, the public feed's privacy, Plan B and the fallbacks, the free tier, storage, ordering through comandes, rehearsals and the day itself.
 
 - Every rule here comes from [event.md](../event.md). Why a rule is the way it is, and what it replaced, is in [decision-log.md](../decision-log.md).
 - "(pending U19)" points to [open-questions.md](../open-questions.md); the rule states the default in force meanwhile.
@@ -119,14 +119,26 @@ _From the Sound engine and Backend handoffs; timeline.md › Risks._
 - **2026:** 135 songs (D269), about 47 MB each, plus the shared Hold, break, voice and effect sounds: 2,772 blobs, 8.04 GB, under the free tier (28 Nov, after D269's renumber). Last year's files and the old folder layout are deleted (D246–D248), and nothing expires by date.
 - **Each file is stored once, by its content (D248):** R2 keys a file by its SHA-256, and each repertoire's private manifest maps its readable paths to those fingerprints. A push uploads only what's missing, a pull rebuilds the laptop's readable folders and checks every hash, and prune deletes only fingerprints no manifest names, after a dry run.
 
+## Ordering through comandes
+
+_From D401–D405; the plan is in comandes's spec (`docs/spec/README.md` › quina-musical, in github.com/barrakudesbegur/comandes). **Not built yet.**_
+
+- **comandes is a separate app** with its own server. quina's player app and cloud are its clients, through its REST API (OpenAPI 3.1, a typed client, SSE, webhooks). comandes knows nothing about the game (its ADR 0004).
+- **Per Game, the setup data names the comandes event and its two card entries** («Cartró normal», «Cartró especial», D404). The tech rehearsal's Game points at comandes's «Assaig» event, the night's at the Quina's event.
+- **quina's cloud sets the card entries' price and availability** at each round change (D403), with a comandes secret key scoped to those entries. The key never goes in git. Members can set both by hand in comandes, for example while the show laptop is offline (its ADR 0004).
+- **comandes sends order webhooks to quina's cloud,** which sends the order pushes with quina's own key. It's the same push setup as U194's, still open.
+- **Apple Pay (D405):** quina's Worker serves Apple's domain-association file at `/.well-known/apple-developer-merchantid-domain-association` on `quina.barrakudesbegur.org`, the payment-method domain registered with Stripe. It's being added now; Apple Pay is verified again in Stripe once it's served.
+- **comandes's staging** runs in Stripe test mode from Thu 17 Dec (tentative), for development and quina's end-to-end tests.
+
 ## Rehearsals
 
 _From event.md › Timing (Rehearsals)._
 
-- Full-show rehearsals happen on days before the night, never on the day itself: they share the cloud's free daily quota. In 2026 the user runs a tech rehearsal when everything feels ready, and maybe a presenters' rehearsal a day or two before or on the day itself (D82). A rehearsal with no phones costs under 1% of the daily quota; phones are the only big cost.
+- Full-show rehearsals happen on days before the night, never on the day itself: they share the cloud's free daily quota. In 2026 the tech rehearsal is on Tue 22 Dec, tentatively (D404), and maybe a presenters' rehearsal a day or two before or on the day itself (D82). A rehearsal with no phones costs under 1% of the daily quota; phones are the only big cost.
 - **A presenters' rehearsal on the day itself runs laptop-only:** the cloud link stays off and the tablet joins the laptop's hotspot, so it uses none of the cloud's quota and phones never see its songs or prizes.
 - **The night's Game starts fresh** (`&fresh=1`, as always), so a rehearsal's Game is never continued. Players' cards are kept, since they're saved per edition.
 - A tech rehearsal on an earlier day keeps the full setup: the cloud link and real phones.
+- **The tech rehearsal is joint with comandes (D404):** ordering runs on the real comandes server in Stripe live mode, on a separate «Assaig» event, and its small real payments are refunded afterwards.
 - They use this year's Pool, the real plan, the tablet, the Wii remote, real phones, and the spare laptop.
 - A rehearsal is its own Game in the same edition, so phones keep their cards.
 

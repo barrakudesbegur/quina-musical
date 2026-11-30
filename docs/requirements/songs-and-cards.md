@@ -138,6 +138,11 @@ _From event.md › The cards (Prices); the user's answer to U5._
 - **2026 uses 2025's prices** (D69): 1.50 € a round and 5 €.
 - Both prices come from the setup data, never from code: a price rule per card type in `card-types.json` (per regular round still to play for normal cards, fixed for special cards), read through one shared helper (D64). Prices are never printed on the cards.
 - The projector shows only the coming round's card price ([screens.md › Projector](screens.md#projector)). Until a price is set, it shows none.
+- **When a card can be sold (D403):** while a round is played, the card type that plays it is off sale; the other type sells. Between rounds, each type sells at the coming round's price. With D192's order:
+  - during Quines 1–5 and 6–10, normal cards are off sale and special cards sell at 5 €;
+  - during the Desgraciat, special cards are off sale and normal cards sell at 7.50 € (Quina 6's price);
+  - normal cards are off sale during Quina 10 and never sold after it; special cards stop once the Especial starts.
+- **Ordered cards (D401):** comandes sells the cards as two menu entries, «Cartró normal» and «Cartró especial». quina's cloud sets each one's price and availability at every round change, from the same setup data and helper; off sale shows as unavailable, never as sold out. Which comandes event and entries a Game uses is in its setup data ([operations.md › Ordering through comandes](operations.md#ordering-through-comandes)). **Not built yet.**
 
 ## The printed QR
 
@@ -147,4 +152,5 @@ _From event.md › The cards, Players' phones; the decisions doc › Player app.
 - The edition tag is the same as the Game plan's edition, so phones keep each year's cards apart.
 - Last year's links show "Aquest cartró és de l'any passat".
 - The QR keeps its own white background, so it scans on any paper colour.
+- **A table's QR** is another kind of link, `quina.barrakudesbegur.org/26/t/<tableId>` with comandes's table id (D406), for example `/26/t/k7m2q`, on its own path so it's never read as a card. The id is 5 lowercase Crockford base32 characters, unique within an event and kept when the venue map is copied, so the printed table QRs also work at the «Assaig» rehearsal and later events. See [screens.md › Player app](screens.md#player-app) (Ordering). **Not built yet.**
 - The address points at the new app since 25 Nov (D76); last year's app lives on at its GitHub Pages address. A printed card is checked against it once the cards are printed.

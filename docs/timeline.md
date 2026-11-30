@@ -2,7 +2,7 @@
 
 **The night is Sunday 27 December 2026.** The playlists were made final on **Friday 27 November**, earlier than the planned 1 December (D230). Everything below is planned backwards from the cards and the night. The orchestrator keeps this page current; sessions plan their queues against it.
 
-**Only the user's dates are dates:** the final playlists (Fri 27 Nov), the cards made on 4–5 Dec (D83), and the night (Sun 27 Dec). Rehearsals have no fixed dates (D82): a tech rehearsal when everything feels ready, and maybe a presenters' one a day or two before the night or on the day. Cards are sold only on the night (D71).
+**Only the user's dates are dates:** the final playlists (Fri 27 Nov), the cards made on 4–5 Dec (D83), the night (Sun 27 Dec), and, tentatively, comandes's three dates with the tech rehearsal on Tue 22 Dec (D404; the user: "I don't care about the dates, I will adjust later, those are fine"). The presenters' rehearsal has no fixed date (D82): maybe a day or two before the night or on the day. Cards are sold only on the night (D71), never a type during a round it plays (D403).
 
 ## The critical path
 
@@ -18,12 +18,14 @@ The playlists → the repertoire prepared and checked → the cards made → the
 | Done (29 Nov) | Both music playlists checked against Spotify: unchanged since their download on 26 Nov; «break» 50 of 50, «pause» 37 of 39 (D106); all prepared and in R2's 2026 manifest, so a spare laptop pulls them (D366) | Orchestrator |
 | **4–5 Dec** | **The cards generated (`npm start -- --repertoire 2026` in apps/cards) in the organizers' layout (D295: A4, three a page, no covers), proofed on a proof sheet (D267) and printed**. No song changes after this | User, Frontend |
 | Then | Hooks approved on the audition page (U14, faster with U56), Signatures vetted, stems rendered, pushed to R2 and both laptops synced; the Pausa, break and Hold music into the repertoire (D268); the night's plan in Admin (U18); the real-device checks (U19) | User, Sound engine, Backend |
+| Mon 14 Dec (tentative, D404) | comandes's API spec frozen; quina builds its ordering screens against a mock of it (their boards first, D401) | comandes-98 |
+| Thu 17 Dec (tentative, D404) | comandes's staging up in Stripe test mode, for development and quina's end-to-end tests | comandes-98 |
 | **22 Dec** | The user has the Wii remote again (D325): the first test with the real one (U220's pairing, the Mac app's reader, the reconnect, the range); a tech rehearsal includes the remote only from then | User |
-| When ready (D82) | The tech rehearsal: a whole show with this year's repertoire, the real plan, the tablet, the Wii remote and real phones | User, everyone |
+| **Tue 22 Dec** (tentative, D404) | The tech rehearsal, joint with comandes: a whole show with this year's repertoire, the real plan, the tablet, the Wii remote and real phones; ordering on the real comandes server in Stripe live mode, on its separate «Assaig» event, with the small real payments refunded afterwards | User, everyone, comandes-98 |
 | After the tech rehearsal | **Code freeze:** only fixes for what a rehearsal found. Every deploy changes what the printed QR codes open | All sessions |
 | A day or two before, or on the day | Maybe a presenters' rehearsal (D82), without eating the night's cloud quota | Presenters |
 | Sat 26 Dec | Set up, run the preflight, sound check | Organizers |
-| **Sun 27 Dec** | **The night**; cards sold at the start and during it | |
+| **Sun 27 Dec** | **The night**; cards sold at the start and during it, never a type during a round it plays (D403) | |
 
 ## The user's items
 

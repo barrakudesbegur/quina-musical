@@ -219,6 +219,8 @@ The research (docs/research/reports/push-notifications.md, 27 Nov) recommended s
 - (b) One silent notification per phone, updated in place at each landing, opt-in, Android first. About 3–5 days across Backend and Frontend, after the night's core is stable.
 - (c) Only the two-message version (the Descans ending, a thank-you).
 
+Order pushes (D401) will go through quina's cloud with quina's own key, on comandes's webhooks, so they share this push setup. That doesn't answer U194: song pushes are still this question.
+
 ### U195 · Do winners ever leave without collecting their prize?
 If they do, a reminder to an uncollected winner is the one push message with real value (U194), and Admin's winners list would need a "collected" mark.
 - (a) No, or very rarely.

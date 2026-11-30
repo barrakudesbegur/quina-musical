@@ -745,7 +745,7 @@ By: the user. Source: open-questions.md › Answered (U25); the 2025 price sheet
 The 2025 price sheet lists the special card (5 €) for "Quina especial i quina del desgraciat". It corrects event.md's "the Desgraciat uses normal cards too, as far as we remember". Whether one special card plays both rounds in 2026 is pending U26; meanwhile the plan's Desgraciat plays special cards.
 By: the user (a 2025 fact). Source: the 2025 price sheet (organizers' files); the user's answers of 2026-11-25. Lives in: event.md › The cards; requirements/songs-and-cards.md › Card types; requirements/game-rules.md › The Quina del Desgraciat.
 
-### D71 · Cards are sold on the night · 2026-11-25 · Active
+### D71 · Cards are sold on the night · 2026-11-25 · Amended by D403
 Cards are sold only on the night: at the start, and during it. Printing takes a few hours at a local print shop. The timeline's "sold from about 12 December, printed in about a week" was the orchestrator's assumption, never the user's. Answers U4; the print date is pending U28.
 By: the user. Source: open-questions.md › Answered (U4). Supersedes: the timeline's default for U4. Lives in: event.md › The cards; requirements/songs-and-cards.md › Generating and printing; docs/timeline.md.
 
@@ -753,7 +753,7 @@ By: the user. Source: open-questions.md › Answered (U4). Supersedes: the timel
 The projector doesn't show how many cards still stand (the count includes unsold cards); the console does. A fallen card shows the sitting nino; the squashed nino stays for a failed Check. Answers U7.
 By: the user. Source: open-questions.md › Answered (U7). Lives in: requirements/screens.md › Projector, Player app.
 
-### D73 · The player app is one home screen with two corner buttons and drawers · 2026-11-25 · Active
+### D73 · The player app is one home screen with two corner buttons and drawers · 2026-11-25 · Amended by D401
 The tabs go away, and no fallback layout stays in the code. The drawers' current content breaks the visual hierarchy and the prizes drawer isn't liked: the designer (Frontend) makes several proposals for the drawers' content, the prizes drawer and the corner buttons' style, and the user picks. The corner icons must share one style: the best so far is the sky-blue box with a pink ribbon (option C) with a taller lid skirt, and the Horari button needs a better icon. Answers U10 and U8; the pick is U30.
 By: the user. Source: open-questions.md › Answered (U8, U10). Lives in: requirements/screens.md › Player app.
 
@@ -789,7 +789,7 @@ By: the user. Source: open-questions.md › Answered (U32); the user's answers o
 A special card bought before the Desgraciat also plays the Quina Especial. The projector shows its 5 € before each of the two rounds, for players who don't have one yet. Answers U26.
 By: the user. Source: open-questions.md › Answered (U26). Amends: D70. Lives in: requirements/game-rules.md › Cards in play.
 
-### D82 · Rehearsals have no fixed dates · 2026-11-25 · Active
+### D82 · Rehearsals have no fixed dates · 2026-11-25 · Amended by D404
 The user runs a tech rehearsal when everything feels ready. A presenters' rehearsal, if there is one, is a day or two before the night or on the day itself. Answers U27.
 By: the user. Source: open-questions.md › Answered (U27). Supersedes: D59's rehearsal dates. Lives in: requirements/operations.md › Rehearsals; docs/timeline.md.
 
@@ -2459,3 +2459,47 @@ By: the user. Source: the user's message of 29 Nov. Lives in: requirements/show-
 ### D400 · The «+N s» is the Spin the press then plays · 2026-11-29 · Active
 D390's «+N s» (F17: "the seconds the transition will last") showed the Pace's target, `pace.spinSec`, because the planner picked the transition only at the press: in 0.1.4 «+11 s» came before a 4.3 s Spin. So the engine draws the next transition's seed once, ahead, and at every tick plans the coming Spin as the press would, with the same seed; the state carries it (`comingSpin`: the press time and where it lands, for auto-advance's press or for a press now, whose landing moves on as the song plays). The console's «+N s» reads it from its press, rounded up as the countdown counts, and shows nothing until the engine has planned it. Which transitions are picked and how they sound are unchanged (D298); only when the seed is drawn moved. Seen on the Node host: 8 presses by hand and 5 auto-advanced Spins, each «+N s» the number its countdown started from. Left as it is: during the Spin the ring's fill still spans the Pace's target, so the fill can start partly empty or full while the number is right.
 By: the user (F17's rule); the orchestrator (the how, on the build agent's report). Source: the user's message of 29 Nov; the build agent's report of 29 Nov. Amends: D390. Lives in: requirements/screens.md › Console.
+
+### D401 · Ordering from the tables: a separate app, comandes, called by quina's player app · 2026-11-29 · Active; design first, nothing built
+The organizers' request of 27 Nov (until now in ideas.md), the user on 29 Nov: "i want to build a separate app, that quina-musical connects to via a gRPC or fully typed rest api", for "this year", the night of 27 Dec 2026. **comandes** is its own repo and stack (github.com/barrakudesbegur/comandes), for every Barrakudes event, designed by the session comandes-98; its decisions are in its GLOSSARY.md and docs/adr, its spec in docs/spec. Its API is REST with OpenAPI 3.1 (its ADR 0002), with a typed TS client, SSE and webhooks. quina's part:
+- **The player's ordering screens live in quina's player app** (the user's (a)): the menu, the cart and checkout, and the player's orders, calling comandes's API.
+- **Players stay anonymous:** a per-event customer token kept on the phone, in localStorage plus a cookie copy. No account.
+- **Paying from the phone:** Stripe's Express Checkout Element (Apple Pay, Google Pay) with a card form on the same page, on the Barrakudes association's Stripe account, with no redirect.
+- **Push for orders:** quina's cloud sends it with quina's own key, acting on comandes's webhooks; comandes never pushes to the player app. It shares its setup with U194's push, which stays open.
+- **The two corner buttons** become one for orders and one for the game's info, with the prizes and the schedule inside (the user's idea of 27 Nov, now planned).
+- **Design first:** boards for the user before any code.
+- **Still open:** how cards bought through comandes reach the cards in play. Until the user decides, the tech keeps entering the ranges (D234).
+By: the user (to quina-musical-f4); the API's shape is comandes-98's. Source: the user's messages of 27 and 29 Nov; comandes's docs/spec (30 Nov). Amends: D73 (the corner buttons, once built). Lives in: requirements/screens.md › Player app (Ordering); requirements/operations.md › Ordering through comandes; event.md › Money.
+
+### D402 · The table link: `quina.barrakudesbegur.org/26/t/<label>` · 2026-11-30 · Superseded by D406
+The user's pick of 30 Nov. Relayed by comandes-98, the user: "we will make another type of qr, it has the table as arguments and saves it in the player data on browser (he can edit it in settings), and it is pre-selected when placing orders." The table has its own path (`/t/`), so a numeric label is never read as a card (`/26/123`). A label is short free text and may hold emojis (comandes's Table). The phone keeps it with the player's data, Ajustos edits it, and an order preselects it. The 3D-printed corn-seed bowls with the table's QR are only an idea, with no print deadline.
+By: the user. Source: the user's message of 30 Nov; comandes-98's relay of 30 Nov. Implements: D401. Lives in: requirements/screens.md › Player app (Ordering); requirements/songs-and-cards.md › The printed QR; GLOSSARY.md (Table link).
+
+### D403 · Cards are off sale while a round of their type is played · 2026-11-30 · Active
+The user, 30 Nov: "cards cannot be sold during rounds (exept if the card type is from a different round)". The reading of it (quina-musical-f4's, sent to comandes-98): while a round is being played, the card type that plays it can't be sold; another type can; between rounds, a type sells at the coming round's price (D61). With D192's order (Quines 1–5, the Desgraciat, the Descans, Quines 6–10, the Especial):
+- during Quina 3, normal cards are off sale and special cards sell at 5 €;
+- during the Desgraciat, special cards are off sale and normal cards sell at 7.50 € (Quina 6's price);
+- normal cards stop after Quina 10 (off sale during it, and no regular round is left after it); special cards stop once the Especial starts.
+quina's cloud sets each card entry's price and availability in comandes (D401, D404), so ordered cards follow the same rule.
+By: the user; the reading quina-musical-f4's. Source: the user's message of 30 Nov. Amends: D71 ("at the start, and during it"). Lives in: event.md › The cards (Sales); requirements/songs-and-cards.md › Prices.
+
+### D404 · comandes's dates, and the tech rehearsal on Tue 22 Dec on a separate «Assaig» event · 2026-11-30 · Active; the dates tentative, the user may adjust them
+Relayed by comandes-98 on 30 Nov; the user: "I don't care about the dates, I will adjust later, those are fine."
+- **Mon 14 Dec:** comandes's API spec frozen; quina builds against a mock of it.
+- **Thu 17 Dec:** comandes's staging runs in Stripe test mode, for development and quina's end-to-end tests.
+- **Tue 22 Dec:** the joint tech rehearsal of quina and comandes, on the real comandes server in Stripe live mode, on a separate «Assaig» event. Its small real payments are refunded afterwards.
+So quina's setup data names the comandes event and its two card entries («Cartró normal», «Cartró especial») per Game: the rehearsal's Game points at «Assaig», the night's at the Quina's event. The tech rehearsal now has a date, tentative; the presenters' rehearsal stays as D82 says.
+By: the user. Source: comandes-98's relay of 30 Nov. Amends: D82 ("no fixed dates", for the tech rehearsal). Lives in: docs/timeline.md; requirements/operations.md › Rehearsals, Ordering through comandes.
+
+### D405 · Apple Pay's domain file is served from quina's Worker now · 2026-11-30 · Active; being built
+The user's pick of 30 Nov: quina's Worker serves Apple's domain-association file (`/.well-known/apple-developer-merchantid-domain-association`) now, so Apple Pay works on `quina.barrakudesbegur.org`, which is registered with Stripe as a payment-method domain. On 30 Nov the address returned index.html, so Apple Pay is verified again in Stripe once the file is served. quina-dev was retired on 29 Nov (D337), so only the QR domain is registered.
+By: the user (to quina-musical-f4). Source: the user's message of 30 Nov. Implements: D401 (paying). Lives in: requirements/operations.md › Ordering through comandes.
+
+### D406 · The table link carries comandes's table id, not its label · 2026-11-30 · Active; not built
+The user, correcting D402 on 30 Nov: "The table link /26/t/<label> this is wrong. we should use the table id. labels can change and an id is short and ascii". So:
+- the table link is `quina.barrakudesbegur.org/26/t/<tableId>`, with comandes's table id, for example `/26/t/k7m2q`;
+- the phone saves the table id, and shows the table's label from comandes's table list;
+- the player changes the table in Ajustos by picking from that list;
+- an order sends the table id: a delivery is `handover: { kind: "delivery", tableId }`, or `{ kind: "delivery", place }` for free text. comandes keeps the label the order had when placed.
+The path stays `/t/`, so the link is never read as a card (`/26/123`). A label is still short free text that may hold emojis (comandes's Table), but it's only what the phone shows, never the link. **The id, as comandes-98 settled it (30 Nov):** 5 lowercase Crockford base32 characters with no i, l, o or u, such as `k7m2q`, with no prefix. It's unique within an event and kept when the venue map is copied, so the QRs printed for the Quina also work at the «Assaig» rehearsal and at later events that copy the map. Labels can change; ids never do. The list is comandes's `GET /events/{id}/tables` (`{ id, label, areaId }`): the phone shows the label from it, and Ajustos picks from it.
+By: the user; the id's shape comandes-98's. Source: the user's message of 30 Nov; comandes-98's relay of 30 Nov. Supersedes: D402. Lives in: requirements/screens.md › Player app (Ordering); requirements/songs-and-cards.md › The printed QR; GLOSSARY.md (Table link).

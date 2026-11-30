@@ -187,6 +187,10 @@ The setup and fixes page for organizers: cards in play, rounds, prizes, sponsors
 The app players open on their phones from the QR code on their card, following their own cards.
 _Avoid_: Mobile view, PWA (in conversation)
 
+**Table link**:
+A table's QR link, `quina.barrakudesbegur.org/26/t/<tableId>` (for example `/26/t/k7m2q`), carrying comandes's table id: 5 lowercase Crockford base32 characters, unique within an event and kept when a venue map is copied (D406). The phone saves the id, shows the table's label from comandes's table list, and an order preselects it and sends the id. A label is short free text that may hold emojis, and can change, so it never goes in the link. Orders themselves belong to comandes, the bar's ordering app; its terms (Table, Order, Handover…) are in comandes's own GLOSSARY.md.
+_Avoid_: Table number, table label (for the link)
+
 **Manual advance**:
 The auto-advance switched off, so a song lands only when a presenter presses "Següent" (labelled "Avanç manual" on the console). It's a setting that lasts across songs.
 _Avoid_: Aturat, stopped

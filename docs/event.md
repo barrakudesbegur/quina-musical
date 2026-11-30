@@ -37,6 +37,7 @@ This page explains the event: what happens on the night, who does what, and how 
   - 2025 bar prices: water 1.50 €, soft drinks 2 €, beer 2.50 €, mixed drinks 5–6 €, crisps, popcorn and nuts 1–1.50 €, hot chocolate 2 €, a slice of pizza 3 €.
   - 2026's food: crisps, popcorn, salted peanuts, kikos, palitos, olives, corn, cheese, fuet or llonganissa, sandwiches (cheese and ham, or Nutella) and pizza slices. Hot chocolate was considered and dropped; the bar's list of 22 November has cups, spoons and a ladle for broth instead.
 - **The bar takes cash and card.** It has two card terminals and a cash box in the middle. A token system (buy tokens, swap them for drinks) is only used at big parties.
+- **Ordering from the phone** (**new in 2026**, D401): players can order drinks, snacks and cards from their phone, in the player app, through Barrakudes's own ordering app, comandes. They pick it up at the bar or have it brought to their table, and pay from the phone or when it's handed over. Its rules are in comandes's own docs.
 - **Sponsors** give prizes for free, and some give a small amount of money (for example 50 €). We spend it, and our own money, on items for the prize hampers.
 - **Licences:** the association holds the licences needed to play recorded music in public.
 
@@ -102,6 +103,7 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Sales:**
   - Cards are sold only on the night, never before: at the bar, in cash or by card. There's a long queue at the start.
   - During the night, members also sell between the tables. In 2024, going round to sell special cards before the Quina Especial worked very well.
+  - **Never during a round of their own type** (**new rule in 2026**, D403). The user: "cards cannot be sold during rounds (exept if the card type is from a different round)". As read: while a round is played, the card type that plays it can't be sold, and another type can; between rounds, a type sells at the coming round's price. So special cards are off sale during the Desgraciat and the Especial, and normal cards during Quines 1–10.
 - **Knowing which cards are sold:**
   - Cards are printed in stacks of 50. Sellers take cards in order, from one or two stacks, so the sold numbers form ranges.
   - The tech updates the ranges during the night. It's reliable, but not exact: a range can contain unsold cards.
