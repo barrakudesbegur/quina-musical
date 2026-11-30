@@ -211,8 +211,10 @@
     <h3>R1 · Rings, R11 · marks</h3>
     <p class="ds-prose">One even gap all round the whole control, its 3D edge and shadow included, drawn over its neighbours. One value, so two rings never stack.</p>
     <div class="ds-gallery__grid">
-      {#snippet r1()}<Button {...asDefault({ ...ACTIONS.next, size: 'm' }, true)} />{/snippet}
-      {@render cell('default action: orange ring + A (asDefault)', r1)}
+      {#snippet r1()}<Button color="orange" icon="play" label="Acaba la pausa" ring="orange" wii={WII.a} />{/snippet}
+      {@render cell('default action among several (a panel’s button A presses instead of the big one): orange ring + A', r1)}
+      {#snippet r1b()}<Button {...asDefault({ ...ACTIONS.next, size: 'm' }, true)} />{/snippet}
+      {@render cell('a big button that is the default by its place: only A, never the ring (F35, asDefault)', r1b)}
       {#snippet r2()}<Button color="green" icon="podium" iconPlacement="top" label="Començar final" ring="gold" ribbon="Recomanat" />{/snippet}
       {@render cell('recommended: gold ring + ribbon', r2)}
       {#snippet r3()}<Button {...ACTIONS.checkFail} />{/snippet}

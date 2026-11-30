@@ -20,7 +20,8 @@
  *   R7 corners      .ds-corner: the same inset from both sides, centred when the control is too short
  *   R9 long text    .ds-long-text, .ds-clamp-2
  *   R11 marks       recommended (ring gold + .ds-ribbon), suggested (data-variant="dashed": the 3D edge dashed too),
- *                   default action (ring orange + the A key)
+ *                   default action (ring orange + the A key). The marks pick one control among several; a control that
+ *                   is the main action by its place (the console's big buttons) wears none: only the A key (F35)
  * Browsers: the latest Chrome and Safari only (D219).
  */
 

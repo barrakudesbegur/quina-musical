@@ -197,12 +197,14 @@ export const SCREENS = {
 } as const satisfies Record<string, readonly ConsoleActionId[]>;
 
 /**
- * The default action's look (D36, B6): the A key, and the orange ring unless the control already shows a cue's ring
- * (gold for «Recomanat» or the celebrate cue, red for the fail cue), so two rings never stack.
+ * A big button that is the default action (D36, B6): only the A key (drawn while a remote is connected). The orange ring
+ * is for picking one control among several (R11; a panel's button that A presses instead of the big one: PausePanel,
+ * StandingPanel); the console's big buttons (the cluster's, the Check's, the pads') never wear it, being the default by
+ * their place (the user's F35, 30 Nov). A cue's own ring (gold, red) stays.
  */
 export function asDefault<P extends ConsolePreset>(preset: P, isDefault: boolean): P {
   if (!isDefault) return preset;
-  return { ...preset, ring: preset.ring ?? 'orange', wii: WII.a };
+  return { ...preset, wii: WII.a };
 }
 
 /** The notes (E4, Notice): the pace's recovery note and the review's warning on orange's tint; the pads' private strip

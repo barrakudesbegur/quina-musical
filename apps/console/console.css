@@ -4464,9 +4464,10 @@ kbd {
 
 /* ---- the Wii remote: the default action, the badges, the Comandament dialog ----------------------------- */
 
-/* The default action's control (logic/default-action.ts) carries the orange ring (ANIMATIONS.md › default-move): the
-   shared R1 resource (packages/ui/ds/resources.css), from asDefault() on a Button or data-ring on the panels' plain
-   buttons, which have no hard shadow below and the controls' smaller corners. */
+/* The default action's control (logic/default-action.ts), when it is a panel's button that A presses instead of the
+   big one (PausePanel, StandingPanel), carries the orange ring (ANIMATIONS.md › default-move): the shared R1 resource
+   (packages/ui/ds/resources.css), data-ring on those plain buttons, which have no hard shadow below and the controls'
+   smaller corners. The big buttons never wear it (F35: asDefault() gives them only the A key). */
 .action[data-ring] {
   --ds-radius: var(--radius-md);
 }

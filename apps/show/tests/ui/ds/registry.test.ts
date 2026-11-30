@@ -4,7 +4,7 @@
 // - its icon is a drawing the app's icon set has; its sound a class the app's sprite has;
 // - every note on its fill reads at 4.5:1 or better (D2's table), from the CSS's own values;
 // - no two controls on one screen share a Wii key;
-// - asDefault adds the orange ring and the A key, and never stacks a ring on a cue's.
+// - asDefault adds only the A key (no orange ring on a big button, F35), and keeps a cue's own ring.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONCEPTS } from '../../../../../packages/ui/concepts.ts';
@@ -86,10 +86,10 @@ test('no two controls on one screen share a Wii key', () => {
   }
 });
 
-test('asDefault: the A key and the orange ring, never on top of a cue ring', () => {
+test('asDefault: only the A key, no orange ring on a big button (F35); a cue keeps its own ring', () => {
   assert.equal(asDefault(ACTIONS.next, false), ACTIONS.next);
   const next = asDefault(ACTIONS.next, true);
-  assert.equal(next.ring, 'orange');
+  assert.equal('ring' in next ? next.ring : undefined, undefined);
   assert.deepEqual(next.wii, WII.a);
   assert.equal(asDefault(ACTIONS.checkCelebrate, true).ring, 'gold');
   assert.equal(asDefault(ACTIONS.checkFail, true).ring, 'red');

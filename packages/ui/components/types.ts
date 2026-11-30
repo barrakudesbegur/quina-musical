@@ -43,8 +43,9 @@ export const PALETTE_COLORS = [
 /** The on pattern (R3): drawn while the control is on, panning; never while it's off, disabled or locked. */
 export type Pattern = 'none' | 'stripes' | 'dots';
 
-/** The ring round the whole control (R1): the default action's orange, gold (recommended, the celebrate cue), the
- *  fail cue's red. One value, so two rings never stack. */
+/** The ring round the whole control (R1): the default action's orange (only where A picks one control among several,
+ *  never on a big button that is the main action by its place, F35), gold (recommended, the celebrate cue), the fail
+ *  cue's red. One value, so two rings never stack. */
 export type Ring = 'orange' | 'gold' | 'red';
 
 /** An icon by the name of its drawing, from the one family (H1: packages/ui/icons/line.ts). */

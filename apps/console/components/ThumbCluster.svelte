@@ -19,8 +19,9 @@
   bottom, reached by holding it (HoldModeButton, on the generic TwoLevelButton): Parlem → Pausa (`pause`), Aguanta → Suspens (`suspense`,
   landing when let go). Següent stays at the bottom, under the thumbs.
   While a Wii remote is connected each button shows its Wii button (WiiBadge): 1·2 held on Enrere, −+ and B on
-  Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Comença la
-  quina») when it's the default action (data-default).
+  Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Comença la quina»)
+  when it's the default action. The big buttons never wear the orange ring (the user's F35): it marks the one control A
+  presses among several (R11), and the big place is A's by itself.
   The Desgraciat's finale (logic/finale.ts; the Consola-Desgraciat-Final board): in that round the claim slot is «Final
   a l'escenari» (podium icon), which grows as fewer stand (`data-finale`: the top row widens, Enrere stays small at its
   top) and opens the finalists' pad; once the finale is on it is «+ Finalista». With one finalist left, Següent's place
