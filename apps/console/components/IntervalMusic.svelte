@@ -15,10 +15,11 @@
   place) from the press until the new track takes over (its `sinceMs` changes), or CONSOLE.intervalSkipBusyMs at most.
   The cover crossfades when the track (or the throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip,
   music-cover-swap.
-  Layout: the song keeps a usable width (10rem); where the picker and the skip don't fit beside it (the tablet's
-  1180 × 820), the two go together to a row of their own under the song, the skip still at the picker's right; on a
-  narrow panel (a phone) that row runs under the cover too. Nothing in the panel moves while it plays: the skip's busy
-  dots take its icon's room (its size never changes), and it keeps its place while a throw song hides it.
+  Layout: the song keeps a usable width (12rem); where the picker and the skip don't fit beside it (the tablet's
+  1180 × 820 and 1280 × 800), the two go together to a row of their own under the song, the skip still at the
+  picker's right; on a narrow panel (a phone) that row runs under the cover too. Nothing in the panel moves while it
+  plays: the skip's busy dots take its icon's room (its size never changes), and it keeps its place while a throw song
+  hides it.
 -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
@@ -124,8 +125,9 @@
     grid-area: 1 / 1;
   }
 
-  /* The song and the side share a row while the song keeps 10rem; else the side goes to a row of its own under the
-     song (the tablet's 1180 × 820, where the song had 90 px: «Trem…», F49), the skip still at the picker's right */
+  /* The song and the side share a row while the song keeps 12rem; else the side goes to a row of its own under the
+     song (the tablet's 1180 × 820, where the song had 90 px: «Trem…», F49; and 1280 × 800, where 10rem still cut
+     «AL GOLPITO»), the skip still at the picker's right */
   .interval-music__body {
     display: flex;
     flex: 1 1 0;
@@ -137,7 +139,7 @@
 
   .interval-music .now-playing__song {
     flex: 1 1 0;
-    min-width: 10rem;
+    min-width: 12rem;
   }
 
   /* A phone: under the song, beside the cover, the side has no room; it takes the panel's width under both */
