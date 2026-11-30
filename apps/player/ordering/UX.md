@@ -641,12 +641,13 @@ The corner's accessible name follows: «Barra: comanda 23, llesta», «Barra: 3 
 
 When an order turns ready (or taken) and the bar drawer isn't showing its Order page:
 
-- **On the home:** a green floating pill rises from the right corner and sits just above it, right-aligned to the
-  column: «La 23 és llesta!», with «Passa a la barra» (or «Te la portaran») on a second line. A tap opens the bar drawer
-  on that Order page. It stays until the order is handed over, or until the player opens that order (then the badge
-  keeps the state).
-- **«+ Cartró» and the card hint** move up by the pill's height while it shows (they're centred, the pill is at the
-  right; on a 360 px phone they would touch).
+- **On the home:** a green floating pill rises from the right corner and sits just above the «Barra» corner,
+  right-aligned to the column: «La 23 és llesta!», with «Passa a la barra» (or «Te la portaran») on a second line. A tap
+  opens the bar drawer on that Order page. It stays until the order is handed over, or until the player opens that
+  order (then the badge keeps the state).
+- **The home makes room for it** while it shows (`.player[data-ready-pill]`, `--ready-pill-room`): the cards' last row
+  and the home's bottom fade clear it, and the card hint pointing down sits above it. «+ Cartró» stays where it is: the
+  pill is over the corner's quarter, not beside «+ Cartró».
 - **With any drawer open** (Info, Ajustos, the pad): the same pill shows as a banner at the top of that drawer, under its
   title (the Sheet's new `banner` slot), so it's never hidden by the modal backdrop. A tap closes that drawer stack and
   opens the bar drawer on the order.
@@ -687,7 +688,7 @@ The player app's own moments win. The ordering moment waits for a quiet window:
 | «Demana» (pay at handover) | The button `busy` | The order and its **number** (never invented) | Refused: `bar-pop` back if it had pushed, the Notice, the button shakes; the cart is untouched |
 | «Demana i paga» / Apple Pay | The button `busy`, then the Order page as soon as Stripe confirms («Pagada ✓», the number placeholder rolling) | The **number** and «Rebuda» (from comandes's stream, after Stripe's webhook) | If the stream says otherwise (a refund, a cancellation), the page follows it with its animation |
 | Cancel | The stamp «CANCEL·LADA», «Cancel·lant…» | The confirmation | Refused: the stamp lifts off (`order-cancel` reversed), a Notice |
-| «Avisa'm» | The switch on | The subscription stored (`POST /push/orders`) | Fails: the switch slides back off, «No s'ha pogut activar l'avís.» |
+| «Avisa'm» | The switch on | The subscription stored (`POST /push/subscriptions` `{ eventId, customerId, customerProof, subscription }`: a phone follows its customer at an event) | Fails: the switch slides back off, «No s'ha pogut activar l'avís.» |
 | Menu changes (price, availability) from the stream | Applied at once to the menu and the cart lines | — | The row's chip changes; a price ticks; a cart line shows the change |
 | Order status from the stream | Applied at once | — | A `seq` gap reloads the orders (`GET /orders`) |
 
@@ -776,7 +777,11 @@ podem demanar el DNI.»).
 - **A row that explains first, then the browser's prompt** (the double-permission pattern): «Avisa'm quan sigui
   llesta», sub «Amb una notificació, encara que tanquis l'app», and a Switch. Turning it on calls
   `Notification.requestPermission()` (or `pushManager.subscribe`) **directly in the tap's handler**, since iOS needs
-  the gesture, then `POST /push/orders` with `{ eventId, orderId, subscription }` (agent C).
+  the gesture, then `POST /push/subscriptions` with `{ eventId, customerId, customerProof, subscription }`: a phone
+  follows its customer at an event, so every order of that customer there reaches it (agent C). `customerProof` is
+  comandes's proof of the customer id (ids aren't secret); without a good one the cloud answers 403, and the phone asks
+  comandes for it again (`GET …/customers/me`) and sends it once more. Off: `DELETE /push/subscriptions` with
+  `{ eventId, customerId, customerProof, endpoint }`.
 - **Where it shows:**
 
 | Browser | Row |

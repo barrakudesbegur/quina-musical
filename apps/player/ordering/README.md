@@ -65,11 +65,12 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 **For push (agent H):** `store.pushKey` (null: no «Avisa'm»), `store.eventId`, `store.customerId` and
 `store.customerProof` (from the first order's `customer`, or `GET …/customers/me`), `store.refreshCustomerProof()`,
 `store.onOrderChange`, and `orderPushPath` in @quina/protocol. The cloud's routes are `POST`/`DELETE
-/push/subscriptions` with `{ eventId, customerId, customerProof, subscription }`: the proof
+/push/subscriptions` with `{ eventId, customerId, customerProof, subscription }` (DELETE: `endpoint` for
+`subscription`): a phone follows its customer at an event, so every order of that customer there reaches it. The proof
 (`base64url(HMAC-SHA256(cpr_…, "${eventId}.${customerId}"))`, packages/comandes/customer-proof.ts) shows the cloud this
-phone is that customer, since customer ids aren't secret; the token never goes to quina's cloud. «Avisa'm» waits while
-`customerProof` is null; when the cloud refuses the proof, call `refreshCustomerProof()` and subscribe once more with
-the new one.
+phone is that customer, since customer ids aren't secret; the token never goes to quina's cloud. `push.svelte.ts`
+(`pushFor(store)`) reads `store.customerId` and `store.customerProof`, so «Avisa'm» waits while the proof is null; when
+the cloud refuses the proof (403), it calls `refreshCustomerProof()` and sends the follow once more with the new one.
 A notification's `/26/?order=<id>` opens that order (App: the router's `order` route).
 
 ## The bar drawer's screens (agents F, G and H fill them)
