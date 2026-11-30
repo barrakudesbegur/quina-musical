@@ -2444,23 +2444,7 @@
   }
 }
 
-/* ---- hold and pause ----------------------------------------------------------------------------------- */
-.hold-panel {
-  border-color: var(--color-line);
-  background: var(--color-surface-private);
-}
-
-.hold-panel__reason {
-  font-size: var(--text-xl);
-  font-weight: var(--font-weight-strong);
-}
-
-.hold-panel__actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
+/* ---- pause ---------------------------------------------------------------------------------------------- */
 .pause-panel {
   background: var(--color-accent);
   color: var(--color-on-accent);

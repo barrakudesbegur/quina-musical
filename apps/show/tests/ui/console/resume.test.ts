@@ -1,19 +1,14 @@
-// «Reprèn» and Parlem off (D347): over a song both end the Hold; with no song (Hold music, the fail music, a bed),
-// Parlem off only ends Parlem and «Reprèn» starts the next song.
+// Parlem off (D347): a tap on the active Parlem or Aguanta ends the Hold (the «En espera» panel and its «Reprèn» went,
+// F39); with no song (the fail music), Parlem off only ends Parlem and «Següent» starts the next song.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resumeCommand, holdPress } from '../../../../console/logic/hold-modes.ts';
+import { holdPress } from '../../../../console/logic/hold-modes.ts';
 
-const song = { songId: 4, title: 'A song', artist: 'Someone' };
-
-test('«Reprèn» over a song ends the Hold, as Parlem off does', () => {
-  assert.deepEqual(resumeCommand({ current: song }), { cmd: 'hold', args: { on: false } });
-  assert.deepEqual(holdPress('talk', 'talk'), { on: false });
-});
-
-test('«Reprèn» with no song starts the next one; Parlem off there only ends Parlem', () => {
-  assert.deepEqual(resumeCommand({ current: null }), { cmd: 'next' });
+test('a tap on the active mode ends the Hold; on the other one switches to it', () => {
   assert.deepEqual(holdPress('talk', 'talk'), { on: false }, 'Parlem off stays hold {on: false}: the engine keeps the music');
+  assert.deepEqual(holdPress('stay', 'stay'), { on: false });
+  assert.deepEqual(holdPress('stay', 'talk'), { on: true, duck: false });
+  assert.deepEqual(holdPress('talk', null), { on: true, duck: true });
 });
 
 test("the safety net's alert (D366): after the audio stall, before the rest; the music stopped, or a song that didn't load", async () => {

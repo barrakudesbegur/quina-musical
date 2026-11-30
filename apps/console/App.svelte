@@ -39,7 +39,6 @@
   import CheckPanel from './components/CheckPanel.svelte';
   import Header from './components/Header.svelte';
   import HelperTabs from './components/HelperTabs.svelte';
-  import HoldPanel from './components/HoldPanel.svelte';
   import Icon from './components/Icon.svelte';
   import IntervalPanel from './components/IntervalPanel.svelte';
   import IntervalMusic from './components/IntervalMusic.svelte';
@@ -168,7 +167,6 @@
         <RoundStartPanel />
         <NextSong />
       {:else if flow.scene === 'play'}
-        {#if snap.status === 'hold'}<HoldPanel />{/if}
         <NextSong />
         <PacePanel />
       {:else if flow.scene === 'celebration'}

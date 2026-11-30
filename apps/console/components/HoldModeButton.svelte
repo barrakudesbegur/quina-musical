@@ -9,15 +9,19 @@
   During Pausa Parlem shows on and locked (D128): a padlock and the panning zigzag, never the stripes (#23, 2b853e91);
   a tap ends Pausa. On the Check's board (D368), which has no pause panel, Pausa's end is the default action here: A
   (`isDefault`) in place of its − + corner keys; no orange ring, as on every big button (F35).
+  While its Hold is on in play, how long it has been on («2:19») shows in its top-left corner, placed absolutely (no
+  layout shift); a tap on it again ends the Hold, as «Reprèn» did (the user's F39: the «En espera» panel went). Only in
+  play: a Check's, a Celebration's or the Break's own Parlem has no start time in the state.
   The lock mirror (D234, logic/two-level-lock.ts): every press and let-go of this button here, and of its Wii keys
   (wii/session.ts), tells the engine (`twoLevelHold`); while another console holds it (`twoLevelHeld`), this
   one shows it locked: disabled, the padlock, «la manté <console>» as its note, no pattern (ANIMATIONS.md ›
   hold-locked-elsewhere).
 -->
 <script lang="ts">
+  import { formatCountdown } from '../../../packages/rules/time.ts';
   import { CONSOLE } from '../config.ts';
   import { getConsole, getWii } from '../context.ts';
-  import { suspenseCountdown } from '../logic/countdown.ts';
+  import { elapsedSec, suspenseCountdown } from '../logic/countdown.ts';
   import { modeCommand, secondLevel, type HoldMode } from '../logic/hold-modes.ts';
   import { holderName, LOCK_BUTTON } from '../logic/two-level-lock.ts';
   import type { TwoLevelAction } from '../../../packages/ui/components/hold/two-level.ts';
@@ -59,6 +63,13 @@
   // Usable when either level is: the first one (hold), or leaving the second (a tap while it's on).
   const usable = $derived(enabled || level2.on || level2.canEnter);
   const countdown = $derived(mode === 'stay' && level2.on && model.show.state ? suspenseCountdown(model.show.state, model.show.now) : null);
+  /** How long this mode's Hold has been on (F39), in play, while its second level isn't (Pausa, Suspens have their own). */
+  const elapsed = $derived.by(() => {
+    const state = model.show.state;
+    if (!state || state.scene !== 'play' || !state.hold || active !== mode || level2.on) return null;
+    const clock = formatCountdown(elapsedSec(state.hold.sinceMs, model.show.now));
+    return { text: clock, label: S.cluster.elapsed[mode](clock) };
+  });
   /** The hold reached Suspens and the finger is still down. */
   let escalated = $state(false);
   const note = $derived.by(() => {
@@ -94,6 +105,7 @@
   disabled={!usable || heldBy !== null}
   holdMs={CONSOLE.escalateHoldMs}
   badge={heldBy !== null ? { icon: 'lock', label: S.cluster.heldElsewhereLong(heldBy) } : locked ? { icon: 'lock', label: S.cluster.talkLocked } : null}
+  {elapsed}
   timer={countdown ? S.cluster.suspenseAutoRelease(countdown.secondsLeft) : null}
   pulse={mode === 'stay' && level2.on ? (countdown ? 1 - countdown.remaining : 0) : null}
   data-mode={mode}

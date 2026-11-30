@@ -71,8 +71,8 @@
   <div class="ds-gallery__grid ds-buttons__tall">
     {#snippet t1()}<TwoLevelButton {...ACTIONS.hold} iconPlacement="top" lead="mantén" />{/snippet}
     {@render cell('off (cyan): no pattern', t1)}
-    {#snippet t2()}<TwoLevelButton {...ACTIONS.stay} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" />{/snippet}
-    {@render cell('level 1 on (purple): sunk, stripes panning', t2)}
+    {#snippet t2()}<TwoLevelButton {...ACTIONS.stay} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '2:19', label: 'Aguanta des de fa 2:19' }} />{/snippet}
+    {@render cell('level 1 on (purple): sunk, stripes panning; how long it has been on in the top-left corner (elapsed, F39: placed absolutely, no layout shift)', t2)}
     {#snippet t3()}<TwoLevelButton {...ACTIONS.stay} iconPlacement="top" active={2} level2={{ ...ACTIONS.stay.level2, wii: null }} note="toca per aterrar" timer="s'allibera sol en 8 s" pulse={0.4} />{/snippet}
     {@render cell('level 2 on: the body’s stripes panning, the strip filled with the full colour, the countdown pulsing', t3)}
     {#snippet t4()}<TwoLevelButton {...ACTIONS.hold} iconPlacement="top" active={2} note="en pausa · toca per tornar" badge={{ icon: 'lock', label: 'Parlem queda posat' }} />{/snippet}

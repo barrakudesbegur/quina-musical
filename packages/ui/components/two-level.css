@@ -244,6 +244,35 @@
   height: 100%;
 }
 
+/* ---- the elapsed time: a small pill in the top-left corner (F39: how long Parlem or Aguanta has been on), placed
+   absolutely so the words never move when it appears or its digits change; after the badge when both show ---------- */
+.two-level__elapsed {
+  --corner-size: 26px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--corner-size);
+  padding: 0 8px;
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  pointer-events: none;
+}
+
+.two-level__elapsed[data-after-badge] {
+  left: calc(var(--corner-inset) + 28px + var(--space-1));
+}
+
 /* ---- the meter: a time bar in the body (a Throw song's position; hook throw-on) -------------------------------- */
 :where(.two-level__meter) {
   --meter-width: 86%;

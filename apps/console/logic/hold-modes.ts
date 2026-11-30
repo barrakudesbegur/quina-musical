@@ -1,8 +1,9 @@
 // Parlem and Aguanta, the two ways to stop new songs landing (GLOSSARY.md):
 // - Parlem, the Hold: the music ducks under the presenters' voices;
 // - Aguanta, the Stay: the song keeps playing at full volume.
-// Pressing the active one again releases it; pressing the other one switches mode in place (`hold { duck }`
-// while holding never releases). The active one shows pressed, from the engine's private `hold.ducked`.
+// Pressing the active one again releases it, as the «En espera» panel's «Reprèn» did (that panel went, F39); with no song
+// (the fail music, D347) that only ends Parlem, and «Següent» starts the next song. Pressing the other one switches mode
+// in place (`hold { duck }` while holding never releases). The active one shows pressed, from the engine's private `hold.ducked`.
 // Each button has a second level, reached by holding it (packages/ui/components/hold/two-level.ts): Parlem → Pausa (the Pause),
 // Aguanta → Suspens. A tap while the second level is on leaves it.
 // Pure.
@@ -36,14 +37,6 @@ export function activeHoldMode(state: Pick<ShowState, 'status' | 'hold'> & Parti
 export function holdPress(mode: HoldMode, active: HoldMode | null): CommandFields['hold'] {
   if (active === mode) return { on: false };
   return withDuck(mode === 'talk');
-}
-
-/**
- * What «Reprèn» sends (D347): over a song, the Hold ends and the song plays on (`hold {on: false}`, as Parlem off); with
- * no song (Hold music, the fail music, a bed), the next song starts (`next`). Parlem off there only ends Parlem.
- */
-export function resumeCommand(state: Pick<ShowState, 'current'>): { cmd: 'next' } | { cmd: 'hold'; args: CommandFields['hold'] } {
-  return state.current ? { cmd: 'hold', args: { on: false } } : { cmd: 'next' };
 }
 
 /** What a mode button's second level is now. */

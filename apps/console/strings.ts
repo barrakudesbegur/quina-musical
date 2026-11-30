@@ -3,7 +3,7 @@
 // Maps keyed by protocol vocabulary are Partial with a fallback, so a new reason or command from the engine
 // shows something sensible instead of breaking the build; tests/ui/console/strings.test.ts checks that
 // every known value has its own text.
-import type { AutoSound, BreakSet, HoldReason, MusicSet, PhaseName, RejectReason, ShowStatus, SoundName, SoundTestKind, ThrowSong, VolumeKey } from '@quina/protocol';
+import type { AutoSound, BreakSet, MusicSet, PhaseName, RejectReason, ShowStatus, SoundName, SoundTestKind, ThrowSong, VolumeKey } from '@quina/protocol';
 import { CA } from '../../packages/ui/i18n/ca.ts';
 import { roundShortTitle, roundTitle } from '../../packages/ui/plan.ts';
 import type { AnyCommandName, CelebrationMusic, ClaimStatus, WinKind } from '../../packages/ui/flow.ts';
@@ -97,6 +97,11 @@ export const S = {
     stayNote: 'toca: la cançó segueix',
     /** A pressed Parlem or Aguanta: pressing it again releases the Hold. */
     activeNote: 'prem per reprendre',
+    /** Spoken with the time in its corner (F39): how long the Hold has been on. */
+    elapsed: {
+      talk: (clock: string) => `Parlem des de fa ${clock}`,
+      stay: (clock: string) => `Aguanta des de fa ${clock}`,
+    } satisfies Record<'talk' | 'stay', (clock: string) => string>,
     /** The second levels, reached by holding Parlem or Aguanta. */
     pauseLevel: CA.concepts.pause,
     suspense: CA.concepts.suspense,
@@ -140,7 +145,7 @@ export const S = {
         lastStanding: "Només en queda un dempeus: comproveu-lo",
         held: 'En espera: sense avanç automàtic',
         checking: 'En espera: comprovant un cartró',
-        checkFailed: "En espera: música d'error fins a Reprèn",
+        checkFailed: "En espera: música d'error fins a «Següent»",
         paused: 'Pausa',
         waiting: 'Esperant «Següent»',
       },
@@ -159,7 +164,7 @@ export const S = {
         talk: (since: string) => `Parlem · des de fa ${since}`,
         stay: (since: string) => `Aguanta · des de fa ${since}`,
         checking: (cardId: number | null) => (cardId === null ? 'Comprovant un cartró' : `Comprovant el cartró #${cardId}`),
-        checkFailed: 'Cap cartró vàlid · prem «Reprèn»',
+        checkFailed: 'Cap cartró vàlid · prem «Següent»',
         discarded: 'Cartró descartat',
         paused: (since: string) => `Pausa · des de fa ${since}`,
       },
@@ -414,24 +419,6 @@ export const S = {
     ringWinner: (id: number) => `Últim cartró dempeus · #${id}`,
     ringLabel: 'La final té guanyador: no aterra cap més cançó fins que premeu «Celebrem!»',
     nextDone: "Ja no n'aterra cap: la final s'ha acabat.",
-  },
-
-  hold: {
-    title: 'En espera',
-    reasons: {
-      hold: 'Els presentadors parlen',
-      back: "S'ha desfet l'última cançó",
-      cancel: "S'ha cancel·lat el gir",
-      end: "S'ha acabat la cua de cançons",
-      music: 'En espera',
-      claim: 'Comprovant un cartró',
-      checkFailed: "Comprovació fallida: música d'error fins a «Reprèn»",
-      discarded: 'Cartró descartat',
-      pause: 'Torna de la pausa: Parlem',
-    } satisfies Partial<Record<HoldReason, string>> as Partial<Record<HoldReason, string>>,
-    reasonFallback: 'En espera',
-    since: (clock: string) => `des de fa ${clock}`,
-    resume: 'Reprèn',
   },
 
   pause: {
@@ -1065,8 +1052,6 @@ export const S = {
   icons: { cover: 'Portada' },
 };
 
-/** The text for a hold reason. */
-export const holdReasonText = (reason: HoldReason | string): string => S.hold.reasons[reason as HoldReason] ?? S.hold.reasonFallback;
 /** The label of a command, for toasts. */
 export const commandText = (cmd: string | null): string => (cmd ? S.commands[cmd as AnyCommandName] : undefined) ?? S.commandFallback;
 /** The Catalan reason of a rejection. */

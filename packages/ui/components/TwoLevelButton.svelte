@@ -19,6 +19,8 @@
     draws a bare icon in its top-left corner, no frame, at half opacity, and means the button is locked (the padlock:
     Parlem locked on during a Pausa, or a button held on another console): locked on, the body pans the zigzag,
     never the stripes (#23, 2b853e91);
+  - `elapsed`: how long its level 1 has been on («2:19»), a small pill in the body's top-left corner (after the badge
+    when there is one), absolutely placed so it never moves the words (the console's Parlem and Aguanta, F39);
   - `level2={null}`: no strip; the hold's light sweeps the whole body (the last round's top row).
   `pulse` (0..1) makes the strip pulse while level 2 is on, faster towards 1 (hook suspense-hold); `timer` is the
   strip's countdown text; `meter` a time bar in the body (a Throw song's position); `busy` steps Button's three dots
@@ -59,6 +61,8 @@
     disabled?: boolean;
     holdMs?: number;
     badge?: { icon: IconName; label: string } | null;
+    /** How long level 1 has been on, shown in the top-left corner: `text` drawn («2:19»), `label` spoken. */
+    elapsed?: { text: string; label: string } | null;
     timer?: string | null;
     pulse?: number | null;
     /** What the hold does, for screen readers; by default «Mantén premut per passar a <level 2>». */
@@ -99,6 +103,7 @@
     disabled = false,
     holdMs = 800,
     badge = null,
+    elapsed = null,
     timer = null,
     pulse = null,
     how = null,
@@ -154,7 +159,9 @@
    */
   const bodyPattern = $derived(disabled ? null : badge ? 'zigzag' : (active === 1 || (level2 && level2On)) && pattern !== 'none' ? pattern : null);
   const howText = $derived([badge?.label, how ?? (level2 ? CA.controls.holdFor(level2.label) : null)].filter(Boolean).join('. '));
-  const describedBy = $derived([note ? `${uid}-note` : null, howText ? `${uid}-how` : null, rest['aria-describedby'] ?? null].filter(Boolean).join(' ') || undefined);
+  const describedBy = $derived(
+    [note ? `${uid}-note` : null, elapsed ? `${uid}-elapsed` : null, howText ? `${uid}-how` : null, rest['aria-describedby'] ?? null].filter(Boolean).join(' ') || undefined,
+  );
 </script>
 
 <button
@@ -224,6 +231,11 @@
       </span>
     {/if}
     {#if badge}<span class="two-level__badge ds-corner" data-corner="top-left"><Icon name={badge.icon} alone /></span>{/if}
+    {#if elapsed}
+      <span class="two-level__elapsed ds-corner" data-corner="top-left" data-after-badge={badge ? '' : undefined}>
+        <span class="visually-hidden" id="{uid}-elapsed">{elapsed.label}</span><span aria-hidden="true">{elapsed.text}</span>
+      </span>
+    {/if}
     {#if wii && Wii}
       <span class="button__wii ds-corner" data-size={wii.size ?? 'md'} data-hold={wii.hold || undefined} aria-hidden="true"><Wii spec={wii} /></span>
     {/if}
