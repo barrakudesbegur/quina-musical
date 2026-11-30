@@ -609,6 +609,14 @@ export function unpaidOrderFor(cart: readonly CartLine[], orders: readonly Order
   return null;
 }
 
+/**
+ * The order of this phone still waiting for its payment (paying now, newest first), if any: what a `rateLimited`
+ * refusal points to (comandes lets a customer keep only a couple waiting), «Paga · 2,50 €» on its own page.
+ */
+export function waitingOrder(orders: readonly Order[]): Order | null {
+  return orders.find((order) => order.status === 'awaitingPayment' && order.paymentChoice === 'payNow') ?? null;
+}
+
 /** Whole minutes left before an order awaiting payment expires («Caduca d'aquí a 12 min»), at least 1; null without one. */
 export function minutesLeft(expiresAt: string | undefined, nowMs: number): number | null {
   if (expiresAt === undefined) return null;

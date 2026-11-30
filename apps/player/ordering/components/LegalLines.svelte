@@ -53,6 +53,7 @@
 <style>
   .legal-lines {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
     color: var(--color-text-muted);
     font-size: 0.8125rem;

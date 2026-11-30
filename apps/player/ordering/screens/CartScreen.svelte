@@ -45,6 +45,7 @@
     shownHandover,
     shownPayment,
     unpaidOrderFor,
+    waitingOrder,
     walletLines,
     type HandoverChoice,
     type LineFix,
@@ -165,6 +166,8 @@
 
   // ---- refusals and notices ----------------------------------------------------------------------------------------
   let refusalNotice = $state.raw<NoticeView | null>(null);
+  /** `rateLimited` with an order of this phone still waiting for its payment: the notice points to it. */
+  let waitingId = $state<string | null>(null);
   let invalidLine = $state<number | null>(null);
   let waitS = $state(0);
   let resumedShown = $state(false);
@@ -178,6 +181,7 @@
     if (refusal.kind === 'busy') return;
     refusalNotice = shown.notice;
     invalidLine = shown.lineIndex;
+    waitingId = refusal.kind === 'rateLimited' ? (waitingOrder(store.orders)?.id ?? null) : null;
     if (shown.laterRefused) {
       payRefusals = { ...payRefusals, laterRefused: true };
       store.setCheckout({ payment: 'payNow' });
@@ -204,6 +208,7 @@
     untrack(() => {
       if (refusalNotice?.look === 'error') refusalNotice = null;
       invalidLine = null;
+      waitingId = null;
     });
   });
 
@@ -284,6 +289,7 @@
     store.acknowledgePrices();
     refusalNotice = null;
     invalidLine = null;
+    waitingId = null;
     saveTexts();
     if (flow.phase.kind === 'idle' && payment === 'atHandover') {
       const input = placeInput();
@@ -364,8 +370,15 @@
   <p class="visually-hidden" role="status">{announced}</p>
   {#if notice !== null}
     {@const look = NOTICE_LOOK[notice.look]}
+    {@const waiting = refusalNotice === notice && waitingId !== null ? store.order(waitingId) : null}
     {#key notice.text}
-      <Notice layout={look.layout} color={look.color} live={look.live} icon={look.icon} text={notice.text} data-anim="notice-drop" data-testid="cart-notice" />
+      <Notice layout={look.layout} color={look.color} live={look.live} icon={look.icon} text={notice.text} data-anim="notice-drop" data-testid="cart-notice">
+        {#snippet trailing()}
+          {#if waiting !== null}
+            <TextLink label={O.payIt(euro(waiting.money.balanceCents))} color="red" onclick={() => { nav.showOrder(waiting.id); }} />
+          {/if}
+        {/snippet}
+      </Notice>
     {/key}
   {/if}
 
@@ -504,19 +517,23 @@
 </div>
 
 <style>
+  /* One column that never grows past the sheet: its children shrink (and wrap) instead of widening the page. */
   .cart-screen {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     padding-block-end: var(--space-4);
   }
 
   .cart-screen__lines {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
   }
 
   .cart-screen__section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
 

@@ -31,6 +31,7 @@ import {
   shownHandover,
   shownPayment,
   unpaidOrderFor,
+  waitingOrder,
   walletLines,
   walletOf,
   type ActionInput,
@@ -295,6 +296,13 @@ test('the order this cart already placed and still has to pay is found again (ne
   assert.equal(unpaidOrderFor(cart, [order({ id: 'ord_b', status: 'awaitingPayment', paymentChoice: 'atHandover' })]), null);
   assert.equal(unpaidOrderFor(cart, [order({ id: 'ord_c', status: 'placed', paymentChoice: 'payNow' })]), null);
   assert.equal(unpaidOrderFor([], [awaiting]), null);
+});
+
+test("rateLimited points to the phone's order still waiting for its payment (comandes keeps only a couple waiting)", () => {
+  const waiting = order({ id: 'ord_w', status: 'awaitingPayment', paymentChoice: 'payNow', number: undefined });
+  assert.equal(waitingOrder([order({ id: 'ord_p', status: 'placed', paymentChoice: 'payNow' }), waiting])?.id, 'ord_w');
+  assert.equal(waitingOrder([order({ id: 'ord_l', status: 'awaitingPayment', paymentChoice: 'atHandover' })]), null);
+  assert.equal(waitingOrder([]), null);
 });
 
 test('the expiry minutes and the page Stripe comes back to', () => {
