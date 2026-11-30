@@ -408,6 +408,32 @@ test('F72: every failed Check picks a fail song again after its fanfare; a fail 
   assert.ok(starts.slice(1).every((e) => e.type === 'holdMusic' && e.switch && e.levelDb === HOLD.holdMusicLevelDb && e.fadeSec === HOLD.holdMusicFadeInSec && e.outSec === FLOW.check.endFadeSec));
 });
 
+test('F72: with «Fanfàrria de fallada» off nothing waits for the muted fanfare: the fail song comes in with the Hold, or on the cue over a fail song before', () => {
+  const h = flow(3, { env: { soundSec: fanfareSec } });
+  landSongs(h, 3);
+  h.send('setAutoSound', { key: 'failFanfare', on: false });
+  assert.equal(h.show.game.autoSounds.failFanfare, false);
+  // The first, over the round's song: it washes into a fail song as the Hold starts (as before F72), not at cue + 4.61 s.
+  const first = failClaim(h, losers[0]);
+  assert.equal(failStart(first.cue), undefined);
+  const back = h.advance(FLOW.check.nextCardSec + 0.1);
+  const wash = find(back, 'songToHoldMusic');
+  assert.ok(wash && Math.abs(wash.at - (first.cueAt + FLOW.check.nextCardSec)) < 0.1, `with the Hold: ${wash ? (wash.at - first.cueAt).toFixed(3) : '-'} s after the cue`);
+  h.advance(10);
+  // The second, over the first one's fail song: the new pick crosses it on the cue, with no silence for the fanfare.
+  const second = failClaim(h, losers[1]);
+  const pick = failStart(second.cue);
+  assert.ok(pick?.type === 'holdMusic' && pick.switch && pick.outSec === FLOW.check.endFadeSec);
+  assert.ok(Math.abs(pick.at - second.cueAt) < 1e-9, `on the cue: ${(pick.at - second.cueAt).toFixed(3)} s after it`);
+  assert.equal(failStart(h.advance(FLOW.check.nextCardSec + 0.1)), undefined, 'the Hold picks no other');
+  // Back on, the next fail waits for the fanfare again.
+  h.advance(10);
+  h.send('setAutoSound', { key: 'failFanfare', on: true });
+  const third = failClaim(h, losers[2]);
+  const again = failStart(third.cue);
+  assert.ok(again && Math.abs(again.at - (third.cueAt + FANFARE_SEC)) < 1e-9);
+});
+
 // (A cue can't come in Pausa: the Check's presses are refused then, and auto waits.)
 test('F72: Pausa in the ✗ moment: the fail Hold waits for its end, and nothing starts a fail song or stops Pausa\'s music meanwhile', () => {
   const music = (effects: readonly Effect[]) => effects.filter((e) => e.type === 'holdMusic' || e.type === 'songToHoldMusic');

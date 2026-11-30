@@ -631,7 +631,8 @@ export interface CheckRun {
   nextAt: number | null;
   /** After the last card's fail cue with nothing valid: when the round goes back to the fail moment's Hold. */
   failAt: number | null;
-  /** After a fail cue: when its fanfare ends, where the fail song comes in (F72: «after the fanfare»). */
+  /** After a fail cue: when its fanfare ends, where the fail song comes in (F72: «after the fanfare»); the cue itself
+   * when «Fanfàrria de fallada» is off. */
   fanfareEndAt: number | null;
   /** The last card's fail cue already picked the fail song that follows its fanfare (a fail song played under the
    * Check, F72): the round's Hold picks none. */
@@ -3446,7 +3447,9 @@ export class Show {
     this.emit({ type: 'check.cue', claimId: claim.claimId, cue: run.info.cue, ...(manual ? { manual: true } : {}), atMs });
     if (!pass) {
       this.out.push({ type: 'sfx', name: FLOW.failureFanfare, volume: 'failFx' });
-      run.fanfareEndAt = this.env.now() + (this.env.soundSec?.(FLOW.failureFanfare) ?? 0);
+      // With «Fanfàrria de fallada» off (D237) the graph mutes it: nothing to wait for, or its length would be silence.
+      const fanfareSec = this.game.autoSounds.failFanfare ? (this.env.soundSec?.(FLOW.failureFanfare) ?? 0) : 0;
+      run.fanfareEndAt = this.env.now() + fanfareSec;
     }
     if (more) {
       run.nextAt = this.env.now() + FLOW.check.nextCardSec;
