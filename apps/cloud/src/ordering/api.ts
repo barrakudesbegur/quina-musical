@@ -11,6 +11,7 @@ import * as z from 'zod';
 import { CARD_ENTRY_TYPES, ROUND_KINDS } from '@quina/protocol';
 import { OrderingLinkSchema } from './link.ts';
 import type { SaleMoment, SaleWindow } from './sale-windows.ts';
+import { COMANDES_ENVIRONMENTS, type SecretKind } from './secrets.ts';
 import { EntryResultSchema, SaleAvailabilitySchema } from './sync.ts';
 
 export { OrderingLinkSchema, type OrderingLink } from './link.ts';
@@ -44,8 +45,8 @@ export type LinkSave = z.output<typeof LinkSaveSchema>;
 export const OrderingProblemSchema = z.discriminatedUnion('code', [
   /** No Game plan in the cloud: no rounds, so no windows. */
   z.object({ code: z.literal('noPlan') }),
-  /** The Worker has no COMANDES_SECRET_KEY: nothing can be sent. */
-  z.object({ code: z.literal('noSecretKey') }),
+  /** The Worker has no secret key (`csk_…`) for the link's comandes environment (secrets.ts SECRET_NAMES): nothing can be sent. */
+  z.object({ code: z.literal('noSecretKey'), environment: z.enum(COMANDES_ENVIRONMENTS) }),
   /** card-types.json couldn't be read: every price is unknown (availability is still sent). */
   z.object({ code: z.literal('cardTypes'), detail: z.string() }),
   /** card-types.json has no price for this type: its price isn't sent. */
@@ -54,6 +55,16 @@ export const OrderingProblemSchema = z.discriminatedUnion('code', [
 export type OrderingProblem = z.output<typeof OrderingProblemSchema>;
 
 export const EventCheckSchema = z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), name: z.string() }), z.object({ ok: z.literal(false), error: z.string() })]);
+
+/**
+ * The link's comandes environment, as its apiBase's host names it (link.ts environmentOf), and whether the Worker has
+ * each of that environment's secrets (secrets.ts; the secret key counts only when it is a `csk_…` one). Never a value.
+ */
+export const EnvironmentStatusSchema = z.object({
+  name: z.enum(COMANDES_ENVIRONMENTS),
+  secrets: z.object({ secretKey: z.boolean(), webhookSecret: z.boolean(), proofKey: z.boolean() }) satisfies z.ZodType<Record<SecretKind, boolean>>,
+});
+export type EnvironmentStatus = z.output<typeof EnvironmentStatusSchema>;
 
 /** One card entry's sync: its comandes id, its last attempt, and whether the windows want something comandes doesn't have yet. */
 export const EntryStatusSchema = z.object({
@@ -68,6 +79,8 @@ export const OrderingStatusSchema = z.object({
   nowMs: z.number(),
   gameId: z.string().nullable(),
   link: OrderingLinkSchema.nullable(),
+  /** The link's comandes environment and its secrets (null: no link, or an apiBase this cloud can't use). */
+  environment: EnvironmentStatusSchema.nullable(),
   /** The comandes event the link names, as comandes says (null: no link to check). */
   event: EventCheckSchema.nullable(),
   /** The windows now (null without a plan). */

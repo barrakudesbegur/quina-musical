@@ -5,6 +5,7 @@
 import { CARD_ENTRY_TYPES, type CardEntryType, type GamePlan } from '@quina/protocol';
 import { OrderingLinkSchema, type OrderingLink, type OrderingProblem, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
 import { apiBaseProblem } from '../../cloud/src/ordering/link.ts';
+import { SECRET_KINDS, SECRET_NAMES } from '../../cloud/src/ordering/secrets.ts';
 import type { SaleMoment, SaleWindow } from '../../cloud/src/ordering/sale-windows.ts';
 import { formatClock } from '../../../packages/rules/time.ts';
 import { roundAt, roundTitle } from '../../../packages/ui/plan.ts';
@@ -152,7 +153,7 @@ export function problemTexts(problems: readonly OrderingProblem[], types: readon
       case 'noPlan':
         return C.problems.noPlan;
       case 'noSecretKey':
-        return C.problems.noSecretKey;
+        return C.problems.noSecretKey(SECRET_NAMES[p.environment].secretKey);
       case 'cardTypes':
         return C.problems.cardTypes;
       case 'noPrice':
@@ -161,6 +162,25 @@ export function problemTexts(problems: readonly OrderingProblem[], types: readon
         return p satisfies never;
     }
   });
+}
+
+/** The link's comandes environment as the panel shows it: «Proves» or «Producció», and each of its secrets (never a value). */
+export interface EnvironmentView {
+  name: string;
+  secrets: { name: string; use: string; set: boolean; state: string }[];
+}
+
+/** The saved link's environment, or null (no link yet). */
+export function environmentView(status: OrderingStatus): EnvironmentView | null {
+  const { environment } = status;
+  if (!environment) return null;
+  return {
+    name: C.environment.names[environment.name],
+    secrets: SECRET_KINDS.map((kind) => {
+      const set = environment.secrets[kind];
+      return { name: SECRET_NAMES[environment.name][kind], use: C.environment.uses[kind], set, state: set ? C.environment.set : C.environment.missing };
+    }),
+  };
 }
 
 /** Which comandes event the link names, as comandes says (to tell «Assaig» from the Quina's), or null without a link. */

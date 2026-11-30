@@ -10,6 +10,7 @@ import { orderingPush, type OrderingPushEnv } from '../../src/ordering/hooks-rou
 import { ORDER_PUSHES } from '../../src/ordering/push-config.ts';
 import { base64UrlDecode, base64UrlEncode } from '../../src/ordering/push-crypto.ts';
 import { PushStore } from '../../src/ordering/push-store.ts';
+import { comandesSecret, SECRET_NAMES, type ComandesEnvironment, type SecretKind } from '../../src/ordering/secrets.ts';
 import { subscriptionId } from '../../src/ordering/subscriptions.ts';
 import worker from '../../src/worker.ts';
 import { fakeBrowser, type FakeBrowser } from '../support/push-browser.ts';
@@ -17,17 +18,14 @@ import { fakeBrowser, type FakeBrowser } from '../support/push-browser.ts';
 const ordering: OrderingPushEnv = env;
 const BASE = 'http://localhost';
 
-function secret(): string {
-  const value = ordering.COMANDES_WEBHOOK_SECRET;
-  if (value === undefined) throw new Error('vitest.config.ts sets COMANDES_WEBHOOK_SECRET');
+/** One of vitest.config.ts's test secrets: staging's by default, the current link's environment here. */
+function testSecret(kind: SecretKind, environment: ComandesEnvironment = 'staging'): string {
+  const value = comandesSecret(ordering, environment, kind);
+  if (value === null) throw new Error(`vitest.config.ts sets ${SECRET_NAMES[environment][kind]}`);
   return value;
 }
-
-function proofKey(): string {
-  const value = ordering.COMANDES_PROOF_KEY;
-  if (value === undefined) throw new Error('vitest.config.ts sets COMANDES_PROOF_KEY');
-  return value;
-}
+const secret = (environment?: ComandesEnvironment) => testSecret('webhookSecret', environment);
+const proofKey = (environment?: ComandesEnvironment) => testSecret('proofKey', environment);
 
 /** A ULID-shaped id body, as comandes makes them (lowercase Crockford base32, the first character 0–7). */
 function ulid(): string {
@@ -36,7 +34,8 @@ function ulid(): string {
 }
 const EVENT = `evt_${ulid()}`;
 
-// The current Game's comandes event is EVENT: subscriptions name it (D1's ordering_config row, as the GameRoom mirrors it).
+// The current Game's comandes event is EVENT, on comandes's staging: subscriptions name it (D1's ordering_config row, as
+// the GameRoom mirrors it). test/worker/ordering-environments.test.ts has a production one.
 beforeAll(async () => {
   const config = { enabled: true, apiBase: 'https://comandes-staging.barrakudesbegur.org/v1', clientKey: `cpk_${'0'.repeat(32)}`, eventId: EVENT, cardEntries: { normal: `ent_${ulid()}`, especial: `ent_${ulid()}` } };
   await env.ORDERING_DB.prepare("INSERT INTO ordering_config (key, json, updated_at) VALUES ('current', ?1, 0) ON CONFLICT (key) DO UPDATE SET json = excluded.json")
@@ -172,7 +171,7 @@ describe('POST /hooks/comandes', () => {
 
     const response = await call(await orderHook('order.ready', summary(orderId, customerId, 'ready'), 2));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, push: 'ready' });
+    expect(await response.json()).toEqual({ ok: true, environment: 'staging', push: 'ready' });
     const [push] = await pushesTo(phone);
     expect(push?.web_push).toBe(8030);
     expect(push?.notification).toMatchObject({
@@ -222,12 +221,34 @@ describe('POST /hooks/comandes', () => {
     expect(await old.json()).toMatchObject({ code: 'tooOld' });
     const unsigned = await call(new Request(`${BASE}/hooks/comandes`, { method: 'POST', body: '{}' }));
     expect(await unsigned.json()).toMatchObject({ code: 'missingHeaders' });
-    const unconfigured = await call(await orderHook('order.ready', ready, 1), { ...ordering, COMANDES_WEBHOOK_SECRET: undefined });
+    const unconfigured = await call(await orderHook('order.ready', ready, 1), { ...ordering, COMANDES_WEBHOOK_SECRET: undefined, COMANDES_STAGING_WEBHOOK_SECRET: undefined });
     expect(unconfigured.status).toBe(503);
+    expect(await unconfigured.json()).toMatchObject({ code: 'notConfigured', error: 'neither COMANDES_WEBHOOK_SECRET nor COMANDES_STAGING_WEBHOOK_SECRET is set' });
+    // Staging's webhooks need staging's secret: production's alone doesn't take them.
+    const productionOnly = await call(await orderHook('order.ready', ready, 1), { ...ordering, COMANDES_STAGING_WEBHOOK_SECRET: undefined });
+    expect(productionOnly.status).toBe(401);
+    expect(await productionOnly.json()).toMatchObject({ code: 'badSignature' });
     expect(sent).toHaveLength(0);
     // None of them counted: the real webhook at seq 1 still pushes.
-    expect(await (await call(await orderHook('order.ready', ready, 1))).json()).toEqual({ ok: true, push: 'ready' });
+    expect(await (await call(await orderHook('order.ready', ready, 1))).json()).toEqual({ ok: true, environment: 'staging', push: 'ready' });
     expect(sent).toHaveLength(1);
+  });
+
+  it('takes a webhook from either environment: production’s, while the link is on staging, still updates its order, pushes and is logged', async () => {
+    const [orderId, customerId] = [newOrderId(), newCustomerId()];
+    const phone = await fakeBrowser(newEndpoint());
+    await follow(phone, customerId);
+    const log = vi.spyOn(console, 'log');
+    const ready = await call(await orderHook('order.ready', summary(orderId, customerId, 'ready'), 7, { key: secret('production') }));
+    expect(await ready.json()).toEqual({ ok: true, environment: 'production', push: 'ready' });
+    expect(await pushesTo(phone)).toHaveLength(1);
+    expect(log).toHaveBeenCalledWith(`webhook order.ready ${orderId} from comandes production, while the current Game's link is staging: taken and pushed all the same`);
+    // Dedupe and stale checks are per order, whichever environment signs: staging’s older update is stale.
+    expect(await (await call(await orderHook('order.placed', summary(orderId, customerId, 'placed'), 6))).json()).toEqual({ ok: true, environment: 'staging', skipped: 'stale' });
+    // The current environment’s webhooks log nothing.
+    log.mockClear();
+    expect(await (await call(await orderHook('order.taken', summary(orderId, customerId, 'ready'), 8))).json()).toEqual({ ok: true, environment: 'staging', push: 'onItsWay' });
+    expect(log.mock.calls.flat().filter((line) => String(line).startsWith('webhook '))).toEqual([]);
   });
 
   it('drops a duplicate by its webhook-id, and an update older than the order’s last', async () => {
@@ -235,20 +256,20 @@ describe('POST /hooks/comandes', () => {
     const phone = await fakeBrowser(newEndpoint());
     await follow(phone, customerId);
     const id = `msg_${ulid()}`;
-    expect(await (await call(await orderHook('order.ready', summary(orderId, customerId, 'ready'), 5, { id }))).json()).toEqual({ ok: true, push: 'ready' });
+    expect(await (await call(await orderHook('order.ready', summary(orderId, customerId, 'ready'), 5, { id }))).json()).toEqual({ ok: true, environment: 'staging', push: 'ready' });
     // comandes retries it (a lost answer): same id and body, a new attempt's timestamp and signature.
     const retry = await call(await orderHook('order.ready', summary(orderId, customerId, 'ready'), 5, { id, timestampSec: Math.floor(Date.now() / 1000) + 30 }));
-    expect(await retry.json()).toEqual({ ok: true, skipped: 'duplicate' });
+    expect(await retry.json()).toEqual({ ok: true, environment: 'staging', skipped: 'duplicate' });
     // An older change arriving late (placed, seq 4) is stale: no «preparing», no state going back.
-    expect(await (await call(await orderHook('order.placed', summary(orderId, customerId, 'placed'), 4))).json()).toEqual({ ok: true, skipped: 'stale' });
+    expect(await (await call(await orderHook('order.placed', summary(orderId, customerId, 'placed'), 4))).json()).toEqual({ ok: true, environment: 'staging', skipped: 'stale' });
     expect(sent).toHaveLength(1);
     // Two webhooks of one change share its seq under different ids: both count.
     const taken = summary(orderId, customerId, 'ready', { takenAt: new Date().toISOString() });
-    expect(await (await call(await orderHook('order.taken', taken, 6))).json()).toEqual({ ok: true, push: 'onItsWay' });
-    expect(await (await call(await orderHook('order.payment_updated', taken, 6))).json()).toEqual({ ok: true, push: null });
+    expect(await (await call(await orderHook('order.taken', taken, 6))).json()).toEqual({ ok: true, environment: 'staging', push: 'onItsWay' });
+    expect(await (await call(await orderHook('order.payment_updated', taken, 6))).json()).toEqual({ ok: true, environment: 'staging', push: null });
     // Another order's newer seq says nothing about this one's.
     const other = newOrderId();
-    expect(await (await call(await orderHook('order.ready', summary(other, customerId, 'ready'), 3))).json()).toEqual({ ok: true, push: 'ready' });
+    expect(await (await call(await orderHook('order.ready', summary(other, customerId, 'ready'), 3))).json()).toEqual({ ok: true, environment: 'staging', push: 'ready' });
     expect((await pushesTo(phone)).map((p) => p.notification.data.status)).toEqual(['ready', 'onItsWay', 'ready']);
   });
 
@@ -261,7 +282,7 @@ describe('POST /hooks/comandes', () => {
     ] as const) {
       const response = await call(await hook(type, data, 1));
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ ok: true, ignored: type });
+      expect(await response.json()).toEqual({ ok: true, environment: 'staging', ignored: type });
     }
     const badOrder = await call(await orderHook('order.ready', { id: newOrderId(), status: 'frying' }, 1));
     expect(badOrder.status).toBe(422);
@@ -279,9 +300,9 @@ describe('POST /hooks/comandes', () => {
     const phone = await fakeBrowser(newEndpoint());
     await follow(phone, customerId);
     const later = await call(await orderHook('order.updated', summary(orderId, customerId, 'atTheDoor'), 1));
-    expect(await later.json()).toEqual({ ok: true, push: null });
+    expect(await later.json()).toEqual({ ok: true, environment: 'staging', push: null });
     const ready = await call(await orderHook('order.ready', summary(newOrderId(), customerId, 'ready', { number: 9, handover: { kind: 'locker', lockerId: 'L4' } }), 2));
-    expect(await ready.json()).toEqual({ ok: true, push: 'ready' });
+    expect(await ready.json()).toEqual({ ok: true, environment: 'staging', push: 'ready' });
     expect((await pushesTo(phone)).map((p) => [p.notification.title, p.notification.body])).toEqual([['La 9 és llesta!', 'Passa a la barra']]);
   });
 
@@ -307,8 +328,8 @@ describe('POST /hooks/comandes', () => {
     expect(new Set(sent.map((s) => s.headers.get('topic'))).size).toBe(1);
 
     const [handed, expired] = [newOrderId(), newOrderId()];
-    expect(await (await call(await orderHook('order.handed_over', summary(handed, customerId, 'handedOver'), 1))).json()).toEqual({ ok: true, push: null });
-    expect(await (await call(await orderHook('order.expired', summary(expired, customerId, 'expired'), 1))).json()).toEqual({ ok: true, push: null });
+    expect(await (await call(await orderHook('order.handed_over', summary(handed, customerId, 'handedOver'), 1))).json()).toEqual({ ok: true, environment: 'staging', push: null });
+    expect(await (await call(await orderHook('order.expired', summary(expired, customerId, 'expired'), 1))).json()).toEqual({ ok: true, environment: 'staging', push: null });
     expect(sent).toHaveLength(4);
     // The customer's link stays for their next orders.
     expect(await linkCount(customerId)).toBe(1);
@@ -330,7 +351,7 @@ describe('POST /hooks/comandes', () => {
     expect((await pushesTo(anaTablet)).map((p) => p.notification.data.number)).toEqual([3, 4]);
     expect(await pushesTo(bielPhone)).toEqual([]);
     const membersOrder = await call(await orderHook('order.ready', summary(newOrderId(), null, 'ready'), 3));
-    expect(await membersOrder.json()).toEqual({ ok: true, push: null });
+    expect(await membersOrder.json()).toEqual({ ok: true, environment: 'staging', push: null });
     expect(sent).toHaveLength(4);
   });
 
@@ -375,7 +396,7 @@ describe('POST /hooks/comandes', () => {
     await follow(await fakeBrowser(newEndpoint()), customerId);
     const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
     const response = await call(await orderHook('order.ready', summary(orderId, customerId, 'ready'), 1, { at: twoHoursAgo }));
-    expect(await response.json()).toEqual({ ok: true, push: null });
+    expect(await response.json()).toEqual({ ok: true, environment: 'staging', push: null });
     expect(sent).toHaveLength(0);
   });
 
@@ -521,8 +542,30 @@ describe('POST and DELETE /push/subscriptions', () => {
     expect((await unlink(await proofOf(biel))).status).toBe(403);
     expect(await linkCount(ana)).toBe(1);
     expect(await (await unlink(await proofOf(ana))).json()).toEqual({ ok: true, removed: true });
-    // Without the proof key the subscriptions are off.
-    expect((await follow(phone, ana, ip, { ...ordering, COMANDES_PROOF_KEY: undefined })).status).toBe(503);
+    // Without the proof key of the current link's environment (staging) the subscriptions are off; production's isn't needed.
+    const off = await follow(phone, ana, ip, { ...ordering, COMANDES_STAGING_PROOF_KEY: undefined });
+    expect(off.status).toBe(503);
+    expect(await off.json()).toMatchObject({ code: 'pushOff', error: 'order pushes are off: no COMANDES_STAGING_PROOF_KEY (comandes staging)' });
+    expect((await follow(phone, ana, ip, { ...ordering, COMANDES_PROOF_KEY: undefined })).status).toBe(201);
+  });
+
+  it('checks the proof with the key of the current link’s environment (staging): production’s proof is refused; a phone stops with either', async () => {
+    const ana = newCustomerId();
+    const phone = await fakeBrowser(newEndpoint());
+    const ip = newIp();
+    const productionProof = await customerProof(proofKey('production'), EVENT, ana);
+    const refused = await call(subscriptionsRequest({ eventId: EVENT, customerId: ana, customerProof: productionProof, subscription: phone.subscription }, ip));
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: 'badProof' });
+    expect((await follow(phone, ana, ip)).status).toBe(201);
+    // Stopping is at any event, so either environment's proof does (comandes issues one only for its own events).
+    const unlink = (proof: string) => call(subscriptionsRequest({ eventId: EVENT, customerId: ana, customerProof: proof, endpoint: phone.subscription.endpoint }, ip, 'DELETE'));
+    expect(await (await unlink(productionProof)).json()).toEqual({ ok: true, removed: true });
+    expect((await follow(phone, ana, ip)).status).toBe(201);
+    expect(await (await unlink(await proofOf(ana))).json()).toEqual({ ok: true, removed: true });
+    // Without any proof key, stopping is off too.
+    const off = await call(subscriptionsRequest({ eventId: EVENT, customerId: ana, customerProof: productionProof, endpoint: phone.subscription.endpoint }, ip, 'DELETE'), { ...ordering, COMANDES_PROOF_KEY: undefined, COMANDES_STAGING_PROOF_KEY: undefined });
+    expect(off.status).toBe(503);
   });
 
   it('takes only the current Game’s comandes event (D1’s ordering_config), not any well-formed one', async () => {

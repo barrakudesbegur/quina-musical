@@ -18,19 +18,21 @@
 // that (one Durable Object row each, only while D1 refuses).
 import { CARD_ENTRY_TYPES, type GamePlan, type GameRecord, type JournalEntry } from '@quina/protocol';
 import type { SecretKey } from '../../../../packages/comandes/index.ts';
-import type { LinkAnswer, LinkSave, OrderingProblem, OrderingStatus } from './api.ts';
+import type { EnvironmentStatus, LinkAnswer, LinkSave, OrderingProblem, OrderingStatus } from './api.ts';
 import { loadCardTypePrices, type CardTypePrices } from './card-types.ts';
 import { eventName, isSecretKey, menuVariants, patchCardEntry, type EventCheck, type FetchFn, type MenuVariants, type RequestOutcome } from './comandes.ts';
 import { ORDERING } from './config.ts';
-import { OrderingLinkSchema, apiBaseProblem, linkIssues, linkKey, type OrderingLink } from './link.ts';
+import { OrderingLinkSchema, apiBaseProblem, environmentOf, linkIssues, linkKey, type OrderingLink } from './link.ts';
 import { publicConfigOf } from './public-config.ts';
 import { saleWindows, type SaleWindows } from './sale-windows.ts';
+import type { ComandesEnvironment, ComandesSecretsEnv, SecretKind } from './secrets.ts';
 import { EMPTY_SYNC, SyncStateSchema, afterAttempt, patchBody, stalePatches, waitingForRetry, wantedPatches, withoutRetry, type Attempted, type SyncState, type WantedPatch } from './sync.ts';
 
-/** The Worker's settings for the card entries' sync: a secret (wrangler.jsonc), and the dev hosts' switch. */
-export interface OrderingEnv {
-  /** comandes's secret key, `csk_…` (`wrangler secret put COMANDES_SECRET_KEY`): one for both events. */
-  COMANDES_SECRET_KEY?: string;
+/**
+ * The Worker's settings for ordering: comandes's secrets for each environment (secrets.ts: the link's apiBase picks
+ * which), and the dev hosts' switch.
+ */
+export interface OrderingEnv extends ComandesSecretsEnv {
   /** `true` takes comandes on plain http at localhost (link.ts): `wrangler dev` and the tests set it, never wrangler.jsonc. */
   ORDERING_DEV_HOSTS?: string;
 }
@@ -50,7 +52,8 @@ export interface OrderingDeps {
   fetchAsset(path: string): Promise<Response>;
   /** Requests to comandes. */
   fetch: FetchFn;
-  secretKey(): string | null;
+  /** One of the Worker's comandes secrets (secrets.ts comandesSecret), or null when it isn't set. */
+  secret(environment: ComandesEnvironment, kind: SecretKind): string | null;
   /** Whether comandes may be on this machine (link.ts devHostsOf). */
   devHosts(): boolean;
   /** The phones' config as JSON (public-config.ts), into D1's row; throws when D1 refuses it. */
@@ -187,7 +190,8 @@ export class OrderingRoom {
     const plan = this.deps.plan();
     const state = this.sync();
     const problems: OrderingProblem[] = [];
-    if (this.secretKey() === null) problems.push({ code: 'noSecretKey' });
+    const environment = this.environmentStatus(link);
+    if (environment !== null && !environment.secrets.secretKey) problems.push({ code: 'noSecretKey', environment: environment.name });
     let windows: SaleWindows | null = null;
     if (!plan) problems.push({ code: 'noPlan' });
     else {
@@ -201,6 +205,7 @@ export class OrderingRoom {
       nowMs: this.deps.now(),
       gameId,
       link,
+      environment,
       event: link ? await this.eventCheck(link) : null,
       windows,
       problems,
@@ -294,7 +299,7 @@ export class OrderingRoom {
   private async attempt(force: boolean): Promise<void> {
     const state = this.sync();
     const { link } = this.currentLink();
-    const secretKey = this.secretKey();
+    const secretKey = link ? this.secretKey(link) : null;
     const plan = this.deps.plan();
     if (link?.enabled !== true || secretKey === null || !plan) {
       this.settle(state);
@@ -350,10 +355,27 @@ export class OrderingRoom {
     return saleWindows({ plan, record: this.deps.game(), cardTypes: CARD_ENTRY_TYPES, prices: prices.ok ? prices.prices : new Map() });
   }
 
-  /** The Worker's secret key, when it is one of comandes's (`csk_…`): anything else is as good as none. */
-  private secretKey(): SecretKey | null {
-    const key = this.deps.secretKey();
+  /** The link's comandes environment (its apiBase's host), or null when this cloud can't use its apiBase. */
+  private environment(link: OrderingLink): ComandesEnvironment | null {
+    return environmentOf(link.apiBase, this.deps.devHosts());
+  }
+
+  /**
+   * The secret key of the link's environment, when it is one of comandes's (`csk_…`): anything else is as good as none,
+   * and so is any key for an apiBase that is no environment of this cloud's.
+   */
+  private secretKey(link: OrderingLink): SecretKey | null {
+    const environment = this.environment(link);
+    const key = environment === null ? null : this.deps.secret(environment, 'secretKey');
     return key !== null && isSecretKey(key) ? key : null;
+  }
+
+  /** Admin's view of the link's environment: which one, and whether each of its secrets is set (never their values). */
+  private environmentStatus(link: OrderingLink | null): EnvironmentStatus | null {
+    const name = link ? this.environment(link) : null;
+    if (!link || name === null) return null;
+    const isSet = (kind: SecretKind) => this.deps.secret(name, kind) !== null;
+    return { name, secrets: { secretKey: this.secretKey(link) !== null, webhookSecret: isSet('webhookSecret'), proofKey: isSet('proofKey') } };
   }
 
   private cardTypePrices(): Promise<CardTypePrices> {

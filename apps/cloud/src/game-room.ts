@@ -68,6 +68,7 @@ import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
 import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
 import { OrderingRoom, type OrderingEnv } from './ordering/room.ts';
+import { comandesSecret } from './ordering/secrets.ts';
 
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
 export const IDENTITY_HEADER = 'x-quina-identity';
@@ -283,7 +284,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       plan: () => this.room.plan ?? null,
       fetchAsset: (path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')),
       fetch: (input, init) => fetch(input, init),
-      secretKey: () => this.env.COMANDES_SECRET_KEY || null,
+      secret: (environment, kind) => comandesSecret(this.env, environment, kind),
       devHosts: () => devHostsOf(this.env),
       publishConfig: async (json) => void (await configStore.put(json, Date.now())),
       scheduleAlarm: (atMs) => this.scheduleAlarm(atMs),

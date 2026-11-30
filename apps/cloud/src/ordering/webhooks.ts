@@ -1,5 +1,6 @@
-// What the cloud does with one of comandes's order webhooks, once it is verified, new and in order: which push it sends
-// the phones that follow the order's customer, if any. Pure.
+// What the cloud does with one of comandes's webhooks: which of comandes's environments signed it (verifyFromEither),
+// and, for an order webhook verified, new and in order, which push it sends the phones that follow the order's
+// customer, if any. Pure.
 //
 // Pushes (comandes's domain.md › Notifications: the customer hears «ready», «on its way» and a cancellation):
 // - order.ready → «ready» (pickup: come to the bar; delivery: a waiter will bring it, no sooner than order.taken says);
@@ -11,8 +12,36 @@
 // - order.handed_over, order.payment_updated, order.expired and any other order.updated push nothing: the customer is
 //   at the bar, it's money, or nothing the customer waits for.
 import type { OrderStatus, OrderSummary, OrderWebhookType } from '../../../../packages/comandes/index.ts';
+import { verifyWebhook, type WebhookHeaders, type WebhookRefusal } from '../../../../packages/comandes/webhooks.ts';
 import type { OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 import { ORDER_PUSHES } from './push-config.ts';
+import type { ComandesEnvironment } from './secrets.ts';
+
+export interface VerifyFromEitherInput {
+  headers: WebhookHeaders;
+  body: Uint8Array;
+  /** The webhook secrets the Worker has, each with its environment (none missing; production's first). */
+  secrets: readonly { environment: ComandesEnvironment; secret: string }[];
+  nowSec: number;
+}
+
+export type EnvironmentVerification = { ok: true; environment: ComandesEnvironment } | { ok: false; reason: WebhookRefusal };
+
+/**
+ * Verifies a webhook with each environment's secret in turn: the environment whose secret it was signed with, or why
+ * none took it. The refusal is the one every secret gave (a stale timestamp, missing headers), else `badSignature`:
+ * the webhook wasn't signed by either environment.
+ */
+export async function verifyFromEither({ headers, body, secrets, nowSec }: VerifyFromEitherInput): Promise<EnvironmentVerification> {
+  const reasons = new Set<WebhookRefusal>();
+  for (const { environment, secret } of secrets) {
+    const verified = await verifyWebhook({ headers, body, secret, nowSec });
+    if (verified.ok) return { ok: true, environment };
+    reasons.add(verified.reason);
+  }
+  const [only] = reasons;
+  return { ok: false, reason: reasons.size === 1 && only !== undefined ? only : 'badSignature' };
+}
 
 /** The push a new webhook sends, given the order's status before it (null: the cloud hadn't heard of the order). */
 export function pushFor(type: OrderWebhookType, order: OrderSummary, before: OrderStatus | null): OrderPushStatus | null {

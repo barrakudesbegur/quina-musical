@@ -1,5 +1,6 @@
 // The «Comandes» panel's words (D401, D403, D404), in Catalan, informal and short. Round names come from ui/plan.ts
 // (roundTitle), card type names from card-types.json, times from rules/time.ts (formatClock).
+import type { ComandesEnvironment, SecretKind } from '../../cloud/src/ordering/secrets.ts';
 import type { LinkField } from './logic.ts';
 
 export const C = {
@@ -48,6 +49,16 @@ export const C = {
     apiBaseDevError: 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org (o http a localhost).',
   },
 
+  /** The saved link's comandes environment (its apiBase's host) and whether the cloud has each of its secrets. */
+  environment: {
+    title: 'Entorn',
+    names: { production: 'Producció', staging: 'Proves' } satisfies Record<ComandesEnvironment, string>,
+    /** What each secret is for. */
+    uses: { secretKey: 'Cartrons', webhookSecret: 'Webhooks', proofKey: 'Avisos' } satisfies Record<SecretKind, string>,
+    set: 'Posat',
+    missing: 'Falta',
+  },
+
   /** The phones' /ordering.json is behind the link (D1 refused the GameRoom's copy; it retries every 30 s). */
   mirrorBehind: 'Els mòbils encara no ho veuen: reintentant',
 
@@ -83,7 +94,7 @@ export const C = {
 
   problems: {
     noPlan: 'No hi ha pla al núvol: no s’envia res.',
-    noSecretKey: 'Falta el secret COMANDES_SECRET_KEY al núvol: no s’envia res.',
+    noSecretKey: (name: string) => `Falta el secret ${name} al núvol: no s’envia res.`,
     cardTypes: 'No s’ha pogut llegir card-types.json: només s’envia la disponibilitat.',
     noPrice: (name: string) => `card-types.json no té preu del ${name}: se n’envia només la disponibilitat.`,
   },

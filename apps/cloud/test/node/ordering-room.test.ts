@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { replayJournal, type GamePlan, type GameRecord, type JournalEntry } from '@quina/protocol';
 import { problemType } from '../../../../packages/comandes/index.ts';
 import { OrderingRoom, type OrderingDeps } from '../../src/ordering/room.ts';
+import { comandesSecret, type ComandesSecretsEnv } from '../../src/ordering/secrets.ts';
 import { SALE_REASONS } from '../../src/ordering/strings.ts';
 import { ASSAIG_EVENT, IDS, MENU, NIGHT_PLAN, ORDERING_LINK as LINK, nightJournal } from '../support/night-plan.ts';
 
@@ -72,7 +73,10 @@ function fakeConfigRow() {
 }
 
 /** The GameRoom's side, faked: its `ordering` rows, D1's config row, its record and plan, its alarm and its waitUntil. */
-function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_secret' as string | null, cardTypes = CARD_TYPES_JSON, devHosts = false } = {}) {
+/** The Worker's comandes secrets in the fake rooms: staging's (LINK is on staging), with production's set apart. */
+const SECRETS: ComandesSecretsEnv = { COMANDES_STAGING_SECRET_KEY: 'csk_test_secret', COMANDES_STAGING_WEBHOOK_SECRET: 'whsec_c3RhZ2luZw==', COMANDES_STAGING_PROOF_KEY: 'cpr_staging' };
+
+function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secrets = SECRETS, cardTypes = CARD_TYPES_JSON, devHosts = false } = {}) {
   const rows = new Map<string, string>();
   const config = fakeConfigRow();
   const writes: string[] = [];
@@ -93,7 +97,7 @@ function fakeRoom({ plan = NIGHT_PLAN as GamePlan | null, secretKey = 'csk_test_
     plan: () => plan,
     fetchAsset: () => Promise.resolve(new Response(cardTypes, { headers: { 'content-type': 'application/json' } })),
     fetch: comandes.fetch,
-    secretKey: () => secretKey,
+    secret: (environment, kind) => comandesSecret(secrets, environment, kind),
     devHosts: () => devHosts,
     publishConfig: config.publishConfig,
     scheduleAlarm: (atMs) => {
@@ -453,7 +457,7 @@ describe('the card entries’ PATCHes (D403)', () => {
       plan: () => NIGHT_PLAN,
       fetchAsset: () => Promise.resolve(new Response(CARD_TYPES_JSON)),
       fetch: room.comandes.fetch,
-      secretKey: () => 'csk_test_secret',
+      secret: (environment, kind) => comandesSecret(SECRETS, environment, kind),
       devHosts: () => false,
       publishConfig: room.deps.publishConfig,
       scheduleAlarm: () => Promise.resolve(),
@@ -591,6 +595,59 @@ describe('the phones’ config in D1 (/ordering.json never wakes the GameRoom)',
   });
 });
 
+describe('comandes’s two environments: the link’s apiBase picks the secret key', () => {
+  const PRODUCTION = { ...LINK, apiBase: 'https://comandes.barrakudesbegur.org/v1' };
+  const BOTH: ComandesSecretsEnv = { ...SECRETS, COMANDES_SECRET_KEY: 'csk_production', COMANDES_WEBHOOK_SECRET: 'whsec_cHJvZHVjdGlvbg==' };
+  const authorizations = (room: ReturnType<typeof fakeRoom>) => room.comandes.patches().map((p) => [new URL(p.url).hostname, p.headers.authorization]);
+
+  it('a staging link PATCHes with staging’s key; moved to production, with production’s, at production’s host', async () => {
+    const room = fakeRoom({ secrets: BOTH });
+    await room.ordering.saveLink(LINK);
+    await room.settle();
+    assert.deepEqual(authorizations(room), [
+      ['comandes-staging.barrakudesbegur.org', 'Bearer csk_test_secret'],
+      ['comandes-staging.barrakudesbegur.org', 'Bearer csk_test_secret'],
+    ]);
+    assert.deepEqual((await room.ordering.status()).environment, { name: 'staging', secrets: { secretKey: true, webhookSecret: true, proofKey: true } });
+
+    await room.ordering.saveLink(PRODUCTION);
+    await room.settle();
+    assert.deepEqual(authorizations(room).slice(2), [
+      ['comandes.barrakudesbegur.org', 'Bearer csk_production'],
+      ['comandes.barrakudesbegur.org', 'Bearer csk_production'],
+    ]);
+    const status = await room.ordering.status();
+    assert.deepEqual(status.environment, { name: 'production', secrets: { secretKey: true, webhookSecret: true, proofKey: false } });
+    assert.deepEqual(status.problems, []);
+  });
+
+  it('a production link with only staging’s secrets sends nothing, and says production’s key is missing', async () => {
+    const room = fakeRoom();
+    await room.ordering.saveLink(PRODUCTION);
+    await room.settle();
+    assert.equal(room.comandes.patches().length, 0);
+    const status = await room.ordering.status();
+    assert.deepEqual(status.problems, [{ code: 'noSecretKey', environment: 'production' }]);
+    assert.deepEqual(status.environment, { name: 'production', secrets: { secretKey: false, webhookSecret: false, proofKey: false } });
+  });
+
+  it('the local mock (dev hosts) is staging; no link has no environment, and no missing key', async () => {
+    const dev = fakeRoom({ devHosts: true });
+    await dev.ordering.saveLink({ ...LINK, apiBase: 'http://127.0.0.1:8711/v1' });
+    await dev.settle();
+    assert.deepEqual(authorizations(dev), [
+      ['127.0.0.1', 'Bearer csk_test_secret'],
+      ['127.0.0.1', 'Bearer csk_test_secret'],
+    ]);
+    assert.equal((await dev.ordering.status()).environment?.name, 'staging');
+
+    const none = fakeRoom({ secrets: {} });
+    const status = await none.ordering.status();
+    assert.equal(status.environment, null);
+    assert.deepEqual(status.problems, []);
+  });
+});
+
 describe('what Admin reads (GET /api/ordering/status)', () => {
   it('the windows now, the event’s name, each entry’s last result', async () => {
     const room = fakeRoom();
@@ -606,19 +663,20 @@ describe('what Admin reads (GET /api/ordering/status)', () => {
   });
 
   it('says why nothing can be sent: no secret key, no plan, no card types', async () => {
-    const noSecret = fakeRoom({ secretKey: null });
+    const noSecret = fakeRoom({ secrets: { ...SECRETS, COMANDES_STAGING_SECRET_KEY: undefined, COMANDES_SECRET_KEY: 'csk_production_only' } });
     await noSecret.ordering.saveLink(LINK);
     await noSecret.settle();
     assert.equal(noSecret.comandes.patches().length, 0);
     const status = await noSecret.ordering.status();
-    assert.deepEqual(status.problems, [{ code: 'noSecretKey' }]);
+    assert.deepEqual(status.problems, [{ code: 'noSecretKey', environment: 'staging' }]);
+    assert.deepEqual(status.environment, { name: 'staging', secrets: { secretKey: false, webhookSecret: true, proofKey: true } });
     assert.deepEqual(status.entries.map((e) => e.pending), [true, true]);
     // A secret that isn't comandes's (a Stripe key pasted by mistake) is as good as none: never sent.
-    const wrongSecret = fakeRoom({ secretKey: 'sk_test_not_comandes' });
+    const wrongSecret = fakeRoom({ secrets: { ...SECRETS, COMANDES_STAGING_SECRET_KEY: 'sk_test_not_comandes' } });
     await wrongSecret.ordering.saveLink(LINK);
     await wrongSecret.settle();
     assert.equal(wrongSecret.comandes.patches().length, 0);
-    assert.deepEqual((await wrongSecret.ordering.status()).problems, [{ code: 'noSecretKey' }]);
+    assert.deepEqual((await wrongSecret.ordering.status()).problems, [{ code: 'noSecretKey', environment: 'staging' }]);
 
     const noPlan = fakeRoom({ plan: null });
     await noPlan.ordering.saveLink(LINK);

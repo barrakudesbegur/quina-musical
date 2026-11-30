@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildOrderPush, orderPushPath, readOrderPush, type OrderPushInput } from '../../../../packages/protocol/order-push.ts';
 import { ORDER_PUSHES } from '../../src/ordering/push-config.ts';
-import { CurrentEvent } from '../../src/ordering/current-event.ts';
+import { CurrentEvent, type ComandesEventRef } from '../../src/ordering/current-event.ts';
 import { base64UrlEncode, generateVapidKeys, importVapidKey, isOnCurve } from '../../src/ordering/push-crypto.ts';
 import { isAllowedPushEndpoint, pushServiceOf } from '../../src/ordering/push-endpoints.ts';
 import { outcomeOf, pushTopic, sendPush, type SendDeps, type VapidSigner } from '../../src/ordering/push-send.ts';
 import { addressKey, KeyedRate } from '../../src/ordering/subscriptions-rate.ts';
-import { pushFor, stillWorthPushing } from '../../src/ordering/webhooks.ts';
+import { pushFor, stillWorthPushing, verifyFromEither } from '../../src/ordering/webhooks.ts';
+import { signWebhook } from '../../../../packages/comandes/webhooks.ts';
 import type { OrderSummary } from '../../../../packages/comandes/index.ts';
 import { fakeBrowser } from '../support/push-browser.ts';
 
@@ -278,22 +279,53 @@ describe('CurrentEvent', () => {
   it('reads once per TTL, shares a read on its way, and keeps no failure', async () => {
     const current = new CurrentEvent(30_000);
     const reads: string[] = [];
-    let next: string | null = 'evt_a';
+    const a: ComandesEventRef = { eventId: 'evt_a', apiBase: 'https://comandes-staging.barrakudesbegur.org/v1' };
+    const b: ComandesEventRef = { eventId: 'evt_b', apiBase: 'https://comandes.barrakudesbegur.org/v1' };
+    let next: ComandesEventRef | null = a;
     const read = () => {
       reads.push('read');
       return Promise.resolve(next);
     };
     const t = 1_000_000;
-    assert.deepEqual(await Promise.all([current.get(t, read), current.get(t, read)]), ['evt_a', 'evt_a']);
-    next = 'evt_b';
-    assert.equal(await current.get(t + 29_999, read), 'evt_a');
+    assert.deepEqual(await Promise.all([current.get(t, read), current.get(t, read)]), [a, a]);
+    next = b;
+    assert.equal(await current.get(t + 29_999, read), a);
     assert.equal(reads.length, 1);
-    assert.equal(await current.get(t + 30_000, read), 'evt_b');
+    assert.equal(await current.get(t + 30_000, read), b, 'the next event, on production');
     next = null;
     assert.equal(await current.get(t + 60_000, read), null, 'ordering off');
     await assert.rejects(current.get(t + 90_000, () => Promise.reject(new Error('D1 down'))));
     assert.equal(await current.get(t + 90_001, read), null);
     assert.equal(reads.length, 4);
+  });
+});
+
+describe('verifyFromEither (a webhook from either comandes environment)', () => {
+  const PRODUCTION = 'whsec_cHJvZHVjdGlvbi1zZWNyZXQtZm9yLXRlc3Rz';
+  const STAGING = 'whsec_c3RhZ2luZy1zZWNyZXQtZm9yLXRlc3Rz';
+  const OTHER = 'whsec_c29tZW9uZS1lbHNlcy1zZWNyZXQ=';
+  const BOTH = [{ environment: 'production', secret: PRODUCTION }, { environment: 'staging', secret: STAGING }] as const;
+  const nowSec = 1_798_400_000;
+  const body = new TextEncoder().encode('{"type":"order.ready"}');
+  const signed = async (secret: string, timestampSec = nowSec) => ({
+    'webhook-id': 'msg_1',
+    'webhook-timestamp': String(timestampSec),
+    'webhook-signature': await signWebhook({ id: 'msg_1', timestampSec, body, secret }),
+  });
+
+  it('names the environment whose secret signed it', async () => {
+    assert.deepEqual(await verifyFromEither({ headers: await signed(PRODUCTION), body, secrets: BOTH, nowSec }), { ok: true, environment: 'production' });
+    assert.deepEqual(await verifyFromEither({ headers: await signed(STAGING), body, secrets: BOTH, nowSec }), { ok: true, environment: 'staging' });
+    // With one environment's secret only, the other's webhooks aren't taken.
+    assert.deepEqual(await verifyFromEither({ headers: await signed(STAGING), body, secrets: [BOTH[0]], nowSec }), { ok: false, reason: 'badSignature' });
+  });
+
+  it('refuses a webhook neither signed, saying why when every secret says the same', async () => {
+    assert.deepEqual(await verifyFromEither({ headers: await signed(OTHER), body, secrets: BOTH, nowSec }), { ok: false, reason: 'badSignature' });
+    assert.deepEqual(await verifyFromEither({ headers: await signed(STAGING, nowSec - 600), body, secrets: BOTH, nowSec }), { ok: false, reason: 'tooOld' });
+    assert.deepEqual(await verifyFromEither({ headers: {}, body, secrets: BOTH, nowSec }), { ok: false, reason: 'missingHeaders' });
+    // A malformed secret (badSecret) beside a well-formed one that doesn't match: not signed by comandes.
+    assert.deepEqual(await verifyFromEither({ headers: await signed(OTHER), body, secrets: [{ environment: 'production', secret: 'not-a-secret' }, BOTH[1]], nowSec }), { ok: false, reason: 'badSignature' });
   });
 });
 

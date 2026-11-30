@@ -17,7 +17,8 @@ interface Patch {
   headers: Headers;
 }
 
-/** comandes, faked: the event, its menu, and each PATCH, answered with `answer` (200 unless a test changes it). */
+/** comandes, faked at both its hosts (production and staging): the event, its menu, and each PATCH, answered with `answer` (200 unless a test changes it). */
+const COMANDES_HOSTS: ReadonlySet<string> = new Set(['comandes.barrakudesbegur.org', 'comandes-staging.barrakudesbegur.org']);
 const comandes = { patches: [] as Patch[], answer: 200 };
 
 beforeEach(() => {
@@ -27,7 +28,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    if (url.host !== 'comandes-staging.barrakudesbegur.org') return realFetch(input, init);
+    if (!COMANDES_HOSTS.has(url.host)) return realFetch(input, init);
     if (request.method === 'GET') return url.pathname.endsWith('/menu') ? Response.json(MENU) : Response.json(ASSAIG_EVENT);
     comandes.patches.push({ url: request.url, body: await request.json(), headers: request.headers });
     return new Response(null, { status: comandes.answer });
@@ -229,6 +230,24 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     // The laptop's silence check is set again.
     expect(await runInDurableObject(roomOf(env), (_room: GameRoom, state) => state.storage.getAlarm())).toBeGreaterThan(Date.now() + 40_000);
     client.ws.close();
+  });
+
+  it('a link on production PATCHes production’s host with production’s secret key; back on staging, staging’s', async () => {
+    const production = { ...ORDERING_LINK, apiBase: 'https://comandes.barrakudesbegur.org/v1' };
+    expect((await putLink(production)).status).toBe(200);
+    const now = await synced();
+    expect(now.environment).toEqual({ name: 'production', secrets: { secretKey: true, webhookSecret: true, proofKey: true } });
+    const sent = comandes.patches.filter((p) => p.url.startsWith('https://comandes.barrakudesbegur.org/v1/'));
+    expect(sent.length).toBeGreaterThan(0);
+    expect(new Set(sent.map((p) => p.headers.get('authorization')))).toEqual(new Set(['Bearer csk_test_vitest_production']));
+
+    comandes.patches = [];
+    expect((await putLink(ORDERING_LINK)).status).toBe(200);
+    expect((await synced()).environment?.name).toBe('staging');
+    expect(comandes.patches.map((p) => [new URL(p.url).host, p.headers.get('authorization')])).toEqual([
+      ['comandes-staging.barrakudesbegur.org', 'Bearer csk_test_vitest'],
+      ['comandes-staging.barrakudesbegur.org', 'Bearer csk_test_vitest'],
+    ]);
   });
 
   it('«Sincronitza ara» sends both entries again and answers the status', async () => {

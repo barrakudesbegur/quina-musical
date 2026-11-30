@@ -1,44 +1,51 @@
 // The routes of comandes's webhooks and the players' order pushes (D401), all public (never behind Access):
-// - `POST /hooks/comandes`: comandes's signed webhooks (Standard Webhooks). Verified, then dropped when a duplicate or
-//   stale, else recorded; answered at once, and the pushes go out after the answer (ctx.waitUntil), to every phone that
-//   follows the order's customer.
+// - `POST /hooks/comandes`: comandes's signed webhooks (Standard Webhooks), from either of its environments: verified
+//   with production's webhook secret or staging's (secrets.ts), then dropped when a duplicate or stale, else recorded;
+//   answered at once (saying which environment signed it), and the pushes go out after the answer (ctx.waitUntil), to
+//   every phone that follows the order's customer. A webhook from the environment the current Game's link isn't on (a
+//   staging test order that gets ready after the link moved to production) still updates its order and pushes, and is
+//   logged with its environment.
 // - `POST /push/subscriptions` `{ eventId, customerId, customerProof, subscription }`: a phone follows its customer's
 //   orders at the current Game's comandes event. `customerProof` is comandes's proof that the phone is that customer
-//   (packages/comandes/customer-proof.ts, checked with COMANDES_PROOF_KEY), so nobody follows someone else's orders.
-//   `DELETE /push/subscriptions` `{ eventId, customerId, customerProof, endpoint }`: it stops (the proof again, so
-//   nobody unlinks someone else).
+//   (packages/comandes/customer-proof.ts, checked with the proof key of the current link's environment), so nobody
+//   follows someone else's orders. `DELETE /push/subscriptions` `{ eventId, customerId, customerProof, endpoint }`: it
+//   stops, at any event (the proof again, from either environment, so nobody unlinks someone else).
 // Their rows are in D1 (ORDERING_DB, push-store.ts), never in the GameRoom: these routes never wake it. The Worker's
 // hourly Cron Trigger deletes what is past its time (pruneOrdering).
 import { ORDER_WEBHOOK_TYPES, verifyCustomerProof, WebhookPayloadSchema, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
-import { verifyWebhook, WEBHOOK_HEADERS } from '../../../../packages/comandes/webhooks.ts';
+import { WEBHOOK_HEADERS } from '../../../../packages/comandes/webhooks.ts';
 import { buildOrderPush, type OrderPushHandover, type OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 import { readCappedBody } from './body.ts';
-import { CurrentEvent } from './current-event.ts';
+import { CurrentEvent, type ComandesEventRef } from './current-event.ts';
+import { devHostsOf, environmentOf } from './link.ts';
 import { PublicConfigStore } from './public-config-store.ts';
 import { ORDER_PUSHES } from './push-config.ts';
 import { base64UrlDecode, importVapidKey, isOnCurve } from './push-crypto.ts';
 import { pushTopic, sendPush, type PushResult, type VapidSigner } from './push-send.ts';
+import { COMANDES_ENVIRONMENTS, comandesSecret, SECRET_NAMES, type ComandesEnvironment, type ComandesSecretsEnv, type SecretKind } from './secrets.ts';
 import { PushStore, type PushLink } from './push-store.ts';
 import { SubscribeBody, subscriptionId, UnsubscribeBody } from './subscriptions.ts';
 import { addressKey, KeyedRate } from './subscriptions-rate.ts';
-import { pushFor, stillWorthPushing } from './webhooks.ts';
+import { pushFor, stillWorthPushing, verifyFromEither } from './webhooks.ts';
 
-/** What these routes need of the Worker's environment (wrangler.jsonc, and the secrets). */
-export interface OrderingPushEnv {
+/**
+ * What these routes need of the Worker's environment (wrangler.jsonc, and the secrets): comandes's webhook secret
+ * (`whsec_…`) and proof key (`cpr_…`) for each of its environments (secrets.ts). Without any webhook secret the hook
+ * answers 503; without the current environment's proof key the subscriptions do.
+ */
+export interface OrderingPushEnv extends ComandesSecretsEnv {
   /** D1 `quina-ordering`. */
   ORDERING_DB: D1Database;
   /** The year tag in the players' links (/26/…). */
   EDITION: string;
-  /** Secret: comandes's endpoint secret for /hooks/comandes, `whsec_…`. Without it the route answers 503. */
-  COMANDES_WEBHOOK_SECRET?: string;
   /** Var: the VAPID public key, base64url (the players' applicationServerKey); empty turns the pushes off. */
   VAPID_PUBLIC_KEY: string;
   /** Secret: the VAPID private key, base64url of the 32-byte scalar. */
   VAPID_PRIVATE_KEY?: string;
   /** Var: the VAPID `sub`, the contact push services see: https://quina.barrakudesbegur.org. */
   VAPID_SUBJECT: string;
-  /** Secret: comandes's proof key for quina, `cpr_…`, which checks a phone's customerProof. Without it the subscriptions answer 503. */
-  COMANDES_PROOF_KEY?: string;
+  /** `true` takes comandes on plain http at localhost, as staging (link.ts): `wrangler dev` and the tests only. */
+  ORDERING_DEV_HOSTS?: string;
 }
 
 const HOOK_PATH = '/hooks/comandes';
@@ -68,13 +75,14 @@ export async function orderingPush(request: Request, env: OrderingPushEnv, ctx: 
  * this code can't read want. Never 410: Standard Webhooks senders disable an endpoint that answers it.
  */
 async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: ExecutionContext): Promise<Response> {
-  const secret = env.COMANDES_WEBHOOK_SECRET;
-  if (secret === undefined || secret === '') return problem(503, 'notConfigured', 'COMANDES_WEBHOOK_SECRET is not set');
+  const secrets = secretsOf(env, 'webhookSecret');
+  if (secrets.length === 0) return problem(503, 'notConfigured', `neither ${namesOf('webhookSecret')} is set`);
   const body = await readCappedBody(request, ORDER_PUSHES.maxHookBytes);
   if (body === null) return problem(413, 'tooLarge', `a webhook of at most ${kb(ORDER_PUSHES.maxHookBytes)}`);
   const nowMs = Date.now();
-  const verified = await verifyWebhook({ headers: request.headers, body, secret, nowSec: Math.floor(nowMs / 1000) });
+  const verified = await verifyFromEither({ headers: request.headers, body, secrets, nowSec: Math.floor(nowMs / 1000) });
   if (!verified.ok) return problem(401, verified.reason, 'not a webhook signed by comandes');
+  const { environment } = verified;
   const raw = parseJson(body);
   const payload = WebhookPayloadSchema.safeParse(raw);
   if (!payload.success) {
@@ -83,7 +91,7 @@ async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: Execu
     const type = typeOf(raw);
     if (type === null) return problem(400, 'invalidBody', 'not a comandes webhook body', payload.error.issues);
     if (isOrderWebhookType(type)) return problem(422, 'invalidOrder', `${type}: not a comandes order webhook`, payload.error.issues);
-    return json({ ok: true, ignored: type });
+    return json({ ok: true, environment, ignored: type });
   }
   const hook = payload.data;
   switch (hook.type) {
@@ -91,9 +99,9 @@ async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: Execu
     case 'menu.entry_updated':
     case 'event.updated':
     case 'webhook.test':
-      return json({ ok: true, ignored: hook.type });
+      return json({ ok: true, environment, ignored: hook.type });
     case 'unknown':
-      return json({ ok: true, ignored: hook.rawType });
+      return json({ ok: true, environment, ignored: hook.rawType });
     case 'order.placed':
     case 'order.ready':
     case 'order.taken':
@@ -102,7 +110,7 @@ async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: Execu
     case 'order.payment_updated':
     case 'order.expired':
     case 'order.updated':
-      return orderWebhook(request, env, ctx, hook, nowMs);
+      return orderWebhook(request, env, ctx, { hook, environment, nowMs });
     default: {
       const unknown: never = hook;
       throw new Error(`no rule for webhook ${JSON.stringify(unknown)}`);
@@ -112,15 +120,26 @@ async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: Execu
 
 type OrderWebhook = Extract<WebhookPayload, { type: OrderWebhookType }>;
 
-/** An order webhook, read: dropped when a duplicate or stale, else recorded, and its push sent after the answer. */
-async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: ExecutionContext, hook: OrderWebhook, nowMs: number): Promise<Response> {
+/** A verified order webhook, and the comandes environment whose secret signed it. */
+interface VerifiedOrderWebhook {
+  hook: OrderWebhook;
+  environment: ComandesEnvironment;
+  nowMs: number;
+}
+
+/**
+ * An order webhook, read: dropped when a duplicate or stale (per order, whichever environment sent it), else recorded,
+ * and its push sent after the answer; one from the environment the current Game's link isn't on is logged.
+ */
+async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: ExecutionContext, { hook, environment, nowMs }: VerifiedOrderWebhook): Promise<Response> {
   const { type, timestamp, eventId, seq, data } = hook;
   const { order } = data;
 
   const store = new PushStore(env.ORDERING_DB);
   const hookId = request.headers.get(WEBHOOK_HEADERS.id) ?? '';
   const recorded = await store.recordOrderUpdate({ orderId: order.id, eventId, seq, hookId, status: order.status, atMs: nowMs });
-  if (recorded.outcome !== 'new') return json({ ok: true, skipped: recorded.outcome });
+  if (recorded.outcome !== 'new') return json({ ok: true, environment, skipped: recorded.outcome });
+  ctx.waitUntil(logIfNotCurrent(env, `${type} ${order.id}`, environment, nowMs));
 
   const atMs = Date.parse(timestamp);
   const wanted = pushFor(type, order, recorded.before);
@@ -133,7 +152,22 @@ async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: Executi
       }),
     );
   }
-  return json({ ok: true, push });
+  return json({ ok: true, environment, push });
+}
+
+/**
+ * Logs a webhook signed by the environment the current Game's link isn't on (or while ordering is off): it was still
+ * taken, and pushed. Never throws: a D1 failure here only loses the line.
+ */
+async function logIfNotCurrent(env: OrderingPushEnv, what: string, environment: ComandesEnvironment, nowMs: number): Promise<void> {
+  try {
+    const current = await readCurrentEvent(env, nowMs);
+    const currentEnvironment = current === null ? null : environmentOf(current.apiBase, devHostsOf(env));
+    if (currentEnvironment === environment) return;
+    console.log(`webhook ${what} from comandes ${environment}, while the current Game's link is ${currentEnvironment ?? 'off'}: taken and pushed all the same`);
+  } catch (error) {
+    console.error(`webhook ${what} from comandes ${environment}: the current link could not be read: ${errorText(error)}`);
+  }
 }
 
 interface OrderPushWork {
@@ -198,8 +232,7 @@ function typeOf(raw: unknown): string | null {
  * wrong customerProof; 409 another event than the current Game's, or a phone over its cap of customers; 429; 503 off.
  */
 async function subscribe(request: Request, env: OrderingPushEnv): Promise<Response> {
-  const proofKey = env.COMANDES_PROOF_KEY;
-  if (env.VAPID_PUBLIC_KEY === '' || proofKey === undefined || proofKey === '') return problem(503, 'pushOff', 'order pushes are off: no VAPID key or no COMANDES_PROOF_KEY');
+  if (env.VAPID_PUBLIC_KEY === '') return problem(503, 'pushOff', 'order pushes are off: no VAPID key');
   const nowMs = Date.now();
   if (!perAddress.take(addressKey(clientIp(request)), nowMs)) return rateLimited();
   const body = await readCappedBody(request, ORDER_PUSHES.maxSubscribeBytes);
@@ -207,9 +240,9 @@ async function subscribe(request: Request, env: OrderingPushEnv): Promise<Respon
   const parsed = SubscribeBody.safeParse(parseJson(body));
   if (!parsed.success) return problem(400, 'validation', 'send { eventId, customerId, customerProof, subscription: PushSubscription.toJSON() }', parsed.error.issues);
   const { eventId, customerId, customerProof, subscription } = parsed.data;
-  if (!(await provenCustomer(proofKey, eventId, customerId, customerProof))) return badProof();
-  const notCurrent = await notTheCurrentEvent(env, eventId, nowMs);
-  if (notCurrent !== null) return notCurrent;
+  const proofKey = await currentProofKey(env, eventId, nowMs);
+  if (!proofKey.ok) return proofKey.refusal;
+  if (!(await provenCustomer([proofKey.key], eventId, customerId, customerProof))) return badProof();
   const { p256dh, auth } = subscription.keys;
   if (!(await isOnCurve(base64UrlDecode(p256dh) ?? new Uint8Array(0)))) return problem(400, 'validation', 'keys.p256dh: not a point on P-256');
   const subId = await subscriptionId(subscription.endpoint);
@@ -231,10 +264,13 @@ async function subscribe(request: Request, env: OrderingPushEnv): Promise<Respon
   }
 }
 
-/** `DELETE /push/subscriptions`: a phone stops following its customer (at any event). 200, whether or not there was a link; 403 without the proof. */
+/**
+ * `DELETE /push/subscriptions`: a phone stops following its customer (at any event, so with a proof from either
+ * environment: comandes issues one only for its own events). 200, whether or not there was a link; 403 without the proof.
+ */
 async function unsubscribe(request: Request, env: OrderingPushEnv): Promise<Response> {
-  const proofKey = env.COMANDES_PROOF_KEY;
-  if (proofKey === undefined || proofKey === '') return problem(503, 'pushOff', 'order pushes are off: no COMANDES_PROOF_KEY');
+  const proofKeys = secretsOf(env, 'proofKey').map(({ secret }) => secret);
+  if (proofKeys.length === 0) return problem(503, 'pushOff', `order pushes are off: neither ${namesOf('proofKey')} is set`);
   const nowMs = Date.now();
   if (!perAddress.take(addressKey(clientIp(request)), nowMs)) return rateLimited();
   const body = await readCappedBody(request, ORDER_PUSHES.maxSubscribeBytes);
@@ -242,34 +278,60 @@ async function unsubscribe(request: Request, env: OrderingPushEnv): Promise<Resp
   const parsed = UnsubscribeBody.safeParse(parseJson(body));
   if (!parsed.success) return problem(400, 'validation', 'send { eventId, customerId, customerProof, endpoint }', parsed.error.issues);
   const { eventId, customerId, customerProof, endpoint } = parsed.data;
-  if (!(await provenCustomer(proofKey, eventId, customerId, customerProof))) return badProof();
+  if (!(await provenCustomer(proofKeys, eventId, customerId, customerProof))) return badProof();
   const subId = await subscriptionId(endpoint);
   if (!perSubscription.take(subId, nowMs)) return rateLimited();
   const removed = await new PushStore(env.ORDERING_DB).removeLink(eventId, customerId, subId);
   return json({ ok: true, removed });
 }
 
-/** Whether the phone proved it is this customer of this event (comandes's customerProof); a missing proof isn't one. */
-function provenCustomer(proofKey: string, eventId: string, customerId: string, proof: string | undefined): Promise<boolean> {
-  return proof === undefined ? Promise.resolve(false) : verifyCustomerProof(proofKey, eventId, customerId, proof);
+/** Whether the phone proved it is this customer of this event (comandes's customerProof) with one of the keys; a missing proof isn't one. */
+async function provenCustomer(proofKeys: readonly string[], eventId: string, customerId: string, proof: string | undefined): Promise<boolean> {
+  if (proof === undefined) return false;
+  for (const key of proofKeys) if (await verifyCustomerProof(key, eventId, customerId, proof)) return true;
+  return false;
 }
 
 /**
- * Null when `eventId` is the current Game's comandes event (D1's ordering_config, kept for currentEventTtlMs); else the
- * answer: 409 for another event or none (ordering off), 503 when D1 can't say.
+ * The proof key a subscription to `eventId` is checked with: the one of the current Game's link's comandes environment,
+ * when `eventId` is that link's event (D1's ordering_config, kept for currentEventTtlMs). Else the answer: 409 for another
+ * event or none (ordering off); 503 when D1 can't say, or that environment's proof key isn't set.
  */
-async function notTheCurrentEvent(env: OrderingPushEnv, eventId: string, nowMs: number): Promise<Response | null> {
-  let current: string | null;
+async function currentProofKey(env: OrderingPushEnv, eventId: string, nowMs: number): Promise<{ ok: true; key: string } | { ok: false; refusal: Response }> {
+  let current: ComandesEventRef | null;
   try {
-    current = await currentEvent.get(nowMs, async () => {
-      const config = await new PublicConfigStore(env.ORDERING_DB).read();
-      return config?.enabled === true ? config.eventId : null;
-    });
+    current = await readCurrentEvent(env, nowMs);
   } catch (error) {
-    console.error(`push subscriptions: the current event could not be read: ${error instanceof Error ? error.message : String(error)}`);
-    return problem(503, 'tryAgain', 'the current event could not be read now: try again');
+    console.error(`push subscriptions: the current event could not be read: ${errorText(error)}`);
+    return { ok: false, refusal: problem(503, 'tryAgain', 'the current event could not be read now: try again') };
   }
-  return current === eventId ? null : problem(409, 'notCurrentEvent', 'pushes are only for the current Game’s comandes event');
+  if (current?.eventId !== eventId) return { ok: false, refusal: problem(409, 'notCurrentEvent', 'pushes are only for the current Game’s comandes event') };
+  const environment = environmentOf(current.apiBase, devHostsOf(env));
+  if (environment === null) return { ok: false, refusal: problem(503, 'pushOff', `order pushes are off: ${current.apiBase} is no comandes environment of this cloud's`) };
+  const key = comandesSecret(env, environment, 'proofKey');
+  if (key === null) return { ok: false, refusal: problem(503, 'pushOff', `order pushes are off: no ${SECRET_NAMES[environment].proofKey} (comandes ${environment})`) };
+  return { ok: true, key };
+}
+
+/** The current Game's comandes event and its link's API base (null: ordering off), kept for currentEventTtlMs; throws when D1 fails. */
+function readCurrentEvent(env: OrderingPushEnv, nowMs: number): Promise<ComandesEventRef | null> {
+  return currentEvent.get(nowMs, async () => {
+    const config = await new PublicConfigStore(env.ORDERING_DB).read();
+    return config?.enabled === true ? { eventId: config.eventId, apiBase: config.apiBase } : null;
+  });
+}
+
+/** The secrets of one kind the Worker has, with their environment (production's first). */
+function secretsOf(env: OrderingPushEnv, kind: SecretKind): { environment: ComandesEnvironment; secret: string }[] {
+  return COMANDES_ENVIRONMENTS.flatMap((environment) => {
+    const secret = comandesSecret(env, environment, kind);
+    return secret === null ? [] : [{ environment, secret }];
+  });
+}
+
+/** Both environments' names for one kind of secret: «COMANDES_WEBHOOK_SECRET nor COMANDES_STAGING_WEBHOOK_SECRET». */
+function namesOf(kind: SecretKind): string {
+  return COMANDES_ENVIRONMENTS.map((environment) => SECRET_NAMES[environment][kind]).join(' nor ');
 }
 
 /**
@@ -305,6 +367,10 @@ function parseJson(body: Uint8Array): unknown {
   } catch {
     return undefined;
   }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function kb(bytes: number): string {

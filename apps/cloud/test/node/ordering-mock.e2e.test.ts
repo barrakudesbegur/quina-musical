@@ -94,11 +94,12 @@ describe('the cloud against the local comandes', () => {
     // The Worker's own throwaway state (startDevServer gives its local D1 quina-ordering's tables).
     state = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-cloud-mock-'));
     const vapid = await generateVapidKeys();
+    // The local mock (http on localhost) is comandes's staging environment to the cloud: staging's secret names.
     server = await startDevServer({
       port,
       persistTo: state,
       assets: path.join(ROOT, 'test/fixtures/assets'),
-      vars: { COMANDES_SECRET_KEY: MOCK_SECRET_KEY, COMANDES_WEBHOOK_SECRET: WEBHOOK_SECRET, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey },
+      vars: { COMANDES_STAGING_SECRET_KEY: MOCK_SECRET_KEY, COMANDES_STAGING_WEBHOOK_SECRET: WEBHOOK_SECRET, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey },
     });
   });
 
@@ -204,13 +205,13 @@ describe('the cloud against the local comandes', () => {
     assert.ok(deliveries.length > 0);
     assert.deepEqual(deliveries.filter((d) => d.status !== 'delivered'), [], 'every webhook was taken');
     // The card entries' PATCHes came back as menu.entry_updated: nothing to do, acknowledged.
-    assert.ok(answers.some((a) => a.type === 'menu.entry_updated' && a.status === 200 && JSON.stringify(a.body) === JSON.stringify({ ok: true, ignored: 'menu.entry_updated' })));
+    assert.ok(answers.some((a) => a.type === 'menu.entry_updated' && a.status === 200 && JSON.stringify(a.body) === JSON.stringify({ ok: true, environment: 'staging', ignored: 'menu.entry_updated' })));
     // The order: placed pushes nothing (the phone placed it), ready decides the «ready» push for its customer's phones.
     assert.deepEqual(
       answers.filter((a) => a.type.startsWith('order.')).map((a) => [a.type, a.status, a.body]),
       [
-        ['order.placed', 200, { ok: true, push: null }],
-        ['order.ready', 200, { ok: true, push: 'ready' }],
+        ['order.placed', 200, { ok: true, environment: 'staging', push: null }],
+        ['order.ready', 200, { ok: true, environment: 'staging', push: 'ready' }],
       ],
     );
   });

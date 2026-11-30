@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GamePlan } from '@quina/protocol';
 import type { OrderingStatus } from '../../../../cloud/src/ordering/api.ts';
-import { DEFAULT_API_BASE, bodyOf, entryViews, euros, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
+import { DEFAULT_API_BASE, bodyOf, entryViews, environmentView, euros, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
 import { fetchStatus, saveLink, syncNow, type OrderingFetch } from '../../../../admin/ordering/data.ts';
 import { C } from '../../../../admin/ordering/strings.ts';
 import { routeFromHash } from '../../../../admin/logic/route.ts';
@@ -47,6 +47,7 @@ function statusDuringQuina3(overrides: Partial<OrderingStatus> = {}): OrderingSt
     nowMs: AT,
     gameId: 'g-2026-12-27-night',
     link: LINK,
+    environment: { name: 'production', secrets: { secretKey: true, webhookSecret: true, proofKey: true } },
     event: { ok: true, name: 'Quina Musical 2026' },
     windows: {
       moment: { kind: 'playing', round: 3, roundKind: 'normal', cardType: 'normal' },
@@ -165,10 +166,33 @@ test('a sync that failed: when it is tried again, or that it needs a person; pen
 });
 
 test('the problems and the event, as sentences', () => {
-  assert.deepEqual(problemTexts([{ code: 'noSecretKey' }, { code: 'noPrice', cardType: 'especial' }], TYPES), [C.problems.noSecretKey, 'card-types.json no té preu del Cartró especial: se n’envia només la disponibilitat.']);
+  assert.deepEqual(problemTexts([{ code: 'noSecretKey', environment: 'staging' }, { code: 'noPrice', cardType: 'especial' }], TYPES), [
+    'Falta el secret COMANDES_STAGING_SECRET_KEY al núvol: no s’envia res.',
+    'card-types.json no té preu del Cartró especial: se n’envia només la disponibilitat.',
+  ]);
+  assert.deepEqual(problemTexts([{ code: 'noSecretKey', environment: 'production' }], TYPES), ['Falta el secret COMANDES_SECRET_KEY al núvol: no s’envia res.']);
   assert.deepEqual(eventText(statusDuringQuina3()), { text: 'Esdeveniment a comandes: Quina Musical 2026', ok: true });
   assert.deepEqual(eventText(statusDuringQuina3({ event: { ok: false, error: 'HTTP 404' } })), { text: 'No s’ha pogut comprovar l’esdeveniment: HTTP 404', ok: false });
   assert.equal(eventText(statusDuringQuina3({ event: null })), null);
+});
+
+test('the link’s comandes environment and its three secrets, set or missing in words (never their values)', () => {
+  assert.deepEqual(environmentView(statusDuringQuina3()), {
+    name: 'Producció',
+    secrets: [
+      { name: 'COMANDES_SECRET_KEY', use: 'Cartrons', set: true, state: 'Posat' },
+      { name: 'COMANDES_WEBHOOK_SECRET', use: 'Webhooks', set: true, state: 'Posat' },
+      { name: 'COMANDES_PROOF_KEY', use: 'Avisos', set: true, state: 'Posat' },
+    ],
+  });
+  const staging = environmentView(statusDuringQuina3({ environment: { name: 'staging', secrets: { secretKey: true, webhookSecret: false, proofKey: true } } }));
+  assert.equal(staging?.name, 'Proves');
+  assert.deepEqual(staging?.secrets.map((s) => [s.name, s.state]), [
+    ['COMANDES_STAGING_SECRET_KEY', 'Posat'],
+    ['COMANDES_STAGING_WEBHOOK_SECRET', 'Falta'],
+    ['COMANDES_STAGING_PROOF_KEY', 'Posat'],
+  ]);
+  assert.equal(environmentView(statusDuringQuina3({ link: null, environment: null })), null);
 });
 
 test('the calls: the status read and checked with the cloud’s schema, the save, «Sincronitza ara»; never a throw', async () => {

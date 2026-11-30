@@ -6,15 +6,18 @@ ACCESS_DEV=true
 LAPTOP_KEY_ID=dev-laptop.access
 LAPTOP_KEY_SECRET=dev-laptop-secret
 CF_ACCESS_SERVICE_TOKENS=dev-laptop.access
-# Ordering pushes (D401, src/ordering/): comandes's webhook secret, a test value only (the local mock signs with it:
-# tools/comandes-mock --webhook-secret). For the pushes themselves, make a dev key pair with `node scripts/vapid-keys.ts`
-# and set VAPID_PRIVATE_KEY here and VAPID_PUBLIC_KEY (a var in wrangler.jsonc, overridable here); without them the
-# pushes stay off.
-COMANDES_WEBHOOK_SECRET=whsec_ZGV2LWNvbWFuZGVzLXdlYmhvb2stc2VjcmV0IQ==
-# comandes's proof key for quina (`cpr_…`): POST and DELETE /push/subscriptions check the phone's customerProof with it.
-# A dev value only: tools/comandes-mock's MOCK_PROOF_KEY, so a local cloud takes the mock's customers' proofs. Without it
-# the subscriptions answer 503.
-COMANDES_PROOF_KEY=cpr_qv1nam0ckpr00fkey000000000000000
+# Ordering through comandes (D401, src/ordering/secrets.ts): the local mock (tools/comandes-mock, http on localhost) is
+# comandes's staging to the cloud, so its keys go under staging's names. Test values only, never a real environment's.
+# The secret key (`csk_…`) for the card entries' PATCH: the mock's MOCK_SECRET_KEY (tools/comandes-mock/seed.ts).
+# The webhook secret (`whsec_…`): the mock signs with it (tools/comandes-mock --webhook-secret).
+# The proof key (`cpr_…`): POST and DELETE /push/subscriptions check the phone's customerProof with it; the mock's
+# MOCK_PROOF_KEY, so a local cloud takes the mock's customers' proofs. Without it the subscriptions answer 503.
+# Production's names (COMANDES_SECRET_KEY, COMANDES_WEBHOOK_SECRET, COMANDES_PROOF_KEY) stay unset here.
+# For the pushes themselves, make a dev key pair with `node scripts/vapid-keys.ts` and set VAPID_PRIVATE_KEY here and
+# VAPID_PUBLIC_KEY (a var in wrangler.jsonc, overridable here); without them the pushes stay off.
+COMANDES_STAGING_SECRET_KEY=csk_qv1nam0cksecretkey00000000000000
+COMANDES_STAGING_WEBHOOK_SECRET=whsec_ZGV2LWNvbWFuZGVzLXdlYmhvb2stc2VjcmV0IQ==
+COMANDES_STAGING_PROOF_KEY=cpr_qv1nam0ckpr00fkey000000000000000
 # Ordering through comandes: take comandes on plain http at localhost and 127.0.0.1 (the local mock). Only here and in
 # the tests (loadtest/dev-server.ts), never in wrangler.jsonc: deployed, the secret key goes to comandes's two https hosts only.
 ORDERING_DEV_HOSTS=true

@@ -40,8 +40,9 @@
   // the UI build, the cards and the covers; the player at the root takes every other page (/26/123). /mac/* is the Mac
   // app's redirects (src/domain/mac-release.ts): without it a browser's download would get the player's page.
   // Ordering through comandes (D401, D403, D404, agent B): the GameRoom reads cards/card-types.json's prices through the
-  // `ASSETS` binding (src/ordering/card-types.ts), and /ordering.json, the phones' comandes link, runs the Worker. The
-  // secret COMANDES_SECRET_KEY (comandes's `csk_…` key, both events) is set with `wrangler secret put`, never here.
+  // `ASSETS` binding (src/ordering/card-types.ts), and /ordering.json, the phones' comandes link, runs the Worker. comandes's
+  // secrets, production's and staging's side by side (src/ordering/secrets.ts, the README), are set with
+  // `wrangler secret put`, never here.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -60,7 +61,7 @@
   // and the phones' config never depends on them. The deploy creates it (`npx wrangler d1 create quina-ordering --jurisdiction eu`, then its database_id
   // here) and applies migrations/ordering/ (`npx wrangler d1 migrations apply quina-ordering --remote`) before the
   // Worker goes out. Tests use a local D1 with the same migrations (vitest.config.ts). The secrets:
-  // COMANDES_WEBHOOK_SECRET (comandes's `whsec_…` for /hooks/comandes) and VAPID_PRIVATE_KEY.
+  // comandes's webhook secrets and proof keys (production's and staging's, src/ordering/secrets.ts) and VAPID_PRIVATE_KEY.
   "d1_databases": [{ "binding": "ORDERING_DB", "database_name": "quina-ordering", "database_id": "96de3c81-466a-459d-b031-b01dd3f9e2ef", "migrations_dir": "migrations/ordering" }],
   // The hourly prune (src/worker.ts `scheduled`): push links go 24 h after their last use and orders 48 h after their
   // last update, whether or not anyone calls the Worker (personal data kept only as long as it's needed). Minute 17,

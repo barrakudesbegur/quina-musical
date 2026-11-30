@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readOrderingConfig } from '@quina/protocol';
-import { OrderingLinkSchema, apiBaseProblem } from '../../src/ordering/link.ts';
+import { OrderingLinkSchema, apiBaseProblem, environmentOf } from '../../src/ordering/link.ts';
+import { SECRET_NAMES, comandesSecret } from '../../src/ordering/secrets.ts';
 import { eventName, isTransient, menuVariants, patchCardEntry, retryAfter, type FetchFn } from '../../src/ordering/comandes.ts';
 import { ORDERING } from '../../src/ordering/config.ts';
 import { EMPTY_SYNC, afterAttempt, patchBody, retryDelayMs, stalePatches, wantedPatches } from '../../src/ordering/sync.ts';
@@ -17,6 +18,32 @@ import { problemType } from '../../../../packages/comandes/index.ts';
 import { ASSAIG_EVENT, IDS, MENU, ORDERING_LINK } from '../support/night-plan.ts';
 
 describe('the link (D404)', () => {
+  it('names its comandes environment by its host, exactly: production, staging, and the local mock as staging', () => {
+    for (const devHosts of [false, true]) {
+      assert.equal(environmentOf('https://comandes.barrakudesbegur.org/v1', devHosts), 'production');
+      assert.equal(environmentOf('https://COMANDES.barrakudesbegur.org:443/v1', devHosts), 'production');
+      assert.equal(environmentOf('https://comandes-staging.barrakudesbegur.org/v1', devHosts), 'staging');
+      for (const none of ['https://comandes.barrakudesbegur.org./v1', 'https://comandes-staging.example.org/v1', 'https://x.comandes.barrakudesbegur.org/v1', 'http://comandes.barrakudesbegur.org/v1', 'not a url']) {
+        assert.equal(environmentOf(none, devHosts), null, none);
+      }
+    }
+    assert.equal(environmentOf('http://127.0.0.1:8711/v1', true), 'staging');
+    assert.equal(environmentOf('http://localhost:8711/v1', true), 'staging');
+    assert.equal(environmentOf('http://127.0.0.1:8711/v1', false), null, 'never deployed');
+  });
+
+  it('keeps each environment’s three secrets under their own names; an empty one is unset', () => {
+    assert.deepEqual(SECRET_NAMES, {
+      production: { secretKey: 'COMANDES_SECRET_KEY', webhookSecret: 'COMANDES_WEBHOOK_SECRET', proofKey: 'COMANDES_PROOF_KEY' },
+      staging: { secretKey: 'COMANDES_STAGING_SECRET_KEY', webhookSecret: 'COMANDES_STAGING_WEBHOOK_SECRET', proofKey: 'COMANDES_STAGING_PROOF_KEY' },
+    });
+    const env = { COMANDES_SECRET_KEY: 'csk_p', COMANDES_STAGING_SECRET_KEY: 'csk_s', COMANDES_PROOF_KEY: '' };
+    assert.equal(comandesSecret(env, 'production', 'secretKey'), 'csk_p');
+    assert.equal(comandesSecret(env, 'staging', 'secretKey'), 'csk_s');
+    assert.equal(comandesSecret(env, 'production', 'proofKey'), null);
+    assert.equal(comandesSecret(env, 'staging', 'webhookSecret'), null);
+  });
+
   it('takes comandes only on https at its two hosts, or the local mock over http where dev hosts are on: the secret key goes nowhere else', () => {
     const elsewhere = 'https on comandes.barrakudesbegur.org or comandes-staging.barrakudesbegur.org only';
     const elsewhereDev = `${elsewhere} (or http on localhost)`;
@@ -297,10 +324,11 @@ describe('the routes', () => {
     const status = {
       nowMs: 1,
       gameId: null,
-      link: null,
+      link: ORDERING_LINK,
+      environment: { name: 'staging', secrets: { secretKey: false, webhookSecret: true, proofKey: true } },
       event: null,
       windows: null,
-      problems: [{ code: 'noPlan' }],
+      problems: [{ code: 'noPlan' }, { code: 'noSecretKey', environment: 'staging' }],
       entries: [{ cardType: 'normal', entryId: null, last: null, pending: false }],
       retry: null,
       syncing: false,

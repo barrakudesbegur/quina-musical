@@ -1,6 +1,7 @@
 <!-- «Comandes» (D401, D403, D404): the current Game's link to comandes (its API, client key, event and two card
      entries, and the on/off switch), what the cloud computes now for each card entry (its price and availability, D403),
-     its last sync to comandes, and «Sincronitza ara». Only Admin served from the cloud has it: the link lives in the
+     its last sync to comandes, and «Sincronitza ara». The saved link's comandes environment («Proves» or «Producció», by
+     its apiBase's host) shows with whether the cloud has each of that environment's three secrets. Only Admin served from the cloud has it: the link lives in the
      cloud's GameRoom. The status is read again every ORDERING_POLL_MS while the page is visible; while D1 refuses the
      phones' copy of the link (configMirror.behind), one line says the phones don't see it yet. Design system
      components, all silent (Admin has no UI sounds, D208); no animation of its own. -->
@@ -25,7 +26,7 @@
   import type { PrintedCardType } from '../../../packages/ui/data/card-types.ts';
   import type { OrderingStatus } from '../../cloud/src/ordering/api.ts';
   import { fetchStatus, saveLink, syncNow, type OrderingFetch } from './data.ts';
-  import { LINK_FIELDS, ORDERING_POLL_MS, bodyOf, entryViews, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts, type LinkField, type LinkForm } from './logic.ts';
+  import { LINK_FIELDS, ORDERING_POLL_MS, bodyOf, entryViews, environmentView, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts, type LinkField, type LinkForm } from './logic.ts';
   import { C } from './strings.ts';
 
   let { cloud, plan, types }: { cloud: boolean; plan: GamePlan | null; types: readonly PrintedCardType[] } = $props();
@@ -50,6 +51,7 @@
   const entries = $derived(status ? entryViews(status, plan, types) : []);
   const problems = $derived(status ? problemTexts(status.problems, types) : []);
   const event = $derived(status ? eventText(status) : null);
+  const environment = $derived(status ? environmentView(status) : null);
 
   async function refresh(): Promise<void> {
     const answer = await fetchStatus(fetchImpl);
@@ -170,6 +172,17 @@
       {#if event}
         <Notice {...(event.ok ? LOOKS.done : LOOKS.warn)} text={event.text} />
       {/if}
+      {#if environment}
+        <dl class="comandes__environment">
+          <dt>{C.environment.title}</dt>
+          <dd><strong>{environment.name}</strong></dd>
+          {#each environment.secrets as secret (secret.name)}
+            <!-- A long name breaks after an underscore, never inside a word. -->
+            <dt><code class="comandes__secret">{#each secret.name.split('_') as part, i (i)}{#if i > 0}_<wbr />{/if}{part}{/each}</code><span class="comandes__muted">{secret.use}</span></dt>
+            <dd data-set={secret.set}>{secret.state}</dd>
+          {/each}
+        </dl>
+      {/if}
       <div class="panel__actions">
         <Button type="submit" color="gold" sound={null} busy={save.kind === 'saving'} disabled={save.kind === 'saving' || (saved && !submitted)} label={save.kind === 'saving' ? C.link.saving : saved ? C.link.unchanged : C.link.save} />
       </div>
@@ -251,6 +264,31 @@
     display: grid;
     gap: var(--space-3);
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  }
+  /* The environment and its secrets: name on the left, its state on the right; a missing one in red, in words too. */
+  .comandes__environment {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--text-sm);
+  }
+  .comandes__environment dt {
+    overflow-wrap: anywhere;
+  }
+  .comandes__environment dd {
+    margin: 0;
+    text-align: end;
+  }
+  .comandes__secret {
+    display: block;
+    font-size: var(--text-xs);
+  }
+  .comandes__environment dd[data-set='true'] {
+    color: var(--color-online);
+  }
+  .comandes__environment dd[data-set='false'] {
+    color: var(--color-danger-on-night);
+    font-weight: var(--font-weight-strong);
   }
   .comandes__subtitle {
     font-size: var(--text-md);
