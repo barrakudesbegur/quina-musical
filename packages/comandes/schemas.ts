@@ -1,0 +1,990 @@
+/**
+ * comandes's /v1 wire shapes, mirrored from its contract (packages/contract at the commit in contract/source.json;
+ * contract/openapi.json is that commit's file) as zod/mini schemas, for the player's bundle. Names follow the
+ * contract's components. contract.test.ts holds them to openapi.json: the same fields, the same required ones, the
+ * same enum values, and the contract's own examples parse.
+ *
+ * How responses are read, because /v1 only ever adds things:
+ * - **Unknown fields** are accepted and dropped (`z.object` strips them).
+ * - **Fields without a value** are left out by comandes ("no nulls"), so they read as absent (`field?: T`).
+ * - **An enum comandes may extend** (a status, a payment state, a reason…) reads a value this client doesn't know
+ *   as `'unknown'`, and a union member of an unknown kind (an availability, a handover, a payment, a stream event…)
+ *   as `{ kind: 'unknown' }` (or `type`, `method`, `code`): a phone shows it neutrally instead of failing. A known
+ *   value in a broken shape (`limited` without `remaining`) still fails: that's a broken contract, not a new value.
+ *
+ * Request bodies (an order, a menu entry's PATCH) are the customer's and the integration's subsets of the contract's
+ * inputs, strict: only known values, within the contract's limits, so the mock validates them with the same schemas.
+ */
+import * as z from 'zod/mini';
+
+// ---------------------------------------------------------------------------------------------------------------
+// Reading helpers
+
+/** An enum comandes may extend: a known value as itself, any other string as `'unknown'`. */
+function openEnum<const T extends readonly [string, ...string[]]>(values: T) {
+  return z.union([z.enum(values), z.pipe(z.string(), z.transform((): 'unknown' => 'unknown'))]);
+}
+
+const isUnknown = (known: readonly string[]) => (value: string) => !known.includes(value);
+
+/** The member of a union on `kind` for a kind not in `known`: read as `{ kind: 'unknown' }`. */
+function unknownKind(known: readonly string[]) {
+  return z.pipe(
+    z.object({ kind: z.string().check(z.refine(isUnknown(known))) }),
+    z.transform((): { readonly kind: 'unknown' } => ({ kind: 'unknown' })),
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Primitives (contract › primitives.ts). Ids are opaque: read as non-empty strings.
+
+const Id = z.string().check(z.minLength(1));
+const Text = z.string();
+const Url = z.url({ protocol: /^https?$/u });
+/** Money: integer euro cents, VAT included; can be negative (an option's price change). */
+const Cents = z.int();
+const NonNegativeCents = z.int().check(z.gte(0));
+const PositiveCents = z.int().check(z.gte(1));
+/** A VAT rate as a percentage, e.g. `10`. */
+const VatRate = z.number().check(z.gte(0), z.lte(100));
+/** A moment, in ISO 8601 UTC. */
+const Timestamp = z.iso.datetime();
+/** The event log's sequence number: streams send it as the SSE `id`, webhooks in the body. */
+const Seq = z.int().check(z.gte(1));
+/** Goes up by one on every change; sent back as `If-Match`. */
+const Version = z.int().check(z.gte(1));
+const Count = z.int().check(z.gte(0));
+const Positive = z.int().check(z.gte(1));
+/** Short free text a person types: trimmed, not empty. */
+const text = (max: number) => z.string().check(z.trim(), z.minLength(1), z.maxLength(max));
+
+/** A table id: 5 lowercase Crockford base32 characters, no i, l, o or u (D406), e.g. `k7m2q`. */
+export const TABLE_ID_PATTERN = /^[0-9a-hjkmnp-tv-z]{5}$/u;
+/** Whether a string (the last part of the `/26/t/<tableId>` link) is a table id. */
+export function isTableId(value: string): boolean {
+  return TABLE_ID_PATTERN.test(value);
+}
+const TableId = z.string().check(z.regex(TABLE_ID_PATTERN));
+
+// ---------------------------------------------------------------------------------------------------------------
+// Credentials
+
+/** An app's publishable key, sent as `Comandes-Client` on every request. Not secret. */
+export type ClientKey = `cpk_${string}`;
+/** A customer token: the capability to see and act on one customer's orders at one event. */
+export type CustomerToken = `ct_${string}`;
+/** A server's secret key (quina's cloud), limited by its API client's scopes. */
+export type SecretKey = `csk_${string}`;
+
+/** A token's shape: its prefix and 32 Crockford base32 characters (@comandes/domain › ids.ts). */
+export const TOKEN_PATTERN = /^[a-z]{2,3}_[0-9a-hjkmnp-tv-z]{32}$/u;
+const CustomerTokenSchema = z.templateLiteral(['ct_', z.string()]).check(z.regex(TOKEN_PATTERN));
+
+export function isCustomerToken(value: string): value is CustomerToken {
+  return CustomerTokenSchema.safeParse(value).success;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Limits (@comandes/domain › pricing.ts, venue.ts; the contract's inputs)
+
+export const LIMITS = {
+  linesPerOrder: 50,
+  lineQuantity: 99,
+  optionsPerLine: 30,
+  note: 140,
+  customerName: 40,
+  place: 80,
+  unavailableReason: 40,
+  tableLabel: 24,
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Enums (@comandes/domain › enums.ts)
+
+export const EVENT_STATUSES = ['draft', 'open', 'closed'] as const;
+export const ORDER_STATUSES = ['awaitingPayment', 'placed', 'ready', 'handedOver', 'cancelled', 'expired'] as const;
+export const OPEN_ORDER_STATUSES = ['awaitingPayment', 'placed', 'ready'] as const;
+export const ORDER_CHANNELS = ['customer', 'member'] as const;
+export const HANDOVER_KINDS = ['pickup', 'delivery', 'onTheSpot'] as const;
+export const DESTINATION_KINDS = ['table', 'place'] as const;
+export const PAYMENT_CHOICES = ['payNow', 'atHandover'] as const;
+export const LINE_KINDS = ['menuEntry', 'customAmount'] as const;
+export const GIVE_AWAY_REASONS = ['member', 'prize', 'invitation', 'other'] as const;
+export const LINE_REMOVAL_REASONS = ['idCheckFailed', 'cancelled', 'other'] as const;
+export const TICKET_STATUSES = ['preparing', 'ready'] as const;
+export const CANCELLATION_KINDS = ['cancelled', 'rejected'] as const;
+export const CANCELLED_BY = ['customer', 'member', 'system'] as const;
+export const PAYMENT_METHODS = ['customerPhone', 'tapToPay', 'externalTerminal', 'cash'] as const;
+export const PAYMENT_STATUSES = ['pending', 'succeeded', 'failed', 'cancelled'] as const;
+export const TAP_TO_PAY_SOURCES = ['memberApp', 'stripeTerminalApp'] as const;
+export const REFUND_STATUSES = ['pending', 'succeeded', 'failed'] as const;
+export const REFUND_REASONS = [
+  'idCheckFailed',
+  'orderCancelled',
+  'lineRemoved',
+  'givenAway',
+  'overpaid',
+  'mistake',
+  'complaint',
+  'other',
+] as const;
+export const REFUND_ROUTES = ['stripe', 'cashBox', 'externalTerminal'] as const;
+/** What an order owes. Whether money went back is `refunded`, separately. */
+export const PAYMENT_STATES = ['nothingDue', 'unpaid', 'partlyPaid', 'paid'] as const;
+export const AVAILABILITY_KINDS = ['available', 'soldOut', 'limited', 'unavailable'] as const;
+export const SOLD_OUT_CAUSES = ['stock', 'manual'] as const;
+export const ILLUSTRATION_MEDIA_TYPES = ['image/svg+xml', 'image/png', 'image/webp'] as const;
+export const READY_BOARD_CHANGES = ['preparing', 'ready', 'gone'] as const;
+/** A category's colour family, matching comandes's theme tokens `--cat-*`. */
+export const CATEGORY_TONES = ['drink', 'beer', 'mix', 'food', 'card'] as const;
+export const SELECTION_ISSUES = [
+  'unknownVariant',
+  'unknownOption',
+  'duplicateOption',
+  'tooFewOptions',
+  'tooManyOptions',
+  'notesNotAllowed',
+  'noteTooLong',
+  'badQuantity',
+  'negativePrice',
+  'customAmountNotAllowed',
+  'descriptionRequired',
+  'giveAwayNotAllowed',
+  'giveAwayNoteRequired',
+] as const;
+
+export type EventStatus = (typeof EVENT_STATUSES)[number] | 'unknown';
+export type OrderStatus = (typeof ORDER_STATUSES)[number] | 'unknown';
+export type PaymentState = (typeof PAYMENT_STATES)[number] | 'unknown';
+export type PaymentChoice = (typeof PAYMENT_CHOICES)[number];
+export type SelectionIssue = (typeof SELECTION_ISSUES)[number];
+
+// ---------------------------------------------------------------------------------------------------------------
+// The event (contract › resources/event.ts)
+
+export const CustomerOrderingSchema = z.object({
+  /** While paused, new customer orders get `orderingPaused`; member orders still work. */
+  paused: z.boolean(),
+  /** What to show while paused, e.g. «La barra està plena, torna-ho a provar en uns minuts». */
+  message: z.exactOptional(Text),
+});
+export type CustomerOrdering = z.infer<typeof CustomerOrderingSchema>;
+
+/** The limits on paying at handover. Orders paid now don't count. Offer paying at handover only within them. */
+export const UnpaidOrderLimitsSchema = z.object({
+  maxOpenOrders: Count,
+  maxTotalCents: NonNegativeCents,
+});
+export type UnpaidOrderLimits = z.infer<typeof UnpaidOrderLimitsSchema>;
+
+/** Who sells, at every event (the organization): shown before paying, as consumer law asks. */
+export const OrganizationSchema = z.object({
+  name: Text,
+  /** The NIF. */
+  taxId: Text,
+  address: Text,
+  email: Text,
+  phone: z.exactOptional(Text),
+  privacyUrl: z.exactOptional(Url),
+  legalUrl: z.exactOptional(Url),
+});
+export type Organization = z.infer<typeof OrganizationSchema>;
+
+/** Texts the customer apps must show, in Catalan. */
+export const EventNoticesSchema = z.object({
+  /** The 18+ notice, on entries with alcohol and on the event home. */
+  ageRestriction: Text,
+  /** At checkout: there is no right of withdrawal. */
+  noWithdrawal: Text,
+  /** On order confirmations (comandes's ADR 0008). */
+  notAnInvoice: Text,
+});
+
+export const StripePublicSchema = z.object({
+  /** Load Stripe.js with this key. A test-mode environment hands out the test key. */
+  publishableKey: z.string().check(z.regex(/^pk_(?:live|test)_\w+$/u)),
+  livemode: z.boolean(),
+});
+
+/** `GET /events/{eventId}`: an event's public info, for customer apps. */
+export const PublicEventSchema = z.object({
+  id: Id,
+  slug: Text,
+  name: Text,
+  status: openEnum(EVENT_STATUSES),
+  startsAt: z.exactOptional(Timestamp),
+  endsAt: z.exactOptional(Timestamp),
+  timeZone: z.literal('Europe/Madrid'),
+  currency: z.literal('eur'),
+  defaultVatRate: VatRate,
+  customerOrdering: CustomerOrderingSchema,
+  unpaidOrderLimits: UnpaidOrderLimitsSchema,
+  /** Always there on an open event (comandes-98, 30 Nov: optional otherwise). */
+  seller: z.exactOptional(OrganizationSchema),
+  notices: EventNoticesSchema,
+  /** Left out while card payments are off (comandes-98, 30 Nov): then hide «Pagar ara». */
+  stripe: z.exactOptional(StripePublicSchema),
+  /** comandes's own Web Push (its customer app); quina's player gets its pushes from quina's cloud. */
+  webPush: z.exactOptional(z.object({ vapidPublicKey: Text })),
+  /** The event log position when this was read. */
+  seq: z.exactOptional(Seq),
+});
+export type PublicEvent = z.infer<typeof PublicEventSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// The menu (contract › resources/menu.ts)
+
+/** A drawing: a sticker with a white rim, the same file in light and dark themes. */
+export const IllustrationSchema = z.object({ url: Url, mediaType: openEnum(ILLUSTRATION_MEDIA_TYPES) });
+export type Illustration = z.infer<typeof IllustrationSchema>;
+
+/**
+ * Whether an entry can be ordered now. `soldOut` shows as «Esgotat»; `unavailable` means not on sale right now (a
+ * card type during its own round, D403) and never shows as «Esgotat»; `unknown` is a kind this client doesn't know,
+ * which isn't offered.
+ */
+export const AvailabilitySchema = z.union([
+  z.object({ kind: z.literal('available') }),
+  z.object({ kind: z.literal('soldOut'), cause: openEnum(SOLD_OUT_CAUSES) }),
+  z.object({ kind: z.literal('limited'), remaining: Positive }),
+  z.object({ kind: z.literal('unavailable'), reason: z.exactOptional(Text) }),
+  unknownKind(AVAILABILITY_KINDS),
+]);
+export type Availability = z.infer<typeof AvailabilitySchema>;
+
+/** One priced form of the product. A product with a single variant doesn't show it. */
+export const MenuVariantSchema = z.object({
+  id: Id,
+  name: Text,
+  priceCents: NonNegativeCents,
+  illustration: z.exactOptional(IllustrationSchema),
+});
+export type MenuVariant = z.infer<typeof MenuVariantSchema>;
+
+export const MenuOptionSchema = z.object({
+  id: Id,
+  name: Text,
+  /** Added to the variant's price when picked; can be negative. */
+  priceDeltaCents: Cents,
+  soldOut: z.boolean(),
+  illustration: z.exactOptional(IllustrationSchema),
+});
+export type MenuOption = z.infer<typeof MenuOptionSchema>;
+
+/** A choice offered with the product, such as «Amb què?», with a minimum and (absent: no limit) a maximum. */
+export const MenuOptionGroupSchema = z.object({
+  id: Id,
+  name: Text,
+  min: Count,
+  max: z.exactOptional(Positive),
+  options: z.array(MenuOptionSchema),
+});
+export type MenuOptionGroup = z.infer<typeof MenuOptionGroupSchema>;
+
+/** An illustration for a specific pick, e.g. Combinat · Gin + Tònica. */
+export const MenuCombinationSchema = z.object({
+  id: Id,
+  variantId: z.exactOptional(Id),
+  optionIds: z.array(Id),
+  illustration: IllustrationSchema,
+});
+export type MenuCombination = z.infer<typeof MenuCombinationSchema>;
+
+/** A product as offered on this event's menu, with its prices here. */
+export const MenuEntrySchema = z.object({
+  id: Id,
+  productId: Id,
+  categoryId: Id,
+  stationId: Id,
+  name: Text,
+  description: z.exactOptional(Text),
+  /** Show the 18+ notice; a member asks for ID at handover. */
+  alcohol: z.boolean(),
+  vatRate: VatRate,
+  allowNotes: z.boolean(),
+  customerVisible: z.boolean(),
+  sortOrder: z.int(),
+  availability: AvailabilitySchema,
+  variants: z.array(MenuVariantSchema).check(z.minLength(1)),
+  optionGroups: z.array(MenuOptionGroupSchema),
+  combinations: z.array(MenuCombinationSchema),
+  illustration: z.exactOptional(IllustrationSchema),
+  updatedAt: Timestamp,
+});
+export type MenuEntry = z.infer<typeof MenuEntrySchema>;
+
+export const CategorySchema = z.object({
+  id: Id,
+  name: Text,
+  sortOrder: z.int(),
+  tone: z.exactOptional(openEnum(CATEGORY_TONES)),
+  /** A token icon (comandes's design/icons): a stroke drawn in `currentColor`. */
+  icon: z.exactOptional(IllustrationSchema),
+});
+export type Category = z.infer<typeof CategorySchema>;
+
+/** `GET /events/{eventId}/menu`: categories and entries, both in their display order. */
+export const MenuSchema = z.object({
+  categories: z.array(CategorySchema),
+  entries: z.array(MenuEntrySchema),
+  seq: z.exactOptional(Seq),
+});
+export type Menu = z.infer<typeof MenuSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tables (contract › resources/venue.ts)
+
+export const TableSummarySchema = z.object({
+  id: Id,
+  /** Short and unique within the event: a number, a word or an emoji. Labels change; ids never do. */
+  label: Text,
+  areaId: z.exactOptional(Id),
+});
+export type TableSummary = z.infer<typeof TableSummarySchema>;
+
+export const AreaSummarySchema = z.object({ id: Id, label: Text });
+export type AreaSummary = z.infer<typeof AreaSummarySchema>;
+
+/** `GET /events/{eventId}/tables`: the event's tables and areas, sorted by label. */
+export const TablesSchema = z.object({
+  tables: z.array(TableSummarySchema),
+  areas: z.array(AreaSummarySchema),
+  version: Version,
+});
+export type Tables = z.infer<typeof TablesSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Customers
+
+/** A new customer. Keep the token on the phone: it's the only way back to these orders. */
+export const IssuedCustomerSchema = z.object({ customerId: Id, token: CustomerTokenSchema });
+export type IssuedCustomer = z.infer<typeof IssuedCustomerSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Orders (contract › resources/order.ts, payment.ts)
+
+export const DeliveryDestinationSchema = z.union([
+  /** `tableLabel`: the table's label when the order was placed. */
+  z.object({ kind: z.literal('table'), tableId: Id, tableLabel: Text }),
+  /** Where the customer said they are. */
+  z.object({ kind: z.literal('place'), place: Text }),
+  unknownKind(DESTINATION_KINDS),
+]);
+export type DeliveryDestination = z.infer<typeof DeliveryDestinationSchema>;
+
+/** How the customer gets the order: pickup at the bar once ready, delivery by a member, or on the spot (members). */
+export const HandoverSchema = z.union([
+  z.object({ kind: z.literal('pickup') }),
+  z.object({ kind: z.literal('delivery'), destination: DeliveryDestinationSchema }),
+  z.object({ kind: z.literal('onTheSpot') }),
+  unknownKind(HANDOVER_KINDS),
+]);
+export type Handover = z.infer<typeof HandoverSchema>;
+
+/** The line is handed over for free (not a payment). */
+export const GiveAwaySchema = z.object({
+  reason: openEnum(GIVE_AWAY_REASONS),
+  note: z.exactOptional(Text),
+  memberId: Id,
+  at: Timestamp,
+});
+
+/** The line was removed: it counts for nothing and gave its stock back. */
+export const LineRemovalSchema = z.object({
+  reason: openEnum(LINE_REMOVAL_REASONS),
+  note: z.exactOptional(Text),
+  memberId: Id,
+  at: Timestamp,
+});
+
+export const PickedOptionSchema = z.object({
+  optionId: Id,
+  optionGroupId: Id,
+  name: Text,
+  priceDeltaCents: Cents,
+});
+export type PickedOption = z.infer<typeof PickedOptionSchema>;
+
+const lineMarks = {
+  id: Id,
+  giveAway: z.exactOptional(GiveAwaySchema),
+  removed: z.exactOptional(LineRemovalSchema),
+};
+
+/** A menu entry as it was when the order was placed. Later menu changes never alter it. */
+export const MenuEntryLineSchema = z.object({
+  ...lineMarks,
+  kind: z.literal('menuEntry'),
+  menuEntryId: Id,
+  productId: Id,
+  productName: Text,
+  variantId: Id,
+  /** Only when the product has several variants. */
+  variantName: z.exactOptional(Text),
+  options: z.array(PickedOptionSchema),
+  unitPriceCents: NonNegativeCents,
+  quantity: z.int().check(z.gte(1), z.lte(LIMITS.lineQuantity)),
+  totalCents: NonNegativeCents,
+  vatRate: VatRate,
+  alcohol: z.boolean(),
+  stationId: Id,
+  note: z.exactOptional(Text),
+  /** The illustration it showed when ordered. */
+  illustration: z.exactOptional(IllustrationSchema),
+});
+export type MenuEntryLine = z.infer<typeof MenuEntryLineSchema>;
+
+/** A charge for an amount a member typed in. */
+export const CustomAmountLineSchema = z.object({
+  ...lineMarks,
+  kind: z.literal('customAmount'),
+  description: Text,
+  unitPriceCents: PositiveCents,
+  quantity: z.literal(1),
+  totalCents: PositiveCents,
+  vatRate: VatRate,
+  alcohol: z.literal(false),
+});
+
+export const OrderLineSchema = z.union([MenuEntryLineSchema, CustomAmountLineSchema, unknownKind(LINE_KINDS)]);
+export type OrderLine = z.infer<typeof OrderLineSchema>;
+
+/** The order's lines for one station. The order is ready when all its tickets are. */
+export const StationTicketSchema = z.object({
+  stationId: Id,
+  status: openEnum(TICKET_STATUSES),
+  readyAt: z.exactOptional(Timestamp),
+  lineIds: z.array(Id),
+});
+
+/** "I'm taking these": a member is bringing this ready delivery (the customer's «De camí»). */
+export const TakenSchema = z.object({ memberId: Id, at: Timestamp });
+
+export const CancellationSchema = z.object({
+  /** `rejected`: cancelled by the bar, with a reason. */
+  kind: openEnum(CANCELLATION_KINDS),
+  by: openEnum(CANCELLED_BY),
+  /** Shown to the customer. */
+  reason: z.exactOptional(Text),
+  memberId: z.exactOptional(Id),
+});
+export type Cancellation = z.infer<typeof CancellationSchema>;
+
+const takenBy = z.object({ memberId: Id, deviceId: Id });
+
+const paymentBase = {
+  id: Id,
+  orderId: Id,
+  amountCents: PositiveCents,
+  status: openEnum(PAYMENT_STATUSES),
+  createdAt: Timestamp,
+  succeededAt: z.exactOptional(Timestamp),
+  failureReason: z.exactOptional(Text),
+};
+
+/** Money received for an order by one method. An order can have several. */
+export const PaymentSchema = z.union([
+  z.object({ ...paymentBase, method: z.literal('customerPhone'), stripePaymentIntentId: z.exactOptional(Text) }),
+  z.object({
+    ...paymentBase,
+    method: z.literal('tapToPay'),
+    source: openEnum(TAP_TO_PAY_SOURCES),
+    stripePaymentIntentId: Text,
+    takenBy: z.exactOptional(takenBy),
+  }),
+  z.object({ ...paymentBase, method: z.literal('externalTerminal'), takenBy }),
+  z.object({
+    ...paymentBase,
+    method: z.literal('cash'),
+    tenderedCents: PositiveCents,
+    changeCents: NonNegativeCents,
+    cashBoxId: Id,
+    takenBy,
+  }),
+  z.pipe(
+    z.object({ ...paymentBase, method: z.string().check(z.refine(isUnknown(PAYMENT_METHODS))) }),
+    z.transform((payment) => ({ ...payment, method: 'unknown' as const })),
+  ),
+]);
+export type Payment = z.infer<typeof PaymentSchema>;
+
+/** Money returned for some or all of an order, by the method it was paid with. */
+export const RefundSchema = z.object({
+  id: Id,
+  orderId: Id,
+  paymentId: Id,
+  method: openEnum(PAYMENT_METHODS),
+  route: openEnum(REFUND_ROUTES),
+  amountCents: PositiveCents,
+  status: openEnum(REFUND_STATUSES),
+  lineIds: z.array(Id),
+  reason: openEnum(REFUND_REASONS),
+  note: z.exactOptional(Text),
+  memberId: z.exactOptional(Id),
+  approverId: z.exactOptional(Id),
+  stripeRefundId: z.exactOptional(Text),
+  cashBoxId: z.exactOptional(Id),
+  createdAt: Timestamp,
+  succeededAt: z.exactOptional(Timestamp),
+});
+export type Refund = z.infer<typeof RefundSchema>;
+
+export const VatBreakdownRowSchema = z.object({
+  vatRate: VatRate,
+  grossCents: NonNegativeCents,
+  baseCents: NonNegativeCents,
+  vatCents: NonNegativeCents,
+});
+
+export const OrderMoneySchema = z.object({
+  /** Every line still on the order, give-aways included. */
+  itemsCents: NonNegativeCents,
+  giveAwayCents: NonNegativeCents,
+  /** What the order costs: less give-aways, removed lines and refunds. 0 once cancelled or expired. */
+  dueCents: NonNegativeCents,
+  /** Succeeded payments minus succeeded refunds. */
+  paidCents: NonNegativeCents,
+  /** What is still to pay. */
+  balanceCents: NonNegativeCents,
+  refundedCents: NonNegativeCents,
+  /** Payments in progress. */
+  pendingCents: NonNegativeCents,
+  /** The VAT in what is due, per rate. */
+  vat: z.array(VatBreakdownRowSchema),
+});
+export type OrderMoney = z.infer<typeof OrderMoneySchema>;
+
+/**
+ * One order, as its customer (or quina's cloud, with the secret key) reads it. Payment progress (`paymentState`,
+ * `refunded`) is separate from the order's progress (`status`). The members-only `history` isn't read.
+ */
+export const OrderSchema = z.object({
+  id: Id,
+  eventId: Id,
+  /** The number to call out (1–99, then reused). Absent while awaiting payment, and on the spot. */
+  number: z.exactOptional(Positive),
+  status: openEnum(ORDER_STATUSES),
+  channel: openEnum(ORDER_CHANNELS),
+  apiClientId: z.exactOptional(Id),
+  customerId: z.exactOptional(Id),
+  /** The name to call out. */
+  customerName: z.exactOptional(Text),
+  placedBy: z.exactOptional(z.object({ memberId: Id, deviceId: Id })),
+  handover: HandoverSchema,
+  /** Customer orders only. */
+  paymentChoice: z.exactOptional(openEnum(PAYMENT_CHOICES)),
+  lines: z.array(OrderLineSchema).check(z.minLength(1)),
+  tickets: z.array(StationTicketSchema),
+  taken: z.exactOptional(TakenSchema),
+  cancellation: z.exactOptional(CancellationSchema),
+  paymentState: openEnum(PAYMENT_STATES),
+  /** Whether any money went back (or is going back). */
+  refunded: z.boolean(),
+  money: OrderMoneySchema,
+  payments: z.array(PaymentSchema),
+  refunds: z.array(RefundSchema),
+  createdAt: Timestamp,
+  placedAt: z.exactOptional(Timestamp),
+  readyAt: z.exactOptional(Timestamp),
+  handedOverAt: z.exactOptional(Timestamp),
+  closedAt: z.exactOptional(Timestamp),
+  /** While awaiting payment: when it expires and gives its stock back. */
+  expiresAt: z.exactOptional(Timestamp),
+  /** Closed as handed over by the event's closing. */
+  autoClosed: z.boolean(),
+  updatedAt: Timestamp,
+  /** The event log entry of its last change. */
+  seq: Seq,
+  version: Version,
+});
+export type Order = z.infer<typeof OrderSchema>;
+
+/** A page of orders (`GET /events/{eventId}/orders`). `nextCursor` is absent on the last page. */
+export const OrderPageSchema = z.object({
+  items: z.array(OrderSchema),
+  nextCursor: z.exactOptional(Text),
+});
+export type OrderPage = z.infer<typeof OrderPageSchema>;
+
+/**
+ * For Stripe.js: a PaymentIntent for what the order still owes, in the fixed shape of the deferred-intent flow
+ * (this amount in EUR, automatic payment methods, automatic capture, no `setup_future_usage`).
+ */
+export const OnlinePaymentSchema = z.object({
+  paymentId: Id,
+  /** The PaymentIntent's client secret, for `stripe.confirmPayment`. */
+  clientSecret: z.string().check(z.minLength(1)),
+  amountCents: PositiveCents,
+  currency: z.literal('eur'),
+});
+export type OnlinePayment = z.infer<typeof OnlinePaymentSchema>;
+
+/** `POST /events/{eventId}/orders` (201). */
+export const OrderCreatedSchema = z.object({
+  order: OrderSchema,
+  /** When this order created the customer: keep its token. */
+  customer: z.exactOptional(IssuedCustomerSchema),
+  /** With `payNow`: confirm it with Stripe.js. */
+  payment: z.exactOptional(OnlinePaymentSchema),
+});
+export type OrderCreated = z.infer<typeof OrderCreatedSchema>;
+
+/** What webhooks carry about an order: never the customer token, never personal data. */
+export const OrderSummarySchema = z.object({
+  id: Id,
+  number: z.exactOptional(Positive),
+  status: openEnum(ORDER_STATUSES),
+  channel: openEnum(ORDER_CHANNELS),
+  /** Which customer placed it, so a receiver can notify the right phone. */
+  customerId: z.exactOptional(Id),
+  apiClientId: z.exactOptional(Id),
+  handover: HandoverSchema,
+  paymentState: openEnum(PAYMENT_STATES),
+  refunded: z.boolean(),
+  /** What it costs (`money.dueCents`). */
+  totalCents: NonNegativeCents,
+  balanceCents: NonNegativeCents,
+  takenAt: z.exactOptional(Timestamp),
+  /** The cancellation or rejection reason, for the customer. */
+  reason: z.exactOptional(Text),
+  updatedAt: Timestamp,
+  version: Version,
+});
+export type OrderSummary = z.infer<typeof OrderSummarySchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Request bodies: the customer's subset of OrderCreateInput, and the integration's of MenuEntryPatch
+
+/** A line to order (customers: menu entries only; no custom amounts or give-aways). */
+export const OrderLineInputSchema = z.object({
+  kind: z.literal('menuEntry'),
+  menuEntryId: Id,
+  /** Required even when the product has a single variant. */
+  variantId: Id,
+  /** The options picked, in any order; `[]` for none. */
+  optionIds: z.array(Id).check(z.maxLength(LIMITS.optionsPerLine)),
+  quantity: z.int().check(z.gte(1), z.lte(LIMITS.lineQuantity)),
+  /** Only for entries with `allowNotes`. */
+  note: z.exactOptional(text(LIMITS.note)),
+});
+export type OrderLineInput = z.infer<typeof OrderLineInputSchema>;
+
+/** A customer's handover: pickup, or a delivery to a table id (from the table link, D406) or a place typed in. */
+export const HandoverInputSchema = z.union([
+  z.object({ kind: z.literal('pickup') }),
+  z.object({
+    kind: z.literal('delivery'),
+    destination: z.union([
+      z.object({ kind: z.literal('table'), tableId: TableId }),
+      z.object({ kind: z.literal('place'), place: text(LIMITS.place) }),
+    ]),
+  }),
+]);
+export type HandoverInput = z.infer<typeof HandoverInputSchema>;
+
+/** A customer order's body. comandes computes the price; a different total is refused with `priceChanged`. */
+export const OrderCreateInputSchema = z.object({
+  lines: z.array(OrderLineInputSchema).check(z.minLength(1), z.maxLength(LIMITS.linesPerOrder)),
+  handover: HandoverInputSchema,
+  /** `payNow` on the phone before it's prepared, or `atHandover` within the unpaid limits. */
+  paymentChoice: z.enum(PAYMENT_CHOICES),
+  customerName: z.exactOptional(text(LIMITS.customerName)),
+  /** The total the phone showed. */
+  expectedTotalCents: NonNegativeCents,
+});
+export type OrderCreateInput = z.infer<typeof OrderCreateInputSchema>;
+
+/** An absolute availability. Sending the same value again is harmless. */
+export const AvailabilityInputSchema = z.union([
+  z.object({ kind: z.literal('available') }),
+  z.object({ kind: z.literal('soldOut') }),
+  /** 0 makes it sold out (cause `stock`). */
+  z.object({ kind: z.literal('limited'), remaining: z.int().check(z.gte(0), z.lte(100_000)) }),
+  z.object({ kind: z.literal('unavailable'), reason: z.exactOptional(text(LIMITS.unavailableReason)) }),
+]);
+export type AvailabilityInput = z.infer<typeof AvailabilityInputSchema>;
+
+/** Absolute prices for the variants and options listed; those left out keep theirs. */
+export const MenuPricesInputSchema = z.object({
+  variants: z.exactOptional(
+    z.array(z.object({ variantId: Id, priceCents: NonNegativeCents })).check(z.maxLength(50)),
+  ),
+  options: z.exactOptional(z.array(z.object({ optionId: Id, priceDeltaCents: Cents })).check(z.maxLength(200))),
+});
+export type MenuPricesInput = z.infer<typeof MenuPricesInputSchema>;
+
+/**
+ * `PATCH /events/{eventId}/menu/entries/{entryId}` with a secret key: the fields a scope may change (`prices`,
+ * `availability`, `soldOutOptionIds`), all absolute. Scopes name catalog products, not entries.
+ */
+export const MenuEntryPatchSchema = z.object({
+  prices: z.exactOptional(MenuPricesInputSchema),
+  availability: z.exactOptional(AvailabilityInputSchema),
+  /** The options sold out now (options left out are on sale). */
+  soldOutOptionIds: z.exactOptional(z.array(Id).check(z.maxLength(200))),
+});
+export type MenuEntryPatch = z.infer<typeof MenuEntryPatchSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Problems: problem+json (RFC 9457) with a stable `code` (contract › problems.ts)
+
+/** Every code of the contract, with its HTTP status. */
+export const PROBLEM_STATUS = {
+  validation: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  approvalRequired: 403,
+  notFound: 404,
+  versionConflict: 412,
+  preconditionRequired: 428,
+  idempotencyKeyMissing: 400,
+  idempotencyKeyReused: 422,
+  idempotencyKeyInUse: 409,
+  rateLimited: 429,
+  eventNotOpen: 409,
+  orderingPaused: 409,
+  customerBlocked: 403,
+  unpaidLimitReached: 409,
+  soldOut: 409,
+  optionSoldOut: 409,
+  unavailable: 409,
+  priceChanged: 409,
+  invalidSelection: 422,
+  invalidTransition: 409,
+  unknownTable: 422,
+  amountTooHigh: 422,
+  amountTooLow: 422,
+  refundTooHigh: 422,
+  paymentFailed: 402,
+  paymentProviderUnavailable: 503,
+  pinIncorrect: 403,
+  pinLocked: 423,
+  pinNotSet: 409,
+  conflict: 409,
+  internal: 500,
+  cancelNeedsBar: 409,
+  featureDisabled: 503,
+} as const;
+export type KnownProblemCode = keyof typeof PROBLEM_STATUS;
+export const PROBLEM_CODES: readonly KnownProblemCode[] = Object.keys(PROBLEM_STATUS).filter(
+  (code): code is KnownProblemCode => Object.hasOwn(PROBLEM_STATUS, code),
+);
+
+/** `https://comandes.barrakudesbegur.org/problems/sold-out` for `soldOut`. */
+export function problemType(code: KnownProblemCode): string {
+  const slug = code.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`);
+  return `https://comandes.barrakudesbegur.org/problems/${slug}`;
+}
+
+const ProblemBase = z.object({
+  type: Text,
+  title: Text,
+  /** The HTTP status (but see `invalidTransition`). */
+  status: z.int(),
+  detail: z.exactOptional(Text),
+  /** The request path. */
+  instance: z.exactOptional(Text),
+  requestId: z.exactOptional(Id),
+});
+
+
+export const ValidationIssueSchema = z.object({ path: z.array(z.union([z.string(), z.int()])), message: Text });
+export type ValidationIssue = z.infer<typeof ValidationIssueSchema>;
+
+/**
+ * A problem's body, by `code` (each code's extension members replace a base member of their name, as in the contract);
+ * a code this client doesn't know reads as `unknown`, with the code as sent.
+ */
+export const ProblemBodySchema = z.union([
+  z.extend(ProblemBase, { code: z.literal('validation'), issues: z.array(ValidationIssueSchema).check(z.minLength(1)) }),
+  z.extend(ProblemBase, { code: z.literal('unauthorized') }),
+  z.extend(ProblemBase, { code: z.literal('forbidden'), action: z.exactOptional(Text) }),
+  z.extend(ProblemBase, { code: z.literal('approvalRequired'), action: Text }),
+  z.extend(ProblemBase, { code: z.literal('notFound') }),
+  z.extend(ProblemBase, { code: z.literal('versionConflict'), currentVersion: Version }),
+  z.extend(ProblemBase, { code: z.literal('preconditionRequired') }),
+  z.extend(ProblemBase, { code: z.literal('idempotencyKeyMissing') }),
+  z.extend(ProblemBase, { code: z.literal('idempotencyKeyReused') }),
+  z.extend(ProblemBase, { code: z.literal('idempotencyKeyInUse'), retryAfterSeconds: z.exactOptional(Positive) }),
+  z.extend(ProblemBase, { code: z.literal('rateLimited'), retryAfterSeconds: Positive }),
+  z.extend(ProblemBase, { code: z.literal('eventNotOpen'), eventStatus: openEnum(EVENT_STATUSES) }),
+  z.extend(ProblemBase, { code: z.literal('orderingPaused') }),
+  z.extend(ProblemBase, { code: z.literal('customerBlocked') }),
+  z.extend(ProblemBase, {
+    code: z.literal('unpaidLimitReached'),
+    maxOpenOrders: Count,
+    maxTotalCents: NonNegativeCents,
+    openOrders: Count,
+    openTotalCents: NonNegativeCents,
+  }),
+  z.extend(ProblemBase, { code: z.literal('soldOut'), menuEntryId: Id, remaining: Count, requested: Positive }),
+  z.extend(ProblemBase, { code: z.literal('optionSoldOut'), menuEntryId: Id, optionId: Id }),
+  z.extend(ProblemBase, { code: z.literal('unavailable'), menuEntryId: Id, reason: z.exactOptional(Text) }),
+  z.extend(ProblemBase, { code: z.literal('priceChanged'), totalCents: NonNegativeCents, expectedTotalCents: NonNegativeCents }),
+  z.extend(ProblemBase, {
+    code: z.literal('invalidSelection'),
+    issue: openEnum(SELECTION_ISSUES),
+    lineIndex: z.exactOptional(Count),
+    menuEntryId: z.exactOptional(Id),
+    optionGroupId: z.exactOptional(Id),
+    min: z.exactOptional(Count),
+    max: z.exactOptional(Count),
+  }),
+  z.extend(ProblemBase, {
+    code: z.literal('invalidTransition'),
+    orderId: z.exactOptional(Id),
+    /** The order's status: in the contract this member replaces the problem's HTTP `status`. */
+    status: openEnum(ORDER_STATUSES),
+    command: Text,
+    lineId: z.exactOptional(Id),
+  }),
+  z.extend(ProblemBase, { code: z.literal('unknownTable'), tableId: Text }),
+  z.extend(ProblemBase, { code: z.literal('amountTooHigh'), balanceCents: NonNegativeCents }),
+  z.extend(ProblemBase, { code: z.literal('amountTooLow'), minimumCents: Cents }),
+  z.extend(ProblemBase, { code: z.literal('refundTooHigh'), refundableCents: NonNegativeCents, paymentId: z.exactOptional(Id) }),
+  z.extend(ProblemBase, { code: z.literal('paymentFailed'), declineCode: z.exactOptional(Text) }),
+  z.extend(ProblemBase, { code: z.literal('paymentProviderUnavailable'), retryAfterSeconds: z.exactOptional(Positive) }),
+  z.extend(ProblemBase, { code: z.literal('pinIncorrect'), attemptsLeft: Count }),
+  z.extend(ProblemBase, { code: z.literal('pinLocked') }),
+  z.extend(ProblemBase, { code: z.literal('pinNotSet') }),
+  z.extend(ProblemBase, { code: z.literal('conflict') }),
+  z.extend(ProblemBase, { code: z.literal('internal') }),
+  /** A customer's cancel of an order partly paid at the bar (cash, card): they have to ask there. */
+  z.extend(ProblemBase, { code: z.literal('cancelNeedsBar'), orderId: z.exactOptional(Id) }),
+  /** E.g. `onlinePayments` while card payments are off. */
+  z.extend(ProblemBase, { code: z.literal('featureDisabled'), feature: Text }),
+  z.pipe(
+    z.object({
+      title: z.exactOptional(Text),
+      detail: z.exactOptional(Text),
+      code: z.exactOptional(z.string().check(z.refine(isUnknown(PROBLEM_CODES)))),
+    }),
+    z.transform((body) => ({
+      code: 'unknown' as const,
+      ...(body.code === undefined ? {} : { rawCode: body.code }),
+      ...(body.title === undefined ? {} : { title: body.title }),
+      ...(body.detail === undefined ? {} : { detail: body.detail }),
+    })),
+  ),
+]);
+export type ProblemBody = z.infer<typeof ProblemBodySchema>;
+
+/** A problem as the client returns it: its body, and the response's HTTP status. */
+export type Problem = ProblemBody & { readonly httpStatus: number };
+export type ProblemCode = Problem['code'];
+
+// ---------------------------------------------------------------------------------------------------------------
+// Streams (contract › realtime/streams.ts). SSE frames: `event: message`, `id: <seq>`, `data: <one of these>`.
+
+/** Whether the event is open, and whether customer ordering is paused. */
+export const EventStateSchema = z.object({ status: openEnum(EVENT_STATUSES), customerOrdering: CustomerOrderingSchema });
+export type EventState = z.infer<typeof EventStateSchema>;
+
+/** What the ready board shows: pickup numbers ready and still being prepared, oldest first. */
+export const ReadyBoardSchema = z.object({ ready: z.array(Positive), preparing: z.array(Positive) });
+export type ReadyBoard = z.infer<typeof ReadyBoardSchema>;
+
+/** A message of a type this client doesn't know: skipped, but its seq still counts. */
+function unknownStreamEvent(known: readonly string[]) {
+  return z.pipe(
+    z.object({ type: z.string().check(z.refine(isUnknown(known))), seq: Seq }),
+    z.transform((message) => ({ type: 'unknown' as const, rawType: message.type, seq: message.seq })),
+  );
+}
+
+export const PUBLIC_STREAM_TYPES = [
+  'snapshot',
+  'event.updated',
+  'menu.entry_updated',
+  'menu.entry_removed',
+  'ready_board.updated',
+] as const;
+
+/**
+ * The public stream (`GET /events/{eventId}/stream`). A connection that can't resume from `Last-Event-ID` (the first
+ * one, or one after too long away) starts with a `snapshot`: the event's state and the ready board. It doesn't carry
+ * the menu, so after a snapshot fetch the menu again.
+ */
+export const PublicStreamEventSchema = z.union([
+  z.object({
+    type: z.literal('snapshot'),
+    seq: Seq,
+    at: Timestamp,
+    event: EventStateSchema,
+    readyBoard: ReadyBoardSchema,
+  }),
+  z.object({ type: z.literal('event.updated'), seq: Seq, at: Timestamp, event: EventStateSchema }),
+  /** The entry as it is now. Entries hidden from customers are never sent. */
+  z.object({ type: z.literal('menu.entry_updated'), seq: Seq, at: Timestamp, entry: MenuEntrySchema }),
+  z.object({ type: z.literal('menu.entry_removed'), seq: Seq, at: Timestamp, menuEntryId: Id }),
+  z.object({
+    type: z.literal('ready_board.updated'),
+    seq: Seq,
+    at: Timestamp,
+    readyBoard: ReadyBoardSchema,
+    /** What changed: chime and highlight on `ready`. */
+    change: z.object({ kind: openEnum(READY_BOARD_CHANGES), number: Positive }),
+  }),
+  unknownStreamEvent(PUBLIC_STREAM_TYPES),
+]);
+export type PublicStreamEvent = z.infer<typeof PublicStreamEventSchema>;
+
+/** The order webhooks' types; the customer stream adds `order.created` (an order waiting for its payment). */
+export const ORDER_WEBHOOK_TYPES = [
+  'order.placed',
+  'order.ready',
+  'order.taken',
+  'order.handed_over',
+  'order.cancelled',
+  'order.payment_updated',
+  'order.expired',
+  'order.updated',
+] as const;
+export type OrderWebhookType = (typeof ORDER_WEBHOOK_TYPES)[number];
+export const CUSTOMER_ORDER_EVENT_TYPES = ['order.created', ...ORDER_WEBHOOK_TYPES] as const;
+export type CustomerOrderEventType = (typeof CUSTOMER_ORDER_EVENT_TYPES)[number];
+
+/**
+ * A customer's stream (`GET /events/{eventId}/customers/me/stream`): their orders as they change, `order` always the
+ * whole order. Starts with a `snapshot` of every order of theirs unless `Last-Event-ID` lets it send what was missed.
+ */
+export const CustomerStreamEventSchema = z.union([
+  z.object({ type: z.literal('snapshot'), seq: Seq, at: Timestamp, orders: z.array(OrderSchema) }),
+  z.object({ type: z.enum(CUSTOMER_ORDER_EVENT_TYPES), seq: Seq, at: Timestamp, order: OrderSchema }),
+  unknownStreamEvent(['snapshot', ...CUSTOMER_ORDER_EVENT_TYPES]),
+]);
+export type CustomerStreamEvent = z.infer<typeof CustomerStreamEventSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Webhooks (contract › realtime/webhooks.ts): Standard Webhooks headers, body `{ type, timestamp, eventId, seq, data }`
+
+export const WEBHOOK_TYPES = [...ORDER_WEBHOOK_TYPES, 'menu.entry_updated', 'event.updated', 'webhook.test'] as const;
+export type WebhookType = (typeof WEBHOOK_TYPES)[number];
+
+const envelope = {
+  /** When it happened. */
+  timestamp: Timestamp,
+  /** comandes's event (`evt_…`); the delivery's own id is the `webhook-id` header. */
+  eventId: Id,
+  /** Drop any update whose seq is lower than one you already have for the same event. */
+  seq: Seq,
+};
+
+/** Any webhook body, by `type`; a type this client doesn't know reads as `unknown` (acknowledge it and skip it). */
+export const WebhookPayloadSchema = z.union([
+  z.object({ type: z.enum(ORDER_WEBHOOK_TYPES), ...envelope, data: z.object({ order: OrderSummarySchema }) }),
+  z.object({ type: z.literal('menu.entry_updated'), ...envelope, data: z.object({ entry: MenuEntrySchema }) }),
+  z.object({
+    type: z.literal('event.updated'),
+    ...envelope,
+    data: z.object({
+      event: z.object({ id: Id, status: openEnum(EVENT_STATUSES), customerOrdering: CustomerOrderingSchema }),
+    }),
+  }),
+  z.object({ type: z.literal('webhook.test'), ...envelope, data: z.object({ message: Text }) }),
+  z.pipe(
+    z.object({ type: z.string().check(z.refine(isUnknown(WEBHOOK_TYPES))), ...envelope }),
+    z.transform((body) => ({ ...body, type: 'unknown' as const, rawType: body.type })),
+  ),
+]);
+export type WebhookPayload = z.infer<typeof WebhookPayloadSchema>;

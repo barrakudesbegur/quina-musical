@@ -1,0 +1,9 @@
+{
+  // packages/comandes runs in the browser, in Workers and in Node, so its sources use only web-platform APIs (lib
+  // dom); Node's types are here for its tests, and eslint.config.js keeps Node's globals and imports out of the rest.
+  "extends": "../../tsconfig.ordering.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"]
+}

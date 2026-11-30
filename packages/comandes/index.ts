@@ -1,0 +1,110 @@
+/**
+ * @quina/comandes: the typed client of comandes's /v1 API (D401), mirrored from comandes's contract at the commit in
+ * contract/source.json. README.md is its interface, with examples. The webhook signer and verifier (webhooks.ts) are
+ * imported from their own path, by the cloud and the mock only.
+ */
+export { createComandesClient } from './client.ts';
+export type {
+  CallOptions,
+  ComandesClient,
+  ComandesClientOptions,
+  ListOrdersQuery,
+  OrderReader,
+} from './client.ts';
+export type { ComandesError, Result } from './result.ts';
+export type { ComandesStream, StreamHandlers, StreamStatus } from './stream.ts';
+export type { EventStreamTuning } from './sse.ts';
+
+export { resolveIllustration } from './illustration.ts';
+export type { IllustratedEntry, IllustrationPick, ResolvedIllustration } from './illustration.ts';
+export { fromPriceCents, priceCart, priceLine, showsVariants } from './pricing.ts';
+export type { Priced, PricedCart, PricedLine, PricingProblem } from './pricing.ts';
+export { canPayAtHandover, checkAdd, isOnSale, openUnpaidBalances, orderingBlock } from './availability.ts';
+export type { AddBlock, AddCheck, OrderingBlock } from './availability.ts';
+
+export {
+  AvailabilityInputSchema,
+  CUSTOMER_ORDER_EVENT_TYPES,
+  CustomerStreamEventSchema,
+  isCustomerToken,
+  isTableId,
+  LIMITS,
+  MenuEntryPatchSchema,
+  MenuEntrySchema,
+  MenuSchema,
+  ORDER_STATUSES,
+  ORDER_WEBHOOK_TYPES,
+  OrderCreateInputSchema,
+  OrderSchema,
+  OrderSummarySchema,
+  PAYMENT_CHOICES,
+  PAYMENT_STATES,
+  PROBLEM_CODES,
+  PROBLEM_STATUS,
+  problemType,
+  PUBLIC_STREAM_TYPES,
+  PublicEventSchema,
+  PublicStreamEventSchema,
+  TABLE_ID_PATTERN,
+  TablesSchema,
+  WEBHOOK_TYPES,
+  WebhookPayloadSchema,
+} from './schemas.ts';
+export type {
+  AreaSummary,
+  Availability,
+  AvailabilityInput,
+  Cancellation,
+  Category,
+  ClientKey,
+  CustomerOrderEventType,
+  CustomerOrdering,
+  CustomerStreamEvent,
+  CustomerToken,
+  DeliveryDestination,
+  EventState,
+  EventStatus,
+  Handover,
+  HandoverInput,
+  Illustration,
+  IssuedCustomer,
+  KnownProblemCode,
+  Menu,
+  MenuCombination,
+  MenuEntry,
+  MenuEntryLine,
+  MenuEntryPatch,
+  MenuOption,
+  MenuOptionGroup,
+  MenuPricesInput,
+  MenuVariant,
+  OnlinePayment,
+  Order,
+  OrderCreated,
+  OrderCreateInput,
+  OrderLine,
+  OrderLineInput,
+  OrderMoney,
+  OrderPage,
+  OrderStatus,
+  OrderSummary,
+  OrderWebhookType,
+  Payment,
+  PaymentChoice,
+  PaymentState,
+  PickedOption,
+  Problem,
+  ProblemCode,
+  PublicEvent,
+  PublicStreamEvent,
+  ReadyBoard,
+  Refund,
+  SecretKey,
+  SelectionIssue,
+  TableSummary,
+  Tables,
+  UnpaidOrderLimits,
+  ValidationIssue,
+  WebhookPayload,
+  WebhookType,
+} from './schemas.ts';

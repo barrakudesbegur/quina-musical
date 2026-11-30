@@ -1,0 +1,33 @@
+{
+  // The ordering batch's strict TypeScript (D401): the repo's usual rules (strict, erasable syntax only, so Node runs
+  // the files as they are) plus every check TypeScript offers for exact types. It holds no files itself: each ordering
+  // folder has a tsconfig.json that extends it (packages/comandes, tools/comandes-mock, apps/cloud/src/ordering,
+  // apps/player/ordering, apps/admin/ordering), which editors and typescript-eslint's project service find, and
+  // `npm run lint` (tools/lint/main.ts) checks each of those programs, failing on any error in a batch file.
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "useUnknownInCatchVariables": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "files": []
+}

@@ -1,0 +1,283 @@
+// The client against a fake fetch: the headers and bodies it sends, how it reads answers (unknown fields, unknown
+// enum values), and every failure as a typed Result (problems, network, timeout, abort, bad answers).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createComandesClient, type ComandesClient } from './client.ts';
+import { AT, combinat, refresc, wireOrder } from './fixtures.test-data.ts';
+import type { ComandesError, Result } from './result.ts';
+import type { MenuEntryPatch, OrderCreateInput } from './schemas.ts';
+
+interface Sent {
+  readonly url: URL;
+  readonly method: string;
+  readonly headers: Headers;
+  readonly body: unknown;
+}
+
+function json(status: number, body: unknown, contentType = 'application/json'): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } });
+}
+
+function clientAnswering(answer: (sent: Sent, signal: AbortSignal) => Response | Promise<Response>): {
+  client: ComandesClient;
+  sent: Sent[];
+} {
+  const sent: Sent[] = [];
+  const fetchFake: typeof fetch = async (input, init) => {
+    const text = typeof init?.body === 'string' ? init.body : null;
+    const parsed: unknown = text === null ? undefined : JSON.parse(text);
+    const request: Sent = {
+      url: new URL(input instanceof Request ? input.url : input),
+      method: init?.method ?? 'GET',
+      headers: new Headers(init?.headers),
+      body: parsed,
+    };
+    sent.push(request);
+    return answer(request, init?.signal ?? new AbortController().signal);
+  };
+  return {
+    client: createComandesClient({ baseUrl: 'https://comandes.test/v1/', clientKey: 'cpk_test', fetch: fetchFake }),
+    sent,
+  };
+}
+
+/** The `index`th item, which the test expects to be there. */
+function nth<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined) assert.fail(`no item ${String(index)}`);
+  return item;
+}
+
+function errorOf<T>(result: Result<T>): ComandesError {
+  if (result.ok) assert.fail('expected an error');
+  return result.error;
+}
+
+function valueOf<T>(result: Result<T>): T {
+  if (!result.ok) assert.fail(`expected a value, got ${JSON.stringify(result.error)}`);
+  return result.value;
+}
+
+const TOKEN = 'ct_0123456789abcdefghjkmnpqrstvwxyz';
+
+const publicEvent = {
+  id: 'evt_1',
+  slug: 'quina-2026',
+  name: 'Quina Musical 2026',
+  status: 'open',
+  timeZone: 'Europe/Madrid',
+  currency: 'eur',
+  defaultVatRate: 10,
+  customerOrdering: { paused: false },
+  unpaidOrderLimits: { maxOpenOrders: 1, maxTotalCents: 3000 },
+  seller: { name: 'Associació', taxId: 'G00000000', address: 'Begur', email: 'a@example.org' },
+  notices: { ageRestriction: '+18', noWithdrawal: 'No hi ha dret de desistiment.', notAnInvoice: 'No és una factura.' },
+  stripe: { publishableKey: 'pk_test_51Example', livemode: false },
+  somethingNew: { added: 'later in /v1' },
+};
+
+test('getEvent sends the client key and reads the event, dropping fields it does not know', async () => {
+  const { client, sent } = clientAnswering(() => json(200, publicEvent));
+  const value = valueOf(await client.getEvent({ eventId: 'evt_1' }));
+  assert.equal(nth(sent, 0).url.href, 'https://comandes.test/v1/events/evt_1');
+  assert.equal(nth(sent, 0).headers.get('Comandes-Client'), 'cpk_test');
+  assert.equal(nth(sent, 0).headers.get('Accept'), 'application/json');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), null);
+  assert.equal(value.stripe?.publishableKey, 'pk_test_51Example');
+  assert.equal('somethingNew' in value, false);
+});
+
+test('an event without stripe (card payments off) still reads', async () => {
+  const { stripe: _stripe, ...withoutStripe } = publicEvent;
+  const { client } = clientAnswering(() => json(200, withoutStripe));
+  assert.equal(valueOf(await client.getEvent({ eventId: 'evt_1' })).stripe, undefined);
+});
+
+test('a menu reads unknown availabilities, media types and tones as unknown', async () => {
+  const menu = {
+    categories: [{ id: 'cat_1', name: 'Combinats', sortOrder: 0, tone: 'neon', icon: { url: 'https://x.test/i.avif', mediaType: 'image/avif' } }],
+    entries: [combinat, { ...refresc, availability: { kind: 'onlyAtTheBar', note: 'new in /v1' } }],
+  };
+  const { client } = clientAnswering(() => json(200, menu));
+  const value = valueOf(await client.getMenu({ eventId: 'evt_1' }));
+  assert.equal(nth(value.categories, 0).tone, 'unknown');
+  assert.equal(nth(value.categories, 0).icon?.mediaType, 'unknown');
+  assert.deepEqual(nth(value.entries, 1).availability, { kind: 'unknown' });
+  assert.equal(nth(value.entries, 0).description, 'Gin, rom, vodka o whisky');
+});
+
+test('a known value in a broken shape is a bad response, not unknown', async () => {
+  const { client } = clientAnswering(() => json(200, { categories: [], entries: [{ ...refresc, availability: { kind: 'limited' } }] }));
+  assert.equal(errorOf(await client.getMenu({ eventId: 'evt_1' })).kind, 'badResponse');
+});
+
+test('an order with an unknown status, payment state, handover and payment method reads them as unknown', async () => {
+  const payment = { id: 'pay_1', orderId: 'ord_1', amountCents: 1000, status: 'succeeded', createdAt: AT, method: 'bizum' };
+  const { client } = clientAnswering(() =>
+    json(200, wireOrder({ status: 'beingPrepared', paymentState: 'disputed', handover: { kind: 'drone' }, payments: [payment] })),
+  );
+  const order = valueOf(await client.getOrder({ eventId: 'evt_1', orderId: 'ord_1', auth: TOKEN }));
+  assert.equal(order.status, 'unknown');
+  assert.equal(order.paymentState, 'unknown');
+  assert.deepEqual(order.handover, { kind: 'unknown' });
+  assert.equal(nth(order.payments, 0).method, 'unknown');
+  assert.equal(nth(order.payments, 0).amountCents, 1000);
+});
+
+test('createOrder sends the body, the token and the idempotency key as a quoted string', async () => {
+  const created = {
+    order: wireOrder({ status: 'awaitingPayment', number: undefined, paymentChoice: 'payNow' }),
+    payment: { paymentId: 'pay_1', clientSecret: 'pi_1_secret_2', amountCents: 1000, currency: 'eur' },
+  };
+  const { client, sent } = clientAnswering(() => json(201, created));
+  const order: OrderCreateInput = {
+    lines: [{ kind: 'menuEntry', menuEntryId: 'ent_combinat', variantId: 'var_combinat', optionIds: ['opt_gin', 'opt_tonica'], quantity: 2 }],
+    handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } },
+    paymentChoice: 'payNow',
+    expectedTotalCents: 1000,
+  };
+  const value = valueOf(await client.createOrder({ eventId: 'evt_1', order, customerToken: TOKEN, idempotencyKey: 'key-0000000000001' }));
+  assert.equal(nth(sent, 0).method, 'POST');
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/orders');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.equal(nth(sent, 0).headers.get('Idempotency-Key'), '"key-0000000000001"');
+  assert.equal(nth(sent, 0).headers.get('Content-Type'), 'application/json');
+  assert.deepEqual(nth(sent, 0).body, order);
+  assert.equal(value.order.number, undefined);
+  assert.equal(value.customer, undefined);
+  assert.deepEqual(value.payment, created.payment);
+});
+
+test('createOrder without a token sends no Authorization and returns the new customer', async () => {
+  const { client, sent } = clientAnswering(() => json(201, { order: wireOrder(), customer: { customerId: 'cus_1', token: TOKEN } }));
+  const value = valueOf(
+    await client.createOrder({
+      eventId: 'evt_1',
+      order: {
+        lines: [{ kind: 'menuEntry', menuEntryId: 'ent_refresc', variantId: 'var_cola', optionIds: [], quantity: 1 }],
+        handover: { kind: 'pickup' },
+        paymentChoice: 'atHandover',
+        expectedTotalCents: 200,
+      },
+      idempotencyKey: 'key-0000000000002',
+    }),
+  );
+  assert.equal(nth(sent, 0).headers.get('Authorization'), null);
+  assert.equal(value.customer?.token, TOKEN);
+});
+
+test('cancelOrder sends If-Match with the version as an entity tag, and no body', async () => {
+  const { client, sent } = clientAnswering(() => json(200, wireOrder({ status: 'cancelled', version: 2 })));
+  const order = valueOf(await client.cancelOrder({ eventId: 'evt_1', orderId: 'ord_1', customerToken: TOKEN, version: 1 }));
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/orders/ord_1/cancel');
+  assert.equal(nth(sent, 0).headers.get('If-Match'), '"1"');
+  assert.equal(nth(sent, 0).body, undefined);
+  assert.equal(order.status, 'cancelled');
+});
+
+test('listOrders sends its query; updateMenuEntry sends the patch with the secret key', async () => {
+  const entry = { ...refresc, id: 'ent_cartro' };
+  const { client, sent } = clientAnswering((request) =>
+    request.method === 'PATCH' ? json(200, entry) : json(200, { items: [wireOrder()], nextCursor: 'c2' }),
+  );
+  const page = valueOf(
+    await client.listOrders({
+      eventId: 'evt_1',
+      auth: 'csk_test',
+      status: ['placed', 'ready'],
+      updatedSince: AT,
+      limit: 50,
+    }),
+  );
+  assert.deepEqual(nth(sent, 0).url.searchParams.getAll('status'), ['placed', 'ready']);
+  assert.equal(nth(sent, 0).url.searchParams.get('updatedSince'), AT);
+  assert.equal(nth(sent, 0).url.searchParams.get('limit'), '50');
+  assert.equal(nth(sent, 0).url.searchParams.has('cursor'), false);
+  assert.equal(nth(sent, 0).headers.get('Authorization'), 'Bearer csk_test');
+  assert.equal(page.nextCursor, 'c2');
+  const patch: MenuEntryPatch = {
+    prices: { variants: [{ variantId: 'var_cola', priceCents: 750 }] },
+    availability: { kind: 'unavailable', reason: 'Durant la quina' },
+  };
+  valueOf(await client.updateMenuEntry({ eventId: 'evt_1', entryId: 'ent_cartro', patch, secretKey: 'csk_test' }));
+  assert.equal(nth(sent, 1).method, 'PATCH');
+  assert.equal(nth(sent, 1).url.pathname, '/v1/events/evt_1/menu/entries/ent_cartro');
+  assert.deepEqual(nth(sent, 1).body, patch);
+});
+
+test('ids are escaped into the path', async () => {
+  const { client, sent } = clientAnswering(() => json(200, wireOrder()));
+  await client.getOrder({ eventId: 'evt/1', orderId: 'ord?1', auth: TOKEN });
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt%2F1/orders/ord%3F1');
+});
+
+async function problemFor(body: unknown, status = 409): Promise<ComandesError> {
+  const { client } = clientAnswering(() => json(status, body, 'application/problem+json'));
+  return errorOf(await client.getEvent({ eventId: 'evt_1' }));
+}
+
+test('problems come back typed, with the HTTP status', async () => {
+  const base = { type: 'https://comandes.barrakudesbegur.org/problems/sold-out', title: 'Sold out', status: 409 };
+  assert.deepEqual(await problemFor({ ...base, code: 'soldOut', menuEntryId: 'ent_pizza', remaining: 2, requested: 3 }), {
+    kind: 'problem',
+    problem: { ...base, code: 'soldOut', menuEntryId: 'ent_pizza', remaining: 2, requested: 3, httpStatus: 409 },
+  });
+  const price = await problemFor({ ...base, code: 'priceChanged', totalCents: 1200, expectedTotalCents: 1000 });
+  assert.ok(price.kind === 'problem' && price.problem.code === 'priceChanged' && price.problem.totalCents === 1200);
+  const bar = await problemFor({ ...base, code: 'cancelNeedsBar', orderId: 'ord_1' });
+  assert.ok(bar.kind === 'problem' && bar.problem.code === 'cancelNeedsBar');
+  const invalid = await problemFor({ ...base, status: 400, code: 'validation', issues: [{ path: ['lines', 0, 'quantity'], message: 'Too big' }] }, 400);
+  assert.ok(invalid.kind === 'problem' && invalid.problem.code === 'validation' && invalid.problem.issues[0]?.path[1] === 0);
+  const transition = await problemFor({ ...base, code: 'invalidTransition', status: 'ready', command: 'cancel' });
+  assert.ok(transition.kind === 'problem');
+  assert.equal(transition.problem.httpStatus, 409);
+  // The contract's invalidTransition puts the order's status where problem+json has the HTTP status.
+  assert.ok(transition.problem.code === 'invalidTransition' && transition.problem.status === 'ready');
+});
+
+test('a problem with a code this client does not know (or none) reads as unknown', async () => {
+  assert.deepEqual(await problemFor({ type: 'x', title: 'New', status: 409, code: 'barOnFire' }), {
+    kind: 'problem',
+    problem: { code: 'unknown', rawCode: 'barOnFire', title: 'New', httpStatus: 409 },
+  });
+  assert.deepEqual(await problemFor({ title: 'Server error' }, 500), {
+    kind: 'problem',
+    problem: { code: 'unknown', title: 'Server error', httpStatus: 500 },
+  });
+});
+
+test('a known problem in a broken shape, an HTML error page and a non-JSON 200 are bad responses', async () => {
+  const cases = [
+    json(409, { type: 'x', title: 'x', status: 409, code: 'soldOut' }, 'application/problem+json'),
+    new Response('<html>502 Bad Gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }),
+    new Response('not json', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  ];
+  const statuses: number[] = [];
+  for (const response of cases) {
+    const { client } = clientAnswering(() => response);
+    const error = errorOf(await client.getEvent({ eventId: 'evt_1' }));
+    assert.ok(error.kind === 'badResponse');
+    statuses.push(error.status);
+  }
+  assert.deepEqual(statuses, [409, 502, 200]);
+});
+
+test('a fetch that fails is offline; one that takes too long is a timeout; the caller can abort', async () => {
+  const offline = clientAnswering(() => Promise.reject(new TypeError('Failed to fetch')));
+  assert.deepEqual(errorOf(await offline.client.getEvent({ eventId: 'evt_1' })), { kind: 'network', reason: 'offline' });
+
+  const hang = (_sent: Sent, signal: AbortSignal): Promise<Response> =>
+    new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        reject(new Error('aborted'));
+      });
+    });
+  const slow = clientAnswering(hang);
+  assert.deepEqual(errorOf(await slow.client.getEvent({ eventId: 'evt_1', timeoutMs: 20 })), { kind: 'network', reason: 'timeout' });
+
+  const controller = new AbortController();
+  const pending = slow.client.getEvent({ eventId: 'evt_1', signal: controller.signal });
+  controller.abort();
+  assert.deepEqual(errorOf(await pending), { kind: 'aborted' });
+  assert.deepEqual(errorOf(await slow.client.getEvent({ eventId: 'evt_1', signal: AbortSignal.abort() })), { kind: 'aborted' });
+});

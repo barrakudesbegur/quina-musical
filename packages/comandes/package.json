@@ -1,0 +1,13 @@
+{
+  "name": "@quina/comandes",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The typed client of comandes's /v1 API (D401): its wire shapes as Zod schemas, fetch calls that return typed Results, its two SSE streams over fetch, and the pure pricing, illustration and availability rules. For the player (browser), the cloud (Workers) and the mock (Node).",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}
