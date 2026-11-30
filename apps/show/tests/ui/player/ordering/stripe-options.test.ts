@@ -1,15 +1,16 @@
 // Stripe's options in the player (apps/player/ordering/pay/stripe-options.ts; UX.md § 7): the deferred-intent Elements with
-// the event's capture method (comandes's `automatic_async`, or confirmPayment refuses the intent), the wallet button's
+// the event's capture method (comandes's `automatic_async`, or confirmPayment refuses the intent) and its Payment Method
+// Configuration (card, Apple Pay and Google Pay: the intent's own), the wallet button's
 // look and the other methods off, the card form without wallets or Link, and the look from the design system's tokens.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD_OPTIONS, elementsOptions, stripeAppearance, walletOptions } from '../../../../../player/ordering/pay/stripe-options.ts';
 
-const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const };
+const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
 
-test('the Elements groups: the deferred-intent flow with the amount shown, EUR and comandes’s capture method', () => {
+test('the Elements groups: the deferred-intent flow with the amount shown, EUR, comandes’s capture method and payment method configuration', () => {
   const options = elementsOptions(750, STRIPE, { theme: 'flat' });
-  assert.deepEqual(options, { mode: 'payment', amount: 750, currency: 'eur', captureMethod: 'automatic_async', appearance: { theme: 'flat' } });
+  assert.deepEqual(options, { mode: 'payment', amount: 750, currency: 'eur', captureMethod: 'automatic_async', paymentMethodConfiguration: 'pmc_1Test', appearance: { theme: 'flat' } });
   assert.equal('paymentMethodTypes' in options || 'allowedPaymentMethodTypes' in options, false, "an allowlist can't confirm comandes's automatic-methods intents");
 });
 

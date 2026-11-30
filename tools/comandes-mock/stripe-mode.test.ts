@@ -23,7 +23,7 @@ interface FakeIntent {
 }
 
 /** Stripe's sandbox as far as the mock uses it, behind a fake CLI. */
-function fakeSandbox(options: { readonly liveBalance?: boolean } = {}) {
+function fakeSandbox(options: { readonly liveBalance?: boolean; readonly configuration?: string } = {}) {
   const intents = new Map<string, FakeIntent>();
   const refunds: { id: string; object: 'refund'; payment_intent: string; status: string }[] = [];
   const calls: (readonly string[])[] = [];
@@ -41,8 +41,18 @@ function fakeSandbox(options: { readonly liveBalance?: boolean } = {}) {
     const [method, path = ''] = args;
     const fields = data(args);
     if (method === 'get' && path === '/v1/balance') return { object: 'balance', livemode: options.liveBalance === true };
+    if (method === 'get' && path === '/v1/payment_method_configurations') {
+      return {
+        object: 'list',
+        data: [
+          { id: 'pmc_fakeComandes', object: 'payment_method_configuration', is_default: false, active: true, livemode: false },
+          { id: 'pmc_fakeDefault', object: 'payment_method_configuration', is_default: true, active: true, livemode: false },
+        ],
+      };
+    }
     if (method === 'post' && path === '/v1/payment_intents') {
       const id = `pi_fake${String(intents.size + 1)}`;
+      assert.equal(fields.get('payment_method_configuration'), options.configuration ?? 'pmc_fakeDefault', 'the intent uses the event’s configuration');
       const intent: FakeIntent = {
         id,
         object: 'payment_intent',
@@ -101,11 +111,11 @@ function fakeSandbox(options: { readonly liveBalance?: boolean } = {}) {
   };
 }
 
-async function started(sandbox: ReturnType<typeof fakeSandbox>, live: string[] = []): Promise<{ mock: MockServer; client: ComandesClient }> {
+async function started(sandbox: ReturnType<typeof fakeSandbox>, live: string[] = [], configuration: string | null = null): Promise<{ mock: MockServer; client: ComandesClient }> {
   const mock = await startMock({
     port: 0,
     designDir: null,
-    payments: { cli: sandbox.cli, publishableKey: 'pk_test_fakeSandbox', onLiveMode: (what) => live.push(what) },
+    payments: { cli: sandbox.cli, publishableKey: 'pk_test_fakeSandbox', paymentMethodConfiguration: configuration, onLiveMode: (what) => live.push(what) },
   });
   return { mock, client: createComandesClient({ baseUrl: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY }) };
 }
@@ -155,6 +165,7 @@ test('paid: the real event is read back, the order is placed with a number; a ca
     assert.ok(sandbox.isListening());
     const event = valueOf(await client.getEvent({ eventId }));
     assert.equal(event.stripe?.publishableKey, 'pk_test_fakeSandbox');
+    assert.equal(event.stripe.paymentMethodConfiguration, 'pmc_fakeDefault', 'none given: the sandbox’s default configuration');
 
     const created = valueOf(await client.createOrder({ eventId, order: await payNowOrder(client), idempotencyKey: key() }));
     const token = created.customer?.token;
@@ -204,6 +215,19 @@ test('paid: the real event is read back, the order is placed with a number; a ca
     await mock.close();
   }
   assert.equal(sandbox.isListening(), false);
+});
+
+test('a configuration given (--stripe-payment-method-configuration): the event hands it out and the intents use it', async () => {
+  const sandbox = fakeSandbox({ configuration: 'pmc_fakeComandes' });
+  const { mock, client } = await started(sandbox, [], 'pmc_fakeComandes');
+  try {
+    assert.equal(valueOf(await client.getEvent({ eventId })).stripe?.paymentMethodConfiguration, 'pmc_fakeComandes');
+    valueOf(await client.createOrder({ eventId, order: await payNowOrder(client), idempotencyKey: key() }));
+    assert.equal(sandbox.intents.size, 1);
+    assert.equal(sandbox.calls.some((args) => args[1] === '/v1/payment_method_configurations'), false, 'no need to look it up');
+  } finally {
+    await mock.close();
+  }
 });
 
 test('declined: the order keeps awaiting payment with the reason; a canceled intent cancels it', async () => {

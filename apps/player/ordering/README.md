@@ -24,7 +24,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | Read | What |
 |---|---|
 | `config`, `eventId`, `cardEntryIds`, `pushKey` | The event this store orders from; the card entries («Cartró normal», «Cartró especial»); Web Push's VAPID key (null: no «Avisa'm») |
-| `event`, `eventStatus` | `PublicEvent` (seller, notices, `unpaidOrderLimits`, `stripe?` with `captureMethod`), kept fresh by the public stream |
+| `event`, `eventStatus` | `PublicEvent` (seller, notices, `unpaidOrderLimits`, `stripe?` with `captureMethod` and `paymentMethodConfiguration`), kept fresh by the public stream |
 | `block` | `orderingBlock(event)`: `eventNotOpen`, `orderingPaused` (`message?`), or null |
 | `menu`, `menuStatus` | The menu, live (`menu.entry_updated` replaces an entry); a failed read retries by itself (2, 5, 15, 30 s) |
 | `entry(id)`, `addable(entry, optionIds)` | An entry now; whether a pick can go in at all (comandes's `checkAdd` against the cart) |
@@ -122,7 +122,7 @@ screens can reuse:
 
 **Paying (agent G, `pay/` and the Cistella):** Stripe.js loads from js.stripe.com (`pay/stripe.ts`, once per key; the
 bar drawer starts it when the cart gets its first item), with Elements in the deferred-intent flow (`pay/stripe-options.ts`:
-the amount shown, EUR, `PublicEvent.stripe.captureMethod`). `pay/flow.svelte.ts` (`PayFlow`) is one order's payment: the
+the amount shown, EUR, `PublicEvent.stripe.captureMethod` and `.paymentMethodConfiguration`, for both groups). `pay/flow.svelte.ts` (`PayFlow`) is one order's payment: the
 Express Checkout Element's sheet, the card form, paying at handover, and a failed payment paid again through
 `createOnlinePayment`, never a second order. **An order awaiting payment** (the Order page) mounts
 `components/PayOrder.svelte` with `{ store, host, orderId, amountCents }` (`amountCents`: `order.money.balanceCents`): the

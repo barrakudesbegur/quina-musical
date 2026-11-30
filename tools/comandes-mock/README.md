@@ -8,7 +8,8 @@ managers do. Node only (`node:http`), no packages beyond the repo's.
 ```sh
 npm run comandes:mock -- --port 8710
 node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secret <whsec_…>]
-  [--stripe [--stripe-publishable-key-file <file>]] [--expire-after-sec <n>] [--design-dir <comandes/design>]
+  [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
+  [--expire-after-sec <n>] [--design-dir <comandes/design>]
 ```
 
 | Flag | |
@@ -17,6 +18,7 @@ node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secre
 | `--webhook-url`, `--webhook-secret` | Send comandes's webhooks there, signed per Standard Webhooks with that `whsec_` secret (e.g. a local cloud's `http://localhost:8787/hooks/comandes`). |
 | `--stripe` | Real Stripe **test-mode** PaymentIntents through the logged-in Stripe CLI (below). Without it, payments are fake: the control API pays. |
 | `--stripe-publishable-key-file` | A file with the sandbox's `pk_test_…` (bare, or a `STRIPE_PUBLISHABLE_KEY=pk_test_…` line). Without it, `--stripe` reads `STRIPE_PUBLISHABLE_KEY`. |
+| `--stripe-payment-method-configuration` | The sandbox's Payment Method Configuration (`pmc_…`) the event hands out and the intents use, as comandes's own (card, Apple Pay, Google Pay). Without it, the sandbox's default configuration, read through the CLI at the start. |
 | `--expire-after-sec` | How long an order paid now waits for its payment (default 900, comandes's 15 minutes). |
 | `--design-dir` | comandes's `design` folder, whose `illustrations/` and `icons/` it serves (default: `../comandes/design` beside quina's main checkout). Missing: the images are 404s. |
 
@@ -96,10 +98,10 @@ login. The publishable key is public, but keep it out of the repo too (the orche
 
 - **At the start** it asks for the balance and goes on only if Stripe answers `livemode: false`.
 - **PaymentIntents** in the shape comandes promises for the deferred-intent flow: the order's amount, `eur`,
-  `automatic_payment_methods[enabled]`, `capture_method=automatic_async`, no `setup_future_usage`, the API pinned to
+  `automatic_payment_methods[enabled]` with the event's `payment_method_configuration`, `capture_method=automatic_async`, no `setup_future_usage`, the API pinned to
   `2026-10-28.endive`, an idempotency key per payment. They're cancelled when an order expires or is cancelled, and
-  refunded when a customer cancels a paid one. `GET /v1/events/<id>` hands out the publishable key (fake mode:
-  `pk_test_mock`, which Stripe.js can't use).
+  refunded when a customer cancels a paid one. `GET /v1/events/<id>` hands out the publishable key and the
+  configuration (fake mode: `pk_test_mock` and `pmc_1QuinaMockCardsOnly`, which Stripe.js can't use).
 - **Events:** it runs `stripe listen --forward-to localhost:<port>/stripe/webhook` itself (a child process, stopped with
   the mock), takes the `whsec_…` it prints, and checks each `Stripe-Signature` with it. It hears
   `payment_intent.succeeded`, `.payment_failed`, `.canceled` and `charge.refunded`, ignores intents it didn't make

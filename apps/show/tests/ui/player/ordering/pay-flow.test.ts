@@ -11,7 +11,7 @@ import { CONFIG, EVENT, MENU, MemoryStore, TABLES, TOKEN, cervesa, fakeClient, o
 
 /** What the fake Stripe.js does, test by test. */
 interface StripeScript {
-  confirms: { clientSecret: string; amount: unknown; captureMethod: unknown }[];
+  confirms: { clientSecret: string; amount: unknown; captureMethod: unknown; paymentMethodConfiguration: unknown }[];
   results: { error?: { type: string; code?: string }; paymentIntent?: { status: string } }[];
   submitError: { type: string } | null;
   handlers: Map<string, (event: unknown) => void>;
@@ -55,7 +55,8 @@ registerHooks({
             };
           },
           async confirmPayment({ elements, clientSecret }) {
-            s.confirms.push({ clientSecret, amount: elements.group.options.amount, captureMethod: elements.group.options.captureMethod });
+            const { amount, captureMethod, paymentMethodConfiguration } = elements.group.options;
+            s.confirms.push({ clientSecret, amount, captureMethod, paymentMethodConfiguration });
             return s.results.shift() ?? { paymentIntent: { status: 'succeeded' } };
           },
         });
@@ -75,7 +76,7 @@ Object.assign(globalThis, {
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
 const { PayFlow, DONE_HOLD_MS } = await import('../../../../../player/ordering/pay/flow.svelte.ts');
 
-const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const };
+const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
 const beer = { menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [] };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -130,7 +131,7 @@ test('the card form: the order placed paying now, then confirmed with its client
   await paying;
   const [created] = s.fake.named('createOrder');
   assert.equal((created?.params['order'] as { paymentChoice: string }).paymentChoice, 'payNow');
-  assert.deepEqual(script.confirms, [{ clientSecret: 'pi_a_secret_x', amount: 500, captureMethod: 'automatic_async' }]);
+  assert.deepEqual(script.confirms, [{ clientSecret: 'pi_a_secret_x', amount: 500, captureMethod: 'automatic_async', paymentMethodConfiguration: 'pmc_1Test' }]);
   assert.deepEqual(flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
   assert.equal(s.store.paidHere.has('ord_7'), true, '«Pagada ✓» before comandes says it');
   assert.deepEqual(s.cues, ['paid']);

@@ -1,6 +1,7 @@
 // The mock comandes, from the command line (tools/comandes-mock/README.md):
 //   node tools/comandes-mock/main.ts --port 8710 [--webhook-url <url> --webhook-secret <whsec_…>]
-//     [--stripe [--stripe-publishable-key-file <file>]] [--expire-after-sec <n>] [--design-dir <comandes/design>]
+//     [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
+//     [--expire-after-sec <n>] [--design-dir <comandes/design>]
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -22,6 +23,7 @@ const { values } = parseArgs({
     'webhook-secret': { type: 'string' },
     stripe: { type: 'boolean', default: false },
     'stripe-publishable-key-file': { type: 'string' },
+    'stripe-payment-method-configuration': { type: 'string' },
     'expire-after-sec': { type: 'string', default: '900' },
     'design-dir': { type: 'string' },
   },
@@ -37,6 +39,9 @@ if ((webhookUrl === undefined) !== (webhookSecret === undefined)) fail('--webhoo
 if (webhookSecret !== undefined && !webhookSecret.startsWith('whsec_')) fail('--webhook-secret: whsec_ and base64');
 const keyFile = values['stripe-publishable-key-file'];
 if (keyFile !== undefined && !values.stripe) fail('--stripe-publishable-key-file goes with --stripe');
+const configuration = values['stripe-payment-method-configuration'];
+if (configuration !== undefined && !values.stripe) fail('--stripe-payment-method-configuration goes with --stripe');
+if (configuration !== undefined && !/^pmc_[A-Za-z0-9]+$/u.test(configuration)) fail('--stripe-payment-method-configuration: a pmc_… id');
 let stripe: StripeMode | null = null;
 if (values.stripe) {
   const publishableKey = publishableKeyFrom(keyFile === undefined ? process.env['STRIPE_PUBLISHABLE_KEY'] ?? '' : fs.readFileSync(keyFile, 'utf8'));
@@ -44,6 +49,7 @@ if (values.stripe) {
   stripe = {
     cli: stripeCli(),
     publishableKey,
+    paymentMethodConfiguration: configuration ?? null,
     onLiveMode: (what) => {
       console.error(`Stripe: ${what}. The mock works in the sandbox only: stopping.`);
       process.exit(1);

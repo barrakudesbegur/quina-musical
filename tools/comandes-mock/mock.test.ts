@@ -20,7 +20,7 @@ import {
 import { verifyCustomerProof } from '../../packages/comandes/customer-proof.ts';
 import { defaultDesignDir } from './design.ts';
 import { allocateNumber } from './event.ts';
-import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
+import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
 import { startMock, type MockServer } from './server.ts';
 
 let mock: MockServer;
@@ -89,6 +89,7 @@ test('the reads parse with the client: the event, the menu, the tables', async (
   const event = valueOf(await client.getEvent({ eventId }));
   assert.equal(event.status, 'open');
   assert.equal(event.stripe?.publishableKey, 'pk_test_mock');
+  assert.equal(event.stripe.paymentMethodConfiguration, MOCK_PAYMENT_METHOD_CONFIGURATION);
   const menu = valueOf(await client.getMenu({ eventId }));
   assert.ok(menu.entries.length >= 15);
   const combinat = menu.entries.find((entry) => entry.name === 'Combinat');

@@ -208,6 +208,9 @@ export const StripePublicSchema = z.object({
   /** The capture method of every online PaymentIntent: pass it to Elements' `captureMethod` in the deferred-intent
    *  flow, or `confirmPayment` refuses the intent. */
   captureMethod: z.literal('automatic_async'),
+  /** Pass to Elements as `paymentMethodConfiguration`; the PaymentIntent uses the same configuration (card, Apple Pay
+   *  and Google Pay only). */
+  paymentMethodConfiguration: z.string().check(z.regex(/^pmc_[A-Za-z0-9]+$/u)),
 });
 
 /** `GET /events/{eventId}`: an event's public info, for customer apps. */

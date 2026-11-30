@@ -27,7 +27,7 @@ import {
   type Tables,
 } from '../../packages/comandes/index.ts';
 import { newId, newToken } from './ids.ts';
-import { seedEvent, seedMenu, seedTables } from './seed.ts';
+import { seedEvent, seedMenu, seedTables, type MockStripePublic } from './seed.ts';
 
 /** A problem as comandes answers it: its HTTP status and its problem+json body. */
 export interface Problem {
@@ -146,7 +146,7 @@ export interface MockEventOptions {
   /** Where the mock serves its illustrations and icons. */
   readonly origin: string;
   readonly payments: Payments;
-  readonly publishableKey: string | null;
+  readonly stripe: MockStripePublic | null;
   /** How long an order paid now waits for its payment (comandes: 15 minutes). */
   readonly expireAfterMs: number;
   readonly now: () => number;
@@ -273,7 +273,7 @@ export type ControlAction = (typeof CONTROL_ACTIONS)[number];
 
 export function createMockEvent(options: MockEventOptions): MockEvent {
   const { payments } = options;
-  let event = seedEvent(options.publishableKey);
+  let event = seedEvent(options.stripe);
   let menu = seedMenu(options.origin);
   const tables = seedTables();
   const customers = new Map<string, Customer>();

@@ -163,8 +163,8 @@ without a payment (`expiresAt`). It becomes `placed`, with its number, once Stri
 
 **Stripe's deferred intent:** the PaymentIntent is the order's amount in EUR, automatic payment methods, automatic
 capture, no `setup_future_usage`. Mount the Express Checkout Element and the Payment Element with
-`stripe.elements({ mode: 'payment', amount, currency: 'eur', captureMethod: 'automatic_async' })` (the mock creates its
-intents with `automatic_async`, Stripe's default since 2024-04-10; see Assumptions), place the order in the element's
+`stripe.elements({ mode: 'payment', amount, currency: 'eur', captureMethod, paymentMethodConfiguration })`, both from
+`PublicEvent.stripe` (the intent uses the same capture method and configuration), place the order in the element's
 `confirm` event, then `confirmPayment` with the returned client secret.
 
 ### Cancelling
@@ -279,19 +279,16 @@ zod/mini, not zod: the client with its schemas and rules is 18.7 KB gzip in a br
 36.0 KB with classic zod (measured 30 Nov). Use `zod/mini` in the player's own code too (the lint refuses `zod` in
 browser code), or both builds ship. The ordering code is worth a dynamic `import()` when the bar corner first opens.
 
-## Assumptions, for comandes-98
+## Settled with comandes-98
 
-What the contract at the pin still leaves open (the mock does what's written here):
+What the contract once left open, and how comandes settled it (the mock does the same):
 
-1. **The PaymentIntent's capture method:** "automatic capture" could be `automatic` or `automatic_async`, and Stripe.js
-   refuses a deferred-intent confirm whose Elements `captureMethod` differs. The mock uses `automatic_async` (Stripe's
-   default since API 2024-04-10); the player passes the same. Please name it in the contract (an `OnlinePayment` or
-   `StripePublic` field would do).
-2. **A paused-then-unpaused or closed event and existing awaiting-payment orders:** not covered; the mock lets them
-   expire as usual.
-3. **Webhook order:** the mock delivers one at a time in seq order, retrying the head; the contract says only "at least
-   once".
-4. **The customer stream's `order.created`** is sent for a pay-now order once it awaits payment; no webhook goes out for
-   it (it isn't a webhook type).
-5. **Idempotency scopes:** the mock scopes a key to the route and the credential (the customer token, or none for a
-   first order).
+1. **The capture method:** `PublicEvent.stripe.captureMethod` is `automatic_async` (comandes 0a217cc); Elements gets it.
+2. **The payment methods:** `PublicEvent.stripe.paymentMethodConfiguration` (`pmc_…`, comandes 981adcd) is the Payment
+   Method Configuration of every online intent (card, Apple Pay and Google Pay only); both Elements groups get it.
+3. **Pausing and closing:** pausing leaves orders awaiting payment to expire as usual; closing the event expires them
+   (`order.expired`).
+4. **Webhooks** come at least once, in no guaranteed order: dedupe by `webhook-id`, drop stale ones by the order's
+   `version`. `order.created` is on the customer stream only; a pay-now order's first webhook is `order.placed`.
+5. **Idempotency keys** are scoped to the operation and the caller (the customer token, or the client key for a first
+   order), kept 24 h; the same key with another body is 422.

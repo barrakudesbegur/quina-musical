@@ -85,13 +85,13 @@ function scriptedCli(answer: (args: readonly string[]) => unknown): { readonly c
   };
 }
 
-test('PaymentIntents as comandes makes them: automatic_async, pinned version, idempotent; refunds too', async () => {
+test('PaymentIntents as comandes makes them: its payment method configuration, automatic_async, pinned version, idempotent; refunds too', async () => {
   const { cli, calls } = scriptedCli((args) =>
     args[1] === '/v1/refunds'
       ? { id: 're_1', object: 'refund', status: 'pending' }
       : { id: 'pi_1', object: 'payment_intent', client_secret: 'pi_1_secret_x', status: 'requires_payment_method', livemode: false },
   );
-  const payments = stripePayments(stripeApi({ cli, onLiveMode: () => assert.fail('not live') }));
+  const payments = stripePayments(stripeApi({ cli, onLiveMode: () => assert.fail('not live') }), 'pmc_1Comandes');
   assert.deepEqual(await payments.create({ orderId: 'ord_1', paymentId: 'pay_1', amountCents: 750 }), { intentId: 'pi_1', clientSecret: 'pi_1_secret_x' });
   assert.deepEqual(calls[0], [
     'post',
@@ -102,6 +102,8 @@ test('PaymentIntents as comandes makes them: automatic_async, pinned version, id
     'currency=eur',
     '-d',
     'automatic_payment_methods[enabled]=true',
+    '-d',
+    'payment_method_configuration=pmc_1Comandes',
     '-d',
     'capture_method=automatic_async',
     '-d',
@@ -123,7 +125,7 @@ test('live mode: the first live answer is reported once, and Stripe is never cal
   const live: string[] = [];
   const { cli, calls } = scriptedCli(() => ({ id: 'pi_live', object: 'payment_intent', client_secret: 'x_secret_y', status: 'requires_payment_method', livemode: true }));
   const api = stripeApi({ cli, onLiveMode: (what) => live.push(what) });
-  const payments = stripePayments(api);
+  const payments = stripePayments(api, 'pmc_1Comandes');
   assert.equal(await payments.create({ orderId: 'ord_1', paymentId: 'pay_1', amountCents: 150 }), null);
   assert.equal(await payments.create({ orderId: 'ord_2', paymentId: 'pay_2', amountCents: 150 }), null);
   assert.deepEqual(live, ['POST /v1/payment_intents answered in live mode']);

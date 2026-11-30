@@ -9,6 +9,14 @@ export const MOCK_CLIENT_KEY = 'cpk_qv1nam0ckc11entkey00000000000000';
 export const MOCK_SECRET_KEY = 'csk_qv1nam0cksecretkey00000000000000';
 /** The proof key comandes would hand quina's cloud (`cpr_…`): the mock signs every customer's proof with it. */
 export const MOCK_PROOF_KEY = 'cpr_qv1nam0ckpr00fkey000000000000000';
+/** The fake mode's Payment Method Configuration (`PublicEvent.stripe.paymentMethodConfiguration`): a placeholder. */
+export const MOCK_PAYMENT_METHOD_CONFIGURATION = 'pmc_1QuinaMockCardsOnly';
+
+/** The event's `stripe` block as the mock hands it out (null: card payments off, no block). */
+export interface MockStripePublic {
+  readonly publishableKey: string;
+  readonly paymentMethodConfiguration: string;
+}
 
 const TIME = '2026-12-27T16:00:00.000Z';
 const STATION = seedId('sta', 'barra');
@@ -254,7 +262,7 @@ export function seedTables(): Tables {
 }
 
 /** The event's public info, as the mock starts: open, ordering not paused. */
-export function seedEvent(publishableKey: string | null): Omit<PublicEvent, 'seq'> {
+export function seedEvent(stripe: MockStripePublic | null): Omit<PublicEvent, 'seq'> {
   return {
     id: SEED.eventId,
     slug: 'quina-2026',
@@ -278,6 +286,6 @@ export function seedEvent(publishableKey: string | null): Omit<PublicEvent, 'seq
       noWithdrawal: 'No hi ha dret de desistiment.',
       notAnInvoice: 'Això no és una factura.',
     },
-    ...(publishableKey === null ? {} : { stripe: { publishableKey, livemode: false, captureMethod: 'automatic_async' } }),
+    ...(stripe === null ? {} : { stripe: { ...stripe, livemode: false, captureMethod: 'automatic_async' } }),
   };
 }

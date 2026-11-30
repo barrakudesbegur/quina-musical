@@ -1,6 +1,7 @@
 // The mock's Stripe test mode (`--stripe`), through the logged-in Stripe CLI, so the mock never reads, prints or
 // stores a secret key: the CLI holds its own. PaymentIntents in the shape comandes promises for the deferred-intent
-// flow (the amount in EUR, automatic payment methods, `automatic_async` capture, no setup_future_usage), cancelled on
+// flow (the amount in EUR, automatic payment methods from the event's Payment Method Configuration, `automatic_async`
+// capture, no setup_future_usage), cancelled on
 // expiry or cancel, refunded on a customer's cancel; and Stripe's events from a `stripe listen` child, verified with
 // their `Stripe-Signature` (https://docs.stripe.com/webhooks#verify-manually) against the secret it prints. Each event
 // is only a nudge: the mock reads the PaymentIntent (or its refunds) back and acts on that, because Stripe sends
@@ -41,6 +42,11 @@ export interface StripeMode {
   readonly cli: StripeCli;
   /** The sandbox's `pk_test_…`, handed to phones in the event. */
   readonly publishableKey: string;
+  /**
+   * The sandbox's Payment Method Configuration (`pmc_…`) the event hands out and the intents use, as comandes's own
+   * (card, Apple Pay and Google Pay); null: the sandbox's default configuration, read through the CLI at the start.
+   */
+  readonly paymentMethodConfiguration: string | null;
   /** Stripe answered in live mode: the mock has stopped calling Stripe; main.ts exits. */
   readonly onLiveMode: (what: string) => void;
 }
@@ -188,6 +194,19 @@ export async function checkTestMode(api: StripeApi): Promise<void> {
   if (!balance.success) throw new Error('The Stripe CLI gave no test-mode answer (logged in to the sandbox? `stripe login`, `stripe whoami`)');
 }
 
+const ConfigurationListSchema = z.object({
+  object: z.literal('list'),
+  data: z.array(z.object({ id: z.string().check(z.regex(/^pmc_[A-Za-z0-9]+$/u)), is_default: z.boolean(), active: z.boolean() })),
+});
+
+/** The sandbox's default Payment Method Configuration (the one every account has). Throws when there's none. */
+export async function defaultPaymentMethodConfiguration(api: StripeApi): Promise<string> {
+  const list = ConfigurationListSchema.safeParse(await api.call('get', '/v1/payment_method_configurations', { limit: '100' }));
+  const found = list.success ? list.data.data.find((configuration) => configuration.is_default && configuration.active) : undefined;
+  if (found === undefined) throw new Error('The Stripe sandbox has no default payment method configuration (pass --stripe-payment-method-configuration)');
+  return found.id;
+}
+
 const IntentSchema = z.object({
   id: z.string(),
   object: z.literal('payment_intent'),
@@ -204,7 +223,8 @@ export function refundStatus(status: string | null): 'succeeded' | 'pending' | '
   return status === 'failed' || status === 'canceled' ? 'failed' : 'pending';
 }
 
-export function stripePayments(api: StripeApi): Payments {
+/** PaymentIntents with this Payment Method Configuration (`pmc_…`), as the event hands it to the phones. */
+export function stripePayments(api: StripeApi, paymentMethodConfiguration: string): Payments {
   return {
     mode: 'stripe',
     async create({ orderId, paymentId, amountCents }) {
@@ -216,6 +236,7 @@ export function stripePayments(api: StripeApi): Payments {
             amount: String(amountCents),
             currency: 'eur',
             'automatic_payment_methods[enabled]': 'true',
+            payment_method_configuration: paymentMethodConfiguration,
             capture_method: 'automatic_async',
             'metadata[order_id]': orderId,
             'metadata[payment_id]': paymentId,

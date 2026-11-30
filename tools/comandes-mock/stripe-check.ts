@@ -16,7 +16,11 @@ import { cliJson, isLiveMode, publishableKeyFrom, stripeCli } from './stripe.ts'
 import fs from 'node:fs';
 
 const { values } = parseArgs({
-  options: { port: { type: 'string', default: '8820' }, 'stripe-publishable-key-file': { type: 'string' } },
+  options: {
+    port: { type: 'string', default: '8820' },
+    'stripe-publishable-key-file': { type: 'string' },
+    'stripe-payment-method-configuration': { type: 'string' },
+  },
 });
 const port = Number(values.port);
 const keyFile = values['stripe-publishable-key-file'];
@@ -52,6 +56,7 @@ const mockArgs = [
   String(port),
   '--stripe',
   ...(keyFile === undefined ? [] : ['--stripe-publishable-key-file', keyFile]),
+  ...(values['stripe-payment-method-configuration'] === undefined ? [] : ['--stripe-payment-method-configuration', values['stripe-payment-method-configuration']]),
 ];
 const mock = spawn(process.execPath, mockArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
 let mockOutput = '';
@@ -101,7 +106,9 @@ try {
   const event = valueOf(await client.getEvent({ eventId }));
   assert.equal(event.stripe?.publishableKey, expectedKey);
   assert.equal(event.stripe.captureMethod, 'automatic_async');
-  step('the event hands out the sandbox publishable key and automatic_async');
+  const configuration = event.stripe.paymentMethodConfiguration;
+  if (values['stripe-payment-method-configuration'] !== undefined) assert.equal(configuration, values['stripe-payment-method-configuration']);
+  step(`the event hands out the sandbox publishable key, automatic_async and the payment method configuration ${configuration}`);
 
   // 1. Paid with a test card: placed with a number by Stripe's own webhook, then refunded on the customer's cancel.
   const paid = valueOf(await client.createOrder({ eventId, order: await aigua(), idempotencyKey: key() }));
@@ -115,6 +122,7 @@ try {
   assert.equal(created['amount'], paid.order.money.dueCents);
   assert.equal(created['currency'], 'eur');
   assert.equal(created['capture_method'], 'automatic_async');
+  assert.equal(created['payment_method_configuration_details'] !== null && typeof created['payment_method_configuration_details'] === 'object' ? Reflect.get(created['payment_method_configuration_details'], 'id') : null, configuration);
   assert.deepEqual(created['metadata'], { order_id: paid.order.id, payment_id: paid.payment.paymentId });
   step(`order ${paid.order.id} awaits payment: ${paidIntent}, ${String(created['amount'])} cents, automatic_async, test mode`);
 

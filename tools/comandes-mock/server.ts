@@ -14,10 +14,11 @@ import {
   PAYMENT_STATES,
 } from '../../packages/comandes/index.ts';
 import { customerProof } from '../../packages/comandes/customer-proof.ts';
-import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Problem } from './event.ts';
-import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED } from './seed.ts';
+import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Payments, type Problem } from './event.ts';
+import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED, type MockStripePublic } from './seed.ts';
 import {
   checkTestMode,
+  defaultPaymentMethodConfiguration,
   fakePayments,
   intentOfEvent,
   readStripeEvent,
@@ -134,10 +135,18 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
   const now = options.now ?? Date.now;
   const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
   const stripe = options.payments === 'fake' ? null : stripeApi(options.payments);
-  if (stripe !== null) await checkTestMode(stripe);
-  const payments = stripe === null ? fakePayments() : stripePayments(stripe);
+  let stripePublic: MockStripePublic;
+  let payments: Payments;
+  if (options.payments === 'fake' || stripe === null) {
+    stripePublic = { publishableKey: 'pk_test_mock', paymentMethodConfiguration: MOCK_PAYMENT_METHOD_CONFIGURATION };
+    payments = fakePayments();
+  } else {
+    await checkTestMode(stripe);
+    const configuration = options.payments.paymentMethodConfiguration ?? (await defaultPaymentMethodConfiguration(stripe));
+    stripePublic = { publishableKey: options.payments.publishableKey, paymentMethodConfiguration: configuration };
+    payments = stripePayments(stripe, configuration);
+  }
   let listener: StripeListener | null = null;
-  const publishableKey = options.payments === 'fake' ? 'pk_test_mock' : options.payments.publishableKey;
   let origin = '';
   let state: MockEvent | null = null;
   const current = (): MockEvent => {
@@ -162,7 +171,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     state = createMockEvent({
       origin,
       payments,
-      publishableKey,
+      stripe: stripePublic,
       expireAfterMs: options.expireAfterMs ?? 15 * 60 * 1000,
       now,
       onLog: (entry) => {

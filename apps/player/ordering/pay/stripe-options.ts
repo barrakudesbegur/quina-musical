@@ -1,14 +1,25 @@
 // Stripe's options for paying from the phone (UX.md § 7), pure: the Elements groups in the deferred-intent flow (the
-// amount shown, EUR, comandes's `captureMethod`), the Express Checkout Element's buttons, the card form, and their look
+// amount shown, EUR, comandes's `captureMethod` and `paymentMethodConfiguration`), the Express Checkout Element's buttons, the card form, and their look
 // from the design system's tokens. stripe.ts loads Stripe.js; flow.svelte.ts uses both.
 import type { Appearance, StripeElementsOptionsMode, StripeExpressCheckoutElementOptions, StripePaymentElementOptions } from '@stripe/stripe-js';
 import type { PublicEvent } from '../../../../packages/comandes/index.ts';
 
 export type StripePublic = NonNullable<PublicEvent['stripe']>;
 
-/** An Elements group in the deferred-intent flow: the amount shown, EUR, comandes's capture method. */
+/**
+ * An Elements group in the deferred-intent flow: the amount shown, EUR, comandes's capture method and its Payment
+ * Method Configuration (card, Apple Pay and Google Pay only: the PaymentIntent uses the same one, so both groups, the
+ * wallet's and the card form's, offer exactly what comandes's intent takes).
+ */
 export function elementsOptions(amountCents: number, stripe: StripePublic, appearance: Appearance): StripeElementsOptionsMode {
-  return { mode: 'payment', amount: amountCents, currency: 'eur', captureMethod: stripe.captureMethod, appearance };
+  return {
+    mode: 'payment',
+    amount: amountCents,
+    currency: 'eur',
+    captureMethod: stripe.captureMethod,
+    paymentMethodConfiguration: stripe.paymentMethodConfiguration,
+    appearance,
+  };
 }
 
 /**

@@ -43,7 +43,7 @@ import { O } from '../../../../../player/ordering/strings.ts';
 import { EVENT, MENU, cartro, cervesa, combinat, menuOf, order, pizza, refresc } from './fixtures.ts';
 
 const CARDS = ['ent_cartro_normal', 'ent_cartro_especial'];
-const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const };
+const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
 const withStripe = { ...EVENT, stripe: STRIPE };
 const line = (over: Partial<CartLine> = {}): CartLine => ({
   id: 'l1',
