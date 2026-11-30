@@ -95,6 +95,9 @@ export interface ButtonLook {
   icon?: IconName | null;
   iconPlacement?: 'start' | 'top';
   label: string;
+  /** The label's changed characters roll like an odometer (RollingNumber, `total-tick`): an amount in it ticks to the new
+   *  one («Afegeix · 8,00 €»). */
+  rolling?: boolean;
   /** A second line under the label, smaller, in the body font: a subtitle («Tempesta» / «de blat de moro»,
    *  «Introducció» / «següent quina», F47). Part of the accessible name. */
   sub?: string | null;

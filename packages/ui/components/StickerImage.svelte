@@ -22,7 +22,7 @@
     loading?: 'lazy' | 'eager';
     class?: string;
     /** Its box: what a flying clone copies (bindable). */
-    element?: HTMLSpanElement;
+    element?: HTMLSpanElement | undefined;
   }
 
   let { src, size = 's', tilt = 0, drop = true, loading = 'lazy', class: className = '', element = $bindable() }: Props = $props();

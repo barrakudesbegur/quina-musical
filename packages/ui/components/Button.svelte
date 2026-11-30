@@ -10,7 +10,8 @@
   `<Button {...ACTIONS.next} ring={…} onclick={…} />`. There is no `hidden` and no `state` prop (D-b, D-c): the parent
   uses {#if}, and native attributes (`hidden`, `type`, `data-testid`, `aria-*`, events) pass through.
 
-  Slots, in a fixed order: `icon` (data), `label` (data, the accessible name), `sub` (data, a subtitle under the label,
+  Slots, in a fixed order: `icon` (data), `label` (data, the accessible name; `rolling`: its changed characters roll
+  like an odometer, RollingNumber's `total-tick`, so an amount in it ticks: «Afegeix · 8,00 €»), `sub` (data, a subtitle under the label,
   smaller, part of the name: «Introducció» / «següent quina», F47; TwoLevelButton's too), `note` (data, the description),
   `children` (a snippet: free content such as a switch drawn inside); `ribbon` and `wii` overlay the body.
   Structure (packages/ui/ds/resources.css): the <button> is the static part (`ds-pushable`: the hit area, the hard
@@ -20,6 +21,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
+  import RollingNumber from './RollingNumber.svelte';
   import { useDs } from './providers.ts';
   import type { ButtonLook } from './types.ts';
   import './button.css';
@@ -29,7 +31,7 @@
       children?: Snippet;
       class?: string;
       /** The <button> element, for a parent that must focus it (`bind:element`). */
-      element?: HTMLButtonElement;
+      element?: HTMLButtonElement | undefined;
     };
 
   let {
@@ -47,6 +49,7 @@
     icon = null,
     iconPlacement = 'start',
     label,
+    rolling = false,
     sub = null,
     note = null,
     wii = null,
@@ -90,9 +93,9 @@
       <span class="button__head">
         {#if icon}<span class="button__icon" aria-hidden="true"><Icon name={icon} outline={variant === 'solid' || variant === 'dashed'} /></span>{/if}
         {#if sub}
-          <span class="button__words"><span class="button__label" id="{uid}-label">{label}</span><span class="button__sub" id="{uid}-sub">{sub}</span></span>
+          <span class="button__words"><span class="button__label" id="{uid}-label">{#if rolling}<RollingNumber value={label} />{:else}{label}{/if}</span><span class="button__sub" id="{uid}-sub">{sub}</span></span>
         {:else}
-          <span class="button__label" id="{uid}-label">{label}</span>
+          <span class="button__label" id="{uid}-label">{#if rolling}<RollingNumber value={label} />{:else}{label}{/if}</span>
         {/if}
         {#if busy}<span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>{/if}
       </span>

@@ -3,7 +3,7 @@
   changes, in every state, at the phone's density on the night ground, with its motion live (ANIMATIONS.md ›
   Ordering): A10 SummaryBar, B11 QuantityStepper, B12 ChoiceChips, B13 RadioCard, E7 RollingNumber, E8 StatusSteps,
   G6 NumberDisc, G7 Stamp, H2 StickerImage, the icons, motion/fly.ts and presence.ts, and the changed CornerButton,
-  Sheet and Notice. Captions are English with GLOSSARY.md's terms; the specimens' words are UI content, so Catalan.
+  Sheet, Notice and Button (`rolling`). Captions are English with GLOSSARY.md's terms; the specimens' words are UI content, so Catalan.
   The stickers are comandes's (design/illustrations).
 -->
 <script lang="ts">
@@ -254,6 +254,12 @@
     {@render cell('body (Nunito, tabular figures), m: the same value', n2)}
     {#snippet n3()}<span class="ds-ordering__plain"><RollingNumber value={String(amountAt)} font="body" size="s" direction="down" /></span>{/snippet}
     {@render cell('direction forced down, s', n3)}
+    {#snippet n4()}
+      <div class="ds-ordering__stack">
+        <Button color="orange" size="l" icon="plus" sound="submit" rolling label="Afegeix · {amount}" onclick={() => amountAt++} />
+      </div>
+    {/snippet}
+    {@render cell('changed, A1 Button `rolling`: the label drawn as a RollingNumber in its own type, so the amount ticks (the product page’s «Afegeix», total-tick); tap it to change the amount', n4)}
   </div>
 
   <h3>E8 · StatusSteps</h3>

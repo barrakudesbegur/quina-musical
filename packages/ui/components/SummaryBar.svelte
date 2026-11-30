@@ -29,7 +29,7 @@
     'aria-label': string;
     class?: string;
     /** The count disc: where a flying item lands (bindable). */
-    element?: HTMLElement;
+    element?: HTMLElement | undefined;
   };
 
   let {

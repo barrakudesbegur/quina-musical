@@ -163,6 +163,13 @@
   text-shadow: var(--button-label-drop);
 }
 
+/* `rolling`: the label drawn as a RollingNumber (`total-tick`), in the label's own type: its size, face and outline. */
+.button__label > .rolling-number[data-font] {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
 /* The label with its subtitle (`sub`, F47; the Throw's «de blat de moro» since D151): the two lines start together beside
    the icon, the subtitle in Nunito in its own case (D114), in the palette's contrast colour like the note. */
 .button__words {
