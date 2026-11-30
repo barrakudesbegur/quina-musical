@@ -6,6 +6,7 @@
 import type * as z from 'zod/mini';
 import { err, ok, type ComandesError, type Result } from './result.ts';
 import {
+  CustomerIdentitySchema,
   CustomerStreamEventSchema,
   IssuedCustomerSchema,
   MenuEntrySchema,
@@ -19,6 +20,7 @@ import {
   PublicStreamEventSchema,
   TablesSchema,
   type ClientKey,
+  type CustomerIdentity,
   type CustomerStreamEvent,
   type CustomerToken,
   type IssuedCustomer,
@@ -98,6 +100,11 @@ export interface ComandesClient {
   listTables(params: EventScoped): Promise<Result<Tables>>;
   /** `POST /events/{eventId}/customers` (201). Optional: the first order without a token creates the customer. */
   createCustomer(params: EventScoped & { readonly idempotencyKey: string }): Promise<Result<IssuedCustomer>>;
+  /**
+   * `GET /events/{eventId}/customers/me`: the token's customer id and its proof for quina's cloud. For a phone that
+   * has a token but lost the proof (one from before proofs, or after comandes rotated quina's `cpr_` key).
+   */
+  getMyCustomer(params: EventScoped & { readonly customerToken: CustomerToken }): Promise<Result<CustomerIdentity>>;
   /**
    * `POST /events/{eventId}/orders` (201). Without a token comandes creates the customer, and the result's
    * `customer` carries its token. `idempotencyKey`: one per order the player means to place, kept across retries,
@@ -284,6 +291,13 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
       call(
         { method: 'POST', path: `${eventPath(params.eventId)}/customers`, idempotencyKey: params.idempotencyKey },
         IssuedCustomerSchema,
+        callOptionsOf(params),
+      ),
+
+    getMyCustomer: (params) =>
+      call(
+        { method: 'GET', path: `${eventPath(params.eventId)}/customers/me`, bearer: params.customerToken },
+        CustomerIdentitySchema,
         callOptionsOf(params),
       ),
 

@@ -95,7 +95,8 @@ if (!placed.ok) {
 ```
 
 The codes quina meets: `orderingPaused`, `eventNotOpen`, `customerBlocked`, `unpaidLimitReached` (`maxOpenOrders`,
-`maxTotalCents`, `openOrders`, `openTotalCents`), `soldOut` (`menuEntryId`, `remaining`, `requested`), `optionSoldOut`
+`maxTotalCents`, `openOrders`, `openTotalCents`), `amountTooLow` (`minimumCents`: paying now, or an online payment,
+under Stripe's 0,50 €), `soldOut` (`menuEntryId`, `remaining`, `requested`), `optionSoldOut`
 (`menuEntryId`, `optionId`), `unavailable` (`menuEntryId`, `reason?`), `priceChanged` (`totalCents`,
 `expectedTotalCents`), `invalidSelection` (`issue`, `lineIndex?`, …), `unknownTable` (`tableId`), `invalidTransition`
 (`orderStatus`, `command`), `cancelNeedsBar` (`orderId?`: part of it was paid at the bar), `versionConflict`
@@ -124,7 +125,8 @@ IETF draft's Structured Field string) and `If-Match: "<version>"`.
 | `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `seller?`, `notices`, `stripe?` (absent while card payments are off: hide «Pagar ara») |
 | `getMenu({ eventId })` | `GET …/menu` | `Menu`: `categories` (`icon?`, `tone?`) and `entries`, in display order |
 | `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` |
-| `createCustomer({ eventId, idempotencyKey })` | `POST …/customers` | `IssuedCustomer { customerId, token }`. Optional: the first order creates one |
+| `createCustomer({ eventId, idempotencyKey })` | `POST …/customers` | `IssuedCustomer { customerId, token, customerProof }`. Optional: the first order creates one |
+| `getMyCustomer({ eventId, customerToken })` | `GET …/customers/me` | `CustomerIdentity { customerId, customerProof }`: for a phone that has a token but lost the proof, or after comandes rotated quina's `cpr_` key |
 | `createOrder({ eventId, order, customerToken?, idempotencyKey })` | `POST …/orders` | `OrderCreated { order, customer?, payment? }` |
 | `listOrders({ eventId, auth, status?, paymentState?, updatedSince?, cursor?, limit? })` | `GET …/orders` | `OrderPage { items, nextCursor? }` |
 | `getOrder({ eventId, orderId, auth })` | `GET …/orders/{orderId}` | `Order` |
@@ -150,7 +152,8 @@ const order: OrderCreateInput = {
 };
 const placed = await client.createOrder({ eventId, order, idempotencyKey, ...(token === undefined ? {} : { customerToken: token }) });
 if (placed.ok) {
-  if (placed.value.customer !== undefined) saveToken(placed.value.customer.token); // the only way back to these orders
+  // The token: the only way back to these orders. The id and the proof: what quina's cloud is sent, never the token.
+  if (placed.value.customer !== undefined) saveCustomer(placed.value.customer);
   if (placed.value.payment !== undefined) await stripe.confirmPayment({ elements, clientSecret: placed.value.payment.clientSecret, redirect: 'if_required' });
 }
 ```

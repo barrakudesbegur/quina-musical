@@ -16,6 +16,7 @@
  * inputs, strict: only known values, within the contract's limits, so the mock validates them with the same schemas.
  */
 import * as z from 'zod/mini';
+import { CUSTOMER_PROOF_PATTERN } from './customer-proof.ts';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Reading helpers
@@ -359,9 +360,22 @@ export type Tables = z.infer<typeof TablesSchema>;
 // ---------------------------------------------------------------------------------------------------------------
 // Customers
 
-/** A new customer. Keep the token on the phone: it's the only way back to these orders. */
-export const IssuedCustomerSchema = z.object({ customerId: Id, token: CustomerTokenSchema });
+/**
+ * A customer proof (customer-proof.ts): proves to quina's cloud which customer a phone is, without its token. It never
+ * expires, and it changes when comandes rotates quina's `cpr_` key.
+ */
+const CustomerProofSchema = z.string().check(z.regex(CUSTOMER_PROOF_PATTERN));
+
+/**
+ * A new customer. Keep the token on the phone: it's the only way back to these orders. Send `customerId` and
+ * `customerProof`, never the token, to quina's own cloud.
+ */
+export const IssuedCustomerSchema = z.object({ customerId: Id, token: CustomerTokenSchema, customerProof: CustomerProofSchema });
 export type IssuedCustomer = z.infer<typeof IssuedCustomerSchema>;
+
+/** `GET …/customers/me`: who a token's customer is, with the proof for quina's cloud (a phone that lost it). */
+export const CustomerIdentitySchema = z.object({ customerId: Id, customerProof: CustomerProofSchema });
+export type CustomerIdentity = z.infer<typeof CustomerIdentitySchema>;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Orders (contract › resources/order.ts, payment.ts)

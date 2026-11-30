@@ -59,6 +59,8 @@ function valueOf<T>(result: Result<T>): T {
 }
 
 const TOKEN = 'ct_0123456789abcdefghjkmnpqrstvwxyz';
+/** comandes's first test vector (packages/contract/test/customer-proof.test.ts). */
+const PROOF = 'JQQzlrCbqG426jfYIugCbXZ80UmNcHx2SxZ6pcDbIx8';
 
 const publicEvent = {
   id: 'evt_1',
@@ -149,7 +151,7 @@ test('createOrder sends the body, the token and the idempotency key as a quoted 
 });
 
 test('createOrder without a token sends no Authorization and returns the new customer', async () => {
-  const { client, sent } = clientAnswering(() => json(201, { order: wireOrder(), customer: { customerId: 'cus_1', token: TOKEN } }));
+  const { client, sent } = clientAnswering(() => json(201, { order: wireOrder(), customer: { customerId: 'cus_1', token: TOKEN, customerProof: PROOF } }));
   const value = valueOf(
     await client.createOrder({
       eventId: 'evt_1',
@@ -164,6 +166,28 @@ test('createOrder without a token sends no Authorization and returns the new cus
   );
   assert.equal(nth(sent, 0).headers.get('Authorization'), null);
   assert.equal(value.customer?.token, TOKEN);
+  assert.equal(value.customer.customerProof, PROOF);
+});
+
+test('a new customer without its proof, or with a proof of the wrong shape, is a bad response', async () => {
+  for (const customer of [
+    { customerId: 'cus_1', token: TOKEN },
+    { customerId: 'cus_1', token: TOKEN, customerProof: `${PROOF}=` },
+    { customerId: 'cus_1', token: TOKEN, customerProof: PROOF.replace('J', '+') },
+  ]) {
+    const { client } = clientAnswering(() => json(201, customer));
+    assert.equal(errorOf(await client.createCustomer({ eventId: 'evt_1', idempotencyKey: 'key-0000000000003' })).kind, 'badResponse');
+  }
+});
+
+test('getMyCustomer sends the token and reads the customer id and its proof', async () => {
+  const { client, sent } = clientAnswering(() => json(200, { customerId: 'cus_1', customerProof: PROOF, later: true }));
+  const value = valueOf(await client.getMyCustomer({ eventId: 'evt_1', customerToken: TOKEN }));
+  assert.equal(nth(sent, 0).method, 'GET');
+  assert.equal(nth(sent, 0).url.href, 'https://comandes.test/v1/events/evt_1/customers/me');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.equal(nth(sent, 0).headers.get('Comandes-Client'), 'cpk_test');
+  assert.deepEqual(value, { customerId: 'cus_1', customerProof: PROOF });
 });
 
 test('cancelOrder sends If-Match with the version as an entity tag, and no body', async () => {

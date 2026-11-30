@@ -8,9 +8,11 @@ import fs from 'node:fs';
 import test from 'node:test';
 import * as z from 'zod/mini';
 import { createComandesClient } from './client.ts';
+import { CUSTOMER_PROOF_PATTERN } from './customer-proof.ts';
 import {
   AvailabilityInputSchema,
   AvailabilitySchema,
+  CustomerIdentitySchema,
   CustomerStreamEventSchema,
   HandoverInputSchema,
   IllustrationSchema,
@@ -259,6 +261,7 @@ const RESPONSES: Readonly<Record<string, Schema>> = {
   getMenu: MenuSchema,
   listTables: TablesSchema,
   createCustomer: IssuedCustomerSchema,
+  getMyCustomer: CustomerIdentitySchema,
   createOrder: OrderCreatedSchema,
   listOrders: OrderPageSchema,
   getOrder: OrderSchema,
@@ -346,4 +349,12 @@ test('the contract’s examples parse', () => {
     }
   }
   assert.ok(parsed >= Object.keys(read).length);
+});
+
+test('the customer proof has the contract’s pattern, and its examples match', () => {
+  const proof = resolve(componentSchemas['CustomerProof']);
+  assert.equal(proof['pattern'], CUSTOMER_PROOF_PATTERN.source);
+  const examples = Array.isArray(proof['examples']) ? proof['examples'] : [];
+  assert.ok(examples.length > 0);
+  for (const example of examples) assert.ok(typeof example === 'string' && CUSTOMER_PROOF_PATTERN.test(example));
 });

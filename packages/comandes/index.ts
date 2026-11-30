@@ -58,6 +58,7 @@ export type {
   Cancellation,
   Category,
   ClientKey,
+  CustomerIdentity,
   CustomerOrderEventType,
   CustomerOrdering,
   CustomerStreamEvent,
