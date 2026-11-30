@@ -1,7 +1,10 @@
 // The «Comandes» panel's words (D401, D403, D404), in Catalan, informal and short. Round names come from ui/plan.ts
 // (roundTitle), card type names from card-types.json, times from rules/time.ts (formatClock).
 import type { ComandesEnvironment, SecretKind } from '../../cloud/src/ordering/secrets.ts';
-import type { LinkField } from './logic.ts';
+import type { ApiTarget, LinkField } from './logic.ts';
+
+/** comandes's environments, as the choice and the status line name them. */
+const ENVIRONMENT_NAMES = { production: 'Producció', staging: 'Proves' } as const satisfies Record<ComandesEnvironment, string>;
 
 export const C = {
   title: 'Comandes',
@@ -24,35 +27,36 @@ export const C = {
     unchanged: 'Sense canvis',
     failed: (status: number) => (status === 0 ? 'No s’ha desat: el núvol no respon.' : `No s’ha desat (${String(status)}).`),
     refused: 'No s’ha desat: revisa els camps en vermell.',
+    /** Which comandes: its environments, and the local mock (only where the cloud takes it). */
+    target: 'Entorn',
+    targets: { ...ENVIRONMENT_NAMES, local: 'Local' } satisfies Record<ApiTarget, string>,
     fields: {
-      apiBase: 'Adreça de l’API',
+      localApiBase: 'Adreça local',
       clientKey: 'Clau de client',
       eventId: 'Esdeveniment',
       normal: 'Cartró normal',
       especial: 'Cartró especial',
     } satisfies Record<LinkField, string>,
     hints: {
-      apiBase: 'https://comandes.barrakudesbegur.org/v1',
+      localApiBase: 'http://localhost:8710/v1: el simulador',
       clientKey: 'cpk_…: la pública, mai la csk_',
       eventId: 'evt_…: l’«Assaig» o el de la Quina',
       normal: 'ent_…: l’entrada del menú',
       especial: 'ent_…: l’entrada del menú',
     } satisfies Record<LinkField, string>,
     errors: {
-      apiBase: 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org.',
+      localApiBase: 'Ha de ser http a localhost o 127.0.0.1.',
       clientKey: 'Ha de ser cpk_ i 32 lletres o xifres.',
       eventId: 'Ha de ser evt_ i 26 lletres o xifres.',
       normal: 'Ha de ser ent_ i 26 lletres o xifres.',
       especial: 'Ha de ser ent_ i 26 lletres o xifres.',
     } satisfies Record<LinkField, string>,
-    /** The API's error on a cloud that also takes the local mock (`wrangler dev`, ORDERING_DEV_HOSTS). */
-    apiBaseDevError: 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org (o http a localhost).',
   },
 
   /** The saved link's comandes environment (its apiBase's host) and whether the cloud has each of its secrets. */
   environment: {
     title: 'Entorn',
-    names: { production: 'Producció', staging: 'Proves' } satisfies Record<ComandesEnvironment, string>,
+    names: ENVIRONMENT_NAMES,
     /** What each secret is for. */
     uses: { secretKey: 'Cartrons', webhookSecret: 'Webhooks', proofKey: 'Avisos' } satisfies Record<SecretKind, string>,
     set: 'Posat',

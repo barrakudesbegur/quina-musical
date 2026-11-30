@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GamePlan } from '@quina/protocol';
 import type { OrderingStatus } from '../../../../cloud/src/ordering/api.ts';
-import { DEFAULT_API_BASE, bodyOf, entryViews, environmentView, euros, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
+import { apiBaseOf, apiTargets, bodyOf, entryViews, environmentView, euros, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
+import { COMANDES_API_BASES } from '../../../../cloud/src/ordering/link.ts';
 import { fetchStatus, saveLink, syncNow, type OrderingFetch } from '../../../../admin/ordering/data.ts';
 import { C } from '../../../../admin/ordering/strings.ts';
 import { routeFromHash } from '../../../../admin/logic/route.ts';
@@ -74,32 +75,50 @@ test('the tab: #comandes, named «Comandes»', () => {
   assert.equal(S.nav.comandes, 'Comandes');
 });
 
-test('the form: a new one is on, at comandes’s production API; a saved link fills it and reads back the same', () => {
-  assert.deepEqual(formOf(null), { enabled: true, apiBase: DEFAULT_API_BASE, clientKey: '', eventId: '', normal: '', especial: '' });
+test('the form: a new one is on, at «Proves»; a saved link shows its environment and reads back the same', () => {
+  assert.deepEqual(formOf(null), { enabled: true, target: 'staging', localApiBase: '', clientKey: '', eventId: '', normal: '', especial: '' });
+  assert.equal(apiBaseOf(formOf(null)), 'https://comandes-staging.barrakudesbegur.org/v1');
   const form = formOf(LINK);
+  assert.equal(form.target, 'production');
   assert.deepEqual(bodyOf(form), LINK);
   assert.equal(formSaved(form, LINK), true);
-  assert.equal(formSaved({ ...form, apiBase: `  ${LINK.apiBase}/ ` }, LINK), true, 'as the cloud keeps it: trimmed, no trailing slash');
   assert.equal(formSaved({ ...form, enabled: false }, LINK), false);
+  assert.equal(formSaved({ ...form, target: 'staging' }, LINK), false, 'the other environment is a change');
   assert.equal(formSaved(form, null), false);
+  // Each environment saves link.ts's own URL, and a saved one reads back as that choice.
+  for (const environment of ['staging', 'production'] as const) {
+    const body = bodyOf({ ...form, target: environment });
+    assert.equal(body['apiBase'], COMANDES_API_BASES[environment]);
+    assert.equal(formOf({ ...LINK, apiBase: COMANDES_API_BASES[environment] }).target, environment);
+  }
+  // The local mock (http on this machine): «Local» with its URL, kept as the cloud keeps it (trimmed, no trailing slash).
+  const local = formOf({ ...LINK, apiBase: 'http://localhost:8710/v1' });
+  assert.deepEqual([local.target, local.localApiBase], ['local', 'http://localhost:8710/v1']);
+  assert.equal(formSaved({ ...local, localApiBase: ' http://localhost:8710/v1/ ' }, { ...LINK, apiBase: 'http://localhost:8710/v1' }), true);
+});
+
+test('the choices: «Proves» and «Producció», and «Local» only on a cloud that takes the local mock', () => {
+  assert.deepEqual(apiTargets(false), ['staging', 'production']);
+  assert.deepEqual(apiTargets(true), ['staging', 'production', 'local']);
+  assert.deepEqual(apiTargets(true).map((t) => C.link.targets[t]), ['Proves', 'Producció', 'Local']);
+  assert.deepEqual(C.environment.names, { production: 'Producció', staging: 'Proves' }, 'the status line uses the same names');
 });
 
 test('the fields the cloud would refuse, by its own check', () => {
   assert.deepEqual([...fieldIssues(formOf(LINK), false)], []);
   assert.deepEqual([...fieldIssues(formOf(null), false)].sort(), ['clientKey', 'especial', 'eventId', 'normal']);
-  const wrong = { ...formOf(LINK), apiBase: 'http://comandes.barrakudesbegur.org/v1', clientKey: 'csk_live_oops', especial: 'ent_x' };
-  assert.deepEqual([...fieldIssues(wrong, false)].sort(), ['apiBase', 'clientKey', 'especial']);
-  // The local mock: only on a cloud that takes it (its status's devHosts: wrangler dev, the tests).
-  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'http://localhost:8711/v1' }, true)], [], 'the local mock');
-  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'http://localhost:8711/v1' }, false)], ['apiBase'], 'deployed');
-  // The secret key goes only to comandes: https at its two hosts, production and staging, nothing else under the domain.
-  assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase: 'https://comandes-staging.barrakudesbegur.org/v1' }, false)], []);
-  for (const apiBase of ['https://comandes.example.org/v1', 'https://fitxes.barrakudesbegur.org/v1', 'https://comandes.barrakudesbegur.org./v1']) {
-    assert.deepEqual([...fieldIssues({ ...formOf(LINK), apiBase }, false)], ['apiBase'], apiBase);
+  const wrong = { ...formOf(LINK), clientKey: 'csk_live_oops', especial: 'ent_x' };
+  assert.deepEqual([...fieldIssues(wrong, false)].sort(), ['clientKey', 'especial']);
+  // The environments' URLs always pass: the secret key goes only to comandes's two hosts.
+  for (const target of ['staging', 'production'] as const) assert.deepEqual([...fieldIssues({ ...formOf(LINK), target }, false)], [], target);
+  // «Local»: only on a cloud that takes it (its status's devHosts: wrangler dev, the tests), and only on this machine.
+  const local = { ...formOf(LINK), target: 'local' as const };
+  assert.deepEqual([...fieldIssues({ ...local, localApiBase: 'http://localhost:8711/v1' }, true)], [], 'the local mock');
+  assert.deepEqual([...fieldIssues({ ...local, localApiBase: 'http://localhost:8711/v1' }, false)], ['localApiBase'], 'deployed');
+  for (const localApiBase of ['', 'http://comandes.example.org/v1', 'http://192.168.1.5:8710/v1']) {
+    assert.deepEqual([...fieldIssues({ ...local, localApiBase }, true)], ['localApiBase'], localApiBase);
   }
-  assert.equal(fieldError('apiBase', false), 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org.');
-  assert.equal(fieldError('apiBase', true), 'Només https a comandes.barrakudesbegur.org o comandes-staging.barrakudesbegur.org (o http a localhost).');
-  assert.equal(fieldError('clientKey', true), C.link.errors.clientKey);
+  assert.equal(C.link.errors.localApiBase, 'Ha de ser http a localhost o 127.0.0.1.');
 });
 
 test('the phones’ copy of the link, behind: one short line', () => {

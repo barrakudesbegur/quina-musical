@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readOrderingConfig } from '@quina/protocol';
-import { OrderingLinkSchema, apiBaseProblem, environmentOf } from '../../src/ordering/link.ts';
+import { COMANDES_API_BASES, OrderingLinkSchema, apiBaseProblem, environmentOf } from '../../src/ordering/link.ts';
 import { SECRET_NAMES, comandesSecret } from '../../src/ordering/secrets.ts';
 import { eventName, isTransient, menuVariants, patchCardEntry, retryAfter, type FetchFn } from '../../src/ordering/comandes.ts';
 import { ORDERING } from '../../src/ordering/config.ts';
@@ -30,6 +30,16 @@ describe('the link (D404)', () => {
     assert.equal(environmentOf('http://127.0.0.1:8711/v1', true), 'staging');
     assert.equal(environmentOf('http://localhost:8711/v1', true), 'staging');
     assert.equal(environmentOf('http://127.0.0.1:8711/v1', false), null, 'never deployed');
+  });
+
+  it('has each environment’s API base, the one Admin saves for «Proves» and «Producció»: it passes everywhere and names its environment', () => {
+    assert.deepEqual(COMANDES_API_BASES, { production: 'https://comandes.barrakudesbegur.org/v1', staging: 'https://comandes-staging.barrakudesbegur.org/v1' });
+    for (const environment of ['production', 'staging'] as const) {
+      const apiBase = COMANDES_API_BASES[environment];
+      assert.equal(apiBaseProblem(apiBase, false), null);
+      assert.equal(environmentOf(apiBase, false), environment);
+      assert.equal(OrderingLinkSchema.shape.apiBase.parse(apiBase), apiBase, 'kept as it is');
+    }
   });
 
   it('keeps each environment’s three secrets under their own names; an empty one is unset', () => {

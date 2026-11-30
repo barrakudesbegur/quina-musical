@@ -1,8 +1,8 @@
 // comandes's two environments and the Worker's secrets for each (D401, D404). quina has one cloud, but comandes has a
 // staging environment (development, quina's tests) and a production one (the 22 Dec «Assaig», the 27 Dec Quina), each
 // with its own keys for quina's API client. The cloud holds both sets side by side, and the current Game's link picks
-// one by its apiBase's host (link.ts environmentOf): the tech switches environments by picking an event in Admin, never
-// by swapping secrets.
+// one by its apiBase's host (link.ts environmentOf): the tech switches environments with Admin's «Proves» / «Producció»
+// choice (and the event's id), never by swapping secrets.
 //
 // Production keeps the names the cloud had before staging got its own; staging's carry `_STAGING_`. Set with
 // `wrangler secret put <name>`, never in wrangler.jsonc; `wrangler dev` reads them from .dev.vars, where the local mock

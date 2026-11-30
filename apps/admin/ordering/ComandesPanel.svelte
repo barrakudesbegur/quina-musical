@@ -1,5 +1,6 @@
-<!-- «Comandes» (D401, D403, D404): the current Game's link to comandes (its API, client key, event and two card
-     entries, and the on/off switch), what the cloud computes now for each card entry (its price and availability, D403),
+<!-- «Comandes» (D401, D403, D404): the current Game's link to comandes (which comandes: «Proves» or «Producció», a
+     SegmentedControl whose choice saves that environment's URL from link.ts, plus «Local» and its URL only where the
+     cloud takes the local mock; its client key, event and two card entries, and the on/off switch), what the cloud computes now for each card entry (its price and availability, D403),
      its last sync to comandes, and «Sincronitza ara». The saved link's comandes environment («Proves» or «Producció», by
      its apiBase's host) shows with whether the cloud has each of that environment's three secrets. Only Admin served from the cloud has it: the link lives in the
      cloud's GameRoom. The status is read again every ORDERING_POLL_MS while the page is visible; while D1 refuses the
@@ -21,12 +22,13 @@
   import type { GamePlan } from '@quina/protocol';
   import Button from '../../../packages/ui/components/Button.svelte';
   import Notice from '../../../packages/ui/components/Notice.svelte';
+  import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
   import type { PrintedCardType } from '../../../packages/ui/data/card-types.ts';
   import type { OrderingStatus } from '../../cloud/src/ordering/api.ts';
   import { fetchStatus, saveLink, syncNow, type OrderingFetch } from './data.ts';
-  import { LINK_FIELDS, ORDERING_POLL_MS, bodyOf, entryViews, environmentView, eventText, fieldError, fieldIssues, formOf, formSaved, momentText, problemTexts, type LinkField, type LinkForm } from './logic.ts';
+  import { LINK_FIELDS, ORDERING_POLL_MS, apiBaseOf, apiTargets, bodyOf, entryViews, environmentView, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts, type ApiTarget, type LinkField, type LinkForm } from './logic.ts';
   import { C } from './strings.ts';
 
   let { cloud, plan, types }: { cloud: boolean; plan: GamePlan | null; types: readonly PrintedCardType[] } = $props();
@@ -38,7 +40,7 @@
   let form = $state<LinkForm>(formOf(null));
   /** The form was edited since it last took the cloud's link: a status read no longer overwrites it. */
   let edited = $state(false);
-  let blurred = $state<Record<LinkField, boolean>>({ apiBase: false, clientKey: false, eventId: false, normal: false, especial: false });
+  let blurred = $state<Record<LinkField, boolean>>({ localApiBase: false, clientKey: false, eventId: false, normal: false, especial: false });
   let submitted = $state(false);
   let save = $state<{ kind: 'idle' | 'saving' | 'saved' | 'refused' } | { kind: 'failed'; status: number }>({ kind: 'idle' });
   let sync = $state<{ kind: 'idle' | 'syncing' | 'done' } | { kind: 'failed'; status: number }>({ kind: 'idle' });
@@ -46,6 +48,9 @@
 
   const devHosts = $derived(status?.devHosts ?? false);
   const issues = $derived(fieldIssues(form, devHosts));
+  const targets = $derived(apiTargets(devHosts).map((id) => ({ id, label: C.link.targets[id] })));
+  /** The text fields, the event's then its card entries: «Local»'s URL only when it's chosen. */
+  const fieldGroups = $derived([LINK_FIELDS.slice(0, 3).filter((f) => f !== 'localApiBase' || form.target === 'local'), LINK_FIELDS.slice(3)]);
   const shownInvalid = (field: LinkField): boolean => issues.has(field) && (blurred[field] || submitted);
   const saved = $derived(status ? formSaved(form, status.link) : false);
   const entries = $derived(status ? entryViews(status, plan, types) : []);
@@ -147,19 +152,34 @@
             form.enabled = on;
             changed();
           }} />
-        {#each [LINK_FIELDS.slice(0, 3), LINK_FIELDS.slice(3)] as group, g (g)}
+        <div class="comandes__target">
+          <span class="comandes__label" id="comandes-target-label">{C.link.target}</span>
+          <SegmentedControl
+            options={targets}
+            value={form.target}
+            labelledby="comandes-target-label"
+            sound={null}
+            data-testid="comandes-target"
+            onchange={(id: ApiTarget) => {
+              form.target = id;
+              changed();
+            }}
+          />
+          {#if form.target !== 'local'}<code class="comandes__url">{apiBaseOf(form)}</code>{/if}
+        </div>
+        {#each fieldGroups as group, g (g)}
           <div class="comandes__fields">
             {#each group as field (field)}
               <TextField
                 label={C.link.fields[field]}
-                hint={shownInvalid(field) ? fieldError(field, devHosts) : C.link.hints[field]}
+                hint={shownInvalid(field) ? C.link.errors[field] : C.link.hints[field]}
                 invalid={shownInvalid(field)}
                 bind:value={form[field]}
                 bind:element={inputs[field]}
                 oninput={changed}
                 onblur={() => (blurred[field] = true)}
-                type={field === 'apiBase' ? 'url' : 'text'}
-                inputmode={field === 'apiBase' ? 'url' : undefined}
+                type={field === 'localApiBase' ? 'url' : 'text'}
+                inputmode={field === 'localApiBase' ? 'url' : undefined}
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck={false}
@@ -258,6 +278,22 @@
   .comandes__fieldset {
     display: grid;
     gap: var(--space-3);
+  }
+  /* Which comandes: its label as a text field's (B9), the choice, the URL it saves under it. */
+  .comandes__target {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+  .comandes__label {
+    font-size: 0.9375rem;
+    font-weight: 900;
+    line-height: 1.25;
+  }
+  .comandes__url {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
   }
   /* The event's three fields, then its two card entries: wide enough for a whole id (26 characters after the prefix). */
   .comandes__fields {

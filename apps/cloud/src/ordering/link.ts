@@ -27,6 +27,12 @@ export const COMANDES_HOSTS = {
   production: 'comandes.barrakudesbegur.org',
   staging: 'comandes-staging.barrakudesbegur.org',
 } as const satisfies Record<ComandesEnvironment, string>;
+
+/** comandes's API base in each environment (comandes's README › Servers): what Admin saves for «Proves» and «Producció». */
+export const COMANDES_API_BASES = {
+  production: `https://${COMANDES_HOSTS.production}/v1`,
+  staging: `https://${COMANDES_HOSTS.staging}/v1`,
+} as const satisfies Record<ComandesEnvironment, string>;
 const ENVIRONMENT_OF_HOST: ReadonlyMap<string, ComandesEnvironment> = new Map(COMANDES_ENVIRONMENTS.map((environment) => [COMANDES_HOSTS[environment], environment]));
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1']);
 

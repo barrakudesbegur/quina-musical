@@ -1,24 +1,39 @@
-// The «Comandes» panel's logic (D401, D403, D404): the link's form, which of its fields don't pass (the cloud's own
+// The «Comandes» panel's logic (D401, D403, D404): the link's form (which comandes: «Proves» or «Producció», the URLs
+// link.ts keeps; «Local» and its URL only on a cloud that takes the local mock), which of its fields don't pass (the cloud's own
 // check, apps/cloud/src/ordering/link.ts), and what the panel shows of the cloud's status: where the Game stands for card
 // sales, each card entry's price, availability and last sync, and the problems. Pure, tested in
 // apps/show/tests/ui/admin/ordering.test.ts.
 import { CARD_ENTRY_TYPES, type CardEntryType, type GamePlan } from '@quina/protocol';
 import { OrderingLinkSchema, type OrderingLink, type OrderingProblem, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
-import { apiBaseProblem } from '../../cloud/src/ordering/link.ts';
-import { SECRET_KINDS, SECRET_NAMES } from '../../cloud/src/ordering/secrets.ts';
+import { COMANDES_API_BASES, apiBaseProblem, environmentOf } from '../../cloud/src/ordering/link.ts';
+import { SECRET_KINDS, SECRET_NAMES, type ComandesEnvironment } from '../../cloud/src/ordering/secrets.ts';
 import type { SaleMoment, SaleWindow } from '../../cloud/src/ordering/sale-windows.ts';
 import { formatClock } from '../../../packages/rules/time.ts';
 import { roundAt, roundTitle } from '../../../packages/ui/plan.ts';
 import { cardTypeLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
 import { C } from './strings.ts';
 
-/** The form's text fields, in screen order. */
-export const LINK_FIELDS = ['apiBase', 'clientKey', 'eventId', 'normal', 'especial'] as const;
+/**
+ * Which comandes the link points at: one of its environments (COMANDES_API_BASES), or `local`, a URL typed by hand,
+ * which only a cloud that takes the local mock accepts (`devHosts`: `wrangler dev`, the e2e stack, `npm run
+ * comandes:mock`).
+ */
+export type ApiTarget = ComandesEnvironment | 'local';
+
+/** The choice's options, in screen order: «Proves» first (the safe one), «Local» only where the cloud takes it. */
+export function apiTargets(devHosts: boolean): readonly ApiTarget[] {
+  return devHosts ? ['staging', 'production', 'local'] : ['staging', 'production'];
+}
+
+/** The form's text fields, in screen order (`localApiBase` shows only for «Local»). */
+export const LINK_FIELDS = ['localApiBase', 'clientKey', 'eventId', 'normal', 'especial'] as const;
 export type LinkField = (typeof LINK_FIELDS)[number];
 
 export interface LinkForm {
   enabled: boolean;
-  apiBase: string;
+  target: ApiTarget;
+  /** The URL for `local`; unused otherwise. */
+  localApiBase: string;
   clientKey: string;
   eventId: string;
   normal: string;
@@ -28,40 +43,51 @@ export interface LinkForm {
 /** How often the panel reads the cloud's status again while the page is visible (each read is one Worker request). */
 export const ORDERING_POLL_MS = 15_000;
 
-/** comandes's production API (its README › Servers); staging is https://comandes-staging.barrakudesbegur.org/v1. */
-export const DEFAULT_API_BASE = 'https://comandes.barrakudesbegur.org/v1';
-
-/** The form for a link, or a new one (on, at comandes's production API) when the Game has none. */
+/**
+ * The form for a link: its environment by its apiBase's host (a URL on this machine is `local`), or a new one (on, at
+ * «Proves») when the Game has none. Staging by default: production's keys and events go only where someone chose them
+ * (30 Nov: a link at production's URL with staging's client key was refused with 401).
+ */
 export function formOf(link: OrderingLink | null): LinkForm {
-  if (!link) return { enabled: true, apiBase: DEFAULT_API_BASE, clientKey: '', eventId: '', normal: '', especial: '' };
-  return { enabled: link.enabled, apiBase: link.apiBase, clientKey: link.clientKey, eventId: link.eventId, normal: link.cardEntries.normal, especial: link.cardEntries.especial };
+  if (!link) return { enabled: true, target: 'staging', localApiBase: '', clientKey: '', eventId: '', normal: '', especial: '' };
+  const environment = environmentOf(link.apiBase, false);
+  return {
+    enabled: link.enabled,
+    target: environment ?? 'local',
+    localApiBase: environment === null ? link.apiBase : '',
+    clientKey: link.clientKey,
+    eventId: link.eventId,
+    normal: link.cardEntries.normal,
+    especial: link.cardEntries.especial,
+  };
+}
+
+/** The API base the form saves: the environment's own URL, or the local one as typed. */
+export function apiBaseOf(form: LinkForm): string {
+  return form.target === 'local' ? form.localApiBase : COMANDES_API_BASES[form.target];
 }
 
 /** PUT /api/ordering/link's body. */
 export function bodyOf(form: LinkForm): Record<string, unknown> {
-  return { enabled: form.enabled, apiBase: form.apiBase, clientKey: form.clientKey, eventId: form.eventId, cardEntries: { normal: form.normal, especial: form.especial } };
+  return { enabled: form.enabled, apiBase: apiBaseOf(form), clientKey: form.clientKey, eventId: form.eventId, cardEntries: { normal: form.normal, especial: form.especial } };
 }
 
 /**
  * The fields the cloud would refuse, by the same check (empty: it would take it). `devHosts`: the cloud also takes
- * comandes on http at localhost (its status says so; only `wrangler dev` and the tests).
+ * comandes on http at localhost (its status says so; only `wrangler dev` and the tests). Only «Local»'s URL can be
+ * wrong: the environments' URLs are the ones the cloud takes.
  */
 export function fieldIssues(form: LinkForm, devHosts: boolean): ReadonlySet<LinkField> {
   const parsed = OrderingLinkSchema.safeParse(bodyOf(form));
-  if (parsed.success) return apiBaseProblem(parsed.data.apiBase, devHosts) === null ? new Set() : new Set(['apiBase']);
+  if (parsed.success) return apiBaseProblem(parsed.data.apiBase, devHosts) === null ? new Set() : new Set(['localApiBase']);
   const out = new Set<LinkField>();
   for (const issue of parsed.error.issues) {
     const [first, second] = issue.path;
-    const field = first === 'cardEntries' ? second : first;
+    const field = first === 'cardEntries' ? second : first === 'apiBase' ? 'localApiBase' : first;
     const known = LINK_FIELDS.find((f) => f === field);
     if (known !== undefined) out.add(known);
   }
   return out;
-}
-
-/** A field's error, as the cloud's rule for it reads here. */
-export function fieldError(field: LinkField, devHosts: boolean): string {
-  return field === 'apiBase' && devHosts ? C.link.apiBaseDevError : C.link.errors[field];
 }
 
 /** The form says what the Game's link already says (trimmed, as the cloud keeps it). */
