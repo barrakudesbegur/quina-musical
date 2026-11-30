@@ -96,7 +96,8 @@ test('F71: the tile pushed out of the row moves right with the row, at its opaci
 });
 
 test("the ground is the boards' starry night, fixed to the screen like the show page's under the band", () => {
-  assert.ok(TOKENS.includes('--sky-stars-large-size: 170px 170px, 104px 104px'));
+  // F63: two seeded SVG tiles of scattered stars, 1021 and 787 px (packages/ui/sky-stars.ts; sky-stars.test.ts).
+  assert.ok(TOKENS.includes('--sky-stars-large-size: 1021px 1021px, 787px 787px'));
   const ground = rule('.stage__backdrop,\n.stage__drum-cover');
   for (const piece of ['var(--sky-stars-large)', 'var(--sky-stars-large-size)', 'background-attachment: fixed']) assert.ok(ground.includes(piece), piece);
 });

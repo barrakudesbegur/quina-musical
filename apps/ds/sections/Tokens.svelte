@@ -428,9 +428,14 @@
     {#if SKY.length}
       {#snippet s()}
         <span class="ds-tok__sky" style:background-image="var(--sky-stars)" style:background-size="var(--sky-stars-size)" style:background-position="var(--sky-stars-position)"></span>
-        <span class="ds-tok__value">{SKY.map((t) => t.name).join(', ')}</span>
+        <span class="ds-tok__value">--sky-stars, --sky-stars-size, --sky-stars-position</span>
       {/snippet}
-      {@render fig('the starry night sky behind the phones', s)}
+      {@render fig('the starry night sky behind the phones: two seeded tiles of scattered stars, 431 and 337 px (F63, packages/ui/sky-stars.ts), so no grid shows', s, true)}
+      {#snippet l()}
+        <span class="ds-tok__sky ds-tok__sky--large" style:background-image="var(--sky-stars-large)" style:background-size="var(--sky-stars-large-size)" style:background-position="var(--sky-stars-position)"></span>
+        <span class="ds-tok__value">--sky-stars-large, --sky-stars-large-size</span>
+      {/snippet}
+      {@render fig('the projector’s night (and the show page’s under the drum): bigger, brighter stars further apart, tiles of 1021 and 787 px (F63)', l, true)}
     {/if}
   </div>
 

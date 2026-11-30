@@ -362,6 +362,11 @@
   background-color: var(--color-night);
 }
 
+/* Tall enough to see that the stars don't repeat in a grid (F63). */
+.ds-tok__sky--large {
+  block-size: 20rem;
+}
+
 /* ---- motion ---- */
 .ds-tok__bars {
   display: grid;
