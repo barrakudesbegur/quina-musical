@@ -1,7 +1,7 @@
 <!--
   The helpers under the scene (D170, D187; the Consola-Pestanyes-Noves board): Estat (the round's state, always
   visible), Cerca (a song or a card, private), Futur (the crystal ball, private, behind «Mirar el futur»), Premis
-  (this round's prizes and the claim rules) and Efectes (the sound pad). In the Desgraciat round Dempeus (the cards
+  (this round's prizes, and the special round's rules) and Efectes (the sound pad). In the Desgraciat round Dempeus (the cards
   still standing, private) takes Estat's place, and is selected as the round starts (the Consola-Desgraciat-Final
   board). The selected tab, the Futur's reveal and the search are this device's own, kept in the model so they survive
   a Check. While a tab needs the songs to come (Cerca, the revealed Futur), they are asked for here, again after each

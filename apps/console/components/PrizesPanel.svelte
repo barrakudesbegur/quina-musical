@@ -1,7 +1,8 @@
 <!--
   The Premis tab: this round's prize bundles and sponsors as two tickets (the next round's in the Interval),
-  whether phones may see them yet with "Revelar premis" while they can't (GamePlan.prizeReveal), the claim
-  rules under them as numbered steps, and the special round's rules when this round is the special one.
+  whether phones may see them yet with "Revelar premis" while they can't (GamePlan.prizeReveal), and the special
+  round's rules when this round is the special one. The claim rules («Normes per cantar») are the printed cheat sheet's
+  only (Admin's Xuleta, from the plan's cheatSheet.claimRules): the user's F34 took them off the tab.
 -->
 <script lang="ts">
   import { getConsole } from '../context.ts';
@@ -43,15 +44,6 @@
       <ul class="rule-list">
         {#each rules.specialRoundRules as rule, i (i)}<li>{rule}</li>{/each}
       </ul>
-    </section>
-  {/if}
-
-  {#if rules && rules.claimRules.length}
-    <section class="prizes-tab__section">
-      <h3 class="panel__label">{S.cheatSheet.claimRules}</h3>
-      <ol class="rule-list rule-list--steps">
-        {#each rules.claimRules as rule, i (i)}<li>{rule}</li>{/each}
-      </ol>
     </section>
   {/if}
 </div>

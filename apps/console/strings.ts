@@ -726,7 +726,6 @@ export const S = {
     /** "Premis de la Quina 4", with the round's name (plan.ts roundTitle). */
     prizes: (name: string) => `Premis de la ${name}`,
     specialRules: CA.specialRound,
-    claimRules: 'Normes per cantar',
     keys: 'Tecles del portàtil (pla B)',
   },
 

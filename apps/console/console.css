@@ -1832,40 +1832,6 @@
   font-size: var(--text-sm);
 }
 
-/* The claim rules as numbered steps side by side */
-.rule-list--steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: 6px 12px;
-  padding: 0;
-  list-style: none;
-  counter-reset: rule;
-  font-size: 0.78rem;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
-.rule-list--steps li {
-  display: flex;
-  gap: 6px;
-  counter-increment: rule;
-}
-
-.rule-list--steps li::before {
-  content: counter(rule);
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: var(--line-width-thin) solid var(--color-line);
-  border-radius: 50%;
-  background: var(--color-chip);
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  font-size: 0.8125rem;
-}
-
 /* The «Efectes» tab (EffectsPanel): the fanfares' grid in a narrow column, the effects' grid beside it (SoundPad,
    packages/ui: one board each, D-l). U224 (28 Nov, Frontend's call): the pads are sized down (41 px rows, 28 px art)
    so the four rows fit the tab at 1194 × 834 with no scroll, in the same grid and columns. */
