@@ -35,6 +35,7 @@ import { isCloudConsoleId } from './commands.ts';
 import type { DrumMotionKind, DrumSolve, FakeOutSide } from './drum.ts';
 import type { JournalEntry } from './journal.ts';
 import type { GamePlan } from './plan.ts';
+import type { OutOfPlay } from './out-of-play.ts';
 
 // ---- the `state` snapshot -----------------------------------------------------------------------------
 export interface SongRef {
@@ -101,6 +102,10 @@ export interface RoundInfo {
   startedAtMs: number;
   targetEndMs: number;
   lineConfirmed: boolean;
+  /** Its Bingo (in the Desgraciat round, its last card standing) is confirmed: no song of it comes (F73). Set through its
+   * Celebration and out of play, until the next Shuffle replaces the round; absent otherwise. The same rule as the
+   * phones' PublicRound.ended. Optional in the type only: an older engine sends none. */
+  ended?: true;
 }
 
 /** The game settings (`setGame`, `setPace`). */
@@ -147,9 +152,11 @@ export interface CardsInfo {
   /** The cards in play as entered, for example "1-180, 200-215". */
   inPlay: string;
   inPlayCount: number;
-  /** Cards in play that count this round: those of the round's card type. */
+  /** Cards in play that count this round: those of the round's card type and side. Out of play (F73), those of the round
+   * after (`outOfPlay.next`; 0 when none comes), the cards sold for it. */
   validCount: number;
   phaseSource: PhaseSource;
+  /** What the round's Phase climbs towards; out of play, what the round after's will first ('line' when none comes). */
   climbingTo: ClimbTarget;
   /**
    * The last `addCardsInPlay` the engine took (D234), so the console that sent it (its `reqId`) can say what happened:
@@ -542,7 +549,20 @@ export interface ShowState {
   next: SongRef | null;
   /** `position` is the Queue index of the last counted landing (−1 before the first). */
   queue: { position: number; length: number };
+  /**
+   * The last round started (the journal's `record.round`): the round in play, or out of play the round before. Its
+   * Queue, landings, Claims and Winners go with it until the next Shuffle replaces it. To name a round on screen read
+   * out-of-play.ts roundOnScreen(); to ask whether one is in play, roundInPlay().
+   */
   round: RoundInfo;
+  /**
+   * Set exactly when no round is in play (F73: at the doors, in a Break, at a round's intro before its Shuffle, after the
+   * night), else null: the round before and the round after (out-of-play.ts). Out of play there is no Phase, Heat or
+   * Drift: the state's `heat`, `future`, `standing` and `finale` are null, `possibleWinners` empty, `phase` the
+   * override's or early, and `cards.validCount` and `climbingTo` are the round after's. Not journaled. Optional in the
+   * type only: an older engine sends none (out-of-play.ts outOfPlayOf works it out then).
+   */
+  outOfPlay?: OutOfPlay | null;
   game: GameSettings;
   /** The coming transition's Phase. */
   phase: PhaseName;

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { STANDING_LIST_MAX } from '@quina/protocol';
+import { STANDING_LIST_MAX, type ShowState } from '@quina/protocol';
 import { cardFace, parseCards } from '../../../../packages/ui/data/catalog.ts';
 import {
   DESGRACIAT_COUNTS,
@@ -16,6 +16,7 @@ import {
   FIXTURE_LANDED,
   FIXTURE_LANDED_LINE,
   FIXTURES,
+  FIXTURE_NAMES,
   cardFinding,
 } from '../../../../packages/ui/fixtures/states.ts';
 
@@ -132,4 +133,31 @@ test('the Check fixtures: nothing revealed, revealing, at the cue, past it, unde
   const resumed = at('checkResumed').check!;
   assert.ok(resumed.revealed.length === 3 && resumed.revealed.every((r) => r.atMs + r.durationMs < resumed.startAtMs), 'D121: back with 3 reveals from before it came on screen');
   assert.equal(at('checkResumed').claims[0].cueNext, false, '«Elefants» waits for a press');
+});
+
+test('out of play (F73): each fixture says whether a round is in play, and out of play it has no Phase, Heat, Futur, standing, finale or possible winners', () => {
+  let outOfPlay = 0;
+  for (const name of FIXTURE_NAMES) {
+    const { state, events } = FIXTURES[name](NOW);
+    const states: ShowState[] = [state, ...(events ?? []).flatMap((e) => (e.event.type === 'state' ? [e.event] : []))];
+    for (const s of states) {
+      const out = s.outOfPlay;
+      assert.notEqual(out, undefined, `${name}: says, as the engine does`);
+      const inPlay = s.scene === 'play' || s.scene === 'check' || s.scene === 'celebration' || (s.scene === 'roundStart' && !s.intro);
+      assert.equal(out === null, inPlay, `${name} (${s.scene})`);
+      if (!out) {
+        // A won round is still in play through its Celebration, with no song of it to come.
+        const won = s.celebration?.kind === 'bingo' || s.celebration?.kind === 'standing';
+        assert.equal(s.round.ended === true, won, `${name}: ended once won`);
+        if (won) assert.equal(s.future ?? null, null, `${name}: no Futur once won`);
+        continue;
+      }
+      outOfPlay++;
+      assert.deepEqual([s.heat, s.future, s.standing, s.finale, s.possibleWinners], [null, null, null, null, { line: [], bingo: [] }], name);
+      assert.equal(out.previous, s.scene === 'before' ? null : s.round.number, `${name}: the round before is the state's`);
+      if (s.interval) assert.equal(out.next?.number, s.interval.nextRound, `${name}: the Break's round after`);
+      if (s.intro) assert.equal(out.next?.number, s.intro.round, `${name}: the intro's round`);
+    }
+  }
+  assert.ok(outOfPlay >= 10, 'the doors, the intros, the Breaks and the end are all there');
 });

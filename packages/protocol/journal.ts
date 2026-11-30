@@ -128,7 +128,8 @@ export interface SettingsChangedEntry extends EntryBase {
 }
 
 /** The show moved to another scene (a resumed laptop must come back in the Interval, not in play). `round` and
- * `roundKind` are the round the scene is about: in `roundStart`, the round being introduced. */
+ * `roundKind` are the round the scene is about: in `roundStart`, the round being introduced; in `interval` (F56's way
+ * back included), the round before the Break, as `throws[].afterRound` counts it (F73: no round is in play there). */
 export interface SceneChangedEntry extends EntryBase {
   kind: 'scene.changed';
   scene: ShowScene;
@@ -273,7 +274,7 @@ export interface RecordedLanding {
   undone: boolean;
 }
 
-/** The round in progress, as the journal knows it. */
+/** The last round started, as the journal knows it (GameRecord.round): in play, or out of play the round before. */
 export interface RecordedRound {
   number: number;
   kind: RoundKind;
@@ -329,6 +330,8 @@ export interface GameRecord {
   seq: number;
   cardsInPlay: string;
   settings: JournalSettings | null;
+  /** The last round started (`round.started`, `round.resumed`): the round in play, or out of play (F73: in a Break, at
+   * the next round's intro, after the night) the round before. Null before the night's first Shuffle. */
   round: RecordedRound | null;
   /** The scene, and since when (0: the Game has not left `before`). */
   scene: ShowScene;

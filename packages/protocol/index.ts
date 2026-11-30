@@ -16,3 +16,4 @@ export * from './projector.ts';
 export * from './app.ts';
 export * from './close-codes.ts';
 export * from './ordering-config.ts';
+export * from './out-of-play.ts';

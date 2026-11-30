@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, isVoiceCue, autoSoundsOf, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, isVoiceCue, autoSoundsOf, breakSecAfter, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   AutoSounds,
@@ -3985,7 +3985,7 @@ export class Show {
   /** The Interval after this round: its countdown guide is the plan's Interval plus any Throw planned after it, unless the
    * presenters set when it ends (F31). */
   intervalFrom(sinceMs: number): IntervalInfo {
-    return { sinceMs, nextRound: this.round.number + 1, guideEndMs: this.breakEndMs ?? sinceMs + 1000 * this.breakSecAfter(this.round.number) };
+    return { sinceMs, nextRound: this.round.number + 1, guideEndMs: this.breakEndMs ?? sinceMs + 1000 * breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec) };
   }
 
   /**
@@ -4009,12 +4009,6 @@ export class Show {
   /** The planned Interval (the plan's intervalMinutes), else the default guide. */
   intervalSec(): number {
     return this.plan ? this.plan.schedule.intervalMinutes * 60 : FLOW.intervalGuideSec;
-  }
-
-  /** The break after round `number`: a Throw planned there sets its length (the throw is inside it), else the Interval. */
-  breakSecAfter(number: number): number {
-    const planned = this.plan?.schedule.throws?.find((b) => b.afterRound === number);
-    return planned ? 60 * planned.minutes : this.intervalSec();
   }
 
   /**

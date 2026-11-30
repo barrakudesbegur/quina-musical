@@ -6,6 +6,7 @@ import {
   AUTO_SOUNDS_DEFAULT,
   PROTOCOL_VERSION,
   STANDING_LIST_MAX,
+  comingRound,
   type CheckInfo,
   type CheckOutcome,
   type CheckStep,
@@ -14,11 +15,13 @@ import {
   type ClaimWarning,
   type IncomingEvent,
   type LandingInfo,
+  type RoundRef,
   type ShowState,
   type WinKind,
 } from '@quina/protocol';
 import type { FlowFields, FlowState } from '../flow.ts';
 import { cardFace, type CatalogCard } from '../data/catalog.ts';
+import { SAMPLE_PLAN } from './plan.ts';
 
 /** A snapshot with every show-flow field present (what the merged engine will send). */
 export type FullState = ShowState & FlowFields;
@@ -151,6 +154,7 @@ export function baseState(now: number): FullState {
     throwSongs: FIXTURE_THROW_SONGS,
     lastRound: false,
     finale: null,
+    outOfPlay: null,
   };
   const flow: FlowFields = {
     scene: 'play',
@@ -179,6 +183,26 @@ export interface DemoScript {
 }
 
 const withFlow = (s: FullState, patch: Partial<FullState>): FullState => ({ ...s, ...patch });
+
+/** The fixtures' cards in play ('1-210, 400-440') valid for a round of each card type: 210 normal, 41 especial. */
+const VALID_IN_PLAY: Readonly<Record<string, number>> = { normal: 210, especial: 41 };
+
+/**
+ * A state out of play (F73), as the engine sends it: the round before and the round after, no Phase, Heat, Futur,
+ * standing, finale or possible winners, and the cards in play counted for the round after.
+ */
+const outOfPlay = (s: FullState, previous: number | null, next: RoundRef | null): Partial<FullState> => ({
+  outOfPlay: { previous, next },
+  phase: 'early',
+  heat: null,
+  future: null,
+  standing: null,
+  finale: null,
+  possibleWinners: { line: [], bingo: [] },
+  cards: { ...s.cards, validCount: next ? (VALID_IN_PLAY[next.cardType] ?? 0) : 0, phaseSource: 'none', climbingTo: next?.kind === 'desgraciat' ? 'standing' : 'line' },
+});
+/** The fixtures' round `number` as the sample plan has it (fixtures/plan.ts: the Desgraciat 5th, the Especial 7th). */
+const planned = (number: number): RoundRef | null => comingRound(SAMPLE_PLAN, number);
 
 /** A state at this Heat, with the engine's sample for it already arrived (the projector eases through samples). */
 const withHeat = (s: FullState, value: number, now: number): DemoScript => ({
@@ -541,6 +565,8 @@ const FINALE_FIXTURES: Record<string, (now: number) => DemoScript> = {
         scene: 'celebration',
         status: 'playing',
         finale: finaleAfter(DESGRACIAT_LANDED, 'win', now - 60000, true),
+        round: { ...s.round, ended: true },
+        future: null,
         celebration: { kind: 'standing', round: 5, cardIds: [DESGRACIAT_LAST_CARD.cardId], winningSongId: 1, sinceMs: now - 1500, music: 'victory', parlem: false },
         winners: [...s.winners, { round: 5, kind: 'standing', cardId: DESGRACIAT_LAST_CARD.cardId, claimId: 'cl-14', winningSongId: 1, position: s.queue.position, atMs: now - 1500, name: null, notes: null }],
       }),
@@ -558,6 +584,8 @@ const DESGRACIAT_FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = baseState(now);
     return {
       state: withFlow(s, {
+        // Out of play (F73): Quina 4 was the last round played; the intro names the round after.
+        ...outOfPlay(s, 4, { number: 5, kind: 'desgraciat', cardType: 'normal', side: 1 }),
         scene: 'roundStart',
         status: 'idle',
         current: null,
@@ -565,8 +593,7 @@ const DESGRACIAT_FIXTURES: Record<string, (now: number) => DemoScript> = {
         queue: { position: -1, length: 77 },
         landings: [],
         autoAtMs: null,
-        round: { ...s.round, number: 5, kind: 'desgraciat' },
-        cards: { ...s.cards, climbingTo: 'standing' },
+        round: { ...s.round, number: 4 },
         intro: { round: 5, kind: 'desgraciat', cardType: 'normal', side: 1, sinceMs: now - 20000, afterBreak: true },
         prizes: revealedUpTo(5),
       }),
@@ -608,6 +635,8 @@ const DESGRACIAT_FIXTURES: Record<string, (now: number) => DemoScript> = {
         scene: 'celebration',
         status: 'playing',
         autoAtMs: null,
+        round: { ...s.round, ended: true },
+        future: null,
         celebration: { kind: 'standing', round: 5, cardIds: [57], winningSongId: 1, sinceMs: now - 1500, music: 'victory', parlem: false },
         winners: [...s.winners, { round: 5, kind: 'standing', cardId: 57, claimId: LAST_CLAIM.claimId, winningSongId: 1, position: s.queue.position, atMs: now - 1500, name: null, notes: null }],
       }),
@@ -618,6 +647,7 @@ const DESGRACIAT_FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = baseState(now);
     return {
       state: withFlow(s, {
+        ...outOfPlay(s, 4, planned(5)),
         scene: 'interval',
         status: 'playing',
         autoAtMs: null,
@@ -643,6 +673,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = baseState(now);
     return {
       state: withFlow(s, {
+        ...outOfPlay(s, null, planned(1)),
         scene: 'before',
         status: 'idle',
         current: null,
@@ -678,7 +709,8 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   roundStart: (now) => {
     const s = baseState(now);
     return {
-      state: withFlow(s, { scene: 'roundStart', status: 'idle', current: null, next: null, queue: { position: -1, length: 77 }, landings: [], autoAtMs: null, round: { ...s.round, number: 4 }, intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000, afterBreak: true }, prizes: revealedUpTo(4) }),
+      // Out of play (F73): Quina 3 was the last round played; the intro names Quina 4.
+      state: withFlow(s, { ...outOfPlay(s, 3, planned(4)), scene: 'roundStart', status: 'idle', current: null, next: null, queue: { position: -1, length: 77 }, landings: [], autoAtMs: null, intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000, afterBreak: true }, prizes: revealedUpTo(4) }),
     };
   },
   shuffle: (now) => {
@@ -879,7 +911,9 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
         scene: 'celebration',
         status: 'playing',
         autoAtMs: null,
-        round: { ...s.round, lineConfirmed: true },
+        // Won (F73): the round is still in play through its Celebration, with no song of it to come.
+        round: { ...s.round, lineConfirmed: true, ended: true },
+        future: null,
         celebration: { kind: 'bingo', round: 3, cardIds: [57, 301], winningSongId: 7, sinceMs: now - 1500, music: 'victory', parlem: false },
       }),
     };
@@ -915,19 +949,20 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   celebrationBingoEnd: (now) => {
     const celebrating = FIXTURES.celebrationBingo(now).state as FullState;
     const breakState = FIXTURES.interval(now + 4000).state as FullState;
-    const toBreak = withFlow(celebrating, { scene: 'interval', celebration: null, current: null, next: null, interval: { ...breakState.interval!, sinceMs: now + 4000 }, intervalMusic: breakState.intervalMusic });
+    const toBreak = withFlow(celebrating, { ...outOfPlay(celebrating, 3, planned(4)), scene: 'interval', celebration: null, current: null, next: null, interval: { ...breakState.interval!, sinceMs: now + 4000 }, intervalMusic: breakState.intervalMusic });
     return { state: celebrating, events: [{ afterMs: 4000, event: later(toBreak, 2, now + 4000) }] };
   },
   /** The night's last Quina's Celebration, ended 4 s in with «Acabar la nit» (D364): the end comes in (`celebrate-end`). */
   celebrationLastEnd: (now) => {
     const celebrating = withFlow(FIXTURES.celebrationBingo(now).state as FullState, { lastRound: true });
-    const end = withFlow(celebrating, { scene: 'after', status: 'idle', celebration: null, current: null, next: null });
+    const end = withFlow(celebrating, { ...outOfPlay(celebrating, 3, null), scene: 'after', status: 'idle', celebration: null, current: null, next: null });
     return { state: celebrating, events: [{ afterMs: 4000, event: later(end, 2, now + 4000) }] };
   },
   interval: (now) => {
     const s = baseState(now);
     return {
       state: withFlow(s, {
+        ...outOfPlay(s, 3, planned(4)),
         scene: 'interval',
         status: 'playing',
         autoAtMs: null,
@@ -950,7 +985,9 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   },
   after: (now) => {
     const s = baseState(now);
-    return { state: withFlow(s, { scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null }) };
+    // The night ended after Quina 3, so the sample plan's round 4 is still the round after (`endGame` by mistake: its
+    // intro is allowed here). A night that ends after the plan's last round has none (celebrationLastEnd).
+    return { state: withFlow(s, { ...outOfPlay(s, 3, planned(4)), scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null }) };
   },
   pause: (now) => {
     const s = baseState(now);
