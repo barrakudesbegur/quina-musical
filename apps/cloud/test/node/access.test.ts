@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
-import { requireAccess, type AccessEnv, type AccessIdentity, type AccessRule } from '../../src/access.ts';
+import { crossSiteProblem, requireAccess, type AccessEnv, type AccessIdentity, type AccessRule } from '../../src/access.ts';
 import { ROUTES, findRoute, syncTarget } from '../../src/domain/routes.ts';
 
 const TEAM = 'https://quina-test.cloudflareaccess.com';
@@ -80,6 +80,36 @@ test('the dev bypass works on localhost only', async () => {
   assert.deepEqual(await check(undefined, SERVICES, { ACCESS_DEV: 'true' }, 'http://127.0.0.1:8787/ws/show'), { kind: 'dev' });
   assert.equal(await check(undefined, PEOPLE, { ACCESS_DEV: 'true' }, 'https://quina-cloud.example.workers.dev/api/export'), 403);
   assert.equal(await check(undefined, PEOPLE, { ACCESS_DEV: 'yes' }, 'http://localhost:8787/api/export'), 403, 'only the exact value');
+});
+
+test('a browser request that changes something must come from this origin (CSRF), whoever signed in', async () => {
+  const url = 'https://quina.barrakudesbegur.org/api/plan';
+  const call = async (init: RequestInit, jwt?: string, overrides: Partial<AccessEnv> = {}, at = url): Promise<AccessIdentity | number> => {
+    const headers = new Headers(init.headers);
+    if (jwt) headers.set('cf-access-jwt-assertion', jwt);
+    const result = await requireAccess(new Request(at, { ...init, headers }), { ...env, ...overrides }, { people: true, services: true }, keys);
+    return result instanceof Response ? result.status : result;
+  };
+  const person = await token({ email: 'organizer@example.org' });
+  const laptop = await token({ common_name: 'laptop-token.access' });
+  const signedIn = { kind: 'person', email: 'organizer@example.org' };
+  // A form on another site posting with the organizer's Access cookie: refused before anything else.
+  const crossSite = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', origin: 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded' };
+  assert.equal(await call({ method: 'POST', headers: crossSite, body: 'x=1' }, person), 403);
+  assert.equal(await call({ method: 'PUT', headers: { 'sec-fetch-site': 'same-site', origin: 'https://fitxes.barrakudesbegur.org' } }, person), 403, 'a sibling subdomain');
+  assert.equal(await call({ method: 'DELETE', headers: { origin: 'https://evil.example' } }, person), 403, 'an older browser: Origin alone');
+  assert.equal(await call({ method: 'POST', headers: { origin: 'null' } }, person), 403, 'a sandboxed page');
+  assert.equal(await call({ method: 'PUT', headers: { 'sec-fetch-site': 'none' } }, person), 403);
+  // Even the dev bypass checks it.
+  assert.equal(await call({ method: 'POST', headers: crossSite }, undefined, { ACCESS_DEV: 'true' }, 'http://localhost:8787/api/plan'), 403);
+  // The console's and Admin's own requests (same origin) pass; GET and HEAD are never refused for it.
+  assert.deepEqual(await call({ method: 'PUT', headers: { 'sec-fetch-site': 'same-origin', origin: 'https://quina.barrakudesbegur.org' } }, person), signedIn);
+  assert.deepEqual(await call({ method: 'POST', headers: { origin: 'https://quina.barrakudesbegur.org' } }, person), signedIn);
+  assert.deepEqual(await call({ method: 'GET', headers: { 'sec-fetch-site': 'cross-site' } }, person), signedIn);
+  assert.equal(crossSiteProblem(new Request(url, { method: 'HEAD', headers: { origin: 'https://evil.example' } })), null);
+  // The laptop's link, the Mac app and the tools send neither header, with the service token: they pass.
+  assert.deepEqual(await call({ method: 'PUT' }, laptop), { kind: 'service', clientId: 'laptop-token.access' });
+  assert.deepEqual(await call({ method: 'POST' }, undefined, { ACCESS_DEV: 'true' }, 'http://localhost:8787/api/plan'), { kind: 'dev' });
 });
 
 test('routes: phones, health and the Mac app’s links are public, the laptop needs its service token, admin routes need a person', () => {

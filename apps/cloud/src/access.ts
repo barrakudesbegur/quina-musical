@@ -9,6 +9,9 @@
 // - people pass only on routes that allow people, and only when their email is in CF_ACCESS_EMAILS or under
 //   CF_ACCESS_EMAIL_DOMAIN (on top of the Access policy, the first gate). With neither set, no person passes;
 // - the ACCESS_DEV bypass only works on a localhost URL, so a stray dev variable can't open a deployed Worker.
+// - cross-site requests: a browser's request that changes something (anything but GET and HEAD) must come from this
+//   origin (crossSiteProblem), so a page elsewhere can't ride an organizer's Access cookie (CSRF). Before every other
+//   check, the dev bypass included.
 // FAILS CLOSED: without a team domain and at least one AUD, every request is refused.
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
@@ -62,10 +65,27 @@ function teamKeys(teamDomain: string): JWTVerifyGetKey {
 const forbidden = (reason: string): Response => new Response(`forbidden: ${reason}\n`, { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
 /**
+ * Why a request that changes something can't be from this origin's own pages, or null (OWASP's CSRF cheat sheet: Fetch
+ * Metadata, then the Origin header). Browsers send `Sec-Fetch-Site` (and `Origin` on a POST, PUT or DELETE): anything but
+ * `same-origin`, or another origin, is a page elsewhere. A request with neither is not a browser's (the laptop's link,
+ * the Mac app and the tools, with the service token) and passes, as do GET and HEAD, which change nothing.
+ */
+export function crossSiteProblem(request: Request): string | null {
+  if (request.method === 'GET' || request.method === 'HEAD') return null;
+  const site = request.headers.get('sec-fetch-site');
+  if (site !== null && site !== 'same-origin') return `a ${site} request`;
+  const origin = request.headers.get('origin');
+  if (origin !== null && origin !== new URL(request.url).origin) return 'a request from another origin';
+  return null;
+}
+
+/**
  * Require Access for a request. Returns the caller's identity, or a 403 Response to return as it is.
  * `keys` is for tests; it defaults to the team's published keys.
  */
 export async function requireAccess(request: Request, env: AccessEnv, rule: AccessRule, keys?: JWTVerifyGetKey): Promise<AccessIdentity | Response> {
+  const crossSite = crossSiteProblem(request);
+  if (crossSite !== null) return forbidden(crossSite);
   if (env.ACCESS_DEV === 'true') {
     return LOCAL_HOSTS.has(new URL(request.url).hostname) ? { kind: 'dev' } : forbidden('the dev bypass only works on localhost');
   }
