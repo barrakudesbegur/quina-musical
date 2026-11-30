@@ -9,7 +9,7 @@ import { roomOf } from '../../src/worker.ts';
 import { WRITE_GUARD } from '../../src/domain/write-guard.ts';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import type { CloudMessage } from '../../src/link-protocol.ts';
-import { connect, getJson, laptop, now, phone, upload, v, type Client } from './clients.ts';
+import { connect, getJson, laptop, now, phone, showState, upload, v, type Client } from './clients.ts';
 
 /** What /api/stats answers, as far as these tests read it. */
 type Stats = RoomStats & {
@@ -18,23 +18,18 @@ type Stats = RoomStats & {
 };
 
 /**
- * The night's rows written, at most. Measured with this test on 30 Nov: 4,007 rows for 12 rounds of 45 songs (722
+ * The night's rows written, at most. Measured with this test on 30 Nov: 4,548 rows for 12 rounds of 45 songs (722
  * journal entries) over 4 h 10 min, with the Mac app reading /api/ping and /api/stats every 10 s, the link /api/stats
- * every 30 s, the alarm every 50 s, and per Spin its schedule, two drum snapshots, the Heat, the landing and a few states.
- * By table: the snapshot 1,659 (each upload and each live event phones see), the projector's drum 1,080, the journal 722,
- * the alarms 299, the usage row 249 (once a minute); the busiest minute wrote 23. The budget is that plus a quarter, so
- * a change that writes a few more rows a Spin fails here, as any loop does; the Free plan's 100,000 a day is some 25
- * such nights. On 730bb9de's parent this test fails at 00:00 UTC (the usage counter's loop).
+ * every 30 s, the alarm every 50 s, and per Spin its schedule, two drum snapshots, the Heat, the landing and six states
+ * that pass the link's check (the Game's end, and the beat as the engine sends it: a new one at each Spin's exit). By
+ * table: the snapshot 2,198 (each upload and each live event phones see), the projector's drum 1,080, the journal 722,
+ * the alarms 299, the usage row 249 (once a minute); the busiest minute wrote 26. The budget is that plus a quarter,
+ * 5,700, so a change that writes a few more rows a Spin fails here, as any loop does; the Free plan's 100,000 a day is
+ * some 22 such nights. A refused upload or event fails the test (it would write nothing, and hide from the budget). On
+ * 730bb9de's parent this test fails at 00:00 UTC (the usage counter's loop).
  */
-const NIGHT_BUDGET_ROWS = 5_000;
+const NIGHT_BUDGET_ROWS = 5_700;
 
-/** A show state as the engine sends it, as far as phones and projectors read it (the cloud forwards it). */
-const state = (atMs: number, songId: number) => ({
-  v, type: 'state', seq: 1, atMs, status: 'playing', pending: { kind: 'next' }, hold: null, holdMusic: false,
-  current: { songId, title: 'Cançó', artist: 'Artista' }, beat: null, next: null, queue: { length: 45, position: 1 },
-  round: { number: 1, kind: 'normal' }, phase: 'early', heat: 0.4, scene: 'play', pause: null, transition: null, suspense: null,
-  landings: [], winners: [], claims: [], check: null, intro: null, shuffle: null, interval: null, celebration: null,
-});
 const drum = (atMs: number, rest: number) => ({ v, type: 'drum', cards: [5, 9, 12, 33], rest, selectedId: 9, motion: null, atMs });
 
 const event = (link: Client, body: Record<string, unknown>) => link.send({ v, type: 'link.event', sentAtMs: now(), event: body });
@@ -98,34 +93,47 @@ describe('the write budget of a show night', () => {
         if (clock % 20_000 === 0) link.send({ v, type: 'link.ping', sentAtMs: clock });
       }
     };
+    /** Whatever the link heard: never a refusal or a conflict (a refused event writes nothing, and would hide from the budget). */
+    const noRefusals = (got: unknown[]) => {
+      const refused = got.filter((m) => ['cloud.refused', 'cloud.conflict'].includes((m as CloudMessage).type));
+      expect(refused, JSON.stringify(refused[0])).toEqual([]);
+    };
     /** What the show journalled since the last upload goes up, as the link sends it, and is acked (the link hears other things meanwhile). */
     const flush = async () => {
       if (sent === night.entries.length) return;
       link.send({ v, type: 'link.journal', gameId: 'g-night', entries: night.entries.slice(sent), sentAtMs: now() });
       const got = await link.until((m) => (m as CloudMessage).type === 'cloud.ack', 'cloud.ack');
       expect(got.at(-1)).toMatchObject({ type: 'cloud.ack', ackSeq: night.entries.length });
-      expect(got.map((m) => (m as CloudMessage).type)).not.toContain('cloud.conflict');
+      noRefusals(got);
       sent = night.entries.length;
     };
 
     night.cards('1-180, 200-215').settings();
     await flush();
+    // The beat the room hears, as the engine sends it (protocol BeatInfo): the outgoing song's until its Spin's exit, then
+    // the incoming song's from the landing on (downbeatAtMs = landAtMs), the same object until the next Spin.
+    let beat = { bpm: 96, beatsPerBar: 4, downbeatAtMs: now() };
     for (let round = 1; round <= 12; round++) {
       night.startRound();
       night.scene('play');
       await flush();
       if (round % 4 === 1) await phone(String(round)); // phones keep arriving through the night
       for (let song = 1; song <= 45; song++) {
-        // One Spin: its schedule, the drum at the start and at rest, the Heat, the landing, a few states.
-        event(link, { v, type: 'transition.scheduled', id: `t-${round}-${song}`, to: song, drum: { removeId: 7, targetId: song, minLaps: 1 }, spinStartAtMs: now(), landAtMs: now() + 6_000 });
+        // One Spin: its schedule, the drum at the start and at rest, the Heat, the states with its beat, the landing.
+        const landAtMs = now() + 10_000;
+        event(link, { v, type: 'transition.scheduled', id: `t-${round}-${song}`, to: song, drum: { removeId: 7, targetId: song, minLaps: 1 }, spinStartAtMs: now(), landAtMs });
         event(link, drum(now(), 0));
         event(link, { v, type: 'heat.sample', value: 0.5, fromMs: now(), toMs: now() + 1_000 });
-        await pass(10_000);
+        event(link, showState(now(), song - 1, { beat, inSpin: true }));
+        await pass(5_000);
+        beat = { bpm: 90 + ((round * 45 + song) % 40), beatsPerBar: song % 9 === 0 ? 3 : 4, downbeatAtMs: landAtMs }; // the exit: the incoming song's
+        event(link, showState(now(), song - 1, { beat, inSpin: true }));
+        await pass(5_000);
         event(link, { v, type: 'transition.landed', id: `t-${round}-${song}`, songId: song, position: song - 1, atMs: now() });
         night.land();
         await flush();
         event(link, drum(now(), 1));
-        for (let k = 0; k < 4; k++) event(link, state(now(), song));
+        for (let k = 0; k < 3; k++) event(link, showState(now(), song, { beat }));
         await pass(15_000);
         if (song === 20) {
           const line = night.claim(33, 'line');
@@ -140,7 +148,16 @@ describe('the write budget of a show night', () => {
       await pass(60_000);
     }
     await pass(30_000);
+    // Everything the link heard after the last ack: no refusal there either.
+    const rest: unknown[] = [];
+    for (;;) {
+      const m = await link.next(300).catch(() => null);
+      if (m === null) break;
+      rest.push(m);
+    }
+    noRefusals(rest);
     const end = await statsNow();
+    expect(end.refused - start.refused).toBe(0); // every event and upload passed checkLinkMessage
     const rows = end.rowsWritten - start.rowsWritten;
     const days = await usageRows();
     console.log(

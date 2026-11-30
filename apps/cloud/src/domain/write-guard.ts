@@ -17,9 +17,9 @@ import { SlidingCount } from './sliding-count.ts';
 
 /**
  * Measured in workerd (test/worker/write-budget.test.ts, 30 Nov): a whole night of 12 rounds × 45 songs writes about
- * 4,000 rows over four hours, at most 23 in any minute (a landing's entry and snapshot, two drum snapshots and the live
+ * 4,500 rows over four hours, at most 26 in any minute (a landing's entry and snapshot, two drum snapshots and the live
  * events' snapshots per Spin, the usage row once a minute, an alarm every 50 s). Tripping at 1,000 rows a minute (all
- * but the journal's) is over 40 times the night's busiest minute, so a normal night never comes near it, while a loop
+ * but the journal's) is nearly 40 times the night's busiest minute, so a normal night never comes near it, while a loop
  * trips it within its first minute: at that rate the Free plan's 100,000 rows would last 100 minutes (on Workers Paid,
  * 1.4 million rows a day). Tripped, the loop's optional writes are skipped and the snapshot written at most every 5 s.
  * It clears once the last minute's count, writes skipped or put off included, falls under a quarter of the threshold,
