@@ -248,6 +248,8 @@
       {@render cell('body text: pretty', w2)}
       {#snippet w3()}<div class="ds-gallery__narrow"><Button color="grey" label="Introducció de la següent quina" note="presenta els premis abans de la barreja" /></div>{/snippet}
       {@render cell('a button: balance, its label and its note (F36)', w3)}
+      {#snippet w4()}<div class="ds-gallery__narrow"><button type="button" data-color="gold">Revelar ara els premis d'aquesta quina als mòbils</button></div>{/snippet}
+      {@render cell('a plain button (Admin’s, the console’s small ones): balance from base.css (F36)', w4)}
     </div>
 
     <h3>R7 · Corners: the Wii keys</h3>
