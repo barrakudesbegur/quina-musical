@@ -10,7 +10,7 @@
 // opened on phones"), get one `public.state` snapshot, then `public.delta` messages. Every message carries the
 // feed's `seq`; a phone that sees a gap, or a delta before any snapshot, reconnects for a fresh snapshot.
 // No heartbeats and no polling: reconnect with `reconnectDelayMs` when the socket closes (slower after ten failed
-// tries in a row). Back in the foreground, reconnect only if the socket closed meanwhile (an open one is fine):
+// tries in a row; a connection counts as working only once it stayed up `reconnectStableMs`). Back in the foreground, reconnect only if the socket closed meanwhile (an open one is fine):
 // every connection is a billed request.
 //
 // Times are epoch ms on the cloud's clock. Every message carries `nowMs` (the cloud's clock when it was sent),
@@ -36,6 +36,10 @@ export const PUBLIC_FEED = Object.freeze({
    * within `resumeJitterMs`. */
   reconnectSlowAfter: 10,
   reconnectSlowCapMs: 180_000,
+  /** A connection that stayed up this long from its snapshot was a real one: its end starts the waits again. A shorter
+   * one counts as one more failed try, so a room that accepts, sends the snapshot and closes at once isn't hit by every
+   * phone within a second, again and again (400 phones: about 2.9 million Worker requests an hour). */
+  reconnectStableMs: 60_000,
   /** Back in the foreground: reconnect after a random wait of up to this long, so phones don't arrive together. */
   resumeJitterMs: 2_000,
   /** `gameEndMs` is rounded to this, so it never gives the Phase away. */

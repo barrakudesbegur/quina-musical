@@ -1,8 +1,9 @@
 // CloudFeed: the cloud's public WebSocket, `wss://<host>/feed?cards=<ids>`. The phone sends nothing: no
 // hello, no heartbeat, no polling (the free tier's budget). It gets a snapshot on every connection, then
 // deltas; a seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s, up
-// to 3 min after 10 failures in a row, so a cloud that stays down isn't flooded), and coming back to the foreground
-// reconnects after 0–2 s of jitter whatever the backoff has reached.
+// to 3 min after 10 failures in a row, so a cloud that stays down isn't flooded); a connection that ends within a
+// minute of its snapshot is one more failure, so a room that accepts and drops isn't flooded either. Coming back to
+// the foreground reconnects after 0–2 s of jitter whatever the backoff has reached.
 //
 // UNTESTED AGAINST THE REAL CLOUD until it is deployed; tests/ui/player/cloud-feed.test.ts drives it with a
 // fake socket, and `npx wrangler dev` in cloud/ serves the real endpoint locally (ws://localhost:8787/feed).
@@ -100,7 +101,8 @@ export class CloudFeed implements PlayerFeed {
     return cloudFeedUrl(this.base, this.cards);
   }
 
-  /** Failed attempts since the last snapshot (for tests and diagnostics). */
+  /** Failed attempts in a row (for tests and diagnostics): tries that failed, and connections that ended within
+   * PUBLIC_FEED.reconnectStableMs of their snapshot. */
   get attempts(): number {
     return this.backoff.attempt;
   }
@@ -157,6 +159,7 @@ export class CloudFeed implements PlayerFeed {
     socket.onclose = () => {
       if (socket !== this.socket) return;
       this.socket = null;
+      this.backoff.ended(this.clockNow());
       if (this.connection.set(false)) this.emit();
       if (this.started) this.scheduleRetry(this.backoff.next());
     };
@@ -173,7 +176,7 @@ export class CloudFeed implements PlayerFeed {
       return;
     }
     if (result !== 'ok') return;
-    this.backoff.reset();
+    this.backoff.up(this.clockNow());
     this.connection.set(true);
     this.emit();
   }
@@ -214,6 +217,7 @@ export class CloudFeed implements PlayerFeed {
     const socket = this.socket;
     this.socket = null;
     if (socket) {
+      this.backoff.ended(this.clockNow());
       socket.onopen = null;
       socket.onmessage = null;
       socket.onclose = null;

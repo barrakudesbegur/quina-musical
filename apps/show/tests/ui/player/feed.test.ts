@@ -47,15 +47,23 @@ test("every message's nowMs refines the clock offset", () => {
   assert.equal(f.now(42_000), 52_500, 'the least delayed sample wins');
 });
 
-test('backoff: full jitter under a ceiling doubling from 1 s to 30 s, 3 min after 10 failures in a row, reset by success', () => {
+test('backoff: full jitter under a ceiling doubling from 1 s to 30 s, 3 min after 10 failures in a row, reset by a connection that held a minute', () => {
   const max = new Backoff(() => 0.999999);
   const ceilings = Array.from({ length: 12 }, () => max.next());
   assert.deepEqual(ceilings, [999, 1999, 3999, 7999, 15999, 29999, 29999, 29999, 29999, 29999, 179999, 179999]);
   const min = new Backoff(() => 0);
   assert.equal(min.next(), 0);
-  max.reset();
-  assert.equal(max.attempt, 0);
+  // A snapshot alone starts nothing again: the connection has to hold.
+  max.up(1000);
+  max.ended(1000 + PUBLIC_FEED.reconnectStableMs - 1);
+  assert.equal(max.attempt, 12, 'up 59.999 s: still 12 failures in a row');
+  max.up(100_000);
+  max.up(130_000);
+  max.ended(100_000 + PUBLIC_FEED.reconnectStableMs);
+  assert.equal(max.attempt, 0, 'up a minute from its first snapshot: from the start again');
   assert.ok(max.next() < 1000);
+  max.ended(500_000);
+  assert.equal(max.attempt, 1, 'an end with no snapshot since is no connection that held');
   assert.ok(resumeDelayMs(() => 0.999999) < PUBLIC_FEED.resumeJitterMs);
   assert.equal(resumeDelayMs(() => 0), 0);
 });
@@ -181,8 +189,8 @@ test('CloudFeed reconnects for a fresh snapshot on a gap, keeping the last state
   assert.equal(updates.at(-1)?.connection.online, true);
 });
 
-test('CloudFeed backs off while the socket keeps closing, and resets after a snapshot', () => {
-  const { feed, sockets, timers } = setup();
+test('CloudFeed backs off while the socket keeps closing, and starts again after a connection that held a minute', () => {
+  const { feed, sockets, timers, advance } = setup();
   feed.start();
   const waits: number[] = [];
   for (let i = 0; i < 4; i++) {
@@ -193,7 +201,56 @@ test('CloudFeed backs off while the socket keeps closing, and resets after a sna
   assert.deepEqual(waits, [500, 1000, 2000, 4000], 'random 0.5 × 1, 2, 4, 8 s');
   assert.equal(feed.attempts, 4);
   sockets.at(-1)!.send(snapshot(1));
-  assert.equal(feed.attempts, 0);
+  assert.equal(feed.attempts, 4, 'a snapshot alone is no proof: the connection has to hold');
+  advance(PUBLIC_FEED.reconnectStableMs);
+  sockets.at(-1)!.close();
+  assert.equal(timers.pending[0].ms, 500, 'it held a minute: the next try within 1 s');
+  assert.equal(feed.attempts, 1);
+});
+
+test('CloudFeed against a room that accepts, sends the snapshot and closes at once: the waits grow as for a cloud that is down (it was 0.5 s every time)', () => {
+  const f = setup();
+  f.feed.start();
+  const waits: number[] = [];
+  let elapsedMs = 0;
+  for (;;) {
+    const socket = f.sockets.at(-1)!;
+    socket.open();
+    socket.send(snapshot(1));
+    f.advance(50);
+    socket.close();
+    const ms = f.timers.pending[0].ms;
+    if (elapsedMs + 50 + ms > 3_600_000) break;
+    elapsedMs += 50 + ms;
+    waits.push(ms);
+    f.advance(ms);
+    f.timers.runAll();
+  }
+  assert.deepEqual(waits.slice(0, 12), [500, 1000, 2000, 4000, 8000, 15_000, 15_000, 15_000, 15_000, 15_000, 90_000, 90_000], 'random 0.5 × the ceiling');
+  // As a cloud that is down: 49 connections an hour. The old reset on every snapshot made it one every 0.55 s, 6,546
+  // an hour (400 phones: about 2.6 million Worker requests an hour).
+  assert.equal(f.sockets.length, 49);
+  assert.equal(f.updates.at(-1)?.connection.online, false);
+});
+
+test('CloudFeed: a connection that held a minute comes back within 1 s; one that held 59 s waits longer', () => {
+  const f = setup();
+  f.feed.start();
+  f.sockets[0].close();
+  for (let i = 0; i < 4; i++) failNextTry(f);
+  const hold = (ms: number): number => {
+    f.advance(f.timers.pending[0].ms);
+    f.timers.runAll();
+    const socket = f.sockets.at(-1)!;
+    socket.open();
+    socket.send(snapshot(1));
+    f.advance(ms);
+    socket.close();
+    return f.timers.pending[0].ms;
+  };
+  assert.equal(hold(PUBLIC_FEED.reconnectStableMs - 1000), 15_000, 'up 59 s: the sixth failure in a row');
+  assert.equal(hold(PUBLIC_FEED.reconnectStableMs), 500, 'up a minute: within 1 s');
+  assert.equal(hold(PUBLIC_FEED.reconnectStableMs), 500, 'and again');
 });
 
 test('CloudFeed reconnects after 0–2 s when back in the foreground with a dead or old socket', () => {
@@ -224,7 +281,7 @@ function failNextTry({ sockets, timers, advance }: ReturnType<typeof setup>): nu
   return ms;
 }
 
-test('CloudFeed slows to one try every 1.5 min on average once 10 tries in a row have failed, and a snapshot makes it quick again', () => {
+test('CloudFeed slows to one try every 1.5 min on average once 10 tries in a row have failed, and a connection that holds makes it quick again', () => {
   const feed = setup();
   feed.feed.start();
   feed.sockets[0].close();
@@ -237,9 +294,9 @@ test('CloudFeed slows to one try every 1.5 min on average once 10 tries in a row
   feed.sockets.at(-1)!.open();
   feed.sockets.at(-1)!.send(snapshot(1));
   assert.equal(feed.updates.at(-1)?.connection.online, true);
-  assert.equal(feed.feed.attempts, 0);
+  feed.advance(PUBLIC_FEED.reconnectStableMs);
   feed.sockets.at(-1)!.close();
-  assert.equal(feed.timers.pending[0].ms, 500, 'the next drop retries within 1 s again');
+  assert.equal(feed.timers.pending[0].ms, 500, 'once it held a minute, the next drop retries within 1 s again');
 });
 
 test('CloudFeed in the slow phase still tries within 0–2 s when back in the foreground, then carries on slowly', () => {
