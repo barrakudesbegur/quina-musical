@@ -248,7 +248,7 @@ The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the 
 
 ### 30 Nov: F33–F77, testing 0.1.5
 
-The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in three messages ("You can make as many agents you need, no limitation"). Six build agents built F33–F71 and F75, a combined verify on the merged build found 15 more fixes, and **0.1.6 = 551a812e** went out (release run 46354514394, cloud 4e559116; gates at 551a812e: show 566 + 1247, cloud 179 + 68, tools 30, Mac 150, the e2e; CI green). F72, F74, F76 and F77 are in the **0.1.7 candidate**, not pushed yet. The decisions are D407–D427, the questions U268–U290. Nobody has listened to any of it, or seen it on the real tablet, projector or phones.
+The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in three messages ("You can make as many agents you need, no limitation"). Six build agents built F33–F71 and F75, a combined verify on the merged build found 15 more fixes, and **0.1.6 = 551a812e** went out (release run 46354514394, cloud 4e559116; gates at 551a812e: show 566 + 1247, cloud 179 + 68, tools 30, Mac 150, the e2e; CI green). F72, F74, F76 and F77 went out in **0.1.7 = 04fdbce5** (tagged with the docs at 88883abb; release run 46362218224; cloud 7ddf4d79), and F73, the Break's model, in **0.1.8 = 0b5144d4** (CI green; its release and cloud deploy follow). The decisions are D407–D439, the questions U268–U291. Nobody has listened to any of it, or seen it on the real tablet, projector or phones.
 
 | F | What | State |
 |---|---|---|
@@ -283,12 +283,12 @@ The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in thr
 | F68 | The header's links panel hugs its chips; Pretext not adopted | 0.1.6 (96ce2741, f87f9c36; D416; U270 open) |
 | F69 | The Break's ring larger (× 1.31: × 1.5 doesn't fit) | 0.1.6 (93f93e09; D421) |
 | F70 | The Android icon's ball at Material's 52 dp keyline | 0.1.6 (12834438; D422; U272 open) |
-| F72 | «Música d'error»: a random fail song after the fanfare, never the one heard last | In the 0.1.7 candidate |
-| F73 | The Break's model | Decided (D426, the orchestrator's, on the user's delegation); being built on the 0.1.7 candidate; U285–U288 open |
-| F74 | No song lands while the finalists' pad is open | In the 0.1.7 candidate (U283, U284 open) |
+| F72 | «Música d'error»: a random fail song after the fanfare, never the one heard last | 0.1.7 (2dbbdb0d, b362e697, ced7e04f; D432) |
+| F73 | The Break's model | 0.1.8 (7d38d43f, 14921b54, 20cfa510, 5bfd2228, 12b9631f, 88797e75, 6c112f17, 07601df1; D426, the orchestrator's on the user's delegation, built as D437; U285–U288, U291 open) |
+| F74 | No song lands while the finalists' pad is open | 0.1.7 (097999d5; D434; U283, U284 open) |
 | F75 | «Final a l'escenari» in two sizes | 0.1.6 (5bfffe79; D417) |
-| F76 | The standing cards above the finalists' keypad; «Torna a la quina»'s size | In the 0.1.7 candidate |
-| F77 | A fail song or victory track with its own fanfare plays without the app's | In the 0.1.7 candidate. At its release: mark the Mario Kart victory track as having its own fanfare in the media, run the new hold prep, push the media (U290 open) |
+| F76 | The standing cards above the finalists' keypad; «Torna a la quina»'s size | 0.1.7 (dce2098e; D434); «Torna a la quina» at 30 px in the compact layout and the picks' focus ring in 0.1.8 (69ed1638, 73db31fa) |
+| F77 | A fail song or victory track with its own fanfare plays without the app's | 0.1.7 (0d888d33, f60eaf4e; D433); at its release the Mario Kart victory track was marked, the new hold prep run and the media pushed (7 blobs). The console names the track in 0.1.8 (1723809f, 17aebe94, e2e73689; D439). U290 open |
 
 **Fixed in 0.1.6 besides the notes:**
 - F33's check found two duck faults: the doors' music didn't duck under a throw at the doors, and a throw song that ended in Pausa left the music at −80 dB.
@@ -297,20 +297,32 @@ The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in thr
 - A played tile with a missing cover wrapped its title into the empty cover column (20fa188b).
 - The list fade broke in the production build's minified CSS (d9d5747e).
 
-**In the 0.1.7 candidate** (not pushed; a combined verify runs on it, then a rebase onto origin/main, the full gate and the tag): F72, F74, F76, F77; the cloud review's client fixes (a projector whose pings get no answer slows to one every 10 s; pages and phones back off with jitter and start again only after a stable connection; a flood close (4429) waits longest; the Mac supervisor's cloud poll and the link's restarts back off; a dragged volume slider sends at most every 100 ms); the Mac app's own warning when the cloud's write breaker trips, and notifications of their own for E1b and E2b; the release smoke test's fix (0.1.6's first release run failed on it); a phone with no state showing its cards from the static card data (D427).
+**In 0.1.7** (04fdbce5; gate at the tip: show 590 + 1271, cloud 182 + 68, tools 30, Mac 167, the e2e; the combined verify passed all its checks on fff7287c): F72, F74, F76, F77; the cloud review's client fixes (D435) (a projector whose pings get no answer slows to one every 10 s; pages and phones back off with jitter and start again only after a stable connection; a flood close (4429) waits longest; the Mac supervisor's cloud poll and the link's restarts back off; a dragged volume slider sends at most every 100 ms); the Mac app's own warning when the cloud's write breaker trips, and notifications of their own for E1b and E2b (D436); the release smoke test's fix (0.1.6's first release run failed on it); a phone with no state showing its cards from the static card data (D427).
+
+**In 0.1.8** (0b5144d4, on the ordering session's e1159d33; gate at the tip: show 608 + 1302, cloud 275 + workerd, tools 30, ordering 76, Mac 173, the e2e; CI green): the Break's model (D437); the Mac app restarting a hung show by itself (54053c9b, D438); the console naming the Hold music the room hears (D439); «Torna a la quina» at 30 px in the compact layouts (69ed1638) and room for the finalists' picks' focus ring (73db31fa); the build stamp leaving out tests kept beside their code, so the Mac app's slice carries none (32373f35: CI's Mac job had failed on e1159d33). Its combined verify passed its four checks.
+
+**0.1.9, in progress** (0.1.8's combined verify's findings):
+- an audio stall the watchdog doesn't see: the render thread stalls while the show's main thread lives on, so heartbeats continue and «Torna a engegar el so» answers ok while the clock stays stalled for minutes; restart the show then too, and reword E8's Chrome-era steps for the Mac app;
+- a restart between a Check's last pass and its Celebration leaves the Game in an empty Check;
+- «No sona cap cançó» while the victory track plays, after «Següent» out of a Line's Celebration and a Hold let go;
+- the finalists' picks' focus ring still cut by 1 px; the header's moon overflowing on the upright tablet (820 px); after the night is ended early, the state still names a next round.
 
 **Follow-ups the agents named:**
 - The canvas boards aren't redrawn for F33–F77: Consola-Pestanyes-Noves (Estat, Cerca, Futur), the claim pad's «Torna a la quina», the Break and the intro, the projector's played cards, ring and sky; the D386 icon board still shows the old maskable framing (D236).
-- The 0.1.6 deploy's phone check waits for the GameRoom's quota reset at 00:00 UTC on 1 Dec.
+- The phone check in production (0.1.6's and 0.1.7's deploys) waits for the GameRoom's quota reset at 00:00 UTC on 1 Dec.
 - The engine's automatic Check queue and the cue's «more» don't look at the claim's kind (F64): harmless while only the current kind's claims are undecided.
 - Two error tracks have no cover in their files (Directed by Robert B. Weide, Windows Error Remix).
 - On a phone console, the Break's and the intro's cluster with the pads takes most of the screen, and the column above scrolls.
 - Futur's pill squeezes long titles (the verify's nit).
 - The design system page's dark theme: B4's custom-colour chips can't be read (from before).
 - Vite's dev server in a worktree with linked node_modules refuses the fonts (403), so dev-server screenshots may show fallback fonts; built pages served by the relay are fine.
-- From the 0.1.7 builds: «Torna a la quina» is 17 px in the compact layout (upright and phone); the finalists' picks scroller cuts the focus ring; the phone's checked-card panel is clipped; a pad's hold refused because another sender holds Aguanta says nothing; a tablet that starts a finale replaces another console's silently; switching the fail fanfare off while it plays leaves one 3.5 s silence.
-- D426's GLOSSARY lines and doc fixes (Round, In play, Break, Intro, Heat, Phase; event.md's night steps and the running order) come with its build.
-- Not seen: the iPad's own time picker (12- or 24-hour), the crossfade and the busy dots on real hardware, the Wii on real hardware, the sky tiles' memory on a 3× phone, an online phone faking out through the deployed cloud, and any of it by ear.
+- From the 0.1.7 builds (the compact «Torna a la quina» and the picks' focus ring fixed in 0.1.8): the phone's checked-card panel is clipped; a pad's hold refused because another sender holds Aguanta says nothing; a tablet that starts a finale replaces another console's silently; switching the fail fanfare off while it plays leaves one 3.5 s silence.
+- From the Break's model (D437): an ADR («out of play»: the record's and the wire's round is the last one started) is offered; the phones' «Fi» through the real cloud is unchecked until 0.1.8's cloud deploy; the fallback for an older engine's state goes after 27 Dec.
+- From the hang watchdog (D438): the real show's restart time is unmeasured (the fake show restarts in under 1 s); a real lid-close sleep is covered only by unit tests; node-web-audio-api stays 2.3.0 until upstream's fix (web-audio-api-rs PR #635, or a 2.4.0).
+- From F77 (D433): switching to the victory track during the 2 s plaque, after the app's fanfare played, brings the track's own fanfare 1.2 s into the Celebration; the track's own fanfare plays at the victory level (−6 dB). data/media/README.md (the user's folder) still needs its line on the flag file.
+- From the clients' limits (D435): on release a volume slider may show its value jump back for up to 100 ms (unseen); E2 notifies on each of the link's restarts before E2b (left); the E4c and E2b banners haven't been seen rendered in the Swift app; the phones' new waits are untried against the real cloud.
+- From D427: a first snapshot slower than 3 s (slow 4G at the venue) shows the greyed cards with «Sense connexió» for a moment; the cards from the static data show side 1 only.
+- Not seen: the iPad's own time picker (12- or 24-hour), the crossfade and the busy dots on real hardware, the Wii on real hardware, the sky tiles' memory on a 3× phone, an online phone faking out through the deployed cloud, the real show hanging and coming back, and any of it by ear (F72's and F77's fanfares and fail songs included).
 
 ## The plan
 

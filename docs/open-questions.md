@@ -108,11 +108,11 @@ Today an unlocked Pace set in a Break goes back to the default at the next Shuff
 ### U286 · The resume code in a Break (D426)
 Today a resume code taken in a Break brings the finished round back in play: a bug either way.
 - (a) A Break code: a replacement laptop comes back into the Break after Quina N.
-- (b) No code in a Break: the replacement starts the next round with «Introducció».
+- (b) No code in a Break: the replacement starts the next round with «Introducció» (the build agent's recommendation, the simpler before the night).
 
 ### U287 · The header's end flag in a Break (D426)
 To answer on a board, side by side. The Drift chip is hidden there either way.
-- (a) When the next round should end, as at the doors.
+- (a) When the next round should end, as at the doors (what D437's Schedule shows now; the build agent's recommendation).
 - (b) Nothing until its Shuffle.
 
 ### U288 · The phones' Cartrons in a Break (D426)
@@ -128,6 +128,11 @@ From the press until the next track takes over, its three busy dots take the ski
 The Mario Kart low-place fail song opens with a 6 s phrase, fades to near silence, then starts its loop, like the 1st-place track's own fanfare; so a failed Check probably plays the Failure fanfare and then a second jingle. The repo's audio list also names a "Grand Prix - Low Place (Fanfare Only)" stinger.
 - (a) Mark it as having its own fanfare, so the app's Failure fanfare doesn't play before it (the build agent's recommendation, once someone has listened to its first 7 s).
 - (b) Keep the Failure fanfare before it.
+
+### U291 · The coming round's Schedule without first plays (D437)
+Between rounds the Schedule estimates when the coming round will end, for the console's flag and moon and the phones' «Fi». A song heard for the first time in the night plays longer (about 22 s against 14 s, D174), and the estimates for a round in play count those first plays. As built, the coming round is estimated as round 1 always was at the doors, without them, so the doors' times read as before. Either way the estimate corrects itself once the round is in play.
+- (a) Leave the first plays out (built; the build agent's and the questions page's recommendation).
+- (b) Count them, as for a round in play: a little more accurate; the doors' flag moves about 6 min later and the moon about 2 min, once.
 
 ### U260 · Repeat or phrase loop for a song left playing, the Line's Celebration and the Check's reveals (F27)
 The user (29 Nov), on a Celebration's song: "the song plays in a loop, but this kind of loop is not what i meant, i want the song to play to the end, and then start again, not loop a segment of the song. Check if other places also use this loop wrong, so i decide what kind of loop i want, and we also should define in glosary." Today every song the presenters let play (Aguanta, Parlem, the claim pad's hold, manual advance, Enrere, the safety net) repeats its last 8-bar phrase (else 4 bars) once it's within 40 s of its end; the Line's Celebration repeats 8 bars from the Winning song's hook from its start, with no crossfade; the Check's ✓ and ✗ reveals repeat like Aguanta (D314, D319). No decision records the user choosing the phrase loop: "loops if needed" (R2-Q31, D239) named no kind, and D319's own words ("if the song ends, it starts again") are a Repeat.
