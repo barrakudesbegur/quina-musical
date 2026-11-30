@@ -57,7 +57,8 @@ export interface DefaultActionInput {
   flow: FlowFields;
   nowMs: number;
   plan: GamePlan | null;
-  /** The thumb cluster's Següent is enabled (logic/scene.ts controlsModel: not during a Spin). */
+  /** Next as the default action is enabled (logic/scene.ts controlsModel's `next.byDefault`: not during a Spin, a
+   *  Suspens or Aguanta; the screen's Següent takes a press during Aguanta, F41, the remote's A doesn't). */
   nextEnabled: boolean;
   /** Whether a command would be accepted now (ConsoleModel.can). */
   can: (cmd: AnyCommandName) => boolean;

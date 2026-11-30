@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES, baseState } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
-import { canSend, controlsModel, nextBlocked, sceneAllows, sceneContext } from '../../../../console/logic/scene.ts';
+import { canSend, controlsModel, nextBlocked, sceneAllows, sceneContext, stayOn } from '../../../../console/logic/scene.ts';
 import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
 import { talkMode } from '../../../../console/logic/check.ts';
 import { talkTap } from '../../../../console/wii/mapping.ts';
@@ -42,14 +42,24 @@ test('an open Suspense: Suspense lands it; Next waits (D133)', () => {
   assert.equal(c.suspense.enabled, true);
 });
 
-test('Aguanta blocks Next; Parlem does not, since Next ends it (D133, D142)', () => {
-  assert.equal(nextBlocked(FIXTURES.stay(NOW).state), true);
-  assert.equal(controlsModel(fixture('stay')).next.enabled, false);
+test('a Suspens blocks Next (D133); Parlem and Aguanta do not, since Next ends them (F41: Aguanta stops only the auto-advance)', () => {
+  assert.equal(nextBlocked(FIXTURES.stay(NOW).state), false);
+  assert.equal(controlsModel(fixture('stay')).next.enabled, true, 'the screen\'s Següent ends Aguanta');
   assert.equal(nextBlocked(FIXTURES.hold(NOW).state), false);
   assert.equal(controlsModel(fixture('hold')).next.enabled, true);
   assert.equal(nextBlocked(FIXTURES.suspense(NOW).state), true);
+  assert.equal(controlsModel(fixture('suspense')).next.enabled, false);
   assert.equal(nextBlocked(FIXTURES.play(NOW).state), false);
   assert.equal(nextBlocked(null), false);
+});
+
+test('Next as the default action (the Wii\'s A, the → key, the Mac\'s ⏭) still waits through Aguanta, as before F41', () => {
+  assert.equal(stayOn(FIXTURES.stay(NOW).state), true);
+  assert.equal(controlsModel(fixture('stay')).next.byDefault, false);
+  assert.equal(stayOn(FIXTURES.hold(NOW).state), false);
+  assert.equal(controlsModel(fixture('hold')).next.byDefault, true);
+  assert.equal(controlsModel(fixture('play')).next.byDefault, true);
+  assert.equal(controlsModel(fixture('suspense')).next.byDefault, false);
 });
 
 test('Pausa from Aguanta: Next plays the transition (D128), as the engine lets it', () => {
@@ -57,6 +67,7 @@ test('Pausa from Aguanta: Next plays the transition (D128), as the engine lets i
   const paused = { ...stay, pause: { sinceMs: NOW, overlay: true } };
   assert.equal(nextBlocked(paused), false);
   assert.equal(controlsModel(input(paused)).next.enabled, true);
+  assert.equal(controlsModel(input(paused)).next.byDefault, true, 'A ends Pausa from Aguanta, as before');
 });
 
 test('a Celebration: Parlem ducks its music (D117); Aguanta has nothing to hold there', () => {

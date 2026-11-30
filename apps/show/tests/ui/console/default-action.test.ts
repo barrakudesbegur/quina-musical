@@ -14,7 +14,7 @@ const NOW = 1_800_000_000_000;
 function input(state: FlowState | null, nowMs = NOW, plan: GamePlan | null = null): DefaultActionInput {
   const flow = flowOf(state);
   const controls = { state, flow, online: true };
-  return { state, flow, nowMs, plan, nextEnabled: controlsModel(controls).next.enabled, can: (cmd: AnyCommandName) => canSend(cmd, controls) };
+  return { state, flow, nowMs, plan, nextEnabled: controlsModel(controls).next.byDefault, can: (cmd: AnyCommandName) => canSend(cmd, controls) };
 }
 const of = (name: string, nowMs = NOW) => defaultAction(input(FIXTURES[name](NOW).state, nowMs));
 

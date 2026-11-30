@@ -17,7 +17,9 @@
   The throw songs' taps are logic/throw-songs.ts. Parlem and Aguanta are one pair (logic/hold-modes.ts): a tap on the active one releases
   it, a tap on the other switches (`hold { on, duck }`). Each has a second level on a strip along its
   bottom, reached by holding it (HoldModeButton, on the generic TwoLevelButton): Parlem → Pausa (`pause`), Aguanta → Suspens (`suspense`,
-  landing when let go). Següent stays at the bottom, under the thumbs.
+  landing when let go). Següent stays at the bottom, under the thumbs. During Aguanta it takes a press, which ends Aguanta
+  and starts the Spin (the user's F41: Aguanta stops the auto-advance, not a press); the remote's A, the → key and the
+  Mac's ⏭ (the default action) still wait through it, as before (logic/scene.ts, `next.byDefault`).
   While a Wii remote is connected each button shows its Wii button (WiiBadge): 1·2 held on Enrere, −+ and B on
   Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Comença la quina»)
   when it's the default action. The big buttons never wear the orange ring (the user's F35): it marks the one control A

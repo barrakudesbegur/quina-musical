@@ -723,7 +723,7 @@ export const S = {
 
   /** The laptop's Plan B keys, from the mixer README's "Show keys". */
   showKeys: [
-    { keys: '→ / Retorn', action: 'Següent (no durant Aguanta ni el suspens)' },
+    { keys: '→ / Retorn', action: 'Següent (no durant el suspens; durant Aguanta, l\'acaba)' },
     { keys: '←', action: 'Enrere' },
     { keys: 'Espai', action: 'Parlem / Reprèn' },
     { keys: 'S', action: 'Suspens' },

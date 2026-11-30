@@ -32,7 +32,7 @@ const state = (name: string): ShowState => FIXTURES[name](NOW).state;
 function input(s: FlowState | null): DefaultActionInput {
   const flow = flowOf(s);
   const controls = { state: s, flow, online: true };
-  return { state: s, flow, nowMs: NOW, plan: SAMPLE_PLAN, nextEnabled: controlsModel(controls).next.enabled, can: (cmd: AnyCommandName) => canSend(cmd, controls) };
+  return { state: s, flow, nowMs: NOW, plan: SAMPLE_PLAN, nextEnabled: controlsModel(controls).next.byDefault, can: (cmd: AnyCommandName) => canSend(cmd, controls) };
 }
 
 test('the tabs: Estat, Cerca, Futur, Premis, Efectes (D187); Dempeus takes Estat\'s place in the Desgraciat round', () => {

@@ -233,7 +233,7 @@ export class ConsoleModel {
       flow: this.show.flow,
       nowMs: this.show.now,
       plan: this.plan,
-      nextEnabled: this.controls.next.enabled,
+      nextEnabled: this.controls.next.byDefault,
       can: (cmd) => this.can(cmd),
       pad: this.pad ? { claim: this.padClaim } : null,
       finalePad: this.finalePad ? { command: this.finaleCommand } : null,

@@ -110,7 +110,7 @@ export class RelayConsole implements WiiHost, RelayListener {
     const state = this.current;
     const flow = flowOf(state);
     const input = { state, flow, online: this.online() };
-    return defaultAction({ state, flow, nowMs: this.now(), plan: this.plan, nextEnabled: controlsModel(input).next.enabled, can: (cmd) => canSend(cmd, input) });
+    return defaultAction({ state, flow, nowMs: this.now(), plan: this.plan, nextEnabled: controlsModel(input).next.byDefault, can: (cmd) => canSend(cmd, input) });
   }
 
   shake(): boolean {

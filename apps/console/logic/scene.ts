@@ -31,7 +31,13 @@ export interface ControlsInput {
 export interface ControlsModel {
   /** Commands can reach a running show at all. */
   live: boolean;
-  next: { enabled: boolean };
+  /**
+   * Següent: `enabled` is the cluster's button on the screen, which Aguanta doesn't block (the user's F41: Aguanta stops
+   * the auto-advance, not a press; the engine takes the press and ends Aguanta). `byDefault` is Next as the default
+   * action (logic/default-action.ts: the Wii's A, the → key, the Mac's ⏭), which Aguanta still blocks, so the remote
+   * sends what it sent before F41 (B held is Aguanta, and A with it Suspens, D145, D148).
+   */
+  next: { enabled: boolean; byDefault: boolean };
   hold: { enabled: boolean; holding: boolean };
   /** Aguanta: as Parlem, but a Celebration, a Check or the Break has nothing for it to hold (nothing lands there). */
   stay: { enabled: boolean };
@@ -47,12 +53,17 @@ export function canSend(cmd: AnyCommandName, { state, flow, online }: ControlsIn
 }
 
 /**
- * Nothing lands while B is held (D133, D142): Next is refused (`nextBlocked`) during Aguanta and while a Suspens is on.
- * Parlem doesn't block it: Next ends Parlem. During Pausa Next plays the transition, from Aguanta too (D128).
+ * Next is refused (`nextBlocked`) while a Suspens is on: it lands when B is let go (D133). Parlem doesn't block it (Next
+ * ends Parlem), nor does Aguanta since F41 (a press ends Aguanta and starts the Spin). During Pausa Next plays the
+ * transition (D128).
  */
-export function nextBlocked(state: Pick<ShowState, 'status' | 'hold' | 'suspense' | 'pause'> | null): boolean {
-  if (!state) return false;
-  return state.suspense != null || (state.pause == null && state.status === 'hold' && state.hold?.ducked === false);
+export function nextBlocked(state: Pick<ShowState, 'suspense'> | null): boolean {
+  return state?.suspense != null;
+}
+
+/** Aguanta is on (the Stay: a Hold that doesn't duck), outside Pausa. */
+export function stayOn(state: Pick<ShowState, 'status' | 'hold' | 'pause'> | null): boolean {
+  return state != null && state.pause == null && state.status === 'hold' && state.hold?.ducked === false;
 }
 
 /** In a Check, Enrere acts only while revealing (D127, D134): never once its cue is on screen, nor while a shared
@@ -67,9 +78,10 @@ export function controlsModel(input: ControlsInput): ControlsModel {
   // A normal Spin is running: Next would be refused as `busy`.
   const spinning = state?.status === 'transition' && !suspenseOpen;
   const somethingToUndo = state !== null && (state.queue.position >= 0 || state.transition !== null || suspenseOpen);
+  const next = canSend('next', input) && !spinning && !nextBlocked(state);
   return {
     live,
-    next: { enabled: canSend('next', input) && !spinning && !nextBlocked(state) },
+    next: { enabled: next, byDefault: next && !stayOn(state) },
     hold: { enabled: canSend('hold', input), holding: state?.status === 'hold' },
     stay: { enabled: canSend('hold', input) && input.flow.scene !== 'celebration' && input.flow.scene !== 'check' && input.flow.scene !== 'interval' },
     suspense: { enabled: canSend('suspense', input) && !spinning, open: suspenseOpen },
