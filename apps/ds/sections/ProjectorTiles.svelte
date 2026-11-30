@@ -19,7 +19,7 @@
     { songId: 60, note: 'one long word: under the floor at 4:3, never broken' },
     { songId: 9999, title: 'Busco un centro de gravedad permanente', artist: 'Franco Battiato', note: 'the longest of 2026, its cover missing: the words take its column' },
   ];
-  const songOf = (s: (typeof SONGS)[number]) => ({ songId: s.songId, title: s.title ?? FIXTURE_SONGS[s.songId]?.[0] ?? null, artist: s.artist ?? FIXTURE_SONGS[s.songId]?.[1] ?? null });
+  const songOf = (s: (typeof SONGS)[number]) => ({ songId: s.songId, atMs: 0, title: s.title ?? FIXTURE_SONGS[s.songId]?.[0] ?? null, artist: s.artist ?? FIXTURE_SONGS[s.songId]?.[1] ?? null });
 
   function tile(song: (typeof SONGS)[number]) {
     return (node: HTMLElement) => {
