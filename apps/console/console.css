@@ -2238,8 +2238,8 @@
   --button-head-gap: var(--space-3);
 }
 
-/* A break's slim line along the top (D195): the name and its note on the left, the time on the right while it's on,
-   and a thinner strip under them */
+/* A break's slim line along the top (D195): the name and its note on the left, and a thinner strip under them (F46: no
+   time bar) */
 .throw-button[data-layout='line'] {
   --button-min-height: 0;
   --button-pad-block: var(--space-1);
@@ -2253,10 +2253,10 @@
 
 .throw-button[data-layout='line'] .button__body {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    'name time'
-    'note time';
+    'name'
+    'note';
   align-items: center;
   justify-items: start;
   column-gap: var(--space-4);
@@ -2271,14 +2271,6 @@
 .throw-button[data-layout='line'] .button__note {
   grid-area: note;
   padding-left: calc(2.25rem + var(--space-2));
-}
-
-.throw-button[data-layout='line'] .two-level__meter {
-  --meter-width: min(100%, 20rem);
-  --meter-pad: 14px 14px 7px;
-  grid-area: time;
-  justify-self: end;
-  min-width: 13rem;
 }
 
 /* The top row (the last round): compact, the icon over the name, no strip; the fill sweeps the whole button */
@@ -2407,22 +2399,16 @@
     --two-level-strip-icon: 1rem;
   }
 
-  /* One row: the name, its note beside it; while the song plays, its time on a row of its own under them */
+  /* One row: the name, its note beside it */
   .throw-button[data-layout='line'] .button__body {
-    grid-template-areas:
-      'name note'
-      'time time';
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'name note';
     column-gap: var(--space-3);
   }
 
   .throw-button[data-layout='line'] .button__note {
     padding-left: 0;
     text-align: start;
-  }
-
-  .throw-button[data-layout='line'] .two-level__meter {
-    justify-self: stretch;
-    min-width: 0;
   }
 
   .thumb-cluster__slot--next .thumb-cluster__intro {

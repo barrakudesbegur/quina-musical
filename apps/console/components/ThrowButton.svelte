@@ -3,11 +3,11 @@
   (packages/ui/components, A3) with the engine's side. A tap starts the song, stops it while it plays and resumes it;
   holding it past CONSOLE.escalateHoldMs plays it again from its hook (hook throw-hold), on the «Des del principi»
   strip. While its song plays the button is on: sunk, its stripes panning (hook throw-on); idle or stopped it has no
-  pattern, like every other button (R3, #20). While it's on, the big one shows its time from the hook: ♪ or ‖, the
-  time, a bar with the drop's mark («Llançament» only: «Tempesta» starts at the drop) and its length
-  (logic/throw-songs.ts throwProgress); idle, no song name (the user: the banner was unnecessary).
-  `variant`: big (the big bottom place), line (a break's slim line along the top, D195: the name and its note on the
-  left, the time on the right, the strip under them) or top (the last round's top row, between «Enrere» and
+  pattern, like every other button (R3, #20). It shows no player, no time bar (the user's F46, 30 Nov: "the llancament
+  and storm buttons dont need to show a player"): its name, its tap's note and the strip; its time is only spoken
+  (`how`). Idle, no song name (the user: the banner was unnecessary).
+  `variant`: big (the big bottom place), line (a break's slim line along the top, D195: the name and its note in one
+  row, the strip under them) or top (the last round's top row, between «Enrere» and
   «Comprovar»: no strip, the fill sweeps the whole button). The layouts are console.css's (`.throw-button`).
   Its icon is the preset's (actions.ts): crossed swords or a cloud raining corn, in the outline look like the other big
   buttons' (D245). Only on the tablet: no Wii keys, and A never plays it. Hooks: data-testid="throw-button" or
@@ -37,7 +37,7 @@
   const songState = $derived(throwButtonState(info, song));
   const enabled = $derived(model.can(song));
   const note = $derived(songState === 'playing' ? S.throws.stop : songState === 'stopped' ? S.throws.resume : songState === 'other' ? t.replace : t.start);
-  // Its time while it's on (the bar), on the show's clock.
+  // Its time while it's on, spoken only (F46: no player on the button), on the show's clock.
   const time = $derived(info && info.song === song ? throwProgress(info, model.show.now) : null);
   const clock = $derived(time ? S.throws.time(throwClock(time.atSec), throwClock(Math.round(time.totalSec))) : null);
 
@@ -56,15 +56,6 @@
   sub={t.sub}
   note={variant === 'top' ? null : note}
   level2={variant === 'top' ? null : preset.level2}
-  meter={time && variant !== 'top'
-    ? {
-        fraction: time.fraction,
-        start: throwClock(time.atSec),
-        end: throwClock(Math.round(time.totalSec)),
-        marker: time.dropAt !== null ? { at: time.dropAt, label: S.throws.drop } : null,
-        icon: songState === 'playing' ? 'music' : 'pause',
-      }
-    : null}
   active={songState === 'playing' ? 1 : null}
   canEscalate={enabled}
   disabled={!enabled}

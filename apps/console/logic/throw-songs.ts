@@ -5,7 +5,7 @@
 // replaces it. Only on the tablet: no Wii button, and A never plays them. Where they show is the cluster's layout
 // (logic/cluster-layout.ts). Pure.
 //   - what each button says now, from the state's `throwSong`;
-//   - its time while it's on (the board's bar), from `throwSong.posSec` at `sinceMs` and the show's clock.
+//   - its time while it's on (spoken; F46: no bar), from `throwSong.posSec` at `sinceMs` and the show's clock.
 import type { ShowState, ThrowInfo, ThrowSong } from '@quina/protocol';
 import type { TwoLevelAction } from '../../../packages/ui/components/hold/two-level.ts';
 
@@ -36,16 +36,12 @@ export function throwCommand(song: ThrowSong, action: TwoLevelAction): ThrowComm
   return null;
 }
 
-/** A throw song's time on its button (the board's bar), counted from its hook: a tap starts it there. */
+/** A throw song's time, counted from its hook (a tap starts it there): spoken on its button (F46: no bar is drawn). */
 export interface ThrowProgress {
   /** Seconds since its hook, now. */
   atSec: number;
   /** From its hook to its end. */
   totalSec: number;
-  /** How much of it has played (0..1). */
-  fraction: number;
-  /** Where its drop is (0..1), or null when it starts at its drop (the storm) or the drop isn't ahead of its hook. */
-  dropAt: number | null;
 }
 
 /** Where the song on now is at `nowMs` (the show's clock): playing, it moves on from `posSec` at `sinceMs`; stopped, it
@@ -53,14 +49,7 @@ export interface ThrowProgress {
 export function throwProgress(info: ThrowInfo, nowMs: number): ThrowProgress {
   const totalSec = Math.max(0, info.durationSec - info.startSec);
   const posSec = info.playing ? info.posSec + Math.max(0, nowMs - info.sinceMs) / 1000 : info.posSec;
-  const atSec = Math.min(totalSec, Math.max(0, posSec - info.startSec));
-  const drop = info.dropSec - info.startSec;
-  return {
-    atSec,
-    totalSec,
-    fraction: totalSec > 0 ? atSec / totalSec : 0,
-    dropAt: drop > 0 && drop < totalSec ? drop / totalSec : null,
-  };
+  return { atSec: Math.min(totalSec, Math.max(0, posSec - info.startSec)), totalSec };
 }
 
 /** A time on the button, as on a player: 0:42, 3:33 (whole seconds, rounded down so it never runs ahead). */

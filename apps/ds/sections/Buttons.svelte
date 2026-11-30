@@ -25,7 +25,6 @@
   const noop = () => {};
   /** A Suspens's strip keys while the shake is on: «×3 / B+A» (D-j). */
   const SHAKE_OR = { keys: ['shake'], size: 'sm', or: WII.suspense } as const;
-  const meter = { fraction: 0.2, start: '0:44', end: '3:33', marker: { at: 0.32, label: 'Drop' }, icon: 'music' } as const;
   const padItems = (names: readonly string[], arms = false) =>
     names.map((id, i) => ({ id, label: id, wii: arms && i < 4 ? { keys: [(['up', 'right', 'down', 'left'] as const)[i]], size: 'sm' as const } : null }));
   const ART = ['star', 'trophy', 'drum', 'music', 'speaker-loud', 'warning', 'cup', 'flag-finish', 'gift', 'sun'] as const;
@@ -64,7 +63,7 @@
     A tap is level 1, a hold escalates to level 2 on the strip at its foot, in its own palette (D-k). Off has no
     pattern; level 1 on pans the stripes; level 2 on fills the strip with the full colour, its words in Londrina, while the
     body pans the stripes; locked on pans the zigzag, never the stripes, with a bare padlock at half opacity (R3,
-    #17–#23, 2b853e91; the board's look, 28 Nov). The Throw's two buttons are the same component with a meter; their icons are line icons in the outline look (D245).
+    #17–#23, 2b853e91; the board's look, 28 Nov). The Throw's two buttons are the same component, with no player on them (F46); their icons are line icons in the outline look (D245).
     The Check's «Destapa» too (D368): <code>children</code> carry the next song, and level 2, «Seguides», runs by itself
     (<code>busy</code>: the three dots) until a tap stops it.
   </p>
@@ -101,8 +100,8 @@
   <div class="ds-gallery__grid ds-gallery__grid--wide ds-buttons__tall">
     {#snippet r1()}<TwoLevelButton {...ACTIONS.throw} label="Llançament" note="toca: sona el llançament" />{/snippet}
     {@render cell('idle: its colour, no stripes (#20)', r1)}
-    {#snippet r2()}<TwoLevelButton {...ACTIONS.storm} label="Tempesta" sub="de blat de moro" note="toca: atura" active={1} {meter} />{/snippet}
-    {@render cell('playing: sunk, stripes panning, the meter with the drop', r2)}
+    {#snippet r2()}<TwoLevelButton {...ACTIONS.storm} label="Tempesta" sub="de blat de moro" note="toca: atura" active={1} />{/snippet}
+    {@render cell('playing: sunk, stripes panning; no player (F46)', r2)}
     {#snippet r3()}<TwoLevelButton {...ACTIONS.storm} label="Tempesta" sub="de blat de moro" level2={null} />{/snippet}
     {@render cell('no strip (level2 null): the hold sweeps the whole body', r3)}
   </div>

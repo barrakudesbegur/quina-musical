@@ -631,9 +631,8 @@ export const S = {
     restart: 'Des del principi',
     /** Spoken: what each gesture does. */
     howTo: (tap: string) => `${tap}; mantén per tornar a començar des del principi`,
-    /** While it's on: its time from the hook, and its length (the button's bar). */
+    /** While it's on: its time from the hook, and its length (spoken on the button; F46: no bar). */
     time: (at: string, total: string) => `${at} de ${total}`,
-    drop: 'Drop',
     /** The music panel while a throw song plays over the set's music. */
     nowPlaying: CA.nowPlaying,
     under: (title: string) => `A sota, «${title}»: torna a pujar quan s'acabi.`,

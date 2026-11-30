@@ -23,7 +23,7 @@
     when there is one), absolutely placed so it never moves the words (the console's Parlem and Aguanta, F39);
   - `level2={null}`: no strip; the hold's light sweeps the whole body (the last round's top row).
   `pulse` (0..1) makes the strip pulse while level 2 is on, faster towards 1 (hook suspense-hold); `timer` is the
-  strip's countdown text; `meter` a time bar in the body (a Throw song's position); `busy` steps Button's three dots
+  strip's countdown text; `busy` steps Button's three dots
   after the label (a level that runs by itself: «Destapant…»); `children`, free content under the note (the Check's
   «Destapa» carries the next song, D368). Structure as Button's
   (button.css): the <button> is `ds-pushable`, `.button__piece` (`ds-piece`) sinks.
@@ -37,7 +37,7 @@
   import { HoldGesture } from './hold/gesture.svelte.ts';
   import { TWO_LEVEL_IDLE, twoLevel, twoLevelProgress, type TwoLevelState } from './hold/two-level.ts';
   import { useDs } from './providers.ts';
-  import type { ButtonColor, ButtonSize, IconName, Level2, Meter, Pattern, Ring, UiSound, WiiKeySpec } from './types.ts';
+  import type { ButtonColor, ButtonSize, IconName, Level2, Pattern, Ring, UiSound, WiiKeySpec } from './types.ts';
   import './button.css';
   import './two-level.css';
 
@@ -67,7 +67,6 @@
     pulse?: number | null;
     /** What the hold does, for screen readers; by default «Mantén premut per passar a <level 2>». */
     how?: string | null;
-    meter?: Meter | null;
     /** Something runs by itself: Button's three dots step after the label. */
     busy?: boolean;
     /** Free content in the body, under the note. */
@@ -107,7 +106,6 @@
     timer = null,
     pulse = null,
     how = null,
-    meter = null,
     busy = false,
     children,
     sound = 'big',
@@ -203,17 +201,6 @@
         {#if busy}<span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>{/if}
       </span>
       {#if note}<span class="button__note" id="{uid}-note">{note}</span>{/if}
-      {#if meter}
-        <span class="two-level__meter" aria-hidden="true">
-          {#if meter.icon}<span class="two-level__meter-icon"><Icon name={meter.icon} /></span>{/if}
-          <span class="two-level__meter-time">{meter.start}</span>
-          <span class="two-level__bar">
-            <span class="two-level__bar-fill" style="--at: {meter.fraction}"></span>
-            {#if meter.marker}<span class="two-level__mark" style="--mark: {meter.marker.at}"><span>{meter.marker.label}</span></span>{/if}
-          </span>
-          <span class="two-level__meter-total">{meter.end}</span>
-        </span>
-      {/if}
       {@render children?.()}
       {#if !level2}<span class="two-level__percent" aria-hidden="true">{CA.controls.percent(Math.round(hold.progress * 100))}</span>{/if}
     </span>

@@ -163,19 +163,6 @@ export interface Level2 {
   wii?: WiiKeySpec | null;
 }
 
-/** A time bar drawn inside a TwoLevelButton's body (a Throw song's position): its fill, the two times, a mark. */
-export interface Meter {
-  /** How far, 0..1. */
-  fraction: number;
-  /** The time so far, and the length («0:44», «3:33»). */
-  start: string;
-  end: string;
-  /** A mark on the bar (the drop), at 0..1, with its word over it. */
-  marker?: { at: number; label: string } | null;
-  /** The state's icon before the time (music notes while it plays, the pause bars while stopped). */
-  icon?: IconName | null;
-}
-
 /** A SoundPad cell (A9): its id, its name (never drawn: the accessible name and tooltip, D35), its remote key. */
 export interface SoundPadItem {
   id: string;
