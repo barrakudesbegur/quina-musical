@@ -39,14 +39,15 @@
     return { show: { state, flow: flowOf(state), now, demo: true } };
   }
 
-  /** The Break's panels also read the plan and ask what they may send (nothing is sent from the gallery). */
-  const breakStub = (fixture: string) => ({ ...stub(fixture), plan: SAMPLE_PLAN, can: () => true, act: () => null });
+  /** The Break's panels also read the plan and ask what they may send (nothing is sent from the gallery). `pressable`:
+   *  a press is taken as sent, so «Salta la cançó» shows its busy look (on the gallery's still clock it stays busy). */
+  const breakStub = (fixture: string, { pressable = false } = {}) => ({ ...stub(fixture), plan: SAMPLE_PLAN, can: () => true, act: () => (pressable ? 'gallery' : null) });
   const BREAK = [
     { caption: 'the Break’s «Ara sona» at about the tablet’s column (1180 × 820): the song keeps its 10rem, so «Descans | Pausa» and «Salta la cançó» go together under it, the skip still at the picker’s right (F49); one line each, cut with an ellipsis', model: breakStub('interval'), panel: 'music', look: null },
     { caption: '«Llançament» playing over it: its cover, and its chip starting the artist’s line, so the panel keeps its height; the skip hides and keeps its place (F48)', model: breakStub('intervalThrow'), panel: 'music', look: null },
     { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time', look: null },
     { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57)', model: breakStub('interval'), panel: 'prizes', look: null },
-    { caption: 'on a wider column all on one row; «Salta la cançó» keeps its busy dots’ room, so a press never moves the row (music-skip)', model: breakStub('interval'), panel: 'music', look: 'wide' },
+    { caption: 'on a wider column all on one row; press «Salta la cançó»: busy, its three dots take its icon’s place, so it never changes its size nor moves the row (music-skip)', model: breakStub('interval', { pressable: true }), panel: 'music', look: 'wide' },
     { caption: 'the prizes with less room than they need (the tablet’s Break): they scroll inside the panel, fading out at an edge with more beyond it (list-fade), never cut silently', model: breakStub('interval'), panel: 'prizes', look: 'short' },
   ] as const;
 

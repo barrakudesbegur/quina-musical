@@ -11,13 +11,14 @@
   In a break (the Interval scene), a picker of which set plays (D228, `intervalSet`): «Descans | Pausa», the
   SegmentedControl (B2, BREAK_SET_OPTIONS, size s) showing the engine's `intervalMusic.set`; each break starts on the
   breaks' own. «Salta la cançó» is a plain button at its right (F49: "salta canco can be just a button, and at the right
-  of the pool selector, not over it"), in the DS's busy look (held down, its three dots stepping) from the press until
-  the new track takes over (its `sinceMs` changes), or CONSOLE.intervalSkipBusyMs at most. The cover crossfades when the
-  track (or the throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip, music-cover-swap.
+  of the pool selector, not over it"), in the DS's busy look (held down, its three dots stepping, here in its icon's
+  place) from the press until the new track takes over (its `sinceMs` changes), or CONSOLE.intervalSkipBusyMs at most.
+  The cover crossfades when the track (or the throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip,
+  music-cover-swap.
   Layout: the song keeps a usable width (10rem); where the picker and the skip don't fit beside it (the tablet's
   1180 × 820), the two go together to a row of their own under the song, the skip still at the picker's right; on a
-  narrow panel (a phone) that row runs under the cover too. Nothing in the panel moves while it plays: the skip keeps
-  its busy dots' room (not on a phone, which has none to spare), and its place while a throw song hides it.
+  narrow panel (a phone) that row runs under the cover too. Nothing in the panel moves while it plays: the skip's busy
+  dots take its icon's room (its size never changes), and it keeps its place while a throw song hides it.
 -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
@@ -173,21 +174,16 @@
     --button-icon-size: 1.125rem;
   }
 
-  /* music-skip: the busy dots' room stays while it isn't busy, so a press never widens it (it moved the picker and the
-     title about 30 px, twice a skip). The room is the dots' own box (packages/ui/components/button.css › .button__dots:
-     three 1em dots and two 0.3em gaps at 0.3 of the label size), after the head's gap as theirs. */
-  .interval-music__side :global(.interval-music__skip:not([aria-busy]) .button__head)::after {
-    content: '';
-    flex: none;
-    inline-size: 3.6em;
-    font-size: calc(var(--button-label-size) * 0.3);
+  /* music-skip: busy, its three dots take the icon's place, as wide as it (button.css › .button__dots: three 1em dots
+     and two 0.3em gaps, 3.6em), so a press never changes the button's size nor moves its words. After the words they
+     widened it about 30 px, moving the picker and the title twice a skip, and pushed the phone's off its panel. */
+  .interval-music__side :global(.interval-music__skip[aria-busy] .button__icon) {
+    display: none;
   }
 
-  /* A phone has no room for it (the picker and the skip already fill the panel): there the dots still widen it */
-  @container (inline-size < 30rem) {
-    .interval-music__side :global(.interval-music__skip:not([aria-busy]) .button__head)::after {
-      content: none;
-    }
+  .interval-music__side :global(.interval-music__skip .button__dots) {
+    order: -1;
+    font-size: calc(var(--button-icon-size) / 3.6);
   }
 
   /* Under a throw song: hidden, its place kept */
