@@ -301,6 +301,8 @@ function forwardedEventError(event: unknown): string | null {
       if (!(event.spinSeed === undefined || isTime(event.spinSeed))) return 'transition.scheduled.spinSeed must be a number';
       // The landing song, public from the Spin's start (D277, U206); an older engine sends none.
       if (isRecord(event.drum) && !(event.drum.targetId === undefined || isCount(event.drum.targetId))) return 'transition.scheduled.drum.targetId must be a song id';
+      // The Spin's fake-out (F61): its decoy's side or null; an older engine sends none.
+      if (!(event.fakeOut === undefined || event.fakeOut === null || event.fakeOut === -1 || event.fakeOut === 1)) return 'transition.scheduled.fakeOut must be -1, 1 or null';
       return null;
     case 'suspense.started':
       return isTime(event.spinStartAtMs) ? null : 'suspense.started needs spinStartAtMs';

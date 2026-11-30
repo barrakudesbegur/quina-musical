@@ -15,6 +15,7 @@
 // Times are epoch ms on the cloud's clock. Every message carries `nowMs` (the cloud's clock when it was sent),
 // so a phone estimates its own offset as `nowMs - Date.now()` on arrival.
 import { PROTOCOL_VERSION, type ProtocolVersion, type RoundKind, type ShowScene, type WinKind } from './vocabulary.ts';
+import type { FakeOutSide } from './drum.ts';
 import type { PublicPlan } from './plan.ts';
 
 /** The phones' tunables. */
@@ -81,6 +82,9 @@ export interface PublicSpin {
    * Absent while a Suspense is held open (its landing isn't chosen yet), and from an older engine or cloud.
    */
   targetId?: number;
+  /** PUBLIC (F61): the Spin fakes out onto the card on this side of its song before landing on it (drum.ts FakeOutSide),
+   * as the projector's does. Absent: it doesn't (or an older engine or cloud). */
+  fakeOut?: FakeOutSide;
 }
 
 /** The round's public Shuffle: the phone animates it between these times. Never the Queue. */

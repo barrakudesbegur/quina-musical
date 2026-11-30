@@ -32,7 +32,7 @@ import {
   type WinKind,
 } from './vocabulary.ts';
 import { isCloudConsoleId } from './commands.ts';
-import type { DrumMotionKind, DrumSolve } from './drum.ts';
+import type { DrumMotionKind, DrumSolve, FakeOutSide } from './drum.ts';
 import type { JournalEntry } from './journal.ts';
 import type { GamePlan } from './plan.ts';
 
@@ -705,6 +705,9 @@ export interface TransitionScheduled {
   /** PUBLIC (D237): the drum solver's seed. With the drum's order (drumOrder), spinStartAtMs, landAtMs, `drum.minLaps`
    * and the landing, solveSpin gives the projector's very trajectory. */
   spinSeed: number;
+  /** PUBLIC (F61): the Spin's fake-out, its decoy's side, or null for none (drum.ts FakeOutSide; the engine draws it from
+   * the private plan seed and the Phase, so only what every screen shows is said). Absent from an engine before F61. */
+  fakeOut?: FakeOutSide | null;
 }
 
 /**

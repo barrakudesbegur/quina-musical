@@ -5,7 +5,7 @@
 // (drum-solver.ts), written down as a `DrumSolve` (the call and its arguments, its seed included), so a page that is
 // sent it solves the very same motion (`solveMotion`), as the phones replay a Spin from its public seed (D237).
 // Pure: no DOM, no audio, no clock of its own. The call's type (DrumSolve) is the protocol's: the `drum` event carries it.
-import { drumRandom, type DrumMotionKind, type DrumSnapshot, type DrumSolve } from '@quina/protocol';
+import { drumRandom, type DrumMotionKind, type DrumSnapshot, type DrumSolve, type FakeOutSide } from '@quina/protocol';
 import { FIXED_STEP } from './drum-physics.ts';
 export type { DrumMotionKind, DrumSolve } from '@quina/protocol';
 import { brakeRest, brakeSpin, coastSpin, glideSpin, hoverSpin, landingBrake, positionAt, spinMotion, tickTimes, velocityAt, type Solution, type Tick } from './drum-solver.ts';
@@ -83,9 +83,10 @@ export function returnOnto(cardCount: number, from: number, velocity: number, ta
 export function solveMotion(call: DrumSolve): Solution {
   switch (call.solver) {
     case 'spin':
-      // The physics from the public seed, or the seed's fake-out (drum-solver.ts spinMotion, F4): the phones' call too.
+      // The physics from the public seed, or its fake-out as the engine drew it (drum-solver.ts spinMotion, F4, F61): the
+      // phones' call too.
       return spinMotion({ cardCount: call.cardCount, fromIndex: call.fromIndex, targetIndex: call.targetIndex, durationSec: call.durationSec,
-        isCalm: call.isCalm, minLaps: call.minLaps, seed: call.seed });
+        isCalm: call.isCalm, minLaps: call.minLaps, seed: call.seed, fakeOut: call.fakeOut ?? null });
     case 'coast': {
       const random = drumRandom(call.seed);
       const stopIndex = Math.floor(random() * call.cardCount);
@@ -354,12 +355,15 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
 
   /**
    * A Spin onto `targetId`: from the card the drum rests on, landing at `landAt` after `durationSec`, solved from the
-   * public `seed` (D237), so a phone replays this very Spin. Returns the solution (the debug HUD shows how it solved).
+   * public `seed` (D237) with the engine's `fakeOut` (F61), so a phone replays this very Spin. Returns the solution (the
+   * debug HUD shows how it solved).
    */
-  startSpin({ targetId, startCtx, landAt, durationSec, minLaps, seed }: { targetId: number; startCtx: number; landAt: number; durationSec: number; minLaps: number; seed: number }): Solution {
+  startSpin({ targetId, startCtx, landAt, durationSec, minLaps, seed, fakeOut = null }: {
+    targetId: number; startCtx: number; landAt: number; durationSec: number; minLaps: number; seed: number; fakeOut?: FakeOutSide | null;
+  }): Solution {
     const cardCount = this.cards.length;
     const call: DrumSolve = { solver: 'spin', cardCount, fromIndex: this.currentIndex, targetIndex: this.indexOf(targetId), durationSec,
-      isCalm: this.reducedMotion, minLaps: cardCount < 3 ? 0 : minLaps, seed };
+      isCalm: this.reducedMotion, minLaps: cardCount < 3 ? 0 : minLaps, seed, fakeOut };
     const solution = solveMotion(call);
     this.selectedId = null;
     this.lastDirection = solution.direction || 1;

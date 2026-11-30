@@ -8,7 +8,7 @@
 //    (forces scaled by 1/s², drag by 1/s), so a moderate s stays plausible.
 // We pick a random spin (seeded), bisect the push's top speed until the wheel rests on the wanted
 // card count, then time-scale the replay so the wheel locks at exactly durationSec.
-import { drumRandom } from '@quina/protocol';
+import { drumRandom, type FakeOutSide, type PhaseName } from '@quina/protocol';
 import { WheelPhysics, FIXED_STEP } from './drum-physics.ts';
 import type { WheelSpin } from './drum-physics.ts';
 
@@ -276,44 +276,39 @@ export function solveSpin({ cardCount, fromIndex, targetIndex, durationSec, isCa
 /**
  * A Spin's fake-out (29 Nov, F4; packages/ui/ANIMATIONS.md `fake-out`): the drum nearly lands on the card next to the
  * song (the decoy, one before it or one past it), lingers, then tips over (or rolls back) onto the song, at rest exactly
- * at the landing time. Whether a Spin fakes out comes from its public seed and the drum's card count alone
- * (`fakeOutOf`), never from a screen's own random, so the projector, every projector page and every phone draw the same.
+ * at the landing time. Whether a Spin fakes out, and on which side, the engine draws as the Spin starts (`fakeOutOf`, from
+ * the Spin's private plan seed and the round's Phase, F61), and the Spin carries the outcome to every screen (protocol
+ * FakeOutSide: the drum's `spin` solve, `transition.scheduled`, the phones' PublicSpin), so the projector, every
+ * projector page and every phone draw the same, and none hears the Phase.
  */
 export const FAKE_OUT = Object.freeze({
   /** Never on a drum this small or smaller (the decoy must be another card the audience sees). */
   maxCardsWithout: 5,
-  /** The chance on a Spin that may fake out (an even card count): `chance[0]` with `cards[0]` cards or more left,
-   * rising evenly to `chance[1]` with `cards[1]` or fewer (late in the round). */
-  chance: [0.3, 0.7] as const,
-  cards: [60, 28] as const,
+  /** The chance a Spin fakes out, by the round's Phase as it starts (F61, the user: «more often the more temperature
+   * there is in the quina, maybe by segments, i want that in final it has 50% chance»). Each Spin draws on its own: at
+   * these rates, two in a row are rare early (1 pair in 100) and common in the final (1 pair in 4), as the user's 50%
+   * means. */
+  chance: Object.freeze({ early: 0.1, mid: 0.2, late: 0.35, final: 0.5 }) satisfies Readonly<Record<PhaseName, number>>,
   /** The correction: it rests on the decoy this long before the landing (at most `maxShare` of the Spin), lingers for
    * `holdShare` of it creeping `creepCards` towards the song, then moves onto the song. */
   correctionSec: 1.2,
   maxShare: 0.25,
   holdShare: 0.375,
   creepCards: 0.05,
-  /** Mixed into the Spin's seed for the fake-out's own draws, so the physics' draws (from the seed itself) are untouched. */
+  /** Mixed into the plan seed for the fake-out's own draws, so the plan's draws (from the seed itself) are untouched. */
   salt: 0x9e3779b9,
 });
 
-/** A Spin that fakes out: its decoy is the card `decoyOffset` (−1 or +1) from the song along the drum's order. */
-export interface FakeOut {
-  decoyOffset: -1 | 1;
-}
-
 /**
- * Whether the Spin with public `seed` on a drum of `cardCount` cards fakes out, and which side its decoy is on. Integer
- * draws only (the seeded mulberry32), so every device decides the same. Only with an even card count: each Spin has one
- * card fewer than the one before, so two Spins in a row never both fake out. Never in a calm Spin.
+ * Whether the Spin whose private plan seed is `seed` fakes out in `phase`, and its decoy's side: the engine's draw as the
+ * Spin starts (show.ts beginTransition). Never from the public spinSeed: from that seed and the outcome anyone could tell
+ * the Phase. Integer draws only (the seeded mulberry32), so a restored show draws the same. The drum's own limits (a
+ * small drum, a calm Spin) are `spinMotion`'s, where the card count is known.
  */
-export function fakeOutOf({ seed, cardCount, isCalm = false }: { seed: number; cardCount: number; isCalm?: boolean }): FakeOut | null {
-  if (isCalm || cardCount <= FAKE_OUT.maxCardsWithout || cardCount % 2 !== 0) return null;
+export function fakeOutOf({ seed, phase }: { seed: number; phase: PhaseName }): FakeOutSide | null {
   const random = drumRandom((seed ^ FAKE_OUT.salt) >>> 0);
-  const [early, late] = FAKE_OUT.chance;
-  const [many, few] = FAKE_OUT.cards;
-  const lateness = Math.min(1, Math.max(0, (many - cardCount) / (many - few)));
-  if (random() >= early + (late - early) * lateness) return null;
-  return { decoyOffset: random() < 0.5 ? -1 : 1 };
+  if (random() >= FAKE_OUT.chance[phase]) return null;
+  return random() < 0.5 ? -1 : 1;
 }
 
 /** A cubic from (p0, v0) to (p1, v1) over `T` seconds, at `s` (Hermite): its position and speed. */
@@ -366,7 +361,7 @@ function fakeOutMotion(approach: Solution, step: number, durationSec: number): S
   return { ...approach, positions, velocities, ticks, dt: FIXED_STEP, scale: 1, lockTime: durationSec, durationSec, traveled: end, method: 'fakeOut' };
 }
 
-/** A Spin as the show plays it: `solveSpin`'s call with its public seed. */
+/** A Spin as the show plays it: `solveSpin`'s call with its public seed, and its fake-out. */
 export interface SpinCall {
   cardCount: number;
   fromIndex: number;
@@ -374,23 +369,25 @@ export interface SpinCall {
   durationSec: number;
   isCalm?: boolean;
   minLaps?: number;
-  /** The Spin's public seed (D237): the solver's draws, and whether it fakes out. */
+  /** The Spin's public seed (D237): the solver's draws. */
   seed: number;
+  /** The Spin's fake-out as the engine drew it (`fakeOutOf`): its decoy's side, or none. */
+  fakeOut?: FakeOutSide | null;
 }
 
 /**
  * The Spin the drum plays, on every screen (the engine's and the projector page's `solveMotion`, the phones' `spinSolution`):
- * `solveSpin` from the public seed onto the song, or, when the seed says so (`fakeOutOf`), onto the decoy before the
- * landing and then onto the song (`fake-out`), at rest on it at `durationSec` either way.
+ * `solveSpin` from the public seed onto the song, or, with a `fakeOut`, onto the decoy on that side before the landing
+ * and then onto the song (`fake-out`), at rest on it at `durationSec` either way. Never a fake-out on a drum of
+ * `FAKE_OUT.maxCardsWithout` cards or fewer, nor in a calm Spin (the show laptop's reduced motion).
  */
-export function spinMotion({ cardCount, fromIndex, targetIndex, durationSec, isCalm = false, minLaps = 1, seed }: SpinCall): Solution {
+export function spinMotion({ cardCount, fromIndex, targetIndex, durationSec, isCalm = false, minLaps = 1, seed, fakeOut = null }: SpinCall): Solution {
   const random = drumRandom(seed);
-  const fake = fakeOutOf({ seed, cardCount, isCalm });
-  if (!fake) return solveSpin({ cardCount, fromIndex, targetIndex, durationSec, isCalm, minLaps, random });
+  if ((fakeOut !== -1 && fakeOut !== 1) || isCalm || cardCount <= FAKE_OUT.maxCardsWithout) return solveSpin({ cardCount, fromIndex, targetIndex, durationSec, isCalm, minLaps, random });
   const correction = Math.min(FAKE_OUT.correctionSec, durationSec * FAKE_OUT.maxShare);
-  const decoy = mod(targetIndex + fake.decoyOffset, cardCount);
+  const decoy = mod(targetIndex + fakeOut, cardCount);
   const approach = solveSpin({ cardCount, fromIndex, targetIndex: decoy, durationSec: durationSec - correction, isCalm, minLaps, random });
-  return fakeOutMotion(approach, -fake.decoyOffset, durationSec);
+  return fakeOutMotion(approach, -fakeOut, durationSec);
 }
 
 // Fallback: constant deceleration from ω0 = 2Θ/T, with a small settle after the lock.

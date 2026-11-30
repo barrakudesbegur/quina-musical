@@ -1,73 +1,71 @@
 // The Spin's fake-out (29 Nov, F4, the user's Mac app test: «I would like that the drumb sometimes makes a last second
 // song change … but it corrects last moment, not always»; ANIMATIONS.md `fake-out`): some Spins nearly land on the card
-// next to the song, then correct onto it at the very landing time, decided from the Spin's public seed and the drum's
-// size alone (packages/rules/drum-solver.ts `fakeOutOf`, `spinMotion`), so every projector and phone shows the same.
+// next to the song, then correct onto it at the very landing time. Since F61 (30 Nov: «more often the more temperature
+// there is in the quina, maybe by segments, i want that in final it has 50% chance») the engine draws it by the round's
+// Phase from the Spin's private plan seed (packages/rules/drum-solver.ts `fakeOutOf`) and the Spin carries the outcome to
+// every screen (`spinMotion`'s `fakeOut`), so every projector and phone shows the same and none hears the Phase.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drumRandom } from '@quina/protocol';
+import { drumRandom, PHASE_NAMES, type FakeOutSide } from '@quina/protocol';
 import { FAKE_OUT, fakeOutOf, landedIndex, positionAt, solveSpin, spinMotion, velocityAt, type Solution } from '../../../packages/rules/drum-solver.ts';
+import { dataTest } from './support/data.ts';
+import { setup } from './support/harness.ts';
+import { FLOW } from '../engine/src/config.ts';
+import type { Effect } from '../engine/src/show/show.ts';
 
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
-/** A seed whose Spin on `cardCount` cards fakes out (with `decoyOffset`, when given), from `from` on. */
-function fakeSeed(cardCount: number, decoyOffset?: -1 | 1, from = 1): number {
-  for (let seed = from; ; seed++) {
-    const fake = fakeOutOf({ seed, cardCount });
-    if (fake && (decoyOffset === undefined || fake.decoyOffset === decoyOffset)) return seed;
-  }
-}
-
-test('a fake-out comes from the seed and the card count alone: never two Spins in a row, about one in four, more late in a round', () => {
-  const random = drumRandom(20261129);
-  let spins = 0;
-  let fakes = 0;
-  const share = { early: [0, 0], late: [0, 0] };
-  for (let round = 0; round < 300; round++) {
-    let previous = false;
-    // A round of 70 songs: each Spin has one card fewer than the one before.
-    for (let cards = 70; cards >= 26; cards--) {
+test('the fake-out by Phase: 10 % early, 20 % mid, 35 % late, 50 % in the final, either side alike, the same draw every time', () => {
+  assert.deepEqual({ ...FAKE_OUT.chance }, { early: 0.1, mid: 0.2, late: 0.35, final: 0.5 });
+  const random = drumRandom(20261130);
+  for (const phase of PHASE_NAMES) {
+    let fakes = 0;
+    let before = 0;
+    const n = 20_000;
+    for (let i = 0; i < n; i++) {
       const seed = Math.floor(random() * 2 ** 32) >>> 0;
-      const fake = fakeOutOf({ seed, cardCount: cards }) !== null;
-      assert.equal(fakeOutOf({ seed, cardCount: cards }) !== null, fake, 'the same answer every time');
-      assert.ok(!(fake && previous), 'never two Spins in a row');
-      if (fake) assert.equal(cards % 2, 0, 'only with an even card count');
-      previous = fake;
-      spins++;
-      if (fake) fakes++;
-      const band = cards >= 60 ? share.early : cards <= 34 ? share.late : null;
-      if (band) {
-        band[0]!++;
-        if (fake) band[1]!++;
-      }
+      const fake = fakeOutOf({ seed, phase });
+      assert.equal(fakeOutOf({ seed, phase }), fake, 'the same answer every time (a restored show draws the same)');
+      if (fake === null) continue;
+      fakes++;
+      if (fake === -1) before++;
     }
+    const rate = fakes / n;
+    const want = FAKE_OUT.chance[phase];
+    assert.ok(Math.abs(rate - want) < 0.012, `${phase}: ${(want * 100).toFixed(0)} % (${(rate * 100).toFixed(1)} %)`);
+    assert.ok(Math.abs(before / fakes - 0.5) < 0.03, `${phase}: the decoy before or past the song alike (${(before / fakes).toFixed(3)})`);
   }
-  const rate = fakes / spins;
-  const early = share.early[1]! / share.early[0]!;
-  const late = share.late[1]! / share.late[0]!;
-  assert.ok(rate > 0.19 && rate < 0.29, `about one Spin in four or five (${rate.toFixed(3)})`);
-  assert.ok(early > 0.11 && early < 0.21, `about one in seven early in the round (${early.toFixed(3)})`);
-  assert.ok(late > 0.29 && late < 0.43, `about one in three late (${late.toFixed(3)})`);
-  // Never on a small drum or in a calm Spin (the show laptop's reduced motion).
-  for (let seed = 1; seed < 400; seed++) {
-    for (const cards of [1, 2, 3, 4, 5]) assert.equal(fakeOutOf({ seed, cardCount: cards }), null);
-    assert.equal(fakeOutOf({ seed, cardCount: 40, isCalm: true }), null);
+  // A hotter Phase only adds fake-outs: a seed that fakes out early fakes out in every Phase after, on the same side.
+  for (let seed = 1; seed < 2000; seed++) {
+    let was: FakeOutSide | null = null;
+    for (const phase of PHASE_NAMES) {
+      const fake = fakeOutOf({ seed, phase });
+      if (was !== null) assert.equal(fake, was, `seed ${seed}: still on the same side in ${phase}`);
+      was = fake;
+    }
   }
 });
 
-test("a Spin that doesn't fake out is the solver's very Spin, byte for byte", () => {
+test('never on a small drum or in a calm Spin, whatever the Spin carries; without one, the solver\'s very Spin, byte for byte', () => {
   const random = drumRandom(7);
-  let checked = 0;
-  while (checked < 25) {
+  for (let seed = 1; seed < 60; seed++) {
+    for (const cardCount of [1, 2, 3, 4, 5]) {
+      const call = { cardCount, fromIndex: 0, targetIndex: cardCount - 1, durationSec: 6, minLaps: cardCount < 3 ? 0 : 1, seed };
+      assert.notEqual(spinMotion({ ...call, fakeOut: 1 }).method, 'fakeOut', `${cardCount} cards`);
+    }
+    assert.notEqual(spinMotion({ cardCount: 40, fromIndex: 3, targetIndex: 20, durationSec: 6, isCalm: true, seed, fakeOut: -1 }).method, 'fakeOut', 'calm');
+  }
+  for (let checked = 0; checked < 25; checked++) {
     const cardCount = 6 + Math.floor(random() * 65);
     const seed = Math.floor(random() * 2 ** 32) >>> 0;
-    if (fakeOutOf({ seed, cardCount })) continue;
     const call = { cardCount, fromIndex: Math.floor(random() * cardCount), targetIndex: Math.floor(random() * cardCount), durationSec: 4 + random() * 8, minLaps: 1 };
-    const a = spinMotion({ ...call, seed });
     const b = solveSpin({ ...call, random: drumRandom(seed) });
-    assert.deepEqual(a.positions, b.positions);
-    assert.deepEqual(a.ticks, b.ticks);
-    assert.equal(a.method, b.method);
-    checked++;
+    for (const fakeOut of [undefined, null]) {
+      const a = spinMotion({ ...call, seed, ...(fakeOut === undefined ? {} : { fakeOut }) });
+      assert.deepEqual(a.positions, b.positions);
+      assert.deepEqual(a.ticks, b.ticks);
+      assert.equal(a.method, b.method);
+    }
   }
 });
 
@@ -101,12 +99,12 @@ function checkFakeOut(s: Solution, call: { cardCount: number; fromIndex: number;
 }
 
 test('a fake-out nearly lands on the card next to the song, lingers, then lands on the song exactly at the landing time', () => {
-  for (const cardCount of [8, 30, 46, 70]) {
+  let seed = 1;
+  for (const cardCount of [6, 8, 30, 46, 70]) {
     for (const decoyOffset of [-1, 1] as const) {
       for (const durationSec of [3, 6.2, 9.8]) {
-        const seed = fakeSeed(cardCount, decoyOffset);
         const call = { cardCount, fromIndex: 3 % cardCount, targetIndex: (cardCount * 2) / 3 | 0, durationSec, minLaps: 1 };
-        checkFakeOut(spinMotion({ ...call, seed }), call, decoyOffset);
+        checkFakeOut(spinMotion({ ...call, seed: seed++, fakeOut: decoyOffset }), call, decoyOffset);
       }
     }
   }
@@ -115,10 +113,45 @@ test('a fake-out nearly lands on the card next to the song, lingers, then lands 
 test("the engine's Spin call and the phones' solve the same fake-out (solveMotion's `spin`)", async () => {
   const { solveMotion } = await import('../../../packages/rules/drum-motion.ts');
   const { spinSolution } = await import('../../player/logic/drum.ts');
-  const seed = fakeSeed(44);
-  const engine = solveMotion({ solver: 'spin', cardCount: 44, fromIndex: 10, targetIndex: 30, durationSec: 7.25, isCalm: false, minLaps: 1, seed });
-  const phone = spinSolution({ cardCount: 44, fromIndex: 10, durationSec: 7.25, spinSeed: seed, targetIndex: 30 });
-  assert.equal(engine.method, 'fakeOut');
-  assert.deepEqual(phone.positions, engine.positions);
-  assert.deepEqual(phone.ticks, engine.ticks);
+  for (const fakeOut of [-1, 1] as const) {
+    const engine = solveMotion({ solver: 'spin', cardCount: 44, fromIndex: 10, targetIndex: 30, durationSec: 7.25, isCalm: false, minLaps: 1, seed: 2026, fakeOut });
+    const phone = spinSolution({ cardCount: 44, fromIndex: 10, durationSec: 7.25, spinSeed: 2026, targetIndex: 30, fakeOut });
+    assert.equal(engine.method, 'fakeOut');
+    assert.deepEqual(phone.positions, engine.positions);
+    assert.deepEqual(phone.ticks, engine.ticks);
+  }
+  // An engine from before F61 sends no fake-out: the plain Spin, on both.
+  const { fakeOut: _none, ...older } = { solver: 'spin', cardCount: 44, fromIndex: 10, targetIndex: 30, durationSec: 7.25, isCalm: false, minLaps: 1, seed: 2026, fakeOut: null } as const;
+  assert.equal(solveMotion(older).method, spinSolution({ cardCount: 44, fromIndex: 10, durationSec: 7.25, spinSeed: 2026, targetIndex: 30 }).method);
+  assert.notEqual(solveMotion(older).method, 'fakeOut');
+});
+
+type EffectOf<T extends Effect['type']> = Extract<Effect, { type: T }>;
+
+dataTest("the engine draws each Spin's fake-out from its plan seed and Phase, and the drum and transition.scheduled carry the same", () => {
+  const counts = { early: [0, 0], final: [0, 0] };
+  for (const [phase, seeds] of [['early', [3, 5, 7, 9]], ['final', [3, 5, 7, 9]]] as const) {
+    for (const seed of seeds) {
+      const h = setup({ shuffled: false, seed, settings: { autoAdvance: false, phaseOverride: phase } });
+      h.send('unlock');
+      h.send('roundIntro');
+      h.send('newRound');
+      h.advance(FLOW.shuffleSec + 0.1);
+      for (let spinNo = 0; spinNo < 10; spinNo++) {
+        const out = h.send('next');
+        const start = out.find((e): e is EffectOf<'startTransition'> => e.type === 'startTransition');
+        const scheduled = out.flatMap((e) => (e.type === 'emit' && e.message.type === 'transition.scheduled' ? [e.message] : []))[0];
+        assert.ok(start && scheduled, `spin ${spinNo}`);
+        assert.equal(scheduled.phase, phase);
+        assert.equal(start.drum.fakeOut, fakeOutOf({ seed: start.plan.seed, phase }), 'from the private plan seed and the Phase');
+        assert.equal(scheduled.fakeOut, start.drum.fakeOut, 'the drum and the public event say the same');
+        counts[phase][0]!++;
+        if (start.drum.fakeOut !== null) counts[phase][1]!++;
+        h.until(() => h.show.status === 'playing');
+      }
+    }
+  }
+  // 40 Spins each: about 4 early, about 20 in the final (the test's seeds give these exactly).
+  assert.ok(counts.early[1]! >= 1 && counts.early[1]! <= 10, `early: ${counts.early[1]} of ${counts.early[0]}`);
+  assert.ok(counts.final[1]! >= 12 && counts.final[1]! <= 28, `final: ${counts.final[1]} of ${counts.final[0]}`);
 });

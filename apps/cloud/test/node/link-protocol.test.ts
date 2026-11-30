@@ -21,6 +21,10 @@ test('a hello, an upload, a ping and the forwarded events pass', () => {
     // The landing song, public from the Spin's start (D277, U206); an older engine's drum has it too, or none at all.
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, to: 5, drum: { removeId: null, targetId: 5, minLaps: 1 } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, to: 0, drum: { removeId: 1, targetId: 0, minLaps: 0 } } },
+    // The Spin's fake-out (F61): its decoy's side, or null; an older engine sends none (above).
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, to: 5, spinSeed: 3, fakeOut: -1 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, to: 5, spinSeed: 3, fakeOut: 1 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, to: 5, spinSeed: 3, fakeOut: null } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'suspense.started', spinStartAtMs: 1 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.landed' } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'shuffle.scheduled', round: 2, startAtMs: 1, endAtMs: 2 } },
@@ -58,6 +62,11 @@ test('anything malformed, an unknown event type, or the journal as an event, is 
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, spinSeed: '7' } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, spinSeed: null } },
+    // A fake-out that isn't a side.
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, spinSeed: 3, fakeOut: 0 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, spinSeed: 3, fakeOut: 2 } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, spinSeed: 3, fakeOut: '1' } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, spinSeed: 3, fakeOut: true } },
     // A landing song that isn't a song id.
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, drum: { removeId: null, targetId: '5', minLaps: 1 } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, drum: { removeId: null, targetId: null, minLaps: 1 } } },

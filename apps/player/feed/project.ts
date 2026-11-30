@@ -15,11 +15,12 @@
 // the journal has on `round.started`) or where this projector is given it (`seedRound`, `setDrumSeed`: the demos). Only an
 // older engine's state has none: the phone then orders the drum by the round's number (logic/drum.ts).
 // A Spin's landing song (`targetId`, D277: U206 answered, public from the Spin's start; the phones reveal it only at
-// landAtMs) from its `transition.scheduled`'s `drum.targetId`, as the cloud's: never while a Suspense is held.
+// landAtMs) from its `transition.scheduled`'s `drum.targetId`, as the cloud's: never while a Suspense is held. Its
+// fake-out (`fakeOut`, F61) from the same event, only when it fakes out, as the cloud's.
 // The beat of the song heard now (`state.beat`, Sound engine's BeatInfo; `mark-bob`), its three numbers built one by
 // one, as the cloud projects `PublicState.beat`; null when the engine sends none (an older engine has no field).
 // tests/ui/player/project.test.ts feeds it a fixture full of private values and checks none come out.
-import { DEFAULT_SIDE, PROTOCOL_VERSION, defaultCardType, isRoundKind, type IncomingEvent, type RoundKind, type ShowState } from '@quina/protocol';
+import { DEFAULT_SIDE, PROTOCOL_VERSION, defaultCardType, isRoundKind, type FakeOutSide, type IncomingEvent, type RoundKind, type ShowState } from '@quina/protocol';
 import { flowOf, type FlowFields } from '../../../packages/ui/flow.ts';
 import { publicPlan, revealedRounds, type GamePlan } from '../../../packages/ui/plan.ts';
 import { HeatSmoother } from '../../../packages/rules/heat.ts';
@@ -79,6 +80,8 @@ export class PublicProjector {
   private readonly spinSeeds = new Map<string, number>();
   /** Each Spin's landing song (D277), from its `transition.scheduled`. */
   private readonly spinTargets = new Map<string, number>();
+  /** Each Spin's fake-out (F61), from its `transition.scheduled`: only the Spins that fake out. */
+  private readonly spinFakeOuts = new Map<string, FakeOutSide>();
   private readonly heat: HeatSmoother;
 
   constructor(random: () => number = Math.random) {
@@ -92,10 +95,13 @@ export class PublicProjector {
         this.ingestState(event, nowMs);
         break;
       case 'transition.scheduled':
-        // Only the Spin's public timing, seed and landing song (drum.targetId, D277); never `to` or the rest of `drum`.
+        // Only the Spin's public timing, seed, landing song (drum.targetId, D277) and fake-out (F61); never `to`, the
+        // Phase or the rest of `drum`.
         this.noteSpin(event.id, event.spinStartAtMs);
         if (Number.isInteger(event.spinSeed)) this.spinSeeds.set(event.id, event.spinSeed);
         if (Number.isInteger(event.drum?.targetId)) this.spinTargets.set(event.id, event.drum.targetId);
+        if (event.fakeOut === -1 || event.fakeOut === 1) this.spinFakeOuts.set(event.id, event.fakeOut);
+        else this.spinFakeOuts.delete(event.id);
         break;
       case 'suspense.started':
         this.noteSpin(event.id, event.spinStartAtMs);
@@ -219,6 +225,7 @@ export class PublicProjector {
     while (this.spinStarts.size > SPIN_MEMORY) this.spinStarts.delete(this.spinStarts.keys().next().value as string);
     while (this.spinSeeds.size > SPIN_MEMORY) this.spinSeeds.delete(this.spinSeeds.keys().next().value as string);
     while (this.spinTargets.size > SPIN_MEMORY) this.spinTargets.delete(this.spinTargets.keys().next().value as string);
+    while (this.spinFakeOuts.size > SPIN_MEMORY) this.spinFakeOuts.delete(this.spinFakeOuts.keys().next().value as string);
   }
 
   private projectSpin(s: ShowState | null, nowMs: number): PublicSpin | null {
@@ -227,11 +234,13 @@ export class PublicProjector {
     if (s.transition) {
       const spinSeed = this.spinSeeds.get(s.transition.id);
       const targetId = this.spinTargets.get(s.transition.id);
+      const fakeOut = this.spinFakeOuts.get(s.transition.id);
       return {
         startAtMs: this.spinStarts.get(s.transition.id) ?? nowMs,
         landAtMs: s.transition.landAtMs,
         ...(spinSeed !== undefined ? { spinSeed } : {}),
         ...(targetId !== undefined ? { targetId } : {}),
+        ...(fakeOut !== undefined ? { fakeOut } : {}),
       };
     }
     return null;

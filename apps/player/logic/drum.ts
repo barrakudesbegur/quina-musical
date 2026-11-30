@@ -5,7 +5,8 @@
 //   the songs still to come plus the last landing, as the engine's `drumReset` gives the projector.
 // - **A Spin:** the last landing leaves the ring as it starts (the projector's `removeCard`), and the ring turns by the
 //   projector's solver (packages/rules/drum-solver.ts `spinMotion`, its fake-out included, F4) with the same tile count,
-//   start tile, duration, laps and the Spin's public `spinSeed`. The picture keeps the last landing's tile at its place
+//   start tile, duration, laps, the Spin's public `spinSeed` and its `fakeOut` (F61: the engine's draw, public with the
+//   Spin). The picture keeps the last landing's tile at its place
 //   until the drum has turned it out of view (the projector's `departedView`, F24): the Spin starts from the tiles on
 //   screen. Since D277 (U206 answered) the Spin's landing song is public from its start
 //   (`spin.targetId`): the phone solves the projector's very Spin onto that tile and rests on it at `landAtMs`, as the
@@ -18,7 +19,7 @@
 // - **The landing** after a stand-in (or a Back, or a cancelled Spin: whenever the last landing's tile changes and the
 //   drum isn't already resting there): the drum glides from its position and speed to that tile by the shortest way
 //   round (the solver's `hoverSpin` with no sway).
-import { drumOrder, drumRandom, type PublicLanding, type PublicSpin } from '../feed/public.ts';
+import { drumOrder, drumRandom, type FakeOutSide, type PublicLanding, type PublicSpin } from '../feed/public.ts';
 import { coastSpin, hoverSpin, landingBrake, positionAt, simulate, spinMotion, velocityAt, type Solution } from '../../../packages/rules/drum-solver.ts';
 import { departedView } from '../../../packages/rules/drum-motion.ts';
 import type { Catalog } from '../../../packages/ui/data/catalog.ts';
@@ -100,16 +101,18 @@ export interface SpinInputs {
   spinSeed: number;
   /** The landing tile (the Spin's public targetId's place in the ring); absent: the stand-in. */
   targetIndex?: number;
+  /** The Spin's fake-out (F61, PublicSpin.fakeOut); absent: none. */
+  fakeOut?: FakeOutSide;
 }
 
 /**
  * The projector's Spin for `targetIndex` (exactly the engine's call, packages/rules/drum-motion.ts `startSpin`: not calm,
- * a lap at least from 3 tiles, `spinMotion` with the public seed, so a fake-out too), or, with no target, the stand-in:
- * the tile where this seed's spin would rest by itself (the solver's first draw).
+ * a lap at least from 3 tiles, `spinMotion` with the public seed and the Spin's fake-out), or, with no target, the
+ * stand-in: the tile where this seed's spin would rest by itself (the solver's first draw).
  */
-export function spinSolution({ cardCount, fromIndex, durationSec, spinSeed, targetIndex }: SpinInputs): Solution {
+export function spinSolution({ cardCount, fromIndex, durationSec, spinSeed, targetIndex, fakeOut }: SpinInputs): Solution {
   const target = targetIndex ?? mod(fromIndex + simulate({ cardCount, seed: Math.floor(drumRandom(spinSeed)() * 2 ** 32) >>> 0 }).traveled, cardCount);
-  return spinMotion({ cardCount, fromIndex, targetIndex: target, durationSec, minLaps: cardCount < 3 ? 0 : 1, seed: spinSeed });
+  return spinMotion({ cardCount, fromIndex, targetIndex: target, durationSec, minLaps: cardCount < 3 ? 0 : 1, seed: spinSeed, fakeOut: fakeOut ?? null });
 }
 
 /** When (replay seconds) a stand-in Spin, past its top speed, first turns slower than `creepFromSpeed`. */
@@ -331,7 +334,10 @@ export class PhoneDrum {
       if (spin.landAtMs === null) {
         this.motion = { kind: 'coast', key, ring, solution: coastSolution(ring.length, fromIndex, spin.startAtMs), startMs: spin.startAtMs, creepAt: Infinity, targetId: null };
       } else {
-        const solution = this.solve({ cardCount: ring.length, fromIndex, durationSec: Math.max(0.5, (spin.landAtMs - spin.startAtMs) / 1000), spinSeed: spin.spinSeed ?? spin.startAtMs >>> 0, ...(targetId !== null ? { targetIndex } : {}) });
+        const solution = this.solve({
+          cardCount: ring.length, fromIndex, durationSec: Math.max(0.5, (spin.landAtMs - spin.startAtMs) / 1000), spinSeed: spin.spinSeed ?? spin.startAtMs >>> 0,
+          ...(targetId !== null ? { targetIndex } : {}), ...(spin.fakeOut !== undefined ? { fakeOut: spin.fakeOut } : {}),
+        });
         if (!solution) {
           this.motion = null;
           return still;

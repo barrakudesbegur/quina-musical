@@ -208,6 +208,12 @@ test("the drum's public seeds (D237), as the cloud projects them: a Spin's spinS
   assert.deepEqual(projected([scheduled(4_294_967_295)]).spin, { startAtMs: NOW - 2000, landAtMs: NOW + 5000, spinSeed: 4_294_967_295, targetId: PUBLIC_TARGET });
   assert.deepEqual(projected([scheduled(0)]).spin?.spinSeed, 0);
   assert.ok(!('spinSeed' in (projected([scheduled(undefined)]).spin ?? {})), 'an older engine: none');
+  // The Spin's fake-out (F61), as the cloud's: only when it fakes out, never the Phase it was drawn by.
+  const faking = (fakeOut: unknown) => ({ ...(scheduled(5) as object), fakeOut }) as unknown as IncomingEvent;
+  assert.deepEqual(projected([faking(1)]).spin, { startAtMs: NOW - 2000, landAtMs: NOW + 5000, spinSeed: 5, targetId: PUBLIC_TARGET, fakeOut: 1 });
+  assert.equal(projected([faking(-1)]).spin?.fakeOut, -1);
+  for (const none of [null, undefined, 0, '1']) assert.ok(!('fakeOut' in (projected([faking(none)]).spin ?? {})), String(none));
+  assert.ok(!JSON.stringify(projected([faking(1)])).includes('"phase"'), 'never the Phase');
   // A held Suspense has no landing, so no seed and no target.
   const p = new PublicProjector(() => 0.5);
   p.ingest(scheduled(9), NOW);

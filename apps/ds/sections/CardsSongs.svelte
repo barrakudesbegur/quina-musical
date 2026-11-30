@@ -18,10 +18,9 @@
   import CardMark from '../../player/components/CardMark.svelte';
   import Reel from '../../player/components/Reel.svelte';
   import { roundOrder, spinStart } from '../../player/logic/drum.ts';
-  import { fakeOutOf } from '../../../packages/rules/drum-solver.ts';
   import { beatsPerSide, bobStyle, bobTiming } from '../../player/logic/beat.ts';
   import { pinBob } from '../../player/device/bob.ts';
-  import type { PublicLanding, PublicSpin } from '../../player/feed/public.ts';
+  import type { FakeOutSide, PublicLanding, PublicSpin } from '../../player/feed/public.ts';
   import './cards-songs.css';
 
   let { phone, cell }: { phone: boolean; cell: Snippet<[string, Snippet]> } = $props();
@@ -52,10 +51,10 @@
   const FEW_LANDED: PublicLanding = { position: 40, songId: FEW[1] as number, atMs: now - 5000 };
   /** The live drum (phone density only): a Spin every 12 s, 7 s long, landing on a song of a fixed story, its song public
    *  from its start as the show's (D277). As in a round, the landings pile up, so each Spin's ring has one tile fewer than
-   *  the one before (it starts over when a dozen are left): a Spin may fake out only on an even tile count (F4,
-   *  `fakeOutOf`), and here every one that may does (the show's rate is about one in four), so the gallery shows one each
-   *  24 s. The effect keeps the story itself and only writes these (it reads none of them), so its own writes never run
-   *  it again. */
+   *  the one before (it starts over when a dozen are left). Every other Spin fakes out (F4), its decoy on alternate sides:
+   *  the show's engine draws it by the Phase (F61, from 1 Spin in 10 early to 1 in 2 in the final) and the Spin carries it
+   *  (PublicSpin.fakeOut), so the gallery shows one each 24 s. The effect keeps the story itself and only writes these (it
+   *  reads none of them), so its own writes never run it again. */
   let liveSpin = $state.raw<PublicSpin | null>(null);
   let liveLandings = $state.raw<PublicLanding[]>([LANDED]);
   const liveLanding = $derived(liveLandings[liveLandings.length - 1] ?? LANDED);
@@ -73,11 +72,9 @@
         ring = spinStart(ORDER, story).ring;
       }
       const songId = ring[(n * 17 + 23) % ring.length] as number;
-      // The first seed from this Spin's own that does what it should: fake out when it may.
-      const fake = ring.length % 2 === 0;
-      let spinSeed = (n * 2654435761) >>> 0;
-      for (let i = 0; i < 1000 && (fakeOutOf({ seed: spinSeed, cardCount: ring.length }) !== null) !== fake; i++) spinSeed = (spinSeed + 1) >>> 0;
-      const spin: PublicSpin = { startAtMs: t + 1000, landAtMs: t + 8000, spinSeed, targetId: songId };
+      const spinSeed = (n * 2654435761) >>> 0;
+      const fakeOut: FakeOutSide | null = n % 2 === 0 ? (n % 4 === 0 ? 1 : -1) : null;
+      const spin: PublicSpin = { startAtMs: t + 1000, landAtMs: t + 8000, spinSeed, targetId: songId, ...(fakeOut ? { fakeOut } : {}) };
       liveSpin = spin;
       liveNow = t;
       const landAt = setTimeout(() => {

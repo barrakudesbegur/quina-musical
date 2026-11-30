@@ -12,6 +12,12 @@
 // the 17 phone stand-ins whose seed and tile count fake out changed (an even tile count and the seed's draw,
 // `fakeOutOf`; every physics Spin and natural run is the same, and a Spin that doesn't fake out is still solveSpin's
 // very result: drum-fake-out.test.ts), and 40 Spins through `spinMotion` were added, fake-outs among them.
+// 30 Nov (F61, the fake-out by the round's Phase): rewritten on purpose again. The engine now draws a Spin's fake-out from
+// its private plan seed and the Phase, and the Spin carries it (`spinMotion`'s `fakeOut`); the seed alone no longer says.
+// So the 17 phone stand-ins above, which carry none, are back to the physics, each exactly its hash of 7153c357 (the
+// first 300 hashes are that file's again, byte for byte); and the 40 spinMotion Spins carry their fake-out explicitly,
+// none, the card before or the card past in turn (`FAKE_OUTS`, by the case's number, so no draw of the others moved):
+// the 13 of them whose fake-out is what the old seed rule gave are unchanged, the other 27 changed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -44,6 +50,9 @@ function hashRun(r: SimRun): string {
   return h.digest('hex').slice(0, 16);
 }
 
+/** The spinMotion cases' fake-outs, in turn: none, the card before the song, the card past it. */
+const FAKE_OUTS = [null, -1, 1] as const;
+
 /** The cases: Spins of every drum size the show has (1 to 77 tiles), every length, calm or not, with and without laps. */
 function cases(): { name: string; hash: () => string }[] {
   const random = drumRandom(20261127);
@@ -74,14 +83,15 @@ function cases(): { name: string; hash: () => string }[] {
     const record = i % 4 === 0;
     out.push({ name: `simulate ${cardCount} seed ${seed}${isCalm ? ' calm' : ''} top ${topSpeed?.toFixed(2)} drag ${drag?.toFixed(3)}${record ? ' recorded' : ''}`, hash: () => hashRun(simulate({ cardCount, seed, isCalm, topSpeed, drag, record })) });
   }
-  // The Spins as every screen plays them (spinMotion: the physics, or the seed's fake-out, F4), on drums of 20 to 70.
+  // The Spins as every screen plays them (spinMotion: the physics, or the Spin's fake-out, F4, F61), on drums of 20 to 70.
   for (let i = 0; i < 40; i++) {
     const cardCount = 20 + Math.floor(random() * 51);
     const fromIndex = Math.floor(random() * cardCount);
     const targetIndex = Math.floor(random() * cardCount);
     const durationSec = 5 + random() * 7;
     const seed = Math.floor(random() * 2 ** 32) >>> 0;
-    out.push({ name: `spinMotion ${cardCount} ${fromIndex}→${targetIndex} ${durationSec.toFixed(2)} s seed ${seed}`, hash: () => hashSolution(spinMotion({ cardCount, fromIndex, targetIndex, durationSec, minLaps: 1, seed })) });
+    const fakeOut = FAKE_OUTS[i % FAKE_OUTS.length]!;
+    out.push({ name: `spinMotion ${cardCount} ${fromIndex}→${targetIndex} ${durationSec.toFixed(2)} s seed ${seed} fake-out ${fakeOut ?? 'none'}`, hash: () => hashSolution(spinMotion({ cardCount, fromIndex, targetIndex, durationSec, minLaps: 1, seed, fakeOut })) });
   }
   return out;
 }
@@ -90,7 +100,7 @@ test('the shared drum solver gives exactly its recorded results (Spins, stand-in
   const all = cases();
   const hashes = all.map((c) => c.hash());
   if (WRITE) {
-    fs.writeFileSync(FILE, `${JSON.stringify({ about: 'drum-solver-golden.test.ts: the solver results as of 6128a700, the Spins\' fake-outs from 29 Nov (F4)', platform: PLATFORM, hashes }, null, 0)}\n`);
+    fs.writeFileSync(FILE, `${JSON.stringify({ about: 'drum-solver-golden.test.ts: the solver results as of 6128a700, the Spins\' fake-outs from 29 Nov (F4), carried by the Spin from 30 Nov (F61)', platform: PLATFORM, hashes }, null, 0)}\n`);
     return;
   }
   const expected = golden.hashes;

@@ -56,7 +56,8 @@ function resetDrum<C extends DrumMotionCard>(drum: DrumMotion<C>, cards: readonl
 
 /**
  * startTransition: a released Suspense brakes from its coast onto the card exactly at T (null returned); otherwise the
- * last counted card leaves and a solved Spin, from the public spinSeed (D237), lands on the target at T.
+ * last counted card leaves and a solved Spin, from the public spinSeed (D237) with the engine's fake-out (F61), lands on
+ * the target at T.
  */
 function spinDrum<C extends DrumMotionCard>(drum: DrumMotion<C>, { plan, drum: wheel }: EffectOf<'startTransition'>, audible: () => number): Solution | null {
   if (wheel.brake) {
@@ -65,7 +66,7 @@ function spinDrum<C extends DrumMotionCard>(drum: DrumMotion<C>, { plan, drum: w
   }
   drum.settle();
   if (wheel.removeId != null) drum.removeCard(wheel.removeId);
-  return drum.startSpin({ targetId: wheel.targetId, startCtx: plan.spinStart, landAt: plan.T, durationSec: plan.D, minLaps: wheel.minLaps, seed: wheel.seed });
+  return drum.startSpin({ targetId: wheel.targetId, startCtx: plan.spinStart, landAt: plan.T, durationSec: plan.D, minLaps: wheel.minLaps, seed: wheel.seed, fakeOut: wheel.fakeOut });
 }
 
 /** startSuspense: the last counted card leaves and the drum coasts for as long as the Suspense may stay open. `seed`

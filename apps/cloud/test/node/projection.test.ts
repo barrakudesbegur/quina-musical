@@ -365,6 +365,24 @@ test("a Spin's spinSeed is public (D237), its target too (D277), never the rest 
   assert.deepEqual(forbiddenKeys(all), []);
 });
 
+test("a Spin carries its fake-out (F61), only when it fakes out, never the Phase; a new fake-out on the same Spin is a change", () => {
+  const state = project(new JournalBuilder('g-spin-fake').startRound().land(2).entries).state;
+  const scheduled = (fakeOut: unknown) =>
+    ({ v: PROTOCOL_VERSION, type: 'transition.scheduled', id: 't1', to: 41, phase: 'final', drum: { removeId: 7, targetId: 41, minLaps: 1 }, spinStartAtMs: 1000, landAtMs: 9000, spinSeed: 5, fakeOut }) as unknown as ShowEvent;
+  const spin = projectEvent(state, scheduled(-1), ctx);
+  assert.deepEqual(spin, [{ kind: 'spin', spin: { startAtMs: 1000 + OFFSET, landAtMs: 9000 + OFFSET, spinSeed: 5, targetId: 41, fakeOut: -1 } }]);
+  const spinning = applyPublic(state, spin);
+  assert.deepEqual(projectEvent(spinning, scheduled(-1), ctx), [], 'the same Spin again: no change');
+  assert.deepEqual(projectEvent(spinning, scheduled(1), ctx), [{ kind: 'spin', spin: { startAtMs: 1000 + OFFSET, landAtMs: 9000 + OFFSET, spinSeed: 5, targetId: 41, fakeOut: 1 } }], 'the other side');
+  // No fake-out (null), an older engine (none) or anything else: no field.
+  for (const none of [null, undefined, 0, 2, '1']) {
+    assert.ok(!('fakeOut' in (projectEvent(state, scheduled(none), ctx)[0] as { spin: PublicSpin }).spin), String(none));
+  }
+  assert.deepEqual(projectEvent(spinning, scheduled(null), ctx), [{ kind: 'spin', spin: { startAtMs: 1000 + OFFSET, landAtMs: 9000 + OFFSET, spinSeed: 5, targetId: 41 } }], 'a fake-out taken back is a change');
+  const text = JSON.stringify([spin, projectEvent(state, scheduled(1), ctx)]);
+  for (const key of ['"phase"', '"final"', '"drum"', '"to"']) assert.equal(text.includes(key), false, key);
+});
+
 test("a Spin carries its landing song from its start (D277, U206); a held Suspense doesn't; never drum's other fields", () => {
   const state = project(new JournalBuilder('g-spin-target').startRound().land(2).entries).state;
   const scheduled = (targetId: unknown, extra: object = {}) =>

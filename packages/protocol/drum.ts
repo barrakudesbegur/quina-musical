@@ -30,10 +30,19 @@ export function drumOrder(songIds: readonly number[], drumSeed: number): number[
 }
 
 /**
+ * A Spin's fake-out (F4, F61; ANIMATIONS.md `fake-out`), as the engine draws it and every screen hears it with the Spin:
+ * the side of the card the drum nearly lands on, −1 the card before the song along the drum's order, +1 the one past it.
+ * The engine draws it from the Spin's private plan seed and the round's Phase (packages/rules/drum-solver.ts `fakeOutOf`),
+ * so only the outcome is public, which the screens show anyway: never the Phase.
+ */
+export type FakeOutSide = -1 | 1;
+
+/**
  * One drum motion as the solver call that makes it (packages/rules/drum-motion.ts `solveMotion`), with every argument
  * and its seed, so a page solves the very motion the engine plays (D348: the projector page re-solves, as the phones do,
  * D237). Positions are in cards along the drum's order, times in seconds.
- * - `spin`: a Spin onto card `targetIndex` in `durationSec`, from the public spinSeed;
+ * - `spin`: a Spin onto card `targetIndex` in `durationSec`, from the public spinSeed, with its `fakeOut` or none (null;
+ *   absent from an engine before F61);
  * - `coast`: a Suspense's coast, its resting card and second wander's phase drawn from `seed`;
  * - `hover`: over a Suspense's loop, swing onto a teased card by `arriveSec` and hover there;
  * - `landingBrake`: a released Suspense brakes onto its card at the landing;
@@ -42,7 +51,7 @@ export function drumOrder(songIds: readonly number[], drumSeed: number): number[
  * - `still`: on card `index` at once (reduced motion, or nothing to move).
  */
 export type DrumSolve =
-  | { solver: 'spin'; cardCount: number; fromIndex: number; targetIndex: number; durationSec: number; isCalm: boolean; minLaps: number; seed: number }
+  | { solver: 'spin'; cardCount: number; fromIndex: number; targetIndex: number; durationSec: number; isCalm: boolean; minLaps: number; seed: number; fakeOut?: FakeOutSide | null }
   | { solver: 'coast'; cardCount: number; fromIndex: number; durationSec: number; spinUpSec: number; minLaps: number; amp1: number; period1: number; amp2: number; period2: number; seed: number }
   | { solver: 'hover'; cardCount: number; fromPosition: number; velocity: number; targetIndex: number; arriveSec: number; durationSec: number }
   | { solver: 'landingBrake'; cardCount: number; fromPosition: number; velocity: number; targetIndex: number; durationSec: number }

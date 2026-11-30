@@ -50,6 +50,7 @@ import type {
   RecordedRound,
   HistoryEntry,
   HoldReason,
+  FakeOutSide,
   PhaseName,
   PossibleWinners,
   FutureInfo,
@@ -90,6 +91,7 @@ import { deckTimeline } from '../plan/timeline.ts';
 import { firstRepeatAt, loopSeconds, runOutAt, stayLoop, type PhraseLoop } from '../plan/loop.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
 import { mixSeed, secureRandom, seededRandom } from '../rng.ts';
+import { fakeOutOf } from '../wheel/solver.ts';
 
 /** A Spin's public drum seed (D237), from its private plan seed through one more mix, so the plan seed stays unsaid. */
 const drumSpinSeed = (seed: number): number => Math.floor(seededRandom(seed ^ 0x27d4eb2d)() * 2 ** 32) >>> 0;
@@ -260,8 +262,9 @@ export interface StartTransitionEffect {
   type: 'startTransition';
   plan: ShowPlan;
   fromHoldMusic: boolean;
-  /** `brake`: the drum is already coasting (a released Suspense) and brakes onto the card at T. */
-  drum: { removeId: number | null; targetId: number; minLaps: number; brake?: boolean; seed: number };
+  /** `brake`: the drum is already coasting (a released Suspense) and brakes onto the card at T. `fakeOut`: the Spin's
+   * fake-out, drawn from the plan seed and the Phase (F61), or none (a brake never fakes out). */
+  drum: { removeId: number | null; targetId: number; minLaps: number; brake?: boolean; seed: number; fakeOut: FakeOutSide | null };
 }
 /** A Suspense opens: A's duck and exit, the drum starts coasting (after removing the last song's card). */
 export interface StartSuspenseEffect {
@@ -2209,8 +2212,11 @@ export class Show {
     const removeId = this.position >= 0 ? this.queue[this.position] : null;
     // Hold music, or the Interval's or Celebration's music, gives way to the build.
     const spinSeed = drumSpinSeed(seed);
+    // Whether the drum fakes out (F61): more often the hotter the round, from the private plan seed, so the public spinSeed
+    // and the outcome never tell the Phase.
+    const fakeOut = fakeOutOf({ seed, phase: plan.phase });
     this.silenceAsked = false;
-    this.out.push({ type: 'startTransition', plan, fromHoldMusic: this.holdMusic || this.bed != null, drum: { removeId, targetId: songId, minLaps: 1, seed: spinSeed } });
+    this.out.push({ type: 'startTransition', plan, fromHoldMusic: this.holdMusic || this.bed != null, drum: { removeId, targetId: songId, minLaps: 1, seed: spinSeed, fakeOut } });
     this.bed = null;
     // A "final lap" fanfare as the drum starts, once per climb (towards the Line, then the Bingo), the
     // first time the Phase reaches ENGINE.finalLapStingerPhase.
@@ -2241,6 +2247,7 @@ export class Show {
       bpm: plan.b.bpm ?? null,
       drum: { removeId, targetId: songId, minLaps: 1 },
       spinSeed,
+      fakeOut,
     });
   }
 
@@ -2417,7 +2424,7 @@ export class Show {
       before: s.before ?? null,
     };
     const spinSeed = drumSpinSeed(s.seed);
-    this.out.push({ type: 'startTransition', plan, fromHoldMusic: false, drum: { removeId: null, targetId: s.songId, minLaps: 0, brake: true, seed: spinSeed } });
+    this.out.push({ type: 'startTransition', plan, fromHoldMusic: false, drum: { removeId: null, targetId: s.songId, minLaps: 0, brake: true, seed: spinSeed, fakeOut: null } });
     this.emit({
       type: 'transition.scheduled',
       id: s.id,
@@ -2438,6 +2445,7 @@ export class Show {
       bpm: plan.b.bpm ?? null,
       drum: { removeId: null, targetId: s.songId, minLaps: 0 },
       spinSeed,
+      fakeOut: null,
     });
   }
 

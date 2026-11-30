@@ -2,7 +2,8 @@
 // Spin's start). On the real engine, Spin after
 // Spin: the phone's tiles and start tile (apps/player/logic/drum.ts, from public fields only) equal the projector's drum
 // as the engine's DrumMotion (packages/rules/drum-motion.ts) builds it from the engine's effects; the phone's solved Spin for the landed tile is the
-// projector's very trajectory (the same spinMotion call with the public spinSeed, its fake-out included, F4); the phone
+// projector's very trajectory (the same spinMotion call with the public spinSeed and the Spin's public fake-out, F4,
+// F61: seed 3 plays its round's own Phase, seed 11 the final, by the presenters' override, where half the Spins fake out); the phone
 // draws the Spin's start as the projector does, the last landing at its place until it turns out of view (`drum-depart`,
 // F24); and before the landing is public the phone shows nothing the projector doesn't: the same songs, never at rest,
 // nothing selected.
@@ -44,7 +45,7 @@ test("roundSongs: the songs printed on that side of the round's card type", () =
 dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, start tile, landed tile and trajectory, and nothing before the landing", () => {
   let fakeOuts = 0;
   for (const seed of [3, 11]) {
-    const h = setup({ shuffled: false, seed, settings: { autoAdvance: false } });
+    const h = setup({ shuffled: false, seed, settings: { autoAdvance: false, ...(seed === 11 ? { phaseOverride: 'final' as const } : {}) } });
     h.send('unlock');
     h.send('roundIntro');
     h.send('newRound');
@@ -68,16 +69,19 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
       projector.settle();
       if (start.drum.removeId != null) projector.removeCard(start.drum.removeId);
       const fromIndex = projector.currentIndex;
-      const projectorSpin = projector.startSpin({ targetId: start.drum.targetId, startCtx: start.plan.spinStart, landAt: start.plan.T, durationSec: start.plan.D, minLaps: start.drum.minLaps, seed: start.drum.seed });
+      const projectorSpin = projector.startSpin({ targetId: start.drum.targetId, startCtx: start.plan.spinStart, landAt: start.plan.T, durationSec: start.plan.D, minLaps: start.drum.minLaps, seed: start.drum.seed, fakeOut: start.drum.fakeOut });
       // The phone, from public fields only.
       const phone = spinStart(order, landings);
       assert.deepEqual(phone.ring, tiles(), `spin ${spinNo}: the same tiles, in the same order`);
       assert.equal(phone.fromIndex, fromIndex, `spin ${spinNo}: the same start tile`);
-      // D277: the Spin's landing song is public from its start (the cloud and project.ts copy drum.targetId).
-      const spin: PublicSpin = { startAtMs: scheduled.spinStartAtMs, landAtMs: scheduled.landAtMs, spinSeed: scheduled.spinSeed, targetId: scheduled.drum.targetId };
+      // D277: the Spin's landing song is public from its start (the cloud and project.ts copy drum.targetId), and F61 its
+      // fake-out (they copy `fakeOut` when it fakes out).
+      assert.equal(scheduled.fakeOut, start.drum.fakeOut, 'the public fake-out is the drum\'s');
+      const fakeOut = scheduled.fakeOut ?? undefined;
+      const spin: PublicSpin = { startAtMs: scheduled.spinStartAtMs, landAtMs: scheduled.landAtMs, spinSeed: scheduled.spinSeed, targetId: scheduled.drum.targetId, ...(fakeOut ? { fakeOut } : {}) };
       const durationSec = (scheduled.landAtMs - scheduled.spinStartAtMs) / 1000;
       // The phone's solved Spin for the public target's tile is the projector's trajectory.
-      const exact = spinSolution({ cardCount: phone.ring.length, fromIndex: phone.fromIndex, durationSec, spinSeed: scheduled.spinSeed, targetIndex: phone.ring.indexOf(scheduled.drum.targetId) });
+      const exact = spinSolution({ cardCount: phone.ring.length, fromIndex: phone.fromIndex, durationSec, spinSeed: scheduled.spinSeed, targetIndex: phone.ring.indexOf(scheduled.drum.targetId), ...(fakeOut ? { fakeOut } : {}) });
       assert.equal(exact.seed, projectorSpin.seed, 'the same physics seed');
       assert.equal(exact.traveled, projectorSpin.traveled, 'the same travel');
       assert.equal(exact.method, projectorSpin.method);
@@ -149,5 +153,5 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
       assert.equal(f.selectedId, start.drum.targetId);
     }
   }
-  assert.ok(fakeOuts > 0, 'two of these Spins fake out (F4), the same on the phone');
+  assert.ok(fakeOuts > 0, 'some of these Spins fake out (F4), the same on the phone');
 });

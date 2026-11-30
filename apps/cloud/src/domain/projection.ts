@@ -155,13 +155,15 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
 export function projectEvent(state: PublicState, event: ShowEvent, ctx: ProjectionContext): PublicChange[] {
   switch (event.type) {
     case 'transition.scheduled':
-      // Its timing, its public spinSeed (D237) and its landing song, `drum.targetId`, from its start (D277, U206:
-      // phones reveal it at landAtMs). Never the rest of `drum` (removeId, minLaps) or `to`.
+      // Its timing, its public spinSeed (D237), its landing song, `drum.targetId`, from its start (D277, U206:
+      // phones reveal it at landAtMs) and its fake-out (F61: the outcome the projector shows, never the Phase). Never the
+      // rest of `drum` (removeId, minLaps) or `to`.
       return spinChange(state, {
         startAtMs: ctx.toCloudMs(event.spinStartAtMs),
         landAtMs: ctx.toCloudMs(event.landAtMs),
         ...(event.spinSeed != null ? { spinSeed: event.spinSeed } : {}),
         ...(typeof event.drum?.targetId === 'number' ? { targetId: event.drum.targetId } : {}),
+        ...(event.fakeOut === -1 || event.fakeOut === 1 ? { fakeOut: event.fakeOut } : {}),
       });
     // A held Suspense's landing isn't chosen yet: no targetId. Its braking landing comes as a transition.scheduled.
     case 'suspense.started':
@@ -244,7 +246,8 @@ function spinChange(state: PublicState, spin: PublicSpin | null): PublicChange[]
         state.spin.startAtMs === spin.startAtMs &&
         state.spin.landAtMs === spin.landAtMs &&
         state.spin.spinSeed === spin.spinSeed &&
-        state.spin.targetId === spin.targetId;
+        state.spin.targetId === spin.targetId &&
+        state.spin.fakeOut === spin.fakeOut;
   return same ? [] : [{ kind: 'spin', spin }];
 }
 

@@ -18,7 +18,7 @@ const asked = new Set<string>();
 /** Not started yet (undefined), running, or unavailable (null: solve here). */
 let worker: Worker | null | undefined;
 
-const keyOf = (i: SpinInputs): string => `${i.cardCount}:${i.fromIndex}:${i.durationSec}:${i.spinSeed}:${i.targetIndex ?? ''}`;
+const keyOf = (i: SpinInputs): string => `${i.cardCount}:${i.fromIndex}:${i.durationSec}:${i.spinSeed}:${i.targetIndex ?? ''}:${i.fakeOut ?? ''}`;
 
 function keep(key: string, solution: Solution): void {
   solved.delete(key);
