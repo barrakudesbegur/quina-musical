@@ -1109,10 +1109,11 @@ label, `{x}` an amount.
 | `cancelHint` | Pots fer-ho fins que estigui llesta. | Under it |
 | `cancelTitle(n)` | Cancel·lar la comanda {n}? | The Dialog |
 | `cancelTitlePending` | Cancel·lar la comanda? | The Dialog, no number |
-| `cancelPaidNote` | Et tornem els diners. | The Dialog, a paid order **(A1)** |
+| `cancelPaidNote` | Te'l retornem a la targeta. | The Dialog, a paid order (A1, confirmed by comandes-98 on 30 Nov: comandes refunds the Stripe payment by itself) |
 | `cancelYes` | Sí, cancel·la-la | The Dialog |
 | `cancelNo` | No, la vull | The Dialog |
 | `cancelRefused` | Ja és llesta: ja no es pot cancel·lar. | A refused cancel |
+| `cancelNeedsBar` | Demana-ho a la barra. | A refused cancel, 409 cancel-needs-bar (the order also has a payment taken at the bar) |
 | `addTheCard` | Afegeix el cartró | A handed-over order with a card |
 | `addTheCardSub` | Escaneja'l o escriu-ne el número | Its sub |
 
