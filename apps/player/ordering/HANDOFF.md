@@ -4,11 +4,11 @@ Resume the ordering session from this file. The user's decisions are in docs/dec
 
 ## Now (30 Nov 2026, evening)
 
-**Live:** quina main `ea05b2f6`, cloud version `8f189dc6` (deploy-plan.md has every row of the day). The whole player side of ordering is built:
+**Live:** quina main `06d1ada9`, cloud version `d84d56ea` (deploy-plan.md has every row of the day). The whole player side of ordering is built:
 - the corners «Info» (Premis | Horari) and «Barra»;
 - Menú with stickers, live availability, shared stock («Queden N», «Esgotat») and the Combinat's quick picks;
 - the product page and the cart bar;
-- the Cistella: handover, name, pay now (Express Checkout and a card form, comandes's card-only `pmc_`) or at handover, the legal lines;
+- the Cistella: handover, name, «Com pagues?» (Apple Pay, Google Pay, Targeta, En rebre-ho; each wallet only where Stripe says it works, the default Apple Pay › Google Pay › Targeta; the bottom button follows the pick: Stripe's white wallet button at 55 px and our radius, or our «Demana i paga»), the legal lines;
 - Comandes and the Order page, live, with cancel and refund;
 - «Avisa'm» Web Push through the cloud, with comandes's customer proof;
 - the table link `/26/t/<id>`;
@@ -16,7 +16,7 @@ Resume the ordering session from this file. The user's decisions are in docs/dec
 
 **Players see «Barra» only while the current Game has a comandes link saved.**
 
-**On 30 Nov evening the user saved a link with the wrong API address.** It pointed at production (`https://comandes.barrakudesbegur.org/v1`) with staging's client key and event, so Admin said «HTTP 401 … Unknown `Comandes-Client`». The fix is `https://comandes-staging.barrakudesbegur.org/v1`. Check /ordering.json: if `enabled` is true with the wrong `apiBase`, phones show a broken «Barra». Ask the user to fix it or switch it off.
+**The live link** (checked 30 Nov, late) is staging's «Quina Musical (prova)», enabled. Admin's API address is now a «Proves» / «Producció» choice (a cloud with `ORDERING_DEV_HOSTS` adds «Local»), so the 30 Nov mistake (production's URL with staging's key: HTTP 401 «Unknown `Comandes-Client`») can't be typed any more.
 
 **The staging test link's values** (public; from `../comandes/.secrets/quina-staging.json`, never print its secrets):
 - API `https://comandes-staging.barrakudesbegur.org/v1`
@@ -34,17 +34,16 @@ The test card is 4242 4242 4242 4242. Production's events «Assaig» and «Quina
 
 The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has migrations 0001–0003 applied.
 
-## Next (the user's asks of 30 Nov, to build first)
-1. **The product page's sticker swap:** «When i change a product options, the images should crossfade opacity quickly, not scale down and up animation.»
-   - Replace `sticker-swap`'s scale with a quick opacity crossfade (StickerImage in packages/ui, ANIMATIONS.md › Ordering).
-   - comandes's session was told to do the same in comandes's apps.
-2. **Paying: let the player pick the method.** The user: «instead of showing the card form directly, we should let the user pick google pay, apple pay, card... by default we pick google pay and apple pay if apple device. and in the bottom we should use the standard pay with google pay button (or apple) (doesnt have to be exact, simply similar adapted to our style, search online) each method has its button».
-   - The Cistella shows the methods as a choice: Google Pay, Apple Pay (on Apple devices), Card. The default is Apple Pay on an Apple device, else Google Pay, wherever the wallet is available.
-   - The bottom button changes with the method: a «Pay with Google Pay» or Apple Pay–style button (look up both brands' button guidelines online, and adapt the look to quina's DS within them), or «Paga amb targeta» with the card form.
-   - Stripe's Express Checkout Element can be told which wallet to show (`paymentMethods`, `paymentMethodOrder`). Check whether our own styled button may trigger the wallet sheet, or whether Stripe's element must be the button.
-   - The code is G's `PayArea.svelte`, `pay/flow.svelte.ts` and `pay/stripe-options.ts`.
-3. **Admin › Comandes's API field** becomes a choice of «Proves» or «Producció» (it filled in the URL; the 30 Nov mistake above). Use the hosts in `apps/cloud/src/ordering/link.ts` (`COMANDES_HOSTS`).
-4. **More UI changes:** the user will try the UI and send them.
+## Next
+- **The user is trying the UI** and will send more changes. Built on 30 Nov, late (`06d1ada9`): the sticker's 160 ms crossfade, «Com pagues?» with the method's own button, Admin's «Entorn».
+- **Questions put to the user on 30 Nov (late), built with the first answer until they say:**
+  - UX.md § 14 Q10: remember the way to pay (a) only while the app is open (built) or (b) on the phone like the name and table (Y recommended (b));
+  - Q11: the wallet button (a) the mark only (built; Stripe has no Catalan, so a worded button may come out Spanish or English) or (b) worded («Pay with GPay», the user's words asked for it);
+  - a brand-new link starts at (a) «Proves» (built) or (b) «Producció»;
+  - «Com pagues?» is one flat list with «En rebre-ho» as the fourth option (it replaced «Ara» / «En rebre-ho»).
+- The brands forbid restyling their buttons beyond height, radius and the white theme; our own button can't open the wallet sheet (only Stripe's element can, or the deprecated `paymentRequest.show()`).
+- quina.barrakudesbegur.org is a payment-method domain with Apple Pay and Google Pay active in the sandbox too (checked with the CLI, 30 Nov).
+- Flaky on 30 Nov: the Mac suite's show-hang.test.ts (passed alone 3/3 and in a rerun, 179/179) and h-push.spec.ts's «Avisa'm» (its own comment says so; passed alone).
 
 ## Waiting on the user
 - Trying ordering on a real phone: the Apple Pay and Google Pay sheets, the iPhone's tap haptic, «Avisa'm» from the Home Screen app.
