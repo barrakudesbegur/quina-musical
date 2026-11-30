@@ -207,7 +207,7 @@ export const REJECT_REASONS = [
   'claimOpen',
   // A claim naming a card number that isn't printed (D126): refused privately, so the presenter retypes it.
   'unknownCard',
-  // Next while Aguanta (Stay) or a Suspense is on (D133): nothing lands; let go of B (or Aguanta) first.
+  // Next while a Suspense is on (D133): it lands when B is let go. (Aguanta no longer blocks it, F41.)
   'nextBlocked',
   // Next once the Desgraciat's finale has its winners: the presenters' cue (`finaleCue`) comes first (D169).
   'finaleDecided',

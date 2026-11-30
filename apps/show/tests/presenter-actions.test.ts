@@ -77,7 +77,6 @@ test('Pausa from Aguanta: Next still plays the transition into the next song (D1
   landSongs(h, 1);
   h.send('hold', { on: true, duck: false });
   assert.equal(h.show.hold?.ducked, false, 'Aguanta');
-  assert.deepEqual(rejected(h.send('next')), ['nextBlocked'], 'Aguanta blocks Next (D133)');
   h.send('pause', { on: true });
   const out = h.send('next');
   assert.deepEqual(rejected(out), [], 'Pausa: the tablet\'s Següent plays the transition');
@@ -119,7 +118,7 @@ test("D234's lock covers only the held button: another console's other two-level
 });
 
 // ---------------------------------------------------------------------------------------- Aguanta in a Spin's last moment
-test("Aguanta in a Spin's last 0.15 s holds the song that lands at full volume: Aguanta, not Parlem, and Next is blocked", () => {
+test("Aguanta in a Spin's last 0.15 s holds the song that lands at full volume: Aguanta, not Parlem; Next ends it (F41)", () => {
   const h = flow();
   landSongs(h, 1);
   h.send('next');
@@ -131,8 +130,92 @@ test("Aguanta in a Spin's last 0.15 s holds the song that lands at full volume: 
   assert.equal(h.show.position, 1, 'it landed');
   assert.deepEqual([h.show.status, h.show.hold?.ducked], ['hold', false], 'Aguanta');
   assert.ok(!h.log.slice(-40).some((e) => e.type === 'duck' && e.db < 0), 'never ducked');
-  assert.deepEqual(rejected(h.send('next')), ['nextBlocked']);
-  void find;
+  assert.deepEqual(rejected(h.send('next')), []);
+  assert.deepEqual([h.show.status, h.show.hold], ['transition', null]);
+});
+
+// ---------------------------------------------------------------------------------------- Next during Aguanta (F41)
+test('Next during Aguanta (F41): it ends Aguanta and starts the Spin out of the song, as a press in play does; Aguanta stops only the auto-advance', () => {
+  // The same night twice: a press in play, and a press in Aguanta at the same moment.
+  const spin = (stay: boolean) => {
+    const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: true } });
+    h.send('unlock');
+    landSongs(h, 2);
+    assert.ok(h.show.timers.autoAt != null, 'auto-advance is on');
+    if (stay) {
+      h.send('hold', { on: true, duck: false });
+      assert.deepEqual([h.show.status, h.show.hold?.ducked, h.show.timers.autoAt], ['hold', false, null], 'Aguanta: no auto-advance');
+    }
+    h.advance(1);
+    const out = h.send('next');
+    return { h, out };
+  };
+  const play = spin(false);
+  const { h, out } = spin(true);
+  assert.deepEqual(rejected(out), [], 'not refused');
+  const start = find(out, 'startTransition');
+  assert.ok(start, 'the Spin starts at once');
+  assert.deepEqual([h.show.status, h.show.hold, h.show.loop], ['transition', null, null], 'Aguanta is over');
+  assert.equal(start.fromHoldMusic, false, 'out of the song, not out of any Hold music');
+  assert.ok(!out.some((e) => e.type === 'duck' && e.db < 0), 'never ducked');
+  const pressed = find(play.out, 'startTransition');
+  assert.ok(pressed);
+  assert.deepEqual([start.plan.recipe, start.plan.T, start.plan.hook.id], [pressed.plan.recipe, pressed.plan.T, pressed.plan.hook.id], 'the Spin a press in play plans');
+  // It lands, and the auto-advance runs again.
+  h.until(() => h.show.position === 3 && h.show.status === 'playing');
+  assert.ok(h.show.timers.autoAt != null, 'auto-advance on again');
+});
+
+test('Next during Aguanta on its phrase loop (D239): the loop ends and the Spin plans from where the song is', () => {
+  const h = flow();
+  landSongs(h, 1);
+  h.send('hold', { on: true, duck: false });
+  // Left in Aguanta until its last phrase repeats.
+  h.until(() => h.show.loop?.purpose === 'stay', 400);
+  const out = h.send('next');
+  assert.deepEqual(rejected(out), []);
+  assert.ok(find(out, 'startTransition'));
+  assert.deepEqual([h.show.loop, h.show.hold, h.show.status], [null, null, 'transition']);
+  h.until(() => h.show.position === 1 && h.show.status === 'playing');
+});
+
+test('Next is still refused in a Suspense (D133) and in a Check; it ends Parlem (D142)', () => {
+  const h = flow();
+  landSongs(h, 1);
+  h.send('suspense', { on: true });
+  assert.ok(h.show.suspense);
+  assert.deepEqual(rejected(h.send('next')), ['nextBlocked'], 'a Suspense lands when B is let go');
+  h.send('suspense', { on: false, cancel: true });
+  h.send('hold', { on: false });
+  h.send('hold', { on: true, duck: true });
+  assert.deepEqual(rejected(h.send('next')), [], 'Next ends Parlem');
+  assert.equal(h.show.hold, null);
+  h.until(() => h.show.position === 1 && h.show.status === 'playing');
+  h.send('claim', { cardId: loser.id });
+  assert.equal(h.show.scene, 'check');
+  assert.deepEqual(rejected(h.send('next')), ['wrongScene']);
+});
+
+test("D234's lock still holds with Next in Aguanta: another console's Aguanta and Suspens stay refused while one holds B; Next is no two-level button's, as with Parlem", () => {
+  const h = flow();
+  landSongs(h, 1);
+  // The laptop's remote holds B: Aguanta, with the lock.
+  from(h, LAPTOP, 'twoLevelHold', { button: 'stay', on: true });
+  from(h, LAPTOP, 'hold', { on: true, duck: false });
+  assert.deepEqual([h.show.hold?.ducked, h.show.snapshot().twoLevelHeld?.clientId], [false, LAPTOP]);
+  assert.deepEqual(rejected(from(h, TABLET, 'hold', { on: false })), ['busy'], "Aguanta's tap off is the holder's");
+  assert.deepEqual(rejected(from(h, TABLET, 'suspense', { on: true })), ['busy']);
+  // The tablet's Següent: a manual advance (F41), as it ends a held Parlem.
+  assert.deepEqual(rejected(h.dispatch({ ...makeCommand('next'), from: TABLET })), []);
+  assert.equal(h.show.status, 'transition');
+  // B still down: the lock stays until it is let go; the other console's Suspens is still refused.
+  assert.equal(h.show.snapshot().twoLevelHeld?.button, 'stay');
+  assert.deepEqual(rejected(from(h, TABLET, 'suspense', { on: true })), ['busy']);
+  // B let go: its Aguanta off finds no Hold (refused quietly), and the Spin lands.
+  assert.deepEqual(rejected(from(h, LAPTOP, 'hold', { on: false })), ['notHolding']);
+  from(h, LAPTOP, 'twoLevelHold', { button: 'stay', on: false });
+  assert.equal(h.show.snapshot().twoLevelHeld, null);
+  h.until(() => h.show.position === 1 && h.show.status === 'playing');
 });
 
 // ---------------------------------------------------------------------------------------- the last card's plaque

@@ -329,7 +329,6 @@ test('the show: a cancelled Suspense backs out to where it started, Aguanta (D14
   assert.deepEqual(out.flatMap((e) => (e.type === 'emit' && e.message.type === 'transition.cancelled' ? [e.message.reason] : [])), ['cancel']);
   assert.equal(h.show.suspense, null);
   assert.deepEqual([h.show.status, h.show.hold?.ducked, h.show.current?.songId, h.show.position], ['hold', false, songId, position], 'Aguanta again');
-  assert.deepEqual(h.send('next').filter((e) => e.type === 'reject').map((e) => e.type === 'reject' && e.reason), ['nextBlocked'], 'Next waits while B is held');
   // From the song playing (manual advance): back to it playing, nothing held.
   h.send('hold', { on: false });
   h.send('suspense');

@@ -46,9 +46,9 @@ export const COMMANDS = Object.freeze({
   /** The show page's first click (browsers need a gesture to start audio). */
   unlock: {},
   /**
-   * Ask for the next song. Rejected `busy` while a transition is running, and `nextBlocked` while Aguanta or a
-   * Suspense is on (D133). Ends Parlem and the other Holds (D142). During Pausa it ends Pausa with that song's
-   * transition (D128).
+   * Ask for the next song. Rejected `busy` while a transition is running, and `nextBlocked` while a Suspense is on
+   * (D133). Ends Parlem (D142), Aguanta (F41: it stops only the auto-advance) and the other Holds. During Pausa it ends
+   * Pausa with that song's transition (D128).
    */
   next: {},
   /** Undo the last landing, or cancel the running Spin. Always ends in Hold. */

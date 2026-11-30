@@ -1069,10 +1069,10 @@ export class Show {
         }
         break;
       case 'next':
-        // Nothing lands while B is held (D133): Aguanta, or a Suspense (let go of B, or `suspense {on: false}`).
+        // A Suspense lands when B is let go (D133), or `suspense {on: false}`. Aguanta only stops the auto-advance (F41):
+        // Next ends it and starts the Spin, as it ends Parlem (D142). The remote's A while B is held never sends Next:
+        // it enters the Suspense (D144, D147). During Pausa the tablet's Next plays the transition into the next song (D128).
         if (this.suspense) this.reject(reqId, c.cmd, 'nextBlocked', 'Suspens is on: it lands when B is let go');
-        // During Pausa the tablet's Next plays the transition into the next song, whatever Hold Pausa found (D128).
-        else if (!this.pause && this.status === 'hold' && this.hold?.ducked === false) this.reject(reqId, c.cmd, 'nextBlocked', 'Aguanta is on');
         else if (this.finaleInfo()?.winner && !this.finaleCued) this.reject(reqId, c.cmd, 'finaleDecided', 'the finale has its winner: the cue comes first');
         else {
           if (this.pause) this.endPause({ forNext: true });
