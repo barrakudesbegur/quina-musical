@@ -1341,6 +1341,7 @@
 
 /* ---- Cerca ---------------------------------------------------------------------------------------------------- */
 .search-tab {
+  container: search-tab / inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -1359,6 +1360,19 @@
 /* As tall as the search box (TextField l: 56 px): 44 px options, a 3 px track padding and border */
 .search-tab__modes {
   --segment-pad: 3px;
+}
+
+/* A narrow tab (the phone): «Cançons / Cartró» shows its icons only, the words still their names, so the search box
+   keeps its room beside them */
+@container search-tab (width < 30rem) {
+  .search-tab__modes .segmented__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Cartró: the number's label (the TextField's look), then the box and, once a card shows, «Mostra el futur» beside it
