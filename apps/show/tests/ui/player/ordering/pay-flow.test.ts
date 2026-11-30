@@ -11,7 +11,7 @@ import { CONFIG, EVENT, MENU, MemoryStore, TABLES, TOKEN, cervesa, fakeClient, o
 
 /** What the fake Stripe.js does, test by test. */
 interface StripeScript {
-  confirms: { clientSecret: string; amount: unknown; captureMethod: unknown; paymentMethodConfiguration: unknown }[];
+  confirms: { clientSecret: string; amount: unknown; captureMethod: unknown; paymentMethodConfiguration: unknown; fonts: string[] }[];
   results: { error?: { type: string; code?: string }; paymentIntent?: { status: string } }[];
   submitError: { type: string } | null;
   handlers: Map<string, (event: unknown) => void>;
@@ -24,9 +24,12 @@ const script: StripeScript = { confirms: [], results: [], submitError: null, han
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === '@stripe/stripe-js/pure') return { url: 'g-fake:stripe', shortCircuit: true };
+    // Vite's `?url` imports (pay/stripe-fonts.ts): the file's name, as the build serves it.
+    if (specifier.endsWith('.woff2?url')) return { url: `g-fake:url:${specifier.slice(specifier.lastIndexOf('/') + 1, -'?url'.length)}`, shortCircuit: true };
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
+    if (url.startsWith('g-fake:url:')) return { format: 'module', source: `export default ${JSON.stringify(`/assets/${url.slice('g-fake:url:'.length)}`)};`, shortCircuit: true };
     if (url !== 'g-fake:stripe') return nextLoad(url, context);
     const source = `
       const s = globalThis.__gStripe;
@@ -55,8 +58,8 @@ registerHooks({
             };
           },
           async confirmPayment({ elements, clientSecret }) {
-            const { amount, captureMethod, paymentMethodConfiguration } = elements.group.options;
-            s.confirms.push({ clientSecret, amount, captureMethod, paymentMethodConfiguration });
+            const { amount, captureMethod, paymentMethodConfiguration, fonts } = elements.group.options;
+            s.confirms.push({ clientSecret, amount, captureMethod, paymentMethodConfiguration, fonts: fonts.map((font) => font.family + ' ' + font.weight + ' ' + font.src) });
             return s.results.shift() ?? { paymentIntent: { status: 'succeeded' } };
           },
         });
@@ -67,6 +70,7 @@ registerHooks({
 registerSvelteModules();
 // The flow reads the design system's tokens from the page and the connection from the navigator.
 Object.assign(globalThis, {
+  location: new URL('https://quina.barrakudesbegur.org/26/'),
   document: { documentElement: {} },
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
   addEventListener: () => {},
@@ -131,7 +135,15 @@ test('the card form: the order placed paying now, then confirmed with its client
   await paying;
   const [created] = s.fake.named('createOrder');
   assert.equal((created?.params['order'] as { paymentChoice: string }).paymentChoice, 'payNow');
-  assert.deepEqual(script.confirms, [{ clientSecret: 'pi_a_secret_x', amount: 500, captureMethod: 'automatic_async', paymentMethodConfiguration: 'pmc_1Test' }]);
+  assert.deepEqual(script.confirms, [
+    {
+      clientSecret: 'pi_a_secret_x',
+      amount: 500,
+      captureMethod: 'automatic_async',
+      paymentMethodConfiguration: 'pmc_1Test',
+      fonts: ['700', '800', '900'].map((weight) => `Nunito ${weight} url(https://quina.barrakudesbegur.org/assets/nunito-latin-${weight}-normal.woff2) format('woff2')`),
+    },
+  ]);
   assert.deepEqual(flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
   assert.equal(s.store.paidHere.has('ord_7'), true, '«Pagada ✓» before comandes says it');
   assert.deepEqual(s.cues, ['paid']);

@@ -27,6 +27,11 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The player's fonts, for Stripe's card fields (apps/player/ordering/pay/stripe-fonts.ts): its iframes on js.stripe.com
+# fetch them from another origin. Only the font files are shared that way.
+/assets/*.woff2
+  Access-Control-Allow-Origin: *
+
 # JPEG XL covers (and their JPEG fallback): say the type explicitly, and let phones keep them a day.
 /covers/*.jxl
   Content-Type: image/jxl

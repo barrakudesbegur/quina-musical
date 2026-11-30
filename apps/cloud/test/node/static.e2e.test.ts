@@ -64,7 +64,7 @@ test("static files: Apple Pay's domain association (Stripe's file) is served byt
   }
 });
 
-test("static files: the player's PWA (worker, manifest, icons) always revalidates; hashed assets keep a year", async () => {
+test("static files: the player's PWA (worker, manifest, icons) always revalidates; hashed assets keep a year; only the fonts are shared cross-origin", async () => {
   // A build as scripts/assets.ts assembles it: static/, plus the UI build's PWA files and a hashed asset.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-static-'));
   fs.cpSync(path.join(ROOT, 'static'), dir, { recursive: true });
@@ -76,6 +76,7 @@ test("static files: the player's PWA (worker, manifest, icons) always revalidate
   put('player.webmanifest', JSON.stringify({ name: 'Quina Musical', start_url: '/' }));
   put('icons/player-192.png', 'png');
   put('assets/player-AbCd1234.js', 'export {};\n');
+  put('assets/nunito-latin-700-normal-AbCd1234.woff2', 'wOF2');
   const server = await startDevServer({ assets: dir });
   try {
     const get = async (file: string) => {
@@ -91,7 +92,13 @@ test("static files: the player's PWA (worker, manifest, icons) always revalidate
     assert.equal(manifest.get('cache-control'), 'no-cache');
     assert.match(manifest.get('content-type') ?? '', /^application\/manifest\+json/);
     assert.equal((await get('/icons/player-192.png')).get('cache-control'), 'no-cache');
-    assert.equal((await get('/assets/player-AbCd1234.js')).get('cache-control'), 'public, max-age=31536000, immutable');
+    const script = await get('/assets/player-AbCd1234.js');
+    assert.equal(script.get('cache-control'), 'public, max-age=31536000, immutable');
+    assert.equal(script.get('access-control-allow-origin'), null, 'the code stays the site’s own');
+    // Stripe's card fields (on js.stripe.com) load Nunito from here.
+    const font = await get('/assets/nunito-latin-700-normal-AbCd1234.woff2');
+    assert.equal(font.get('access-control-allow-origin'), '*');
+    assert.equal(font.get('cache-control'), 'public, max-age=31536000, immutable', 'one rule each: the cache header is not joined');
     assert.equal((await get('/sw.js')).get('cache-control'), 'no-cache', 'the kill switch is unchanged');
     for (const page of ['/', '/26/123']) {
       const response = await fetch(`${server.http}${page}`, { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate' } });

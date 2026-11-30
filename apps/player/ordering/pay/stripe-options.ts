@@ -1,7 +1,7 @@
 // Stripe's options for paying from the phone (UX.md § 7), pure: the Elements groups in the deferred-intent flow (the
 // amount shown, EUR, comandes's `captureMethod` and `paymentMethodConfiguration`), the Express Checkout Element's buttons, the card form, and their look
 // from the design system's tokens. stripe.ts loads Stripe.js; flow.svelte.ts uses both.
-import type { Appearance, StripeElementsOptionsMode, StripeExpressCheckoutElementOptions, StripePaymentElementOptions } from '@stripe/stripe-js';
+import type { Appearance, CustomFontSource, StripeElementsOptionsMode, StripeExpressCheckoutElementOptions, StripePaymentElementOptions } from '@stripe/stripe-js';
 import type { PublicEvent } from '../../../../packages/comandes/index.ts';
 
 export type StripePublic = NonNullable<PublicEvent['stripe']>;
@@ -11,7 +11,7 @@ export type StripePublic = NonNullable<PublicEvent['stripe']>;
  * Method Configuration (card, Apple Pay and Google Pay only: the PaymentIntent uses the same one, so both groups, the
  * wallet's and the card form's, offer exactly what comandes's intent takes).
  */
-export function elementsOptions(amountCents: number, stripe: StripePublic, appearance: Appearance): StripeElementsOptionsMode {
+export function elementsOptions(amountCents: number, stripe: StripePublic, appearance: Appearance, fonts: readonly CustomFontSource[]): StripeElementsOptionsMode {
   return {
     mode: 'payment',
     amount: amountCents,
@@ -19,7 +19,22 @@ export function elementsOptions(amountCents: number, stripe: StripePublic, appea
     captureMethod: stripe.captureMethod,
     paymentMethodConfiguration: stripe.paymentMethodConfiguration,
     appearance,
+    fonts: [...fonts],
   };
+}
+
+/** A font file of the player's (stripe-fonts.ts): its weight, and its URL as the build serves it. */
+export interface FontFile {
+  readonly weight: string;
+  readonly url: string;
+}
+
+/**
+ * Nunito for Stripe's iframes (§ 7.2): each file as an absolute URL (the iframe is another origin, so a path would be
+ * read against js.stripe.com), `swap` so the fields show at once in the fallback face.
+ */
+export function stripeFonts(files: readonly FontFile[], base: string): CustomFontSource[] {
+  return files.map(({ weight, url }) => ({ family: 'Nunito', src: `url(${new URL(url, base).href}) format('woff2')`, weight, style: 'normal', display: 'swap' }));
 }
 
 /**
@@ -45,8 +60,8 @@ export const CARD_OPTIONS: StripePaymentElementOptions = {
 /**
  * The card form's look from the design system's tokens (§ 7.2), as `token(name)` reads them on the page: fields like
  * TextField's (the paper fill, the ink border, the DS radius), labels in the sheet's text colour, gold for focus.
- * Stripe draws inside its own iframe, so it gets values, never `var()`; Nunito can't load there (the fonts aren't
- * served cross-origin), so the system face stands in.
+ * Stripe draws inside its own iframe, so it gets values, never `var()`; Nunito comes in through the Elements' `fonts`
+ * (stripeFonts), with the system face while it loads.
  */
 export function stripeAppearance(token: (name: string) => string, reducedMotion: boolean): Appearance {
   const read = (name: string, fallback: string): string => {

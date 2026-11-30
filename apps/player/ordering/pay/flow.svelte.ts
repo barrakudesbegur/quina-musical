@@ -24,7 +24,8 @@ import { afterConfirm, confirmOutcome, returnUrl, walletOf, type ConfirmResultLi
 import type { OrderRefusal } from '../logic/place.ts';
 import type { OrderingStore, PlaceInput } from '../model.svelte.ts';
 import type { OrderingHost } from '../screens/types.ts';
-import { CARD_OPTIONS, elementsOptions, stripeAppearance, walletOptions, type StripePublic } from './stripe-options.ts';
+import { NUNITO_FILES } from './stripe-fonts.ts';
+import { CARD_OPTIONS, elementsOptions, stripeAppearance, stripeFonts, walletOptions, type StripePublic } from './stripe-options.ts';
 import { stripeFor } from './stripe.ts';
 
 /** How long the done face (✓ «Pagada») holds before the order's page (`pay-button`: 500 ms). */
@@ -133,9 +134,10 @@ export class PayFlow {
     const root = getComputedStyle(document.documentElement);
     const reduced = this.options.host.reducedMotion;
     const appearance = stripeAppearance((name) => root.getPropertyValue(name), reduced);
+    const fonts = stripeFonts(NUNITO_FILES, location.href);
     this.amountShown = Math.max(1, this.amountNow());
-    this.walletGroup = stripe.elements(elementsOptions(this.amountShown, pub, appearance));
-    this.cardGroup = stripe.elements(elementsOptions(this.amountShown, pub, appearance));
+    this.walletGroup = stripe.elements(elementsOptions(this.amountShown, pub, appearance, fonts));
+    this.cardGroup = stripe.elements(elementsOptions(this.amountShown, pub, appearance, fonts));
     const wallet = this.walletGroup.create('expressCheckout', walletOptions(businessName));
     wallet.on('ready', (event) => {
       this.clearWalletTimer();

@@ -4,13 +4,22 @@
 // look and the other methods off, the card form without wallets or Link, and the look from the design system's tokens.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARD_OPTIONS, elementsOptions, stripeAppearance, walletOptions } from '../../../../../player/ordering/pay/stripe-options.ts';
+import { CARD_OPTIONS, elementsOptions, stripeAppearance, stripeFonts, walletOptions } from '../../../../../player/ordering/pay/stripe-options.ts';
 
 const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
 
 test('the Elements groups: the deferred-intent flow with the amount shown, EUR, comandes’s capture method and payment method configuration', () => {
-  const options = elementsOptions(750, STRIPE, { theme: 'flat' });
-  assert.deepEqual(options, { mode: 'payment', amount: 750, currency: 'eur', captureMethod: 'automatic_async', paymentMethodConfiguration: 'pmc_1Test', appearance: { theme: 'flat' } });
+  const fonts = stripeFonts([{ weight: '700', url: '/assets/nunito-latin-700-normal-Ab12.woff2' }], 'https://quina.barrakudesbegur.org/26/');
+  const options = elementsOptions(750, STRIPE, { theme: 'flat' }, fonts);
+  assert.deepEqual(options, {
+    mode: 'payment',
+    amount: 750,
+    currency: 'eur',
+    captureMethod: 'automatic_async',
+    paymentMethodConfiguration: 'pmc_1Test',
+    appearance: { theme: 'flat' },
+    fonts: [{ family: 'Nunito', src: "url(https://quina.barrakudesbegur.org/assets/nunito-latin-700-normal-Ab12.woff2) format('woff2')", weight: '700', style: 'normal', display: 'swap' }],
+  });
   assert.equal('paymentMethodTypes' in options || 'allowedPaymentMethodTypes' in options, false, "an allowlist can't confirm comandes's automatic-methods intents");
 });
 
