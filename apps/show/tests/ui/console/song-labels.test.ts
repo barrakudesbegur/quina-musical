@@ -16,7 +16,9 @@ test('«Ara sona» names NowPlaying and IntervalMusic, undrawn; a throw song kee
   assert.doesNotMatch(now, /<h2 class="panel__label" id="\{uid\}-title">\{S\.nowPlaying\.title\}/);
   const music = read('IntervalMusic.svelte');
   assert.match(music, /<h2 class="visually-hidden" id="\{uid\}-title">\{S\.intervalMusic\.title\}<\/h2>/);
-  assert.match(music, /<span class="visually-hidden">\{S\.intervalMusic\.title\}<\/span><ThrowChip/);
+  // Its heading is the hidden one in every case; a throw song's chip starts the artist's line (in that line's height)
+  assert.equal(music.match(/<h2 /g)?.length, 1, 'one heading, a throw song or not');
+  assert.match(music, /<p class="now-playing__artist interval-music__line"><ThrowChip song=\{playingThrow\.song\} \/>/);
 });
 
 test('«Següent» names NextSong, undrawn, with «private» spoken', () => {
