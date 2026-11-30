@@ -447,7 +447,9 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   un primer».
 - **Editing a line** (from the Cistella's «Canvia»): the same page with the line's picks, and the button «Desa · 8,00 €».
 - **Quantity:** 1 to 20, or to what's left: a limited entry's `remaining`, or a stock item's that the picks take (the
-  Nestea cans are shared by Refresc · Nestea and a Combinat's Nestea, so the cart's other lines count too).
+  Nestea cans are shared by Refresc · Nestea and a Combinat's Nestea, so the cart's other lines count too). When the
+  cart already holds them all, the chips keep the bar's count and «Afegeix» is disabled: a tap on it shakes it
+  (`refused-tap`) and says «Ja els tens tots a la cistella» by the button for 2 s.
 - **States:** loading (the menu is already loaded, so none); the entry turns unavailable while open: a Notice at the top
   «Ara no es ven» and the button disabled; offline: as normal (it only adds to the local cart).
 
@@ -991,6 +993,7 @@ label, `{x}` an amount.
 |---|---|---|
 | `variantTitle` | Quin? | The variant group's heading |
 | `quickPicks` | Suggeriments | The quick picks' heading on the product page («Gintònic», «Roncola») |
+| `allInCart` | Ja els tens tots a la cistella | A tap on the disabled «Afegeix» when the cart already holds every unit left of what the picks need (the chip keeps the bar's «Queden 2») |
 | `pickOne` | tria'n 1 | A group with min = max = 1 |
 | `pickUpTo(m)` | tria'n fins a {m} | max > 1, min 0 |
 | `pickAtLeast(m)` | tria'n almenys {m} | min ≥ 1, max > 1 or none |

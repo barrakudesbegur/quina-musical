@@ -132,6 +132,10 @@ test.describe('shared stock and quick picks (agent W)', () => {
         await product(page).getByRole('radio', { name: 'Vodka', exact: true }).click();
         await mixer.click();
         await expect(add(page)).toBeDisabled();
+        // The chip keeps the bar's «Queden 2»; a tap on «Afegeix» says why it can't add.
+        await page.locator('.product-add__catch').click();
+        await expect(page.getByTestId('product-add-why')).toHaveText('Ja els tens tots a la cistella');
+        await expect(mixer).toContainText('Queden 2');
         await page.waitForTimeout(400);
         await shot(page, 'b2-combinat-none-left');
       });

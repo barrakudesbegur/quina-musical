@@ -10,6 +10,7 @@
   // flies the sticker to the cart bar as the page pops back. From the Cistella's «Canvia» it opens with the line's
   // picks and saves back to it («Desa · 8,00 €»). An entry that goes off sale while it's open says so at the top.
   import { tick, untrack } from 'svelte';
+  import { fade } from 'svelte/transition';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import ChoiceChips, { type ChoiceOption } from '../../../../packages/ui/components/ChoiceChips.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
@@ -28,6 +29,7 @@
   import { rowState } from '../logic/menu-rows.ts';
   import { euro } from '../logic/money.ts';
   import {
+    allInCart,
     applyQuickPick,
     cartPick,
     initialPicks,
@@ -51,6 +53,8 @@
 
   /** How long the missing group's red ring and «Tria'n un primer» stay. */
   const RING_MS = 1000;
+  /** How long «Ja els tens tots a la cistella» stays by the button. */
+  const WHY_MS = 2000;
 
   const entry: MenuEntry | null = $derived(store.entry(entryId));
   const editing = $derived(lineId === null ? null : (store.cart.find((line) => line.id === lineId) ?? null));
@@ -84,11 +88,24 @@
   let addButton: HTMLButtonElement | undefined = $state();
   let ringed = $state<string | null>(null);
   let ringTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Why the refused «Afegeix» can't add, said by it for a moment (the cart holds the last ones). */
+  let why = $state<string | null>(null);
+  let whyTimer: ReturnType<typeof setTimeout> | null = null;
   let leaving = false;
 
   $effect(() => () => {
     if (ringTimer !== null) clearTimeout(ringTimer);
+    if (whyTimer !== null) clearTimeout(whyTimer);
   });
+
+  function sayWhy(text: string): void {
+    why = text;
+    if (whyTimer !== null) clearTimeout(whyTimer);
+    whyTimer = setTimeout(() => {
+      why = null;
+      whyTimer = null;
+    }, WHY_MS);
+  }
 
   $effect(() => {
     footer(addFooter);
@@ -162,6 +179,10 @@
   function refused(): void {
     if (addButton !== undefined) refuse(addButton);
     if (entry === null) return;
+    if (!offSale && !closed && allInCart(entry, store.cart, lineId, picks, store.entryOf)) {
+      sayWhy(O.allInCart);
+      return;
+    }
     const missing = missingGroup(entry, picks);
     if (missing === null) return;
     const heading = document.getElementById(groupId(missing));
@@ -206,6 +227,9 @@
       onclick={add}
       data-testid="product-add"
     />
+    {#if why !== null}
+      <p class="product-add__why" role="status" transition:fade={{ duration: 160 }} data-testid="product-add-why">{why}</p>
+    {/if}
     {#if !valid}
       <!-- A tap on the disabled button (which gets no click) is caught here to show what's missing; keyboards read
            the groups' rules. -->
@@ -404,6 +428,14 @@
     .product-add {
       position: relative;
       display: grid;
+    }
+
+    .product-add__why {
+      margin: 0 0 var(--space-2);
+      color: var(--color-red-bright);
+      font-weight: 900;
+      text-align: center;
+      text-wrap: balance;
     }
 
     .product-add__catch {

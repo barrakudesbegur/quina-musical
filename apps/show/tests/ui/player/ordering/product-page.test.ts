@@ -8,6 +8,7 @@ import type { MenuEntry } from '../../../../../../packages/comandes/index.ts';
 import type { CartLine } from '../../../../../player/ordering/logic/cart.ts';
 import {
   VARIANT_GROUP,
+  allInCart,
   applyQuickPick,
   cartPick,
   groupRule,
@@ -177,4 +178,23 @@ test('quick picks: one tap fills every group, the chip shows picked while the pi
   };
   assert.deepEqual(pageQuickPicks(noTonic).map((pick) => pick.suggestion.label), ['Roncola'], 'one no longer on sale is left out');
   assert.deepEqual(pageQuickPicks(refresc), []);
+});
+
+test('«Ja els tens tots a la cistella»: the last cans are in the cart as another entry, the pick is whole, and an empty cart would take it', () => {
+  const link = { stockItemId: 'sti_nestea', quantity: 1 };
+  const refrescN: MenuEntry = { ...refresc, variants: [...refresc.variants, { id: 'var_nestea', name: 'Nestea', priceCents: 200, stockLink: link, soldOut: false, remaining: 2 }] };
+  const combinatN: MenuEntry = {
+    ...combinat,
+    optionGroups: combinat.optionGroups.map((group) =>
+      group.id === 'grp_mixer' ? { ...group, options: [...group.options, { id: 'opt_nestea', name: 'Nestea', priceDeltaCents: 0, soldOut: false, stockLink: link, remaining: 2 }] } : group,
+    ),
+  };
+  const lookup = (id: string): MenuEntry | null => (id === refrescN.id ? refrescN : id === combinatN.id ? combinatN : null);
+  const picks: Picks = { variantId: 'var_combinat', options: { grp_spirit: ['opt_gin'], grp_mixer: ['opt_nestea'] } };
+  const nesteas = (quantity: number) => [line({ id: 'r', menuEntryId: refrescN.id, variantId: 'var_nestea', optionIds: [], quantity, note: null, seenUnitCents: 200 })];
+  assert.equal(allInCart(combinatN, nesteas(2), null, picks, lookup), true);
+  assert.equal(allInCart(combinatN, nesteas(1), null, picks, lookup), false, 'one still fits');
+  assert.equal(allInCart(combinatN, nesteas(2), null, { ...picks, options: { ...picks.options, grp_mixer: [] } }, lookup), false, 'a pick still missing says «Tria’n un primer» instead');
+  const gone: MenuEntry = { ...combinatN, optionGroups: combinatN.optionGroups.map((g) => ({ ...g, options: g.options.map((o) => (o.id === 'opt_nestea' ? { ...o, soldOut: true, soldOutCause: 'stock' as const, remaining: 0 } : o)) })) };
+  assert.equal(allInCart(gone, [], null, picks, () => gone), false, 'sold out at the bar is «Esgotat», not the cart');
 });

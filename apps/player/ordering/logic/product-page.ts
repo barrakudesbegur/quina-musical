@@ -201,6 +201,16 @@ export function quantityMax(entry: MenuEntry, cart: readonly CartLine[], lineId:
   return check.ok ? Math.min(check.maxQuantity, MAX_QUANTITY) : 0;
 }
 
+/**
+ * Whether «Afegeix» can't add only because the cart's other lines already take every unit left of a stock item the
+ * picks need (the last Nestea cans are in the cart as Refrescs): the pick is whole and would fit an empty cart. Its tap
+ * then says «Ja els tens tots a la cistella», while the chip keeps the bar's own count.
+ */
+export function allInCart(entry: MenuEntry, cart: readonly CartLine[], lineId: string | null, picks: Picks, entryOf: EntryLookup): boolean {
+  if (cartPick(entry, picks, null) === null) return false;
+  return quantityMax(entry, cart, lineId, picks, entryOf) === 0 && quantityMax(entry, [], null, picks, entryOf) > 0;
+}
+
 // ---- quick picks (comandes's `suggestions`) -------------------------------------------------------------------------
 
 /** A quick pick on the page: comandes's suggestion, and the key its chip goes by. */
