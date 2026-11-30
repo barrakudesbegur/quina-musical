@@ -1,0 +1,288 @@
+# Ordering: the components
+
+The components the ordering screens of [UX.md](UX.md) need: what's new in the design system (`packages/ui`), what
+changes in an existing one, what stays in the player (`apps/player/ordering/components/`), and what's reused as it is.
+Their motion is in [ANIMATIONS.md › Ordering](../../../packages/ui/ANIMATIONS.md#ordering-the-player-app).
+
+**The rules every one of them follows** (packages/ui/README.md, components-v2.md, the user's recurring DS rules):
+
+- **Props describe what they produce:** a palette colour, a size, a pattern, a ring, the slots' words. Never a domain
+  concept (`status='ready'`, `tone='paid'`). The player's `ordering/actions.ts` maps the domain to looks, as
+  `apps/player/actions.ts` does for the game (`ORDER_LOOKS.ready = { color: 'green', icon: 'check' }`).
+- **Words come from the app** (`ordering/strings.ts`), never typed in a component.
+- **Equal corner insets** for anything in a corner (the badge on the corner disc); **uniform ring gaps** (a ring keeps
+  one gap all round, its 3D edge included); **coloured edges** (a control's bottom edge in its palette's `edge`);
+  **`:focus-visible` only**; `text-wrap: balance` on headings, `pretty` on text; an **"on" state is panning stripes**
+  (`pattern-pan`), never a still fill.
+- **Layers:** `components` for `packages/ui/components/*.css`, `app` for the player's (`layers.ts`).
+- **Browsers:** Safari 18 and Chrome 131 (`baseline.ts`); anything newer behind `@supports` with its fallback.
+- **The DS page** (apps/ds) gets a section «Comandes» (`apps/ds/sections/Ordering.svelte`) showing every new or
+  changed component below in every state, at phone density on the night ground.
+
+## 1. New in the design system (`packages/ui/components/`)
+
+The codes continue components-v2.md's families (A buttons, B controls, C panels, E status, G stickers, H icons).
+
+### A10 · `SummaryBar` (the cart bar)
+
+A full-width bar that sums something up and opens it: a count, a label, an amount, a chevron. The bar drawer's footer
+shows it as the cart bar.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `color` | `ButtonColor` | `'orange'` | The palette: its `solid` face, its `edge` 3D edge |
+| `count` | `string` | — | The disc at the start (white on the palette's `edge` shade, ink outline): «3» |
+| `label` | `string` | — | Londrina capitals: «CISTELLA» |
+| `amount` | `string` | — | At the end, Londrina: «14,00 €» (a `RollingNumber`) |
+| `size` | `'m' \| 'l'` | `'l'` | 48 or 56 px high |
+| `bump` | `number` | `0` | Bumped each time something lands in it (`cart-bump`); a counter, so the same value never replays |
+| `disabled` | `boolean` | `false` | Greyed, no press |
+| `sound` | `UiSound \| null` | `'big'` | — |
+
+- **Reuses:** the press resource (R4, `ds-pushable`), Button's palette slots, `RollingNumber` for `count` and `amount`.
+- **Its accessible name** comes from the caller (`aria-label`: «Cistella: 3 coses, 14,00 €. Obre-la»); the inner parts
+  are `aria-hidden`.
+- **Its box is the target** for `add-fly`: it exposes its count disc's rect (`element` bindable).
+
+### B11 · `QuantityStepper`
+
+«− n +» on one rounded rectangle, or a lone «+» at zero.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `value` | `number` | — | The number in the middle (a `RollingNumber`) |
+| `min` | `number` | `0` | At `min` with `collapse`, only the + shows |
+| `max` | `number` | `20` | + disabled at `max` (a tap: `refused-tap`) |
+| `collapse` | `boolean` | `false` | At `min`, shrink to the lone + (`add-morph`) |
+| `removeIcon` | `boolean` | `false` | The − shows the bin while the next − removes (value 1, min 0) |
+| `color` | `'orange' \| 'navy'` | `'orange'` | The + face (the add colour); the − is always the sheet's raised surface |
+| `size` | `'s' \| 'm'` | `'m'` | 36 or 44 px high; each button at least 44 × 44 px of target (the hit area extends past `s`) |
+| `lessLabel`, `moreLabel`, `valueLabel` | `string` | — | The buttons' names and the value's (an `<output>`) |
+| `onchange` | `(value: number) => void` | — | — |
+| `sound` | `UiSound \| null` | `'digit'` | — |
+
+- **Reuses:** `IconButton`'s press (framed), the line icons `minus`, `plus`, `trash`.
+- **Keyboard:** two real buttons; ↑/↓ on the group are not added (two buttons are clearer to screen readers).
+
+### B12 · `ChoiceChips`
+
+A wrapping set of chips to pick one (radio) or several (checkbox): a product's variant and its option groups, and the
+menu's category chips.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `options` | `readonly { id: T; label: string; sub?: string \| null; disabled?: boolean; note?: string \| null }[]` | — | Each chip: its label, a smaller `sub` after it («+1,00 €»), a `note` chip on a disabled one («Esgotat») |
+| `mode` | `'single' \| 'multi'` | `'single'` | `radiogroup` of radios, or a group of checkboxes |
+| `value` | `readonly T[]` | — | The picked ids |
+| `max` | `number \| null` | `null` | A pick past it refuses (`refused-tap`) |
+| `label` / `labelledby` | `string` | — | The group's name |
+| `size` | `'s' \| 'm'` | `'m'` | 36 or 44 px |
+| `scroll` | `boolean` | `false` | One line that scrolls sideways (the category chips), with the edge fade by mask |
+| `color` | `'gold' \| 'orange'` | `'gold'` | The picked chip's fill (gold is the DS's "chosen", as SegmentedControl's thumb) |
+| `ring` | `Ring \| null` | `null` | Rings the whole group (the missing group's red ring for 1 s, `pickFirst`) |
+| `sound` | `UiSound \| null` | `'tab'` | — |
+| `onchange` | `(value: T[]) => void` | — | — |
+
+- **Reuses:** the press resource, `Chip`'s look for the `note`, `roving.ts` for the arrow keys in a single group.
+- Not `Chip` itself: Chip is a non-interactive label (B4).
+
+### B13 · `RadioCard` (with `RadioCardGroup`)
+
+A big choice row: an icon, a label, a sub line, the radio. «Com t'ho donem?» and «Com pagues?».
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `icon` | `IconName \| null` | `null` | A line icon at the start |
+| `label` | `string` | — | Nunito 900 |
+| `sub` | `string \| null` | `null` | A second line, muted |
+| `checked` | `boolean` | — | The gold radio dot, the raised surface, the gold edge |
+| `disabled` | `boolean` | `false` | Faded; with `note`, the reason replaces `sub` |
+| `note` | `string \| null` | `null` | «Ja en tens una per pagar» |
+| `color` | `'gold'` | `'gold'` | The checked accent |
+| `sound` | `UiSound \| null` | `'tab'` | — |
+
+`RadioCardGroup` (`label`, `children`) is the `radiogroup` with roving focus, and the gap between cards.
+Reuses `Panel`'s surface and line tokens, the press resource, `roving.ts`.
+
+### C5 · `PageStack` (pages inside a sheet)
+
+The drill-down inside one drawer: a stack of pages that slide (`bar-push`, `bar-pop`), with focus and `inert` handled.
+
+| Prop | Type | Default | What it does |
+|---|---|---|---|
+| `pages` | `readonly { key: string; title: string }[]` | — | The stack, bottom first; the top one shows |
+| `page` | `Snippet<[key: string]>` | — | Renders a page by its key |
+| `onback` | `() => void` | — | The Sheet's ‹, Esc and the back gesture call it while 2+ pages are stacked (`Drawer.onback`) |
+
+- Each page keeps its scroll position while it's under another. The outgoing page is `inert` from the start of a slide.
+  The incoming page's heading takes the focus (`tabindex="-1"`, `preventScroll`); a pop returns it to the control that
+  pushed.
+- **Direction** comes from the change: a longer stack is a push, a shorter one a pop, a same-length change of the top a
+  replace (`order-sent`: Cistella → Order).
+- **Reuses:** the Sheet (its title shows the top page's `title`; `back` true while 2+ pages).
+
+### E7 · `RollingNumber`
+
+A number (or any short text of digits and symbols) whose changed characters roll like an odometer.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `value` | `string` | — | The text, already formatted («14,00 €», «3») |
+| `direction` | `'auto' \| 'up' \| 'down'` | `'auto'` | `auto`: digits roll up when the number grows |
+| `font` | `'display' \| 'body'` | `'display'` | Londrina, or Nunito with tabular figures |
+| `size` | `'s' \| 'm' \| 'l'` | `'m'` | — |
+
+- The text is real and read whole (`aria-label` is the value; the rolling columns are `aria-hidden`). A width change
+  (one digit more) is not animated (layout): the new width applies at once and only the digits roll (`total-tick`).
+
+### E8 · `StatusSteps`
+
+A row of 2–4 steps joined by a line: done steps filled, the current one live, the rest outlined.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `steps` | `readonly { label: string; icon?: IconName \| null }[]` | — | Each step's dot and label under it |
+| `current` | `number` | — | The current step's index; −1 none |
+| `color` | `'green' \| 'orange' \| 'slate'` | `'orange'` | The filled steps' and line's palette (slate: stopped, greyed) |
+| `pattern` | `Pattern` | `'none'` | `stripes` on the current step's segment while it's "on" (the bar preparing it: `pattern-pan`) |
+| `size` | `'s' \| 'm'` | `'m'` | — |
+
+- An `<ol>` with each step's state in words for screen readers («fet», «ara»).
+- **Reuses:** the palette, the `pattern-pan` resource, the line icon `check`.
+
+### G6 · `NumberDisc`
+
+The big number on a paper disc: the order number on the Order page and the OrderCard, and the corner's badge.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `value` | `string \| null` | — | Londrina capitals, ink outline; `null` shows «··» rolling (`order-number`'s wait) |
+| `color` | `'snow' \| 'green' \| 'orange' \| 'slate'` | `'snow'` | The disc's fill (snow = paper; its own edge as the drop) |
+| `size` | `'xs' \| 's' \| 'l' \| 'xl'` | `'l'` | 24 px (the badge), 40, 96, 30 % of the column (the Order page) |
+| `icon` | `IconName \| null` | `null` | A small icon before the number («check» on the ready badge) |
+| `ring` | `'running' \| null` | `null` | The running orange dashes round it (`card-playing`'s ring, one gap out) |
+| `reveal` | `number` | `0` | Bumped to play `order-number` (roll and land) once for a new value |
+
+- **Reuses:** `RollingNumber`'s digit columns for the roll, CardCell's running-dash ring (`ring-dom.ts`), `Confetti`'s
+  paper pieces (`motion/paper-confetti.ts`) for the burst.
+
+### G7 · `Stamp`
+
+A rubber stamp word over something: «CANCEL·LADA» on an order, «PAGADA ✓» as it lands.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `label` | `string` | — | Londrina capitals in a double-lined rounded box |
+| `color` | `'red' \| 'green' \| 'slate'` | `'red'` | Ink and lines in the palette's `fg` on its `subtle` fill at 85 % |
+| `tilt` | `number` | `-8` | Degrees |
+| `icon` | `IconName \| null` | `null` | Before the label |
+
+The Check's verdict stamp (E5) uses the same keyframes; `Stamp` is that look on its own.
+
+### H2 · `StickerImage`
+
+An illustration from a URL (comandes's stickers: SVG, PNG or JXL with its fallback), with the UI's soft drop under it
+(comandes: "a soft drop shadow … is drawn by the UI, never in the SVG").
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `src` | `string` | — | The file; a change swaps with `sticker-swap` |
+| `size` | `'xs' \| 's' \| 'm' \| 'l'` | `'s'` | 40, 56, 96, 160 px square |
+| `tilt` | `number` | `0` | Degrees, for a hand-placed look in lists (−4 … 4, from the id) |
+| `drop` | `boolean` | `true` | The soft drop, a static `drop-shadow` filter (a new `--sticker-image-drop` token; the sponsor stickers' `--sponsor-sticker-drop` is the model). Never animated |
+
+- Decorative (`alt=""`): the name is always next to it. `loading="lazy"` below the fold, `decoding="async"`, a fixed
+  box so nothing shifts (CLS).
+- Exposes its element for `add-fly` (the flying clone copies it).
+
+### Sticker icons (H1, `StickerIcon`)
+
+- **`glass-straw`** (Q2's (a)): a tall glass with a straw and a lemon slice, the corner's «Barra». Drawn like `gift`
+  and `alarm-clock` (flat shapes, the white sticker border, the family's ink line), for the corner's 50 px.
+
+### Line icons (H1, `line.ts`)
+
+New: `basket` (the cart's empty state), `table` (a round table seen from the side: «A la taula»), `map-pin` («En un
+altre lloc»), `bell` («Avisa'm»), `glass` («A la barra»), `card-pay` (a card: «Paga amb targeta»). Existing ones used:
+`plus`, `minus`, `trash`, `check`, `cycle` («Repeteix»), `chevron-right`, `chevron-left`, `close`, `ticket`, `lock`,
+`warning`, `wifi-off`, `speaker-loud`, `phone-arrow-down`.
+
+### Motion helper: `packages/ui/motion/fly.ts`
+
+Not a component: `flyTo({ from: Element, to: Element, arc, durationMs, reduced })` clones `from` into a fixed,
+`aria-hidden` layer (inside the open dialog, so it's in the top layer with it) and flies it to `to` with the Web
+Animations API (`add-fly`, `reorder`). Pure geometry (the arc's control point) in `fly-path.ts`, unit-tested.
+
+## 2. Changed in the design system
+
+### A5 · `CornerButton`
+
+| New prop | Type | Default | What it draws |
+|---|---|---|---|
+| `badge` | `{ text: string; color: 'orange' \| 'green' \| 'snow'; icon?: IconName \| null; ring?: 'running' \| null } \| null` | `null` | A `NumberDisc` (size `xs`/`s`) on the visible quarter's top edge, towards the screen's centre, with the same inset from both of the disc's edges it sits on |
+| `kick` | `number` | `0` | Bumped to play `corner-ready` once (the disc's spring with no press) |
+| `icon` | adds `'glass-straw'` | — | The bar's sticker |
+
+The label stays visible and the badge never covers it. `aria-label` stays the caller's (with the state, UX.md § 5.1).
+
+### C3 · `Sheet`
+
+| New | Type | What it draws |
+|---|---|---|
+| `banner` slot | `Snippet` | A region under the title bar, above the scrolling content, for the ready banner (UX.md § 5.2). It slides down into place (`ready-pill` in a drawer) and never scrolls away |
+
+### E4 · `Notice`
+
+No new prop: ordering uses `layout='box'` for refusals (`color` red, `live='assertive'`), `layout='strip'` for paused
+(`slate`), closed (`slate`) and resumed (`green`). The `notice-drop` motion is added to its stylesheet.
+
+## 3. In the player (`apps/player/ordering/components/`)
+
+Domain compositions of the components above; each takes the domain's data and maps it to looks through
+`ordering/actions.ts`.
+
+| Component | What it is | Built from |
+|---|---|---|
+| `BarCorner.svelte` | The right corner with its badge and kick, from the cart and the open orders | `CornerButton` |
+| `InfoDrawer.svelte` | «Info»: the tabs and the two views | `Drawer`, `SegmentedControl`, `PrizesView`, `ScheduleView` |
+| `BarDrawer.svelte` | «Barra»: the tabs, the `PageStack`, the footer (cart bar or pay area), the banner | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
+| `MenuPage.svelte` | The table chip, the reorder strip, the category chips, the sections, the +18 line, the states | `Chip`, `ChoiceChips` (`scroll`), `ProductRow`, `Notice` |
+| `ProductRow.svelte` | A menu row: sticker, name, description, price, chips, its control | `StickerImage`, `Chip`, `QuantityStepper`, `Button` (`Tria`) |
+| `ProductPage.svelte` | The big sticker, the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
+| `CheckoutPage.svelte` | The lines, the handover, the name, the payment choice, the card form | `CartLine`, `RadioCardGroup`, `RadioCard`, `TextField`, `PayArea` |
+| `CartLine.svelte` | A line: sticker, name, picks, the stepper, the total, its problem and fix | `StickerImage`, `QuantityStepper`, `TextLink`, `RollingNumber` |
+| `PayArea.svelte` | The footer: the total, the legal lines, the Express Checkout Element, «Paga amb targeta», the order button | `RollingNumber`, `LegalLines`, `Button`, `TextLink`, Stripe's elements |
+| `LegalLines.svelte` | The seller, «Sense dret de desistiment», «Privadesa», «Qui ven» | `TextLink`, `Dialog` |
+| `OrdersPage.svelte` | «Ara» and «Abans», the states | `OrderCard`, `Button` |
+| `OrderCard.svelte` | An open order, big: the number, the payment chip, the steps, the text, the summary | `NumberDisc`, `Chip`, `StatusSteps`, `Panel` |
+| `OrderPage.svelte` | One order in full: the number, the stamp, the steps, the status, «Avisa'm», the lines, cancel | `NumberDisc`, `Stamp`, `StatusSteps`, `Switch`, `TextLink`, `Dialog`, `Button` |
+| `PastOrderRow.svelte` | A compact past order with «Repeteix» | `Button` (`s`, `cycle`) |
+| `ReadyPill.svelte` | The home's floating pill and the drawers' banner | `Button` (`floating`, `green`, `icon: 'check'`, `sub`) |
+| `TablePicker.svelte` | The stacked drawer: areas and tables as radio rows | `Drawer`, `RadioCardGroup`, `RadioCard`, `Notice` |
+| `TableRow.svelte` | Ajustos's «La teva taula» row | Ajustos's `menu__row-button` |
+| `SkeletonRows.svelte` | Still placeholder rows for loading | `Panel` (dashed), no motion |
+
+## 4. Reused as they are
+
+`Button` (the order button `green` `l`, «Afegeix» `orange`, «Tria» `navy` `s`, «Repeteix» `navy` `s`, the ready pill
+`floating`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Paga amb targeta», «Canviar taula», «Cancel·la la
+comanda» in red, «Privadesa»), `TextField` (name, place, note), `Switch` («Avisa'm»), `SegmentedControl` (the two
+drawers' tabs, `semantics='tabs'`), `Chip` (+18, availability, the payment state, the table chip), `Notice` (refusals,
+paused, closed, resumed), `Toast` (table toasts, through the app's toast slot), `Dialog` (cancel, «Qui ven»), `Panel`
+(cards and skeletons), `Sheet` via the player's `Drawer`, `Confetti`'s paper motion (the number's burst).
+
+## 5. The presets (`apps/player/ordering/actions.ts`)
+
+As `apps/player/actions.ts`: pure data, the looks per domain state, tested in the DS registry test.
+
+| Preset | Look |
+|---|---|
+| `ORDER.add` | `Button` `orange` `l` `icon: 'plus'` `sound: 'submit'` |
+| `ORDER.choose` | `Button` `navy` `s` `icon: 'chevron-right'` `iconPlacement: 'start'` |
+| `ORDER.pay` / `ORDER.orderLater` | `Button` `green` `l` `sound: 'submit'` (`busy` while working) |
+| `ORDER.reorder` | `Button` `navy` `s` `icon: 'cycle'` |
+| `ORDER.readyPill` | `Button` `green` `m` `floating` `icon: 'check'` |
+| `ORDER_BADGE` | cart `{ color: 'orange' }`; placed `{ color: 'snow', ring: 'running' }`; ready `{ color: 'green', icon: 'check' }`; taken `{ color: 'green', icon: 'chevron-right' }`; awaiting payment `{ color: 'orange', text: '!' }` |
+| `ORDER_STEPS` | placed `{ color: 'orange', pattern: 'stripes' }`; ready, taken `{ color: 'green', pattern: 'stripes' }`; handed over `{ color: 'green', pattern: 'none' }`; cancelled, expired `{ color: 'slate' }` |
+| `ORDER_PAYMENT_CHIP` | paid `green`; unpaid `orange`; refunded, part refunded `slate` |
+| `AVAILABILITY_CHIP` | soldOut `{ color: 'grey', label: O.soldOut }`; limited `{ color: 'orange' }`; unavailable `{ color: 'slate' }`; alcohol `{ color: 'purple', label: O.chip18, size: 's' }` |

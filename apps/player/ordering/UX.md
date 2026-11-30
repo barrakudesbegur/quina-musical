@@ -1,0 +1,1226 @@
+# Ordering in the player app: the UX spec
+
+What the player sees and does when they order drinks, food and cards from the bar inside the Quina player app (D401,
+D403, D404, D406). This spec drives the build agents E–I of the ordering batch: E (store, corners, Info drawer, the bar
+drawer's frame, the table), F (menu, product page, cart), G (checkout and Stripe), H (orders, push, service worker),
+and I (the combined verify). It covers the flows, every screen and state, the Catalan strings, the home's view of a
+live order, haptics, sounds, optimistic updates, the legal lines, accessibility, and wireframes. Its motion is in
+[`packages/ui/ANIMATIONS.md` › Ordering](../../../packages/ui/ANIMATIONS.md#ordering-the-player-app), and its new
+components are in [COMPONENTS.md](COMPONENTS.md).
+
+- **Words:** quina's [GLOSSARY.md](../../../GLOSSARY.md) for the game. For ordering, comandes's GLOSSARY.md
+  (`../comandes/GLOSSARY.md`): Order, Order number, Handover, Pickup, Delivery, Menu entry, Variant, Option group,
+  Table, Customer. In the Catalan UI an order is a «comanda» and the cart is the «cistella».
+- **Rules it follows:** comandes's `docs/spec/screens.md` (› Customer app, › Quina player app), `domain.md` (states,
+  limits, cancelling, alcohol) and `api.md` (› Paying from the customer's phone). Also quina's
+  `docs/requirements/screens.md` (› Player app, › The grandmother test) and the design system's rules (corners, rings,
+  coloured edges, `:focus-visible` only, `text-wrap`, "on" as panning stripes, visual props).
+- **Marks:** **(Q n)** marks a choice the user hasn't made yet. The spec uses the recommended answer, and the
+  question is listed in [§ 14](#14-questions-for-the-user). **(A n)** marks an assumption about comandes's API, to
+  confirm with comandes-98 (in [§ 15](#15-assumptions-to-confirm-with-comandes-98)).
+
+## Contents
+
+1. [Principles](#1-principles)
+2. [Where ordering lives](#2-where-ordering-lives)
+3. [The flows, with the taps counted](#3-the-flows-with-the-taps-counted)
+4. [Screens and states](#4-screens-and-states)
+5. [The home's view of a live order](#5-the-homes-view-of-a-live-order)
+6. [Optimistic updates](#6-optimistic-updates)
+7. [Paying: Stripe, Apple Pay and Google Pay](#7-paying-stripe-apple-pay-and-google-pay)
+8. [The legal lines before paying](#8-the-legal-lines-before-paying)
+9. [Push and «Avisa'm»](#9-push-and-avisam)
+10. [Haptics](#10-haptics)
+11. [Sounds](#11-sounds)
+12. [Accessibility](#12-accessibility)
+13. [Every UI string](#13-every-ui-string)
+14. [Questions for the user](#14-questions-for-the-user)
+15. [Assumptions to confirm with comandes-98](#15-assumptions-to-confirm-with-comandes-98)
+16. [Sources](#16-sources)
+
+## 1. Principles
+
+1. **The game comes first.** Ordering is a companion inside a companion. It never covers the drum on its own, never
+   plays a sound over a landing, and never moves while the your-song look flashes (§ 5.4).
+2. **Three taps from the menu to paid.** The common path, a beer paid with Apple Pay, is «+», the cart bar, and the
+   Apple Pay button, then the phone's own confirmation (§ 3.1). The menu is one tap from the home (the right corner),
+   so it passes the grandmother test's "anything at most 2 taps away" (screens.md › The grandmother test).
+3. **Remember everything.** The table, the handover, the name, how they paid last time, and the cart stay on the phone.
+   A second order starts from what the first one chose, and «Repeteix» refills the cart from a past order in one tap.
+   Repeat ordering is the most under-served part of food ordering (Baymard's 2026 benchmark).
+4. **One drawer, pages inside it.** The bar is one drawer with pages that slide inside it (menu → product →
+   cistella → order), never sheets stacked on sheets. NN/g: avoid "placing sheets on top of other sheets".
+   Its ‹, Esc and the back gesture go back one page; ✕ closes the drawer from any page.
+5. **The server decides money and states.** The phone shows the menu's prices and computes the total for display, but
+   the order number, "paid", "ready" and every status come from comandes (§ 6). The cart and the choices change at
+   once; an order's state never changes until the server says so, except the cancel, which shows at once and is
+   corrected if refused.
+6. **Every moment is crafted.** Adding flies the item's sticker into the cart bar; totals tick like an odometer; the
+   order number rolls in like the drum and lands. Each animation is specced in ANIMATIONS.md › Ordering, with its
+   sound, haptic and reduced-motion fallback.
+7. **Short words.** Catalan, informal, the fewest words that say it. Every string is in § 13.
+
+## 2. Where ordering lives
+
+### 2.1 The two corners (D401; the user, 27 and 30 Nov)
+
+- **Left: «Info».** The gift sticker (it was Premis's) **(Q3)**. It opens the **Info drawer**: «Premis | Horari».
+- **Right: «Barra».** A new sticker: a tall glass with a straw **(Q1, Q2)**. It opens the **bar drawer**.
+  - It shows only when the cloud's `GET /ordering.json` says `enabled` and names a comandes event for this Game.
+    Without it, the right corner isn't drawn (`{#if}`, as the CornerButton's README asks). Info stays on the left.
+  - **Its badge** (§ 5.1) shows the cart's count, or an open order's number and state.
+- Both drawers grow out of their corner (`drawer-open`), as Premis and Horari do today.
+- The corners' `<nav>` is named «Info i barra».
+
+### 2.2 The Info drawer
+
+One drawer, titled «Info», with a SegmentedControl («Premis», «Horari»; `semantics='tabs'`) at its top and the two
+views under it. They are today's PrizesView (D244's round selector and content) and ScheduleView, unchanged.
+
+- **It opens on** Premis at the current round, or on the tab last used since the app opened.
+- **A round tapped in Horari** switches to Premis on that round, with `info-tab`'s slide. ‹ (and the back gesture)
+  then goes back to Horari. Nothing stacks **(Q6)**.
+- `?open=info` replaces `?open=premis` and `?open=horari` for review links (`OPENABLE`), with `&tab=horari`.
+
+### 2.3 The bar drawer
+
+One drawer, titled «Barra», with its own pages. Its root has two tabs, «Menú» and «Comandes», in a SegmentedControl.
+
+| Page | Reached from | Title | ‹ goes to |
+|---|---|---|---|
+| **Menú** (root tab) | the corner, the table link | «Barra» | (closes) |
+| **Comandes** (root tab) | the corner when an order is open, the tab, a push, the home's pill | «Barra» | (closes) |
+| **Product** | a menu row that needs choices, a cistella line's «Canvia» | the product's name | the page it came from |
+| **Cistella** (cart + checkout, one page) | the cart bar | «Cistella» | the page it came from |
+| **Order** | Comandes's card, after ordering, a push, the home's pill | «Comanda 23» | Comandes |
+
+- **The corner opens the bar drawer on** Comandes while an order is open (awaiting payment, placed or ready),
+  else on Menú. With the cart not empty and no open order, it opens on Menú with the cart bar showing.
+- **Pages push and pop** with `bar-push` / `bar-pop` (a horizontal drill-down). Each page keeps its scroll for the
+  visit. The tabs switch with `bar-tab`.
+- **The cart bar** is the drawer's sticky footer (the Sheet's `footer` slot) on Menú and Product: it shows while the
+  cart has something. On Cistella the footer is the pay area. On Comandes and Order there's no footer.
+- **Links:** `?open=bar` (Menú), `?open=bar&tab=comandes`, and `/26/?order=<orderId>` (the push's URL, agent C) opens
+  the Order page of that order, if it's this phone's.
+
+### 2.4 The table
+
+- **The table link** `/26/t/<tableId>` (D406) saves the table id with the player's data (localStorage plus the
+  `quina_cards` cookie's copy, like the cards) and settles the address on `/26/`.
+- The phone shows the table's label from `GET /events/{id}/tables`. The list is cached for the visit, and fetched
+  when the bar drawer first opens or the link arrives.
+- **Ajustos** gains a row «La teva taula · 🎄 7 ›» that opens the table picker (a drawer stacked on Ajustos).
+- **The Cistella preselects it** for a delivery and sends its id (`handover: { kind: 'delivery', tableId }`).
+
+## 3. The flows, with the taps counted
+
+A tap is a deliberate touch on the player's screen. The phone's own confirmation (Face ID or a double click of the side
+button for Apple Pay, a fingerprint or tap for Google Pay) is counted apart, as "+ the wallet's".
+
+### 3.1 The first order from a table QR, paid now with Apple Pay
+
+The player sits at table «🎄 7», scans the QR on the table with the phone's camera, and orders a beer.
+
+| # | The player | The app |
+|---|---|---|
+| 0 | Scans the table's QR (the camera app) | Opens `/26/t/k7m2q`. The address settles on `/26/`, and the table is saved. The home appears with the **bar drawer opening on Menú at once (Q5)**. Its header's table chip stamps in: «Ets a la taula 🎄 7» (`table-saved`). The corner's badge is empty. |
+| 1 | Taps «+» on «Cervesa» | It has one variant and no required option, so it's added at once. Its sticker flies to the cart bar (`add-fly`), the «+» becomes «− 1 +» (`add-morph`), and the cart bar rises in: «Cistella · 1 · 3,00 €» (`cart-bar-in`). Touch pop; Android 12 ms; iPhone tick (§ 10). |
+| 2 | Taps the cart bar | The Cistella pushes in (`bar-push`). It shows the line, «A la taula 🎄 7» already chosen **(Q4)**, «Com et cridem?» empty, «Com pagues?» on «Ara», the total «3,00 € · IVA inclòs», the legal lines, and the **Apple Pay button** in the footer (Stripe's Express Checkout Element), with «Paga amb targeta» under it. Stripe.js was preloaded when the cart got its first item. |
+| 3 | Taps the Apple Pay button | Apple's sheet opens at once with «Barrakudes · 3,00 €» (no screen in between). |
+| + | Confirms with Face ID | The app places the order (`payNow`), confirms the payment, and the footer's button goes `busy` («Pagant»). |
+| — | — | Paid: the drawer turns to the **Order** page (`order-sent`). «Pagada ✓» stamps in, and the number rolls like the drum and lands, «23» (`order-number`), as soon as comandes gives it (a second or two). Then «Rebuda · La barra ja la prepara». The `paid` cue plays; Android buzzes 16-60-24. Under it, «Avisa'm quan sigui llesta» offers push (§ 9). The corner's badge turns into «23» with the running orange ring (`corner-live`). |
+
+**3 taps** from the menu, plus the wallet's. From the home, 4.
+
+### 3.2 A pickup paid at the bar
+
+The player has no table saved and wants a soft drink, paid in cash when collecting it.
+
+| # | The player | The app |
+|---|---|---|
+| 1 | Taps «Barra» (the corner) | The bar drawer grows out of the corner on Menú. |
+| 2 | Taps the «Refresc» row (its «+» says «Tria») | It has a required choice (which soft drink), so the Product page pushes in. «Quin?» lists the variants as chips; nothing is chosen. The footer shows «Afegeix · 2,50 €» greyed (`disabled`). |
+| 3 | Taps «Fanta taronja» | The chip pops (`choice-pick`), the sticker swaps to the orange can (`sticker-swap`), and «Afegeix · 2,50 €» lights up. |
+| 4 | Taps «Afegeix · 2,50 €» | Added; the sticker flies to the cart bar, and the page pops back to Menú (`bar-pop`) as the cart bar bumps. |
+| 5 | Taps the cart bar | The Cistella. With no table, «A la barra» is chosen. «Com pagues?» shows «Ara» chosen, and «En rebre-ho» (cash or card when it's handed over), allowed here (no other unpaid order, under 30 €). |
+| 6 | Taps «En rebre-ho» | The footer's Apple Pay button and «Paga amb targeta» crossfade into one green button: «Demana · 2,50 €», with the sub «Pagues en rebre-ho». |
+| 7 | Taps «Demana · 2,50 €» | `busy` («Enviant»), and in a moment the Order page: «Per pagar · 2,50 €», the number «24» lands, and «Rebuda». |
+| — | (later) | «Llesta! Passa a la barra i digues el 24» (§ 5). They pay at the bar, and the bar marks it handed over: «Recollida». |
+
+**6 taps** from the menu the first time. The next order remembers «A la barra» and «En rebre-ho»: 4 taps for a
+product with a choice, 3 for one without (+, the cart bar, «Demana»).
+
+### 3.3 A second order
+
+The player's beer (order 23) was handed over; they want another and some crisps.
+
+| # | The player | The app |
+|---|---|---|
+| 1 | Taps «Barra» | Menú, since no order is open. At its top: «L'última: Cervesa · Repeteix» (`reorder-strip`). |
+| 2 | Taps «Repeteix» | The beer's sticker flies to the cart bar (`reorder`), and the cart bar rises: «Cistella · 1 · 3,00 €». |
+| 3 | Taps «+» on «Patates xips» | Added (`add-fly`); the total ticks to 5,00 € (`total-tick`). |
+| 4 | Taps the cart bar | The Cistella, with the table, the name and «Ara» from last time. |
+| 5 | Taps the Apple Pay button | + the wallet's. |
+
+**4 taps** plus the wallet's; 3 for a plain repeat. «Repeteix» is also on every past order in Comandes (`Torna a
+demanar` on an expired or cancelled one).
+
+- **With an unpaid order still open** (1 is the limit, of at most 30 €; domain.md › Customer limits), «En rebre-ho»
+  is disabled with its reason: «Ja en tens una per pagar». «Ara» stays chosen.
+- **Two open orders** both show in Comandes as big cards, the newest first. The corner's badge shows the one closest to
+  done (ready over placed over awaiting payment).
+
+### 3.4 A refused order
+
+The server refuses an order with a problem+json `code`. The phone **never loses the cart**: the Cistella stays (or
+comes back, `bar-pop`) with the reason where it applies, the total ticks to the truth, and the button explains what's
+next. With the Express Checkout Element, the phone first calls `event.paymentFailed({ reason: 'fail' })`, so the
+wallet's sheet shows the failure and closes; nothing was charged (the order was refused before any payment).
+
+| Code | Where it shows | What the player sees | What they do |
+|---|---|---|---|
+| `priceChanged` (with `total`) | A red-edged Notice at the top of the Cistella, and each changed line | «Han canviat els preus. Revisa-ho.» The menu is fetched again; each changed line shows its old price struck through and the new one ticking in (`price-changed`); the total ticks to the new one; the button reads the new total | Tap the button again (1 tap, + the wallet's) |
+| `soldOut` (with `remaining`) | The line, red-edged, and a Notice | `remaining > 0`: «Cervesa: en queden 2», with a one-tap «Deixa'n 2» on the line. `0`: «Cervesa: s'ha esgotat», the line greyed with «Treu-ho». The menu row shows «Esgotat» or «En queden 2» | One tap fixes the line, then order again |
+| `orderingPaused` | A Notice at the top of every bar page, and the button | «La barra està plena. Torna-ho a provar d'aquí a uns minuts.» The button disables: «Ara no es pot demanar». The cart is kept. When the public stream says ordering resumed, the Notice turns green, «Ja pots demanar!», and the button lights up with a pop (`ordering-resumed`) | Wait; nothing to tap |
+| `unpaidLimitReached` | «Com pagues?» and a Notice | «Ja tens una comanda per pagar. Paga aquesta ara.» «En rebre-ho» disables with that reason; «Ara» is chosen (`choice-pick`) and the footer turns back to the Apple Pay button | 1 tap (+ the wallet's) |
+| `eventNotOpen` | Every bar page | «La barra està tancada.» (before it opens: «La barra encara no ha obert.»; after: «La barra ha tancat. Gràcies!»). The menu stays readable; the cart bar and the buttons disable | Nothing |
+| `rateLimited` | A Notice | «Espera un moment i torna-ho a provar.» The button is disabled for 5 s, its label counting down | Tap again |
+| `validation` | A Notice | «Alguna cosa no quadra. Revisa la cistella.» A line that fails an option rule is red-edged with «Canvia» | Fix the line |
+| `forbidden` (a blocked customer) | A Notice | «No pots demanar des d'aquest mòbil. Parla amb la barra.» | Nothing |
+| anything else | A Notice | «Alguna cosa ha fallat. Torna-ho a provar.» | Tap again (same idempotency key) |
+
+Each refusal shakes the button once (`refused-tap`), plays the refused thud, and buzzes the error pattern on Android
+(§ 10). The Notice drops in (`notice-drop`).
+
+**Prevention before the tap:** the phone already knows most of these from the menu and the event's public stream
+(availability, `remaining`, paused, open). The Cistella shows them on the lines and the button **before** the player
+taps, so a refusal is rare and the table above is the fallback.
+
+### 3.5 A payment that fails or is cancelled
+
+| Case | When | What the player sees | Next |
+|---|---|---|---|
+| **The wallet's sheet is dismissed** | Before the order is placed (the Express Checkout Element's `cancel`) | Nothing changes: no order was created. The Apple Pay button is there again | Tap it again, or «Paga amb targeta» |
+| **The card is declined** (`card_declined`, `insufficient_funds`, `expired_card`, `incorrect_cvc`) | After the order was placed (`awaitingPayment`) | Under the card form, in red: «La targeta no ha passat. Prova'n una altra.» (or the specific line, § 13). The button shakes and comes back: «Torna-ho a provar · 3,00 €». The order holds its stock | Fix the card, tap again: the **same** order is paid (`online-payment` gives its `clientSecret`), never a second one |
+| **3-D Secure abandoned** (`payment_intent_authentication_failure`) | Same | «No s'ha completat el pagament.» The button: «Torna-ho a provar · 3,00 €», and a quiet text link «Deixa-ho estar» | Retry, or let it go (it cancels the order) |
+| **The app is closed mid-payment** | Same | Comandes shows the order as «Pendent de pagar» with «Caduca d'aquí a 12 min» and «Paga» (one tap back into the pay area, with the cart's lines) | Pay, or let it expire |
+| **A wallet fails after the order was placed** | Express Checkout's confirm | `event.paymentFailed({ reason: 'fail' })`; the page then shows the card-declined row above | Same |
+
+Stripe's own messages are in Spanish (Stripe.js has no Catalan locale; see § 7), so the phone shows its own Catalan
+line for the error codes above and Stripe's message only for anything else.
+
+### 3.6 An order that expired while awaiting payment
+
+An order left `awaitingPayment` for 15 minutes expires and gives its stock back (domain.md).
+
+- In Comandes it moves to «Abans» as «Caducada · No s'ha pagat a temps. No t'hem cobrat res.», greyed, with
+  «Torna a demanar» (it refills the cart, `reorder`, and opens the Cistella).
+- If the Order page is showing when it expires, the status changes there (`status-step`, the `orderGone` cue).
+- The corner's badge goes back to the cart's count, or nothing.
+
+### 3.7 Cancelling
+
+Allowed while the order is `awaitingPayment` or `placed` (comandes: "The customer can cancel until the order is
+ready").
+
+| # | The player | The app |
+|---|---|---|
+| 1 | On the Order page, taps «Cancel·la la comanda» (a red text link under the steps; its hint «Pots fer-ho fins que estigui llesta.») | A Dialog pops in: «Cancel·lar la comanda 23?», with the text «Et tornem els diners.» if it's paid **(A1)**, and «Sí, cancel·la-la» (red) and «No, la vull» (navy). |
+| 2 | Taps «Sí, cancel·la-la» | Optimistic: the order card stamps «CANCEL·LADA» (`order-cancel`), the steps grey, «Cancel·lant…» under the stamp until the server agrees, then «L'has cancel·lada tu.» |
+| — | If the server refuses (`invalidTransition`: it became ready meanwhile) | The stamp lifts off (the reverse), the status comes back, and a Notice: «Ja és llesta: ja no es pot cancel·lar.» |
+
+**2 taps.** The bar's rejection arrives as a cancellation with a reason: «Cancel·lada · La barra diu: Se'ns ha acabat
+el gel», with the `orderGone` cue.
+
+### 3.8 Ready → on its way → handed over
+
+From the customer stream (`GET /events/{id}/customers/me/stream`) while the app is open, and Web Push when it isn't.
+
+| Event | Order page | Home (§ 5) | Sound · haptic |
+|---|---|---|---|
+| `placed` | «Rebuda» step filled; the current step's segment pans stripes (an "on" state: the bar is preparing it) | The badge's orange ring runs | (the `paid` / `placed` cue at the order) |
+| `ready` (pickup) | «Llesta!» stamps in green, «Passa a la barra i digues el 23» | The corner badge turns green with ✓, the disc kicks, the ready pill rises: «La 23 és llesta! · Passa a la barra» | `orderReady` (ding-dong); Android 40-80-40-80-160 |
+| `ready` (delivery) | «Llesta!», «Ara te la porten» | Same pill: «La 23 és llesta! · Te la porten» | Same |
+| `taken` (delivery, `takenAt`) | «De camí», «Arriba a la taula 🎄 7» (or «Arriba ara» for a typed place) | The pill reads «La 23 és de camí» | The soft `cue` blip; no buzz |
+| `handedOver` | «Lliurada» (or «Recollida») with ✓ on every step; the page stays | The pill and the badge go (`corner-badge` out) | None |
+| `ready` → `placed` (a station undid it) | The step goes back, «Rebuda» | The pill goes; the badge returns to orange | None |
+
+The pill is tappable (it opens the Order page) and never covers the drum, the Check's ribbon or the cards' bottom
+rows (§ 5).
+
+### 3.9 Offline mid-checkout
+
+The app's own connection strip («Sense connexió · reconnectant…», `offline`) covers the home. Inside the bar drawer:
+
+| When | What happens |
+|---|---|
+| Offline before tapping the button | The footer's button disables: «Sense connexió». The Apple Pay button hides (it can't work offline). The cart and the choices stay. The moment the connection is back, the button comes back with a pop |
+| The order request fails on the network | The button stays `busy` and reads «Reconnectant»; the phone retries with the **same idempotency key** when the connection is back (safe: comandes keeps keys 24 h), at most for 60 s, then «No s'ha pogut enviar. Torna-ho a provar.» with the cart intact |
+| Offline after Stripe confirmed, before the number arrived | The Order page shows «Pagada ✓» and the rolling number placeholder «··» with «Esperant el número…». On reconnect the stream (with its `seq` catch-up) or `GET /orders/{id}` gives the number, which lands (`order-number`) |
+| Unknown result (the confirm call itself lost) | On reconnect the phone reads the order (`GET /orders/{id}`) before anything else, and shows what's true: paid, or «Pendent de pagar» with «Paga» |
+
+### 3.10 The event closed or paused
+
+| State (event info and the public stream) | Bar corner | Menú | Comandes | Cistella |
+|---|---|---|---|---|
+| **Ordering paused** | Normal | A slate Notice at the top: «La barra està plena. Torna-ho a provar d'aquí a uns minuts.» Rows can still be added to the cart | Normal | The button disables: «Ara no es pot demanar» |
+| **Resumed** | — | The Notice turns green «Ja pots demanar!» for 3 s, then goes (`ordering-resumed`) | — | The button lights up |
+| **Not open yet** | Normal | «La barra encara no ha obert.» The menu is readable; «+» is disabled | Empty | — |
+| **Closed** | Normal while this phone has orders from tonight, else gone | «La barra ha tancat. Gràcies!» | Tonight's orders, read-only («Lliurada», with comandes's `autoClosed` shown the same) | — |
+
+### 3.11 A card entry unavailable «Durant la quina» (D403)
+
+The cloud sets each card entry («Cartró normal», «Cartró especial») `unavailable` with the reason «Durant la quina»
+while a round of its type is played, and its price for the coming round otherwise.
+
+- **Menú:** the «Cartrons» category is first, with the card stickers. An unavailable entry shows its reason as a slate
+  chip, «Durant la quina» (never «Esgotat»), its price faded, and its «+» disabled. A tap on it shakes (`refused-tap`)
+  and shows a one-line note under the row for 3 s: «Es torna a vendre quan s'acabi la quina.»
+- **It changes live:** when the round ends, the menu stream's `menu.entry_updated` makes it available again with the
+  coming round's price. The chip fades out, the price ticks to the new one (`total-tick`), and the «+» comes back with
+  a pop.
+- **In the cart when it turns unavailable:** the line greys with «Ara no es ven: treu-ho per demanar» and a one-tap
+  «Treu-ho». The button disables until it's gone: «Treu el cartró per demanar».
+- **Its price changes while in the cart** (the round changed): the line shows the old price struck and the new one;
+  a Notice: «El preu del cartró ha canviat.»
+- **After the handover:** the Order page of an order with a card line offers «Afegeix el cartró», with the sub
+  «Escaneja'l o escriu-ne el número». It opens «Afegir cartró» with the camera (`qr-scan`), stacked over the bar
+  drawer **(Q8)**. (Card numbers sold through orders are still typed by the tech as ranges, D401.)
+
+## 4. Screens and states
+
+Every screen at phone width, with its states. The wireframes are at about 40 characters for a 390 px phone; the night
+sky is behind the drawers, as today. `[ ]` is a button, `( )` a chip or radio, `▸` a push, `▓` the sheet's footer.
+
+### 4.1 The home's corners
+
+```
+│                                        │
+│   …cards / Historial scroll here…      │
+│                                        │
+│╭───╮                            ╭────╮│
+││🎁 │        [ + Cartró ]        │ 23 ││   ← the badge: an open order's number,
+││Info│                           │🥤  ││      ringed in running orange dashes
+╰┴───╯                            ╰Barra┘
+```
+
+| State | Left «Info» | Right «Barra» |
+|---|---|---|
+| Ordering off (no comandes event) | Shown | Not drawn |
+| Nothing in the cart, no open order | Shown | Shown, no badge |
+| Cart has items | — | A small orange count disc on the disc's top edge: «3» (`corner-badge`) |
+| An order placed | — | The order's number on a paper disc ringed in running orange dashes (`corner-live`) |
+| An order ready | — | The disc turns green with a white ✓ and the number; the corner kicks once (`corner-ready`) |
+| Offline | Greyed with the home (the veil) | Greyed; the badge stays |
+| A drawer open | Covered (as today) | Covered |
+
+### 4.2 The Info drawer
+
+```
+╭──────────────────────────────────────╮
+│ ━━━━                              ✕  │
+│ INFO                                 │
+│ ╭───────────────┬──────────────────╮ │
+│ │▓▓▓ PREMIS ▓▓▓▓│      HORARI      │ │  ← SegmentedControl (tabs)
+│ ╰───────────────┴──────────────────╯ │
+│  ‹      QUINA 3 · ARA          ›     │  ← D244's round selector
+│  ┌ Línia ───────────────────────┐    │
+│  │ …prize bundle…               │    │
+│  └──────────────────────────────┘    │
+│  ┌ Quina ───────────────────────┐    │
+│  │ …                            │    │
+╰──────────────────────────────────────╯
+```
+
+States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, offline). Tab change: `info-tab`.
+
+### 4.3 The bar drawer · Menú
+
+```
+╭──────────────────────────────────────╮
+│ ━━━━                              ✕  │
+│ BARRA                                │
+│ ╭────────────────┬─────────────────╮ │
+│ │▓▓▓▓ MENÚ ▓▓▓▓▓▓│  COMANDES  (1)  │ │
+│ ╰────────────────┴─────────────────╯ │
+│ (📍 Ets a la taula 🎄 7)              │  ← table chip (stamps in on arrival)
+│ ┌ L'última: Cervesa  [ ↻ Repeteix ] ┐│  ← reorder strip (only with a past order)
+│ (Cartrons)(Begudes)(Cerveses)(Menjar)│  ← category chips, sticky, scroll-spy
+│ CARTRONS                              │
+│ ┌──────────────────────────────────┐ │
+│ │ [🎫] Cartró normal       7,50 € (+)│ │
+│ │      (Durant la quina)    faded  ⊘│ │  ← unavailable: reason chip, + disabled
+│ ├──────────────────────────────────┤ │
+│ │ [🎫] Cartró especial     5,00 € (+)│ │
+│ └──────────────────────────────────┘ │
+│ CERVESES                     +18 ⓘ   │
+│ ┌──────────────────────────────────┐ │
+│ │ [🍺] Cervesa  (+18)      3,00 €  │ │
+│ │                       ( − 1 + )  │ │  ← in the cart: the stepper
+│ │ [🍺] Clara    (+18)      3,00 € (+)│ │
+│ │ [🍹] Combinat (+18)   des de 7 € ▸│ │  ← needs choices: «Tria» ▸ Product
+│ └──────────────────────────────────┘ │
+│▓╭────────────────────────────────╮▓▓│
+│▓│ (2) CISTELLA            6,00 €  ›│▓▓│  ← cart bar (sticky footer)
+│▓╰────────────────────────────────╯▓▓│
+╰──────────────────────────────────────╯
+```
+
+- **The header:** the tabs; the table chip (if a table is saved); the reorder strip (if this phone has a handed-over,
+  cancelled or expired order tonight: its lines, in one line, ellipsised); the category chips (sticky under the tabs;
+  a tap scrolls to the section, and the chip follows the scroll: `menu-scrollspy`).
+- **The +18 notice:** one line under the first section with alcohol: «+18 · No venem alcohol a menors.» Every entry
+  with `alcohol` carries a small «+18» chip.
+- **A row** (ProductRow, COMPONENTS.md): the sticker (56 px), the name, the description (one line, if any), the
+  price («des de 7,00 €» when choices change it), the chips, and its control:
+  - no required choice: «+» (orange, 44 px), then the stepper «− n +» once in the cart;
+  - a required choice: «Tria ▸», which pushes the Product page; with some already in the cart, a count chip «2».
+- **Availability** (from the menu, live from the public stream):
+  - `available`: normal;
+  - `limited` (`remaining` ≤ 5): an orange chip «En queden 3»; the stepper's + stops at `remaining`;
+  - `soldOut`: «Esgotat» chip, the row faded, «+» disabled (a tap: `refused-tap`);
+  - `unavailable`: its `reason` as a slate chip («Durant la quina»), or «Ara no es ven»; faded; disabled.
+- **States:**
+
+| State | What shows |
+|---|---|
+| Loading (first open) | The tabs, then 4 skeleton rows (sticker discs and bars, still, no shimmer: a shimmer is a loop, and the drum owns motion), «Carregant el menú…» for screen readers |
+| Error | A Notice «No s'ha pogut carregar el menú.» with «Torna-ho a provar»; retries by itself with the app's backoff |
+| Empty (no customer-visible entry) | «Ara no hi ha res a la venda.» |
+| Offline | The last menu kept for the visit, with the app's offline strip; «+» works (the cart is local) |
+| Paused / closed | § 3.10's Notice at the top |
+
+### 4.4 The bar drawer · Product page
+
+```
+╭──────────────────────────────────────╮
+│ ━━━━                           ‹  ✕  │
+│ COMBINAT                             │
+│            ╭─────────╮               │
+│            │  [🍹]   │  ← big sticker (160 px); swaps with the choices
+│            ╰─────────╯               │
+│  Combinat (+18)              7,00 €  │
+│  Et podem demanar el DNI.            │
+│ QUIN? · tria'n 1                     │
+│ (Gin) (Rom) (Vodka) (Whisky)         │  ← ChoiceChips, single
+│ AMB QUÈ? · tria'n 1                  │
+│ (Llimona) (Tònica) (Coca-Cola)       │
+│ (Red Bull +1,00 €)                   │
+│ NOTA PER A LA BARRA (opcional)       │  ← only if the entry allows notes
+│ ┌──────────────────────────────────┐ │
+│ │ Per exemple: sense gel           │ │
+│ └──────────────────────────────────┘ │
+│ QUANTITAT              ( −  1  + )   │
+│▓╭────────────────────────────────╮▓▓│
+│▓│     + AFEGEIX · 8,00 €          │▓▓│  ← disabled until every group is valid
+│▓╰────────────────────────────────╯▓▓│
+╰──────────────────────────────────────╯
+```
+
+- **The sticker** follows comandes's "most specific match wins" rule (packages/comandes `illustration.ts`), and swaps
+  with `sticker-swap` as the picks change (Combinat · Gin + Tònica shows the gin tonic).
+- **Groups:** the variant first («Quin?», only when the product has 2+ variants), then each option group in its order.
+  Each heading says its rule: «tria'n 1» (min = max = 1), «tria'n fins a 3», «tria'n almenys 1», «opcional». Single
+  groups are radio chips; multi groups toggle chips (a chip that would exceed `max` refuses: `refused-tap`). A sold-out
+  option (`soldOutOptions`) is faded with «Esgotat» and can't be picked. Each chip shows its price change, «+1,00 €».
+- **Nothing is preselected** in a required single group with 2+ choices, so a player never orders the wrong drink by
+  accident. A group with one choice is preselected and hidden.
+- **The button** reads «Afegeix · 8,00 €» with the line total, ticking as picks change. Disabled until valid; a tap
+  while disabled shakes it, scrolls to the first group missing a pick, and rings that group's heading for 1 s: «Tria'n
+  un primer».
+- **Editing a line** (from the Cistella's «Canvia»): the same page with the line's picks, and the button «Desa · 8,00 €».
+- **Quantity:** 1 to 20, or to `remaining` for a limited entry.
+- **States:** loading (the menu is already loaded, so none); the entry turns unavailable while open: a Notice at the top
+  «Ara no es ven» and the button disabled; offline: as normal (it only adds to the local cart).
+
+### 4.5 The bar drawer · Cistella (cart and checkout)
+
+```
+╭──────────────────────────────────────╮
+│ ━━━━                           ‹  ✕  │
+│ CISTELLA                             │
+│ ┌──────────────────────────────────┐ │
+│ │[🍺] Cervesa          ( − 2 + ) 6,00 €│
+│ │[🍹] Combinat         ( − 1 + ) 8,00 €│
+│ │     Gin · Red Bull · «sense gel»   │ │
+│ │     Canvia                         │ │
+│ └──────────────────────────────────┘ │
+│ COM T'HO DONEM?                      │
+│ ╭──────────────────────────────────╮ │
+│ │(●) 🪑 A la taula 🎄 7  Te la portem│ │  ← RadioCard
+│ │( ) 🍸 A la barra   Et cridem pel núm.│
+│ │( ) ✎  En un altre lloc            │ │  ← reveals «On ets?»
+│ ╰──────────────────────────────────╯ │
+│   Canviar taula                      │
+│ COM ET CRIDEM? (opcional)            │
+│ ┌──────────────────────────────────┐ │
+│ │ El teu nom                       │ │
+│ └──────────────────────────────────┘ │
+│ COM PAGUES?                          │
+│ (●) Ara       Apple Pay o targeta    │
+│ ( ) En rebre-ho  En efectiu o targeta│
+│ ┌ (card form, collapsed) ──────────┐ │  ← the Payment Element, shown by
+│ └──────────────────────────────────┘ │     «Paga amb targeta» or no wallet
+│▓ Total · IVA inclòs        14,00 € ▓▓│  ← footer: total (ticks)
+│▓ Ven Assoc. Juvenil Barrakudes ·    ▓│  ← the legal lines (§ 8)
+│▓ sense dret de desistiment · Privadesa│
+│▓╭────────────────────────────────╮▓▓│
+│▓│            Apple Pay            │▓▓│  ← Express Checkout Element (plain)
+│▓╰────────────────────────────────╯▓▓│
+│▓        Paga amb targeta           ▓▓│  ← a quiet TextLink
+╰──────────────────────────────────────╯
+```
+
+- **Lines:** sticker (40 px), name, picks and note on a second line, the stepper, the line total. «Canvia» on a line
+  with choices pushes the Product page in edit mode. The stepper's − at 1 removes the line (`line-remove`); an undo
+  Toast isn't needed: «+» on the menu puts it back in one tap.
+- **Com t'ho donem?** RadioCards: «A la taula 🎄 7» (only with a saved table), «A la barra», «En un altre lloc»
+  (reveals a TextField «On ets?», «Per exemple: al costat de l'escenari», 40 characters). «Canviar taula» opens the
+  table picker (§ 4.9) stacked over the bar drawer. With no saved table, the first option reads «A una taula» and
+  opens the picker.
+- **Com et cridem?** A TextField, optional, 20 characters, prefilled with the last name used on this phone.
+- **Com pagues?** RadioCards «Ara» and «En rebre-ho». «En rebre-ho» shows only when the event allows unpaid orders,
+  and disables with its reason when this phone already has one open («Ja en tens una per pagar») or the total is over
+  the limit («Passa de 30 €: paga-la ara»; the limit from the event's info).
+- **The footer** (sticky, always visible, as D188's pad): the total, the legal lines, and the pay area:
+  - **«Ara» with a wallet:** the Express Checkout Element (Apple Pay on iPhones and Macs, Google Pay on Android and
+    Chrome) and «Paga amb targeta» under it. «Paga amb targeta» expands the card form in the body (scrolling to it)
+    and turns the footer's action into «Demana i paga 14,00 €».
+  - **«Ara» with no wallet** (the element's `availablepaymentmethodschange` says none, or an in-app browser): the
+    card form is open in the body and the footer's action is «Demana i paga 14,00 €».
+  - **«En rebre-ho»:** «Demana · 14,00 €», sub «Pagues en rebre-ho».
+- **Prevention:** lines with a problem (sold out, unavailable, `remaining` exceeded) are red-edged with their one-tap
+  fix, and the button says what to do («Treu el cartró per demanar», «Ajusta la cistella»).
+- **States:**
+
+| State | What shows |
+|---|---|
+| Empty | The empty sticker, «La cistella és buida», «Tria alguna cosa del menú.», «Veure el menú» (pops to Menú) |
+| Stripe loading | The footer's pay area keeps its height with a still placeholder; the button «Demana i paga» shows `busy` until Stripe is ready (normally preloaded) |
+| Placing | The button `busy`: «Enviant» or «Pagant»; the page's inputs disabled; ✕ and ‹ still work, and closing doesn't cancel the order |
+| Refused | § 3.4 |
+| Payment failed | § 3.5 |
+| Offline | § 3.9 |
+| Success | Replaced by the Order page (`order-sent`) |
+
+### 4.6 The bar drawer · Comandes
+
+```
+╭──────────────────────────────────────╮
+│ BARRA                             ✕  │
+│ ╭────────────────┬─────────────────╮ │
+│ │      MENÚ      │▓▓ COMANDES (1) ▓│ │
+│ ╰────────────────┴─────────────────╯ │
+│ ARA                                  │
+│ ┌────────────────────────────────────┐│
+│ │ EL TEU NÚMERO          (Pagada)    ││  ← OrderCard (big)
+│ │        2 3                         ││     the number huge (Londrina)
+│ │ ●━━━━━━━○──────○                  ││  ← StatusSteps
+│ │ Rebuda  Llesta  Lliurada           ││
+│ │ La barra ja la prepara.            ││
+│ │ 2 × Cervesa · Combinat        ›    ││
+│ └────────────────────────────────────┘│
+│ ABANS                                │
+│ │ 21 · Lliurada · 9:47 pm             │
+│ │ Cervesa · Patates     [ ↻ Repeteix ]│
+│ Només hi surten les d'aquest mòbil.  │
+╰──────────────────────────────────────╯
+```
+
+- **«Ara»:** every open order as a big OrderCard, the newest first. A tap pushes its Order page.
+- **«Abans»:** tonight's handed-over, cancelled and expired orders, compact, the newest first, each with «Repeteix»
+  (or «Torna a demanar»).
+- **States:** loading («Carregant les comandes…», two still skeleton cards); empty («Encara no has demanat res.»,
+  «Veure el menú»); offline (the last known orders, with the strip; they update on reconnect); error (Notice + retry).
+
+### 4.7 The bar drawer · Order page
+
+```
+╭──────────────────────────────────────╮
+│ ━━━━                           ‹  ✕  │
+│ COMANDA 23                           │
+│            EL TEU NÚMERO             │
+│             ╭──────╮                 │
+│             │  23  │  ← OrderNumber (rolls in and lands)
+│             ╰──────╯                 │
+│            (✓ Pagada)                │
+│ ●━━━━━━━━━━●━━━━━━━━━━○              │
+│ Rebuda     Llesta     Lliurada       │
+│ LLESTA!                              │
+│ Passa a la barra i digues el 23.     │  ← role=status
+│ ┌ 🔔 Avisa'm quan sigui llesta  [◯ ] ┐│  ← Switch (§ 9)
+│ HAS DEMANAT                          │
+│  2 × Cervesa                 6,00 €  │
+│  1 × Combinat · Gin · Red Bull 8,00 €│
+│  Total                       14,00 € │
+│  A la taula 🎄 7 · A nom de Pere      │
+│   Cancel·la la comanda               │  ← red TextLink, until ready
+│   Pots fer-ho fins que estigui llesta.│
+╰──────────────────────────────────────╯
+```
+
+| Status | Header | Steps | Text | Actions |
+|---|---|---|---|---|
+| `awaitingPayment` (this phone paying) | «La teva comanda» | none | «Pagant…» (`busy` dots) | — |
+| `awaitingPayment` (left, or failed) | «La teva comanda» | none | «Pendent de pagar · Caduca d'aquí a 12 min» **(A2)** | «Paga · 14,00 €» (opens the pay area), «Cancel·la la comanda» |
+| `placed` | «Comanda 23» | Rebuda ● (current, stripes panning) | «La barra ja la prepara.» | «Avisa'm», «Cancel·la la comanda» |
+| `ready`, pickup | «Comanda 23» | Llesta ● | «Llesta! Passa a la barra i digues el 23.» | «Avisa'm» hidden (it's here) |
+| `ready`, delivery | | Llesta ● | «Llesta! Ara te la porten.» | — |
+| `ready` + `takenAt` | | De camí ● | «De camí: arriba a la taula 🎄 7.» | — |
+| `handedOver` | | all ✓ | «Lliurada.» / «Recollida.» | «Repeteix»; «Afegeix el cartró» with a card line (§ 3.11) |
+| `cancelled` | | greyed, stamped | «Cancel·lada. L'has cancel·lada tu.» or «La barra diu: …» | «Torna a demanar» |
+| `expired` | | greyed | «Caducada. No s'ha pagat a temps. No t'hem cobrat res.» | «Torna a demanar» |
+
+- **Payment chip:** «Pagada» (green), «Per pagar · 14,00 €» (orange), «Retornada» (slate, after a refund),
+  «Part retornada» (a partial refund, e.g. an ID check that removed a line).
+- **A removed line** (ID check failed, `idCheckFailed`): struck through, with «Treta: no s'ha pogut comprovar l'edat».
+- **The number** is huge: Londrina, 30 % of the screen's width, ink-outlined on a paper disc; it's what the bar calls
+  out. While a payment is confirmed but the number hasn't come, the disc shows «··» rolling.
+- **The screen stays on** while this page shows an open order and the app is visible **(Q7)** (`keepScreenOn`, the
+  same helper as the game's).
+
+### 4.8 The table link's arrival (`/26/t/<id>`)
+
+| Case | What the player sees |
+|---|---|
+| Ordering on, the id is in the table list | The home, with the bar drawer opening on Menú at once **(Q5)** and the header's chip «Ets a la taula 🎄 7» stamping in (`table-saved`). The `added` cue and the 16-60-24 buzz, as for a card's link |
+| Ordering on, the list isn't loaded yet | The drawer opens; the chip shows «Ets a una taula» with the `busy` dots until the label comes, then the label ticks in |
+| The id isn't in the list | Nothing is saved; a paper Toast: «No trobem aquesta taula.» The drawer still opens on Menú |
+| Ordering off (no comandes event for this Game) | The id is saved silently; a paper Toast: «Taula desada». It's used when ordering turns on |
+| A card's QR and a table's QR in a row | Each does its own thing; the table never replaces a card |
+| A different table than the saved one | It replaces it (the latest QR wins), with the same chip stamp |
+
+### 4.9 The table in Ajustos, and the picker
+
+Ajustos gains one row, after «Instal·la l'app» and before «Sons»: «La teva taula» with the label as its value
+(«🎄 7», or «Cap») and a chevron. Only while ordering is on.
+
+```
+╭──────────────────────────────────────╮
+│ ━━━━                           ‹  ✕  │
+│ LA TEVA TAULA                        │
+│ El nom és al QR de la taula.         │
+│ CARPA                                │
+│ (●) 🎄 7                             │
+│ ( ) ⭐ 8                             │
+│ ( ) 9                                │
+│ ZONA DESCOBERTA                      │
+│ ( ) 🎅 12                            │
+│ ( ) Cap taula                        │
+╰──────────────────────────────────────╯
+```
+
+- A list of radio rows grouped by area (`areaId`, the area's label as the heading), in comandes's order. A pick saves at
+  once and closes the picker (`drawer-close`), and the chip that opened it ticks to the new label.
+- **States:** loading («Carregant les taules…»), error (Notice + «Torna-ho a provar»), offline (the cached list, or the
+  error), empty («Encara no hi ha taules.»).
+
+## 5. The home's view of a live order
+
+### 5.1 The right corner's badge
+
+The badge is a disc on the corner's top-left edge (towards the screen's centre), with an even gap all round its ring
+(the DS rule). It shows one thing at a time, the most important first:
+
+| What | Badge | Motion |
+|---|---|---|
+| An order ready (any) | Green disc, white ✓ and the number «23» (Londrina, ink outline) | `corner-ready`: the disc kicks once; then still |
+| An order taken (on its way) | Green disc, the number, a small arrow | — |
+| An order placed | Paper disc, the number in ink, ringed by running orange dashes (as `card-playing`) | `corner-live` |
+| An order awaiting payment | Orange disc «!» | — |
+| The cart has items, no open order | A small orange disc with the count «3» | `corner-badge` pops in / ticks |
+| Nothing | No badge | — |
+
+The corner's accessible name follows: «Barra: comanda 23, llesta», «Barra: 3 a la cistella».
+
+### 5.2 The ready pill
+
+When an order turns ready (or taken) and the bar drawer isn't showing its Order page:
+
+- **On the home:** a green floating pill rises from the right corner and sits just above it, right-aligned to the
+  column: «La 23 és llesta!», with «Passa a la barra» (or «Te la porten») on a second line. A tap opens the bar drawer
+  on that Order page. It stays until the order is handed over, or until the player opens that order (then the badge
+  keeps the state).
+- **«+ Cartró» and the card hint** move up by the pill's height while it shows (they're centred, the pill is at the
+  right; on a 360 px phone they would touch).
+- **With any drawer open** (Info, Ajustos, the pad): the same pill shows as a banner at the top of that drawer, under its
+  title (the Sheet's new `banner` slot), so it's never hidden by the modal backdrop. A tap closes that drawer stack and
+  opens the bar drawer on the order.
+- **Inside the bar drawer** on another page: the banner shows at the top of the page; on the Order page itself, only the
+  status changes.
+
+### 5.3 The ready moment, one beat
+
+At the ready event: the badge turns green (`corner-ready`), the pill rises (`ready-pill`), the `orderReady` ding-dong
+plays, and Android buzzes 40-80-40-80-160. One beat, then still: no loop, no flashing, so the drum keeps owning motion.
+
+### 5.4 Never fighting the game's moments
+
+The player app's own moments win. The ordering moment waits for a quiet window:
+
+| The game is… | The ordering moment |
+|---|---|
+| In a landing's window (1.5 s before to 1.5 s after a public `landAtMs`) | Waits until the window ends |
+| Showing your-song's flash (its first 600 ms) | Waits; it then plays over the gold (the pill and the badge have their on-gold look) |
+| Changing the Check's ribbon (its 300 ms rise) | Waits 300 ms |
+| Playing a game cue (`busyUntil`) | The sound waits for it; the motion doesn't |
+| Hidden (the page isn't visible) | Nothing plays; the push notification says it (§ 9), and the pill is there on return, with no sound |
+
+- **The wait is at most 4 s.** After that, the moment plays anyway, but its sound never plays within 1.5 s of a
+  landing.
+- **No ordering motion ever touches the drum, the strip, the Check's ribbon or the cards.** The pill sits in the
+  corners' band, under the cards' fade (`history-edge`'s zone), and never over the bottom card's last row (the home's
+  scroll padding grows by the pill's height while it shows).
+- **Celebration** (the green «Quina correcta!» ribbon): the pill waits until the ribbon has shown for 3 s.
+
+## 6. Optimistic updates
+
+| Change | At once (on the phone) | Waits for the server | How a correction shows |
+|---|---|---|---|
+| Add, remove, change a quantity, edit a line | The cart, the cart bar, the corner's count, the totals | Nothing (the cart is local, kept in localStorage per comandes event) | The menu stream may make a line invalid later: the line is red-edged with its fix; the total ticks |
+| Handover, name, payment choice, the place | Saved as the phone's defaults | Nothing | — |
+| Pick a table | Saved; the chip ticks | Nothing (the list came from the server) | — |
+| «Demana» (pay at handover) | The button `busy` | The order and its **number** (never invented) | Refused: `bar-pop` back if it had pushed, the Notice, the button shakes; the cart is untouched |
+| «Demana i paga» / Apple Pay | The button `busy`, then the Order page as soon as Stripe confirms («Pagada ✓», the number placeholder rolling) | The **number** and «Rebuda» (from comandes's stream, after Stripe's webhook) | If the stream says otherwise (a refund, a cancellation), the page follows it with its animation |
+| Cancel | The stamp «CANCEL·LADA», «Cancel·lant…» | The confirmation | Refused: the stamp lifts off (`order-cancel` reversed), a Notice |
+| «Avisa'm» | The switch on | The subscription stored (`POST /push/orders`) | Fails: the switch slides back off, «No s'ha pogut activar l'avís.» |
+| Menu changes (price, availability) from the stream | Applied at once to the menu and the cart lines | — | The row's chip changes; a price ticks; a cart line shows the change |
+| Order status from the stream | Applied at once | — | A `seq` gap reloads the orders (`GET /orders`) |
+
+- **Idempotency:** each order attempt gets one `Idempotency-Key`, made when the Cistella's button is first tapped and
+  kept until the order is known (placed, refused, or the cart changed). A retry after a network error reuses it.
+- **Prices:** the phone computes totals from the menu for display, and sends `expectedTotalCents`. The server's total
+  is the truth (`priceChanged`).
+- **The cart lives per comandes event:** a cart from the «Assaig» rehearsal never shows on the night.
+
+## 7. Paying: Stripe, Apple Pay and Google Pay
+
+The flow is comandes's (api.md › Paying from the customer's phone) with Stripe's deferred-intent integration: the
+Elements are created with `mode: 'payment'`, the shown `amount` and `currency: 'eur'`, before any order exists.
+
+### 7.1 The Express Checkout Element (Apple Pay, Google Pay)
+
+- **Placement:** the first thing in the pay area, full width, above «Paga amb targeta». Apple: "Display the Apple Pay
+  button prominently and above the fold"; Google: "Make Google Pay the primary payment option" and "Display the Google
+  Pay buttons with equal prominence to other buttons". The footer keeps it on screen on every phone.
+- **Options:** `buttonType: { applePay: 'plain', googlePay: 'plain' }` (the logo alone, so no Spanish words beside
+  Catalan ones; the wallets' own sheets follow the phone's language), `buttonTheme: { applePay: 'white', googlePay:
+  'white' }` (light buttons on the dark sheet: Google's "Use light buttons on dark or colorful backgrounds"),
+  `buttonHeight: 48`, the border radius from the DS (`--radius-md`, through the Appearance API), and every other
+  method off (`paymentMethods: { link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' }`). Never
+  restyled beyond those options (Google: "Don't alter the font, color, button radius, or padding within the button").
+  At least 8 px of clear space round it (Google's rule).
+- **Its appearance:** hidden (keeping its height) until `availablepaymentmethodschange`; then it fades in and rises
+  4 px (`wallet-in`). With no wallet, the card form opens instead (§ 4.5).
+- **`click`:** `event.resolve({ lineItems, business: { name } })` immediately, with no network call ("You must call this
+  function within 1 second"; Apple: "The payment sheet must be presented immediately after the user taps the Apple
+  Pay button, without any interim screens or pop-ups").
+- **`confirm`:** `elements.submit()`, then place the order (`payNow`, `expectedTotalCents`, the idempotency key). A
+  refusal calls `event.paymentFailed({ reason: 'fail' })` and shows § 3.4. Otherwise `stripe.confirmPayment({
+  elements, clientSecret, redirect: 'if_required' })`. Its result decides § 3.5 or the success.
+- **`cancel`:** nothing to undo (no order yet); the amount is reset with `elements.update`.
+- **The amount:** `elements.update({ amount })` whenever the cart's total changes, so the wallet's sheet shows the same
+  total as the page.
+
+### 7.2 The card form (the Payment Element)
+
+- Shown in the body under «Com pagues?», collapsed until «Paga amb targeta», or open when no wallet is available.
+- `wallets: { applePay: 'never', googlePay: 'never' }` (they're in the Express Checkout Element above), the card only,
+  and no Link prompt (Link off, so the form is just the number, expiry and CVC). `layout: 'tabs'` with one method
+  shows no tabs.
+- **Locale:** Stripe.js has no Catalan (its supported locales list it nowhere), so `locale: 'es'`. Our own text around
+  it is Catalan, and our own Catalan line replaces Stripe's message for the common errors (§ 3.5).
+- **Appearance:** the Appearance API's `night` theme, tuned to the DS tokens: the sheet's colour, the ink outline, the
+  DS radius, Nunito for the labels.
+- **The button** «Demana i paga 14,00 €»: `elements.submit()`, the order, then `confirmPayment` as above. Disabled while
+  working, so a double tap never places two orders (Stripe's sample: "Prevent multiple form submissions").
+- The line under the form: «El pagament el fa Stripe. No guardem la targeta.»
+
+### 7.3 Loading Stripe.js
+
+Stripe.js loads from js.stripe.com (never bundled), preloaded once the cart gets its first item or the Cistella
+opens, so the Apple Pay button is ready when the Cistella shows. The publishable key comes from the event's info
+(`stripe.publishableKey`, test or live by environment).
+
+### 7.4 The success
+
+`confirmPayment` resolving with `paymentIntent.status === 'succeeded'` is enough to show «Pagada ✓» at once (§ 6); the
+number and «Rebuda» follow from comandes. The `paid` cue and its buzz play at «Pagada ✓», not again at the number.
+
+## 8. The legal lines before paying
+
+Required by comandes's screens.md (› Customer app › Before paying). They sit in the Cistella's footer, right above the
+pay area, so they're on screen at the moment of paying, in the body's small type (13 px, `--color-text-muted` on the
+sheet, contrast at least 4.5:1):
+
+1. **The total with VAT:** «Total · IVA inclòs» and the amount, in the footer's first row (big).
+2. **The seller's identity:** «Ven Associació Juvenil Barrakudes · NIF … · Begur», from the event's info
+   (`seller`). «Qui ven» opens the full identity (name, NIF, address, contact) as a Dialog, from the same data.
+3. **No right of withdrawal:** «Sense dret de desistiment: és per consumir ara.»
+4. **The privacy notice:** «Privadesa», a TextLink that opens comandes's privacy page (the event's `notices` URL) in
+   a new tab.
+
+On a 360 × 780 phone the footer's lines take two lines: «Ven Associació Juvenil Barrakudes · Qui ven» and «Sense dret
+de desistiment · Privadesa». The +18 notice is on the menu (§ 4.3) and on the product page of an alcohol entry («Et
+podem demanar el DNI.»).
+
+## 9. Push and «Avisa'm»
+
+- **Never on load, never before an order.** The offer appears only on the Order page of an open order (web.dev: "The
+  worst thing you can do is to show the permission dialog to users as soon as they land on your site"; ask "at a time
+  when the benefit is obvious", right after a purchase).
+- **A row that explains first, then the browser's prompt** (the double-permission pattern): «Avisa'm quan sigui
+  llesta», sub «Amb una notificació, encara que tanquis l'app», and a Switch. Turning it on calls
+  `Notification.requestPermission()` (or `pushManager.subscribe`) **directly in the tap's handler**, since iOS needs
+  the gesture, then `POST /push/orders` with `{ eventId, orderId, subscription }` (agent C).
+- **Where it shows:**
+
+| Browser | Row |
+|---|---|
+| Android Chrome (a tab or the installed app) | The switch |
+| iPhone, the Home Screen app (iOS 16.4+; Declarative Web Push from 18.4) | The switch |
+| iPhone, Safari or another browser's tab (Web Push is for Home Screen apps only) | «Instal·la l'app per rebre l'avís ›»: it opens the install steps (`install-steps`); no switch |
+| Permission already granted | On by itself for each new order (no question), with the row showing «T'avisarem» |
+| Permission denied | «Les notificacions estan bloquejades. Ho pots canviar a la configuració del navegador.» No switch (the page can't ask again) |
+| No push at all (an in-app browser) | No row |
+
+- **The notification** (agent C's payload): the title «La 23 és llesta!», the body «Passa a la barra» or «Te la
+  porten»; «La 23 és de camí»; «La 23 s'ha cancel·lat», with the reason. A tap opens `/26/?order=<orderId>` (§ 2.3).
+- **While the app is visible,** the in-app moment (§ 5) is the notice; the service worker skips showing a notification
+  when a client of this order is focused, where the browser allows it (Chrome; a declarative push on iOS is always
+  shown).
+- **«Activa el so»** (comandes's row): the Quina app's sounds are on by default and the screen stays on while an order
+  is open (§ 4.7), so the row shows only when Ajustos › «Sons» is off: «Activa el so», sub «Sonarà quan sigui
+  llesta». It turns «Sons» on (the same switch as Ajustos) **(Q7)**.
+
+## 10. Haptics
+
+### 10.1 What the web allows (research, 30 Nov 2026)
+
+- **Android (Chrome):** `navigator.vibrate(pattern)` works once the page has had a tap (sticky user activation, since
+  Chrome 60); before that it's blocked with a console warning. After any tap it also works from a timer or a stream
+  event, so «ready» can buzz. Guard every call with `navigator.userActivation?.hasBeenActive`.
+- **iPhone (Safari):** no Vibration API. The Taptic tick of `<input type="checkbox" switch>` (Safari 17.4+) was
+  triggered from scripts by clicking its label, but **iOS 26.5 closed that path**: only a real tap on the switch (or its
+  label) ticks now, one tick per tap, with no patterns (flarum/framework #4694; the `@haptics` and Taptics projects).
+  So on iPhones a tick is possible only **on the tap itself**, by laying an invisible switch over the control the
+  finger lands on. Nothing can tick for an event that arrives by itself (ready, paid).
+- **Everywhere else** (desktop, iPad without a Taptic Engine, other browsers): nothing. Haptics are a bonus; every event
+  also has its motion and its sound (as D215 and ANIMATIONS.md › Sound map already say for iPhones).
+
+### 10.2 The helper
+
+`apps/player/ordering/haptics.ts`, one function `haptic(kind: HapticKind)` for the async events (Android only), and one
+Svelte action `use:tick` that lays the invisible switch over a control (iPhones only, where `'switch' in
+HTMLInputElement.prototype` is true and the pointer is coarse). The switch is `aria-hidden`, `tabindex="-1"`, covers
+the control exactly, takes the pointer, and on its `click` runs the control's own click and press look (`data-sunk`
+for the press's 80 ms), so the press, the sound and the action still happen once. Keyboard and screen readers use
+the real button underneath (the overlay isn't focusable). It's on only the controls marked "iPhone tick" below, to
+keep the overlay count small. **(Q9)**: built, then tested on a real iPhone at the rehearsal.
+
+### 10.3 The map
+
+| Event | Android pattern (ms) | iPhone | Notes |
+|---|---|---|---|
+| Any press (the touch delegate, as today) | 10 | — | Unchanged |
+| «+» adds to the cart (menu, product page, «Repeteix») | 12 | tick | At the tap |
+| A stepper − or + | 8 | tick | At the tap |
+| A choice chip picked | 8 | tick | At the tap |
+| The order button pressed («Demana», «Demana i paga») | (the press's 10) | tick | At the tap |
+| The Apple Pay / Google Pay button | — | — | The wallet's own sheet has its haptics |
+| Order placed (pay at handover) | 16-60-24 | — | `pad-saved`'s, the "it worked" double tick |
+| Paid | 16-60-24 | — | Once, at «Pagada ✓» |
+| Ready | 40-80-40-80-160 | — | A doorbell: two knocks and a long one; distinct from your-song's 70-50-70 and near-win's 30-40-30 |
+| Taken (on its way) | — | — | Too small to buzz |
+| Refused, payment failed, a disabled control tapped | 40-30-40 | — | With `refused-tap`'s shake |
+| Cancelled (by the player, confirmed) | 24 | — | A single soft knock |
+| Cancelled by the bar, expired | 60 | — | The Desgraciat fall's single beat |
+| The table saved from its link | 16-60-24 | — | As a card's link |
+
+Async patterns (placed, paid, ready, the bar's cancel) respect the same quiet window as their sounds (§ 5.4), and never
+two within 1 s.
+
+## 11. Sounds
+
+All on the existing `Sounds` (apps/player/device/sounds.ts): touch sounds from the recorded sprite for this phone's
+taps, game cues synthesised in WebAudio, one switch («Sons»), never while hidden, never on the show laptop. Ordering
+adds **cues** (synthesised, no new recording) and reuses the **touch classes** already in the player's sprite.
+
+### 11.1 Touch sounds (taps)
+
+| Control | Touch class (existing) | Recording |
+|---|---|---|
+| The «Barra» and «Info» corners | `corner` | asus-kbd-hard |
+| «+» (add) | `iconPick` | popper-empty: a pop |
+| Stepper − and + | `digit` | iidx |
+| Choice chips, RadioCards, the tabs | `tab` | heated-blanket |
+| The cart bar, «Repeteix» | `big` | asus-kbd-medium |
+| «Afegeix», «Demana», «Demana i paga», «Desa» | `submit` | popper-dice |
+| ‹, «Canvia», «Canviar taula», text links | `small` | asus-kbd-soft |
+| The «Avisa'm» switch | `switchOn` / `switchOff` | tonal-on / tonal-off |
+| A disabled control tapped | `refused` | ps5-dull, bending down |
+| Drawers and the table picker | `drawerOpen` / `drawerClose` | sd-resonant |
+
+### 11.2 Cues (new `Blip`s in sounds.ts)
+
+| Cue | When | Notes (Hz, start s, length s, wave) | Length |
+|---|---|---|---|
+| `cartLand` | The flying sticker reaches the cart bar (`add-fly`'s end) | 1320, 0, 0.04, triangle | 40 ms |
+| `placed` | An order placed to pay at handover, at its number | 784, 0, 0.07 · 1175, 0.07, 0.11 (`added`'s G5 → D6) | 180 ms |
+| `paid` | «Pagada ✓» | 1047, 0, 0.06 · 1319, 0.06, 0.06 · 1568, 0.12, 0.12 (C6 E6 G6, a bright arpeggio) | 240 ms |
+| `orderReady` | Ready (once per order) | 988, 0, 0.16 sine with a soft triangle an octave up at 20 % · 784, 0.17, 0.22 (a ding-dong) | 390 ms, one of two cues allowed over 200 ms (with `celebrate`): it's the one sound a player waits for |
+| `onTheWay` | Taken | `cue` (880, 0, 0.04) | 40 ms |
+| `orderGone` | Cancelled by the bar, expired | The Desgraciat's `fall` notes | 180 ms |
+
+- **Priority:** game cues first. `CUE_PRIORITY` stays as it is; an ordering cue that comes while a game cue plays, or
+  inside a landing's window, waits for the quiet window (§ 5.4) rather than being skipped. `orderReady` waits up to
+  4 s; the others up to 1 s, then they're dropped.
+- **Gain:** the phone's cue level (−24 dBFS peak, `soundPeakGain`).
+- **Refused:** the existing `refused` touch thud, as `refused-tap`.
+
+## 12. Accessibility
+
+- **Drawers** are the Sheet: a native modal `<dialog>`, focus kept inside, Esc and the back gesture close or go back,
+  a visible ✕ and ‹ (NN/g: "providing a clear Close button"; swiping is never the only way).
+- **Pages inside the bar drawer:** on a push, the outgoing page gets `inert` at the start of the slide and the focus
+  moves to the new page's heading (`tabindex="-1"`, `focus({ preventScroll: true })`); on a pop, focus returns to the
+  control that pushed it. The drawer's title (the `<h2>`) is the page's title. Every page has its ‹ (a gesture is never
+  the only way back).
+- **Tabs:** SegmentedControl with `semantics='tabs'` and `role="tabpanel"` panels, ← → between tabs.
+- **Live regions** (Safari 18 is the floor, and `ariaNotify()` arrived only in Safari 27, so live regions):
+  - one `role="status"` per drawer for the cart: «3 coses, 14,00 €», announced 500 ms after the last change;
+  - the Order page's status text is `role="status"`: «Llesta! Passa a la barra i digues el 23.»;
+  - refusals and payment errors are a Notice with `role="alert"`;
+  - the ready pill's arrival is announced by the app's existing toast slot (`role="status"`), «Comanda 23 llesta»,
+    outside any open dialog only when no dialog is open; with a drawer open, the drawer's banner is a `role="status"`
+    inside the dialog.
+- **Names:** the «+» is «Afegir Cervesa»; the stepper's buttons «Treure Cervesa» / «Afegir Cervesa», its value
+  an `<output>` («2 a la cistella»); the cart bar «Cistella: 3 coses, 14,00 €. Obre-la»; the corner «Barra», with its
+  state («Barra: comanda 23, llesta»); a chip is part of its row's name («Cervesa, +18, 3,00 €»); the stickers are
+  decorative (`alt=""`); the flying clone is `aria-hidden`.
+- **Target sizes:** every ordering control is at least 44 × 44 CSS px (Apple's 44 pt; WCAG 2.5.8 asks 24 × 24 at
+  least), the stepper's − and + included; the cart bar is 56 px high; rows are 72 px. Spacing keeps neighbours' targets
+  apart.
+- **Focus:** `:focus-visible` rings only (the DS rule), never on a tap.
+- **Text:** prices and totals are text, never images; `text-wrap: balance` on headings and `pretty` on body text;
+  everything reflows at 200 % text size (the footer's legal lines wrap; the pay area stays reachable by scrolling the
+  footer itself if it grows over 45 % of the screen).
+- **Reduced motion** (`prefers-reduced-motion: reduce`, or Data Saver: `data-motion='reduced'`): every ordering
+  animation has its still fallback in ANIMATIONS.md › Ordering. Nothing in ordering loops forever except the "on"
+  stripes of a preparing step and the badge's running ring, which are still under reduced motion.
+- **Colour is never alone:** a sold-out row says «Esgotat»; an error line has its words; the steps have labels and ✓.
+- **Stripe's elements** are Stripe's accessible iframes; our labels sit outside them («Targeta»).
+
+## 13. Every UI string
+
+The ordering strings live in `apps/player/ordering/strings.ts` (`O`), next to the app's `S`. Amounts are formatted with
+`Intl.NumberFormat('ca', { style: 'currency', currency: 'EUR' })`: «7,50 €». `{n}` is an order number, `{t}` a table
+label, `{x}` an amount.
+
+### 13.1 Corners and Info
+
+| Key | Catalan | Where |
+|---|---|---|
+| `cornerInfo` | Info | The left corner's label; the Info drawer's title |
+| `cornerBar` | Barra | The right corner's label; the bar drawer's title |
+| `cornersLabel` | Info i barra | The corners' `<nav>` name (replaces «Premis i horari») |
+| `cornerBarCart(c)` | Barra: {c} a la cistella | The corner's name with items |
+| `cornerBarOrder(n, state)` | Barra: comanda {n}, {state} | The corner's name with an order («llesta», «de camí», «rebuda», «per pagar») |
+| `infoTabs` | Premis · Horari | The Info drawer's tabs (`S.prizesTitle`, `S.scheduleTitle`) |
+| `infoTabsLabel` | Què vols veure | The Info tabs' group name |
+
+### 13.2 The bar drawer and the menu
+
+| Key | Catalan | Where |
+|---|---|---|
+| `barTabs` | Menú · Comandes | The bar drawer's tabs |
+| `barTabsLabel` | Menú o comandes | Their group name |
+| `ordersCount(c)` | Comandes ({c}) | The tab with open orders |
+| `tableHere(t)` | Ets a la taula {t} | The menu's table chip |
+| `tableSome` | Ets a una taula | The chip while the label loads |
+| `lastOrder` | L'última: | Before the reorder strip's lines |
+| `reorder` | Repeteix | The reorder strip; a past order |
+| `reorderAgain` | Torna a demanar | An expired or cancelled order |
+| `reorderPartial` | Alguna cosa ja no hi és. | A Notice when a reorder skipped lines |
+| `categoriesLabel` | Categories | The category chips' group name |
+| `adults` | +18 · No venem alcohol a menors. | Under the first alcohol section |
+| `chip18` | +18 | An alcohol entry's chip |
+| `idCheck` | Et podem demanar el DNI. | The product page of an alcohol entry |
+| `from(x)` | des de {x} | A row's price when choices change it |
+| `soldOut` | Esgotat | A row's or option's chip |
+| `left(c)` | En queden {c} | A limited row's chip |
+| `unavailable` | Ara no es ven | An unavailable row without a reason |
+| `cardBackSoon` | Es torna a vendre quan s'acabi la quina. | The note under a card entry «Durant la quina», on tap |
+| `choose` | Tria | A row that needs choices |
+| `addLabel(name)` | Afegir {name} | «+»'s name |
+| `lessLabel(name)` | Treure {name} | The stepper's − |
+| `moreLabel(name)` | Afegir {name} | The stepper's + (the same words as «+»: one more of it) |
+| `inCart(c)` | {c} a la cistella | The stepper's value |
+| `menuLoading` | Carregant el menú… | Loading |
+| `menuError` | No s'ha pogut carregar el menú. | Error |
+| `retry` | Torna-ho a provar | Every retry |
+| `menuEmpty` | Ara no hi ha res a la venda. | Empty |
+
+### 13.3 The product page
+
+| Key | Catalan | Where |
+|---|---|---|
+| `variantTitle` | Quin? | The variant group's heading |
+| `pickOne` | tria'n 1 | A group with min = max = 1 |
+| `pickUpTo(m)` | tria'n fins a {m} | max > 1, min 0 |
+| `pickAtLeast(m)` | tria'n almenys {m} | min ≥ 1, max > 1 or none |
+| `optional` | opcional | min 0 |
+| `pickFirst` | Tria'n un primer | The missing group's ring note |
+| `noteLabel` | Nota per a la barra | The note field |
+| `notePlaceholder` | Per exemple: sense gel | Its placeholder |
+| `qty` | Quantitat | The quantity row |
+| `add(x)` | Afegeix · {x} | The product page's button |
+| `save(x)` | Desa · {x} | Editing a cart line |
+
+### 13.4 The cart bar and the Cistella
+
+| Key | Catalan | Where |
+|---|---|---|
+| `cart` | Cistella | The cart bar; the Cistella's title |
+| `cartLabel(c, x)` | Cistella: {c} coses, {x}. Obre-la | The cart bar's name |
+| `cartStatus(c, x)` | {c} coses, {x} | The cart's live region |
+| `cartEmpty` | La cistella és buida | Empty |
+| `cartEmptyHint` | Tria alguna cosa del menú. | Empty |
+| `seeMenu` | Veure el menú | Empty; Comandes empty |
+| `edit` | Canvia | A line with choices |
+| `handoverTitle` | Com t'ho donem? | Section |
+| `atTable(t)` | A la taula {t} | RadioCard |
+| `atTableSub` | Te la portem | Its sub |
+| `atATable` | A una taula | With no saved table |
+| `atBar` | A la barra | RadioCard |
+| `atBarSub` | Et cridem pel número | Its sub |
+| `elsewhere` | En un altre lloc | RadioCard |
+| `placeLabel` | On ets? | Its field |
+| `placePlaceholder` | Per exemple: al costat de l'escenari | Its placeholder |
+| `changeTable` | Canviar taula | Under the handover |
+| `nameTitle` | Com et cridem? | Section |
+| `nameOptional` | opcional | Beside it |
+| `namePlaceholder` | El teu nom | The field |
+| `payTitle` | Com pagues? | Section |
+| `payNow` | Ara | RadioCard |
+| `payNowSub(w)` | {w} o targeta | Its sub: «Apple Pay o targeta», «Google Pay o targeta», «Amb targeta» |
+| `payLater` | En rebre-ho | RadioCard |
+| `payLaterSub` | En efectiu o amb targeta | Its sub |
+| `payLaterBusy` | Ja en tens una per pagar | Disabled reason |
+| `payLaterOver(x)` | Passa de {x}: paga-la ara | Disabled reason |
+| `payByCard` | Paga amb targeta | Under the wallet button |
+| `cardTitle` | Targeta | The card form's label |
+| `stripeNote` | El pagament el fa Stripe. No guardem la targeta. | Under the card form |
+| `total` | Total | The footer |
+| `vatIncluded` | IVA inclòs | Beside «Total» |
+| `orderPay(x)` | Demana i paga {x} | Pay now |
+| `orderLater(x)` | Demana · {x} | Pay at handover |
+| `orderLaterSub` | Pagues en rebre-ho | Its sub |
+| `sending` | Enviant | Busy, pay at handover |
+| `paying` | Pagant | Busy, pay now |
+| `reconnecting` | Reconnectant | Busy, offline retry |
+| `noConnection` | Sense connexió | The button offline |
+| `cantOrderNow` | Ara no es pot demanar | The button while paused or closed |
+| `removeCard` | Treu el cartró per demanar | The button with an unavailable card line |
+| `fixCart` | Ajusta la cistella | The button with another problem line |
+
+### 13.5 The legal lines
+
+| Key | Catalan | Where |
+|---|---|---|
+| `seller(name)` | Ven {name} | The footer (the name from the event's info) |
+| `sellerFull(name, nif, town)` | Ven {name} · NIF {nif} · {town} | The «Qui ven» Dialog's first line |
+| `whoSells` | Qui ven | The link to the full identity |
+| `noWithdrawal` | Sense dret de desistiment: és per consumir ara. | The body's legal line |
+| `noWithdrawalShort` | Sense dret de desistiment | The footer's short line |
+| `privacy` | Privadesa | The privacy link |
+
+### 13.6 Refusals and errors
+
+| Key | Catalan | Where |
+|---|---|---|
+| `priceChanged` | Han canviat els preus. Revisa-ho. | `priceChanged` |
+| `cardPriceChanged` | El preu del cartró ha canviat. | A card line's price changed |
+| `soldOutLeft(name, c)` | {name}: en queden {c} | `soldOut` with `remaining > 0` |
+| `soldOutNone(name)` | {name}: s'ha esgotat | `soldOut` with 0 |
+| `keepOnly(c)` | Deixa'n {c} | The line's fix |
+| `removeIt` | Treu-ho | The line's fix (neutral, so it fits every product's gender) |
+| `notOnSale(name)` | {name} ara no es ven: treu-ho per demanar. | An unavailable line |
+| `paused` | La barra està plena. Torna-ho a provar d'aquí a uns minuts. | `orderingPaused` |
+| `resumed` | Ja pots demanar! | Ordering resumed |
+| `unpaidLimit` | Ja tens una comanda per pagar. Paga aquesta ara. | `unpaidLimitReached` |
+| `notOpenYet` | La barra encara no ha obert. | `eventNotOpen`, before |
+| `closedNow` | La barra ha tancat. Gràcies! | `eventNotOpen`, after |
+| `closed` | La barra està tancada. | `eventNotOpen`, unknown which |
+| `slowDown` | Espera un moment i torna-ho a provar. | `rateLimited` |
+| `checkCart` | Alguna cosa no quadra. Revisa la cistella. | `validation` |
+| `blocked` | No pots demanar des d'aquest mòbil. Parla amb la barra. | `forbidden` |
+| `failed` | Alguna cosa ha fallat. Torna-ho a provar. | Anything else |
+| `notSent` | No s'ha pogut enviar. Torna-ho a provar. | The network retry gave up |
+| `cardDeclined` | La targeta no ha passat. Prova'n una altra. | `card_declined` |
+| `cardFunds` | No hi ha prou saldo a la targeta. | `insufficient_funds` |
+| `cardExpired` | La targeta ha caducat. | `expired_card` |
+| `cardCvc` | El CVC no és correcte. | `incorrect_cvc` |
+| `payNotDone` | No s'ha completat el pagament. | 3-D Secure failed, `processing_error` |
+| `retryPay(x)` | Torna-ho a provar · {x} | The button after a payment failure |
+| `letItGo` | Deixa-ho estar | Abandon a pending payment (cancels it) |
+
+### 13.7 Orders
+
+| Key | Catalan | Where |
+|---|---|---|
+| `ordersNow` | Ara | Comandes's first section |
+| `ordersBefore` | Abans | Comandes's second section |
+| `ordersEmpty` | Encara no has demanat res. | Empty |
+| `ordersLoading` | Carregant les comandes… | Loading |
+| `ordersThisPhone` | Només hi surten les d'aquest mòbil. | Under the list |
+| `orderTitle(n)` | Comanda {n} | The Order page's title |
+| `orderTitlePending` | La teva comanda | Before the number |
+| `yourNumber` | El teu número | Above the number |
+| `waitingNumber` | Esperant el número… | Paid, the number not here yet |
+| `paid` | Pagada | Payment chip |
+| `toPay(x)` | Per pagar · {x} | Payment chip |
+| `refunded` | Retornada | Payment chip |
+| `partRefunded` | Part retornada | Payment chip |
+| `stepPlaced` | Rebuda | Steps |
+| `stepReady` | Llesta | Steps |
+| `stepOnTheWay` | De camí | Steps (delivery) |
+| `stepDelivered` | Lliurada | Steps (delivery) |
+| `stepCollected` | Recollida | Steps (pickup) |
+| `statusPaying` | Pagant… | `awaitingPayment`, paying now |
+| `statusPending(m)` | Pendent de pagar · Caduca d'aquí a {m} min | `awaitingPayment`, left |
+| `payIt(x)` | Paga · {x} | Its button |
+| `statusPlaced` | La barra ja la prepara. | `placed` |
+| `statusReadyPickup(n)` | Llesta! Passa a la barra i digues el {n}. | `ready`, pickup |
+| `statusReadyDelivery` | Llesta! Ara te la porten. | `ready`, delivery |
+| `statusTakenTable(t)` | De camí: arriba a la taula {t}. | taken, a table |
+| `statusTaken` | De camí: arriba ara. | taken, a place |
+| `statusDelivered` | Lliurada. | `handedOver`, delivery |
+| `statusCollected` | Recollida. | `handedOver`, pickup |
+| `statusCancelledByYou` | Cancel·lada. L'has cancel·lada tu. | `cancelled` by the customer |
+| `statusRejected(reason)` | Cancel·lada. La barra diu: {reason} | `cancelled` with a reason |
+| `statusExpired` | Caducada. No s'ha pagat a temps. No t'hem cobrat res. | `expired` |
+| `cancelledStamp` | Cancel·lada | The stamp |
+| `cancelling` | Cancel·lant… | Optimistic cancel |
+| `whatYouOrdered` | Has demanat | The lines' heading |
+| `forName(name)` | A nom de {name} | Under the lines |
+| `removedLine` | Treta: no s'ha pogut comprovar l'edat | A line removed by the ID check |
+| `cancelOrder` | Cancel·la la comanda | The text link |
+| `cancelHint` | Pots fer-ho fins que estigui llesta. | Under it |
+| `cancelTitle(n)` | Cancel·lar la comanda {n}? | The Dialog |
+| `cancelTitlePending` | Cancel·lar la comanda? | The Dialog, no number |
+| `cancelPaidNote` | Et tornem els diners. | The Dialog, a paid order **(A1)** |
+| `cancelYes` | Sí, cancel·la-la | The Dialog |
+| `cancelNo` | No, la vull | The Dialog |
+| `cancelRefused` | Ja és llesta: ja no es pot cancel·lar. | A refused cancel |
+| `addTheCard` | Afegeix el cartró | A handed-over order with a card |
+| `addTheCardSub` | Escaneja'l o escriu-ne el número | Its sub |
+
+### 13.8 Notices, push, sound, the table
+
+| Key | Catalan | Where |
+|---|---|---|
+| `readyPill(n)` | La {n} és llesta! | The home's pill; drawers' banner |
+| `onTheWayPill(n)` | La {n} és de camí | The same, taken |
+| `pillSubPickup` | Passa a la barra | Its second line |
+| `pillSubDelivery` | Te la porten | Its second line |
+| `pillLabel(n)` | Comanda {n} llesta. Obre-la | Its name; the live announcement |
+| `notify` | Avisa'm quan sigui llesta | The push row |
+| `notifySub` | Amb una notificació, encara que tanquis l'app | Its sub |
+| `notifyOn` | T'avisarem | Its sub when on |
+| `notifyInstall` | Instal·la l'app per rebre l'avís | iPhone in a tab |
+| `notifyBlocked` | Les notificacions estan bloquejades. Ho pots canviar a la configuració del navegador. | Denied |
+| `notifyFailed` | No s'ha pogut activar l'avís. | The subscription failed |
+| `soundOn` | Activa el so | Only while «Sons» is off |
+| `soundOnSub` | Sonarà quan sigui llesta | Its sub |
+| `pushReadyTitle(n)` | La {n} és llesta! | The notification's title (agent C's builder) |
+| `pushReadyPickup` | Passa a la barra | Its body |
+| `pushReadyDelivery` | Te la porten | Its body |
+| `pushTakenTitle(n)` | La {n} és de camí | Title |
+| `pushCancelledTitle(n)` | La {n} s'ha cancel·lat | Title, with the reason as the body |
+| `tableRow` | La teva taula | Ajustos's row |
+| `tableNone` | Cap | Its value with no table |
+| `tablePickerTitle` | La teva taula | The picker's title |
+| `tablePickerHint` | El nom és al QR de la taula. | Under it |
+| `tableNoneOption` | Cap taula | The picker's last row |
+| `tablesLoading` | Carregant les taules… | Loading |
+| `tablesError` | No s'han pogut carregar les taules. | Error |
+| `tablesEmpty` | Encara no hi ha taules. | Empty |
+| `tableUnknown` | No trobem aquesta taula. | A link with an unknown id |
+| `tableSaved` | Taula desada | A link while ordering is off |
+
+## 14. Questions for the user
+
+Each is a real choice; the spec uses the recommended answer, marked in the text.
+
+- **Q1 · The right corner's label.** (a) «Barra». (b) «Demana». *Recommended: (a)*, a place everyone knows, one word
+  like «Info»; it also titles the drawer.
+- **Q2 · The right corner's sticker.** (a) A tall glass with a straw (any drink, also the kids'). (b) A beer mug with
+  foam. *Recommended: (a)*, since the Quina is a family night.
+- **Q3 · The left corner's sticker for «Info».** (a) Keep the gift (the prizes are the draw). (b) A new one, such as
+  a ticket or a programme sheet. *Recommended: (a)*.
+- **Q4 · The handover chosen first when the phone has a table.** (a) «A la taula» (they scanned the table's QR to order
+  from it). (b) «A la barra». *Recommended: (a)*.
+- **Q5 · Scanning a table's QR.** (a) Opens the bar's menu at once, with «Ets a la taula 🎄 7». (b) Shows the home
+  with a «Taula desada» toast. *Recommended: (a)*: the QR says "order from the table".
+- **Q6 · A round tapped in Horari, inside Info.** (a) Switches to the Premis tab on that round (‹ goes back). (b)
+  Stacks a Premis drawer on top, as today. *Recommended: (a)*: no drawers on drawers.
+- **Q7 · Keeping the screen on while an order is open.** (a) By itself, while the order page shows; «Activa el so»
+  appears only when «Sons» is off. (b) Only after the player taps «Activa el so», as in comandes's own app.
+  *Recommended: (a)*.
+- **Q8 · After a card bought at the bar is handed over.** (a) The order offers «Afegeix el cartró» (it opens the camera
+  to scan it). (b) Nothing. *Recommended: (a)*.
+- **Q9 · iPhone haptics.** (a) Build the tap-only tick (an invisible switch under «+», the steppers, the chips and
+  «Demana»), and keep it only if it works on a real iPhone at the rehearsal. (b) No haptics on iPhones (sound and
+  motion only, as today). *Recommended: (a)*.
+
+## 15. Assumptions to confirm with comandes-98
+
+- **A1:** a customer may cancel a **paid** order while it's `placed`, and comandes refunds it by itself. (The spec says
+  "the customer can cancel until the order is ready"; the member rules say a paid cancel needs a manager.) If not, the
+  phone hides «Cancel·la la comanda» on paid orders and shows «Per cancel·lar-la, parla amb la barra.»
+- **A2:** an `awaitingPayment` order carries its expiry time (`expiresAt`, or `placedAt` + the event's 15 min), so the
+  phone can show «Caduca d'aquí a 12 min».
+- **A3:** the event's info carries the seller's `name`, `nif`, `town`/address, a contact and the privacy URL, and the
+  unpaid limits (`maxOpenUnpaid`, `maxUnpaidCents`).
+- **A4:** a menu entry says whether it allows a note (`notesAllowed`), and a note's maximum length (the spec uses 60).
+- **A5:** the customer stream sends `takenAt` on a ready delivery, and the line removals (`idCheckFailed`) with the
+  refund state, so the Order page can show them.
+- **A6:** `soldOut` on an option (`soldOutOptions`) refuses with `soldOut` naming the option, not the entry.
+- **A7:** `customerName` up to 20 characters; `place` up to 40.
+
+## 16. Sources
+
+Read on 30 Nov 2026.
+
+- Stripe: [Accept a payment with the Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element/accept-a-payment)
+  (the deferred flow, `cancel`, `availablepaymentmethodschange`, `buttonType`, `buttonHeight`, `redirect:
+  'if_required'`); [the `click` event](https://docs.stripe.com/js/elements_object/express_checkout_element_click_event)
+  ("You must call this function within 1 second"); [the `confirm` event](https://docs.stripe.com/js/elements_object/express_checkout_element_confirm_event)
+  (`paymentFailed`, its `reason`); [Collect payment details before creating an Intent](https://docs.stripe.com/payments/accept-a-payment-deferred.md?platform=web&type=payment)
+  (`elements.submit()`, `elements.update()`, preventing double submits);
+  [Stripe.js supported locales](https://docs.stripe.com/js/appendix/supported_locales.md) (no Catalan).
+- Apple: [Apple Pay › Planning](https://developer.apple.com/apple-pay/planning/) ("Display the Apple Pay button
+  prominently and above the fold"; the sheet "must be presented immediately"; guest checkout);
+  [HIG › Apple Pay › Checkout and payment](https://developers.apple.com/design/human-interface-guidelines/apple-pay/overview/checkout-and-payment/).
+- Google: [Google Pay brand guidelines for the web](https://developers.google.com/pay/api/web/guides/brand-guidelines)
+  (equal prominence, 8 dp clear space, light buttons on dark grounds, never alter the button, "Google Pay" in English).
+- Web Push: [web.dev, Permission UX](https://web.dev/articles/push-notifications-permissions-ux);
+  [WebKit, Meet Declarative Web Push](https://webkit.org/blog/16535/meet-declarative-web-push/) (iOS 18.4, `web_push:
+  8030`, the service worker fallback); [OneSignal, iOS web push](https://documentation.onesignal.com/docs/en/web-push-for-ios)
+  and [progressivewebapps.com, iOS Web Push](https://progressivewebapps.com/background/ios-web-push/) (Home Screen apps
+  only, the gesture rule).
+- Haptics: [Chromium 40512244, vibrate needs user activation](https://issues.chromium.org/issues/40512244);
+  [flarum/framework #4694](https://github.com/flarum/framework/issues/4694) (iOS 26.5 closed the programmatic switch
+  tick); [@haptics, haptics-web.vercel.app](https://haptics-web.vercel.app/) (the direct-tap overlay, single ticks);
+  [Taptics](https://wocheslander.com/projects/taptics); [ionic-framework #29942](https://github.com/ionic-team/ionic-framework/issues/29942).
+- Ordering UX: [Baymard, Food Delivery & Takeout UX Benchmark 2026](https://baymard.com/research-articles/food-delivery-and-takeout-ux-benchmark-2026)
+  (repeat ordering under-supported; orientation and return paths); [Baymard, 3 high-level takeaways](https://baymard.com/blog/food-delivery-takeout-launch)
+  (reorder, editing the cart, order tracking); [Black Shag, QR vs tablets vs servers](https://www.blackshag.co.nz/qr-codes-vs-tabletop-tablets-vs-smart-servers-which-order-and-pay-setup-actually-improves-guest-experience/)
+  (one-tap reorder, table-specific codes).
+- Sheets and accessibility: [NN/g, Bottom sheets](https://www.nngroup.com/articles/bottom-sheet/) (a clear Close,
+  Back, no sheets on sheets, swipe is never the only way); [WCAG 2.2, 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html);
+  the modern-web-guidance guides `stack-drill-down`, `directional-navigation-transitions`, `persistent-toast-notifications`
+  (live regions while `ariaNotify()` isn't on the floor), `switch` (Safari-only `switch` attribute).
+- comandes: `docs/spec/{screens,domain,api}.md`, `GLOSSARY.md`, `design/illustrations/README.md`,
+  `design/mockups/CustomerApp.dc.html` (its Catalan strings, which § 13 follows where they fit).
