@@ -140,7 +140,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   'line.confirmed': { round, fromPosition: integer(-1, 4999) },
   'cards.set': { ranges: text(2000, true) },
   'settings.changed': { settings },
-  'scene.changed': { scene, round: integer(0, 99), roundKind, cardType, side },
+  // `sinceMs`: back in a scene it had left (F56: Enrere at a round's intro, back to the Break), since when it was on.
+  'scene.changed': { scene, round: integer(0, 99), roundKind, cardType, side, sinceMs: optional(finite) },
   'claim.opened': { round, claimId, cardId: integer(0, 99_999), winKind, position: integer(-1, 4999) },
   // `outcome`: the Check's result at the decision (absent in older journals), one of the protocol's CHECK_OUTCOMES.
   // `manual`: won or lost by hand, whatever the card shows: from a Review (D121), or the Desgraciat's finale when a

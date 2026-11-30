@@ -20,7 +20,7 @@ test("a round's intro (F56, F59): Enrere only after a Break, Pausa held, the Efe
   assert.deepEqual(clusterLayout('roundStart', false, null, true, false), { shape: 'intro', back: false, line: null, top: null, big: 'shuffle' }, "round 1's, from the doors: no Enrere");
   const layout = clusterLayout('roundStart', false, null, true, true);
   assert.deepEqual([showsTalk(layout), showsStay(layout), showsClaim(layout), showsEffects(layout)], [false, false, false, true]);
-  // From the fixtures: the intro out of a Break, where the engine takes Enrere back to it (K3's F56).
+  // From the fixtures: the intro out of a Break, where the engine takes Enrere back to it (F56).
   const state = FIXTURES.roundStart(NOW).state;
   const flow = flowOf(state);
   assert.equal(clusterLayout(flow.scene, state.lastRound, null, flow.intro !== null, flow.intro?.afterBreak === true).back, true);

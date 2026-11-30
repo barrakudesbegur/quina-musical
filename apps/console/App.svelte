@@ -99,7 +99,7 @@
   const panels = $derived(snap ? nowPanels(snap, flow.scene) : null);
   const board = $derived(model.pad ? 'pad' : model.finalePad ? 'finalePad' : snap !== null && flow.scene === 'check' ? 'check' : 'play');
   const openPad = () => model.openPad();
-  /** The Break's tabs (F54): only Efectes is usable, the others disabled (HelperTabs' `only`, K2's). */
+  /** The Break's tabs (F54): only Efectes is usable, the others disabled (HelperTabs' `only`). */
   const BREAK_TABS = ['effects'] as const;
   let menuOpen = $state(false);
   /** The menu opened by the no-cards banner, for «Cartrons venuts» (D335). */

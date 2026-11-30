@@ -56,9 +56,9 @@ export const COMMANDS = Object.freeze({
   /**
    * Enter (`on: true`), leave (`on: false`) or toggle (no `on`) the Hold. `duck` (default true) is Parlem: the
    * song ducks under the presenters' voices. `duck: false` is Aguanta (Stay): the song keeps playing at full volume.
-   * In both nothing lands and nothing advances, and near its end the song loops its last phrase; Parlem never hands
+   * In both nothing lands or advances by itself, and near its end the song loops its last phrase; Parlem never hands
    * over to Hold music by itself (U205). Sent while holding, `duck` switches between the two in place; `on: false` releases, and so does `next`
-   * from Parlem (Next is refused during Aguanta, D133). With no song (Hold music, the fail music, a bed), `on: false` only
+   * from Parlem or Aguanta (F41: Aguanta stops only the auto-advance). With no song (Hold music, the fail music, a bed), `on: false` only
    * ends Parlem (D347): the music plays on and the show is `idle` until `next` (the console's «Reprèn» sends `next` there). In a Celebration, Parlem ducks its music (D117). In a Check
    * under review (D118) it switches Parlem on or off in place: the round stays in the Check's Hold, nothing lands.
    */

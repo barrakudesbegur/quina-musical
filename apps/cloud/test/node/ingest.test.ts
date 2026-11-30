@@ -129,6 +129,10 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   // The card's side a round plays (D178): absent for side 1, else 2 to 9.
   assert.ok(checkJournalEntry({ ...started, side: 2 }).ok, 'a round on side 2');
   assert.ok(checkJournalEntry({ ...intro, side: 2 }).ok, 'an intro on side 2');
+  // F56: Enrere at a round's intro goes back to the Break as it was, since when it was on.
+  const backToBreak = { ...intro, scene: 'interval', sinceMs: 1_800_000_000_000 };
+  assert.ok(checkJournalEntry(backToBreak).ok, 'back in the Break, since when it was on');
+  assert.equal(checkJournalEntry({ ...backToBreak, sinceMs: 'earlier' }).ok, false, "the Break's start must be a time");
   // The drum's public order seed (D237): a uint32 as the engine draws it, absent in an older journal.
   const resumed = { ...started, kind: 'round.resumed', position: 0, lineConfirmedFrom: null };
   for (const entry of [started, resumed]) {

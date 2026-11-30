@@ -15,7 +15,8 @@
 //   − or + tapped: Parlem on/off (or leaves Pausa), in a Check too (its own Parlem, D363); held: Pausa, everywhere, a
 //   Check included (D368's (a): «Revisió manual» is the tablet's only; D128, D135) · 1 or 2 held 1.5 s: Enrere; in a Check, a shorter press takes the
 //   last revealed mark off (D127, D134) · HOME: auto-advance on/off (different rumbles) · D-pad: four effects.
-//   While B is held, A only ever enters Suspens: Next is refused during Aguanta and Suspens anyway (D133).
+//   While B is held, A only ever enters Suspens, never Següent (F41: the engine takes Next in Aguanta, the tablet's
+//   Següent; it refuses Next only in Suspens, D133).
 //   Claims are typed on the tablet; A sends the claim pad's «Comprovar» only as its default action.
 import type { CommandFields, SoundName } from '@quina/protocol';
 import { holdPress, type HoldMode } from '../logic/hold-modes.ts';
