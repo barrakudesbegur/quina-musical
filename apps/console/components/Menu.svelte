@@ -22,7 +22,7 @@
 -->
 <script lang="ts">
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
-  import { PHASE_NAMES, type PhaseName } from '@quina/protocol';
+  import { PHASE_NAMES, roundInPlay, roundOnScreen, type PhaseName } from '@quina/protocol';
   import { untrack } from 'svelte';
   import { formatClock } from '../../../packages/rules/time.ts';
   import { CONSOLE, type Theme } from '../config.ts';
@@ -62,11 +62,12 @@
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
   /** The header's Drift chip, the same one (logic/status.ts driftChip). */
-  const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
+  const drift = $derived(snap ? driftChip(snap.schedule, roundInPlay(snap, model.plan)) : null);
   const links = $derived(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud));
   const THEMES: readonly Theme[] = ['light', 'dark'];
-  // The engine's round count (what the total counts is pending U163).
-  const subtitle = $derived(S.menu.subtitle(model.label, snap && snap.round.number >= 1 ? S.round(snap.round, model.plan) : null));
+  // The round the header names (F73: in a Break the round after; none at the doors or after the night).
+  const onScreen = $derived(snap ? roundOnScreen(snap, model.plan) : null);
+  const subtitle = $derived(S.menu.subtitle(model.label, onScreen ? S.round(onScreen, model.plan) : null));
 
   // Opening: fresh fields, and `menu-sheet`'s sound (☰ played its press, its release gives way to this).
   let shown = false;

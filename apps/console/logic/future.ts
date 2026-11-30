@@ -10,12 +10,11 @@
 // The snapshot carries only the round's last 10 landings, so the console gathers the counted songs from the
 // snapshots it sees (`recordLandings`): a console opened mid-round knows them all only after a short round.
 // Pure.
-import type { FutureInfo, PossibleWinners, RoundInfo, ShowScene, ShowState } from '@quina/protocol';
+import { roundInPlay, type FutureInfo, type OutOfPlayFields, type PlannedRounds, type PossibleWinners, type RoundInfo, type ShowScene, type ShowState } from '@quina/protocol';
 import { cardsForRound, type PlayerCard } from '../../../packages/rules/marks.ts';
 import { cardFace, type CatalogCard } from '../../../packages/ui/data/catalog.ts';
 import { possibleWinnersOf, possibleWinnersView, type CardsInPlay, type PossibleWinnersView } from './possible-winners.ts';
 import type { WinForecast } from './upcoming.ts';
-import type { FlowFields } from '../../../packages/ui/flow.ts';
 
 // ---- the round's counted songs -------------------------------------------------------------------------
 /** The songs seen at each Queue index this round. The Queue never changes after the Shuffle, so an index
@@ -175,12 +174,12 @@ export function chartView({ engine, printed, inPlay, cardType, side, counted, li
 
 // ---- Futur: the songs to the first wins ------------------------------------------------------------------------
 /**
- * The Queue is drawn at the round's public Shuffle (whats-left 1.1): before the night and while a round is introduced there is
- * none yet, so the Futur has nothing to tell (the engine's `future` is still empty or the last round's, which reads
- * as "none in this round"). Once the Shuffle runs (`flow.shuffle`, then play) the Queue exists.
+ * The Queue is drawn at the round's public Shuffle (whats-left 1.1): while no round is in play (F73: before the night,
+ * in a Break, while a round is introduced, after the night) none is coming, so the Futur has nothing to tell (the
+ * engine sends none). Once the Shuffle runs (`flow.shuffle`, then play) the Queue exists.
  */
-export function futureBeforeShuffle(flow: Pick<FlowFields, 'scene' | 'intro'>): boolean {
-  return flow.scene === 'before' || (flow.scene === 'roundStart' && flow.intro !== null);
+export function futureBeforeShuffle(state: OutOfPlayFields, plan?: PlannedRounds | null): boolean {
+  return !roundInPlay(state, plan);
 }
 
 /**

@@ -4,10 +4,12 @@
     its songs have played under it («12 cançons», F29: in view without opening Estat, next to the round it counts), and
     the real Heat, with the Phase marked on it (HeatMeter); before the night (no round yet) and after it (D365) «Quina
     Musical» and the bar empty and unnamed. In the Break, and at the next round's intro before its Shuffle, only the
-    round to come, its name larger, with no meter and no count (the user's F52, F67: logic/status.ts upcomingRound);
-    without valid cards in play for the round it is switched off, «Sense cartrons en joc» (D335, logic/no-cards.ts);
-  - the time: the clock, the round's and the night's expected ends (flag, moon), and the Drift chip (not before the
-    night or after it: there is no round to be late in);
+    round to come, its name larger, with no meter and no count (the user's F52, F67; F73: no round is in play there,
+    logic/status.ts headerRound); without valid cards in play for the round it is switched off, «Sense cartrons en
+    joc» (D335, logic/no-cards.ts);
+  - the time: the clock, the round's and the night's expected ends (flag, moon: out of play the engine counts them from
+    when the next round can start, F73), and the Drift chip (only while a round is in play: none before the night, in a
+    Break, at an intro or after the night, there is no round to be late in);
   - the links: the connection chips and the menu. This device's label lives in the menu; it still names
     who pressed what.
 -->
@@ -19,7 +21,8 @@
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
-  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount, playedCount, upcomingRound } from '../logic/status.ts';
+  import { roundInPlay } from '@quina/protocol';
+  import { HEADER_CHIPS, driftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount, playedCount } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import ConnChip from './ConnChip.svelte';
   import HeatMeter from './HeatMeter.svelte';
@@ -32,12 +35,14 @@
   const wii = getWii();
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
-  const upcoming = $derived(upcomingRound(snap, flow, model.plan));
-  const round = $derived(upcoming ?? headerRound(snap, flow));
-  const played = $derived(upcoming ? null : playedCount(snap, flow));
-  /** The Drift chip, the menu's too (none before the night, the engine's is a placeholder round's; none after it). */
-  const drift = $derived(snap ? driftChip(snap.schedule, flow.scene) : null);
-  const look = $derived(snap ? heatMeterLook(flow.scene, snap.cards.validCount) : 'empty');
+  const inPlay = $derived(snap !== null && roundInPlay(snap, model.plan));
+  const named = $derived(headerRound(snap, model.plan));
+  const round = $derived(named.round);
+  const upcoming = $derived(named.upcoming);
+  const played = $derived(playedCount(snap, model.plan));
+  /** The Drift chip, the menu's too (only while a round is in play). */
+  const drift = $derived(snap ? driftChip(snap.schedule, inPlay) : null);
+  const look = $derived(snap ? heatMeterLook(inPlay, snap.cards.validCount) : 'empty');
   const clock = $derived(clockParts(model.show.now));
   const chips = $derived(headerChips(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud)));
   const phones = $derived(phonesCount(model.show.connected, model.cloud));

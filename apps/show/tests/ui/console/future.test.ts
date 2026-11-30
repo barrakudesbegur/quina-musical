@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LandingInfo, PossibleWinners, RoundInfo, ShowScene } from '@quina/protocol';
+import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
+import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { cardFace, type CatalogCard } from '../../../../../packages/ui/data/catalog.ts';
 import { S } from '../../../../console/strings.ts';
 import {
@@ -208,10 +210,12 @@ test("the Futur from the console's own forecast (the engine's order, no engine f
   assert.deepEqual(futureView(input({ lineConfirmed: true, forecast: { line: null, bingo: null } })).line, { state: 'done' });
 });
 
-test('the Futur before the Shuffle: no Queue at the doors or while a round is introduced; one from the Shuffle on', () => {
-  const intro = { round: 2, kind: 'normal' as const, sinceMs: 0 };
-  assert.equal(futureBeforeShuffle({ scene: 'before', intro: null }), true);
-  assert.equal(futureBeforeShuffle({ scene: 'roundStart', intro }), true);
-  // Shuffled (the intro gone, the Shuffle on screen), in play, a Check, a Celebration, a break: the Queue exists.
-  for (const scene of ['roundStart', 'play', 'check', 'celebration', 'interval', 'after'] as const) assert.equal(futureBeforeShuffle({ scene, intro: null }), false, scene);
+test('the Futur while no round is in play (F73): no Queue to come at the doors, in a Break, at an intro, after the night; one from the Shuffle on', () => {
+  const NOW = 1_800_000_000_000;
+  for (const [name, before] of [['before', true], ['roundStart', true], ['interval', true], ['afterMusic', true], ['shuffle', false], ['play', false], ['check', false], ['celebrationBingo', false]] as const) {
+    const s = FIXTURES[name](NOW).state;
+    // From an engine that says so, and from one that doesn't (worked out from the scene).
+    const { outOfPlay: _sent, ...older } = s;
+    for (const state of [s, older]) assert.equal(futureBeforeShuffle(state, SAMPLE_PLAN), before, name);
+  }
 });

@@ -2,7 +2,9 @@
 // (a round in play or about to be shuffled) and the header's Heat meter is switched off.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ShowScene } from '@quina/protocol';
+import { roundInPlay, type ShowScene } from '@quina/protocol';
+import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
+import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import type { CatalogCard } from '../../../../../packages/ui/data/catalog.ts';
 import { heatMeterLook, noCardsWarning, type NoCardsInput } from '../../../../console/logic/no-cards.ts';
 import { consoleAlert } from '../../../../console/logic/status.ts';
@@ -56,12 +58,17 @@ test('the banner is the last alert: anything more serious shows first', () => {
   assert.equal(consoleAlert({ ...ok, connected: false, noCards: true }), 'disconnected');
 });
 
-test('the Heat meter: empty before the night, switched off without valid cards, else on', () => {
-  assert.equal(heatMeterLook('before', 0), 'empty');
-  assert.equal(heatMeterLook('before', 200), 'empty');
-  assert.equal(heatMeterLook('after', 200), 'empty', 'after the night, as at the doors (D365)');
-  assert.equal(heatMeterLook('play', 0), 'off');
-  assert.equal(heatMeterLook('interval', 0), 'off');
-  assert.equal(heatMeterLook('play', 200), 'on');
-  assert.equal(heatMeterLook('check', 1), 'on');
+test('the Heat meter: empty while no round is in play (F73), switched off without valid cards, else on', () => {
+  assert.equal(heatMeterLook(false, 0), 'empty');
+  assert.equal(heatMeterLook(false, 200), 'empty', 'out of play the cards are the round after\'s: no meter for them');
+  assert.equal(heatMeterLook(true, 0), 'off');
+  assert.equal(heatMeterLook(true, 200), 'on');
+  assert.equal(heatMeterLook(true, 1), 'on');
+  // On the fixtures, from an engine that says so and from one that doesn't (worked out from the scene).
+  const NOW = 1_800_000_000_000;
+  for (const [name, look] of [['before', 'empty'], ['roundStart', 'empty'], ['interval', 'empty'], ['afterMusic', 'empty'], ['play', 'on'], ['celebrationBingo', 'on'], ['check', 'on']] as const) {
+    const s = FIXTURES[name](NOW).state;
+    const { outOfPlay: _sent, ...older } = s;
+    for (const state of [s, older]) assert.equal(heatMeterLook(roundInPlay(state, SAMPLE_PLAN), state.cards.validCount), look, name);
+  }
 });

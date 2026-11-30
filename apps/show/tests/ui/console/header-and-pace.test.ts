@@ -2,13 +2,17 @@
 // Schedule recovery notice; Parlem and Aguanta.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PACE_PRESETS_SEC, type PaceInfo, type ShowState } from '@quina/protocol';
+import { PACE_PRESETS_SEC, roundInPlay, type PaceInfo, type ShowState } from '@quina/protocol';
+import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
+import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { DEFAULT_PACE_SEC, HEAT_BANDS } from '../../../../console/logic/engine-rules.ts';
 import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
 import { recommendedPreset, recoveryNotice } from '../../../../console/logic/pace-panel.ts';
 import { phaseZones, zoneColumns, zoneMarks } from '../../../../console/logic/phase-zones.ts';
 import { cloudView, driftChip, driftTone, headerChips, linksOf, phonesCount } from '../../../../console/logic/status.ts';
 import { S } from '../../../../console/strings.ts';
+
+const NOW = 1_800_000_000_000;
 
 test('the Phase zones come from the engine’s Heat bands: each Phase starts where its band does', () => {
   const zones = phaseZones(HEAT_BANDS);
@@ -86,14 +90,20 @@ test('the Drift chip’s tone agrees with its words', () => {
   assert.equal(driftTone(Number.NaN), 'onTime');
 });
 
-test('one Drift for the header and the menu: the engine’s measured one, none before the night', () => {
+test('one Drift for the header and the menu: the engine’s measured one, only while a round is in play (F73)', () => {
   // The verify of 29 Nov: the header said «−13 min» while the menu, reading the never-measured gameDriftSec (null),
   // said «a l'hora». Both read driftChip now.
   const schedule = { roundEndMs: 0, gameEndMs: 0, roundDriftSec: -780, gameDriftSec: null };
-  assert.deepEqual(driftChip(schedule, 'play'), { text: '−13 min', tone: 'early' });
-  assert.deepEqual(driftChip({ ...schedule, roundDriftSec: 300 }, 'celebration'), { text: '+5 min', tone: 'late' });
-  assert.equal(driftChip({ ...schedule, roundDriftSec: 300 }, 'after'), null, 'the night is over (D365)');
-  assert.equal(driftChip(schedule, 'before'), null, 'no round to be late in');
+  assert.deepEqual(driftChip(schedule, true), { text: '−13 min', tone: 'early' });
+  assert.deepEqual(driftChip({ ...schedule, roundDriftSec: 300 }, true), { text: '+5 min', tone: 'late' });
+  assert.equal(driftChip({ ...schedule, roundDriftSec: 300 }, false), null, 'no round to be late in');
+  // On the fixtures, from an engine that says so and from one that doesn't (worked out from the scene).
+  for (const name of ['before', 'roundStart', 'interval', 'intervalDesgraciat', 'afterMusic', 'play', 'shuffle', 'celebration', 'celebrationBingo', 'check']) {
+    const s = FIXTURES[name](NOW).state;
+    const { outOfPlay: _sent, ...older } = s;
+    const shown = ['play', 'shuffle', 'celebration', 'celebrationBingo', 'check'].includes(name);
+    for (const state of [s, older]) assert.equal(driftChip(state.schedule, roundInPlay(state, SAMPLE_PLAN)) !== null, shown, name);
+  }
 });
 
 type HoldState = Pick<ShowState, 'status' | 'hold'>;

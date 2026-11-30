@@ -91,6 +91,9 @@ test("the Interval starts the next round, with its kind, card type and side from
   assert.deepEqual(withPlan?.command, { cmd: 'roundIntro', args: { number: 4, kind: 'special', cardType: 'especial', side: 1 } }, "a plan without card types or sides: the kind's default, side 1");
   plan.rounds[3] = { ...plan.rounds[3], kind: 'normal', cardType: 'desgraciat', side: 2 };
   assert.deepEqual(defaultAction(input(FIXTURES.interval(NOW).state, NOW, plan))?.command, { cmd: 'roundIntro', args: { number: 4, kind: 'normal', cardType: 'desgraciat', side: 2 } });
+  // The round after (F73: outOfPlay.next), and from an engine that sends none, the Break's next round: the same.
+  const { outOfPlay: _sent, ...older } = FIXTURES.interval(NOW).state;
+  assert.deepEqual(defaultAction(input(older, NOW, plan))?.command, { cmd: 'roundIntro', args: { number: 4, kind: 'normal', cardType: 'desgraciat', side: 2 } });
 });
 
 test('Pausa: end it, whatever the scene underneath', () => {

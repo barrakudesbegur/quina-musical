@@ -22,6 +22,7 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { roundOnScreen } from '@quina/protocol';
   import { setConsole, setConsoleSounds, setWii } from './context.ts';
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import DsWii from './components/DsWii.svelte';
@@ -180,9 +181,10 @@
         <CelebrationPanel />
         <NextSong />
       {:else if flow.scene === 'interval'}
-        <!-- The Break: its time, then the next round's prizes (F50, F53). -->
+        <!-- The Break: its time, then the prizes of the round after it (F50, F53; F73: the round the header names). -->
+        {@const after = roundOnScreen(snap, model.plan)}
         <IntervalPanel />
-        {#if flow.interval}<RoundPrizes round={flow.interval.nextRound} />{/if}
+        {#if after}<RoundPrizes round={after.number} kind={after.kind} />{/if}
       {:else if flow.scene === 'after'}
         <AfterPanel />
       {/if}

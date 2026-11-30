@@ -2,13 +2,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
-import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { looksUnpaired, consoleAlert, heatPercent, linksOf, roundOnScreen, headerRound, playedCount, upcomingRound, wiiLink } from '../../../../console/logic/status.ts';
+import { looksUnpaired, consoleAlert, heatPercent, linksOf, headerRound, playedCount, wiiLink } from '../../../../console/logic/status.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, liveToasts, pushToast, releaseToasts, shownToasts, type Toast } from '../../../../console/logic/toasts.ts';
 import { consoleLinkFor, normalizeLabel, resolveLabel, resolveTheme } from '../../../../console/logic/device.ts';
 import { claimKind, prizeRevealOf, roundPrizes, winnersByRound, celebrationWinners, songTitleOf } from '../../../../console/logic/show-data.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { PROTOCOL_VERSION } from '@quina/protocol';
+import { PROTOCOL_VERSION, roundOnScreen, type OutOfPlayFields } from '@quina/protocol';
+
+/** The same state from an engine that sends no `outOfPlay` (worked out from its scene, its intro and its Break). */
+const older = <T extends OutOfPlayFields>(s: T): Omit<T, 'outOfPlay'> => {
+  const { outOfPlay: _sent, ...rest } = s;
+  return rest;
+};
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
@@ -58,20 +63,23 @@ test('Heat as a whole percentage', () => {
   assert.equal(heatPercent(Number.NaN), null);
 });
 
-test('round on screen: none before the night, the introduced one at round start', () => {
+test('round on screen (protocol roundOnScreen): none before the night, the introduced one at its intro, the round in play', () => {
   const before = FIXTURES.before(NOW).state;
-  assert.equal(roundOnScreen(before, flowOf(before)), null);
   const play = FIXTURES.play(NOW).state;
-  assert.deepEqual(roundOnScreen(play, flowOf(play)), { number: 3, kind: 'normal' });
-  const start = { ...FIXTURES.roundStart(NOW).state, intro: { round: 7, kind: 'special' as const, sinceMs: NOW } };
-  assert.deepEqual(roundOnScreen(start, flowOf(start)), { number: 7, kind: 'special' });
+  const intro = FIXTURES.desgraciatIntro(NOW).state;
+  const desgraciat = FIXTURES.desgraciat(NOW).state;
+  for (const shape of [(s: typeof play) => s, older]) {
+    assert.equal(roundOnScreen(shape(before), SAMPLE_PLAN), null);
+    assert.deepEqual(roundOnScreen(shape(play), SAMPLE_PLAN), { number: 3, kind: 'normal' });
+    // The Desgraciat round, at its intro and in play: the header reads "Desgraciat", its short name (D251).
+    assert.deepEqual(roundOnScreen(shape(intro), SAMPLE_PLAN), { number: 5, kind: 'desgraciat' });
+  }
+  // An older engine's intro: the intro's round, whatever the engine's round still is.
+  const start = { ...older(FIXTURES.roundStart(NOW).state), intro: { round: 7, kind: 'special' as const, sinceMs: NOW } };
+  assert.deepEqual(roundOnScreen(start, SAMPLE_PLAN), { number: 7, kind: 'special' });
   // The header names them with no number ("Quina Especial", not "Quina 7 · especial").
   assert.equal(S.round({ number: 7, kind: 'special' }, SAMPLE_PLAN), 'Quina Especial');
-  // The Desgraciat round, at its intro and in play: the header reads "Desgraciat", its short name (D251).
-  const intro = FIXTURES.desgraciatIntro(NOW).state;
-  assert.deepEqual(roundOnScreen(intro, flowOf(intro)), { number: 5, kind: 'desgraciat' });
-  const desgraciat = FIXTURES.desgraciat(NOW).state;
-  const round = roundOnScreen(desgraciat, flowOf(desgraciat));
+  const round = roundOnScreen(desgraciat, SAMPLE_PLAN);
   assert.ok(round);
   assert.equal(S.roundShort(round, SAMPLE_PLAN), 'Desgraciat');
   assert.equal(S.round(round, SAMPLE_PLAN), 'Quina del Desgraciat');
@@ -82,34 +90,35 @@ test('round on screen: none before the night, the introduced one at round start'
   assert.equal(S.round({ number: 6, kind: 'normal' }, null), 'Quina 6');
   assert.equal(S.menu.subtitle('Tauleta', S.round({ number: 6, kind: 'normal' }, SAMPLE_PLAN)), 'Tauleta · Quina 5', 'no total (D305)');
   assert.equal(S.menu.subtitle(null, null), '');
-  assert.equal(roundOnScreen(null, flowOf(null)), null);
+  assert.deepEqual(headerRound(null, SAMPLE_PLAN), { round: null, upcoming: false });
 });
 
 test("the header's round: «Quina Musical» before the night and after it (D365), the round on screen otherwise", () => {
-  const after = FIXTURES.afterMusic(NOW).state;
-  assert.equal(flowOf(after).scene, 'after');
-  assert.equal(headerRound(after, flowOf(after)), null);
-  assert.ok(roundOnScreen(after, flowOf(after)), 'the engine still has the last round (the Premis tab reads it)');
-  const before = FIXTURES.before(NOW).state;
-  assert.equal(headerRound(before, flowOf(before)), null);
+  for (const name of ['afterMusic', 'before'] as const) {
+    const s = FIXTURES[name](NOW).state;
+    for (const state of [s, older(s)]) assert.deepEqual(headerRound(state, SAMPLE_PLAN), { round: null, upcoming: false }, name);
+  }
   const play = FIXTURES.play(NOW).state;
-  assert.deepEqual(headerRound(play, flowOf(play)), roundOnScreen(play, flowOf(play)));
+  assert.deepEqual(headerRound(play, SAMPLE_PLAN), { round: { number: 3, kind: 'normal' }, upcoming: false });
   assert.equal(S.header.noRound, 'Quina Musical');
 });
 
-test('the Break and the next round\'s intro: the header names only the round to come (F52, F67)', () => {
+test("out of play (F73) the header names only the round to come: in the Break the round after, at the next round's intro that round (F51, F52, F67)", () => {
   const brk = FIXTURES.interval(NOW).state;
-  const flow = flowOf(brk);
-  assert.equal(flow.scene, 'interval');
-  assert.deepEqual(upcomingRound(brk, flow, SAMPLE_PLAN), { number: flow.interval!.nextRound, kind: 'normal' });
-  assert.notEqual(upcomingRound(brk, flow, SAMPLE_PLAN)?.number, brk.round.number, 'not the round that just ended');
-  const intro = FIXTURES.desgraciatIntro(NOW).state;
-  assert.deepEqual(upcomingRound(intro, flowOf(intro), SAMPLE_PLAN), { number: 5, kind: 'desgraciat' });
-  for (const name of ['play', 'shuffle', 'before', 'afterMusic', 'celebrationBingo'] as const) {
-    const s = FIXTURES[name](NOW).state;
-    assert.equal(upcomingRound(s, flowOf(s), SAMPLE_PLAN), null, name);
+  assert.equal(brk.scene, 'interval');
+  for (const state of [brk, older(brk)]) {
+    assert.deepEqual(headerRound(state, SAMPLE_PLAN), { round: { number: brk.interval!.nextRound, kind: 'normal' }, upcoming: true });
   }
-  assert.equal(upcomingRound(null, flowOf(null), SAMPLE_PLAN), null);
+  assert.notEqual(headerRound(brk, SAMPLE_PLAN).round?.number, brk.round.number, 'not the round that just ended');
+  const next = FIXTURES.intervalDesgraciat(NOW).state;
+  for (const state of [next, older(next)]) assert.deepEqual(headerRound(state, SAMPLE_PLAN), { round: { number: 5, kind: 'desgraciat' }, upcoming: true }, 'its kind from the plan');
+  const intro = FIXTURES.desgraciatIntro(NOW).state;
+  for (const state of [intro, older(intro)]) assert.deepEqual(headerRound(state, SAMPLE_PLAN), { round: { number: 5, kind: 'desgraciat' }, upcoming: true });
+  // In play the header names the round in play, with its meter and count: its Shuffle, its songs, its Celebrations.
+  for (const name of ['play', 'shuffle', 'celebration', 'celebrationBingo', 'check'] as const) {
+    const s = FIXTURES[name](NOW).state;
+    for (const state of [s, older(s)]) assert.deepEqual(headerRound(state, SAMPLE_PLAN), { round: { number: s.round.number, kind: s.round.kind }, upcoming: false }, name);
+  }
 });
 
 test('toasts: bounded, expire, dismiss', () => {
@@ -254,17 +263,17 @@ test('an unpaired device is told so: connected, silent relay, after the grace, n
   assert.equal(looksUnpaired({ ...base, hostname: '127.0.0.1' }), false);
 });
 
-test("the round's played songs under its name in the header (the user's F29): its counted landings, none where it names no round in play", () => {
+test("the round's played songs under its name in the header (the user's F29): its counted landings while it is in play, none out of play (F73, F67)", () => {
   const play = FIXTURES.play(NOW).state;
-  assert.equal(playedCount(play, flowOf(play)), play.queue.position + 1);
+  assert.equal(playedCount(play, SAMPLE_PLAN), play.queue.position + 1);
   const back = { ...play, queue: { ...play.queue, position: play.queue.position - 1 } };
-  assert.equal(playedCount(back, flowOf(back)), play.queue.position, 'Back takes one off');
-  const interval = FIXTURES.interval(NOW).state;
-  assert.equal(playedCount(interval, flowOf(interval)), interval.queue.position + 1, 'in the Break, the round just ended');
-  for (const name of ['before', 'roundStart', 'afterMusic']) {
+  assert.equal(playedCount(back, SAMPLE_PLAN), play.queue.position, 'Back takes one off');
+  const won = FIXTURES.celebrationBingo(NOW).state;
+  assert.equal(playedCount(won, SAMPLE_PLAN), won.queue.position + 1, 'its Celebration: still in play');
+  for (const name of ['before', 'roundStart', 'interval', 'intervalDesgraciat', 'afterMusic']) {
     const s = FIXTURES[name](NOW).state;
-    assert.equal(playedCount(s, flowOf(s)), null, name);
+    for (const state of [s, older(s)]) assert.equal(playedCount(state, SAMPLE_PLAN), null, name);
   }
-  assert.equal(playedCount(null, flowOf(null)), null);
+  assert.equal(playedCount(null, SAMPLE_PLAN), null);
   assert.deepEqual([S.header.played(1), S.header.played(12)], ['1 cançó', '12 cançons']);
 });

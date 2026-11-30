@@ -19,10 +19,10 @@
 //     descans», the cluster's big button in Següent's place: F22), except
 //     after the night's last round, where nothing: its big button is «Acabar la nit», a long press on the tablet only
 //     (D364), so neither a tap nor a hold of A ends the night;
-//   - the Interval: start the next round;
+//   - the Interval: start the round after it (F73: the protocol's roundOnScreen, the round the header names);
 //   - before the night and after it: nothing. The doors' «Començar la nit» is a tap only, on purpose (D304): an A pressed
 //     while testing the remote mustn't start the show.
-import type { CommandFields, ShowState } from '@quina/protocol';
+import { roundOnScreen, type CommandFields, type ShowState } from '@quina/protocol';
 import type { AnyCommandArgs, AnyCommandName, FlowFields } from '../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../packages/ui/plan.ts';
 import { checkPress } from './check.ts';
@@ -101,9 +101,11 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
       if (state.lastRound) return null;
       if (flow.celebration?.kind === 'bingo' || flow.celebration?.kind === 'standing') return { control: 'interval', command: { cmd: 'interval' }, enabled: can('interval') };
       return null;
-    case 'interval':
-      if (!flow.interval) return null;
-      return { control: 'roundIntro', command: { cmd: 'roundIntro', args: roundIntroArgs(plan, flow.interval.nextRound) }, enabled: can('roundIntro') };
+    case 'interval': {
+      const after = roundOnScreen(state, plan);
+      if (!after) return null;
+      return { control: 'roundIntro', command: { cmd: 'roundIntro', args: roundIntroArgs(plan, after.number) }, enabled: can('roundIntro') };
+    }
     case 'before':
     case 'after':
       return null;

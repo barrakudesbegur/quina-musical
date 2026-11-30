@@ -1,9 +1,7 @@
 // What the always-visible header shows: the connections, the console-wide alert, the round on screen, the
 // Heat and the Drift. Pure: everything comes in as arguments.
-import type { LinkCloud, RelayClients, RoundKind, ScheduleInfo, ShowScene, ShowState, ShowStatus } from '@quina/protocol';
+import { roundInPlay, roundOnScreen, type LinkCloud, type OutOfPlayFields, type PlannedRounds, type RelayClients, type RoundRef, type ScheduleInfo, type ShowStatus } from '@quina/protocol';
 import { formatDrift } from '../../../packages/rules/time.ts';
-import type { FlowFields } from '../../../packages/ui/flow.ts';
-import { roundAt, type GamePlan } from '../../../packages/ui/plan.ts';
 import type { WiiStatus } from '../wii/session.ts';
 
 export const LINK_NAMES = ['relay', 'show', 'cloud', 'feed', 'wii'] as const;
@@ -105,11 +103,11 @@ export interface DriftChip {
  * The one Drift the console shows, in the header and in the menu's «Final previst de la nit», so the two always agree.
  * It is the engine's `roundDriftSec`, the only Drift it measures (against the round's target end, which it fixes at
  * the round's start; the night's expected end carries it on): its `gameDriftSec` has no target to measure against and
- * is always null, which read as «a l'hora» in the menu while the header said «−13 min». None before the night and
- * none after it (D365): there is no round to be late in.
+ * is always null, which read as «a l'hora» in the menu while the header said «−13 min». None while no round is in
+ * play (F73: the doors, a Break, a round's intro, after the night; D365): there is no round to be late in.
  */
-export function driftChip(schedule: Pick<ScheduleInfo, 'roundDriftSec'>, scene: ShowScene): DriftChip | null {
-  if (scene === 'before' || scene === 'after') return null;
+export function driftChip(schedule: Pick<ScheduleInfo, 'roundDriftSec'>, inPlay: boolean): DriftChip | null {
+  if (!inPlay) return null;
   return { text: formatDrift(schedule.roundDriftSec), tone: driftTone(schedule.roundDriftSec) };
 }
 
@@ -155,57 +153,29 @@ export function heatPercent(heat: number | null | undefined): number | null {
 
 /**
  * How many songs have landed in the round the header names (the user's F29): its counted landings (Back takes one
- * off), in play, its Checks and Celebrations, and in the Break after it (that round's total). Null where the header
- * names no round in play: before the night, a round's intro before its Shuffle (the header names the new round while
- * the engine's is still the last one) and after the night. Private: the console's header only.
+ * off), while it is in play: its songs, its Checks and Celebrations. Null while no round is in play (F73, F67: the
+ * doors, a Break, a round's intro before its Shuffle, after the night): the header names the round to come there, or
+ * none. Private: the console's header only.
  */
-export function playedCount(state: Pick<ShowState, 'round' | 'queue'> | null, flow: Pick<FlowFields, 'scene' | 'intro'>): number | null {
-  if (!state || state.round.number < 1) return null;
-  if (flow.scene === 'before' || flow.scene === 'after' || (flow.scene === 'roundStart' && flow.intro)) return null;
+export function playedCount(state: OutOfPlayFields | null, plan?: PlannedRounds | null): number | null {
+  if (!state || !roundInPlay(state, plan)) return null;
   return state.queue.position + 1;
 }
 
 /** A round the header names (S.header.round): its number in the plan and its kind. */
-export interface RoundOnScreen {
-  number: number;
-  kind: RoundKind;
-}
+export type RoundOnScreen = Pick<RoundRef, 'number' | 'kind'>;
 
 /**
- * The round the header names: the one being introduced in `roundStart` (what the projector shows), else the
- * engine's current round (in the Interval, the one that just ended; the Interval panel names the next).
- * Null before the first round (the header then says "Quina Musical").
+ * The round the header names (protocol out-of-play.ts roundOnScreen): «Quina Musical» (null) at the doors and after
+ * the night (D365), the round being introduced at its intro, in a Break the round after (F51, F67), else the round in
+ * play. `upcoming`: it is still to come (out of play), so the header names it on its own, larger, with no Heat meter
+ * and no played count (the user's F52 and F67, 30 Nov: "in the break: on top left panel, the thermometer and played
+ * songs dont make sense, remove them ... for now just the upcoming quina name larger font size").
  */
-export function roundOnScreen(state: ShowState | null, flow: FlowFields): RoundOnScreen | null {
-  if (!state) return null;
-  const intro = flow.intro;
-  if (flow.scene === 'roundStart' && intro) return { number: intro.round, kind: intro.kind };
-  const of = (number: number) => ({ number, kind: state.round.kind });
-  if (flow.scene === 'roundStart' && flow.shuffle) return of(flow.shuffle.round);
-  if (flow.scene === 'before' || state.round.number < 1) return null;
-  return of(state.round.number);
-}
-
-/**
- * The round the header names: none before the first round and none after the night (D365: «Quina Musical», as at
- * the doors), else roundOnScreen's.
- */
-export function headerRound(state: ShowState | null, flow: FlowFields): RoundOnScreen | null {
-  return flow.scene === 'after' ? null : roundOnScreen(state, flow);
-}
-
-/**
- * The round still to come that the header names on its own, its name larger, with no Heat meter and no played count
- * (the user's F52 and F67, 30 Nov: "in the break: on top left panel, the thermometer and played songs dont make sense,
- * remove them ... for now just the upcoming quina name larger font size"): in the Break the next round (its kind from
- * the plan), and at a round's intro before its Shuffle that round (the user's "In the break, while in the next quina
- * intro"). Null elsewhere: the header's usual round, meter and count.
- */
-export function upcomingRound(state: ShowState | null, flow: FlowFields, plan: Pick<GamePlan, 'rounds'> | null): RoundOnScreen | null {
-  if (!state) return null;
-  if (flow.scene === 'interval' && flow.interval) return roundAt(plan, flow.interval.nextRound);
-  if (flow.scene === 'roundStart' && flow.intro) return { number: flow.intro.round, kind: flow.intro.kind };
-  return null;
+export function headerRound(state: OutOfPlayFields | null, plan?: PlannedRounds | null): { round: RoundOnScreen | null; upcoming: boolean } {
+  if (!state) return { round: null, upcoming: false };
+  const round = roundOnScreen(state, plan);
+  return { round, upcoming: round !== null && !roundInPlay(state, plan) };
 }
 
 /** This machine (the laptop itself), where the relay needs no token. */

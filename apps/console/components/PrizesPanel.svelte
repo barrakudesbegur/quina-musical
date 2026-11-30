@@ -1,5 +1,6 @@
 <!--
-  The Premis tab: this round's prize bundles and sponsors as two tickets (the next round's in the Interval),
+  The Premis tab: this round's prize bundles and sponsors as two tickets (the round the header names: in the Break the
+  round after, F73; after the night the last one played; at the doors round 1),
   whether phones may see them yet with "Revelar premis" while they can't (GamePlan.prizeReveal), and the special
   round's rules when this round is the special one. The claim rules («Normes per cantar») are the printed cheat sheet's
   only (Admin's Xuleta, from the plan's cheatSheet.claimRules): the user's F34 took them off the tab.
@@ -7,15 +8,15 @@
 <script lang="ts">
   import { getConsole } from '../context.ts';
   import { prizeRevealOf, roundPrizes } from '../logic/show-data.ts';
-  import { roundOnScreen } from '../logic/status.ts';
+  import { outOfPlayOf, roundOnScreen } from '@quina/protocol';
   import { roundAt } from '../../../packages/ui/plan.ts';
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import PrizeList from './PrizeList.svelte';
 
   const model = getConsole();
-  const flow = $derived(model.show.flow);
-  const round = $derived(flow.scene === 'interval' && flow.interval ? flow.interval.nextRound : (roundOnScreen(model.show.state, flow)?.number ?? 1));
+  const snap = $derived(model.show.state);
+  const round = $derived(snap ? (roundOnScreen(snap, model.plan)?.number ?? outOfPlayOf(snap, model.plan)?.previous ?? 1) : 1);
   const planned = $derived(roundPrizes(model.plan, round));
   const rules = $derived(model.plan?.cheatSheet ?? null);
   const special = $derived(planned.status === 'ok' && planned.prizes.kind === 'special');

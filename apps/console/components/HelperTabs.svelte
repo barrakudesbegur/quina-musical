@@ -20,6 +20,7 @@
   import { getConsole } from '../context.ts';
   import type { HelperTab } from '../model.svelte.ts';
   import { S } from '../strings.ts';
+  import { roundOnScreen } from '@quina/protocol';
   import { helperTabsFor } from '../logic/standing.ts';
   import FuturePanel from './FuturePanel.svelte';
   import PrizesPanel from './PrizesPanel.svelte';
@@ -39,7 +40,9 @@
     prizes: { id: 'prizes', label: S.tabs.prizes, icon: 'gift' },
     effects: { id: 'effects', label: S.tabs.effects, icon: 'speaker' },
   } as const satisfies Record<HelperTab, TabSpec<HelperTab>>;
-  const tabs = $derived(helperTabsFor(model.show.state?.round.kind).map((id) => (only && !only.includes(id) ? { ...ALL_TABS[id], disabled: true } : ALL_TABS[id])));
+  // The tabs of the round the header names (F73: in a Break the round after's, so no Dempeus after the Desgraciat).
+  const kind = $derived(model.show.state ? roundOnScreen(model.show.state, model.plan)?.kind : undefined);
+  const tabs = $derived(helperTabsFor(kind).map((id) => (only && !only.includes(id) ? { ...ALL_TABS[id], disabled: true } : ALL_TABS[id])));
   /** The tab shown: this device's, unless `only` leaves it out. */
   const shown = $derived(only && only.length && !only.includes(model.helperTab) ? only[0] : model.helperTab);
 

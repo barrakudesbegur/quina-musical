@@ -9,8 +9,9 @@
   - on the right, the songs to come in order (the engine's `upcoming`, asked for by HelperTabs), each with how far
     ahead it is (+N) and, on its tag, how many songs are left until the next win, or the win it brings («Línia ·
     #112 #204»). The list keeps its place across tab switches.
-  Before the round's Shuffle (at the doors, and while a round is introduced) there is no Queue yet: a plain note says
-  the tab fills after the Barreja (logic/future.ts futureBeforeShuffle), with nothing to reveal.
+  While no round is in play (F73: at the doors, in a Break, while a round is introduced, after the night) there is no
+  Queue to come: a plain note says the tab fills after the Barreja (logic/future.ts futureBeforeShuffle), with nothing
+  to reveal.
   In the Desgraciat round the left side is the countdown to one card standing (`lastStandingAt`) and the standing
   count's curve, with no possible winners (Dempeus says who is left); the list counts down to the last one standing.
 -->
@@ -47,7 +48,7 @@
         })
       : null,
   );
-  const beforeShuffle = $derived(futureBeforeShuffle(model.show.flow));
+  const beforeShuffle = $derived(snap ? futureBeforeShuffle(snap, model.plan) : true);
   const desgraciat = $derived(snap?.round.kind === 'desgraciat');
   const standing = $derived(snap && desgraciat ? standingFuture(snap.future, snap.queue.position, snap.standing) : null);
   const tallest = $derived(standing ? Math.max(1, ...standing.curve.map((c) => c.standing)) : 1);
