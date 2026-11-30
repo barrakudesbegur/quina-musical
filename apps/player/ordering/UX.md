@@ -240,7 +240,7 @@ From the customer stream (`GET /events/{id}/customers/me/stream`) while the app 
 |---|---|---|---|
 | `placed` | «Rebuda» step filled; the current step's segment pans stripes (an "on" state: the bar is preparing it) | The badge's orange ring runs | (the `paid` / `placed` cue at the order) |
 | `ready` (pickup) | «Llesta!» stamps in green, «Passa a la barra i digues el 23» | The corner badge turns green with ✓, the disc kicks, the ready pill rises: «La 23 és llesta! · Passa a la barra» | `orderReady` (ding-dong); Android 40-80-40-80-160 |
-| `ready` (delivery) | «Llesta!», «Ara te la porten» | Same pill: «La 23 és llesta! · Te la porten» | Same |
+| `ready` (delivery) | «Llesta!», «Te la portaran» | Same pill: «La 23 és llesta! · Te la portaran» | Same |
 | `taken` (delivery, `takenAt`) | «De camí», «Arriba a la taula 🎄 7» (or «Arriba ara» for a typed place) | The pill reads «La 23 és de camí» | The soft `cue` blip; no buzz |
 | `handedOver` | «Lliurada» (or «Recollida») with ✓ on every step; the page stays | The pill and the badge go (`corner-badge` out) | None |
 | `ready` → `placed` (a station undid it) | The step goes back, «Rebuda» | The pill goes; the badge returns to orange | None |
@@ -565,7 +565,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 | `awaitingPayment` (left, or failed) | «La teva comanda» | none | «Pendent de pagar · Caduca d'aquí a 12 min» **(A2)** | «Paga · 14,00 €» (opens the pay area), «Cancel·la la comanda» |
 | `placed` | «Comanda 23» | Rebuda ● (current, stripes panning) | «La barra ja la prepara.» | «Avisa'm», «Cancel·la la comanda» |
 | `ready`, pickup | «Comanda 23» | Llesta ● | «Llesta! Passa a la barra i digues el 23.» | «Avisa'm» hidden (it's here) |
-| `ready`, delivery | | Llesta ● | «Llesta! Ara te la porten.» | — |
+| `ready`, delivery | | Llesta ● | «Llesta! Te la portaran.» | — |
 | `ready` + `takenAt` | | De camí ● | «De camí: arriba a la taula 🎄 7.» | — |
 | `handedOver` | | all ✓ | «Lliurada.» / «Recollida.» | «Repeteix»; «Afegeix el cartró» with a card line (§ 3.11) |
 | `cancelled` | | greyed, stamped | «Cancel·lada. L'has cancel·lada tu.» or «La barra diu: …» | «Torna a demanar» |
@@ -638,7 +638,7 @@ The corner's accessible name follows: «Barra: comanda 23, llesta», «Barra: 3 
 When an order turns ready (or taken) and the bar drawer isn't showing its Order page:
 
 - **On the home:** a green floating pill rises from the right corner and sits just above it, right-aligned to the
-  column: «La 23 és llesta!», with «Passa a la barra» (or «Te la porten») on a second line. A tap opens the bar drawer
+  column: «La 23 és llesta!», with «Passa a la barra» (or «Te la portaran») on a second line. A tap opens the bar drawer
   on that Order page. It stays until the order is handed over, or until the player opens that order (then the badge
   keeps the state).
 - **«+ Cartró» and the card hint** move up by the pill's height while it shows (they're centred, the pill is at the
@@ -785,7 +785,7 @@ podem demanar el DNI.»).
 | No push at all (an in-app browser) | No row |
 
 - **The notification** (agent C's payload): the title «La 23 és llesta!», the body «Passa a la barra» or «Te la
-  porten»; «La 23 és de camí»; «La 23 s'ha cancel·lat», with the reason. A tap opens `/26/?order=<orderId>` (§ 2.3).
+  portaran»; «La 23 és de camí» («Arriba ara»); «La 23 s'ha cancel·lat» («Obre-la per veure-ho»: the reason stays in the app). A tap opens `/26/?order=<orderId>` (§ 2.3).
 - **While the app is visible,** the in-app moment (§ 5) is the notice; the service worker skips showing a notification
   when a client of this order is focused, where the browser allows it (Chrome; a declarative push on iOS is always
   shown).
@@ -1092,7 +1092,7 @@ label, `{x}` an amount.
 | `payIt(x)` | Paga · {x} | Its button |
 | `statusPlaced` | La barra ja la prepara. | `placed` |
 | `statusReadyPickup(n)` | Llesta! Passa a la barra i digues el {n}. | `ready`, pickup |
-| `statusReadyDelivery` | Llesta! Ara te la porten. | `ready`, delivery |
+| `statusReadyDelivery` | Llesta! Te la portaran. | `ready`, delivery |
 | `statusTakenTable(t)` | De camí: arriba a la taula {t}. | taken, a table |
 | `statusTaken` | De camí: arriba ara. | taken, a place |
 | `statusDelivered` | Lliurada. | `handedOver`, delivery |
@@ -1123,7 +1123,7 @@ label, `{x}` an amount.
 | `readyPill(n)` | La {n} és llesta! | The home's pill; drawers' banner |
 | `onTheWayPill(n)` | La {n} és de camí | The same, taken |
 | `pillSubPickup` | Passa a la barra | Its second line |
-| `pillSubDelivery` | Te la porten | Its second line |
+| `pillSubDelivery` | Te la portaran | Its second line |
 | `pillLabel(n)` | Comanda {n} llesta. Obre-la | Its name; the live announcement |
 | `notify` | Avisa'm quan sigui llesta | The push row |
 | `notifySub` | Amb una notificació, encara que tanquis l'app | Its sub |
@@ -1135,9 +1135,13 @@ label, `{x}` an amount.
 | `soundOnSub` | Sonarà quan sigui llesta | Its sub |
 | `pushReadyTitle(n)` | La {n} és llesta! | The notification's title (agent C's builder) |
 | `pushReadyPickup` | Passa a la barra | Its body |
-| `pushReadyDelivery` | Te la porten | Its body |
+| `pushReadyDelivery` | Te la portaran | Its body (ready means it waits for a waiter; «de camí» comes with `order.taken`) |
 | `pushTakenTitle(n)` | La {n} és de camí | Title |
-| `pushCancelledTitle(n)` | La {n} s'ha cancel·lat | Title, with the reason as the body |
+| `pushCancelledTitle(n)` | La {n} s'ha cancel·lat | Title |
+| `pushCancelledBody` | Obre-la per veure-ho | Its body (the reason stays in the app, never in a push) |
+| `pushTakenBody` | Arriba ara | The «de camí» push's body |
+| `pushPreparingTitle(n)` | La {n} encara no és llesta | A «llesta» undone by the bar |
+| `pushPreparingBody` | T'avisarem quan ho sigui | Its body |
 | `tableRow` | La teva taula | Ajustos's row |
 | `tableNone` | Cap | Its value with no table |
 | `tablePickerTitle` | La teva taula | The picker's title |
