@@ -98,11 +98,16 @@ export default defineConfig(
     },
   },
   {
-    name: 'ordering/svelte',
-    files: scope('*.svelte'),
+    // Svelte components and runes modules (`*.svelte.ts`): svelte-eslint-parser, with TypeScript's parser inside.
+    name: 'ordering/svelte-parser',
+    files: [...scope('*.svelte'), ...scope('*.svelte.ts')],
     languageOptions: {
       parserOptions: { parser: tseslint.parser, svelteConfig },
     },
+  },
+  {
+    name: 'ordering/svelte',
+    files: scope('*.svelte'),
     rules: {
       // TypeScript checks names (svelte-check); ESLint's own check doesn't know types.
       'no-undef': 'off',
