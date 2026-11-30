@@ -3712,7 +3712,13 @@
         linear-gradient(#000, #000) no-clip subtract,
         linear-gradient(to bottom, #000, transparent) 0 0 / 100% var(--list-fade-start) no-repeat no-clip,
         linear-gradient(to bottom, transparent, #000) 0 100% / 100% var(--list-fade-end) no-repeat no-clip;
-      animation: list-fade-start linear both, list-fade-end linear both;
+      /* Longhands, with the duration `auto` written out: the build's minifier (Lightning CSS) turns the `animation`
+         shorthand's unwritten duration into 0s, and a 0 s scroll-driven animation is an on/off step, its top band on
+         from the start (30 Nov) */
+      animation-name: list-fade-start, list-fade-end;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: scroll(self block);
       animation-range: 0 var(--list-fade), calc(100% - var(--list-fade)) 100%;
     }
