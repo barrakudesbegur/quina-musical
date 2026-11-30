@@ -973,7 +973,10 @@ test('the throw song (D138): a tap starts it from its hook, stops it, resumes it
   ]);
   assert.deepEqual(h.show.snapshot().throwSongs.storm, {
     title: THROW.songs.storm.title, artist: THROW.songs.storm.artist, startSec: THROW.songs.storm.hookSec, dropSec: THROW.songs.storm.dropSec, durationSec: THROW.songs.storm.durationSec,
+    cover: '/holdcovers/flying-free.jpg',
   });
+  // Its cover, as «Ara sona» shows it (F48), on the song playing too.
+  assert.equal(shown?.cover, '/holdcovers/flying-free.jpg');
   h.advance(10);
   const resume = find(h.send('throw'), 'throwSong');
   assert.deepEqual([resume?.action, resume?.offsetSec, resume?.fadeSec], ['play', stop?.offsetSec, THROW.songs.throw.riseSec], 'it resumes where it stopped, rising again');

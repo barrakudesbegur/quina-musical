@@ -8,7 +8,7 @@ import { throwButtonState, throwClock, throwCommand, throwProgress } from '../..
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
-const flying = (song: ThrowInfo['song'], playing: boolean): ThrowInfo => ({ song, title: 'Flying Free', artist: 'Pont Aeri', startSec: 193.18, dropSec: 208.76, durationSec: 406.4, playing, sinceMs: NOW, posSec: 193.18 });
+const flying = (song: ThrowInfo['song'], playing: boolean): ThrowInfo => ({ song, title: 'Flying Free', artist: 'Pont Aeri', startSec: 193.18, dropSec: 208.76, durationSec: 406.4, cover: '/holdcovers/flying-free.jpg', playing, sinceMs: NOW, posSec: 193.18 });
 
 test("each button's state comes from `throwSong`: idle, playing, stopped, or the other song on", () => {
   assert.equal(throwButtonState(null, 'throw'), 'idle');

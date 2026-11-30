@@ -710,7 +710,7 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 /** A throw song's track, as its buttons show it (ThrowTrackInfo). */
 const throwTrackInfo = (song: ThrowSong): ThrowTrackInfo => {
   const t = THROW.songs[song];
-  return { title: t.title, artist: t.artist, startSec: t.hookSec, dropSec: t.dropSec, durationSec: t.durationSec };
+  return { title: t.title, artist: t.artist, startSec: t.hookSec, dropSec: t.dropSec, durationSec: t.durationSec, cover: t.cover };
 };
 /** The Celebration a set of valid Claims makes: the round's end (a Bingo, the last card standing) over a Line. */
 const roundWin = (kinds: readonly WinKind[]): WinKind => (kinds.includes('standing') ? 'standing' : kinds.includes('bingo') ? 'bingo' : 'line');

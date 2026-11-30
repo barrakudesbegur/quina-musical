@@ -89,7 +89,7 @@ export const FIXTURE_SONGS: Record<number, [string, string]> = {
 const song = (songId: number) => ({ songId, title: FIXTURE_SONGS[songId]?.[0] ?? `Cançó ${songId}`, artist: FIXTURE_SONGS[songId]?.[1] ?? '' });
 
 /** The throw songs' track (D138, D151): «Flying Free», from its hook 15.6 s before the drop, or from the drop (the storm). */
-const FLYING_FREE = { title: 'Flying Free', artist: 'Pont Aeri, Marian Dacal', dropSec: 208.76, durationSec: 406.4 };
+const FLYING_FREE = { title: 'Flying Free', artist: 'Pont Aeri, Marian Dacal', dropSec: 208.76, durationSec: 406.4, cover: '/holdcovers/flying-free.jpg' };
 export const FIXTURE_THROW_SONGS: ShowState['throwSongs'] = {
   throw: { ...FLYING_FREE, startSec: 193.18 },
   storm: { ...FLYING_FREE, startSec: 208.76 },

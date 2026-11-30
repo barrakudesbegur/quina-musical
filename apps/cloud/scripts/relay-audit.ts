@@ -115,7 +115,7 @@ try {
     autoAtMs: null, transition: null, suspense: null, landings: [], history: [],
     scene: 'play', pause: null, shuffle: null, intro: null, claims: [], check: null, celebrationNext: null, celebration: null, interval: null, winners: [],
     resume: { round: 1, kind: 'normal', shuffleSeed: 1, shuffleAttempts: 1, position: 3, lastSongId: 7, lineConfirmedFrom: null, text: 'Q1N-SECRET-3' },
-    throwSong: null, throwSongs: { throw: { title: 'x', artist: 'x', startSec: 1, dropSec: 2, durationSec: 3 }, storm: { title: 'x', artist: 'x', startSec: 1, dropSec: 2, durationSec: 3 } }, lastRound: false, finale: null,
+    throwSong: null, throwSongs: { throw: { title: 'x', artist: 'x', startSec: 1, dropSec: 2, durationSec: 3, cover: null }, storm: { title: 'x', artist: 'x', startSec: 1, dropSec: 2, durationSec: 3, cover: null } }, lastRound: false, finale: null,
   };
   show.send(secrets);
   show.send({ v, type: 'transition.scheduled', id: 't', to: 42, drum: { removeId: null, targetId: 42, minLaps: 1 }, spinStartAtMs: Date.now(), landAtMs: Date.now() + 5000 });

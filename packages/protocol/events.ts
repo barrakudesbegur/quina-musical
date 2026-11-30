@@ -479,6 +479,9 @@ export interface ThrowTrackInfo {
   /** Where its drop is. */
   dropSec: number;
   durationSec: number;
+  /** Its cover on the show's relay (F23, F48: /holdcovers/<name>.jpg, tools/prep/hold.py saves it from the track's
+   * file), or null when the file has none: the screens show the music note then, as for `intervalMusic.track.cover`. */
+  cover: string | null;
 }
 
 /** A throw song (D138, D151), from its button until it ends or the scene changes. */

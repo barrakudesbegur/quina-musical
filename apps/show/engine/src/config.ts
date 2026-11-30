@@ -972,6 +972,9 @@ export interface ThrowTrack {
   /** Where its drop is, and its length (data/out/hold/index.json): the buttons' time bar (ThrowTrackInfo). */
   dropSec: number;
   durationSec: number;
+  /** Its cover (F48), where the relay serves the one tools/prep/hold.py saved from its file (data/out/hold/<name>.json's
+   * `cover`), or null when the file has none. */
+  cover: string | null;
   /** How long it rises from silence to full volume as its button starts or resumes it, the scene's music fading out
    * under it over the same time (F33). */
   riseSec: number;
@@ -981,7 +984,9 @@ export interface ThrowTrack {
  * "Flying Free" (Pont Aeri, Marian Dacal; last year's id 24): its trim is data/out/analysis/24.json's `gainToTargetDb`, its
  * drop that analysis's best hook.
  */
-const FLYING_FREE = { name: 'flying-free', title: 'Flying Free', artist: 'Pont Aeri, Marian Dacal', trimDb: -2.84, dropSec: 208.76, durationSec: 406.4 } as const;
+const FLYING_FREE = {
+  name: 'flying-free', title: 'Flying Free', artist: 'Pont Aeri, Marian Dacal', trimDb: -2.84, dropSec: 208.76, durationSec: 406.4, cover: '/holdcovers/flying-free.jpg',
+} as const;
 
 /**
  * The songs played by hand for throws (protocol THROW_SONGS), each a setting: the planned Throws' "Llançament" (D138)
