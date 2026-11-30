@@ -1,0 +1,302 @@
+// One order as the Comandes tab and the Order page show it (UX.md § 3.6–§ 3.8, § 4.6, § 4.7, § 13.7): its steps and
+// where it is on them, the status line under them, the payment chip, the stamp, the lines and the total, how it's
+// handed over, what the player can do with it (cancel, pay, «Repeteix», «Afegeix el cartró», «Avisa'm»), and a past
+// order's one-line summary. comandes decides every state (UX.md § 6); the phone adds only what it knows before
+// comandes says it: a cancel it asked for (`cancelling`) and a payment Stripe confirmed (`paidHere`). Pure.
+import type { Order, OrderLine } from '../../../../packages/comandes/index.ts';
+import { formatClock } from '../../../../packages/rules/time.ts';
+import { ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderStepsLook } from '../actions.ts';
+import { O } from '../strings.ts';
+import { euro } from './money.ts';
+import { canCancel } from './orders.ts';
+
+/** What the phone knows of an order besides comandes's copy of it. */
+export interface OrderContext {
+  /** Its cancel was asked for and isn't answered yet: shown cancelled («Cancel·lant…»). */
+  readonly cancelling: boolean;
+  /** This phone's Stripe payment succeeded before comandes said so: «Pagada ✓», the number on its way. */
+  readonly paidHere: boolean;
+  /** The page's clock (ms): the minutes left to pay. */
+  readonly nowMs: number;
+}
+
+export const NO_CONTEXT: Omit<OrderContext, 'nowMs'> = Object.freeze({ cancelling: false, paidHere: false });
+
+// ---- the steps (StatusSteps) ----------------------------------------------------------------------------------------
+
+export interface OrderStepsView {
+  readonly steps: readonly { readonly label: string }[];
+  /** The current step's index; `steps.length` once every step is done. */
+  readonly current: number;
+  readonly look: OrderStepsLook;
+}
+
+/** A delivery has «De camí» between «Llesta» and «Lliurada»; a pickup ends at «Recollida». */
+function stepLabels(order: Pick<Order, 'handover'>): readonly string[] {
+  return order.handover.kind === 'delivery' ? [O.stepPlaced, O.stepReady, O.stepOnTheWay, O.stepDelivered] : [O.stepPlaced, O.stepReady, O.stepCollected];
+}
+
+/**
+ * The steps and where the order is on them, or null while it has none (awaiting payment: the number and «Rebuda»
+ * come once it's paid). A cancelled or expired order keeps the step it had reached, greyed; one cancelled before it
+ * was ever placed has none.
+ */
+export function orderSteps(order: Order, context: Pick<OrderContext, 'cancelling'>): OrderStepsView | null {
+  const labels = stepLabels(order);
+  const steps = labels.map((label) => ({ label }));
+  const reached = order.readyAt === undefined ? 0 : 1;
+  const stopped = (look: OrderStepsLook): OrderStepsView | null => (order.placedAt === undefined ? null : { steps, current: reached, look });
+  if (context.cancelling) return order.status === 'awaitingPayment' ? null : stopped(ORDER_STEPS.cancelled);
+  switch (order.status) {
+    case 'awaitingPayment':
+    case 'unknown':
+      return null;
+    case 'placed':
+      return { steps, current: 0, look: ORDER_STEPS.placed };
+    case 'ready':
+      return order.taken === undefined ? { steps, current: 1, look: ORDER_STEPS.ready } : { steps, current: 2, look: ORDER_STEPS.onItsWay };
+    case 'handedOver':
+      return { steps, current: labels.length, look: ORDER_STEPS.handedOver };
+    case 'cancelled':
+      return stopped(ORDER_STEPS.cancelled);
+    case 'expired':
+      return stopped(ORDER_STEPS.expired);
+    default:
+      return order.status satisfies never;
+  }
+}
+
+// ---- the status line ------------------------------------------------------------------------------------------------
+
+/** Whole minutes left to pay (at least 1 while it hasn't expired), or null when comandes gave no expiry. */
+export function minutesLeft(order: Pick<Order, 'expiresAt'>, nowMs: number): number | null {
+  if (order.expiresAt === undefined) return null;
+  const left = Date.parse(order.expiresAt) - nowMs;
+  return Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : null;
+}
+
+/** The table's label or the place the order goes to, or null for a pickup. */
+function destinationOf(order: Pick<Order, 'handover'>): { readonly table: string | null; readonly place: string | null } | null {
+  if (order.handover.kind !== 'delivery') return null;
+  const to = order.handover.destination;
+  switch (to.kind) {
+    case 'table':
+      return { table: to.tableLabel, place: null };
+    case 'place':
+      return { table: null, place: to.place };
+    case 'unknown':
+      return { table: null, place: null };
+    default:
+      return to satisfies never;
+  }
+}
+
+/** The sentence under the steps (UX.md § 4.7's table, § 13.7), the Order page's `role="status"`; null for none. */
+export function statusLine(order: Order, context: OrderContext): string | null {
+  if (context.cancelling) return O.cancelling;
+  switch (order.status) {
+    case 'awaitingPayment': {
+      if (context.paidHere) return O.waitingNumber;
+      const minutes = minutesLeft(order, context.nowMs);
+      return minutes === null ? O.statusPendingOnly : O.statusPending(minutes);
+    }
+    case 'placed':
+      return O.statusPlaced;
+    case 'ready': {
+      const to = destinationOf(order);
+      if (to === null) return order.number === undefined ? O.pillSubPickup : O.statusReadyPickup(order.number);
+      if (order.taken === undefined) return O.statusReadyDelivery;
+      return to.table === null ? O.statusTaken : O.statusTakenTable(to.table);
+    }
+    case 'handedOver':
+      return order.handover.kind === 'delivery' ? O.statusDelivered : O.statusCollected;
+    case 'cancelled': {
+      const reason = order.cancellation?.reason;
+      if (order.cancellation?.by === 'customer') return O.statusCancelledByYou;
+      return reason === undefined ? O.statusCancelled : O.statusRejected(reason);
+    }
+    case 'expired':
+      return O.statusExpired;
+    case 'unknown':
+      return null;
+    default:
+      return order.status satisfies never;
+  }
+}
+
+// ---- the payment chip and the stamp ---------------------------------------------------------------------------------
+
+export interface ChipView {
+  readonly label: string;
+  readonly color: (typeof ORDER_PAYMENT_CHIP)[keyof typeof ORDER_PAYMENT_CHIP]['color'];
+}
+
+/** «Pagada», «Per pagar · 14,00 €», «Retornada», «Part retornada», or null (nothing owed, nothing paid). */
+export function paymentChip(order: Order, context: Pick<OrderContext, 'paidHere'>): ChipView | null {
+  if (order.refunded) {
+    const whole = order.money.dueCents === 0 || order.status === 'cancelled' || order.status === 'expired';
+    return whole ? { label: O.refunded, ...ORDER_PAYMENT_CHIP.refunded } : { label: O.partRefunded, ...ORDER_PAYMENT_CHIP.partRefunded };
+  }
+  if (context.paidHere && order.paymentState !== 'nothingDue') return { label: O.paid, ...ORDER_PAYMENT_CHIP.paid };
+  switch (order.paymentState) {
+    case 'paid':
+      return { label: O.paid, ...ORDER_PAYMENT_CHIP.paid };
+    case 'unpaid':
+    case 'partlyPaid':
+      return order.status === 'cancelled' || order.status === 'expired' ? null : { label: O.toPay(euro(order.money.balanceCents)), ...ORDER_PAYMENT_CHIP.unpaid };
+    case 'nothingDue':
+    case 'unknown':
+      return null;
+    default:
+      return order.paymentState satisfies never;
+  }
+}
+
+export interface StampView {
+  readonly label: string;
+  readonly color: 'red' | 'slate';
+}
+
+/** The stamp over a stopped order (`order-cancel`): «CANCEL·LADA» in red, «CADUCADA» in slate; null otherwise. */
+export function stampOf(order: Pick<Order, 'status'>, context: Pick<OrderContext, 'cancelling'>): StampView | null {
+  if (context.cancelling || order.status === 'cancelled') return { label: O.cancelledStamp, color: 'red' };
+  return order.status === 'expired' ? { label: O.expiredStamp, color: 'slate' } : null;
+}
+
+/** Shown stopped (dimmed, stamped): cancelled, being cancelled, or expired. */
+export const isStopped = (order: Pick<Order, 'status'>, context: Pick<OrderContext, 'cancelling'>): boolean => stampOf(order, context) !== null;
+
+// ---- the lines ------------------------------------------------------------------------------------------------------
+
+export interface LineView {
+  readonly id: string;
+  /** «2 × Cervesa». */
+  readonly text: string;
+  /** The variant, the options and the note: «Gin · Tònica». */
+  readonly picks: string | null;
+  readonly amount: string;
+  /** Taken off the order (an ID check, a member): struck through, with why when comandes says it. */
+  readonly removed: boolean;
+  readonly removedNote: string | null;
+}
+
+function lineName(line: OrderLine): string | null {
+  switch (line.kind) {
+    case 'menuEntry':
+      return line.productName;
+    case 'customAmount':
+      return line.description;
+    case 'unknown':
+      return null;
+    default:
+      return line satisfies never;
+  }
+}
+
+/** The lines as «Has demanat» lists them (a line kind this client doesn't know is left out). */
+export function orderLines(order: Pick<Order, 'lines'>): LineView[] {
+  const views: LineView[] = [];
+  for (const line of order.lines) {
+    const name = lineName(line);
+    if (name === null || line.kind === 'unknown') continue;
+    const picks = line.kind === 'menuEntry' ? [line.variantName, ...line.options.map((option) => option.name), line.note].filter((p) => p !== undefined && p !== '') : [];
+    views.push({
+      id: line.id,
+      text: `${String(line.quantity)} × ${name}`,
+      picks: picks.length === 0 ? null : picks.join(' · '),
+      amount: euro(line.totalCents),
+      removed: line.removed !== undefined,
+      removedNote: line.removed?.reason === 'idCheckFailed' ? O.removedLine : null,
+    });
+  }
+  return views;
+}
+
+/** The order's total as «Has demanat» ends: what it costs, or, once stopped, what it would have. */
+export function orderTotal(order: Pick<Order, 'status' | 'money'>): string {
+  const stopped = order.status === 'cancelled' || order.status === 'expired';
+  return euro(stopped ? order.money.itemsCents - order.money.giveAwayCents : order.money.dueCents);
+}
+
+/** «2 × Cervesa · Combinat»: the OrderCard's and a past row's one line (removed lines left out). */
+export function lineSummary(order: Pick<Order, 'lines'>): string {
+  const parts: string[] = [];
+  for (const line of order.lines) {
+    const name = lineName(line);
+    if (name === null || line.kind === 'unknown' || line.removed !== undefined) continue;
+    parts.push(line.quantity > 1 ? `${String(line.quantity)} × ${name}` : name);
+  }
+  return parts.join(' · ');
+}
+
+/** «A la taula 🌵 · A nom de Pau», «A la barra», «Al costat de l'escenari». */
+export function handoverLine(order: Pick<Order, 'handover' | 'customerName'>): string {
+  const to = destinationOf(order);
+  const where = to === null ? O.atBar : to.table !== null ? O.atTable(to.table) : to.place;
+  const name = order.customerName === undefined || order.customerName === '' ? null : O.forName(order.customerName);
+  return [where, name].filter((part) => part !== null).join(' · ');
+}
+
+// ---- the title and what can be done --------------------------------------------------------------------------------
+
+/** «Comanda 23», or «La teva comanda» while it has no number. */
+export const orderTitle = (order: Pick<Order, 'number'>): string => (order.number === undefined ? O.orderTitlePending : O.orderTitle(order.number));
+
+export type ReorderKind = 'reorder' | 'reorderAgain';
+
+export interface OrderActions {
+  /** «Cancel·la la comanda»: awaiting payment or placed, paid or not (comandes refunds a phone's payment). */
+  readonly cancel: boolean;
+  /** «Paga · 14,00 €»: awaiting payment and not paid on this phone yet (the pay area, agent G's). */
+  readonly pay: boolean;
+  /** «Repeteix» once handed over; «Torna a demanar» once cancelled or expired. */
+  readonly reorder: ReorderKind | null;
+  /** «Afegeix el cartró»: handed over with a card line (Q8). */
+  readonly addCard: boolean;
+  /** «Avisa'm» belongs here: it's on its way to ready (placed, or paid and waiting for its number). */
+  readonly notify: boolean;
+}
+
+/** What the Order page offers for this order now. `cardEntryIds`: the card entries («Cartró normal», «especial»). */
+export function orderActions(order: Order, context: Pick<OrderContext, 'cancelling' | 'paidHere'>, cardEntryIds: readonly string[]): OrderActions {
+  const live = !context.cancelling;
+  const hasCard = order.lines.some((line) => line.kind === 'menuEntry' && line.removed === undefined && cardEntryIds.includes(line.menuEntryId));
+  return {
+    cancel: live && canCancel(order),
+    pay: live && order.status === 'awaitingPayment' && !context.paidHere,
+    reorder: !live ? null : order.status === 'handedOver' ? 'reorder' : order.status === 'cancelled' || order.status === 'expired' ? 'reorderAgain' : null,
+    addCard: order.status === 'handedOver' && hasCard,
+    notify: live && (order.status === 'placed' || (order.status === 'awaitingPayment' && context.paidHere)),
+  };
+}
+
+// ---- «Abans» --------------------------------------------------------------------------------------------------------
+
+/** A past order's word: «Lliurada», «Recollida», «Cancel·lada», «Caducada»; null for a state this client doesn't know. */
+export function pastWord(order: Pick<Order, 'status' | 'handover'>, context: Pick<OrderContext, 'cancelling'>): string | null {
+  if (context.cancelling) return O.pastCancelled;
+  switch (order.status) {
+    case 'handedOver':
+      return order.handover.kind === 'delivery' ? O.pastDelivered : O.pastCollected;
+    case 'cancelled':
+      return O.pastCancelled;
+    case 'expired':
+      return O.pastExpired;
+    case 'awaitingPayment':
+    case 'placed':
+    case 'ready':
+    case 'unknown':
+      return null;
+    default:
+      return order.status satisfies never;
+  }
+}
+
+/** «21 · Lliurada · 9:47 pm»: the number, the word and when it closed (the clock as the app writes it). */
+export function pastMeta(order: Order, context: Pick<OrderContext, 'cancelling'>): string {
+  const at = order.closedAt ?? order.handedOverAt ?? order.updatedAt;
+  const ms = Date.parse(at);
+  return [order.number === undefined ? null : String(order.number), pastWord(order, context), Number.isFinite(ms) ? formatClock(ms) : null]
+    .filter((part) => part !== null)
+    .join(' · ');
+}

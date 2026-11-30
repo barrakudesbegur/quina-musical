@@ -249,4 +249,30 @@ export const O = {
   /** Closes the «Qui ven» dialog. */
   ok: 'D’acord',
   // ---- end of agent G's additions -----------------------------------------------------------------------------
+  // ---- Agent H's additions (the Comandes tab, the Order page, «Avisa'm»): words UX.md § 13 left out -------------
+  /** A past order's state word in «Abans» («21 · Lliurada · 9:47 pm»). */
+  pastDelivered: 'Lliurada',
+  pastCollected: 'Recollida',
+  pastCancelled: 'Cancel·lada',
+  pastExpired: 'Caducada',
+  /** The stamp on an expired order (`order-cancel`'s slate «CADUCADA»). */
+  expiredStamp: 'Caducada',
+  /** The «PAGADA ✓» stamp (`paid-stamp`). */
+  paidStamp: 'Pagada',
+  /** `cancelled` by a member or by comandes itself, with no reason to show. */
+  statusCancelled: 'Cancel·lada.',
+  /** `awaitingPayment` with no expiry known. */
+  statusPendingOnly: 'Pendent de pagar',
+  /** The OrderCard's name: «Comanda 23, llesta. Obre-la». */
+  orderCardLabel: (title: string, status: string) => `${title}: ${status} Obre-la`,
+  /** The «Abans» list and the «Ara» list, for screen readers. */
+  ordersNowLabel: 'Comandes obertes',
+  ordersBeforeLabel: 'Comandes d’abans',
+  /** The steps' «fet» (StatusSteps' `doneLabel`). */
+  stepDone: 'fet',
+  /** The lines' total row. */
+  orderTotal: 'Total',
+  /** The Order page when the order isn't this phone's (an old push, another phone's link). */
+  orderMissing: 'No trobem aquesta comanda en aquest mòbil.',
+  ordersError: 'No s’han pogut carregar les comandes.',
 } as const;

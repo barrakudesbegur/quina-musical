@@ -1,7 +1,455 @@
+<script lang="ts" module>
+  /** An order created this recently opens with its number rolling in (pay at handover: it came with the answer). */
+  const FRESH_MS = 20_000;
+  /** `paid-stamp`: the slam, then the hold, before it flies into the chip. */
+  const STAMP_HOLD_MS = 1000;
+</script>
+
 <script lang="ts">
-  // One order (agent H): UX.md § 4.7 (the number, the status, «Avisa'm», the lines, cancelling). Empty until H
-  // fills it.
+  // One order (agent H; UX.md § 4.7, § 3.5–§ 3.8, § 3.11, § 9): the number on its paper disc (what the bar calls out),
+  // the payment chip, the steps and the status line (`role="status"`), «Avisa'm» and «Activa el so», the lines and the
+  // total, how it's handed over, and what can be done: «Cancel·la la comanda» until it's ready (a Dialog first; paid
+  // on the phone, it's refunded), «Repeteix» / «Torna a demanar», «Afegeix el cartró» (Q8). It follows the stream as
+  // it changes: the steps fill (`status-step`), a cancel stamps (`order-cancel`, at once when it's the player's, lifted
+  // off if comandes refuses), the number rolls in as it comes (`order-number`), and a payment confirmed on this phone
+  // slams «PAGADA» on and flies it into the chip (`paid-stamp`). While an open order shows, the screen stays on (Q7).
+  import { cubicIn } from 'svelte/easing';
+  import type { TransitionConfig } from 'svelte/transition';
+  import Button from '../../../../packages/ui/components/Button.svelte';
+  import Chip from '../../../../packages/ui/components/Chip.svelte';
+  import Dialog from '../../../../packages/ui/components/Dialog.svelte';
+  import Notice from '../../../../packages/ui/components/Notice.svelte';
+  import NumberDisc from '../../../../packages/ui/components/NumberDisc.svelte';
+  import Stamp from '../../../../packages/ui/components/Stamp.svelte';
+  import StatusSteps from '../../../../packages/ui/components/StatusSteps.svelte';
+  import Switch from '../../../../packages/ui/components/Switch.svelte';
+  import TextLink from '../../../../packages/ui/components/TextLink.svelte';
+  import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
+  import { cueStart } from '../../device/cue-wait.ts';
+  import { keepScreenOn } from '../../device/screen.ts';
+  import { ORDER } from '../actions.ts';
+  import { Ticker } from '../clock.svelte.ts';
+  import { reorderFrom } from '../components/reorder.ts';
+  import { haptic } from '../haptics.ts';
+  import { handoverLine, orderActions, orderLines, orderSteps, orderTotal, paymentChip, stampOf, statusLine, type OrderContext } from '../logic/order-view.ts';
+  import { firstTime } from '../logic/once.ts';
+  import { isOpen } from '../logic/orders.ts';
+  import { pushFor } from '../push.svelte.ts';
+  import { O } from '../strings.ts';
   import type { OrderScreenProps } from './types.ts';
 
-  let { store: _store, nav: _nav, host: _host, footer: _footer, orderId: _orderId }: OrderScreenProps = $props();
+  let { store, nav, host, footer: _footer, orderId }: OrderScreenProps = $props();
+
+  const ticker = new Ticker();
+  $effect(() => ticker.follow());
+
+  const push = $derived(pushFor(store));
+  const order = $derived(store.order(orderId));
+  const context: OrderContext = $derived({ cancelling: store.cancelling.has(orderId), paidHere: store.paidHere.has(orderId), nowMs: ticker.now });
+  const steps = $derived(order === null ? null : orderSteps(order, context));
+  const status = $derived(order === null ? null : statusLine(order, context));
+  const chip = $derived(order === null ? null : paymentChip(order, context));
+  const stamp = $derived(order === null ? null : stampOf(order, context));
+  const can = $derived(order === null ? null : orderActions(order, context, store.cardEntryIds));
+  const lines = $derived(order === null ? [] : orderLines(order));
+  const open = $derived(order !== null && isOpen(order) && !context.cancelling);
+  /** The number; null (the «··» rolling) while a payment confirmed here waits for it; no disc while it's to pay. */
+  const disc = $derived(order === null ? null : order.number === undefined ? (context.paidHere ? { value: null } : null) : { value: String(order.number) });
+  /** Paid on the phone: the cancel's Dialog says it's refunded. */
+  const paid = $derived(order !== null && (order.money.paidCents > 0 || context.paidHere));
+
+  /** The Dialog before cancelling. */
+  let confirming = $state(false);
+  /** A refused cancel's words (`notice-drop`, `role="alert"`). */
+  let refusal = $state<string | null>(null);
+  /** «Alguna cosa ja no hi és.» after a reorder that left something out. */
+  let reorderNote = $state<string | null>(null);
+  /** Bumped once to roll the number in. */
+  let reveal = $state(0);
+  /** «PAGADA ✓» on the page, before it flies into the chip. */
+  let stamping = $state(false);
+
+  // ---- the screen stays on while an open order shows (Q7's (a)) ------------------------------------------------------
+  $effect(() => (open ? keepScreenOn() : undefined));
+
+  // ---- «Avisa'm»: with notifications allowed, on by itself for an order on its way ---------------------------------
+  $effect(() => {
+    if (can?.notify === true) void push.auto();
+  });
+
+  // ---- `order-number`: once, as the number comes (or for an order just placed) --------------------------------------
+  let hadNoNumber = false;
+  $effect(() => {
+    if (order === null) return;
+    if (order.number === undefined) {
+      hadNoNumber = true;
+      return;
+    }
+    if (!firstTime('reveal', orderId)) return;
+    if (hadNoNumber || Date.now() - Date.parse(order.createdAt) < FRESH_MS) requestAnimationFrame(() => (reveal += 1));
+  });
+
+  // ---- `paid-stamp`: once, when this phone's payment is confirmed ---------------------------------------------------
+  $effect(() => {
+    if (context.paidHere && firstTime('paidStamp', orderId) && !host.reducedMotion) stamping = true;
+  });
+
+  /** The stamp holds, then shrinks and flies into the chip's place (a FLIP), where the chip appears. */
+  function flyToChip(node: HTMLElement): () => void {
+    const timer = setTimeout(() => {
+      const target = node.closest('.order-page')?.querySelector('.order-page__chip');
+      if (!motionAllowed(node) || !(target instanceof HTMLElement)) {
+        stamping = false;
+        return;
+      }
+      const from = node.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const scale = Math.max(0.2, to.width / Math.max(1, from.width));
+      const flight = node.animate([{ translate: '0 0', scale: '1' }, { translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: scale.toFixed(3) }], {
+        duration: 320,
+        easing: motionToken(node, '--ease-out', 'ease-out'),
+        fill: 'forwards',
+      });
+      flight.onfinish = () => (stamping = false);
+    }, STAMP_HOLD_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }
+
+  // ---- the bar's cancel, or an expiry, while the page shows: `orderGone` and its knock, after the game's quiet -----
+  $effect(() =>
+    store.onOrderChange(({ order: next, previous }) => {
+      if (next.id !== orderId || previous === null || !isOpen(previous)) return;
+      const gone = next.status === 'expired' || (next.status === 'cancelled' && next.cancellation?.by !== 'customer');
+      if (!gone) return;
+      host.cue('orderGone');
+      const now = Date.now();
+      const at = cueStart(now, 180, host.quietWindows(), now + 1000);
+      if (at !== null) setTimeout(() => { haptic('gone'); }, at - now);
+    }),
+  );
+
+  // ---- cancelling ----------------------------------------------------------------------------------------------------
+  function askCancel(): void {
+    refusal = null;
+    confirming = true;
+  }
+
+  async function confirmCancel(): Promise<void> {
+    confirming = false;
+    haptic('cancelled');
+    const result = await store.cancelOrder(orderId);
+    if (result.ok) return;
+    haptic('refused');
+    switch (result.refusal) {
+      case 'ready':
+        refusal = O.cancelRefused;
+        return;
+      case 'needsBar':
+        refusal = O.cancelNeedsBar;
+        return;
+      case 'notSent':
+        refusal = O.notSent;
+        return;
+      case 'failed':
+        refusal = O.failed;
+        return;
+      default:
+        result.refusal satisfies never;
+    }
+  }
+
+  function reorder(): void {
+    reorderNote = reorderFrom(store, nav, host, orderId);
+  }
+
+  /** A refused cancel lifts the stamp off (scale 1 → 1.3, fading); reduced motion fades it. */
+  function lift(node: Element): TransitionConfig {
+    if (!motionAllowed(node)) return { duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+    return { duration: 200, easing: cubicIn, css: (t) => `opacity: ${t.toFixed(3)}; scale: ${(1 + 0.3 * (1 - t)).toFixed(3)}` };
+  }
+
+  /** The veil comes over a stopped order (0 → 50 %, 200 ms; 160 ms with reduced motion). */
+  function veil(node: Element): TransitionConfig {
+    return { duration: motionAllowed(node) ? 200 : 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+  }
 </script>
+
+<div class="order-page" data-testid="order-page" data-status={order?.status} data-stopped={stamp !== null || undefined}>
+  {#if refusal}
+    <Notice class="order-page__refusal" layout="box" color="red" icon="warning" text={refusal} live="assertive" data-anim="notice-drop" />
+  {/if}
+  {#if order === null}
+    {#if store.ordersStatus === 'loading'}
+      <Notice layout="note" text={O.ordersLoading} progress="dots" />
+    {:else}
+      <p class="order-page__missing">{O.orderMissing}</p>
+    {/if}
+  {:else}
+    <section class="order-page__state">
+      {#if disc}
+        <p class="order-page__kicker">{O.yourNumber}</p>
+        <div class="order-page__number"><NumberDisc value={disc.value} size="xl" {reveal} /></div>
+      {/if}
+      <div class="order-page__chip" data-waiting={stamping || undefined}>
+        {#if chip}<Chip label={chip.label} color={chip.color} variant="solid" icon={chip.color === 'green' ? 'check' : null} />{/if}
+      </div>
+      {#if stamping}
+        <div class="order-page__paid" {@attach flyToChip} data-anim="paid-stamp"><Stamp label={O.paidStamp} color="green" icon="check" /></div>
+      {/if}
+      {#if steps}
+        <StatusSteps class="order-page__steps" steps={steps.steps} current={steps.current} color={steps.look.color} pattern={steps.look.pattern ?? 'none'} doneLabel={O.stepDone} />
+      {/if}
+      <p class="order-page__status" role="status" data-testid="order-status">
+        {#if status}{#key status}<span class="order-page__status-text">{status}</span>{/key}{/if}
+      </p>
+      {#if stamp}
+        <div class="order-page__veil" aria-hidden="true" transition:veil></div>
+        <div class="order-page__stamp" data-anim="order-cancel" out:lift><Stamp label={stamp.label} color={stamp.color} tilt={-8} /></div>
+      {/if}
+    </section>
+
+    {#if can?.notify}
+      <div class="order-page__rows">
+        {#if push.offer === 'switch' && push.canFollow()}
+          <Switch
+            checked={push.on}
+            label={O.notify}
+            icon="bell"
+            note={push.failed ? O.notifyFailed : push.on ? O.notifyOn : O.notifySub}
+            data-testid="notify"
+            onchange={(on: boolean) => void push.set(on)}
+          />
+        {:else if push.offer === 'install'}
+          <Button color="navy" variant="soft" size="m" icon="bell" label={O.notifyInstall} onclick={host.openInstall} />
+        {:else if push.offer === 'blocked'}
+          <Notice layout="note" color="slate" icon="bell" text={O.notifyBlocked} live="off" />
+        {/if}
+        {#if !host.soundsOn}
+          <Switch checked={false} label={O.soundOn} icon="speaker-loud" note={O.soundOnSub} data-testid="sound-on" onchange={host.toggleSounds} />
+        {/if}
+      </div>
+    {/if}
+
+    <section class="order-page__lines" aria-labelledby="order-lines-{orderId}">
+      <h3 class="order-page__heading" id="order-lines-{orderId}">{O.whatYouOrdered}</h3>
+      <ul class="order-page__list">
+        {#each lines as line (line.id)}
+          <li class="order-page__line" data-removed={line.removed || undefined}>
+            <span class="order-page__line-text">
+              <span class="order-page__line-name">{line.text}</span>
+              {#if line.picks}<span class="order-page__line-picks">{line.picks}</span>{/if}
+              {#if line.removedNote}<span class="order-page__line-picks">{line.removedNote}</span>{/if}
+            </span>
+            <span class="order-page__amount">{line.amount}</span>
+          </li>
+        {/each}
+        <li class="order-page__line order-page__line--total">
+          <span>{O.orderTotal}</span>
+          <span class="order-page__amount">{orderTotal(order)}</span>
+        </li>
+      </ul>
+      <p class="order-page__handover">{handoverLine(order)}</p>
+    </section>
+
+    {#if can && (can.reorder !== null || can.addCard)}
+      <div class="order-page__buttons">
+        {#if can.addCard}<Button {...ORDER.addCard} data-testid="add-card" onclick={host.openCardScan} />{/if}
+        {#if can.reorder !== null}<Button {...ORDER[can.reorder]} onclick={reorder} />{/if}
+        {#if reorderNote}<p class="order-page__note" role="status">{reorderNote}</p>{/if}
+      </div>
+    {/if}
+
+    {#if can?.cancel}
+      <div class="order-page__cancel">
+        <TextLink color="red" label={O.cancelOrder} data-testid="cancel-order" onclick={askCancel} />
+        <p class="order-page__note">{O.cancelHint}</p>
+      </div>
+    {/if}
+
+    <Dialog
+      bind:open={confirming}
+      fill="paper"
+      title={order.number === undefined ? O.cancelTitlePending : O.cancelTitle(order.number)}
+      body={paid ? O.cancelPaidNote : null}
+      data-testid="cancel-dialog"
+    >
+      {#snippet actions()}
+        <Button {...ORDER.cancelNo} autofocus onclick={() => (confirming = false)} />
+        <Button {...ORDER.cancelYes} data-testid="cancel-yes" onclick={() => void confirmCancel()} />
+      {/snippet}
+    </Dialog>
+  {/if}
+</div>
+
+<style>
+  @layer app {
+  .order-page {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-3) var(--space-6);
+  }
+
+  .order-page__state {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+  }
+
+  .order-page__kicker,
+  .order-page__heading {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--player-text-small, 0.9375rem);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-soft);
+  }
+
+  .order-page__number {
+    display: grid;
+    justify-items: center;
+    width: 100%;
+  }
+
+  .order-page__chip {
+    min-height: 1.75rem;
+  }
+
+  .order-page__chip[data-waiting] {
+    opacity: 0;
+  }
+
+  .order-page__chip:not([data-waiting]) {
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .order-page__paid {
+    position: absolute;
+    inset-inline: 0;
+    top: 40%;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+  }
+
+  .order-page__paid :global(.stamp) {
+    --stamp-font: 2.5rem;
+  }
+
+  :global(.order-page__steps) {
+    width: 100%;
+  }
+
+  .order-page__status {
+    min-height: 1.5em;
+    margin: 0;
+    font-size: var(--text-lg, 1.125rem);
+    font-weight: var(--font-weight-strong);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .order-page__status-text {
+    display: inline-block;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.player[data-motion='full']) .order-page__status-text {
+      animation: player-rise-in 300ms var(--ease-out) both;
+    }
+  }
+
+  /* A stopped order: the slate veil at half, the stamp over the middle. */
+  .order-page__veil {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: color-mix(in oklab, var(--color-slate, #5b6577) 50%, transparent);
+    pointer-events: none;
+  }
+
+  .order-page__stamp {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .order-page__stamp :global(.stamp) {
+    --stamp-font: 2.25rem;
+  }
+
+  .order-page__rows,
+  .order-page__buttons,
+  .order-page__cancel {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .order-page__cancel {
+    justify-items: start;
+  }
+
+  .order-page__lines {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .order-page__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .order-page__line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-line-soft, rgb(255 255 255 / 0.12));
+  }
+
+  .order-page__line[data-removed] .order-page__line-name,
+  .order-page__line[data-removed] .order-page__amount {
+    text-decoration: line-through;
+    color: var(--color-text-soft);
+  }
+
+  .order-page__line--total {
+    border-block-end: 0;
+    font-weight: var(--font-weight-strong);
+  }
+
+  .order-page__line-text {
+    display: grid;
+    min-width: 0;
+  }
+
+  .order-page__line-picks,
+  .order-page__handover,
+  .order-page__note,
+  .order-page__missing {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-soft);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .order-page__amount {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  }
+</style>

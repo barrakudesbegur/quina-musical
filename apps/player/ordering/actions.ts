@@ -25,6 +25,16 @@ export const ORDER = {
   reorderAgain: { color: 'navy', size: 's', icon: 'cycle', label: O.reorderAgain },
   /** The home's ready pill (and the drawers' banner). */
   readyPill: { color: 'green', size: 'm', floating: true, icon: 'check' },
+  // ---- Agent H's (the Comandes tab and the Order page) ----
+  /** The cancel Dialog's «Sí, cancel·la-la» (red) and «No, la vull» (navy, the safe one), as ConfirmSheet's colours. */
+  cancelYes: { color: 'red', size: 'l', sound: 'submit', label: O.cancelYes },
+  cancelNo: { color: 'navy', size: 'l', label: O.cancelNo },
+  /** «Afegeix el cartró» on a handed-over order with a card (Q8): the camera's pad. */
+  addCard: { color: 'orange', size: 'm', icon: 'qr-code', label: O.addTheCard, sub: O.addTheCardSub },
+  /** «Veure el menú» on an empty Comandes. */
+  seeMenu: { color: 'orange', size: 'm', icon: 'glass', label: O.seeMenu },
+  /** «Torna-ho a provar» on a list that didn't load. */
+  retry: { color: 'navy', size: 's', icon: 'reload', label: O.retry },
 } as const satisfies Record<string, OrderButtonPreset>;
 
 /** The corner's badge (CornerButton's `badge`, a NumberDisc), by what it shows; the text is the caller's. */
