@@ -29,10 +29,15 @@ For each track:
   7. render cache/hold/audition/<name>-<k>.flac (each loop 3 times) and measure the seam jumps in them;
   8. its cover (F23), when the file has one embedded: cache/hold/<name>.jpg (steps/cover_art.py), which the relay
      serves at /holdcovers/<name>.jpg, and its title and artist from the file's tags (the screens name the track: the
-     Celebration's victory track); both made for an up-to-date track too, without analysing it again.
+     Celebration's victory track); both made for an up-to-date track too, without analysing it again;
+  9. the user's settings for it (F77), from data/media/<folder>/<name>.json beside it, written by hand, e.g.
+     `{"fanfare": false}`: `fanfare` false says the track has its own fanfare at its start, so the app's (the Failure
+     fanfare before a fail song, the Clear fanfare and impact before a victory track) doesn't play and the track starts
+     in its place; true, or no file, the app's plays. Copied into data/hold/<name>.json on every run, so a re-run keeps
+     it and an edit needs no new analysis. A file that isn't JSON, an unknown key or a wrong value stops the run.
 
 Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved, `title` and
-`artist`, null without a tag) and data/hold-report.md.
+`artist`, null without a tag, and `fanfare`) and data/hold-report.md.
 """
 from __future__ import annotations
 
@@ -1156,6 +1161,58 @@ def save_tags(src: Path, result: dict) -> None:
         (OUT / f"{result['name']}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False))
 
 
+# The settings a track's data/media/<folder>/<name>.json may hold (F77), with their defaults.
+SETTINGS = {"fanfare": True}
+
+
+def settings_path(src: Path) -> Path:
+    """Where the user's settings for a track go: beside it, with its name and .json."""
+    return src.with_suffix(".json")
+
+
+def shown(path: Path) -> str:
+    """A path as the messages name it: from the repo root when it is under it."""
+    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+
+
+def read_settings(src: Path) -> dict:
+    """The user's settings for a track (SETTINGS' keys, each with its default when the file leaves it out). A file
+    that isn't a JSON object, an unknown key (a typo would be ignored) or a value of the wrong type stops the run."""
+    path = settings_path(src)
+    if not path.exists():
+        return dict(SETTINGS)
+    try:
+        given = json.loads(path.read_text())
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise SystemExit(f"{shown(path)}: not JSON ({error})")
+    if not isinstance(given, dict):
+        raise SystemExit(f'{shown(path)}: must be an object, like {{"fanfare": false}}')
+    unknown = sorted(set(given) - set(SETTINGS))
+    if unknown:
+        raise SystemExit(f"{shown(path)}: unknown setting {', '.join(unknown)} (known: {', '.join(SETTINGS)})")
+    for key, default in SETTINGS.items():
+        if key in given and type(given[key]) is not type(default):
+            raise SystemExit(f"{shown(path)}: {key} must be true or false")
+    return {**SETTINGS, **given}
+
+
+def save_settings(result: dict, settings: dict) -> None:
+    """The track's settings (read_settings) in data/hold/<name>.json, written only when they changed."""
+    if any(result.get(key) != value for key, value in settings.items()):
+        result.update(settings)
+        (OUT / f"{result['name']}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False))
+    if result.get("fanfare") is not False:
+        return
+    if result.get("category") not in ("error", "celebration"):
+        print(f"warning: {result['name']}: `fanfare` is for the fail songs (hold/) and the victory tracks "
+              f"(celebration/), which follow the app's fanfare; this {result.get('category')} track has none to skip")
+    elif not plays_from_top(result):
+        print(f"warning: {result['name']}: its own fanfare won't be heard, the engine doesn't start it at its top "
+              f"(data/out/hold-report.md)")
+    else:
+        print(f"{result['name']}: its own fanfare (the app's doesn't play)")
+
+
 def save_cover(src: Path, result: dict, force: bool) -> bool:
     """The track's embedded cover as cache/hold/<name>.jpg (these files come with no playlist, so no URL to fall back
     on), and its `cover` in data/hold/<name>.json (written only when it changed)."""
@@ -1191,6 +1248,9 @@ def write_report(results: list[dict]) -> None:
                   f"{r['durationSec']:.1f} s (source {r.get('sourceSampleRate') or '?'} Hz), integrated {lufs} LUFS. "
                   f"Intro ends {fmt_time(r['introEndSec'])}, outro starts {fmt_time(r['outroStartSec'])}. "
                   f"Flags: {', '.join(r['flags']) or 'none'}.", ""]
+        if r.get("fanfare") is False:
+            lines += [f"Fanfare: its own, at its start (`{r.get('folder', 'hold')}/{r['name']}.json`: `\"fanfare\": false`): "
+                      "the app's doesn't play, and the track starts in its place.", ""]
         if len(r["remixes"]) > 1:
             lines += ["Parts (split at silences ≥ 1 s): " + "; ".join(
                 f"{k + 1}: {fmt_time(p['startSec'])}–{fmt_time(p['endSec'])}" for k, p in enumerate(r["remixes"])) + ".", ""]
@@ -1256,11 +1316,23 @@ def merge_spans(spans: list[tuple[float, float]], gap: float = 1.0) -> list[tupl
     return [(a, b) for a, b in out]
 
 
+def plays_from_top(r: dict) -> bool:
+    """Whether the engine starts the track at its top (audio/holdmusic.ts): its preferred loop is the composer's body
+    loop after the intro, which it plays with the intro first."""
+    first = next((loop for loop in r["loops"] if loop.get("preferred")), None)
+    return bool(first and first["kind"] == "body" and first.get("afterIntro") is not False)
+
+
 def report_problems(r: dict) -> list[str]:
     out = []
     a = r["analysis"]
     loops = r["loops"]
     body = r.get("body") or {}
+    if r.get("fanfare") is False and not plays_from_top(r):
+        first = next((loop for loop in loops if loop.get("preferred")), loops[0] if loops else None)
+        out.append("Its own fanfare (`\"fanfare\": false`) won't be heard: the engine starts it "
+                   + (f"at {fmt_time(first['startSec'])}, its loop's start, not at its top" if first else "nowhere (no loop)")
+                   + ", and the app's fanfare doesn't play either.")
     if body.get("found"):
         if not any(loop["kind"] == "body" for loop in loops):
             out.append(f"The body loop's seam scored {body.get('loopSeamScore')}, below {MIN_SEAM_SCORE}; it is not listed.")
@@ -1335,7 +1407,11 @@ def main() -> int:
         if not directory.exists():
             print(f"{directory} does not exist; skipped")
             continue
+        tracks = {p.stem for p in directory.iterdir() if p.suffix.lower() in EXTENSIONS and not p.name.startswith(".")}
         for p in sorted(directory.iterdir()):
+            if p.suffix.lower() == ".json" and not p.name.startswith(".") and p.stem not in tracks:
+                print(f"warning: {folder}/{p.name} names no track in {folder}/ (its settings are for {p.stem}.mp3 or "
+                      f"another audio file of that name); ignored")
             if p.suffix.lower() not in EXTENSIONS or p.name.startswith("."):
                 continue
             if p.stem in seen:
@@ -1343,6 +1419,8 @@ def main() -> int:
                 continue
             seen.add(p.stem)
             files.append((p, category))
+    # Every track's settings first: a mistake in one stops the run before any analysis.
+    settings = {src: read_settings(src) for src, _ in files}
     OUT.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
     wanted = set(args.file or [])
@@ -1352,6 +1430,7 @@ def main() -> int:
         result = analyze(src, category, args.force)
         save_cover(src, result, args.force)
         save_tags(src, result)
+        save_settings(result, settings[src])
 
     results = [json.loads((OUT / f"{p.stem}.json").read_text()) for p, _ in files if (OUT / f"{p.stem}.json").exists()]
     index = {
@@ -1367,6 +1446,7 @@ def main() -> int:
             "flags": r["flags"],
             "cover": r.get("cover") is True,
             "title": r.get("title"), "artist": r.get("artist"),
+            "fanfare": r.get("fanfare", SETTINGS["fanfare"]),
         } for r in results],
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1, allow_nan=False))

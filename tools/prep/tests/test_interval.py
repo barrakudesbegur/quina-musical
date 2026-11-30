@@ -276,3 +276,41 @@ def test_a_hold_tracks_title_and_artist_come_from_its_tags_without_invisible_mar
     assert (saved["title"], saved["artist"]) == ("Grand Prix - 1st Place", "Ryu Nagamatsu")
     plain = json.loads((tmp_path / "data" / "plain.json").read_text())
     assert (plain["title"], plain["artist"]) == (None, None)
+
+
+def test_a_hold_tracks_settings_come_from_its_json_beside_it_and_survive_a_re_run(tmp_path, monkeypatch, capsys):
+    """F77: `{"fanfare": false}` beside the user's track says it has its own fanfare; hold.py copies it into the track's
+    data/hold JSON on every run (an up-to-date track too), true without the file; a mistake stops the run."""
+    monkeypatch.setattr(hold, "OUT", tmp_path / "data")
+    (tmp_path / "data").mkdir()
+    media = tmp_path / "celebration"
+    media.mkdir()
+    own, plain = media / "own.mp3", media / "plain.mp3"
+    own.with_suffix(".json").write_text('{"fanfare": false}\n')
+    body = [{"kind": "body", "preferred": True, "afterIntro": True, "startSec": 20.4}]
+    for src in (own, plain):
+        result = {"name": src.stem, "file": src.name, "category": "celebration", "loops": body}
+        (tmp_path / "data" / f"{src.stem}.json").write_text(json.dumps(result))
+        hold.save_settings(result, hold.read_settings(src))
+    saved = lambda name: json.loads((tmp_path / "data" / f"{name}.json").read_text())  # noqa: E731
+    assert (saved("own")["fanfare"], saved("plain")["fanfare"]) == (False, True)
+    assert "own: its own fanfare" in capsys.readouterr().out
+    # A re-run of an up-to-date track (its JSON as analyze() returns it) keeps it, without writing the file again.
+    before = (tmp_path / "data" / "own.json").stat().st_mtime_ns
+    hold.save_settings(saved("own"), hold.read_settings(own))
+    assert saved("own")["fanfare"] is False and (tmp_path / "data" / "own.json").stat().st_mtime_ns == before
+    # The user turns it back on.
+    own.with_suffix(".json").write_text('{"fanfare": true}')
+    hold.save_settings(saved("own"), hold.read_settings(own))
+    assert saved("own")["fanfare"] is True
+    # A track it can't be heard on (its loop doesn't start at its top) says so.
+    own.with_suffix(".json").write_text('{"fanfare": false}')
+    hold.save_settings({**saved("own"), "loops": [{"kind": "bars", "preferred": True, "afterIntro": True, "startSec": 6.8}]},
+                       hold.read_settings(own))
+    assert "own fanfare won't be heard" in capsys.readouterr().out
+    # Mistakes stop the run, naming the file.
+    for text, says in (('{"fanfare": "no"}', "fanfare must be true or false"), ('{"fanfar": false}', "unknown setting fanfar"),
+                       ('{"fanfare": 0}', "fanfare must be true or false"), ("fanfare: false", "not JSON"), ("[false]", "must be an object")):
+        own.with_suffix(".json").write_text(text)
+        with pytest.raises(SystemExit, match=says):
+            hold.read_settings(own)
