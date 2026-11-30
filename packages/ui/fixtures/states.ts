@@ -553,7 +553,7 @@ const DESGRACIAT_FIXTURES: Record<string, (now: number) => DemoScript> = {
         autoAtMs: null,
         round: { ...s.round, number: 5, kind: 'desgraciat' },
         cards: { ...s.cards, climbingTo: 'standing' },
-        intro: { round: 5, kind: 'desgraciat', cardType: 'normal', side: 1, sinceMs: now - 20000 },
+        intro: { round: 5, kind: 'desgraciat', cardType: 'normal', side: 1, sinceMs: now - 20000, afterBreak: true },
         prizes: revealedUpTo(5),
       }),
     };
@@ -664,7 +664,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   roundStart: (now) => {
     const s = baseState(now);
     return {
-      state: withFlow(s, { scene: 'roundStart', status: 'idle', current: null, next: null, queue: { position: -1, length: 77 }, landings: [], autoAtMs: null, round: { ...s.round, number: 4 }, intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000 }, prizes: revealedUpTo(4) }),
+      state: withFlow(s, { scene: 'roundStart', status: 'idle', current: null, next: null, queue: { position: -1, length: 77 }, landings: [], autoAtMs: null, round: { ...s.round, number: 4 }, intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000, afterBreak: true }, prizes: revealedUpTo(4) }),
     };
   },
   shuffle: (now) => {

@@ -596,3 +596,67 @@ test("F31: the presenters set when the Break ends: its guide's end moves at once
   h.show.startInterval();
   assert.equal(h.show.snapshot().interval?.guideEndMs, h.show.interval!.sinceMs + 9 * 60_000);
 });
+
+test("F56: Enrere at a round's intro out of a Break goes back to that Break as it was (its start, its end, its music set); journaled, so a restart comes back to it", () => {
+  const h = setup({ seed: 4, settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.show.startInterval();
+  h.advance(0.05);
+  // The presenters picked Pausa's set (D228) and moved the end (F31).
+  h.send('intervalSet', { set: 'pausa' });
+  const before = h.show.snapshot().interval;
+  assert.ok(before);
+  const end = before.guideEndMs + 4 * 60_000;
+  h.send('intervalEnd', { endMs: end });
+  h.advance(30);
+  // The next round's intro: it knows it came out of a Break, so Enrere is allowed there.
+  assert.deepEqual(rejected(h.send('roundIntro', { number: 2 })), []);
+  assert.deepEqual([h.show.scene, h.show.snapshot().intro?.afterBreak, h.show.snapshot().interval], ['roundStart', true, null]);
+  assert.equal(sceneAllows('back', h.show.sceneContext()), true);
+  const record = () => replayJournal(journalOf(h.log));
+  assert.deepEqual(record().intro?.fromBreak, { sinceMs: before.sinceMs, endMs: end }, 'the record keeps the Break too');
+  assert.deepEqual(record(), h.show.record());
+  h.advance(5);
+  const back = h.send('back');
+  assert.deepEqual(rejected(back), []);
+  assert.deepEqual([h.show.scene, h.show.intro, h.show.snapshot().intro], ['interval', null, null]);
+  assert.deepEqual(h.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end, parlem: false }, 'its start and its end as they were');
+  assert.equal(find(back, 'intervalMusic')?.set, 'pausa', 'its music set takes over from the intro track');
+  assert.ok(back.some((e) => e.type === 'voice' && e.action === 'stop'), "the intro's voice stops");
+  assert.deepEqual([h.show.bed, h.show.bedSet, h.show.status], ['interval', 'pausa', 'hold']);
+  // Journaled: the Break's scene.changed carries its start, its end comes again; the record agrees with the engine.
+  const [scene, ended] = journalOf(back);
+  assert.deepEqual(scene?.kind === 'scene.changed' && [scene.scene, scene.sinceMs], ['interval', before.sinceMs]);
+  assert.deepEqual(ended?.kind === 'interval.end' && ended.endMs, end);
+  assert.deepEqual([record().scene, record().sceneSinceMs, record().intervalEndMs, record().intro], ['interval', before.sinceMs, end, null]);
+  assert.deepEqual(record(), h.show.record());
+  // A restart comes back to the same Break.
+  const r = setup({ seed: 4, restore: record(), startSec: 0.5 });
+  assert.deepEqual(r.show.snapshot().interval, h.show.snapshot().interval);
+  // The intro again, and a restart there: Enrere still goes back (the breaks' set, as a restart in a Break plays).
+  h.send('roundIntro', { number: 2 });
+  const s = setup({ seed: 4, restore: record(), startSec: 0.5 });
+  s.send('unlock');
+  assert.equal(s.show.snapshot().intro?.afterBreak, true);
+  const again = s.send('back');
+  assert.deepEqual(rejected(again), []);
+  assert.deepEqual(s.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end, parlem: false });
+  assert.equal(find(again, 'intervalMusic')?.set, 'breaks');
+  // Its Shuffle drawn, Enrere is play's again (nothing to undo before the first landing).
+  h.send('newRound');
+  assert.deepEqual(rejected(h.send('back')), ['wrongScene'], 'the Shuffle is running');
+  h.advance(FLOW.shuffleSec + 0.1);
+  assert.equal(h.show.scene, 'play');
+  assert.deepEqual(rejected(h.send('back')), ['nothingToUndo']);
+});
+
+test('F56: an intro out of no Break has no Enrere (round 1\'s, at the doors)', () => {
+  const h = setup({ seed: 4, settings: { autoAdvance: false }, shuffled: false });
+  h.send('unlock');
+  h.send('roundIntro');
+  assert.deepEqual([h.show.scene, h.show.snapshot().intro?.afterBreak], ['roundStart', false]);
+  assert.equal(sceneAllows('back', h.show.sceneContext()), false);
+  assert.deepEqual(rejected(h.send('back')), ['wrongScene']);
+  // A rule without the state's field refuses it too.
+  assert.equal(sceneAllows('back', { scene: 'roundStart', introduced: true, celebrating: null, paused: false }), false);
+});

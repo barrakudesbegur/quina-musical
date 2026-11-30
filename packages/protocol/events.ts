@@ -517,6 +517,9 @@ export interface IntroInfo {
   /** The side it will play. Optional in the type only: the engine always sends it; absent means 1. */
   side?: number;
   sinceMs: number;
+  /** It came out of a Break: Enrere (`back`) goes back to that Break as it was, its music set and its end (F56; the
+   * scene rules' `introAfterBreak`). Optional in the type only: the engine always sends it; absent means false. */
+  afterBreak?: boolean;
 }
 
 /** The whole show as the engine sees it. Sent after every change and in answer to `getState`. */

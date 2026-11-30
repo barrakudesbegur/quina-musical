@@ -138,6 +138,9 @@ export interface SceneChangedEntry extends EntryBase {
   cardType?: string;
   /** The round's side, as `cardType`; absent for side 1. */
   side?: number;
+  /** Back in a scene it had left (F56: Enrere at a round's intro, back to the Break): since when that scene was on, so
+   * the Break's countdown and guide come back as they were. Absent otherwise: the scene starts at `atMs`. */
+  sinceMs?: number;
 }
 
 /** A Claim was made. (`winKind`, because `kind` names the entry.) */
@@ -313,6 +316,12 @@ export interface RecordedClaim {
   revealed?: number;
 }
 
+/** The Break a round's intro came out of (F56): its start, and its end if the presenters set one (F31). */
+export interface IntroBreak {
+  sinceMs: number;
+  endMs?: number;
+}
+
 /** Everything needed to resume the Game: the result of replaying its journal. */
 export interface GameRecord {
   gameId: string;
@@ -324,8 +333,10 @@ export interface GameRecord {
   /** The scene, and since when (0: the Game has not left `before`). */
   scene: ShowScene;
   sceneSinceMs: number;
-  /** In `roundStart` before its Shuffle, the round being introduced (`cardType` as for RecordedRound). */
-  intro: { round: number; kind: RoundKind; cardType?: string; side?: number } | null;
+  /** In `roundStart` before its Shuffle, the round being introduced (`cardType` as for RecordedRound), and the Break it
+   * came out of (F56, absent if none): when it started and, if the presenters set one, its end (`interval.end`), so
+   * Enrere at the intro goes back to it as it was. */
+  intro: { round: number; kind: RoundKind; cardType?: string; side?: number; fromBreak?: IntroBreak } | null;
   /** In `interval`, the break's end as the presenters set it (`interval.end`); absent otherwise (the plan's guide). */
   intervalEndMs?: number;
   /** The round in progress's Claims, oldest first. */
@@ -511,10 +522,14 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     case 'settings.changed':
       record.settings = { ...entry.settings };
       return;
-    case 'scene.changed':
+    case 'scene.changed': {
+      // An intro out of a Break remembers it (F56): Enrere there goes back to it, as it was.
+      const fromBreak: IntroBreak | null = entry.scene === 'roundStart' && record.scene === 'interval'
+        ? { sinceMs: record.sceneSinceMs, ...(record.intervalEndMs != null ? { endMs: record.intervalEndMs } : {}) }
+        : null;
       record.scene = entry.scene;
-      record.sceneSinceMs = entry.atMs;
-      // A break's end set by the presenters is that break's only.
+      record.sceneSinceMs = entry.sinceMs ?? entry.atMs;
+      // A break's end set by the presenters is that break's only (back in it, its `interval.end` follows again).
       delete record.intervalEndMs;
       // Leaving the Check ends its batch; entering it keeps the Claim journaled just before, which began it.
       if (entry.scene !== 'check') {
@@ -523,9 +538,10 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       }
       // Entering `roundStart` introduces a round; its `round.started` (the Shuffle), or leaving, ends the intro.
       record.intro = entry.scene === 'roundStart'
-        ? { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), side: entry.side ?? DEFAULT_SIDE }
+        ? { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), side: entry.side ?? DEFAULT_SIDE, ...(fromBreak ? { fromBreak } : {}) }
         : null;
       return;
+    }
     case 'claim.opened': {
       currentRound(record, entry);
       if (record.claims.some((c) => c.claimId === entry.claimId) || record.winners.some((w) => w.claimId === entry.claimId)) {

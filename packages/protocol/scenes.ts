@@ -1,11 +1,12 @@
 // The show flow's scene rules: which command each scene accepts (docs/protocol.md › Scenes). Pure, and shared:
 // the show engine rejects any other command as `wrongScene`, and remotes (the console) grey out the same ones. The table is the agreed one, plus three rules that keep
-// today's commands working:
+// today's commands working, and one the user asked for:
 //   - `before` (the doors) plays no song: no Queue exists before a round's public Shuffle (R1-Q1), so Next, Enrere,
 //     the Hold and Suspens are refused there. The night starts only with `roundIntro` (D304), then its Shuffle.
 //   - `newRound` (Barreja, the public Shuffle) only once a round is introduced (2.4): in play or a Line's Celebration one
 //     mis-press threw the round away, and elsewhere it skipped the intro. Its Queue is drawn there, in public (R1-Q1).
 //   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
+//   - `back` (Enrere) at a round's intro out of a Break, before its Shuffle, goes back to that Break (F56).
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
 // transition, D128) and intervalSkip (the Pausa music's next track), each where its own rule allows it.
 import type { CommandName } from './commands.ts';
@@ -18,6 +19,9 @@ export interface SceneContext {
   celebrating: WinKind | null;
   /** In `roundStart`, a round is introduced and its Shuffle has not run yet. */
   introduced: boolean;
+  /** That intro came out of a Break (the state's `intro.afterBreak`): Enrere goes back to it (F56). Optional: without it
+   * Enrere is refused at an intro. */
+  introAfterBreak?: boolean;
   paused: boolean;
   /**
    * A music set is playing (the state's `intervalMusic` is not null: the breaks', Pausa's or the end's). Optional:
@@ -63,7 +67,8 @@ const RULES = {
   // In roundStart, once the Shuffle has been drawn (it waits for the animation to end); in a Line's
   // Celebration, back to the round.
   next: (c) => PLAY.includes(c.scene) || (c.scene === 'roundStart' && !c.introduced) || celebratingLine(c),
-  back: ['play', 'check'],
+  // At a round's intro out of a Break (before its Shuffle), back to that Break (F56).
+  back: (c) => c.scene === 'play' || c.scene === 'check' || (c.scene === 'roundStart' && c.introduced && c.introAfterBreak === true),
   // In any Celebration Parlem ducks its music (D117). Through the whole Check its own Parlem ducks the revealed song
   // (D363, D368: `checkParlem`); it never leaves the Check's Hold or lands a song. In the Break it ducks the Break's
   // music (F32: `interval.parlem`); nothing lands there anyway.

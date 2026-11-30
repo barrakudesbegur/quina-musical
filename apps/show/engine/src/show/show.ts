@@ -38,6 +38,7 @@ import type {
   IntervalInfo,
   IntervalTrackInfo,
   IntroInfo,
+  IntroBreak,
   RecordedClaim,
   ShowScene,
   WinKind,
@@ -707,6 +708,8 @@ type SetGameField = keyof CommandFields['setGame'];
 const SET_GAME_FIELDS = Object.keys(COMMANDS.setGame) as SetGameField[]; // Object.keys only knows string[]
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
+/** The Break an intro came out of, as the journal's record has it (F56). */
+const introBreakOf = ({ sinceMs, endMs }: { sinceMs: number; endMs: number | null }): IntroBreak => ({ sinceMs, ...(endMs != null ? { endMs } : {}) });
 /** A throw song's track, as its buttons show it (ThrowTrackInfo). */
 const throwTrackInfo = (song: ThrowSong): ThrowTrackInfo => {
   const t = THROW.songs[song];
@@ -906,7 +909,9 @@ export class Show {
   padHeld: { effect: PadHoldEffect; since: number; sinceMs: number; intensity: number; grid: { t0: number; beatSec: number } } | null = null;
   /** The public Shuffle's animation (audio-clock seconds), while it runs. */
   shuffle: { round: number; startAt: number; endAt: number } | null = null;
-  intro: (IntroInfo & { cardType: string; side: number }) | null = null;
+  /** The round being introduced, and the Break it came out of (F56): Enrere at the intro goes back to it as it was, its
+   * start, the end the presenters set (F31) and its music set (D228). */
+  intro: (Omit<IntroInfo, 'afterBreak'> & { cardType: string; side: number; fromBreak: { sinceMs: number; endMs: number | null; set: MusicSet } | null }) | null = null;
   /** This round's Claims, oldest first. */
   claims: ClaimInfo[] = [];
   /** Claims made in the whole Game (claim ids count on from it). */
@@ -1730,8 +1735,13 @@ export class Show {
     this.claimCount = record.claimCount;
     this.winners = record.winners.map((w) => ({ ...w }));
     this.prizesRevealed = (record.prizesRevealed ?? []).map((r) => ({ ...r }));
+    // An intro out of a Break remembers it (F56); a restart plays the breaks' set there, as it does in a Break.
+    const fromBreak = record.intro?.fromBreak;
     this.intro = record.intro
-      ? { round: record.intro.round, kind: record.intro.kind, cardType: record.intro.cardType ?? defaultCardType(record.intro.kind), side: record.intro.side ?? DEFAULT_SIDE, sinceMs: record.sceneSinceMs }
+      ? {
+        round: record.intro.round, kind: record.intro.kind, cardType: record.intro.cardType ?? defaultCardType(record.intro.kind), side: record.intro.side ?? DEFAULT_SIDE, sinceMs: record.sceneSinceMs,
+        fromBreak: fromBreak ? { sinceMs: fromBreak.sinceMs, endMs: fromBreak.endMs ?? null, set: 'breaks' } : null,
+      }
       : null;
     const inPlay = new Set(this.cardsInPlay);
     this.claims = record.claims.map((c): ClaimInfo => ({
@@ -1787,7 +1797,8 @@ export class Show {
       settings: this.settingsInJournal ? this.recordSettings() : null,
       scene: this.scene,
       sceneSinceMs: this.sceneSinceMs,
-      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side } : null,
+      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, ...(this.intro.fromBreak ? { fromBreak: introBreakOf(this.intro.fromBreak) } : {}) } : null,
+      ...(this.scene === 'interval' && this.breakEndMs != null ? { intervalEndMs: this.breakEndMs } : {}),
       claims: this.claims.map((c): RecordedClaim => ({
         claimId: c.claimId, round: c.round, cardId: c.cardId, kind: c.kind, position: c.position, atMs: c.atMs,
         verdict: c.status === 'valid' || c.status === 'invalid' || c.status === 'discarded' ? c.status : null,
@@ -2708,6 +2719,8 @@ export class Show {
 
   // -------------------------------------------------------------------------------------- Back
   back(reqId: string | null) {
+    // At a round's intro out of a Break (the scene rules allow no other intro), back to that Break (F56).
+    if (this.scene === 'roundStart') return this.backToBreak(reqId);
     // In a Check, Enrere acts only while revealing (D127, D134): after a cue its result is on screen and the Check moves
     // on by itself (the next card, the round's Hold) or on its Celebration's press; undoing a landing then strands it.
     if (this.scene === 'check' && (this.check?.info.cue != null || this.celebrationNext)) return this.reject(reqId, 'back', 'invalid', 'the Check had its cue');
@@ -2720,6 +2733,26 @@ export class Show {
     if (this.suspense) return this.cancelSuspense(this.suspense, 'back');
     if (this.position < 0) return this.reject(reqId, 'back', 'nothingToUndo');
     this.undo();
+  }
+
+  /**
+   * Enrere at a round's intro (F56): the Break it came out of comes back as it was, its start (so its countdown and the
+   * «2 minutes» cue's time), the end the presenters set (F31) and its music set (D228), which takes over from the intro
+   * track as a Break's does. Journaled: the Break's `scene.changed` carries its start, and its end comes again as
+   * `interval.end`, so a restart comes back to the same Break. The intro's voice stops; its prizes stay revealed (the
+   * phones have seen them).
+   */
+  backToBreak(reqId: string | null) {
+    const from = this.intro?.fromBreak;
+    if (!from) return this.reject(reqId, 'back', 'invalid', 'this intro came out of no Break');
+    this.cutVoice();
+    this.intro = null;
+    this.breakTalk = false;
+    this.breakEndMs = from.endMs;
+    this.interval = this.intervalFrom(from.sinceMs);
+    this.setScene('interval', this.round.number, this.round.kind, this.round.cardType, this.round.side, { sinceMs: from.sinceMs });
+    if (from.endMs != null) this.journal({ kind: 'interval.end', round: this.round.number, endMs: from.endMs });
+    this.playIntervalMusic(from.set);
   }
 
   // Undo the last landing: that song stops counting and becomes the next song again. The Queue's order
@@ -2978,7 +3011,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- show flow
   sceneContext(): SceneContext {
     return {
-      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, paused: this.pause != null,
+      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.intro?.fromBreak != null, paused: this.pause != null,
       intervalMusic: this.pause != null || this.bed === 'interval',
       lastRound: this.isLastRound(),
     };
@@ -2987,8 +3020,9 @@ export class Show {
   /**
    * Move to another scene: journaled (a resumed Game comes back in it) and announced to the projector. `again`: also
    * when it is the scene already (a test jump to an intro from a round's start, which another round's intro replaces).
+   * `sinceMs`: back in a scene it left (F56: the Break), since when that scene was on.
    */
-  setScene(scene: ShowScene, round = this.round.number, roundKind: RoundKind = this.round.kind, cardType: string = this.round.cardType, side: number = this.round.side, { again = false }: { again?: boolean } = {}) {
+  setScene(scene: ShowScene, round = this.round.number, roundKind: RoundKind = this.round.kind, cardType: string = this.round.cardType, side: number = this.round.side, { again = false, sinceMs }: { again?: boolean; sinceMs?: number } = {}) {
     if (scene === this.scene && !again) return;
     this.setSoundTest(null); // a scene change ends the sound test (D229)
     this.musicAlert = null;
@@ -3003,8 +3037,8 @@ export class Show {
       this.restartSongDue = false;
     }
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
-    this.sceneSinceMs = atMs;
-    this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}) }, atMs);
+    this.sceneSinceMs = sinceMs ?? atMs;
+    this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), ...(sinceMs != null ? { sinceMs } : {}) }, atMs);
     this.emit({ type: 'scene.changed', scene, previous, atMs });
   }
 
@@ -3913,8 +3947,11 @@ export class Show {
   roundIntro(number: number, kind: RoundKind, cardType: string, side: number, { again = false }: { again?: boolean } = {}) {
     this.pending = null;
     this.celebration = null;
+    // Out of a Break, the intro remembers it (F56): Enrere goes back to it as it was. (The journal's replay reads the same
+    // from the scene it leaves.)
+    const fromBreak = this.scene === 'interval' ? { sinceMs: this.sceneSinceMs, endMs: this.breakEndMs, set: this.bedSet } : null;
     this.interval = null;
-    this.intro = { round: number, kind, cardType, side, sinceMs: this.env.nowMs() };
+    this.intro = { round: number, kind, cardType, side, sinceMs: this.env.nowMs(), fromBreak };
     this.setScene('roundStart', number, kind, cardType, side, { again });
     // Announcing a round reveals its prizes (unless the plan keeps them all secret: plan.ts revealedRounds).
     this.revealPrizes(number, 'intro');
@@ -4732,7 +4769,7 @@ export class Show {
       scene: this.scene,
       pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay() } : null,
       shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt), songIds: [...this.queue].sort((a, b) => a - b) } : null,
-      intro: this.intro ? { ...this.intro } : null,
+      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.intro.fromBreak != null } : null,
       claims: this.claims.map(copyClaim),
       check: this.checkInfo(),
       celebrationNext: this.celebrationNext ? { ...this.celebrationNext } : null,

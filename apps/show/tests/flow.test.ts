@@ -75,6 +75,8 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['before', { scene: 'before' }, ['roundIntro', 'resumeAt', 'throw', 'soundTest']],
     // A round's intro plays its intro track, not a set (D129).
     ['roundStart, introduced', { scene: 'roundStart', introduced: true }, ['newRound']],
+    // Enrere at an intro out of a Break goes back to it (F56).
+    ['roundStart, introduced after a Break', { scene: 'roundStart', introduced: true, introAfterBreak: true }, ['newRound', 'back']],
     // Barreja only once a round is introduced (2.4): never twice, never from play.
     ['roundStart, shuffled', { scene: 'roundStart' }, ['next']],
     ['play', { scene: 'play' }, [...PLAY, 'claim', 'finale', 'finaleCue']],
