@@ -3340,11 +3340,14 @@
   padding-bottom: 5px;
 }
 
-/* «Torna a la quina» alone in the top row: ↵ in the keys took «+ Candidat»'s place (F20) */
+/* «Torna a la quina» alone in the top row: ↵ in the keys took «+ Candidat»'s place (F20). Its words the size of the
+   other top-row buttons it stands in for, the cluster's «Enrere» and «Comprovar cartró» (F42: at --text-lg it read
+   tiny in the full-width button, in a Check above all); the finalists' pad's is the same button. */
 .claim-pad__cancel {
   grid-column: span 6;
   --button-min-height: 5.25rem;
-  --button-label-size: var(--text-lg);
+  --button-label-size: var(--text-xl);
+  --button-icon-size: 2rem;
 }
 
 /* Parlem alone, the full width, where «Algú més?» was (D363, D368) */
