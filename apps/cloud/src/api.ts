@@ -26,6 +26,8 @@ export interface RoomStats {
   refused: number;
   rowsRead: number;
   rowsWritten: number;
+  /** Sockets closed for sending far too much (domain/rate-cap.ts). */
+  floodsClosed: number;
 }
 
 /**

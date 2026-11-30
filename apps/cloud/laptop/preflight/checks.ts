@@ -521,9 +521,14 @@ export interface CloudStats {
     resetAtMs: number;
   };
   link: { online: boolean; lastSeenAgoMs: number | null; journalDelayMs: number | null };
+  /** The GameRoom's write breaker (src/domain/write-guard.ts); absent from a cloud before it. */
+  writes?: { tripped: boolean; lastMinute: { counted: number }; top: { statement: string; rows: number; skipped: number }[]; limits: { tripRows: number } };
 }
 
-/** The cloud's daily usage against the free plan: WARN from 60 % of a limit, FAIL from 85 %, with when it resets. */
+/**
+ * The cloud's daily usage against the free plan: WARN from 60 % of a limit, FAIL from 85 %, with when it resets. A
+ * tripped write breaker FAILs too (the cloud raises the day's level), named as such: the shares may be low.
+ */
 export function usageCheck(stats: CloudStats | null, nowMs: number, w: Words = EN): Check {
   if (!stats?.today) return check('Cloud', 'Daily usage', 'warn', w.usageUnknown);
   const t = stats.today;
@@ -535,6 +540,11 @@ export function usageCheck(stats: CloudStats | null, nowMs: number, w: Words = E
     inMin: Math.max(0, Math.round((t.resetAtMs - nowMs) / 60_000)),
     journalDelayS: stats.link.journalDelayMs !== null ? (stats.link.journalDelayMs / 1000).toFixed(1) : null,
   });
+  const writes = stats.writes;
+  if (writes?.tripped) {
+    const top = writes.top.map((s) => `${s.statement} ${s.rows + s.skipped}`).join(', ');
+    return check('Cloud', 'Daily usage', 'fail', w.usageBreaker(detail, writes.lastMinute.counted, writes.limits.tripRows, top));
+  }
   if (t.level === 'fail') return check('Cloud', 'Daily usage', 'fail', w.usageFail(detail));
   if (t.level === 'warn') return check('Cloud', 'Daily usage', 'warn', w.usageWarn(detail));
   return check('Cloud', 'Daily usage', 'pass', detail);

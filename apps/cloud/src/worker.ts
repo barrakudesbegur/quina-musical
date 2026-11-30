@@ -39,7 +39,23 @@ interface MediaEnv {
 type WorkerEnv = Env & AccessEnv & MediaEnv & LaptopKeyEnv;
 
 export default {
+  /**
+   * A call into the GameRoom that throws (a write Cloudflare refused, on a day the Free plan's rows are spent, or a bug)
+   * answers 503 «try again» and is logged, rather than an unhandled 500: nothing changed (game-room.ts commits before it
+   * changes memory), and Admin and the laptop's tools try again.
+   */
   async fetch(request, env, ctx): Promise<Response> {
+    try {
+      return await routes.fetch(request, env, ctx);
+    } catch (error) {
+      console.error(`${request.method} ${new URL(request.url).pathname} failed: ${error instanceof Error ? error.message : String(error)}`);
+      return text(503, 'the cloud could not do that now: try again');
+    }
+  },
+} satisfies ExportedHandler<WorkerEnv>;
+
+const routes = {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const route = findRoute(url.pathname);
     if (!route) return text(404, 'not found');
@@ -152,7 +168,7 @@ export default {
       }
     }
   },
-} satisfies ExportedHandler<WorkerEnv>;
+};
 
 /** The edition's one GameRoom, placed near the venue. */
 export function roomOf(env: Env): DurableObjectStub<GameRoom> {

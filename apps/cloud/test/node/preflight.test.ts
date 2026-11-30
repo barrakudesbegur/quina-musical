@@ -458,6 +458,12 @@ test('the daily usage: WARN from 60 %, FAIL from 85 %, with the reset time in Ca
   assert.equal(c.usageCheck(stats(0.6), night).status, 'warn');
   assert.equal(c.usageCheck(stats(0.9), night).status, 'fail');
   assert.equal(c.usageCheck(null, night).status, 'warn');
+  // A tripped write breaker fails the check whatever the shares, and says what is writing.
+  const writes = { tripped: true, lastMinute: { counted: 1_234 }, top: [{ statement: 'INSERT projector', rows: 1_000, skipped: 234 }], limits: { tripRows: 1_000 } };
+  const tripped = c.usageCheck({ ...stats(0.21), today: { ...stats(0.21).today, level: 'fail' }, writes }, night);
+  assert.equal(tripped.status, 'fail');
+  assert.match(tripped.detail, /write breaker tripped: 1,234 rows written in the last minute, past 1,000 \(INSERT projector 1234\)/);
+  assert.equal(c.usageCheck({ ...stats(0.21), writes: { ...writes, tripped: false } }, night).status, 'pass');
 });
 
 test('without the tablet: a console must be open on the laptop, and the LAN address is optional', () => {

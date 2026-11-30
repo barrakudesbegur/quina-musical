@@ -147,6 +147,9 @@ export const EN = {
     (u.journalDelayS !== null ? `; the journal reached the cloud ${u.journalDelayS} s late` : ''),
   usageFail: (detail: string) => `${detail}. Near the free plan's daily limit: phones may stop updating. Upgrade to Workers Paid now (deploy plan step 5), or wait for the reset`,
   usageWarn: (detail: string) => `${detail}. Watch it: past 85 % upgrade to Workers Paid (deploy plan step 5)`,
+  usageBreaker: (detail: string, lastMinute: number, limit: number, top: string) =>
+    `${detail}. The cloud's write breaker tripped: ${lastMinute.toLocaleString('en')} rows written in the last minute, past ${limit.toLocaleString('en')} (${top}). ` +
+    'Something in the cloud is writing in a loop: until a quiet minute it skips the usage and projector rows and saves the feed every few seconds; the journal still lands. See its log (npx wrangler tail in apps/cloud)',
   cloudDown: (cloud: string, why: string) => `${cloud} unreachable (${why}). The show can still run offline (Plan B), but phones get nothing`,
   cloudEdition: (served: string | undefined, plan: string) => `the cloud serves edition ${served}, the Game plan is for ${plan}`,
   cloudPass: (cloud: string, edition: string | undefined) => `${cloud}, edition ${edition}`,
@@ -322,6 +325,7 @@ export const CA: Words = {
   usageDetail: (u) => u.requests,
   usageFail: (detail) => `${detail}: a prop del límit diari. Passeu a Workers Paid`,
   usageWarn: (detail) => `${detail}: passat el 85 %, passeu a Workers Paid`,
+  usageBreaker: (detail, lastMinute) => `${detail}: el núvol escriu en bucle (${lastMinute} files en un minut) i s'ha frenat; la partida es desa igualment`,
   cloudDown: (cloud) => `${new URL(cloud).host} no respon: el show continua; els mòbils no reben res`,
   cloudEdition: (served, plan) => `El núvol és de l'edició ${served}; el pla, de la ${plan}`,
   cloudPass: (cloud) => `${new URL(cloud).host} respon`,

@@ -48,6 +48,8 @@ import { flaggedDecisions } from './domain/flags.ts';
 import { journalledVolumes, keepingVolumes, withVolumes } from './domain/volumes.ts';
 import { cloudConsoleIds, isConsoleRole, isLaptopOnlyCommand, mergedClients, onlineScreens, stampCloudCommand, type ConsoleRole } from './domain/consoles.ts';
 import { UsageCounter, usageReport, type DailyUsage, type UsageReport } from './domain/usage.ts';
+import { WRITE_GUARD, WriteGuard, statementOf, type Statement, type WriteGuardState } from './domain/write-guard.ts';
+import { FLOOD_CLOSE, MessageRate, floodReason, type CappedRole } from './domain/rate-cap.ts';
 import { ingest } from './domain/ingest.ts';
 import { projectEntry, projectEvent, type ProjectionContext } from './domain/projection.ts';
 import {
@@ -66,6 +68,50 @@ import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type Cl
 export const IDENTITY_HEADER = 'x-quina-identity';
 
 const SCHEMA_VERSION = 1;
+
+type Run = (sql: string) => Record<string, SqlStorageValue>[];
+
+/**
+ * The SQLite schema, step by step. Every step is idempotent, and how many were applied is kept in the sync KV storage
+ * (SCHEMA_STEPS_KEY; `PRAGMA user_version` is refused here). A wake with every step applied runs no DDL at all, so on a
+ * day when Cloudflare refuses writes the GameRoom still wakes, and phones, /api/ping and the plan's reads still work.
+ * A new step goes at the end: each GameRoom applies them all again on its next wake.
+ */
+const SCHEMA_STEPS: readonly ((run: Run) => void)[] = [
+  (run) =>
+    run(`CREATE TABLE IF NOT EXISTS journal (
+      game_id TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      at_ms REAL NOT NULL,
+      kind TEXT NOT NULL,
+      entry TEXT NOT NULL,
+      PRIMARY KEY (game_id, seq)
+    ) WITHOUT ROWID`),
+  (run) => run('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)'),
+  (run) => run('CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, content_type TEXT NOT NULL, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID'),
+  // Added with the JPEG XL pairs: a name for Admin's picker, and each fallback's JXL.
+  (run) => {
+    if (!run('PRAGMA table_info(media)').some((c) => c.name === 'name')) run('ALTER TABLE media ADD COLUMN name TEXT');
+  },
+  (run) => run('CREATE TABLE IF NOT EXISTS media_jxl (id TEXT PRIMARY KEY, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID'),
+  // Today's usage against the free plan's limits (domain/usage.ts): one row a day, saved now and then.
+  (run) => run('CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID'),
+  // The plans saves replaced (setPlan), by their version: at most CLOUD.planHistory rows of at most maxPlanBytes.
+  (run) => run('CREATE TABLE IF NOT EXISTS plan_history (saved_at_ms REAL PRIMARY KEY, replaced_at_ms REAL NOT NULL, body TEXT NOT NULL) WITHOUT ROWID'),
+  // The projector pages' latest drum snapshot and screens (keepForProjectors): two rows, `drum` and `screens`.
+  (run) => run('CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID'),
+];
+
+/** The sync KV key holding how many SCHEMA_STEPS this GameRoom's SQLite has. */
+export const SCHEMA_STEPS_KEY = 'schemaSteps';
+
+const USAGE_SAVE = 'INSERT INTO usage (day, body) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET body = excluded.body';
+const SNAPSHOT_SAVE = 'INSERT INTO snapshot (id, body) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET body = excluded.body';
+/** Writes the breaker sees that aren't SQL statements: Cloudflare bills each as a row written. */
+const ALARM_WRITE: Statement = { key: 'setAlarm', kind: 'essential' };
+const SCHEMA_WRITE: Statement = { key: 'KV schemaSteps', kind: 'essential' };
+/** A failure of the same kind is logged at most this often (logEvery). */
+const LOG_EVERY_MS = 60_000;
 
 interface RoomSnapshot {
   schema: typeof SCHEMA_VERSION;
@@ -179,6 +225,23 @@ export class GameRoom extends DurableObject<RoomEnv> {
   /** How late the laptop's last journal entry reached the cloud (cloud clock), or null before any. */
   private journalDelayMs: number | null = null;
 
+  /** The write circuit breaker (domain/write-guard.ts): its counts live in memory only, never in SQLite. */
+  private readonly writes = new WriteGuard(Date.now(), { error: (line) => console.error(line), info: (line) => console.log(line) });
+  /** Each SQL text as the breaker sees it, parsed once. */
+  private readonly statements = new Map<string, Statement>();
+  /** The usage counter's saves waiting to be written, by day (saveUsage): never inside a transaction. */
+  private readonly unsavedUsage = new Map<string, DailyUsage>();
+  private usageSaveQueued = false;
+  /** While the usage row is written, nothing counts back into the usage counter (the 30 Nov loop). */
+  private savingUsage = false;
+  /** The room in memory is newer than its snapshot row: a feed save put off while the breaker is tripped. */
+  private snapshotPending = false;
+  private snapshotTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Each socket's incoming messages (domain/rate-cap.ts), memory only. */
+  private readonly rates = new WeakMap<WebSocket, MessageRate>();
+  /** When each kind of failure was last logged (logEvery). */
+  private readonly loggedAtMs = new Map<string, number>();
+
   constructor(ctx: DurableObjectState, env: RoomEnv) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
@@ -186,9 +249,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.migrate();
     this.room = this.load();
     const saved = this.rows('SELECT body FROM usage ORDER BY day DESC LIMIT 1')[0];
-    this.usage = new UsageCounter(saved ? (JSON.parse(String(saved.body)) as DailyUsage) : null, Date.now(), (u) => {
-      this.rows('INSERT INTO usage (day, body) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET body = excluded.body', u.day, JSON.stringify(u));
-    });
+    this.usage = new UsageCounter(saved ? (JSON.parse(String(saved.body)) as DailyUsage) : null, Date.now(), (u) => this.queueUsageSave(u));
   }
 
   /** One request into the GameRoom (a WebSocket upgrade, a call from the Worker, an alarm), for today's usage. */
@@ -222,17 +283,27 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /**
+   * The laptop's socket, accepted only once what watches it is in place: first the silence alarm, then its «online»
+   * published. If either fails (writes refused), nothing is accepted and the laptop retries with its backoff; the old
+   * laptop stays until then. An «online» published for a socket that then never comes is put right by that alarm.
+   */
   private async acceptShow(identity: string): Promise<Response> {
+    const now = Date.now();
+    try {
+      if ((await this.ctx.storage.getAlarm()) === null) await this.setAlarm(now + CLOUD.showSilenceMs);
+      this.publish([{ kind: 'link', link: { online: true, sinceMs: now } }]);
+    } catch (error) {
+      this.logEvery('show accept', `a laptop's connection refused, nothing changed (it retries): ${errorText(error)}`);
+      return text(503, 'the cloud could not take the laptop now: try again');
+    }
     // One laptop at a time: the newest wins (an old socket may be half-open after a network change).
     for (const old of this.sockets('show')) old.close(CLOSE.replaced, 'another laptop connected');
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    const now = Date.now();
     this.ctx.acceptWebSocket(server, ['show']);
     server.serializeAttachment({ role: 'show', identity, clientId: null, connectedAtMs: now, lastSeenMs: now, offsetMs: null, relayClients: null } satisfies ShowAttachment);
     this.stats.showsAccepted += 1;
-    this.publish([{ kind: 'link', link: { online: true, sinceMs: now } }]);
-    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + CLOUD.showSilenceMs);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -254,16 +325,51 @@ export class GameRoom extends DurableObject<RoomEnv> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    this.stats.messagesIn += 1;
-    this.usage.count('wsMessagesIn', 1, Date.now());
-    const attachment = ws.deserializeAttachment() as Attachment;
-    if (attachment.role === 'phone') {
-      this.stats.phoneMessagesIn += 1; // phones send nothing; whatever arrives is ignored
-      return;
-    }
-    if (attachment.role === 'console') return this.onConsoleMessage(ws, attachment, message);
-    if (attachment.role === 'projector') return this.onProjectorMessage(ws, attachment, message);
     const now = Date.now();
+    this.stats.messagesIn += 1;
+    this.usage.count('wsMessagesIn', 1, now);
+    const attachment = ws.deserializeAttachment() as Attachment;
+    if (!this.withinCap(ws, attachment.role, now)) return;
+    try {
+      if (attachment.role === 'phone') {
+        this.stats.phoneMessagesIn += 1; // phones send nothing; whatever arrives is ignored
+        return;
+      }
+      if (attachment.role === 'console') return this.onConsoleMessage(ws, attachment, message);
+      if (attachment.role === 'projector') return this.onProjectorMessage(ws, attachment, message);
+      return this.onShowMessage(ws, attachment, message, now);
+    } catch (error) {
+      // A write refused (the day's quota), or a bug: logged, and the GameRoom carries on for every other socket.
+      this.logEvery(`message ${attachment.role}`, `a ${attachment.role}'s message failed: ${errorText(error)}`);
+    }
+  }
+
+  /**
+   * The last net for a runaway client (domain/rate-cap.ts): a socket over its role's cap is closed, once, with a 4429 and
+   * the reason, and what it still sends is dropped. Memory only: a socket that floods keeps the GameRoom awake anyway.
+   */
+  private withinCap(ws: WebSocket, role: CappedRole, now: number): boolean {
+    let rate = this.rates.get(ws);
+    if (!rate) {
+      rate = MessageRate.forRole(role);
+      this.rates.set(ws, rate);
+    }
+    const wasOver = rate.over;
+    if (rate.take(now)) return true;
+    if (!wasOver) {
+      const reason = floodReason(role, rate.inWindow(now));
+      this.stats.floodsClosed += 1;
+      console.error(`closed a ${role} socket: ${reason}`);
+      try {
+        ws.close(FLOOD_CLOSE, reason);
+      } catch {
+        // already closing
+      }
+    }
+    return false;
+  }
+
+  private onShowMessage(ws: WebSocket, attachment: ShowAttachment, message: string | ArrayBuffer, now: number): void {
     if (typeof message !== 'string' || message.length > CLOUD.maxLinkMessageBytes) return this.refuse(ws, 'messages must be JSON text of at most 1 MB', null);
     let parsed: unknown;
     try {
@@ -322,8 +428,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
       if (now - lastSeenMs >= CLOUD.showSilenceMs) ws.close(CLOSE.silent, 'silent for too long');
       else latest = Math.max(latest, lastSeenMs);
     }
-    if (latest > 0) await this.ctx.storage.setAlarm(latest + CLOUD.showSilenceMs);
+    if (latest > 0) await this.setAlarm(latest + CLOUD.showSilenceMs);
     else this.markOffline(now);
+  }
+
+  /** setAlarm, counted: Cloudflare bills each as a row written, though no SQL cursor says so. */
+  private async setAlarm(atMs: number): Promise<void> {
+    await this.ctx.storage.setAlarm(atMs);
+    this.countRows(ALARM_WRITE, 0, 1, Date.now());
   }
 
   // ---- the laptop's messages ---------------------------------------------------------------------------
@@ -353,21 +465,36 @@ export class GameRoom extends DurableObject<RoomEnv> {
         state = applyPublic(state, made);
         changes.push(...made);
       }
-      this.ctx.storage.transactionSync(() => {
-        for (const { entry, json } of result.accepted) {
-          this.rows('INSERT INTO journal (game_id, seq, at_ms, kind, entry) VALUES (?, ?, ?, ?, ?)', entry.gameId, entry.seq, entry.atMs, entry.kind, json);
-        }
-        this.room = { ...this.room, game: result.record };
-        if (changes.length > 0) this.room.feed = { seq: this.room.feed.seq + 1, state };
-        this.save();
-      });
+      const next: RoomSnapshot = { ...this.room, game: result.record, feed: changes.length > 0 ? { seq: this.room.feed.seq + 1, state } : this.room.feed };
+      // Memory follows SQLite: the room changes only once the entries and its snapshot are committed. When the commit
+      // fails (writes refused), both roll back and the cloud still stands where it last acked, so there is no ack: the
+      // link sends the same upload again after its ack timeout, and it is taken then (never an ack from memory followed
+      // by a conflict with SQLite, which stopped the link's uploads for the night).
+      try {
+        this.ctx.storage.transactionSync(() => {
+          for (const { entry, json } of result.accepted) {
+            this.rows('INSERT INTO journal (game_id, seq, at_ms, kind, entry) VALUES (?, ?, ?, ?, ?)', entry.gameId, entry.seq, entry.atMs, entry.kind, json);
+          }
+          this.saveSnapshot(next);
+        });
+      } catch (error) {
+        this.logEvery('journal', `an upload of game ${upload.gameId} wasn't stored (not acked; the link sends it again): ${errorText(error)}`);
+        return;
+      }
+      this.room = next;
+      this.snapshotSaved();
       this.stats.entriesStored += result.accepted.length;
       const last = result.accepted.at(-1)?.entry;
       if (last) this.journalDelayMs = Math.max(0, Date.now() - ctx.toCloudMs(last.atMs));
       if (changes.length > 0) this.broadcast(this.deltaMessage(changes));
-      // A round's prizes revealed (prizes.revealed): phones get that round's bundles now.
-      if (result.accepted.some(({ entry }) => entry.kind === 'prizes.revealed')) this.refreshPublicPlan();
-      this.foldVolumes(result.accepted.map(({ entry }) => entry), ctx);
+      // The entries are stored: whatever follows from them, the link gets its ack.
+      try {
+        // A round's prizes revealed (prizes.revealed): phones get that round's bundles now.
+        if (result.accepted.some(({ entry }) => entry.kind === 'prizes.revealed')) this.refreshPublicPlan();
+        this.foldVolumes(result.accepted.map(({ entry }) => entry), ctx);
+      } catch (error) {
+        this.logEvery('journal follow-up', `after an upload of game ${upload.gameId}, the plan or volumes weren't saved: ${errorText(error)}`);
+      }
     }
 
     const gameId = upload.gameId;
@@ -630,21 +757,26 @@ export class GameRoom extends DurableObject<RoomEnv> {
     }
     // Another Game reveals its own rounds: phones see only what this Game revealed.
     state = { ...state, plan: this.publicPlanFor(record) };
-    this.room = { ...this.room, game: record, feed: { seq: this.room.feed.seq + 1, state } };
-    this.save();
+    this.commit({ ...this.room, game: record, feed: { seq: this.room.feed.seq + 1, state } });
     this.broadcast(this.snapshotMessage());
   }
 
-  /** Apply public changes, store them, and send them to every phone. */
+  /**
+   * Apply public changes, store them, and send them to every phone. A feed change only: while the breaker is tripped its
+   * snapshot may wait a few seconds (commitFeed); the phones get it now either way.
+   */
   private publish(changes: PublicChange[]): void {
     if (changes.length === 0) return;
-    this.room = { ...this.room, feed: { seq: this.room.feed.seq + 1, state: applyPublic(this.room.feed.state, changes) } };
-    this.save();
+    this.commitFeed({ ...this.room, feed: { seq: this.room.feed.seq + 1, state: applyPublic(this.room.feed.state, changes) } });
     this.broadcast(this.deltaMessage(changes));
   }
 
   private markOffline(now: number): void {
-    if (this.room.feed.state.link.online) this.publish([{ kind: 'link', link: { online: false, sinceMs: now } }]);
+    try {
+      if (this.room.feed.state.link.online) this.publish([{ kind: 'link', link: { online: false, sinceMs: now } }]);
+    } catch (error) {
+      this.logEvery('link offline', `the laptop's «offline» wasn't saved: ${errorText(error)}`);
+    }
     this.lastState = null;
     this.lastProjectorState = null;
     this.sendClients();
@@ -743,9 +875,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const atMs = ctx.toCloudMs(found.atMs);
     if (atMs <= (this.room.volumesAtMs ?? -Infinity)) return;
     const next = withVolumes(plan, found.volumes);
-    this.room = { ...this.room, volumesAtMs: atMs };
-    if (next) this.adoptPlan(next, Math.max(Date.now(), (this.planSavedAtMs() ?? 0) + 1));
-    this.save();
+    const base: RoomSnapshot = { ...this.room, volumesAtMs: atMs };
+    if (next) this.adoptPlan(next, Math.max(Date.now(), (this.planSavedAtMs() ?? 0) + 1), base);
+    else this.commit(base);
   }
 
   /**
@@ -764,12 +896,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return this.room.plan ? (this.room.planSavedAtMs ?? 0) : null;
   }
 
-  /** A new plan: the phones (public delta), the laptop (cloud.plan) and the consoles (relay.plan) get it. */
-  private adoptPlan(plan: GamePlan, savedAtMs: number): void {
-    this.room = { ...this.room, plan, planSavedAtMs: savedAtMs };
+  /**
+   * A new plan (on `base`, the room as it is but for the plan): the phones (public delta), the laptop (cloud.plan) and
+   * the consoles (relay.plan) get it. Nothing changes in memory unless it is saved.
+   */
+  private adoptPlan(plan: GamePlan, savedAtMs: number, base: RoomSnapshot = this.room): void {
     // Saved now, whatever phones see of it: an edit to a locked round's prizes or the cheat sheet changes nothing
     // public, so refreshPublicPlan doesn't save it, and it was lost when the GameRoom restarted.
-    this.save();
+    this.commit({ ...base, plan, planSavedAtMs: savedAtMs });
     this.refreshPublicPlan();
     for (const show of this.sockets('show')) this.reply(show, { type: 'cloud.plan', plan, savedAtMs });
     const text = JSON.stringify(this.planMessage());
@@ -969,42 +1103,38 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { nowMs: Date.now(), edition: this.env.EDITION, current: game && game.seq > 0 ? { gameId: game.gameId, seq: game.seq } : null };
   }
 
-  getStats(): RoomStats & { today: UsageReport; link: { online: boolean; lastSeenAgoMs: number | null; journalDelayMs: number | null } } {
+  getStats(): RoomStats & { today: UsageReport; writes: WriteGuardState; link: { online: boolean; lastSeenAgoMs: number | null; journalDelayMs: number | null } } {
+    // Read from memory: the usage row is saved by the counter's own rule (every 200 counts or a minute), never for a
+    // read. The Mac app reads this every 10 s and the link every 30 s: a save for each was about 2,000 rows in a
+    // four-hour night (write-budget.test.ts), and 11,500 in a day with both running.
     this.counted();
     const now = Date.now();
-    this.usage.flush(now);
     const show = this.sockets('show')[0];
     const lastSeenMs = show ? (show.deserializeAttachment() as ShowAttachment).lastSeenMs : null;
+    const writes = this.writes.state(now);
+    const today = usageReport(this.usage.read(now), now);
     return {
       ...this.stats,
       phonesConnected: this.sockets('phone').length,
       consolesConnected: this.consoles().length,
-      today: usageReport(this.usage.read(now), now),
+      // A tripped write breaker shows as the day's usage failing: Admin's, the preflight's and the Mac app's «Daily
+      // usage» warnings say so, with `writes` for what tripped it.
+      today: writes.tripped ? { ...today, level: 'fail' } : today,
+      writes,
       link: { online: Boolean(show), lastSeenAgoMs: lastSeenMs === null ? null : now - lastSeenMs, journalDelayMs: this.journalDelayMs },
     };
   }
 
   // ---- storage ---------------------------------------------------------------------------------------------
+  /** Apply the schema's steps, unless this SQLite has them all (SCHEMA_STEPS): then a wake writes nothing. */
   private migrate(): void {
-    this.rows(`CREATE TABLE IF NOT EXISTS journal (
-      game_id TEXT NOT NULL,
-      seq INTEGER NOT NULL,
-      at_ms REAL NOT NULL,
-      kind TEXT NOT NULL,
-      entry TEXT NOT NULL,
-      PRIMARY KEY (game_id, seq)
-    ) WITHOUT ROWID`);
-    this.rows('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)');
-    this.rows('CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, content_type TEXT NOT NULL, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID');
-    // Added with the JPEG XL pairs: a name for Admin's picker, and each fallback's JXL.
-    if (!this.rows('PRAGMA table_info(media)').some((c) => c.name === 'name')) this.rows('ALTER TABLE media ADD COLUMN name TEXT');
-    this.rows('CREATE TABLE IF NOT EXISTS media_jxl (id TEXT PRIMARY KEY, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID');
-    // Today's usage against the free plan's limits (domain/usage.ts): one row a day, saved now and then.
-    this.rows('CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID');
-    // The plans saves replaced (setPlan), by their version: at most CLOUD.planHistory rows of at most maxPlanBytes.
-    this.rows('CREATE TABLE IF NOT EXISTS plan_history (saved_at_ms REAL PRIMARY KEY, replaced_at_ms REAL NOT NULL, body TEXT NOT NULL) WITHOUT ROWID');
-    // The projector pages' latest drum snapshot and screens (keepForProjectors): two rows, `drum` and `screens`.
-    this.rows('CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID');
+    const kv = this.ctx.storage.kv;
+    const applied = kv.get<number>(SCHEMA_STEPS_KEY);
+    this.countRows({ key: 'KV schemaSteps', kind: null }, 1, 0, Date.now());
+    if (applied === SCHEMA_STEPS.length) return;
+    for (const step of SCHEMA_STEPS) step((sql) => this.rows(sql));
+    kv.put(SCHEMA_STEPS_KEY, SCHEMA_STEPS.length);
+    this.countRows(SCHEMA_WRITE, 0, 1, Date.now());
   }
 
   private load(): RoomSnapshot {
@@ -1017,8 +1147,58 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { schema: SCHEMA_VERSION, game: null, feed: { seq: 0, state: emptyPublicState(this.env.EDITION) } };
   }
 
-  private save(): void {
-    this.rows('INSERT INTO snapshot (id, body) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET body = excluded.body', JSON.stringify(this.room));
+  /** Write `room` as the snapshot row. Throws when SQLite refuses, and then nothing else changed. */
+  private saveSnapshot(room: RoomSnapshot): void {
+    this.rows(SNAPSHOT_SAVE, JSON.stringify(room));
+  }
+
+  /** `next` becomes the room once its snapshot is saved: if the save throws, memory stays as SQLite has it. */
+  private commit(next: RoomSnapshot): void {
+    this.saveSnapshot(next);
+    this.room = next;
+    this.snapshotSaved();
+  }
+
+  /** The room in memory is the snapshot row again: nothing left to save later. */
+  private snapshotSaved(): void {
+    this.snapshotPending = false;
+    if (this.snapshotTimer !== null) clearTimeout(this.snapshotTimer);
+    this.snapshotTimer = null;
+  }
+
+  /**
+   * A change to the public feed only (publish). Committed, unless the write breaker is tripped and a snapshot was saved
+   * less than WRITE_GUARD.snapshotEveryMs ago: then it is the room in memory now, and the latest is saved when that
+   * time is up (savePendingSnapshot), or with the next save that can't wait.
+   */
+  private commitFeed(next: RoomSnapshot): void {
+    if (this.writes.maySaveFeedSnapshot(Date.now())) return this.commit(next);
+    this.room = next;
+    this.snapshotPending = true;
+    this.scheduleSnapshotSave();
+  }
+
+  private scheduleSnapshotSave(): void {
+    if (this.snapshotTimer !== null) return;
+    this.snapshotTimer = setTimeout(() => {
+      this.snapshotTimer = null;
+      this.savePendingSnapshot();
+    }, WRITE_GUARD.snapshotEveryMs);
+  }
+
+  /**
+   * The room's latest snapshot, put off by commitFeed, once the breaker allows it. If SQLite refuses it, it waits for the
+   * next save, which writes the whole room (no timer kept going, which would keep the GameRoom from hibernating).
+   */
+  private savePendingSnapshot(): void {
+    if (!this.snapshotPending) return;
+    if (!this.writes.maySaveFeedSnapshot(Date.now())) return this.scheduleSnapshotSave();
+    try {
+      this.saveSnapshot(this.room);
+      this.snapshotSaved();
+    } catch (error) {
+      this.logEvery('snapshot', `the room's snapshot wasn't saved (kept in memory, saved with the next save): ${errorText(error)}`);
+    }
   }
 
   private storedEntry(gameId: string, seq: number): string | null {
@@ -1030,18 +1210,97 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return this.rows('SELECT entry FROM journal WHERE game_id = ? ORDER BY seq', gameId).map((row) => JSON.parse(String(row.entry)) as JournalEntry);
   }
 
-  /** Run SQL, count the rows it read and wrote (the free plan's units), and return its result rows. */
+  /**
+   * Run SQL, count the rows it read and wrote (the free plan's units, and the write breaker's), and return its result
+   * rows. Every statement goes through here but the usage row's (saveUsage). An optional write (domain/write-guard.ts)
+   * is skipped while the breaker is tripped, and never throws: it is logged and skipped.
+   */
   private rows(query: string, ...bindings: (string | number | null | ArrayBuffer)[]): Record<string, SqlStorageValue>[] {
+    const statement = this.statementOf(query);
+    const now = Date.now();
+    if (statement.kind !== 'optional') return this.run(statement, query, bindings, now);
+    if (!this.writes.mayWriteOptional(statement, now)) return [];
+    try {
+      return this.run(statement, query, bindings, now);
+    } catch (error) {
+      this.logEvery(`optional ${statement.key}`, `${statement.key} failed, skipped (an optional write): ${errorText(error)}`);
+      return [];
+    }
+  }
+
+  private run(statement: Statement, query: string, bindings: (string | number | null | ArrayBuffer)[], now: number): Record<string, SqlStorageValue>[] {
     const cursor = this.sql.exec(query, ...bindings);
     const rows = cursor.toArray();
-    this.stats.rowsRead += cursor.rowsRead;
-    this.stats.rowsWritten += cursor.rowsWritten;
-    if (this.usage) {
-      const now = Date.now();
-      this.usage.count('rowsRead', cursor.rowsRead, now);
-      this.usage.count('rowsWritten', cursor.rowsWritten, now);
-    }
+    this.countRows(statement, cursor.rowsRead, cursor.rowsWritten, now);
     return rows;
+  }
+
+  private statementOf(query: string): Statement {
+    let statement = this.statements.get(query);
+    if (!statement) {
+      statement = statementOf(query);
+      this.statements.set(query, statement);
+    }
+    return statement;
+  }
+
+  /** Rows read and written: the stats since waking, the breaker, and today's usage (but while the usage row is saved). */
+  private countRows(statement: Statement, rowsRead: number, rowsWritten: number, now: number): void {
+    this.stats.rowsRead += rowsRead;
+    this.stats.rowsWritten += rowsWritten;
+    this.writes.wrote(statement, rowsWritten, now);
+    if (!this.usage || this.savingUsage) return;
+    this.usage.count('rowsRead', rowsRead, now);
+    this.usage.count('rowsWritten', rowsWritten, now);
+  }
+
+  /**
+   * The usage counter wants a day saved: written in a microtask, so after the handler's synchronous part and never inside
+   * its transactionSync (a usage write that failed there would roll back the journal's entries with it).
+   */
+  private queueUsageSave(usage: DailyUsage): void {
+    this.unsavedUsage.set(usage.day, usage);
+    if (this.usageSaveQueued) return;
+    this.usageSaveQueued = true;
+    queueMicrotask(() => {
+      this.usageSaveQueued = false;
+      this.saveUsage();
+    });
+  }
+
+  /**
+   * Write the usage rows waiting. Outside rows(): the row it writes is counted by hand (countOwnSave), never through the
+   * counter's own count, so a save can't call for another (the 30 Nov loop), and nothing written meanwhile is counted
+   * back into it. An optional write: skipped while the breaker is tripped, and a failure never breaks a request; either
+   * way the day stays waiting, saved with the counter's next save.
+   */
+  private saveUsage(): void {
+    if (this.savingUsage || this.unsavedUsage.size === 0) return;
+    const statement = this.statementOf(USAGE_SAVE);
+    this.savingUsage = true;
+    try {
+      for (const [day, usage] of [...this.unsavedUsage]) {
+        const now = Date.now();
+        if (!this.writes.mayWriteOptional(statement, now)) return;
+        const cursor = this.sql.exec(USAGE_SAVE, day, JSON.stringify(usage));
+        cursor.toArray();
+        this.unsavedUsage.delete(day);
+        this.countRows(statement, cursor.rowsRead, cursor.rowsWritten, now);
+        this.usage.countOwnSave(cursor.rowsRead, cursor.rowsWritten, now);
+      }
+    } catch (error) {
+      this.logEvery('usage', `today's usage wasn't saved (kept in memory, saved with its next save): ${errorText(error)}`);
+    } finally {
+      this.savingUsage = false;
+    }
+  }
+
+  /** console.error, at most once a LOG_EVERY_MS for each kind of failure, so a failing write can't flood the log. */
+  private logEvery(kind: string, line: string): void {
+    const now = Date.now();
+    if (now - (this.loggedAtMs.get(kind) ?? Number.NEGATIVE_INFINITY) < LOG_EVERY_MS) return;
+    this.loggedAtMs.set(kind, now);
+    console.error(line);
   }
 
   // ---- sending -----------------------------------------------------------------------------------------
@@ -1104,6 +1363,10 @@ function resumeToken(round: NonNullable<GameRecord['round']>): ResumeToken {
   return { ...point, text: formatResumeToken(point) };
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function text(status: number, body: string): Response {
   return new Response(`${body}\n`, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 }
@@ -1129,5 +1392,6 @@ function newStats(sinceMs: number): RoomStats {
     refused: 0,
     rowsRead: 0,
     rowsWritten: 0,
+    floodsClosed: 0,
   };
 }

@@ -2,9 +2,8 @@
 // survives the GameRoom restarting, and the export replays to the same record.
 import { createExecutionContext, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { PROTOCOL_VERSION, parseResumeToken, projectorMessage, publicPlan, replayJournal, type GamePlan, type IncomingEvent, type JournalEntry } from '@quina/protocol';
-import { followFeed, type PublicView } from '@quina/protocol';
-import type { CloudMessage, LinkMessage } from '../../src/link-protocol.ts';
+import { parseResumeToken, projectorMessage, publicPlan, replayJournal, type GamePlan, type IncomingEvent, type JournalEntry } from '@quina/protocol';
+import type { CloudMessage } from '../../src/link-protocol.ts';
 import { CLOSE } from '../../src/link-protocol.ts';
 import type { EditionExport, RoomStats } from '../../src/api.ts';
 import type { GameRoom } from '../../src/game-room.ts';
@@ -12,135 +11,10 @@ import { MAC_RELEASE_TAG } from '../../src/domain/mac-release.ts';
 import worker, { isDigestMismatch, roomOf } from '../../src/worker.ts';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { PLAN, SECRET_PRIZE } from '../support/plan.ts';
+import { BASE, connect, getJson, hangUp, laptop, now, phone, upload, v, type Client } from './clients.ts';
 
-const BASE = 'http://localhost';
-/** How long a test waits for a message it expects. */
-const WAIT_MS = 2000;
 /** A message of this type. */
 const isType = (type: string) => (message: unknown) => (message as { type?: string }).type === type;
-
-/** A WebSocket client with a message queue. */
-async function connect(path: string) {
-  const response = await SELF.fetch(`${BASE}${path}`, { headers: { upgrade: 'websocket' } });
-  const ws = response.webSocket;
-  if (!ws) throw new Error(`no WebSocket for ${path}: ${response.status} ${await response.text()}`);
-  ws.accept();
-  const queue: unknown[] = [];
-  const waiting: ((message: unknown) => void)[] = [];
-  let closed: { code: number; reason: string } | null = null;
-  const next = (timeoutMs = WAIT_MS): Promise<unknown> => {
-    const queued = queue.shift();
-    if (queued !== undefined) return Promise.resolve(queued);
-    return new Promise((resolve, reject) => {
-      const waiter = (message: unknown) => {
-        clearTimeout(timer);
-        resolve(message);
-      };
-      const timer = setTimeout(() => {
-        waiting.splice(waiting.indexOf(waiter), 1);
-        reject(new Error(`no message on ${path}`));
-      }, Math.max(0, timeoutMs));
-      waiting.push(waiter);
-    });
-  };
-  ws.addEventListener('message', (event) => {
-    const message: unknown = JSON.parse(String(event.data));
-    const waiter = waiting.shift();
-    if (waiter) waiter(message);
-    else queue.push(message);
-  });
-  ws.addEventListener('close', (event) => {
-    closed = { code: event.code, reason: event.reason };
-  });
-  return {
-    ws,
-    get closed() {
-      return closed;
-    },
-    /** The next message (waits up to 2 s). */
-    next,
-    /**
-     * The messages up to and including the first one `match` accepts (waits up to 2 s in all); later ones stay
-     * queued. Tests wait for the message they expect, never a fixed time: on a busy machine it can come late.
-     */
-    async until(match: (message: unknown) => boolean, what: string): Promise<unknown[]> {
-      const got: unknown[] = [];
-      const deadline = Date.now() + WAIT_MS;
-      for (;;) {
-        const message = await next(deadline - Date.now()).catch(() => {
-          throw new Error(`no ${what} on ${path}; got ${JSON.stringify(got.map((m) => (m as { type?: string }).type))}`);
-        });
-        got.push(message);
-        if (match(message)) return got;
-      }
-    },
-    /** The close, once the server closed the socket (waits up to 2 s). */
-    async closing(): Promise<{ code: number; reason: string }> {
-      const deadline = Date.now() + WAIT_MS;
-      while (!closed && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
-      if (!closed) throw new Error(`${path} was not closed`);
-      return closed;
-    },
-    send(message: LinkMessage | Record<string, unknown>): void {
-      ws.send(JSON.stringify(message));
-    },
-  };
-}
-
-type Client = Awaited<ReturnType<typeof connect>>;
-
-/**
- * Close a console and wait for the cloud's close back: by then the GameRoom has handled the close (and told the
- * laptop), so the next test's laptop never hears this console leave before its welcome. Wait for each console:
- * consoles closed together can all be gone from the count at the first close handled, so «count 0» alone doesn't
- * mean the other closes were handled.
- */
-async function hangUp(c: Client): Promise<void> {
-  c.ws.close();
-  await c.closing();
-}
-
-/** The public feed's seq now: the GameRoom saves its state (and the seq) before it sends each feed message. */
-async function feedSeq(): Promise<number> {
-  return runInDurableObject(roomOf(env), (_room: GameRoom, state) => {
-    const row = state.storage.sql.exec('SELECT body FROM snapshot WHERE id = 1').toArray()[0];
-    return row ? (JSON.parse(String(row.body)) as { feed: { seq: number } }).feed.seq : 0;
-  });
-}
-
-/** A phone following the feed with the shared reducer. */
-async function phone(cards = '12,33') {
-  const client = await connect(`/feed?cards=${cards}`);
-  let view: PublicView | null = null;
-  const seen: unknown[] = [];
-  const follow = (message: unknown) => {
-    seen.push(message);
-    const result = followFeed(view, message);
-    if (result.kind === 'resync') throw new Error('the phone saw a gap');
-    if (result.kind === 'ok') view = result.view;
-  };
-  follow(await client.next());
-  return {
-    client,
-    /** Every message this phone got. */
-    seen,
-    /** The view with everything the GameRoom published so far: waits for the feed's messages up to its seq. */
-    async view(): Promise<PublicView> {
-      const seq = await feedSeq();
-      while (!view || view.seq < seq) follow(await client.next());
-      return view;
-    },
-    /** The view after the next message (one the test expects, from a link message the cloud doesn't answer). */
-    async next(): Promise<PublicView> {
-      follow(await client.next());
-      if (!view) throw new Error('no snapshot');
-      return view;
-    },
-  };
-}
-
-const v = PROTOCOL_VERSION;
-const now = () => Date.now();
 
 /**
  * Wait until the clock is past `ms`. A laptop's plan wins only when it is newer than the cloud's (game-room.ts
@@ -149,30 +23,6 @@ const now = () => Date.now();
  */
 async function pastMs(ms: number): Promise<void> {
   while (now() <= ms) await new Promise((resolve) => setTimeout(resolve, 1));
-}
-
-async function laptop(gameId: string | null, lastSeq = 0) {
-  const client = await connect('/ws/show');
-  client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId, lastSeq, sentAtMs: now() });
-  const welcome = (await client.next()) as CloudMessage;
-  expect(welcome.type).toBe('cloud.welcome');
-  // The rest of the greeting: how many consoles listen, which online projector screens are on, and the Game plan.
-  const greeting = [(await client.next()) as CloudMessage, (await client.next()) as CloudMessage, (await client.next()) as CloudMessage];
-  expect(greeting.map((m) => m.type)).toEqual(['cloud.consoles', 'cloud.screens', 'cloud.plan']);
-  return { client, welcome, greeting };
-}
-
-async function upload(client: Client, gameId: string, entries: readonly unknown[]) {
-  client.send({ v, type: 'link.journal', gameId, entries: [...entries], sentAtMs: now() });
-  const ack = (await client.next()) as CloudMessage;
-  expect(ack.type).toBe('cloud.ack');
-  return ack as Extract<CloudMessage, { type: 'cloud.ack' }>;
-}
-
-async function getJson<T>(path: string): Promise<T> {
-  const response = await SELF.fetch(`${BASE}${path}`);
-  expect(response.status).toBe(200);
-  return (await response.json()) as T;
 }
 
 describe('the laptop and the phones', () => {
@@ -1353,7 +1203,9 @@ describe("show-night health: today's usage against the free plan", () => {
     expect(after.today.resetAtMs).toBeGreaterThan(Date.now());
     expect(after.link.online).toBe(true);
     expect(after.link.journalDelayMs).toBeTypeOf('number');
-    // Saved now and then (getStats saves first): a GameRoom that wakes again carries on from that row.
+    // Saved now and then (every 200 counts or a minute, never for a read of /api/stats: write-budget.test.ts): a GameRoom
+    // that wakes again carries on from that row.
+    await runInDurableObject(roomOf(env), (room: GameRoom) => (room as unknown as { usage: { flush(nowMs: number): void } }).usage.flush(Date.now()));
     const saved = await runInDurableObject(roomOf(env), async (_room: GameRoom, state) => state.storage.sql.exec('SELECT body FROM usage WHERE day = ?', after.today.day).toArray());
     expect(JSON.parse(String(saved[0]?.body)).requests).toBeGreaterThanOrEqual(after.today.requests - 1);
     void p1;
