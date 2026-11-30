@@ -157,3 +157,12 @@ test("a Celebration's music still playing with no Celebration on (a cancelled Sp
   assert.deepEqual(nowLine({ ...held, celebrationMusicPlaying: null }, 'play', null).sound, { kind: 'none' });
   assert.deepEqual(nowLine(held, 'play', null).sound, { kind: 'none' });
 });
+
+test("in a Check during Pausa the Pausa set's track plays at its own level: no «baixa» (the 0.1.9 verify)", () => {
+  // A show restarted mid-Check comes back in Pausa (D366): its set plays, named, not under the Check's duck.
+  const check = FIXTURES.check(NOW).state;
+  const paused = { ...check, pause: { sinceMs: NOW - 5000, overlay: true }, intervalMusic: { set: 'pausa' as const, track: { title: 'Snowman', artist: 'Sia', cover: null } } };
+  assert.deepEqual(nowLine(paused, 'check', null), { sound: { kind: 'playlist', title: 'Snowman', artist: 'Sia', cover: null }, low: false });
+  // Pausa over: the music from before the Check, far down again.
+  assert.equal(nowLine({ ...paused, pause: null, intervalMusic: null }, 'check', null).low, true);
+});

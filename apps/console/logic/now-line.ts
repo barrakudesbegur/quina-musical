@@ -15,7 +15,7 @@
 //   - nothing.
 // In a Check, the music from before it keeps playing far down (D118, D191): `low`; the Hold music with it is low only as
 // the engine says (`check.music.low`: a track the cue started plays at its level, and nothing is ducked before the first
-// reveal). Pure.
+// reveal). Never in Pausa: its own set plays then, at its own level (the 0.1.9 verify). Pure.
 import type { HoldTrackInfo, ShowScene, ShowState, ThrowSong } from '@quina/protocol';
 
 /** The music the ring says plays instead of the song (NowPlaying's `music`). */
@@ -37,7 +37,7 @@ export interface NowLineView {
 }
 
 export function nowLine(state: ShowState, scene: ShowScene, instead: InsteadMusic | null): NowLineView {
-  return { sound: nowSound(state, instead), low: scene === 'check' && (state.check?.music?.low ?? true) };
+  return { sound: nowSound(state, instead), low: scene === 'check' && !state.pause && (state.check?.music?.low ?? true) };
 }
 
 function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
