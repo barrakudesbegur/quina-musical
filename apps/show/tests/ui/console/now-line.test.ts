@@ -94,14 +94,36 @@ test("the Celebration's victory track is named with its cover once the engine sa
 });
 
 test("the last card's plaque names the victory track «Celebrem!» started in the fanfare's place, at its level (F77): never «No sona cap cançó», never far down", () => {
-  // The engine's state on that plaque (show.ts checkInfo): the Check at its pass cue, no Celebration and no song yet.
+  // The engine's state on that plaque (show.ts checkMusic): the Check at its pass cue, no Celebration and no song yet.
   const check = FIXTURES.checkCuePass(NOW).state;
   const plaque = { ...check, current: null, celebration: null };
   const track = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
-  const named = { ...plaque, check: { ...plaque.check!, victory: { track } } };
+  const named = { ...plaque, check: { ...plaque.check!, music: { mood: 'celebration' as const, track, low: false } } };
   assert.deepEqual(nowLine(named, 'check', null), { sound: { kind: 'playlist', ...track }, low: false });
   // Started, the runtime not having said which yet: «Música de celebració», still not far down.
-  assert.deepEqual(nowLine({ ...plaque, check: { ...plaque.check!, victory: { track: null } } }, 'check', null), { sound: { kind: 'music', music: 'victory' }, low: false });
+  assert.deepEqual(nowLine({ ...plaque, check: { ...plaque.check!, music: { mood: 'celebration', track: null, low: false } } }, 'check', null), { sound: { kind: 'music', music: 'victory' }, low: false });
   // A plaque whose fanfare plays (a track without its own): the revealed song plays on, the round's song far down.
   assert.deepEqual(nowLine(check, 'check', null), { sound: { kind: 'song', songId: check.current!.songId, title: check.current!.title, artist: check.current!.artist }, low: true });
+});
+
+test("a fail song with its own fanfare, in at its level on the fail cue (F77): named, never «Música d'espera», never far down", () => {
+  // The engine's state on that cue: the Check's ✗, Hold music (the fail song) instead of the round's song.
+  const fail = FIXTURES.checkCueFail(NOW).state;
+  const cued = { ...fail, current: null, holdMusic: true };
+  const track = { title: 'Grand Prix - Low Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-low-place.jpg' };
+  // The ring calls Hold music in a Check «Música d'espera» ('hold'): the Check's own music comes first.
+  assert.deepEqual(nowLine({ ...cued, check: { ...cued.check!, music: { mood: 'error', track, low: false } } }, 'check', 'hold'), { sound: { kind: 'playlist', ...track }, low: false });
+  // Not named yet, or a fail song whose file has no title: «Música d'error».
+  assert.deepEqual(nowLine({ ...cued, check: { ...cued.check!, music: { mood: 'error', track: null, low: false } } }, 'check', 'hold'), { sound: { kind: 'music', music: 'error' }, low: false });
+  // Under the next Check, from its first reveal: far down.
+  assert.deepEqual(nowLine({ ...cued, check: { ...cued.check!, music: { mood: 'error', track, low: true } } }, 'check', 'hold').low, true);
+});
+
+test('a late Claim during a Celebration on the victory track: its Check names that track, at its real level (F77)', () => {
+  const check = FIXTURES.check(NOW).state;
+  const track = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+  // The engine's state then: no Celebration (it waits for the Check) and no song: before, «baixa · No sona cap cançó».
+  const over = (low: boolean) => ({ ...check, current: null, celebration: null, check: { ...check.check!, music: { mood: 'celebration' as const, track, low } } });
+  assert.deepEqual(nowLine(over(false), 'check', null), { sound: { kind: 'playlist', ...track }, low: false }, 'nothing revealed yet: at its level');
+  assert.deepEqual(nowLine(over(true), 'check', null), { sound: { kind: 'playlist', ...track }, low: true }, 'from the first reveal: far down');
 });

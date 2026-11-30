@@ -11,6 +11,7 @@
   import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
   import { flowOf } from '../../../packages/ui/flow.ts';
   import { ACTIONS, asDefault } from '../../console/actions.ts';
+  import type { CheckMusicInfo } from '@quina/protocol';
   import { FIXTURE_SONGS, FIXTURES, type FullState } from '../../../packages/ui/fixtures/states.ts';
   import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
   import IntervalMusic from '../../console/components/IntervalMusic.svelte';
@@ -56,17 +57,20 @@
     { caption: 'a Spin landing: its seconds in the ring’s centre, the dashes turning (F17; no chip, F14; no line names who started it, F15)', model: stub('spin', { current: true }) },
     { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted, «+7 s» for the Spin Següent starts', model: stub('hold', { current: true }) },
   ];
-  /** The last card's plaque after «Celebrem!» (F77): a victory track with its own fanfare already plays, at its level, in
-   *  the Clear fanfare's place; no Celebration and no song yet (the engine's `check.victory`). */
-  function plaqueStub() {
-    const { show } = stub('checkCuePass');
-    const track = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
-    const state = { ...show.state, current: null, celebration: null, check: show.state.check && { ...show.state.check, victory: { track } } };
+  /** A Check's fixture with Hold music playing with it instead of the round's song (F77, the engine's `check.music`):
+   *  no Celebration (it waits for the Check) and no song. */
+  function checkMusicStub(fixture: string, music: CheckMusicInfo) {
+    const { show } = stub(fixture);
+    const state = { ...show.state, current: null, celebration: null, holdMusic: music.mood === 'error', check: show.state.check && { ...show.state.check, music } };
     return { show: { ...show, state, flow: flowOf(state) } };
   }
+  const VICTORY = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+  const LOW_PLACE = { title: 'Grand Prix - Low Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-low-place.jpg' };
   const NOW_LINE = [
     { caption: 'in a Check: the song playing, «baixa» (the music is low)', model: stub('check', { current: true }) },
-    { caption: 'the last card’s plaque after «Celebrem!», a victory track with its own fanfare (F77): named from its start (its cover comes from the relay), at its level, so no «baixa»', model: plaqueStub() },
+    { caption: 'the last card’s plaque after «Celebrem!», a victory track with its own fanfare (F77): named from its start (its cover comes from the relay), at its level, so no «baixa»', model: checkMusicStub('checkCuePass', { mood: 'celebration', track: VICTORY, low: false }) },
+    { caption: 'a fail cue whose fail song has its own fanfare (F77): named, at its level; a fail song with no title in its file says «Música d’error»', model: checkMusicStub('checkCueFail', { mood: 'error', track: LOW_PLACE, low: false }) },
+    { caption: 'a late claim’s Check over a Celebration on the victory track, after its first reveal: the track, «baixa» (before the first reveal it plays at its level, with no chip)', model: checkMusicStub('check', { mood: 'celebration', track: VICTORY, low: true }) },
     { caption: 'in play: the song playing', model: stub('play', { current: true }) },
     { caption: 'a throw song (the Interval’s): its chip in its colour', model: stub('intervalThrow') },
   ];

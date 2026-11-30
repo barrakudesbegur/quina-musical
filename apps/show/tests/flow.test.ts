@@ -513,6 +513,56 @@ test('F77: a fail song with its own fanfare is picked on the cue and comes in th
   assert.deepEqual(asked, ['error']);
 });
 
+test('F77: the Check names the fail song with its own fanfare from its cue, at its level; one of an earlier fail under the next Check, far down from its first reveal', () => {
+  const { holdPick } = picker({ error: [OWN_FAIL, PLAIN_FAIL] });
+  const h = flow(3, { env: { soundSec: fanfareSec, holdPick } });
+  landSongs(h, 3);
+  h.send('claim', { cardId: losers[0].id });
+  const id = lastClaimId(h);
+  h.send('checkNext', { claimId: id, step: 0 });
+  assert.equal(h.show.snapshot().check?.music, undefined, "the round's song under the Check: no Hold music to name");
+  pressToCue(h, id);
+  // On the cue: the fail song with its own fanfare, at its level (the Check's duck lifted), named as the runtime starts it.
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'error', track: null, low: false }, 'started, not named yet');
+  const label = { title: 'Grand Prix - Low Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-low-place.jpg' };
+  assert.deepEqual(all(h.show.holdTrack('error', label), 'emit').map((e) => e.message.type), ['state'], 'a state names it at once');
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'error', track: label, low: false });
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  assert.equal(h.show.hold?.reason, 'checkFailed');
+  // The next Claim's Check over it: at its level until the first reveal, far down from then to the cue; a fail cue lifts
+  // the duck again (the Failure fanfare plays: this pick has none of its own).
+  h.send('claim', { cardId: losers[1].id });
+  const next = lastClaimId(h);
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'error', track: label, low: false }, 'nothing revealed yet');
+  h.send('checkNext', { claimId: next, step: 0 });
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'error', track: label, low: true }, 'from the first reveal');
+  pressToCue(h, next);
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'error', track: null, low: false }, 'the next pick, after the fanfare, not named yet');
+});
+
+test('F77: a late Claim\'s Check over a Celebration on the victory track names that track, at its level until the first reveal and far down from it', () => {
+  const { holdPick } = picker({ celebration: [PLAIN_VICTORY] });
+  const h = flow(3, { env: { holdPick } });
+  landSongs(h, 3);
+  h.show.flush();
+  h.show.celebrationChoice = 'victory';
+  h.show.celebrate('line', null);
+  h.advance(FLOW.celebration.musicDelaySec + 0.1);
+  const label = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
+  h.show.holdTrack('celebration', label);
+  assert.deepEqual(h.show.snapshot().celebration?.track, label);
+  h.send('claim', { cardId: losers[0].id });
+  const id = lastClaimId(h);
+  const before = h.show.snapshot();
+  assert.deepEqual([before.scene, before.celebration, before.current, before.check?.music], ['check', null, null, { mood: 'celebration', track: label, low: false }]);
+  h.send('checkNext', { claimId: id, step: 0 });
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'celebration', track: label, low: true }, 'from the first reveal');
+  pressToCue(h, id);
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'celebration', track: label, low: false }, 'the fail cue brings it back up');
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  assert.deepEqual([h.show.scene, h.show.snapshot().celebration?.track], ['celebration', label], 'the Celebration comes back, its track named');
+});
+
 test('F77: the cue picks every fail song: one that plays after the fanfare comes in at its end, named; one with its own crosses the fail song before on the cue', () => {
   const { asked, holdPick } = picker({ error: [PLAIN_FAIL, OWN_FAIL, PLAIN_FAIL] });
   const h = flow(3, { env: { soundSec: fanfareSec, holdPick } });
@@ -589,11 +639,11 @@ test('F77: a Line\'s Celebration on a victory track with its own fanfare: the tr
   // The plaque's state says the victory track plays (at its level: the consoles don't call it far down), with no
   // Celebration and no song yet; the runtime names it as it starts (F23), on the plaque already.
   const plaque = h.show.snapshot();
-  assert.deepEqual([plaque.celebration, plaque.current, plaque.check?.cue, plaque.check?.victory], [null, null, 'pass', { track: null }], 'started, not named yet');
+  assert.deepEqual([plaque.celebration, plaque.current, plaque.check?.cue, plaque.check?.music], [null, null, 'pass', { mood: 'celebration', track: null, low: false }], 'started, not named yet');
   const label = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
   const named = h.show.holdTrack('celebration', label);
   assert.deepEqual(all(named, 'emit').map((e) => e.message.type), ['state'], 'a state names it at once');
-  assert.deepEqual(h.show.snapshot().check?.victory, { track: label });
+  assert.deepEqual(h.show.snapshot().check?.music, { mood: 'celebration', track: label, low: false });
   const celebration = h.throughPlaque();
   assert.equal(h.show.scene, 'celebration');
   assert.equal(h.show.celebration?.music, 'victory');
@@ -612,7 +662,7 @@ test('F77: a victory track that plays after the fanfare is the one the cue picke
   const cue = pressToCue(h, 'cl-1');
   assert.deepEqual(sfxNames(cue), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
   assert.equal(find(cue, 'celebrationMusic'), undefined);
-  assert.equal(h.show.snapshot().check?.victory, undefined, 'its plaque: the revealed song plays on, the music far down');
+  assert.equal(h.show.snapshot().check?.music, undefined, 'its plaque: the revealed song plays on, the round\'s song far down');
   const plaqueEnd = h.clock.t + FLOW.check.passPlaqueSec;
   const music = find(h.throughPlaque(), 'celebrationMusic');
   assert.ok(music && music.track === PLAIN_VICTORY.track && music.fadeSec === FLOW.celebration.musicFadeSec, 'the pick, under the fanfare');

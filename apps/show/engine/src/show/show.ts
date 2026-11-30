@@ -75,7 +75,8 @@ import type {
   TwoLevelButton,
   ThrowInfo,
   ThrowTrackInfo,
-  VictoryTrackInfo,
+  HoldTrackInfo,
+  CheckMusicInfo,
   VolumeKey,
   Volumes,
 } from '@quina/protocol';
@@ -1010,8 +1011,11 @@ export class Show {
   /** The Winning song of the Celebration just left (its music plays on into the next Spin). */
   lastWinningSongId: number | null = null;
   /** The victory track the Celebration's music started (the runtime says which, holdTrack): the state names it (F23), on
-   * the plaque already when «Celebrem!» started it (F77, `check.victory`). */
-  victoryTrack: VictoryTrackInfo | null = null;
+   * the plaque already when «Celebrem!» started it, and in a late Claim's Check over it (F77, `check.music`). */
+  victoryTrack: HoldTrackInfo | null = null;
+  /** The fail song Hold music plays (the runtime says which, holdTrack), while it plays: a Check names it (F77,
+   * `check.music`). Null for one whose file has no title. */
+  failTrack: HoldTrackInfo | null = null;
   interval: IntervalInfo | null = null;
   /** Parlem is on in the Break (F32); each Break starts without it. */
   breakTalk = false;
@@ -2806,6 +2810,7 @@ export class Show {
     }
     this.holdMusic = true;
     this.holdMusicMood = mood;
+    this.failTrack = null; // until the runtime says which track it started (holdTrack)
     this.bed = null;
   }
 
@@ -3717,9 +3722,33 @@ export class Show {
     const run = this.check;
     if (!run) return null;
     const i = run.info;
-    // The plaque's victory track, started on «Celebrem!» in the Clear fanfare's place (F77), while it is the music.
-    const victory = run.opening?.started === 'victory' && this.bed === 'victory' ? { track: this.victoryTrack && { ...this.victoryTrack } } : null;
-    return { ...i, otherRows: [...i.otherRows], revealed: i.revealed.map((s) => ({ ...s })), auto: this.checkAutoOn && !run.autoOff, ...(victory ? { victory } : {}) };
+    const music = this.checkMusic(run);
+    return { ...i, otherRows: [...i.otherRows], revealed: i.revealed.map((s) => ({ ...s })), auto: this.checkAutoOn && !run.autoOff, ...(music ? { music } : {}) };
+  }
+
+  /**
+   * The Hold music that plays with the Check instead of a round's song (F77, `check.music`): the victory track (its
+   * plaque's, started on «Celebrem!», or the Celebration's a late Claim interrupted) or a fail song (the last card's,
+   * started on its fail cue, or an earlier fail's), named once the runtime has said which, and whether it is far down.
+   */
+  checkMusic(run: CheckRun): CheckMusicInfo | null {
+    const mood = this.bed === 'victory' ? 'celebration' : this.holdMusic ? 'error' : null;
+    if (!mood) return null;
+    const track = mood === 'celebration' ? this.victoryTrack : this.failTrack;
+    return { mood, track: track && { ...track }, low: this.checkDucked(run) };
+  }
+
+  /**
+   * The music under the Check is far down now (the `checkDuck` effects): from the first reveal to the cue, a Review
+   * included (D191), and on the last card's plaque until its Celebration, unless its cue started a track at its level in
+   * the fanfare's place (F77: the duck lifts at once). A fail cue, a pass that isn't the last card's (`cancelCheck`) and a
+   * step back to no reveal bring it back up.
+   */
+  checkDucked(run: CheckRun): boolean {
+    const { revealed, cue } = run.info;
+    if (!revealed.length) return false;
+    if (cue == null) return true;
+    return cue === 'pass' && run.passAt != null && !run.opening?.started;
   }
 
   // ---------------------------------------------------------------------------------- the Desgraciat's finale
@@ -3858,14 +3887,19 @@ export class Show {
 
   /**
    * The runtime started a Hold music track (audio/holdmusic.ts onTrack): a Celebration's victory track is named in the
-   * state, with its cover (F23), as the Break's tracks are: `celebration.track`, and on the plaque `check.victory` (F77).
-   * Other moods are named by kind only.
+   * state, with its cover (F23), as the Break's tracks are: `celebration.track`, and with a Check `check.music` (F77), as
+   * a fail song is there. The intro tracks are named by kind only.
    */
   holdTrack(mood: 'error' | 'celebration' | 'intro', label: { title: string | null; artist: string | null; cover: string | null }): Effect[] {
+    if (!label.title) return this.flush();
+    const track = { title: label.title, artist: label.artist, cover: label.cover };
     // The victory track is the scene's music from its start: the Celebration's, or its plaque's when it has its own
     // fanfare (F77: it starts on «Celebrem!», before the Celebration).
-    if (mood === 'celebration' && this.bed === 'victory' && label.title) {
-      this.victoryTrack = { title: label.title, artist: label.artist, cover: label.cover };
+    if (mood === 'celebration' && this.bed === 'victory') {
+      this.victoryTrack = track;
+      this.emitState();
+    } else if (mood === 'error' && this.holdMusic) {
+      this.failTrack = track;
       this.emitState();
     }
     return this.flush();
