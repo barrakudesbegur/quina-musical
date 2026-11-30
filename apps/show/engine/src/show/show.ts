@@ -5039,7 +5039,9 @@ export class Show {
     // None at the doors, nor at round 1's intro (an older engine drew round 1 at boot: the round is then the intro's own).
     const previous = this.scene === 'before' || !this.roundInJournal || this.intro?.round === this.round.number ? null : this.round.number;
     const i = this.intro;
-    const next: RoundRef | null = i ? { number: i.round, kind: i.kind, cardType: i.cardType, side: i.side } : comingRound(this.plan, (previous ?? 0) + 1);
+    // After the night no round comes, even one the plan still has after an early end (its intro stays allowed, to undo
+    // an `endGame` by mistake: then that intro is the round after).
+    const next: RoundRef | null = i ? { number: i.round, kind: i.kind, cardType: i.cardType, side: i.side } : this.scene === 'after' ? null : comingRound(this.plan, (previous ?? 0) + 1);
     return { previous, next };
   }
 

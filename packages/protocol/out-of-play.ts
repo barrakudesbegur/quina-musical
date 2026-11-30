@@ -33,7 +33,8 @@ export interface OutOfPlay {
    * an older engine drew round 1's Queue at boot: its round is then the introduced round itself). */
   previous: number | null;
   /** The round after: the intro's round; else the plan's round `previous + 1` (round 1 at the doors); null after the
-   * night's last round. Without a plan: `previous + 1`, a normal round on its default card type, side 1. */
+   * night (ended early too: no round comes once it is over) and past the plan's last round. Without a plan:
+   * `previous + 1`, a normal round on its default card type, side 1. */
   next: RoundRef | null;
 }
 
@@ -83,7 +84,7 @@ export function outOfPlayOf(state: OutOfPlayFields, plan?: PlannedRounds | null)
     case 'before':
       return { previous: null, next: comingRound(plan, 1) };
     case 'after':
-      return { previous: started, next: comingRound(plan, (started ?? 0) + 1) };
+      return { previous: started, next: null };
   }
 }
 

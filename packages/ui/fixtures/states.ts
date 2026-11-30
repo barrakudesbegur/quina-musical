@@ -984,9 +984,9 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   },
   after: (now) => {
     const s = baseState(now);
-    // The night ended after Quina 3, so the sample plan's round 4 is still the round after (`endGame` by mistake: its
-    // intro is allowed here). A night that ends after the plan's last round has none (celebrationLastEnd).
-    return { state: withFlow(s, { ...outOfPlay(s, 3, planned(4)), scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null }) };
+    // The night ended after Quina 3, early: no round comes after the night, though the sample plan has a round 4 (an
+    // `endGame` by mistake is undone by its intro, still allowed here).
+    return { state: withFlow(s, { ...outOfPlay(s, 3, null), scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null }) };
   },
   pause: (now) => {
     const s = baseState(now);

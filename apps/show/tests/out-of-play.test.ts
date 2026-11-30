@@ -24,6 +24,7 @@ import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
 import type { Effect, Env } from '../engine/src/show/show.ts';
 import { seededRandom as seededRandomFrom } from '../engine/src/rng.ts';
 import { setup, songs, allCards, type Harness } from './support/harness.ts';
+import { gameRound } from '../../admin/logic/game-round.ts';
 
 const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMap((e) => (e.type === 'journal' ? [e.entry] : []));
 const rejected = (effects: readonly Effect[]) => effects.filter((e) => e.type === 'reject').map((e) => e.reason);
@@ -146,11 +147,17 @@ dataTest('a night through every scene: out of play at the doors, at an intro, in
   expectOutOfPlay("round 2's Shuffle", shuffled, NIGHT, null);
   assert.deepEqual(roundOnScreen(shuffled, NIGHT), { number: 2, kind: 'desgraciat' });
 
-  // After the night, ended by hand mid-way: round 3 is still the round after (its intro is allowed there).
+  // After the night, ended by hand mid-way: no round after it, though the plan has a round 3 (Admin read «Propera quina ·
+  // Quina 3» after the night, the 0.1.8 verify); the cards count for none.
   h.send('endGame');
   const after = h.show.snapshot();
-  expectOutOfPlay('after, with a round after', after, NIGHT, { previous: 2, next: comingRound(NIGHT, 3) });
+  expectOutOfPlay('after, ended early', after, NIGHT, { previous: 2, next: null });
   assert.equal(roundOnScreen(after, NIGHT), null, 'the end names no round (D365)');
+  assert.deepEqual(gameRound(after, NIGHT), { coming: true, round: null }, "Admin's «Estat del show» names no round to come");
+  assert.equal(after.cards.validCount, 0);
+  // An `endGame` by mistake is undone by round 3's intro, which is then the round after.
+  assert.deepEqual(rejected(h.send('roundIntro', { number: 3, kind: 'normal' })), []);
+  expectOutOfPlay("round 3's intro after the night", h.show.snapshot(), NIGHT, { previous: 2, next: comingRound(NIGHT, 3) });
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record(), 'nothing new journaled: the record is the replay');
 });
 

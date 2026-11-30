@@ -281,6 +281,8 @@
 .header__panel--time {
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
+  /* Its times size themselves on its width (below): the upright tablet's panel is narrower than they are */
+  container-type: inline-size;
 }
 
 @media (min-width: 48rem) {
@@ -328,10 +330,16 @@
   white-space: nowrap;
 }
 
+/* The clock and the two ends («12:59pm», «⚑ 12:59 pm», their widest) never run out of the time panel (the 0.1.8
+   verify: «12:00 pm» ran into its border on the upright tablet, 820 × 1180, whose header layout is Q17): where the panel
+   has less room than their full sizes take (about 14.5rem), their text shrinks with its width (100cqi), down to 60 %.
+   2.25rem is what doesn't shrink (the end's icon and the gap between the two); each slope is its size over the 12.25rem
+   (196 px) the text takes at full size. Elsewhere they keep their sizes; the phone's own sizes come later. With the
+   Drift chip (in play) the upright panel still has no room for the chip: Q17. */
 .header__clock {
   font-family: var(--font-display);
   text-transform: none; /* a clock: its am/pm keeps its case (D114) */
-  font-size: var(--text-2xl);
+  font-size: clamp(calc(0.6 * var(--text-2xl)), calc((100cqi - 2.25rem) * 0.2), var(--text-2xl));
   font-weight: var(--font-weight-strong);
   line-height: 1;
   white-space: nowrap;
@@ -339,14 +347,14 @@
 }
 
 .header__period {
-  font-size: var(--text-lg);
+  font-size: clamp(calc(0.6 * var(--text-lg)), calc((100cqi - 2.25rem) * 0.11), var(--text-lg));
 }
 
 .header__ends {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  font-size: 1.125rem;
+  font-size: clamp(calc(0.6 * 1.125rem), calc((100cqi - 2.25rem) * 0.09), 1.125rem);
   font-weight: var(--font-weight-strong);
   line-height: 1;
 }
