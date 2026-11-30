@@ -30,9 +30,10 @@ export async function freePort(): Promise<number> {
 /**
  * Start `wrangler dev`; resolves once /api/health answers. `port` lets a test start it on a port chosen earlier.
  * `media` keeps the R2 binding (a local bucket) for the media sync; without it the Worker runs as a cloud with no
- * bucket. `assets` serves another static folder than dist/.
+ * bucket. `assets` serves another static folder than dist/. `vars` are more bindings (test-only secrets among them),
+ * as `--var` passes them, so a test never depends on a .dev.vars file.
  */
-export async function startDevServer({ port, persistTo, media = false, assets }: { port?: number; persistTo?: string; media?: boolean; assets?: string } = {}): Promise<DevServer> {
+export async function startDevServer({ port, persistTo, media = false, assets, vars = {} }: { port?: number; persistTo?: string; media?: boolean; assets?: string; vars?: Record<string, string> } = {}): Promise<DevServer> {
   const chosen = port ?? (await freePort());
   const inspector = await freePort(); // its own debugger port, so several dev servers can run at once (parallel tests)
   const state = persistTo ?? fs.mkdtempSync(path.join(os.tmpdir(), 'quina-cloud-'));
@@ -59,6 +60,7 @@ export async function startDevServer({ port, persistTo, media = false, assets }:
   }
   // Another static folder than dist/ (tools/e2e assembles its own build, so a deploy's dist/ is never touched).
   if (assets) config.push('--assets', assets);
+  for (const [name, value] of Object.entries(vars)) config.push('--var', `${name}:${value}`);
   const child: ChildProcess = spawn(
     process.execPath,
     [wrangler, 'dev', ...config, '--port', String(chosen), '--inspector-port', String(inspector), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ACCESS_DEV:true', '--log-level', 'warn', '--show-interactive-dev-session=false'],
