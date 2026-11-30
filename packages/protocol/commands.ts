@@ -132,6 +132,14 @@ export const COMMANDS = Object.freeze({
    * they were. Journaled as `cards.set` with the merged list.
    */
   addCardsInPlay: { ranges: { type: 'string', maxLength: 2000 } },
+  /**
+   * Take cards out of the cards in play («Cartrons venuts»' «Treu»: a card entered by mistake), as ranges like
+   * `addCardsInPlay`'s: the engine takes out only the typed ones, so two consoles at once keep each other's changes. A
+   * number that isn't printed refuses the whole command as `invalid` (`detail`: those numbers, as ranges); numbers not in
+   * play are fine, and the state's `cards.lastRemove` says which were taken out and which weren't in. Journaled as
+   * `cards.set` with what is left ("" once none are), only when something was taken out.
+   */
+  removeCardsInPlay: { ranges: { type: 'string', maxLength: 2000 } },
   /** Run the round's public, tie-free Shuffle (scene `roundStart`, `shuffle.scheduled`); the scene becomes
    * `play` when it ends, and the first Next waits for it. Without `number`/`kind`: the introduced round's
    * (`roundIntro`), else the next one. */

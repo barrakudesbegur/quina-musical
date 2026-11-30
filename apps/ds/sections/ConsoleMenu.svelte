@@ -1,8 +1,8 @@
 <!--
   The console's new pieces of 27 Nov (the console helpers: D228, D229, D234, D237), drawn with the real components and
   presets, so the boards can be redrawn from them: the Descans' music picker, the menu's «Sons automàtics», «Prova de
-  so» (with a step whose automatic sound is off) and «Cartrons venuts» (on `addCardsInPlay`: the engine's answer and
-  refusal), and a two-level button held on another console (the lock mirror, `twoLevelHeld`), as HoldModeButton draws
+  so» (with a step whose automatic sound is off) and «Cartrons venuts» (on `addCardsInPlay` and `removeCardsInPlay`: the
+  engine's answers and refusal), and a two-level button held on another console (the lock mirror, `twoLevelHeld`), as HoldModeButton draws
   it. Console only. Captions in English with GLOSSARY.md's terms; the words are UI content, so Catalan.
 -->
 <script lang="ts">
@@ -49,6 +49,17 @@
     return true;
   }
 
+  /** The engine's `removeCardsInPlay`, as the live example's echo: the typed cards in play go (`cards.lastRemove`). */
+  function engineRemove(ranges: string): boolean {
+    const typed = new Set(parseCardRanges(ranges));
+    const have = parseCardRanges(inPlay);
+    const removed = have.filter((id) => typed.has(id));
+    const notIn = [...typed].filter((id) => !have.includes(id));
+    inPlay = formatCardRanges(have.filter((id) => !typed.has(id)));
+    outcome = { kind: 'removed', removed: formatCardRanges(removed), removedCount: removed.length, notIn: formatCardRanges(notIn), notInCount: notIn.length };
+    return true;
+  }
+
   /** What HoldModeButton passes while the button is held on another console (D234). */
   const heldLook = (name: string) => ({ disabled: true, badge: { icon: 'lock' as const, label: S.cluster.heldElsewhereLong(name) }, note: S.cluster.heldElsewhere(name) });
   const mobilAdmin = CONSOLE.labelPresets[1];
@@ -88,20 +99,28 @@
     {@render cell('the last kind, «Bombo»: «Següent» disabled (the test doesn’t wrap). Its automatic sound, «Tics del bombo», is off above: the test plays it anyway, and the step says «apagat a Sons automàtics» (an orange note, NOTICES.autoSoundOff)', t3)}
   </div>
 
-  <h3>D234 · «Cartrons venuts» (the menu, under «La nit»; `addCardsInPlay`, the engine merges)</h3>
+  <h3>D234 · «Cartrons venuts» (the menu, under «La nit»; `addCardsInPlay`, the engine merges; «Treu»: `removeCardsInPlay`)</h3>
   <div class="ds-gallery__grid">
-    {#snippet c1()}<CardsAdd {inPlay} {count} {rules} {outcome} onadd={engineAdd} />{/snippet}
-    {@render cell('live: type «441-450, 205» and «Afegeix»: the hint previews, then the engine’s answer (cards.lastAdd) empties the field and the green Notice says what joined and what was in already', c1)}
-    {#snippet c2()}<CardsAdd inPlay="" count={0} {rules} disabled onadd={() => false} />{/snippet}
-    {@render cell('empty: none in play yet; «Afegeix» disabled (offline, or nothing typed)', c2)}
-    {#snippet c3()}<CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="441-450, 205" onadd={() => false} />{/snippet}
-    {@render cell('preview: what «Afegeix» would add, and how many are in play already', c3)}
-    {#snippet c4()}<CardsAdd inPlay="1-210, 400-440" count={251} rules={unknownCatalogue} value="450, 4500-4502" outcome={{ kind: 'refused', error: refusalError('4500-4502') }} onadd={() => false} />{/snippet}
-    {@render cell('error: the engine refused the add (invalid: 4500–4502 aren’t printed; here the catalogue isn’t loaded, so it couldn’t say before). The numbers stay; the hint is red until the field is typed in again. With the catalogue, the same red comes before sending, once the field is left or «Afegeix» pressed, never while typing', c4)}
-    {#snippet c5()}<CardsAdd inPlay="1-210, 300-302, 400-440" count={254} {rules} outcome={{ kind: 'added', added: '300-302', addedCount: 3, alreadyIn: '205', alreadyCount: 1 }} onadd={() => false} />{/snippet}
+    {#snippet c1()}<CardsAdd {inPlay} {count} {rules} {outcome} onadd={engineAdd} onremove={engineRemove} />{/snippet}
+    {@render cell('live: type «441-450, 205» and «Afegeix», or «205» and «Treu»: the hint previews, then the engine’s answer (cards.lastAdd, cards.lastRemove) empties the field and the green Notice says what changed', c1)}
+    {#snippet c2()}<CardsAdd inPlay="" count={0} {rules} disabled removeDisabled onadd={() => false} onremove={() => false} />{/snippet}
+    {@render cell('empty: none in play yet; «Afegeix» and «Treu» disabled (offline, or nothing typed)', c2)}
+    {#snippet c3()}<CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="441-450, 205" onadd={() => false} onremove={() => false} />{/snippet}
+    {@render cell('preview: what «Afegeix» would add and how many are in play already, then what «Treu» would take out', c3)}
+    {#snippet c7()}<CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="400-402" onadd={() => false} onremove={() => false} />{/snippet}
+    {@render cell('preview, all in play already: only what «Treu» would take out («Afegeix» pressed now says «Ja són tots en joc», in red)', c7)}
+    {#snippet c4()}<CardsAdd inPlay="1-210, 400-440" count={251} rules={unknownCatalogue} value="450, 4500-4502" outcome={{ kind: 'refused', error: refusalError('4500-4502') }} onadd={() => false} onremove={() => false} />{/snippet}
+    {@render cell('error: the engine refused the add (invalid: 4500–4502 aren’t printed; here the catalogue isn’t loaded, so it couldn’t say before). The numbers stay; the hint is red until the field is typed in again. With the catalogue, the same red comes before sending, once the field is left or a button pressed, never while typing', c4)}
+    {#snippet c8()}<CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="452" outcome={{ kind: 'refused', error: { kind: 'notIn', ranges: '452', count: 1 } }} onadd={() => false} onremove={() => false} />{/snippet}
+    {@render cell('error: «Treu» pressed with none of the typed cards in play (several: «Cap d’aquests cartrons no és en joc»); the console says so itself and sends nothing (drawn here through `outcome`, as no prop presses the button)', c8)}
+    {#snippet c5()}<CardsAdd inPlay="1-210, 300-302, 400-440" count={254} {rules} outcome={{ kind: 'added', added: '300-302', addedCount: 3, alreadyIn: '205', alreadyCount: 1 }} onadd={() => false} onremove={() => false} />{/snippet}
     {@render cell('done: three joined, one was in already', c5)}
-    {#snippet c6()}<CardsAdd inPlay="1-210, 400-450" count={261} {rules} outcome={{ kind: 'added', added: '', addedCount: 0, alreadyIn: '441-450', alreadyCount: 10 }} onadd={() => false} />{/snippet}
+    {#snippet c6()}<CardsAdd inPlay="1-210, 400-450" count={261} {rules} outcome={{ kind: 'added', added: '', addedCount: 0, alreadyIn: '441-450', alreadyCount: 10 }} onadd={() => false} onremove={() => false} />{/snippet}
     {@render cell('done, nothing new: another console added them a moment before (the engine merges both)', c6)}
+    {#snippet c9()}<CardsAdd inPlay="1-210, 403-440" count={248} {rules} outcome={{ kind: 'removed', removed: '400-402', removedCount: 3, notIn: '455', notInCount: 1 }} onadd={() => false} onremove={() => false} />{/snippet}
+    {@render cell('taken out: three went, one wasn’t in play (the same green Notice and fade, cards-added)', c9)}
+    {#snippet c10()}<CardsAdd inPlay="1-210, 403-440" count={248} {rules} outcome={{ kind: 'removed', removed: '', removedCount: 0, notIn: '400-402', notInCount: 3 }} onadd={() => false} onremove={() => false} />{/snippet}
+    {@render cell('taken out, nothing left to take: another console took them out a moment before', c10)}
   </div>
 
   <h3>D234 · A two-level button held on another console (the lock mirror: `twoLevelHeld`)</h3>

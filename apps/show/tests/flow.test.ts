@@ -68,7 +68,7 @@ const lastClaimId = (h: Harness) => {
 // ---------------------------------------------------------------------------------------- the scene rules
 test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
   // The rehearsal test tools too (TEST_COMMANDS, gated by the relay's --test and the page's relay.mode).
-  const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'revealPrizes', 'twoLevelHold', 'testReset', 'testJump'];
+  const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'removeCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'revealPrizes', 'twoLevelHold', 'testReset', 'testJump'];
   const PLAY: CommandName[] = ['next', 'back', 'hold', 'suspense', 'confirmLine'];
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [

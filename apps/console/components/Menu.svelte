@@ -10,9 +10,9 @@
     «Proves» (TestsPanel), only while the relay runs with `--test`. The night's setup checklist is the Mac app's
     (Comprovacions › Preparació, F1).
   The remote's card also has the shake gesture's switch (D144, D148; the Consola-Menu board). The night's card is
-  followed by «Cartrons venuts» (CardsAdd, D234). Under the three columns, across them: «Sons automàtics» (AutoSounds,
-  D237; the «Última volta» and voices switches live there now), «Prova de so» (SoundTest, D229) and the volume sliders
-  (VolumeSliders; D139).
+  followed by «Cartrons venuts» (CardsAdd, D234: «Afegeix» the sold cards, «Treu» one entered by mistake). Under the
+  three columns, across them: «Sons automàtics» (AutoSounds, D237; the «Última volta» and voices switches live there
+  now), «Prova de so» (SoundTest, D229) and the volume sliders (VolumeSliders; D139).
   Panic and "Acabar la nit" sit apart at the bottom, in a danger zone under a hazard stripe.
   The design system's Sheet (packages/ui/components, C3) from the right edge (origin side-right, hook menu-sheet): ✕
   «Tanca», Esc and a tap on the dimmed console outside it close it (light dismiss, the user's call of 28 Nov; the Wii
@@ -174,8 +174,10 @@
           count={snap.cards.inPlayCount}
           rules={{ known: model.padRules.known, max: CONSOLE.cardMax }}
           disabled={!model.can('addCardsInPlay')}
+          removeDisabled={!model.can('removeCardsInPlay')}
           outcome={model.cardsAddOutcome}
           onadd={(ranges) => model.addCards(ranges)}
+          onremove={(ranges) => model.removeCards(ranges)}
           spot={open && spotCards}
         />
       {/if}

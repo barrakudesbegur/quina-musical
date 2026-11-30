@@ -174,6 +174,11 @@ test('one whole show, every screen following', async ({ browser }) => {
   expect(remote.state?.next ?? null, 'no next song before the Shuffle').toBe(null);
   // The sold cards, before the round's «Barreja» (the runbook): the console's ☰ → «Cartrons venuts».
   await remote.command('addCardsInPlay', { ranges: '1-300' });
+  // «Treu» (removeCardsInPlay) takes one out, as for a card entered by mistake; «Afegeix» puts it back.
+  await remote.command('removeCardsInPlay', { ranges: '300' });
+  await remote.until('card 300 taken out', (s) => s.cards.inPlay === '1-299' && s.cards.lastRemove?.removed === '300');
+  await remote.command('addCardsInPlay', { ranges: '300' });
+  await remote.until('card 300 back', (s) => s.cards.inPlay === '1-300');
   // «Barreja» on the console, the cluster's big button (F2): the Queue is drawn there, in public.
   await consolePage.getByTestId('shuffle').click();
   const shuffled = await remote.until('the Shuffle drawn', (s) => s.shuffle !== null && s.shuffle.round === 1);

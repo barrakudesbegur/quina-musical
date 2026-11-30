@@ -882,6 +882,8 @@ export class Show {
   cardsInPlay: number[] = [];
   /** The last `addCardsInPlay` taken (D234): the state's `cards.lastAdd`. Not journaled. */
   cardsLastAdd: { reqId: string; added: string; alreadyIn: string } | null = null;
+  /** The last `removeCardsInPlay` taken: the state's `cards.lastRemove`. Not journaled. */
+  cardsLastRemove: { reqId: string; removed: string; notIn: string } | null = null;
   /** Out of play (F73), the cards in play valid for the round after, by what they were counted for. */
   comingValid: { key: string; count: number } | null = null;
   phaseModel: PhaseModel = { kind: 'line', start: 0, seed: 0, valid: [], plan: null };
@@ -1236,6 +1238,9 @@ export class Show {
       }
       case 'addCardsInPlay':
         this.addCards(reqId, c.ranges);
+        break;
+      case 'removeCardsInPlay':
+        this.removeCards(reqId, c.ranges);
         break;
       case 'newRound': {
         // Default: the introduced round; in `before`, round 1 again (the Game has not started); else the next.
@@ -2131,15 +2136,8 @@ export class Show {
    * merged list, only when something joined.
    */
   addCards(reqId: string, ranges: string) {
-    let ids: number[];
-    try {
-      ids = parseCardRanges(ranges);
-    } catch (error) {
-      return this.reject(reqId, 'addCardsInPlay', 'invalid', error instanceof Error ? error.message : String(error));
-    }
-    if (!ids.length) return this.reject(reqId, 'addCardsInPlay', 'invalid', 'no card numbers');
-    const unknown = this.unknownCards(ids);
-    if (unknown.length) return this.reject(reqId, 'addCardsInPlay', 'invalid', formatCardRanges(unknown));
+    const ids = this.typedCards(reqId, 'addCardsInPlay', ranges);
+    if (!ids) return;
     const have = new Set(this.cardsInPlay);
     const added = ids.filter((id) => !have.has(id));
     const merged = formatCardRanges([...this.cardsInPlay, ...added].sort((a, b) => a - b));
@@ -2151,6 +2149,52 @@ export class Show {
     this.setCards(merged);
     this.journal({ kind: 'cards.set', ranges: merged });
     this.cardsChanged();
+  }
+
+  /**
+   * Take cards out of the cards in play («Cartrons venuts»' «Treu»: one entered by mistake): only the typed ones, so two
+   * consoles at once keep each other's changes. Refused whole as `addCards` is (bad ranges, no numbers, a number that
+   * isn't printed: a slip like 4500 for 450), or when what is left would no longer fit in a `cards.set` (a range split in
+   * two grows). Typed numbers not in play are fine (`cards.lastRemove` names them). Journaled as `cards.set` with what is
+   * left ("" once none are), only when something was taken out; the round's Phase follows, as for any change.
+   */
+  removeCards(reqId: string, ranges: string) {
+    const ids = this.typedCards(reqId, 'removeCardsInPlay', ranges);
+    if (!ids) return;
+    const typed = new Set(ids);
+    const have = new Set(this.cardsInPlay);
+    const removed = ids.filter((id) => have.has(id));
+    const left = formatCardRanges(this.cardsInPlay.filter((id) => !typed.has(id)));
+    if (removed.length && left.length > COMMANDS.setCardsInPlay.ranges.maxLength) {
+      return this.reject(reqId, 'removeCardsInPlay', 'invalid', `the cards in play would no longer fit in ${COMMANDS.setCardsInPlay.ranges.maxLength} characters`);
+    }
+    this.cardsLastRemove = { reqId, removed: formatCardRanges(removed), notIn: formatCardRanges(ids.filter((id) => !have.has(id))) };
+    if (!removed.length) return;
+    this.setCards(left);
+    this.journal({ kind: 'cards.set', ranges: left });
+    this.cardsChanged();
+  }
+
+  /** The cards an add or a remove names, sorted; null once it is refused `invalid`: ranges that can't be read, none, or
+   * numbers that aren't printed (`detail`: those numbers, as ranges). */
+  typedCards(reqId: string, cmd: 'addCardsInPlay' | 'removeCardsInPlay', ranges: string): number[] | null {
+    let ids: number[];
+    try {
+      ids = parseCardRanges(ranges);
+    } catch (error) {
+      this.reject(reqId, cmd, 'invalid', error instanceof Error ? error.message : String(error));
+      return null;
+    }
+    if (!ids.length) {
+      this.reject(reqId, cmd, 'invalid', 'no card numbers');
+      return null;
+    }
+    const unknown = this.unknownCards(ids);
+    if (unknown.length) {
+      this.reject(reqId, cmd, 'invalid', formatCardRanges(unknown));
+      return null;
+    }
+    return ids;
   }
 
   /** The cards in play changed: the round in play's Phase follows them. Out of play (F73) they are the round after's
@@ -5133,6 +5177,7 @@ export class Show {
         phaseSource: this.game.phaseOverride ? 'override' : !out && this.phaseModel.plan ? 'cards' : 'none',
         climbingTo: out ? (coming ? firstClimb(coming.kind) : 'line') : this.phaseModel.kind,
         lastAdd: this.cardsLastAdd ? { ...this.cardsLastAdd } : null,
+        lastRemove: this.cardsLastRemove ? { ...this.cardsLastRemove } : null,
       },
       possibleWinners: out ? { line: [], bingo: [] } : this.possibleWinners(),
       future: out ? null : this.future(),

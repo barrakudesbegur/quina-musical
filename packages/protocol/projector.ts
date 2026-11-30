@@ -66,7 +66,7 @@ export function projectorState(s: ShowState): ShowState {
     game: { ...s.game, phaseOverride: null, nextRecipe: null },
     phase: PHASE_PLACEHOLDER,
     heat: null,
-    cards: { inPlay: '', inPlayCount: 0, validCount: 0, phaseSource: 'none', climbingTo: s.cards.climbingTo, lastAdd: null },
+    cards: { inPlay: '', inPlayCount: 0, validCount: 0, phaseSource: 'none', climbingTo: s.cards.climbingTo, lastAdd: null, lastRemove: null },
     possibleWinners: { line: [], bingo: [] },
     future: null,
     standing: null,

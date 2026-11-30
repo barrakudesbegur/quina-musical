@@ -162,6 +162,13 @@ export interface CardsInfo {
    * restart forgets it. Optional in the type only.
    */
   lastAdd?: { reqId: string; added: string; alreadyIn: string } | null;
+  /**
+   * The last `removeCardsInPlay` the engine took («Cartrons venuts»' «Treu»), for the console that sent it (its `reqId`):
+   * `removed`, the numbers taken out of the cards in play, and `notIn`, those that weren't in play (a second console may
+   * have taken them out a moment before), each as ranges ("" for none). Null until one; not journaled. Optional in the
+   * type only.
+   */
+  lastRemove?: { reqId: string; removed: string; notIn: string } | null;
 }
 
 export interface PossibleWinner {

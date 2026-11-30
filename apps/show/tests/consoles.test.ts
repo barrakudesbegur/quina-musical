@@ -1,6 +1,6 @@
 // Several consoles at once (D234): the presenters' tablet, the tech's laptop, a Wii's console. Adding sold cards
-// merges, so two consoles adding at the same moment keep both; a two-level button held on one shows locked on the
-// others (the lock mirror), the relay saying which console sent each command.
+// merges, so two consoles adding at the same moment keep both, and «Treu» takes out only the typed cards; a two-level
+// button held on one shows locked on the others (the lock mirror), the relay saying which console sent each command.
 import nodeTest from 'node:test';
 import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
@@ -74,6 +74,119 @@ test('D234: addCardsInPlay is journaled as cards.set with the merged list, as se
   const record = replayJournal(journalOf(h.log));
   assert.equal(record.cardsInPlay, '1-100, 400-450, 460');
   assert.equal(setup({ seed: 4, cards: allCards, restore: record }).show.snapshot().cards.inPlay, '1-100, 400-450, 460');
+});
+
+// ---- «Treu»: removeCardsInPlay ---------------------------------------------------------------------------------
+test('removeCardsInPlay takes the typed cards out of the cards in play and says which went and which weren’t in', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-100, 400-450' });
+  h.send('unlock');
+  const one = makeCommand('removeCardsInPlay', { ranges: '450' });
+  const [set] = journalOf(h.dispatch(one)).filter((e) => e.kind === 'cards.set');
+  assert.equal(set?.kind === 'cards.set' && set.ranges, '1-100, 400-449', 'journaled as cards.set with what is left');
+  assert.deepEqual(cardsOf(h).lastRemove, { reqId: one.reqId, removed: '450', notIn: '' });
+  assert.equal(cardsOf(h).inPlayCount, 100 + 50);
+  // Some in play, some not: only those in play go.
+  const some = makeCommand('removeCardsInPlay', { ranges: '400-402, 455' });
+  h.dispatch(some);
+  assert.deepEqual(cardsOf(h).lastRemove, { reqId: some.reqId, removed: '400-402', notIn: '455' });
+  assert.equal(cardsOf(h).inPlay, '1-100, 403-449');
+  // A split range: what is left is written back as ranges.
+  h.send('removeCardsInPlay', { ranges: '50' });
+  assert.equal(cardsOf(h).inPlay, '1-49, 51-100, 403-449');
+  assert.deepEqual(h.show.cardsInPlay, parseCardRanges('1-49, 51-100, 403-449'));
+  assert.equal(cardsOf(h).lastAdd, null, 'an add’s answer is its own field');
+  // It replays, as an add does.
+  const record = replayJournal(journalOf(h.log));
+  assert.equal(record.cardsInPlay, '1-49, 51-100, 403-449');
+  assert.equal(setup({ seed: 4, cards: allCards, restore: record }).show.snapshot().cards.inPlay, '1-49, 51-100, 403-449');
+});
+
+test('removeCardsInPlay with none of them in play: lastRemove says so, nothing changes, nothing journaled', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-100' });
+  h.send('unlock');
+  const none = makeCommand('removeCardsInPlay', { ranges: '400-402' });
+  const out = h.dispatch(none);
+  assert.deepEqual(rejected(out), []);
+  assert.deepEqual(journalOf(out), []);
+  assert.deepEqual(cardsOf(h).lastRemove, { reqId: none.reqId, removed: '', notIn: '400-402' });
+  assert.equal(cardsOf(h).inPlay, '1-100');
+});
+
+test('removeCardsInPlay refuses numbers that aren’t printed, whole, as an add does, and nothing changes', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-100' });
+  h.send('unlock');
+  const max = Math.max(...allCards.map((c) => c.id));
+  const out = h.send('removeCardsInPlay', { ranges: `50, ${max + 1}` });
+  assert.deepEqual(rejected(out), ['invalid']);
+  assert.equal(rejection(out)?.type === 'reject' && rejection(out)?.detail, `${max + 1}`, 'the unprinted numbers, as ranges');
+  assert.equal(rejection(out)?.type === 'reject' && rejection(out)?.cmd, 'removeCardsInPlay');
+  assert.deepEqual(journalOf(out), []);
+  assert.equal(cardsOf(h).inPlay, '1-100');
+  assert.deepEqual(rejected(h.send('removeCardsInPlay', { ranges: '12a' })), ['invalid'], 'not a range');
+  assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'removeCardsInPlay', reqId: 'r', ranges: '' })), ['invalid'], 'empty');
+  assert.deepEqual(rejected(h.send('removeCardsInPlay', { ranges: ' , ' })), ['invalid'], 'no numbers');
+  assert.equal(cardsOf(h).lastRemove, null);
+});
+
+test('removeCardsInPlay refuses what would leave a list too long for a cards.set (a split range grows), and nothing changes', () => {
+  // No catalogue loaded: any number is a card. 181 ranges of three, 1989 characters; each middle taken out adds one.
+  const triples = Array.from({ length: 181 }, (_, k) => `${1000 + 4 * k}-${1002 + 4 * k}`).join(', ');
+  const middles = (n: number) => Array.from({ length: n }, (_, k) => 1001 + 4 * k).join(', ');
+  const h = setup({ seed: 3, cardsInPlay: triples });
+  h.send('unlock');
+  const out = h.send('removeCardsInPlay', { ranges: middles(12) });
+  assert.deepEqual(rejected(out), ['invalid']);
+  assert.match(String(rejection(out)?.type === 'reject' && rejection(out)?.detail), /no longer fit in 2000/);
+  assert.deepEqual(journalOf(out), []);
+  assert.equal(cardsOf(h).inPlay, triples);
+  assert.deepEqual(rejected(h.send('removeCardsInPlay', { ranges: middles(11) })), [], 'exactly 2000 characters left');
+  assert.equal(cardsOf(h).inPlay.length, 2000);
+});
+
+test('removeCardsInPlay of the last cards in play journals cards.set "" and the round’s Phase follows (no valid cards)', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-100' });
+  h.send('unlock');
+  assert.ok(cardsOf(h).validCount > 0);
+  assert.equal(cardsOf(h).phaseSource, 'cards');
+  const [set] = journalOf(h.send('removeCardsInPlay', { ranges: '1-100' })).filter((e) => e.kind === 'cards.set');
+  assert.equal(set?.kind === 'cards.set' && set.ranges, '');
+  const cards = cardsOf(h);
+  assert.deepEqual([cards.inPlay, cards.inPlayCount, cards.validCount, cards.phaseSource], ['', 0, 0, 'none']);
+  assert.equal(h.show.snapshot().heat, null, 'no Heat without valid cards in play');
+  assert.equal(h.show.phaseModel.valid.length, 0, 'the Phase rebuilt with none');
+  assert.equal(replayJournal(journalOf(h.log)).cardsInPlay, '');
+  // They come back with «Afegeix».
+  h.send('addCardsInPlay', { ranges: '1-100' });
+  assert.equal(cardsOf(h).phaseSource, 'cards');
+});
+
+test('removeCardsInPlay from two consoles at once: the first takes them out, the second hears they weren’t in', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-100, 400-450' });
+  h.send('unlock');
+  const tablet = makeCommand('removeCardsInPlay', { ranges: '400-402' });
+  const laptop = makeCommand('removeCardsInPlay', { ranges: '400-402' });
+  assert.equal(journalOf(h.dispatch(tablet)).length, 1);
+  assert.deepEqual(journalOf(h.dispatch(laptop)), [], 'nothing left to take out');
+  assert.deepEqual(cardsOf(h).lastRemove, { reqId: laptop.reqId, removed: '', notIn: '400-402' });
+  assert.equal(cardsOf(h).inPlay, '1-100, 403-450');
+  // An add and a remove from two consoles: each keeps the other's change, and each answer names its own reqId.
+  const add = makeCommand('addCardsInPlay', { ranges: '460' });
+  const remove = makeCommand('removeCardsInPlay', { ranges: '450' });
+  h.dispatch(add);
+  h.dispatch(remove);
+  assert.equal(cardsOf(h).inPlay, '1-100, 403-449, 460');
+  assert.deepEqual(cardsOf(h).lastAdd, { reqId: add.reqId, added: '460', alreadyIn: '' });
+  assert.deepEqual(cardsOf(h).lastRemove, { reqId: remove.reqId, removed: '450', notIn: '' });
+});
+
+test('removeCardsInPlay passes the command check and is allowed in any scene, Pausa included', () => {
+  assert.ok(checkCommand(makeCommand('removeCardsInPlay', { ranges: '400-402' })).ok);
+  assert.equal(checkCommand({ v: 1, type: 'cmd', cmd: 'removeCardsInPlay', reqId: 'r', ranges: 'x'.repeat(2001) }).ok, false, 'too long');
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-100' });
+  h.send('unlock');
+  h.send('pause', { on: true });
+  assert.deepEqual(rejected(h.send('removeCardsInPlay', { ranges: '100' })), []);
+  assert.equal(cardsOf(h).inPlay, '1-99');
 });
 
 // ---- the lock mirror ------------------------------------------------------------------------------------------

@@ -928,24 +928,33 @@ export const S = {
     } satisfies Record<SoundTestKind, string>,
   },
 
-  /** «Cartrons venuts» in the menu (D234; CardsAdd.svelte): add the cards sold on the night to the cards in play. */
+  /** «Cartrons venuts» in the menu (D234; CardsAdd.svelte): add the cards sold on the night to the cards in play, or
+   *  take out one entered by mistake («Treu»). */
   cardsAdd: {
     title: 'Cartrons venuts',
     inPlay: (count: number) => (count === 1 ? '1 cartró en joc' : `${count} cartrons en joc`),
     none: 'Encara no hi ha cap cartró en joc.',
-    field: 'Afegeix cartrons venuts',
+    field: 'Afegeix o treu cartrons',
     placeholder: '400-450, 452',
     hint: 'Un interval (400-450) o números solts, separats per comes.',
     add: 'Afegeix',
+    remove: 'Treu',
     preview: (count: number, ranges: string, already: number) =>
       `${count === 1 ? `S'hi afegirà el ${ranges}` : `S'hi afegiran ${count} cartrons: ${ranges}`}${already ? ` · ${already === 1 ? '1 ja hi era' : `${already} ja hi eren`}` : ''}`,
+    /** After the add preview, when some typed cards are in play: what «Treu» would take out instead. */
+    removeClause: (count: number, ranges: string) => ` · «Treu» en trauria ${count} (${ranges})`,
+    /** Every typed card is in play already: only «Treu» would do something. */
+    allIn: (count: number, ranges: string) => (count === 1 ? `Ja és en joc: «Treu» el trauria (${ranges})` : `Ja són en joc: «Treu» els trauria (${ranges})`),
     error: {
       token: (token: string) => `«${token}» no és ni un número ni un interval`,
       tooLarge: (token: string) => `«${token}» és un interval massa gran`,
       unknown: (ranges: string, count: number) => (count === 1 ? `El ${ranges} no és cap cartró imprès` : `No són cartrons impresos: ${ranges}`),
       already: 'Ja són tots en joc',
+      notIn: (ranges: string, count: number) => (count === 1 ? `El ${ranges} no és en joc` : "Cap d'aquests cartrons no és en joc"),
       tooLong: "La llista de cartrons en joc ja no hi cap: afegiu-los des de l'Admin",
+      tooLongRemove: "La llista de cartrons en joc ja no hi cabria: canvieu-la des de l'Admin",
       refused: "El show no els ha acceptat: torneu-ho a provar o afegiu-los des de l'Admin",
+      refusedRemove: "El show no els ha tret: torneu-ho a provar o canvieu la llista des de l'Admin",
     },
     /** The Notice once the engine has merged them (`cards.lastAdd`): what joined, what was in already (another console
      *  may have added them a moment before), and the cards in play now. */
@@ -954,6 +963,14 @@ export const S = {
       if (added.count === 0) return `${already.count === 1 ? `El ${already.ranges} ja hi era` : `Ja hi eren tots: ${already.ranges}`}. N'hi ha ${total} en joc.`;
       const joined = added.count === 1 ? `Afegit el ${added.ranges}` : `Afegits ${added.count} cartrons (${added.ranges})`;
       return `${joined}${already.count ? `; ${was}` : ''}. Ara n'hi ha ${total} en joc.`;
+    },
+    /** The Notice once the engine has taken them out (`cards.lastRemove`): what went, what wasn't in (another console may
+     *  have taken them out a moment before), and the cards in play now. */
+    removed: (removed: { count: number; ranges: string }, notIn: { count: number; ranges: string }, total: number) => {
+      const wasnt = notIn.count === 1 ? `el ${notIn.ranges} no hi era` : `${notIn.count} no hi eren (${notIn.ranges})`;
+      if (removed.count === 0) return `${notIn.count === 1 ? `El ${notIn.ranges} ja no hi era` : `Ja no hi eren: ${notIn.ranges}`}. N'hi ha ${total} en joc.`;
+      const went = removed.count === 1 ? `Tret el ${removed.ranges}` : `Trets ${removed.count} cartrons (${removed.ranges})`;
+      return `${went}${notIn.count ? `; ${wasnt}` : ''}. Ara n'hi ha ${total} en joc.`;
     },
   },
 
@@ -1048,6 +1065,7 @@ export const S = {
     setAutoSound: 'Sons automàtics',
     soundTest: 'Prova de so',
     addCardsInPlay: 'Cartrons venuts',
+    removeCardsInPlay: 'Treure cartrons',
     twoLevelHold: 'Parlem o Aguanta',
     testReset: 'Nova partida',
     testJump: 'Anar a la ronda',

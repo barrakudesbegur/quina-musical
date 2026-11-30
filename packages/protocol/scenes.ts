@@ -57,6 +57,7 @@ const RULES = {
   setVolume: 'any',
   setCardsInPlay: 'any',
   addCardsInPlay: 'any',
+  removeCardsInPlay: 'any',
   sfx: 'any',
   overrideNextRecipe: 'any',
   panic: 'any',

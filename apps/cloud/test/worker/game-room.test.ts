@@ -756,7 +756,7 @@ describe('the online projector screens (D300, M6)', () => {
     v, type: 'state', seq: 7, atMs, status: 'playing', pending: { kind: 'next' }, hold: null, holdMusic: false,
     current: { songId: 5, title: 'Ara sona', artist: 'X' }, beat: null, next: { songId: 900001, title: 'SECRET-NEXT-TITLE', artist: 'X' },
     queue: { length: 40, position: 3 }, round: { number: 1, kind: 'normal' }, game: { phaseOverride: 'final', nextRecipe: 'SECRET-RECIPE' },
-    phase: 'final', heat: 0.9, cards: { inPlay: '1-180', inPlayCount: 180, validCount: 170, phaseSource: 'cards', climbingTo: 'line', lastAdd: null },
+    phase: 'final', heat: 0.9, cards: { inPlay: '1-180', inPlayCount: 180, validCount: 170, phaseSource: 'cards', climbingTo: 'line', lastAdd: null, lastRemove: null },
     possibleWinners: { line: [{ cardId: 900003, lines: [0], completedBy: 900001 }], bingo: [] }, future: { lineAt: 4242 }, standing: { count: 4545, cardIds: [900005] },
     pace: { preset: 'normal', nudge: 1.3 }, schedule: { roundEndMs: 1, gameEndMs: 2, roundDriftSec: 3, gameDriftSec: 4 }, autoAtMs: 99,
     transition: null, suspense: null, landings: [], history: [{ recipe: 'R7', hookId: 'h-secret' }], scene: 'play', pause: null, shuffle: null, intro: null,

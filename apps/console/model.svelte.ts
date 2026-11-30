@@ -21,7 +21,7 @@ import { CONSOLE, DEFAULT_THEME, type Theme } from './config.ts';
 import { resolveLabel, resolveTheme, normalizeLabel } from './logic/device.ts';
 import { EMPTY_LANDING_LOG, countedSongs, recordLandings, roundCards, roundKey, type LandingLog } from './logic/future.ts';
 import { cardsInPlay } from './logic/possible-winners.ts';
-import { addAnswer, refusalError, type CardsAddOutcome } from './logic/cards-add.ts';
+import { addAnswer, refusalError, removeAnswer, type CardsAddOutcome } from './logic/cards-add.ts';
 import { LockPresses, NO_PRESSES, consoleIds, heldByOther, isLockRefusal, lockedBy, type LockSource, type OwnPresses } from './logic/two-level-lock.ts';
 import {
   addTyped,
@@ -165,11 +165,13 @@ export class ConsoleModel {
   finaleEditing = $state(false);
   /** The last step back inside a Check. */
   stepBack = $state.raw<StepBack | null>(null);
-  /** The engine's answer to this console's last «Cartrons venuts» add (CardsAdd.svelte shows it until the field is typed
-   *  in again): what joined and what was in already, or why it was refused. */
+  /** The engine's answer to this console's last «Cartrons venuts» add or remove (CardsAdd.svelte shows it until the
+   *  field is typed in again): what joined and what was in already, what was taken out and what wasn't in, or why it
+   *  was refused. */
   cardsAddOutcome = $state.raw<CardsAddOutcome | null>(null);
-  /** The add this console sent (its reqId), until the engine answers: `cards.lastAdd`, or a refusal. Not reactive. */
-  private cardsAddSent: string | null = null;
+  /** The add or remove this console sent last (its reqId), until the engine answers: `cards.lastAdd` or
+   *  `cards.lastRemove`, or a refusal. A new one takes the place of one still unanswered. Not reactive. */
+  private cardsSent: { reqId: string; cmd: 'addCardsInPlay' | 'removeCardsInPlay' } | null = null;
   /** The winner forms' text typed here, by claim (logic/winner-drafts.ts; F11): kept across snapshots and the forms'
    *  re-renders until the engine has it. Only the forms typed in have one. */
   winnerDrafts = $state.raw<ReadonlyMap<string, WinnerDraft>>(new Map());
@@ -317,11 +319,13 @@ export class ConsoleModel {
         if (kept) this.upcoming = kept;
       }
       if (event.type === 'state') {
-        // «Cartrons venuts»: the engine merged this console's add (`cards.lastAdd` names its reqId).
-        const answer = addAnswer(event.cards.lastAdd, this.cardsAddSent);
+        // «Cartrons venuts»: the engine merged this console's add (`cards.lastAdd` names its reqId), or took out its
+        // remove's (`cards.lastRemove`).
+        const sent = this.cardsSent;
+        const answer = sent && (sent.cmd === 'addCardsInPlay' ? addAnswer(event.cards.lastAdd, sent.reqId) : removeAnswer(event.cards.lastRemove, sent.reqId));
         if (answer) {
           this.cardsAddOutcome = answer;
-          this.cardsAddSent = null;
+          this.cardsSent = null;
         }
         this.landingLog = recordLandings(this.landingLog, event);
         this.followStanding(event);
@@ -596,9 +600,18 @@ export class ConsoleModel {
 
   /** «Cartrons venuts»' «Afegeix»: the typed cards go to the engine, which merges them (D234). False when not sent. */
   addCards(ranges: string): boolean {
-    const reqId = this.act('addCardsInPlay', { ranges });
+    return this.sendCards('addCardsInPlay', ranges);
+  }
+
+  /** «Cartrons venuts»' «Treu»: the typed cards go to the engine, which takes them out. False when not sent. */
+  removeCards(ranges: string): boolean {
+    return this.sendCards('removeCardsInPlay', ranges);
+  }
+
+  private sendCards(cmd: 'addCardsInPlay' | 'removeCardsInPlay', ranges: string): boolean {
+    const reqId = this.act(cmd, { ranges });
     if (reqId === null) return false;
-    this.cardsAddSent = reqId;
+    this.cardsSent = { reqId, cmd };
     this.cardsAddOutcome = null;
     return true;
   }
@@ -672,8 +685,8 @@ export class ConsoleModel {
     }
     // «Cartrons venuts»: numbers that aren't printed (`invalid`, named in its detail) go back to the field, in red,
     // privately; any other refusal is the usual toast.
-    if (rejection.cmd === 'addCardsInPlay' && rejection.reqId !== null && rejection.reqId === this.cardsAddSent) {
-      this.cardsAddSent = null;
+    if (rejection.reqId !== null && rejection.reqId === this.cardsSent?.reqId && rejection.cmd === this.cardsSent.cmd) {
+      this.cardsSent = null;
       if (rejection.reason === 'invalid') {
         this.cardsAddOutcome = { kind: 'refused', error: refusalError(rejection.detail) };
         return;

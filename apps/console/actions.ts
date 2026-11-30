@@ -156,6 +156,8 @@ export const MINI = {
   resumeUseSaved: { size: 's', label: S.resume.useSaved },
   /** «Cartrons venuts» (D234): adds the typed cards to the cards in play. */
   cardsAdd: { icon: 'plus', label: S.cardsAdd.add },
+  /** «Cartrons venuts»' «Treu»: takes the typed cards out of the cards in play (one entered by mistake). */
+  cardsRemove: { icon: 'minus', label: S.cardsAdd.remove },
   /** «Proves» (test runs only): go to the picked round, at its intro or after K songs. */
   testIntro: { icon: 'play', label: S.tests.intro },
   testPlay: { icon: 'skip', label: S.tests.play(0) },
