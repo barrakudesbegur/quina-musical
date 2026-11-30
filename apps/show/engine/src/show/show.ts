@@ -1359,8 +1359,9 @@ export class Show {
         return this.flush(); // nothing changed
       case 'getUpcoming':
         // PRIVATE, only when asked (D170): the order never rides on the state.
-        // Out of play (F73) it answers for the round after, whose Queue is drawn at its Shuffle: none yet.
-        this.emit({ type: 'upcoming', reqId, round: this.outOfPlayInfo()?.next?.number ?? this.round.number, position: this.position, songs: this.queueAhead() ? this.queue.slice(this.position + 1).map((id) => this.songRef(id)) : [] });
+        // Out of play (F73) it answers for the last round started (the state's round, which the consoles key answers by):
+        // none of its songs comes, and the round after's Queue is drawn at its Shuffle.
+        this.emit({ type: 'upcoming', reqId, round: this.round.number, position: this.position, songs: this.queueAhead() ? this.queue.slice(this.position + 1).map((id) => this.songRef(id)) : [] });
         return this.flush();
       case 'resumeAt':
         this.resumeAt(c);

@@ -212,6 +212,8 @@ dataTest('the F73 walk: out of play nothing of the ended round shows, the cards 
   assert.deepEqual(playFields(m.s), { ...NONE, validCount: 0, climbingTo: 'standing', ended: true }, m.name);
   assert.equal(m.s.outOfPlay?.next?.number, m.s.interval?.nextRound, 'the pin: the Break\'s round after');
   assert.equal(m.s.next, null);
+  const answer = h.send('getUpcoming').flatMap((e) => (e.type === 'emit' && e.message.type === 'upcoming' ? [e.message] : []));
+  assert.deepEqual(answer.map((a) => [a.round, a.songs.length]), [[1, 0]], "the songs to come: none of round 1 (the consoles key the answer by the state's round)");
   // Especial cards sold in the Break count for it at once; round 1's Phase is left as it ended.
   const ended = h.show.phaseModel.valid.length;
   h.send('addCardsInPlay', { ranges: '400-450' });
