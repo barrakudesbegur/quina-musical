@@ -12,7 +12,7 @@ import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
 import {
   APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputKind, outputs,
-  toUpload, type CheckFact, type OutputEntry, type ShowGame, type StepRun, type World,
+  toUpload, type CheckFact, type CloudWrites, type OutputEntry, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
 
@@ -292,17 +292,30 @@ function cloudLight(w: World): LightRead {
     const since = w.nowMs - (c.downSinceMs ?? w.nowMs);
     return { level: 'warn', message: T.light.cloudDown(since), short: T.menuShort.cloudDown, banners: [{ id: 'e3', level: 'warn', title: T.banner.e3, detail: T.banner.e3Detail, action: null }] };
   }
+  // E4c: the GameRoom's write breaker. Not the day's usage (that is E4b's, with its own banner beside this one): a loop
+  // in the cloud, which it contains by itself, so an AVÍS that says what it means for the night, never Workers Paid.
+  const writes = a.writes?.tripped ? writesBanner(w, a.writes) : null;
   if (a.usage?.level === 'fail') {
     return {
       level: 'fail', message: T.light.cloudUsage(a.usage.share), short: T.menuShort.cloudUsage(a.usage.share),
-      banners: [{ id: 'e4', level: 'fail', title: T.banner.e4b, detail: T.banner.e4bDetail(a.usage.share), action: button(T.banner.e4bAction, { do: 'url', url: 'https://dash.cloudflare.com/' }) }],
+      banners: [
+        { id: 'e4', level: 'fail', title: T.banner.e4b, detail: T.banner.e4bDetail(a.usage.share), action: button(T.banner.e4bAction, { do: 'url', url: 'https://dash.cloudflare.com/' }) },
+        ...(writes ? [writes] : []),
+      ],
     };
   }
+  if (writes) return { level: 'warn', message: T.light.cloudWrites, short: T.menuShort.cloudWrites, banners: [writes] };
   if (a.ms > CLOUD_SLOW_MS) return { level: 'warn', message: T.light.cloudSlow(a.ms), short: T.menuShort.cloudSlow, banners: [{ id: 'e4', level: 'warn', title: T.banner.e4a, detail: '', action: null }] };
   if (a.usage?.level === 'warn') {
     return { level: 'warn', message: T.light.cloudUsage(a.usage.share), short: T.menuShort.cloudUsage(a.usage.share), banners: [{ id: 'e4', level: 'warn', title: T.banner.e4warn(a.usage.share), detail: T.banner.e4warnDetail, action: null }] };
   }
   return ok(T.light.cloudOk(a.edition));
+}
+
+function writesBanner(w: World, writes: CloudWrites): AppBanner {
+  const agoMs = writes.trippedAtMs === null ? null : Math.max(0, w.nowMs - writes.trippedAtMs);
+  const top = writes.top ? { statement: writes.top.statement, rows: writes.top.rows + writes.top.skipped } : null;
+  return { id: 'e4c', level: 'warn', title: T.banner.e4c, detail: T.banner.e4cDetail(agoMs, top), action: null };
 }
 
 const screenConnected = (w: World, n: number): boolean => w.screens.find((s) => s.n === n)?.connected ?? false;
@@ -1063,6 +1076,6 @@ export function failures(v: AppView): { id: AppLightId; title: string; body: str
 }
 
 const BANNER_LIGHTS: Record<string, AppLightId> = {
-  e1: 'show', e1b: 'show', e11b: 'show', memory: 'show', e7: 'so', e8: 'so', e2: 'enllac', e2b: 'enllac', e5: 'enllac', e6: 'enllac', e3: 'nuvol', e4: 'nuvol', refused: 'nuvol', e13: 'consoles', e9: 'comandament',
+  e1: 'show', e1b: 'show', e11b: 'show', memory: 'show', e7: 'so', e8: 'so', e2: 'enllac', e2b: 'enllac', e5: 'enllac', e6: 'enllac', e3: 'nuvol', e4: 'nuvol', e4c: 'nuvol', refused: 'nuvol', e13: 'consoles', e9: 'comandament',
 };
 const bannerLight = (id: string): AppLightId | null => BANNER_LIGHTS[id] ?? (id.startsWith('e10-') ? 'pantalles' : null);

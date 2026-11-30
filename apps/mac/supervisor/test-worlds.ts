@@ -126,7 +126,7 @@ export function ready(): World {
     link: { child: 'off', status: null },
     cloud: {
       origin: 'https://quina.barrakudesbegur.org',
-      answer: { ok: true, refused: false, edition: '26', ms: 180, usage: { share: 0.12, level: 'pass' }, linkOnline: false, current: null },
+      answer: { ok: true, refused: false, edition: '26', ms: 180, usage: { share: 0.12, level: 'pass' }, linkOnline: false, writes: { tripped: false, trippedAtMs: null, top: null }, current: null },
       downSinceMs: null,
     },
     remote: null,
@@ -238,6 +238,10 @@ export const WORLDS: Record<string, () => World> = {
   'e03-no-cloud': () => err(round(), (w) => { w.cloud.answer = { ...w.cloud.answer!, ok: false }; w.cloud.downSinceMs = NOW - 2 * MIN; w.link.status!.cloud = 'offline'; }),
   'e04a-cloud-slow': () => err(round(), (w) => { w.cloud.answer!.ms = 2300; }),
   'e04b-cloud-quota': () => err(round(), (w) => { w.cloud.answer!.usage = { share: 0.88, level: 'fail' }; }),
+  // The GameRoom's write breaker tripped 4 min ago (a loop writing the usage row); the day's usage is still low.
+  'e04c-cloud-writes-tripped': () => err(round(), (w) => {
+    w.cloud.answer!.writes = { tripped: true, trippedAtMs: NOW - 4 * MIN, top: { statement: 'INSERT usage', rows: 820, skipped: 1460 } };
+  }),
   'e05-uploads-stopped': () => err(round(), (w) => { w.link.status!.uploader = { kind: 'stopped', reason: 'CONFLICT at entry 214' }; w.link.status!.pending = 3; }),
   'e06-other-laptop-took-over': () => err(round(), (w) => { w.link.status!.cloud = 'replaced'; }),
   'e07a-sound-device-gone': () => err(round(), (w) => {

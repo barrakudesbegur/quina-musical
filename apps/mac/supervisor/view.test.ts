@@ -269,6 +269,7 @@ describe('E1–E13 (spec §3)', () => {
     ['e03-no-cloud', 'nuvol', 'warn', 'Sense núvol: el show continua.'],
     ['e04a-cloud-slow', 'nuvol', 'warn', 'Connexió lenta: els mòbils van amb retard.'],
     ['e04b-cloud-quota', 'nuvol', 'fail', 'Quota diària gairebé exhaurida: passeu a Workers Paid.'],
+    ['e04c-cloud-writes-tripped', 'nuvol', 'warn', "El núvol escrivia massa i s'ha frenat."],
     ['e05-uploads-stopped', 'enllac', 'fail', "Les pujades al núvol s'han aturat: els mòbils no s'actualitzen. El show continua."],
     ['e06-other-laptop-took-over', 'enllac', 'fail', 'Un altre portàtil porta ara la partida: aquest ja no puja res.'],
     ['e07a-sound-device-gone', 'so', 'fail', 'La sortida de so ha desaparegut: Scarlett 2i2 (USB).'],
@@ -309,6 +310,43 @@ describe('E1–E13 (spec §3)', () => {
     assert.deepEqual(action('e10-screen-disconnected')!.action, { do: 'cmd', cmd: { cmd: 'screen', op: 'open', screen: 1 } });
     assert.deepEqual(action('e11a-media-missing')!.action, { do: 'cmd', cmd: { cmd: 'prepareStep', step: 'media' } });
     assert.deepEqual(action('e13-no-console')!.action, { do: 'pane', pane: 'adreces' });
+  });
+
+  test("E4c: the cloud's write breaker is an AVÍS that says what it means for the night and what to do, never Workers Paid", () => {
+    const v = V('e04c-cloud-writes-tripped');
+    const nuvol = light(v, 'nuvol');
+    assert.deepEqual([nuvol.level, nuvol.message], ['warn', "Escrivia massa: s'ha frenat"]);
+    const b = v.estat.banners[0]!;
+    assert.equal(b.id, 'e4c');
+    assert.equal(b.action, null, 'nothing to press');
+    assert.equal(
+      b.detail,
+      "Ara se salta les escriptures que no calen. La partida és desada i els mòbils continuen funcionant. No cal fer res: digueu-ho al desenvolupador.\n" +
+        "Frenat fa 4 min · el que més escriu: INSERT usage, 2.280 files en l'últim minut.",
+    );
+    assert.doesNotMatch(JSON.stringify(v.estat.banners), /Workers Paid|Cloudflare/);
+    assert.ok(v.menu.some((m) => m.kind === 'item' && m.title === "AVÍS · Núvol: escrivia massa, s'ha frenat"));
+    assert.equal(v.icon.badge, 'warn');
+    assert.notEqual(v.estat.header.tone, 'fail');
+
+    // Without the time or the statement (a cloud that gives neither): the words alone.
+    const w = WORLDS['e04c-cloud-writes-tripped']!();
+    w.cloud.answer!.writes = { tripped: true, trippedAtMs: null, top: null };
+    assert.equal(view(w).estat.banners[0]!.detail, 'Ara se salta les escriptures que no calen. La partida és desada i els mòbils continuen funcionant. No cal fer res: digueu-ho al desenvolupador.');
+
+    // A real quota (the day's level) keeps its FALLA and its Workers Paid banner first; the breaker's stands beside it.
+    w.cloud.answer!.usage = { share: 0.88, level: 'fail' };
+    const both = view(w);
+    assert.equal(light(both, 'nuvol').level, 'fail');
+    assert.deepEqual(both.estat.banners.map((x) => x.id), ['e4', 'e4c']);
+    assert.equal(both.estat.banners[0]!.title, 'Quota diària gairebé exhaurida: passeu a Workers Paid.');
+
+    // Not tripped, or a cloud before the breaker: nothing.
+    for (const writes of [{ tripped: false, trippedAtMs: NOW - 60_000, top: null }, null]) {
+      const ok = WORLDS['s06-round']!();
+      ok.cloud.answer!.writes = writes;
+      assert.equal(light(view(ok), 'nuvol').level, 'ok');
+    }
   });
 
   test('E12: the take-over prompt at the start, held as a standard alert (D369 (1))', () => {

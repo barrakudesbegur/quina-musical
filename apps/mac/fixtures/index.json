@@ -98,6 +98,10 @@
       "fixture": "e04b-cloud-quota"
     },
     {
+      "image": "e04c-cloud-writes-tripped",
+      "fixture": "e04c-cloud-writes-tripped"
+    },
+    {
       "image": "e05-uploads-stopped",
       "fixture": "e05-uploads-stopped"
     },

@@ -17,6 +17,7 @@ import { ShowProcess } from './children/show.ts';
 import type { AppClient, AppServerHandlers } from './server.ts';
 import type { SupervisorWaits } from './supervisor.ts';
 import { FakeHid } from './wii/fake-hid.ts';
+import { readCloudStats } from './world.ts';
 
 // The link's status.json, which the supervisor reads (and the last test writes): repertoire.ts takes QUINA_LINK_DIR
 // when it loads, so the supervisor is imported after it is set.
@@ -36,7 +37,7 @@ async function until(f: () => boolean, timeoutMs: number): Promise<boolean> {
 async function fakeCloud() {
   const seen: string[] = [];
   const at: number[] = [];
-  const status = { health: 200, ping: 200 };
+  const status: { health: number; ping: number; writes?: unknown } = { health: 200, ping: 200 };
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url ?? '/', 'http://x').pathname;
     seen.push(pathname);
@@ -44,7 +45,7 @@ async function fakeCloud() {
     const json = (code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     if (pathname === '/api/health') return json(status.health, { ok: status.health === 200, edition: '26' });
     if (pathname === '/api/ping') return status.ping === 200 ? json(200, { nowMs: Date.now(), edition: '26', current: null }) : json(status.ping, { error: 'the GameRoom is down' });
-    if (pathname === '/api/stats') return json(200, { today: { shares: { requests: 0.01 }, level: 'pass' }, link: { online: false } });
+    if (pathname === '/api/stats') return json(200, { today: { shares: { requests: 0.01 }, level: 'pass' }, link: { online: false }, writes: status.writes });
     return res.writeHead(404).end();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -98,6 +99,24 @@ test('the wait between polls: CLOUD_EVERY_MS while the cloud answers, doubling w
   assert.equal(CLOUD_STATS_EVERY_MS, 60_000);
 });
 
+test("/api/stats as the app reads it: the usage, another laptop's link, and the write breaker (quina-musical-4b's `writes`)", () => {
+  const writes = {
+    tripped: true, trippedAtMs: 1_700_000_000_000, trips: 1, lastMinute: { rowsWritten: 820, counted: 2280 },
+    sinceWake: { sinceMs: 1_699_999_000_000, rowsWritten: 5000, skipped: 1460, deferred: 30 },
+    top: [{ statement: 'INSERT usage', rows: 820, skipped: 1460 }, { statement: 'INSERT snapshot', rows: 40, skipped: 0 }],
+    limits: { tripRows: 1000, clearRows: 250, windowMs: 60_000, quietMs: 60_000, snapshotEveryMs: 5000 },
+  };
+  assert.deepEqual(readCloudStats({ today: { shares: { requests: 0.3, rowsWritten: 0.61 }, level: 'warn' }, link: { online: true }, writes }), {
+    usage: { share: 0.61, level: 'warn' },
+    linkOnline: true,
+    writes: { tripped: true, trippedAtMs: 1_700_000_000_000, top: { statement: 'INSERT usage', rows: 820, skipped: 1460 } },
+  });
+  assert.deepEqual(readCloudStats({ today: { level: 'pass' }, link: { online: false }, writes: { ...writes, tripped: false, trippedAtMs: null, top: [] } }).writes, { tripped: false, trippedAtMs: null, top: null });
+  assert.equal(readCloudStats({ today: { level: 'pass' }, link: {} }).writes, null, 'a cloud before the breaker');
+  assert.deepEqual(readCloudStats('nope'), { usage: null, linkOnline: false, writes: null });
+  assert.equal(readCloudStats({ writes: { tripped: 'yes' } }).writes, null);
+});
+
 test('stopped: no /api/stats; a GameRoom that is down is asked less and less often; the window opening asks at once', { timeout: 60_000 }, async () => {
   const cloud = await fakeCloud();
   const s = scratchWithCloud(cloud.port);
@@ -139,14 +158,27 @@ test('stopped: no /api/stats; a GameRoom that is down is asked less and less oft
   }
 });
 
-test('running: /api/stats on the first poll, then at most every CLOUD_STATS_EVERY_MS (15 s here), with health and ping every 10 s', { timeout: 40_000 }, async () => {
+test('running: /api/stats on the first poll, then at most every CLOUD_STATS_EVERY_MS (15 s here), with health and ping every 10 s; the write breaker read from it', { timeout: 40_000 }, async () => {
   const cloud = await fakeCloud();
   const s = scratchWithCloud(cloud.port);
-  const { sup } = await runningSupervisor(s, [], { cloudStatsMs: 15_000 });
+  const lines: string[] = [];
+  cloud.status.writes = { tripped: true, trippedAtMs: Date.now() - 60_000, trips: 1, top: [{ statement: 'INSERT usage', rows: 820, skipped: 1460 }] };
+  const { sup } = await runningSupervisor(s, lines, { cloudStatsMs: 15_000 });
+  const writes = () => (sup as unknown as { world: { cloud: { answer: { writes: unknown } | null } } }).world.cloud.answer?.writes;
   try {
+    assert.ok(await until(() => cloud.seen.includes('/api/stats') && writes() !== undefined, 5000), cloud.seen.join(' '));
+    assert.deepEqual(writes(), { tripped: true, trippedAtMs: (cloud.status.writes as { trippedAtMs: number }).trippedAtMs, top: { statement: 'INSERT usage', rows: 820, skipped: 1460 } });
+    assert.ok(lines.includes("the cloud's write breaker tripped: it skips the writes it can do without (most: INSERT usage, 2280 rows in the last minute)"), lines.join('\n'));
+    // The poll without stats keeps the last answer's breaker; the next with stats says it cleared.
+    cloud.status.writes = { tripped: false, trippedAtMs: null, trips: 1, top: [] };
     // Polls at about 0, 10 and 20 s: stats at 0 and 20 (cba47adf's poll asked it every 10 s; d6db4aef's, only every 60 s).
-    assert.ok(await until(() => cloud.polls().length === 3 && cloud.polls()[2]!.length === 3, 2 * CLOUD_EVERY_MS + 5000), cloud.seen.join(' '));
+    assert.ok(await until(() => cloud.polls().length === 2, CLOUD_EVERY_MS + 5000), cloud.seen.join(' '));
+    await sleep(200);
+    assert.equal((writes() as { tripped: boolean }).tripped, true, 'a poll without /api/stats keeps the last breaker');
+    assert.ok(await until(() => cloud.polls().length === 3 && cloud.polls()[2]!.length === 3, CLOUD_EVERY_MS + 5000), cloud.seen.join(' '));
     assert.deepEqual(cloud.polls(), [['/api/health', '/api/ping', '/api/stats'], ['/api/health', '/api/ping'], ['/api/health', '/api/ping', '/api/stats']]);
+    assert.ok(await until(() => lines.includes("the cloud's write breaker cleared"), 2000), lines.join('\n'));
+    assert.deepEqual(writes(), { tripped: false, trippedAtMs: null, top: null });
   } finally {
     await sup.shutdown('replaced');
     killShow(s.home);

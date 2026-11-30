@@ -29,7 +29,7 @@ import { LINK_SILENT_MS, audioClock, failures, kindWord, levelFromDb, stateName,
 import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
-  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, toUpload,
+  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, readCloudStats, toUpload,
   type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
@@ -944,13 +944,17 @@ export class Supervisor {
     } else if (before > 0 && this.cloudFailures === 0) this.log('the cloud answers again');
     if (ping) this.keyPinged(ping.status);
     const p = ping?.body as { current?: { gameId: string; seq: number } | null } | null;
-    const st = stats?.body as { today?: { shares?: Record<string, number>; level?: 'pass' | 'warn' | 'fail' }; link?: { online?: boolean } } | null;
-    const shares = st?.today?.shares ? Object.values(st.today.shares).filter((x) => typeof x === 'number') : [];
-    // Not asked this time: the last answer's usage and link stand (unknown while the cloud is down).
+    // Not asked this time: the last answer's usage, link and write breaker stand (unknown while the cloud is down).
     const prev = this.world.cloud.answer;
+    const unknown = { usage: null, linkOnline: null, writes: null };
     const statsFacts = stats
-      ? { usage: stats.ok && st?.today?.level ? { share: Math.max(0, ...shares), level: st.today.level } : null, linkOnline: stats.ok ? Boolean(st?.link?.online) : null }
-      : health.ok ? { usage: prev?.usage ?? null, linkOnline: prev?.linkOnline ?? null } : { usage: null, linkOnline: null };
+      ? stats.ok ? readCloudStats(stats.body) : unknown
+      : health.ok ? { usage: prev?.usage ?? null, linkOnline: prev?.linkOnline ?? null, writes: prev?.writes ?? null } : unknown;
+    const tripped = statsFacts.writes?.tripped;
+    if (tripped && !prev?.writes?.tripped) {
+      const top = statsFacts.writes?.top;
+      this.log(`the cloud's write breaker tripped: it skips the writes it can do without${top ? ` (most: ${top.statement}, ${top.rows + top.skipped} rows in the last minute)` : ''}`);
+    } else if (tripped === false && prev?.writes?.tripped) this.log("the cloud's write breaker cleared");
     this.world.cloud.answer = {
       ok: health.ok,
       refused: keyAnswer(ping?.status ?? 0) === 'refused' || keyAnswer(stats?.status ?? 0) === 'refused',

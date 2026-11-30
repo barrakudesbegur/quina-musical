@@ -194,6 +194,7 @@ export const T = {
     cloudDown: (ms: number) => `Sense connexió ${ago(ms)}`,
     cloudSlow: (ms: number) => `Lent · ${decimal(ms / 1000)} s`,
     cloudUsage: (share: number) => `Ús diari ${percent(share)}`,
+    cloudWrites: "Escrivia massa: s'ha frenat",
     cloudRefused: 'Vinculació refusada',
     cloudNone: 'Sense núvol configurat',
     screens: (connected: number, total: number) => `${connected} de ${total} connectades`,
@@ -227,6 +228,7 @@ export const T = {
     cloudDown: 'sense connexió',
     cloudSlow: 'connexió lenta',
     cloudUsage: (share: number) => `ús diari ${percent(share)}`,
+    cloudWrites: "escrivia massa, s'ha frenat",
     cloudRefused: 'vinculació refusada',
     screens: (connected: number, total: number) => `${connected} de ${total} connectades`,
     consolesNone: 'cap consola connectada',
@@ -271,6 +273,13 @@ export const T = {
     e4bAction: 'Obre Cloudflare',
     e4warn: (share: number) => `Ús diari del núvol: ${percent(share)}.`,
     e4warnDetail: 'Passat el 85 %, passeu a Workers Paid.',
+    /** E4c: the GameRoom's write breaker tripped (a loop in the cloud, not the day's usage: never Workers Paid). */
+    e4c: "El núvol escrivia massa i s'ha frenat.",
+    e4cDetail: (agoMs: number | null, top: { statement: string; rows: number } | null) => {
+      const facts = [agoMs === null ? '' : `frenat ${ago(agoMs)}`, top ? `el que més escriu: ${top.statement}, ${top.rows.toLocaleString('ca')} files en l'últim minut` : ''].filter(Boolean).join(' · ');
+      const what = 'Ara se salta les escriptures que no calen. La partida és desada i els mòbils continuen funcionant. No cal fer res: digueu-ho al desenvolupador.';
+      return facts ? `${what}\n${facts[0]!.toUpperCase()}${facts.slice(1)}.` : what;
+    },
     refused: "El núvol refusa la vinculació d'aquest portàtil.",
     refusedDetail: 'Comproveu el fitxer .env.link (CF_ACCESS_CLIENT_ID i CF_ACCESS_CLIENT_SECRET) amb els organitzadors.',
     refusedKeyDetail: "El núvol ja no accepta la clau d'aquest portàtil. Torna a iniciar la sessió.",

@@ -130,11 +130,46 @@ export interface CloudFacts {
     usage: { share: number; level: 'pass' | 'warn' | 'fail' } | null;
     /** Another link is connected to the cloud (`/api/stats` link.online). */
     linkOnline: boolean | null;
+    /** The GameRoom's write breaker (`/api/stats` writes; apps/cloud/src/domain/write-guard.ts), or null when unknown
+     * or from a cloud before it. */
+    writes: CloudWrites | null;
     /** The cloud's current Game (`/api/ping`). */
     current: { gameId: string; seq: number } | null;
   };
   /** Since when it hasn't answered, or null. */
   downSinceMs: number | null;
+}
+
+/** The write breaker: tripped when something in the cloud wrote far past a night's busiest minute (a loop), so the
+ * GameRoom skips the writes it can do without; since when (the cloud's clock), and the statement that wrote most. */
+export interface CloudWrites {
+  tripped: boolean;
+  trippedAtMs: number | null;
+  top: { statement: string; rows: number; skipped: number } | null;
+}
+
+type StatsFacts = Pick<NonNullable<CloudFacts['answer']>, 'usage' | 'linkOnline' | 'writes'>;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+/** What the app reads of an `/api/stats` answer: today's usage (its worst share and level), another laptop's link and
+ * the write breaker; whatever is missing or malformed reads as unknown. */
+export function readCloudStats(body: unknown): StatsFacts {
+  const st = isObject(body) ? body : {};
+  const today = isObject(st.today) ? st.today : {};
+  const level = today.level === 'pass' || today.level === 'warn' || today.level === 'fail' ? today.level : null;
+  const shares = isObject(today.shares) ? Object.values(today.shares).filter((x): x is number => typeof x === 'number') : [];
+  const link = isObject(st.link) ? st.link : {};
+  const wr = isObject(st.writes) ? st.writes : null;
+  const top = wr && Array.isArray(wr.top) ? wr.top.find((t): t is { statement: string; rows: number; skipped: number } => isObject(t) && typeof t.statement === 'string' && isCount(t.rows) && isCount(t.skipped)) : undefined;
+  return {
+    usage: level ? { share: Math.max(0, ...shares), level } : null,
+    linkOnline: Boolean(link.online),
+    writes: wr && typeof wr.tripped === 'boolean'
+      ? { tripped: wr.tripped, trippedAtMs: isCount(wr.trippedAtMs) ? wr.trippedAtMs : null, top: top ? { statement: top.statement, rows: top.rows, skipped: top.skipped } : null }
+      : null,
+  };
 }
 
 export interface ScreenLive {
