@@ -17,6 +17,7 @@ import {
   checkVerdict,
   claimOf,
   nextReveal,
+  noCheckNote,
   replayedAfterBack,
   reviewNeedsConfirm,
   stepBackOnScreen,
@@ -116,6 +117,20 @@ test('the big button sends the step it expects: a reveal, the cue, the shared Ce
   assert.deepEqual(checkPress(flowAt('checkAuto')), { cmd: 'checkAuto', args: { on: false } });
   assert.equal(checkPress(flowAt('checkReview')), null, 'under review A does nothing (D135)');
   assert.equal(checkPress(flowAt('checkCuePass')), null, 'between cards: nothing to press');
+});
+
+test('with no card on screen the board says why: a discard, every card decided (a restart after the last cue), or cards to choose', () => {
+  const base = flowAt('checkCelebrateNext');
+  const claims = (statuses: readonly string[]) => statuses.map((status, i) => ({ ...base.claims[0], claimId: `cl-${i + 1}`, status }) as (typeof base.claims)[number]);
+  // 2.2: the last card discarded, an earlier pass's Celebration waiting for its press.
+  assert.equal(noCheckNote({ claims: claims(['valid', 'discarded']), celebrationNext: { claimId: 'cl-2', step: 0 } }), 'discarded');
+  // A restart after the last card's cue: its Celebration waiting, or (none passed) Pausa before the Check ends.
+  assert.equal(noCheckNote({ claims: claims(['valid', 'invalid']), celebrationNext: { claimId: 'cl-2', step: 0 } }), 'checked');
+  assert.equal(noCheckNote({ claims: claims(['valid']), celebrationNext: { claimId: 'cl-1', step: 0 } }), 'checked');
+  assert.equal(noCheckNote({ claims: claims(['invalid']), celebrationNext: null }), 'checked');
+  // After a Back during a Check (U104): the cards wait for a press.
+  assert.equal(noCheckNote({ claims: claims(['valid', 'queued']), celebrationNext: null }), 'choose');
+  assert.equal(noCheckNote({ claims: claims(['reviewing']), celebrationNext: null }), 'choose');
 });
 
 test('«Destapa» is two-level while revealing (a tap reveals; held, «Seguides» latches on; on, a tap stops it); the cue has no second level (D368)', () => {

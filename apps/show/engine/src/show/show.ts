@@ -1834,6 +1834,11 @@ export class Show {
     if (this.scene === 'check') {
       const claimIds = [...(record.checkClaimIds ?? [])];
       this.batch = { claimIds, celebration: record.checkFromCelebration ? this.interruptedCelebration(claimIds) : null };
+      // Every card had its cue before the restart (the last pass's plaque, the shared Celebration waiting for its press,
+      // a last ✗'s moment): with a pass among them their Celebration waits for the presenters' «Celebrem!», as after a
+      // last card's fail; with none the Check ends once it goes on (maybeAutoCheck), as that ✗'s moment would have.
+      const last = claimIds.at(-1);
+      if (last && this.checkOver() && this.batchWinners().length) this.celebrationNext = { claimId: last, step: 0 };
     }
     if (this.scene === 'celebration') {
       const kind = roundWin(this.claims.filter((c) => c.status === 'valid').map((c) => c.kind));
@@ -3241,7 +3246,8 @@ export class Show {
 
   /**
    * Put the next Claim's Check on screen when one is due and nothing is in the way: none on screen still undecided, a
-   * cued one's moment over. A Claim under review comes first (a resumed Game shows it again), then the queue.
+   * cued one's moment over. A Claim under review comes first (a resumed Game shows it again), then the queue. A resumed
+   * Check with nothing left to decide and no pass ends here, as its last ✗'s moment would have (restoreFlow).
    */
   maybeAutoCheck(): boolean {
     if (!this.autoCheck || this.scene !== 'check' || this.pause || this.transition || this.suspense) return false;
@@ -3250,9 +3256,24 @@ export class Show {
     if (run?.nextAt != null && this.env.now() < run.nextAt) return false;
     const next = this.claims.find((c) => c.status === 'reviewing') ?? this.claims.find((c) => c.status === 'queued');
     this.autoCheck = false;
-    if (!next) return false;
-    this.showCheck(next);
+    if (next) {
+      this.showCheck(next);
+      return true;
+    }
+    if (!this.checkOver()) return false;
+    // Its last card discarded: plain Parlem, as a discard leaves the round (D142); else the fail moment's Hold.
+    const lastId = this.batch?.claimIds.at(-1);
+    this.finishBatch(false, this.claims.find((c) => c.claimId === lastId)?.status === 'discarded' ? 'discarded' : 'checkFailed');
     return true;
+  }
+
+  /**
+   * A Check with nothing left to do but end: every Claim decided, none on screen and no Celebration waiting for its
+   * press. Only a resumed one is ever like this (a page restarted after its last card's cue): restoreFlow leaves a
+   * pass's Celebration waiting for «Celebrem!», and maybeAutoCheck ends one with none once the Check goes on.
+   */
+  checkOver(): boolean {
+    return this.scene === 'check' && this.check == null && this.celebrationNext == null && this.claims.every(settled);
   }
 
   /** What the card shows from the counted landings now (game/check.ts); the Claim's PRIVATE view follows it. */
@@ -4596,7 +4617,8 @@ export class Show {
       this.setCheckParlem(true);
       // A page restarted mid-Check (D371): nothing was saved to resume, so the restart puts the last landed song back
       // itself, under the Check's Hold (ducked as the Check has it), with no alert: the silence was expected.
-      const restart = this.restartSongDue;
+      // A Check with nothing left (checkOver) ends at once instead, into the music its end starts (maybeAutoCheck).
+      const restart = this.restartSongDue && !this.checkOver();
       this.restartSongDue = false;
       const last = this.position >= 0 ? this.queue[this.position] : null;
       if (restart && !this.current && !this.holdMusic && this.bed == null && last != null && this.replayFromHook(last, at)) {

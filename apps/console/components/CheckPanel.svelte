@@ -29,6 +29,7 @@
     checkState,
     claimOf,
     nextReveal,
+    noCheckNote,
     replayedAfterBack,
     stepBackOnScreen,
     talkMode,
@@ -77,6 +78,11 @@
   const song = (songId: number) => ({ title: songTitleOf(songId, snap, model.catalog) ?? `Cançó ${songId}`, artist: model.catalog?.songs.get(songId)?.artist ?? '' });
   const title = (songId: number) => song(songId).title;
   const winners = $derived(batchWinners(flow));
+  /** No card on screen: a discard's, every card decided (a restart after the last cue), or cards waiting for a press. */
+  const noneNote = $derived.by(() => {
+    const note = noCheckNote(flow);
+    return note === 'discarded' ? S.check.noneDiscarded : note === 'checked' ? S.check.noneChecked : S.check.none;
+  });
   /** «Enrere: torna a sonar…», right after a step back on this card (until the next reveal). */
   const backNotice = $derived.by(() => {
     const b = model.stepBack;
@@ -148,7 +154,7 @@
     {#if check}
       <CheckCard {check} {claim} {of} />
     {:else}
-      <section class="panel check-card check-card--none"><p class="note">{state?.stage === 'celebrateNext' ? S.check.noneDiscarded : S.check.none}</p></section>
+      <section class="panel check-card check-card--none"><p class="note">{noneNote}</p></section>
     {/if}
   </div>
 

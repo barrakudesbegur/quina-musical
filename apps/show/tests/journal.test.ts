@@ -2,7 +2,7 @@
 // the Game from it, and a broken journal is refused instead of resuming from a wrong state.
 import { HAS_DATA, NO_CARD, dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
-import { replayJournal, extendJournal, emptyRecord, checkCommand, isEvent, JournalError, type Command, type JournalEntry } from '@quina/protocol';
+import { replayJournal, extendJournal, emptyRecord, checkCommand, isEvent, JournalError, PROTOCOL_VERSION, type Command, type JournalEntry } from '@quina/protocol';
 import { makeCommand } from '@quina/protocol';
 import { LocalJournal, type KeyValueStorage } from '../engine/src/journal-store.ts';
 import { seededRandom } from '../engine/src/rng.ts';
@@ -10,8 +10,11 @@ import type { Effect } from '../engine/src/show/show.ts';
 import { cardSongIds } from '../engine/src/game/cards.ts';
 import { FLOW } from '../engine/src/config.ts';
 import { setup, allCards, songs, type Harness, forceNewRound } from './support/harness.ts';
+import { flowOf } from '../../../packages/ui/flow.ts';
+import { batchWinners, checkPress, checkState, noCheckNote } from '../../console/logic/check.ts';
 
 const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMap((e) => (e.type === 'journal' ? [e.entry] : []));
+const rejected = (effects: readonly Effect[]) => effects.filter((e) => e.type === 'reject').map((e) => e.reason);
 
 /** Land `count` songs, one after the other. */
 function landSongs(h: Harness, count: number) {
@@ -404,6 +407,176 @@ test('a late Claim during a Celebration, checked across a reload, fails: the Cel
   const music = out.filter((e) => e.type === 'celebrationMusic');
   assert.ok(music.length >= 1 && music.at(-1)?.type === 'celebrationMusic' && music.at(-1)?.choice === 'winningSong', 'its music again (the reloaded page played Hold music under the Check)');
   assert.deepEqual(replayJournal([...journalOf(h.log), ...journalOf(r.log)]), r.show.record());
+});
+
+// ---- a restart at every point of a Check (the 0.1.8 verify: one after the last pass stranded the Game in an empty
+// Check, Next and the Break refused, Enrere and Revisió manual off) ----------------------------------------------------
+/** A card in play that fails a Line or a Bingo all through the fixed Queue's first 14 landings. */
+const loser = allCards.find((c) => c.type === 'normal' && c.id !== card.id && c.id <= 150 && cardSongIds(c).every((row) => row.some((id) => !QUEUE.slice(0, 14).includes(id)))) ?? (HAS_DATA ? undefined : { ...NO_CARD, id: 2 });
+assert.ok(loser, 'a card that never completes a row');
+
+/** The Check on screen pressed up to its cue (a pass's plaque or a fail's ✗), not past it. */
+function pressToCue(h: Harness, claimId: string) {
+  for (let n = 0; n < 30 && h.show.check?.info.claimId === claimId && h.show.check.info.cue == null; n++) {
+    h.send('checkNext', { claimId, step: h.show.check.info.revealed.length });
+  }
+  assert.ok(h.show.check?.info.cue != null, `${claimId} had its cue`);
+}
+
+/** A Game from the fixed Queue's 4th landing (the card's Line complete), then `then`; the journal so far resumed on a
+ *  new page, unlocked, and its Pausa (a restarted page's, D366) ended by the presenters. */
+function restartedIn(then: (h: Harness) => void) {
+  const h = setup({ seed: 6, cards: allCards, cardsInPlay: '1-150', fixedQueue: QUEUE, settings: { autoAdvance: false } });
+  h.send('unlock');
+  landSongs(h, 4);
+  then(h);
+  const record = replayJournal(journalOf(h.log));
+  assert.deepEqual(record, h.show.record(), 'the journal replays to the show');
+  const r = setup({ seed: 99, cards: allCards, restore: record, startSec: 0.5, epochMs: 1_700_000_000_000 + 60_000 });
+  assert.deepEqual(r.show.record(), record, 'nothing changes by resuming');
+  assert.equal(journalOf(r.log).length, 0, 'resuming writes no journal entry');
+  const restored = { celebrationNext: r.show.celebrationNext, note: noCheckNote(flowOf({ v: PROTOCOL_VERSION, ...r.show.snapshot() })) };
+  r.send('unlock');
+  assert.ok(r.show.pause, 'in Pausa, until the presenters end it (D366)');
+  r.send('pause', { on: false });
+  r.advance(0.1);
+  const journal = () => [...journalOf(h.log), ...journalOf(r.log)];
+  return { h, r, restored, journal };
+}
+
+/** The console's board now: its stage and the big button's command. */
+const consoleOf = (r: Harness) => {
+  const flow = flowOf({ v: PROTOCOL_VERSION, ...r.show.snapshot() });
+  return { stage: checkState(flow)?.stage ?? null, press: checkPress(flow), winners: batchWinners(flow), note: noCheckNote(flow) };
+};
+
+test("a restart after the last card's pass (its plaque) comes back to the waiting «Celebrem!» for its winner, not an empty Check", () => {
+  const { r, restored, journal } = restartedIn((h) => {
+    h.send('claim', { cardId: card.id });
+    pressToCue(h, 'cl-1');
+    assert.ok(h.show.check?.passAt != null, 'on its plaque');
+  });
+  assert.deepEqual(restored, { celebrationNext: { claimId: 'cl-1', step: 0 }, note: 'checked' }, 'its Celebration waits from the restart on');
+  const board = consoleOf(r);
+  assert.deepEqual([r.show.scene, r.show.check, board.stage, board.winners, board.note], ['check', null, 'celebrateNext', [card.id], 'checked']);
+  assert.deepEqual(board.press, { cmd: 'checkNext', args: { claimId: 'cl-1', step: 0 } }, 'the big button sends it');
+  const out = r.send('checkNext', { claimId: 'cl-1', step: 0 });
+  assert.deepEqual([r.show.scene, r.show.celebration?.kind, r.show.celebration?.cardIds], ['celebration', 'line', [card.id]]);
+  assert.ok(out.some((e) => e.type === 'sfx' && e.name === FLOW.celebration.fanfare), 'with its fanfare');
+  assert.deepEqual(replayJournal(journal()), r.show.record());
+});
+
+test('a restart with the shared Celebration waiting (an earlier card passed, the last one failed) waits for it again', () => {
+  const { r, restored, journal } = restartedIn((h) => {
+    h.send('claim', { cardIds: [card.id, loser.id] });
+    pressToCue(h, 'cl-1');
+    h.advance(FLOW.check.nextCardSec + 0.1);
+    pressToCue(h, 'cl-2');
+    assert.ok(h.show.celebrationNext);
+  });
+  assert.deepEqual(restored.celebrationNext, { claimId: 'cl-2', step: 0 });
+  const board = consoleOf(r);
+  assert.deepEqual([board.stage, board.winners, board.press], ['celebrateNext', [card.id], { cmd: 'checkNext', args: { claimId: 'cl-2', step: 0 } }], 'the winner, not the failed card');
+  r.send('checkNext', { claimId: 'cl-2', step: 0 });
+  assert.deepEqual([r.show.scene, r.show.celebration?.cardIds], ['celebration', [card.id]]);
+  assert.deepEqual(replayJournal(journal()), r.show.record());
+});
+
+test("a restart after a card's cue with another still to check: that card's Check comes on when Pausa ends", () => {
+  const { r, restored, journal } = restartedIn((h) => {
+    h.send('claim', { cardIds: [card.id, loser.id] });
+    pressToCue(h, 'cl-1'); // «Vàlid · següent»: the next card comes a moment later
+  });
+  assert.equal(restored.celebrationNext, null);
+  assert.equal(restored.note, 'choose');
+  assert.deepEqual([r.show.check?.info.claimId, r.show.check?.info.cue, consoleOf(r).stage], ['cl-2', null, 'reveal']);
+  pressToCue(r, 'cl-2');
+  assert.deepEqual(consoleOf(r).stage, 'celebrateNext', 'the last card failed: the first one\'s Celebration waits');
+  r.send('checkNext', r.show.celebrationNext!);
+  assert.deepEqual(r.show.celebration?.cardIds, [card.id]);
+  assert.deepEqual(replayJournal(journal()), r.show.record());
+});
+
+test('a restart in a Review comes back to it: the Review on screen, its choices working', () => {
+  const { r, journal } = restartedIn((h) => {
+    h.send('claim', { cardId: card.id });
+    h.send('checkNext', { claimId: 'cl-1', step: 0 });
+    h.send('checkReview', { claimId: 'cl-1' });
+  });
+  assert.deepEqual([r.show.check?.info.claimId, r.show.check?.info.reviewing, consoleOf(r).stage], ['cl-1', true, 'review']);
+  r.send('reviewEnd', { claimId: 'cl-1', outcome: 'win' });
+  assert.deepEqual([r.show.scene, r.show.celebration?.cardIds], ['celebration', [card.id]]);
+  assert.deepEqual(replayJournal(journal()), r.show.record());
+});
+
+test("a restart in the last card's ✗ with none valid: Pausa, then the round's fail Hold, as the ✗'s moment would have", () => {
+  const { r, restored, journal } = restartedIn((h) => {
+    h.send('claim', { cardId: loser.id });
+    pressToCue(h, 'cl-1');
+    assert.ok(h.show.check?.failAt != null, 'in its ✗ moment');
+  });
+  assert.deepEqual(restored, { celebrationNext: null, note: 'checked' }, 'nothing to choose, nothing to celebrate');
+  assert.deepEqual([r.show.scene, r.show.status, r.show.hold?.reason, r.show.holdMusic], ['play', 'hold', 'checkFailed', true], 'its fail songs');
+  assert.ok(!r.log.some((e) => e.type === 'replaySong'), 'the last landed song is not put back first (D371): the fail song comes in');
+  assert.ok(r.log.some((e) => e.type === 'holdMusic' && e.mood === 'error'));
+  assert.deepEqual(rejected(r.send('next')), [], 'Next plays on');
+  assert.deepEqual(replayJournal(journal()), r.show.record(), 'the Check\'s end journaled as it would have been');
+});
+
+test("a restart in a late Claim's ✗ during a Celebration: the Celebration comes back once Pausa ends", () => {
+  const { r, journal } = restartedIn((h) => {
+    h.send('claim', { cardId: card.id });
+    h.pressCue('cl-1');
+    h.send('claim', { cardId: loser.id }); // late, during the Line's Celebration
+    pressToCue(h, 'cl-2');
+  });
+  assert.deepEqual([r.show.scene, r.show.celebration?.kind, r.show.celebration?.cardIds], ['celebration', 'line', [card.id]]);
+  assert.ok(r.log.some((e) => e.type === 'celebrationMusic'), 'its music again');
+  assert.deepEqual(replayJournal(journal()), r.show.record());
+});
+
+test('a restart at every journal entry of a Check never strands it: once Pausa ends there is always a card, a Review or a «Celebrem!» to press, or the Check is over', () => {
+  const other = allCards.find((c) => c.type === 'normal' && c.id <= 150 && c.id !== card.id && c.id !== loser.id);
+  assert.ok(other);
+  const h = setup({ seed: 6, cards: allCards, cardsInPlay: '1-150', fixedQueue: QUEUE, settings: { autoAdvance: false } });
+  h.send('unlock');
+  landSongs(h, 4);
+  // Three cards: a pass, a fail, one discarded from its Review; the shared Celebration's press.
+  h.send('claim', { cardIds: [card.id, loser.id, other.id] });
+  pressToCue(h, 'cl-1');
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  pressToCue(h, 'cl-2');
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  h.send('checkNext', { claimId: 'cl-3', step: 0 });
+  h.send('checkReview', { claimId: 'cl-3' });
+  h.send('reviewEnd', { claimId: 'cl-3', outcome: 'discard' });
+  h.send('checkNext', h.show.celebrationNext!);
+  assert.equal(h.show.scene, 'celebration');
+  // A late claim during the Line's Celebration: a Review continued, then its fail; the Celebration comes back.
+  h.send('claim', { cardId: loser.id });
+  h.send('checkNext', { claimId: 'cl-4', step: 0 });
+  h.send('checkReview', { claimId: 'cl-4' });
+  h.send('reviewEnd', { claimId: 'cl-4', outcome: 'continue' });
+  pressToCue(h, 'cl-4');
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  assert.equal(h.show.scene, 'celebration');
+  const entries = journalOf(h.log);
+  let checked = 0;
+  for (let i = 1; i <= entries.length; i++) {
+    const record = replayJournal(entries.slice(0, i));
+    if (record.scene !== 'check') continue;
+    checked++;
+    const r = setup({ seed: 99, cards: allCards, restore: record, startSec: 0.5, epochMs: 1_700_000_000_000 + 60_000 });
+    r.send('unlock');
+    r.send('pause', { on: false });
+    r.advance(0.2);
+    const s = r.show;
+    const where = `restart after entry ${i} (${entries[i - 1].kind})`;
+    if (s.scene === 'check') assert.ok((s.check && (s.check.info.cue == null || s.check.info.reviewing)) || s.celebrationNext, `${where}: something to press`);
+    else assert.ok(s.scene === 'celebration' || (s.scene === 'play' && s.status === 'hold'), `${where}: the Check over, ${s.scene}`);
+    assert.deepEqual(replayJournal([...entries.slice(0, i), ...journalOf(r.log)]), s.record(), `${where}: the journal replays`);
+  }
+  assert.ok(checked > 10, `restarted at ${checked} points of a Check`);
 });
 
 test('1.6: a page reloaded in play lands nothing until a presenter presses', () => {

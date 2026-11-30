@@ -165,6 +165,20 @@ export function checkState(flow: Pick<FlowFields, 'check' | 'claims' | 'celebrat
   return { stage: check.auto ? 'auto' : 'reveal', pass: checkPasses(check), more };
 }
 
+/**
+ * What the Check board says with no card on screen: `discarded`, the last card discarded with an earlier pass's
+ * Celebration waiting for its press (2.2); `checked`, every card decided (a show page restarted after the last card's cue:
+ * the Celebration waiting, or Pausa before the Check ends); `choose`, cards still to check, waiting for a press (after a
+ * Back, U104).
+ */
+export type NoCheckNote = 'discarded' | 'checked' | 'choose';
+
+export function noCheckNote(flow: Pick<FlowFields, 'claims' | 'celebrationNext'>): NoCheckNote {
+  const cn = flow.celebrationNext;
+  if (cn && flow.claims.find((c) => c.claimId === cn.claimId)?.status === 'discarded') return 'discarded';
+  return flow.claims.some((c) => c.status === 'queued' || c.status === 'checking' || c.status === 'reviewing') ? 'choose' : 'checked';
+}
+
 /** The big button's command: a reveal or the cue (`checkNext` with the step it expects), or stopping «Seguides». */
 export type CheckPress = { cmd: 'checkNext'; args: CommandFields['checkNext'] } | { cmd: 'checkAuto'; args: CommandFields['checkAuto'] };
 

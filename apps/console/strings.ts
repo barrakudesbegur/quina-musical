@@ -521,6 +521,9 @@ export const S = {
     none: 'Cap cartró a la pantalla: trieu quin voleu comprovar.',
     /** No Check on screen after a discard, with an earlier pass's Celebration waiting for its press (2.2). */
     noneDiscarded: 'Cartró descartat: no en queda cap per comprovar.',
+    /** No Check on screen, every card decided: a show page restarted after the last card's cue (its Celebration waits
+     *  for «Celebrem!», or the Check ends as Pausa does). */
+    noneChecked: 'Tots els cartrons estan comprovats.',
   },
 
   /** The Review («Revisió manual», D119–D125; board Consola-Comprovacio-Revisio, a draft: U77). */
