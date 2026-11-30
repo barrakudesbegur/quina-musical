@@ -6,6 +6,8 @@
   waiting for the connection). Each form gets a ConsoleModel stand-in (ConsoleStub.svelte) holding only what it reads;
   in the live one, typing saves a moment later, as the engine's echo would. Console only. Captions in English with
   GLOSSARY.md's terms; the words are UI content, so Catalan.
+  And the finalists' pad's standing cards (F76, 30 Nov), the console's own FinalePicks with its pad logic: a tap types a
+  card's number in, ↵ adds it; finalists gold with ✓.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -16,9 +18,11 @@
   import type { PadKey } from '../../../packages/ui/components/control-types.ts';
   import { padCatalog } from '../../../packages/ui/components/number-pad.ts';
   import { ICONS } from '../../console/actions.ts';
+  import FinalePicks from '../../console/components/FinalePicks.svelte';
   import WinnerForm from '../../console/components/WinnerForm.svelte';
   import { CONSOLE } from '../../console/config.ts';
   import { addTyped, openPad, padKey, removeChip, type ClaimPadRules } from '../../console/logic/claim-pad.ts';
+  import { finalePadEnter, finalePadKey, finalePadPick, finalePadRemove, finalePadSet, finalePicks, openFinalePad, type FinaleCheck, type FinalePadState } from '../../console/logic/finale.ts';
   import { padEnabled } from '../../console/logic/numpad.ts';
   import { draftOf, followWinners, saveStatus, typed, unsaved, type WinnerDraft, type WinnerField } from '../../console/logic/winner-drafts.ts';
   import { CA, S } from '../../console/strings.ts';
@@ -38,6 +42,34 @@
   function padPress(key: PadKey): void {
     pad = key === 'enter' ? addTyped(pad, padRules).pad : padKey(pad, key, padRules);
   }
+
+  // The finalists' pad's standing cards (F76), live: ten stand (the Desgraciat's recommended point), two entered already.
+  const finaleRules: ClaimPadRules = { ...padRules, catalog: padCatalog(Array.from({ length: 699 }, (_, i) => i + 1)), known: (id) => id >= 1 && id <= 699 };
+  const STANDING = [404, 424, 436, 461, 524, 528, 596, 640, 670, 683];
+  const checkStanding = (cardId: number, set: readonly number[]): FinaleCheck => ({ cardId, verdict: set.includes(cardId) ? 'duplicate' : STANDING.includes(cardId) ? 'standing' : 'fallen', songs: null });
+  let finale = $state.raw<FinalePadState>({ ...openFinalePad('start'), added: [404, 424] });
+  let fresh = $state<number | null>(null);
+  let freshTimer: ReturnType<typeof setTimeout> | undefined;
+  function finaleKey(key: PadKey): void {
+    if (key !== 'enter') {
+      finale = finalePadKey(finale, key, finaleRules);
+      return;
+    }
+    const typed = Number(finale.digits);
+    const step = finalePadEnter(finale, { ...finaleRules, maxFinalists: CONSOLE.finale.maxFinalists }, checkStanding);
+    finale = step.pad;
+    if (step.outcome !== 'added') return;
+    fresh = typed;
+    clearTimeout(freshTimer);
+    freshTimer = setTimeout(() => (fresh = null), CONSOLE.finale.freshMs);
+  }
+  /** Still specimens: «+ Finalista» during the finale, no list above 60, and full (20 finalists). */
+  const MANY = Array.from({ length: 24 }, (_, i) => 401 + i * 7);
+  const PICKS = [
+    { caption: '«+ Finalista» during the finale: the finale’s own finalists gold and locked (they leave through «Editar», D183); #640 entered on this pad has its ×', picks: finalePicks({ ...openFinalePad('add', [404, 436]), added: [640] }, STANDING), count: 10, listed: true, full: false },
+    { caption: 'above 60 standing (pressed early): no list, only the finalists entered by the keys', picks: finalePicks({ ...openFinalePad('start'), added: [312, 57] }, null), count: 113, listed: false, full: false },
+    { caption: 'full, 20 finalists: the cards still standing are disabled, as ↵ is', picks: finalePicks({ ...openFinalePad('start'), added: MANY.slice(0, 20) }, MANY), count: 24, listed: true, full: true },
+  ];
 
   const winnerOf = (claimId: string, cardId: number, name: string | null = null, notes: string | null = null): WinnerInfo => ({
     round: 1, kind: 'line', cardId, claimId, winningSongId: 7, position: 9, atMs: 0, name, notes,
@@ -106,6 +138,42 @@
   </div>
 </section>
 
+<section class="ds-gallery__section" aria-labelledby="fp">
+  <h2 id="fp">Console · the finalists’ pad’s standing cards (F76, 30 Nov)</h2>
+  <p class="ds-prose">
+    Between the number field and the keys: the cards still standing, in number order (the engine lists them from 60 down),
+    with the finalists among them. A tap types a card’s number in (MiniButton, its label in the display font through
+    <code>--mini-font</code>); ↵ checks it and adds it, as a typed number. A finalist is a gold tile with a ✓, never
+    tapped again; one entered on this pad has its ×. The grid never moves under the finger. Live: tap a card, then ↵.
+  </p>
+  <div class="ds-gallery__grid ds-console-forms__grid">
+    {#snippet f1()}
+      <div class="ds-gallery__pad ds-console-forms__finale">
+        <NumberField label={S.finale.display} value={finale.digits} invalid={Boolean(finale.refused)} />
+        <FinalePicks
+          picks={finalePicks(finale, STANDING)}
+          count={STANDING.length}
+          listed
+          {fresh}
+          full={finalePadSet(finale).length >= CONSOLE.finale.maxFinalists}
+          onpick={(id) => (finale = finalePadPick(finale, id))}
+          onremove={(id) => (finale = finalePadRemove(finale, id))}
+        />
+        <NumberPad label={S.numpad.keypad} backLabel={S.numpad.back} enabled={padEnabled(finale.digits, finaleRules)} canDelete={finale.digits !== ''} enter enterLabel={S.finale.enter} canEnter={finale.digits !== ''} onkey={finaleKey} />
+      </div>
+    {/snippet}
+    {@render cell('ten standing, #404 and #424 entered: tap a card, then ↵ (the one just added pops, gold-ringed for a moment)', f1)}
+    {#each PICKS as p (p.caption)}
+      {#snippet fs()}
+        <div class="ds-gallery__pad ds-console-forms__finale">
+          <FinalePicks picks={p.picks} count={p.count} listed={p.listed} full={p.full} onpick={() => {}} onremove={() => {}} />
+        </div>
+      {/snippet}
+      {@render cell(p.caption, fs)}
+    {/each}
+  </div>
+</section>
+
 <section class="ds-gallery__section" aria-labelledby="cf">
   <h2 id="cf">Console · the winner form, saved as it’s typed (29 Nov)</h2>
   <p class="ds-prose">
@@ -125,6 +193,11 @@
   @layer app {
   .ds-console-forms__grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  }
+
+  /* The pad's left column as on the tablet (about 550 px): the standing cards at their natural height */
+  .ds-console-forms__finale {
+    max-width: 36rem;
   }
 
   .ds-console-forms__chips {

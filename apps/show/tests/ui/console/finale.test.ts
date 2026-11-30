@@ -13,11 +13,13 @@ import {
   finalePadCommand,
   finalePadEnter,
   finalePadKey,
+  finalePadPick,
   finalePadRemove,
   finalePadSet,
   finaleRefusal,
   finaleSize,
   finaleSlot,
+  finalePicks,
   finaleTabView,
   openFinalePad,
   withoutFinalist,
@@ -96,6 +98,40 @@ test('the pad: ↵ adds a standing card, refuses the rest with its reason; «Com
   assert.equal(finalePadCommand(add, 2), null);
   assert.deepEqual(finalePadCommand({ ...add, added: [57] }, 2), { cardIds: [34, 56, 57] });
   assert.deepEqual(finalePadSet(finalePadRemove({ ...add, added: [57] }, 34)), [34, 56, 57], "the finale's own finalists leave through «Editar» only");
+});
+
+test('F76: the standing cards above the keys: a tap types the number in, ↵ adds it; finalists gold and never tapped again', () => {
+  const ctx = context();
+  const standing = ctx.standing;
+  assert.deepEqual(standing, [34, 55, 56, 57, 72, 81, 99, 140, 184], 'the fixture: 9 stand');
+  const check = (id: number, set: readonly number[]) => checkFinalist(id, set, ctx);
+  let pad = openFinalePad('start');
+  assert.deepEqual(finalePicks(pad, standing).map((p) => p.cardId), standing, 'in number order, none added');
+  assert.ok(finalePicks(pad, standing).every((p) => !p.added && !p.removable));
+  // A tap only fills the field (the user's «tap and autofill»); ↵ checks it as a typed number.
+  pad = finalePadPick(pad, 57);
+  assert.deepEqual([pad.digits, pad.added], ['57', []], 'typed in, not added yet');
+  const step = finalePadEnter(pad, LIMITS, check);
+  assert.deepEqual([step.outcome, step.pad.digits, step.pad.added, step.pad.shown?.verdict], ['added', '', [57], 'standing']);
+  pad = step.pad;
+  const picks = finalePicks(pad, standing);
+  assert.deepEqual(picks.map((p) => p.cardId), standing, 'nothing moves: the finalist keeps its place');
+  assert.deepEqual(picks.find((p) => p.cardId === 57), { cardId: 57, added: true, removable: true });
+  // A tap after a refusal clears the red.
+  assert.equal(finalePadPick({ ...pad, digits: '23', refused: 'fallen' }, 34).refused, null);
+  // A finalist entered by the keys that isn't listed (no catalogue, or it fell meanwhile) still shows, in order.
+  assert.deepEqual(finalePicks({ ...pad, added: [57, 60] }, standing).map((p) => [p.cardId, p.added]).filter(([, a]) => a), [[57, true], [60, true]]);
+  // Above 60 standing the engine sends no list: only the finalists, as entered by the keys.
+  assert.deepEqual(finalePicks({ ...pad, added: [204, 57] }, null).map((p) => p.cardId), [57, 204]);
+  assert.deepEqual(finalePicks(openFinalePad('start'), null), []);
+  // «+ Finalista» during the finale: the finale's own finalists are added, and leave only through «Editar» (D183).
+  const add = { ...openFinalePad('add', [34, 56]), added: [72] };
+  assert.deepEqual(
+    finalePicks(add, standing).filter((p) => p.added),
+    [{ cardId: 34, added: true, removable: false }, { cardId: 56, added: true, removable: false }, { cardId: 72, added: true, removable: true }],
+  );
+  assert.equal(S.finale.pick(57), 'Escriu el #57', 'its name holds the number it shows');
+  assert.equal(S.finale.picksTitle(9), 'Dempeus · 9');
 });
 
 test("the engine's refusals of `finale` come back to the pad, privately, with the pad's reasons", () => {

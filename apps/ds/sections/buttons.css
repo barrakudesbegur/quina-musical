@@ -8,6 +8,13 @@
   gap: var(--space-3);
 }
 
+/* A card number on a MiniButton (the finalists' pad's standing cards, F76): the display font, through --mini-font */
+.ds-buttons__number {
+  --mini-font: var(--font-display);
+  --mini-label: var(--text-lg);
+  --mini-pad: var(--space-2);
+}
+
 /* A two-level button fills its slot in the apps; here it gets a slot's height */
 .ds-buttons__tall .ds-gallery__stage > .two-level {
   min-height: 12rem;

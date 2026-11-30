@@ -16,6 +16,8 @@
   --mini-pad: var(--space-3);
   --mini-gap: 0.45em;
   --mini-label: var(--text-md);
+  /* the label's face: the body font; a card number takes the display font, as every card number does (F76) */
+  --mini-font: var(--font-body);
   --mini-icon: 1.125rem;
   --mini-sub: 0.75rem;
 }
@@ -57,7 +59,7 @@
   min-height: var(--mini-height);
   padding: 0 var(--mini-pad);
   color: var(--palette-contrast);
-  font-family: var(--font-body);
+  font-family: var(--mini-font);
   font-size: var(--mini-label);
   font-weight: var(--font-weight-strong);
   line-height: 1;

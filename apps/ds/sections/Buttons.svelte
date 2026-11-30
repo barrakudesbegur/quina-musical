@@ -127,6 +127,8 @@
     {@render cell('a ring: one gap all round, the edge and shadow included (#24)', m5)}
     {#snippet m6()}<MiniButton {...MINI.lock} disabled />{/snippet}
     {@render cell('disabled', m6)}
+    {#snippet m7()}<span class="ds-buttons__row"><MiniButton class="ds-buttons__number" label="#57" aria-label="Escriu el #57" /><MiniButton class="ds-buttons__number" label="#204" disabled /></span>{/snippet}
+    {@render cell('a card number (the finalists’ pad, F76): --mini-font, the display font; at rest and disabled', m7)}
   </div>
   <h3>Sizes (D-h: xs for tight spots, #87)</h3>
   <div class="ds-gallery__grid">

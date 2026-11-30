@@ -46,6 +46,7 @@ import {
   finalePadCommand,
   finalePadEnter,
   finalePadKey,
+  finalePadPick,
   finalePadRemove,
   finaleRefusal,
   openFinalePad,
@@ -514,6 +515,11 @@ export class ConsoleModel {
 
   finalePadRemove(cardId: number): void {
     if (this.finalePad) this.finalePad = finalePadRemove(this.finalePad, cardId);
+  }
+
+  /** A tap on a standing card above the keys: its number is typed in, for ↵ to check and add (F76). */
+  finalePadPick(cardId: number): void {
+    if (this.finalePad) this.finalePad = finalePadPick(this.finalePad, cardId);
   }
 
   /** «Començar final» (or «Afegir a la final»): the set goes to the engine, and the pad closes (in `act`). */

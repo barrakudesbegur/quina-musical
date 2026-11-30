@@ -1,8 +1,9 @@
 <!--
   The finalists' pad (D161, D168, D184; the Consola-Desgraciat-Final board ④ ⑤), over the whole body under the header,
   from «Final a l'escenari» (or «+ Finalista» once the finale is on):
-  - left: «Finalistes a l'escenari», the number being typed, the finalists so far in card order (the one just added gold
-    for a moment, hook finale-pad-card), then the keys with ↵ to enter a number;
+  - left: «Finalistes a l'escenari», the number being typed, the cards still standing in number order with the finalists
+    among them gold (F76, FinalePicks: a tap types a standing card's number in; the one just added pops, hook
+    finale-pad-card), then the keys with ↵ to enter a number;
   - right: «Torna a la quina» (closes the pad; the finale doesn't start), the card of the last number entered, privately,
     with each song's ✓ (not sounded) or ✗ (sounded) on the round's side, and the big «Començar final» (at least 2), or
     «Afegir a la final» during it: the default action (A).
@@ -15,24 +16,24 @@
   round). The pad's state is the model's (logic/finale.ts).
 -->
 <script lang="ts">
-  import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import { onMount } from 'svelte';
   import { knownCardTypes } from '../../../packages/ui/data/card-types.ts';
   import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
   import { typeChip } from '../logic/check.ts';
-  import { finalePadSet } from '../logic/finale.ts';
+  import { finalePadSet, finalePicks } from '../logic/finale.ts';
   import { padEnabled, padKeyFromKeyboard, type PadKey } from '../logic/numpad.ts';
   import { songTitleOf } from '../logic/show-data.ts';
   import { CA, S } from '../strings.ts';
   import CardCell from '../../../packages/ui/components/CardCell.svelte';
   import { cellLook } from '../../../packages/ui/components/card-looks.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
-  import { ACTIONS, ICONS, NOTICES, asDefault } from '../actions.ts';
+  import { ACTIONS, NOTICES, asDefault } from '../actions.ts';
   import Notice from '../../../packages/ui/components/Notice.svelte';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import NumberField from '../../../packages/ui/components/NumberField.svelte';
   import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
+  import FinalePicks from './FinalePicks.svelte';
   import NowLine from './NowLine.svelte';
   import { touchPress, touchTap } from '../../../packages/ui/sounds/touch.ts';
 
@@ -49,7 +50,9 @@
   const pad = $derived(model.finalePad);
   const snap = $derived(model.show.state);
   const set = $derived(pad ? finalePadSet(pad) : []);
-  const chips = $derived([...set].sort((a, b) => a - b));
+  /** The engine's standing cards (from 60 down), and the pad's finalists among them (F76). */
+  const standingIds = $derived(snap?.standing?.cardIds ?? null);
+  const picks = $derived(pad ? finalePicks(pad, standingIds) : []);
   const command = $derived(model.finaleCommand);
   const isDefault = $derived(model.defaultAction?.control === 'finalePad');
   const full = $derived(set.length >= CONSOLE.finale.maxFinalists);
@@ -77,6 +80,14 @@
 
   function press(key: PadKey): void {
     model.finalePadPress(key);
+  }
+
+  /** A standing card tapped (F76): its number is typed in; where the column scrolls (upright, the phone), ↵ comes into
+   *  view (finale-pad-pick). */
+  function pick(cardId: number): void {
+    model.finalePadPick(cardId);
+    const smooth = matchMedia('(prefers-reduced-motion: no-preference)').matches;
+    root?.querySelector('[data-testid="finale-enter"]')?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'instant' });
   }
 
   function enter(): void {
@@ -139,19 +150,15 @@
           <p class="note">{F.full(CONSOLE.finale.maxFinalists)}</p>
         {/if}
 
-        <ul class="finale-pad__chips" aria-label={F.row}>
-          {#each chips as id (id)}
-            {@const mine = pad.added.includes(id)}
-            <li class="finale-pad__chip" data-fresh={fresh === id || undefined} data-anim={fresh === id ? 'finale-pad-card' : undefined}>
-              <span class="finale-pad__number">{F.chip(id)}</span>
-              {#if mine}
-                <IconButton {...ICONS.removeChip} label={F.removeChip(id)} class="claim-chip__remove" onclick={() => model.finalePadRemove(id)} />
-              {/if}
-            </li>
-          {/each}
-        </ul>
-
-        <span class="claim-pad__spacer"></span>
+        <FinalePicks
+          {picks}
+          count={snap?.standing?.count ?? null}
+          listed={standingIds !== null || !snap?.standing}
+          {fresh}
+          {full}
+          onpick={pick}
+          onremove={(id) => model.finalePadRemove(id)}
+        />
         <NumberPad
           class="claim-pad__keys"
           label={S.numpad.keypad}

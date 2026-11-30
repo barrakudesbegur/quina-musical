@@ -2,7 +2,8 @@
 // - the claim slot becomes «Final a l'escenari», growing once when it becomes the recommended action (D167, D184; the
 //   user's F75: two sizes), then «+ Finalista»;
 // - the finalists' pad: each number entered shows its card privately with ✓ or ✗ and is added only while it stands
-//   (D168, D183), and «Començar final» sends the set (`finale { cardIds }`, at least 2);
+//   (D168, D183), and «Començar final» sends the set (`finale { cardIds }`, at least 2); the cards still standing
+//   wait above its keys, and a tap on one fills its number in (F76);
 // - the Dempeus tab as the stage: one nino per finalist (packages/rules/finale.ts), «Salvats!» (D181), the winner;
 // - the engine's refusals of `finale`, turned back into the pad's private reasons.
 // The engine decides; these only show the presenters what it will say, before it says it. Pure.
@@ -134,6 +135,29 @@ export function finalePadEnter(pad: FinalePadState, limits: PadLimits & { maxFin
       return { pad: { ...pad, shown, refused: shown.verdict }, outcome: 'refused' };
   }
 }
+
+/** One card of the pad's standing cards, above the keys (F76). */
+export interface FinalePick {
+  cardId: number;
+  /** A finalist already (entered on this pad, or in the finale): shown as added, never tapped again. */
+  added: boolean;
+  /** Entered on this pad: its × takes it off (the finale's own finalists leave through «Editar», D183). */
+  removable: boolean;
+}
+
+/**
+ * The pad's standing cards in number order (F76): the engine's standing list (sent from 60 down; null above) and every
+ * finalist the pad would send, so a finalist entered by the keys, or one that fell meanwhile, shows there too. Their
+ * places never change as cards are added: a finalist is a standing card already listed.
+ */
+export function finalePicks(pad: FinalePadState, standing: readonly number[] | null): FinalePick[] {
+  const set = finalePadSet(pad);
+  const ids = [...new Set([...(standing ?? []), ...set])].sort((a, b) => a - b);
+  return ids.map((cardId) => ({ cardId, added: set.includes(cardId), removable: pad.added.includes(cardId) }));
+}
+
+/** A tap on a standing card (F76, the user's «tap and autofill»): its number fills the field; ↵ checks and adds it. */
+export const finalePadPick = (pad: FinalePadState, cardId: number): FinalePadState => ({ ...pad, digits: String(cardId), refused: null });
 
 /** Take a number entered on this pad off it (the finale's own finalists leave through «Editar»). */
 export const finalePadRemove = (pad: FinalePadState, cardId: number): FinalePadState => ({

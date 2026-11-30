@@ -383,6 +383,12 @@ export const S = {
     full: (max: number) => `Com a màxim ${max} finalistes`,
     chip: (id: number) => `#${id}`,
     removeChip: (id: number) => `Treu el #${id}`,
+    /** The standing cards above the keys (F76): a tap types the number in, ↵ adds it. */
+    picksTitle: (n: number) => `Dempeus · ${n}`,
+    picksHint: 'toca el de cada finalista i prem ↵',
+    pick: (id: number) => `Escriu el #${id}`,
+    /** Read after a finalist's number (its ✓ is drawn). */
+    picked: 'ja és finalista',
     card: (id: number) => `Cartró #${id}`,
     legend: '✓ no ha sonat · ✗ ha sonat',
     noCard: 'Sense el cartró a la tauleta: el portàtil el comprova en començar.',

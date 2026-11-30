@@ -4877,45 +4877,173 @@ kbd {
 }
 
 /* ---- the finalists' pad (finale-pad-card) */
-.finale-pad__chips {
+/* The standing cards (F76, FinalePicks.svelte), in the spacer's place between the field and the keys: the keys stay at
+   the bottom, and the cards take the room left, scrolling there when they don't fit (compact: the column scrolls
+   instead, below). The grid's columns are fixed, so nothing moves under the finger. */
+.finale-picks {
   display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+/* «Dempeus · 35» stays on one line; on a narrow column the hint goes under it */
+.finale-picks > .claim-pad__head {
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-2) 0 0;
-  padding: 0;
+  row-gap: 0;
+}
+
+.finale-picks .panel__label {
+  white-space: nowrap;
+}
+
+/* A plain block scroller round the grid, so the shadows at its edges (sticky pseudo-elements) work; at least one row
+   shows. Its padding is room for the buttons' drop and focus rings. */
+.finale-picks__scroller {
+  --picks-shadow: 0.75rem;
+  flex: 0 1 auto;
+  min-height: calc(var(--tap-min) + 4px + var(--space-2));
+  margin: -2px;
+  padding: 2px 2px var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.finale-picks__scroller::before,
+.finale-picks__scroller::after {
+  content: '';
+  display: block;
+  position: sticky;
+  z-index: 1;
+  block-size: var(--picks-shadow);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.finale-picks__scroller::before {
+  inset-block-start: 0;
+  margin-block-end: calc(-1 * var(--picks-shadow));
+  background: radial-gradient(farthest-side at 50% 0, rgb(23 19 43 / 0.22), transparent);
+}
+
+.finale-picks__scroller::after {
+  inset-block-end: 0;
+  margin-block-start: calc(-1 * var(--picks-shadow));
+  background: radial-gradient(farthest-side at 50% 100%, rgb(23 19 43 / 0.22), transparent);
+}
+
+/* A shadow shows at an edge with more cards beyond: by scroll-state queries (Chrome), else by the scroll itself
+   (Safari 26); on Safari 18 (the floor) none, and the cut-off row and the scrollbar say it scrolls. */
+@supports (container-type: scroll-state) {
+  .finale-picks__scroller {
+    container-type: scroll-state;
+  }
+
+  @container scroll-state(scrollable: block-start) {
+    .finale-picks__scroller::before {
+      opacity: 1;
+    }
+  }
+
+  @container scroll-state(scrollable: block-end) {
+    .finale-picks__scroller::after {
+      opacity: 1;
+    }
+  }
+}
+
+@supports (animation-timeline: scroll()) and (not (container-type: scroll-state)) {
+  .finale-picks__scroller::before,
+  .finale-picks__scroller::after {
+    animation: finale-picks-shadow linear both;
+    animation-timeline: scroll();
+  }
+
+  .finale-picks__scroller::before {
+    animation-range: 0 2rem;
+  }
+
+  .finale-picks__scroller::after {
+    animation-direction: reverse;
+    animation-range: calc(100% - 2rem) 100%;
+  }
+
+  @keyframes finale-picks-shadow {
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+.finale-picks__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--picks-min, 7rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 4px;
   list-style: none;
 }
 
-.finale-pad__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 0.25rem;
-  border-radius: var(--radius-md);
-  transition: background-color var(--dur-base) var(--ease-out);
+.finale-pick {
+  display: grid;
+  min-width: 0;
 }
 
-.finale-pad__chip[data-fresh] {
+/* A card still standing: a tap types its number in. In the display font, as every card number */
+.finale-pick__card {
+  --mini-font: var(--font-display);
+  --mini-label: var(--text-lg);
+  --mini-pad: var(--space-2);
+}
+
+/* A finalist: gold, sunk where a pressed button rests (one drop down, less a pixel), with its ✓; never tapped again */
+.finale-pick__added {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--tap-min);
+  margin: 3px 0 -3px;
+  padding: 0 var(--space-1);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.finale-pick__added > .icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.finale-pick__number {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one just added: a gold ring for a moment, and it pops (finale-pad-card) */
+.finale-pick[data-fresh] > .finale-pick__added {
   outline: 4px solid var(--color-gold);
-  background: var(--color-gold-pale);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .finale-pad__chip[data-fresh] {
+  .finale-pick[data-fresh] > .finale-pick__added {
     animation: claim-chip-add 160ms var(--ease-bounce);
   }
 }
 
-.finale-pad__number {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  font-size: 2.25rem;
-  font-weight: var(--font-weight-strong);
-  line-height: 1.05;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
+.finale-picks__later {
+  margin: 0;
 }
 
 .finale-pad .claim-pad__display {
@@ -4995,6 +5123,59 @@ kbd {
   line-height: 1.2;
   -webkit-text-stroke: 0;
   text-shadow: none;
+}
+
+/* Compact (upright, the phone): the pad's column scrolls (above), so the entry is as tall as it needs (it filled the
+   column and its keys spilled past its border). The standing cards keep to two and a half rows, scrolling in their
+   place, so the keys stay a short scroll away whatever stands. The card checked spans the pinned rows' width (a plain
+   action's span 1 halved it), its verdict right under its title (the songs scroll under it when the pad is short), and
+   takes no room until a number is entered (still read out then: it stays in the page, as a live region must). */
+@media (orientation: portrait), (max-width: 47.99rem) {
+  .finale-pad .claim-pad__entry {
+    flex: 1 0 auto;
+  }
+
+  .finale-picks {
+    flex: none;
+  }
+
+  .finale-picks__scroller {
+    max-block-size: calc(2.5 * (var(--tap-min) + var(--space-2)));
+  }
+
+  .claim-pad .claim-pad__actions > .finale-pad__card {
+    grid-column: span 2;
+  }
+
+  .finale-pad__card > .check-card__head {
+    order: -2;
+  }
+
+  .finale-pad__card > .private-strip {
+    order: -1;
+  }
+
+  .claim-pad .claim-pad__actions > .finale-pad__card[data-card-id=''] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+  }
+}
+
+/* The phone: the card's title on one line, with no legend, so its verdict shows in the little room the pinned rows get */
+@media (max-width: 47.99rem) {
+  .finale-pad__card .check-card__title {
+    font-size: var(--text-xl);
+  }
+
+  .finale-pad__legend {
+    display: none;
+  }
 }
 
 /* ---- the Dempeus tab as the stage (finale-enter, finale-fall, finale-clear, finale-safe, finale-edit, finale-win) */
