@@ -17,7 +17,8 @@
 //   Game), so `ready`'s startedAtMs, the app's «En marxa fa …», stays the show's start; without it, this process's.
 // It runs on its own (D374): the supervisor (apps/mac/supervisor) starts it detached and talks to it over its socket,
 // <home>/show.sock (night/ipc.ts's messages); its pid is in <home>/show.pid, one show per home. A supervisor that goes
-// leaves it playing, and a new one reattaches. It stops only on the supervisor's `shutdown`, SIGTERM or SIGINT.
+// leaves it playing, and a new one reattaches. It stops only on the supervisor's `shutdown`, SIGTERM or SIGINT. It says
+// `heartbeat` every second: a show that says nothing for 8 s is hung, and the supervisor kills and restarts it (E1).
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -32,7 +33,7 @@ import { mediaFetch } from '../engine/src/hosts/node/media-fetch.ts';
 import { createEngine } from '../engine/src/runtime/engine.ts';
 import { mediaRoutes } from '../relay/media-routes.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
-import { continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
+import { SHOW_HEARTBEAT_MS, continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
 import { nodeStretchPool } from './stretch-pool.ts';
 
 /** The limiter's look-ahead in node-web-audio-api 2.3.0 (384 frames at 48 kHz, measured; Chrome's is 6 ms). */
@@ -81,6 +82,8 @@ const socketServer = net.createServer((socket) => {
 fs.rmSync(showSocketFile(home), { force: true });
 await listenUnix(socketServer, showSocketFile(home));
 fs.chmodSync(showSocketFile(home), 0o600);
+// The supervisor's watchdog: a main thread that stops (30 Nov: blocked in node-web-audio-api) stops these too.
+const heartbeat = setInterval(() => up({ type: 'heartbeat' }), SHOW_HEARTBEAT_MS);
 const queueArg = cli.value('--queue', '');
 const queue = queueArg ? queueArg.split(',').map(Number).filter(Number.isInteger) : null;
 const paceArg = cli.value('--pace', '');
@@ -266,6 +269,7 @@ async function shutdown(code = 0): Promise<void> {
   if (stopping) return;
   stopping = true;
   clearInterval(levelTimer);
+  clearInterval(heartbeat);
   engine.calibrate(null);
   for (const socket of supervisors) socket.end();
   socketServer.close();

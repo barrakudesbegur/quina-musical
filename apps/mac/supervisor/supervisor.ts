@@ -15,6 +15,7 @@ import { defaultRouteInterface, lanAddresses } from '../../show/relay/lan.ts';
 import { LINK, NIGHT_REPERTOIRE, REPO, ROOT, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
 import { forkChild, keepAwake, type Child } from './children/children.ts';
 import { ShowProcess, keepAwakeForShow, type ShowReady } from './children/show.ts';
+import { SHOW_SILENT_MS, SHOW_TERM_GRACE_MS, SHOW_WATCH_TICK_MS, SOUND_ANSWER_MS, ShowWatch, type WatchTime } from './children/show-watch.ts';
 import type { ShowUp } from '../../show/night/ipc.ts';
 import { RelayClient } from './relay-client.ts';
 import { appendPreset, readPresets } from './presets.ts';
@@ -96,6 +97,12 @@ export interface SupervisorWaits {
   linkStableMs: number;
   /** /api/stats at most this often while the show runs (CLOUD_STATS_EVERY_MS). */
   cloudStatsMs: number;
+  /** A running show that says nothing for this long is hung (show-watch.ts SHOW_SILENT_MS). */
+  showSilentMs: number;
+  /** A hung show's SIGTERM, then SIGKILL this long after (SHOW_TERM_GRACE_MS). */
+  showTermGraceMs: number;
+  /** «Torna a engegar el so» unanswered for this long: the show is hung (SOUND_ANSWER_MS). */
+  soundAnswerMs: number;
 }
 
 type Result = { ok: boolean; message: string | null };
@@ -103,6 +110,7 @@ const done: Result = { ok: true, message: null };
 const refuse = (message: string): Result => ({ ok: false, message });
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const watchNow = (): WatchTime => ({ monoMs: performance.now(), wallMs: Date.now() });
 
 /** Whether something already listens on the port (a relay started from a terminal). */
 function portTaken(port: number): Promise<boolean> {
@@ -167,8 +175,13 @@ export class Supervisor {
   private readonly wii: SupervisorRemote;
   /** Each start gets a token; a cancel or a new start makes the old one's steps stop where they are. */
   private run = { id: 0, game: 'continue' as 'continue' | 'new' };
+  /** Restarts in a row that didn't work (E1's cap, E1b): one that never came up, or one that ended (a crash, a hang)
+   * before it had run RESTART_STABLE_MS. */
   private showFailures = 0;
+  /** Pending while the last restart hasn't run RESTART_STABLE_MS yet; null once it has (or with no restart). */
   private stableTimer: NodeJS.Timeout | null = null;
+  /** The running show's watchdog (show-watch.ts), from its adoption; `hung` once it is being stopped for its silence. */
+  private watched: { show: ShowProcess; watch: ShowWatch; hung: boolean } | null = null;
   private forceStop = false;
   /** The next show start must be `--fresh`: «Partida nova» (or testReset) until the new Game's first journal entry. */
   private freshPending = false;
@@ -213,7 +226,10 @@ export class Supervisor {
     this.portOverride = o.port;
     this.log = o.log ?? ((line) => console.log(`[supervisor] ${line}`));
     this.onExit = o.onExit ?? (() => process.exit(0));
-    this.waits = { linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, cloudStatsMs: CLOUD_STATS_EVERY_MS, ...o.waits };
+    this.waits = {
+      linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, cloudStatsMs: CLOUD_STATS_EVERY_MS,
+      showSilentMs: SHOW_SILENT_MS, showTermGraceMs: SHOW_TERM_GRACE_MS, soundAnswerMs: SOUND_ANSWER_MS, ...o.waits,
+    };
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
@@ -258,6 +274,7 @@ export class Supervisor {
     this.wii.start();
     this.every(10_000, () => void this.pollLan());
     this.every(2000, () => this.pollLink());
+    this.every(SHOW_WATCH_TICK_MS, () => this.watchShow());
     this.every(SETUP_EVERY_MS, () => {
       if (this.world.life.kind === 'stopped') void this.recheck(false);
     });
@@ -645,8 +662,15 @@ export class Supervisor {
         return this.addPreset(c);
       case 'restartSound': {
         if (this.world.life.kind !== 'running' || !this.show) return refuse(T.ack.notNow);
-        const r = await this.show.send({ type: 'restartAudio' });
-        return r.ok ? done : refuse(T.ack.soundFailed);
+        const show = this.show;
+        const r = await show.send({ type: 'restartAudio' }, this.waits.soundAnswerMs);
+        if (r.ok) return done;
+        // No answer at all: the show itself is hung (30 Nov), so the whole show restarts (E1), not only its sound.
+        if (r.timedOut) {
+          this.hung(show, `didn't answer «Torna a engegar el so» in ${this.waits.soundAnswerMs / 1000} s`);
+          return done;
+        }
+        return refuse(T.ack.soundFailed);
       }
       case 'rumble':
         return this.wii.rumble() ? done : refuse(T.ack.notNow);
@@ -1218,7 +1242,25 @@ export class Supervisor {
     this.pushScreens();
     this.relay.start();
     show.onExit(() => this.onShowExit(show));
+    this.watched = { show, watch: new ShowWatch(watchNow(), { silentMs: this.waits.showSilentMs }), hung: false };
     this.changed();
+  }
+
+  /** E1 for a hung show (show-watch.ts): a running show that says nothing for showSilentMs is stopped and restarted. */
+  private watchShow(): void {
+    const w = this.watched;
+    if (!w || w.hung || w.show !== this.show || this.closed || this.world.life.kind !== 'running' || this.world.show.child !== 'up') return;
+    if (w.watch.tick(watchNow(), w.show.lastHeardMs)) this.hung(w.show, `has said nothing for ${this.waits.showSilentMs / 1000} s`);
+  }
+
+  /** A running show that stopped answering: SIGTERM, then SIGKILL; its exit is E1's (a restart from its journal, the
+   * cap, E1b). */
+  private hung(show: ShowProcess, why: string): void {
+    const w = this.watched;
+    if (!w || w.show !== show || w.hung || this.show !== show) return;
+    w.hung = true;
+    this.log(`the show process (pid ${show.pid}) ${why}: it is hung; stopping it (SIGTERM, SIGKILL after ${this.waits.showTermGraceMs / 1000} s) to start it again`);
+    void show.terminate(this.waits.showTermGraceMs);
   }
 
   /**
@@ -1368,13 +1410,20 @@ export class Supervisor {
   private onShowExit(show: ShowProcess): void {
     if (this.closed || this.show !== show) return;
     this.show = null;
+    this.watched = null;
     this.relay?.stop();
     this.relay = null;
     this.world.sound.engine = null;
     this.world.sound.level = null;
     if (this.world.life.kind !== 'running') return;
     this.log(`the show exited: ${show.lastLine() ?? ''}`);
-    if (this.stableTimer) clearTimeout(this.stableTimer);
+    // A restart that ended before it had run RESTART_STABLE_MS didn't work either: it counts towards E1b.
+    if (this.stableTimer) {
+      clearTimeout(this.stableTimer);
+      this.stableTimer = null;
+      this.showFailures += 1;
+      this.log(`the show's restart ended before it had run ${RESTART_STABLE_MS / 1000} s (${this.showFailures})`);
+    }
     this.world.show = { ...this.world.show, clients: null, repertoire: null, resumedAtMs: null, health: null };
     if (this.world.calibration) this.world.calibration = { ...this.world.calibration, running: false };
     if (this.showFailures >= 2) {
@@ -1397,7 +1446,11 @@ export class Supervisor {
     if (this.world.life.kind !== 'running') return;
     if (up === 'up') {
       this.world.show = { ...this.world.show, resumedAtMs: Date.now() };
-      this.stableTimer = setTimeout(() => (this.showFailures = 0), RESTART_STABLE_MS);
+      if (this.stableTimer) clearTimeout(this.stableTimer);
+      this.stableTimer = setTimeout(() => {
+        this.stableTimer = null;
+        this.showFailures = 0;
+      }, RESTART_STABLE_MS);
       this.changed();
       return;
     }
@@ -1509,6 +1562,7 @@ export class Supervisor {
     this.linkOff();
     set({ steps: { ...life.steps, uploads: 'done', show: 'running' }, uploads: { left: pending(), total }, stuck: false });
     if (this.stableTimer) clearTimeout(this.stableTimer);
+    this.stableTimer = null;
     const show = this.show;
     this.show = null;
     this.relay?.stop();

@@ -22,6 +22,7 @@ test('readDown: only the four messages a supervisor sends, with their fields che
   assert.equal(readDown({ type: 'identify', screenId: 'screen-1', untilMs: 1 }), null);
   assert.equal(readDown({ type: 'shutdown', id: 7 }), null);
   assert.equal(readUp({ type: 'testReset' })?.type, 'testReset');
+  assert.equal(readUp({ type: 'heartbeat' })?.type, 'heartbeat', "the supervisor's watchdog hears it");
   assert.equal(readUp({ type: 'whatever' }), null);
 });
 

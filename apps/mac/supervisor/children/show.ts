@@ -9,6 +9,8 @@ import path from 'node:path';
 import { connectUnix, readLines, readUp, runningShowPid, showSocketFile, writeLine, type ShowDown, type ShowUp } from '../../../show/night/ipc.ts';
 
 export type ShowReady = Extract<ShowUp, { type: 'ready' }>;
+/** A message's answer: its `ack`, or a refusal; `timedOut` when the show didn't answer in time (a hung show, E8). */
+export type ShowAnswer = { ok: boolean; message: string | null; timedOut?: true };
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -47,7 +49,7 @@ export class ShowProcess {
   readonly home: string;
   private socket: net.Socket | null = null;
   private listeners = new Set<(message: ShowUp) => void>();
-  private pending = new Map<string, (ack: { ok: boolean; message: string | null }) => void>();
+  private pending = new Map<string, (ack: ShowAnswer) => void>();
   private nextId = 1;
   private gone = false;
   private goneListeners = new Set<() => void>();
@@ -57,6 +59,8 @@ export class ShowProcess {
   private readonly logFrom: number;
   /** The last `ready` it said, or null before the engine runs. */
   ready: ShowReady | null = null;
+  /** When it last said anything (performance.now()): show-watch.ts's sign of life. */
+  lastHeardMs = performance.now();
 
   private constructor(pid: number, home: string, logFile: string, logFrom: number) {
     this.pid = pid;
@@ -115,6 +119,7 @@ export class ShowProcess {
     socket.once('connect', () => {
       this.socket = socket;
       readLines(socket, (raw) => {
+        this.lastHeardMs = performance.now();
         const message = readUp(raw);
         if (!message) return;
         if (message.type === 'ready') this.ready = message;
@@ -164,14 +169,14 @@ export class ShowProcess {
   }
 
   /** A message down, answered by its `ack` (or a refusal when the show isn't reachable). */
-  send(message: ShowDown, timeoutMs = 5000): Promise<{ ok: boolean; message: string | null }> {
+  send(message: ShowDown, timeoutMs = 5000): Promise<ShowAnswer> {
     const socket = this.socket;
     if (!socket) return Promise.resolve({ ok: false, message: 'the show is not reachable' });
     const id = `s${this.nextId++}`;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        resolve({ ok: false, message: 'the show did not answer' });
+        resolve({ ok: false, message: 'the show did not answer', timedOut: true });
       }, timeoutMs);
       this.pending.set(id, (ack) => {
         clearTimeout(timer);
@@ -192,6 +197,16 @@ export class ShowProcess {
     if (!this.gone) this.kill('SIGKILL');
     while (!this.gone && Date.now() - t0 < graceMs + 5000) await sleep(100);
     this.markGone();
+  }
+
+  /** A hung show that was running (show-watch.ts): SIGTERM, and SIGKILL if it's still there `graceMs` later (a blocked
+   * main thread never runs its SIGTERM handler). Resolves once it's gone, or when SIGKILL has been sent. */
+  async terminate(graceMs: number): Promise<void> {
+    if (this.gone) return;
+    this.kill('SIGTERM');
+    const t0 = Date.now();
+    while (!this.gone && Date.now() - t0 < graceMs) await sleep(100);
+    if (!this.gone) this.kill('SIGKILL');
   }
 
   /** A hung show (no answer on its socket): killed at once. */

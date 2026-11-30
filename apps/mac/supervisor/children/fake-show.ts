@@ -1,24 +1,41 @@
 // A fake show for the supervisor's tests (D374): a scratch repo whose apps/show/night/main.ts speaks night/ipc.ts's
-// socket (ready, the devices, an ack for each message, shutdown), so a supervisor can start it, find it and stop it.
+// socket (ready, the devices, an ack for each message, shutdown, a heartbeat every SHOW_HEARTBEAT_MS), so a supervisor
+// can start it, find it and stop it. It can also hang as the real one did on 30 Nov (hang()): its main thread blocked,
+// so it says nothing, answers nothing and ignores SIGTERM (it has a handler, as main.ts does, that never gets to run).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 const IPC = path.resolve(import.meta.dirname, '../../../show/night/ipc.ts');
+const HANG_NOW = 'fake-hang-now.json';
+const HANG_EACH_START = 'fake-hang-each-start.json';
 
 export const FAKE_SHOW = `
 import fs from 'node:fs';
 import net from 'node:net';
-import { continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine } from ${JSON.stringify(IPC)};
+import path from 'node:path';
+import { SHOW_HEARTBEAT_MS, continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine } from ${JSON.stringify(IPC)};
 const args = process.argv.slice(2);
 const home = args[args.indexOf('--home') + 1];
+const block = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms ?? Infinity);
 const lock = takeShowLock(home);
 if (!lock.ok) process.exit(3);
 process.on('exit', lock.release);
 const fresh = args.includes('--fresh');
 const ready = { type: 'ready', pid: process.pid, port: Number(args[args.indexOf('--port') + 1]), lan: [], token: 'FAKETOKEN1234', repertoire: 'fake', test: args.includes('--test'), startedAtMs: continuedFrom(args.includes('--started-at-ms') ? Number(args[args.indexOf('--started-at-ms') + 1]) : NaN, Date.now()), gameId: 'g-1', freshPending: fresh };
+// ${HANG_NOW}: block for its number of ms (null: for good), once; ${HANG_EACH_START}: every start hangs for good that
+// many ms after its first ready (a restart that comes up, then hangs).
+const hangEach = fs.existsSync(path.join(home, ${JSON.stringify(HANG_EACH_START)})) ? JSON.parse(fs.readFileSync(path.join(home, ${JSON.stringify(HANG_EACH_START)}), 'utf8')) : null;
+let hangArmed = false;
+const sockets = new Set();
 const server = net.createServer((socket) => {
+  sockets.add(socket);
+  socket.on('close', () => sockets.delete(socket));
   writeLine(socket, ready);
+  if (typeof hangEach === 'number' && !hangArmed) {
+    hangArmed = true;
+    setTimeout(() => block(null), hangEach);
+  }
   writeLine(socket, { type: 'devices', devices: [{ id: '7', label: 'Fake' }], sink: args[args.indexOf('--sink') + 1], lost: false });
   readLines(socket, (raw) => {
     const m = readDown(raw);
@@ -29,8 +46,36 @@ const server = net.createServer((socket) => {
 });
 fs.rmSync(showSocketFile(home), { force: true }); // a crashed show's, as main.ts does
 await listenUnix(server, showSocketFile(home));
-setInterval(() => {}, 1000);
+process.on('SIGTERM', () => process.exit(0));
+setInterval(() => {
+  for (const socket of sockets) writeLine(socket, { type: 'heartbeat' });
+}, SHOW_HEARTBEAT_MS);
+setInterval(() => {
+  const file = path.join(home, ${JSON.stringify(HANG_NOW)});
+  if (!fs.existsSync(file)) return;
+  const ms = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.rmSync(file);
+  block(ms);
+}, 50);
 `;
+
+/** Written whole (a temporary file renamed): the fake show never reads half of it. */
+function writeWhole(file: string, value: unknown): void {
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(value));
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+/** Makes the fake show for `home` block its main thread now, for `ms` (null: for good, as the 30 Nov hang). */
+export function hang(home: string, ms: number | null): void {
+  writeWhole(path.join(home, HANG_NOW), ms);
+}
+
+/** Makes every fake show started for `home` from now on hang for good `ms` after its first `ready` (a restart that
+ * comes up, then hangs); `null` stops it. */
+export function hangEachStart(home: string, ms: number | null): void {
+  if (ms === null) fs.rmSync(path.join(home, HANG_EACH_START), { force: true });
+  else writeWhole(path.join(home, HANG_EACH_START), ms);
+}
 
 /** A scratch repo holding the fake show, and an empty home beside it; `done` removes both. */
 export function scratch(): { base: string; repo: string; home: string; done: () => void } {

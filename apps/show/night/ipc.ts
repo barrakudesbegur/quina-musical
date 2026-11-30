@@ -42,7 +42,13 @@ export type ShowUp =
   /** The console's «Proves» new Game (testReset, test mode only): restart this process with --fresh. */
   | { type: 'testReset' }
   | { type: 'error'; message: string }
-  | { type: 'ack'; id: string; ok: boolean; message?: string };
+  | { type: 'ack'; id: string; ok: boolean; message?: string }
+  /** Every SHOW_HEARTBEAT_MS from the main thread: the supervisor's watchdog takes a show that says nothing at all for
+   * SHOW_SILENT_MS (apps/mac/supervisor/children/show-watch.ts) as hung, and restarts it (E1). */
+  | { type: 'heartbeat' };
+
+/** How often the show says `heartbeat`. */
+export const SHOW_HEARTBEAT_MS = 1000;
 
 /** When the show a process runs started: the `--started-at-ms` it continues (a whole epoch ms, not in the future), else
  * `nowMs`, this process's own start. */
@@ -62,7 +68,7 @@ export function readDown(message: unknown): ShowDown | null {
   return m as ShowDown;
 }
 
-const UP_TYPES = new Set(['ready', 'gameStarted', 'health', 'devices', 'level', 'testReset', 'error', 'ack']);
+const UP_TYPES = new Set(['ready', 'gameStarted', 'health', 'devices', 'level', 'testReset', 'error', 'ack', 'heartbeat']);
 
 /** A message from the show, as far as its type goes; null otherwise. */
 export function readUp(message: unknown): ShowUp | null {
