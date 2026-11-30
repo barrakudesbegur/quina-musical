@@ -174,14 +174,15 @@ function idleWatch(ms: number, onIdle: () => void): { arm(): void; stop(): void;
   let fired = false;
   return {
     arm(): void {
-      clearTimeout(timer);
+      // Workers' clearTimeout takes a number or null, not undefined (worker-configuration.d.ts).
+      if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(() => {
         fired = true;
         onIdle();
       }, ms);
     },
     stop(): void {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
     },
     fired: () => fired,
   };
