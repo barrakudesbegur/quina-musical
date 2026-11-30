@@ -426,14 +426,15 @@ function holdTracks(): HoldTrackFile[] {
 }
 
 /**
- * The tracks and loops HoldMusic.pick and start() choose for a night's requests: the tracks of a mood take turns
- * (per mood), a track plays its preferred loop or its loops take turns; a mood without a track plays the
- * synthesized placeholder (one loop). A request while Hold music already plays (`switch` to the same mood) is
- * still a new start in this model, which overcounts reuse a little.
+ * The tracks and loops HoldMusic.pick and start() choose for a night's requests: one of the mood's tracks at random
+ * (seeded here), never the one of that mood picked last when it has another (F72); a track plays its preferred loop or
+ * its loops take turns; a mood without a track plays the synthesized placeholder (one loop). Every request is a new
+ * start, as each failed Check's is (F72); a victory track asked while one plays is one too in this model, which
+ * overcounts reuse a little.
  */
-export function holdMusicPicks(music: readonly NightMusic[]): HoldPick[] {
+export function holdMusicPicks(music: readonly NightMusic[], random: () => number = seededRandom(0x72)): HoldPick[] {
   const tracks = holdTracks();
-  const turns = new Map<string, number>();
+  const last = new Map<string, string>();
   const next = new Map<string, number>();
   const picks: HoldPick[] = [];
   for (const m of music) {
@@ -443,9 +444,10 @@ export function holdMusicPicks(music: readonly NightMusic[]): HoldPick[] {
       picks.push({ round: m.round, mood: m.mood, track: 'placeholder', loop: 0 });
       continue;
     }
-    const turn = turns.get(m.mood) ?? 0;
-    turns.set(m.mood, turn + 1);
-    const track = fitting[turn % fitting.length];
+    const others = fitting.filter((t) => t.name !== last.get(m.mood));
+    const from = others.length ? others : fitting;
+    const track = from[Math.floor(random() * from.length)];
+    last.set(m.mood, track.name);
     const k = next.get(track.name) ?? 0;
     next.set(track.name, k + 1);
     picks.push({ round: m.round, mood: m.mood, track: track.name, loop: track.preferred ? 0 : k % track.loops });

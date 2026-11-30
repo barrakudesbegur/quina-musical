@@ -7,7 +7,7 @@ import { COMMAND_NAMES, PROTOCOL_VERSION, VOLUME_DEFAULTS, checkGamePlan, replay
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { FLOW, HOLD, INTERVAL, THROW } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
-import type { Effect, EffectOf, EffectType } from '../engine/src/show/show.ts';
+import type { Effect, EffectOf, EffectType, Env } from '../engine/src/show/show.ts';
 import { hookLoop, bestHook } from '../engine/src/plan/hookloop.ts';
 import { setup, songs, allCards, analyses, type Harness } from './support/harness.ts';
 import { flowOf } from '../../../packages/ui/flow.ts';
@@ -39,8 +39,8 @@ const specialCard = allCards.find((c) => c.type === 'especial') ?? (HAS_DATA ? u
 assert.ok(specialCard);
 
 /** Round 1 in play on QUEUE (its Shuffle run), or at the doors (`doors`: before round 1's intro, no Queue yet). */
-function flow(seed = 3, { doors = false }: { doors?: boolean } = {}) {
-  const h = setup({ seed, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: !doors });
+function flow(seed = 3, { doors = false, env = {} }: { doors?: boolean; env?: Partial<Env> } = {}) {
+  const h = setup({ seed, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: !doors, env });
   h.send('unlock');
   return h;
 }
@@ -342,6 +342,59 @@ test('an invalid Claim: its reveals stop at the first ✗, its cue is the fail m
   const resume = h.send('next');
   assert.ok(find(resume, 'startTransition')?.fromHoldMusic);
   assert.equal(h.show.scene, 'play');
+});
+
+/** The fail fanfare's length as the runtime reads it from the loaded stinger (mkwii-mission-failure, 4.61 s). */
+const FANFARE_SEC = 4.61;
+const fanfareSec: Env['soundSec'] = (name) => (name === FLOW.failureFanfare ? FANFARE_SEC : null);
+
+test('F72: the fail song comes in as the fail fanfare ends; the song under the Check washes out from the Hold, under the fanfare', () => {
+  const h = flow(3, { env: { soundSec: fanfareSec } });
+  landSongs(h, 3);
+  h.send('claim', { cardId: loser.id });
+  const cue = h.pressCue(h.show.claims[0].claimId);
+  assert.deepEqual(sfxNames(cue), [FLOW.failureFanfare]);
+  const cueAt = h.clock.t;
+  const back = h.advance(FLOW.check.nextCardSec + 0.1);
+  assert.equal(h.show.hold?.reason, 'checkFailed', 'the round is back in its Hold as before, its ✗ on screen for nextCardSec');
+  const wash = find(back, 'songToHoldMusic');
+  assert.ok(wash, 'the song washes out from now');
+  assert.ok(Math.abs(wash.at - (cueAt + FANFARE_SEC)) < 1e-9, `the fail song comes in at the fanfare's end: ${(wash.at - cueAt).toFixed(3)} s after the cue`);
+  // Without the stinger's length (not loaded), nothing to wait for: it comes in with the Hold.
+  const plain = flow();
+  landSongs(plain, 3);
+  plain.send('claim', { cardId: loser.id });
+  plain.pressCue(plain.show.claims[0].claimId);
+  const at = find(plain.advance(FLOW.check.nextCardSec + 0.1), 'songToHoldMusic')?.at;
+  assert.ok(at != null && Math.abs(at - plain.clock.t) < 0.1);
+});
+
+test('F72: every failed Check picks a fail song again after its fanfare, even while the fail song of the fail before plays', () => {
+  const h = flow(3, { env: { soundSec: fanfareSec } });
+  landSongs(h, 3);
+  const losers = allCards.filter((c) => c.type === 'normal' && c.id !== card.id && c.id <= 200 && cardSongIds(c).every((row) => row.some((id) => !QUEUE.slice(0, 14).includes(id))));
+  assert.ok(losers.length >= 3);
+  const starts: EffectOf<'holdMusic' | 'songToHoldMusic'>[] = [];
+  for (const [k, loserCard] of losers.slice(0, 3).entries()) {
+    h.send('claim', { cardId: loserCard.id });
+    const claim = h.show.claims.at(-1);
+    assert.ok(claim);
+    h.pressCue(claim.claimId);
+    const cueAt = h.clock.t;
+    const back = h.advance(FLOW.check.nextCardSec + 0.1);
+    assert.equal(h.show.hold?.reason, 'checkFailed', `fail ${k + 1}: back in the Hold`);
+    const start = back.find((e): e is EffectOf<'holdMusic' | 'songToHoldMusic'> => e.type === 'holdMusic' || e.type === 'songToHoldMusic');
+    assert.ok(start, `fail ${k + 1}: a fail song is picked`);
+    assert.equal(start.mood, 'error');
+    assert.ok(Math.abs(start.at - (cueAt + FANFARE_SEC)) < 1e-9, `fail ${k + 1}: in at the fanfare's end`);
+    starts.push(start);
+    assert.ok(h.show.holdMusic && h.show.current == null);
+    h.advance(10); // the fail song plays on: no «Reprèn» before the next Claim
+  }
+  // The first washes the round's song out; the next two pick again over the fail song playing (the user's three fails
+  // at 3:06 am heard one Mario Kart track under three fanfares).
+  assert.deepEqual(starts.map((e) => e.type), ['songToHoldMusic', 'holdMusic', 'holdMusic']);
+  assert.ok(starts.slice(1).every((e) => e.type === 'holdMusic' && e.switch && e.levelDb === HOLD.holdMusicLevelDb && e.fadeSec === HOLD.holdMusicFadeInSec));
 });
 
 test("D345: Back of the round's first landing puts back the intro the first Spin built out of; Back twice steps back a song each time", () => {

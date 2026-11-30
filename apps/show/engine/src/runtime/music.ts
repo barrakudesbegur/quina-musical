@@ -10,14 +10,14 @@ import { FLOW, HOLD, LOOP, isStingerName } from '../config.ts';
 import { finishSpinCut } from './transitions.ts';
 import { addTask, allSets, machine, stopSets, type EngineCore } from './core.ts';
 
-// The (usually ducked) song washes out into reverb under Hold music: a crossfade. Hold music starts as soon as its
-// loop is ready and comes up over HOLD.handoverInSec; only then does the song start fading (over `fadeSec`), so
-// there is never a gap while a track loads, nor a valley between the two.
-export function songToHoldMusic(core: EngineCore, fadeSec: number, mood: HoldMood): void {
+// The (usually ducked) song washes out into reverb under Hold music: a crossfade. A newly picked track (F72) starts as
+// soon as its loop is ready, at `at` at the earliest (after the fail fanfare), and comes up over HOLD.handoverInSec; only
+// once it is scheduled does the song start fading (over `fadeSec`), so there is never a gap while a track loads.
+export function songToHoldMusic(core: EngineCore, at: number, fadeSec: number, mood: HoldMood): void {
   const deck = core.rt.current;
   core.rt.current = null;
   const wash = () => washOut(core, deck, fadeSec, 'crossfade');
-  core.holdMusic.start({ at: core.ctx.currentTime, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.handoverInSec, mood }).then(wash, (e) => {
+  core.holdMusic.replace({ at, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.handoverInSec, mood }).then(wash, (e) => {
     core.host.log.error('hold music', e);
     wash();
   });

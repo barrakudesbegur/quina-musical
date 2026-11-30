@@ -38,15 +38,16 @@ export function apply(core: EngineCore, effect: Effect): void {
       if (rt.current?.songId === effect.songId) rt.current.cue(effect.at, effect.offset, effect.fadeSec ?? LOOP.fadeSec);
       return;
     case 'holdMusic': {
-      const start = { at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: effect.mood };
-      if (!effect.switch) return void holdMusic.start(start).catch((e) => host.log.error('hold music', e));
-      // Other music gives way: the Celebration's loop, a set, or Hold music of another mood.
-      winningLoop.stop({ at: effect.at, fadeSec: effect.fadeSec });
-      stopSets(core, { at: effect.at, fadeSec: effect.fadeSec });
-      return void holdMusic.switchTo(start).catch((e) => host.log.error('hold music', e));
+      // A new pick each time (F72): what plays gives way at once (the Celebration's loop, a set, the Hold music
+      // playing, of any mood), and the pick comes in at `at`.
+      if (effect.switch) {
+        winningLoop.stop({ fadeSec: effect.fadeSec });
+        stopSets(core, { fadeSec: effect.fadeSec });
+      }
+      return void holdMusic.replace({ at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: effect.mood }).catch((e) => host.log.error('hold music', e));
     }
     case 'songToHoldMusic':
-      return songToHoldMusic(core, effect.fadeSec, effect.mood);
+      return songToHoldMusic(core, effect.at, effect.fadeSec, effect.mood);
     case 'rewind':
       rt.current?.rewindOut(now + 0.02, HOLD.rewindSec);
       rt.current = null;

@@ -325,6 +325,7 @@ export interface ReplaySongEffect {
   fadeSec: number;
   fromMusic: boolean;
 }
+/** A newly picked track of `mood` (F72): it comes in at `at`, while what plays gives way at once. */
 export interface HoldMusicEffect {
   type: 'holdMusic';
   at: number;
@@ -334,8 +335,10 @@ export interface HoldMusicEffect {
   /** Another bed (Hold music of another mood, the Celebration's or the Interval's music) cross-fades to it. */
   switch: boolean;
 }
+/** The song washes out (over `fadeSec`, from now) into a newly picked track of `mood`, which comes in at `at` (F72). */
 export interface SongToHoldMusicEffect {
   type: 'songToHoldMusic';
+  at: number;
   fadeSec: number;
   mood: HoldMood;
 }
@@ -625,6 +628,8 @@ export interface CheckRun {
   nextAt: number | null;
   /** After the last card's fail cue with nothing valid: when the round goes back to the fail moment's Hold. */
   failAt: number | null;
+  /** After a fail cue: when its fanfare ends, where the fail song comes in (F72: «after the fanfare»). */
+  fanfareEndAt: number | null;
   /** After the last card's pass cue: when its Celebration starts (its plaque shows meanwhile). */
   passAt: number | null;
 }
@@ -650,6 +655,9 @@ export interface Env {
   /** Where the decoded song's audio dies (song seconds, plan/checksong.ts audibleEndSec, measured once per buffer):
    * its trailing silence and the quiet end of its fade-out come after. Null or absent: the file's end. */
   audibleEndSec?: (songId: number) => number | null;
+  /** A short sound's length in seconds once loaded (the graph's samples: the stingers load at boot); null or absent
+   * when not known. What follows the fail fanfare waits for its end (F72). */
+  soundSec?: (name: SoundName) => number | null;
 }
 
 export interface SongInfo {
@@ -2710,16 +2718,17 @@ export class Show {
   }
 
   /** The music fails over to Pausa if it would stop (D366); the fail songs play only after a failed Check (failMusic). */
-  /** A failed Check's fail songs (D366: only there): the song washes out into them, or other music cross-fades to them. */
-  failMusic() {
+  /**
+   * A failed Check's fail songs (D366: only there): the song washes out into them, or other music cross-fades to them.
+   * Each one picks a track again (F72), even over the fail song of a fail before: it comes in at `at` (after the
+   * fanfare), and what plays gives way at once.
+   */
+  failMusic(at = this.env.now()) {
     const mood: HoldMood = 'error';
     if (this.current) {
-      this.out.push({ type: 'songToHoldMusic', fadeSec: 3, mood });
+      this.out.push({ type: 'songToHoldMusic', at, fadeSec: 3, mood });
       this.current = null;
-    } else if (!this.holdMusic || this.bed != null || this.holdMusicMood !== mood) {
-      const now = this.env.now();
-      this.out.push({ type: 'holdMusic', at: now, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.holdMusicFadeInSec, mood, switch: this.holdMusic || this.bed != null });
-    }
+    } else this.out.push({ type: 'holdMusic', at, levelDb: HOLD.holdMusicLevelDb, fadeSec: HOLD.holdMusicFadeInSec, mood, switch: this.holdMusic || this.bed != null });
     this.holdMusic = true;
     this.holdMusicMood = mood;
     this.bed = null;
@@ -3206,7 +3215,7 @@ export class Show {
     // Its next press: another reveal, or the cue once the reveals are over (as `reveal` leaves it).
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
-    this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, passAt: null };
+    this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, passAt: null };
     this.waitForPress(this.check);
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
@@ -3428,7 +3437,10 @@ export class Show {
     const plaque = pass && !more && !manual;
     if (!plaque) this.out.push({ type: 'cancelCheck', claimId: claim.claimId });
     this.emit({ type: 'check.cue', claimId: claim.claimId, cue: run.info.cue, ...(manual ? { manual: true } : {}), atMs });
-    if (!pass) this.out.push({ type: 'sfx', name: FLOW.failureFanfare, volume: 'failFx' });
+    if (!pass) {
+      this.out.push({ type: 'sfx', name: FLOW.failureFanfare, volume: 'failFx' });
+      run.fanfareEndAt = this.env.now() + (this.env.soundSec?.(FLOW.failureFanfare) ?? 0);
+    }
     if (more) {
       run.nextAt = this.env.now() + FLOW.check.nextCardSec;
       this.autoCheck = true;
@@ -3565,6 +3577,7 @@ export class Show {
   finishBatch(celebrate: boolean, reason: 'checkFailed' | 'discarded' = 'checkFailed', soundedOnCue = false) {
     const batch = this.batch;
     const won = this.batchWinners();
+    const fanfareEndAt = this.check?.fanfareEndAt ?? null;
     this.batch = null;
     this.autoCheck = false;
     this.celebrationNext = null;
@@ -3586,7 +3599,8 @@ export class Show {
     this.status = 'hold';
     this.hold = { since: this.hold?.since ?? this.env.now(), reason, ducked: true };
     this.timers.autoAt = null;
-    if (reason === 'checkFailed') this.failMusic();
+    // The fail song comes in after the last card's fail fanfare (F72); what plays under it washes out from now (D366).
+    if (reason === 'checkFailed') this.failMusic(Math.max(this.env.now(), fanfareEndAt ?? 0));
   }
 
   /** The Check on screen as the state and events show it (auto as it applies to this Check). */
