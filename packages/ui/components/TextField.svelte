@@ -32,8 +32,8 @@
     rows?: number | null;
     size?: 'm' | 'l';
     class?: string;
-    /** The <input> (or <textarea>), for a parent that must focus it. */
-    element?: HTMLInputElement | HTMLTextAreaElement;
+    /** The <input> (or <textarea>), for a parent that must focus it: undefined until it is mounted. */
+    element?: HTMLInputElement | HTMLTextAreaElement | undefined;
   };
 
   let {

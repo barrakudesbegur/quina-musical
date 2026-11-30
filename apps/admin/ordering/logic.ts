@@ -49,7 +49,7 @@ export function fieldIssues(form: LinkForm): ReadonlySet<LinkField> {
     const [first, second] = issue.path;
     const field = first === 'cardEntries' ? second : first;
     const known = LINK_FIELDS.find((f) => f === field);
-    if (known) out.add(known);
+    if (known !== undefined) out.add(known);
   }
   return out;
 }
@@ -65,7 +65,7 @@ export function formSaved(form: LinkForm, link: OrderingLink | null): boolean {
 export function euros(cents: number): string {
   const whole = Math.floor(cents / 100);
   const rest = cents % 100;
-  return rest ? `${String(whole)},${String(rest).padStart(2, '0')} €` : `${String(whole)} €`;
+  return rest !== 0 ? `${String(whole)},${String(rest).padStart(2, '0')} €` : `${String(whole)} €`;
 }
 
 /** A round by its number, named as every screen names it («Quina 4», «Quina del Desgraciat»). */
@@ -126,13 +126,13 @@ export function entryViews(status: OrderingStatus, plan: GamePlan | null, types:
 }
 
 function syncOf(status: OrderingStatus, entry: OrderingStatus['entries'][number] | undefined): Pick<EntryView, 'sync' | 'syncTone' | 'syncNext'> {
-  if (!status.link?.enabled) return { sync: C.entry.off, syncTone: 'calm', syncNext: null };
+  if (status.link?.enabled !== true) return { sync: C.entry.off, syncTone: 'calm', syncNext: null };
   const last = entry?.last ?? null;
   if (last && !last.ok) {
     const next = last.transient && status.retry ? C.entry.retryAt(formatClock(status.retry.atMs)) : last.transient ? null : C.entry.needsPerson;
     return { sync: C.entry.failed(formatClock(last.atMs), last.error ?? ''), syncTone: 'error', syncNext: next };
   }
-  if (entry?.pending || !last) return { sync: C.entry.pending, syncTone: 'warn', syncNext: null };
+  if (entry?.pending === true || !last) return { sync: C.entry.pending, syncTone: 'warn', syncNext: null };
   return { sync: C.entry.sent(formatClock(last.atMs)), syncTone: 'ok', syncNext: null };
 }
 

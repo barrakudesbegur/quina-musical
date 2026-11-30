@@ -85,7 +85,7 @@
     if (save.kind === 'saving') return;
     submitted = true;
     const first = LINK_FIELDS.find((f) => issues.has(f));
-    if (first) {
+    if (first !== undefined) {
       // The browser's way after a failed submit: focus the first field in red, so its error is read out.
       inputs[first]?.focus();
       save = { kind: 'refused' };
@@ -94,7 +94,7 @@
     save = { kind: 'saving' };
     const result = await saveLink(fetchImpl, bodyOf(form));
     if (!result.ok) {
-      save = result.issues.length ? { kind: 'refused' } : { kind: 'failed', status: result.status };
+      save = result.issues.length > 0 ? { kind: 'refused' } : { kind: 'failed', status: result.status };
       return;
     }
     // At once, as saved; the status read that follows brings the sync it started.
@@ -130,7 +130,7 @@
       <Notice {...LOOKS.working} progress="dots" text={C.loading} />
     {/if}
   {:else}
-    <p class="panel__help">{status.gameId ? C.game(status.gameId) : C.noGame}</p>
+    <p class="panel__help">{status.gameId !== null ? C.game(status.gameId) : C.noGame}</p>
 
     <form class="comandes__form" onsubmit={submit} novalidate>
       <fieldset class="comandes__fieldset">
@@ -217,7 +217,7 @@
         {/each}
       </div>
       <div class="panel__actions">
-        <Button color="grey" sound={null} icon="reload" busy={sync.kind === 'syncing'} disabled={sync.kind === 'syncing' || !status.link?.enabled} label={sync.kind === 'syncing' ? C.sync.syncing : C.sync.now} onclick={() => void syncAgain()} />
+        <Button color="grey" sound={null} icon="reload" busy={sync.kind === 'syncing'} disabled={sync.kind === 'syncing' || status.link?.enabled !== true} label={sync.kind === 'syncing' ? C.sync.syncing : C.sync.now} onclick={() => void syncAgain()} />
       </div>
       <div class="comandes__status" aria-live="polite">
         {#if sync.kind === 'done'}
