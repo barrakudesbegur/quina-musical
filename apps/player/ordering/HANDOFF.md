@@ -47,11 +47,18 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
     - The picked table has no ✓ ("he may be sitting left. and we dont care").
     - Landmark icons sit on both sides of the label and are quieter; the stage's icon isn't a studio mic.
     - The map also goes into comandes: "it is the one we'll use".
-  - Asked of comandes-35:
-    - the venue map drawn with A1–C4;
-    - a landmark's optional width and height;
-    - a public read of the map's geometry;
-    - `venue.updated` on the public stream (today an open phone never sees a map change).
+    - Later on 30 Nov: «Un altre lloc» shows a check on its left (empty while the field is empty, marked once it holds words) instead of changing colour; no hint line under the picker's title; «Treu la taula» keeps its space and fades in (no layout shift); «Escenari»'s icon is the design system's `music`.
+  - The user's answers (1 Dec, "1234 yes"):
+    - «Treu la taula» also clears a typed place.
+    - A place saves as it's typed, so ✕ doesn't undo it, and one typed while ordering becomes the phone's default too.
+    - Q12 is (a): the Cistella offers «Te la portem», with a destination line that opens the picker, and «A la barra». «En un altre lloc», «A una taula» and «Canviar taula» go.
+    - This session also builds comandes's side, in its repo, once the user says implement:
+      - the venue map drawn with A1–C4;
+      - a landmark's optional width and height;
+      - a public read of the map's geometry;
+      - `venue_map.updated` on the public stream, checked first against customer apps already open;
+      - the staff map's landmark icons on both sides.
+  - comandes-35 declined the asks I'd sent it (the user told it it isn't in charge of the venue map) and changed nothing. The user then said not to message other sessions, so nothing more was sent.
 - **Questions put to the user on 30 Nov (late), built with the first answer until they say:**
   - UX.md § 14 Q10: remember the way to pay (a) only while the app is open (built) or (b) on the phone like the name and table (Y recommended (b));
   - Q11: the wallet button (a) the mark only (built; Stripe has no Catalan, so a worded button may come out Spanish or English) or (b) worded («Pay with GPay», the user's words asked for it);
@@ -62,7 +69,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 - Flaky on 30 Nov: the Mac suite's show-hang.test.ts (passed alone 3/3 and in a rerun, 179/179) and h-push.spec.ts's «Avisa'm» (its own comment says so; passed alone).
 
 ## Waiting on the user
-- The table map's design review (a page published to the user on 30 Nov, late). Also Q12 (not in UX.md § 14 yet), the Cistella's «Com t'ho donem?»: (a) «Te la portem» plus where, chosen in the picker (recommended), or (b) today's three options with «Canviar taula» opening the map.
+- The go to implement the table map. The design was agreed on 1 Dec, in a page published to the user (5 versions); until the go it stays design only.
 - Trying ordering on a real phone: the Apple Pay and Google Pay sheets, the iPhone's tap haptic, «Avisa'm» from the Home Screen app.
 - The live Stripe keys in comandes production, done with comandes's session, before the 22 Dec rehearsal. comandes messages quina when production cards are on.
 - About 15 design defaults, built with the recommended answer:
