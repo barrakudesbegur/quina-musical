@@ -183,6 +183,7 @@ wallet's sheet shows the failure and closes; nothing was charged (the order was 
 | `soldOut` (with `remaining`) | The line, red-edged, and a Notice | `remaining > 0`: «Cervesa: en queden 2», with a one-tap «Deixa'n 2» on the line. `0`: «Cervesa: s'ha esgotat», the line greyed with «Treu-ho». The menu row shows «Esgotat» or «En queden 2» | One tap fixes the line, then order again |
 | `orderingPaused` | A Notice at the top of every bar page, and the button | «La barra està plena. Torna-ho a provar d'aquí a uns minuts.» The button disables: «Ara no es pot demanar». The cart is kept. When the public stream says ordering resumed, the Notice turns green, «Ja pots demanar!», and the button lights up with a pop (`ordering-resumed`) | Wait; nothing to tap |
 | `unpaidLimitReached` | «Com pagues?» and a Notice | «Ja tens una comanda per pagar. Paga aquesta ara.» «En rebre-ho» disables with that reason; «Ara» is chosen (`choice-pick`) and the footer turns back to the Apple Pay button | 1 tap (+ the wallet's) |
+| `amountTooLow` (a card payment under 0,50 €, Stripe's minimum; comandes 1c59a49) | «Com pagues?» and a Notice | «Amb targeta, mínim 0,50 €. Tria «En rebre-ho».» «Ara» disables with that reason and «En rebre-ho» is chosen (`choice-pick`) | 1 tap |
 | `eventNotOpen` | Every bar page | «La barra està tancada.» (before it opens: «La barra encara no ha obert.»; after: «La barra ha tancat. Gràcies!»). The menu stays readable; the cart bar and the buttons disable | Nothing |
 | `rateLimited` | A Notice | «Espera un moment i torna-ho a provar.» The button is disabled for 5 s, its label counting down | Tap again |
 | `validation` | A Notice | «Alguna cosa no quadra. Revisa la cistella.» A line that fails an option rule is red-edged with «Canvia» | Fix the line |
@@ -1049,6 +1050,7 @@ label, `{x}` an amount.
 | `paused` | La barra està plena. Torna-ho a provar d'aquí a uns minuts. | `orderingPaused` |
 | `resumed` | Ja pots demanar! | Ordering resumed |
 | `unpaidLimit` | Ja tens una comanda per pagar. Paga aquesta ara. | `unpaidLimitReached` |
+| `amountTooLow(x)` | Amb targeta, mínim 0,50 €. Tria «En rebre-ho». | `amountTooLow` |
 | `notOpenYet` | La barra encara no ha obert. | `eventNotOpen`, before |
 | `closedNow` | La barra ha tancat. Gràcies! | `eventNotOpen`, after |
 | `closed` | La barra està tancada. | `eventNotOpen`, unknown which |
