@@ -48,6 +48,8 @@ test("the card form's look comes from the tokens (values, never var()), with its
   assert.equal(look.variables?.borderRadius, '0.875rem');
   assert.equal(look.variables?.colorDanger, '#ff8a80', 'a token missing: its fallback');
   assert.equal(look.rules?.['.Input']?.border, '3px solid #17132b');
+  // Stripe refuses the space-separated colour syntax in its rules («the "/" character is not supported»): commas only.
+  for (const rule of Object.values(look.rules ?? {})) for (const value of Object.values(rule)) assert.doesNotMatch(String(value), /\//u, String(value));
   assert.equal(stripeAppearance(() => '', true).disableAnimations, true, 'reduced motion');
   assert.ok(!JSON.stringify(look).includes('var('));
 });

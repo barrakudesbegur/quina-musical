@@ -95,7 +95,8 @@ export function stripeAppearance(token: (name: string) => string, reducedMotion:
     },
     rules: {
       '.Label': { color: text, fontWeight: '900', fontSize: '15px' },
-      '.Input': { border: `${line} solid ${ink}`, boxShadow: 'inset 0 3px 0 rgb(23 19 43 / 0.1)', padding: '12px' },
+      // Stripe's appearance takes the legacy comma colour syntax only («the "/" character is not supported»).
+      '.Input': { border: `${line} solid ${ink}`, boxShadow: 'inset 0 3px 0 rgba(23, 19, 43, 0.1)', padding: '12px' },
       '.Input--invalid': { borderColor: danger, color: ink },
       '.Error': { color: danger, fontWeight: '800' },
       '.Tab': { border: `${line} solid ${ink}`, backgroundColor: paper },
