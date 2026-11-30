@@ -192,7 +192,9 @@ The user decided to move the engine and its audio out of the Chrome show page in
 - **After the move:** the drum's spinning ticks on the beat's subdivisions (D352), as one self-contained commit the user can revert after hearing it.
 - Items above that assume the engine in the show page (1.7's single show page, 6.4's cold start, D299/D313's unlock) are settled by the move; their Chrome-side fixes stay until the switch.
 
-## 14. 29 Nov evening: the user's Mac app test notes (F1–F32)
+## 14. 29–30 Nov: the user's Mac app test notes (F1–F77)
+
+### 29 Nov evening: F1–F32, testing 0.1.3
 
 The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the table below). Six agents built every one in one batch: **pushed** as d6468fa1…273ca5d4 (29 Nov, ~9:15 pm; tests and the e2e green at 273ca5d4). The agents saw each on the Node show in headless Chrome; nobody has listened to any of it. Later that evening, still on 0.1.3, the user sent F25–F32 (the rows after F24).
 
@@ -243,6 +245,72 @@ The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the 
 - F23's covers reach the screens only after a prep run (interval.py, then hold.py) into data/, a media push and each laptop's pull. **Done for R2 (29 Nov):** the Break, Pausa and hold covers and the hold titles are pushed (163 + 7 blobs); each laptop pulls.
 - The claim pad shows no sign that the round is held in Aguanta while it's open, so the presenters may not notice it (D391).
 - Not seen: a real click on a «Preparació» checkbox in the running app (only the command and the supervisor are tested); the ring's flight and reduced motion on a real iPad; the Wii's A and B on real hardware; the projector's motion in the app's WebKit window and on the real projector; any of it by ear.
+
+### 30 Nov: F33–F77, testing 0.1.5
+
+The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in three messages ("You can make as many agents you need, no limitation"). Six build agents built F33–F71 and F75, a combined verify on the merged build found 15 more fixes, and **0.1.6 = 551a812e** went out (release run 46354514394, cloud 4e559116; gates at 551a812e: show 566 + 1247, cloud 179 + 68, tools 30, Mac 150, the e2e; CI green). F72, F74, F76 and F77 are in the **0.1.7 candidate**, not pushed yet. The decisions are D407–D427, the questions U268–U290. Nobody has listened to any of it, or seen it on the real tablet, projector or phones.
+
+| F | What | State |
+|---|---|---|
+| F33 | «Llançament» and the storm rise slowly | 0.1.6 (0fb99028; D407; U269 open) |
+| F34 | No «Normes per cantar» on the Premis tab | 0.1.6 (3d489e9d; D414; U271 open) |
+| F35 | No orange ring on the big buttons | 0.1.6 (d5556c1f; D410) |
+| F36 | Every button's words balanced | 0.1.6 (9ab261e6, 8990de3a; D410) |
+| F37 | Futur's switch alone, no hidden-Futur note | 0.1.6 (81444a4d; D414) |
+| F38 | Cerca's «Cançons / Cartró» at the search box's right | 0.1.6 (58d12789, 9635ee50; D414) |
+| F39, F39b | No «En espera» panel; the Hold's time in its button | 0.1.6 (c41af5ab; D409; U280, U282 open) |
+| F40 | The tab bar doesn't jitter; 16 px insets | 0.1.6 (7b39379f, 93d048aa; D414) |
+| F41 | «Següent» ends Aguanta; the Wii's A+B unchanged | 0.1.6 (9230c8e8, 27dbc521, ec20cf04, 1a9452d1; D408; U268 open) |
+| F42 | «Torna a la quina» at the top row's size | 0.1.6 (af974de1; D415) |
+| F43 | Every console keypad greys out the digits that lead to no card | 0.1.6 (5d0ba97d, 92c7f106; D415) |
+| F44 | Futur's boxes: a ✓ and bare numbers | 0.1.6 (55741209; D414) |
+| F45 | Estat as a column chart, 0–4 and 0–12 | 0.1.6 (989cb4ab; D414) |
+| F46 | The throw buttons show no player | 0.1.6 (0726e314; D411) |
+| F47 | «Introducció» / «següent quina» | 0.1.6 (3aaa0c1b; D411; U279 open) |
+| F48 | The throw song's cover in «Ara sona» | 0.1.6 (0739fe8f, 0b3cdccc, 8e407f40, d2f3e1b7; D411) |
+| F49 | «Ara sona» between rounds: one line each, «Salta la cançó» beside the picker and busy, the cover crossfading | 0.1.6 (0b3cdccc, 1a45ca84, 16184c67, b66230b3, ebc6076e; D411; U289 open) |
+| F50, F51, F53, F57 | The Break's time panel (−5 −1 [time] +1 +5 and a ring) and its prizes alone; no «Quina 4 / Premis per anunciar» at the intro | 0.1.6 (f642a09a, c522a4b4, d9d5747e, cb194ae9; D411, D412) |
+| F52, F67 | The header names only the coming round between rounds | 0.1.6 (1b28743b; D413) |
+| F54, F55, F58, F59 | The Break's and the intro's cluster and tabs | 0.1.6 (e959bce1; D411, D412; U275, U281 open) |
+| F56 | Enrere at the intro goes back to the Break | 0.1.6 (4f179ae6, e959bce1; D412) |
+| F60 | The Shuffle looks like play | 0.1.6 (6797b7e3; D412) |
+| F61 | The fake-out by Phase: 10 / 20 / 35 / 50 % | 0.1.6 (69916122, 65bade5a; D418; U274 open) |
+| F62, F71 | The played cards: bigger words, the oldest pushed off to the right | 0.1.6 (20fa188b, 6f40d0cf; D419) |
+| F63 | A starry sky with no grid | 0.1.6 (00fe55e6; D421) |
+| F64 | «Cartrons cantats» per Check kind | 0.1.6 (e102e94f; D415) |
+| F65 | The round leaves the projector backwards | 0.1.6 (ef0bec24; D420; U277 open) |
+| F66 | No flames with the rainbow | 0.1.6 (4c0b4d04; D421; U278 open) |
+| F68 | The header's links panel hugs its chips; Pretext not adopted | 0.1.6 (96ce2741, f87f9c36; D416; U270 open) |
+| F69 | The Break's ring larger (× 1.31: × 1.5 doesn't fit) | 0.1.6 (93f93e09; D421) |
+| F70 | The Android icon's ball at Material's 52 dp keyline | 0.1.6 (12834438; D422; U272 open) |
+| F72 | «Música d'error»: a random fail song after the fanfare, never the one heard last | In the 0.1.7 candidate |
+| F73 | The Break's model | Decided (D426, the orchestrator's, on the user's delegation); being built on the 0.1.7 candidate; U285–U288 open |
+| F74 | No song lands while the finalists' pad is open | In the 0.1.7 candidate (U283, U284 open) |
+| F75 | «Final a l'escenari» in two sizes | 0.1.6 (5bfffe79; D417) |
+| F76 | The standing cards above the finalists' keypad; «Torna a la quina»'s size | In the 0.1.7 candidate |
+| F77 | A fail song or victory track with its own fanfare plays without the app's | In the 0.1.7 candidate. At its release: mark the Mario Kart victory track as having its own fanfare in the media, run the new hold prep, push the media (U290 open) |
+
+**Fixed in 0.1.6 besides the notes:**
+- F33's check found two duck faults: the doors' music didn't duck under a throw at the doors, and a throw song that ended in Pausa left the music at −80 dB.
+- A Break playing Pausa's set (D228) never named its track, so «Salta la cançó» stayed disabled (8f04731e); after a Pausa over it, the set stayed low (be8e4122).
+- The Check board's verdict fell below the card with three claims, on the tablet either way up (8d7e7975, d169d6c8).
+- A played tile with a missing cover wrapped its title into the empty cover column (20fa188b).
+- The list fade broke in the production build's minified CSS (d9d5747e).
+
+**In the 0.1.7 candidate** (not pushed; a combined verify runs on it, then a rebase onto origin/main, the full gate and the tag): F72, F74, F76, F77; the cloud review's client fixes (a projector whose pings get no answer slows to one every 10 s; pages and phones back off with jitter and start again only after a stable connection; a flood close (4429) waits longest; the Mac supervisor's cloud poll and the link's restarts back off; a dragged volume slider sends at most every 100 ms); the Mac app's own warning when the cloud's write breaker trips, and notifications of their own for E1b and E2b; the release smoke test's fix (0.1.6's first release run failed on it); a phone with no state showing its cards from the static card data (D427).
+
+**Follow-ups the agents named:**
+- The canvas boards aren't redrawn for F33–F77: Consola-Pestanyes-Noves (Estat, Cerca, Futur), the claim pad's «Torna a la quina», the Break and the intro, the projector's played cards, ring and sky; the D386 icon board still shows the old maskable framing (D236).
+- The 0.1.6 deploy's phone check waits for the GameRoom's quota reset at 00:00 UTC on 1 Dec.
+- The engine's automatic Check queue and the cue's «more» don't look at the claim's kind (F64): harmless while only the current kind's claims are undecided.
+- Two error tracks have no cover in their files (Directed by Robert B. Weide, Windows Error Remix).
+- On a phone console, the Break's and the intro's cluster with the pads takes most of the screen, and the column above scrolls.
+- Futur's pill squeezes long titles (the verify's nit).
+- The design system page's dark theme: B4's custom-colour chips can't be read (from before).
+- Vite's dev server in a worktree with linked node_modules refuses the fonts (403), so dev-server screenshots may show fallback fonts; built pages served by the relay are fine.
+- From the 0.1.7 builds: «Torna a la quina» is 17 px in the compact layout (upright and phone); the finalists' picks scroller cuts the focus ring; the phone's checked-card panel is clipped; a pad's hold refused because another sender holds Aguanta says nothing; a tablet that starts a finale replaces another console's silently; switching the fail fanfare off while it plays leaves one 3.5 s silence.
+- D426's GLOSSARY lines and doc fixes (Round, In play, Break, Intro, Heat, Phase; event.md's night steps and the running order) come with its build.
+- Not seen: the iPad's own time picker (12- or 24-hour), the crossfade and the busy dots on real hardware, the Wii on real hardware, the sky tiles' memory on a 3× phone, an online phone faking out through the deployed cloud, and any of it by ear.
 
 ## The plan
 
