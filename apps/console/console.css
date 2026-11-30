@@ -257,9 +257,11 @@
   gap: var(--space-2);
 }
 
+/* The links panel is as wide as its chips and the menu, with no empty space before the menu (F68); the round and the
+   time share the rest. */
 @media (min-width: 48rem) {
   .header {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(0, 0.9fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) auto;
     gap: var(--space-3);
   }
 }
@@ -393,11 +395,19 @@
   list-style: none;
 }
 
+/* Panels stacked (one a row, as wide as the screen): the chips share the panel's width up to the menu (F68) */
+@media (max-width: 47.99rem) {
+  .header__links {
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .header__demo {
-  /* only with ?demo=: a tag on the panel's top edge, out of the chips' way */
+  /* only with ?demo=: a tag on the panel's top edge, over the menu, out of the chips' way */
   position: absolute;
   top: -0.7rem;
-  right: var(--space-6);
+  right: var(--space-2);
   border: var(--line-width-thin) solid var(--color-line);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
@@ -408,7 +418,6 @@
 }
 
 .header__menu {
-  margin-left: auto;
   --icon-button-icon: 1.375rem;
 }
 
@@ -555,6 +564,14 @@
   --chip-pad: 3px 10px;
   font-size: var(--text-xs);
   line-height: normal;
+}
+
+/* The header's links panel is as wide as its chips (F68), so the phones' count keeps three digits' room (event.md:
+   200–400 people): phones coming and going never resize the panel or move the two beside it. */
+@media (min-width: 48rem) {
+  .conn-chip[data-link='feed'] .chip__value {
+    min-inline-size: 3ch;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -4123,16 +4140,6 @@ kbd {
   .header__drift {
     padding: 0.2rem 0.6rem;
     font-size: var(--text-md);
-  }
-
-  .header__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .conn-chip {
-    padding: 2px 8px;
   }
 
     /* Pace on a phone: five presets don't fit one line at 390 px («Molt ràpid» was cut, − and + squeezed to 1 px), so

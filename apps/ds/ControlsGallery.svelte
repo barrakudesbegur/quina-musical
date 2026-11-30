@@ -17,8 +17,22 @@
   import Tabs from '../../packages/ui/components/Tabs.svelte';
   import TextField from '../../packages/ui/components/TextField.svelte';
   import type { TabSpec } from '../../packages/ui/components/control-types.ts';
+  import IconButton from '../../packages/ui/components/IconButton.svelte';
+  import { ICONS } from '../console/actions.ts';
+  import ConnChip from '../console/components/ConnChip.svelte';
+  import { HEADER_CHIPS, type HeaderChip, type LinkState } from '../console/logic/status.ts';
+  import { S } from '../console/strings.ts';
 
   let { phone }: { phone: boolean } = $props();
+
+  /** The console header's links panel (F68) in its states: each chip's link, and the phones' count (null: «—»). */
+  const LINKS: { caption: string; links: Record<HeaderChip, LinkState>; phones: number | null }[] = [
+    { caption: 'every link up, 8 phones', links: { cloud: 'up', lan: 'up', feed: 'up', wii: 'up' }, phones: 8 },
+    { caption: '312 phones: the panel keeps its width (room for three digits)', links: { cloud: 'up', lan: 'up', feed: 'up', wii: 'up' }, phones: 312 },
+    { caption: 'the cloud down: Núvol and Mòbils red, the count not known', links: { cloud: 'down', lan: 'up', feed: 'down', wii: 'up' }, phones: null },
+    { caption: 'no Wii remote (grey)', links: { cloud: 'up', lan: 'up', feed: 'up', wii: 'unknown' }, phones: 8 },
+    { caption: 'the laptop out of reach: LAN red, the rest not known', links: { cloud: 'unknown', lan: 'down', feed: 'unknown', wii: 'unknown' }, phones: null },
+  ];
 
   // Live examples: a press changes them, as in the apps.
   let on = $state(true);
@@ -290,4 +304,34 @@
     {#snippet c6()}<span class="ds-gallery__keys"><Chip size="s" color="ink" variant="solid" label="Línia" /><Chip size="s" label="falten 3" /><Chip customColor="#cfe8ff" label="Normal 1–5" /><Chip customColor="#ffd9e8" icon="star" label="Especial" /></span>{/snippet}
     {@render cell('s; customColor (the card types’ pastels)', c6)}
   </div>
+  {#if !phone}
+    <h3>Console · the header’s links panel (F68)</h3>
+    <p class="ds-prose">
+      The connection chips and the menu, as the header draws them: the panel is as wide as its chips (the header’s
+      third column is <code>auto</code>), so the menu sits right after them. Under 48rem, where the panels stack, the
+      chips share the panel’s width up to the menu.
+    </p>
+    <div class="ds-gallery__grid">
+      {#each LINKS as specimen (specimen.caption)}
+        {#snippet body()}
+          <div class="header__panel header__panel--links ds-links">
+            <ul class="header__links" aria-label={S.links.title}>
+              {#each HEADER_CHIPS as id (id)}
+                <ConnChip {id} label={S.links.chips[id]} link={specimen.links[id]} value={id === 'feed' ? specimen.phones : undefined} />
+              {/each}
+            </ul>
+            <IconButton {...ICONS.menu} class="header__menu" aria-haspopup="dialog" />
+          </div>
+        {/snippet}
+        {@render cell(specimen.caption, body)}
+      {/each}
+    </div>
+  {/if}
 </section>
+
+<style>
+  /* As in the header's auto column: the panel takes its content's width, not the cell's */
+  .ds-links {
+    justify-self: start;
+  }
+</style>
