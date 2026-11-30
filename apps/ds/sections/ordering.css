@@ -1,0 +1,174 @@
+/* The gallery's «Comandes» section (sections/Ordering.svelte): only the specimens' frames, on the sheet's own colour
+   where the components live in the bar drawer. */
+
+@layer app {
+/* Long words (a file's path) break anywhere, so a phone's 360 px never scrolls sideways. */
+.ds-ordering :is(p, figcaption) {
+  overflow-wrap: anywhere;
+}
+
+.ds-ordering .ds-gallery__stage {
+  border-radius: var(--radius-lg);
+  background: #1f2a60;
+}
+
+.ds-ordering__stack {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  min-width: 0;
+}
+
+.ds-ordering__stack > :is(.choice-chips, .status-steps, .radio-card-group, .ds-notice, .ds-ordering__stack) {
+  justify-self: stretch;
+}
+
+.ds-ordering__center {
+  justify-items: center;
+}
+
+.ds-ordering__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ds-ordering__buttons .button {
+  width: auto;
+}
+
+.ds-ordering .ds-gallery__stage > .button,
+.ds-ordering__stack > .button,
+.ds-ordering__fly > .button {
+  justify-self: start;
+  width: auto;
+}
+
+/* a menu row and the drawer's footer, for the flight */
+.ds-ordering__fly {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ds-ordering__row,
+.ds-ordering__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4.5rem;
+}
+
+.ds-ordering__row .button {
+  width: auto;
+  margin-inline-start: auto;
+}
+
+.ds-ordering__line {
+  justify-content: space-between;
+  min-height: 3.5rem;
+  font-weight: 900;
+}
+
+.ds-ordering__row-name {
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.ds-ordering__row-name small {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.ds-ordering__footer {
+  min-height: 4.5rem;
+  overflow: hidden;
+  padding: var(--space-3) 0 var(--space-2);
+  border-top: 2px solid rgb(255 255 255 / 0.08);
+}
+
+.ds-ordering__outlined {
+  color: var(--color-snow);
+  -webkit-text-stroke: var(--title-stroke-sm) var(--color-ink);
+  paint-order: stroke fill;
+  text-shadow: var(--title-drop-sm);
+}
+
+.ds-ordering__plain {
+  color: var(--color-text);
+}
+
+.ds-ordering__disc-stage {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  padding-block: var(--space-5);
+}
+
+.ds-ordering__discs,
+.ds-ordering__stickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.ds-ordering__stamp-stage {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  min-height: 7rem;
+  padding-top: var(--space-4);
+}
+
+.ds-ordering__sticker-icon {
+  display: inline-grid;
+  width: 3.125rem;
+  height: 3.125rem;
+}
+
+.ds-ordering__icons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-ordering__icons li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.ds-ordering__icons .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* The corners are fixed to their page's corners: this frame is their page (contain makes it the containing block). */
+.ds-ordering__corner-demo {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 24.375rem;
+}
+
+.ds-ordering__corners {
+  position: relative;
+  contain: layout paint;
+  height: 10rem;
+  border: var(--line-width-thin, 2px) dashed var(--color-text-muted);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.ds-ordering__filler {
+  min-height: 6rem;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: 900;
+}
+}

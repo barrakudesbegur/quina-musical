@@ -7,6 +7,7 @@
 // - asDefault adds only the A key (no orange ring on a big button, F35), and keeps a cue's own ring.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CONCEPTS } from '../../../../../packages/ui/concepts.ts';
 import { PALETTE_COLORS } from '../../../../../packages/ui/components/types.ts';
 import { SPRITES } from '../../../../../packages/ui/sounds/sprites.ts';
@@ -14,7 +15,7 @@ import { LINE_ICONS } from '../../../../../packages/ui/icons/line.ts';
 import { ACTIONS, FX, ICONS, MINI, SCREENS, WII, asDefault, type ConsolePreset } from '../../../../console/actions.ts';
 import { wiiBadgeButton } from '../../../../console/logic/wii-keys.ts';
 import { PLAYER, PLAYER_CORNERS, PLAYER_ICONS, PLAYER_LINKS, confirmColors, type PlayerPreset } from '../../../../player/actions.ts';
-import { contrast, fillAndText, paletteBlock } from './palette.ts';
+import { contrast, fillAndText, paletteBlock, resolve } from './palette.ts';
 
 const BUTTON_COLORS = ['orange', 'red', 'green', 'gold', 'cyan', 'purple', 'pink', 'navy', 'grey'];
 const drawn = (icon: string) => icon in LINE_ICONS;
@@ -134,4 +135,60 @@ test("the two-level presets: the strip's drawing and keys, and the hold's keys n
     assert.ok(preset.level2.wii.hold, `${id}: level 2 is held`);
   }
   assert.ok(ACTIONS.throw.level2 && ACTIONS.storm.level2, 'the throw buttons restart from their strip');
+});
+
+// ---- ordering's components (apps/player/ordering/COMPONENTS.md § 1–2): every colour a component names has the slots
+// it reads, its words read on its fill, and the drawings the ordering screens name are in the family.
+const ORDERING_COLORS: Record<string, { colors: readonly string[]; slots: readonly string[] }> = {
+  'QuantityStepper (the +)': { colors: ['orange', 'navy'], slots: ['solid', 'edge'] },
+  'ChoiceChips (the picked chip)': { colors: ['gold', 'orange'], slots: ['solid', 'edge'] },
+  RadioCard: { colors: ['gold'], slots: ['solid', 'edge'] },
+  StatusSteps: { colors: ['green', 'orange', 'slate'], slots: ['solid'] },
+  NumberDisc: { colors: ['snow', 'green', 'orange', 'slate'], slots: ['solid', 'edge'] },
+  'Stamp (red, green)': { colors: ['red', 'green'], slots: ['subtle', 'fg-paper'] },
+  'CornerButton badge': { colors: ['orange', 'green', 'snow'], slots: ['solid', 'edge'] },
+};
+
+test("ordering's components: each colour they take has the palette slots they read", () => {
+  for (const [component, { colors, slots }] of entries(ORDERING_COLORS)) {
+    for (const color of colors) {
+      const block = paletteBlock(color);
+      assert.ok(block, `${component}: no data-color block for ${color}`);
+      for (const slot of slots) {
+        const value = block[slot];
+        assert.ok(value && value !== 'initial' && resolve(value), `${component}: ${color} has no ${slot} slot that resolves to a colour`);
+      }
+    }
+  }
+});
+
+test("ordering's components: the words on their fills read at 4.5:1 or better", () => {
+  // the picked chip's and the + 's words: the palette's contrast colour on its fill
+  for (const color of ['gold', 'orange', 'navy']) {
+    const { fill, text } = fillAndText(color);
+    assert.ok(fill && text && contrast(fill, text) >= 4.5, `${color}: its words read at ${fill && text ? contrast(fill, text).toFixed(2) : '?'}:1`);
+  }
+  // NumberDisc's ink figures on the paper
+  const snow = fillAndText('snow');
+  assert.ok(snow.fill && contrast(snow.fill, '#17132b') >= 4.5);
+  // the stamp's ink on its pale fill (red and green from the palette, slate from the mist)
+  for (const color of ['red', 'green']) {
+    const block = paletteBlock(color) ?? {};
+    const ink = resolve(block['fg-paper'] ?? '');
+    const fill = resolve(block.subtle ?? '');
+    assert.ok(ink && fill && contrast(ink, fill) >= 4.5, `the ${color} stamp reads at ${ink && fill ? contrast(ink, fill).toFixed(2) : '?'}:1`);
+  }
+  const slateInk = resolve('var(--color-slate-edge)');
+  const mist = resolve('var(--color-mist)');
+  assert.ok(slateInk && mist && contrast(slateInk, mist) >= 4.5, 'the slate stamp reads on the mist');
+});
+
+test("ordering's drawings: the line icons the screens name, and the «Barra» corner's sticker", () => {
+  for (const icon of ['basket', 'table', 'map-pin', 'bell', 'glass', 'card-pay', 'plus', 'minus', 'trash', 'check', 'cycle', 'chevron-right', 'chevron-left', 'close', 'ticket', 'lock', 'warning', 'wifi-off', 'speaker-loud', 'phone-arrow-down']) {
+    assert.ok(drawn(icon), `no drawing ${icon}`);
+  }
+  const stickers = readFileSync(new URL('../../../../../packages/ui/icons/StickerIcon.svelte', import.meta.url), 'utf8');
+  assert.match(stickers, /StickerIconName = [^;]*'glass-straw'/);
+  const sounds = Object.keys(SPRITES.player.classes);
+  for (const sound of ['corner', 'iconPick', 'digit', 'tab', 'big', 'submit', 'small', 'refused']) assert.ok(sounds.includes(sound), `the phone has no ${sound} sound`);
 });
