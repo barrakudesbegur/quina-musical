@@ -1,6 +1,7 @@
 <!--
   The Cerca tab (D162, D170, D187; the Consola-Pestanyes-Noves board, frames ②, ③, b–e), PRIVATE: one tab with a
-  «Cançons / Cartró» switch, on the tab itself (HelperTabs).
+  «Cançons / Cartró» switch at the right of the search box, in one row (the user's F38; it was on the tab). Each mode's
+  box has its visible label above it, so the switch stays in the same place as the mode changes under the finger.
   - Cançons (D-f, the user's #43: the presenters find a song fast while they talk): a real search field, its
     visible label above it and the hint inside, big text, a clear button; the results' count is read out (a live
     region), and the keyboard reaches the results (↓ from the field, the arrows between them, Escape back).
@@ -26,6 +27,7 @@
   import Icon from './Icon.svelte';
   import PlayedList from './PlayedList.svelte';
   import SongRow from './SongRow.svelte';
+  import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
   import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
@@ -36,6 +38,12 @@
   const snap = $derived(model.show.state);
   const songs = $derived(model.roundSongs);
   const limits = { maxDigits: CONSOLE.cardDigits, max: CONSOLE.cardMax };
+  const MODES = ['songs', 'card'] as const;
+
+  function setMode(mode: 'songs' | 'card'): void {
+    search.mode = mode;
+    search.typing = false;
+  }
 
   // ---- Cançons
   const query = $derived(search.query.trim());
@@ -156,19 +164,32 @@
         />
       </search>
     {:else}
-      <div class="search-box search-box--card">
-        <span class="search-box__hash" aria-hidden="true">#</span>
-        <output class="search-box__number" aria-label={S.cerca.number} aria-live="polite" data-state={search.cardId !== null ? 'shown' : 'typing'}>
-          {search.cardId ?? search.digits}
-        </output>
-        {#if search.cardId !== null}
-          <button type="button" class="search-box__clear" aria-label={S.cerca.clearCard} onclick={clearCard}><Icon name="close" /></button>
-        {/if}
+      <div class="search-tab__card">
+        <span class="search-tab__label" id="{uid}-number">{S.cerca.number}</span>
+        <div class="search-tab__card-row">
+          <div class="search-box search-box--card">
+            <span class="search-box__hash" aria-hidden="true">#</span>
+            <output class="search-box__number" aria-labelledby="{uid}-number" aria-live="polite" data-state={search.cardId !== null ? 'shown' : 'typing'}>
+              {search.cardId ?? search.digits}
+            </output>
+            {#if search.cardId !== null}
+              <button type="button" class="search-box__clear" aria-label={S.cerca.clearCard} onclick={clearCard}><Icon name="close" /></button>
+            {/if}
+          </div>
+          {#if peek?.status === 'ok'}
+            <Switch layout="inline" class="search-tab__future" icon="eye" label={S.cerca.showFuture} checked={search.cardFuture} onchange={(on) => (search.cardFuture = on)} />
+          {/if}
+        </div>
       </div>
-      {#if peek?.status === 'ok'}
-        <Switch layout="inline" class="search-tab__future" icon="eye" label={S.cerca.showFuture} checked={search.cardFuture} onchange={(on) => (search.cardFuture = on)} />
-      {/if}
     {/if}
+    <SegmentedControl
+      size="s"
+      class="search-tab__modes"
+      label={S.cerca.modeLabel}
+      options={MODES.map((mode) => ({ id: mode, label: S.cerca.modes[mode], icon: mode === 'songs' ? 'music' : 'grid' }))}
+      value={search.mode}
+      onchange={setMode}
+    />
   </div>
 
   {#if search.mode === 'songs'}

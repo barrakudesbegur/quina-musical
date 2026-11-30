@@ -1028,19 +1028,7 @@
 }
 
 /* The tabs themselves are the Tabs component's (packages/ui/components/tabs.css). A tab's own control sits on it
-   (D-g): compact enough for the tab's 44 px inside, its options still reaching the tab's full height. */
-.helpers__modes {
-  --segment-height: 1.75rem;
-  --segment-pad: 2px;
-  --segment-border: var(--line-width-thin);
-}
-
-.helpers__modes .segmented__option::before {
-  content: '';
-  position: absolute;
-  inset: -6px 0;
-}
-
+   (D-g): the Futur's switch. */
 /* The Futur's switch, the track alone (F37): its hit area the tab's whole height, a little wider than the track */
 .helpers__future {
   align-self: stretch;
@@ -1322,7 +1310,35 @@
   min-height: 0;
 }
 
+/* One row (F38): the mode's box (its label above it) on the left, «Cançons / Cartró» at its right, level with the box */
 .search-tab__bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+/* As tall as the search box (TextField l: 56 px): 44 px options, a 3 px track padding and border */
+.search-tab__modes {
+  --segment-pad: 3px;
+}
+
+/* Cartró: the number's label (the TextField's look), then the box and, once a card shows, «Mostra el futur» beside it
+   (under it where the row is too narrow) */
+.search-tab__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.search-tab__label {
+  font-size: 0.9375rem;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.search-tab__card-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1396,9 +1412,13 @@
   flex: 1;
 }
 
-/* The card's number is short: room for «Mostra el futur» and the switch on the same row */
+/* The card's number is short: room for «Mostra el futur» on the same row. As tall as the song search's box (TextField
+   l, 56 px), so «Cançons / Cartró» stays put as the mode changes (F38); its ✕ still the same distance from the top,
+   end and bottom (#59). */
 .search-box--card {
   flex-basis: 7rem;
+  min-height: 56px;
+  padding-inline-end: calc((56px - 2 * var(--line-width) - 34px) / 2);
 }
 
 /* Typing: an orange caret after the digits */
