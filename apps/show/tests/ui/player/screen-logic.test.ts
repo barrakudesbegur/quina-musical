@@ -58,15 +58,15 @@ test('a short drop of the phone\'s feed: nothing for 3 s, then "Reconnectant…"
   assert.equal(connectionProblem(at({ state: before, connection: feedDown, localNowMs: T + 60_000 })), 'reconnecting', 'never offline before the Game');
 });
 
-test('opened with no state at all and no feed: the short-drop strip, then offline (it is this phone\'s connection)', () => {
+test('opened with no state at all and no feed: offline as soon as a strip shows, 3 s (it is this phone\'s connection; the user, 30 Nov)', () => {
   const feedDown = { online: false, sinceMs: T, lastOutageMs: 0 };
   assert.equal(connectionProblem(at({ state: null, connection: feedDown, localNowMs: T + 2999 })), null);
-  assert.equal(connectionProblem(at({ state: null, connection: feedDown, localNowMs: T + 3000 })), 'reconnecting');
+  assert.equal(connectionProblem(at({ state: null, connection: feedDown, localNowMs: T + 3000 })), 'offline', 'never the short-drop pill: «Sense connexió»');
   assert.equal(connectionProblem(at({ state: null, connection: feedDown, localNowMs: T + 20_000 })), 'offline');
   assert.equal(connectionProblem(at({ state: null, connection: online, localNowMs: T + 60_000 })), null, 'connected, waiting for the first snapshot');
 });
 
-test('opened with no state: an empty sky while the first snapshot comes, the cards once «Sense connexió» (30 Nov, the cloud answering 503)', () => {
+test('opened with no state: an empty sky for 3 s while the first snapshot comes, then the cards under «Sense connexió» (30 Nov, the cloud answering 503)', () => {
   const feedDown = { online: false, sinceMs: T, lastOutageMs: 0 };
   // The banner a phone steps through, opened at T with no saved state and a feed that never answers.
   let b: BannerState = NO_BANNER;
@@ -75,8 +75,10 @@ test('opened with no state: an empty sky while the first snapshot comes, the car
     return homeShown(null, b.banner);
   };
   assert.equal(shownAt(0), false, 'loading: the empty sky, never the before-the-night screen (D225)');
-  assert.equal(shownAt(5000), false, '«Reconnectant…»: still the empty sky');
-  assert.equal(shownAt(20_000), true, '«Sense connexió»: the cards, under the strip and the veil');
+  assert.equal(shownAt(2999), false, 'a feed that answers within 3 s never flashes the cards');
+  assert.equal(shownAt(3000), true, 'as the strip first shows, «Sense connexió»: the cards, under the strip and the veil');
+  assert.equal(b.banner, 'offline');
+  assert.equal(shownAt(20_000), true);
   assert.equal(shownAt(200_000), true, 'and they stay while the feed keeps retrying');
   // The feed answers: the state takes over, with the green «Connectat».
   b = nextBanner(b, at({ connection: { online: true, sinceMs: T + 200_000, lastOutageMs: 200_000 }, localNowMs: T + 200_000 }));
