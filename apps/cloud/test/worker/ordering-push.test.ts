@@ -153,8 +153,8 @@ describe('POST /hooks/comandes', () => {
     const [push] = await pushesTo(phone);
     expect(push?.web_push).toBe(8030);
     expect(push?.notification).toMatchObject({
-      title: 'La 12 és llesta 🎉',
-      body: 'Toca per veure-la.',
+      title: 'La 12 és llesta!',
+      body: 'Te la portaran',
       navigate: `${BASE}/26/?order=${orderId}`,
       lang: 'ca',
       tag: `order-${orderId}`,
@@ -263,10 +263,10 @@ describe('POST /hooks/comandes', () => {
     await call(await orderHook('order.cancelled', at('cancelled', { reason: 'No t’hem trobat a la taula 4, Maria' }), 5));
     const pushes = await pushesTo(phone);
     expect(pushes.map((p) => [p.notification.title, p.notification.body])).toEqual([
-      ['La 7 és llesta 🎉', 'Toca per veure-la.'],
-      ['La 7 és de camí', 'Arriba en un moment.'],
-      ['La 7 encara no és llesta', 'T’avisem quan ho sigui.'],
-      ['Comanda 7 cancel·lada', 'Toca per veure el motiu.'],
+      ['La 7 és llesta!', 'Te la portaran'],
+      ['La 7 és de camí', 'Arriba ara'],
+      ['La 7 encara no és llesta', "T'avisarem quan ho sigui"],
+      ["La 7 s'ha cancel·lat", 'Obre-la per veure-ho'],
     ]);
     expect(sent.map((s) => s.headers.get('urgency'))).toEqual(['high', 'high', 'normal', 'normal']);
     // One Topic per order, so a newer status replaces one the push service still holds.
@@ -280,16 +280,19 @@ describe('POST /hooks/comandes', () => {
     expect(await linkCount(customerId)).toBe(1);
   });
 
-  it('pushes each order of a customer to that customer’s phones only, and nothing for a member’s order', async () => {
+  it('pushes each order of a customer to that customer’s phones only, saying how to get it, and nothing for a member’s order', async () => {
     const [ana, biel] = [newCustomerId(), newCustomerId()];
     const [anaPhone, anaTablet, bielPhone] = await Promise.all([fakeBrowser(newEndpoint()), fakeBrowser(newEndpoint('web.push.apple.com')), fakeBrowser(newEndpoint())]);
     await follow(anaPhone, ana);
     await follow(anaTablet, ana);
     await follow(bielPhone, biel);
     const [first, second] = [newOrderId(), newOrderId()];
-    await call(await orderHook('order.ready', summary(first, ana, 'ready', { number: 3 }), 1));
+    await call(await orderHook('order.ready', summary(first, ana, 'ready', { number: 3, handover: { kind: 'pickup' } }), 1));
     await call(await orderHook('order.ready', summary(second, ana, 'ready', { number: 4 }), 2));
-    expect((await pushesTo(anaPhone)).map((p) => p.notification.data.number)).toEqual([3, 4]);
+    expect((await pushesTo(anaPhone)).map((p) => [p.notification.data.number, p.notification.body])).toEqual([
+      [3, 'Passa a la barra'],
+      [4, 'Te la portaran'],
+    ]);
     expect((await pushesTo(anaTablet)).map((p) => p.notification.data.number)).toEqual([3, 4]);
     expect(await pushesTo(bielPhone)).toEqual([]);
     const membersOrder = await call(await orderHook('order.ready', summary(newOrderId(), null, 'ready'), 3));

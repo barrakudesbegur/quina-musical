@@ -1,8 +1,10 @@
 // The Web Push message the cloud sends a player's phone about one of its bar orders (D401): built by the cloud from
 // comandes's webhooks (apps/cloud/src/ordering/), shown by the phone. A phone follows a customer at a comandes event
 // (comandes names the customer of each order), so whoever registered a customer id gets these: a push says the order's
-// number and status and nothing else (no reason, no table, no lines, no amounts, no name). The ids in `data` only route
-// the tap; they open nothing without that customer's token. The phone shows the rest from comandes itself.
+// number, its status and, once ready, whether to collect it or wait for it, and nothing else (no reason, no table, no
+// lines, no amounts, no name). The ids in `data` only route the tap; they open nothing without that customer's token.
+// The phone shows the rest from comandes itself. Its words are the UX spec's (apps/player/ordering/UX.md § 13.8, and
+// § 13.7's in-app texts), short.
 //
 // It is a Declarative Web Push message (the Push API's «declarative push message», https://w3c.github.io/push-api/;
 // WebKit's «Meet Declarative Web Push», Safari 18.4 and later): JSON with `web_push: 8030` and the notification itself.
@@ -15,7 +17,7 @@
 
 /** What the push says about the order, as its customer sees it. */
 export type OrderPushStatus =
-  /** Ready: come and collect it, or it's about to be brought. */
+  /** Ready: waiting at the bar for its customer (pickup) or for a waiter to take it (delivery). */
   | 'ready'
   /** A member has taken a ready delivery: on its way. */
   | 'onItsWay'
@@ -26,23 +28,33 @@ export type OrderPushStatus =
 
 export const ORDER_PUSH_STATUSES: readonly OrderPushStatus[] = Object.freeze(['ready', 'onItsWay', 'cancelled', 'preparing']);
 
-/** «La 12», or «La teva comanda» while it has no number. */
+/** «La 12», or «La teva comanda» (UX.md's `orderTitlePending`) while it has no number. */
 function theOrder(number: number | null): string {
   return number === null ? 'La teva comanda' : `La ${String(number)}`;
 }
 
-/** Every string a push shows, short and informal (the UX spec may revise them). Only the number and the status vary. */
+/**
+ * Every string a push shows, named as UX.md § 13.8 names them (the last four are this builder's, in the same words as
+ * § 13.7's). A delivery's «ready» promises no more than comandes knows: it waits for a waiter, and «on its way» comes
+ * with order.taken.
+ */
 export const ORDER_PUSH_STRINGS = Object.freeze({
-  readyTitle: (number: number | null) => `${theOrder(number)} és llesta 🎉`,
-  readyBody: 'Toca per veure-la.',
-  onItsWayTitle: (number: number | null) => `${theOrder(number)} és de camí`,
-  onItsWayBody: 'Arriba en un moment.',
-  cancelledTitle: (number: number | null) => (number === null ? 'Comanda cancel·lada' : `Comanda ${String(number)} cancel·lada`),
-  /** The reason stays in the app, behind the customer's token. */
-  cancelledBody: 'Toca per veure el motiu.',
-  preparingTitle: (number: number | null) => `${theOrder(number)} encara no és llesta`,
-  preparingBody: 'T’avisem quan ho sigui.',
+  pushReadyTitle: (number: number | null) => `${theOrder(number)} és llesta!`,
+  pushReadyPickup: 'Passa a la barra',
+  pushReadyDelivery: 'Te la portaran',
+  pushTakenTitle: (number: number | null) => `${theOrder(number)} és de camí`,
+  /** § 13.7's `statusTaken`. */
+  pushTakenBody: 'Arriba ara',
+  pushCancelledTitle: (number: number | null) => `${theOrder(number)} s'ha cancel·lat`,
+  /** The reason (§ 13.7's `statusRejected`) stays in the app, behind the customer's token. */
+  pushCancelledBody: 'Obre-la per veure-ho',
+  pushPreparingTitle: (number: number | null) => `${theOrder(number)} encara no és llesta`,
+  /** § 13.8's `notifyOn`, said again. */
+  pushPreparingBody: "T'avisarem quan ho sigui",
 });
+
+/** How the customer gets the order (comandes's handover kind): what a «ready» push tells them to do. */
+export type OrderPushHandover = 'pickup' | 'delivery' | 'onTheSpot';
 
 /** What the phone's service worker gets, besides the notification's text. */
 export interface OrderPushData {
@@ -81,6 +93,7 @@ export interface OrderPushInput {
   orderId: string;
   /** Null while it has none (comandes leaves it out). */
   number: number | null;
+  handover: OrderPushHandover;
   /** When comandes made the change (ms since the epoch). */
   atMs: number;
 }
@@ -114,17 +127,18 @@ export function buildOrderPush(input: OrderPushInput, origin: string, edition: s
   };
 }
 
-function orderPushText({ status, number }: OrderPushInput): { title: string; body: string } {
+function orderPushText({ status, number, handover }: OrderPushInput): { title: string; body: string } {
   const s = ORDER_PUSH_STRINGS;
   switch (status) {
     case 'ready':
-      return { title: s.readyTitle(number), body: s.readyBody };
+      // An order handed over on the spot never waits to be ready; were it pushed, it would be at the bar.
+      return { title: s.pushReadyTitle(number), body: handover === 'delivery' ? s.pushReadyDelivery : s.pushReadyPickup };
     case 'onItsWay':
-      return { title: s.onItsWayTitle(number), body: s.onItsWayBody };
+      return { title: s.pushTakenTitle(number), body: s.pushTakenBody };
     case 'cancelled':
-      return { title: s.cancelledTitle(number), body: s.cancelledBody };
+      return { title: s.pushCancelledTitle(number), body: s.pushCancelledBody };
     case 'preparing':
-      return { title: s.preparingTitle(number), body: s.preparingBody };
+      return { title: s.pushPreparingTitle(number), body: s.pushPreparingBody };
     default: {
       const unknown: never = status;
       throw new Error(`no push text for ${String(unknown)}`);

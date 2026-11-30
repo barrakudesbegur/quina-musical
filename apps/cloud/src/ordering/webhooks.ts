@@ -2,7 +2,7 @@
 // the phones that follow the order's customer, if any. Pure.
 //
 // Pushes (comandes's domain.md › Notifications: the customer hears «ready», «on its way» and a cancellation):
-// - order.ready → «ready»;
+// - order.ready → «ready» (pickup: come to the bar; delivery: a waiter will bring it, no sooner than order.taken says);
 // - order.taken → «on its way» (a member took a ready delivery);
 // - order.cancelled → «cancelled» (the bar's reason stays in the app);
 // - an order back to placed after it was ready (a station undid «ready»; comandes sends it as order.updated, «any other

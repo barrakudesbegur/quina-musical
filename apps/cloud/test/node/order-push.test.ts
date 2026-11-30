@@ -14,15 +14,15 @@ import type { WebhookOrder } from '../../src/ordering/webhooks-schema.ts';
 import { fakeBrowser } from '../support/push-browser.ts';
 
 const ORIGIN = 'https://quina.barrakudesbegur.org';
-const base: OrderPushInput = { status: 'ready', eventId: 'evt_1', orderId: 'ord_01JABC', number: 12, atMs: 1_798_400_000_000 };
+const base: OrderPushInput = { status: 'ready', eventId: 'evt_1', orderId: 'ord_01JABC', number: 12, handover: 'pickup', atMs: 1_798_400_000_000 };
 
 describe('buildOrderPush', () => {
   it('is a declarative push message: web_push 8030, a title, an absolute navigate URL, one tag per order', () => {
     assert.deepEqual(buildOrderPush(base, ORIGIN, '26'), {
       web_push: 8030,
       notification: {
-        title: 'La 12 és llesta 🎉',
-        body: 'Toca per veure-la.',
+        title: 'La 12 és llesta!',
+        body: 'Passa a la barra',
         navigate: 'https://quina.barrakudesbegur.org/26/?order=ord_01JABC',
         lang: 'ca',
         tag: 'order-ord_01JABC',
@@ -33,17 +33,20 @@ describe('buildOrderPush', () => {
     });
   });
 
-  it('says each status shortly, with or without a number, and nothing more of the order', () => {
+  it('says each status in UX.md § 13.8’s words, with or without a number, and nothing more of the order', () => {
     const text = (input: Partial<OrderPushInput>) => {
       const { title, body } = buildOrderPush({ ...base, ...input }, ORIGIN, '26').notification;
       return [title, body];
     };
-    assert.deepEqual(text({}), ['La 12 és llesta 🎉', 'Toca per veure-la.']);
-    assert.deepEqual(text({ number: null }), ['La teva comanda és llesta 🎉', 'Toca per veure-la.']);
-    assert.deepEqual(text({ status: 'onItsWay' }), ['La 12 és de camí', 'Arriba en un moment.']);
-    assert.deepEqual(text({ status: 'preparing' }), ['La 12 encara no és llesta', 'T’avisem quan ho sigui.']);
-    assert.deepEqual(text({ status: 'cancelled' }), ['Comanda 12 cancel·lada', 'Toca per veure el motiu.']);
-    assert.deepEqual(text({ status: 'cancelled', number: null }), ['Comanda cancel·lada', 'Toca per veure el motiu.']);
+    assert.deepEqual(text({}), ['La 12 és llesta!', 'Passa a la barra']);
+    assert.deepEqual(text({ handover: 'onTheSpot' }), ['La 12 és llesta!', 'Passa a la barra']);
+    // Ready, a delivery waits for a waiter: no «now», which only order.taken's «on its way» says.
+    assert.deepEqual(text({ handover: 'delivery' }), ['La 12 és llesta!', 'Te la portaran']);
+    assert.deepEqual(text({ number: null }), ['La teva comanda és llesta!', 'Passa a la barra']);
+    assert.deepEqual(text({ status: 'onItsWay', handover: 'delivery' }), ['La 12 és de camí', 'Arriba ara']);
+    assert.deepEqual(text({ status: 'preparing' }), ['La 12 encara no és llesta', "T'avisarem quan ho sigui"]);
+    assert.deepEqual(text({ status: 'cancelled' }), ["La 12 s'ha cancel·lat", 'Obre-la per veure-ho']);
+    assert.deepEqual(text({ status: 'cancelled', number: null }), ["La teva comanda s'ha cancel·lat", 'Obre-la per veure-ho']);
   });
 
   it('opens the order on the player’s origin, its id escaped', () => {
@@ -84,7 +87,7 @@ describe('readOrderPush', () => {
 });
 
 function order(status: WebhookOrder['status']): WebhookOrder {
-  return { id: 'ord_01jabc', number: 4, status, customerId: 'cus_01jabc' };
+  return { id: 'ord_01jabc', number: 4, status, handover: { kind: 'pickup' }, customerId: 'cus_01jabc' };
 }
 
 describe('pushFor', () => {

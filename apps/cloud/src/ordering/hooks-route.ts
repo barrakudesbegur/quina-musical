@@ -111,7 +111,11 @@ async function pushOrder(env: OrderingPushEnv, store: PushStore, work: OrderPush
   if (vapid === null || order.customerId === undefined) return;
   const links = await store.linksOf(work.eventId, order.customerId, Date.now());
   if (links.length === 0) return;
-  const message = buildOrderPush({ status: push, eventId: work.eventId, orderId: order.id, number: order.number ?? null, atMs: work.atMs }, work.origin, env.EDITION);
+  const message = buildOrderPush(
+    { status: push, eventId: work.eventId, orderId: order.id, number: order.number ?? null, handover: order.handover.kind, atMs: work.atMs },
+    work.origin,
+    env.EDITION,
+  );
   const options = { ttlSec: ORDER_PUSHES.ttlSec[push], urgency: ORDER_PUSHES.urgency[push], topic: await pushTopic(order.id) };
   const text = JSON.stringify(message);
   const results = await Promise.all(links.map(async (link): Promise<[PushLink, PushResult]> => [link, await sendPush(link, text, options, vapid)]));

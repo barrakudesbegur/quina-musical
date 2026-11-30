@@ -44,6 +44,8 @@ export const WebhookOrder = z.object({
   id: comandesId('ord'),
   number: z.int().min(1).optional(),
   status: OrderStatus,
+  /** pickup, delivery (with its destination, unread) or onTheSpot: a «ready» push says to collect it or to wait. */
+  handover: z.object({ kind: z.enum(['pickup', 'delivery', 'onTheSpot']) }),
   /** Which customer placed it: the phones that follow that customer get its pushes. Absent on members' orders. */
   customerId: comandesId('cus').optional(),
 });
