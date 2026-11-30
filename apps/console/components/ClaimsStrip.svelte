@@ -1,8 +1,9 @@
 <!--
   «Cartrons cantats» (board Consola-Comprovacio-Casos): the claimed cards in the order they're checked (the first to
   claim first), each a chip with its status: the one on screen ringed, «A la cua», «Vàlid», «Fallat», «En revisió»,
-  «Descartat», and a warning sign for a card not registered as sold. It shows with 2 cards or more (D110), or when
-  no Check is on screen (after a Back during a Check): a queued card's chip then starts its Check (`checkStart`).
+  «Descartat», and a warning sign for a card not registered as sold. Only the claims of the Check's own kind and round
+  (logic/claims.ts checkClaims, F64): a Quina's Check never lists the Line's cards. It shows with 2 cards or more (D110),
+  or when no Check is on screen (after a Back during a Check): a queued card's chip then starts its Check (`checkStart`).
 -->
 <script lang="ts">
   import { getConsole } from '../context.ts';

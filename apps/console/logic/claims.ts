@@ -1,5 +1,7 @@
 // The claimed cards during a Check (the strip «Cartrons cantats», shown with 2 or more, D110): what each one's chip
-// says and whether it can be (re)checked by hand (`checkStart`: a queued card, e.g. after a Back). Pure.
+// says and whether it can be (re)checked by hand (`checkStart`: a queued card, e.g. after a Back). A Line's Check and a
+// Quina's are different Checks (the user's F64, 30 Nov): the strip and its counts cover only the claims of the Check's
+// own kind, in its round, never the Line's cards during the Quina's. Pure.
 import type { CheckInfo, ClaimInfo, ClaimStatus, CheckOutcome, WinKind } from '../../../packages/ui/flow.ts';
 
 export interface ClaimView {
@@ -51,8 +53,22 @@ export function claimView(claim: ClaimInfo, check: CheckInfo | null): ClaimView 
   };
 }
 
+const oldestFirst = (a: ClaimInfo, b: ClaimInfo) => a.atMs - b.atMs || a.claimId.localeCompare(b.claimId);
+
+/**
+ * The claims of the Check at hand: the one on screen's kind and round; with none on screen (after a Back during a
+ * Check), the newest claim's, which is the Check's that was on screen.
+ */
+export function checkClaims(claims: readonly ClaimInfo[], check: CheckInfo | null): ClaimInfo[] {
+  const sorted = [...claims].sort(oldestFirst);
+  const at = (check && sorted.find((c) => c.claimId === check.claimId)) ?? sorted.at(-1);
+  if (!at) return [];
+  const kind = check?.kind ?? at.kind;
+  return sorted.filter((c) => c.kind === kind && c.round === at.round);
+}
+
 export function summarizeClaims(claims: readonly ClaimInfo[], check: CheckInfo | null): ClaimsSummary {
-  const items = [...claims].sort((a, b) => a.atMs - b.atMs || a.claimId.localeCompare(b.claimId)).map((c) => claimView(c, check));
+  const items = checkClaims(claims, check).map((c) => claimView(c, check));
   const valid = items.filter((c) => c.status === 'valid').length;
   const invalid = items.filter((c) => c.status === 'invalid').length;
   const open = items.filter((c) => !c.decided).length;
