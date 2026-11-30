@@ -1180,6 +1180,10 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * The schema, made current with writes only where reads say a step is missing (SCHEMA_STEPS). A wake whose schema is
    * current writes nothing; the KV key that lets the next wake skip the reads is written in a try, so a refused write
    * never takes the constructor (and every request with it) down.
+   * This does not keep the room up once the Free plan's rows written are spent: Cloudflare then refuses reads too (seen
+   * live on 30 Nov at c9be04f8: the `SELECT name FROM sqlite_master` below threw «Exceeded allowed rows written in
+   * Durable Objects free tier»), so the constructor still throws and the Worker answers 503 until 00:00 UTC. workerd's
+   * tests only simulate refused writes. Workers Paid has no such daily stop.
    */
   private migrate(): void {
     const kv = this.ctx.storage.kv;
