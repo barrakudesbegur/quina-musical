@@ -11,6 +11,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DATA } from '../../../apps/show/relay/repertoire.ts';
+import { stopChild } from './teardown.ts';
 
 export const REPO = path.resolve(import.meta.dirname, '../../..');
 export const SHOW = path.join(REPO, 'apps', 'show');
@@ -81,14 +82,9 @@ export async function startRelay(show: ShowStart = {}): Promise<Relay> {
           linkDir,
           log: () => output,
           stop: async () => {
-            if (child.exitCode === null) {
-              // SIGTERM, then SIGKILL if the relay is still waiting on a client (a page left open after a failure).
-              const killer = setTimeout(() => child.kill('SIGKILL'), 5000);
-              const exited = new Promise((resolve) => child.once('exit', resolve));
-              child.kill();
-              await exited;
-              clearTimeout(killer);
-            }
+            // SIGTERM, then SIGKILL if the relay is still waiting on a client (a page left open after a failure); at once
+            // if it already ended, a crash by a signal included (its exitCode is null: waiting for its exit hung).
+            await stopChild(child);
             fs.rmSync(linkDir, { recursive: true, force: true });
             if (home) fs.rmSync(home, { recursive: true, force: true });
           },

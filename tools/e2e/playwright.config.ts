@@ -33,6 +33,12 @@ export default defineConfig({
         '--disable-audio-output',
       ],
     },
-    trace: 'retain-on-failure',
+    // No trace (as desgraciat-live had since 25 Nov): a trace keeps every response's body, and minutes of a show page
+    // streaming its songs (about 50 MB of FLAC each, and their stems) made one so big that saving it after a failure
+    // outlasted the 6-minute timeout: the run hung there after every failure, a relay crash's included. A screenshot of
+    // every page at the failure, and the spec's own attachments (the screens' logs, the last events, the relay's
+    // output), say what happened.
+    trace: 'off',
+    screenshot: 'only-on-failure',
   },
 });

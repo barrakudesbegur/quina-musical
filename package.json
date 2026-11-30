@@ -17,7 +17,7 @@
     "test:pipeline": "npm run test:pipeline -w @quina/show",
     "test:e2e": "npm test -w @quina/e2e",
     "check:css": "node tools/e2e/css-order/check.ts",
-    "test:tools": "tsc -p tools/git/tsconfig.json && tsc -p tools/edition/tsconfig.json && node --test \"tools/git/*.test.ts\" \"tools/edition/*.test.ts\" \"tools/e2e/css-order/*.test.ts\"",
+    "test:tools": "tsc -p tools/git/tsconfig.json && tsc -p tools/edition/tsconfig.json && node --test \"tools/git/*.test.ts\" \"tools/edition/*.test.ts\" \"tools/e2e/css-order/*.test.ts\" \"tools/e2e/support/*.test.ts\"",
     "test:ordering": "node --test \"packages/comandes/*.test.ts\" \"tools/comandes-mock/*.test.ts\" \"tools/comandes-sync/*.test.ts\"",
     "lint": "node tools/lint/main.ts",
     "comandes:mock": "node tools/comandes-mock/main.ts",

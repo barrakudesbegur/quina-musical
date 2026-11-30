@@ -18,12 +18,13 @@
 // showing) is left out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test';
 import type { JournalEntry, PublicMessage, ShowState } from '@quina/protocol';
 import { PLAN, SECRET_PRIZE, savePlan } from '../../apps/cloud/test/support/plan.ts';
 import { Phone, startCloud, type Cloud } from './support/cloud.ts';
 import { REPO, hasPreparedRepertoire, startRelay, type Relay } from './support/relay.ts';
 import { Remote } from './support/remote.ts';
+import { bounded } from './support/teardown.ts';
 
 /** The player follows these cards (the first two are the ones claimed). */
 const CARDS = [12, 34];
@@ -55,6 +56,14 @@ let cloud: Cloud;
 let phone: Phone;
 /** What the screens logged as errors and warnings. */
 const logs: string[] = [];
+/** The test's browser contexts, closed first in the teardown, so no page is left talking to the relay or the cloud. */
+const contexts: BrowserContext[] = [];
+
+async function newContext(browser: Browser): Promise<BrowserContext> {
+  const context = await browser.newContext();
+  contexts.push(context);
+  return context;
+}
 
 test.beforeAll(async () => {
   relay = await startRelay({ queue: QUEUE });
@@ -77,11 +86,13 @@ test.afterEach(async ({}, testInfo) => {
   await testInfo.attach('relay.txt', { body: relay.log().slice(-20_000) || '(nothing)', contentType: 'text/plain' });
 });
 
+// Every step bounded (support/teardown.ts): after a failure, a relay that crashed mid-show included, the run ends now.
 test.afterAll(async () => {
-  phone?.close();
-  remote?.close();
-  await cloud?.stop();
-  await relay?.stop();
+  for (const [i, context] of contexts.entries()) await bounded(`closing browser context ${i}`, () => context.close());
+  await bounded('the phone', () => phone?.close());
+  await bounded('the remote', () => remote?.close());
+  await bounded('the cloud', () => cloud?.stop());
+  await bounded('the relay', () => relay?.stop());
 });
 
 /** Each screen's scene, as its root says it. */
@@ -119,11 +130,11 @@ async function land(previous: number | null): Promise<ShowState> {
 }
 
 test('one whole show, every screen following', async ({ browser }) => {
-  const context = await browser.newContext();
+  const context = await newContext(browser);
   const show = await context.newPage();
   const consolePage = await context.newPage();
-  const player = await (await browser.newContext()).newPage(); // its own storage, like a phone
-  const phonePage = await (await browser.newContext()).newPage(); // a phone on the cloud, as the player app runs there
+  const player = await (await newContext(browser)).newPage(); // its own storage, like a phone
+  const phonePage = await (await newContext(browser)).newPage(); // a phone on the cloud, as the player app runs there
   const errors: string[] = [];
   for (const [name, page] of [['show', show], ['console', consolePage], ['player', player], ['phone', phonePage]] as const) {
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));

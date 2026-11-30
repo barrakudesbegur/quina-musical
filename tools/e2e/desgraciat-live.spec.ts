@@ -18,6 +18,7 @@ import { CloudLink } from '../../apps/cloud/laptop/link.ts';
 import { Phone } from './support/cloud.ts';
 import { REPO, hasPreparedRepertoire, startRelay, type Relay } from './support/relay.ts';
 import { Remote } from './support/remote.ts';
+import { bounded } from './support/teardown.ts';
 
 const LIVE = process.env.QUINA_LIVE_CLOUD?.replace(/\/+$/, '') ?? null;
 const ENV_LINK = path.join(REPO, 'apps/cloud/.env.link');
@@ -32,9 +33,6 @@ const LANDING_MS = 90_000;
 const MAX_LANDINGS = 77;
 
 test.skip(!LIVE, 'opt-in: set QUINA_LIVE_CLOUD to a deployed cloud (it gets a rehearsal Game)');
-// No trace: minutes of a show page streaming audio make one so big that saving it after a failure outlasted the
-// hook timeout. The screenshots and the attachments say what happened.
-test.use({ trace: 'off' });
 test.skip(!hasPreparedRepertoire(), 'the default repertoire is not prepared here (npm run prep in apps/show)');
 test.skip(!fs.existsSync(ENV_LINK), 'no apps/cloud/.env.link: the laptop service token is needed');
 test.skip(PLAYED.length < 30, `fewer than 30 ${CARD_TYPE} cards in apps/cards/dist/cards.json (npm run build in apps/cards)`);
@@ -80,17 +78,6 @@ test.afterEach(async ({}, testInfo) => {
   if (testInfo.status === testInfo.expectedStatus) return;
   await testInfo.attach('last events', { body: JSON.stringify(remote.events.slice(-40), null, 2), contentType: 'application/json' });
 });
-
-/** One teardown step, at most `ms`: a step that hangs is named in the output instead of holding the run. */
-async function bounded(what: string, step: () => unknown, ms = 15_000): Promise<void> {
-  const started = Date.now();
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<'late'>((resolve) => (timer = setTimeout(() => resolve('late'), ms)));
-  const result = await Promise.race([Promise.resolve().then(step).then(() => 'done' as const), late]);
-  clearTimeout(timer);
-  if (result === 'late') console.warn(`teardown: ${what} still not done after ${ms} ms; going on`);
-  else if (Date.now() - started > 2000) console.warn(`teardown: ${what} took ${Date.now() - started} ms`);
-}
 
 test.afterAll(async () => {
   for (const [i, context] of contexts.entries()) await bounded(`closing browser context ${i}`, () => context.close());

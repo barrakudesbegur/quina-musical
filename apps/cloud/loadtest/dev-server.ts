@@ -114,7 +114,8 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
           removeState();
           resolve();
         };
-        if (child.exitCode !== null) return done();
+        // Already gone: exited, or ended by a signal (a crash; its exitCode is null and its 'exit' has passed).
+        if (child.exitCode !== null || child.signalCode !== null) return done();
         child.once('exit', done);
         child.kill('SIGTERM');
         setTimeout(() => child.kill('SIGKILL'), 5000).unref();
