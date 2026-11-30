@@ -12,7 +12,11 @@
   import { flowOf } from '../../../packages/ui/flow.ts';
   import { ACTIONS, asDefault } from '../../console/actions.ts';
   import { FIXTURE_SONGS, FIXTURES, type FullState } from '../../../packages/ui/fixtures/states.ts';
+  import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
+  import IntervalMusic from '../../console/components/IntervalMusic.svelte';
+  import IntervalPanel from '../../console/components/IntervalPanel.svelte';
   import NextSong from '../../console/components/NextSong.svelte';
+  import RoundPrizes from '../../console/components/RoundPrizes.svelte';
   import NowLine from '../../console/components/NowLine.svelte';
   import NowPlaying from '../../console/components/NowPlaying.svelte';
   import ConsoleStub from './ConsoleStub.svelte';
@@ -34,6 +38,15 @@
     };
     return { show: { state, flow: flowOf(state), now, demo: true } };
   }
+
+  /** The Break's panels also read the plan and ask what they may send (nothing is sent from the gallery). */
+  const breakStub = (fixture: string) => ({ ...stub(fixture), plan: SAMPLE_PLAN, can: () => true, act: () => null });
+  const BREAK = [
+    { caption: 'the Break’s «Ara sona»: one line each, cut with an ellipsis; «Salta la cançó» at the right of «Descans | Pausa» (F49)', model: breakStub('interval'), panel: 'music' },
+    { caption: '«Llançament» playing over it: its chip and its cover (F48)', model: breakStub('intervalThrow'), panel: 'music' },
+    { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time' },
+    { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57)', model: breakStub('interval'), panel: 'prizes' },
+  ] as const;
 
   const NOW_PLAYING = [
     { caption: 'in play, auto-advance counting down to the next Spin, «+7 s» at the ring’s bottom-right: the Spin’s length (F17); the long title stops at two lines (R9)', model: stub('play', { current: true }) },
@@ -69,7 +82,7 @@
 {/snippet}
 
 <section class="ds-gallery__section" aria-labelledby="cmp-now">
-  <h2 id="cmp-now">Console compositions: NowPlaying, NowLine, the cluster’s big button, NextSong</h2>
+  <h2 id="cmp-now">Console compositions: NowPlaying, NowLine, the cluster’s big button, the Break’s panels, NextSong</h2>
   <p class="ds-prose">
     The console’s own compositions of the design system’s pieces (SongTile, Ring, Cover, Panel), with the demo fixtures’ states.
     Their clock stands at the page’s load, so the rings and countdowns hold still here. NowPlaying and NextSong draw no
@@ -105,6 +118,18 @@
     {/each}
     {#snippet end()}<LongPressButton {...ACTIONS.nightEnd} onconfirm={noop} />{/snippet}
     {@render cell('the last round’s Celebration of its Quina: «Acabar la nit», a long press, never A’s (D364)', end)}
+  </div>
+
+  <h3>Between rounds: the Break’s panels</h3>
+  <div class="ds-gallery__grid ds-cmp__grid ds-cmp__grid--now">
+    {#each BREAK as s (s.caption)}
+      {#snippet b()}
+        <ConsoleStub model={s.model}>
+          {#if s.panel === 'music'}<IntervalMusic />{:else if s.panel === 'time'}<IntervalPanel />{:else}<RoundPrizes round={4} />{/if}
+        </ConsoleStub>
+      {/snippet}
+      {@render cell(s.caption, b)}
+    {/each}
   </div>
 
   <h3>NextSong</h3>

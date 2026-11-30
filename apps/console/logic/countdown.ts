@@ -2,11 +2,11 @@
 // - the next auto-advance (state.autoAtMs), as a ring on Now playing;
 // - the next song's landing while a transition runs (state.transition.landAtMs);
 // - a Suspense's auto-release (state.suspense.autoReleaseAtMs);
-// - the Interval's guide (flow.interval.guideEndMs), which may run over.
+// (The Break's ring is logic/break-end.ts's breakRing.)
 // Pure.
 import type { ShowState } from '@quina/protocol';
 import { secondsLeft } from '../../../packages/rules/time.ts';
-import type { IntervalInfo, ShuffleInfo } from '../../../packages/ui/flow.ts';
+import type { ShuffleInfo } from '../../../packages/ui/flow.ts';
 
 export interface Countdown {
   /** Whole seconds left, rounded up (never negative). */
@@ -83,17 +83,6 @@ export function shuffleCountdown(shuffle: ShuffleInfo | null, nowMs: number): Co
   return countdownBetween(shuffle.startAtMs, shuffle.endAtMs, nowMs);
 }
 
-export interface GuideCountdown extends Countdown {
-  /** Seconds past the guide's end (0 before it): rounds always start by hand, so it may run over. */
-  overSec: number;
-}
-
-/** The Interval's guide countdown. */
-export function guideCountdown(interval: IntervalInfo | null, nowMs: number): GuideCountdown | null {
-  if (!interval) return null;
-  const base = countdownBetween(interval.sinceMs, interval.guideEndMs, nowMs);
-  return { ...base, overSec: Math.max(0, Math.floor((nowMs - interval.guideEndMs) / 1000)) };
-}
 
 /** Whole seconds since `sinceMs` (never negative). */
 export function elapsedSec(sinceMs: number, nowMs: number): number {

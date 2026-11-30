@@ -8,7 +8,6 @@ import {
   autoModeOn,
   countdownBetween,
   elapsedSec,
-  guideCountdown,
   landingCountdown,
   lastLandingAtMs,
   shuffleCountdown,
@@ -91,18 +90,6 @@ test('the Shuffle countdown disappears once it has ended', () => {
   assert.equal(shuffleCountdown(null, NOW), null);
 });
 
-test('the Interval guide may run over, and says by how much', () => {
-  const interval = { sinceMs: NOW - 60_000, nextRound: 4, guideEndMs: NOW + 120_000 };
-  const before = guideCountdown(interval, NOW);
-  assert.ok(before);
-  assert.equal(before.secondsLeft, 120);
-  assert.equal(before.overSec, 0);
-  const after = guideCountdown(interval, NOW + 200_000);
-  assert.ok(after);
-  assert.equal(after.done, true);
-  assert.equal(after.overSec, 80);
-  assert.equal(guideCountdown(null, NOW), null);
-});
 
 test('elapsedSec never goes negative', () => {
   assert.equal(elapsedSec(NOW - 12_900, NOW), 12);

@@ -3537,91 +3537,20 @@
 }
 
 /* ---- interval, round start ------------------------------------------------------------------------------ */
-/* A break's panel takes the room the tabs leave them (14rem): its prizes scroll inside it, instead of the column pushing
-   the tabs off the screen (1194 × 834) */
+/* The prizes to announce (RoundPrizes, F53, F57): in a break under the Break's time (IntervalPanel, its own styles), it
+   takes the room the tabs leave it, its tickets scrolling inside it instead of the column pushing the tabs off the
+   screen (1194 × 834) */
 @media (orientation: landscape) and (min-width: 48rem) {
-  .console__main > .interval-panel {
+  .console__main > .round-prizes {
     flex: 0 1 auto;
     min-height: 0;
   }
 
-  .interval-panel > .prize-list {
+  .round-prizes > .prize-list {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
-}
-
-.interval-panel__next {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  font-size: var(--text-xl);
-  font-weight: var(--font-weight-strong);
-  color: var(--color-title);
-}
-
-.interval-panel__guide {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-lg);
-}
-
-.interval-panel__guide strong {
-  font-variant-numeric: tabular-nums;
-}
-
-/* When the Break ends (F31): its ± minutes beside the countdown, the end on the 12-hour clock under it */
-.interval-panel__guide-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.interval-panel__guide-row > .interval-panel__guide {
-  margin: 0;
-}
-
-.interval-panel__end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-.interval-panel__ends {
-  margin: 0;
-  font-weight: var(--font-weight-strong);
-  font-variant-numeric: tabular-nums;
-}
-
-.interval-panel__steps,
-.interval-panel__exact {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.interval-panel__steps {
-  gap: var(--space-1);
-}
-
-.interval-panel__exact select {
-  font-variant-numeric: tabular-nums;
-}
-
-.interval-panel__music {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3);
-  border: var(--line-width-thin) dashed var(--color-line);
-  border-radius: var(--radius-md);
 }
 
 /* ---- menu: cheat sheet keys ----------------------------------------------------------------------------- */

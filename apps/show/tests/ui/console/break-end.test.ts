@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INTERVAL_END_MAX_SEC } from '@quina/protocol';
 import { fromNightWallTime, nightWallTime } from '../../../../../packages/rules/time.ts';
-import { BREAK_END_STEPS, breakEndAt, clock12, hour24, shiftBreakEnd } from '../../../../console/logic/break-end.ts';
+import { BREAK_END_STEPS, breakEndAt, breakRing, readTimeField, shiftBreakEnd, timeFieldValue } from '../../../../console/logic/break-end.ts';
 
 const MIN = 60_000;
 /** 29 Nov 2026, 10:00 pm at the night's place. */
@@ -36,8 +36,20 @@ test('a clock time at the night\'s place: the moment nearest the current end, so
   assert.equal(breakEndAt(b, 21, 0), b.sinceMs, 'a time before the Break started: it ends at its start (run over)');
 });
 
-test('the 12-hour picker: 12 am is midnight, 12 pm noon', () => {
-  assert.deepEqual(clock12(T + 14 * MIN), { hour: 10, minute: 14, period: 'pm' });
-  assert.deepEqual(clock12(fromNightWallTime({ year: 2026, month: 11, day: 30, hour: 0, minute: 5, second: 0 })), { hour: 12, minute: 5, period: 'am' });
-  assert.deepEqual([hour24({ hour: 12, period: 'am' }), hour24({ hour: 12, period: 'pm' }), hour24({ hour: 10, period: 'pm' }), hour24({ hour: 9, period: 'am' })], [0, 12, 22, 9]);
+test('the native time field (F51): its value at the night\'s place, and back', () => {
+  assert.equal(timeFieldValue(T + 14 * MIN), '22:14');
+  assert.equal(timeFieldValue(fromNightWallTime({ year: 2026, month: 11, day: 30, hour: 0, minute: 5, second: 0 })), '00:05', 'midnight is 00');
+  assert.deepEqual(readTimeField('22:14'), { hour: 22, minute: 14 });
+  assert.deepEqual(readTimeField('07:05:30'), { hour: 7, minute: 5 }, 'seconds, if a browser adds them');
+  assert.equal(readTimeField(''), null, 'cleared');
+  assert.equal(readTimeField('25:00'), null);
+});
+
+test('the ring (F51): whole minutes left, rounded up, as the projector; «Ara» (null) once the time is up', () => {
+  const b = breakOf(T, T + 10 * MIN);
+  assert.deepEqual(breakRing(b, T), { minutes: 10, left: 1 });
+  assert.deepEqual(breakRing(b, T + 5 * MIN + 1000), { minutes: 5, left: 0.498 }, '4:59 left reads 5');
+  assert.equal(breakRing(b, T + 10 * MIN - 1000).minutes, 1, 'the last minute reads 1, never <1');
+  assert.deepEqual(breakRing(b, T + 10 * MIN), { minutes: null, left: 0 });
+  assert.deepEqual(breakRing(b, T + 12 * MIN), { minutes: null, left: 0 }, 'run over: still «Ara»');
 });

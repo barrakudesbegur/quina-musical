@@ -578,17 +578,17 @@ export const S = {
 
   interval: {
     title: CA.scene.interval,
-    guide: 'Compte enrere orientatiu',
-    over: (clock: string) => `+${clock}`,
-    /** When the Break ends (F31): the end, the ± steps and the exact time's picker, each saved at once. */
-    ends: (clock: string) => `Acaba a les ${clock}`,
+    /** When the Break ends (F31, F51): the ± steps and the end in a native time field, each saved at once; the ring. */
     endsAt: 'Acaba a les',
     endsGroup: 'Quan acaba el descans',
     step: (min: number) => (min > 0 ? `+${min}` : `−${Math.abs(min)}`),
     stepLabel: (min: number) => (min > 0 ? `Allarga el descans ${min} min` : `Escurça el descans ${Math.abs(min)} min`),
-    hour: 'Hora',
-    minute: 'Minuts',
-    period: 'Abans o després de migdia',
+    /** The ring's face (as the projector's: F31): the minutes left, then «Ara» once the time is up; and spoken. */
+    ringUnit: 'min',
+    ringNow: 'Ara',
+    ringLabel: (minutes: number | null) => (minutes === null ? "El descans s'ha acabat: ara" : `Queden ${minutes} ${minutes === 1 ? 'minut' : 'minuts'} de descans`),
+    /** The next round's prizes, spoken (the panel shows only the prizes: F53). */
+    prizes: (round: string) => `Premis de la ${round}`,
     /** The cluster's big button in a break (D195), A's default: the next round's intro, its words on two lines, the
      *  second smaller (the user's F47: "Introducció següent quina"). */
     start: 'Introducció',
@@ -670,7 +670,6 @@ export const S = {
   },
 
   roundStart: {
-    announce: 'Premis per anunciar',
     /** The cluster's big button once the round is introduced (F2), A's default, and its note. */
     shuffle: 'Barreja',
     shuffleNote: 'quan hàgiu anunciat els premis',

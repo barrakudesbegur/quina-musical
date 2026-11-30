@@ -51,7 +51,7 @@
   import FinalePad from './components/FinalePad.svelte';
   import PacePanel from './components/PacePanel.svelte';
   import PausePanel from './components/PausePanel.svelte';
-  import RoundStartPanel from './components/RoundStartPanel.svelte';
+  import RoundPrizes from './components/RoundPrizes.svelte';
   import ThumbCluster from './components/ThumbCluster.svelte';
   import Toasts from './components/Toasts.svelte';
   import WiiDialog from './components/WiiDialog.svelte';
@@ -164,8 +164,9 @@
         <BeforePanel />
         <NextSong />
         <PacePanel />
-      {:else if flow.scene === 'roundStart' && model.scene.introduced}
-        <RoundStartPanel />
+      {:else if flow.scene === 'roundStart' && flow.intro}
+        <!-- A round's intro: its prizes to announce, and nothing else (F57). -->
+        <RoundPrizes round={flow.intro.round} kind={flow.intro.kind} />
         <NextSong />
       {:else if flow.scene === 'play' || flow.scene === 'roundStart'}
         <!-- The Shuffle and the wait for the first song look like the play screen after them (the user's F60). -->
@@ -175,7 +176,9 @@
         <CelebrationPanel />
         <NextSong />
       {:else if flow.scene === 'interval'}
+        <!-- The Break: its time, then the next round's prizes (F50, F53). -->
         <IntervalPanel />
+        {#if flow.interval}<RoundPrizes round={flow.interval.nextRound} />{/if}
       {:else if flow.scene === 'after'}
         <AfterPanel />
       {/if}
