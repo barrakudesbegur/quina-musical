@@ -1,0 +1,280 @@
+# @quina/comandes
+
+The typed client of [comandes](https://github.com/barrakudesbegur/comandes)'s `/v1` API (D401): the wire shapes as
+Zod schemas, one fetch method per operation quina uses, the two SSE streams, and comandes's own pure rules for the
+phone (prices, illustrations, what can be ordered). It runs in the browser (the player, Admin), in Workers (the
+cloud) and in Node (the mock, tests).
+
+```ts
+import { createComandesClient } from '../../packages/comandes/index.ts';
+```
+
+Import it by relative path, as the player imports packages/ui. The webhook signer and verifier are separate, for the
+cloud and the mock only: `../../packages/comandes/webhooks.ts`.
+
+## The contract it mirrors
+
+comandes's contract is the source of truth: `packages/contract` in comandes, at the commit pinned in
+[contract/source.json](contract/source.json). `tools/comandes-sync` vendors the part quina uses (the operations marked
+`x-comandes-quina`, the webhooks, and every component they reach) into [contract/openapi.quina.json](contract/openapi.quina.json).
+[schemas.ts](schemas.ts) mirrors it by hand in zod/mini, and [contract.test.ts](contract.test.ts) holds the two together
+field by field, enum by enum and union member by member, so a re-sync shows exactly what to change:
+
+```sh
+git -C ../comandes fetch origin
+npm run comandes:sync -- --commit <sha>     # move the pin (pushed commits only)
+node --test packages/comandes/contract.test.ts
+npm run comandes:sync -- --check           # the vendored files match the pin
+```
+
+The deliberate differences are listed in `DIFFERENCES` in contract.test.ts: quina sends the customer's subset of the
+inputs (no custom amounts, give-aways or on-the-spot handovers; `paymentChoice` and `expectedTotalCents` required),
+the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
+members-only `history`.
+
+When comandes ships its own typed client (`packages/client`, a placeholder at the pin), this package becomes a
+vendored copy of it behind the same names: the method names are the contract's operationIds, and the types its
+component names.
+
+## How answers are read
+
+/v1 only ever adds things, so:
+
+- **Unknown fields** are dropped.
+- **A field without a value is left out** by comandes ("no nulls"): it reads as absent (`order.number?: number`).
+- **An enum value or a union member this client doesn't know reads as `'unknown'`**: a status, a payment state, a
+  reason, a media type, an availability (`{ kind: 'unknown' }`), a handover, a payment method, a stream event
+  (`{ type: 'unknown', rawType, seq }`), a webhook, a problem code (`{ code: 'unknown', rawCode }`). A phone shows it
+  neutrally and never fails on it. `isOnSale`, `checkAdd` and `priceLine` treat an unknown availability as not on sale
+  (never «Esgotat»). Switch over these unions exhaustively, `'unknown'` included.
+- **A known value in a broken shape fails** (`limited` without `remaining`): that's a broken contract, and the call
+  returns `badResponse`.
+
+## Results, not throws
+
+Every call returns a `Result`: `{ ok: true, value }` or `{ ok: false, error }`. Nothing is thrown for an expected
+failure.
+
+```ts
+type ComandesError =
+  | { kind: 'problem'; problem: Problem }               // comandes said no: problem.code, problem.httpStatus
+  | { kind: 'network'; reason: 'offline' | 'timeout' }  // no answer
+  | { kind: 'aborted' }                                 // your AbortSignal
+  | { kind: 'badResponse'; status: number; message: string }; // not /v1 (an HTML error page, a broken shape)
+```
+
+`Problem` is the problem+json body (RFC 9457: `type`, `title`, `status`, `detail?`, `instance?`, `requestId?`, `code`,
+and the code's own members), plus `httpStatus`. Narrow on `code` to read a code's members:
+
+```ts
+const placed = await client.createOrder({ eventId, order, customerToken, idempotencyKey });
+if (!placed.ok) {
+  const { error } = placed;
+  switch (error.kind) {
+    case 'problem':
+      switch (error.problem.code) {
+        case 'priceChanged': return showNewTotal(error.problem.totalCents);
+        case 'soldOut': return showLeft(error.problem.menuEntryId, error.problem.remaining);
+        case 'unavailable': return showOffSale(error.problem.menuEntryId, error.problem.reason);
+        case 'unpaidLimitReached': return offerPayNow(error.problem.openTotalCents);
+        case 'orderingPaused': /* … every code, then: */
+        case 'unknown': return showGeneric(error.problem.title);
+        // …
+      }
+    case 'network': return keepForRetry(error.reason);
+    case 'aborted': return;
+    case 'badResponse': return report(error.message);
+  }
+}
+```
+
+The codes quina meets: `orderingPaused`, `eventNotOpen`, `customerBlocked`, `unpaidLimitReached` (`maxOpenOrders`,
+`maxTotalCents`, `openOrders`, `openTotalCents`), `soldOut` (`menuEntryId`, `remaining`, `requested`), `optionSoldOut`
+(`menuEntryId`, `optionId`), `unavailable` (`menuEntryId`, `reason?`), `priceChanged` (`totalCents`,
+`expectedTotalCents`), `invalidSelection` (`issue`, `lineIndex?`, …), `unknownTable` (`tableId`), `invalidTransition`
+(`orderStatus`, `command`), `cancelNeedsBar` (`orderId?`: part of it was paid at the bar), `versionConflict`
+(`currentVersion`), `preconditionRequired`, `idempotencyKeyMissing`, `idempotencyKeyReused`, `idempotencyKeyInUse`
+(`retryAfterSeconds?`), `rateLimited` (`retryAfterSeconds`), `paymentProviderUnavailable` (`retryAfterSeconds?`),
+`featureDisabled` (`feature`), `validation` (`issues[]`), `unauthorized`, `forbidden` (`action?`), `notFound`, and the
+rest of `PROBLEM_CODES`.
+
+## The client
+
+```ts
+const client = createComandesClient({
+  baseUrl: 'https://comandes.barrakudesbegur.org/v1', // with /v1; staging: comandes-staging…; the mock: http://localhost:8710/v1
+  clientKey: 'cpk_…',                                  // the app's publishable key, sent as Comandes-Client
+  // fetch?, timeoutMs? (15 s per call), now?, random?, stream? (retry and idle timings)
+});
+```
+
+Every method takes `eventId`, and `signal?` (an AbortSignal) and `timeoutMs?`. It sends `Comandes-Client`,
+`Authorization: Bearer ct_…` or `csk_…` where the operation needs one, `Idempotency-Key` quoted (`"<key>"`, the
+IETF draft's Structured Field string) and `If-Match: "<version>"`.
+
+| Method | Operation | Returns |
+|---|---|---|
+| `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `seller?`, `notices`, `stripe?` (absent while card payments are off: hide «Pagar ara») |
+| `getMenu({ eventId })` | `GET …/menu` | `Menu`: `categories` (`icon?`, `tone?`) and `entries`, in display order |
+| `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` |
+| `createCustomer({ eventId, idempotencyKey })` | `POST …/customers` | `IssuedCustomer { customerId, token }`. Optional: the first order creates one |
+| `createOrder({ eventId, order, customerToken?, idempotencyKey })` | `POST …/orders` | `OrderCreated { order, customer?, payment? }` |
+| `listOrders({ eventId, auth, status?, paymentState?, updatedSince?, cursor?, limit? })` | `GET …/orders` | `OrderPage { items, nextCursor? }` |
+| `getOrder({ eventId, orderId, auth })` | `GET …/orders/{orderId}` | `Order` |
+| `cancelOrder({ eventId, orderId, customerToken, version })` | `POST …/orders/{orderId}/cancel` | `Order` |
+| `createOnlinePayment({ eventId, orderId, customerToken, idempotencyKey })` | `POST …/orders/{orderId}/online-payment` | `OnlinePayment { paymentId, clientSecret, amountCents, currency }` |
+| `updateMenuEntry({ eventId, entryId, patch, secretKey })` | `PATCH …/menu/entries/{entryId}` | `MenuEntry` |
+| `streamEvent({ eventId, lastEventId?, handlers })` | `GET …/stream` | `ComandesStream` |
+| `streamCustomerOrders({ eventId, customerToken, lastEventId?, handlers })` | `GET …/customers/me/stream` | `ComandesStream` |
+
+`auth` is a customer token (their own orders) or quina's cloud's secret key (any order; with `updatedSince` to catch
+up on missed webhooks).
+
+### Placing an order
+
+```ts
+const idempotencyKey = crypto.randomUUID(); // one per order the player means to place: keep it across retries
+const order: OrderCreateInput = {
+  lines: [{ kind: 'menuEntry', menuEntryId, variantId, optionIds: [gin, tonica], quantity: 2, note: 'Poc gel' }],
+  handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } }, // or { kind: 'pickup' }, or a place
+  paymentChoice: 'payNow',                 // or 'atHandover', offered only within the unpaid limits
+  customerName: 'Laia',
+  expectedTotalCents: cart.totalCents,    // the total the phone showed (priceCart)
+};
+const placed = await client.createOrder({ eventId, order, idempotencyKey, ...(token === undefined ? {} : { customerToken: token }) });
+if (placed.ok) {
+  if (placed.value.customer !== undefined) saveToken(placed.value.customer.token); // the only way back to these orders
+  if (placed.value.payment !== undefined) await stripe.confirmPayment({ elements, clientSecret: placed.value.payment.clientSecret, redirect: 'if_required' });
+}
+```
+
+With `payNow` the order is `awaitingPayment`: it holds its stock, has no number, and expires after 15 minutes
+without a payment (`expiresAt`). It becomes `placed`, with its number, once Stripe's payment succeeds.
+
+**Stripe's deferred intent:** the PaymentIntent is the order's amount in EUR, automatic payment methods, automatic
+capture, no `setup_future_usage`. Mount the Express Checkout Element and the Payment Element with
+`stripe.elements({ mode: 'payment', amount, currency: 'eur', captureMethod: 'automatic_async' })` (the mock creates its
+intents with `automatic_async`, Stripe's default since 2024-04-10; see Assumptions), place the order in the element's
+`confirm` event, then `confirmPayment` with the returned client secret.
+
+### Cancelling
+
+```ts
+const cancelled = await client.cancelOrder({ eventId, orderId: order.id, customerToken, version: order.version });
+```
+
+A customer cancels while the order is `awaitingPayment` or `placed`, paid or not: what was paid on the phone is
+refunded (`order.refunded`, `order.refunds[]`). If part was paid at the bar the answer is `cancelNeedsBar`; once it's
+`ready`, `invalidTransition`. A stale `version` gets `versionConflict` with `currentVersion`.
+
+### The card entries (quina's cloud, D403)
+
+```ts
+await client.updateMenuEntry({
+  eventId,
+  entryId,                              // the card entry
+  secretKey: env.COMANDES_SECRET_KEY,   // csk_…, scoped to the card products
+  patch: {
+    prices: { variants: [{ variantId, priceCents: 750 }] }, // absolute; a card entry has one variant
+    availability: { kind: 'unavailable', reason: 'Durant la quina' }, // or { kind: 'available' }
+  },
+});
+```
+
+Values are absolute, so sending the same again is harmless. The variant id is in the entry (`getMenu`), or the cloud's
+setup data.
+
+## The streams
+
+Over fetch, not `EventSource`, so the client key and the token go in headers and no stream ticket is needed.
+
+```ts
+// Svelte 5: one stream per component, closed with it.
+$effect(() => {
+  const stream = client.streamCustomerOrders({
+    eventId,
+    customerToken,
+    lastEventId: saved.lastEventId,       // optional: resume after a reload
+    handlers: {
+      onEvent: (event) => {
+        switch (event.type) {
+          case 'snapshot': return replaceOrders(event.orders);            // the first connection, or after too long away
+          case 'unknown': return;                                          // a type this client doesn't know
+          default: return upsertOrder(event.order, event.type);            // 'order.ready', 'order.taken'…: the whole order
+        }
+      },
+      onStatus: (status) => { connection = status.kind; },               // connecting | live | retrying | stopped
+    },
+  });
+  const wake = (): void => stream.retryNow();
+  addEventListener('online', wake);
+  document.addEventListener('visibilitychange', wake);
+  return () => {
+    removeEventListener('online', wake);
+    document.removeEventListener('visibilitychange', wake);
+    stream.close();
+  };
+});
+```
+
+- **The public stream** (`streamEvent`): `snapshot` (the event's state and the ready board: fetch the menu again too,
+  the snapshot doesn't carry it), `event.updated`, `menu.entry_updated` (the whole entry), `menu.entry_removed`,
+  `ready_board.updated` (with the `change`: chime on `ready`), and `unknown`.
+- **A customer's stream** (`streamCustomerOrders`): `snapshot` (every order of theirs), then `order.created`,
+  `order.placed`, `order.ready`, `order.taken`, `order.handed_over`, `order.cancelled`, `order.payment_updated`,
+  `order.expired`, `order.updated`, each with the whole order; and `unknown`.
+- **Order and gaps:** events arrive in seq order and replays are dropped. A reconnect sends `Last-Event-ID`, and
+  comandes sends what was missed, or starts over with a snapshot when it can't. A message that doesn't parse makes the
+  client start over itself (a fresh connection, so a snapshot), so nothing is silently missed.
+- **Reconnects:** exponential backoff with full jitter (1 s, capped at 30 s, or the server's `retry:`), reset after a
+  connection that lasted 10 s; a connection silent for 45 s (comandes comments every 20 s) is dropped and opened
+  again. `retryNow()` skips the wait. 401, 403, 404 and 204 stop the stream (`stopped` with the problem); 408, 429 and
+  5xx are retried. It never polls.
+- `lastEventId` (the last seq) can be kept and passed back to resume after a reload.
+
+## The rules (pure, comandes's own)
+
+| Function | What |
+|---|---|
+| `resolveIllustration(entry, { variantId?, optionIds })` | The most specific illustration: a combination (the most picks wins), then an option (in the groups' order), the variant, the product, else `{ level: 'placeholder' }` (draw your own). The same rule as @comandes/domain's |
+| `priceLine(entry, line, lineIndex?)` | `{ ok, value: { unitPriceCents, totalCents, illustration } }` or `{ ok: false, problem }`: comandes's checks in its order (quantity, visibility, availability, variant, options known and once, each group's min and max, sold-out options, the note), with the problem comandes would answer |
+| `priceCart(entryOf, lines, expectedTotalCents?)` | The cart's total, with each entry's stock counted across its lines, then the expected total |
+| `checkAdd(entry, { optionIds, inCart })` | `{ ok: true, maxQuantity }` or why not: `soldOut`, `unavailable` (`reason?`), `noneLeft` (`remaining`), `optionSoldOut`, `unknown` |
+| `isOnSale(availability)` | `available` or `limited` |
+| `orderingBlock(eventState)` | `eventNotOpen`, `orderingPaused` (`message?`), or `null` |
+| `openUnpaidBalances(orders)`, `canPayAtHandover(limits, balances, totalCents)` | Whether «Pagar quan m'ho portin» can be offered (orders paid now don't count) |
+| `fromPriceCents(entry)`, `showsVariants(entry)` | «des de 3,50 €»; a single variant isn't shown |
+| `isTableId(text)`, `TABLE_ID_PATTERN` | The `/26/t/<tableId>` link's last part: 5 lowercase Crockford base32 characters (D406) |
+| `isCustomerToken(text)` | `ct_` and 32 base32 characters |
+| `LIMITS` | Lines per order 50, quantity 99, options per line 30, a note 140, a name 40, a place 80, an unavailable reason 40, a table label 24 |
+
+## Webhooks (quina's cloud)
+
+`WebhookPayloadSchema` reads a webhook body (`{ type, timestamp, eventId, seq, data }`): order types with
+`data.order` (`OrderSummary`: `customerId?`, `number?`, `status`, `handover`, `paymentState`, `refunded`,
+`totalCents`, `balanceCents`, `takenAt?`, `reason?`, `updatedAt`, `version`), `menu.entry_updated`, `event.updated`,
+`webhook.test`, and `unknown` (acknowledge and skip). Verify it first with `verifyWebhook` from webhooks.ts; drop
+duplicates by `webhook-id` and stale updates by `seq`.
+
+## Bundle cost
+
+zod/mini, not zod: the client with its schemas and rules is 18.7 KB gzip in a browser bundle (esbuild, minified), against
+36.0 KB with classic zod (measured 30 Nov). Use `zod/mini` in the player's own code too (the lint refuses `zod` in
+browser code), or both builds ship. The ordering code is worth a dynamic `import()` when the bar corner first opens.
+
+## Assumptions, for comandes-98
+
+What the contract at the pin still leaves open (the mock does what's written here):
+
+1. **The PaymentIntent's capture method:** "automatic capture" could be `automatic` or `automatic_async`, and Stripe.js
+   refuses a deferred-intent confirm whose Elements `captureMethod` differs. The mock uses `automatic_async` (Stripe's
+   default since API 2024-04-10); the player passes the same. Please name it in the contract (an `OnlinePayment` or
+   `StripePublic` field would do).
+2. **A paused-then-unpaused or closed event and existing awaiting-payment orders:** not covered; the mock lets them
+   expire as usual.
+3. **Webhook order:** the mock delivers one at a time in seq order, retrying the head; the contract says only "at least
+   once".
+4. **The customer stream's `order.created`** is sent for a pay-now order once it awaits payment; no webhook goes out for
+   it (it isn't a webhook type).
+5. **Idempotency scopes:** the mock scopes a key to the route and the credential (the customer token, or none for a
+   first order).
