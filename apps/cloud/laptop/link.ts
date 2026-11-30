@@ -28,7 +28,7 @@ import WebSocket from 'ws';
 import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readOnlineScreens, type JournalEntry, type OnlineScreen } from '@quina/protocol';
 import { LINK } from '../src/config.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
-import { reconnectDelayMs } from '@quina/protocol';
+import { FLOOD_CLOSE, reconnectDelayMs } from '@quina/protocol';
 import { CLOSE, isCloudMessage, readScreensMessage, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkMessage, type LinkPlan } from '../src/link-protocol.ts';
 import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, readStoredPlan, type StoredPlan } from '../../show/relay/plan.ts';
 import { fetchPlanMedia } from './plan-media.ts';
@@ -343,7 +343,13 @@ export class CloudLink {
     this.sendLinkCloud();
   }
 
-  /** Connect again with the backoff, unless another laptop took over (or the link stopped). Never skipped by a failure above. */
+  /**
+   * Connect again with the backoff, unless another laptop took over (or the link stopped). Never skipped by a failure
+   * above. A connection up LINK.stableAfterMs or more starts the waits again, except one the cloud cut for flooding
+   * (FLOOD_CLOSE: this link sent far more than it ever does, a loop): that one waits at least attempt
+   * FLOOD_MIN_ATTEMPT's backoff, however long it was up, since back within a second the loop would only be cut again.
+   * Any other code (TRY_AGAIN_CLOSE among them) keeps the normal quick retry.
+   */
   private retryCloud(code: number, reason: Buffer): void {
     if (code === CLOSE.replaced) {
       this.cloudState = 'replaced';
@@ -352,7 +358,8 @@ export class CloudLink {
     }
     this.cloudState = 'offline';
     if (!this.running) return;
-    if (this.cloudOpenedAtMs && this.options.now() - this.cloudOpenedAtMs >= LINK.stableAfterMs) this.cloudAttempt = 0;
+    if (code === FLOOD_CLOSE) this.cloudAttempt = Math.max(this.cloudAttempt, FLOOD_MIN_ATTEMPT);
+    else if (this.cloudOpenedAtMs && this.options.now() - this.cloudOpenedAtMs >= LINK.stableAfterMs) this.cloudAttempt = 0;
     this.cloudOpenedAtMs = 0;
     const delay = reconnectDelayMs(this.cloudAttempt++, this.options.random, this.options.reconnectFirstMs, this.options.reconnectCapMs);
     this.retryTimer = setTimeout(() => this.connectCloud(), delay);
@@ -651,6 +658,12 @@ export class CloudLink {
 }
 
 /** A handler failure of the same kind is logged at most this often. */
+/**
+ * The attempt a FLOOD_CLOSE puts the cloud's backoff at, at least: with LINK's 1 s doubling, a wait of up to 30 s (the
+ * cap, 15 s on average), so a looping link comes back a few times a minute, not every second.
+ */
+export const FLOOD_MIN_ATTEMPT = 5;
+
 const FAILURE_LOG_EVERY_MS = 60_000;
 
 /** A message's type, for naming a failure. */

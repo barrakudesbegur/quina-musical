@@ -13,7 +13,8 @@ import { PROTOCOL_VERSION } from '@quina/protocol';
 import { CloudLink } from '../laptop/link.ts';
 import type { EditionExport, RoomStats } from '../src/api.ts';
 import { LINK } from '../src/config.ts';
-import { followFeed, reconnectDelayMs, type PublicChange, type PublicView } from '@quina/protocol';
+import { followFeed, type PublicChange, type PublicView } from '@quina/protocol';
+import { Backoff } from '../../player/feed/backoff.ts';
 import { JournalBuilder } from '../test/support/journal-builder.ts';
 import { startDevServer, type DevServer } from './dev-server.ts';
 import { fakeRelay, type FakeRelay } from './fake-relay.ts';
@@ -51,11 +52,16 @@ interface PhoneStats {
   landingLatencyMs: number[];
 }
 
+/**
+ * One phone on the feed, reconnecting as the app does (apps/player/feed/cloud-feed.ts), with the app's own Backoff: the
+ * waits start again only once a connection stayed up a minute from its snapshot (PUBLIC_FEED.reconnectStableMs), a
+ * shorter one counts as one more failure, and a socket the cloud cut for flooding (FLOOD_CLOSE) waits the 30 s ceiling.
+ */
 class Phone {
   view: PublicView | null = null;
   readonly stats: PhoneStats = { connects: 0, snapshots: 0, deltas: 0, resyncs: 0, bytes: 0, landingLatencyMs: [] };
   private ws: WebSocket | null = null;
-  private attempt = 0;
+  private readonly backoff = new Backoff();
   private running = true;
   connectedAt: number[] = [];
   readonly url: string;
@@ -69,7 +75,6 @@ class Phone {
     const ws = new WebSocket(this.url);
     this.ws = ws;
     ws.addEventListener('open', () => {
-      this.attempt = 0;
       this.stats.connects += 1;
       this.connectedAt.push(Date.now());
     });
@@ -85,6 +90,7 @@ class Phone {
         return;
       }
       if (result.kind !== 'ok') return;
+      this.backoff.up(Date.now()); // the connection proved itself (the first message followed is its snapshot)
       const m = message as { type: string; changes?: PublicChange[] };
       if (m.type === 'public.state') this.stats.snapshots += 1;
       else {
@@ -93,10 +99,11 @@ class Phone {
       }
       this.view = result.view;
     });
-    ws.addEventListener('close', () => {
+    ws.addEventListener('close', (event) => {
       if (this.ws !== ws || !this.running) return;
       this.ws = null;
-      setTimeout(() => this.connect(), reconnectDelayMs(this.attempt++));
+      this.backoff.ended(Date.now(), event.code);
+      setTimeout(() => this.connect(), this.backoff.next());
     });
     ws.addEventListener('error', () => {});
   }

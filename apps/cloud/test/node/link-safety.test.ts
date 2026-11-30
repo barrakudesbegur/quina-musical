@@ -8,10 +8,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
-import { PROTOCOL_VERSION } from '@quina/protocol';
-import { CloudLink } from '../../laptop/link.ts';
+import { PROTOCOL_VERSION, reconnectDelayMs } from '@quina/protocol';
+import { CloudLink, FLOOD_MIN_ATTEMPT } from '../../laptop/link.ts';
 import { JournalCopy } from '../../laptop/journal-copy.ts';
-import { TRY_AGAIN_CLOSE } from '../../src/domain/close-codes.ts';
+import { FLOOD_CLOSE, TRY_AGAIN_CLOSE } from '../../src/domain/close-codes.ts';
 import { LOCAL_PLAN_FILE } from '../../../show/relay/plan.ts';
 import { fakeRelay } from '../../loadtest/fake-relay.ts';
 import { freePort } from '../../loadtest/dev-server.ts';
@@ -80,6 +80,8 @@ async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }, { clos
     of: (type: string) => received.filter((m) => m.type === type),
     send: (message: object) => sockets.forEach((ws) => send(ws, message)),
     drop: () => sockets.forEach((ws) => ws.terminate()),
+    /** Closes every socket as the GameRoom does, with a code and a reason. */
+    closeWith: (code: number, reason: string) => sockets.forEach((ws) => ws.close(code, reason)),
     close: () =>
       new Promise<void>((resolve) => {
         sockets.forEach((ws) => ws.terminate());
@@ -218,6 +220,50 @@ test("a hello the cloud closes with TRY_AGAIN_CLOSE (its Game switch wasn't save
     // Its hello on each new connection's open, as always: no hello was sent again on the closed ones.
     assert.deepEqual(cloud.of('link.hello').map((m) => m.gameId), [null, 'g-try-again', 'g-try-again', 'g-try-again']);
     assert.equal(lines.filter((l) => l.includes(`cloud: closed (${TRY_AGAIN_CLOSE} the cloud could not switch`)).length, 2, 'the reason is logged');
+    assert.equal(link.status().cloud, 'online');
+  } finally {
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+test("a socket the cloud cuts for flooding (FLOOD_CLOSE) waits at least attempt 5's backoff, though it was up a minute; a normal close after a minute up still starts the waits again", async () => {
+  const dataDir = tempDir('quina-link-flood-');
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud({ plan: null, savedAtMs: 0 });
+  const lines: string[] = [];
+  // The link's clock runs ahead of the real one by `aheadMs`, so a connection is "up a minute" at once. random 1: each
+  // wait is its attempt's whole ceiling.
+  let aheadMs = 0;
+  const first = 20;
+  const cap = 10_000;
+  const link = new CloudLink({
+    relayUrl: relay.url, cloudUrl: cloud.url, cloudHeaders: {}, dataDir, clientId: 'laptop-test', log: (line) => lines.push(line),
+    now: () => Date.now() + aheadMs, random: () => 1, reconnectFirstMs: first, reconnectCapMs: cap, phonesEveryMs: 60_000,
+  });
+  const hellos = () => cloud.of('link.hello').length;
+  const retryLine = (code: number) => lines.findLast((l) => l.includes(`cloud: closed (${code}`)) ?? '';
+  const flooded = reconnectDelayMs(FLOOD_MIN_ATTEMPT, () => 1, first, cap);
+  assert.equal(FLOOD_MIN_ATTEMPT, 5);
+  assert.equal(flooded, 640);
+  try {
+    link.start();
+    await until('the link online', () => hellos() === 1);
+
+    // Up a minute, then cut for flooding: no reset, and attempt 5's wait (where it was attempt 0's 20 ms).
+    aheadMs += 61_000;
+    const cutAt = Date.now();
+    cloud.closeWith(FLOOD_CLOSE, 'too many messages: 3001 in 10 s, at most 3000 for a show');
+    await until('back after the flood', () => hellos() === 2);
+    assert.ok(Date.now() - cutAt >= flooded - 5, `back after ${Date.now() - cutAt} ms, before attempt 5's ${flooded} ms`);
+    assert.match(retryLine(FLOOD_CLOSE), /too many messages.*retrying in 0\.6 s$/);
+
+    // Up a minute again, then an ordinary close: the waits start again (attempt 0's 20 ms, not attempt 6's 1.3 s).
+    aheadMs += 61_000;
+    cloud.closeWith(1000, 'bye');
+    await until('back after the ordinary close', () => hellos() === 3, 1000);
+    assert.match(retryLine(1000), /retrying in 0\.0 s$/);
     assert.equal(link.status().cloud, 'online');
   } finally {
     link.stop();
