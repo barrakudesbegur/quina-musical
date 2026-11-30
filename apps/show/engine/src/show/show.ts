@@ -88,7 +88,7 @@ import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/pla
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { tempoMatch } from '../plan/tempo.ts';
-import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, slotSongs, PACE_LIMITS } from '../plan/pace.ts';
+import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, slotSongs, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { firstRepeatAt, loopSeconds, runOutAt, stayLoop, type PhraseLoop } from '../plan/loop.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
@@ -4787,10 +4787,12 @@ export class Show {
   /**
    * Each pool's songs no round will have played by this round's expected end, for later rounds' first plays (D178).
    * A song in several pools counts in each (D268), and once played in any round it is played for all of them: the
-   * first plays are the Game's (D174), not a pool's.
+   * first plays are the Game's (D174), not a pool's. Once won, and out of play (F73), the round's songs are those it
+   * played (they join the Game's at the next Shuffle), and none before the night's first.
    */
   poolsLeft(): Record<string, { songs: number; unplayed: number }> {
-    const end = roundSongs(this.round.kind, SCHEDULE, this.expectedSongs);
+    const played = this.outOfPlay() || this.roundEnded();
+    const end = played ? (this.roundInJournal ? this.position + 1 : 0) : roundSongs(this.round.kind, SCHEDULE, this.expectedSongs);
     const thisRound = new Set(this.queue.slice(0, end));
     const out: Record<string, { songs: number; unplayed: number }> = {};
     for (const id of this.catalog.keys()) {
@@ -4804,11 +4806,18 @@ export class Show {
     return out;
   }
 
-  schedule() {
+  /**
+   * When the round and the night should end (the flag and the moon) and the Drift. In play, from the round's Queue and
+   * Pace; once won (its Celebration, a late Tie's Check), the round's end is its win and the Drift stays as it was then.
+   * Out of play (F73) there is no round to be late in: no Drift, and the round after counts from when it can start.
+   */
+  schedule(): ScheduleEstimate {
+    const nowMs = this.env.nowMs();
+    if (this.outOfPlay()) return this.scheduleOutOfPlay(nowMs);
+    if (this.roundEnded()) return this.scheduleWon(nowMs);
     const plan = this.plan;
     const after = plan?.rounds.filter((r) => r.number > this.round.number) ?? [];
-    const nowMs = this.env.nowMs();
-    const est = scheduleEstimate({
+    return scheduleEstimate({
       nowMs,
       round: { ...this.round, targetEndMs: this.round.targetEndMs + 1000 * this.targetShiftSec, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft(), pool: this.round.pool },
       game: {},
@@ -4818,21 +4827,74 @@ export class Show {
       lineConfirmed: this.round.lineConfirmed,
       locked: this.game.paceLocked,
       pools: this.poolsLeft(),
-      later: plan
-        ? {
-            kinds: after.map((r) => r.kind),
-            pools: after.map((r) => this.roundPool(r.cardType || defaultCardType(r.kind), roundSide(r)) ?? DEFAULT_POOL),
-            intervalSec: this.intervalSec(),
-            // What the planned breaks with a Throw add to (or take from) their Intervals: each one is its break's length.
-            throwsSec: (plan.schedule.throws ?? []).filter((b) => b.afterRound >= this.round.number && b.afterRound < (after.at(-1)?.number ?? 0)).reduce((s, b) => s + 60 * b.minutes - this.intervalSec(), 0),
-          }
-        : null,
+      later: this.laterRounds(after, this.round.number),
     });
-    // The flag and moon say when the round and the night should end; at the doors that's from the planned start
-    // (plan.schedule.startAtMs), or from now if now is later. Only the ends move: the Drift (and so the nudge) stays.
-    const startAtMs = this.scene === 'before' ? plan?.schedule.startAtMs : null;
-    const waitMs = startAtMs != null ? Math.max(0, startAtMs - nowMs) : 0;
-    return waitMs ? { ...est, roundEndMs: est.roundEndMs + waitMs, gameEndMs: est.gameEndMs + waitMs } : est;
+  }
+
+  /**
+   * The rounds after round `from` as the Schedule counts them (whats-left 1.2): each one's kind and pool, the planned
+   * Interval, and what the Breaks with a Throw planned after round `from` or later add to it (each one is its Break's
+   * length). Null without a plan: only the round counted itself.
+   */
+  laterRounds(after: readonly { number: number; kind: RoundKind; cardType: string; side?: number }[], from: number) {
+    const plan = this.plan;
+    if (!plan) return null;
+    const last = after.at(-1)?.number ?? 0;
+    return {
+      kinds: after.map((r) => r.kind),
+      pools: after.map((r) => this.roundPool(r.cardType || defaultCardType(r.kind), roundSide(r)) ?? DEFAULT_POOL),
+      intervalSec: this.intervalSec(),
+      throwsSec: (plan.schedule.throws ?? []).filter((b) => b.afterRound >= from && b.afterRound < last).reduce((sum, b) => sum + 60 * b.minutes - this.intervalSec(), 0),
+    };
+  }
+
+  /**
+   * Out of play (F73, the doors' way for every moment between rounds): the round after counts from when it can start
+   * (the doors: the plan's start, or now if later; a Break: its end, or now once it's over, so the current Break counts
+   * once, with the presenters' end, F31; an intro: its Shuffle), with no Queue yet, as at the doors; then the later
+   * rounds with their Breaks. No Drift. After the night (and with no round after) both ends are when it ended.
+   */
+  scheduleOutOfPlay(nowMs: number): ScheduleEstimate {
+    const next = this.outOfPlayInfo()?.next ?? null;
+    if (this.scene === 'after' || !next) {
+      const endedMs = this.scene === 'after' ? this.sceneSinceMs : nowMs;
+      return { roundEndMs: endedMs, gameEndMs: endedMs, roundDriftSec: 0, gameDriftSec: null };
+    }
+    const startMs =
+      this.scene === 'before' ? Math.max(nowMs, this.plan?.schedule.startAtMs ?? nowMs)
+      : this.scene === 'interval' ? Math.max(nowMs, this.interval?.guideEndMs ?? nowMs)
+      : nowMs + 1000 * FLOW.shuffleSec;
+    return this.scheduleFrom(startMs, next);
+  }
+
+  /** Round `next` from `startMs` with no Queue yet (no target: no Drift; its Phase the override's, else early), then the
+   * rounds after it. */
+  scheduleFrom(startMs: number, next: RoundRef): ScheduleEstimate {
+    const after = this.plan?.rounds.filter((r) => r.number > next.number) ?? [];
+    return scheduleEstimate({
+      nowMs: startMs,
+      round: { number: next.number, kind: next.kind, targetEndMs: null, songs: null, firstPlays: 0, pool: this.roundPool(next.cardType, next.side) ?? DEFAULT_POOL },
+      game: {},
+      position: -1,
+      pace: this.game.pace,
+      phase: this.game.phaseOverride ?? 'early',
+      locked: this.game.paceLocked,
+      pools: this.poolsLeft(),
+      later: this.laterRounds(after, next.number),
+    });
+  }
+
+  /**
+   * A won round, still in play through its Celebration (F73): its end is its win, and the Drift is frozen there. The
+   * night goes on with the Break after it (none after the night's last round), then the round after it as out of play.
+   */
+  scheduleWon(nowMs: number): ScheduleEstimate {
+    const win = this.winners.find((w) => w.round === this.round.number && (w.kind === 'bingo' || w.kind === 'standing') && w.atMs >= this.round.startedAtMs);
+    const wonMs = win?.atMs ?? nowMs;
+    const roundDriftSec = (wonMs - (this.round.targetEndMs + 1000 * this.targetShiftSec)) / 1000;
+    const next = this.isLastRound() ? null : comingRound(this.plan, this.round.number + 1);
+    const gameEndMs = next ? this.scheduleFrom(nowMs + 1000 * breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec), next).gameEndMs : nowMs;
+    return { roundEndMs: wonMs, gameEndMs, roundDriftSec, gameDriftSec: null };
   }
 
   updateNudge() {

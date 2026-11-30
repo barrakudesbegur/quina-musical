@@ -7,7 +7,7 @@ import { dataTest } from './support/data.ts';
 import { roundLengthSec, roundSongs, scheduleEstimate } from '../engine/src/plan/pace.ts';
 import { FLOW, SCHEDULE } from '../engine/src/config.ts';
 import { firstWinAt, standingCourse } from '../engine/src/game/cards.ts';
-import { setup, allCards } from './support/harness.ts';
+import { setup, allCards, type Harness } from './support/harness.ts';
 import { checkGamePlan, replayJournal, type GamePlan, type JournalEntry, type RoundKind } from '@quina/protocol';
 
 /** 2025's rounds: first song and close (local time), songs to the win, seconds per song (gaps up to 45 s). */
@@ -148,4 +148,139 @@ dataTest("once round 1 has started, the plan's start no longer moves the flag an
   }
   assert.equal(a.show.scene, 'play');
   assert.deepEqual(a.show.schedule(), b.show.schedule());
+});
+
+// ---- out of play (F73): no round is in play between rounds, so the flag and moon count from when the next one can start.
+/** A night of `kinds` (3-minute Intervals), with `throws`. */
+function nightPlan(kinds: RoundKind[], throws: { afterRound: number; minutes: number }[] = []): GamePlan {
+  const checked = checkGamePlan({
+    v: 3, edition: '26', title: 'Q', prizeReveal: 'perRound', sponsors: [],
+    rounds: kinds.map((kind, i) => ({ number: i + 1, kind, line: [], bingo: [] })),
+    schedule: { startAtMs: null, roundMinutes: 25, intervalMinutes: 3, ...(throws.length ? { throws } : {}) }, cheatSheet: { claimRules: [], specialRoundRules: [] },
+  });
+  assert.ok(checked.ok, checked.ok ? '' : checked.errors.join('; '));
+  return checked.plan;
+}
+
+/** Round 1 in play on `plan`, with cards in play (its Shuffle run, two songs landed). */
+function inPlay(plan: GamePlan): Harness {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false } });
+  h.show.setPlan(plan);
+  h.send('unlock');
+  for (let i = 0; i < 2; i++) {
+    const position = h.show.position;
+    h.send('next');
+    h.until(() => h.show.position === position + 1 && h.show.status === 'playing');
+  }
+  return h;
+}
+
+/** Card 1's Bingo, won by hand (a Review, D121): the round's Celebration whatever the card says. */
+function winBingo(h: Harness) {
+  h.send('claim', { cardId: 1, kind: 'bingo' });
+  const claimId = h.show.claims.at(-1)?.claimId ?? '';
+  h.send('checkReview', { claimId });
+  h.send('reviewEnd', { claimId, outcome: 'win' });
+  assert.equal(h.show.celebration?.kind, 'bingo');
+}
+
+const MIN = 60_000;
+
+dataTest('in a Break the moon stays put while its countdown runs, then moves with the clock; its new end moves it by exactly as much', () => {
+  const h = inPlay(nightPlan(['normal', 'normal', 'normal']));
+  winBingo(h);
+  h.send('interval');
+  const guideEndMs = h.show.interval!.guideEndMs;
+  h.send('intervalEnd', { endMs: guideEndMs + 7 * MIN }); // a 10-minute Break
+  const first = h.show.snapshot().schedule;
+  for (let i = 0; i < 5; i++) {
+    h.advance(60);
+    const now = h.show.snapshot().schedule;
+    assert.deepEqual([now.roundEndMs, now.gameEndMs, now.roundDriftSec], [first.roundEndMs, first.gameEndMs, 0], `${i + 1} min into the Break`);
+  }
+  // The presenters move its end (F31): the flag and moon move by exactly that.
+  h.send('intervalEnd', { endMs: guideEndMs + 9 * MIN });
+  const moved = h.show.snapshot().schedule;
+  assert.equal(moved.gameEndMs - first.gameEndMs, 2 * MIN);
+  assert.equal(moved.roundEndMs - first.roundEndMs, 2 * MIN);
+  // Past its end, the next round can start any moment: from now.
+  h.advance((h.show.interval!.guideEndMs - h.env.nowMs()) / 1000 + 30);
+  const late = h.show.snapshot().schedule;
+  assert.ok(Math.abs(late.gameEndMs - moved.gameEndMs - 30_000) < 50, `30 s past its end: ${late.gameEndMs - moved.gameEndMs} ms later`);
+  assert.equal(late.roundDriftSec, 0);
+});
+
+dataTest("a Break's planned Throw is counted once, in its own countdown: the rest of the night is the same as without it", () => {
+  const ends = [nightPlan(['normal', 'normal', 'normal'], [{ afterRound: 1, minutes: 10 }]), nightPlan(['normal', 'normal', 'normal'])].map((plan) => {
+    const h = inPlay(plan);
+    winBingo(h);
+    h.send('interval');
+    const s = h.show.snapshot();
+    return { guide: s.interval!.guideEndMs - s.interval!.sinceMs, rest: s.schedule.gameEndMs - s.interval!.guideEndMs };
+  });
+  assert.deepEqual(ends.map((e) => e.guide), [10 * MIN, 3 * MIN]);
+  assert.equal(ends[0].rest, ends[1].rest, 'after the Break, the same night');
+});
+
+dataTest("a won round's Celebration freezes the flag and the Drift at its win; the night's last round has no Break after it", () => {
+  const h = inPlay(nightPlan(['normal', 'normal']));
+  winBingo(h);
+  const won = h.show.snapshot().schedule;
+  const winAtMs = h.show.winners.at(-1)!.atMs;
+  assert.equal(won.roundEndMs, winAtMs, 'the flag: when it was won');
+  h.advance(30);
+  const later = h.show.snapshot().schedule;
+  assert.deepEqual([later.roundEndMs, later.roundDriftSec], [won.roundEndMs, won.roundDriftSec], 'frozen');
+  assert.ok(Math.abs(later.gameEndMs - won.gameEndMs - 30_000) < 50, 'the night goes on from now');
+  // The Break the Celebration flows into takes over where it left: its end, then the round after.
+  h.send('interval');
+  assert.ok(Math.abs(h.show.snapshot().schedule.gameEndMs - later.gameEndMs) < 50, 'no jump into the Break');
+  // The last round: no Break after it, the night ends with it.
+  h.send('roundIntro');
+  h.send('newRound');
+  h.advance(FLOW.shuffleSec + 0.1);
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  winBingo(h);
+  assert.equal(h.show.snapshot().lastRound, true);
+  const last = h.show.snapshot().schedule;
+  assert.equal(last.gameEndMs, h.env.nowMs(), 'nothing after it: the night ends as the presenters end it');
+});
+
+dataTest('out of play there is no Drift: the doors, an intro, a Break, after the night', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false }, shuffled: false });
+  h.show.setPlan(nightPlan(['normal', 'normal']));
+  h.send('unlock');
+  const drift = () => h.show.snapshot().schedule.roundDriftSec;
+  assert.equal(drift(), 0, 'the doors');
+  h.send('roundIntro');
+  assert.equal(drift(), 0, 'an intro');
+  h.send('newRound');
+  h.advance(FLOW.shuffleSec + 0.1);
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  h.advance(600); // running late
+  assert.notEqual(drift(), 0, 'in play the round can be late');
+  winBingo(h);
+  h.send('interval');
+  assert.equal(drift(), 0, 'a Break');
+  h.send('endGame');
+  const after = h.show.snapshot().schedule;
+  assert.deepEqual([after.roundDriftSec, after.roundEndMs, after.gameEndMs], [0, h.show.sceneSinceMs, h.show.sceneSinceMs], 'after: when it ended');
+});
+
+dataTest("the doors' flag and moon are as they were: round 1 from the planned start with no Queue yet, then the later rounds", () => {
+  const plan = nightPlan(['normal', 'normal', 'desgraciat', 'normal'], [{ afterRound: 2, minutes: 10 }]);
+  const h = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
+  const startAtMs = h.env.nowMs() + 30 * MIN;
+  h.show.setPlan({ ...plan, schedule: { ...plan.schedule, startAtMs } });
+  h.send('unlock');
+  // What the engine counted at the doors before F73: the placeholder round 1 at position −1, plus the wait for the start.
+  const est = scheduleEstimate({
+    nowMs: h.env.nowMs(), round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1' }, game: {}, position: -1,
+    pace: h.show.game.pace, phase: 'early', locked: false, pools: h.show.poolsLeft(),
+    later: { kinds: ['normal', 'desgraciat', 'normal'], pools: ['1', '1', '1'], intervalSec: 180, throwsSec: 7 * 60 },
+  });
+  const wait = startAtMs - h.env.nowMs();
+  assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs + wait, gameEndMs: est.gameEndMs + wait, roundDriftSec: 0, gameDriftSec: null });
 });

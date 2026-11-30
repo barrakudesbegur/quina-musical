@@ -162,3 +162,25 @@ dataTest('the console\'s private data never reaches the public feed: the Futur t
     assert.ok(!json.includes(`"${key}"`), `${key} in the public feed: ${json}`);
   }
 });
+
+dataTest("in a Break the phones' «Fi» stays put from one state to the next (F73): the engine's night end waits for the Break's end", () => {
+  const h = setup({ seed: 12, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  h.send('claim', { cardId: 1, kind: 'bingo' });
+  const claimId = h.show.claims.at(-1)?.claimId ?? '';
+  h.send('checkReview', { claimId });
+  h.send('reviewEnd', { claimId, outcome: 'win' });
+  h.send('interval');
+  h.send('intervalEnd', { endMs: h.show.interval!.sinceMs + 20 * 60_000 }); // a long Break: past one rounding step
+  let state = applyPublic(emptyPublicState('26'), []);
+  const ends: (number | null)[] = [];
+  for (let i = 0; i < 12 * 15; i++) {
+    h.advance(5);
+    state = applyPublic(state, projectEvent(state, { v: PROTOCOL_VERSION, ...h.show.snapshot() }, { toCloudMs: (ms) => ms }));
+    ends.push(state.gameEndMs);
+  }
+  assert.equal(h.show.scene, 'interval');
+  assert.equal(new Set(ends).size, 1, `15 minutes into the Break, one «Fi»: ${[...new Set(ends)].join(', ')}`);
+});
