@@ -493,9 +493,15 @@ const later = (state: FullState, seq: number, atMs: number): IncomingEvent => ({
 
 /** The finale's demos (`?demo=<name>`): the button growing, the stage, a fall, «Salvats!», the winner and the cue. */
 const FINALE_FIXTURES: Record<string, (now: number) => DemoScript> = {
-  /** 11 standing: «Final a l'escenari» has grown. */
+  /** 11 standing: «Final a l'escenari» keeps its usual size (F75: it grows only at 10). */
   desgraciatEleven: (now) => ({ state: desgraciatState(now, 18) }),
-  /** 9 standing: «Final a l'escenari» is the biggest button, ringed and recommended. */
+  /** 10 standing (11 with one taken off by hand: the threshold itself): «Final a l'escenari» has grown, recommended. */
+  desgraciatTen: (now) => {
+    const s = desgraciatState(now, 18);
+    const cardIds = s.standing?.cardIds?.slice(1) ?? null;
+    return { state: { ...s, standing: { count: 10, cardIds } } };
+  },
+  /** 9 standing: «Final a l'escenari» grown, ringed and recommended. */
   desgraciatNine: (now) => ({ state: desgraciatState(now, 19) }),
   /** The finale started: the eight standing after 20 songs are on stage; «+ Finalista» takes the claim slot. */
   finale: (now) => ({ state: finaleState(now, 20) }),

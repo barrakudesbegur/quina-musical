@@ -362,7 +362,7 @@ export const S = {
   finale: {
     /** The claim slot in the Desgraciat round (D167): it opens the finalists' pad. */
     start: "Final a l'escenari",
-    startNote: { normal: 'quan en quedin 5–10', medium: (n: number) => `en queden ${n}`, large: (n: number) => `en queden ${n}: pugeu-los` } satisfies Record<FinaleSize, unknown>,
+    startNote: { normal: 'quan en quedin 5–10', large: (n: number) => `en queden ${n}: pugeu-los` } satisfies Record<FinaleSize, unknown>,
     recommended: 'Recomanat',
     /** The claim slot once the finale is on: one finalist more («+ Finalista», D187). */
     add: 'Finalista',

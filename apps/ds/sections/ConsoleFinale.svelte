@@ -10,6 +10,7 @@
   import { flowOf } from '../../../packages/ui/flow.ts';
   import { FIXTURES, type FullState } from '../../../packages/ui/fixtures/states.ts';
   import FinaleStage from '../../console/components/FinaleStage.svelte';
+  import FinaleButton from '../../console/components/FinaleButton.svelte';
   import ConsoleStub from './ConsoleStub.svelte';
 
   const now = Date.now();
@@ -49,6 +50,21 @@
   </figure>
 {/snippet}
 
+<section class="ds-gallery__section" aria-labelledby="s-f-start">
+  <h2 id="s-f-start">«Final a l'escenari» (the Desgraciat round's claim slot)</h2>
+  <p class="ds-prose">
+    Two sizes only (F75, 30 Nov): the usual one while more than 10 stand, then grown in one step as it becomes the
+    recommended action, its slot ringed in gold with the «Recomanat» tag, its words bigger on two lines; the podium icon
+    keeps its usual size. Each in a slot as tall as the tablet’s top row.
+  </p>
+  <div class="ds-gallery__grid ds-f-start__grid">
+    {#snippet n()}<div class="thumb-cluster__slot ds-f-start__slot" data-size="normal"><FinaleButton size="normal" standing={11} /></div>{/snippet}
+    {@render cell('11 standing: the usual size', n)}
+    {#snippet l()}<div class="thumb-cluster__slot ds-f-start__slot" data-size="large" data-ring="gold"><FinaleButton size="large" standing={10} /></div>{/snippet}
+    {@render cell('10 standing: grown, recommended (the gold ring is the slot’s, R1)', l)}
+  </div>
+</section>
+
 <section class="ds-gallery__section" aria-labelledby="s-f3">
   <h2 id="s-f3">F2 · The finale's Dempeus row (console)</h2>
   <p class="ds-prose">
@@ -65,6 +81,26 @@
 
 <style>
   @layer app {
+  .ds-f-start__grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+  }
+
+  /* The tablet's claim slot: 84 px tall as usual, 212 px grown (console.css › data-finale) */
+  .ds-f-start__slot {
+    display: flex;
+    height: 5.25rem;
+    --ring-drop: 5px;
+    --ds-radius: var(--radius-lg);
+  }
+
+  .ds-f-start__slot[data-size='large'] {
+    height: 13.25rem;
+  }
+
+  .ds-f-start__slot > :global(*) {
+    flex: 1;
+  }
+
   .ds-f3__grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 40rem), 1fr));
   }

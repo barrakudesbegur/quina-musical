@@ -1,5 +1,6 @@
 // The Desgraciat's finale on the console (D161, D166–D168, D180–D187; the Consola-Desgraciat-Final board):
-// - the claim slot becomes «Final a l'escenari», growing as fewer stand (D167, D184), then «+ Finalista»;
+// - the claim slot becomes «Final a l'escenari», growing once when it becomes the recommended action (D167, D184; the
+//   user's F75: two sizes), then «+ Finalista»;
 // - the finalists' pad: each number entered shows its card privately with ✓ or ✗ and is added only while it stands
 //   (D168, D183), and «Començar final» sends the set (`finale { cardIds }`, at least 2);
 // - the Dempeus tab as the stage: one nino per finalist (packages/rules/finale.ts), «Salvats!» (D181), the winner;
@@ -11,18 +12,16 @@ import { finaleRow, finaleSaved, type FinalistSpot } from '../../../packages/rul
 import { padPress, padValue, type PadKey, type PadLimits } from './numpad.ts';
 
 // ---- the claim slot -------------------------------------------------------------------------------------
-/** How big «Final a l'escenari» is: the usual size, grown, or the biggest of its column (recommended). */
-export type FinaleSize = 'normal' | 'medium' | 'large';
+/** How big «Final a l'escenari» is: the usual size, or grown, the recommended action (F75: two sizes only). */
+export type FinaleSize = 'normal' | 'large';
 
 export interface FinaleSizes {
-  /** From this many standing down, the button grows. */
-  medium: number;
-  /** From this many down, it is the biggest, ringed and recommended. */
+  /** From this many standing down, it grows, ringed and recommended (one step). */
   large: number;
 }
 
 export function finaleSize(count: number, sizes: FinaleSizes): FinaleSize {
-  return count <= sizes.large ? 'large' : count <= sizes.medium ? 'medium' : 'normal';
+  return count <= sizes.large ? 'large' : 'normal';
 }
 
 /** The Desgraciat round's claim slot: `start` opens the pad for the finale, `add` adds a finalist once it's on. */

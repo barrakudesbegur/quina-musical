@@ -72,7 +72,7 @@ export const CONSOLE = Object.freeze({
    * gold this long. The motion Svelte runs in script: a nino popping in, a removal or a fallen nino leaving, the stagger.
    */
   finale: Object.freeze({
-    sizes: Object.freeze({ medium: 20, large: 10 }),
+    sizes: Object.freeze({ large: 10 }),
     minFinalists: 2,
     maxFinalists: 20,
     freshMs: 900,

@@ -4656,7 +4656,8 @@ kbd {
   --dur-finale-safe: 600ms;
 }
 
-/* finale-button: «Final a l'escenari» grows as fewer stand; the top row widens and Enrere stays small at its top */
+/* finale-button: «Final a l'escenari» grows once, from 10 standing down, as it becomes the recommended action (F75: two
+   sizes); the top row widens and Enrere stays small at its top; the podium keeps its usual size */
 .big-button.finale-button {
   flex-direction: column;
   gap: 0.25rem;
@@ -4712,10 +4713,6 @@ kbd {
     grid-template-rows: 5.25rem minmax(0, 1.25fr) minmax(0, 1.35fr);
   }
 
-  .thumb-cluster[data-finale='medium'] {
-    grid-template-rows: 8rem minmax(0, 1.2fr) minmax(0, 1.3fr);
-  }
-
   .thumb-cluster[data-finale='large'] {
     grid-template-rows: 13.25rem minmax(0, 1fr) minmax(0, 1.1fr);
   }
@@ -4726,22 +4723,12 @@ kbd {
     height: 5.25rem;
   }
 
-  .thumb-cluster[data-finale='medium'] .thumb-cluster__slot--back,
   .thumb-cluster[data-finale='large'] .thumb-cluster__slot--back {
     height: 6.25rem;
   }
 
   .finale-button[data-size='normal'] {
     font-size: 1.625rem;
-  }
-
-  .finale-button[data-size='medium'] {
-    font-size: 2.25rem;
-  }
-
-  .finale-button[data-size='medium'] .podium-icon {
-    width: 2.625rem;
-    height: 2.625rem;
   }
 
   .finale-button[data-size='large'] {
@@ -4751,7 +4738,7 @@ kbd {
     box-shadow: inset 0 -9px 0 var(--palette-edge, rgb(0 0 0 / 0.22)), inset 0 5px 0 rgb(255 255 255 / 0.35), 0 5px 0 var(--color-ink), 0 0 34px 10px rgb(255 197 49 / 0.55);
   }
 
-  /* The biggest: the podium over the label, on two lines */
+  /* Grown: the podium (its usual size, F75) over the label, on two lines */
   .finale-button[data-size='large'] .finale-button__row {
     flex-direction: column;
     gap: 0.375rem;
@@ -4759,11 +4746,6 @@ kbd {
 
   .finale-button[data-size='large'] .big-button__label {
     max-width: 6.5em;
-  }
-
-  .finale-button[data-size='large'] .podium-icon {
-    width: 3.625rem;
-    height: 3.625rem;
   }
 }
 

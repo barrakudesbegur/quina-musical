@@ -28,8 +28,9 @@
   when it's the default action. The big buttons never wear the orange ring (the user's F35): it marks the one control A
   presses among several (R11), and the big place is A's by itself.
   The Desgraciat's finale (logic/finale.ts; the Consola-Desgraciat-Final board): in that round the claim slot is «Final
-  a l'escenari» (podium icon), which grows as fewer stand (`data-finale`: the top row widens, Enrere stays small at its
-  top) and opens the finalists' pad; once the finale is on it is «+ Finalista». With one finalist left, Següent's place
+  a l'escenari» (FinaleButton, podium icon), which grows once, when 10 or fewer stand and it becomes the recommended action
+  (the user's F75: two sizes; `data-finale`: the top row widens, Enrere stays small at its top), and opens the
+  finalists' pad; once the finale is on it is «+ Finalista». With one finalist left, Següent's place
   is «Celebrem!» (the cue, the default action) until the presenters give it. A stays «Següent» otherwise (D187).
 -->
 <script lang="ts">
@@ -44,7 +45,7 @@
   import Button from '../../../packages/ui/components/Button.svelte';
   import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
-  import PodiumIcon from './PodiumIcon.svelte';
+  import FinaleButton from './FinaleButton.svelte';
   import ThrowButton from './ThrowButton.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
 
@@ -109,20 +110,7 @@
   <!-- «Final a l'escenari» at its largest is ringed in gold (R1: the ring is the slot's, round the whole button). -->
   <div class="thumb-cluster__slot thumb-cluster__slot--claim" data-ring={slot?.kind === 'start' && slot.size === 'large' ? 'gold' : undefined}>
     {#if slot?.kind === 'start'}
-      <button
-        type="button"
-        class="big-button finale-button"
-        data-color={ACTIONS.claim.color}
-        data-anim="press finale-button"
-        data-size={slot.size}
-        data-testid="finale-start"
-        disabled={!model.can('finale')}
-        onclick={() => model.openFinalePad()}
-      >
-        {#if slot.size === 'large'}<span class="finale-button__tag">{S.finale.recommended}</span>{/if}
-        <span class="finale-button__row"><PodiumIcon /><span class="big-button__label">{S.finale.start}</span></span>
-        <span class="big-button__note">{slot.size === 'normal' ? S.finale.startNote.normal : S.finale.startNote[slot.size](slot.standing)}</span>
-      </button>
+      <FinaleButton size={slot.size} standing={slot.standing} disabled={!model.can('finale')} onclick={() => model.openFinalePad()} />
     {:else if slot?.kind === 'add'}
       <Button {...ACTIONS.finaleAdd} data-testid="finale-add" disabled={!slot.enabled || !model.can('finale')} onclick={() => model.openFinalePad()} />
     {:else}

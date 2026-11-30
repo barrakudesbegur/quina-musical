@@ -37,10 +37,11 @@ const lastEvent = (name: string): ShowState => {
   return e;
 };
 
-test('«Final a l\'escenari» grows as fewer stand: usual above 20, grown from 20, the biggest from 10 (D167, D184)', () => {
-  assert.deepEqual([143, 21, 20, 11, 10, 2].map((n) => finaleSize(n, SIZES)), ['normal', 'normal', 'medium', 'medium', 'large', 'large']);
+test('«Final a l\'escenari» has two sizes: usual above 10, grown (recommended) from 10 down (D167, D184; F75)', () => {
+  assert.deepEqual([143, 21, 20, 11, 10, 2].map((n) => finaleSize(n, SIZES)), ['normal', 'normal', 'normal', 'normal', 'large', 'large']);
   assert.deepEqual(finaleSlot(at('desgraciat'), SIZES), { kind: 'start', size: 'normal', standing: 143 });
-  assert.deepEqual(finaleSlot(at('desgraciatEleven'), SIZES), { kind: 'start', size: 'medium', standing: 11 });
+  assert.deepEqual(finaleSlot(at('desgraciatEleven'), SIZES), { kind: 'start', size: 'normal', standing: 11 });
+  assert.deepEqual(finaleSlot(at('desgraciatTen'), SIZES), { kind: 'start', size: 'large', standing: 10 });
   assert.deepEqual(finaleSlot(at('desgraciatNine'), SIZES), { kind: 'start', size: 'large', standing: 9 });
   assert.deepEqual(finaleSlot(at('finale'), SIZES), { kind: 'add', enabled: true }, '«+ Finalista» once it is on');
   assert.deepEqual(finaleSlot(lastEvent('finaleWin'), SIZES), { kind: 'add', enabled: false }, 'nobody joins after the winner');
