@@ -288,6 +288,33 @@ test('a resumed Game comes back in its Celebration, with its Winners, and its mu
   assert.equal(r.show.phaseModel.kind, 'bingo');
 });
 
+test("a show restarted in a Bingo's Celebration brings its victory track back past its intro: one with its own fanfare never plays it again (F77)", () => {
+  /** The card's Bingo (12 landings) celebrated after its Line, then `then`; the journal resumed on a new page. */
+  const bingo = (then: (h: Harness) => void = () => {}) =>
+    gameWithLine((h) => {
+      landSongs(h, 8);
+      h.send('claim', { cardId: card.id, kind: 'bingo' });
+      h.pressCue(h.show.claims.at(-1)!.claimId);
+      assert.deepEqual([h.show.scene, h.show.celebration?.kind, h.show.celebration?.music], ['celebration', 'bingo', 'victory']);
+      then(h);
+    }).r;
+  const back = (effects: readonly Effect[]) => effects.filter((e) => e.type === 'celebrationMusic').map((e) => e.type === 'celebrationMusic' && [e.choice, e.skipIntro ?? false]);
+  // Restarted in the Celebration: its music once unlocked, from the victory track's loop.
+  const r = bingo();
+  assert.equal(r.show.scene, 'celebration');
+  assert.deepEqual(back(r.send('unlock')), [['victory', true]]);
+  // Restarted in a late Claim's Check over it: the Celebration comes back when the claim fails, its track past its intro.
+  const late = bingo((h) => {
+    h.send('claim', { cardId: allCards.find((c) => c.type === 'normal' && c.id <= 150 && c.id !== card.id)!.id, kind: 'bingo' });
+    assert.equal(h.show.scene, 'check');
+  });
+  const out = [...late.send('unlock'), ...late.send('pause', { on: false }), ...late.advance(0.1)];
+  out.push(...late.pressCue(late.show.check?.info.claimId), ...late.advance(FLOW.check.nextCardSec + 0.1));
+  assert.equal(late.show.claims.at(-1)?.status, 'invalid', 'the late card fails');
+  assert.equal(late.show.scene, 'celebration');
+  assert.deepEqual(back(out), [['victory', true]]);
+});
+
 test('a resumed Game comes back in a Check: undecided Claims queued, the Check starting again once unlocked', () => {
   const { r } = gameWithLine((h) => {
     h.send('next');

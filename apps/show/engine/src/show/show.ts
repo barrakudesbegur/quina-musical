@@ -468,8 +468,9 @@ export interface CelebrationMusicEffect {
   /** The victory track to start, the machine's pick (Env.holdPick, F77); absent: the runtime picks. */
   track?: string;
   /**
-   * The victory track comes back (restoreMusic: a cancelled Spin, a cancelled Suspense, Back): from its loop, past its
-   * intro, so a track with its own fanfare at its start (F77) never plays it again with no win. Absent: from its start.
+   * The victory track comes back (restoreMusic: a cancelled Spin, a cancelled Suspense, Back; a show restarted in a
+   * Celebration, or in a late Claim's Check over one): from its loop, past its intro, so a track with its own fanfare at
+   * its start (F77) never plays it again with no win. Absent: from its start.
    */
   skipIntro?: true;
 }
@@ -3748,7 +3749,7 @@ export class Show {
       this.setScene('celebration');
       if (!this.celebrationMusicOn(this.celebration.music)) {
         this.flowHold('claim');
-        this.startCelebrationMusic(this.celebration.music, this.env.now());
+        this.startCelebrationMusic(this.celebration.music, this.env.now(), { again: true });
       }
       return;
     }
@@ -4064,12 +4065,17 @@ export class Show {
   /**
    * The Celebration's music from `at`, fading in over `fadeSec`: a ducked song or Hold music gives way to it. The
    * victory track is `pick` (F77: the opening picked it to decide the fanfare; absent: the runtime's pick now).
+   * `again`: a Celebration that already opened gets its music back (a restarted show): the victory track from its loop,
+   * past its intro, so one with its own fanfare there doesn't play it again (as restoreMusic's after a cancelled Spin).
    */
-  startCelebrationMusic(choice: CelebrationMusic, at: number, { pick, fadeSec = FLOW.celebration.musicFadeSec }: { pick?: HoldMusicPick | null; fadeSec?: number } = {}) {
+  startCelebrationMusic(choice: CelebrationMusic, at: number, { pick, fadeSec = FLOW.celebration.musicFadeSec, again = false }: { pick?: HoldMusicPick | null; fadeSec?: number; again?: boolean } = {}) {
     const c = FLOW.celebration;
     const levelDb = choice === 'winningSong' ? c.winningSongDb : choice === 'victory' ? c.victoryDb : HOLD.holdMusicLevelDb;
     const track = choice === 'victory' ? (pick === undefined ? this.holdPick('celebration') : pick) : null;
-    this.out.push({ type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec, levelDb, ...(track ? { track: track.track } : {}) });
+    this.out.push({
+      type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec, levelDb,
+      ...(track ? { track: track.track } : {}), ...(again && choice === 'victory' ? { skipIntro: true as const } : {}),
+    });
     this.victoryTrack = null; // until the runtime says which track it started (holdTrack)
     this.victoryTrackName = track?.track ?? null;
     this.current = null;
@@ -4700,7 +4706,8 @@ export class Show {
       case 'celebration':
         if (!this.celebration) return;
         this.flowHold('claim');
-        return this.startCelebrationMusic(this.celebration.music, this.env.now());
+        // It opened before the restart: its victory track comes back past its fanfare.
+        return this.startCelebrationMusic(this.celebration.music, this.env.now(), { again: true });
       case 'interval':
         return this.playIntervalMusic('breaks');
       case 'after':
