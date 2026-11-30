@@ -330,8 +330,10 @@
 </section>
 
 <style>
-  /* As in the header's auto column: the panel takes its content's width, not the cell's */
-  .ds-links {
-    justify-self: start;
+  @layer app {
+    /* As in the header's auto column: the panel takes its content's width, not the cell's */
+    .ds-links {
+      justify-self: start;
+    }
   }
 </style>
