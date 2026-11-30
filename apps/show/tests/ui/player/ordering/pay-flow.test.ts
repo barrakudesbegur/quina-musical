@@ -273,4 +273,20 @@ test('the elements go once, whichever teardown comes first: the flow’s own (an
   assert.deepEqual(states(), ['expressCheckout:created', 'payment:unmounted']);
   stopB();
   assert.deepEqual(states(), ['expressCheckout:destroyed', 'payment:destroyed']);
+
+  // Stripe destroyed one by itself (it couldn't load: a bad key, no network): its slot's teardown and the flow's still
+  // never throw.
+  const c = setup({});
+  await c.store.refresh();
+  const third = c.make();
+  const stopC = third.start();
+  await third.load(c.store.event);
+  const unmountC = third.attachCard(slot);
+  const card = script.lives.find((life) => life.type === 'payment');
+  assert.ok(card !== undefined);
+  card.state = 'destroyed';
+  assert.doesNotThrow(() => {
+    unmountC?.();
+    stopC();
+  });
 });

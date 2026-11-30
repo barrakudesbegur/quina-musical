@@ -35,6 +35,19 @@ export const WALLET_RETRY_MS = 10_000;
 /** The wallet's buttons that never report themselves count as none after this long (the card form opens). */
 export const WALLET_WAIT_MS = 5000;
 
+/**
+ * Stripe's own teardown of an element, never throwing. Stripe.js also destroys an element by itself (one that can't
+ * load: `loaderror`, a bad key or no network), and any later use of it, an unmount included, throws `IntegrationError:
+ * This Element has already been destroyed`, which would stop Svelte's update half done.
+ */
+function takeDown(run: () => void): void {
+  try {
+    run();
+  } catch {
+    // Already gone: nothing left to take down.
+  }
+}
+
 export interface WalletLine {
   readonly name: string;
   readonly amount: number;
@@ -175,9 +188,9 @@ export class PayFlow {
 
   /**
    * `{@attach}` for the wallet's slot: the Express Checkout Element mounts there once Stripe is ready. Its teardown
-   * unmounts it only while it's still this flow's: when the component goes, the flow's own cleanup (`start`'s stop)
-   * runs first and destroys the elements, and Stripe throws on any use of a destroyed one, which would stop Svelte's
-   * update half done (the Order page kept «Cancel·la la comanda» after its order expired).
+   * unmounts it only while it's still this flow's (when the component goes, the flow's own cleanup, `start`'s stop,
+   * runs first and destroys the elements), and never throws (takeDown): a throw there stopped Svelte's update half
+   * done, and the Order page kept «Cancel·la la comanda» after its order expired.
    */
   readonly attachWallet = (node: HTMLElement): (() => void) | undefined => {
     const element = this.stripeState === 'ready' ? this.walletElement : null;
@@ -191,7 +204,7 @@ export class PayFlow {
       }, WALLET_WAIT_MS);
     });
     return () => {
-      if (this.walletElement === element) element.unmount();
+      if (this.walletElement === element) takeDown(() => { element.unmount(); });
     };
   };
 
@@ -201,7 +214,7 @@ export class PayFlow {
     if (element === null) return undefined;
     element.mount(node);
     return () => {
-      if (this.cardElement === element) element.unmount();
+      if (this.cardElement === element) takeDown(() => { element.unmount(); });
     };
   };
 
@@ -416,8 +429,8 @@ export class PayFlow {
     this.cardElement = null;
     this.walletGroup = null;
     this.cardGroup = null;
-    walletElement?.destroy();
-    cardElement?.destroy();
+    if (walletElement !== null) takeDown(() => { walletElement.destroy(); });
+    if (cardElement !== null) takeDown(() => { cardElement.destroy(); });
   }
 
   private dispose(): void {
