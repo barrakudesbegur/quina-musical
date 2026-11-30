@@ -41,6 +41,29 @@ test("static files: the kill switch for last year's service worker is never cach
   }
 });
 
+test("static files: Apple Pay's domain association (Stripe's file) is served byte for byte as text, never the player's page", async () => {
+  // dist/ as scripts/assets.ts assembles it from static/ (npm test runs it first): the dot folder must reach it.
+  const file = '.well-known/apple-developer-merchantid-domain-association';
+  const committed = fs.readFileSync(path.join(ROOT, 'static', file));
+  const player = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'));
+  const server = await startDevServer();
+  try {
+    // Apple's verifier fetches it plainly; a browser's navigation must get the same file, not the SPA fallback.
+    for (const headers of [{}, { accept: 'text/html', 'sec-fetch-mode': 'navigate' }]) {
+      const response = await fetch(`${server.http}/${file}`, { headers, redirect: 'manual' });
+      const body = Buffer.from(await response.arrayBuffer());
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+      assert.equal(response.headers.get('cache-control'), 'public, max-age=3600');
+      assert.ok(body.equals(committed), 'exactly the committed bytes');
+      assert.ok(!body.equals(player), "not the player's index.html");
+      assert.doesNotMatch(body.toString('latin1'), /<html/i);
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
 test("static files: the player's PWA (worker, manifest, icons) always revalidates; hashed assets keep a year", async () => {
   // A build as scripts/assets.ts assembles it: static/, plus the UI build's PWA files and a hashed asset.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-static-'));

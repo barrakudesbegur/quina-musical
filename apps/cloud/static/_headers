@@ -17,6 +17,12 @@
 /icons/*
   Cache-Control: no-cache
 
+# Apple Pay's domain check for Stripe's Express Checkout Element (the player's ordering): Stripe's own file, the same
+# for every Stripe account, byte for byte. It has no extension, so say its type; Apple fetches it rarely.
+/.well-known/apple-developer-merchantid-domain-association
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
 # The UI build's files: every name carries its content's hash, so a new version is a new name.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
