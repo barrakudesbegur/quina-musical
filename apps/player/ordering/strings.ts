@@ -237,4 +237,16 @@ export const O = {
   // ---- Agent F: the menu row's own tap target (its sticker and name open the product page) -------------------------
   /** The row's sticker and name: they open the product page (its options and the note). */
   openProduct: (name: string) => `Obre ${name}`,
+  // ---- Agent G's additions (the Cistella and paying; UX.md § 4.5, § 3.4, § 7) -----------------------------------
+  /** The order button while «En un altre lloc» has no place typed. */
+  placeNeeded: 'Digues on ets',
+  /** The order button after `rateLimited`, counting down. */
+  waitSeconds: (s: number) => `Espera ${String(s)} s`,
+  /** The order button's done face for an order paid at handover (`pay-button`: «Pagada» or «Enviada»). */
+  sent: 'Enviada',
+  /** Stripe.js didn't load (the button then says «Torna-ho a provar»). */
+  payLoadFailed: 'No s’ha pogut carregar el pagament.',
+  /** Closes the «Qui ven» dialog. */
+  ok: 'D’acord',
+  // ---- end of agent G's additions -----------------------------------------------------------------------------
 } as const;
