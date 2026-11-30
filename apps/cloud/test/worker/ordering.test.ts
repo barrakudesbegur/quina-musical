@@ -115,7 +115,7 @@ describe('/ordering.json (public, cached at the edge)', () => {
     expect((await putLink(ORDERING_LINK)).status).toBe(200);
     response = await SELF.fetch(`${BASE}/ordering.json?v=2`);
     const config = readOrderingConfig(await response.json());
-    expect(config).toEqual({ enabled: true, apiBase: ORDERING_LINK.apiBase, clientKey: IDS.clientKey, eventId: IDS.assaig, cardEntries: ORDERING_LINK.cardEntries, push: null });
+    expect(config).toEqual({ enabled: true, apiBase: ORDERING_LINK.apiBase, clientKey: IDS.clientKey, eventId: IDS.assaig, cardEntries: ORDERING_LINK.cardEntries, push: { vapidPublicKey: env.VAPID_PUBLIC_KEY } });
   });
 
   it('needs no sign-in, while the Admin API is Access’s (here the dev bypass, on localhost only)', async () => {
