@@ -2855,6 +2855,13 @@
     --button-note-size: 0.75rem;
   }
 
+  /* «Torna a la quina» alone in its full-width row, on both pads: the claim pad's landscape words (--text-xl), still
+     short (the user: at --text-md "too small", 30 Nov) */
+  .claim-pad .claim-pad__cancel {
+    --button-label-size: var(--text-xl);
+    --button-icon-size: 2rem;
+  }
+
   .check-board .check-board__go,
   .claim-pad .claim-pad__submit {
     --button-min-height: 6rem;
