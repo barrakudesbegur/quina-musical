@@ -4906,13 +4906,16 @@ kbd {
 }
 
 /* A plain block scroller round the grid, so the shadows at its edges (sticky pseudo-elements) work; at least one row
-   shows. Its padding is room for the buttons' drop and focus rings. */
+   shows. Its padding is room for the cards' drop and rings, which it would cut at its edges (--picks-ring: a keyboard's
+   focus ring, 3px at 2px, and the fresh finalist's gold one, 4px at 2px); its margin gives the room back, so the grid
+   lines up with the field and the keys. */
 .finale-picks__scroller {
   --picks-shadow: 0.75rem;
+  --picks-ring: 6px;
   flex: 0 1 auto;
-  min-height: calc(var(--tap-min) + 4px + var(--space-2));
-  margin: -2px;
-  padding: 2px 2px var(--space-1);
+  min-height: calc(var(--tap-min) + 4px + var(--space-2) + 2 * (var(--picks-ring) - 2px));
+  margin: calc(-1 * var(--picks-ring));
+  padding: var(--picks-ring) var(--picks-ring) calc(var(--space-1) + var(--picks-ring) - 2px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -5147,7 +5150,7 @@ kbd {
   }
 
   .finale-picks__scroller {
-    max-block-size: calc(2.5 * (var(--tap-min) + var(--space-2)));
+    max-block-size: calc(2.5 * (var(--tap-min) + var(--space-2)) + 2 * (var(--picks-ring) - 2px));
   }
 
   .claim-pad .claim-pad__actions > .finale-pad__card {
