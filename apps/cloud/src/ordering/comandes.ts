@@ -1,25 +1,15 @@
-// The cloud's requests to comandes (D401, D403): the integration PATCH that sets a card entry's price and availability,
-// the event's menu (each card entry's variant, which the PATCH's price names), and the event's public info, which Admin
-// shows to check which event a Game points at (D404: «Assaig» or the Quina's). Runs in the Worker and in Node.
+// The cloud's requests to comandes (D401, D403), through packages/comandes's client: the integration PATCH that sets a
+// card entry's price and availability (`updateMenuEntry`), the event's menu (`getMenu`: each card entry's variant,
+// which the PATCH's price names), and the event's public info (`getEvent`), which Admin shows to check which event a
+// Game points at (D404: «Assaig» or the Quina's). Runs in the Worker and in Node.
 //
-// The shapes are comandes's contract draft (barrakudesbegur/comandes 044296d, packages/contract: `updateMenuEntry`,
-// `MenuEntryPatch`, `AvailabilityInput`, `MenuPricesInput`, `getMenu`, `getEvent`), written here as local types until
-// `packages/comandes` lands (agent A's typed client of that contract): at integration these three functions call that
-// client instead, and `CardEntryPatch` becomes its `MenuEntryPatch`.
-import * as z from 'zod';
+// The client answers Results; this file turns them into what the sync keeps (RequestOutcome): the HTTP status, one
+// line of error for Admin, whether the failure may pass by itself, and comandes's `Retry-After`. The client reads the
+// body only, so each call goes through a fetch that also notes the answer's status and `Retry-After`, and what was
+// thrown when nothing came back.
+import { createComandesClient, type ClientKey, type ComandesClient, type ComandesError, type MenuEntryPatch, type Problem, type SecretKey } from '../../../../packages/comandes/index.ts';
 import { ORDERING } from './config.ts';
 import { apiBaseProblem } from './link.ts';
-import type { SaleAvailability } from './sale-windows.ts';
-
-/**
- * The PATCH body (`MenuEntryPatch`, as far as quina sets it): absolute prices for the entry's variants (a card entry has
- * one), and its availability, `available` or `unavailable` with a short reason (at most 40 characters). A field without
- * a value is left out, never null. Sending the same body again changes nothing.
- */
-export interface CardEntryPatch {
-  prices?: { variants: { variantId: string; priceCents: number }[] };
-  availability: SaleAvailability;
-}
 
 /** Which card entry: comandes's API base (`…/v1`), the event and the entry. */
 export interface EntryTarget {
@@ -37,96 +27,128 @@ export type RequestOutcome =
       error: string;
       /** Worth trying again by itself: no answer, a timeout, 408, 425, 429 or 5xx. Any other 4xx needs a person. */
       transient: boolean;
-      /** comandes's `Retry-After`, in ms, when it sent one. */
+      /** comandes's `Retry-After` (the header, else a problem's `retryAfterSeconds`), in ms, when it sent one. */
       retryAfterMs: number | null;
     };
 
+type Failure = Extract<RequestOutcome, { ok: false }>;
+
 /** The fetch these requests use (the Worker's, Node's, or a test's). */
-export type FetchFn = (input: string, init: RequestInit) => Promise<Response>;
+export type FetchFn = typeof fetch;
 
 export interface Keys {
   /** comandes's client key, `cpk_…`: `Comandes-Client` on every request. */
-  clientKey: string;
+  clientKey: ClientKey;
+}
+
+/** Whether a configured secret is comandes's secret key (`csk_…`). */
+export function isSecretKey(value: string): value is SecretKey {
+  return value.startsWith('csk_');
 }
 
 /**
  * Set one card entry's price and availability: `PATCH {apiBase}/events/{eventId}/menu/entries/{entryId}` with the secret
  * key. Never sent to an API base the link's check refuses (link.ts apiBaseProblem): the key goes only to comandes.
  */
-export async function patchCardEntry(fetchFn: FetchFn, target: EntryTarget, keys: Keys & { secretKey: string }, body: CardEntryPatch): Promise<RequestOutcome> {
+export async function patchCardEntry(fetchFn: FetchFn, target: EntryTarget, keys: Keys & { secretKey: SecretKey }, patch: MenuEntryPatch): Promise<RequestOutcome> {
   const refused = apiBaseProblem(target.apiBase);
   if (refused !== null) return { ok: false, status: null, error: clip(`not sent: ${target.apiBase}: ${refused}`), transient: false, retryAfterMs: null };
-  const url = `${target.apiBase}/events/${encodeURIComponent(target.eventId)}/menu/entries/${encodeURIComponent(target.entryId)}`;
-  return request(fetchFn, url, {
-    method: 'PATCH',
-    headers: { authorization: `Bearer ${keys.secretKey}`, 'comandes-client': keys.clientKey, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify(body),
-  });
+  const { client, seen } = clientFor(fetchFn, target.apiBase, keys.clientKey);
+  const result = await client.updateMenuEntry({ eventId: target.eventId, entryId: target.entryId, patch, secretKey: keys.secretKey });
+  if (result.ok) return { ok: true, status: seen.status ?? HTTP_OK };
+  // comandes took the values (a 2xx) but its answer isn't a MenuEntry: the cloud doesn't read it, so it's taken.
+  if (result.error.kind === 'badResponse' && isSuccess(result.error.status)) return { ok: true, status: result.error.status };
+  return failure(result.error, seen, 'a menu entry');
 }
 
 /**
  * Each entry's variants on the event's menu (`GET {apiBase}/events/{eventId}/menu`, public with the client key; customers
  * see the customer-visible entries, which the card entries are), by entry id: the PATCH's prices name them.
  */
-export type MenuVariants = { ok: true; variants: ReadonlyMap<string, readonly string[]> } | Extract<RequestOutcome, { ok: false }>;
-
-const Menu = z.looseObject({ entries: z.array(z.looseObject({ id: z.string(), variants: z.array(z.looseObject({ id: z.string() })).min(1) })) });
+export type MenuVariants = { ok: true; variants: ReadonlyMap<string, readonly string[]> } | Failure;
 
 export async function menuVariants(fetchFn: FetchFn, apiBase: string, eventId: string, keys: Keys): Promise<MenuVariants> {
-  let response: Response;
-  try {
-    response = await fetchFn(`${apiBase}/events/${encodeURIComponent(eventId)}/menu`, {
-      method: 'GET',
-      headers: { 'comandes-client': keys.clientKey, accept: 'application/json' },
-      signal: AbortSignal.timeout(ORDERING.requestTimeoutMs),
-    });
-  } catch (error) {
-    return { ok: false, status: null, error: noAnswer(error), transient: true, retryAfterMs: null };
-  }
-  if (!response.ok) return { ok: false, status: response.status, error: await httpError(response), transient: isTransient(response.status), retryAfterMs: retryAfter(response.headers.get('retry-after')) };
-  const json: unknown = await response.json().catch(() => null);
-  const menu = Menu.safeParse(json);
-  if (!menu.success) return { ok: false, status: response.status, error: 'comandes answered with something that isn’t a menu', transient: true, retryAfterMs: null };
-  return { ok: true, variants: new Map(menu.data.entries.map((e) => [e.id, e.variants.map((v) => v.id)])) };
+  const { client, seen } = clientFor(fetchFn, apiBase, keys.clientKey);
+  const menu = await client.getMenu({ eventId });
+  if (!menu.ok) return failure(menu.error, seen, 'a menu');
+  return { ok: true, variants: new Map(menu.value.entries.map((e) => [e.id, e.variants.map((v) => v.id)])) };
 }
 
 export type EventCheck = { ok: true; name: string } | { ok: false; error: string };
 
-const EventInfo = z.looseObject({ name: z.string().min(1).max(200) });
-
 /** The comandes event's name (`GET {apiBase}/events/{eventId}`, public with the client key), for Admin's check. */
 export async function eventName(fetchFn: FetchFn, apiBase: string, eventId: string, keys: Keys): Promise<EventCheck> {
-  let response: Response;
-  try {
-    response = await fetchFn(`${apiBase}/events/${encodeURIComponent(eventId)}`, {
-      method: 'GET',
-      headers: { 'comandes-client': keys.clientKey, accept: 'application/json' },
-      signal: AbortSignal.timeout(ORDERING.requestTimeoutMs),
-    });
-  } catch (error) {
-    return { ok: false, error: noAnswer(error) };
-  }
-  if (!response.ok) return { ok: false, error: await httpError(response) };
-  const json: unknown = await response.json().catch(() => null);
-  const parsed = EventInfo.safeParse(json);
-  return parsed.success ? { ok: true, name: parsed.data.name } : { ok: false, error: 'comandes answered without the event’s name' };
+  const { client, seen } = clientFor(fetchFn, apiBase, keys.clientKey);
+  const event = await client.getEvent({ eventId });
+  if (event.ok) return { ok: true, name: event.value.name };
+  return { ok: false, error: failure(event.error, seen, 'an event').error };
 }
 
-async function request(fetchFn: FetchFn, url: string, init: RequestInit): Promise<RequestOutcome> {
-  let response: Response;
-  try {
-    response = await fetchFn(url, { ...init, signal: AbortSignal.timeout(ORDERING.requestTimeoutMs) });
-  } catch (error) {
-    return { ok: false, status: null, error: noAnswer(error), transient: true, retryAfterMs: null };
-  }
-  if (response.ok) {
-    // Drained, so the connection is free again; what it says isn't needed.
-    await response.body?.cancel();
-    return { ok: true, status: response.status };
-  }
-  const retryAfterMs = retryAfter(response.headers.get('retry-after'));
-  return { ok: false, status: response.status, error: await httpError(response), transient: isTransient(response.status), retryAfterMs };
+/** What one call's answer said beyond its body (the client reads only that), or what was thrown when none came. */
+interface Seen {
+  status: number | null;
+  retryAfter: string | null;
+  thrown: unknown;
 }
+
+/** A client for one call, whose fetch notes the answer's status and `Retry-After`. */
+function clientFor(fetchFn: FetchFn, apiBase: string, clientKey: ClientKey): { client: ComandesClient; seen: Seen } {
+  const seen: Seen = { status: null, retryAfter: null, thrown: null };
+  const observed: FetchFn = async (input, init) => {
+    try {
+      const response = await fetchFn(input, init);
+      seen.status = response.status;
+      seen.retryAfter = response.headers.get('retry-after');
+      return response;
+    } catch (error) {
+      seen.thrown = error;
+      throw error;
+    }
+  };
+  return { client: createComandesClient({ baseUrl: apiBase, clientKey, fetch: observed, timeoutMs: ORDERING.requestTimeoutMs }), seen };
+}
+
+/** A failed call as the sync keeps it. `expected`: what a 2xx should have carried («a menu»). */
+function failure(error: ComandesError, seen: Seen, expected: string): Failure {
+  switch (error.kind) {
+    case 'problem': {
+      const status = error.problem.httpStatus;
+      const retryAfterMs = retryAfter(seen.retryAfter) ?? problemRetryAfterMs(error.problem);
+      return { ok: false, status, error: clip(`HTTP ${String(status)}${problemWords(error.problem)}`), transient: isTransient(status), retryAfterMs };
+    }
+    case 'network':
+      return { ok: false, status: null, error: noAnswer(error.reason, seen.thrown), transient: true, retryAfterMs: null };
+    case 'aborted':
+      // Only a caller's signal aborts a call, and these pass none: read as no answer.
+      return { ok: false, status: null, error: noAnswer('offline', seen.thrown), transient: true, retryAfterMs: null };
+    case 'badResponse':
+      // A 2xx in a shape the contract doesn't have is comandes's to fix, and may pass with its next deploy.
+      if (isSuccess(error.status)) return { ok: false, status: error.status, error: `comandes answered with something that isn’t ${expected}`, transient: true, retryAfterMs: null };
+      return { ok: false, status: error.status, error: `HTTP ${String(error.status)}`, transient: isTransient(error.status), retryAfterMs: retryAfter(seen.retryAfter) };
+    default: {
+      const unknown: never = error;
+      throw new Error(`unknown comandes error ${JSON.stringify(unknown)}`);
+    }
+  }
+}
+
+/** A problem's code, title and detail (RFC 9457), after a colon: «: forbidden · Out of scope · ent_1 is not this key’s». */
+function problemWords(problem: Problem): string {
+  const code = problem.code === 'unknown' ? problem.rawCode : problem.code;
+  const words = [code, problem.title, problem.detail].filter((w): w is string => w !== undefined && w.length > 0);
+  return words.length > 0 ? `: ${words.join(' · ')}` : '';
+}
+
+/** A problem's own `retryAfterSeconds` (rateLimited, idempotencyKeyInUse, paymentProviderUnavailable), in ms. */
+function problemRetryAfterMs(problem: Problem): number | null {
+  if (problem.code !== 'rateLimited' && problem.code !== 'idempotencyKeyInUse' && problem.code !== 'paymentProviderUnavailable') return null;
+  return problem.retryAfterSeconds === undefined ? null : problem.retryAfterSeconds * 1000;
+}
+
+const isSuccess = (status: number): boolean => status >= 200 && status < 300;
+
+/** A call the client read as a success went through the observed fetch, so `seen.status` is set; 200 is what PATCH answers. */
+const HTTP_OK = 200;
 
 /** Statuses worth retrying by themselves (RFC 9110: 408, 429 and 5xx; RFC 8470: 425). */
 export function isTransient(status: number): boolean {
@@ -137,30 +159,16 @@ export function isTransient(status: number): boolean {
 export function retryAfter(value: string | null, nowMs = Date.now()): number | null {
   if (value === null) return null;
   const trimmed = value.trim();
-  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  if (/^\d+$/u.test(trimmed)) return Number(trimmed) * 1000;
   const at = Date.parse(trimmed);
   return Number.isNaN(at) ? null : Math.max(0, at - nowMs);
 }
 
-const Problem = z.looseObject({ code: z.string().optional(), title: z.string().optional(), detail: z.string().optional() });
-
-/** An error answer as one line: its status, and its problem+json (RFC 9457) code, title and detail when it has them. */
-async function httpError(response: Response): Promise<string> {
-  const text = await response.text().catch(() => '');
-  let parsedJson: unknown = null;
-  try {
-    parsedJson = JSON.parse(text);
-  } catch {
-    // not JSON: the status alone
-  }
-  const problem = Problem.safeParse(parsedJson);
-  const words = problem.success ? [problem.data.code, problem.data.title, problem.data.detail].filter((w): w is string => typeof w === 'string' && w.length > 0) : [];
-  return clip(`HTTP ${String(response.status)}${words.length ? `: ${words.join(' · ')}` : ''}`);
-}
-
-function noAnswer(error: unknown): string {
-  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) return clip(`no answer in ${String(ORDERING.requestTimeoutMs / 1000)} s`);
-  return clip(`no answer: ${error instanceof Error ? error.message : String(error)}`);
+/** No answer: not in time (the client's timeout, or the platform's), or none at all, with what fetch threw. */
+function noAnswer(reason: 'offline' | 'timeout', thrown: unknown): string {
+  const timedOut = reason === 'timeout' || (thrown instanceof Error && (thrown.name === 'TimeoutError' || thrown.name === 'AbortError'));
+  if (timedOut) return clip(`no answer in ${String(ORDERING.requestTimeoutMs / 1000)} s`);
+  return clip(thrown instanceof Error ? `no answer: ${thrown.message}` : 'no answer');
 }
 
 const clip = (text: string): string => (text.length > ORDERING.maxErrorLength ? `${text.slice(0, ORDERING.maxErrorLength - 1)}…` : text);

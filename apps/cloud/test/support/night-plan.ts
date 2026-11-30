@@ -3,6 +3,7 @@
 // 6–10 on the normal card's side 2, and the Especial on the especial card's side 2. For the ordering tests (the card sale
 // windows, D403), in Node and in workerd.
 import type { GamePlan, RoundKind, RoundPlan } from '@quina/protocol';
+import type { Menu, MenuEntry, PublicEvent } from '../../../../packages/comandes/index.ts';
 import type { OrderingLink } from '../../src/ordering/link.ts';
 import { JournalBuilder } from './journal-builder.ts';
 
@@ -27,14 +28,47 @@ export const ORDERING_LINK: OrderingLink = {
   cardEntries: { normal: IDS.normal, especial: IDS.especial },
 };
 
-/** The event's menu as comandes's `GET /events/{eventId}/menu` answers it, as far as the cloud reads it: each card entry's one variant. */
-export const MENU = {
+/** A card entry on comandes's menu (MenuEntry), with its one variant. */
+const cardEntry = (id: string, name: string, variantId: string, priceCents: number, sortOrder: number): MenuEntry => ({
+  id,
+  productId: `prd_${id.slice('ent_'.length)}`,
+  categoryId: 'cat_01kd8cartr0n50000000000000',
+  stationId: 'sta_01kd8barra00000000000000000',
+  name,
+  alcohol: false,
+  vatRate: 0,
+  allowNotes: false,
+  customerVisible: true,
+  sortOrder,
+  availability: { kind: 'available' },
+  variants: [{ id: variantId, name, priceCents }],
+  optionGroups: [],
+  combinations: [],
+  updatedAt: '2026-12-22T19:00:00.000Z',
+});
+
+/** The event's menu as comandes's `GET /events/{eventId}/menu` answers it (Menu): the cloud reads each card entry's one variant. */
+export const MENU: Menu = {
   categories: [{ id: 'cat_01kd8cartr0n50000000000000', name: 'Cartrons', sortOrder: 1 }],
   entries: [
-    { id: IDS.normal, name: 'Cartró normal', variants: [{ id: IDS.normalVariant, name: 'Cartró normal', priceCents: 1500 }] },
-    { id: IDS.otherNormal, name: 'Cartró normal (2)', variants: [{ id: IDS.normalVariant, name: 'Cartró normal', priceCents: 1500 }] },
-    { id: IDS.especial, name: 'Cartró especial', variants: [{ id: IDS.especialVariant, name: 'Cartró especial', priceCents: 500 }] },
+    cardEntry(IDS.normal, 'Cartró normal', IDS.normalVariant, 1500, 1),
+    cardEntry(IDS.otherNormal, 'Cartró normal (2)', IDS.normalVariant, 1500, 2),
+    cardEntry(IDS.especial, 'Cartró especial', IDS.especialVariant, 500, 3),
   ],
+};
+
+/** The «Assaig» event as comandes's `GET /events/{eventId}` answers it (PublicEvent): Admin shows its name. */
+export const ASSAIG_EVENT: PublicEvent = {
+  id: IDS.assaig,
+  slug: 'assaig',
+  name: 'Assaig',
+  status: 'open',
+  timeZone: 'Europe/Madrid',
+  currency: 'eur',
+  defaultVatRate: 10,
+  customerOrdering: { paused: false },
+  unpaidOrderLimits: { maxOpenOrders: 2, maxTotalCents: 3000 },
+  notices: { ageRestriction: 'Només per a majors de 18 anys', noWithdrawal: 'No hi ha dret de desistiment', notAnInvoice: 'Això no és una factura' },
 };
 
 const round = (number: number, kind: RoundKind, cardType: string, side: number): RoundPlan => ({ number, kind, cardType, side, line: [], bingo: [] });

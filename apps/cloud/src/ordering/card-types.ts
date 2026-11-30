@@ -26,7 +26,7 @@ export function readCardTypePrices(json: unknown): CardTypePrices {
   const parsed = CardTypesFile.safeParse(json);
   if (!parsed.success) return { ok: false, problem: 'card-types.json is not what apps/cards writes' };
   const prices = new Map<string, CardTypePrice>();
-  for (const t of parsed.data) prices.set(t.type, { priceCents: t.priceCents ?? null, ...(t.priceRule ? { priceRule: t.priceRule } : {}) });
+  for (const t of parsed.data) prices.set(t.type, { priceCents: t.priceCents ?? null, ...(t.priceRule === undefined ? {} : { priceRule: t.priceRule }) });
   return { ok: true, prices };
 }
 

@@ -4,7 +4,8 @@
 // latest wanted values count, so a retry always sends what the windows say then, never an older attempt's body.
 import * as z from 'zod';
 import { CARD_ENTRY_TYPES, type CardEntryType } from '@quina/protocol';
-import type { CardEntryPatch, EntryTarget, RequestOutcome } from './comandes.ts';
+import type { MenuEntryPatch } from '../../../../packages/comandes/index.ts';
+import type { EntryTarget, RequestOutcome } from './comandes.ts';
 import { ORDERING } from './config.ts';
 import type { OrderingLink } from './link.ts';
 import type { SaleAvailability, SaleWindow } from './sale-windows.ts';
@@ -71,7 +72,7 @@ export function wantedPatches(link: OrderingLink, windows: readonly SaleWindow[]
  * The PATCH body for these values: the price, for each of the entry's variants (a card entry has one), only when one is
  * known; a field without a value is left out (comandes's contract has no nulls).
  */
-export function patchBody(values: PatchValues, variantIds: readonly string[]): CardEntryPatch {
+export function patchBody(values: PatchValues, variantIds: readonly string[]): MenuEntryPatch {
   const priceCents = values.priceCents;
   if (priceCents === null || variantIds.length === 0) return { availability: values.availability };
   return { prices: { variants: variantIds.map((variantId) => ({ variantId, priceCents })) }, availability: values.availability };

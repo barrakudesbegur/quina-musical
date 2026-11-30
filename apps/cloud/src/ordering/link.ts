@@ -12,6 +12,7 @@
 // first Game starts with.
 import * as z from 'zod';
 import type { CardEntryType } from '@quina/protocol';
+import type { ClientKey } from '../../../../packages/comandes/index.ts';
 
 /**
  * Where comandes may be, since the PATCH carries the secret key there (the user's pick, 30 Nov): https on a host under
@@ -30,7 +31,7 @@ export function apiBaseProblem(value: string): string | null {
   } catch {
     return 'not a URL';
   }
-  if (url.username || url.password || url.search || url.hash) return 'no user, password, query or fragment';
+  if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') return 'no user, password, query or fragment';
   const host = url.hostname.toLowerCase();
   if (url.protocol === 'https:' && host.endsWith(`.${COMANDES_DOMAIN}`)) return null;
   if (url.protocol === 'http:' && LOCAL_HOSTS.has(host)) return null;
@@ -46,7 +47,7 @@ export const ApiBase = z
   .transform((value) => value.replace(/\/+$/, ''))
   .superRefine((value, ctx) => {
     const problem = apiBaseProblem(value);
-    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    if (problem !== null) ctx.addIssue({ code: 'custom', message: problem });
   });
 
 /**
@@ -66,7 +67,8 @@ const prefixed = (prefix: string) =>
 const ClientKey = z
   .string()
   .trim()
-  .regex(new RegExp(`^cpk_${CROCKFORD}{32}$`, 'u'), 'the client key: cpk_ and 32 lowercase letters and digits (never the secret csk_ key)');
+  .regex(new RegExp(`^cpk_${CROCKFORD}{32}$`, 'u'), 'the client key: cpk_ and 32 lowercase letters and digits (never the secret csk_ key)')
+  .transform((key): ClientKey => `cpk_${key.slice('cpk_'.length)}`);
 
 /** comandes's menu entry for each card type (CARD_ENTRY_TYPES): «Cartró normal», «Cartró especial». */
 const CardEntriesSchema = z.strictObject({ normal: prefixed('ent'), especial: prefixed('ent') }) satisfies z.ZodType<Record<CardEntryType, string>>;
@@ -88,5 +90,5 @@ export const linkKey = (gameId: string | null): string => `link:${gameId ?? ''}`
 
 /** Every problem with a body, one line each («cardEntries.normal: starts with ent_, …»). */
 export function linkIssues(error: z.ZodError): string[] {
-  return error.issues.map((issue) => `${issue.path.length ? `${issue.path.map(String).join('.')}: ` : ''}${issue.message}`);
+  return error.issues.map((issue) => `${issue.path.length > 0 ? `${issue.path.map(String).join('.')}: ` : ''}${issue.message}`);
 }

@@ -10,7 +10,7 @@ import { isAllowedPushEndpoint } from '../../src/ordering/push-endpoints.ts';
 import { outcomeOf, pushTopic, sendPush, type SendDeps, type VapidSigner } from '../../src/ordering/push-send.ts';
 import { KeyedRate } from '../../src/ordering/subscriptions-rate.ts';
 import { pushFor, stillWorthPushing } from '../../src/ordering/webhooks.ts';
-import type { WebhookOrder } from '../../src/ordering/webhooks-schema.ts';
+import type { OrderSummary } from '../../../../packages/comandes/index.ts';
 import { fakeBrowser } from '../support/push-browser.ts';
 
 const ORIGIN = 'https://quina.barrakudesbegur.org';
@@ -86,8 +86,21 @@ describe('readOrderPush', () => {
   });
 });
 
-function order(status: WebhookOrder['status']): WebhookOrder {
-  return { id: 'ord_01jabc', number: 4, status, handover: { kind: 'pickup' }, customerId: 'cus_01jabc' };
+function order(status: OrderSummary['status']): OrderSummary {
+  return {
+    id: 'ord_01jabc',
+    number: 4,
+    status,
+    channel: 'customer',
+    customerId: 'cus_01jabc',
+    handover: { kind: 'pickup' },
+    paymentState: 'paid',
+    refunded: false,
+    totalCents: 600,
+    balanceCents: 0,
+    updatedAt: '2026-12-27T20:00:00.000Z',
+    version: 2,
+  };
 }
 
 describe('pushFor', () => {

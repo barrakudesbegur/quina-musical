@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { replayJournal, type GamePlan, type GameRecord, type JournalEntry } from '@quina/protocol';
+import { problemType } from '../../../../packages/comandes/index.ts';
 import { OrderingRoom, type OrderingDeps } from '../../src/ordering/room.ts';
 import { SALE_REASONS } from '../../src/ordering/strings.ts';
-import { IDS, MENU, NIGHT_PLAN, ORDERING_LINK as LINK, nightJournal } from '../support/night-plan.ts';
+import { ASSAIG_EVENT, IDS, MENU, NIGHT_PLAN, ORDERING_LINK as LINK, nightJournal } from '../support/night-plan.ts';
 
 const CARD_TYPES_JSON = readFileSync(new URL('../fixtures/assets/cards/card-types.json', import.meta.url), 'utf8');
 
@@ -27,11 +28,12 @@ function fakeComandes() {
   let menuStatus = 200;
   let answer: (request: Sent) => Promise<Response> | Response = () => new Response(null, { status: 200 });
   const fetch: OrderingDeps['fetch'] = async (input, init) => {
-    const headers = Object.fromEntries(new Headers(init.headers).entries());
-    const request: Sent = { method: init.method ?? 'GET', url: input, headers, body: typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : null };
-    if (request.method === 'GET') reads.push(input);
-    if (request.method === 'GET' && input.endsWith('/menu') && menuStatus !== 200) return new Response(null, { status: menuStatus });
-    if (request.method === 'GET') return input.endsWith('/menu') ? Response.json(MENU) : Response.json({ id: IDS.assaig, name: 'Assaig' });
+    const url = input instanceof Request ? input.url : String(input);
+    const headers = Object.fromEntries(new Headers(init?.headers).entries());
+    const request: Sent = { method: init?.method ?? 'GET', url, headers, body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null };
+    if (request.method === 'GET') reads.push(url);
+    if (request.method === 'GET' && url.endsWith('/menu') && menuStatus !== 200) return new Response(null, { status: menuStatus });
+    if (request.method === 'GET') return url.endsWith('/menu') ? Response.json(MENU) : Response.json(ASSAIG_EVENT);
     requests.push(request);
     return answer(request);
   };
@@ -264,14 +266,14 @@ describe('the card entries’ PATCHes (D403)', () => {
   it('a failure that may pass is retried with the alarm, with backoff, until comandes takes it', async () => {
     const room = fakeRoom();
     let up = false;
-    room.comandes.answerWith(() => (up ? new Response(null, { status: 204 }) : new Response('{"code":"unavailable","title":"Down"}', { status: 503, headers: { 'content-type': 'application/problem+json' } })));
+    room.comandes.answerWith(() => (up ? new Response(null, { status: 204 }) : Response.json({ type: problemType('internal'), title: 'Down', status: 503, code: 'internal' }, { status: 503, headers: { 'content-type': 'application/problem+json' } })));
     room.ordering.saveLink(LINK);
     await room.settle();
     // First retry about 2 s later (equal jitter: between 1 and 2 s; the fake random gives the middle).
     assert.deepEqual(room.alarms, [room.now + 1500]);
     let status = await room.ordering.status();
     assert.deepEqual(status.retry, { attempt: 1, atMs: room.now + 1500 });
-    assert.equal(status.entries[0]?.last?.error, 'HTTP 503: unavailable · Down');
+    assert.equal(status.entries[0]?.last?.error, 'HTTP 503: internal · Down');
     assert.equal(status.entries[0]?.pending, true);
     // The alarm before it's due (the laptop's silence check): nothing sent, the retry's time back.
     assert.equal(await room.ordering.alarm(room.now), room.now + 1500);
@@ -456,6 +458,12 @@ describe('what Admin reads (GET /api/ordering/status)', () => {
     const status = await noSecret.ordering.status();
     assert.deepEqual(status.problems, [{ code: 'noSecretKey' }]);
     assert.deepEqual(status.entries.map((e) => e.pending), [true, true]);
+    // A secret that isn't comandes's (a Stripe key pasted by mistake) is as good as none: never sent.
+    const wrongSecret = fakeRoom({ secretKey: 'sk_test_not_comandes' });
+    wrongSecret.ordering.saveLink(LINK);
+    await wrongSecret.settle();
+    assert.equal(wrongSecret.comandes.patches().length, 0);
+    assert.deepEqual((await wrongSecret.ordering.status()).problems, [{ code: 'noSecretKey' }]);
 
     const noPlan = fakeRoom({ plan: null });
     noPlan.ordering.saveLink(LINK);

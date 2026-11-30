@@ -4,14 +4,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readOrderingConfig } from '@quina/protocol';
 import { OrderingLinkSchema, apiBaseProblem } from '../../src/ordering/link.ts';
-import { eventName, isTransient, patchCardEntry, retryAfter, type FetchFn } from '../../src/ordering/comandes.ts';
+import { eventName, isTransient, menuVariants, patchCardEntry, retryAfter, type FetchFn } from '../../src/ordering/comandes.ts';
 import { ORDERING } from '../../src/ordering/config.ts';
 import { EMPTY_SYNC, afterAttempt, patchBody, retryDelayMs, stalePatches, wantedPatches } from '../../src/ordering/sync.ts';
 import { readCardTypePrices } from '../../src/ordering/card-types.ts';
 import { SALE_REASONS } from '../../src/ordering/strings.ts';
 import { OrderingStatusSchema } from '../../src/ordering/api.ts';
 import { findRoute } from '../../src/domain/routes.ts';
-import { IDS, ORDERING_LINK } from '../support/night-plan.ts';
+import { problemType } from '../../../../packages/comandes/index.ts';
+import { ASSAIG_EVENT, IDS, MENU, ORDERING_LINK } from '../support/night-plan.ts';
 
 describe('the link (D404)', () => {
   it('takes comandes only on https under barrakudesbegur.org, or the local mock over http: the secret key goes nowhere else', () => {
@@ -60,13 +61,13 @@ describe('the link (D404)', () => {
 
 describe('the requests to comandes', () => {
   const target = { apiBase: 'https://comandes.barrakudesbegur.org/v1', eventId: 'evt_1', entryId: 'ent_1' };
-  const keys = { clientKey: 'cpk_1', secretKey: 'csk_1' };
+  const keys = { clientKey: 'cpk_1', secretKey: 'csk_1' } as const;
   const answering = (response: () => Response | Promise<Response>): FetchFn => () => Promise.resolve(response());
 
   it('the secret key is never sent to a host the link’s check refuses (a link stored before it, say): no request at all', async () => {
     const asked: string[] = [];
     const spy: FetchFn = (input) => {
-      asked.push(input);
+      asked.push(String(input));
       return Promise.resolve(new Response(null, { status: 200 }));
     };
     for (const apiBase of ['https://comandes.example.org/v1', 'http://comandes.barrakudesbegur.org/v1']) {
@@ -78,21 +79,38 @@ describe('the requests to comandes', () => {
     assert.deepEqual(asked, ['http://localhost:8711/v1/events/evt_1/menu/entries/ent_1']);
   });
 
-  it('a 2xx is taken', async () => {
+  it('a 2xx is taken: the entry comandes answers, or anything else (the cloud doesn’t read it)', async () => {
+    const [entry] = MENU.entries;
+    assert.deepEqual(await patchCardEntry(answering(() => Response.json(entry)), target, keys, { availability: { kind: 'available' } }), { ok: true, status: 200 });
     assert.deepEqual(await patchCardEntry(answering(() => new Response(null, { status: 204 })), target, keys, { availability: { kind: 'available' } }), { ok: true, status: 204 });
   });
 
   it('a problem+json error keeps its code, title and detail; 4xx needs a person, 5xx and 429 are retried', async () => {
-    const problem = JSON.stringify({ type: 'about:blank', code: 'forbidden', title: 'Out of scope', detail: 'ent_1 is not this key’s' });
+    const problem = JSON.stringify({ type: problemType('forbidden'), status: 403, code: 'forbidden', title: 'Out of scope', detail: 'ent_1 is not this key’s' });
     const forbidden = await patchCardEntry(answering(() => new Response(problem, { status: 403, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } });
     assert.deepEqual(forbidden, { ok: false, status: 403, error: 'HTTP 403: forbidden · Out of scope · ent_1 is not this key’s', transient: false, retryAfterMs: null });
     const busy = await patchCardEntry(answering(() => new Response('busy', { status: 429, headers: { 'retry-after': '7' } })), target, keys, { availability: { kind: 'available' } });
     assert.deepEqual(busy, { ok: false, status: 429, error: 'HTTP 429', transient: true, retryAfterMs: 7000 });
+    // comandes's own rateLimited problem: its retryAfterSeconds, when no header says otherwise.
+    const limited = JSON.stringify({ type: problemType('rateLimited'), status: 429, code: 'rateLimited', title: 'Too many requests', retryAfterSeconds: 12 });
+    assert.deepEqual(await patchCardEntry(answering(() => new Response(limited, { status: 429, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } }), {
+      ok: false,
+      status: 429,
+      error: 'HTTP 429: rateLimited · Too many requests',
+      transient: true,
+      retryAfterMs: 12_000,
+    });
+    // A code this client doesn't know keeps its own name.
+    const later = JSON.stringify({ type: 'https://comandes.barrakudesbegur.org/problems/later', status: 409, code: 'somethingNew', title: 'Later' });
+    const unknown = await patchCardEntry(answering(() => new Response(later, { status: 409, headers: { 'content-type': 'application/problem+json' } })), target, keys, { availability: { kind: 'available' } });
+    assert.deepEqual(unknown, { ok: false, status: 409, error: 'HTTP 409: somethingNew · Later', transient: false, retryAfterMs: null });
     for (const status of [408, 425, 429, 500, 502, 503, 504]) assert.equal(isTransient(status), true, String(status));
     for (const status of [400, 401, 403, 404, 409, 422]) assert.equal(isTransient(status), false, String(status));
   });
 
-  it('no answer in time is retried', async () => {
+  it('no answer, or none in time, is retried', async () => {
+    const offline: FetchFn = () => Promise.reject(new TypeError('fetch failed'));
+    assert.deepEqual(await patchCardEntry(offline, target, keys, { availability: { kind: 'available' } }), { ok: false, status: null, error: 'no answer: fetch failed', transient: true, retryAfterMs: null });
     const timeout: FetchFn = () => Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'));
     assert.deepEqual(await patchCardEntry(timeout, target, keys, { availability: { kind: 'available' } }), {
       ok: false,
@@ -111,8 +129,33 @@ describe('the requests to comandes', () => {
   });
 
   it('the event’s name, for Admin’s check', async () => {
-    assert.deepEqual(await eventName(answering(() => Response.json({ id: 'evt_1', name: 'Assaig', open: true })), target.apiBase, 'evt_1', keys), { ok: true, name: 'Assaig' });
+    assert.deepEqual(await eventName(answering(() => Response.json({ ...ASSAIG_EVENT, later: true })), target.apiBase, 'evt_1', keys), { ok: true, name: 'Assaig' });
     assert.deepEqual(await eventName(answering(() => new Response(null, { status: 404 })), target.apiBase, 'evt_1', keys), { ok: false, error: 'HTTP 404' });
+    assert.deepEqual(await eventName(answering(() => Response.json({ id: 'evt_1', name: 'Assaig' })), target.apiBase, 'evt_1', keys), { ok: false, error: 'comandes answered with something that isn’t an event' });
+  });
+
+  it('the menu’s variants by entry; a menu comandes’s contract doesn’t have is retried', async () => {
+    const menu = await menuVariants(answering(() => Response.json(MENU)), target.apiBase, 'evt_1', keys);
+    assert.ok(menu.ok);
+    assert.deepEqual([...menu.variants], [[IDS.normal, [IDS.normalVariant]], [IDS.otherNormal, [IDS.normalVariant]], [IDS.especial, [IDS.especialVariant]]]);
+    assert.deepEqual(await menuVariants(answering(() => Response.json({ entries: [] })), target.apiBase, 'evt_1', keys), {
+      ok: false,
+      status: 200,
+      error: 'comandes answered with something that isn’t a menu',
+      transient: true,
+      retryAfterMs: null,
+    });
+  });
+
+  it('every request names the app with the client key, the PATCH with the secret key too', async () => {
+    const seen: Headers[] = [];
+    const spy: FetchFn = (_input, init) => {
+      seen.push(new Headers(init?.headers));
+      return Promise.resolve(Response.json(MENU));
+    };
+    await menuVariants(spy, target.apiBase, 'evt_1', keys);
+    await patchCardEntry(spy, target, keys, { availability: { kind: 'available' } });
+    assert.deepEqual(seen.map((h) => [h.get('comandes-client'), h.get('authorization')]), [['cpk_1', null], ['cpk_1', 'Bearer csk_1']]);
   });
 });
 

@@ -251,6 +251,17 @@ describe('POST /hooks/comandes', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('reads a status or a handover comandes adds later as unknown: no push for the status, a pickup’s words for the handover', async () => {
+    const [orderId, customerId] = [newOrderId(), newCustomerId()];
+    const phone = await fakeBrowser(newEndpoint());
+    await follow(phone, customerId);
+    const later = await call(await orderHook('order.updated', summary(orderId, customerId, 'atTheDoor'), 1));
+    expect(await later.json()).toEqual({ ok: true, push: null });
+    const ready = await call(await orderHook('order.ready', summary(newOrderId(), customerId, 'ready', { number: 9, handover: { kind: 'locker', lockerId: 'L4' } }), 2));
+    expect(await ready.json()).toEqual({ ok: true, push: 'ready' });
+    expect((await pushesTo(phone)).map((p) => [p.notification.title, p.notification.body])).toEqual([['La 9 és llesta!', 'Passa a la barra']]);
+  });
+
   it('pushes «on its way», «preparing» (ready undone, as order.updated) and a cancellation, never its reason; nothing for a first placed, a handover or an expiry', async () => {
     const [orderId, customerId] = [newOrderId(), newCustomerId()];
     const phone = await fakeBrowser(newEndpoint());

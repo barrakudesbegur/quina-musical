@@ -10,12 +10,12 @@
 //   nothing. A first order.placed pushes nothing: the phone placed it and shows it.
 // - order.handed_over, order.payment_updated, order.expired and any other order.updated push nothing: the customer is
 //   at the bar, it's money, or nothing the customer waits for.
+import type { OrderStatus, OrderSummary, OrderWebhookType } from '../../../../packages/comandes/index.ts';
 import type { OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 import { ORDER_PUSHES } from './push-config.ts';
-import type { OrderStatus, OrderWebhookType, WebhookOrder } from './webhooks-schema.ts';
 
 /** The push a new webhook sends, given the order's status before it (null: the cloud hadn't heard of the order). */
-export function pushFor(type: OrderWebhookType, order: WebhookOrder, before: OrderStatus | null): OrderPushStatus | null {
+export function pushFor(type: OrderWebhookType, order: OrderSummary, before: OrderStatus | null): OrderPushStatus | null {
   switch (type) {
     case 'order.ready':
       return order.status === 'ready' ? 'ready' : null;

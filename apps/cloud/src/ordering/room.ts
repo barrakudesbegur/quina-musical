@@ -9,9 +9,10 @@
 // may pass. A night of D192's 12 rounds is about 25 syncs: each round's Intro and its Bingo, nothing else (no landing,
 // Check or Line changes a window). test/node/ordering-room.test.ts counts them. With the link off, nothing is written.
 import { CARD_ENTRY_TYPES, type GamePlan, type GameRecord, type JournalEntry, type OrderingConfig } from '@quina/protocol';
+import type { SecretKey } from '../../../../packages/comandes/index.ts';
 import type { LinkAnswer, LinkSave, OrderingProblem, OrderingStatus } from './api.ts';
 import { loadCardTypePrices, type CardTypePrices } from './card-types.ts';
-import { eventName, menuVariants, patchCardEntry, type EventCheck, type FetchFn, type MenuVariants, type RequestOutcome } from './comandes.ts';
+import { eventName, isSecretKey, menuVariants, patchCardEntry, type EventCheck, type FetchFn, type MenuVariants, type RequestOutcome } from './comandes.ts';
 import { ORDERING } from './config.ts';
 import { OrderingLinkSchema, linkIssues, linkKey, type OrderingLink } from './link.ts';
 import { saleWindows, type SaleWindows } from './sale-windows.ts';
@@ -125,9 +126,9 @@ export class OrderingRoom {
   /** /ordering.json: the current Game's comandes event while its link is on. */
   config(): OrderingConfig {
     const { link } = this.currentLink();
-    if (!link?.enabled) return { enabled: false };
+    if (link?.enabled !== true) return { enabled: false };
     const vapidPublicKey = this.deps.vapidPublicKey();
-    return { enabled: true, apiBase: link.apiBase, clientKey: link.clientKey, eventId: link.eventId, cardEntries: link.cardEntries, push: vapidPublicKey ? { vapidPublicKey } : null };
+    return { enabled: true, apiBase: link.apiBase, clientKey: link.clientKey, eventId: link.eventId, cardEntries: link.cardEntries, push: vapidPublicKey !== null && vapidPublicKey !== '' ? { vapidPublicKey } : null };
   }
 
   linkNow(): LinkAnswer {
@@ -157,7 +158,7 @@ export class OrderingRoom {
     const plan = this.deps.plan();
     const state = this.sync();
     const problems: OrderingProblem[] = [];
-    if (!this.deps.secretKey()) problems.push({ code: 'noSecretKey' });
+    if (this.secretKey() === null) problems.push({ code: 'noSecretKey' });
     let windows: SaleWindows | null = null;
     if (!plan) problems.push({ code: 'noPlan' });
     else {
@@ -166,7 +167,7 @@ export class OrderingRoom {
       else for (const cardType of CARD_ENTRY_TYPES) if ((prices.prices.get(cardType)?.priceCents ?? null) === null) problems.push({ code: 'noPrice', cardType });
       windows = this.windowsFor(plan, prices);
     }
-    const pending = new Set(link?.enabled && windows ? stalePatches(wantedPatches(link, windows.windows), state).map((p) => p.cardType) : []);
+    const pending = new Set(link?.enabled === true && windows !== null ? stalePatches(wantedPatches(link, windows.windows), state).map((p) => p.cardType) : []);
     return {
       nowMs: this.deps.now(),
       gameId,
@@ -204,7 +205,7 @@ export class OrderingRoom {
 
   private async loop(first: RunMode): Promise<void> {
     let mode: RunMode | null = first;
-    while (mode) {
+    while (mode !== null) {
       try {
         await this.attempt(mode === 'force');
       } catch (error) {
@@ -218,9 +219,9 @@ export class OrderingRoom {
   private async attempt(force: boolean): Promise<void> {
     const state = this.sync();
     const { link } = this.currentLink();
-    const secretKey = this.deps.secretKey();
+    const secretKey = this.secretKey();
     const plan = this.deps.plan();
-    if (!link?.enabled || !secretKey || !plan) {
+    if (link?.enabled !== true || secretKey === null || !plan) {
       this.settle(state);
       return;
     }
@@ -245,7 +246,7 @@ export class OrderingRoom {
   }
 
   /** One entry's PATCH. A price names the entry's variants, so an entry that isn't on the event's menu can't be priced. */
-  private async send(patch: WantedPatch, menu: MenuVariants | null, keys: { clientKey: string; secretKey: string }): Promise<RequestOutcome> {
+  private async send(patch: WantedPatch, menu: MenuVariants | null, keys: { clientKey: OrderingLink['clientKey']; secretKey: SecretKey }): Promise<RequestOutcome> {
     let variantIds: readonly string[] = [];
     if (patch.values.priceCents !== null && menu) {
       if (!menu.ok) return menu;
@@ -274,6 +275,12 @@ export class OrderingRoom {
     return saleWindows({ plan, record: this.deps.game(), cardTypes: CARD_ENTRY_TYPES, prices: prices.ok ? prices.prices : new Map() });
   }
 
+  /** The Worker's secret key, when it is one of comandes's (`csk_…`): anything else is as good as none. */
+  private secretKey(): SecretKey | null {
+    const key = this.deps.secretKey();
+    return key !== null && isSecretKey(key) ? key : null;
+  }
+
   private cardTypePrices(): Promise<CardTypePrices> {
     this.prices ??= loadCardTypePrices((path) => this.deps.fetchAsset(path));
     return this.prices;
@@ -299,7 +306,7 @@ export class OrderingRoom {
     if (this.syncCache) return this.syncCache;
     const body = this.deps.store.read(SYNC_KEY);
     const parsed = body === null ? null : SyncStateSchema.safeParse(parseJson(body));
-    this.syncCache = parsed?.success ? parsed.data : EMPTY_SYNC;
+    this.syncCache = parsed?.success === true ? parsed.data : EMPTY_SYNC;
     return this.syncCache;
   }
 

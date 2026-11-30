@@ -8,7 +8,7 @@ import { readOrderingConfig } from '@quina/protocol';
 import type { OrderingStatus } from '../../src/ordering/api.ts';
 import type { GameRoom } from '../../src/game-room.ts';
 import { roomOf } from '../../src/worker.ts';
-import { IDS, MENU, NIGHT_PLAN, ORDERING_LINK, nightJournal } from '../support/night-plan.ts';
+import { ASSAIG_EVENT, IDS, MENU, NIGHT_PLAN, ORDERING_LINK, nightJournal } from '../support/night-plan.ts';
 import { BASE, getJson, laptop, upload } from './clients.ts';
 
 interface Patch {
@@ -28,7 +28,7 @@ beforeEach(() => {
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.host !== 'comandes-staging.barrakudesbegur.org') return realFetch(input, init);
-    if (request.method === 'GET') return url.pathname.endsWith('/menu') ? Response.json(MENU) : Response.json({ id: IDS.assaig, name: 'Assaig' });
+    if (request.method === 'GET') return url.pathname.endsWith('/menu') ? Response.json(MENU) : Response.json(ASSAIG_EVENT);
     comandes.patches.push({ url: request.url, body: await request.json(), headers: request.headers });
     return new Response(null, { status: comandes.answer });
   });

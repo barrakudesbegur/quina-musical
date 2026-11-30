@@ -5,8 +5,9 @@
 // - `POST /push/subscriptions` `{ eventId, customerId, subscription }`: a phone follows a customer's orders at an event.
 //   `DELETE /push/subscriptions` `{ eventId, customerId, endpoint }`: it stops.
 // Their rows are in D1 (ORDERING_DB, push-store.ts), never in the GameRoom: these routes never wake it.
+import { ORDER_WEBHOOK_TYPES, WebhookPayloadSchema, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
 import { verifyWebhook, WEBHOOK_HEADERS } from '../../../../packages/comandes/webhooks.ts';
-import { buildOrderPush, type OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
+import { buildOrderPush, type OrderPushHandover, type OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 import { ORDER_PUSHES } from './push-config.ts';
 import { importVapidKey } from './push-crypto.ts';
 import { pushTopic, sendPush, type PushResult, type VapidSigner } from './push-send.ts';
@@ -14,7 +15,6 @@ import { PushStore, type PushLink } from './push-store.ts';
 import { SubscribeBody, subscriptionId, UnsubscribeBody } from './subscriptions.ts';
 import { KeyedRate } from './subscriptions-rate.ts';
 import { pushFor, stillWorthPushing } from './webhooks.ts';
-import { isOrderWebhookType, OrderWebhookData, WebhookEnvelope, type OrderWebhookType, type WebhookOrder } from './webhooks-schema.ts';
 
 /** What these routes need of the Worker's environment (wrangler.jsonc, and the secrets). */
 export interface OrderingPushEnv {
@@ -66,14 +66,47 @@ async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: Execu
   const nowMs = Date.now();
   const verified = await verifyWebhook({ headers: request.headers, body, secret, nowSec: Math.floor(nowMs / 1000) });
   if (!verified.ok) return problem(401, verified.reason, 'not a webhook signed by comandes');
-  const envelope = WebhookEnvelope.safeParse(parseJson(body));
-  if (!envelope.success) return problem(400, 'invalidBody', 'not a comandes webhook body', envelope.error.issues);
-  const { type, timestamp, eventId, seq, data } = envelope.data;
-  // menu.entry_updated, event.updated, webhook.test and any type added later: nothing to do here.
-  if (!isOrderWebhookType(type)) return json({ ok: true, ignored: type });
-  const parsed = OrderWebhookData.safeParse(data);
-  if (!parsed.success) return problem(422, 'invalidOrder', `${type}: data.order is not as expected`, parsed.error.issues);
-  const { order } = parsed.data;
+  const raw = parseJson(body);
+  const payload = WebhookPayloadSchema.safeParse(raw);
+  if (!payload.success) {
+    // Which type the body says it is decides who's wrong: an order webhook the cloud can't read is retried (422); a type
+    // the cloud does nothing with is acknowledged whatever it carries, so it never holds up the webhooks behind it.
+    const type = typeOf(raw);
+    if (type === null) return problem(400, 'invalidBody', 'not a comandes webhook body', payload.error.issues);
+    if (isOrderWebhookType(type)) return problem(422, 'invalidOrder', `${type}: not a comandes order webhook`, payload.error.issues);
+    return json({ ok: true, ignored: type });
+  }
+  const hook = payload.data;
+  switch (hook.type) {
+    // menu.entry_updated, event.updated, webhook.test and any type added later: nothing to do here.
+    case 'menu.entry_updated':
+    case 'event.updated':
+    case 'webhook.test':
+      return json({ ok: true, ignored: hook.type });
+    case 'unknown':
+      return json({ ok: true, ignored: hook.rawType });
+    case 'order.placed':
+    case 'order.ready':
+    case 'order.taken':
+    case 'order.handed_over':
+    case 'order.cancelled':
+    case 'order.payment_updated':
+    case 'order.expired':
+    case 'order.updated':
+      return orderWebhook(request, env, ctx, hook, nowMs);
+    default: {
+      const unknown: never = hook;
+      throw new Error(`no rule for webhook ${JSON.stringify(unknown)}`);
+    }
+  }
+}
+
+type OrderWebhook = Extract<WebhookPayload, { type: OrderWebhookType }>;
+
+/** An order webhook, read: dropped when a duplicate or stale, else recorded, and its push sent after the answer. */
+async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: ExecutionContext, hook: OrderWebhook, nowMs: number): Promise<Response> {
+  const { type, timestamp, eventId, seq, data } = hook;
+  const { order } = data;
 
   const store = new PushStore(env.ORDERING_DB);
   const hookId = request.headers.get(WEBHOOK_HEADERS.id) ?? '';
@@ -98,7 +131,7 @@ async function receiveWebhook(request: Request, env: OrderingPushEnv, ctx: Execu
 interface OrderPushWork {
   type: OrderWebhookType;
   eventId: string;
-  order: WebhookOrder;
+  order: OrderSummary;
   push: OrderPushStatus;
   atMs: number;
   origin: string;
@@ -112,7 +145,7 @@ async function pushOrder(env: OrderingPushEnv, store: PushStore, work: OrderPush
   const links = await store.linksOf(work.eventId, order.customerId, Date.now());
   if (links.length === 0) return;
   const message = buildOrderPush(
-    { status: push, eventId: work.eventId, orderId: order.id, number: order.number ?? null, handover: order.handover.kind, atMs: work.atMs },
+    { status: push, eventId: work.eventId, orderId: order.id, number: order.number ?? null, handover: pushHandover(order.handover.kind), atMs: work.atMs },
     work.origin,
     env.EDITION,
   );
@@ -126,6 +159,23 @@ async function pushOrder(env: OrderingPushEnv, store: PushStore, work: OrderPush
     if (result.outcome === 'gone' || result.outcome === 'invalid') await store.removeSubscription(link.subId);
   }
   await store.touch(reached, Date.now());
+}
+
+/**
+ * How the push says to get the order. A handover kind this cloud doesn't know yet reads as a pickup («Passa a la barra»):
+ * the order is ready either way, and the bar is where a customer can always ask.
+ */
+function pushHandover(kind: OrderSummary['handover']['kind']): OrderPushHandover {
+  return kind === 'unknown' ? 'pickup' : kind;
+}
+
+function isOrderWebhookType(type: string): type is OrderWebhookType {
+  return ORDER_WEBHOOK_TYPES.some((known) => known === type);
+}
+
+/** The `type` a body says it is, whatever else it holds; null when it isn't an object with a string `type`. */
+function typeOf(raw: unknown): string | null {
+  return typeof raw === 'object' && raw !== null && 'type' in raw && typeof raw.type === 'string' ? raw.type : null;
 }
 
 /** `POST /push/subscriptions`: a phone follows a customer. 201 linked, 200 renewed; 409 over a cap; 429. */

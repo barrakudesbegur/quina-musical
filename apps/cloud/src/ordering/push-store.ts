@@ -3,8 +3,8 @@
 // Rows come back through zod: D1 hands out untyped records. Every statement goes through run(), whose meta says what it
 // read and wrote (the tests count the rows an order writes).
 import { z } from 'zod';
+import { ORDER_STATUSES, type OrderStatus } from '../../../../packages/comandes/index.ts';
 import { ORDER_PUSHES } from './push-config.ts';
-import { OrderStatus } from './webhooks-schema.ts';
 
 /** One phone following one customer at one comandes event. */
 export interface PushLink {
@@ -35,7 +35,9 @@ export type RecordedUpdate = { outcome: 'new'; before: OrderStatus | null } | { 
 
 export type AddLinkOutcome = 'added' | 'renewed' | 'tooManyForCustomer' | 'tooManyForSubscription';
 
-const ReturnedBefore = z.object({ prev_status: OrderStatus.nullable() });
+/** A status as recordOrderUpdate stored it: one of comandes's, or 'unknown' for one this cloud doesn't know yet. */
+const StoredStatus = z.enum([...ORDER_STATUSES, 'unknown']);
+const ReturnedBefore = z.object({ prev_status: StoredStatus.nullable() });
 const KnownSeq = z.object({ seq: z.int() });
 const LinkRow = z.object({
   event_id: z.string(),

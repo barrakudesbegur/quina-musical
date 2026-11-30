@@ -6,7 +6,12 @@
 import { z } from 'zod';
 import { base64UrlEncode, decodePushKeys } from './push-crypto.ts';
 import { isAllowedPushEndpoint } from './push-endpoints.ts';
-import { comandesId } from './webhooks-schema.ts';
+
+/**
+ * comandes's ids, as the phone sends them: a prefix, then a ULID in lowercase Crockford base32 (@comandes/domain ids.ts
+ * › idPattern). Checked strictly here, since this route is public: a link is only ever made for a real-looking id.
+ */
+const comandesId = (prefix: 'evt' | 'cus'): z.ZodString => z.string().regex(new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$`, 'u'), `a ${prefix}_ id`);
 
 const Endpoint = z.string().refine(isAllowedPushEndpoint, 'an https endpoint of a known push service (FCM, Mozilla, Apple, WNS)');
 
