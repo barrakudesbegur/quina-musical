@@ -3029,8 +3029,11 @@ export class Show {
   }
 
   // Choose the next song's hook as soon as it is decoded, and ask for its Blend render (B's bars before the
-  // hook stretched to the current song's tempo) when the two tempos can be matched.
+  // hook stretched to the current song's tempo) when the two tempos can be matched. Not once the Queue has nothing to
+  // come (F73: a won round's Celebration, out of play): its next song never plays, and the pick would spend a draw of
+  // the Game's random stream, which the next round's Shuffle reads.
   prepareNext() {
+    if (!this.queueAhead()) return;
     const nextId = this.queue[this.position + 1];
     if (nextId == null) return;
     const analysis = this.env.analysis(nextId);
@@ -4902,8 +4905,10 @@ export class Show {
     this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), locked: this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft() });
   }
 
-  /** `decodeAt`: a landing's, whose new decodes wait until it is past (ENGINE.decodeAfterLandingSec). */
+  /** `decodeAt`: a landing's, whose new decodes wait until it is past (ENGINE.decodeAfterLandingSec). Nothing once the
+   * Queue has nothing to come (F73): the ended round's songs are never needed again. */
   prefetch(decodeAt: number | null = null) {
+    if (!this.queueAhead()) return;
     const ids = [this.queue[this.position], this.queue[this.position + 1], this.queue[this.position + 2]].filter((id) => id != null);
     // An open Suspense teases the songs it hovers over: their audio stays decoded too.
     for (const id of this.suspense?.hover ?? []) if (!ids.includes(id)) ids.push(id);

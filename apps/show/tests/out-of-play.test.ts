@@ -21,7 +21,8 @@ import {
 } from '@quina/protocol';
 import { FLOW } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
-import type { Effect } from '../engine/src/show/show.ts';
+import type { Effect, Env } from '../engine/src/show/show.ts';
+import { seededRandom as seededRandomFrom } from '../engine/src/rng.ts';
 import { setup, songs, allCards, type Harness } from './support/harness.ts';
 
 const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMap((e) => (e.type === 'journal' ? [e.entry] : []));
@@ -49,9 +50,9 @@ function planOf(kinds: RoundKind[]): GamePlan {
 }
 const NIGHT = planOf(['normal', 'desgraciat', 'normal']);
 
-/** The doors of a night on QUEUE, with `plan` (none: a dev run). */
-function doors(plan: GamePlan | null = NIGHT): Harness {
-  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: false });
+/** The doors of a night on QUEUE, with `plan` (none: a dev run) and the runtime's `env` hooks. */
+function doors(plan: GamePlan | null = NIGHT, env: Partial<Env> = {}): Harness {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: false, env });
   if (plan) h.show.setPlan(plan);
   h.send('unlock');
   return h;
@@ -287,4 +288,55 @@ test('the round after comes from the plan, null past its last round; the Break a
   assert.equal(breakSecAfter(plan, 1, 99), 3 * 60, 'the planned Interval');
   assert.equal(breakSecAfter(plan, 2, 99), 10 * 60, 'a Throw planned there is its length');
   assert.equal(breakSecAfter(null, 2, 99), 99, 'no plan: the fallback');
+});
+
+dataTest("no work on a finished Queue: from a Bingo's Celebration to the next Shuffle, no hook picked, no draw of the Game's random stream, nothing decoded", () => {
+  let draws = 0;
+  const random = seededRandomFrom(3);
+  // The song after the Bingo is still decoding as the round ends (on the night its decode waits past the landing).
+  const after = QUEUE[14];
+  let decoding = true;
+  const h = setup({
+    seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: false,
+    decoded: (id) => !(decoding && id === after), env: { random: () => (draws++, random()) },
+  });
+  h.show.setPlan(NIGHT);
+  h.send('unlock');
+  toBingo(h);
+  assert.equal(h.show.queue[h.show.position + 1], after);
+  const from = h.log.length;
+  const drawn = draws;
+  decoding = false;
+  h.advance(20);
+  h.send('interval');
+  h.advance(60);
+  h.send('roundIntro', { number: 2, kind: 'desgraciat', cardType: 'especial', side: 1 });
+  h.advance(10);
+  const between = h.log.slice(from);
+  assert.deepEqual(between.filter((e) => e.type === 'prefetch' || e.type === 'prepareBlend').map((e) => e.type), [], 'nothing decoded or rendered for songs that never come');
+  assert.equal(draws, drawn, 'no draw: the next Shuffle reads the stream where the round left it');
+  assert.equal(h.show.nextHook, null, 'no hook picked for a song that never plays');
+  // A restart in the Break decodes none of the ended round's songs either.
+  h.send('back');
+  assert.equal(h.show.scene, 'interval');
+  const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', restore: replayJournal(journalOf(h.log)), startSec: 0.5 });
+  assert.deepEqual(r.log.filter((e) => e.type === 'prefetch'), [], 'a restart in a Break');
+  // The next round's Shuffle decodes its own songs.
+  h.send('roundIntro', { number: 2, kind: 'desgraciat', cardType: 'especial', side: 1 });
+  assert.ok(h.send('newRound').some((e) => e.type === 'prefetch'));
+});
+
+dataTest("a late Claim pressed just before a Bingo's Celebration flows into the Break keeps the Game out of the Break until its Check is done", () => {
+  const h = doors();
+  toBingo(h);
+  h.advance(FLOW.celebration.toIntervalSec - 0.1);
+  assert.equal(h.show.scene, 'celebration');
+  assert.deepEqual(rejected(h.send('claim', { cardId: card!.id + 1, kind: 'bingo' })), []);
+  h.advance(1);
+  assert.equal(h.show.scene, 'check', 'its Check, not the Break');
+  h.checkAll();
+  h.until(() => h.show.scene !== 'check', 30);
+  assert.equal(h.show.scene, 'celebration', 'its fail over, the Celebration comes back');
+  h.until(() => h.show.scene === 'interval', FLOW.celebration.toIntervalSec + 5);
+  assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
 });
