@@ -27,9 +27,12 @@ export interface RequestLike {
   readonly mode: string;
 }
 
-/** The player's own pages: the root (also last year's /?c=123 links) and this or any edition's card links (/26/123). */
+/**
+ * The player's own pages: the root (also last year's /?c=123 links), this or any edition's card links (/26/123) and
+ * its table links (/26/t/k7m2q, D406: the router's `table` route, a last part of up to 32 characters).
+ */
 export function isPlayerPage(path: string): boolean {
-  return path === '/' || path === '/index.html' || /^\/\d{2}(?:\/\d{0,4})?\/?$/.test(path);
+  return path === '/' || path === '/index.html' || /^\/\d{2}(?:\/\d{0,4})?\/?$/.test(path) || /^\/\d{2}\/t\/[^/]{1,32}\/?$/.test(path);
 }
 
 const passesThrough = (path: string): boolean =>
