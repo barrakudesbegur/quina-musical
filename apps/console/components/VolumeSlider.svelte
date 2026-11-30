@@ -1,13 +1,15 @@
 <!--
   One volume slider (logic/volumes.ts; D139, D157–D159): a sound the engine mixes, 0–150 %, with a mark at its default
-  and its value (the Slider, B10: − and + step 1%, Page Up / Down 10). A drag calls `onvolume` on every step, at once
-  (the parent sends `setVolume`; the engine journals once the sliders are still); while the finger is down the slider
-  shows the finger's value, then the engine's (`volumes`). Used by the menu's volume sliders and the sound test
-  (D229). Hook: data-testid="volume-<key>" (and the sound test's own, `testid`).
+  and its value (the Slider, B10: − and + step 1%, Page Up / Down 10). A drag calls `onvolume` (the parent sends
+  `setVolume`; the engine journals once the sliders are still) for its first step at once, then at most every 100 ms
+  with the latest value (LatestEvery), and with the last one when the finger lifts (− and + at once); while the finger
+  is down the slider shows the finger's value, then the engine's (`volumes`). Used by the menu's volume sliders and the
+  sound test (D229). Hook: data-testid="volume-<key>" (and the sound test's own, `testid`).
 -->
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import type { VolumeKey } from '@quina/protocol';
-  import { sliderPercent, volumeRow } from '../logic/volumes.ts';
+  import { LatestEvery, sliderPercent, volumeRow } from '../logic/volumes.ts';
   import { S } from '../strings.ts';
   import Slider from '../../../packages/ui/components/Slider.svelte';
 
@@ -29,11 +31,22 @@
   const row = $derived(volumeRow(key, volumes, draft));
   const text = $derived(S.volumes.keys[key]);
 
+  /** The drag's `setVolume`s, latest wins (VOLUME_SEND_EVERY_MS). */
+  const sender = new LatestEvery<number>((percent) => onvolume(key, percent));
+  // A slider that goes mid-drag (the menu closes) still sends its last value.
+  onDestroy(() => sender.flush());
+
   function oninput(value: number): void {
     const percent = sliderPercent(key, value);
     if (percent === null) return;
     draft = percent;
-    onvolume(key, percent);
+    sender.push(percent);
+  }
+
+  /** The finger lifted (or − / +, Page Up / Down): the last value now. */
+  function onchange(): void {
+    sender.flush();
+    draft = null;
   }
 </script>
 
@@ -51,5 +64,5 @@
   {disabled}
   data-testid={testid ?? `volume-${key}`}
   {oninput}
-  onchange={() => (draft = null)}
+  {onchange}
 />
