@@ -5,6 +5,7 @@
 // 30 s, with jitter, and start again only after a minute up; to the laptop's relay they stay as short as before.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { FLOOD_CLOSE } from '@quina/protocol';
 import { Backoff, RECONNECT, WebSocketTransport, type ReconnectPolicy } from '../engine/src/net/websocket.ts';
 import { advance, fakeWebSocket, gaps, serverDown, type FakeServer, type FakeWorld } from './support/fake-websocket.ts';
 
@@ -35,6 +36,34 @@ test('a connection that stayed up the stable time starts the waits again; a shor
   assert.equal(backoff.closed(1000 + 59_000), 8000, 'up 59 s: the next wait still grows');
   backoff.opened(100_000);
   assert.equal(backoff.closed(100_000 + 60_000), 500, 'up a minute: from the first wait again');
+});
+
+test('a flood close (4429) waits the longest at once, however long the socket was up, and is never the stable reset', () => {
+  const cloud = new Backoff(RECONNECT.cloud, () => 1);
+  cloud.opened(0);
+  assert.equal(cloud.closed(3_600_000, FLOOD_CLOSE), 30_000, 'up an hour, then cut for flooding: 30 s, not 0.5 s');
+  cloud.opened(3_630_000);
+  assert.equal(cloud.closed(3_635_000), 30_000, 'a short connection after it: still the longest');
+  cloud.opened(3_700_000);
+  assert.equal(cloud.closed(3_760_000), 500, 'one that held a minute starts again');
+  const lan = new Backoff(RECONNECT.lan, () => 1);
+  lan.opened(0);
+  assert.equal(lan.closed(10, FLOOD_CLOSE), 5000, "the LAN's longest (the relay never sends it)");
+  const shortest = new Backoff(RECONNECT.cloud, () => 0);
+  assert.equal(shortest.closed(0, FLOOD_CLOSE), 15_000, 'with jitter: between half of it and all of it');
+});
+
+test('toward the cloud, a socket cut for flooding after an hour comes back 30 s later, not within 0.5 s', (t) => {
+  // An hour up, then the cloud closes it with 4429; the next holds 5 s and drops; the next holds 61 s.
+  const holds = [3_600_000, 5000, 61_000, 61_000];
+  start(t, RECONNECT.cloud, (socket) => {
+    const i = world.tries.length - 1;
+    setTimeout(() => socket.accept(), 20);
+    setTimeout(() => socket.close(i === 0 ? FLOOD_CLOSE : 1006), 20 + (holds[i] ?? 61_000));
+  });
+  advance(t, 3_600_000 + 30_000 + 5000 + 30_000 + 61_000 + 1000);
+  // The old waits started again after a minute up, so the flood was back 0.5 s later.
+  assert.deepEqual(gaps(world.tries), [3_600_020 + 30_000, 5020 + 30_000, 61_020 + 500]);
 });
 
 test('toward the cloud, a server that is down: about 160 tries an hour, not 720', (t) => {

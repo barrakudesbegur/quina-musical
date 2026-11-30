@@ -7,7 +7,7 @@ import { Backoff, resumeDelayMs } from '../../../../player/feed/backoff.ts';
 import { CloudFeed, cloudFeedUrl, defaultFeedBase, type SocketLike, type Timers, type VisibilitySource } from '../../../../player/feed/cloud-feed.ts';
 import type { FeedUpdate } from '../../../../player/feed/feed.ts';
 import { FeedFollower } from '../../../../player/feed/follow.ts';
-import { emptyPublicState, PUBLIC_FEED, type PublicChange, type PublicDelta, type PublicSnapshot } from '../../../../player/feed/public.ts';
+import { emptyPublicState, FLOOD_CLOSE, PUBLIC_FEED, type PublicChange, type PublicDelta, type PublicSnapshot } from '../../../../player/feed/public.ts';
 
 const snapshot = (seq: number, nowMs = 10_000): PublicSnapshot => ({ v: 1, type: 'public.state', seq, nowMs, state: { ...emptyPublicState('26'), gameId: 'g' } });
 const delta = (seq: number, changes: PublicChange[], nowMs = 10_000): PublicDelta => ({ v: 1, type: 'public.delta', seq, nowMs, changes });
@@ -83,7 +83,7 @@ class FakeSocket implements SocketLike {
   closed = false;
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
   onerror: (() => void) | null = null;
   readonly url: string;
   constructor(url: string) {
@@ -96,10 +96,11 @@ class FakeSocket implements SocketLike {
   send(message: unknown) {
     this.onmessage?.({ data: JSON.stringify(message) });
   }
-  close() {
+  /** Closed by the page (a browser's 1005) or by the cloud with `code`. */
+  close(code = 1005) {
     this.closed = true;
     this.readyState = 3;
-    this.onclose?.();
+    this.onclose?.({ code });
   }
 }
 
@@ -251,6 +252,21 @@ test('CloudFeed: a connection that held a minute comes back within 1 s; one that
   assert.equal(hold(PUBLIC_FEED.reconnectStableMs - 1000), 15_000, 'up 59 s: the sixth failure in a row');
   assert.equal(hold(PUBLIC_FEED.reconnectStableMs), 500, 'up a minute: within 1 s');
   assert.equal(hold(PUBLIC_FEED.reconnectStableMs), 500, 'and again');
+});
+
+test('CloudFeed: a socket the cloud cut for flooding (4429) waits up to the 30 s ceiling, even after an hour up', () => {
+  const f = setup();
+  f.feed.start();
+  f.sockets[0].open();
+  f.sockets[0].send(snapshot(1));
+  f.advance(3_600_000);
+  f.sockets[0].close(FLOOD_CLOSE);
+  assert.equal(f.timers.pending[0].ms, 15_000, 'random 0.5 × 30 s, where an hour up would have been 0.5 × 1 s');
+  assert.equal(failNextTry(f), 15_000);
+  assert.equal(f.timers.pending[0].ms, 15_000, 'the failures after it carry on from the ceiling');
+  const max = new Backoff(() => 0.999999);
+  max.ended(0, FLOOD_CLOSE);
+  assert.equal(max.next(), 29_999, 'never past the ceiling');
 });
 
 test('CloudFeed reconnects after 0–2 s when back in the foreground with a dead or old socket', () => {

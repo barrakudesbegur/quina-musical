@@ -44,10 +44,11 @@ export class FakeSocket {
     this.emit('error', {});
   }
 
-  close(): void {
+  /** Closed by the page (no code: a browser's 1005) or by the server with `code`. */
+  close(code = 1005): void {
     if (this.readyState === 3) return;
     this.readyState = 3;
-    this.emit('close', {});
+    this.emit('close', { code });
   }
 
   send(text: string): void {

@@ -14,3 +14,4 @@ export * from './edition.ts';
 export * from './drum.ts';
 export * from './projector.ts';
 export * from './app.ts';
+export * from './close-codes.ts';

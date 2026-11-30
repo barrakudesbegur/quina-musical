@@ -2,8 +2,9 @@
 // hello, no heartbeat, no polling (the free tier's budget). It gets a snapshot on every connection, then
 // deltas; a seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s, up
 // to 3 min after 10 failures in a row, so a cloud that stays down isn't flooded); a connection that ends within a
-// minute of its snapshot is one more failure, so a room that accepts and drops isn't flooded either. Coming back to
-// the foreground reconnects after 0–2 s of jitter whatever the backoff has reached.
+// minute of its snapshot is one more failure, so a room that accepts and drops isn't flooded either, and one the cloud
+// cut for flooding (FLOOD_CLOSE) waits the 30 s ceiling. Coming back to the foreground reconnects after 0–2 s of
+// jitter whatever the backoff has reached.
 //
 // UNTESTED AGAINST THE REAL CLOUD until it is deployed; tests/ui/player/cloud-feed.test.ts drives it with a
 // fake socket, and `npx wrangler dev` in cloud/ serves the real endpoint locally (ws://localhost:8787/feed).
@@ -18,7 +19,7 @@ export interface SocketLike {
   readonly readyState: number;
   onopen: (() => void) | null;
   onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((event: { code: number }) => void) | null;
   onerror: (() => void) | null;
   close(): void;
 }
@@ -156,10 +157,10 @@ export class CloudFeed implements PlayerFeed {
     socket.onmessage = (event) => {
       if (socket === this.socket) this.receive(String(event.data));
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (socket !== this.socket) return;
       this.socket = null;
-      this.backoff.ended(this.clockNow());
+      this.backoff.ended(this.clockNow(), event.code);
       if (this.connection.set(false)) this.emit();
       if (this.started) this.scheduleRetry(this.backoff.next());
     };

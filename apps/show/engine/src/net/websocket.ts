@@ -1,5 +1,6 @@
 // The relay's WebSocket for a page: the Transport (net/bus.ts) a browser connects its Bus through. Kept apart from
 // bus.ts, which the engine's core imports and which touches no browser global (runtime/, D348).
+import { FLOOD_CLOSE } from '@quina/protocol';
 import type { Transport, TransportHandlers } from './bus.ts';
 
 /** The relay's WebSocket on this page's host (`/ws`). */
@@ -34,7 +35,8 @@ export const RECONNECT = Object.freeze({
 /**
  * A socket's waits between tries: each is a ceiling that doubles per failure from `firstMs` to `maxMs`, with equal
  * jitter (half of it fixed, the other half random), so pages that lost the same server come back spread out and never
- * later than the ceiling. Pure: the caller says when the socket opened and closed.
+ * later than the ceiling. A FLOOD_CLOSE (the cloud cut the socket for sending far too much) goes straight to `maxMs`,
+ * however long the socket was up. Pure: the caller says when the socket opened and closed.
  */
 export class Backoff {
   private readonly policy: ReconnectPolicy;
@@ -52,10 +54,13 @@ export class Backoff {
     this.openedAtMs = nowMs;
   }
 
-  /** The socket closed at `nowMs` (or never opened): the wait before the next try, in ms. */
-  closed(nowMs: number): number {
+  /** The socket closed at `nowMs` (or never opened), with its close `code`: the wait before the next try, in ms. */
+  closed(nowMs: number, code?: number): number {
     const { firstMs, maxMs, stableMs } = this.policy;
-    if (this.openedAtMs !== null && nowMs - this.openedAtMs >= stableMs) this.failures = 0;
+    // A flood: the longest wait now and for the failures after it; never the stable reset, which a loop that ran a
+    // while would otherwise earn.
+    if (code === FLOOD_CLOSE) this.failures = Math.max(this.failures, Math.ceil(Math.log2(maxMs / firstMs)));
+    else if (this.openedAtMs !== null && nowMs - this.openedAtMs >= stableMs) this.failures = 0;
     this.openedAtMs = null;
     const ceilingMs = Math.min(maxMs, firstMs * 2 ** this.failures);
     if (ceilingMs < maxMs) this.failures++;
@@ -88,9 +93,9 @@ export class WebSocketTransport implements Transport {
         handlers.open();
       });
       socket.addEventListener('message', (event: MessageEvent<unknown>) => handlers.message(String(event.data)));
-      socket.addEventListener('close', () => {
+      socket.addEventListener('close', (event: CloseEvent) => {
         handlers.close();
-        setTimeout(open, backoff.closed(Date.now()));
+        setTimeout(open, backoff.closed(Date.now(), event.code));
       });
       socket.addEventListener('error', () => socket.close());
     };
