@@ -1,0 +1,197 @@
+// The laptop link when its own disk or a handler fails: a local plan offered once per connection when its file can't be
+// removed (review #9: link.plan ↔ cloud.plan on every round trip), a journal copy the disk refuses still uploaded, and a
+// handler that throws logged, never the end of the process (the supervisor restarted it into the same message forever).
+// A fake relay and a fake cloud that answers like the GameRoom, no wrangler.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
+import { PROTOCOL_VERSION } from '@quina/protocol';
+import { CloudLink } from '../../laptop/link.ts';
+import { JournalCopy } from '../../laptop/journal-copy.ts';
+import { LOCAL_PLAN_FILE } from '../../../show/relay/plan.ts';
+import { fakeRelay } from '../../loadtest/fake-relay.ts';
+import { freePort } from '../../loadtest/dev-server.ts';
+import { JournalBuilder } from '../support/journal-builder.ts';
+import { PLAN } from '../support/plan.ts';
+import { tempDir } from '../support/temp.ts';
+
+const v = PROTOCOL_VERSION;
+/** Folder permissions don't stop root: these tests need an ordinary user (as on the laptop and in CI). */
+const asRoot = process.getuid?.() === 0;
+
+async function until(what: string, check: () => boolean, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+type Message = { type: string } & Record<string, unknown>;
+
+/**
+ * A stand-in cloud: it records what the laptop sends and answers as the GameRoom would: a welcome to a hello, an ack to
+ * each upload (the cloud has them all), and to a link.plan its own plan back (it keeps its newer one).
+ */
+async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }) {
+  const port = await freePort();
+  const received: Message[] = [];
+  const sockets = new Set<ServerSocket>();
+  const wss = new WebSocketServer({ noServer: true });
+  const server = http.createServer((_req, res) => void res.writeHead(404).end());
+  const send = (ws: ServerSocket, message: object) => ws.send(JSON.stringify({ v, nowMs: Date.now(), ...message }));
+  server.on('upgrade', (req, socket, head) => {
+    if (req.url !== '/ws/show') return socket.destroy();
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      sockets.add(ws);
+      ws.on('close', () => sockets.delete(ws));
+      ws.on('message', (data) => {
+        const m = JSON.parse(String(data)) as Message;
+        received.push(m);
+        if (m.type === 'link.hello') {
+          send(ws, { type: 'cloud.welcome', edition: '26', gameId: m.gameId, ackSeq: 0, current: null });
+          send(ws, { type: 'cloud.plan', ...cloudPlan });
+        }
+        if (m.type === 'link.journal') {
+          const entries = m.entries as { seq: number }[];
+          send(ws, { type: 'cloud.ack', gameId: m.gameId, ackSeq: entries.at(-1)?.seq ?? 0 });
+        }
+        if (m.type === 'link.plan') send(ws, { type: 'cloud.plan', ...cloudPlan });
+      });
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return {
+    url: `ws://127.0.0.1:${port}/ws/show`,
+    received,
+    of: (type: string) => received.filter((m) => m.type === type),
+    send: (message: object) => sockets.forEach((ws) => send(ws, message)),
+    drop: () => sockets.forEach((ws) => ws.terminate()),
+    close: () =>
+      new Promise<void>((resolve) => {
+        sockets.forEach((ws) => ws.terminate());
+        server.close(() => resolve());
+      }),
+  };
+}
+
+function newLink(relayUrl: string, cloudUrl: string, dataDir: string, lines: string[]): CloudLink {
+  return new CloudLink({
+    relayUrl, cloudUrl, cloudHeaders: {}, dataDir, clientId: 'laptop-test', log: (line) => lines.push(line),
+    random: () => 0, reconnectFirstMs: 50, reconnectCapMs: 50, phonesEveryMs: 60_000,
+  });
+}
+
+test("a local plan the cloud answered, whose file can't be removed, goes up once per connection, not on every round trip", { skip: asRoot }, async () => {
+  const dataDir = tempDir('quina-link-plan-');
+  fs.writeFileSync(path.join(dataDir, LOCAL_PLAN_FILE), JSON.stringify({ savedAtMs: 1_000, plan: { ...PLAN, title: 'Desat al portàtil' } }));
+  const relay = await fakeRelay();
+  // The cloud keeps a newer plan of its own: it answers every link.plan with it.
+  const cloud = await fakeCloud({ plan: PLAN, savedAtMs: 2_000 });
+  const lines: string[] = [];
+  const link = newLink(relay.url, cloud.url, dataDir, lines);
+  fs.chmodSync(dataDir, 0o555); // the local plan can't be removed (nor the cloud's written: both logged)
+  try {
+    link.start();
+    await until('the local plan offered', () => cloud.of('link.plan').length === 1);
+    await until("the cloud's answer settled", () => lines.some((l) => l.includes(`could not remove ${path.join(dataDir, LOCAL_PLAN_FILE)}`)));
+    await wait(300);
+    assert.equal(cloud.of('link.plan').length, 1, 'offered once on this connection, however many cloud.plans follow');
+    cloud.send({ type: 'cloud.plan', plan: PLAN, savedAtMs: 2_000 });
+    await wait(200);
+    assert.equal(cloud.of('link.plan').length, 1);
+    // A new connection may offer it once more (the cloud may have lost its plan meanwhile).
+    cloud.drop();
+    await until('offered again on the next connection', () => cloud.of('link.plan').length === 2);
+    await wait(300);
+    assert.equal(cloud.of('link.plan').length, 2);
+  } finally {
+    fs.chmodSync(dataDir, 0o755);
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+test('a journal copy the disk refuses: the entries still go up, it is said loudly, and the disk gets them once it can', { skip: asRoot }, async () => {
+  const dataDir = tempDir('quina-link-disk-');
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud({ plan: null, savedAtMs: 0 });
+  const lines: string[] = [];
+  const link = newLink(relay.url, cloud.url, dataDir, lines);
+  const journalDir = path.join(dataDir, 'journal');
+  fs.chmodSync(journalDir, 0o555); // as a full disk or a folder with the wrong owner: every append fails
+  const game = new JournalBuilder('g-disk').startRound().land(3);
+  const uploaded = () => new Set(cloud.of('link.journal').flatMap((m) => (m.entries as { seq: number }[]).map((e) => e.seq)));
+  try {
+    link.start();
+    await until('the link online', () => cloud.of('link.hello').length > 0);
+    relay.journal(game.entries);
+    await until('every entry uploaded from memory', () => uploaded().size === game.entries.length);
+    const loud = lines.filter((l) => l.includes('JOURNAL COPY NOT ON DISK'));
+    assert.equal(loud.length, 1, 'said at once, then at most once a minute');
+    assert.match(loud[0] ?? '', /still uploaded to the cloud/);
+    assert.equal(link.status().journalled, game.entries.length);
+    assert.equal(fs.readdirSync(journalDir).length, 0, 'nothing reached the disk');
+
+    // The disk takes them again: the next entry writes the whole backlog, in order.
+    fs.chmodSync(journalDir, 0o755);
+    game.land();
+    relay.journal(game.entries.slice(-1));
+    await until('said it is back', () => lines.some((l) => l.includes('copy on disk is complete again')));
+    await until('the last entry uploaded too', () => uploaded().size === game.entries.length);
+    const reopened = new JournalCopy(dataDir);
+    assert.equal(reopened.currentGameId, 'g-disk');
+    assert.equal(reopened.contiguous('g-disk'), game.entries.length, 'a restarted link finds them all on disk');
+  } finally {
+    fs.chmodSync(journalDir, 0o755);
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+test('a handler that throws is logged once and the link carries on: it never ends the process', async () => {
+  const dataDir = tempDir('quina-link-throw-');
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud({ plan: null, savedAtMs: 0 });
+  const lines: string[] = [];
+  const link = newLink(relay.url, cloud.url, dataDir, lines);
+  const game = new JournalBuilder('g-throw').startRound().land(2);
+  const add = link.journal.add.bind(link.journal);
+  let failures = 3;
+  link.journal.add = (value: unknown) => {
+    if (failures-- > 0) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+    return add(value);
+  };
+  try {
+    link.start();
+    await until('the link online', () => cloud.of('link.hello').length > 0);
+    relay.journal(game.entries); // the first three throw: an uncaught exception here used to end the link
+    await until('logged', () => lines.some((l) => l.includes('ERROR in relay journal.entry')));
+    assert.equal(lines.filter((l) => l.includes('ERROR in relay journal.entry')).length, 1, 'once, not for each');
+    await until('the later entries taken', () => link.status().gameId === 'g-throw');
+    // The relay sends the rest again (as the show does when asked): the copy fills, the uploads go.
+    relay.journal(game.entries);
+    await until('all uploaded', () => cloud.of('link.journal').some((m) => (m.entries as { seq: number }[]).some((e) => e.seq === game.entries.length)));
+    assert.equal(link.status().journalled, game.entries.length);
+    // A cloud message that makes a handler throw: logged too, and the next one is handled.
+    (link as unknown as { keepPlan: () => void }).keepPlan = () => {
+      throw new Error('a plan this link cannot keep');
+    };
+    cloud.send({ type: 'cloud.plan', plan: null, savedAtMs: 5 });
+    await until('logged', () => lines.some((l) => l.includes('ERROR in cloud cloud.plan')));
+    cloud.send({ type: 'cloud.screens', screens: [{ screen: 2 }] });
+    await until('the next message handled', () => relay.received.some((m) => JSON.stringify(m).includes('"screen":2')));
+  } finally {
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});

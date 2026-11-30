@@ -18,6 +18,10 @@
 // with no cloud (`local-plan.json`) goes up once the cloud is back; the cloud keeps the newest. A new laptop
 // (or a copy behind the cloud's) fetches the cloud's current Game into its copy, and Admin's manual resume
 // writes `<dataDir>/resume.json` next to the Game's journal: the show page resumes from those files.
+//
+// Nothing the relay or the cloud sends can stop the process: a handler that throws is logged (once a minute per kind)
+// and the link carries on, since a supervisor restarting it would only meet the same message again. A journal copy the
+// disk refuses is kept in memory and still uploaded (journal-copy.ts), and said loudly until the disk takes it.
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -96,6 +100,15 @@ export class CloudLink {
   private cloudPlan: StoredPlan | null = null;
   /** The local plan sent up and not answered yet (its savedAtMs): one at a time. */
   private offeredPlanAtMs: number | null = null;
+  /**
+   * Every local plan (its savedAtMs) offered on this connection: each at most once. If the local file can't be removed
+   * once the cloud answered (settleLocalPlan), offering it again on each cloud.plan was a link.plan ↔ cloud.plan loop.
+   */
+  private readonly plansOffered = new Set<number>();
+  /** Handler failures by kind: when last logged, and how many since (guarded). */
+  private readonly failures = new Map<string, { loggedAtMs: number; since: number }>();
+  /** The journal copy is failing to reach the disk: since when it was last said (reportJournalCopy). */
+  private journalCopyFailingSaidAtMs: number | null = null;
   private resume: LinkStatus['resume'] = null;
   /** A fetch from the cloud in progress (not asked again until it is done). */
   private fetching: string | null = null;
@@ -137,7 +150,7 @@ export class CloudLink {
     this.running = true;
     this.connectRelay();
     this.connectCloud();
-    this.tickTimer = setInterval(() => this.tick(), 1000);
+    this.tickTimer = setInterval(() => this.guarded('tick', () => this.tick()), 1000);
   }
 
   stop(): void {
@@ -170,15 +183,25 @@ export class CloudLink {
     if (!this.running) return;
     const ws = new WebSocket(this.options.relayUrl);
     this.relay = ws;
-    ws.on('open', () => {
-      this.log('relay: connected');
-      ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hello', role: 'cloud', clientId: this.options.clientId }));
-      this.requestJournal(this.nextWanted());
-      // The relay dropped the cloud's consoles with the old socket.
-      if (this.consoleIds.length > 0) this.sendConsoleIds();
-      this.sendLinkCloud(true);
+    ws.on('open', () =>
+      this.guarded('relay open', () => {
+        this.log('relay: connected');
+        ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hello', role: 'cloud', clientId: this.options.clientId }));
+        this.requestJournal(this.nextWanted());
+        // The relay dropped the cloud's consoles with the old socket.
+        if (this.consoleIds.length > 0) this.sendConsoleIds();
+        this.sendLinkCloud(true);
+      }),
+    );
+    ws.on('message', (data) => {
+      let message: unknown;
+      try {
+        message = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      this.guarded(`relay ${typeOf(message)}`, () => this.onRelayMessage(message));
     });
-    ws.on('message', (data) => this.onRelayMessage(String(data)));
     ws.on('close', () => {
       if (this.relay === ws) this.relay = null;
       if (!this.running) return;
@@ -187,13 +210,7 @@ export class CloudLink {
     ws.on('error', () => ws.close());
   }
 
-  private onRelayMessage(text: string): void {
-    let message: unknown;
-    try {
-      message = JSON.parse(text);
-    } catch {
-      return;
-    }
+  private onRelayMessage(message: unknown): void {
     // The relay's plan changed (maybe Admin saved one on the laptop): the cloud may need it.
     if (message && typeof message === 'object' && (message as { type?: unknown }).type === 'relay.plan') return this.offerLocalPlan();
     // The supervisor's screens and «Identifica», for the cloud's projector pages (the online screens).
@@ -236,6 +253,7 @@ export class CloudLink {
       if (result === 'conflict') this.log(`journal: a different entry ${String((entry as JournalEntry).seq)} for the same Game arrived; kept the first`);
       if (result === 'invalid') this.log('journal: ignored an entry that fails its check');
     }
+    this.reportJournalCopy();
     const gameId = this.journal.currentGameId;
     if (gameId && gameId !== before) {
       this.log(`journal: Game ${gameId}`);
@@ -271,14 +289,16 @@ export class CloudLink {
     this.cloudState = 'connecting';
     const ws = new WebSocket(this.options.cloudUrl, { headers: this.options.cloudHeaders });
     this.cloud = ws;
-    ws.on('open', () => {
-      this.cloudOpenedAtMs = this.options.now();
-      this.cloudState = 'online';
-      this.log('cloud: connected');
-      this.sendHello();
-      this.sendLinkCloud();
-      void this.readPhones();
-    });
+    ws.on('open', () =>
+      this.guarded('cloud open', () => {
+        this.cloudOpenedAtMs = this.options.now();
+        this.cloudState = 'online';
+        this.log('cloud: connected');
+        this.sendHello();
+        this.sendLinkCloud();
+        void this.readPhones();
+      }),
+    );
     ws.on('message', (data) => {
       let message: unknown;
       try {
@@ -286,40 +306,51 @@ export class CloudLink {
       } catch {
         return;
       }
-      if (isCloudMessage(message)) this.onCloudMessage(message);
+      if (isCloudMessage(message)) this.guarded(`cloud ${message.type}`, () => this.onCloudMessage(message));
     });
     ws.on('unexpected-response', (_request, response) => {
       this.log(`cloud: refused with HTTP ${response.statusCode} (check the Access service token)`);
       ws.terminate();
     });
     ws.on('close', (code, reason) => {
-      if (this.cloud === ws) this.cloud = null;
-      this.uploader.disconnected();
-      // Those consoles are gone until the cloud says otherwise (its next cloud.consoles, after the welcome).
-      if (this.consoleIds.length > 0) this.keepConsoleIds([]);
-      this.cloudPlan = null;
-      this.offeredPlanAtMs = null;
-      this.fetching = null; // a fetch cut off is asked again after the next welcome
-      this.phones = null;
-      this.screens = [];
-      if (code === CLOSE.replaced) {
-        this.cloudState = 'replaced';
-        this.sendLinkCloud();
-        this.log('cloud: another laptop took over; this link stops uploading (restart it to take over again)');
-        return;
-      }
-      this.cloudState = 'offline';
-      this.sendLinkCloud();
-      if (!this.running) return;
-      if (this.cloudOpenedAtMs && this.options.now() - this.cloudOpenedAtMs >= LINK.stableAfterMs) this.cloudAttempt = 0;
-      this.cloudOpenedAtMs = 0;
-      const delay = reconnectDelayMs(this.cloudAttempt++, this.options.random, this.options.reconnectFirstMs, this.options.reconnectCapMs);
-      this.log(`cloud: closed (${code}${reason.length ? ` ${String(reason)}` : ''}); retrying in ${(delay / 1000).toFixed(1)} s`);
-      this.retryTimer = setTimeout(() => this.connectCloud(), delay);
+      this.guarded('cloud close', () => this.forgetCloud(ws, code));
+      this.retryCloud(code, reason);
     });
     ws.on('error', () => {
       // 'close' follows
     });
+  }
+
+  /** The cloud's socket closed: what the cloud told this connection is gone with it. */
+  private forgetCloud(ws: WebSocket, code: number): void {
+    if (this.cloud === ws) this.cloud = null;
+    this.uploader.disconnected();
+    // Those consoles are gone until the cloud says otherwise (its next cloud.consoles, after the welcome).
+    if (this.consoleIds.length > 0) this.keepConsoleIds([]);
+    this.cloudPlan = null;
+    this.offeredPlanAtMs = null;
+    this.plansOffered.clear();
+    this.fetching = null; // a fetch cut off is asked again after the next welcome
+    this.phones = null;
+    this.screens = [];
+    this.cloudState = code === CLOSE.replaced ? 'replaced' : 'offline';
+    this.sendLinkCloud();
+  }
+
+  /** Connect again with the backoff, unless another laptop took over (or the link stopped). Never skipped by a failure above. */
+  private retryCloud(code: number, reason: Buffer): void {
+    if (code === CLOSE.replaced) {
+      this.cloudState = 'replaced';
+      this.log('cloud: another laptop took over; this link stops uploading (restart it to take over again)');
+      return;
+    }
+    this.cloudState = 'offline';
+    if (!this.running) return;
+    if (this.cloudOpenedAtMs && this.options.now() - this.cloudOpenedAtMs >= LINK.stableAfterMs) this.cloudAttempt = 0;
+    this.cloudOpenedAtMs = 0;
+    const delay = reconnectDelayMs(this.cloudAttempt++, this.options.random, this.options.reconnectFirstMs, this.options.reconnectCapMs);
+    this.retryTimer = setTimeout(() => this.connectCloud(), delay);
+    this.log(`cloud: closed (${code}${reason.length ? ` ${String(reason)}` : ''}); retrying in ${(delay / 1000).toFixed(1)} s`);
   }
 
   private onCloudMessage(message: CloudMessage): void {
@@ -439,7 +470,7 @@ export class CloudLink {
     }
     this.settleLocalPlan();
     this.offerLocalPlan();
-    if (plan) void this.fetchPlanMedia(plan);
+    if (plan) this.fetchPlanMedia(plan).catch((error: unknown) => this.log(`cloud: the plan's images weren't copied: ${String(error)}`));
   }
 
   /** Admin's images the plan uses, copied for the relay (plan-media.ts). */
@@ -474,6 +505,9 @@ export class CloudLink {
     if (this.cloud?.readyState !== WebSocket.OPEN || !this.cloudPlan || this.offeredPlanAtMs !== null) return;
     const local = readStoredPlan(path.join(this.options.dataDir, LOCAL_PLAN_FILE));
     if (!local?.plan || JSON.stringify(local.plan) === JSON.stringify(this.cloudPlan.plan)) return;
+    // Answered once on this connection already: the cloud's answer stands (the next connection may offer it again).
+    if (this.plansOffered.has(local.savedAtMs)) return;
+    this.plansOffered.add(local.savedAtMs);
     this.offeredPlanAtMs = local.savedAtMs;
     this.log(`cloud: sending up the Game plan "${local.plan.title}" saved on this laptop`);
     this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.plan', plan: local.plan, savedAtMs: local.savedAtMs, sentAtMs: this.options.now() } satisfies LinkPlan);
@@ -562,7 +596,59 @@ export class CloudLink {
     if (this.cloudState === 'online' && now - this.phonesReadAtMs >= this.options.phonesEveryMs) void this.readPhones();
   }
 
+  /**
+   * Run a handler so that nothing it throws ends the process (a supervisor restarting the link would meet the same message
+   * again, forever): the first failure of each kind is logged with its stack, then at most once a minute with a count.
+   */
+  private guarded(kind: string, run: () => void): void {
+    try {
+      run();
+    } catch (error) {
+      const now = this.options.now();
+      const seen = this.failures.get(kind);
+      if (!seen) {
+        this.failures.set(kind, { loggedAtMs: now, since: 0 });
+        this.log(`ERROR in ${kind} (the link carries on): ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+        return;
+      }
+      seen.since += 1;
+      if (now - seen.loggedAtMs < FAILURE_LOG_EVERY_MS) return;
+      this.log(`ERROR in ${kind} again, ${seen.since} times in the last ${Math.round((now - seen.loggedAtMs) / 1000)} s: ${error instanceof Error ? error.message : String(error)}`);
+      seen.loggedAtMs = now;
+      seen.since = 0;
+    }
+  }
+
+  /**
+   * The journal copy on disk (journal-copy.ts): while the disk refuses it, said loudly at once and then every minute
+   * (the uploads go on from memory, and each new entry tries the disk again), and said again once it is back.
+   */
+  private reportJournalCopy(): void {
+    const error = this.journal.writeError;
+    const now = this.options.now();
+    if (error === null) {
+      if (this.journalCopyFailingSaidAtMs !== null) this.log('journal: the copy on disk is complete again');
+      this.journalCopyFailingSaidAtMs = null;
+      return;
+    }
+    if (this.journalCopyFailingSaidAtMs !== null && now - this.journalCopyFailingSaidAtMs < FAILURE_LOG_EVERY_MS) return;
+    this.journalCopyFailingSaidAtMs = now;
+    this.log(
+      `JOURNAL COPY NOT ON DISK (${error}): ${this.journal.unwrittenCount} entries kept in memory only, still uploaded to the cloud. ` +
+        `Free some disk space or fix the folder's permissions (${path.join(this.options.dataDir, 'journal')}); every new entry tries again`,
+    );
+  }
+
   private log(line: string): void {
     this.options.log(`[cloud-link] ${line}`);
   }
+}
+
+/** A handler failure of the same kind is logged at most this often. */
+const FAILURE_LOG_EVERY_MS = 60_000;
+
+/** A message's type, for naming a failure. */
+function typeOf(message: unknown): string {
+  const type = message && typeof message === 'object' ? (message as { type?: unknown }).type : undefined;
+  return typeof type === 'string' ? type.slice(0, 40) : 'message';
 }

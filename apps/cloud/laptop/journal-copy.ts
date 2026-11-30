@@ -3,6 +3,10 @@
 // `journal.entries` backfills), so they are kept by `seq`; only the contiguous prefix (1..n with no hole) is
 // uploaded. The show page's own LocalJournal stays the source; this copy survives the page, the browser and
 // the link restarting, and is what goes to the cloud after an offline stretch.
+//
+// Memory first: an entry is kept (and uploaded) even when the disk refuses it (full, or the folder's permissions).
+// The copy is the offline fallback, not the source, so a disk problem must never stop the uploads or crash the link;
+// what the disk refused is written again, in order, with the next entry, and `writeError` says why until then.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -21,6 +25,12 @@ export class JournalCopy {
   readonly dir: string;
   private readonly games = new Map<string, GameCopy>();
   currentGameId: string | null = null;
+  /** Lines kept in memory that the disk refused: appended first, in order, with the next entry. */
+  private readonly unwritten: { file: string; line: string }[] = [];
+  /** The `current` pointer still to be written (the disk refused it). */
+  private currentUnwritten = false;
+  /** Why the last write to disk failed, or null while everything kept is on disk. */
+  writeError: string | null = null;
 
   constructor(dir: string) {
     this.dir = dir;
@@ -43,14 +53,45 @@ export class JournalCopy {
     const game = this.game(entry.gameId);
     if (entry.gameId !== this.currentGameId) {
       this.currentGameId = entry.gameId;
-      writeAtomic(path.join(this.dir, 'current'), entry.gameId);
+      this.currentUnwritten = true;
     }
     const known = game.entries.get(entry.seq);
-    if (known) return canonicalJson(known) === canonicalJson(entry) ? 'duplicate' : 'conflict';
-    fs.appendFileSync(this.file(entry.gameId), `${JSON.stringify(entry)}\n`, { flush: true });
+    if (known) {
+      this.writeToDisk();
+      return canonicalJson(known) === canonicalJson(entry) ? 'duplicate' : 'conflict';
+    }
     game.entries.set(entry.seq, entry);
     while (game.entries.has(game.contiguous + 1)) game.contiguous += 1;
+    this.unwritten.push({ file: this.file(entry.gameId), line: `${JSON.stringify(entry)}\n` });
+    this.writeToDisk();
     return 'new';
+  }
+
+  /** Entries kept in memory only (the disk refused them), waiting to be written. */
+  get unwrittenCount(): number {
+    return this.unwritten.length;
+  }
+
+  /**
+   * Write what the disk still lacks: the `current` pointer, then the refused lines in order. It stops at the first
+   * failure and keeps the rest. After a failure each line starts on a line of its own (a refused append may have left
+   * half a line, which the reader skips).
+   */
+  private writeToDisk(): void {
+    try {
+      if (this.currentUnwritten && this.currentGameId !== null) {
+        writeAtomic(path.join(this.dir, 'current'), this.currentGameId);
+        this.currentUnwritten = false;
+      }
+      while (this.unwritten.length > 0) {
+        const next = this.unwritten[0] as { file: string; line: string };
+        fs.appendFileSync(next.file, this.writeError === null ? next.line : `\n${next.line}`, { flush: true });
+        this.unwritten.shift();
+      }
+      this.writeError = null;
+    } catch (error) {
+      this.writeError = error instanceof Error ? error.message : String(error);
+    }
   }
 
   /** The last `seq` of the unbroken run 1..n for a Game (0 if none). */
