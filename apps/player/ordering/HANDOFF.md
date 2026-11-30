@@ -36,6 +36,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 
 ## Next
 - **The user is trying the UI** and will send more changes. Built on 30 Nov, late (`06d1ada9`): the sticker's 160 ms crossfade, «Com pagues?» with the method's own button, Admin's «Entorn».
+- **For the Orchestrator's decision log (not sent yet: no Orchestrator session was live on 30 Nov, late; quina-musical-29 isn't it):** the user's three asks of 30 Nov, built as above: the sticker crossfade («crossfade opacity quickly, not scale down and up»), the player picking the method with each method's own button, and Admin's «Proves» / «Producció».
 - **Questions put to the user on 30 Nov (late), built with the first answer until they say:**
   - UX.md § 14 Q10: remember the way to pay (a) only while the app is open (built) or (b) on the phone like the name and table (Y recommended (b));
   - Q11: the wallet button (a) the mark only (built; Stripe has no Catalan, so a worded button may come out Spanish or English) or (b) worded («Pay with GPay», the user's words asked for it);
