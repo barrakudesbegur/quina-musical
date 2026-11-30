@@ -39,7 +39,7 @@
   <section class="now-line" data-testid="now-line" data-sound={sound.kind} data-low={view.low || undefined} aria-label={S.nowLine.aria(name.artist ? `${name.title}, ${name.artist}` : name.title, view.low)}>
     {#if sound.kind === 'song'}
       <Cover songId={sound.songId} size="sm" />
-    {:else if sound.kind === 'playlist' && sound.cover}
+    {:else if (sound.kind === 'playlist' || sound.kind === 'throw') && sound.cover}
       <Cover songId={null} src={sound.cover} size="sm" />
     {:else}
       <span class="cover cover--sm cover--missing" data-music={sound.kind === 'music' ? sound.music : undefined} aria-hidden="true"><Icon name="music" alone /></span>

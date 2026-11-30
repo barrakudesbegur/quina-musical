@@ -63,6 +63,8 @@ export const ACTIONS = {
   nightStart: { color: colorOf('next'), size: 'l', icon: 'play', label: S.before.start, note: S.before.startNote },
   // The last round's Celebration (D364): «Acabar la nit» in Següent's place and look, a long press (LongPressButton).
   nightEnd: { color: colorOf('next'), size: 'l', icon: 'power', label: S.menu.end, note: S.menu.endNote },
+  // «Salta la cançó» in «Ara sona» while a set plays (F49): a plain button, busy (its dots) until the next track takes over.
+  intervalSkip: { color: 'grey', variant: 'soft', size: 'xs', icon: 'skip', label: S.intervalMusic.skip, sound: 'small' },
   // Stripes only while the song plays (R3, #20); the strip restarts it from its hook (D138).
   throw: { color: colorOf('throw'), pattern: 'stripes', icon: 'crossed-swords', label: CONCEPTS.throw.label, level2: { label: S.throws.restart, icon: 'restart' } },
   storm: { color: colorOf('storm'), pattern: 'stripes', icon: 'cloud-corn', label: CONCEPTS.storm.label, level2: { label: S.throws.restart, icon: 'restart' } },

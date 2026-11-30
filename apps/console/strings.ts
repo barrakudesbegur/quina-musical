@@ -599,7 +599,6 @@ export const S = {
   intervalMusic: {
     title: CA.nowPlaying,
     sets: { breaks: 'Música del descans', pausa: 'Música de la pausa', end: 'Música del final' } satisfies Record<MusicSet, string>,
-    position: (set: string, index: number, count: number) => `${set} · cançó ${index} de ${count}`,
     waiting: 'Encara sona la música anterior; la llista entra tot seguit.',
     skip: 'Salta la cançó',
     /** D228: in a break, which set plays (`intervalSet`); each break starts on the breaks' own. The picker's name
@@ -622,9 +621,9 @@ export const S = {
    */
   throws: {
     names: {
-      throw: { label: 'Llançament', sub: null, start: 'toca: sona el llançament', replace: 'toca: canvia al llançament', stopped: (where: string, at: string) => `${where} · el llançament, aturat a ${at}` },
-      storm: { label: 'Tempesta', sub: 'de blat de moro', start: 'toca: sona la tempesta', replace: 'toca: canvia a la tempesta', stopped: (where: string, at: string) => `${where} · la tempesta, aturada a ${at}` },
-    } satisfies Record<ThrowSong, { label: string; sub: string | null; start: string; replace: string; stopped: (where: string, at: string) => string }>,
+      throw: { label: 'Llançament', sub: null, start: 'toca: sona el llançament', replace: 'toca: canvia al llançament' },
+      storm: { label: 'Tempesta', sub: 'de blat de moro', start: 'toca: sona la tempesta', replace: 'toca: canvia a la tempesta' },
+    } satisfies Record<ThrowSong, { label: string; sub: string | null; start: string; replace: string }>,
     /** A tap while it plays, and while a tap has stopped it. */
     stop: 'toca: atura',
     resume: 'toca: continua',
@@ -634,10 +633,6 @@ export const S = {
     howTo: (tap: string) => `${tap}; mantén per tornar a començar des del principi`,
     /** While it's on: its time from the hook, and its length (spoken on the button; F46: no bar). */
     time: (at: string, total: string) => `${at} de ${total}`,
-    /** The music panel while a throw song plays over the set's music. */
-    nowPlaying: CA.nowPlaying,
-    under: (title: string) => `A sota, «${title}»: torna a pujar quan s'acabi.`,
-    underWaiting: "A sota, la música: torna a pujar quan s'acabi.",
   },
 
   /** The volume sliders, in the menu (logic/volumes.ts; D139, D157–D159). */

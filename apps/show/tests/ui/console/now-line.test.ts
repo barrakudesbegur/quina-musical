@@ -26,7 +26,8 @@ test('in a Check the music from before it is named, far down (D118, D191)', () =
 });
 
 test('a throw song playing over the break music comes first; stopped, the break music is named again', () => {
-  assert.deepEqual(lineOf('intervalThrow').sound, { kind: 'throw', song: 'throw', title: FIXTURES.intervalThrow(NOW).state.throwSong!.title, artist: FIXTURES.intervalThrow(NOW).state.throwSong!.artist });
+  const thrown = FIXTURES.intervalThrow(NOW).state.throwSong!;
+  assert.deepEqual(lineOf('intervalThrow').sound, { kind: 'throw', song: 'throw', title: thrown.title, artist: thrown.artist, cover: thrown.cover }, 'with its cover (F48)');
   assert.deepEqual(lineOf('intervalThrowStopped').sound, { kind: 'playlist', title: 'Last Christmas', artist: 'Wham!', cover: '/intervalcovers/breaks/last-christmas-wham.jpg' });
   assert.equal(lineOf('afterStorm').sound.kind, 'throw');
 });

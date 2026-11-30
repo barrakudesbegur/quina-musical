@@ -16,7 +16,8 @@ import type { ShowScene, ShowState, ThrowSong } from '@quina/protocol';
 export type InsteadMusic = 'hold' | 'error';
 
 export type NowSound =
-  | { kind: 'throw'; song: ThrowSong; title: string; artist: string }
+  /** A throw song, with its cover (F48: Flying Free's, or null when its file has none). */
+  | { kind: 'throw'; song: ThrowSong; title: string; artist: string; cover: string | null }
   /** A music track: a set's (the Break's, Pausa's, the end's), or a Celebration's victory track. */
   | { kind: 'playlist'; title: string; artist: string; cover: string | null }
   | { kind: 'music'; music: InsteadMusic | 'victory' }
@@ -35,7 +36,7 @@ export function nowLine(state: ShowState, scene: ShowScene, instead: InsteadMusi
 
 function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
   const thrown = state.throwSong;
-  if (thrown?.playing) return { kind: 'throw', song: thrown.song, title: thrown.title, artist: thrown.artist };
+  if (thrown?.playing) return { kind: 'throw', song: thrown.song, title: thrown.title, artist: thrown.artist, cover: thrown.cover };
   const track = state.intervalMusic?.track;
   if (track) return { kind: 'playlist', title: track.title, artist: track.artist, cover: track.cover };
   if (instead) return { kind: 'music', music: instead };

@@ -5,7 +5,7 @@
   who started the last Spin (the user's F15, 29 Nov: it was useless, and read «automàtic» for their own presses). While Hold music (or a failed Check's error music)
   plays instead of the song, the panel names that music instead. While a throw song plays with no song and no playlist
   under it (at the doors, D138: IntervalMusic names it when a playlist plays), the panel names the throw song, with its
-  chip over the title, as IntervalMusic does in a break. «Ara sona» isn't drawn (F16): it only names the region.
+  chip over the title and its cover (F48), as IntervalMusic does in a break. «Ara sona» isn't drawn (F16): it only names the region.
 -->
 <script lang="ts">
   import { CONSOLE } from '../config.ts';
@@ -74,7 +74,7 @@
       layout="feature"
       class="now-playing__tile"
       songId={music || !song || !('songId' in song) ? null : song.songId}
-      cover={bed?.kind === 'playlist' ? bed.cover : null}
+      cover={bed?.kind === 'playlist' ? bed.cover : (thrown?.cover ?? null)}
       title={name}
       artist={music ? null : (song?.artist ?? thrown?.artist ?? null)}
       morph={!music && snap.current !== null}

@@ -2,22 +2,25 @@
   The playlist of the breaks, Pausa or the end while it plays (its «Ara sona» names the region, undrawn: F16) (state.intervalMusic): in the Interval,
   while a round is introduced and shuffled, after the Game, and in play until the first Spin. It opens the left column
   (D196), drawn like NowPlaying (the Consola-Llancament-Tempesta board): the track's cover (F23; the music tile when it
-  has none, or a throw song plays over it), the track's title, its artist,
-  which music and which track («Música del descans · cançó 3 de 50»), and «Salta la cançó» (the engine hands over on
-  the next downbeat). The volumes are in the menu (VolumeSliders, D139).
-  While a throw song plays over it («Llançament» or «Tempesta», D138, D151), the panel names that song, with its chip,
-  and says that the music underneath comes back when it ends; stopped by a tap, the music shows again with a word that
-  the song is stopped and where («aturat a 1:05»).
-  In a break (the Interval scene), under «Salta la cançó», a picker of which set plays (D228, `intervalSet`):
-  «Descans | Pausa», the SegmentedControl (B2, BREAK_SET_OPTIONS, size s) showing the engine's `intervalMusic.set`;
-  each break starts on the breaks' own. Stacked with the skip, it keeps the panel's height (the column below keeps its
-  place). Motion: ANIMATIONS.md › break-set-pick.
+  has none), its title and its artist, each on one line, cut with an ellipsis (the user's F49, 30 Nov: no line saying
+  which music and which track any more), and «Salta la cançó» (the engine hands over on the next downbeat).
+  The volumes are in the menu (VolumeSliders, D139).
+  While a throw song plays over it («Llançament» or «Tempesta», D138, D151), the panel names that song, with its chip
+  and its cover (F48: Flying Free's, `throwSong.cover`); when it ends or a tap stops it, the track underneath shows again.
+  In a break (the Interval scene), a picker of which set plays (D228, `intervalSet`): «Descans | Pausa», the
+  SegmentedControl (B2, BREAK_SET_OPTIONS, size s) showing the engine's `intervalMusic.set`; each break starts on the
+  breaks' own. «Salta la cançó» is a plain button at its right (F49: "salta canco can be just a button, and at the right
+  of the pool selector, not over it"), in the DS's busy look (held down, its three dots stepping) from the press until
+  the new track takes over (its `sinceMs` changes), or CONSOLE.intervalSkipBusyMs at most. The cover crossfades when the
+  track (or the throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip, music-cover-swap.
 -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
-  import { throwClock, throwProgress } from '../logic/throw-songs.ts';
-  import { BREAK_SET_OPTIONS } from '../actions.ts';
+  import { ACTIONS, BREAK_SET_OPTIONS } from '../actions.ts';
   import { isBreakSet } from '../logic/scene.ts';
+  import Button from '../../../packages/ui/components/Button.svelte';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import { S } from '../strings.ts';
   import Cover from './Cover.svelte';
@@ -29,44 +32,54 @@
   const music = $derived(model.show.state?.intervalMusic ?? null);
   const track = $derived(music?.track ?? null);
   const thrown = $derived(model.show.state?.throwSong ?? null);
+  const playingThrow = $derived(thrown?.playing ? thrown : null);
   /** The Descans' picker: in a break, while one of its two sets plays. */
   const pickable = $derived(model.show.flow.scene === 'interval' && music !== null && isBreakSet(music.set));
-  const where = $derived(music && track ? S.intervalMusic.position(S.intervalMusic.sets[music.set], track.index, track.count) : null);
+  /** The picture on show, and what it belongs to: a new one crossfades in (music-cover-swap). */
+  const cover = $derived(playingThrow ? { key: `throw:${playingThrow.song}`, src: playingThrow.cover } : { key: track ? `track:${track.sinceMs}` : 'none', src: track?.cover ?? null });
+
+  /** «Salta la cançó» pressed: the track it skips (its start) and when; busy until another takes over. */
+  let skipFrom = $state<{ sinceMs: number; atMs: number } | null>(null);
+  const skipping = $derived(skipFrom !== null && track !== null && track.sinceMs === skipFrom.sinceMs && model.show.now - skipFrom.atMs < CONSOLE.intervalSkipBusyMs);
+
+  function skip(): void {
+    if (skipping || !track) return;
+    if (model.act('intervalSkip')) skipFrom = { sinceMs: track.sinceMs, atMs: model.show.now };
+  }
 </script>
 
 {#if music}
   <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-set={music.set} data-throw={thrown ? (thrown.playing ? 'playing' : 'stopped') : undefined}>
-    {#if track?.cover && !thrown?.playing}
-      <Cover songId={null} src={track.cover} size="md" />
-    {:else}
-      <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name="music" alone /></span>
-    {/if}
+    <span class="interval-music__covers" data-anim="music-cover-swap">
+      {#key cover.key}
+        <span class="interval-music__cover" in:fade={{ duration: CONSOLE.coverSwapMs }} out:fade={{ duration: CONSOLE.coverSwapMs }}>
+          {#if cover.src}
+            <Cover songId={null} src={cover.src} size="md" />
+          {:else}
+            <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name="music" alone /></span>
+          {/if}
+        </span>
+      {/key}
+    </span>
     <div class="now-playing__song">
-      {#if thrown?.playing}
+      {#if playingThrow}
         <h2 class="panel__label interval-music__label" id="{uid}-title">
-          <span class="visually-hidden">{S.intervalMusic.title}</span><ThrowChip song={thrown.song} />
+          <span class="visually-hidden">{S.intervalMusic.title}</span><ThrowChip song={playingThrow.song} />
         </h2>
-        <p class="now-playing__name">{thrown.title}</p>
-        {#if thrown.artist}<p class="now-playing__artist">{thrown.artist}</p>{/if}
-        <p class="interval-music__where">{track ? S.throws.under(track.title) : S.throws.underWaiting}</p>
+        <p class="now-playing__name interval-music__line">{playingThrow.title}</p>
+        {#if playingThrow.artist}<p class="now-playing__artist interval-music__line">{playingThrow.artist}</p>{/if}
       {:else}
         <h2 class="visually-hidden" id="{uid}-title">{S.intervalMusic.title}</h2>
         {#if track}
-          <p class="now-playing__name">{track.title}</p>
-          {#if track.artist}<p class="now-playing__artist">{track.artist}</p>{/if}
-          <p class="interval-music__where">{thrown && where ? S.throws.names[thrown.song].stopped(where, throwClock(throwProgress(thrown, model.show.now).atSec)) : where}</p>
+          <p class="now-playing__name interval-music__line">{track.title}</p>
+          {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
         {:else}
-          <p class="interval-music__where">{S.intervalMusic.waiting}</p>
+          <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
         {/if}
       {/if}
     </div>
-    {#if !thrown?.playing || pickable}
+    {#if pickable || !playingThrow}
       <div class="interval-music__side">
-        {#if !thrown?.playing}
-          <button type="button" class="action interval-music__skip" data-anim="press" disabled={!model.can('intervalSkip') || !track} onclick={() => model.act('intervalSkip')}>
-            <Icon name="next" /><span>{S.intervalMusic.skip}</span>
-          </button>
-        {/if}
         {#if pickable && isBreakSet(music.set)}
           <SegmentedControl
             size="s"
@@ -78,6 +91,9 @@
             onchange={(set) => model.act('intervalSet', { set })}
           />
         {/if}
+        {#if !playingThrow}
+          <Button {...ACTIONS.intervalSkip} class="interval-music__skip" busy={skipping} data-testid="interval-skip" disabled={!model.can('intervalSkip') || !track} onclick={skip} />
+        {/if}
       </div>
     {/if}
   </section>
@@ -85,26 +101,59 @@
 
 <style>
   @layer app {
-  /* «Salta la cançó» over the Descans' picker, at the panel's end; the picker as wide as the button. */
+  .interval-music {
+    flex-wrap: wrap;
+  }
+
+  /* The covers on one spot: the old one fades out as the new one fades in (music-cover-swap). */
+  .interval-music__covers {
+    display: grid;
+    flex: none;
+  }
+
+  .interval-music__covers > .interval-music__cover {
+    grid-area: 1 / 1;
+  }
+
+  /* The words shrink first (their ellipsis); the picker and the button go under them only when even that won't fit,
+     with room left for the button's busy dots (music-skip), so a press never moves the row */
+  .interval-music .now-playing__song {
+    flex: 1 1 0;
+    min-width: 5rem;
+  }
+
+  /* F49: the title and the artist on one line each, cut with an ellipsis */
+  .interval-music__line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  /* The picker, then «Salta la cançó» at its right (F49); under the song when the panel is narrow (a phone) */
   .interval-music__side {
     display: flex;
     flex: none;
-    flex-direction: column;
-    align-items: stretch;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
+  }
+
+  /* As tall as the picker beside it, its words the picker's size (an xs soft Button's label is 0.62 of this) */
+  .interval-music__side :global(.interval-music__skip) {
+    --button-label-size: 1.45rem;
+    --button-icon-size: 1.125rem;
   }
 
   .interval-music__label {
     display: flex;
     align-items: center;
   }
-  .interval-music__where {
+
+  .interval-music__waiting {
     font-size: var(--text-sm);
     font-weight: 800;
     color: var(--color-text-muted);
-  }
-  .interval-music__skip {
-    flex: none;
   }
   }
 </style>

@@ -32,7 +32,6 @@ test('both buttons have their words, and the commands their toast names', () => 
   for (const song of ['throw', 'storm'] as const) {
     const t = S.throws.names[song];
     assert.ok(t.label && t.start && t.replace, song);
-    assert.match(t.stopped('Cançó 3 de 50'), /^Cançó 3 de 50 · /);
   }
   assert.equal(S.commands.throw, 'Llançament');
   assert.equal(S.commands.storm, 'Tempesta');

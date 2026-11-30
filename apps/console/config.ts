@@ -34,6 +34,11 @@ export const CONSOLE = Object.freeze({
   /** An «Efectes» cell's light runs this long after its tap (ANIMATIONS.md › pad-playing): the snapshot has no playing
    *  effect yet; to replace with the engine's when Sound engine sends one. */
   padPlayingMs: 2000,
+  /** «Salta la cançó» stays busy until the new track takes over (the engine hands over on a downbeat), at most this long
+   *  (ANIMATIONS.md › music-skip). */
+  intervalSkipBusyMs: 15_000,
+  /** «Ara sona»'s cover crossfades to the next track's or the throw song's (ANIMATIONS.md › music-cover-swap). */
+  coverSwapMs: 400,
   /**
    * Text fields save as they're typed (F12): `textMs` after the last key (or at once when the field is left); a save
    * with no answer after `retryMs` (lost, or not sent while offline) goes again from the next snapshot.
