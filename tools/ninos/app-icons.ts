@@ -5,8 +5,9 @@
 //   node tools/ninos/app-icons.ts
 //
 // It needs rsvg-convert (`brew install librsvg`). The PNGs are committed, so building the app never needs it.
-// app.svg is full bleed and serves the plain icons and Apple's (iOS rounds the corners); maskable.svg is the same art
-// shrunk so the ball stays inside the maskable safe circle (the middle 80 %), as Android crops it to its launcher's shape.
+// app.svg is full bleed and serves the plain icons and Apple's (iOS rounds the corners); maskable.svg is Android's (F70):
+// the same art framed so that on the home screen the ball is as big as Material's 52 dp circle keyline and stays inside
+// the 66 dp safe zone, as Android crops it to its launcher's shape (the numbers are in maskable.svg's comment).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

@@ -12,7 +12,8 @@ are in `strings.ts`, its numbers in `config.ts`, its controls' looks in `actions
   them equal to `--color-night`); a `related_applications` `webapp` entry, so a Chrome tab can tell the app is
   installed (`getInstalledRelatedApps()`).
 - **Icons (D386):** `icons/app.svg`, `icons/maskable.svg` and `icons/badge.svg` (the ninos' disco ball,
-  `brand/ninos/objects/objecte-bola-discoteca.svg`, as a ball of covers on gold, the same art as the Mac app's icon) are the source;
+  `brand/ninos/objects/objecte-bola-discoteca.svg`, as a ball of covers on gold, the same art as the Mac app's icon) are the source
+  (`maskable.svg` frames the ball for Android's home screen at Material's 52 dp circle keyline, F70);
   `node tools/ninos/app-icons.ts` renders the PNGs into `public/icons/` (committed: building never needs the renderer).
 - **Installing** (`logic/install.ts`, `device/install.svelte.ts`): Chrome (Android, desktop) hands the page an install
   prompt; while one is held, Ajustos and the home's `InstallPrompt` offer «Instal·la l'app», which opens Chrome's own
