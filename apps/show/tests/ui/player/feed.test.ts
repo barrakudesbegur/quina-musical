@@ -47,10 +47,10 @@ test("every message's nowMs refines the clock offset", () => {
   assert.equal(f.now(42_000), 52_500, 'the least delayed sample wins');
 });
 
-test('backoff: full jitter under a ceiling doubling from 1 s to 30 s, reset by success', () => {
+test('backoff: full jitter under a ceiling doubling from 1 s to 30 s, 3 min after 10 failures in a row, reset by success', () => {
   const max = new Backoff(() => 0.999999);
-  const ceilings = Array.from({ length: 8 }, () => max.next());
-  assert.deepEqual(ceilings, [999, 1999, 3999, 7999, 15999, 29999, 29999, 29999]);
+  const ceilings = Array.from({ length: 12 }, () => max.next());
+  assert.deepEqual(ceilings, [999, 1999, 3999, 7999, 15999, 29999, 29999, 29999, 29999, 29999, 179999, 179999]);
   const min = new Backoff(() => 0);
   assert.equal(min.next(), 0);
   max.reset();
@@ -213,6 +213,64 @@ test('CloudFeed reconnects after 0–2 s when back in the foreground with a dead
   timers.runAll();
   assert.equal(sockets.length, 2);
   assert.equal(sockets[0].closed, true);
+});
+
+/** Let the pending retry fire (the clock moves by its wait), and the socket it opens fail at once. Returns the wait. */
+function failNextTry({ sockets, timers, advance }: ReturnType<typeof setup>): number {
+  const ms = timers.pending[0].ms;
+  advance(ms);
+  timers.runAll();
+  sockets.at(-1)!.close();
+  return ms;
+}
+
+test('CloudFeed slows to one try every 1.5 min on average once 10 tries in a row have failed, and a snapshot makes it quick again', () => {
+  const feed = setup();
+  feed.feed.start();
+  feed.sockets[0].close();
+  const waits = Array.from({ length: 13 }, () => failNextTry(feed));
+  assert.deepEqual(waits, [500, 1000, 2000, 4000, 8000, 15_000, 15_000, 15_000, 15_000, 15_000, 90_000, 90_000, 90_000], 'random 0.5 × the ceiling');
+  assert.equal(feed.feed.attempts, 14);
+  assert.equal(feed.updates.at(-1)?.connection.online, false, 'still offline while it waits');
+  feed.advance(feed.timers.pending[0].ms);
+  feed.timers.runAll();
+  feed.sockets.at(-1)!.open();
+  feed.sockets.at(-1)!.send(snapshot(1));
+  assert.equal(feed.updates.at(-1)?.connection.online, true);
+  assert.equal(feed.feed.attempts, 0);
+  feed.sockets.at(-1)!.close();
+  assert.equal(feed.timers.pending[0].ms, 500, 'the next drop retries within 1 s again');
+});
+
+test('CloudFeed in the slow phase still tries within 0–2 s when back in the foreground, then carries on slowly', () => {
+  const feed = setup();
+  const { sockets, timers, visibility, advance } = feed;
+  feed.feed.start();
+  sockets[0].close();
+  for (let i = 0; i < 12; i++) failNextTry(feed);
+  assert.equal(timers.pending[0].ms, 90_000);
+  visibility.set(true);
+  advance(30_000);
+  visibility.set(false);
+  assert.equal(timers.pending.length, 1);
+  assert.equal(timers.pending[0].ms, 1000, 'the resume jitter (random 0.5 × 2 s), not the 90 s left');
+  const before = sockets.length;
+  assert.equal(failNextTry(feed), 1000);
+  assert.equal(sockets.length, before + 1, 'one try');
+  assert.equal(timers.pending[0].ms, 90_000, 'that failure is the 14th: still the slow ceiling, not a fresh start');
+});
+
+test('CloudFeed against a cloud that stays down for an hour: about 50 tries, not 240 (400 phones: about 20,000 Worker requests, not 96,000)', () => {
+  const feed = setup();
+  feed.feed.start();
+  feed.sockets[0].close();
+  let elapsedMs = 0;
+  while (elapsedMs + feed.timers.pending[0].ms <= 3_600_000) elapsedMs += failNextTry(feed);
+  // random 0.5: the first connection, 10 tries in the next 90.5 s, then one every 90 s. The old 30 s cap made it
+  // one every 15 s: 244 connections.
+  assert.equal(feed.sockets.length, 49);
+  assert.equal(feed.updates.at(-1)?.connection.online, false);
+  assert.equal(feed.updates.at(-1)?.connection.sinceMs, 1_000_000, 'the outage still counts from its start, so the strip says offline throughout');
 });
 
 test('CloudFeed reconnects when the cards change, and stop() ends everything', () => {

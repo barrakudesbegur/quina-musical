@@ -105,10 +105,26 @@ test('reconnect delays: full jitter under a ceiling that doubles up to 30 s', ()
   assert.equal(reconnectDelayMs(0, () => 0), 0);
   assert.equal(reconnectDelayMs(0, () => 0.999), 999);
   assert.equal(reconnectDelayMs(3, () => 0.5), 4000);
-  assert.equal(reconnectDelayMs(40, () => 0.999), Math.floor(0.999 * PUBLIC_FEED.reconnectCapMs));
+  assert.equal(reconnectDelayMs(PUBLIC_FEED.reconnectSlowAfter - 1, () => 0.999), Math.floor(0.999 * PUBLIC_FEED.reconnectCapMs));
   const many = Array.from({ length: 400 }, () => reconnectDelayMs(5));
   assert.ok(many.every((d) => d >= 0 && d < 30_000));
   assert.ok(new Set(many.map((d) => Math.floor(d / 1000))).size > 20, '400 phones spread out over the window');
+});
+
+test('reconnect delays: after 10 failures in a row the phones wait up to 3 min, so a cloud that stays down is not flooded', () => {
+  assert.equal(PUBLIC_FEED.reconnectSlowAfter, 10);
+  assert.equal(PUBLIC_FEED.reconnectSlowCapMs, 180_000);
+  assert.equal(reconnectDelayMs(10, () => 0.999), Math.floor(0.999 * 180_000), 'the 11th try: a ceiling of 3 min');
+  assert.equal(reconnectDelayMs(40, () => 0.999), Math.floor(0.999 * 180_000), 'and it stays there');
+  assert.equal(reconnectDelayMs(10, () => 0.5), 90_000);
+  // The whole room: the 11th wait is spread over 3 min (mean 90 s, one try every 1.5 min instead of 15 s).
+  const many = Array.from({ length: 400 }, () => reconnectDelayMs(12));
+  assert.ok(many.every((d) => d >= 0 && d < 180_000));
+  const meanMs = many.reduce((a, b) => a + b, 0) / many.length;
+  assert.ok(meanMs > 60_000 && meanMs < 120_000, `mean ${meanMs} ms`);
+  // A caller with its own cap (the laptop link, the media sync) keeps it at every attempt.
+  assert.equal(reconnectDelayMs(40, () => 0.999, 1000, 5000), 4995);
+  assert.equal(reconnectDelayMs(12, () => 0.5, PUBLIC_FEED.reconnectFirstMs, PUBLIC_FEED.reconnectCapMs), 15_000);
 });
 
 test('cards in the URL: unique and sorted, card numbers only, at most 30', () => {

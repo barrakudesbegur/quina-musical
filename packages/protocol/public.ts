@@ -9,8 +9,9 @@
 // Phones send nothing: they connect to `/feed?cards=12,123` (the card numbers feed Admin's anonymous "cards
 // opened on phones"), get one `public.state` snapshot, then `public.delta` messages. Every message carries the
 // feed's `seq`; a phone that sees a gap, or a delta before any snapshot, reconnects for a fresh snapshot.
-// No heartbeats and no polling: reconnect with `reconnectDelayMs` when the socket closes. Back in the foreground,
-// reconnect only if the socket closed meanwhile (an open one is fine): every connection is a billed request.
+// No heartbeats and no polling: reconnect with `reconnectDelayMs` when the socket closes (slower after ten failed
+// tries in a row). Back in the foreground, reconnect only if the socket closed meanwhile (an open one is fine):
+// every connection is a billed request.
 //
 // Times are epoch ms on the cloud's clock. Every message carries `nowMs` (the cloud's clock when it was sent),
 // so a phone estimates its own offset as `nowMs - Date.now()` on arrival.
@@ -29,6 +30,12 @@ export const PUBLIC_FEED = Object.freeze({
   /** Reconnect: full jitter, the first retry within 1 s, doubling up to 30 s. */
   reconnectFirstMs: 1_000,
   reconnectCapMs: 30_000,
+  /** ...and from this many failed attempts in a row (about 1.5 min of tries), up to `reconnectSlowCapMs`: a cloud
+   * that stays down isn't hit by a room of phones every 15 s (each try is a billed Worker request; 400 phones at
+   * the 30 s ceiling are about 96,000 an hour, at 3 min about 16,000). Coming back to the foreground still tries
+   * within `resumeJitterMs`. */
+  reconnectSlowAfter: 10,
+  reconnectSlowCapMs: 180_000,
   /** Back in the foreground: reconnect after a random wait of up to this long, so phones don't arrive together. */
   resumeJitterMs: 2_000,
   /** `gameEndMs` is rounded to this, so it never gives the Phase away. */
@@ -367,11 +374,18 @@ export function isPublicMessage(message: unknown): message is PublicMessage {
   return m.type === 'public.delta' && Array.isArray(m.changes);
 }
 
+/** The phones' reconnect cap for attempt number `attempt`: 30 s, then 3 min once `reconnectSlowAfter` attempts in a
+ * row have failed. */
+const phoneReconnectCapMs = (attempt: number): number =>
+  attempt < PUBLIC_FEED.reconnectSlowAfter ? PUBLIC_FEED.reconnectCapMs : PUBLIC_FEED.reconnectSlowCapMs;
+
 /**
  * How long to wait before reconnect attempt number `attempt` (0 for the first): full jitter, a random wait
  * between 0 and min(cap, first × 2^attempt), so a crowd of phones never comes back at the same moment.
+ * The defaults are the phones' (PUBLIC_FEED: 1 s doubling to 30 s, then 3 min); a caller with its own `cap` (the
+ * laptop link, the media sync) keeps that cap at every attempt.
  */
-export function reconnectDelayMs(attempt: number, random: () => number = Math.random, first: number = PUBLIC_FEED.reconnectFirstMs, cap: number = PUBLIC_FEED.reconnectCapMs): number {
+export function reconnectDelayMs(attempt: number, random: () => number = Math.random, first: number = PUBLIC_FEED.reconnectFirstMs, cap: number = phoneReconnectCapMs(attempt)): number {
   const ceiling = Math.min(cap, first * 2 ** Math.max(0, Math.min(attempt, 30)));
   return Math.floor(random() * ceiling);
 }

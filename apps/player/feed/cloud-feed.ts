@@ -1,7 +1,8 @@
 // CloudFeed: the cloud's public WebSocket, `wss://<host>/feed?cards=<ids>`. The phone sends nothing: no
 // hello, no heartbeat, no polling (the free tier's budget). It gets a snapshot on every connection, then
-// deltas; a seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s),
-// and coming back to the foreground reconnects after 0–2 s of jitter.
+// deltas; a seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s, up
+// to 3 min after 10 failures in a row, so a cloud that stays down isn't flooded), and coming back to the foreground
+// reconnects after 0–2 s of jitter whatever the backoff has reached.
 //
 // UNTESTED AGAINST THE REAL CLOUD until it is deployed; tests/ui/player/cloud-feed.test.ts drives it with a
 // fake socket, and `npx wrangler dev` in cloud/ serves the real endpoint locally (ws://localhost:8787/feed).
