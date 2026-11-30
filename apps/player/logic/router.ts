@@ -1,10 +1,15 @@
-// Opening the app: which card a link names. Pure: it reads only the URL parts passed in.
+// Opening the app: which card, table or order a link names. Pure: it reads only the URL parts passed in.
 // - Production links: quina.barrakudesbegur.org/<edition>/<cardId>, for example /26/123 (the printed QR).
-// - Development: the app lives at /player/, so the same route also works as a hash: /player/#/26/123.
+// - A table's QR (D406): /<edition>/t/<tableId>, for example /26/t/k7m2q. The `t/` keeps any id from being read as a
+//   card; the id itself is checked with comandes's own rule where it's used (ordering/logic/table.ts), so the router
+//   stays free of comandes's client.
+// - An order's push notification: /<edition>/?order=<orderId> (@quina/protocol order-push.ts) opens that order.
+// - Development: the app lives at /player/, so the same routes also work as a hash: /player/#/26/123, #/26/t/k7m2q.
 // - Last year's links: /?c=123 (several c= allowed). They get "Aquest cartró és de l'any passat".
 // - Development hints, for reviewing screens: &view=historial|cartrons (the home screen's switch),
-//   &open=premis|horari|ajustos|pad|install (a drawer), &cards=123,57 (demo cards), &install=prompt|steps|installed
-//   (what installing the app offers, D221; development and demos only).
+//   &open=info|premis|horari|bar|ajustos|pad|install (a drawer) with &tab= (Info's horari, the bar's comandes),
+//   &cards=123,57 (demo cards), &install=prompt|steps|installed (what installing the app offers, D221), &comandes=<the
+//   mock's /v1 URL> (ordering without a cloud: ordering/logic/config.ts); development and demos only.
 import { LEGACY, PLAYER_CONFIG } from '../config.ts';
 import { isOpenable, type OpenableDrawer } from './drawers.ts';
 import { isInstallOffer, type InstallOffer } from './install.ts';
@@ -18,7 +23,11 @@ export type Route =
   /** A card link of another edition (`older`: last year's or before). */
   | { kind: 'otherEdition'; edition: string; cardId: number | null; older: boolean }
   /** Last year's `?c=` link. */
-  | { kind: 'legacy'; cardIds: number[] };
+  | { kind: 'legacy'; cardIds: number[] }
+  /** A table's QR (D406): the last part as it came; ordering checks it's a table id (logic/table.ts). */
+  | { kind: 'table'; edition: string; tableId: string }
+  /** An order's notification: open that order (if it's this phone's). */
+  | { kind: 'order'; orderId: string };
 
 export interface UrlParts {
   pathname: string;
@@ -35,6 +44,13 @@ export interface RouterOptions {
 
 const EDITION_RE = /^\d{2}$/;
 const CARD_RE = /^\d{1,4}$/;
+/** The table link's own path segment: `/26/t/<tableId>`. */
+export const TABLE_SEGMENT = 't';
+/** What a table link's last part may be at most before ordering checks it (comandes's ids are 5 characters). */
+const TABLE_RAW_MAX = 32;
+/** The push's `?order=`: comandes's opaque id, letters, digits, `_` and `-`. */
+export const ORDER_PARAM = 'order';
+const ORDER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 const cardId = (text: string | undefined): number | null => {
   if (!text || !CARD_RE.test(text)) return null;
@@ -66,24 +82,38 @@ export function legacyCardIds(search: string): number[] {
 
 /** What the link asks for. */
 export function parseRoute(url: UrlParts, { edition, base = PLAYER_CONFIG.devBase }: RouterOptions): Route {
-  const [first, second] = segments(url, base);
+  const [first, second, third] = segments(url, base);
   if (first && EDITION_RE.test(first)) {
+    if (second === TABLE_SEGMENT) {
+      if (first !== edition) return { kind: 'otherEdition', edition: first, cardId: null, older: Number(first) < Number(edition) };
+      return third && third.length <= TABLE_RAW_MAX ? { kind: 'table', edition: first, tableId: third } : { kind: 'home' };
+    }
+    if (first === edition && second === undefined) return orderRoute(url.search) ?? { kind: 'home' };
     const id = cardId(second);
     if (first === edition) return id === null ? { kind: 'home' } : { kind: 'card', edition: first, cardId: id };
     return { kind: 'otherEdition', edition: first, cardId: id, older: Number(first) < Number(edition) };
   }
   const legacy = legacyCardIds(url.search);
   if (legacy.length) return { kind: 'legacy', cardIds: legacy };
-  return { kind: 'home' };
+  // The home without an edition (development's /player/): an order's link still opens it.
+  return (first === undefined ? orderRoute(url.search) : null) ?? { kind: 'home' };
+}
+
+/** The push's `?order=<orderId>`, or null. */
+function orderRoute(search: string): Route | null {
+  const order = new URLSearchParams(search).get(ORDER_PARAM);
+  return order !== null && ORDER_ID_RE.test(order) ? { kind: 'order', orderId: order } : null;
 }
 
 /**
- * The address to show once a card link has been taken in, so reloading doesn't add a removed card again:
- * the card and `c=` are dropped, everything else (dev hints such as ?demo=) stays.
+ * The address to show once a link has been taken in, so reloading doesn't add a removed card (or save a table, or
+ * open an order) again: the card, the table, `c=` and `order=` are dropped, everything else (dev hints such as
+ * ?demo=) stays.
  */
 export function homeHref(url: UrlParts, { edition, base = PLAYER_CONFIG.devBase }: RouterOptions): string {
   const params = new URLSearchParams(url.search);
   params.delete(LEGACY.cardParam);
+  params.delete(ORDER_PARAM);
   const query = params.toString() ? `?${params.toString()}` : '';
   const devPath = url.pathname === base.replace(/\/$/, '') || url.pathname.startsWith(base);
   const path = devPath ? base : url.hash.startsWith('#/') ? url.pathname : `/${edition}/`;
@@ -108,8 +138,10 @@ export const homePath = (url: UrlParts, options: RouterOptions): string => homeH
 export interface DevHints {
   /** The home screen's view (the switch under the drum). */
   view: AraView | null;
-  /** A drawer to open. */
+  /** A drawer to open (logic/drawers.ts hintDrawer). */
   open: OpenableDrawer | null;
+  /** Its tab: `horari` for Info, `comandes` for the bar. */
+  tab: string | null;
   /** Demo cards: null to use the demo's own, [] for none. */
   cards: number[] | null;
   /** What installing the app offers, whatever the browser says (main.ts honours it only in development and demos). */
@@ -140,6 +172,7 @@ export function devHints(search: string): DevHints {
     teach: params.get('teach') === 'peek' ? 'peek' : params.get('teach') === 'scribble' ? 'scribble' : null,
     view: isAraView(view) ? view : null,
     open: isOpenable(open) ? open : null,
+    tab: isOpenable(open) ? params.get('tab') : null,
     cards: cards === null ? null : cards.split(/\D+/).map(cardId).filter((id): id is number => id !== null),
   };
 }

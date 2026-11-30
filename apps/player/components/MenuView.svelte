@@ -8,7 +8,8 @@
   // name and number, and its edit and remove buttons; "Afegir cartró"; the settings panel (the Sons switch,
   // ANIMATIONS.md `switch-toggle`; last year's card); "Esborrar les dades d'aquest mòbil". First among the settings,
   // installing the app (D221; ANIMATIONS.md `install-row`): Chrome's own dialog where it holds a prompt, the steps'
-  // drawer on an iPhone, «Ja tens l'app» once installed, and no row where the browser can't install it.
+  // drawer on an iPhone, «Ja tens l'app» once installed, and no row where the browser can't install it. Then, while this
+  // Game orders from the bar, «La teva taula» (D406; ordering/components/TableRow.svelte), which opens the table picker.
   // A card's drawers open over this one, and closing them comes back here.
   import { PLAYER_CONFIG } from '../config.ts';
   import { cardLabel } from '../logic/storage.ts';
@@ -17,6 +18,7 @@
   import CardMark from './CardMark.svelte';
   import Icon from './Icon.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
+  import TableRow from '../ordering/components/TableRow.svelte';
   import { fade } from 'svelte/transition';
   import './install.css';
 
@@ -119,6 +121,9 @@
           <span class="menu__chevron"><Icon name="chevron" /></span>
         </button>
       </li>
+    {/if}
+    {#if app.ordering.store}
+      <TableRow store={app.ordering.store} onopen={() => app.open({ kind: 'taula' })} />
     {/if}
     <li class="menu__row menu__row--switch">
       <!-- The whole row is the switch (B1 `row`); it plays its own sound (PlayerApp.toggleSounds). -->

@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The player app's shell (D73, D87): one home screen (the garland, the header, the status strips, the drum and
-  // Historial | Cartrons), the two corner buttons (Premis, Horari) and the drawers stacked over it
-  // all (logic/drawers.ts). All state lives in PlayerApp; this only lays it out.
+  // The player app's shell (D73, D87, D401): one home screen (the garland, the header, the status strips, the drum and
+  // Historial | Cartrons), the two corner buttons («Info», and «Barra» while this Game orders from the bar) and the
+  // drawers stacked over it all (logic/drawers.ts). An order ready shows as the ready pill over the home, or as the
+  // top drawer's banner (UX.md § 5.2). All state lives in PlayerApp; this only lays it out.
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
   import { PLAYER_CONFIG } from './config.ts';
@@ -21,9 +22,9 @@
   import LegacyNotice from './components/LegacyNotice.svelte';
   import MenuView from './components/MenuView.svelte';
   import NumberPad from './components/NumberPad.svelte';
-  import PrizesView from './components/PrizesView.svelte';
   import RenameSheet from './components/RenameSheet.svelte';
-  import ScheduleView from './components/ScheduleView.svelte';
+  import InfoDrawer from './ordering/components/InfoDrawer.svelte';
+  import ReadyPill from './ordering/components/ReadyPill.svelte';
   import StatusStrip from './components/StatusStrip.svelte';
   import Toast from './components/Toast.svelte';
   import YourSong from './components/YourSong.svelte';
@@ -42,7 +43,18 @@
   });
   const closeTop = () => app.closeTop();
   const closeAll = () => app.closeAll();
+  const ordering = $derived(app.ordering.store);
+  const live = $derived(app.ordering.live);
+  /** An order ready (or on its way) the player hasn't opened since (UX.md § 5.2). */
+  const notice = $derived(ordering?.readyNotice ?? null);
+  const openNotice = () => {
+    if (notice) app.openBar({ kind: 'order', orderId: notice.id });
+  };
 </script>
+
+{#snippet readyBanner()}
+  {#if notice}<ReadyPill order={notice} place="banner" onopen={openNotice} />{/if}
+{/snippet}
 
 <div
   class="player"
@@ -93,7 +105,8 @@
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
   {#if app.home}<HomeFloats {app} />{/if}
 
-  <CornerButtons onprizes={() => app.open({ kind: 'premis' })} onschedule={() => app.open({ kind: 'horari' })} />
+  <CornerButtons oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} kick={app.readyKick} />
+  {#if notice && !app.drawers.length}<ReadyPill order={notice} place="home" onopen={openNotice} />{/if}
 
   <!-- Offline, the screen greys under the strip: a veil's opacity (never a filter on phones), and it takes no taps. -->
   <div class="offline-veil" data-anim="offline" aria-hidden="true"></div>
@@ -101,16 +114,20 @@
 
   <!-- The drawers, bottom first: each one knows its depth, whether one lies under it, and its corner. -->
   {#each app.drawers as drawer, i (`${i}:${drawer.kind}`)}
-    <DrawerFrame depth={depthOf(app.drawers, i)} stacked={i > 0} origin={drawerOrigin(drawer, i > 0)} {closeAll}>
-      {#if drawer.kind === 'premis'}
-        <!-- One title: the round selector names the round, also when Horari opens it on one (D244). -->
-        <Drawer name="premis" title={S.prizesTitle} onclose={closeTop}>
-          <PrizesView {app} round={drawer.round} />
-        </Drawer>
-      {:else if drawer.kind === 'horari'}
-        <Drawer name="horari" title={S.scheduleTitle} onclose={closeTop}>
-          <ScheduleView {app} onround={(round) => app.open({ kind: 'premis', round })} />
-        </Drawer>
+    <DrawerFrame depth={depthOf(app.drawers, i)} stacked={i > 0} origin={drawerOrigin(drawer, i > 0)} {closeAll} banner={notice ? readyBanner : undefined}>
+      {#if drawer.kind === 'info'}
+        <!-- Premis | Horari; the round selector names the round, also when Horari opens Premis on one (D244). -->
+        <InfoDrawer {app} tab={drawer.tab} round={drawer.round} onclose={closeTop} />
+      {:else if drawer.kind === 'bar'}
+        {#if ordering && live}
+          {@const BarDrawer = live.BarDrawer}
+          <BarDrawer shell={app.ordering} store={ordering} host={app.orderingHost} onclose={closeTop} ontable={() => app.open({ kind: 'taula' })} />
+        {/if}
+      {:else if drawer.kind === 'taula'}
+        {#if ordering && live}
+          {@const TablePicker = live.TablePicker}
+          <TablePicker store={ordering} onclose={closeTop} />
+        {/if}
       {:else if drawer.kind === 'ajustos'}
         <Drawer name="ajustos" title={S.settings} onclose={closeTop}>
           <MenuView {app} />

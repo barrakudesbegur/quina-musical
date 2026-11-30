@@ -1,35 +1,45 @@
-// The player app's drawers (D73, D87): the stack over the home screen, where each one comes from, and moving a
-// card in Ajustos.
+// The player app's drawers (D73, D87, D401): the stack over the home screen, where each one comes from, the review
+// links, and moving a card in Ajustos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPENABLE, depthOf, drawerOrigin, isOpenable, popDrawer, pushDrawer, type Drawer } from '../../../../player/logic/drawers.ts';
+import { OPENABLE, depthOf, drawerOrigin, hintDrawer, isOpen, isOpenable, popDrawer, pushDrawer, type Drawer } from '../../../../player/logic/drawers.ts';
 import { addCard, emptyData, moveCard } from '../../../../player/logic/storage.ts';
 
-test('drawers stack: a round\'s prizes over Horari, back to Horari, then home', () => {
+test('drawers stack: the table picker over Ajustos, back to Ajustos, then home', () => {
   let stack: Drawer[] = [];
-  stack = pushDrawer(stack, { kind: 'horari' });
-  stack = pushDrawer(stack, { kind: 'premis', round: 2 });
-  assert.deepEqual(stack, [{ kind: 'horari' }, { kind: 'premis', round: 2 }]);
-  assert.deepEqual([depthOf(stack, 0), depthOf(stack, 1)], [1, 0], 'Horari lies one under');
-  assert.deepEqual(pushDrawer(stack, { kind: 'premis', round: 2 }), stack, 'the same drawer on top stays as it is');
-  assert.deepEqual(pushDrawer(stack, { kind: 'premis', round: 3 }).length, 3, 'another round stacks');
+  stack = pushDrawer(stack, { kind: 'ajustos' });
+  stack = pushDrawer(stack, { kind: 'taula' });
+  assert.deepEqual(stack, [{ kind: 'ajustos' }, { kind: 'taula' }]);
+  assert.deepEqual([depthOf(stack, 0), depthOf(stack, 1)], [1, 0], 'Ajustos lies one under');
+  assert.deepEqual(pushDrawer(stack, { kind: 'taula' }), stack, 'the same drawer on top stays as it is');
+  assert.equal(isOpen(stack, 'ajustos'), true);
+  assert.equal(isOpen(stack, 'bar'), false);
   stack = popDrawer(stack);
-  assert.deepEqual(stack, [{ kind: 'horari' }]);
+  assert.deepEqual(stack, [{ kind: 'ajustos' }]);
   assert.deepEqual(popDrawer(popDrawer(stack)), [], 'closing with nothing open is harmless');
 });
 
-test('Premis grows out of the bottom-left corner, Horari the bottom-right; the rest, and stacked ones, slide up', () => {
-  assert.equal(drawerOrigin({ kind: 'premis' }, false), 'left');
-  assert.equal(drawerOrigin({ kind: 'horari' }, false), 'right');
-  assert.equal(drawerOrigin({ kind: 'premis', round: 2 }, true), 'bottom', "a round's prizes over Horari");
-  for (const d of [{ kind: 'ajustos' }, { kind: 'pad' }, { kind: 'wipe' }, { kind: 'anyPassat' }] as Drawer[]) assert.equal(drawerOrigin(d, false), 'bottom');
+test('Info grows out of the bottom-left corner, Barra the bottom-right; the rest, and stacked ones, slide up', () => {
+  assert.equal(drawerOrigin({ kind: 'info' }, false), 'left');
+  assert.equal(drawerOrigin({ kind: 'info', tab: 'premis', round: 2 }, false), 'left', 'a round asked for opens Info as usual');
+  assert.equal(drawerOrigin({ kind: 'bar' }, false), 'right');
+  assert.equal(drawerOrigin({ kind: 'bar', target: { kind: 'order', orderId: 'ord_1' } }, false), 'right');
+  assert.equal(drawerOrigin({ kind: 'taula' }, true), 'bottom', 'the table picker over Ajustos or the bar');
+  for (const d of [{ kind: 'ajustos' }, { kind: 'pad' }, { kind: 'wipe' }, { kind: 'anyPassat' }, { kind: 'taula' }] as Drawer[]) assert.equal(drawerOrigin(d, false), 'bottom');
   assert.equal(drawerOrigin({ kind: 'rename', cardId: 1 }, true), 'bottom');
 });
 
-test('the review links open Premis, Horari, Ajustos or the pad', () => {
-  assert.deepEqual([...OPENABLE], ['premis', 'horari', 'ajustos', 'pad', 'install']);
+test('the review links open Info (on a tab), the bar (on a tab), Ajustos, the pad or the install steps', () => {
+  assert.deepEqual([...OPENABLE], ['info', 'premis', 'horari', 'bar', 'ajustos', 'pad', 'install']);
   assert.equal(isOpenable('ajustos'), true);
   assert.equal(isOpenable('menu'), false);
+  assert.deepEqual(hintDrawer('info', null), { kind: 'info', tab: 'premis' });
+  assert.deepEqual(hintDrawer('info', 'horari'), { kind: 'info', tab: 'horari' });
+  assert.deepEqual(hintDrawer('premis', null), { kind: 'info', tab: 'premis' }, '?open=premis still opens the prizes');
+  assert.deepEqual(hintDrawer('horari', 'premis'), { kind: 'info', tab: 'horari' }, '?open=horari still opens the schedule');
+  assert.deepEqual(hintDrawer('bar', null), { kind: 'bar', target: { kind: 'tab', tab: 'menu' } });
+  assert.deepEqual(hintDrawer('bar', 'comandes'), { kind: 'bar', target: { kind: 'tab', tab: 'orders' } });
+  assert.deepEqual(hintDrawer('pad', 'horari'), { kind: 'pad' });
 });
 
 test('moving a card in Ajustos changes the order the home screen shows', () => {

@@ -14,12 +14,16 @@ export const PLAYER_TOUCH: TouchWiring = {
     { selector: '.rename button[type="submit"]', cls: 'submit' },
     { selector: '.icon-picker__option', cls: 'iconPick', refuse: true },
     { selector: '.corner-button', cls: 'corner' },
+    // Ordering's controls (UX.md § 11.1): a stepper's − and + the keypad's digit, a choice chip or a radio card a tab.
+    { selector: '.quantity-stepper__button', cls: 'digit', refuse: true },
+    { selector: '.choice-chips__chip', cls: 'tab', refuse: true },
+    { selector: '.radio-card', cls: 'tab', refuse: true },
     { selector: '.ara__add-button', cls: 'floating' },
     { selector: 'button, [role="button"]', cls: 'small' },
   ],
   // The lists people scroll: a control in them sounds at its click, so a scroll that starts on it stays silent. The
   // home's switch too: a swipe can start on it (home-swipe), so a tap sounds at its click.
-  scrollers: '.drawer--horari, .drawer--premis, .drawer--ajustos, .drawer--any-passat, .cards, .song-list, .view-switch',
+  scrollers: '.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat, .cards, .song-list, .view-switch',
   // An icon another card has is a label over a disabled radio: the label itself isn't disabled.
   unusable: ':disabled, [aria-disabled="true"], [data-disabled]',
   // A short vibration with each press (R4), where the phone can.

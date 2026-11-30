@@ -32,8 +32,6 @@ export const S = {
 
   /** The header's button and its drawer (D87: "something else like settings"; it was "Menú"). */
   settings: 'Ajustos',
-  /** The two corner buttons, Premis and Horari. */
-  cornersLabel: 'Premis i horari',
   /** A stacked drawer's "‹". */
   back: 'Enrere',
 

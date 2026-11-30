@@ -20,6 +20,9 @@ import { DEFAULT_CLEANUP, browserCleanupEnv, cleanupLegacy } from './logic/clean
 import { watchUpdates } from './device/updates.ts';
 import { InstallState } from './device/install.svelte.ts';
 import { devHints, homePath, parseRoute, settledHref, type DevHints } from './logic/router.ts';
+import { hintDrawer } from './logic/drawers.ts';
+import { comandesHint } from './ordering/logic/config.ts';
+import { OrderingShell } from './ordering/shell.svelte.ts';
 import { MemoryStorage, PlayerStorage, addCard, documentCookies, emptyData, renameCard, setTilesTaught, type StorageLike } from './logic/storage.ts';
 import { loadBootState } from './logic/boot-cache.ts';
 
@@ -96,9 +99,11 @@ async function main(): Promise<void> {
   const settled = settledHref(location, { edition });
   if (settled) history.replaceState(null, '', settled);
   // The cards live in localStorage, with a copy in a cookie for an iPhone's Home Screen app (logic/card-cookie.ts),
-  // scoped to the home's path, so it never rides on /api/ or /feed.
-  const storage =
-    choice.kind === 'demo' ? await demoStorage(choice.demo ?? 'play', hints) : new PlayerStorage(localStore(), PLAYER_CONFIG.storageKey, documentCookies(homePath(location, { edition }), loadPath));
+  // scoped to the home's path, so it never rides on /api/ or /feed. Ordering's customer token has its own copy there.
+  const cookies = documentCookies(homePath(location, { edition }), loadPath);
+  const storage = choice.kind === 'demo' ? await demoStorage(choice.demo ?? 'play', hints) : new PlayerStorage(localStore(), PLAYER_CONFIG.storageKey, cookies);
+  // Ordering (D401): the cloud's /ordering.json, or in development and demos the local mock (`&comandes=`).
+  const mockApi = import.meta.env.DEV || choice.kind === 'demo' ? comandesHint(location.search) : null;
   const feed = await createFeed(choice);
   const sounds = new Sounds();
   registerTouchSounds(sounds);
@@ -110,11 +115,26 @@ async function main(): Promise<void> {
   // link's ?install= stands in for the browser in development and demos.
   const install = new InstallState({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, forced: import.meta.env.DEV || choice.kind === 'demo' ? hints.install : null });
   install.watch(window);
-  const app = new PlayerApp({ feed, storage, sounds, edition, initialState, bootStore, install, loadCatalog: () => loadCatalog(PLAYER_CONFIG.catalogUrl) });
+  const app = new PlayerApp({
+    feed,
+    storage,
+    sounds,
+    edition,
+    initialState,
+    bootStore,
+    install,
+    loadCatalog: () => loadCatalog(PLAYER_CONFIG.catalogUrl),
+    // A demo keeps its cart and customer in memory, as it keeps its cards (never the phone's real ones).
+    ordering: (table) => new OrderingShell({ storage: choice.kind === 'demo' ? new MemoryStorage() : localStore(), cookies: choice.kind === 'demo' ? null : cookies, table, mockApi }),
+  });
 
   app.openRoute(route);
   if (hints.view) app.araSession = hints.view;
-  if (hints.open) app.drawers = [{ kind: hints.open }];
+  if (hints.open) {
+    const drawer = hintDrawer(hints.open, hints.tab);
+    if (drawer.kind === 'bar') void app.ordering.ready().then(() => app.openBar(drawer.target));
+    else app.drawers = [drawer];
+  }
   // `strip-fade`'s comparison (ANIMATIONS.md): the 27 Nov look, in development and demos only.
   if ((import.meta.env.DEV || choice.kind === 'demo') && hints.mask) document.documentElement.dataset.homeMask = hints.mask;
   // `mark-bob`'s beat before the feed sends one (ANIMATIONS.md): development and demos only.
@@ -135,7 +155,15 @@ async function main(): Promise<void> {
   // The installable app (D222): its worker, and a reload into each new version at a quiet moment. Built pages only,
   // never a demo (device/updates.ts also skips the laptop's /player/ pages).
   if (import.meta.env.PROD && choice.kind !== 'demo') {
-    void watchUpdates({ moment: () => ({ drawers: app.drawers.length, padTyping: app.padTyping, bigMoment: app.ribbonResult || app.yourSong !== null }) });
+    void watchUpdates({
+      moment: () => ({
+        drawers: app.drawers.length,
+        padTyping: app.padTyping,
+        bigMoment: app.ribbonResult || app.yourSong !== null,
+        ordering: app.ordering.store?.busy ?? false,
+        sinceCartMs: Date.now() - (app.ordering.store?.cartTouchedAtMs ?? 0),
+      }),
+    });
   }
 }
 

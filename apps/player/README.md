@@ -1,9 +1,29 @@
 # apps/player: the phones' app
 
-The players' app (Svelte 5): the drum, Historial | Cartrons, the cards, the drawers. The cloud serves it at the root of
-quina.barrakudesbegur.org (`/`, and `/26/123` for a printed card's QR); development serves it at `/player/`. Its words
-are in `strings.ts`, its numbers in `config.ts`, its controls' looks in `actions.ts`, its motion in
-`packages/ui/ANIMATIONS.md`.
+The players' app (Svelte 5): the drum, Historial | Cartrons, the cards, the drawers, and ordering from the bar
+(`ordering/`, D401). The cloud serves it at the root of quina.barrakudesbegur.org (`/`, `/26/123` for a printed card's
+QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its words are in `strings.ts`, its numbers in
+`config.ts`, its controls' looks in `actions.ts`, its motion in `packages/ui/ANIMATIONS.md`.
+
+## The home's corners and drawers (D73, D87, D401)
+
+- **«Info»** (left): one drawer with «Premis | Horari» (ordering/components/InfoDrawer.svelte). A round tapped in Horari
+  turns it to that round's prizes, and ‹ goes back to Horari.
+- **«Barra»** (right): ordering, drawn only while the cloud's `/ordering.json` names a comandes event for this Game. Its
+  badge shows the cart's count or an open order's state; the bar drawer holds the menu, the Cistella and the orders as
+  pages inside one sheet. All of it is in `ordering/` (its README is the interface for the screens).
+- **The table link** (D406): `/26/t/<tableId>` saves comandes's table id with the player's data (and its cookie copy, as
+  the cards) and settles the address on `/26/`; with ordering on it opens the bar drawer. Ajustos shows the table and
+  changes it. A table link never adds a card, whatever its id looks like (`/26/123` is still card 123).
+- **An order's notification** opens `/26/?order=<orderId>`: the bar drawer on that order, if it's this phone's.
+
+## Review links (development and demos)
+
+`?demo=play` (a demo feed), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
+`&tab=horari` (Info) or `&tab=comandes` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, and
+`&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --
+--port 8750`), which hands over its event and keys at `GET /_mock`. For example
+`/player/?demo=play&comandes=http://localhost:8750/v1&open=bar`, or a table's link `…#/26/t/k7m2q`.
 
 ## The installable app (D221–D223)
 
@@ -20,8 +40,9 @@ are in `strings.ts`, its numbers in `config.ts`, its controls' looks in `actions
   dialog. iPhones can't install from a page: only Ajustos offers it, as a drawer with the steps. Installed (running as
   the app, or a tab of a phone that has it): Ajustos says «Ja tens l'app».
 - **Cards on iPhones:** a Home Screen app starts with empty storage but a copy of the browser's cookies, so the card list
-  (numbers, icons, names) is also kept in the `quina_cards` cookie (`logic/card-cookie.ts`), and an empty localStorage
-  restores from it. The cookie holds players' own names, so it is scoped to the app's home: `Path=/26/` and
+  (numbers, icons, names, and the table) is also kept in the `quina_cards` cookie (`logic/card-cookie.ts`), and an empty
+  localStorage restores from it. Ordering's customer token has its own copy, `quina_ct`, on the same path
+  (`ordering/logic/token-cookie.ts`); it is only ever sent to comandes. The cookie holds players' own names, so it is scoped to the app's home: `Path=/26/` and
   `SameSite=Strict`, never sent with `/api/` or `/feed`. Every player page settles its address on `/26/` as it opens
   (`logic/router.ts` `settledHref`): `/26/123`, the root `/` and last year's `/?c=` all show `/26/`, so that's the address
   an iPhone adds to its Home Screen, and the Home Screen app, loaded at `/26/`, sees the cookie. (A page *loaded* at `/`
@@ -50,8 +71,8 @@ are in `strings.ts`, its numbers in `config.ts`, its controls' looks in `actions
 - **A new version takes over by itself.** The page asks for a new worker when it opens, when it comes back to the
   foreground or gets the focus (at most every 30 s), and every 5 minutes while on screen (`device/updates.ts`). A new
   worker installs, skips waiting and claims the page. The page then reloads into the new code at the first quiet
-  moment (`logic/update-gate.ts`): never with a finger down, a drawer open, a number typed on the pad or a text field in
-  use, nor while the Check's ribbon shows a result or during the your-song moment, and only after 4 s without a touch, key or scroll; in the
+  moment (`logic/update-gate.ts`): never with a finger down, a drawer open, a number typed on the pad, a text field in
+  use, an order being placed or paid, or within 8 s of a cart change, nor while the Check's ribbon shows a result or during the your-song moment, and only after 4 s without a touch, key or scroll; in the
   background it reloads at once if nothing would be lost. A reload opens on this tab's last state (`logic/boot-cache.ts`).
 - **Where:** only the cloud's player, at the site's root over HTTPS. Development, demos and the laptop's `/player/` pages
   register no worker (a LAN page over plain http can't have one anyway).

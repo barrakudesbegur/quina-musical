@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import type { Snippet } from 'svelte';
   // Where a drawer sits in the stack: set by App's DrawerFrame (logic/drawers.ts), or by the drawer whose content
   // opened it (the QR camera over the pad).
   import type { DrawerOrigin } from '../logic/drawers.ts';
@@ -12,6 +13,8 @@
     /** The drawer here is open, starts to leave, or is gone: the one under it steps back, and forward again as this
      *  one starts to leave (`drawer-stack`, 27 Nov: the reverse of the step back, not after it). */
     here: (state: 'open' | 'leaving' | 'gone') => void;
+    /** The ready banner (UX.md § 5.2: an order is ready while a drawer covers the home), for the top drawer only. */
+    banner?: Snippet | undefined;
   }
   export const DRAWER_PLACE = Symbol('drawer-place');
 </script>
@@ -24,7 +27,7 @@
   // A drawer opened from this one's content (the QR camera over the pad, `qr-scan`) stacks on it: this one steps back
   // while it's open and forward as it starts to leave. It is a step of this drawer, not a level of the app's stack
   // (§8 Y3): it shows no ‹, and every way of closing it (✕, Esc or the back gesture, a drag) closes only it.
-  import { getContext, onDestroy, setContext, type Snippet } from 'svelte';
+  import { getContext, onDestroy, setContext } from 'svelte';
   import Sheet from '../../../packages/ui/components/Sheet.svelte';
   import { S } from '../strings.ts';
 
@@ -36,6 +39,8 @@
     canClose,
     onback,
     drag = 'free',
+    banner,
+    footer,
     children,
   }: {
     title: string;
@@ -45,9 +50,13 @@
     onclose: () => void;
     canClose?: (proceed: () => void) => boolean;
     /** A step inside the drawer to go back from: "‹", Esc and the back gesture do this instead. */
-    onback?: () => void;
+    onback?: (() => void) | undefined;
     /** 'stiff' while it holds a form (§8 Y3): a strong rubber band, and only a long pull closes it (`drawer-drag`). */
     drag?: 'free' | 'stiff';
+    /** Under the title bar, never scrolling (the ready banner); without it, the stack's (DrawerFrame's) for the top drawer. */
+    banner?: Snippet | undefined;
+    /** The sheet's sticky footer (the bar drawer's cart bar or pay area). */
+    footer?: Snippet | undefined;
     children: Snippet;
   } = $props();
 
@@ -99,6 +108,8 @@
   {closeAll}
   closeLabel={S.close}
   backLabel={S.back}
+  banner={banner ?? (place.depth === 0 ? place.banner : undefined)}
+  {footer}
 >
   {@render children()}
 </Sheet>

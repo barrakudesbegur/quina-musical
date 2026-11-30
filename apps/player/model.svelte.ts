@@ -15,7 +15,7 @@ import type { PublicHeat, PublicState } from './feed/public.ts';
 import { budgetMarks, fallStagger, fallenKeys, isDesgraciat, standingIds } from './logic/desgraciat.ts';
 import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts';
 import { nearKeys } from './logic/remaining.ts';
-import { popDrawer, pushDrawer, type Drawer } from './logic/drawers.ts';
+import { popDrawer, pushDrawer, type Drawer, type InfoTab } from './logic/drawers.ts';
 import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
 import type { Route } from './logic/router.ts';
 import { NO_BANNER, homeShown, nextBanner, pauseOn, type BannerState } from './logic/status.ts';
@@ -33,6 +33,7 @@ import {
   setAraView,
   setIdentity,
   setSounds,
+  setTable,
   setTilesTaught,
   soundsOn,
   type PlayerData,
@@ -45,8 +46,14 @@ import { songBeat } from './logic/beat.ts';
 import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
-
-/** The sheet open over the app. A sheet opened from the menu goes back to the menu when it closes. */
+import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
+import type { BarTarget } from './ordering/logic/bar-nav.ts';
+import { liveStateOf } from './ordering/logic/orders.ts';
+import { haptic } from './ordering/haptics.ts';
+import type { OrderChange, TablePort } from './ordering/model.svelte.ts';
+import type { OrderingHost } from './ordering/screens/types.ts';
+import { OrderingShell } from './ordering/shell.svelte.ts';
+import { O } from './ordering/strings.ts';
 
 export interface PlayerAppOptions {
   feed: PlayerFeed;
@@ -60,7 +67,18 @@ export interface PlayerAppOptions {
   bootStore?: StorageLike | null;
   /** Installing the app (D221): what the browser offers. Without one, nothing is offered. */
   install?: InstallState;
+  /** Ordering from the bar (D401): made with the app's table (`table`), so main.ts hands in its options. */
+  ordering: (table: TablePort) => OrderingShell;
 }
+
+/** your-song's flash keeps the game's moment (ordering's cues and moments wait: UX.md § 5.4). */
+const YOUR_SONG_QUIET_MS = 600;
+/** The Check's ribbon rising keeps its moment too. */
+const RIBBON_QUIET_MS = 300;
+/** An ordering moment that starts by itself waits at most this long for the quiet (UX.md § 5.4). */
+const MOMENT_PATIENCE_MS = 4000;
+/** The ready beat's length (the corner's flip and spring, ANIMATIONS.md `corner-ready`). */
+const READY_BEAT_MS = 560;
 
 /** A toast: its words, and the identity of the card it is about (its icon), if any. */
 export interface ToastNote {
@@ -113,6 +131,10 @@ export class PlayerApp {
   banner = $state.raw<BannerState>(NO_BANNER);
   /** The Check's ribbon (D315, D316: the Check and its result, on every phone; logic/ribbon.ts), or null. */
   ribbon = $state.raw<Ribbon | null>(null);
+  /** Info's tab last used since the app opened (UX.md § 2.2). */
+  infoTab = $state<InfoTab>('premis');
+  /** Bumped once per ready moment: the «Barra» corner's kick (`corner-ready`). */
+  readyKick = $state(0);
 
   // ---- derived ------------------------------------------------------------------------------------------
   /** planOf's plan, dressed by a demo feed (DemoFeed.dressPlan); a closure, as `feed` is set in the constructor. */
@@ -190,8 +212,11 @@ export class PlayerApp {
 
   /** Installing the app (D221): Ajustos's row and the home's InstallPrompt read `install.offer`. */
   readonly install: InstallState;
+  /** Ordering from the bar (D401): the config, the store once it's on, the bar drawer's pages. */
+  readonly ordering: OrderingShell;
+  private ribbonChangedAtMs: number | null = null;
 
-  constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState() }: PlayerAppOptions) {
+  constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), ordering }: PlayerAppOptions) {
     this.install = install;
     this.feed = feed;
     this.storage = storage;
@@ -200,6 +225,16 @@ export class PlayerApp {
     this.data = storage.load(edition).data;
     this.bootStore = bootStore;
     this.state = initialState;
+    // The player's table is their data (logic/storage.ts), read and written by ordering through this port.
+    const app = this;
+    this.ordering = ordering({
+      get id() {
+        return app.data.table;
+      },
+      set: (id) => this.saveData(setTable(this.data, id), false),
+    });
+    // The game's moments come first: ordering's cues wait for these windows (device/cue-wait.ts).
+    sounds.quiet = () => this.quietWindows();
   }
 
   private readonly bootStore: StorageLike | null;
@@ -235,6 +270,8 @@ export class PlayerApp {
     }, PLAYER_CONFIG.tickMs);
     this.stops.push(() => clearInterval(tick));
     void this.fetchCatalog(0);
+    this.stops.push(this.ordering.start());
+    this.stops.push(this.followOrders());
     if (typeof window !== 'undefined') {
       const onStorage = (e: StorageEvent) => {
         if (this.storage.isOurKey(e.key)) this.data = this.storage.load(this.data.edition).data;
@@ -273,7 +310,146 @@ export class PlayerApp {
       else if (error) this.showToast(error);
     } else if (route.kind === 'legacy' || route.kind === 'otherEdition') {
       this.legacy = route;
+    } else if (route.kind === 'table') {
+      void this.arriveAtTable(route.tableId);
+    } else if (route.kind === 'order') {
+      void this.openOrderLink(route.orderId);
     }
+  }
+
+  /**
+   * A table's QR (D406; UX.md § 4.8): with ordering on, the bar drawer opens on Menú at once (Q5's (a)) while the id
+   * is checked against the event's tables and saved (the menu's chip stamps in: `table-saved`, the `added` cue and
+   * buzz); an id that isn't the event's saves nothing («No trobem aquesta taula»). With ordering off, a table id is
+   * saved for later («Taula desada»). A card's QR and a table's are separate: the table never replaces a card.
+   */
+  private async arriveAtTable(raw: string): Promise<void> {
+    await this.ordering.ready();
+    if (this.ordering.store) this.openBar({ kind: 'tab', tab: 'menu' });
+    const arrival = await this.ordering.arriveAtTable(raw);
+    switch (arrival.kind) {
+      case 'unknown':
+        // With the bar drawer open, its menu says it (store.arrival): a toast would sit under the drawer.
+        if (!this.drawers.some((d) => d.kind === 'bar')) this.showToast(O.tableUnknown);
+        return;
+      case 'saved':
+        this.sounds.play('added');
+        haptic('tableSaved');
+        return;
+      case 'savedForLater':
+        this.showToast(O.tableSaved);
+        return;
+    }
+  }
+
+  /** An order's notification (`?order=<id>`): its page, if it's this phone's; else the orders. */
+  private async openOrderLink(orderId: string): Promise<void> {
+    await this.ordering.ready();
+    const store = this.ordering.store;
+    if (!store) return;
+    await store.loadOrders();
+    this.openBar(store.order(orderId) ? { kind: 'order', orderId } : { kind: 'tab', tab: 'orders' });
+  }
+
+  /**
+   * The bar drawer, on `target` (the corner: Comandes while an order is open, else Menú). Open already (a push, the
+   * ready pill), the drawers over it close and it goes there; from another drawer (the pill's banner), the stack
+   * closes and the bar drawer opens.
+   */
+  openBar(target: BarTarget = { kind: 'auto' }): void {
+    if (!this.ordering.store) return;
+    const at = this.drawers.findIndex((d) => d.kind === 'bar');
+    if (at >= 0) {
+      this.drawers = this.drawers.slice(0, at + 1);
+      this.ordering.navigate(target, false);
+      return;
+    }
+    this.ordering.navigate(target, true);
+    if (this.drawers.length) this.drawers = [];
+    this.open({ kind: 'bar' });
+  }
+
+  /** Info's tab, remembered for the visit. */
+  noteInfoTab(tab: InfoTab): void {
+    this.infoTab = tab;
+  }
+
+  /** An ordering cue (it waits for the game's quiet: device/sounds.ts, cue-wait.ts). */
+  cue(cue: OrderCue): void {
+    this.sounds.play(cue);
+  }
+
+  /**
+   * The windows the game keeps for itself on this page's clock (UX.md § 5.4): 1.5 s either side of a landing (the
+   * Spin's coming one and the latest), your-song's flash, and the Check's ribbon rising.
+   */
+  quietWindows(): QuietWindow[] {
+    const cloudAhead = this.feed.now() - Date.now();
+    const lands = [this.state?.spin?.landAtMs ?? null, this.latest?.atMs ?? null].filter((ms): ms is number => ms !== null).map((ms) => ms - cloudAhead);
+    const windows = landingWindows(lands);
+    if (this.yourSong) {
+      const from = this.yourSong.atMs - cloudAhead;
+      windows.push({ fromMs: from, toMs: from + YOUR_SONG_QUIET_MS });
+    }
+    if (this.ribbonChangedAtMs !== null) windows.push({ fromMs: this.ribbonChangedAtMs, toMs: this.ribbonChangedAtMs + RIBBON_QUIET_MS });
+    return windows;
+  }
+
+  /** What the bar's screens use of the app (ordering/screens/types.ts). */
+  get orderingHost(): OrderingHost {
+    const app = this;
+    return {
+      cue: (cue) => app.cue(cue),
+      get soundsOn() {
+        return app.soundsOn;
+      },
+      toggleSounds: () => app.toggleSounds(),
+      get reducedMotion() {
+        return app.reducedMotion;
+      },
+      openInstall: () => app.open({ kind: 'install' }),
+      openCardScan: () => app.open({ kind: 'pad', scan: true }),
+      quietWindows: () => app.quietWindows(),
+    };
+  }
+
+  /**
+   * The home's view of a live order (UX.md § 5.3): an order turning ready is one beat (the corner's kick, the
+   * `orderReady` ding-dong, Android's doorbell buzz), and one taken is the soft `onTheWay` blip, each after the game's
+   * quiet window (at most 4 s; the cue itself waits on its own). The Order page animates its own steps (agent H).
+   */
+  private followOrders(): () => void {
+    return $effect.root(() => {
+      $effect(() => {
+        const store = this.ordering.store;
+        if (!store) return;
+        return store.onOrderChange((change) => this.orderMoment(change));
+      });
+    });
+  }
+
+  private orderMoment({ order, previous }: OrderChange): void {
+    const now = liveStateOf(order);
+    const before = previous ? liveStateOf(previous) : null;
+    if (now === before || this.hidden) return;
+    if (now === 'ready') {
+      this.whenQuiet(() => {
+        this.readyKick += 1;
+        haptic('ready');
+      });
+      this.cue('orderReady');
+    } else if (now === 'onItsWay') {
+      this.cue('onTheWay');
+    }
+  }
+
+  /** Runs `then` once the game is quiet (UX.md § 5.4), or after MOMENT_PATIENCE_MS anyway. */
+  private whenQuiet(then: () => void): void {
+    const now = Date.now();
+    const start = cueStart(now, READY_BEAT_MS, this.quietWindows(), now + MOMENT_PATIENCE_MS) ?? now + MOMENT_PATIENCE_MS;
+    const wait = start - now;
+    if (wait <= 0) then();
+    else setTimeout(then, wait);
   }
 
   // ---- actions (components call these) ------------------------------------------------------------------
@@ -372,9 +548,10 @@ export class PlayerApp {
     if (on) touchTap('switchOn');
   }
 
-  /** "Esborrar dades": everything of this app on this phone goes; the app starts fresh. */
+  /** "Esborrar dades": everything of this app on this phone goes (ordering's cart and customer too); the app starts fresh. */
   wipeData(): void {
     this.storage.clear();
+    this.ordering.store?.wipe();
     this.data = emptyData(this.data.edition);
     this.storage.save(this.data);
     this.feed.setCards([]);
@@ -432,7 +609,9 @@ export class PlayerApp {
   /** The Check's ribbon follows the feed and the clock (logic/ribbon.ts; assigned only when it changes). */
   private stepRibbon(): void {
     const next = nextRibbon(this.ribbon, this.state, this.cloudNow);
-    if (next !== this.ribbon) this.ribbon = next;
+    if (next === this.ribbon) return;
+    if (next?.result !== this.ribbon?.result || (next === null) !== (this.ribbon === null)) this.ribbonChangedAtMs = Date.now();
+    this.ribbon = next;
   }
 
   /** Edition, Game and Heat bookkeeping for a new public state. */

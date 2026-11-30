@@ -15,6 +15,8 @@ import { LINE_ICONS } from '../../../../../packages/ui/icons/line.ts';
 import { ACTIONS, FX, ICONS, MINI, SCREENS, WII, asDefault, type ConsolePreset } from '../../../../console/actions.ts';
 import { wiiBadgeButton } from '../../../../console/logic/wii-keys.ts';
 import { PLAYER, PLAYER_CORNERS, PLAYER_ICONS, PLAYER_LINKS, confirmColors, type PlayerPreset } from '../../../../player/actions.ts';
+import { AVAILABILITY_CHIP, ORDER, ORDER_BADGE, ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderButtonPreset } from '../../../../player/ordering/actions.ts';
+import { barBadgeLook, barCornerLabel, type BarBadge } from '../../../../player/ordering/logic/corner.ts';
 import { contrast, fillAndText, paletteBlock, resolve } from './palette.ts';
 
 const BUTTON_COLORS = ['orange', 'red', 'green', 'gold', 'cyan', 'purple', 'pink', 'navy', 'grey'];
@@ -121,7 +123,8 @@ test("the buttons family's other presets: words or a name, drawings the family h
   for (const [id, icon] of entries<{ icon: string }>(PLAYER_ICONS)) assert.ok(drawn(icon.icon), `${id}: no drawing ${icon.icon}`);
   for (const [id, link] of entries<{ label: string }>(PLAYER_LINKS)) assert.ok(link.label.trim(), `${id} has no words`);
   for (const [id, corner] of entries<{ label: string }>(PLAYER_CORNERS)) assert.ok(corner.label.trim(), `${id} has no words`);
-  assert.notEqual(PLAYER_CORNERS.prizes.side, PLAYER_CORNERS.schedule.side, 'the two corners sit on different sides');
+  assert.notEqual(PLAYER_CORNERS.info.side, PLAYER_CORNERS.bar.side, 'the two corners sit on different sides');
+  assert.deepEqual([PLAYER_CORNERS.info.label, PLAYER_CORNERS.bar.label], ['Info', 'Barra'], 'the user, 30 Nov: «Info» on the left; the bar on the right (UX.md Q1)');
   for (const sound of ['corner', 'floating', 'small']) assert.ok(playerSounds.includes(sound), `the phone has no ${sound} sound`);
   for (const sound of ['small', 'chipRemove', 'holdDone']) assert.ok(consoleSounds.includes(sound), `the console has no ${sound} sound`);
   for (const [id, grid] of entries<{ columns: number }>(FX)) assert.ok(Number.isInteger(grid.columns) && grid.columns > 0, `${id}: columns`);
@@ -191,4 +194,53 @@ test("ordering's drawings: the line icons the screens name, and the «Barra» co
   assert.match(stickers, /StickerIconName = [^;]*'glass-straw'/);
   const sounds = Object.keys(SPRITES.player.classes);
   for (const sound of ['corner', 'iconPick', 'digit', 'tab', 'big', 'submit', 'small', 'refused']) assert.ok(sounds.includes(sound), `the phone has no ${sound} sound`);
+});
+
+test("ordering's presets (apps/player/ordering/actions.ts): a Button's palette, drawings the family has, sounds the sprite has", () => {
+  const sounds = Object.keys(SPRITES.player.classes);
+  for (const [id, preset] of entries<OrderButtonPreset>(ORDER)) {
+    assert.ok(BUTTON_COLORS.includes(preset.color), `${id}: ${preset.color} is not a Button colour`);
+    if (preset.icon) assert.ok(drawn(preset.icon), `${id}: no drawing ${preset.icon}`);
+    if (preset.sound) assert.ok(sounds.includes(preset.sound), `${id}: the phone has no ${preset.sound} sound`);
+  }
+  for (const [id, preset] of entries<{ label?: string }>(ORDER)) {
+    // «+» and the order buttons get their amount at the call site; every other one names itself
+    if (!['add', 'pay', 'orderLater', 'readyPill'].includes(id)) assert.ok(preset.label?.trim(), `${id} has no words`);
+  }
+  const discs = ['snow', 'green', 'orange', 'slate'];
+  for (const [id, look] of entries<{ color: string; icon?: string | null }>(ORDER_BADGE)) {
+    assert.ok(discs.includes(look.color), `${id}: a NumberDisc has no ${look.color}`);
+    if (look.icon) assert.ok(drawn(look.icon), `${id}: no drawing ${look.icon}`);
+  }
+  for (const [id, look] of entries<{ color: string }>(ORDER_STEPS)) assert.ok(['green', 'orange', 'slate'].includes(look.color), `${id}: StatusSteps has no ${look.color}`);
+  const chips = ['grey', 'ink', 'green', 'red', 'orange', 'cyan', 'purple', 'gold', 'live', 'slate', 'snow'];
+  for (const [id, look] of entries<{ color: string }>({ ...ORDER_PAYMENT_CHIP, ...AVAILABILITY_CHIP })) assert.ok(chips.includes(look.color), `${id}: a Chip has no ${look.color}`);
+  assert.notDeepEqual(AVAILABILITY_CHIP.soldOut, { color: 'grey', variant: 'subtle' }, 'sold out is never grey on subtle (snow text on paper: no --color-chip on the phone)');
+});
+
+test("the «Barra» corner's badge, state by state: words for its name, a look the disc draws", () => {
+  const states: BarBadge[] = [
+    { kind: 'none' },
+    { kind: 'cart', count: 3 },
+    { kind: 'order', state: 'toPay', number: null, orderId: 'o' },
+    { kind: 'order', state: 'placed', number: 23, orderId: 'o' },
+    { kind: 'order', state: 'ready', number: 23, orderId: 'o' },
+    { kind: 'order', state: 'onItsWay', number: 23, orderId: 'o' },
+  ];
+  assert.deepEqual(states.map(barCornerLabel), [
+    'Barra',
+    'Barra: 3 a la cistella',
+    'Barra: comanda per pagar',
+    'Barra: comanda 23, rebuda',
+    'Barra: comanda 23, llesta',
+    'Barra: comanda 23, de camí',
+  ]);
+  assert.deepEqual(states.map(barBadgeLook), [
+    null,
+    { color: 'orange', text: '3' },
+    { color: 'orange', text: '!' },
+    { color: 'snow', ring: 'running', text: '23' },
+    { color: 'green', icon: 'check', text: '23' },
+    { color: 'green', icon: 'chevron-right', text: '23' },
+  ]);
 });

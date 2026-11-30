@@ -82,8 +82,8 @@ export const PLAYER_CONFIG = Object.freeze({
   /** The installable app's updates (D222; apps/player/README.md "Updates and offline"): the service worker at the
    * site's root, how often the page asks for a new one while it's on screen (and at most how often a focus asks), and
    * how long without a touch, key or scroll counts as a quiet moment to reload into a new version (checked every
-   * `reloadPollMs` while one waits; logic/update-gate.ts). */
-  update: Object.freeze({ worker: '/player-sw.js', scope: '/', checkEveryMs: 5 * 60_000, minCheckGapMs: 30_000, quietMs: 4000, reloadPollMs: 1000 }),
+   * `reloadPollMs` while one waits; logic/update-gate.ts), and how long after a cart change it still waits (D401). */
+  update: Object.freeze({ worker: '/player-sw.js', scope: '/', checkEveryMs: 5 * 60_000, minCheckGapMs: 30_000, quietMs: 4000, reloadPollMs: 1000, cartQuietMs: 8000 }),
 
   /** Storage keys (localStorage, this origin). */
   storageKey: 'quina.player.v1',

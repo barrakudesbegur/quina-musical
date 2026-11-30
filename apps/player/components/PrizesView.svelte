@@ -19,7 +19,7 @@
   import RoundMark from './RoundMark.svelte';
   import './prizes.css';
 
-  let { app, round: asked }: { app: PlayerApp; round?: number } = $props();
+  let { app, round: asked }: { app: PlayerApp; round?: number | undefined } = $props();
   const rounds = $derived(prizeRounds(app.plan, app.state, app.data.cards.map((c) => c.id)));
   /** The round the player stepped to; until then the drawer follows the round asked for or in focus. */
   let picked: number | null = $state(null);

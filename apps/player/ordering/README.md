@@ -1,0 +1,118 @@
+# apps/player/ordering: ordering from the bar in the player app
+
+The player's side of comandes (D401, D403, D404, D406): the store, the corners' «Barra», the Info and bar drawers,
+the table, haptics, words and looks. The spec is [UX.md](UX.md) (flows, screens, strings), [COMPONENTS.md](COMPONENTS.md)
+(the components) and `packages/ui/ANIMATIONS.md` › Ordering (the motion). comandes's client is `packages/comandes`
+(its README). This file is the interface the screens (agents F, G and H) build on.
+
+## How it loads
+
+- `shell.svelte.ts` (`OrderingShell`, always loaded, small): asks the cloud's `GET /ordering.json` when the app opens and
+  when it comes back to the foreground (at most once a minute), keeps the last answer (`quina.ordering.config`), and
+  while the answer names a comandes event it loads **`live.ts`** on demand (its own chunk: comandes's client and zod,
+  the store, `BarDrawer`, `TablePicker`). A Game without ordering never downloads them. A new event (the «Assaig»
+  rehearsal, then the night: D404) starts a new store. `PlayerApp.ordering` is the shell; `app.ordering.store` is the
+  store (null while ordering is off: no «Barra» corner, no table row in Ajustos).
+- **Development:** `&comandes=http://localhost:8750/v1` (development and demos only) builds the config from
+  tools/comandes-mock's `GET /_mock` instead of the cloud: `npm run comandes:mock -- --port 8750`, then
+  `/player/?demo=play&comandes=http://localhost:8750/v1`. A demo keeps its cart and customer in memory.
+
+## The store (`model.svelte.ts`, `OrderingStore`)
+
+Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, requests, streams) happen here only.
+
+| Read | What |
+|---|---|
+| `config`, `eventId`, `cardEntryIds`, `pushKey` | The event this store orders from; the card entries («Cartró normal», «Cartró especial»); Web Push's VAPID key (null: no «Avisa'm») |
+| `event`, `eventStatus` | `PublicEvent` (seller, notices, `unpaidOrderLimits`, `stripe?` with `captureMethod`), kept fresh by the public stream |
+| `block` | `orderingBlock(event)`: `eventNotOpen`, `orderingPaused` (`message?`), or null |
+| `menu`, `menuStatus` | The menu, live (`menu.entry_updated` replaces an entry); a failed read retries by itself (2, 5, 15, 30 s) |
+| `entry(id)`, `addable(entry, optionIds)` | An entry now; whether a pick can go in at all (comandes's `checkAdd` against the cart) |
+| `tables`, `tablesStatus`, `tableId`, `tableLabel` | The event's tables (read once per visit); the saved table (D406) and its label |
+| `arriving`, `arrival`, `tableStamp` | A table link being checked (the chip: «Ets a una taula», busy); its outcome (`saved`: the chip; `unknown`: «No trobem aquesta taula.», which the menu shows: a toast can't show over the drawer); bumped when a link saves the table (`table-saved`'s stamp) |
+| `cart`, `cartView` | The cart (`CartLine[]`, kept per event) and `reconcileCart`'s view: each line priced by comandes's rules (`unitCents`, `totalCents`, `previousUnitCents` while a price changed, `illustration`, `issue`, `card`), `count`, `totalCents` (the orderable lines'), `orderable`, `priceChanged`, `cardIssue`, `order` (the lines as comandes takes them) |
+| `cartTouchedAtMs` | When the cart last changed (the update gate waits 8 s after it) |
+| `checkout` | The last choices: `handover` (`table` \| `pickup` \| `place`), `place`, `name`, `payment` (`payNow` \| `atHandover`) |
+| `customer`, `customerId` | The customer token (`ct_…`, localStorage plus the `quina_ct` cookie copy) and comandes's customer id |
+| `orders`, `ordersStatus`, `order(id)` | This phone's orders, newest first, live from the customer stream |
+| `openOrders`, `pastOrders` | «Ara» and «Abans» (an order being cancelled is already out of «Ara») |
+| `liveOrder`, `badge` | The open order the corner shows (closest to done); the corner's badge (`BarBadge`) |
+| `readyNotice` | The newest ready (or on its way) order not opened since: the home's pill and the drawers' banner |
+| `placing` | The order being placed: `{ key, paymentChoice, totalCents, count, state: 'sending' \| 'reconnecting' }`, or null |
+| `cancelling`, `paidHere`, `seen` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it); order states seen |
+| `busy` | Placing or paying (`setCheckoutBusy`): the app never reloads into an update then |
+| `publicStream`, `customerStream` | `connecting`, `live`, `retrying`, `stopped` or `closed` |
+
+| Do | What |
+|---|---|
+| `add(pick, quantity = 1)` | «+», «Afegeix», a reorder: into the same line when the picks and note match, capped by the stock. Returns `CartChange`: `{ ok: true, cart, lineId, quantity }` or `{ ok: false, reason: 'soldOut' \| 'unavailable' \| 'noneLeft' \| 'optionSoldOut' \| 'unknown' \| 'full' \| 'invalid' }` |
+| `setQuantity(lineId, q)`, `remove(lineId)` | A stepper (0 removes; a + past the stock: `full`) |
+| `replace(lineId, pick, quantity)` | «Desa» on the product page (merged into an identical line) |
+| `clearCart()`, `acknowledgePrices()` | Empty it; the changed prices have been shown («Han canviat els preus») |
+| `reorder(orderId)` | «Repeteix», «Torna a demanar»: `{ added, skipped }` (skipped: «Alguna cosa ja no hi és.») |
+| `payLaterAllowed(totalCents)` | «En rebre-ho» allowed: the event allows unpaid orders, within its limits |
+| `setCheckout(patch)`, `setCheckoutBusy(busy)` | The Cistella's choices; a payment in progress (Stripe's sheet, 3-D Secure) |
+| `placeOrder({ handover, paymentChoice, customerName }, { retryWindowMs? })` | One `POST /orders` with the cart's lines and `expectedTotalCents`, nothing read first (call it from Stripe's `confirm`), one Idempotency-Key per order kept across retries; a lost connection is retried with that key for 60 s (or `retryWindowMs`). Returns `{ ok: true, order, payment }` (`payment`: the `clientSecret` for `stripe.confirmPayment`, paying now) or `{ ok: false, refusal: OrderRefusal }` (logic/place.ts: `priceChanged`, `soldOut`, `optionSoldOut`, `unavailable`, `orderingPaused`, `eventNotOpen` with `when`, `unpaidLimitReached`, `rateLimited`, `invalid`, `unknownTable`, `blocked`, `cart` (the phone's own check), `busy`, `notSent`, `failed`). Never throws. The first order creates the customer and keeps its token. Paying at handover empties the cart; paying now keeps it until the payment succeeds |
+| `payOrder(orderId)` | The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga»): `{ ok: true, payment }` or `{ ok: false, refusal: 'notSent' \| 'failed' }` |
+| `paymentSucceeded(orderId)` | Stripe confirmed: «Pagada ✓» at once (`paidHere`), the cart it came from emptied |
+| `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
+| `markSeen(orderId)` | The order's page shows it: its ready pill goes (BarDrawer does it for the top page) |
+| `setTable(id \| null)`, `arrive(raw)`, `loadTables()` | The table picker; a table link (App does it); «Torna-ho a provar» |
+| `refresh()`, `loadMenu()`, `loadOrders()` | Read again |
+| `onOrderChange(listener)` | Each order change `{ order, previous }` (stream, answer, reading): for the screens' moments |
+
+**For push (agent H):** `store.pushKey` (null: no «Avisa'm»), `store.eventId`, `store.customerId` (from the order
+answer's `customer`, or any order of this customer), `store.onOrderChange`, and `orderPushPath` in
+@quina/protocol. The cloud's routes are `POST`/`DELETE /push/subscriptions` with `{ eventId, customerId, subscription }`.
+A notification's `/26/?order=<id>` opens that order (App: the router's `order` route).
+
+## The bar drawer's screens (agents F, G and H fill them)
+
+`components/BarDrawer.svelte` is the frame: the sheet, the root's tabs «Menú | Comandes» (`TabPanels`), the pages
+(`PageStack`: `bar-push`, `bar-pop`, `order-sent`), the title (the top page's), ‹ (a page back), ✕, the footer (the
+top page's). Each screen is a file in `screens/`, empty and typed, that its agent fills without touching the frame:
+
+| File | Agent | Shown | Props (screens/types.ts) |
+|---|---|---|---|
+| `MenuScreen.svelte` | F | The Menú tab | `ScreenProps` |
+| `ProductScreen.svelte` | F | A product, pushed | `ProductScreenProps`: `entryId`, `lineId` (null: a new line; else «Canvia» on that line) |
+| `CartScreen.svelte` | G | The Cistella, pushed (`{ kind: 'cart' }`) | `ScreenProps` |
+| `OrdersScreen.svelte` | H | The Comandes tab | `ScreenProps` |
+| `OrderScreen.svelte` | H | An order, pushed (`{ kind: 'order', orderId }`) | `OrderScreenProps`: `orderId` |
+
+`ScreenProps` is `{ store, nav, host, footer }`:
+
+- `nav` (`BarNavigator`): `push(page)` (`{ kind: 'product', entryId, lineId }`, `{ kind: 'cart' }`, `{ kind: 'order',
+  orderId }`), `back()`, `showTab('menu' | 'orders')`, `showOrder(orderId)` (from the Cistella it replaces it:
+  `order-sent`), `close()`, `openTablePicker()`.
+- `host` (`OrderingHost`, the player app): `cue(cue)` (`cartLand`, `placed`, `paid`, `orderReady`, `onTheWay`,
+  `orderGone`; they wait for the game's quiet by themselves), `soundsOn`, `toggleSounds()` («Activa el so»),
+  `reducedMotion`, `openInstall()`, `openCardScan()` («Afegeix el cartró»), `quietWindows()`.
+- `footer(snippet | null)`: the page's sticky footer (the cart bar on Menú and Product, the product's «Afegeix», the
+  pay area): call it from an `$effect` and give `null` back in its cleanup; the drawer shows the top page's.
+
+The page's own content scrolls in the sheet's body (PageStack keeps each page's scroll). Pages stay mounted while
+another covers them. The tabs stick to the top and say their height as `--tab-panels-tabs`, so the menu's category
+chips can stick under them (`top: var(--tab-panels-tabs)`).
+
+**Already done here, so the screens don't:** the ready moment (the corner's kick, `orderReady`, the doorbell buzz,
+after the game's quiet window) and the taken blip are the app's (`PlayerApp.orderMoment`), as are the ready pill on the
+home and the drawers' banner (`components/ReadyPill.svelte`); the Order page animates its own steps.
+
+## The rest
+
+- **Corners:** `components/BarCorner.svelte` («Barra»: the badge from `store.badge` through `logic/corner.ts` and
+  `actions.ts`'s ORDER_BADGE, the kick, the accessible name); «Info» is the player's `CornerButtons.svelte`.
+- **Info:** `components/InfoDrawer.svelte` («Premis | Horari» over PrizesView and ScheduleView; a round tapped in
+  Horari switches to Premis on it, and ‹ goes back: UX.md Q6's (a)).
+- **The table:** `components/TablePicker.svelte` (stacked over Ajustos or the bar drawer), `components/TableRow.svelte`
+  (Ajustos's row). The id is the player's data (logic/storage.ts `table`, in the `quina_cards` cookie's copy as
+  `t.<id>`).
+- **Haptics:** `haptics.ts`: `haptic(kind)` (Android's patterns, after a tap; the async ones never two within 1 s) and
+  `use:tick` (iPhones: an invisible native switch under the finger, the only tick iOS 26.5 allows; `use:tick={'button'}`
+  lays one over each matching descendant, for a design-system component). `setHapticsEnv` is the test seam.
+- **Words:** `strings.ts` (`O`: every string of UX.md § 13, with the pushes' from @quina/protocol). **Looks:**
+  `actions.ts` (ORDER, ORDER_BADGE, ORDER_STEPS, ORDER_PAYMENT_CHIP, AVAILABILITY_CHIP). **Amounts:** `logic/money.ts`
+  (`euro(cents)`: «7,50 €»).
+- **Pure logic** in `logic/` (cart, orders, corner, place, bar-nav, menu, table, config, persist, token-cookie),
+  tested in apps/show/tests/ui/player/ordering/.

@@ -1,8 +1,8 @@
 <script lang="ts">
   // The Horari drawer (the J2 look, D87; board Mobil-B-J2): the night on a line of dots (logic/timeline.ts), each row
   // with its time (when it started, or "~" when it should). It opens with "Venda de cartrons" (D152). Rounds: gold and
-  // ticked once done, the current one on paper with "Ara", the rest still to come; tapping one stacks its prizes on
-  // top. A planned Throw's descans follows its round ("Primer descans", D150), and the end ("Fi", replacing "Acabarem
+  // ticked once done, the current one on paper with "Ara", the rest still to come; tapping one turns Info to its prizes
+  // (the Premis tab on that round: ordering/components/InfoDrawer.svelte). A planned Throw's descans follows its round ("Primer descans", D150), and the end ("Fi", replacing "Acabarem
   // cap a les…") closes the list. The doors, the descans and the end are quiet: italic, on a dashed dot, each with its
   // icon (a ticket, a cup, the finish flag). Above the list, only what helps now: "not started yet" before the Game,
   // and the Interval's countdown.
@@ -40,7 +40,7 @@
           {@const name = S.roundName({ number: row.number, kind: row.roundKind }, app.plan)}
           {@const number = row.number}
           <li class="schedule__round" data-state={row.state} data-kind={row.roundKind}>
-            <button type="button" class="schedule__round-button" aria-label={S.prizesOf(name)} aria-haspopup="dialog" onclick={() => onround(number)}>
+            <button type="button" class="schedule__round-button" aria-label={S.prizesOf(name)} onclick={() => onround(number)}>
               <span class="schedule__round-time">{timeOf(row)}</span>
               <span class="schedule__dot">
                 {#if row.roundKind !== 'normal'}<RoundMark kind={row.roundKind} />{:else if row.state === 'done'}<Icon name="tick" alone />{/if}

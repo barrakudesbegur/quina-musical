@@ -1,0 +1,263 @@
+// The player's ordering store (apps/player/ordering/model.svelte.ts) with a fake comandes client: the cart kept per
+// event, placing an order (one request, one key across retries, the token kept with its cookie copy), paying now,
+// refusals, the optimistic cancel and its rollback, the customer stream (a skipped version reads the orders again),
+// the public stream, the table link, and the streams closing in the background.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerSvelteModules } from '../../support/svelte-modules.ts';
+import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, TABLES, TOKEN, cervesa, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
+
+registerSvelteModules();
+const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
+const { ORDERING_KEY } = await import('../../../../../player/ordering/logic/persist.ts');
+
+const beer = { menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [] };
+const pickup = { handover: { kind: 'pickup' as const }, paymentChoice: 'atHandover' as const, customerName: 'Laia' };
+
+function setup(answers: Parameters<typeof fakeClient>[0] = {}, kept: { storage?: MemoryStore; cookies?: FakeCookies } = {}) {
+  const fake = fakeClient({ getEvent: ok(EVENT), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: [] }), ...answers });
+  const storage = kept.storage ?? new MemoryStore();
+  const cookies = kept.cookies ?? new FakeCookies();
+  let table: string | null = null;
+  let id = 0;
+  let clock = 1_000_000;
+  const store = new OrderingStore({
+    config: CONFIG,
+    client: fake.client,
+    storage,
+    cookies,
+    table: { get id() { return table; }, set: (next) => { table = next; } },
+    now: () => clock,
+    newId: () => `id-${String(++id)}`,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  });
+  return { store, fake, storage, cookies, table: () => table, tick: (ms: number) => (clock += ms) };
+}
+
+async function started(s: ReturnType<typeof setup>) {
+  s.store.start();
+  await s.store.refresh();
+  return s;
+}
+
+test('the cart: instant, kept per comandes event, and back after a reload', async () => {
+  const s = await started(setup());
+  const change = s.store.add(beer, 2);
+  assert.ok(change.ok);
+  assert.equal(s.store.cartView.count, 2);
+  assert.equal(s.store.cartView.totalCents, 500);
+  assert.ok(s.store.cartTouchedAtMs > 0, 'the update gate waits after it');
+  const again = setup({}, { storage: s.storage });
+  assert.equal(again.store.cart.length, 1, 'kept on the phone');
+  const kept = JSON.parse(s.storage.getItem(ORDERING_KEY) ?? '{}');
+  assert.deepEqual(Object.keys(kept.events), ['evt_1']);
+  s.store.remove(s.store.cart[0]?.id ?? '');
+  assert.equal(s.store.cartView.count, 0);
+  assert.deepEqual(s.store.add({ ...beer, menuEntryId: 'nope' }), { ok: false, reason: 'unknown' });
+  assert.deepEqual(s.store.add({ menuEntryId: 'ent_combinat', variantId: 'var_combinat', optionIds: [] }), { ok: false, reason: 'invalid' }, 'its required choices are missing');
+});
+
+test("placing to pay at handover: one request with the cart's lines, the shown total and a key; the token kept with its cookie copy", async () => {
+  const placed = order({ id: 'ord_9', number: 24, version: 1, customerId: 'cus_9' });
+  const s = await started(setup({ createOrder: ok({ order: placed, customer: { customerId: 'cus_9', token: TOKEN } }) }));
+  s.store.add(beer, 2);
+  const result = await s.store.placeOrder(pickup);
+  assert.ok(result.ok);
+  assert.equal(result.payment, null);
+  const [call] = s.fake.named('createOrder');
+  assert.deepEqual(call?.params['order'], {
+    lines: [{ kind: 'menuEntry', menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [], quantity: 2 }],
+    handover: { kind: 'pickup' },
+    paymentChoice: 'atHandover',
+    customerName: 'Laia',
+    expectedTotalCents: 500,
+  });
+  assert.equal(call?.params['idempotencyKey'], 'id-2');
+  assert.equal(call?.params['customerToken'], undefined, 'the first order creates the customer');
+  assert.deepEqual(s.store.customer, { token: TOKEN, customerId: 'cus_9' });
+  assert.match(s.cookies.read(), /quina_ct=1~evt_1\.ct_/, 'the cookie copy (an iPhone Home Screen app keeps it)');
+  assert.equal(s.store.cart.length, 0, 'the cart is the order now');
+  assert.equal(s.store.order('ord_9')?.number, 24);
+  assert.equal(s.store.placing, null);
+  assert.deepEqual(s.store.checkout, { handover: 'pickup', place: '', name: 'Laia', payment: 'atHandover' }, 'the next order starts from these');
+  const customer = s.fake.streams.filter((x) => x.kind === 'customer');
+  assert.equal(customer.at(-1)?.token, TOKEN, "the customer's stream opens with the new token");
+});
+
+test('paying now: the order awaits its payment and the cart stays until the payment succeeds', async () => {
+  const waiting = order({ id: 'ord_p', status: 'awaitingPayment', paymentChoice: 'payNow', number: undefined, version: 1 });
+  const payment = { paymentId: 'pay_1', clientSecret: 'pi_secret', amountCents: 500, currency: 'eur' };
+  const s = await started(setup({ createOrder: ok({ order: waiting, customer: { customerId: 'cus_1', token: TOKEN }, payment }) }));
+  s.store.add(beer, 2);
+  const result = await s.store.placeOrder({ handover: { kind: 'pickup' }, paymentChoice: 'payNow', customerName: null });
+  assert.ok(result.ok);
+  assert.deepEqual(result.payment, payment);
+  assert.equal(s.store.cart.length, 1, 'a declined card pays the same order: the cart stays');
+  assert.equal(s.store.badge.kind, 'order');
+  s.store.paymentSucceeded('ord_p');
+  assert.equal(s.store.paidHere.has('ord_p'), true, '«Pagada ✓» at once');
+  assert.equal(s.store.cart.length, 0);
+});
+
+test('a lost connection is sent again with the same key until it answers, for at most the window; then «No s\'ha pogut enviar»', async () => {
+  const placed = order({ id: 'ord_r', version: 1 });
+  const s = await started(setup({ createOrder: [offline, offline, ok({ order: placed, customer: { customerId: 'cus_1', token: TOKEN } })] }));
+  s.store.add(beer);
+  const result = await s.store.placeOrder(pickup);
+  assert.ok(result.ok);
+  const keys = s.fake.named('createOrder').map((c) => c.params['idempotencyKey']);
+  assert.deepEqual(keys, ['id-2', 'id-2', 'id-2'], 'never two orders');
+
+  const t = await started(setup({ createOrder: offline }));
+  t.store.add(beer);
+  const lost = await t.store.placeOrder(pickup, { retryWindowMs: 5000 });
+  assert.deepEqual(lost, { ok: false, refusal: { kind: 'notSent' } });
+  const tries = t.fake.named('createOrder').length;
+  assert.ok(tries >= 2 && tries <= 4, `retried a few times (${String(tries)})`);
+  await t.store.placeOrder(pickup, { retryWindowMs: 0 });
+  assert.equal(new Set(t.fake.named('createOrder').map((c) => c.params['idempotencyKey'])).size, 1, 'the next tap keeps the key: comandes replays an order it took');
+});
+
+test('a refusal keeps the cart: the menu is read again, and the next try is a new order (a new key)', async () => {
+  const s = await started(setup({ createOrder: problem('priceChanged', { totalCents: 600, expectedTotalCents: 500 }) }));
+  s.store.add(beer, 2);
+  const menuReads = s.fake.named('getMenu').length;
+  const result = await s.store.placeOrder(pickup);
+  assert.deepEqual(result, { ok: false, refusal: { kind: 'priceChanged', totalCents: 600 } });
+  assert.equal(s.store.cart.length, 1, 'never loses the cart');
+  assert.equal(s.fake.named('getMenu').length, menuReads + 1);
+  await s.store.placeOrder(pickup);
+  const keys = s.fake.named('createOrder').map((c) => c.params['idempotencyKey']);
+  assert.notEqual(keys[0], keys[1]);
+});
+
+test("a cart the menu says can't be ordered is refused before anything is sent; one placing at a time", async () => {
+  const s = await started(setup({ getMenu: ok(menuOf({ ...cervesa, availability: { kind: 'soldOut', cause: 'manual' } })) }));
+  s.store.cart = [{ id: 'l', menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [], quantity: 1, note: null, seenUnitCents: 250 }];
+  const result = await s.store.placeOrder(pickup);
+  assert.equal(result.ok ? null : result.refusal.kind, 'cart');
+  assert.equal(s.fake.named('createOrder').length, 0);
+});
+
+test('cancel: shown at once, confirmed; a refusal (ready meanwhile) brings the order back; a stale version is read again', async () => {
+  const placed = order({ id: 'ord_c', status: 'placed', version: 1 });
+  const s = await started(
+    setup(
+      {
+        listOrders: ok({ items: [placed] }),
+        cancelOrder: [
+          (p: Record<string, unknown>) => {
+            assert.equal(s.store.cancelling.has('ord_c'), true, 'cancelling while the request is out');
+            assert.equal(s.store.openOrders.length, 0, 'it leaves «Ara» at once');
+            return problem('invalidTransition', { orderStatus: 'ready', command: 'cancel' });
+          },
+          problem('versionConflict', { currentVersion: 2 }, 412),
+          (p: Record<string, unknown>) => ok(order({ id: 'ord_c', status: 'cancelled', version: Number(p['version']) + 1 })),
+        ],
+        getOrder: ok(order({ id: 'ord_c', status: 'placed', version: 2 })),
+      },
+      { storage: withToken() },
+    ),
+  );
+  assert.equal(s.store.openOrders.length, 1);
+  assert.deepEqual(await s.store.cancelOrder('ord_c'), { ok: false, refusal: 'ready' });
+  assert.equal(s.store.cancelling.size, 0);
+  assert.equal(s.store.openOrders.length, 1, 'rolled back');
+  const done = await s.store.cancelOrder('ord_c');
+  assert.ok(done.ok);
+  assert.equal(done.order.status, 'cancelled');
+  assert.deepEqual(
+    s.fake.named('cancelOrder').map((c) => c.params['version']),
+    [1, 1, 2],
+    'the stale version read again, then once more',
+  );
+});
+
+function withToken(): MemoryStore {
+  const storage = new MemoryStore();
+  storage.setItem(ORDERING_KEY, JSON.stringify({ v: 1, checkout: {}, events: { evt_1: { customer: { token: TOKEN, customerId: 'cus_1' }, cart: [], usedAtMs: 1 } } }));
+  return storage;
+}
+
+test("the customer's stream: a snapshot, the changes, a skipped version reads the orders again; the badge follows", async () => {
+  const s = await started(setup({}, { storage: withToken() }));
+  const stream = s.fake.streams.find((x) => x.kind === 'customer');
+  assert.ok(stream, 'opened with the kept token');
+  const changes: string[] = [];
+  s.store.onOrderChange(({ order: o, previous }) => changes.push(`${o.id}:${previous?.status ?? '-'}→${o.status}`));
+  stream.handlers.onEvent({ type: 'snapshot', seq: 50, at: '2026-12-27T20:00:00.000Z', orders: [order({ id: 'a', status: 'placed', number: 7, version: 1 })] });
+  assert.deepEqual(s.store.badge, { kind: 'order', state: 'placed', number: 7, orderId: 'a' });
+  stream.handlers.onEvent({ type: 'order.ready', seq: 51, at: '2026-12-27T20:05:00.000Z', order: order({ id: 'a', status: 'ready', number: 7, version: 2 }) });
+  assert.equal(s.store.badge.kind === 'order' && s.store.badge.state, 'ready');
+  assert.equal(s.store.readyNotice?.id, 'a', 'the ready pill');
+  s.store.markSeen('a');
+  assert.equal(s.store.readyNotice, null, 'seen on its page: the pill goes');
+  const reads = s.fake.named('listOrders').length;
+  stream.handlers.onEvent({ type: 'order.handed_over', seq: 60, at: '2026-12-27T20:10:00.000Z', order: order({ id: 'a', status: 'handedOver', number: 7, version: 5 }) });
+  await s.store.loadOrders();
+  assert.equal(s.fake.named('listOrders').length, reads + 1, 'versions 3 and 4 were missed: one GET');
+  assert.deepEqual(changes, ['a:-→placed', 'a:placed→ready', 'a:ready→handedOver']);
+  assert.deepEqual(s.store.badge, { kind: 'none' });
+});
+
+test("the token comes back from the cookie's copy when localStorage holds none (an iPhone's Home Screen app)", () => {
+  const cookies = new FakeCookies();
+  cookies.write(`quina_ct=1~evt_1.${TOKEN}.cus_1; Path=/26/`);
+  const s = setup({}, { cookies });
+  assert.deepEqual(s.store.customer, { token: TOKEN, customerId: 'cus_1' });
+  assert.match(s.storage.getItem(ORDERING_KEY) ?? '', /ct_0123/, 'and is kept in localStorage again');
+});
+
+test('the public stream: a fresh connection after reading the menu reads nothing again; a changed entry reprices the cart', async () => {
+  const s = await started(setup({ getEvent: ok({ ...EVENT, seq: undefined }) }));
+  const pub = s.fake.streams.find((x) => x.kind === 'public');
+  assert.ok(pub);
+  assert.equal(pub.lastEventId, undefined, 'no event position: a fresh connection');
+  s.store.add(beer, 2);
+  const reads = s.fake.named('getMenu').length;
+  pub.handlers.onEvent({ type: 'snapshot', seq: 12, at: '2026-12-27T20:00:00.000Z', event: { status: 'open', customerOrdering: { paused: true } }, readyBoard: { ready: [], preparing: [] } });
+  assert.equal(s.fake.named('getMenu').length, reads, 'the menu was read for this connection');
+  assert.deepEqual(s.store.block, { kind: 'orderingPaused' });
+  pub.handlers.onEvent({ type: 'menu.entry_updated', seq: 13, at: '2026-12-27T20:01:00.000Z', entry: { ...cervesa, variants: [{ id: 'var_cervesa', name: 'Cervesa', priceCents: 300 }] } });
+  assert.equal(s.store.cartView.totalCents, 600);
+  assert.equal(s.store.cartView.priceChanged, true);
+  pub.handlers.onEvent({ type: 'snapshot', seq: 40, at: '2026-12-27T20:02:00.000Z', event: { status: 'open', customerOrdering: { paused: false } }, readyBoard: { ready: [], preparing: [] } });
+  assert.equal(s.fake.named('getMenu').length, reads + 1, 'a later snapshot past the menu\'s position: one GET');
+});
+
+test('in the background the streams close; back in the foreground they open again where they were', async () => {
+  const s = await started(setup({}, { storage: withToken() }));
+  assert.equal(s.fake.streams.length, 2);
+  s.store.setVisible(false);
+  assert.ok(s.fake.streams.every((x) => x.closed));
+  assert.equal(s.store.publicStream, 'closed');
+  s.store.setVisible(true);
+  assert.equal(s.fake.streams.length, 4);
+  assert.equal(s.fake.streams.at(-2)?.lastEventId, '10', "the public stream resumes from the menu's and the event's position");
+});
+
+test("a table link: checked against the event's tables, saved, the chip's stamp bumped; an unknown one saves nothing", async () => {
+  const s = setup();
+  const arrival = await s.store.arrive('k7m2q');
+  assert.deepEqual(arrival, { kind: 'saved', tableId: 'k7m2q', label: '🌵' });
+  assert.equal(s.table(), 'k7m2q');
+  assert.equal(s.store.tableLabel, '🌵');
+  assert.equal(s.store.tableStamp, 1);
+  assert.deepEqual(await s.store.arrive('m9t3r'), { kind: 'unknown' });
+  assert.equal(s.table(), 'k7m2q', 'unchanged');
+  s.store.setTable(null);
+  assert.equal(s.table(), null);
+});
+
+test('«Esborrar dades»: the carts, the customer and its cookie copy go', async () => {
+  const cookies = new FakeCookies();
+  const s = await started(setup({}, { storage: withToken(), cookies }));
+  s.store.add(beer);
+  s.store.wipe();
+  assert.equal(s.store.customer, null);
+  assert.equal(s.store.cart.length, 0);
+  assert.equal(s.storage.getItem(ORDERING_KEY), null);
+  assert.match(cookies.writes.at(-1) ?? '', /^quina_ct=; Max-Age=0/);
+});

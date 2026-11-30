@@ -48,6 +48,8 @@
     /** Ajustos's «Instal·la l'app» (D221), and «Ja tens l'app». */
     install: 'phone-arrow-down',
     installed: 'check',
+    /** Ajustos's «La teva taula» (D406). */
+    table: 'table',
   } as const satisfies Record<string, LineIconName>;
 
   export type IconName = keyof typeof PLAYER_ICONS;

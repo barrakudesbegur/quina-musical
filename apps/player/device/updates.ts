@@ -12,7 +12,7 @@ import { checkDue, isNewVersion, reloadVerdict, type ReloadMoment } from '../log
 const CONFIG = PLAYER_CONFIG.update;
 
 /** What the app is doing, for the reload's gate. */
-export type AppMoment = Pick<ReloadMoment, 'drawers' | 'padTyping' | 'bigMoment'>;
+export type AppMoment = Pick<ReloadMoment, 'drawers' | 'padTyping' | 'bigMoment' | 'ordering' | 'sinceCartMs'>;
 
 export interface UpdateOptions {
   moment: () => AppMoment;
@@ -81,6 +81,7 @@ export async function watchUpdates({ moment, reload = () => location.reload() }:
         sinceInputMs: performance.now() - lastInput,
       },
       CONFIG.quietMs,
+      CONFIG.cartQuietMs,
     );
     if (verdict !== 'now') return;
     reloading = true;

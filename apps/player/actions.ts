@@ -2,6 +2,7 @@
 // spread into a generic component: `<Button {...PLAYER.addCard} onclick={…} />`. Labels come from strings.ts, never
 // typed here. Pure data, tested in apps/show/tests/ui/ds/registry.test.ts.
 import type { ButtonColor, ButtonPreset, IconName, ToastPreset } from '../../packages/ui/components/types.ts';
+import { O } from './ordering/strings.ts';
 import { S } from './strings.ts';
 
 /** A phone preset: a Button's look, its icon named by its drawing (packages/ui/icons). */
@@ -80,11 +81,14 @@ export const PLAYER_LINKS = {
   seeOwned: { color: 'gold', label: S.seeCard },
 } as const satisfies Record<string, { color: 'red' | 'gold'; label: string }>;
 
-/** The home's two corner discs (CornerButton, A5): their side, words and sticker. */
+/**
+ * The home's two corner discs (CornerButton, A5; D401, the user's 27 and 30 Nov): «Info» on the left (the prizes and
+ * the schedule, with Premis's gift: UX.md Q3) and «Barra» on the right (ordering, a tall glass with a straw: Q1, Q2).
+ */
 export const PLAYER_CORNERS = {
-  prizes: { side: 'left', icon: 'gift', label: S.prizesTitle },
-  schedule: { side: 'right', icon: 'alarm-clock', label: S.scheduleTitle },
-} as const satisfies Record<string, { side: 'left' | 'right'; icon: 'gift' | 'alarm-clock'; label: string }>;
+  info: { side: 'left', icon: 'gift', label: O.cornerInfo },
+  bar: { side: 'right', icon: 'glass-straw', label: O.cornerBar },
+} as const satisfies Record<string, { side: 'left' | 'right'; icon: 'gift' | 'glass-straw'; label: string }>;
 
 /** A confirmation sheet's two answers: the risky yes in red, or the kind one in orange; the other is the neutral. */
 export function confirmColors(danger: boolean): { yes: ButtonColor; no: ButtonColor } {

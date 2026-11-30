@@ -1,15 +1,25 @@
-// The player app's drawers (D73, D87): one home screen, and everything else in drawers that stack. Premis grows out
-// of the bottom-left corner and Horari out of the bottom-right; Ajustos (the header's button), "Afegir cartró", a card's
-// edit or remove and "Esborrar dades" slide up from the bottom. A round tapped in Horari stacks its prizes on top.
-// "‹" and the phone's back gesture close the top drawer; ✕ closes them all. Pure.
+// The player app's drawers (D73, D87, amended by D401): one home screen, and everything else in drawers that stack.
+// «Info» (Premis | Horari) grows out of the bottom-left corner and «Barra» (ordering) out of the bottom-right; Ajustos
+// (the header's button), "Afegir cartró", a card's edit or remove, the table picker and "Esborrar dades" slide up from
+// the bottom. A round tapped in Horari switches Info to that round's prizes (its ‹ goes back to Horari: nothing
+// stacks, UX.md Q6); the bar drawer's pages slide inside it (ordering/logic/bar-nav.ts). "‹" and the phone's back
+// gesture close the top drawer (or step back inside it); ✕ closes them all. Pure.
+import type { BarTab, BarTarget } from '../ordering/logic/bar-nav.ts';
 
 /** Where a drawer comes from (ANIMATIONS.md `drawer-open`): a corner button, or the bottom edge. */
 export type DrawerOrigin = 'left' | 'right' | 'bottom';
 
+/** Info's two views. */
+export type InfoTab = 'premis' | 'horari';
+export const INFO_TABS = ['premis', 'horari'] as const satisfies readonly InfoTab[];
+
 export type Drawer =
-  /** The prizes: every round, or one round when opened from Horari. */
-  | { kind: 'premis'; round?: number }
-  | { kind: 'horari' }
+  /** «Info»: the prizes (one round when `round` is given) and the schedule. */
+  | { kind: 'info'; tab?: InfoTab; round?: number }
+  /** «Barra»: the menu, the cart and checkout, the player's orders (D401); `target`, where it opens. */
+  | { kind: 'bar'; target?: BarTarget }
+  /** «La teva taula»: the event's tables to pick from (D406), over Ajustos or the Cistella. */
+  | { kind: 'taula' }
   /** The player's cards (rename, reorder, remove, add), sounds, last year's card, "Esborrar dades" (D87: was "Menú"). */
   | { kind: 'ajustos' }
   /** "Afegir cartró": the icon and the number pad; `scan`: the camera already open over it (the empty state's «Escanejar
@@ -24,15 +34,38 @@ export type Drawer =
 
 export type DrawerKind = Drawer['kind'];
 
-/** The drawers a review link may open (`?open=`). */
-export const OPENABLE = ['premis', 'horari', 'ajustos', 'pad', 'install'] as const satisfies readonly DrawerKind[];
+/**
+ * What a review link may open (`?open=`): Info (`&tab=horari` for the schedule; `premis` and `horari` open it on that
+ * tab, as they did when each was its own drawer), the bar (`&tab=comandes` for the orders), Ajustos, the pad, the
+ * install steps.
+ */
+export const OPENABLE = ['info', 'premis', 'horari', 'bar', 'ajustos', 'pad', 'install'] as const;
 export type OpenableDrawer = (typeof OPENABLE)[number];
 export const isOpenable = (v: unknown): v is OpenableDrawer => typeof v === 'string' && (OPENABLE as readonly string[]).includes(v);
+
+/** The drawer a review link opens: `open` and its `tab`. */
+export function hintDrawer(open: OpenableDrawer, tab: string | null): Drawer {
+  switch (open) {
+    case 'info':
+      return { kind: 'info', tab: tab === 'horari' ? 'horari' : 'premis' };
+    case 'premis':
+    case 'horari':
+      return { kind: 'info', tab: open };
+    case 'bar': {
+      const barTab: BarTab = tab === 'comandes' ? 'orders' : 'menu';
+      return { kind: 'bar', target: { kind: 'tab', tab: barTab } };
+    }
+    case 'ajustos':
+    case 'pad':
+    case 'install':
+      return { kind: open };
+  }
+}
 
 /** The corner it grows out of, else the bottom edge. */
 export function drawerOrigin(drawer: Drawer, stacked: boolean): DrawerOrigin {
   if (stacked) return 'bottom';
-  return drawer.kind === 'premis' && drawer.round === undefined ? 'left' : drawer.kind === 'horari' ? 'right' : 'bottom';
+  return drawer.kind === 'info' ? 'left' : drawer.kind === 'bar' ? 'right' : 'bottom';
 }
 
 const same = (a: Drawer, b: Drawer): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -49,3 +82,5 @@ export const popDrawer = (stack: readonly Drawer[]): Drawer[] => stack.slice(0, 
 /** How many drawers lie over the one at `index` (0: it's the top one). */
 export const depthOf = (stack: readonly Drawer[], index: number): number => stack.length - 1 - index;
 
+/** Whether one of `kind` is open, anywhere in the stack. */
+export const isOpen = (stack: readonly Drawer[], kind: DrawerKind): boolean => stack.some((d) => d.kind === kind);

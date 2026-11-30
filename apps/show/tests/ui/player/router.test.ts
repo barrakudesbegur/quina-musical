@@ -41,6 +41,31 @@ test("another edition's card link is flagged, older or not", () => {
   assert.deepEqual(parseRoute(url('/27/9'), opts), { kind: 'otherEdition', edition: '27', cardId: 9, older: false });
 });
 
+test("a table's QR (D406): /26/t/<id>, never read as a card, whatever its id looks like", () => {
+  assert.deepEqual(parseRoute(url('/26/t/k7m2q'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q' });
+  assert.deepEqual(parseRoute(url('/26/t/k7m2q/'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q' });
+  assert.deepEqual(parseRoute(url('/26/t/12345'), opts), { kind: 'table', edition: '26', tableId: '12345' }, 'a numeric-looking id is a table, never card 12345');
+  assert.deepEqual(parseRoute(url('/26/t/123'), opts), { kind: 'table', edition: '26', tableId: '123' }, 'nor card 123: ordering checks the id (logic/table.ts)');
+  assert.deepEqual(parseRoute(url('/26/123'), opts), { kind: 'card', edition: '26', cardId: 123 }, '/26/123 still adds card 123');
+  assert.deepEqual(parseRoute(url('/26/t'), opts), { kind: 'home' }, 'no id: home');
+  assert.deepEqual(parseRoute(url('/26/t/'), opts), { kind: 'home' });
+  assert.deepEqual(parseRoute(url('/26/t/' + 'x'.repeat(33)), opts), { kind: 'home' }, 'a long tail is no table link');
+  assert.deepEqual(parseRoute(url('/25/t/k7m2q'), opts), { kind: 'otherEdition', edition: '25', cardId: null, older: true });
+  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/k7m2q'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q' }, 'the dev hash');
+  assert.equal(homeHref(url('/26/t/k7m2q'), opts), '/26/', 'the address settles on the home');
+  assert.equal(settledHref(url('/26/t/k7m2q'), { edition: '26' }), '/26/');
+  assert.equal(settledHref(url('/player/', '?demo=play', '#/26/t/k7m2q'), opts), '/player/?demo=play');
+});
+
+test("an order's notification opens it (/26/?order=<id>), and the address drops it", () => {
+  assert.deepEqual(parseRoute(url('/26/', '?order=ord_01abc'), opts), { kind: 'order', orderId: 'ord_01abc' });
+  assert.deepEqual(parseRoute(url('/player/', '?order=ord_01abc&demo=play'), opts), { kind: 'order', orderId: 'ord_01abc' }, 'development');
+  assert.deepEqual(parseRoute(url('/26/', '?order=<script>'), opts), { kind: 'home' }, 'not an id');
+  assert.deepEqual(parseRoute(url('/26/123', '?order=ord_1'), opts), { kind: 'card', edition: '26', cardId: 123 }, 'a card link stays a card link');
+  assert.equal(homeHref(url('/26/', '?order=ord_1'), opts), '/26/');
+  assert.equal(homeHref(url('/player/', '?order=ord_1&feed=relay'), opts), '/player/?feed=relay');
+});
+
 test('this year\'s path wins over a stray ?c=', () => {
   assert.deepEqual(parseRoute(url('/26/5', '?c=99'), opts), { kind: 'card', edition: '26', cardId: 5 });
 });
@@ -70,12 +95,15 @@ test('the app settles on this year’s home before it reads the cards, the root 
 });
 
 test('review hints: the home screen\'s view, a drawer to open and demo cards', () => {
-  assert.deepEqual(devHints('?open=pad&cards=123,57'), { view: null, open: 'pad', cards: [123, 57], install: null, mask: null, bpm: null, teach: null });
-  assert.deepEqual(devHints('?open=horari'), { view: null, open: 'horari', cards: null, install: null, mask: null, bpm: null, teach: null });
-  assert.deepEqual(devHints('?open=ajustos&view=cartrons'), { view: 'cartrons', open: 'ajustos', cards: null, install: null, mask: null, bpm: null, teach: null });
-  assert.deepEqual(devHints('?view=historial'), { view: 'historial', open: null, cards: null, install: null, mask: null, bpm: null, teach: null });
-  assert.deepEqual(devHints('?open=menu&tab=premis'), { view: null, open: null, cards: null, install: null, mask: null, bpm: null, teach: null }, 'the tabs and the menu are gone (no fallback, D84)');
-  assert.deepEqual(devHints('?cards='), { view: null, open: null, cards: [], install: null, mask: null, bpm: null, teach: null });
+  const none = { view: null, open: null, tab: null, cards: null, install: null, mask: null, bpm: null, teach: null };
+  assert.deepEqual(devHints('?open=pad&cards=123,57'), { ...none, open: 'pad', cards: [123, 57] });
+  assert.deepEqual(devHints('?open=horari'), { ...none, open: 'horari' });
+  assert.deepEqual(devHints('?open=info&tab=horari'), { ...none, open: 'info', tab: 'horari' });
+  assert.deepEqual(devHints('?open=bar&tab=comandes'), { ...none, open: 'bar', tab: 'comandes' });
+  assert.deepEqual(devHints('?open=ajustos&view=cartrons'), { ...none, view: 'cartrons', open: 'ajustos' });
+  assert.deepEqual(devHints('?view=historial'), { ...none, view: 'historial' });
+  assert.deepEqual(devHints('?open=menu&tab=premis'), none, 'the tabs and the menu are gone (no fallback, D84)');
+  assert.deepEqual(devHints('?cards='), { ...none, cards: [] });
   // what installing the app offers (D221), for reviewing its screens
   assert.equal(devHints('?install=steps').install, 'steps');
   assert.equal(devHints('?install=prompt&open=install').open, 'install');

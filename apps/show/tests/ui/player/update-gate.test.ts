@@ -6,32 +6,44 @@ import { checkDue, isNewVersion, reloadVerdict, type ReloadMoment } from '../../
 import { servedAtRoot } from '../../../../player/device/updates.ts';
 
 const QUIET = PLAYER_CONFIG.update.quietMs;
-const idle: ReloadMoment = { hidden: false, drawers: 0, padTyping: false, pressing: false, editing: false, bigMoment: false, sinceInputMs: QUIET };
+const CART = PLAYER_CONFIG.update.cartQuietMs;
+const idle: ReloadMoment = { hidden: false, drawers: 0, padTyping: false, ordering: false, sinceCartMs: 3_600_000, pressing: false, editing: false, bigMoment: false, sinceInputMs: QUIET };
 
 test('a quiet home screen reloads into the new version', () => {
-  assert.equal(reloadVerdict(idle, QUIET), 'now');
+  assert.equal(reloadVerdict(idle, QUIET, CART), 'now');
 });
 
 test('never mid-tap, mid-typing, with a drawer open or a text field in use, even in the background', () => {
   for (const busy of [{ pressing: true }, { padTyping: true }, { drawers: 1 }, { drawers: 3 }, { editing: true }] satisfies Partial<ReloadMoment>[]) {
-    assert.equal(reloadVerdict({ ...idle, ...busy }, QUIET), 'wait', JSON.stringify(busy));
-    assert.equal(reloadVerdict({ ...idle, ...busy, hidden: true, sinceInputMs: 3_600_000 }, QUIET), 'wait', `hidden ${JSON.stringify(busy)}`);
+    assert.equal(reloadVerdict({ ...idle, ...busy }, QUIET, CART), 'wait', JSON.stringify(busy));
+    assert.equal(reloadVerdict({ ...idle, ...busy, hidden: true, sinceInputMs: 3_600_000 }, QUIET, CART), 'wait', `hidden ${JSON.stringify(busy)}`);
   }
 });
 
+test('never while an order is being placed or paid, even in the background (D401)', () => {
+  assert.equal(reloadVerdict({ ...idle, ordering: true }, QUIET, CART), 'wait');
+  assert.equal(reloadVerdict({ ...idle, ordering: true, hidden: true, sinceInputMs: 3_600_000 }, QUIET, CART), 'wait');
+});
+
+test('not within a few seconds of a cart change (a player mid-order), then as usual', () => {
+  assert.equal(reloadVerdict({ ...idle, sinceCartMs: 0 }, QUIET, CART), 'wait');
+  assert.equal(reloadVerdict({ ...idle, sinceCartMs: CART - 1 }, QUIET, CART), 'wait');
+  assert.equal(reloadVerdict({ ...idle, sinceCartMs: CART }, QUIET, CART), 'now');
+});
+
 test('waits for a few quiet seconds after the last touch, key or scroll', () => {
-  assert.equal(reloadVerdict({ ...idle, sinceInputMs: 0 }, QUIET), 'wait');
-  assert.equal(reloadVerdict({ ...idle, sinceInputMs: QUIET - 1 }, QUIET), 'wait');
-  assert.equal(reloadVerdict({ ...idle, sinceInputMs: QUIET }, QUIET), 'now');
+  assert.equal(reloadVerdict({ ...idle, sinceInputMs: 0 }, QUIET, CART), 'wait');
+  assert.equal(reloadVerdict({ ...idle, sinceInputMs: QUIET - 1 }, QUIET, CART), 'wait');
+  assert.equal(reloadVerdict({ ...idle, sinceInputMs: QUIET }, QUIET, CART), 'now');
 });
 
 test('not during a Celebration or the your-song moment, unless the phone is in the background', () => {
-  assert.equal(reloadVerdict({ ...idle, bigMoment: true, sinceInputMs: 60_000 }, QUIET), 'wait');
-  assert.equal(reloadVerdict({ ...idle, bigMoment: true, hidden: true }, QUIET), 'now');
+  assert.equal(reloadVerdict({ ...idle, bigMoment: true, sinceInputMs: 60_000 }, QUIET, CART), 'wait');
+  assert.equal(reloadVerdict({ ...idle, bigMoment: true, hidden: true }, QUIET, CART), 'now');
 });
 
 test('in the background, with nothing open, it reloads at once (no quiet wait)', () => {
-  assert.equal(reloadVerdict({ ...idle, hidden: true, sinceInputMs: 0 }, QUIET), 'now');
+  assert.equal(reloadVerdict({ ...idle, hidden: true, sinceInputMs: 0 }, QUIET, CART), 'now');
 });
 
 test('the first worker taking control is not a new version; a later change of worker is', () => {

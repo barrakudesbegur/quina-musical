@@ -1,0 +1,959 @@
+// The player's ordering store (D401; apps/player/ordering/README.md is its interface, UX.md its spec): one comandes
+// event, as this Game's `/ordering.json` names it. Svelte 5 runes over the pure logic in logic/, so the screens (agents
+// F, G and H) stay thin. It holds:
+// - the event's info, its menu and its tables, read when ordering turns on and kept fresh by the public stream while
+//   the app is in the foreground (closed in the background; back in the foreground it resumes, and reads again only
+//   what a fresh snapshot may have missed: one GET at most, never polling);
+// - the customer (the `ct_…` token and its id, per event, in localStorage with a cookie copy: token-cookie.ts);
+// - the cart, per event, kept on the phone and reconciled with the menu as it changes (logic/cart.ts);
+// - this phone's orders, read with `GET /orders` and kept live by the customer stream (a skipped version reads them
+//   again), with an order being placed shown as `placing` and a cancel shown at once (`cancelling`) and rolled back if
+//   comandes refuses it;
+// - the table (D406): the player's data (logic/storage.ts), shown with its label from the event's list.
+// Side effects (storage, cookies, requests, streams) happen here, never in components. It loads only once ordering is
+// on (shell.svelte.ts imports it on demand), so phones on a Game without ordering never download comandes's client.
+import {
+  canPayAtHandover,
+  checkAdd,
+  openUnpaidBalances,
+  orderingBlock,
+  priceCart,
+  priceLine,
+  type ComandesClient,
+  type ComandesStream,
+  type HandoverInput,
+  type Menu,
+  type MenuEntry,
+  type OnlinePayment,
+  type Order,
+  type OrderCreated,
+  type OrderCreateInput,
+  type OrderingBlock,
+  type PaymentChoice,
+  type PricingProblem,
+  type PublicEvent,
+  type StreamStatus,
+  type Tables,
+} from '../../../packages/comandes/index.ts';
+import type { OrderingOn } from '../../../packages/protocol/ordering-config.ts';
+import type { CookieJarLike, StorageLike } from '../logic/storage.ts';
+import {
+  acknowledgePrices,
+  addToCart,
+  cartFingerprint,
+  reconcileCart,
+  replaceLine,
+  setLineQuantity,
+  unitsOf,
+  type CartChange,
+  type CartLine,
+  type CartPick,
+  type CartView,
+} from './logic/cart.ts';
+import { barBadge, type BarBadge } from './logic/corner.ts';
+import { NONE, createListeners, withMember, withoutMember } from './logic/listeners.ts';
+import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withEventState } from './logic/menu.ts';
+import {
+  canCancel,
+  customerIdOf,
+  isOpen,
+  isoAt,
+  liveOrder,
+  liveStateOf,
+  mergeOrders,
+  openOrders,
+  ordersSeq,
+  pastOrders,
+  upsertOrder,
+} from './logic/orders.ts';
+import {
+  DEFAULT_CHECKOUT,
+  ORDERING_KEY,
+  eventData,
+  readOrderingData,
+  withCheckout,
+  withEventData,
+  type CheckoutChoices,
+  type EventData,
+  type KeptCustomer,
+  type OrderingData,
+} from './logic/persist.ts';
+import {
+  PLACE_RETRY_WINDOW_MS,
+  attemptFor,
+  cancelRefusalOf,
+  placeStep,
+  type CancelRefusal,
+  type OrderRefusal,
+} from './logic/place.ts';
+import { tableArrival, tableLabel, usableTableId, type TableArrival } from './logic/table.ts';
+import { readTokenCookie, tokenCookieWrite, withCustomer } from './logic/token-cookie.ts';
+
+/** The player's saved table (logic/storage.ts PlayerData.table), read reactively and written through the app. */
+export interface TablePort {
+  readonly id: string | null;
+  set(id: string | null): void;
+}
+
+export interface OrderingStoreOptions {
+  readonly config: OrderingOn;
+  readonly client: ComandesClient;
+  /** localStorage (or a fake): the cart, the customer, the choices. */
+  readonly storage: StorageLike | null;
+  /** The page's cookies at the app's home path (the token's copy). */
+  readonly cookies: CookieJarLike | null;
+  readonly table: TablePort;
+  readonly now?: () => number;
+  /** A fresh id: an idempotency key, a cart line's id. */
+  readonly newId?: () => string;
+  /** Waits `ms`, or less if the connection comes back (`online`): an order's retries. */
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
+export type StreamState = StreamStatus['kind'] | 'closed';
+
+/** What the Cistella's choices send (agent G). */
+export interface PlaceInput {
+  readonly handover: HandoverInput;
+  readonly paymentChoice: PaymentChoice;
+  /** «Com et cridem?»; null or empty: none. */
+  readonly customerName: string | null;
+}
+
+export interface PlaceOptions {
+  /** How long a lost connection is retried with the same key (UX.md § 3.9: 60 s; a wallet's sheet may want less). */
+  readonly retryWindowMs?: number;
+}
+
+export type PlaceResult =
+  /** Placed: `payment` (paying now) is what Stripe.js confirms; the order's number comes once it's paid. */
+  | { readonly ok: true; readonly order: Order; readonly payment: OnlinePayment | null }
+  | { readonly ok: false; readonly refusal: OrderRefusal };
+
+/** The order being placed (an optimistic placeholder: no number, no state, nothing invented). */
+export interface Placing {
+  readonly key: string;
+  readonly paymentChoice: PaymentChoice;
+  readonly totalCents: number;
+  readonly count: number;
+  /** `reconnecting`: the request is being sent again, with the same key, until the connection is back. */
+  readonly state: 'sending' | 'reconnecting';
+}
+
+export type PayResult =
+  | { readonly ok: true; readonly payment: OnlinePayment }
+  | { readonly ok: false; readonly refusal: 'notSent' | 'failed' };
+
+export type CancelResult = { readonly ok: true; readonly order: Order } | { readonly ok: false; readonly refusal: CancelRefusal };
+
+/** One order as it changed (a stream event, an answer, a reading): what the screens' moments follow. */
+export interface OrderChange {
+  readonly order: Order;
+  readonly previous: Order | null;
+}
+
+const MENU_RETRY_MS = [2000, 5000, 15_000, 30_000] as const;
+const ORDER_PAGES = 4;
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      removeEventListener('online', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    addEventListener('online', done);
+  });
+}
+
+export class OrderingStore {
+  readonly config: OrderingOn;
+  readonly eventId: string;
+  /** The card entries («Cartró normal», «Cartró especial»: D403): their lines get their own words. */
+  readonly cardEntryIds: readonly string[];
+  /** Web Push's key (agent H): null while the cloud has none, and then no «Avisa'm». */
+  readonly pushKey: string | null;
+
+  // ---- what comandes said ---------------------------------------------------------------------------------------
+  event = $state.raw<PublicEvent | null>(null);
+  eventStatus = $state<LoadStatus>('idle');
+  menu = $state.raw<Menu | null>(null);
+  menuStatus = $state<LoadStatus>('idle');
+  tables = $state.raw<Tables | null>(null);
+  tablesStatus = $state<LoadStatus>('idle');
+  /** This phone's orders at the event, newest first. */
+  orders = $state.raw<readonly Order[]>([]);
+  ordersStatus = $state<LoadStatus>('idle');
+  publicStream = $state<StreamState>('closed');
+  customerStream = $state<StreamState>('closed');
+
+  // ---- what the phone keeps --------------------------------------------------------------------------------------
+  cart = $state.raw<readonly CartLine[]>([]);
+  checkout = $state.raw<CheckoutChoices>(DEFAULT_CHECKOUT);
+  customer = $state.raw<KeptCustomer | null>(null);
+  /** When the cart last changed (the update gate waits a few seconds after it: logic/update-gate.ts). */
+  cartTouchedAtMs = $state(0);
+
+  // ---- what's happening ------------------------------------------------------------------------------------------
+  placing = $state.raw<Placing | null>(null);
+  /** Orders whose cancel was asked for and not yet answered: shown cancelled at once. */
+  cancelling = $state.raw<ReadonlySet<string>>(NONE);
+  /** Orders this phone's payment confirmed (Stripe said so) before comandes says it: «Pagada ✓» at once. */
+  paidHere = $state.raw<ReadonlySet<string>>(NONE);
+  /** The Cistella's payment is in progress (agent G: Stripe's sheet, a 3-D Secure step): the app never reloads then. */
+  checkoutBusy = $state(false);
+  /** Order states the player has seen on their Order page («ready», «onItsWay»): the ready pill stops showing them. */
+  seen = $state.raw<ReadonlySet<string>>(NONE);
+  /** A table link's id is being checked against the event's list (the menu's chip: «Ets a una taula», busy). */
+  arriving = $state(false);
+  /** Bumped when a table link saves the table: the menu's chip stamps in (`table-saved`). */
+  tableStamp = $state(0);
+  /**
+   * The last table link's outcome, for the menu (the drawer opens on it at once): `saved`, the chip; `unknown`, «No
+   * trobem aquesta taula.» (a toast can't show over the open drawer). Null until a link comes.
+   */
+  arrival = $state.raw<TableArrival | null>(null);
+
+  // ---- derived ---------------------------------------------------------------------------------------------------
+  cartView: CartView = $derived.by(() => reconcileCart(this.cart, this.menu, this.cardEntryIds));
+  /** Why nothing can be ordered now (not open, paused), or null. */
+  block: OrderingBlock | null = $derived(this.event === null ? null : orderingBlock(this.event));
+  openOrders: readonly Order[] = $derived(openOrders(this.orders, this.cancelling));
+  pastOrders: readonly Order[] = $derived(pastOrders(this.orders, this.cancelling));
+  /** The open order the corner shows (the one closest to done). */
+  liveOrder: Order | null = $derived(liveOrder(this.orders, this.cancelling));
+  badge: BarBadge = $derived(barBadge(this.liveOrder, this.cartView.count));
+  /** The newest ready (or on its way) order the player hasn't opened since: the ready pill and the drawers' banner. */
+  readyNotice: Order | null = $derived(
+    this.openOrders.find((order) => {
+      const state = liveStateOf(order);
+      return (state === 'ready' || state === 'onItsWay') && !this.seen.has(`${order.id}:${state}`);
+    }) ?? null,
+  );
+  tableId: string | null = $derived.by(() => usableTableId(this.tablePort.id));
+  tableLabel: string | null = $derived(tableLabel(this.tables, this.tableId));
+  /** Mid-checkout: an order being placed, or a payment in progress (the update gate's). */
+  busy: boolean = $derived(this.placing !== null || this.checkoutBusy);
+  customerId: string | null = $derived(this.customer?.customerId ?? customerIdOf(this.orders));
+
+  // ---- wiring ----------------------------------------------------------------------------------------------------
+  private readonly client: ComandesClient;
+  private readonly storage: StorageLike | null;
+  private readonly cookies: CookieJarLike | null;
+  private readonly tablePort: TablePort;
+  private readonly now: () => number;
+  private readonly newId: () => string;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private data: OrderingData;
+  private visible = true;
+  private started = false;
+  private publicConnection: ComandesStream | null = null;
+  private customerConnection: ComandesStream | null = null;
+  /** Where each stream resumes (its last event's id). */
+  private publicSeq: string | null = null;
+  private customerSeq: string | null = null;
+  /** The menu was read just before the public stream's fresh connection: its snapshot needs no new read. */
+  private menuForConnection = false;
+  private menuRetry: ReturnType<typeof setTimeout> | null = null;
+  private menuAttempt = 0;
+  private ordersReading: Promise<void> | null = null;
+  private readonly listeners = createListeners<OrderChange>();
+  private stops: (() => void)[] = [];
+
+  constructor(options: OrderingStoreOptions) {
+    this.config = options.config;
+    this.eventId = options.config.eventId;
+    this.cardEntryIds = [options.config.cardEntries.normal, options.config.cardEntries.especial];
+    this.pushKey = options.config.push?.vapidPublicKey ?? null;
+    this.client = options.client;
+    this.storage = options.storage;
+    this.cookies = options.cookies;
+    this.tablePort = options.table;
+    this.now = options.now ?? Date.now;
+    this.newId = options.newId ?? (() => crypto.randomUUID());
+    this.sleep = options.sleep ?? defaultSleep;
+    this.data = readOrderingData(this.read());
+    this.adopt();
+  }
+
+  // ---- lifecycle -------------------------------------------------------------------------------------------------
+  /** Read the event, the menu, the tables and the orders, and follow the streams while visible. Returns a stop. */
+  start(): () => void {
+    if (this.started) {
+      return () => {
+        // the first start's stop does it
+      };
+    }
+    this.started = true;
+    if (typeof window !== 'undefined') {
+      const onOnline = (): void => {
+        this.publicConnection?.retryNow();
+        this.customerConnection?.retryNow();
+        if (this.menuStatus === 'error') void this.loadMenu();
+      };
+      const onStorage = (e: StorageEvent): void => {
+        if (e.key === null || e.key === ORDERING_KEY) {
+          this.data = readOrderingData(this.read());
+          this.adopt();
+        }
+      };
+      addEventListener('online', onOnline);
+      addEventListener('storage', onStorage);
+      this.stops.push(() => {
+        removeEventListener('online', onOnline);
+        removeEventListener('storage', onStorage);
+      });
+    }
+    void this.refresh();
+    return () => {
+      this.started = false;
+      for (const stop of this.stops) stop();
+      this.stops = [];
+      this.closeStreams();
+      if (this.menuRetry !== null) clearTimeout(this.menuRetry);
+    };
+  }
+
+  /** The app came to the foreground (streams resume) or went to the background (streams close). */
+  setVisible(visible: boolean): void {
+    if (visible === this.visible) return;
+    this.visible = visible;
+    if (!this.started) return;
+    if (!visible) {
+      this.closeStreams();
+      return;
+    }
+    this.openPublic();
+    this.openCustomer();
+    if (this.menuStatus === 'error') void this.loadMenu();
+  }
+
+  /** Everything read again (the first activation, and «Torna-ho a provar»). */
+  async refresh(): Promise<void> {
+    await Promise.all([this.loadEvent(), this.loadMenu(), this.loadTables(), this.loadOrders()]);
+    this.openPublic();
+    this.openCustomer();
+  }
+
+  /** Follow this phone's order changes (the screens' moments: ready, paid, cancelled). Returns the unfollow. */
+  onOrderChange(listener: (change: OrderChange) => void): () => void {
+    return this.listeners.add(listener);
+  }
+
+  // ---- reading ---------------------------------------------------------------------------------------------------
+  async loadEvent(): Promise<void> {
+    this.eventStatus = this.event === null ? 'loading' : this.eventStatus;
+    const read = await this.client.getEvent({ eventId: this.eventId });
+    if (read.ok) {
+      this.event = read.value;
+      this.eventStatus = 'ready';
+    } else if (this.event === null) {
+      this.eventStatus = 'error';
+    }
+  }
+
+  /** The menu; a failure is retried by itself with the app's backoff (and at once when the connection is back). */
+  async loadMenu(): Promise<void> {
+    if (this.menuRetry !== null) clearTimeout(this.menuRetry);
+    this.menuRetry = null;
+    if (this.menu === null) this.menuStatus = 'loading';
+    const read = await this.client.getMenu({ eventId: this.eventId });
+    if (read.ok) {
+      this.menu = read.value;
+      this.menuStatus = 'ready';
+      this.menuAttempt = 0;
+      return;
+    }
+    if (this.menu === null) this.menuStatus = 'error';
+    if (!this.started) return;
+    const delay = MENU_RETRY_MS[Math.min(this.menuAttempt, MENU_RETRY_MS.length - 1)] ?? 30_000;
+    this.menuAttempt += 1;
+    this.menuRetry = setTimeout(() => void this.loadMenu(), delay);
+  }
+
+  /** The event's tables, once per visit (and again from the picker's «Torna-ho a provar»). */
+  async loadTables(): Promise<void> {
+    if (this.tablesStatus === 'loading') return;
+    this.tablesStatus = 'loading';
+    const read = await this.client.listTables({ eventId: this.eventId });
+    if (read.ok) this.tables = read.value;
+    this.tablesStatus = read.ok ? 'ready' : this.tables === null ? 'error' : 'ready';
+  }
+
+  /** This customer's orders (`GET /orders`), merged with what the phone has; one reading at a time. */
+  loadOrders(): Promise<void> {
+    this.ordersReading ??= this.readOrders().finally(() => (this.ordersReading = null));
+    return this.ordersReading;
+  }
+
+  private async readOrders(): Promise<void> {
+    const token = this.customer?.token;
+    if (token === undefined) {
+      this.ordersStatus = 'ready';
+      return;
+    }
+    if (this.orders.length === 0) this.ordersStatus = 'loading';
+    const since = isoAt(this.now());
+    const items: Order[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < ORDER_PAGES; page += 1) {
+      const read = await this.client.listOrders({ eventId: this.eventId, auth: token, limit: 50, ...(cursor === undefined ? {} : { cursor }) });
+      if (!read.ok) {
+        if (this.orders.length === 0) this.ordersStatus = 'error';
+        return;
+      }
+      items.push(...read.value.items);
+      cursor = read.value.nextCursor;
+      if (cursor === undefined) break;
+    }
+    this.setOrders(mergeOrders(this.orders, items, since));
+    this.ordersStatus = 'ready';
+  }
+
+  // ---- the streams -----------------------------------------------------------------------------------------------
+  private openPublic(): void {
+    if (!this.started || !this.visible || this.publicConnection !== null) return;
+    const resume = this.publicSeq ?? numberText(publicResumeSeq(this.menu, this.event));
+    this.menuForConnection = resume === null && this.menu !== null;
+    this.publicConnection = this.client.streamEvent({
+      eventId: this.eventId,
+      ...(resume === null ? {} : { lastEventId: resume }),
+      handlers: {
+        onStatus: (status) => {
+          this.publicStream = status.kind;
+        },
+        onEvent: (event) => {
+          switch (event.type) {
+            case 'snapshot':
+              if (this.event !== null) this.event = withEventState(this.event, event.event);
+              if (menuStale(this.menu, event.seq, this.menuForConnection)) void this.loadMenu();
+              this.menuForConnection = false;
+              return;
+            case 'event.updated':
+              if (this.event !== null) this.event = withEventState(this.event, event.event);
+              return;
+            case 'menu.entry_updated':
+              if (this.menu !== null) this.menu = upsertEntry(this.menu, event.entry);
+              return;
+            case 'menu.entry_removed':
+              if (this.menu !== null) this.menu = removeEntry(this.menu, event.menuEntryId);
+              return;
+            case 'ready_board.updated':
+            case 'unknown':
+              return;
+            default:
+              event satisfies never;
+          }
+        },
+      },
+    });
+  }
+
+  private openCustomer(): void {
+    const token = this.customer?.token;
+    if (!this.started || !this.visible || this.customerConnection !== null || token === undefined) return;
+    const resume = this.customerSeq ?? numberText(ordersSeq(this.orders));
+    this.customerConnection = this.client.streamCustomerOrders({
+      eventId: this.eventId,
+      customerToken: token,
+      ...(resume === null ? {} : { lastEventId: resume }),
+      handlers: {
+        onStatus: (status) => {
+          this.customerStream = status.kind;
+        },
+        onEvent: (event) => {
+          switch (event.type) {
+            case 'snapshot':
+              this.setOrders(mergeOrders(this.orders, event.orders, event.at));
+              this.ordersStatus = 'ready';
+              return;
+            case 'unknown':
+              return;
+            case 'order.created':
+            case 'order.placed':
+            case 'order.ready':
+            case 'order.taken':
+            case 'order.handed_over':
+            case 'order.cancelled':
+            case 'order.payment_updated':
+            case 'order.expired':
+            case 'order.updated':
+              if (this.upsert(event.order).gap) void this.loadOrders();
+              return;
+            default:
+              event satisfies never;
+          }
+        },
+      },
+    });
+  }
+
+  private closeStreams(): void {
+    if (this.publicConnection !== null) {
+      this.publicSeq = this.publicConnection.lastEventId ?? this.publicSeq;
+      this.publicConnection.close();
+      this.publicConnection = null;
+    }
+    if (this.customerConnection !== null) {
+      this.customerSeq = this.customerConnection.lastEventId ?? this.customerSeq;
+      this.customerConnection.close();
+      this.customerConnection = null;
+    }
+    this.publicStream = 'closed';
+    this.customerStream = 'closed';
+  }
+
+  // ---- the cart (optimistic: local, instant, kept) ---------------------------------------------------------------
+  /** The entry on the menu now, or null. */
+  entry(menuEntryId: string): MenuEntry | null {
+    return this.menu?.entries.find((entry) => entry.id === menuEntryId) ?? null;
+  }
+
+  /** An order of this phone, or null. */
+  order(orderId: string): Order | null {
+    return this.orders.find((order) => order.id === orderId) ?? null;
+  }
+
+  /** Add `quantity` of a pick («+», «Afegeix»): into its line when there's one, capped by the stock left. */
+  add(pick: CartPick, quantity = 1): CartChange {
+    const entry = this.entry(pick.menuEntryId);
+    if (entry === null) return { ok: false, reason: 'unknown' };
+    const priced = priceLine(entry, { kind: 'menuEntry', menuEntryId: entry.id, variantId: pick.variantId, optionIds: [...pick.optionIds], quantity: 1 });
+    if (!priced.ok) return { ok: false, reason: addReason(priced.problem) };
+    return this.changeCart(addToCart(this.cart, entry, pick, quantity, priced.value.unitPriceCents, this.newId()));
+  }
+
+  /** A line's quantity (a stepper); 0 removes it. */
+  setQuantity(lineId: string, quantity: number): CartChange {
+    const line = this.cart.find((candidate) => candidate.id === lineId);
+    return this.changeCart(setLineQuantity(this.cart, lineId, quantity, line === undefined ? null : this.entry(line.menuEntryId)));
+  }
+
+  remove(lineId: string): CartChange {
+    return this.changeCart(setLineQuantity(this.cart, lineId, 0, null));
+  }
+
+  /** A line edited on the product page («Desa»). */
+  replace(lineId: string, pick: CartPick, quantity: number): CartChange {
+    const entry = this.entry(pick.menuEntryId);
+    if (entry === null) return { ok: false, reason: 'unknown' };
+    const priced = priceLine(entry, { kind: 'menuEntry', menuEntryId: entry.id, variantId: pick.variantId, optionIds: [...pick.optionIds], quantity: 1 });
+    if (!priced.ok) return { ok: false, reason: addReason(priced.problem) };
+    return this.changeCart(replaceLine(this.cart, lineId, entry, pick, quantity, priced.value.unitPriceCents));
+  }
+
+  clearCart(): void {
+    this.setCart([]);
+  }
+
+  /** The changed prices have been shown («Han canviat els preus»): they're the ones seen now. */
+  acknowledgePrices(): void {
+    const next = acknowledgePrices(this.cart, this.cartView);
+    if (next !== this.cart) this.setCart(next);
+  }
+
+  /**
+   * «Repeteix» / «Torna a demanar»: a past order's lines back in the cart, each as the menu has it now; lines no longer
+   * on sale are skipped (`skipped`: «Alguna cosa ja no hi és»).
+   */
+  reorder(orderId: string): { readonly added: number; readonly skipped: number } {
+    const order = this.order(orderId);
+    if (order === null) return { added: 0, skipped: 0 };
+    let added = 0;
+    let skipped = 0;
+    for (const line of order.lines) {
+      if (line.kind !== 'menuEntry' || line.removed !== undefined) continue;
+      const change = this.add(
+        { menuEntryId: line.menuEntryId, variantId: line.variantId, optionIds: line.options.map((option) => option.optionId), note: line.note ?? null },
+        line.quantity,
+      );
+      if (change.ok) added += 1;
+      else skipped += 1;
+    }
+    return { added, skipped };
+  }
+
+  /** Whether a pick can go in at all now (comandes's checkAdd against the cart): a row's «+» before it's tapped. */
+  addable(entry: MenuEntry, optionIds: readonly string[] = []): boolean {
+    return checkAdd(entry, { optionIds, inCart: unitsOf(this.cart, entry.id) }).ok;
+  }
+
+  /** «En rebre-ho» is allowed for this total: the event allows unpaid orders, within its limits (orders paid now don't count). */
+  payLaterAllowed(totalCents: number): boolean {
+    const limits = this.event?.unpaidOrderLimits;
+    if (limits === undefined || limits.maxOpenOrders === 0) return false;
+    return canPayAtHandover(limits, openUnpaidBalances(this.orders), totalCents);
+  }
+
+  /** The Cistella's choices, kept for the next order. */
+  setCheckout(patch: Partial<CheckoutChoices>): void {
+    this.data = withCheckout(this.data, patch);
+    this.checkout = this.data.checkout;
+    this.save();
+  }
+
+  /** The Cistella's payment started or ended (agent G): the app never reloads into an update meanwhile. */
+  setCheckoutBusy(busy: boolean): void {
+    this.checkoutBusy = busy;
+  }
+
+  // ---- the table (D406) ------------------------------------------------------------------------------------------
+  setTable(tableId: string | null): void {
+    this.tablePort.set(usableTableId(tableId));
+  }
+
+  /** A table link's id (`/26/t/<id>`): checked against the event's list (read first if it isn't yet), then saved. */
+  async arrive(raw: string): Promise<TableArrival> {
+    this.arriving = true;
+    try {
+      if (this.tables === null) await this.loadTables();
+      const arrival = tableArrival(raw, this.tables, true);
+      if (arrival.kind === 'saved') {
+        this.tablePort.set(arrival.tableId);
+        this.tableStamp += 1;
+      }
+      this.arrival = arrival;
+      return arrival;
+    } finally {
+      this.arriving = false;
+    }
+  }
+
+  // ---- orders ----------------------------------------------------------------------------------------------------
+  /**
+   * Place the cart as an order (agent G; from Stripe's `confirm` handler too): one request, nothing read first, the
+   * same Idempotency-Key for every retry of the same order. A lost connection is retried until it's back, for at most
+   * `retryWindowMs`. Never throws.
+   */
+  async placeOrder(input: PlaceInput, options: PlaceOptions = {}): Promise<PlaceResult> {
+    if (this.placing !== null) return { ok: false, refusal: { kind: 'busy' } };
+    const view = this.cartView;
+    if (!view.orderable) {
+      const check = priceCart((id) => this.entry(id) ?? undefined, view.order, view.totalCents);
+      return { ok: false, refusal: { kind: 'cart', problem: check.ok ? null : check.problem } };
+    }
+    const name = input.customerName?.trim() ?? '';
+    const order: OrderCreateInput = {
+      lines: [...view.order],
+      handover: input.handover,
+      paymentChoice: input.paymentChoice,
+      ...(name === '' ? {} : { customerName: name }),
+      expectedTotalCents: view.totalCents,
+    };
+    const fingerprint = JSON.stringify(order);
+    const attempt = attemptFor(this.eventData().attempt, fingerprint, this.newId);
+    this.saveEvent({ attempt });
+    const cart = cartFingerprint(this.cart);
+    const placing: Placing = { key: attempt.key, paymentChoice: input.paymentChoice, totalCents: view.totalCents, count: view.count, state: 'sending' };
+    this.placing = placing;
+    const window = options.retryWindowMs ?? PLACE_RETRY_WINDOW_MS;
+    const started = this.now();
+    try {
+      for (let tries = 0; ; tries += 1) {
+        const token = this.customer?.token;
+        const sent = await this.client.createOrder({
+          eventId: this.eventId,
+          order,
+          idempotencyKey: attempt.key,
+          ...(token === undefined ? {} : { customerToken: token }),
+        });
+        if (sent.ok) {
+          this.placed(sent.value, input, cart);
+          return { ok: true, order: sent.value.order, payment: sent.value.payment ?? null };
+        }
+        const step = placeStep(sent.error, tries);
+        if (step.kind === 'refused') {
+          this.refused(step.refusal);
+          return { ok: false, refusal: step.refusal };
+        }
+        const left = window - (this.now() - started);
+        if (left <= 0) return { ok: false, refusal: { kind: 'notSent' } };
+        this.placing = { ...placing, state: 'reconnecting' };
+        await this.sleep(Math.min(step.afterMs, left));
+      }
+    } finally {
+      this.placing = null;
+    }
+  }
+
+  /** The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga» on the Order page: agent G). */
+  async payOrder(orderId: string): Promise<PayResult> {
+    const token = this.customer?.token;
+    if (token === undefined) return { ok: false, refusal: 'failed' };
+    const idempotencyKey = this.newId();
+    for (let tries = 0; tries < 3; tries += 1) {
+      const paid = await this.client.createOnlinePayment({ eventId: this.eventId, orderId, customerToken: token, idempotencyKey });
+      if (paid.ok) return { ok: true, payment: paid.value };
+      if (paid.error.kind !== 'network') {
+        void this.loadOrders();
+        return { ok: false, refusal: 'failed' };
+      }
+      await this.sleep(1000 * (tries + 1));
+    }
+    return { ok: false, refusal: 'notSent' };
+  }
+
+  /**
+   * Stripe confirmed this phone's payment (agent G, after `confirmPayment` succeeds): «Pagada ✓» at once, and the cart
+   * it was made from is emptied; the number and «Rebuda» follow from comandes.
+   */
+  paymentSucceeded(orderId: string): void {
+    this.paidHere = withMember(this.paidHere, orderId);
+    this.settleAwaiting(orderId, true);
+  }
+
+  /** Cancel an order (optimistic: it shows cancelled at once, and comes back if comandes refuses). Never throws. */
+  async cancelOrder(orderId: string): Promise<CancelResult> {
+    const token = this.customer?.token;
+    const order = this.order(orderId);
+    if (token === undefined || order === null) return { ok: false, refusal: 'failed' };
+    if (!canCancel(order)) return { ok: false, refusal: order.status === 'ready' ? 'ready' : 'failed' };
+    this.cancelling = withMember(this.cancelling, orderId);
+    let version = order.version;
+    try {
+      for (let tries = 0; tries < 2; tries += 1) {
+        const sent = await this.client.cancelOrder({ eventId: this.eventId, orderId, customerToken: token, version });
+        if (sent.ok) {
+          this.upsert(sent.value);
+          return { ok: true, order: sent.value };
+        }
+        const why = cancelRefusalOf(sent.error);
+        if (why !== 'stale') return { ok: false, refusal: why };
+        const fresh = await this.client.getOrder({ eventId: this.eventId, orderId, auth: token });
+        if (!fresh.ok) return { ok: false, refusal: 'failed' };
+        this.upsert(fresh.value);
+        if (!canCancel(fresh.value)) return { ok: false, refusal: fresh.value.status === 'ready' ? 'ready' : 'failed' };
+        version = fresh.value.version;
+      }
+      return { ok: false, refusal: 'failed' };
+    } finally {
+      this.cancelling = withoutMember(this.cancelling, orderId);
+    }
+  }
+
+  /** The player opened this order's page: its «ready» (or «on its way») is seen, and the pill stops showing it. */
+  markSeen(orderId: string): void {
+    const order = this.order(orderId);
+    const state = order === null ? null : liveStateOf(order);
+    if (state === null) return;
+    this.seen = withMember(this.seen, `${orderId}:${state}`);
+  }
+
+  /** «Esborrar dades»: the carts, the customers and the choices go (the cookie copy too). */
+  wipe(): void {
+    this.closeStreams();
+    try {
+      this.storage?.removeItem(ORDERING_KEY);
+    } catch {
+      // nothing to remove
+    }
+    this.writeCookie(true);
+    this.data = readOrderingData(null);
+    this.adopt();
+    this.orders = [];
+    this.publicSeq = null;
+    this.customerSeq = null;
+    if (this.started && this.visible) this.openPublic();
+  }
+
+  // ---- internals -------------------------------------------------------------------------------------------------
+  private placed(created: OrderCreated, input: PlaceInput, cart: string): void {
+    const { order } = created;
+    const customer: KeptCustomer | null =
+      created.customer === undefined
+        ? this.customer === null
+          ? null
+          : { ...this.customer, customerId: this.customer.customerId ?? order.customerId ?? null }
+        : { token: created.customer.token, customerId: created.customer.customerId };
+    const handover = input.handover.kind === 'pickup' ? 'pickup' : input.handover.destination.kind === 'table' ? 'table' : 'place';
+    const place = input.handover.kind === 'delivery' && input.handover.destination.kind === 'place' ? input.handover.destination.place : this.data.checkout.place;
+    this.data = withCheckout(this.data, { handover, place, name: input.customerName?.trim() ?? '', payment: input.paymentChoice });
+    this.checkout = this.data.checkout;
+    const fresh = customer !== null && customer.token !== this.customer?.token;
+    this.saveEvent({
+      customer,
+      attempt: null,
+      awaiting: input.paymentChoice === 'payNow' && order.status === 'awaitingPayment' ? { orderId: order.id, fingerprint: cart } : null,
+    });
+    this.customer = customer;
+    if (fresh) this.writeCookie();
+    if (input.paymentChoice === 'atHandover' && cartFingerprint(this.cart) === cart) this.setCart([]);
+    this.upsert(order);
+    if (fresh) {
+      this.customerConnection?.close();
+      this.customerConnection = null;
+      this.customerSeq = null;
+      this.openCustomer();
+    }
+  }
+
+  private refused(refusal: OrderRefusal): void {
+    switch (refusal.kind) {
+      case 'priceChanged':
+      case 'soldOut':
+      case 'optionSoldOut':
+      case 'unavailable':
+      case 'invalid':
+        void this.loadMenu();
+        break;
+      case 'orderingPaused':
+      case 'eventNotOpen':
+        void this.loadEvent();
+        break;
+      case 'unpaidLimitReached':
+        void this.loadOrders();
+        break;
+      case 'unknownTable':
+        void this.loadTables();
+        break;
+      case 'rateLimited':
+      case 'blocked':
+      case 'cart':
+      case 'busy':
+        break;
+      case 'notSent':
+      case 'failed':
+        // The same key stays for the next tap: comandes replays a request it already took.
+        return;
+      default:
+        refusal satisfies never;
+    }
+    this.saveEvent({ attempt: null });
+  }
+
+  /** One order as an event or an answer has it; the screens' moments hear it when it's news. */
+  private upsert(order: Order): { readonly gap: boolean } {
+    const result = upsertOrder(this.orders, order);
+    if (!result.changed) return { gap: false };
+    this.orders = result.orders;
+    this.afterChange(order, result.previous);
+    return { gap: result.gap };
+  }
+
+  private setOrders(next: readonly Order[]): void {
+    const before = this.orders;
+    this.orders = next;
+    for (const order of next) {
+      const previous = before.find((candidate) => candidate.id === order.id) ?? null;
+      if (previous?.version !== order.version) this.afterChange(order, previous);
+    }
+  }
+
+  private afterChange(order: Order, previous: Order | null): void {
+    if (this.customer !== null && this.customer.customerId === null && order.customerId !== undefined) {
+      this.customer = { ...this.customer, customerId: order.customerId };
+      this.saveEvent({ customer: this.customer });
+      this.writeCookie();
+    }
+    const awaiting = this.eventData().awaiting;
+    if (awaiting?.orderId === order.id && order.status !== 'awaitingPayment') this.settleAwaiting(order.id, isOpen(order) || order.status === 'handedOver');
+    this.listeners.emit({ order, previous });
+  }
+
+  /** The order paid now stopped waiting: placed (its cart goes, if unchanged since) or gone (the cart stays). */
+  private settleAwaiting(orderId: string, paid: boolean): void {
+    const awaiting = this.eventData().awaiting;
+    if (awaiting?.orderId !== orderId) return;
+    if (paid && cartFingerprint(this.cart) === awaiting.fingerprint) this.setCart([]);
+    this.saveEvent({ awaiting: null, attempt: null });
+  }
+
+  private changeCart(change: CartChange): CartChange {
+    if (change.ok) this.setCart(change.cart);
+    return change;
+  }
+
+  private setCart(cart: readonly CartLine[]): void {
+    this.cart = cart;
+    this.cartTouchedAtMs = this.now();
+    this.saveEvent({ cart });
+  }
+
+  private eventData(): EventData {
+    return eventData(this.data, this.eventId);
+  }
+
+  private saveEvent(patch: Partial<Omit<EventData, 'usedAtMs'>>): void {
+    this.data = withEventData(this.data, this.eventId, patch, this.now());
+    this.save();
+  }
+
+  /** The kept data into the runes; a customer missing from storage comes back from the cookie's copy. */
+  private adopt(): void {
+    const kept = this.eventData();
+    let customer = kept.customer;
+    if (customer === null) {
+      const copy = readTokenCookie(this.readCookies()).find((c) => c.eventId === this.eventId);
+      if (copy !== undefined) {
+        customer = { token: copy.token, customerId: copy.customerId };
+        this.data = withEventData(this.data, this.eventId, { customer }, this.now());
+        this.save();
+      }
+    }
+    this.customer = customer;
+    this.cart = kept.cart;
+    this.checkout = this.data.checkout;
+  }
+
+  private read(): string | null {
+    try {
+      return this.storage?.getItem(ORDERING_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private save(): void {
+    try {
+      this.storage?.setItem(ORDERING_KEY, JSON.stringify(this.data));
+    } catch {
+      // private mode or full: the phone keeps it for this visit
+    }
+  }
+
+  private readCookies(): string {
+    try {
+      return this.cookies?.read() ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  /** The customers' cookie copy, this event's first (`forget`: «Esborrar dades»). */
+  private writeCookie(forget = false): void {
+    const cookies = this.cookies;
+    if (cookies === null) return;
+    const others = readTokenCookie(this.readCookies()).filter((c) => c.eventId !== this.eventId);
+    const customer = this.customer;
+    const list = forget ? [] : customer === null ? others : withCustomer(others, { eventId: this.eventId, token: customer.token, customerId: customer.customerId });
+    try {
+      cookies.write(tokenCookieWrite(list, cookies));
+    } catch {
+      // no cookies here: localStorage still has it
+    }
+  }
+}
+
+/** Why a pick can't go in, from comandes's check of it (a required choice missing: `invalid`). */
+function addReason(problem: PricingProblem): Exclude<CartChange, { ok: true }>['reason'] {
+  switch (problem.code) {
+    case 'soldOut':
+      return 'soldOut';
+    case 'optionSoldOut':
+      return 'optionSoldOut';
+    case 'unavailable':
+      return 'unavailable';
+    case 'invalidSelection':
+    case 'priceChanged':
+      return 'invalid';
+    default:
+      return problem satisfies never;
+  }
+}
+
+/** A seq as a stream's `lastEventId`. */
+function numberText(seq: number | null): string | null {
+  return seq === null ? null : String(seq);
+}

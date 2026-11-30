@@ -7,9 +7,10 @@
  */
 
 @layer app {
-/* The selector is sticky: a control focused under it (a sponsor's tile) scrolls into view below it, never behind. */
-.drawer--premis .sheet__body {
-  scroll-padding-top: 5rem;
+/* The selector is sticky (under Info's sticky tabs, whose height TabPanels gives as --tab-panels-tabs): a control
+   focused under it (a sponsor's tile) scrolls into view below both, never behind. */
+.drawer--info .sheet__body {
+  scroll-padding-top: 9rem;
 }
 
 .prizes {
@@ -21,7 +22,7 @@
 .prizes__pager {
   position: sticky;
   z-index: 1;
-  top: 0;
+  top: var(--tab-panels-tabs, 0px);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;

@@ -141,10 +141,10 @@
 
 <section class="ds-gallery__section ds-buttons" aria-labelledby="a5">
   <h2 id="a5">A5 · CornerButton</h2>
-  <p class="ds-prose">The phone’s two corner discs, fixed to a bottom corner of the page’s column; a quarter shows. Press one: the disc dips and its sticker tilts further (#27).</p>
+  <p class="ds-prose">The phone’s two corner discs, fixed to a bottom corner of the page’s column; a quarter shows: «Info» (Premis | Horari) and «Barra» (ordering, D401). Press one: the disc dips and its sticker tilts further (#27).</p>
   <div class="ds-buttons__corners">
-    <CornerButton {...PLAYER_CORNERS.prizes} />
-    <CornerButton {...PLAYER_CORNERS.schedule} expanded />
+    <CornerButton {...PLAYER_CORNERS.info} />
+    <CornerButton {...PLAYER_CORNERS.bar} expanded />
   </div>
   <p class="ds-gallery__note">Placement: <code>--corner-button-column</code> (the player sets its column) and <code>--corner-button-size</code>; leave it out with <code>{'{#if}'}</code> during a Celebration (D-b). It sits <code>--corner-button-drop</code> (12 px) lower than centred on the corner, and its dark outline is concentric, 4 px all round (§8 Y2).</p>
 </section>

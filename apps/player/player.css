@@ -2053,7 +2053,7 @@
 /* ---- drawers (D73; the J2 look, D87): the design system's Sheet (packages/ui/components/sheet.css, C3) with the
    app's sizes: the tall ones reach up to the title (the pad is a little shorter: its own rule); the questions (remove,
    wipe) stay as tall as their words. ---------------------------------------------------------------------------- */
-.drawer:is(.drawer--premis, .drawer--horari, .drawer--ajustos) {
+.drawer:is(.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos) {
   height: calc(100dvh - var(--sheet-top));
 }
 
@@ -2958,6 +2958,16 @@
   font-size: var(--text-md);
   font-weight: var(--font-weight-strong);
   color: var(--color-text);
+}
+
+.menu__value {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--color-text-soft);
+  font-weight: var(--font-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu__chevron {
