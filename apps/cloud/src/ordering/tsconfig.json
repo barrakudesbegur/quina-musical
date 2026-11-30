@@ -1,0 +1,10 @@
+{
+  // apps/cloud/src/ordering: the cloud's ordering code (D401), with the ordering batch's strict rules and the Workers
+  // runtime's types (`wrangler types`, generated, not committed). The cloud's own tsconfig.json checks it too.
+  "extends": "../../../../tsconfig.ordering.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": ["../../worker-configuration.d.ts"]
+  },
+  "include": ["**/*.ts"]
+}

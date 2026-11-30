@@ -1,0 +1,10 @@
+{
+  // apps/player/ordering: the player's ordering screens (D401). The player's UI config (vite/client, Svelte) with the
+  // ordering batch's strict rules. svelte-check runs it from `npm run lint`, which counts only errors in the batch's
+  // files: packages/ui and the rest of the player keep their own rules (tsconfig.ui.json).
+  "extends": ["../../show/tsconfig.ui.json", "../../../tsconfig.ordering.json"],
+  "compilerOptions": {
+    "types": ["vite/client"]
+  },
+  "include": ["**/*.ts", "**/*.svelte"]
+}

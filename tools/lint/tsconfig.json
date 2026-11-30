@@ -1,0 +1,11 @@
+{
+  // tools/lint: Node 26 runs these files as they are (types stripped), with the ordering batch's strict rules.
+  "extends": "../../tsconfig.ordering.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["**/*.ts", "../../eslint.config.js"]
+}
