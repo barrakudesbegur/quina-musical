@@ -98,7 +98,7 @@
         <NumberPad label={S.numpad.keypad} backLabel={S.numpad.back} enabled={padEnabled(pad.digits, padRules)} canDelete={pad.digits !== ''} enter enterLabel={S.numpad.enter} canEnter={pad.digits !== ''} onkey={padPress} />
       </div>
     {/snippet}
-    {@render cell('a Line’s claim: the chips, the number being typed, the keys with ↵ under the 9; printed cards 1–500, so after «5» only 0 works (F43)', k1)}
+    {@render cell('a Line’s claim: the chips, the number being typed, the keys with ↵ under the 9; printed cards 1–500, so after «50» only 0 works (F43)', k1)}
     {#snippet k2()}<h3 class="panel__label">{S.numpad.title('bingo')}</h3>{/snippet}
     {@render cell('after the round’s Line: a Bingo’s', k2)}
     {#snippet k3()}<h3 class="panel__label">{S.numpad.title('standing')}</h3>{/snippet}
