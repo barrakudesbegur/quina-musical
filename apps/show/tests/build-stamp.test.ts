@@ -24,6 +24,7 @@ function repo(): string {
   put('apps/show/engine/README.md', 'docs never change a build');
   put('packages/ui/x.svelte', '<b>x</b>');
   put('packages/ui/tests/x.test.ts', 'tests are not bundled');
+  put('packages/comandes/client.test.ts', 'nor are tests kept beside their code');
   put('packages/ui/node_modules/dep/index.js', 'a dependency');
   put('package-lock.json', '{}');
   fs.mkdirSync(path.join(dir, 'apps/show/dist'), { recursive: true });

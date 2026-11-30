@@ -16,6 +16,8 @@ export const STAMP_SCHEMA = 1;
 export const NOT_PAGES: ReadonlySet<string> = new Set(['show', 'cloud', 'cards', 'ds', 'node_modules', 'dist']);
 /** Folders inside a source root that the build never bundles. */
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'tests']);
+/** A test kept beside its code: never part of a build. */
+const TEST_FILE = /\.test\.[cm]?[jt]s$/;
 
 export interface BuildStamp {
   schemaVersion: number;
@@ -33,7 +35,8 @@ export function pageApps(apps: string): string[] {
 }
 
 /** What the build reads: the engine's and the remote's pages, every page app, packages/, and the lockfile (a
- *  dependency's version). Markdown is left out: docs never change a build. */
+ *  dependency's version). Markdown is left out: docs never change a build; so are tests kept beside their code
+ *  (`*.test.ts`, as packages/comandes has), which the build never bundles and the Mac app's slice must not carry. */
 export function sourceRoots(repo: string): string[] {
   const apps = path.join(repo, 'apps');
   return [
@@ -56,7 +59,7 @@ export function sourceHashes(repo: string): Record<string, string> {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) walk(full);
-      } else if (entry.isFile() && !entry.name.endsWith('.md')) add(full);
+      } else if (entry.isFile() && !entry.name.endsWith('.md') && !TEST_FILE.test(entry.name)) add(full);
     }
   };
   for (const root of sourceRoots(repo)) {
