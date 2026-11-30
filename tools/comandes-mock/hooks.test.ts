@@ -37,7 +37,8 @@ async function receiver(status: (index: number) => number) {
   const server = createServer((request, response) => {
     void bodyOf(request).then((body) => {
       received.push({ headers: request.headers, body });
-      response.writeHead(status(received.length - 1)).end();
+      const code = status(received.length - 1);
+      response.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: code < 300 }));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
@@ -68,7 +69,7 @@ async function order(origin: string, paymentChoice: OrderCreateInput['paymentCho
 }
 
 test('webhooks: signed per Standard Webhooks, read by the client, retried after a failure, in seq order', async () => {
-  const hooks = await receiver((index) => (index === 1 ? 500 : 204));
+  const hooks = await receiver((index) => (index === 1 ? 500 : 200));
   const mock = await startMock({
     port: 0,
     designDir: null,
@@ -109,7 +110,10 @@ test('webhooks: signed per Standard Webhooks, read by the client, retried after 
     assert.equal(placed.data.order.totalCents, 150);
     assert.equal(JSON.stringify(placed).includes('ct_'), false);
     const deliveries = mock.webhookDeliveries();
-    assert.equal(deliveries.find((delivery) => delivery.type === 'order.placed')?.attempts, 2);
+    const placedDelivery = deliveries.find((delivery) => delivery.type === 'order.placed');
+    assert.equal(placedDelivery?.attempts, 2);
+    assert.equal(placedDelivery.orderId, created.order.id, 'which order it was about');
+    assert.equal(placedDelivery.lastAnswer, '{"ok":true}', 'what the receiver answered last');
     assert.ok(deliveries.every((delivery) => delivery.status === 'delivered'));
   } finally {
     await mock.close();

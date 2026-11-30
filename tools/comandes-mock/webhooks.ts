@@ -17,11 +17,18 @@ export interface Delivery {
   readonly id: string;
   readonly type: string;
   readonly seq: number;
+  /** The order it's about (the `order.*` types). */
+  readonly orderId?: string;
   attempts: number;
   status: 'pending' | 'delivered' | 'failed';
   /** The receiver's last HTTP status, or 0 when it couldn't be reached. */
   lastStatus: number;
+  /** The start of the receiver's last answer (what quina's cloud decided), or '' when it couldn't be reached. */
+  lastAnswer: string;
 }
+
+/** How much of the receiver's answer a delivery keeps. */
+const ANSWER_KEPT = 500;
 
 export interface WebhookSender {
   /** Queues the webhook `entry` becomes, if any. */
@@ -92,7 +99,7 @@ export function createWebhookSender(options: {
       timer = setTimeout(resolve, ms);
     });
 
-  async function attempt(delivery: Delivery, body: string): Promise<number> {
+  async function attempt(delivery: Delivery, body: string): Promise<{ readonly status: number; readonly answer: string }> {
     const timestampSec = Math.floor(options.now() / 1000);
     const signature = await options.sign({ id: delivery.id, timestampSec, body, secret: options.secret });
     try {
@@ -107,10 +114,10 @@ export function createWebhookSender(options: {
         body,
         signal: AbortSignal.timeout(10_000),
       });
-      await response.body?.cancel();
-      return response.status;
+      const answer = await response.text().catch(() => '');
+      return { status: response.status, answer: answer.slice(0, ANSWER_KEPT) };
     } catch {
-      return 0;
+      return { status: 0, answer: '' };
     }
   }
 
@@ -119,7 +126,9 @@ export function createWebhookSender(options: {
       const { delivery, body } = next;
       for (let tries = 0; !isClosed(); tries += 1) {
         delivery.attempts += 1;
-        delivery.lastStatus = await attempt(delivery, body);
+        const answered = await attempt(delivery, body);
+        delivery.lastStatus = answered.status;
+        delivery.lastAnswer = answered.answer;
         if (delivery.lastStatus >= 200 && delivery.lastStatus < 300) {
           delivery.status = 'delivered';
           break;
@@ -143,9 +152,11 @@ export function createWebhookSender(options: {
         id: newId('msg', options.now()),
         type: String(body['type']),
         seq: entry.seq,
+        ...(entry.kind === 'order' ? { orderId: entry.order.id } : {}),
         attempts: 0,
         status: 'pending',
         lastStatus: 0,
+        lastAnswer: '',
       };
       all.push(delivery);
       queue.push({ delivery, body: JSON.stringify(body) });

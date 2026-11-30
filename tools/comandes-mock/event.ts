@@ -268,7 +268,7 @@ export interface OnlinePaymentStart {
   readonly currency: 'eur';
 }
 
-export const CONTROL_ACTIONS = ['ready', 'unready', 'taken', 'handed-over', 'cancel', 'reject', 'pay'] as const;
+export const CONTROL_ACTIONS = ['ready', 'unready', 'taken', 'handed-over', 'cancel', 'reject', 'pay', 'expire'] as const;
 export type ControlAction = (typeof CONTROL_ACTIONS)[number];
 
 export function createMockEvent(options: MockEventOptions): MockEvent {
@@ -763,6 +763,14 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
             takenBy: MOCK_MEMBER,
           };
           return { ok: true, value: save({ ...order, payments: [...order.payments, cash] }, 'order.payment_updated') };
+        }
+        case 'expire': {
+          // Its time to pay runs out now, as the timer would (tests that can't wait 15 minutes).
+          if (order.status !== 'awaitingPayment') return refuse();
+          clearExpiry(order.id);
+          expire(order.id);
+          const expired = orders.get(order.id);
+          return expired === undefined ? refuse() : { ok: true, value: expired };
         }
         default:
           return action satisfies never;

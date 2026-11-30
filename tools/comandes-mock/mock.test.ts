@@ -136,6 +136,18 @@ test('paying now: awaiting payment with a client secret, then placed with its nu
   assert.equal(paid.payments[0]?.status, 'succeeded');
 });
 
+test('an order awaiting payment expires at once through the control API: its stock back, nothing more to pay', async () => {
+  const created = valueOf(await place(await cervesaOrder({ paymentChoice: 'payNow' })));
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  await control(`orders/${created.order.id}/expire`);
+  const expired = valueOf(await client.getOrder({ eventId, orderId: created.order.id, auth: token }));
+  assert.equal(expired.status, 'expired');
+  assert.equal(expired.payments[0]?.status, 'cancelled');
+  const again = await fetch(`${mock.origin}/_mock/orders/${created.order.id}/expire`, { method: 'POST', body: '{}' });
+  assert.equal(again.status, 409, 'only an order awaiting payment');
+});
+
 test('refusals: price changed, sold out, unknown table, a broken body, paused, closed', async () => {
   assert.equal(problemCode(await place(await cervesaOrder({ expectedTotalCents: 200 }))), 'priceChanged');
   const pizza = await menuEntry('Tall de pizza');
