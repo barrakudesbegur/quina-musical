@@ -4262,15 +4262,7 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "awaitingPayment",
-              "placed",
-              "ready",
-              "handedOver",
-              "cancelled",
-              "expired"
-            ],
-            "type": "string"
+            "const": 409
           },
           "detail": {
             "type": "string"
@@ -4288,8 +4280,21 @@
           "orderId": {
             "$ref": "#/components/schemas/OrderId"
           },
+          "orderStatus": {
+            "enum": [
+              "awaitingPayment",
+              "placed",
+              "ready",
+              "handedOver",
+              "cancelled",
+              "expired"
+            ],
+            "type": "string",
+            "description": "The order’s status now."
+          },
           "command": {
-            "type": "string"
+            "type": "string",
+            "description": "What was refused, e.g. `cancel`, `handOver`."
           },
           "lineId": {
             "$ref": "#/components/schemas/LineId"
@@ -4300,6 +4305,7 @@
           "title",
           "status",
           "code",
+          "orderStatus",
           "command"
         ],
         "description": "The order can’t do that now. `type` is https://comandes.barrakudesbegur.org/problems/invalid-transition."
@@ -6435,13 +6441,14 @@
           },
           "seller": {
             "$ref": "#/components/schemas/Organization",
-            "description": "The organization (`GET /organization`)."
+            "description": "The organization (`GET /organization`). Left out until an admin fills it in; an open event always has one."
           },
           "notices": {
             "$ref": "#/components/schemas/EventNotices"
           },
           "stripe": {
-            "$ref": "#/components/schemas/StripePublic"
+            "$ref": "#/components/schemas/StripePublic",
+            "description": "Left out while card payments are off: then offer only paying at handover."
           },
           "webPush": {
             "type": "object",
@@ -6472,9 +6479,7 @@
           "defaultVatRate",
           "customerOrdering",
           "unpaidOrderLimits",
-          "seller",
-          "notices",
-          "stripe"
+          "notices"
         ],
         "description": "An event’s public info, for customer apps.",
         "examples": [

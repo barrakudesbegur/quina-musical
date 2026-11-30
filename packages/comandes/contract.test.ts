@@ -206,8 +206,6 @@ function guessDiscriminator(member: JsonNode): string | undefined {
  * Where quina differs on purpose. Each line: the path, and why.
  */
 const DIFFERENCES: Readonly<Record<string, string>> = {
-  'getEvent.seller: required there, optional here': 'comandes-98, 30 Nov: left out unless the event is open',
-  'getEvent.stripe: required there, optional here': 'comandes-98, 30 Nov: left out while card payments are off',
   'cancelOrder.body: not sent': 'a reason is for members; a customer cancels without one',
   'createOrder.body.paymentChoice: optional there, required here': 'required for customer orders',
   'createOrder.body.expectedTotalCents: optional there, required here': 'required for customer orders',
@@ -316,11 +314,8 @@ test('every problem code has the contract’s HTTP status', () => {
     const member = resolve(raw);
     const properties = isNode(member['properties']) ? member['properties'] : {};
     const code = constValues(properties['code'])?.[0];
-    const status = constValues(properties['status']);
     assert.ok(typeof code === 'string');
-    // invalidTransition's extension `status` (the order's status) replaces the HTTP status in the contract: its
-    // answers say 409 (responses), and README › Assumptions asks comandes-98 to rename it.
-    statuses[code] = code === 'invalidTransition' && status !== null && status.length > 1 ? 409 : status?.[0];
+    statuses[code] = constValues(properties['status'])?.[0];
   }
   assert.deepEqual(statuses, PROBLEM_STATUS);
 });

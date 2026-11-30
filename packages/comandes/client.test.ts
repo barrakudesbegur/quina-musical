@@ -228,11 +228,10 @@ test('problems come back typed, with the HTTP status', async () => {
   assert.ok(bar.kind === 'problem' && bar.problem.code === 'cancelNeedsBar');
   const invalid = await problemFor({ ...base, status: 400, code: 'validation', issues: [{ path: ['lines', 0, 'quantity'], message: 'Too big' }] }, 400);
   assert.ok(invalid.kind === 'problem' && invalid.problem.code === 'validation' && invalid.problem.issues[0]?.path[1] === 0);
-  const transition = await problemFor({ ...base, code: 'invalidTransition', status: 'ready', command: 'cancel' });
+  const transition = await problemFor({ ...base, code: 'invalidTransition', orderStatus: 'ready', command: 'cancel' });
   assert.ok(transition.kind === 'problem');
   assert.equal(transition.problem.httpStatus, 409);
-  // The contract's invalidTransition puts the order's status where problem+json has the HTTP status.
-  assert.ok(transition.problem.code === 'invalidTransition' && transition.problem.status === 'ready');
+  assert.ok(transition.problem.code === 'invalidTransition' && transition.problem.orderStatus === 'ready');
 });
 
 test('a problem with a code this client does not know (or none) reads as unknown', async () => {

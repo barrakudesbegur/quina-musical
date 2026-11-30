@@ -219,10 +219,10 @@ export const PublicEventSchema = z.object({
   defaultVatRate: VatRate,
   customerOrdering: CustomerOrderingSchema,
   unpaidOrderLimits: UnpaidOrderLimitsSchema,
-  /** Always there on an open event (comandes-98, 30 Nov: optional otherwise). */
+  /** Always there on an open event. */
   seller: z.exactOptional(OrganizationSchema),
   notices: EventNoticesSchema,
-  /** Left out while card payments are off (comandes-98, 30 Nov): then hide «Pagar ara». */
+  /** Left out while card payments are off: then hide «Pagar ara». */
   stripe: z.exactOptional(StripePublicSchema),
   /** comandes's own Web Push (its customer app); quina's player gets its pushes from quina's cloud. */
   webPush: z.exactOptional(z.object({ vapidPublicKey: Text })),
@@ -779,7 +779,7 @@ export function problemType(code: KnownProblemCode): string {
 const ProblemBase = z.object({
   type: Text,
   title: Text,
-  /** The HTTP status (but see `invalidTransition`). */
+  /** The HTTP status. */
   status: z.int(),
   detail: z.exactOptional(Text),
   /** The request path. */
@@ -792,8 +792,7 @@ export const ValidationIssueSchema = z.object({ path: z.array(z.union([z.string(
 export type ValidationIssue = z.infer<typeof ValidationIssueSchema>;
 
 /**
- * A problem's body, by `code` (each code's extension members replace a base member of their name, as in the contract);
- * a code this client doesn't know reads as `unknown`, with the code as sent.
+ * A problem's body, by `code`; a code this client doesn't know reads as `unknown`, with the code as sent.
  */
 export const ProblemBodySchema = z.union([
   z.extend(ProblemBase, { code: z.literal('validation'), issues: z.array(ValidationIssueSchema).check(z.minLength(1)) }),
@@ -833,8 +832,7 @@ export const ProblemBodySchema = z.union([
   z.extend(ProblemBase, {
     code: z.literal('invalidTransition'),
     orderId: z.exactOptional(Id),
-    /** The order's status: in the contract this member replaces the problem's HTTP `status`. */
-    status: openEnum(ORDER_STATUSES),
+    orderStatus: openEnum(ORDER_STATUSES),
     command: Text,
     lineId: z.exactOptional(Id),
   }),
