@@ -1,0 +1,49 @@
+/*
+ * C5 · PageStack (PageStack.svelte; apps/player/ordering/COMPONENTS.md): the pages of one sheet, laid in one grid cell
+ * so the two that move during a slide overlap. The stack reaches the sheet's edges (across the body's side padding,
+ * which each page keeps inside), so a page slides in from the sheet's own edge. Every slide is scripted (WAAPI, from
+ * page-stack.ts), on transform and opacity only.
+ */
+
+@layer components {
+.page-stack {
+  --page-stack-inset: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: calc(-1 * var(--page-stack-inset));
+}
+
+.page-stack__page {
+  position: relative;
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-inline: var(--page-stack-inset);
+}
+
+/* A page under the top one keeps its state, out of the layout. */
+.page-stack__page[hidden] {
+  display: none;
+}
+
+/* While two pages move, each covers what's under it (the sheet's own colour), and nothing slides out past the sheet. */
+.page-stack[data-moving] {
+  overflow: clip;
+}
+
+.page-stack[data-moving] .page-stack__page {
+  background: var(--sheet-bg, var(--color-bg));
+}
+
+/* The ink over a page under another (`bar-push`'s darkening); WAAPI moves its opacity. */
+.page-stack__veil {
+  position: absolute;
+  inset: 0;
+  background: var(--color-ink, #0a0e26);
+  opacity: 0;
+  pointer-events: none;
+}
+}
