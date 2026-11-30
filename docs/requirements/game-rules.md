@@ -31,7 +31,7 @@ _From event.md › The night, step by step, One round, The special rounds._
 
 _From event.md › One round._
 
-- A regular round runs from its first song until a Bingo is confirmed. It plays normal cards.
+- A regular round runs from its intro until its Bingo is confirmed and celebrated, and is in play from its Shuffle (D426). It plays normal cards.
 - Every round plays a shuffle of its whole pool. It ends long before the pool runs out.
 - **Only landings count.** A song counts for the cards from its Landing. A Tease or a Decoy never counts.
 - **The Line:** the first card with a complete row of 4 songs wins the Line prize. There's only one Line per round. The round goes on.
@@ -58,7 +58,7 @@ _From event.md › The special rounds; the decisions doc › Changes, the Desgra
   - auto-advance stops when one card stands;
   - the presenters call the winner by looking at the room.
 - The Shuffle makes sure the last two cards in play can't fall on the same song.
-- **The finale on stage (D161):** when about 5–10 cards stand, their players come up, each card checked privately on the way, and the presenters enter the finalists' numbers. It replaces the Desgraciat's public Check (D166). The presenters open it from the claim button's slot, "Final a l'escenari", which grows in one step at 10 or fewer standing, when it becomes the recommended action (D167, D417); inside the finalists' pad, "Començar final" starts it once there are at least 2 finalists. Entering a finalist shows the card privately, with ✓ or ✗ per song; a fallen card isn't added. A finalist can be removed in an edit mode, but never brought back, since only "Enrere" undoes a landing (D168, D183). A landing can knock out several finalists at once, each shown as their own nino; if it would knock out every finalist left, it doesn't count for them, and the songs go on until one is left (D180).
+- **The finale on stage (D161):** when about 5–10 cards stand, their players come up, each card checked privately on the way, and the presenters enter the finalists' numbers. It replaces the Desgraciat's public Check (D166). The presenters open it from the claim button's slot, "Final a l'escenari", which grows in one step at 10 or fewer standing, when it becomes the recommended action (D167, D417); inside the finalists' pad, the standing cards sit above its keys, a tap typing the number (D434), and "Començar final" starts it once there are at least 2 finalists. Entering a finalist shows the card privately, with ✓ or ✗ per song; a fallen card isn't added. A finalist can be removed in an edit mode, but never brought back, since only "Enrere" undoes a landing (D168, D183). A landing can knock out several finalists at once, each shown as their own nino; if it would knock out every finalist left, it doesn't count for them, and the songs go on until one is left (D180).
 - It plays special cards by default, as in 2025 (D70); Admin picks the type like any round's.
 - It can be moved to any point in the night.
 - It's short, lively and full of interaction with the crowd (2025: 21 songs, about 8 minutes).
@@ -71,7 +71,7 @@ _From event.md › The cards (Knowing which cards are sold); the mixer decisions
 - The **cards in play** are the cards sold, entered in Admin as ranges, normal and special together.
 - Sellers take cards in order from stacks of 50, so the sold numbers form ranges.
 - The tech updates the ranges during the night. It's reliable but not exact: a range can contain unsold cards.
-- Each round counts only the cards in play of its card type.
+- Each round counts only the cards in play of its card type. Between rounds, when no round is in play, the counts are the coming round's, and cards entered then count for it (D437).
 - One normal card serves every regular round: side 1 in Quines 1–5, side 2 in Quines 6–10 (D102, D193). The corn seeds come off easily between rounds. Nobody marks songs for good, with stickers or markers. A spoilt card can be exchanged for an unsold one, only between rounds; the new number joins the cards in play (D232).
 - One special card plays both the Desgraciat and the Quina Especial, as in 2025 (D81).
 
@@ -86,7 +86,7 @@ _From event.md › Claims and checks._
   - they take the card number and open the Check ("Comprovar cartró").
 - Several claims at once queue up. Every claimed card is checked before the round moves on. A presenter asks "Algú més?" while taking the number, and the claim pad takes several numbers (D110).
 - **A claim takes only the card number (D391):** the console knows what is claimed and never asks. A Line until the round's Line is won, then a Bingo; in a Check, the prize of the card on screen; in a Line's Celebration, one more Line (the same landing shares the prize); in the Desgraciat, the last card standing. A Bingo on the very landing of the round's Line can't be claimed from the pad; it can after the next landing, since a full card stays full.
-- **While the claim pad is open no song lands (D391):** the console holds the round in Aguanta, the music at full volume, and lets it go if the pad closes with «Torna a la quina».
+- **While the claim pad is open no song lands (D391):** the console holds the round in Aguanta, the music at full volume, and lets it go if the pad closes with «Torna a la quina». The Desgraciat's finalists' pad does the same, from «Final a l'escenari» until it closes or the finalists are sent (D434).
 
 ## The Check
 

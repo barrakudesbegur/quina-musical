@@ -141,7 +141,7 @@ This page explains the event: what happens on the night, who does what, and how 
    - They cover the number of rounds, the Desgraciat, which round is the Especial, the throws, and how winners are identified and collect their prizes. They remind everyone about the bar.
    - They say songs are marked only with corn seeds, never stickers or markers, so the card serves every round. The cards don't say it (D255), so the presenters and the table setup do.
    - There are no written instructions anywhere.
-4. **The rounds** (see below), with an Interval between each two.
+4. **The rounds** (see below), with a Break between each two.
    - Each round's intro has its own music, played low under the presenters, chosen for each round (**new in 2026**).
    - The breaks' mood: people go to the bar or the toilet, or rest in their seat and talk with friends. Pop music, its own set (**new in 2026**).
 5. **The throws:** between some rounds, a break of about 5 minutes ("parón").
@@ -181,7 +181,9 @@ This page explains the event: what happens on the night, who does what, and how 
      - near the end of a round the presenters advance by hand.
 4. **The Line:** the first card with a complete line of 4 wins the Line prize. There's only one Line per round. The round goes on.
 5. **The Bingo:** the first full card, with all 12 songs, wins the round's main prize. Players shout "Quina!". **The round ends.**
-6. **The Celebration,** then the **Interval:** relaxed music while the organizers note the winners and reset. The next round's prizes stay hidden until its intro.
+6. **The Celebration,** which closes the round.
+
+Between two rounds comes the **Break** («Descans» on screen): relaxed music while the organizers note the winners and reset. It belongs to the night, not to either round: no round is being played (D426). The next round's prizes stay hidden until its intro.
 
 ## Claims and checks
 

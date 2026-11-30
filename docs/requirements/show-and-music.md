@@ -134,7 +134,7 @@ _From event.md › Claims and checks, Atmosphere and style; the decisions doc �
   - the Desgraciat has no public Check: its finale on stage replaces it (D166), and it has no shared win (D180). A claim checked in that round (D279's fallback) is on the console only, the projector staying on the round (D383), and it keeps its sounds: the reveal snippets, the fanfare if it passes (D384);
   - Parlem in a Check is the Check's own (D368; built d5346c43): it ducks the revealed song and the ✗ loop and never lands. A claim made in Parlem starts the Check in it; «Destapa», «Seguides» and the cue end it; Parlem stops «Seguides»; Pausa's end turns it on, as in a round (D373). «Destapa» held on one console shows locked on the others (D234);
   - after a restart mid-Check, ending the automatic Pausa brings the last landed song back ducked, with no alert (D371).
-- **A failed Check:** the Failure fanfare on the presenters' cue, or at the end of an automatic reveal (D109, D117), then the fail songs until the presenters press «Següent» (D409: «Reprèn» is gone).
+- **A failed Check:** the Failure fanfare on the presenters' cue, or at the end of an automatic reveal (D109, D117), then a fail song until the presenters press «Següent» (D409: «Reprèn» is gone). Each failed Check picks one of the fail songs at random, never the one heard last, and it comes in as the fanfare ends; a Pausa in the ✗ moment keeps Pausa's music, and with «Fanfàrria de fallada» off the pick comes in on the cue (D432). A fail song with its own fanfare plays no Failure fanfare: it comes in on the cue at its level (D433).
 - **A Check under review:** no fanfare or effect; whatever was playing keeps playing, still far down, as during the Check (D191). Pausa only if a presenter turns it on (D118). After a discard, the music from before the Check comes back in Parlem, with the auto-advance suspended until "Següent" (D122; how, pending U84).
 - More victory tracks would repeat less (pending U20); today there is 1.
 
@@ -142,7 +142,8 @@ _From event.md › Claims and checks, Atmosphere and style; the decisions doc �
 
 _From event.md › Claims and checks; the mixer decisions › Claims, Check and Celebration._
 
-- A confirmed win gets an impact and the Clear fanfare, on the presenters' cue («Celebrem!») itself (D394): the last card's plaque shows, then the Celebration and its music.
+- A confirmed win gets an impact and the Clear fanfare, on the presenters' cue («Celebrem!») itself (D394): the last card's plaque shows, then the Celebration and its music. A victory track with its own fanfare replaces both: it starts on «Celebrem!» and the Celebration keeps it (D433; the Mario Kart victory track is one). With «Fanfàrria de victòria» off nothing takes their place.
+- **Its own fanfare (D433):** a fail song or victory track that starts with its own fanfare gets a file beside it in data/media, its name plus `.json`, holding `{"fanfare": false}`; the hold prep copies it in, and the media push carries it.
 - The music is a suggested default the presenters can change without being blocked:
   - after a Line, the Winning song, looping its chorus; then the round plays on;
   - after a Bingo or the Desgraciat's win, a victory track flowing into the Interval.
@@ -204,11 +205,11 @@ A template. Each edition sets its own rounds and times, and the order can change
 3. **Each round:**
    - the intro: the presenters present the round and read out every prize and its sponsor, money donors included;
    - the Shuffle, then the songs, with the presenters keeping the prizes alive;
-   - Claims, Checks and the Celebration;
-   - the Interval.
-4. **The throw breaks,** between some rounds through the middle of the night (2025's plans had two or three).
-5. **The Quina Especial,** usually last. Members sell special cards between the tables before it.
-6. **The close** (the rounds end at about 22:00):
+   - Claims, Checks and the Celebration.
+4. **The Break,** between each two rounds: it belongs to the Game, not to either round, and no round is in play (D426). It follows the round before, whose winners are noted, and leads to the next round's intro.
+5. **The throw breaks,** between some rounds through the middle of the night (2025's plans had two or three).
+6. **The Quina Especial,** usually last. Members sell special cards between the tables before it.
+7. **The close** (the rounds end at about 22:00):
    - the presenters explain how to collect prizes;
    - a short closing speech;
    - the sponsors are thanked;

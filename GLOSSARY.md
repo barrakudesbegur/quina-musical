@@ -15,8 +15,12 @@ One year's Quina Musical, named by its year (for example "26"). Cards, their QR 
 _Avoid_: Year, season
 
 **Round**:
-One game of bingo, from its first song until a Bingo is confirmed. Labelled "Quina 1", "Quina 2"… on screen, as people in town call it.
+One game of bingo, from its intro until its Bingo (in the Desgraciat round, its last card standing) is confirmed and celebrated. It is in play from its Shuffle on. Labelled "Quina 1", "Quina 2"… on screen, as people in town call it.
 _Avoid_: Game, match, ronda
+
+**In play**:
+A round from its Shuffle until the Game leaves its Celebration: it has a Queue, its songs land and its Claims are checked. No round is in play at the doors, in a Break, at a round's intro before its Shuffle, or after the night. Then there is no Phase, Heat or Drift, and the cards sold count for the round coming next (D426).
+_Avoid_: Active round, current round (outside a round in play)
 
 **Special round**:
 A round played with special cards instead of the normal ones. Shown as "Quina Especial", never with a number.
@@ -34,7 +38,7 @@ The Desgraciat round's only win: the last card still standing, none of whose son
 _Avoid_: Survivor, reverse bingo
 
 **Intro**:
-The moment a round is presented, when the presenters press «Introducció» in the Break (round 1: «Començar la nit» at the doors): the projector shows the round and its prize bundles, and the same bundles unlock on phones. The Shuffle comes after it, as its own step. Until the Shuffle, Back returns to the Break it came from (D412).
+The moment a round is presented, when the presenters press «Introducció» in the Break (round 1: «Començar la nit» at the doors): the projector shows the round and its prize bundles, and the same bundles unlock on phones. The Shuffle comes after it, as its own step. Until the Shuffle, Back returns to the Break it came from (D412). Its round has started but is not in play until its Shuffle.
 _Avoid_: Round start
 
 **Card**:
@@ -68,8 +72,8 @@ _Avoid_: Full house, full card, quina (outside the UI)
 Two or more cards completing the same Line or Bingo on the same landing. The shuffle avoids ties among the cards in play.
 
 **Break**:
-The time between two rounds, with its own music playing. The next round's prizes stay hidden until its intro. The screens say "Descans" (D149); the code calls it `interval` (D136).
-_Avoid_: Interval (the old name), pause
+The time between two rounds, from a round's Celebration to the next round's intro, with its own music playing. It belongs to the Game, not to either round: no round is in play. It follows the round before, whose Winners are noted, and leads to the round after, whose name, card price and countdown it shows. That round's prizes stay hidden until its intro. Before the first round the doors take its place. The screens say "Descans" (D149); the code calls it `interval` (D136).
+_Avoid_: Interval (the old name), pause, the round's tail
 
 **Throw**:
 A chaotic moment when the organizers throw fuets or sweets to the crowd, so people get up from their chairs, with its own energetic song. It's independent of the breaks, though it usually happens in one.
@@ -164,7 +168,7 @@ The instant the drum stops on a song and that song's hook hits, at the same mome
 _Avoid_: Drop, reveal
 
 **Heat**:
-How "hot" the round looks on screen. It follows the phase with some randomness, so it never reveals how many songs are left.
+How "hot" the round looks on screen. It follows the phase with some randomness, so it never reveals how many songs are left. Only a round in play has one.
 _Avoid_: Temperature, progress
 
 ### Running the show
@@ -232,5 +236,5 @@ Looping background tracks, such as a video-game waiting tune, that take over dur
 _Avoid_: Background music, bed
 
 **Phase**:
-How likely a win is within the next few songs (early, mid, late, final), which decides how big the transitions are. It climbs towards a Line, resets once a Line is confirmed, and climbs again towards the Bingo. Late can start early or end without a win, so it never gives the ending away.
+How likely a win is within the next few songs (early, mid, late, final), which decides how big the transitions are. It climbs towards a Line, resets once a Line is confirmed, and climbs again towards the Bingo. Late can start early or end without a win, so it never gives the ending away. Only a round in play has one.
 _Avoid_: Stage, level
