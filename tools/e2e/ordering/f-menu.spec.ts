@@ -85,7 +85,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await page.goto(`${base}?demo=play&${hint()}#/26/t/k7m2q`);
         const menu = page.locator('.drawer--bar[open] [data-testid="menu"]');
         await expect(menu).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula 🌵/u);
+        await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula B3/u);
         await expect(page.locator('.menu__categories [role="radio"]').first()).toHaveText('Cartrons');
         await expect(page.getByTestId('menu-adults')).toHaveText('+18 · No venem alcohol a menors.');
         await shot(page, 'a1-menu-table');

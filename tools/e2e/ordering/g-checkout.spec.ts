@@ -74,13 +74,14 @@ async function setCardPrice(priceCents: number): Promise<void> {
 interface Seed {
   readonly lines: readonly { readonly name: string; readonly quantity: number }[];
   readonly payment?: 'payNow' | 'atHandover';
-  readonly handover?: 'table' | 'pickup' | 'place';
+  /** «Te la portem» (to the saved table B3) or «A la barra» (UX.md Q12's (a)). */
+  readonly handover?: 'delivery' | 'pickup';
   readonly name?: string;
   /** The wallets this phone has (the stand-in's elements report them): none by default. */
   readonly wallets?: readonly ('applePay' | 'googlePay')[];
 }
 
-/** A phone with this cart, the table 🌵 and its last choices, on the Cistella (`&open=bar&tab=cistella`). */
+/** A phone with this cart, the table B3 (k7m2q) saved and its last choices, on the Cistella (`&open=bar&tab=cistella`). */
 async function openCistella(page: Page, seed: Seed): Promise<void> {
   await control('reset');
   const mockInfo = await info();
@@ -94,10 +95,10 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
   });
   const ordering = {
     v: 1,
-    checkout: { handover: seed.handover ?? 'table', place: '', name: seed.name ?? '', payment: seed.payment ?? 'payNow' },
+    checkout: { handover: seed.handover ?? 'delivery', name: seed.name ?? '', payment: seed.payment ?? 'payNow' },
     events: { [mockInfo.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
   };
-  const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: 'k7m2q' };
+  const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: 'k7m2q', place: null };
   await page.addInitScript(
     ({ ordering, player, wallets }) => {
       Object.assign(window, { __fakeStripe: { wallets, walletCard: '4242424242424242', threeDs: 'pass', connection: 'ok', confirms: [], walletFailures: 0, groups: [] } });
@@ -372,13 +373,8 @@ test('paying at handover: «Demana · 5,00 €», placed with its number, no pay
   expect((await orders()).map((o) => [o.status, o.paymentChoice, o.paymentState])).toEqual([['placed', 'atHandover', 'unpaid']]);
 });
 
-test('«En un altre lloc» needs a place: «Digues on ets» until it’s typed', async ({ page }) => {
-  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], payment: 'atHandover', handover: 'place' });
-  await expect(orderButton(page)).toHaveText(/Digues on ets/u);
-  await expect(orderButton(page)).toBeDisabled();
-  await page.getByLabel('On ets?').fill('Al costat de l’escenari');
-  await expect(orderButton(page)).toHaveText(/Demana · 2,50/u);
-});
+// «Te la portem» with nowhere saved («Digues on ets», the destination line, the table map over the Cistella, a typed
+// place) is t-table-map.spec.ts's.
 
 // ---- refusals ----------------------------------------------------------------------------------------------------
 test('priceChanged: the price changes while the Cistella is open (the phone hears it, or comandes refuses), and the next tap orders at the new price', async ({ page }) => {

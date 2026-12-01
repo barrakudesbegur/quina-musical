@@ -148,10 +148,10 @@ test.describe('shared stock and quick picks (agent W)', () => {
         const cart = [{ id: 'line-0', menuEntryId: refresc.id, variantId: variant.id, optionIds: [], quantity: 9, note: null, seenUnitCents: 200 }];
         const ordering = {
           v: 1,
-          checkout: { handover: 'pickup', place: '', name: '', payment: 'atHandover' },
+          checkout: { handover: 'pickup', name: '', payment: 'atHandover' },
           events: { [SEED.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
         };
-        const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: null };
+        const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: null, place: null };
         await page.addInitScript(
           ({ ordering, player }) => {
             if (sessionStorage.getItem('w-seeded') !== null) return;

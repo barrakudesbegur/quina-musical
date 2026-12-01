@@ -127,7 +127,7 @@ for (const { name, viewport } of PHONES) {
       const { page, logs } = await phoneAt(context);
       await page.goto(`${PLAYER}?${comandesHint()}#/26/t/k7m2q`);
       await expect(page.locator('.drawer--bar[open] [data-testid="menu"]')).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula 🌵/u);
+      await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula B3/u);
       // Opened by a link, nobody's keyboard: no ring on ✕ (or anywhere).
       expect((await focusRing(page)).ring).toBe(false);
       await page.waitForTimeout(600);
@@ -138,16 +138,21 @@ for (const { name, viewport } of PHONES) {
       await page.getByRole('button', { name: 'Ajustos' }).tap();
       const row = page.getByTestId('table-row');
       await expect(row).toContainText('La teva taula');
-      await expect(row).toContainText('🌵');
+      await expect(row).toContainText('B3');
       await page.waitForTimeout(400);
       await shot(page, '06-ajustos-table');
       await row.tap();
       await expect(page.locator('.drawer--taula[open]')).toBeVisible();
-      await expect(page.getByRole('radio', { name: '🌵' })).toBeChecked();
+      // The map: B3 (k7m2q) is the gold one; a tap on D4 picks it, saves it, and the drawer closes by itself.
+      const piece = (label: string) => page.locator('.drawer--taula .map-picker__piece').filter({ has: page.getByRole('radio', { name: `Taula ${label}`, exact: true }) });
+      await expect(piece('B3')).toHaveAttribute('data-picked');
+      await expect(page.locator('.drawer--taula .map-picker__piece[data-picked]')).toHaveCount(1);
       await page.waitForTimeout(500);
       await shot(page, '07-table-picker');
-      await page.locator('.drawer--taula .radio-card').filter({ hasText: '🎺' }).tap();
+      await piece('D4').tap();
       await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('quina.player.v1') ?? '{}') as { table?: string }).table)).toBe('3hx9d');
+      await expect(page.locator('.drawer--taula[open]')).toHaveCount(0);
+      await expect(page.getByTestId('table-row-value')).toHaveText('D4');
       // An unknown table: the bar says so on the menu.
       // A table's QR printed for another event, say (a new page load: a hash change alone isn't a link opened).
       await page.goto('about:blank');
@@ -312,7 +317,7 @@ for (const { name, viewport, motion } of RUNS) {
       await shot(page, `${tag}21-cart-bar`);
       await cartBar(page).tap();
       await expect(sheetTitle(page)).toHaveText('Cistella');
-      await expect(page.getByTestId('cart-screen')).toContainText('A la taula 🌵');
+      await expect(page.getByTestId('cart-screen')).toContainText('A la taula B3');
       await page.getByTestId('card-form').locator('input[name="number"]').fill('4242424242424242');
       await expect(orderButton(page)).toHaveText(/Demana i paga 18,00/u);
       await page.waitForTimeout(400);
@@ -348,7 +353,7 @@ for (const { name, viewport, motion } of RUNS) {
       await page.waitForTimeout(900);
       await shot(page, `${tag}26-home-on-its-way`);
       await pill.getByRole('button').tap();
-      await expect(status(page)).toHaveText('De camí: arriba a la taula 🌵.');
+      await expect(status(page)).toHaveText('De camí: arriba a la taula B3.');
       await bar.step(placed.id, 'handed-over');
       await expect(status(page)).toHaveText('Lliurada.');
       await expect(corner(page)).toHaveAttribute('aria-label', 'Barra');

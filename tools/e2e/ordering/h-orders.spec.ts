@@ -79,7 +79,7 @@ for (const { name, viewport } of PHONES) {
       await page.waitForTimeout(700);
       await shot(page, `${name}-05-home-on-its-way-pill`);
       await pill.getByRole('button').click();
-      await expect(status(page)).toHaveText('De camí: arriba a la taula 🌵.');
+      await expect(status(page)).toHaveText('De camí: arriba a la taula B3.');
       await expect(pill).toHaveCount(0);
 
       await bar.step(placed.order.id, 'handed-over');
