@@ -107,6 +107,35 @@ A big choice row: an icon (or a brand's mark), a label, a sub line, the radio. �
 `--radio-card-icon-slot` gives every card's icon or logo one width, so the labels line up («Com pagues?»: 2.875 rem).
 Reuses `Panel`'s surface and line tokens, the press resource, `roving.ts`.
 
+### B14 · `MapPicker` (the table map)
+
+A plan drawn to scale to pick one piece on it: the table map's venue (UX.md § 4.9). `packages/ui/components/MapPicker.svelte`,
+its geometry in `map-plan.ts` and its arrow keys in `spatial.ts` (both pure and tested).
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `plan` | `Plan` (`map-plan.ts`) | — | The plan in its own units (`width`, `height`); `pieces` (`id`, `label`, `name` for screen readers, `shape` `rect` \| `round`, centre `x` `y`, `width`, `height`, `rotation`); `marks` (`label`, line `icon`, centre `x` `y`, `width` and `height` for a band or null for a point); `areas` (`label`, top-left `x` `y`, `width`, `height`) |
+| `value` | `string \| null` | — | The picked piece: the gold fill and ink words (the DS's "chosen", ChoiceChips' look), no ✓ |
+| `label` / `labelledby` | `string` | — | The radio group's name |
+| `locked` | `boolean` | `false` | Taps change nothing (the moment after a pick, while its drawer leaves) |
+| `below` | `(() => HTMLElement \| null) \| null` | `null` | The control ↓ moves to from the bottom row (the field under the plan) |
+| `minTarget` | `number` | `44` | A piece's rectangle never draws under it (px): the plan scrolls sideways instead |
+| `sound` | `UiSound \| null` | `'tab'` | — |
+| `onpick` | `(id: string) => void` | — | A tap, Space or Enter on a piece (the one already picked too) |
+
+- **Drawing:** scaled to its box's width by percentages of its own units. Pieces that touch (the same x and width, not
+  turned, edges meeting) join into one long table: one ink outline and hard shadow, the ink between them as dividers.
+  A piece is navy with snow words on its own dark 3D edge; its whole rectangle (its share of the outline and half of
+  each divider) is the target. A band: soft, never a control, its icon at both ends at 45 %, the label alone in the
+  middle; when the label doesn't fit with the icons the icons go first, then the label ends in an ellipsis (`bandFits`).
+  A point: a small label at its place. An area: a faint dashed rectangle with its label in a corner. A label over six
+  characters steps down to 13 px and three lines.
+- **Keyboard:** native radios, one Tab stop. The arrows move the focus where the pieces are drawn (`spatialTarget`,
+  modern-web-guidance `spatial-navigation`) and never pick; Space or Enter picks. `:focus-visible` ring round the piece
+  with one even gap.
+- **Motion:** `press` (the face sinks onto its own edge; the long table, its outline and its shadow stay), `table-pick`.
+- **Reuses:** the line icons, the palette's navy and gold slots, the press's veil and timings.
+
 ### C5 · `PageStack` (pages inside a sheet)
 
 The drill-down inside one drawer: a stack of pages that slide (`bar-push`, `bar-pop`), with focus and `inert` handled.
@@ -152,6 +181,19 @@ A row of 2–4 steps joined by a line: done steps filled, the current one live, 
 
 - An `<ol>` with each step's state in words for screen readers («fet», «ara»).
 - **Reuses:** the palette, the `pattern-pan` resource, the line icon `check`.
+
+### E9 · `RollingText`
+
+A short text that rolls whole to a new one (`table-saved`, `total-tick`'s roll for words): Ajustos's «La teva taula»
+value and the Cistella's destination line.
+
+| Prop | Type | Default | What it draws |
+|---|---|---|---|
+| `value` | `string` | — | The text; a new one rolls in from below as the old one rises out, both fading (260 ms) |
+| `lines` | `1 \| 2` | `1` | One line with an ellipsis; or two at most, the box always two lines high so nothing under it moves |
+| `delay` | `number` | `0` | ms before the roll (`table-saved` waits 120 ms after its drawer starts to leave) |
+
+The first value shows still; reduced motion changes it at once.
 
 ### G6 · `NumberDisc`
 
@@ -205,10 +247,12 @@ An illustration from a URL (comandes's stickers: SVG, PNG or JXL with its fallba
 
 ### Line icons (H1, `line.ts`)
 
-New: `basket` (the cart's empty state), `table` (a round table seen from the side: «A la taula»), `map-pin` («En un
-altre lloc»), `bell` («Avisa'm»), `glass` («A la barra»), `card-pay` (a card: «Targeta» in «Com pagues?»). Existing ones used:
-`plus`, `minus`, `trash`, `check`, `cycle` («Repeteix»), `chevron-right`, `chevron-left`, `close`, `ticket`, `lock`,
-`warning`, `wifi-off`, `speaker-loud`, `phone-arrow-down`.
+New: `basket` (the cart's empty state), `table` (a round table seen from the side: «Te la portem»), `map-pin` (the
+Cistella's destination line, and a landmark with no icon of its own on the table map), `bell` («Avisa'm»), `glass`
+(«A la barra», and the map's «Barra»), `card-pay` (a card: «Targeta» in «Com pagues?»). Existing ones used: `plus`,
+`minus`, `trash`, `check` (also «Un altre lloc»'s check), `cycle` («Repeteix»), `chevron-right`, `chevron-left`,
+`close`, `ticket`, `lock`, `warning`, `wifi-off`, `speaker-loud`, `phone-arrow-down`, `music` (the map's «Escenari»),
+`gift` (the map's «Premis»). No new icon for the map.
 
 ### Motion helper: `packages/ui/motion/fly.ts`
 
@@ -240,6 +284,15 @@ The label stays visible and the badge never covers it. `aria-label` stays the ca
 |---|---|---|
 | `banner` slot | `Snippet` | A region under the title bar, above the scrolling content, for the ready banner (UX.md § 5.2). It slides down into place (`ready-pill` in a drawer) and never scrolls away |
 
+### B9 · `TextField`
+
+| New prop | Type | Default | What it draws |
+|---|---|---|---|
+| `check` | `boolean \| null` | `null` | A round check inside the box, before the text: `false` its empty ring, `true` gold with a ✓ that springs in (`place-chosen`). The box itself never changes colour |
+
+A value or a placeholder too long for the box now ends in an ellipsis rather than a hard cut (strings are still kept
+short enough to fit at 360 px: «Per exemple: vora la porta»).
+
 ### E4 · `Notice`
 
 No new prop: ordering uses `layout='box'` for refusals (`color` red, `live='assertive'`), `layout='strip'` for paused
@@ -269,8 +322,9 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `OrderPage.svelte` | One order in full: the number, the stamp, the steps, the status, «Avisa'm», the lines, cancel | `NumberDisc`, `Stamp`, `StatusSteps`, `Switch`, `TextLink`, `Dialog`, `Button` |
 | `PastOrderRow.svelte` | A compact past order with «Repeteix» | `Button` (`s`, `cycle`) |
 | `ReadyPill.svelte` | The home's floating pill and the drawers' banner | `Button` (`floating`, `green`, `icon: 'check'`, `sub`) |
-| `TablePicker.svelte` | The stacked drawer: areas and tables as radio rows | `Drawer`, `RadioCardGroup`, `RadioCard`, `Notice` |
-| `TableRow.svelte` | Ajustos's «La teva taula» row | Ajustos's `menu__row-button` |
+| `TablePicker.svelte` | The table map: one drawer, «La teva taula» over Ajustos or «On t'ho portem?» over the bar drawer (`context`); the map (comandes's venue map through `logic/venue-map.ts`), «Un altre lloc» with its check, «Treu la taula» (Ajustos only, its space kept), the loading, error and empty states | `Drawer`, `MapPicker`, `TextField` (`check`), `TextLink`, `Notice`, `Button` |
+| `TableRow.svelte` | Ajustos's «La teva taula» row: the table, the place (ellipsis) or «Cap», rolling as the map leaves | Ajustos's `menu__row-button`, `RollingText` |
+| `DestinationLine.svelte` | The Cistella's line under «Te la portem»: `map-pin`, the table or place or «Tria on ets», «Canvia ›»; it opens the table map; the missing pick's red ring; its space kept while «A la barra» is picked | the press resource (R4), `RollingText`, line icons |
 | `MenuSkeleton.svelte` | The menu's still placeholder rows while it loads | sticker discs and bars on the sheet, no motion |
 | `CartBar.svelte` | The Menú's footer: the cart's count and total, opening the Cistella; the flights' target and the cart's live region | `SummaryBar` (with `cart-bar.svelte.ts`) |
 | `ReorderStrip.svelte` | «L'última: … · Repeteix» | `StickerImage`, `Button` (`ORDER.reorder`), `Notice` |
@@ -278,8 +332,8 @@ Domain compositions of the components above; each takes the domain's data and ma
 ## 4. Reused as they are
 
 `Button` (the order button `green` `l`, «Afegeix» `orange`, «Tria» `navy` `s`, «Repeteix» `navy` `s`, the ready pill
-`floating`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Canviar taula», «Cancel·la la
-comanda» in red, «Privadesa»), `TextField` (name, place, note), `Switch` («Avisa'm»), `SegmentedControl` (the two
+`floating`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Treu la taula», quiet in the sheet's soft text,
+«Cancel·la la comanda» in red, «Privadesa»), `TextField` (name, note; «Un altre lloc» with its new `check`), `Switch` («Avisa'm»), `SegmentedControl` (the two
 drawers' tabs, `semantics='tabs'`), `Chip` (+18, availability, the payment state, the table chip), `Notice` (refusals,
 paused, closed, resumed), `Toast` (table toasts, through the app's toast slot), `Dialog` (cancel, «Qui ven»), `Panel`
 (cards and skeletons), `Sheet` via the player's `Drawer`, `Confetti`'s paper motion (the number's burst).

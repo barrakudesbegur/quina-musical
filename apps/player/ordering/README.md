@@ -28,11 +28,12 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `block` | `orderingBlock(event)`: `eventNotOpen`, `orderingPaused` (`message?`), or null |
 | `menu`, `menuStatus` | The menu, live (`menu.entry_updated` replaces an entry); a failed read retries by itself (2, 5, 15, 30 s) |
 | `entry(id)`, `entryOf`, `addable(entry, variantId?, optionIds?)` | An entry now (`entryOf`: the same as a function, for the cart's rules); whether a pick can go in at all (comandes's `checkAdd` against the cart, its stock items included) |
-| `tables`, `tablesStatus`, `tableId`, `tableLabel` | The event's tables (read once per visit); the saved table (D406) and its label |
+| `tables`, `tablesStatus`, `venueMapVersion` | The event's tables and their venue map (`Tables.map`): read when ordering starts, again on the public stream's `venue_map.updated`, and when the picker opens if the snapshot's `venueMapVersion` is newer than the copy; a saved table gone from a new list becomes none |
+| `destination`, `tableId`, `tableLabel` | Where the player is (`logic/table.ts` `Destination`: a table id or a typed place, or null), the saved table's id and its label (getters over the app's data) |
 | `arriving`, `arrival`, `tableStamp` | A table link being checked (the chip: «Ets a una taula», busy); its outcome (`saved`: the chip; `unknown`: «No trobem aquesta taula.», which the menu shows: a toast can't show over the drawer); bumped when a link saves the table (`table-saved`'s stamp) |
 | `cart`, `cartView` | The cart (`CartLine[]`, kept per event) and `reconcileCart`'s view: each line priced by comandes's rules (`unitCents`, `totalCents`, `previousUnitCents` while a price changed, `illustration`, `issue`, `card`), `count`, `totalCents` (the orderable lines'), `orderable`, `priceChanged`, `cardIssue`, `order` (the lines as comandes takes them) |
 | `cartTouchedAtMs` | When the cart last changed (the update gate waits 8 s after it) |
-| `checkout` | The last choices: `handover` (`table` \| `pickup` \| `place`), `place`, `name`, `payment` (`payNow` \| `atHandover`) |
+| `checkout` | The last choices: `handover` (`delivery` \| `pickup`: «Te la portem» or «A la barra»), `name`, `payment` (`payNow` \| `atHandover`) |
 | `customer`, `customerId`, `customerProof` | The customer (`KeptCustomer`: the token `ct_…`, the id, the proof), per event in localStorage plus the `quina_ct` cookie copy; comandes's customer id; and comandes's proof of that id for quina's cloud (`customerProof`, 43 base64url characters; null until comandes has given it). The proof comes with the first order's `customer`; a phone with a token but no proof (from before proofs) asks `GET …/customers/me` by itself when the store starts, comes back to the foreground or back online |
 | `orders`, `ordersStatus`, `order(id)` | This phone's orders, newest first, live from the customer stream |
 | `openOrders`, `pastOrders` | «Ara» and «Abans» (an order being cancelled is already out of «Ara») |
@@ -57,7 +58,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `paymentSucceeded(orderId)` | Stripe confirmed: «Pagada ✓» at once (`paidHere`), the cart it came from emptied |
 | `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
 | `markSeen(orderId)` | The order's page shows it: its ready pill goes (BarDrawer does it for the top page) |
-| `setTable(id \| null)`, `arrive(raw)`, `loadTables()` | The table picker; a table link (App does it); «Torna-ho a provar» |
+| `setDestination(destination \| null)`, `savePlace(text)`, `arrive(raw)`, `loadTables()`, `openedPicker()` | The table map's pick, «Treu la taula» (null) and a typed place (as typed: `logic/place-saver.ts`); a table link (App does it); «Torna-ho a provar»; the picker opening (reads the tables if they're missing or stale) |
 | `refresh()`, `loadMenu()`, `loadOrders()` | Read again |
 | `onOrderChange(listener)` | Each order change `{ order, previous }` (stream, answer, reading): for the screens' moments |
 | `refreshCustomerProof()` | Asks comandes for this customer's proof again (`GET …/customers/me`) and keeps it: for push when quina's cloud refuses the kept proof (comandes rotated quina's `cpr_` key). The new proof, or null (no token, or no answer: the kept one stays). One request at a time; never throws |
@@ -91,7 +92,7 @@ top page's). Each screen is a file in `screens/`, empty and typed, that its agen
 
 - `nav` (`BarNavigator`): `push(page)` (`{ kind: 'product', entryId, lineId }`, `{ kind: 'cart' }`, `{ kind: 'order',
   orderId }`), `back()`, `showTab('menu' | 'orders')`, `showOrder(orderId)` (from the Cistella it replaces it:
-  `order-sent`), `close()`, `openTablePicker()`.
+  `order-sent`), `close()`, `openTablePicker()` (the table map over the bar drawer, «On t'ho portem?»).
 - `host` (`OrderingHost`, the player app): `cue(cue)` (`cartLand`, `placed`, `paid`, `orderReady`, `onTheWay`,
   `orderGone`; they wait for the game's quiet by themselves), `soundsOn`, `toggleSounds()` («Activa el so»),
   `reducedMotion`, `openInstall()`, `openCardScan()` («Afegeix el cartró»), `quietWindows()`.
@@ -144,9 +145,12 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   `actions.ts`'s ORDER_BADGE, the kick, the accessible name); «Info» is the player's `CornerButtons.svelte`.
 - **Info:** `components/InfoDrawer.svelte` («Premis | Horari» over PrizesView and ScheduleView; a round tapped in
   Horari switches to Premis on it, and ‹ goes back: UX.md Q6's (a)).
-- **The table:** `components/TablePicker.svelte` (stacked over Ajustos or the bar drawer), `components/TableRow.svelte`
-  (Ajustos's row). The id is the player's data (logic/storage.ts `table`, in the `quina_cards` cookie's copy as
-  `t.<id>`).
+- **The table map:** `components/TablePicker.svelte` (one drawer, `context` `settings` over Ajustos or `delivery` over
+  the bar drawer: the design system's MapPicker over `logic/venue-map.ts`'s plan, «Un altre lloc», «Treu la taula»),
+  `components/TableRow.svelte` (Ajustos's row), `components/DestinationLine.svelte` (the Cistella's line under «Te la
+  portem»). Where the player is (`logic/table.ts`) is the player's data: logic/storage.ts `table` or `place` (never
+  both), in the `quina_cards` cookie's copy as `t.<id>` or `p.<place>`; an id saved before the map reads as a table.
+  The store reads it through the app's `DestinationPort`.
 - **Haptics:** `haptics.ts`: `haptic(kind)` (Android's patterns, after a tap; the async ones never two within 1 s) and
   `use:tick` (iPhones: an invisible native switch under the finger, the only tick iOS 26.5 allows; `use:tick={'button'}`
   lays one over each matching descendant, for a design-system component). `setHapticsEnv` is the test seam.
@@ -158,5 +162,6 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   (`euro(cents)`: «7,50 €»).
 - **The e2e:** `npm run test:e2e:ordering` (tools/e2e/ordering: one stack of the mock, the dev page and a local cloud for
   every spec; not part of `npm run test:e2e`).
-- **Pure logic** in `logic/` (cart, orders, corner, place, bar-nav, menu, table, config, persist, token-cookie),
+- **Pure logic** in `logic/` (cart, orders, corner, place, bar-nav, menu, table, venue-map, place-saver, config, persist,
+  token-cookie),
   tested in apps/show/tests/ui/player/ordering/.

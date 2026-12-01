@@ -103,14 +103,29 @@ One drawer, titled «Barra», with its own pages. Its root has two tabs, «Menú
 - **Links:** `?open=bar` (Menú), `?open=bar&tab=comandes`, and `/26/?order=<orderId>` (the push's URL, agent C) opens
   the Order page of that order, if it's this phone's.
 
-### 2.4 The table
+### 2.4 The table: where the player is
 
-- **The table link** `/26/t/<tableId>` (D406) saves the table id with the player's data (localStorage plus the
-  `quina_cards` cookie's copy, like the cards) and settles the address on `/26/`.
-- The phone shows the table's label from `GET /events/{id}/tables`. The list is cached for the visit, and fetched
-  when the bar drawer first opens or the link arrives.
-- **Ajustos** gains a row «La teva taula · 🎄 7 ›» that opens the table picker (a drawer stacked on Ajustos).
-- **The Cistella preselects it** for a delivery and sends its id (`handover: { kind: 'delivery', tableId }`).
+The venue (the user, 30 Nov and 1 Dec; event.md): five long tables of five, named A1 to E5 by column and row (columns A
+to E from left to right, rows 1 to 5 from the top, row 1 along the prizes and the stage), «Premis» across the top left
+and «Escenari» across the top right, «Barra» along the bottom. comandes draws it as its venue map; the player picks on
+that map.
+
+- **Where the player is** is one saved value, the phone's **destination**: a table (comandes's table id), a place typed
+  in («Un altre lloc», 40 characters), or none. It's the player's data (localStorage plus the `quina_cards` cookie's
+  copy, like the cards), never both a table and a place. A table id saved before the map reads as that table.
+- **The table link** `/26/t/<tableId>` (D406) saves its table and settles the address on `/26/`.
+- **The table map** (§ 4.9) picks a table or takes a typed place, from Ajustos's row «La teva taula · B3 ›» or from
+  the Cistella's destination line; a pick or a place from the Cistella is the phone's destination too (principle 3).
+  Ajustos's «Treu la taula» clears it.
+- **The labels and the map** come from `GET /events/{id}/tables` (its `map`: the size, each table's shape, place, size
+  and turn, the landmarks and the areas): read when ordering starts, again when comandes's public stream says the map
+  changed (`venue_map.updated`), and when the picker opens if the stream's snapshot says the map is newer than the
+  phone's copy (`venueMapVersion`). A saved table that's gone from a new map becomes none (Ajustos reads «Cap», the
+  Cistella «Tria on ets»).
+- **The Cistella's «Te la portem»** brings the order there: `handover: { kind: 'delivery', destination: { kind:
+  'table', tableId } }` or `{ kind: 'place', place }` (Q12's (a), § 4.5).
+- **Open, for later:** the menu's table chip («Ets a la taula B3») has no words for a typed place yet; with a place
+  saved it doesn't show.
 
 ## 3. The flows, with the taps counted
 
@@ -119,13 +134,13 @@ button for Apple Pay, a fingerprint or tap for Google Pay) is counted apart, as 
 
 ### 3.1 The first order from a table QR, paid now with Apple Pay
 
-The player sits at table «🎄 7», scans the QR on the table with the phone's camera, and orders a beer.
+The player sits at table «B3», scans the QR on the table with the phone's camera, and orders a beer.
 
 | # | The player | The app |
 |---|---|---|
-| 0 | Scans the table's QR (the camera app) | Opens `/26/t/k7m2q`. The address settles on `/26/`, and the table is saved. The home appears with the **bar drawer opening on Menú at once (Q5)**. Its header's table chip stamps in: «Ets a la taula 🎄 7» (`table-saved`). The corner's badge is empty. |
+| 0 | Scans the table's QR (the camera app) | Opens `/26/t/k7m2q`. The address settles on `/26/`, and the table is saved. The home appears with the **bar drawer opening on Menú at once (Q5)**. Its header's table chip stamps in: «Ets a la taula B3» (`table-saved`). The corner's badge is empty. |
 | 1 | Taps «+» on «Cervesa» | It has one variant and no required option, so it's added at once. Its sticker flies to the cart bar (`add-fly`), the «+» becomes «− 1 +» (`add-morph`), and the cart bar rises in: «Cistella · 1 · 3,00 €» (`cart-bar-in`). Touch pop; Android 12 ms; iPhone tick (§ 10). |
-| 2 | Taps the cart bar | The Cistella pushes in (`bar-push`). It shows the line, «A la taula 🎄 7» already chosen **(Q4)**, «Com et cridem?» empty, «Com pagues?» on **Apple Pay** (the default on a phone where it works, § 7.1), with «Targeta» and «En rebre-ho» under it, the total «3,00 € · IVA inclòs», the legal lines, and the **Apple Pay button** in the footer (Stripe's Express Checkout Element, the picked method's own button). Stripe.js was preloaded when the cart got its first item. |
+| 2 | Taps the cart bar | The Cistella pushes in (`bar-push`). It shows the line, «Te la portem» already chosen **(Q4)** with «A la taula B3 · Canvia ›» under it, «Com et cridem?» empty, «Com pagues?» on **Apple Pay** (the default on a phone where it works, § 7.1), with «Targeta» and «En rebre-ho» under it, the total «3,00 € · IVA inclòs», the legal lines, and the **Apple Pay button** in the footer (Stripe's Express Checkout Element, the picked method's own button). Stripe.js was preloaded when the cart got its first item. |
 | 3 | Taps the Apple Pay button | Apple's sheet opens at once with «Barrakudes · 3,00 €» (no screen in between). |
 | + | Confirms with Face ID | The app places the order (`payNow`), confirms the payment, and the footer's button goes `busy` («Pagant»). |
 | — | — | Paid: the drawer turns to the **Order** page (`order-sent`). «Pagada ✓» stamps in, and the number rolls like the drum and lands, «23» (`order-number`), as soon as comandes gives it (a second or two). Then «Rebuda · La barra ja la prepara». The `paid` cue plays; Android buzzes 16-60-24. Under it, «Avisa'm quan sigui llesta» offers push (§ 9). The corner's badge turns into «23» with the running orange ring (`corner-live`). |
@@ -243,7 +258,7 @@ From the customer stream (`GET /events/{id}/customers/me/stream`) while the app 
 | `placed` | «Rebuda» step filled; the current step's segment pans stripes (an "on" state: the bar is preparing it) | The badge's orange ring runs | (the `paid` / `placed` cue at the order) |
 | `ready` (pickup) | «Llesta!» stamps in green, «Passa a la barra i digues el 23» | The corner badge turns green with ✓, the disc kicks, the ready pill rises: «La 23 és llesta! · Passa a la barra» | `orderReady` (ding-dong); Android 40-80-40-80-160 |
 | `ready` (delivery) | «Llesta!», «Te la portaran» | Same pill: «La 23 és llesta! · Te la portaran» | Same |
-| `taken` (delivery, `takenAt`) | «De camí», «Arriba a la taula 🎄 7» (or «Arriba ara» for a typed place) | The pill reads «La 23 és de camí» | The soft `cue` blip; no buzz |
+| `taken` (delivery, `takenAt`) | «De camí», «Arriba a la taula B3» (or «Arriba ara» for a typed place) | The pill reads «La 23 és de camí» | The soft `cue` blip; no buzz |
 | `handedOver` | «Lliurada» (or «Recollida») with ✓ on every step; the page stays | The pill and the badge go (`corner-badge` out) | None |
 | `ready` → `placed` (a station undid it) | The step goes back, «Rebuda» | The pill goes; the badge returns to orange | None |
 
@@ -345,7 +360,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ╭────────────────┬─────────────────╮ │
 │ │▓▓▓▓ MENÚ ▓▓▓▓▓▓│  COMANDES  (1)  │ │
 │ ╰────────────────┴─────────────────╯ │
-│ (📍 Ets a la taula 🎄 7)              │  ← table chip (stamps in on arrival)
+│ (📍 Ets a la taula B3)              │  ← table chip (stamps in on arrival)
 │ ┌ L'última: Cervesa  [ ↻ Repeteix ] ┐│  ← reorder strip (only with a past order)
 │ (Cartrons)(Begudes)(Cerveses)(Menjar)│  ← category chips, sticky, scroll-spy
 │ CARTRONS                              │
@@ -468,11 +483,12 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ └──────────────────────────────────┘ │
 │ COM T'HO DONEM?                      │
 │ ╭──────────────────────────────────╮ │
-│ │(●) 🪑 A la taula 🎄 7  Te la portem│ │  ← RadioCard
+│ │(●) 🪑 Te la portem                │ │  ← RadioCard
+│ │     ╭────────────────────────────╮ │ │
+│ │     │📍 A la taula B3   Canvia › │ │ │  ← destination line: opens the map
+│ │     ╰────────────────────────────╯ │ │
 │ │( ) 🍸 A la barra   Et cridem pel núm.│
-│ │( ) ✎  En un altre lloc            │ │  ← reveals «On ets?»
 │ ╰──────────────────────────────────╯ │
-│   Canviar taula                      │
 │ COM ET CRIDEM? (opcional)            │
 │ ┌──────────────────────────────────┐ │
 │ │ El teu nom                       │ │
@@ -496,10 +512,18 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 - **Lines:** sticker (40 px), name, picks and note on a second line, the stepper, the line total. «Canvia» on a line
   with choices pushes the Product page in edit mode. The stepper's − at 1 removes the line (`line-remove`); an undo
   Toast isn't needed: «+» on the menu puts it back in one tap.
-- **Com t'ho donem?** RadioCards: «A la taula 🎄 7» (only with a saved table), «A la barra», «En un altre lloc»
-  (reveals a TextField «On ets?», «Per exemple: al costat de l'escenari», 40 characters). «Canviar taula» opens the
-  table picker (§ 4.9) stacked over the bar drawer. With no saved table, the first option reads «A una taula» and
-  opens the picker.
+- **Com t'ho donem?** (Q12's (a), the user, 1 Dec) Two RadioCards: «Te la portem» (the table icon; chosen first, Q4)
+  and «A la barra» («Et cridem pel número», the glass).
+  - **The destination line** sits under «Te la portem» while it's picked: a navy piece with the `map-pin` icon and the
+    phone's destination, «A la taula B3 · Canvia ›», a typed place (two lines at most, its box always two lines high),
+    or «Tria on ets ›» with nowhere saved. A tap opens the table map (§ 4.9) stacked over the bar drawer, titled
+    «On t'ho portem?», without «Treu la taula». A pick or a typed place there is the phone's destination too, and
+    the line rolls to it as the map starts to leave (`table-saved`).
+  - With «A la barra» picked the line fades out but keeps its space, so «A la barra» never moves under the finger
+    (the no-layout-shift rule; it fades back with «Te la portem»).
+  - **Nowhere saved:** the order button reads «Digues on ets» (disabled); a tap on it shakes it (`refused-tap`) and
+    gives the line the red missing-pick ring for 1 s, as `choice-pick`'s missing group, scrolling it into view.
+  - «En un altre lloc», «A una taula» and «Canviar taula» are gone: a typed place is the map's «Un altre lloc».
 - **Com et cridem?** A TextField, optional, 20 characters, prefilled with the last name used on this phone.
 - **Com pagues?** One RadioCardGroup, each way to pay one card (the user, 30 Nov: «let the user pick google pay,
   apple pay, card… each method has its button»):
@@ -589,7 +613,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │  2 × Cervesa                 6,00 €  │
 │  1 × Combinat · Gin · Red Bull 8,00 €│
 │  Total                       14,00 € │
-│  A la taula 🎄 7 · A nom de Pere      │
+│  A la taula B3 · A nom de Pere      │
 │   Cancel·la la comanda               │  ← red TextLink, until ready
 │   Pots fer-ho fins que estigui llesta.│
 ╰──────────────────────────────────────╯
@@ -602,7 +626,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 | `placed` | «Comanda 23» | Rebuda ● (current, stripes panning) | «La barra ja la prepara.» | «Avisa'm», «Cancel·la la comanda» |
 | `ready`, pickup | «Comanda 23» | Llesta ● | «Llesta! Passa a la barra i digues el 23.» | «Avisa'm» hidden (it's here) |
 | `ready`, delivery | | Llesta ● | «Llesta! Te la portaran.» | — |
-| `ready` + `takenAt` | | De camí ● | «De camí: arriba a la taula 🎄 7.» | — |
+| `ready` + `takenAt` | | De camí ● | «De camí: arriba a la taula B3.» | — |
 | `handedOver` | | all ✓ | «Lliurada.» / «Recollida.» | «Repeteix»; «Afegeix el cartró» with a card line (§ 3.11) |
 | `cancelled` | | greyed, stamped | «Cancel·lada. L'has cancel·lada tu.» or «La barra diu: …» | «Torna a demanar» |
 | `expired` | | greyed | «Caducada. No s'ha pagat a temps. No t'hem cobrat res.» | «Torna a demanar» |
@@ -619,37 +643,69 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 
 | Case | What the player sees |
 |---|---|
-| Ordering on, the id is in the table list | The home, with the bar drawer opening on Menú at once **(Q5)** and the header's chip «Ets a la taula 🎄 7» stamping in (`table-saved`). The `added` cue and the 16-60-24 buzz, as for a card's link |
+| Ordering on, the id is in the table list | The home, with the bar drawer opening on Menú at once **(Q5)** and the header's chip «Ets a la taula B3» stamping in (`table-saved`). The `added` cue and the 16-60-24 buzz, as for a card's link |
 | Ordering on, the list isn't loaded yet | The drawer opens; the chip shows «Ets a una taula» with the `busy` dots until the label comes, then the label ticks in |
 | The id isn't in the list | Nothing is saved; a paper Toast: «No trobem aquesta taula.» The drawer still opens on Menú |
 | Ordering off (no comandes event for this Game) | The id is saved silently; a paper Toast: «Taula desada». It's used when ordering turns on |
 | A card's QR and a table's QR in a row | Each does its own thing; the table never replaces a card |
 | A different table than the saved one | It replaces it (the latest QR wins), with the same chip stamp |
 
-### 4.9 The table in Ajustos, and the picker
+### 4.9 The table in Ajustos, and the table map
 
-Ajustos gains one row, after «Instal·la l'app» and before «Sons»: «La teva taula» with the label as its value
-(«🎄 7», or «Cap») and a chevron. Only while ordering is on.
+Ajustos gains one row, after «Instal·la l'app» and before «Sons»: «La teva taula» with the destination as its value (a
+table's label «B3», a typed place cut with an ellipsis at 40 % of the row, or «Cap») and a chevron. Only while
+ordering is on. It opens the table map, stacked over Ajustos; the Cistella's destination line opens the same drawer
+over the bar drawer.
 
 ```
 ╭──────────────────────────────────────╮
-│ ━━━━                           ‹  ✕  │
-│ LA TEVA TAULA                        │
-│ El nom és al QR de la taula.         │
-│ CARPA                                │
-│ (●) 🎄 7                             │
-│ ( ) ⭐ 8                             │
-│ ( ) 9                                │
-│ ZONA DESCOBERTA                      │
-│ ( ) 🎅 12                            │
-│ ( ) Cap taula                        │
+│ ‹      LA TEVA TAULA              ✕  │  ← «On t'ho portem?» from the Cistella
+│ ╭──────────────────────────────────╮ │
+│ │ 🎁 PREMIS 🎁 │ ♫ ESCENARI ♫      │ │  ← landmark bands, icons quieter
+│ │ ┏━━┓ ┏━━┓ ┏━━┓ ┏━━┓ ┏━━┓          │ │
+│ │ ┃A1┃ ┃B1┃ ┃C1┃ ┃D1┃ ┃E1┃          │ │  ← five long tables of five
+│ │ ┃A2┃ ┃B2┃ ┃C2┃ ┃D2┃ ┃E2┃          │ │
+│ │ ┃A3┃ ┃▓▓┃ ┃C3┃ ┃D3┃ ┃E3┃          │ │  ← B3 picked: gold, ink words, no ✓
+│ │ ┃A4┃ ┃B4┃ ┃C4┃ ┃D4┃ ┃E4┃          │ │
+│ │ ┃A5┃ ┃B5┃ ┃C5┃ ┃D5┃ ┃E5┃          │ │
+│ │ ┗━━┛ ┗━━┛ ┗━━┛ ┗━━┛ ┗━━┛          │ │
+│ │ 🍸          BARRA            🍸   │ │
+│ ╰──────────────────────────────────╯ │
+│ UN ALTRE LLOC                        │
+│ ┌──────────────────────────────────┐ │
+│ │ ◯ Per exemple: vora la porta      │ │  ← the check: a ring, gold ✓ with words
+│ └──────────────────────────────────┘ │
+│   Treu la taula                      │  ← Ajustos only; space always kept
 ╰──────────────────────────────────────╯
 ```
 
-- A list of radio rows grouped by area (`areaId`, the area's label as the heading), in comandes's order. A pick saves at
-  once and closes the picker (`drawer-close`), and the chip that opened it ticks to the new label.
-- **States:** loading («Carregant les taules…»), error (Notice + «Torna-ho a provar»), offline (the cached list, or the
-  error), empty («Encara no hi ha taules.»).
+- **The map** is comandes's venue map (the public table list's `map`), drawn by the design system's MapPicker scaled
+  to the drawer's width: tables at their place and size, touching tables (the same x and width, not turned, edges
+  meeting) joined into one long table with dividers, landmarks with a size as bands (their icon at both ends at about
+  45 % opacity, the label alone in the middle; a label too long drops the icons first, then ends in an ellipsis),
+  landmarks without a size as a small label at their point, areas as faint dashed rectangles. The icons: `stage` the
+  music notes, `prizes` (and «premis») the gift, `bar` the glass, anything else the pin. A table's rectangle (its share
+  of the outline and dividers included) is its target and never draws under 44 px: a bigger venue scrolls sideways.
+- **A pick** (a tap, or Space or Enter on the focused table) fills the table gold and stamps it (`table-pick`), the
+  `pick` haptic and the `tab` sound, saves it as the phone's destination at once, and 300 ms later the drawer closes
+  itself (`drawer-close`, silent); taps wait meanwhile. The row or the line behind rolls to the new value as the drawer
+  starts to leave (`table-saved`). Picking a table empties the field.
+- **The keyboard:** the map is one radio group (one Tab stop). The arrows move the focus where the tables are drawn and
+  never pick; ↓ from the bottom row moves into «Un altre lloc» (which then keeps its arrows for the text). A table's
+  name for screen readers is «Taula B3» (the label alone when it starts with «Taula»).
+- **«Un altre lloc»** is a plain labelled TextField, 40 characters, «Per exemple: vora la porta», with a check on its
+  left inside the box: an empty ring while it's empty, gold with a ✓ once it holds words (`place-chosen`); the box
+  never changes colour. Typing chooses the field: any table's gold goes at once. The place is saved as typed, 300 ms
+  after the last key and when the field is left (and as the drawer leaves); an emptied field leaves nothing chosen.
+  Done or Enter closes the drawer.
+- **«Treu la taula»** (Ajustos only): a quiet TextLink under the field, shown once a table or a place is chosen. It
+  clears either, the destination becomes none, the drawer stays open and the focus rests on it (`table-clear`). Its
+  space is always kept: it fades in and out (opacity and visibility), so nothing moves.
+- **States:** loading («Carregant les taules…»), error (the red Notice and «Torna-ho a provar» under it), offline (the
+  map read earlier in the visit, or the error), empty («Encara no hi ha taules.»: no map yet, or no table on it). The
+  field works in each.
+- **The map changing while it's open** (comandes's `venue_map.updated`): the picker redraws in place, the gold staying
+  on a table that's still there; a saved table that's gone becomes none.
 
 ## 5. The home's view of a live order
 
@@ -905,6 +961,7 @@ keep the overlay count small. **(Q9)**: built, then tested on a real iPhone at t
 | «+» adds to the cart (menu, product page, «Repeteix») | 12 | tick | At the tap |
 | A stepper − or + | 8 | tick | At the tap |
 | A choice chip picked | 8 | tick | At the tap |
+| A table picked on the map | 8 | tick | At the tap (`pick`, `table-pick`) |
 | The order button pressed («Demana», «Demana i paga») | (the press's 10) | tick | At the tap |
 | The Apple Pay / Google Pay button | — | — | The wallet's own sheet has its haptics |
 | A way to pay picked in «Com pagues?» (Apple Pay, Google Pay, Targeta, En rebre-ho) | 8 | tick | A choice chip's (`pick`); the bottom button's swap adds none |
@@ -933,13 +990,13 @@ adds **cues** (synthesised, no new recording) and reuses the **touch classes** a
 | The «Barra» and «Info» corners | `corner` | asus-kbd-hard |
 | «+» (add) | `iconPick` | popper-empty: a pop |
 | Stepper − and + | `digit` | iidx |
-| Choice chips, RadioCards, the tabs | `tab` | heated-blanket |
+| Choice chips, RadioCards, the tabs, the map's tables | `tab` | heated-blanket |
 | The cart bar, «Repeteix» | `big` | asus-kbd-medium |
 | «Afegeix», «Demana», «Demana i paga», «Desa» | `submit` | popper-dice |
-| ‹, «Canvia», «Canviar taula», text links | `small` | asus-kbd-soft |
+| ‹, «Canvia», the Cistella's destination line, text links («Treu la taula») | `small` | asus-kbd-soft |
 | The «Avisa'm» switch | `switchOn` / `switchOff` | tonal-on / tonal-off |
 | A disabled control tapped | `refused` | ps5-dull, bending down |
-| Drawers and the table picker | `drawerOpen` / `drawerClose` | sd-resonant |
+| Drawers and the table map | `drawerOpen` / `drawerClose` | sd-resonant |
 
 ### 11.2 Cues (new `Blip`s in sounds.ts)
 
@@ -1072,15 +1129,13 @@ label, `{x}` an amount.
 | `seeMenu` | Veure el menú | Empty; Comandes empty |
 | `edit` | Canvia | A line with choices |
 | `handoverTitle` | Com t'ho donem? | Section |
-| `atTable(t)` | A la taula {t} | RadioCard |
-| `atTableSub` | Te la portem | Its sub |
-| `atATable` | A una taula | With no saved table |
+| `deliver` | Te la portem | RadioCard (Q12's (a)) |
+| `atTable(t)` | A la taula {t} | Its destination line, a table saved |
+| `pickWhere` | Tria on ets | Its destination line, nowhere saved |
+| `edit` | Canvia | Its destination line, beside the chevron |
 | `atBar` | A la barra | RadioCard |
 | `atBarSub` | Et cridem pel número | Its sub |
-| `elsewhere` | En un altre lloc | RadioCard |
-| `placeLabel` | On ets? | Its field |
-| `placePlaceholder` | Per exemple: al costat de l'escenari | Its placeholder |
-| `changeTable` | Canviar taula | Under the handover |
+| `placeNeeded` | Digues on ets | The order button with «Te la portem» and nowhere saved |
 | `nameTitle` | Com et cridem? | Section |
 | `nameOptional` | opcional | Beside it |
 | `namePlaceholder` | El teu nom | The field |
@@ -1229,9 +1284,12 @@ label, `{x}` an amount.
 | `pushPreparingBody` | T'avisarem quan ho sigui | Its body |
 | `tableRow` | La teva taula | Ajustos's row |
 | `tableNone` | Cap | Its value with no table |
-| `tablePickerTitle` | La teva taula | The picker's title |
-| `tablePickerHint` | El nom és al QR de la taula. | Under it |
-| `tableNoneOption` | Cap taula | The picker's last row |
+| `tablePickerTitle` | La teva taula | The table map's title from Ajustos |
+| `deliverPickerTitle` | On t'ho portem? | The table map's title from the Cistella's destination line |
+| `tableName(t)` | Taula {t} | A table's name on the map for screen readers (the label alone when it starts with «Taula») |
+| `placeOption` | Un altre lloc | The table map's text field |
+| `placePlaceholder` | Per exemple: vora la porta | Its placeholder (short enough beside the check at 360 px) |
+| `tableClear` | Treu la taula | Under the field, Ajustos only |
 | `tablesLoading` | Carregant les taules… | Loading |
 | `tablesError` | No s'han pogut carregar les taules. | Error |
 | `tablesEmpty` | Encara no hi ha taules. | Empty |
@@ -1250,7 +1308,7 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   a ticket or a programme sheet. *Recommended: (a)*.
 - **Q4 · The handover chosen first when the phone has a table.** (a) «A la taula» (they scanned the table's QR to order
   from it). (b) «A la barra». *Recommended: (a)*.
-- **Q5 · Scanning a table's QR.** (a) Opens the bar's menu at once, with «Ets a la taula 🎄 7». (b) Shows the home
+- **Q5 · Scanning a table's QR.** (a) Opens the bar's menu at once, with «Ets a la taula B3». (b) Shows the home
   with a «Taula desada» toast. *Recommended: (a)*: the QR says "order from the table".
 - **Q6 · A round tapped in Horari, inside Info.** (a) Switches to the Premis tab on that round (‹ goes back). (b)
   Stacks a Premis drawer on top, as today. *Recommended: (a)*: no drawers on drawers.
@@ -1270,6 +1328,9 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   beside our Catalan. (b) The worded button («Pay with GPay», «Order with Apple Pay»), in whatever language Stripe
   passes the wallet: Catalan only if Stripe passes the phone's `ca`, else possibly Spanish or English. *Recommended:
   (a)* until a Catalan iPhone and Android show what (b) gives; then it's one option to change.
+- **Q12 · The Cistella's «Com t'ho donem?» with the table map.** (a) «Te la portem» with a destination line that
+  opens the table map, and «A la barra». (b) Today's three cards, with «Canviar taula» opening the map. **Answered (a)**
+  (the user, 1 Dec; built, § 4.5): one place to say where you are, the same picker as Ajustos.
 
 ## 15. Assumptions to confirm with comandes-98
 
@@ -1284,7 +1345,7 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
 - **A5:** the customer stream sends `takenAt` on a ready delivery, and the line removals (`idCheckFailed`) with the
   refund state, so the Order page can show them.
 - **A6:** `soldOut` on an option (`soldOutOptions`) refuses with `soldOut` naming the option, not the entry.
-- **A7:** `customerName` up to 20 characters; `place` up to 40.
+- **A7:** `customerName` up to 20 characters; `place` up to 40 (the table map's «Un altre lloc»; comandes takes 80).
 
 ## 16. Sources
 
