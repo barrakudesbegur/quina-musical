@@ -1,8 +1,9 @@
 // The mock's seeded event: the Quina's real menu as comandes's staging has it (comandes d31d68b's
 // apps/api/src/seed/quina.ts: Refrescs, Cerveses, Combinats with the spirits and the mixers and their named
 // combinations, Xarrups, Menjar with its variants, and the two card entries at «Cartrons», which prepares nothing),
-// the shared stock items (Nestea 25 and Red Bull 48, each sold as a Refresc and as a Combinat's mixer), the tables and
-// areas, with stable ids (SEED). The seller is a placeholder: no real NIF or address.
+// the shared stock items (Nestea 25 and Red Bull 48, each sold as a Refresc and as a Combinat's mixer), and the
+// Quina's venue map (25 tables A1–E5 in five long tables, the prizes, the stage and the bar), with stable ids (SEED).
+// The seller is a placeholder: no real NIF or address.
 import type {
   Illustration,
   Menu,
@@ -43,8 +44,17 @@ export const SEED = {
   },
   /** The shared stock items, each sold as a Refresc's variant and as a Combinat's mixer. */
   stock: { nestea: seedId('sti', 'nestea'), redBull: seedId('sti', 'red-bull') },
-  /** Five-character Crockford ids (D406), with their labels. */
-  tables: { k7m2q: '🌵', '3hx9d': '🎺', p4w8n: '1', z2c6f: '2', m9t3r: '3', '8vbkj': '🌽', a5e7g: 'Escenari 🎤', h6y2s: '4' },
+  /**
+   * The Quina's 25 tables: five-character Crockford ids (D406) with their labels, column by column (A–E, left to
+   * right), each from row 1 (the top) to 5. The e2e uses `k7m2q` (B3) and `3hx9d` (D4).
+   */
+  tables: {
+    c2n8w: 'A1', '7fq3k': 'A2', h4s9b: 'A3', x2d6m: 'A4', '5tv8r': 'A5',
+    q8w3e: 'B1', m6c9t: 'B2', k7m2q: 'B3', '9zh5n': 'B4', b4r7x: 'B5',
+    v6k2s: 'C1', e9p4g: 'C2', '4nw7c': 'C3', t5y3h: 'C4', z8b6q: 'C5',
+    '2rm9f': 'D1', g3x5w: 'D2', p7e2v: 'D3', '3hx9d': 'D4', w4t8k: 'D5',
+    '8sd3y': 'E1', n5g7a: 'E2', y2q9m: 'E3', f6z4p: 'E4', j3c7d: 'E5',
+  },
 } as const;
 
 /** The products a secret key's scope names: the two card types (scopes name products, not entries). */
@@ -334,20 +344,42 @@ export function seedMenu(origin: string): Menu {
   };
 }
 
+/**
+ * The venue map, in map units (from its top-left corner, x to the right and y down): 360 wide, 388 high. A table's
+ * `x`, `y` is its centre: column A's is at x 40 and each next column 70 to the right (tables 56 wide, 14 apart); row
+ * 1's at y 90 and each next row 52 lower, a table's height, so a column's five tables touch: one long table.
+ */
+const MAP = { width: 360, height: 388 } as const;
+const GRID = { columns: 'ABCDE', firstX: 40, stepX: 70, firstY: 90, stepY: 52 } as const;
+const TABLE = { shape: 'rect', width: 56, height: 52, rotation: 0 } as const;
+
+/** The landmarks, each a band (its centre and its size): «Premis» and «Escenari» above the tables, «Barra» below. */
+const LANDMARKS = [
+  { key: 'premis', label: 'Premis', icon: 'prizes', x: 92, y: 28, width: 168, height: 40 },
+  { key: 'escenari', label: 'Escenari', icon: 'stage', x: 268, y: 28, width: 168, height: 40 },
+  { key: 'barra', label: 'Barra', icon: 'bar', x: 180, y: 360, width: 344, height: 40 },
+] as const;
+
+/** A table's centre from its label: its column's letter and its row's number («B3»: x 110, y 194). */
+function centreOf(label: string): { readonly x: number; readonly y: number } {
+  const column = GRID.columns.indexOf(label.charAt(0));
+  const row = Number(label.slice(1)) - 1;
+  return { x: GRID.firstX + GRID.stepX * column, y: GRID.firstY + GRID.stepY * row };
+}
+
+/** The table list as comandes serves it (`GET …/tables`): sorted by label, no areas, and the venue map, version 1. */
 export function seedTables(): Tables {
-  const areas = { carpa: seedId('are', 'carpa'), fora: seedId('are', 'fora') };
-  const tables = Object.entries(SEED.tables).map(([id, label]) => ({
-    id,
-    label,
-    areaId: id === 'a5e7g' || id === '8vbkj' ? areas.fora : areas.carpa,
-  }));
+  const tables = Object.entries(SEED.tables);
   return {
-    tables: tables.toSorted((a, b) => a.label.localeCompare(b.label, 'ca')),
-    areas: [
-      { id: areas.carpa, label: 'Carpa' },
-      { id: areas.fora, label: 'Zona descoberta' },
-    ],
+    tables: tables.map(([id, label]) => ({ id, label })).toSorted((a, b) => a.label.localeCompare(b.label, 'ca')),
+    areas: [],
     version: 1,
+    map: {
+      ...MAP,
+      tables: tables.map(([id, label]) => ({ id, ...TABLE, ...centreOf(label) })),
+      landmarks: LANDMARKS.map(({ key, ...landmark }) => ({ id: seedId('lmk', key), ...landmark })),
+      areas: [],
+    },
   };
 }
 

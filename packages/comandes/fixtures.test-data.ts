@@ -84,7 +84,7 @@ export function wireOrder(overrides: Record<string, unknown> = {}): Record<strin
     channel: 'customer',
     customerId: 'cus_1',
     customerName: 'Pau',
-    handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q', tableLabel: '🌵' } },
+    handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' } },
     paymentChoice: 'atHandover',
     lines: [
       {

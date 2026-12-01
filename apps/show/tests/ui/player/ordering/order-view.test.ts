@@ -175,7 +175,7 @@ test('the lines, the total and the handover', () => {
   assert.equal(lineSummary(o), '2 × Combinat', 'a removed line is left out of the summary');
   assert.equal(orderTotal(o), '10,00\u00a0€');
   assert.equal(orderTotal(order({ status: 'cancelled', money: { ...paidMoney, dueCents: 0 } })), '10,00\u00a0€', 'stopped: what it would have cost');
-  assert.equal(handoverLine(o), 'A la taula 🌵 · A nom de Pau');
+  assert.equal(handoverLine(o), 'A la taula B3 · A nom de Pau');
   assert.equal(handoverLine(order({ ...pickup, customerName: undefined })), 'A la barra');
   assert.equal(handoverLine(order({ ...toPlace, customerName: undefined })), 'Al costat de l’escenari');
   assert.equal(orderTitle(order({ number: 23 })), 'Comanda 23');

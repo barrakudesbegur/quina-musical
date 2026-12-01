@@ -387,11 +387,68 @@ export type TableSummary = z.infer<typeof TableSummarySchema>;
 export const AreaSummarySchema = z.object({ id: Id, label: Text });
 export type AreaSummary = z.infer<typeof AreaSummarySchema>;
 
-/** `GET /events/{eventId}/tables`: the event's tables and areas, sorted by label. */
+/** A table's shape on the venue map; a shape this client doesn't know reads as `'unknown'` (drawn as a rectangle). */
+export const TABLE_SHAPES = ['round', 'rect'] as const;
+
+/** A coordinate on the venue map, in map units: from its top-left corner (0, 0), x to the right and y down. */
+const MapCoordinate = z.number();
+/** A size on the venue map, in map units. */
+const MapSize = z.number().check(z.gt(0));
+
+/** A table on the venue map: `x`, `y` is its centre, and it turns about its centre by `rotation` (degrees, clockwise). */
+export const VenueMapTableSchema = z.object({
+  id: Id,
+  shape: openEnum(TABLE_SHAPES),
+  x: MapCoordinate,
+  y: MapCoordinate,
+  width: MapSize,
+  height: MapSize,
+  rotation: z.number(),
+});
+export type VenueMapTable = z.infer<typeof VenueMapTableSchema>;
+
+/**
+ * A named point that helps people find their way (the bar, the stage, the prizes); never a destination. Without a size
+ * `x`, `y` is the point it marks; with `width` and `height` (both or neither) it is a band, and `x`, `y` its centre.
+ * `icon` is free text: `landmarkIcon` (venue.ts) says which icon it shows.
+ */
+export const LandmarkSchema = z.object({
+  id: Id,
+  label: Text,
+  x: MapCoordinate,
+  y: MapCoordinate,
+  icon: z.exactOptional(Text),
+  width: z.exactOptional(MapSize),
+  height: z.exactOptional(MapSize),
+});
+export type Landmark = z.infer<typeof LandmarkSchema>;
+
+/** A named part of the venue map («Carpa»): a rectangle from its top-left corner `x`, `y`. Never turned. */
+export const AreaSchema = z.object({ id: Id, label: Text, x: MapCoordinate, y: MapCoordinate, width: MapSize, height: MapSize });
+export type Area = z.infer<typeof AreaSchema>;
+
+/**
+ * The venue map's geometry, as the public table list carries it: its size, each table's shape and place (its label is
+ * the list's), the landmarks and the areas' rectangles, all in map units.
+ */
+export const VenueMapGeometrySchema = z.object({
+  width: MapSize,
+  height: MapSize,
+  tables: z.array(VenueMapTableSchema),
+  landmarks: z.array(LandmarkSchema),
+  areas: z.array(AreaSchema),
+});
+export type VenueMapGeometry = z.infer<typeof VenueMapGeometrySchema>;
+
+/**
+ * `GET /events/{eventId}/tables`: the event's tables and areas, sorted by label, and the venue map's geometry (`map`,
+ * ahead of the pinned contract: absent from a comandes that doesn't send it yet). `version` is the venue map's.
+ */
 export const TablesSchema = z.object({
   tables: z.array(TableSummarySchema),
   areas: z.array(AreaSummarySchema),
   version: Version,
+  map: z.exactOptional(VenueMapGeometrySchema),
 });
 export type Tables = z.infer<typeof TablesSchema>;
 
@@ -967,12 +1024,14 @@ export const PUBLIC_STREAM_TYPES = [
   'menu.entry_updated',
   'menu.entry_removed',
   'ready_board.updated',
+  'venue_map.updated',
 ] as const;
 
 /**
  * The public stream (`GET /events/{eventId}/stream`). A connection that can't resume from `Last-Event-ID` (the first
- * one, or one after too long away) starts with a `snapshot`: the event's state and the ready board. It doesn't carry
- * the menu, so after a snapshot fetch the menu again.
+ * one, or one after too long away) starts with a `snapshot`: the event's state, the ready board and the venue map's
+ * version. It doesn't carry the menu, so after a snapshot fetch the menu again (and the tables when the map's version
+ * is newer than the phone's copy).
  */
 export const PublicStreamEventSchema = z.union([
   z.object({
@@ -981,6 +1040,8 @@ export const PublicStreamEventSchema = z.union([
     at: Timestamp,
     event: EventStateSchema,
     readyBoard: ReadyBoardSchema,
+    /** The venue map's version now (ahead of the pinned contract; absent from a comandes that doesn't send it yet). */
+    venueMapVersion: z.exactOptional(Version),
   }),
   z.object({ type: z.literal('event.updated'), seq: Seq, at: Timestamp, event: EventStateSchema }),
   /** The entry as it is now. Entries hidden from customers are never sent. */
@@ -994,6 +1055,8 @@ export const PublicStreamEventSchema = z.union([
     /** What changed: chime and highlight on `ready`. */
     change: z.object({ kind: openEnum(READY_BOARD_CHANGES), number: Positive }),
   }),
+  /** The venue map changed (ahead of the pinned contract): read the tables again (`GET …/tables`). */
+  z.object({ type: z.literal('venue_map.updated'), seq: Seq, at: Timestamp, version: Version }),
   unknownStreamEvent(PUBLIC_STREAM_TYPES),
 ]);
 export type PublicStreamEvent = z.infer<typeof PublicStreamEventSchema>;

@@ -1,13 +1,16 @@
 // The mock's two SSE streams, as comandes sends them: frames of `id: <seq>`, `event: message` and the event as JSON
 // data; a comment every few seconds; a reconnect with `Last-Event-ID` gets what it missed from the event log, and a
-// connection that can't resume (no id, too old, or newer than the log after a reset) starts with a `snapshot`.
+// connection that can't resume (no id, too old, or newer than the log after a reset) starts with a `snapshot` (the
+// public one with the venue map's version).
 import type { ServerResponse } from 'node:http';
-import type { EventState, Order, ReadyBoard } from '../../packages/comandes/index.ts';
+import type { EventState, Order, ReadyBoard, Tables } from '../../packages/comandes/index.ts';
 import type { LogEntry } from './event.ts';
 
 export interface StreamSources {
   eventState(): EventState;
   readyBoard(): ReadyBoard;
+  /** The table list and the venue map: the public snapshot carries the map's version. */
+  tables(): Tables;
   ordersOf(customerId: string): readonly Order[];
 }
 
@@ -44,6 +47,8 @@ function eventFor(entry: LogEntry, audience: Audience): Record<string, unknown> 
       return audience.kind === 'public'
         ? { type: 'ready_board.updated', seq: entry.seq, at: entry.at, readyBoard: entry.readyBoard, change: entry.change }
         : null;
+    case 'venueMap':
+      return audience.kind === 'public' ? { type: 'venue_map.updated', seq: entry.seq, at: entry.at, version: entry.version } : null;
     default:
       return entry satisfies never;
   }
@@ -74,7 +79,7 @@ export function createStreamHub(options: {
     const sources = options.sources();
     const base = { type: 'snapshot', seq: Math.max(1, head()), at: new Date(options.now()).toISOString() };
     return audience.kind === 'public'
-      ? { ...base, event: sources.eventState(), readyBoard: sources.readyBoard() }
+      ? { ...base, event: sources.eventState(), readyBoard: sources.readyBoard(), venueMapVersion: sources.tables().version }
       : { ...base, orders: sources.ordersOf(audience.customerId) };
   }
 

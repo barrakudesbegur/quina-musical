@@ -8,10 +8,12 @@ import path from 'node:path';
 import * as z from 'zod/mini';
 import {
   isCustomerToken,
+  LIMITS,
   MenuEntryPatchSchema,
   OrderCreateInputSchema,
   ORDER_STATUSES,
   PAYMENT_STATES,
+  TABLE_ID_PATTERN,
 } from '../../packages/comandes/index.ts';
 import { customerProof } from '../../packages/comandes/customer-proof.ts';
 import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Payments, type Problem } from './event.ts';
@@ -134,6 +136,12 @@ const EventControlSchema = z.object({
 const ManagerPatchSchema = z.extend(MenuEntryPatchSchema, { allowNotes: z.exactOptional(z.boolean()) });
 /** A stock item counted by a manager (comandes's MAX_STOCK_COUNT is 100 000). */
 const StockControlSchema = z.object({ remaining: z.int().check(z.gte(0), z.lte(100_000)) });
+const TableIdSchema = z.string().check(z.regex(TABLE_ID_PATTERN));
+/** A manager's change of the venue map: tables removed, tables renamed (a label as comandes takes it: 1–24 characters). */
+const VenueMapControlSchema = z.object({
+  remove: z.exactOptional(z.array(TableIdSchema)),
+  rename: z.exactOptional(z.record(TableIdSchema, z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.tableLabel)))),
+});
 
 export async function startMock(options: MockOptions): Promise<MockServer> {
   const now = options.now ?? Date.now;
@@ -398,6 +406,13 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
       const updated = event.patchEntry(parts[1], change.data);
       return updated.ok ? answer(200, updated.value) : fromProblem(updated.problem);
+    }
+    if (method === 'POST' && parts[0] === 'venue-map' && parts.length === 1) {
+      // A manager's change of the venue map: its version goes up, and the public stream sends `venue_map.updated`.
+      const change = VenueMapControlSchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const changed = event.changeVenueMap(change.data);
+      return changed.ok ? answer(200, changed.value) : fromProblem(changed.problem);
     }
     if (method === 'POST' && parts[0] === 'stock' && parts[1] !== undefined && parts.length === 2) {
       // A manager's count of a shared stock item (`SEED.stock`): every entry linked to it shows it.

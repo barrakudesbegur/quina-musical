@@ -54,8 +54,12 @@ in its order:
   which prepares nothing: a card's ticket starts ready (`SEED.stations`).
 - **Shared stock items** (`SEED.stock`): Nestea 25 and Red Bull 48, each linked to the Refresc's variant and the
   Combinat's mixer, so both take from one count.
-- **Tables** (D406 ids): `k7m2q` 🌵, `3hx9d` 🎺, `p4w8n` 1, `z2c6f` 2, `m9t3r` 3, `8vbkj` 🌽, `a5e7g` Escenari 🎤,
-  `h6y2s` 4, in the areas «Carpa» and «Zona descoberta».
+- **Tables:** the Quina's venue map, version 1, no areas. 25 rectangular tables A1–E5 (D406 ids in `SEED.tables`;
+  `k7m2q` is B3 and `3hx9d` D4, which the e2e uses): columns A–E from left to right, rows 1–5 from the top, each 56 ×
+  52 map units, unturned, centred at x 40, 110, 180, 250, 320 and y 90, 142, 194, 246, 298, so a column's five tables
+  touch (one long table). The map is 360 × 388, with three landmarks drawn as bands (centre, size): «Premis» (icon
+  `prizes`, 92, 28, 168 × 40) and «Escenari» (`stage`, 268, 28, 168 × 40) above the tables, «Barra» (`bar`, 180,
+  360, 344 × 40) below. `GET …/tables` has the list (`id`, `label`, sorted by label) and the `map`.
 
 Categories carry comandes's token icons and tones; entries their sticker illustrations. No note is allowed, as on
 staging.
@@ -78,8 +82,10 @@ paid on the phone is refunded; an order also paid at the bar gets `cancelNeedsBa
 card entry PATCHed to under it is. Idempotency keys replay, refuse
 reuse with another body (`idempotencyKeyReused`) and in-flight duplicates (`idempotencyKeyInUse`); `If-Match` is
 required to cancel. Every change appends to the event log: the streams send it (a reconnect with `Last-Event-ID` gets
-what it missed, a connection that can't resume starts with a snapshot; a comment every 20 s), and so do the webhooks
-(one at a time in seq order, the same `webhook-id` on every retry, retried after 1, 2, 5, 10 and 30 s).
+what it missed, a connection that can't resume starts with a snapshot, the public one with `venueMapVersion`; a
+comment every 20 s), and so do the webhooks (one at a time in seq order, the same `webhook-id` on every retry, retried
+after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the public stream and no webhook
+(comandes's new event, ahead of the pinned contract).
 
 ## The control API
 
@@ -93,8 +99,9 @@ what it missed, a connection that can't resume starts with a snapshot; a comment
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |
 | `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "allowNotes"? }` | A manager's menu change, of any entry: the PATCH's fields and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
+| `POST /_mock/venue-map` `{ "remove"?: ["<tableId>"], "rename"?: { "<tableId>": "<label>" } }` | A manager's change of the venue map: those tables go (from the list and the map; an order to one is then `unknownTable`), those are renamed (labels stay unique, 1–24 characters). Its `version` goes up by one, even with an empty body, the public stream sends `venue_map.updated`, and the answer is the new table list. Unknown ids are refused. |
 | `POST /_mock/stock/<stockItemId>` `{ "remaining": 2 }` | A manager counts a shared stock item (`SEED.stock.nestea`, `SEED.stock.redBull`): every entry linked to it shows it. |
-| `POST /_mock/reset` | Back to the seed: the streams end (`event: done`) and reconnect to a snapshot. The orders still awaiting payment go, their intents cancelled (as when the mock stops), so the sandbox keeps none open. |
+| `POST /_mock/reset` | Back to the seed (the venue map too, version 1): the streams end (`event: done`) and reconnect to a snapshot. The orders still awaiting payment go, their intents cancelled (as when the mock stops), so the sandbox keeps none open. |
 | `GET /_mock/webhooks` | The webhook deliveries: type, seq, the order, attempts, status, and the receiver's last status and answer (its first 500 characters). |
 
 ## Stripe test mode

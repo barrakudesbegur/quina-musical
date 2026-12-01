@@ -131,7 +131,9 @@ export type LogEntry =
       readonly kind: 'readyBoard';
       readonly readyBoard: ReadyBoard;
       readonly change: { readonly kind: 'preparing' | 'ready' | 'gone'; readonly number: number };
-    };
+    }
+  /** The venue map changed: the public stream's `venue_map.updated` (no webhook). */
+  | { readonly seq: number; readonly at: string; readonly kind: 'venueMap'; readonly version: number };
 type Distribute<T> = T extends unknown ? Omit<T, 'seq' | 'at'> : never;
 export type NewLogEntry = Distribute<LogEntry>;
 
@@ -244,6 +246,12 @@ function ticketsOf(lines: readonly OrderLine[], at: string): Order['tickets'] {
   );
 }
 
+/** A manager's change of the venue map: tables removed (from the list and the map), tables renamed (id → label). */
+export interface VenueMapChange {
+  readonly remove?: readonly string[];
+  readonly rename?: Readonly<Record<string, string>>;
+}
+
 /** A manager's menu change: the PATCH's fields a secret key may send, and whether the entry takes a note. */
 export type ManagerPatch = MenuEntryPatch & { readonly allowNotes?: boolean };
 
@@ -278,6 +286,11 @@ export interface MockEvent {
   // The control API (a member's actions, and the manager's switches).
   control(orderId: string, action: ControlAction, reason?: string): Promise<Outcome<Order>>;
   setEvent(change: { readonly open?: boolean; readonly paused?: boolean; readonly message?: string }): EventState;
+  /**
+   * A manager's change of the venue map: its version goes up by one (with no change too) and the public stream sends
+   * `venue_map.updated`. Every id must be a table's, and labels stay unique (comandes's rule).
+   */
+  changeVenueMap(change: VenueMapChange): Outcome<Tables>;
   /** The event goes (a reset, the mock stopping): its timers stop, and the intents still waiting are cancelled. */
   close(): Promise<void>;
 }
@@ -300,7 +313,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
   const stock = new Map(seedStock().map((item) => [item.id, item]));
   /** What each order took from the stock items, given back when it's cancelled or expires. */
   const stockTaken = new Map<string, readonly ItemQuantity[]>();
-  const tables = seedTables();
+  let tables = seedTables();
   const customers = new Map<string, Customer>();
   const orders = new Map<string, Order>();
   /** Each payment's PaymentIntent and its client secret, by payment id. */
@@ -864,6 +877,33 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       const state = { status, customerOrdering };
       log({ kind: 'event', event: state });
       return state;
+    },
+
+    changeVenueMap(change) {
+      const known = new Set(tables.tables.map((table) => table.id));
+      const removed = new Set(change.remove ?? []);
+      const renamed = new Map(Object.entries(change.rename ?? {}));
+      const issues: { path: (string | number)[]; message: string }[] = [];
+      for (const [index, id] of (change.remove ?? []).entries()) {
+        if (!known.has(id)) issues.push({ path: ['body', 'remove', index], message: 'No such table' });
+      }
+      for (const id of renamed.keys()) {
+        if (!known.has(id) || removed.has(id)) issues.push({ path: ['body', 'rename', id], message: 'No such table' });
+      }
+      const kept = tables.tables.filter((table) => !removed.has(table.id)).map((table) => ({ ...table, label: renamed.get(table.id) ?? table.label }));
+      for (const [id, label] of renamed) {
+        if (kept.some((table) => table.label === label && table.id !== id)) issues.push({ path: ['body', 'rename', id], message: 'Another table has this label' });
+      }
+      if (issues.length > 0) return fail('validation', { issues });
+      const map = tables.map === undefined ? {} : { map: { ...tables.map, tables: tables.map.tables.filter((table) => !removed.has(table.id)) } };
+      tables = {
+        ...tables,
+        tables: kept.toSorted((a, b) => a.label.localeCompare(b.label, 'ca')),
+        version: tables.version + 1,
+        ...map,
+      };
+      log({ kind: 'venueMap', version: tables.version });
+      return { ok: true, value: tables };
     },
 
     async close() {

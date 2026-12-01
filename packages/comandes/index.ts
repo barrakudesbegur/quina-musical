@@ -26,6 +26,8 @@ export { entryLeft, hasPickOnSale, lineShortages, linesClaims, NO_STOCK_USE, pic
 export type { StockClaim, StockLine, StockPick, StockShortage, StockSource, StockUse } from './stock.ts';
 export { pickKey, quickPicks, wholePick } from './suggestions.ts';
 export type { SuggestionPick } from './suggestions.ts';
+export { LANDMARK_ICONS, landmarkIcon } from './venue.ts';
+export type { LandmarkIcon } from './venue.ts';
 
 export {
   AvailabilityInputSchema,
@@ -51,11 +53,14 @@ export {
   PublicEventSchema,
   PublicStreamEventSchema,
   TABLE_ID_PATTERN,
+  TABLE_SHAPES,
   TablesSchema,
+  VenueMapGeometrySchema,
   WEBHOOK_TYPES,
   WebhookPayloadSchema,
 } from './schemas.ts';
 export type {
+  Area,
   AreaSummary,
   Availability,
   AvailabilityInput,
@@ -75,6 +80,7 @@ export type {
   Illustration,
   IssuedCustomer,
   KnownProblemCode,
+  Landmark,
   Menu,
   MenuCombination,
   MenuEntry,
@@ -113,6 +119,8 @@ export type {
   Tables,
   UnpaidOrderLimits,
   ValidationIssue,
+  VenueMapGeometry,
+  VenueMapTable,
   WebhookPayload,
   WebhookType,
 } from './schemas.ts';

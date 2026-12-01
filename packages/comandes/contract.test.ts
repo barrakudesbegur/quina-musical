@@ -222,6 +222,10 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'updateMenuEntry.body.alcohol: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.allowNotes: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.stockLinks: not read': 'members only: no secret key’s scope allows it',
+  'listTables.map: not in the contract':
+    'ahead of the pin: comandes’s venue map geometry (the table map, 1 Dec 2026); moves to the contract with the next `npm run comandes:sync`',
+  'PublicStreamEvent<snapshot>.venueMapVersion: not in the contract':
+    'ahead of the pin: the venue map’s version in the snapshot, beside its `venue_map.updated` event (the table map, 1 Dec 2026); moves to the contract with the next `npm run comandes:sync`',
 };
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';

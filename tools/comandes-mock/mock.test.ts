@@ -1,6 +1,7 @@
 // The mock over HTTP, through packages/comandes's client, so both are proven together: the reads, placing orders
 // (paid now and at handover), the refusals in comandes's order, idempotency, cancels and their refunds, expiry, the
-// control API, the card entries' PATCH with the scoped secret key, both streams, CORS and the illustrations.
+// control API, the card entries' PATCH with the scoped secret key, both streams, the venue map and its changes, CORS
+// and the illustrations.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,12 +18,14 @@ import {
   type OrderLineInput,
   type PublicStreamEvent,
   type Result,
+  TABLE_ID_PATTERN,
 } from '../../packages/comandes/index.ts';
 import { verifyCustomerProof } from '../../packages/comandes/customer-proof.ts';
 import { defaultDesignDir } from './design.ts';
 import { allocateNumber } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
 import { startMock, type MockServer } from './server.ts';
+import { webhookBody } from './webhooks.ts';
 
 let mock: MockServer;
 let client: ComandesClient;
@@ -108,7 +111,7 @@ test('the reads parse with the client: the event, the menu, the tables', async (
     [SEED.stations.cartrons, SEED.cards.special.variantId],
   ]);
   const tables = valueOf(await client.listTables({ eventId }));
-  assert.deepEqual(tables.tables.find((table) => table.id === 'k7m2q')?.label, '🌵');
+  assert.deepEqual(tables.tables.find((table) => table.id === 'k7m2q')?.label, 'B3');
   assert.equal(problemCode(await client.getEvent({ eventId: 'evt_other' })), 'notFound');
 });
 
@@ -478,4 +481,84 @@ test('a card’s ticket starts ready at «Cartrons», which prepares nothing', a
   const { entryId, variantId } = SEED.cards.normal;
   const order = valueOf(await place({ ...cardOrder(entryId, variantId), paymentChoice: 'atHandover' })).order;
   assert.deepEqual(order.tickets.map((ticket) => [ticket.stationId, ticket.status]), [[SEED.stations.cartrons, 'ready']]);
+});
+
+test('the venue map: 25 tables A1–E5 in five long tables, the prizes, the stage and the bar, as GET /tables has it', async () => {
+  const tables = valueOf(await client.listTables({ eventId }));
+  const labels = ['A', 'B', 'C', 'D', 'E'].flatMap((column) => [1, 2, 3, 4, 5].map((row) => `${column}${String(row)}`));
+  assert.deepEqual(
+    tables.tables.map((table) => table.label),
+    labels,
+    'sorted by label',
+  );
+  assert.deepEqual([tables.areas, tables.version], [[], 1]);
+  const ids = tables.tables.map((table) => table.id);
+  assert.equal(new Set(ids).size, 25);
+  assert.ok(ids.every((id) => TABLE_ID_PATTERN.test(id)));
+  assert.deepEqual(Object.entries(SEED.tables).map(([, label]) => label), labels, 'SEED.tables, column by column');
+  const map = tables.map;
+  assert.ok(map !== undefined);
+  assert.deepEqual([map.width, map.height, map.areas], [360, 388, []]);
+  assert.deepEqual(map.tables.map((table) => table.id).toSorted(), ids.toSorted());
+  assert.ok(map.tables.every((table) => table.shape === 'rect' && table.rotation === 0 && table.width === 56 && table.height === 52));
+  assert.deepEqual(new Set(map.tables.map((table) => table.x)), new Set([40, 110, 180, 250, 320]));
+  assert.deepEqual(new Set(map.tables.map((table) => table.y)), new Set([90, 142, 194, 246, 298]));
+  const at = (id: string) => map.tables.find((table) => table.id === id);
+  assert.deepEqual([at('k7m2q')?.x, at('k7m2q')?.y, SEED.tables.k7m2q], [110, 194, 'B3']);
+  assert.deepEqual([at('3hx9d')?.x, at('3hx9d')?.y, SEED.tables['3hx9d']], [250, 246, 'D4']);
+  assert.deepEqual(
+    map.landmarks.map(({ id: _id, ...landmark }) => landmark),
+    [
+      { label: 'Premis', icon: 'prizes', x: 92, y: 28, width: 168, height: 40 },
+      { label: 'Escenari', icon: 'stage', x: 268, y: 28, width: 168, height: 40 },
+      { label: 'Barra', icon: 'bar', x: 180, y: 360, width: 344, height: 40 },
+    ],
+  );
+});
+
+test('a venue map change: tables removed and renamed, its version up, venue_map.updated on the public stream, no webhook', async () => {
+  const events: PublicStreamEvent[] = [];
+  const stream = client.streamEvent({ eventId, handlers: { onEvent: (event) => events.push(event) } });
+  await until(() => events.length === 1);
+  const first = events[0];
+  assert.ok(first?.type === 'snapshot');
+  assert.equal(first.venueMapVersion, 1);
+
+  const answered = await control('venue-map', { remove: ['j3c7d'], rename: { k7m2q: 'Taula B3' } });
+  assert.ok(typeof answered === 'object' && answered !== null && 'version' in answered);
+  assert.equal(answered.version, 2);
+  const tables = valueOf(await client.listTables({ eventId }));
+  assert.equal(tables.version, 2);
+  assert.equal(tables.tables.length, 24);
+  assert.equal(tables.tables.find((table) => table.id === 'k7m2q')?.label, 'Taula B3');
+  assert.equal(tables.tables.at(-1)?.id, 'k7m2q', 'sorted by its new label');
+  assert.ok(!tables.tables.some((table) => table.id === 'j3c7d'));
+  assert.equal(tables.map?.tables.length, 24);
+  assert.ok(!tables.map.tables.some((table) => table.id === 'j3c7d'));
+  await until(() => events.some((event) => event.type === 'venue_map.updated'));
+  const changed = events.find((event) => event.type === 'venue_map.updated');
+  assert.ok(changed?.type === 'venue_map.updated');
+  assert.equal(changed.version, 2);
+  stream.close();
+
+  const fresh: PublicStreamEvent[] = [];
+  const again = client.streamEvent({ eventId, handlers: { onEvent: (event) => fresh.push(event) } });
+  await until(() => fresh.length === 1);
+  assert.ok(fresh[0]?.type === 'snapshot');
+  assert.equal(fresh[0].venueMapVersion, 2, 'a fresh connection’s snapshot has the map’s version');
+  again.close();
+
+  assert.equal(problemCode(await place(await birraOrder({ handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'j3c7d' } } }))), 'unknownTable');
+  await control('venue-map');
+  assert.equal(valueOf(await client.listTables({ eventId })).version, 3, 'an empty change bumps it too');
+  for (const refused of [{ remove: ['zzzzz'] }, { rename: { j3c7d: 'E5' } }, { rename: { k7m2q: 'B4' } }, { rename: { k7m2q: ' ' } }, { remove: ['NOPE!'] }]) {
+    const response = await fetch(`${mock.origin}/_mock/venue-map`, { method: 'POST', body: JSON.stringify(refused) });
+    assert.equal(response.status, 400, JSON.stringify(refused));
+  }
+  assert.equal(valueOf(await client.listTables({ eventId })).version, 3, 'a refused change changes nothing');
+  assert.equal(webhookBody({ seq: 5, at: '2026-12-27T20:00:00.000Z', kind: 'venueMap', version: 2 }, eventId), null);
+
+  await control('reset');
+  const reset = valueOf(await client.listTables({ eventId }));
+  assert.deepEqual([reset.version, reset.tables.length, reset.map?.tables.length], [1, 25, 25]);
 });
