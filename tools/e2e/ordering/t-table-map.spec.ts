@@ -4,7 +4,7 @@
 // ↓ from the bottom row into «Un altre lloc», Enter or Space pick), «Un altre lloc» (the gold goes at once, saved 300 ms
 // after the last key or when the field is left, Enter closes, a long place cut in the row), «Treu la taula» (nothing
 // moves); the Cistella's «Te la portem» and its destination line («Digues on ets» ringing the line red, the map as «On
-// t'ho portem?», a table or a typed place saved and ordered there, «A la barra» a pickup); and the venue map changing
+// t'ho portem?», a table or a typed place saved and ordered there, «A la barra» a pickup with the line dimmed); and the venue map changing
 // live (`venue_map.updated`: an open picker redraws in place, a saved table removed becomes none). The picker's own
 // tests at 390×844 and 360×780; the Cistella's at 390×844. No console error or warning on any of them.
 //   npm run test:e2e:ordering -- t-table-map
@@ -387,7 +387,7 @@ test('the Cistella with nowhere saved: «Digues on ets» rings the line red; the
   const logs = watch(page);
   await openCistella(page, {});
   await expect(page.getByRole('radio', { name: 'Te la portem', exact: true })).toBeChecked();
-  await expect(line(page)).toHaveAttribute('data-shown');
+  await expect(line(page)).not.toHaveAttribute('data-dimmed');
   await expect(line(page)).toContainText('Tria on ets');
   await expect(line(page)).not.toContainText('Canvia');
   await expect(orderButton(page)).toHaveText(/Digues on ets/u);
@@ -450,7 +450,7 @@ test('the Cistella, a place typed: «vora la porta» on the line, saved, and the
   expect(logs).toEqual([]);
 });
 
-test('the Cistella, «A la barra»: the line fades out but keeps its space (the card under it stays put), and the order is a pickup', async ({ page }) => {
+test('the Cistella, «A la barra»: the line stays, dimmed (nothing moves); a tap on it picks «Te la portem» and opens the map; the order is a pickup', async ({ page }) => {
   const logs = watch(page);
   await openCistella(page, {});
   await expect(orderButton(page)).toHaveText(/Digues on ets/u);
@@ -459,23 +459,33 @@ test('the Cistella, «A la barra»: the line fades out but keeps its space (the 
   await atBar.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   const before = await atBar.boundingBox();
+  const lineBefore = await line(page).boundingBox();
   expect(before).not.toBeNull();
   await atBar.tap();
   await expect(page.getByRole('radio', { name: 'A la barra', exact: true })).toBeChecked();
-  await expect(line(page)).not.toHaveAttribute('data-shown');
-  await expect(line(page)).toBeHidden();
-  await expect(line(page)).toHaveCount(1);
-  await page.waitForTimeout(300);
-  expect(await atBar.boundingBox()).toEqual(before);
-  await shot(page, '25-cistella-at-bar');
-  // Back to «Te la portem»: the line again, in the same place.
-  await handoverCard(page, 'Te la portem').tap();
+  // Always there: dimmed, still a button that says what it does.
   await expect(line(page)).toBeVisible();
-  await expect(line(page)).toContainText('Tria on ets');
+  await expect(line(page)).toHaveAttribute('data-dimmed');
+  await expect(line(page)).toHaveAccessibleName('Te la portem: Tria on ets');
+  await expect(orderButton(page)).not.toHaveText(/Digues on ets/u);
   await page.waitForTimeout(300);
+  expect(await line(page).evaluate((el) => getComputedStyle(el.querySelector('.destination__piece') ?? el).opacity)).toBe('0.55');
   expect(await atBar.boundingBox()).toEqual(before);
+  expect(await line(page).boundingBox()).toEqual(lineBefore);
+  await shot(page, '25-cistella-at-bar');
+  // A tap on the dimmed line: «Te la portem» chosen, and the map opens over the bar drawer.
+  await line(page).tap();
+  await expect(page.getByRole('radio', { name: 'Te la portem', exact: true })).toBeChecked();
+  await expect(page.locator('.drawer--taula[open] [data-testid="table-picker"]')).toHaveAttribute('data-context', 'delivery');
+  await page.waitForTimeout(400);
+  await shot(page, '26-at-bar-line-opens-map');
+  await page.locator('.drawer--taula[open] .sheet__back').tap();
+  await expect(page.locator('.drawer--taula[open]')).toHaveCount(0);
+  await expect(line(page)).not.toHaveAttribute('data-dimmed');
+  expect(await atBar.boundingBox()).toEqual(before);
+  // «A la barra» again: a pickup, nothing saved.
   await atBar.tap();
-  await expect(line(page)).toBeHidden();
+  await expect(line(page)).toHaveAttribute('data-dimmed');
   const order = await placed(page);
   expect(order.handover).toEqual({ kind: 'pickup' });
   expect(await kept(page)).toEqual({ table: null, place: null });

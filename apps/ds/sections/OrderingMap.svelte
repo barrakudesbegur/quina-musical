@@ -85,6 +85,7 @@
   const LINES = [O.pickWhere, O.atTable('B3'), 'Al costat de l’escenari, vora la porta'];
   let lineAt = $state(1);
   let lineRing = $state(false);
+  let lineDimmed = $state(false);
   function ring(): void {
     lineRing = true;
     setTimeout(() => (lineRing = false), 1000);
@@ -183,14 +184,22 @@
     {@render cell('one line: the old value rises out as the new one rises in (260 ms, 120 ms after the drawer starts to leave); a long place ends in an ellipsis', r1)}
     {#snippet r2()}
       <div class="ds-ordering__stack">
-        <DestinationLine text={LINES[lineAt % LINES.length] ?? ''} empty={lineAt % LINES.length === 0} shown ring={lineRing} onopen={() => lineAt++} />
+        <DestinationLine text={LINES[lineAt % LINES.length] ?? ''} empty={lineAt % LINES.length === 0} dimmed={lineDimmed} ring={lineRing} onopen={() => (lineDimmed ? (lineDimmed = false) : lineAt++)} />
         <div class="ds-ordering__buttons">
           <Button color="grey" size="xs" label="Canvia" onclick={() => lineAt++} />
           <Button color="grey" size="xs" label="Digues on ets (anella)" onclick={ring} />
+          <Button color="grey" size="xs" label={lineDimmed ? 'Te la portem' : 'A la barra (atenuada)'} onclick={() => (lineDimmed = !lineDimmed)} />
         </div>
       </div>
     {/snippet}
-    {@render cell('the destination line (map-pin): a table, a typed place (two lines at most; the box always keeps two lines, so nothing under it moves), or «Tria on ets ›»; the missing pick’s red ring', r2)}
+    {@render cell('the destination line (map-pin): a table, a typed place (two lines at most; the box always keeps two lines, so nothing under it moves), or «Tria on ets ›»; the missing pick’s red ring; dimmed with «A la barra» picked (a tap there picks «Te la portem» and opens the map)', r2)}
+    {#snippet r3()}
+      <div class="ds-ordering__stack">
+        <DestinationLine text={O.atTable('B3')} empty={false} dimmed ring={false} onopen={() => {}} />
+        <DestinationLine text={O.pickWhere} empty dimmed ring={false} onopen={() => {}} />
+      </div>
+    {/snippet}
+    {@render cell('dimmed (destination-dim): «A la barra» picked, the piece at 0.55 with no press travel, still a button named «Te la portem: A la taula B3»; always laid out, so nothing moves when the pick changes', r3)}
   </div>
 </section>
 

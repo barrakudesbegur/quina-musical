@@ -64,6 +64,8 @@ export const O = {
   atTable: (t: string) => `A la taula ${t}`,
   /** The destination line with nothing saved: it opens the picker. */
   pickWhere: 'Tria on ets',
+  /** The destination line's name while «A la barra» is picked: a tap picks «Te la portem» and opens the map. */
+  deliverTo: (where: string) => `Te la portem: ${where}`,
   atBar: 'A la barra',
   atBarSub: 'Et cridem pel número',
   nameTitle: 'Com et cridem?',

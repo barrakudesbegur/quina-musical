@@ -514,13 +514,15 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   Toast isn't needed: «+» on the menu puts it back in one tap.
 - **Com t'ho donem?** (Q12's (a), the user, 1 Dec) Two RadioCards: «Te la portem» (the table icon; chosen first, Q4)
   and «A la barra» («Et cridem pel número», the glass).
-  - **The destination line** sits under «Te la portem» while it's picked: a navy piece with the `map-pin` icon and the
-    phone's destination, «A la taula B3 · Canvia ›», a typed place (two lines at most, its box always two lines high),
+  - **The destination line** is always under «Te la portem», whichever card is picked: a navy piece with the `map-pin`
+    icon and the phone's destination, «A la taula B3 · Canvia ›», a typed place (two lines at most, its box always two lines high),
     or «Tria on ets ›» with nowhere saved. A tap opens the table map (§ 4.9) stacked over the bar drawer, titled
     «On t'ho portem?», without «Treu la taula». A pick or a typed place there is the phone's destination too, and
     the line rolls to it as the map starts to leave (`table-saved`).
-  - With «A la barra» picked the line fades out but keeps its space, so «A la barra» never moves under the finger
-    (the no-layout-shift rule; it fades back with «Te la portem»).
+  - With «A la barra» picked the line is dimmed (the piece at 0.55, no press travel: `destination-dim`) and still a
+    button: a tap picks «Te la portem» and opens the map, and its name says so («Te la portem: A la taula B3»).
+    Nothing appears or goes, so nothing moves (the user, 1 Dec: a reserved empty space looked broken). The order
+    button and the missing-pick ring ignore it then.
   - **Nowhere saved:** the order button reads «Digues on ets» (disabled); a tap on it shakes it (`refused-tap`) and
     gives the line the red missing-pick ring for 1 s, as `choice-pick`'s missing group, scrolling it into view.
   - «En un altre lloc», «A una taula» and «Canviar taula» are gone: a typed place is the map's «Un altre lloc».
@@ -1132,6 +1134,7 @@ label, `{x}` an amount.
 | `deliver` | Te la portem | RadioCard (Q12's (a)) |
 | `atTable(t)` | A la taula {t} | Its destination line, a table saved |
 | `pickWhere` | Tria on ets | Its destination line, nowhere saved |
+| `deliverTo(where)` | Te la portem: {where} | The dimmed line's name with «A la barra» picked (a tap picks «Te la portem») |
 | `edit` | Canvia | Its destination line, beside the chevron |
 | `atBar` | A la barra | RadioCard |
 | `atBarSub` | Et cridem pel número | Its sub |

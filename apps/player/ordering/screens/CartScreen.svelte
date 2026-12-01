@@ -1,9 +1,9 @@
 <script lang="ts">
   // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8): the cart and the checkout on one page.
   // - The lines (CartLine): the stepper, «Canvia» (the product page on that line), and each line's problem with its fix.
-  // - «Com t'ho donem?» (Q12's (a)): «Te la portem» (chosen first: Q4) with its destination line under it, the phone's
-  //   saved table or place («A la taula B3 · Canvia ›», or «Tria on ets ›»), which opens the table map; or «A la
-  //   barra». With nowhere saved the order button reads «Digues on ets», and a tap on it rings the line red for 1 s.
+  // - «Com t'ho donem?» (Q12's (a)): «Te la portem» (chosen first: Q4) with its destination line always under it, the
+  //   phone's saved table or place («A la taula B3 · Canvia ›», or «Tria on ets ›»), which opens the table map (dimmed
+  //   with «A la barra» picked, where a tap also picks «Te la portem»); or «A la barra». With nowhere saved the order button reads «Digues on ets», and a tap on it rings the line red for 1 s.
   //   «Com et cridem?», optional.
   // - «Com pagues?»: Apple Pay, Google Pay (each where it works on this phone) and «Targeta» (all hidden while card
   //   payments are off), or «En rebre-ho» (only where the event allows unpaid orders; disabled with its reason past the
@@ -471,9 +471,11 @@
             bind:element={destinationLine}
             text={destinationText}
             empty={store.destination === null}
-            shown={handover === 'delivery'}
+            dimmed={handover !== 'delivery'}
             ring={ringLine}
             onopen={() => {
+              // Dimmed under «A la barra», a tap on the line chooses «Te la portem» too.
+              if (handover !== 'delivery') pickHandover('delivery');
               nav.openTablePicker();
             }}
           />
