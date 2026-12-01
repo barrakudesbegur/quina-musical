@@ -270,13 +270,13 @@ test('the public stream: a fresh connection after reading the menu reads nothing
   assert.equal(pub.lastEventId, undefined, 'no event position: a fresh connection');
   s.store.add(beer, 2);
   const reads = s.fake.named('getMenu').length;
-  pub.handlers.onEvent({ type: 'snapshot', seq: 12, at: '2026-12-27T20:00:00.000Z', event: { status: 'open', customerOrdering: { paused: true } }, readyBoard: { ready: [], preparing: [] } });
+  pub.handlers.onEvent({ type: 'snapshot', seq: 12, at: '2026-12-27T20:00:00.000Z', event: { status: 'open', customerOrdering: { paused: true } }, readyBoard: { ready: [], preparing: [] }, venueMapVersion: 1 });
   assert.equal(s.fake.named('getMenu').length, reads, 'the menu was read for this connection');
   assert.deepEqual(s.store.block, { kind: 'orderingPaused' });
   pub.handlers.onEvent({ type: 'menu.entry_updated', seq: 13, at: '2026-12-27T20:01:00.000Z', entry: { ...cervesa, variants: [{ id: 'var_cervesa', name: 'Cervesa', priceCents: 300 }] } });
   assert.equal(s.store.cartView.totalCents, 600);
   assert.equal(s.store.cartView.priceChanged, true);
-  pub.handlers.onEvent({ type: 'snapshot', seq: 40, at: '2026-12-27T20:02:00.000Z', event: { status: 'open', customerOrdering: { paused: false } }, readyBoard: { ready: [], preparing: [] } });
+  pub.handlers.onEvent({ type: 'snapshot', seq: 40, at: '2026-12-27T20:02:00.000Z', event: { status: 'open', customerOrdering: { paused: false } }, readyBoard: { ready: [], preparing: [] }, venueMapVersion: 1 });
   assert.equal(s.fake.named('getMenu').length, reads + 1, 'a later snapshot past the menu\'s position: one GET');
 });
 
@@ -376,17 +376,17 @@ test('the snapshot says the map is newer than the copy: read again; the picker o
   const pub = s.fake.streams.find((x) => x.kind === 'public');
   assert.ok(pub);
   const reads = s.fake.named('listTables').length;
-  const snapshot = (seq: number, venueMapVersion?: number) => ({
+  const snapshot = (seq: number, venueMapVersion: number) => ({
     type: 'snapshot',
     seq,
     at: '2026-12-27T20:00:00.000Z',
     event: { status: 'open', customerOrdering: { paused: false } },
     readyBoard: { ready: [], preparing: [] },
-    ...(venueMapVersion === undefined ? {} : { venueMapVersion }),
+    venueMapVersion,
   });
-  pub.handlers.onEvent(snapshot(30));
+  pub.handlers.onEvent(snapshot(30, 1));
   pub.handlers.onEvent(snapshot(31, 1));
-  assert.equal(s.fake.named('listTables').length, reads, 'today’s comandes (no version), or the same version: nothing read');
+  assert.equal(s.fake.named('listTables').length, reads, 'the same version: nothing read');
   version = 4;
   pub.handlers.onEvent(snapshot(32, 4));
   await s.store.loadTables();

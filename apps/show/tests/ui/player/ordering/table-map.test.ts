@@ -71,8 +71,8 @@ test("the plan: comandes's map with the list's labels, names for screen readers,
   assert.deepEqual(LANDMARK_LINE_ICONS, { stage: 'music', prizes: 'gift', bar: 'glass', entrance: 'map-pin', wc: 'map-pin', pin: 'map-pin' });
 });
 
-test('the empty state: no map yet (a comandes that doesn’t send it), or a map with no table on it', () => {
-  assert.equal(venuePlan(TABLES), null);
+test('the empty state: a map with no table on it, or a list that names none of the map’s tables', () => {
+  assert.notEqual(venuePlan(TABLES), null, 'the shared fixture’s map has its four tables');
   assert.equal(venuePlan({ ...MAPPED, map: { width: 360, height: 388, tables: [], landmarks: [], areas: [] } }), null);
   assert.equal(venuePlan({ ...MAPPED, tables: [] }), null, 'the list names none of the map’s tables');
 });

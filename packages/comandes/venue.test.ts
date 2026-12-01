@@ -33,10 +33,8 @@ const tableList = {
   version: 3,
 };
 
-test('the table list without a map parses, as comandes sends it today', () => {
-  const parsed = TablesSchema.parse(tableList);
-  assert.deepEqual(parsed, tableList);
-  assert.ok(!('map' in parsed));
+test('a table list without a map is refused: comandes sends one on both environments since 2a89b89', () => {
+  assert.equal(TablesSchema.safeParse(tableList).success, false);
 });
 
 test('the table list with a map: landmarks with and without a size, areas, and an unknown table shape read as unknown', () => {
@@ -56,7 +54,7 @@ test('the table list with a map: landmarks with and without a size, areas, and a
   };
   const parsed = TablesSchema.parse({ ...tableList, map });
   assert.deepEqual(
-    parsed.map?.tables.map((table) => table.shape),
+    parsed.map.tables.map((table) => table.shape),
     ['rect', 'round', 'unknown'],
   );
   assert.deepEqual(parsed.map.landmarks, map.landmarks);

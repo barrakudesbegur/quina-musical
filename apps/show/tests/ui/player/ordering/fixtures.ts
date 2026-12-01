@@ -89,6 +89,19 @@ export const TABLES: Tables = {
     { id: 'area_fora', label: 'Zona descoberta' },
   ],
   version: 1,
+  // comandes sends the venue map with the list (a map with these four tables placed, and the Carpa's rectangle).
+  map: {
+    width: 360,
+    height: 200,
+    tables: [
+      { id: 'k7m2q', shape: 'rect', x: 40, y: 60, width: 56, height: 52, rotation: 0 },
+      { id: 'p4w8n', shape: 'rect', x: 110, y: 60, width: 56, height: 52, rotation: 0 },
+      { id: 'h6y2s', shape: 'round', x: 250, y: 60, width: 52, height: 52, rotation: 0 },
+      { id: 'z2c6f', shape: 'rect', x: 180, y: 150, width: 56, height: 52, rotation: 0 },
+    ],
+    landmarks: [],
+    areas: [{ id: 'area_carpa', label: 'Carpa', x: 4, y: 20, width: 150, height: 80 }],
+  },
 };
 
 /** A typed order (the wire's, parsed as the client would). */

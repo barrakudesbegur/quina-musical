@@ -538,10 +538,8 @@ export class OrderingStore {
               if (this.event !== null) this.event = withEventState(this.event, event.event);
               if (menuStale(this.menu, event.seq, this.menuForConnection)) void this.loadMenu();
               this.menuForConnection = false;
-              if (event.venueMapVersion !== undefined) {
-                this.venueMapVersion = event.venueMapVersion;
-                if (tablesStale(this.tables, event.venueMapVersion)) this.venueMapChanged(event.venueMapVersion);
-              }
+              this.venueMapVersion = event.venueMapVersion;
+              if (tablesStale(this.tables, event.venueMapVersion)) this.venueMapChanged(event.venueMapVersion);
               return;
             case 'venue_map.updated':
               this.venueMapChanged(event.version);

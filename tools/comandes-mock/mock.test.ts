@@ -497,7 +497,6 @@ test('the venue map: 25 tables A1–E5 in five long tables, the prizes, the stag
   assert.ok(ids.every((id) => TABLE_ID_PATTERN.test(id)));
   assert.deepEqual(Object.entries(SEED.tables).map(([, label]) => label), labels, 'SEED.tables, column by column');
   const map = tables.map;
-  assert.ok(map !== undefined);
   assert.deepEqual([map.width, map.height, map.areas], [360, 388, []]);
   assert.deepEqual(map.tables.map((table) => table.id).toSorted(), ids.toSorted());
   assert.ok(map.tables.every((table) => table.shape === 'rect' && table.rotation === 0 && table.width === 56 && table.height === 52));
@@ -533,7 +532,7 @@ test('a venue map change: tables removed and renamed, its version up, venue_map.
   assert.equal(tables.tables.find((table) => table.id === 'k7m2q')?.label, 'Taula B3');
   assert.equal(tables.tables.at(-1)?.id, 'k7m2q', 'sorted by its new label');
   assert.ok(!tables.tables.some((table) => table.id === 'j3c7d'));
-  assert.equal(tables.map?.tables.length, 24);
+  assert.equal(tables.map.tables.length, 24);
   assert.ok(!tables.map.tables.some((table) => table.id === 'j3c7d'));
   await until(() => events.some((event) => event.type === 'venue_map.updated'));
   const changed = events.find((event) => event.type === 'venue_map.updated');
@@ -560,5 +559,5 @@ test('a venue map change: tables removed and renamed, its version up, venue_map.
 
   await control('reset');
   const reset = valueOf(await client.listTables({ eventId }));
-  assert.deepEqual([reset.version, reset.tables.length, reset.map?.tables.length], [1, 25, 25]);
+  assert.deepEqual([reset.version, reset.tables.length, reset.map.tables.length], [1, 25, 25]);
 });

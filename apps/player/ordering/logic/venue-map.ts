@@ -18,10 +18,9 @@ export const LANDMARK_LINE_ICONS: Readonly<Record<LandmarkIcon, IconName>> = {
   pin: 'map-pin',
 };
 
-/** The plan to draw, or null when there's nothing to pick on it (no map, or no table on it): the empty state. */
+/** The plan to draw, or null when there's nothing to pick on it (no table on the map): the empty state. */
 export function venuePlan(tables: Tables): Plan | null {
   const map = tables.map;
-  if (map === undefined) return null;
   const labels = new Map(tables.tables.map((table) => [table.id, table.label]));
   const pieces = map.tables.flatMap((table) => {
     // A table on the map that the list doesn't name isn't one a customer can pick.

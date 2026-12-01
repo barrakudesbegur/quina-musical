@@ -1,6 +1,6 @@
 // The two streams through the client against a fake SSE server: frames as the contract sends them, replays dropped
-// by seq, a snapshot always taken, every public message comandes sends today read beside the venue map's (ahead of
-// the pin) on one connection, a message that doesn't parse answered with a fresh connection (no Last-Event-ID, so
+// by seq, a snapshot always taken, every public message comandes sends (the venue map's included) read on one
+// connection, a snapshot without the map's version refused, a message that doesn't parse answered with a fresh connection (no Last-Event-ID, so
 // comandes starts over with a snapshot), `done` and `error` frames answered with a resuming reconnect, and a 401 that
 // stops the stream with its problem.
 import assert from 'node:assert/strict';
@@ -71,7 +71,14 @@ function until(check: () => boolean, ms = 2000): Promise<void> {
 }
 
 const eventState = { status: 'open', customerOrdering: { paused: false } };
-const snapshot = (seq: number) => ({ type: 'snapshot', seq, at: AT, event: eventState, readyBoard: { ready: [], preparing: [] } });
+const snapshot = (seq: number, venueMapVersion = 1) => ({
+  type: 'snapshot',
+  seq,
+  at: AT,
+  event: eventState,
+  readyBoard: { ready: [], preparing: [] },
+  venueMapVersion,
+});
 
 test('the public stream: a snapshot, then events in order, replays dropped, unknown types delivered as unknown', async () => {
   const { client, connections } = sseServer();
@@ -107,11 +114,8 @@ test('the public stream: a snapshot, then events in order, replays dropped, unkn
   await until(() => statuses.at(-1) === 'stopped');
 });
 
-/**
- * Every public message comandes sends today (no `venueMapVersion` in its snapshot), then the venue map's, which quina
- * reads ahead of the pinned contract (the table map, 1 Dec 2026): quina ships first, so it must read both.
- */
-const TODAYS_PUBLIC_MESSAGES = [
+/** Every public message comandes sends (2a89b89 on both environments since 1 Dec 2026), then the venue map's. */
+const PUBLIC_MESSAGES = [
   snapshot(10),
   { type: 'event.updated', seq: 11, at: AT, event: { ...eventState, customerOrdering: { paused: true, message: 'La barra està plena' } } },
   { type: 'menu.entry_updated', seq: 12, at: AT, entry: combinat },
@@ -120,10 +124,10 @@ const TODAYS_PUBLIC_MESSAGES = [
 ] as const;
 const VENUE_MAP_MESSAGES = [
   { type: 'venue_map.updated', seq: 15, at: AT, version: 2 },
-  { ...snapshot(16), venueMapVersion: 2 },
+  snapshot(16, 2),
 ] as const;
 
-test('old messages and the new venue map ones both parse: each delivered as its own type, on one connection', async () => {
+test('every public message parses, the venue map ones included: each delivered as its own type, on one connection', async () => {
   const { client, connections } = sseServer();
   const events: PublicStreamEvent[] = [];
   const statuses: StreamStatus['kind'][] = [];
@@ -132,7 +136,7 @@ test('old messages and the new venue map ones both parse: each delivered as its 
     handlers: { onEvent: (event) => events.push(event), onStatus: (status) => statuses.push(status.kind) },
   });
   await until(() => connections.length === 1);
-  for (const message of [...TODAYS_PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES]) nth(connections, 0).write(frame(message.seq, message));
+  for (const message of [...PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES]) nth(connections, 0).write(frame(message.seq, message));
   await until(() => events.length === 7);
   assert.deepEqual(
     events.map((event) => [event.type, event.seq]),
@@ -147,7 +151,8 @@ test('old messages and the new venue map ones both parse: each delivered as its 
     ],
   );
   const first = nth(events, 0);
-  assert.ok(first.type === 'snapshot' && !('venueMapVersion' in first), 'today’s snapshot, without the map’s version');
+  assert.ok(first.type === 'snapshot');
+  assert.equal(first.venueMapVersion, 1);
   const mapChanged = nth(events, 5);
   assert.ok(mapChanged.type === 'venue_map.updated');
   assert.equal(mapChanged.version, 2);
@@ -162,13 +167,18 @@ test('old messages and the new venue map ones both parse: each delivered as its 
   await until(() => statuses.at(-1) === 'stopped');
 });
 
-test('old messages and the new venue map ones both parse with PublicStreamEventSchema', () => {
-  for (const message of [...TODAYS_PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES]) {
+test('every public message parses with PublicStreamEventSchema', () => {
+  for (const message of [...PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES]) {
     const parsed = PublicStreamEventSchema.safeParse(message);
     assert.ok(parsed.success, `${message.type} ${String(message.seq)}: ${JSON.stringify(parsed.error?.issues)}`);
     assert.equal(parsed.data.type, message.type);
   }
   assert.deepEqual(PublicStreamEventSchema.parse(VENUE_MAP_MESSAGES[0]), VENUE_MAP_MESSAGES[0]);
+});
+
+test('a snapshot without the venue map’s version is refused (comandes sends it on both environments)', () => {
+  const { venueMapVersion: _, ...old } = snapshot(10);
+  assert.equal(PublicStreamEventSchema.safeParse(old).success, false);
 });
 
 test('a reconnect resumes with Last-Event-ID; done and error frames reconnect', async () => {

@@ -895,12 +895,12 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         if (kept.some((table) => table.label === label && table.id !== id)) issues.push({ path: ['body', 'rename', id], message: 'Another table has this label' });
       }
       if (issues.length > 0) return fail('validation', { issues });
-      const map = tables.map === undefined ? {} : { map: { ...tables.map, tables: tables.map.tables.filter((table) => !removed.has(table.id)) } };
+      const map = { ...tables.map, tables: tables.map.tables.filter((table) => !removed.has(table.id)) };
       tables = {
         ...tables,
         tables: kept.toSorted((a, b) => a.label.localeCompare(b.label, 'ca')),
         version: tables.version + 1,
-        ...map,
+        map,
       };
       log({ kind: 'venueMap', version: tables.version });
       return { ok: true, value: tables };

@@ -36,21 +36,6 @@ function unknownKind(known: readonly string[]) {
   );
 }
 
-/**
- * Fields the contract now requires but a comandes deployed before them doesn't send yet: read as optional, because
- * quina deploys first (the table map, 1 Dec 2026: `Tables.map` and the public snapshot's `venueMapVersion`). A
- * required one would fail the whole answer, and a snapshot that doesn't parse makes the stream start over and over.
- * contract.test.ts lets exactly these read looser than the contract; make them required once comandes's production
- * sends them.
- */
-export const SENT_SINCE_PIN = new WeakSet<z.core.$ZodType>();
-
-function sentSincePin<T extends z.core.$ZodType>(schema: T) {
-  const optional = z.exactOptional(schema);
-  SENT_SINCE_PIN.add(optional);
-  return optional;
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Primitives (contract › primitives.ts). Ids are opaque: read as non-empty strings.
 
@@ -461,14 +446,14 @@ export type VenueMapGeometry = z.infer<typeof VenueMapGeometrySchema>;
 
 /**
  * `GET /events/{eventId}/tables`: the event's tables and areas, sorted by label, and the venue map to draw them on.
- * `version` is the venue map's (1 before any map). `map` reads as optional: a comandes deployed before it sends none
- * (`SENT_SINCE_PIN`), and the picker shows its empty state.
+ * `version` is the venue map's (1 before any map), and `map` is where each table, landmark and area is (a venue with no
+ * map has no tables on it, and the picker shows its empty state).
  */
 export const TablesSchema = z.object({
   tables: z.array(TableSummarySchema),
   areas: z.array(AreaSummarySchema),
   version: Version,
-  map: sentSincePin(VenueMapGeometrySchema),
+  map: VenueMapGeometrySchema,
 });
 export type Tables = z.infer<typeof TablesSchema>;
 
@@ -1066,8 +1051,8 @@ export const PublicStreamEventSchema = z.union([
     at: Timestamp,
     event: EventStateSchema,
     readyBoard: ReadyBoardSchema,
-    /** The venue map's version now (`Tables.version`); read as optional: a comandes deployed before it sends none. */
-    venueMapVersion: sentSincePin(Version),
+    /** The venue map's version now (`Tables.version`): if the phone's copy is older, it reads the tables again. */
+    venueMapVersion: Version,
   }),
   z.object({ type: z.literal('event.updated'), seq: Seq, at: Timestamp, event: EventStateSchema }),
   /** The entry as it is now. Entries hidden from customers are never sent. */

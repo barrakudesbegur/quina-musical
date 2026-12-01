@@ -30,11 +30,7 @@ npm run comandes:sync -- --check           # the vendored files match the pin
 The deliberate differences are listed in `DIFFERENCES` in contract.test.ts: quina sends the customer's subset of the
 inputs (no custom amounts, give-aways or on-the-spot handovers; `paymentChoice` and `expectedTotalCents` required),
 the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
-members-only `history`. Separately, fields the contract requires but a comandes deployed before them doesn't send
-yet are read as optional (schemas.ts `SENT_SINCE_PIN`): quina deploys first, a missing required field would fail the
-whole answer, and a public snapshot that didn't parse would make the stream start over and over. Today they are the
-venue map's `Tables.map` and the snapshot's `venueMapVersion` (comandes 2a89b89, 1 Dec 2026); make them required once
-comandes's production sends them.
+members-only `history`.
 
 comandes's own typed client (`packages/client`, 5f73dc1) was weighed against this one on 30 Nov, and quina keeps its
 own. That client rejects a whole answer on any new enum value or union member, so a phone already in use would break
@@ -130,7 +126,7 @@ IETF draft's Structured Field string) and `If-Match: "<version>"`.
 |---|---|---|
 | `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `seller?`, `notices`, `stripe?` (absent while card payments are off: hide «Pagar ara») |
 | `getMenu({ eventId })` | `GET …/menu` | `Menu`: `categories` (`icon?`, `tone?`) and `entries`, in display order |
-| `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` (the venue map's, 1 before any map), `map?` (`VenueMapGeometry`, the venue map in map units, read as optional until comandes's production sends it: `width`, `height`, `tables` (`TableGeometry { id, shape, x, y, width, height, rotation }`) centred and turned clockwise about the centre, a shape this client doesn't know read as `'unknown'`; `landmarks { id, label, x, y, icon?, width?, height? }`; `areas { id, label, x, y, width, height }` from their top-left corner) |
+| `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` (the venue map's, 1 before any map), `map` (`VenueMapGeometry`, the venue map in map units: `width`, `height`, `tables` (`TableGeometry { id, shape, x, y, width, height, rotation }`) centred and turned clockwise about the centre, a shape this client doesn't know read as `'unknown'`; `landmarks { id, label, x, y, icon?, width?, height? }`; `areas { id, label, x, y, width, height }` from their top-left corner) |
 | `createCustomer({ eventId, idempotencyKey })` | `POST …/customers` | `IssuedCustomer { customerId, token, customerProof }`. Optional: the first order creates one |
 | `getMyCustomer({ eventId, customerToken })` | `GET …/customers/me` | `CustomerIdentity { customerId, customerProof }`: for a phone that has a token but lost the proof, or after comandes rotated quina's `cpr_` key |
 | `createOrder({ eventId, order, customerToken?, idempotencyKey })` | `POST …/orders` | `OrderCreated { order, customer?, payment? }` |

@@ -41,7 +41,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
     - production «Quina Musical» (`quina-2026`): map version 2, B3 is `s0gmy`;
     - staging «Quina Musical (prova)»: version 3, B3 is `mvk5q`. Its old test tables 1–12 and 🌵 and the «Carpa» area are retired, so the mock's `k7m2q` is only the mock's B3 now.
   - Production «Assaig» was closed on 1 Dec at the user's choice; the deploy guard refuses while any event is open. Before the 22 Dec rehearsal: reopen it («Tornar-lo a obrir»), then copy the map from «Quina Musical» in its «Mapa del recinte», so both events share the table ids.
-  - Follow-up: make `Tables.map` and the snapshot's `venueMapVersion` required in packages/comandes (they're `SENT_SINCE_PIN`), now that both comandes environments send them.
+  - Done the same morning: `Tables.map` and the snapshot's `venueMapVersion` are required in packages/comandes, as in the contract (the looser `SENT_SINCE_PIN` reading is gone).
 - **The user is trying the UI** and will send more changes. Built on 30 Nov, late (`06d1ada9`): the sticker's 160 ms crossfade, «Com pagues?» with the method's own button, Admin's «Entorn».
 - **For the Orchestrator's decision log (not sent yet: no Orchestrator session was live on 30 Nov, late; quina-musical-29 isn't it):** the user's three asks of 30 Nov, built as above: the sticker crossfade («crossfade opacity quickly, not scale down and up»), the player picking the method with each method's own button, and Admin's «Proves» / «Producció».
 - **Also for the Orchestrator (not sent yet): the table map, 30 Nov (late), from session quina-musical-af.**
@@ -99,4 +99,4 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 - **Test environments:**
   - the local comandes is `npm run comandes:mock` (`--stripe` for real sandbox payments through the logged-in Stripe CLI, whose logins last about 2 h);
   - comandes staging's CORS allows http://localhost and 127.0.0.1 on ports 5173, 4173 and 8787.
-- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`), at comandes 2a89b89 since 1 Dec (the venue map, the give-away reasons, all mirrored). `Tables.map` and the snapshot's `venueMapVersion` read as optional until comandes's production sends them (schemas.ts `SENT_SINCE_PIN`).
+- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`), at comandes 2a89b89 since 1 Dec (the venue map, the give-away reasons, all mirrored). `Tables.map` and the snapshot's `venueMapVersion` are required, as in the contract: both comandes environments send them since 1 Dec.
