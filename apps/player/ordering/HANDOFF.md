@@ -35,6 +35,13 @@ The test card is 4242 4242 4242 4242. Production's events «Assaig» and «Quina
 The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has migrations 0001–0003 applied.
 
 ## Next
+- **The table map is live (1 Dec, early morning; session quina-musical-af).**
+  - quina: `32db2e50`, cloud `355242da`. comandes: `2a89b89`, staging API `97193807`, production API `d43f1604`, member web `baa5664d` / `ad20c7f9`, OTA updates on preview and production.
+  - The venue (A1–E5, «Premis» and «Escenari» across the top, «Barra» along the bottom) was saved by comandes's `apps/api/scripts/quina-venue.ts`:
+    - production «Quina Musical» (`quina-2026`): map version 2, B3 is `s0gmy`;
+    - staging «Quina Musical (prova)»: version 3, B3 is `mvk5q`. Its old test tables 1–12 and 🌵 and the «Carpa» area are retired, so the mock's `k7m2q` is only the mock's B3 now.
+  - Production «Assaig» was closed on 1 Dec at the user's choice; the deploy guard refuses while any event is open. Before the 22 Dec rehearsal: reopen it («Tornar-lo a obrir»), then copy the map from «Quina Musical» in its «Mapa del recinte», so both events share the table ids.
+  - Follow-up: make `Tables.map` and the snapshot's `venueMapVersion` required in packages/comandes (they're `SENT_SINCE_PIN`), now that both comandes environments send them.
 - **The user is trying the UI** and will send more changes. Built on 30 Nov, late (`06d1ada9`): the sticker's 160 ms crossfade, «Com pagues?» with the method's own button, Admin's «Entorn».
 - **For the Orchestrator's decision log (not sent yet: no Orchestrator session was live on 30 Nov, late; quina-musical-29 isn't it):** the user's three asks of 30 Nov, built as above: the sticker crossfade («crossfade opacity quickly, not scale down and up»), the player picking the method with each method's own button, and Admin's «Proves» / «Producció».
 - **Also for the Orchestrator (not sent yet): the table map, 30 Nov (late), from session quina-musical-af.**
