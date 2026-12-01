@@ -8,6 +8,9 @@
   (`aria-describedby`); with `invalid` it turns red and the input says `aria-invalid`.
   The text inside an input is never highlighted (D-e): a search's matched letters are drawn in its results, with the
   match-highlight resource (`.ds-mark`, ds/mark.css).
+  `check`: a round check inside the box, before the text (null: none): `false` draws its empty ring, `true` fills it
+  gold with a ✓ that springs in (`place-chosen`: 180 ms `--ease-bounce`, scale 0.4 → 1; reduced motion fades it). It
+  says the field's words are chosen (the table map's «Un altre lloc»); the box itself never changes colour.
   `size`: `m` (48 px, the canonical field) or `l` (big text: the console's «Cerca», read while talking). Native
   attributes (type, maxlength, autocomplete, enterkeyhint, spellcheck, inputmode, events) pass through to the input.
   No UI sound: typing is the keyboard's (the phone's touch delegate plays the keypad's taps, `typing`).
@@ -24,6 +27,8 @@
     hint?: string | null;
     invalid?: boolean;
     prefixIcon?: IconName | null;
+    /** A round check before the text: null none, false its empty ring, true gold with a ✓. */
+    check?: boolean | null;
     clearable?: boolean;
     /** The clear button's name (UI words come from the app). */
     clearLabel?: string;
@@ -42,6 +47,7 @@
     hint = null,
     invalid = false,
     prefixIcon = null,
+    check = null,
     clearable = false,
     clearLabel = 'Esborra',
     onclear,
@@ -69,6 +75,7 @@
 <div class="text-field {className}" data-size={size} data-invalid={invalid || undefined} data-disabled={disabled || undefined} data-multiline={rows ? '' : undefined}>
   <label class="text-field__label" for={inputId}>{label}</label>
   <div class="text-field__box">
+    {#if check !== null}<span class="text-field__check" data-checked={check || undefined} aria-hidden="true"><Icon name="check" alone /></span>{/if}
     {#if prefixIcon}<span class="text-field__icon" aria-hidden="true"><Icon name={prefixIcon} /></span>{/if}
     {#if rows}
       <textarea

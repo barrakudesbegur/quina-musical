@@ -1,0 +1,333 @@
+/*
+ * B14 · MapPicker (MapPicker.svelte; map-plan.ts): a plan drawn to scale in a box that scrolls sideways only when a
+ * piece would draw under its target size. Pieces are a ChoiceChip's look on a long table: navy with snow words and their
+ * own dark 3D edge (R2), the chosen gold with ink words when picked; the long table is one ink outline with its hard
+ * shadow, the ink showing between pieces as the dividers. The press (R4 on a joined piece) sinks only the face. Bands
+ * and points are words, never controls (no outline, edge or drop); areas are faint dashed rectangles. The focus ring is
+ * `:focus-visible` only, round the piece with one even gap (R5). Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.map-picker) {
+  --map-picker-radius: var(--radius-lg);
+  --map-picker-piece-radius: var(--radius-md);
+  --map-picker-outline: var(--line-width);
+  --map-picker-divider: 3px;
+  --map-picker-edge: 4px;
+  --map-picker-drop: 4px;
+  --map-picker-travel: 3px;
+  --map-picker-label: 1rem;
+  --map-picker-label-long: 0.8125rem;
+  --map-picker-fill-dur: 120ms;
+  /* room for a piece's focus ring at the plan's edges: the gap and the ring's width */
+  --map-picker-room: calc(var(--ring-gap) + 4px);
+}
+
+.map-picker {
+  min-width: 0;
+}
+
+/* The plan scrolls sideways only when it would draw narrower than its pieces' targets allow (--map-picker-min); the
+   padding keeps the focus ring and the hard shadow inside the scrolling box, the margin keeps the plan aligned. */
+.map-picker__scroll {
+  margin: calc(-1 * var(--map-picker-room));
+  padding: var(--map-picker-room);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.map-picker__plan {
+  position: relative;
+  width: 100%;
+  min-width: var(--map-picker-min, 0px);
+  aspect-ratio: var(--map-picker-ratio);
+  border-radius: var(--map-picker-radius);
+  background: var(--color-surface-sunk);
+  box-shadow: inset 0 3px 0 rgb(10 14 38 / 0.35);
+}
+
+/* ---- marks: a band (its icon at both ends, quieter than the words) or a small label at its point ------------------ */
+.map-picker__band {
+  position: absolute;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  box-sizing: border-box;
+  margin: 0;
+  padding-inline: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 0.07);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* The words alone in the middle, never over the icons: cut with an ellipsis when even alone they don't fit. */
+.map-picker__band-label {
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-picker__band-icon {
+  display: inline-flex;
+  opacity: 0.45;
+}
+
+.map-picker__band-icon > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* Too narrow for the words and both icons: the icons go first. */
+.map-picker__band[data-tight] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.map-picker__band[data-tight] > .map-picker__band-icon {
+  display: none;
+}
+
+.map-picker__point {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 40%;
+  margin: 0;
+  translate: -50% -50%;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.map-picker__point > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-picker__point-icon {
+  display: inline-flex;
+  flex: none;
+  opacity: 0.6;
+}
+
+.map-picker__point-icon > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* ---- areas: a faint dashed rectangle behind its tables, its label in a corner, never tapped ----------------------- */
+.map-picker__area {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed var(--color-night-line);
+  border-radius: var(--map-picker-radius);
+  pointer-events: none;
+}
+
+.map-picker__area-label {
+  position: absolute;
+  bottom: 6px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ---- a run: one piece, or a long table of pieces that touch ------------------------------------------------------- */
+.map-picker__run {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--map-picker-divider);
+  box-sizing: border-box;
+  border: var(--map-picker-outline) solid var(--color-line);
+  border-radius: var(--map-picker-piece-radius);
+  background: var(--color-line);
+  box-shadow: 0 var(--map-picker-drop) 0 var(--color-shadow);
+}
+
+.map-picker__run[data-shape='round'] {
+  border-radius: 50%;
+}
+
+/* A piece: its dark edge under its face (the fill's own shade), the face on top. */
+.map-picker__piece {
+  --piece-fill: var(--color-navy);
+  --piece-edge: var(--color-navy-edge);
+  --piece-r: calc(var(--map-picker-piece-radius) - var(--map-picker-outline));
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: 0;
+  background: var(--piece-edge);
+  color: var(--color-snow);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--map-picker-fill-dur) var(--ease-out);
+}
+
+/* The whole rectangle is the target: the piece reaches over its share of the outline and half of each divider. */
+.map-picker__piece::before {
+  content: '';
+  position: absolute;
+  inset: calc(-0.5 * var(--map-picker-divider)) calc(-1 * var(--map-picker-outline));
+}
+
+.map-picker__piece:first-child::before {
+  top: calc(-1 * var(--map-picker-outline));
+}
+
+.map-picker__piece:last-child::before {
+  bottom: calc(-1 * var(--map-picker-outline));
+}
+
+.map-picker__piece:first-child {
+  border-radius: var(--piece-r) var(--piece-r) 0 0;
+}
+
+.map-picker__piece:last-child {
+  border-radius: 0 0 var(--piece-r) var(--piece-r);
+}
+
+.map-picker__piece:only-child {
+  border-radius: var(--piece-r);
+}
+
+.map-picker__run[data-shape='round'] > .map-picker__piece {
+  border-radius: 50%;
+}
+
+.map-picker__piece[data-picked] {
+  --piece-fill: var(--color-gold);
+  --piece-edge: var(--color-gold-edge);
+  color: var(--color-ink);
+}
+
+/* The native radio covers the piece, invisible; the label takes the taps. */
+.map-picker__input {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  appearance: none;
+  pointer-events: none;
+}
+
+/* R5: the ring round the piece, one even gap all round, over its neighbours. */
+.map-picker__piece:has(> .map-picker__input:focus-visible) {
+  z-index: 2;
+  outline: 3px solid var(--color-focus);
+  outline-offset: var(--ring-gap);
+}
+
+.map-picker__face {
+  position: relative;
+  display: grid;
+  grid-area: 1 / 1;
+  place-items: center;
+  min-width: 0;
+  margin-bottom: var(--map-picker-edge);
+  padding: 2px 6px;
+  border-radius: 0;
+  background: var(--piece-fill);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.3);
+  transition: background-color var(--map-picker-fill-dur) var(--ease-out);
+}
+
+.map-picker__piece:first-child > .map-picker__face {
+  border-radius: var(--piece-r) var(--piece-r) 0 0;
+}
+
+.map-picker__piece:last-child > .map-picker__face {
+  border-radius: 0 0 calc(var(--piece-r) - var(--map-picker-edge)) calc(var(--piece-r) - var(--map-picker-edge));
+}
+
+.map-picker__piece:only-child > .map-picker__face {
+  border-radius: var(--piece-r) var(--piece-r) calc(var(--piece-r) - var(--map-picker-edge)) calc(var(--piece-r) - var(--map-picker-edge));
+}
+
+.map-picker__run[data-shape='round'] .map-picker__face {
+  border-radius: 50%;
+}
+
+/* The press's veil: the face darkens a little while held (R4). */
+.map-picker__face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(23 19 43 / 0.07);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-press-up) var(--ease-out);
+}
+
+.map-picker__piece:active > .map-picker__face::after,
+.map-picker__piece[data-sunk] > .map-picker__face::after {
+  opacity: 1;
+  transition-duration: var(--dur-press);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .map-picker__face {
+    transition:
+      background-color var(--map-picker-fill-dur) var(--ease-out),
+      translate var(--dur-press-up) var(--ease-bounce);
+  }
+
+  /* R4 on a joined piece: the face sinks onto its own edge; the long table, its outline and its shadow stay. */
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) :is(.map-picker__piece:active, .map-picker__piece[data-sunk]) > .map-picker__face {
+    translate: 0 var(--map-picker-travel);
+    transition-duration: var(--map-picker-fill-dur), var(--dur-press);
+    transition-timing-function: var(--ease-out);
+  }
+}
+
+.map-picker__label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--map-picker-label);
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A free-text name («Taula dels avis») steps down a size and stops at three lines. */
+.map-picker__piece[data-long] .map-picker__label {
+  font-size: var(--map-picker-label-long);
+  line-height: 1.05;
+  -webkit-line-clamp: 3;
+}
+}

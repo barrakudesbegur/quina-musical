@@ -16,6 +16,7 @@
   --field-font: 1.0625rem;
   --field-pad: var(--space-3);
   --field-icon: 1.25rem;
+  --field-check: 1.5rem;
   --field-clear: 34px;
   --field-label-size: 0.9375rem;
   --field-label-color: var(--color-text);
@@ -85,6 +86,49 @@
   cursor: not-allowed;
 }
 
+/* The check before the text: an empty ring, or gold with a ✓ that springs in (place-chosen). The box keeps its colour. */
+.text-field__check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--field-check);
+  height: var(--field-check);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink);
+  transition: background-color 120ms var(--ease-out);
+}
+
+.text-field__check > svg {
+  width: 62%;
+  height: 62%;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.text-field__check[data-checked] {
+  background: var(--color-gold);
+}
+
+.text-field__check[data-checked] > svg {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .text-field__check > svg {
+    scale: 0.4;
+    transition:
+      opacity 120ms var(--ease-out),
+      scale 180ms var(--ease-bounce);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .text-field__check[data-checked] > svg {
+    scale: 1;
+  }
+}
+
 .text-field__icon {
   display: inline-flex;
   flex: none;
@@ -114,6 +158,8 @@
   font-size: max(1rem, var(--field-font));
   font-weight: 800;
   line-height: 1.3;
+  /* a value or a placeholder too long for the box ends in an ellipsis, never a hard cut */
+  text-overflow: ellipsis;
 }
 
 /* The ring is the box's (above): the input itself never draws one. Two classes' weight, so base.css's `:focus-visible`
