@@ -28,6 +28,7 @@
   import Tokens from './sections/Tokens.svelte';
   import ConsoleNow from './sections/ConsoleNow.svelte';
   import OrderingSection from './sections/Ordering.svelte';
+  import OrderingMapSection from './sections/OrderingMap.svelte';
   import OrderingShellSection from './sections/OrderingShell.svelte';
 
   let { density, theme }: { density: 'console' | 'phone' | 'projector'; theme: 'light' | 'dark' } = $props();
@@ -301,6 +302,7 @@
   {#if phone}<EmptyCardsSection {cell} />{/if}
   {#if phone}<OrderingSection {cell} />{/if}
   {#if phone}<OrderingShellSection {cell} />{/if}
+  {#if phone}<OrderingMapSection {cell} />{/if}
   <StatusSections {density} />
   {#if !projector}<ControlsGallery {phone} />{/if}
   {#if !phone && !projector}<ConsoleMenu {cell} />{/if}
