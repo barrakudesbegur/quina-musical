@@ -1,7 +1,8 @@
 // schemas.ts against comandes's contract (contract/openapi.quina.json, vendored by tools/comandes-sync at the commit
 // in contract/source.json): every field of every request and answer quina uses, with the same required ones, the
 // same enum values and union members, walked from the operations, the streams, the webhooks and the problems. The
-// places where quina reads or sends differently are listed in DIFFERENCES, with why; anything else fails, so a
+// places where quina reads or sends differently are listed in DIFFERENCES, with why (and the fields comandes sends
+// since a deploy that may not have happened yet read as optional: schemas.ts SENT_SINCE_PIN); anything else fails, so a
 // re-sync that changes the contract shows exactly what to mirror. The contract's own examples must parse too.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -31,6 +32,7 @@ import {
   PROBLEM_STATUS,
   PublicEventSchema,
   PublicStreamEventSchema,
+  SENT_SINCE_PIN,
   TablesSchema,
   UnpaidOrderLimitsSchema,
   WebhookPayloadSchema,
@@ -177,7 +179,8 @@ function compare(json: unknown, ours: Schema, at: string, issues: string[]): voi
         issues.push(`${at}.${key}: not read`);
         continue;
       }
-      if (required.has(key) && isOptional(mine)) issues.push(`${at}.${key}: required there, optional here`);
+      // A field comandes sends since the pin's own deploy reads looser on purpose (schemas.ts SENT_SINCE_PIN).
+      if (required.has(key) && isOptional(mine) && !SENT_SINCE_PIN.has(mine)) issues.push(`${at}.${key}: required there, optional here`);
       if (!required.has(key) && !isOptional(mine)) issues.push(`${at}.${key}: optional there, required here`);
       compare(property, mine, `${at}.${key}`, issues);
     }
@@ -222,10 +225,6 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'updateMenuEntry.body.alcohol: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.allowNotes: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.stockLinks: not read': 'members only: no secret key’s scope allows it',
-  'listTables.map: not in the contract':
-    'ahead of the pin: comandes’s venue map geometry (the table map, 1 Dec 2026); moves to the contract with the next `npm run comandes:sync`',
-  'PublicStreamEvent<snapshot>.venueMapVersion: not in the contract':
-    'ahead of the pin: the venue map’s version in the snapshot, beside its `venue_map.updated` event (the table map, 1 Dec 2026); moves to the contract with the next `npm run comandes:sync`',
 };
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';

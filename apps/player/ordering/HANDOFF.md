@@ -92,4 +92,4 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 - **Test environments:**
   - the local comandes is `npm run comandes:mock` (`--stripe` for real sandbox payments through the logged-in Stripe CLI, whose logins last about 2 h);
   - comandes staging's CORS allows http://localhost and 127.0.0.1 on ports 5173, 4173 and 8787.
-- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`). comandes's latest additive changes after the pin (the give-away reasons) aren't mirrored yet.
+- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`), at comandes 2a89b89 since 1 Dec (the venue map, the give-away reasons, all mirrored). `Tables.map` and the snapshot's `venueMapVersion` read as optional until comandes's production sends them (schemas.ts `SENT_SINCE_PIN`).

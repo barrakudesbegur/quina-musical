@@ -119,8 +119,8 @@ export type {
   Tables,
   UnpaidOrderLimits,
   ValidationIssue,
+  TableGeometry,
   VenueMapGeometry,
-  VenueMapTable,
   WebhookPayload,
   WebhookType,
 } from './schemas.ts';

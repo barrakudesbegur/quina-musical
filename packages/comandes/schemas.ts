@@ -36,6 +36,21 @@ function unknownKind(known: readonly string[]) {
   );
 }
 
+/**
+ * Fields the contract now requires but a comandes deployed before them doesn't send yet: read as optional, because
+ * quina deploys first (the table map, 1 Dec 2026: `Tables.map` and the public snapshot's `venueMapVersion`). A
+ * required one would fail the whole answer, and a snapshot that doesn't parse makes the stream start over and over.
+ * contract.test.ts lets exactly these read looser than the contract; make them required once comandes's production
+ * sends them.
+ */
+export const SENT_SINCE_PIN = new WeakSet<z.core.$ZodType>();
+
+function sentSincePin<T extends z.core.$ZodType>(schema: T) {
+  const optional = z.exactOptional(schema);
+  SENT_SINCE_PIN.add(optional);
+  return optional;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Primitives (contract › primitives.ts). Ids are opaque: read as non-empty strings.
 
@@ -110,7 +125,8 @@ export const HANDOVER_KINDS = ['pickup', 'delivery', 'onTheSpot'] as const;
 export const DESTINATION_KINDS = ['table', 'place'] as const;
 export const PAYMENT_CHOICES = ['payNow', 'atHandover'] as const;
 export const LINE_KINDS = ['menuEntry', 'customAmount'] as const;
-export const GIVE_AWAY_REASONS = ['member', 'prize', 'invitation', 'other'] as const;
+/** Who a line given away went to: `prize` and `invitation` are the earlier reasons, still read. */
+export const GIVE_AWAY_REASONS = ['member', 'prize', 'invitation', 'other', 'collaborator', 'customer'] as const;
 export const LINE_REMOVAL_REASONS = ['idCheckFailed', 'cancelled', 'other'] as const;
 export const TICKET_STATUSES = ['preparing', 'ready'] as const;
 export const CANCELLATION_KINDS = ['cancelled', 'rejected', 'allLinesRemoved'] as const;
@@ -152,6 +168,9 @@ export const SELECTION_ISSUES = [
   'descriptionRequired',
   'giveAwayNotAllowed',
   'giveAwayNoteRequired',
+  'giveAwayCollaboratorRequired',
+  'giveAwayCollaboratorUnknown',
+  'giveAwayRecipientMismatch',
 ] as const;
 
 export type EventStatus = (typeof EVENT_STATUSES)[number] | 'unknown';
@@ -395,8 +414,8 @@ const MapCoordinate = z.number();
 /** A size on the venue map, in map units. */
 const MapSize = z.number().check(z.gt(0));
 
-/** A table on the venue map: `x`, `y` is its centre, and it turns about its centre by `rotation` (degrees, clockwise). */
-export const VenueMapTableSchema = z.object({
+/** Where a table is drawn: `x`, `y` is its centre, and it turns about its centre by `rotation` (degrees, clockwise). */
+export const TableGeometrySchema = z.object({
   id: Id,
   shape: openEnum(TABLE_SHAPES),
   x: MapCoordinate,
@@ -405,7 +424,7 @@ export const VenueMapTableSchema = z.object({
   height: MapSize,
   rotation: z.number(),
 });
-export type VenueMapTable = z.infer<typeof VenueMapTableSchema>;
+export type TableGeometry = z.infer<typeof TableGeometrySchema>;
 
 /**
  * A named point that helps people find their way (the bar, the stage, the prizes); never a destination. Without a size
@@ -434,21 +453,22 @@ export type Area = z.infer<typeof AreaSchema>;
 export const VenueMapGeometrySchema = z.object({
   width: MapSize,
   height: MapSize,
-  tables: z.array(VenueMapTableSchema),
+  tables: z.array(TableGeometrySchema),
   landmarks: z.array(LandmarkSchema),
   areas: z.array(AreaSchema),
 });
 export type VenueMapGeometry = z.infer<typeof VenueMapGeometrySchema>;
 
 /**
- * `GET /events/{eventId}/tables`: the event's tables and areas, sorted by label, and the venue map's geometry (`map`,
- * ahead of the pinned contract: absent from a comandes that doesn't send it yet). `version` is the venue map's.
+ * `GET /events/{eventId}/tables`: the event's tables and areas, sorted by label, and the venue map to draw them on.
+ * `version` is the venue map's (1 before any map). `map` reads as optional: a comandes deployed before it sends none
+ * (`SENT_SINCE_PIN`), and the picker shows its empty state.
  */
 export const TablesSchema = z.object({
   tables: z.array(TableSummarySchema),
   areas: z.array(AreaSummarySchema),
   version: Version,
-  map: z.exactOptional(VenueMapGeometrySchema),
+  map: sentSincePin(VenueMapGeometrySchema),
 });
 export type Tables = z.infer<typeof TablesSchema>;
 
@@ -497,6 +517,12 @@ export type Handover = z.infer<typeof HandoverSchema>;
 export const GiveAwaySchema = z.object({
   reason: openEnum(GIVE_AWAY_REASONS),
   note: z.exactOptional(Text),
+  /** With `collaborator`: one of the event's collaborators, and their name when it was given. */
+  collaboratorId: z.exactOptional(Id),
+  collaboratorName: z.exactOptional(Text),
+  /** With `member`: whose own drink it was. */
+  recipientMemberId: z.exactOptional(Id),
+  /** Who gave it away. */
   memberId: Id,
   at: Timestamp,
 });
@@ -1040,8 +1066,8 @@ export const PublicStreamEventSchema = z.union([
     at: Timestamp,
     event: EventStateSchema,
     readyBoard: ReadyBoardSchema,
-    /** The venue map's version now (ahead of the pinned contract; absent from a comandes that doesn't send it yet). */
-    venueMapVersion: z.exactOptional(Version),
+    /** The venue map's version now (`Tables.version`); read as optional: a comandes deployed before it sends none. */
+    venueMapVersion: sentSincePin(Version),
   }),
   z.object({ type: z.literal('event.updated'), seq: Seq, at: Timestamp, event: EventStateSchema }),
   /** The entry as it is now. Entries hidden from customers are never sent. */
@@ -1055,7 +1081,7 @@ export const PublicStreamEventSchema = z.union([
     /** What changed: chime and highlight on `ready`. */
     change: z.object({ kind: openEnum(READY_BOARD_CHANGES), number: Positive }),
   }),
-  /** The venue map changed (ahead of the pinned contract): read the tables again (`GET …/tables`). */
+  /** The venue map changed: read the tables again (`GET …/tables`). */
   z.object({ type: z.literal('venue_map.updated'), seq: Seq, at: Timestamp, version: Version }),
   unknownStreamEvent(PUBLIC_STREAM_TYPES),
 ]);

@@ -11,7 +11,7 @@ export type LandmarkIcon = (typeof LANDMARK_ICONS)[number];
 const LANDMARK_ICON_WORDS: Readonly<Record<Exclude<LandmarkIcon, 'pin'>, readonly string[]>> = {
   bar: ['bar', 'barra'],
   stage: ['stage', 'escenari'],
-  prizes: ['prizes', 'premis'],
+  prizes: ['prizes', 'prize', 'premis', 'premi'],
   entrance: ['entrance', 'door', 'entrada', 'porta'],
   wc: ['wc', 'toilets', 'lavabo', 'lavabos'],
 };

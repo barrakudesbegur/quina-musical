@@ -30,9 +30,11 @@ npm run comandes:sync -- --check           # the vendored files match the pin
 The deliberate differences are listed in `DIFFERENCES` in contract.test.ts: quina sends the customer's subset of the
 inputs (no custom amounts, give-aways or on-the-spot handovers; `paymentChoice` and `expectedTotalCents` required),
 the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
-members-only `history`. The venue map's fields (`Tables.map`, the public snapshot's `venueMapVersion` and the
-`venue_map.updated` event, 1 Dec 2026) are ahead of the pin: comandes is adding them now and deploys after quina, so
-they are optional here, recorded in `DIFFERENCES` until the next `npm run comandes:sync` brings them into the contract.
+members-only `history`. Separately, fields the contract requires but a comandes deployed before them doesn't send
+yet are read as optional (schemas.ts `SENT_SINCE_PIN`): quina deploys first, a missing required field would fail the
+whole answer, and a public snapshot that didn't parse would make the stream start over and over. Today they are the
+venue map's `Tables.map` and the snapshot's `venueMapVersion` (comandes 2a89b89, 1 Dec 2026); make them required once
+comandes's production sends them.
 
 comandes's own typed client (`packages/client`, 5f73dc1) was weighed against this one on 30 Nov, and quina keeps its
 own. That client rejects a whole answer on any new enum value or union member, so a phone already in use would break
@@ -128,7 +130,7 @@ IETF draft's Structured Field string) and `If-Match: "<version>"`.
 |---|---|---|
 | `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `seller?`, `notices`, `stripe?` (absent while card payments are off: hide «Pagar ara») |
 | `getMenu({ eventId })` | `GET …/menu` | `Menu`: `categories` (`icon?`, `tone?`) and `entries`, in display order |
-| `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` (the venue map's), `map?` (the venue map's geometry in map units, ahead of the pin: `width`, `height`, `tables { id, shape, x, y, width, height, rotation }` centred and turned clockwise about the centre, a shape this client doesn't know read as `'unknown'`; `landmarks { id, label, x, y, icon?, width?, height? }`; `areas { id, label, x, y, width, height }` from their top-left corner) |
+| `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` (the venue map's, 1 before any map), `map?` (`VenueMapGeometry`, the venue map in map units, read as optional until comandes's production sends it: `width`, `height`, `tables` (`TableGeometry { id, shape, x, y, width, height, rotation }`) centred and turned clockwise about the centre, a shape this client doesn't know read as `'unknown'`; `landmarks { id, label, x, y, icon?, width?, height? }`; `areas { id, label, x, y, width, height }` from their top-left corner) |
 | `createCustomer({ eventId, idempotencyKey })` | `POST …/customers` | `IssuedCustomer { customerId, token, customerProof }`. Optional: the first order creates one |
 | `getMyCustomer({ eventId, customerToken })` | `GET …/customers/me` | `CustomerIdentity { customerId, customerProof }`: for a phone that has a token but lost the proof, or after comandes rotated quina's `cpr_` key |
 | `createOrder({ eventId, order, customerToken?, idempotencyKey })` | `POST …/orders` | `OrderCreated { order, customer?, payment? }` |
@@ -235,8 +237,8 @@ $effect(() => {
   the menu again too, the snapshot doesn't carry it; nor does any stream carry a change to the quick picks alone; and
   the tables when `venueMapVersion` is newer than the phone's copy), `event.updated`, `menu.entry_updated` (the whole
   entry), `menu.entry_removed`, `ready_board.updated` (with the `change`: chime on `ready`), `venue_map.updated`
-  (`version`: read the tables again), and `unknown`. `venueMapVersion` and `venue_map.updated` are ahead of the pin: a
-  comandes without them sends neither, and the rest reads as before.
+  (`version`: read the tables again), and `unknown`. A comandes deployed before the venue map sends neither
+  `venueMapVersion` nor `venue_map.updated`, and the rest reads as before.
 - **A customer's stream** (`streamCustomerOrders`): `snapshot` (every order of theirs), then `order.created`,
   `order.placed`, `order.ready`, `order.taken`, `order.handed_over`, `order.cancelled`, `order.payment_updated`,
   `order.expired`, `order.updated`, each with the whole order; and `unknown`.
@@ -264,7 +266,7 @@ $effect(() => {
 | `orderingBlock(eventState)` | `eventNotOpen`, `orderingPaused` (`message?`), or `null` |
 | `openUnpaidBalances(orders)`, `canPayAtHandover(limits, balances, totalCents)` | Whether «Pagar quan m'ho portin» can be offered (orders paid now don't count) |
 | `fromPriceCents(entry)`, `showsVariants(entry)` | «des de 3,50 €»; a single variant isn't shown |
-| `landmarkIcon(icon)`, `LANDMARK_ICONS` | Which icon a landmark shows (venue.ts: comandes's rule, with the new `prizes`): `bar`, `stage`, `prizes`, `entrance` or `wc` when its free-text `icon` names one in English or Catalan (`barra`, `escenari`, `premis`, `entrada`/`porta`, `lavabos`…), ignoring case and spaces around it; otherwise `pin` |
+| `landmarkIcon(icon)`, `LANDMARK_ICONS` | Which icon a landmark shows (venue.ts: comandes's rule, with the new `prizes`): `bar`, `stage`, `prizes`, `entrance` or `wc` when its free-text `icon` names one in English or Catalan (`barra`, `escenari`, `premis`/`premi`/`prize`, `entrada`/`porta`, `lavabos`…), ignoring case and spaces around it; otherwise `pin` |
 | `isTableId(text)`, `TABLE_ID_PATTERN` | The `/26/t/<tableId>` link's last part: 5 lowercase Crockford base32 characters (D406) |
 | `isCustomerToken(text)` | `ct_` and 32 base32 characters |
 | `LIMITS` | Lines per order 50, quantity 99, options per line 30, a note 140, a name 40, a place 80, an unavailable reason 40, a table label 24 |

@@ -1,5 +1,5 @@
 // The venue map: which icon a landmark shows (comandes's rule, in English and Catalan), and the table list read with
-// and without the map's geometry (comandes sends none today; the map is ahead of the pinned contract).
+// and without the map's geometry (a comandes deployed before the map sends none: it reads as optional).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TablesSchema } from './schemas.ts';
@@ -9,7 +9,7 @@ test('a landmark’s icon: English and Catalan words, case and spaces ignored; a
   const words: Readonly<Record<string, readonly string[]>> = {
     bar: ['bar', 'barra'],
     stage: ['stage', 'escenari'],
-    prizes: ['prizes', 'premis'],
+    prizes: ['prizes', 'prize', 'premis', 'premi'],
     entrance: ['entrance', 'door', 'entrada', 'porta'],
     wc: ['wc', 'toilets', 'lavabo', 'lavabos'],
   };
