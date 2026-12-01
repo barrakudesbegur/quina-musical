@@ -77,11 +77,11 @@
   let payRefusals = $state.raw<PayRefusals>(NO_REFUSALS);
 
   const handover = $derived(store.checkout.handover);
-  /** The destination line's words: the saved table or place, or «Tria on ets». */
+  /** The destination line's words: the saved table («A la taula …» while its label is on its way) or place, or «Tria on ets». */
   const destinationText = $derived.by(() => {
     const destination = store.destination;
     if (destination === null) return O.pickWhere;
-    return destination.kind === 'place' ? destination.place : O.atTable(store.tableLabel ?? O.tableSome);
+    return destination.kind === 'place' ? destination.place : O.atTable(store.tableLabel ?? '…');
   });
   const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals));
   const payment = $derived(shownPayment(store.checkout.payment, options));
