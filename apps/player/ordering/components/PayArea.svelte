@@ -16,6 +16,7 @@
   import { ORDER } from '../actions.ts';
   import { tick } from '../haptics.ts';
   import { failureText, type PayAction } from '../logic/checkout.ts';
+  import { refuse } from './refuse.ts';
   import { WALLET_KINDS } from '../logic/pay-method.ts';
   import { euro } from '../logic/money.ts';
   import type { PayFlow } from '../pay/flow.svelte.ts';
@@ -35,11 +36,17 @@
     resumed: number;
     onorder: () => void;
     onletgo: () => void;
+    /**
+     * The order button can't be tapped because a choice above is missing (the Cistella's «Digues on ets»): a tap on it
+     * shakes it (`refused-tap`) and calls this, so the page rings what's missing. Null: a disabled tap is the
+     * delegate's as usual.
+     */
+    onmissing?: (() => void) | null;
     /** The card form, when the pay area holds it itself (an order's page). */
     card?: Snippet | undefined;
   }
 
-  let { flow, action, totalCents, event, walletsWanted, letGo, resumed, onorder, onletgo, card }: Props = $props();
+  let { flow, action, totalCents, event, walletsWanted, letGo, resumed, onorder, onletgo, onmissing = null, card }: Props = $props();
 
   let actionBox: HTMLDivElement | undefined = $state();
   let ring = $state(false);
@@ -124,6 +131,20 @@
           if (action.kind === 'go' || action.kind === 'reload') onorder();
         }}
       />
+      {#if action.kind === 'blocked' && onmissing !== null}
+        <!-- A tap on the disabled button (which gets no click) is caught here to show what's missing; keyboards reach
+             the missing choice itself. -->
+        <div
+          class="pay-area__catch"
+          aria-hidden="true"
+          data-testid="order-button-catch"
+          onclick={(event) => {
+            const button = event.currentTarget.parentElement?.querySelector('button');
+            if (button) refuse(button);
+            onmissing();
+          }}
+        ></div>
+      {/if}
     </div>
   </div>
   {#if letGo}
@@ -203,8 +224,19 @@
       padding-block: 8px;
     }
 
+    .pay-area__button {
+      position: relative;
+    }
+
     .pay-area__button :global(.button) {
       inline-size: 100%;
+    }
+
+    .pay-area__catch {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      cursor: not-allowed;
     }
 
     .pay-area__let-go {

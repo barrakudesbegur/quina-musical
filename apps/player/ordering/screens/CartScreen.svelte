@@ -1,8 +1,10 @@
 <script lang="ts">
   // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8): the cart and the checkout on one page.
   // - The lines (CartLine): the stepper, «Canvia» (the product page on that line), and each line's problem with its fix.
-  // - «Com t'ho donem?»: «A la taula 🌵» (the saved table, chosen first: Q4), «A la barra», «En un altre lloc» (a place
-  //   typed in); «Canviar taula» opens the table picker. «Com et cridem?», optional.
+  // - «Com t'ho donem?» (Q12's (a)): «Te la portem» (chosen first: Q4) with its destination line under it, the phone's
+  //   saved table or place («A la taula B3 · Canvia ›», or «Tria on ets ›»), which opens the table map; or «A la
+  //   barra». With nowhere saved the order button reads «Digues on ets», and a tap on it rings the line red for 1 s.
+  //   «Com et cridem?», optional.
   // - «Com pagues?»: Apple Pay, Google Pay (each where it works on this phone) and «Targeta» (all hidden while card
   //   payments are off), or «En rebre-ho» (only where the event allows unpaid orders; disabled with its reason past the
   //   limits). The default is Apple Pay, else Google Pay, else the card (logic/pay-method.ts). The card form opens under
@@ -24,6 +26,7 @@
   import TextField from '../../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
+  import DestinationLine from '../components/DestinationLine.svelte';
   import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
   import { LIMITS, type PaymentChoice } from '../../../../packages/comandes/index.ts';
   import CardForm from '../components/CardForm.svelte';
@@ -45,7 +48,6 @@
     priceNotice,
     refusalView,
     refusedLine,
-    shownHandover,
     shownPayment,
     unpaidOrderFor,
     variantName,
@@ -70,19 +72,22 @@
   const uid = $props.id();
 
   // ---- the choices (the store keeps them for next time) -----------------------------------------------------------
-  let place = $state(untrack(() => store.checkout.place));
   let name = $state(untrack(() => store.checkout.name));
   /** What comandes refused that this phone's lists may not know yet (`unpaidLimitReached`, `amountTooLow`). */
   let payRefusals = $state.raw<PayRefusals>(NO_REFUSALS);
-  /** Bumped to draw the handover group again from the state (a tap on «A una taula» only opens the picker). */
-  let handoverKey = $state(0);
 
-  const handover = $derived(shownHandover(store.checkout.handover, store.tableId));
+  const handover = $derived(store.checkout.handover);
+  /** The destination line's words: the saved table or place, or «Tria on ets». */
+  const destinationText = $derived.by(() => {
+    const destination = store.destination;
+    if (destination === null) return O.pickWhere;
+    return destination.kind === 'place' ? destination.place : O.atTable(store.tableLabel ?? O.tableSome);
+  });
   const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals));
   const payment = $derived(shownPayment(store.checkout.payment, options));
 
   function placeInput(): PlaceInput | null {
-    const handoverNow = handoverInput(store.checkout.handover, store.tableId, place);
+    const handoverNow = handoverInput(store.checkout.handover, store.destination);
     if (handoverNow === null || payment === null) return null;
     const who = cleanText(name, LIMITS.customerName);
     return { handover: handoverNow, paymentChoice: payment, customerName: who === '' ? null : who };
@@ -90,14 +95,31 @@
 
   function pickHandover(choice: HandoverChoice): void {
     haptic('pick');
-    if (choice === 'table' && store.tableId === null) {
-      store.setCheckout({ handover: 'table' });
-      handoverKey += 1;
-      nav.openTablePicker();
-      return;
-    }
     store.setCheckout({ handover: choice });
   }
+
+  // The order button tapped with nowhere to bring it: the destination line gets the missing pick's red ring for 1 s
+  // and comes into view (as `choice-pick`'s missing group).
+  const RING_MS = 1000;
+  let destinationLine: HTMLButtonElement | undefined = $state();
+  let ringLine = $state(false);
+  let ringTimer: ReturnType<typeof setTimeout> | null = null;
+  function ringDestination(): void {
+    ringLine = true;
+    if (destinationLine !== undefined) destinationLine.scrollIntoView({ block: 'nearest', behavior: motionAllowed(destinationLine) ? 'smooth' : 'auto' });
+    if (ringTimer !== null) clearTimeout(ringTimer);
+    ringTimer = setTimeout(() => {
+      ringLine = false;
+      ringTimer = null;
+    }, RING_MS);
+  }
+  $effect(() => () => {
+    if (ringTimer !== null) clearTimeout(ringTimer);
+  });
+  // Somewhere saved: the ring has nothing left to say.
+  $effect(() => {
+    if (store.destination !== null) ringLine = false;
+  });
 
   function pickPayment(choice: PaymentChoice): void {
     haptic('pick');
@@ -111,7 +133,7 @@
   }
 
   function saveTexts(): void {
-    store.setCheckout({ place: cleanText(place, LIMITS.place), name: cleanText(name, LIMITS.customerName) });
+    store.setCheckout({ name: cleanText(name, LIMITS.customerName) });
   }
 
   // ---- paying ------------------------------------------------------------------------------------------------------
@@ -289,7 +311,7 @@
       orderable: view.orderable,
       cardIssue: view.cardIssue,
       payment,
-      handoverReady: handoverInput(store.checkout.handover, store.tableId, place) !== null,
+      handoverReady: handoverInput(store.checkout.handover, store.destination) !== null,
       waitS,
       stripe: payNow ? flow.stripeState : 'off',
       method,
@@ -381,6 +403,7 @@
     {resumed}
     onorder={order}
     onletgo={() => void letGo()}
+    onmissing={action.kind === 'blocked' && action.label === O.placeNeeded ? ringDestination : null}
   />
 {/snippet}
 
@@ -434,52 +457,37 @@
 
     <section class="cart-screen__section" aria-labelledby="{uid}-handover" inert={working || unpaid !== null}>
       <h3 class="cart-screen__heading" id="{uid}-handover">{O.handoverTitle}</h3>
-      {#key handoverKey}
-        <div use:tick={'.radio-card'}>
-          <RadioCardGroup labelledby="{uid}-handover">
-            <RadioCard
-              icon="table"
-              label={store.tableId === null ? O.atATable : O.atTable(store.tableLabel ?? O.tableSome)}
-              sub={O.atTableSub}
-              checked={handover === 'table'}
-              onchange={() => {
-                pickHandover('table');
-              }}
-            />
-            <RadioCard
-              icon="glass"
-              label={O.atBar}
-              sub={O.atBarSub}
-              checked={handover === 'pickup'}
-              onchange={() => {
-                pickHandover('pickup');
-              }}
-            />
-            <RadioCard
-              icon="map-pin"
-              label={O.elsewhere}
-              checked={handover === 'place'}
-              onchange={() => {
-                pickHandover('place');
-              }}
-            />
-          </RadioCardGroup>
-        </div>
-      {/key}
-      {#if handover === 'place'}
-        <TextField
-          label={O.placeLabel}
-          placeholder={O.placePlaceholder}
-          bind:value={place}
-          maxlength={LIMITS.place}
-          autocomplete="off"
-          enterkeyhint="done"
-          onchange={saveTexts}
-        />
-      {/if}
-      {#if store.tableId !== null}
-        <TextLink class="cart-screen__table" label={O.changeTable} aria-haspopup="dialog" onclick={() => { nav.openTablePicker(); }} />
-      {/if}
+      <div class="cart-screen__handover" use:tick={'.radio-card'}>
+        <RadioCardGroup labelledby="{uid}-handover">
+          <RadioCard
+            icon="table"
+            label={O.deliver}
+            checked={handover === 'delivery'}
+            onchange={() => {
+              pickHandover('delivery');
+            }}
+          />
+          <DestinationLine
+            bind:element={destinationLine}
+            text={destinationText}
+            empty={store.destination === null}
+            shown={handover === 'delivery'}
+            ring={ringLine}
+            onopen={() => {
+              nav.openTablePicker();
+            }}
+          />
+          <RadioCard
+            icon="glass"
+            label={O.atBar}
+            sub={O.atBarSub}
+            checked={handover === 'pickup'}
+            onchange={() => {
+              pickHandover('pickup');
+            }}
+          />
+        </RadioCardGroup>
+      </div>
     </section>
 
     <section class="cart-screen__section" inert={working || unpaid !== null}>
@@ -565,11 +573,6 @@
     /* The wallets' marks and the line icons take one width, so the four labels line up. */
     .cart-screen__pay {
       --radio-card-icon-slot: 2.875rem;
-    }
-
-    .cart-screen :global(.cart-screen__table) {
-      justify-self: start;
-      margin-inline-start: calc(-1 * var(--space-3));
     }
 
     .cart-screen__empty {

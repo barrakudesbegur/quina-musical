@@ -10,7 +10,10 @@
 // - this phone's orders, read with `GET /orders` and kept live by the customer stream (a skipped version reads them
 //   again), with an order being placed shown as `placing` and a cancel shown at once (`cancelling`) and rolled back if
 //   comandes refuses it;
-// - the table (D406): the player's data (logic/storage.ts), shown with its label from the event's list.
+// - where the player is (D406, the table map): the player's data (logic/storage.ts), a table of the venue map or a place
+//   typed in, shown with the table's label from the event's list; the list and its map are read again when comandes
+//   says the venue map changed (`venue_map.updated`, or a snapshot's newer `venueMapVersion`), and a saved table that's
+//   gone from it becomes none.
 // Side effects (storage, cookies, requests, streams) happen here, never in components. It loads only once ordering is
 // on (shell.svelte.ts imports it on demand), so phones on a Game without ordering never download comandes's client.
 import {
@@ -39,7 +42,7 @@ import {
 } from '../../../packages/comandes/index.ts';
 import type { OrderingOn } from '../../../packages/protocol/ordering-config.ts';
 import type { PayMethod } from './logic/pay-method.ts';
-import type { CookieJarLike, StorageLike } from '../logic/storage.ts';
+import { cleanPlace, type CookieJarLike, type StorageLike } from '../logic/storage.ts';
 import {
   acknowledgePrices,
   addToCart,
@@ -89,13 +92,22 @@ import {
   type CancelRefusal,
   type OrderRefusal,
 } from './logic/place.ts';
-import { tableArrival, tableLabel, usableTableId, type TableArrival } from './logic/table.ts';
+import {
+  keptDestination,
+  sameDestination,
+  tableArrival,
+  tableLabel,
+  tablesStale,
+  usableDestination,
+  type Destination,
+  type TableArrival,
+} from './logic/table.ts';
 import { readTokenCookie, tokenCookieWrite, withCustomer } from './logic/token-cookie.ts';
 
-/** The player's saved table (logic/storage.ts PlayerData.table), read reactively and written through the app. */
-export interface TablePort {
-  readonly id: string | null;
-  set(id: string | null): void;
+/** Where the player is (logic/storage.ts PlayerData's table and place), read reactively and written through the app. */
+export interface DestinationPort {
+  readonly destination: Destination | null;
+  set(destination: Destination | null): void;
 }
 
 export interface OrderingStoreOptions {
@@ -105,7 +117,7 @@ export interface OrderingStoreOptions {
   readonly storage: StorageLike | null;
   /** The page's cookies at the app's home path (the token's copy). */
   readonly cookies: CookieJarLike | null;
-  readonly table: TablePort;
+  readonly destination: DestinationPort;
   readonly now?: () => number;
   /** A fresh id: an idempotency key, a cart line's id. */
   readonly newId?: () => string;
@@ -186,6 +198,8 @@ export class OrderingStore {
   menuStatus = $state<LoadStatus>('idle');
   tables = $state.raw<Tables | null>(null);
   tablesStatus = $state<LoadStatus>('idle');
+  /** The venue map's version comandes last said (the public snapshot, `venue_map.updated`); null until it does. */
+  venueMapVersion = $state<number | null>(null);
   /** This phone's orders at the event, newest first. */
   orders = $state.raw<readonly Order[]>([]);
   ordersStatus = $state<LoadStatus>('idle');
@@ -240,8 +254,22 @@ export class OrderingStore {
       return (state === 'ready' || state === 'onItsWay') && !this.seen.has(`${order.id}:${state}`);
     }) ?? null,
   );
-  tableId: string | null = $derived.by(() => usableTableId(this.tablePort.id));
-  tableLabel: string | null = $derived(tableLabel(this.tables, this.tableId));
+  /**
+   * Where the player is: a table, a place typed in, or null (nowhere saved). Getters, not deriveds: the port is the
+   * app's data (reactive there), read fresh each time.
+   */
+  get destination(): Destination | null {
+    return usableDestination(this.destinationPort.destination);
+  }
+
+  get tableId(): string | null {
+    const destination = this.destination;
+    return destination?.kind === 'table' ? destination.tableId : null;
+  }
+
+  get tableLabel(): string | null {
+    return tableLabel(this.tables, this.tableId);
+  }
   /** Mid-checkout: an order being placed, or a payment in progress (the update gate's). */
   busy: boolean = $derived(this.placing !== null || this.checkoutBusy);
   customerId: string | null = $derived(this.customer?.customerId ?? customerIdOf(this.orders));
@@ -255,7 +283,7 @@ export class OrderingStore {
   private readonly client: ComandesClient;
   private readonly storage: StorageLike | null;
   private readonly cookies: CookieJarLike | null;
-  private readonly tablePort: TablePort;
+  private readonly destinationPort: DestinationPort;
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -273,6 +301,8 @@ export class OrderingStore {
   private menuAttempt = 0;
   private ordersReading: Promise<void> | null = null;
   private tablesReading: Promise<void> | null = null;
+  /** The venue map changed while a reading was on its way (it may predate the change): read once more after it. */
+  private tablesAgain = false;
   private proofReading: Promise<string | null> | null = null;
   private readonly listeners = createListeners<OrderChange>();
   private stops: (() => void)[] = [];
@@ -285,7 +315,7 @@ export class OrderingStore {
     this.client = options.client;
     this.storage = options.storage;
     this.cookies = options.cookies;
-    this.tablePort = options.table;
+    this.destinationPort = options.destination;
     this.now = options.now ?? Date.now;
     this.newId = options.newId ?? (() => crypto.randomUUID());
     this.sleep = options.sleep ?? defaultSleep;
@@ -391,9 +421,10 @@ export class OrderingStore {
   }
 
   /**
-   * The event's tables, once per visit (and again from the picker's «Torna-ho a provar»); one reading at a time, and a
-   * caller during one waits for it (a table link opened as the app starts checks its id against the list, never
-   * against a list still on its way).
+   * The event's tables and their venue map: when ordering starts, again when comandes says the map changed, and from
+   * the picker's «Torna-ho a provar»; one reading at a time, and a caller during one waits for it (a table link opened
+   * as the app starts checks its id against the list, never against a list still on its way). A saved table the new
+   * list doesn't have becomes none.
    */
   loadTables(): Promise<void> {
     this.tablesReading ??= this.readTables().finally(() => (this.tablesReading = null));
@@ -401,10 +432,35 @@ export class OrderingStore {
   }
 
   private async readTables(): Promise<void> {
-    this.tablesStatus = 'loading';
-    const read = await this.client.listTables({ eventId: this.eventId });
-    if (read.ok) this.tables = read.value;
-    this.tablesStatus = read.ok ? 'ready' : this.tables === null ? 'error' : 'ready';
+    do {
+      if (this.tables === null) this.tablesStatus = 'loading';
+      const read = await this.client.listTables({ eventId: this.eventId });
+      if (read.ok) {
+        this.tables = read.value;
+        const kept = keptDestination(this.destination, read.value);
+        if (!sameDestination(kept, this.destination)) this.destinationPort.set(kept);
+      }
+      this.tablesStatus = read.ok ? 'ready' : this.tables === null ? 'error' : 'ready';
+    } while (this.takeTablesAgain());
+  }
+
+  /** Whether the map changed during the reading just done (and forget it: the next reading covers it). */
+  private takeTablesAgain(): boolean {
+    const again = this.tablesAgain;
+    this.tablesAgain = false;
+    return again;
+  }
+
+  /** comandes said the venue map changed: read the tables again (after a reading already on its way, once more). */
+  private venueMapChanged(version: number): void {
+    this.venueMapVersion = Math.max(version, this.venueMapVersion ?? 0);
+    if (this.tablesReading === null) void this.loadTables();
+    else this.tablesAgain = true;
+  }
+
+  /** The picker opens: the tables read if they aren't yet (or failed), or again if the snapshot says they're old. */
+  openedPicker(): void {
+    if (this.tables === null ? this.tablesStatus !== 'loading' : tablesStale(this.tables, this.venueMapVersion)) void this.loadTables();
   }
 
   /** This customer's orders (`GET /orders`), merged with what the phone has; one reading at a time. */
@@ -482,6 +538,13 @@ export class OrderingStore {
               if (this.event !== null) this.event = withEventState(this.event, event.event);
               if (menuStale(this.menu, event.seq, this.menuForConnection)) void this.loadMenu();
               this.menuForConnection = false;
+              if (event.venueMapVersion !== undefined) {
+                this.venueMapVersion = event.venueMapVersion;
+                if (tablesStale(this.tables, event.venueMapVersion)) this.venueMapChanged(event.venueMapVersion);
+              }
+              return;
+            case 'venue_map.updated':
+              this.venueMapChanged(event.version);
               return;
             case 'event.updated':
               if (this.event !== null) this.event = withEventState(this.event, event.event);
@@ -659,9 +722,16 @@ export class OrderingStore {
     this.checkoutBusy = busy;
   }
 
-  // ---- the table (D406) ------------------------------------------------------------------------------------------
-  setTable(tableId: string | null): void {
-    this.tablePort.set(usableTableId(tableId));
+  // ---- where the player is (D406, the table map) ----------------------------------------------------------------
+  /** The table map's pick, a place typed, «Treu la taula» (null): the phone's saved destination, for every order. */
+  setDestination(destination: Destination | null): void {
+    if (!sameDestination(destination, this.destination)) this.destinationPort.set(destination);
+  }
+
+  /** «Un altre lloc»'s words as typed (logic/place-saver.ts): the phone's place; an emptied field chooses nothing. */
+  savePlace(text: string): void {
+    const place = cleanPlace(text);
+    this.setDestination(place === '' ? null : { kind: 'place', place });
   }
 
   /** A table link's id (`/26/t/<id>`): checked against the event's list (read first if it isn't yet), then saved. */
@@ -671,7 +741,7 @@ export class OrderingStore {
       if (this.tables === null) await this.loadTables();
       const arrival = tableArrival(raw, this.tables, true);
       if (arrival.kind === 'saved') {
-        this.tablePort.set(arrival.tableId);
+        this.setDestination({ kind: 'table', tableId: arrival.tableId });
         this.tableStamp += 1;
       }
       this.arrival = arrival;
@@ -827,9 +897,7 @@ export class OrderingStore {
           ? null
           : { ...this.customer, customerId: this.customer.customerId ?? order.customerId ?? null }
         : { token: created.customer.token, customerId: created.customer.customerId, customerProof: created.customer.customerProof };
-    const handover = input.handover.kind === 'pickup' ? 'pickup' : input.handover.destination.kind === 'table' ? 'table' : 'place';
-    const place = input.handover.kind === 'delivery' && input.handover.destination.kind === 'place' ? input.handover.destination.place : this.data.checkout.place;
-    this.data = withCheckout(this.data, { handover, place, name: input.customerName?.trim() ?? '', payment: input.paymentChoice });
+    this.data = withCheckout(this.data, { handover: input.handover.kind, name: input.customerName?.trim() ?? '', payment: input.paymentChoice });
     this.checkout = this.data.checkout;
     const fresh = customer !== null && customer.token !== this.customer?.token;
     this.saveEvent({

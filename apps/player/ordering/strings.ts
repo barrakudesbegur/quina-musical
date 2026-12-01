@@ -58,15 +58,14 @@ export const O = {
   cartEmptyHint: 'Tria alguna cosa del menú.',
   edit: 'Canvia',
   handoverTitle: 'Com t’ho donem?',
+  /** «Com t'ho donem?»'s delivery card (UX.md Q12's (a)); where to bring it is its destination line's. */
+  deliver: 'Te la portem',
+  /** The destination line with a table saved. */
   atTable: (t: string) => `A la taula ${t}`,
-  atTableSub: 'Te la portem',
-  atATable: 'A una taula',
+  /** The destination line with nothing saved: it opens the picker. */
+  pickWhere: 'Tria on ets',
   atBar: 'A la barra',
   atBarSub: 'Et cridem pel número',
-  elsewhere: 'En un altre lloc',
-  placeLabel: 'On ets?',
-  placePlaceholder: 'Per exemple: al costat de l’escenari',
-  changeTable: 'Canviar taula',
   nameTitle: 'Com et cridem?',
   nameOptional: 'opcional',
   namePlaceholder: 'El teu nom',
@@ -187,8 +186,15 @@ export const O = {
   soundOnSub: 'Sonarà quan sigui llesta',
   ...ORDER_PUSH_STRINGS,
   tablePickerTitle: 'La teva taula',
-  tablePickerHint: 'El nom és al QR de la taula.',
-  tableNoneOption: 'Cap taula',
+  /** The picker's title opened from the Cistella's destination line. */
+  deliverPickerTitle: 'On t’ho portem?',
+  /** A table's name on the map (screen readers): «Taula B3», or the label alone when it already starts with «Taula». */
+  tableName: (t: string) => (/^taula\b/iu.test(t) ? t : `Taula ${t}`),
+  /** The picker's text field: a place typed instead of a table. */
+  placeOption: 'Un altre lloc',
+  placePlaceholder: 'Per exemple: vora la porta',
+  /** Ajustos's picker only: clears the table or the place saved. */
+  tableClear: 'Treu la taula',
   tablesLoading: 'Carregant les taules…',
   tablesError: 'No s’han pogut carregar les taules.',
   tablesEmpty: 'Encara no hi ha taules.',
@@ -197,7 +203,7 @@ export const O = {
   /** The row's sticker and name: they open the product page (its options and the note). */
   openProduct: (name: string) => `Obre ${name}`,
   // ---- Agent G's additions (the Cistella and paying; UX.md § 4.5, § 3.4, § 7) -----------------------------------
-  /** The order button while «En un altre lloc» has no place typed. */
+  /** The order button while «Te la portem» has nowhere saved to bring it. */
   placeNeeded: 'Digues on ets',
   /** The order button after `rateLimited`, counting down. */
   waitSeconds: (s: number) => `Espera ${String(s)} s`,

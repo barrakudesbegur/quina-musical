@@ -1,8 +1,9 @@
 // What ordering keeps on the phone (UX.md § 1.3 "Remember everything", § 6), in localStorage under its own key: per
 // comandes event, the customer (token, id and proof), the cart, the order attempt's idempotency key and the order paid now
-// whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the place
-// typed, the name, how they paid). A cart from the «Assaig» rehearsal never shows on the night: each event has its
-// own (D404). The token also has a cookie copy (token-cookie.ts); the table is the player's data (logic/storage.ts).
+// whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the name,
+// how they paid). A cart from the «Assaig» rehearsal never shows on the night: each event has its own (D404). The token
+// also has a cookie copy (token-cookie.ts); where to bring an order (a table or a place) is the player's data
+// (logic/storage.ts, logic/table.ts).
 // Pure: the JSON in and out; the store does the I/O.
 import { CUSTOMER_PROOF_PATTERN } from '../../../../packages/comandes/customer-proof.ts';
 import { isCustomerToken, type CustomerToken, type PaymentChoice } from '../../../../packages/comandes/index.ts';
@@ -16,17 +17,15 @@ export const MAX_EVENTS = 3;
 
 /** How the player last wanted it: the Cistella starts from these. */
 export interface CheckoutChoices {
-  /** «A la taula» (the saved table), «A la barra», or «En un altre lloc». */
-  readonly handover: 'table' | 'pickup' | 'place';
-  /** The last place typed for «En un altre lloc». */
-  readonly place: string;
+  /** «Te la portem» (to the saved table or place) or «A la barra» (UX.md Q12's (a)). */
+  readonly handover: 'delivery' | 'pickup';
   /** The last name given («Com et cridem?»). */
   readonly name: string;
   readonly payment: PaymentChoice;
 }
 
-/** UX.md Q4's (a): with a saved table, «A la taula» first; paying now. */
-export const DEFAULT_CHECKOUT: CheckoutChoices = Object.freeze({ handover: 'table', place: '', name: '', payment: 'payNow' });
+/** UX.md Q4's (a): «Te la portem» first; paying now. */
+export const DEFAULT_CHECKOUT: CheckoutChoices = Object.freeze({ handover: 'delivery', name: '', payment: 'payNow' });
 
 export interface KeptCustomer {
   readonly token: CustomerToken;
@@ -74,10 +73,10 @@ const text = (value: unknown, max: number): string => (typeof value === 'string'
 
 function readCheckout(value: unknown): CheckoutChoices {
   if (!isRecord(value)) return DEFAULT_CHECKOUT;
-  const { handover, place, name, payment } = value;
+  const { handover, name, payment } = value;
   return {
-    handover: handover === 'pickup' || handover === 'place' ? handover : 'table',
-    place: text(place, 80),
+    // Before the table map a delivery was `table` or `place` (where to is now the player's data): both read as delivery.
+    handover: handover === 'pickup' ? 'pickup' : 'delivery',
     name: text(name, 40),
     payment: payment === 'atHandover' ? 'atHandover' : 'payNow',
   };

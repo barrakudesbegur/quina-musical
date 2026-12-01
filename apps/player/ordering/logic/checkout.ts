@@ -3,7 +3,6 @@
 // what a refusal from comandes shows, what Stripe's answer means, a cart line's problem and its one-tap fix, and the
 // order this cart already placed and still has to pay (paying it again, never placing a second one).
 import {
-  LIMITS,
   canPayAtHandover,
   openUnpaidBalances,
   showsVariants,
@@ -20,6 +19,7 @@ import { euro } from './money.ts';
 import type { CheckoutChoices } from './persist.ts';
 import type { OrderRefusal } from './place.ts';
 import type { PayMethod, WalletKind } from './pay-method.ts';
+import type { Destination } from './table.ts';
 
 export type HandoverChoice = CheckoutChoices['handover'];
 
@@ -28,26 +28,10 @@ export function cleanText(text: string, max: number): string {
   return text.replace(/\s+/gu, ' ').trim().slice(0, max);
 }
 
-/** The handover shown chosen: «A la taula» needs a saved table; without one «A la barra» is chosen (§ 3.2). */
-export function shownHandover(choice: HandoverChoice, tableId: string | null): HandoverChoice {
-  return choice === 'table' && tableId === null ? 'pickup' : choice;
-}
-
-/** What `POST /orders` sends for the handover; null while «En un altre lloc» has no place typed. */
-export function handoverInput(choice: HandoverChoice, tableId: string | null, place: string): HandoverInput | null {
-  const shown = shownHandover(choice, tableId);
-  switch (shown) {
-    case 'pickup':
-      return { kind: 'pickup' };
-    case 'table':
-      return tableId === null ? null : { kind: 'delivery', destination: { kind: 'table', tableId } };
-    case 'place': {
-      const where = cleanText(place, LIMITS.place);
-      return where === '' ? null : { kind: 'delivery', destination: { kind: 'place', place: where } };
-    }
-    default:
-      return shown satisfies never;
-  }
+/** What `POST /orders` sends for the handover; null while «Te la portem» has nowhere saved to bring it (UX.md Q12). */
+export function handoverInput(choice: HandoverChoice, destination: Destination | null): HandoverInput | null {
+  if (choice === 'pickup') return { kind: 'pickup' };
+  return destination === null ? null : { kind: 'delivery', destination };
 }
 
 /** Why «En rebre-ho» can't be picked now: an unpaid order is already open, or the total is over the limit. */
@@ -281,7 +265,7 @@ export interface ActionInput {
   /** A card line can't be ordered now («Treu el cartró per demanar»). */
   readonly cardIssue: boolean;
   readonly payment: PaymentChoice | null;
-  /** The handover can be sent (a place typed for «En un altre lloc»). */
+  /** The handover can be sent (somewhere saved for «Te la portem»). */
   readonly handoverReady: boolean;
   /** Seconds the button still waits after `rateLimited`. */
   readonly waitS: number;

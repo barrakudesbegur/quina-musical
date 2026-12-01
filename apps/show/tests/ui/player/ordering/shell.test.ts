@@ -13,7 +13,7 @@ const { tableArrival } = await import('../../../../../player/ordering/logic/tabl
 
 function shell(answers: unknown[], storage = new MemoryStore(), mockApi: string | null = null) {
   const asked: string[] = [];
-  let table: string | null = null;
+  let destination: { kind: 'table'; tableId: string } | { kind: 'place'; place: string } | null = null;
   let loads = 0;
   const fake = fakeClient({ getEvent: ok(EVENT), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: [order({ status: 'placed' })] }) });
   const fetchImpl = async (url: string | URL | Request) => {
@@ -25,7 +25,7 @@ function shell(answers: unknown[], storage = new MemoryStore(), mockApi: string 
   const s = new OrderingShell({
     storage,
     cookies: null,
-    table: { get id() { return table; }, set: (id) => (table = id) },
+    destination: { get destination() { return destination; }, set: (next) => (destination = next) },
     mockApi,
     fetch: fetchImpl as typeof fetch,
     now: () => clock,
@@ -38,7 +38,7 @@ function shell(answers: unknown[], storage = new MemoryStore(), mockApi: string 
       } as never;
     },
   });
-  return { s, asked, loads: () => loads, table: () => table, tick: (ms: number) => (clock += ms), storage };
+  return { s, asked, loads: () => loads, table: () => (destination?.kind === 'table' ? destination.tableId : null), tick: (ms: number) => (clock += ms), storage };
 }
 
 test('off: no store, nothing of comandes loaded; on: the store, loaded once', async () => {

@@ -10,15 +10,16 @@ import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, 
 registerSvelteModules();
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
 const { ORDERING_KEY } = await import('../../../../../player/ordering/logic/persist.ts');
+type Destination = import('../../../../../player/ordering/logic/table.ts').Destination;
 
 const beer = { menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [] };
 const pickup = { handover: { kind: 'pickup' as const }, paymentChoice: 'atHandover' as const, customerName: 'Laia' };
 
-function setup(answers: Parameters<typeof fakeClient>[0] = {}, kept: { storage?: MemoryStore; cookies?: FakeCookies } = {}) {
+function setup(answers: Parameters<typeof fakeClient>[0] = {}, kept: { storage?: MemoryStore; cookies?: FakeCookies; destination?: Destination } = {}) {
   const fake = fakeClient({ getEvent: ok(EVENT), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: [] }), ...answers });
   const storage = kept.storage ?? new MemoryStore();
   const cookies = kept.cookies ?? new FakeCookies();
-  let table: string | null = null;
+  let destination: Destination | null = kept.destination ?? null;
   let id = 0;
   let clock = 1_000_000;
   const store = new OrderingStore({
@@ -26,14 +27,22 @@ function setup(answers: Parameters<typeof fakeClient>[0] = {}, kept: { storage?:
     client: fake.client,
     storage,
     cookies,
-    table: { get id() { return table; }, set: (next) => { table = next; } },
+    destination: { get destination() { return destination; }, set: (next) => { destination = next; } },
     now: () => clock,
     newId: () => `id-${String(++id)}`,
     sleep: async (ms) => {
       clock += ms;
     },
   });
-  return { store, fake, storage, cookies, table: () => table, tick: (ms: number) => (clock += ms) };
+  return {
+    store,
+    fake,
+    storage,
+    cookies,
+    table: () => (destination?.kind === 'table' ? destination.tableId : null),
+    destination: () => destination,
+    tick: (ms: number) => (clock += ms),
+  };
 }
 
 async function started(s: ReturnType<typeof setup>) {
@@ -84,7 +93,7 @@ test("placing to pay at handover: one request with the cart's lines, the shown t
   assert.equal(s.store.cart.length, 0, 'the cart is the order now');
   assert.equal(s.store.order('ord_9')?.number, 24);
   assert.equal(s.store.placing, null);
-  assert.deepEqual(s.store.checkout, { handover: 'pickup', place: '', name: 'Laia', payment: 'atHandover' }, 'the next order starts from these');
+  assert.deepEqual(s.store.checkout, { handover: 'pickup', name: 'Laia', payment: 'atHandover' }, 'the next order starts from these');
   const customer = s.fake.streams.filter((x) => x.kind === 'customer');
   assert.equal(customer.at(-1)?.token, TOKEN, "the customer's stream opens with the new token");
 });
@@ -291,7 +300,7 @@ test("a table link: checked against the event's tables, saved, the chip's stamp 
   assert.equal(s.store.tableStamp, 1);
   assert.deepEqual(await s.store.arrive('m9t3r'), { kind: 'unknown' });
   assert.equal(s.table(), 'k7m2q', 'unchanged');
-  s.store.setTable(null);
+  s.store.setDestination(null);
   assert.equal(s.table(), null);
 });
 
@@ -319,4 +328,94 @@ test('«Esborrar dades»: the carts, the customer and its cookie copy go', async
   assert.equal(s.store.cart.length, 0);
   assert.equal(s.storage.getItem(ORDERING_KEY), null);
   assert.match(cookies.writes.at(-1) ?? '', /^quina_ct=; Max-Age=0/);
+});
+
+/** The tables with the venue map's version, B3 (k7m2q) among them unless `without` it. */
+const tablesAt = (version: number, without: readonly string[] = []) => ({ ...TABLES, version, tables: TABLES.tables.filter((t) => !without.includes(t.id)) });
+
+test('the venue map changes during the event: `venue_map.updated` reads the tables again; a saved table gone from them becomes none', async () => {
+  const lists = [ok(tablesAt(1)), ok(tablesAt(2)), ok(tablesAt(3, ['k7m2q']))];
+  let read = 0;
+  const s = await started(setup({ listTables: () => lists[Math.min(read++, lists.length - 1)] }, { destination: { kind: 'table', tableId: 'k7m2q' } }));
+  const pub = s.fake.streams.find((x) => x.kind === 'public');
+  assert.ok(pub);
+  assert.equal(s.fake.named('listTables').length, 1);
+  assert.equal(s.store.tableLabel, '🌵');
+  pub.handlers.onEvent({ type: 'venue_map.updated', seq: 20, at: '2026-12-27T20:00:00.000Z', version: 2 });
+  await s.store.loadTables();
+  assert.equal(s.fake.named('listTables').length, 2, 'read again at once');
+  assert.equal(s.store.venueMapVersion, 2);
+  assert.equal(s.store.tables?.version, 2);
+  assert.equal(s.table(), 'k7m2q', 'still on the map: kept');
+  pub.handlers.onEvent({ type: 'venue_map.updated', seq: 21, at: '2026-12-27T20:01:00.000Z', version: 3 });
+  await s.store.loadTables();
+  assert.equal(s.store.tables?.version, 3);
+  assert.equal(s.destination(), null, 'gone from the new map: nowhere saved');
+  assert.equal(s.store.tableId, null);
+});
+
+test('a change while a reading is on its way reads once more after it', async () => {
+  const answers: ((value: unknown) => void)[] = [];
+  const s = setup({ listTables: () => new Promise((resolve) => answers.push(resolve)) });
+  const reading = s.store.loadTables();
+  // comandes says the map changed while the first reading is on its way (it may have left before the change).
+  (s.store as unknown as { venueMapChanged(version: number): void }).venueMapChanged(2);
+  assert.equal(s.store.loadTables(), reading, 'one reading at a time, shared');
+  answers.shift()?.(ok(tablesAt(1)));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(s.fake.named('listTables').length, 2, 'once more, after it');
+  answers.shift()?.(ok(tablesAt(2)));
+  await reading;
+  assert.equal(s.store.tables?.version, 2);
+  assert.equal(s.fake.named('listTables').length, 2);
+});
+
+test('the snapshot says the map is newer than the copy: read again; the picker opening reads a stale copy again', async () => {
+  let version = 1;
+  const s = await started(setup({ listTables: () => ok(tablesAt(version)) }));
+  const pub = s.fake.streams.find((x) => x.kind === 'public');
+  assert.ok(pub);
+  const reads = s.fake.named('listTables').length;
+  const snapshot = (seq: number, venueMapVersion?: number) => ({
+    type: 'snapshot',
+    seq,
+    at: '2026-12-27T20:00:00.000Z',
+    event: { status: 'open', customerOrdering: { paused: false } },
+    readyBoard: { ready: [], preparing: [] },
+    ...(venueMapVersion === undefined ? {} : { venueMapVersion }),
+  });
+  pub.handlers.onEvent(snapshot(30));
+  pub.handlers.onEvent(snapshot(31, 1));
+  assert.equal(s.fake.named('listTables').length, reads, 'today’s comandes (no version), or the same version: nothing read');
+  version = 4;
+  pub.handlers.onEvent(snapshot(32, 4));
+  await s.store.loadTables();
+  assert.equal(s.fake.named('listTables').length, reads + 1);
+  assert.equal(s.store.tables?.version, 4);
+  // The picker opening: nothing to read while the copy is the newest; a stale one is read again.
+  s.store.openedPicker();
+  assert.equal(s.fake.named('listTables').length, reads + 1);
+  s.store.venueMapVersion = 5;
+  version = 5;
+  s.store.openedPicker();
+  await s.store.loadTables();
+  assert.equal(s.fake.named('listTables').length, reads + 2);
+});
+
+test('the picker opening with no tables read (or a failed reading) reads them; a typed place is saved cleaned, an emptied one is none', async () => {
+  let fail = true;
+  const s = setup({ listTables: () => (fail ? offline : ok(TABLES)) });
+  await s.store.loadTables();
+  assert.equal(s.store.tablesStatus, 'error');
+  fail = false;
+  s.store.openedPicker();
+  await s.store.loadTables();
+  assert.equal(s.store.tablesStatus, 'ready');
+  s.store.savePlace('  vora   la porta ');
+  assert.deepEqual(s.destination(), { kind: 'place', place: 'vora la porta' });
+  assert.equal(s.store.tableId, null);
+  s.store.setDestination({ kind: 'table', tableId: 'k7m2q' });
+  assert.equal(s.store.tableLabel, '🌵');
+  s.store.savePlace('   ');
+  assert.equal(s.destination(), null);
 });

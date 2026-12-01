@@ -33,7 +33,8 @@ import {
   setAraView,
   setIdentity,
   setSounds,
-  setTable,
+  destinationOf,
+  setDestination,
   setTilesTaught,
   soundsOn,
   type PlayerData,
@@ -49,7 +50,7 @@ import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
 import type { BarTarget } from './ordering/logic/bar-nav.ts';
 import { liveStateOf } from './ordering/logic/orders.ts';
-import type { OrderChange, TablePort } from './ordering/model.svelte.ts';
+import type { DestinationPort, OrderChange } from './ordering/model.svelte.ts';
 import type { OrderingHost } from './ordering/screens/types.ts';
 import { OrderingShell } from './ordering/shell.svelte.ts';
 import { SHELL_O as O } from './ordering/strings-shell.ts';
@@ -66,8 +67,8 @@ export interface PlayerAppOptions {
   bootStore?: StorageLike | null;
   /** Installing the app (D221): what the browser offers. Without one, nothing is offered. */
   install?: InstallState;
-  /** Ordering from the bar (D401): made with the app's table (`table`), so main.ts hands in its options. */
-  ordering: (table: TablePort) => OrderingShell;
+  /** Ordering from the bar (D401): made with where the player is (`destination`), so main.ts hands in its options. */
+  ordering: (destination: DestinationPort) => OrderingShell;
 }
 
 /** your-song's flash keeps the game's moment (ordering's cues and moments wait: UX.md § 5.4). */
@@ -229,13 +230,14 @@ export class PlayerApp {
     this.data = storage.load(edition).data;
     this.bootStore = bootStore;
     this.state = initialState;
-    // The player's table is their data (logic/storage.ts), read and written by ordering through this port.
+    // Where the player is (a table or a typed place) is their data (logic/storage.ts), read and written by ordering
+    // through this port.
     const app = this;
     this.ordering = ordering({
-      get id() {
-        return app.data.table;
+      get destination() {
+        return destinationOf(app.data);
       },
-      set: (id) => this.saveData(setTable(this.data, id), false),
+      set: (destination) => this.saveData(setDestination(this.data, destination), false),
     });
     // The game's moments come first: ordering's cues wait for these windows (device/cue-wait.ts).
     sounds.quiet = () => this.quietWindows();

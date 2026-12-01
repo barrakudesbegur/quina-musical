@@ -125,7 +125,7 @@ async function main(): Promise<void> {
     install,
     loadCatalog: () => loadCatalog(PLAYER_CONFIG.catalogUrl),
     // A demo keeps its cart and customer in memory, as it keeps its cards (never the phone's real ones).
-    ordering: (table) => new OrderingShell({ storage: choice.kind === 'demo' ? new MemoryStorage() : localStore(), cookies: choice.kind === 'demo' ? null : cookies, table, mockApi }),
+    ordering: (destination) => new OrderingShell({ storage: choice.kind === 'demo' ? new MemoryStorage() : localStore(), cookies: choice.kind === 'demo' ? null : cookies, destination, mockApi }),
   });
 
   app.openRoute(route);

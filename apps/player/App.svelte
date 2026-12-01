@@ -125,12 +125,12 @@
       {:else if drawer.kind === 'bar'}
         {#if ordering && live}
           {@const BarDrawer = live.BarDrawer}
-          <BarDrawer shell={app.ordering} store={ordering} host={app.orderingHost} onclose={closeTop} ontable={() => app.open({ kind: 'taula' })} />
+          <BarDrawer shell={app.ordering} store={ordering} host={app.orderingHost} onclose={closeTop} ontable={() => app.open({ kind: 'taula', context: 'delivery' })} />
         {/if}
       {:else if drawer.kind === 'taula'}
         {#if ordering && live}
           {@const TablePicker = live.TablePicker}
-          <TablePicker store={ordering} onclose={closeTop} />
+          <TablePicker store={ordering} context={drawer.context} onclose={closeTop} />
         {/if}
       {:else if drawer.kind === 'ajustos'}
         <Drawer name="ajustos" title={S.settings} onclose={closeTop}>

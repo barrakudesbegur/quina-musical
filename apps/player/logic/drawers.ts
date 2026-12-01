@@ -18,8 +18,8 @@ export type Drawer =
   | { kind: 'info'; tab?: InfoTab; round?: number }
   /** «Barra»: the menu, the cart and checkout, the player's orders (D401); `target`, where it opens. */
   | { kind: 'bar'; target?: BarTarget }
-  /** «La teva taula»: the event's tables to pick from (D406), over Ajustos or the Cistella. */
-  | { kind: 'taula' }
+  /** The table map (D406): «La teva taula» over Ajustos, or «On t'ho portem?» over the Cistella (`delivery`). */
+  | { kind: 'taula'; context: 'settings' | 'delivery' }
   /** The player's cards (rename, reorder, remove, add), sounds, last year's card, "Esborrar dades" (D87: was "Menú"). */
   | { kind: 'ajustos' }
   /** "Afegir cartró": the icon and the number pad; `scan`: the camera already open over it (the empty state's «Escanejar

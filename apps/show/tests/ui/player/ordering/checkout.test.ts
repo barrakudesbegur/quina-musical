@@ -27,7 +27,6 @@ import {
   refusalView,
   refusedLine,
   returnUrl,
-  shownHandover,
   shownPayment,
   unpaidOrderFor,
   waitingOrder,
@@ -56,15 +55,12 @@ const line = (over: Partial<CartLine> = {}): CartLine => ({
 });
 const gintonic = line({ id: 'l2', menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_gin', 'opt_tonica'], quantity: 2, seenUnitCents: 500 });
 
-test('the handover: «A la taula» needs a saved table, else «A la barra» shows chosen; a place must be typed', () => {
-  assert.equal(shownHandover('table', 'k7m2q'), 'table');
-  assert.equal(shownHandover('table', null), 'pickup', 'no table saved (§ 3.2)');
-  assert.equal(shownHandover('place', null), 'place');
-  assert.deepEqual(handoverInput('table', 'k7m2q', ''), { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } });
-  assert.deepEqual(handoverInput('table', null, ''), { kind: 'pickup' });
-  assert.deepEqual(handoverInput('pickup', 'k7m2q', 'x'), { kind: 'pickup' });
-  assert.equal(handoverInput('place', null, '   '), null, 'nothing typed: the button says «Digues on ets»');
-  assert.deepEqual(handoverInput('place', null, '  al   costat de  l’escenari '), { kind: 'delivery', destination: { kind: 'place', place: 'al costat de l’escenari' } });
+test('the handover (Q12 a): «Te la portem» sends the saved table or place; with nowhere saved it can\'t be sent', () => {
+  assert.deepEqual(handoverInput('delivery', { kind: 'table', tableId: 'k7m2q' }), { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } });
+  assert.deepEqual(handoverInput('delivery', { kind: 'place', place: 'vora la porta' }), { kind: 'delivery', destination: { kind: 'place', place: 'vora la porta' } });
+  assert.equal(handoverInput('delivery', null), null, 'nowhere saved: the button says «Digues on ets»');
+  assert.deepEqual(handoverInput('pickup', { kind: 'table', tableId: 'k7m2q' }), { kind: 'pickup' });
+  assert.deepEqual(handoverInput('pickup', null), { kind: 'pickup' });
   assert.equal(cleanText('x'.repeat(100), 80).length, 80, 'comandes takes at most 80');
 });
 

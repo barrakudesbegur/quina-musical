@@ -3,8 +3,9 @@
 // storage, and iOS copies only the browser's cookies into it, once, when it's added. The app restores the cards
 // from this copy when its localStorage holds nothing (PlayerStorage.load), so the icon opens on the player's cards.
 //
-// It holds only what a card list needs: each card's number, icon and name, for this edition, and the player's table
-// (D406: comandes's table id, from the table link `/26/t/<id>`), which the Home Screen app keeps the same way. Its path is the app's
+// It holds only what a card list needs: each card's number, icon and name, for this edition, and where the player is
+// (D406: comandes's table id, from the table link `/26/t/<id>` or the table map, or a place typed in), which the Home
+// Screen app keeps the same way. Its path is the app's
 // home (`/26/`, where every player page settles: logic/router.ts settledHref) and it's SameSite=Strict, so it rides
 // only on the player's own page loads, never on /api/ or /feed; nothing on the server reads it. Pure: the cookie string in,
 // the cookie string out; logic/storage.ts does the document.cookie I/O.
@@ -22,19 +23,21 @@ export const CARD_COOKIE_MAX = 3800;
 /** A card's fields as a cookie keeps them: number, icon, name. */
 export type CookieCard = Pick<SavedCard, 'id' | 'color' | 'name'>;
 
-// The value is `1~26~t.k7m2q~123.3.%C3%80via~57.1.`: format, edition, the table as `t.<id>` when there is one, then
-// each card as number.icon.name, the name URI-encoded with its dots and tildes too, so the separators stay
-// unambiguous. The table's part was added within format 1: a reader that doesn't know it skips it as a bad card.
+// The value is `1~26~t.k7m2q~123.3.%C3%80via~57.1.`: format, edition, the table as `t.<id>` when there is one (or a
+// typed place as `p.<place>`, URI-encoded as a name is), then each card as number.icon.name, the name URI-encoded with
+// its dots and tildes too, so the separators stay unambiguous. The table's and the place's parts were added within
+// format 1: a reader that doesn't know them skips them as bad cards.
 const encodeName = (name: string | null): string => (name ? encodeURIComponent(name).replace(/\./g, '%2E').replace(/~/g, '%7E') : '');
 
 /** A table id as the cookie keeps it: short lowercase letters and digits (comandes's own rule checks it where it's used). */
 const TABLE_PART = /^[0-9a-z]{1,16}$/;
 const tablePart = (table: string | null): string[] => (table !== null && TABLE_PART.test(table) ? [`t.${table}`] : []);
+const placePart = (place: string | null): string[] => (place !== null && place !== '' ? [`p.${encodeName(place)}`] : []);
 
-/** The cookie's value for this card list (and table); names are dropped from the last cards first if it would grow too big. */
-export function cardCookieValue(edition: string, cards: readonly CookieCard[], table: string | null = null): string {
+/** The cookie's value for this card list (and table or place); names are dropped from the last cards first if it would grow too big. */
+export function cardCookieValue(edition: string, cards: readonly CookieCard[], table: string | null = null, place: string | null = null): string {
   const parts = cards.map((c) => [String(c.id), String(c.color), encodeName(c.name)]);
-  const value = () => [FORMAT, edition, ...tablePart(table), ...parts.map((p) => p.join('.'))].join('~');
+  const value = () => [FORMAT, edition, ...tablePart(table), ...placePart(place), ...parts.map((p) => p.join('.'))].join('~');
   for (let i = parts.length - 1; value().length > CARD_COOKIE_MAX && i >= 0; i--) parts[i][2] = '';
   while (value().length > CARD_COOKIE_MAX && parts.length) parts.pop();
   return value();
@@ -48,9 +51,9 @@ export interface CookieScope {
 
 const attributes = ({ path, secure }: CookieScope): string => `Path=${path}; SameSite=Strict${secure ? '; Secure' : ''}`;
 
-/** The `document.cookie` assignment that keeps this list (and table). */
-export function cardCookieWrite(edition: string, cards: readonly CookieCard[], scope: CookieScope, table: string | null = null): string {
-  return `${CARD_COOKIE}=${cardCookieValue(edition, cards, table)}; Max-Age=${MAX_AGE_S}; ${attributes(scope)}`;
+/** The `document.cookie` assignment that keeps this list (and table or place). */
+export function cardCookieWrite(edition: string, cards: readonly CookieCard[], scope: CookieScope, table: string | null = null, place: string | null = null): string {
+  return `${CARD_COOKIE}=${cardCookieValue(edition, cards, table, place)}; Max-Age=${MAX_AGE_S}; ${attributes(scope)}`;
 }
 
 /** The `document.cookie` assignment that forgets it ("Esborrar dades"). */
@@ -78,6 +81,18 @@ export function readCookieTable(cookies: string, edition: string): string | null
   const part = cookieParts(cookies, edition)?.find((p) => p.startsWith('t.'));
   const table = part?.slice(2) ?? '';
   return TABLE_PART.test(table) ? table : null;
+}
+
+/** The typed place kept in the cookie for this edition, or null. */
+export function readCookiePlace(cookies: string, edition: string): string | null {
+  const part = cookieParts(cookies, edition)?.find((p) => p.startsWith('p.'));
+  if (part === undefined) return null;
+  try {
+    const place = decodeURIComponent(part.slice(2)).trim();
+    return place === '' ? null : place;
+  } catch {
+    return null;
+  }
 }
 
 export function readCardCookie(cookies: string, edition: string): CookieCard[] | null {

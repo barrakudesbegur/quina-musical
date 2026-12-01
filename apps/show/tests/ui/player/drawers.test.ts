@@ -8,10 +8,10 @@ import { addCard, emptyData, moveCard } from '../../../../player/logic/storage.t
 test('drawers stack: the table picker over Ajustos, back to Ajustos, then home', () => {
   let stack: Drawer[] = [];
   stack = pushDrawer(stack, { kind: 'ajustos' });
-  stack = pushDrawer(stack, { kind: 'taula' });
-  assert.deepEqual(stack, [{ kind: 'ajustos' }, { kind: 'taula' }]);
+  stack = pushDrawer(stack, { kind: 'taula', context: 'settings' });
+  assert.deepEqual(stack, [{ kind: 'ajustos' }, { kind: 'taula', context: 'settings' }]);
   assert.deepEqual([depthOf(stack, 0), depthOf(stack, 1)], [1, 0], 'Ajustos lies one under');
-  assert.deepEqual(pushDrawer(stack, { kind: 'taula' }), stack, 'the same drawer on top stays as it is');
+  assert.deepEqual(pushDrawer(stack, { kind: 'taula', context: 'settings' }), stack, 'the same drawer on top stays as it is');
   assert.equal(isOpen(stack, 'ajustos'), true);
   assert.equal(isOpen(stack, 'bar'), false);
   stack = popDrawer(stack);
@@ -24,8 +24,8 @@ test('Info grows out of the bottom-left corner, Barra the bottom-right; the rest
   assert.equal(drawerOrigin({ kind: 'info', tab: 'premis', round: 2 }, false), 'left', 'a round asked for opens Info as usual');
   assert.equal(drawerOrigin({ kind: 'bar' }, false), 'right');
   assert.equal(drawerOrigin({ kind: 'bar', target: { kind: 'order', orderId: 'ord_1' } }, false), 'right');
-  assert.equal(drawerOrigin({ kind: 'taula' }, true), 'bottom', 'the table picker over Ajustos or the bar');
-  for (const d of [{ kind: 'ajustos' }, { kind: 'pad' }, { kind: 'wipe' }, { kind: 'anyPassat' }, { kind: 'taula' }] as Drawer[]) assert.equal(drawerOrigin(d, false), 'bottom');
+  assert.equal(drawerOrigin({ kind: 'taula', context: 'settings' }, true), 'bottom', 'the table picker over Ajustos or the bar');
+  for (const d of [{ kind: 'ajustos' }, { kind: 'pad' }, { kind: 'wipe' }, { kind: 'anyPassat' }, { kind: 'taula', context: 'settings' }] as Drawer[]) assert.equal(drawerOrigin(d, false), 'bottom');
   assert.equal(drawerOrigin({ kind: 'rename', cardId: 1 }, true), 'bottom');
 });
 

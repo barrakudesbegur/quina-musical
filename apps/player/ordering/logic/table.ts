@@ -1,9 +1,33 @@
-// The player's table (D406; UX.md § 2.4, § 4.8, § 4.9): the table link `/26/t/<tableId>` carries comandes's table
-// id (5 lowercase Crockford base32 characters, checked with comandes's own isTableId), the phone saves the id with the
-// player's data and shows the table's label from the event's table list, the Cistella preselects it for a delivery,
-// and Ajustos picks another from the list. Labels can change; ids never do, and the same id works at the «Assaig»
-// rehearsal (comandes copies the venue map), so the table isn't kept per event. Pure.
-import { isTableId, type AreaSummary, type TableSummary, type Tables } from '../../../../packages/comandes/index.ts';
+// Where the player is (D406; UX.md § 2.4, § 4.8, § 4.9): the phone's saved destination, a table of the event's venue
+// map, a place typed in («Un altre lloc»), or none. The table link `/26/t/<tableId>` carries comandes's table id (5
+// lowercase Crockford base32 characters, checked with comandes's own isTableId) and saves it; the table map picks a
+// table or takes a typed place; Ajustos's «Treu la taula» clears it. It's the player's data (logic/storage.ts: the
+// table id and the place, with the `quina_cards` cookie's copy), shown with the table's label from the event's table
+// list, and the Cistella's «Te la portem» sends it as a delivery's destination. Labels can change; ids never do, and
+// the same id works at the «Assaig» rehearsal (comandes copies the venue map), so it isn't kept per event. Pure.
+import { isTableId, type HandoverInput, type Tables } from '../../../../packages/comandes/index.ts';
+import { cleanPlace } from '../../logic/storage.ts';
+
+/** The phone's saved destination: comandes's own shape for a delivery's (a table id, or a place typed in). */
+export type Destination = Extract<HandoverInput, { kind: 'delivery' }>['destination'];
+
+/**
+ * A saved destination as ordering uses it: a table id of comandes's shape, or a place with words in it; anything else
+ * (an edited storage) is none, so it never reaches comandes.
+ */
+export function usableDestination(destination: Destination | null): Destination | null {
+  if (destination === null) return null;
+  if (destination.kind === 'table') return isTableId(destination.tableId) ? destination : null;
+  const place = cleanPlace(destination.place);
+  return place === '' ? null : { kind: 'place', place };
+}
+
+/** The same destination (a pick of the table already saved saves nothing new). */
+export function sameDestination(a: Destination | null, b: Destination | null): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.kind === 'table') return b.kind === 'table' && a.tableId === b.tableId;
+  return b.kind === 'place' && a.place === b.place;
+}
 
 /** What a table link does (UX.md § 4.8's table). */
 export type TableArrival =
@@ -27,29 +51,22 @@ export function tableArrival(raw: string, tables: Tables | null, orderingOn: boo
   return table === undefined ? { kind: 'unknown' } : { kind: 'saved', tableId: raw, label: table.label };
 }
 
-/** A saved id as the phone uses it: a table id, or none (a value from an old or edited storage never reaches comandes). */
-export function usableTableId(saved: string | null): string | null {
-  return saved !== null && isTableId(saved) ? saved : null;
-}
-
 /** The table's label from the list, or null (no list yet, or the table isn't the event's). */
 export function tableLabel(tables: Tables | null, tableId: string | null): string | null {
   if (tables === null || tableId === null) return null;
   return tables.tables.find((table) => table.id === tableId)?.label ?? null;
 }
 
-/** One heading of the picker: an area (null: the tables in none) and its tables. */
-export interface TableGroup {
-  readonly area: AreaSummary | null;
-  readonly tables: readonly TableSummary[];
+/**
+ * The saved destination once the event's tables are read: a saved table that isn't one of them any more (the map
+ * changed during the event) becomes none. A list with no tables at all (a map not drawn yet) drops nothing.
+ */
+export function keptDestination(destination: Destination | null, tables: Tables): Destination | null {
+  if (destination?.kind !== 'table' || tables.tables.length === 0) return destination;
+  return tables.tables.some((table) => table.id === destination.tableId) ? destination : null;
 }
 
-/** The picker's rows (UX.md § 4.9): grouped by area in comandes's order, the tables in the list's order. */
-export function tableGroups(tables: Tables): TableGroup[] {
-  const groups: TableGroup[] = tables.areas
-    .map((area) => ({ area, tables: tables.tables.filter((table) => table.areaId === area.id) }))
-    .filter((group) => group.tables.length > 0);
-  const known = new Set(tables.areas.map((area) => area.id));
-  const loose = tables.tables.filter((table) => table.areaId === undefined || !known.has(table.areaId));
-  return loose.length > 0 ? [...groups, { area: null, tables: loose }] : groups;
+/** Whether the snapshot's venue map version is newer than the phone's copy of the tables (read them again). */
+export function tablesStale(tables: Tables | null, venueMapVersion: number | null): boolean {
+  return tables !== null && venueMapVersion !== null && venueMapVersion > tables.version;
 }

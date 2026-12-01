@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { comandesHint, configDue, configFromMock, eventKey, mockControlUrl, nextConfig, readKeptConfig } from '../../../../../player/ordering/logic/config.ts';
 import { MAX_EVENTS, emptyOrderingData, eventData, readOrderingData, withCheckout, withEventData } from '../../../../../player/ordering/logic/persist.ts';
 import { MAX_TOKEN_EVENTS, readTokenCookie, tokenCookieWrite, withCustomer } from '../../../../../player/ordering/logic/token-cookie.ts';
-import { tableArrival, tableGroups, tableLabel, usableTableId } from '../../../../../player/ordering/logic/table.ts';
-import { cardCookieValue, readCardCookie, readCookieTable } from '../../../../../player/logic/card-cookie.ts';
-import { PlayerStorage, emptyData, readData, setTable } from '../../../../../player/logic/storage.ts';
+import { tableArrival, tableLabel, usableDestination } from '../../../../../player/ordering/logic/table.ts';
+import { cardCookieValue, readCardCookie, readCookiePlace, readCookieTable } from '../../../../../player/logic/card-cookie.ts';
+import { PlayerStorage, destinationOf, emptyData, readData, setDestination } from '../../../../../player/logic/storage.ts';
 import { CONFIG, FakeCookies, MemoryStore, PROOF, TABLES, TOKEN, TOKEN_2 } from './fixtures.ts';
 
 const SCOPE = { path: '/26/', secure: true };
@@ -81,7 +81,7 @@ test('kept per event: the cart, the customer, the attempt; the choices for every
   assert.deepEqual(eventData(back, 'evt_1').customer, { token: TOKEN, customerId: 'cus_1', customerProof: PROOF });
   const old = readOrderingData(`{"v":1,"events":{"evt_1":{"customer":{"token":"${TOKEN}","customerId":"cus_1"}}}}`);
   assert.deepEqual(eventData(old, 'evt_1').customer, { token: TOKEN, customerId: 'cus_1', customerProof: null }, 'kept before proofs');
-  assert.deepEqual(back.checkout, { handover: 'pickup', place: '', name: 'Laia', payment: 'payNow' });
+  assert.deepEqual(back.checkout, { handover: 'pickup', name: 'Laia', payment: 'payNow' });
   for (let i = 0; i < 5; i++) data = withEventData(data, `evt_${String(i)}`, {}, 10 + i);
   assert.equal(Object.keys(data.events).length, MAX_EVENTS);
   assert.deepEqual(readOrderingData('{"v":1,"events":{"e":{"cart":[{"id":1}],"customer":{"token":"nope"}}}}').events['e'], {
@@ -104,25 +104,17 @@ test("a table link (D406): comandes's id checked against the event's tables, sav
     assert.deepEqual(tableArrival(bad, null, false), { kind: 'unknown' }, `${bad}, off`);
   }
   assert.equal(tableArrival('12345', null, false).kind, 'savedForLater', 'all digits is a valid id, and never a card');
-  assert.equal(usableTableId('k7m2q'), 'k7m2q');
-  assert.equal(usableTableId('edited!'), null);
+  assert.deepEqual(usableDestination({ kind: 'table', tableId: 'k7m2q' }), { kind: 'table', tableId: 'k7m2q' });
+  assert.equal(usableDestination({ kind: 'table', tableId: 'edited!' }), null);
   assert.equal(tableLabel(TABLES, 'p4w8n'), '1');
   assert.equal(tableLabel(TABLES, 'm9t3r'), null);
-  assert.deepEqual(
-    tableGroups(TABLES).map((g) => [g.area?.label ?? null, g.tables.map((t) => t.label)]),
-    [
-      ['Carpa', ['🌵', '1']],
-      ['Zona descoberta', ['4']],
-      [null, ['2']],
-    ],
-  );
 });
 
 test("the table lives with the player's data and its cookie copy, so a Home Screen app keeps it", () => {
-  let data = setTable(emptyData('26'), 'k7m2q');
+  const data = setDestination(emptyData('26'), { kind: 'table', tableId: 'k7m2q' });
   assert.equal(data.table, 'k7m2q');
-  assert.equal(setTable(data, 'k7m2q'), data, 'unchanged');
-  assert.equal(setTable(data, 'NOT A TABLE!').table, null);
+  assert.equal(setDestination(data, { kind: 'table', tableId: 'k7m2q' }), data, 'unchanged');
+  assert.equal(setDestination(data, { kind: 'table', tableId: 'NOT A TABLE!' }).table, null);
   assert.equal(readData(JSON.stringify(data), '26').data.table, 'k7m2q');
   assert.equal(readData(JSON.stringify({ ...data, table: '<b>' }), '26').data.table, null);
   assert.equal(readData(JSON.stringify({ ...data, table: undefined }), '26').data.table, null, 'older data has none yet');
@@ -135,7 +127,7 @@ test("the table lives with the player's data and its cookie copy, so a Home Scre
   // A Home Screen app: empty localStorage, the cookie's copy.
   const jar = new FakeCookies();
   const first = new PlayerStorage(new MemoryStore(), 'quina.player.v1', jar);
-  first.save(setTable(emptyData('26'), 'k7m2q'));
+  first.save(setDestination(emptyData('26'), { kind: 'table', tableId: 'k7m2q' }));
   const homeScreen = new PlayerStorage(new MemoryStore(), 'quina.player.v1', jar);
   const restored = homeScreen.load('26');
   assert.equal(restored.outcome, 'restored');

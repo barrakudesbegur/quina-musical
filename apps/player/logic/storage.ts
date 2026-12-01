@@ -5,11 +5,13 @@
 // - A new gameId (a rehearsal, then the real night) resets only the round view, never the cards.
 // - The card list is also copied to a first-party cookie (logic/card-cookie.ts): an iPhone's Home Screen app starts
 //   with empty storage but a copy of the cookies, so it restores the cards from there (D221).
-// - The player's table (D406: comandes's table id, from the table link `/26/t/<id>`) is kept the same way, cookie
-//   copy included; the ordering screens show its label and preselect it (apps/player/ordering).
+// - Where the player is (D406, the table map): comandes's table id (from the table link `/26/t/<id>`, or picked on the
+//   map) or a place typed in («Un altre lloc»), kept the same way, cookie copy included; ordering shows it and brings
+//   orders there (apps/player/ordering/logic/table.ts).
 // The transforms are pure; PlayerStorage is the thin I/O wrapper around a Storage and the cookie.
 import { PLAYER_CONFIG } from '../config.ts';
-import { cardCookieClear, cardCookieWrite, readCardCookie, readCookieTable, type CookieScope } from './card-cookie.ts';
+import type { Destination } from '../ordering/logic/table.ts';
+import { cardCookieClear, cardCookieWrite, readCardCookie, readCookiePlace, readCookieTable, type CookieScope } from './card-cookie.ts';
 import { isTilesTaught, type TilesTaught } from './collapsed.ts';
 import { isAraView, type AraView } from './tabs.ts';
 
@@ -43,20 +45,42 @@ export interface PlayerData {
   /** The Game the phone last followed. */
   gameId: string | null;
   /**
-   * The player's table (D406): comandes's table id from the table link, or picked in Ajustos; null for none. Kept
+   * The player's table (D406): comandes's table id from the table link, or picked on the table map; null for none. Kept
    * across Games and comandes events (the «Assaig» rehearsal copies the venue map). Added within version 1, as `araView`.
    */
   table: string | null;
+  /**
+   * A place typed in instead of a table («Un altre lloc», at most 40 characters); null for none. Never set with
+   * `table` (logic/table.ts `storedDestination`). Added within version 1: older data has none, so a table it holds
+   * still reads as the player's table.
+   */
+  place: string | null;
 }
 
 /** A card's display name: the player's own name for it, else only its number («#123»). Never a generated name, such
  *  as its icon's (the user, 27 Nov): the icon is shown beside it, not read as its name. */
 export const cardLabel = (card: Pick<SavedCard, 'id' | 'name'>): string => card.name ?? `#${card.id}`;
 
-export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: null });
+export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: null, place: null });
 
 /** A table id as it's kept: short lowercase letters and digits (comandes's isTableId checks it where it's used). */
 const cleanTable = (table: unknown): string | null => (typeof table === 'string' && /^[0-9a-z]{1,16}$/.test(table) ? table : null);
+
+/** A typed place's length on the phone («Un altre lloc»; comandes takes up to 80). */
+export const PLACE_MAX = 40;
+
+/** A typed place as it's kept and sent: spaces collapsed, trimmed, at most PLACE_MAX characters ('' for none). */
+export function cleanPlace(text: string): string {
+  return [...text.replace(/\s+/gu, ' ').trim()].slice(0, PLACE_MAX).join('').trim();
+}
+
+/** The table and the place as they're kept: a usable table wins, else a place with words in it, else neither. */
+function keptSpot(table: unknown, place: unknown): Pick<PlayerData, 'table' | 'place'> {
+  const id = cleanTable(table);
+  if (id !== null) return { table: id, place: null };
+  const words = typeof place === 'string' ? cleanPlace(place) : '';
+  return { table: null, place: words === '' ? null : words };
+}
 
 /** `restored`: localStorage was empty, and the cards came back from the cookie's copy (an iPhone's Home Screen app). */
 export type LoadOutcome = 'fresh' | 'kept' | 'restored' | 'otherEdition' | 'corrupt';
@@ -99,7 +123,7 @@ export function readData(raw: string | null, edition: string): { data: PlayerDat
       araView: isAraView(json.araView) ? json.araView : null,
       tilesTaught: isTilesTaught(json.tilesTaught) ? json.tilesTaught : null,
       gameId: typeof json.gameId === 'string' ? json.gameId : null,
-      table: cleanTable(json.table),
+      ...keptSpot(json.table, json.place),
     },
     outcome: 'kept',
   };
@@ -184,11 +208,17 @@ export const setAraView = (data: PlayerData, view: AraView): PlayerData => (data
 export const setTilesTaught = (data: PlayerData, taught: TilesTaught): PlayerData =>
   data.tilesTaught === taught || data.tilesTaught === 'tapped' ? data : { ...data, tilesTaught: taught };
 
-/** The player's table: a link's or Ajustos's pick (null: none). */
-export const setTable = (data: PlayerData, table: string | null): PlayerData => {
-  const next = cleanTable(table);
-  return data.table === next ? data : { ...data, table: next };
+/** Where the player is: a table (a link's, the map's pick), a place typed in, or none. */
+export const setDestination = (data: PlayerData, destination: Destination | null): PlayerData => {
+  const next = destination === null ? keptSpot(null, null) : destination.kind === 'table' ? keptSpot(destination.tableId, null) : keptSpot(null, destination.place);
+  return data.table === next.table && data.place === next.place ? data : { ...data, ...next };
 };
+
+/** The player's saved destination, as ordering reads it (a table id from before the map reads as a table). */
+export function destinationOf(data: Pick<PlayerData, 'table' | 'place'>): Destination | null {
+  if (data.table !== null) return { kind: 'table', tableId: data.table };
+  return data.place === null ? null : { kind: 'place', place: data.place };
+}
 
 /** Interface sounds: the player's choice wins over Admin's default. */
 export const soundsOn = (data: PlayerData, adminDefault: boolean): boolean => data.sounds ?? adminDefault;
@@ -254,14 +284,15 @@ export function documentCookies(path: string, loadPath: string): CookieJarLike |
   };
 }
 
-/** The cards (and table) kept in the cookie, as this edition's data (cleaned like any stored data), or null if it holds none. */
+/** The cards (and the table or place) kept in the cookie, as this edition's data (cleaned like any stored data), or null if it holds none. */
 export function restoreFromCookie(cookies: string, edition: string, nowMs: number): PlayerData | null {
   const cards = readCardCookie(cookies, edition) ?? [];
   const table = readCookieTable(cookies, edition);
-  if (!cards.length && table === null) return null;
-  const raw = JSON.stringify({ ...emptyData(edition), cards: cards.map((c) => ({ ...c, addedAtMs: nowMs })), table });
+  const place = readCookiePlace(cookies, edition);
+  if (!cards.length && table === null && place === null) return null;
+  const raw = JSON.stringify({ ...emptyData(edition), cards: cards.map((c) => ({ ...c, addedAtMs: nowMs })), table, place });
   const { data } = readData(raw, edition);
-  return data.cards.length || data.table !== null ? data : null;
+  return data.cards.length || data.table !== null || data.place !== null ? data : null;
 }
 
 /** Loads and saves PlayerData. Storage and cookies may be missing or throw (private mode, quota): it never throws. */
@@ -329,11 +360,11 @@ export class PlayerStorage {
     }
   }
 
-  /** The card list's (and table's) copy in the cookie (logic/card-cookie.ts). */
+  /** The card list's (and the table's or place's) copy in the cookie (logic/card-cookie.ts). */
   private mirror(data: PlayerData): void {
-    if (!this.cookies || (!this.cookies.readable && !data.cards.length && data.table === null)) return;
+    if (!this.cookies || (!this.cookies.readable && !data.cards.length && data.table === null && data.place === null)) return;
     try {
-      this.cookies.write(cardCookieWrite(data.edition, data.cards, this.cookies, data.table));
+      this.cookies.write(cardCookieWrite(data.edition, data.cards, this.cookies, data.table, data.place));
     } catch {
       // no cookies here (a sandboxed page): localStorage still has them
     }

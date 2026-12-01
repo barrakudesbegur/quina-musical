@@ -106,7 +106,7 @@ function setup(answers: Parameters<typeof fakeClient>[0], storage = new MemorySt
     client: fake.client,
     storage,
     cookies: null,
-    table: { id: null, set: () => {} },
+    destination: { destination: null, set: () => {} },
     newId: () => `id-${String(++id)}`,
     sleep: async () => {},
   });

@@ -28,6 +28,7 @@
   // while it's open and forward as it starts to leave. It is a step of this drawer, not a level of the app's stack
   // (§8 Y3): it shows no ‹, and every way of closing it (✕, Esc or the back gesture, a drag) closes only it.
   import { getContext, onDestroy, setContext } from 'svelte';
+  import { setDrawerCover } from './drawer-cover.ts';
   import Sheet from '../../../packages/ui/components/Sheet.svelte';
   import { S } from '../strings.ts';
 
@@ -36,6 +37,7 @@
     name,
     open = $bindable(true),
     onclose,
+    onleaving,
     canClose,
     onback,
     drag = 'free',
@@ -48,6 +50,8 @@
     /** Set false to close it with its motion and no sound (the app's own close: a QR found). */
     open?: boolean;
     onclose: () => void;
+    /** It starts to leave, any way (its own close, ✕ for the stack, a drag): before the slide, unlike `onclose`. */
+    onleaving?: (() => void) | undefined;
     canClose?: (proceed: () => void) => boolean;
     /** A step inside the drawer to go back from: "‹", Esc and the back gesture do this instead. */
     onback?: (() => void) | undefined;
@@ -71,6 +75,12 @@
     origin: 'bottom',
     closeAll: null,
     here: (state) => (covered = state === 'open'),
+  });
+  // Its content hears whether a drawer lies over this one (a value behind the table map waits for it to leave).
+  setDrawerCover({
+    get covered() {
+      return place.depth > 0 || covered;
+    },
   });
 
   place.here('open');
@@ -104,6 +114,7 @@
   onclose={gone}
   onleave={(which) => {
     if (which === 'self') place.here('leaving');
+    onleaving?.();
   }}
   {closeAll}
   closeLabel={S.close}

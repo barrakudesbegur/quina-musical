@@ -6,7 +6,8 @@
 // - **iPhones:** no Vibration API. Since iOS 26.5 a page can't tick the Taptic Engine from a script either; only a real
 //   tap on an `<input type="checkbox" switch>` ticks, once per tap. So `use:tick` lays an invisible native switch over a
 //   control (opacity 0, its native look kept: without it there's no tick), the finger lands on it and iOS ticks, and the
-//   tap's click goes on up to the control as any click would, so its press, its sound and its action happen once. The
+//   tap's click goes on up to the control as any click would (over a `<label>`, the switch passes it on to the label's
+//   own control, which the browser doesn't), so its press, its sound and its action happen once. The
 //   overlay is aria-hidden and out of the tab order: keyboards and screen readers use the real button under it. Only
 //   where the switch exists and the pointer is coarse (an iPhone), and only on the controls the spec marks "tick".
 // - **Everywhere else:** nothing.
@@ -131,6 +132,9 @@ function overlay(host: HTMLElement): () => void {
       delete host.dataset['sunk'];
       sunk = null;
     }, SUNK_MS);
+    // A label never passes a click on a control inside it (this switch) on to its own control (HTML's label
+    // activation): a RadioCard or a table on the map would tick and not be picked. Pass it on here, once.
+    if (host instanceof HTMLLabelElement && host.control !== null && host.control !== input) host.control.click();
   };
   input.addEventListener('click', onClick);
   const sync = (): void => {

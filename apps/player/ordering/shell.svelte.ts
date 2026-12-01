@@ -11,7 +11,7 @@ import { openBar, showOrder, type BarNav, type BarTarget } from './logic/bar-nav
 import { configDue, configFromMock, eventKey, mockControlUrl, nextConfig, readKeptConfig } from './logic/config.ts';
 import type { TableArrival } from './logic/table.ts';
 import type * as Live from './live.ts';
-import type { OrderingStore, TablePort } from './model.svelte.ts';
+import type { DestinationPort, OrderingStore } from './model.svelte.ts';
 
 /** The lazily loaded part (live.ts). */
 export type OrderingLive = typeof Live;
@@ -25,7 +25,7 @@ export interface OrderingShellOptions {
   readonly storage: StorageLike | null;
   /** The page's cookies at the app's home path (the customer token's copy). */
   readonly cookies: CookieJarLike | null;
-  readonly table: TablePort;
+  readonly destination: DestinationPort;
   /** The mock's API (`&comandes=`, development and demos only: main.ts decides), else the cloud's /ordering.json. */
   readonly mockApi?: string | null;
   readonly fetch?: typeof fetch;
@@ -118,7 +118,7 @@ export class OrderingShell {
     if (store !== null) return store.arrive(raw);
     const live = await this.loadLive();
     const arrival = live.tableArrival(raw, null, false);
-    if (arrival.kind === 'savedForLater') this.options.table.set(arrival.tableId);
+    if (arrival.kind === 'savedForLater') this.options.destination.set({ kind: 'table', tableId: arrival.tableId });
     return arrival;
   }
 
@@ -170,7 +170,7 @@ export class OrderingShell {
     if (eventKey(this.config) !== eventKey(config) && this.config !== null) return;
     if (this.store !== null && this.store.eventId === config.eventId && this.store.config.apiBase === config.apiBase) return;
     this.drop();
-    const store = live.createOrderingStore({ config, storage: this.options.storage, cookies: this.options.cookies, table: this.options.table });
+    const store = live.createOrderingStore({ config, storage: this.options.storage, cookies: this.options.cookies, destination: this.options.destination });
     if (store === null) return;
     store.setVisible(this.visible);
     this.stopStore = store.start();

@@ -123,7 +123,7 @@
       </li>
     {/if}
     {#if app.ordering.store}
-      <TableRow store={app.ordering.store} onopen={() => app.open({ kind: 'taula' })} />
+      <TableRow store={app.ordering.store} onopen={() => app.open({ kind: 'taula', context: 'settings' })} />
     {/if}
     <li class="menu__row menu__row--switch">
       <!-- The whole row is the switch (B1 `row`); it plays its own sound (PlayerApp.toggleSounds). -->

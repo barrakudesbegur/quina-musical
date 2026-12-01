@@ -217,7 +217,7 @@ test('the ready pill shows the newest ready (or on its way) order the player has
   const fake = fakeClient({ getEvent: ok(EVENT), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: orders }) });
   const storage = new MemoryStore();
   storage.setItem('quina.ordering.v1', JSON.stringify({ v: 1, checkout: {}, events: { evt_1: { customer: { token: TOKEN, customerId: 'cus_1' }, cart: [], usedAtMs: 1 } } }));
-  const store = new OrderingStore({ config: CONFIG, client: fake.client, storage, cookies: new FakeCookies(), table: { id: null, set: () => {} } });
+  const store = new OrderingStore({ config: CONFIG, client: fake.client, storage, cookies: new FakeCookies(), destination: { destination: null, set: () => {} } });
   await store.loadOrders();
   assert.equal(store.readyNotice?.id, 'new');
   store.markSeen('new');
