@@ -94,3 +94,12 @@ The plan accepts a sponsor without a logo: it shows as a plate with the business
 the manifest, run the tool and upload as above. A logo added in Admin on the night (the clean-up step, the library, the
 bulk upload) is made into its sticker the same way, by `sticker-sizing.ts`: die-cut.ts with the same rim and sizing, at
 the plan's stickers' scale; a file that already is a sticker is kept as it is.
+
+## A library for future years
+
+Businesses that gave in past years but aren't sponsors this year keep their logos ready in
+`data/editions/library.logos.json` (`"edition": "library"`): the same entries and settings as an edition's manifest,
+from the organizers' older logos (`temp/more logos Originals/`, the user's, 2 Dec). Run
+`npm run logos -- data/editions/library.logos.json`; the output goes to `temp/logos-library/`. When one of them
+becomes a sponsor, move its entry into that year's manifest (with its plan id) and prepare it there; a newer logo
+from the business wins over the library's.

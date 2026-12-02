@@ -1,0 +1,18 @@
+{
+  "edition": "library",
+  "sources": {
+    "past": "temp/more logos Originals"
+  },
+  "logos": [
+    {"id": "begurio", "name": "Begurio", "file": "past:begurio.png", "sticker": {"reach": 0.18}, "note": "a past year's logo, already on transparency; not in the organizers' sheets"},
+    {"id": "cales-begur", "name": "CalesBegur", "file": "past:cales-begur.png", "sticker": {"reach": 0.35}, "note": "a past year's logo, already on transparency (it reads «Cales Begur»; the sheets write «CalesBegur»); the longest reach fills the dip over «ales»"},
+    {"id": "casa-begur", "name": "CasaBegur", "file": "past:casa-begur.jpg", "background": "edges", "keepWhite": [[0.34, 0.8, 0.95, 0.95]], "sticker": {"reach": 0.35}, "note": "a past year's logo; the white «agencia inmobiliaria» on the green band kept; the longest reach curves the outline from the name up to the tree"},
+    {"id": "comangau", "name": "Comangau", "file": "past:comangau.jpg", "background": "edges", "sticker": {"reach": 0.18}, "note": "a past year's logo, with its «Immobiliària»"},
+    {"id": "domus", "name": "Domus", "file": "past:domus.jpg", "background": "edges", "sticker": {"reach": 0.18}, "note": "a past year's logo (a blurry screenshot: a bigger file would help)"},
+    {"id": "finques-begur", "name": "Finques Begur", "file": "past:finques-begur.png", "background": "edges", "sticker": {"reach": 0.35}, "note": "a past year's logo; the house's pale blue lines are the design's own; the longest reach rounds the outline over the house"},
+    {"id": "fusteria-pascual", "name": "Fusteria Pascual", "file": "past:fusteria-pascual.png", "erase": [[0.885, 0.735, 0.9, 0.805]], "sticker": {"reach": 0.18}, "note": "a past year's logo, already on transparency; two stray specks right of the blade erased"},
+    {"id": "garbi-mi-electro", "name": "Garbí mi electro", "file": "past:garbi-mi-electro.jpg", "crop": [0, 0, 1, 0.69], "background": "all", "ink": {"color": "box"}, "sticker": {"reach": 0.35}, "note": "a past year's logo, without its address and phone numbers; the white recoloured in the box's red (D321), «electrodomèstics i cuines» kept; not in the organizers' sheets"},
+    {"id": "karting-regencos", "name": "Karting Regencos", "file": "past:karting-regencos.png", "note": "a past year's logo, a round badge already on transparency (its white disc is part of it); not in the organizers' sheets"},
+    {"id": "somnis-estetica", "name": "Estètica Somni's", "file": "past:somnis-estetica.jpg", "background": "all", "ink": {"color": "box"}, "sticker": {"reach": 0.18}, "note": "a past year's logo; the white lettering recoloured in the box's mauve (D321), «Cos, Ment i Ànima» kept"}
+  ]
+}

@@ -6,7 +6,7 @@ organizers' Drive was downloaded again and the new logos went the same way (belo
 
 ## Done
 
-- **75 of the 77 sponsors have a logo** (2 Dec), kept three ways in `temp/logos-2026/` (git-ignored): `original/`, `transparent/`
+- **76 of the 77 sponsors have a logo** (2 Dec), kept three ways in `temp/logos-2026/` (git-ignored): `original/`, `transparent/`
   and `sticker/`, plus `comparison.png` and `stickers-together.png`. The user approved the whole set (D320–D323, D328,
   D329, D336).
   - The list of logos, and how each one is cleaned, is `data/editions/2026.logos.json`.
@@ -50,8 +50,10 @@ copy too). What changed, and what was done:
 
 ## Open
 
-1. **2 sponsors have no logo,** so they show a name plate: Arran de Mar and Pet Love. The user checked their Instagram
-   pages: there's no logo online for either (2 Dec).
+1. **1 sponsor has no logo,** so it shows a name plate: Arran de Mar (no logo online, the user checked, 2 Dec).
+   - Pet Love is a dog groomer: its logo came in the user's `temp/more logos Originals/` (copied as
+     `candidates/pet-love/`, the vector PDF rendered), «PERRUQUERIA CANINA» and the paw, the person's name under it
+     cropped, recoloured in its box's dark teal (D321).
    - 1701 and LocadeAmor got theirs from their Instagram posts, which the user picked (2 Dec): 1701's black numerals
      without the post's grey flowers, and only «LOCA DE AMOR», in black (the user's ask), from a 332 px post, so a
      bigger file from the shop would sharpen it. Their files are in `temp/logos-2026/candidates/<id>/`.
@@ -74,3 +76,8 @@ copy too). What changed, and what was done:
    so it goes back to the Orchestrator's board agent.
 6. **The links idea** waits on a proposal: on the phones, a tap on a sponsor's sticker would open its Instagram or
    website.
+7. **The library** (`data/editions/library.logos.json`, output `temp/logos-library/`): 10 businesses from past years
+   that aren't 2026 sponsors (Begurio, CalesBegur, CasaBegur, Comangau, Domus, Finques Begur, Fusteria Pascual,
+   Garbí mi electro, Karting Regencos, Estètica Somni's), prepared on 2 Dec for future years. Small or blurry sources:
+   CalesBegur, Comangau, Finques Begur, Domus. Can Kai's and Recutrans's vector PDFs (`candidates/<id>/vector.png`) gave
+   no crisper sticker, so 2026 keeps its files.
