@@ -1,16 +1,38 @@
-"""The logo preparation's pixel work, on small synthetic images.
+"""The logo preparation: its pixel work on small synthetic images, which businesses it prepares (the catalog and a
+year's plan), and the repo's own catalog against its plans.
 
     tools/logos/.venv/bin/python -m unittest discover -s tools/logos
 """
 
+import contextlib
+import io
 import json
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from prepare import STICKER_RIM, contrast_on_white, hex_rgb, key_luma, readable, recolor, remove_color, sticker_box, target_width, trim, unblend
+from prepare import (
+    STICKER_RIM,
+    CatalogError,
+    contrast_on_white,
+    hex_rgb,
+    key_luma,
+    main,
+    readable,
+    recolor,
+    remove_color,
+    select,
+    sticker_box,
+    target_width,
+    trim,
+    unblend,
+)
+
+REPO = Path(__file__).resolve().parent.parent.parent
 
 WHITE = np.array([1.0, 1.0, 1.0])
 
@@ -149,6 +171,118 @@ class Sizing(unittest.TestCase):
         w, h, density = sticker_box(Image.fromarray(px, "RGBA"))
         self.assertEqual((w, h), (20, 10))
         self.assertAlmostEqual(density, (10 * 10 + 10) / 200)
+
+
+def business(id: str, file: str | None = None) -> dict:
+    entry = {"id": id, "name": id.upper()}
+    if file:
+        entry["logo"] = {"file": file}
+    return entry
+
+
+def plan(*ids: str) -> dict:
+    return {"sponsors": [{"id": id, "name": id.upper(), "logo": None} for id in ids]}
+
+
+class Selection(unittest.TestCase):
+    CATALOG = {"sources": {}, "businesses": [business("a", "s:a.png"), business("b", "s:b.png"), business("c")]}
+
+    def test_a_plan_takes_only_its_sponsors_in_its_order(self):
+        logos = select(self.CATALOG, plan("c", "a"))
+        self.assertEqual([l.id for l in logos], ["c", "a"])
+        self.assertIsNone(logos[0].file)  # no logo in the catalog: a name plate
+        self.assertEqual(logos[1].file, "s:a.png")
+
+    def test_a_plan_sponsor_missing_from_the_catalog_names_every_missing_id(self):
+        with self.assertRaises(CatalogError) as caught:
+            select(self.CATALOG, plan("a", "x", "y"))
+        self.assertIn("x, y", str(caught.exception))
+
+    def test_all_takes_every_business(self):
+        self.assertEqual([l.id for l in select(self.CATALOG, None)], ["a", "b", "c"])
+
+    def test_an_id_twice_in_the_catalog_is_an_error(self):
+        with self.assertRaises(CatalogError):
+            select({"sources": {}, "businesses": [business("a"), business("a")]}, None)
+
+
+class RepoCatalog(unittest.TestCase):
+    """data/businesses.json serves every plan in data/editions: a business joins a year with the plan's id."""
+
+    def setUp(self):
+        self.catalog = json.loads((REPO / "data/businesses.json").read_text())
+
+    def test_every_plan_sponsor_is_in_the_catalog(self):
+        plans = sorted((REPO / "data/editions").glob("*.plan.json"))
+        self.assertTrue(plans)
+        for path in plans:
+            with self.subTest(plan=path.name):
+                select(self.catalog, json.loads(path.read_text()))
+
+    def test_every_logo_names_a_known_source(self):
+        for logo in select(self.catalog, None):
+            if logo.file:
+                self.assertIn(logo.file.partition(":")[0], self.catalog["sources"], logo.id)
+
+
+@unittest.skipUnless(shutil.which("node"), "the sticker needs node")
+class Run(unittest.TestCase):
+    """prepare.py end to end on a small catalog: three logos (black rings on white) and a business without one."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        (self.dir / "src").mkdir()
+        y, x = np.mgrid[0:60, 0:80]
+        ring = (np.hypot(x - 40, y - 30) > 14) & (np.hypot(x - 40, y - 30) < 24)
+        for id in ("a", "b", "c"):
+            px = np.full((60, 80, 3), 255, np.uint8)
+            px[ring] = 0
+            Image.fromarray(px).save(self.dir / "src" / f"{id}.png")
+        catalog = {"sources": {"src": str(self.dir / "src")},
+                   "businesses": [business("a", "src:a.png"), business("b", "src:b.png"), business("c", "src:c.png"), business("d")]}
+        self.catalog = self.dir / "businesses.json"
+        self.catalog.write_text(json.dumps(catalog))
+
+    def run_main(self, *args: str) -> tuple[int, str]:
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = main([str(self.catalog), *args])
+        return code, err.getvalue()
+
+    def plan_file(self, *ids: str) -> str:
+        path = self.dir / "2031.plan.json"
+        path.write_text(json.dumps(plan(*ids)))
+        return str(path)
+
+    def test_a_plan_prepares_only_its_sponsors(self):
+        out = self.dir / "out"
+        code, _ = self.run_main("--plan", self.plan_file("c", "d", "a"), "--out", str(out))
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(p.name for p in (out / "sticker").iterdir()), ["a.png", "c.png"])
+        self.assertEqual(sorted(p.name for p in (out / "transparent").iterdir()), ["a.png", "c.png"])
+        upload = json.loads((out / "upload.json").read_text())["sponsors"]
+        self.assertEqual(upload, [{"id": "c", "logoFile": "sticker/c.png"}, {"id": "a", "logoFile": "sticker/a.png"}])
+        report = (out / "report.md").read_text()
+        self.assertIn("# Sponsor logos 2031", report)
+        self.assertLess(report.index("(`c`)"), report.index("(`d`)"))
+        self.assertLess(report.index("(`d`)"), report.index("(`a`)"))
+        self.assertNotIn("(`b`)", report)
+
+    def test_a_plan_sponsor_missing_from_the_catalog_stops_before_anything_is_written(self):
+        out = self.dir / "out"
+        code, err = self.run_main("--plan", self.plan_file("a", "x", "y"), "--out", str(out))
+        self.assertEqual(code, 1)
+        self.assertIn("x, y", err)
+        self.assertFalse(out.exists())
+
+    def test_all_prepares_every_business_and_no_upload_list(self):
+        out = self.dir / "all"
+        code, _ = self.run_main("--all", "--out", str(out))
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(p.name for p in (out / "sticker").iterdir()), ["a.png", "b.png", "c.png"])
+        self.assertFalse((out / "upload.json").exists())
+        self.assertIn("(`d`)", (out / "report.md").read_text())
 
 
 if __name__ == "__main__":

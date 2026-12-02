@@ -9,7 +9,9 @@ organizers' Drive was downloaded again and the new logos went the same way (belo
 - **77 of the 78 sponsors have a logo** (2 Dec; the town council, Ajuntament de Begur, added by the user from its SVG), kept three ways in `temp/logos-2026/` (git-ignored): `original/`, `transparent/`
   and `sticker/`, plus `comparison.png` and `stickers-together.png`. The user approved the whole set (D320–D323, D328,
   D329, D336).
-  - The list of logos, and how each one is cleaned, is `data/editions/2026.logos.json`.
+  - Each business's logo, and how it's cleaned, is its entry in the catalog `data/businesses.json` (3 Dec: one entry
+    per business across years, 88 in all; the year's sponsors are `data/editions/2026.plan.json`'s). It replaced
+    `data/editions/2026.logos.json`, `library.logos.json` and `2026.links.json`, which git history keeps.
   - The sizing is the published "logo soup" normalisation, shared by tools/logos and Admin through
     `packages/ui/components/sticker-sizing.json`.
 - **The code is live** (deployed by the Orchestrator, f508a20b):
@@ -27,12 +29,12 @@ organizers' Drive was downloaded again and the new logos went the same way (belo
     trimmed of its phone and «QUINA POTRA!» rows;
   - Mobil-Premis-D244 has the picked Premis look;
   - the Premis proposals board is archived as picked.
-- **Sponsors' links** (`data/editions/2026.links.json`): official pages for 42 of the 70, for the idea of letting players
-  open a sponsor's page. Not built, and not proposed to the user yet.
+- **Sponsors' links** (each business's `links` in `data/businesses.json`): official pages for 49 of the 78, for the
+  idea of letting players open a sponsor's page. Not built, and not proposed to the user yet.
 
 ## 2 Dec: the organizers' new Drive download
 
-`temp/drive-download-20261202T193626Z-1-001 2/` (the manifest's source `drive2`; it holds every file of the 28 Nov
+`temp/drive-download-20261202T193626Z-1-001 2/` (the catalog's source `drive2`; it holds every file of the 28 Nov
 copy too). What changed, and what was done:
 - **The sheet:** 7 new sponsors in the plan (Croack, La Gandula, La Pizza di Simo, Rostei, Carnisseria Figuerola,
   Farmàcia Es Mirador, Begu.u). «Pou Nou» became «Abril» (the shop; Pou Nou is its tote bag's brand): id `abril`, and its
@@ -57,8 +59,9 @@ copy too). What changed, and what was done:
    - 1701 and LocadeAmor got theirs from their Instagram posts, which the user picked (2 Dec): 1701's black numerals
      without the post's grey flowers, and only «LOCA DE AMOR», in black (the user's ask), from a 332 px post, so a
      bigger file from the shop would sharpen it. Their files are in `temp/logos-2026/candidates/<id>/`.
-   - For any new file: add `"file"` to its manifest entry, run `npm run logos -- data/editions/2026.logos.json`, then
-     upload as in the README. It's a cloud write: tell the Orchestrator first, when one is running.
+   - For any new file: add its `logo` to the business's entry in `data/businesses.json`, run
+     `npm run logos -- data/businesses.json --plan data/editions/2026.plan.json`, then upload as in the README. It's a
+     cloud write: tell the Orchestrator first, when one is running.
    - An Instagram post's full-size picture: open the post in Chrome and save its `<img>` from the page (a script's
      download gets only the cropped preview).
 2. **Small sources worth replacing,** if the businesses can send their originals: Begur Jewellery, Begur Dive, Tocineria
@@ -76,8 +79,9 @@ copy too). What changed, and what was done:
    so it goes back to the Orchestrator's board agent.
 6. **The links idea** waits on a proposal: on the phones, a tap on a sponsor's sticker would open its Instagram or
    website.
-7. **The library** (`data/editions/library.logos.json`, output `temp/logos-library/`): 10 businesses from past years
-   that aren't 2026 sponsors (Begurio, CalesBegur, CasaBegur, Comangau, Domus, Finques Begur, Fusteria Pascual,
-   Garbí mi electro, Karting Regencos, Estètica Somni's), prepared on 2 Dec for future years. Small or blurry sources:
-   CalesBegur, Comangau, Finques Begur, Domus. Can Kai's and Recutrans's vector PDFs (`candidates/<id>/vector.png`) gave
+7. **The library** (`npm run logos -- data/businesses.json --all`: every business in the catalog, 87 logos, output
+   `temp/logos-all/`; the 2 Dec run of the old library manifest is in `temp/logos-library/`). Beside the 2026
+   sponsors, the catalog has 10 businesses from past years (Begurio, CalesBegur, CasaBegur, Comangau, Domus, Finques
+   Begur, Fusteria Pascual, Garbí mi electro, Karting Regencos, Estètica Somni's), prepared on 2 Dec for future
+   years. Small or blurry sources: CalesBegur, Comangau, Finques Begur, Domus. Can Kai's and Recutrans's vector PDFs (`candidates/<id>/vector.png`) gave
    no crisper sticker, so 2026 keeps its files.

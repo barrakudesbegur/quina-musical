@@ -1,21 +1,29 @@
-"""Prepare an edition's sponsor logos: each one as its original, a transparent logo and the sticker the screens make.
+"""Prepare sponsor logos: each one as its original, a transparent logo and the sticker the screens make.
 
-    tools/logos/.venv/bin/python tools/logos/prepare.py data/editions/2026.logos.json [--only id,id…] [--out DIR]
+    tools/logos/.venv/bin/python tools/logos/prepare.py data/businesses.json --plan data/editions/2026.plan.json
+    tools/logos/.venv/bin/python tools/logos/prepare.py data/businesses.json --all
+    … [--only id,id…] [--out DIR]
 
-The manifest (data/editions/<year>.logos.json) names, for each sponsor of the plan, the file its logo comes from and
-how to clean it. The originals are only read. For each sponsor it writes, under --out (default temp/logos-<year>):
+The catalog (data/businesses.json) has every business once, across years: under the id the plans use, its name, the
+file its logo comes from and how to clean it (`logo`), and its public pages (`links`, not read here). A year's plan
+(data/editions/<year>.plan.json) says which of them sponsor that year. With --plan, only the plan's sponsors are
+prepared, in the plan's order (a plan sponsor the catalog lacks is an error); with --all, every business in the
+catalog (the library for future years, never uploaded). The originals are only read. For each business it writes,
+under --out (default temp/logos-<year>, from the plan's file name, or temp/logos-all):
 
 - original/<id>.<ext>: the source file, byte for byte (only its name changes);
 - transparent/<id>.png: the logo alone on transparency, trimmed to its pixels, at the source's resolution;
 - sticker/<id>.png: the die-cut sticker made from it by packages/ui/components/die-cut.ts (through die-cut-cli.ts; the
   same code Admin runs on a logo added later), at the common scale: the file the projector and the phones show as it
   is, every sticker at one zoom (D328, D336);
-- comparison.png (and comparison-<n>.png pages): original, transparent and sticker side by side for every sponsor;
-- report.md: what was done to each logo and what to look at; upload.json: the list `npm run edition -- logos` takes,
-  each sponsor's sticker file (sticker/<id>.png, relative to the list), which the screens show as it is (D328).
+- comparison.png (and comparison-<n>.png pages): original, transparent and sticker side by side for every business;
+- report.md: what was done to each logo and what to look at; with --plan, upload.json: the list
+  `npm run edition -- logos` takes, each sponsor's sticker file (sticker/<id>.png, relative to the list), which the
+  screens show as it is (D328).
 
-How a logo is cleaned (its manifest entry; every field but `id` and `name` is optional):
-- `file`: "<source>:<file name>", a source being a folder named in the manifest's `sources`. No file: still missing.
+How a logo is cleaned (the `logo` of its catalog entry; every field but `file` is optional):
+- `file`: "<source>:<file name>", a source being a folder named in the catalog's `sources`. No `logo`: still missing,
+  so the screens show the business's name on a plate.
 - `crop`: [left, top, right, bottom], fractions of the source (0–1), applied first (a business card's phone numbers,
   a photo's surroundings).
 - `background`:
@@ -509,37 +517,81 @@ def comparison(rows: list[tuple[Done, Image.Image | None, Image.Image | None, Im
     return paths
 
 
+# ---------- which businesses ----------
+
+
+class CatalogError(Exception):
+    """The catalog can't serve the selection: the ids it lacks, or repeats."""
+
+
+def logo_of(business: dict) -> Logo:
+    """A catalog entry as the logo to prepare: its id and name, and its `logo` settings (none: still missing)."""
+    return Logo(id=business["id"], name=business["name"], **business.get("logo", {}))
+
+
+def select(catalog: dict, plan: dict | None) -> list[Logo]:
+    """The logos to prepare: a plan's sponsors, in the plan's order, each from its catalog entry (the same id), or every
+    business in the catalog when there's no plan. A plan sponsor the catalog lacks is an error that names them all."""
+    businesses: dict[str, dict] = {}
+    repeated = []
+    for business in catalog["businesses"]:
+        if business["id"] in businesses:
+            repeated.append(business["id"])
+        businesses[business["id"]] = business
+    if repeated:
+        raise CatalogError(f"in the catalog twice: {', '.join(repeated)}")
+    if plan is None:
+        return [logo_of(b) for b in catalog["businesses"]]
+    missing = [s["id"] for s in plan["sponsors"] if s["id"] not in businesses]
+    if missing:
+        raise CatalogError(f"plan sponsors not in the catalog (add each with the plan's id): {', '.join(missing)}")
+    return [logo_of(businesses[s["id"]]) for s in plan["sponsors"]]
+
+
 # ---------- main ----------
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("manifest")
+    parser.add_argument("catalog", help="the businesses' catalog: data/businesses.json")
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--plan", help="a year's plan (data/editions/<year>.plan.json): only its sponsors, in its order")
+    which.add_argument("--all", action="store_true", help="every business in the catalog (the library; never uploaded)")
     parser.add_argument("--out")
-    parser.add_argument("--only", help="comma-separated sponsor ids (the comparison then shows only these)")
-    args = parser.parse_args()
-    manifest_path = Path(args.manifest)
-    manifest = json.loads(manifest_path.read_text())
-    sources = {key: (REPO / folder) for key, folder in manifest["sources"].items()}
-    out = Path(args.out) if args.out else REPO / "temp" / f"logos-{manifest['edition']}"
+    parser.add_argument("--only", help="comma-separated business ids (the comparison then shows only these)")
+    args = parser.parse_args(argv)
+    catalog_path = Path(args.catalog)
+    catalog = json.loads(catalog_path.read_text())
+    plan_path = Path(args.plan) if args.plan else None
+    try:
+        logos = select(catalog, json.loads(plan_path.read_text()) if plan_path else None)
+    except CatalogError as error:
+        print(error, file=sys.stderr)
+        return 1
+    edition = plan_path.name.split(".")[0] if plan_path else "all"
+    sources = {key: (REPO / folder) for key, folder in catalog["sources"].items()}
+    out = Path(args.out) if args.out else REPO / "temp" / f"logos-{edition}"
     for folder in sources.values():
         if out.resolve() == folder.resolve():
             print("--out must not be a source folder: the originals are kept as they are", file=sys.stderr)
             return 1
-    if not shutil.which("node"):
-        print("needs node (the sticker is made by packages/ui/components/die-cut.ts)", file=sys.stderr)
-        return 1
     only = set(args.only.split(",")) if args.only else None
-    logos = [Logo(**entry) for entry in manifest["logos"]]
     unknown = (only or set()) - {l.id for l in logos}
     if unknown:
-        print(f"not in the manifest: {', '.join(sorted(unknown))}", file=sys.stderr)
+        print(f"not {'in the plan' if plan_path else 'in the catalog'}: {', '.join(sorted(unknown))}", file=sys.stderr)
+        return 1
+    if not shutil.which("node"):
+        print("needs node (the sticker is made by packages/ui/components/die-cut.ts)", file=sys.stderr)
         return 1
     for sub in ("original", "transparent", "sticker"):
         (out / sub).mkdir(parents=True, exist_ok=True)
 
     rows = []
-    report = [f"# Sponsor logos {manifest['edition']}", "", f"From `{manifest_path}`. Folders: original/, transparent/, sticker/.", ""]
+    if plan_path:
+        title, scope = f"Sponsor logos {edition}", f"the sponsors of `{plan_path}`, in its order"
+    else:
+        title, scope = "Business logos: all", "every business (the library for future years; never uploaded)"
+    report = [f"# {title}", "", f"From `{catalog_path}`: {scope}. Folders: original/, transparent/, sticker/.", ""]
     upload = []
     with tempfile.TemporaryDirectory() as tmp:
         for logo in logos:
@@ -583,8 +635,9 @@ def main() -> int:
     paths.append(together([(r[0].logo.name, r[3]) for r in rows if r[3] is not None], out))
     if not only:
         (out / "report.md").write_text("\n".join(report) + "\n")
-        (out / "upload.json").write_text(json.dumps({"sponsors": upload}, indent=2) + "\n")
-    print(f"\n{len(rows)} sponsors, {sum(1 for r in rows if r[2] is not None)} logos → {out}\n{paths[0]}")
+        if plan_path:
+            (out / "upload.json").write_text(json.dumps({"sponsors": upload}, indent=2) + "\n")
+    print(f"\n{len(rows)} {'sponsors' if plan_path else 'businesses'}, {sum(1 for r in rows if r[2] is not None)} logos → {out}\n{paths[0]}")
     return 0
 
 

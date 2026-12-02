@@ -9,8 +9,25 @@ all at one common scale (D328). For the organizers' Drive, each logo is kept thr
 - **sticker:** the white die-cut sticker the screens show. It's made by `packages/ui/components/die-cut.ts` through
   `die-cut-cli.ts`, at the common scale.
 
-It also makes two sheets for a person to check them. The edition's list of logos, and how each is cleaned, lives in
-`data/editions/<year>.logos.json` (the manifest). The logo files themselves never go in git (D307).
+It also makes two sheets for a person to check them. The logo files themselves never go in git (D307).
+
+## Two lists: the businesses, and each year's sponsors
+
+- **The catalog, `data/businesses.json`:** every business that has given to the Quina, once, kept across years so a
+  logo cleaned one year is ready the next. Each entry has the business's `id` (the one the plans use), its `name`,
+  its `logo` (the file and how to clean it; left out while there's none) and its `links` (its public pages: an idea
+  for the phones, not built yet). `sources` names the folders under `temp/` the files come from.
+
+  ```json
+  {"id": "can-pol", "name": "Can Pol", "logo": {"file": "drive:Can Pol.jpg", "background": "light-ink", "luma": [110, 190], "ink": {"color": "box"}}, "links": {"instagram": "https://instagram.com/pizzeriacanpolbegur", "source": "search"}}
+  ```
+
+- **The year's collaborators, its plan `data/editions/<year>.plan.json`:** its `sponsors` are this year's businesses
+  (`id`, `name` and the uploaded sticker), and its prizes point at them by `sponsorId`. A business is in a year only if
+  it's in that year's plan.
+
+`prepare.py` reads the catalog, and the plan to say which businesses: `--plan` prepares only the year's sponsors, in
+the plan's order; `--all` prepares every business in the catalog.
 
 ## Set up once
 
@@ -33,12 +50,17 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
    - `temp/` is git-ignored: keep the files there.
 2. **The sponsors come first:** every business marked «Si» in the organizers' sheet is a sponsor in
    `data/editions/<year>.plan.json`. See `apps/admin/docs/sponsor-sheet.md`, including its privacy rules.
-3. **The manifest:** `data/editions/<year>.logos.json` names its source folders (`sources`), and has one entry per
-   sponsor of the plan, with the same `id` and `name`.
-   - `file` is `"<source>:<file name>"`; leave it out while the logo is missing.
-   - Every field is described at the top of `prepare.py`.
-4. **Run it:** `npm run logos -- data/editions/<year>.logos.json`.
-   - The output goes to `temp/logos-<year>/`, rewritten on every run.
+3. **The catalog:** every sponsor in the plan needs an entry in `data/businesses.json` with the plan's `id`.
+   - A business from past years already has one: check its name, and whether this year's file is newer (below).
+   - A new business gets a new entry, its `id` the same as in the plan.
+   - A new download folder goes in `sources`, under a new short name.
+   - The logo's `file` is `"<source>:<file name>"`; leave `logo` out while the logo is missing (the screens show a
+     plate with the name).
+   - Every `logo` field is described at the top of `prepare.py`.
+4. **Run it:** `npm run logos -- data/businesses.json --plan data/editions/<year>.plan.json`.
+   - It prepares only the plan's sponsors, in the plan's order. A plan sponsor missing from the catalog stops it,
+     with the ids to add.
+   - The output goes to `temp/logos-<year>/` (the year from the plan's file name), rewritten on every run.
    - While tuning a few logos, add `--only id,id --out <a scratch folder>`.
 5. **Check:**
    - `comparison.png` shows each sponsor's original, transparent logo and sticker. The transparent one sits on tinted
@@ -47,8 +69,8 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
      look even.
    - `report.md` lists what was done to each logo and what to look at.
 6. **Fix by hand when the tool can't:** edit in ArtCraft (or any image editor), save as
-   `temp/logos-<year>-edited/<id>.png`, and point the entry at it: `"file": "edited:<id>.png"`. The sticker is then
-   made from your file.
+   `temp/logos-<year>-edited/<id>.png`, and point the entry's logo at it: `"file": "edited:<id>.png"`. The sticker is
+   then made from your file.
 7. **Deliver:**
    - Copy `original/`, `transparent/` and `sticker/` to the organizers' Drive.
    - The stickers reach the plan through `npm run edition -- logos data/editions/<year>.plan.json --from
@@ -60,7 +82,7 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
 
 ## Which settings for which logo
 
-| The logo | The entry |
+| The logo | The entry's `logo` |
 |---|---|
 | a PNG already on transparency | nothing (`keep` is the default when the border is transparent) |
 | on a plain white or light background | nothing (`edges` is the default): the background goes, and the holes inside letters too |
@@ -90,16 +112,23 @@ The sheet `stickers-together.png` shows the result, with each sponsor's name und
 
 ## A logo that arrives later
 
-The plan accepts a sponsor without a logo: it shows as a plate with the business's name. To give it a logo, add it to
-the manifest, run the tool and upload as above. A logo added in Admin on the night (the clean-up step, the library, the
-bulk upload) is made into its sticker the same way, by `sticker-sizing.ts`: die-cut.ts with the same rim and sizing, at
-the plan's stickers' scale; a file that already is a sticker is kept as it is.
+The plan accepts a sponsor without a logo: it shows as a plate with the business's name. To give it a logo, add its
+`logo` to the business's catalog entry, run the tool with the year's plan and upload as above. A logo added in Admin
+on the night (the clean-up step, Admin's logo library, the bulk upload) is made into its sticker the same way, by
+`sticker-sizing.ts`: die-cut.ts with the same rim and sizing, at the plan's stickers' scale; a file that already is a
+sticker is kept as it is. Afterwards, put its file in `temp/` and add it to the business's catalog entry, so the next
+year has it.
 
-## A library for future years
+## A newer logo
 
-Businesses that gave in past years but aren't sponsors this year keep their logos ready in
-`data/editions/library.logos.json` (`"edition": "library"`): the same entries and settings as an edition's manifest,
-from the organizers' older logos (`temp/more logos Originals/`, the user's, 2 Dec). Run
-`npm run logos -- data/editions/library.logos.json`; the output goes to `temp/logos-library/`. When one of them
-becomes a sponsor, move its entry into that year's manifest (with its plan id) and prepare it there; a newer logo
-from the business wins over the library's.
+A business's entry keeps one logo: the newest. When it sends a new one, point its `logo.file` at the new file, retune
+the settings for it and update the `note` (git history keeps the old entry). Last year's logo stands in only while
+there's no newer one (D322). The next `--plan` run makes the sticker from the new file; upload it as above.
+
+## The library: every business
+
+`npm run logos -- data/businesses.json --all` prepares every business in the catalog, this year's sponsors and the
+past years' alike, into `temp/logos-all/`, to keep them ready for future years. It writes no `upload.json`: the library
+is never uploaded; a business is uploaded only through a year's plan. The past years' logos came from the organizers'
+older files (`temp/more logos Originals/`, the source `past`, the user's, 2 Dec). When a past business sponsors again,
+add it to that year's plan with its catalog `id`.
