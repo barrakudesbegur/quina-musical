@@ -49,6 +49,7 @@
     {"id": "villas-begur", "website": "https://www.villasbegur.com", "source": "search"},
     {"id": "la-bionda", "instagram": "https://instagram.com/labiondabegur", "source": "collected by hand from the businesses' public pages"},
     {"id": "brava-social-media", "instagram": "https://instagram.com/brava.socialmedia", "source": "collected by hand from the businesses' public pages"},
-    {"id": "galeria-mas-comangau", "instagram": "https://instagram.com/galenamascomangau", "source": "collected by hand from the businesses' public pages"}
+    {"id": "galeria-mas-comangau", "instagram": "https://instagram.com/galenamascomangau", "source": "collected by hand from the businesses' public pages"},
+    {"id": "ajuntament-begur", "website": "https://www.begur.cat", "source": "search"}
   ]
 }

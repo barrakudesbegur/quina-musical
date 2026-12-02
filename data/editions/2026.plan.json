@@ -1221,7 +1221,7 @@
     {
       "id": "pet-love",
       "name": "Pet Love",
-      "logo": "/media/1731dc9e5873c1d196d5dddd529635e6.png"
+      "logo": "/media/0c372d1da512ee1d06aa18dc13124eb1.png"
     },
     {
       "id": "s-and-s",
@@ -1342,6 +1342,11 @@
       "id": "galeria-mas-comangau",
       "name": "Mas Comangau",
       "logo": "/media/6b49a099906c91d6bfcaf1d41bfae76e.png"
+    },
+    {
+      "id": "ajuntament-begur",
+      "name": "Ajuntament de Begur",
+      "logo": "/media/7701a0a037bd01b46260a759bfed5dfe.png"
     }
   ],
   "schedule": {
