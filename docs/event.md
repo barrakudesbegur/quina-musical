@@ -254,7 +254,7 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - they keep the prizes alive during the round ("a veure qui s'emportarà…");
   - in 2024 some sponsors were forgotten.
 - **The presenters' cheat sheet,** printed and on the tablet: the prizes and sponsors to read out. The 2026 material list also has printed sheets with each round's prizes.
-- **Vouchers:** many sponsors give a printed voucher («val») that says the prize, often with Barrakudes's logo and «Quina Quina 3»; some give several (2026: up to 4). The organizers keep them in their Drive, beside the logos.
+- **Vouchers:** many sponsors give a printed voucher («val») that says the prize; some give several (2026: up to 4). They're redeemable by whoever shows one, so they stay private with the organizers until a winner gets theirs: never in the repo, a page or a message.
 - **No prize ceremony:** big prizes aren't handed over on stage. Winners collect them when they leave or at the end, by showing their card or slip.
 
 ## The presenters

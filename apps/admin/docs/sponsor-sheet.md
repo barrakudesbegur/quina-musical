@@ -8,12 +8,12 @@ The plan is **public**: every phone gets its sponsors, and each round's prizes o
 
 - **Never copy into the plan, a commit, a message or a log:** who holds each prize (the team members' names), the delivery state, the to-dos, or the Instagram posts.
 - **The sheet and its CSV stay out of git.** They live in `temp/`, which is ignored. Don't move them anywhere else in the repo.
+- **Never the prize vouchers.** A download of the organizers' Drive can include the vouchers («vals») sponsors gave. They're redeemable: whoever shows one can claim its prize. Don't open, render, copy or quote them (no pictures, codes or file names) in the repo, a page, a message or a log. If a download has them, leave them where they are and tell the person. Prizes' titles come from COL·LABORACIÓ and the organizers (the user, 2 Dec).
 - This guide names no business and no person, and neither should anything you write from it.
 
 ## The sheet
 
 - **This year's (2026, work in progress):** the newest download of the organizers' Drive, `temp/drive-download-20261202T193626Z-1-001 2/Col·laboradors/Col·laboradors.xlsx` (2 Dec). Older copies: `temp/drive folder 28 oct 6pm/` (28 Nov) and `temp/wip prizes/` (25 Nov). A new download goes in `temp/` beside them; compare it with the last one before changing the plan.
-- **The vouchers:** the same Drive's `Col·laboradors/Premis/` has the vouchers («vals») some sponsors gave, as images and PDFs. Each says the prize in the sponsor's words and the file name says how many there are (`x3`). Use them for the prizes' titles. They're not a column: nothing in them goes into the plan except the prize's wording.
 - **Last year's (2025, final):** `temp/info-from-2025/Colaboradors - Full 1.csv`. Reference only (see below).
 
 **Layout, top to bottom:**

@@ -38,12 +38,14 @@ copy too). What changed, and what was done:
   Farmàcia Es Mirador, Begu.u). «Pou Nou» became «Abril» (the shop; Pou Nou is its tote bag's brand): id `abril`, and its
   old files are in `temp/logos-2026/retired/`. 77 sponsors in all.
 - **New logos:** Abril, Begu.u, La Gandula, La Pizza di Simo (its «PIZZA NAPOLETANA» cropped: unreadable at sticker
-  size), Rostei, Carnisseria Figuerola, Estanc Begur (the maroon square kept: its yellow alone is 1.8:1 on white), S&S
-  (only the S&S and the knot, in the box's navy: no box, frame or small text, the user's ask), Motos V. Rosés (the new
-  PNG in place of the screenshot). Croack and Farmàcia Es Mirador sent none: last year's (D322), the pharmacy's without
-  its pharmacists' names. Cactus Begur's Drive file is a photo of a print, so the website's clean file stays.
-- **The vouchers** (`Col·laboradors/Premis/`): the example prizes in the plan now use their wording and counts. They
-  are still examples (D235) until the organizers assign the prizes.
+  size), Rostei (only «Rostei Restaurant», the user's ask), Carnisseria Figuerola, Estanc Begur (the maroon square kept:
+  its yellow alone is 1.8:1 on white), S&S (only the S&S and the knot, in the box's navy: no box, frame or small text,
+  the user's ask), Motos V. Rosés (the new PNG in place of the screenshot). Croack and Farmàcia Es Mirador sent none:
+  last year's (D322), the pharmacy's without its pharmacists' names. Cactus Begur takes the Drive's file (a photo of a
+  print, with «· BEGUR ·»), the user's pick over the website's.
+- **The example prizes** in the plan now use the sponsors' own wording and counts. They are still examples (D235)
+  until the organizers assign the prizes. The download also held the prize vouchers by mistake: they're redeemable, so
+  nothing from them is copied anywhere, ever (the user, 2 Dec).
 - **Uploaded** to https://quina.barrakudesbegur.org at the same factor 0.6, then the plan.
 
 ## Open
