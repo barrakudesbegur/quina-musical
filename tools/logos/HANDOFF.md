@@ -6,7 +6,7 @@ organizers' Drive was downloaded again and the new logos went the same way (belo
 
 ## Done
 
-- **73 of the 77 sponsors have a logo** (2 Dec), kept three ways in `temp/logos-2026/` (git-ignored): `original/`, `transparent/`
+- **75 of the 77 sponsors have a logo** (2 Dec), kept three ways in `temp/logos-2026/` (git-ignored): `original/`, `transparent/`
   and `sticker/`, plus `comparison.png` and `stickers-together.png`. The user approved the whole set (D320–D323, D328,
   D329, D336).
   - The list of logos, and how each one is cleaned, is `data/editions/2026.logos.json`.
@@ -50,11 +50,15 @@ copy too). What changed, and what was done:
 
 ## Open
 
-1. **4 sponsors still have no logo,** so they show a name plate: 1701, Arran de Mar, LocadeAmor and Pet Love.
-   - Arran de Mar (@arrandemar_begur) and LocadeAmor (@locadeamor_spain) have Instagram profiles, which block automatic
-     downloads. The user can save their profile pictures into `temp/`.
+1. **2 sponsors have no logo,** so they show a name plate: Arran de Mar and Pet Love. The user checked their Instagram
+   pages: there's no logo online for either (2 Dec).
+   - 1701 and LocadeAmor got theirs from their Instagram posts, which the user picked (2 Dec): 1701's black numerals
+     without the post's grey flowers, and only «LOCA DE AMOR», in black (the user's ask), from a 332 px post, so a
+     bigger file from the shop would sharpen it. Their files are in `temp/logos-2026/candidates/<id>/`.
    - For any new file: add `"file"` to its manifest entry, run `npm run logos -- data/editions/2026.logos.json`, then
-     upload as in the README. Tell the Orchestrator before the upload, because it is a cloud write.
+     upload as in the README. It's a cloud write: tell the Orchestrator first, when one is running.
+   - An Instagram post's full-size picture: open the post in Chrome and save its `<img>` from the page (a script's
+     download gets only the cropped preview).
 2. **Small sources worth replacing,** if the businesses can send their originals: Begur Jewellery, Begur Dive, Tocineria
    Mario, La Palma, Estanc Begur (369×388) and Farmàcia Es Mirador (288×393).
    - Farmàcia Es Mirador's **transparent** file has gaps where the cross's white foam touched the background; its
