@@ -38,7 +38,7 @@
     {"id": "sals-de-mar", "name": "Sals de Mar", "file": "drive:sals-de-mar.PNG"},
     {"id": "nepoca", "name": "Nèpoca", "file": "2025:nepoca.png", "background": "edges", "note": "last year's logo"},
     {"id": "141-ceramica", "name": "141 Ceràmica d'Autor", "file": "drive:141-ceramica-de-autor.png"},
-    {"id": "1701", "name": "1701", "file": "search:1701/instagram-post-B_scmbrHOfB.jpg", "crop": [0.16, 0.1, 0.85, 0.48], "background": "dark-ink", "luma": [70, 140], "erase": [[0.1, 0.88, 0.4, 1.0]], "note": "their Instagram post (the user, 2 Dec): only the black «1701», without the grey flowers that run off the picture"},
+    {"id": "1701", "name": "1701", "file": "search:1701/instagram-post-B_scmbrHOfB.jpg", "crop": [0.16, 0.1, 0.85, 0.48], "background": "dark-ink", "luma": [70, 140], "erase": [[0.1, 0.88, 0.4, 1.0]], "sticker": {"reach": 0.35}, "note": "their Instagram post (the user, 2 Dec): only the black «1701», without the grey flowers that run off the picture; the outline at the longest reach, so the dips between the numerals fill (the user: \"too many entrances\")"},
     {"id": "17255-studio", "name": "17255 Studio", "file": "drive:17255-studio.jpeg", "background": "edges"},
     {"id": "arran-de-mar", "name": "Arran de Mar"},
     {"id": "begur-jewellery", "name": "Begur Jewellery", "file": "search:begur-jewellery/facebook-profile.jpg", "crop": [0.07, 0.07, 0.93, 0.9], "background": "dark-ink", "luma": [200, 238], "mask": "ellipse", "ink": {"color": "#8c6a2c"}, "sticker": {"reach": 0.35}, "note": "their Facebook picture (pale yellow on cream, recoloured dark gold); small: ask them for the original"},
