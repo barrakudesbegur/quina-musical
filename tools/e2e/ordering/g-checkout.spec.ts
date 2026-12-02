@@ -382,7 +382,7 @@ test('priceChanged: the price changes while the Cistella is open (the phone hear
   // Heard live: the line shows the old price struck, the notice, the new total.
   await setCardPrice(1700);
   await expect(notice(page)).toHaveText('El preu del cartró ha canviat.');
-  await expect(page.locator('.cart-line__was')).toHaveText(/12,00/u);
+  await expect(page.locator('.cart-line__was')).toHaveText(/15,00/u);
   await expect(orderButton(page)).toHaveText(/Demana · 17,00/u);
   await shotBoth(page, 'g-price-changed');
   // Not heard (the stream is down): comandes refuses with the new total; the menu is read again.

@@ -101,6 +101,7 @@ This page explains the event: what happens on the night, who does what, and how 
   - The price isn't printed on the card; a price list hangs at the bar.
   - A normal card's price drops as rounds are played. In 2025 it was 1.50 € for each regular round still to play: 15 € before the first round, 13.50 € after one, down to 1.50 € for the last. The Desgraciat doesn't count.
   - A special card costs a fixed price (2025: 5 €).
+  - **2026: the same** (D69, D451): a normal card is 15 € before Quina 1 and 1.50 € less after each regular Quina; a special card 5 €. The user: "the card prize starts at 15, everything that has 12 is wrong".
 - **Sales:**
   - Cards are sold only on the night, never before: at the bar, in cash or by card. There's a long queue at the start.
   - During the night, members also sell between the tables. In 2024, going round to sell special cards before the Quina Especial worked very well.

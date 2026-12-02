@@ -298,7 +298,7 @@ for (const { name, viewport, motion } of RUNS) {
       await page.waitForTimeout(500);
       expect(stripeLoads).toBe(0);
       await row(page, 'Cartró normal').getByRole('button', { name: 'Afegir Cartró normal' }).tap();
-      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 1 coses, ${euro(1200)}. Obre-la`);
+      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 1 coses, ${euro(1500)}. Obre-la`);
       await expect.poll(() => stripeLoads).toBe(1);
       await row(page, 'Combinat').getByRole('button', { name: /Tria Combinat/u }).tap();
       const product = page.getByTestId('product');
@@ -312,14 +312,14 @@ for (const { name, viewport, motion } of RUNS) {
       await shot(page, `${tag}20-product-combinat`);
       await add.tap();
       await expect(sheetTitle(page)).toHaveText('Barra');
-      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 2 coses, ${euro(1800)}. Obre-la`);
+      await expect(cartBar(page)).toHaveAttribute('aria-label', `Cistella: 2 coses, ${euro(2100)}. Obre-la`);
       await page.waitForTimeout(700);
       await shot(page, `${tag}21-cart-bar`);
       await cartBar(page).tap();
       await expect(sheetTitle(page)).toHaveText('Cistella');
       await expect(page.getByTestId('cart-screen')).toContainText('A la taula B3');
       await page.getByTestId('card-form').locator('input[name="number"]').fill('4242424242424242');
-      await expect(orderButton(page)).toHaveText(/Demana i paga 18,00/u);
+      await expect(orderButton(page)).toHaveText(/Demana i paga 21,00/u);
       await page.waitForTimeout(400);
       await shot(page, `${tag}22-cistella-pay-now`);
       await orderButton(page).tap();

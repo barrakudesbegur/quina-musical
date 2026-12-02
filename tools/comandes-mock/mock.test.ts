@@ -294,11 +294,11 @@ test('numbers count up as orders are placed', async () => {
 test('the card entries: the scoped secret key PATCHes them, absolute and harmless twice; other entries are refused', async () => {
   const { entryId, variantId } = SEED.cards.normal;
   const patch: MenuEntryPatch = {
-    prices: { variants: [{ variantId, priceCents: 1200 }] },
+    prices: { variants: [{ variantId, priceCents: 1350 }] },
     availability: { kind: 'unavailable', reason: 'Durant la quina' },
   };
   const updated = valueOf(await client.updateMenuEntry({ eventId, entryId, patch, secretKey: MOCK_SECRET_KEY }));
-  assert.equal(updated.variants[0]?.priceCents, 1200);
+  assert.equal(updated.variants[0]?.priceCents, 1350);
   assert.deepEqual(updated.availability, { kind: 'unavailable', reason: 'Durant la quina' });
   const again = valueOf(await client.updateMenuEntry({ eventId, entryId, patch, secretKey: MOCK_SECRET_KEY }));
   assert.equal(again.updatedAt, updated.updatedAt);
@@ -368,7 +368,7 @@ function cardOrder(entryId: string, variantId: string): OrderCreateInput {
     lines: [{ kind: 'menuEntry', menuEntryId: entryId, variantId, optionIds: [], quantity: 1 }],
     handover: { kind: 'pickup' },
     paymentChoice: 'payNow',
-    expectedTotalCents: 1200,
+    expectedTotalCents: 1500,
   };
 }
 

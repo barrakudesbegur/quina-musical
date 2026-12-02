@@ -157,7 +157,7 @@ describe('the cloud against the local comandes', () => {
       const config = (await (await fetch(`${server.http}/ordering.json`)).json()) as { enabled: boolean; apiBase?: string; eventId?: string };
       assert.deepEqual([config.enabled, config.apiBase, config.eventId], [true, `${mock.origin}/v1`, SEED.eventId]);
 
-      // The doors: both on sale at their first price (card-types.json's, not the seed's 12 €); Admin reads the mock's event name.
+      // The doors: both on sale at their first price (card-types.json's, which the synced() above saw pushed; the seed's is 15 € too); Admin reads the mock's event name.
       const doors = await synced();
       assert.deepEqual(doors.event, { ok: true, name: 'Quina Musical 2026 (mock)' });
       assert.deepEqual(doors.problems, []);

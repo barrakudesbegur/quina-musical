@@ -216,7 +216,7 @@ const ENTRIES: readonly EntrySpec[] = [
       ['pernil-i-formatge', 'Pernil i formatge', 'product-bikini'],
     ],
   },
-  { key: 'cartro-normal', category: 'cartrons', name: 'Cartró normal', priceCents: 1200, art: 'product-cartro-normal', station: 'cartrons' },
+  { key: 'cartro-normal', category: 'cartrons', name: 'Cartró normal', priceCents: 1500, art: 'product-cartro-normal', station: 'cartrons' },
   { key: 'cartro-especial', category: 'cartrons', name: 'Cartró especial', priceCents: 500, art: 'product-cartro-especial', station: 'cartrons' },
 ];
 

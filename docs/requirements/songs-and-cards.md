@@ -135,7 +135,7 @@ _From event.md › The cards (Prices); the user's answer to U5._
 - The price isn't printed on the card. A price list hangs at the bar.
 - **A normal card's price drops as rounds are played.** It's the per-round price × the regular rounds still to play, the coming one included. The Desgraciat doesn't count. 2025: 1.50 € a round, so 15 € before round 1 and 1.50 € before the last.
 - **A special card has a fixed price** (2025: 5 €).
-- **2026 uses 2025's prices** (D69): 1.50 € a round and 5 €.
+- **2026 uses 2025's prices** (D69, confirmed by D451): 1.50 € a round and 5 €, so a normal card is 15 € before Quina 1.
 - Both prices come from the setup data, never from code: a price rule per card type in `card-types.json` (per regular round still to play for normal cards, fixed for special cards), read through one shared helper (D64). Prices are never printed on the cards.
 - The projector shows only the coming round's card price ([screens.md › Projector](screens.md#projector)). Until a price is set, it shows none.
 - **When a card can be sold (D403):** while a round is played, the card type that plays it is off sale; the other type sells. Between rounds, each type sells at the coming round's price. With D192's order:

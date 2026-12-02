@@ -50,7 +50,7 @@ in its order:
 - **Xarrups:** Xarrup 2 € (Què?: the five spirits).
 - **Menjar:** Patates xips 1,50 € (Ruedas, Caseras), Barreja de fruits secs 1 €, Crispetes 1 €, Palitos, fuet i formatge
   4 €, Bikini 3,50 € (Pernil, Formatge, Nutella, Pernil i formatge).
-- **Cartrons:** Cartró normal 12 €, Cartró especial 5 €, one variant each (`SEED.cards`), at the «Cartrons» station,
+- **Cartrons:** Cartró normal 15 €, Cartró especial 5 €, one variant each (`SEED.cards`), at the «Cartrons» station,
   which prepares nothing: a card's ticket starts ready (`SEED.stations`).
 - **Shared stock items** (`SEED.stock`): Nestea 25 and Red Bull 48, each linked to the Refresc's variant and the
   Combinat's mixer, so both take from one count.
