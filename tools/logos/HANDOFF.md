@@ -1,11 +1,12 @@
 # Sponsor logos 2026: handoff
 
-The logos session (28–29 Nov) prepared every sponsor's logo as a sticker and wired them into the screens. How to run the
-tool is in [README.md](README.md); this file says where things stand.
+The logos session (28–29 Nov) prepared every sponsor's logo as a sticker and wired them into the screens. On 2 Dec the
+organizers' Drive was downloaded again and the new logos went the same way (below). How to run the tool is in
+[README.md](README.md); this file says where things stand.
 
 ## Done
 
-- **64 of the 70 sponsors have a logo,** kept three ways in `temp/logos-2026/` (git-ignored): `original/`, `transparent/`
+- **73 of the 77 sponsors have a logo** (2 Dec), kept three ways in `temp/logos-2026/` (git-ignored): `original/`, `transparent/`
   and `sticker/`, plus `comparison.png` and `stickers-together.png`. The user approved the whole set (D320–D323, D328,
   D329, D336).
   - The list of logos, and how each one is cleaned, is `data/editions/2026.logos.json`.
@@ -29,18 +30,37 @@ tool is in [README.md](README.md); this file says where things stand.
 - **Sponsors' links** (`data/editions/2026.links.json`): official pages for 42 of the 70, for the idea of letting players
   open a sponsor's page. Not built, and not proposed to the user yet.
 
+## 2 Dec: the organizers' new Drive download
+
+`temp/drive-download-20261202T193626Z-1-001 2/` (the manifest's source `drive2`; it holds every file of the 28 Nov
+copy too). What changed, and what was done:
+- **The sheet:** 7 new sponsors in the plan (Croack, La Gandula, La Pizza di Simo, Rostei, Carnisseria Figuerola,
+  Farmàcia Es Mirador, Begu.u). «Pou Nou» became «Abril» (the shop; Pou Nou is its tote bag's brand): id `abril`, and its
+  old files are in `temp/logos-2026/retired/`. 77 sponsors in all.
+- **New logos:** Abril, Begu.u, La Gandula, La Pizza di Simo (its «PIZZA NAPOLETANA» cropped: unreadable at sticker
+  size), Rostei, Carnisseria Figuerola, Estanc Begur (the maroon square kept: its yellow alone is 1.8:1 on white), S&S
+  (only the S&S and the knot, in the box's navy: no box, frame or small text, the user's ask), Motos V. Rosés (the new
+  PNG in place of the screenshot). Croack and Farmàcia Es Mirador sent none: last year's (D322), the pharmacy's without
+  its pharmacists' names. Cactus Begur's Drive file is a photo of a print, so the website's clean file stays.
+- **The vouchers** (`Col·laboradors/Premis/`): the example prizes in the plan now use their wording and counts. They
+  are still examples (D235) until the organizers assign the prizes.
+- **Uploaded** to https://quina.barrakudesbegur.org at the same factor 0.6, then the plan.
+
 ## Open
 
-1. **6 sponsors still have no logo,** so they show a name plate: 1701, Arran de Mar, Estanc Begur, LocadeAmor, Pet Love
-   and S&S.
+1. **4 sponsors still have no logo,** so they show a name plate: 1701, Arran de Mar, LocadeAmor and Pet Love.
    - Arran de Mar (@arrandemar_begur) and LocadeAmor (@locadeamor_spain) have Instagram profiles, which block automatic
      downloads. The user can save their profile pictures into `temp/`.
    - For any new file: add `"file"` to its manifest entry, run `npm run logos -- data/editions/2026.logos.json`, then
      upload as in the README. Tell the Orchestrator before the upload, because it is a cloud write.
 2. **Small sources worth replacing,** if the businesses can send their originals: Begur Jewellery, Begur Dive, Tocineria
-   Mario and La Palma.
+   Mario, La Palma, Estanc Begur (369×388) and Farmàcia Es Mirador (288×393).
+   - Farmàcia Es Mirador's **transparent** file has gaps where the cross's white foam touched the background; its
+     sticker is whole (the white backing fills them). Fix by hand in ArtCraft, or with a better file.
+   - Carnisseria Figuerola's «BEGUR 1898» is its own light blue, 2.7:1 on white: readable, pale. Only a hand edit
+     could darken just that line.
 3. **The organizers' Drive:** the user wants `original/`, `transparent/` and `sticker/` saved there; the files are ready
-   in `temp/logos-2026/`. They are named by sponsor id.
+   in `temp/logos-2026/` (2 Dec: 73 each). They are named by sponsor id.
 4. **The Break wall's fix** (d302cb29: the drawing's 28 px row gap and its ±2° tilt) is on main and needs the
    Orchestrator's next deploy to show.
 5. **The canvas Celebration boards** (Projector-Linia-D330, Projector-Quina-D330, Projector-Desgraciat-Quina-D331) are to

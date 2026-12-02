@@ -12,7 +12,8 @@ The plan is **public**: every phone gets its sponsors, and each round's prizes o
 
 ## The sheet
 
-- **This year's (2026, work in progress):** `temp/wip prizes/Col·laboradors - Full 1.csv`, and the `.xlsx` beside it.
+- **This year's (2026, work in progress):** the newest download of the organizers' Drive, `temp/drive-download-20261202T193626Z-1-001 2/Col·laboradors/Col·laboradors.xlsx` (2 Dec). Older copies: `temp/drive folder 28 oct 6pm/` (28 Nov) and `temp/wip prizes/` (25 Nov). A new download goes in `temp/` beside them; compare it with the last one before changing the plan.
+- **The vouchers:** the same Drive's `Col·laboradors/Premis/` has the vouchers («vals») some sponsors gave, as images and PDFs. Each says the prize in the sponsor's words and the file name says how many there are (`x3`). Use them for the prizes' titles. They're not a column: nothing in them goes into the plan except the prize's wording.
 - **Last year's (2025, final):** `temp/info-from-2025/Colaboradors - Full 1.csv`. Reference only (see below).
 
 **Layout, top to bottom:**

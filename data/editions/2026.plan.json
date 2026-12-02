@@ -55,9 +55,23 @@
           "headline": false
         },
         {
-          "title": "Val per a una pizza",
+          "title": "Pizza i refresc",
           "detail": null,
           "sponsorId": "sa-pizza",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Dues ampolles",
+          "detail": null,
+          "sponsorId": "carnisseria-figuerola",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Inscripció i samarreta de la Marxa dels Perduts",
+          "detail": null,
+          "sponsorId": "perduts-begur",
           "image": null,
           "headline": false
         },
@@ -84,7 +98,7 @@
           "headline": false
         },
         {
-          "title": "Val per a una pizza",
+          "title": "Pizza i refresc",
           "detail": null,
           "sponsorId": "sa-pizza",
           "image": null,
@@ -124,6 +138,20 @@
           "title": "Val per a una smash burger",
           "detail": null,
           "sponsorId": "la-motxa",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Val regal i samarreta",
+          "detail": null,
+          "sponsorId": "figa-estudio",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Entrada al spa per a dues persones",
+          "detail": null,
+          "sponsorId": "classic-begur",
           "image": null,
           "headline": false
         },
@@ -187,9 +215,23 @@
           "headline": false
         },
         {
-          "title": "Val regal",
+          "title": "Tapa i dues begudes",
           "detail": null,
           "sponsorId": "de-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Bossa Pou Nou i val de descompte",
+          "detail": null,
+          "sponsorId": "abril",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pilota",
+          "detail": null,
+          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
@@ -260,6 +302,20 @@
           "headline": false
         },
         {
+          "title": "Val per a dues pizzes",
+          "detail": null,
+          "sponsorId": "la-pizza-di-simo",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Paquet de ceràmica",
+          "detail": null,
+          "sponsorId": "141-ceramica",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Lot de Nadal",
           "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
@@ -326,6 +382,20 @@
           "headline": false
         },
         {
+          "title": "Entrada al spa per a dues persones",
+          "detail": null,
+          "sponsorId": "classic-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Inscripció i samarreta de la Marxa dels Perduts",
+          "detail": null,
+          "sponsorId": "perduts-begur",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Lot de Nadal",
           "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
@@ -366,6 +436,20 @@
           "title": "Joc",
           "detail": null,
           "sponsorId": "esplai-autentic",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Àpat per a dues persones",
+          "detail": null,
+          "sponsorId": "la-gandula",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pilota",
+          "detail": null,
+          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
@@ -415,7 +499,7 @@
           "headline": false
         },
         {
-          "title": "Val descompte",
+          "title": "Val regal",
           "detail": null,
           "sponsorId": "la-petite",
           "image": null,
@@ -429,9 +513,23 @@
           "headline": false
         },
         {
-          "title": "Val regal",
+          "title": "Tapa i dues begudes",
           "detail": null,
           "sponsorId": "de-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Dues ampolles",
+          "detail": null,
+          "sponsorId": "rostei",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Paquet de ceràmica",
+          "detail": null,
+          "sponsorId": "141-ceramica",
           "image": null,
           "headline": false
         },
@@ -458,7 +556,7 @@
           "headline": false
         },
         {
-          "title": "Val per a una pizza",
+          "title": "Pizza i refresc",
           "detail": null,
           "sponsorId": "sa-pizza",
           "image": null,
@@ -502,6 +600,20 @@
           "headline": false
         },
         {
+          "title": "Bufanda",
+          "detail": null,
+          "sponsorId": "cactus-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Entrada al spa per a dues persones",
+          "detail": null,
+          "sponsorId": "classic-begur",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Lot de Nadal",
           "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
@@ -540,7 +652,7 @@
           "headline": true
         },
         {
-          "title": "Mensualitat de pàdel",
+          "title": "Mensualitat al gimnàs-pàdel",
           "detail": null,
           "sponsorId": "padel-indians",
           "image": null,
@@ -564,6 +676,20 @@
           "title": "Val de peix",
           "detail": null,
           "sponsorId": "peixos-arnau",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Menú doble (entre setmana)",
+          "detail": null,
+          "sponsorId": "carbo",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Val regal",
+          "detail": null,
+          "sponsorId": "tocineria-mario",
           "image": null,
           "headline": false
         },
@@ -634,6 +760,20 @@
           "headline": false
         },
         {
+          "title": "Joc",
+          "detail": null,
+          "sponsorId": "esplai-autentic",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Inscripció i samarreta de la Marxa dels Perduts",
+          "detail": null,
+          "sponsorId": "perduts-begur",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Lot de Nadal",
           "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
@@ -700,6 +840,20 @@
           "headline": false
         },
         {
+          "title": "Dinar per a dues persones",
+          "detail": null,
+          "sponsorId": "galeria-mas-comangau",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Tapa i dues begudes",
+          "detail": null,
+          "sponsorId": "de-begur",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Lot de Nadal",
           "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
@@ -722,7 +876,7 @@
           "headline": false
         },
         {
-          "title": "Val per a una pizza",
+          "title": "Pizza i refresc",
           "detail": null,
           "sponsorId": "sa-pizza",
           "image": null,
@@ -745,14 +899,14 @@
           "headline": true
         },
         {
-          "title": "Entrada al spa per a dues persones",
+          "title": "Circuit d'aigües al spa per a dues persones",
           "detail": null,
           "sponsorId": "hotel-rosa",
           "image": null,
           "headline": false
         },
         {
-          "title": "Mensualitat de pàdel",
+          "title": "Mensualitat al gimnàs-pàdel",
           "detail": null,
           "sponsorId": "padel-indians",
           "image": null,
@@ -773,7 +927,7 @@
           "headline": false
         },
         {
-          "title": "Marxandatge i 4 inscripcions",
+          "title": "Inscripció i samarreta de la Marxa dels Perduts",
           "detail": null,
           "sponsorId": "perduts-begur",
           "image": null,
@@ -783,6 +937,13 @@
           "title": "Val regal",
           "detail": null,
           "sponsorId": "can-kai",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pilota",
+          "detail": null,
+          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
@@ -828,6 +989,11 @@
       "logo": "/media/c5e851cd0605af8ba9de9bcc419424a0.png"
     },
     {
+      "id": "croack",
+      "name": "Croack",
+      "logo": "/media/74686c7c8dd5124324871b018244c864.png"
+    },
+    {
       "id": "de-begur",
       "name": "De Begur",
       "logo": "/media/e5d0c8a7908066875bb20ef7debb7f9a.png"
@@ -848,6 +1014,11 @@
       "logo": "/media/3dc4902e2f17f55b597c3c46df8ca405.png"
     },
     {
+      "id": "la-gandula",
+      "name": "La Gandula",
+      "logo": "/media/647f2448609880d9b78e89cce9edd23b.png"
+    },
+    {
       "id": "la-havana",
       "name": "La Havana",
       "logo": "/media/e054649c2178f93166954894873945d1.png"
@@ -863,9 +1034,19 @@
       "logo": "/media/c12a411a45273347a10d3c42d47e0059.png"
     },
     {
+      "id": "la-pizza-di-simo",
+      "name": "La Pizza di Simo",
+      "logo": "/media/4d499d66d16792a1f6b4f4a118df7488.png"
+    },
+    {
       "id": "platillos",
       "name": "Platillos",
       "logo": "/media/77cccd8a040473a14819da565da04647.png"
+    },
+    {
+      "id": "rostei",
+      "name": "Rostei",
+      "logo": "/media/29f7ced0cf04b63afad92a8955470511.png"
     },
     {
       "id": "sa-barra",
@@ -876,6 +1057,11 @@
       "id": "sa-pizza",
       "name": "Sa Pizza",
       "logo": "/media/db70028a73e95bd5c8cbc2c486166d84.png"
+    },
+    {
+      "id": "carnisseria-figuerola",
+      "name": "Carnisseria Figuerola",
+      "logo": "/media/631b727c6d642d9990f64817582e7170.png"
     },
     {
       "id": "can-dolc",
@@ -918,6 +1104,11 @@
       "logo": "/media/96725114dbf3cae8dbe85a27a1ce655c.png"
     },
     {
+      "id": "farmacia-es-mirador",
+      "name": "Farmàcia Es Mirador",
+      "logo": "/media/1a6154289eb19a8a7bb2dcbbd9d24c8a.png"
+    },
+    {
       "id": "farmacia-sonia-torres",
       "name": "Farmàcia Sònia Torres",
       "logo": "/media/725f284f4a6662be863e88a2cc34e21a.png"
@@ -948,9 +1139,19 @@
       "logo": "/media/f925825b13b526070dbce3228569eb51.png"
     },
     {
+      "id": "abril",
+      "name": "Abril",
+      "logo": "/media/1df296e10ab40657da37cfeceb5349f3.png"
+    },
+    {
       "id": "arran-de-mar",
       "name": "Arran de Mar",
       "logo": null
+    },
+    {
+      "id": "begu-u",
+      "name": "Begu.u",
+      "logo": "/media/7408dfa092800433ce1d4518ecf4cbc3.png"
     },
     {
       "id": "begur-jewellery",
@@ -985,7 +1186,7 @@
     {
       "id": "estanc-begur",
       "name": "Estanc Begur",
-      "logo": null
+      "logo": "/media/bb3ace29bbb6cff62d085f418b4929c1.png"
     },
     {
       "id": "indians",
@@ -1023,14 +1224,9 @@
       "logo": null
     },
     {
-      "id": "pou-nou",
-      "name": "Pou Nou",
-      "logo": "/media/a64e0a9c77460e437b5ba842441d3127.png"
-    },
-    {
       "id": "s-and-s",
       "name": "S&S",
-      "logo": null
+      "logo": "/media/669533e281dfb648effc48e8361f5621.png"
     },
     {
       "id": "set-vetes",
@@ -1075,7 +1271,7 @@
     {
       "id": "motos-v-roses",
       "name": "Motos V. Roses",
-      "logo": "/media/5d2480b1bf315f27ec8b1741cfa1e13c.png"
+      "logo": "/media/c24b3ccf0d8bae97e4698b51c3b3c8f5.png"
     },
     {
       "id": "padel-indians",

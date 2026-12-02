@@ -35,7 +35,8 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Entry is free.**
 - **Our income:** the bar (drinks and snacks) and the cards.
   - 2025 bar prices: water 1.50 €, soft drinks 2 €, beer 2.50 €, mixed drinks 5–6 €, crisps, popcorn and nuts 1–1.50 €, hot chocolate 2 €, a slice of pizza 3 €.
-  - 2026's food: crisps, popcorn, salted peanuts, kikos, palitos, olives, corn, cheese, fuet or llonganissa, sandwiches (cheese and ham, or Nutella) and pizza slices. Hot chocolate was considered and dropped; the bar's list of 22 November has cups, spoons and a ladle for broth instead.
+  - 2026's food (the organizers' lists of 2 December): crisps, popcorn, salted peanuts, kikos, palitos, olives, cheese, fuet or llonganissa, and sandwiches (cheese and ham, or Nutella). No pizza. Hot chocolate was considered and dropped, and so was broth: the 22 November list's cups, spoons and ladle for it are gone from the 2 December one.
+  - 2026's bar prices (the user, 1 December): water 1.50 €, a soft drink 2 €, a «clara» 2.50 €, a beer 2.50 €, white wine 3 €, a mixed drink 5 €, a «xarrup» 2 €, crisps 1.50 €, nuts 1 €, popcorn 1 €, palitos, fuet and cheese 4 €, a «bikini» 3.50 €.
 - **The bar takes cash and card.** It has two card terminals and a cash box in the middle. A token system (buy tokens, swap them for drinks) is only used at big parties.
 - **Ordering from the phone** (**new in 2026**, D401): players can order drinks, snacks and cards from their phone, in the player app, through Barrakudes's own ordering app, comandes. They pick it up at the bar or have it brought to their table, and pay from the phone or when it's handed over. Its rules are in comandes's own docs.
 - **Sponsors** give prizes for free, and some give a small amount of money (for example 50 €). We spend it, and our own money, on items for the prize hampers.
@@ -88,7 +89,7 @@ This page explains the event: what happens on the night, who does what, and how 
   - The types are fixed when the cards are printed, with fewer special cards than normal ones. Each type has its own colour.
 - **2026: the normal card is printed on both sides,** with the same number. Side 1 plays Quines 1–5 and side 2 plays Quines 6–10, each with its own songs (D193). Side 2 has its own design, and each side shows which rounds it's for. The presenters explain it in rounds 1 and 6 and keep reminding people during the round.
 - **Each edition** has a new title (the paper colour may stay), so last year's cards are easy to spot and don't count. Card numbers restart each edition, normal cards first (2025: normal #1–399, special #400–699).
-- **Corn seeds** are the markers: they're compostable, cheap and don't slide much. They come off easily, so one normal card serves every regular round.
+- **Corn seeds** are the markers: they're compostable, cheap and don't slide much. They come off easily, so one normal card serves every regular round. The bar's 2026 material list has plastic cups for the corn.
 - **Nobody marks songs for good** (**new rule to explain in 2026**): no stickers or markers on the songs, or the card can't be reused in the next rounds. Kids sit with adults, so it shouldn't happen much. A card that gets spoilt can be exchanged for a new one if any are left, only between rounds, to keep it fair (D232).
 - **Each card gets its sticker** (**new in 2026**): the card has a dotted circle of about 19 mm with the word for sticker in it, and sheets of coloured shape stickers lie on the tables, in the same colours and shapes the phone uses for each card. There are markers on the tables too, and a space on the card for a name. So a player matches the paper card to its mark on the phone (D231). The circle is on both sides; a player who sticks different stickers on the two sides changes the card's mark in the app (D265).
 - **Printing:**
@@ -239,7 +240,7 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
 - **The Line's prize:** something small. 2024: a bottle of white wine, a fuet, neules and a small sponsor prize. 2026: 20 paper bags, each with a bottle of white wine.
 - **Sponsors:** local businesses such as restaurants, food shops, pharmacies, shops, estate agents, hotels and services.
   - They give products, vouchers or money. Barrakudes also gives some prizes.
-  - 2024: 34 sponsors. 2025: about 55. 2026 (the sheet on 28 November): 104 businesses asked; 69 take part, 14 are waiting to answer, 3 said no and 18 haven't answered; 7 of those taking part give money.
+  - 2024: 34 sponsors. 2025: about 55. 2026 (the sheet on 2 December): 97 businesses asked; 76 take part, 7 are waiting to answer, 4 said no and 10 haven't answered; 10 of those taking part give an amount of money rather than a prize. One that hasn't answered gives vouchers, so 77 are thanked.
   - **Their logos** show as die-cut stickers (D287). A logo printed in white on a coloured box is cut out of the box and recoloured in the box's colour, darkened until it reads on the sticker's white (the user, 28 November). When a sponsor sends no logo this year, last year's is used. The organizers' Drive keeps each logo three ways: the original, a transparent version and its sticker.
 - **Tracking:** the organizers keep a spreadsheet with each sponsor's category, what they give, the logo, whether it was delivered, who holds it, pending tasks (some prizes are picked up on the day itself) and which Instagram post features them.
 - **Instagram:** before the night we publish the poster and several posts thanking the sponsors (2025: 6). In 2024 everything went up at the last minute; we want to start earlier.
@@ -252,7 +253,8 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - before each round the presenters read out every prize and its sponsor, including sponsors who gave money or appliances;
   - they keep the prizes alive during the round ("a veure qui s'emportarà…");
   - in 2024 some sponsors were forgotten.
-- **The presenters' cheat sheet,** printed and on the tablet: the prizes and sponsors to read out.
+- **The presenters' cheat sheet,** printed and on the tablet: the prizes and sponsors to read out. The 2026 material list also has printed sheets with each round's prizes.
+- **Vouchers:** many sponsors give a printed voucher («val») that says the prize, often with Barrakudes's logo and «Quina Quina 3»; some give several (2026: up to 4). The organizers keep them in their Drive, beside the logos.
 - **No prize ceremony:** big prizes aren't handed over on stage. Winners collect them when they leave or at the end, by showing their card or slip.
 
 ## The presenters

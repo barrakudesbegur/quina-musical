@@ -6,7 +6,8 @@
     "2025": "temp/Logos empreses externes",
     "found": "temp/more logos 28 nov",
     "search": "temp/logos-2026/candidates",
-    "edited": "temp/logos-2026-edited"
+    "edited": "temp/logos-2026-edited",
+    "drive2": "temp/drive-download-20261202T193626Z-1-001 2/Col·laboradors/Logos"
   },
   "logos": [
     {"id": "bar-de-placa", "name": "Bar de Plaça", "file": "drive:Bar de Plaça.JPEG", "background": "light-ink", "luma": [90, 170], "ink": {"color": "#222222"}, "note": "a photo of the sign: a cleaner file would help"},
@@ -46,7 +47,7 @@
     {"id": "cactus-begur", "name": "Cactus Begur", "file": "search:cactus-begur/website-shopify-logo.jpg", "background": "edges", "note": "their website's logo (last year's design, a clean file)"},
     {"id": "dana-taboe", "name": "Dana Taboe", "file": "search:dana-taboe/website-header-wayback.jpg", "background": "edges", "note": "their website's logo (black; the organizers' photo of the badge is blue)"},
     {"id": "el-taller", "name": "El Taller", "file": "driveroot:Insta_Saver_@boutique_el_taller_dp_HD.jpg", "crop": [0.1, 0.3, 0.9, 0.95], "background": "all", "tolerance": 0.22, "ink": {"color": "#8c6a2c"}, "sticker": {"reach": 0.35}, "note": "the better file found on 28 Nov (gold foil, recoloured dark gold)"},
-    {"id": "estanc-begur", "name": "Estanc Begur"},
+    {"id": "estanc-begur", "name": "Estanc Begur", "file": "drive2:estanc.jpeg", "background": "keep", "note": "the sign as people know it: the yellow symbol on its maroon square"},
     {"id": "indians", "name": "Indians", "file": "drive:indians-boutique.JPEG", "background": "edges"},
     {"id": "kumade", "name": "Kumade", "file": "search:kumade/website-logo.png", "note": "from their website"},
     {"id": "la-bugada", "name": "La Bugada", "file": "search:la-bugada/website-logo-xl.png", "note": "their website's logo (last year's design, a clean file)"},
@@ -54,8 +55,7 @@
     {"id": "lebagu", "name": "LeBagú", "file": "drive:lebagu.png"},
     {"id": "locadeamor", "name": "LocadeAmor"},
     {"id": "pet-love", "name": "Pet Love"},
-    {"id": "pou-nou", "name": "Pou Nou", "file": "search:pou-nou/brand-website-header.png", "note": "the Pou Nou brand's logo (its SVG); check the Begur shop uses it (it's also listed as Abril Boutique)"},
-    {"id": "s-and-s", "name": "S&S"},
+    {"id": "s-and-s", "name": "S&S", "file": "drive2:S&S.png", "crop": [0.1, 0.068, 0.91, 0.795], "background": "all", "ink": {"color": "box"}, "note": "only S&S and the knot (the user): the box, its frame, the address and phone cropped off; the white recoloured navy"},
     {"id": "set-vetes", "name": "Set Vetes", "file": "search:set-vetes/website-logo-800.jpg", "crop": [0.12, 0.24, 0.885, 0.75], "background": "edges", "note": "their website's logo, without its frame and the other shop's address"},
     {"id": "soho", "name": "Soho", "file": "2025:soho.jpg", "crop": [0.31, 0, 1, 0.505], "background": "light-ink", "luma": [110, 200], "ink": {"color": "box"}, "note": "last year's logo, without its address"},
     {"id": "zig-zag", "name": "Zig Zag", "file": "drive:ZigZag.jpg", "background": "edges", "sticker": {"shape": "convex"}},
@@ -64,7 +64,7 @@
     {"id": "begur-dive", "name": "Begur Dive", "file": "search:begur-dive/facebook-profile.jpg", "background": "edges", "note": "their Facebook picture, twice last file's size; still small: ask them for the original"},
     {"id": "esplai-autentic", "name": "Esplai Autèntic", "file": "drive:Esplai Autèntic (1).jpg", "background": "edges"},
     {"id": "fundacio-esportiva", "name": "Fundació Esportiva", "file": "drive:fundació esportiva begur.JPG", "background": "edges"},
-    {"id": "motos-v-roses", "name": "Motos V. Roses", "file": "drive:Motos V. Roses", "background": "edges", "keepWhite": [[0.22, 0.3, 0.64, 0.46]], "note": "MOTOS is white letters outlined in purple (their white kept); ROSÉS purple letters (their holes cleared)"},
+    {"id": "motos-v-roses", "name": "Motos V. Roses", "file": "drive2:Motos V. Rosés.png", "background": "edges", "keepWhite": [[0.24, 0.34, 0.63, 0.47]], "note": "MOTOS is white letters outlined in purple (their white kept); ROSÉS purple letters (their holes cleared)"},
     {"id": "padel-indians", "name": "Pàdel Indians", "file": "drive:padel-indians.JPEG", "background": "all"},
     {"id": "perduts-begur", "name": "Perduts Begur", "file": "drive:els-perduts.jpg", "background": "edges"},
     {"id": "bravos-crossbox", "name": "Bravos Crossbox", "file": "drive:Bravos.jpg", "background": "all", "ink": {"color": "box"}},
@@ -78,6 +78,14 @@
     {"id": "do2", "name": "DO2", "file": "drive:DO2.jpg", "crop": [0.05, 0.05, 0.95, 0.58], "background": "light-ink", "luma": [170, 235], "ink": {"color": "box"}, "note": "only the name: the card's slogan, services, names and phone numbers cropped off"},
     {"id": "ricard-cuadrado", "name": "Ricard Cuadrado Construccions i Reformes", "file": "drive:Ricard Cuadrado CiR.jpg", "background": "all", "note": "no white in the design: every white removed"},
     {"id": "construccions-bolivar", "name": "Construccions Bolívar", "file": "drive:Construccions Bolívar.jpg", "background": "edges"},
-    {"id": "galeria-mas-comangau", "name": "Mas Comangau", "file": "drive:Galena Mas Comangau.png", "background": "edges", "sticker": {"reach": 0.18}}
+    {"id": "galeria-mas-comangau", "name": "Mas Comangau", "file": "drive:Galena Mas Comangau.png", "background": "edges", "sticker": {"reach": 0.18}},
+    {"id": "abril", "name": "Abril", "file": "drive2:Abril.png", "background": "edges", "sticker": {"reach": 0.18}},
+    {"id": "begu-u", "name": "Begu.u", "file": "drive2:begu.u.jpeg", "background": "all", "note": "the square frame kept (part of their logo); no white in the design: every white removed"},
+    {"id": "la-gandula", "name": "La Gandula", "file": "drive2:la-gandula.png", "background": "edges", "sticker": {"reach": 0.12}},
+    {"id": "la-pizza-di-simo", "name": "La Pizza di Simo", "file": "drive2:la-pizza-di-simo.jpeg", "crop": [0, 0, 1, 0.912], "background": "edges", "keepWhite": [[0.68, 0.3, 0.78, 0.47], [0.1, 0.4, 0.9, 0.8], [0.35, 0.85, 0.43, 0.96], [0.53, 0.85, 0.61, 0.95]], "sticker": {"reach": 0.18}, "note": "the drawing's white kept (face, eyes, gloves, shoes); «PIZZA NAPOLETANA» cropped off (unreadable at sticker size)"},
+    {"id": "rostei", "name": "Rostei", "file": "drive2:rostei.jpeg", "background": "edges"},
+    {"id": "carnisseria-figuerola", "name": "Carnisseria Figuerola", "file": "drive2:figuerola.jpg", "background": "edges"},
+    {"id": "croack", "name": "Croack", "file": "2025:croack.jpg", "background": "edges", "sticker": {"reach": 0.18}, "note": "last year's logo"},
+    {"id": "farmacia-es-mirador", "name": "Farmàcia Es Mirador", "file": "2025:es-mirador-farmacia.jpg", "crop": [0, 0, 1, 0.768], "background": "edges", "tolerance": 0.03, "note": "last year's logo, without the pharmacists' names under it; a low tolerance keeps the cross's white clouds"}
   ]
 }
