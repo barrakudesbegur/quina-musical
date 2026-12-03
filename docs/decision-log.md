@@ -2974,3 +2974,19 @@ By: the user (through the ordering session). Source: the Orchestrator's relay, 4
 ### D498 · The ordering session's open questions Q13 and Q15–Q17: as built · 2026-12-04 · Active; built
 The user: "q13-17 recommended" (Q14 was already D478). So (a) for each: an order in parts shows one row of steps that follows the rest, headed «La resta» with what's missing beside it (U295); buttons keep Londrina capitals, small ones too, so D96 stands beside D479 (U296); the Menú's «+18 · No venem alcohol a menors.» and a removed line's «Treta: no s'ha pogut comprovar l'edat» both stay (U297); the carried card's note «El teu cartró ara és des de la Quina 4, i costa menys.» stays on the Cistella line until the order (U298).
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec. Confirms: D96, D477, D478, D483. Lives in: apps/player/ordering/UX.md § 14.
+
+### D499 · The Cistella asks where the player is on every order · 2026-12-04 · Active; being built (4 Dec)
+Every order asks the location, pickups included, prefilled from the phone's saved table or place; under «A la barra» it says «Si no vens, te la portem a la taula B3», and when staff bring a pickup the phone says «Te la portem a…» or «No t'hem vist: te la portem a…». The user: "Always ask".
+By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (U294 (a)). Implements: D497. Lives in: apps/player/ordering/UX.md.
+
+### D500 · The phone remembers the way to pay · 2026-12-04 · Active; being built (4 Dec)
+The payment method picked in «Com pagues?» is saved on the phone like the name and the table, not only while the app is open: the next order starts on it.
+By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (UX.md § 14 Q10; U299). Amends: D487. Lives in: apps/player/ordering/UX.md.
+
+### D501 · The wallet's button is Stripe's worded one, in Catalan where the wallet has it, else Spanish · 2026-12-04 · Active; being built (4 Dec)
+The user: "Spanish as a fallback if fine. or we make the button with our style and in catalan, whatever is easier to make". A button in our own style can't open the wallet's sheet (only Stripe's element can, and Apple's and Google's rules forbid restyling theirs), so the button is Stripe's worded wallet button («Paga amb…» / «Pay with…»), in Catalan if Stripe and the wallet support it, else Spanish.
+By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (UX.md § 14 Q11; U300). Amends: D487. Lives in: apps/player/ordering/UX.md.
+
+### D502 · A new comandes link in Admin starts on «Producció» · 2026-12-04 · Active; being built (4 Dec)
+The user: "I dont understand this question. why woulnt it use production while we're in production?" Read by the ordering session as: a brand-new link in Admin › Comandes starts on «Producció», since staging is for development only (30 Nov) and even the rehearsal runs on production's «Assaig»; «Proves» stays a choice.
+By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (U301). Amends: D488. Lives in: apps/admin (Comandes); requirements/operations.md › Ordering through comandes.

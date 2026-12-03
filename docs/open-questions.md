@@ -8,23 +8,6 @@ The only list of what waits on the user: decisions with the default in force mea
 
 ## Decisions
 
-### U294 · Ask where the player is on every order (D497) · the ordering session's
-Since D497 a pickup carries the phone's destination, so staff can bring it if the player doesn't come. Proposed, waiting on the user: the Cistella asks the location on every order, prefilled with the phone's destination, with «Si no vens, te la portem a la taula B3» under «A la barra»; when staff bring it, the order says «Te la portem a…», or «No t'hem vist: te la portem a…».
-- (a) Ask it on every order, prefilled, with those lines (the ordering session's proposal).
-- (b) Ask it only for «Te la portem», as built; a pickup carries whatever the phone has saved.
-
-### U299 · Remembering the way to pay (UX.md § 14 Q10, D487) · the ordering session's
-- (a) The method picked is kept only while the app is open; each visit starts on the phone's wallet (built).
-- (b) Saved on the phone like the table and the name (the ordering session's recommendation: "how they paid last time", a one-field change).
-
-### U300 · Words on the wallet's button (UX.md § 14 Q11, D487) · the ordering session's
-- (a) The mark alone (Apple's « Pay», Google's «GPay» logo), never Spanish beside our Catalan (built; recommended until a Catalan iPhone and Android show what (b) gives).
-- (b) The worded button («Pay with GPay», «Order with Apple Pay») in whatever language Stripe passes the wallet; the user's words asked for it.
-
-### U301 · Where a brand-new comandes link starts in Admin (D488) · the ordering session's
-- (a) «Proves» (built).
-- (b) «Producció».
-
 ### U289 · «Salta la cançó» while busy (D411)
 From the press until the next track takes over, its three busy dots take the skip icon's place, so the button never changes size and its words never move.
 - (a) The dots in the icon's place (built; the fix's recommendation).
@@ -327,6 +310,11 @@ Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/h
 ### U55 · Old song data on the laptop's disk → D441
 (b), plus the 24–25 Nov draft dry run's prep output (the user, 30 Nov, through quina-musical-3d).
 
+
+- **U294 · Ask where the player is on every order** (2026-12-04) → D499: (a), always, pickups included, prefilled.
+- **U299 · Remembering the way to pay** (2026-12-04) → D500: saved on the phone like the name and the table (this list's (b)).
+- **U300 · Words on the wallet's button** (2026-12-04) → D501: Stripe's worded wallet button, Catalan where the wallet has it, else Spanish (this list's (b)).
+- **U301 · Where a brand-new comandes link starts in Admin** (2026-12-04) → D502: «Producció» (b).
 
 - **U295 · The steps of an order in parts** (2026-12-04) → D498: (a), one row of steps for «La resta» (built).
 - **U296 · Small button labels in Londrina** (2026-12-04) → D498: (a), buttons keep Londrina; D96 stands (built).
