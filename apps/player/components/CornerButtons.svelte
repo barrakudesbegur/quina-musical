@@ -10,10 +10,10 @@
   import type { OrderingStore } from '../ordering/model.svelte.ts';
   import { SHELL_O as O } from '../ordering/strings-shell.ts';
 
-  let { oninfo, onbar, store, kick, held }: { oninfo: () => void; onbar: () => void; store: OrderingStore | null; kick: number; held: ReadonlySet<string> } = $props();
+  let { oninfo, onbar, store }: { oninfo: () => void; onbar: () => void; store: OrderingStore | null } = $props();
 </script>
 
 <nav class="corners" aria-label={O.cornersLabel}>
   <CornerButton {...PLAYER_CORNERS.info} data-testid="corner-info" onclick={oninfo} />
-  {#if store}<BarCorner {store} {kick} {held} onclick={onbar} />{/if}
+  {#if store}<BarCorner {store} onclick={onbar} />{/if}
 </nav>

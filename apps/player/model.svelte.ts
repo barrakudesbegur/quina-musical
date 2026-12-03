@@ -1,6 +1,7 @@
 // The player app's model: Svelte 5 runes over the pure logic. It holds what came in (the feed, the player's
 // saved data, the catalogue, the clock) and derives everything the components show, so components stay thin.
 // Side effects (storage, sounds, vibration, the feed's cards) happen here, never in components.
+import type { Order } from '../../packages/comandes/index.ts';
 import type { Catalog } from '../../packages/ui/data/catalog.ts';
 import { knownCardTypes } from '../../packages/ui/data/card-types.ts';
 import { heatAt } from '../../packages/rules/heat.ts';
@@ -49,9 +50,11 @@ import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
 import type { BarTarget } from './ordering/logic/bar-nav.ts';
-import { orderMoment, partHandedOver, stillMaking } from './ordering/logic/orders.ts';
+import { isOpen, orderMoment, partHandedOver, stillMaking } from './ordering/logic/orders.ts';
+import { pickPill, pillMoment, pillNews, pillView, type PillNews, type PillView } from './ordering/logic/pill.ts';
 import type { DestinationPort, OrderChange } from './ordering/model.svelte.ts';
 import type { OrderingHost } from './ordering/screens/types.ts';
+import { OrderPillState } from './ordering/pill.svelte.ts';
 import { OrderingShell } from './ordering/shell.svelte.ts';
 import { SHELL_O as O } from './ordering/strings-shell.ts';
 
@@ -75,10 +78,17 @@ export interface PlayerAppOptions {
 const YOUR_SONG_QUIET_MS = 600;
 /** The Check's ribbon rising keeps its moment too. */
 const RIBBON_QUIET_MS = 300;
+/** A valid Check's green ribbon («Quina correcta!») keeps it longer: ordering's alert waits until it has shown 3 s. */
+const CELEBRATION_QUIET_MS = 3000;
 /** An ordering moment that starts by itself waits at most this long for the quiet (UX.md § 5.4). */
 const MOMENT_PATIENCE_MS = 4000;
-/** The ready beat's length (the corner's flip and spring, ANIMATIONS.md `corner-ready`). */
+/** The ready beat's length (the pill's alert growing, and the ding-dong: UX.md § 5.2). */
 const READY_BEAT_MS = 560;
+/**
+ * An alert that came while the drawers were still sliding away (the app drops a drawer from its stack once its leave
+ * has run) plays as they go: a drawer closed this soon after it still counts as leaving.
+ */
+const ALERT_AFTER_DRAWER_MS = 1500;
 
 /** A toast: its words, and the identity of the card it is about (its icon), if any. */
 export interface ToastNote {
@@ -133,13 +143,14 @@ export class PlayerApp {
   ribbon = $state.raw<Ribbon | null>(null);
   /** Info's tab last used since the app opened (UX.md § 2.2). */
   infoTab = $state<InfoTab>('premis');
-  /** Bumped once per ready moment: the «Barra» corner's kick (`corner-ready`). */
-  readyKick = $state(0);
   /**
-   * Orders turned ready whose moment waits for the game's quiet (UX.md § 5.4): until it plays, the corner keeps their
-   * last look and the ready pill stays away, so the badge's green, the pill and the kick land as one beat.
+   * Orders turned ready (or on their way) whose moment waits for the game's quiet (UX.md § 5.4): until it plays, the
+   * live order pill keeps their last look and the drawers' banner stays away, so the pill's green, its alert, the
+   * ding-dong and the buzz land as one beat.
    */
   readyHeld = $state.raw<ReadonlySet<string>>(new Set());
+  /** The live order pill's alert, its orders just ended, and the status region's sentence (UX.md § 5.2). */
+  readonly pill = new OrderPillState();
 
   // ---- derived ------------------------------------------------------------------------------------------
   /** planOf's plan, dressed by a demo feed (DemoFeed.dressPlan); a closure, as `feed` is set in the constructor. */
@@ -200,6 +211,28 @@ export class PlayerApp {
   heat = $derived(this.heatSamples.length ? heatAt(this.heatSamples, this.cloudNow, this.heatSamples[0].value) : null);
   /** A game is live: the screen is kept on (logic/awake.ts, §8 Y4). */
   awake = $derived(gameLive(this.state));
+  /**
+   * The live order pill (UX.md § 5.2): the order to act on first (or the one whose alert is open), its words while the
+   * alert is open, and how many more are open; null while no order is live (then «+ Cartró» is back). An order whose
+   * moment waits for the game's quiet keeps its look from before (`readyHeld`).
+   */
+  livePill: { view: PillView; news: PillNews | null; more: number } | null = $derived.by(() => {
+    const store = this.ordering.store;
+    if (!store) return null;
+    const open = store.openOrders;
+    const ended = [...this.pill.endings.values()]
+      .filter(({ order }) => !open.some((o) => o.id === order.id))
+      .map(({ order, kind }) => ({ order: store.order(order.id) ?? order, ending: kind }));
+    const pick = pickPill([...open.map((order) => ({ order, ending: null })), ...ended], this.pill.alerted);
+    if (pick === null) return null;
+    const { order, ending } = pick.lead;
+    const view = pillView(order, { ending, paidHere: store.paidHere.has(order.id) });
+    if (view === null) return null;
+    const held = this.readyHeld.has(order.id);
+    const moment = pillMoment(order, ending);
+    const news = !held && this.pill.alerted === order.id && moment !== null ? pillNews(order, moment) : null;
+    return { view: held ? { ...view, moment: 'making', color: 'snow', glyph: null } : view, news, more: pick.more };
+  });
   /** Root data-state: what the whole screen is in. */
   screenState = $derived(this.offline ? 'offline' : this.paused ? 'pause' : this.state ? 'live' : 'connecting');
 
@@ -220,6 +253,8 @@ export class PlayerApp {
   /** Ordering from the bar (D401): the config, the store once it's on, the bar drawer's pages. */
   readonly ordering: OrderingShell;
   private ribbonChangedAtMs: number | null = null;
+  /** The pill's alert held back by a drawer that was open (or leaving) when it came: its order and when. */
+  private pendingAlert: { readonly orderId: string; readonly atMs: number } | null = null;
 
   constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), ordering }: PlayerAppOptions) {
     this.install = install;
@@ -278,6 +313,7 @@ export class PlayerApp {
     void this.fetchCatalog(0);
     this.stops.push(this.ordering.start());
     this.stops.push(this.followOrders());
+    this.stops.push(() => this.pill.stop());
     if (typeof window !== 'undefined') {
       const onStorage = (e: StorageEvent) => {
         if (this.storage.isOurKey(e.key)) this.data = this.storage.load(this.data.edition).data;
@@ -364,6 +400,8 @@ export class PlayerApp {
    */
   openBar(target: BarTarget = { kind: 'auto' }): void {
     if (!this.ordering.store) return;
+    // Opened: a cancel on the pill has been seen.
+    if (target.kind === 'order') this.pill.forget(target.orderId);
     const at = this.drawers.findIndex((d) => d.kind === 'bar');
     if (at >= 0) {
       this.drawers = this.drawers.slice(0, at + 1);
@@ -387,7 +425,8 @@ export class PlayerApp {
 
   /**
    * The windows the game keeps for itself on this page's clock (UX.md § 5.4): 1.5 s either side of a landing (the
-   * Spin's coming one and the latest), your-song's flash, and the Check's ribbon rising.
+   * Spin's coming one and the latest), your-song's flash, the Check's ribbon rising, and a valid Check's green ribbon
+   * for its first 3 s.
    */
   quietWindows(): QuietWindow[] {
     const cloudAhead = this.feed.now() - Date.now();
@@ -397,7 +436,10 @@ export class PlayerApp {
       const from = this.yourSong.atMs - cloudAhead;
       windows.push({ fromMs: from, toMs: from + YOUR_SONG_QUIET_MS });
     }
-    if (this.ribbonChangedAtMs !== null) windows.push({ fromMs: this.ribbonChangedAtMs, toMs: this.ribbonChangedAtMs + RIBBON_QUIET_MS });
+    if (this.ribbonChangedAtMs !== null) {
+      const keep = this.ribbon?.result === 'valid' ? CELEBRATION_QUIET_MS : RIBBON_QUIET_MS;
+      windows.push({ fromMs: this.ribbonChangedAtMs, toMs: this.ribbonChangedAtMs + keep });
+    }
     return windows;
   }
 
@@ -420,13 +462,15 @@ export class PlayerApp {
   }
 
   /**
-   * The home's view of a live order (UX.md § 5.3): an order turning ready is one beat (the corner's kick, the
-   * `orderReady` ding-dong, Android's doorbell buzz), and one taken is the soft `onTheWay` blip, each after the game's
-   * quiet window (at most 4 s; the cue itself waits on its own). Orders come in parts (comandes ADR 0010; UX.md § 5.3):
-   * a pickup's part newly ready is the same beat with Android's shorter doorbell (40-80-120), a delivery's part ready is
-   * the kick and the pill only (a member will bring it: nothing to do yet), and a part handed over while more is to come
-   * is the soft `onTheWay` blip (logic/orders.ts orderMoment, partHandedOver). The Order page animates its own steps
-   * and lines (agent H; UX.md § 4.7.1).
+   * The home's view of a live order (UX.md § 5.2, § 5.3): an order turning ready is one beat (the live order pill's
+   * alert, the `orderReady` ding-dong, Android's doorbell buzz), and one taken is the pill's alert with the soft
+   * `onTheWay` blip, each after the game's quiet window (at most 4 s; the cue itself waits on its own). Orders come in
+   * parts (comandes ADR 0010; UX.md § 5.3): a pickup's part newly ready is the same beat with Android's shorter doorbell
+   * (40-80-120), a delivery's part ready is the alert only (a member will bring it: nothing to do yet), and a part handed
+   * over while more is to come is the soft `onTheWay` blip (logic/orders.ts orderMoment, partHandedOver). An order handed
+   * over stays on the pill with its ✓ for 3 s; one the bar cancelled (or that expired unpaid) opens the alert with the
+   * `orderGone` notes and the knock, unless its Order page can say it (the bar drawer is open). The Order page animates
+   * its own steps and lines (UX.md § 4.7.1).
    */
   private followOrders(): () => void {
     return $effect.root(() => {
@@ -440,25 +484,67 @@ export class PlayerApp {
 
   private orderMoment({ order, previous }: OrderChange): void {
     if (this.hidden) return;
+    if (previous !== null && isOpen(previous) && !isOpen(order)) {
+      this.orderEnded(order);
+      return;
+    }
     const now = orderMoment(order, previous);
     if (now === null) {
       if (partHandedOver(order, previous)) this.cue('onTheWay');
       return;
     }
-    if (now === 'ready') {
-      const id = order.id;
-      const part = stillMaking(order);
-      const quiet = part && order.handover.kind !== 'pickup';
-      this.readyHeld = new Set([...this.readyHeld, id]);
-      this.whenQuiet(() => {
-        this.readyHeld = new Set([...this.readyHeld].filter((held) => held !== id));
-        this.readyKick += 1;
-        if (!quiet) this.ordering.live?.haptic(part ? 'readyPart' : 'ready');
-      });
-      if (!quiet) this.cue('orderReady');
-    } else if (now === 'onItsWay') {
-      this.cue('onTheWay');
+    const id = order.id;
+    const part = now === 'ready' && stillMaking(order);
+    const quiet = part && order.handover.kind !== 'pickup';
+    this.readyHeld = new Set([...this.readyHeld, id]);
+    this.whenQuiet(() => {
+      this.readyHeld = new Set([...this.readyHeld].filter((held) => held !== id));
+      this.alertPill(id);
+      if (now === 'ready' && !quiet) this.ordering.live?.haptic(part ? 'readyPart' : 'ready');
+    });
+    if (now === 'onItsWay') this.cue('onTheWay');
+    else if (!quiet) this.cue('orderReady');
+  }
+
+  /** An order that was open has ended: handed over (the ✓), or cancelled by the bar or expired (the alert). */
+  private orderEnded(order: Order): void {
+    const store = this.ordering.store;
+    if (order.status === 'handedOver') {
+      this.pill.end(order, 'handedOver');
+      return;
     }
+    const gone = order.status === 'expired' || (order.status === 'cancelled' && order.cancellation?.by !== 'customer');
+    if (!gone || store?.viewing === order.id) return;
+    this.pill.end(order, 'cancelled');
+    // With the bar drawer open, its Order page plays the notes and the knock (and the pill isn't drawn).
+    if (this.drawers.some((d) => d.kind === 'bar')) return;
+    this.cue('orderGone');
+    this.whenQuiet(() => {
+      this.alertPill(order.id);
+      this.ordering.live?.haptic('gone');
+    });
+  }
+
+  /**
+   * The pill's alert for an order, only on the home (never over a drawer: its banner says it) and while visible. With a
+   * drawer still there it waits: if the drawers go within ALERT_AFTER_DRAWER_MS (they were leaving), it plays then.
+   */
+  private alertPill(orderId: string): void {
+    if (this.hidden) return;
+    if (this.drawers.length > 0) {
+      this.pendingAlert = { orderId, atMs: Date.now() };
+      return;
+    }
+    this.pendingAlert = null;
+    const order = this.ordering.store?.order(orderId) ?? this.pill.endings.get(orderId)?.order;
+    if (order) this.pill.alert(order);
+  }
+
+  /** The drawers are gone: an alert they held back a moment ago plays now. */
+  private drawersGone(): void {
+    const pending = this.pendingAlert;
+    this.pendingAlert = null;
+    if (pending !== null && Date.now() - pending.atMs <= ALERT_AFTER_DRAWER_MS) this.alertPill(pending.orderId);
   }
 
   /** Runs `then` once the game is quiet (UX.md § 5.4), or after MOMENT_PATIENCE_MS anyway. */
@@ -487,12 +573,15 @@ export class PlayerApp {
   open(drawer: Drawer): void {
     // The trigger played its press (its release gives way): the drawer's own sound as it starts to move.
     touchRelease('drawerOpen');
+    // The pill never shows over a drawer: its alert folds (the drawer's banner says it).
+    this.pill.fold();
     this.drawers = pushDrawer(this.drawers, drawer);
   }
 
   /** Close the top drawer ("‹", the back gesture, a swipe down): the one under it comes back. */
   closeTop(): void {
     this.drawers = popDrawer(this.drawers);
+    if (this.drawers.length === 0) this.drawersGone();
   }
 
   setPadTyping(typing: boolean): void {
@@ -502,6 +591,7 @@ export class PlayerApp {
   /** Close every drawer (✕ on a stacked drawer): back to the home screen. */
   closeAll(): void {
     this.drawers = [];
+    this.drawersGone();
   }
 
   /** Move a card in the player's list (Ajustos, the grip): the home screen shows them in this order. */

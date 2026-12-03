@@ -17,6 +17,7 @@ import { wiiBadgeButton } from '../../../../console/logic/wii-keys.ts';
 import { PLAYER, PLAYER_CORNERS, PLAYER_ICONS, PLAYER_LINKS, confirmColors, type PlayerPreset } from '../../../../player/actions.ts';
 import { AVAILABILITY_CHIP, ORDER, ORDER_BADGE, ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderButtonPreset } from '../../../../player/ordering/actions.ts';
 import { barBadgeLook, barCornerLabel, type BarBadge } from '../../../../player/ordering/logic/corner.ts';
+import { PILL_LOOK } from '../../../../player/ordering/logic/pill.ts';
 import { contrast, fillAndText, paletteBlock, resolve } from './palette.ts';
 
 const BUTTON_COLORS = ['orange', 'red', 'green', 'gold', 'cyan', 'purple', 'pink', 'navy', 'grey'];
@@ -150,6 +151,8 @@ const ORDERING_COLORS: Record<string, { colors: readonly string[]; slots: readon
   NumberDisc: { colors: ['snow', 'green', 'orange', 'slate'], slots: ['solid', 'edge'] },
   'Stamp (red, green)': { colors: ['red', 'green'], slots: ['subtle', 'fg-paper'] },
   'CornerButton badge': { colors: ['orange', 'green', 'snow'], slots: ['solid', 'edge'] },
+  'OrderPill (the live order pill)': { colors: ['snow', 'green', 'orange', 'slate'], slots: ['solid', 'edge'] },
+  'OrderBanner (the drawers’ banner)': { colors: ['green'], slots: ['solid', 'edge', 'subtle', 'fg-paper'] },
 };
 
 test("ordering's components: each colour they take has the palette slots they read", () => {
@@ -205,7 +208,7 @@ test("ordering's presets (apps/player/ordering/actions.ts): a Button's palette, 
   }
   for (const [id, preset] of entries<{ label?: string }>(ORDER)) {
     // «+» and the order buttons get their amount at the call site; every other one names itself
-    if (!['add', 'pay', 'orderLater', 'readyPill'].includes(id)) assert.ok(preset.label?.trim(), `${id} has no words`);
+    if (!['add', 'pay', 'orderLater'].includes(id)) assert.ok(preset.label?.trim(), `${id} has no words`);
   }
   const discs = ['snow', 'green', 'orange', 'slate'];
   for (const [id, look] of entries<{ color: string; icon?: string | null }>(ORDER_BADGE)) {
@@ -218,29 +221,15 @@ test("ordering's presets (apps/player/ordering/actions.ts): a Button's palette, 
   assert.notDeepEqual(AVAILABILITY_CHIP.soldOut, { color: 'grey', variant: 'subtle' }, 'sold out is never grey on subtle (snow text on paper: no --color-chip on the phone)');
 });
 
-test("the «Barra» corner's badge, state by state: words for its name, a look the disc draws", () => {
-  const states: BarBadge[] = [
-    { kind: 'none' },
-    { kind: 'cart', count: 3 },
-    { kind: 'order', state: 'toPay', number: null, orderId: 'o' },
-    { kind: 'order', state: 'placed', number: 23, orderId: 'o' },
-    { kind: 'order', state: 'ready', number: 23, orderId: 'o' },
-    { kind: 'order', state: 'onItsWay', number: 23, orderId: 'o' },
-  ];
-  assert.deepEqual(states.map(barCornerLabel), [
-    'Barra',
-    'Barra: 3 a la cistella',
-    'Barra: comanda per pagar',
-    'Barra: comanda 23, rebuda',
-    'Barra: comanda 23, llesta',
-    'Barra: comanda 23, de camí',
-  ]);
-  assert.deepEqual(states.map(barBadgeLook), [
-    null,
-    { color: 'orange', text: '3' },
-    { color: 'orange', text: '!' },
-    { color: 'snow', ring: 'running', text: '23' },
-    { color: 'green', icon: 'check', text: '23' },
-    { color: 'green', icon: 'chevron-right', text: '23' },
-  ]);
+test("the «Barra» corner's badge is the cart's count only: words for its name, a look the disc draws", () => {
+  const states: BarBadge[] = [{ kind: 'none' }, { kind: 'cart', count: 3 }];
+  assert.deepEqual(states.map(barCornerLabel), ['Barra', 'Barra: 3 a la cistella']);
+  assert.deepEqual(states.map(barBadgeLook), [null, { color: 'orange', text: '3' }]);
+});
+
+test("the live order pill's looks: a palette the pill reads, a glyph the icons draw", () => {
+  for (const [moment, look] of entries<{ color: string; glyph: string | null }>(PILL_LOOK)) {
+    assert.ok(PALETTE_COLORS.includes(look.color as never), `${moment}: no palette ${look.color}`);
+    if (look.glyph) assert.ok(drawn(look.glyph), `${moment}: no drawing ${look.glyph}`);
+  }
 });

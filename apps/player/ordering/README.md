@@ -37,10 +37,10 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `customer`, `customerId`, `customerProof` | The customer (`KeptCustomer`: the token `ct_…`, the id, the proof), per event in localStorage plus the `quina_ct` cookie copy; comandes's customer id; and comandes's proof of that id for quina's cloud (`customerProof`, 43 base64url characters; null until comandes has given it). The proof comes with the first order's `customer`; a phone with a token but no proof (from before proofs) asks `GET …/customers/me` by itself when the store starts, comes back to the foreground or back online |
 | `orders`, `ordersStatus`, `order(id)` | This phone's orders, newest first, live from the customer stream |
 | `openOrders`, `pastOrders` | «Ara» and «Abans» (an order being cancelled is already out of «Ara») |
-| `liveOrder`, `badge` | The open order the corner shows (closest to done); the corner's badge (`BarBadge`) |
-| `readyNotice` | The newest ready (or on its way) order not opened since: the home's pill and the drawers' banner |
+| `badge` | The corner's badge (`BarBadge`): only the cart's count (the live order pill owns the orders: `PlayerApp.livePill`) |
+| `readyNotice` | The newest ready (or on its way) order not opened since: the drawers' banner |
 | `placing` | The order being placed: `{ key, paymentChoice, totalCents, count, state: 'sending' \| 'reconnecting' }`, or null |
-| `cancelling`, `paidHere`, `seen` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it); the ready pill's notices seen (`noticeKey`: a newer part ready, or taken again, shows it again) |
+| `cancelling`, `paidHere`, `seen` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it); the banner's notices seen (`noticeKey`: a newer part ready, or taken again, shows it again) |
 | `busy` | Placing or paying (`setCheckoutBusy`): the app never reloads into an update then |
 | `publicStream`, `customerStream` | `connecting`, `live`, `retrying`, `stopped` or `closed` |
 
@@ -57,7 +57,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `payOrder(orderId)` | The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga»): `{ ok: true, payment }` or `{ ok: false, refusal: 'notSent' \| 'failed' }` |
 | `paymentSucceeded(orderId)` | Stripe confirmed: «Pagada ✓» at once (`paidHere`), the cart it came from emptied |
 | `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; comandes's `forbidden` (ready, or part handed over) is read again to say which; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'partlyHandedOver' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
-| `markSeen(orderId)` | The order's page shows it: its ready pill goes (BarDrawer does it for the top page) |
+| `markSeen(orderId)` | The order's page shows it: its banner goes (BarDrawer does it for the top page) |
 | `setDestination(destination \| null)`, `savePlace(text)`, `arrive(raw)`, `loadTables()`, `openedPicker()` | The table map's pick, «Treu la taula» (null) and a typed place (as typed: `logic/place-saver.ts`); a table link (App does it); «Torna-ho a provar»; the picker opening (reads the tables if they're missing or stale) |
 | `refresh()`, `loadMenu()`, `loadOrders()` | Read again |
 | `onOrderChange(listener)` | Each order change `{ order, previous }` (stream, answer, reading): for the screens' moments |
@@ -135,14 +135,16 @@ handover, and a failed payment paid again through `createOnlinePayment`, never a
 «Paga · 14,00 €»; paid, the store's
 `paidHere` has it at once and the `paid` cue plays. Review link: `&open=bar&tab=cistella` opens the Cistella.
 
-**Already done here, so the screens don't:** the ready moment (the corner's kick, `orderReady`, the doorbell buzz,
-after the game's quiet window) and the taken blip are the app's (`PlayerApp.orderMoment`), as are the ready pill on the
-home and the drawers' banner (`components/ReadyPill.svelte`); the Order page animates its own steps.
+**Already done here, so the screens don't:** the ready moment (the pill's alert, `orderReady`, the doorbell buzz,
+after the game's quiet window), the taken blip and the bar's cancel are the app's (`PlayerApp.orderMoment`), as are the
+live order pill between the corners (`components/OrderPill.svelte` over `logic/pill.ts` and `pill.svelte.ts`: the
+looks, the words, the pick, the alert's 4 s, the ✓'s 3 s, the status region's sentence) and the drawers' banner
+(`components/OrderBanner.svelte`); the Order page animates its own steps.
 
 ## The rest
 
-- **Corners:** `components/BarCorner.svelte` («Barra»: the badge from `store.badge` through `logic/corner.ts` and
-  `actions.ts`'s ORDER_BADGE, the kick, the accessible name); «Info» is the player's `CornerButtons.svelte`.
+- **Corners:** `components/BarCorner.svelte` («Barra»: the cart's count from `store.badge` through `logic/corner.ts`
+  and `actions.ts`'s ORDER_BADGE, the accessible name); «Info» is the player's `CornerButtons.svelte`.
 - **Info:** `components/InfoDrawer.svelte` («Premis | Horari» over PrizesView and ScheduleView; a round tapped in
   Horari switches to Premis on it, and ‹ goes back: UX.md Q6's (a)).
 - **The table map:** `components/TablePicker.svelte` (one drawer, `context` `settings` over Ajustos or `delivery` over
@@ -169,22 +171,24 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   `{ lines, groups, counts, withPlayer, partial, inParts, latestPartAt, unknownLines }`, each line's `state`
   (`withYou` «Ja ho tens», `onItsWay`, `ready`, `making`; or `notStarted`, `stopped`, `removed`) and `since`; `groups`
   in `LINE_STAGES`' order for the screens; `lineProgress`, `isHandedOver`, `anyHandedOver`, `readyPartAt`,
-  `madePartReady`, `cardWithPlayer`. The corner, the pill and the home's moments read it through logic/orders.ts
+  `madePartReady`, `cardWithPlayer`. The pill and the home's moments read it through logic/orders.ts
   (`liveStateOf`, `orderMoment`, `noticeKey`): a part a station made ready counts as ready, a taken part as on its way;
-  a line ready from the start (a card) comes with the rest. The corner picks a pickup ready over on its way over a
-  delivery ready (`liveOrder`), and says «una part llesta» (`BarBadge.part`); `partHandedOver` and `stillMaking` give
-  the home's part moments (the blip, the shorter doorbell). The Order page (UX.md § 4.7.1) reads `logic/parts-view.ts`:
+  a line ready from the start (a card) comes with the rest. The pill picks a pickup ready over on its way over a
+  delivery ready (`actRank`, `logic/pill.ts pickPill`), and rings one segment per line still to come (`ringOf`, by
+  each line's own stage: per-line `taken`); `partHandedOver` and `stillMaking` give the home's part moments (the blip,
+  the shorter doorbell). The Order page (UX.md § 4.7.1) reads `logic/parts-view.ts`:
   `partsView(order, nowMs, cardEntryIds)` → `{ status: { headline, sub }, missing, sections, removed, addCardLineId }`, or
-  null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the pill's and the
-  corner's words are `logic/parts-words.ts` (`partPill`, `namesOf`, `stageWord`: shell-safe, strings-shell's words).
+  null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the stage
+  words and line names the page, the pill and the banner share are `logic/parts-words.ts` (`partName`, `namesOf`,
+  `stageWord`: shell-safe, strings-shell's words).
 - **Line names** (comandes ADR 0011, 6aebd48): every order line reads in one line by the name comandes kept on it.
   `logic/line-name.ts`: `lineNameOf(line)` (the wire's `lineName`, else the product's name with no plural of its own,
   for an older comandes), `countedNameOf` («Estrella», «2 Estrelles», «2 × Patates xips»), `quietPartOf` (a card's
   price label and the picks the name doesn't say, «Des de la Quina 3 · Fanta Taronja») and `oneLineOf` (both, «Cartró
   normal · Des de la Quina 3»), over packages/comandes/line-name.ts's `countedLineName` and `lineNameFor` («Falta 1
   Estrella»). The Order page (`orderLines`: `text`, `quiet`, `note`), «Ara»'s and «Abans»'s summaries
-  (`lineSummary`), the reorder strip (`orderSummary`), the parts' headlines and the pill's names (`partName`,
-  `namesOf`: «Llest: Estrelles») and the wallet's sheet use them. The Cistella names a line as comandes will
+  (`lineSummary`), the reorder strip (`orderSummary`), the parts' headlines, the pill's and the banner's names
+  (`partName`, `namesOf`: «Llest: Estrelles») and the wallet's sheet use them. The Cistella names a line as comandes will
   (`priceLine`'s `lineName` and `otherPicks`: `checkout.ts` `lineName`, `lineQuiet`, `lineDetails` for the note).
 - **Price labels** (comandes ADR 0013): a card entry's `priceLabel` («Des de la Quina 3», set by the cloud with its
   price) shows after its name, quiet, on the Menú row and the product page (`menu-rows.ts` `entryTitle`), the Cistella
@@ -194,5 +198,5 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   (`{ from, to, price }`), `checkout.ts` `carriedOnNote` («El teu cartró ara és des de la Quina 4, i costa menys.»),
   `card-carried-on` on its line, cleared by `acknowledgePrices` when the player orders. A refusal with `lines`
   («Cartró normal: ara és des de la Quina 4. Revisa-ho.») reads the menu again, as any `priceChanged`.
-- **Pure logic** in `logic/` (cart, orders, line-progress, line-name, parts-view, parts-words, corner, place, bar-nav, menu, table, venue-map, place-saver,
+- **Pure logic** in `logic/` (cart, orders, line-progress, line-name, parts-view, parts-words, pill, corner, place, bar-nav, menu, table, venue-map, place-saver,
   config, persist, token-cookie), tested in apps/show/tests/ui/player/ordering/.

@@ -3,6 +3,8 @@
   // home tells it (logic/home-ui.svelte.ts):
   // - «+ Cartró» between the corners on Cartrons (D188, D218; `add-card-float`): the quiet navy preset, following the
   //   swipe's share; only with 1 … max − 1 cards (with no cards the empty state offers its own two, EmptyCards, D290).
+  //   While an order is live the live order pill takes its place (UX.md § 5.2; the user, 3 Dec): it fades away as the
+  //   pill rises, and comes back when no order is live.
   // - The hint to the card holding the playing song when none shows on Cartrons (§8 Y2; `card-hint`): a paper pill with
   //   the arrow and that card's mark, no words (its name is spoken), at the bottom above «+ Cartró» or under the strip
   //   at the top; the arrow nudges towards the card; a tap scrolls to the card (`drum-pick`).
@@ -19,6 +21,9 @@
 
   let { app }: { app: PlayerApp } = $props();
   const canAdd = $derived(app.data.cards.length > 0 && app.data.cards.length < PLAYER_CONFIG.maxCards);
+  /** The live order pill holds the slot. */
+  const pillLive = $derived(app.livePill !== null);
+  const addShare = $derived(pillLive ? 0 : homeUi.addShare);
   const hint = $derived(app.drawers.length ? null : homeUi.hint);
   const hintCard = $derived(hint ? app.data.cards.find((c) => c.id === hint.cardId) : undefined);
   const reduced = $derived(app.reducedMotion);
@@ -27,7 +32,7 @@
 </script>
 
 {#if canAdd}
-  <div class="ara__add" style:--ara-add={homeUi.addShare} data-shown={homeUi.addShare > 0 || undefined} data-following={homeUi.following || undefined} inert={homeUi.addShare < 0.5}>
+  <div class="ara__add" style:--ara-add={addShare} data-shown={addShare > 0 || undefined} data-following={(homeUi.following && !pillLive) || undefined} inert={addShare < 0.5}>
     <Button {...PLAYER.addCardFloating} class="ara__add-button" aria-label={S.addCardLabel} aria-haspopup="dialog" onclick={() => app.open({ kind: 'pad' })} />
   </div>
 {/if}
@@ -37,7 +42,7 @@
       class="home-hint"
       data-anim="card-hint"
       data-side={hint.side}
-      data-above-add={hint.side === 'down' && canAdd && homeUi.addShare > 0.5 ? 'true' : undefined}
+      data-above-add={hint.side === 'down' && ((canAdd && addShare > 0.5) || pillLive) ? 'true' : undefined}
       style:--home-hint-top="{homeUi.hintTop}px"
       in:enter={hint.side}
       out:fade={{ duration: 160 }}

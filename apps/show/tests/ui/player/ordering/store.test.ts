@@ -107,7 +107,8 @@ test('paying now: the order awaits its payment and the cart stays until the paym
   assert.ok(result.ok);
   assert.deepEqual(result.payment, payment);
   assert.equal(s.store.cart.length, 1, 'a declined card pays the same order: the cart stays');
-  assert.equal(s.store.badge.kind, 'order');
+  assert.deepEqual(s.store.badge, { kind: 'cart', count: 2 }, 'the corner shows the cart (the order is the pill’s)');
+  assert.deepEqual(s.store.openOrders.map((o) => o.id), ['ord_p'], 'open, awaiting its payment: on the pill');
   s.store.paymentSucceeded('ord_p');
   assert.equal(s.store.paidHere.has('ord_p'), true, '«Pagada ✓» at once');
   assert.equal(s.store.cart.length, 0);
@@ -214,19 +215,19 @@ function withToken(): MemoryStore {
   return storage;
 }
 
-test("the customer's stream: a snapshot, the changes, a skipped version reads the orders again; the badge follows", async () => {
+test("the customer's stream: a snapshot, the changes, a skipped version reads the orders again; the banner follows", async () => {
   const s = await started(setup({}, { storage: withToken() }));
   const stream = s.fake.streams.find((x) => x.kind === 'customer');
   assert.ok(stream, 'opened with the kept token');
   const changes: string[] = [];
   s.store.onOrderChange(({ order: o, previous }) => changes.push(`${o.id}:${previous?.status ?? '-'}→${o.status}`));
   stream.handlers.onEvent({ type: 'snapshot', seq: 50, at: '2026-12-27T20:00:00.000Z', orders: [order({ id: 'a', status: 'placed', number: 7, version: 1 })] });
-  assert.deepEqual(s.store.badge, { kind: 'order', state: 'placed', number: 7, orderId: 'a' });
+  assert.deepEqual(s.store.badge, { kind: 'none' }, 'the corner shows the cart only (the pill owns the orders)');
+  assert.equal(s.store.readyNotice, null);
   stream.handlers.onEvent({ type: 'order.ready', seq: 51, at: '2026-12-27T20:05:00.000Z', order: order({ id: 'a', status: 'ready', number: 7, version: 2 }) });
-  assert.equal(s.store.badge.kind === 'order' && s.store.badge.state, 'ready');
-  assert.equal(s.store.readyNotice?.id, 'a', 'the ready pill');
+  assert.equal(s.store.readyNotice?.id, 'a', 'the drawers’ banner');
   s.store.markSeen('a');
-  assert.equal(s.store.readyNotice, null, 'seen on its page: the pill goes');
+  assert.equal(s.store.readyNotice, null, 'seen on its page: the banner goes');
   const reads = s.fake.named('listOrders').length;
   stream.handlers.onEvent({ type: 'order.handed_over', seq: 60, at: '2026-12-27T20:10:00.000Z', order: order({ id: 'a', status: 'handedOver', number: 7, version: 5 }) });
   await s.store.loadOrders();
@@ -235,7 +236,7 @@ test("the customer's stream: a snapshot, the changes, a skipped version reads th
   assert.deepEqual(s.store.badge, { kind: 'none' });
 });
 
-test("a part's `order.updated` replaces the order whole: the corner and the pill show the part ready, again for a newer part", async () => {
+test("a part's `order.updated` replaces the order whole: the banner shows the part ready, again for a newer part", async () => {
   const s = await started(setup({}, { storage: withToken() }));
   const stream = s.fake.streams.find((x) => x.kind === 'customer');
   assert.ok(stream);
@@ -244,22 +245,21 @@ test("a part's `order.updated` replaces the order whole: the corner and the pill
   const withLines = (version: number, a: Record<string, unknown>, b: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
     order({ id: 'a', number: 7, version, handover: { kind: 'pickup' }, lines: [{ ...base, id: 'lin_a', ...a }, { ...base, id: 'lin_b', ...b }], ...extra });
   stream.handlers.onEvent({ type: 'snapshot', seq: 50, at: at(0), orders: [withLines(1, {}, {})] });
-  assert.deepEqual(s.store.badge, { kind: 'order', state: 'placed', number: 7, orderId: 'a' });
+  assert.equal(s.store.readyNotice, null);
   stream.handlers.onEvent({ type: 'order.updated', seq: 51, at: at(5), order: withLines(2, { readyAt: at(5) }, {}) });
   assert.equal(s.store.order('a')?.status, 'placed', 'still placed: one part waits at the bar');
-  assert.equal(s.store.badge.kind === 'order' && s.store.badge.state, 'ready');
-  assert.equal(s.store.readyNotice?.id, 'a', 'the pill: a part to collect');
+  assert.equal(s.store.readyNotice?.id, 'a', 'the banner: a part to collect');
   s.store.markSeen('a');
   assert.equal(s.store.readyNotice, null);
   stream.handlers.onEvent({ type: 'order.updated', seq: 52, at: at(6), order: withLines(3, { readyAt: at(5), handedOver: { at: at(6) } }, {}) });
-  assert.equal(s.store.badge.kind === 'order' && s.store.badge.state, 'placed', 'collected; the rest still made');
+  assert.equal(s.store.readyNotice, null, 'collected; the rest still made');
   stream.handlers.onEvent({ type: 'order.ready', seq: 53, at: at(9), order: withLines(4, { readyAt: at(5), handedOver: { at: at(6) } }, { readyAt: at(9) }, { status: 'ready', readyAt: at(9) }) });
-  assert.equal(s.store.readyNotice?.id, 'a', 'the rest ready: the pill again');
+  assert.equal(s.store.readyNotice?.id, 'a', 'the rest ready: the banner again');
   // Its page on screen (BarDrawer sets `viewing`): no banner mounts for it, not even for the frame before it's seen.
   s.store.viewing = 'a';
   assert.equal(s.store.readyNotice, null, 'the page on screen says it: no banner pushes it down');
   s.store.viewing = null;
-  assert.equal(s.store.readyNotice?.id, 'a', 'away from its page (and not seen): the pill');
+  assert.equal(s.store.readyNotice?.id, 'a', 'away from its page (and not seen): the banner');
   assert.equal(s.fake.named('listOrders').length, 1, 'no gap: every version arrived');
 });
 

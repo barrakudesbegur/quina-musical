@@ -1,10 +1,12 @@
 // This phone's orders (apps/player/ordering/logic/orders.ts, corner.ts, place.ts, bar-nav.ts, menu.ts): the newest
-// version of each order wins and a skipped version is a gap; which open order the corner shows and what it says;
+// version of each order wins and a skipped version is a gap; which open order the live pill shows; the corner's cart;
 // what comandes's answers mean to the Cistella; the bar drawer's pages; the menu as the public stream changes it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canCancel, customerIdOf, liveOrder, liveStateOf, mergeOrders, openOrders, ordersSeq, pastOrders, upsertOrder } from '../../../../../player/ordering/logic/orders.ts';
-import { barBadge, becameReady } from '../../../../../player/ordering/logic/corner.ts';
+import type { Order } from '../../../../../../packages/comandes/index.ts';
+import { canCancel, customerIdOf, liveStateOf, mergeOrders, openOrders, ordersSeq, pastOrders, upsertOrder } from '../../../../../player/ordering/logic/orders.ts';
+import { pickPill } from '../../../../../player/ordering/logic/pill.ts';
+import { barBadge, barBadgeLook, barCornerLabel } from '../../../../../player/ordering/logic/corner.ts';
 import { attemptFor, cancelRefusalOf, placeStep, refusalOfProblem } from '../../../../../player/ordering/logic/place.ts';
 import { openBar, pageKey, popPage, pushPage, showOrder, showTab } from '../../../../../player/ordering/logic/bar-nav.ts';
 import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withEventState } from '../../../../../player/ordering/logic/menu.ts';
@@ -52,12 +54,14 @@ test('open and past orders; a cancel shows at once (the order leaves «Ara»)', 
   assert.equal(ordersSeq([]), null);
 });
 
-test("the corner's order: the one closest to done (what the player acts on first), the newest among equals; «ready» splits once taken", () => {
+test("the pill's order: the one the player acts on first; «ready» splits once taken", () => {
   const placed = order({ id: 'p', status: 'placed', number: 21, createdAt: '2026-12-27T20:10:00.000Z' });
   const ready = order({ id: 'r', status: 'ready', number: 22, handover: { kind: 'pickup' }, createdAt: '2026-12-27T20:00:00.000Z' });
   const taken = order({ id: 't', status: 'ready', number: 23, taken: { memberId: 'mem_1', at: '2026-12-27T20:20:00.000Z' } });
   const bring = order({ id: 'b', status: 'ready', number: 24, createdAt: '2026-12-27T20:40:00.000Z' });
   const paying = order({ id: 'w', status: 'awaitingPayment', createdAt: '2026-12-27T20:30:00.000Z' });
+  /** The order the live pill shows among the open ones (the store's `openOrders`, newest first). */
+  const liveOrder = (orders: readonly Order[], cancelling: ReadonlySet<string>) => pickPill(openOrders(orders, cancelling).map((o) => ({ order: o, ending: null })))?.lead.order ?? null;
   assert.equal(liveOrder([placed, ready, taken, bring, paying], none)?.id, 'r', 'a pickup ready over taken over a delivery ready over placed over awaiting payment');
   assert.equal(liveOrder([placed, taken, bring, paying], none)?.id, 't', 'on its way: look up, over a delivery a member will bring');
   assert.equal(liveOrder([placed, bring, paying], none)?.id, 'b');
@@ -67,15 +71,13 @@ test("the corner's order: the one closest to done (what the player acts on first
   assert.deepEqual([placed, ready, taken, paying, order({ status: 'cancelled' })].map(liveStateOf), ['placed', 'ready', 'onItsWay', 'toPay', null]);
 });
 
-test('the badge: an open order over the cart\'s count, over nothing; the kick only when an order turns ready', () => {
-  assert.deepEqual(barBadge(null, 0), { kind: 'none' });
-  assert.deepEqual(barBadge(null, 3), { kind: 'cart', count: 3 });
-  const placed = barBadge(order({ id: 'o', status: 'placed', number: 23 }), 3);
-  assert.deepEqual(placed, { kind: 'order', state: 'placed', number: 23, orderId: 'o' });
-  const ready = barBadge(order({ id: 'o', status: 'ready', number: 23 }), 3);
-  assert.equal(becameReady(placed, ready), true);
-  assert.equal(becameReady(ready, ready), false, 'the same ready order: no second kick');
-  assert.equal(becameReady({ kind: 'cart', count: 1 }, placed), false);
+test('the badge is only the cart\'s count (the live order pill owns the orders: the user, 3 Dec)', () => {
+  assert.deepEqual(barBadge(0), { kind: 'none' });
+  assert.deepEqual(barBadge(3), { kind: 'cart', count: 3 });
+  assert.equal(barBadgeLook(barBadge(0)), null);
+  assert.deepEqual(barBadgeLook(barBadge(3)), { color: 'orange', text: '3' });
+  assert.equal(barCornerLabel(barBadge(0)), 'Barra');
+  assert.equal(barCornerLabel(barBadge(3)), 'Barra: 3 a la cistella');
 });
 
 test("comandes's refusals as the Cistella shows them", () => {

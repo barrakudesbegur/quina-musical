@@ -4,7 +4,6 @@
 // caller's). Pure data, tested in apps/show/tests/ui/ds/registry.test.ts.
 import type { ChipColor, ChipSize, ChipVariant } from '../../../packages/ui/components/control-types.ts';
 import type { ButtonColor, ButtonPreset, IconName, Pattern } from '../../../packages/ui/components/types.ts';
-import type { LiveState } from './logic/orders.ts';
 import { SHELL_O as O } from './strings-shell.ts';
 
 /** A Button's preset in the ordering screens: a ButtonPreset with its colour set. */
@@ -23,8 +22,6 @@ export const ORDER = {
   reorder: { color: 'navy', size: 's', icon: 'cycle', label: O.reorder },
   /** «Torna a demanar» on an expired or cancelled order. */
   reorderAgain: { color: 'navy', size: 's', icon: 'cycle', label: O.reorderAgain },
-  /** The home's ready pill (and the drawers' banner). */
-  readyPill: { color: 'green', size: 'm', floating: true, icon: 'check' },
   // ---- Agent H's (the Comandes tab and the Order page) ----
   /** The cancel Dialog's «Sí, cancel·la-la» (red) and «No, la vull» (navy, the safe one), as ConfirmSheet's colours. */
   cancelYes: { color: 'red', size: 'l', sound: 'submit', label: O.cancelYes },
@@ -35,9 +32,9 @@ export const ORDER = {
   retry: { color: 'navy', size: 's', icon: 'reload', label: O.retry },
 } as const satisfies Record<string, OrderButtonPreset>;
 
-/** The corner's badge (CornerButton's `badge`, a NumberDisc), by what it shows; the text is the caller's. */
+/** The corner's badge (CornerButton's `badge`, a NumberDisc): only the cart's count (UX.md § 5.1); the text is the caller's. */
 export interface OrderBadgeLook {
-  readonly color: 'orange' | 'green' | 'snow';
+  readonly color: 'orange';
   readonly icon?: IconName | null;
   readonly ring?: 'running' | null;
 }
@@ -45,15 +42,7 @@ export interface OrderBadgeLook {
 export const ORDER_BADGE = {
   /** The cart's count: a small orange disc. */
   cart: { color: 'orange' },
-  /** Placed: paper, ringed by running orange dashes (`corner-live`). */
-  placed: { color: 'snow', ring: 'running' },
-  /** Ready: green with the white ✓ (`corner-ready`). */
-  ready: { color: 'green', icon: 'check' },
-  /** Taken, on its way: green with a small arrow. */
-  onItsWay: { color: 'green', icon: 'chevron-right' },
-  /** Awaiting payment: orange «!». */
-  toPay: { color: 'orange' },
-} as const satisfies Record<'cart' | LiveState, OrderBadgeLook>;
+} as const satisfies Record<'cart', OrderBadgeLook>;
 
 /** StatusSteps' look by the order's progress (its `color` and the current step's `pattern`). */
 export interface OrderStepsLook {

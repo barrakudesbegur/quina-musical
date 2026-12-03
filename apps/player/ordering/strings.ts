@@ -4,9 +4,7 @@
 // notifications' words are @quina/protocol's (the cloud builds them), re-exported here so the in-app texts and the
 // pushes stay one list. The words the app needs before ordering loads are strings-shell.ts's, spread in here.
 import { ORDER_PUSH_STRINGS } from '../../../packages/protocol/order-push.ts';
-import { SHELL_O } from './strings-shell.ts';
-
-export type { CornerOrderWord } from './strings-shell.ts';
+import { SHELL_O, theNumber } from './strings-shell.ts';
 
 /** A price label as it reads inside a sentence: «Des de la Quina 4» → «des de la Quina 4». */
 const lowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase('ca') + text.slice(1);
@@ -167,7 +165,7 @@ export const O = {
   statusPending: (m: number) => `Pendent de pagar · Caduca d’aquí a ${String(m)} min`,
   payIt: (x: string) => `Paga · ${x}`,
   statusPlaced: 'La barra ja la prepara.',
-  statusReadyPickup: (n: number) => `Llesta! Passa a la barra i digues el\u00a0${String(n)}.`,
+  statusReadyPickup: (n: number) => `Llesta! Passa a la barra i digues ${theNumber(n)}.`,
   statusReadyDelivery: 'Llesta! Te la portaran.',
   statusTakenTable: (t: string) => `De camí: arriba a la taula ${t}.`,
   statusTaken: 'De camí: arriba ara.',
@@ -214,7 +212,7 @@ export const O = {
   partArrives: 'Arriba ara.',
   partBrought: 'T’ho portaran.',
   partBroughtLater: 'T’ho portaran després.',
-  partSayNumber: (n: number) => `A la barra, digues el\u00a0${String(n)}.`,
+  partSayNumber: (n: number) => `A la barra, digues ${theNumber(n)}.`,
   partSayNumberNone: 'Passa a la barra.',
   partWeTellYou: 'T’avisarem.',
   partMaking: (names: string) => `Es prepara: ${names}.`,

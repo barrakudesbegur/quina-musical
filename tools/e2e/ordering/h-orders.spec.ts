@@ -1,12 +1,13 @@
 // Agent H's flows against the comandes mock (UX.md § 3.6–§ 3.8, § 3.11, § 4.6, § 4.7, § 5), at 390×844 and 360×780:
 // the Comandes tab's states (empty, the list, offline, a list that didn't load); an order made ready, taken and handed
-// over by the bar, live on its Order page and on the home (the ready pill, the corner's state); cancelling, unpaid and
+// over by the bar, live on its Order page and on the home (the live order pill and its alert, the drawers' banner);
+// cancelling, unpaid and
 // paid (refunded), refused with «Demana-ho a la barra.» when the bar took a payment, rejected by the bar; an order
 // left unpaid expiring (the PayOrder's Stripe elements going with it); «Repeteix»; «Afegeix el cartró»; «Activa el
 // so». On the shared stack (stack.ts): `npm run test:e2e:ordering -- h-orders`.
 import { expect, test } from '@playwright/test';
 import { SEED } from '../../comandes-mock/seed.ts';
-import { Bar, PHONES, openBar, openPlayer, phone, realErrors, shot } from './h-support.ts';
+import { Bar, PHONES, openBar, openPlayer, phone, realErrors, shot, theNumber } from './h-support.ts';
 import { MOCK } from './stack.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -48,7 +49,9 @@ for (const { name, viewport } of PHONES) {
       const n = String(placed.order.number);
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page);
-      await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, rebuda`);
+      // The live order pill between the corners owns the order; the corner shows only the cart (empty: no badge).
+      await expect(page.getByTestId('order-pill')).toHaveAttribute('data-moment', 'making');
+      await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
       await openBar(page);
       // An open order: the drawer opens on Comandes.
       await expect(page.locator('#bar-tab-orders')).toHaveAttribute('aria-selected', 'true');
@@ -71,20 +74,23 @@ for (const { name, viewport } of PHONES) {
       await expect(status(page)).toHaveText('Llesta! Te la portaran.');
       await expect(page.locator('.order-page .status-steps__step[aria-current="step"]')).toContainText('Llesta');
       // Its own page shows it: no banner over it.
-      await expect(page.locator('.drawer--bar .sheet__banner [data-testid="ready-pill"]')).toHaveCount(0);
+      await expect(page.locator('.drawer--bar .sheet__banner [data-testid="order-banner"]')).toHaveCount(0);
       await shot(page, `${name}-04-order-ready-delivery`);
 
-      // Closed, the bar takes it: «de camí» on the home, as the pill and the corner.
+      // Closed, the bar takes it: «De camí» on the home, the pill's alert.
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
       await bar.step(placed.order.id, 'taken');
-      const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
-      await expect(pill).toContainText(`La ${n} és de camí`);
-      await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, de camí`);
+      const pill = page.getByTestId('order-pill');
+      await expect(pill).toHaveAttribute('data-moment', 'onItsWay');
+      await expect(pill).toHaveAttribute('data-expanded', 'true');
+      await expect(pill).toContainText('De camí: Estrelles');
+      await expect(pill).toContainText('Arriba a la taula B3');
+      await expect(page.getByTestId('order-news')).toHaveText(`Comanda ${n}. De camí: Estrelles i Cartró normal. Arriba a la taula B3.`);
       await page.waitForTimeout(700);
       await shot(page, `${name}-05-home-on-its-way-pill`);
-      await pill.getByRole('button').click();
+      await pill.click();
       await expect(status(page)).toHaveText('De camí: arriba a la taula B3.');
       await expect(pill).toHaveCount(0);
 
@@ -113,20 +119,23 @@ for (const { name, viewport } of PHONES) {
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page);
       await bar.step(placed.order.id, 'ready');
-      const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
-      await expect(pill).toContainText(`La ${n} és llesta!`);
-      await expect(pill).toContainText('Passa a la barra');
-      await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, llesta`);
+      const pill = page.getByTestId('order-pill');
+      await expect(pill).toHaveAttribute('data-moment', 'readyPickup');
+      await expect(pill).toContainText('Llest: Aigua');
+      await expect(pill).toContainText(`Passa a la barra i digues ${theNumber(Number(n))}`);
+      await expect(pill).toHaveAccessibleName(`Comanda ${n}. Llest: Aigua. Passa a la barra i digues ${theNumber(Number(n))}. Obre-la.`);
+      await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
       await page.waitForTimeout(700);
       await shot(page, `${name}-07-home-ready-pill`);
 
-      // With another drawer open, the pill is its banner.
+      // With another drawer open, the pill isn't drawn: the drawer's flat banner says it, «Veure ›» its one action.
       await page.getByTestId('corner-info').click();
-      await expect(page.locator('.drawer--info .sheet__banner [data-testid="ready-pill"]')).toBeVisible();
+      await expect(page.locator('.drawer--info .sheet__banner [data-testid="order-banner"]')).toBeVisible();
+      await expect(pill).toHaveCount(0);
       await page.waitForTimeout(500);
       await shot(page, `${name}-08-info-ready-banner`);
-      await page.locator('.drawer--info .sheet__banner button').click();
-      await expect(status(page)).toHaveText(`Llesta! Passa a la barra i digues el ${n}.`);
+      await page.locator('.drawer--info .sheet__banner').getByRole('button', { name: `Veure la comanda ${n}` }).click();
+      await expect(status(page)).toHaveText(`Llesta! Passa a la barra i digues ${theNumber(Number(n))}.`);
       await shot(page, `${name}-09-order-ready-pickup`);
       expect(realErrors(errors)).toEqual([]);
       await context.close();
@@ -228,7 +237,7 @@ for (const { name, viewport } of PHONES) {
       const { context, page, errors } = await phone(browser, viewport, placed.customer ?? null);
       await openPlayer(page);
       await openBar(page);
-      await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra: comanda per pagar');
+      await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
       await openOrder(page);
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('La teva comanda');
       await expect(status(page)).toHaveText('Pendent de pagar · Caduca d’aquí a 15 min');

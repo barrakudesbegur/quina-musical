@@ -2,7 +2,7 @@
 // screens of agents E, F, G and H working together as one player app, on the shared stack (stack.ts), at 390×844 and
 // 360×780 with touch: the arrival (the two corners, Info's Premis | Horari), the table link and Ajustos, focus rings
 // only for the keyboard, titles on one line, the whole first order from the menu to handed over (the number rolling
-// in, the corner and the pill following), the second order's refusals, the ready moment waiting for a landing, the
+// in, the live order pill following), the second order's refusals, the ready moment waiting for a landing, the
 // table link opened offline, and no console error or warning on any of them.
 //   npm run test:e2e:ordering -- i-verify
 import fs from 'node:fs';
@@ -335,24 +335,26 @@ for (const { name, viewport, motion } of RUNS) {
       await expect(page.locator('.order-page__number')).toContainText(n);
       await expect(page.locator('.order-page__chip')).toHaveText('Pagada');
       await expect(status(page)).toHaveText('La barra ja la prepara.');
-      await expect(corner(page)).toHaveAttribute('aria-label', `Barra: comanda ${n}, rebuda`);
+      await expect(corner(page)).toHaveAttribute('aria-label', 'Barra');
       await page.waitForTimeout(motion === 'reduced' ? 300 : 1500);
       await shot(page, `${tag}24-order-placed`);
 
       await bar.step(placed.id, 'ready');
       await expect(status(page)).toHaveText('Llesta! Te la portaran.');
-      await expect(corner(page)).toHaveAttribute('aria-label', `Barra: comanda ${n}, llesta`);
+      await expect(corner(page)).toHaveAttribute('aria-label', 'Barra');
       await page.waitForTimeout(600);
       await shot(page, `${tag}25-order-ready`);
       await page.locator('.drawer--bar .sheet__close').tap();
       await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
       await bar.step(placed.id, 'taken');
-      const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
-      await expect(pill).toContainText(`La ${n} és de camí`);
-      await expect(corner(page)).toHaveAttribute('aria-label', `Barra: comanda ${n}, de camí`);
+      const pill = page.getByTestId('order-pill');
+      await expect(pill).toHaveAttribute('data-moment', 'onItsWay');
+      await expect(pill).toContainText('De camí');
+      await expect(pill).toContainText('Arriba a la taula B3');
+      await expect(corner(page)).toHaveAttribute('aria-label', 'Barra');
       await page.waitForTimeout(900);
       await shot(page, `${tag}26-home-on-its-way`);
-      await pill.getByRole('button').tap();
+      await pill.tap();
       await expect(status(page)).toHaveText('De camí: arriba a la taula B3.');
       await bar.step(placed.id, 'handed-over');
       await expect(status(page)).toHaveText('Lliurada.');
@@ -461,7 +463,7 @@ test('the ready moment waits for a landing’s quiet window (the live demo lands
   const [placed] = await mockOrders();
   if (placed === undefined) throw new Error('no order');
   // A landing: the latest song changes. The next one is 10 s later (a 6 s spin after 4 s): make the order ready 0.8 s
-  // before it, inside its window (1.5 s either side), and see when the pill rises.
+  // before it, inside its window (1.5 s either side), and see when the pill's alert opens.
   const now = page.getByTestId('now');
   const before = await now.getAttribute('data-song-id');
   await expect.poll(() => now.getAttribute('data-song-id'), { timeout: 20_000, intervals: [50] }).not.toBe(before);
@@ -469,15 +471,15 @@ test('the ready moment waits for a landing’s quiet window (the live demo lands
   await page.waitForTimeout(10_000 - 800 - (Date.now() - landedAt));
   const readyAt = Date.now();
   await bar.step(placed.id, 'ready');
-  const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
-  await expect(pill).toBeVisible({ timeout: 10_000 });
+  const pill = page.getByTestId('order-pill');
+  await expect(pill).toHaveAttribute('data-expanded', 'true', { timeout: 10_000 });
   const shownAfterMs = Date.now() - readyAt;
   // Never inside the window: it waited at least until 1.5 s after the landing (0.8 + 1.5 s from the ready).
   expect(shownAfterMs).toBeGreaterThanOrEqual(2000);
   expect(shownAfterMs).toBeLessThan(4800);
   await page.waitForTimeout(500);
   await shot(page, '40-ready-after-landing');
-  console.log(`ready ${String(readyAt - landedAt)} ms after a landing; the pill rose ${String(shownAfterMs)} ms later`);
+  console.log(`ready ${String(readyAt - landedAt)} ms after a landing; the pill's alert opened ${String(shownAfterMs)} ms later`);
   expect(logs).toEqual([]);
 });
 

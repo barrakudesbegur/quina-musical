@@ -1,17 +1,18 @@
-// An order that comes in parts on the Order page, the «Ara» card, the ready pill and the corner (comandes ADR 0010;
+// An order that comes in parts on the Order page and the «Ara» card (comandes ADR 0010;
 // apps/player/ordering/logic/parts-view.ts, parts-words.ts; UX.md § 4.7.1, § 5): when the page groups the lines, the
 // headline and sub-line of every mix (delivery and pickup, a part with the player, on its way, ready and being made,
 // a line handed over straight from «Es prepara», the late part), the sections and their counts, what's still
-// missing («Falta 1 Bikini», «Falten 3 productes»), «Afegeix el cartró» on the card line, the card's row, the pill's and the corner's words, which order the
-// corner picks, and the moments a part makes (the shorter doorbell, the blip for a part handed over).
+// missing («Falta 1 Bikini», «Falten 3 productes»), «Afegeix el cartró» on the card line, the card's row, which order
+// is the one to act on first (the live order pill's pick: pill.test.ts), and the moments a part makes (the shorter
+// doorbell, the blip for a part handed over).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
-import { barBadge, barCornerLabel } from '../../../../../player/ordering/logic/corner.ts';
-import { liveOrder, noticeKey, partHandedOver, stillMaking } from '../../../../../player/ordering/logic/orders.ts';
+import { noticeKey, partHandedOver, stillMaking } from '../../../../../player/ordering/logic/orders.ts';
+import { pickPill } from '../../../../../player/ordering/logic/pill.ts';
 import { LATE_PART_MS, missingText, partsStatus, partsView, showsParts } from '../../../../../player/ordering/logic/parts-view.ts';
-import { namesOf, partPill } from '../../../../../player/ordering/logic/parts-words.ts';
+import { namesOf } from '../../../../../player/ordering/logic/parts-words.ts';
 import { orderProgress } from '../../../../../player/ordering/logic/line-progress.ts';
 import { HAPTIC_PATTERNS } from '../../../../../player/ordering/haptics.ts';
 import { order } from './fixtures.ts';
@@ -133,27 +134,14 @@ test('what’s missing: one unit names it, more of one kind counts it, several k
   assert.equal(missingText([]), null);
 });
 
-test("the pill names the part and what's after it; the corner says «una part»; the whole order's words stay", () => {
-  const partReady = parts([beer({ readyAt: T(3) }), bikini()]);
-  assert.deepEqual(partPill(partReady), { label: 'Llest: Birra', sub: 'T’ho portaran', aria: 'Comanda 23, una part llesta: Birra. Obre-la' }, 'brought: never read as «walk to the bar»');
-  const onItsWay = partPill(parts([beer({ readyAt: T(3) }), bikini()], taken(4)));
-  assert.deepEqual([onItsWay?.label, onItsWay?.sub], ['De camí: Birra', 'Arriba ara']);
-  assert.deepEqual(partPill(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP }))?.sub, 'La 23 · Passa a la barra', 'a pickup: walk');
-  assert.equal(partPill(parts([beer({ readyAt: T(3) }), bikini({ readyAt: T(3) })])), null, 'the whole order: «La 23 és llesta!»');
-  assert.equal(partPill(parts([beer(handed(4)), bikini()])), null, 'the ready part handed over: the pill goes');
-  assert.equal(barCornerLabel(barBadge(partReady, 0)), 'Barra: comanda 23, una part llesta');
-  assert.equal(barCornerLabel(barBadge(parts([beer({ readyAt: T(3) }), bikini()], taken(4)), 0)), 'Barra: comanda 23, una part de camí');
-  assert.equal(barCornerLabel(barBadge(parts([beer(handed(4)), bikini()]), 0)), 'Barra: comanda 23, rebuda', 'only the rest being made: the paper disc again');
-  assert.equal(barCornerLabel(barBadge(parts([beer({ readyAt: T(3) }), bikini({ readyAt: T(3) })]), 0)), 'Barra: comanda 23, llesta');
-});
-
-test('the corner picks what the player must act on: a pickup ready, then on its way, then a delivery ready', () => {
+test('the order to act on first: a pickup ready, then on its way, then a delivery ready', () => {
   const pickupReady = parts([beer({ readyAt: T(3) }), bikini()], { id: 'p', handover: PICKUP, createdAt: T(0) });
   const onItsWay = parts([beer({ readyAt: T(3) })], { id: 'w', createdAt: T(1), ...taken(4) });
   const deliveryReady = parts([beer({ readyAt: T(3) })], { id: 'd', createdAt: T(2) });
-  assert.equal(liveOrder([deliveryReady, onItsWay, pickupReady], new Set())?.id, 'p');
-  assert.equal(liveOrder([deliveryReady, onItsWay], new Set())?.id, 'w');
-  assert.equal(liveOrder([deliveryReady, parts([bikini()], { id: 'm', createdAt: T(3) })], new Set())?.id, 'd');
+  const liveOrder = (orders: readonly Order[]) => pickPill(orders.map((o) => ({ order: o, ending: null })))?.lead.order ?? null;
+  assert.equal(liveOrder([deliveryReady, onItsWay, pickupReady])?.id, 'p');
+  assert.equal(liveOrder([deliveryReady, onItsWay])?.id, 'w');
+  assert.equal(liveOrder([deliveryReady, parts([bikini()], { id: 'm', createdAt: T(3) })])?.id, 'd');
 });
 
 test("a part's moments: the pill's key never goes back for a part handed over; the blip for a part handed over; a part's doorbell", () => {

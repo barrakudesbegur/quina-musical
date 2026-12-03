@@ -1,8 +1,9 @@
 <script lang="ts">
   // The player app's shell (D73, D87, D401): one home screen (the garland, the header, the status strips, the drum and
   // Historial | Cartrons), the two corner buttons («Info», and «Barra» while this Game orders from the bar) and the
-  // drawers stacked over it all (logic/drawers.ts). An order ready shows as the ready pill over the home, or as the
-  // top drawer's banner (UX.md § 5.2). All state lives in PlayerApp; this only lays it out.
+  // drawers stacked over it all (logic/drawers.ts). A live order shows as the pill between the corners (in «+ Cartró»'s
+  // place), and an order ready while a drawer covers the home as that drawer's banner (UX.md § 5.2); one status region,
+  // there from the start, speaks the pill's alerts. All state lives in PlayerApp; this only lays it out.
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
   import { PLAYER_CONFIG } from './config.ts';
@@ -24,7 +25,9 @@
   import NumberPad from './components/NumberPad.svelte';
   import RenameSheet from './components/RenameSheet.svelte';
   import InfoDrawer from './ordering/components/InfoDrawer.svelte';
-  import ReadyPill from './ordering/components/ReadyPill.svelte';
+  import OrderBanner from './ordering/components/OrderBanner.svelte';
+  import OrderPill from './ordering/components/OrderPill.svelte';
+  import { bannerView } from './ordering/logic/pill.ts';
   import StatusStrip from './components/StatusStrip.svelte';
   import Toast from './components/Toast.svelte';
   import YourSong from './components/YourSong.svelte';
@@ -45,18 +48,20 @@
   const closeAll = () => app.closeAll();
   const ordering = $derived(app.ordering.store);
   const live = $derived(app.ordering.live);
-  /** An order ready (or on its way) the player hasn't opened since (UX.md § 5.2), once its moment has played (§ 5.4). */
+  /** The drawers' banner: an order ready (or on its way) not opened since (UX.md § 5.2), once its moment played (§ 5.4). */
   const notice = $derived.by(() => {
     const ready = ordering?.readyNotice ?? null;
     return ready && !app.readyHeld.has(ready.id) ? ready : null;
   });
+  const banner = $derived(notice ? bannerView(notice) : null);
+  const pill = $derived(app.livePill);
   const openNotice = () => {
     if (notice) app.openBar({ kind: 'order', orderId: notice.id });
   };
 </script>
 
 {#snippet readyBanner()}
-  {#if notice}<ReadyPill order={notice} place="banner" onopen={openNotice} />{/if}
+  {#if banner}<OrderBanner {banner} onopen={openNotice} />{/if}
 {/snippet}
 
 <div
@@ -70,7 +75,6 @@
   data-motion={app.reducedMotion ? 'reduced' : 'full'}
   data-hidden={app.hidden ? 'true' : 'false'}
   data-your-song={app.yourSong ? 'on' : 'off'}
-  data-ready-pill={notice && !app.drawers.length ? 'on' : undefined}
 >
   <!-- The landed song is on one of the player's cards: gold behind everything until the next Spin (`your-song`). -->
   {#if app.yourSong}
@@ -109,8 +113,20 @@
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
   {#if app.home}<HomeFloats {app} />{/if}
 
-  <CornerButtons oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} kick={app.readyKick} held={app.readyHeld} />
-  {#if notice && !app.drawers.length}<ReadyPill order={notice} place="home" onopen={openNotice} />{/if}
+  <CornerButtons oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} />
+  <!-- The live order pill between the corners, never over a drawer (UX.md § 5.2). -->
+  {#if pill && !app.drawers.length}
+    <OrderPill
+      view={pill.view}
+      news={pill.news}
+      more={pill.more}
+      onopen={() => app.openBar({ kind: 'order', orderId: pill.view.orderId })}
+      onmore={() => app.openBar({ kind: 'tab', tab: 'orders' })}
+      onfold={() => app.pill.fold()}
+    />
+  {/if}
+  <!-- The pill's alerts, one sentence each (polite; never moves focus): in the markup from the start. -->
+  <p class="visually-hidden" role="status" data-testid="order-news">{app.pill.news}</p>
 
   <!-- Offline, the screen greys under the strip: a veil's opacity (never a filter on phones), and it takes no taps. -->
   <div class="offline-veil" data-anim="offline" aria-hidden="true"></div>
@@ -118,7 +134,7 @@
 
   <!-- The drawers, bottom first: each one knows its depth, whether one lies under it, and its corner. -->
   {#each app.drawers as drawer, i (`${i}:${drawer.kind}`)}
-    <DrawerFrame depth={depthOf(app.drawers, i)} stacked={i > 0} origin={drawerOrigin(drawer, i > 0)} {closeAll} banner={notice ? readyBanner : undefined}>
+    <DrawerFrame depth={depthOf(app.drawers, i)} stacked={i > 0} origin={drawerOrigin(drawer, i > 0)} {closeAll} banner={banner ? readyBanner : undefined}>
       {#if drawer.kind === 'info'}
         <!-- Premis | Horari; the round selector names the round, also when Horari opens Premis on one (D244). -->
         <InfoDrawer {app} tab={drawer.tab} round={drawer.round} onclose={closeTop} />

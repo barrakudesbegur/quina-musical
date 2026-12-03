@@ -8,6 +8,9 @@ import { MOCK_CLIENT_KEY, SEED } from '../../comandes-mock/seed.ts';
 import { useFakeStripe } from './g-fake-stripe.ts';
 import { API, MOCK, PLAYER, REAL_STRIPE, SHOTS, comandesHint } from './stack.ts';
 
+/** The order number after «el», as the app says it («el 23», «l’1»: apps/player/ordering/strings-shell.ts). */
+export { theNumber } from '../../../apps/player/ordering/strings-shell.ts';
+
 export const PHONES = [
   { name: '390', viewport: { width: 390, height: 844 } },
   { name: '360', viewport: { width: 360, height: 780 } },

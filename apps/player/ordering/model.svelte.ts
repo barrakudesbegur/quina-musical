@@ -65,7 +65,6 @@ import {
   customerIdOf,
   isOpen,
   isoAt,
-  liveOrder,
   mergeOrders,
   noticeKey,
   openOrders,
@@ -253,11 +252,10 @@ export class OrderingStore {
   block: OrderingBlock | null = $derived(this.event === null ? null : orderingBlock(this.event));
   openOrders: readonly Order[] = $derived(openOrders(this.orders, this.cancelling));
   pastOrders: readonly Order[] = $derived(pastOrders(this.orders, this.cancelling));
-  /** The open order the corner shows (the one closest to done). */
-  liveOrder: Order | null = $derived(liveOrder(this.orders, this.cancelling));
-  badge: BarBadge = $derived(barBadge(this.liveOrder, this.cartView.count));
+  /** The corner's badge: only the cart's count (UX.md § 5.1; the pill owns the orders). */
+  badge: BarBadge = $derived(barBadge(this.cartView.count));
   /**
-   * The newest ready (or on its way) order the player hasn't opened since: the ready pill and the drawers' banner. A
+   * The newest ready (or on its way) order the player hasn't opened since: the drawers' banner. A
    * part newly ready (comandes ADR 0010) shows it again (`noticeKey`). Never the order whose page is showing
    * (`viewing`): that page says it, and the banner would push it down only to go once the page marked it seen.
    */

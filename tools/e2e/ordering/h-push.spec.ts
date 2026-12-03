@@ -22,7 +22,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { countedLineName, orderLineName, type MenuEntryLine } from '../../../packages/comandes/index.ts';
 import { buildOrderPush } from '../../../packages/protocol/order-push.ts';
 import { SEED } from '../../comandes-mock/seed.ts';
-import { Bar, shot } from './h-support.ts';
+import { Bar, shot, theNumber } from './h-support.ts';
 import { CLOUD, MOCK } from './stack.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -158,7 +158,7 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
 
   // Its page: the order, ready.
   await blank.goto(`${origin}/26/?order=${placed.order.id}`);
-  await expect(blank.getByTestId('order-status')).toHaveText(`Llesta! Passa a la barra i digues el ${n}.`, { timeout: 30_000 });
+  await expect(blank.getByTestId('order-status')).toHaveText(`Llesta! Passa a la barra i digues ${theNumber(Number(n))}.`, { timeout: 30_000 });
   await blank.waitForTimeout(600);
   await shot(blank, '390-31-push-opens-the-order');
 

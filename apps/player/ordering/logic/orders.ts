@@ -95,22 +95,18 @@ export function liveStateOf(order: Order): LiveState | null {
 }
 
 /**
- * How close to done, for the corner's pick (UX.md § 3.3, § 5.1): what the player has to act on first. A pickup ready
- * (they must walk to the bar) over one on its way (look up, the ID ready) over a delivery ready (a member will bring
- * it) over placed over awaiting payment. A part counts as its order's live state (comandes ADR 0010).
+ * How soon the player has to act on an open order (UX.md § 3.3, § 5.1), lower first: a pickup ready (they must walk to
+ * the bar) over one on its way (look up) over a delivery ready (a member will bring it) over placed over awaiting
+ * payment. A part counts as its order's live state (comandes ADR 0010). The live order pill shows the lowest
+ * (logic/pill.ts pickPill).
  */
 const RANK: Readonly<Record<LiveState | 'readyPickup', number>> = { readyPickup: 0, onItsWay: 1, ready: 2, placed: 3, toPay: 4 };
 
-/** The open order the corner shows: the one closest to done, the newest among equals. */
-export function liveOrder(orders: readonly Order[], cancelling: ReadonlySet<string>): Order | null {
-  let best: { order: Order; rank: number } | null = null;
-  for (const order of sortOrders(openOrders(orders, cancelling))) {
-    const state = liveStateOf(order);
-    if (state === null) continue;
-    const rank = RANK[state === 'ready' && order.handover.kind === 'pickup' ? 'readyPickup' : state];
-    if (best === null || rank < best.rank) best = { order, rank };
-  }
-  return best?.order ?? null;
+/** An open order's rank (RANK), or null for one that isn't open. */
+export function actRank(order: Order): number | null {
+  const state = liveStateOf(order);
+  if (state === null) return null;
+  return RANK[state === 'ready' && order.handover.kind === 'pickup' ? 'readyPickup' : state];
 }
 
 /**

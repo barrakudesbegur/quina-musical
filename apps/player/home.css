@@ -390,21 +390,6 @@ html:active-view-transition-type(home-crossfade)::view-transition-new(root) {
   }
 }
 
-/* ---- the ready pill over the «Barra» corner (UX.md § 5.2; ordering/components/ReadyPill.svelte) -------------------
-   While it shows, the cards' last row scrolls clear of it and the card hint sits above it. Its room: the pill's two
-   lines and a gap. */
-.player[data-ready-pill] {
-  --ready-pill-room: 5rem;
-}
-
-.player[data-ready-pill] .player__scroll {
-  --home-fade-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--player-corner-space) + var(--ready-pill-room));
-}
-
-.player[data-ready-pill] .home-hint[data-side='down'] {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--player-corner) / 2 + var(--ready-pill-room));
-}
-
 /* ---- the hint to the card holding the song, off screen (card-hint, §8 Y2) --------------------------------------- */
 .home-hint {
   position: fixed;
@@ -419,7 +404,7 @@ html:active-view-transition-type(home-crossfade)::view-transition-new(root) {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
 }
 
-/* Over «+ Cartró» when it shows: its 54 px pill and a gap. */
+/* Over «+ Cartró» or the live order pill when one shows: its height (54 px; the pill's 44 and its drop) and a gap. */
 .home-hint[data-above-add] {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem + 3.375rem + 0.75rem);
 }

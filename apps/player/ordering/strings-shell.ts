@@ -1,23 +1,19 @@
 // The ordering words the app needs before ordering itself loads (D401; strings.ts's `O` has every word, these
-// included): the corners, the Info drawer, the ready pill, Ajustos's table row, the table link's toast, and the button
-// presets in actions.ts the corner's look comes with. Kept apart so the player's first download carries these, and the
-// rest of `O` comes with ordering's own chunk (live.ts). A screen imports `O` from strings.ts, never this.
+// included): the corners, the Info drawer, the live order pill and the drawers' banner, Ajustos's table row, the table
+// link's toast, and the button presets in actions.ts the corner's look comes with. Kept apart so the player's first
+// download carries these, and the rest of `O` comes with ordering's own chunk (live.ts). A screen imports `O` from
+// strings.ts, never this.
 import { S } from '../strings.ts';
 
 /**
- * The words for an order's state in the corner's accessible name (`cornerBarOrder`); `partReady` and `partOnItsWay`
- * for an order that comes in parts (comandes ADR 0010): only a part is ready, or on its way.
+ * An order number after «el», as Catalan says it: elided before a number read with a vowel first, 1 («u»), 11
+ * («onze») and 11 000–11 999 («onze mil»): «l’1», «l’11»; else «el 23», the article kept with the number by a no-break
+ * space, so a line never ends on «el» with the number alone on the next one.
  */
-export type CornerOrderWord = 'ready' | 'onItsWay' | 'placed' | 'toPay' | 'partReady' | 'partOnItsWay';
-
-const CORNER_STATES = {
-  ready: 'llesta',
-  onItsWay: 'de camí',
-  placed: 'rebuda',
-  toPay: 'per pagar',
-  partReady: 'una part llesta',
-  partOnItsWay: 'una part de camí',
-} as const satisfies Record<CornerOrderWord, string>;
+export function theNumber(n: number): string {
+  const elides = n === 1 || n === 11 || Math.floor(n / 1000) === 11;
+  return elides ? `l’${String(n)}` : `el\u00a0${String(n)}`;
+}
 
 export const SHELL_O = {
   /** The left corner's label; the Info drawer's title. */
@@ -28,10 +24,6 @@ export const SHELL_O = {
   cornersLabel: 'Info i barra',
   /** The corner's name with items in the cart. */
   cornerBarCart: (c: number) => `Barra: ${String(c)} a la cistella`,
-  /** The corner's name with an open order. */
-  cornerBarOrder: (n: number | null, state: CornerOrderWord) =>
-    n === null ? `Barra: comanda ${CORNER_STATES[state]}` : `Barra: comanda ${String(n)}, ${CORNER_STATES[state]}`,
-  cornerStates: CORNER_STATES,
   /** The Info drawer's tabs (the app's own names for the two views). */
   infoTabs: { premis: S.prizesTitle, horari: S.scheduleTitle },
   infoTabsLabel: 'Què vols veure',
@@ -47,11 +39,6 @@ export const SHELL_O = {
   cancelYes: 'Sí, cancel·la-la',
   cancelNo: 'No, la vull',
   addTheCard: 'Afegeix el cartró',
-  readyPill: (n: number) => `La ${String(n)} és llesta!`,
-  onTheWayPill: (n: number) => `La ${String(n)} és de camí`,
-  pillSubPickup: 'Passa a la barra',
-  pillSubDelivery: 'Te la portaran',
-  pillLabel: (n: number) => `Comanda ${String(n)} llesta. Obre-la`,
   // ---- Orders in parts (comandes ADR 0010; UX.md § 4.7.1): the words the pill and the Order page share ------------
   /** Where a part is, as a label before its names («Llest: Birra»): colon forms, so nothing agrees in gender. */
   stageWithYou: 'Ja tens',
@@ -64,16 +51,40 @@ export const SHELL_O = {
   /** Two names; more than two, the first and how many more («Birra i 2 més»). */
   namesTwo: (a: string, b: string) => `${a} i ${b}`,
   namesMore: (a: string, c: number) => `${a} i ${String(c)} més`,
-  /**
-   * The pill's second line for a delivery's part: that it's brought, as the whole order's «Te la portaran» says (never
-   * read as «walk to the bar»). What comes later is on the card and the page: the pill stays two lines at 360 px.
-   */
-  pillPartBrought: 'T’ho portaran',
-  pillPartArrives: 'Arriba ara',
-  /** The same for a pickup part: the walk matters more than what comes later. */
-  pillPartSubPickup: (n: number) => `La ${String(n)} · Passa a la barra`,
-  /** The pill's name for a part: «Comanda 23, una part llesta: Birra. Obre-la». */
-  pillPartLabel: (n: number, state: string, names: string) => `Comanda ${String(n)}, ${state}: ${names}. Obre-la`,
+  // ---- The home's live order pill and the drawers' banner (UX.md § 5.2) ----------------------------------------------
+  /** Who the order is, in the pill's name and the status region's sentence. */
+  pillTitle: (n: number) => `Comanda ${String(n)}`,
+  pillTitlePending: 'La teva comanda',
+  /** A pickup's alert: walk to the bar and say the number. */
+  pillSayNumber: (n: number) => `Passa a la barra i digues ${theNumber(n)}`,
+  /** The same with no number yet (also the Order page's status then: logic/order-view.ts). */
+  pillSubPickup: 'Passa a la barra',
+  /** A delivery's: it's brought (never read as «walk to the bar»). */
+  pillBrought: 'T’ho portaran',
+  pillArrivesTable: (t: string) => `Arriba a la taula ${t}`,
+  pillArrives: 'Arriba ara',
+  /** What's still made, after the news: «Bikini, després». */
+  pillLater: (names: string) => `${names}, després`,
+  pillCancelled: (n: number) => `Comanda ${String(n)} cancel·lada`,
+  pillCancelledPending: 'Comanda cancel·lada',
+  pillBarSays: (reason: string) => `La barra diu: ${reason}`,
+  pillCancelledSub: 'Toca-la per veure-ho',
+  pillExpired: 'Comanda caducada',
+  pillExpiredSub: 'No s’ha pagat a temps',
+  pillToPay: (title: string) => `${title}: per pagar`,
+  pillAllYours: (title: string) => `${title}: ja ho tens tot`,
+  /** The pill's accessible name: its sentences, then what a tap does. */
+  pillName: (parts: readonly string[]) => `${parts.join('. ')}. Obre-la.`,
+  /** The status region's sentence for an alert. */
+  pillSentence: (parts: readonly string[]) => `${parts.join('. ')}.`,
+  /** The «+1» disc beside the pill: how many more orders are open; it opens Comandes. */
+  pillMore: (c: number) => (c === 1 ? 'Una comanda més. Obre Comandes.' : `${String(c)} comandes més. Obre Comandes.`),
+  /** The drawers' banner's first line: who, then the news. */
+  bannerTitle: (title: string, headline: string) => `${title} · ${headline}`,
+  /** The drawers' banner's only action. */
+  bannerSeeShort: 'Veure',
+  bannerSee: (n: number) => `Veure la comanda ${String(n)}`,
+  bannerSeePending: 'Veure la comanda',
   tableRow: 'La teva taula',
   tableNone: 'Cap',
   tableUnknown: 'No trobem aquesta taula.',

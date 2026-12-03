@@ -2,14 +2,14 @@
 // moved line by line (`bar.step(id, step, { lineIds })`), on a 360 px-wide phone: a delivery whose beer is ready,
 // taken and handed over while the bikini is still made, then the bikini; a pickup whose part is collected before the
 // rest; a card handed over early («Afegeix el cartró», a link on its line); three parts at three stages; the cancel gone once a
-// part is the player's, and refused in a race with the same words; the late part; the home's pill, corner and «Ara»
+// part is the player's, and refused in a race with the same words; the late part; the home's live order pill and «Ara»
 // card in parts; reduced motion. The page is screenshotted at each mix of UX.md § 4.7.1's tables (`ORDERING_E2E_PART_SHOTS`,
 // else the run's shots folder, `p-` names). `npm run test:e2e:ordering -- p-parts`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { SEED } from '../../comandes-mock/seed.ts';
-import { Bar, openBar, openPlayer, phone, realErrors, type Placed } from './h-support.ts';
+import { Bar, openBar, openPlayer, phone, realErrors, type Placed, theNumber } from './h-support.ts';
 import { SHOTS } from './stack.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -69,13 +69,14 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   const { context, page, errors } = await phone(browser, VIEWPORT, placed.customer ?? null);
   await openPlayer(page);
 
-  // On the home: the beer alone ready. The pill names it and what comes after; the corner says «una part».
+  // On the home: the beer alone ready. The pill's alert names it and what comes after; the corner shows only the cart.
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
-  const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
+  const pill = page.getByTestId('order-pill');
+  await expect(pill).toHaveAttribute('data-moment', 'readyDelivery');
   await expect(pill).toContainText('Llest: Estrelles');
-  await expect(pill.locator('.button__sub')).toHaveText('T’ho portaran');
-  await expect(pill.getByRole('button')).toHaveAccessibleName(`Comanda ${n}, una part llesta: Estrelles. Obre-la`);
-  await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, una part llesta`);
+  await expect(pill.locator('.order-pill__sub')).toHaveText('T’ho portaran · Bikini de pernil, després');
+  await expect(pill).toHaveAccessibleName(`Comanda ${n}. Llest: Estrelles. Es prepara: Bikini de pernil. T’ho portaran. Obre-la.`);
+  await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
   await shot(page, 'home-pill-delivery-part-ready');
 
   // «Ara»: the card's stickers with where each is, and its row.
@@ -151,7 +152,7 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await shot(page, 'order-delivery-6-all-with-you');
   const shifts = await page.evaluate(() => (window as unknown as { e2eShifts: { value: number; sources: string[] }[] }).e2eShifts);
   console.log(`layout shifts on the open Order page: ${JSON.stringify(shifts)}`);
-  expect(page.locator('.drawer--bar .sheet__banner [data-testid="ready-pill"]')).toHaveCount(0);
+  expect(page.locator('.drawer--bar .sheet__banner [data-testid="order-banner"]')).toHaveCount(0);
   // The banner's push was 0.105 at each step; what's left is the sections changing (the lines glide) and the last step's
   // headline becoming «Lliurada.».
   expect(Math.max(0, ...shifts.map((shift) => shift.value)), 'no banner pushes the page down at a ready or taken step').toBeLessThan(0.05);
@@ -169,13 +170,14 @@ test('a pickup in parts: a part to collect, collected, the rest ready, collected
   const { context, page, errors } = await phone(browser, VIEWPORT, placed.customer ?? null);
   await openPlayer(page);
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
-  const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
+  const pill = page.getByTestId('order-pill');
+  await expect(pill).toHaveAttribute('data-moment', 'readyPickup');
   await expect(pill).toContainText('Llest: Estrella');
-  await expect(pill).toContainText(`La ${n} · Passa a la barra`);
+  await expect(pill).toContainText(`Passa a la barra i digues ${theNumber(Number(n))}`);
   await shot(page, 'home-pill-pickup-part-ready');
-  await pill.getByRole('button').click();
+  await pill.click();
   await expect(headline(page)).toHaveText('Passa a recollir: Estrella');
-  await expect(sub(page)).toHaveText(`A la barra, digues el ${n}. Es prepara: Bikini de pernil.`);
+  await expect(sub(page)).toHaveText(`A la barra, digues ${theNumber(Number(n))}. Es prepara: Bikini de pernil.`);
   await expect(pill).toHaveCount(0);
   await shot(page, 'order-pickup-1-part-ready');
 
@@ -187,13 +189,13 @@ test('a pickup in parts: a part to collect, collected, the rest ready, collected
 
   // Closed, the rest made ready: the pill again for the bikini (the beer is the player's: still a part).
   await closeBar(page);
-  await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, rebuda`);
+  await expect(pill).toHaveAttribute('data-moment', 'making');
   await bar.step(placed.order.id, 'ready', { lineIds: [bikiniId] });
   await expect(pill).toContainText('Llest: Bikini de pernil');
-  await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, una part llesta`);
-  await pill.getByRole('button').click();
+  await expect(pill).toHaveAttribute('data-moment', 'readyPickup');
+  await pill.click();
   await expect(headline(page)).toHaveText('Passa a recollir: Bikini de pernil');
-  await expect(sub(page)).toHaveText(`A la barra, digues el ${n}. La resta ja la tens.`);
+  await expect(sub(page)).toHaveText(`A la barra, digues ${theNumber(Number(n))}. La resta ja la tens.`);
   await shot(page, 'order-pickup-3-rest-ready');
 
   await bar.step(placed.order.id, 'handed-over');

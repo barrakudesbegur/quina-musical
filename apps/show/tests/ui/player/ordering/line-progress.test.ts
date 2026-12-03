@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { anyHandedOver, cardLineWithPlayer, cardWithPlayer, LINE_STAGES, lineProgress, orderProgress, readyPartAt } from '../../../../../player/ordering/logic/line-progress.ts';
-import { cancelBlockedBy, canCancel, liveOrder, liveStateOf, noticeKey, orderMoment } from '../../../../../player/ordering/logic/orders.ts';
+import { cancelBlockedBy, canCancel, liveStateOf, noticeKey, orderMoment } from '../../../../../player/ordering/logic/orders.ts';
+import { pickPill } from '../../../../../player/ordering/logic/pill.ts';
 import { cancelRefusalOf } from '../../../../../player/ordering/logic/place.ts';
-import { barBadge } from '../../../../../player/ordering/logic/corner.ts';
 import { order } from './fixtures.ts';
 
 const T = (minute: number): string => `2026-12-27T20:${String(minute).padStart(2, '0')}:00.000Z`;
@@ -111,15 +111,14 @@ test('the groups and counts, by lines and by units, in the screens\' order; part
   assert.equal(lineProgress(o, o.lines[2] as never).state, 'making');
 });
 
-test('the corner and the pill read the parts: a part ready is ready, a taken part on its way; nothing ready is placed', () => {
+test('the pill reads the parts: a part ready is ready, a taken part on its way; nothing ready is placed', () => {
   const partReady = parts([line('a', { readyAt: T(5) }), line('b')], { id: 'p', number: 7, handover: { kind: 'pickup' } });
   assert.equal(liveStateOf(partReady), 'ready', 'one part waits at the bar (comandes lists the number as ready)');
-  assert.deepEqual(barBadge(partReady, 0), { kind: 'order', state: 'ready', number: 7, orderId: 'p', part: true });
   const handedPart = parts([line('a', { readyAt: T(5), handedOver: { at: T(6) } }), line('b')]);
   assert.equal(liveStateOf(handedPart), 'placed', 'the ready part collected, the rest still made');
   const takenPart = parts([line('a', { readyAt: T(5) }), line('b')], { handover: DELIVERY, taken: { memberId: 'mem_1', at: T(8) } });
   assert.equal(liveStateOf(takenPart), 'onItsWay');
-  assert.equal(liveOrder([handedPart, partReady], new Set())?.id, 'p', 'closest to done');
+  assert.equal(pickPill([handedPart, partReady].map((o) => ({ order: o, ending: null })))?.lead.order.id, 'p', 'the one to act on first');
   // A card is ready as the order is placed (its station prepares nothing): it comes with the rest, no «ready» alone.
   const withCard = parts([line('c', { menuEntryId: 'ent_cartro_normal', readyAt: T(0) }), line('b')], { placedAt: T(0), handover: DELIVERY });
   assert.deepEqual(stages(withCard), ['c:ready', 'b:making'], 'its line is ready all the same');

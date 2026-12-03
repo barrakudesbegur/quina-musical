@@ -270,7 +270,7 @@ Animations API (`add-fly`, `reorder`). Pure geometry (the arc's control point) i
 | `kick` | `number` | `0` | Bumped to play `corner-ready` once (the disc's spring with no press) |
 | `icon` | adds `'glass-straw'` | — | The bar's sticker |
 
-The label stays visible and the badge never covers it. `aria-label` stays the caller's (with the state, UX.md § 5.1).
+The label stays visible and the badge never covers it. `aria-label` stays the caller's (with the cart's count, UX.md § 5.1).
 
 ### A1 · `Button`
 
@@ -282,7 +282,7 @@ The label stays visible and the badge never covers it. `aria-label` stays the ca
 
 | New | Type | What it draws |
 |---|---|---|
-| `banner` slot | `Snippet` | A region under the title bar, above the scrolling content, for the ready banner (UX.md § 5.2). It slides down into place (`ready-pill` in a drawer) and never scrolls away |
+| `banner` slot | `Snippet` | A region under the title bar, above the scrolling content, for the order banner (`OrderBanner`, UX.md § 5.2). It slides down into place (`ready-pill` in a drawer) and never scrolls away |
 
 ### B9 · `TextField`
 
@@ -305,7 +305,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 
 | Component | What it is | Built from |
 |---|---|---|
-| `BarCorner.svelte` | The right corner with its badge and kick, from the cart and the open orders | `CornerButton` |
+| `BarCorner.svelte` | The right corner with its badge: only the cart's count (the user, 3 Dec: the pill owns the orders) | `CornerButton` |
 | `InfoDrawer.svelte` | «Info»: the tabs and the two views | `Drawer`, `SegmentedControl`, `PrizesView`, `ScheduleView` |
 | `BarDrawer.svelte` | «Barra»: the tabs, the `PageStack`, the footer (cart bar or pay area), the banner | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
 | `screens/MenuScreen.svelte` | The table chip, the reorder strip, the category chips, the sections, the +18 line, the states | `Chip`, `ChoiceChips` (`scroll`), `ProductRow`, `Notice` |
@@ -321,7 +321,9 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `OrderCard.svelte` | An open order, big: the number, the payment chip, the steps, the text, the summary; in parts (UX.md § 4.7.1), the newest part as its text with the page's sub-line under it, and its lines' stickers each with a mark (✓ yours, › on its way, a bell ready, the running orange dashes being made); its row still lists the lines and opens the order | `NumberDisc`, `Chip`, `StatusSteps`, `Panel`, `StickerImage`, `Icon` |
 | `OrderPage.svelte` | One order in full: the number, the stamp, the steps, the status, «Avisa'm», the lines (one line each: the counted line name, «2 Estrelles», with a card's price label and the picks the name doesn't say quiet after it, the note under it; each with its product's sticker, the line's `illustration` snapshot, `xs` and tilted; an alcohol line with the menu's «+18» chip, `AVAILABILITY_CHIP.alcohol`, beside its name), «Afegeix el cartró» as a `TextLink` under the card line (no sub-line), cancel; in parts (UX.md § 4.7.1), «La resta» with what's missing («Falta 1 Estrella», «Falten 3 productes»: a subtle `Chip` in the steps' colour), the headline and sub-line, the lines in sections (`part-move`, `part-check`: the ✓ on a green disc at the faded sticker's corner, `part-count`, `part-headline`), the cancel's words. Its small labels are the text face (UX.md § 1.8) | `NumberDisc`, `Stamp`, `StatusSteps`, `Switch`, `TextLink`, `Dialog`, `Button`, `Chip`, `RollingNumber` (`font: 'body'`), `StickerImage` |
 | `PastOrderRow.svelte` | A compact past order with «Repeteix» | `Button` (`s`, `cycle`) |
-| `ReadyPill.svelte` | The home's floating pill and the drawers' banner | `Button` (`floating`, `green`, `icon: 'check'`, `sub`) |
+| `OrderPill.svelte` | The live order pill between the corners, in «+ Cartró»'s slot (UX.md § 5.2): compact, the line's sticker in its status ring, the number in Londrina and one glyph, its fill by the moment (`PILL_LOOK`); for ready, on its way and cancelled the same shape grows above the corners into the alert for 4 s (`order-pill-grow`, `order-pill-fold`), with the headline and sub-line; a `<button>` named with the whole sentence, the press (R4); the «+1» disc for more open orders. No layout shift: a fixed top-left, sizes and `translate`/`scale` only | its own press structure, `PillSticker`, `Icon` |
+| `PillSticker.svelte` | The sticker on a paper disc in its status ring: one segment per line still to come (green ready or on its way, running orange dashes being made, even gaps), the ✓ or ✕ disc over the faded sticker; sized by `--pill-sticker-disc` | `StickerImage`, `Icon`, an SVG ring |
+| `OrderBanner.svelte` | The drawers' order banner (UX.md § 5.2): flat, a Notice's subtle green with a 4 px leading edge, no 3D edge or press; the sticker in its ring, «Comanda 23 · Llest: Birra», the sub-line, and «Veure ›» as its only action; never for the order on screen | `PillSticker`, `TextLink` |
 | `TablePicker.svelte` | The table map: one drawer, «La teva taula» over Ajustos or «On t'ho portem?» over the bar drawer (`context`); the map (comandes's venue map through `logic/venue-map.ts`), «Un altre lloc» with its check, «Treu la taula» (Ajustos only, its space kept), the loading, error and empty states | `Drawer`, `MapPicker`, `TextField` (`check`), `TextLink`, `Notice`, `Button` |
 | `TableRow.svelte` | Ajustos's «La teva taula» row: the table, the place (ellipsis) or «Cap», rolling as the map leaves | Ajustos's `menu__row-button`, `RollingText` |
 | `DestinationLine.svelte` | The Cistella's line, always under «Te la portem»: `map-pin`, the table or place or «Tria on ets», «Canvia ›»; it opens the table map; the missing pick's red ring; `dimmed` with «A la barra» picked (0.55, no press travel; a tap picks «Te la portem» too, and its name says so) | the press resource (R4), `RollingText`, line icons |
@@ -331,9 +333,8 @@ Domain compositions of the components above; each takes the domain's data and ma
 
 ## 4. Reused as they are
 
-`Button` (the order button `green` `l`, «Afegeix» `orange`, «Tria» `navy` `s`, «Repeteix» `navy` `s`, the ready pill
-`floating`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Treu la taula», quiet in the sheet's soft text,
-«Cancel·la la comanda» in red, «Privadesa», «Afegeix el cartró» on the Order page's card line), `TextField` (name, note; «Un altre lloc» with its new `check`), `Switch` («Avisa'm»), `SegmentedControl` (the two
+`Button` (the order button `green` `l`, «Afegeix» `orange`, «Tria» `navy` `s`, «Repeteix» `navy` `s`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Treu la taula», quiet in the sheet's soft text,
+«Cancel·la la comanda» in red, «Privadesa», «Afegeix el cartró» on the Order page's card line, the order banner's «Veure ›» in green), `TextField` (name, note; «Un altre lloc» with its new `check`), `Switch` («Avisa'm»), `SegmentedControl` (the two
 drawers' tabs, `semantics='tabs'`), `Chip` (+18, availability, the payment state, the table chip), `Notice` (refusals,
 paused, closed, resumed), `Toast` (table toasts, through the app's toast slot), `Dialog` (cancel, «Qui ven»), `Panel`
 (cards and skeletons), `Sheet` via the player's `Drawer`, `Confetti`'s paper motion (the number's burst).
@@ -348,8 +349,8 @@ As `apps/player/actions.ts`: pure data, the looks per domain state, tested in th
 | `ORDER.choose` | `Button` `navy` `s` `icon: 'chevron-right'` `iconPlacement: 'start'` |
 | `ORDER.pay` / `ORDER.orderLater` | `Button` `green` `l` `sound: 'submit'` (`busy` while working) |
 | `ORDER.reorder` | `Button` `navy` `s` `icon: 'cycle'` |
-| `ORDER.readyPill` | `Button` `green` `m` `floating` `icon: 'check'` |
-| `ORDER_BADGE` | cart `{ color: 'orange' }`; placed `{ color: 'snow', ring: 'running' }`; ready `{ color: 'green', icon: 'check' }`; taken `{ color: 'green', icon: 'chevron-right' }`; awaiting payment `{ color: 'orange', text: '!' }` |
+| `ORDER_BADGE` | cart `{ color: 'orange' }` (the only badge: the orders are the pill's) |
+| `PILL_LOOK` (`logic/pill.ts`) | awaiting payment `orange`; being made `snow`; to collect `green` + `bell`; brought `green` + `table`; on its way `green` + `chevron-right`; handed over `snow` + `check`; cancelled `slate` |
 | `ORDER_STEPS` | placed `{ color: 'orange', pattern: 'stripes' }`; ready, taken `{ color: 'green', pattern: 'stripes' }`; handed over `{ color: 'green', pattern: 'none' }`; cancelled, expired `{ color: 'slate' }` |
 | `ORDER_PAYMENT_CHIP` | paid `green`; unpaid `orange`; refunded, part refunded `slate` |
 | `AVAILABILITY_CHIP` | soldOut `{ color: 'grey', label: O.soldOut }`; limited `{ color: 'orange' }`; unavailable `{ color: 'slate' }`; alcohol `{ color: 'purple', label: O.chip18, size: 's' }` (the menu row, the product page, the Order page's lines) |

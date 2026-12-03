@@ -1,7 +1,6 @@
 // One order as Comandes and the Order page show it (apps/player/ordering/logic/order-view.ts; UX.md § 4.6, § 4.7,
 // § 13.7): the steps and where it is on them, the status line, the payment chip, the stamp, the lines and the total,
-// the handover, what can be done, and a past order's one line; plus which order the ready pill shows and the corner's
-// look while a ready moment waits for the game's quiet (logic/corner.ts heldBadge).
+// the handover, what can be done, and a past order's one line; plus which order the drawers' banner shows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { art } from '../../../../../../packages/comandes/fixtures.test-data.ts';
@@ -22,7 +21,6 @@ import {
   statusLine,
   type OrderContext,
 } from '../../../../../player/ordering/logic/order-view.ts';
-import { barBadge, heldBadge } from '../../../../../player/ordering/logic/corner.ts';
 import { firstTime } from '../../../../../player/ordering/logic/once.ts';
 import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, TABLES, TOKEN, fakeClient, ok, order } from './fixtures.ts';
 
@@ -215,22 +213,13 @@ test('a past order’s line: the number, the word and the clock as the app write
   assert.equal(pastMeta(order({ number: 4, status: 'placed', updatedAt: closed }), { ...plain, cancelling: true }), '4 · Cancel·lada · 9:47 pm');
 });
 
-test('the corner keeps a ready order’s last look until its moment plays (the kick flips it green)', () => {
-  const ready = barBadge(order({ id: 'a', number: 7, status: 'ready' }), 0);
-  assert.deepEqual(heldBadge(ready, new Set(['a'])), { kind: 'order', state: 'placed', number: 7, orderId: 'a' });
-  assert.equal(heldBadge(ready, new Set()), ready);
-  assert.equal(heldBadge(ready, new Set(['b'])), ready, 'another order held changes nothing');
-  const cart = barBadge(null, 3);
-  assert.equal(heldBadge(cart, new Set(['a'])), cart);
-});
-
 test('a moment once per order: the number’s roll and «PAGADA ✓»', () => {
   assert.equal(firstTime('reveal', 'ord_once'), true);
   assert.equal(firstTime('reveal', 'ord_once'), false);
   assert.equal(firstTime('paidStamp', 'ord_once'), true, 'each moment on its own');
 });
 
-test('the ready pill shows the newest ready (or on its way) order the player hasn’t opened since', async () => {
+test('the drawers’ banner shows the newest ready (or on its way) order the player hasn’t opened since', async () => {
   registerSvelteModules();
   const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
   const at = (min: number) => `2026-12-27T21:${String(min).padStart(2, '0')}:00.000Z`;
