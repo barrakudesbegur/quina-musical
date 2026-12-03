@@ -2947,7 +2947,7 @@ By: the user (through the ordering session): UX.md § 14 Q12, (a), in their "123
 The user, 1 Dec: "You can code directly, i accept all", with the 5×5 venue (D489). The ordering session builds comandes's side too, in comandes's repo (the user's answer 4 of "1234 yes"): the venue map drawn, a landmark's optional width and height, a public read of the map's geometry, `venue_map.updated` on the public stream (checked first against customer apps already open), the staff map's landmark icons on both sides. Lifts the table map's "design only until the user says implement".
 By: the user (through the ordering session). Source: the Orchestrator's relay of the ordering session's report, 4 Dec; apps/player/ordering/HANDOFF.md › Next. Lives in: apps/player/ordering/UX.md § 4.9; comandes's repo.
 
-### D493 · The order pill: larger, and sticky with sound and vibration for what needs the player · 2026-12-04 · Active; being built (4 Dec)
+### D493 · The order pill: larger, and sticky with sound and vibration for what needs the player · 2026-12-04 · Active; built (1694b593), live since cloud 1b708886
 The user: "the pill when folded is too small, there's more space to use. and the illustration could be larger. when there's something that requires attention the phone should bibrate and make sound, and the order pill stay expanded until user aknowlages (and sound and vibration also stop), so no auto close on important things such as ready to pick up. the other info about the order, can expand and auto close shortly. different shounds for the events and vibrations are also nice." Being built as:
 - the folded pill uses more of its slot, with a larger sticker;
 - sticky for a pickup ready (a part or the whole order) and for a cancel or a reject: it stays expanded and repeats its sound and vibration now, then every 10 s for 1 min, then every 30 s, the repeats stopping at 5 min, until the player acknowledges it; the quiet windows are respected; it ends by itself if staff take the order or turn it into a delivery (D497);
@@ -2955,7 +2955,7 @@ The user: "the pill when folded is too small, there's more space to use. and the
 - a sound and an Android vibration of its own per event.
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D484 (the pill). Lives in: apps/player/ordering/UX.md; packages/ui/ANIMATIONS.md › Ordering.
 
-### D494 · The «Info» corner's icon is a clock · 2026-12-04 · Active; being built (4 Dec)
+### D494 · The «Info» corner's icon is a clock · 2026-12-04 · Active; built (1694b593), live since cloud 1b708886
 The user: "In info corner button i prefer the clock icon instead of the gift."
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D448, UX.md § 14 Q3 (the gift). Lives in: requirements/screens.md › Player app; apps/player/ordering/UX.md.
 
@@ -2965,6 +2965,7 @@ By: the user (through the ordering session). Source: the Orchestrator's relay, 4
 
 ### D496 · Players can't buy the card type a round plays while it's on; staff can sell any time · 2026-12-04 · Active; being built (4 Dec)
 The user: "the cards should not be avilable during the round to buy from the player app … the staff can sell it any moment." comandes's `unavailable` gains `audience: 'customers'`, and quina's cloud sends it at a round's Intro, so the player app shows the card type that plays the round off sale while it's on, as D403's rule says (the user, 30 Nov: "cards cannot be sold during rounds (exept if the card type is from a different round)"; between rounds it sells at the coming round's price), while the members' apps sell any type any time. Only the channel changes.
+Amended 4 Dec (the user, through the ordering session): a type is also off sale to players after the last round it plays, since no round is left for it (comandes 18b3e12, being built).
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D403 (its "every sale, not only orders"), D429 (the off-sale window now binds players only). Lives in: requirements/songs-and-cards.md › Prices; apps/player/ordering/UX.md § 3.11.
 
 ### D497 · A pickup carries the player's destination; staff can turn it into a delivery · 2026-12-04 · Active; being built (4 Dec); asking the location on every order pending U294
