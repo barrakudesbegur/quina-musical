@@ -713,7 +713,7 @@ the bar drawer is a top-layer modal and would be covered):
 | `part-move` | A line changes stage (the stream) | The line glides from its old section to its new one (Svelte `animate:flip`), the others make room; a header that appears or goes fades | Move 320 ms `cubicOut` (≈ `--ease-out`); headers 200 ms opacity | See below | The line is in its new place at once; headers fade 160 ms |
 | `part-check` | A line lands in «Ja ho tens» | Its ✓ draws from the stem to the tip (`stroke-dashoffset` 1 → 0) and the line's text turns muted | Draw 240 ms `cubicOut` at +280 ms; colour 160 ms | — | The ✓ fades in, 160 ms |
 | `part-count` | A section's units change | The count rolls (`total-tick`, RollingNumber) | 260 ms `--ease-out` | — | Changes at once |
-| `part-headline` | The headline, the sub-line or «Ja tens 2 de 3» change | The old words fade out as the new fade in, in the same place | 200 ms opacity | — | 160 ms opacity |
+| `part-headline` | The headline, the sub-line or «Ja tens 2 de 3» change | The new words fade in where they go while the old ones leave the flow at once and fade out over them, so the height changes once; the sub-line keeps two lines' height and the «La resta» row its place (unseen) from the first part, so most steps move nothing | 200 ms opacity | — | 160 ms opacity |
 | `status-step` | The rest's status changes | As before | As before | As before | As before |
 
 - **A part handed over while more is to come:** the soft `cue` blip (`onTheWay`), after the game's quiet; no buzz on
@@ -825,8 +825,8 @@ When an order turns ready (or taken) and the bar drawer isn't showing its Order 
   opens the bar drawer on that Order page. It stays until the order is handed over, or until the player opens that
   order (then the badge keeps the state).
 - **A part** (§ 4.7.1): «Llest: Birra» or «De camí: Birra». A delivery's second line keeps the whole order's promise
-  that it's brought, then what comes later: «T'ho portaran · Bikini, després», «Arriba ara · Bikini, després» (only
-  «T'ho portaran» when the rest is already the player's), so a player at the table never reads it as «walk to the bar».
+  that it's brought, «T'ho portaran» («Arriba ara» on its way), so a player at the table never reads it as «walk to the
+  bar»; what comes later is on the card and the page, and the pill stays two lines at 360 px.
   A pickup's part says «La 23 · Passa a la barra» (walking matters more than what comes later). Its name: «Comanda 23,
   una part llesta: Birra. Obre-la». It goes once that part is handed over (the badge keeps running for the rest), and
   comes back only for a part newly ready, never for one already seen.
@@ -837,7 +837,8 @@ When an order turns ready (or taken) and the bar drawer isn't showing its Order 
   title (the Sheet's new `banner` slot), so it's never hidden by the modal backdrop. A tap closes that drawer stack and
   opens the bar drawer on the order.
 - **Inside the bar drawer** on another page: the banner shows at the top of the page; on the Order page itself, only the
-  status changes.
+  status changes: the banner never mounts for the order on screen (`store.viewing`), so a ready or taken step never
+  pushes that page down (it did for one frame before 3 Dec, a layout shift of 0.1 at each step).
 
 ### 5.3 The ready moment, one beat
 
@@ -1417,8 +1418,7 @@ label, `{x}` an amount.
 | `pillSubPickup` | Passa a la barra | Its second line |
 | `pillSubDelivery` | Te la portaran | Its second line |
 | `pillLabel(n)` | Comanda {n} llesta. Obre-la | Its name; the live announcement |
-| `pillPartSub(brought, later)` | {brought} · {later}, després (or {brought}) | A delivery part's pill, second line |
-| `pillPartBrought`, `pillPartArrives` | T'ho portaran · Arriba ara | Its start: ready, on its way |
+| `pillPartBrought`, `pillPartArrives` | T'ho portaran · Arriba ara | A delivery part's pill, second line: ready, on its way |
 | `pillPartSubPickup(n)` | La {n} · Passa a la barra | A pickup part's pill |
 | `pillPartLabel(n, state, names)` | Comanda {n}, {state}: {names}. Obre-la | A part's pill's name |
 | `cornerStates.partReady`, `.partOnItsWay` | una part llesta · una part de camí | The corner's name for a part |

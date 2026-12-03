@@ -73,7 +73,7 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
   const pill = page.locator('[data-testid="ready-pill"][data-place="home"]');
   await expect(pill).toContainText('Llest: Birra');
-  await expect(pill).toContainText('T’ho portaran · Bikini, després');
+  await expect(pill.locator('.button__sub')).toHaveText('T’ho portaran');
   await expect(pill.getByRole('button')).toHaveAccessibleName(`Comanda ${n}, una part llesta: Birra. Obre-la`);
   await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', `Barra: comanda ${n}, una part llesta`);
   await shot(page, 'home-pill-delivery-part-ready');
@@ -88,6 +88,17 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await shot(page, 'ara-card-part-ready');
   await card.click();
   await page.getByTestId('order-page').last().waitFor();
+  await page.waitForTimeout(600);
+  // From here the Order page stays open: nothing may push it around (no banner for the order on screen).
+  await page.evaluate(() => {
+    const shifts: { value: number; sources: string[] }[] = [];
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as { value: number; sources?: { node?: Node | null }[] }[]) {
+        shifts.push({ value: entry.value, sources: (entry.sources ?? []).map((source) => (source.node instanceof Element ? source.node.className : String(source.node?.nodeName))) });
+      }
+    }).observe({ type: 'layout-shift' });
+    Object.assign(window, { e2eShifts: shifts });
+  });
   await expect(headline(page)).toHaveText('Llest: Birra');
   await expect(sub(page)).toHaveText('T’ho portaran. Es prepara: Bikini.');
   await expect(section(page, 'ready')).toHaveAccessibleName('Llest: 2');
@@ -131,6 +142,13 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await expect(section(page, 'withYou')).toHaveAccessibleName('Ja ho tens: 3');
   await expect(page.getByTestId('cancel-gone')).toHaveCount(0);
   await shot(page, 'order-delivery-6-all-with-you');
+  const shifts = await page.evaluate(() => (window as unknown as { e2eShifts: { value: number; sources: string[] }[] }).e2eShifts);
+  console.log(`layout shifts on the open Order page: ${JSON.stringify(shifts)}`);
+  expect(page.locator('.drawer--bar .sheet__banner [data-testid="ready-pill"]')).toHaveCount(0);
+  // The banner's push was 0.105 at each step; what's left is the sections changing (the lines glide) and the last step's
+  // headline becoming «Lliurada.».
+  expect(Math.max(0, ...shifts.map((shift) => shift.value)), 'no banner pushes the page down at a ready or taken step').toBeLessThan(0.05);
+  expect(shifts.reduce((sum, shift) => sum + shift.value, 0), 'six steps move the open page little').toBeLessThan(0.1);
   expect(realErrors(errors)).toEqual([]);
   await context.close();
 });
@@ -198,9 +216,12 @@ test('a card handed over early: «Afegeix el cartró» on its line while the bik
   // The card is ready from the start (its station prepares nothing): the order still reads as one block.
   await expect(status(page)).toHaveText('La barra ja la prepara.');
   await expect(page.getByTestId('order-lines')).not.toHaveAttribute('data-parts');
+  // The card's line keeps its element as the page groups the lines (`part-move` glides it; it's never redrawn).
+  const cardLine = await page.locator('.order-page__line', { hasText: 'Cartró normal' }).elementHandle();
 
   await bar.step(placed.order.id, 'handed-over', { lineIds: [cardId] });
   await expect(headline(page)).toHaveText('Ja tens: Cartró normal');
+  expect(await cardLine?.evaluate((el) => el.isConnected && el.getAttribute('data-stage'))).toBe('withYou');
   const add = page.locator('.order-page__line[data-stage="withYou"] [data-testid="add-card"]');
   await expect(add).toBeVisible();
   await expect(page.getByTestId('add-card')).toHaveCount(1);

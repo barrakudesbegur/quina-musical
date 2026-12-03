@@ -232,6 +232,11 @@ export class OrderingStore {
    * the ready pill stops showing it until a newer part is ready or it's taken again.
    */
   seen = $state.raw<ReadonlySet<string>>(NONE);
+  /**
+   * The order whose page is on top of the bar drawer now (BarDrawer sets it), or null. Its «ready» or «on its way» is
+   * on that page already: the banner never mounts for it, so a ready or taken step never pushes the page down.
+   */
+  viewing = $state<string | null>(null);
   /** A table link's id is being checked against the event's list (the menu's chip: «Ets a una taula», busy). */
   arriving = $state(false);
   /** Bumped when a table link saves the table: the menu's chip stamps in (`table-saved`). */
@@ -253,12 +258,13 @@ export class OrderingStore {
   badge: BarBadge = $derived(barBadge(this.liveOrder, this.cartView.count));
   /**
    * The newest ready (or on its way) order the player hasn't opened since: the ready pill and the drawers' banner. A
-   * part newly ready (comandes ADR 0010) shows it again (`noticeKey`).
+   * part newly ready (comandes ADR 0010) shows it again (`noticeKey`). Never the order whose page is showing
+   * (`viewing`): that page says it, and the banner would push it down only to go once the page marked it seen.
    */
   readyNotice: Order | null = $derived(
     this.openOrders.find((order) => {
       const key = noticeKey(order);
-      return key !== null && !this.seen.has(key);
+      return key !== null && order.id !== this.viewing && !this.seen.has(key);
     }) ?? null,
   );
   /**

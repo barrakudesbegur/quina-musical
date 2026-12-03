@@ -68,9 +68,8 @@ export const SHELL_O = {
   namesMore: (a: string, c: number) => `${a} i ${String(c)} més`,
   /**
    * The pill's second line for a delivery's part: that it's brought, as the whole order's «Te la portaran» says (never
-   * read as «walk to the bar»), then what still comes: «T’ho portaran · Bikini, després», «Arriba ara · Bikini, després».
+   * read as «walk to the bar»). What comes later is on the card and the page: the pill stays two lines at 360 px.
    */
-  pillPartSub: (brought: string, later: string | null) => (later === null ? brought : `${brought} · ${later}, després`),
   pillPartBrought: 'T’ho portaran',
   pillPartArrives: 'Arriba ara',
   /** The same for a pickup part: the walk matters more than what comes later. */

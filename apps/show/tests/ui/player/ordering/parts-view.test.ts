@@ -119,10 +119,9 @@ test('the sections: what to collect or what comes first, what the player has las
 
 test("the pill names the part and what's after it; the corner says «una part»; the whole order's words stay", () => {
   const partReady = parts([beer({ readyAt: T(3) }), bikini()]);
-  assert.deepEqual(partPill(partReady), { label: 'Llest: Birra', sub: 'T’ho portaran · Bikini, després', aria: 'Comanda 23, una part llesta: Birra. Obre-la' }, 'brought: never read as «walk to the bar»');
+  assert.deepEqual(partPill(partReady), { label: 'Llest: Birra', sub: 'T’ho portaran', aria: 'Comanda 23, una part llesta: Birra. Obre-la' }, 'brought: never read as «walk to the bar»');
   const onItsWay = partPill(parts([beer({ readyAt: T(3) }), bikini()], taken(4)));
-  assert.deepEqual([onItsWay?.label, onItsWay?.sub], ['De camí: Birra', 'Arriba ara · Bikini, després']);
-  assert.deepEqual(partPill(parts([beer(handed(4)), bikini({ readyAt: T(6) })]))?.sub, 'T’ho portaran', 'the rest is the player’s already');
+  assert.deepEqual([onItsWay?.label, onItsWay?.sub], ['De camí: Birra', 'Arriba ara']);
   assert.deepEqual(partPill(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP }))?.sub, 'La 23 · Passa a la barra', 'a pickup: walk');
   assert.equal(partPill(parts([beer({ readyAt: T(3) }), bikini({ readyAt: T(3) })])), null, 'the whole order: «La 23 és llesta!»');
   assert.equal(partPill(parts([beer(handed(4)), bikini()])), null, 'the ready part handed over: the pill goes');

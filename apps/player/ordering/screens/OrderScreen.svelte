@@ -222,8 +222,17 @@
     return { delay: 280, duration: 240, easing: cubicOut, css: (t) => `stroke-dashoffset: ${(1 - t).toFixed(3)}` };
   }
 
-  /** `part-headline`: the old words fade out as the new ones fade in, in the same place (200 ms; reduced, 160 ms). */
+  /**
+   * `part-headline`: the new words fade in where they go (200 ms; reduced, 160 ms) while the old ones fade out over them,
+   * taken out of the flow at once (`swapOut`), so the page's height changes once, never twice in a row.
+   */
   function swap(node: Element): TransitionConfig {
+    return { duration: motionAllowed(node) ? 200 : 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+  }
+
+  function swapOut(node: HTMLElement): TransitionConfig {
+    // Out of the flow at once, as inline styles: `position` can't be animated, so a keyframe would never apply it.
+    Object.assign(node.style, { position: 'absolute', insetInline: '0', top: '0' });
     return { duration: motionAllowed(node) ? 200 : 160, css: (t) => `opacity: ${t.toFixed(3)}` };
   }
 </script>
@@ -251,10 +260,11 @@
         <div class="order-page__paid" {@attach flyToChip} data-anim="paid-stamp"><Stamp label={O.paidStamp} color="green" icon="check" /></div>
       {/if}
       {#if steps}
-        {#if parts?.have}
-          <div class="order-page__rest" data-testid="order-rest">
+        {#if parts}
+          <!-- Kept (unseen) while the page is in parts and nothing is the player's yet, so its arrival moves nothing. -->
+          <div class="order-page__rest" data-testid={parts.have === null ? undefined : 'order-rest'} data-empty={parts.have === null || undefined} aria-hidden={parts.have === null || undefined}>
             <span class="order-page__rest-label">{O.partsRest}</span>
-            {#key parts.have}<span class="order-page__have" in:swap><Chip label={parts.have} color="green" variant="subtle" size="s" icon="check" /></span>{/key}
+            {#key parts.have}<span class="order-page__have" in:swap><Chip label={parts.have ?? O.partsHave(0, 0)} color="green" variant="subtle" size="s" icon="check" /></span>{/key}
           </div>
         {/if}
         <StatusSteps class="order-page__steps" steps={steps.steps} current={steps.current} color={steps.look.color} pattern={steps.look.pattern ?? 'none'} doneLabel={O.stepDone} />
@@ -262,10 +272,10 @@
       <p class="order-page__status" role="status" data-testid="order-status" data-parts={parts?.status ? true : undefined}>
         {#if parts?.status}
           <span class="order-page__swap order-page__headline" data-testid="order-headline">
-            {#key parts.status.headline}<span in:swap out:swap>{parts.status.headline}</span>{/key}
+            {#key parts.status.headline}<span in:swap out:swapOut>{parts.status.headline}</span>{/key}
           </span>
           <span class="order-page__swap order-page__sub" data-testid="order-sub">
-            {#key parts.status.sub}<span in:swap out:swap>{parts.status.sub}</span>{/key}
+            {#key parts.status.sub}<span in:swap out:swapOut>{parts.status.sub}</span>{/key}
           </span>
         {:else if status}{#key status}<span class="order-page__status-text">{status}</span>{/key}{/if}
       </p>
@@ -567,6 +577,10 @@
     display: inline-flex;
   }
 
+  .order-page__rest[data-empty] {
+    visibility: hidden;
+  }
+
   /* The headline and its sub-line, each crossfading in its own cell (`part-headline`). */
   .order-page__status[data-parts] {
     display: grid;
@@ -574,16 +588,21 @@
     width: 100%;
   }
 
+  /* The outgoing words leave the flow (`swapOut`) and fade over the incoming ones, in the same box. */
   .order-page__swap {
-    display: grid;
-  }
-
-  .order-page__swap > :global(*) {
-    grid-area: 1 / 1;
+    position: relative;
+    display: block;
     text-wrap: balance;
   }
 
+  .order-page__swap > :global(*) {
+    display: block;
+  }
+
+  /* Two lines kept for the sub-line, its usual length at 360 px: a shorter or longer one doesn't move the page. */
   .order-page__sub {
+    min-block-size: calc(2 * 1.35em);
+    line-height: 1.35;
     font-size: var(--text-md, 1rem);
     font-weight: var(--font-weight-normal, 600);
     color: var(--color-text-soft);

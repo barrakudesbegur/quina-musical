@@ -255,6 +255,11 @@ test("a part's `order.updated` replaces the order whole: the corner and the pill
   assert.equal(s.store.badge.kind === 'order' && s.store.badge.state, 'placed', 'collected; the rest still made');
   stream.handlers.onEvent({ type: 'order.ready', seq: 53, at: at(9), order: withLines(4, { readyAt: at(5), handedOver: { at: at(6) } }, { readyAt: at(9) }, { status: 'ready', readyAt: at(9) }) });
   assert.equal(s.store.readyNotice?.id, 'a', 'the rest ready: the pill again');
+  // Its page on screen (BarDrawer sets `viewing`): no banner mounts for it, not even for the frame before it's seen.
+  s.store.viewing = 'a';
+  assert.equal(s.store.readyNotice, null, 'the page on screen says it: no banner pushes it down');
+  s.store.viewing = null;
+  assert.equal(s.store.readyNotice?.id, 'a', 'away from its page (and not seen): the pill');
   assert.equal(s.fake.named('listOrders').length, 1, 'no gap: every version arrived');
 });
 

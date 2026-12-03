@@ -48,7 +48,7 @@ export const linesAt = (progress: OrderProgress, stage: LineStage): readonly Lin
 export interface PartPill {
   /** «Llest: Birra», «De camí: Birra». */
   readonly label: string;
-  /** «T’ho portaran · Bikini, després» («Arriba ara · …» on its way); a pickup's «La 23 · Passa a la barra». */
+  /** «T’ho portaran» («Arriba ara» on its way); a pickup's «La 23 · Passa a la barra». */
   readonly sub: string;
   /** «Comanda 23, una part llesta: Birra. Obre-la». */
   readonly aria: string;
@@ -61,11 +61,9 @@ export function partPill(order: Order): PartPill | null {
   if (!progress.partial) return null;
   const stage: LineStage = state === 'onItsWay' ? 'onItsWay' : 'ready';
   const names = namesOf(linesAt(progress, stage));
-  const making = linesAt(progress, 'making');
   // The pill names the part's stage as a delivery reads it («Llest»): short over the corner. A pickup's sub says to walk.
   const label = O.partOf(stage === 'onItsWay' ? O.stageOnItsWay : O.stageReady, names);
-  const brought = stage === 'onItsWay' ? O.pillPartArrives : O.pillPartBrought;
-  const sub = order.handover.kind === 'pickup' ? O.pillPartSubPickup(order.number) : O.pillPartSub(brought, making.length === 0 ? null : namesOf(making));
+  const sub = order.handover.kind === 'pickup' ? O.pillPartSubPickup(order.number) : stage === 'onItsWay' ? O.pillPartArrives : O.pillPartBrought;
   const word = O.cornerStates[stage === 'onItsWay' ? 'partOnItsWay' : 'partReady'];
   return { label, sub, aria: O.pillPartLabel(order.number, word, names) };
 }
