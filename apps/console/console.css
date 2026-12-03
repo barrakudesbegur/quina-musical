@@ -762,54 +762,6 @@
   color: var(--color-title);
 }
 
-/* The ring's state in words, under the song (Consola-Anell): a pale pill per state */
-.now-playing__chip {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  margin-top: 2px;
-  padding: 1px 9px;
-  border: var(--line-width) solid var(--color-line);
-  border-radius: var(--radius-pill);
-  background: var(--chip-bg, var(--color-chip));
-  color: var(--chip-text, var(--color-ink));
-  font-size: 0.8125rem;
-  font-weight: var(--font-weight-strong);
-}
-
-.now-playing__chip .icon {
-  width: 15px;
-  height: 15px;
-}
-
-.now-playing__chip[data-state='suspense'],
-.now-playing__chip[data-state='paused'] {
-  --chip-bg: var(--color-gold-subtle);
-}
-
-.now-playing__chip[data-state='manual'] {
-  --chip-bg: var(--color-orange);
-  --chip-text: #ffffff;
-}
-
-.now-playing__chip[data-state='talk'] {
-  --chip-bg: var(--color-cyan-subtle);
-}
-
-.now-playing__chip[data-state='stay'] {
-  --chip-bg: var(--color-purple-subtle);
-}
-
-.now-playing__chip[data-state='checking'] {
-  --chip-bg: var(--color-green-subtle);
-}
-
-.now-playing__chip[data-state='checkFailed'] {
-  --chip-bg: var(--color-red-subtle);
-}
-
 /* Hold music (navy, a blue note), the pause's (a gold note) or a failed Check's error music (red) */
 /* «Ara sona» and «Següent» are the design system's SongTile (`feature`, `compact`; packages/ui/components/
    song-tile.css): the console sizes them here. Hold, pause or error music shows the note on its tile. */

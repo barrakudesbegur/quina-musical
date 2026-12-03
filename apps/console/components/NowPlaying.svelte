@@ -1,7 +1,9 @@
 <!--
   Now playing: the cover, title and artist, and the ring that shows what happens next (NowRing, from
   logic/now-ring.ts): the auto-advance countdown, a Spin, a Suspense, "press Següent", or why the show waits.
-  Under the artist, a chip says that state in words (with how long a Hold or pause has lasted). No line names
+  No chip under the artist says that state again (the questions page's Q30, the user's note: "Remove the chip. the play
+  status already shows that it is in parlem. Do the same for other states that are already in the play status"): the
+  ring shows every one, and a Hold's time is in its button's corner. No line names
   who started the last Spin (the user's F15, 29 Nov: it was useless, and read «automàtic» for their own presses). While Hold music (or a failed Check's error music)
   plays instead of the song, the panel names that music instead: its fail song by its name and cover once the room hears it
   (F77), else by its kind. While a throw song plays with no song and no playlist
@@ -10,14 +12,11 @@
 -->
 <script lang="ts">
   import { CONSOLE } from '../config.ts';
-  import { formatCountdown } from '../../../packages/rules/time.ts';
   import { getConsole } from '../context.ts';
-  import { elapsedSec } from '../logic/countdown.ts';
   import { nowRing } from '../logic/now-ring.ts';
   import { celebrationBed, holdMusicNamed, soloThrow } from '../logic/now-line.ts';
   import { S } from '../strings.ts';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
-  import Icon from './Icon.svelte';
   import NowRing from './NowRing.svelte';
   import ThrowChip from './ThrowChip.svelte';
   import { registerMorphRoot } from '../morph.ts';
@@ -42,31 +41,6 @@
    *  the engine says which; until then «Música de celebració»). */
   const bed = $derived(snap && !music ? celebrationBed(snap) : null);
   const song = $derived(snap?.current ?? (bed?.kind === 'song' || bed?.kind === 'playlist' ? bed : null));
-  const since = $derived(ring?.sinceMs != null ? formatCountdown(elapsedSec(ring.sinceMs, model.show.now)) : '0:00');
-  const chip = $derived.by(() => {
-    if (!ring) return null;
-    const C = S.nowPlaying.ring.chip;
-    switch (ring.state) {
-      case 'suspense':
-      case 'manual':
-      case 'checkFailed':
-        return C[ring.state];
-      case 'talk':
-        // After a Review was discarded the round is back in plain Parlem, and the ring says why (D122, D142).
-        return snap?.hold?.reason === 'discarded' ? C.discarded : C.talk(since);
-      case 'stay':
-      case 'paused':
-        return C[ring.state](since);
-      case 'checking':
-        return C.checking(ring.cardId);
-      case 'lastStanding':
-        return C.lastStanding(ring.cardId);
-      case 'finaleWinner':
-        return ring.cardId === null ? null : S.finale.ringWinner(ring.cardId);
-      default:
-        return null;
-    }
-  });
 </script>
 
 {#if snap && ring}
@@ -92,13 +66,6 @@
           <h2 class="panel__label" id="{uid}-title"><span class="visually-hidden">{S.nowPlaying.title}</span><ThrowChip song={thrown.song} /></h2>
         {:else}
           <h2 class="visually-hidden" id="{uid}-title">{S.nowPlaying.title}</h2>
-        {/if}
-      {/snippet}
-      {#snippet meta()}
-        {#if chip}
-          <p class="now-playing__chip" data-state={ring.state}>
-            {#if ring.state === 'manual'}<Icon name="next" />{:else if ring.state === 'lastStanding'}<Icon name="claim" />{:else if ring.state === 'finaleWinner'}<Icon name="star" />{/if}<span>{chip}</span>
-          </p>
         {/if}
       {/snippet}
       {#snippet trailing()}

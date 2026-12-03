@@ -46,9 +46,9 @@ test('manual: auto-advance off asks for Següent; the final Phase no longer does
   assert.deepEqual([waiting.state, waiting.badge], ['waiting', 'auto']);
 });
 
-test('Parlem and Aguanta: a Hold by its mode, with since and whether Hold music took over', () => {
+test('Parlem and Aguanta: a Hold by its mode, and whether Hold music took over', () => {
   const talk = ring(fixture('hold'));
-  assert.deepEqual([talk.state, talk.badge, talk.sinceMs, talk.holdMusic], ['talk', 'talk', NOW - 12_000, false]);
+  assert.deepEqual([talk.state, talk.badge, talk.holdMusic], ['talk', 'talk', false]);
   const s = fixture('hold');
   const long = ring({ ...s, holdMusic: true, hold: { ...s.hold!, holdMusic: true } });
   assert.deepEqual([long.state, long.holdMusic], ['talk', true]);
@@ -58,12 +58,12 @@ test('Parlem and Aguanta: a Hold by its mode, with since and whether Hold music 
   assert.equal(older.state, 'talk', 'an older engine without `ducked` is Parlem');
 });
 
-test('a Check in progress names its card; a failed Check plays error music until Resume', () => {
+test('a Check in progress; a failed Check plays error music until Resume', () => {
   const check = ring(fixture('check'));
-  assert.deepEqual([check.state, check.badge, check.cardId], ['checking', 'held', 57]);
+  assert.deepEqual([check.state, check.badge], ['checking', 'held']);
   const s = fixture('hold');
   const claim = ring({ ...s, hold: { ...s.hold!, reason: 'claim' } });
-  assert.deepEqual([claim.state, claim.cardId], ['checking', null], 'a Claim hold with no Check yet');
+  assert.equal(claim.state, 'checking', 'a Claim hold with no Check yet');
   const failed = ring({ ...s, hold: { ...s.hold!, reason: 'checkFailed', holdMusic: true } });
   assert.deepEqual([failed.state, failed.badge, failed.holdMusic], ['checkFailed', 'held', true]);
 });
@@ -79,7 +79,7 @@ test('a Claim hold through the Celebration is not a Check, nor Parlem until the 
 
 test('the technical pause wins over everything, with Hold music and no badge', () => {
   const p = ring(fixture('pause'));
-  assert.deepEqual([p.state, p.badge, p.sinceMs, p.holdMusic], ['paused', null, NOW - 30_000, true]);
+  assert.deepEqual([p.state, p.badge, p.holdMusic], ['paused', null, true]);
 });
 
 test('every fixture maps to a known state', () => {
@@ -99,7 +99,7 @@ test('modeBadge: auto or off, the same in the final Phase (D387)', () => {
 
 test("the Desgraciat's last card standing: the ring points at its Check, not at Següent", () => {
   const last = ring(fixture('desgraciatLast'));
-  assert.deepEqual([last.state, last.badge, last.cardId], ['lastStanding', 'final', 57]);
+  assert.deepEqual([last.state, last.badge], ['lastStanding', 'final']);
   const many = ring(fixture('desgraciat'));
   assert.notEqual(many.state, 'lastStanding', 'more than one standing: the usual states');
   const spin = fixture('desgraciatLast');

@@ -27,8 +27,8 @@
   const LONG = { songId: LONG_ID, title: FIXTURE_SONGS[LONG_ID]?.[0] ?? '', artist: FIXTURE_SONGS[LONG_ID]?.[1] ?? '' };
   const now = Date.now();
 
-  /** A fixture's state at `now`, its playing song (or its next one) the long title. */
-  function stub(fixture: string, { current = false, next = false }: { current?: boolean; next?: boolean } = {}) {
+  /** A fixture's state at `now`, its playing song (or its next one) the long title; `autoOff`: auto-advance off. */
+  function stub(fixture: string, { current = false, next = false, autoOff = false }: { current?: boolean; next?: boolean; autoOff?: boolean } = {}) {
     const script = FIXTURES[fixture]?.(now);
     if (!script) throw new Error(`ds: no fixture ${fixture}`);
     const base = script.state as FullState;
@@ -36,6 +36,7 @@
       ...base,
       ...(current && base.current ? { current: { ...base.current, ...LONG } } : {}),
       ...(next && base.next ? { next: { ...base.next, ...LONG } } : {}),
+      ...(autoOff ? { autoAtMs: null, game: { ...base.game, autoAdvance: false } } : {}),
     };
     return { show: { state, flow: flowOf(state), now, demo: true } };
   }
@@ -72,7 +73,9 @@
   const NOW_PLAYING = [
     { caption: 'in play, auto-advance counting down to the next Spin, «+7 s» at the ring’s bottom-right: the Spin’s length (F17); the long title stops at two lines (R9)', model: stub('play', { current: true }) },
     { caption: 'a Spin landing: its seconds in the ring’s centre, the dashes turning (F17; no chip, F14; no line names who started it, F15)', model: stub('spin', { current: true }) },
-    { caption: 'Parlem (a Hold): the music low, the ring’s pause bars and how long it has lasted, «+7 s» for the Spin Següent starts', model: stub('hold', { current: true }) },
+    { caption: 'Parlem (a Hold): the ring’s cyan with its pause bars and the mic badge, «+7 s» for the Spin Següent starts; no chip under the song says it again (Q30), and how long it has lasted is in Parlem’s corner', model: stub('hold', { current: true }) },
+    { caption: 'Aguanta: the ring’s purple with its pause bars and the hand badge, no chip (Q30)', model: stub('stay', { current: true }) },
+    { caption: 'auto-advance off: the ring’s breathing «press Següent» disc and its badge, no chip (Q30)', model: stub('play', { current: true, autoOff: true }) },
     { caption: 'the round’s Hold after a fail: «Música d’error», by its kind until the room hears its fail song', model: failHoldStub(false) },
     { caption: 'the same Hold once its fail song comes in: its name and cover (F77; the cover comes from the relay)', model: failHoldStub(true) },
     { caption: 'Parlem cancelled the Spin out of a Line’s Celebration on the victory track, which comes back (D367): «Música de celebració» until the room hears it, never «No sona cap cançó»', model: afterCelebrationStub(false) },

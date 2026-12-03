@@ -34,8 +34,8 @@ test('«Nova partida» points at the doors’ button: no click on the show page 
   assert.doesNotMatch(S.tests.resetNote, /finestra del show/);
 });
 
-test('a Spin has no chip under the song (the user, F14): «Girant · aterra en N s» repeated the countdown beside it', () => {
-  assert.equal('spinning' in S.nowPlaying.ring.chip, false);
+test('no state has a chip under the song (the user, F14 for a Spin, Q30 for every state): the ring beside it shows the state', () => {
+  assert.equal('chip' in S.nowPlaying.ring, false);
 });
 
 test('the next song shows no «N s per aterrar» (the user, F17): the landing countdown is in the ring by «Ara sona»', () => {

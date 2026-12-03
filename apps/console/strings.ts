@@ -136,7 +136,8 @@ export const S = {
     holdMusic: "Música d'espera",
     errorMusic: "Música d'error",
     seconds,
-    /** The ring by the song (logic/now-ring.ts): its spoken label, its corner badge and the chip under the song. */
+    /** The ring by the song (logic/now-ring.ts): its spoken label and its corner badge. No chip under the song says its
+     *  state again (the user's F14 for a Spin, Q30 for every state): the ring shows it. */
     ring: {
       label: {
         auto: (s: number) => `Següent automàtic en ${s} ${s === 1 ? 'segon' : 'segons'}`,
@@ -156,18 +157,6 @@ export const S = {
         value: (s: number) => `+${s}`,
         unit: ' s',
         label: (s: number) => `El gir durarà uns ${s} ${s === 1 ? 'segon' : 'segons'}`,
-      },
-      /** No chip while a Spin runs (the user's F14, 29 Nov): the ring counts down to the landing by itself. */
-      chip: {
-        suspense: 'Suspens obert · deixa anar per aterrar',
-        manual: 'Manual · prem «Següent»',
-        lastStanding: (cardId: number | null) => (cardId === null ? "Últim cartró dempeus · comprova'l" : `Últim cartró dempeus · comprova el #${cardId}`),
-        talk: (since: string) => `Parlem · des de fa ${since}`,
-        stay: (since: string) => `Aguanta · des de fa ${since}`,
-        checking: (cardId: number | null) => (cardId === null ? 'Comprovant un cartró' : `Comprovant el cartró #${cardId}`),
-        checkFailed: 'Cap cartró vàlid · prem «Següent»',
-        discarded: 'Cartró descartat',
-        paused: (since: string) => `Pausa · des de fa ${since}`,
       },
     },
   },
@@ -423,7 +412,6 @@ export const S = {
     /** Enrere's note while the last landing's fallen are shown: it undoes the whole landing (D183). */
     backNote: 'els torna a dempeus',
     /** The ring and the next-song panel once the finale has its winner. */
-    ringWinner: (id: number) => `Últim cartró dempeus · #${id}`,
     ringLabel: 'La final té guanyador: no aterra cap més cançó fins que premeu «Celebrem!»',
     nextDone: "Ja no n'aterra cap: la final s'ha acabat.",
   },

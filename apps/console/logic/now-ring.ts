@@ -3,7 +3,8 @@
 // the user's F17), shows the coming Spin's length at its bottom-right while a song plays («+7 s»), counts a Suspense down to its
 // auto-release, says "press Següent" when nothing will advance by itself, and shows why the show is waiting
 // (Parlem, Aguanta, a Check, a failed Check, a technical pause). A badge on its corner names the mode (auto,
-// auto off, the Desgraciat's end, Parlem, Aguanta, held), and a chip under the song says the state in words.
+// auto off, the Desgraciat's end, Parlem, Aguanta, held). No chip under the song says the state again (the user's Q30):
+// the ring is where it shows, NowLine's small one too.
 // Pure: the snapshot, its show-flow fields and the clock come in as arguments.
 import type { ShowState } from '@quina/protocol';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
@@ -50,12 +51,8 @@ export interface RingView {
   /** What the ring empties to (auto, autoLast, spinning, suspense); null otherwise. */
   countdown: Countdown | null;
   badge: RingBadge;
-  /** When the Hold or the pause started, for "des de fa 0:42"; null when not waiting. */
-  sinceMs: number | null;
   /** Hold music (or the error music of a failed Check) plays instead of the song. */
   holdMusic: boolean;
-  /** The card being checked (state checking), when known. */
-  cardId: number | null;
   /** The coming Spin's length, in whole seconds, for the ring's bottom-right («+7 s», the user's F17): while a song
    *  plays in a round, the Queue has a next one and no Spin runs yet; null otherwise. When the Spin starts it becomes the
    *  countdown to the landing, in the centre. It is the Spin the engine has already planned (`comingSpin`: the plan its
@@ -102,22 +99,20 @@ export function nowRing(input: RingInput): RingView {
 }
 
 function ringState({ state, flow, nowMs, lastSec }: RingInput): Omit<RingView, 'spinSec'> {
-  const base = { countdown: null, sinceMs: null, holdMusic: state.holdMusic, cardId: null };
-  if (flow.pause) return { ...base, state: 'paused', badge: null, sinceMs: flow.pause.sinceMs, holdMusic: true };
+  const base = { countdown: null, holdMusic: state.holdMusic };
+  if (flow.pause) return { ...base, state: 'paused', badge: null, holdMusic: true };
 
   if (state.status === 'hold' && state.hold) {
-    const sinceMs = state.hold.sinceMs;
-    if (state.hold.reason === 'checkFailed') return { ...base, state: 'checkFailed', badge: 'held', sinceMs, holdMusic: true };
+    if (state.hold.reason === 'checkFailed') return { ...base, state: 'checkFailed', badge: 'held', holdMusic: true };
     // A Claim's Hold lasts through the Celebration too: only a Check in progress reads as checking.
-    const checkingClaim = flow.claims.find((c) => c.status === 'checking') ?? null;
-    if (flow.check || checkingClaim || (state.hold.reason === 'claim' && !flow.celebration)) {
-      return { ...base, state: 'checking', badge: 'held', sinceMs, cardId: flow.check?.cardId ?? checkingClaim?.cardId ?? null };
+    if (flow.check || flow.claims.some((c) => c.status === 'checking') || (state.hold.reason === 'claim' && !flow.celebration)) {
+      return { ...base, state: 'checking', badge: 'held' };
     }
     const mode = activeHoldMode(state);
     // The show flow's own Hold (a round's intro, the Interval, the end, a Celebration without its Parlem) is no Parlem
     // (whats-left 2.3): the scene's music plays and the ring waits.
     if (mode === null) return { ...base, state: 'waiting', badge: null };
-    return { ...base, state: mode, badge: mode, sinceMs, holdMusic: state.holdMusic || state.hold.holdMusic };
+    return { ...base, state: mode, badge: mode, holdMusic: state.holdMusic || state.hold.holdMusic };
   }
 
   const badge = modeBadge(state);
@@ -125,10 +120,10 @@ function ringState({ state, flow, nowMs, lastSec }: RingInput): Omit<RingView, '
   if (state.status === 'transition') return { ...base, state: 'spinning', badge, countdown: landingCountdown(state, nowMs) };
 
   // The finale's winner waits for the cue, like the default action; while the finale is on, its finalists decide.
-  if (state.finale?.winner && !state.finale.cued) return { ...base, state: 'finaleWinner', badge: 'final', cardId: state.finale.winner.cardId };
+  if (state.finale?.winner && !state.finale.cued) return { ...base, state: 'finaleWinner', badge: 'final' };
   // The Desgraciat's last card standing: the ring points at the Check, like the default action does, only while the
   // round is played (it goes with the round: not in its Celebration).
-  if (state.scene === 'play' && state.round.kind === 'desgraciat' && !state.finale && state.standing?.count === 1) return { ...base, state: 'lastStanding', badge: 'final', cardId: state.standing.cardIds?.[0] ?? null };
+  if (state.scene === 'play' && state.round.kind === 'desgraciat' && !state.finale && state.standing?.count === 1) return { ...base, state: 'lastStanding', badge: 'final' };
 
   const why = autoAdvanceStatus(state);
   if (why === 'running') {
