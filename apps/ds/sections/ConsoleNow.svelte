@@ -48,9 +48,9 @@
     { caption: 'the Break’s «Ara sona» at about the tablet’s column (1180 × 820): the song keeps its 12rem, so «Descans | Pausa» and «Salta la cançó» go together under it, the skip still at the picker’s right (F49); one line each, cut with an ellipsis', model: breakStub('interval'), panel: 'music', look: null },
     { caption: '«Llançament» playing over it: its cover, and its chip starting the artist’s line, so the panel keeps its height; the skip hides and keeps its place (F48)', model: breakStub('intervalThrow'), panel: 'music', look: null },
     { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time', look: null },
-    { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57)', model: breakStub('interval'), panel: 'prizes', look: null },
+    { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57). No tabs under it in the Break either (Q25): on the tablet it takes the rest of the column', model: breakStub('interval'), panel: 'prizes', look: null },
     { caption: 'on a wider column all on one row; press «Salta la cançó»: busy, its three dots take its icon’s place, so it never changes its size nor moves the row (music-skip)', model: breakStub('interval', { pressable: true }), panel: 'music', look: 'wide' },
-    { caption: 'the prizes with less room than they need (the tablet’s Break): they scroll inside the panel, fading out at an edge with more beyond it (list-fade), never cut silently', model: breakStub('interval'), panel: 'prizes', look: 'short' },
+    { caption: 'the prizes with less room than they need (a short tablet column, or under Pausa’s panel): they scroll inside the panel, fading out at an edge with more beyond it (list-fade), never cut silently', model: breakStub('interval'), panel: 'prizes', look: 'short' },
   ] as const;
 
   /** The round's Hold after a fail (`checkFailed`), its fail song playing, named once heard (F77, `holdMusicTrack`). */

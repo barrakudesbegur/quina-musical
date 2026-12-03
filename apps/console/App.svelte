@@ -4,8 +4,9 @@
   - landscape: the header's three panels across the top; the scene's panels in a column on the left, the
     helpers' tabs filling the rest of it; the action cluster on the right. A round's Shuffle, and the wait for its
     first song after it, look exactly like the play screen that follows (the user's F60, 30 Nov): no panel of their own.
-    In a break the column is «Ara sona», the Break's time and the next round's prizes, with the tabs' only usable one
-    Efectes (F50, F54); at a round's intro, «Ara sona» and its prizes, with no tabs (F57, F58). The playback opens the column on every
+    In a break the column is «Ara sona», the Break's time and the next round's prizes, with no tabs (F50; the questions
+    page's Q25, the user's (b): the Efectes pads are the cluster's); at a round's intro, «Ara sona» and its prizes, with
+    no tabs either (F57, F58). The playback opens the column on every
     screen (D196): «Ara sona», one panel (IntervalMusic while the breaks', Pausa's or the end's playlist plays, also at
     the doors; else NowPlaying, which names a throw song playing on its own; in play both, the ring being NowPlaying's),
     and in one line (NowLine) where the full panel has no room: over Cerca while its box has the focus, and at the top
@@ -100,8 +101,6 @@
   const panels = $derived(snap ? nowPanels(snap, flow.scene) : null);
   const board = $derived(model.pad ? 'pad' : model.finalePad ? 'finalePad' : snap !== null && flow.scene === 'check' ? 'check' : 'play');
   const openPad = () => model.openPad();
-  /** The Break's tabs (F54): only Efectes is usable, the others disabled (HelperTabs' `only`). */
-  const BREAK_TABS = ['effects'] as const;
   let menuOpen = $state(false);
   /** The menu opened by the no-cards banner, for «Cartrons venuts» (D335). */
   let menuSpotCards = $state(false);
@@ -190,9 +189,9 @@
       {/if}
       {#if snap}
         <NowLine />
-        <!-- No tabs at a round's intro (F58: its prizes take the column); in a break only Efectes is usable (F54). -->
-        {#if !(flow.scene === 'roundStart' && flow.intro)}
-          <HelperTabs only={flow.scene === 'interval' ? BREAK_TABS : null} />
+        <!-- No tabs at a round's intro (F58) nor in a break (Q25): the prizes take the column, the pads are the cluster's. -->
+        {#if !(flow.scene === 'roundStart' && flow.intro) && flow.scene !== 'interval'}
+          <HelperTabs />
         {/if}
       {/if}
     </main>

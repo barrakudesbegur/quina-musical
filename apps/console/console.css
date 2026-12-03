@@ -3679,8 +3679,8 @@
 
 /* ---- interval, round start ------------------------------------------------------------------------------ */
 /* The prizes to announce (RoundPrizes, F53, F57): in a break under the Break's time (IntervalPanel, its own styles), it
-   takes the room the tabs leave it, its tickets scrolling inside it instead of the column pushing the tabs off the
-   screen (1194 × 834) */
+   takes the rest of the column, as at a round's intro (no tabs in either: F58, Q25), its tickets scrolling inside it
+   instead of the column scrolling (1194 × 834) */
 @media (orientation: landscape) and (min-width: 48rem) {
   /* It shrinks no further than 6rem of its list (the tickets' tops, clear of list-fade's 2.5rem) and its padding and
      border (the Panel's: --space-3 a side, --panel-border): under Pausa's panel it was a bare 32 px strip at
@@ -3690,8 +3690,8 @@
     min-height: calc(6rem + 2 * (var(--space-3) + var(--panel-border)));
   }
 
-  /* A round's intro has no tabs under it (F58): its prizes take the rest of the column */
-  .console[data-scene='roundStart'] .console__main > .round-prizes {
+  /* A round's intro and a break have no tabs under them (F58, Q25): the prizes take the rest of the column */
+  .console:is([data-scene='roundStart'], [data-scene='interval']) .console__main > .round-prizes {
     flex: 1 1 auto;
   }
 
