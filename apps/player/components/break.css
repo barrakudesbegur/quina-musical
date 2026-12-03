@@ -1,0 +1,334 @@
+/*
+ * The phone's Break page (BreakPage; Q38, 3 Dec): «Descans» with its nino, the countdown card (the framed cyan Ring,
+ * «Següent», the round's name, when it should start), the coming round's card and its price, the phone's cards folded
+ * in a disclosure, the sponsors' stickers. The game look's pieces: Londrina only for the big words, the night panel
+ * (inked, its top shine, the piece's drop), the gold price tag. Motion (ANIMATIONS.md): `break-page` (the blocks rise in,
+ * one after another, as the Break starts), `break-minute` (the ring's number ticks), `break-now` («Ara» breathes),
+ * `break-cards` (the disclosure's chevron turns and, where the browser can, its content opens to its height). Moving
+ * parts only under no-preference and the phone's full motion (D209 principle 5); the fades run either way.
+ */
+
+@layer app {
+/* ---- the page: its blocks one under another; the shell's generic section spacing is the gap here ---------------- */
+.break {
+  display: grid;
+  gap: var(--space-5);
+  padding-bottom: var(--space-4);
+}
+
+/* `break-page`: as the Break starts, each block fades in after the one above it (--i, 60 ms apart). Opening the app in
+   a Break paints it as it is (.player[data-booting] stops every transition). */
+.break > * {
+  transition:
+    opacity 320ms var(--ease-out) calc(var(--i, 0) * 60ms),
+    translate 320ms var(--ease-out) calc(var(--i, 0) * 60ms);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player:where([data-motion='full']) .break > * {
+    @starting-style {
+      translate: 0 0.75rem;
+    }
+  }
+}
+
+/* Reduced motion: the blocks fade in together, quicker. */
+@media (prefers-reduced-motion: reduce) {
+  .break > * {
+    transition-duration: 200ms;
+    transition-delay: 0ms;
+  }
+}
+
+.player:where([data-motion='reduced']) .break > * {
+  transition-duration: 200ms;
+  transition-delay: 0ms;
+}
+
+/* ---- «Descans» and the Break's nino (one per round, NINO_FOR) -------------------------------------------------- */
+.break__head {
+  position: relative;
+  min-height: var(--player-sticker-sm);
+  display: grid;
+  align-items: center;
+}
+
+.break__head > .break__title {
+  margin: 0;
+  padding-right: calc(var(--player-sticker-sm) + var(--space-2));
+  font-size: var(--player-text-hero);
+  color: var(--color-text-soft);
+  text-wrap: balance;
+}
+
+.break__head > .break__nino {
+  --nino-size: calc(var(--player-sticker-sm) * 1.15);
+  position: absolute;
+  top: calc(var(--space-3) * -1);
+  right: 0;
+}
+
+/* ---- the countdown card: the ring at its left, the coming round at its right ---------------------------------- */
+.break__clock {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: var(--line-width-bold) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shine-panel),
+    var(--shadow-piece);
+}
+
+/* The projector's Break ring at the phone's size (ring.css › framed: the number in outlined Londrina, the unit in the
+   arc's cyan under it); a 360 px phone keeps it whole beside the round's name. */
+.break__clock > .break__ring {
+  display: grid;
+  width: clamp(6.5rem, 30vw, 7.75rem);
+  aspect-ratio: 1;
+  margin: 0;
+  --ring-value-size: 3.25rem;
+  --ring-value-stroke: 5px;
+  --ring-value-drop: 3px;
+}
+
+.break__ring .ring__value {
+  line-height: 0.9;
+}
+
+.break__ring .ring__unit {
+  font-size: var(--text-md);
+}
+
+/* «ARA»: three letters, as big as the plate holds them */
+.break__ring .ring__value[data-long] {
+  font-size: 2.125rem;
+}
+
+/* `break-minute`: a new number ticks in (1.08 → 1), as the projector's `interval-rotate`; `break-now`: «Ara» breathes
+   (1 → 1.08), calm, until the round starts or the end moves later. */
+@media (prefers-reduced-motion: no-preference) {
+  .player:where([data-motion='full']) .break__ring .ring__value {
+    animation: break-minute 300ms var(--ease-out);
+  }
+
+  .player:where([data-motion='full']) .break__ring[data-now] .ring__value {
+    animation: break-now 1.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes break-minute {
+  from {
+    scale: 1.08;
+  }
+}
+
+@keyframes break-now {
+  to {
+    scale: 1.08;
+  }
+}
+
+.break__clock > .break__next {
+  margin: 0;
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.break__next > :is(.break__kicker, .break__round, .break__when) {
+  margin: 0;
+}
+
+.break__round {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+  /* the round's name on one or two lines, smaller in a narrow card («Quina del Desgraciat» on a 360 px phone) */
+  font-size: clamp(1.5rem, 15cqi, 2.125rem);
+  line-height: 1;
+  color: var(--color-accent);
+  letter-spacing: var(--title-tracking-sm);
+  -webkit-text-stroke: var(--title-stroke-sm) var(--color-line);
+  paint-order: stroke fill;
+  text-shadow: var(--title-drop-sm);
+  text-wrap: balance;
+}
+
+.break__round > .round-mark {
+  flex: none;
+}
+
+.break__when {
+  font-size: var(--text-md);
+  line-height: 1.25;
+  color: var(--color-text-soft);
+  text-wrap: pretty;
+}
+
+/* ---- the coming round's card and its price: the MiniCard, its name, the gold tag ------------------------------- */
+.break__price > .break__price-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-right: var(--space-3);
+}
+
+.break__price-type {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-strong);
+  line-height: 1.15;
+  color: var(--color-text);
+  text-wrap: balance;
+}
+
+/* E6's tag at the phone's size: its pieces scaled down from the projector's (price-tag.css's variables) */
+.break__price-row > .break__price-tag {
+  flex: none;
+  --price-size: 2.25rem;
+  --price-stroke: 5px;
+  --price-drop: 3px;
+  --price-border: 3px;
+  --price-radius: 0.875rem;
+  --price-edge: 5px;
+  --price-gloss: 3px;
+  --price-shadow: 4px;
+  --price-pad: 0 0.625rem 0.25rem 1.375rem;
+  --price-hole: 0.5rem;
+  --price-tilt: 6deg;
+}
+
+/* ---- the phone's cards, folded (`break-cards`): a night panel whose row opens the two lists -------------------- */
+.break__cards {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: var(--line-width-bold) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shine-panel),
+    var(--shadow-piece);
+}
+
+.break__cards > .break__cards-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  list-style: none;
+  cursor: pointer;
+  border-radius: calc(var(--radius-lg) - var(--line-width-bold));
+  -webkit-tap-highlight-color: transparent;
+}
+
+.break__cards-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* the chevron points at the words, closed; down, open */
+.break__cards-summary > .icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-accent);
+}
+
+.break__cards[open] > .break__cards-summary > .icon {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player:where([data-motion='full']) .break__cards-summary > .icon {
+    transition: rotate 200ms var(--ease-out);
+  }
+}
+
+.break__cards-title {
+  flex: 1;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-strong);
+}
+
+.break__cards-count {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-strong);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+.break__cards > .break__cards-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+.break__cards-body > .break__cards-heading {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.break__cards-body > .break__cards-heading + .break__tiles + .break__cards-heading {
+  margin-top: var(--space-2);
+}
+
+/* the cards' headers alone, three to a row, as Cartrons' resting cards (tiles.css) */
+.break__tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+/* Opening slides the content to its height where the browser can animate to `auto` (Chrome); elsewhere it opens at
+   once. ::details-content alone in its rule: a browser without it drops only this rule. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .player:where([data-motion='full']) .break__cards::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+      transition:
+        block-size 240ms var(--ease-out),
+        content-visibility 240ms;
+      transition-behavior: allow-discrete;
+    }
+
+    .player:where([data-motion='full']) .break__cards:not([open])::details-content {
+      block-size: 0;
+    }
+  }
+}
+
+/* ---- «Instal·la l'app» after the cards, the empty state, the sponsors ----------------------------------------- */
+.break__end > .install-prompt {
+  margin: 0;
+}
+
+.break__empty > .empty-cards {
+  padding-block: var(--space-4);
+}
+
+.break__sponsors > .sponsor-list {
+  margin-top: var(--space-3);
+}
+}

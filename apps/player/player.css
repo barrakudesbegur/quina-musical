@@ -108,11 +108,11 @@
   --player-back-badge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%23FFF6E5' stroke='%2317132B' stroke-width='4'/%3E%3Cpath d='M17 26V13l9-2v12' fill='none' stroke='%2317132B' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='14.5' cy='26' r='3' fill='%2317132B'/%3E%3Ccircle cx='23.5' cy='23.5' r='3' fill='%2317132B'/%3E%3C/svg%3E");
 
   /* the ninos stickers (flat colour, white sticker border), by screen: each one the first of its moment's pool
-     (packages/ui/concepts.ts › NINO_FOR); NowPanel swaps the round's, the Break's and the stand-up's per round (#86) */
+     (packages/ui/concepts.ts › NINO_FOR); NowPanel swaps the round's and the stand-up's per round, and the Break's page
+     draws its own (BreakPage, #86) */
   --player-sticker-shadow: drop-shadow(0 6px 0 rgb(10 14 38 / 0.55));
   --player-sticker-welcome: url('../../packages/ui/assets/ninos/nino-sentat.svg');
   --player-sticker-round: url('../../packages/ui/assets/ninos/nino-afro.svg');
-  --player-sticker-interval: url('../../packages/ui/assets/ninos/nino-sardana.svg');
   --player-sticker-after: url('../../packages/ui/assets/ninos/nino-fent-una-torre.svg');
   --player-sticker-pause: url('../../packages/ui/assets/ninos/nino-meditant.svg');
   --player-sticker-legacy: url('../../packages/ui/assets/ninos/nino-confeti.svg');
@@ -190,7 +190,6 @@
 .reel__title,
 .player-card__name,
 .now__when,
-.now__next,
 .check-strip__text,
 .now__summary-title,
 /* (the Pause's title is the generic Notice's scene title, notice.css) */
@@ -482,9 +481,10 @@
   color: var(--color-text);
 }
 
-/* Before the Game and as a round starts, the home screen's big heading already says it: the header keeps its title
-   for screen readers only. */
+/* Before the Game, in a Break and as a round starts, the home screen's big heading already says it (in a Break, the
+   Break page's «Següent» card names the coming round: Q38): the header keeps its title for screen readers only. */
 .player[data-scene='before'] .app-header__title,
+.player[data-scene='interval'] .app-header__title,
 .player[data-scene='roundStart'] .app-header__title {
   position: absolute;
   width: 1px;
@@ -802,8 +802,7 @@
   margin-top: var(--space-5);
 }
 
-.now__bye,
-.now__countdown {
+.now__bye {
   color: var(--color-text-soft);
 }
 
@@ -1179,34 +1178,6 @@
   -webkit-text-stroke: var(--title-stroke-sm) var(--color-line);
   paint-order: stroke fill;
   text-shadow: var(--title-drop-sm);
-}
-
-/* The Interval: "Mitja part", the countdown, the next round's prizes and the last round's (won or not, never by whom). */
-.now[data-scene='interval']::before {
-  content: '';
-  position: absolute;
-  top: calc(var(--space-2) * -1);
-  right: 0;
-  width: var(--player-sticker-sm);
-  height: calc(var(--player-sticker-sm) * 1.25);
-  background-image: var(--player-sticker-interval);
-  transform: rotate(5deg);
-}
-
-.now[data-scene='interval'] > .now__heading {
-  padding-right: calc(var(--player-sticker-sm) + var(--space-2));
-  color: var(--color-text-soft);
-}
-
-.now__next {
-  font-size: 2.25rem;
-  line-height: 1;
-  color: var(--color-accent);
-}
-
-.now__countdown {
-  font-size: 1.375rem;
-  font-weight: var(--font-weight-strong);
 }
 
 /* After the Game: thanks, and every round's prizes that were won. */

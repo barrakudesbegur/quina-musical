@@ -35,13 +35,8 @@ export function joinCa(items: readonly (string | number)[]): string {
   return `${parts.slice(0, -1).join(', ')} i ${parts[parts.length - 1]}`;
 }
 
-/** A card type's price: "2 €", "2,50 €"; null when it isn't set. */
-export function priceLabel(cents: number | null): string | null {
-  if (cents === null || !Number.isFinite(cents) || cents < 0) return null;
-  const whole = Math.floor(cents / 100);
-  const rest = Math.round(cents % 100);
-  return rest ? `${whole},${String(rest).padStart(2, '0')} €` : `${whole} €`;
-}
+/** A card type's price: "2 €", "2,50 €" (the phone's Break writes it the same: packages/ui/data/card-types.ts). */
+export { priceLabel } from '../../packages/ui/data/card-types.ts';
 
 /** What a rough countdown says. `start`: before the Game; `back`: the Interval. */
 export type CountdownContext = 'start' | 'back';

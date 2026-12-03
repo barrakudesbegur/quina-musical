@@ -83,6 +83,18 @@ const DEMO_LOGOS: Readonly<Record<string, string>> = {
   'restaurant-port': demoLogo(100, 140, '#0F6E8C', 'PORT'),
 };
 
+/** The Break's end moved to `ms` from now (the console's «Acaba a les»), for the Break page's demos. */
+const breakEndsIn = (ms: number) => (s: ShowState, nowMs: number): ShowState => {
+  const flow = s as ShowState & Partial<FlowFields>;
+  return flow.interval ? ({ ...flow, interval: { ...flow.interval, guideEndMs: nowMs + ms } } as ShowState) : s;
+};
+
+/** The Break before round `next` (the fixture's is before Quina 4). */
+const breakBefore = (next: number) => (s: ShowState): ShowState => {
+  const flow = s as ShowState & Partial<FlowFields>;
+  return flow.interval ? ({ ...flow, interval: { ...flow.interval, nextRound: next } } as ShowState) : s;
+};
+
 /** Every player state, by demo name. The README lists the URLs. */
 export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   before: { fixture: 'before', cards: 'none' },
@@ -134,6 +146,14 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   celebration: { fixture: 'celebration', cards: 'default' },
   celebrationBingo: { fixture: 'celebrationBingo', cards: 'default' },
   interval: { fixture: 'interval', cards: 'default' },
+  // The Break's page (Q38), with the sponsors' logos (made up): before Quina 4 with 2:20 left (#123 and #57 play it,
+  // #412 doesn't); with under a minute left; once its time is up («Ara»); before the Quina Especial (the especial cards
+  // play, at their fixed price); on a phone with no cards (the empty state in the cards' place).
+  break: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS },
+  breakEnding: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS, patch: breakEndsIn(50_000) },
+  breakOver: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS, patch: breakEndsIn(-5_000) },
+  breakSpecial: { fixture: 'interval', cards: [123, 57, 412, 405], logos: DEMO_LOGOS, patch: breakBefore(7) },
+  breakNoCards: { fixture: 'interval', cards: 'none', logos: DEMO_LOGOS },
   after: { fixture: 'after', cards: 'default' },
   pause: { fixture: 'pause', cards: 'default' },
   /** Before the start with the plan's start time 25 minutes away: «Comencem cap a les …» and its countdown. */

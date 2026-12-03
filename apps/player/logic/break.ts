@@ -1,0 +1,85 @@
+// The phone in a Break (the questions page's Q38, 3 Dec: the user's (b) and note, "While in a break we should not show
+// the history/cards tabs. we should show a full screen, well designed, page about the break. show: remaining minutes,
+// next round name, time it starts aprox, sponsors logos card price and type (same info as in the projector). dont show
+// that the prizes are hidden. you could show what card will play and which not, but all collapsed."). BreakPage draws
+// it in Historial | Cartrons' place from what this works out. Pure.
+import type { Catalog } from '../../../packages/ui/data/catalog.ts';
+import { comingRoundPrice, priceLabel, roundsByCardType, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
+import type { PublicPlan } from '../../../packages/ui/plan.ts';
+import type { PublicRound, PublicState, RoundKind } from '../feed/public.ts';
+import type { SavedCard } from './storage.ts';
+import { cardViews, currentRound, roundKindOf, roundNameOf } from './view.ts';
+
+/** The coming round's card, as the projector's Break shows its price (D61, U5): the type's name and colour, the
+ * Especial's star (its type plays the Quina Especial), and the price as the projector writes it («15 €»). */
+export interface BreakPrice {
+  type: string;
+  /** «Cartró normal» (card-types.json). */
+  name: string;
+  /** The type's pastel, for its MiniCard. */
+  color: string;
+  star: boolean;
+  /** «15 €», «7,50 €». */
+  amount: string;
+}
+
+export interface BreakPage {
+  /** The round after the Break: its number, kind and name («Quina 4», «Quina Especial»). */
+  round: { number: number; kind: RoundKind; name: string };
+  /** The Break's guide end (the console's «Acaba a les», which the presenters move): when the round should start. Null
+   * until the Break's data has come with its scene. */
+  endAtMs: number | null;
+  price: BreakPrice | null;
+  /** The phone's cards that play the coming round (its card type, its side), and those that don't, in the phone's order. */
+  playing: SavedCard[];
+  resting: SavedCard[];
+}
+
+/**
+ * What the Break page shows, or null outside a Break. The round after it is the Break's `nextRound` (until the Break's
+ * data comes with its scene: the one after the round just played). A card plays it as the home's cards view would have
+ * it in that round (logic/view.ts cardViews): its printed type is the round's and it has the round's side.
+ */
+export function breakPage(state: PublicState | null, plan: PublicPlan | null, catalog: Catalog | null, cards: readonly SavedCard[]): BreakPage | null {
+  if (state?.scene !== 'interval') return null;
+  const number = state.interval?.nextRound ?? (currentRound(state)?.number ?? 0) + 1;
+  const kind = roundKindOf(number, state, plan);
+  const planned = plan?.rounds.find((r) => r.number === number);
+  const coming: PublicRound = {
+    number,
+    kind,
+    ...(planned ? { cardType: planned.cardType } : {}),
+    ...(planned?.side ? { side: planned.side } : {}),
+    startedAtMs: 0,
+    lineConfirmed: false,
+    ended: false,
+    landings: [],
+  };
+  const views = cardViews(cards, catalog, coming);
+  return {
+    round: { number, kind, name: roundNameOf(number, state, plan) },
+    endAtMs: state.interval?.guideEndMs ?? null,
+    price: breakPrice(plan, number, catalog?.cardTypes ?? []),
+    playing: views.filter((v) => v.valid).map((v) => v.saved),
+    resting: views.filter((v) => !v.valid).map((v) => v.saved),
+  };
+}
+
+/** The coming round's card and its price (comingRoundPrice, as the projector's Break), or null without a price. */
+export function breakPrice(plan: PublicPlan | null, number: number, types: readonly PrintedCardType[]): BreakPrice | null {
+  const price = comingRoundPrice(plan, number, types);
+  const amount = price ? priceLabel(price.cents) : null;
+  if (!price || amount === null) return null;
+  const star = plan ? roundsByCardType(plan.rounds).some((t) => t.type === price.type && t.special) : false;
+  return { type: price.type, name: price.label.name, color: price.label.color, star, amount };
+}
+
+/**
+ * The ring's minutes, as the projector's Break ring and the console's (F31, F51): the minutes left, whole and rounded
+ * up, so the last minute reads 1, never «<1»; null once the time is up («Ara»; minutes again if the presenters move the
+ * end later).
+ */
+export function breakMinutesLeft(endAtMs: number, nowMs: number): number | null {
+  const leftMs = endAtMs - nowMs;
+  return leftMs > 0 ? Math.ceil(leftMs / 60_000) : null;
+}

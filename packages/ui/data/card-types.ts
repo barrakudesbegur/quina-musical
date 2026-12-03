@@ -4,7 +4,7 @@
 // plan's rounds. Pure.
 import {
   isCardTypeId, isPoolId, isSide, roundCardPrice, roundCardType,
-  type CardPriceRule, type CardTypeSide, type GamePlan, type RoundKind,
+  type CardPriceRule, type CardTypeSide, type RoundKind,
 } from '@quina/protocol';
 import { CA } from '../i18n/ca.ts';
 
@@ -168,8 +168,17 @@ export interface ComingRoundPrice {
   cents: number;
 }
 
-/** The price to show before round `roundNumber`, or null when the round isn't planned or its type has no price set. */
-export function comingRoundPrice(plan: Pick<GamePlan, 'rounds'> | null, roundNumber: number, printed: readonly PrintedCardType[]): ComingRoundPrice | null {
+/** A card type's price as the projector's and the phone's Break write it: "2 €", "2,50 €"; null when it isn't set. */
+export function priceLabel(cents: number | null): string | null {
+  if (cents === null || !Number.isFinite(cents) || cents < 0) return null;
+  const whole = Math.floor(cents / 100);
+  const rest = Math.round(cents % 100);
+  return rest ? `${whole},${String(rest).padStart(2, '0')} €` : `${whole} €`;
+}
+
+/** The price to show before round `roundNumber`, or null when the round isn't planned or its type has no price set. The
+ * Game plan, or the public one the phones have (its rounds' card types are printed on the cards, so never secret). */
+export function comingRoundPrice(plan: { rounds: readonly { number: number; kind: RoundKind; cardType?: string }[] } | null, roundNumber: number, printed: readonly PrintedCardType[]): ComingRoundPrice | null {
   const round = plan?.rounds.find((r) => r.number === roundNumber);
   if (!plan || !round) return null;
   const type = roundCardType(round);

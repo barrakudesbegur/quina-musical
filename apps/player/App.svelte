@@ -12,6 +12,7 @@
   import { homeUi } from './logic/home-ui.svelte.ts';
   import AppHeader from './components/AppHeader.svelte';
   import AraHome from './components/AraHome.svelte';
+  import BreakPage from './components/BreakPage.svelte';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import ConnectionStrip from './components/ConnectionStrip.svelte';
   import CornerButtons from './components/CornerButtons.svelte';
@@ -19,6 +20,7 @@
   import DrawerFrame from './components/DrawerFrame.svelte';
   import Heat from './components/Heat.svelte';
   import HomeFloats from './components/HomeFloats.svelte';
+  import InstallPrompt from './components/InstallPrompt.svelte';
   import InstallSteps from './components/InstallSteps.svelte';
   import LegacyNotice from './components/LegacyNotice.svelte';
   import MenuView from './components/MenuView.svelte';
@@ -107,7 +109,16 @@
     <!-- No state yet (a first open; a reload has this tab's last one): an empty sky until the feed's first snapshot,
          never the before-the-night screen by default; once the phone says «Sense connexió», its cards with no round
          (app.home, logic/status.ts homeShown). -->
-    {#if app.home}<AraHome {app} />{/if}
+    {#if app.home}
+      <!-- In a Break, its page instead of the drum and Historial | Cartrons (Q38): no tabs in a Break. -->
+      {#if app.breakPage}
+        <BreakPage page={app.breakPage} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
+          {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
+        </BreakPage>
+      {:else}
+        <AraHome {app} />
+      {/if}
+    {/if}
   </main>
   </div>
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->

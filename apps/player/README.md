@@ -17,9 +17,21 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   changes it. A table link never adds a card, whatever its id looks like (`/26/123` is still card 123).
 - **An order's notification** opens `/26/?order=<orderId>`: the bar drawer on that order, if it's this phone's.
 
+## The Break (Q38)
+
+In a Break the home shows no Historial | Cartrons: `components/BreakPage.svelte` takes their place (`logic/break.ts`
+works out what it shows; `App.svelte` swaps it in while the scene is `interval`). «Descans»; the countdown card (the
+framed cyan Ring with the minutes left, «Ara» at the end; «Següent», the coming round's name and when it should start:
+the Break's `guideEndMs`, which the console moves); the coming round's card type and price as the projector's Break
+writes it (the plan's round, card-types.json, `comingRoundPrice`, `priceLabel`); the phone's cards folded (which play
+the coming round, which don't); the sponsors' stickers. Nothing about the prizes. The corners and the bottom slot stay;
+«+ Cartró» shows. Everything comes from the public state's `interval` (`nextRound`, `guideEndMs`) and plan, and the
+static card data, so it works the same on the cloud's feed and the relay's.
+
 ## Review links (development and demos)
 
-`?demo=play` (a demo feed), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
+`?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`,
+`breakNoCards`), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
 `&tab=horari` (Info), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --
 --port 8750`), which hands over its event and keys at `GET /_mock`. For example

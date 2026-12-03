@@ -445,7 +445,7 @@ export interface CardTypePrice {
  * one included; the Desgraciat and the Especial never count), 'fixed' the price itself. null without a price.
  * `type` is the card type the coming round plays (its `cardType` in card-types.json).
  */
-export function roundCardPrice(plan: Pick<GamePlan, 'rounds'>, roundNumber: number, type: CardTypePrice): number | null {
+export function roundCardPrice(plan: { rounds: readonly Pick<RoundPlan, 'number' | 'kind'>[] }, roundNumber: number, type: CardTypePrice): number | null {
   if (type.priceCents == null) return null;
   if (type.priceRule === 'fixed') return type.priceCents;
   const regular = plan.rounds.filter((r) => r.kind === 'normal' && r.number >= roundNumber).length;

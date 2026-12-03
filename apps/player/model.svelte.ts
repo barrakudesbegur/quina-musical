@@ -45,6 +45,7 @@ import {
 } from './logic/storage.ts';
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
+import { breakPage as breakPageOf } from './logic/break.ts';
 import { songBeat } from './logic/beat.ts';
 import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
@@ -215,6 +216,8 @@ export class PlayerApp {
   home = $derived(homeShown(this.state, this.banner.banner));
   /** The presenters' technical pause: the meditating nino in the drum's place. */
   paused = $derived(pauseOn(this.state));
+  /** In a Break, its page in Historial | Cartrons' place (Q38, logic/break.ts); null outside one. */
+  breakPage = $derived(breakPageOf(this.state, this.plan, this.catalog, this.data.cards));
   /** The latest landing is on a card that plays this round (not in the Desgraciat round): the gold your-song look
    * until the next Spin starts (ANIMATIONS.md `your-song`, D74). */
   yourSong = $derived(

@@ -162,7 +162,19 @@ export const S = {
   nextRound: CA.nextRound,
   startsIn: (mmss: string) => `Comença d’aquí a uns ${mmss}`,
   startsSoon: 'Comença ben aviat',
-  lastWinners: 'Premis de la quina anterior',
+  /** The Break page (Q38, BreakPage): «Següent» over the round's name, and when it should start (the Break's end). */
+  breakNext: 'Següent',
+  breakStarts: (time: string) => `Comença cap a les ${time}`,
+  /** Its ring, as the projector's and the console's: the minutes left, «Ara» once the time is up. */
+  breakRingUnit: 'min',
+  breakRingNow: 'Ara',
+  breakRingLabel: (minutes: number | null) => (minutes === null ? 'El descans s’ha acabat' : `Queden ${minutes} ${minutes === 1 ? 'minut' : 'minuts'} de descans`),
+  /** The coming round's card and its price (D61; the projector's «CARTRÓ»). */
+  breakPrice: 'Preu del cartró',
+  /** The phone's cards for the coming round, folded: how many play, then which do and which don't. */
+  breakCardsCount: (playing: number, total: number) => (playing === 0 ? 'No en juga cap' : `${playing === 1 ? 'Juga' : 'Juguen'} ${playing} de ${total}`),
+  breakPlaying: (round: string) => `Juguen a la ${round}`,
+  breakResting: (round: string) => `No juguen a la ${round}`,
   /** The sponsors' logos in the Break and at the end of the night (boards M31, M32; G4's SponsorList, #90). */
   thanksSponsors: 'Gràcies als col·laboradors',
 

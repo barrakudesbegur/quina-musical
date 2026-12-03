@@ -1,0 +1,125 @@
+// The phone's Break page (Q38, 3 Dec, the user's (b)): only in a Break; the coming round's name, its end, its card and
+// price as the projector's Break has them; which of the phone's cards play it; the ring's minutes, as the projector's
+// and the console's; and nothing about prizes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
+import { parseCards } from '../../../../../packages/ui/data/catalog.ts';
+import { comingRoundPrice, readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
+import { publicPlan } from '../../../../../packages/ui/plan.ts';
+import { priceLabel } from '../../../../stage/strings.ts';
+import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
+import { breakMinutesLeft, breakPage, breakPrice } from '../../../../player/logic/break.ts';
+import { addCard, emptyData } from '../../../../player/logic/storage.ts';
+import { S } from '../../../../player/strings.ts';
+
+const TYPES = readPrintedCardTypes([
+  {
+    type: 'normal', name: 'Cartró normal', shortName: 'Normal', color: '#CFE8FF', title: 'QUINA QUINA!', priceCents: 250,
+    sides: [{ side: 1, pool: '1', checkLabel: 'Normal 1–5' }, { side: 2, pool: '2', checkLabel: 'Normal 6–10' }],
+  },
+  {
+    type: 'especial', name: 'Cartró especial', shortName: 'Especial', color: '#FFD9E8', title: 'QUINA QUINA!', priceCents: 500, priceRule: 'fixed',
+    sides: [{ side: 1, pool: '1', checkLabel: 'Desgraciat' }, { side: 2, pool: '2', checkLabel: 'Especial' }],
+  },
+]);
+assert.ok(TYPES);
+const CATALOG = parseCards(
+  [
+    { id: 123, type: 'normal', sides: [{ side: 1, lines: [[2, 17, 41, 69], [11, 15, 31, 64], [3, 55, 66, 68]] }, { side: 2, lines: [[1, 4, 6, 8], [9, 10, 12, 13], [14, 16, 18, 19]] }] },
+    { id: 57, type: 'normal', sides: [{ side: 1, lines: [[5, 14, 64, 75], [15, 18, 60, 69], [2, 62, 16, 20]] }, { side: 2, lines: [[21, 22, 23, 24], [25, 26, 27, 28], [29, 30, 32, 33]] }] },
+    { id: 412, type: 'especial', sides: [{ side: 1, lines: [[19, 31, 59, 74], [45, 57, 65, 69], [1, 37, 48, 58]] }, { side: 2, lines: [[34, 35, 36, 38], [39, 40, 42, 43], [44, 46, 47, 49]] }] },
+  ],
+  TYPES,
+);
+const PLAN = publicPlan(SAMPLE_PLAN, [1, 2, 3]);
+const CARDS = (() => {
+  let data = emptyData('26');
+  for (const id of [123, 57, 412]) {
+    const added = addCard(data, id, 0);
+    if (added.ok) data = added.data;
+  }
+  return data.cards;
+})();
+const NOW = 1_800_000_000_000;
+
+/** The Break after `after`, its end `endInMs` from NOW. */
+const inBreak = (after: number, endInMs = 140_000, patch: Partial<PublicState> = {}): PublicState => ({
+  ...emptyPublicState('26'),
+  gameId: 'g',
+  scene: 'interval',
+  link: { online: true, sinceMs: 0 },
+  rounds: [{ number: after, kind: 'normal', startedAtMs: 0, lineConfirmed: true, ended: true, landings: [] }],
+  interval: { nextRound: after + 1, guideEndMs: NOW + endInMs },
+  ...patch,
+});
+
+test('only in a Break: every other scene keeps the home (Historial | Cartrons)', () => {
+  for (const scene of ['before', 'roundStart', 'play', 'check', 'celebration', 'after'] as const) {
+    assert.equal(breakPage({ ...inBreak(3), scene }, PLAN, CATALOG, CARDS), null, scene);
+  }
+  assert.equal(breakPage(null, PLAN, CATALOG, CARDS), null);
+  assert.notEqual(breakPage(inBreak(3), PLAN, CATALOG, CARDS), null);
+});
+
+test('the coming round by name, and its end: the Break’s guide end, which the presenters move', () => {
+  const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS);
+  assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
+  assert.equal(page?.endAtMs, NOW + 140_000);
+  const moved = breakPage(inBreak(3, 9 * 60_000), PLAN, CATALOG, CARDS);
+  assert.equal(moved?.endAtMs, NOW + 9 * 60_000, 'a new end from the console reaches the page');
+  assert.deepEqual(breakPage(inBreak(4), PLAN, CATALOG, CARDS)?.round, { number: 5, kind: 'desgraciat', name: 'Quina del Desgraciat' });
+  assert.deepEqual(breakPage(inBreak(6), PLAN, CATALOG, CARDS)?.round.name, 'Quina Especial');
+});
+
+test('the scene before its Break data: the round after the one just played, no end yet (no ring, no time)', () => {
+  const page = breakPage(inBreak(3, 0, { interval: null }), PLAN, CATALOG, CARDS);
+  assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
+  assert.equal(page?.endAtMs, null);
+});
+
+test('the card and its price, as the projector’s Break: a normal card × the regular rounds left, the especial’s own', () => {
+  const normal = breakPage(inBreak(3), PLAN, CATALOG, CARDS)?.price;
+  const projector = comingRoundPrice(SAMPLE_PLAN, 4, TYPES);
+  assert.equal(normal?.amount, priceLabel(projector?.cents ?? null), 'the projector’s words');
+  // Rounds 4, 6 and 8 are the normal ones left in the sample plan (5 is the Desgraciat, 7 the Especial).
+  assert.deepEqual(normal, { type: 'normal', name: 'Cartró normal', color: '#cfe8ff', star: false, amount: '7,50 €' });
+  const especial = breakPage(inBreak(4), PLAN, CATALOG, CARDS)?.price;
+  assert.deepEqual(especial, { type: 'especial', name: 'Cartró especial', color: '#ffd9e8', star: true, amount: '5 €' });
+  assert.equal(breakPrice(PLAN, 4, []), null, 'no card types loaded: no price');
+  assert.equal(breakPrice(null, 4, TYPES), null, 'no plan: no price');
+});
+
+test('which of the phone’s cards play the coming round, in the phone’s order', () => {
+  const ids = (cards: readonly { id: number }[] | undefined) => cards?.map((c) => c.id);
+  const normal = breakPage(inBreak(3), PLAN, CATALOG, CARDS);
+  assert.deepEqual([ids(normal?.playing), ids(normal?.resting)], [[123, 57], [412]]);
+  const desgraciat = breakPage(inBreak(4), PLAN, CATALOG, CARDS);
+  assert.deepEqual([ids(desgraciat?.playing), ids(desgraciat?.resting)], [[412], [123, 57]], 'the especial card’s side 1');
+  const especial = breakPage(inBreak(6), PLAN, CATALOG, CARDS);
+  assert.deepEqual([ids(especial?.playing), ids(especial?.resting)], [[412], [123, 57]], 'the especial card’s side 2');
+  const none = breakPage(inBreak(3), PLAN, CATALOG, []);
+  assert.deepEqual([none?.playing, none?.resting], [[], []], 'no cards: the empty state');
+});
+
+test('the ring: whole minutes rounded up, the last one 1, then «Ara» (as the projector and the console)', () => {
+  assert.equal(breakMinutesLeft(NOW + 140_000, NOW), 3);
+  assert.equal(breakMinutesLeft(NOW + 120_000, NOW), 2);
+  assert.equal(breakMinutesLeft(NOW + 1_000, NOW), 1, 'never «<1»');
+  assert.equal(breakMinutesLeft(NOW, NOW), null, '«Ara»');
+  assert.equal(breakMinutesLeft(NOW - 30_000, NOW), null, 'overdue: rounds start by hand');
+  assert.equal(S.breakRingLabel(1), 'Queden 1 minut de descans');
+  assert.equal(S.breakRingLabel(3), 'Queden 3 minuts de descans');
+});
+
+test('the folded cards say how many play', () => {
+  assert.equal(S.breakCardsCount(0, 2), 'No en juga cap');
+  assert.equal(S.breakCardsCount(1, 3), 'Juga 1 de 3');
+  assert.equal(S.breakCardsCount(2, 3), 'Juguen 2 de 3');
+});
+
+test('nothing about prizes on the page (the user: "dont show that the prizes are hidden")', () => {
+  const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS);
+  const words = JSON.stringify(page);
+  for (const word of ['Premi', 'premi', 'revelen', 'sorpresa']) assert.ok(!words.includes(word), word);
+});

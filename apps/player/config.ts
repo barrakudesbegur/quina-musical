@@ -58,6 +58,10 @@ export const PLAYER_CONFIG = Object.freeze({
   tileCloseMs: 240,
   peekDelayMs: 600,
   peekHoldMs: 2400,
+  /** The Break page (Q38): its sponsors' stickers come after its blocks have risen in (`break-page`, about 560 ms), as
+   *  drawing every one of them is a long task (177 ms on the laptop with their files cached, 750 ms without; more on a
+   *  phone) that would freeze the blocks halfway. */
+  breakStickersAfterMs: 600,
   scribbleUnderPx: 96,
 
   /** The Heat garland across the top: its shape, in px of the 390 px design width (it stretches to the screen).
