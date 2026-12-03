@@ -1654,6 +1654,14 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   (§ 4.7.1). (b) Also on a whole order with alcohol, on its way or ready to collect. **Answered: neither** (the user, 3
   Dec): the line is gone everywhere, and so is the product page's «Et podem demanar el DNI.»; alcohol lines on the
   Order page carry the «+18» chip instead (§ 4.7). In their words: "it sounds as if we dont trust our customers, and we dont want their DNI. simply they should have the +18 icon in the order screen, and if the waiter thinks is under age, the waiter will ask for it".
+- **Q15 · Small button labels.** Every button's label is Londrina capitals (D96), small ones too («TRIA», «AFEGEIX»,
+  «REPETEIX»), while the user's 3 Dec rule keeps Londrina off small text (§ 1.8). (a) Buttons keep Londrina (built). (b)
+  Small buttons use the text face, which changes button.css in every app.
+- **Q16 · The two remaining age lines.** The Menú's «+18 · No venem alcohol a menors.» and a removed line's «Treta: no
+  s'ha pogut comprovar l'edat». (a) Keep both (built): the first states the law, the second explains a removal that
+  already happened. (b) Only «+18» marks: drop the Menú line and word the removal «Treta per la barra».
+- **Q17 · The carried-over card's note.** «El teu cartró ara és des de la Quina 4, i costa menys.» on the Cistella line.
+  (a) It stays until the order (built; the highlight fades in 4 s). (b) It fades after a few seconds.
 
 ## 15. Assumptions to confirm with comandes-98
 
