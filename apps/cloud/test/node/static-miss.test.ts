@@ -14,7 +14,7 @@ test("a page no file matches gets the player's page: card and table links, this 
 });
 
 test('a missing build file, cards file, cover or icon is 404, never the page', () => {
-  for (const path of ['/assets/player-B-FZgBzW.js', '/assets/player-CqA130VG.css', '/assets/nunito-latin-600-normal-Br8yIETf.woff2', '/assets/x', '/assets/', '/cards/cards.json', '/cards/', '/covers/17.jxl', '/icons/player-192.png']) {
+  for (const path of ['/assets/player-B-FZgBzW.js', '/assets/player-CqA130VG.css', '/assets/nunito-latin-600-normal-Br8yIETf.woff2', '/assets/x', '/assets/', '/cards/cards.json', '/cards/', '/covers/17.jxl', '/icons/player-192.png', '/icons/favicon.svg']) {
     assert.equal(staticMiss('GET', path, null), 'notFound', path);
     assert.equal(staticMiss('GET', path, 'document'), 'notFound', `${path} even as a navigation`);
   }

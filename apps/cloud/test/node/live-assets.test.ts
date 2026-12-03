@@ -18,7 +18,7 @@ const PAGE = `<!doctype html><html><head>
 <script type="module" crossorigin src="/assets/player-AAAAAAAA.js"></script>
 <link rel="modulepreload" crossorigin href="/assets/shared-BBBB_BBB.js">
 <link rel="stylesheet" crossorigin href="/assets/player-CCCC-CCC.css">
-<link rel="manifest" href="/player.webmanifest"><link rel="icon" href="/icons/player-192.png">
+<link rel="manifest" href="/player.webmanifest"><link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 </head><body><div id="app"></div></body></html>`;
 
 function site(overrides: Record<string, Answer> = {}): Record<string, Answer> {

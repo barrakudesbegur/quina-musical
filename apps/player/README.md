@@ -47,6 +47,10 @@ static card data, so it works the same on the cloud's feed and the relay's.
   `brand/ninos/objects/objecte-bola-discoteca.svg`, as a ball of covers on gold, the same art as the Mac app's icon) are the source
   (`maskable.svg` frames the ball for Android's home screen at Material's 52 dp circle keyline, F70);
   `node tools/ninos/app-icons.ts` renders the PNGs into `public/icons/` (committed: building never needs the renderer).
+- **Tab icon (the user, 4 Dec: circular):** the same script cuts `app.svg` to a disc (transparent outside it, the ball
+  a little bigger than in the square) as `public/icons/favicon.svg`, plus `favicon-32.png` and `favicon-48.png` for a
+  browser that draws no SVG icon. Every page the build serves (player, console, admin, projector, the show's pages, the
+  gallery) links those three; the home-screen icons above stay square.
 - **Installing** (`logic/install.ts`, `device/install.svelte.ts`): Chrome (Android, desktop) hands the page an install
   prompt; while one is held, Ajustos and the home's `InstallPrompt` offer «Instal·la l'app», which opens Chrome's own
   dialog. The home's floating pill sits after the cards with a ✕ that hides it for good on this phone

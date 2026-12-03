@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import { pageApps } from '../../../relay/build-stamp.ts';
 
-const PLAYER = new URL('../../../../player/', import.meta.url);
+const APPS = new URL('../../../../', import.meta.url);
+const PLAYER = new URL('player/', APPS);
 const read = (path: string) => fs.readFileSync(new URL(path, PLAYER));
 const manifest = JSON.parse(String(read('public/player.webmanifest'))) as Record<string, unknown> & {
   icons: { src: string; sizes: string; type: string; purpose: string }[];
@@ -64,4 +66,37 @@ test('the player page links the manifest and the Apple icon at the site’s root
   const html = String(read('index.html'));
   assert.match(html, /<link rel="manifest" href="\/player\.webmanifest" \/>/);
   assert.match(html, /<link rel="apple-touch-icon" href="\/icons\/apple-touch-icon-180\.png" \/>/);
+});
+
+/** The tab icon (the user, 4 Dec: circular): tools/ninos/app-icons.ts's disc, as SVG and as PNGs for a browser that
+ *  draws no SVG icon, linked the same way from every page the build serves. */
+const FAVICON_LINKS = [
+  '<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />',
+  '<link rel="icon" href="/icons/favicon-48.png" sizes="48x48" type="image/png" />',
+  '<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />',
+];
+
+test('the tab icon: a disc as SVG, transparent outside it, and its PNGs at 32 and 48 px', () => {
+  const svg = String(read('public/icons/favicon.svg'));
+  const box = svg.match(/<svg [^>]*viewBox="(\d+) (\d+) (\d+) (\d+)"/);
+  assert.ok(box, 'a viewBox');
+  const [x, y, w, h] = box.slice(1).map(Number);
+  assert.equal(w, h, 'square');
+  const disc = svg.match(/<clipPath id="fav-disc"><circle cx="(\d+)" cy="(\d+)" r="(\d+)"\/><\/clipPath><g clip-path="url\(#fav-disc\)">/);
+  assert.ok(disc, 'the whole drawing clipped to one circle');
+  assert.deepEqual(disc.slice(1).map(Number), [x + w / 2, y + h / 2, w / 2], 'the circle fills the square');
+  assert.deepEqual(pngSize(read('public/icons/favicon-32.png')), [32, 32]);
+  assert.deepEqual(pngSize(read('public/icons/favicon-48.png')), [48, 48]);
+});
+
+test('every page links the same circular tab icon, and only it', () => {
+  const engine = fs.readdirSync(new URL('show/engine/', APPS)).filter((f) => f.endsWith('.html')).map((f) => `show/engine/${f}`);
+  const pages = [...pageApps(APPS.pathname).map((name) => `${name}/index.html`), 'ds/index.html', 'show/remote/index.html', ...engine];
+  for (const app of ['player', 'console', 'admin', 'stage']) assert.ok(pages.includes(`${app}/index.html`), app);
+  assert.ok(pages.includes('show/engine/show.html'));
+  for (const page of pages) {
+    const html = String(fs.readFileSync(new URL(page, APPS)));
+    for (const link of FAVICON_LINKS) assert.ok(html.includes(link), `${page}: ${link}`);
+    assert.equal(html.match(/<link rel="icon"/g)?.length, FAVICON_LINKS.length, `${page}: no other icon`);
+  }
 });
