@@ -38,3 +38,7 @@
   Cache-Control: public, max-age=86400
 /covers/*.jpg
   Cache-Control: public, max-age=86400
+
+# The build's list of its hashed files (scripts/assets.ts), read by the next deploy's carry: always the current one.
+/build-files.json
+  Cache-Control: no-cache

@@ -10,7 +10,7 @@ Guard-rails (from the user, through the orchestrator, 2026-11-24): never touch e
 |---|---|---|
 | Worker | `quina-cloud` | `src/worker.ts`; about 87 KiB (23 KiB gzipped) |
 | Durable Object class | `GameRoom` (SQLite) | migration `v1` (`new_sqlite_classes`); one object per edition, named `edition:26`, placed in western Europe |
-| Static assets | `dist/`, built by `npm run assets` | `static/` (the kill switch for last year's service worker, `_headers`), plus the UI build: the player at the root (the SPA fallback serves it for `/26/123`), its PWA (`player-sw.js`, `player.webmanifest`, `icons/`, all `no-cache`), `console/`, `admin/` and `assets/` (hashed, kept a year); plus `cards/cards.json` and the covers as 256 px JPEG XL (about 15 KB each) with a JPEG fallback (about 27 KB). `projector/` (apps/stage's page: the online projector screens, D300, D376, public). Static files are free and never run the Worker. `dist/` is gitignored |
+| Static assets | `dist/`, built by `npm run assets` | `static/` (the kill switch for last year's service worker, `_headers`), plus the UI build: the player at the root (the Worker serves it for `/26/123`: no SPA fallback since 3 Dec, a missing file is 404, `src/domain/static-miss.ts`), the build's `build-files.json`, the live version's build files carried in (`scripts/carry-live.ts`), its PWA (`player-sw.js`, `player.webmanifest`, `icons/`, all `no-cache`), `console/`, `admin/` and `assets/` (hashed, kept a year); plus `cards/cards.json` and the covers as 256 px JPEG XL (about 15 KB each) with a JPEG fallback (about 27 KB). `projector/` (apps/stage's page: the online projector screens, D300, D376, public). Static files are free and never run the Worker. `dist/` is gitignored |
 | Variable | `EDITION = "26"` | in wrangler.jsonc |
 | Secrets | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_EMAILS` (or `CF_ACCESS_EMAIL_DOMAIN`), `CF_ACCESS_SERVICE_TOKENS`, `LAPTOP_KEY_ID` and `LAPTOP_KEY_SECRET` (R3: the `quina-laptop` token, handed to a signed-in organizer's app by `/api/laptop/key`; 503 there until both exist) | `wrangler secret put`; until they exist, every admin route and the laptop route answer 403 (fail-closed), and only `/feed` and `/api/health` work |
 
@@ -131,6 +131,16 @@ QUINA_REPERTOIRE=2026 npm run deploy      # = npm run assets (dist/, with that r
 ```
 
 `npm run assets` needs `sips` (macOS) and `cjxl` (`brew install jpeg-xl`) for the covers. It warns about every missing piece: without the UI build, phones get the placeholder page.
+
+**The live version's build files ride along** (since 3 Dec, when version `ec1c5af1` blanked the player: the edge kept serving the old page, whose `/assets/player-B-FZgBzW.js` the new version didn't have, and the SPA fallback answered it with HTML; rolled back to `88f1baa4`). `npm run assets` ends by carrying them in (`scripts/carry-live.ts`): its output must have a line «carried N files from the live version (…, player /assets/player-….js): M referenced, K already in this build». It stops the deploy (exit 1, so `wrangler deploy` never runs) when the live site answers but a file its pages reference can't be fetched: run `npm run verify-live` to see which, and only deploy with `--no-carry` (`node scripts/assets.ts --repertoire 2026 --no-carry && npx wrangler deploy`) knowing that pages open on the live version will lose their files. When the live site can't be reached it warns and carries nothing. `npm run carry-live -- --dry-run` beforehand lists what it would carry. A rollback carries nothing: phones on the newer page get 404 for its files and the player's page reloads itself once into the older version (apps/player/index.html); run `verify-live` after it too.
+
+**After every deploy, check it live** (read-only):
+
+```sh
+npm run verify-live -- --repeat 4 --every 60   # four runs a minute apart: the edge can serve the old page for a while
+```
+
+Each run fetches `/`, `/26/1`, `/projector/` and `/player-sw.js` as phones get them (the edge's copy) and cache-busted, follows every build file they reference and fails on any that isn't 200 with its own type (HTML where a script or stylesheet should be is what 3 Dec looked like); it names a page the edge still serves from another version (fine while its files load). Then `/cards/cards.json` (its count) and `card-types.json` parse, card 1's first cover (`.jpg`, `.jxl`) is an image, `/api/health` is ok, `/ordering.json` parses; and a headless 360 px Chrome opens `/26/1` and must show card 1's first song, with no page error and no failed same-origin request (console errors are listed). Any FAIL: roll back (`npx wrangler rollback`) and find out why before the next try.
 
 - It creates the Worker `quina-cloud` at `https://quina-cloud.<account subdomain>.workers.dev` (every account has a workers.dev subdomain).
 - To let a Claude session deploy next time, allow it in Claude Code (`/permissions`, for example `Bash(npx wrangler deploy:*)`), or just run the command yourself.

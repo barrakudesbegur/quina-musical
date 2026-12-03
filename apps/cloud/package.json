@@ -15,7 +15,9 @@
     "loadtest": "node scripts/assets.ts --quick && node loadtest/run.ts",
     "media": "node laptop/media.ts",
     "preflight": "node laptop/preflight.ts",
-    "relay-audit": "node scripts/relay-audit.ts"
+    "relay-audit": "node scripts/relay-audit.ts",
+    "carry-live": "node scripts/carry-live.ts",
+    "verify-live": "node scripts/verify-live.ts"
   },
   "dependencies": {
     "@quina/protocol": "*",

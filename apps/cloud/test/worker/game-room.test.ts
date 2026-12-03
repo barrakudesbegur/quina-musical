@@ -1196,7 +1196,9 @@ describe('the Worker', () => {
   it('refuses what it should', async () => {
     expect((await SELF.fetch(`${BASE}/feed`)).status).toBe(426);
     expect((await SELF.fetch(`${BASE}/feed?cards=0`, { headers: { upgrade: 'websocket' } })).status).toBe(400);
-    expect((await SELF.fetch(`${BASE}/nope`)).status).toBe(404);
+    // No route and no file: 404 under the Worker's own prefixes and for a file name; a page path gets the player's page (static-miss.test.ts).
+    expect((await SELF.fetch(`${BASE}/api/nope`)).status).toBe(404);
+    expect((await SELF.fetch(`${BASE}/nope.txt`)).status).toBe(404);
     expect((await SELF.fetch(`${BASE}/api/export`, { method: 'POST' })).status).toBe(405);
     // The dev bypass only works on localhost: anywhere else, the admin routes are closed.
     expect((await SELF.fetch('https://quina.example/api/export')).status).toBe(403);

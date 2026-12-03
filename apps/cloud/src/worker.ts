@@ -1,5 +1,6 @@
 // The Worker: checks Cloudflare Access once, for the routes that need it, then hands the request to the
-// edition's GameRoom. Static files never get here (wrangler.jsonc `run_worker_first`).
+// edition's GameRoom. Static files never get here (wrangler.jsonc `run_worker_first`); a request no static file matches
+// does (`not_found_handling: "none"`): a page gets the player's, a missing file 404 (domain/static-miss.ts).
 import { identityLabel, requireAccess, type AccessEnv, type AccessIdentity } from './access.ts';
 import { laptopKey, type LaptopKeyEnv } from './laptop-key.ts';
 import { CLOUD } from './config.ts';
@@ -27,6 +28,7 @@ import {
   type MediaManifest,
   type SyncOverview,
 } from './domain/media-sync.ts';
+import { MISSING_FILE_HEADERS, staticMiss } from './domain/static-miss.ts';
 import { GameRoom, IDENTITY_HEADER } from './game-room.ts';
 // ── Ordering pushes (D401): comandes's webhooks and the players' Web Push subscriptions ──
 import { isOrderingPushPath, orderingPush, pruneOrdering } from './ordering/hooks-route.ts';
@@ -75,7 +77,7 @@ const routes = {
     if (isOrderingPushPath(url.pathname)) return orderingPush(request, env, ctx);
     // ── end of ordering pushes ──
     const route = findRoute(url.pathname);
-    if (!route) return text(404, 'not found');
+    if (!route) return notStatic(request, env, url);
     if (route.websocket && request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return text(426, 'expected a WebSocket');
     if (!route.methods.includes(request.method)) return text(405, `only ${route.methods.join(', ')}`);
 
@@ -378,6 +380,19 @@ async function readBody(request: Request, limit: number): Promise<ArrayBuffer | 
   if (declared > limit) return null;
   const body = await request.arrayBuffer();
   return body.byteLength > limit ? null : body;
+}
+
+/**
+ * No static file and none of the Worker's routes: a page (a card link /26/123) gets the player's page, as the SPA fallback
+ * gave it, and anything else 404, never cached and never HTML (domain/static-miss.ts: a page of one deploy asking for a
+ * build file only another one has must fail to load it, not get the page as its script).
+ */
+async function notStatic(request: Request, env: Env, url: URL): Promise<Response> {
+  if (staticMiss(request.method, url.pathname, request.headers.get('sec-fetch-dest')) === 'notFound') {
+    return new Response(request.method === 'HEAD' ? null : 'not found\n', { status: 404, headers: MISSING_FILE_HEADERS });
+  }
+  // The root's index.html, with the request's own method and revalidation headers (If-None-Match: a 304 stays one).
+  return env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers: request.headers }));
 }
 
 function json(body: unknown, headers: Record<string, string> = {}, status = 200): Response {

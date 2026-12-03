@@ -20,7 +20,7 @@ test("static files: the kill switch for last year's service worker is never cach
     assert.doesNotMatch(await (await fetch(`${server.http}/_headers`)).text(), /Cache-Control/, '_headers itself is never served');
     assert.equal((await fetch(`${server.http}/`)).status, 200);
     const page = await fetch(`${server.http}/26/123`, { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate' } });
-    assert.equal(page.status, 200, 'a card link opens the player (SPA fallback)');
+    assert.equal(page.status, 200, "a card link opens the player (the Worker's page for a path with no file)");
     assert.match(await page.text(), /<html/);
     // The Mac app's download (D379) is the Worker's redirect, never the player's page, even for a browser's navigation.
     const dmg = await fetch(`${server.http}/mac/QuinaMusical.dmg`, { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate' }, redirect: 'manual' });
@@ -103,6 +103,48 @@ test("static files: the player's PWA (worker, manifest, icons) always revalidate
     for (const page of ['/', '/26/123']) {
       const response = await fetch(`${server.http}${page}`, { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate' } });
       await response.arrayBuffer();
+      assert.doesNotMatch(response.headers.get('cache-control') ?? '', /immutable|max-age=[1-9]/, `${page} is never kept`);
+    }
+  } finally {
+    await server.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("static files: a page no file matches gets the player's page, a missing build file 404 (never the page as its script)", async () => {
+  // The 3 Dec blank player: a page of one deploy loaded /assets/player-B-FZgBzW.js, which only another deploy had, and
+  // the SPA fallback answered it with index.html, 200 text/html. wrangler.jsonc now has no SPA fallback: the Worker
+  // answers misses (src/domain/static-miss.ts).
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-static-miss-'));
+  fs.cpSync(path.join(ROOT, 'static'), dir, { recursive: true });
+  const index = '<!doctype html><html><head><script type="module" src="/assets/player-AbCd1234.js"></script></head><body></body></html>\n';
+  fs.writeFileSync(path.join(dir, 'index.html'), index);
+  fs.mkdirSync(path.join(dir, 'assets'));
+  fs.writeFileSync(path.join(dir, 'assets', 'player-AbCd1234.js'), 'export {};\n');
+  const server = await startDevServer({ assets: dir });
+  try {
+    const present = await fetch(`${server.http}/assets/player-AbCd1234.js`, { headers: { 'sec-fetch-dest': 'script' } });
+    assert.equal(present.status, 200);
+    assert.match(present.headers.get('content-type') ?? '', /javascript/);
+    await present.arrayBuffer();
+    for (const headers of [{ 'sec-fetch-dest': 'script', 'sec-fetch-mode': 'cors' }, {}, { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }]) {
+      const gone = await fetch(`${server.http}/assets/player-B-FZgBzW.js`, { headers });
+      const body = await gone.text();
+      assert.equal(gone.status, 404, `a build file this deploy doesn't have: 404 (${JSON.stringify(headers)})`);
+      assert.doesNotMatch(gone.headers.get('content-type') ?? '', /html/);
+      assert.equal(gone.headers.get('cache-control'), 'no-store');
+      assert.doesNotMatch(body, /<html/i);
+    }
+    for (const file of ['/cards/cards.json', '/covers/17.jxl', '/build-files.json']) {
+      const response = await fetch(`${server.http}${file}`);
+      await response.arrayBuffer();
+      assert.equal(response.status, 404, `${file} missing: 404, not the page`);
+    }
+    for (const [page, headers] of [['/26/123', { accept: 'text/html', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }], ['/26/123', {}], ['/26/t/k7m2q', { 'sec-fetch-mode': 'navigate' }], ['/', {}]] as const) {
+      const response = await fetch(`${server.http}${page}`, { headers });
+      assert.equal(response.status, 200, page);
+      assert.match(response.headers.get('content-type') ?? '', /^text\/html/, page);
+      assert.equal(await response.text(), index, `${page} is the player's page`);
       assert.doesNotMatch(response.headers.get('cache-control') ?? '', /immutable|max-age=[1-9]/, `${page} is never kept`);
     }
   } finally {

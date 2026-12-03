@@ -15,12 +15,18 @@
 //   - the repertoire's covers, small, as JPEG XL with a JPEG fallback (the user's choice: JXL, never WebP):
 //     covers/<songId>.jxl and covers/<songId>.jpg, both at most 256 px a side (sips, then cjxl; cached in
 //     .assets-cache/). Pages use <picture><source type="image/jxl" srcset=".jxl"><img src=".jpg"></picture>.
+// Then, for a deploy (dist/, not --quick), the build's own list of its hashed files, dist/build-files.json, and the live
+// version's build files carried in (scripts/carry-live.ts: pages of the version being replaced keep loading theirs; the
+// 3 Dec blank player): from --live, QUINA_LIVE_ORIGIN or production; --no-carry skips it. It stops the deploy when the
+// live site answers but a file it references can't be fetched, and only warns when the site can't be reached.
 // dist/ and .assets-cache/ are gitignored: the built UI and the album covers never go into the public repo.
 // Static files are free and never run the Worker.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadRepertoire, NIGHT_REPERTOIRE, REPERTOIRE_ENV } from '../../show/relay/repertoire.ts';
+import { ASSET_LIMITS, CarryError, carryLive, countFiles, LIVE_ORIGIN, LIVE_ORIGIN_ENV } from './carry-live.ts';
+import { BUILD_FILES } from './live-assets.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -69,6 +75,14 @@ if (!quick) {
     }
     fs.cpSync(source, path.join(OUT, to), { recursive: true });
     lines.push(`${path.relative(ROOT, source)} → dist/${to}`);
+  }
+
+  // ---- the build's own list of its hashed files, for the next deploy's carry (scripts/carry-live.ts) -----------------
+  const built = path.join(OUT, 'assets');
+  if (fs.existsSync(built)) {
+    const files = fs.readdirSync(built, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => `/${path.relative(OUT, path.join(e.parentPath, e.name))}`).sort();
+    fs.writeFileSync(path.join(OUT, BUILD_FILES), `${JSON.stringify({ files }, null, 1)}\n`);
+    lines.push(`dist${BUILD_FILES} (${files.length} files)`);
   }
 
   // ---- the player's PWA (D221, D222): its worker, manifest and icons, from the UI build's public folder ---------
@@ -135,5 +149,28 @@ if (!quick) {
   }
 }
 
-console.log(`static assets: ${lines.join('; ')}. dist/ is ${kb(sizeOf(OUT))}.`);
+// ---- the live version's build files (scripts/carry-live.ts), last, so this build's own always win ------------------
+if (deploying && !args.includes('--no-carry')) {
+  try {
+    const carry = await carryLive({ dist: OUT, origin: flag('--live') ?? process.env[LIVE_ORIGIN_ENV] ?? LIVE_ORIGIN, log: (line) => lines.push(line) });
+    if (carry.skipped) warnings.push(`nothing carried from the live version: ${carry.skipped}. Phones still on the old page lose its files.`);
+  } catch (error) {
+    if (!(error instanceof CarryError)) throw error;
+    console.error(`static assets: ${error.message}`);
+    process.exit(1);
+  }
+} else if (deploying) {
+  warnings.push('--no-carry: the live version\'s build files are not carried; pages still open on it lose them');
+}
+
+const count = countFiles(OUT);
+if (count.files > ASSET_LIMITS.files) {
+  console.error(`dist/ has ${count.files} files, past Workers Static Assets' ${ASSET_LIMITS.files} per version`);
+  process.exit(1);
+}
+if (count.biggest && count.biggest.bytes > ASSET_LIMITS.fileBytes) {
+  console.error(`dist/${count.biggest.path} is ${count.biggest.bytes} bytes, past Workers Static Assets' ${ASSET_LIMITS.fileBytes} per file`);
+  process.exit(1);
+}
+console.log(`static assets: ${lines.join('; ')}. dist/ is ${kb(sizeOf(OUT))}, ${count.files} files (the limit is ${ASSET_LIMITS.files}).`);
 for (const warning of warnings) console.warn(`  warning: ${warning}`);

@@ -36,8 +36,13 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
   // Static files (the player app, covers) are served without running the Worker, so they cost no requests.
-  // Only the run_worker_first paths reach it. dist/ is built by `npm run assets` (scripts/assets.ts) from static/,
-  // the UI build, the cards and the covers; the player at the root takes every other page (/26/123). /mac/* is the Mac
+  // Only the run_worker_first paths reach it, and requests no file matches. dist/ is built by `npm run assets`
+  // (scripts/assets.ts) from static/, the UI build, the cards and the covers. No SPA fallback (`not_found_handling: "none"`,
+  // 3 Dec): it answered a missing hashed /assets/ file with the player's page, 200 text/html, so a page from one deploy
+  // loading a build file only another one has got HTML for its script and the phone stayed blank (version ec1c5af1). A
+  // miss now runs the Worker (src/domain/static-miss.ts): a page (/26/123, /26/t/k7m2q) gets the player's index.html, one
+  // Worker request per page load; a file (anything under /assets/, /cards/, /covers/, a name with an extension, a script
+  // or image request) gets 404, no-store. /mac/* is the Mac
   // app's redirects (src/domain/mac-release.ts): without it a browser's download would get the player's page.
   // Ordering through comandes (D401, D403, D404, agent B): the GameRoom reads cards/card-types.json's prices through the
   // `ASSETS` binding (src/ordering/card-types.ts), and /ordering.json, the phones' comandes link, runs the Worker. comandes's
@@ -46,7 +51,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    "not_found_handling": "none",
     // /hooks/* and /push/*: ordering pushes (D401): comandes's webhooks and the players' push subscriptions.
     // /ordering.json: the current Game's comandes link for the phones (D401, D404), from D1.
     "run_worker_first": ["/feed", "/ws/*", "/api/*", "/media/*", "/mac/*", "/hooks/*", "/push/*", "/ordering.json"]

@@ -9,7 +9,7 @@ show page ──(relay /ws)── laptop link ──(wss /ws/show, Access servic
 phones ──(wss /feed?cards=…, public, receive only)──────────────▶ Worker ─▶ GameRoom (SQLite: journal + 1 snapshot row)
 consoles ─(wss /ws/console, the relay protocol, Access)──────────▶   │      commands → link → relay → show
 admins ──(https /api/export, /api/stats, Access with Google)─────▶   │
-player app, covers ── static assets, never through the Worker (free) ┘
+player app, covers ── static assets, never through the Worker (free; a page with no file of its own, /26/123, runs it once) ┘
 ```
 
 Terms follow [GLOSSARY.md](../../GLOSSARY.md). The shared contracts are in `@quina/protocol` (`packages/protocol/`): the commands, the events, and the Game journal with `replayJournal`/`extendJournal`. The public feed for phones is [`packages/protocol/public.ts`](../../packages/protocol/public.ts).
@@ -21,7 +21,9 @@ npm install                          # at the repo root (npm workspaces)
 cd apps/cloud
 cp .dev.vars.example .dev.vars      # the dev Access bypass (localhost only)
 npm run dev                          # wrangler dev on http://localhost:8787 (static files: static/ only)
-npm run assets                       # dist/: static/ + the UI build + cards.json + covers as JXL + JPEG (sips, cjxl)
+npm run assets                       # dist/: static/ + the UI build + cards.json + covers as JXL + JPEG (sips, cjxl) + the live version's build files (--no-carry)
+npm run carry-live -- --dry-run      # which of the live version's build files a deploy would carry into dist/assets/ (read-only)
+npm run verify-live                  # the live site as phones get it: every build file, the cards, a cover, health, a 360 px phone (--repeat 4 --every 60 after a deploy)
 npm run link                         # the laptop link: relay ws://localhost:5174/ws → ws://localhost:8787/ws/show
 npm run media -- push                # the repertoire's prepared media → the cloud's private R2 (pull on a takeover laptop)
 npm run media -- prune               # the bucket's repertoires, real size (10 GB free) and unnamed blobs; --yes deletes those; --repertoire NAME drops one first
@@ -113,6 +115,10 @@ token) is not a browser's and passes.
   | `cpr_…`, `/push/subscriptions`' proofs | `COMANDES_PROOF_KEY` | `COMANDES_STAGING_PROOF_KEY` |
 
   The webhooks take either environment's signature at any time (comandes registers the same URL for both); the PATCH and the subscriptions use the current link's environment's. Under `wrangler dev` (`ORDERING_DEV_HOSTS=true`) the local mock on http at localhost is staging: `.dev.vars` sets staging's names ([`.dev.vars.example`](.dev.vars.example)).
+- **Deploys never strand an open page** (3 Dec: version ec1c5af1 left phones blank, rolled back). A page keeps loading its own version's hashed `/assets/` files for hours (an open tab, the service worker's copy, and right after a deploy Cloudflare's edge, which served the old page as a cache HIT). So:
+  - the deploy carries the live version's files: `npm run assets` ends with [`scripts/carry-live.ts`](scripts/carry-live.ts), which fetches the live pages (`/`, `/26/1`, `/projector/`, the player's service worker; cache-busted and as phones get them), follows every script's imports and stylesheet's `url()`s ([`scripts/live-assets.ts`](scripts/live-assets.ts)) plus the live build's own `/build-files.json` (which every deploy writes; it covers the console's and Admin's chunks, behind Access), and writes the ones this build lacks into `dist/assets/`, never over one of its own. One generation: what is live now. The live site answering but a file failing stops the deploy (`--no-carry` to go anyway); a site that can't be reached only warns. `--live <origin>` or `QUINA_LIVE_ORIGIN` for another site; dist/ stays far under Workers Static Assets' 20,000 files a version (about 400 + 100);
+  - a missing file is 404, never the page: wrangler.jsonc has no SPA fallback (`not_found_handling: "none"`), so a request no file matches runs the Worker ([`src/domain/static-miss.ts`](src/domain/static-miss.ts)): a page (`/26/123`, `/26/t/k7m2q`, any path without a file extension) gets the root's `index.html` through the `ASSETS` binding, one Worker request per such page load; anything under `/assets/`, `/cards/`, `/covers/`, `/icons/`, a name with an extension, or a script, stylesheet, image or font request gets 404 `no-store`;
+  - the player's page reloads itself once when a build file fails (apps/player/index.html), and its service worker never keeps or serves a page as a build file (apps/player/sw/).
 - **Free plan.** Phones send nothing; there are no heartbeats except the laptop's, one snapshot row, and static files that never run the Worker. The [load test](reports/) puts a pessimistic show night at about half the daily request quota.
 
 Every tunable is in [`src/config.ts`](src/config.ts); the phones' own are `PUBLIC_FEED` in `packages/protocol/public.ts`. Deployment, secrets and dashboard steps: [docs/deploy-plan.md](docs/deploy-plan.md). Where Platform's work stands and what comes next: [docs/HANDOFF.md](docs/HANDOFF.md).
@@ -130,6 +136,8 @@ Every tunable is in [`src/config.ts`](src/config.ts); the phones' own are `PUBLI
 | `laptop/` | The laptop link: `main.ts` (CLI), `link.ts`, `uploader.ts` (pure), `journal-copy.ts` (disk); the media sync: `media.ts` (CLI), `media-sync.ts`, `repertoire-roots.ts`; the preflight: `preflight.ts` (CLI), `preflight/checks.ts` (pure), `preflight/gather.ts`; `chrome-profiles.ts`: the night's Chrome profiles and commands (Node's modules only, so setup:laptop imports it before npm ci) |
 | `loadtest/` | `run.ts`, the night `model.ts`, `dev-server.ts`, `fake-relay.ts` |
 | `scripts/assets.ts` | Builds `dist/`, the static files (gitignored: the built UI and album covers never enter the repo) |
+| `scripts/carry-live.ts`, `scripts/live-assets.ts` | The deploy's carry of the live version's build files, and the crawl of a live site's build files it shares with `verify-live` |
+| `scripts/verify-live.ts` | `npm run verify-live`: the live site checked as a phone gets it, after every deploy |
 | `static/` | The committed static files: `sw.js`, `_headers`, a placeholder page |
 | `test/node/` | Pure modules, Access, the link end to end against `wrangler dev`, and ordering against `wrangler dev` with the local comandes (`ordering-mock.e2e.test.ts`); `loadtest/dev-server.ts` migrates each dev server's local D1 first |
 | `test/worker/` | The GameRoom in workerd (`@cloudflare/vitest-plugin`), hibernation included |
