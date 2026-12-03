@@ -1,9 +1,8 @@
 // A Check's revealed song (D107): it starts at its hook's pickup and plays on until the next reveal, a step back or
-// the Check's end; near its end it repeats its last phrase, as a song left playing does anywhere else (D239,
-// plan/loop.ts). Pure: where the audio dies (its tail measured on the decoded buffer), the loop, how far into a pass a
-// late start goes, and when the snippet can hand over to the full song. audio/check.ts plays it.
-import { lastBarsLoop, lastPhraseLoop } from './loop.ts';
-import type { Analysis } from '../analysis.ts';
+// the Check's end; at its end it starts again, a Repeat as a song left playing has anywhere else (Q7, plan/repeat.ts:
+// the same seam). Pure: the passes, how far into a pass a late start goes, and when the snippet can hand over to the
+// full song. audio/check.ts plays it.
+import type { RepeatSeam } from './repeat.ts';
 import type { FrameSource } from '../frames.ts';
 
 /** A looping buffer, in its own seconds: the first pass plays from `startSec` (the pickup), every pass reaches `outSec`
@@ -15,79 +14,19 @@ export interface CheckLoop {
   xfadeSec: number;
 }
 
-export interface TailOptions {
-  /** The reference: the hook, from its pickup, this long. */
-  refStartSec: number;
-  refSec: number;
-  /** The RMS windows the tail is measured in. */
-  windowSec: number;
-  /** The audio counts as dead once it stays this far under the reference (dB, negative). */
-  dropDb: number;
-}
-
-const meanSquare = (source: FrameSource, from: number, to: number): number => {
-  let sum = 0;
-  let n = 0;
-  for (const data of source.frames(from, to)) {
-    for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
-    n += data.length;
-  }
-  return n ? sum / n : 0;
-};
-
 /**
- * Where the song's audio dies (seconds): the end of the last window, counted from the end, whose RMS is within
- * `dropDb` of the hook's. Trailing silence and the quiet end of a fade-out stay out, so a loop jumps back while the
- * song is still loud. It only reads the tail (and the reference), so it is cheap on a whole song. A song that is never
- * that loud after its hook ends where the reference does.
+ * A revealed song's Repeat (Q7): from the hook's pickup (`startSec`) it plays on to its cut, and every later pass plays
+ * from its first sound to its cut, over the seam's crossfade (plan/repeat.ts). A hook that would leave less than two
+ * crossfades before the cut still plays that long.
  */
-export function audibleEndSec(song: FrameSource, sampleRate: number, { refStartSec, refSec, windowSec, dropDb }: TailOptions): number {
-  const length = song.length;
-  const refFrom = Math.round(refStartSec * sampleRate);
-  const refTo = Math.min(length, refFrom + Math.round(refSec * sampleRate));
-  const threshold = meanSquare(song, refFrom, refTo) * 10 ** (dropDb / 10);
-  const win = Math.max(1, Math.round(windowSec * sampleRate));
-  for (let to = length; to - win >= refTo; to -= win) {
-    if (meanSquare(song, to - win, to) >= threshold) return to / sampleRate;
-  }
-  return refTo / sampleRate;
-}
-
-export interface SongLoopOptions {
-  analysis: Analysis;
-  /** The hook's pickup: the first pass starts here. */
-  startSec: number;
-  /** The hook's downbeat index: phrases count from it (as from a landed hook). Null: none known. */
-  hookDownbeatIndex: number | null;
-  /** Where the audio dies (audibleEndSec). */
-  audibleEndSec: number;
-  /** LOOP.stayTailSec: the loop ends at least this long before the song does, as Aguanta's. */
-  stayTailSec: number;
-  /** The phrase loop's crossfade (LOOP.fadeSec: a click guard on the downbeat, as Aguanta's). */
-  phraseXfadeSec: number;
-  /** The crossfade back to the pickup when the song has no phrase to loop. */
-  pickupXfadeSec: number;
+export function repeatLoop(startSec: number, seam: RepeatSeam): CheckLoop {
+  return { startSec, fromSec: seam.fromSec, outSec: Math.max(seam.cutSec, startSec + 2 * seam.xfadeSec), xfadeSec: seam.xfadeSec };
 }
 
 /**
- * The loop of a revealed song, the same as a song left playing anywhere else (D239, plan/loop.ts): from the hook's
- * pickup it plays on into its last full phrase (8 bars, else 4, counted from the hook) that ends before its tail, and
- * repeats that phrase, else its last 4 bars. The tail is `stayTailSec`, or longer when the audio dies earlier (a long
- * fade, trailing silence), so the loop never jumps out of the quiet. Only a song with no such bars (no beat grid) jumps
- * back to its pickup instead (pickupLoop).
- */
-export function songLoop({ analysis, startSec, hookDownbeatIndex, audibleEndSec, stayTailSec, phraseXfadeSec, pickupXfadeSec }: SongLoopOptions): CheckLoop {
-  const tailSec = Math.max(stayTailSec, analysis.source.durationSec - audibleEndSec);
-  const deck = { startCtx: 0, offset: 0, rate: 1 };
-  const phrase = lastPhraseLoop({ analysis, deck, landedDownbeatIndex: hookDownbeatIndex }, startSec, tailSec) ?? lastBarsLoop({ analysis, deck }, startSec, tailSec);
-  if (phrase) return { startSec, fromSec: phrase.fromSec, outSec: phrase.toSec, xfadeSec: phraseXfadeSec };
-  return pickupLoop({ startSec, endSec: Math.min(audibleEndSec, analysis.source.durationSec), xfadeSec: pickupXfadeSec });
-}
-
-/**
- * The loop back to the pickup (a snippet, or a song with no beat grid): each pass plays from `startSec` until `endSec`
- * (where its usable audio ends), the next one fading in over the outgoing pass's last `xfadeSec`. Never shorter than one
- * crossfade.
+ * The snippet's loop back to its start (until the song is decoded, or when it can't be): each pass plays from `startSec`
+ * until `endSec` (where its usable audio ends), the next one fading in over the outgoing pass's last `xfadeSec`. Never
+ * shorter than one crossfade.
  */
 export function pickupLoop({ startSec, endSec, xfadeSec }: { startSec: number; endSec: number; xfadeSec: number }): CheckLoop {
   return { startSec, fromSec: startSec, outSec: Math.max(startSec + 2 * xfadeSec, endSec), xfadeSec };

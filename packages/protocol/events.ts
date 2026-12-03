@@ -62,7 +62,7 @@ export interface HoldInfo {
  * It is what plays: after a landing the song runs at its own speed (a Blend stretches only its bars before the
  * hook). From the outgoing song's exit on, it is already the incoming song's, with `downbeatAtMs` = the landing
  * (`landAtMs`), and only after that Spin's `transition.scheduled`. The engine sends a new one when the grid moves (a
- * landing, a loop re-cue, a Pausa resume, a cancelled Spin) or drifts from this one by more than a few tens of ms;
+ * landing, a Repeat's seam, a Pausa resume, a cancelled Spin) or drifts from this one by more than a few tens of ms;
  * otherwise it stays the same object value. null when no song is heard: Hold music, scene music (the Interval, the
  * breaks, Pausa, the intro, the Celebration), a Check's reveals, or a song with no beat grid.
  */
@@ -404,7 +404,7 @@ export interface CheckMusicInfo {
  */
 export interface CelebrationMusicPlaying {
   music: 'winningSong' | 'victory';
-  /** The Winning song looping its hook ('winningSong'); null for the victory track. */
+  /** The Winning song from its hook, Repeated ('winningSong'); null for the victory track. */
   winningSongId: number | null;
   /** The victory track by its name once the room hears it, as `CelebrationInfo.track`; null until then, for a file with
    *  no title, and for the Winning song. */

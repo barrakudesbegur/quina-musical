@@ -20,6 +20,8 @@ import { bufferFrames, readFrames } from '../frames.ts';
 import { MOVES, SIGNATURES } from '../config.ts';
 
 const SIGNATURE_FADE_SEC = SIGNATURES.fadeSec;
+/** An equal-power crossfade ramps through this many points of its curve (Deck.cue). */
+const EQUAL_POWER_POINTS = 8;
 /** AudioBufferSourceNode reads its k-rate playbackRate once per render quantum of 128 frames. */
 const QUANTUM_FRAMES = 128;
 
@@ -196,27 +198,30 @@ export class Deck {
   }
 
   /**
-   * Re-cue the song so position `offset` plays at `at`, at its rate (a repeat of the phrase loop): the old source
-   * fades out over `fadeSec` into `at` as the new one fades in, both on the same clock, so the jump lands on the
-   * downbeat. Stem lanes scheduled before the jump keep the old clock; new ones follow the new.
+   * Re-cue the song so position `offset` plays at `at`, at its rate: the old source fades out over `fadeSec` into `at` as
+   * the new one fades in, both on the same clock. Linear (the same audio on both sides: a recue from an exit), or equal
+   * power (`equalPower`: the Repeat's seam, where the song's end crossfades into its start; ramps through a few points of
+   * the curve, so it never clashes with a fade still running on the old source). Stem lanes scheduled before the jump
+   * keep the old clock; new ones follow the new.
    */
-  cue(at: number, offset: number, fadeSec = 0.005): void {
+  cue(at: number, offset: number, fadeSec: number, { equalPower = false }: { equalPower?: boolean } = {}): void {
     const old = this.source;
     const oldGain = this.sourceGain;
     const t0 = Math.max(at - fadeSec, this.ctx.currentTime);
+    const points = equalPower ? EQUAL_POWER_POINTS : 1;
+    const ramp = (gain: AudioParam, from: number, curve: (u: number) => number) => {
+      gain.setValueAtTime(from, t0);
+      for (let k = 1; k <= points; k++) gain.linearRampToValueAtTime(curve(k / points), t0 + ((at - t0) * k) / points);
+    };
     if (old && oldGain) {
-      oldGain.gain.setValueAtTime(1, t0);
-      oldGain.gain.linearRampToValueAtTime(0, at);
+      ramp(oldGain.gain, 1, (u) => (equalPower ? Math.cos((u * Math.PI) / 2) : 1 - u));
       try {
         old.stop(at + 0.01);
       } catch {}
     }
     this.start(t0, offset - (at - t0) * this.rate, this.rate);
     const gain = this.sourceGain;
-    if (gain) {
-      gain.gain.setValueAtTime(0, t0);
-      gain.gain.linearRampToValueAtTime(1, at);
-    }
+    if (gain) ramp(gain.gain, 0, (u) => (equalPower ? Math.sin((u * Math.PI) / 2) : u));
   }
 
   /** Pausa (D128): the song fades out from `at` and stops there; `resume` plays it on from where the machine says. */

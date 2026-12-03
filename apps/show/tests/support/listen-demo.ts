@@ -103,13 +103,13 @@ async function main(): Promise<void> {
 
     // early: the light, quick moves (and the first song out of the Interval music).
     for (let i = 0; i < 5; i++) await next();
-    // mid: the escalation; Aguanta on the 7th song, so it plays on and loops its phrase.
+    // mid: the escalation; Aguanta on the 7th song, so it plays on (and starts again at its end, a Repeat).
     await next();
     await next();
     // The card's first row is complete on landing 7: the Line, its Check and Celebration, then on.
     await check('line');
     await sleep(14_000);
-    await next(); // out of the Celebration (the Winning song's loop) with the next song, as the presenters do
+    await next(); // out of the Celebration (the Winning song) with the next song, as the presenters do
     await remote.command('hold', { on: true, duck: false });
     log('Aguanta');
     await sleep(24_000);

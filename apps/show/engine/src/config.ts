@@ -230,24 +230,29 @@ export const HOLD = Object.freeze({
   cancelMinSec: 0.15,
 });
 
-/** The phrase loop (plan/loop.ts): Aguanta's last phrase near the song's end, Suspense's phrase under its build. */
-export const LOOP = Object.freeze({
-  /** Each repeat is re-cued this long before it starts. */
+/**
+ * The Repeat (plan/repeat.ts, GLOSSARY): a song or track left playing plays to its real end, then starts again (Q7, the
+ * user's (a) of 3 Dec), on a trimmed restart (Q8 (a)): each pass is cut once its ending gets quiet, and the next comes
+ * in over `xfadeSec` into its first sound. Both are measured once per decoded buffer, against the song's best hook from
+ * its pickup (`refSec` of it; a track with no hook: all of it). On the page's clips: Mamma Mia cut at 3:26.5, 4.6 s
+ * before its fade ends; YMCA at 3:15.8, 2.2 s before its sound ends.
+ */
+export const REPEAT = Object.freeze({
+  /** Each seam is re-cued this long before it comes. */
   aheadSec: 0.35,
-  /** The deck's crossfade at each repeat (a click guard, on the downbeat). */
-  fadeSec: 0.005,
-  /** Aguanta looks for the song's last phrase this long before the song ends. */
-  stayLookSec: 40,
-  /** The phrase Aguanta loops ends at least this long before the song does (its outro and fade stay out). */
-  stayTailSec: 8,
-  /** Where a song's audio dies (plan/checksong.ts audibleEndSec, measured once per decoded buffer): once its RMS over
-   * windows of `tailWindowSec` stays `tailDropDb` under its best hook's (its first `tailRefSec`). A Stay's loop ends
-   * before then, a run-out hands over before then (HOLD.runOutLeadSec), and a Check's revealed song loops the same. */
-  tailWindowSec: 0.25,
-  tailDropDb: -12,
-  tailRefSec: 3,
-  /** A song with no beat grid loops back to its hook's pickup with a crossfade this long (D366), as a Check's does. */
-  pickupXfadeSec: 0.15,
+  /** A song left playing arms its Repeat this long before its file ends. */
+  lookSec: 40,
+  /** The seam's crossfade (equal power): the pass fades out over its last 0.15 s up to the cut while the next fades in
+   * over the song's first 0.15 s from its first sound. */
+  xfadeSec: 0.15,
+  refSec: 3,
+  /** Where the ending gets quiet (the cut; also where a song's audio dies for the auto-advance, Env.audibleEndSec): from
+   * the end back, the end of the last 0.25 s window whose RMS is within 12 dB of the reference's. */
+  endWindowSec: 0.25,
+  endDropDb: -12,
+  /** Where the song starts (its first sound): from the start on, the first 10 ms window within 40 dB of the reference. */
+  startWindowSec: 0.01,
+  startDropDb: -40,
 });
 
 /**
@@ -300,15 +305,16 @@ export const SUSPENSE = Object.freeze({
   coastSpinUpSec: 3,
   wanderCards: [3, 1.5] as const,
   wanderBars: [4, 11] as const,
-  /** Exit moves for the outgoing song: as the Suspense starts (nothing to loop), or in its final bar (A's loop). */
+  /** Exit moves for the outgoing song: as the Suspense starts (when A can't play on under it), or in its final bar. */
   exits: ['echo', 'wash', 'brake', 'spinback'] as const,
-  /** A keeps playing and repeats the phrase of this many bars it is in (plan/loop.ts) while the build grows. */
-  loopBars: 4,
-  /** Over A's loop, A's high-pass climbs to this and its level dips by this as the build reaches full intensity. */
+  /** A plays on under the build (Q9: no phrase loop), its phrases of this many bars counted from the hook it landed on:
+   * a tease comes in each phrase's second bar, and the release lands the next song on a phrase's end. */
+  phraseBars: 4,
+  /** Over A, A's high-pass climbs to this and its level dips by this as the build reaches full intensity. */
   aHpfTopHz: 350,
   aDipDb: -3,
   /** The drum hovers over this many pending songs (the real next one among them), and each is teased in turn
-   * over A's loop: its hook, low-passed, at this level (on its hook's loudness trim). */
+   * over A: its hook, low-passed, at this level (on its hook's loudness trim). */
   hoverSongs: 3,
   teaseLpfHz: 1100,
   teaseGainDb: -9,
@@ -815,18 +821,12 @@ export const FLOW = Object.freeze({
     handoverSec: 0.05,
     /** The handover is scheduled this far ahead of the audio clock. */
     handoverLeadSec: 0.05,
-    /** Near its end the song repeats its last phrase, as a song left playing does anywhere else (D239, LOOP: the same
-     * phrase, the same tail, the same crossfade). A song with no beat grid, and the snippet (until the song is decoded,
-     * or when it can't be), jump back to the hook's pickup instead, with an equal-power crossfade this long. */
-    pickupXfadeSec: LOOP.pickupXfadeSec,
-    /** The next pass is scheduled this long before its jump. */
+    /** At its end the song starts again, a Repeat as a song left playing has anywhere else (Q7, REPEAT: the same seam).
+     * The snippet (until the song is decoded, or when it can't be) jumps back to its start instead, with an equal-power
+     * crossfade this long. */
+    pickupXfadeSec: REPEAT.xfadeSec,
+    /** The next pass is scheduled this long before its seam. */
     loopAheadSec: 1,
-    /** The song's audio counts as dead (trailing silence, the end of a fade-out) once its RMS over windows of
-     * `tailWindowSec` stays `tailDropDb` under the hook's (its first `tailRefSec`): the loop ends before then, even
-     * when that is earlier than LOOP.stayTailSec before the song's end. */
-    tailWindowSec: LOOP.tailWindowSec,
-    tailDropDb: LOOP.tailDropDb,
-    tailRefSec: LOOP.tailRefSec,
     /** The snippet's own fade-out (tools/prep/snippets.py, 0.15 s) and a margin: its passes jump back before it. */
     snippetTailSec: 0.2,
     /** A late start (a slow fetch) joins its pass as far in as the reveal is old, unless that leaves less than this. */
@@ -841,9 +841,7 @@ export const FLOW = Object.freeze({
     /** The Celebration's music comes in under the fanfare. */
     musicDelaySec: 1.2,
     musicFadeSec: 1.5,
-    /** 'winningSong': the Winning song's landed hook looped in whole bars (at most this many). */
-    loopBars: 8,
-    loopMinBars: 2,
+    /** 'winningSong': the Winning song from the hook it landed on (its pickup), on to its end, then a Repeat (Q7). */
     winningSongDb: -4,
     victoryDb: -6,
     /** After a Bingo's Celebration, the Interval starts by itself so the show never stalls. */

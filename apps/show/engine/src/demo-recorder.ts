@@ -47,7 +47,7 @@ export function describePlan(plan: Plan): { text: string; detail: Record<string,
 export function describeEvent(event: ShowEvent): string | null {
   switch (event.type) {
     case 'suspense.started':
-      return 'Suspense: the song loops its phrase, the build grows, the drum hovers';
+      return 'Suspense: the song plays on, the build grows, the drum hovers';
     case 'claim.opened':
       return `Claim: card #${event.claim.cardId} (${event.claim.kind})`;
     case 'check.started':
@@ -102,7 +102,7 @@ export class DemoRecorder {
   event(event: ShowEvent): void {
     if (event.type === 'state') {
       // Holds come and go through the state: note their start and end.
-      const hold = event.hold ? (event.hold.ducked === false ? 'Aguanta (Stay): the song plays on, looping its phrase' : `Hold (${event.hold.reason})`) : null;
+      const hold = event.hold ? (event.hold.ducked === false ? 'Aguanta (Stay): the song plays on, and starts again at its end' : `Hold (${event.hold.reason})`) : null;
       if (hold !== this.holding) {
         if (hold) this.mark('event', hold);
         else if (this.holding) this.mark('event', `${this.holding.split(':')[0]} released`);

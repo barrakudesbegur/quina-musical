@@ -110,8 +110,8 @@ export function finishSpinCut(core: EngineCore): void {
 export function startSuspense(core: EngineCore, { open, fromHoldMusic, fromSpin }: EffectOf<'startSuspense'>): void {
   const { rt } = core;
   if (fromSpin) spinIntoSuspense(core, fromSpin);
-  // Over A's loop A keeps playing (its phrase repeats by `cue` effects); otherwise it exits, or fades if it can't.
-  const keepsA = open.loop != null && rt.current?.songId === open.loop.songId;
+  // Over A, A plays on (its Repeat's seams come as `cue` effects); otherwise it exits, or fades if it can't.
+  const keepsA = open.overA != null && rt.current?.songId === open.overA.songId;
   const outgoing = open.a || keepsA ? rt.current : null;
   if (!open.a && !keepsA && rt.current) rt.current.fadeOut(0.8);
   applyPlan({ events: open.events }, { graph: core.graph, decks: { A: outgoing } });

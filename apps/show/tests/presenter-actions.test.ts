@@ -166,11 +166,11 @@ test('Next during Aguanta (F41): it ends Aguanta and starts the Spin out of the 
   assert.ok(h.show.timers.autoAt != null, 'auto-advance on again');
 });
 
-test('Next during Aguanta on its phrase loop (D239): the loop ends and the Spin plans from where the song is', () => {
+test('Next during Aguanta with its Repeat armed (D239, Q7): the Repeat ends and the Spin plans from where the song is', () => {
   const h = flow();
   landSongs(h, 1);
   h.send('hold', { on: true, duck: false });
-  // Left in Aguanta until its last phrase repeats.
+  // Left in Aguanta until its Repeat is armed, near its end.
   h.until(() => h.show.loop?.purpose === 'stay', 400);
   const out = h.send('next');
   assert.deepEqual(rejected(out), []);

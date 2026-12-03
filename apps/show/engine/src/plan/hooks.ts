@@ -16,6 +16,19 @@ export function usableHooks(analysis: Analysis, minTailSec: number = 8): Hook[] 
   );
 }
 
+const BEST_TAGS = ['best', 'main'];
+const tagRank = (h: Hook) => {
+  const i = BEST_TAGS.indexOf(h.tag);
+  return i < 0 ? BEST_TAGS.length : i;
+};
+
+/** The song's best valid hook: 'best', then 'main', then any, in song order (a Check's reveal, the Repeat's reference,
+ * a Celebration's Winning song when the hook it landed on is unknown). */
+export function bestHook(analysis: Analysis): Hook | null {
+  const valid = analysis.hooks.filter((h) => h.valid);
+  return valid.reduce<Hook | null>((best, h) => (best == null || tagRank(h) < tagRank(best) ? h : best), null);
+}
+
 /**
  * @param phase    which hook tags this Phase may land (default: best)
  * @param history  earlier landings, oldest first

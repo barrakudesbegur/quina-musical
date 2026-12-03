@@ -4,7 +4,7 @@
 import { makeEvent, AUTO_SOUNDS_DEFAULT, MUSIC_SETS } from '@quina/protocol';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { Effect } from '../show/show.ts';
-import { HOLD, LOOP, THROW } from '../config.ts';
+import { HOLD, THROW } from '../config.ts';
 import { cancelTransition, landed, replaySong, startSuspense, startTransition, suspenseBar } from './transitions.ts';
 import { celebrationMusic, dropCurrentSong, playSfx, prefetch, songToHoldMusic, stopAll } from './music.ts';
 import { pausePlayback, resumePlayback } from './pause.ts';
@@ -34,8 +34,8 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'replaySong':
       return replaySong(core, effect);
     case 'cue':
-      // A repeat of the phrase loop (Aguanta, Suspense): the playing song jumps back to the phrase's start.
-      if (rt.current?.songId === effect.songId) rt.current.cue(effect.at, effect.offset, effect.fadeSec ?? LOOP.fadeSec);
+      // The Repeat's seam (a song left playing, or A under a Suspense): the playing song starts again at its first sound.
+      if (rt.current?.songId === effect.songId) rt.current.cue(effect.at, effect.offset, effect.fadeSec, { equalPower: true });
       return;
     case 'holdMusic': {
       // A new pick each time (F72): what plays gives way at once (the Celebration's loop, a set, the Hold music
@@ -89,7 +89,7 @@ export function apply(core: EngineCore, effect: Effect): void {
       return void celebrationMusic(core, effect);
     case 'intervalMusic': {
       dropCurrentSong(core, effect.fadeSec);
-      // The music playing (the victory track, Hold music, the Winning song's loop, the intro) hands over on its downbeat.
+      // The music playing (the victory track, Hold music, the Winning song, the intro) hands over on its downbeat.
       const from = holdMusic.handoff() ?? winningLoop.handoff();
       winningLoop.stop({ at: effect.at, fadeSec: effect.fadeSec });
       holdMusic.stop({ at: effect.at, fadeSec: effect.fadeSec });

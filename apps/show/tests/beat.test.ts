@@ -47,10 +47,10 @@ nodeTest('before its landing a deck is anchored on the landing downbeat, ahead o
   const landing = { startCtx: 99.4, offset: 19.4 };
   for (const now of [95, 99.4, 99.9]) assert.deepEqual(deckBeat(steady, landing, 10, now), { bpm: 120, beatsPerBar: 4, downbeatAt: 100 });
   assert.deepEqual(deckBeat(steady, landing, 10, 101), { bpm: 120, beatsPerBar: 4, downbeatAt: 100 }, 'landed: its own downbeat');
-  // A phrase loop's re-cue 0.35 s ahead: bar 40 (80 s) plays again at 200.35. Its anchor is that downbeat, one bar back.
+  // A re-cue 0.35 s ahead (a Repeat's seam, a recue): bar 40 (80 s) plays at 200.35. Its anchor is that downbeat, one bar back.
   const recue = deckBeat(steady, { startCtx: 200.35, offset: 80 }, 10, 200);
   assert.ok(recue && near(recue.downbeatAt, 198.35));
-  // A Suspense's loop of the phrase it landed on: its re-cue starts on the landed downbeat itself, not a landing.
+  // A re-cue onto the landed downbeat itself: it is not a landing.
   const again = deckBeat(steady, { startCtx: 200.35, offset: 20 }, 10, 200);
   assert.ok(again && near(again.downbeatAt, 198.35));
   // A Pausa resume 0.1 s ahead, from 81.3 s: the downbeat at 80 s maps to 198.8, before now.
@@ -261,22 +261,22 @@ dataTest('Hold music, Pausa and a cancelled Spin: null when no song is heard; Pa
   assertBeatNeverAhead(h.log);
 });
 
-dataTest("a held Suspense: the outgoing song's beat over its loop, never the incoming one's before the release's transition.scheduled", () => {
+dataTest("a held Suspense: the outgoing song's beat as it plays on under the build, never the incoming one's before the release's transition.scheduled", () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');
   land(h);
   h.advance(4);
   const opened = h.send('suspense');
   const s = h.show.suspense;
-  assert.ok(s?.open.loop, "over A's phrase loop");
+  assert.ok(s?.open.overA, 'over A');
   const aBeat = lastState(opened).beat;
   assert.ok(aBeat && aBeat.downbeatAtMs <= h.env.nowMs(), "A's");
   const from = h.log.length;
-  h.advance(2.5 * s.open.loop.passSec);
-  assert.ok(h.log.slice(from).some((e) => e.type === 'cue'), 'its phrase repeated');
+  h.advance(2.5 * s.open.overA.phraseSec);
+  assert.ok(!h.log.slice(from).some((e) => e.type === 'cue'), 'it plays on: no phrase loop (Q9)');
   for (const state of states(h.log.slice(from))) assert.ok(state.beat == null || state.beat.downbeatAtMs <= state.atMs, 'never a landing');
   const heard = heardNow(h);
-  assert.ok(heard && h.show.beat.info && playsSame(h.show.beat.info, heard, h.env.nowMs()), "A's grid as its loop plays");
+  assert.ok(heard && h.show.beat.info && playsSame(h.show.beat.info, heard, h.env.nowMs()), "A's grid as it plays on");
   // The release: its Spin is scheduled first; B's beat comes from A's exit start on.
   const release = h.send('suspense', { on: false });
   const spin = emitted(release, 'transition.scheduled')[0];
@@ -296,7 +296,7 @@ dataTest("a held Suspense: the outgoing song's beat over its loop, never the inc
   assert.ok(h.show.beat.info && h.show.beat.info.downbeatAtMs > h.env.nowMs(), "B's landing, already public");
   assert.ok(t.T - h.clock.t > HOLD.cancelMinSec);
   assert.equal(lastState(h.send('suspense')).beat, null);
-  assert.ok(h.show.suspense && !h.show.suspense.open.loop);
+  assert.ok(h.show.suspense && !h.show.suspense.open.overA);
   h.advance(3);
   assert.equal(h.show.beat.info, null);
   const second = h.send('suspense', { on: false });
@@ -321,10 +321,10 @@ dataTest("a Check's reveals: null while its snippets play over the music far dow
   assert.ok(lastState(h.send('checkBack', { claimId: run.info.claimId, step: 0 })).beat);
 });
 
-/** A test-repertoire song whose drift never re-anchors it, and whose last phrase loops back on its own grid. */
+/** A test-repertoire song whose drift never re-anchors it. */
 const STEADY = 10;
 
-dataTest('a steady song sends no state for a whole minute; its Aguanta loop re-cues without a new beat', () => {
+dataTest("a steady song sends no state for a whole minute; in Aguanta it Repeats, a new beat only at each seam (its start is on another phase)", () => {
   const ids = songs.map((s) => s.id);
   assert.ok(ids.includes(STEADY), 'the steady song is in the test repertoire');
   const h = setup({ seed: 6, fixedQueue: [STEADY, ...ids.filter((id) => id !== STEADY)], settings: { autoAdvance: false } });
@@ -336,20 +336,26 @@ dataTest('a steady song sends no state for a whole minute; its Aguanta loop re-c
   h.advance(60);
   assert.equal(states(h.log.slice(from)).length, 0, 'not a single state in a minute');
   assert.equal(h.show.beat.info, beat);
-  // Aguanta until well past the song's end: its last phrase repeats, and the beat stays the same value.
+  // Aguanta until well past its second seam: the beat changes at the seams only, to what plays.
   h.send('hold', { on: true, duck: false });
-  const end = h.show.current?.endCtx ?? 0;
-  const looping = h.log.length;
   const values = new Set<BeatInfo | null>();
-  h.until(() => {
+  const seams: number[] = [];
+  let checks = 0;
+  for (let n = 0; n < 900 / 0.025 && !(seams.length >= 2 && h.clock.t > seams[1] + 5); n++) {
+    for (const e of h.advance(0.025)) if (e.type === 'cue') seams.push(e.at);
     values.add(h.show.beat.info);
-    return h.clock.t > end + 60;
-  }, 400);
-  const cues = h.log.slice(looping).filter((e) => e.type === 'cue').length;
-  assert.ok(cues >= 5, `${cues} re-cues`);
-  assert.equal(values.size, 1, 'no new beat at any re-cue');
+    // Half a second after each seam: the new grid is out, and it is what plays.
+    if (seams.some((at) => Math.abs(h.clock.t - (at + 0.5)) < 0.0125)) {
+      checks++;
+      const heard = heardNow(h);
+      assert.ok(heard && h.show.beat.info && playsSame(h.show.beat.info, heard, h.env.nowMs()), 'the published grid is what plays');
+    }
+  }
+  assert.equal(seams.length, 2, `${seams.length} seams`);
+  assert.equal(checks, 2, 'checked after each seam');
+  assert.ok(values.size <= seams.length + 1, `${values.size} beats for ${seams.length} seams`);
   const heard = heardNow(h);
-  assert.ok(heard && playsSame([...values][0]!, heard, h.env.nowMs()), 'the published grid is still what plays');
+  assert.ok(heard && playsSame([...values].at(-1)!, heard, h.env.nowMs()), 'the published grid is still what plays');
 });
 
 dataTest('over a whole round of Spins, Holds and Suspense, a landing\'s beat never goes out before its transition.scheduled', () => {

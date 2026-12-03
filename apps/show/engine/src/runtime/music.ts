@@ -1,12 +1,12 @@
-// The music around the songs: a song washing out under Hold music or the Celebration's, the Celebration's loop,
+// The music around the songs: a song washing out under Hold music or the Celebration's, the Celebration's Winning song,
 // Panic's stop, the decoding ahead (prefetch) and the short sounds.
 import type { Deck } from '../audio/deck.ts';
-import { bestHook, hookLoop } from '../plan/hookloop.ts';
-import { audibleEndSec } from '../plan/checksong.ts';
+import { repeatSeam, songReference, soundBounds, type SoundBounds } from '../plan/repeat.ts';
+import { winningMusic } from '../audio/celebration.ts';
 import { bufferFrames } from '../frames.ts';
 import type { EffectOf } from '../show/show.ts';
 import type { SoundName } from '@quina/protocol';
-import { FLOW, HOLD, LOOP, isStingerName } from '../config.ts';
+import { FLOW, HOLD, REPEAT, isStingerName } from '../config.ts';
 import { finishSpinCut } from './transitions.ts';
 import { addTask, allSets, machine, stopSets, type EngineCore } from './core.ts';
 
@@ -55,22 +55,23 @@ function washOut(core: EngineCore, deck: Deck | null, fadeSec: number, shape: 'd
   addTask(core, now + fadeSec + 3, () => deck.dispose());
 }
 
-/** Where a decoded song's audio dies (Env.audibleEndSec), measured once per buffer, from its best hook's level. */
-const audibleEnds = new WeakMap<AudioBuffer, number>();
-export function songAudibleEnd(core: EngineCore, songId: number): number | null {
+/**
+ * Where a decoded song's sound starts and dies (Env.soundStartSec, Env.audibleEndSec: its Repeat's seam, plan/repeat.ts),
+ * measured once per buffer against its best hook's level.
+ */
+const bounds = new WeakMap<AudioBuffer, SoundBounds>();
+export function songBounds(core: EngineCore, songId: number): SoundBounds | null {
   const entry = core.loader.get(songId);
   if (!entry) return null;
-  let end = audibleEnds.get(entry.buffer);
-  if (end == null) {
-    const hook = bestHook(entry.analysis);
-    const refStartSec = hook ? Math.max(0, hook.downbeatSec - (hook.pickupSec || 0)) : 0;
-    end = audibleEndSec(bufferFrames(entry.buffer), entry.buffer.sampleRate, { refStartSec, refSec: LOOP.tailRefSec, windowSec: LOOP.tailWindowSec, dropDb: LOOP.tailDropDb });
-    audibleEnds.set(entry.buffer, end);
+  let found = bounds.get(entry.buffer);
+  if (!found) {
+    found = soundBounds(bufferFrames(entry.buffer), entry.buffer.sampleRate, songReference(entry.analysis, REPEAT), REPEAT);
+    bounds.set(entry.buffer, found);
   }
-  return end;
+  return found;
 }
 
-// The Celebration's music: the Winning song's hook looped in whole bars, the victory track, or Hold music.
+// The Celebration's music: the Winning song from its hook, on to its end and then Repeated (Q7), or the victory track.
 // The song still playing (ducked under the Check) washes out. Without a usable Winning song, the victory track.
 export async function celebrationMusic(core: EngineCore, { choice, songId, hookId, at, fadeSec, levelDb, track, skipIntro }: EffectOf<'celebrationMusic'>): Promise<void> {
   const { loader, holdMusic, winningLoop, host } = core;
@@ -79,10 +80,11 @@ export async function celebrationMusic(core: EngineCore, { choice, songId, hookI
   if (choice === 'winningSong' && songId != null) {
     try {
       const entry = loader.get(songId) ?? (await loader.ensure(songId));
-      const region = hookLoop(entry.analysis, hookId, { bars: FLOW.celebration.loopBars, minBars: FLOW.celebration.loopMinBars });
-      if (region) {
+      const seam = repeatSeam(entry.buffer.duration, songBounds(core, songId), REPEAT.xfadeSec);
+      const music = winningMusic(core.ctx, entry.buffer, entry.analysis, hookId, seam);
+      if (music) {
         holdMusic.stop({ at, fadeSec });
-        winningLoop.start(entry.buffer, region, { at, levelDb, fadeSec, beatsPerBar: entry.analysis.tempo.beatsPerBar });
+        winningLoop.start(music, { at, levelDb, fadeSec });
         return;
       }
     } catch (error) {

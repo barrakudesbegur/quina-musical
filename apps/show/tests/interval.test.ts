@@ -417,7 +417,7 @@ test('the scene rules: the skip whenever a set plays, and the console’s fallba
   assert.ok(sceneAllows('intervalSkip', ctx('check', { paused: true })), 'during Pausa: the Pausa set');
 });
 
-test('U205: Parlem never hands over to Hold music by itself, it loops; Back still brings Hold music; a journal from before with «Música d\'espera» restores and ignores it', () => {
+test('U205: Parlem never hands over to Hold music by itself, it Repeats; Back still brings Hold music; a journal from before with «Música d\'espera» restores and ignores it', () => {
   const h = setup({ seed: 6, settings: { autoAdvance: false } });
   h.send('unlock');
   h.send('next');
@@ -430,7 +430,7 @@ test('U205: Parlem never hands over to Hold music by itself, it loops; Back stil
   assert.ok(!find(long, 'songToHoldMusic') && !find(long, 'holdMusic'), 'no Hold music');
   assert.equal(h.show.current?.songId, cur.songId, 'the song stays');
   assert.equal(h.show.hold?.ducked, true, 'still Parlem');
-  assert.ok(h.show.loop?.purpose === 'stay' && long.filter((e) => e.type === 'cue').length >= 3, 'it loops');
+  assert.ok(h.show.loop?.purpose === 'stay' && long.filter((e) => e.type === 'cue').length >= 1, 'it Repeats (Q7)');
   assert.ok(!('holdMusicAtMs' in (h.show.snapshot().hold ?? {})), 'no takeover countdown');
   // The setting is gone: setGame refuses it.
   assert.ok(!checkCommand({ v: 1, type: 'cmd', cmd: 'setGame', holdMusicOn: false }).ok);

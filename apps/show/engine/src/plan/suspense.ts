@@ -1,19 +1,21 @@
 // Suspense (GLOSSARY): a transition the presenters hold open on purpose. Pure functions, like the planner:
-// - openSuspense: the outgoing song A keeps playing and repeats the 4-bar phrase it is in (plan/loop.ts) while
-//   the build grows over it, bar by bar on A's own downbeats. Without A's phrases to count (nothing playing, or no
-//   landed hook) A exits on one of its downbeats and the loop runs on B's grid instead, without B itself.
+// - openSuspense: the outgoing song A plays on under the build (Q9, the user's (b) of 3 Dec: no phrase loop), which
+//   grows bar by bar on A's own downbeats; if A reaches its end it starts again, its Repeat (plan/repeat.ts). Without A's
+//   phrases to count (nothing playing, or no landed hook) A exits on one of its downbeats and the build runs on B's grid
+//   instead, without B itself.
 // - suspenseBar: one bar of the build: riser, snare roll and heartbeat kicks, more intense the longer it runs;
-//   over A's loop, A thins out too (its high-pass climbs, it dips a little). Each bar is self-contained, so the
+//   over A, A thins out too (its high-pass climbs, it dips a little). Each bar is self-contained, so the
 //   build can stop at any bar line.
-// - suspenseTease: over A's loop, a Decoy tease of one of the songs the drum hovers over (GLOSSARY: Decoy): its
-//   hook, low-passed, cut by a tape stop before the phrase's last bar. A tease never counts.
-// - releaseSuspense: the final bar (the Suspense recipe's build, with its silence) and the landing: over A's loop
-//   at the end of a pass of its phrase (A leaves by an exit move in that last bar, and B lands on A's phrase
-//   boundary), else on the next free bar line of B's grid. An ordinary Plan, so the show lands it like any other.
+// - suspenseTease: over A, a Decoy tease of one of the songs the drum hovers over (GLOSSARY: Decoy): its hook,
+//   low-passed, in the second bar of one of A's phrases, cut by a tape stop before the phrase's last bar. A tease never
+//   counts.
+// - releaseSuspense: the final bar (the Suspense recipe's build, with its silence) and the landing: over A on the end
+//   of one of A's phrases (A leaves by an exit move in that last bar, and B lands on A's phrase boundary, as a Spin
+//   does), else on the next free bar line of B's grid. An ordinary Plan, so the show lands it like any other.
 import { DECOYS, PLANNER, SUSPENSE } from '../config.ts';
 import { EXITS, RECIPES, pick, ramp, sfx, synth } from './recipes.ts';
-import { deckTimeline, hookGrid, dbToGain } from './timeline.ts';
-import { currentPhraseLoop, type PhraseLoop } from './loop.ts';
+import { deckTimeline, hookGrid, dbToGain, type DeckClock } from './timeline.ts';
+import { resumeSec, type RepeatSeam } from './repeat.ts';
 import { pickHook } from './hooks.ts';
 import { classicLanding, impactName } from './landing.ts';
 import { LOOKAHEAD_SEC, eventStart, signatureLayer, trimDbFor, type IncomingSong, type OutgoingSong, type Plan, type PlanError, type PlanSummary } from './planner.ts';
@@ -25,10 +27,13 @@ const AFTER_DUCK = PLANNER.afterDuckSec;
 const DECLICK_SEC = PLANNER.declickSec;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
+/** The outgoing song as a Suspense over it needs it: its Repeat's seam, and when its next seam comes (the show's clock). */
+export type SuspenseA = OutgoingSong & { repeat: { seam: RepeatSeam; firstAt: number } };
+
 export interface SuspenseRequest {
   /** AudioContext currentTime at the press. */
   now: number;
-  A: OutgoingSong | null;
+  A: SuspenseA | null;
   B: IncomingSong;
   phase: PhaseEffects;
   rng: () => number;
@@ -37,21 +42,31 @@ export interface SuspenseRequest {
   hookOverride?: Hook | null;
 }
 
-/** A Suspense over A's own phrase: A keeps playing and repeats it under the build. */
-export interface SuspenseLoop {
+/** One bar of A under the build: its downbeat on the clock, that downbeat's index in the song (−1: a bar where A has no
+ * downbeat, in a stretch of it without a beat, such as its quiet end and its intro around a seam), and the pass of A's
+ * Repeat it is in (0: the one playing as the Suspense opened). */
+export interface ABar {
+  at: number;
+  index: number;
+  run: number;
+}
+
+/** A Suspense over A: A plays on under the build (Q9), Repeating if it reaches its end. */
+export interface SuspenseOverA {
   songId: number;
   analysis: Analysis;
-  landedDownbeatIndex: number | null;
-  phrase: PhraseLoop;
+  /** Its phrases (SUSPENSE.phraseBars bars) count from the hook it landed on. */
+  landedDownbeatIndex: number;
   rate: number;
-  /** When the phrase's first pass started (it was playing as the Suspense opened). */
-  firstPassAt: number;
-  /** One pass of the phrase on the context clock. */
-  passSec: number;
-  /** Where each of the phrase's bars starts within a pass (bars + 1 marks; the last is the pass's end). */
-  marks: number[];
-  /** The phrase's bar where the build's bar 0 is (the first downbeat after the spin-start duck). */
-  firstBar: number;
+  /** A's clock in each pass: the first as the Suspense opened, each later one from a seam (its cut's moment, when the
+   * song is a crossfade past its first sound). */
+  runs: DeckClock[];
+  /** The build's bars on A's own downbeats: bar k starts at `bars[k].at`, ends at `bars[k + 1].at`. Where A has no
+   * downbeat for over a bar and a half (its quiet end and intro around a seam, a song left playing in its tail), bars
+   * of A's length fill the stretch. Far enough ahead for any release. */
+  bars: ABar[];
+  /** One of A's phrases on the clock as the Suspense opened: a tease's hover lasts about that long. */
+  phraseSec: number;
 }
 
 /** An open Suspense. Times are AudioContext seconds. */
@@ -71,8 +86,8 @@ export interface SuspenseOpen {
   a: { songId: number; stopAt: number; exitStart: number } | null;
   /** A's duck and exit (and the whoosh). */
   events: PlanEvent[];
-  /** Over A's own phrase (A keeps playing), or null: A left, and the build runs on B's grid. */
-  loop: SuspenseLoop | null;
+  /** Over A (A plays on), or null: A left, and the build runs on B's grid. */
+  overA: SuspenseOverA | null;
 }
 
 /** Start a Suspense: A exits on its first downbeat that leaves room for the exit move after the duck. */
@@ -82,23 +97,12 @@ export function openSuspense({ now, A, B, phase, rng, history = [], hookOverride
   if (!hook) return { error: 'noHook' };
   const grid = hookGrid(B.analysis, hook);
   const events: PlanEvent[] = [sfx('whoosh', spinStart, phase.dress.whooshDb)];
-  // A keeps playing: its phrase repeats under the build, which starts on its first downbeat after the duck.
-  const at = A ? currentPhraseLoop(A, spinStart + AFTER_DUCK, SUSPENSE.loopBars) : null;
-  if (A && at) {
-    const { phrase, downbeat } = at;
-    const rate = A.deck.rate || 1;
-    const tl = deckTimeline(A.analysis, A.deck, A.landedDownbeatIndex);
-    const marks = A.analysis.downbeats.slice(phrase.fromIndex, phrase.fromIndex + phrase.bars + 1).map((d) => (d - phrase.fromSec) / rate);
-    const passSec = marks[phrase.bars];
-    const bar = passSec / phrase.bars;
+  // A plays on: the build starts on its first downbeat after the duck and follows A's downbeats.
+  const over = A ? overA(A, spinStart + AFTER_DUCK, now + SUSPENSE.autoReleaseSec) : null;
+  if (A && over) {
+    const bar = over.phraseSec / SUSPENSE.phraseBars;
     const bpb = A.analysis.tempo?.beatsPerBar || 4;
-    return {
-      phase, spinStart, loopStart: tl.ctxAt(A.analysis.downbeats[downbeat]), bar, beat: bar / bpb, bpb, hook, exit: null, exitIndex: null, a: null, events,
-      loop: {
-        songId: A.songId, analysis: A.analysis, landedDownbeatIndex: A.landedDownbeatIndex ?? null, phrase, rate,
-        firstPassAt: tl.ctxAt(phrase.fromSec), passSec, marks, firstBar: downbeat - phrase.fromIndex,
-      },
-    };
+    return { phase, spinStart, loopStart: over.bars[0].at, bar, beat: bar / bpb, bpb, hook, exit: null, exitIndex: null, a: null, events, overA: over };
   }
   if (A) {
     const tl = deckTimeline(A.analysis, A.deck, A.landedDownbeatIndex);
@@ -114,15 +118,85 @@ export function openSuspense({ now, A, B, phase, rng, history = [], hookOverride
       events.push(ramp('A.gain', spinStart, spinStart + 0.4, 1, level, 'lin'), ...out.events);
       return {
         phase, spinStart, loopStart: d.ctxTime, ...grid, hook, exit, exitIndex: d.index, events,
-        a: { songId: A.songId, stopAt: out.aStopAt, exitStart: d.ctxTime - lead }, loop: null,
+        a: { songId: A.songId, stopAt: out.aStopAt, exitStart: d.ctxTime - lead }, overA: null,
       };
     }
     // No downbeat left in A (it is about to end): it fades under the whoosh and the loop starts.
     const end = spinStart + AFTER_DUCK + 0.6;
     events.push(ramp('A.gain', spinStart, end, 1, 0.0001, 'lin'));
-    return { phase, spinStart, loopStart: end, ...grid, hook, exit: null, exitIndex: null, events, a: { songId: A.songId, stopAt: end + 0.05, exitStart: spinStart }, loop: null };
+    return { phase, spinStart, loopStart: end, ...grid, hook, exit: null, exitIndex: null, events, a: { songId: A.songId, stopAt: end + 0.05, exitStart: spinStart }, overA: null };
   }
-  return { phase, spinStart, loopStart: spinStart + 0.3, ...grid, hook, exit: null, exitIndex: null, events, a: null, loop: null };
+  return { phase, spinStart, loopStart: spinStart + 0.3, ...grid, hook, exit: null, exitIndex: null, events, a: null, overA: null };
+}
+
+/** How many of A's phrase ends a Suspense over A needs ahead of its auto-release: one of them always has room to land on. */
+const LANDINGS_AHEAD = 3;
+/** Never more passes of A than this (a song of a few seconds, or one with no downbeats to count). */
+const MAX_RUNS = 16;
+const mod = (x: number, m: number) => ((x % m) + m) % m;
+
+/** Where bar `b` of A sits in its phrase (0: the phrase's first bar), counted from the hook A landed on; −1 for a bar
+ * with no downbeat of A. */
+const phraseBar = (over: Pick<SuspenseOverA, 'landedDownbeatIndex'>, b: ABar) => (b.index < 0 ? -1 : mod(b.index - over.landedDownbeatIndex, SUSPENSE.phraseBars));
+/** A stretch of A longer than this many of its bars (its median one, or the one ending on the next downbeat, the longer)
+ * with no downbeat (around a seam, before its first here) is filled with bars of A's length. */
+const FILL_AFTER_BARS = 1.5;
+
+/** Bar `m` can be a landing: it starts one of A's phrases, and the final bar before it is in the same pass of A. */
+const landsOn = (over: Pick<SuspenseOverA, 'landedDownbeatIndex' | 'bars'>, m: number) =>
+  m >= 1 && m < over.bars.length && phraseBar(over, over.bars[m]) === 0 && over.bars[m - 1].run === over.bars[m].run;
+
+/**
+ * A under the build: its downbeats on its clock from `from` on, pass after pass of its Repeat (each from its first sound
+ * at the seam the show schedules), until LANDINGS_AHEAD of its phrase ends lie after `until`. Null without a landed
+ * hook to count phrases from, or when A's downbeats can't give them (a song with no beat grid to speak of).
+ */
+function overA(A: SuspenseA, from: number, until: number): SuspenseOverA | null {
+  const landed = A.landedDownbeatIndex;
+  if (landed == null) return null;
+  const { analysis, deck } = A;
+  const { seam, firstAt } = A.repeat;
+  const rate = deck.rate || 1;
+  const downbeats = analysis.downbeats;
+  const barSec = analysis.tempo.barSecMedian / rate;
+  const over: SuspenseOverA = { songId: A.songId, analysis, landedDownbeatIndex: landed, rate, runs: [{ startCtx: deck.startCtx, offset: deck.offset, rate }], bars: [], phraseSec: 0 };
+  /** The pass of A playing at `t`. */
+  const runAt = (t: number) => over.runs.findLastIndex((run, r) => r === 0 || run.startCtx <= t + 1e-9);
+  let ahead = 0;
+  let last = from; // where the bars reach: the build may start here
+  const add = (bar: ABar) => {
+    // A stretch with no downbeat of A (before its first one here, or around a seam): bars of A's length up to this one,
+    // the first one from `from`. Its own downbeats one after another are its bars, however long.
+    const gap = bar.at - last;
+    const prev = over.bars.at(-1);
+    const own = (bar.index > 0 ? downbeats[bar.index] - downbeats[bar.index - 1] : (downbeats[1] ?? 0) - downbeats[0]) / rate;
+    if (gap > FILL_AFTER_BARS * Math.max(barSec, own) && !(prev && prev.run === bar.run && prev.index === bar.index - 1)) {
+      const n = Math.round(gap / barSec);
+      for (let q = over.bars.length ? 1 : 0; q < n; q++) {
+        const at = last + (q * gap) / n;
+        over.bars.push({ at, index: -1, run: runAt(at) });
+      }
+    }
+    over.bars.push(bar);
+    last = bar.at;
+    if (bar.at > until && landsOn(over, over.bars.length - 1)) ahead++;
+  };
+  for (let r = 0; ahead < LANDINGS_AHEAD && r < MAX_RUNS; r++) {
+    const run = over.runs[r];
+    const seamAt = r === 0 ? firstAt : run.startCtx + (seam.cutSec - run.offset) / rate;
+    over.runs.push({ startCtx: seamAt, offset: resumeSec(seam), rate });
+    for (let i = 0; i < downbeats.length && ahead < LANDINGS_AHEAD; i++) {
+      const at = run.startCtx + (downbeats[i] - run.offset) / rate;
+      if (downbeats[i] < run.offset - 1e-9 || at < from - 1e-9) continue;
+      if (at >= seamAt - 1e-9 || downbeats[i] >= seam.cutSec) break;
+      add({ at, index: i, run: r });
+    }
+  }
+  if (ahead < LANDINGS_AHEAD || over.bars.length <= SUSPENSE.phraseBars) return null;
+  // One phrase as it opens: its first bars, when they are A's own downbeats on one pass.
+  const opening = over.bars.slice(0, SUSPENSE.phraseBars + 1);
+  over.phraseSec = opening.every((b) => b.index >= 0 && b.run === opening[0].run) ? opening.at(-1)!.at - opening[0].at : SUSPENSE.phraseBars * barSec;
+  return over;
 }
 
 /**
@@ -136,7 +210,7 @@ export function suspenseFromExit({ now, plan, B, phase }: { now: number; plan: P
   if (!hook) return null;
   return {
     phase, spinStart: plan.spinStart, loopStart: Math.max(plan.exitAt, now + LOOKAHEAD_SEC), ...hookGrid(B.analysis, hook), hook,
-    exit: plan.exit, exitIndex: plan.exitIndex, a: plan.a, events: [], loop: null,
+    exit: plan.exit, exitIndex: plan.exitIndex, a: plan.a, events: [], overA: null,
   };
 }
 
@@ -146,27 +220,27 @@ export function suspenseIntensity(open: SuspenseOpen, k: number): number {
 }
 
 /**
- * Where the build's bar `k` starts and ends (k = 0 at loopStart): over A's loop, on A's own downbeats of the
- * pass it falls in, else on B's even grid.
+ * Where the build's bar `k` starts and ends (k = 0 at loopStart): over A, on A's own downbeats as it plays on (`pass`:
+ * the pass of its Repeat; `j`: the bar of its phrase), else on B's even grid. Past the bars worked out (never reached:
+ * they reach past the auto-release), on at A's bar.
  */
 export function barSpan(open: SuspenseOpen, k: number): { t0: number; t1: number; pass: number; j: number } {
-  const loop = open.loop;
-  if (!loop) return { t0: open.loopStart + k * open.bar, t1: open.loopStart + (k + 1) * open.bar, pass: 0, j: k };
-  const g = loop.firstBar + k;
-  const pass = Math.floor(g / loop.phrase.bars);
-  const j = g % loop.phrase.bars;
-  const passAt = loop.firstPassAt + pass * loop.passSec;
-  return { t0: passAt + loop.marks[j], t1: passAt + loop.marks[j + 1], pass, j };
+  const over = open.overA;
+  if (!over) return { t0: open.loopStart + k * open.bar, t1: open.loopStart + (k + 1) * open.bar, pass: 0, j: k };
+  const last = over.bars.length - 1;
+  const at = (m: number) => (m <= last ? over.bars[m].at : over.bars[last].at + (m - last) * open.bar);
+  const bar = over.bars[Math.min(k, last)];
+  return { t0: at(k), t1: at(k + 1), pass: bar.run, j: k <= last ? phraseBar(over, bar) : mod(phraseBar(over, bar) + k - last, SUSPENSE.phraseBars) };
 }
 
-/** Over A's loop: A's high-pass (Hz) and level as the build reaches intensity `u`. */
+/** Over A: A's high-pass (Hz) and level as the build reaches intensity `u`. */
 const aThin = (u: number) => ({ hpf: 20 * (SUSPENSE.aHpfTopHz / 20) ** u, gain: dbToGain(SUSPENSE.aDipDb * u) });
 
 /** Bar `k` of the loop (k = 0 starts at loopStart). Every event ends by the bar line. */
 export function suspenseBar(open: SuspenseOpen, k: number): PlanEvent[] {
   const { bpb, phase } = open;
   const { t0, t1 } = barSpan(open, k);
-  const beat = (t1 - t0) / bpb; // this bar's own beat (over A's loop its bars follow A's downbeats)
+  const beat = (t1 - t0) / bpb; // this bar's own beat (over A its bars follow A's downbeats)
   const u = suspenseIntensity(open, k);
   const loud = { early: -14, mid: -12, late: -10, final: -8 }[phase.name] ?? -12;
   const stages = u < 0.34 ? [1, 0.5] : u < 0.67 ? [0.5, 0.25] : [0.25, 0.125];
@@ -178,7 +252,7 @@ export function suspenseBar(open: SuspenseOpen, k: number): PlanEvent[] {
     synth('kicks', { times: u < 0.5 ? beats.filter((_, j) => j % 2 === 0) : beats, level: 0.25 + 0.5 * u }),
   ];
   if (k % 4 === 3) events.push(synth('swell', { t0: t1 - 2 * beat, t1, peakDb: loud - 6 + 4 * u }));
-  if (open.loop) {
+  if (open.overA) {
     // A thins out as the build grows over it: its high-pass climbs, its level dips a little.
     const from = aThin(u);
     const to = aThin(suspenseIntensity(open, k + 1));
@@ -187,7 +261,7 @@ export function suspenseBar(open: SuspenseOpen, k: number): PlanEvent[] {
   return events;
 }
 
-/** A song the drum hovers over, teased over A's loop. */
+/** A song the drum hovers over, teased over A. */
 export interface TeaseSource {
   songId: number;
   analysis: Analysis;
@@ -195,16 +269,19 @@ export interface TeaseSource {
 }
 
 /**
- * Over A's loop, bar `k` brings a Decoy tease (GLOSSARY: Decoy) of `song`: its hook, low-passed, from half a beat
- * into the bar, cut by a tape stop before the phrase's last bar so the build keeps it. A tease never counts.
- * @returns null when bar `k` is not a pass's second bar, or the tease would not fit
+ * Over A, bar `k` brings a Decoy tease (GLOSSARY: Decoy) of `song`: its hook, low-passed, from half a beat into the
+ * bar, cut by a tape stop before the phrase's last bar so the build keeps it. A tease never counts.
+ * @returns null when bar `k` is not the second bar of one of A's phrases, a seam of A's Repeat comes before that
+ * phrase's last bar, or the tease would not fit
  */
 export function suspenseTease(open: SuspenseOpen, k: number, song: TeaseSource): { events: PlanEvent[]; at: number; until: number } | null {
-  const loop = open.loop;
-  if (!loop || k < 1) return null;
-  const { t0, j, pass } = barSpan(open, k);
+  const over = open.overA;
+  if (!over || k < 1) return null;
+  const { t0, j } = barSpan(open, k);
   if (j !== 1) return null;
-  const lastBar = loop.firstPassAt + pass * loop.passSec + loop.marks[loop.phrase.bars - 1];
+  const last = over.bars[k + SUSPENSE.phraseBars - 2];
+  if (!last || last.run !== over.bars[k].run || last.index !== over.bars[k].index + SUSPENSE.phraseBars - 2) return null;
+  const lastBar = last.at;
   const at = t0 + open.beat / 2;
   const cutAt = Math.min(at + DECOYS.maxSec, lastBar - DECOYS.cutSec);
   if (cutAt - at < DECOYS.minSec) return null;
@@ -233,37 +310,38 @@ export interface ReleaseRequest {
 }
 
 /**
- * Release: the final bar, then B lands. Over A's loop, at the end of the first pass whose last bar is still free
- * and at least SUSPENSE.minReleaseLeadSec away: A leaves by an exit move in that bar, and B lands on A's phrase
- * boundary. Otherwise on B's grid, on the first free bar line that far away.
+ * Release: the final bar, then B lands. Over A, on the end of the first of A's phrases whose last bar is still free and
+ * at least SUSPENSE.minReleaseLeadSec away: A leaves by an exit move in that bar, and B lands on A's phrase boundary.
+ * Otherwise on B's grid, on the first free bar line that far away.
  */
 export function releaseSuspense(request: ReleaseRequest): Plan {
-  return request.open.loop ? releaseOverLoop(request, request.open.loop) : releaseOnGrid(request);
+  return request.open.overA ? releaseOverA(request, request.open.overA) : releaseOnGrid(request);
 }
 
-function releaseOverLoop({ open, releaseAt, firstFreeBar, B, rng, id = null }: ReleaseRequest, loop: SuspenseLoop): Plan {
+function releaseOverA({ open, releaseAt, firstFreeBar, B, rng, id = null }: ReleaseRequest, over: SuspenseOverA): Plan {
   const { hook, phase } = open;
   const pickup = Math.min(hook.pickupSec || 0, hook.downbeatSec);
   const lead = Math.min(hook.downbeatSec, pickup + DECLICK_SEC);
   const gB = hookGrid(B.analysis, hook);
   const ready = releaseAt + SUSPENSE.minReleaseLeadSec;
-  const bars = loop.phrase.bars;
   const gapBeats = pickup > gB.beat ? 0 : pick(phase.gapBeats, rng);
   const exit: ExitName = pick(SUSPENSE.exits, rng);
-  const i = loop.phrase.fromIndex + bars;
-  /** A's clock in pass `p`, so its exit move sits on its own downbeats; B lands on the phrase's end. */
-  const passClock = (p: number) => deckTimeline(loop.analysis, { startCtx: loop.firstPassAt + p * loop.passSec, offset: loop.phrase.fromSec, rate: loop.rate }, loop.landedDownbeatIndex);
-  // The first pass whose end leaves room after `ready` for A's exit, the final bar and B's start, all in bars not
-  // yet scheduled (the build stops scheduling bars at the release).
+  /** A's clock in the pass of bar `m`, so its exit move sits on its own downbeats. */
+  const clockOf = (m: number) => deckTimeline(over.analysis, over.runs[over.bars[m].run], over.landedDownbeatIndex);
+  // The first of A's phrase ends that leaves room after `ready` for A's exit, the final bar and B's start, all in bars
+  // not yet scheduled (the build stops scheduling bars at the release), with A's exit inside one pass of its Repeat.
   const freeFrom = Math.max(ready, barSpan(open, firstFreeBar).t0);
-  let pass = 0;
-  for (;; pass++) {
-    const { t0, t1 } = barSpan(open, pass * bars + bars - 1 - loop.firstBar);
-    const gapStart = t1 - pickup - gapBeats * gB.beat;
-    if (Math.min(t0, gapStart - EXITS[exit].lead(passClock(pass), i), t1 - lead) >= freeFrom - 1e-9) break;
-  }
-  const tl = passClock(pass);
-  const k = pass * bars + bars - 1 - loop.firstBar;
+  const fits = (m: number) => {
+    const { at: T, index, run } = over.bars[m];
+    const exitStart = T - pickup - gapBeats * gB.beat - EXITS[exit].lead(clockOf(m), index);
+    return Math.min(over.bars[m - 1].at, exitStart, T - lead) >= freeFrom - 1e-9 && (run === 0 || exitStart >= over.runs[run].startCtx - 1e-9);
+  };
+  const landings = over.bars.map((_, m) => m).filter((m) => landsOn(over, m));
+  // openSuspense keeps LANDINGS_AHEAD of them past the auto-release, so one always fits; the last one else.
+  const m = landings.find(fits) ?? landings.at(-1)!;
+  const tl = clockOf(m);
+  const i = over.bars[m].index;
+  const k = m - 1;
   const { t0: finalBar, t1: T } = barSpan(open, k);
   const beatA = (T - finalBar) / open.bpb;
   const pickupAt = T - pickup;
@@ -286,7 +364,7 @@ function releaseOverLoop({ open, releaseAt, firstFreeBar, B, rng, id = null }: R
     signature: signature ? { deck: signature.deck, id: signature.id, at: signature.at, rate: signature.rate } : null,
     landing: 'cymbal', impact: impactName(classicLanding(phase)), layers: [], phraseClass: tl.phraseClass(i), relaxed: false, cost: null, candidates: 0,
     hook: { id: hook.id, tag: hook.tag, downbeatSec: hook.downbeatSec, downbeatIndex: hook.downbeatIndex, pickupSec: pickup, bar: gB.bar, beat: gB.beat },
-    a: { songId: loop.songId, stopAt: out.aStopAt, exitStart },
+    a: { songId: over.songId, stopAt: out.aStopAt, exitStart },
     b: { songId: B.songId, startCtx: bStart, offset: hook.downbeatSec - lead, rate: 1, lead, trimDb: trimDbFor(B.analysis, hook), bpm: B.analysis.tempo?.bpm },
     events: events.sort((x, y) => eventStart(x) - eventStart(y)),
   };

@@ -27,7 +27,7 @@ import {
 } from '@quina/protocol';
 import { apply } from './effects.ts';
 import { drumEffect, drumSnapshot } from './drum.ts';
-import { songAudibleEnd } from './music.ts';
+import { songBounds } from './music.ts';
 import { audioWatchdog, silenceWatchdog } from './watchdogs.ts';
 import { calibrationAllowed, startCalibration, type Calibration } from './calibrate.ts';
 import { allSets, cardsFor, createCore, type EngineCore } from './core.ts';
@@ -250,7 +250,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         stems: (id) => stems.summary(id),
         signatures: (id) => signatures.summary(id),
         blend: (aSongId, hookId) => blends.summary(aSongId, hookId),
-        audibleEndSec: (id) => songAudibleEnd(core, id),
+        audibleEndSec: (id) => songBounds(core, id)?.endSec ?? null,
+        soundStartSec: (id) => songBounds(core, id)?.startSec ?? null,
         soundSec: (name) => core.graph.samples.get(name)?.buffer.duration ?? null,
         // The track Hold music would start now for the mood: the machine decides the fanfare with it (F77).
         holdPick: (mood) => {

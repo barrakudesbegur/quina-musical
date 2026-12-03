@@ -6,7 +6,7 @@ import { planTransition, type PlanRequest, type SignatureSource } from '../engin
 import type { Effect, EffectOf, EffectType } from '../engine/src/show/show.ts';
 import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS, checkCommand, drumOrder, firstPlaySec, makeCommand, replayJournal, volumeDb } from '@quina/protocol';
 import type { Command, EventOf, GameSettings, PhaseName, ShowEvent, ShowEventType, SoundName } from '@quina/protocol';
-import { HOLD, ENGINE, FLOW, PACE, LOOP } from '../engine/src/config.ts';
+import { HOLD, ENGINE, FLOW, PACE, REPEAT } from '../engine/src/config.ts';
 import { LOOKAHEAD_SEC } from '../engine/src/plan/planner.ts';
 import { deckTimeline } from '../engine/src/plan/timeline.ts';
 import { seededRandom } from '../engine/src/rng.ts';
@@ -694,35 +694,38 @@ test('Futur (private): where the known Queue first completes a Line and a Bingo,
   assert.equal(setup().show.snapshot().future, null, 'none without cards in play');
 });
 
-test('Aguanta near the song\'s end: its last full phrase repeats on its downbeats until the Hold is released', () => {
-  const h = setup({ seed: 6 });
+/** A song's sound as the runtime measures it (plan/repeat.ts), here: its first sound 0.8 s in, its ending quiet 5 s before
+ * its file ends. */
+const measured = (deadFor = 5) => ({
+  soundStartSec: (id: number) => (analyses.has(id) ? 0.8 : null),
+  audibleEndSec: (id: number) => (analyses.has(id) ? (analyses.get(id)?.source.durationSec ?? 0) - deadFor : null),
+});
+
+test("Aguanta near the song's end: it plays to its end and starts again from its first sound, a Repeat (Q7, Q8), until the Hold is released", () => {
+  const h = setup({ seed: 6, env: measured() });
   startAndLand(h);
   h.send('hold', { on: true, duck: false });
   const cur = h.show.current;
   assert.ok(cur);
   const analysis = analyses.get(cur.songId);
   assert.ok(analysis);
-  const endAt = cur.endCtx;
-  // Well past the song's own end: it never runs out, never hands over to Hold music.
-  const out = h.until(() => h.clock.t > endAt + 60, 400);
+  const cutAt = cur.startCtx + (analysis.source.durationSec - 5 - cur.offset) / cur.rate;
+  // From one cut to the next: the song comes back at its first sound 0.15 s before each cut, fading in.
+  const pass = (analysis.source.durationSec - 5 - 0.8 - REPEAT.xfadeSec) / cur.rate;
+  // Two whole passes on: it never runs out, never hands over to Hold music.
+  const out = h.until(() => h.clock.t > cutAt + 2 * pass + 5, 1200);
   assert.equal(h.show.holdMusic, false);
   assert.equal(find(out, 'songToHoldMusic'), undefined);
   const cues = h.log.filter((e) => e.type === 'cue');
-  assert.ok(cues.length >= 3, `${cues.length} repeats`);
+  assert.equal(cues.length, 3, 'at its cut, then after each whole pass');
   const loop = h.show.loop;
   assert.ok(loop && loop.purpose === 'stay');
-  const { phrase } = loop;
-  assert.ok(phrase.bars === 8 || phrase.bars === 4);
-  assert.ok((phrase.fromIndex - (cur.landedDownbeatIndex ?? 0)) % phrase.bars === 0, 'a phrase counted from the landed hook');
-  assert.ok(phrase.toSec <= analysis.source.durationSec - LOOP.stayTailSec + 1e-9, 'before the outro');
+  assert.deepEqual(loop.seam, { fromSec: 0.8, cutSec: analysis.source.durationSec - 5, xfadeSec: REPEAT.xfadeSec });
   for (const [k, c] of cues.entries()) {
-    assert.ok(c.type === 'cue' && c.offset === phrase.fromSec && c.songId === cur.songId);
-    if (k > 0) {
-      const prev = cues[k - 1];
-      assert.ok(prev.type === 'cue' && Math.abs(c.at - prev.at - (phrase.toSec - phrase.fromSec) / cur.rate) < 1e-6, 'one phrase apart');
-    }
+    assert.ok(c.type === 'cue' && c.offset === 0.8 + REPEAT.xfadeSec && c.fadeSec === REPEAT.xfadeSec && c.songId === cur.songId, 'from its first sound, over the seam\'s crossfade');
+    assert.ok(Math.abs(c.at - (cutAt + k * pass)) < 1e-6, `seam ${k}: where its ending gets quiet`);
   }
-  // Released: no more repeats, the song plays on into its end, and auto-advance takes over.
+  // Released: no more seams, the song plays on, and auto-advance takes over before its end.
   h.send('hold', { on: false });
   assert.equal(h.show.loop, null);
   assert.equal(h.show.status, 'playing');
@@ -731,20 +734,20 @@ test('Aguanta near the song\'s end: its last full phrase repeats on its downbeat
   assert.equal(h.log.filter((e) => e.type === 'cue').length, count);
 });
 
-test("a song left playing with auto-advance off loops its last phrase and never hands over to Hold music (D239); Next goes on from the loop", () => {
-  const h = setup({ seed: 6, settings: { autoAdvance: false } });
+test("a song left playing with auto-advance off Repeats and never hands over to Hold music (D239, Q7); Next goes on from where it is", () => {
+  const h = setup({ seed: 6, settings: { autoAdvance: false }, env: measured() });
   startAndLand(h);
   const cur = h.show.current;
   assert.ok(cur);
   const endAt = cur.endCtx;
-  const out = h.until(() => h.clock.t > endAt + 60, 400);
+  const out = h.until(() => h.log.filter((e) => e.type === 'cue').length >= 2, 1200);
+  assert.ok(h.clock.t > endAt);
   assert.equal(h.show.status, 'playing', 'no Hold of its own');
   assert.equal(h.show.holdMusic, false);
   assert.equal(find(out, 'songToHoldMusic'), undefined);
   assert.equal(find(out, 'holdMusic'), undefined);
   assert.ok(h.show.loop?.purpose === 'stay');
-  assert.ok(h.log.filter((e) => e.type === 'cue').length >= 3, 'it repeats');
-  // Next from the loop: the loop ends, and the next song comes in as usual.
+  // Next from its Repeat: the Repeat ends, and the next song comes in as usual.
   const next = h.send('next');
   assert.ok(find(next, 'startTransition'), `no transition: ${JSON.stringify(rejected(next))}`);
   assert.equal(h.show.loop, null);
@@ -752,37 +755,35 @@ test("a song left playing with auto-advance off loops its last phrase and never 
   assert.equal(h.show.position, 1);
 });
 
-test('a song left past its loop (Next from the loop, then Back) still loops (D239, U205)', () => {
-  const h = setup({ seed: 6, settings: { autoAdvance: false } });
+test('a song left in its quiet tail (Next just before its cut, then Back) starts again at once (D239, U205, Q8)', () => {
+  const h = setup({ seed: 6, settings: { autoAdvance: false }, env: measured(15) });
   startAndLand(h);
   const cur = h.show.current;
   assert.ok(cur);
-  // Its loop, then Next from the loop's last second: the deck plays on past the phrase, into the outro.
+  // Its Repeat armed, then Next a second before its cut: the deck plays on past the cut, into its quiet tail.
   h.until(() => h.show.loop != null, 400);
-  const phrase = h.show.loop?.phrase;
-  assert.ok(phrase);
+  const seam = h.show.loop?.seam;
+  assert.ok(seam);
   const pos = () => cur.offset + (h.clock.t - cur.startCtx) * cur.rate;
-  h.until(() => pos() > phrase.toSec - 1 && pos() < phrase.toSec - 0.5, 60);
+  h.until(() => pos() > seam.cutSec - 1 && pos() < seam.cutSec - 0.5, 300);
   assert.ok(find(h.send('next'), 'startTransition'));
   assert.equal(h.show.loop, null);
-  h.until(() => pos() > phrase.toSec + 1.5, 10);
+  h.until(() => pos() > seam.cutSec + 1.5, 10);
   assert.ok(h.show.transition, 'the Spin still runs');
   const back = h.send('back');
   assert.equal(get(back, 'cancelTransition').keepOutgoing, true, 'the song stays');
   assert.equal(h.show.hold?.reason, 'back');
   h.advance(0.05);
-  const loop = h.show.loop as { phrase: { fromSec: number; toSec: number; outSec?: number }; purpose: string } | null;
-  assert.ok(loop && loop.purpose === 'stay', 'a loop at once, in the ducked Hold');
-  const endAt = h.clock.t + 20;
-  const out = h.until(() => h.clock.t > endAt + 60, 400);
-  assert.equal(find(out, 'songToHoldMusic'), undefined, 'never runs out');
+  const loopNow = () => h.show.loop; // read afresh (not narrowed by the check before)
+  assert.ok(loopNow()?.purpose === 'stay', 'a Repeat at once, in the ducked Hold');
+  const out = h.advance(1);
+  const first = out.find((e) => e.type === 'cue');
+  assert.ok(first?.type === 'cue' && first.offset === seam.fromSec + seam.xfadeSec, 'it starts again within the second: no wait in the silence');
+  assert.equal(find(h.until(() => h.clock.t > first.at + 60, 400), 'songToHoldMusic'), undefined, 'never runs out');
   assert.equal(h.show.current?.songId, cur.songId);
-  const cues = out.filter((e) => e.type === 'cue');
-  assert.ok(cues.length >= 3, `${cues.length} repeats`);
-  assert.ok(cues.every((c) => c.type === 'cue' && c.offset === loop.phrase.fromSec));
 });
 
-test('Aguanta during a Spin whose exit started: the outgoing song comes back on its own clock and loops, no Hold music (D239)', () => {
+test('Aguanta during a Spin whose exit started: the outgoing song comes back on its own clock and Repeats, no Hold music (D239)', () => {
   const h = setup({ seed: 6 });
   startAndLand(h);
   const a = h.show.current;
@@ -810,7 +811,7 @@ test('Aguanta during a Spin whose exit started: the outgoing song comes back on 
   assert.ok(h.show.loop?.purpose === 'stay');
 });
 
-test('Parlem or Back during a Spin whose exit started: the outgoing song comes back, ducked, and loops; no Hold music (U205)', () => {
+test('Parlem or Back during a Spin whose exit started: the outgoing song comes back, ducked, and Repeats; no Hold music (U205)', () => {
   for (const cmd of ['hold', 'back'] as const) {
     const h = setup({ seed: 6 });
     startAndLand(h);
@@ -832,11 +833,11 @@ test('Parlem or Back during a Spin whose exit started: the outgoing song comes b
     const endAt = a.endCtx;
     const later = h.until(() => h.clock.t > endAt + 30, 600);
     assert.equal(find(later, 'songToHoldMusic'), undefined, `${cmd}: never runs out`);
-    assert.ok(h.show.loop?.purpose === 'stay', `${cmd}: it loops`);
+    assert.ok(h.show.loop?.purpose === 'stay', `${cmd}: it Repeats`);
   }
 });
 
-test("Parlem over a song with a long dead tail: it loops before its audio dies and never hands over to Hold music (U205)", () => {
+test("Parlem over a song with a long dead tail: it starts again before its audio dies and never hands over to Hold music (U205, Q8)", () => {
   const deadFor = 15; // a long silent tail, as YMCA's
   const h = setup({ seed: 6, env: { audibleEndSec: (id) => (analyses.get(id)?.source.durationSec ?? 0) - deadFor } });
   startAndLand(h);
@@ -851,7 +852,10 @@ test("Parlem over a song with a long dead tail: it loops before its audio dies a
   assert.equal(h.show.holdMusic, false);
   const loop = h.show.loop;
   assert.ok(loop && loop.purpose === 'stay');
-  assert.ok(loop.phrase.toSec <= analysis.source.durationSec - deadFor + 1e-9, 'it jumps back before the audio dies');
+  assert.equal(loop.seam.cutSec, analysis.source.durationSec - deadFor, 'cut where its audio dies');
+  assert.equal(loop.seam.fromSec, 0, 'no first sound measured: from the file\'s start');
+  const cue = out.find((e) => e.type === 'cue');
+  assert.ok(cue?.type === 'cue' && Math.abs(cue.at - (endAt - deadFor / cur.rate)) < 0.05, 'the silence never plays');
 });
 
 test('the drum only ever shows songs still to play (and the last landing under the pointer), in the drum order: Next, Back, Hold, Aguanta and Suspense', () => {

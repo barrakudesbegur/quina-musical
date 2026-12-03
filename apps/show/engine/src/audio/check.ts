@@ -1,10 +1,10 @@
 // A Check's sound, paced by the presenters (D107; show.ts CheckRevealEffect, CheckDuckEffect): each revealed song plays
-// from its best hook's pickup until the next reveal, a step back or the Check's end; near its end it repeats its last
-// phrase, as a song left playing does anywhere else (D239, plan/checksong.ts), before its audio dies. A ✓ (landed) plays
-// as it is; a ✗ (not landed) the same, at the same level, until FLOW.check.missBreakAfterSec in, when its tape breaks
-// (audio/fx/broken-tape.ts) and stays broken, loops included. In a standing Check, where not landing is the point, a song
+// from its best hook's pickup until the next reveal, a step back or the Check's end; at its end it starts again, a
+// Repeat as a song left playing has anywhere else (Q7, plan/repeat.ts). A ✓ (landed) plays as it is; a ✗ (not landed)
+// the same, at the same level, until FLOW.check.missBreakAfterSec in, when its tape breaks (audio/fx/broken-tape.ts) and
+// stays broken, its Repeat included. In a standing Check, where not landing is the point, a song
 // that hasn't landed is a short knock instead. Each sounds at the time the machine set for its press, and a press cuts
-// the sound before it. Everything else (the songs, Hold music, the Celebration's loop) is ducked far down from the
+// the sound before it. Everything else (the songs, Hold music, the Celebration's music) is ducked far down from the
 // first reveal until the cue, or a step back to none.
 //
 // A reveal starts at once on the song's snippet (tools/prep/snippets.py cuts 3 s from that pickup, /snippets/<id>.flac,
@@ -14,10 +14,11 @@
 // loaded, the snippet itself loops back to its start, so a reveal is never silent.
 import { brokenTape, type BrokenTape, type BrokenTapeOptions } from './fx/broken-tape.ts';
 import { stillKnock } from './synth/still.ts';
-import { audibleEndSec, atFrame, entryOffset, equalPowerCurves, handoverAt, passAt, pickupLoop, resumePass, snippetStartSec, songLoop, songSecAt, type CheckLoop, type VoiceClock } from '../plan/checksong.ts';
-import { LOOP } from '../config.ts';
+import { atFrame, entryOffset, equalPowerCurves, handoverAt, passAt, pickupLoop, repeatLoop, resumePass, snippetStartSec, songSecAt, type CheckLoop, type VoiceClock } from '../plan/checksong.ts';
+import { REPEAT } from '../config.ts';
 import { bufferFrames, readFrames } from '../frames.ts';
-import { bestHook } from '../plan/hookloop.ts';
+import { bestHook } from '../plan/hooks.ts';
+import { repeatSeam, songReference, soundBounds, type SoundBounds } from '../plan/repeat.ts';
 import type { AudioGraph } from './graph.ts';
 import type { DecodedSong } from './loader.ts';
 import type { TimedStep } from '../game/check.ts';
@@ -116,9 +117,6 @@ export interface CheckTuning {
   handoverLeadSec: number;
   pickupXfadeSec: number;
   loopAheadSec: number;
-  tailWindowSec: number;
-  tailDropDb: number;
-  tailRefSec: number;
   snippetTailSec: number;
   lateMinAheadSec: number;
 }
@@ -190,8 +188,8 @@ export class CheckPlayer {
   private sound: SongSound | null = null;
   /** The reveal's song Pausa saved, until Pausa ends (resume), or the Check does (cancel). */
   private suspended: SuspendedSong | null = null;
-  /** Each decoded song's audible end, measured once. */
-  private ends = new WeakMap<AudioBuffer, number>();
+  /** Where each decoded song's sound starts and dies (its Repeat's seam), measured once. */
+  private bounds = new WeakMap<AudioBuffer, SoundBounds>();
   claimId: string | null = null;
 
   constructor(graph: AudioGraph, snippets: SnippetStore, songs: CheckSongSource, tuning: CheckTuning) {
@@ -297,17 +295,16 @@ export class CheckPlayer {
     return decoded;
   }
 
-  /** The song's loop: from the snippet's pickup (else its best hook's) into its last phrase, before its audio dies. */
+  /** The song's Repeat: from the snippet's pickup (else its best hook's) to its cut, then from its first sound. */
   private songLoop(sound: SongSound, { buffer, analysis }: DecodedSong): CheckLoop {
     const hook = analysis.hooks.find((h) => h.valid && h.id === sound.pick?.hookId) ?? bestHook(analysis);
     const startSec = sound.pick?.startSec ?? (hook ? Math.max(0, hook.downbeatSec - (hook.pickupSec || 0)) : 0);
-    let endSec = this.ends.get(buffer);
-    if (endSec == null) {
-      endSec = audibleEndSec(bufferFrames(buffer), buffer.sampleRate, { refStartSec: startSec, refSec: this.tuning.tailRefSec, windowSec: this.tuning.tailWindowSec, dropDb: this.tuning.tailDropDb });
-      this.ends.set(buffer, endSec);
+    let bounds = this.bounds.get(buffer);
+    if (!bounds) {
+      bounds = soundBounds(bufferFrames(buffer), buffer.sampleRate, songReference(analysis, REPEAT), REPEAT);
+      this.bounds.set(buffer, bounds);
     }
-    const hookDownbeatIndex = hook && hook.downbeatSec >= startSec - 1e-3 ? hook.downbeatIndex : null;
-    return songLoop({ analysis, startSec, hookDownbeatIndex, audibleEndSec: endSec, stayTailSec: LOOP.stayTailSec, phraseXfadeSec: LOOP.fadeSec, pickupXfadeSec: this.tuning.pickupXfadeSec });
+    return repeatLoop(startSec, repeatSeam(buffer.duration, bounds, REPEAT.xfadeSec));
   }
 
   /** The reveal's first pass: at `at` (or as soon as it can, as far in as the reveal is old), fading in over 10 ms. */
@@ -347,9 +344,9 @@ export class CheckPlayer {
     sound.voice = voice;
   }
 
-  /** The next pass at the jump: the song's when it is decoded (from its loop's start, or from its pickup after the
-   * snippet), else the snippet's again. It fades in over the outgoing pass's last crossfade, equal power, so the loop's
-   * start sounds exactly at the jump. */
+  /** The next pass at the seam: the song's when it is decoded (from its first sound, or from its pickup after the
+   * snippet), else the snippet's again. It starts as the outgoing pass's last crossfade does, fading in over it, equal
+   * power: never a silence between them. */
   private nextPass(sound: SongSound, voice: Voice): void {
     const kind = sound.song ? 'song' : 'snippet';
     const material = sound.song ?? sound.snippet;
@@ -358,7 +355,7 @@ export class CheckPlayer {
     const jump = voice.outAt;
     const x = voice.loop.xfadeSec;
     const t0 = jump - x;
-    const next = this.voice(sound, kind, t0, Math.max(0, fromSec - x));
+    const next = this.voice(sound, kind, t0, fromSec);
     const curves = equalPowerCurves(sound.level, 64);
     next.gain.gain.setValueAtTime(0, t0);
     next.gain.gain.setValueCurveAtTime(curves.in, t0, x);

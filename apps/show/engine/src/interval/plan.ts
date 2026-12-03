@@ -75,7 +75,7 @@ export function trackGrid(track: IntervalTrack, startAt: number, offsetSec: numb
   };
 }
 
-/** A looping buffer (Hold music, the Winning song's hook loop): `bars` whole bars between its loop points. */
+/** A looping buffer (a Hold music track's loop): `bars` whole bars between its loop points. */
 export interface LoopGridSource {
   /** When the buffer started, and from where in it. */
   startAt: number;
@@ -100,6 +100,37 @@ export function loopGrid({ startAt, offsetSec, loopStartSec, loopEndSec, bars, b
       return Math.max(t, startAt) + (loopStartSec + k * bar - pos);
     },
     beatSec: bar / beatsPerBar,
+    beatsPerBar,
+  };
+}
+
+/** A buffer playing a Repeat by itself (audio/celebration.ts: the Winning song): its loop points and its own downbeats. */
+export interface RepeatGridSource {
+  startAt: number;
+  offsetSec: number;
+  /** In the buffer's timeline: each pass starts again at `loopStartSec` and is cut at `loopEndSec`. */
+  loopStartSec: number;
+  loopEndSec: number;
+  /** The song's downbeats in the buffer's timeline, sorted. */
+  downbeats: readonly number[];
+  beatSec: number | null;
+  beatsPerBar: number;
+}
+
+/** The grid of a Repeat: the song's own downbeats in the pass playing, then those of the next pass from its start. */
+export function repeatGrid({ startAt, offsetSec, loopStartSec, loopEndSec, downbeats, beatSec, beatsPerBar }: RepeatGridSource): OutgoingMusic {
+  const length = loopEndSec - loopStartSec;
+  return {
+    downbeatAfter(t) {
+      const played = offsetSec + Math.max(0, t - startAt);
+      const pos = played < loopEndSec || !(length > 0) ? played : loopStartSec + mod(played - loopStartSec, length);
+      const from = Math.max(t, startAt);
+      const here = downbeats.find((d) => d >= pos - 1e-6 && d < loopEndSec);
+      if (here != null) return from + (here - pos);
+      const first = downbeats.find((d) => d >= loopStartSec - 1e-6 && d < loopEndSec);
+      return first == null || !(length > 0) ? null : from + (loopEndSec - pos) + (first - loopStartSec);
+    },
+    beatSec,
     beatsPerBar,
   };
 }

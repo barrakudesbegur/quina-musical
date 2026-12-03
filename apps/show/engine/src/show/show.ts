@@ -82,7 +82,7 @@ import type {
   VolumeKey,
   Volumes,
 } from '@quina/protocol';
-import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, LOOP, PAUSA, SCHEDULE, THROW, VOICE, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
+import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, THROW, VOICE, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
@@ -94,7 +94,7 @@ import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, slotSongs, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
 import { deckTimeline } from '../plan/timeline.ts';
-import { firstRepeatAt, loopSeconds, runOutAt, stayLoop, type PhraseLoop } from '../plan/loop.ts';
+import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
 import { mixSeed, secureRandom, seededRandom } from '../rng.ts';
 import { fakeOutOf } from '../wheel/solver.ts';
@@ -137,14 +137,14 @@ export interface CelebrationOpening {
  * set in `bedSet`), a round's intro track, or the Pausa set a Next builds out of as Pausa ends. */
 export type Bed = 'winningSong' | 'victory' | 'interval' | 'intro' | 'pausa';
 
-/** The playing song repeating one of its phrases (plan/loop.ts): `nextAt` is the next repeat's start, `until` the
- * last moment a repeat may start (a Suspense's landing), or null to loop until it is stopped. */
+/** The playing song's Repeat (plan/repeat.ts, Q7): `nextAt` is its next seam, `until` the last moment a seam may come
+ * (a Suspense's landing), or null to repeat until it is stopped. */
 export interface LoopState {
   songId: number;
-  phrase: PhraseLoop;
+  seam: RepeatSeam;
   nextAt: number;
   until: number | null;
-  /** Aguanta's last phrase near the song's end, or Suspense's phrase under its build. */
+  /** A song left playing (Aguanta, Parlem, auto-advance off…), or the outgoing song playing on under a Suspense (Q9). */
   purpose: 'stay' | 'suspense';
 }
 
@@ -255,14 +255,14 @@ export interface SuspenseHoverEffect {
   until: number;
 }
 
-/** Re-cue the playing song so `offset` plays at `at` (a repeat of the phrase loop, plan/loop.ts). */
+/** Re-cue the playing song so `offset` plays at `at`: its Repeat's seam (plan/repeat.ts), the new pass fading in from
+ * `fadeSec` before `at` (from the song's first sound) as the old one fades out up to its cut at `at` (equal power). */
 export interface CueEffect {
   type: 'cue';
   songId: number;
   at: number;
   offset: number;
-  /** The crossfade into it, when not the click guard (LOOP.fadeSec): a song with no beat grid's pickup loop (D366). */
-  fadeSec?: number;
+  fadeSec: number;
 }
 
 /** Send an event to the remotes. */
@@ -303,7 +303,7 @@ export interface StartSuspenseEffect {
   drum: { removeId: number | null; targetId: number };
   /**
    * The running Spin becomes this Suspense (D177): its build and B's part stop at `cutAt` (audio clock). `keepA`: A is
-   * still itself, so it comes back up at once and its phrase loops; else A's exit plays out and the build starts there.
+   * still itself, so it comes back up at once and plays on; else A's exit plays out and the build starts there.
    */
   fromSpin?: { keepA: boolean; cutAt: number };
 }
@@ -454,9 +454,9 @@ export interface CancelCheckEffect {
   claimId: string;
 }
 /**
- * The Celebration's music from `at`: whatever plays (a ducked song, Hold music) gives way. 'winningSong' loops
- * the Winning song's hook (`hookId`, the one it landed on, else its best) in whole bars; 'victory' is the
- * 'celebration' mood. 'holdMusic' (the chiptune) is refused since D366.
+ * The Celebration's music from `at`: whatever plays (a ducked song, Hold music) gives way. 'winningSong' plays the
+ * Winning song from its hook (`hookId`, the one it landed on, else its best) to its end, then Repeats it (Q7); 'victory'
+ * is the 'celebration' mood. 'holdMusic' (the chiptune) is refused since D366.
  */
 export interface CelebrationMusicEffect {
   type: 'celebrationMusic';
@@ -710,9 +710,12 @@ export interface Env {
   blend?: (aSongId: number, hookId: string) => BlendSource | null;
   /** The song's approved Signatures that are decoded (runtime SignatureStore). */
   signatures?: (songId: number) => readonly SignatureSource[];
-  /** Where the decoded song's audio dies (song seconds, plan/checksong.ts audibleEndSec, measured once per buffer):
-   * its trailing silence and the quiet end of its fade-out come after. Null or absent: the file's end. */
+  /** Where the decoded song's audio dies (song seconds, plan/repeat.ts audibleEndSec, measured once per buffer): its
+   * trailing silence and the quiet end of its fade-out come after; its Repeat is cut there. Null or absent: the file's end. */
   audibleEndSec?: (songId: number) => number | null;
+  /** Where the decoded song's first sound is (song seconds, plan/repeat.ts firstSoundSec, measured once per buffer): its
+   * Repeat starts again there. Null or absent: the file's start. */
+  soundStartSec?: (songId: number) => number | null;
   /** A short sound's length in seconds once loaded (the graph's samples: the stingers load at boot); null or absent
    * when not known. What follows the fail fanfare waits for its end (F72). */
   soundSec?: (name: SoundName) => number | null;
@@ -918,7 +921,7 @@ export class Show {
   silenceAsked = false;
   hold: HoldState | null = null;
   holdMusic = false;
-  /** The playing song repeating a phrase, or null. */
+  /** The playing song's Repeat, or null. */
   loop: LoopState | null = null;
   /** The pulse last published (`state.beat`, plan/beat.ts): it changes only when the grid heard changes materially.
    * Not journaled: a resumed Game works it out again. */
@@ -1478,7 +1481,7 @@ export class Show {
           this.emitState();
         }
       }
-      // A song left playing never runs out: it loops (tickStay), a song with no beat grid back to its hook (D366).
+      // A song left playing never runs out: it starts again (tickStay, a Repeat).
     }
     this.previewSpin(now);
   }
@@ -2278,7 +2281,7 @@ export class Show {
     // From a Line's Celebration, back to the round.
     if (this.scene === 'celebration') this.leaveCelebration();
     if (this.status === 'hold') this.leaveHold(0.4);
-    // A song left playing on its loop (D239) plays on from the phrase it is in, as on leaving Aguanta.
+    // A song left playing (D239) plays on from where it is, as on leaving Aguanta.
     if (this.loop?.purpose === 'stay') this.loop = null;
     // A song still decoding, or the Shuffle still animating: it starts as soon as both are done.
     if (!this.env.isDecoded(songId) || this.shuffleRunning()) {
@@ -2449,7 +2452,7 @@ export class Show {
   // coasts, until Next (or `suspense` off) releases it onto the next free bar line. Never automatic.
   /**
    * A Suspense from the song playing (or from Hold music). During a Spin (D176, D177: A held, then B) the Spin becomes
-   * the Suspense, with its own id, song and hook: while A's exit hasn't started, over A's phrase (A comes back up); after
+   * the Suspense, with its own id, song and hook: while A's exit hasn't started, over A (A comes back up and plays on); after
    * it, A's exit plays out and the build runs on B's grid; in the Spin's last moment B lands, into Aguanta (B is held).
    */
   startSuspense(reqId: string | null) {
@@ -2473,8 +2476,10 @@ export class Show {
     // A Spin keeps A while A's exit hasn't started; after it, A leaves as the Spin planned.
     const keepA = !spin || (spin.fromSongId != null && spin.aExitStart != null && spin.aExitStart > now + 0.05 && cur?.songId === spin.fromSongId);
     const aAnalysis = cur && keepA ? this.env.analysis(cur.songId) : null;
-    const A = cur && aAnalysis && cur.endCtx > now + ENGINE.minOutgoingTailSec
-      ? { songId: cur.songId, analysis: aAnalysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex }
+    // A plays on under the build, Repeating if it reaches its end (Q9): its seam and when the next one comes.
+    const aSeam = cur && aAnalysis ? this.seamOf(cur.songId) : null;
+    const A = cur && aAnalysis && aSeam && cur.endCtx > now + ENGINE.minOutgoingTailSec
+      ? { songId: cur.songId, analysis: aAnalysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex, repeat: { seam: aSeam, firstAt: seamAt(cur, aSeam, now + REPEAT.aheadSec + 0.05) } }
       : null;
     const seed = spin ? spin.plan.seed : Math.floor(this.env.random() * 2 ** 32) >>> 0;
     const chosen = spin ? analysis.hooks.find((h) => h.id === spin.plan.hook.id) ?? null : this.nextHook?.songId === songId ? this.nextHook.hook : null;
@@ -2491,17 +2496,17 @@ export class Show {
     const id = spin ? spin.id : `tr-${++this.transitionCount}`;
     const fromHoldMusic = spin ? spin.fromHoldMusic : this.holdMusic || this.bed != null;
     this.transition = null;
-    // Over A's loop the drum hovers over a few pending songs, the real next one among them, teased in turn.
-    const hover = open.loop ? this.hoverSongs(songId, seed) : [];
+    // Over A the drum hovers over a few pending songs, the real next one among them, teased in turn.
+    const hover = open.overA ? this.hoverSongs(songId, seed) : [];
     this.suspense = {
       id, reqId, songId, targetPos, open, seed, startedAt: now, autoReleaseAt: now + SUSPENSE.autoReleaseSec, nextBar: 0,
       fromSongId: A ? A.songId : null, fromHoldMusic, hover, teases: 0, fromStay,
       exitedA: !A && cur && spin?.fromSongId === cur.songId ? { ...cur } : null,
       before: A || (cur && spin?.fromSongId === cur.songId) ? null : spin ? spin.before ?? null : this.musicNow(),
     };
-    if (open.loop && cur) {
-      // A keeps playing: its phrase repeats from its end until the release lands B on it.
-      this.loop = { songId: cur.songId, phrase: open.loop.phrase, nextAt: open.loop.firstPassAt + open.loop.passSec, until: null, purpose: 'suspense' };
+    if (open.overA && A) {
+      // A plays on, and starts again if it reaches its end, until the release lands B on it.
+      this.loop = { songId: A.songId, seam: A.repeat.seam, nextAt: A.repeat.firstAt, until: null, purpose: 'suspense' };
     } else if (!A) this.current = null;
     if (hover.length) this.prefetch();
     this.status = 'transition';
@@ -2545,8 +2550,8 @@ export class Show {
       const tease = this.teaseFor(s, s.nextBar);
       if (tease) {
         events.push(...tease.events);
-        // The drum sways on that card until the next tease takes it elsewhere (a pass later).
-        this.out.push({ type: 'suspenseHover', cardId: tease.songId, at: tease.at, until: tease.at + (open.loop?.passSec ?? 0) + 1 });
+        // The drum sways on that card until the next tease takes it elsewhere (a phrase later).
+        this.out.push({ type: 'suspenseHover', cardId: tease.songId, at: tease.at, until: tease.at + (open.overA?.phraseSec ?? 0) + 1 });
       }
       this.out.push({ type: 'suspenseBar', bar: s.nextBar, events });
       s.nextBar++;
@@ -2570,9 +2575,9 @@ export class Show {
     return all;
   }
 
-  /** Bar `k`'s tease over A's loop, of the next hovered song whose audio is decoded (it is skipped otherwise). */
+  /** Bar `k`'s tease over A, of the next hovered song whose audio is decoded (it is skipped otherwise). */
   teaseFor(s: SuspenseState, k: number): { events: PlanEvent[]; songId: number; at: number; until: number } | null {
-    if (!s.open.loop || !s.hover.length) return null;
+    if (!s.open.overA || !s.hover.length) return null;
     const songId = s.hover[s.teases % s.hover.length];
     const analysis = this.env.analysis(songId);
     const hook = songId === s.songId ? s.open.hook : analysis ? usableHooks(analysis)[0] : null;
@@ -2599,8 +2604,8 @@ export class Show {
     });
     const plan: ShowPlan = { ...planned, seed: s.seed, reqId: s.reqId, targetPos: s.targetPos };
     this.suspense = null;
-    const overLoop = s.open.loop != null && this.current?.songId === s.open.loop.songId;
-    if (overLoop && this.loop) this.loop.until = plan.T; // A repeats its phrase up to the landing
+    const overLoop = s.open.overA != null && this.current?.songId === s.open.overA.songId;
+    if (overLoop && this.loop) this.loop.until = plan.T; // A's Repeat runs up to the landing
     else this.current = null; // A left as the Suspense opened
     this.transition = {
       id: s.id,
@@ -2652,8 +2657,8 @@ export class Show {
    */
   cancelSuspense(s: SuspenseState, reason: 'back' | 'hold' | 'cancel', { stay = false }: { stay?: boolean } = {}) {
     const now = this.env.now();
-    // Over A's loop A never left: it plays on from the phrase it is in.
-    const overLoop = s.open.loop != null && this.current?.songId === s.open.loop.songId;
+    // Over A, A never left: it plays on from where it is.
+    const overLoop = s.open.overA != null && this.current?.songId === s.open.overA.songId;
     const keepOutgoing = overLoop || (s.fromSongId != null && s.open.a != null && s.open.a.exitStart > now + 0.05 && this.current?.songId === s.fromSongId);
     // A left (its exit started, here or in the Spin the Suspense came from): its clock, to bring it back.
     const exited = keepOutgoing ? null : s.fromSongId != null && this.current?.songId === s.fromSongId ? this.current : s.exitedA ?? null;
@@ -2831,7 +2836,7 @@ export class Show {
       // Aguanta: the song keeps playing at full volume.
       this.hold.ducked = false;
     } else {
-      // Parlem: the song plays on ducked, and loops near its end as in Aguanta; it never hands over to Hold music
+      // Parlem: the song plays on ducked, and Repeats as in Aguanta; it never hands over to Hold music
       // by itself (U205: the user, 28 Nov).
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: HOLD.duckSec });
     }
@@ -2840,35 +2845,36 @@ export class Show {
   leaveHold(seconds: number) {
     if (this.current) this.out.push({ type: 'duck', db: 0, seconds });
     this.hold = null;
-    // Leaving the Hold: the song plays on from the phrase it is in, into the rest of it.
+    // Leaving the Hold: the song plays on from where it is, into the rest of it.
     if (this.loop?.purpose === 'stay') this.loop = null;
   }
 
-  // ---------------------------------------------------------------------------------- the phrase loop
+  // ---------------------------------------------------------------------------------- the Repeat
   /**
-   * A song left playing never hands over to other music by itself (D239): in Aguanta (a Hold at full volume), or
-   * with auto-advance off and nobody pressing Next, near its end its last full phrase (8 bars, else 4, before the
-   * outro) starts repeating, else its last 4 bars. Only a song too short or with no beat grid still runs out (into
-   * Hold music, as before).
+   * A song left playing never hands over to other music by itself (D239): in a Hold (Aguanta at full volume, Parlem
+   * ducked), or with auto-advance off and nobody pressing Next, it plays to its end and starts again, a Repeat (Q7): cut
+   * once its ending gets quiet, back to its first sound over the seam's crossfade (Q8, plan/repeat.ts). Left playing in
+   * its quiet tail, it starts again at once.
    */
   tickStay(now: number) {
     const cur = this.current;
     if (!cur || this.loop || this.holdMusic || this.transition || this.pending || this.suspense) return;
     // Any Hold over the song (Aguanta, Parlem ducked), or auto-advance off with nobody pressing Next.
     const leftPlaying = this.status === 'hold' ? this.hold != null : this.status === 'playing' && !this.autoAdvanceAllowed();
-    if (!leftPlaying || now < cur.endCtx - LOOP.stayLookSec) return;
-    const analysis = this.env.analysis(cur.songId);
-    if (!analysis) return;
-    const after = now + LOOP.aheadSec + 0.05;
-    // However late (Aguanta or auto-advance off in the outro): its last phrase, jumping back on the next downbeat.
-    const hook = analysis.hooks.find((h) => h.id === cur.hookId);
-    const pickupSec = hook ? Math.max(0, hook.downbeatSec - (hook.pickupSec || 0)) : null;
-    const song = { analysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex, audibleEndSec: this.env.audibleEndSec?.(cur.songId) ?? null, pickupSec, pickupXfadeSec: LOOP.pickupXfadeSec };
-    const phrase = stayLoop(song, after, LOOP.stayTailSec);
-    if (phrase) this.loop = { songId: cur.songId, phrase, nextAt: Math.max(after, firstRepeatAt(cur, phrase)), until: null, purpose: 'stay' };
+    if (!leftPlaying || now < cur.endCtx - REPEAT.lookSec) return;
+    const seam = this.seamOf(cur.songId);
+    if (!seam) return;
+    this.loop = { songId: cur.songId, seam, nextAt: seamAt(cur, seam, now + REPEAT.aheadSec + 0.05), until: null, purpose: 'stay' };
   }
 
-  /** The playing song repeats a phrase: it never runs out. */
+  /** The decoded song's Repeat seam: from its measured first sound and audible end (the file's, when not measured). */
+  seamOf(songId: number): RepeatSeam | null {
+    const analysis = this.env.analysis(songId);
+    if (!analysis) return null;
+    return repeatSeam(analysis.source.durationSec, { startSec: this.env.soundStartSec?.(songId) ?? undefined, endSec: this.env.audibleEndSec?.(songId) ?? undefined }, REPEAT.xfadeSec);
+  }
+
+  /** The playing song Repeats: it never runs out. */
   looping(cur: PlayingSong): boolean {
     return this.loop?.songId === cur.songId;
   }
@@ -2882,7 +2888,7 @@ export class Show {
     return runOutAt(cur, this.env.audibleEndSec?.(cur.songId), marginSec, leadSec);
   }
 
-  /** Re-cue each repeat of the loop a moment ahead; the playing song's clock follows it. */
+  /** Re-cue each seam of the Repeat a moment ahead; the playing song's clock follows it. */
   tickLoop(now: number) {
     const loop = this.loop;
     const cur = this.current;
@@ -2891,14 +2897,16 @@ export class Show {
       this.loop = null;
       return;
     }
-    while (now >= loop.nextAt - LOOP.aheadSec && (loop.until == null || loop.nextAt < loop.until - 1e-6)) {
+    while (now >= loop.nextAt - REPEAT.aheadSec && (loop.until == null || loop.nextAt < loop.until - 1e-6)) {
+      // The next pass fades in from the song's first sound over the crossfade that ends at the cut (`at`).
       const at = loop.nextAt;
+      const offset = resumeSec(loop.seam);
       const endPos = cur.offset + (cur.endCtx - cur.startCtx) * cur.rate;
-      this.out.push({ type: 'cue', songId: cur.songId, at, offset: loop.phrase.fromSec, ...(loop.phrase.xfadeSec ? { fadeSec: loop.phrase.xfadeSec } : {}) });
+      this.out.push({ type: 'cue', songId: cur.songId, at, offset, fadeSec: loop.seam.xfadeSec });
       cur.startCtx = at;
-      cur.offset = loop.phrase.fromSec;
-      cur.endCtx = at + (endPos - loop.phrase.fromSec) / cur.rate;
-      loop.nextAt = at + loopSeconds(cur, loop.phrase);
+      cur.offset = offset;
+      cur.endCtx = at + (endPos - offset) / cur.rate;
+      loop.nextAt = at + passSeconds(cur, loop.seam);
     }
   }
 
@@ -3048,8 +3056,8 @@ export class Show {
 
   /**
    * What played before, back (D345's rule, D366; the Orchestrator's proposal to the user, 29 Nov): a round's intro, a
-   * break set (the Descans' pause-set pick, D228, the allowed exception), a Celebration's music (the Winning song's loop
-   * or the victory track), the fail songs it came out of, or Pausa itself when it built out of Pausa (a real Pausa,
+   * break set (the Descans' pause-set pick, D228, the allowed exception), a Celebration's music (the Winning song from its
+   * hook, or the victory track), the fail songs it came out of, or Pausa itself when it built out of Pausa (a real Pausa,
    * the overlay included). Nothing before: nothing.
    */
   restoreMusic(before: MusicBefore | null, at: number) {
@@ -3065,7 +3073,7 @@ export class Show {
       this.holdMusic = false;
     } else if (before.bed === 'pausa') this.autoPausa();
     else if (before.bed === 'winningSong' || before.bed === 'victory') {
-      // The Celebration's music, as it played: the Winning song's loop, or the same victory track from its loop, past its
+      // The Celebration's music, as it played: the Winning song from its hook, or the same victory track from its loop, past its
       // intro (a track with its own fanfare there must not play it again: nothing was won, F77).
       const c = FLOW.celebration;
       const choice = before.bed;
@@ -3100,7 +3108,7 @@ export class Show {
       : null;
     const keepOutgoing = exitAhead || recueA != null;
     if (!keepOutgoing) this.current = null;
-    if (this.loop?.purpose === 'suspense') this.loop = null; // a released Suspense's A plays on from its phrase
+    if (this.loop?.purpose === 'suspense') this.loop = null; // a released Suspense's A plays on from where it is
     this.transition = null;
     const lastId = this.position >= 0 ? this.queue[this.position] : null;
     this.out.push({ type: 'cancelTransition', planId: t.id, keepOutgoing, drum: { insertId: lastId, selectId: lastId, ids: this.drumIds(this.position) }, ...(recueA ? { recueA } : {}) });
@@ -5311,7 +5319,7 @@ export class Show {
    * music, scene music (a bed), a Check's reveals (its revealed songs over the music, far down), no song, or a song with no
    * grid. Parlem and the voice cues' dips still count as heard. A Spin's is the incoming song's from the outgoing one's
    * exit start on (from its start without one), anchored on the landing: never before its `transition.scheduled`, which
-   * comes with the Spin. A held Suspense's is the outgoing song's while it plays on (its phrase loop, or until its exit
+   * comes with the Spin. A held Suspense's is the outgoing song's while it plays on (under the build, or until its exit
    * starts), else null: the incoming song's beat waits for the release's Spin.
    */
   beatCandidate(now: number): { grid: BeatGrid; source: BeatSource } | null {
@@ -5327,7 +5335,7 @@ export class Show {
       return this.deckGrid({ songId: t.songId, startCtx, offset, rate }, t.plan.hook.downbeatIndex, now);
     }
     const s = this.suspense;
-    if (s && !(s.open.loop && cur?.songId === s.open.loop.songId) && !aPlays(s.open.a?.songId, s.open.a?.exitStart)) return null;
+    if (s && !(s.open.overA && cur?.songId === s.open.overA.songId) && !aPlays(s.open.a?.songId, s.open.a?.exitStart)) return null;
     if (!cur) return null;
     return this.deckGrid({ songId: cur.songId, startCtx: cur.startCtx, offset: cur.offset, rate: cur.rate }, cur.landedDownbeatIndex, now);
   }

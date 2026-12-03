@@ -1,61 +1,21 @@
-// A Check's revealed song (plan/checksong.ts): where its audio dies, where its loop jumps back to the hook's pickup,
-// how a late start joins its pass, and when the snippet hands over to the full song.
+// A Check's revealed song (plan/checksong.ts): its Repeat (plan/repeat.ts measures the seam: tests/repeat.test.ts), the
+// snippet's loop back to its start, how a late start joins its pass, and when the snippet hands over to the full song.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { atFrame, audibleEndSec, breakOnset, entryOffset, equalPowerCurves, handoverAt, passAt, pickupLoop, resumePass, snippetStartSec, songLoop, songSecAt, groanDelaySec, wowCents } from '../engine/src/plan/checksong.ts';
-import { lastPhraseLoop } from '../engine/src/plan/loop.ts';
+import { atFrame, breakOnset, entryOffset, equalPowerCurves, handoverAt, passAt, pickupLoop, repeatLoop, resumePass, snippetStartSec, songSecAt, groanDelaySec, wowCents } from '../engine/src/plan/checksong.ts';
+import { repeatSeam } from '../engine/src/plan/repeat.ts';
 import { arrayFrames } from '../engine/src/frames.ts';
-import type { Analysis } from '../engine/src/analysis.ts';
-import { FLOW } from '../engine/src/config.ts';
+import { FLOW, REPEAT } from '../engine/src/config.ts';
 
-const SR = 1000;
 
-/** A mono "song" of `sec` seconds: a tone at `amp` per second, from `amps` (one value per second). */
-const song = (amps: number[]): Float32Array => {
-  const out = new Float32Array(amps.length * SR);
-  for (let i = 0; i < out.length; i++) out[i] = amps[Math.floor(i / SR)] * Math.sin(i * 0.3);
-  return out;
-};
-
-const tail = { refStartSec: 2, refSec: 3, windowSec: 0.25, dropDb: -12 };
-
-test('the audio dies where the song falls 12 dB under its hook: trailing silence and a fade-out stay out', () => {
-  // A hook at 1.0 from 2 s, the song at 1.0 until 20 s, then a fade 0.5, 0.2, 0.1, 0.02 and 3 s of silence.
-  const amps = [...Array(20).fill(1), 0.5, 0.2, 0.1, 0.02, 0, 0, 0];
-  // 0.5 is −6 dB (kept), 0.2 is −14 dB (out): the audio dies at 21 s.
-  assert.equal(audibleEndSec(arrayFrames([song(amps)]), SR, tail), 21);
-  assert.equal(audibleEndSec(arrayFrames([song(amps)]), SR, { ...tail, dropDb: -24 }), 23, '0.1 is −20 dB: kept at −24');
-  // Stereo: a channel that goes on counts.
-  assert.equal(audibleEndSec(arrayFrames([song(amps), song([...Array(25).fill(1), 0, 0])]), SR, tail), 25);
-});
-
-test('a song that ends loud ends at its last sample; one never as loud after its hook ends where the hook does', () => {
-  assert.equal(audibleEndSec(arrayFrames([song(Array(30).fill(1))]), SR, tail), 30);
-  assert.equal(audibleEndSec(arrayFrames([song([1, 1, 1, 1, 1, ...Array(10).fill(0.05)])]), SR, tail), 5);
-  assert.equal(audibleEndSec(arrayFrames([song(Array(10).fill(0))]), SR, tail), 10, 'a silent hook: nothing to measure against');
-});
-
-/** A steady song: a downbeat every 2 s for 50 bars (100 s), its hook's downbeat at bar 10 (20 s), a 0.5 s pickup. */
-const analysis = { downbeats: Array.from({ length: 51 }, (_, k) => k * 2), source: { durationSec: 100 } } as unknown as Analysis;
-const loopArgs = { analysis, startSec: 19.5, hookDownbeatIndex: 10, audibleEndSec: 99, stayTailSec: 8, phraseXfadeSec: 0.005, pickupXfadeSec: 0.15 };
-
-test("near its end the revealed song repeats its last full phrase from the hook, as a song left playing does (D239)", () => {
-  // 8-bar phrases from bar 10: 2, 10, ..., 34 (68–84 s) ends by 92 s (100 − 8); 42 (84–100) doesn't.
-  assert.deepEqual(songLoop(loopArgs), { startSec: 19.5, fromSec: 68, outSec: 84, xfadeSec: 0.005 });
-  // A long fade: the audio dies at 80 s, so the tail is 20 s and the phrase must end by 80: 52–68 is the last 8 bars.
-  assert.deepEqual(songLoop({ ...loopArgs, audibleEndSec: 80 }), { startSec: 19.5, fromSec: 52, outSec: 68, xfadeSec: 0.005 });
-  // The same phrase as Aguanta's (show.ts tickStay) for the same song.
-  const deck = { startCtx: 0, offset: 0, rate: 1 };
-  const stay = lastPhraseLoop({ analysis, deck, landedDownbeatIndex: 10 }, 19.5, 8);
-  assert.deepEqual([stay?.fromSec, stay?.toSec], [68, 84]);
-});
-
-test('without a whole phrase the last 4 bars; without a beat grid the jump back to the pickup', () => {
-  // No hook downbeat to count phrases from: the last 4 bars that end by 92 s (84–92).
-  assert.deepEqual(songLoop({ ...loopArgs, hookDownbeatIndex: null }), { startSec: 19.5, fromSec: 84, outSec: 92, xfadeSec: 0.005 });
-  // No beat grid: the pickup again, the crossfade ending where the audio dies.
-  const none = { ...analysis, downbeats: [0, 2] } as unknown as Analysis;
-  assert.deepEqual(songLoop({ ...loopArgs, analysis: none, audibleEndSec: 90.3 }), { startSec: 19.5, fromSec: 19.5, outSec: 90.3, xfadeSec: 0.15 });
+test("the revealed song is a Repeat (Q7): from the hook's pickup to its cut, then from its first sound, the same seam as a song left playing", () => {
+  // A song of 100 s whose first sound is at 1.2 s and whose ending gets quiet at 96.5 s, revealed from its pickup at 19.5 s.
+  const seam = repeatSeam(100, { startSec: 1.2, endSec: 96.5 }, REPEAT.xfadeSec);
+  assert.deepEqual(repeatLoop(19.5, seam), { startSec: 19.5, fromSec: 1.2, outSec: 96.5, xfadeSec: REPEAT.xfadeSec });
+  // Each later pass starts at the first sound, fading in over the seam's crossfade as the pass before fades out.
+  assert.equal(repeatLoop(19.5, repeatSeam(100, { startSec: 0, endSec: 100 }, 0.15)).fromSec, 0);
+  // A hook nearer the cut than two crossfades still plays that long.
+  assert.equal(repeatLoop(96.4, seam).outSec, 96.4 + 2 * REPEAT.xfadeSec);
 });
 
 test('the snippet loops back to its start before its own fade-out, never shorter than two crossfades', () => {
@@ -67,7 +27,7 @@ test('the snippet loops back to its start before its own fade-out, never shorter
 });
 
 test('a late start joins its pass as far in as the reveal is old, else from the pickup', () => {
-  const loop = { startSec: 19.5, fromSec: 68, outSec: 84, xfadeSec: 0.005 };
+  const loop = { startSec: 19.5, fromSec: 1.2, outSec: 96.5, xfadeSec: 0.15 };
   assert.equal(entryOffset(loop, 0, 0.5), 19.5);
   assert.equal(entryOffset(loop, -0.2, 0.5), 19.5, 'early: at the pickup');
   assert.equal(entryOffset(loop, 1.25, 0.5), 20.75);

@@ -16,7 +16,7 @@ export interface BeatGrid {
   downbeatAt: number;
 }
 
-/** The deck a grid comes from: its song and clock. Another song, or a clock that moved (a loop's re-cue, a Pausa
+/** The deck a grid comes from: its song and clock. Another song, or a clock that moved (a Repeat's seam, a Pausa
  * resume), is another source. */
 export interface BeatSource {
   songId: number;

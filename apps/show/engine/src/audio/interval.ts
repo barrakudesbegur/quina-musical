@@ -3,7 +3,7 @@
 // songs), and Pausa's on its own slider. Each set is a folder of tools/prep/interval.py's output. It plays the
 // Game's shuffled order (interval/plan.ts), or the playlist's order for the end, and carries out every handover the
 // plan describes:
-//   - from the music playing when it starts (the victory track, Hold music, the Winning song's loop: a Handoff),
+//   - from the music playing when it starts (the victory track, Hold music, the Winning song: a Handoff),
 //     which echoes out on its own downbeat while the first track comes in on that downbeat, so the end of a round
 //     flows into the Interval without a gap; from silence, the first track fades in;
 //   - between tracks, ~8–12 s before the outgoing one's sound ends, on a downbeat;

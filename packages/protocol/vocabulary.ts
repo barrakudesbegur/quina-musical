@@ -124,8 +124,8 @@ export const isPassingOutcome = (outcome: CheckOutcome | null | undefined, kind:
 /** PRIVATE notes on a Claim: its card isn't in the cards in play (`notSold`); a Review won by hand on a card that
  * doesn't pass (`notPassing`), or lost by hand on one that does (`wouldPass`) (D121). */
 export type ClaimWarning = 'notSold' | 'notPassing' | 'wouldPass';
-/** The Celebration's music, which the presenters may change: the Winning song's hook looped, the victory
- * track, or Hold music. */
+/** The Celebration's music, which the presenters may change: the Winning song from its hook, Repeated (Q7), the
+ * victory track, or Hold music. */
 export const CELEBRATION_MUSIC = ['winningSong', 'victory', 'holdMusic'] as const;
 export type CelebrationMusic = (typeof CELEBRATION_MUSIC)[number];
 /** Where the Phase comes from: the cards in play, the presenters' override, or neither (no valid cards in play for the

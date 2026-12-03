@@ -8,7 +8,11 @@ import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { FLOW, HOLD, INTERVAL, THROW } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
 import type { Effect, EffectOf, EffectType, Env, FanfareMood, HoldMusicPick } from '../engine/src/show/show.ts';
-import { hookLoop, bestHook } from '../engine/src/plan/hookloop.ts';
+import { bestHook } from '../engine/src/plan/hooks.ts';
+import type { Hook } from '../engine/src/analysis.ts';
+import { repeatSeam } from '../engine/src/plan/repeat.ts';
+import { winningMusic } from '../engine/src/audio/celebration.ts';
+import { FakeAudioBuffer, fakeDecodingContext } from './support/fake-audio.ts';
 import { setup, songs, allCards, analyses, type Harness } from './support/harness.ts';
 import { flowOf } from '../../../packages/ui/flow.ts';
 import { checkPress } from '../../console/logic/check.ts';
@@ -1572,23 +1576,28 @@ test('the music under a Check goes far down from its first reveal until the cue'
   assert.ok(find(h.throughPlaque(), 'cancelCheck'), 'the Celebration brings it back up');
 });
 
-test("the Celebration's Winning-song loop: whole bars from the hook it landed on (else its best), on its own grid", () => {
+test("the Celebration's Winning song (Q7): from the hook it landed on (else its best), on to its end, then a Repeat on its seam", () => {
+  const SR = 1000;
+  const ctx = fakeDecodingContext as unknown as BaseAudioContext;
   for (const analysis of analyses.values()) {
     const best = bestHook(analysis);
     assert.ok(best && best.valid, `song ${analysis.songId} has a valid hook`);
-    for (const hook of analysis.hooks.filter((h) => h.valid)) {
-      const loop = hookLoop(analysis, hook.id, { bars: FLOW.celebration.loopBars, minBars: FLOW.celebration.loopMinBars });
-      if (!loop) {
-        assert.ok(analysis.downbeats.length - 1 - hook.downbeatIndex < FLOW.celebration.loopMinBars, 'only too near the end');
-        continue;
-      }
-      assert.equal(loop.hookId, hook.id);
-      assert.equal(loop.loopStartSec, analysis.downbeats[hook.downbeatIndex]);
-      assert.equal(loop.loopEndSec, analysis.downbeats[hook.downbeatIndex + loop.bars], 'it ends on a downbeat: whole bars');
-      assert.ok(loop.bars >= FLOW.celebration.loopMinBars && loop.bars <= FLOW.celebration.loopBars);
-      assert.equal(loop.startSec, Math.max(0, loop.loopStartSec - (hook.pickupSec || 0)), 'it starts on the pickup');
+    const song = new FakeAudioBuffer(2, Math.round(analysis.source.durationSec * SR), SR);
+    const seam = repeatSeam(song.duration, { startSec: 0.8, endSec: song.duration - 3 }, 0.15);
+    for (const hook of [...analysis.hooks.filter((h) => h.valid), { id: 'no-such-hook' }]) {
+      const music = winningMusic(ctx, song, analysis, hook.id, seam);
+      assert.ok(music);
+      const landed: Hook = analysis.hooks.find((h) => h.valid && h.id === hook.id) ?? best;
+      assert.equal(music.hookId, landed.id, 'an unknown hook falls back to the best one');
+      // Song seconds are the buffer's plus its origin, no earlier than the crossfade before the song's start.
+      const at = (sec: number) => music.originSec + sec;
+      assert.ok(Math.abs(at(music.startSec) - Math.max(0, landed.downbeatSec - (landed.pickupSec || 0))) < 1e-3, 'it starts on the pickup');
+      assert.ok(Math.abs(at(music.loopStartSec) - (seam.fromSec + seam.xfadeSec)) < 1e-3, 'each later pass from its first sound (its crossfade baked in)');
+      assert.ok(Math.abs(at(music.loopEndSec) - seam.cutSec) < 1e-3, 'every pass cut where its ending gets quiet');
+      assert.ok(music.originSec <= seam.fromSec + 1e-9, "the song's start is in the buffer");
+      assert.equal(music.buffer.length, Math.round(seam.cutSec * SR) - Math.round(music.originSec * SR));
+      assert.deepEqual(music.downbeats.map(at).map((d) => d.toFixed(6)), analysis.downbeats.map((d) => d.toFixed(6)));
     }
-    assert.equal(hookLoop(analysis, 'no-such-hook', { bars: 4, minBars: 2 })?.hookId ?? best.id, best.id, 'an unknown hook falls back to the best one');
   }
 });
 
@@ -1740,7 +1749,7 @@ test("A Spin out of a Line's Celebration on the victory track, cancelled by Parl
   r.log.push(...r.show.holdTrack('celebration', label));
   assert.deepEqual(state(r).celebrationMusicPlaying?.track, label);
 
-  // The Winning song's loop: named as that song.
+  // The Winning song: named as that song.
   const w = lineOn('winningSong');
   const winning = w.show.celebration?.winningSongId;
   cancelled(w);
