@@ -49,6 +49,12 @@ test('the device keeps the latest code, and a snapshot without one changes nothi
   assert.equal(nextSavedCode('Q2N-0000000-5', undefined), 'Q2N-0000000-5');
 });
 
+test('between rounds the device keeps no code: the round it named is over (Q36)', () => {
+  assert.equal(nextSavedCode('Q2N-0000000-5', null, true), null, 'a Break, an intro, after the night');
+  assert.equal(nextSavedCode(null, token, true), token.text, 'a code the engine sends is kept');
+  assert.equal(nextSavedCode('Q2N-0000000-5', null, false), 'Q2N-0000000-5', "a replacement laptop's doors: kept for it");
+});
+
 test('the preview counts songs from 1', () => {
   const point = readResume(token.text).point!;
   assert.deepEqual(resumeSummary(point), { round: 3, kind: 'normal', counted: 18, lastSongId: 41, lineFromSong: 13 });

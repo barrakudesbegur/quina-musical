@@ -1,7 +1,8 @@
 <!-- Plan B (ADR 0003): resume the show on this laptop or a replacement one.
      - Anywhere: type the resume code (the tablet keeps the latest; presenters may have it on paper). Preview the
        last counted song, confirm, and send `resumeAt`. The engine checks the song and refuses a wrong code.
-     - Served from the cloud: also pick one of the cloud's Games, and the laptop takes it over when it connects. -->
+     - Served from the cloud: also pick one of the cloud's Games, and the laptop takes it over when it connects. The
+       current Game's code shows only while a round is in play (Q36: none between rounds). -->
 <script lang="ts">
   import { formatResumeToken, sceneAllows } from '@quina/protocol';
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
@@ -111,6 +112,8 @@
                 <output class="manual-resume__code">{formatResumeToken(game.resumePoint)}</output>
                 <p class="panel__help">{S.night.seedNote}</p>
               {/if}
+            {:else if game.current}
+              <p class="panel__help">{S.night.seedNone}</p>
             {/if}
             <button type="button" data-color="gold" onclick={() => useGame(game.gameId)}>{S.night.cloudUse}</button>
             {#if outcome?.gameId === game.gameId}<p role="status">{outcome.text}</p>{/if}

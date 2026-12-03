@@ -387,6 +387,15 @@ export function emptyRecord(gameId: string): GameRecord {
 }
 
 /**
+ * A Game record's round is in play (F73), as the engine's `outOfPlay()` reads its own state: a round started, and the Game
+ * at its Shuffle, its songs, a Check or its Celebration; not at the doors, at an intro, in a Break or after the night.
+ * Only then is there a resume code (Q36: out of play the last round is over, and its code would bring it back).
+ */
+export function recordInPlay(record: Pick<GameRecord, 'round' | 'scene' | 'intro'>): boolean {
+  return record.round !== null && record.intro === null && (record.scene === 'roundStart' || record.scene === 'play' || record.scene === 'check' || record.scene === 'celebration');
+}
+
+/**
  * `playedBefore` as round `next` starts (or is resumed): the round in progress's counted songs (its Queue up to its last
  * counted landing) join it, unless `next` is that same round again (a restart or a resume replaces it). Shared by the
  * journal's replay and the engine, so the two always agree.

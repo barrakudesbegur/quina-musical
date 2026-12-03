@@ -4,7 +4,7 @@
 // Futur), the Cerca tab's search, the claim pad, the finalists' pad and the Dempeus tab's finale switches, the winner
 // forms' text, and the toasts. It derives what the components need from the pure logic in logic/, and `act` is the one way commands leave
 // the console.
-import { roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
+import { outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
 import { createShow, type ShowStore } from '../../packages/ui/client/show.svelte.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { padCatalog } from '../../packages/ui/components/number-pad.ts';
@@ -360,9 +360,10 @@ export class ConsoleModel {
         this.morph = null;
         if (event.current?.songId === morph.songId) void tick().then(() => play(morph));
       }
-      // Plan B: keep the engine's latest resume code on this device (never on the demo transport).
+      // Plan B: keep the engine's latest resume code on this device (never on the demo transport); none kept between
+      // rounds, when the round it named is over (Q36).
       if (event.type === 'state' && !this.show.demo) {
-        const next = nextSavedCode(this.savedResume, event.resume);
+        const next = nextSavedCode(this.savedResume, event.resume, (outOfPlayOf(event, this.plan)?.previous ?? null) !== null);
         if (next !== this.savedResume) {
           this.savedResume = next;
           writeStored(CONSOLE.storage.resume, next);

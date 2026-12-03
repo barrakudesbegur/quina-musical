@@ -986,6 +986,25 @@ describe("a new laptop, and Admin's manual resume", () => {
     expect((await p.view()).state.gameId).toBe('g-rehearsal');
     expect((await SELF.fetch('https://quina.example/api/resume', { method: 'POST', body: '{"gameId":"g-night"}' })).status).toBe(403);
   });
+
+  it("Admin's resume code is the round in play's: none in a Break or at the next round's intro, then the next round's (Q36)", async () => {
+    const b = new JournalBuilder('g-break').cards('1-180').settings().startRound().land(5);
+    const bingo = b.claim(150, 'bingo');
+    b.scene('check').decide(bingo, 'valid').scene('celebration');
+    const { client } = await laptop('g-break');
+    const codeOf = async () => (await getJson<{ games: { gameId: string; resumePoint: { round: number } | null }[] }>('/api/games')).games.find((g) => g.gameId === 'g-break')?.resumePoint ?? null;
+    await upload(client, 'g-break', b.entries);
+    expect(await codeOf()).toMatchObject({ round: 1 }); // its Celebration: still in play
+    b.scene('interval');
+    await upload(client, 'g-break', b.entries);
+    expect(await codeOf()).toBeNull(); // the Break: round 1 is over, its code would bring it back
+    b.scene('roundStart', 2, 'special');
+    await upload(client, 'g-break', b.entries);
+    expect(await codeOf()).toBeNull(); // round 2's intro, before its Shuffle
+    b.startRound('special').land(2);
+    await upload(client, 'g-break', b.entries);
+    expect(await codeOf()).toMatchObject({ round: 2 });
+  });
 });
 
 describe('the media sync (R2, content-addressed: D248)', () => {

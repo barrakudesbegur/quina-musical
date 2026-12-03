@@ -419,6 +419,8 @@ export const S = {
     cloudWaiting: "Fet: el portàtil la recuperarà quan es torni a connectar.",
     cloudFailed: (status: number) => `No s'ha pogut (error ${status}).`,
     seedReveal: 'Mostra el codi de recuperació',
+    /** The current Game with no round in play (Q36): no code; between rounds a replacement laptop starts the next one. */
+    seedNone: "Ara no hi ha codi: només n'hi ha mentre es juga una quina. Entre quines, un portàtil nou comença la quina següent a mà.",
     seedHide: 'Amaga el codi',
     seedNote: 'El codi conté la llavor de la barreja: amb ella i els cartrons es pot saber tot l\'ordre. No el mostreu mai a la pantalla gran.',
     winnersTitle: 'Guanyadors',

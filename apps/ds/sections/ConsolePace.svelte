@@ -1,16 +1,17 @@
 <!--
-  The console's «Ritme» panel (3 Dec, Q35), the app's own component on
+  The console's «Ritme» panel and the menu's «Recuperar el show» box (3 Dec, Q35 and Q36), the app's own components on
   a ConsoleModel stand-in (ConsoleStub.svelte) with the demo fixtures' states (packages/ui/fixtures/states.ts), as
   ConsoleNow draws its compositions. Nothing is sent from the gallery. Captions in English with GLOSSARY.md's terms; the
   panels' words are Catalan. Console only.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { PaceInfo } from '@quina/protocol';
+  import { formatResumeToken, type PaceInfo } from '@quina/protocol';
   import { flowOf } from '../../../packages/ui/flow.ts';
   import { FIXTURES, type FullState } from '../../../packages/ui/fixtures/states.ts';
   import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
   import PacePanel from '../../console/components/PacePanel.svelte';
+  import ResumePanel from '../../console/components/ResumePanel.svelte';
   import ConsoleStub from './ConsoleStub.svelte';
 
   const now = Date.now();
@@ -31,6 +32,13 @@
     { caption: 'a Pace by hand between the presets (− / +): no preset lit, its seconds named beside the label', model: stub('play', pace({ sec: 16, firstPlaySec: 25.14, auto: false, nudge: 1, slotSec: 16 })) },
     { caption: '«Auto» with nothing to recover: no notice', model: stub('play', pace({ nudge: 1, slotSec: 14 })) },
   ];
+
+  const token = { round: 4, kind: 'normal' as const, cardType: 'normal', shuffleSeed: 123456789, shuffleAttempts: 0, position: 17, lastSongId: 41, lineConfirmedFrom: null };
+  const RESUME = [
+    { caption: 'in play: the round’s code, hidden until «Mostra els codis»', model: stub('play', { resume: { ...token, text: formatResumeToken(token) } }) },
+    { caption: 'in a Break: no code, the last round is over (Q36); a replacement laptop starts the next round by hand', model: stub('interval') },
+    { caption: 'after the night: no code', model: stub('after') },
+  ];
 </script>
 
 {#snippet cell(caption: string, body: Snippet)}
@@ -41,18 +49,26 @@
 {/snippet}
 
 <section class="ds-gallery__section" aria-labelledby="cmp-pace">
-  <h2 id="cmp-pace">Console · «Ritme» (3 Dec)</h2>
+  <h2 id="cmp-pace">Console · «Ritme» and «Recuperar el show» (3 Dec)</h2>
   <p class="ds-prose">
     «Ritme» (Q35): «Auto» is the picker’s first option, the show’s own Pace. Any preset, or − / +, picks the Pace by hand,
     and it stays across rounds and Breaks until the presenters pick another or «Auto»; «Bloquejar» is gone. The Pace in
     use has two looks: pressed gold when picked by hand, raised green (as «Auto» is) when Auto plays it. Auto-advance is
-    «Avança sol», on the right with HOME.
+    «Avança sol», on the right with HOME. The resume box (Q36) has a code only while a round is in play.
   </p>
 
   <h3>«Ritme» (PacePanel)</h3>
   <div class="ds-gallery__grid ds-pace__grid">
     {#each PACE as s (s.caption)}
       {#snippet b()}<div class="ds-pace__panel"><ConsoleStub model={s.model}><PacePanel /></ConsoleStub></div>{/snippet}
+      {@render cell(s.caption, b)}
+    {/each}
+  </div>
+
+  <h3>«Recuperar el show» (the menu’s ResumePanel)</h3>
+  <div class="ds-gallery__grid ds-pace__grid">
+    {#each RESUME as s (s.caption)}
+      {#snippet b()}<div class="ds-pace__menu"><ConsoleStub model={s.model}><ResumePanel /></ConsoleStub></div>{/snippet}
       {@render cell(s.caption, b)}
     {/each}
   </div>
@@ -69,5 +85,9 @@
     max-inline-size: 36.75rem;
   }
 
+  /* The menu's column */
+  .ds-pace__menu {
+    max-inline-size: 24rem;
+  }
   }
 </style>

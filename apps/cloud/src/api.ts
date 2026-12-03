@@ -70,8 +70,8 @@ export interface GameSummary {
   rounds: number;
   current: boolean;
   /**
-   * For the current Game: where its round stands, as the engine's `resumeAt` takes it, with `text` the same
-   * short code the laptop shows (protocol/resume.ts). SECRET: the seed, with the Pool and the cards in play,
+   * For the current Game, while its round is in play (null between rounds, Q36: that round is over): where its round
+   * stands, as the engine's `resumeAt` takes it, with `text` the same short code the laptop shows (protocol/resume.ts). SECRET: the seed, with the Pool and the cards in play,
    * gives the whole Queue; organizers only, never on a screen by default.
    */
   resumePoint: ResumeToken | null;

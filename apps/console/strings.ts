@@ -973,6 +973,10 @@ export const S = {
     reveal: 'Mostra els codis',
     hide: 'Amaga els codis',
     none: 'Encara no hi ha codi: apareix quan es barreja la primera quina.',
+    /** Between rounds (a Break, an intro): no code, the round is over (Q36). */
+    noneBetween: "Entre quines no hi ha codi: l'última ja s'ha acabat. Un portàtil nou comença la quina següent a mà.",
+    /** After the night. */
+    noneAfter: "La Quina Musical s'ha acabat: no hi ha codi.",
     field: 'Codi per recuperar',
     placeholder: 'Q3N-4K7XM2P-17-S41',
     useSaved: 'Fes servir el darrer codi desat',

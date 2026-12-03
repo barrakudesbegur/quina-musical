@@ -398,3 +398,39 @@ dataTest('a Pace picked at the doors is the one round 1 starts with; with none, 
   assert.equal(auto({ auto: true, delta: 1 }).ok, false);
   assert.equal(auto({ auto: false, pace: 18 }).ok, true);
 });
+
+// ---- the resume code (Q36): only while a round is in play; out of play the round it would name is over.
+dataTest('no resume code out of play: none at the doors, in a Break, at an intro or after the night; one from each Shuffle (Q36)', () => {
+  // A drawn Queue (the fixed test Queue has no code).
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false }, shuffled: false });
+  h.show.setPlan(NIGHT);
+  h.send('unlock');
+  const code = () => h.show.snapshot().resume?.text ?? null;
+  assert.equal(code(), null, 'the doors');
+  h.send('roundIntro');
+  assert.equal(code(), null, "round 1's intro");
+  h.send('newRound');
+  assert.match(code() ?? '', /^Q1N-[0-9A-Z]{7}--1/, "round 1's Shuffle: its code, no song counted yet");
+  h.advance(FLOW.shuffleSec + 0.1);
+  land(h, 3);
+  assert.match(code() ?? '', /^Q1N-[0-9A-Z]{7}-2-S\d+/, 'in play');
+  // Its Bingo, won by hand (a Review): the Celebration is still in play, so the code stays.
+  h.send('claim', { cardId: card!.id, kind: 'bingo' });
+  const claimId = h.show.claims.at(-1)?.claimId ?? '';
+  h.send('checkReview', { claimId });
+  h.send('reviewEnd', { claimId, outcome: 'win' });
+  assert.equal(h.show.scene, 'celebration');
+  assert.match(code() ?? '', /^Q1N-/, "the Bingo's Celebration");
+  h.send('interval');
+  assert.equal(code(), null, 'the Break: round 1 is over');
+  h.send('roundIntro', { number: 2, kind: 'desgraciat', cardType: 'especial', side: 1 });
+  assert.equal(code(), null, 'the intro out of the Break');
+  h.send('back');
+  assert.equal(h.show.scene, 'interval');
+  assert.equal(code(), null, "F56's way back to the Break");
+  h.send('roundIntro', { number: 2, kind: 'desgraciat', cardType: 'especial', side: 1 });
+  h.send('newRound');
+  assert.match(code() ?? '', /^Q2D-/, "round 2's Shuffle: its own code");
+  h.send('endGame');
+  assert.equal(code(), null, 'after the night');
+});

@@ -1,5 +1,5 @@
 // Plan B, resuming a round by hand (ADR 0003, `resumeAt`), shared by the console and Admin. The engine sends a resume code on every snapshot
-// (`state.resume`, PRIVATE to tablets), for example "Q3N-4K7XM2P-17-S41-L12". The console keeps the latest
+// while a round is in play (`state.resume`, PRIVATE to tablets; none between rounds, Q36), for example "Q3N-4K7XM2P-17-S41-L12". The console keeps the latest
 // one on this device, so a replacement laptop can be resumed from the tablet even with the old laptop and
 // the cloud gone. Presenters can also type a code noted on paper. Pure: storage and sending live in the model.
 import { formatResumeToken, parseResumeToken, type CommandFields, type ResumePoint, type ResumeToken, type RoundKind } from '@quina/protocol';
@@ -36,9 +36,13 @@ export function resumeCommand(point: ResumePoint): CommandFields['resumeAt'] {
   };
 }
 
-/** The code to keep on this device: the engine's latest, else what was kept before (a snapshot without one changes nothing). */
-export function nextSavedCode(saved: string | null, live: ResumeToken | null | undefined): string | null {
-  return live?.text ?? saved;
+/**
+ * The code to keep on this device: the engine's latest; none once the Game is between rounds (`afterRound`: in a Break,
+ * at an intro or after the night, Q36), since the round it named is over and its code would bring it back into play;
+ * else what was kept before (a snapshot without one, as a replacement laptop's at the doors, changes nothing).
+ */
+export function nextSavedCode(saved: string | null, live: ResumeToken | null | undefined, afterRound = false): string | null {
+  return live?.text ?? (afterRound ? null : saved);
 }
 
 /** What the preview shows, in counting terms (songs are numbered from 1 on screen). */

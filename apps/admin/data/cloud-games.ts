@@ -1,7 +1,7 @@
 // The cloud's Games, for plan B (the Platform session's Worker, same origin, organizers only):
 //   GET  /api/games   → { games: [{ gameId, seq, firstAtMs, lastAtMs, rounds, current, resumePoint }] }, newest first
 //   POST /api/resume  { gameId } → { ok, gameId, seq, laptopOnline } | 404
-// `resumePoint` is set for the current Game only. It holds the Shuffle's seed, so it is SECRET: the seed, the
+// `resumePoint` is set for the current Game only, while its round is in play (none between rounds, Q36). It holds the Shuffle's seed, so it is SECRET: the seed, the
 // Pool and the cards in play give the whole Queue. Never show it on a shared screen.
 import type { ResumePoint, RoundKind } from '@quina/protocol';
 import type { FetchLike } from '../../../packages/ui/data/cloud-plan.ts';

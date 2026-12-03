@@ -25,6 +25,7 @@ import {
   publicPlan,
   revealedRounds,
   formatResumeToken,
+  recordInPlay,
   emptyRecord,
   extendJournal,
   replayJournal,
@@ -1151,7 +1152,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
               COUNT(DISTINCT CASE WHEN kind IN ('round.started', 'round.resumed') THEN json_extract(entry, '$.round') END) AS rounds
        FROM journal GROUP BY game_id ORDER BY last_at DESC`,
     );
-    const round = this.room.game?.round ?? null;
+    // The current Game's resume code only while its round is in play (Q36): none at the doors, in a Break, at an intro or
+    // after the night.
+    const round = this.room.game && recordInPlay(this.room.game) ? this.room.game.round : null;
     // Only the claims' entries and the cards in play, to flag accepted ones that didn't pass or weren't sold.
     const claims = new Map<string, JournalEntry[]>();
     for (const row of this.rows("SELECT game_id, entry FROM journal WHERE kind IN ('cards.set', 'claim.opened', 'claim.decided') ORDER BY game_id, seq")) {

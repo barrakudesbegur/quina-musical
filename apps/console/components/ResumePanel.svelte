@@ -1,11 +1,14 @@
 <!--
   Plan B, in the menu: the current round's resume code, and resuming a replacement laptop from a code (this
-  device's latest one, or one noted on paper), with a preview of the last counted song and a long press.
+  device's latest one, or one noted on paper), with a preview of the last counted song and a long press. A code only
+  while a round is in play: between rounds the box says there is none (Q36), and a replacement laptop starts the next
+  round by hand.
   The code holds the Shuffle's seed (with the cards it gives away the whole order), and a tablet may be in
   view of the audience, so every code here stays hidden until revealed: the field starts empty and is masked,
   and the preview shows only what is already public (the round, how many songs, the last landed song).
 -->
 <script lang="ts">
+  import { outOfPlayOf } from '@quina/protocol';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import { getConsole } from '../context.ts';
   import TextField from '../../../packages/ui/components/TextField.svelte';
@@ -22,6 +25,13 @@
   let draft = $state('');
 
   const live = $derived(model.show.state?.resume ?? null);
+  /** Why there is no code: before the night, between rounds (the last one is over), or after the night. */
+  const none = $derived.by(() => {
+    const state = model.show.state;
+    const out = state ? outOfPlayOf(state, model.plan) : null;
+    if (state?.scene === 'after') return S.resume.noneAfter;
+    return out?.previous != null ? S.resume.noneBetween : S.resume.none;
+  });
   const parsed = $derived(readResume(draft));
   const summary = $derived(parsed.point ? resumeSummary(parsed.point) : null);
   const title = $derived(summary ? songTitleOf(summary.lastSongId, model.show.state, model.catalog) : null);
@@ -42,7 +52,7 @@
     <p class="note">{S.resume.currentNote}</p>
     {#if revealed}<output class="resume__code" data-anim="reveal">{live.text}</output>{/if}
   {:else}
-    <p class="note">{S.resume.none}</p>
+    <p class="note" data-testid="resume-none">{none}</p>
   {/if}
 
   <TextField

@@ -1703,10 +1703,12 @@ export class Show {
     }
   }
 
-  /** The state's `resume`: how to resume this round by hand elsewhere (null for a fixed test Queue, and before the night's
-   * first Shuffle: no round to resume). */
+  /** The state's `resume`: how to resume this round by hand elsewhere, while it is in play (from its Shuffle until the
+   * Game leaves its Celebration). Null for a fixed test Queue, and out of play (Q36): at the doors no round has started,
+   * and in a Break, at an intro or after the night the last round is over, so its code would bring it back into play. A
+   * replacement laptop starts the next round by hand. */
   resumeToken(): ResumeToken | null {
-    if (this.fixedQueue?.length || !this.roundInJournal) return null;
+    if (this.fixedQueue?.length || this.outOfPlay()) return null;
     const point = {
       round: this.round.number,
       kind: this.round.kind,
