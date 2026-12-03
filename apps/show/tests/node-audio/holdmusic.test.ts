@@ -358,3 +358,86 @@ test('F77: the sound test plays the win\'s and the fail\'s fanfares only over a 
     assert.deepEqual(played, expected, `${kind}, ${own ? 'its own fanfare' : 'the app\'s fanfare'}`);
   }
 });
+
+/** A 16-bit stereo WAV of `samples` (the same in both channels), as a file /holdaudio/ would serve. */
+function wav(samples: Float32Array, sr: number): ArrayBuffer {
+  const data = samples.length * 4;
+  const view = new DataView(new ArrayBuffer(44 + data));
+  const text = (at: number, s: string) => [...s].forEach((ch, k) => view.setUint8(at + k, ch.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, 36 + data, true);
+  text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 2, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * 4, true);
+  view.setUint16(32, 4, true);
+  view.setUint16(34, 16, true);
+  text(36, 'data');
+  view.setUint32(40, data, true);
+  samples.forEach((v, i) => {
+    const q = Math.round(Math.max(-1, Math.min(1, v)) * 32767);
+    view.setInt16(44 + 4 * i, q, true);
+    view.setInt16(46 + 4 * i, q, true);
+  });
+  return view.buffer;
+}
+
+test("Q10: a track marked `repeat` plays whole, a Repeat: cut once its ending gets quiet, back to its first sound, never a gap or a click", async () => {
+  // 0.3 s of silence, a tone to 2.2 s, a fade to silence by 2.6 s, silence to 3 s.
+  const length = 3 * SR;
+  const samples = Float32Array.from({ length }, (_, i) => {
+    const t = i / SR;
+    const level = t < 0.3 ? 0 : t < 2.2 ? 0.5 : t < 2.6 ? 0.5 * (1 - (t - 2.2) / 0.4) ** 2 : 0;
+    return level * Math.sin(2 * Math.PI * 440 * t);
+  });
+  const { result } = await renderWithSuspends(async () => {
+    const ctx = new OfflineAudioContext(2, 6 * SR, SR);
+    const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
+    const bars = { startSample: SR, endSample: 2 * SR, kind: 'bars', preferred: true, afterIntro: true, bars: 2, beatsPerBar: 4 };
+    const files: Record<string, unknown> = {
+      '/data/hold/index.json': { files: [{ name: 'whole' }] },
+      '/data/hold/whole.json': { sampleRate: SR, frames: length, category: 'error', loops: [bars], repeat: true, whole: { lufs: -10, gainToTargetDb: 0 } },
+    };
+    const fetched = globalThis.fetch;
+    globalThis.fetch = (async (url: string) =>
+      url === '/holdaudio/whole.flac' ? new Response(wav(samples, SR)) : url in files ? Response.json(files[url]) : new Response(null, { status: 404 })) as typeof fetch;
+    try {
+      await hold.prepare();
+      await Promise.all(hold.tracks.map((t) => t.loading));
+    } finally {
+      globalThis.fetch = fetched;
+    }
+    const [loop] = hold.tracks[0].loops;
+    await hold.start({ mood: 'error', at: 0, fadeSec: 0.01, levelDb: 0 });
+    const source = hold.voice?.source;
+    return { loop, loopStart: source?.loopStart, loopEnd: source?.loopEnd, out: channelsOf(await ctx.startRendering()) };
+  });
+  const { loop, loopStart, loopEnd, out } = result;
+  assert.equal(loop.kind, 'whole', 'its bar loop is not played');
+  // The buffer starts at its first sound (0.3 s): it loops from a crossfade past it to its cut, in the fade.
+  assert.ok(loopStart != null && Math.abs(loopStart - 0.15) < 0.011, `loops from its first sound, a crossfade on (${loopStart})`);
+  const cut = 0.3 + (loopEnd ?? 0);
+  assert.ok(cut > 2.2 && cut < 2.6, `cut in its fade, once it gets quiet (${cut.toFixed(3)} s)`);
+  // From its first sound on, never a gap: every 20 ms of the render sounds (the end of its fade before each cut is
+  // quieter, by design), and the tone is back at full level right after each seam.
+  const at = (sec: number) => Math.round(sec * SR);
+  const pass = (loopEnd ?? 0) - (loopStart ?? 0);
+  for (let t = 0.17; t < 5.9; t += 0.02) assert.ok(db(rmsOf(out, at(t), at(t + 0.02))) > -45, `${t.toFixed(2)} s: ${db(rmsOf(out, at(t), at(t + 0.02))).toFixed(1)} dB`);
+  // The source starts 0.02 s in, and the render's seams come every pass from its first cut (`cut` in the track, 0.3 s on).
+  const seams = [0.02 + cut - 0.3, 0.02 + cut - 0.3 + pass];
+  const tone = db(rmsOf(out, at(1), at(1.5)));
+  for (const seam of seams) {
+    const after = db(rmsOf(out, at(seam + 0.02), at(seam + 0.1)));
+    assert.ok(after > tone - 1, `its first sound at once: ${after.toFixed(1)} dB after the seam, ${tone.toFixed(1)} dB in the tone`);
+  }
+  // No click at the seams: no sample step there larger than the largest in the tone.
+  let toneStep = 0;
+  for (let i = at(1); i < at(1.1); i++) toneStep = Math.max(toneStep, Math.abs(out[0][i + 1] - out[0][i]));
+  for (const seam of seams) {
+    let step = 0;
+    for (let i = at(seam) - 9600; i < at(seam) + 480; i++) step = Math.max(step, Math.abs(out[0][i + 1] - out[0][i]));
+    assert.ok(step <= toneStep * 1.01, `a step of ${step.toFixed(4)} at the seam (${toneStep.toFixed(4)} in the tone)`);
+  }
+});

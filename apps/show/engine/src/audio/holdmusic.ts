@@ -2,15 +2,20 @@
 // of a Celebration, and a round's intro. Nothing else: a show that would go silent comes into Pausa instead (D366).
 //
 // The user's tracks go in data/media/hold/ (gitignored). tools/prep/hold.py decodes them to
-// cache/hold/<name>.flac (served at /holdaudio/) and picks seamless whole-bar loops (data/hold/<name>.json).
+// cache/hold/<name>.flac (served at /holdaudio/) and finds its loops (data/hold/<name>.json): game music plays the
+// composer's loop; a track the user marked `"repeat": true` plays whole, a Repeat (Q10, the user's (a) of 3 Dec: the
+// fail songs that aren't game music).
 // Moods come from the folder: hold/ is fail music (category "error"), celebration/ is victory music, intro/ the
 // rounds' intro. A mood with no track plays nothing (never another mood's). Each start picks one of the mood's tracks at
 // random, never the one heard last (F72); the machine asks for that pick first where it decides the fanfare with it
 // (F77: a track with its own fanfare at its start, `fanfare: false`, takes the app's fanfare's place).
-// Loops always start and end inside the track (never a restart from the top), on checked seams. Hold music is never a pool song, so players can't
-// mistake it for one.
+// A composer's loop starts and ends inside the track, on its checked seam; a Repeat is cut once its ending gets quiet and
+// starts again at its first sound, over the Repeat's crossfade (plan/repeat.ts). Hold music is never a pool song, so
+// players can't mistake it for one.
 import { isRecord } from './loader.ts';
-import { readFrames } from '../frames.ts';
+import { bufferFrames, readFrames } from '../frames.ts';
+import { REPEAT } from '../config.ts';
+import { bakeRepeat, repeatSeam, soundBounds } from '../plan/repeat.ts';
 import { secureRandom } from '../rng.ts';
 import { loopGrid, type OutgoingMusic } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
@@ -52,14 +57,15 @@ function isHoldLoopMeta(l: unknown): l is HoldLoopMeta {
 
 /**
  * A loop of a track. load() cuts `buffer` out of the decoded track: from the loop start (or from the top when
- * it keeps the intro, `withIntro`) to the loop end; it loops from `loopStartSec` to its end.
+ * it keeps the intro, `withIntro`) to the loop end; it loops from `loopStartSec` to its end. A Repeat ('whole': the
+ * whole track, from its first sample to its last) is cut at its seam instead, the seam's crossfade baked in.
  */
 interface TrackLoop {
   startSample: number;
   endSample: number;
   gainDb: number;
   bpm: number | null | undefined;
-  kind: 'body' | 'bars';
+  kind: 'body' | 'bars' | 'whole';
   withIntro: boolean;
   bars: number | null;
   beatsPerBar: number;
@@ -178,7 +184,7 @@ export class HoldMusic {
     this.random = random;
   }
 
-  // The user's tracks (data/media/hold, analysed by tools/prep/hold.py into seamless bar loops).
+  // The user's tracks (data/media/hold, analysed by tools/prep/hold.py: the composer's loop, or a Repeat of the whole track).
   async prepare(): Promise<void> {
     try {
       // data/hold/index.json (tools/prep/hold.py) lists the analysed tracks by `name`.
@@ -199,7 +205,10 @@ export class HoldMusic {
         }
         if (!isRecord(meta)) continue;
         const loops = (Array.isArray(meta.loops) ? meta.loops : []).filter(isHoldLoopMeta);
-        if (!loops.length || meta.sampleRate !== this.ctx.sampleRate) continue;
+        // A track marked `repeat` plays whole, a Repeat (Q10), at the whole track's loudness trim (`whole`).
+        const repeat = meta.repeat === true && isRecord(meta.whole) && typeof meta.whole.gainToTargetDb === 'number' && isCount(meta.frames)
+          ? { gainDb: meta.whole.gainToTargetDb, frames: meta.frames } : null;
+        if ((!loops.length && !repeat) || meta.sampleRate !== this.ctx.sampleRate) continue;
         const { category } = meta;
         // The throw song (D138) isn't a loop: audio/throw.ts plays it. Only the three moods play here (D366).
         if (category !== 'error' && category !== 'celebration' && category !== 'intro') continue;
@@ -212,10 +221,12 @@ export class HoldMusic {
           label: { title: text(meta.title), artist: text(meta.artist), cover: meta.cover === true ? `/holdcovers/${encodeURIComponent(name)}.jpg` : null },
           mood: category,
           fanfare: meta.fanfare !== false,
-          preferred: ordered[0]?.preferred ? 1 : 0,
-          loops: ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: l.gainToTargetDb ?? 0, bpm: l.bpm,
-            kind: l.kind ?? 'bars', withIntro: Boolean(l.kind === 'body' && l.preferred && l.afterIntro !== false),
-            bars: isCount(l.bars) ? l.bars : null, beatsPerBar: isCount(l.beatsPerBar) ? l.beatsPerBar : 4 })),
+          preferred: repeat || ordered[0]?.preferred ? 1 : 0,
+          loops: repeat
+            ? [{ startSample: 0, endSample: repeat.frames, gainDb: repeat.gainDb, bpm: null, kind: 'whole', withIntro: true, bars: null, beatsPerBar: 4 }]
+            : ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: l.gainToTargetDb ?? 0, bpm: l.bpm,
+              kind: l.kind ?? 'bars', withIntro: Boolean(l.kind === 'body' && l.preferred && l.afterIntro !== false),
+              bars: isCount(l.bars) ? l.bars : null, beatsPerBar: isCount(l.beatsPerBar) ? l.beatsPerBar : 4 })),
           next: 0,
         });
       }
@@ -248,6 +259,20 @@ export class HoldMusic {
     const data = await (await fetch(`/holdaudio/${encodeURIComponent(track.name)}.flac`)).arrayBuffer();
     const full = await this.ctx.decodeAudioData(data);
     for (const loop of track.loops) {
+      if (loop.kind === 'whole') {
+        // A Repeat: from its first sound to where its ending gets quiet, both measured against the whole track (it has
+        // no hook), the seam's crossfade baked in; it plays from its first sound, and loops back to it.
+        const sr = full.sampleRate;
+        const seam = repeatSeam(full.duration, soundBounds(bufferFrames(full), sr, { startSec: 0, sec: full.duration }, REPEAT), REPEAT.xfadeSec);
+        const first = Math.round(seam.fromSec * sr);
+        const cut = Math.round(seam.cutSec * sr);
+        const baked = bakeRepeat(readFrames(full, first, cut).channels, sr, first / sr, seam);
+        const buffer = this.ctx.createBuffer(full.numberOfChannels, cut - first, sr);
+        baked.channels.forEach((data, c) => buffer.copyToChannel(data, c));
+        loop.buffer = buffer;
+        loop.loopStartSec = baked.loopStartSec;
+        continue;
+      }
       // A composer's loop keeps the track's intro: it plays once, then the body loops (like the game).
       const from = loop.withIntro ? 0 : loop.startSample;
       const buffer = this.ctx.createBuffer(full.numberOfChannels, loop.endSample - from, full.sampleRate);
@@ -323,7 +348,7 @@ export class HoldMusic {
       }
     }
     if (this.voice) return this.setLevel(levelDb, 0.5); // started meanwhile
-    // Always the preferred body loop when there is one; otherwise the bar loops take turns.
+    // Always the preferred loop when there is one (the composer's, or the whole track's Repeat); otherwise the bar loops take turns.
     const index = track.preferred ? 0 : track.next % track.loops.length;
     const loop = track.loops[index];
     track.next++;
@@ -333,7 +358,7 @@ export class HoldMusic {
     const when = Math.max(at, ctx.currentTime + 0.02);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    // Loop points inside the track (tools/prep/hold.py): never a restart from the very start or end.
+    // Loop points inside the track (tools/prep/hold.py's, or the Repeat's seam): never a restart from the very start or end.
     source.loop = true;
     source.loopStart = loop.loopStartSec ?? 0;
     source.loopEnd = buffer.duration;

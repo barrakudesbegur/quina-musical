@@ -314,3 +314,35 @@ def test_a_hold_tracks_settings_come_from_its_json_beside_it_and_survive_a_re_ru
         own.with_suffix(".json").write_text(text)
         with pytest.raises(SystemExit, match=says):
             hold.read_settings(own)
+
+
+def test_a_hold_track_can_play_whole_a_repeat_and_its_whole_loudness_is_always_measured(capsys, tmp_path, monkeypatch):
+    """Q10: `{"repeat": true}` beside the user's track says it plays whole, a Repeat, instead of its loop (the fail songs
+    that aren't game music); `whole` holds the whole track's loudness for it. A Repeat plays from its top, so its own
+    fanfare (F77) is heard."""
+    sr = 48000
+    t = np.arange(3 * sr) / sr
+    signal = np.stack([0.1 * np.sin(2 * np.pi * 440 * t)] * 2, axis=1).astype(np.float32)
+    whole = hold.whole_levels(signal, sr)
+    assert set(whole) == {"lufs", "gainToTargetDb"}
+    assert whole["lufs"] < -14 and whole["gainToTargetDb"] > 0
+    bars = [{"kind": "bars", "preferred": True, "afterIntro": True, "startSec": 6.8}]
+    assert hold.plays_from_top({"repeat": True, "whole": whole, "loops": bars})
+    assert not hold.plays_from_top({"repeat": False, "whole": whole, "loops": bars})
+    monkeypatch.setattr(hold, "OUT", tmp_path / "data")
+    (tmp_path / "data").mkdir()
+    media = tmp_path / "hold"
+    media.mkdir()
+    src = media / "whole.mp3"
+    src.with_suffix(".json").write_text('{"repeat": true, "fanfare": false}')
+    result = {"name": "whole", "category": "error", "whole": whole, "loops": bars}
+    hold.save_settings(result, hold.read_settings(src))
+    saved = json.loads((tmp_path / "data" / "whole.json").read_text())
+    assert (saved["repeat"], saved["fanfare"]) == (True, False)
+    out = capsys.readouterr().out
+    assert "own fanfare won't be heard" not in out and "whole: its own fanfare" in out
+    # No file: its loop, as before. A wrong value stops the run.
+    assert hold.read_settings(media / "plain.mp3") == {"fanfare": True, "repeat": False}
+    src.with_suffix(".json").write_text('{"repeat": "whole"}')
+    with pytest.raises(SystemExit, match="repeat must be true or false"):
+        hold.read_settings(src)

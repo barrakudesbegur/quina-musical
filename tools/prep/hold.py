@@ -25,7 +25,8 @@ For each track:
      beat after each (log-mel spectrum and RMS; either match is enough), and the loop end is nudged by a
      few ms so the waveforms line up (no click);
   6. keep the body loop as the preferred loop when its seam is clean, plus the best non-overlapping bar
-     loops spread over the sections, with their loudness, and mark each as inside the intro/outro or not;
+     loops spread over the sections, with their loudness, and mark each as inside the intro/outro or not; and the
+     whole track's loudness (`whole`), for a track that plays whole (`repeat`, step 9);
   7. render cache/hold/audition/<name>-<k>.flac (each loop 3 times) and measure the seam jumps in them;
   8. its cover (F23), when the file has one embedded: cache/hold/<name>.jpg (steps/cover_art.py), which the relay
      serves at /holdcovers/<name>.jpg, and its title and artist from the file's tags (the screens name the track: the
@@ -33,11 +34,14 @@ For each track:
   9. the user's settings for it (F77), from data/media/<folder>/<name>.json beside it, written by hand, e.g.
      `{"fanfare": false}`: `fanfare` false says the track has its own fanfare at its start, so the app's (the Failure
      fanfare before a fail song, the Clear fanfare and impact before a victory track) doesn't play and the track starts
-     in its place; true, or no file, the app's plays. Copied into data/hold/<name>.json on every run, so a re-run keeps
-     it and an edit needs no new analysis. A file that isn't JSON, an unknown key or a wrong value stops the run.
+     in its place; true, or no file, the app's plays. `repeat` true says the track plays whole, a Repeat (Q10, the
+     user's (a) of 3 Dec: the fail songs that aren't game music), instead of its loop: the engine plays it to where its
+     ending gets quiet and starts it again at its first sound (apps/show/engine/src/plan/repeat.ts); false, or no file,
+     its preferred loop (the composer's for game music). Copied into data/hold/<name>.json on every run, so a re-run
+     keeps them and an edit needs no new analysis. A file that isn't JSON, an unknown key or a wrong value stops the run.
 
 Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved, `title` and
-`artist`, null without a tag, and `fanfare`) and data/hold-report.md.
+`artist`, null without a tag, `fanfare` and `repeat`) and data/hold-report.md.
 """
 from __future__ import annotations
 
@@ -73,7 +77,7 @@ EXTENSIONS = {".mp3", ".flac", ".ogg", ".wav", ".m4a"}
 SR = 48000
 RAW_VERSION = 1
 SCHEMA_VERSION = 2
-DERIVE_VERSION = 8
+DERIVE_VERSION = 9
 
 # Remixes: a silence of at least this long (frame RMS below SILENCE_DB) separates two parts of a track.
 FRAME_SEC = 0.02
@@ -869,6 +873,12 @@ def loop_levels(signal: np.ndarray, sr: int, s: int, e: int) -> dict:
     }
 
 
+def whole_levels(signal: np.ndarray, sr: int) -> dict:
+    """The whole track's loudness and its trim to the target: a track that plays whole (`repeat`, Q10) plays at it."""
+    levels = loop_levels(signal, sr, 0, len(signal))
+    return {"lufs": levels["lufs"], "gainToTargetDb": levels["gainToTargetDb"]}
+
+
 def render_audition(pcm16: np.ndarray, sr: int, s: int, e: int, path: Path, repeats: int = 3) -> dict:
     """Write the loop `repeats` times in a row, then measure each seam in the written file."""
     loop = pcm16[s:e]
@@ -1020,6 +1030,8 @@ def analyze(src: Path, category: str, force: bool) -> dict:
             loop["barRmsDb"] = c["barRmsDb"]
         loops.append(loop)
 
+    whole = whole_levels(signal, sr)
+
     # Track-level tempo: the longest section's. Track-level edges: those of the preferred loop's part.
     longest = max(sections, key=lambda s: s["endSec"] - s["startSec"]) if sections else None
     main_part = loops[0]["remix"] if loops else 0
@@ -1112,6 +1124,7 @@ def analyze(src: Path, category: str, force: bool) -> dict:
             "gridToOnsetMs": s.get("gridOffsetMs"),
         } for s in sections],
         "body": body_info,
+        "whole": whole,
         "loops": loops,
         "flags": flags,
         "analysis": {
@@ -1162,7 +1175,7 @@ def save_tags(src: Path, result: dict) -> None:
 
 
 # The settings a track's data/media/<folder>/<name>.json may hold (F77), with their defaults.
-SETTINGS = {"fanfare": True}
+SETTINGS = {"fanfare": True, "repeat": False}
 
 
 def settings_path(src: Path) -> Path:
@@ -1251,6 +1264,10 @@ def write_report(results: list[dict]) -> None:
         if r.get("fanfare") is False:
             lines += [f"Fanfare: its own, at its start (`{r.get('folder', 'hold')}/{r['name']}.json`: `\"fanfare\": false`): "
                       "the app's doesn't play, and the track starts in its place.", ""]
+        if r.get("repeat") is True:
+            lines += [f"Plays: the whole track, a Repeat (`{r.get('folder', 'hold')}/{r['name']}.json`: `\"repeat\": true`): "
+                      f"{r['whole']['lufs']} LUFS, {r['whole']['gainToTargetDb']:+.1f} dB; the engine cuts it once its ending gets "
+                      "quiet and starts it again at its first sound. Its loops below are not played.", ""]
         if len(r["remixes"]) > 1:
             lines += ["Parts (split at silences ≥ 1 s): " + "; ".join(
                 f"{k + 1}: {fmt_time(p['startSec'])}–{fmt_time(p['endSec'])}" for k, p in enumerate(r["remixes"])) + ".", ""]
@@ -1317,8 +1334,10 @@ def merge_spans(spans: list[tuple[float, float]], gap: float = 1.0) -> list[tupl
 
 
 def plays_from_top(r: dict) -> bool:
-    """Whether the engine starts the track at its top (audio/holdmusic.ts): its preferred loop is the composer's body
-    loop after the intro, which it plays with the intro first."""
+    """Whether the engine starts the track at its top (audio/holdmusic.ts): it plays whole (a Repeat), or its preferred
+    loop is the composer's body loop after the intro, which it plays with the intro first."""
+    if r.get("repeat") is True:
+        return True
     first = next((loop for loop in r["loops"] if loop.get("preferred")), None)
     return bool(first and first["kind"] == "body" and first.get("afterIntro") is not False)
 
@@ -1441,7 +1460,8 @@ def main() -> int:
             "pcm": r["pcm"], "json": f"data/hold/{r['name']}.json", "sha256": r["sha256"],
             "durationSec": r["durationSec"], "bpm": r["bpm"], "introEndSec": r.get("introEndSec"),
             "outroStartSec": r.get("outroStartSec"), "loops": len(r["loops"]),
-            "preferredLoop": next(({"kind": loop["kind"], "startSample": loop["startSample"],
+            "repeat": r.get("repeat", SETTINGS["repeat"]),
+            "preferredLoop": None if r.get("repeat") is True else next(({"kind": loop["kind"], "startSample": loop["startSample"],
                                     "endSample": loop["endSample"]} for loop in r["loops"] if loop.get("preferred")), None),
             "flags": r["flags"],
             "cover": r.get("cover") is True,
