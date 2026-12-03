@@ -35,6 +35,16 @@ The test card is 4242 4242 4242 4242. Production's events «Assaig» and «Quina
 The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has migrations 0001–0003 applied.
 
 ## Next
+- **Orders in parts (3 Dec; comandes ADR 0010, comandes 1cf646e on staging and production).** The user asked, through comandes-3e, to implement everything the new model needs "with a great user experience", and directly in this session: "also make the flow good when only a part of an order is comming, and more items pending, etc". Built on top of `946ec992`:
+  - the pin and schemas (lines' `readyAt`, `handedOver`); logic/line-progress.ts; cancel closed once a part is the player's (comandes's `forbidden` read again, refusal `partlyHandedOver`); the streams reconnect at once after 25 s of silence when the page comes back or the network returns;
+  - the Order page groups lines only while they differ (UX.md § 4.7.1: copy tables, motion), «Afegeix el cartró» per card line, the «Ara» card, the corner and the pill per part; no banner over the order already on screen (it shifted the page 108 px, on main too);
+  - pushes per part (UX.md § 9): one notification per order (`tag`), ringing only for a pickup part ready and a delivery part taken, a quiet replace when a part is handed over, none on the last handover; the cloud reads the order with the secret key for the names; D1 migration **0004** (`orders.push_memory`);
+  - the mock speaks parts (`POST /_mock/orders/<id>/{ready|unready|handed-over}` with `{ lineIds }`); e2e `p-parts.spec.ts`, `h-push.spec.ts`.
+  - The research behind the design (sources, copy per mix): session 999948f4's scratchpad research/split-orders.md. The review page for the user has the screenshots, Q13, Q14, the push table and the report for comandes.
+  - **For comandes (not sent: no peer messages; the user decides):** (1) `Taken` gains `lineIds`, so «De camí» names only what the member carries; (2) webhooks carry line progress and a `change` on `order.updated`; (3) docs/api/webhooks.md still describes the old `order.updated`. The comandes session asked for a short report; it's on the review page.
+  - **For the Orchestrator (not sent):** the user's go above; Q13 and Q14 are open (UX.md § 14).
+  - **Not checked:** production's public reads (the auto-mode classifier refused reading comandes's production key file) and a staging order in parts with a real member; real phones (Android doorbell 40-80-120, iOS ignoring `tag`). Phones whose service worker is older than this deploy don't know the part pushes: deploy well before 22 Dec.
+  - Pre-existing, not ours: `npm run test:e2e`'s show.spec.ts:168 («two Spins ask for no cover again», /covers/17.jpg and 31.jpg fetched again) and `derived_inert` console errors on the console page fail on clean `946ec992` too.
 - **The table map is live (1 Dec, early morning; session quina-musical-af).**
   - quina: `32db2e50`, cloud `355242da`. comandes: `2a89b89`, staging API `97193807`, production API `d43f1604`, member web `baa5664d` / `ad20c7f9`, OTA updates on preview and production.
   - The venue (A1–E5, «Premis» and «Escenari» across the top, «Barra» along the bottom) was saved by comandes's `apps/api/scripts/quina-venue.ts`:
@@ -76,6 +86,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 - Flaky on 30 Nov: the Mac suite's show-hang.test.ts (passed alone 3/3 and in a rerun, 179/179) and h-push.spec.ts's «Avisa'm» (its own comment says so; passed alone).
 
 ## Waiting on the user
+- Orders in parts (3 Dec): Q13 (the steps follow «La resta», built) and Q14 («Tingues el DNI a punt» only on orders in parts, built), UX.md § 14; and whether to pass the comandes suggestions on.
 - The go to implement the table map. The design was agreed on 1 Dec, in a page published to the user (5 versions); until the go it stays design only.
 - Trying ordering on a real phone: the Apple Pay and Google Pay sheets, the iPhone's tap haptic, «Avisa'm» from the Home Screen app.
 - The live Stripe keys in comandes production, done with comandes's session, before the 22 Dec rehearsal. comandes messages quina when production cards are on.

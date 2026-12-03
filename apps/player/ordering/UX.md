@@ -1492,6 +1492,9 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   come), headed «La resta» with «Ja tens 2 de 3» beside it. (b) A segmented stepper, one short row per line. The
   build uses (a): the agreed board's steps stay, and a bar order has 1–4 lines whose sections already say where each
   is.
+- **Q14 · «Tingues el DNI a punt.» on a whole order.** (a) Only on an order in parts, with the part that has alcohol
+  (§ 4.7.1). (b) Also on a whole order with alcohol, on its way or ready to collect. The build uses (a): a whole
+  order's page stays as the user approved it.
 
 ## 15. Assumptions to confirm with comandes-98
 
