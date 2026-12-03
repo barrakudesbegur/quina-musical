@@ -2476,7 +2476,7 @@ By: the user (to quina-musical-f4); the API's shape is comandes-98's. Source: th
 The user's pick of 30 Nov. Relayed by comandes-98, the user: "we will make another type of qr, it has the table as arguments and saves it in the player data on browser (he can edit it in settings), and it is pre-selected when placing orders." The table has its own path (`/t/`), so a numeric label is never read as a card (`/26/123`). A label is short free text and may hold emojis (comandes's Table). The phone keeps it with the player's data, Ajustos edits it, and an order preselects it. The 3D-printed corn-seed bowls with the table's QR are only an idea, with no print deadline.
 By: the user. Source: the user's message of 30 Nov; comandes-98's relay of 30 Nov. Implements: D401. Lives in: requirements/screens.md › Player app (Ordering); requirements/songs-and-cards.md › The printed QR; GLOSSARY.md (Table link).
 
-### D403 · Cards are off sale while a round of their type is played · 2026-11-30 · Active
+### D403 · Cards are off sale while a round of their type is played · 2026-11-30 · Active; amended by D495 (the menu's order) and D496 (players only; staff sell any time)
 The user, 30 Nov: "cards cannot be sold during rounds (exept if the card type is from a different round)". The reading of it (quina-musical-f4's, sent to comandes-98): while a round is being played, the card type that plays it can't be sold; another type can; between rounds, a type sells at the coming round's price (D61). With D192's order (Quines 1–5, the Desgraciat, the Descans, Quines 6–10, the Especial):
 - during Quina 3, normal cards are off sale and special cards sell at 5 €;
 - during the Desgraciat, special cards are off sale and normal cards sell at 7.50 € (Quina 6's price);
@@ -2622,7 +2622,7 @@ The ordering session (quina-musical-f4) weighed comandes's own typed client (`pa
 The method names stay the contract's operationIds and the types its component names, so a switch stays possible. It would be worth it once comandes has open enums, a customer-only entry point on zod/mini and no automatic retries on unsafe methods. The cloud's requests to comandes go through it (D429), and the player's ordering screens will.
 By: the ordering session (quina-musical-f4), within its remit. Source: its docs lines of 30 Nov; packages/comandes/README.md (6bf544f6). Implements: D401 ("a typed TS client"). Lives in: requirements/operations.md › Ordering through comandes; packages/comandes/README.md.
 
-### D429 · For card sales a round is played from its Intro to its confirmed win; each Game has its own comandes link · 2026-11-30 · Active; built (4a4c06b6, e40c5ca6, 91d69812), live since version da84c065
+### D429 · For card sales a round is played from its Intro to its confirmed win; each Game has its own comandes link · 2026-11-30 · Active; built (4a4c06b6, e40c5ca6, 91d69812), live since version da84c065; amended by D496 (the cards off sale to players only)
 D403's boundary and D404's link, as the ordering session built them:
 - **When a round is being played (D403):** from its Intro («Introducció», or «Començar la nit» for round 1) until its Bingo, or in the Desgraciat its last card standing, is confirmed. While it is, its card type is off sale («Durant la quina»). Otherwise a type sells at the coming round's price until no round left plays it, and after the night nothing sells. This starts earlier than D426's «in play», which starts at the Shuffle: a round's cards stop selling as soon as the presenters start presenting it.
 - **A link per Game (D404):** each Game has its own link to a comandes event and its two card entries, set for the current Game in Admin's new «Comandes» tab. A Game the cloud first hears of starts with a copy of the link of the Game it was on, so the rehearsal's «Assaig» link carries on until the tech points the night's Game at the Quina's event. Admin names comandes's event («Esdeveniment a comandes: Assaig») so that is never missed, and resuming an older Game brings its own link back.
@@ -2761,7 +2761,7 @@ By: the orchestrator, after the ordering session's security review. Source: the 
 The security review's L2, done centrally as the orchestrator asked: every route behind Access first checks a request that changes something (POST, PUT, DELETE). A `Sec-Fetch-Site` that is present and not same-origin, or an `Origin` that is present and isn't the request's own (`null` included), is refused (403) before any other check, the dev bypass included (OWASP's CSRF cheat sheet: Fetch Metadata, then Origin). GET and HEAD change nothing and pass. A request with neither header isn't a browser's (the laptop's link, the Mac app and the tools, with the service token) and passes as before.
 By: the orchestrator, on the ordering session's security review. Source: the ordering session's review and deploy of 30 Nov. Lives in: requirements/operations.md › Privacy; apps/cloud/docs/deploy-plan.md.
 
-### D448 · The player's corners are «Info» and «Barra», live · 2026-11-30 · Active; built (5e7a95bc), live since version 6e33cdef
+### D448 · The player's corners are «Info» and «Barra», live · 2026-11-30 · Active; built (5e7a95bc), live since version 6e33cdef; amended by D494 («Info»'s clock icon)
 D440's corners, built and deployed by the ordering session: the phone's left corner is «Info», one drawer with «Premis | Horari» (a round tapped in Horari turns to its prizes; `?open=premis` and `?open=horari` still open it on that tab), and the right corner is «Barra», the orders button, drawn only while ordering is on, that is while the current Game has a comandes link saved (`/ordering.json` isn't `{enabled:false}`). No link is saved today, so phones show «Info» alone.
 By: the user (D440); built by the ordering session. Source: the ordering session's deploy of 30 Nov, relayed by the orchestrator. Implements: D440. Lives in: requirements/screens.md › Player app (Ordering); apps/player/ordering/README.md.
 
@@ -2909,6 +2909,64 @@ By: the user (through the ordering session). Source: apps/player/ordering/HANDOF
 The user: "think of this as apple does with the dynamic island and live activities". While an order is live a pill (OrderPill) takes «+ Cartró»'s slot between the corners, replacing it (their (b)); the «Barra» corner's badge is the cart's count only (their (a)); the drawers' banner is flat information with «Veure ›» (their (a): "this is a alert/banner not a clickable button"). The pill says «digues l'1» / «l'11» by the order's number.
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next, 3 Dec. Lives in: apps/player/ordering/UX.md; packages/ui/ANIMATIONS.md › Ordering.
 
-### D485 · The ordering session may tell comandes what it needs · 2026-12-03 · Active
+### D485 · The ordering session may tell comandes what it needs · 2026-12-03 · Active; amended 3 Dec, late (the Orchestrator too)
 The user lifted the no-peer-messages rule for comandes on 3 Dec: "tell the comandes session to implement whatever you need". Other sessions still don't message each other.
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next, 3 Dec. Lives in: the sessions' handoffs.
+Amended 3 Dec, late: the user also allowed the ordering session to reply to and coordinate with the Orchestrator (deploys, overlaps). By: the user (through the ordering session); relayed by the Orchestrator on 4 Dec.
+
+### D486 · A product's sticker crossfades quickly, never scales · 2026-11-30 · Active; built (06d1ada9), live
+When the picks change on a product page, its sticker crossfades to the new one (`sticker-swap`, 160 ms) instead of shrinking and growing back. The user: «crossfade opacity quickly, not scale down and up».
+By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next, «For the Orchestrator's decision log» (30 Nov, late). Lives in: apps/player/ordering/UX.md § 4.3; packages/ui/ANIMATIONS.md › Ordering.
+
+### D487 · «Com pagues?»: the player picks the method, and the footer shows that method's own button · 2026-11-30 · Active; built (06d1ada9), live; remembering the method pending U299, the wallet button's words pending U300
+«Com pagues?» is one flat list (Apple Pay or Google Pay where the phone has it, «Targeta», «En rebre-ho»), and the footer shows the picked method's own button: the wallet's own button from Stripe's Express Checkout Element, which opens its sheet at once, or our green «Demana» for «Targeta» and «En rebre-ho». The brands forbid restyling their buttons beyond height, radius and the white theme, and only Stripe's element can open the wallet sheet. Built with the first answer while the user decides: the method is kept only while the app is open (UX.md § 14 Q10, U299), and the wallet button shows the mark alone (Q11, U300).
+By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next (30 Nov, late); UX.md § 7.1, § 14. Lives in: apps/player/ordering/UX.md § 4.5, § 7.1.
+
+### D488 · Admin's comandes address is «Proves» or «Producció» · 2026-11-30 · Active; built (06d1ada9), live; a new link's default pending U301
+Admin's API address for a Game's comandes link is a «Proves» / «Producció» choice (a cloud with `ORDERING_DEV_HOSTS` adds «Local»), never a typed URL, so the 30 Nov mistake (production's URL with staging's key: HTTP 401 «Unknown `Comandes-Client`») can't happen again. Admin's «Entorn» names the environment and whether each of its keys is set (D449). A brand-new link starts at «Proves» until the user says (U301).
+By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Now, Next (30 Nov, late). Implements: D449. Lives in: apps/cloud/README.md; requirements/operations.md › Ordering through comandes.
+
+### D489 · The venue: five long tables of five, A1 to E5 · 2026-12-01 · Active; built (quina 32db2e50, cloud 355242da; comandes 2a89b89), live
+On 30 Nov the user described the venue: "on the top (full width) the stage, on bottom (full width) the bar. on the center 3 vertical long rectangles that have 4 segments each, each segment is a table", named by "a matrix naming system: ABC (left, center, right) for columns and 1234 for rows, examples: A4 B1 C3". With the 1 Dec go (D492) the venue became five long tables of five, A1 to E5: columns A to E from left to right, rows 1 to 5 from the top (row 1 along the prizes and the stage), «Premis» across the top left and «Escenari» across the top right, «Barra» full width along the bottom. comandes's venue script saved it in production's «Quina Musical» and staging's «Quina Musical (prova)»; before the 22 Dec rehearsal «Assaig» is reopened and copies the map, so both events share the table ids.
+By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next («Also for the Orchestrator: the table map», «The table map is live»); UX.md § 2.4. Lives in: apps/player/ordering/UX.md § 2.4, § 4.9; event.md › The venue (for the Orchestrator to add).
+
+### D490 · The table picker is a map · 2026-12-01 · Active; built (32db2e50), live
+The user's decisions of 30 Nov and their "1234 yes" of 1 Dec:
+- the table picker is a map drawn from comandes's venue map; the map goes into comandes too: "it is the one we'll use";
+- «Un altre lloc» is a text field in the picker, saved as typed with no save button, a check on its left (empty while the field is empty, marked once it holds words) instead of a colour change; a place saves as it's typed, so ✕ doesn't undo it, and one typed while ordering becomes the phone's default too;
+- no table is offered only in Ajustos, as a subtle «Treu la taula» that keeps its space and fades in (no layout shift), never when ordering; it also clears a typed place;
+- the picked table has no ✓ ("he may be sitting left. and we dont care");
+- landmark icons sit on both sides of the label, quieter; «Escenari»'s icon is the design system's `music`, not a studio mic; no hint line under the picker's title.
+By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next («Also for the Orchestrator: the table map»). Builds on: D406 (the table link). Lives in: apps/player/ordering/UX.md § 2.4, § 4.9.
+
+### D491 · The Cistella: «Te la portem» with a destination line, or «A la barra» · 2026-12-01 · Active; built (32db2e50), live
+«Com t'ho donem?» offers «Te la portem», with a destination line that opens the table map (the same picker as Ajustos), and «A la barra». «En un altre lloc», «A una taula» and «Canviar taula» go: one place to say where you are.
+By: the user (through the ordering session): UX.md § 14 Q12, (a), in their "1234 yes" of 1 Dec. Source: apps/player/ordering/HANDOFF.md › Next; UX.md § 14 Q12. Builds on: D490. Lives in: apps/player/ordering/UX.md § 4.5.
+
+### D492 · The go to build the table map, in quina and in comandes · 2026-12-01 · Active; done (quina 32db2e50, cloud 355242da; comandes 2a89b89 and its APIs and apps), live
+The user, 1 Dec: "You can code directly, i accept all", with the 5×5 venue (D489). The ordering session builds comandes's side too, in comandes's repo (the user's answer 4 of "1234 yes"): the venue map drawn, a landmark's optional width and height, a public read of the map's geometry, `venue_map.updated` on the public stream (checked first against customer apps already open), the staff map's landmark icons on both sides. Lifts the table map's "design only until the user says implement".
+By: the user (through the ordering session). Source: the Orchestrator's relay of the ordering session's report, 4 Dec; apps/player/ordering/HANDOFF.md › Next. Lives in: apps/player/ordering/UX.md § 4.9; comandes's repo.
+
+### D493 · The order pill: larger, and sticky with sound and vibration for what needs the player · 2026-12-04 · Active; being built (4 Dec)
+The user: "the pill when folded is too small, there's more space to use. and the illustration could be larger. when there's something that requires attention the phone should bibrate and make sound, and the order pill stay expanded until user aknowlages (and sound and vibration also stop), so no auto close on important things such as ready to pick up. the other info about the order, can expand and auto close shortly. different shounds for the events and vibrations are also nice." Being built as:
+- the folded pill uses more of its slot, with a larger sticker;
+- sticky for a pickup ready (a part or the whole order) and for a cancel or a reject: it stays expanded and repeats its sound and vibration now, then every 10 s for 1 min, then every 30 s, the repeats stopping at 5 min, until the player acknowledges it; the quiet windows are respected; it ends by itself if staff take the order or turn it into a delivery (D497);
+- the rest expands and closes by itself after about 3 s;
+- a sound and an Android vibration of its own per event.
+By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D484 (the pill). Lives in: apps/player/ordering/UX.md; packages/ui/ANIMATIONS.md › Ordering.
+
+### D494 · The «Info» corner's icon is a clock · 2026-12-04 · Active; being built (4 Dec)
+The user: "In info corner button i prefer the clock icon instead of the gift."
+By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D448, UX.md § 14 Q3 (the gift). Lives in: requirements/screens.md › Player app; apps/player/ordering/UX.md.
+
+### D495 · The «Barra» menu's categories: Begudes, Menjar, Cartrons · 2026-12-04 · Active; being built (4 Dec)
+The user: "in barra menu, the category pills should be: Begudes, Menjar, Cartrons." comandes makes the Quina events' catalog exactly those three categories, in that order (data), and adds an additive `MenuEntry.tone`; quina drops its rule that puts «Cartrons» first.
+By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D403 as UX.md § 3.11 built it (the cards' category first). Lives in: apps/player/ordering/UX.md § 3.11; comandes's catalog data.
+
+### D496 · Players can't buy cards during a round; staff can sell them any time · 2026-12-04 · Active; being built (4 Dec)
+The user: "the cards should not be avilable during the round to buy from the player app … the staff can sell it any moment." comandes's `unavailable` gains `audience: 'customers'`, and quina's cloud sends it at a round's Intro, so the player app shows the cards off sale while the members' apps still sell them.
+By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D403 (its "every sale, not only orders"), D429 (the off-sale window now binds players only). Lives in: requirements/songs-and-cards.md › Prices; apps/player/ordering/UX.md § 3.11.
+
+### D497 · A pickup carries the player's destination; staff can turn it into a delivery · 2026-12-04 · Active; being built (4 Dec); asking the location on every order pending U294
+The user: "even if a player asks to pick up the order in the bar, the waites recieve anyway the table location he has set by default. in case he doesnt come, we can bring to him. maybe we should ask for the location always … and we should also have the actions/notifications to mark that we're bringingit in case the food is waiting and he doesnt show up, and also in case we directly want to bring it to him without prompting him to come. (of course we respect user prefference generally)". Decided and being built: a pickup carries the phone's `destination`; a member-only command turns it into a delivery (`fromPickup`), announced as `order.handover_changed`, and the player's order and pill follow. Whether the Cistella asks the location on every order is U294.
+By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D491. Lives in: apps/player/ordering/UX.md § 4.5, § 4.7; comandes's API.
