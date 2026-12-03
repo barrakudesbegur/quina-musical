@@ -173,15 +173,32 @@ test('the technical pause lets only the always-allowed commands through', () => 
   assert.equal(sceneAllows('sfx', ctx), true);
 });
 
-test('before the night: nothing that plays a song (no Queue before the Shuffle, D304): no Next, Enrere, Parlem, Aguanta or Suspens', () => {
+test('before the night: nothing that plays a song (no Queue before the Shuffle, D304): no Next, Enrere, Aguanta or Suspens; Parlem ducks the doors\' music (Q13)', () => {
   const f = fixture('before');
   const c = controlsModel(f);
   assert.equal(c.next.enabled, false);
   assert.equal(c.back.enabled, false);
   assert.equal(c.claim.enabled, false);
-  assert.equal(c.hold.enabled, false);
+  assert.equal(c.hold.enabled, true);
+  assert.equal(c.stay.enabled, false);
   assert.equal(c.suspense.enabled, false);
   assert.equal(canSend('roundIntro', f), true, 'the night starts with round 1\'s intro');
+});
+
+test('Q13: Parlem at the doors and on the end screen, as in the Break: a tap ducks the music, the button shows pressed, a second tap brings it back', () => {
+  for (const name of ['before', 'after']) {
+    const state = FIXTURES[name](NOW).state;
+    const c = controlsModel(input(state));
+    assert.deepEqual([c.hold.enabled, c.stay.enabled], [true, false], name);
+    assert.equal(activeHoldMode(state), null, `${name}: off, Parlem shows off`);
+    assert.deepEqual(holdPress('talk', activeHoldMode(state)), { on: true, duck: true }, `${name}: a tap turns it on`);
+    const on = { ...state, sceneParlem: true };
+    assert.equal(activeHoldMode(on), 'talk', `${name}: on, Parlem shows pressed`);
+    assert.deepEqual(holdPress('talk', activeHoldMode(on)), { on: false }, `${name}: a tap again brings the music back`);
+    assert.deepEqual(talkTap({ paused: false, holdMode: talkMode(on) }), { cmd: 'hold', args: { on: false } }, `${name}: the remote's − / + too`);
+  }
+  // Only those scenes' own Parlem: a round's intro has none (its track plays low anyway), and a stale flag means nothing.
+  assert.equal(activeHoldMode({ ...FIXTURES.play(NOW).state, sceneParlem: true }), null);
 });
 
 test('a command the table does not know is left to the engine', () => {
@@ -210,7 +227,7 @@ test('the Break (F32): Parlem ducks its music, so it can be pressed; Aguanta has
   const state = FIXTURES.interval(NOW).state;
   assert.ok(state.interval);
   assert.equal(activeHoldMode(state), null, 'off: Parlem shows off');
-  const on = { ...state, interval: { ...state.interval, parlem: true } };
+  const on = { ...state, sceneParlem: true };
   assert.equal(activeHoldMode(on), 'talk', 'on: Parlem shows pressed');
   assert.deepEqual(holdPress('talk', activeHoldMode(on)), { on: false }, 'a tap again brings the music back');
   assert.deepEqual(talkTap({ paused: false, holdMode: talkMode(on) }), { cmd: 'hold', args: { on: false } }, "the remote's − / + too");

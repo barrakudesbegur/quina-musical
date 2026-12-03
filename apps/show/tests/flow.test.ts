@@ -73,7 +73,8 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
     // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
-    ['before', { scene: 'before' }, ['roundIntro', 'resumeAt', 'throw', 'soundTest']],
+    // Parlem ducks the doors' music (Q13).
+    ['before', { scene: 'before' }, ['hold', 'roundIntro', 'resumeAt', 'throw', 'soundTest']],
     // A round's intro plays its intro track, not a set (D129).
     ['roundStart, introduced', { scene: 'roundStart', introduced: true }, ['newRound']],
     // Enrere at an intro out of a Break goes back to it (F56).
@@ -94,7 +95,8 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'claim', 'celebrationMusic']],
     // Parlem ducks the Break's music (F32).
     ['interval', { scene: 'interval' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'intervalEnd', 'throw']],
-    ['after', { scene: 'after' }, ['roundIntro', 'resumeAt', 'intervalSkip', 'storm']],
+    // Parlem ducks the end's music too (Q13).
+    ['after', { scene: 'after' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'storm']],
     ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip']],
     ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip']],
     // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped.
@@ -120,11 +122,12 @@ test('a command in the wrong scene is rejected as wrongScene; a fresh Game is `b
   assert.deepEqual(rejected(h.send('claim', { cardId: card.id })), ['wrongScene'], 'nothing to claim before the first song');
   assert.deepEqual(rejected(h.send('interval')), ['wrongScene']);
   assert.deepEqual(rejected(h.send('checkNext', { claimId: 'cl-1', step: 0 })), ['wrongScene']);
-  // Nothing plays a song at the doors (D299, D304): Next, Enrere, Parlem or Aguanta (its release lands a song), Suspens,
-  // the Shuffle without an intro.
-  for (const cmd of ['next', 'back', 'hold', 'suspense', 'confirmLine', 'newRound'] as const) {
+  // Nothing plays a song at the doors (D299, D304): Next, Enrere, Suspens, the Shuffle without an intro; Aguanta (its
+  // release lands a song) has nothing to hold there, and Parlem only ducks the doors' music (Q13).
+  for (const cmd of ['next', 'back', 'suspense', 'confirmLine', 'newRound'] as const) {
     assert.deepEqual(rejected(h.send(cmd)), ['wrongScene'], cmd);
   }
+  assert.deepEqual(rejected(h.send('hold', { on: true, duck: false })), ['invalid'], 'no Aguanta at the doors');
   assert.equal(h.show.status, 'idle');
   assert.ok(!h.log.some((e) => e.type === 'startTransition'), 'no song started');
   // The night starts with round 1's intro; its Shuffle draws the Queue; the first Spin starts the round.

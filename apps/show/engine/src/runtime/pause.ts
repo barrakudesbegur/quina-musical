@@ -49,6 +49,7 @@ export function resumePlayback(core: EngineCore, { at, fadeSec, song, discard, s
     const s = saved.sets[set];
     if (s) sets[set].resume(s, { at, fadeSec, levelDb: setsLevelDb });
   }
-  if (saved.doors) core.doorsPlayer.resume(saved.doors, { at, fadeSec });
+  // The doors' music too, at the sets' level (under Parlem when it's on there, Q13).
+  if (saved.doors) core.doorsPlayer.resume(saved.doors, { at, fadeSec, levelDb: setsLevelDb });
   if (saved.throwAt) void core.throwPlayer.play(at, saved.throwAt.posSec, saved.throwAt.track, fadeSec);
 }

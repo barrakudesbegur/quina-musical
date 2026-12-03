@@ -1,7 +1,7 @@
 // Which controls the console offers right now. The engine is the authority: it checks every command against
 // the scene rules in @quina/protocol and rejects the rest (`wrongScene`), and the console shows that as a
 // toast. The console reads the same shared rules only to grey out what would be refused anyway. Pure.
-import { BREAK_SETS, sceneAllows, type BreakSet, type MusicSet, type SceneContext, type ShowState } from '@quina/protocol';
+import { BREAK_SETS, sceneAllows, type BreakSet, type MusicSet, type SceneContext, type ShowScene, type ShowState } from '@quina/protocol';
 import type { AnyCommandName, FlowFields } from '../../../packages/ui/flow.ts';
 
 /** The engine's scene rules, shared through @quina/protocol (protocol/scenes.ts), so the console can't drift. */
@@ -41,7 +41,8 @@ export interface ControlsModel {
    */
   next: { enabled: boolean; byDefault: boolean };
   hold: { enabled: boolean; holding: boolean };
-  /** Aguanta: as Parlem, but a Celebration, a Check or the Break has nothing for it to hold (nothing lands there). */
+  /** Aguanta: as Parlem, but a Celebration, a Check, the doors, the Break and the end have nothing for it to hold
+   *  (nothing lands there). */
   stay: { enabled: boolean };
   suspense: { enabled: boolean; open: boolean };
   back: { enabled: boolean };
@@ -68,6 +69,10 @@ export function stayOn(state: Pick<ShowState, 'status' | 'hold' | 'pause'> | nul
   return state != null && state.pause == null && state.status === 'hold' && state.hold?.ducked === false;
 }
 
+/** Where Aguanta has nothing to hold: nothing lands there by itself, and the music already plays on at full volume
+ *  (Parlem only ducks it). */
+const NOTHING_TO_STAY: readonly ShowScene[] = ['celebration', 'check', 'before', 'interval', 'after'];
+
 /** In a Check, Enrere acts only while revealing (D127, D134): never once its cue is on screen, nor while a shared
  * Celebration waits for its press (the engine refuses it). */
 const checkCued = (flow: Pick<FlowFields, 'scene' | 'check' | 'celebrationNext'>): boolean =>
@@ -85,7 +90,7 @@ export function controlsModel(input: ControlsInput): ControlsModel {
     live,
     next: { enabled: next, byDefault: next && !stayOn(state) },
     hold: { enabled: canSend('hold', input), holding: state?.status === 'hold' },
-    stay: { enabled: canSend('hold', input) && input.flow.scene !== 'celebration' && input.flow.scene !== 'check' && input.flow.scene !== 'interval' },
+    stay: { enabled: canSend('hold', input) && !NOTHING_TO_STAY.includes(input.flow.scene) },
     suspense: { enabled: canSend('suspense', input) && !spinning, open: suspenseOpen },
     // At an intro out of a Break there is nothing to undo in the round, but Enrere goes back to the Break (F56).
     back: { enabled: canSend('back', input) && (somethingToUndo || (input.flow.scene === 'roundStart' && input.flow.intro !== null)) && !checkCued(input.flow) },

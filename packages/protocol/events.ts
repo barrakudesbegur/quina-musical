@@ -449,9 +449,6 @@ export interface IntervalInfo {
   nextRound: number;
   /** Only a countdown guide: rounds always start by hand. */
   guideEndMs: number;
-  /** Parlem is on (F32): the Break's music is ducked under the presenters' voices (`hold`). Absent: off (an older
-   *  engine's state). */
-  parlem?: boolean;
 }
 
 /** A track of the Interval playlist (tools/prep/interval.py: title and artist from the playlist). */
@@ -736,6 +733,13 @@ export interface ShowState {
    * on (D128). False outside a Check. PRIVATE (consoles); not journaled. Optional in the type only, as `musicAlert`.
    */
   checkParlem?: boolean;
+  /**
+   * Parlem over the scene's own music (F32, Q13; `hold` there): at the doors, in the Break and on the end screen it only
+   * ducks that music under the presenters' voices (Parlem's slider), and a second tap brings it back. Nothing lands
+   * there anyway. False in any other scene. PRIVATE (consoles); not journaled. Optional in the type only, as
+   * `checkParlem`.
+   */
+  sceneParlem?: boolean;
   /** The round in play is the night's last: the plan's last round (whats-left 1.2; never without a plan). The corn-seed
    * storm's button shows in it (D155; SceneContext.lastRound), and after it comes only the end of the night. */
   lastRound: boolean;

@@ -2,7 +2,8 @@
 // the show engine rejects any other command as `wrongScene`, and remotes (the console) grey out the same ones. The table is the agreed one, plus three rules that keep
 // today's commands working, and one the user asked for:
 //   - `before` (the doors) plays no song: no Queue exists before a round's public Shuffle (R1-Q1), so Next, Enrere,
-//     the Hold and Suspens are refused there. The night starts only with `roundIntro` (D304), then its Shuffle.
+//     Aguanta and Suspens are refused there (Parlem only ducks the doors' music, Q13). The night starts only with
+//     `roundIntro` (D304), then its Shuffle.
 //   - `newRound` (Barreja, the public Shuffle) only once a round is introduced (2.4): in play or a Line's Celebration one
 //     mis-press threw the round away, and elsewhere it skipped the intro. Its Queue is drawn there, in public (R1-Q1).
 //   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
@@ -71,9 +72,9 @@ const RULES = {
   // At a round's intro out of a Break (before its Shuffle), back to that Break (F56).
   back: (c) => c.scene === 'play' || c.scene === 'check' || (c.scene === 'roundStart' && c.introduced && c.introAfterBreak === true),
   // In any Celebration Parlem ducks its music (D117). Through the whole Check its own Parlem ducks the revealed song
-  // (D363, D368: `checkParlem`); it never leaves the Check's Hold or lands a song. In the Break it ducks the Break's
-  // music (F32: `interval.parlem`); nothing lands there anyway.
-  hold: ['play', 'check', 'celebration', 'interval'],
+  // (D363, D368: `checkParlem`); it never leaves the Check's Hold or lands a song. At the doors, in the Break and on the
+  // end screen it ducks the scene's music (F32, Q13: `sceneParlem`); nothing lands there anyway.
+  hold: ['play', 'check', 'celebration', 'interval', 'before', 'after'],
   suspense: PLAY,
   confirmLine: ['play', 'celebration'],
   newRound: (c) => c.scene === 'roundStart' && c.introduced,

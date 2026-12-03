@@ -19,13 +19,13 @@ const withDuck = (duck: boolean): CommandFields['hold'] => ({ on: true, duck });
  * The mode of the current Hold, or null when not holding. A Hold without `ducked` (an older engine) is Parlem.
  * The show flow holds the round under its own music in a round's intro, the Interval, the end and a Celebration: no
  * Parlem or Aguanta is on there (whats-left 2.3), except a Celebration's own Parlem once the presenters turn it on (D117)
- * and the Break's (F32: it ducks the Break's music).
+ * and the doors', the Break's and the end's (F32, Q13: it ducks the scene's music, `sceneParlem`).
  */
-export function activeHoldMode(state: Pick<ShowState, 'status' | 'hold'> & Partial<Pick<ShowState, 'scene' | 'celebration' | 'interval'>> | null): HoldMode | null {
+export function activeHoldMode(state: Pick<ShowState, 'status' | 'hold'> & Partial<Pick<ShowState, 'scene' | 'celebration' | 'sceneParlem'>> | null): HoldMode | null {
   if (!state) return null;
   if (state.scene === 'celebration') return state.celebration?.parlem ? 'talk' : null;
-  if (state.scene === 'interval') return state.interval?.parlem ? 'talk' : null;
-  if (state.scene === 'roundStart' || state.scene === 'after') return null;
+  if (state.scene === 'before' || state.scene === 'interval' || state.scene === 'after') return state.sceneParlem ? 'talk' : null;
+  if (state.scene === 'roundStart') return null;
   if (state.status !== 'hold' || !state.hold) return null;
   return state.hold.ducked === false ? 'stay' : 'talk';
 }

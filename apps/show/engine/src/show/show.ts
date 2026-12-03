@@ -567,7 +567,7 @@ export interface ResumePlaybackEffect {
   fadeSec: number;
   song: { songId: number; offset: number; rate: number } | null;
   discard: boolean;
-  /** The level the saved music sets come back at (ducked when Parlem was on in the Break, F32). */
+  /** The level the saved music sets (and the doors' music) come back at: ducked when Parlem was on over them (F32, Q13). */
   setsLevelDb: number;
 }
 /** The Pausa set on its own player, in or out. */
@@ -1033,8 +1033,9 @@ export class Show {
    * round's Hold (`holdMusicTrack`) and with a Check (`check.music`), F77. Null until then, and for a file with no title. */
   failTrack: HoldTrackInfo | null = null;
   interval: IntervalInfo | null = null;
-  /** Parlem is on in the Break (F32); each Break starts without it. */
-  breakTalk = false;
+  /** Parlem is on over the scene's own music (F32, Q13): at the doors, in the Break, on the end screen. Each of those
+   * scenes starts without it (setScene), and so does each Break. */
+  sceneTalk = false;
   /** When this Break ends, as the presenters set it (F31, `intervalEnd`); null: the plan's guide. Each Break starts
    * without it. */
   breakEndMs: number | null = null;
@@ -1176,9 +1177,10 @@ export class Show {
           this.celebrationHold(reqId, c.on, c.duck);
           break;
         }
-        // Parlem in the Break (F32): it only ducks the Break's music under the voices, and brings it back.
-        if (this.scene === 'interval') {
-          this.breakHold(reqId, c.on, c.duck);
+        // Parlem at the doors, in the Break and on the end screen (F32, Q13): it only ducks the scene's music under the
+        // voices, and brings it back.
+        if (this.scene === 'before' || this.scene === 'interval' || this.scene === 'after') {
+          this.sceneHold(reqId, c.on, c.duck);
           break;
         }
         // The Check's own Parlem (D363, D368): it ducks the Check's sounds; the round never leaves the Check's Hold.
@@ -2022,9 +2024,10 @@ export class Show {
     this.soundTest = kind ? { kind, sinceMs: this.env.nowMs() } : null;
   }
 
-  /** The doors play the break playlist (D366), on the doors' slider, from the unlock until the night starts. */
+  /** The doors play the break playlist (D366), on the doors' slider, from the unlock until the night starts; ducked while
+   * Parlem is on there (Q13). */
   startDoorsMusic() {
-    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: INTERVAL.volumeDb, doors: true });
+    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), doors: true });
     this.bed = 'interval';
     this.bedSet = 'breaks';
     this.holdMusic = false;
@@ -2110,8 +2113,8 @@ export class Show {
     if (key === 'songsParlem' && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     }
-    // The Break's music under Parlem follows it too (F32).
-    if (key === 'songsParlem' && this.breakTalking()) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
+    // The doors', the Break's and the end's music under Parlem follows it too (F32, Q13).
+    if (key === 'songsParlem' && this.sceneTalking()) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
   }
 
   /** How far Parlem ducks the song: its slider (D139; the default is the tuned −14 dB). */
@@ -2907,7 +2910,7 @@ export class Show {
     if (!from) return this.reject(reqId, 'back', 'invalid', 'this intro came out of no Break');
     this.cutVoice();
     this.intro = null;
-    this.breakTalk = false;
+    this.sceneTalk = false;
     this.breakEndMs = from.endMs;
     this.interval = this.intervalFrom(from.sinceMs);
     this.setScene('interval', this.round.number, this.round.kind, this.round.cardType, this.round.side, { sinceMs: from.sinceMs });
@@ -3206,6 +3209,8 @@ export class Show {
     const previous = this.scene;
     const atMs = this.env.nowMs();
     this.scene = scene;
+    // Parlem over a scene's music (Q13) is that scene's: the next one starts without it.
+    if (scene !== previous) this.sceneTalk = false;
     this.endThrow();
     if (previous === 'celebration') this.out.push({ type: 'bedDuck', db: 0, seconds: HOLD.releaseSec });
     if (previous === 'check') {
@@ -4041,33 +4046,33 @@ export class Show {
     this.out.push({ type: 'bedDuck', db: 0, seconds: HOLD.releaseSec });
   }
 
-  /** Parlem is on in this Break (F32). */
-  breakTalking(): boolean {
-    return this.scene === 'interval' && this.breakTalk;
+  /** Parlem is on over this scene's own music: at the doors, in the Break or on the end screen (F32, Q13). */
+  sceneTalking(): boolean {
+    return (this.scene === 'before' || this.scene === 'interval' || this.scene === 'after') && this.sceneTalk;
   }
 
-  /** The level a music set plays at: the set's own, ducked by Parlem's slider while Parlem is on in the Break (F32). */
+  /** The level a music set plays at: the set's own, ducked by Parlem's slider while Parlem is on over it (F32, Q13). */
   setLevelDb(): number {
-    return INTERVAL.volumeDb + (this.breakTalking() ? this.parlemDb() : 0);
+    return INTERVAL.volumeDb + (this.sceneTalking() ? this.parlemDb() : 0);
   }
 
   /**
-   * Parlem in the Break (F32; GLOSSARY › Hold: the music ducks under the presenters' voices): it only ducks the Break's
-   * music (the breaks' set, or Pausa's when the presenters picked it, D228) on Parlem's slider, and brings it back. Nothing
-   * lands in a Break anyway, so there is nothing else to hold, and Aguanta has nothing to do there: the music already
-   * plays on at full volume.
+   * Parlem at the doors, in the Break and on the end screen (F32, Q13; GLOSSARY › Hold: the music ducks under the
+   * presenters' voices): it only ducks the scene's music (the doors' break playlist, the Break's set or Pausa's when the
+   * presenters picked it, D228, the end's set) on Parlem's slider, and brings it back. Nothing lands there anyway, so
+   * there is nothing else to hold, and Aguanta has nothing to do there: the music already plays on at full volume.
    */
-  breakHold(reqId: string | null, on: boolean | undefined, duck: boolean | undefined) {
-    if (duck === false && on !== false) return this.reject(reqId, 'hold', 'invalid', 'no Aguanta in the Break: its music plays on');
-    const talking = this.breakTalking();
+  sceneHold(reqId: string | null, on: boolean | undefined, duck: boolean | undefined) {
+    if (duck === false && on !== false) return this.reject(reqId, 'hold', 'invalid', `no Aguanta in scene ${this.scene}: its music plays on`);
+    const talking = this.sceneTalking();
     if (on ?? !talking) {
       if (talking) return;
-      this.breakTalk = true;
+      this.sceneTalk = true;
       this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: HOLD.duckSec });
       return;
     }
     if (!talking) return this.reject(reqId, 'hold', 'notHolding', 'Parlem is off');
-    this.breakTalk = false;
+    this.sceneTalk = false;
     this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: HOLD.releaseSec });
   }
 
@@ -4148,7 +4153,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- Interval and rounds
   startInterval() {
     this.celebration = null;
-    this.breakTalk = false;
+    this.sceneTalk = false;
     this.breakEndMs = null;
     this.interval = this.intervalFrom(this.env.nowMs());
     this.setScene('interval');
@@ -4461,7 +4466,7 @@ export class Show {
 
   /** Quiet enough for a timed cue (D204): the presenters are unlikely to be talking, nothing else is going on. */
   voiceQuiet(): boolean {
-    const talking = this.hold != null && (this.hold.reason === 'hold' || this.hold.reason === 'pause' || this.hold.reason === 'claim');
+    const talking = this.sceneTalking() || (this.hold != null && (this.hold.reason === 'hold' || this.hold.reason === 'pause' || this.hold.reason === 'claim'));
     return !this.voice && !this.pause && !this.transition && !this.suspense && !talking && this.scene !== 'check' && !this.throwSong?.playing && !this.padHeld;
   }
 
@@ -5209,7 +5214,7 @@ export class Show {
       celebration: this.celebration
         ? { ...this.celebration, cardIds: [...this.celebration.cardIds], ...(this.celebration.music === 'victory' && this.victoryTrack ? { track: { ...this.victoryTrack } } : {}) }
         : null,
-      interval: this.interval ? { ...this.interval, parlem: this.breakTalking() } : null,
+      interval: this.interval ? { ...this.interval } : null,
       winners: this.winners.map((w) => ({ ...w })),
       resume: this.resumeToken(),
       intervalMusic: this.pause
@@ -5230,6 +5235,7 @@ export class Show {
       audioStalled: this.audioStall ? { ...this.audioStall } : null,
       musicAlert: this.musicAlert ? { ...this.musicAlert } : null,
       checkParlem: this.checkParlem,
+      sceneParlem: this.sceneTalking(),
     };
   }
 

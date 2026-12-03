@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AUTO_SOUNDS_DEFAULT, INTERVAL_END_MAX_SEC, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
-import { FLOW, INTERVAL, INTRO, PAUSA } from '../engine/src/config.ts';
+import { FLOW, HOLD, INTERVAL, INTRO, PAUSA } from '../engine/src/config.ts';
 import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, intervalTrackProblems, type IntervalTrack } from '../engine/src/interval/tracks.ts';
 import {
   gameSeed,
@@ -582,7 +582,7 @@ test("F32: Parlem in the Break ducks its music on Parlem's slider and brings it 
   assert.deepEqual(rejected(on), []);
   const level = find(on, 'setLevel');
   assert.deepEqual([level?.set, level?.db], ['breaks', INTERVAL.volumeDb + parlem], 'the breaks set ducks under the voices');
-  assert.equal(h.show.snapshot().interval?.parlem, true);
+  assert.equal(h.show.snapshot().sceneParlem, true);
   assert.equal(find(h.send('hold', { on: true, duck: true }), 'setLevel'), undefined, 'already on');
   // The slider moves it at once; a set picked meanwhile (D228) starts ducked.
   const slider = find(h.send('setVolume', { key: 'songsParlem', percent: 30 }), 'setLevel');
@@ -595,16 +595,70 @@ test("F32: Parlem in the Break ducks its music on Parlem's slider and brings it 
   // Pausa over it: the Break's music comes back still ducked.
   h.send('pause', { on: true });
   assert.equal(find(h.send('pause', { on: false }), 'resumePlayback')?.setsLevelDb, INTERVAL.volumeDb + parlem);
-  assert.equal(h.show.snapshot().interval?.parlem, true);
+  assert.equal(h.show.snapshot().sceneParlem, true);
   // A tap again brings the music back (the console's and the remote's `hold {on: false}`).
   const off = h.send('hold', { on: false });
-  assert.deepEqual([find(off, 'setLevel')?.db, h.show.snapshot().interval?.parlem], [INTERVAL.volumeDb, false]);
+  assert.deepEqual([find(off, 'setLevel')?.db, h.show.snapshot().sceneParlem], [INTERVAL.volumeDb, false]);
   assert.deepEqual(rejected(h.send('hold', { on: false })), ['notHolding']);
   // The next Break starts without it, at the set's own level.
   h.send('hold', { on: true, duck: true });
   h.show.startInterval();
-  assert.equal(h.show.snapshot().interval?.parlem, false);
+  assert.equal(h.show.snapshot().sceneParlem, false);
   assert.equal(h.show.setLevelDb(), INTERVAL.volumeDb);
+});
+
+test("Q13: Parlem at the doors and on the end screen ducks their music as in the Break, and a second tap brings it back; no Aguanta there; holding still starts Pausa", () => {
+  const h = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
+  h.send('unlock');
+  assert.equal(h.show.scene, 'before');
+  const parlem = volumeDb(VOLUME_DEFAULTS.songsParlem);
+  assert.ok(sceneAllows('hold', { scene: 'before', celebrating: null, introduced: false, paused: false }), 'the scene rules let it through at the doors');
+  assert.ok(sceneAllows('hold', { scene: 'after', celebrating: null, introduced: false, paused: false }), 'and on the end screen');
+  // The console's tap (and the remote's − / +): the doors' break playlist glides down on Parlem's slider.
+  const on = h.send('hold', { on: true, duck: true });
+  assert.deepEqual(rejected(on), []);
+  assert.deepEqual(find(on, 'setLevel'), { type: 'setLevel', set: 'breaks', db: INTERVAL.volumeDb + parlem, seconds: HOLD.duckSec });
+  assert.equal(h.show.snapshot().sceneParlem, true);
+  // Only the music lowers: nothing else changes (no round's Hold, nothing to land).
+  assert.deepEqual([h.show.status, h.show.snapshot().hold], ['idle', null]);
+  assert.equal(h.show.voiceQuiet(), false, 'a timed voice cue waits while the presenters talk');
+  assert.deepEqual(rejected(h.send('hold', { on: true, duck: false })), ['invalid'], 'no Aguanta at the doors');
+  // The doors' music started again meanwhile (after the sound test, the safety net) starts ducked.
+  h.show.startDoorsMusic();
+  assert.equal(find(h.show.flush(), 'intervalMusic')?.levelDb, INTERVAL.volumeDb + parlem);
+  // Holding Parlem still starts Pausa; its end brings the doors' music back still ducked.
+  h.send('pause', { on: true });
+  assert.equal(find(h.send('pause', { on: false }), 'resumePlayback')?.setsLevelDb, INTERVAL.volumeDb + parlem);
+  assert.equal(h.show.snapshot().sceneParlem, true);
+  // The second tap brings it back up.
+  const off = h.send('hold', { on: false });
+  assert.deepEqual(find(off, 'setLevel'), { type: 'setLevel', set: 'breaks', db: INTERVAL.volumeDb, seconds: HOLD.releaseSec });
+  assert.equal(h.show.snapshot().sceneParlem, false);
+  assert.deepEqual(rejected(h.send('hold', { on: false })), ['notHolding']);
+  // A toggle (no `on`) works too, and the night's start leaves it at the doors.
+  h.send('hold');
+  assert.equal(h.show.snapshot().sceneParlem, true);
+  h.send('roundIntro');
+  assert.deepEqual([h.show.snapshot().sceneParlem, h.show.setLevelDb()], [false, INTERVAL.volumeDb]);
+
+  // The end screen: the end's set, the same way.
+  h.send('newRound');
+  h.advance(9);
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  h.send('endGame');
+  assert.equal(h.show.scene, 'after');
+  const endOn = h.send('hold', { on: true, duck: true });
+  assert.deepEqual(rejected(endOn), []);
+  assert.deepEqual([find(endOn, 'setLevel')?.set, find(endOn, 'setLevel')?.db], ['end', INTERVAL.volumeDb + parlem]);
+  assert.equal(h.show.snapshot().sceneParlem, true);
+  assert.deepEqual(rejected(h.send('hold', { on: true, duck: false })), ['invalid'], 'no Aguanta on the end screen');
+  const endOff = h.send('hold');
+  assert.deepEqual([find(endOff, 'setLevel')?.set, find(endOff, 'setLevel')?.db, h.show.snapshot().sceneParlem], ['end', INTERVAL.volumeDb, false]);
+  // Parlem on at the end, undone by a round's intro (an `endGame` by mistake): the intro starts without it.
+  h.send('hold');
+  h.send('roundIntro');
+  assert.equal(h.show.snapshot().sceneParlem, false);
 });
 
 test("F31: the presenters set when the Break ends: its guide's end moves at once, journaled, kept by a Plan pushed later and by a restart; the next Break starts on the plan's", () => {
@@ -665,7 +719,7 @@ test("F56: Enrere at a round's intro out of a Break goes back to that Break as i
   const back = h.send('back');
   assert.deepEqual(rejected(back), []);
   assert.deepEqual([h.show.scene, h.show.intro, h.show.snapshot().intro], ['interval', null, null]);
-  assert.deepEqual(h.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end, parlem: false }, 'its start and its end as they were');
+  assert.deepEqual(h.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end }, 'its start and its end as they were');
   assert.equal(find(back, 'intervalMusic')?.set, 'pausa', 'its music set takes over from the intro track');
   assert.ok(back.some((e) => e.type === 'voice' && e.action === 'stop'), "the intro's voice stops");
   assert.deepEqual([h.show.bed, h.show.bedSet, h.show.status], ['interval', 'pausa', 'hold']);
@@ -685,7 +739,7 @@ test("F56: Enrere at a round's intro out of a Break goes back to that Break as i
   assert.equal(s.show.snapshot().intro?.afterBreak, true);
   const again = s.send('back');
   assert.deepEqual(rejected(again), []);
-  assert.deepEqual(s.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end, parlem: false });
+  assert.deepEqual(s.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end });
   assert.equal(find(again, 'intervalMusic')?.set, 'breaks');
   // Its Shuffle drawn, Enrere is play's again (nothing to undo before the first landing).
   h.send('newRound');

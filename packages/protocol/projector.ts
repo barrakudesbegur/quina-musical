@@ -100,6 +100,7 @@ export function projectorState(s: ShowState): ShowState {
     audioStalled: null,
     musicAlert: null,
     checkParlem: false,
+    sceneParlem: false,
     lastRound: s.lastRound,
     finale: s.finale,
   };
