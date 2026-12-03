@@ -5097,13 +5097,13 @@ export class Show {
     return this.scheduleFrom(startMs, next);
   }
 
-  /** Round `next` from `startMs` with no Queue yet (no target: no Drift; its Phase the override's, else early), then the
-   * rounds after it. */
+  /** Round `next` from `startMs` with no Queue yet (no target: no Drift; its Phase the override's, else early), its first
+   * plays expected from its pool as a later round's are (Q40), then the rounds after it. */
   scheduleFrom(startMs: number, next: RoundRef): ScheduleEstimate {
     const after = this.plan?.rounds.filter((r) => r.number > next.number) ?? [];
     return scheduleEstimate({
       nowMs: startMs,
-      round: { number: next.number, kind: next.kind, targetEndMs: null, songs: null, firstPlays: 0, pool: this.roundPool(next.cardType, next.side) ?? DEFAULT_POOL },
+      round: { number: next.number, kind: next.kind, targetEndMs: null, songs: null, firstPlays: null, pool: this.roundPool(next.cardType, next.side) ?? DEFAULT_POOL },
       game: {},
       position: -1,
       pace: this.game.pace,

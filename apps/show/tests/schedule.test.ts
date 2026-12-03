@@ -269,18 +269,48 @@ dataTest('out of play there is no Drift: the doors, an intro, a Break, after the
   assert.deepEqual([after.roundDriftSec, after.roundEndMs, after.gameEndMs], [0, h.show.sceneSinceMs, h.show.sceneSinceMs], 'after: when it ended');
 });
 
-dataTest("the doors' flag and moon are as they were: round 1 from the planned start with no Queue yet, then the later rounds", () => {
+dataTest("the doors' flag counts round 1's first plays as the later rounds' do (Q40): every song new, 8 s more each", () => {
   const plan = nightPlan(['normal', 'normal', 'desgraciat', 'normal'], [{ afterRound: 2, minutes: 10 }]);
   const h = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
   const startAtMs = h.env.nowMs() + 30 * MIN;
   h.show.setPlan({ ...plan, schedule: { ...plan.schedule, startAtMs } });
   h.send('unlock');
-  // What the engine counted at the doors before F73: the placeholder round 1 at position −1, plus the wait for the start.
-  const est = scheduleEstimate({
-    nowMs: h.env.nowMs(), round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1' }, game: {}, position: -1,
-    pace: h.show.game.pace, phase: 'early', pools: h.show.poolsLeft(),
-    later: { kinds: ['normal', 'desgraciat', 'normal'], pools: ['1', '1', '1'], intervalSec: 180, throwsSec: 7 * 60 },
-  });
+  // Round 1 from the planned start with no Queue yet: its first plays expected from its pool, then the later rounds.
+  const args = {
+    nowMs: h.env.nowMs(), game: {}, position: -1, pace: h.show.game.pace, phase: 'early', pools: h.show.poolsLeft(),
+    later: { kinds: ['normal', 'desgraciat', 'normal'] as RoundKind[], pools: ['1', '1', '1'], intervalSec: 180, throwsSec: 7 * 60 },
+  };
+  const est = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: null, pool: '1' } });
   const wait = startAtMs - h.env.nowMs();
   assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs + wait, gameEndMs: est.gameEndMs + wait, roundDriftSec: 0, gameDriftSec: null });
+  // Before the night nothing has played: each of round 1's songs is a first play, 22 s instead of 14 at the default Pace.
+  const asBefore = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1' } });
+  assert.equal(Math.round(est.roundEndMs - asBefore.roundEndMs), SCHEDULE.bingoAtSong * 8000, 'the flag: 46 first plays');
+  assert.ok(est.gameEndMs > asBefore.gameEndMs, 'the moon: later too, the later rounds having fewer new songs left');
+});
+
+dataTest("in a Break the coming round's flag counts its first plays: within seconds of its target once its Shuffle draws the Queue", () => {
+  // No cards in play, so the round's songs are the typical count before and after its Shuffle: only its first plays differ.
+  const h = setup({ seed: 3, cards: allCards, settings: { autoAdvance: false } });
+  h.show.setPlan(nightPlan(['normal', 'normal', 'normal']));
+  h.send('unlock');
+  for (let i = 0; i < 2; i++) {
+    const position = h.show.position;
+    h.send('next');
+    h.until(() => h.show.position === position + 1 && h.show.status === 'playing');
+  }
+  winBingo(h);
+  h.send('interval');
+  const s = h.show.snapshot();
+  const breakEndMs = s.interval!.guideEndMs;
+  const expectedSec = (s.schedule.roundEndMs - breakEndMs) / 1000;
+  // The Break's end: the next round's intro and Shuffle.
+  h.advance((breakEndMs - h.env.nowMs()) / 1000);
+  h.send('roundIntro', { number: 2 });
+  h.send('newRound', { number: 2 });
+  const targetSec = (h.show.round.targetEndMs - h.show.round.startedAtMs) / 1000;
+  const firstPlays = h.show.firstPlaysIn(0, SCHEDULE.bingoAtSong - 1);
+  assert.ok(firstPlays > 30, `round 2 is mostly new songs: ${firstPlays}`);
+  // One first play is 8 s: the estimate is within one of the Queue's exact count (it was 6 minutes early without them).
+  assert.ok(Math.abs(expectedSec - targetSec) <= 8, `the Break's estimate ${expectedSec.toFixed(0)} s, the round's target ${targetSec.toFixed(0)} s`);
 });

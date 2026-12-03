@@ -196,9 +196,10 @@ export interface ScheduleArgs extends PaceArgs {
   nowMs: number;
   /**
    * `songs`: the round's exact count when its Queue and cards in play are known (roundSongs). `firstPlays`: first plays
-   * among the songs whose slots are still to come (roundRemainingSec).
+   * among the songs whose slots are still to come (roundRemainingSec); null when the round has no Queue yet (out of play),
+   * to expect them from its pool.
    */
-  round: { number: number; kind?: RoundKind; targetEndMs?: number | null; songs?: number | null; firstPlays?: number; pool?: string };
+  round: { number: number; kind?: RoundKind; targetEndMs?: number | null; songs?: number | null; firstPlays?: number | null; pool?: string };
   game: { targetEndMs?: number | null };
   position: number;
   lineConfirmed?: boolean;
@@ -213,25 +214,32 @@ export interface ScheduleArgs extends PaceArgs {
 
 /**
  * Basic Schedule: when the round and the game should end, and the Drift (positive = running late).
- * Times are epoch ms; `round.targetEndMs` is fixed when the round starts.
+ * Times are epoch ms; `round.targetEndMs` is fixed when the round starts. A round with no Queue yet (`round.firstPlays`
+ * null: the coming round at the doors or in a Break) expects its first plays from its pool as a later round does, and
+ * uses them up before the rounds after it (Q40: "The time predictions have to be accurate").
  */
 export function scheduleEstimate({ nowMs, round, game, position, pace, phase, lineConfirmed = false, auto = true, later: plan = null, pools = null, cfg = SCHEDULE, nudge = 1 }: ScheduleArgs): ScheduleEstimate {
-  const roundEndMs = nowMs + 1000 * roundRemainingSec({ position, pace, phase, lineConfirmed, kind: round.kind, songs: round.songs, firstPlays: round.firstPlays, cfg, nudge });
-  // Each later round at the Pace it starts with («Auto»'s default, else the Pace picked by hand, which stays, Q35), its
-  // first plays drawn from what no round has played yet: rounds of new songs are slower (D174).
-  const kinds = plan?.kinds ?? [];
-  const laterPace = auto ? PACE.defaultSec : pace;
   // Each pool's unplayed songs, used up round by round as the rounds on it play.
   const unplayed = new Map(Object.entries(pools ?? {}).map(([id, p]) => [id, Math.max(0, Math.min(p.unplayed, p.songs))]));
-  const later = kinds.reduce((sec, kind, i) => {
-    const songs = roundSongs(kind, cfg);
-    const id = plan?.pools?.[i] ?? round.pool;
-    const p = id != null ? pools?.[id] : undefined;
-    const left = id != null ? unplayed.get(id) ?? 0 : 0;
+  /** A round of `songs` on pool `id` with no Queue yet: its expected first plays, the pool's unplayed share of its songs
+   * (rounds of new songs are slower, D174); they leave the pool for the rounds after it. */
+  const expectFirstPlays = (songs: number, id: string | undefined): number => {
+    if (id == null) return 0;
+    const p = pools?.[id];
+    const left = unplayed.get(id) ?? 0;
     const firstPlays = p && p.songs > 0 ? (Math.min(songs, p.songs) * left) / p.songs : 0;
-    if (id != null) unplayed.set(id, left - firstPlays);
-    return sec + (plan?.intervalSec ?? 0) + roundLengthSec({ pace: laterPace, kind, firstPlays, cfg });
-  }, plan ? plan.throwsSec : 0);
+    unplayed.set(id, left - firstPlays);
+    return firstPlays;
+  };
+  const firstPlays = round.firstPlays === null ? expectFirstPlays(roundSongs(round.kind ?? 'normal', cfg, round.songs), round.pool) : (round.firstPlays ?? 0);
+  const roundEndMs = nowMs + 1000 * roundRemainingSec({ position, pace, phase, lineConfirmed, kind: round.kind, songs: round.songs, firstPlays, cfg, nudge });
+  // Each later round at the Pace it starts with: «Auto»'s default, else the Pace picked by hand, which stays (Q35).
+  const kinds = plan?.kinds ?? [];
+  const laterPace = auto ? PACE.defaultSec : pace;
+  const later = kinds.reduce(
+    (sec, kind, i) => sec + (plan?.intervalSec ?? 0) + roundLengthSec({ pace: laterPace, kind, firstPlays: expectFirstPlays(roundSongs(kind, cfg), plan?.pools?.[i] ?? round.pool), cfg }),
+    plan ? plan.throwsSec : 0,
+  );
   const gameEndMs = roundEndMs + 1000 * later;
   return {
     roundEndMs,
