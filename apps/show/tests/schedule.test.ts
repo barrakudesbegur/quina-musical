@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dataTest } from './support/data.ts';
-import { roundLengthSec, roundSongs, scheduleEstimate } from '../engine/src/plan/pace.ts';
+import { gapsOf, roundChecksSec, roundLengthSec, roundSongs, scheduleEstimate } from '../engine/src/plan/pace.ts';
 import { FLOW, SCHEDULE } from '../engine/src/config.ts';
 import { firstWinAt, standingCourse } from '../engine/src/game/cards.ts';
 import { setup, allCards, type Harness } from './support/harness.ts';
@@ -27,8 +27,9 @@ const NIGHT_2025: { round: string; kind: RoundKind; first: string; closed: strin
 ];
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 const actualMin = (r: (typeof NIGHT_2025)[number]) => minutes(r.closed) - minutes(r.first);
-// 2025's times start at the first landing; a round's length counts from its start, so one Spin (one Pace) less.
-const modelMin = (r: (typeof NIGHT_2025)[number], pace: number) => (roundLengthSec({ pace, kind: r.kind, songs: r.songs }) - pace) / 60;
+// 2025's times start at the first landing; a round's length counts from its start, so one Spin (one Pace) less. The
+// presenters advanced by hand last year, so a round is its songs × its own seconds a song, plus its Checks.
+const modelMin = (r: (typeof NIGHT_2025)[number], pace: number) => (r.songs * pace + roundChecksSec(r.kind) - pace) / 60;
 
 test("2025's rounds: songs × the round's own seconds a song, plus the Checks, within about 2 minutes each", () => {
   let model = 0;
@@ -55,15 +56,39 @@ test("one flat 14 s after round 1 reads 2025's first half short and its second h
 
 test('the expected end: later rounds each at the Pace they start with, with their Intervals and Throws', () => {
   const nowMs = 1_000_000;
-  const later = { kinds: ['normal', 'normal', 'desgraciat'] as RoundKind[], intervalSec: 150, throwsSec: 300 };
+  const later = { kinds: ['normal', 'normal', 'desgraciat'] as RoundKind[], cards: [250, 250, 80], intervalSec: 150, throwsSec: 300 };
   // Without the pool, later rounds count no first plays (tests/first-play.test.ts counts them).
-  const est = scheduleEstimate({ nowMs, round: { number: 1, kind: 'normal' }, game: {}, position: -1, pace: 22, phase: 'early', later });
-  const laterSec = 300 + later.kinds.reduce((s, kind) => s + 150 + roundLengthSec({ pace: 14, kind }), 0);
+  const est = scheduleEstimate({ nowMs, round: { number: 1, kind: 'normal', cards: 250 }, game: {}, position: -1, pace: 22, phase: 'early', later });
+  const laterSec = 300 + later.kinds.reduce((s, kind, i) => s + 150 + roundLengthSec({ pace: 14, auto: true, kind, cards: later.cards[i]! }), 0);
   assert.ok(Math.abs((est.gameEndMs - est.roundEndMs) / 1000 - laterSec) < 1e-6);
-  // At 70 songs a Part (D100): about 46 songs to the Bingo, 21 to the last card standing.
-  assert.equal(roundSongs('normal'), SCHEDULE.bingoAtSong);
-  assert.equal(roundSongs('desgraciat'), SCHEDULE.desgraciatAtSong);
-  assert.equal(roundSongs('normal', SCHEDULE, 38), 38, 'the exact count wins');
+  // At 70 songs a Part (D100), with no cards in play: about 46 songs to the Bingo, 21 to the last card standing.
+  assert.equal(roundSongs('normal', SCHEDULE, null, 0), SCHEDULE.bingoAtSong);
+  assert.equal(roundSongs('desgraciat', SCHEDULE, null, 0), SCHEDULE.desgraciatAtSong);
+  assert.equal(roundSongs('normal', SCHEDULE, 38, 250), 38, 'the exact count wins');
+});
+
+test("with cards in play and no Queue yet, a round's songs follow its cards: a Bingo sooner, the last card standing later (Q40)", () => {
+  const songs = (kind: RoundKind, cards: number) => roundSongs(kind, SCHEDULE, null, cards);
+  // The tie-free Shuffles' means (config.ts SCHEDULE.bingoSongs*, standingSongs*): 30 cards 52.4, 100 47.9, 250 44.9, 399 43.1.
+  for (const [cards, mean] of [[30, 52.4], [100, 47.9], [250, 44.9], [399, 43.1]] as const) assert.ok(Math.abs(songs('normal', cards) - mean) < 0.5, `${cards} cards: ${songs('normal', cards).toFixed(1)}`);
+  for (const [cards, mean] of [[20, 13.3], [80, 18.8], [300, 23.7]] as const) assert.ok(Math.abs(songs('desgraciat', cards) - mean) < 0.5, `${cards} cards: ${songs('desgraciat', cards).toFixed(1)}`);
+  // 2025's 190 normal and 151 especial cards: the typical counts.
+  assert.ok(Math.abs(songs('normal', 190) - SCHEDULE.bingoAtSong) < 0.5);
+  assert.ok(Math.abs(songs('desgraciat', 151) - SCHEDULE.desgraciatAtSong) < 0.5);
+});
+
+test("a round's slots as the engine lands them (Q40): «Auto»'s gaps, or the Pace picked by hand's, with cards or without", () => {
+  const auto = gapsOf('normal', { pace: 14, auto: true, cards: 250 });
+  const byHand = gapsOf('normal', { pace: 14, auto: false, cards: 250 });
+  assert.ok(auto.repeat > byHand.repeat, "Auto's early stretching makes its rounds longer than the same Pace by hand");
+  assert.ok(gapsOf('normal', { pace: 14, auto: true, cards: 0 }).repeat < auto.repeat, 'without cards no Phase stretches the slots');
+  assert.ok(gapsOf('desgraciat', { pace: 14, auto: true, cards: 80 }).repeat > 1.4, 'a Desgraciat round: its cards fall, its slots stretch');
+  // Between the measured Paces, linear; beyond them, the end ones.
+  const at16 = gapsOf('normal', { pace: 16, auto: false, cards: 250 });
+  const at14 = byHand, at18 = gapsOf('normal', { pace: 18, auto: false, cards: 250 });
+  assert.ok(Math.abs(at16.repeat - (at14.repeat + at18.repeat) / 2) < 1e-9);
+  assert.deepEqual(gapsOf('normal', { pace: 8, auto: false, cards: 250 }), gapsOf('normal', { pace: 11, auto: false, cards: 250 }));
+  assert.deepEqual(gapsOf('normal', { pace: 60, auto: false, cards: 250 }), gapsOf('normal', { pace: 30, auto: false, cards: 250 }));
 });
 
 dataTest("the Show counts the round's songs from its Queue: the first Bingo, or the last card standing", () => {
@@ -269,7 +294,7 @@ dataTest('out of play there is no Drift: the doors, an intro, a Break, after the
   assert.deepEqual([after.roundDriftSec, after.roundEndMs, after.gameEndMs], [0, h.show.sceneSinceMs, h.show.sceneSinceMs], 'after: when it ended');
 });
 
-dataTest("the doors' flag counts round 1's first plays as the later rounds' do (Q40): every song new, 8 s more each", () => {
+dataTest("the doors' flag counts round 1's first plays as the later rounds' do (Q40): every song new, a first play's longer slot each", () => {
   const plan = nightPlan(['normal', 'normal', 'desgraciat', 'normal'], [{ afterRound: 2, minutes: 10 }]);
   const h = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
   const startAtMs = h.env.nowMs() + 30 * MIN;
@@ -278,14 +303,16 @@ dataTest("the doors' flag counts round 1's first plays as the later rounds' do (
   // Round 1 from the planned start with no Queue yet: its first plays expected from its pool, then the later rounds.
   const args = {
     nowMs: h.env.nowMs(), game: {}, position: -1, pace: h.show.game.pace, phase: 'early', pools: h.show.poolsLeft(),
-    later: { kinds: ['normal', 'desgraciat', 'normal'] as RoundKind[], pools: ['1', '1', '1'], intervalSec: 180, throwsSec: 7 * 60 },
+    later: { kinds: ['normal', 'desgraciat', 'normal'] as RoundKind[], pools: ['1', '1', '1'], cards: [0, 0, 0], intervalSec: 180, throwsSec: 7 * 60 },
   };
-  const est = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: null, pool: '1' } });
+  const est = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: null, pool: '1', cards: 0 } });
   const wait = startAtMs - h.env.nowMs();
   assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs + wait, gameEndMs: est.gameEndMs + wait, roundDriftSec: 0, gameDriftSec: null });
-  // Before the night nothing has played: each of round 1's songs is a first play, 22 s instead of 14 at the default Pace.
-  const asBefore = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1' } });
-  assert.equal(Math.round(est.roundEndMs - asBefore.roundEndMs), SCHEDULE.bingoAtSong * 8000, 'the flag: 46 first plays');
+  // Before the night nothing has played: each of round 1's songs is a first play, 22 s instead of 14 at the default Pace
+  // (each as the engine lands it).
+  const asBefore = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1', cards: 0 } });
+  const gaps = gapsOf('normal', { pace: 14, auto: true, cards: 0 });
+  assert.equal(Math.round(est.roundEndMs - asBefore.roundEndMs), Math.round(SCHEDULE.bingoAtSong * (22 * gaps.firstPlay - 14 * gaps.repeat) * 1000), 'the flag: 46 first plays');
   assert.ok(est.gameEndMs > asBefore.gameEndMs, 'the moon: later too, the later rounds having fewer new songs left');
 });
 
@@ -311,6 +338,6 @@ dataTest("in a Break the coming round's flag counts its first plays: within seco
   const targetSec = (h.show.round.targetEndMs - h.show.round.startedAtMs) / 1000;
   const firstPlays = h.show.firstPlaysIn(0, SCHEDULE.bingoAtSong - 1);
   assert.ok(firstPlays > 30, `round 2 is mostly new songs: ${firstPlays}`);
-  // One first play is 8 s: the estimate is within one of the Queue's exact count (it was 6 minutes early without them).
+  // One first play is about 7 s more: the estimate is within one of the Queue's exact count (it was 6 minutes early without them).
   assert.ok(Math.abs(expectedSec - targetSec) <= 8, `the Break's estimate ${expectedSec.toFixed(0)} s, the round's target ${targetSec.toFixed(0)} s`);
 });

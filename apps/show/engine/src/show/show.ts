@@ -92,7 +92,7 @@ import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/pla
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { tempoMatch } from '../plan/tempo.ts';
-import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, slotSongs, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
+import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
@@ -890,6 +890,8 @@ export class Show {
   cardsLastRemove: { reqId: string; removed: string; notIn: string } | null = null;
   /** Out of play (F73), the cards in play valid for the round after, by what they were counted for. */
   comingValid: { key: string; count: number } | null = null;
+  /** validCountOf's answers, by cards in play, card type and side. */
+  cardsFor = new Map<string, number>();
   phaseModel: PhaseModel = { kind: 'line', start: 0, seed: 0, valid: [], plan: null };
   /** The round's songs from its Queue and cards in play (its first Bingo or last card standing), or null. */
   expectedSongs: number | null = null;
@@ -1586,10 +1588,12 @@ export class Show {
     // «Auto» plays every round at the default; a Pace picked by hand stays, whenever it was picked (Q35).
     if (!this.game.paceLocked && !keepPace) this.game.pace = PACE.defaultSec;
     const nowMs = this.env.nowMs();
-    // The round's target end comes from the Pace it starts with and its first plays; Drift is measured against it.
-    this.round = { number, kind, cardType, side, pool, startedAtMs: nowMs, targetEndMs: nowMs + 1000 * this.roundTargetSec(kind), lineConfirmed: false };
+    // The round's target end comes from the Pace it starts with, its first plays and its cards in play (its slots' gaps);
+    // Drift is measured against it.
+    const valid = validCards(this.allCards, this.cardsInPlay, cardType, side);
+    this.round = { number, kind, cardType, side, pool, startedAtMs: nowMs, targetEndMs: nowMs + 1000 * this.roundTargetSec(kind, valid.length), lineConfirmed: false };
     // A secret seed drawn at the Shuffle blurs this round's Phase; it stays with the Queue.
-    this.phaseModel = { kind: firstClimb(kind), start: 0, seed: Math.floor(this.env.random() * 2 ** 32) >>> 0, valid: [], plan: null };
+    this.phaseModel = { kind: firstClimb(kind), start: 0, seed: Math.floor(this.env.random() * 2 ** 32) >>> 0, valid, plan: null };
     this.expectedSongs = null;
     this.targetShiftSec = 0;
     this.rebuildPhase({ songsMove: 'target' });
@@ -1681,8 +1685,9 @@ export class Show {
     this.interval = null;
     this.intro = null;
     this.shuffle = null;
-    this.round = { number, kind, cardType, side, pool, startedAtMs: nowMs, targetEndMs: nowMs + 1000 * this.roundTargetSec(kind), lineConfirmed: lineFrom != null };
-    this.phaseModel = { kind: lineFrom != null ? 'bingo' : firstClimb(kind), start: lineFrom ?? 0, seed: Math.floor(this.env.random() * 2 ** 32) >>> 0, valid: [], plan: null };
+    const valid = validCards(this.allCards, this.cardsInPlay, cardType, side);
+    this.round = { number, kind, cardType, side, pool, startedAtMs: nowMs, targetEndMs: nowMs + 1000 * this.roundTargetSec(kind, valid.length), lineConfirmed: lineFrom != null };
+    this.phaseModel = { kind: lineFrom != null ? 'bingo' : firstClimb(kind), start: lineFrom ?? 0, seed: Math.floor(this.env.random() * 2 ** 32) >>> 0, valid, plan: null };
     this.expectedSongs = null;
     this.targetShiftSec = 0;
     this.rebuildPhase({ songsMove: 'target' });
@@ -3227,16 +3232,17 @@ export class Show {
    */
   rebuildPhase({ songsMove = 'shift' }: { songsMove?: 'target' | 'shift' | 'none' } = {}) {
     const m = this.phaseModel;
+    // Before the cards change: a round that gains or loses its valid cards changes its slots' gaps too (gapsOf).
+    const before = this.roundSlotsSec();
     m.valid = validCards(this.allCards, this.cardsInPlay, this.round.cardType, this.round.side);
     if (!m.valid.length) m.plan = null;
     else if (m.kind === 'standing') m.plan = standingPlan({ cards: m.valid, queue: this.queue, startPosition: m.start, seed: m.seed });
     else m.plan = phasePlan({ cards: m.valid, queue: this.queue, kind: m.kind, startPosition: m.start, seed: m.seed, cardsInPlayCount: m.valid.length });
-    const before = this.roundSlots();
     const end = !m.valid.length || !this.queue.length ? null
       : this.round.kind === 'desgraciat' ? standingCourse(m.valid, this.queue).lastStandingAt
       : firstWinAt(m.valid, this.queue, 'bingo')?.index ?? null;
     this.expectedSongs = end == null ? null : end + 1;
-    const moveSec = (this.roundSlots() - before) * this.game.pace;
+    const moveSec = this.roundSlotsSec() - before;
     if (songsMove === 'target' && this.round.targetEndMs) this.round.targetEndMs += 1000 * moveSec;
     else if (songsMove === 'shift') this.targetShiftSec += moveSec;
   }
@@ -5006,22 +5012,32 @@ export class Show {
   }
 
   /**
-   * The round's songs in slots (pace.ts slotSongs): its expected songs, with the first plays among those whose slots
-   * count towards its end (all but the last, whose landing ends it).
+   * The round's slots in seconds as the engine lands them (pace.ts slotsSec, gapsOf): its expected songs, with the first
+   * plays among those whose slots count towards its end (all but the last, whose landing ends it), and its valid cards.
    */
-  roundSlots(): number {
-    const songs = roundSongs(this.round.kind, SCHEDULE, this.expectedSongs);
-    return slotSongs(songs, this.firstPlaysIn(0, songs - 1));
+  roundSlotsSec(): number {
+    const songs = this.roundSongsNow();
+    return slotsSec({ pace: this.game.pace, songs, firstPlays: this.firstPlaysIn(0, songs - 1), gaps: gapsOf(this.round.kind, { pace: this.game.pace, auto: !this.game.paceLocked, cards: this.roundCards() }) });
   }
 
-  /** A round's length from its start, as its target: the Queue just drawn and the songs played before it. */
-  roundTargetSec(kind: RoundKind): number {
-    return roundLengthSec({ pace: this.game.pace, kind, firstPlays: this.firstPlaysIn(0, roundSongs(kind, SCHEDULE) - 1) });
+  /** The round in play's valid cards in play: its songs when its Queue has no Bingo yet, and its slots' gaps (gapsOf). */
+  roundCards(): number {
+    return this.phaseModel.valid.length;
+  }
+
+  /** The round in play's expected songs (pace.ts roundSongs): its Queue's exact count, else from its cards. */
+  roundSongsNow(): number {
+    return roundSongs(this.round.kind, SCHEDULE, this.expectedSongs, this.roundCards());
+  }
+
+  /** A round's length from its start, as its target: the Queue just drawn, the songs played before it, its cards. */
+  roundTargetSec(kind: RoundKind, cards: number): number {
+    return roundLengthSec({ pace: this.game.pace, auto: !this.game.paceLocked, kind, firstPlays: this.firstPlaysIn(0, roundSongs(kind, SCHEDULE, null, cards) - 1), cards });
   }
 
   /** First plays among the songs whose slots are still to come: the one playing to the second-to-last expected. */
   firstPlaysLeft(): number {
-    return this.firstPlaysIn(this.position, roundSongs(this.round.kind, SCHEDULE, this.expectedSongs) - 1);
+    return this.firstPlaysIn(this.position, this.roundSongsNow() - 1);
   }
 
   /**
@@ -5032,7 +5048,7 @@ export class Show {
    */
   poolsLeft(): Record<string, { songs: number; unplayed: number }> {
     const played = this.outOfPlay() || this.roundEnded();
-    const end = played ? (this.roundInJournal ? this.position + 1 : 0) : roundSongs(this.round.kind, SCHEDULE, this.expectedSongs);
+    const end = played ? (this.roundInJournal ? this.position + 1 : 0) : this.roundSongsNow();
     const thisRound = new Set(this.queue.slice(0, end));
     const out: Record<string, { songs: number; unplayed: number }> = {};
     for (const id of this.catalog.keys()) {
@@ -5059,7 +5075,7 @@ export class Show {
     const after = plan?.rounds.filter((r) => r.number > this.round.number) ?? [];
     return scheduleEstimate({
       nowMs,
-      round: { ...this.round, targetEndMs: this.round.targetEndMs + 1000 * this.targetShiftSec, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft(), pool: this.round.pool },
+      round: { ...this.round, targetEndMs: this.round.targetEndMs + 1000 * this.targetShiftSec, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft(), pool: this.round.pool, cards: this.roundCards() },
       game: {},
       position: this.position,
       pace: this.game.pace,
@@ -5083,6 +5099,7 @@ export class Show {
     return {
       kinds: after.map((r) => r.kind),
       pools: after.map((r) => this.roundPool(r.cardType || defaultCardType(r.kind), roundSide(r)) ?? DEFAULT_POOL),
+      cards: after.map((r) => this.validCountOf(r.cardType || defaultCardType(r.kind), roundSide(r))),
       intervalSec: this.intervalSec(),
       throwsSec: (plan.schedule.throws ?? []).filter((b) => b.afterRound >= from && b.afterRound < last).reduce((sum, b) => sum + 60 * b.minutes - this.intervalSec(), 0),
     };
@@ -5113,7 +5130,7 @@ export class Show {
     const after = this.plan?.rounds.filter((r) => r.number > next.number) ?? [];
     return scheduleEstimate({
       nowMs: startMs,
-      round: { number: next.number, kind: next.kind, targetEndMs: null, songs: null, firstPlays: null, pool: this.roundPool(next.cardType, next.side) ?? DEFAULT_POOL },
+      round: { number: next.number, kind: next.kind, targetEndMs: null, songs: null, firstPlays: null, pool: this.roundPool(next.cardType, next.side) ?? DEFAULT_POOL, cards: this.validCountOf(next.cardType, next.side) },
       game: {},
       position: -1,
       pace: this.game.pace,
@@ -5139,7 +5156,7 @@ export class Show {
 
   updateNudge() {
     const { roundDriftSec } = this.schedule();
-    this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), auto: !this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft() });
+    this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), auto: !this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft(), cards: this.roundCards() });
   }
 
   /** `decodeAt`: a landing's, whose new decodes wait until it is past (ENGINE.decodeAfterLandingSec). Nothing once the
@@ -5185,6 +5202,19 @@ export class Show {
   /** The round in play has its Bingo (in the Desgraciat round, its last card standing): no song of it comes (F73). */
   roundEnded(): boolean {
     return this.roundInJournal && this.winners.some((w) => w.round === this.round.number && (w.kind === 'bingo' || w.kind === 'standing') && w.atMs >= this.round.startedAtMs);
+  }
+
+  /** The cards in play valid for a round of this card type and side, for the Schedule's rounds to come (their songs and
+   * gaps); kept per cards in play. */
+  validCountOf(cardType: string, side: number): number {
+    const key = `${this.cardsInPlayText}|${cardType}|${side}`;
+    let count = this.cardsFor.get(key);
+    if (count === undefined) {
+      if (this.cardsFor.size > 64) this.cardsFor.clear();
+      count = validCards(this.allCards, this.cardsInPlay, cardType, side).length;
+      this.cardsFor.set(key, count);
+    }
+    return count;
   }
 
   /** The cards in play valid for a round of `round`'s card type and side (out of play, the round after's). */

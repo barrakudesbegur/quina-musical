@@ -46,22 +46,22 @@ test('auto-advance presses so landing to landing is one slot', () => {
 });
 
 test('Drift nudges stay within ±20%, only early/mid, only in Auto (never a Pace picked by hand)', () => {
-  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'early' }), 0.8);
-  assert.equal(driftNudge({ driftSec: -600, position: 10, pace: 14, phase: 'mid' }), 1.2);
-  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'late' }), 1);
-  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'early', auto: false }), 1);
-  const small = driftNudge({ driftSec: 30, position: 10, pace: 14, phase: 'early' });
+  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'early', cards: 0 }), 0.8);
+  assert.equal(driftNudge({ driftSec: -600, position: 10, pace: 14, phase: 'mid', cards: 0 }), 1.2);
+  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'late', cards: 0 }), 1);
+  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'early', auto: false, cards: 0 }), 1);
+  const small = driftNudge({ driftSec: 30, position: 10, pace: 14, phase: 'early', cards: 0 });
   assert.ok(small < 1 && small > 0.9);
 });
 
 test('schedule: a round started on its target has no Drift, and later rounds add up', () => {
   const nowMs = 1_000_000;
   const pace = PACE.defaultSec;
-  const round = { number: 1, targetEndMs: nowMs + 1000 * roundLengthSec({ pace }) };
-  const later = { kinds: ['normal', 'normal'] as const, intervalSec: 150, throwsSec: 0 };
+  const round = { number: 1, targetEndMs: nowMs + 1000 * roundLengthSec({ pace, auto: true, cards: 0 }), cards: 0 };
+  const later = { kinds: ['normal', 'normal'] as const, cards: [0, 0], intervalSec: 150, throwsSec: 0 };
   const est = scheduleEstimate({ nowMs, round, game: {}, position: -1, pace, phase: 'early', lineConfirmed: false, later: { ...later, kinds: [...later.kinds] } });
-  assert.ok(Math.abs(est.roundDriftSec) < 0.05 * roundLengthSec({ pace }), `drift ${est.roundDriftSec}`);
-  assert.ok(est.gameEndMs > est.roundEndMs + 2 * 1000 * roundLengthSec({ pace: 14 }));
+  assert.ok(Math.abs(est.roundDriftSec) < 0.05 * roundLengthSec({ pace, auto: true, cards: 0 }), `drift ${est.roundDriftSec}`);
+  assert.ok(est.gameEndMs > est.roundEndMs + 2 * 1000 * roundLengthSec({ pace: 14, auto: true, cards: 0 }));
   assert.equal(est.gameDriftSec, null);
 });
 
@@ -86,20 +86,20 @@ test('auto-advance lands on the phrase boundary nearest the slot: 8 bars first, 
 
 test('the Schedule follows the plan: each round by its kind, the planned Interval, and the breaks still to come', () => {
   const nowMs = 1_700_000_000_000;
-  const round = { number: 2, targetEndMs: null };
+  const round = { number: 2, targetEndMs: null, cards: 0 };
   const base = { nowMs, round, game: {}, position: 9, pace: 14, phase: 'early', lineConfirmed: false } as const;
   // Without a plan only the round in play counts (the night's rounds are the plan's, whats-left 1.2).
   const bare = scheduleEstimate(base);
   assert.equal(bare.gameEndMs, bare.roundEndMs);
-  const none = scheduleEstimate({ ...base, later: { kinds: ['normal', 'normal'], intervalSec: 150, throwsSec: 0 } });
+  const none = scheduleEstimate({ ...base, later: { kinds: ['normal', 'normal'], cards: [0, 0], intervalSec: 150, throwsSec: 0 } });
   assert.ok(none.gameEndMs > bare.gameEndMs + 2 * 150_000, 'two normal rounds and their Intervals');
-  const withBreak = scheduleEstimate({ ...base, later: { kinds: ['normal', 'normal'], intervalSec: 150, throwsSec: 300 } });
+  const withBreak = scheduleEstimate({ ...base, later: { kinds: ['normal', 'normal'], cards: [0, 0], intervalSec: 150, throwsSec: 300 } });
   assert.equal(withBreak.gameEndMs - none.gameEndMs, 300_000, 'a 5-minute break moves the end 5 minutes');
-  const desgraciat = scheduleEstimate({ ...base, later: { kinds: ['desgraciat', 'normal'], intervalSec: 150, throwsSec: 0 } });
+  const desgraciat = scheduleEstimate({ ...base, later: { kinds: ['desgraciat', 'normal'], cards: [0, 0], intervalSec: 150, throwsSec: 0 } });
   assert.ok(desgraciat.gameEndMs < none.gameEndMs, 'a Desgraciat round is shorter');
-  assert.ok(roundLengthSec({ pace: 14, kind: 'desgraciat' }) < roundLengthSec({ pace: 14 }) * 0.6, '24 songs and no Line, against 50 songs');
+  assert.ok(roundLengthSec({ pace: 14, auto: true, kind: 'desgraciat', cards: 0 }) < roundLengthSec({ pace: 14, auto: true, cards: 0 }) * 0.6, '24 songs and no Line, against 50 songs');
   // The current round, when it is the Desgraciat: fewer songs left, no Line to check.
-  const now = scheduleEstimate({ ...base, round: { ...round, kind: 'desgraciat' }, later: { kinds: [], intervalSec: 150, throwsSec: 0 } });
+  const now = scheduleEstimate({ ...base, round: { ...round, kind: 'desgraciat' }, later: { kinds: [], cards: [], intervalSec: 150, throwsSec: 0 } });
   assert.ok(now.roundEndMs < none.roundEndMs);
   assert.equal(now.roundEndMs, now.gameEndMs, 'the last round');
 });

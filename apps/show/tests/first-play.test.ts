@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dataTest } from './support/data.ts';
 import { setup, songs, analyses, forceNewRound } from './support/harness.ts';
-import { FIRST_PLAY_FACTOR, roundLengthSec, scheduleEstimate, slotSongs } from '../engine/src/plan/pace.ts';
+import { FIRST_PLAY_FACTOR, gapsOf, roundLengthSec, scheduleEstimate, slotsSec } from '../engine/src/plan/pace.ts';
 import { FLOW, PACE, SCHEDULE } from '../engine/src/config.ts';
 import { PACE_DEFAULT_SEC, extendJournal, firstPlaySec, foldPlayed, replayJournal, type GameRecord, type JournalEntry } from '@quina/protocol';
 
@@ -17,9 +17,12 @@ test('a first play is the Pace × 22/14, one constant: the default Pace 14 s giv
   assert.equal(firstPlaySec(14), 22);
   assert.ok(Math.abs(firstPlaySec(11) - 11 * (22 / 14)) < 1e-12, 'a faster Pace scales both');
   assert.equal(FIRST_PLAY_FACTOR, 22 / 14);
-  assert.equal(slotSongs(10, 0), 10);
-  assert.ok(Math.abs(slotSongs(10, 7) * 14 - (7 * 22 + 3 * 14)) < 1e-9);
-  assert.equal(slotSongs(3, 9), slotSongs(3, 3), 'never more first plays than songs');
+  const flat = { repeat: 1, firstPlay: 1 };
+  assert.equal(slotsSec({ pace: 14, songs: 10, firstPlays: 0, gaps: flat }), 140);
+  assert.ok(Math.abs(slotsSec({ pace: 14, songs: 10, firstPlays: 7, gaps: flat }) - (7 * 22 + 3 * 14)) < 1e-9);
+  assert.equal(slotsSec({ pace: 14, songs: 3, firstPlays: 9, gaps: flat }), slotsSec({ pace: 14, songs: 3, firstPlays: 3, gaps: flat }), 'never more first plays than songs');
+  // As the engine lands them (Q40): each slot × its measured gap.
+  assert.ok(Math.abs(slotsSec({ pace: 14, songs: 10, firstPlays: 7, gaps: { repeat: 1.1, firstPlay: 1.2 } }) - (7 * 22 * 1.2 + 3 * 14 * 1.1)) < 1e-9);
 });
 
 test('foldPlayed: the round in progress joins as the next one starts, each song once, in order; the same round again replaces it', () => {
@@ -92,8 +95,9 @@ dataTest("the round's target counts its exact first plays, so a round of new son
   const songsExpected = SCHEDULE.bingoAtSong;
   const firstPlays = songsExpected - 1 - 7;
   const target = (h.show.round.targetEndMs - h.show.round.startedAtMs) / 1000;
-  assert.ok(Math.abs(target - roundLengthSec({ pace: 14, firstPlays })) < 1e-6, `target ${target.toFixed(1)} s`);
-  assert.ok(Math.abs(target - (roundLengthSec({ pace: 14 }) + firstPlays * 8)) < 1e-6, 'each first play adds 8 s');
+  assert.ok(Math.abs(target - roundLengthSec({ pace: 14, auto: true, firstPlays, cards: 0 })) < 1e-6, `target ${target.toFixed(1)} s`);
+  const gaps = gapsOf('normal', { pace: 14, auto: true, cards: 0 });
+  assert.ok(Math.abs(target - (roundLengthSec({ pace: 14, auto: true, cards: 0 }) + firstPlays * (22 * gaps.firstPlay - 14 * gaps.repeat))) < 1e-6, 'each first play adds its longer slot, as the engine lands it');
   assert.ok(Math.abs(h.show.schedule().roundDriftSec) < 1, `Drift ${h.show.schedule().roundDriftSec.toFixed(2)} s at the start`);
   // The pool's songs nobody will have played by this round's end, for the later rounds' first plays.
   assert.deepEqual(h.show.poolsLeft(), { 1: { songs: songs.length, unplayed: songs.length - songsExpected } }, 'the test songs are all pool 1');
@@ -101,13 +105,13 @@ dataTest("the round's target counts its exact first plays, so a round of new son
 
 test("later rounds expect their songs × the pool's share still unplayed as first plays, at the Pace they'll start with", () => {
   const nowMs = 1_000_000;
-  const base = { nowMs, round: { number: 1, kind: 'normal' as const, pool: '1' }, game: {}, position: -1, pace: 14, phase: 'early' };
-  const later = { kinds: ['normal', 'normal'] as const, intervalSec: 150, throwsSec: 0 };
+  const base = { nowMs, round: { number: 1, kind: 'normal' as const, pool: '1', cards: 0 }, game: {}, position: -1, pace: 14, phase: 'early' };
+  const later = { kinds: ['normal', 'normal'] as const, cards: [0, 0], intervalSec: 150, throwsSec: 0 };
   const est = scheduleEstimate({ ...base, later: { ...later, kinds: [...later.kinds] }, pools: { 1: { songs: 70, unplayed: 24 } } });
   const n = SCHEDULE.bingoAtSong;
   const f1 = (n * 24) / 70;
   const f2 = (n * (24 - f1)) / 70;
-  const expected = 2 * 150 + roundLengthSec({ pace: 14, firstPlays: f1 }) + roundLengthSec({ pace: 14, firstPlays: f2 });
+  const expected = 2 * 150 + roundLengthSec({ pace: 14, auto: true, firstPlays: f1, cards: 0 }) + roundLengthSec({ pace: 14, auto: true, firstPlays: f2, cards: 0 });
   assert.ok(Math.abs((est.gameEndMs - est.roundEndMs) / 1000 - expected) < 1e-6);
   const none = scheduleEstimate({ ...base, later: { ...later, kinds: [...later.kinds] } });
   assert.ok(est.gameEndMs > none.gameEndMs, 'new songs make the night longer');
@@ -119,5 +123,5 @@ test("later rounds expect their songs × the pool's share still unplayed as firs
   // Per pool (D178): a later round on pool 2 starts on its own unplayed songs, all of them new.
   const two = scheduleEstimate({ ...base, later: { ...later, kinds: [...later.kinds], pools: ['2', '1'] }, pools: { 1: { songs: 70, unplayed: 24 }, 2: { songs: 70, unplayed: 70 } } });
   const g1 = n, g2 = (n * 24) / 70;
-  assert.ok(Math.abs((two.gameEndMs - two.roundEndMs) / 1000 - (2 * 150 + roundLengthSec({ pace: 14, firstPlays: g1 }) + roundLengthSec({ pace: 14, firstPlays: g2 }))) < 1e-6);
+  assert.ok(Math.abs((two.gameEndMs - two.roundEndMs) / 1000 - (2 * 150 + roundLengthSec({ pace: 14, auto: true, firstPlays: g1, cards: 0 }) + roundLengthSec({ pace: 14, auto: true, firstPlays: g2, cards: 0 }))) < 1e-6);
 });

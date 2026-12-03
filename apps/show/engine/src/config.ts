@@ -197,10 +197,61 @@ export const SCHEDULE = Object.freeze({
   lineAtSong: 14,
   bingoAtSong: 46,
   desgraciatAtSong: 21,
+  /**
+   * With valid cards in play but no Queue yet (out of play, a later round), the songs by how many cards play it: the
+   * first Bingo at bingoSongsA − bingoSongsB × ln(cards), the last card standing at standingSongsA + standingSongsB ×
+   * ln(cards) (more cards: a Bingo sooner, the last card standing later). Fitted on 300 tie-free Shuffles of 2026's pools
+   * and temporary cards at each of 30–399 normal and 20–300 especial cards (4 Dec 2026): within 0.4 songs of each mean
+   * (sd about 4 songs a round, 3 for the last card standing); at 2025's 190 and 151 cards they give the 46 and 21 above.
+   */
+  bingoSongsA: 64.4,
+  bingoSongsB: 3.57,
+  standingSongsA: 1.75,
+  standingSongsB: 3.85,
   /** With the songs × the round's Pace, these match 2025's twelve rounds within about 2 minutes each (tests/schedule.test.ts). */
   lineCheckSec: 100, // last year 70–134 s
   bingoCheckSec: 150, // check plus finish, last year 85–220 s
   intervalSec: BREAK_GUIDE_SEC, // about 2.5 min (the cloud rebuilds a Break's countdown with it too)
+});
+
+/** How much longer the engine lands a round's slots than their nominal length (pace.ts gapsOf), for one kind of round. */
+export interface GapRow {
+  /** A repeat's slot (the Pace) in a normal or special round. */
+  repeat: number;
+  /** A first play's slot (the Pace × 22/14, D174) in a normal or special round. */
+  firstPlay: number;
+  /** Any slot in a Desgraciat round: with cards, almost every landing probably takes a card out, so the completion's
+   * stretch is the rule. */
+  standing: number;
+}
+
+/**
+ * How much longer the engine lands its songs than their nominal slots, so the Schedule counts the engine's own pace (Q40:
+ * "The time predictions have to be accurate"): the phrase alignment (an automatic Next lands on a 4- or 8-bar boundary
+ * near the slot, so the gap depends on the Pace), and with valid cards in play (`cards`; `none` without: no Phase, D335)
+ * the late and final Phases' stretch (PACE.timing) and a probable completion's (PACE.completionStretch). By hand, for the
+ * Pace picked (linear between the presets, the end ones beyond); in «Auto», at its default, with the Drift nudge acting
+ * (its early stretching makes Auto's rounds 5–10% longer than the same Pace by hand). Fitted on the engine itself (4 Dec
+ * 2026): simulated 2026 nights with the real 12-round plan and pools and the temporary cards, a Line confirmed as soon as
+ * one is there; per round, actual ≈ the repeats' and first plays' nominal seconds × these, within 11–17 s (one sd) at 11
+ * and 14 s, 30–45 s at 18–30 s. 5 nights a Pace by hand (none or 331 cards), 20 in Auto (0, 161, 331, 600 cards).
+ * Recalibrate after any change to the Pace's timing or the phrase alignment (apps/show/README.md › Schedule).
+ */
+export const SCHEDULE_GAPS: {
+  readonly byHand: readonly { readonly pace: number; readonly cards: GapRow; readonly none: GapRow }[];
+  readonly auto: { readonly cards: GapRow; readonly none: GapRow };
+} = Object.freeze({
+  byHand: [
+    { pace: 11, cards: { repeat: 1.179, firstPlay: 1.045, standing: 1.737 }, none: { repeat: 1.11, firstPlay: 0.963, standing: 1.104 } },
+    { pace: 14, cards: { repeat: 1.107, firstPlay: 1.067, standing: 1.604 }, none: { repeat: 1.073, firstPlay: 0.978, standing: 1.085 } },
+    { pace: 18, cards: { repeat: 1.027, firstPlay: 1.062, standing: 1.528 }, none: { repeat: 0.943, firstPlay: 1.009, standing: 0.94 } },
+    { pace: 22, cards: { repeat: 1.067, firstPlay: 1.026, standing: 1.532 }, none: { repeat: 0.984, firstPlay: 0.948, standing: 0.967 } },
+    { pace: 30, cards: { repeat: 1.029, firstPlay: 0.988, standing: 1.457 }, none: { repeat: 0.967, firstPlay: 0.926, standing: 0.978 } },
+  ],
+  auto: {
+    cards: { repeat: 1.164, firstPlay: 1.189, standing: 1.559 },
+    none: { repeat: 1.066, firstPlay: 0.973, standing: 1.066 },
+  },
 });
 
 export const HOLD = Object.freeze({

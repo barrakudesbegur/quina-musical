@@ -8,8 +8,7 @@ import {
   type CardTypeSides, type JournalEntry,
 } from '@quina/protocol';
 import { cardFace, validCards, type PrintedCard } from '../engine/src/game/cards.ts';
-import { FLOW, SCHEDULE } from '../engine/src/config.ts';
-import { roundSongs } from '../engine/src/plan/pace.ts';
+import { FLOW } from '../engine/src/config.ts';
 import { seededRandom } from '../engine/src/rng.ts';
 import { dataTest } from './support/data.ts';
 import { setup, songs, type Harness, forceNewRound } from './support/harness.ts';
@@ -232,7 +231,7 @@ dataTest('first plays are the Game\'s (D174, D268): a shared song played in a po
   assert.ok(shared.every((id) => playedInRound1.includes(id)));
   // Each pool's unplayed songs: those no round has played or will have by this round's expected end.
   const unplayed = (pool: Set<number>) => {
-    const thisRound = new Set(h.show.queue.slice(0, roundSongs(h.show.round.kind, SCHEDULE, h.show.expectedSongs)));
+    const thisRound = new Set(h.show.queue.slice(0, h.show.roundSongsNow()));
     return [...pool].filter((id) => h.show.isFirstPlay(id) && !thisRound.has(id)).length;
   };
   let left = h.show.poolsLeft();

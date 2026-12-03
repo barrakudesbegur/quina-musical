@@ -1,10 +1,11 @@
 // Pace, Spin length, auto-advance timing, and a basic Schedule estimate with Drift. Pure functions, tested
 // in Node. Terms follow GLOSSARY.md: the Pace is the target time from one landing to the next; the Spin
 // takes about half of it (3–11 s); late phases may stretch a song's slot by up to about 50%. The Pace is a
-// repeat's slot: a song's first play in the Game gets FIRST_PLAY_FACTOR times it (D174, D175).
+// repeat's slot: a song's first play in the Game gets FIRST_PLAY_FACTOR times it (D174, D175). The Schedule counts
+// each slot as the engine lands it (gapsOf, config.ts SCHEDULE_GAPS), not as its nominal length.
 import { firstPlaySec, isPhaseName, type RoundKind } from '@quina/protocol';
-import { PACE, SCHEDULE } from '../config.ts';
-import type { PhaseTiming } from '../config.ts';
+import { PACE, SCHEDULE, SCHEDULE_GAPS } from '../config.ts';
+import type { GapRow, PhaseTiming } from '../config.ts';
 import type { Timeline } from './timeline.ts';
 
 /** The Schedule's numbers (config.ts SCHEDULE); tests may pass their own. */
@@ -16,12 +17,53 @@ export const PACE_LIMITS = PACE.limits;
 export const SCHEDULE_DEFAULTS = SCHEDULE;
 /** A first play's slot over a repeat's (22/14, D175). */
 export const FIRST_PLAY_FACTOR = firstPlaySec(1);
-/**
- * Songs counted in slots: each first play is FIRST_PLAY_FACTOR repeats long. `firstPlays` are those among the `songs`
- * whose slots are still to come.
- */
-export const slotSongs = (songs: number, firstPlays: number): number => songs + Math.min(Math.max(0, firstPlays), songs) * (FIRST_PLAY_FACTOR - 1);
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+
+/** How much longer the engine lands a repeat's and a first play's slot than its nominal length (config.ts SCHEDULE_GAPS). */
+export interface Gaps {
+  repeat: number;
+  firstPlay: number;
+}
+
+/** How the engine plays a round's Pace: «Auto» (its default, with the Drift nudge) or picked by hand, and its valid cards. */
+export interface PaceMode {
+  pace: number;
+  auto: boolean;
+  cards: number;
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/**
+ * A round's gaps (config.ts SCHEDULE_GAPS): «Auto»'s, else the Pace picked by hand's (linear between the measured Paces);
+ * with valid cards in play its Phases climb and stretch its slots (a Desgraciat round's far more: its cards fall), with
+ * none there is no Phase (D335), only the phrase alignment.
+ */
+export function gapsOf(kind: RoundKind, { pace, auto, cards }: PaceMode, table = SCHEDULE_GAPS): Gaps {
+  const pick = (row: { cards: GapRow; none: GapRow }): GapRow => (cards > 0 ? row.cards : row.none);
+  let row: GapRow;
+  if (auto) row = pick(table.auto);
+  else {
+    const rows = table.byHand;
+    const i = rows.findIndex((r) => r.pace >= pace);
+    if (i <= 0) row = pick(rows[i === 0 ? 0 : rows.length - 1]!);
+    else {
+      const lo = pick(rows[i - 1]!), hi = pick(rows[i]!);
+      const t = (pace - rows[i - 1]!.pace) / (rows[i]!.pace - rows[i - 1]!.pace);
+      row = { repeat: lerp(lo.repeat, hi.repeat, t), firstPlay: lerp(lo.firstPlay, hi.firstPlay, t), standing: lerp(lo.standing, hi.standing, t) };
+    }
+  }
+  return kind === 'desgraciat' ? { repeat: row.standing, firstPlay: row.standing } : { repeat: row.repeat, firstPlay: row.firstPlay };
+}
+
+/**
+ * Seconds for `songs` slots as the engine lands them: `firstPlays` of them a song's first play (D174, the Pace × 22/14),
+ * the rest repeats, each × its gap.
+ */
+export function slotsSec({ pace, songs, firstPlays, gaps }: { pace: number; songs: number; firstPlays: number; gaps: Gaps }): number {
+  const first = clamp(firstPlays, 0, songs);
+  return (songs - first) * pace * gaps.repeat + first * firstPlaySec(pace) * gaps.firstPlay;
+}
 /** An unknown phase name times like early. */
 const timingOf = (phase: string): PhaseTiming => (isPhaseName(phase) ? PACE.timing[phase] : PACE.timing.early);
 
@@ -131,33 +173,39 @@ export function pressAfterHold({ now, pace, phase, nudge = 1 }: PaceArgs & { now
 
 /**
  * Songs a round of this kind is expected to last: `songs` when its Queue and cards in play are known (the Queue
- * index of its first Bingo or last card standing, plus one), else the config's typical count (a Desgraciat round
- * ends far sooner, and has no Line to check).
+ * index of its first Bingo or last card standing, plus one); else, from its valid `cards` in play, where a Shuffle's
+ * first Bingo or last card standing falls on average (SCHEDULE.bingoSongs*, standingSongs*); with none, the config's
+ * typical count (a Desgraciat round ends far sooner, and has no Line to check).
  */
-export const roundSongs = (kind: RoundKind, cfg: ScheduleConfig = SCHEDULE, songs: number | null = null): number =>
-  songs ?? (kind === 'desgraciat' ? cfg.desgraciatAtSong : cfg.bingoAtSong);
-const roundChecksSec = (kind: RoundKind, cfg: ScheduleConfig, lineConfirmed = false) =>
+export function roundSongs(kind: RoundKind, cfg: ScheduleConfig, songs: number | null, cards: number): number {
+  if (songs != null) return songs;
+  if (cards <= 0) return kind === 'desgraciat' ? cfg.desgraciatAtSong : cfg.bingoAtSong;
+  const n = kind === 'desgraciat' ? cfg.standingSongsA + cfg.standingSongsB * Math.log(cards) : cfg.bingoSongsA - cfg.bingoSongsB * Math.log(cards);
+  return Math.max(2, n);
+}
+/** A round's Checks: its Line's (none in a Desgraciat round, nor once the Line is confirmed) and its Bingo's. */
+export const roundChecksSec = (kind: RoundKind, cfg: ScheduleConfig = SCHEDULE, lineConfirmed = false) =>
   (kind === 'desgraciat' || lineConfirmed ? 0 : cfg.lineCheckSec) + cfg.bingoCheckSec;
 
 /**
- * Expected seconds until the current round ends, from the Queue position (index of the last landed song).
+ * Expected seconds until the current round ends, from the Queue position (index of the last landed song): its slots to
+ * come as the engine lands them (gapsOf: «Auto» or by hand, `cards` valid in play), bent by the Drift nudge, and its Checks.
  * `firstPlays`: first plays among the songs whose slots are still to come (the one playing to the second-to-last).
  */
-export function roundRemainingSec({ position, pace, phase = 'early', lineConfirmed = false, kind = 'normal', songs = null, firstPlays = 0, cfg = SCHEDULE, nudge = 1 }: {
-  position: number; pace: number; phase?: string; lineConfirmed?: boolean; kind?: RoundKind; songs?: number | null; firstPlays?: number; cfg?: ScheduleConfig; nudge?: number;
+export function roundRemainingSec({ position, pace, auto, lineConfirmed = false, kind = 'normal', songs = null, firstPlays = 0, cards, cfg = SCHEDULE, nudge = 1 }: {
+  position: number; pace: number; auto: boolean; lineConfirmed?: boolean; kind?: RoundKind; songs?: number | null; firstPlays?: number; cards: number; cfg?: ScheduleConfig; nudge?: number;
 }): number {
   const landed = position + 1;
-  const songsLeft = Math.max(2, roundSongs(kind, cfg, songs) - landed);
-  const slot = slotSec({ pace, phase: 'early', nudge }) * 0.75 + slotSec({ pace, phase, nudge }) * 0.25;
-  return slotSongs(songsLeft, firstPlays) * slot + roundChecksSec(kind, cfg, lineConfirmed);
+  const songsLeft = Math.max(2, roundSongs(kind, cfg, songs, cards) - landed);
+  return slotsSec({ pace, songs: songsLeft, firstPlays, gaps: gapsOf(kind, { pace, auto, cards }) }) * nudge + roundChecksSec(kind, cfg, lineConfirmed);
 }
 
 /**
- * A whole round from its first song, at a given Pace (the round's target, and later rounds). `firstPlays`: its songs
- * that are first plays in the Game (D174), each with the longer slot.
+ * A whole round from its first song, at a given Pace (the round's target, and later rounds), as the engine plays it
+ * (gapsOf: «Auto» or by hand, `cards` valid in play). `firstPlays`: its songs that are first plays in the Game (D174).
  */
-export function roundLengthSec({ pace, kind = 'normal', songs = null, firstPlays = 0, cfg = SCHEDULE }: { pace: number; kind?: RoundKind; songs?: number | null; firstPlays?: number; cfg?: ScheduleConfig }): number {
-  return slotSongs(roundSongs(kind, cfg, songs), firstPlays) * pace + roundChecksSec(kind, cfg);
+export function roundLengthSec({ pace, auto, kind = 'normal', songs = null, firstPlays = 0, cards, cfg = SCHEDULE }: { pace: number; auto: boolean; kind?: RoundKind; songs?: number | null; firstPlays?: number; cards: number; cfg?: ScheduleConfig }): number {
+  return slotsSec({ pace, songs: roundSongs(kind, cfg, songs, cards), firstPlays, gaps: gapsOf(kind, { pace, auto, cards }) }) + roundChecksSec(kind, cfg);
 }
 
 /**
@@ -187,6 +235,8 @@ export interface LaterRounds {
   kinds: readonly RoundKind[];
   /** Each later round's pool (D178), as `kinds`; without it, every later round plays the current round's pool. */
   pools?: readonly string[];
+  /** Each later round's valid cards in play (its card type's and side's), as `kinds`: its songs and gaps. */
+  cards: readonly number[];
   intervalSec: number;
   throwsSec: number;
 }
@@ -199,7 +249,7 @@ export interface ScheduleArgs extends PaceArgs {
    * among the songs whose slots are still to come (roundRemainingSec); null when the round has no Queue yet (out of play),
    * to expect them from its pool.
    */
-  round: { number: number; kind?: RoundKind; targetEndMs?: number | null; songs?: number | null; firstPlays?: number | null; pool?: string };
+  round: { number: number; kind?: RoundKind; targetEndMs?: number | null; songs?: number | null; firstPlays?: number | null; pool?: string; cards: number };
   game: { targetEndMs?: number | null };
   position: number;
   lineConfirmed?: boolean;
@@ -218,7 +268,7 @@ export interface ScheduleArgs extends PaceArgs {
  * null: the coming round at the doors or in a Break) expects its first plays from its pool as a later round does, and
  * uses them up before the rounds after it (Q40: "The time predictions have to be accurate").
  */
-export function scheduleEstimate({ nowMs, round, game, position, pace, phase, lineConfirmed = false, auto = true, later: plan = null, pools = null, cfg = SCHEDULE, nudge = 1 }: ScheduleArgs): ScheduleEstimate {
+export function scheduleEstimate({ nowMs, round, game, position, pace, lineConfirmed = false, auto = true, later: plan = null, pools = null, cfg = SCHEDULE, nudge = 1 }: ScheduleArgs): ScheduleEstimate {
   // Each pool's unplayed songs, used up round by round as the rounds on it play.
   const unplayed = new Map(Object.entries(pools ?? {}).map(([id, p]) => [id, Math.max(0, Math.min(p.unplayed, p.songs))]));
   /** A round of `songs` on pool `id` with no Queue yet: its expected first plays, the pool's unplayed share of its songs
@@ -231,13 +281,17 @@ export function scheduleEstimate({ nowMs, round, game, position, pace, phase, li
     unplayed.set(id, left - firstPlays);
     return firstPlays;
   };
-  const firstPlays = round.firstPlays === null ? expectFirstPlays(roundSongs(round.kind ?? 'normal', cfg, round.songs), round.pool) : (round.firstPlays ?? 0);
-  const roundEndMs = nowMs + 1000 * roundRemainingSec({ position, pace, phase, lineConfirmed, kind: round.kind, songs: round.songs, firstPlays, cfg, nudge });
+  const firstPlays = round.firstPlays === null ? expectFirstPlays(roundSongs(round.kind ?? 'normal', cfg, round.songs ?? null, round.cards), round.pool) : (round.firstPlays ?? 0);
+  const roundEndMs = nowMs + 1000 * roundRemainingSec({ position, pace, auto, lineConfirmed, kind: round.kind, songs: round.songs, firstPlays, cards: round.cards, cfg, nudge });
   // Each later round at the Pace it starts with: «Auto»'s default, else the Pace picked by hand, which stays (Q35).
   const kinds = plan?.kinds ?? [];
   const laterPace = auto ? PACE.defaultSec : pace;
   const later = kinds.reduce(
-    (sec, kind, i) => sec + (plan?.intervalSec ?? 0) + roundLengthSec({ pace: laterPace, kind, firstPlays: expectFirstPlays(roundSongs(kind, cfg), plan?.pools?.[i] ?? round.pool), cfg }),
+    (sec, kind, i) => {
+      const cards = plan?.cards[i] ?? round.cards;
+      const firstPlays = expectFirstPlays(roundSongs(kind, cfg, null, cards), plan?.pools?.[i] ?? round.pool);
+      return sec + (plan?.intervalSec ?? 0) + roundLengthSec({ pace: laterPace, auto, kind, firstPlays, cards, cfg });
+    },
     plan ? plan.throwsSec : 0,
   );
   const gameEndMs = roundEndMs + 1000 * later;
@@ -253,10 +307,10 @@ export function scheduleEstimate({ nowMs, round, game, position, pace, phase, li
  * How much to stretch (>1) or squeeze (<1) the coming slots to recover the Drift over the rest of the
  * round. Only early and mid phases are nudged, and only in «Auto»: a Pace picked by hand never changes by itself (Q35).
  */
-export function driftNudge({ driftSec, position, pace, phase, auto = true, kind = 'normal', songs = null, firstPlays = 0, cfg = SCHEDULE }: {
-  driftSec: number; position: number; pace: number; phase: string; auto?: boolean; kind?: RoundKind; songs?: number | null; firstPlays?: number; cfg?: ScheduleConfig;
+export function driftNudge({ driftSec, position, pace, phase, auto = true, kind = 'normal', songs = null, firstPlays = 0, cards, cfg = SCHEDULE }: {
+  driftSec: number; position: number; pace: number; phase: string; auto?: boolean; kind?: RoundKind; songs?: number | null; firstPlays?: number; cards: number; cfg?: ScheduleConfig;
 }): number {
   if (!auto || !timingOf(phase).nudge || !Number.isFinite(driftSec)) return 1;
-  const songsLeft = Math.max(4, roundSongs(kind, cfg, songs) - (position + 1));
-  return clamp(1 - driftSec / (slotSongs(songsLeft, firstPlays) * pace), PACE.nudgeLimits[0], PACE.nudgeLimits[1]);
+  const songsLeft = Math.max(4, roundSongs(kind, cfg, songs, cards) - (position + 1));
+  return clamp(1 - driftSec / slotsSec({ pace, songs: songsLeft, firstPlays, gaps: gapsOf(kind, { pace, auto, cards }) }), PACE.nudgeLimits[0], PACE.nudgeLimits[1]);
 }
