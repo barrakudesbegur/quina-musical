@@ -371,13 +371,27 @@ test('a table link opened as the app starts waits for the tables on their way: a
   assert.equal(s.fake.named('listTables').length, 1, 'one reading');
 });
 
+test('the way to pay now (D500): kept on the phone, back after a reload, shared by every page', async () => {
+  const s = await started(setup());
+  assert.equal(s.store.payMethod, null, 'none yet: the default');
+  s.store.setPayMethod('card');
+  assert.equal(s.store.payMethod, 'card');
+  assert.equal(JSON.parse(s.storage.getItem(ORDERING_KEY) ?? '{}').payMethod, 'card');
+  const again = setup({}, { storage: s.storage });
+  assert.equal(again.store.payMethod, 'card', 'the next visit starts on it');
+  again.store.setPayMethod('googlePay');
+  assert.equal(setup({}, { storage: s.storage }).store.payMethod, 'googlePay');
+});
+
 test('«Esborrar dades»: the carts, the customer and its cookie copy go', async () => {
   const cookies = new FakeCookies();
   const s = await started(setup({}, { storage: withToken(), cookies }));
   s.store.add(beer);
+  s.store.setPayMethod('card');
   s.store.wipe();
   assert.equal(s.store.customer, null);
   assert.equal(s.store.cart.length, 0);
+  assert.equal(s.store.payMethod, null, 'the way to pay goes too (D500)');
   assert.equal(s.storage.getItem(ORDERING_KEY), null);
   assert.match(cookies.writes.at(-1) ?? '', /^quina_ct=; Max-Age=0/);
 });

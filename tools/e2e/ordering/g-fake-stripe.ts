@@ -60,8 +60,12 @@ export function fakeStripeScript(mockBase: string): string {
           // A plain element, not a <button>: the real one is in Stripe's iframe, where the page's styles never reach.
           const button = document.createElement('div');
           button.setAttribute('role', 'button');
-          button.textContent = kind === 'applePay' ? 'Apple Pay (stand-in)' : 'Google Pay (stand-in)';
+          // The words as the brand draws its button type in Spanish (the app's Stripe locale): « Pagar con … », or the mark alone.
+          const type = options?.buttonType?.[kind] ?? 'plain';
+          const brand = kind === 'applePay' ? 'Apple Pay' : 'Google Pay';
+          button.textContent = (type === 'plain' ? brand : (type === 'check-out' || type === 'pay' ? 'Pagar con ' : type + ' · ') + brand) + ' (stand-in)';
           button.dataset.fakeWallet = kind;
+          button.dataset.buttonType = type;
           button.style.cssText = 'width:100%;height:' + (options?.buttonHeight ?? 44) + 'px;border-radius:' + (group.options.appearance?.variables?.borderRadius ?? '4px') + ';background:#fff;color:#000;font:600 18px/1 system-ui;border:0;display:grid;place-items:center;cursor:pointer';
           button.onclick = () => {
             let opened = null;

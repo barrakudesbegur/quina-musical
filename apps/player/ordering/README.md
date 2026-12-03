@@ -129,7 +129,7 @@ wallet, one for the card form). `pay/flow.svelte.ts` (`PayFlow`) is one order's 
 Checkout Element (`flow.wallets` says which work here; `flow.walletSlots` mounts them), the card form, paying at
 handover, and a failed payment paid again through `createOnlinePayment`, never a second order. `logic/pay-method.ts`
 (pure) lists «Com pagues?»'s methods and picks the default (Apple Pay, else Google Pay, else the card); the store's
-`payMethod` (`setPayMethod`) is the player's pick this visit, in memory only. **An order awaiting payment** (the Order page) mounts
+`payMethod` (`setPayMethod`) is the player's last pick, kept on the phone (`OrderingData.payMethod`, D500). **An order awaiting payment** (the Order page) mounts
 `components/PayOrder.svelte` with `{ store, host, orderId, amountCents }` (`amountCents`: `order.money.balanceCents`): the
 «Com pagues?» (`PayMethodCards`), the picked wallet's button or ours, the card form, the legal lines, the failure,
 «Paga · 14,00 €»; paid, the store's

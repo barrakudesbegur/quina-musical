@@ -43,16 +43,23 @@ export function stripeFonts(files: readonly FontFile[], base: string): CustomFon
 export const WALLET_BUTTON_HEIGHT = 55;
 
 /**
+ * The wallets' worded buttons (D501, the user, 4 Dec: "Spanish as a fallback if fine"): both say «Pagar con …», Apple's
+ * `check-out` and Google's `pay` (Apple has no `pay` type). Stripe passes the wallet its Elements' locale, Spanish here
+ * (stripe.ts: Stripe.js offers Catalan only as a beta locale), so the phone shows «Pagar con» and the brand's mark:
+ * «Pagar con Apple Pay» / «Pagar con Google Pay».
+ */
+export const WALLET_BUTTON_TYPES = { applePay: 'check-out', googlePay: 'pay' } as const;
+
+/**
  * One wallet's Express Checkout Element (§ 7.1): only that wallet (so its own button is the one shown when the player
- * picks it, and its availability is its own), every other method off; the wallet's plain button (its mark alone: no
- * words in another language beside our Catalan, § 7.1), white on the night ground (Apple: "Use on dark-color
- * backgrounds"; Google: "Use light buttons on dark or colorful backgrounds"), as tall as Stripe allows; the seller's
- * name on the sheet.
+ * picks it, and its availability is its own), every other method off; the wallet's worded button (WALLET_BUTTON_TYPES),
+ * white on the night ground (Apple: "Use on dark-color backgrounds"; Google: "Use light buttons on dark or colorful
+ * backgrounds"), as tall as Stripe allows; the seller's name on the sheet.
  */
 export function walletOptions(kind: WalletKind, businessName: string | null): StripeExpressCheckoutElementOptions {
   const only = (wallet: WalletKind): 'auto' | 'never' => (wallet === kind ? 'auto' : 'never');
   return {
-    buttonType: { applePay: 'plain', googlePay: 'plain' },
+    buttonType: { ...WALLET_BUTTON_TYPES },
     buttonTheme: { applePay: 'white', googlePay: 'white' },
     buttonHeight: WALLET_BUTTON_HEIGHT,
     paymentMethods: { applePay: only('applePay'), googlePay: only('googlePay'), link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },

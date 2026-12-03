@@ -23,10 +23,10 @@ test('the Elements groups: the deferred-intent flow with the amount shown, EUR, 
   assert.equal('paymentMethodTypes' in options || 'allowedPaymentMethodTypes' in options, false, "an allowlist can't confirm comandes's automatic-methods intents");
 });
 
-test("each wallet's element: that wallet alone, its plain button, white, 55 px, every other method off, the seller's name on the sheet", () => {
+test("each wallet's element: that wallet alone, its worded button (D501), white, 55 px, every other method off, the seller's name on the sheet", () => {
   assert.equal(WALLET_BUTTON_HEIGHT, 55, "Stripe's most (40–55 px)");
   assert.deepEqual(walletOptions('applePay', 'Associació Juvenil Barrakudes'), {
-    buttonType: { applePay: 'plain', googlePay: 'plain' },
+    buttonType: { applePay: 'check-out', googlePay: 'pay' },
     buttonTheme: { applePay: 'white', googlePay: 'white' },
     buttonHeight: 55,
     paymentMethods: { applePay: 'auto', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },

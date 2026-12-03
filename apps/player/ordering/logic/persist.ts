@@ -1,13 +1,14 @@
 // What ordering keeps on the phone (UX.md § 1.3 "Remember everything", § 6), in localStorage under its own key: per
 // comandes event, the customer (token, id and proof), the cart, the order attempt's idempotency key and the order paid now
 // whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the name,
-// how they paid). A cart from the «Assaig» rehearsal never shows on the night: each event has its own (D404). The token
-// also has a cookie copy (token-cookie.ts); where to bring an order (a table or a place) is the player's data
-// (logic/storage.ts, logic/table.ts).
+// now or «En rebre-ho») and the way they last paid now (Apple Pay, Google Pay or «Targeta», D500). A cart from the
+// «Assaig» rehearsal never shows on the night: each event has its own (D404). The token also has a cookie copy
+// (token-cookie.ts); where to bring an order (a table or a place) is the player's data (logic/storage.ts, logic/table.ts).
 // Pure: the JSON in and out; the store does the I/O.
 import { CUSTOMER_PROOF_PATTERN } from '../../../../packages/comandes/customer-proof.ts';
 import { isCustomerToken, type CustomerToken, type PaymentChoice } from '../../../../packages/comandes/index.ts';
 import { isCartLine, type CartLine } from './cart.ts';
+import { isPayMethod, type PayMethod } from './pay-method.ts';
 import type { Attempt } from './place.ts';
 
 export const ORDERING_KEY = 'quina.ordering.v1';
@@ -61,11 +62,16 @@ export interface EventData {
 export interface OrderingData {
   readonly v: typeof VERSION;
   readonly checkout: CheckoutChoices;
+  /**
+   * «Com pagues?»'s last pick of a way to pay now, on this phone, for every event (D500, the user, 4 Dec; UX.md Q10);
+   * null: none yet, so the default (logic/pay-method.ts shownMethod, which also skips a wallet not offered here).
+   */
+  readonly payMethod: PayMethod | null;
   readonly events: Readonly<Record<string, EventData>>;
 }
 
 export const EMPTY_EVENT: EventData = Object.freeze({ customer: null, cart: [], attempt: null, awaiting: null, usedAtMs: 0 });
-export const emptyOrderingData = (): OrderingData => ({ v: VERSION, checkout: DEFAULT_CHECKOUT, events: {} });
+export const emptyOrderingData = (): OrderingData => ({ v: VERSION, checkout: DEFAULT_CHECKOUT, payMethod: null, events: {} });
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -133,7 +139,8 @@ export function readOrderingData(raw: string | null): OrderingData {
       if (event !== null) events[eventId] = event;
     }
   }
-  return { v: VERSION, checkout: readCheckout(json['checkout']), events };
+  const payMethod = json['payMethod'];
+  return { v: VERSION, checkout: readCheckout(json['checkout']), payMethod: isPayMethod(payMethod) ? payMethod : null, events };
 }
 
 /** One event's data. */
@@ -152,4 +159,8 @@ export function withEventData(data: OrderingData, eventId: string, patch: Partia
 
 export function withCheckout(data: OrderingData, patch: Partial<CheckoutChoices>): OrderingData {
   return { ...data, checkout: { ...data.checkout, ...patch } };
+}
+
+export function withPayMethod(data: OrderingData, payMethod: PayMethod): OrderingData {
+  return { ...data, payMethod };
 }

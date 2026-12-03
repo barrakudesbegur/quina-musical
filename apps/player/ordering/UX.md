@@ -180,7 +180,7 @@ The player's beer (order 23) was handed over; they want another and some crisps.
 | 1 | Taps «Barra» | Menú, since no order is open. At its top: «L'última: Cervesa · Repeteix» (`reorder-strip`). |
 | 2 | Taps «Repeteix» | The beer's sticker flies to the cart bar (`reorder`), and the cart bar rises: «Cistella · 1 · 3,00 €». |
 | 3 | Taps «+» on «Patates xips» | Added (`add-fly`); the total ticks to 5,00 € (`total-tick`). |
-| 4 | Taps the cart bar | The Cistella, with the table and the name from last time, and Apple Pay chosen (the method picked earlier in this visit, else the default). |
+| 4 | Taps the cart bar | The Cistella, with the table and the name from last time, and Apple Pay chosen (the method last picked on this phone where it's offered, else the default; D500). |
 | 5 | Taps the Apple Pay button | + the wallet's. |
 
 **4 taps** plus the wallet's; 3 for a plain repeat. «Repeteix» is also on every past order in Comandes (`Torna a
@@ -611,8 +611,9 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   - **The default:** Apple Pay where it works, else Google Pay where it works, else «Targeta» (Apple: "Make Apple Pay
     the primary payment option when credentials are available … you might pre-select Apple Pay"; Google: "You can
     also make it the default option"), from Stripe's own answer, never the user agent. The last choice between paying
-    now and «En rebre-ho» is kept as before (§ 6); the method picked is kept in memory for this visit (shared with an
-    order's page), not saved (Q10).
+    now and «En rebre-ho» is kept as before (§ 6), and so is the method picked (D500, Q10): shared with an order's
+    page, preselected next time where it's still offered (a wallet missing on this browser gives the default), and
+    forgotten by «Esborrar dades».
   - The marks and the line icons take one width (`--radio-card-icon-slot`), so the labels line up.
 - **The footer** (sticky, always visible, as D188's pad): the total, the legal lines, and the pay area, whose button
   follows the pick ("each method has its button"), crossfading in one place (`pay-swap`, no layout jump):
@@ -1211,7 +1212,8 @@ its own Express Checkout Element (ECE), in its own Elements group, with every ot
   so a pick never reloads an element (the ECE's `update()` can't change `paymentMethods`) and the place keeps one
   height. Paying at handover or offline, ours shows over them.
 - **The look, within the rules:**
-  - `buttonType: { applePay: 'plain', googlePay: 'plain' }`: the mark alone (Q11 asks about worded ones).
+  - `buttonType: { applePay: 'check-out', googlePay: 'pay' }` (D501, Q11): worded, both «Pagar con …» in Spanish
+    (Apple has no `pay` type; its `check-out` reads «Pagar con Apple Pay», Google's `pay` «Pagar con Google Pay»).
   - `buttonTheme: 'white'` for both, on the night ground (Apple: white is for "dark-color backgrounds", black "Don't use
     on black or dark backgrounds"; Google: "Use light buttons on dark or colorful backgrounds").
   - `buttonHeight: 55`, Stripe's most (its range is 40–55 px): the nearest to our green order button's 72 px place, so
@@ -1227,10 +1229,12 @@ its own Express Checkout Element (ECE), in its own Elements group, with every ot
     a frame of ours would read as a button in a button.
   - What we couldn't adapt: the wallet's colours, its font and words, our hard 3-D drop and pressed motion (it's in
     Stripe's iframe, which our styles never reach), and Catalan words (below).
-- **The words.** Stripe "attempt[s] to detect your customer's locale and pass it to Apple [Google Pay] so that they can
-  localize the button text", and has no `buttonLocale`. Apple's and Google's own buttons speak Catalan (`ca-ES`; `ca`),
-  but Stripe.js has no `ca` locale, and our Elements are `es` (§ 7.2), so a worded button («Pagar con GPay») could come
-  out Spanish beside our Catalan. The plain button has no words. The wallets' sheets follow the phone's language.
+- **The words.** Stripe passes the wallet its Elements' locale ("You can also specify a locale"; no `buttonLocale`):
+  Stripe.js's resolved locale goes to Apple's `<apple-pay-button locale>` and its language to Google's `buttonLocale`.
+  Our Elements are `es` (§ 7.2), so the buttons say «Pagar con Apple Pay» / «Pagar con Google Pay» (the user, 4 Dec: "Spanish
+  as a fallback if fine"). Catalan («Pagar amb Apple Pay», «Paga amb Google Pay») needs Stripe.js's `ca-ES`, a beta locale
+  (`betas: ['stripe_js_beta_locales']`; without it Stripe.js says "Contact Stripe support if you need access" and uses
+  `auto`, which on a Catalan phone is English). The wallets' sheets follow the phone's language.
 - **`click`:** `event.resolve({ lineItems, business: { name } })` immediately, with no network call ("You must call
   this function within 1 second"; Apple: "The payment sheet must be presented immediately after the user taps the Apple
   Pay button, without any interim screens or pop-ups").
@@ -1816,14 +1820,12 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
 - **Q9 · iPhone haptics.** (a) Build the tap-only tick (an invisible switch under «+», the steppers, the chips and
   «Demana»), and keep it only if it works on a real iPhone at the rehearsal. (b) No haptics on iPhones (sound and
   motion only, as today). *Recommended: (a)*.
-- **Q10 · Remembering the way to pay.** (a) Keep the method picked (Apple Pay, Google Pay, «Targeta») only while the
-  app is open; each visit starts on the phone's wallet. (b) Save it on the phone like the table and the name, so a
-  player who chose «Targeta» gets «Targeta» next time. *Recommended: (b)*: Principle 3 ("how they paid last time"),
-  and it's a one-field change; built as (a), as the brief asked.
-- **Q11 · Words on the wallet's button.** (a) The mark alone (Apple's « Pay», Google's «GPay» logo), never Spanish
-  beside our Catalan. (b) The worded button («Pay with GPay», «Order with Apple Pay»), in whatever language Stripe
-  passes the wallet: Catalan only if Stripe passes the phone's `ca`, else possibly Spanish or English. *Recommended:
-  (a)* until a Catalan iPhone and Android show what (b) gives; then it's one option to change.
+- **Q10 · Remembering the way to pay.** **Answered 4 Dec (D500):** saved on the phone like the table and the name: a
+  player who chose «Targeta» gets «Targeta» next time, a wallet only where it's still offered (else the default), and
+  «Esborrar dades» forgets it (§ 4.5).
+- **Q11 · Words on the wallet's button.** **Answered 4 Dec (D501):** the worded button, in Spanish since Stripe has no
+  public Catalan ("Spanish as a fallback if fine. or we make the button with our style and in catalan, whatever is
+  easier to make"; our own button can't open the wallet's sheet): «Pagar con Apple Pay», «Pagar con Google Pay» (§ 7.1).
 - **Q12 · The Cistella's «Com t'ho donem?» with the table map.** (a) «Te la portem» with a destination line that
   opens the table map, and «A la barra». (b) Today's three cards, with «Canviar taula» opening the map. **Answered (a)**
   (the user, 1 Dec; built, § 4.5): one place to say where you are, the same picker as Ajustos.
@@ -1902,6 +1904,13 @@ Read on 30 Nov 2026.
   "only available in Stripe.js `dahlia` and earlier"); [Stripe, finalize payments on the server](https://docs.stripe.com/payments/existing-customers?platform=web&ui=elements)
   (`elements.submit()` "shows the native payment sheet" from the Payment Element). A headless Chrome against comandes
   staging's sandbox key showed no wallet (each element answered "none"), as expected without a signed-in wallet.
+- The worded wallet buttons (read 4 Dec 2026, § 7.1): [Stripe, Express Checkout Element › button types](https://docs.stripe.com/elements/express-checkout-element)
+  ("We attempt to detect your customer's locale and pass it to Apple … You can also specify a locale"; Apple's types,
+  no `pay`; Google's `pay`); [`stripe.elements` › locale](https://docs.stripe.com/js/elements_object/create) (default
+  `auto`; the sheets "use the customer's browser or device language"); Stripe.js `endive` itself (its ECE frame sets
+  Apple's `locale` to the Elements locale and Google's `buttonLocale` to its language; `ca-ES` is listed only behind
+  the `stripe_js_beta_locales` beta). Apple's and Google's own buttons, drawn in Chrome with their SDKs at `es`, `es-ES`,
+  `ca-ES`/`ca` and `en`, gave the words above.
 - Web Push: [web.dev, Permission UX](https://web.dev/articles/push-notifications-permissions-ux);
   [WebKit, Meet Declarative Web Push](https://webkit.org/blog/16535/meet-declarative-web-push/) (iOS 18.4, `web_push:
   8030`, the service worker fallback); [OneSignal, iOS web push](https://documentation.onesignal.com/docs/en/web-push-for-ios)

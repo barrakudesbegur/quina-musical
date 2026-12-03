@@ -79,6 +79,8 @@ interface Seed {
   readonly name?: string;
   /** The wallets this phone has (the stand-in's elements report them): none by default. */
   readonly wallets?: readonly ('applePay' | 'googlePay')[];
+  /** The way to pay this phone remembers (D500): none by default. */
+  readonly payMethod?: 'applePay' | 'googlePay' | 'card';
 }
 
 /** A phone with this cart, the table B3 (k7m2q) saved and its last choices, on the Cistella (`&open=bar&tab=cistella`). */
@@ -97,6 +99,7 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
     v: 1,
     checkout: { handover: seed.handover ?? 'delivery', name: seed.name ?? '', payment: seed.payment ?? 'payNow' },
     events: { [mockInfo.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
+    ...(seed.payMethod === undefined ? {} : { payMethod: seed.payMethod }),
   };
   const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: 'k7m2q', place: null };
   await page.addInitScript(
@@ -323,13 +326,38 @@ test('switching methods: the bottom button and the card form follow the pick, an
   await expect(walletButton(page, 'googlePay')).toBeHidden();
   await pick(page, 'Apple Pay');
   await expect(walletButton(page, 'applePay')).toBeVisible();
-  // The pick is kept this visit: back to the menu and in again, Apple Pay is still the one.
+  // The pick is kept: back to the menu and in again, Apple Pay is still the one (and after a reload: D500, below).
   await page.locator('.drawer--bar .sheet__back').click();
   await page.locator('[data-testid="cart-bar"] button').click();
   await expect(methodCard(page, 'Apple Pay')).toBeChecked();
   const fake = await fakeStripe(page);
   expect(fake.mounts).toEqual({ applePay: 2, googlePay: 2 });
   expect(await orders()).toEqual([]);
+});
+
+test('the way to pay is kept on the phone (D500): «Targeta» picked is still picked after a reload', async ({ page }) => {
+  test.skip(REAL, 'the stand-in decides the wallets');
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], wallets: ['applePay'] });
+  await expect(methodCard(page, 'Apple Pay')).toBeChecked();
+  await pick(page, 'Targeta');
+  await expect(page.getByTestId('card-form')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('cart-screen')).toBeVisible();
+  await expect(methodCard(page, 'Targeta')).toBeChecked();
+  await expect(page.getByTestId('card-form')).toBeVisible();
+  await expect(walletButton(page, 'applePay')).toBeHidden();
+  await page.getByRole('radiogroup', { name: 'Com pagues?' }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shotBoth(page, 'd2-pay-remembered');
+});
+
+test('a remembered wallet this phone lacks (D500): Google Pay kept, only Apple Pay here → Apple Pay, its worded button (D501)', async ({ page }) => {
+  test.skip(REAL, 'the stand-in decides the wallets');
+  await openCistella(page, { lines: [{ name: 'Birra', quantity: 1 }], wallets: ['applePay'], payMethod: 'googlePay' });
+  await expect(methodCard(page, 'Apple Pay')).toBeChecked();
+  await expect(walletButton(page, 'applePay')).toBeVisible();
+  await expect(walletButton(page, 'applePay')).toHaveAttribute('data-button-type', 'check-out');
+  await shotBoth(page, 'd2-wallet-button');
 });
 
 test('a wallet (Apple Pay here): its button is the action, the sheet gets the lines, and it pays', async ({ page }) => {

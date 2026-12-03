@@ -79,6 +79,7 @@ import {
   readOrderingData,
   withCheckout,
   withEventData,
+  withPayMethod,
   type CheckoutChoices,
   type EventData,
   type KeptCustomer,
@@ -213,8 +214,9 @@ export class OrderingStore {
   /** When the cart last changed (the update gate waits a few seconds after it: logic/update-gate.ts). */
   cartTouchedAtMs = $state(0);
   /**
-   * How the player picked to pay now this visit (Apple Pay, Google Pay, the card; null: the default, logic/pay-method.ts).
-   * Kept in memory only, so the Cistella and an order's page share it while the app is open; never saved.
+   * How the player last picked to pay now (Apple Pay, Google Pay, the card; null: the default, logic/pay-method.ts),
+   * kept on the phone like the name (D500): the Cistella and an order's page share it, and the next visit starts on it
+   * where it's still offered. «Esborrar dades» forgets it.
    */
   payMethod = $state<PayMethod | null>(null);
 
@@ -736,9 +738,12 @@ export class OrderingStore {
     this.save();
   }
 
-  /** «Com pagues?»: Apple Pay, Google Pay or the card picked (paying now). */
+  /** «Com pagues?»: Apple Pay, Google Pay or the card picked (paying now), kept for the next visit (D500). */
   setPayMethod(method: PayMethod): void {
     this.payMethod = method;
+    if (this.data.payMethod === method) return;
+    this.data = withPayMethod(this.data, method);
+    this.save();
   }
 
   /** The Cistella's payment started or ended (agent G): the app never reloads into an update meanwhile. */
@@ -900,7 +905,7 @@ export class OrderingStore {
     this.seen = withMember(this.seen, key);
   }
 
-  /** «Esborrar dades»: the carts, the customers and the choices go (the cookie copy too). */
+  /** «Esborrar dades»: the carts, the customers and the choices (the way to pay too) go (the cookie copy too). */
   wipe(): void {
     this.closeStreams();
     try {
@@ -1058,6 +1063,7 @@ export class OrderingStore {
     this.customer = customer;
     this.cart = kept.cart;
     this.checkout = this.data.checkout;
+    this.payMethod = this.data.payMethod;
   }
 
   private read(): string | null {

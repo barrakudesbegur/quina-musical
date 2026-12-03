@@ -11,6 +11,12 @@ export const WALLET_KINDS: readonly WalletKind[] = ['applePay', 'googlePay'];
 
 /** How the player pays now: a wallet's sheet, or the card form. */
 export type PayMethod = WalletKind | 'card';
+export const PAY_METHODS: readonly PayMethod[] = [...WALLET_KINDS, 'card'];
+
+/** A kept value that is a method (the phone remembers the pick, D500). */
+export function isPayMethod(value: unknown): value is PayMethod {
+  return PAY_METHODS.some((method) => method === value);
+}
 
 /** What a wallet's element said: not yet, it works here, or it doesn't (or it never answered). */
 export type Availability = 'unknown' | 'yes' | 'no';
@@ -45,7 +51,10 @@ export function defaultMethod(wallets: WalletAvailability): PayMethod | null {
   return 'card';
 }
 
-/** The method shown picked: the player's pick while it's offered, else the default (null: still waiting). */
+/**
+ * The method shown picked: the player's pick (this phone's last one, D500) while it's offered here, else the default
+ * (null: still waiting). A wallet remembered from another browser on the phone, or one gone since, falls back to it.
+ */
 export function shownMethod(pick: PayMethod | null, wallets: WalletAvailability): PayMethod | null {
   if (pick === 'card' || (pick !== null && wallets[pick] === 'yes')) return pick;
   return defaultMethod(wallets);

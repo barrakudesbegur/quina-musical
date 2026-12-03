@@ -75,9 +75,11 @@ test('the tab: #comandes, named «Comandes»', () => {
   assert.equal(S.nav.comandes, 'Comandes');
 });
 
-test('the form: a new one is on, at «Proves»; a saved link shows its environment and reads back the same', () => {
-  assert.deepEqual(formOf(null), { enabled: true, target: 'staging', localApiBase: '', clientKey: '', eventId: '', normal: '', especial: '' });
-  assert.equal(apiBaseOf(formOf(null)), 'https://comandes-staging.barrakudesbegur.org/v1');
+test('the form: a new one is on, at «Producció» (D502); a saved link shows its environment and reads back the same', () => {
+  assert.deepEqual(formOf(null), { enabled: true, target: 'production', localApiBase: '', clientKey: '', eventId: '', normal: '', especial: '' });
+  assert.equal(apiBaseOf(formOf(null)), COMANDES_API_BASES.production);
+  // A saved link keeps what it has: a staging one stays at «Proves».
+  assert.equal(formOf({ ...LINK, apiBase: COMANDES_API_BASES.staging }).target, 'staging');
   const form = formOf(LINK);
   assert.equal(form.target, 'production');
   assert.deepEqual(bodyOf(form), LINK);

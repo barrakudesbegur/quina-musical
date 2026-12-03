@@ -11,7 +11,12 @@ import type { PublicEvent } from '../../../../packages/comandes/index.ts';
 
 const loads = new Map<string, Promise<Stripe | null>>();
 
-/** Stripe.js with this key, Spanish (Stripe has no Catalan): one load per key; a failed one can be tried again. */
+/**
+ * Stripe.js with this key, Spanish: one load per key; a failed one can be tried again. Every Elements group inherits
+ * it, so the card form and the wallets' worded buttons speak Spanish (D501). Stripe.js has Catalan (`ca-ES`) only as a
+ * beta locale (`stripe_js_beta_locales`, "Contact Stripe support if you need access"); without it `ca-ES` or `auto` on
+ * a Catalan phone come out English.
+ */
 export function stripeFor(publishableKey: string): Promise<Stripe | null> {
   const known = loads.get(publishableKey);
   if (known !== undefined) return known;

@@ -20,7 +20,7 @@ import { C } from './strings.ts';
  */
 export type ApiTarget = ComandesEnvironment | 'local';
 
-/** The choice's options, in screen order: «Proves» first (the safe one), «Local» only where the cloud takes it. */
+/** The choice's options, in screen order: «Proves», «Producció» (a new link's), «Local» only where the cloud takes it. */
 export function apiTargets(devHosts: boolean): readonly ApiTarget[] {
   return devHosts ? ['staging', 'production', 'local'] : ['staging', 'production'];
 }
@@ -45,11 +45,12 @@ export const ORDERING_POLL_MS = 15_000;
 
 /**
  * The form for a link: its environment by its apiBase's host (a URL on this machine is `local`), or a new one (on, at
- * «Proves») when the Game has none. Staging by default: production's keys and events go only where someone chose them
- * (30 Nov: a link at production's URL with staging's client key was refused with 401).
+ * «Producció») when the Game has none. A saved link keeps its own. Production by default (D502, the user, 4 Dec: "why
+ * woulnt it use production while we're in production?"); «Proves» stays a choice, and the client key is checked
+ * against the environment picked (30 Nov: production's URL with staging's key was refused with 401).
  */
 export function formOf(link: OrderingLink | null): LinkForm {
-  if (!link) return { enabled: true, target: 'staging', localApiBase: '', clientKey: '', eventId: '', normal: '', especial: '' };
+  if (!link) return { enabled: true, target: 'production', localApiBase: '', clientKey: '', eventId: '', normal: '', especial: '' };
   const environment = environmentOf(link.apiBase, false);
   return {
     enabled: link.enabled,

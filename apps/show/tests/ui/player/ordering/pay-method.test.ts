@@ -9,6 +9,7 @@ import {
   WALLETS_UNKNOWN,
   availabilityFrom,
   defaultMethod,
+  isPayMethod,
   methodLabel,
   offeredMethods,
   shownMethod,
@@ -64,4 +65,11 @@ test('the names: the brands’ own, in English; ours in Catalan', () => {
   assert.equal(methodLabel('applePay'), 'Apple Pay');
   assert.equal(methodLabel('googlePay'), 'Google Pay');
   assert.equal(methodLabel('card'), 'Targeta');
+});
+
+test('a remembered pick (D500): a method, and nothing else', () => {
+  for (const method of ['applePay', 'googlePay', 'card']) assert.equal(isPayMethod(method), true, method);
+  for (const other of ['payNow', 'atHandover', 'link', '', null, undefined, 1]) assert.equal(isPayMethod(other), false, String(other));
+  // The phone's last pick on another browser: Google Pay remembered, only the card here → the card.
+  assert.equal(shownMethod('googlePay', av('no', 'no')), 'card');
 });

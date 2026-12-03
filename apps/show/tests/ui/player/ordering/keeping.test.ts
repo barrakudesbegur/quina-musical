@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { comandesHint, configDue, configFromMock, eventKey, mockControlUrl, nextConfig, readKeptConfig } from '../../../../../player/ordering/logic/config.ts';
-import { MAX_EVENTS, emptyOrderingData, eventData, readOrderingData, withCheckout, withEventData } from '../../../../../player/ordering/logic/persist.ts';
+import { MAX_EVENTS, emptyOrderingData, eventData, readOrderingData, withCheckout, withEventData, withPayMethod } from '../../../../../player/ordering/logic/persist.ts';
 import { MAX_TOKEN_EVENTS, readTokenCookie, tokenCookieWrite, withCustomer } from '../../../../../player/ordering/logic/token-cookie.ts';
 import { tableArrival, tableLabel, usableDestination } from '../../../../../player/ordering/logic/table.ts';
 import { cardCookieValue, readCardCookie, readCookiePlace, readCookieTable } from '../../../../../player/logic/card-cookie.ts';
@@ -92,6 +92,18 @@ test('kept per event: the cart, the customer, the attempt; the choices for every
     usedAtMs: 0,
   });
   assert.deepEqual(readOrderingData('not json'), emptyOrderingData());
+});
+
+test('the way to pay now (D500): kept on the phone for every event; anything else reads as none', () => {
+  assert.equal(emptyOrderingData().payMethod, null, 'none yet: the default');
+  for (const method of ['applePay', 'googlePay', 'card'] as const) {
+    assert.equal(readOrderingData(JSON.stringify(withPayMethod(emptyOrderingData(), method))).payMethod, method);
+  }
+  const card = withPayMethod(withCheckout(emptyOrderingData(), { payment: 'atHandover' }), 'card');
+  assert.deepEqual([card.checkout.payment, card.payMethod], ['atHandover', 'card'], '«En rebre-ho» is the checkout choice; the method waits beside it');
+  assert.equal(readOrderingData('{"v":1,"events":{}}').payMethod, null, 'kept before D500');
+  assert.equal(readOrderingData('{"v":1,"payMethod":"paypal","events":{}}').payMethod, null);
+  assert.equal(readOrderingData('{"v":1,"payMethod":7,"events":{}}').payMethod, null);
 });
 
 test("a table link (D406): comandes's id checked against the event's tables, saved for later while ordering is off", () => {
