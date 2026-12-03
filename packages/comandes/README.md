@@ -28,8 +28,8 @@ npm run comandes:sync -- --check           # the vendored files match the pin
 ```
 
 The deliberate differences are listed in `DIFFERENCES` in contract.test.ts: quina sends the customer's subset of the
-inputs (no custom amounts, give-aways or on-the-spot handovers; `paymentChoice` and `expectedTotalCents` required),
-the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
+inputs (no custom amounts, give-aways, on-the-spot handovers, `handOverNow` or `atStationId`; `paymentChoice` and
+`expectedTotalCents` required), the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
 members-only `history`.
 
 comandes's own typed client (`packages/client`, 5f73dc1) was weighed against this one on 30 Nov, and quina keeps its
@@ -175,9 +175,23 @@ capture, no `setup_future_usage`. Mount the Express Checkout Element and the Pay
 const cancelled = await client.cancelOrder({ eventId, orderId: order.id, customerToken, version: order.version });
 ```
 
-A customer cancels while the order is `awaitingPayment` or `placed`, paid or not: what was paid on the phone is
-refunded (`order.refunded`, `order.refunds[]`). If part was paid at the bar the answer is `cancelNeedsBar`; once it's
-`ready`, `invalidTransition`. A stale `version` gets `versionConflict` with `currentVersion`.
+A customer cancels while the order is `awaitingPayment` or `placed` and nothing of it is handed over yet, paid or
+not: what was paid on the phone is refunded (`order.refunded`, `order.refunds[]`). If part was paid at the bar the
+answer is `cancelNeedsBar`. Once it's `ready`, or once any line is handed over, only a manager may, and a customer gets
+`forbidden` (`action: 'order.cancel'`) with no more detail: read the order to say which (the player's
+`cancelBlockedBy`). A stale `version` gets `versionConflict` with `currentVersion`.
+
+### Orders handed over in parts
+
+Since comandes 67a3378 (3 Dec, its ADR 0010) a member hands over exactly the lines they carry. Each `OrderLine` has
+`readyAt?` (its station marked it ready; a line at a station that prepares nothing, such as «Cartrons», is ready as the
+order is placed) and `handedOver?` (`LineHandover { memberId?, deviceId?, at }`). An order handed over whole before
+that has no `handedOver` on its lines: a `handedOver` order's lines are all handed over. The status stays `placed` or
+`ready`, keeping its number, until every line is handed over (`readyAt`: everything still to hand over is ready;
+`handedOverAt`: its last part). `tickets[].lineIds` lists only the lines still to hand over, and a ticket with nothing
+left goes. `taken` can be set on a `placed` delivery with a part ready, and goes when a part is handed over. So never
+read «placed» as «nothing ready or handed over», nor the ready board's list as «status ready»: a pickup is on `ready`
+while any part waits at the bar. The player reads it all in apps/player/ordering/logic/line-progress.ts.
 
 ### The card entries (quina's cloud, D403)
 
@@ -237,13 +251,17 @@ $effect(() => {
   `venueMapVersion` nor `venue_map.updated`, and the rest reads as before.
 - **A customer's stream** (`streamCustomerOrders`): `snapshot` (every order of theirs), then `order.created`,
   `order.placed`, `order.ready`, `order.taken`, `order.handed_over`, `order.cancelled`, `order.payment_updated`,
-  `order.expired`, `order.updated`, each with the whole order; and `unknown`.
+  `order.expired`, `order.updated`, each with the whole order; and `unknown`. A part ready, ready no more, or handed
+  over while more is to come is `order.updated`; the whole order's moves are only `order.ready`, `order.updated` (ready
+  no more) and `order.handed_over`.
 - **Order and gaps:** events arrive in seq order and replays are dropped. A reconnect sends `Last-Event-ID`, and
   comandes sends what was missed, or starts over with a snapshot when it can't. A message that doesn't parse makes the
   client start over itself (a fresh connection, so a snapshot), so nothing is silently missed.
 - **Reconnects:** exponential backoff with full jitter (1 s, capped at 30 s, or the server's `retry:`), reset after a
   connection that lasted 10 s; a connection silent for 45 s (comandes comments every 20 s) is dropped and opened
-  again. `retryNow()` skips the wait. 401, 403, 404 and 204 stop the stream (`stopped` with the problem); 408, 429 and
+  again. `retryNow()` skips the wait, and on an open connection that has heard nothing for 25 s (`staleAfterMs`: a
+  phone that slept, a network that came back) reconnects at once from the last event: call it on `online` and when the
+  page is shown again. 401, 403, 404 and 204 stop the stream (`stopped` with the problem); 408, 429 and
   5xx are retried. It never polls.
 - `lastEventId` (the last seq) can be kept and passed back to resume after a reload.
 

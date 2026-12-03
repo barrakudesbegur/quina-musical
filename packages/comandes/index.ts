@@ -81,6 +81,7 @@ export type {
   IssuedCustomer,
   KnownProblemCode,
   Landmark,
+  LineHandover,
   Menu,
   MenuCombination,
   MenuEntry,

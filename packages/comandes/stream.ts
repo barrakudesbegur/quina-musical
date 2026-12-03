@@ -43,7 +43,10 @@ export interface StreamHandlers<E> {
 export interface ComandesStream {
   /** Ends the stream; `onStatus` then gets `stopped` with no error. */
   close(): void;
-  /** Skips a retry's wait: call it on `online`, and when the page becomes visible again. */
+  /**
+   * Call it on `online`, and when the page becomes visible again: skips a retry's wait, or reconnects at once when the
+   * open connection has heard nothing for 25 s (`staleAfterMs`), resuming from the last event.
+   */
   retryNow(): void;
   /** The last event's id (its seq), to keep and pass back as `lastEventId` when the page opens again. */
   readonly lastEventId: string | null;

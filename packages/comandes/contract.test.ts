@@ -214,6 +214,8 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'createOrder.body.handover<onTheSpot>: not read': 'members only',
   'createOrder.body.lines[]<customAmount>: not read': 'members only',
   'createOrder.body.lines[]<menuEntry>.giveAway: not read': 'members only',
+  'createOrder.body.lines[]<menuEntry>.handOverNow: not read': 'members only: from the tray of a member at a table',
+  'createOrder.body.atStationId: not read': 'members only: on the spot, from a station’s bar view',
   'updateMenuEntry.body.stationId: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.categoryId: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.customerVisible: not read': 'outside a secret key’s scopes',

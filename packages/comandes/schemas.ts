@@ -528,10 +528,27 @@ export const PickedOptionSchema = z.object({
 });
 export type PickedOption = z.infer<typeof PickedOptionSchema>;
 
+/**
+ * The line is in the customer's hands (ADR 0010: an order is handed over in parts, a member hands over exactly what
+ * they carry). Lines of an order handed over whole before parts existed don't have it: a `handedOver` order's lines
+ * are all handed over.
+ */
+export const LineHandoverSchema = z.object({
+  /** Who handed it over, when known. */
+  memberId: z.exactOptional(Id),
+  /** On which device. */
+  deviceId: z.exactOptional(Id),
+  at: Timestamp,
+});
+export type LineHandover = z.infer<typeof LineHandoverSchema>;
+
 const lineMarks = {
   id: Id,
   giveAway: z.exactOptional(GiveAwaySchema),
   removed: z.exactOptional(LineRemovalSchema),
+  /** When its station marked it ready. A custom amount is always ready: nobody prepares it. */
+  readyAt: z.exactOptional(Timestamp),
+  handedOver: z.exactOptional(LineHandoverSchema),
 };
 
 /** A menu entry as it was when the order was placed. Later menu changes never alter it. */
@@ -572,11 +589,16 @@ export const CustomAmountLineSchema = z.object({
 export const OrderLineSchema = z.union([MenuEntryLineSchema, CustomAmountLineSchema, unknownKind(LINE_KINDS)]);
 export type OrderLine = z.infer<typeof OrderLineSchema>;
 
-/** The order's lines for one station. The order is ready when all its tickets are. */
+/**
+ * The order's lines for one station still to hand over. A part handed over leaves it, and a ticket with nothing left
+ * goes. The order is ready when all its tickets are. Each line says whether it's ready (`readyAt`).
+ */
 export const StationTicketSchema = z.object({
   stationId: Id,
+  /** `ready` once every line it holds is ready. */
   status: openEnum(TICKET_STATUSES),
   readyAt: z.exactOptional(Timestamp),
+  /** The lines this station prepares that aren't handed over yet, ready or not. */
   lineIds: z.array(Id),
 });
 
@@ -680,6 +702,10 @@ export type OrderMoney = z.infer<typeof OrderMoneySchema>;
 /**
  * One order, as its customer (or quina's cloud, with the secret key) reads it. Payment progress (`paymentState`,
  * `refunded`) is separate from the order's progress (`status`). The members-only `history` isn't read.
+ *
+ * It can be handed over in parts (comandes ADR 0010): each line says when it's ready (`readyAt`) and handed over
+ * (`handedOver`), and the order stays `placed` or `ready`, keeping its number, until every line is. So `placed` can
+ * have lines ready or handed over already; apps/player/ordering/logic/line-progress.ts reads where each line is.
  */
 export const OrderSchema = z.object({
   id: Id,
@@ -708,7 +734,9 @@ export const OrderSchema = z.object({
   refunds: z.array(RefundSchema),
   createdAt: Timestamp,
   placedAt: z.exactOptional(Timestamp),
+  /** When everything still to hand over became ready. */
   readyAt: z.exactOptional(Timestamp),
+  /** When its last part was handed over. Each line has its own `handedOver`. */
   handedOverAt: z.exactOptional(Timestamp),
   closedAt: z.exactOptional(Timestamp),
   /** While awaiting payment: when it expires and gives its stock back. */

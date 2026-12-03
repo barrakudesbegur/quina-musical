@@ -126,6 +126,35 @@ test('an order with an unknown status, payment state, handover and payment metho
   assert.equal(nth(order.payments, 0).amountCents, 1000);
 });
 
+test('an order handed over in parts reads each line’s readyAt and handedOver, and its members-only history is dropped', async () => {
+  const wireLines = wireOrder()['lines'];
+  assert.ok(Array.isArray(wireLines));
+  const base: unknown = wireLines[0];
+  assert.ok(typeof base === 'object' && base !== null);
+  const lines = [
+    { ...base, id: 'lin_1', readyAt: AT, handedOver: { memberId: 'mem_1', deviceId: 'dev_1', at: AT } },
+    { ...base, id: 'lin_2', readyAt: AT },
+    { ...base, id: 'lin_3', handedOver: { at: AT } },
+  ];
+  // The event log's types are an open list comandes grows (order.lines_handed_over, device.enrolled on 3 Dec): quina
+  // never reads `history`, so no value in it can fail an order.
+  const history = [
+    { seq: 41, type: 'order.lines_handed_over', at: AT },
+    { seq: 42, type: 'device.enrolled', at: AT },
+    { seq: 43, type: 'order.teleported', at: AT },
+  ];
+  const { client } = clientAnswering(() => json(200, wireOrder({ lines, history, tickets: [{ stationId: 'sta_barra', status: 'ready', lineIds: ['lin_2'] }] })));
+  const order = valueOf(await client.getOrder({ eventId: 'evt_1', orderId: 'ord_1', auth: TOKEN }));
+  assert.equal('history' in order, false);
+  const [one, two, three] = order.lines;
+  assert.ok(one?.kind === 'menuEntry' && two?.kind === 'menuEntry' && three?.kind === 'menuEntry');
+  assert.deepEqual(one.handedOver, { memberId: 'mem_1', deviceId: 'dev_1', at: AT });
+  assert.equal(two.readyAt, AT);
+  assert.equal(two.handedOver, undefined);
+  assert.deepEqual(three.handedOver, { at: AT });
+  assert.deepEqual(nth(order.tickets, 0).lineIds, ['lin_2']);
+});
+
 test('createOrder sends the body, the token and the idempotency key as a quoted string', async () => {
   const created = {
     order: wireOrder({ status: 'awaitingPayment', number: undefined, paymentChoice: 'payNow' }),

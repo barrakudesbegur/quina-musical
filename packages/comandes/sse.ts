@@ -132,10 +132,17 @@ export interface EventStreamTuning {
   readonly initialRetryMs?: number;
   /** No retry waits longer (default 30 s). */
   readonly maxRetryMs?: number;
-  /** A silent connection is dropped and opened again after this long (default 45 s; comandes comments every 15 s). */
+  /** A silent connection is dropped and opened again after this long (default 45 s; comandes comments every 20 s). */
   readonly idleTimeoutMs?: number;
   /** A connection that lasted this long resets the backoff (default 10 s). */
   readonly stableAfterMs?: number;
+  /**
+   * `retryNow()` on an open connection that has heard nothing for longer than this (no event, no comment) drops it
+   * and opens another at once (default 25 s; comandes comments every 20 s). A phone that slept, or whose network came
+   * back, can hold a stream that's dead without an error, which the idle timeout would only notice later; the new
+   * connection catches up from the last event ID (comandes's customer app does the same since 67a3378).
+   */
+  readonly staleAfterMs?: number;
 }
 
 export interface EventStreamOptions extends EventStreamTuning {
@@ -158,7 +165,10 @@ export interface EventStreamOptions extends EventStreamTuning {
 export interface EventStreamConnection {
   /** Ends the connection and every retry; `onStopped(null)` follows. */
   close(): void;
-  /** Skips the wait before the next retry (call it on `online`, or when the page is visible again). */
+  /**
+   * Call it on `online`, and when the page is visible again: skips the wait before the next retry, or reconnects at
+   * once when the open connection has heard nothing for `staleAfterMs`.
+   */
   retryNow(): void;
   /**
    * Drops the connection and opens another after the usual backoff, without the last event ID when `fresh` (so the
@@ -203,6 +213,7 @@ export function connectEventStream(options: EventStreamOptions): EventStreamConn
   const maxRetryMs = options.maxRetryMs ?? 30_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? 45_000;
   const stableAfterMs = options.stableAfterMs ?? 10_000;
+  const staleAfterMs = options.staleAfterMs ?? 25_000;
 
   let closed = false;
   let attempt = 0;
@@ -211,6 +222,10 @@ export function connectEventStream(options: EventStreamOptions): EventStreamConn
   let current: AbortController | null = null;
   let wake: (() => void) | null = null;
   let restarted: EventStreamError | null = null;
+  /** When the open connection last heard anything (null while none is open). */
+  let heardAt: number | null = null;
+  /** The next connection goes at once, with no backoff (a stale one dropped by `retryNow`). */
+  let immediate = false;
   /** Read through a call: `close()` sets it while this code awaits, which TypeScript's narrowing can't see. */
   const isClosed = (): boolean => closed;
 
@@ -241,6 +256,7 @@ export function connectEventStream(options: EventStreamOptions): EventStreamConn
     if (response.body === null) return { stop: false, error: { kind: 'ended' }, openedAt: null };
 
     const openedAt = options.now();
+    heardAt = openedAt;
     options.onOpen();
     const parser = createEventStreamParser({
       lastEventId: lastEventId ?? '',
@@ -265,6 +281,7 @@ export function connectEventStream(options: EventStreamOptions): EventStreamConn
       for (;;) {
         const chunk = await reader.read();
         if (chunk.done) break;
+        heardAt = options.now();
         idle.arm();
         parser.push(chunk.value);
         if (isClosed()) break;
@@ -272,6 +289,7 @@ export function connectEventStream(options: EventStreamOptions): EventStreamConn
     } catch {
       // Aborted (close, idle) or the body broke off: decided below.
     } finally {
+      heardAt = null;
       idle.stop();
       reader.releaseLock();
       controller.abort();
@@ -310,7 +328,8 @@ export function connectEventStream(options: EventStreamOptions): EventStreamConn
         return;
       }
       if (outcome.openedAt !== null && options.now() - outcome.openedAt >= stableAfterMs) attempt = 0;
-      const delayMs = Math.floor(options.random() * Math.min(maxRetryMs, retryBaseMs * 2 ** attempt));
+      const delayMs = immediate ? 0 : Math.floor(options.random() * Math.min(maxRetryMs, retryBaseMs * 2 ** attempt));
+      immediate = false;
       attempt += 1;
       options.onRetrying({ attempt, delayMs, error: outcome.error });
       await wait(delayMs);
@@ -331,7 +350,15 @@ export function connectEventStream(options: EventStreamOptions): EventStreamConn
       wake?.();
     },
     retryNow(): void {
-      wake?.();
+      if (closed) return;
+      if (wake !== null) {
+        wake();
+        return;
+      }
+      if (heardAt === null || options.now() - heardAt <= staleAfterMs) return;
+      immediate = true;
+      restarted = { kind: 'restarted', reason: 'stale' };
+      current?.abort();
     },
     restart({ fresh, reason }): void {
       if (closed) return;

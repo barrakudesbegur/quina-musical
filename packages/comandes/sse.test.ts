@@ -315,3 +315,33 @@ test('a connection that lasted stableAfterMs resets the backoff', async () => {
     [1, 3, 1, 3],
   );
 });
+
+test('retryNow on an open connection silent for staleAfterMs reconnects at once from the last event; a lively one stays', async () => {
+  let clock = 0;
+  const bodies: ReturnType<typeof streamResponse>[] = [];
+  const server = fakeServer(() => {
+    const next = streamResponse();
+    bodies.push(next);
+    return next.response;
+  });
+  const recorded = record();
+  // A long backoff and idle timeout: only the stale check can reconnect within the test.
+  const connection = connect(server, recorded, { now: () => clock, random: () => 0.999, initialRetryMs: 60_000, idleTimeoutMs: 60_000, staleAfterMs: 25_000 });
+  await until(() => bodies.length === 1);
+  bodies[0]?.write('id: 7\nevent: x\ndata: {}\n\n');
+  await until(() => recorded.messages.length === 1);
+  clock += 20_000;
+  bodies[0]?.write(': ping\n');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  clock += 20_000;
+  connection.retryNow();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(bodies.length, 1, 'a comment 20 s ago: still alive, kept');
+  clock += 6000;
+  connection.retryNow();
+  await until(() => bodies.length === 2);
+  assert.deepEqual(recorded.retries.map((retry) => [retry.delayMs, retry.error]), [[0, { kind: 'restarted', reason: 'stale' }]], 'at once, no backoff');
+  assert.deepEqual(server.lastEventIds, [null, '7'], 'it resumes after the last event');
+  connection.close();
+  await until(() => recorded.stopped !== null);
+});
