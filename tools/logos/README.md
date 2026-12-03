@@ -98,6 +98,7 @@ Tests: `tools/logos/.venv/bin/python -m unittest discover -s tools/logos`.
 | the sticker's outline has dips | `"sticker": {"reach": 0.18}` (up to `0.35`) |
 | an open shape that should close (a circle drawn with a gap) | `"sticker": {"shape": "convex"}` |
 | a pale logo (cream, light gold) | `"ink": {"color": "#8c6a2c"}`, or another dark tone of its colour |
+| lettering in a dark grey on a black box, beside coloured artwork, left faint by the cut | `"ink": {"color": "#000000", "boxes": [[l, t, r, b]]}` round the lettering only: inside the boxes it turns solid black, the rest stays as cut (Pàdel Indians, U273) |
 
 The common scale is set in `packages/ui/components/sticker-sizing.json`, read by `prepare.py` (its `STICKER_*` constants) and by Admin (`sticker-sizing.ts`), both checked against `sizing-samples.json`; every screen draws the files as they are, at one zoom (D328):
 - **The rim:** every sticker gets the same rim in pixels.

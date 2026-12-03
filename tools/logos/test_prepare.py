@@ -20,6 +20,7 @@ from prepare import (
     CatalogError,
     contrast_on_white,
     hex_rgb,
+    ink_in_boxes,
     key_luma,
     main,
     readable,
@@ -127,6 +128,23 @@ class Ink(unittest.TestCase):
         out = recolor(px, teal, "light")
         np.testing.assert_allclose(out[0, 0, :3], teal)
         np.testing.assert_allclose(out[0, 1, :3], [0.9, 0.3, 0.5])
+
+    def test_boxes_turn_dark_grey_lettering_on_black_into_solid_ink_and_leave_the_rest(self):
+        # Pàdel Indians (U273): a gold crest above, dark grey lettering below, on a black box. The cut leaves the
+        # lettering half transparent; inside its box it turns solid black, the gold stays as cut.
+        black = np.zeros(3)
+        px = canvas(20, 20, black)
+        px[2:7, 4:16, :3] = [0.72, 0.57, 0.26]  # gold
+        px[12:17, 4:16, :3] = [0.25, 0.29, 0.27]  # the lettering's grey
+        px[12:17, 3, :3] = [0.12, 0.14, 0.13]  # its antialiased edge, about half the lettering
+        cut = remove_color(px, black, 0.1, everywhere=True)
+        self.assertLess(cut[14, 8, 3], 0.7)  # half transparent as cut
+        out = ink_in_boxes(cut, px, black, black, [[0, 0.5, 1, 1]], 0.1)
+        np.testing.assert_allclose(out[14, 8], [0, 0, 0, 1], atol=1e-6)  # solid black
+        self.assertGreater(out[14, 3, 3], 0)
+        self.assertLess(out[14, 3, 3], 1)  # the edge still fades
+        self.assertEqual(out[18, 8, 3], 0)  # the box's black stays out
+        np.testing.assert_allclose(out[:10], cut[:10])  # the gold as cut
 
     def test_a_box_colour_too_light_for_white_is_darkened_until_it_reads(self):
         orange = hex_rgb("#f17201")

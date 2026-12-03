@@ -47,9 +47,14 @@ How a logo is cleaned (the `logo` of its catalog entry; every field but `file` i
   always stay. For a logo whose letters are white outlined in a colour in one part only (Motos V. Roses: MOTOS is
   white letters, ROSÉS purple ones whose holes go).
 - `ink`: recolours the logo once it's cut out (the user, 28 Nov: logos printed in white on a box are cut out and
-  recoloured, so they read on the sticker's white): {"color": "#rrggbb" | "box", "pixels": "all" | "light"}.
-  "box" is the removed background's colour, darkened only as far as it needs to read on white (contrast 4.5:1, its
-  hue kept); "light" recolours only the whitish pixels and keeps the coloured ones.
+  recoloured, so they read on the sticker's white): {"color": "#rrggbb" | "box", "pixels": "all" | "light",
+  "boxes": [[left, top, right, bottom], …]}. "box" is the removed background's colour, darkened only as far as it
+  needs to read on white (contrast 4.5:1, its hue kept); "light" recolours only the whitish pixels and keeps the
+  coloured ones. `boxes` (fractions of the cropped image) recolours only what is inside them, as solid ink: lettering
+  in a dark grey on a black box is so near the box's colour that the cut leaves it half transparent (a pale grey once
+  recoloured), so inside a box a pixel is opaque once it is as far from the removed background as the box's lettering
+  itself. Pàdel Indians (the user, 3 Dec, U273: "only change the color of the text to black"): its two lines of grey
+  lettering turn black, its gold crest and rules stay as cut.
 - `sticker`: how the white backing is cut, when the default outline doesn't suit the logo. Only these files have it
   so far: the screens cut every logo the plain way until die-cut.ts is told per sponsor.
   - {"shape": "convex"}: the backing fills the cut's convex hull (the user, 28 Nov: Zig Zag's open circle "has like a
@@ -275,6 +280,29 @@ def recolor(px: np.ndarray, color: np.ndarray, which: str) -> np.ndarray:
     return out
 
 
+def ink_in_boxes(cut: np.ndarray, source: np.ndarray, bg: np.ndarray | None, color: np.ndarray, boxes: list[list[float]],
+                 low: float) -> np.ndarray:
+    """`ink` with `boxes`: inside each box (fractions of the cropped image) the logo takes `color` as solid ink, the rest
+    stays as cut. With a removed background (`bg`), a pixel inside is opaque once it is as far from it as the box's
+    lettering (the 90th percentile of the box's inked pixels' distance, from the source before the cut), fading out
+    below that from `low` as the cut does; a pixel the cut left out (a speck, an erased part) stays out."""
+    out = cut.copy()
+    h, w = cut.shape[:2]
+    distance = unblend(source[..., :3], bg) if bg is not None else None
+    for l, t, r, b in boxes:
+        ys, xs = slice(round(t * h), round(b * h)), slice(round(l * w), round(r * w))
+        out[ys, xs, :3] = color
+        if distance is None:
+            continue
+        box = distance[ys, xs]
+        inked = box[box > low]
+        if not inked.size:
+            continue
+        level = max(float(np.percentile(inked, 90)), low + 1e-3)
+        out[ys, xs, 3] = np.where(cut[ys, xs, 3] > 0, ramp(box, low, level) * source[ys, xs, 3], 0)
+    return out
+
+
 def ellipse_mask(px: np.ndarray) -> np.ndarray:
     h, w = px.shape[:2]
     y, x = np.mgrid[0:h, 0:w]
@@ -308,6 +336,7 @@ def clean(logo: Logo, path: Path, done: Done) -> np.ndarray | None:
         l, t, r, b = logo.crop
         px = px[round(t * h) : round(b * h), round(l * w) : round(r * w)]
         done.notes.append("cropped")
+    source = px
     background = logo.background
     if background is None:
         border = border_of(px)
@@ -338,9 +367,17 @@ def clean(logo: Logo, path: Path, done: Done) -> np.ndarray | None:
         px = despeckle(px)
     if logo.ink:
         color = readable(bg) if logo.ink.get("color", "box") == "box" else hex_rgb(logo.ink["color"])
-        which = logo.ink.get("pixels", "all")
-        px = recolor(px, color, which)
-        done.notes.append(f"recoloured {'every pixel' if which == 'all' else 'the white'} to {rgb_hex(color)}")
+        boxes = logo.ink.get("boxes")
+        if boxes:
+            removed = bg if background in ("edges", "all") else None
+            # the cut's own noise floor (remove_color's)
+            low = max(NOISE[0], logo.tolerance) if background == "all" else NOISE[0]
+            px = ink_in_boxes(px, source, removed, color, boxes, low)
+            done.notes.append(f"recoloured {len(boxes)} box(es) to {rgb_hex(color)}, solid")
+        else:
+            which = logo.ink.get("pixels", "all")
+            px = recolor(px, color, which)
+            done.notes.append(f"recoloured {'every pixel' if which == 'all' else 'the white'} to {rgb_hex(color)}")
     px = trim(px)
     if px is None:
         done.notes.append("EMPTY after cleaning: LOOK")
