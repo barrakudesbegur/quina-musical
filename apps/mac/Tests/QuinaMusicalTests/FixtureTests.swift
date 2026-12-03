@@ -185,11 +185,11 @@ func indexEntries() throws -> [IndexEntry] {
     #expect(try json(.setSettingProbe()) == .object(["type": .string("cmd"), "id": .string("1"), "cmd": .object(["cmd": .string("setSetting"), "key": .string("testMode"), "value": .bool(true)])]))
   }
 
-  /// Comprovacions › «Preparació» (F1): the six checks from the view, and a checkbox's flip as the supervisor reads it.
+  /// Comprovacions › «Preparació» (F1): the eight checks from the view, and a checkbox's flip as the supervisor reads it.
   @Test func checklistTick() throws {
     let c = try load("s05-doors").comprovacions.checklist
     #expect(c.title == "Preparació")
-    #expect(c.items.map(\.id) == ["hotspot", "charger", "autolock", "reach", "resumeCode", "tabletClicks"])
+    #expect(c.items.map(\.id) == ["hotspot", "charger", "backupPhone", "autolock", "reach", "address", "resumeCode", "tabletClicks"])
     #expect(c.items.filter(\.done).map(\.id) == ["hotspot", "charger", "autolock", "reach"])
     #expect(try load("s10a-stopping").comprovacions.checklist.items.allSatisfy { !$0.enabled }, "not while the show stops")
     let line = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(AppInbound.cmd(id: "2", cmd: .checklist("resumeCode", done: true))))

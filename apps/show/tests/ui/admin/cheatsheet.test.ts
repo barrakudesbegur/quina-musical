@@ -2,9 +2,11 @@
 // fixed parts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { APP_CHECKLIST } from '@quina/protocol';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { cheatRound, cheatSheetModel, type CheatSheetCopy } from '../../../../admin/logic/cheatsheet.ts';
 import { CHEAT_SHEET_COPY } from '../../../../admin/strings.ts';
+import { SETUP_CHECKS } from '../../../../../packages/ui/setup-checklist.ts';
 
 const COPY: CheatSheetCopy = { keys: [{ keys: '→', action: 'Següent' }], wiiReminder: 'Wii', checklist: ['Carregador'] };
 
@@ -85,6 +87,13 @@ test("Admin's copy has the laptop keys, the Wii reminder and the whole setup che
   const keys = CHEAT_SHEET_COPY.keys.map((k) => k.keys).join(' ');
   for (const key of ['→', '←', 'Espai', 'S', 'M', 'Esc', '+', 'L', 'A', '0–4', 'D', 'H', '[']) assert.ok(keys.includes(key), `key ${key}`);
   assert.match(CHEAT_SHEET_COPY.wiiReminder, /portàtil/);
-  assert.equal(CHEAT_SHEET_COPY.checklist.length, 7);
   assert.ok(CHEAT_SHEET_COPY.checklist.some((line) => /codi de recuperació/.test(line)), 'note the resume code at each Shuffle');
+});
+
+test("the printed «Abans de començar» is the Mac app's «Preparació», word for word, plus its blanks (Q26)", () => {
+  assert.equal(CHEAT_SHEET_COPY.checklist.length, APP_CHECKLIST.length);
+  APP_CHECKLIST.forEach((id, i) => assert.ok(CHEAT_SHEET_COPY.checklist[i]!.startsWith(SETUP_CHECKS[id].text), id));
+  assert.match(CHEAT_SHEET_COPY.checklist[APP_CHECKLIST.indexOf('address')]!, /: _+$/, 'a blank for the address');
+  assert.match(CHEAT_SHEET_COPY.checklist[APP_CHECKLIST.indexOf('resumeCode')]!, /: Q__ _+$/, 'a blank for the code');
+  for (const line of CHEAT_SHEET_COPY.checklist) assert.doesNotMatch(line, /menú ›/, '«menú de la consola ›» (Q1)');
 });

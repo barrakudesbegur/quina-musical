@@ -128,8 +128,9 @@ export const APP_SETUP_STEPS = ['disk', 'macWiiPair', 'cloudKey', 'media', 'plan
 export type AppSetupStepId = (typeof APP_SETUP_STEPS)[number];
 
 /** «Preparació»: the night's checks the presenters tick by hand in Comprovacions (F1: the console's setup checklist,
- * moved to the Mac app), in their order. Informational: an unticked one never blocks «Engegar el show». */
-export const APP_CHECKLIST = ['hotspot', 'charger', 'autolock', 'reach', 'resumeCode', 'tabletClicks'] as const;
+ * moved to the Mac app), in their order: the printed cheat sheet's «Abans de començar» too, word for word (Q26,
+ * packages/ui/setup-checklist.ts). Informational: an unticked one never blocks «Engegar el show». */
+export const APP_CHECKLIST = ['hotspot', 'charger', 'backupPhone', 'autolock', 'reach', 'address', 'resumeCode', 'tabletClicks'] as const;
 export type AppChecklistId = (typeof APP_CHECKLIST)[number];
 
 /** A setting changed in the Settings window. `repertoire` and `testMode` only while the show is stopped. */

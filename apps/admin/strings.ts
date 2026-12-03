@@ -3,6 +3,7 @@
 import type { ShowStatus, WinKind } from '@quina/protocol';
 import { CA } from '../../packages/ui/i18n/ca.ts';
 import { roundTitle, type CheatSheet, type PrizeReveal } from '../../packages/ui/plan.ts';
+import { printedSetupChecklist } from '../../packages/ui/setup-checklist.ts';
 import type { CheatSheetCopy } from './logic/cheatsheet.ts';
 import type { Route } from './logic/route.ts';
 import type { StoreKind } from './data/admin-plan-store.ts';
@@ -543,13 +544,5 @@ export const CHEAT_SHEET_COPY: CheatSheetCopy = {
     { keys: '[ / ]', action: 'Desfasament de la pantalla ±5 ms' },
   ],
   wiiReminder: 'El comandament de la Wii es vincula al portàtil, no a la tauleta. És opcional: la consola fa tot el que fa.',
-  checklist: [
-    "Apagada automàtica del punt d'accés (hotspot) desactivada",
-    "Mòbil del punt d'accés connectat al carregador",
-    "Segon mòbil, d'una altra companyia, a punt com a punt d'accés de reserva",
-    'Bloqueig automàtic de la tauleta: mai',
-    "Portàtil i tauleta provats al punt d'accés de debò (es veuen l'un a l'altre)",
-    "Adreça de la consola a la xarxa local apuntada, o el QR del portàtil a mà: ____________",
-    "A cada barreja, apunteu el codi de recuperació de la quina (menú de la consola) i guardeu-lo com la caixa dels cartrons: Q__ ________ ",
-  ],
+  checklist: printedSetupChecklist(),
 };

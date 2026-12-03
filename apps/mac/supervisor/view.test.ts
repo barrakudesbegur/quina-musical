@@ -3,7 +3,7 @@
 // the mockups' D369 defaults (alerts, not held buttons; the toolbar's one button).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { AppAction, AppButton, AppLightId, AppView } from '@quina/protocol';
+import { APP_CHECKLIST, type AppAction, type AppButton, type AppLightId, type AppView } from '@quina/protocol';
 import { NOW, WORLDS } from './test-worlds.ts';
 import { describeGame, failures, levelFromDb, view } from './view.ts';
 import type { World } from './world.ts';
@@ -662,19 +662,21 @@ describe('the show process wired (M8a)', () => {
 
 describe("Comprovacions › «Preparació» (F1: the console's setup checklist, in the Mac app)", () => {
   const TITLES = [
-    "Apagada automàtica del punt d'accés desactivada",
-    "Mòbil del punt d'accés al carregador",
+    "Apagada automàtica del punt d'accés (hotspot) desactivada",
+    "Mòbil del punt d'accés connectat al carregador",
+    "Segon mòbil, d'una altra companyia, a punt com a punt d'accés de reserva",
     'Bloqueig automàtic de la tauleta: mai',
-    "Portàtil i tauleta provats al punt d'accés de debò",
-    'A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)',
-    'Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)',
+    "Portàtil i tauleta provats al punt d'accés de debò (es veuen l'un a l'altre)",
+    "Adreça de la consola a la xarxa local apuntada, o el QR del portàtil a mà",
+    'A cada barreja, codi de recuperació apuntat (menú de la consola › Recuperar el show) i guardat com la caixa dels cartrons',
+    'Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú de la consola › Sons de la tauleta)',
   ];
 
-  test("the user's six checks, in the console's words and order, with the footer", () => {
+  test("the user's eight checks, in the printed cheat sheet's words and order (Q26), with the footer", () => {
     const c = V('s02-ready').comprovacions.checklist;
     assert.equal(c.title, 'Preparació');
     assert.deepEqual(c.items.map((i) => i.title), TITLES);
-    assert.deepEqual(c.items.map((i) => i.id), ['hotspot', 'charger', 'autolock', 'reach', 'resumeCode', 'tabletClicks']);
+    assert.deepEqual(c.items.map((i) => i.id), ['hotspot', 'charger', 'backupPhone', 'autolock', 'reach', 'address', 'resumeCode', 'tabletClicks']);
     assert.equal(c.footer, 'Es marquen a mà i no impedeixen engegar el show. En aturar el show, es desmarquen totes.');
     assert.ok(c.items.every((i) => !i.done && i.enabled), 'stopped, nothing ticked yet: each one can be ticked');
   });
@@ -693,7 +695,7 @@ describe("Comprovacions › «Preparació» (F1: the console's setup checklist, 
     assert.ok(unticked.comprovacions.checklist.items.every((i) => !i.done));
     assert.equal(unticked.toolbar.primary.enabled, true, '«Engegar el show» with none ticked');
     const w = WORLDS['s05-doors']!();
-    const ticked = view({ ...w, settings: { ...w.settings, checklist: ['hotspot', 'charger', 'autolock', 'reach', 'resumeCode', 'tabletClicks'] } });
+    const ticked = view({ ...w, settings: { ...w.settings, checklist: [...APP_CHECKLIST] } });
     const none = view({ ...w, settings: { ...w.settings, checklist: [] } });
     assert.deepEqual(none.estat, ticked.estat, 'the same lights, banners and header');
     assert.deepEqual(none.sidebar, ticked.sidebar, 'the same marks');

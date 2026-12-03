@@ -908,7 +908,7 @@ function comprovacions(w: World, s: AppStateName): AppComprovacions {
   return {
     checklist: {
       title: T.checklist.title,
-      items: APP_CHECKLIST.map((id) => ({ id, title: T.checklist.items[id], done: w.settings.checklist.includes(id), enabled: !stopping })),
+      items: APP_CHECKLIST.map((id) => ({ id, title: T.checklist.items[id].text, done: w.settings.checklist.includes(id), enabled: !stopping })),
       footer: T.checklist.footer,
     },
     summary: { title: checks ? T.checks.summary(count('fail'), count('warn'), count('pass')) : T.checks.never, detail: checks ? detail : p.running ? T.checks.running : '' },

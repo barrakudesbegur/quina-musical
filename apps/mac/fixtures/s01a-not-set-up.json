@@ -1477,13 +1477,19 @@
         "items": [
           {
             "id": "hotspot",
-            "title": "Apagada automàtica del punt d'accés desactivada",
+            "title": "Apagada automàtica del punt d'accés (hotspot) desactivada",
             "done": false,
             "enabled": true
           },
           {
             "id": "charger",
-            "title": "Mòbil del punt d'accés al carregador",
+            "title": "Mòbil del punt d'accés connectat al carregador",
+            "done": false,
+            "enabled": true
+          },
+          {
+            "id": "backupPhone",
+            "title": "Segon mòbil, d'una altra companyia, a punt com a punt d'accés de reserva",
             "done": false,
             "enabled": true
           },
@@ -1495,19 +1501,25 @@
           },
           {
             "id": "reach",
-            "title": "Portàtil i tauleta provats al punt d'accés de debò",
+            "title": "Portàtil i tauleta provats al punt d'accés de debò (es veuen l'un a l'altre)",
+            "done": false,
+            "enabled": true
+          },
+          {
+            "id": "address",
+            "title": "Adreça de la consola a la xarxa local apuntada, o el QR del portàtil a mà",
             "done": false,
             "enabled": true
           },
           {
             "id": "resumeCode",
-            "title": "A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)",
+            "title": "A cada barreja, codi de recuperació apuntat (menú de la consola › Recuperar el show) i guardat com la caixa dels cartrons",
             "done": false,
             "enabled": true
           },
           {
             "id": "tabletClicks",
-            "title": "Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)",
+            "title": "Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú de la consola › Sons de la tauleta)",
             "done": false,
             "enabled": true
           }
