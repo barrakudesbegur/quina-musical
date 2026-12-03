@@ -126,7 +126,11 @@ function bearer(request: IncomingMessage): string | undefined {
   return value?.startsWith('Bearer ') === true ? value.slice('Bearer '.length) : undefined;
 }
 
-const ControlBodySchema = z.object({ reason: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))) });
+/** A control step's body: a rejection's reason; the lines a part is about (`ready`, `unready`, `handed-over`). */
+const ControlBodySchema = z.object({
+  reason: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
+  lineIds: z.exactOptional(z.array(z.string().check(z.minLength(1))).check(z.minLength(1), z.maxLength(50))),
+});
 const EventControlSchema = z.object({
   open: z.exactOptional(z.boolean()),
   paused: z.exactOptional(z.boolean()),
@@ -425,7 +429,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     if (method === 'POST' && parts[0] === 'orders' && parts[1] !== undefined && action !== undefined && parts.length === 3) {
       const change = ControlBodySchema.safeParse(body);
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
-      const moved = await event.control(parts[1], action, change.data.reason);
+      const moved = await event.control(parts[1], action, change.data);
       return moved.ok ? answer(200, moved.value) : fromProblem(moved.problem);
     }
     return fromProblem(problem('notFound'));

@@ -59,7 +59,10 @@ export class Bar {
     return json;
   }
 
-  /** A member's step: ready, unready, taken, handed-over, cancel, reject, pay, expire. */
+  /**
+   * A member's step: ready, unready, taken, handed-over, cancel, reject, pay, expire. `{ lineIds }` makes ready, unready
+   * or hands over only those lines (a part); `{ reason }` a rejection's.
+   */
   async step(orderId: string, step: string, body: unknown = {}): Promise<void> {
     const response = await fetch(`${MOCK}/_mock/orders/${orderId}/${step}`, { method: 'POST', body: JSON.stringify(body) });
     if (!response.ok) throw new Error(`${step} on ${orderId}: ${String(response.status)} ${await response.text()}`);

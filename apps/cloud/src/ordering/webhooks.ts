@@ -11,6 +11,11 @@
 //   nothing. A first order.placed pushes nothing: the phone placed it and shows it.
 // - order.handed_over, order.payment_updated, order.expired and any other order.updated push nothing: the customer is
 //   at the bar, it's money, or nothing the customer waits for.
+// Orders are handed over in parts (comandes ADR 0010, 3 Dec): a part ready, ready no more or handed over while more is
+// to come is order.updated with the order still placed or ready, and pushes nothing (placed after placed, ready after
+// ready); a delivery taken while only a part is ready is order.taken on a placed order, and pushes nothing either. Only
+// the whole order's moves push, each once: comandes sends order.ready / order.handed_over alone when a part's change
+// moves the whole order. A delivery taken again for the rest after a part was brought pushes «on its way» again.
 import type { OrderStatus, OrderSummary, OrderWebhookType } from '../../../../packages/comandes/index.ts';
 import { verifyWebhook, type WebhookHeaders, type WebhookRefusal } from '../../../../packages/comandes/webhooks.ts';
 import type { OrderPushStatus } from '../../../../packages/protocol/order-push.ts';

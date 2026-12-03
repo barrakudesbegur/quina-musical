@@ -273,6 +273,23 @@ describe('POST /hooks/comandes', () => {
     expect((await pushesTo(phone)).map((p) => p.notification.data.status)).toEqual(['ready', 'onItsWay', 'ready']);
   });
 
+  it('an order handed over in parts (comandes ADR 0010): parts push nothing; the whole order pushes once per move', async () => {
+    const [orderId, customerId] = [newOrderId(), newCustomerId()];
+    const phone = await fakeBrowser(newEndpoint());
+    await follow(phone, customerId);
+    const hook = async (type: string, status: string, seq: number, extra: Record<string, unknown> = {}) =>
+      (await (await call(await orderHook(type, summary(orderId, customerId, status, extra), seq))).json()) as Record<string, unknown>;
+    const takenAt = new Date().toISOString();
+    expect(await hook('order.placed', 'placed', 10)).toMatchObject({ push: null });
+    expect(await hook('order.updated', 'placed', 11)).toMatchObject({ push: null }); // a part ready
+    expect(await hook('order.taken', 'placed', 12, { takenAt })).toMatchObject({ push: null }); // taken with only a part ready
+    expect(await hook('order.updated', 'placed', 13)).toMatchObject({ push: null }); // that part brought: the taken mark goes
+    expect(await hook('order.ready', 'ready', 14)).toMatchObject({ push: 'ready' }); // the rest ready
+    expect(await hook('order.taken', 'ready', 15, { takenAt })).toMatchObject({ push: 'onItsWay' });
+    expect(await hook('order.handed_over', 'handedOver', 16)).toMatchObject({ push: null });
+    expect((await pushesTo(phone)).map((p) => p.notification.data.status)).toEqual(['ready', 'onItsWay']);
+  });
+
   it('answers 2xx to types with nothing to do, and 4xx to bodies it can’t read (comandes retries those)', async () => {
     for (const [type, data] of [
       ['menu.entry_updated', { entry: { id: 'ent_1' } }],

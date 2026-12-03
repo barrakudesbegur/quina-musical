@@ -81,7 +81,20 @@ paid on the phone is refunded; an order also paid at the bar gets `cancelNeedsBa
 (an order, or an online payment's balance) is `amountTooLow` (`minimumCents: 50`); no seeded item is that cheap, but a
 card entry PATCHed to under it is. Idempotency keys replay, refuse
 reuse with another body (`idempotencyKeyReused`) and in-flight duplicates (`idempotencyKeyInUse`); `If-Match` is
-required to cancel. Every change appends to the event log: the streams send it (a reconnect with `Last-Event-ID` gets
+required to cancel.
+
+**In parts** (comandes ADR 0010, 1cf646e): each line carries `readyAt` (a card's, at «Cartrons», from the moment it's
+placed) and `handedOver` (`{ memberId, deviceId, at }`, the mock's member); the status follows the lines (`ready` once
+everything still to hand over is ready, `handedOver` with the last part, `handedOverAt` its time); `tickets` list only
+the lines still to hand over, and a ticket with nothing left goes. A part ready, ready no more or handed over while
+more is to come is `order.updated` on the customer stream and the webhooks; the whole order's moves only `order.ready`,
+`order.updated` (ready no more) and `order.handed_over`. A part handed over drops the taken mark. A customer can't
+cancel once any line is handed over, nor once it's ready: `forbidden` (`action: 'order.cancel'`), as comandes. A
+cancelled order gives back only the stock of the lines not handed over (shared stock items too). The ready board lists
+a pickup as ready while any part of it waits at the bar (oldest ready first). One difference: an order whose only lines
+are ready from the start (cards alone) stays placed until `/ready`, where comandes makes it ready at once.
+
+Every change appends to the event log: the streams send it (a reconnect with `Last-Event-ID` gets
 what it missed, a connection that can't resume starts with a snapshot, the public one with `venueMapVersion`; a
 comment every 20 s), and so do the webhooks (one at a time in seq order, the same `webhook-id` on every retry, retried
 after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the public stream and no webhook
@@ -93,7 +106,7 @@ after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the pu
 |---|---|
 | `GET /_mock` | The API URL, the event id, the keys, the payment mode, the seeded ids. |
 | `GET /_mock/orders` | Every order, whole. |
-| `POST /_mock/orders/<orderId>/ready` · `/unready` · `/taken` · `/handed-over` | A member's steps (taken: a ready delivery). |
+| `POST /_mock/orders/<orderId>/ready` · `/unready` · `/taken` · `/handed-over` `{ "lineIds"?: ["lin_…"] }` | A member's steps, the whole order or a part (comandes ADR 0010). `ready`: the lines named, or every line still to hand over, get `readyAt` (ready already: harmless). `unready`: the lines named, or every ready line still to hand over but those ready from the start (a card), lose it. `taken`: a delivery with anything ready to bring. `handed-over`: the lines named (any line still to hand over), or everything ready; it drops the taken mark. A line handed over already, or not on the order, is refused (`invalidTransition` with its `lineId`). The status follows the lines. |
 | `POST /_mock/orders/<orderId>/cancel` · `/reject` `{ "reason"?: "…" }` | A member cancels, or the bar rejects (the reason is shown); paid phone payments are refunded. |
 | `POST /_mock/orders/<orderId>/pay` | An order awaiting payment: the phone's payment succeeds (fake mode only). A placed or ready one: a member takes the rest in cash. |
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |

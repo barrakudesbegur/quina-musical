@@ -229,7 +229,8 @@ test('a customer cancels until ready: paid on the phone it is refunded; paid at 
 
   await control(`orders/${cash.id}/ready`);
   const ready = valueOf(await client.getOrder({ eventId, orderId: cash.id, auth: token }));
-  assert.equal(problemCode(await client.cancelOrder({ eventId, orderId: ready.id, customerToken: token, version: ready.version })), 'invalidTransition');
+  // comandes: once it's ready only a manager may, and a customer is told `forbidden`.
+  assert.equal(problemCode(await client.cancelOrder({ eventId, orderId: ready.id, customerToken: token, version: ready.version })), 'forbidden');
   const noIfMatch = await fetch(`${mock.origin}/v1/events/${eventId}/orders/${ready.id}/cancel`, {
     method: 'POST',
     headers: { 'Comandes-Client': MOCK_CLIENT_KEY, Authorization: `Bearer ${token}` },
@@ -560,4 +561,110 @@ test('a venue map change: tables removed and renamed, its version up, venue_map.
   await control('reset');
   const reset = valueOf(await client.listTables({ eventId }));
   assert.deepEqual([reset.version, reset.tables.length, reset.map.tables.length], [1, 25, 25]);
+});
+
+// ---- orders handed over in parts (comandes ADR 0010) ----------------------------------------------------------------
+
+async function line(name: string, quantity = 1, variantName?: string): Promise<{ input: OrderLineInput; cents: number }> {
+  const entry = await menuEntry(name);
+  const variant = variantName === undefined ? entry.variants[0] : entry.variants.find((candidate) => candidate.name === variantName);
+  assert.ok(variant !== undefined);
+  return { input: { kind: 'menuEntry', menuEntryId: entry.id, variantId: variant.id, optionIds: [], quantity }, cents: variant.priceCents * quantity };
+}
+
+async function partsOrder(lines: readonly { input: OrderLineInput; cents: number }[], handover: OrderCreateInput['handover'] = { kind: 'pickup' }) {
+  return valueOf(
+    await place({ lines: lines.map((one) => one.input), handover, paymentChoice: 'atHandover', expectedTotalCents: lines.reduce((sum, one) => sum + one.cents, 0) }),
+  );
+}
+
+test('a pickup in parts: each line ready and collected on its own, as order.updated; the whole moves as order.ready and order.handed_over; the board follows', async () => {
+  const publicEvents: PublicStreamEvent[] = [];
+  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  await until(() => publicEvents.length === 1);
+  const created = await partsOrder([await line('Birra', 2), await line('Bikini'), await line('Cartró normal')]);
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  const [birra, bikini, card] = created.order.lines.map((one) => one.kind === 'menuEntry' ? one : assert.fail('a menu line'));
+  assert.ok(birra !== undefined && bikini !== undefined && card !== undefined);
+  assert.deepEqual([birra.readyAt, bikini.readyAt, card.readyAt], [undefined, undefined, created.order.placedAt], 'a card is ready as it is placed');
+  assert.equal(created.order.status, 'placed');
+  assert.deepEqual(created.order.tickets.map((ticket) => [ticket.status, ticket.lineIds]), [['preparing', [birra.id, bikini.id]], ['ready', [card.id]]]);
+  const events: CustomerStreamEvent[] = [];
+  const stream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
+  await until(() => events.length === 1);
+
+  await control(`orders/${created.order.id}/ready`, { lineIds: [birra.id] });
+  await until(() => events.length === 2);
+  const partReady = events[1];
+  assert.ok(partReady?.type === 'order.updated', 'a part ready: order.updated');
+  assert.equal(partReady.order.status, 'placed');
+  assert.ok(partReady.order.lines[0]?.kind === 'menuEntry' && partReady.order.lines[0].readyAt !== undefined);
+
+  await control(`orders/${created.order.id}/handed-over`, { lineIds: [birra.id, card.id] });
+  await until(() => events.length === 3);
+  const collected = events[2];
+  assert.ok(collected?.type === 'order.updated', 'a part collected: order.updated');
+  assert.deepEqual(collected.order.lines.map((one) => one.kind === 'menuEntry' && one.handedOver !== undefined), [true, false, true]);
+  assert.deepEqual(collected.order.tickets.map((ticket) => [ticket.stationId, ticket.lineIds]), [[SEED.stations.barra, [bikini.id]]], 'only what is left; the card’s ticket is gone');
+  assert.equal(problemCode(await client.cancelOrder({ eventId, orderId: created.order.id, customerToken: token, version: collected.order.version })), 'forbidden', 'part of it is theirs: only a manager cancels');
+
+  await control(`orders/${created.order.id}/ready`);
+  await control(`orders/${created.order.id}/handed-over`);
+  await until(() => events.length === 5);
+  assert.deepEqual(events.slice(3).map((event) => [event.type, event.type === 'snapshot' || event.type === 'unknown' ? null : event.order.status]), [
+    ['order.ready', 'ready'],
+    ['order.handed_over', 'handedOver'],
+  ]);
+  const board = publicEvents.flatMap((event) => (event.type === 'ready_board.updated' ? [event.change.kind] : []));
+  const n = created.order.number ?? 0;
+  assert.deepEqual(board, ['ready', 'preparing', 'ready', 'gone'], `the ${String(n)}: ready with the card waiting, preparing once collected, ready, gone`);
+  stream.close();
+  publicStream.close();
+});
+
+test('a delivery in parts: taken with a part ready, the taken mark dropped when that part is handed over, taken again for the rest', async () => {
+  const created = await partsOrder([await line('Birra'), await line('Bikini')], { kind: 'delivery', destination: { kind: 'table', tableId: Object.keys(SEED.tables)[0] ?? '' } });
+  const id = created.order.id;
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  const read = async () => valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
+  const [birra, bikini] = created.order.lines;
+  assert.ok(birra !== undefined && bikini !== undefined && birra.kind === 'menuEntry' && bikini.kind === 'menuEntry');
+  const notReady = await control(`orders/${id}/taken`);
+  assert.ok(typeof notReady === 'object' && notReady !== null && 'code' in notReady);
+  assert.equal(notReady.code, 'invalidTransition', 'nothing ready to bring');
+  await control(`orders/${id}/ready`, { lineIds: [birra.id] });
+  await control(`orders/${id}/taken`);
+  let order = await read();
+  assert.deepEqual([order.status, order.taken !== undefined], ['placed', true], 'taken while only a part is ready');
+  await control(`orders/${id}/handed-over`);
+  order = await read();
+  assert.deepEqual([order.status, order.taken], ['placed', undefined], 'the part brought: the taken mark goes');
+  assert.ok(order.lines[0]?.kind === 'menuEntry' && order.lines[0].handedOver?.at !== undefined);
+  const again = await control(`orders/${id}/handed-over`, { lineIds: [birra.id] });
+  assert.ok(typeof again === 'object' && again !== null && 'lineId' in again);
+  assert.equal(again.lineId, birra.id, 'a line already handed over: refused, naming it');
+  await control(`orders/${id}/unready`, { lineIds: [bikini.id] });
+  assert.equal((await read()).version, order.version, 'nothing ready to undo: harmless, nothing sent');
+  await control(`orders/${id}/ready`);
+  await control(`orders/${id}/taken`);
+  order = await read();
+  assert.deepEqual([order.status, order.taken !== undefined], ['ready', true]);
+  await control(`orders/${id}/handed-over`);
+  order = await read();
+  assert.deepEqual([order.status, order.handedOverAt !== undefined, order.tickets], ['handedOver', true, []]);
+});
+
+test('a member cancels the rest after a part was handed over: only the rest goes back to stock, shared items included', async () => {
+  await control(`stock/${SEED.stock.nestea}`, { remaining: 7 });
+  const created = await partsOrder([await line('Refresc', 2, 'Nestea'), await line('Refresc', 3, 'Nestea')]);
+  const [first] = created.order.lines;
+  assert.ok(first?.kind === 'menuEntry');
+  const nestea = async () => (await menuEntry('Refresc')).variants.find((variant) => variant.name === 'Nestea')?.remaining;
+  assert.equal(await nestea(), 2);
+  await control(`orders/${created.order.id}/ready`, { lineIds: [first.id] });
+  await control(`orders/${created.order.id}/handed-over`, { lineIds: [first.id] });
+  await control(`orders/${created.order.id}/cancel`);
+  assert.equal(await nestea(), 5, 'the 3 not handed over came back; the 2 the customer has did not');
 });

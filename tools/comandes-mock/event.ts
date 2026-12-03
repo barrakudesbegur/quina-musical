@@ -1,7 +1,8 @@
 // The mock's comandes event: its menu, tables, customers and orders, and the rules comandes applies to them
 // (domain.md and the contract): prices and stock through packages/comandes's own rules, the shared stock items and the
 // quick picks as comandes d31d68b has them (stock.ts), order numbers 1–99 skipping
-// open ones, the unpaid limits, the order states and who may move them, payments and refunds, and expiry. Every change
+// open ones, the unpaid limits, the order states and who may move them, orders handed over in parts (comandes ADR 0010:
+// each line's `readyAt` and `handedOver`, the status from the lines), payments and refunds, and expiry. Every change
 // appends to the event log (seq), which the streams and the webhooks send out. No HTTP here: server.ts maps it.
 import {
   canPayAtHandover,
@@ -234,17 +235,83 @@ function availabilityOf(input: AvailabilityInput): MenuEntry['availability'] {
   }
 }
 
-/** One ticket per station with lines: ready from the start at «Cartrons», which prepares nothing (comandes d31d68b). */
-function ticketsOf(lines: readonly OrderLine[], at: string): Order['tickets'] {
-  const byStation = new Map<string, string[]>();
-  for (const line of lines) {
-    if (line.kind !== 'menuEntry') continue;
-    byStation.set(line.stationId, [...(byStation.get(line.stationId) ?? []), line.id]);
-  }
-  return [...byStation].map(([stationId, lineIds]) =>
-    stationId === SEED.stations.cartrons ? { stationId, status: 'ready', lineIds, readyAt: at } : { stationId, status: 'preparing', lineIds },
-  );
+/** The stations that prepare nothing (comandes's `prepares: false`): their lines start ready, as the order is placed. */
+const NON_PREPARING: ReadonlySet<string> = new Set([SEED.stations.cartrons]);
+
+type KnownLine = Exclude<OrderLine, { readonly kind: 'unknown' }>;
+const knownLines = (lines: readonly OrderLine[]): KnownLine[] => lines.filter((line): line is KnownLine => line.kind !== 'unknown');
+
+/** Ready to hand over: its station marked it, nobody prepares it (a custom amount), or it's handed over already. */
+const lineReady = (line: KnownLine): boolean => line.kind === 'customAmount' || line.readyAt !== undefined || line.handedOver !== undefined;
+
+/** What's still to hand over: the lines not removed and not handed over (an order handed over whole has none). */
+function toHandOver(order: Pick<Order, 'status' | 'lines'>): KnownLine[] {
+  if (order.status === 'handedOver') return [];
+  return knownLines(order.lines).filter((line) => line.removed === undefined && line.handedOver === undefined);
 }
+
+/** «Per portar»: what's ready and not handed over yet, to bring or to collect. */
+const toBring = (order: Pick<Order, 'status' | 'lines'>): KnownLine[] => toHandOver(order).filter(lineReady);
+
+/** The latest of some timestamps (ISO 8601 in UTC sorts as text). */
+function latest(times: readonly (string | undefined)[]): string | undefined {
+  return times.reduce<string | undefined>((last, at) => (at !== undefined && (last === undefined || at > last) ? at : last), undefined);
+}
+
+/** One ticket per station with lines still to hand over (comandes's stationTickets): ready once all its lines are. */
+function ticketsOf(order: Pick<Order, 'status' | 'lines'>): Order['tickets'] {
+  const byStation = new Map<string, KnownLine[]>();
+  for (const line of toHandOver(order)) {
+    if (line.kind !== 'menuEntry') continue;
+    byStation.set(line.stationId, [...(byStation.get(line.stationId) ?? []), line]);
+  }
+  return [...byStation].map(([stationId, lines]) => {
+    const lineIds = lines.map((line) => line.id);
+    if (!lines.every(lineReady)) return { stationId, status: 'preparing', lineIds };
+    const readyAt = latest(lines.map((line) => line.readyAt ?? line.handedOver?.at));
+    return { stationId, status: 'ready', ...(readyAt === undefined ? {} : { readyAt }), lineIds };
+  });
+}
+
+function withoutTaken(order: Order): Order {
+  const { taken: _taken, ...rest } = order;
+  return rest;
+}
+
+/**
+ * The order after a change to its lines (comandes's settle): handed over once nothing is left to hand over, ready
+ * once everything left is ready, placed otherwise; a taken mark with nothing left to bring goes; the tickets follow
+ * the lines. `type` is what it sends: a whole move as itself (`order.ready`, `order.handed_over`; ready no more is
+ * `order.updated`, as comandes sends `order.unready`), and a change to a part only as `order.updated`.
+ */
+function progressed(changed: Order, at: string): { readonly order: Order; readonly type: 'order.ready' | 'order.handed_over' | 'order.updated' } {
+  const left = toHandOver(changed);
+  let order: Order;
+  let type: 'order.ready' | 'order.handed_over' | 'order.updated' = 'order.updated';
+  if (left.length === 0) {
+    const handedOverAt = latest(knownLines(changed.lines).map((line) => line.handedOver?.at)) ?? at;
+    order = { ...withoutTaken(changed), status: 'handedOver', readyAt: changed.readyAt ?? handedOverAt, handedOverAt, closedAt: at };
+    type = 'order.handed_over';
+  } else if (left.every(lineReady)) {
+    order = changed.status === 'ready' ? changed : { ...changed, status: 'ready', readyAt: at };
+    if (changed.status !== 'ready') type = 'order.ready';
+  } else {
+    const { readyAt: _readyAt, ...rest } = changed;
+    order = changed.status === 'placed' ? changed : { ...rest, status: 'placed' };
+  }
+  if (order.status !== 'handedOver' && order.taken !== undefined && toBring(order).length === 0) order = withoutTaken(order);
+  return { order: { ...order, tickets: ticketsOf(order) }, type };
+}
+
+/** Where a pickup's number is on the ready board (comandes's boardPlace): ready while any part waits to be collected. */
+function boardPlace(order: Order): 'preparing' | 'ready' | 'gone' {
+  if (order.handover.kind !== 'pickup' || order.number === undefined) return 'gone';
+  if (order.status !== 'placed' && order.status !== 'ready') return 'gone';
+  return toBring(order).length > 0 ? 'ready' : 'preparing';
+}
+
+/** When a pickup's part waiting at the bar got ready: the latest of its lines to collect. */
+const readyToCollectAt = (order: Order): string => latest(toBring(order).map((line) => line.readyAt ?? line.handedOver?.at)) ?? order.readyAt ?? order.updatedAt;
 
 /** A manager's change of the venue map: tables removed (from the list and the map), tables renamed (id → label). */
 export interface VenueMapChange {
@@ -284,7 +351,7 @@ export interface MockEvent {
   /** A manager counting a stock item (`remaining`: the units left now); every entry linked to it shows the change. */
   setStock(stockItemId: string, remaining: number): Outcome<MockStockItem>;
   // The control API (a member's actions, and the manager's switches).
-  control(orderId: string, action: ControlAction, reason?: string): Promise<Outcome<Order>>;
+  control(orderId: string, action: ControlAction, body?: ControlBody): Promise<Outcome<Order>>;
   setEvent(change: { readonly open?: boolean; readonly paused?: boolean; readonly message?: string }): EventState;
   /**
    * A manager's change of the venue map: its version goes up by one (with no change too) and the public stream sends
@@ -305,14 +372,23 @@ export interface OnlinePaymentStart {
 export const CONTROL_ACTIONS = ['ready', 'unready', 'taken', 'handed-over', 'cancel', 'reject', 'pay', 'expire'] as const;
 export type ControlAction = (typeof CONTROL_ACTIONS)[number];
 
+/** A control step's body: a rejection's reason; the lines a part is about (`ready`, `unready`, `handed-over`). */
+export interface ControlBody {
+  readonly reason?: string;
+  readonly lineIds?: readonly string[];
+}
+
 export function createMockEvent(options: MockEventOptions): MockEvent {
   const { payments } = options;
   let event = seedEvent(options.stripe);
   /** The menu as stored: the variants' and options' stock links, not what they show from them (stock.ts). */
   let menu = seedMenu(options.origin);
   const stock = new Map(seedStock().map((item) => [item.id, item]));
-  /** What each order took from the stock items, given back when it's cancelled or expires. */
-  const stockTaken = new Map<string, readonly ItemQuantity[]>();
+  /**
+   * What each order's lines took from the stock items, by line id: given back when it's cancelled or expires, but for
+   * the lines already handed over (the customer has them).
+   */
+  const stockTaken = new Map<string, ReadonlyMap<string, readonly ItemQuantity[]>>();
   let tables = seedTables();
   const customers = new Map<string, Customer>();
   const orders = new Map<string, Order>();
@@ -372,11 +448,25 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     if (changed.size > 0) stockMoved(changed);
   }
 
-  /** An order closed without being handed over: its entries' stock and its stock items back. */
+  /** An order closed without being handed over (all of it, or the rest): those lines' stock and stock items back. */
   function restoreAll(order: Order): void {
-    changeStock(order.lines, 'restore');
-    moveItems(stockTaken.get(order.id) ?? [], 'restore');
+    const back = toHandOver(order);
+    changeStock(back, 'restore');
+    const taken = stockTaken.get(order.id);
+    moveItems(back.flatMap((line) => taken?.get(line.id) ?? []), 'restore');
     stockTaken.delete(order.id);
+  }
+
+  /** Each line's claims on the stock items (the order as a whole fits, so each line alone does). */
+  function claimsByLine(input: OrderCreateInput, lines: readonly OrderLine[]): ReadonlyMap<string, readonly ItemQuantity[]> {
+    return new Map(
+      lines.flatMap((line, index) => {
+        const lineInput = input.lines[index];
+        if (line.kind === 'unknown' || lineInput === undefined) return [];
+        const claims = reserveItems(storedById, itemOf, [lineInput]);
+        return [[line.id, claims.ok ? claims.taken : []] as const];
+      }),
+    );
   }
 
   function changeStock(lines: readonly OrderLine[], direction: 'take' | 'restore'): void {
@@ -392,11 +482,17 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     }
   }
 
+  /** The ready board (comandes's): a pickup's number is ready while any part of it waits at the bar, oldest first. */
   function updateBoard(): void {
-    const pickups = [...orders.values()].filter((order) => order.handover.kind === 'pickup' && order.number !== undefined);
+    const all = [...orders.values()];
+    const numbers = (place: 'preparing' | 'ready', at: (order: Order) => string): number[] =>
+      all
+        .filter((order) => boardPlace(order) === place)
+        .toSorted((a, b) => at(a).localeCompare(at(b)))
+        .map((order) => order.number ?? 0);
     const next: ReadyBoard = {
-      ready: pickups.filter((order) => order.status === 'ready').map((order) => order.number ?? 0),
-      preparing: pickups.filter((order) => order.status === 'placed').map((order) => order.number ?? 0),
+      ready: numbers('ready', readyToCollectAt),
+      preparing: numbers('preparing', (order) => order.placedAt ?? order.createdAt),
     };
     const was = new Set([...board.ready, ...board.preparing]);
     const changes: { kind: 'preparing' | 'ready' | 'gone'; number: number }[] = [];
@@ -423,10 +519,10 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     );
   }
 
-  function place(order: Order): Order {
+  function place(order: Order, at = iso()): Order {
     const number = allocateNumber(lastNumber, heldNumbers());
     lastNumber = number;
-    return { ...order, number, status: 'placed', placedAt: iso() };
+    return { ...order, number, status: 'placed', placedAt: at };
   }
 
   function clearExpiry(orderId: string): void {
@@ -538,7 +634,8 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     return save({ ...cancelled, refunds: [...cancelled.refunds, ...refunds] }, 'order.payment_updated');
   }
 
-  function linesOf(input: OrderCreateInput, priced: readonly PricedLine[]): OrderLine[] {
+  /** The order's lines as placed: a line at a station that prepares nothing («Cartrons») is ready at once (`at`). */
+  function linesOf(input: OrderCreateInput, priced: readonly PricedLine[], at: string): OrderLine[] {
     return input.lines.map((line, index) => {
       const entry = entryById(line.menuEntryId);
       const price = priced[index];
@@ -569,6 +666,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         stationId: entry.stationId,
         ...(note === undefined || note === '' ? {} : { note }),
         ...(illustration.level === 'placeholder' ? {} : { illustration: illustration.illustration }),
+        ...(NON_PREPARING.has(entry.stationId) ? { readyAt: at } : {}),
       };
     });
   }
@@ -623,7 +721,10 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
       }
       const issued = customer ?? this.createCustomer();
-      const lines = linesOf(input, priced.value.lines);
+      // One moment for the order, its first marks and (paying at handover) its placing.
+      const at = iso();
+      const lines = linesOf(input, priced.value.lines, at);
+      const claims = claimsByLine(input, lines);
       const draft: Order = settle({
         id: newId('ord', options.now()),
         eventId: event.id,
@@ -640,15 +741,17 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
               : { kind: 'delivery', destination: { kind: 'place', place: handover.destination.place.trim() } },
         paymentChoice: input.paymentChoice,
         lines,
-        tickets: ticketsOf(lines, iso()),
+        // An order whose only lines were ready from the start stays placed here until `/ready` (comandes makes it
+        // ready at once), as the e2e expects; its lines still carry their marks.
+        tickets: ticketsOf({ status: 'placed', lines }),
         paymentState: 'unpaid',
         refunded: false,
         money: { itemsCents: 0, giveAwayCents: 0, dueCents: 0, paidCents: 0, balanceCents: 0, refundedCents: 0, pendingCents: 0, vat: [] },
         payments: [],
         refunds: [],
-        createdAt: iso(),
+        createdAt: at,
         autoClosed: false,
-        updatedAt: iso(),
+        updatedAt: at,
         seq: 1,
         version: 1,
       });
@@ -656,15 +759,15 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (input.paymentChoice === 'atHandover') {
         changeStock(lines, 'take');
         moveItems(items.taken, 'take');
-        stockTaken.set(draft.id, items.taken);
-        const order = save(place(draft), 'order.placed', true);
+        stockTaken.set(draft.id, claims);
+        const order = save(place(draft, at), 'order.placed', true);
         return { ok: true, value: { order, ...(known === undefined ? { customer: issued } : {}) } };
       }
       const started = await startPayment(draft, totalCents);
       if (started === null) return fail('paymentProviderUnavailable');
       changeStock(lines, 'take');
       moveItems(items.taken, 'take');
-      stockTaken.set(draft.id, items.taken);
+      stockTaken.set(draft.id, claims);
       const expiresAt = new Date(options.now() + options.expireAfterMs).toISOString();
       const order = save({ ...draft, payments: [started.payment], expiresAt }, 'order.created', true);
       const timer = setTimeout(() => {
@@ -679,8 +782,11 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       const order = orders.get(orderId);
       if (order?.customerId !== customerId) return fail('notFound');
       if (order.version !== version) return fail('versionConflict', { currentVersion: order.version });
-      if (order.status !== 'awaitingPayment' && order.status !== 'placed') {
-        return fail('invalidTransition', { orderId, orderStatus: order.status, command: 'cancel' });
+      // comandes: a customer cancels until it's ready, and only while nothing is handed over yet; otherwise it's a
+      // manager's, and the customer is told `forbidden` (no more detail: the phone reads the order again).
+      const partHandedOver = knownLines(order.lines).some((line) => line.handedOver !== undefined);
+      if ((order.status !== 'awaitingPayment' && order.status !== 'placed') || partHandedOver) {
+        return fail('forbidden', { action: 'order.cancel' });
       }
       const atTheBar = order.payments.some((payment) => payment.status === 'succeeded' && payment.method !== 'customerPhone');
       if (atTheBar) return fail('cancelNeedsBar', { orderId });
@@ -789,34 +895,67 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       return { ok: true, value: next };
     },
 
-    async control(orderId, action, reason) {
+    async control(orderId, action, body = {}) {
       const order = orders.get(orderId);
       if (order === undefined) return fail('notFound');
-      const refuse = (): Outcome<never> => fail('invalidTransition', { orderId, orderStatus: order.status, command: action });
+      const { reason } = body;
+      const refuse = (lineId?: string): Outcome<never> =>
+        fail('invalidTransition', { orderId, orderStatus: order.status, command: action, ...(lineId === undefined ? {} : { lineId }) });
+      const open = order.status === 'placed' || order.status === 'ready';
+      /** The lines named, each still on the order and not handed over; or the first id that isn't. */
+      const named = (lineIds: readonly string[]): { readonly lines: KnownLine[] } | { readonly refused: string } => {
+        const left = toHandOver(order);
+        const lines: KnownLine[] = [];
+        for (const lineId of new Set(lineIds)) {
+          const line = left.find((candidate) => candidate.id === lineId);
+          if (line === undefined) return { refused: lineId };
+          lines.push(line);
+        }
+        return { lines };
+      };
+      const at = iso();
+      /** Saves the order with some lines changed, its status from its lines; unchanged, nothing is saved or sent. */
+      const moveLines = (ids: ReadonlySet<string>, change: (line: KnownLine) => KnownLine, base: Order = order): Outcome<Order> => {
+        const lines = base.lines.map((line) => (line.kind !== 'unknown' && ids.has(line.id) ? change(line) : line));
+        const next = progressed({ ...base, lines }, at);
+        if (JSON.stringify(next.order) === JSON.stringify(order)) return { ok: true, value: order };
+        return { ok: true, value: save(next.order, next.type) };
+      };
       switch (action) {
-        case 'ready':
-          if (order.status !== 'placed') return refuse();
-          return {
-            ok: true,
-            value: save(
-              { ...order, status: 'ready', readyAt: iso(), tickets: order.tickets.map((ticket) => ({ ...ticket, status: 'ready', readyAt: iso() })) },
-              'order.ready',
-            ),
-          };
+        case 'ready': {
+          // «Llest»: the lines named, or every line still to hand over (any station). Ready already: harmless.
+          if (!open) return refuse();
+          const picked = body.lineIds === undefined ? { lines: toHandOver(order) } : named(body.lineIds);
+          if ('refused' in picked) return refuse(picked.refused);
+          const ids = new Set(picked.lines.filter((line) => !lineReady(line)).map((line) => line.id));
+          return moveLines(ids, (line) => ({ ...line, readyAt: at }));
+        }
         case 'unready': {
-          if (order.status !== 'ready') return refuse();
-          const { readyAt: _readyAt, taken: _taken, ...rest } = order;
-          return {
-            ok: true,
-            value: save({ ...rest, status: 'placed', tickets: order.tickets.map(({ readyAt: _at, ...ticket }) => ({ ...ticket, status: 'preparing' })) }, 'order.updated'),
-          };
+          // «Desfer»: the lines named, or every ready line still to hand over but those ready from the start (a card).
+          if (!open) return refuse();
+          const picked =
+            body.lineIds === undefined
+              ? { lines: toHandOver(order).filter((line) => line.kind === 'menuEntry' && !NON_PREPARING.has(line.stationId)) }
+              : named(body.lineIds);
+          if ('refused' in picked) return refuse(picked.refused);
+          const ids = new Set(picked.lines.filter((line) => line.readyAt !== undefined).map((line) => line.id));
+          return moveLines(ids, ({ readyAt: _readyAt, ...line }) => line);
         }
         case 'taken':
-          if (order.status !== 'ready' || order.handover.kind !== 'delivery') return refuse();
-          return { ok: true, value: save({ ...order, taken: { memberId: MOCK_MEMBER.memberId, at: iso() } }, 'order.taken') };
-        case 'handed-over':
-          if (order.status !== 'ready') return refuse();
-          return { ok: true, value: save({ ...order, status: 'handedOver', handedOverAt: iso(), closedAt: iso() }, 'order.handed_over') };
+          // «M'ho emporto»: a delivery with something ready to bring (all of it, or the part that's ready).
+          if (!open || order.handover.kind !== 'delivery' || toBring(order).length === 0) return refuse();
+          if (order.taken?.memberId === MOCK_MEMBER.memberId) return { ok: true, value: order };
+          return { ok: true, value: save({ ...order, taken: { memberId: MOCK_MEMBER.memberId, at } }, 'order.taken') };
+        case 'handed-over': {
+          // «Recollida», «Lliurat»: the lines named (what the member carries), or everything that's ready. A part handed
+          // over drops the taken mark: the rest is taken again when it's ready.
+          if (!open) return refuse();
+          const picked = body.lineIds === undefined ? { lines: toBring(order) } : named(body.lineIds);
+          if ('refused' in picked) return refuse(picked.refused);
+          if (picked.lines.length === 0) return refuse();
+          const by = { memberId: MOCK_MEMBER.memberId, deviceId: MOCK_MEMBER.deviceId, at };
+          return moveLines(new Set(picked.lines.map((line) => line.id)), (line) => ({ ...line, handedOver: by }), withoutTaken(order));
+        }
         case 'cancel':
         case 'reject': {
           if (order.status !== 'awaitingPayment' && order.status !== 'placed' && order.status !== 'ready') return refuse();

@@ -120,3 +120,50 @@ test('webhooks: signed per Standard Webhooks, read by the client, retried after 
     await hooks.close();
   }
 });
+
+test('webhooks for parts (comandes ADR 0010): a part ready or handed over is order.updated; the whole order moves as order.ready and order.handed_over', async () => {
+  const hooks = await receiver(() => 200);
+  const mock = await startMock({ port: 0, designDir: null, payments: 'fake', webhook: { url: hooks.url, secret: SECRET, sign: signWebhook }, webhookRetryDelaysMs: [20] });
+  try {
+    const client = createComandesClient({ baseUrl: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY });
+    const menu = valueOf(await client.getMenu({ eventId: SEED.eventId }));
+    const pick = (name: string) => {
+      const entry = menu.entries.find((candidate) => candidate.name === name);
+      const variant = entry?.variants[0];
+      assert.ok(entry !== undefined && variant !== undefined);
+      return { kind: 'menuEntry' as const, menuEntryId: entry.id, variantId: variant.id, optionIds: [], quantity: 1 };
+    };
+    const created = valueOf(
+      await client.createOrder({
+        eventId: SEED.eventId,
+        idempotencyKey: `hooks-parts-${String(Date.now())}`,
+        order: { lines: [pick('Aigua'), pick('Birra')], handover: { kind: 'pickup' }, paymentChoice: 'atHandover', expectedTotalCents: 400 },
+      }),
+    );
+    const aigua = created.order.lines[0];
+    assert.ok(aigua?.kind === 'menuEntry');
+    const step = (name: string, body: unknown = {}) =>
+      fetch(`${mock.origin}/_mock/orders/${created.order.id}/${name}`, { method: 'POST', body: JSON.stringify(body) });
+    await step('ready', { lineIds: [aigua.id] });
+    await step('handed-over', { lineIds: [aigua.id] });
+    await step('ready');
+    await step('handed-over');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await mock.webhooksIdle();
+    const payloads = hooks.received.map((delivery) => WebhookPayloadSchema.parse(JSON.parse(delivery.body)));
+    assert.deepEqual(
+      payloads.map((payload) => [payload.type, 'data' in payload && 'order' in payload.data ? payload.data.order.status : null]),
+      [
+        ['event.updated', null],
+        ['order.placed', 'placed'],
+        ['order.updated', 'placed'],
+        ['order.updated', 'placed'],
+        ['order.ready', 'ready'],
+        ['order.handed_over', 'handedOver'],
+      ],
+    );
+  } finally {
+    await mock.close();
+    await hooks.close();
+  }
+});

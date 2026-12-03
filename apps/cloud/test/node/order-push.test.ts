@@ -119,6 +119,12 @@ describe('pushFor', () => {
     assert.equal(pushFor('order.handed_over', order('handedOver'), 'ready'), null);
     assert.equal(pushFor('order.payment_updated', order('placed'), 'placed'), null);
     assert.equal(pushFor('order.expired', order('expired'), 'awaitingPayment'), null);
+    // In parts (comandes ADR 0010): a part ready, collected or brought, or undone while the rest isn't ready, is
+    // order.updated on an order still placed or ready; a delivery taken with only a part ready is placed. No push.
+    assert.equal(pushFor('order.updated', order('placed'), 'placed'), null, 'a part ready, or a part handed over');
+    assert.equal(pushFor('order.updated', order('ready'), 'ready'), null, 'a part handed over, the rest still ready');
+    assert.equal(pushFor('order.taken', order('placed'), 'placed'), null, 'taken while only a part is ready');
+    assert.equal(pushFor('order.taken', order('ready'), 'ready'), 'onItsWay', 'taken again for the rest after a part was brought');
     // A type whose order says otherwise (an inconsistent body) pushes nothing.
     assert.equal(pushFor('order.ready', order('handedOver'), 'ready'), null);
     assert.equal(pushFor('order.taken', order('handedOver'), 'ready'), null);
