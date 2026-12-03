@@ -32,10 +32,10 @@ The test card is 4242 4242 4242 4242. Production's events «Assaig» and «Quina
 - `COMANDES_STAGING_SECRET_KEY`, `COMANDES_STAGING_WEBHOOK_SECRET`, `COMANDES_STAGING_PROOF_KEY` hold staging's;
 - `VAPID_PRIVATE_KEY`.
 
-The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has migrations 0001–0003 applied.
+The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has migrations 0001–0004 applied (0004 on 3 Dec: `orders.push_seq`, `push_memory`).
 
 ## Next
-- **Orders in parts (3 Dec; comandes ADR 0010, comandes 1cf646e on staging and production).** The user asked, through comandes-3e, to implement everything the new model needs "with a great user experience", and directly in this session: "also make the flow good when only a part of an order is comming, and more items pending, etc". Built on top of `946ec992`:
+- **Orders in parts (3 Dec; comandes ADR 0010, comandes 1cf646e on staging and production).** The user asked, through comandes-3e, to implement everything the new model needs "with a great user experience", and directly in this session: "also make the flow good when only a part of an order is comming, and more items pending, etc". Built on top of `946ec992`, pushed as `2a172d80` and live as cloud version `def6ba4f` (deploy-plan.md's 3 Dec row):
   - the pin and schemas (lines' `readyAt`, `handedOver`); logic/line-progress.ts; cancel closed once a part is the player's (comandes's `forbidden` read again, refusal `partlyHandedOver`); the streams reconnect at once after 25 s of silence when the page comes back or the network returns;
   - the Order page groups lines only while they differ (UX.md § 4.7.1: copy tables, motion), «Afegeix el cartró» per card line, the «Ara» card, the corner and the pill per part; no banner over the order already on screen (it shifted the page 108 px, on main too);
   - pushes per part (UX.md § 9): one notification per order (`tag`), ringing only for a pickup part ready and a delivery part taken, a quiet replace when a part is handed over, none on the last handover; the cloud reads the order with the secret key for the names; D1 migration **0004** (`orders.push_memory`);
