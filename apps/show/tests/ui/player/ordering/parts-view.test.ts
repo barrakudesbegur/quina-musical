@@ -76,9 +76,9 @@ test('the headline says the newest thing, the sub-line what still comes: a deliv
 
 test('a pickup: collect the part, the rest later', () => {
   const o = (lines: Record<string, unknown>[]) => parts(lines, { handover: PICKUP });
-  assert.deepEqual(say(o([beer({ readyAt: T(3) }), bikini()])), ['Passa a recollir: Birra', 'A la barra, digues el 23. Es prepara: Bikini.']);
+  assert.deepEqual(say(o([beer({ readyAt: T(3) }), bikini()])), ['Passa a recollir: Birra', 'A la barra, digues el 23. Es prepara: Bikini.']);
   assert.deepEqual(say(o([beer(handed(4)), bikini()])), ['Ja tens: Birra', 'Es prepara: Bikini. T’avisarem.']);
-  assert.deepEqual(say(o([beer(handed(4)), bikini({ readyAt: T(6) })])), ['Passa a recollir: Bikini', 'A la barra, digues el 23. La resta ja la tens.']);
+  assert.deepEqual(say(o([beer(handed(4)), bikini({ readyAt: T(6) })])), ['Passa a recollir: Bikini', 'A la barra, digues el 23. La resta ja la tens.']);
 });
 
 test('a line handed over straight from «Es prepara»; the late part; names, not counts', () => {

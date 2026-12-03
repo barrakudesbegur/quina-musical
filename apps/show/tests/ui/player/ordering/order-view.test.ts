@@ -61,7 +61,7 @@ test('the status line, as UX.md § 4.7 says it', () => {
   assert.equal(line({ ...awaiting, expiresAt: undefined }), 'Pendent de pagar');
   assert.equal(line(awaiting, { paidHere: true }), 'Esperant el número…', 'Stripe said paid: the number is on its way');
   assert.equal(line({ ...pickup, status: 'placed' }), 'La barra ja la prepara.');
-  assert.equal(line({ ...pickup, status: 'ready', number: 23 }), 'Llesta! Passa a la barra i digues el 23.');
+  assert.equal(line({ ...pickup, status: 'ready', number: 23 }), 'Llesta! Passa a la barra i digues el 23.');
   assert.equal(line({ ...delivery, status: 'ready' }), 'Llesta! Te la portaran.');
   const taken = { status: 'ready', taken: { memberId: 'mem_1', at: '2026-12-27T21:01:00.000Z' } };
   assert.equal(line({ ...delivery, ...taken }), 'De camí: arriba a la taula 🌵.');
