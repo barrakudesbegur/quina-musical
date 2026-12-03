@@ -282,7 +282,12 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   /* Its times size themselves on its width (below): the upright tablet's panel is narrower than they are */
-  container-type: inline-size;
+  container: header-time / inline-size;
+}
+
+/* The ends and the Drift chip: in the panel's row, the chip at its right end, where there is room for all of it */
+.header__times {
+  display: contents;
 }
 
 @media (min-width: 48rem) {
@@ -334,8 +339,8 @@
    verify: «12:00 pm» ran into its border on the upright tablet, 820 × 1180, whose header layout is Q17): where the panel
    has less room than their full sizes take (about 14.5rem), their text shrinks with its width (100cqi), down to 60 %.
    2.25rem is what doesn't shrink (the end's icon and the gap between the two); each slope is its size over the 12.25rem
-   (196 px) the text takes at full size. Elsewhere they keep their sizes; the phone's own sizes come later. With the
-   Drift chip (in play) the upright panel still has no room for the chip: Q17. */
+   (196 px) the text takes at full size. Elsewhere they keep their sizes; the phone's own sizes come later. The Drift
+   chip (in play) goes under the ends there (Q17, below). */
 .header__clock {
   font-family: var(--font-display);
   text-transform: none; /* a clock: its am/pm keeps its case (D114) */
@@ -397,6 +402,36 @@
 .header__drift[data-tone='early'] {
   background: var(--color-cyan);
   color: var(--color-on-calm);
+}
+
+/* Q17: a time panel with no room for the chip beside the ends (the clock, the ends and «+12 min» take about 22rem: the
+   tablet upright, 820 × 1180, leaves it 12rem) puts the chip under the ends, inside the panel, so it never slides under
+   the links panel. The ends' icons and the chip come down a step so the panel keeps about the row's height (the round
+   panel's). Wider panels (the landscape layouts) keep the row; the phone's stacked panels have their own sizes. */
+@media (min-width: 48rem) {
+  @container header-time (inline-size < 22rem) {
+    .header__times {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .header__ends {
+      gap: 2px;
+    }
+
+    .header__end .icon {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+
+    .header__drift {
+      margin-left: 0;
+      padding: 0.0625rem 0.625rem;
+      font-size: var(--text-sm);
+    }
+  }
 }
 
 .header__links {

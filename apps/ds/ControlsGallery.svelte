@@ -20,7 +20,8 @@
   import IconButton from '../../packages/ui/components/IconButton.svelte';
   import { ICONS } from '../console/actions.ts';
   import ConnChip from '../console/components/ConnChip.svelte';
-  import { HEADER_CHIPS, type HeaderChip, type LinkState } from '../console/logic/status.ts';
+  import ConsoleIcon from '../console/components/Icon.svelte';
+  import { HEADER_CHIPS, driftChip, type HeaderChip, type LinkState } from '../console/logic/status.ts';
   import { S } from '../console/strings.ts';
 
   let { phone }: { phone: boolean } = $props();
@@ -32,6 +33,15 @@
     { caption: 'the cloud down: Núvol and Mòbils red, the count not known', links: { cloud: 'down', lan: 'up', feed: 'down', wii: 'up' }, phones: null },
     { caption: 'no Wii remote (grey)', links: { cloud: 'up', lan: 'up', feed: 'up', wii: 'unknown' }, phones: 8 },
     { caption: 'the laptop out of reach: LAN red, the rest not known', links: { cloud: 'unknown', lan: 'down', feed: 'unknown', wii: 'unknown' }, phones: null },
+  ];
+
+  /** The console header's time panel (Q17) at its widths: the Drift chip beside the ends where the panel has room for
+   *  it (the landscape layouts), under them where it hasn't (the tablet upright: 231 px), and none out of play. */
+  const TIMES: { caption: string; width: string; driftSec: number | null }[] = [
+    { caption: 'the tablet’s landscape panel (482 px): the chip at the panel’s right end', width: '30rem', driftSec: 120 },
+    { caption: 'the tablet upright (231 px, under 22rem): the chip under the ends, inside the panel, a step smaller (Q17)', width: '14.5rem', driftSec: 120 },
+    { caption: 'upright, early: the cyan chip', width: '14.5rem', driftSec: -60 },
+    { caption: 'out of play (the doors, a Break, an intro): no chip', width: '14.5rem', driftSec: null },
   ];
 
   // Live examples: a press changes them, as in the apps.
@@ -326,14 +336,52 @@
         {@render cell(specimen.caption, body)}
       {/each}
     </div>
+
+    <h3>Console · the header’s time panel (Q17)</h3>
+    <p class="ds-prose">
+      The clock, the round’s and the night’s expected ends, and the Drift chip while a round is in play. The panel is a
+      size container (<code>header-time</code>): its times shrink with it, and under 22rem, where the clock, the ends and
+      «+12 min» don’t fit one row, the chip goes under the ends instead of sliding out of the panel. Under 48rem (a phone,
+      the panels stacked) the panel keeps its row.
+    </p>
+    <div class="ds-gallery__grid ds-times">
+      {#each TIMES as specimen (specimen.caption)}
+        {@const drift = specimen.driftSec === null ? null : driftChip({ roundDriftSec: specimen.driftSec }, true)}
+        {#snippet body()}
+          <div class="header__panel header__panel--time ds-time" style:inline-size={specimen.width}>
+            <p class="header__clock"><time>11:23<span class="header__period"> pm</span></time></p>
+            <div class="header__times">
+              <p class="header__ends">
+                <span class="header__end"><ConsoleIcon name="flag" />11:50 pm</span>
+                <span class="header__end header__end--night"><ConsoleIcon name="moon" />1:43 am</span>
+              </p>
+              {#if drift}<p class="header__drift" data-tone={drift.tone}>{drift.text}</p>{/if}
+            </div>
+          </div>
+        {/snippet}
+        {@render cell(specimen.caption, body)}
+      {/each}
+    </div>
   {/if}
 </section>
 
 <style>
   @layer app {
     /* As in the header's auto column: the panel takes its content's width, not the cell's */
-    .ds-links {
+    .ds-links,
+    .ds-time {
       justify-self: start;
+    }
+
+    /* Cells as wide as the landscape panel, so each panel keeps the width it is shown at */
+    .ds-times {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr));
+    }
+
+    /* As in the header's row, whose round panel sets its height (89 px) */
+    .ds-time {
+      box-sizing: border-box;
+      min-block-size: 89px;
     }
   }
 </style>

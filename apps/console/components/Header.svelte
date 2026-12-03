@@ -9,7 +9,9 @@
     joc» (D335, logic/no-cards.ts);
   - the time: the clock, the round's and the night's expected ends (flag, moon: out of play the engine counts them from
     when the next round can start, F73), and the Drift chip (only while a round is in play: none before the night, in a
-    Break, at an intro or after the night, there is no round to be late in);
+    Break, at an intro or after the night, there is no round to be late in). Where the panel is too narrow for the chip
+    beside the ends (the tablet upright, 820 × 1180), the chip goes under the ends, inside the panel (the questions page's
+    Q17, the user's note: "the pill can be placed under the end time"; console.css › header-time);
   - the links: the connection chips and the menu. This device's label lives in the menu; it still names
     who pressed what.
 -->
@@ -76,19 +78,21 @@
       {#if clock}<time>{clock.time}<span class="header__period"> {clock.period}</span></time>{:else}—{/if}
     </p>
     {#if snap}
-      <p class="header__ends">
-        <span class="header__end" title={S.header.roundEnd}>
-          <Icon name="flag" /><span class="visually-hidden">{S.header.roundEnd}: </span>{formatClock(snap.schedule.roundEndMs)}
-        </span>
-        <span class="header__end header__end--night" title={S.header.gameEnd}>
-          <Icon name="moon" /><span class="visually-hidden">{S.header.gameEnd}: </span>{formatClock(snap.schedule.gameEndMs)}
-        </span>
-      </p>
-      {#if drift}
-        <p class="header__drift" data-tone={drift.tone} title={S.header.drift}>
-          <span class="visually-hidden">{S.header.drift}: </span>{drift.text}
+      <div class="header__times">
+        <p class="header__ends">
+          <span class="header__end" title={S.header.roundEnd}>
+            <Icon name="flag" /><span class="visually-hidden">{S.header.roundEnd}: </span>{formatClock(snap.schedule.roundEndMs)}
+          </span>
+          <span class="header__end header__end--night" title={S.header.gameEnd}>
+            <Icon name="moon" /><span class="visually-hidden">{S.header.gameEnd}: </span>{formatClock(snap.schedule.gameEndMs)}
+          </span>
         </p>
-      {/if}
+        {#if drift}
+          <p class="header__drift" data-tone={drift.tone} title={S.header.drift}>
+            <span class="visually-hidden">{S.header.drift}: </span>{drift.text}
+          </p>
+        {/if}
+      </div>
     {/if}
   </div>
 
