@@ -324,6 +324,11 @@
   margin: 0;
 }
 
+/* No offer (no prompt held, installed, hidden, an iPhone): no empty row, so no second gap under the cards */
+.break__end:not(:has(*)) {
+  display: none;
+}
+
 .break__empty > .empty-cards {
   padding-block: var(--space-4);
 }
