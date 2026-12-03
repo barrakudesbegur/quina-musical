@@ -670,9 +670,8 @@ export const S = {
   },
 
   roundStart: {
-    /** The cluster's big button once the round is introduced (F2), A's default, and its note. */
+    /** The cluster's big button once the round is introduced (F2), A's default; no note (Q29). */
     shuffle: 'Barreja',
-    shuffleNote: 'quan hàgiu anunciat els premis',
   },
 
   before: {
