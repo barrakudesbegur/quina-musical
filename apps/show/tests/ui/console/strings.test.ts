@@ -36,6 +36,7 @@ test('«Nova partida» points at the doors’ button: no click on the show page 
 
 test('no state has a chip under the song (the user, F14 for a Spin, Q30 for every state): the ring beside it shows the state', () => {
   assert.equal('chip' in S.nowPlaying.ring, false);
+  assert.equal('suspenseOpen' in S.nextSong, false, 'nor does the next song say «Suspens obert» (Q30): the ring shows the Suspense');
 });
 
 test('the next song shows no «N s per aterrar» (the user, F17): the landing countdown is in the ring by «Ara sona»', () => {

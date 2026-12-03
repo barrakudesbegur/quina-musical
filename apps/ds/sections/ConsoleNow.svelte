@@ -111,7 +111,7 @@
   const NEXT_SONG = [
     { caption: 'in play: the next song, private to the console (dashed), the long title', model: stub('play', { next: true }) },
     { caption: 'a Spin landing on it: no countdown here, it’s in the ring’s centre (F17)', model: stub('spin', { next: true }) },
-    { caption: 'a Suspense: «Suspens obert» (its countdown is the ring’s)', model: stub('suspense', { next: true }) },
+    { caption: 'a Suspense: nothing at its right (Q30): the ring shows the Suspense and its countdown, and so does Aguanta’s «Suspens» strip («s’allibera sol en N s»)', model: stub('suspense', { next: true }) },
   ];
 </script>
 

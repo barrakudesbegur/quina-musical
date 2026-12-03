@@ -165,7 +165,6 @@ export const S = {
     title: 'Següent',
     private: 'Privat: només a la consola',
     none: 'Final de la cua',
-    suspenseOpen: 'Suspens obert',
     decoding: 'Carregant la cançó…',
   },
 

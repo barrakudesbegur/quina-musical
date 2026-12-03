@@ -877,20 +877,6 @@
   color: var(--color-text-muted);
 }
 
-.next-song__landing {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  margin: 0;
-  line-height: 1;
-}
-
-.next-song__landing--suspense {
-  font-weight: var(--font-weight-strong);
-  color: var(--color-title);
-}
-
 /* The ring by Ara sona is the generic Ring (packages/ui/components/ring.css), with ring-looks.ts's looks. NowRing wraps
    it to add, at its bottom-right while a song plays, the coming Spin's length («+7 s», the user's F17), as the mode's
    badge sits at its top-right; when the Spin starts it flies into the centre (ring-spin-in, ring-spin-in.ts). */

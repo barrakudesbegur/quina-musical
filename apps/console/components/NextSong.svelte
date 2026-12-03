@@ -1,7 +1,8 @@
 <!--
   The next song (PRIVATE: presenters only; the dashed frame marks it, and no «Següent» label is drawn: F16), with its
   cover. The seconds to its landing are in the now-playing ring's centre while the Spin runs (the user's F17, 29 Nov:
-  not here); while a Suspense is open, it says so.
+  not here), and nothing here says a Suspense is open: the ring shows it, its drum and its countdown (the questions
+  page's Q30: no label repeats a state the play status shows).
 -->
 <script lang="ts">
   import Panel from '../../../packages/ui/components/Panel.svelte';
@@ -38,9 +39,6 @@
         {#snippet head()}<!-- No visible «Següent» (the user's F16, 29 Nov): the dashed frame marks the next one; the
              heading names the region for a screen reader. --><h2 class="visually-hidden" id="{uid}-title">{S.nextSong.title} ({S.nextSong.private})</h2>{/snippet}
         {#snippet meta()}{#if snap.pending === 'next'}<p class="next-song__pending">{S.nextSong.decoding}</p>{/if}{/snippet}
-        {#snippet trailing()}
-          {#if suspense}<p class="next-song__landing next-song__landing--suspense">{S.nextSong.suspenseOpen}</p>{/if}
-        {/snippet}
       </SongTile>
     {:else}
       <div class="next-song__song">
