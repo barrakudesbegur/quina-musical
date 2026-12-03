@@ -1,9 +1,12 @@
 // «Ara sona» in one line (D196, D199): what it names, and when it says the music is far down.
 import { test } from 'node:test';
+import type { ShowState } from '@quina/protocol';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { celebrationBed, holdMusicNamed, nowLine, nowPanels, soloThrow } from '../../../../console/logic/now-line.ts';
+import { celebrationBed, holdMusicNamed, lineStatus, nowLine, nowPanels, soloThrow } from '../../../../console/logic/now-line.ts';
+import { nowRing } from '../../../../console/logic/now-ring.ts';
+import { LINE_LOOKS, RING_LOOKS } from '../../../../console/ring-looks.ts';
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
@@ -22,7 +25,28 @@ test('in a Check the music from before it is named, far down (D118, D191)', () =
   const view = lineOf('check');
   assert.equal(view.low, true);
   assert.notEqual(view.sound.kind, 'none');
-  assert.equal(S.nowLine.low, "baixa, d'abans de la comprovació");
+});
+
+/** The line's indicator for a fixture, as NowLine reads it (its ring from the same state). */
+const statusOf = (name: string, patch: (s: ShowState) => ShowState = (s) => s) => {
+  const state = patch(FIXTURES[name](NOW).state);
+  const flow = flowOf(state);
+  const ring = nowRing({ state, flow, nowMs: NOW, lastSec: 3 });
+  return lineStatus(nowLine(state, flow.scene, null), ring.state);
+};
+
+test("the indicator at the line's right (Q3): the play status, no text; in a Check, the music far down instead of «baixa, d'abans de la comprovació»", () => {
+  assert.equal(statusOf('check'), 'low', 'a Check over the music from before it');
+  assert.equal(statusOf('play'), 'auto', 'Cerca over play: the countdown, as the big ring');
+  assert.equal(statusOf('stay'), 'stay', "the claim pad's Aguanta");
+  assert.equal(statusOf('hold'), 'talk');
+  assert.equal(statusOf('pause'), 'paused');
+  assert.equal(statusOf('checkCuePass', (s) => ({ ...s, current: null, celebration: null, check: { ...s.check!, music: { mood: 'celebration', track: null, low: false } } })), 'checking', 'a track at its level: the Check, as the ring says');
+  assert.equal(statusOf('before'), null, 'only waiting: no indicator (its centre would be a dash)');
+  // Its looks: the big ring's own, and the low one, the Hold's cyan round a speaker; its words are only spoken.
+  assert.deepEqual(LINE_LOOKS.stay, RING_LOOKS.stay);
+  assert.deepEqual(LINE_LOOKS.low, { arc: 'full', color: 'cyan', face: 'icon', icon: 'speaker' });
+  assert.match(S.nowLine.low, /baixa/);
 });
 
 test('a throw song playing over the break music comes first; stopped, the break music is named again', () => {

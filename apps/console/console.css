@@ -649,7 +649,8 @@
 }
 
 /* ---- now playing, next song --------------------------------------------------------------------------- */
-/* «Ara sona» in one line (NowLine; D196, D199; the Consola-Comprovacio-Revisio board's line) */
+/* «Ara sona» in one line (NowLine; D196, D199; the Consola-Comprovacio-Revisio board's line): the cover, the title over
+   its artist, and the play status's small ring at the right (Q3), as tall as the cover */
 .now-line {
   display: flex;
   flex: none;
@@ -670,51 +671,61 @@
   min-width: 0;
 }
 
-.now-line__label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+/* Each line cut with an ellipsis: the whole title and artist are the section's spoken name */
+.now-line__title,
+.now-line__artist-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+.now-line__title {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-strong);
+  line-height: 1.15;
+}
+
+.now-line__artist {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-title);
+}
+
+/* A throw song's name, starting the artist's line (as IntervalMusic's, F48) */
 .now-line__chip {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 4px;
   padding: 0 8px;
   border: var(--line-width-thin) solid var(--color-ink);
   border-radius: var(--radius-pill);
   background: var(--palette-solid);
   color: var(--palette-contrast);
   font-size: var(--text-xs);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.now-line__chip--low {
-  background: var(--color-chip);
-  color: var(--color-text);
-}
-
-.now-line__chip--low .icon {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.now-line__song {
-  overflow: hidden;
-  font-size: var(--text-lg);
   font-weight: var(--font-weight-strong);
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.now-line__artist {
-  margin-left: var(--space-2);
-  font-size: var(--text-md);
-  font-weight: 800;
-  color: var(--color-title);
+/* The play status, small (Q3): the Ring at the cover's size, its number and icon sized to it */
+.now-line__ring {
+  flex: none;
+  width: calc(var(--tap-min) + var(--space-2));
+  height: calc(var(--tap-min) + var(--space-2));
+  --ring-value-size: 1.25rem;
+  --ring-icon: 22px;
+}
+
+.now-line__ring:is([data-face='icon'], [data-icon-large]) {
+  --ring-icon: 26px;
+}
+
+/* ring-last's ticking number, a step bigger than the others, as the big ring's */
+.now-line__ring[data-tick] .ring__value {
+  font-size: 1.4375rem;
 }
 
 .now-line .cover--missing[data-music],

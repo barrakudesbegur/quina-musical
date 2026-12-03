@@ -91,12 +91,13 @@
   const VICTORY = { title: 'Grand Prix - 1st Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-1st-place.jpg' };
   const LOW_PLACE = { title: 'Grand Prix - Low Place', artist: 'Ryu Nagamatsu & Asuka Ohta', cover: '/holdcovers/mkwii-grand-prix-low-place.jpg' };
   const NOW_LINE = [
-    { caption: 'in a Check: the song playing, «baixa» (the music is low)', model: stub('check', { current: true }) },
-    { caption: 'the last card’s plaque after «Celebrem!», a victory track with its own fanfare (F77): named from its start (its cover comes from the relay), at its level, so no «baixa»', model: checkMusicStub('checkCuePass', { mood: 'celebration', track: VICTORY, low: false }) },
+    { caption: 'in a Check: the song playing, far down under it; the small ring at its right says so, a speaker in the Hold’s cyan (Q3: no «Ara sona» label, no «baixa» chip; its words are only spoken)', model: stub('check', { current: true }) },
+    { caption: 'the last card’s plaque after «Celebrem!», a victory track with its own fanfare (F77): named from its start (its cover comes from the relay), at its level, so the ring shows the Check (its rosette disc), not the speaker', model: checkMusicStub('checkCuePass', { mood: 'celebration', track: VICTORY, low: false }) },
     { caption: 'a fail cue whose fail song has its own fanfare (F77): named, at its level; a fail song with no title in its file says «Música d’error»', model: checkMusicStub('checkCueFail', { mood: 'error', track: LOW_PLACE, low: false }) },
-    { caption: 'a late claim’s Check over a Celebration on the victory track, after its first reveal: the track, «baixa» (before the first reveal it plays at its level, with no chip)', model: checkMusicStub('check', { mood: 'celebration', track: VICTORY, low: true }) },
-    { caption: 'in play: the song playing', model: stub('play', { current: true }) },
-    { caption: 'a throw song (the Interval’s): its chip in its colour', model: stub('intervalThrow') },
+    { caption: 'a late claim’s Check over a Celebration on the victory track, after its first reveal: the track, far down (before the first reveal it plays at its level: the Check’s disc)', model: checkMusicStub('check', { mood: 'celebration', track: VICTORY, low: true }) },
+    { caption: 'over the claim pad, which holds the round in Aguanta: the ring’s purple pause bars, as NowPlaying’s', model: stub('stay', { current: true }) },
+    { caption: 'over Cerca in play: the ring counting down to the next Spin, as NowPlaying’s (no corner badge, no «+7 s»: its size)', model: stub('play', { current: true }) },
+    { caption: 'a throw song (the Interval’s): its chip in its colour starting the artist’s line (F48); no ring while the show only waits', model: stub('intervalThrow') },
   ];
   /** The big place at the cluster's foot, as ThumbCluster draws it per scene (logic/cluster-layout.ts). */
   const BIG = [
@@ -127,7 +128,8 @@
     The console’s own compositions of the design system’s pieces (SongTile, Ring, Cover, Panel), with the demo fixtures’ states.
     Their clock stands at the page’s load, so the rings and countdowns hold still here. NowPlaying and NextSong draw no
     «Ara sona» or «Següent» label (F16, 29 Nov): their headings are visually hidden, the regions’ names for a screen
-    reader; the one-line NowLine keeps its «Ara sona».
+    reader; nor does the one-line NowLine (Q3), whose section is named «Ara sona: …». No chip under a song repeats the
+    ring’s state (Q30): the ring shows it, NowLine’s small one too.
   </p>
 
   <h3>NowPlaying</h3>

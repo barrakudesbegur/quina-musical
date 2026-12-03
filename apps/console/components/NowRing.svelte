@@ -6,40 +6,23 @@
   Check's disc, the Pause's hazard stripes), and the corner badge names the mode. At its bottom-right, while a song plays
   and no Spin runs yet, «+7 s»: how long the coming Spin will last (the user's F17, 29 Nov; RingView.spinSec). When the
   Spin starts, that «+7 s» flies into the centre and is the countdown from there (`ring-spin-in`, ring-spin-in.ts).
-  This file keeps the words (the timer's spoken label and the numbers) and that move.
+  This file keeps the numbers and that move; the timer's spoken label is ring-looks.ts's (NowLine's small ring says the
+  same).
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import Ring from '../../../packages/ui/components/Ring.svelte';
   import type { Box } from '../logic/next-to-now.ts';
   import type { RingView } from '../logic/now-ring.ts';
-  import { RING_BADGES, RING_LOOKS } from '../ring-looks.ts';
+  import { RING_BADGES, RING_LOOKS, ringLabel, ringSeconds } from '../ring-looks.ts';
   import { boxOf, flyIn } from '../ring-spin-in.ts';
   import { S } from '../strings.ts';
 
   let { view }: { view: RingView } = $props();
 
-  const L = S.nowPlaying.ring.label;
   const A = S.nowPlaying.ring.spinAhead;
-  const seconds = $derived(view.countdown && !view.countdown.done ? view.countdown.secondsLeft : null);
-  const label = $derived.by(() => {
-    switch (view.state) {
-      case 'auto':
-      case 'autoLast':
-        return seconds === null ? L.waiting : L.auto(seconds);
-      case 'spinning':
-        return L.spinning(seconds);
-      case 'suspense':
-        return L.suspense(seconds);
-      case 'talk':
-      case 'stay':
-        return L.held;
-      case 'finaleWinner':
-        return S.finale.ringLabel;
-      default:
-        return L[view.state];
-    }
-  });
+  const seconds = $derived(ringSeconds(view));
+  const label = $derived(ringLabel(view));
   const spoken = $derived(view.spinSec === null ? label : `${label}. ${A.label(view.spinSec)}`);
   const counting = $derived(view.state === 'auto' || view.state === 'autoLast' || view.state === 'suspense');
 

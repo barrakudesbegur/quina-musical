@@ -15,8 +15,11 @@
 //   - nothing.
 // In a Check, the music from before it keeps playing far down (D118, D191): `low`; the Hold music with it is low only as
 // the engine says (`check.music.low`: a track the cue started plays at its level, and nothing is ducked before the first
-// reveal). Never in Pausa: its own set plays then, at its own level (the 0.1.9 verify). Pure.
+// reveal). Never in Pausa: its own set plays then, at its own level (the 0.1.9 verify).
+// At its right, an indicator (the questions page's Q3, the user's (b)): the play status, as the big panel's ring shows
+// it, small and with no text (`lineStatus`). Pure.
 import type { HoldTrackInfo, ShowScene, ShowState, ThrowSong } from '@quina/protocol';
+import type { RingState } from './now-ring.ts';
 
 /** The music the ring says plays instead of the song (NowPlaying's `music`). */
 export type InsteadMusic = 'hold' | 'error';
@@ -38,6 +41,20 @@ export interface NowLineView {
 
 export function nowLine(state: ShowState, scene: ShowScene, instead: InsteadMusic | null): NowLineView {
   return { sound: nowSound(state, instead), low: scene === 'check' && !state.pause && (state.check?.music?.low ?? true) };
+}
+
+/**
+ * The line's indicator (Q3, the user's note: "an indicator on the right, like the play status on the normal playing
+ * now, but for this version and state. no text needed"): the ring's state, as NowPlaying's ring shows it (the claim
+ * pad's Aguanta, a Check, its Pausa, auto-advance counting down while Cerca has the focus), and in a Check `low` while
+ * the music from before it plays far down, which the line said as «baixa, d'abans de la comprovació». Null while the
+ * ring would only wait, its centre a dash (`waiting`: nothing to say).
+ */
+export type LineStatus = RingState | 'low';
+
+export function lineStatus(view: NowLineView, ring: RingState): LineStatus | null {
+  if (view.low) return 'low';
+  return ring === 'waiting' ? null : ring;
 }
 
 function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {

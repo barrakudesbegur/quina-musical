@@ -607,12 +607,12 @@ export const S = {
     picks: { breaks: 'Descans', pausa: 'Pausa' } satisfies Record<BreakSet, string>,
   },
 
-  /** «Ara sona» in one line, over the pads, Cerca and the Check board (NowLine; D196, D199). */
+  /** «Ara sona» in one line, over the pads, Cerca and the Check board (NowLine; D196, D199). No label is drawn (Q3). */
   nowLine: {
-    label: CA.nowPlaying,
-    low: "baixa, d'abans de la comprovació",
+    /** Spoken: its indicator while the music from before a Check plays far down under it (D118, D191). */
+    low: "Sona baixa: és la música d'abans de la comprovació",
     /** Spoken, the whole line. */
-    aria: (what: string, low: boolean) => `${CA.nowPlaying}${low ? ', baixa' : ''}: ${what}`,
+    aria: (what: string) => `${CA.nowPlaying}: ${what}`,
   },
 
   /**
