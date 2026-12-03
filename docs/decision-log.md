@@ -2496,7 +2496,7 @@ By: the user. Source: comandes-98's relay of 30 Nov. Amends: D82 ("no fixed date
 The user's pick of 30 Nov: quina's Worker serves Apple's domain-association file (`/.well-known/apple-developer-merchantid-domain-association`) now, so Apple Pay works on `quina.barrakudesbegur.org`, which is registered with Stripe as a payment-method domain. On 30 Nov the address returned index.html, so Apple Pay is verified again in Stripe once the file is served. quina-dev was retired on 29 Nov (D337), so only the QR domain is registered.
 By: the user (to quina-musical-f4). Source: the user's message of 30 Nov. Implements: D401 (paying). Lives in: requirements/operations.md › Ordering through comandes.
 
-### D406 · The table link carries comandes's table id, not its label · 2026-11-30 · Active; not built
+### D406 · The table link carries comandes's table id, not its label · 2026-11-30 · Active; built (5e7a95bc, 7cdeffd9), live since 9a924757; on the venue map since 32db2e50
 The user, correcting D402 on 30 Nov: "The table link /26/t/<label> this is wrong. we should use the table id. labels can change and an id is short and ascii". So:
 - the table link is `quina.barrakudesbegur.org/26/t/<tableId>`, with comandes's table id, for example `/26/t/k7m2q`;
 - the phone saves the table id, and shows the table's label from comandes's table list;
@@ -2963,8 +2963,8 @@ By: the user (through the ordering session). Source: the Orchestrator's relay, 4
 The user: "in barra menu, the category pills should be: Begudes, Menjar, Cartrons." comandes makes the Quina events' catalog exactly those three categories, in that order (data), and adds an additive `MenuEntry.tone`; quina drops its rule that puts «Cartrons» first.
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D403 as UX.md § 3.11 built it (the cards' category first). Lives in: apps/player/ordering/UX.md § 3.11; comandes's catalog data.
 
-### D496 · Players can't buy cards during a round; staff can sell them any time · 2026-12-04 · Active; being built (4 Dec)
-The user: "the cards should not be avilable during the round to buy from the player app … the staff can sell it any moment." comandes's `unavailable` gains `audience: 'customers'`, and quina's cloud sends it at a round's Intro, so the player app shows the cards off sale while the members' apps still sell them.
+### D496 · Players can't buy the card type a round plays while it's on; staff can sell any time · 2026-12-04 · Active; being built (4 Dec)
+The user: "the cards should not be avilable during the round to buy from the player app … the staff can sell it any moment." comandes's `unavailable` gains `audience: 'customers'`, and quina's cloud sends it at a round's Intro, so the player app shows the card type that plays the round off sale while it's on, as D403's rule says (the user, 30 Nov: "cards cannot be sold during rounds (exept if the card type is from a different round)"; between rounds it sells at the coming round's price), while the members' apps sell any type any time. Only the channel changes.
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D403 (its "every sale, not only orders"), D429 (the off-sale window now binds players only). Lives in: requirements/songs-and-cards.md › Prices; apps/player/ordering/UX.md § 3.11.
 
 ### D497 · A pickup carries the player's destination; staff can turn it into a delivery · 2026-12-04 · Active; being built (4 Dec); asking the location on every order pending U294
