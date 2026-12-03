@@ -7,7 +7,9 @@
 // - Installs and takes over at once (skipWaiting, then clients.claim): no version waits for every tab to close.
 //   The page reloads itself into the new version at a quiet moment (apps/player/device/updates.ts).
 // - Network first, always: the cache only answers when the network fails (offline), or when an old page asks for a
-//   build file the new deploy no longer has.
+//   build file the new deploy no longer has (a 404, or a page's HTML where the file should be: never kept or served as
+//   the file; the 3 Dec blank player). The cloud also keeps the previous version's files for a deploy
+//   (apps/cloud/scripts/carry-live.ts), and the page reloads itself once when a build file fails (apps/player/index.html).
 // - Answers only the player's pages and /assets/ (routing.ts); everything else never reaches respondWith, so
 //   /push/subscriptions and /ordering.json always reach the cloud.
 // - «Avisa'm» (D401, push.ts): an order's push is shown as its Declarative Web Push message says (Chrome and Firefox
@@ -28,7 +30,7 @@ import {
   windowForTap,
   type PushFollow,
 } from './push.ts';
-import { cacheKeyOf, cacheName, cacheable, isOldCache, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
+import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
 
 declare const __QUINA_BUILD__: string;
 declare const __QUINA_PRECACHE__: readonly string[];
@@ -88,7 +90,7 @@ async function precache(): Promise<void> {
   await Promise.allSettled(
     [SHELL_KEY, ...__QUINA_PRECACHE__].map(async (url) => {
       const response = await fetch(url, { cache: 'no-cache' });
-      if (cacheable(response)) await cache.put(url, response);
+      if (cacheable(response, url === SHELL_KEY ? 'page' : 'asset')) await cache.put(url, response);
     }),
   );
 }
@@ -118,13 +120,13 @@ async function networkFirst(event: FetchEventLike, route: Exclude<SwRoute, null>
   const { request } = event;
   try {
     const response = (route === 'page' ? await event.preloadResponse.catch(() => undefined) : undefined) ?? (await fetch(request));
-    if (cacheable(response)) {
+    // A build file gone from the server (an old page after a deploy): the copy kept, if there is one. Else a plain
+    // failure, never a page as the file: the page's own recovery reloads it into the version the server has.
+    if (assetMissing(route, response)) return (await fromCache(route, request)) ?? (response.ok ? new Response(null, { status: 404, statusText: 'Not Found' }) : response);
+    if (cacheable(response, route)) {
       const copy = response.clone();
       event.waitUntil(caches.open(CACHE).then((cache) => cache.put(cacheKeyOf(route, request.url), copy)));
-      return response;
     }
-    // A build file gone from the server (an old page after a deploy): the copy kept, if there is one.
-    if (route === 'asset' && !response.ok) return (await fromCache(route, request)) ?? response;
     return response;
   } catch (error) {
     // Offline: the last copy of the app, so the offline screens still show.

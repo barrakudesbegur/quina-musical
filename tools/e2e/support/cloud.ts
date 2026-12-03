@@ -18,7 +18,7 @@ export interface Cloud {
 
 /** Assemble the Worker's static files from the show's fresh build (the player at the root), into a scratch folder,
  * with the cards of the relay's repertoire (`default`, support/relay.ts). */
-function assembleAssets(): string {
+export function assembleAssets(): string {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-e2e-assets-'));
   execFileSync(process.execPath, ['scripts/assets.ts', '--repertoire', 'default', '--ui', path.join(REPO, 'apps/show/dist'), '--out', out], { cwd: path.join(REPO, 'apps/cloud'), stdio: 'ignore' });
   return out;

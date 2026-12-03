@@ -23,7 +23,7 @@ import {
   windowForTap,
   withFollow,
 } from '../../../../player/sw/push.ts';
-import { cacheKeyOf, cacheName, cacheable, isOldCache, isPlayerPage, routeOf, SHELL_KEY, SW_CACHE_PREFIX } from '../../../../player/sw/routing.ts';
+import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, isPlayerPage, routeOf, SHELL_KEY, SW_CACHE_PREFIX } from '../../../../player/sw/routing.ts';
 
 const ORIGIN = 'https://quina.barrakudesbegur.org';
 const get = (path: string, mode = 'no-cors') => ({ url: `${ORIGIN}${path}`, method: 'GET', mode });
@@ -98,14 +98,28 @@ test('isPlayerPage: only the root and card links', () => {
   assert.ok(!isPlayerPage('/player/'));
 });
 
+const headersOf = (type: string) => ({ get: (name: string) => (name.toLowerCase() === 'content-type' ? type : null) });
+
 test('only a plain same-origin 200 is kept for offline: never a redirect (Access), an error or an opaque answer', () => {
-  const ok = { ok: true, status: 200, type: 'basic', redirected: false };
-  assert.ok(cacheable(ok));
-  assert.ok(!cacheable({ ...ok, redirected: true }));
-  assert.ok(!cacheable({ ...ok, ok: false, status: 404 }));
-  assert.ok(!cacheable({ ...ok, ok: false, status: 0, type: 'opaqueredirect' }));
-  assert.ok(!cacheable({ ...ok, status: 206 }));
-  assert.ok(!cacheable({ ...ok, type: 'cors' }));
+  const ok = { ok: true, status: 200, type: 'basic', redirected: false, headers: headersOf('text/javascript') };
+  for (const route of ['page', 'asset'] as const) {
+    assert.ok(cacheable(ok, route));
+    assert.ok(!cacheable({ ...ok, redirected: true }, route));
+    assert.ok(!cacheable({ ...ok, ok: false, status: 404 }, route));
+    assert.ok(!cacheable({ ...ok, ok: false, status: 0, type: 'opaqueredirect' }, route));
+    assert.ok(!cacheable({ ...ok, status: 206 }, route));
+    assert.ok(!cacheable({ ...ok, type: 'cors' }, route));
+  }
+});
+
+test("a build file answered with a page (the cloud's old SPA fallback, 3 Dec) is missing: never kept, the old copy served instead", () => {
+  const page = { ok: true, status: 200, type: 'basic', redirected: false, headers: headersOf('text/html; charset=utf-8') };
+  assert.ok(cacheable(page, 'page'), 'a page is kept as the shell');
+  assert.ok(!cacheable(page, 'asset'), 'never under a build file’s name');
+  assert.ok(assetMissing('asset', page));
+  assert.ok(!assetMissing('page', page));
+  assert.ok(assetMissing('asset', { ...page, ok: false, status: 404, headers: headersOf('text/plain') }), 'the cloud’s 404 now');
+  assert.ok(!assetMissing('asset', { ...page, headers: headersOf('text/javascript') }));
 });
 
 test('every page is kept as the one shell; a build file under its own address', () => {

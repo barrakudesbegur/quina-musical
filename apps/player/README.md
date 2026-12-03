@@ -74,6 +74,14 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   moment (`logic/update-gate.ts`): never with a finger down, a drawer open, a number typed on the pad, a text field in
   use, an order being placed or paid, or within 8 s of a cart change, nor while the Check's ribbon shows a result or during the your-song moment, and only after 4 s without a touch, key or scroll; in the
   background it reloads at once if nothing would be lost. A reload opens on this tab's last state (`logic/boot-cache.ts`).
+- **A build file that won't load** (3 Dec: a page of one deploy asked for `/assets/` files only another one had, and the
+  phone stayed blank): `index.html`'s first script reloads the page once, past any cached copy (`?quina-reload=…`,
+  dropped again before the app reads the address), when the entry script, a stylesheet, a preload or a later chunk
+  (`vite:preloadError`, a failed `import()`) fails; at most once per 10 minutes in a tab (sessionStorage), so it never
+  loops, and an entry that still fails then says «No s’ha pogut obrir la Quina Musical. Torna-ho a provar.». The worker
+  never keeps or serves a page's HTML as a build file (`sw/routing.ts` `assetMissing`): the old copy if it has one, else
+  a 404. The cloud carries the previous version's files into each deploy and answers a missing one 404, never with the
+  page (apps/cloud/README.md). Tested in `tools/e2e/player-files.spec.ts`.
 - **Where:** only the cloud's player, at the site's root over HTTPS. Development, demos and the laptop's `/player/` pages
   register no worker (a LAN page over plain http can't have one anyway).
 - **Last year's leftovers:** `logic/cleanup.ts` removes other workers and caches once per edition, and keeps ours

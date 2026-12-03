@@ -61,10 +61,22 @@ export interface ResponseLike {
   /** 'basic' for a same-origin answer. */
   readonly type: string;
   readonly redirected: boolean;
+  readonly headers: { get(name: string): string | null };
 }
 
-/** A network answer worth keeping as the offline fallback: a plain same-origin 200, never a redirect. */
-export const cacheable = (response: ResponseLike): boolean => response.status === 200 && response.ok && response.type === 'basic' && !response.redirected;
+/**
+ * A build file answered with a page: the cloud's SPA fallback did that for a hashed /assets/ file a deploy no longer had
+ * (until 3 Dec: a page of the old version got the new one's index.html as its script, and the phone stayed blank). The
+ * cloud now answers 404 (apps/cloud/src/domain/static-miss.ts); a page is never kept or served as a build file either way.
+ */
+export const pageForAsset = (route: Exclude<SwRoute, null>, response: ResponseLike): boolean => route === 'asset' && (response.headers.get('content-type') ?? '').toLowerCase().includes('text/html');
+
+/** A build file the server no longer has (an old page after a deploy): not there, or answered with a page. */
+export const assetMissing = (route: Exclude<SwRoute, null>, response: ResponseLike): boolean => route === 'asset' && (!response.ok || pageForAsset(route, response));
+
+/** A network answer worth keeping as the offline fallback: a plain same-origin 200, never a redirect, never a page kept as a build file. */
+export const cacheable = (response: ResponseLike, route: Exclude<SwRoute, null>): boolean =>
+  response.status === 200 && response.ok && response.type === 'basic' && !response.redirected && !pageForAsset(route, response);
 
 /** This build's cache. */
 export const cacheName = (build: string): string => `${SW_CACHE_PREFIX}${build}`;

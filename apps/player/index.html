@@ -18,6 +18,65 @@
     <meta name="apple-mobile-web-app-title" content="Quina Musical" />
     <!-- Installed on an iPhone, the night sky runs under the status bar (the header keeps clear of it: safe-area). -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- A build file that won't load (3 Dec: a page of one deploy asked for /assets/ files only another one had, and the
+         phone stayed blank): the entry script, a stylesheet or preload, or a chunk loaded later (Vite's vite:preloadError,
+         a failed import()). The page reloads itself once, past any cached copy (?quina-reload=…, dropped again here), into
+         the version the server has. At most once per 10 minutes in a tab (sessionStorage), so it can never loop; after
+         that an entry that still fails says so, as main.ts does when the app can't open, and a later chunk's failure is
+         left to the app. A classic script ahead of the module, so it listens before the entry loads. -->
+    <script>
+      (() => {
+        const KEY = 'quina.fileReloadAtMs';
+        const PARAM = 'quina-reload';
+        const ONCE_PER_MS = 10 * 60 * 1000;
+        const here = new URL(location.href);
+        if (here.searchParams.has(PARAM)) {
+          here.searchParams.delete(PARAM);
+          history.replaceState(history.state, '', here);
+        }
+        const reloadOnce = () => {
+          try {
+            const last = Number(sessionStorage.getItem(KEY));
+            if (last && Date.now() - last < ONCE_PER_MS) return false;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch {
+            return false; // no sessionStorage: no guard, so no reload
+          }
+          const next = new URL(location.href);
+          next.searchParams.set(PARAM, Date.now().toString(36));
+          location.replace(next);
+          return true;
+        };
+        const sameOrigin = (src) => {
+          try {
+            return new URL(src, location.href).origin === location.origin;
+          } catch {
+            return false;
+          }
+        };
+        addEventListener(
+          'error',
+          (event) => {
+            const el = event.target;
+            const script = el instanceof HTMLScriptElement;
+            if (!script && !(el instanceof HTMLLinkElement && /\b(stylesheet|modulepreload)\b/.test(el.rel))) return;
+            if (!sameOrigin(script ? el.src : el.href) || reloadOnce()) return;
+            const app = document.getElementById('app');
+            if (script && el.type === 'module' && app && !app.querySelector(':scope > :not(noscript)')) {
+              app.textContent = 'No s’ha pogut obrir la Quina Musical. Torna-ho a provar.';
+            }
+          },
+          true,
+        );
+        addEventListener('vite:preloadError', (event) => {
+          if (reloadOnce()) event.preventDefault();
+        });
+        addEventListener('unhandledrejection', (event) => {
+          const message = String(event.reason?.message ?? event.reason);
+          if (/dynamically imported module|Importing a module script failed/i.test(message)) reloadOnce();
+        });
+      })();
+    </script>
   </head>
   <body>
     <div id="app">
