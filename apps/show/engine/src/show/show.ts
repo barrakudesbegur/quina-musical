@@ -73,6 +73,7 @@ import type {
   VoiceLead,
   PadHoldEffect,
   TwoLevelButton,
+  ConsolePad,
   ThrowInfo,
   ThrowTrackInfo,
   HoldTrackInfo,
@@ -81,7 +82,7 @@ import type {
   VolumeKey,
   Volumes,
 } from '@quina/protocol';
-import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, LOOP, PAUSA, SCHEDULE, THROW, VOICE, DRUMROLL, TWO_LEVEL, TEST_JUMP } from '../config.ts';
+import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, LOOP, PAUSA, SCHEDULE, THROW, VOICE, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
@@ -816,7 +817,7 @@ export interface TestJumpTarget {
 }
 /** What still goes through while a test jump settles: what only reads, a console letting go of a button, and the test
  * tools themselves (another jump replaces it). */
-const DURING_JUMP: ReadonlySet<string> = new Set(['getState', 'getJournal', 'getUpcoming', 'twoLevelHold', 'testReset', 'testJump']);
+const DURING_JUMP: ReadonlySet<string> = new Set(['getState', 'getJournal', 'getUpcoming', 'twoLevelHold', 'padOpen', 'testReset', 'testJump']);
 
 /** Copy one field when the source sets it. The call compiles only if the source's field fits the target's. */
 /** A Game id from the clock (no random draw, so seeded shows stay as they were), e.g. `g-2026-11-24-mhv2k1x0`. */
@@ -1053,6 +1054,9 @@ export class Show {
   /** A two-level button held on a console (D234), the state's `twoLevelHeld`; `until`: when it clears by itself (audio
    * clock). Not journaled. */
   twoLevelHeld: { button: TwoLevelButton; clientId: string; sinceMs: number; until: number } | null = null;
+  /** A console's open pad (Q33, the state's `padOpen`); `until`: when it clears unless its console says it again (audio
+   * clock). Not journaled. */
+  padOpen: { pad: ConsolePad; clientId: string; ready: boolean; presses: number; sinceMs: number; until: number } | null = null;
   /** The safety net's alert for the consoles (D366, `musicAlert`): until the next landing or scene. Not journaled. */
   musicAlert: { kind: 'silence' | 'loadFailed'; sinceMs: number; song: SongRef | null } | null = null;
   /** The runtime's report of a stalled audio clock (D284, `audioStalled`), else null. Not journaled. */
@@ -1162,7 +1166,9 @@ export class Show {
         // A Suspense lands when B is let go (D133), or `suspense {on: false}`. Aguanta only stops the auto-advance (F41):
         // Next ends it and starts the Spin, as it ends Parlem (D142). The remote's A while B is held never sends Next:
         // it enters the Suspense (D144, D147). During Pausa the tablet's Next plays the transition into the next song (D128).
-        if (this.suspense) this.reject(reqId, c.cmd, 'nextBlocked', 'Suspens is on: it lands when B is let go');
+        // A pad open on a console holds the round until it closes (Q33): Next is refused from every console meanwhile.
+        if (this.padOpen) this.reject(reqId, c.cmd, 'padOpen', `the ${this.padOpen.pad} pad is open on ${this.padOpen.clientId}`);
+        else if (this.suspense) this.reject(reqId, c.cmd, 'nextBlocked', 'Suspens is on: it lands when B is let go');
         else if (this.finaleInfo()?.winner && !this.finaleCued) this.reject(reqId, c.cmd, 'finaleDecided', 'the finale has its winner: the cue comes first');
         else {
           if (this.pause) this.endPause({ forNext: true });
@@ -1344,6 +1350,12 @@ export class Show {
       case 'twoLevelHold':
         this.twoLevelHold(reqId, c.button, c.on, c.from ?? OWN_PAGE);
         break;
+      case 'padOpen':
+        this.setPadOpen(reqId, c.pad, c.ready ?? true, c.from ?? OWN_PAGE);
+        break;
+      case 'padPress':
+        this.pressPad(reqId);
+        break;
       case 'finale':
         this.setFinale(reqId, c.cardIds);
         break;
@@ -1435,6 +1447,10 @@ export class Show {
       this.twoLevelHeld = null; // a lost release never locks the other consoles (D234)
       this.emitState();
     }
+    if (this.padOpen && now >= this.padOpen.until) {
+      this.padOpen = null; // a vanished console never keeps «Següent» refused for long (Q33)
+      this.emitState();
+    }
     if (this.unlocked) this.tickFlow(now);
     if (this.unlocked) this.tickVoice(now);
     if (this.status !== 'transition' && this.status !== 'locked') this.prepareNext();
@@ -1475,6 +1491,12 @@ export class Show {
     const held = this.twoLevelHeld;
     if (held && held.clientId !== OWN_PAGE && !clientIds.includes(held.clientId)) {
       this.twoLevelHeld = null;
+      this.emitState();
+    }
+    // A pad open on a console that has left closes with it (Q33).
+    const pad = this.padOpen;
+    if (pad && pad.clientId !== OWN_PAGE && !clientIds.includes(pad.clientId)) {
+      this.padOpen = null;
       this.emitState();
     }
     return this.flush();
@@ -2012,6 +2034,34 @@ export class Show {
       if (held && held.clientId !== clientId) return this.reject(reqId, 'twoLevelHold', 'busy', `held by ${held.clientId}`);
       this.twoLevelHeld = { button, clientId, sinceMs: this.env.nowMs(), until: this.env.now() + TWO_LEVEL.timeoutSec[button] };
     } else if (held?.clientId === clientId && held.button === button) this.twoLevelHeld = null;
+  }
+
+  /**
+   * A console's pad opened, changed or closed (Q33): one open pad at a time, as D234's lock keeps one holder. Another
+   * console's while one is open is refused `busy` (quietly: that console asks again once the state shows none); a close
+   * that isn't the holder's is ignored. Each say-so of the holder's moves its timeout on (PAD_OPEN.timeoutSec); another
+   * pad on the same console starts afresh.
+   */
+  setPadOpen(reqId: string, pad: ConsolePad | null, ready: boolean, clientId: string) {
+    const open = this.padOpen;
+    if (pad === null) {
+      if (open?.clientId === clientId) this.padOpen = null;
+      return;
+    }
+    if (open && open.clientId !== clientId) return this.reject(reqId, 'padOpen', 'busy', `pad open on ${open.clientId}`);
+    const until = this.env.now() + PAD_OPEN.timeoutSec;
+    this.padOpen = open?.pad === pad ? { ...open, ready, until } : { pad, clientId, ready, presses: 0, sinceMs: this.env.nowMs(), until };
+  }
+
+  /**
+   * The open pad's big button, pressed from another console (Q34: the Mac app's Wii remote, whose A the tablet's pad
+   * would take): counted in the state (`padOpen.presses`), and the pad's console runs the press its own A would.
+   */
+  pressPad(reqId: string) {
+    const open = this.padOpen;
+    if (!open) return this.reject(reqId, 'padPress', 'invalid', 'no pad is open');
+    if (!open.ready) return this.reject(reqId, 'padPress', 'notReady', `the ${open.pad} pad can't send yet`);
+    open.presses += 1;
   }
 
   /** The sound test (D229): one kind at a time; the runtime plays it at its slider's level. */
@@ -5236,6 +5286,9 @@ export class Show {
       musicAlert: this.musicAlert ? { ...this.musicAlert } : null,
       checkParlem: this.checkParlem,
       sceneParlem: this.sceneTalking(),
+      padOpen: this.padOpen
+        ? { pad: this.padOpen.pad, clientId: this.padOpen.clientId, label: this.padOpen.clientId, ready: this.padOpen.ready, presses: this.padOpen.presses, sinceMs: this.padOpen.sinceMs }
+        : null,
     };
   }
 

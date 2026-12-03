@@ -31,6 +31,12 @@ export const CONSOLE = Object.freeze({
    * engine's release is on its way.
    */
   lock: Object.freeze({ afterMs: 300, raceMs: 250, echoMs: 1500 }),
+  /**
+   * A pad open here, told to the engine (Q33, logic/pad-open.ts): said again every `refreshMs` while it stays open (the
+   * engine forgets one after PAD_OPEN.timeoutSec, 45 s, unheard of), and resent after `retryMs` when no snapshot has
+   * shown what was sent (a command lost on the way).
+   */
+  padOpen: Object.freeze({ refreshMs: 15_000, retryMs: 2_000 }),
   /** An «Efectes» cell's light runs this long after its tap (ANIMATIONS.md › pad-playing): the snapshot has no playing
    *  effect yet; to replace with the engine's when Sound engine sends one. */
   padPlayingMs: 2000,
@@ -93,7 +99,7 @@ export const CONSOLE_COMMANDS = [
   'roundIntro', 'claim', 'checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd', 'winnerInfo',
   'celebrationMusic', 'interval', 'endGame', 'pause',
   'intervalSkip', 'resumeAt', 'revealPrizes', 'setVolume', 'throw', 'storm', 'finale', 'finaleCue', 'getUpcoming',
-  'intervalSet', 'intervalEnd', 'setAutoSound', 'soundTest', 'addCardsInPlay', 'removeCardsInPlay', 'twoLevelHold', 'testReset', 'testJump',
+  'intervalSet', 'intervalEnd', 'setAutoSound', 'soundTest', 'addCardsInPlay', 'removeCardsInPlay', 'twoLevelHold', 'padOpen', 'padPress', 'testReset', 'testJump',
 ] as const satisfies readonly CommandName[];
 export type ConsoleCommand = (typeof CONSOLE_COMMANDS)[number];
 

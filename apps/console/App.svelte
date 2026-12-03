@@ -94,7 +94,7 @@
     });
     if (command !== 'default') return;
     e.preventDefault();
-    sendDefault(model.act, model.defaultAction);
+    sendDefault(model.act, model.keyDefaultAction);
   }
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
@@ -111,6 +111,14 @@
   $effect(() => {
     const rejection = model.show.lastRejection;
     if (rejection) untrack(() => model.rejected(rejection));
+  });
+  // Q33: this console's open pad goes to the engine as it opens, changes and closes, and again while it stays open, so
+  // every console greys «Següent» (untracked: sending writes state).
+  $effect(() => {
+    const own = model.padHere;
+    const shown = model.show.state?.padOpen ?? null;
+    const nowMs = model.show.now;
+    untrack(() => model.syncPadOpen(own, shown, nowMs));
   });
 </script>
 

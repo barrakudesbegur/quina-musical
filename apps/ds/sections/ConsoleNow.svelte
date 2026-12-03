@@ -11,6 +11,7 @@
   import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
   import { flowOf } from '../../../packages/ui/flow.ts';
   import { ACTIONS, asDefault } from '../../console/actions.ts';
+  import { S } from '../../console/strings.ts';
   import type { CheckMusicInfo } from '@quina/protocol';
   import { FIXTURE_SONGS, FIXTURES, type FullState } from '../../../packages/ui/fixtures/states.ts';
   import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
@@ -102,6 +103,10 @@
   /** The big place at the cluster's foot, as ThumbCluster draws it per scene (logic/cluster-layout.ts). */
   const BIG = [
     { caption: 'in play: Següent, the default action (A only: no orange ring on a big button, F35)', preset: asDefault(ACTIONS.next, true) },
+    {
+      caption: 'Q33: another console has its claim pad or finalists’ pad open (it holds the round): Següent greyed on every other console, its note says where; the remote’s A presses that pad’s big button there instead (Q34)',
+      preset: { ...ACTIONS.next, disabled: true, note: S.cluster.padOpenElsewhere('Tauleta') },
+    },
     { caption: 'a round introduced: «Barreja», the default action in Següent’s place (F2, 29 Nov), with no note (Q29)', preset: asDefault(ACTIONS.shuffle, true) },
     { caption: 'a Bingo’s Celebration: «Passa al descans», the default action in Següent’s place (F22, 29 Nov)', preset: asDefault(ACTIONS.toInterval, true) },
     { caption: 'a break: «Introducció» with «següent quina» as its subtitle (`sub`, F47), the default action (D195)', preset: asDefault(ACTIONS.roundIntro, true) },

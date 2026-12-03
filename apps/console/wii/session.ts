@@ -60,7 +60,8 @@ export interface WiiHost {
   now(): number;
   /** The show's state now. */
   state(): ShowState | null;
-  /** The console's default action now, as it draws it (logic/default-action.ts). */
+  /** The console's default action now, as it draws it (logic/default-action.ts): with a pad open on another console,
+   *  that pad's big button, pressed there (Q34). */
   defaultAction(): DefaultAction | null;
   /** The shake gesture is on (D148: the Game's `remoteShake`). */
   shake(): boolean;

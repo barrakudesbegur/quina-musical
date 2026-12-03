@@ -1071,6 +1071,13 @@ export const TWO_LEVEL = Object.freeze({
 });
 
 /**
+ * A console's open pad (Q33, `padOpen`): it clears by itself this long after its console last said it, so a tablet that
+ * vanished (its battery, a socket the relay hasn't seen close) never keeps «Següent» refused on the other consoles for
+ * long. The console says it again every CONSOLE.padOpen.refreshMs while the pad stays open (apps/console/config.ts).
+ */
+export const PAD_OPEN = Object.freeze({ timeoutSec: 45 });
+
+/**
  * The mix (D157, D158): the whole show plays lower inside by `headroomDb`, in front of the master limiter, so a slider
  * above 100% (the throws at +6 dB) stays clean. The tech turns the sound system up by as much, once, at the sound check.
  */

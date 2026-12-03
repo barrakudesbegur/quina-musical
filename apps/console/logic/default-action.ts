@@ -3,6 +3,10 @@
 // Wii's A sends exactly it, resolved at the moment of the press. Pure.
 //   - the claim pad, while it's open: «Comprovar» its numbers (nothing while it has none);
 //   - the finalists' pad, while it's open: «Començar final» (or «Afegir a la final») once it can send (D184);
+//   - a pad open on another console (Q34: the remote on the Mac app, the pad on the tablet): that pad's big button,
+//     pressed there (`padPress`) once it can send. No control on this screen is the default then (none wears A), and
+//     the → key and the clicker send nothing (ConsoleModel.keyDefaultAction): only the remote's A presses another
+//     console's pad;
 //   - the technical pause (Pausa): end it (the pause panel's button);
 //   - a Check (D107): the big button. «Destapa» reveals the next song (`checkNext` with the step it expects, so a
 //     press that comes twice reveals once), then the cue («Celebrem!», «Vàlid · següent» or «Fallada»), or the shared
@@ -31,7 +35,7 @@ import { roundIntroArgs } from './show-data.ts';
 import { standingSummary } from './standing.ts';
 
 /** The console control that does it (each carries `data-default` when it's the one). */
-export type DefaultControl = 'next' | 'check' | 'claimPad' | 'finalePad' | 'finaleCue' | 'shuffle' | 'interval' | 'roundIntro' | 'endPause' | 'claimLast';
+export type DefaultControl = 'next' | 'check' | 'claimPad' | 'finalePad' | 'padElsewhere' | 'finaleCue' | 'shuffle' | 'interval' | 'roundIntro' | 'endPause' | 'claimLast';
 
 export type DefaultCommand =
   | { cmd: 'next' }
@@ -43,6 +47,7 @@ export type DefaultCommand =
   | { cmd: 'pause'; args: CommandFields['pause'] }
   | { cmd: 'claim'; args: CommandFields['claim'] }
   | { cmd: 'finale'; args: CommandFields['finale'] }
+  | { cmd: 'padPress' }
   | { cmd: 'finaleCue' };
 
 export interface DefaultAction {
@@ -66,16 +71,21 @@ export interface DefaultActionInput {
   pad?: { claim: CommandFields['claim'] | null } | null;
   /** The finalists' pad is open, with what its big button would send (null: not yet). */
   finalePad?: { command: CommandFields['finale'] | null } | null;
+  /** A pad open on another console (the state's `padOpen`, pad-open.ts padElsewhere), whose big button the Wii remote's A
+   *  presses there (Q34). `ready`: its big button can send now. */
+  padElsewhere?: { ready: boolean } | null;
 }
 
 const next = (input: DefaultActionInput): DefaultAction => ({ control: 'next', command: { cmd: 'next' }, enabled: input.nextEnabled });
 
 export function defaultAction(input: DefaultActionInput): DefaultAction | null {
-  const { state, flow, nowMs, plan, can, pad, finalePad } = input;
+  const { state, flow, nowMs, plan, can, pad, finalePad, padElsewhere } = input;
   if (!state) return null;
   // The pad covers the screen: A claims its numbers, never what's underneath (a Check's next reveal).
   if (pad) return pad.claim ? { control: 'claimPad', command: { cmd: 'claim', args: pad.claim }, enabled: can('claim') } : null;
   if (finalePad) return finalePad.command ? { control: 'finalePad', command: { cmd: 'finale', args: finalePad.command }, enabled: can('finale') } : null;
+  // The remote with a pad open on another console (Q34): A is that pad's big button, as on the pad's own console.
+  if (padElsewhere) return { control: 'padElsewhere', command: { cmd: 'padPress' }, enabled: padElsewhere.ready && can('padPress') };
   if (flow.pause) return { control: 'endPause', command: { cmd: 'pause', args: { on: false } }, enabled: can('pause') };
 
   switch (flow.scene) {
@@ -112,6 +122,10 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
   }
 }
 
+/** What the → key and the clicker send (keys.ts): the default action this screen draws, never another console's pad (Q34:
+ *  only the remote's A presses it there). */
+export const keyDefault = (action: DefaultAction | null): DefaultAction | null => (action?.control === 'padElsewhere' ? null : action);
+
 /** The Desgraciat round's last card standing, when exactly one is left (its number, from the private `standing`). */
 function lastStanding(state: ShowState): number | null {
   if (state.round.kind !== 'desgraciat') return null;
@@ -144,6 +158,8 @@ export function sendDefault(act: Act, action: DefaultAction | null): string | nu
       return act('claim', c.args);
     case 'finale':
       return act('finale', c.args);
+    case 'padPress':
+      return act('padPress');
     case 'finaleCue':
       return act('finaleCue');
   }

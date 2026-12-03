@@ -1,8 +1,9 @@
 // The supervisor as the Wii remote's console (D325, D361): on the supervisor's relay socket (SUPERVISOR_CLIENT_ID, an admin
 // on this laptop), it keeps what the console's model keeps for the remote (the show's state, the Game plan, who is
 // connected) and does what the console does for it: works out the default action as the console draws it (with no pad
-// open: the supervisor has no screen), sends the commands, keeps D234's mirror of the two-level buttons and its
-// own-vs-other rule, and hears the refusals the lock explains. wii/session.ts runs the remote on top of it.
+// of its own: the supervisor has no screen; a pad open on a console, the tablet's, is A's there: `padPress`, Q34), sends
+// the commands, keeps D234's mirror of the two-level buttons and its own-vs-other rule, and hears the refusals the lock
+// explains. wii/session.ts runs the remote on top of it.
 import {
   PROTOCOL_VERSION,
   SUPERVISOR_CLIENT_ID,
@@ -19,7 +20,8 @@ import { CONSOLE, WII } from '../../../console/config.ts';
 import { defaultAction, type Act, type DefaultAction } from '../../../console/logic/default-action.ts';
 import { canSend, controlsModel } from '../../../console/logic/scene.ts';
 import { isOnline } from '../../../console/logic/status.ts';
-import { LockPresses, consoleIds, heldByOther, isLockRefusal, type LockSource } from '../../../console/logic/two-level-lock.ts';
+import { LockPresses, consoleIds, heldByOther, isLockRefusal, isOwnId, type LockSource } from '../../../console/logic/two-level-lock.ts';
+import { padElsewhere } from '../../../console/logic/pad-open.ts';
 import type { WiiHost } from '../../../console/wii/session.ts';
 import { flowOf, type AnyCommandArgs, type AnyCommandName } from '../../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../../packages/ui/plan.ts';
@@ -110,7 +112,15 @@ export class RelayConsole implements WiiHost, RelayListener {
     const state = this.current;
     const flow = flowOf(state);
     const input = { state, flow, online: this.online() };
-    return defaultAction({ state, flow, nowMs: this.now(), plan: this.plan, nextEnabled: controlsModel(input).next.byDefault, can: (cmd) => canSend(cmd, input) });
+    return defaultAction({
+      state,
+      flow,
+      nowMs: this.now(),
+      plan: this.plan,
+      nextEnabled: controlsModel(input).next.byDefault,
+      can: (cmd) => canSend(cmd, input),
+      padElsewhere: padElsewhere(state, (id) => isOwnId(id, SUPERVISOR_CLIENT_ID)),
+    });
   }
 
   shake(): boolean {

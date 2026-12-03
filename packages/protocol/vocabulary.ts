@@ -211,6 +211,8 @@ export const REJECT_REASONS = [
   'nextBlocked',
   // Next once the Desgraciat's finale has its winners: the presenters' cue (`finaleCue`) comes first (D169).
   'finaleDecided',
+  // Next while a console's claim pad or finalists' pad is open (Q33): the pad holds the round until it closes.
+  'padOpen',
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
@@ -337,6 +339,11 @@ export type PadHoldEffect = (typeof PAD_HOLD_EFFECTS)[number];
  * Aguanta's that escalates to Suspens (`stay`) and the Check's «Destapa», that escalates to «Seguides» (`reveal`, D368). */
 export const TWO_LEVEL_BUTTONS = ['hold', 'stay', 'reveal'] as const;
 export type TwoLevelButton = (typeof TWO_LEVEL_BUTTONS)[number];
+
+/** The console's pads that hold the round while open (`padOpen`, Q33): the claim pad («Comprovar cartró», F8) and the
+ * finalists' pad («Final a l'escenari», F74). */
+export const CONSOLE_PADS = ['claim', 'finale'] as const;
+export type ConsolePad = (typeof CONSOLE_PADS)[number];
 
 /** Each slider's highest percent (D157: every one to about 150%, +7 dB; the engine's headroom keeps it clean). */
 export const VOLUME_MAX: Readonly<Volumes> = Object.freeze(

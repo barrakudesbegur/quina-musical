@@ -13,6 +13,7 @@ import {
   CARD_TYPE_ID_RE,
   PAD_HOLD_EFFECTS,
   TWO_LEVEL_BUTTONS,
+  CONSOLE_PADS,
   SIDE_MAX,
   ROUND_KINDS,
   WIN_KINDS,
@@ -105,6 +106,22 @@ export const COMMANDS = Object.freeze({
    * journaled.
    */
   twoLevelHold: { button: { type: 'string', oneOf: TWO_LEVEL_BUTTONS }, on: { type: 'boolean' } },
+  /**
+   * A console's claim pad or finalists' pad is open (`pad`), or closed (`pad: null`), Q33: the pad holds the round (its
+   * Aguanta, F8, F74), so `next` is refused (`padOpen`) from every console until it closes, and the consoles grey
+   * «Següent». `ready`: its big button can send now («Comprovar el #57» with a number typed; «Començar final» with enough
+   * finalists); default true. The engine keeps one open pad in the state (`padOpen`), its holder the relay's `from`;
+   * another console's while one is open is refused `busy` (it asks again once the state shows none). It clears when that
+   * console closes it or disconnects, and after PAD_OPEN.timeoutSec unless the console says it again (it does, every
+   * CONSOLE.padOpen.refreshMs). Not journaled.
+   */
+  padOpen: { pad: { type: 'string', oneOf: CONSOLE_PADS, nullable: true }, ready: { type: 'boolean', optional: true } },
+  /**
+   * Press the open pad's big button on the console that holds it (Q34): the Wii remote on the Mac app (or on another
+   * console) has no pad of its own, so its A asks the pad's console to run the press its own A would (`padOpen.presses`
+   * counts them). Refused `invalid` with no pad open, `notReady` while its big button can't send. Not journaled.
+   */
+  padPress: {},
   /**
    * An effect held on the remote's D-pad (D203), or the tablet's plan B: `on: true` starts it (or updates its
    * `intensity`, 0–1, from the shakes while held), `on: false` lets go. The drum roll plays on the music's beat while

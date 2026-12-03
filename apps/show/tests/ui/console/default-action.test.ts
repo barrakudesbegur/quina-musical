@@ -5,7 +5,7 @@ import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type AnyCommandName, type FlowState } from '../../../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../../../packages/ui/plan.ts';
 import { clusterLayout, type ClusterLayout } from '../../../../console/logic/cluster-layout.ts';
-import { defaultAction, sendDefault, type DefaultActionInput, type DefaultControl } from '../../../../console/logic/default-action.ts';
+import { defaultAction, keyDefault, sendDefault, type DefaultActionInput, type DefaultControl } from '../../../../console/logic/default-action.ts';
 import { canSend, controlsModel } from '../../../../console/logic/scene.ts';
 
 const NOW = 1_800_000_000_000;
@@ -49,6 +49,32 @@ test('the claim pad, while open, takes A: «Comprovar» its numbers, nothing whi
   const claim = { cardIds: [57, 204], kind: 'line' as const };
   assert.deepEqual(defaultAction({ ...input(s), pad: { claim } }), { control: 'claimPad', command: { cmd: 'claim', args: claim }, enabled: true });
   assert.equal(defaultAction({ ...input(s), pad: { claim: null } }), null, 'never the Check underneath');
+});
+
+test("Q34: for the remote, a pad open on another console takes A: that pad's big button, pressed there, once it can send", () => {
+  const padOpen = { pad: 'claim' as const, clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', ready: true, presses: 0, sinceMs: NOW };
+  for (const name of ['play', 'stay', 'hold', 'check', 'pause', 'celebration']) {
+    const s = { ...FIXTURES[name](NOW).state, padOpen };
+    assert.deepEqual(defaultAction({ ...input(s), padElsewhere: { ready: true } }), { control: 'padElsewhere', command: { cmd: 'padPress' }, enabled: true }, name);
+    assert.deepEqual(defaultAction({ ...input(s), padElsewhere: { ready: false } }), { control: 'padElsewhere', command: { cmd: 'padPress' }, enabled: false }, `${name}: nothing typed yet`);
+    // Without it (no pad elsewhere as far as this input says): Next, greyed meanwhile (Q33).
+    const own = defaultAction(input(s));
+    assert.notEqual(own?.control, 'padElsewhere', name);
+    if (own?.control === 'next') assert.equal(own.enabled, false, `${name}: Next waits for the pad`);
+  }
+  // This console's own pad comes first.
+  const s = { ...FIXTURES.play(NOW).state, padOpen };
+  const claim = { cardId: 57, kind: 'line' as const };
+  assert.equal(defaultAction({ ...input(s), pad: { claim }, padElsewhere: { ready: true } })?.control, 'claimPad');
+  const sent: unknown[][] = [];
+  const act = ((cmd: string, ...args: unknown[]) => (sent.push([cmd, ...args]), 'r1')) as Parameters<typeof sendDefault>[0];
+  assert.equal(sendDefault(act, defaultAction({ ...input(s), padElsewhere: { ready: true } })), 'r1');
+  assert.equal(sendDefault(act, defaultAction({ ...input(s), padElsewhere: { ready: false } })), null);
+  assert.deepEqual(sent, [['padPress']]);
+  // The → key and the clicker: never another console's pad (only the remote's A); otherwise the default action.
+  assert.equal(keyDefault(defaultAction({ ...input(s), padElsewhere: { ready: true } })), null);
+  assert.deepEqual(keyDefault(of('play')), of('play'));
+  assert.equal(keyDefault(null), null);
 });
 
 test('round start: Barreja once introduced, nothing during the Shuffle, then Següent', () => {

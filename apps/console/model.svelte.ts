@@ -22,7 +22,8 @@ import { resolveLabel, resolveTheme, normalizeLabel } from './logic/device.ts';
 import { EMPTY_LANDING_LOG, countedSongs, recordLandings, roundCards, roundKey, type LandingLog } from './logic/future.ts';
 import { cardsInPlay } from './logic/possible-winners.ts';
 import { addAnswer, refusalError, removeAnswer, type CardsAddOutcome } from './logic/cards-add.ts';
-import { LockPresses, NO_PRESSES, consoleIds, heldByOther, isLockRefusal, lockedBy, type LockSource, type OwnPresses } from './logic/two-level-lock.ts';
+import { LockPresses, NO_PRESSES, consoleIds, heldByOther, holderName, isLockRefusal, isOwnId, lockedBy, type LockSource, type OwnPresses } from './logic/two-level-lock.ts';
+import { NO_PAD_OPEN, NO_PAD_PRESSES, ownPad, padElsewhere, padOpenStep, padPressStep, type OwnPad, type PadOpenMemory, type PadPressesSeen } from './logic/pad-open.ts';
 import {
   addTyped,
   NO_PAD_HOLD,
@@ -39,7 +40,7 @@ import {
   type ClaimPadState,
   type PadHold,
 } from './logic/claim-pad.ts';
-import { defaultAction } from './logic/default-action.ts';
+import { defaultAction, keyDefault, sendDefault, type DefaultAction } from './logic/default-action.ts';
 import {
   checkFinalist,
   finalePadAfterRefusal,
@@ -193,6 +194,10 @@ export class ConsoleModel {
   private padSent: { reqId: string; claim: CommandFields['claim'] } | null = null;
   /** What the claim pad did about the round's Hold (F8: no song lands while it's open; logic/claim-pad.ts). Not reactive. */
   private padHold: PadHold = NO_PAD_HOLD;
+  /** What this console last told the engine about its open pad (Q33, logic/pad-open.ts). Not reactive. */
+  private padOpenSent: PadOpenMemory = NO_PAD_OPEN;
+  /** The remote's presses of this console's pad seen so far (Q34). Not reactive. */
+  private padPressesSeen: PadPressesSeen = NO_PAD_PRESSES;
   /** The finalists' pad as it was sent: a refusal of the set brings it back, the refused numbers in red. */
   private finaleSent: { reqId: string; pad: FinalePadState } | null = null;
   /** The finale was on in the last snapshot (the Dempeus tab is selected as it starts). Not reactive. */
@@ -229,19 +234,20 @@ export class ConsoleModel {
   readonly padClaim = $derived(this.pad ? padClaim(this.pad, this.padRules, this.claimKind) : null);
   /** What the finalists' pad's big button would send now, or null. */
   readonly finaleCommand = $derived(this.finalePad ? finalePadCommand(this.finalePad, CONSOLE.finale.minFinalists) : null);
-  /** "Go ahead" here: the control drawn as primary, and what the Wii's A sends (logic/default-action.ts). */
-  readonly defaultAction = $derived(
-    defaultAction({
-      state: this.show.state,
-      flow: this.show.flow,
-      nowMs: this.show.now,
-      plan: this.plan,
-      nextEnabled: this.controls.next.byDefault,
-      can: (cmd) => this.can(cmd),
-      pad: this.pad ? { claim: this.padClaim } : null,
-      finalePad: this.finalePad ? { command: this.finaleCommand } : null,
-    }),
-  );
+  /** "Go ahead" here: the control drawn as primary, and what the Wii's A sends (logic/default-action.ts); with a pad open
+   *  on another console, that pad's big button, pressed there (Q34), and no control here is primary. */
+  readonly defaultAction = $derived(this.resolveDefault(padElsewhere(this.show.state, (id) => isOwnId(id, this.clientId))));
+  /** What the → key and the clicker send: the control this screen draws as primary; never another console's pad (Q34:
+   *  the remote's A presses it there, the laptop's keys don't). */
+  readonly keyDefaultAction = $derived(keyDefault(this.defaultAction));
+  /** This console's open pad, as the engine hears of it (Q33): which, and whether its big button can send now. */
+  readonly padHere: OwnPad | null = $derived(ownPad(this.pad ? { claimable: this.padClaim !== null } : null, this.finalePad ? { sendable: this.finaleCommand !== null } : null));
+  /** Q33: the console with a pad open, by its name, while «Següent» is greyed here for it; null otherwise. */
+  readonly padOpenBy = $derived.by(() => {
+    const open = this.show.state?.padOpen;
+    if (!open || isOwnId(open.clientId, this.clientId)) return null;
+    return holderName(open.label, CONSOLE.labelPresets) ?? S.cluster.anotherConsole;
+  });
   readonly inPlay = $derived(cardsInPlay(this.show.state?.cards.inPlay));
   readonly counted = $derived(this.show.state ? countedSongs(this.landingLog, this.show.state) : { ids: [], complete: false });
   readonly futureRevealed = $derived(this.show.state !== null && this.futureRevealedFor === roundKey(this.show.state.round));
@@ -334,6 +340,7 @@ export class ConsoleModel {
         if (drafts !== this.winnerDrafts) this.winnerDrafts = drafts;
         this.resendWinners();
         this.keepPadHold(event);
+        this.followPadPresses(event);
         // a-glide: Pausa turns on or off, so A's badge moves: note where it is before the screen changes (D128).
         const paused = event.pause != null;
         if (paused !== this.pausedSeen) captureA();
@@ -443,6 +450,26 @@ export class ConsoleModel {
     this.padHold = step.memory;
   }
 
+  /**
+   * Q33: tell the engine about this console's open pad (or that it closed), and say it again while it stays open, so
+   * every console greys «Següent» (logic/pad-open.ts). Quietly, as the lock's mirror: a command that can't leave, or a
+   * refusal (another console's pad is open), toasts nothing; a later call sends it again.
+   */
+  syncPadOpen(own: OwnPad | null, shown: ShowState['padOpen'], nowMs: number): void {
+    if (!this.show.state) return;
+    const step = padOpenStep(own, shown, (id) => isOwnId(id, this.clientId), this.padOpenSent, nowMs, CONSOLE.padOpen);
+    if (step.send && this.show.send('padOpen', step.send) === null) return;
+    this.padOpenSent = step.memory;
+  }
+
+  /** Q34: the Wii remote on another console (the Mac app's) pressed this console's pad's big button: the press its own
+   *  A would send, once per press. */
+  private followPadPresses(state: ShowState): void {
+    const step = padPressStep(state.padOpen, this.padHere, (id) => isOwnId(id, this.clientId), this.padPressesSeen);
+    this.padPressesSeen = step.seen;
+    if (step.run) sendDefault(this.act, this.defaultAction);
+  }
+
   /** The pad's Aguanta goes (the pad closed without a claim, its claim was refused, or the finalists were sent). */
   private releasePadHold(): void {
     const release = padReleaseCommand(this.show.state, this.padHold);
@@ -475,6 +502,21 @@ export class ConsoleModel {
       return null;
     }
     return this.act('claim', claim);
+  }
+
+  /** The default action, with the pad open on another console (Q34), if any. */
+  private resolveDefault(elsewhere: { ready: boolean } | null): DefaultAction | null {
+    return defaultAction({
+      state: this.show.state,
+      flow: this.show.flow,
+      nowMs: this.show.now,
+      plan: this.plan,
+      nextEnabled: this.controls.next.byDefault,
+      can: (cmd) => this.can(cmd),
+      pad: this.pad ? { claim: this.padClaim } : null,
+      finalePad: this.finalePad ? { command: this.finaleCommand } : null,
+      padElsewhere: elsewhere,
+    });
   }
 
   // ---- the Desgraciat's finale (logic/finale.ts) --------------------------------------------------------------

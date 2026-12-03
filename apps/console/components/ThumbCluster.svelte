@@ -22,7 +22,8 @@
   bottom, reached by holding it (HoldModeButton, on the generic TwoLevelButton): Parlem → Pausa (`pause`), Aguanta → Suspens (`suspense`,
   landing when let go). Següent stays at the bottom, under the thumbs. During Aguanta it takes a press, which ends Aguanta
   and starts the Spin (the user's F41: Aguanta stops the auto-advance, not a press); the remote's A, the → key and the
-  Mac's ⏭ (the default action) still wait through it, as before (logic/scene.ts, `next.byDefault`).
+  Mac's ⏭ (the default action) still wait through it, as before (logic/scene.ts, `next.byDefault`). While another
+  console has its claim pad or finalists' pad open (Q33, `padOpen`) Següent is greyed, its note «teclat obert a Tauleta».
   While a Wii remote is connected each button shows its Wii button (WiiBadge): 1·2 held on Enrere, −+ and B on
   Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Introducció»)
   when it's the default action. The big buttons never wear the orange ring (the user's F35): it marks the one control A
@@ -146,7 +147,8 @@
         onclick={() => model.act('finaleCue')}
       />
     {:else if layout.big === 'next'}
-      <Button {...asDefault(ACTIONS.next, nextIsDefault)} disabled={!c.next.enabled} onclick={() => model.act('next')} />
+      <!-- Q33: greyed while another console has its claim pad or finalists' pad open, which says where. -->
+      <Button {...asDefault(ACTIONS.next, nextIsDefault)} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.act('next')} />
     {:else if layout.big === 'shuffle'}
       <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.act('newRound')} />
     {:else if layout.big === 'interval'}

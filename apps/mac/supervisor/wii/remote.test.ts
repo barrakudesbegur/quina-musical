@@ -125,6 +125,33 @@ test('A at the doors does nothing (no command, no rumble); A in play sends Segü
   await until('the tap', () => t.buzzes(mark) === 1);
 });
 
+test("Q34: with a pad open on the tablet, A presses that pad's big button there (`padPress`), with a tap; nothing while it can't send; never Següent (Q33)", async () => {
+  const pad = { pad: 'claim', clientId: 'Tauleta-1', label: 'Tauleta-1', ready: false, presses: 0, sinceMs: Date.now() };
+  const t = await setup(null);
+  t.relay.state('play', { padOpen: pad });
+  const mark = t.writes();
+  await t.press(RECORDED.a);
+  await t.press(RECORDED.rest);
+  await sleep(120);
+  assert.deepEqual(t.relay.cmds(), [], 'no number typed yet: nothing, not even Següent');
+  assert.equal(t.buzzes(mark), 0, 'and it stays still');
+  t.relay.state('play', { padOpen: { ...pad, ready: true } });
+  await t.press(RECORDED.a);
+  await t.press(RECORDED.rest);
+  assert.deepEqual(t.relay.cmds(), [{ cmd: 'padPress' }]);
+  assert.match(t.relay.lastReqId('padPress'), /^Comandament-/);
+  await until('the tap', () => t.buzzes(mark) === 1);
+  // The finalists' pad, in Aguanta (the pad's hold), the same; and ⏭ is A (D356).
+  t.relay.state('stay', { padOpen: { ...pad, pad: 'finale', ready: true } });
+  assert.equal(t.remote.mediaKey('next'), true);
+  assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'padPress' });
+  // The pad closed: A is Següent again.
+  t.relay.state('play', { padOpen: null });
+  await t.press(RECORDED.a);
+  await t.press(RECORDED.rest);
+  assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'next' });
+});
+
 test('B held is Aguanta, with the lock mirror; letting go ends it', async () => {
   const t = await setup('play');
   await t.press(RECORDED.b);

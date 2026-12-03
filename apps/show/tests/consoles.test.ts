@@ -5,7 +5,7 @@ import nodeTest from 'node:test';
 import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import { checkCommand, formatCardRanges, makeCommand, parseCardRanges, replayJournal, stampCommandFrom, type CommandFields, type JournalEntry, type TwoLevelButton } from '@quina/protocol';
-import { TWO_LEVEL, SUSPENSE } from '../engine/src/config.ts';
+import { PAD_OPEN, TWO_LEVEL, SUSPENSE } from '../engine/src/config.ts';
 import type { Effect } from '../engine/src/show/show.ts';
 import { allCards, setup } from './support/harness.ts';
 
@@ -409,4 +409,90 @@ test('D234: checkReview (the touch «Revisió manual») is never refused by the 
   twoLevel(h, TABLET, { button: 'hold', on: true });
   assert.deepEqual(rejected(from(h, LAPTOP, 'checkReview', { claimId })), []);
   assert.equal(h.show.claims.at(-1)?.status, 'reviewing');
+});
+
+// ---- Q33, Q34: a pad open on a console ----------------------------------------------------------------------------
+const padOf = (h: ReturnType<typeof setup>) => h.show.snapshot().padOpen;
+/** A round with a song playing, nothing landing by itself. */
+function playing() {
+  const h = setup({ seed: 3, settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  return h;
+}
+
+test("Q33: a console's open pad refuses Next from every console, the show page's included, and the state says which pad and whose; not journaled", () => {
+  const h = playing();
+  const position = h.show.position;
+  const open = from(h, TABLET, 'padOpen', { pad: 'claim', ready: false });
+  assert.deepEqual(rejected(open), []);
+  const sinceMs = h.env.nowMs();
+  assert.deepEqual(padOf(h), { pad: 'claim', clientId: TABLET, label: TABLET, ready: false, presses: 0, sinceMs });
+  assert.ok(open.some((e) => e.type === 'emit' && e.message.type === 'state'), 'the consoles hear it');
+  assert.deepEqual(journalOf(open), []);
+  // The laptop, the show page's → key (no `from`), the Mac app's remote, the tablet itself: refused, with why.
+  for (const sender of [LAPTOP, null, 'Comandament-mac', TABLET]) {
+    const out = from(h, sender, 'next', {});
+    assert.deepEqual(rejected(out), ['padOpen'], String(sender));
+    assert.equal(rejection(out)?.type === 'reject' && rejection(out)?.detail, `the claim pad is open on ${TABLET}`);
+    assert.ok(!out.some((e) => e.type === 'startTransition'), 'nothing starts');
+  }
+  assert.equal(h.show.position, position);
+  // Another console's pad meanwhile is refused (it asks again once none is open); its close is ignored.
+  assert.deepEqual(rejected(from(h, LAPTOP, 'padOpen', { pad: 'finale' })), ['busy']);
+  assert.deepEqual(rejected(from(h, LAPTOP, 'padOpen', { pad: null })), []);
+  assert.equal(padOf(h)?.clientId, TABLET);
+  // The same pad said again (its big button can send now): the same pad, from when it opened.
+  h.advance(1);
+  from(h, TABLET, 'padOpen', { pad: 'claim', ready: true });
+  assert.deepEqual([padOf(h)?.ready, padOf(h)?.sinceMs], [true, sinceMs]);
+  // Closed: Next acts again.
+  from(h, TABLET, 'padOpen', { pad: null });
+  assert.equal(padOf(h), null);
+  assert.deepEqual(rejected(from(h, LAPTOP, 'next', {})), []);
+});
+
+test('Q33: an open pad goes with its console, and by itself after PAD_OPEN.timeoutSec unless said again; any scene, Pausa included', () => {
+  const h = playing();
+  from(h, TABLET, 'padOpen', { pad: 'finale' });
+  assert.equal(padOf(h)?.ready, true, 'ready unless it says otherwise');
+  h.show.clientsChanged(['show-1', TABLET, LAPTOP]);
+  assert.equal(padOf(h)?.clientId, TABLET, 'still connected');
+  const gone = h.show.clientsChanged(['show-1', LAPTOP]);
+  assert.equal(padOf(h), null);
+  assert.ok(gone.some((e) => e.type === 'emit' && e.message.type === 'state'));
+  // Unheard of for PAD_OPEN.timeoutSec, it clears; each say-so moves that on.
+  from(h, TABLET, 'padOpen', { pad: 'claim' });
+  h.advance(PAD_OPEN.timeoutSec - 5);
+  from(h, TABLET, 'padOpen', { pad: 'claim' });
+  h.advance(PAD_OPEN.timeoutSec - 5);
+  assert.equal(padOf(h)?.clientId, TABLET);
+  const out = h.advance(6);
+  assert.equal(padOf(h), null);
+  assert.ok(out.some((e) => e.type === 'emit' && e.message.type === 'state' && e.message.padOpen === null));
+  // Pausa: it opens and closes, and Next (which would end Pausa) is refused meanwhile.
+  h.send('pause', { on: true });
+  assert.deepEqual(rejected(from(h, TABLET, 'padOpen', { pad: 'claim' })), []);
+  assert.deepEqual(rejected(from(h, LAPTOP, 'next', {})), ['padOpen']);
+  assert.ok(h.show.pause, 'Pausa stays');
+  assert.deepEqual(rejected(from(h, TABLET, 'padOpen', { pad: null })), []);
+  assert.equal(padOf(h), null);
+});
+
+test("Q34: padPress counts the presses of the open pad for its console; refused with none open, and while its big button can't send", () => {
+  const h = playing();
+  assert.deepEqual(rejected(from(h, 'Comandament-mac', 'padPress', {})), ['invalid'], 'no pad open');
+  from(h, TABLET, 'padOpen', { pad: 'claim', ready: false });
+  assert.deepEqual(rejected(from(h, 'Comandament-mac', 'padPress', {})), ['notReady']);
+  assert.equal(padOf(h)?.presses, 0);
+  from(h, TABLET, 'padOpen', { pad: 'claim', ready: true });
+  const press = from(h, 'Comandament-mac', 'padPress', {});
+  assert.deepEqual(rejected(press), []);
+  assert.equal(padOf(h)?.presses, 1);
+  assert.ok(press.some((e) => e.type === 'emit' && e.message.type === 'state'), 'its console hears it');
+  assert.deepEqual(journalOf(press), []);
+  // Another pad on the same console starts its count afresh.
+  from(h, TABLET, 'padOpen', { pad: 'finale' });
+  assert.deepEqual([padOf(h)?.pad, padOf(h)?.presses], ['finale', 0]);
 });

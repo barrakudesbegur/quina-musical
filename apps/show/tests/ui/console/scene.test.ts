@@ -201,6 +201,19 @@ test('Q13: Parlem at the doors and on the end screen, as in the Break: a tap duc
   assert.equal(activeHoldMode({ ...FIXTURES.play(NOW).state, sceneParlem: true }), null);
 });
 
+test("Q33: while a console has its claim pad or finalists' pad open (`padOpen`), Next is greyed on every console, as the default action too", () => {
+  const base = FIXTURES.play(NOW).state;
+  const padOpen = { pad: 'claim' as const, clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', ready: true, presses: 0, sinceMs: NOW };
+  for (const state of [base, FIXTURES.stay(NOW).state, FIXTURES.hold(NOW).state, FIXTURES.pause(NOW).state]) {
+    const held = { ...state, padOpen };
+    assert.equal(nextBlocked(held), true);
+    const c = controlsModel(input(held));
+    assert.deepEqual([c.next.enabled, c.next.byDefault], [false, false]);
+    assert.equal(c.claim.enabled, controlsModel(input(state)).claim.enabled, 'the rest as before');
+  }
+  assert.equal(nextBlocked({ ...base, padOpen: null }), false);
+});
+
 test('a command the table does not know is left to the engine', () => {
   assert.equal(sceneAllows('overrideNextRecipe', sceneContext(flowOf(null))), true);
 });

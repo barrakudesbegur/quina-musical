@@ -56,12 +56,13 @@ export function canSend(cmd: AnyCommandName, { state, flow, online }: ControlsIn
 }
 
 /**
- * Next is refused (`nextBlocked`) while a Suspens is on: it lands when B is let go (D133). Parlem doesn't block it (Next
- * ends Parlem), nor does Aguanta since F41 (a press ends Aguanta and starts the Spin). During Pausa Next plays the
+ * Next is refused while a Suspens is on (`nextBlocked`): it lands when B is let go (D133); and while a console has its
+ * claim pad or finalists' pad open (`padOpen`, Q33): the pad holds the round until it closes. Parlem doesn't block it
+ * (Next ends Parlem), nor does Aguanta since F41 (a press ends Aguanta and starts the Spin). During Pausa Next plays the
  * transition (D128).
  */
-export function nextBlocked(state: Pick<ShowState, 'suspense'> | null): boolean {
-  return state?.suspense != null;
+export function nextBlocked(state: Pick<ShowState, 'suspense'> & Partial<Pick<ShowState, 'padOpen'>> | null): boolean {
+  return state?.suspense != null || state?.padOpen != null;
 }
 
 /** Aguanta is on (the Stay: a Hold that doesn't duck), outside Pausa. */

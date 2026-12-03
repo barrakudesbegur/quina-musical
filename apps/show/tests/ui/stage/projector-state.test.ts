@@ -45,6 +45,7 @@ function withSecrets(state: ShowState): ShowState {
     winners: [...state.winners, { round: 3, kind: 'line', cardId: 123, claimId: 'cl-x', winningSongId: 69, position: 3, atMs: NOW, name: SECRET.name, notes: SECRET.notes }],
     twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: NOW },
     sceneParlem: true,
+    padOpen: { pad: 'claim', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', ready: true, presses: 0, sinceMs: NOW },
   };
 }
 
@@ -79,6 +80,7 @@ test('nothing private reaches a projector page: not the next song, the Phase, pr
     assert.equal(state.audioStalled, null);
     assert.equal(state.checkParlem, false);
     assert.equal(state.sceneParlem, false);
+    assert.equal(state.padOpen, null);
     assert.equal(state.resume, null);
     assert.equal(state.history.length, 0);
     assert.ok(state.claims.every((c) => c.outcome === null && c.warnings.length === 0 && c.markedCard.length === 0), name);

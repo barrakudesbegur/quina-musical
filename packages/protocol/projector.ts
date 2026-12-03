@@ -2,10 +2,10 @@
 // projector doesn't draw taken out, on the relay and in the cloud alike (`projectorMessage`, the plan's M6), since an
 // online projector is a public page (U249's default: no login). The stage's own privacy boundary (apps/stage/view.ts `stageView`) still picks what it draws; this
 // keeps the rest off the wire: no prizes, no Queue beyond what the drum shows, no possible winners, no Phase, no claims'
-// details, no winners' names, no resume seed, no console-only alerts (`musicAlert`, `audioStalled`, `checkParlem`), no
-// sold cards. Of the Game plan only what the stage draws (`projectorPlan`: no prize's words or picture, no cheat sheet, no
-// volumes); of who is connected only whether the show is (`projectorClients`). The journal never reaches a projector at
-// all (the relay sends it to the cloud link only).
+// details, no winners' names, no resume seed, no console-only alerts or fields (`musicAlert`, `audioStalled`,
+// `checkParlem`, `sceneParlem`, `padOpen`), no sold cards. Of the Game plan only what the stage draws (`projectorPlan`: no
+// prize's words or picture, no cheat sheet, no volumes); of who is connected only whether the show is
+// (`projectorClients`). The journal never reaches a projector at all (the relay sends it to the cloud link only).
 //
 // The state keeps its type, so the stage reads it as it reads the full one: a field the projector may not have is
 // emptied, and a required one with no empty value takes a fixed placeholder that says nothing (`phase: 'early'`, a
@@ -101,6 +101,7 @@ export function projectorState(s: ShowState): ShowState {
     musicAlert: null,
     checkParlem: false,
     sceneParlem: false,
+    padOpen: null,
     lastRound: s.lastRound,
     finale: s.finale,
   };

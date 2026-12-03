@@ -28,6 +28,7 @@ import {
   type VoiceCue,
   type PadHoldEffect,
   type TwoLevelButton,
+  type ConsolePad,
   type VolumeKey,
   type WinKind,
 } from './vocabulary.ts';
@@ -740,6 +741,15 @@ export interface ShowState {
    * `checkParlem`.
    */
   sceneParlem?: boolean;
+  /**
+   * A console's claim pad or finalists' pad is open (Q33, `padOpen`), else null: the pad holds the round (its Aguanta, F8,
+   * F74), so «Següent» is refused (`padOpen`) from every console and the consoles grey it until the pad closes.
+   * `clientId`: the holder console's (the relay's `from`); `label` its name for the screen, as `twoLevelHeld`'s. `ready`:
+   * its big button can send now. `presses`: how many times another console pressed it (`padPress`, Q34: the Mac app's
+   * Wii remote), counted from 0 when the pad opened; its console runs the press its own A would, once per press it sees.
+   * PRIVATE (consoles); not journaled. Optional in the type only, as `twoLevelHeld`.
+   */
+  padOpen?: { pad: ConsolePad; clientId: string; label: string; ready: boolean; presses: number; sinceMs: number } | null;
   /** The round in play is the night's last: the plan's last round (whats-left 1.2; never without a plan). The corn-seed
    * storm's button shows in it (D155; SceneContext.lastRound), and after it comes only the end of the night. */
   lastRound: boolean;
