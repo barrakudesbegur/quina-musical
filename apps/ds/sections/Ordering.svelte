@@ -397,7 +397,7 @@
   <h3>A5 · CornerButton, changed: the badge and the kick</h3>
   <div class="ds-ordering__corner-demo">
     <div class="ds-ordering__corners">
-      <CornerButton side="left" label="Info" icon="gift" />
+      <CornerButton side="left" label="Info" icon="alarm-clock" />
       <CornerButton side="right" label="Barra" icon="glass-straw" {badge} {kick} aria-label="Barra" />
     </div>
     <div class="ds-ordering__buttons">

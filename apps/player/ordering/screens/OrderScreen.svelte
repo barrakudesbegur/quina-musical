@@ -151,16 +151,18 @@
     };
   }
 
-  // ---- the bar's cancel, or an expiry, while the page shows: `orderGone` and its knock, after the game's quiet -----
+  // ---- the bar's cancel, or an expiry, while the page shows: its sound and its buzz, after the game's quiet ---------
   $effect(() =>
     store.onOrderChange(({ order: next, previous }) => {
       if (next.id !== orderId || previous === null || !isOpen(previous)) return;
       const gone = next.status === 'expired' || (next.status === 'cancelled' && next.cancellation?.by !== 'customer');
       if (!gone) return;
-      host.cue('orderGone');
+      // The bar's cancel is a low double knock; an expiry the fall's notes (UX.md § 5.3).
+      const expired = next.status === 'expired';
+      host.cue(expired ? 'orderExpired' : 'orderGone');
       const now = Date.now();
       const at = cueStart(now, 180, host.quietWindows(), now + 1000);
-      if (at !== null) setTimeout(() => { haptic('gone'); }, at - now);
+      if (at !== null) setTimeout(() => { haptic(expired ? 'expired' : 'gone'); }, at - now);
     }),
   );
 

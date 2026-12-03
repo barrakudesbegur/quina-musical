@@ -43,6 +43,7 @@
       data-anim="card-hint"
       data-side={hint.side}
       data-above-add={hint.side === 'down' && ((canAdd && addShare > 0.5) || pillLive) ? 'true' : undefined}
+      data-over-pill={pillLive || undefined}
       style:--home-hint-top="{homeUi.hintTop}px"
       in:enter={hint.side}
       out:fade={{ duration: 160 }}

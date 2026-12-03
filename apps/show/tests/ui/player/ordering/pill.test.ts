@@ -1,14 +1,16 @@
 // The home's live order pill and the drawers' banner (apps/player/ordering/logic/pill.ts, pill.svelte.ts; UX.md § 5.2;
 // the user, 3 Dec): what the compact pill draws for each moment (its fill, number, glyph, sticker, mark and status ring),
 // its accessible name, the alert's words, which order it shows when there are several (and the «+1»), the banner's
-// lines, and the alert's timing (4 s, then it folds; the ✓ 3 s; a cancel 60 s or until opened).
+// lines, and the alerts' timing (news 3 s, then it folds; what asks for the player until they look; the ✓ 3 s; an
+// expiry 60 s or until opened; the bar's cancel until seen). The ring's repeats: pill-alerts.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import { orderProgress } from '../../../../../player/ordering/logic/line-progress.ts';
-import { ALERT_MS, CANCELLED_MS, HANDED_OVER_MS, bannerView, pickPill, pillNews, pillSentence, pillView, ringOf } from '../../../../../player/ordering/logic/pill.ts';
+import { CANCELLED_MS, HANDED_OVER_MS, bannerView, pickPill, pillNews, pillSentence, pillView, ringOf } from '../../../../../player/ordering/logic/pill.ts';
+import { INFO_MS } from '../../../../../player/ordering/logic/pill-alerts.ts';
 import { theNumber } from '../../../../../player/ordering/strings-shell.ts';
 import { order } from './fixtures.ts';
 
@@ -140,31 +142,37 @@ test("the drawers' banner: «Comanda 23 · Llest: Birra», the sub-line, «Veure
   assert.equal(bannerView(parts([beer({ readyAt: T(3) })], taken(4)))?.title, 'Comanda 23 · De camí: Birra');
 });
 
-test('the alert opens for 4 s and folds; the ✓ stays 3 s; a cancel 60 s or until opened; one sentence per alert', (context) => {
-  context.mock.timers.enable({ apis: ['setTimeout'] });
+test('news opens for 3 s and folds; what asks stays until looked at; the ✓ 3 s; an expiry 60 s; one sentence per alert', (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   const pill = new OrderPillState();
-  const ready = parts([beer({ readyAt: T(3) })], { id: 'r', handover: PICKUP });
-  pill.alert(ready);
-  assert.equal(pill.alerted, 'r');
-  assert.equal(pill.news, 'Comanda 23. Llest: Birra. Passa a la barra i digues el\u00a023.');
-  context.mock.timers.tick(ALERT_MS - 1);
-  assert.equal(pill.alerted, 'r');
-  context.mock.timers.tick(1);
-  assert.equal(pill.alerted, null, 'folded back after 4 s');
-  assert.equal(pill.news, 'Comanda 23. Llest: Birra. Passa a la barra i digues el\u00a023.', 'the region keeps its last sentence (it speaks each change once)');
-
-  pill.alert(parts([bikini()], { id: 'm' }));
-  assert.equal(pill.alerted, null, 'being made: no alert');
-
-  pill.alert(ready);
-  context.mock.timers.tick(2000);
   const coming = parts([beer({ readyAt: T(3) })], { id: 'w', ...taken(4), number: 24 });
-  pill.alert(coming);
-  assert.equal(pill.alerted, 'w', 'a newer alert takes over');
-  context.mock.timers.tick(ALERT_MS - 1);
-  assert.equal(pill.alerted, 'w', 'with its own 4 s');
+  pill.raise(coming, 'onItsWay');
+  assert.equal(pill.alerted, 'w');
+  assert.equal(pill.sticky, false);
+  assert.equal(pill.news, 'Comanda 24. De camí: Birra. Arriba a la taula B3.');
+  context.mock.timers.tick(INFO_MS - 1);
+  assert.equal(pill.alerted, 'w');
+  context.mock.timers.tick(1);
+  assert.equal(pill.alerted, null, 'news folds back after 3 s');
+  assert.equal(pill.news, 'Comanda 24. De camí: Birra. Arriba a la taula B3.', 'the region keeps its last sentence (it speaks each change once)');
+
+  pill.raise(parts([beer(handed(4))], { id: 'h', status: 'handedOver' }), 'handedOver');
+  assert.equal(pill.alerted, null, 'the whole handover opens nothing: its ✓ says it');
+
+  const ready = parts([beer({ readyAt: T(3) })], { id: 'r', handover: PICKUP });
+  pill.raise(ready, 'pickupReady');
+  assert.equal(pill.alerted, 'r');
+  assert.equal(pill.sticky, true);
+  assert.equal(pill.news, 'Comanda 23. Llest: Birra. Passa a la barra i digues el\u00a023.');
+  context.mock.timers.tick(10 * 60_000);
+  assert.equal(pill.alerted, 'r', 'a pickup ready stays open until the player looks');
   pill.fold();
-  assert.equal(pill.alerted, null, 'a scroll or a drawer folds it at once');
+  assert.equal(pill.alerted, 'r', 'a scroll or a drawer folds news, never what asks');
+  pill.raise(coming, 'onItsWay');
+  assert.equal(pill.alerted, 'r', 'news meanwhile only speaks: the pill stays on what asks');
+  assert.equal(pill.news, 'Comanda 24. De camí: Birra. Arriba a la taula B3.');
+  pill.acknowledge('r');
+  assert.equal(pill.alerted, null, 'looked at: it folds at once');
 
   const done = parts([beer(handed(4))], { id: 'h', status: 'handedOver' });
   pill.end(done, 'handedOver');
@@ -172,17 +180,29 @@ test('the alert opens for 4 s and folds; the ✓ stays 3 s; a cancel 60 s or unt
   context.mock.timers.tick(HANDED_OVER_MS);
   assert.equal(pill.endings.has('h'), false, 'the ✓ for 3 s, then it shrinks away');
 
+  const expired = parts([beer()], { id: 'x', status: 'expired', number: undefined });
+  pill.end(expired, 'cancelled');
+  pill.raise(expired, 'expired');
+  assert.equal(pill.sticky, false, 'an expiry is news');
+  context.mock.timers.tick(CANCELLED_MS - 1);
+  assert.equal(pill.endings.has('x'), true);
+  context.mock.timers.tick(1);
+  assert.equal(pill.endings.has('x'), false, 'an expiry stays 60 s');
+  pill.end(expired, 'cancelled');
+  pill.forget('x');
+  assert.equal(pill.endings.has('x'), false, 'or until opened');
+
   const gone = order({ id: 'c', status: 'cancelled', number: 9, cancellation: { kind: 'rejected', by: 'member', reason: 'Tancat' } });
   pill.end(gone, 'cancelled');
-  pill.alert(gone);
+  pill.raise(gone, 'cancelled');
   assert.equal(pill.news, 'Comanda 9 cancel·lada. La barra diu: Tancat.');
-  context.mock.timers.tick(CANCELLED_MS - 1);
-  assert.equal(pill.endings.has('c'), true);
-  pill.forget('c');
-  assert.equal(pill.endings.has('c'), false, 'opened: off the pill');
-  pill.end(gone, 'cancelled');
-  context.mock.timers.tick(CANCELLED_MS);
-  assert.equal(pill.endings.has('c'), false, 'or after 60 s');
+  assert.equal(pill.sticky, true, 'the bar’s cancel asks for the player');
+  context.mock.timers.tick(CANCELLED_MS * 3);
+  assert.equal(pill.endings.has('c'), true, 'it stays until seen, not 60 s');
+  assert.equal(pill.alerted, 'c');
+  pill.acknowledge('c');
+  assert.equal(pill.endings.has('c'), false, 'seen: off the pill');
+  assert.equal(pill.alerted, null);
   pill.stop();
 });
 

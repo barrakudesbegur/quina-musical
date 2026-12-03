@@ -55,18 +55,20 @@
     label: moment,
     ...extra,
   });
-  const PILLS: { name: string; view: PillView; news: PillNews | null }[] = [
+  /** Each moment's alert: `sticky` for the ones that ask for the player (they stay until looked at, ringing). */
+  const PILLS: { name: string; view: PillView; news: PillNews | null; sticky?: boolean }[] = [
     { name: 'awaiting payment', view: pill('toPay', [], { number: '!' }), news: null },
     { name: 'being made', view: pill('making', [{ stage: 'making', from: 0, to: 1 }], { sticker: art(patates), stickerKey: 'b' }), news: null },
-    { name: 'part ready, pickup', view: pill('readyPickup', half('done', 'making'), { part: true }), news: { headline: 'Llest: Birra', sub: 'Passa a la barra i digues el 23' } },
+    { name: 'part ready, pickup', view: pill('readyPickup', half('done', 'making'), { part: true }), news: { headline: 'Llest: Birra', sub: 'Passa a la barra i digues el 23' }, sticky: true },
     { name: 'ready, delivery', view: pill('readyDelivery', [{ stage: 'done', from: 0, to: 1 }]), news: { headline: 'Llest: Birra', sub: 'T’ho portaran' } },
     { name: 'part on its way', view: pill('onItsWay', half('done', 'making'), { part: true }), news: { headline: 'De camí: Birra', sub: 'Arriba a la taula B3 · Patates, després' } },
     { name: 'handed over', view: pill('handedOver', [], { mark: 'check', sticker: art(cartro), stickerKey: 'c' }), news: null },
-    { name: 'cancelled', view: pill('cancelled', [], { mark: 'close' }), news: { headline: 'Comanda 23 cancel·lada', sub: 'La barra diu: s’ha acabat la birra' } },
+    { name: 'cancelled', view: pill('cancelled', [], { mark: 'close' }), news: { headline: 'Comanda 23 cancel·lada', sub: 'La barra diu: s’ha acabat la birra' }, sticky: true },
   ];
   let pillAt = $state(2);
   let alertOn = $state(false);
   let more = $state(0);
+  let waiting = $state(0);
   const pillShown = $derived(PILLS[pillAt] ?? PILLS[0]);
 
   // ---- PageStack ---------------------------------------------------------------------------------------------------
@@ -96,7 +98,17 @@
       <CornerButton {...PLAYER_CORNERS.info} />
       <CornerButton {...PLAYER_CORNERS.bar} badge={barBadgeLook(shown)} aria-label={barCornerLabel(shown)} />
       {#if pillShown}
-        <OrderPill view={pillShown.view} news={alertOn ? pillShown.news : null} {more} onopen={() => (alertOn = false)} onmore={() => (more = 0)} onfold={() => (alertOn = false)} />
+        <OrderPill
+          view={pillShown.view}
+          news={alertOn ? pillShown.news : null}
+          {more}
+          sticky={pillShown.sticky === true}
+          waiting={pillShown.sticky === true ? waiting : 0}
+          ringing={pillShown.sticky === true}
+          onopen={() => (alertOn = false)}
+          onmore={() => (more = 0)}
+          onfold={() => (alertOn = false)}
+        />
       {/if}
     </div>
     <div class="ds-ordering-shell__buttons">
@@ -104,15 +116,19 @@
     </div>
     <div class="ds-ordering-shell__buttons">
       {#each PILLS as p, i (p.name)}<Button color={i === pillAt ? 'gold' : 'grey'} size="xs" label={p.name} onclick={() => ((pillAt = i), (alertOn = false))} />{/each}
-      <Button color="green" size="xs" label="the alert (4 s in the app)" disabled={pillShown?.news === null} onclick={() => (alertOn = !alertOn)} />
+      <Button color="green" size="xs" label={pillShown?.sticky ? 'the alert (stays until looked at)' : 'the alert (3 s in the app)'} disabled={pillShown?.news === null} onclick={() => (alertOn = !alertOn)} />
       <Button color="navy" size="xs" label="+1" onclick={() => (more = more === 0 ? 1 : 0)} />
+      <Button color="navy" size="xs" label="+1 alert waiting" onclick={() => (waiting = waiting === 0 ? 1 : 0)} />
     </div>
     <p class="ds-gallery__note">
       The corner's name: «{barCornerLabel(shown)}». The pill sits in «+ Cartró»'s slot and takes its place while an order
       is live: the line's sticker in its status ring (green: ready or on its way; running orange dashes: being made), the
-      number in Londrina and one glyph (bell: collect it; table: it's brought; ›: on its way; ✓: handed over). Ready, on
-      its way and cancelled open the alert: the same shape grows above the corners (order-pill-grow, 380 ms on a gentle
-      spring; the words fade in halfway) and folds back after 4 s (order-pill-fold, 260 ms).
+      number in Londrina and one glyph (bell: collect it; table: it's brought; ›: on its way; ✓: handed over), as wide and
+      tall as the room between the corner discs (58 px tall; 144 px wide at 360). An order's event opens the alert: the
+      same shape grows above the corners (order-pill-grow, 380 ms on a gentle spring; the words fade in halfway). A pickup
+      ready and the bar's cancel ask for the player: the alert stays until they look, its ring pulsing while the sound
+      repeats (order-pill-ringing), with «+1» on the sticker when more wait. The rest is news: it folds back after 3 s
+      (order-pill-fold, 260 ms).
     </p>
   </div>
 

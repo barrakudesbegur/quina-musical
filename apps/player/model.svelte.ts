@@ -1,12 +1,12 @@
 // The player app's model: Svelte 5 runes over the pure logic. It holds what came in (the feed, the player's
 // saved data, the catalogue, the clock) and derives everything the components show, so components stay thin.
 // Side effects (storage, sounds, vibration, the feed's cards) happen here, never in components.
-import type { Order } from '../../packages/comandes/index.ts';
 import type { Catalog } from '../../packages/ui/data/catalog.ts';
 import { knownCardTypes } from '../../packages/ui/data/card-types.ts';
 import { heatAt } from '../../packages/rules/heat.ts';
 import { touchRelease, touchTap } from '../../packages/ui/sounds/touch.ts';
 import { buzz } from '../../packages/ui/sounds/delegate.ts';
+import { untrack } from 'svelte';
 import { PLAYER_CONFIG } from './config.ts';
 import { InstallState } from './device/install.svelte.ts';
 import { vibrate } from './device/screen.ts';
@@ -50,8 +50,8 @@ import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
 import type { BarTarget } from './ordering/logic/bar-nav.ts';
-import { isOpen, orderMoment, partHandedOver, stillMaking } from './ordering/logic/orders.ts';
-import { pickPill, pillMoment, pillNews, pillView, type PillNews, type PillView } from './ordering/logic/pill.ts';
+import { ALERT_KIND, EVENT_FEEDBACK, infoAfterAttention, opensPill, pillEventOf, seenInBar, undoneLines, type PillEvent } from './ordering/logic/pill-alerts.ts';
+import { attentionLabel, eventNews, pickPill, pillView, type PillNews, type PillView } from './ordering/logic/pill.ts';
 import type { DestinationPort, OrderChange } from './ordering/model.svelte.ts';
 import type { OrderingHost } from './ordering/screens/types.ts';
 import { OrderPillState } from './ordering/pill.svelte.ts';
@@ -84,6 +84,24 @@ const CELEBRATION_QUIET_MS = 3000;
 const MOMENT_PATIENCE_MS = 4000;
 /** The ready beat's length (the pill's alert growing, and the ding-dong: UX.md § 5.2). */
 const READY_BEAT_MS = 560;
+
+/** The live order pill as the home draws it (App.svelte's OrderPill). */
+export interface LivePill {
+  readonly view: PillView;
+  /** The open alert's words, or null: compact. */
+  readonly news: PillNews | null;
+  /** Other open orders: the «+1» disc. */
+  readonly more: number;
+  /** The open alert asks for the player: it stays until they look. */
+  readonly sticky: boolean;
+  /** Attention alerts waiting behind the open one. */
+  readonly waiting: number;
+  /** Its sound and buzz still repeat: the ring pulses. */
+  readonly ringing: boolean;
+}
+
+/** The events whose new look waits for the game's quiet with their alert (`readyHeld`). */
+const HELD_EVENTS: ReadonlySet<PillEvent> = new Set<PillEvent>(['pickupReady', 'pickupPartReady', 'deliveryReady', 'onItsWay']);
 /**
  * An alert that came while the drawers were still sliding away (the app drops a drawer from its stack once its leave
  * has run) plays as they go: a drawer closed this soon after it still counts as leaving.
@@ -149,8 +167,11 @@ export class PlayerApp {
    * ding-dong and the buzz land as one beat.
    */
   readyHeld = $state.raw<ReadonlySet<string>>(new Set());
-  /** The live order pill's alert, its orders just ended, and the status region's sentence (UX.md § 5.2). */
-  readonly pill = new OrderPillState();
+  /**
+   * The live order pill's alerts (an attention alert rings until the player looks), its orders just ended, and the status
+   * region's sentence (UX.md § 5.2–§ 5.3).
+   */
+  readonly pill = new OrderPillState({ beat: (alert) => this.orderBeat(alert.event), quiet: () => this.quietWindows(), hidden: () => this.hidden });
 
   // ---- derived ------------------------------------------------------------------------------------------
   /** planOf's plan, dressed by a demo feed (DemoFeed.dressPlan); a closure, as `feed` is set in the constructor. */
@@ -216,7 +237,7 @@ export class PlayerApp {
    * alert is open, and how many more are open; null while no order is live (then «+ Cartró» is back). An order whose
    * moment waits for the game's quiet keeps its look from before (`readyHeld`).
    */
-  livePill: { view: PillView; news: PillNews | null; more: number } | null = $derived.by(() => {
+  livePill: LivePill | null = $derived.by(() => {
     const store = this.ordering.store;
     if (!store) return null;
     const open = store.openOrders;
@@ -229,9 +250,19 @@ export class PlayerApp {
     const view = pillView(order, { ending, paidHere: store.paidHere.has(order.id) });
     if (view === null) return null;
     const held = this.readyHeld.has(order.id);
-    const moment = pillMoment(order, ending);
-    const news = !held && this.pill.alerted === order.id && moment !== null ? pillNews(order, moment) : null;
-    return { view: held ? { ...view, moment: 'making', color: 'snow', glyph: null } : view, news, more: pick.more };
+    const alert = this.pill.open;
+    const news = !held && alert !== null && alert.orderId === order.id ? eventNews(order, alert.event, alert.lines) : null;
+    const sticky = news !== null && this.pill.sticky;
+    const waiting = sticky ? this.pill.waiting : 0;
+    const shown: PillView = held ? { ...view, moment: 'making', color: 'snow', glyph: null } : view;
+    return {
+      view: sticky ? { ...shown, label: attentionLabel(order, news, waiting) } : shown,
+      news,
+      more: pick.more,
+      sticky,
+      waiting,
+      ringing: sticky && this.pill.ringing,
+    };
   });
   /** Root data-state: what the whole screen is in. */
   screenState = $derived(this.offline ? 'offline' : this.paused ? 'pause' : this.state ? 'live' : 'connecting');
@@ -253,8 +284,8 @@ export class PlayerApp {
   /** Ordering from the bar (D401): the config, the store once it's on, the bar drawer's pages. */
   readonly ordering: OrderingShell;
   private ribbonChangedAtMs: number | null = null;
-  /** The pill's alert held back by a drawer that was open (or leaving) when it came: its order and when. */
-  private pendingAlert: { readonly orderId: string; readonly atMs: number } | null = null;
+  /** The pill's info alert held back by a drawer that was open (or leaving) when it came: its order, its event, when. */
+  private pendingAlert: { readonly orderId: string; readonly event: PillEvent; readonly lines: readonly string[]; readonly atMs: number } | null = null;
 
   constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), ordering }: PlayerAppOptions) {
     this.install = install;
@@ -325,6 +356,8 @@ export class PlayerApp {
           this.cloudNow = this.feed.now();
           this.stepBanner();
           this.stepRibbon();
+          // An attention alert still waiting plays once more (UX.md § 5.3).
+          this.pill.visible();
         }
       };
       const onFirstTap = () => this.sounds.unlock();
@@ -400,8 +433,10 @@ export class PlayerApp {
    */
   openBar(target: BarTarget = { kind: 'auto' }): void {
     if (!this.ordering.store) return;
-    // Opened: a cancel on the pill has been seen.
+    // Opened: a cancel on the pill has been seen, and its alert ends.
     if (target.kind === 'order') this.pill.forget(target.orderId);
+    // The corner while an alert waits for the player (a cancel leaves no order open): Comandes, where they see it.
+    if (target.kind === 'auto' && this.pill.sticky) target = { kind: 'tab', tab: 'orders' };
     const at = this.drawers.findIndex((d) => d.kind === 'bar');
     if (at >= 0) {
       this.drawers = this.drawers.slice(0, at + 1);
@@ -462,15 +497,15 @@ export class PlayerApp {
   }
 
   /**
-   * The home's view of a live order (UX.md § 5.2, § 5.3): an order turning ready is one beat (the live order pill's
-   * alert, the `orderReady` ding-dong, Android's doorbell buzz), and one taken is the pill's alert with the soft
-   * `onTheWay` blip, each after the game's quiet window (at most 4 s; the cue itself waits on its own). Orders come in
-   * parts (comandes ADR 0010; UX.md § 5.3): a pickup's part newly ready is the same beat with Android's shorter doorbell
-   * (40-80-120), a delivery's part ready is the alert only (a member will bring it: nothing to do yet), and a part handed
-   * over while more is to come is the soft `onTheWay` blip (logic/orders.ts orderMoment, partHandedOver). An order handed
-   * over stays on the pill with its ✓ for 3 s; one the bar cancelled (or that expired unpaid) opens the alert with the
-   * `orderGone` notes and the knock, unless its Order page can say it (the bar drawer is open). The Order page animates
-   * its own steps and lines (UX.md § 4.7.1).
+   * The home's view of a live order (UX.md § 5.2, § 5.3; logic/pill-alerts.ts): each change of an order is one event, and
+   * each event is one beat, after the game's quiet window (at most 4 s): the pill's alert opening, the event's own sound
+   * and Android buzz, and the status region's sentence. An event that asks for the player (a pickup ready, whole or a
+   * part; the bar's cancel) keeps the pill open and rings (every 10 s, then 30 s, up to 5 min: ringer.ts) until they look:
+   * a tap on the pill, that order's page or Comandes in the bar drawer (`seenInBar`), or until the order stops asking by
+   * itself (`stillAsks`: a member brings it, it's turned into a delivery, handed over, undone), which then says its new
+   * state as news. The rest is news: 3 s, then it folds. The whole handover is its ✓ for 3 s, silent. A cancel
+   * or an expiry its own Order page shows plays there (OrderScreen). Hidden, only what asks is kept: it plays when the
+   * page shows again (the push notification says it meanwhile).
    */
   private followOrders(): () => void {
     return $effect.root(() => {
@@ -479,72 +514,78 @@ export class PlayerApp {
         if (!store) return;
         return store.onOrderChange((change) => this.orderMoment(change));
       });
+      // Looking counts: the bar drawer showing an order (its page, or every order on Comandes) ends their alerts.
+      $effect(() => {
+        if (!this.drawers.some((d) => d.kind === 'bar') || this.pill.attention.length === 0) return;
+        const seen = seenInBar(this.ordering.bar);
+        untrack(() => {
+          if (seen.all) this.pill.acknowledgeAll();
+          else if (seen.orderId !== null) this.pill.acknowledge(seen.orderId);
+        });
+      });
     });
   }
 
   private orderMoment({ order, previous }: OrderChange): void {
-    if (this.hidden) return;
-    if (previous !== null && isOpen(previous) && !isOpen(order)) {
-      this.orderEnded(order);
-      return;
+    // An alert the order no longer asks for ends by itself, sound and buzz at once, no tap needed.
+    const stopped = this.pill.orderChanged(order);
+    const event = pillEventOf(order, previous) ?? (stopped ? infoAfterAttention(order) : null);
+    if (event === null) return;
+    if (event === 'handedOver') this.pill.end(order, 'handedOver');
+    if (event === 'cancelled' || event === 'expired') {
+      // Its own page says it (and plays its notes and knock).
+      if (this.ordering.store?.viewing === order.id) return;
+      this.pill.end(order, 'cancelled');
     }
-    const now = orderMoment(order, previous);
-    if (now === null) {
-      if (partHandedOver(order, previous)) this.cue('onTheWay');
+    if (this.hidden) {
+      if (ALERT_KIND[event] === 'attention') this.pill.raise(order, event, false);
       return;
     }
     const id = order.id;
-    const part = now === 'ready' && stillMaking(order);
-    const quiet = part && order.handover.kind !== 'pickup';
-    this.readyHeld = new Set([...this.readyHeld, id]);
+    const held = HELD_EVENTS.has(event);
+    const lines = event === 'backToMaking' ? undoneLines(order, previous) : [];
+    if (held) this.readyHeld = new Set([...this.readyHeld, id]);
     this.whenQuiet(() => {
-      this.readyHeld = new Set([...this.readyHeld].filter((held) => held !== id));
-      this.alertPill(id);
-      if (now === 'ready' && !quiet) this.ordering.live?.haptic(part ? 'readyPart' : 'ready');
+      if (held) this.readyHeld = new Set([...this.readyHeld].filter((other) => other !== id));
+      this.alertPill(id, event, lines);
     });
-    if (now === 'onItsWay') this.cue('onTheWay');
-    else if (!quiet) this.cue('orderReady');
   }
 
-  /** An order that was open has ended: handed over (the ✓), or cancelled by the bar or expired (the alert). */
-  private orderEnded(order: Order): void {
-    const store = this.ordering.store;
-    if (order.status === 'handedOver') {
-      this.pill.end(order, 'handedOver');
-      return;
-    }
-    const gone = order.status === 'expired' || (order.status === 'cancelled' && order.cancellation?.by !== 'customer');
-    if (!gone || store?.viewing === order.id) return;
-    this.pill.end(order, 'cancelled');
-    // With the bar drawer open, its Order page plays the notes and the knock (and the pill isn't drawn).
-    if (this.drawers.some((d) => d.kind === 'bar')) return;
-    this.cue('orderGone');
-    this.whenQuiet(() => {
-      this.alertPill(order.id);
-      this.ordering.live?.haptic('gone');
-    });
+  /** An event's sound and Android buzz, once (its cue waits for the game's quiet by itself: device/sounds.ts). */
+  private orderBeat(event: PillEvent): void {
+    const { cue, haptic } = EVENT_FEEDBACK[event];
+    if (cue !== null) this.cue(cue);
+    if (haptic !== null) this.ordering.live?.haptic(haptic);
   }
 
   /**
-   * The pill's alert for an order, only on the home (never over a drawer: its banner says it) and while visible. With a
-   * drawer still there it waits: if the drawers go within ALERT_AFTER_DRAWER_MS (they were leaving), it plays then.
+   * The beat of an order's event: its sound and buzz, and the pill's alert. An attention alert opens whatever is on
+   * screen (the pill isn't drawn over a drawer, whose banner says it, but it waits there for the player). An info alert
+   * only on the home: with a drawer still there it waits, and if the drawers go within ALERT_AFTER_DRAWER_MS (they were
+   * leaving) it plays then.
    */
-  private alertPill(orderId: string): void {
-    if (this.hidden) return;
-    if (this.drawers.length > 0) {
-      this.pendingAlert = { orderId, atMs: Date.now() };
+  private alertPill(orderId: string, event: PillEvent, lines: readonly string[] = []): void {
+    const order = this.ordering.store?.order(orderId) ?? this.pill.endings.get(orderId)?.order;
+    if (!order) return;
+    if (this.hidden) {
+      if (ALERT_KIND[event] === 'attention') this.pill.raise(order, event, false);
+      return;
+    }
+    if (this.pendingAlert?.orderId !== orderId || this.pendingAlert.event !== event) this.orderBeat(event);
+    if (!opensPill(event)) return;
+    if (ALERT_KIND[event] === 'info' && this.drawers.length > 0) {
+      this.pendingAlert = { orderId, event, lines, atMs: Date.now() };
       return;
     }
     this.pendingAlert = null;
-    const order = this.ordering.store?.order(orderId) ?? this.pill.endings.get(orderId)?.order;
-    if (order) this.pill.alert(order);
+    this.pill.raise(order, event, true, lines);
   }
 
-  /** The drawers are gone: an alert they held back a moment ago plays now. */
+  /** The drawers are gone: an info alert they held back a moment ago opens now (its sound has played). */
   private drawersGone(): void {
     const pending = this.pendingAlert;
+    if (pending !== null && Date.now() - pending.atMs <= ALERT_AFTER_DRAWER_MS) this.alertPill(pending.orderId, pending.event, pending.lines);
     this.pendingAlert = null;
-    if (pending !== null && Date.now() - pending.atMs <= ALERT_AFTER_DRAWER_MS) this.alertPill(pending.orderId);
   }
 
   /** Runs `then` once the game is quiet (UX.md § 5.4), or after MOMENT_PATIENCE_MS anyway. */

@@ -1,8 +1,9 @@
 // The home's live order pill (UX.md § 5.2; research cards-and-pill.md › Question 2): the order's state between the
 // corners, in «+ Cartró»'s slot, the way a phone's live activity shows a delivery. Compact, it says the moment with a
-// sticker in a status ring, the number and one glyph, no words; for ready, on its way and cancelled it opens for 4 s
-// into the alert, the same shape grown, with a headline and a sub-line. Its words also make the drawers' banner, the
-// status region's sentence and the pill's accessible name. Which order it shows when there are several: the one to
+// sticker in a status ring, the number and one glyph, no words; for an order's event (logic/pill-alerts.ts) it opens
+// into the alert, the same shape grown, with a headline and a sub-line: until the player looks when it asks for them (a
+// pickup ready, the bar's cancel), 3 s when it's news. Its words also make the drawers' banner, the status region's
+// sentence and the pill's accessible name. Which order it shows when there are several: the one to
 // act on first (logic/orders.ts actRank), with a «+1» for the rest. Pure; the words are strings-shell.ts's.
 import type { Illustration, Order } from '../../../../packages/comandes/index.ts';
 import type { IconName } from '../../../../packages/ui/components/types.ts';
@@ -10,6 +11,7 @@ import { SHELL_O as O } from '../strings-shell.ts';
 import { orderProgress, type LineProgress, type LineStage, type OrderProgress } from './line-progress.ts';
 import { actRank, liveStateOf } from './orders.ts';
 import { linesAt, namesOf } from './parts-words.ts';
+import type { PillEvent } from './pill-alerts.ts';
 
 /**
  * What the pill shows (UX.md § 5.2's table):
@@ -43,11 +45,12 @@ export const withoutEnding = (endings: ReadonlyMap<string, PillEnded>, orderId: 
 /** None. */
 export const NO_ENDINGS: ReadonlyMap<string, PillEnded> = new Map();
 
-/** How long an ending stays: the ✓ 3 s (then it shrinks away), a cancel 60 s unless opened (UX.md § 5.2). */
+/**
+ * How long an ending stays: the ✓ 3 s (then it shrinks away), an expiry 60 s unless opened, the bar's cancel until it's
+ * seen (its attention alert holds it), then gone (UX.md § 5.2).
+ */
 export const HANDED_OVER_MS = 3000;
 export const CANCELLED_MS = 60_000;
-/** The alert's time open before it folds back (UX.md § 5.2). */
-export const ALERT_MS = 4000;
 
 /** The pill's fill (a palette): paper while made, green when something is ready or coming, slate when cancelled. */
 export type PillColor = 'snow' | 'green' | 'orange' | 'slate';
@@ -229,6 +232,59 @@ export function pillNews(order: Order, moment: PillMoment): PillNews | null {
     default:
       return moment satisfies never;
   }
+}
+
+/**
+ * The alert's words for an order's event (UX.md § 5.2), or null for one that opens no alert (the whole handover: its ✓).
+ * A part handed over says what's the player's now and what's still to come; a station's «not yet» what's made again
+ * (`lines`: the ones undone; without them, everything being made).
+ */
+export function eventNews(order: Order, event: PillEvent, lines: readonly string[] = []): PillNews | null {
+  const progress = orderProgress(order);
+  switch (event) {
+    case 'pickupReady':
+    case 'pickupPartReady':
+      return pillNews(order, 'readyPickup');
+    case 'deliveryReady':
+      return pillNews(order, 'readyDelivery');
+    case 'onItsWay':
+      return pillNews(order, 'onItsWay');
+    case 'cancelled':
+    case 'expired':
+      return pillNews(order, 'cancelled');
+    case 'partHandedOver':
+      return { headline: O.partOf(O.stageWithYou, namesOf(linesAt(progress, 'withYou'))), sub: comingSub(order, progress) };
+    case 'backToMaking': {
+      const making = linesAt(progress, 'making');
+      const undone = making.filter((line) => lines.includes(line.lineId));
+      return { headline: O.partOf(O.pillBackToMaking, namesOf(undone.length > 0 ? undone : making)), sub: O.pillWeTellYou };
+    }
+    case 'handedOver':
+      return null;
+    default:
+      return event satisfies never;
+  }
+}
+
+/** After a part handed over: what's still to come, by stage («Llest: Bikini · Passa a la barra», «Bikini, després»). */
+function comingSub(order: Order, progress: OrderProgress): string {
+  const ready = linesAt(progress, 'ready');
+  if (ready.length > 0) {
+    const todo = order.handover.kind === 'pickup' ? (order.number === undefined ? O.pillSubPickup : O.pillSayNumber(order.number)) : O.pillBrought;
+    return joinSub(O.partOf(O.stageReady, namesOf(ready)), todo);
+  }
+  const coming = linesAt(progress, 'onItsWay');
+  if (coming.length > 0) return O.partOf(O.stageOnItsWay, namesOf(coming));
+  return later(progress) ?? O.pillWeTellYou;
+}
+
+/**
+ * The pill's name while an attention alert holds it open: the alert's sentence, how many more wait, and what a tap does
+ * («Comanda 23. Llest: Birra. Passa a la barra i digues el 23. Toca per veure-la.»).
+ */
+export function attentionLabel(order: Order, news: PillNews, waiting: number): string {
+  const sentence = pillSentence(order, news);
+  return [sentence, ...(waiting > 0 ? [O.pillWaiting(waiting)] : []), O.pillTapToSee].join(' ');
 }
 
 /** The pill's accessible name: who, where each part is, what to do, «Obre-la.» (never a bare «23»). */

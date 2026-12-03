@@ -114,12 +114,16 @@
   {#if app.home}<HomeFloats {app} />{/if}
 
   <CornerButtons oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} />
-  <!-- The live order pill between the corners, never over a drawer (UX.md § 5.2). -->
+  <!-- The live order pill between the corners, never over a drawer (UX.md § 5.2): an alert that asks for the player
+       waits under the drawer and opens again on the home until they look. -->
   {#if pill && !app.drawers.length}
     <OrderPill
       view={pill.view}
       news={pill.news}
       more={pill.more}
+      sticky={pill.sticky}
+      waiting={pill.waiting}
+      ringing={pill.ringing}
       onopen={() => app.openBar({ kind: 'order', orderId: pill.view.orderId })}
       onmore={() => app.openBar({ kind: 'tab', tab: 'orders' })}
       onfold={() => app.pill.fold()}

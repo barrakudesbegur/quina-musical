@@ -404,9 +404,22 @@ html:active-view-transition-type(home-crossfade)::view-transition-new(root) {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
 }
 
-/* Over «+ Cartró» or the live order pill when one shows: its height (54 px; the pill's 44 and its drop) and a gap. */
+/* Over «+ Cartró» or the live order pill when one shows: the pill's height (62 px: its 58 and its drop,
+   OrderPill.svelte) and a gap. Over «+ Cartró» (54 px) it sits 0.5rem lower, by `translate`, so the pill taking the
+   slot lifts it with no layout shift. */
 .home-hint[data-above-add] {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem + 3.375rem + 0.75rem);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem + 3.875rem + 0.75rem);
+  translate: 0 0.5rem;
+}
+
+.home-hint[data-above-add][data-over-pill] {
+  translate: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.player[data-motion='full']) .home-hint[data-above-add] {
+    transition: translate 220ms var(--ease-out);
+  }
 }
 
 .home-hint[data-side='up'] {

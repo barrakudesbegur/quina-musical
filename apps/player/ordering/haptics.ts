@@ -2,7 +2,7 @@
 // sign of anything.
 // - **Android (Chrome):** `haptic(kind)` buzzes the kind's pattern with `navigator.vibrate`, only once the page has had
 //   a tap (sticky user activation; before it the browser refuses with a warning). The patterns that come by themselves
-//   (placed, paid, ready, the bar's cancel) are never two within a second.
+//   (placed, paid, the live order pill's events) are never two within a second.
 // - **iPhones:** no Vibration API. Since iOS 26.5 a page can't tick the Taptic Engine from a script either; only a real
 //   tap on an `<input type="checkbox" switch>` ticks, once per tap. So `use:tick` lays an invisible native switch over a
 //   control (opacity 0, its native look kept: without it there's no tick), the finger lands on it and iOS ticks, and the
@@ -24,16 +24,24 @@ export type HapticKind =
   | 'placed'
   /** Paid («Pagada ✓»). */
   | 'paid'
-  /** Ready: a doorbell, two knocks and a long one. */
+  /** A pickup all ready: a doorbell, two knocks and a long one. */
   | 'ready'
   /** A pickup's part ready while the rest is made (comandes ADR 0010): the doorbell, shorter, so a part feels apart. */
   | 'readyPart'
+  /** Something ready a member will bring: one light tap. */
+  | 'brought'
+  /** On its way (a member took it): two quick taps. */
+  | 'onItsWay'
+  /** A station undid «ready»: a longer tap, then a short one. */
+  | 'backToMaking'
   /** Refused, a payment failed, a disabled control tapped. */
   | 'refused'
   /** The player's own cancel, confirmed. */
   | 'cancelled'
-  /** Cancelled by the bar, or expired. */
+  /** Cancelled or rejected by the bar: a double knock. */
   | 'gone'
+  /** Expired unpaid: the Desgraciat fall's single beat. */
+  | 'expired'
   /** The table saved from its link. */
   | 'tableSaved';
 
@@ -46,14 +54,18 @@ export const HAPTIC_PATTERNS: Readonly<Record<HapticKind, readonly number[]>> = 
   paid: [16, 60, 24],
   ready: [40, 80, 40, 80, 160],
   readyPart: [40, 80, 120],
+  brought: [30],
+  onItsWay: [20, 60, 20],
+  backToMaking: [50, 100, 20],
   refused: [40, 30, 40],
   cancelled: [24],
-  gone: [60],
+  gone: [60, 90, 60],
+  expired: [60],
   tableSaved: [16, 60, 24],
 });
 
 /** The ones that come by themselves (from the stream, after a payment): never two within ASYNC_GAP_MS. */
-const ASYNC: ReadonlySet<HapticKind> = new Set<HapticKind>(['placed', 'paid', 'ready', 'readyPart', 'gone']);
+const ASYNC: ReadonlySet<HapticKind> = new Set<HapticKind>(['placed', 'paid', 'ready', 'readyPart', 'brought', 'onItsWay', 'backToMaking', 'gone', 'expired']);
 export const ASYNC_GAP_MS = 1000;
 
 export interface HapticsEnv {

@@ -1,9 +1,11 @@
 // The home's live order pill and the drawers' banner (apps/player/ordering/UX.md § 5.2; the user, 3 Dec: "think of
 // this as apple does with the dynamic island and live activities"), on the cloud's player with a Game at its doors and
-// two cards, at 360 × 780 (and one alert at 412): «+ Cartró» with no order; the pill taking its slot, compact for being
-// made, a pickup part ready, a delivery part on its way; the alert growing above the corners for 4 s and folding back
-// (a slowed frame sequence of each); two orders and «+1»; the ✓ when handed over, then «+ Cartró» back; the bar
-// drawer's flat banner with «Veure ›»; the corner's badge with only the cart's count. No layout shift: a
+// two cards, at 360 × 780 (and the pill at 412): «+ Cartró» with no order, the Info corner's clock; the pill taking its
+// slot, compact for being made, a pickup part ready, a delivery part on its way; a pickup part ready's alert growing
+// above the corners and staying open until it's tapped (the user, 3 Dec), a station's «not yet» opening for 3 s and
+// folding back (a slowed frame sequence of each); two orders and «+1»; the ✓ when handed over, then «+ Cartró» back;
+// the bar drawer's flat banner with «Veure ›» (looking at the order ends its alert); the corner's badge with only the
+// cart's count. No layout shift: a
 // PerformanceObserver ('layout-shift') watches the whole visit, and no shift may come from the pill, «+ Cartró» or the
 // card hint. Screenshots: `ORDERING_E2E_PILL_SHOTS` (else the run's shots folder), `b2-` names.
 // `npm run test:e2e:ordering -- b2-pill`.
@@ -152,29 +154,41 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra', { timeout: 5000 });
   await shot(page, '02-compact-being-made');
 
-  // The beer ready: the alert grows (slowed 10×: frames), says it, folds after 4 s (frames).
+  // The beer ready: the alert grows (slowed 10×: frames), says it, and stays open until the player looks: it asks for
+  // them («Passa a la barra»), its ring pulsing while its sound repeats.
   await playbackRate(page, 0.1);
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
   await expect(pill(page)).toHaveAttribute('data-expanded', 'true');
   await frames(page, 'alert-grow', [0, 60, 120, 190, 260, 380]);
+  await playbackRate(page, 1);
   await expect(pill(page)).toContainText('Llest: Estrella');
   await expect(pill(page)).toContainText(`Passa a la barra i digues ${theNumber(Number(n))}`);
   await expect(page.getByTestId('order-news')).toHaveText(`Comanda ${n}. Llest: Estrella. Passa a la barra i digues ${theNumber(Number(n))}.`);
-  await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 6000 });
-  await frames(page, 'alert-fold', [0, 60, 130, 200, 260]);
-  await playbackRate(page, 1);
-  await shot(page, '03-alert-pickup-part-ready-end', 0);
-  await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
-  await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. Llest: Estrella. Es prepara: Bikini de pernil. Passa a la barra i digues ${theNumber(Number(n))}. Obre-la.`);
-  await shot(page, '04-compact-part-ready-pickup');
+  await expect(pill(page)).toHaveAttribute('data-sticky', 'true');
+  await expect(pill(page)).toHaveAttribute('data-ringing', 'true');
+  await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. Llest: Estrella. Passa a la barra i digues ${theNumber(Number(n))}. Toca per veure-la.`);
+  await page.waitForTimeout(5000);
+  await expect(pill(page), 'no auto close for what asks for the player').toHaveAttribute('data-expanded', 'true');
+  await shot(page, '05-alert-pickup-part-ready', 0);
 
-  // At full speed, the alert open (its settled look) for the shots.
+  // A station undoes it: the alert ends by itself (nothing waits at the bar) and «not yet» is news: 3 s, then it folds
+  // (slowed 10×: frames).
   await bar.step(placed.order.id, 'unready', { lineIds: [beerId] });
   await expect(pill(page)).toHaveAttribute('data-moment', 'making');
+  await expect(pill(page)).not.toHaveAttribute('data-sticky', /.*/u);
+  await expect(pill(page)).toContainText('Es torna a preparar: Estrella');
+  await expect(page.getByTestId('order-news')).toHaveText(`Comanda ${n}. Es torna a preparar: Estrella. T’avisarem.`);
+  await playbackRate(page, 0.1);
+  await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 5000 });
+  await frames(page, 'alert-fold', [0, 60, 130, 200, 260]);
+  await playbackRate(page, 1);
+  await shot(page, '03-compact-being-made-again', 300);
+
+  // Ready again: the compact look under the open alert, then the alert, tapped.
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
-  await expect(pill(page)).toHaveAttribute('data-expanded', 'true');
-  await shot(page, '05-alert-pickup-part-ready', 900);
-  // A tap opens the order; the pill is under the drawer (never over it).
+  await expect(pill(page)).toHaveAttribute('data-sticky', 'true');
+  await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
+  // A tap opens the order (it's seen: the alert ends); the pill is under the drawer (never over it).
   await pill(page).click();
   await expect(page.locator('.drawer--bar .sheet__title')).toHaveText(`Comanda ${n}`);
   await expect(pill(page)).toHaveCount(0);
@@ -183,6 +197,7 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
   await expect(pill(page)).toHaveAttribute('data-moment', 'making');
+  await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 5000 });
 
   // The bar drawer on Menú: the bikini ready shows as the drawer's flat banner, with «Veure ›».
   await page.getByTestId('corner-bar').click();
@@ -201,6 +216,11 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  // Its page seen: no alert waits on the home.
+  await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
+  await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u);
+  await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. Llest: Bikini de pernil. Ja tens: Estrella. Passa a la barra i digues ${theNumber(Number(n))}. Obre-la.`);
+  await shot(page, '04-compact-part-ready-pickup', 400);
 
   // All of it collected: the ✓ for 3 s, then the pill shrinks away and «+ Cartró» comes back.
   await bar.step(placed.order.id, 'handed-over');
@@ -228,7 +248,7 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await context.close();
 });
 
-test('a delivery and a pickup: «+1», a part on its way (the alert), and the alert at 412 px', async ({ browser }) => {
+test('a delivery and a pickup: «+1», a part on its way (the alert), and the alert and the pill at 412 px', async ({ browser }) => {
   const birra = await bar.entry('Birra');
   const bikini = await bar.entry('Bikini');
   // The first paid at the bar (the event allows one unpaid order at a time).
@@ -274,6 +294,9 @@ test('a delivery and a pickup: «+1», a part on its way (the alert), and the al
   await bar.step(placed.order.id, 'ready');
   await expect(pill(page)).toHaveAttribute('data-expanded', 'true');
   await shot(page, '14-412-alert-delivery-ready', 900);
+  // News: it folds after 3 s, to the compact pill as wide as 412's room allows.
+  await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 5000 });
+  await shot(page, '15-412-compact-delivery-ready', 600);
 
   const { all, slot } = await shifts(page);
   console.log(`layout shifts on the home: ${String(all.length)} from ${JSON.stringify([...new Set(all.flatMap((shift) => shift.sources))])}, ${String(slot.length)} from the pill's slot`);

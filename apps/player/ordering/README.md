@@ -135,11 +135,13 @@ handover, and a failed payment paid again through `createOnlinePayment`, never a
 «Paga · 14,00 €»; paid, the store's
 `paidHere` has it at once and the `paid` cue plays. Review link: `&open=bar&tab=cistella` opens the Cistella.
 
-**Already done here, so the screens don't:** the ready moment (the pill's alert, `orderReady`, the doorbell buzz,
-after the game's quiet window), the taken blip and the bar's cancel are the app's (`PlayerApp.orderMoment`), as are the
-live order pill between the corners (`components/OrderPill.svelte` over `logic/pill.ts` and `pill.svelte.ts`: the
-looks, the words, the pick, the alert's 4 s, the ✓'s 3 s, the status region's sentence) and the drawers' banner
-(`components/OrderBanner.svelte`); the Order page animates its own steps.
+**Already done here, so the screens don't:** each order's event on the home (UX.md § 5.3: the pill's alert, the
+event's own cue and Android buzz, after the game's quiet window) is the app's (`PlayerApp.orderMoment` over
+`logic/pill-alerts.ts`: the event, attention or info, its sound and buzz, the ring's schedule, `stillAsks`,
+`seenInBar`), as are the live order pill between the corners (`components/OrderPill.svelte` over `logic/pill.ts` and
+`pill.svelte.ts`: the looks, the words, the pick, the alerts open, the ✓'s 3 s, the status region's sentence;
+`ringer.ts`: an attention alert's repeats) and the drawers' banner (`components/OrderBanner.svelte`); the Order page
+animates its own steps and plays a cancel or an expiry it shows.
 
 ## The rest
 

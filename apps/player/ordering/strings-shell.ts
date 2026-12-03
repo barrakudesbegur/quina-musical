@@ -71,6 +71,14 @@ export const SHELL_O = {
   pillCancelledSub: 'Toca-la per veure-ho',
   pillExpired: 'Comanda caducada',
   pillExpiredSub: 'No s’ha pagat a temps',
+  /** A station undid «ready» (the alert's headline before the names): «Es torna a preparar: Estrella». */
+  pillBackToMaking: 'Es torna a preparar',
+  /** Nothing to do yet: the player will hear when it's ready. */
+  pillWeTellYou: 'T’avisarem',
+  /** The pill's name while an alert holds it open until the player looks: what a tap does. */
+  pillTapToSee: 'Toca per veure-la.',
+  /** …and how many more alerts wait behind it (the «+1» on its sticker). */
+  pillWaiting: (c: number) => (c === 1 ? 'Hi ha un altre avís.' : `Hi ha ${String(c)} avisos més.`),
   pillToPay: (title: string) => `${title}: per pagar`,
   pillAllYours: (title: string) => `${title}: ja ho tens tot`,
   /** The pill's accessible name: its sentences, then what a tap does. */

@@ -123,7 +123,9 @@ for (const { name, viewport } of PHONES) {
       await expect(pill).toHaveAttribute('data-moment', 'readyPickup');
       await expect(pill).toContainText('Llest: Aigua');
       await expect(pill).toContainText(`Passa a la barra i digues ${theNumber(Number(n))}`);
-      await expect(pill).toHaveAccessibleName(`Comanda ${n}. Llest: Aigua. Passa a la barra i digues ${theNumber(Number(n))}. Obre-la.`);
+      // It asks for the player (the user, 3 Dec): open until they look, and its name says what a tap does.
+      await expect(pill).toHaveAttribute('data-sticky', 'true');
+      await expect(pill).toHaveAccessibleName(`Comanda ${n}. Llest: Aigua. Passa a la barra i digues ${theNumber(Number(n))}. Toca per veure-la.`);
       await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
       await page.waitForTimeout(700);
       await shot(page, `${name}-07-home-ready-pill`);

@@ -32,10 +32,10 @@ test('past its deadline a cue is dropped', () => {
   assert.equal(cueStart(1000, 390, [{ fromMs: 900, toMs: 4900 }], 1000 + CUE_PATIENCE_MS.orderReady), 4900);
 });
 
-test('the ordering cues, their patience (the ready ding-dong waits longest) and the landing windows', () => {
-  assert.deepEqual([...ORDER_CUES].sort(), ['cartLand', 'onTheWay', 'orderGone', 'orderReady', 'paid', 'placed', 'resumed']);
-  assert.equal(CUE_PATIENCE_MS.orderReady, 4000);
-  for (const cue of ORDER_CUES) if (cue !== 'orderReady') assert.equal(CUE_PATIENCE_MS[cue], 1000);
+test('the ordering cues, their patience (the ones that ask for the player wait longest) and the landing windows', () => {
+  assert.deepEqual([...ORDER_CUES].sort(), ['backToMaking', 'cartLand', 'deliveryReady', 'handedOver', 'onTheWay', 'orderExpired', 'orderGone', 'orderReady', 'paid', 'partReady', 'placed', 'resumed']);
+  const asking = ['orderReady', 'partReady', 'orderGone'];
+  for (const cue of ORDER_CUES) assert.equal(CUE_PATIENCE_MS[cue], asking.includes(cue) ? 4000 : 1000, cue);
   assert.ok(isOrderCue('paid'));
   assert.ok(!isOrderCue('landing'));
   assert.deepEqual(landingWindows([10_000]), [{ fromMs: 10_000 - LANDING_QUIET_MS, toMs: 10_000 + LANDING_QUIET_MS }]);

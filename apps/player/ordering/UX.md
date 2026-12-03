@@ -69,7 +69,8 @@ components are in [COMPONENTS.md](COMPONENTS.md).
 
 ### 2.1 The two corners (D401; the user, 27 and 30 Nov)
 
-- **Left: «Info».** The gift sticker (it was Premis's) **(Q3)**. It opens the **Info drawer**: «Premis | Horari».
+- **Left: «Info».** The alarm-clock sticker (Horari's; the user, 3 Dec: "in info corner button i prefer the clock icon
+  instead of the gift", which settles **Q3**). It opens the **Info drawer**: «Premis | Horari».
 - **Right: «Barra».** A new sticker: a tall glass with a straw **(Q1, Q2)**. It opens the **bar drawer**.
   - It shows only when the cloud's `GET /ordering.json` says `enabled` and names a comandes event for this Game.
     Without it, the right corner isn't drawn (`{#if}`, as the CornerButton's README asks). Info stays on the left.
@@ -263,11 +264,11 @@ From the customer stream (`GET /events/{id}/customers/me/stream`) while the app 
 | Event | Order page | Home (§ 5) | Sound · haptic |
 |---|---|---|---|
 | `placed` | «Rebuda» step filled; the current step's segment pans stripes (an "on" state: the bar is preparing it) | The pill: paper, the sticker's orange dashes run, «23» | (the `paid` / `placed` cue at the order) |
-| `ready` (pickup) | «Llesta!» stamps in green, «Passa a la barra i digues el 23» | The pill turns green with the bell and opens its alert for 4 s: «Llest: Estrella · Passa a la barra i digues el 23» | `orderReady` (ding-dong); Android 40-80-40-80-160 |
-| `ready` (delivery) | «Llesta!», «Te la portaran» | Green with the table; the alert: «Llest: Estrella · T'ho portaran» | Same |
-| `taken` (delivery: the lines a member carries, each with its own `taken`; comandes ADR 0012, 6aebd48) | «De camí», «Arriba a la taula B3» (or «Arriba ara» for a typed place), once every line still to come is carried. A line that got ready after the take waits at the bar, «Llest», and the page shows the parts (§ 4.7.1) | Green with › once a line is carried; the alert: «De camí: Estrella · Arriba a la taula B3» (only the lines a member carries) | The soft `cue` blip; no buzz |
-| `handedOver` | «Lliurada» (or «Recollida») with ✓ on every step; the page stays | The pill fades to paper with the ✓ for 3 s, then shrinks away; «+ Cartró» comes back | None |
-| `ready` → `placed` (a station undid it) | The step goes back, «Rebuda» | The pill goes back to paper with the dashes, silently | None |
+| `ready` (pickup) | «Llesta!» stamps in green, «Passa a la barra i digues el 23» | The pill turns green with the bell and opens its alert until the player looks (attention, § 5.3): «Llest: Estrella · Passa a la barra i digues el 23» | `orderReady` (ding-dong); Android 40-80-40-80-160; both repeat (10 s, then 30 s, up to 5 min) |
+| `ready` (delivery) | «Llesta!», «Te la portaran» | Green with the table; the alert for 3 s: «Llest: Estrella · T'ho portaran» | `deliveryReady` (one soft bell); Android 30 |
+| `taken` (delivery: the lines a member carries, each with its own `taken`; comandes ADR 0012, 6aebd48; or a pickup the bar brings) | «De camí», «Arriba a la taula B3» (or «Arriba ara» for a typed place), once every line still to come is carried. A line that got ready after the take waits at the bar, «Llest», and the page shows the parts (§ 4.7.1) | Green with › once a line is carried; the alert for 3 s: «De camí: Estrella · Arriba a la taula B3» (only the lines a member carries). A pickup's open alert ends by itself | `onTheWay` (a rising chime); Android 20-60-20 |
+| `handedOver` | «Lliurada» (or «Recollida») with ✓ on every step; the page stays | The pill fades to paper with the ✓ for 3 s, then shrinks away; «+ Cartró» comes back | None (a part handed over while more is to come: the `handedOver` blip, no buzz) |
+| `ready` → `placed` (a station undid it) | The step goes back, «Rebuda» | The pill goes back to paper with the dashes; the alert for 3 s: «Es torna a preparar: Estrella · T'avisarem» (a pickup's open alert ends by itself) | `backToMaking` (two falling notes); Android 50-100-20 |
 
 The pill is tappable (it opens the Order page); its alert never covers the drum or the Check's ribbon (§ 5.4).
 
@@ -332,7 +333,7 @@ sky is behind the drawers, as today. `[ ]` is a button, `( )` a chip or radio, `
 │   …cards / Historial scroll here…      │
 │                                        │
 │╭───╮                            ╭─3──╮│   ← the badge: the cart's count only
-││🎁 │   [ + Cartró ] or (🍺 23 🔔)  │🥤  ││   ← «+ Cartró», or the live order pill (§ 5.2)
+││⏰ │   [ + Cartró ] or (🍺 23 🔔)  │🥤  ││   ← «+ Cartró», or the live order pill (§ 5.2)
 ││Info│                           │    ││
 ╰┴───╯                            ╰Barra┘
 ```
@@ -787,13 +788,16 @@ the bar drawer is a top-layer modal and would be covered):
 | `part-headline` | The headline, the sub-line or what's missing («Falta 1 Bikini») change | The new words fade in where they go while the old ones leave the flow at once and fade out over them, so the height changes once; the sub-line keeps two lines' height and the «La resta» row its place (unseen) from the first part, so most steps move nothing | 200 ms opacity | — | 160 ms opacity |
 | `status-step` | The rest's status changes | As before | As before | As before | As before |
 
-- **A part handed over while more is to come:** the soft `cue` blip (`onTheWay`), after the game's quiet; no buzz on
+- **A part handed over while more is to come:** the alert as news («Ja tens: Estrella», § 5.2) with the soft blip
+  (`handedOver`), after the game's quiet; no buzz on
   any platform (the phone is often face down while they take the glass; iOS can't anyway). The last part, as a whole
   order's handover, has none.
-- **A pickup's part ready:** the ready beat (the pill's alert, `orderReady`, § 5.3) with Android's shorter doorbell
-  **40-80-120**, so a part feels apart from the whole order's 40-80-40-80-160.
-- **A delivery's part ready:** the pill's alert only (a member brings it: nothing to do yet). **Taken:** the
-  `onTheWay` blip, part or whole.
+- **A pickup's part ready:** the ready beat with the shorter doorbell (`partReady`) and Android's **40-80-120**, so a
+  part feels apart from the whole order's 40-80-40-80-160; like the whole, it waits open, ringing, until the player
+  looks (§ 5.3).
+- **A delivery's part ready:** the pill's alert as news (a member brings it: nothing to do yet), with one soft bell
+  (`deliveryReady`) and a light 30 ms tap. **Taken:** the alert as news with the rising `onTheWay` chime and 20-60-20,
+  part or whole (§ 5.3).
 - No confetti: the beer is the celebration, and the game owns big motion.
 
 ### 4.8 The table link's arrival (`/26/t/<id>`)
@@ -872,10 +876,15 @@ clearly and minimal, while keeping our app style." Their two decisions the same 
 shows **only the cart's count**; the pill owns the order. (2) While an order is live the pill **replaces «+ Cartró»**
 in the centre slot; «+ Cartró» comes back when no order is live. The research is `cards-and-pill.md` › Question 2
 (Apple's Live Activities: "a graphic and one value", "alert people only for essential updates", "move existing elements
-rather than removing them"; Android 16's Live Updates chip; MDN's live regions). The logic is `logic/pill.ts` (pure:
-the looks, the words, the pick), `pill.svelte.ts` (the alert's and the endings' timers) and `PlayerApp.orderMoment`
-(when, after § 5.4's quiet); the components are `components/OrderPill.svelte`, `PillSticker.svelte` and
-`OrderBanner.svelte`.
+rather than removing them"; Android 16's Live Updates chip; MDN's live regions). Their review the same night: "the pill
+when folded is too small, there's more space to use. and the illustration could be larger. when there's something that
+requires attention the phone should vibrate and make sound, and the order pill stay expanded until user acknowledges
+(and sound and vibration also stop), so no auto close on important things such as ready to pick up. the other info about
+the order, can expand and auto close shortly. different sounds for the events and vibrations are also nice." The logic
+is `logic/pill.ts` (pure: the looks, the words, the pick), `logic/pill-alerts.ts` (pure: each change's event, its kind,
+its sound and buzz, the ring's schedule, what looking is), `pill.svelte.ts` (the alerts open, the endings' timers),
+`ringer.ts` (the repeats) and `PlayerApp.orderMoment` (when, after § 5.4's quiet); the components are
+`components/OrderPill.svelte`, `PillSticker.svelte` and `OrderBanner.svelte`.
 
 ### 5.1 The right corner's badge: the cart only
 
@@ -887,16 +896,28 @@ nothing. An order never shows there: Apple's rule, one surface per update. The c
 ### 5.2 The live order pill
 
 **Where.** In «+ Cartró»'s slot, centred between the corner discs (`bottom: safe area + 1.25rem`), on both views
-(Historial and Cartrons). The corners are 208 px discs, each showing 104 px; at 360 px that leaves about 152 px between
-them, so the compact pill is **44 px tall and about 98 px wide** for a two-digit number and its glyph (with «+1»:
-the two within the 136 px). It
+(Historial and Cartrons). The corners are 208 px discs centred 12 px below the screen's bottom corners, with a 4 px
+shadow ring; their curve leaves more room higher up, so a stadium as tall as 58 px fits wider than a 44 px one. The
+compact pill is **58 px tall and as wide as the room between the discs with a 12 px gap to each** (the column less the
+disc and 0.5rem, at most 12rem):
+
+| Screen | Room at the pill's height (8 px gap) | The compact pill | With «+1» |
+|---|---|---|---|
+| 360 px | 155 px | 144 × 58 | the pill's content (≈ 115) + 6 + the 32 px disc ≈ 153 (gap ≈ 8) |
+| 390 px | 185 px | 174 × 58 | 136 + 6 + 32 = 174 |
+| 412 px | 207 px | 192 × 58 (the 12rem cap) | 154 + 6 + 32 = 192 |
+
+The sticker's disc is 44 px (the sticker 33 px; it was 32 and 25), 2 px inside the face all round; the number is
+Londrina at 1.625rem and the glyph 1.125rem, at the face's end. It
 shows while any order is open (awaiting payment, placed, ready, on its way) or has just ended (the ✓ for 3 s, a cancel
 for 60 s), and never over a drawer (the drawer covers the home; the pill isn't drawn, and the drawer's banner says the
 news). «+ Cartró» fades away as the pill rises and comes back as it goes (`add-card-float`); the card hint («↓» to the
 card holding the song) sits above whichever is in the slot.
 
 **Compact: a graphic and one value, no words.** Leading, the line's **sticker** (the menu's own art, the line the moment
-is about) on a 32 px paper disc inside a **status ring**; trailing, the order's **number in Londrina** and **one glyph**.
+is about) on a 44 px paper disc inside a **status ring**; trailing, at the face's end, the order's **number in
+Londrina** and **one glyph**; the middle stays empty (a word or two would fit from 390 px, «Llest», «De camí», «Es fa»:
+proposed to the user, not built).
 The fill carries the state. Its 3D edge is the fill's own dark shade, it sinks on a press (R4), and it's a `<button>`
 that opens that order's page.
 
@@ -905,12 +926,14 @@ that opens that order's page.
 | Awaiting payment | Orange (orange edge) | — | «!» (no number yet) | — |
 | Paid here, the number on its way | Paper | Running orange dashes | «··» | — |
 | Being made (a part may be the player's already) | Paper (paper edge) | Running orange dashes, one segment per line still to come | «23» | — |
-| Something to collect (pickup: the whole order or a part) | Green (green edge) | Green for what's ready, orange dashes for what's made | «23» + bell | Yes, with the ding-dong |
-| Something ready a member will bring (delivery) | Green | The same | «23» + table | Yes (a whole order's with the ding-dong; a part's silent) |
-| On its way (a member took it) | Green | The same | «23» + › | Yes, with the blip |
-| Handed over (all of it) | Paper (it fades from green, 300 ms) | — : a ✓ disc stamps over the faded sticker | «23» + ✓ | — : 3 s, then it shrinks away |
-| Cancelled by the bar, or expired unpaid | Slate | — : a ✕ disc over the faded sticker | «23» | Yes, with `orderGone`; it stays 60 s or until opened |
-| Back to being made (a station undid «ready») | Paper | Dashes | «23» | — (silent) |
+| Something to collect (pickup: the whole order or a part) | Green (green edge) | Green for what's ready, orange dashes for what's made | «23» + bell | **Attention:** open until the player looks (§ 5.3) |
+| Something ready a member will bring (delivery) | Green | The same | «23» + table | Info, 3 s |
+| On its way (a member took it) | Green | The same | «23» + › | Info, 3 s |
+| A part handed over, more to come | As the rest's moment | The rest's | «23» + the rest's glyph | Info, 3 s («Ja tens: Estrella») |
+| Handed over (all of it) | Paper (it fades from green, 300 ms) | — : a ✓ disc stamps over the faded sticker | «23» + ✓ | No alert, silent: the ✓ 3 s, then it shrinks away |
+| Cancelled or rejected by the bar | Slate | — : a ✕ disc over the faded sticker | «23» | **Attention:** open until seen; then it goes |
+| Expired unpaid | Slate | — : a ✕ disc | «!» | Info, 3 s; it stays 60 s or until opened |
+| Back to being made (a station undid «ready») | Paper | Dashes | «23» | Info, 3 s («Es torna a preparar: Estrella») |
 
 - **The ring:** one segment per line not handed over (removed lines don't count), in the screens' order (what's coming,
   then what's made), with the same gap between every two; one full ring when they're all at the same stage; from 5
@@ -918,19 +941,40 @@ that opens that order's page.
 - **Several orders** (Apple's "minimal"): the pill shows the one to act on first, a pickup ready > on its way > a
   delivery ready > a cancel > the ✓ > being made > awaiting payment (the newest among equals; `logic/orders.ts actRank`,
   `logic/pill.ts pickPill`), and a detached 32 px paper **«+1»** disc 6 px beside it (a 44 px hit area; the other
-  open orders: «+2»…), the two centred together and clear of the corner's cart badge. The pill opens its order; «+1» opens Comandes. An order whose alert is open leads while it is.
+  open orders: «+2»…), the two centred together in the slot (the pill gives up 38 px, down to its content) and clear of
+  the corner's cart badge. The pill opens its order; «+1» opens Comandes. An order whose alert is open leads while it is.
 - **Its name** (the whole sentence, colon forms so nothing agrees with a product's gender): «Comanda 23. Llest: Estrella.
   Es prepara: Bikini de pernil. Passa a la barra i digues el 23. Obre-la.»; «La teva comanda: per pagar. Obre-la.»; «Comanda 23:
-  ja ho tens tot. Obre-la.»; «Comanda 23 cancel·lada. Obre-la.». «+1»: «Una comanda més. Obre Comandes.»
+  ja ho tens tot. Obre-la.»; «Comanda 23 cancel·lada. Obre-la.». While an attention alert holds it open, its name is the
+  alert's sentence and the action: «Comanda 23. Llest: Estrella. Passa a la barra i digues el 23. Toca per veure-la.»
+  (with more waiting: «… Hi ha un altre avís. Toca per veure-la.»). «+1»: «Una comanda més. Obre Comandes.»
 - **No words on the compact pill:** they're in the alert, the banner and the name.
 
-**The alert: the same shape, grown, for 4 s.** Only for **ready** (whole or part), **on its way** and **cancelled**;
-placed, paid, back-to-being-made and handed over change silently. The pill grows **upwards above the corner discs**
-(its bottom 0.5rem over their tops, so the corners stay visible and tappable) to the column's width less its 1rem
-insets (328 px at 360) and 84 px tall: the sticker 48 px in its ring, the headline and the sub-line, the number and
-glyph at its end. After 4 s it folds back; a scroll of the home folds it at once, a tap opens the order, a drawer
-opening folds it (and the pill isn't drawn over the drawer). It waits for § 5.4's quiet window (at most 4 s), and while
-it waits the pill keeps its last look, so the green, the alert, the sound and the buzz land as one beat.
+**The alert: the same shape, grown.** Each event of an order (`logic/pill-alerts.ts`) opens it, of two kinds (§ 5.3):
+**attention** (a pickup ready, whole or a part; the bar's cancel or rejection) stays open until the player looks;
+**info** (the rest) folds back after **3 s**. Placed and paid change silently (their own screens say them); the whole
+handover is its ✓. The pill grows **upwards above the corner discs** (its bottom 0.5rem over their tops, so the corners
+stay visible and tappable) to the column's width less its 1rem insets (328 px at 360) and 84 px tall: the sticker
+47 px on its 64 px disc in its ring (5 px inside the face all round), the headline and the sub-line, the number and
+glyph at its end. A tap opens the order. Info: a scroll of the home or a drawer opening folds it at once. Attention: a
+scroll leaves it open; under a drawer it isn't drawn (the drawer's banner says a ready one) and it's open again on the
+home. It waits for § 5.4's quiet window (at most 4 s), and while it waits the pill keeps its last look, so the green,
+the alert, the sound and the buzz land as one beat.
+
+**Looking is acknowledging.** An attention alert ends, its sound and buzz stop at once and the pill folds, when the
+player sees the order: a tap on the pill (it opens the order), that order's page in the bar drawer (the drawers'
+banner's «Veure ›», a push), or Comandes's list (it shows every order: the «Barra» corner opens Comandes while an alert
+waits, also for a cancelled order, which leaves no order open). The bar drawer on Menú, the Cistella or a product page
+isn't looking (the banner is there; the alert keeps ringing). It also **ends by itself** when the order stops asking,
+read from the order as it is (`stillAsks`: the handover kind and the lines' stages, never the event's name): a member
+takes the ready lines to the player, the bar turns the pickup into a delivery (comandes's coming `handover_changed`), it's
+handed over, cancelled, or a station undoes «ready». The new state then opens as info («De camí: Estrella»; a pickup made
+a delivery says the delivery's «Llest … T'ho portaran» until comandes's words for it come).
+
+**Several alerts.** One at a time, the oldest first; the others wait, and a small paper **«+1»** sits on the sticker's
+lower end edge (Londrina, 24 px; «+2»…), with «Hi ha un altre avís.» in the name. When the open one ends, the next one
+opens and rings from the start. An info alert while an attention one is open only speaks (its sound, its buzz, its
+sentence): the pill stays on what asks.
 
 | Moment | Headline | Sub-line |
 |---|---|---|
@@ -939,14 +983,17 @@ it waits the pill keeps its last look, so the green, the alert, the sound and th
 | On its way (only the lines a member carries: each line's own `taken`, comandes ADR 0012) | De camí: Estrella | Arriba a la taula B3 · Bikini de pernil, després («Arriba ara» for a place typed in) |
 | Cancelled by the bar | Comanda 23 cancel·lada | La barra diu: … (its reason), else «Toca-la per veure-ho» |
 | Expired unpaid | Comanda caducada | No s'ha pagat a temps |
+| A part handed over, more to come | Ja tens: Estrella | What's still to come: «Llest: Bikini de pernil · Passa a la barra i digues el 23», «De camí: Bikini de pernil», or «Bikini de pernil, després» |
+| Back to being made | Es torna a preparar: Estrella | T'avisarem |
 
 Names, not counts (a bar order has 1–4 lines): «Estrella i Bikini de pernil», «Estrella i 2 més»; the plural for more than one, «Llest: Estrelles» (line names, comandes ADR 0011: `partName`, `namesOf`). The words are Nunito in the fill's
 contrast colour (ink on green, orange and paper; mist on slate), `text-wrap: balance` on the headline and `pretty` on
 the sub-line; Londrina is the number's only.
 
 **The status region.** One visually hidden `role="status"` paragraph (polite, never assertive, never moves focus), in
-the app's markup from the start, says one sentence per alert: «Comanda 23. Llest: Estrella. Passa a la barra i digues el
-23.» (`ariaNotify()` is Baseline only since Sep 2026, so the region stays the base.)
+the app's markup from the start, says one sentence per event: «Comanda 23. Llest: Estrella. Passa a la barra i digues el
+23.» An attention alert's repeats say nothing more (the sentence is said once). (`ariaNotify()` is Baseline only since
+Sep 2026, so the region stays the base.)
 
 **The drawers' banner: information, not a button.** With any drawer open (Info, Ajustos, the pad, the bar drawer on
 another page), an order ready or on its way that the player hasn't opened since shows at the top of the top drawer,
@@ -966,30 +1013,69 @@ place and move by `translate` and `scale`; the words are laid out in their alert
 compact. «+1» is placed by `translate` too. The ordering e2e (`b2-pill.spec.ts`) records every `layout-shift` entry of a
 visit and fails if any comes from the pill, «+1», «+ Cartró» or the card hint.
 
-**Motion** (the user: "animations are features"; one beat, then still: the drum owns motion). Safari has no
-`interpolate-size`, so every size is a fixed length: the compact width is measured from the number and glyph, the
-alert's is the column's.
+**Motion** (the user: "animations are features"; one beat, then still: the drum owns motion; an attention alert's ring is
+the one exception while it sounds). Safari has no `interpolate-size`, so every size is a fixed length: the compact
+width is the slot's (or its content's, with «+1»), the alert's is the column's.
 
 | Animation | Trigger | What moves | Timing · easing | Sound · haptic | Reduced motion |
 |---|---|---|---|---|---|
 | `order-pill-in` | An order becomes live (placed, or the app opens with one) | The pill rises out of the slot: opacity 0 → 1, scale 0.9 → 1, 0.75rem up to its place (as `add-card-float`); «+ Cartró» fades away under it (`add-card-float` out); «+1» rises with it | 220 ms `--ease-out` | None (the tap that ordered has its own) | It fades in, 160 ms |
-| `order-pill-grow` | Ready, on its way, cancelled (after § 5.4's quiet) | The one shape resizes: width and height to the alert's, `translate` lifting it above the corners; the disc scales 32 → 64 px (the sticker 25 → 47 px) and moves to its place; the number and glyph slide to the end; the words fade in after half the grow; «+1» fades out. For a pickup the bell rings once as it lands (±14°, ±12°, ±6°) | 380 ms on `--pill-spring` (a gentle spring, about 3 % past the end); words 180 ms `--ease-out` at +190 ms; bell 520 ms at +380 ms | Ready: `orderReady` (ding-dong) and Android 40-80-40-80-160; a pickup's part ready 40-80-120; a delivery's part ready: none; on its way: the `onTheWay` blip, no buzz; cancelled: `orderGone` and Android's 60 | No resize in motion: the pill fades in at its new size (160 ms); the sound and the buzz stay |
-| `order-pill-fold` | 4 s after the grow; a scroll of the home; a drawer opening | The words fade out first, then the reverse of the grow, no overshoot; «+1» fades back | Words 80 ms linear; then 260 ms `--ease-out` | None | It fades in at the compact size (160 ms) |
+| `order-pill-grow` | An order's event (§ 5.3), after § 5.4's quiet | The one shape resizes: width and height to the alert's, `translate` lifting it above the corners; the disc scales 44 → 64 px (the sticker 33 → 47 px) and moves from its 2 px inset to its 5 px one; the number and glyph slide to the end and down to the middle; the words fade in after half the grow; «+1» fades out. For a pickup the bell rings once as it lands (±14°, ±12°, ±6°). With more alerts waiting, their «+1» pops onto the sticker (scale 0 → 1) as it lands | 380 ms on `--pill-spring` (a gentle spring, about 3 % past the end); words 180 ms `--ease-out` at +190 ms; bell 520 ms at +380 ms; «+1» 280 ms `--ease-bounce` at +380 ms | The event's own (§ 5.3's table) | No resize in motion: the pill fades in at its new size (160 ms); the sound and the buzz stay; the «+1» is just there |
+| `order-pill-ringing` | An attention alert open and still repeating its sound (§ 5.3) | A soft halo leaves the sticker's disc: a 3 px ring in the fill's contrast colour, scale 1 → 1.16 as it fades 0.85 → 0, inside the alert's face; nothing else moves, no layout | 1.6 s `--ease-out`, looping, from the end of the grow until the player looks or the repeats end (5 min) | The repeats' (§ 5.3), not tied to the loop | None: the ring stays still (the alert stays open and the sound and buzz still repeat) |
+| `order-pill-fold` | Info: 3 s after the grow; a scroll of the home; a drawer opening. Attention: the player looks, or the order stops asking | The words fade out first, then the reverse of the grow, no overshoot; «+1» fades back. A compact width that changes («+1» coming or going) moves the same way | Words 80 ms linear; then 260 ms `--ease-out` | None (looking stops the sound at once) | It fades in at the compact size (160 ms) |
 | `order-pill-step` | A compact change: being made → part ready, ready → on its way, green → paper on the handover, a lead order swapped | The fill crossfades; the ring's segments change; the ✓ or ✕ disc stamps over the faded sticker (scale 2 → 1 from −12°); a new lead order's sticker and number crossfade in | Fill 300 ms `--ease-out`; stamp 260 ms `--ease-bounce` | None (the alert has the sound) | The colours still change; the stamp fades |
 | `order-pill-out` | No order live (3 s after the ✓, 60 s after a cancel, or opened) | It shrinks back into the slot: opacity 1 → 0, scale 1 → 0.9, 0.75rem down; «+ Cartró» rises back (`add-card-float`) | 220 ms `cubicIn` | None | It fades out, 160 ms |
 | `order-pill-press` | A finger on the pill or «+1» | It sinks onto its drop (`translateY` drop − 1 px), its 3D edge thins to a third, then springs back | 80 ms down `--ease-out`; 240 ms up `--ease-bounce` | The `floating` touch sound; Android's press 10 ms | No travel; the pressed look still shows |
 | Ring dashes | A line being made | The orange dashes run round the disc (`corner-live`'s) | One period per 1.6 s, linear, looping | None | Still dashes |
 | Banner in | An order ready while a drawer is open | It slides down out of the drawer's title bar into the `banner` slot | 360 ms `--ease-bounce`; out 220 ms `--ease-in` (`tuckUp`) | The moment's own (above) | It fades in and out, 160 ms |
 
-### 5.3 The ready moment, one beat
+### 5.3 Events: attention or info, each with its own sound and buzz
 
-At the ready event, after § 5.4's quiet: the pill's alert grows (`order-pill-grow`), the `orderReady` ding-dong plays,
-and Android buzzes 40-80-40-80-160. A pickup's part ready is the same beat with the shorter doorbell, 40-80-120, so a
-part feels apart from the whole. A delivery's part ready grows the alert but plays nothing (a member brings it: nothing
-to do yet). On its way: the alert and the soft `onTheWay` blip, no buzz. A part handed over while more is to come: the
-blip only. Cancelled by the bar or expired: the alert, the `orderGone` notes and Android's single 60 ms knock (when the
-bar drawer is open its Order page plays them instead). The sound and the buzz come **only with the alert**, never on
-their own. One beat, then still: no loop, no flashing, so the drum keeps owning motion.
+The user, 3 Dec: "when there's something that requires attention the phone should vibrate and make sound, and the order
+pill stay expanded until user acknowledges (and sound and vibration also stop) … the other info about the order, can
+expand and auto close shortly. different sounds for the events and vibrations are also nice." Each change of an order is
+one **event** (`logic/pill-alerts.ts pillEventOf`) and one beat, after § 5.4's quiet: the alert grows
+(`order-pill-grow`), the event's own sound plays and Android buzzes its own pattern, and the status region says its
+sentence. The sound and the buzz come **only with an event**, never on their own.
+
+- **Attention** (the player has to act: go to the bar, or learn their order is off): it stays open until they look
+  (§ 5.2), and its sound and buzz **repeat**: right away, then every **10 s for the first minute** (6 times), then
+  every **30 s**, and no more after **5 minutes** (14 repeats; the pill stays open, still). The ring pulses while it
+  repeats (`order-pill-ringing`). Looking stops everything at once. Why a pickup and not a delivery: a pickup waits on
+  the counter until the player comes (the bar calls the number once); a delivery comes to them.
+- **Info** (news with nothing to do now): it opens 3 s and folds; one sound and one buzz, no repeats.
+
+| Event | When | Kind | Sound (a cue in `device/sounds.ts`: notes Hz, start s, length s, wave) | Android (ms) |
+|---|---|---|---|---|
+| `pickupReady` | All of a pickup is ready («Passa a la barra») | Attention | `orderReady`, a doorbell's ding-dong: 988 sine with a triangle an octave up at 20 %, 0, 0.16 · 784 the same, 0.17, 0.22 (390 ms) | 40-80-40-80-160, a doorbell: two knocks and a long one |
+| `pickupPartReady` | Part of a pickup is ready, the rest still made | Attention | `partReady`, the same doorbell, shorter: 988, 0, 0.09 · 784, 0.10, 0.10 (200 ms) | 40-80-120, the doorbell, shorter |
+| `cancelled` | The bar cancelled or rejected it, or removed every line | Attention | `orderGone`, a low double knock: 392 triangle sagging to 294, 0, 0.06 · the same, 0.11, 0.07 (180 ms) | 60-90-60, a double knock |
+| `deliveryReady` | Something ready that a member will bring (the whole or a part) | Info | `deliveryReady`, one soft bell: 1175 with its octave, 0, 0.16 (160 ms) | 30, one light tap |
+| `onItsWay` | A member took it (a delivery, or a pickup the bar brings) | Info | `onTheWay`, a rising two-note chime: 880 with its octave, 0, 0.07 · 1319 the same, 0.07, 0.12 (190 ms) | 20-60-20, two quick taps |
+| `partHandedOver` | A part is the player's, more to come | Info | `handedOver`, the soft blip: 880, 0, 0.04 (40 ms) | None: the phone is often face down while they take the glass (§ 4.7.1) |
+| `handedOver` | All of it is the player's | No alert (the ✓ 3 s) | None: the ✓ says it, with the player at the bar (§ 4.7.1) | None |
+| `backToMaking` | A station undid «ready» | Info | `backToMaking`, two soft falling notes: 784 triangle, 0, 0.07 · 659 triangle, 0.07, 0.10 (170 ms) | 50-100-20, a longer tap, then a short one |
+| `expired` | Not paid in time | Info | `orderExpired`, the Desgraciat fall's notes: 587 → 523, 0, 0.08 · 392 → 330, 0.07, 0.11 (180 ms) | 60, the fall's single beat |
+
+- **Volume:** every cue at the phone's cue level (−24 dBFS peak, `soundPeakGain`); a bell's overtone shares that peak.
+  The repeats are the same sound at the same level.
+- **The game first:** a repeat waits out § 5.4's windows (a landing's 1.5 s either side, your-song's flash, the Check's
+  ribbon, a game cue sounding), up to 10 s, then that repeat is skipped; the first beat waits as § 5.4 says. The
+  attention cues may wait 4 s for the quiet, the info ones 1 s (`CUE_PATIENCE_MS`).
+- **Sons off** (Ajustos › «Sons», or Admin's default): no sound; the pill still opens and stays, and Android still
+  buzzes (the buzz is the silent way to be told; the phone's own vibration settings apply).
+- **Hidden** (another app, the screen off): nothing plays or buzzes, and the repeats wait; the push notification says
+  it (§ 9). An attention event that comes meanwhile is kept: when the page shows again, the pill is open on it and it
+  plays once more (also past its 5 minutes), then its repeats go on if any are left. Info events while hidden are
+  dropped (the compact pill shows the state).
+- **Reduced motion** (or Data Saver): the alert fades in at its size, the ring doesn't pulse; the sounds, the buzzes and
+  the repeats stay (they're not motion).
+- **iPhones:** no Vibration API, so sound only (and the motion). The app's audio session is `ambient`
+  (`useAmbientAudioSession`), so the ring/silent switch on silent mutes Web Audio: a silenced iPhone gets the pill alone
+  (and the push notification when the app is in the background, which follows the phone's own settings).
+- **With the bar drawer open:** the first beat plays; if the drawer shows that order (its page, or Comandes) it's seen at
+  once and nothing repeats. A cancel or an expiry on its own Order page plays there (`OrderScreen`'s same cue and
+  buzz) and opens no alert.
 
 ### 5.4 Never fighting the game's moments
 
@@ -1001,14 +1087,14 @@ The player app's own moments win. The ordering moment waits for a quiet window:
 | Showing your-song's flash (its first 600 ms) | Waits; it then plays over the gold |
 | Changing the Check's ribbon (its 300 ms rise) | Waits 300 ms |
 | Playing a game cue (`busyUntil`) | The sound waits for it; the motion doesn't |
-| Hidden (the page isn't visible) | Nothing plays; the push notification says it (§ 9), and the pill is there on return in its compact state, with no alert and no sound |
+| Hidden (the page isn't visible) | Nothing plays; the push notification says it (§ 9). On return the pill is compact for news; an attention alert that came meanwhile is open and plays once (§ 5.3) |
 
 - **The wait is at most 4 s.** After that, the moment plays anyway, but its sound never plays within 1.5 s of a
   landing.
 - **No ordering motion ever touches the drum, the strip, the Check's ribbon or the cards.** The compact pill sits in
   the corners' band, inside the home's bottom room (`--player-corner-space`), so the cards' last row always scrolls
-  clear of it. The alert rises above the corners for 4 s at most and may cover the bottom of the cards meanwhile; it
-  never reaches the drum or the ribbon.
+  clear of it. The alert rises above the corners (3 s for news; until the player looks for an attention alert) and may
+  cover the bottom of the cards meanwhile; it never reaches the drum or the ribbon.
 - **Celebration** (the green «Quina correcta!» ribbon): the alert waits until the ribbon has shown for 3 s.
 
 ## 6. Optimistic updates
@@ -1252,17 +1338,19 @@ keep the overlay count small. **(Q9)**: built, then tested on a real iPhone at t
 | A way to pay picked in «Com pagues?» (Apple Pay, Google Pay, Targeta, En rebre-ho) | 8 | tick | A choice chip's (`pick`); the bottom button's swap adds none |
 | Order placed (pay at handover) | 16-60-24 | — | `pad-saved`'s, the "it worked" double tick |
 | Paid | 16-60-24 | — | Once, at «Pagada ✓» |
-| Ready | 40-80-40-80-160 | — | A doorbell: two knocks and a long one; distinct from your-song's 70-50-70 and near-win's 30-40-30 |
-| A pickup's part ready (the rest still made, § 4.7.1) | 40-80-120 | — | The doorbell, shorter; a delivery's part ready buzzes nothing |
-| A part handed over | — | — | The `onTheWay` blip only |
-| Taken (on its way) | — | — | Too small to buzz |
+| A pickup all ready (`ready`) | 40-80-40-80-160 | — | A doorbell: two knocks and a long one; distinct from your-song's 70-50-70 and near-win's 30-40-30. Repeats while its alert waits (§ 5.3) |
+| A pickup's part ready (the rest still made, § 4.7.1; `readyPart`) | 40-80-120 | — | The doorbell, shorter. Repeats while its alert waits |
+| Something ready a member will bring (`brought`) | 30 | — | One light tap: nothing to do yet |
+| Taken, on its way (`onItsWay`) | 20-60-20 | — | Two quick taps |
+| Back to being made (`backToMaking`) | 50-100-20 | — | A longer tap, then a short one |
 | Refused, payment failed, a disabled control tapped | 40-30-40 | — | With `refused-tap`'s shake |
 | Cancelled (by the player, confirmed) | 24 | — | A single soft knock |
-| Cancelled by the bar, expired | 60 | — | The Desgraciat fall's single beat |
+| Cancelled or rejected by the bar (`gone`) | 60-90-60 | — | A double knock. Repeats while its alert waits |
+| Expired (`expired`) | 60 | — | The Desgraciat fall's single beat |
 | The table saved from its link | 16-60-24 | — | As a card's link |
 
-Async patterns (placed, paid, ready, the bar's cancel) respect the same quiet window as their sounds (§ 5.4), and never
-two within 1 s.
+Async patterns (placed, paid, the live order pill's events) respect the same quiet window as their sounds (§ 5.4), and
+never two within 1 s.
 
 ## 11. Sounds
 
@@ -1292,14 +1380,19 @@ adds **cues** (synthesised, no new recording) and reuses the **touch classes** a
 | `cartLand` | The flying sticker reaches the cart bar (`add-fly`'s end) | 1320, 0, 0.04, triangle | 40 ms |
 | `placed` | An order placed to pay at handover, at its number | 784, 0, 0.07 · 1175, 0.07, 0.11 (`added`'s G5 → D6) | 180 ms |
 | `paid` | «Pagada ✓» | 1047, 0, 0.06 · 1319, 0.06, 0.06 · 1568, 0.12, 0.12 (C6 E6 G6, a bright arpeggio) | 240 ms |
-| `orderReady` | Ready (once per order) | 988, 0, 0.16 sine with a soft triangle an octave up at 20 % · 784, 0.17, 0.22 (a ding-dong) | 390 ms, one of two cues allowed over 200 ms (with `celebrate`): it's the one sound a player waits for |
-| `onTheWay` | Taken | `cue` (880, 0, 0.04) | 40 ms |
-| `orderGone` | Cancelled by the bar, expired | The Desgraciat's `fall` notes | 180 ms |
+| `orderReady` | A pickup all ready (repeats while its alert waits, § 5.3) | 988, 0, 0.16 sine with a soft triangle an octave up at 20 % · 784, 0.17, 0.22 (a ding-dong) | 390 ms, one of two cues allowed over 200 ms (with `celebrate`): it's the one sound a player waits for |
+| `partReady` | A pickup's part ready (repeats) | The ding-dong, shorter: 988, 0, 0.09 · 784, 0.10, 0.10 | 200 ms |
+| `deliveryReady` | Something ready a member will bring | One soft bell: 1175 with its octave, 0, 0.16 | 160 ms |
+| `onTheWay` | Taken, on its way | A rising chime: 880 with its octave, 0, 0.07 · 1319 the same, 0.07, 0.12 | 190 ms |
+| `handedOver` | A part handed over, more to come (the whole handover is silent) | `cue` (880, 0, 0.04) | 40 ms |
+| `backToMaking` | A station undid «ready» | 784 triangle, 0, 0.07 · 659 triangle, 0.07, 0.10 | 170 ms |
+| `orderGone` | Cancelled or rejected by the bar (repeats) | A low double knock: 392 triangle sagging to 294, 0, 0.06 · the same, 0.11, 0.07 | 180 ms |
+| `orderExpired` | Expired unpaid | The Desgraciat's `fall` notes | 180 ms |
 | `resumed` | Ordering open again after a pause («Ja pots demanar!», `ordering-resumed`) | `cue` (880, 0, 0.04) | 40 ms |
 
 - **Priority:** game cues first. `CUE_PRIORITY` stays as it is; an ordering cue that comes while a game cue plays, or
-  inside a landing's window, waits for the quiet window (§ 5.4) rather than being skipped. `orderReady` waits up to
-  4 s; the others up to 1 s, then they're dropped.
+  inside a landing's window, waits for the quiet window (§ 5.4) rather than being skipped. The attention cues
+  (`orderReady`, `partReady`, `orderGone`) wait up to 4 s; the others up to 1 s, then they're dropped.
 - **Gain:** the phone's cue level (−24 dBFS peak, `soundPeakGain`).
 - **Refused:** the existing `refused` touch thud, as `refused-tap`.
 
@@ -1317,8 +1410,9 @@ adds **cues** (synthesised, no new recording) and reuses the **touch classes** a
   - the Order page's status text is `role="status"`: «Llesta! Passa a la barra i digues el 23.»;
   - refusals and payment errors are a Notice with `role="alert"`;
   - the live order pill's alerts are spoken by one visually hidden `role="status"` paragraph in the app's markup from
-    the start (polite, never moving focus): «Comanda 23. Llest: Estrella. Passa a la barra i digues el 23.» (§ 5.2); the
-    drawers' banner isn't a live region.
+    the start (polite, never moving focus): «Comanda 23. Llest: Estrella. Passa a la barra i digues el 23.» (§ 5.2),
+    once per event (an attention alert's repeats say nothing); the drawers' banner isn't a live region. An attention
+    alert never takes the focus either: the pill's name says what a tap does («… Toca per veure-la.»).
 - **Names:** the «+» is «Afegir Cervesa»; the stepper's buttons «Treure Cervesa» / «Afegir Cervesa», its value
   an `<output>` («2 a la cistella»); the cart bar «Cistella: 3 coses, 14,00 €. Obre-la»; the corner «Barra», with the
   cart's count («Barra: 3 a la cistella»); the pill its whole sentence («Comanda 23. Llest: Estrella. Es prepara: Bikini de pernil.
@@ -1333,7 +1427,8 @@ adds **cues** (synthesised, no new recording) and reuses the **touch classes** a
   footer itself if it grows over 45 % of the screen).
 - **Reduced motion** (`prefers-reduced-motion: reduce`, or Data Saver: `data-motion='reduced'`): every ordering
   animation has its still fallback in ANIMATIONS.md › Ordering. Nothing in ordering loops forever except the "on"
-  stripes of a preparing step and the pill's running ring, which are still under reduced motion.
+  stripes of a preparing step, the pill's running ring, and an attention alert's halo (`order-pill-ringing`: at most
+  5 minutes, and it stops the moment the player taps it), which are all still under reduced motion.
 - **Colour is never alone:** a sold-out row says «Esgotat»; an error line has its words; the steps have labels and ✓.
 - **Stripe's elements** are Stripe's accessible iframes; our labels sit outside them («Targeta»).
 
@@ -1573,6 +1668,10 @@ label, `{x}` an amount.
 | `pillCancelled(n)`, `pillCancelledPending` | Comanda {n} cancel·lada · Comanda cancel·lada | A cancel's headline |
 | `pillBarSays(reason)`, `pillCancelledSub` | La barra diu: {reason} · Toca-la per veure-ho | Its sub-line (with no reason, the second) |
 | `pillExpired`, `pillExpiredSub` | Comanda caducada · No s'ha pagat a temps | Expired unpaid |
+| `pillBackToMaking` | Es torna a preparar | A station undid «ready»: the alert's headline before the names |
+| `pillWeTellYou` | T'avisarem | Its sub-line (and a part handed over's when nothing else is said) |
+| `pillTapToSee` | Toca per veure-la. | The end of the pill's name while an alert holds it open until the player looks |
+| `pillWaiting(c)` | Hi ha un altre avís. · Hi ha {c} avisos més. | Before it, when more alerts wait (the «+1» on the sticker) |
 | `pillToPay(title)`, `pillAllYours(title)` | {title}: per pagar · {title}: ja ho tens tot | The pill's name, awaiting payment and handed over |
 | `pillName(parts)` | {parts, joined by «. »}. Obre-la. | The pill's accessible name |
 | `pillSentence(parts)` | {parts, joined by «. »}. | The status region's sentence |
@@ -1619,7 +1718,8 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
 - **Q2 · The right corner's sticker.** (a) A tall glass with a straw (any drink, also the kids'). (b) A beer mug with
   foam. *Recommended: (a)*, since the Quina is a family night.
 - **Q3 · The left corner's sticker for «Info».** (a) Keep the gift (the prizes are the draw). (b) A new one, such as
-  a ticket or a programme sheet. *Recommended: (a)*.
+  a ticket or a programme sheet. *Recommended: (a)*. **Answered 3 Dec:** the alarm clock ("i prefer the clock icon
+  instead of the gift"), the family's `alarm-clock` sticker.
 - **Q4 · The handover chosen first when the phone has a table.** (a) «A la taula» (they scanned the table's QR to order
   from it). (b) «A la barra». *Recommended: (a)*.
 - **Q5 · Scanning a table's QR.** (a) Opens the bar's menu at once, with «Ets a la taula B3». (b) Shows the home

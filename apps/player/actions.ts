@@ -83,12 +83,13 @@ export const PLAYER_LINKS = {
 
 /**
  * The home's two corner discs (CornerButton, A5; D401, the user's 27 and 30 Nov): «Info» on the left (the prizes and
- * the schedule, with Premis's gift: UX.md Q3) and «Barra» on the right (ordering, a tall glass with a straw: Q1, Q2).
+ * the schedule, with the alarm clock: the user, 3 Dec, "in info corner button i prefer the clock icon instead of the
+ * gift") and «Barra» on the right (ordering, a tall glass with a straw: Q1, Q2).
  */
 export const PLAYER_CORNERS = {
-  info: { side: 'left', icon: 'gift', label: O.cornerInfo },
+  info: { side: 'left', icon: 'alarm-clock', label: O.cornerInfo },
   bar: { side: 'right', icon: 'glass-straw', label: O.cornerBar },
-} as const satisfies Record<string, { side: 'left' | 'right'; icon: 'gift' | 'glass-straw'; label: string }>;
+} as const satisfies Record<string, { side: 'left' | 'right'; icon: 'alarm-clock' | 'glass-straw'; label: string }>;
 
 /** A confirmation sheet's two answers: the risky yes in red, or the kind one in orange; the other is the neutral. */
 export function confirmColors(danger: boolean): { yes: ButtonColor; no: ButtonColor } {

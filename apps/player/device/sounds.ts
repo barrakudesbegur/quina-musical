@@ -89,12 +89,31 @@ const BLIPS: Record<Blip, Note[]> = {
     [1319, 0.06, 0.06],
     [1568, 0.12, 0.12],
   ],
-  /** The order is ready: a ding-dong (390 ms; with `celebrate` the only cue over 200 ms: the sound a player waits for). */
+  // The live order pill's events (UX.md § 5.3), each its own: the ones that ask for the player are bells and knocks,
+  // the news softer and shorter. Repeated while an attention alert rings (every 10 s, then 30 s, up to 5 min).
+  /** A pickup all ready: a doorbell's ding-dong, B5 → G5 (390 ms; with `celebrate` the only cue over 200 ms: the sound a
+   *  player waits for). */
   orderReady: [...bell(988, 0, 0.16), ...bell(784, 0.17, 0.22)],
-  /** On its way (taken): the cue blip. */
-  onTheWay: CUE,
-  /** Cancelled by the bar, or expired: the fall's notes. */
-  orderGone: FALL,
+  /** Part of a pickup ready: the same doorbell, shorter (200 ms), so a part feels apart from the whole. */
+  partReady: [...bell(988, 0, 0.09), ...bell(784, 0.1, 0.1)],
+  /** Something ready a member will bring: one soft bell, D6 (160 ms): nothing to do yet. */
+  deliveryReady: bell(1175, 0, 0.16),
+  /** On its way (a member took it): a rising two-note chime, A5 → E6 (190 ms). */
+  onTheWay: [...bell(880, 0, 0.07), ...bell(1319, 0.07, 0.12)],
+  /** Handed over (a part, or all of it): the soft cue blip (40 ms). */
+  handedOver: CUE,
+  /** A station undid «ready»: two soft falling notes, G5 → E5 (170 ms), the chime's «not yet». */
+  backToMaking: [
+    [784, 0, 0.07, 'triangle'],
+    [659, 0.07, 0.1, 'triangle'],
+  ],
+  /** Cancelled or rejected by the bar: a low double knock, G4 twice sagging to D4 (180 ms). */
+  orderGone: [
+    [392, 0, 0.06, 'triangle', 294],
+    [392, 0.11, 0.07, 'triangle', 294],
+  ],
+  /** Expired unpaid: the Desgraciat fall's notes (180 ms). */
+  orderExpired: FALL,
   /** Ordering open again after a pause («Ja pots demanar!», `ordering-resumed`): the soft cue blip. */
   resumed: CUE,
 };
