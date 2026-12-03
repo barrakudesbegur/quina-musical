@@ -21,7 +21,8 @@ export interface RecoveryNotice {
  * While the Drift nudge acts (`pace.nudge` ≠ 1: the engine stretches or squeezes each slot to recover the
  * Schedule), how much shorter or longer each song is than the Pace alone would make it. `slotSec` already has
  * the nudge applied, so the difference is slot − slot / nudge. Null with no nudge, with a Pace picked by hand (only
- * «Auto»'s is nudged, Q35), or before the night (`started` false: no round runs, so there is no Schedule to recover).
+ * «Auto»'s is nudged, Q35), or out of play (`started` false: at the doors, in a Break or at an intro no round runs, so
+ * there is no Schedule to recover).
  */
 export function recoveryNotice(pace: PaceInfo, started = true): RecoveryNotice | null {
   const { nudge, slotSec, auto } = pace;

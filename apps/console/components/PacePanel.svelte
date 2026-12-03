@@ -8,13 +8,14 @@
   strings.ts shows only its seconds). The round's recommended preset is drawn with a dashed border (title
   "Recomanat"), whatever is selected. The current value is named next to the label only when it isn't a preset. At the
   title row's end, «Cançons noves: 22 s»: a song's first play in the Game gets the Pace × 22/14 (D174). While Auto bends
-  the Pace to recover the Schedule, an orange notice says how much each song changes (never before the night: no round
-  runs yet). Auto-advance is the same in every Phase (D387).
+  the Pace to recover the Schedule, an orange notice says how much each song changes (only while a round is in play: none
+  at the doors, in a Break or at an intro). It shows in play, at the doors, in a Break and at a round's intro, where a
+  Pace picked is the one the next round starts with (Q35). Auto-advance is the same in every Phase (D387).
 -->
 <script lang="ts">
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import { MINI } from '../actions.ts';
-  import { PACE_FINE_STEP_SEC, PACE_PRESETS_SEC } from '@quina/protocol';
+  import { PACE_FINE_STEP_SEC, PACE_PRESETS_SEC, roundInPlay } from '@quina/protocol';
   import { getConsole } from '../context.ts';
   import { DEFAULT_PACE_SEC } from '../logic/engine-rules.ts';
   import { recommendedPreset, recoveryNotice } from '../logic/pace-panel.ts';
@@ -30,7 +31,8 @@
   const gameOk = $derived(model.can('setGame'));
   // The snapshot's default Pace when the engine reports it, else the shared rule.
   const recommended = $derived(snap ? recommendedPreset(snap.pace.defaultSec ?? DEFAULT_PACE_SEC, PACE_PRESETS_SEC) : null);
-  const notice = $derived(snap ? recoveryNotice(snap.pace, model.show.flow.scene !== 'before') : null);
+  // Only while a round is in play: out of play (the doors, a Break, an intro) there is no Schedule to recover (F73).
+  const notice = $derived(snap ? recoveryNotice(snap.pace, roundInPlay(snap, model.plan)) : null);
   const onPreset = $derived(snap ? (PACE_PRESETS_SEC as readonly number[]).includes(snap.pace.sec) : false);
   const auto = $derived(snap?.pace.auto ?? false);
   const presets = PACE_PRESETS_SEC.map((sec) => ({ sec, name: S.pace.names[sec] ?? null }));

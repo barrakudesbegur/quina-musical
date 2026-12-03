@@ -23,7 +23,7 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { roundOnScreen } from '@quina/protocol';
+  import { PACE_FINE_STEP_SEC, roundOnScreen } from '@quina/protocol';
   import { setConsole, setConsoleSounds, setWii } from './context.ts';
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import DsWii from './components/DsWii.svelte';
@@ -92,9 +92,11 @@
       targetEditable: target?.isContentEditable ?? false,
       dialogOpen: document.querySelector('dialog[open]') !== null,
     });
-    if (command !== 'default') return;
+    if (command === null) return;
     e.preventDefault();
-    sendDefault(model.act, model.keyDefaultAction);
+    if (command === 'default') sendDefault(model.act, model.keyDefaultAction);
+    // + and −: «Ritme»'s + and − (Q35), in any scene, the panel on screen or not.
+    else if (model.can('setPace')) model.act('setPace', { delta: command === 'paceSlower' ? PACE_FINE_STEP_SEC : -PACE_FINE_STEP_SEC });
   }
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
@@ -177,8 +179,10 @@
         <NextSong />
         <PacePanel />
       {:else if flow.scene === 'roundStart' && flow.intro}
-        <!-- A round's intro: its prizes to announce, and nothing else (F57). -->
+        <!-- A round's intro: its prizes to announce (F57), and at the column's foot the Pace it will start with (Q35), as in
+             the Break. -->
         <RoundPrizes round={flow.intro.round} kind={flow.intro.kind} />
+        <PacePanel />
         <NextSong />
       {:else if flow.scene === 'play' || flow.scene === 'roundStart'}
         <!-- The Shuffle and the wait for the first song look like the play screen after them (the user's F60). -->
@@ -188,10 +192,12 @@
         <CelebrationPanel />
         <NextSong />
       {:else if flow.scene === 'interval'}
-        <!-- The Break: its time, then the prizes of the round after it (F50, F53; F73: the round the header names). -->
+        <!-- The Break: its time, the prizes of the round after it (F50, F53; F73: the round the header names), and at the
+             column's foot the Pace that round will start with (Q35: picked here, it stays), where the intro keeps it. -->
         {@const after = roundOnScreen(snap, model.plan)}
         <IntervalPanel />
         {#if after}<RoundPrizes round={after.number} kind={after.kind} />{/if}
+        <PacePanel />
       {:else if flow.scene === 'after'}
         <AfterPanel />
       {/if}

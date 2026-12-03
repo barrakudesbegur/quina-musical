@@ -2,11 +2,14 @@
 // alone). One key does what the Wii remote's A does, the default action (the highlighted control), so a plain
 // keyboard or a USB presenter clicker, which sends PageDown/PageUp or the arrows, can run the night:
 // - → or PageDown: the default action (never another console's open pad, which only the remote's A presses, Q34);
+// - + and −: the Pace a second slower or faster, a Pace picked by hand («Ritme»'s + and −, Q35), as the cheat sheet's
+//   «Tecles del portàtil» say (the show page had them; the Mac app's show has no page of its own to type on);
 // - nothing else. Back, Parlem and the rest stay on screen, because they need a long press or a choice.
-// A key typed into a field, a key with a modifier, an auto-repeat, or any key while a dialog is open does nothing,
+// A key typed into a field, a key with a modifier (Shift only for + and −: + is shifted on many layouts), an auto-repeat,
+// or any key while a dialog is open does nothing,
 // so typing a card number or a winner's name never presses Següent. Pure: the event's fields come in.
 
-export type KeyCommand = 'default';
+export type KeyCommand = 'default' | 'paceSlower' | 'paceFaster';
 
 export interface KeyInput {
   key: string;
@@ -24,10 +27,13 @@ export interface KeyInput {
 }
 
 const DEFAULT_KEYS = new Set(['ArrowRight', 'PageDown']);
+/** «Ritme»'s + (a second slower) and − (a second faster): = is + unshifted on a US layout. */
+const PACE_KEYS: Readonly<Record<string, KeyCommand>> = { '+': 'paceSlower', '=': 'paceSlower', '-': 'paceFaster', '−': 'paceFaster' };
 const TYPING_TAGS = new Set(['input', 'textarea', 'select']);
 
 export function keyCommand(k: KeyInput): KeyCommand | null {
-  if (k.repeat || k.altKey || k.ctrlKey || k.metaKey || k.shiftKey || k.dialogOpen) return null;
+  const pace = Object.hasOwn(PACE_KEYS, k.key) ? PACE_KEYS[k.key]! : null;
+  if (k.repeat || k.altKey || k.ctrlKey || k.metaKey || (k.shiftKey && !pace) || k.dialogOpen) return null;
   if (k.targetEditable || (k.targetTag !== null && TYPING_TAGS.has(k.targetTag))) return null;
-  return DEFAULT_KEYS.has(k.key) ? 'default' : null;
+  return pace ?? (DEFAULT_KEYS.has(k.key) ? 'default' : null);
 }

@@ -22,3 +22,14 @@ test('never while typing, with a modifier, on auto-repeat or with a dialog open'
   assert.equal(keyCommand(key('PageDown', { repeat: true })), null, 'a held key fires once');
   assert.equal(keyCommand(key('ArrowRight', { dialogOpen: true })), null, 'the number pad or the menu is open');
 });
+
+test('+ and − step the Pace a second (Q35, the cheat sheet\'s laptop keys), Shift allowed for +, never while typing', () => {
+  assert.equal(keyCommand(key('+')), 'paceSlower');
+  assert.equal(keyCommand(key('+', { shiftKey: true })), 'paceSlower', '+ is shifted on many layouts');
+  assert.equal(keyCommand(key('=')), 'paceSlower', 'a US layout\'s + unshifted');
+  assert.equal(keyCommand(key('-')), 'paceFaster');
+  assert.equal(keyCommand(key('+', { targetTag: 'input' })), null, 'typing a card number');
+  assert.equal(keyCommand(key('-', { dialogOpen: true })), null);
+  assert.equal(keyCommand(key('-', { metaKey: true })), null, 'a zoom shortcut');
+  assert.equal(keyCommand(key('+', { repeat: true })), null, 'a held key steps once');
+});

@@ -31,6 +31,7 @@
     { caption: 'a Pace picked by hand (here in the Break, then kept by the next round’s Shuffle): pressed gold, «Auto» at rest; it stays until changed, never bent', model: stub('play', pace({ sec: 22, firstPlaySec: 34.57, auto: false, nudge: 1, slotSec: 22 })) },
     { caption: 'a Pace by hand between the presets (− / +): no preset lit, its seconds named beside the label', model: stub('play', pace({ sec: 16, firstPlaySec: 25.14, auto: false, nudge: 1, slotSec: 16 })) },
     { caption: '«Auto» with nothing to recover: no notice', model: stub('play', pace({ nudge: 1, slotSec: 14 })) },
+    { caption: 'in a Break, at the left column’s foot under the next round’s prizes (and so at its intro): the Pace that round starts with; no recovery notice out of play, nothing runs to recover', model: stub('interval') },
   ];
 
   const token = { round: 4, kind: 'normal' as const, cardType: 'normal', shuffleSeed: 123456789, shuffleAttempts: 0, position: 17, lastSongId: 41, lineConfirmedFrom: null };
@@ -51,8 +52,9 @@
 <section class="ds-gallery__section" aria-labelledby="cmp-pace">
   <h2 id="cmp-pace">Console · «Ritme» and «Recuperar el show» (3 Dec)</h2>
   <p class="ds-prose">
-    «Ritme» (Q35): «Auto» is the picker’s first option, the show’s own Pace. Any preset, or − / +, picks the Pace by hand,
-    and it stays across rounds and Breaks until the presenters pick another or «Auto»; «Bloquejar» is gone. The Pace in
+    «Ritme» (Q35): «Auto» is the picker’s first option, the show’s own Pace. Any preset, or − / + (also the laptop’s + and −
+    keys), picks the Pace by hand, and it stays across rounds and Breaks until the presenters pick another or «Auto»;
+    «Bloquejar» is gone. It shows in play, at the doors, in a Break and at a round’s intro. The Pace in
     use has two looks: pressed gold when picked by hand, raised green (as «Auto» is) when Auto plays it. Auto-advance is
     «Avança sol», on the right with HOME. The resume box (Q36) has a code only while a round is in play.
   </p>
