@@ -161,6 +161,24 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
   await blank.waitForTimeout(600);
   await shot(blank, '390-31-push-opens-the-order');
 
+  // The player pays at the bar and takes the beers: comandes lets a phone keep at most one open order unpaid, so the
+  // next one, paid at handover too, needs this one closed. The mock sends its webhooks one at a time and the cloud
+  // decides on the order as comandes has it when the webhook arrives, so each step below waits for the cloud's answer
+  // to the one before: a webhook still queued would be read after the next step and decide that step's push.
+  await bar.step(placed.order.id, 'pay');
+  await bar.step(placed.order.id, 'handed-over');
+  await expect.poll(() => hookAnswer(placed.order.id, 'order.handed_over'), { timeout: 20_000 }).toMatchObject({ status: 200, body: { ok: true, push: null } });
+
+  // Each push the cloud sends goes to FCM itself, which doesn't know the stand-in's endpoints (404/410), so the cloud
+  // drops that subscription as gone, as it should; with no phone left following the customer it would decide no push
+  // at all. So before each step of the order in parts the phone follows its customer again, at a fresh endpoint (the
+  // gone one may still be on its way out): the cloud decides for it, and its send drops only that one.
+  const followAgain = async (): Promise<void> => {
+    const subscription = { ...body.subscription, endpoint: `https://fcm.googleapis.com/fcm/send/h-e2e-${crypto.randomUUID()}` };
+    const linked = await fetch(`${origin}/push/subscriptions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, subscription }) });
+    expect(linked.status).toBe(201);
+  };
+
   // An order in parts, by the same customer (the phone follows the customer, so every order of theirs pushes).
   await blank.goto('about:blank');
   await expect.poll(windows, { timeout: 10_000 }).toBe(0);
@@ -171,12 +189,17 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
   if (!beerLine || !bikiniLine) throw new Error('the order in parts has no two lines');
   const decided = (type: string, push: string | null) =>
     expect.poll(() => hookAnswer(parts.order.id, type), { timeout: 20_000 }).toMatchObject({ status: 200, body: { ok: true, push } });
+  await decided('order.placed', null);
+  await followAgain();
   await bar.step(parts.order.id, 'ready', { lineIds: [beerLine.id] });
   await decided('order.updated', 'partReady');
+  await followAgain();
   await bar.step(parts.order.id, 'handed-over', { lineIds: [beerLine.id] });
   await decided('order.updated', 'partWithYou');
+  await followAgain();
   await bar.step(parts.order.id, 'ready', { lineIds: [bikiniLine.id] });
   await decided('order.ready', 'ready');
+  await followAgain();
   await bar.step(parts.order.id, 'handed-over', { lineIds: [bikiniLine.id] });
   await decided('order.handed_over', null);
 
