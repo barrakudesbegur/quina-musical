@@ -13,25 +13,6 @@ Since D497 a pickup carries the phone's destination, so staff can bring it if th
 - (a) Ask it on every order, prefilled, with those lines (the ordering session's proposal).
 - (b) Ask it only for «Te la portem», as built; a pickup carries whatever the phone has saved.
 
-### U295 · The steps of an order in parts (UX.md § 14 Q13) · the ordering session's
-- (a) One row of steps that follows the rest (what's still to come), headed «La resta» with what's missing beside it («Falta 1 Bikini») (built).
-- (b) A segmented stepper, one short row per line.
-
-### U296 · Small button labels in Londrina (UX.md § 14 Q15, D96, D479) · the ordering session's
-Every button's label is Londrina capitals (D96), small ones too («TRIA», «AFEGEIX», «REPETEIX»), while D479 keeps Londrina off small text.
-- (a) Buttons keep Londrina (built).
-- (b) Small buttons use the text face, which changes button.css in every app.
-
-### U297 · The two remaining age lines (UX.md § 14 Q16, D478) · the ordering session's
-The Menú's «+18 · No venem alcohol a menors.» and a removed line's «Treta: no s'ha pogut comprovar l'edat».
-- (a) Keep both (built): the first states the law, the second explains a removal that already happened.
-- (b) Only «+18» marks: drop the Menú line and word the removal «Treta per la barra».
-
-### U298 · The carried-over card's note (UX.md § 14 Q17, D483) · the ordering session's
-«El teu cartró ara és des de la Quina 4, i costa menys.» on the Cistella line.
-- (a) It stays until the order (built; the highlight fades in 4 s).
-- (b) It fades after a few seconds.
-
 ### U299 · Remembering the way to pay (UX.md § 14 Q10, D487) · the ordering session's
 - (a) The method picked is kept only while the app is open; each visit starts on the phone's wallet (built).
 - (b) Saved on the phone like the table and the name (the ordering session's recommendation: "how they paid last time", a one-field change).
@@ -346,6 +327,11 @@ Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/h
 ### U55 · Old song data on the laptop's disk → D441
 (b), plus the 24–25 Nov draft dry run's prep output (the user, 30 Nov, through quina-musical-3d).
 
+
+- **U295 · The steps of an order in parts** (2026-12-04) → D498: (a), one row of steps for «La resta» (built).
+- **U296 · Small button labels in Londrina** (2026-12-04) → D498: (a), buttons keep Londrina; D96 stands (built).
+- **U297 · The two remaining age lines** (2026-12-04) → D498: (a), both kept (built).
+- **U298 · The carried-over card's note** (2026-12-04) → D498: (a), it stays until the order (built).
 
 - **U253 · «menú ›» in the Mac app's «Preparació»** (2026-12-03) → D453: (b), «menú de la consola ›».
 - **U254 · When the «Preparació» ticks clear** (2026-12-03) → D476: (a), as built.
