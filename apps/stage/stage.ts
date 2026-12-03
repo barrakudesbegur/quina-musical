@@ -64,7 +64,7 @@ export interface StageOptions {
 export interface StageHandle {
   readonly root: HTMLElement;
   /** Where the projector page draws the drum: the band's rail, the whole width of the screen, which slides the drum back
-   * down after a Line's Celebration (`celebrate-end`). In the show page, place the drum over its rect. */
+   * down after a Line's Celebration or a failed Check (`celebrate-end`). In the show page, place the drum over its rect. */
   readonly drumSlot: HTMLElement;
   /** The scene on screen. */
   readonly scene: ShowScene;
@@ -332,7 +332,7 @@ class Stage {
   /**
    * Swap scenes: the old one fades out, the new one enters (its `scene-enter` or `celebrate-end` comes from the moments).
    * The Celebration cuts in under its flash instead (`celebrate` ①, F9): the old scene goes at once, with no cross-fade.
-   * The round leaving for a Check or a Celebration goes as it comes back after a Line, backwards (`round-leave`, F65),
+   * The round leaving for a Check or a Celebration goes as it comes back after one, backwards (`round-leave`, F65),
    * under the scene that comes in at once, so the Check, the flash, the fanfare's shout and its sound keep their times.
    */
   private show(scene: ShowScene): void {
@@ -356,8 +356,8 @@ class Stage {
   }
 
   /**
-   * `round-leave` (F65): the round's screen (`play`) leaves for `scene` as `celebrate-end` brings it back after a Line,
-   * backwards: the last-3 row slides down off the screen's bottom edge, the drum slides up out of its band (cut at its
+   * `round-leave` (F65): the round's screen (`play`) leaves for `scene` as `celebrate-end` brings it back after a Line
+   * or a failed Check, backwards: the last-3 row slides down off the screen's bottom edge, the drum slides up out of its band (cut at its
    * top edge, behind the garland), and the rest fades where it stands (stage.css). The band's cover stays off until the
    * drum is out (`data-leave`); the drum waits out of its band until it is shown again (`step`: at once under the cover,
    * or by `celebrate-end`'s slide back down). Then the scene hides.
@@ -408,7 +408,8 @@ class Stage {
     const drum = drumShown(body.scene, shuffle, this.view.paused);
     setData(this.root, 'drum', drum ? 'shown' : 'hidden');
     // The drum shown again after `round-leave` took it up out of its band: back in its place, under the band's cover as
-    // it fades (a Check that failed, a new round's Shuffle), or slid back down by `celebrate-end` (fired below).
+    // it fades (a new round's Shuffle), or slid back down by `celebrate-end` (fired below: after a Line's Celebration
+    // and after a Check, U258).
     if (drum && this.rail.dataset.anim === 'round-leave') delete this.rail.dataset.anim;
 
     const landAtMs = body.scene === 'play' ? (body.motion?.landAtMs ?? null) : null;
@@ -443,7 +444,8 @@ class Stage {
         playAnim(this.scenes[detail.scene].root, 'scene-enter');
         break;
       case 'celebrate-end':
-        // The next screen comes in from its edges (F9); after a Line the drum slides back down into its band.
+        // The next screen comes in from its edges (F9); back to the round (after a Line, or a Check: U258) the drum slides
+        // back down into its band.
         this.entering('celebrate-end');
         playAnim(this.scenes[detail.scene].root, 'celebrate-end');
         if (detail.scene === 'play') playAnim(this.rail, 'celebrate-end');

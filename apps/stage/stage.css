@@ -292,7 +292,7 @@
 }
 
 /* The rail: what holds the drum (the page's, `StageHandle.drumSlot`) or its stand-in, the whole band. After a Line's
-   Celebration it slides back down into the band (`celebrate-end`, below). */
+   Celebration, or a Check that failed (U258), it slides back down into the band (`celebrate-end`, below). */
 .stage__drum-rail {
   position: absolute;
   inset: 0;
@@ -346,9 +346,10 @@
   }
 }
 
-/* `celebrate-end` after a Line (F9): the band's cover goes at once and the drum slides down into the band from just
-   above it, cut at its top edge, so it comes down from behind the garland. The show page's own drum (overlay) can't
-   slide: its band's cover fades as usual. Reduced motion: the cover fades, the drum appears where it stands. */
+/* `celebrate-end` after a Line (F9) or a Check (U258): the band's cover goes at once and the drum slides down into the
+   band from just above it, cut at its top edge, so it comes down from behind the garland. The show page's own drum
+   (overlay) can't slide: its band's cover fades as usual. Reduced motion: the cover fades, the drum appears where it
+   stands. */
 @media (prefers-reduced-motion: no-preference) {
   .stage-root:is([data-mode='projector'], [data-mode='standalone'])[data-enter='celebrate-end'] .stage__drum-cover {
     transition: none;
@@ -507,8 +508,9 @@
   }
 }
 
-/* `celebrate-end` (F9): the screen after a Celebration fades in where it stands (no rise) as the Celebration fades out,
-   and its pieces come in from the edges they live by (each scene's own rules below). The fade runs either way. */
+/* `celebrate-end` (F9): the screen after a Celebration (the round after a Check too, U258) fades in where it stands (no
+   rise) as the Celebration (or the Check) fades out, and its pieces come in from the edges they live by (each scene's
+   own rules below). The fade runs either way. */
 .scene[data-anim='celebrate-end'].is-entering {
   opacity: 0;
   transition: none;
@@ -1592,8 +1594,8 @@
 /* The row moves as the title becomes its first tile (`spin`) and on a landing whose Spin wasn't seen (`landing`):
    render/play.ts slides the tiles (Web Animations, `--stage-dur-fly`, `--stage-dur-tile-slide`). */
 
-/* `celebrate-end` after a Line (F9): the last-3 row slides up into its place from under the screen's bottom edge, as the
-   drum slides down into its band. Reduced motion: it fades in with the scene. */
+/* `celebrate-end` after a Line (F9) or a Check (U258): the last-3 row slides up into its place from under the screen's
+   bottom edge, as the drum slides down into its band. Reduced motion: it fades in with the scene. */
 @media (prefers-reduced-motion: no-preference) {
   .scene--play[data-anim='celebrate-end'] .play__recent {
     transition: translate var(--stage-dur-row-return) var(--ease-out) var(--stage-delay-row-return);

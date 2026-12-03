@@ -15,7 +15,7 @@ export function stageScene(flow: Pick<FlowFields, 'scene' | 'check' | 'celebrati
 
 /**
  * Whether the drum's band is open at this moment. The drum shows in play. Not in a Celebration (F9, 29 Nov: it draws on
- * the plain night sky, and after a Line the drum slides back down into its band, `celebrate-end`). At a round's start
+ * the plain night sky, and after a Line the drum slides back down into its band, `celebrate-end`, as after a Check). At a round's start
  * it shows only once the Shuffle's covers are in (`settle`): during the intro the drum still holds the last round's
  * songs, its last landing in the window, and the new round has nothing landed yet (whats-left 3.4), so the band is the
  * empty night until the round's own covers fly in. A technical pause covers everything.

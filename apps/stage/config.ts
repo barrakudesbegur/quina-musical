@@ -84,13 +84,14 @@ export const STAGE = Object.freeze({
    */
   celebrationCollage: Object.freeze({ top: 124, inset: 24, margin: 16, pageMs: 6000 }),
   /**
-   * `celebrate-end` (F9): how long the next screen's entrance from the edges runs, all its pieces in place (the drum
+   * `celebrate-end` (F9; the round after a Check too, U258): how long the next screen's entrance from the edges runs,
+   * all its pieces in place (the drum
    * 120 + 700 ms, the last-3 row 240 + 600 ms; the Break's wall 100 + 700 ms), with a frame or two to spare. Its times
    * are stage.css's.
    */
   celebrateEndMs: 1000,
   /**
-   * `round-leave` (F65): `celebrate-end`'s return after a Line, backwards (the row 600 ms, the drum 700 ms, the rest
+   * `round-leave` (F65): `celebrate-end`'s return to the round, backwards (the row 600 ms, the drum 700 ms, the rest
    * fading over 480 ms, all from the swap: gone by 700 ms), with a frame or two to spare; then the round's screen hides
    * and the band's cover comes back. Its times are stage.css's.
    */

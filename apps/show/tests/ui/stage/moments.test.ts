@@ -175,9 +175,32 @@ test("after a Line's Celebration the round comes back with `celebrate-end` (the 
   const celebration = momentsOf(viewOf(FIXTURES.celebration(NOW).state), inputs(NOW));
   const play = momentsOf(viewOf(FIXTURES.play(NOW).state), inputs(NOW));
   assert.deepEqual(diffMoments(celebration, play).filter((a) => a.name === 'scene-enter' || a.name === 'celebrate-end'), [{ name: 'celebrate-end', scene: 'play' }]);
-  // and only out of a Celebration: a Check back to the round rises as before
+});
+
+test('after a Check the round comes back the same way: `celebrate-end`, not a rise (U258, the user\'s (a))', () => {
+  const play = momentsOf(viewOf(FIXTURES.play(NOW).state), inputs(NOW));
   const check = momentsOf(viewOf(FIXTURES.check(NOW).state), inputs(NOW));
-  assert.deepEqual(diffMoments(check, play).filter((a) => a.name === 'scene-enter' || a.name === 'celebrate-end'), [{ name: 'scene-enter', scene: 'play' }]);
+  assert.deepEqual(diffMoments(check, play).filter((a) => a.name === 'scene-enter' || a.name === 'celebrate-end'), [{ name: 'celebrate-end', scene: 'play' }]);
+  // The last card's fail: the engine is back in the round in the `checkFailed` Hold, which keeps the Check on screen
+  // (model/check.ts shownCheck); «Següent» ends the Hold and starts the Spin, and the round comes back from its edges.
+  const atCue = FIXTURES.checkFailed(NOW).state;
+  assert.ok(atCue.check);
+  const memory = { ...NO_CHECK_MEMORY, last: atCue.check };
+  const held: FlowState = {
+    ...atCue,
+    scene: 'play',
+    check: null,
+    hold: { sinceMs: NOW, reason: 'checkFailed', holdMusic: true, ducked: true },
+    claims: atCue.claims.map((c) => ({ ...c, status: 'invalid' as const })),
+  };
+  const kept = momentsOf(viewOf(held, { landed: [], spin: null, check: memory }), inputs(NOW));
+  assert.equal(kept.scene, 'check');
+  const next: FlowState = { ...held, hold: null, status: 'transition' };
+  const back = momentsOf(viewOf(next, { landed: [], spin: null, check: memory }), inputs(NOW + 100));
+  assert.deepEqual(diffMoments(kept, back).filter((a) => a.name === 'scene-enter' || a.name === 'celebrate-end'), [{ name: 'celebrate-end', scene: 'play' }]);
+  // Only into the round: a Check that leaves for a Celebration is that Celebration's flash, as before.
+  const celebration = momentsOf(viewOf(FIXTURES.celebration(NOW).state), inputs(NOW));
+  assert.deepEqual(names(diffMoments(check, celebration)).filter((n) => n === 'scene-enter' || n === 'celebrate-end'), ['scene-enter']);
 });
 
 test('the next card\'s Check enters again without leaving the scene', () => {

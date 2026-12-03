@@ -944,6 +944,23 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       ],
     };
   },
+  /**
+   * The last card's fail (#57, just after its cue): 1.5 s in the engine is back in the round, in the `checkFailed` Hold
+   * that keeps the Check on the projector; 5 s in «Següent» ends the Hold and the round comes back from its edges as
+   * after a Line (`celebrate-end`, U258: the drum slides down into its band, the last-3 row up into its place).
+   */
+  checkFailedEnd: (now) => {
+    const failed = pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 20000, revealed: 4, lastAtMs: now - 3500, cue: 'fail' }], FIXTURE_LANDED);
+    const held = withFlow(failed, {
+      scene: 'play',
+      status: 'playing',
+      check: null,
+      hold: { sinceMs: now + 1500, reason: 'checkFailed', holdMusic: true, ducked: true },
+      claims: failed.claims.map((c) => ({ ...c, status: 'invalid' as const })),
+    });
+    const back = withFlow(held, { hold: null });
+    return { state: failed, events: [{ afterMs: 1500, event: later(held, 2, now + 1500) }, { afterMs: 5000, event: later(back, 3, now + 5000) }] };
+  },
   /** A Quina's Celebration that ends 4 s in: the Break comes in from its edges (`celebrate-end`, F9). */
   celebrationBingoEnd: (now) => {
     const celebrating = FIXTURES.celebrationBingo(now).state as FullState;

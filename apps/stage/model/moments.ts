@@ -64,7 +64,8 @@ export type AnimDetail =
   | { name: 'check-review'; on: boolean }
   | { name: 'check-result'; result: CheckVerdict }
   | { name: 'celebrate'; kind: CelebrationLook }
-  /** The scene left a Celebration for `scene` (F9): that scene's entrance from the edges, in place of its `scene-enter`. */
+  /** The scene left a Celebration for `scene` (F9), or a Check for the round (U258): that scene's entrance from the
+   * edges, in place of its `scene-enter`. */
   | { name: 'celebrate-end'; scene: ShowScene }
   /** The round left for a Check or a Celebration (`scene`, F65): `celebrate-end`'s return after a Line, backwards (the
    * stage fires it as it swaps the scenes, not from the moments). */
@@ -228,9 +229,10 @@ export function diffMoments(prev: Moments | null, next: Moments): AnimDetail[] {
   const sceneChanged = prev.sceneKey !== next.sceneKey || prev.check?.key !== next.check?.key;
   if (sceneChanged) {
     const entered = prev.scene === next.scene && next.check ? enterScene(next).filter((a) => a.name !== 'scene-enter') : enterScene(next);
-    // Out of a Celebration, the next screen comes in from its edges (`celebrate-end`, F9) instead of rising.
-    const fromCelebration = prev.scene === 'celebration' && next.scene !== 'celebration';
-    out.push(...(fromCelebration ? entered.map((a): AnimDetail => (a.name === 'scene-enter' ? { name: 'celebrate-end', scene: a.scene } : a)) : entered));
+    // Out of a Celebration, the next screen comes in from its edges (`celebrate-end`, F9) instead of rising; and so does
+    // the round coming back from a Check (U258, the user's (a): after a failed Check, as after a Line's Celebration).
+    const fromEdges = (prev.scene === 'celebration' && next.scene !== 'celebration') || (prev.scene === 'check' && next.scene === 'play');
+    out.push(...(fromEdges ? entered.map((a): AnimDetail => (a.name === 'scene-enter' ? { name: 'celebrate-end', scene: a.scene } : a)) : entered));
   }
 
   if (prev.motion !== next.motion) {

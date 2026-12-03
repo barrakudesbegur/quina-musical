@@ -108,8 +108,8 @@ export class PlayScene implements SceneRenderer<PlayView> {
   /** When the scene last came on screen (show clock), and whether it came in with a Spin about to start (`tick`). */
   private enteredAtMs = Number.NEGATIVE_INFINITY;
   private waitForSpin = false;
-  /** When the row's entrance after a Line's Celebration ends (`celebrate-end`: it slides up from under the screen),
-   * on the page's clock (performance.now()): a flight into it lands as it arrives. */
+  /** When the row's entrance after a Line's Celebration or a Check ends (`celebrate-end`: it slides up from under the
+   * screen), on the page's clock (performance.now()): a flight into it lands as it arrives. */
   private rowArrivesAt = Number.NEGATIVE_INFINITY;
   private motion: MotionPhase = 'idle';
   private breathMs = 0;
@@ -155,9 +155,9 @@ export class PlayScene implements SceneRenderer<PlayView> {
     const live = nowMs - this.lastTickMs < STALE_TICK_MS;
     this.lastTickMs = nowMs;
     if (!live) this.enteredAtMs = nowMs;
-    // The screen comes in with a Spin about to start (Següent ends a Line's Celebration and starts one about 100 ms
-    // later): no title from its first frame, the current song already the row's newest card; the title never comes in
-    // only to leave. Until that motion is over.
+    // The screen comes in with a Spin about to start (Següent ends a Line's Celebration, or a failed Check's Hold, and
+    // starts one about 100 ms later): no title from its first frame, the current song already the row's newest card;
+    // the title never comes in only to leave. Until that motion is over.
     if (!motion) this.waitForSpin = false;
     else if (spinPending(motion, nowMs) && nowMs - this.enteredAtMs < STAGE.celebrateEndMs) this.waitForSpin = true;
     // The landed songs, newest first: the title and the row, or, while the drum turns, the row alone (F3).
@@ -272,8 +272,8 @@ export class PlayScene implements SceneRenderer<PlayView> {
 
   /**
    * Whether the drum's card is wholly where the band shows it: the band clips the drum (its slot, stage.css), and while
-   * the drum slides back down into it after a Line's Celebration (`celebrate-end`) a card can be above it, out of
-   * sight. A cover flies only from where it can be seen, never from over the garland; otherwise the tile's own cover
+   * the drum slides back down into it after a Line's Celebration or a Check (`celebrate-end`) a card can be above it, out
+   * of sight. A cover flies only from where it can be seen, never from over the garland; otherwise the tile's own cover
    * just shows with the tile.
    */
   private inBand(card: HTMLElement, rect: DOMRect): boolean {

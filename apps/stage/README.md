@@ -20,7 +20,7 @@ The projector is 4:3 and far from the audience, but the stage must also work at 
 - **The drum's band** is 560 px from 72 px down the box, where the agreed board draws the drum (D294, `Abans-28nov-Projector-Joc`), across the whole screen. It has no frame; the page draws the drum, its floor shadow, window and pointer in it, sized from its height.
 - **The ground** is every board's starry night (`--sky-stars-large`, tokens.css), fixed to the screen; the show page paints the same under the band, so it reads as one sky.
 - **The garland** hangs from the screen's top edge, its hooks on it, so every bulb shows whole (the user's F5, 29 Nov); the boards' 1440 px of it centred, and on a screen wider than 4:3 (`data-wide` on the root) its wings past them, out to 2880 px (`STAGE.garland.wingSwags`).
-- **The Celebration** (the user's F9, 29 Nov) cuts in under its flash on the plain night sky: the drum's band and the scene before it go at once (no drum behind it, no ninos), and only the prize's sponsors' stickers spread over the screen (`packages/ui/components/sticker-collage.ts`). When it ends, the next screen comes in from its edges (`celebrate-end`): after a Line the drum slides down into its band (the band's rail, `StageHandle.drumSlot`, where the projector page draws the drum) and the last-3 row slides up; after a Quina the Break's timeline drops in, its countdown and price grow in and its wall rises; at the night's end «Gràcies…» drops in and the credits rise. The show page's own drum (overlay) can't slide: its band's cover fades.
+- **The Celebration** (the user's F9, 29 Nov) cuts in under its flash on the plain night sky: the drum's band and the scene before it go at once (no drum behind it, no ninos), and only the prize's sponsors' stickers spread over the screen (`packages/ui/components/sticker-collage.ts`). When it ends, the next screen comes in from its edges (`celebrate-end`): after a Line the drum slides down into its band (the band's rail, `StageHandle.drumSlot`, where the projector page draws the drum) and the last-3 row slides up; after a Quina the Break's timeline drops in, its countdown and price grow in and its wall rises; at the night's end «Gràcies…» drops in and the credits rise. The show page's own drum (overlay) can't slide: its band's cover fades. The round comes back from a Check the same way (U258): the drum slides down and the row up as the Check fades, on the same «Següent» that starts the next Spin after a failed Check.
 - In play (the agreed board, D294; the Desgraciat's play screen follows it):
   - the round's name on its gold plate in the top-left corner, over the Heat garland;
   - the current song's ink-stroked title and gold artist under the band (from 640 px); a long one shrinks to fit one line, down to a floor (title 72 px, artist 40 px), then wraps to two balanced lines at the floor; never «…» (D344: model/text-fit.ts's rule, render/text-fit.ts measures on the real fonts, the CSS's `--text-fit-*` give the range);
@@ -60,7 +60,7 @@ Songs are named only from landings (the `transition.landed` event, or the snapsh
 - **Relay lost:** the scene stays. After 3 s a small dot turns red (`link-lost`).
 - **`cards.json` or covers missing:** titles still show, from the snapshot. A Check grid shows only the revealed songs.
 - **An odd Check in a snapshot** (no `revealed`, an older engine): it draws as a Check with nothing revealed, never a crash (the stage runs inside the show page).
-- **The last card's fail:** the engine goes straight back to the round (scene `play`, Hold `checkFailed`) as the cue plays, so the stage keeps that Check on screen, with its fail moment, while that Hold lasts (`model/check.ts` › `shownCheck`). A projector reloaded meanwhile shows the round.
+- **The last card's fail:** the engine goes straight back to the round (scene `play`, Hold `checkFailed`) as the cue plays, so the stage keeps that Check on screen, with its fail moment, while that Hold lasts (`model/check.ts` › `shownCheck`); then the round comes back from its edges (`celebrate-end`, U258). A projector reloaded meanwhile shows the round.
 - **The Desgraciat round's Check** (D383): the console's only. The projector stays on the round (`view.ts` › `sceneView`), so it draws no standing Check and plays no Check moment there; the finale on stage is the public moment (D166).
 - **No plan:** the night's preview and the sponsor blocks hide (no prize shows on the projector for now, plan or not: D311). A normal round is named by its plan number ("Quina N"; no screen shows a round total, D305). The Check's type badge still names the type (below).
 - **`card-types.json` missing or broken:** card type names, colours and prices fall back to the plan's old copy (`plan.cardTypes`, deprecated) while plans carry one, then to "Cartró <id>" in a neutral colour.
@@ -90,7 +90,7 @@ A theme targets these hooks without touching any logic:
 On each hook, the basic theme plays a short CSS transition: the element is held in `.is-entering` for one frame, then transitions in. The root also dispatches `quina:anim` events with `detail.name`, one of:
 - `scene-enter`, `spin`, `landing`, `suspense`, `heat`;
 - `shuffle`, `check-enter`, `check-type`, `check-step`, `check-unreveal`, `check-review`, `check-result`;
-- `celebrate`, `celebrate-end` (`detail.scene`: what comes after the Celebration; it stands in for that scene's `scene-enter`), `interval-rotate`, `idle`, `credits`, `pause`, `link-lost`;
+- `celebrate`, `celebrate-end` (`detail.scene`: what comes after the Celebration, or the round after a Check; it stands in for that scene's `scene-enter`), `interval-rotate`, `idle`, `credits`, `pause`, `link-lost`;
 - `finale-enter`, `finale-fall`, `finale-clear`, `finale-back`, `finale-safe`, `finale-win`.
 
 Each event fires at the show-clock time from its timestamp, never when the message arrives. A late join enters the scene without replaying past moments. `prefers-reduced-motion` switches to the still fallbacks.
@@ -154,5 +154,6 @@ node relay/server.ts --port 5192   # then open /projector/?screen=1 (following t
                                    # suspense, checkStarted, check, checkAuto, checkValid, checkFailed, checkReview, checkTwo,
                                    # checkCuePass, checkCueFail, checkCelebrateNext, checkWrongType, celebration, celebrationBingo,
                                    # celebrationEnd, celebrationBingoEnd, celebrationLastEnd (each ends 4 s in: celebrate-end),
+                                   # checkFailedEnd (a failed Check's Hold ends 5 s in: the round back, celebrate-end),
                                    # interval, after, pause)
 ```
