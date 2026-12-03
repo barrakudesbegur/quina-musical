@@ -40,7 +40,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `liveOrder`, `badge` | The open order the corner shows (closest to done); the corner's badge (`BarBadge`) |
 | `readyNotice` | The newest ready (or on its way) order not opened since: the home's pill and the drawers' banner |
 | `placing` | The order being placed: `{ key, paymentChoice, totalCents, count, state: 'sending' \| 'reconnecting' }`, or null |
-| `cancelling`, `paidHere`, `seen` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it); order states seen |
+| `cancelling`, `paidHere`, `seen` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it); the ready pill's notices seen (`noticeKey`: a newer part ready, or taken again, shows it again) |
 | `busy` | Placing or paying (`setCheckoutBusy`): the app never reloads into an update then |
 | `publicStream`, `customerStream` | `connecting`, `live`, `retrying`, `stopped` or `closed` |
 
@@ -56,7 +56,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `placeOrder({ handover, paymentChoice, customerName }, { retryWindowMs? })` | One `POST /orders` with the cart's lines and `expectedTotalCents`, nothing read first (call it from Stripe's `confirm`), one Idempotency-Key per order kept across retries; a lost connection is retried with that key for 60 s (or `retryWindowMs`). Returns `{ ok: true, order, payment }` (`payment`: the `clientSecret` for `stripe.confirmPayment`, paying now) or `{ ok: false, refusal: OrderRefusal }` (logic/place.ts: `priceChanged`, `soldOut` (with `variantId` when a variant's stock item ran short), `optionSoldOut` (with `remaining` when its stock item did; logic/checkout.ts `refusedLine` points the Cistella at the line, with «Deixa'n N» or «Canvia»), `unavailable`, `orderingPaused`, `eventNotOpen` with `when`, `unpaidLimitReached`, `amountTooLow` with `minimumCents` (paying now under Stripe's 0,50 €: offer «En rebre-ho», `O.amountTooLow(euro(minimumCents))`), `rateLimited`, `invalid`, `unknownTable`, `blocked`, `cart` (the phone's own check), `busy`, `notSent`, `failed`). Never throws. The first order creates the customer and keeps its token. Paying at handover empties the cart; paying now keeps it until the payment succeeds |
 | `payOrder(orderId)` | The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga»): `{ ok: true, payment }` or `{ ok: false, refusal: 'notSent' \| 'failed' }` |
 | `paymentSucceeded(orderId)` | Stripe confirmed: «Pagada ✓» at once (`paidHere`), the cart it came from emptied |
-| `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
+| `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; comandes's `forbidden` (ready, or part handed over) is read again to say which; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'partlyHandedOver' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
 | `markSeen(orderId)` | The order's page shows it: its ready pill goes (BarDrawer does it for the top page) |
 | `setDestination(destination \| null)`, `savePlace(text)`, `arrive(raw)`, `loadTables()`, `openedPicker()` | The table map's pick, «Treu la taula» (null) and a typed place (as typed: `logic/place-saver.ts`); a table link (App does it); «Torna-ho a provar»; the picker opening (reads the tables if they're missing or stale) |
 | `refresh()`, `loadMenu()`, `loadOrders()` | Read again |
@@ -162,6 +162,14 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   (`euro(cents)`: «7,50 €»).
 - **The e2e:** `npm run test:e2e:ordering` (tools/e2e/ordering: one stack of the mock, the dev page and a local cloud for
   every spec; not part of `npm run test:e2e`).
-- **Pure logic** in `logic/` (cart, orders, corner, place, bar-nav, menu, table, venue-map, place-saver, config, persist,
-  token-cookie),
-  tested in apps/show/tests/ui/player/ordering/.
+- **Orders in parts** (comandes ADR 0010, 3 Dec): `logic/line-progress.ts` says where each line is, from its own marks
+  (`readyAt`, `handedOver`) and the order's `taken`, never from the status alone: `orderProgress(order)` →
+  `{ lines, groups, counts, withPlayer, partial, inParts, latestPartAt, unknownLines }`, each line's `state`
+  (`withYou` «Ja ho tens», `onItsWay`, `ready`, `making`; or `notStarted`, `stopped`, `removed`) and `since`; `groups`
+  in `LINE_STAGES`' order for the screens; `lineProgress`, `isHandedOver`, `anyHandedOver`, `readyPartAt`,
+  `madePartReady`, `cardWithPlayer`. The corner, the pill and the home's moments read it through logic/orders.ts
+  (`liveStateOf`, `orderMoment`, `noticeKey`): a part a station made ready counts as ready, a taken part as on its way;
+  a line ready from the start (a card) comes with the rest. The Order page's steps and status line still describe the
+  whole order (a design for parts is to come).
+- **Pure logic** in `logic/` (cart, orders, line-progress, corner, place, bar-nav, menu, table, venue-map, place-saver,
+  config, persist, token-cookie), tested in apps/show/tests/ui/player/ordering/.

@@ -153,6 +153,9 @@
       case 'needsBar':
         refusal = O.cancelNeedsBar;
         return;
+      case 'partlyHandedOver':
+        refusal = O.cancelPartlyHandedOver;
+        return;
       case 'notSent':
         refusal = O.notSent;
         return;

@@ -106,12 +106,13 @@ test('a lost connection is retried with the same key; comandes busy with the key
   assert.deepEqual(attemptFor(first, 'f2', key), { key: 'k2', fingerprint: 'f2' }, 'a changed order: a new key');
 });
 
-test('a refused cancel: ready meanwhile, part paid at the bar, stale (read it again), or no answer', () => {
+test('a refused cancel: ready meanwhile, part paid at the bar, stale or forbidden (read it again), or no answer', () => {
   const p = (code: string) => ({ kind: 'problem', problem: { code } }) as never;
   assert.equal(cancelRefusalOf(p('invalidTransition')), 'ready');
   assert.equal(cancelRefusalOf(p('cancelNeedsBar')), 'needsBar');
   assert.equal(cancelRefusalOf(p('versionConflict')), 'stale');
-  assert.equal(cancelRefusalOf(p('forbidden')), 'failed');
+  assert.equal(cancelRefusalOf(p('forbidden')), 'recheck');
+  assert.equal(cancelRefusalOf(p('notFound')), 'failed');
   assert.equal(cancelRefusalOf({ kind: 'network', reason: 'offline' }), 'notSent');
 });
 

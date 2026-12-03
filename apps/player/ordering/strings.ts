@@ -176,6 +176,8 @@ export const O = {
   cancelPaidNote: 'Te’l retornem a la targeta.',
   cancelRefused: 'Ja és llesta: ja no es pot cancel·lar.',
   cancelNeedsBar: 'Demana-ho a la barra.',
+  /** Placeholder (3 Dec, comandes ADR 0010), not in UX.md yet: a cancel refused because part is in the player's hands. */
+  cancelPartlyHandedOver: 'Ja tens una part: demana-ho a la barra.',
 
   // ---- 13.8 Notices, push, sound, the table ----------------------------------------------------------------------
   notify: 'Avisa’m quan sigui llesta',

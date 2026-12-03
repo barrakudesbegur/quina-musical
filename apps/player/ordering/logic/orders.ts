@@ -3,8 +3,9 @@
 // phone keeps the newest version of each (a replay or a late answer never takes it back), and a version that skips one
 // means the phone missed a change: it reads its orders again (one GET). comandes's own `seq` is the event log's,
 // across every customer, so a customer stream's seqs have gaps by design; the version is what's continuous per order.
-// Which open order the corner shows, and what it says, are here too. Pure.
+// Which open order the corner shows, and what it says, are here too; where each line is, logic/line-progress.ts. Pure.
 import type { Order, OrderStatus } from '../../../../packages/comandes/index.ts';
+import { anyHandedOver, madePartReady, orderProgress, readyPartAt } from './line-progress.ts';
 
 /** Newest first (comandes's `GET /orders` order, and Comandes's lists). */
 export function sortOrders(orders: readonly Order[]): Order[] {
@@ -63,17 +64,26 @@ export function pastOrders(orders: readonly Order[], cancelling: ReadonlySet<str
   return orders.filter((order) => !isOpen(order) || cancelling.has(order.id));
 }
 
-/** What an open order is, as the corner and the pill show it: «ready» splits in two once a member has taken it. */
+/**
+ * What an open order is, as the corner and the pill show it: «ready» splits in two once a member has taken it. An
+ * order is handed over in parts (comandes ADR 0010), so this reads its lines, not only its status: a `placed` order
+ * with a part a station made ready to collect or bring is `ready` (comandes's ready board lists that pickup's number as
+ * ready too), and a delivery taken while only a part is ready is `onItsWay`. One with part handed over and nothing
+ * ready is `placed`, and so is one whose only ready lines were ready from the start (a card: `madePartReady`).
+ */
 export type LiveState = 'toPay' | 'placed' | 'ready' | 'onItsWay';
 
-export function liveStateOf(order: Pick<Order, 'status' | 'taken'>): LiveState | null {
+export function liveStateOf(order: Order): LiveState | null {
   switch (order.status) {
     case 'awaitingPayment':
       return 'toPay';
     case 'placed':
-      return 'placed';
-    case 'ready':
-      return order.taken === undefined ? 'ready' : 'onItsWay';
+    case 'ready': {
+      const { counts } = orderProgress(order);
+      if (counts.onItsWay.lines > 0) return 'onItsWay';
+      if (order.status === 'ready') return counts.ready.lines > 0 ? 'ready' : 'placed';
+      return madePartReady(order) ? 'ready' : 'placed';
+    }
     case 'handedOver':
     case 'cancelled':
     case 'expired':
@@ -99,8 +109,46 @@ export function liveOrder(orders: readonly Order[], cancelling: ReadonlySet<stri
   return best?.order ?? null;
 }
 
-/** Whether a customer may cancel it now (comandes: until it's ready). */
-export const canCancel = (order: Pick<Order, 'status'>): boolean => order.status === 'awaitingPayment' || order.status === 'placed';
+/**
+ * The home's moment for an order's change (UX.md § 5.3), or null: `ready` when something new is ready to collect or
+ * bring (the order turning ready, or another part getting ready while one already was), `onItsWay` when a member takes
+ * it (again, after a part was brought). A part handed over while the rest stays ready is no new moment.
+ */
+export function orderMoment(order: Order, previous: Order | null): 'ready' | 'onItsWay' | null {
+  const now = liveStateOf(order);
+  const before = previous === null ? null : liveStateOf(previous);
+  if (now === 'onItsWay') return before !== 'onItsWay' || order.taken?.at !== previous?.taken?.at ? 'onItsWay' : null;
+  if (now !== 'ready') return null;
+  if (before !== 'ready' && before !== 'onItsWay') return 'ready';
+  const at = readyPartAt(order);
+  const was = previous === null ? null : readyPartAt(previous);
+  return at !== null && (was === null || at > was) ? 'ready' : null;
+}
+
+/**
+ * What the ready pill tells about an open order, as a key the player marks seen by opening it (`seen`): its live state
+ * and the moment it reached it (the newest part ready, or when it was taken), so a later part ready shows the pill
+ * again. Null when the pill has nothing to say (not ready, not on its way).
+ */
+export function noticeKey(order: Order): string | null {
+  const state = liveStateOf(order);
+  if (state === 'onItsWay') return `${order.id}:onItsWay:${order.taken?.at ?? ''}`;
+  if (state === 'ready') return `${order.id}:ready:${readyPartAt(order) ?? ''}`;
+  return null;
+}
+
+/**
+ * Whether a customer may cancel it now: comandes lets them until it's ready, and only while nothing is in their hands
+ * (once part is handed over only a manager can call the rest off).
+ */
+export const canCancel = (order: Pick<Order, 'status' | 'lines'>): boolean =>
+  (order.status === 'awaitingPayment' || order.status === 'placed') && !anyHandedOver(order);
+
+/** Why the player can't cancel this order (store.cancelOrder's refusal), when `canCancel` says no. */
+export function cancelBlockedBy(order: Pick<Order, 'status' | 'lines'>): 'partlyHandedOver' | 'ready' | 'failed' {
+  if (anyHandedOver(order) && (order.status === 'placed' || order.status === 'ready')) return 'partlyHandedOver';
+  return order.status === 'ready' ? 'ready' : 'failed';
+}
 
 /** The customer's id as comandes names it on their orders (any order of theirs carries it). */
 export function customerIdOf(orders: readonly Order[]): string | null {

@@ -187,6 +187,27 @@ test('cancel: shown at once, confirmed; a refusal (ready meanwhile) brings the o
   );
 });
 
+test("cancel after part was handed over: comandes's `forbidden` is read again and named; a known part isn't even sent", async () => {
+  const base = (order().lines[0] ?? {}) as Record<string, unknown>;
+  const at = '2026-12-27T20:05:00.000Z';
+  const twoLines = (marks: Record<string, unknown>) => [{ ...base, id: 'lin_a', readyAt: at, ...marks }, { ...base, id: 'lin_b' }];
+  const s = await started(
+    setup(
+      {
+        listOrders: ok({ items: [order({ id: 'ord_p', status: 'placed', version: 1, lines: twoLines({}) })] }),
+        cancelOrder: problem('forbidden', { action: 'order.cancel' }, 403),
+        getOrder: ok(order({ id: 'ord_p', status: 'placed', version: 2, lines: twoLines({ handedOver: { at } }) })),
+      },
+      { storage: withToken() },
+    ),
+  );
+  assert.deepEqual(await s.store.cancelOrder('ord_p'), { ok: false, refusal: 'partlyHandedOver' });
+  assert.equal(s.store.order('ord_p')?.version, 2, 'the order read again is kept');
+  assert.equal(s.store.openOrders.length, 1, 'rolled back');
+  assert.deepEqual(await s.store.cancelOrder('ord_p'), { ok: false, refusal: 'partlyHandedOver' });
+  assert.equal(s.fake.named('cancelOrder').length, 1, 'the phone knows now: nothing sent');
+});
+
 function withToken(): MemoryStore {
   const storage = new MemoryStore();
   storage.setItem(ORDERING_KEY, JSON.stringify({ v: 1, checkout: {}, events: { evt_1: { customer: { token: TOKEN, customerId: 'cus_1' }, cart: [], usedAtMs: 1 } } }));
@@ -212,6 +233,29 @@ test("the customer's stream: a snapshot, the changes, a skipped version reads th
   assert.equal(s.fake.named('listOrders').length, reads + 1, 'versions 3 and 4 were missed: one GET');
   assert.deepEqual(changes, ['a:-→placed', 'a:placed→ready', 'a:ready→handedOver']);
   assert.deepEqual(s.store.badge, { kind: 'none' });
+});
+
+test("a part's `order.updated` replaces the order whole: the corner and the pill show the part ready, again for a newer part", async () => {
+  const s = await started(setup({}, { storage: withToken() }));
+  const stream = s.fake.streams.find((x) => x.kind === 'customer');
+  assert.ok(stream);
+  const base = (order().lines[0] ?? {}) as Record<string, unknown>;
+  const at = (minute: number): string => `2026-12-27T20:${String(minute).padStart(2, '0')}:00.000Z`;
+  const withLines = (version: number, a: Record<string, unknown>, b: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    order({ id: 'a', number: 7, version, handover: { kind: 'pickup' }, lines: [{ ...base, id: 'lin_a', ...a }, { ...base, id: 'lin_b', ...b }], ...extra });
+  stream.handlers.onEvent({ type: 'snapshot', seq: 50, at: at(0), orders: [withLines(1, {}, {})] });
+  assert.deepEqual(s.store.badge, { kind: 'order', state: 'placed', number: 7, orderId: 'a' });
+  stream.handlers.onEvent({ type: 'order.updated', seq: 51, at: at(5), order: withLines(2, { readyAt: at(5) }, {}) });
+  assert.equal(s.store.order('a')?.status, 'placed', 'still placed: one part waits at the bar');
+  assert.equal(s.store.badge.kind === 'order' && s.store.badge.state, 'ready');
+  assert.equal(s.store.readyNotice?.id, 'a', 'the pill: a part to collect');
+  s.store.markSeen('a');
+  assert.equal(s.store.readyNotice, null);
+  stream.handlers.onEvent({ type: 'order.updated', seq: 52, at: at(6), order: withLines(3, { readyAt: at(5), handedOver: { at: at(6) } }, {}) });
+  assert.equal(s.store.badge.kind === 'order' && s.store.badge.state, 'placed', 'collected; the rest still made');
+  stream.handlers.onEvent({ type: 'order.ready', seq: 53, at: at(9), order: withLines(4, { readyAt: at(5), handedOver: { at: at(6) } }, { readyAt: at(9) }, { status: 'ready', readyAt: at(9) }) });
+  assert.equal(s.store.readyNotice?.id, 'a', 'the rest ready: the pill again');
+  assert.equal(s.fake.named('listOrders').length, 1, 'no gap: every version arrived');
 });
 
 test("the token comes back from the cookie's copy when localStorage holds none (an iPhone's Home Screen app)", () => {
@@ -289,6 +333,9 @@ test('in the background the streams close; back in the foreground they open agai
   s.store.setVisible(true);
   assert.equal(s.fake.streams.length, 4);
   assert.equal(s.fake.streams.at(-2)?.lastEventId, '10', "the public stream resumes from the menu's and the event's position");
+  s.store.setVisible(true);
+  assert.equal(s.fake.streams.length, 4, 'shown again while still visible: no new streams…');
+  assert.deepEqual(s.fake.streams.slice(2).map((x) => x.wakes), [1, 1], '…they are woken (one silent for 25 s reconnects at once)');
 });
 
 test("a table link: checked against the event's tables, saved, the chip's stamp bumped; an unknown one saves nothing", async () => {

@@ -135,6 +135,8 @@ export interface FakeStream {
   readonly token?: string;
   handlers: { onEvent(event: unknown): void; onStatus?(status: unknown): void };
   closed: boolean;
+  /** How many times the store called `retryNow` (on `online`, or the page visible again). */
+  wakes: number;
 }
 
 /**
@@ -163,9 +165,10 @@ export function fakeClient(answers: Partial<Record<keyof ComandesClient, unknown
       token: params['customerToken'] as string | undefined,
       handlers: params['handlers'] as FakeStream['handlers'],
       closed: false,
+      wakes: 0,
     };
     streams.push(s);
-    return { close: () => (s.closed = true), retryNow: () => {}, get lastEventId() { return null; } };
+    return { close: () => (s.closed = true), retryNow: () => void (s.wakes += 1), get lastEventId() { return null; } };
   };
   const client = {
     getEvent: (p: Record<string, unknown>) => answer('getEvent', p) as Promise<Answer<'getEvent'>>,

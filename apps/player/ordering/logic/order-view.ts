@@ -8,6 +8,7 @@ import { formatClock } from '../../../../packages/rules/time.ts';
 import { ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderStepsLook } from '../actions.ts';
 import { O } from '../strings.ts';
 import { euro } from './money.ts';
+import { cardWithPlayer } from './line-progress.ts';
 import { canCancel } from './orders.ts';
 
 /** What the phone knows of an order besides comandes's copy of it. */
@@ -263,13 +264,16 @@ export const orderTitle = (order: Pick<Order, 'number'>): string => (order.numbe
 export type ReorderKind = 'reorder' | 'reorderAgain';
 
 export interface OrderActions {
-  /** «Cancel·la la comanda»: awaiting payment or placed, paid or not (comandes refunds a phone's payment). */
+  /**
+   * «Cancel·la la comanda»: awaiting payment or placed, paid or not (comandes refunds a phone's payment), while nothing
+   * is in the player's hands yet.
+   */
   readonly cancel: boolean;
   /** «Paga · 14,00 €»: awaiting payment and not paid on this phone yet (the pay area, agent G's). */
   readonly pay: boolean;
   /** «Repeteix» once handed over; «Torna a demanar» once cancelled or expired. */
   readonly reorder: ReorderKind | null;
-  /** «Afegeix el cartró»: handed over with a card line (Q8). */
+  /** «Afegeix el cartró»: a card line is in the player's hands (Q8): the order handed over, or that part of it. */
   readonly addCard: boolean;
   /** «Avisa'm» belongs here: it's on its way to ready (placed, or paid and waiting for its number). */
   readonly notify: boolean;
@@ -278,12 +282,11 @@ export interface OrderActions {
 /** What the Order page offers for this order now. `cardEntryIds`: the card entries («Cartró normal», «especial»). */
 export function orderActions(order: Order, context: Pick<OrderContext, 'cancelling' | 'paidHere'>, cardEntryIds: readonly string[]): OrderActions {
   const live = !context.cancelling;
-  const hasCard = order.lines.some((line) => line.kind === 'menuEntry' && line.removed === undefined && cardEntryIds.includes(line.menuEntryId));
   return {
     cancel: live && canCancel(order),
     pay: live && order.status === 'awaitingPayment' && !context.paidHere,
     reorder: !live ? null : order.status === 'handedOver' ? 'reorder' : order.status === 'cancelled' || order.status === 'expired' ? 'reorderAgain' : null,
-    addCard: order.status === 'handedOver' && hasCard,
+    addCard: cardWithPlayer(order, cardEntryIds),
     notify: live && (order.status === 'placed' || (order.status === 'awaitingPayment' && context.paidHere)),
   };
 }

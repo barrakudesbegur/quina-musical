@@ -61,12 +61,13 @@ import { NONE, createListeners, withMember, withoutMember } from './logic/listen
 import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withEventState } from './logic/menu.ts';
 import {
   canCancel,
+  cancelBlockedBy,
   customerIdOf,
   isOpen,
   isoAt,
   liveOrder,
-  liveStateOf,
   mergeOrders,
+  noticeKey,
   openOrders,
   ordersSeq,
   pastOrders,
@@ -226,7 +227,10 @@ export class OrderingStore {
   paidHere = $state.raw<ReadonlySet<string>>(NONE);
   /** The Cistella's payment is in progress (agent G: Stripe's sheet, a 3-D Secure step): the app never reloads then. */
   checkoutBusy = $state(false);
-  /** Order states the player has seen on their Order page («ready», «onItsWay»): the ready pill stops showing them. */
+  /**
+   * What the player has seen on their Order page («ready», «onItsWay», each with its moment: logic/orders.ts noticeKey):
+   * the ready pill stops showing it until a newer part is ready or it's taken again.
+   */
   seen = $state.raw<ReadonlySet<string>>(NONE);
   /** A table link's id is being checked against the event's list (the menu's chip: «Ets a una taula», busy). */
   arriving = $state(false);
@@ -247,11 +251,14 @@ export class OrderingStore {
   /** The open order the corner shows (the one closest to done). */
   liveOrder: Order | null = $derived(liveOrder(this.orders, this.cancelling));
   badge: BarBadge = $derived(barBadge(this.liveOrder, this.cartView.count));
-  /** The newest ready (or on its way) order the player hasn't opened since: the ready pill and the drawers' banner. */
+  /**
+   * The newest ready (or on its way) order the player hasn't opened since: the ready pill and the drawers' banner. A
+   * part newly ready (comandes ADR 0010) shows it again (`noticeKey`).
+   */
   readyNotice: Order | null = $derived(
     this.openOrders.find((order) => {
-      const state = liveStateOf(order);
-      return (state === 'ready' || state === 'onItsWay') && !this.seen.has(`${order.id}:${state}`);
+      const key = noticeKey(order);
+      return key !== null && !this.seen.has(key);
     }) ?? null,
   );
   /**
@@ -334,8 +341,7 @@ export class OrderingStore {
     this.started = true;
     if (typeof window !== 'undefined') {
       const onOnline = (): void => {
-        this.publicConnection?.retryNow();
-        this.customerConnection?.retryNow();
+        this.wakeStreams();
         if (this.menuStatus === 'error') void this.loadMenu();
         void this.ensureProof();
       };
@@ -362,9 +368,16 @@ export class OrderingStore {
     };
   }
 
-  /** The app came to the foreground (streams resume) or went to the background (streams close). */
+  /**
+   * The app came to the foreground (streams resume) or went to the background (streams close). Shown again while the
+   * store still had it visible (no hidden in between), the streams are woken instead: one that heard nothing for 25 s
+   * reconnects at once (`retryNow`).
+   */
   setVisible(visible: boolean): void {
-    if (visible === this.visible) return;
+    if (visible === this.visible) {
+      if (visible && this.started) this.wakeStreams();
+      return;
+    }
     this.visible = visible;
     if (!this.started) return;
     if (!visible) {
@@ -603,6 +616,15 @@ export class OrderingStore {
     });
   }
 
+  /**
+   * `online`, or the page shown again: a stream waiting to retry goes now, and an open one that heard nothing for 25 s
+   * (a phone that slept, a network that came back) reconnects at once and catches up from its last event.
+   */
+  private wakeStreams(): void {
+    this.publicConnection?.retryNow();
+    this.customerConnection?.retryNow();
+  }
+
   private closeStreams(): void {
     if (this.publicConnection !== null) {
       this.publicSeq = this.publicConnection.lastEventId ?? this.publicSeq;
@@ -832,12 +854,16 @@ export class OrderingStore {
     this.settleAwaiting(orderId, true);
   }
 
-  /** Cancel an order (optimistic: it shows cancelled at once, and comes back if comandes refuses). Never throws. */
+  /**
+   * Cancel an order (optimistic: it shows cancelled at once, and comes back if comandes refuses). Never throws. A stale
+   * version is read again and retried once; a refusal comandes doesn't explain (`forbidden`: ready, or part of it
+   * handed over) is read again to say which.
+   */
   async cancelOrder(orderId: string): Promise<CancelResult> {
     const token = this.customer?.token;
     const order = this.order(orderId);
     if (token === undefined || order === null) return { ok: false, refusal: 'failed' };
-    if (!canCancel(order)) return { ok: false, refusal: order.status === 'ready' ? 'ready' : 'failed' };
+    if (!canCancel(order)) return { ok: false, refusal: cancelBlockedBy(order) };
     this.cancelling = withMember(this.cancelling, orderId);
     let version = order.version;
     try {
@@ -848,11 +874,12 @@ export class OrderingStore {
           return { ok: true, order: sent.value };
         }
         const why = cancelRefusalOf(sent.error);
-        if (why !== 'stale') return { ok: false, refusal: why };
+        if (why !== 'stale' && why !== 'recheck') return { ok: false, refusal: why };
         const fresh = await this.client.getOrder({ eventId: this.eventId, orderId, auth: token });
         if (!fresh.ok) return { ok: false, refusal: 'failed' };
         this.upsert(fresh.value);
-        if (!canCancel(fresh.value)) return { ok: false, refusal: fresh.value.status === 'ready' ? 'ready' : 'failed' };
+        if (!canCancel(fresh.value)) return { ok: false, refusal: cancelBlockedBy(fresh.value) };
+        if (why === 'recheck') return { ok: false, refusal: 'failed' };
         version = fresh.value.version;
       }
       return { ok: false, refusal: 'failed' };
@@ -864,9 +891,9 @@ export class OrderingStore {
   /** The player opened this order's page: its «ready» (or «on its way») is seen, and the pill stops showing it. */
   markSeen(orderId: string): void {
     const order = this.order(orderId);
-    const state = order === null ? null : liveStateOf(order);
-    if (state === null) return;
-    this.seen = withMember(this.seen, `${orderId}:${state}`);
+    const key = order === null ? null : noticeKey(order);
+    if (key === null) return;
+    this.seen = withMember(this.seen, key);
   }
 
   /** «Esborrar dades»: the carts, the customers and the choices go (the cookie copy too). */

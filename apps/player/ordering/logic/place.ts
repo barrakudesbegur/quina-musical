@@ -137,14 +137,21 @@ export function placeStep(error: ComandesError, attempt: number): PlaceStep {
 export type CancelRefusal =
   /** It became ready meanwhile: «Ja és llesta: ja no es pot cancel·lar». */
   | 'ready'
+  /** Part of it is in the player's hands already (comandes ADR 0010): only the bar can call the rest off. */
+  | 'partlyHandedOver'
   /** Part of it was paid at the bar: «Demana-ho a la barra». */
   | 'needsBar'
   /** No answer. */
   | 'notSent'
   | 'failed';
 
-/** The cancel's outcome for an error; `versionConflict` is the caller's (read the order again, then retry once). */
-export function cancelRefusalOf(error: ComandesError): CancelRefusal | 'stale' {
+/**
+ * The cancel's outcome for an error. Two are the caller's, which reads the order again: `stale` (`versionConflict`:
+ * then retry once) and `recheck` (`forbidden`: comandes refuses a customer's cancel once the order is ready or part of
+ * it is handed over, with no more detail, so the order read again says which; `cancelBlockedBy` in orders.ts). An
+ * `invalidTransition` (an order already closed) reads as ready, as before.
+ */
+export function cancelRefusalOf(error: ComandesError): CancelRefusal | 'stale' | 'recheck' {
   switch (error.kind) {
     case 'network':
       return 'notSent';
@@ -155,6 +162,7 @@ export function cancelRefusalOf(error: ComandesError): CancelRefusal | 'stale' {
       const { code } = error.problem;
       if (code === 'invalidTransition') return 'ready';
       if (code === 'cancelNeedsBar') return 'needsBar';
+      if (code === 'forbidden') return 'recheck';
       return code === 'versionConflict' ? 'stale' : 'failed';
     }
     default:
