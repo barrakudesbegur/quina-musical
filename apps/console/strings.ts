@@ -973,8 +973,9 @@ export const S = {
     reveal: 'Mostra els codis',
     hide: 'Amaga els codis',
     none: 'Encara no hi ha codi: apareix quan es barreja la primera quina.',
-    /** Between rounds (a Break, an intro): no code, the round is over (Q36). */
-    noneBetween: "Entre quines no hi ha codi: l'última ja s'ha acabat. Un portàtil nou comença la quina següent a mà.",
+    /** Between rounds (a Break, an intro): no code, the round is over (Q36); a replacement laptop takes the night back from
+     *  the cloud: the Mac app's start sheet (startSheet.continue) or Admin's «Partides al núvol» (night.cloudUse). */
+    noneBetween: "Entre quines no hi ha codi. Un portàtil nou recupera la nit del núvol: a l'app, «Engegar el show» › «Continua la partida», o a Admin, «Fes-la servir al portàtil».",
     /** After the night. */
     noneAfter: "La Quina Musical s'ha acabat: no hi ha codi.",
     field: 'Codi per recuperar',

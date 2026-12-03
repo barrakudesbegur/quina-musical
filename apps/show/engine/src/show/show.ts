@@ -1714,7 +1714,8 @@ export class Show {
   /** The state's `resume`: how to resume this round by hand elsewhere, while it is in play (from its Shuffle until the
    * Game leaves its Celebration). Null for a fixed test Queue, and out of play (Q36): at the doors no round has started,
    * and in a Break, at an intro or after the night the last round is over, so its code would bring it back into play. A
-   * replacement laptop starts the next round by hand. */
+   * replacement laptop takes the night back from the cloud instead (the Mac app's «Continua la partida», Admin's «Fes-la
+   * servir al portàtil»). */
   resumeToken(): ResumeToken | null {
     if (this.fixedQueue?.length || this.outOfPlay()) return null;
     const point = {

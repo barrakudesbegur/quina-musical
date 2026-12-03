@@ -37,7 +37,7 @@
   const token = { round: 4, kind: 'normal' as const, cardType: 'normal', shuffleSeed: 123456789, shuffleAttempts: 0, position: 17, lastSongId: 41, lineConfirmedFrom: null };
   const RESUME = [
     { caption: 'in play: the round’s code, hidden until «Mostra els codis»', model: stub('play', { resume: { ...token, text: formatResumeToken(token) } }) },
-    { caption: 'in a Break: no code, the last round is over (Q36); a replacement laptop starts the next round by hand', model: stub('interval') },
+    { caption: 'in a Break: no code, the last round is over (Q36); a replacement laptop takes the night back from the cloud (the Mac app’s «Continua la partida», or Admin’s «Fes-la servir al portàtil»)', model: stub('interval') },
     { caption: 'after the night: no code', model: stub('after') },
   ];
 </script>
