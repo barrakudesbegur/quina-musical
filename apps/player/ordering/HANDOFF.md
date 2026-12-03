@@ -35,7 +35,7 @@ The test card is 4242 4242 4242 4242. Production's events «Assaig» and «Quina
 The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has migrations 0001–0004 applied (0004 on 3 Dec: `orders.push_seq`, `push_memory`).
 
 ## Next
-- **The user's review of orders in parts (3 Dec, evening), all built on `d3aaa2f8`'s line:**
+- **The user's review of orders in parts (3 Dec, evening), all built on `d3aaa2f8`'s line; live since 21:52 as cloud `abbe9dec` from `97481f99` (after a blank-page deploy rolled back: deploy-plan.md's 3 Dec rows; deploys now carry the live version's files and end with `npm run verify-live -- --repeat 4 --every 60`):**
   - **No ID wording** (live 3 Dec as `d3aaa2f8`, cloud `88f1baa4`): "it sounds as if we dont trust our customers, and we dont want their DNI. simply they should have the +18 icon in the order screen, and if the waiter thinks is under age, the waiter will ask for it." Kept and asked: the menu's legal «+18 · No venem alcohol a menors.» and the removed line's «Treta: no s'ha pogut comprovar l'edat».
   - "londrina should not be used in small texts" (UX.md § 1.8); product stickers on every order line; «Falta 1 Estrella» / «Falten 3 productes» instead of «Ja tens 2 de 3»; the add-card button is a TextLink with no «Escaneja'l…» line ("remove that text from all add card buttons").
   - **Line names** (the user: a specific name with plural per thing ordered, "this way the uis that show order items, can be just 1 line"): comandes built them (ADR 0011, `lineName` + `otherPicks`) with per-line `taken` (only what a member carries reads «De camí») and webhooks' `data.change`; quina adopted comandes `6aebd48`. A line is its name + «+18» on one row, the picks or a card's price label on a quiet second row.
