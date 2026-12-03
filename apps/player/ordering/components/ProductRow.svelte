@@ -138,7 +138,8 @@
   >
     <StickerImage src={stickerSrc(entry.illustration)} size="s" tilt={stickerTilt(entry.id)} bind:element={sticker} class="product-row__sticker" />
     <span class="product-row__text">
-      <span class="product-row__name">{title.name}{#if title.quiet !== null}<span class="product-row__label" data-testid="price-label">&nbsp;· {title.quiet}</span>{/if}</span>
+      <span class="product-row__name">{title.name}</span>
+      {#if title.quiet !== null}<span class="product-row__label" data-testid="price-label">{title.quiet}</span>{/if}
       {#if entry.description !== undefined}<span class="product-row__description">{entry.description}</span>{/if}
       <span class="product-row__meta" id="{uid}-meta">
         <span class="product-row__price"><RollingNumber value={priceText} font="body" size="s" /></span>
@@ -232,13 +233,16 @@
     }
 
     /* Faded: the sticker, the words and the price; the chips stay readable and the control says it can't. */
-    .product-row[data-faded] :is(:global(.product-row__sticker), .product-row__name, .product-row__description, .product-row__price) {
+    .product-row[data-faded] :is(:global(.product-row__sticker), .product-row__name, .product-row__label, .product-row__description, .product-row__price) {
       opacity: 0.45;
     }
 
+    /* A card's price label, quiet on a smaller line under its name («Des de la Quina 4»), as an order line's. */
     .product-row__label {
       color: var(--color-text-soft);
+      font-size: 0.875rem;
       font-weight: 800;
+      line-height: 1.25;
     }
 
     .product-row__text {

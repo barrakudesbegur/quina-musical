@@ -530,9 +530,10 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 ```
 
 - **Lines:** sticker (40 px), the line name (comandes ADR 0011: «Estrella», «Gintònic», «Combinat de rom»: the pick
-  as comandes names it, `resolveLineName` on the menu and the picks) with, quiet after it on the same line, a card's
-  price label and the picks the name doesn't say («Combinat de rom · Fanta Taronja», «Cartró normal · Des de la Quina
-  3»), the note on a second line, the stepper, the line total. A card carried on past a Quina says so under its name
+  as comandes names it, `resolveLineName` on the menu and the picks) on its own line, and under it, quiet and smaller,
+  a card's price label and the picks the name doesn't say («Fanta Taronja», «Des de la Quina 3»; only when there is
+  one; the lead, 3 Dec: «Cartró normal · Des de la Quina 4» broke as «Cartró / normal · Des / de la Quina 4» at 360
+  px), the note under that, the stepper, the line total. A card carried on past a Quina says so under its name
   (§ 3.11). «Canvia» on a line
   with choices pushes the Product page in edit mode. The stepper's − at 1 removes the line (`line-remove`); an undo
   Toast isn't needed: «+» on the menu puts it back in one tap.
@@ -641,8 +642,10 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ┌ 🔔 Avisa'm quan sigui llesta  [◯ ] ┐│  ← Switch (§ 9)
 │ HAS DEMANAT                          │  ← small labels: the text face (§ 1.8)
 │ [🍺] 2 Estrelles (+18)        5,00 € │  ← the product's sticker; the menu's «+18» chip on an alcohol line
-│ [🍹] Combinat de rom · Red Bull (+18) 8,00 €│  ← one line: the line name, quiet what it doesn't say
-│ [🎫] Cartró normal · Des de la Quina 3 7,50 €│  ← a card's price label, as it was sold
+│ [🍹] Combinat de rom (+18)    8,00 € │  ← the line name and its «+18» on the first line,
+│      Red Bull                        │     quiet and smaller under it what the name doesn't say
+│ [🎫] Cartró normal            7,50 € │
+│      Des de la Quina 3               │  ← a card's price label, as it was sold
 │  Total                       14,00 € │
 │  A la taula B3 · A nom de Pere      │
 │   Cancel·la la comanda               │  ← red TextLink, until ready
@@ -666,9 +669,11 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   «Part retornada» (a partial refund, e.g. an ID check that removed a line).
 - **One line per order line** (comandes ADR 0011, 6aebd48; the user, 3 Dec: "this way the uis that show order items,
   can be just 1 line"): its count and line name as comandes kept it («Estrella», «2 Estrelles», «Bikini de pernil»;
-  a name with no plural of its own «2 × Patates xips»), then, quiet on the same line, a card's price label and the
-  picks the name doesn't say («Des de la Quina 3», «Fanta Taronja»); the note, in «», under it. A line from a comandes
-  before line names reads by its product, its picks quiet after it. «Ara»'s card, «Abans» and the reorder strip list
+  a name with no plural of its own «2 × Patates xips») with the «+18» chip beside it on the first line (the chip
+  never drops to a line of its own: the name wraps first, as a last resort), then, quiet on a smaller second line and
+  only when there is one, a card's price label and the picks the name doesn't say («Des de la Quina 3», «Fanta
+  Taronja»); the note, in «», under it. A line from a comandes before line names reads by its product, its picks
+  quiet under it. «Ara»'s card, «Abans» and the reorder strip list
   the lines the same way («2 Estrelles · Gintònic»).
 - **A removed line** (ID check failed, `idCheckFailed`): struck through, with «Treta: no s'ha pogut comprovar l'edat».
 - **Stickers on every line:** each line shows the illustration it was ordered with (the line's `illustration`

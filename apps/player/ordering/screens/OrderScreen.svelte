@@ -347,9 +347,10 @@
               </span>
               <span class="order-page__line-text">
                 <span class="order-page__line-title">
-                  <span class="order-page__line-name">{line.text}{#if line.quiet}<span class="order-page__line-quiet">&nbsp;· {line.quiet}</span>{/if}</span>
+                  <span class="order-page__line-name">{line.text}</span>
                   {#if line.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
                 </span>
+                {#if line.quiet}<span class="order-page__line-quiet">{line.quiet}</span>{/if}
                 {#if line.note}<span class="order-page__line-picks">{line.note}</span>{/if}
                 {#if line.removedNote}<span class="order-page__line-picks">{line.removedNote}</span>{/if}
                 {#if row.at}<span class="order-page__line-at">{row.at}</span>{/if}
@@ -580,17 +581,34 @@
     min-width: 0;
   }
 
-  /* The name and, on an alcohol line, the menu's «+18» chip beside it (not struck through with a removed line's name). */
+  /* The name and, on an alcohol line, the menu's «+18» chip beside it on the first line (not struck through with a
+     removed line's name). The chip never drops to a line of its own: the name wraps inside its own box, as a last
+     resort, and the chip stays beside its first line. */
   .order-page__line-title {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+    align-items: first baseline;
     column-gap: var(--space-2);
+    min-width: 0;
   }
 
+  .order-page__line-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .order-page__line-title :global(.chip) {
+    flex: none;
+  }
+
+  /* What the name doesn't say, quiet on a smaller second line: the picks («Fanta Taronja»), a card's price label
+     («Des de la Quina 4»); only when there is one. */
   .order-page__line-quiet {
-    color: var(--color-text-soft);
+    font-size: var(--text-sm);
     font-weight: 700;
+    line-height: 1.25;
+    color: var(--color-text-soft);
+    text-wrap: pretty;
   }
 
   .order-page__line-picks,

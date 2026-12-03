@@ -67,7 +67,8 @@
     {/if}
   </span>
   <div class="cart-line__words">
-    <p class="cart-line__name">{name}{#if quiet !== ''}<span class="cart-line__quiet">&nbsp;· {quiet}</span>{/if}</p>
+    <p class="cart-line__name">{name}</p>
+    {#if quiet !== ''}<p class="cart-line__quiet">{quiet}</p>{/if}
     {#if details !== ''}<p class="cart-line__details">{details}</p>{/if}
     {#if canEdit}
       <TextLink class="cart-line__edit" label={O.edit} onclick={() => { onfix({ kind: 'edit' }); }} />
@@ -112,8 +113,9 @@
       position: relative;
       isolation: isolate;
       display: grid;
-      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-      column-gap: var(--space-3);
+      /* The sticker's own width and the smaller gap leave the name its line at 360 px («Cartró normal»). */
+      grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+      column-gap: var(--space-2);
       row-gap: var(--space-1);
       align-items: start;
       padding: var(--space-2) var(--space-3);
@@ -148,9 +150,15 @@
       }
     }
 
+    /* What the name doesn't say (the picks, a card's price label), quiet on a smaller second line; only when there is
+       one, so the name keeps its line («Cartró normal», never «Cartró / normal · Des / de la Quina 4»). */
     .cart-line__quiet {
+      margin: 0;
       color: var(--color-text-muted);
+      font-size: 0.875rem;
       font-weight: 800;
+      line-height: 1.25;
+      text-wrap: pretty;
     }
 
     .cart-line__carried {
@@ -170,7 +178,7 @@
     .cart-line__sticker {
       display: grid;
       place-items: center;
-      inline-size: 2.75rem;
+      inline-size: 2.5rem;
       block-size: 2.75rem;
     }
 
