@@ -43,7 +43,7 @@ export function setupDone(): SetupFacts {
     macWiiPair: { step: 'macWiiPair', done: true },
     cloudKey: { step: 'cloudKey', done: true, source: 'key', cloudHost: 'quina.barrakudesbegur.org', by: BY, problem: null },
     media: { step: 'media', done: true, files: 1612, missing: 0, bytes: 7.2e9, missingBytes: 0, hasReference: true, songsWithoutAudio: 0 },
-    plan: { step: 'plan', done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26' },
+    plan: { step: 'plan', done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26', images: 56, imagesMissing: 0, jxlMissing: 0 },
     remotePairing: { step: 'remotePairing', done: true },
   };
 }
@@ -62,6 +62,7 @@ export function preflightChecks(scope: 'stopped' | 'running'): CheckFact[] {
     check('Repertoire', 'Pause music', 'pass', '37 cançons'),
     check('Repertoire', 'Break music', 'pass', '50 cançons'),
     check('Repertoire', 'Voices', 'pass', 'Totes'),
+    check('Repertoire', 'Plan images', 'pass', '56 de 56 al portàtil'),
     check('Repertoire', 'Media files', 'pass', 'Coincideixen amb el manifest'),
   ];
   const laptop = [
@@ -175,7 +176,7 @@ const notSetUpSetup = (): SetupFacts => ({
   macWiiPair: { step: 'macWiiPair', done: false },
   cloudKey: NOT_LINKED,
   media: { step: 'media', done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false, songsWithoutAudio: 0 },
-  plan: { step: 'plan', done: false, title: null, rounds: null, edition: null },
+  plan: { step: 'plan', done: false, title: null, rounds: null, edition: null, images: 0, imagesMissing: 0, jxlMissing: 0 },
   remotePairing: { step: 'remotePairing', done: false },
 });
 

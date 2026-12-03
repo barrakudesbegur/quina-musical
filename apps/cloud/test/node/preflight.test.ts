@@ -383,6 +383,26 @@ test('voice cues (D198, D202–D204): FAIL a cue missing or without its file, WA
   assert.match(unlisted.detail, /: fanfare$/);
 });
 
+test("the Game plan's images (sponsor logos, prize pictures) in the link's copy: a fallback missing FAILs, a JPEG XL not fetched WARNs", () => {
+  const a = 'a'.repeat(32);
+  const b = 'b'.repeat(32);
+  const paths = [`/media/${a}.png`, `/media/${b}.jpg`];
+  const here = (...names: string[]) => (name: string) => names.includes(name);
+  assert.equal(c.planImagesCheck(null, here()), null, 'no plan: the Game plan check says so');
+  assert.deepEqual(c.planImagesCheck([], here()), { group: 'Repertoire', name: 'Plan images', status: 'pass', detail: 'the Game plan names no images' });
+  // Present: each fallback, with its JPEG XL or the cloud's word that it has none.
+  const all = c.planImagesCheck(paths, here(`${a}.png`, `${a}.jxl`, `${b}.jpg`, `${b}.no-jxl`))!;
+  assert.deepEqual([all.status, all.detail], ['pass', "all 2 of the Game plan's images here (sponsor logos, prize pictures)"]);
+  // One missing: the projector would show nothing for it with no internet.
+  const missing = c.planImagesCheck(paths, here(`${a}.png`, `${a}.jxl`, `${b}.no-jxl`))!;
+  assert.equal(missing.status, 'fail');
+  assert.match(missing.detail, new RegExp(`^1 of the Game plan's 2 images .* aren't on this laptop \\(/media/${b}\\.jpg\\).*npm run media -- plan`));
+  // A JPEG XL missing, the cloud not known to lack it: the projector shows the PNG instead.
+  const jxl = c.planImagesCheck(paths, here(`${a}.png`, `${b}.jpg`, `${b}.no-jxl`))!;
+  assert.equal(jxl.status, 'warn');
+  assert.match(jxl.detail, /^all 2 of the Game plan's images here, but 1 without their JPEG XL/);
+});
+
 test('provisional hooks (D227): WARN while a playable song lands on a bulk-approved best hook', () => {
   const song = (id: number, provisional?: boolean) => ({ id, hooks: [{ tag: 'best', valid: true, ...(provisional === undefined ? {} : { provisional }) }, { tag: 'alt', valid: true, provisional: true }] });
   assert.equal(c.provisionalHooksCheck([]), null);

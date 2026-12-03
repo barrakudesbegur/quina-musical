@@ -1454,7 +1454,7 @@
         "footer": "Es marquen a mà i no impedeixen engegar el show. En aturar el show, es desmarquen totes."
       },
       "summary": {
-        "title": "0 FALLA, 2 AVÍS, 16 OK: A punt",
+        "title": "0 FALLA, 2 AVÍS, 17 OK: A punt",
         "detail": "Amb el show aturat només es comproven el repertori i el portàtil. Fa 1 min."
       },
       "run": {
@@ -1526,6 +1526,12 @@
               "level": "ok",
               "name": "Veus",
               "detail": "Totes",
+              "word": "OK"
+            },
+            {
+              "level": "ok",
+              "name": "Logos i imatges",
+              "detail": "56 de 56 al portàtil",
               "word": "OK"
             },
             {

@@ -1481,7 +1481,7 @@
         "footer": "Es marquen a mà i no impedeixen engegar el show. En aturar el show, es desmarquen totes."
       },
       "summary": {
-        "title": "0 FALLA, 2 AVÍS, 30 OK: A punt",
+        "title": "0 FALLA, 2 AVÍS, 31 OK: A punt",
         "detail": "Fa 2 min. L'app ho torna a comprovar cada 5 minuts."
       },
       "run": {
@@ -1553,6 +1553,12 @@
               "level": "ok",
               "name": "Veus",
               "detail": "Totes",
+              "word": "OK"
+            },
+            {
+              "level": "ok",
+              "name": "Logos i imatges",
+              "detail": "56 de 56 al portàtil",
               "word": "OK"
             },
             {

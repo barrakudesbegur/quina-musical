@@ -263,7 +263,7 @@ test("the laptop keeps Admin's Game plan on disk, so it has it with no internet"
   }
 });
 
-test("the plan's logos are copied to the laptop, with their JPEG XL when there is one", async () => {
+test("the plan's logos are copied to the laptop, with their JPEG XL when there is one, and a marker when there's none", async () => {
   const server = await startDevServer();
   const relay = await fakeRelay();
   const link = makeLink(relay.url, server.ws);
@@ -278,11 +278,13 @@ test("the plan's logos are copied to the laptop, with their JPEG XL when there i
     const plan = { ...PLAN, sponsors: [{ id: 'forn', name: 'Forn', logo: withJxl.path }, { id: 'croak', name: 'Croak', logo: withoutJxl.path }] };
     assert.equal((await savePlan(server.http, plan)).status, 200);
     link.start();
-    await until('the logos on disk', () => fs.existsSync(path.join(dir, `${withJxl.key}.png`)) && fs.existsSync(path.join(dir, `${withoutJxl.key}.png`)) && fs.existsSync(path.join(dir, `${withJxl.key}.jxl`)));
+    await until('the logos on disk', () => fs.existsSync(path.join(dir, `${withJxl.key}.png`)) && fs.existsSync(path.join(dir, `${withoutJxl.key}.png`)) && fs.existsSync(path.join(dir, `${withJxl.key}.jxl`)) && fs.existsSync(path.join(dir, `${withoutJxl.key}.no-jxl`)));
     assert.deepEqual(new Uint8Array(fs.readFileSync(path.join(dir, `${withJxl.key}.jxl`))), jxl);
     assert.deepEqual(new Uint8Array(fs.readFileSync(path.join(dir, `${withoutJxl.key}.png`))), png(2));
-    // No JPEG XL uploaded: none is kept (the relay answers .jxl with the PNG, as the cloud does).
+    // No JPEG XL uploaded: none is kept (the relay answers .jxl with the PNG, as the cloud does), and its marker says
+    // the cloud had none (the preflight's «Logos i imatges» counts it whole); the one with a JPEG XL has no marker.
     assert.equal(fs.existsSync(path.join(dir, `${withoutJxl.key}.jxl`)), false);
+    assert.equal(fs.existsSync(path.join(dir, `${withJxl.key}.no-jxl`)), false);
   } finally {
     link.stop();
     await relay.close();

@@ -38,12 +38,39 @@ test('the media against the manifest, by size; excluded files never count', () =
   assert.equal(mediaFacts({ ...p, roots: [...roots, { root: 'covers', dir: path.join(dir, 'covers') }] }).done, true);
 });
 
+const NO_IMAGES = { images: 0, imagesMissing: 0, jxlMissing: 0 };
+
 test('the Game plan: the newest of the cloud\'s copy and the laptop\'s own', () => {
   const dir = scratch();
-  assert.deepEqual(planFacts(dir), { done: false, title: null, rounds: null, edition: null });
+  assert.deepEqual(planFacts(dir), { done: false, title: null, rounds: null, edition: null, ...NO_IMAGES });
   write(path.join(dir, 'cloud-plan.json'), { savedAtMs: 2, plan: { title: 'Quina Musical 2026', edition: '26', rounds: [1, 2, 3, 4, 5, 6] } });
   write(path.join(dir, 'local-plan.json'), { savedAtMs: 1, plan: { title: 'Older', rounds: [1] } });
-  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26' });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26', ...NO_IMAGES });
+});
+
+test("the Game plan's images in the link's copy, as the preflight reads them; a missing one never undoes the step", () => {
+  const dir = scratch();
+  const a = 'a'.repeat(32);
+  const b = 'b'.repeat(32);
+  // A valid plan (the relay serves only those): a sponsor's sticker and a prize's picture.
+  const plan = {
+    v: 3, edition: '26', title: 'Quina Musical 2026', prizeReveal: 'perRound',
+    rounds: [{ number: 1, kind: 'normal', cardType: 'normal', line: [], bingo: [{ title: 'Pernil', detail: null, sponsorId: 'forn', image: `/media/${b}.jpg`, headline: true }] }],
+    sponsors: [{ id: 'forn', name: 'Forn', logo: `/media/${a}.png` }],
+    schedule: { startAtMs: null, roundMinutes: 25, intervalMinutes: 10 },
+    cheatSheet: { claimRules: [], specialRoundRules: [] },
+  };
+  write(path.join(dir, 'cloud-plan.json'), { savedAtMs: 2, plan });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 2, jxlMissing: 2 });
+  write(path.join(dir, 'media', `${a}.png`), 'png');
+  write(path.join(dir, 'media', `${b}.jpg`), 'jpg');
+  write(path.join(dir, 'media', `${a}.jxl`), 'jxl');
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 0, jxlMissing: 1 });
+  write(path.join(dir, 'media', `${b}.no-jxl`), '');
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 0, jxlMissing: 0 });
+  // The laptop's own newer plan is the one served: its images count.
+  write(path.join(dir, 'local-plan.json'), { savedAtMs: 3, plan: { ...plan, sponsors: [{ id: 'forn', name: 'Forn', logo: `/media/${'c'.repeat(32)}.png` }] } });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 1, jxlMissing: 1 });
 });
 
 test('the Wii remote: paired when the Mac lists one, connected or not', () => {

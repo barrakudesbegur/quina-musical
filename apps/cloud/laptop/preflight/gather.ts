@@ -10,8 +10,9 @@ import { PROTOCOL_VERSION, SFX_NAMES, STINGER_NAMES, SUPERVISOR_CLIENT_ID, readR
 import { playableSongs } from '../../../show/engine/src/analysis.ts';
 import { CACHE, loadRepertoire, MEDIA, OUT, REPO, ROOT, type Repertoire } from '../../../show/relay/repertoire.ts';
 import { distProblem } from '../../../show/relay/build-stamp.ts';
-import { CLOUD_PLAN_FILE } from '../../../show/relay/plan.ts';
+import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, newestPlan, readStoredPlan } from '../../../show/relay/plan.ts';
 import { referenceFile, scan } from '../media-sync.ts';
+import { mediaDirHas, planMediaPaths } from '../plan-media.ts';
 import { repertoireRoots } from '../repertoire-roots.ts';
 import * as checks from './checks.ts';
 import { EN, type Words } from './words.ts';
@@ -210,6 +211,10 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
     out.push(checks.musicSetCheck(set, readJson(path.join(OUT, 'interval', set, 'index.json')), (slug) => fs.existsSync(path.join(CACHE, 'interval', set, `${slug}.flac`)), w));
   }
   out.push(checks.voicesCheck(readJson(path.join(OUT, 'voice', 'index.json')), (name) => fs.existsSync(path.join(CACHE, 'voice', `${name}.flac`)), w));
+  // The images of the plan the relay serves (the newest of the cloud's copy and the laptop's own), in the link's copy.
+  const { plan } = newestPlan(readStoredPlan(path.join(o.dataDir, CLOUD_PLAN_FILE)), readStoredPlan(path.join(o.dataDir, LOCAL_PLAN_FILE)));
+  const images = checks.planImagesCheck(plan ? planMediaPaths(plan) : null, mediaDirHas(o.dataDir), w);
+  if (images) out.push(images);
 
   // The cloud's manifest; when it can't be fetched, this laptop's copy (its last push or pull), named with its date:
   // a copy from before a push elsewhere would read as missing files (checks.mediaCheck makes that a WARN).

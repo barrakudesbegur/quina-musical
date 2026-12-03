@@ -6,6 +6,8 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { mediaDirHas, planMediaGaps, planMediaPaths } from '../../../cloud/laptop/plan-media.ts';
+import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, newestPlan, readStoredPlan } from '../../../show/relay/plan.ts';
 import type { SetupFacts } from '../world.ts';
 
 const run = promisify(execFile);
@@ -74,15 +76,20 @@ export function mediaFacts(p: Pick<SetupPlaces, 'linkDir' | 'repertoire' | 'root
   return { done: missing === 0, files: files.length, missing, bytes, missingBytes, hasReference: true };
 }
 
-/** The Game plan the relay would serve: the newest of the cloud's copy and the laptop's own (relay/plan.ts). */
+/** The Game plan the relay would serve: the newest of the cloud's copy and the laptop's own (relay/plan.ts), and its
+ * images in the link's copy as the preflight's «Logos i imatges» reads them. */
 export function planFacts(linkDir: string): Omit<SetupFacts['plan'], 'step'> {
-  const stored = ['cloud-plan.json', 'local-plan.json']
+  const served = newestPlan(readStoredPlan(path.join(linkDir, CLOUD_PLAN_FILE)), readStoredPlan(path.join(linkDir, LOCAL_PLAN_FILE))).plan;
+  const paths = served ? planMediaPaths(served) : [];
+  const gaps = planMediaGaps(paths, mediaDirHas(linkDir));
+  const images = { images: paths.length, imagesMissing: gaps.missing.length, jxlMissing: gaps.jxl.length };
+  const stored = [CLOUD_PLAN_FILE, LOCAL_PLAN_FILE]
     .map((f) => readJson(path.join(linkDir, f)) as { savedAtMs?: number; plan?: { title?: string; rounds?: unknown[]; edition?: string } | null } | null)
     .filter((s): s is NonNullable<typeof s> => Boolean(s?.plan && typeof s.savedAtMs === 'number'))
     .sort((a, b) => (b.savedAtMs ?? 0) - (a.savedAtMs ?? 0))[0];
   const plan = stored?.plan;
-  if (!plan || typeof plan.title !== 'string' || !Array.isArray(plan.rounds)) return { done: false, title: null, rounds: null, edition: null };
-  return { done: true, title: plan.title, rounds: plan.rounds.length, edition: typeof plan.edition === 'string' ? plan.edition : null };
+  if (!plan || typeof plan.title !== 'string' || !Array.isArray(plan.rounds)) return { done: false, title: null, rounds: null, edition: null, ...images };
+  return { done: true, title: plan.title, rounds: plan.rounds.length, edition: typeof plan.edition === 'string' ? plan.edition : null, ...images };
 }
 
 /** A Wii remote among the Mac's paired Bluetooth devices (RVL-CNT-01 or -TR, paired with MacWiiPair). */

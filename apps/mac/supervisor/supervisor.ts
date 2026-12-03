@@ -30,7 +30,7 @@ import { LINK_SILENT_MS, audioClock, failures, kindWord, levelFromDb, stateName,
 import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
-  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, readCloudStats, toUpload,
+  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, readCloudStats, stepToRun, toUpload,
   type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
@@ -405,7 +405,7 @@ export class Supervisor {
       this.setupRun = null;
       await this.recheck(false);
       if (stopped) break;
-      if (reason !== null || !this.world.setup[step].done) {
+      if (reason !== null || stepToRun(this.world.setup, step)) {
         this.world.setupFailure = { step, message: reason ?? T.setupDetail.notDone };
         break;
       }
@@ -584,7 +584,7 @@ export class Supervisor {
       case 'prepare': {
         // Every step the app runs that is still missing, in order; the media and the plan only once the cloud key is in.
         if (this.world.life.kind !== 'stopped' || this.world.preparing) return refuse(T.ack.notNow);
-        const queue = APP_STEPS.filter((id) => RUNNABLE_STEPS.includes(id) && !this.world.setup[id].done && (!NEEDS_CLOUD_KEY.includes(id) || this.world.setup.cloudKey.done));
+        const queue = APP_STEPS.filter((id) => RUNNABLE_STEPS.includes(id) && stepToRun(this.world.setup, id) && (!NEEDS_CLOUD_KEY.includes(id) || this.world.setup.cloudKey.done));
         if (!queue.length) return refuse(T.ack.nothingToPrepare);
         void this.prepare(queue);
         return done;

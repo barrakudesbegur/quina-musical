@@ -22,7 +22,10 @@ export type SetupFact =
   /** Against the media manifest by size (the preflight hashes them); `songsWithoutAudio`: playable songs whose
    * decoded audio isn't there (E11, even with every listed file present). */
   | { step: 'media'; done: boolean; files: number; missing: number; bytes: number; missingBytes: number; hasReference: boolean; songsWithoutAudio: number }
-  | { step: 'plan'; done: boolean; title: string | null; rounds: number | null; edition: string | null }
+  /** The plan, and its images in the link's copy (plan-media.ts planMediaGaps): `images` the plan names, `imagesMissing`
+   * of them not here, `jxlMissing` without their JPEG XL here nor known to be absent from the cloud. Only the plan
+   * decides `done`: a missing logo never keeps the show from starting. */
+  | { step: 'plan'; done: boolean; title: string | null; rounds: number | null; edition: string | null; images: number; imagesMissing: number; jxlMissing: number }
   | { step: 'remotePairing'; done: boolean };
 
 export type SetupFacts = { [K in AppSetupStepId]: Extract<SetupFact, { step: K }> };
@@ -331,3 +334,7 @@ export const APP_STEPS: readonly AppSetupStepId[] = ['disk', 'macWiiPair', 'medi
 export const HAND_STEPS: readonly AppSetupStepId[] = ['cloudKey', 'remotePairing'];
 
 export const isSetUp = (setup: SetupFacts): boolean => REQUIRED_STEPS.every((s) => setup[s].done);
+
+/** A step «Prepara aquest portàtil» still has to run: not done, or (the plan) with images still to fetch. */
+export const stepToRun = (setup: SetupFacts, id: AppSetupStepId): boolean =>
+  !setup[id].done || (id === 'plan' && setup.plan.imagesMissing + setup.plan.jxlMissing > 0);

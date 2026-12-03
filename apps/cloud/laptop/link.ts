@@ -14,7 +14,8 @@
 // To the cloud it authenticates with an Access service token (headers, which a browser WebSocket can't set).
 // Offline, it keeps journalling to disk; on reconnect the cloud's ackSeq says where to resume. It also keeps the
 // edition's Game plan from Admin in `<dataDir>/cloud-plan.json`, so the laptop has it with no internet (the relay
-// serves the newest plan to the laptop's screens: relay/plan.ts). A plan Admin saved on the laptop's network
+// serves the newest plan to the laptop's screens: relay/plan.ts), and the images it names in `<dataDir>/media/`
+// (plan-media.ts; one that couldn't be fetched is tried again every minute while online). A plan Admin saved on the laptop's network
 // with no cloud (`local-plan.json`) goes up once the cloud is back; the cloud keeps the newest. A new laptop
 // (or a copy behind the cloud's) fetches the cloud's current Game into its copy, and Admin's manual resume
 // writes `<dataDir>/resume.json` next to the Game's journal: the show page resumes from those files.
@@ -53,10 +54,16 @@ export interface LinkOptions {
   reconnectCapMs?: number;
   /** How often the phones on the feed are read (GET /api/stats) while online, for the consoles' Mòbils chip. */
   phonesEveryMs?: number;
+  /** How often the plan's images are fetched again while one is still missing and the cloud is online. */
+  mediaRetryMs?: number;
 }
 
 /** The phones on the feed are read this often while the cloud is online: a glance on a chip, one request each. */
 export const PHONES_EVERY_MS = 30_000;
+
+/** An image of the plan that couldn't be fetched is asked for again this often while online: a request per image still
+ * missing (none once they're all here), so the projector has them all before the cloud goes. */
+export const MEDIA_RETRY_MS = 60_000;
 
 export interface LinkStatus {
   relay: boolean;
@@ -131,6 +138,11 @@ export class CloudLink {
   private screens: OnlineScreen[] = [];
   /** The `link.cloud` last sent on the relay socket. */
   private sentLinkCloud = '';
+  /** The plan's images: a fetch under way, one more asked for meanwhile (a new plan), and when the last one ended
+   * with images still missing (null: none missing), to try those again after mediaRetryMs. */
+  private fetchingMedia = false;
+  private mediaAgain = false;
+  private mediaMissingSinceMs: number | null = null;
 
   constructor(options: LinkOptions) {
     this.options = {
@@ -140,6 +152,7 @@ export class CloudLink {
       reconnectFirstMs: LINK.reconnectFirstMs,
       reconnectCapMs: LINK.reconnectCapMs,
       phonesEveryMs: PHONES_EVERY_MS,
+      mediaRetryMs: MEDIA_RETRY_MS,
       ...options,
     };
     this.journal = new JournalCopy(options.dataDir);
@@ -483,13 +496,35 @@ export class CloudLink {
     }
     this.settleLocalPlan();
     this.offerLocalPlan();
-    if (plan) this.fetchPlanMedia(plan).catch((error: unknown) => this.log(`cloud: the plan's images weren't copied: ${String(error)}`));
+    if (plan) void this.fetchPlanMedia();
   }
 
-  /** Admin's images the plan uses, copied for the relay (plan-media.ts). */
-  private async fetchPlanMedia(plan: object): Promise<void> {
-    const base = this.options.cloudUrl.replace(/^ws/, 'http').replace(/\/ws\/show$/, '');
-    await fetchPlanMedia(plan, { base, headers: this.options.cloudHeaders, dataDir: this.options.dataDir, log: (line) => this.log(line) });
+  /**
+   * Admin's images the cloud's plan uses, copied for the relay (plan-media.ts): on every cloud.plan, and again every
+   * mediaRetryMs while one couldn't be fetched (tick). One fetch at a time; a plan that comes meanwhile is fetched next.
+   */
+  private async fetchPlanMedia(): Promise<void> {
+    if (this.fetchingMedia) {
+      this.mediaAgain = true;
+      return;
+    }
+    this.fetchingMedia = true;
+    try {
+      do {
+        this.mediaAgain = false;
+        this.mediaMissingSinceMs = null;
+        const plan = this.cloudPlan?.plan;
+        if (!plan) return;
+        const base = this.options.cloudUrl.replace(/^ws/, 'http').replace(/\/ws\/show$/, '');
+        const { failed } = await fetchPlanMedia(plan, { base, headers: this.options.cloudHeaders, dataDir: this.options.dataDir, log: (line) => this.log(line) });
+        this.mediaMissingSinceMs = failed > 0 ? this.options.now() : null;
+      } while (this.mediaAgain);
+    } catch (error) {
+      this.log(`cloud: the plan's images weren't copied: ${String(error)}`);
+      this.mediaMissingSinceMs = this.options.now();
+    } finally {
+      this.fetchingMedia = false;
+    }
   }
 
   /**
@@ -607,6 +642,7 @@ export class CloudLink {
       this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.ping', sentAtMs: now });
     }
     if (this.cloudState === 'online' && now - this.phonesReadAtMs >= this.options.phonesEveryMs) void this.readPhones();
+    if (this.cloudState === 'online' && this.mediaMissingSinceMs !== null && now - this.mediaMissingSinceMs >= this.options.mediaRetryMs) void this.fetchPlanMedia();
   }
 
   /**

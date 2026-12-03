@@ -37,6 +37,20 @@ test("the engine's output and clock, the app's keep-awake", () => {
   assert.deepEqual(checks.keepAwakeCheck(CA), { group: 'Laptop', name: 'Sleep', status: 'pass', detail: "L'app manté el portàtil despert" });
 });
 
+test("the plan's images in the app's words: «Logos i imatges», fixed with «Baixa el pla de la nit»", () => {
+  const a = 'a'.repeat(32);
+  const paths = [`/media/${a}.png`, `/media/${'b'.repeat(32)}.png`];
+  const here = (...names: string[]) => (name: string) => names.includes(name);
+  assert.equal(checks.planImagesCheck(paths, () => true, CA)?.detail, '2 de 2 al portàtil');
+  assert.deepEqual(checks.planImagesCheck(paths, here(`${a}.png`, `${a}.jxl`), CA), {
+    group: 'Repertoire', name: 'Plan images', status: 'fail',
+    detail: 'Falten 1 de 2: sense internet, el projector no les mostraria. «Baixa el pla de la nit» (Estat)',
+  });
+  const jxl = checks.planImagesCheck(paths, (name) => !name.endsWith('.jxl') && !name.endsWith('.no-jxl'), CA)!;
+  assert.deepEqual([jxl.status, jxl.detail], ['warn', '2 de 2 al portàtil; 2 sense la versió JPEG XL (el projector mostra el PNG). «Baixa el pla de la nit» (Estat)']);
+  assert.equal(checks.planImagesCheck([], () => true, CA)?.detail, 'El pla no en té cap');
+});
+
 test('the Catalan of a few verdicts: the app\'s words, no terminal commands, no «Connectar»', () => {
   assert.equal(checks.songsCheck(new Set([1, 2]), new Set([1, 2]), [], [], CA).detail, '2 amb àudio');
   assert.equal(checks.songsCheck(new Set([1, 2]), new Set([1, 2]), [2], [], CA).detail, '1 cançó sense àudio: 2. «Baixa els fitxers»');

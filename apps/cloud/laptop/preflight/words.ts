@@ -74,6 +74,12 @@ export const EN = {
   voicesMissing: (names: readonly string[]) => `${names.length} voice cue(s) missing or without their file: ${names.join(', ')}`,
   voicesPlaceholders: (n: number, of: number) => `${n} of ${of} voice cues are still placeholders, not the user's recordings`,
   voicesPass: (n: number) => `all ${n} voice cues recorded`,
+  planImagesNone: 'the Game plan names no images',
+  planImagesMissing: (n: number, of: number, paths: readonly string[]) =>
+    `${n} of the Game plan's ${of} images (sponsor logos, prize pictures) aren't on this laptop (${listEn(paths, 3)}): with no internet the projector would show none of them. ` +
+    'Fetch them with "npm run media -- plan" (the link fetches them too while it is online)',
+  planImagesJxl: (n: number, of: number) => `all ${of} of the Game plan's images here, but ${n} without their JPEG XL, not fetched yet: the projector shows the PNG instead. Fetch them with "npm run media -- plan"`,
+  planImagesPass: (n: number) => `all ${n} of the Game plan's images here (sponsor logos, prize pictures)`,
   // ---- the laptop ----
   audioNoDefault: 'no default audio output found',
   audioWireless: (name: string, transport: string) => `${name} is ${transport}: its delay breaks the landings on the beat. Use the headphone jack, USB or HDMI`,
@@ -258,6 +264,10 @@ export const CA: Words = {
   voicesMissing: (names) => `Falten ${names.length}: ${names.join(', ')}`,
   voicesPlaceholders: (n, of) => `${n} de ${of} encara provisionals (no són les gravacions)`,
   voicesPass: () => 'Totes',
+  planImagesNone: 'El pla no en té cap',
+  planImagesMissing: (n, of) => `Falten ${n} de ${of}: sense internet, el projector no les mostraria. «Baixa el pla de la nit» (Estat)`,
+  planImagesJxl: (n, of) => `${of} de ${of} al portàtil; ${n} sense la versió JPEG XL (el projector mostra el PNG). «Baixa el pla de la nit» (Estat)`,
+  planImagesPass: (n) => `${n} de ${n} al portàtil`,
   audioNoDefault: 'No hi ha cap sortida de so',
   audioWireless: (name, transport) => `${name} (${transport}): el retard trenca les arribades al ritme. Connecteu els altaveus amb cable`,
   audioVirtual: (name) => `${name}: una sortida virtual. Hi arriben els altaveus de la carpa?`,

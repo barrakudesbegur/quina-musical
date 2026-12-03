@@ -118,6 +118,8 @@ export const T = {
       `${done} de ${total} GB${etaMs === null ? '' : etaMs < 60_000 ? " · queda menys d'1 min" : ` · queden uns ${duration(etaMs)}`}`,
     afterMedia: 'Després dels fitxers.',
     planDone: (title: string, rounds: number) => `${title} · ${rounds} quines.`,
+    planImagesMissing: (title: string, rounds: number, n: number) => `${title} · ${rounds} quines · falten ${n} ${n === 1 ? 'logo o imatge' : 'logos o imatges'}.`,
+    planJxlMissing: (title: string, rounds: number, n: number) => `${title} · ${rounds} quines · ${n} sense la versió JPEG XL.`,
     planMissing: 'Falta.',
     remoteDone: 'Aparellat.',
     failed: (line: string) => `No s'ha pogut fer: ${line}`,
@@ -321,6 +323,11 @@ export const T = {
     e11missing: (n: number) => `Falten fitxers del repertori: ${n} ${n === 1 ? 'cançó' : 'cançons'} sense àudio.`,
     e11mismatch: 'Els fitxers del repertori no coincideixen amb el manifest.',
     e11Detail: "Els fitxers no coincideixen amb el manifest. Baixeu-los abans d'engegar.",
+    /** The plan's images (sponsor logos, prize pictures) not all in the link's copy (the preflight's «Logos i imatges»). */
+    imagesMissing: (n: number, of: number) => `Falten ${n} de ${of} logos i imatges del pla de la nit.`,
+    imagesMissingDetail: "Sense internet, el projector no les mostraria. Baixeu-les abans d'engegar.",
+    imagesJxl: (n: number) => `${n} ${n === 1 ? 'logo o imatge' : 'logos o imatges'} sense la versió JPEG XL.`,
+    imagesJxlDetail: 'El projector mostra el PNG, que és la mateixa imatge.',
     e11wrong: (served: string, wanted: string) => `El show serveix el repertori ${served}, no el ${wanted}.`,
     e11wrongDetail: 'Atureu el show, trieu el repertori a Configuració i torneu a engegar.',
     e13: 'Cap consola connectada.',
@@ -537,7 +544,7 @@ export const T = {
     /** checks.ts's names; a name not listed shows as it is. */
     names: {
       Songs: 'Cançons', Hooks: 'Ganxos', Cards: 'Cartrons', 'Card types': 'Tipus de cartró', 'Fanfares and effects': 'Fanfàrries i efectes',
-      'Hold music': "Música d'error i de celebració", 'Pause music': 'Música de pausa', 'Break music': 'Música del descans', Voices: 'Veus', 'Media files': 'Fitxers',
+      'Hold music': "Música d'error i de celebració", 'Pause music': 'Música de pausa', 'Break music': 'Música del descans', Voices: 'Veus', 'Plan images': 'Logos i imatges', 'Media files': 'Fitxers',
       'Audio output': "Sortida d'àudio", Projector: 'Projector', 'Reduce motion': 'Reduir el moviment', 'System sleep': 'Repòs del sistema',
       'Display sleep': 'Repòs de la pantalla', Power: 'Alimentació', Memory: 'Memòria', Clock: 'Rellotge', Disk: 'Disc', 'Show build': 'Versió del show',
       Browser: 'Navegador', 'Chrome profiles': 'Perfils de Chrome',

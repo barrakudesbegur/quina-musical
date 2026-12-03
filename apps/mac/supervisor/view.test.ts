@@ -110,7 +110,10 @@ describe('S1–S11 (spec §3)', () => {
     const rows = v.adreces.sections.flatMap((s) => s.rows);
     assert.deepEqual(rows.map((r) => [r.id, r.open.enabled]), [['tablet', false], ['laptop', false], ['online', true], ['adminLaptop', false], ['adminOnline', true]]);
     assert.equal(screen(v, 1).calibrate.enabled, false);
-    assert.equal(v.comprovacions.summary.title, '0 FALLA, 2 AVÍS, 16 OK: A punt');
+    assert.equal(v.comprovacions.summary.title, '0 FALLA, 2 AVÍS, 17 OK: A punt');
+    const repertori = v.comprovacions.groups[0]!.rows.map((r) => r.name);
+    assert.deepEqual(repertori.slice(-3), ['Veus', 'Logos i imatges', 'Fitxers'], "the plan's images, with the repertoire's files");
+    assert.deepEqual(v.estat.banners, [], 'every image here: no banner');
     assert.ok(v.comprovacions.summary.detail.startsWith('Amb el show aturat només es comproven el repertori i el portàtil.'));
     assert.deepEqual(v.comprovacions.groups.map((g) => [g.title, g.empty]), [['Repertori', null], ['Portàtil', null], ['Xarxa', 'Quan el show estigui engegat.'], ['Núvol', 'Quan el show estigui engegat.']]);
     assert.equal(v.estat.game!.rows.find((r) => r.label === 'Partida en aquest portàtil')!.value, 'Cap: en engegar, comença a «Abans de començar»');
@@ -329,6 +332,37 @@ describe('E1–E13 (spec §3)', () => {
     assert.deepEqual(action('e10-screen-disconnected')!.action, { do: 'cmd', cmd: { cmd: 'screen', op: 'open', screen: 1 } });
     assert.deepEqual(action('e11a-media-missing')!.action, { do: 'cmd', cmd: { cmd: 'prepareStep', step: 'media' } });
     assert.deepEqual(action('e13-no-console')!.action, { do: 'pane', pane: 'adreces' });
+  });
+
+  test("the plan's images not all here before the start: a banner with «Baixa el pla de la nit», FALLA for a PNG, AVÍS for a JPEG XL", () => {
+    const missing = WORLDS['s02-ready']!();
+    missing.setup.plan = { ...missing.setup.plan, imagesMissing: 3, jxlMissing: 3 };
+    missing.preflight.checks = missing.preflight.checks!.map((c) => (c.name === 'Plan images' ? { ...c, status: 'fail', detail: 'Falten 3 de 56: sense internet, el projector no les mostraria. «Baixa el pla de la nit» (Estat)' } : c));
+    const v = view(missing);
+    assert.equal(v.state, 'ready', 'a missing logo never keeps the show from starting');
+    assert.equal(v.toolbar.primary.enabled, true);
+    const b = v.estat.banners.find((x) => x.id === 'images')!;
+    assert.deepEqual([b.level, b.title, b.detail], ['fail', 'Falten 3 de 56 logos i imatges del pla de la nit.', "Sense internet, el projector no les mostraria. Baixeu-les abans d'engegar."]);
+    assert.deepEqual([b.action!.title, b.action!.style, b.action!.action], ['Baixa el pla de la nit', 'prominent', { do: 'cmd', cmd: { cmd: 'prepareStep', step: 'plan' } }]);
+    assert.equal(v.estat.header.tone, 'fail');
+    const row = v.comprovacions.groups[0]!.rows.find((r) => r.name === 'Logos i imatges')!;
+    assert.deepEqual([row.level, row.word], ['fail', 'FALLA']);
+
+    const jxl = WORLDS['s02-ready']!();
+    jxl.setup.plan = { ...jxl.setup.plan, jxlMissing: 2 };
+    const w = view(jxl).estat.banners.find((x) => x.id === 'images')!;
+    assert.deepEqual([w.level, w.title, w.action!.style], ['warn', '2 logos o imatges sense la versió JPEG XL.', 'plain']);
+    assert.equal(view(jxl).estat.header.tone, 'secondary');
+  });
+
+  test("S1: the plan's step offers «Baixa el pla de la nit» again while its images aren't all here", () => {
+    const w = WORLDS['s01a-not-set-up']!();
+    w.setup.plan = { ...w.setup.plan, done: true, title: 'Quina Musical 2026', rounds: 6, images: 56, imagesMissing: 2, jxlMissing: 2 };
+    const step = view(w).estat.steps.flatMap((g) => g.steps).find((s) => s.id === 'plan')!;
+    assert.deepEqual([step.state, step.detail, step.button?.title], ['done', 'Quina Musical 2026 · 6 quines · falten 2 logos o imatges.', 'Baixa el pla de la nit']);
+    w.setup.plan = { ...w.setup.plan, imagesMissing: 0, jxlMissing: 0 };
+    const whole = view(w).estat.steps.flatMap((g) => g.steps).find((s) => s.id === 'plan')!;
+    assert.deepEqual([whole.detail, whole.button], ['Quina Musical 2026 · 6 quines.', null]);
   });
 
   test("E4c: the cloud's write breaker is an AVÍS that says what it means for the night and what to do, never Workers Paid", () => {

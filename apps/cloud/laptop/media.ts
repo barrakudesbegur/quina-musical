@@ -1,6 +1,6 @@
 // Push this laptop's prepared repertoire to the cloud's private R2 bucket, or pull it onto a takeover laptop; or fetch
 // the edition's Game plan and its images into the link folder (a laptop's setup, without connecting as the show
-// laptop, which would take over from the one playing):
+// laptop, which would take over from the one playing; it exits 1 when an image couldn't be fetched):
 //   npm run media -- push|pull|plan [--repertoire NAME] [--cloud https://quina.barrakudesbegur.org]
 //   (the repertoire is the night's, relay/repertoire.ts NIGHT_REPERTOIRE, unless named)
 //   npm run media -- push --repertoire 2026 --dry-run   what a push would upload, by root, without sending anything
@@ -98,8 +98,14 @@ if (action === 'plan') {
   const file = path.join(LINK, CLOUD_PLAN_FILE);
   fs.writeFileSync(`${file}.tmp`, `${JSON.stringify({ savedAtMs: body.savedAtMs ?? 0, plan: body.plan }, null, 2)}\n`);
   fs.renameSync(`${file}.tmp`, file);
-  const images = await fetchPlanMedia(body.plan, { base: cloud, headers: options.headers, dataDir: LINK, log: (line) => console.log(line) });
-  console.log(`the Game plan "${body.plan.title ?? ''}" kept in ${file}; ${images} new image(s)`);
+  // Every image the plan names, and a JPEG XL the cloud may have gained since it last said it had none.
+  const images = await fetchPlanMedia(body.plan, { base: cloud, headers: options.headers, dataDir: LINK, log: (line) => console.log(line), recheckJxl: true });
+  console.log(`the Game plan "${body.plan.title ?? ''}" kept in ${file}; ${images.fetched} new image(s)`);
+  // The last line is what the Mac app's «Pla de la nit» says when the step fails.
+  if (images.failed > 0) {
+    console.log(`${images.failed} of the plan's images could not be fetched (see above): run it again`);
+    process.exit(1);
+  }
   process.exit(0);
 }
 say(`media ${action}: repertoire ${repertoire.name} ↔ ${cloud}${into ? `, into ${into}` : ''}`);

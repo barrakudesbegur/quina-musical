@@ -11,7 +11,7 @@ import {
 import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
 import {
-  APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputKind, outputs,
+  APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputKind, outputs, stepToRun,
   toUpload, type CheckFact, type CloudWrites, type OutputEntry, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
@@ -397,16 +397,30 @@ function readLights(w: World, s: AppStateName): { lights: AppLight[]; banners: A
   return { lights, banners, shorts };
 }
 
-/** E11 before the start (S2): the preflight found the repertoire's files wrong. */
+/** E11 before the start (S2): the preflight found the repertoire's files wrong; or the plan's images aren't all here
+ * (the setup's facts, as the preflight's «Logos i imatges» reads them), with the button that fetches them. */
 function stoppedBanners(w: World, s: AppStateName): AppBanner[] {
   if (s !== 'ready' && s !== 'readyAfterGame') return [];
   const failed = (name: string) => w.preflight.checks?.some((c) => c.name === name && c.status === 'fail') ?? false;
   const missing = w.setup.media.songsWithoutAudio;
-  if (missing === 0 && !failed('Media files') && !failed('Songs')) return [];
-  return [{
-    id: 'e11', level: 'fail', title: missing > 0 ? T.banner.e11missing(missing) : T.banner.e11mismatch, detail: T.banner.e11Detail,
-    action: button(T.setupButtons.media, cmd({ cmd: 'prepareStep', step: 'media' }), { style: 'prominent' }),
-  }];
+  const banners: AppBanner[] = [];
+  if (missing > 0 || failed('Media files') || failed('Songs')) {
+    banners.push({
+      id: 'e11', level: 'fail', title: missing > 0 ? T.banner.e11missing(missing) : T.banner.e11mismatch, detail: T.banner.e11Detail,
+      action: button(T.setupButtons.media, cmd({ cmd: 'prepareStep', step: 'media' }), { style: 'prominent' }),
+    });
+  }
+  const plan = w.setup.plan;
+  if (plan.imagesMissing > 0 || plan.jxlMissing > 0) {
+    const images = plan.imagesMissing > 0;
+    banners.push({
+      id: 'images', level: images ? 'fail' : 'warn',
+      title: images ? T.banner.imagesMissing(plan.imagesMissing, plan.images) : T.banner.imagesJxl(plan.jxlMissing),
+      detail: images ? T.banner.imagesMissingDetail : T.banner.imagesJxlDetail,
+      action: button(T.setupButtons.plan, cmd({ cmd: 'prepareStep', step: 'plan' }), { style: images ? 'prominent' : 'plain' }),
+    });
+  }
+  return banners;
 }
 
 const byLevel = (banners: AppBanner[]): AppBanner[] => banners.map((b, i) => ({ b, i })).sort((x, y) => RANK[x.b.level] - RANK[y.b.level] || x.i - y.i).map(({ b }) => b);
@@ -444,8 +458,11 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
       if (!f.done) btn = step(T.setupButtons.media, cloudKey);
       break;
     case 'plan':
-      detail = f.done && f.title ? d.planDone(f.title, f.rounds ?? 0) : d.planMissing;
-      if (!f.done) btn = step(T.setupButtons.plan, cloudKey);
+      detail = !f.done || !f.title ? d.planMissing
+        : f.imagesMissing > 0 ? d.planImagesMissing(f.title, f.rounds ?? 0, f.imagesMissing)
+        : f.jxlMissing > 0 ? d.planJxlMissing(f.title, f.rounds ?? 0, f.jxlMissing)
+        : d.planDone(f.title, f.rounds ?? 0);
+      if (stepToRun(w.setup, id)) btn = step(T.setupButtons.plan, cloudKey);
       break;
     case 'remotePairing':
       detail = f.done ? d.remoteDone : d.remoteMissing;

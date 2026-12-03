@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { readPrintedCardTypes, UNKNOWN_CARD_TYPE_COLOR } from '../../../../packages/ui/data/card-types.ts';
 import { AUTOPLAY_FLAG, SHOW_CHROME_FLAGS, isChromeMain, isTemporary, temporaryDirs, userDataDir } from '../chrome-profiles.ts';
+import { planMediaGaps } from '../plan-media.ts';
 import { EN, type Words } from './words.ts';
 
 export type Status = 'pass' | 'warn' | 'fail';
@@ -217,6 +218,23 @@ export function musicSetCheck(set: 'pausa' | 'breaks', index: unknown, hasFile: 
   const missing = slugs.filter((slug) => !hasFile(slug));
   if (missing.length) return check('Repertoire', name, 'fail', w.musicSetMissing(missing.length, missing));
   return check('Repertoire', name, 'pass', w.musicSetPass(slugs.length));
+}
+
+/**
+ * The Game plan's images (sponsor logos, prize pictures: Admin's uploads at /media/) in the link folder's copy, which
+ * the relay serves to the projector: with no internet, one missing is a sponsor or a prize without its picture, so a
+ * missing PNG or JPEG fails. The screens ask for each one's JPEG XL first and get the PNG when it isn't here (the same
+ * picture), so a JPEG XL neither here nor known to be absent from the cloud (plan-media.ts) only warns. `paths`: the
+ * plan's /media/ paths (planMediaPaths; null: no plan, which the Game plan check and the app's setup say); `has(name)`:
+ * whether media/<name> is here.
+ */
+export function planImagesCheck(paths: readonly string[] | null, has: (name: string) => boolean, w: Words = EN): Check | null {
+  if (!paths) return null;
+  if (!paths.length) return check('Repertoire', 'Plan images', 'pass', w.planImagesNone);
+  const { missing, jxl } = planMediaGaps(paths, has);
+  if (missing.length) return check('Repertoire', 'Plan images', 'fail', w.planImagesMissing(missing.length, paths.length, missing));
+  if (jxl.length) return check('Repertoire', 'Plan images', 'warn', w.planImagesJxl(jxl.length, paths.length));
+  return check('Repertoire', 'Plan images', 'pass', w.planImagesPass(paths.length));
 }
 
 /** What the media files are compared with: the cloud's manifest, or this laptop's copy of it (its last push or pull). */
