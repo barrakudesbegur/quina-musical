@@ -1,0 +1,266 @@
+// Which push an order's change sends, for an order that may arrive in parts (comandes ADR 0010, 3 Dec: a member hands
+// over exactly what they carry, and the order stays `placed` or `ready` until the last part). Pure: hooks-route.ts reads
+// the order and the cloud's memory of it, and sends what `decide` says.
+//
+// One notification per order on the phone (its `tag`). **It rings only when the player has to do something or look
+// up; otherwise it updates quietly, and only a notification the phone was shown.** (research: split-orders.md § 2.5)
+// - A pickup's part a station made is ready → rings «La 23: passa a recollir» («Cervesa. Bikini: t'avisarem.»); the
+//   rest ready → the whole order's «La 23 és llesta!» rings.
+// - A delivery's part ready but not taken → nothing (the member brings it). A part taken → rings «La 23: de camí»
+//   («Cervesa. Bikini: després.»); the rest taken → the whole order's «La 23 és de camí» rings.
+// - A part handed over with more to come → a quiet update «La 23: ja en tens una part» («Bikini: t'avisarem.»), only
+//   when the phone was shown a notification of this order.
+// - Something the phone was told is ready or on its way made not ready again → «La 23 encara no és llesta» rings when
+//   nothing else is ready (as the whole order's «preparing» always did), else the notice that's still true, quietly.
+// - The last part handed over → no push at all. A push must show a notification (the subscriptions are
+//   userVisibleOnly: Chrome shows its own notice for one that shows nothing, Safari revokes the subscription after a
+//   few), so it can't close the order's notification; and since WebKit ignores `tag`, a «ja ho tens tot» would add one
+//   more notification on an iPhone while the player holds the tray. The whole order's handover never pushed either.
+// - Cancelled → rings once.
+// A ring is due when the push announces a line (ready, on its way) the phone wasn't told of yet; the cloud keeps what it
+// told (`PushMemory.announced`), so a webhook retried, delivered late or twice never rings twice.
+//
+// The lines' stages follow apps/player/ordering/logic/line-progress.ts (the cloud can't import the player's code; this
+// is the same rule, kept minimal: menu entries only, as customers order nothing else): handed over by its own mark or
+// the order's status; ready by its own `readyAt`, its ready ticket or a `ready` order; on its way when ready and the
+// delivery is taken; a line ready from the order's placing (a station that prepares nothing, «Cartrons») isn't a part
+// a station made, and comes with the rest. Change both together.
+import * as z from 'zod';
+import type { Order, OrderStatus, OrderSummary, OrderWebhookType } from '../../../../packages/comandes/index.ts';
+import type { OrderPushHandover, OrderPushParts, OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
+
+/** Where a line is, as the player's page says it (line-progress.ts's LineStage). */
+export type PartStage = 'withYou' | 'onItsWay' | 'ready' | 'making';
+
+export interface PartLine {
+  id: string;
+  /** The menu product's name («Cervesa»). */
+  name: string;
+  stage: PartStage;
+  /** Ready because a station made it (after the order was placed), not ready from the start («Cartrons»). */
+  made: boolean;
+}
+
+/** What the cloud knows of an order at one change: from comandes's order (with lines), or the webhook's summary alone. */
+export interface OrderPicture {
+  /** comandes's event log seq of the change it shows. */
+  seq: number;
+  status: OrderStatus | 'unknown';
+  handover: OrderPushHandover;
+  number: number | null;
+  /** A member took the delivery («De camí»). */
+  taken: boolean;
+  /** The lines, or null when only the webhook's summary was read. */
+  lines: readonly PartLine[] | null;
+}
+
+/** What the cloud told an order's phones, kept with the order (push-store.ts). */
+export interface PushMemory {
+  /** The seq of the latest picture decided on: an older one decides nothing. */
+  seq: number;
+  /** A push of this order went out (a quiet update only replaces a notification the phone has). */
+  shown: boolean;
+  /** The last push's key (its status and words): the same notice is never sent twice. */
+  last: string | null;
+  /**
+   * What the pushes announced and still holds: `r:<lineId>` ready, `t:<lineId>` on its way, `r:*` the whole order
+   * ready, `t:*` the whole on its way, `t:part` a part on its way (unnamed, from a summary).
+   */
+  announced: readonly string[];
+}
+
+export const PushMemorySchema = z.strictObject({
+  seq: z.int(),
+  shown: z.boolean(),
+  last: z.string().nullable(),
+  announced: z.array(z.string()).readonly(),
+}) satisfies z.ZodType<PushMemory>;
+
+/** A push to send: its status, whether it rings, and the parts' names. */
+export interface PartPush {
+  status: OrderPushStatus;
+  ring: boolean;
+  parts?: OrderPushParts;
+}
+
+/** What one picture decides: the push, if any, and the memory to keep (null: the picture is older than the memory). */
+export interface Decision {
+  push: PartPush | null;
+  memory: PushMemory | null;
+}
+
+/** How the summary's handover reads for a push: a kind this cloud doesn't know reads as a pickup («Passa a la barra»). */
+export function pushHandover(kind: OrderSummary['handover']['kind']): OrderPushHandover {
+  return kind === 'unknown' ? 'pickup' : kind;
+}
+
+/** The webhook's summary as a picture, with no lines. order.taken always means taken, even without `takenAt`. */
+export function pictureOfSummary(type: OrderWebhookType, order: OrderSummary, seq: number): OrderPicture {
+  return {
+    seq,
+    status: order.status,
+    handover: pushHandover(order.handover.kind),
+    number: order.number ?? null,
+    taken: order.takenAt !== undefined || type === 'order.taken',
+    lines: null,
+  };
+}
+
+/** comandes's order as a picture: each menu line's stage (removed lines and other kinds left out). */
+export function pictureOfOrder(order: Order): OrderPicture {
+  const handover = pushHandover(order.handover.kind);
+  const taken = order.taken !== undefined;
+  const placedAt = order.placedAt ?? order.createdAt;
+  const lines: PartLine[] = [];
+  for (const line of order.lines) {
+    if (line.kind !== 'menuEntry' || line.removed !== undefined) continue;
+    const base = { id: line.id, name: line.productName };
+    if (line.handedOver !== undefined || order.status === 'handedOver') {
+      lines.push({ ...base, stage: 'withYou', made: true });
+      continue;
+    }
+    const ready = readySince(order, line);
+    if (ready === undefined) {
+      lines.push({ ...base, stage: 'making', made: false });
+      continue;
+    }
+    // A time not known (an order read before lines had marks) counts as made, as the player's madePartReady does.
+    const made = ready === null || ready > placedAt;
+    lines.push({ ...base, stage: handover === 'delivery' && taken ? 'onItsWay' : 'ready', made });
+  }
+  return { seq: order.seq, status: order.status, handover, number: order.number ?? null, taken, lines };
+}
+
+/** When a line became ready (null: ready, the time not known), or undefined while it's being made (line-progress.ts). */
+function readySince(order: Order, line: Extract<Order['lines'][number], { kind: 'menuEntry' }>): string | null | undefined {
+  if (line.readyAt !== undefined) return line.readyAt;
+  const ticket = order.tickets.find((t) => t.lineIds.includes(line.id));
+  if (ticket?.status === 'ready') return ticket.readyAt ?? order.readyAt ?? null;
+  if (order.status === 'ready') return order.readyAt ?? null;
+  return undefined;
+}
+
+/** What the order's notification should say now, before the memory is asked whether to send it. */
+interface Notice {
+  status: OrderPushStatus;
+  parts?: OrderPushParts;
+  /** What it announces (PushMemory.announced's tokens). */
+  announces: readonly string[];
+}
+
+const names = (lines: readonly PartLine[]): string[] => lines.map((line) => line.name);
+const tokens = (prefix: 'r' | 't', lines: readonly PartLine[]): string[] => lines.map((line) => `${prefix}:${line.id}`);
+
+function noticeOf(p: OrderPicture): Notice | null {
+  if (p.status === 'cancelled') return { status: 'cancelled', announces: [] };
+  if (p.status !== 'placed' && p.status !== 'ready') return null;
+  if (p.lines === null) return summaryNotice(p);
+  const at = (stage: PartStage) => p.lines?.filter((line) => line.stage === stage) ?? [];
+  const [withYou, onItsWay, ready, making] = [at('withYou'), at('onItsWay'), at('ready'), at('making')];
+  if (p.handover === 'delivery') {
+    const rest = [...ready, ...making];
+    if (onItsWay.length > 0 && rest.length === 0) return { status: 'onItsWay', announces: [...tokens('t', onItsWay), 't:*'] };
+    if (onItsWay.length > 0) return { status: 'partOnItsWay', parts: { now: names(onItsWay), later: names(rest) }, announces: tokens('t', onItsWay) };
+    if (ready.length > 0 && making.length === 0 && withYou.length === 0) return { status: 'ready', announces: [...tokens('r', ready), 'r:*'] };
+    // A part ready and not taken: the member brings it, and the notification says what it said.
+    if (withYou.length > 0 && rest.length > 0) return { status: 'partWithYou', parts: { now: [], later: names(rest) }, announces: [] };
+    return null;
+  }
+  const made = ready.filter((line) => line.made);
+  if (ready.length > 0 && making.length === 0 && (p.status === 'ready' || made.length > 0)) return { status: 'ready', announces: [...tokens('r', ready), 'r:*'] };
+  if (made.length > 0) return { status: 'partReady', parts: { now: names(ready), later: names(making) }, announces: tokens('r', made) };
+  if (withYou.length > 0 && ready.length + making.length > 0) return { status: 'partWithYou', parts: { now: [], later: names([...ready, ...making]) }, announces: [] };
+  return null;
+}
+
+/** With the summary only: the whole order's moves, and a delivery taken while only a part is ready (unnamed). */
+function summaryNotice(p: OrderPicture): Notice | null {
+  if (p.handover === 'delivery' && p.taken) return p.status === 'ready' ? { status: 'onItsWay', announces: ['t:*'] } : { status: 'partOnItsWay', announces: ['t:part'] };
+  return p.status === 'ready' ? { status: 'ready', announces: ['r:*'] } : null;
+}
+
+/** Which of the announced tokens still hold in this picture (a part handed over or made not ready drops its own). */
+function stillTrue(p: OrderPicture, announced: readonly string[]): string[] {
+  if (p.status !== 'placed' && p.status !== 'ready') return [];
+  const whole = (token: string): boolean | null => {
+    if (token === 'r:*') return p.status === 'ready' && !(p.handover === 'delivery' && p.taken);
+    if (token === 't:*') return p.status === 'ready' && p.handover === 'delivery' && p.taken;
+    if (token === 't:part') return p.handover === 'delivery' && p.taken;
+    return null;
+  };
+  return announced.filter((token) => {
+    const w = whole(token);
+    if (w !== null) return w;
+    // A line's token: the summary can't say, so it holds; the lines say exactly.
+    if (p.lines === null) return true;
+    const [prefix, id] = [token.slice(0, 1), token.slice(2)];
+    const line = p.lines.find((l) => l.id === id);
+    return line?.stage === (prefix === 't' ? 'onItsWay' : 'ready');
+  });
+}
+
+/** Whether something the phone was told is ready or on its way is being made again. */
+function madeNotReady(p: OrderPicture, announced: readonly string[]): boolean {
+  if (p.status !== 'placed' && p.status !== 'ready') return false;
+  if (p.lines === null) return p.status === 'placed' && !p.taken && (announced.includes('r:*') || announced.includes('t:*'));
+  const making = new Set(p.lines.filter((line) => line.stage === 'making').map((line) => line.id));
+  return announced.some((token) => {
+    if (token === 't:part') return false;
+    return token.endsWith(':*') ? making.size > 0 && p.status === 'placed' : making.has(token.slice(2));
+  });
+}
+
+/** A notice's key: its status and words. */
+function keyOf(notice: Pick<Notice, 'status' | 'parts'>): string {
+  return JSON.stringify([notice.status, notice.parts?.now ?? [], notice.parts?.later ?? []]);
+}
+
+/**
+ * The push this picture sends, given what the phones were told (null: nothing yet), and the memory to keep. `worth` says
+ * whether a push of that status is still worth sending (its TTL from the change's time): one past it isn't sent, nor
+ * remembered as told.
+ */
+export function decide(prev: PushMemory | null, p: OrderPicture, worth: (status: OrderPushStatus) => boolean): Decision {
+  if (prev !== null && p.seq <= prev.seq) return { push: null, memory: null };
+  const before: PushMemory = prev ?? { seq: -1, shown: false, last: null, announced: [] };
+  const kept = stillTrue(p, before.announced);
+  const notice = noticeOf(p);
+  let push: PartPush | null = null;
+  let announces: readonly string[] = [];
+  if (notice === null) {
+    if (madeNotReady(p, before.announced)) push = { status: 'preparing', ring: true };
+  } else if (notice.status === 'cancelled') {
+    if (before.last !== keyOf(notice)) push = { status: 'cancelled', ring: true };
+  } else {
+    // With the lines, a line's own token decides; with the summary only, the whole order's or the unnamed part's. A
+    // token is covered by itself, by the whole order's (`r:*` covers every line ready while it holds), and an unnamed
+    // part on its way by any named one: a picture read from the summary after one read from the lines (or the other
+    // way round) never rings for what was told already.
+    const counts = (token: string) => (p.lines === null ? token.endsWith(':*') || token === 't:part' : !token.endsWith(':*'));
+    const told = new Set(before.announced);
+    const covered = (token: string) =>
+      told.has(token) ||
+      (token.startsWith('r:') && told.has('r:*')) ||
+      (token.startsWith('t:') && told.has('t:*')) ||
+      (token === 't:part' && before.announced.some((t) => t.startsWith('t:')));
+    const fresh = notice.announces.filter((token) => counts(token) && !covered(token));
+    const ring = fresh.length > 0;
+    // A quiet update only from the lines: the summary alone knows less than what the phone was told.
+    const update = p.lines !== null && before.shown && before.last !== keyOf(notice);
+    if (ring || update) {
+      push = { status: notice.status, ring, ...(notice.parts === undefined ? {} : { parts: notice.parts }) };
+      announces = notice.announces;
+    }
+  }
+  if (push !== null && !worth(push.status)) {
+    push = null;
+    announces = [];
+  }
+  const memory: PushMemory = {
+    seq: p.seq,
+    shown: before.shown || push !== null,
+    last: push === null ? before.last : keyOf(push),
+    announced: [...new Set([...kept, ...announces])],
+  };
+  return { push, memory };
+}

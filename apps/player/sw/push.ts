@@ -12,7 +12,10 @@
 //   cloud checks so no one can follow someone else's orders.
 // - **Showing a push.** The cloud sends a Declarative Web Push message (packages/protocol/order-push.ts): Safari shows it
 //   by itself; Chrome and Firefox hand it to the worker, which shows it as it says, unless a player page is on screen
-//   and focused (its own ready moment says it: UX.md § 9). Anything else is ignored.
+//   and focused (its own ready moment says it: UX.md § 9; Chrome lets a push show nothing only then). A ring replaces
+//   the order's notification and alerts (`renotify`); a quiet update (`renotify: false`, `silent: true`) replaces it
+//   with no sound or buzz. Every order push is shown: the subscription is userVisibleOnly, and a push that shows
+//   nothing gets Chrome's own «updated in the background» notice. Anything else is ignored.
 // - **A tap** focuses a player window and takes it to the order (`/26/?order=<id>`), else opens one.
 import { readOrderPush, type OrderPushData } from '../../../packages/protocol/order-push.ts';
 
@@ -107,7 +110,10 @@ export interface NotificationToShow {
   readonly options: {
     readonly body: string;
     readonly tag: string;
-    readonly renotify: true;
+    /** True: it alerts as it replaces the order's notification; false: a quiet update. */
+    readonly renotify: boolean;
+    /** Only on a quiet update: no sound, no buzz. */
+    readonly silent?: true;
     readonly lang: 'ca';
     readonly timestamp: number;
     readonly icon: string;
@@ -123,7 +129,17 @@ export function notificationOf(message: unknown): NotificationToShow | null {
   const n = push.notification;
   return {
     title: n.title,
-    options: { body: n.body, tag: n.tag, renotify: true, lang: 'ca', timestamp: n.timestamp, icon: PUSH_ICON, badge: PUSH_BADGE, data: { ...n.data, navigate: n.navigate } },
+    options: {
+      body: n.body,
+      tag: n.tag,
+      renotify: n.renotify,
+      ...(n.silent ? { silent: true as const } : {}),
+      lang: 'ca',
+      timestamp: n.timestamp,
+      icon: PUSH_ICON,
+      badge: PUSH_BADGE,
+      data: { ...n.data, navigate: n.navigate },
+    },
   };
 }
 

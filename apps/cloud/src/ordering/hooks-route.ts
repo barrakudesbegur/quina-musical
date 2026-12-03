@@ -1,8 +1,9 @@
 // The routes of comandes's webhooks and the players' order pushes (D401), all public (never behind Access):
 // - `POST /hooks/comandes`: comandes's signed webhooks (Standard Webhooks), from either of its environments: verified
-//   with production's webhook secret or staging's (secrets.ts), then dropped when a duplicate or stale, else recorded;
-//   answered at once (saying which environment signed it), and the pushes go out after the answer (ctx.waitUntil), to
-//   every phone that follows the order's customer. A webhook from the environment the current Game's link isn't on (a
+//   with production's webhook secret or staging's (secrets.ts), then dropped when a duplicate or stale, else recorded.
+//   For an order whose customer has phones following it, the push is decided (order-parts.ts, reading comandes's order
+//   with its lines for one in parts) before the answer, which says which environment signed it and the push; the push
+//   goes out after the answer (ctx.waitUntil), to every phone that follows the order's customer. A webhook from the environment the current Game's link isn't on (a
 //   staging test order that gets ready after the link moved to production) still updates its order and pushes, and is
 //   logged with its environment.
 // - `POST /push/subscriptions` `{ eventId, customerId, customerProof, subscription }`: a phone follows its customer's
@@ -12,12 +13,14 @@
 //   stops, at any event (the proof again, from either environment, so nobody unlinks someone else).
 // Their rows are in D1 (ORDERING_DB, push-store.ts), never in the GameRoom: these routes never wake it. The Worker's
 // hourly Cron Trigger deletes what is past its time (pruneOrdering).
-import { ORDER_WEBHOOK_TYPES, verifyCustomerProof, WebhookPayloadSchema, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
+import { ORDER_WEBHOOK_TYPES, verifyCustomerProof, WebhookPayloadSchema, type ClientKey, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
 import { WEBHOOK_HEADERS } from '../../../../packages/comandes/webhooks.ts';
-import { buildOrderPush, type OrderPushHandover, type OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
+import { buildOrderPush, type OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 import { readCappedBody } from './body.ts';
+import { isSecretKey, readOrder } from './comandes.ts';
 import { CurrentEvent, type ComandesEventRef } from './current-event.ts';
 import { devHostsOf, environmentOf } from './link.ts';
+import { decide, pictureOfOrder, pictureOfSummary, pushHandover, type OrderPicture, type PartPush } from './order-parts.ts';
 import { PublicConfigStore } from './public-config-store.ts';
 import { ORDER_PUSHES } from './push-config.ts';
 import { base64UrlDecode, importVapidKey, isOnCurve } from './push-crypto.ts';
@@ -26,7 +29,8 @@ import { COMANDES_ENVIRONMENTS, comandesSecret, SECRET_NAMES, type ComandesEnvir
 import { PushStore, type PushLink } from './push-store.ts';
 import { SubscribeBody, subscriptionId, UnsubscribeBody } from './subscriptions.ts';
 import { addressKey, KeyedRate } from './subscriptions-rate.ts';
-import { pushFor, stillWorthPushing, verifyFromEither } from './webhooks.ts';
+import { ignoresTags } from './push-endpoints.ts';
+import { stillWorthPushing, verifyFromEither } from './webhooks.ts';
 
 /**
  * What these routes need of the Worker's environment (wrangler.jsonc, and the secrets): comandes's webhook secret
@@ -128,8 +132,10 @@ interface VerifiedOrderWebhook {
 }
 
 /**
- * An order webhook, read: dropped when a duplicate or stale (per order, whichever environment sent it), else recorded,
- * and its push sent after the answer; one from the environment the current Game's link isn't on is logged.
+ * An order webhook, read: dropped when a duplicate or stale (per order, whichever environment sent it), else recorded;
+ * one from the environment the current Game's link isn't on is logged. For an order whose customer has phones following
+ * it, the push is decided before the answer (order-parts.ts: from comandes's order with its lines, read with the secret
+ * key, else from the webhook's summary) and sent after it.
  */
 async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: ExecutionContext, { hook, environment, nowMs }: VerifiedOrderWebhook): Promise<Response> {
   const { type, timestamp, eventId, seq, data } = hook;
@@ -141,19 +147,77 @@ async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: Executi
   if (recorded.outcome !== 'new') return json({ ok: true, environment, skipped: recorded.outcome });
   ctx.waitUntil(logIfNotCurrent(env, `${type} ${order.id}`, environment, nowMs));
 
+  // Nobody follows a member's order, and an order nobody follows needs no reading nor deciding.
+  const links = order.customerId === undefined ? [] : await store.linksOf(eventId, order.customerId, nowMs);
+  if (links.length === 0) return json({ ok: true, environment, push: null });
+
   const atMs = Date.parse(timestamp);
-  const wanted = pushFor(type, order, recorded.before);
-  const push = wanted !== null && stillWorthPushing(wanted, atMs, nowMs) && order.customerId !== undefined ? wanted : null;
+  const worth = (status: OrderPushStatus) => stillWorthPushing(status, atMs, nowMs);
+  const picture = await pictureFor(env, { type, eventId, order, environment, summary: pictureOfSummary(type, order, seq), nowMs });
+  let told = recorded.told;
+  let push: PartPush | null = null;
+  // A compare-and-set: should another webhook of this order keep its memory between the read and the write, read again.
+  for (let attempt = 0; attempt < MEMORY_ATTEMPTS; attempt++) {
+    const decision = decide(told.memory, picture, worth);
+    if (decision.memory === null) break;
+    if (await store.savePushMemory(order.id, told, decision.memory)) {
+      push = decision.push;
+      break;
+    }
+    told = await store.toldOf(order.id);
+  }
   if (push !== null) {
-    const origin = new URL(request.url).origin;
+    const work: OrderPushWork = { type, eventId, order, number: picture.number, push, atMs, origin: new URL(request.url).origin, links };
     ctx.waitUntil(
-      pushOrder(env, store, { type, eventId, order, push, atMs, origin }).catch((error: unknown) => {
+      pushOrder(env, store, work).catch((error: unknown) => {
         console.error(`${type} ${order.id}: ${String(error)}`);
       }),
     );
   }
-  return json({ ok: true, environment, push });
+  return json({ ok: true, environment, push: push?.status ?? null });
 }
+
+/** How often a webhook tries to keep its order's memory while other webhooks of the order keep theirs at the same time. */
+const MEMORY_ATTEMPTS = 3;
+
+interface PictureInput {
+  type: OrderWebhookType;
+  eventId: string;
+  order: OrderSummary;
+  environment: ComandesEnvironment;
+  summary: OrderPicture;
+  nowMs: number;
+}
+
+/**
+ * The order as the push decides on it: comandes's order with its lines, read with the secret key, for an open order
+ * (placed or ready) of the current Game's event and environment (whose link has the client key); else, or when the read
+ * fails (logged), the webhook's summary. A closed order's push (cancelled, handed over) needs no lines.
+ */
+async function pictureFor(env: OrderingPushEnv, { type, eventId, order, environment, summary, nowMs }: PictureInput): Promise<OrderPicture> {
+  if (order.status !== 'placed' && order.status !== 'ready') return summary;
+  const secretKey = comandesSecret(env, environment, 'secretKey');
+  if (secretKey === null || !isSecretKey(secretKey)) return summary;
+  let current: ComandesEventRef | null;
+  try {
+    current = await readCurrentEvent(env, nowMs);
+  } catch (error) {
+    console.error(`${type} ${order.id}: the current event could not be read, so the push goes by the webhook alone: ${errorText(error)}`);
+    return summary;
+  }
+  const devHosts = devHostsOf(env);
+  if (current?.eventId !== eventId || environmentOf(current.apiBase, devHosts) !== environment || !isClientKey(current.clientKey)) return summary;
+  const target = { apiBase: current.apiBase, eventId, orderId: order.id };
+  const read = await readOrder(fetch, target, { clientKey: current.clientKey, secretKey }, ORDER_PUSHES.orderReadTimeoutMs, devHosts);
+  if (!read.ok) {
+    console.error(`${type} ${order.id}: comandes's order could not be read, so the push goes by the webhook alone: ${read.error}`);
+    return summary;
+  }
+  // The order as comandes has it now: at least as new as the webhook, else the webhook says more.
+  return read.order.seq >= summary.seq ? pictureOfOrder(read.order) : summary;
+}
+
+const isClientKey = (value: string): value is ClientKey => value.startsWith('cpk_');
 
 /**
  * Logs a webhook signed by the environment the current Game's link isn't on (or while ordering is off): it was still
@@ -174,47 +238,55 @@ interface OrderPushWork {
   type: OrderWebhookType;
   eventId: string;
   order: OrderSummary;
-  push: OrderPushStatus;
+  number: number | null;
+  push: PartPush;
   atMs: number;
   origin: string;
+  /** The phones following the order's customer. */
+  links: readonly PushLink[];
 }
 
-/** After the answer: the push to every phone following the order's customer, and what the services said. */
+/**
+ * After the answer: the push to every phone following the order's customer, and what the services said. A quiet update
+ * goes to no Apple endpoint: WebKit ignores `tag` (https://webkit.org/b/258922), so on an iPhone it would replace
+ * nothing and only add a notification.
+ */
 async function pushOrder(env: OrderingPushEnv, store: PushStore, work: OrderPushWork): Promise<void> {
   const { order, push } = work;
   const vapid = await vapidSigner(env);
-  if (vapid === null || order.customerId === undefined) return;
-  const links = await store.linksOf(work.eventId, order.customerId, Date.now());
+  if (vapid === null) return;
+  const links = push.ring ? work.links : work.links.filter((link) => !ignoresTags(link.endpoint));
   if (links.length === 0) return;
   const message = buildOrderPush(
-    { status: push, eventId: work.eventId, orderId: order.id, number: order.number ?? null, handover: pushHandover(order.handover.kind), atMs: work.atMs },
+    {
+      status: push.status,
+      eventId: work.eventId,
+      orderId: order.id,
+      number: work.number,
+      handover: pushHandover(order.handover.kind),
+      atMs: work.atMs,
+      ring: push.ring,
+      ...(push.parts === undefined ? {} : { parts: push.parts }),
+    },
     work.origin,
     env.EDITION,
   );
-  const options = { ttlSec: ORDER_PUSHES.ttlSec[push], urgency: ORDER_PUSHES.urgency[push], topic: await pushTopic(order.id) };
+  const options = { ttlSec: ORDER_PUSHES.ttlSec[push.status], urgency: ORDER_PUSHES.urgency[push.status], topic: await pushTopic(order.id) };
   const text = JSON.stringify(message);
   // Settled one by one: one phone's push failing in any way never keeps the others' from going out or being noted.
   const results = await Promise.allSettled(links.map(async (link): Promise<[PushLink, PushResult]> => [link, await sendPush(link, text, options, vapid)]));
   const reached: PushLink[] = [];
   for (const settled of results) {
     if (settled.status === 'rejected') {
-      console.error(`push ${push} for ${order.id}: ${String(settled.reason)}`);
+      console.error(`push ${push.status} for ${order.id}: ${String(settled.reason)}`);
       continue;
     }
     const [link, result] = settled.value;
     if (result.outcome === 'sent') reached.push(link);
-    else console.log(`push ${push} for ${order.id}: ${result.outcome} (${result.status === null ? 'no answer' : String(result.status)})`);
+    else console.log(`push ${push.status} for ${order.id}: ${result.outcome} (${result.status === null ? 'no answer' : String(result.status)})`);
     if (result.outcome === 'gone' || result.outcome === 'invalid') await store.removeSubscription(link.subId);
   }
   await store.touch(reached, Date.now());
-}
-
-/**
- * How the push says to get the order. A handover kind this cloud doesn't know yet reads as a pickup («Passa a la barra»):
- * the order is ready either way, and the bar is where a customer can always ask.
- */
-function pushHandover(kind: OrderSummary['handover']['kind']): OrderPushHandover {
-  return kind === 'unknown' ? 'pickup' : kind;
 }
 
 function isOrderWebhookType(type: string): type is OrderWebhookType {
@@ -317,7 +389,7 @@ async function currentProofKey(env: OrderingPushEnv, eventId: string, nowMs: num
 function readCurrentEvent(env: OrderingPushEnv, nowMs: number): Promise<ComandesEventRef | null> {
   return currentEvent.get(nowMs, async () => {
     const config = await new PublicConfigStore(env.ORDERING_DB).read();
-    return config?.enabled === true ? { eventId: config.eventId, apiBase: config.apiBase } : null;
+    return config?.enabled === true ? { eventId: config.eventId, apiBase: config.apiBase, clientKey: config.clientKey } : null;
   });
 }
 

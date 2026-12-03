@@ -59,3 +59,12 @@ export function pushServiceOf(endpoint: string): PushService | null {
 export function isAllowedPushEndpoint(endpoint: string): boolean {
   return pushServiceOf(endpoint) !== null;
 }
+
+/**
+ * Whether the endpoint's browser ignores a notification's `tag` (WebKit: https://webkit.org/b/258922; MDN's
+ * compatibility data: Safari «can be set, but has no effect»): a push there never replaces the order's notification,
+ * it adds one, so a quiet update isn't sent there.
+ */
+export function ignoresTags(endpoint: string): boolean {
+  return pushServiceOf(endpoint)?.name === 'Apple';
+}

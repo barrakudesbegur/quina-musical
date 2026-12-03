@@ -5,7 +5,11 @@
 // ordered opens its order with notifications already allowed, and «Avisa'm» turns on by itself: its subscription, with
 // comandes's customer proof, goes to the cloud (201), which refuses a forged proof (403). The bar makes the order
 // ready: the mock's webhook reaches the cloud, which decides the «ready» push. The worker then gets that push and
-// shows it (nothing while the page is on screen), and the notification's page (/26/?order=<id>) opens the order.
+// shows it (nothing while the page is on screen), and the notification's page (/26/?order=<id>) opens the order. Then
+// an order in parts (comandes ADR 0010): the bar makes the beer ready, hands it over, then makes the bikini ready and
+// hands it over; the cloud reads the order with its secret key at each of the mock's webhooks and decides a ring for
+// the part ready, a quiet update once it's collected, the whole order's «ready» for the rest, and nothing at the last
+// handover; the worker shows the ring, and the quiet update replaces it under the same tag, with no sound.
 //
 // Headless Chrome has no push service: its pushManager.subscribe refuses («Registration failed - permission denied»
 // with notifications granted), so the page's PushManager is a stand-in at the browser's boundary (a real P-256 key, an
@@ -98,14 +102,14 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
 
   // The push, as the cloud built it, delivered to the worker as the push service would (DevTools, from a page's session).
   const message = buildOrderPush({ status: 'ready', eventId: SEED.eventId, orderId: placed.order.id, number: placed.order.number ?? null, handover: 'pickup', atMs: Date.now() }, origin, '26');
-  const deliver = async (from: Page): Promise<void> => {
+  const deliver = async (from: Page, data: unknown = message): Promise<void> => {
     const cdp = await context.newCDPSession(from);
     const registrations: { registrationId: string; scopeURL: string }[] = [];
     cdp.on('ServiceWorker.workerRegistrationUpdated', (event: { registrations: { registrationId: string; scopeURL: string }[] }) => registrations.push(...event.registrations));
     await cdp.send('ServiceWorker.enable');
     await expect.poll(() => registrations.some((r) => r.scopeURL === `${origin}/`)).toBe(true);
     const registrationId = registrations.find((r) => r.scopeURL === `${origin}/`)?.registrationId ?? '';
-    await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: JSON.stringify(message) });
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: JSON.stringify(data) });
   };
   const notifications = async () => {
     const worker = context.serviceWorkers().find((w) => w.url() === `${origin}/player-sw.js`);
@@ -156,5 +160,47 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
   await expect(blank.getByTestId('order-status')).toHaveText(`Llesta! Passa a la barra i digues el ${n}.`, { timeout: 30_000 });
   await blank.waitForTimeout(600);
   await shot(blank, '390-31-push-opens-the-order');
+
+  // An order in parts, by the same customer (the phone follows the customer, so every order of theirs pushes).
+  await blank.goto('about:blank');
+  await expect.poll(windows, { timeout: 10_000 }).toBe(0);
+  const bikini = await bar.entry('Bikini');
+  const parts = await bar.place([{ entry: beer, quantity: 1 }, { entry: bikini, quantity: 1 }], { token: customer.token });
+  const { lines } = parts.order as unknown as { lines: { id: string; productName: string }[] };
+  const [beerLine, bikiniLine] = lines;
+  if (!beerLine || !bikiniLine) throw new Error('the order in parts has no two lines');
+  const decided = (type: string, push: string | null) =>
+    expect.poll(() => hookAnswer(parts.order.id, type), { timeout: 20_000 }).toMatchObject({ status: 200, body: { ok: true, push } });
+  await bar.step(parts.order.id, 'ready', { lineIds: [beerLine.id] });
+  await decided('order.updated', 'partReady');
+  await bar.step(parts.order.id, 'handed-over', { lineIds: [beerLine.id] });
+  await decided('order.updated', 'partWithYou');
+  await bar.step(parts.order.id, 'ready', { lineIds: [bikiniLine.id] });
+  await decided('order.ready', 'ready');
+  await bar.step(parts.order.id, 'handed-over', { lineIds: [bikiniLine.id] });
+  await decided('order.handed_over', null);
+
+  // The ring and the quiet update the cloud built for the first two, as the push service would deliver them: one
+  // notification for the order, its words replaced, the second silent.
+  const partsNumber = parts.order.number ?? null;
+  const partPush = (status: 'partReady' | 'partWithYou', ring: boolean, partsNames: { now: string[]; later: string[] }) =>
+    buildOrderPush({ status, eventId: SEED.eventId, orderId: parts.order.id, number: partsNumber, handover: 'pickup', atMs: Date.now(), ring, parts: partsNames }, origin, '26');
+  const orderNotes = async () => {
+    const worker = context.serviceWorkers().find((w) => w.url() === `${origin}/player-sw.js`);
+    if (!worker) return null;
+    return worker.evaluate(async (tag) => {
+      const scope = self as unknown as { registration: ServiceWorkerRegistration };
+      return (await scope.registration.getNotifications({ tag })).map((note) => ({ title: note.title, body: note.body, silent: note.silent === true, renotify: (note as Notification & { renotify?: boolean }).renotify === true }));
+    }, `order-${parts.order.id}`);
+  };
+  const pn = String(partsNumber);
+  await deliver(blank, partPush('partReady', true, { now: [beerLine.productName], later: [bikiniLine.productName] }));
+  await expect
+    .poll(orderNotes, { timeout: 20_000 })
+    .toEqual([{ title: `La ${pn}: passa a recollir`, body: `${beerLine.productName}. ${bikiniLine.productName}: t'avisarem.`, silent: false, renotify: true }]);
+  await deliver(blank, partPush('partWithYou', false, { now: [], later: [bikiniLine.productName] }));
+  await expect
+    .poll(orderNotes, { timeout: 20_000 })
+    .toEqual([{ title: `La ${pn}: ja en tens una part`, body: `${bikiniLine.productName}: t'avisarem.`, silent: true, renotify: false }]);
   await context.close();
 });

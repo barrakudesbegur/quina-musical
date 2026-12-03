@@ -4,6 +4,7 @@
 // read and wrote (the tests count the rows an order writes).
 import { z } from 'zod';
 import { ORDER_STATUSES, type OrderStatus } from '../../../../packages/comandes/index.ts';
+import { PushMemorySchema, type PushMemory } from './order-parts.ts';
 import { ORDER_PUSHES } from './push-config.ts';
 
 /** One phone following one customer at one comandes event. */
@@ -30,15 +31,25 @@ export interface OrderUpdate {
   atMs: number;
 }
 
-/** A webhook to act on, with the order's status before it (null: the first heard of it); or one to drop. */
-export type RecordedUpdate = { outcome: 'new'; before: OrderStatus | null } | { outcome: 'duplicate' | 'stale' };
+/**
+ * A webhook to act on, with the order's status before it (null: the first heard of it) and what its phones were told
+ * (null: nothing yet); or one to drop.
+ */
+export type RecordedUpdate = { outcome: 'new'; before: OrderStatus | null; told: Told } | { outcome: 'duplicate' | 'stale' };
+
+/** What an order's phones were told, as stored: the seq it was kept at (null: never), and the memory (null: none readable). */
+export interface Told {
+  seq: number | null;
+  memory: PushMemory | null;
+}
 
 /** A new link, a renewed one, a new one that freed the customer's link used longest ago (at the cap), or none: the phone follows too many customers. */
 export type AddLinkOutcome = 'added' | 'renewed' | 'replacedOldest' | 'tooManyForSubscription';
 
 /** A status as recordOrderUpdate stored it: one of comandes's, or 'unknown' for one this cloud doesn't know yet. */
 const StoredStatus = z.enum([...ORDER_STATUSES, 'unknown']);
-const ReturnedBefore = z.object({ prev_status: StoredStatus.nullable() });
+const StoredTold = z.object({ push_seq: z.int().nullable(), push_memory: z.string().nullable() });
+const ReturnedBefore = StoredTold.extend({ prev_status: StoredStatus.nullable() });
 const KnownSeq = z.object({ seq: z.int() });
 const LinkRow = z.object({
   event_id: z.string(),
@@ -79,15 +90,38 @@ export class PushStore {
            updated_at = excluded.updated_at
          WHERE excluded.seq > orders.seq
             OR (excluded.seq = orders.seq AND NOT EXISTS (SELECT 1 FROM json_each(orders.hook_ids) WHERE json_each.value = ?4))
-         RETURNING prev_status`,
+         RETURNING prev_status, push_seq, push_memory`,
       )
       .bind(update.orderId, update.eventId, update.seq, update.hookId, update.status, update.atMs)
       .run();
     const [row] = returned.results;
-    if (row !== undefined) return { outcome: 'new', before: ReturnedBefore.parse(row).prev_status };
+    if (row !== undefined) {
+      const returned = ReturnedBefore.parse(row);
+      return { outcome: 'new', before: returned.prev_status, told: toldOf(returned) };
+    }
     const { results } = await this.db.prepare('SELECT seq FROM orders WHERE order_id = ?1').bind(update.orderId).run();
     const [known] = results;
     return { outcome: known !== undefined && KnownSeq.parse(known).seq > update.seq ? 'stale' : 'duplicate' };
+  }
+
+  /** What an order's phones were told (nothing, when the cloud has no record of the order). */
+  async toldOf(orderId: string): Promise<Told> {
+    const { results } = await this.db.prepare('SELECT push_seq, push_memory FROM orders WHERE order_id = ?1').bind(orderId).run();
+    const [row] = results;
+    return row === undefined ? { seq: null, memory: null } : toldOf(StoredTold.parse(row));
+  }
+
+  /**
+   * Keeps what an order's phones are told, if nobody kept another memory since `told` was read (a compare-and-set on
+   * push_seq, in one statement), and only for a newer seq: whether it was kept. Only the caller that keeps it sends its
+   * push, so two webhooks decided at once never both ring. 1 row written (no index covers these columns).
+   */
+  async savePushMemory(orderId: string, told: Told, memory: PushMemory): Promise<boolean> {
+    const { meta } = await this.db
+      .prepare('UPDATE orders SET push_seq = ?2, push_memory = ?3 WHERE order_id = ?1 AND push_seq IS ?4 AND ?2 > COALESCE(?4, -1)')
+      .bind(orderId, memory.seq, JSON.stringify(memory), told.seq)
+      .run();
+    return meta.changes === 1;
   }
 
   /** The phones following a customer at an event, used within the idle time. */
@@ -186,5 +220,16 @@ export class PushStore {
       this.db.prepare('DELETE FROM orders WHERE updated_at <= ?1').bind(nowMs - ORDER_PUSHES.orderMemoryMs),
     ]);
     return { links: links?.meta.changes ?? 0, orders: orders?.meta.changes ?? 0 };
+  }
+}
+
+/** A stored memory, read back; one this code can't read counts as none (the next push then rings, never stays silent). */
+function toldOf(row: z.infer<typeof StoredTold>): Told {
+  if (row.push_memory === null) return { seq: row.push_seq, memory: null };
+  try {
+    const parsed = PushMemorySchema.safeParse(JSON.parse(row.push_memory));
+    return { seq: row.push_seq, memory: parsed.success ? parsed.data : null };
+  } catch {
+    return { seq: row.push_seq, memory: null };
   }
 }

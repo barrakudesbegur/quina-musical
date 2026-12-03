@@ -3,10 +3,14 @@
 // while ordering is off. Kept in the Worker isolate's memory for currentEventTtlMs, so a flood of subscriptions (and
 // webhooks) reads D1 once per isolate that often, and a new event (the Assaig's, then the night's) is taken within it.
 
-/** The current Game's comandes event, and the API base of its link (link.ts environmentOf names its environment). */
+/**
+ * The current Game's comandes event, the API base of its link (link.ts environmentOf names its environment) and its
+ * client key (`cpk_…`, which the order read sends beside the secret key).
+ */
 export interface ComandesEventRef {
   eventId: string;
   apiBase: string;
+  clientKey: string;
 }
 
 /** Reads the current event (null: ordering off); throws when D1 fails. */

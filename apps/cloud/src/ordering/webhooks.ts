@@ -1,22 +1,14 @@
 // What the cloud does with one of comandes's webhooks: which of comandes's environments signed it (verifyFromEither),
-// and, for an order webhook verified, new and in order, which push it sends the phones that follow the order's
-// customer, if any. Pure.
-//
-// Pushes (comandes's domain.md › Notifications: the customer hears «ready», «on its way» and a cancellation):
+// and whether a push is still worth sending for a change made then (stillWorthPushing). Pure. Which push an order's
+// change sends is order-parts.ts's (orders arrive in parts, comandes ADR 0010):
 // - order.ready → «ready» (pickup: come to the bar; delivery: a waiter will bring it, no sooner than order.taken says);
 // - order.taken → «on its way» (a member took a ready delivery);
 // - order.cancelled → «cancelled» (the bar's reason stays in the app);
-// - an order back to placed after it was ready (a station undid «ready»; comandes sends it as order.updated, «any other
-//   change», or order.placed) → «preparing», so the ready notification is replaced and nobody walks to the bar for
-//   nothing. A first order.placed pushes nothing: the phone placed it and shows it.
-// - order.handed_over, order.payment_updated, order.expired and any other order.updated push nothing: the customer is
-//   at the bar, it's money, or nothing the customer waits for.
-// Orders are handed over in parts (comandes ADR 0010, 3 Dec): a part ready, ready no more or handed over while more is
-// to come is order.updated with the order still placed or ready, and pushes nothing (placed after placed, ready after
-// ready); a delivery taken while only a part is ready is order.taken on a placed order, and pushes nothing either. Only
-// the whole order's moves push, each once: comandes sends order.ready / order.handed_over alone when a part's change
-// moves the whole order. A delivery taken again for the rest after a part was brought pushes «on its way» again.
-import type { OrderStatus, OrderSummary, OrderWebhookType } from '../../../../packages/comandes/index.ts';
+// - a pickup's part ready, a delivery's part taken → the part's push, naming the products; a part handed over with more
+//   to come → a quiet update; something made not ready again → «preparing» (or a quiet update to what's still true);
+// - order.handed_over (the last part), order.payment_updated, order.expired, a first order.placed → nothing.
+// A part's moves come as order.updated (placed after placed, ready after ready) or order.taken on a placed order, whose
+// summary has no lines: the cloud reads the order (comandes.ts readOrder) to tell them apart.
 import { verifyWebhook, type WebhookHeaders, type WebhookRefusal } from '../../../../packages/comandes/webhooks.ts';
 import type { OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 import { ORDER_PUSHES } from './push-config.ts';
@@ -46,29 +38,6 @@ export async function verifyFromEither({ headers, body, secrets, nowSec }: Verif
   }
   const [only] = reasons;
   return { ok: false, reason: reasons.size === 1 && only !== undefined ? only : 'badSignature' };
-}
-
-/** The push a new webhook sends, given the order's status before it (null: the cloud hadn't heard of the order). */
-export function pushFor(type: OrderWebhookType, order: OrderSummary, before: OrderStatus | null): OrderPushStatus | null {
-  switch (type) {
-    case 'order.ready':
-      return order.status === 'ready' ? 'ready' : null;
-    case 'order.taken':
-      return order.status === 'ready' ? 'onItsWay' : null;
-    case 'order.cancelled':
-      return order.status === 'cancelled' ? 'cancelled' : null;
-    case 'order.placed':
-    case 'order.updated':
-      return order.status === 'placed' && before === 'ready' ? 'preparing' : null;
-    case 'order.handed_over':
-    case 'order.payment_updated':
-    case 'order.expired':
-      return null;
-    default: {
-      const unknown: never = type;
-      throw new Error(`no push rule for ${String(unknown)}`);
-    }
-  }
 }
 
 /** Whether a change made at `atMs` is still worth pushing at `nowMs`: within its push's TTL (an hour for «ready»). */

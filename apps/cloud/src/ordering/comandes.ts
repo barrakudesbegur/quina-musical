@@ -1,13 +1,15 @@
 // The cloud's requests to comandes (D401, D403), through packages/comandes's client: the integration PATCH that sets a
 // card entry's price and availability (`updateMenuEntry`), the event's menu (`getMenu`: each card entry's variant,
-// which the PATCH's price names), and the event's public info (`getEvent`), which Admin shows to check which event a
-// Game points at (D404: «Assaig» or the Quina's). Runs in the Worker and in Node.
+// which the PATCH's price names), the event's public info (`getEvent`), which Admin shows to check which event a
+// Game points at (D404: «Assaig» or the Quina's), and one order with its lines (`getOrder` with the secret key, whose
+// `orders` scope reads the orders placed through quina's API client), which an order push in parts names. Runs in the
+// Worker and in Node.
 //
 // The client answers Results; this file turns them into what the sync keeps (RequestOutcome): the HTTP status, one
 // line of error for Admin, whether the failure may pass by itself, and comandes's `Retry-After`. The client reads the
 // body only, so each call goes through a fetch that also notes the answer's status and `Retry-After`, and what was
 // thrown when nothing came back.
-import { createComandesClient, type ClientKey, type ComandesClient, type ComandesError, type MenuEntryPatch, type Problem, type SecretKey } from '../../../../packages/comandes/index.ts';
+import { createComandesClient, type ClientKey, type ComandesClient, type ComandesError, type MenuEntryPatch, type Order, type Problem, type SecretKey } from '../../../../packages/comandes/index.ts';
 import { ORDERING } from './config.ts';
 import { apiBaseProblem } from './link.ts';
 
@@ -83,6 +85,22 @@ export async function eventName(fetchFn: FetchFn, apiBase: string, eventId: stri
   const event = await client.getEvent({ eventId });
   if (event.ok) return { ok: true, name: event.value.name };
   return { ok: false, error: failure(event.error, seen, 'an event').error };
+}
+
+export type OrderRead = { ok: true; order: Order } | { ok: false; error: string };
+
+/**
+ * One order with its lines: `GET {apiBase}/events/{eventId}/orders/{orderId}` with the secret key, never redirected
+ * (the key goes only to comandes) nor sent to an API base the link's check refuses. comandes answers 404 for an order
+ * not placed through quina's client (the bar's), and 403 when the key lacks the `orders` scope.
+ */
+export async function readOrder(fetchFn: FetchFn, target: { apiBase: string; eventId: string; orderId: string }, keys: Keys & { secretKey: SecretKey }, timeoutMs: number, devHosts: boolean): Promise<OrderRead> {
+  const refused = apiBaseProblem(target.apiBase, devHosts);
+  if (refused !== null) return { ok: false, error: clip(`not sent: ${target.apiBase}: ${refused}`) };
+  const { client, seen } = clientFor(fetchFn, target.apiBase, keys.clientKey);
+  const result = await client.getOrder({ eventId: target.eventId, orderId: target.orderId, auth: keys.secretKey, redirect: 'manual', timeoutMs });
+  if (result.ok) return { ok: true, order: result.value };
+  return { ok: false, error: failure(result.error, seen, 'an order').error };
 }
 
 /** What one call's answer said beyond its body (the client reads only that), or what was thrown when none came. */

@@ -2,8 +2,9 @@
 // (tools/comandes-mock) as its comandes. Admin saves the Game's link to the mock's event; the laptop's journal goes
 // through a round, and each window lands on the mock's two card entries (their price and availability, as phones read
 // the menu); then an order is placed at the mock and made ready through its control API, and the mock's signed
-// webhooks reach /hooks/comandes, which takes each one and decides the «ready» push. The push itself (to a push
-// service) is test/worker/ordering-push.test.ts's: a dev server can't reach a fake one.
+// webhooks reach /hooks/comandes, which takes each one (no phone follows that customer here, so no push is decided: a
+// dev server can't reach a fake push service, and the pushes are test/worker/ordering-push.test.ts's and the e2e's
+// h-push.spec.ts's). The cloud's read of an order in parts with the secret key is checked against the mock.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,6 +17,8 @@ import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SEED } from '../../../../tools/comand
 import { startMock, type MockServer } from '../../../../tools/comandes-mock/server.ts';
 import { freePort, startDevServer, type DevServer } from '../../loadtest/dev-server.ts';
 import type { OrderingStatus } from '../../src/ordering/api.ts';
+import { readOrder } from '../../src/ordering/comandes.ts';
+import { pictureOfOrder } from '../../src/ordering/order-parts.ts';
 import { generateVapidKeys } from '../../src/ordering/push-crypto.ts';
 import { NIGHT_PLAN, nightJournal } from '../support/night-plan.ts';
 import { savePlan } from '../support/plan.ts';
@@ -180,7 +183,7 @@ describe('the cloud against the local comandes', () => {
     }
   });
 
-  it('takes the mock’s signed webhooks: the menu changes ignored, an order made ready decides its «ready» push', async () => {
+  it('takes the mock’s signed webhooks: the menu changes ignored, an order’s acknowledged; and reads an order in parts with the secret key', async () => {
     const menu = await client().getMenu({ eventId: SEED.eventId });
     assert.ok(menu.ok);
     const water = menu.value.entries.find((e) => e.name === 'Aigua');
@@ -206,12 +209,47 @@ describe('the cloud against the local comandes', () => {
     assert.deepEqual(deliveries.filter((d) => d.status !== 'delivered'), [], 'every webhook was taken');
     // The card entries' PATCHes came back as menu.entry_updated: nothing to do, acknowledged.
     assert.ok(answers.some((a) => a.type === 'menu.entry_updated' && a.status === 200 && JSON.stringify(a.body) === JSON.stringify({ ok: true, environment: 'staging', ignored: 'menu.entry_updated' })));
-    // The order: placed pushes nothing (the phone placed it), ready decides the «ready» push for its customer's phones.
+    // The order: taken, and nothing decided, as no phone follows its customer.
     assert.deepEqual(
       answers.filter((a) => a.type.startsWith('order.')).map((a) => [a.type, a.status, a.body]),
       [
         ['order.placed', 200, { ok: true, environment: 'staging', push: null }],
-        ['order.ready', 200, { ok: true, environment: 'staging', push: 'ready' }],
+        ['order.ready', 200, { ok: true, environment: 'staging', push: null }],
+      ],
+    );
+
+    // An order in parts, as the cloud reads it for a push (comandes.ts readOrder, with the secret key): a beer ready
+    // and handed over, the bikini still being made.
+    const bikini = menu.value.entries.find((e) => e.name === 'Bikini');
+    const beer = menu.value.entries.find((e) => e.name === 'Birra');
+    assert.ok(bikini?.variants[0] !== undefined && beer?.variants[0] !== undefined, 'the mock sells beer and bikinis');
+    const inParts = await client().createOrder({
+      eventId: SEED.eventId,
+      idempotencyKey: crypto.randomUUID(),
+      order: {
+        lines: [
+          { kind: 'menuEntry', menuEntryId: beer.id, variantId: beer.variants[0].id, optionIds: [], quantity: 1 },
+          { kind: 'menuEntry', menuEntryId: bikini.id, variantId: bikini.variants[0].id, optionIds: [], quantity: 1 },
+        ],
+        handover: { kind: 'pickup' },
+        paymentChoice: 'atHandover',
+        expectedTotalCents: beer.variants[0].priceCents + bikini.variants[0].priceCents,
+      },
+    });
+    assert.ok(inParts.ok);
+    const beerLine = inParts.value.order.lines[0];
+    assert.ok(beerLine?.kind === 'menuEntry');
+    for (const step of ['ready', 'handed-over']) {
+      const stepped = await fetch(`${mock.origin}/_mock/orders/${inParts.value.order.id}/${step}`, { method: 'POST', body: JSON.stringify({ lineIds: [beerLine.id] }) });
+      assert.equal(stepped.status, 200, step);
+    }
+    const read = await readOrder(fetch, { apiBase: `${mock.origin}/v1`, eventId: SEED.eventId, orderId: inParts.value.order.id }, { clientKey: MOCK_CLIENT_KEY, secretKey: MOCK_SECRET_KEY }, 4_000, true);
+    assert.ok(read.ok, read.ok ? '' : read.error);
+    assert.deepEqual(
+      pictureOfOrder(read.order).lines?.map((l) => [l.name, l.stage]),
+      [
+        [beerLine.productName, 'withYou'],
+        [bikini.name, 'making'],
       ],
     );
   });

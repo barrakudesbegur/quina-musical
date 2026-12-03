@@ -10,11 +10,33 @@ export const ORDER_PUSHES = Object.freeze({
   /**
    * How long a push service keeps each push for a phone that is offline (RFC 8030 §5.2 TTL), and also the oldest
    * change worth pushing at all: a webhook comandes retried for longer than this (an outage) updates the cloud's
-   * record but pushes nothing stale. «Ready» stays worth knowing for an hour; «on its way» is soon past.
+   * record but pushes nothing stale. «Ready» (a part ready included) stays worth knowing for an hour; «on its way»
+   * and a quiet update are soon past.
    */
-  ttlSec: Object.freeze({ ready: 60 * 60, onItsWay: 15 * 60, cancelled: 60 * 60, preparing: 15 * 60 } satisfies Record<OrderPushStatus, number>),
-  /** «Ready» and «on its way» are what the customer waits for; the rest can wait for a phone's next wake. */
-  urgency: Object.freeze({ ready: 'high', onItsWay: 'high', cancelled: 'normal', preparing: 'normal' } satisfies Record<OrderPushStatus, PushUrgency>),
+  ttlSec: Object.freeze({
+    ready: 60 * 60,
+    onItsWay: 15 * 60,
+    cancelled: 60 * 60,
+    preparing: 15 * 60,
+    partReady: 60 * 60,
+    partOnItsWay: 15 * 60,
+    partWithYou: 15 * 60,
+  } satisfies Record<OrderPushStatus, number>),
+  /** «Ready» and «on its way», whole or a part, are what the customer waits for; the rest can wait for a phone's next wake. */
+  urgency: Object.freeze({
+    ready: 'high',
+    onItsWay: 'high',
+    cancelled: 'normal',
+    preparing: 'normal',
+    partReady: 'high',
+    partOnItsWay: 'high',
+    partWithYou: 'normal',
+  } satisfies Record<OrderPushStatus, PushUrgency>),
+  /**
+   * How long the webhook waits for comandes's order (`GET …/orders/{id}` with the secret key, for its lines) before
+   * deciding from the webhook's summary alone: comandes wants an answer within 10 s.
+   */
+  orderReadTimeoutMs: 4_000,
   /** How long each VAPID token is valid (RFC 8292: at most 24 h). One is signed per push service per send. */
   vapidLifetimeSec: 12 * 60 * 60,
   /** One push service request, before it counts as failed. */

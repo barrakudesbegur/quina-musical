@@ -33,11 +33,13 @@ beforeAll(async () => {
     .run();
 });
 
-/** The push services: every push is taken (201) and counted. */
+/** The push services: every push is taken (201) and counted. comandes's API (the order read) knows no order: 404. */
 const pushed: string[] = [];
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation((input: RequestInfo | URL) => {
-    pushed.push(new Request(input).url);
+    const url = new Request(input).url;
+    if (url.startsWith('https://comandes.barrakudesbegur.org/') || url.startsWith('https://comandes-staging.barrakudesbegur.org/')) return Promise.resolve(new Response(null, { status: 404 }));
+    pushed.push(url);
     return Promise.resolve(new Response(null, { status: 201 }));
   });
 });

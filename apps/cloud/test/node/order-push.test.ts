@@ -7,12 +7,11 @@ import { buildOrderPush, orderPushPath, readOrderPush, type OrderPushInput } fro
 import { ORDER_PUSHES } from '../../src/ordering/push-config.ts';
 import { CurrentEvent, type ComandesEventRef } from '../../src/ordering/current-event.ts';
 import { base64UrlEncode, generateVapidKeys, importVapidKey, isOnCurve } from '../../src/ordering/push-crypto.ts';
-import { isAllowedPushEndpoint, pushServiceOf } from '../../src/ordering/push-endpoints.ts';
+import { ignoresTags, isAllowedPushEndpoint, pushServiceOf } from '../../src/ordering/push-endpoints.ts';
 import { outcomeOf, pushTopic, sendPush, type SendDeps, type VapidSigner } from '../../src/ordering/push-send.ts';
 import { addressKey, KeyedRate } from '../../src/ordering/subscriptions-rate.ts';
-import { pushFor, stillWorthPushing, verifyFromEither } from '../../src/ordering/webhooks.ts';
+import { stillWorthPushing, verifyFromEither } from '../../src/ordering/webhooks.ts';
 import { signWebhook } from '../../../../packages/comandes/webhooks.ts';
-import type { OrderSummary } from '../../../../packages/comandes/index.ts';
 import { fakeBrowser } from '../support/push-browser.ts';
 
 const ORIGIN = 'https://quina.barrakudesbegur.org';
@@ -29,6 +28,7 @@ describe('buildOrderPush', () => {
         lang: 'ca',
         tag: 'order-ord_01JABC',
         renotify: true,
+        silent: false,
         timestamp: base.atMs,
         data: { v: 1, status: 'ready', eventId: 'evt_1', orderId: 'ord_01JABC', number: 12, url: '/26/?order=ord_01JABC' },
       },
@@ -51,6 +51,28 @@ describe('buildOrderPush', () => {
     assert.deepEqual(text({ status: 'cancelled', number: null }), ["La teva comanda s'ha cancel·lat", 'Obre-la per veure-ho']);
   });
 
+  it('says an order in parts with its products’ names, colon forms that agree with no gender, and the whole’s words without them', () => {
+    const text = (input: Partial<OrderPushInput>) => {
+      const { title, body } = buildOrderPush({ ...base, ...input }, ORIGIN, '26').notification;
+      return [title, body];
+    };
+    const parts = { now: ['Cervesa'], later: ['Bikini'] };
+    assert.deepEqual(text({ status: 'partReady', parts }), ['La 12: passa a recollir', "Cervesa. Bikini: t'avisarem."]);
+    assert.deepEqual(text({ status: 'partReady', parts: { now: ['Cervesa', 'Aigua'], later: ['Bikini', 'Patates xips', 'Crispetes'] } }), ['La 12: passa a recollir', "Cervesa i Aigua. Bikini i 2 més: t'avisarem."]);
+    assert.deepEqual(text({ status: 'partOnItsWay', handover: 'delivery', parts }), ['La 12: de camí', 'Cervesa. Bikini: després.']);
+    assert.deepEqual(text({ status: 'partOnItsWay', handover: 'delivery' }), ['La 12: de camí', 'Una part arriba ara. La resta, després.']);
+    assert.deepEqual(text({ status: 'partWithYou', ring: false, parts: { now: [], later: ['Bikini'] } }), ['La 12: ja en tens una part', "Bikini: t'avisarem."]);
+    assert.deepEqual(text({ status: 'partWithYou', ring: false, handover: 'delivery', parts: { now: [], later: ['Bikini'] } }), ['La 12: ja en tens una part', 'Bikini: després.']);
+    assert.deepEqual(text({ status: 'partReady', number: null, parts }), ['La teva comanda: passa a recollir', "Cervesa. Bikini: t'avisarem."]);
+  });
+
+  it('rings (renotify) or updates quietly (no renotify, silent), with the same tag', () => {
+    const quiet = buildOrderPush({ ...base, status: 'partWithYou', ring: false, parts: { now: [], later: ['Bikini'] } }, ORIGIN, '26').notification;
+    assert.deepEqual([quiet.renotify, quiet.silent, quiet.tag], [false, true, 'order-ord_01JABC']);
+    const ring = buildOrderPush({ ...base, status: 'partReady', parts: { now: ['Cervesa'], later: ['Bikini'] } }, ORIGIN, '26').notification;
+    assert.deepEqual([ring.renotify, ring.silent, ring.tag], [true, false, 'order-ord_01JABC']);
+  });
+
   it('opens the order on the player’s origin, its id escaped', () => {
     assert.equal(orderPushPath('26', 'ord_1'), '/26/?order=ord_1');
     assert.equal(buildOrderPush({ ...base, orderId: 'ord_a&b' }, 'http://localhost:8787', '26').notification.navigate, 'http://localhost:8787/26/?order=ord_a%26b');
@@ -64,10 +86,18 @@ describe('buildOrderPush', () => {
 
 describe('readOrderPush', () => {
   it('reads back what the cloud sends, through JSON', () => {
-    for (const status of ['ready', 'onItsWay', 'cancelled', 'preparing'] as const) {
-      const message = buildOrderPush({ ...base, status, number: status === 'ready' ? null : 3 }, ORIGIN, '26');
-      assert.deepEqual(readOrderPush(JSON.parse(JSON.stringify(message))), message);
+    for (const status of ['ready', 'onItsWay', 'cancelled', 'preparing', 'partReady', 'partOnItsWay', 'partWithYou'] as const) {
+      for (const ring of [true, false]) {
+        const message = buildOrderPush({ ...base, status, ring, number: status === 'ready' ? null : 3, parts: { now: ['Cervesa'], later: ['Bikini'] } }, ORIGIN, '26');
+        assert.deepEqual(readOrderPush(JSON.parse(JSON.stringify(message))), message);
+      }
     }
+  });
+
+  it('reads a message from before quiet updates (no `silent`) as a ring', () => {
+    const message = buildOrderPush(base, ORIGIN, '26');
+    const { silent: _silent, ...older } = message.notification;
+    assert.deepEqual(readOrderPush({ web_push: 8030, notification: older }), message);
   });
 
   it('refuses anything else', () => {
@@ -85,56 +115,19 @@ describe('readOrderPush', () => {
     assert.equal(broken((m) => (m.notification.data.number = 1.5)), null);
     assert.equal(broken((m) => (m.notification.data.v = 2)), null);
     assert.equal(broken((m) => delete m.notification.navigate), null);
+    assert.equal(broken((m) => (m.notification.renotify = 'yes')), null);
+    assert.equal(broken((m) => (m.notification.silent = 1)), null);
   });
 });
 
-function order(status: OrderSummary['status']): OrderSummary {
-  return {
-    id: 'ord_01jabc',
-    number: 4,
-    status,
-    channel: 'customer',
-    customerId: 'cus_01jabc',
-    handover: { kind: 'pickup' },
-    paymentState: 'paid',
-    refunded: false,
-    totalCents: 600,
-    balanceCents: 0,
-    updatedAt: '2026-12-27T20:00:00.000Z',
-    version: 2,
-  };
-}
-
-describe('pushFor', () => {
-  it('pushes ready, on its way, cancelled, and ready undone; nothing else', () => {
-    assert.equal(pushFor('order.ready', order('ready'), 'placed'), 'ready');
-    assert.equal(pushFor('order.ready', order('ready'), null), 'ready');
-    assert.equal(pushFor('order.taken', order('ready'), 'ready'), 'onItsWay');
-    assert.equal(pushFor('order.cancelled', order('cancelled'), 'placed'), 'cancelled');
-    assert.equal(pushFor('order.updated', order('placed'), 'ready'), 'preparing');
-    assert.equal(pushFor('order.placed', order('placed'), 'ready'), 'preparing');
-    assert.equal(pushFor('order.placed', order('placed'), null), null);
-    assert.equal(pushFor('order.placed', order('placed'), 'awaitingPayment'), null);
-    assert.equal(pushFor('order.updated', order('ready'), 'ready'), null);
-    assert.equal(pushFor('order.handed_over', order('handedOver'), 'ready'), null);
-    assert.equal(pushFor('order.payment_updated', order('placed'), 'placed'), null);
-    assert.equal(pushFor('order.expired', order('expired'), 'awaitingPayment'), null);
-    // In parts (comandes ADR 0010): a part ready, collected or brought, or undone while the rest isn't ready, is
-    // order.updated on an order still placed or ready; a delivery taken with only a part ready is placed. No push.
-    assert.equal(pushFor('order.updated', order('placed'), 'placed'), null, 'a part ready, or a part handed over');
-    assert.equal(pushFor('order.updated', order('ready'), 'ready'), null, 'a part handed over, the rest still ready');
-    assert.equal(pushFor('order.taken', order('placed'), 'placed'), null, 'taken while only a part is ready');
-    assert.equal(pushFor('order.taken', order('ready'), 'ready'), 'onItsWay', 'taken again for the rest after a part was brought');
-    // A type whose order says otherwise (an inconsistent body) pushes nothing.
-    assert.equal(pushFor('order.ready', order('handedOver'), 'ready'), null);
-    assert.equal(pushFor('order.taken', order('handedOver'), 'ready'), null);
-  });
-
+describe('stillWorthPushing', () => {
   it('pushes a change only within its TTL', () => {
     const at = 1_000_000;
     assert.equal(stillWorthPushing('ready', at, at + 3600 * 1000), true);
     assert.equal(stillWorthPushing('ready', at, at + 3600 * 1000 + 1), false);
     assert.equal(stillWorthPushing('onItsWay', at, at + 16 * 60 * 1000), false);
+    assert.equal(stillWorthPushing('partReady', at, at + 3600 * 1000), true);
+    assert.equal(stillWorthPushing('partWithYou', at, at + 16 * 60 * 1000), false);
   });
 });
 
@@ -188,6 +181,11 @@ describe('isAllowedPushEndpoint', () => {
     ]) {
       assert.equal(isAllowedPushEndpoint(bad), false, bad);
     }
+  });
+
+  it('knows which push service’s browser ignores a notification’s tag (WebKit): no quiet update goes there', () => {
+    assert.equal(ignoresTags('https://web.push.apple.com/QGuQyavXutnMH'), true);
+    for (const other of ['https://fcm.googleapis.com/fcm/send/abc', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-par02p.notify.windows.com/w/?token=x']) assert.equal(ignoresTags(other), false, other);
   });
 });
 
@@ -285,8 +283,8 @@ describe('CurrentEvent', () => {
   it('reads once per TTL, shares a read on its way, and keeps no failure', async () => {
     const current = new CurrentEvent(30_000);
     const reads: string[] = [];
-    const a: ComandesEventRef = { eventId: 'evt_a', apiBase: 'https://comandes-staging.barrakudesbegur.org/v1' };
-    const b: ComandesEventRef = { eventId: 'evt_b', apiBase: 'https://comandes.barrakudesbegur.org/v1' };
+    const a: ComandesEventRef = { eventId: 'evt_a', apiBase: 'https://comandes-staging.barrakudesbegur.org/v1', clientKey: 'cpk_a' };
+    const b: ComandesEventRef = { eventId: 'evt_b', apiBase: 'https://comandes.barrakudesbegur.org/v1', clientKey: 'cpk_b' };
     let next: ComandesEventRef | null = a;
     const read = () => {
       reads.push('read');
