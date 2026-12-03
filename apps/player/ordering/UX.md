@@ -59,6 +59,11 @@ components are in [COMPONENTS.md](COMPONENTS.md).
    order number rolls in like the drum and lands. Each animation is specced in ANIMATIONS.md › Ordering, with its
    sound, haptic and reduced-motion fallback.
 7. **Short words.** Catalan, informal, the fewest words that say it. Every string is in § 13.
+8. **Londrina for titles and numbers only.** The display face is for the drawer's and a page's title («BARRA»,
+   «COMANDA 23»), the number disc, the buttons and big amounts. Every small label («EL TEU NÚMERO», «HAS DEMANAT», a
+   section's «ES PREPARA · 1», «LA RESTA», «ARA», a category's or a group's name, the Cistella's headings) is the text
+   face, Nunito 900 in spaced capitals (`--text-sm`, 0.06em). The user, 3 Dec: "the fonts used in the mockups are
+   wrong, londrina should not be used in small texts."
 
 ## 2. Where ordering lives
 
@@ -300,8 +305,8 @@ while a round of its type is played, and its price for the coming round otherwis
   «Treu-ho». The button disables until it's gone: «Treu el cartró per demanar».
 - **Its price changes while in the cart** (the round changed): the line shows the old price struck and the new one;
   a Notice: «El preu del cartró ha canviat.»
-- **After the handover:** the Order page of an order with a card line offers «Afegeix el cartró», with the sub
-  «Escaneja'l o escriu-ne el número». It opens «Afegir cartró» with the camera (`qr-scan`), stacked over the bar
+- **After the handover:** the Order page of an order with a card line offers «Afegeix el cartró», a link under the
+  card's line (no sub-line: the user, 3 Dec, "remove the description"). It opens «Afegir cartró» with the camera (`qr-scan`), stacked over the bar
   drawer **(Q8)**. (Card numbers sold through orders are still typed by the tech as ranges, D401.)
 
 ## 4. Screens and states
@@ -614,10 +619,10 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ LLESTA!                              │
 │ Passa a la barra i digues el 23.     │  ← role=status
 │ ┌ 🔔 Avisa'm quan sigui llesta  [◯ ] ┐│  ← Switch (§ 9)
-│ HAS DEMANAT                          │
-│  2 × Cervesa (+18)           6,00 €  │  ← the menu's «+18» chip on an alcohol line
-│  1 × Combinat (+18)          8,00 €  │
-│    Gin · Red Bull                    │
+│ HAS DEMANAT                          │  ← small labels: the text face (§ 1.8)
+│ [🍺] 2 × Cervesa (+18)        6,00 € │  ← the product's sticker; the menu's «+18» chip on an alcohol line
+│ [🍹] 1 × Combinat (+18)       8,00 € │
+│      Gin · Red Bull                  │
 │  Total                       14,00 € │
 │  A la taula B3 · A nom de Pere      │
 │   Cancel·la la comanda               │  ← red TextLink, until ready
@@ -633,13 +638,23 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 | `ready`, pickup | «Comanda 23» | Llesta ● | «Llesta! Passa a la barra i digues el 23.» | «Avisa'm» hidden (it's here) |
 | `ready`, delivery | | Llesta ● | «Llesta! Te la portaran.» | — |
 | `ready` + `takenAt` | | De camí ● | «De camí: arriba a la taula B3.» | — |
-| `handedOver` | | all ✓ | «Lliurada.» / «Recollida.» | «Repeteix»; «Afegeix el cartró» with a card line (§ 3.11) |
+| `handedOver` | | all ✓ | «Lliurada.» / «Recollida.» | «Repeteix»; «Afegeix el cartró», a link under the card's line (§ 3.11) |
 | `cancelled` | | greyed, stamped | «Cancel·lada. L'has cancel·lada tu.» or «La barra diu: …» | «Torna a demanar» |
 | `expired` | | greyed | «Caducada. No s'ha pagat a temps. No t'hem cobrat res.» | «Torna a demanar» |
 
 - **Payment chip:** «Pagada» (green), «Per pagar · 14,00 €» (orange), «Retornada» (slate, after a refund),
   «Part retornada» (a partial refund, e.g. an ID check that removed a line).
 - **A removed line** (ID check failed, `idCheckFailed`): struck through, with «Treta: no s'ha pogut comprovar l'edat».
+- **Stickers on every line:** each line shows the illustration it was ordered with (the line's `illustration`
+  snapshot; the placeholder sticker without one), with the StickerImage the menu and «Ara»'s card use, `xs` (40 px),
+  tilted as in lists, in a 2.5 rem column before the name, in every state: the whole order, each section of an order
+  in parts, faded under a green ✓ disc in «Ja ho tens» (the drawn ✓ of `part-check` sits on the sticker's corner, as
+  on «Ara»'s card), and faded on a removed line. Decorative: the name beside it says it. The user, 3 Dec: "we should
+  use the illustrations of the products."
+- **«Afegeix el cartró»** is a TextLink (the DS's text-only action) under the card line's name, its words lined up with
+  the name, opening «Afegir cartró» (`aria-haspopup="dialog"`, named «Afegeix el cartró»). The user, 3 Dec: "The add
+  cart button is massive, remove the description … and make it a link button."
+
 - **+18 on alcohol lines:** every line whose entry has `alcohol` carries the menu's «+18» chip (`chip18`, the same
   Chip as the menu row's) beside its name, in every state: the whole order, each section of an order in parts, muted
   in «Ja ho tens», and beside a removed line's struck-through name (the chip itself isn't struck). Its name for a
@@ -668,13 +683,27 @@ statuses, NN/g's "latest update first"). The logic is `logic/line-progress.ts` (
   ho tens: 2»). Removed lines stay struck through under the sections. A line handed over straight from «Es prepara»
   skips the stages between.
 - **The steps stay** and keep following the order's status, which is the rest's (comandes: `placed` until everything
-  left is ready). Once something is with the player, «LA RESTA» heads them with a green chip «✓ Ja tens 2 de 3»
-  (units) beside it, so the page never says «Rebuda» alone while the beer is on the table. **(Q13)**
+  left is ready). Once something is with the player, «LA RESTA» heads them with a chip of what's still missing beside
+  it, in the steps' colour (orange while the rest is made, green once it's ready or on its way), so the page never
+  says «Rebuda» alone while the beer is on the table. **(Q13)** The user, 3 Dec: "Instead of "ja tens x de y", i
+  preffer to focus on the missing "falten 3 productes" or "falta 1 birra"." In units, over the lines not with the
+  player (removed ones never count), gathered by name:
+
+  | Missing | Chip |
+  |---|---|
+  | One kind, one unit | «Falta 1 Bikini» |
+  | One kind, more units | «Falten 2 Estrelles»; «Falten 2 × Birra» while names have no plural |
+  | Several kinds | «Falten 3 productes» |
+
+  The names are comandes's line names (ADR 0011: `LineName = { one, other }`, written by `countedLineName` and
+  `lineNameFor`, mirrored in logic/line-name.ts). They aren't on the wire yet, so a line is named by its product with
+  no plural of its own (`{ one: productName, other: productName }`), as comandes writes such a name: «2 × Birra».
+  `lineNameOf` is the one place the wire's `lineName` replaces it.
 - **The status** becomes a headline (the newest thing) and a sub-line (what's still to come), both in the
   `role="status"`. Colon forms, so nothing agrees with a product's gender (comandes doesn't send it). Names, not
   counts, each once, as the menu spells them; past two, «Birra i 2 més». The payment chip stays as it is.
 - **«Afegeix el cartró»** shows under the card line in «Ja ho tens» as soon as that line is the player's, while the
-  rest is still to come (the bottom button for an order handed over whole, as before).
+  rest is still to come; on an order handed over whole, under its card line too (§ 4.7: a link, no sub-line).
 - **Cancel:** once any line is the player's, the link goes and a muted line says «Ja tens una part: ja no es pot
   cancel·lar. Si no vols la resta, digues-ho a un membre.» A cancel refused in a race (a part handed over while the
   Dialog was open) shows the same words in the red Notice. «un membre» is comandes's own word for the volunteers («Un
@@ -718,7 +747,7 @@ the bar drawer is a top-layer modal and would be covered):
 | `part-move` | A line changes stage (the stream) | The line glides from its old section to its new one (Svelte `animate:flip`), the others make room; a header that appears or goes fades | Move 320 ms `cubicOut` (≈ `--ease-out`); headers 200 ms opacity | See below | The line is in its new place at once; headers fade 160 ms |
 | `part-check` | A line lands in «Ja ho tens» | Its ✓ draws from the stem to the tip (`stroke-dashoffset` 1 → 0) and the line's text turns muted | Draw 240 ms `cubicOut` at +280 ms; colour 160 ms | — | The ✓ fades in, 160 ms |
 | `part-count` | A section's units change | The count rolls (`total-tick`, RollingNumber) | 260 ms `--ease-out` | — | Changes at once |
-| `part-headline` | The headline, the sub-line or «Ja tens 2 de 3» change | The new words fade in where they go while the old ones leave the flow at once and fade out over them, so the height changes once; the sub-line keeps two lines' height and the «La resta» row its place (unseen) from the first part, so most steps move nothing | 200 ms opacity | — | 160 ms opacity |
+| `part-headline` | The headline, the sub-line or what's missing («Falta 1 Bikini») change | The new words fade in where they go while the old ones leave the flow at once and fade out over them, so the height changes once; the sub-line keeps two lines' height and the «La resta» row its place (unseen) from the first part, so most steps move nothing | 200 ms opacity | — | 160 ms opacity |
 | `status-step` | The rest's status changes | As before | As before | As before | As before |
 
 - **A part handed over while more is to come:** the soft `cue` blip (`onTheWay`), after the game's quiet; no buzz on
@@ -1401,7 +1430,9 @@ label, `{x}` an amount.
 | `sectionWithYou` | Ja ho tens | The last section |
 | `sectionLabel(title, c)` | {title}: {c} | A section header's name |
 | `partsRest` | La resta | Over the steps while in parts |
-| `partsHave(have, of)` | Ja tens {have} de {of} | The chip beside it; «Ara»'s row |
+| `partsMissingOne(name)` | Falta 1 {name} | The chip beside it: one kind, one unit («Falta 1 Bikini») |
+| `partsMissing(counted)` | Falten {counted} | One kind, more units: `countedLineName` («Falten 2 Estrelles», «Falten 2 × Birra») |
+| `partsMissingMany(units)` | Falten {units} productes | Several kinds |
 | `partArrivesTable(t)`, `partArrives` | Arriba a la taula {t}. · Arriba ara. | A part on its way |
 | `partBrought`, `partBroughtLater` | T'ho portaran. · T'ho portaran després. | A delivery's part ready; the rest after a part |
 | `partSayNumber(n)`, `partSayNumberNone` | A la barra, digues el {n}. · Passa a la barra. | A pickup's part to collect |
@@ -1409,8 +1440,7 @@ label, `{x}` an amount.
 | `partMaking(names)`, `partStillMaking(names)` | Es prepara: {names}. · Encara es prepara: {names}. | What's still made; late |
 | `partLate` | Si triga massa, digues-ho a un membre. | Late (8 min) |
 | `partRestWithYou` | La resta ja la tens. | The last part to come |
-| `addTheCard` | Afegeix el cartró | A handed-over order with a card |
-| `addTheCardSub` | Escaneja'l o escriu-ne el número | Its sub (a word joiner after the hyphen: «escriu-ne» never breaks) |
+| `addTheCard` | Afegeix el cartró | A handed-over order with a card: a link under the card's line, with no sub-line (the user, 3 Dec) |
 
 ### 13.8 Notices, push, sound, the table
 
@@ -1492,7 +1522,8 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   opens the table map, and «A la barra». (b) Today's three cards, with «Canviar taula» opening the map. **Answered (a)**
   (the user, 1 Dec; built, § 4.5): one place to say where you are, the same picker as Ajustos.
 - **Q13 · The steps of an order in parts (§ 4.7.1).** (a) One row of steps that follows the rest (what's still to
-  come), headed «La resta» with «Ja tens 2 de 3» beside it. (b) A segmented stepper, one short row per line. The
+  come), headed «La resta» with what's missing beside it («Falta 1 Bikini»; it said «Ja tens 2 de 3» until the user's
+  3 Dec review). (b) A segmented stepper, one short row per line. The
   build uses (a): the agreed board's steps stay, and a bar order has 1–4 lines whose sections already say where each
   is.
 - **Q14 · «Tingues el DNI a punt.» on a whole order.** (a) Only on an order in parts, with the part that has alcohol

@@ -1,8 +1,8 @@
 // An order that comes in parts on the Order page, the «Ara» card, the ready pill and the corner (comandes ADR 0010;
 // apps/player/ordering/logic/parts-view.ts, parts-words.ts; UX.md § 4.7.1, § 5): when the page groups the lines, the
 // headline and sub-line of every mix (delivery and pickup, a part with the player, on its way, ready and being made,
-// a line handed over straight from «Es prepara», the late part), the sections and their counts, «Ja tens
-// 2 de 3», «Afegeix el cartró» on the card line, the card's row, the pill's and the corner's words, which order the
+// a line handed over straight from «Es prepara», the late part), the sections and their counts, what's still
+// missing («Falta 1 Bikini», «Falten 3 productes»), «Afegeix el cartró» on the card line, the card's row, the pill's and the corner's words, which order the
 // corner picks, and the moments a part makes (the shorter doorbell, the blip for a part handed over).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { barBadge, barCornerLabel } from '../../../../../player/ordering/logic/corner.ts';
 import { liveOrder, noticeKey, partHandedOver, stillMaking } from '../../../../../player/ordering/logic/orders.ts';
-import { LATE_PART_MS, partsStatus, partsView, showsParts } from '../../../../../player/ordering/logic/parts-view.ts';
+import { LATE_PART_MS, missingText, partsStatus, partsView, showsParts } from '../../../../../player/ordering/logic/parts-view.ts';
 import { namesOf, partPill } from '../../../../../player/ordering/logic/parts-words.ts';
 import { orderProgress } from '../../../../../player/ordering/logic/line-progress.ts';
 import { HAPTIC_PATTERNS } from '../../../../../player/ordering/haptics.ts';
@@ -93,7 +93,7 @@ test('a line handed over straight from «Es prepara»; the late part; names, not
   assert.equal(namesOf(orderProgress(many).lines.slice(1, 3)), 'Bikini i Patates xips');
 });
 
-test('the sections: what to collect or what comes first, what the player has last with its ✓ time; units, «Ja tens 2 de 3», the card', () => {
+test('the sections: what to collect or what comes first, what the player has last with its ✓ time; units, what’s missing, the card', () => {
   const o = parts([line('a', 'Birra', { quantity: 2, ...handed(6) }), bikini(), card({ readyAt: T(0), handedOver: { at: T(6) } }), line('d', 'Patates xips', { readyAt: T(7) })], taken(8));
   const view = partsView(o, AT_MS(10), CARDS);
   assert.ok(view);
@@ -105,16 +105,27 @@ test('the sections: what to collect or what comes first, what the player has las
       ['Ja ho tens', 3, [['2 × Birra', '9:06 pm'], ['1 × Cartró normal', '9:06 pm']]],
     ],
   );
-  assert.equal(view.have, 'Ja tens 3 de 5');
+  assert.equal(view.missing, 'Falten 2 productes', 'a bikini and crisps still to come: two kinds');
   assert.equal(view.addCardLineId, 'c', '«Afegeix el cartró» on the card line, while the bikini is still made');
   const pickup = partsView(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP }), AT_MS(10), CARDS);
   assert.deepEqual(pickup?.sections.map((s) => s.title), ['Passa a recollir', 'Es prepara']);
-  assert.equal(pickup?.have, null, 'nothing with the player yet: no «La resta»');
+  assert.equal(pickup?.missing, null, 'nothing with the player yet: no «La resta»');
   const removed = partsView(parts([beer(handed(4)), bikini(), line('x', 'Vi blanc', { removed: { reason: 'idCheckFailed', memberId: 'mem_1', at: T(5) } })]), AT_MS(10), CARDS);
   assert.deepEqual(removed?.removed.map((l) => [l.text, l.removed]), [['1 × Vi blanc', true]], 'struck through under the sections');
-  assert.equal(removed?.have, 'Ja tens 1 de 2', 'a removed line counts for nothing');
+  assert.equal(removed?.missing, 'Falta 1 Bikini', 'a removed line is never missing');
   const done = partsView(parts([beer(handed(4)), bikini(handed(9))], { status: 'handedOver' }), AT_MS(10), CARDS);
-  assert.deepEqual([done?.status, done?.have, done?.sections.map((s) => s.title)], [null, null, ['Ja ho tens']], 'handed over: the usual «Lliurada.», the ✓ list kept');
+  assert.deepEqual([done?.status, done?.missing, done?.sections.map((s) => s.title)], [null, null, ['Ja ho tens']], 'handed over: the usual «Lliurada.», the ✓ list kept');
+});
+
+test('what’s missing: one unit names it, more of one kind counts it, several kinds count the products (the user, 3 Dec)', () => {
+  const missing = (o: Order): string | null => partsView(o, AT_MS(10), CARDS)?.missing ?? null;
+  assert.equal(missing(parts([bikini(handed(4)), beer()])), 'Falta 1 Birra');
+  // The names have no plural on the wire yet (comandes ADR 0011): «2 × Birra», as comandes writes such a name.
+  assert.equal(missing(parts([bikini(handed(4)), line('a', 'Birra', { quantity: 2 })])), 'Falten 2 × Birra');
+  assert.equal(missing(parts([bikini(handed(4)), line('a', 'Birra'), line('d', 'Birra', { readyAt: T(5) })])), 'Falten 2 × Birra', 'one kind over two lines and two stages');
+  assert.equal(missing(parts([bikini(handed(4)), beer(), line('d', 'Patates xips', { quantity: 2 })])), 'Falten 3 productes', 'units, over several kinds');
+  assert.equal(missing(parts([beer({ readyAt: T(3) }), bikini()])), null, 'nothing with the player: no «La resta»');
+  assert.equal(missingText([]), null);
 });
 
 test("the pill names the part and what's after it; the corner says «una part»; the whole order's words stay", () => {

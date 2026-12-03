@@ -47,8 +47,6 @@ export const SHELL_O = {
   cancelYes: 'Sí, cancel·la-la',
   cancelNo: 'No, la vull',
   addTheCard: 'Afegeix el cartró',
-  /** A word joiner after the hyphen: «escriu-ne» never breaks at it (it did, on the button at 360 px). */
-  addTheCardSub: 'Escaneja’l o escriu-\u2060ne el número',
   readyPill: (n: number) => `La ${String(n)} és llesta!`,
   onTheWayPill: (n: number) => `La ${String(n)} és de camí`,
   pillSubPickup: 'Passa a la barra',

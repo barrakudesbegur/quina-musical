@@ -1,7 +1,7 @@
 // Orders that come in parts (comandes ADR 0010; apps/player/ordering/UX.md § 4.7.1, § 5), against the comandes mock
 // moved line by line (`bar.step(id, step, { lineIds })`), on a 360 px-wide phone: a delivery whose beer is ready,
 // taken and handed over while the bikini is still made, then the bikini; a pickup whose part is collected before the
-// rest; a card handed over early («Afegeix el cartró» on its line); three parts at three stages; the cancel gone once a
+// rest; a card handed over early («Afegeix el cartró», a link on its line); three parts at three stages; the cancel gone once a
 // part is the player's, and refused in a race with the same words; the late part; the home's pill, corner and «Ara»
 // card in parts; reduced motion. The page is screenshotted at each mix of UX.md § 4.7.1's tables (`ORDERING_E2E_PART_SHOTS`,
 // else the run's shots folder, `p-` names). `npm run test:e2e:ordering -- p-parts`.
@@ -116,10 +116,14 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await expect(headline(page)).toHaveText('Ja tens: Birra');
   await expect(sub(page)).toHaveText('Es prepara: Bikini. T’ho portaran després.');
   await expect(page.getByTestId('order-rest')).toContainText('La resta');
-  await expect(page.getByTestId('order-rest')).toContainText('Ja tens 2 de 3');
+  // What's still missing, not what the player has (the user, 3 Dec): the bikini, one unit.
+  await expect(page.getByTestId('order-rest')).toContainText('Falta 1 Bikini');
   await expect(section(page, 'withYou')).toHaveAccessibleName('Ja ho tens: 2');
   await expect(page.locator('.order-page__line[data-stage="withYou"] .order-page__check')).toHaveCount(1);
   await expect(page.locator('.order-page__line[data-stage="withYou"] .order-page__line-at')).toHaveText(/^\d{1,2}:\d{2} [ap]m$/);
+  // Every line shows its product's sticker (the illustration it was ordered with), the player's ones faded under the ✓.
+  await expect(page.locator('.order-page__line:not(.order-page__line--total) .order-page__sticker img')).toHaveCount(2);
+  await expect(page.locator('.order-page__line[data-stage="withYou"] .order-page__sticker .order-page__check')).toHaveCount(1);
   // The beer's line, muted in «Ja ho tens», keeps the menu's «+18» chip beside its name; the bikini's has none.
   await expect(page.locator('.order-page__line[data-stage="withYou"] .chip')).toHaveText('+18');
   await expect(page.locator('.order-page__line[data-stage="making"] .chip')).toHaveCount(0);
@@ -178,7 +182,7 @@ test('a pickup in parts: a part to collect, collected, the rest ready, collected
   await bar.step(placed.order.id, 'handed-over', { lineIds: [beerId] });
   await expect(headline(page)).toHaveText('Ja tens: Birra');
   await expect(sub(page)).toHaveText('Es prepara: Bikini. T’avisarem.');
-  await expect(page.getByTestId('order-rest')).toContainText('Ja tens 1 de 2');
+  await expect(page.getByTestId('order-rest')).toContainText('Falta 1 Bikini');
   await shot(page, 'order-pickup-2-part-collected');
 
   // Closed, the rest made ready: the pill again for the bikini (the beer is the player's: still a part).
@@ -225,16 +229,21 @@ test('a card handed over early: «Afegeix el cartró» on its line while the bik
   await bar.step(placed.order.id, 'handed-over', { lineIds: [cardId] });
   await expect(headline(page)).toHaveText('Ja tens: Cartró normal');
   expect(await cardLine?.evaluate((el) => el.isConnected && el.getAttribute('data-stage'))).toBe('withYou');
+  // A link on the card's line, its words alone (no «Escaneja'l…» under them), opening the add-card drawer.
   const add = page.locator('.order-page__line[data-stage="withYou"] [data-testid="add-card"]');
   await expect(add).toBeVisible();
+  await expect(add).toHaveClass(/text-link/u);
+  await expect(add).toHaveAccessibleName('Afegeix el cartró');
+  await expect(add).toHaveAttribute('aria-haspopup', 'dialog');
   await expect(page.getByTestId('add-card')).toHaveCount(1);
+  await expect(page.getByTestId('order-page').last()).not.toContainText('Escaneja');
   await shot(page, 'order-card-handed-over-early');
 
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
   await bar.step(placed.order.id, 'taken');
   await expect(headline(page)).toHaveText('De camí: Birra');
   await expect(sub(page)).toHaveText('Arriba a la taula B3. Es prepara: Bikini.');
-  await expect(page.getByTestId('order-rest')).toContainText('Ja tens 1 de 3');
+  await expect(page.getByTestId('order-rest')).toContainText('Falten 2 productes');
   await shot(page, 'order-delivery-three-stages');
   await add.click();
   await expect(page.locator('.drawer--pad[open]')).toBeVisible();

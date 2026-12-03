@@ -29,8 +29,6 @@ export const ORDER = {
   /** The cancel Dialog's «Sí, cancel·la-la» (red) and «No, la vull» (navy, the safe one), as ConfirmSheet's colours. */
   cancelYes: { color: 'red', size: 'l', sound: 'submit', label: O.cancelYes },
   cancelNo: { color: 'navy', size: 'l', label: O.cancelNo },
-  /** «Afegeix el cartró» on a handed-over order with a card (Q8): the camera's pad. */
-  addCard: { color: 'orange', size: 'm', icon: 'qr-code', label: O.addTheCard, sub: O.addTheCardSub },
   /** «Veure el menú» on an empty Comandes. */
   seeMenu: { color: 'orange', size: 'm', icon: 'glass', label: O.seeMenu },
   /** «Torna-ho a provar» on a list that didn't load. */

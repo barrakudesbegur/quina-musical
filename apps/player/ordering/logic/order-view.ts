@@ -3,7 +3,7 @@
 // handed over, what the player can do with it (cancel, pay, «Repeteix», «Afegeix el cartró», «Avisa'm»), and a past
 // order's one-line summary. comandes decides every state (UX.md § 6); the phone adds only what it knows before
 // comandes says it: a cancel it asked for (`cancelling`) and a payment Stripe confirmed (`paidHere`). Pure.
-import type { Order, OrderLine } from '../../../../packages/comandes/index.ts';
+import type { Illustration, Order, OrderLine } from '../../../../packages/comandes/index.ts';
 import { formatClock } from '../../../../packages/rules/time.ts';
 import { ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderStepsLook } from '../actions.ts';
 import { O } from '../strings.ts';
@@ -196,6 +196,8 @@ export interface LineView {
   readonly amount: string;
   /** An alcohol entry's line: the menu's «+18» chip beside its name (UX.md § 4.7). */
   readonly alcohol: boolean;
+  /** The illustration the line showed when ordered (its snapshot), for its sticker; null: the placeholder. */
+  readonly illustration: Illustration | null;
   /** Taken off the order (an ID check, a member): struck through, with why when comandes says it. */
   readonly removed: boolean;
   readonly removedNote: string | null;
@@ -227,6 +229,7 @@ export function orderLines(order: Pick<Order, 'lines'>): LineView[] {
       picks: picks.length === 0 ? null : picks.join(' · '),
       amount: euro(line.totalCents),
       alcohol: line.kind === 'menuEntry' && line.alcohol,
+      illustration: line.kind === 'menuEntry' ? (line.illustration ?? null) : null,
       removed: line.removed !== undefined,
       removedNote: line.removed?.reason === 'idCheckFailed' ? O.removedLine : null,
     });

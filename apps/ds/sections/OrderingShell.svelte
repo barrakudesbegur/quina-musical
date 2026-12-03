@@ -11,6 +11,7 @@
   import CornerButton from '../../../packages/ui/components/CornerButton.svelte';
   import PageStack from '../../../packages/ui/components/PageStack.svelte';
   import Sheet from '../../../packages/ui/components/Sheet.svelte';
+  import TextLink from '../../../packages/ui/components/TextLink.svelte';
   import { PLAYER_CORNERS } from '../../player/actions.ts';
   import { ORDER } from '../../player/ordering/actions.ts';
   import { barBadgeLook, barCornerLabel, type BarBadge } from '../../player/ordering/logic/corner.ts';
@@ -87,8 +88,8 @@
     {@render cell('ORDER.cancelYes: the cancel Dialog’s «Sí, cancel·la-la»', b9)}
     {#snippet b10()}<Button {...ORDER.cancelNo} />{/snippet}
     {@render cell('ORDER.cancelNo: «No, la vull», the safe one, focused', b10)}
-    {#snippet b11()}<Button {...ORDER.addCard} />{/snippet}
-    {@render cell('ORDER.addCard: «Afegeix el cartró» after a card’s handover (Q8)', b11)}
+    {#snippet b11()}<TextLink label={O.addTheCard} aria-haspopup="dialog" />{/snippet}
+    {@render cell('«Afegeix el cartró» after a card’s handover (Q8): a TextLink on the card’s line, no sub (the user, 3 Dec: "make it a link button")', b11)}
     {#snippet b12()}<Button {...ORDER.seeMenu} />{/snippet}
     {@render cell('ORDER.seeMenu: an empty Comandes', b12)}
     {#snippet b13()}<Button {...ORDER.retry} />{/snippet}

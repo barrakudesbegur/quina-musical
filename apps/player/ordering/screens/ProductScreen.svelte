@@ -383,9 +383,11 @@
       gap: var(--space-1);
       margin: 0;
       color: var(--color-text);
-      font-family: var(--font-display);
-      font-size: 1.125rem;
-      letter-spacing: 0.04em;
+      /* A small label in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-strong);
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       text-wrap: balance;
     }
@@ -417,9 +419,10 @@
 
     .product__quantity-label {
       color: var(--color-text);
-      font-family: var(--font-display);
-      font-size: 1.125rem;
-      letter-spacing: 0.04em;
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-strong);
+      letter-spacing: 0.06em;
       text-transform: uppercase;
     }
 

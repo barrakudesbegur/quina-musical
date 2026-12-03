@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
-import { anyHandedOver, cardWithPlayer, LINE_STAGES, lineProgress, orderProgress, readyPartAt } from '../../../../../player/ordering/logic/line-progress.ts';
+import { anyHandedOver, cardLineWithPlayer, cardWithPlayer, LINE_STAGES, lineProgress, orderProgress, readyPartAt } from '../../../../../player/ordering/logic/line-progress.ts';
 import { cancelBlockedBy, canCancel, liveOrder, liveStateOf, noticeKey, orderMoment } from '../../../../../player/ordering/logic/orders.ts';
 import { cancelRefusalOf } from '../../../../../player/ordering/logic/place.ts';
 import { barBadge } from '../../../../../player/ordering/logic/corner.ts';
@@ -163,4 +163,6 @@ test("«Afegeix el cartró» once the card line is in the player's hands, whethe
   assert.equal(cardWithPlayer(parts([card({ readyAt: T(1), handedOver: { at: T(2) } }), line('b')]), cards), true);
   assert.equal(cardWithPlayer(parts([card({ readyAt: T(1) }), line('b')]), cards), false, 'ready at the bar, not collected');
   assert.equal(cardWithPlayer(order({ status: 'handedOver', lines: [card({})] }), cards), true, 'handed over whole');
+  assert.equal(cardLineWithPlayer(parts([card({ readyAt: T(1), handedOver: { at: T(2) } }), line('b')]), cards), 'c', 'the line «Afegeix el cartró» sits on');
+  assert.equal(cardLineWithPlayer(parts([card({ readyAt: T(1) }), line('b')]), cards), null);
 });

@@ -10,13 +10,14 @@
   // the payment chip, the steps and the status line (`role="status"`), «Avisa'm» and «Activa el so», the lines and the
   // total, how it's handed over, and what can be done: «Cancel·la la comanda» until it's ready (a Dialog first; paid
   // on the phone, it's refunded), agent G's pay area (PayOrder) while it awaits payment, «Repeteix» / «Torna a
-  // demanar», «Afegeix el cartró» (Q8). It follows the stream as
+  // demanar», «Afegeix el cartró» (Q8: a link on the card's line). Each line shows its product's sticker (the
+  // illustration it was ordered with), as the menu and «Ara»'s card do. It follows the stream as
   // it changes: the steps fill (`status-step`), a cancel stamps (`order-cancel`, at once when it's the player's, lifted
   // off if comandes refuses), the number rolls in as it comes (`order-number`), and a payment confirmed on this phone
   // slams «PAGADA» on and flies it into the chip (`paid-stamp`). While an open order shows, the screen stays on (Q7).
   // An order that comes in parts (comandes ADR 0010; UX.md § 4.7.1) groups its lines by stage while they differ: a
-  // headline says the newest thing and a sub-line what's still to come, «La resta» and «Ja tens 2 de 3» label the
-  // steps, a line moving to another section glides there (`part-move`: one keyed list, FLIP), a line handed over draws
+  // headline says the newest thing and a sub-line what's still to come, «La resta» and what's missing («Falta 1
+  // Bikini», «Falten 3 productes») label the steps, a line moving to another section glides there (`part-move`: one keyed list, FLIP), a line handed over draws
   // its ✓ (`part-check`), the counts roll, and the cancel link gives way to who to ask.
   import { flip } from 'svelte/animate';
   import { cubicIn, cubicOut } from 'svelte/easing';
@@ -28,6 +29,7 @@
   import NumberDisc from '../../../../packages/ui/components/NumberDisc.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import Stamp from '../../../../packages/ui/components/Stamp.svelte';
+  import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
   import StatusSteps from '../../../../packages/ui/components/StatusSteps.svelte';
   import Switch from '../../../../packages/ui/components/Switch.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
@@ -38,8 +40,9 @@
   import { Ticker } from '../clock.svelte.ts';
   import PayOrder from '../components/PayOrder.svelte';
   import { reorderFrom } from '../components/reorder.ts';
+  import { stickerSrc, stickerTilt } from '../components/sticker.ts';
   import { haptic } from '../haptics.ts';
-  import { anyHandedOver, type LineStage } from '../logic/line-progress.ts';
+  import { anyHandedOver, cardLineWithPlayer, type LineStage } from '../logic/line-progress.ts';
   import { handoverLine, orderActions, orderLines, orderSteps, orderTotal, paymentChip, stampOf, statusLine, type LineView, type OrderContext } from '../logic/order-view.ts';
   import { firstTime } from '../logic/once.ts';
   import { isOpen } from '../logic/orders.ts';
@@ -69,6 +72,8 @@
   const paid = $derived(order !== null && (order.money.paidCents > 0 || context.paidHere));
   /** The lines grouped by stage while they differ (comandes ADR 0010), or null: the page as one block. */
   const parts = $derived(order === null || context.cancelling ? null : partsView(order, ticker.now, store.cardEntryIds));
+  /** The card line «Afegeix el cartró» sits on (Q8): the first card in the player's hands, whole order or a part. */
+  const addCardLineId = $derived(order === null || can?.addCard !== true ? null : (parts?.addCardLineId ?? cardLineWithPlayer(order, store.cardEntryIds)));
   /** Part of it is the player's and more is to come: no cancel, and who to ask instead. */
   const partWithPlayer = $derived(order !== null && open && anyHandedOver(order));
 
@@ -261,10 +266,11 @@
       {/if}
       {#if steps}
         {#if parts}
-          <!-- Kept (unseen) while the page is in parts and nothing is the player's yet, so its arrival moves nothing. -->
-          <div class="order-page__rest" data-testid={parts.have === null ? undefined : 'order-rest'} data-empty={parts.have === null || undefined} aria-hidden={parts.have === null || undefined}>
+          <!-- Kept (unseen) while the page is in parts and nothing is the player's yet, so its arrival moves nothing. What's
+               missing takes the steps' colour (orange while the rest is made, green once it's ready or on its way). -->
+          <div class="order-page__rest" data-testid={parts.missing === null ? undefined : 'order-rest'} data-empty={parts.missing === null || undefined} aria-hidden={parts.missing === null || undefined}>
             <span class="order-page__rest-label">{O.partsRest}</span>
-            {#key parts.have}<span class="order-page__have" in:swap><Chip label={parts.have ?? O.partsHave(0, 0)} color="green" variant="subtle" size="s" icon="check" /></span>{/key}
+            {#key parts.missing}<span class="order-page__missing-chip" in:swap><Chip label={parts.missing ?? O.partsMissingOne('')} color={steps.look.color} variant="subtle" size="s" /></span>{/key}
           </div>
         {/if}
         <StatusSteps class="order-page__steps" steps={steps.steps} current={steps.current} color={steps.look.color} pattern={steps.look.pattern ?? 'none'} doneLabel={O.stepDone} />
@@ -328,13 +334,17 @@
             {#if row.kind === 'section'}
               <h4 class="order-page__section-title" aria-label={O.sectionLabel(row.section.title, row.section.units)}>
                 <span aria-hidden="true">{row.section.title} ·</span>
-                <span class="order-page__section-count" aria-hidden="true"><RollingNumber value={String(row.section.units)} font="display" size="s" /></span>
+                <span class="order-page__section-count" aria-hidden="true"><RollingNumber value={String(row.section.units)} font="body" size="s" /></span>
               </h4>
             {:else}
               {@const line = row.line}
-              {#if row.stage === 'withYou'}
-                <svg class="order-page__check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5 6.5 12 13 4.5" pathLength="1" in:drawCheck /></svg>
-              {/if}
+              <!-- The product's sticker (decorative: the name is beside it); with the player, faded under a drawn ✓. -->
+              <span class="order-page__sticker">
+                <StickerImage src={stickerSrc(line.illustration)} size="xs" tilt={stickerTilt(line.id)} loading="eager" />
+                {#if row.stage === 'withYou'}
+                  <svg class="order-page__check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5 6.5 12 13 4.5" pathLength="1" in:drawCheck /></svg>
+                {/if}
+              </span>
               <span class="order-page__line-text">
                 <span class="order-page__line-title">
                   <span class="order-page__line-name">{line.text}</span>
@@ -345,8 +355,8 @@
                 {#if row.at}<span class="order-page__line-at">{row.at}</span>{/if}
               </span>
               <span class="order-page__amount">{line.amount}</span>
-              {#if parts?.addCardLineId === line.id && can?.addCard}
-                <div class="order-page__line-action"><Button {...ORDER.addCard} data-testid="add-card" onclick={host.openCardScan} /></div>
+              {#if addCardLineId === line.id}
+                <div class="order-page__line-action"><TextLink class="order-page__add-card" label={O.addTheCard} aria-haspopup="dialog" data-testid="add-card" onclick={host.openCardScan} /></div>
               {/if}
             {/if}
           </li>
@@ -359,10 +369,9 @@
       <p class="order-page__handover">{handoverLine(order)}</p>
     </section>
 
-    {#if can && (can.reorder !== null || (can.addCard && parts === null))}
+    {#if can && can.reorder !== null}
       <div class="order-page__buttons">
-        {#if can.addCard && parts === null}<Button {...ORDER.addCard} data-testid="add-card" onclick={host.openCardScan} />{/if}
-        {#if can.reorder !== null}<Button {...ORDER[can.reorder]} onclick={reorder} />{/if}
+        <Button {...ORDER[can.reorder]} onclick={reorder} />
         {#if reorderNote}<p class="order-page__note" role="status">{reorderNote}</p>{/if}
       </div>
     {/if}
@@ -408,12 +417,15 @@
     border-radius: var(--radius-lg);
   }
 
+  /* Small labels in the text face (the user, 3 Dec: "londrina should not be used in small texts"); Londrina stays for the
+     number and the titles. */
   .order-page__kicker,
   .order-page__heading {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--player-text-small, 0.9375rem);
-    letter-spacing: 0.04em;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-strong);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-text-soft);
   }
@@ -505,6 +517,11 @@
     justify-items: start;
   }
 
+  /* The link's words line up with the note under it (TextLink's own inset pulled back), as «Afegeix el cartró». */
+  .order-page__cancel :global(.text-link) {
+    margin-inline-start: calc(-1 * var(--space-3));
+  }
+
   .order-page__lines {
     display: grid;
     gap: var(--space-2);
@@ -517,11 +534,12 @@
     list-style: none;
   }
 
+  /* A line: its sticker, the name (with «+18»), the picks and the time it came, the amount; «Afegeix el cartró» under. */
   .order-page__line {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-3);
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-line-soft, rgb(255 255 255 / 0.12));
   }
@@ -533,8 +551,28 @@
   }
 
   .order-page__line--total {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
     border-block-end: 0;
     font-weight: var(--font-weight-strong);
+  }
+
+  /* The sticker's box, with the ✓ on its corner once the line is the player's. */
+  .order-page__sticker {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
+
+  .order-page__sticker :global(.sticker-image) {
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .order-page__line:is([data-stage='withYou'], [data-removed]) .order-page__sticker :global(.sticker-image) {
+    opacity: 0.55;
   }
 
   .order-page__line-text {
@@ -567,7 +605,7 @@
   }
 
   /* ---- an order in parts (UX.md § 4.7.1) ------------------------------------------------------------------------ */
-  /* «La resta» and «Ja tens 2 de 3» over the steps. */
+  /* «La resta» and what's missing over the steps. */
   .order-page__rest {
     display: flex;
     align-items: center;
@@ -577,14 +615,15 @@
   }
 
   .order-page__rest-label {
-    font-family: var(--font-display);
-    font-size: var(--player-text-small, 0.9375rem);
-    letter-spacing: 0.04em;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-strong);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-text-soft);
   }
 
-  .order-page__have {
+  .order-page__missing-chip {
     display: inline-flex;
   }
 
@@ -633,10 +672,10 @@
     align-items: baseline;
     gap: 0.35em;
     margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--player-text-small, 0.9375rem);
-    font-weight: normal;
-    letter-spacing: 0.04em;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-strong);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-text);
   }
@@ -669,15 +708,6 @@
     display: inline-flex;
   }
 
-  .order-page__list[data-parts] .order-page__line {
-    flex-wrap: wrap;
-    column-gap: var(--space-2);
-  }
-
-  .order-page__list[data-parts] .order-page__line-text {
-    flex: 1 1 0;
-  }
-
   /* «Ja ho tens»: muted, its ✓ drawn (`part-check`), the time it came. */
   .order-page__line .order-page__line-name,
   .order-page__line .order-page__amount {
@@ -689,17 +719,24 @@
     color: var(--color-text-soft);
   }
 
+  /* The ✓ on a small green disc at the sticker's bottom right, the same inset from both edges: «Ara»'s card's mark. */
   .order-page__check {
-    flex: none;
-    align-self: center;
-    width: 1.1em;
-    height: 1.1em;
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    padding: 3px;
+    border: 2px solid var(--color-ink);
+    border-radius: 50%;
+    background: var(--color-green);
     overflow: visible;
   }
 
   .order-page__check path {
     fill: none;
-    stroke: var(--color-green);
+    stroke: var(--color-snow, #fff);
     stroke-width: 2.5;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -713,10 +750,16 @@
     color: var(--color-text-soft);
   }
 
+  /* «Afegeix el cartró», a link under the card line's name: its words line up with the name (TextLink's own inset
+     pulled back), on a hit area a little lower than the floor's so the line stays tidy. */
   .order-page__line-action {
-    flex: 1 0 100%;
-    display: grid;
-    padding-block-start: var(--space-2);
+    grid-column: 2 / -1;
+    display: flex;
+  }
+
+  .order-page__line-action :global(.order-page__add-card) {
+    min-height: 2.25rem;
+    margin-inline-start: calc(-1 * var(--space-3));
   }
   }
 </style>

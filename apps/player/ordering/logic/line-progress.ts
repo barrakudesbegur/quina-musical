@@ -208,7 +208,15 @@ export function madePartReady(order: Order): boolean {
     });
 }
 
-/** Whether a card line (`cardEntryIds`: «Cartró normal», «Cartró especial») is in the player's hands. */
+/** The first card line (`cardEntryIds`: «Cartró normal», «Cartró especial») in the player's hands, or null. */
+export function cardLineWithPlayer(order: Order, cardEntryIds: readonly string[]): string | null {
+  for (const line of order.lines) {
+    if (line.kind === 'menuEntry' && cardEntryIds.includes(line.menuEntryId) && isHandedOver(order, line)) return line.id;
+  }
+  return null;
+}
+
+/** Whether a card line is in the player's hands. */
 export function cardWithPlayer(order: Order, cardEntryIds: readonly string[]): boolean {
-  return order.lines.some((line) => line.kind === 'menuEntry' && cardEntryIds.includes(line.menuEntryId) && isHandedOver(order, line));
+  return cardLineWithPlayer(order, cardEntryIds) !== null;
 }

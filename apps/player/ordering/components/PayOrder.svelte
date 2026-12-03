@@ -127,13 +127,13 @@
       --radio-card-icon-slot: 2.875rem;
     }
 
-    /* As the Cistella's section headings. */
+    /* As the Cistella's section headings: a small label in the text face. */
     .pay-order__heading {
       margin: 0;
-      font-family: var(--font-display);
-      font-size: 1.125rem;
-      font-weight: 900;
-      letter-spacing: var(--title-tracking-sm);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-strong);
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       text-wrap: balance;
     }

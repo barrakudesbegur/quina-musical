@@ -344,12 +344,14 @@
       scroll-margin-top: calc(var(--tab-panels-tabs, 0px) + var(--menu-chips, 0px));
     }
 
+    /* A category's name: a small label in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
     .menu__heading {
       margin: var(--space-2) 0 0;
       color: var(--color-text-soft);
-      font-family: var(--font-display);
-      font-size: 1.125rem;
-      letter-spacing: 0.04em;
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-strong);
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       text-wrap: balance;
     }

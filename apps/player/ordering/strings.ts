@@ -189,8 +189,14 @@ export const O = {
   sectionLabel: (title: string, c: number) => `${title}: ${String(c)}`,
   /** The kicker over the steps while part is with the player: the steps follow what's still to come. */
   partsRest: 'La resta',
-  /** The chip beside it (units). */
-  partsHave: (have: number, of: number) => `Ja tens ${String(have)} de ${String(of)}`,
+  /**
+   * The chip beside it: what's still missing, in units (the user, 3 Dec). The names come counted by logic/line-name.ts:
+   * one unit «Falta 1 Bikini»; more of one kind «Falten 2 Estrelles» («Falten 2 × Birra» while a name has no plural).
+   */
+  partsMissingOne: (name: string) => `Falta 1 ${name}`,
+  partsMissing: (counted: string) => `Falten ${counted}`,
+  /** Several kinds of thing. */
+  partsMissingMany: (units: number) => `Falten ${String(units)} productes`,
   partArrivesTable: (t: string) => `Arriba a la taula ${t}.`,
   partArrives: 'Arriba ara.',
   partBrought: 'T’ho portaran.',

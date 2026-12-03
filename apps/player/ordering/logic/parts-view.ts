@@ -2,12 +2,13 @@
 // while its lines aren't all at the same stage, the page groups them (what to collect or what's on its way, what's
 // ready, what's being made, and what the player already has, muted at the bottom with a ✓ and its time), and the
 // status says the newest thing in a headline with what's still to come under it. The steps keep following the order's
-// status, which is the rest's (comandes: placed until all that's left is ready), labelled «La resta» with «Ja tens 2 de
-// 3» beside them once something is with the player, so the page never says «Rebuda» alone while the beer is on the
-// table. An order that moves as one block has no PartsView: its page is the same as before parts. Pure.
+// status, which is the rest's (comandes: placed until all that's left is ready), labelled «La resta» with what's still
+// missing beside them once something is with the player («Falta 1 Bikini», «Falten 3 productes»), so the page never
+// says «Rebuda» alone while the beer is on the table. An order that moves as one block has no PartsView: its page is the same as before parts. Pure.
 import type { Order } from '../../../../packages/comandes/index.ts';
 import { formatClock } from '../../../../packages/rules/time.ts';
 import { O } from '../strings.ts';
+import { countedLineName, kindsOf, lineNameFor, lineNameOf } from './line-name.ts';
 import { madePartReady, orderProgress, type LineProgress, type LineStage, type OrderProgress } from './line-progress.ts';
 import { orderLines, type LineView } from './order-view.ts';
 import { linesAt, namesOf, stageWord } from './parts-words.ts';
@@ -43,8 +44,11 @@ export interface PartsStatus {
 export interface PartsView {
   /** The headline and its sub-line, or null for an order handed over (in parts): its status line is the usual one. */
   readonly status: PartsStatus | null;
-  /** «La resta» over the steps and «Ja tens 2 de 3» beside it: something is with the player, something still to come. */
-  readonly have: string | null;
+  /**
+   * «La resta» over the steps and what's still missing beside it («Falta 1 Bikini», «Falten 2 × Birra», «Falten 3
+   * productes»): something is with the player, something still to come.
+   */
+  readonly missing: string | null;
   readonly sections: readonly PartSection[];
   /** Taken off the order: struck through, under the sections. */
   readonly removed: readonly LineView[];
@@ -89,6 +93,19 @@ function firstHandedAt(lines: readonly LineProgress[]): number | null {
     if (Number.isFinite(ms) && (first === null || ms < first)) first = ms;
   }
   return first;
+}
+
+/**
+ * What the player is still missing, in units (the user, 3 Dec: "Instead of "ja tens x de y", i preffer to focus on the
+ * missing"): one kind of thing, one unit, «Falta 1 Bikini»; one kind, more units, «Falten 2 Estrelles» (or «Falten 2 ×
+ * Birra» while names have no plural: logic/line-name.ts); several kinds, «Falten 3 productes». Null when nothing is.
+ */
+export function missingText(lines: readonly LineProgress[]): string | null {
+  const kinds = kindsOf(lines.map((line) => ({ name: lineNameOf(line.line), quantity: line.quantity })));
+  const [only] = kinds;
+  if (only === undefined) return null;
+  if (kinds.length > 1) return O.partsMissingMany(kinds.reduce((sum, kind) => sum + kind.units, 0));
+  return only.units === 1 ? O.partsMissingOne(lineNameFor(1, only.name)) : O.partsMissing(countedLineName(only.units, only.name));
 }
 
 /** The headline and the sub-line for each mix of stages (UX.md § 4.7.1's tables). */
@@ -146,12 +163,12 @@ export function partsView(order: Order, nowMs: number, cardEntryIds: readonly st
     return [{ stage, title: sectionTitle(stage, order.handover), units: unitsOf(lines), lines: rows }];
   });
   const open = order.status === 'placed' || order.status === 'ready';
-  const counted = progress.lines.filter((line) => line.state !== 'removed');
-  const have = open && progress.inParts ? O.partsHave(progress.counts.withYou.units, unitsOf(counted)) : null;
+  const toCome = SECTION_ORDER.filter((stage) => stage !== 'withYou').flatMap((stage) => linesAt(progress, stage));
+  const missing = open && progress.inParts ? missingText(toCome) : null;
   const card = linesAt(progress, 'withYou').find((line) => line.line.kind === 'menuEntry' && cardEntryIds.includes(line.line.menuEntryId));
   return {
     status: open ? partsStatus(order, progress, nowMs) : null,
-    have,
+    missing,
     sections,
     removed: [...views.values()].filter((view) => view.removed),
     addCardLineId: card?.lineId ?? null,

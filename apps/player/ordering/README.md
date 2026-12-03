@@ -172,8 +172,11 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   a line ready from the start (a card) comes with the rest. The corner picks a pickup ready over on its way over a
   delivery ready (`liveOrder`), and says «una part llesta» (`BarBadge.part`); `partHandedOver` and `stillMaking` give
   the home's part moments (the blip, the shorter doorbell). The Order page (UX.md § 4.7.1) reads `logic/parts-view.ts`:
-  `partsView(order, nowMs, cardEntryIds)` → `{ status: { headline, sub }, have, sections, removed, addCardLineId }`, or
+  `partsView(order, nowMs, cardEntryIds)` → `{ status: { headline, sub }, missing, sections, removed, addCardLineId }`, or
   null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the pill's and the
   corner's words are `logic/parts-words.ts` (`partPill`, `namesOf`, `stageWord`: shell-safe, strings-shell's words).
-- **Pure logic** in `logic/` (cart, orders, line-progress, parts-view, parts-words, corner, place, bar-nav, menu, table, venue-map, place-saver,
+- **Line names** (comandes ADR 0011): `logic/line-name.ts` mirrors comandes's `lineNameFor` and `countedLineName`
+  («Falten 2 Estrelles», «Falten 2 × Birra») for the Order page's «Falta 1 Bikini». `lineNameOf(line)` is the one place
+  the wire's `lineName` replaces today's fallback (the product's name, no plural of its own) once the contract has it.
+- **Pure logic** in `logic/` (cart, orders, line-progress, line-name, parts-view, parts-words, corner, place, bar-nav, menu, table, venue-map, place-saver,
   config, persist, token-cookie), tested in apps/show/tests/ui/player/ordering/.

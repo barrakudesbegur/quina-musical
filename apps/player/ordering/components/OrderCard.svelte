@@ -104,11 +104,13 @@
     gap: var(--space-2);
   }
 
+  /* «El teu número»: a small label in the text face (the user, 3 Dec); Londrina stays for the number. */
   .order-card__kicker {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--player-text-small, 0.9375rem);
-    letter-spacing: 0.04em;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-strong);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-text-soft);
   }

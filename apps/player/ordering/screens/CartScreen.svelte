@@ -562,12 +562,13 @@
       gap: var(--space-2);
     }
 
+    /* A section's label in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
     .cart-screen__heading {
       margin: 0;
-      font-family: var(--font-display);
-      font-size: 1.125rem;
-      font-weight: 900;
-      letter-spacing: var(--title-tracking-sm);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-strong);
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       text-wrap: balance;
     }

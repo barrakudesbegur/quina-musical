@@ -62,6 +62,9 @@ for (const { name, viewport } of PHONES) {
       // The beer's line carries the menu's «+18» chip beside its name; the card's doesn't.
       await expect(page.locator('.order-page__line', { hasText: 'Birra' }).locator('.chip')).toHaveText('+18');
       await expect(page.locator('.order-page__line', { hasText: 'Cartró' }).locator('.chip')).toHaveCount(0);
+      // Each line shows its product's sticker, as the menu does.
+      await expect(page.locator('.order-page__line', { hasText: 'Birra' }).locator('.order-page__sticker img')).toHaveCount(1);
+      await expect(page.locator('.order-page__line', { hasText: 'Cartró' }).locator('.order-page__sticker img')).toHaveCount(1);
       await shot(page, `${name}-03-order-placed`);
 
       await bar.step(placed.order.id, 'ready');
@@ -93,8 +96,11 @@ for (const { name, viewport } of PHONES) {
       await page.locator('.drawer--bar .sheet__body').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
       await shot(page, `${name}-06-order-handed-over-with-card`);
 
-      // Q8: the card bought at the bar, into the player's cards.
-      await page.getByTestId('add-card').click();
+      // Q8: the card bought at the bar, into the player's cards: a link on the card's line, with no sub-line.
+      const addCard = page.locator('.order-page__line', { hasText: 'Cartró' }).getByTestId('add-card');
+      await expect(addCard).toHaveAccessibleName('Afegeix el cartró');
+      await expect(page.getByTestId('order-page').last()).not.toContainText('Escaneja');
+      await addCard.click();
       await expect(page.locator('.drawer--pad[open]')).toBeVisible();
       expect(realErrors(errors)).toEqual([]);
       await context.close();

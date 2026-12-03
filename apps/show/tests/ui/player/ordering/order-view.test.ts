@@ -4,6 +4,7 @@
 // look while a ready moment waits for the game's quiet (logic/corner.ts heldBadge).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { art } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import {
   handoverLine,
@@ -169,8 +170,8 @@ test('the lines, the total and the handover', () => {
     ],
   });
   assert.deepEqual(orderLines(o), [
-    { id: 'lin_1', text: '2 × Combinat', picks: 'Gin · Tònica', amount: '10,00\u00a0€', alcohol: true, removed: false, removedNote: null },
-    { id: 'lin_2', text: '1 × Cervesa', picks: 'Estrella Damm', amount: '3,00\u00a0€', alcohol: true, removed: true, removedNote: 'Treta: no s’ha pogut comprovar l’edat' },
+    { id: 'lin_1', text: '2 × Combinat', picks: 'Gin · Tònica', amount: '10,00\u00a0€', alcohol: true, illustration: art('combination-combinat-gin-tonica'), removed: false, removedNote: null },
+    { id: 'lin_2', text: '1 × Cervesa', picks: 'Estrella Damm', amount: '3,00\u00a0€', alcohol: true, illustration: null, removed: true, removedNote: 'Treta: no s’ha pogut comprovar l’edat' },
   ]);
   assert.equal(lineSummary(o), '2 × Combinat', 'a removed line is left out of the summary');
   assert.equal(orderTotal(o), '10,00\u00a0€');
