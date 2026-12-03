@@ -139,7 +139,7 @@ export function baseState(now: number): FullState {
     possibleWinners: { line: [], bingo: [] },
     // Running 2 min late (roundDriftSec 120), so the engine squeezes the slots to catch up (driftNudge < 1), as the
     // agreed Consola-Joc board's «Recuperant l'horari: cada cançó dura 1 s menys».
-    pace: { sec: 14, firstPlaySec: 22, locked: false, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
+    pace: { sec: 14, firstPlaySec: 22, auto: true, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
     schedule: { roundEndMs: now + 27 * 60000, gameEndMs: now + 140 * 60000, roundDriftSec: 120, gameDriftSec: 300 },
     autoAtMs: now + 9000,
     // The Spin auto-advance presses then, as the engine has planned it: 7 s (F17).

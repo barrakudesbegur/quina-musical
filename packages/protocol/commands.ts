@@ -73,12 +73,16 @@ export const COMMANDS = Object.freeze({
    * Suspense started, in Aguanta (B still held, A let go: D144) or playing (manual advance, B let go early: D145).
    */
   suspense: { on: { type: 'boolean', optional: true }, cancel: { type: 'boolean', optional: true } },
-  /** Set the Pace in seconds (the engine clamps it to PACE_LIMITS_SEC), nudge it by `delta`, and/or lock it
-   * against Drift nudges. */
+  /**
+   * The Pace («Ritme», Q35). `pace` (seconds, clamped to PACE_LIMITS_SEC) and/or `delta` pick it by hand: it stays until
+   * the presenters change it, across rounds and Breaks, with no Drift nudge. `auto: true` is «Auto»: the engine's Pace,
+   * the default (PACE.defaultSec) at every round, nudged to recover the Drift in the early and mid Phases; it takes no
+   * `pace` or `delta`. `auto: false` alone keeps the Pace Auto was using, by hand.
+   */
   setPace: {
     pace: { type: 'number', optional: true, min: 1, max: 600 },
     delta: { type: 'number', optional: true, min: -PACE_LIMITS_SEC[1], max: PACE_LIMITS_SEC[1] },
-    locked: { type: 'boolean', optional: true },
+    auto: { type: 'boolean', optional: true },
   },
   setGame: {
     autoAdvance: { type: 'boolean', optional: true },
@@ -459,6 +463,7 @@ export function stampCommandFrom(message: Record<string, unknown>, clientId: str
 /** Rules across a command's fields, which the per-field specs can't say. */
 const REFINE: Partial<Record<CommandName, (message: Record<string, unknown>) => string | null>> = {
   claim: (m) => ((m.cardId === undefined) === (m.cardIds === undefined) ? 'claim needs exactly one of cardId and cardIds' : null),
+  setPace: (m) => (m.auto === true && (m.pace !== undefined || m.delta !== undefined) ? 'setPace: auto takes no pace or delta' : null),
   // Each slider's own highest percent (D157).
   setVolume: (m) => {
     const max = VOLUME_MAX[m.key as VolumeKey];

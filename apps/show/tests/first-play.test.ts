@@ -111,11 +111,11 @@ test("later rounds expect their songs × the pool's share still unplayed as firs
   assert.ok(Math.abs((est.gameEndMs - est.roundEndMs) / 1000 - expected) < 1e-6);
   const none = scheduleEstimate({ ...base, later: { ...later, kinds: [...later.kinds] } });
   assert.ok(est.gameEndMs > none.gameEndMs, 'new songs make the night longer');
-  // A locked Pace carries into later rounds; else each starts at the default.
+  // A Pace picked by hand carries into later rounds; in Auto each starts at the default (Q35).
   const fast = scheduleEstimate({ ...base, pace: 11, later: { ...later, kinds: [...later.kinds] } });
-  const fastLocked = scheduleEstimate({ ...base, pace: 11, locked: true, later: { ...later, kinds: [...later.kinds] } });
+  const fastByHand = scheduleEstimate({ ...base, pace: 11, auto: false, later: { ...later, kinds: [...later.kinds] } });
   assert.equal(fast.gameEndMs - fast.roundEndMs, none.gameEndMs - none.roundEndMs);
-  assert.ok(fastLocked.gameEndMs - fastLocked.roundEndMs < fast.gameEndMs - fast.roundEndMs);
+  assert.ok(fastByHand.gameEndMs - fastByHand.roundEndMs < fast.gameEndMs - fast.roundEndMs);
   // Per pool (D178): a later round on pool 2 starts on its own unplayed songs, all of them new.
   const two = scheduleEstimate({ ...base, later: { ...later, kinds: [...later.kinds], pools: ['2', '1'] }, pools: { 1: { songs: 70, unplayed: 24 }, 2: { songs: 70, unplayed: 70 } } });
   const g1 = n, g2 = (n * 24) / 70;

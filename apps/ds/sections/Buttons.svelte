@@ -115,17 +115,19 @@
       {#snippet m()}<MiniButton {color} icon="eye" label="Mirar el futur" />{/snippet}
       {@render cell(`${color} at rest`, m)}
     {/each}
-    {#snippet m1()}<MiniButton {...MINI.lock} pressed />{/snippet}
-    {@render cell('pressed · gold (a toggle on)', m1)}
-    {#snippet m2()}<MiniButton {...MINI.auto} pressed wii={phone ? null : MINI.auto.wii} />{/snippet}
-    {@render cell('pressed · green, HOME on its corner', m2)}
-    {#snippet m3()}<span class="ds-buttons__row"><MiniButton label="Ràpid" sub="14 s" variant="dashed" /><MiniButton label="Normal" sub="18 s" pressed /></span>{/snippet}
-    {@render cell('the pace presets: sub, dashed «suggested», selected', m3)}
+    {#snippet m1()}<MiniButton label="Tranquil" sub="22 s" pressed />{/snippet}
+    {@render cell('pressed · gold (a pace picked by hand, Q35)', m1)}
+    {#snippet m2()}<MiniButton {...MINI.advance} pressed wii={phone ? null : MINI.advance.wii} />{/snippet}
+    {@render cell('pressed · green, HOME on its corner («Avança sol», auto-advance)', m2)}
+    {#snippet m3()}<span class="ds-buttons__row"><MiniButton {...MINI.paceAuto} /><MiniButton label="Ràpid" sub="14 s" variant="dashed" /><MiniButton label="Normal" sub="18 s" pressed /></span>{/snippet}
+    {@render cell('the pace picker by hand: «Auto» at rest, dashed «suggested», the pick pressed gold (it stays)', m3)}
+    {#snippet m3a()}<span class="ds-buttons__row"><MiniButton {...MINI.paceAuto} pressed /><MiniButton label="Ràpid" sub="14 s" variant="dashed" color="green" /><MiniButton label="Normal" sub="18 s" /></span>{/snippet}
+    {@render cell('the pace picker in «Auto» (pressed green): the pace it plays raised green, not pressed (it may change by itself)', m3a)}
     {#snippet m4()}<span class="ds-buttons__row"><MiniButton {...MINI.paceMinus} aria-label="Més ràpid" /><MiniButton {...MINI.pacePlus} aria-label="Més lent" /></span>{/snippet}
     {@render cell('icon-only (aria-label)', m4)}
     {#snippet m5()}<MiniButton label="Ràpid" sub="14 s" variant="dashed" ring="orange" />{/snippet}
     {@render cell('a ring: one gap all round, the edge and shadow included (#24)', m5)}
-    {#snippet m6()}<MiniButton {...MINI.lock} disabled />{/snippet}
+    {#snippet m6()}<MiniButton {...MINI.advance} disabled />{/snippet}
     {@render cell('disabled', m6)}
     {#snippet m7()}<span class="ds-buttons__row"><MiniButton class="ds-buttons__number" label="#57" aria-label="Escriu el #57" /><MiniButton class="ds-buttons__number" label="#204" disabled /></span>{/snippet}
     {@render cell('a card number (the finalists’ pad, F76): --mini-font, the display font; at rest and disabled', m7)}

@@ -49,7 +49,7 @@ test('every journal entry keeps the replayed record equal to the show (random co
       () => makeCommand('hold', { on: rnd() < 0.5 }),
       () => makeCommand('pause'),
       () => makeCommand('setPace', { delta: rnd() < 0.5 ? -2 : 2 }),
-      () => makeCommand('setPace', { locked: rnd() < 0.5 }),
+      () => makeCommand('setPace', { auto: rnd() < 0.5 }),
       () => makeCommand('setGame', { remoteShake: rnd() < 0.5 }),
       () => makeCommand('setGame', { phaseOverride: rnd() < 0.7 ? null : 'late' }),
       () => makeCommand('confirmLine'),
@@ -102,7 +102,7 @@ test('a restarted show resumes the Game: round, Queue, position, landings, confi
   h.send('back'); // undo the 4th landing
   h.until(() => h.show.status === 'hold');
   h.send('confirmLine');
-  h.send('setPace', { pace: 18, locked: true });
+  h.send('setPace', { pace: 18 });
   landSongs(h, 2);
   const before = h.show.snapshot();
   const record = replayJournal(journalOf(h.log));

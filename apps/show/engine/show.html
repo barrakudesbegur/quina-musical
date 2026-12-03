@@ -35,7 +35,7 @@
           <button type="button" class="quiet-button small" id="pace-up" title="+1 s (+)">+</button>
           s
         </label>
-        <label class="option"><input type="checkbox" id="pace-lock" /> Lock pace (L)</label>
+        <label class="option" title="Auto: the default Pace, nudged to recover the Drift; off, the Pace stays as set"><input type="checkbox" id="pace-auto" /> Auto pace</label>
         <label class="option"><input type="checkbox" id="auto-advance" /> Auto-advance (A)</label>
         <label class="option">Phase
           <select id="phase-select" title="0 auto · 1 early · 2 mid · 3 late · 4 final">
@@ -50,7 +50,7 @@
         <button type="button" class="quiet-button" id="btn-round">New round</button>
         <button type="button" class="quiet-button danger" id="btn-panic" title="Panic: silence everything (Esc)">Panic</button>
       </nav>
-      <p class="hint">→ next · ← back · space hold · M hold music · + − pace · L lock pace · A auto-advance · 0–4 phase · D debug · H hide controls · [ ] display offset · esc panic</p>
+      <p class="hint">→ next · ← back · space hold · M hold music · + − pace · A auto-advance · 0–4 phase · D debug · H hide controls · [ ] display offset · esc panic</p>
     </main>
 
     <pre class="hud" id="hud" hidden></pre>

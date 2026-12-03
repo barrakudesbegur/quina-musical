@@ -113,7 +113,11 @@ export interface RoundInfo {
 export interface GameSettings {
   /** Seconds from one landing to the next. */
   pace: number;
-  /** No Drift nudges. */
+  /**
+   * The Pace was picked by hand (Q35): it stays until the presenters change it, across rounds and Breaks, and the Drift
+   * never nudges it. False: «Auto», the engine's Pace (PACE.defaultSec at every round, nudged in early and mid). Named
+   * for the lock it replaced: the journal keeps the name, so every journal replays and the cloud's check reads it.
+   */
   paceLocked: boolean;
   autoAdvance: boolean;
   /**
@@ -230,7 +234,9 @@ export interface PaceInfo {
   firstPlaySec: number;
   /** The Pace each round starts with (PACE_DEFAULT_SEC.repeat), which the console recommends. */
   defaultSec?: number;
-  locked: boolean;
+  /** «Auto» (Q35): the engine's Pace, `defaultSec`, which the Drift nudge bends (`nudge`). False: picked by hand, it
+   * stays until changed. */
+  auto: boolean;
   /** The Drift catch-up factor (1 = none). */
   nudge: number;
   slotSec: number;

@@ -278,7 +278,7 @@ dataTest("the doors' flag and moon are as they were: round 1 from the planned st
   // What the engine counted at the doors before F73: the placeholder round 1 at position −1, plus the wait for the start.
   const est = scheduleEstimate({
     nowMs: h.env.nowMs(), round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1' }, game: {}, position: -1,
-    pace: h.show.game.pace, phase: 'early', locked: false, pools: h.show.poolsLeft(),
+    pace: h.show.game.pace, phase: 'early', pools: h.show.poolsLeft(),
     later: { kinds: ['normal', 'desgraciat', 'normal'], pools: ['1', '1', '1'], intervalSec: 180, throwsSec: 7 * 60 },
   });
   const wait = startAtMs - h.env.nowMs();

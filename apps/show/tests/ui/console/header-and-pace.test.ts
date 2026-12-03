@@ -43,7 +43,7 @@ test('the recommended preset is the engine’s default Pace, the same in every r
   assert.equal(recommendedPreset(DEFAULT_PACE_SEC, [11, 18]), null, 'not a preset: no badge');
 });
 
-const pace = (over: Partial<PaceInfo>): PaceInfo => ({ sec: 14, firstPlaySec: 22, locked: false, nudge: 1, slotSec: 14, spinSec: 7, ...over });
+const pace = (over: Partial<PaceInfo>): PaceInfo => ({ sec: 14, firstPlaySec: 22, auto: true, nudge: 1, slotSec: 14, spinSec: 7, ...over });
 
 test('the recovery notice: how much shorter or longer each song is, from the nudge', () => {
   // Running late: nudge 0.93 squeezes a 14 s slot to 13.02 s, about 1 s less per song.
@@ -53,7 +53,7 @@ test('the recovery notice: how much shorter or longer each song is, from the nud
   // Under half a second still says so, in words.
   assert.deepEqual(recoveryNotice(pace({ nudge: 0.98, slotSec: 13.72 })), { direction: 'faster', seconds: 0 });
   assert.equal(recoveryNotice(pace({})), null, 'no nudge');
-  assert.equal(recoveryNotice(pace({ nudge: 0.9, slotSec: 12.6, locked: true })), null, 'locked');
+  assert.equal(recoveryNotice(pace({ nudge: 0.9, slotSec: 12.6, auto: false })), null, 'a Pace picked by hand is never bent (Q35)');
   assert.equal(recoveryNotice(pace({ nudge: 0.93, slotSec: 13.02 }), false), null, 'before the night: no round to recover');
   assert.equal(S.pace.recovery({ direction: 'faster', seconds: 1 }), "Recuperant l'horari: cada cançó dura 1 s menys.");
   assert.equal(S.pace.recovery({ direction: 'slower', seconds: 0 }), 'Anem avançats: cada cançó dura una mica més.');

@@ -85,7 +85,7 @@ function render() {
   $('hold').dataset.active = String(s.status === 'hold');
   document.body.dataset.status = s.status;
   $('pace-value').textContent = `${s.pace.sec} s`;
-  $('pace-lock', HTMLInputElement).checked = s.pace.locked;
+  $('pace-auto', HTMLInputElement).checked = s.pace.auto;
   $('pace-info').textContent = `spin ${s.pace.spinSec} s · slot ${s.pace.slotSec} s${s.pace.nudge !== 1 ? ` · catch-up ×${s.pace.nudge}` : ''}`;
   for (const button of $('presets').children) {
     if (button instanceof HTMLElement) button.dataset.active = String(Number(button.dataset.pace) === s.pace.sec);
@@ -185,7 +185,7 @@ $('hold').addEventListener('click', () => send('hold', { on: state?.status !== '
 $('suspense').addEventListener('click', () => send('suspense', { on: !state?.suspense }));
 $('pace-down').addEventListener('click', () => send('setPace', { delta: -PACE_FINE_STEP_SEC }));
 $('pace-up').addEventListener('click', () => send('setPace', { delta: PACE_FINE_STEP_SEC }));
-$('pace-lock').addEventListener('change', (e) => send('setPace', { locked: targetOf(e, HTMLInputElement).checked }));
+$('pace-auto').addEventListener('change', (e) => send('setPace', { auto: targetOf(e, HTMLInputElement).checked }));
 $('auto').addEventListener('change', (e) => send('setGame', { autoAdvance: targetOf(e, HTMLInputElement).checked }));
 $('final-lap').addEventListener('change', (e) => send('setAutoSound', { key: 'finalLap', on: targetOf(e, HTMLInputElement).checked }));
 $('phase-override').addEventListener('change', (e) => {

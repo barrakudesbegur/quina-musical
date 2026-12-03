@@ -925,7 +925,7 @@
   gap: 10px;
 }
 
-/* The label and presets on the left; Lock and Auto in a narrow column on the right */
+/* The label and the picker on the left; auto-advance («Avança sol») in a narrow column on the right */
 .pace__body {
   display: flex;
   align-items: stretch;
@@ -990,17 +990,20 @@
 .pace__toggle {
   flex: 1;
   --mini-height: 0;
-  --mini-pad: 10px;
-  --mini-label: var(--text-sm);
+  --mini-pad: 8px;
+  --mini-label: 0.8125rem;
   --mini-icon: 1.25rem;
 }
 
+/* The one toggle, «Avança sol», the panel's height: its icon over its words, so the column stays narrow and the row keeps
+   room for «Auto» and the five presets' names at the tablet's 1180 px (Q35) */
 .pace__toggle > .mini-button__piece {
-  justify-content: flex-start;
+  flex-direction: column;
+  gap: 4px;
 }
 
-/* The presets' names scale with the row (a container), so «Molt ràpid» and the nameless «30 s» fit beside − and + at
-   the tablet's 1194 px (they were cut there) and on narrower screens, never above their size */
+/* The presets' names scale with the row (a container), so «Molt ràpid» and the nameless «30 s» fit beside «Auto», − and
+   + at the tablet's 1180 px (they were cut there) and on narrower screens, never above their size */
 .pace__row {
   display: flex;
   gap: 4px;
@@ -1013,13 +1016,23 @@
   --mini-width: 40px;
 }
 
+/* «Auto», the picker's first option (Q35): a preset's height, its one word; a little more room before − sets it apart
+   from the speeds */
+.pace__auto {
+  flex: none;
+  margin-inline-end: 4px;
+  --mini-height: 52px;
+  --mini-pad: 8px;
+  --mini-label: clamp(0.75rem, 2.8cqi, var(--text-sm));
+}
+
 /* A preset: its name, with its seconds small and faded underneath (MiniButton's sub); the recommended one dashed
    (R11), whatever is selected */
 .pace__preset {
   flex: 1 1 auto;
   --mini-height: 52px;
-  --mini-pad: 4px;
-  --mini-label: clamp(0.75rem, 3.1cqi, var(--text-sm));
+  --mini-pad: 2px;
+  --mini-label: clamp(0.75rem, 2.8cqi, var(--text-sm));
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
@@ -4246,7 +4259,8 @@ kbd {
   }
 
     /* Pace on a phone: five presets don't fit one line at 390 px («Molt ràpid» was cut, − and + squeezed to 1 px), so
-       they sit on a six-column grid, three a row, − and + closing the second row, then Lock and Auto */
+       they sit on a six-column grid under «Auto» (the whole first row), three a row, − and + closing the last row, then
+       auto-advance */
   .pace__body {
     flex-direction: column;
   }
@@ -4270,6 +4284,12 @@ kbd {
     min-height: var(--tap-min);
   }
 
+  .pace__auto {
+    grid-column: 1 / -1;
+    margin-inline-end: 0;
+    min-height: var(--tap-min);
+  }
+
   .pace__name {
     white-space: normal;
   }
@@ -4280,6 +4300,11 @@ kbd {
 
   .pace__toggle {
     min-height: var(--tap-min);
+  }
+
+  /* A full-width row of its own on a phone: icon beside the words again */
+  .pace__toggle > .mini-button__piece {
+    flex-direction: row;
   }
 
   /* Only the current Phase is named under a short bar; the marks still show the zones. */

@@ -1580,6 +1580,7 @@ export class Show {
     this.interval = null;
     this.intro = null;
     this.shuffle = null;
+    // «Auto» plays every round at the default; a Pace picked by hand stays, whenever it was picked (Q35).
     if (!this.game.paceLocked && !keepPace) this.game.pace = PACE.defaultSec;
     const nowMs = this.env.nowMs();
     // The round's target end comes from the Pace it starts with and its first plays; Drift is measured against it.
@@ -3108,11 +3109,21 @@ export class Show {
   }
 
   // ------------------------------------------------------------------------------------ settings
-  setPace({ pace, delta, locked }: CommandFields['setPace']) {
-    let value = pace ?? this.game.pace;
-    if (delta != null) value += delta;
-    this.game.pace = Math.min(PACE_LIMITS[1], Math.max(PACE_LIMITS[0], value));
-    if (locked != null) this.game.paceLocked = locked;
+  /**
+   * «Ritme» (Q35): «Auto» (`auto: true`) is the engine's Pace, the default, nudged to recover the Drift; any other Pace is
+   * picked by hand (`pace`, `delta`, or `auto: false` keeping the one Auto was using) and stays until changed, across
+   * rounds and Breaks, never nudged (`paceLocked`).
+   */
+  setPace({ pace, delta, auto }: CommandFields['setPace']) {
+    if (auto === true) {
+      this.game.pace = PACE.defaultSec;
+      this.game.paceLocked = false;
+    } else {
+      let value = pace ?? this.game.pace;
+      if (delta != null) value += delta;
+      this.game.pace = Math.min(PACE_LIMITS[1], Math.max(PACE_LIMITS[0], value));
+      this.game.paceLocked = true;
+    }
     this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
     this.updateNudge();
     this.rescheduleAuto();
@@ -5044,7 +5055,7 @@ export class Show {
       pace: this.game.pace,
       phase: this.phaseName(),
       lineConfirmed: this.round.lineConfirmed,
-      locked: this.game.paceLocked,
+      auto: !this.game.paceLocked,
       pools: this.poolsLeft(),
       later: this.laterRounds(after, this.round.number),
     });
@@ -5097,7 +5108,7 @@ export class Show {
       position: -1,
       pace: this.game.pace,
       phase: this.game.phaseOverride ?? 'early',
-      locked: this.game.paceLocked,
+      auto: !this.game.paceLocked,
       pools: this.poolsLeft(),
       later: this.laterRounds(after, next.number),
     });
@@ -5118,7 +5129,7 @@ export class Show {
 
   updateNudge() {
     const { roundDriftSec } = this.schedule();
-    this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), locked: this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft() });
+    this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), auto: !this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft() });
   }
 
   /** `decodeAt`: a landing's, whose new decodes wait until it is past (ENGINE.decodeAfterLandingSec). Nothing once the
@@ -5240,7 +5251,7 @@ export class Show {
       future: out ? null : this.future(),
       standing: out ? null : this.standing(),
       prizes: { revealed: this.prizesRevealed.map((r) => ({ ...r })) },
-      pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: PACE.defaultSec, locked: this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
+      pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: PACE.defaultSec, auto: !this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
       schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec) },
       autoAtMs: toMs(this.timers.autoAt),
       comingSpin: this.comingSpin

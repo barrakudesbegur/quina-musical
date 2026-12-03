@@ -535,7 +535,6 @@ export const CHEAT_SHEET_COPY: CheatSheetCopy = {
     { keys: 'S', action: 'Suspens' },
     { keys: 'Esc', action: 'Pànic: silenci total' },
     { keys: '+ / −', action: 'Ritme ±1 s' },
-    { keys: 'L', action: 'Bloquejar el ritme' },
     { keys: 'A', action: 'Avanç automàtic sí / no' },
     { keys: '0–4', action: 'Fase: automàtica, inicial, mitjana, avançada, final' },
     { keys: 'D', action: 'Panell de depuració' },

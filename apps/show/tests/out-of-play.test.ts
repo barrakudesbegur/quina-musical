@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { HAS_DATA, NO_CARD, dataTest } from './support/data.ts';
 import {
   breakSecAfter,
+  checkCommand,
   checkGamePlan,
   comingRound,
   outOfPlayOf,
@@ -19,7 +20,7 @@ import {
   type OutOfPlayFields,
   type RoundKind,
 } from '@quina/protocol';
-import { FLOW } from '../engine/src/config.ts';
+import { FLOW, PACE } from '../engine/src/config.ts';
 import { cardSongIds, type Card } from '../engine/src/game/cards.ts';
 import type { Effect, Env } from '../engine/src/show/show.ts';
 import { seededRandom as seededRandomFrom } from '../engine/src/rng.ts';
@@ -348,4 +349,52 @@ dataTest("a late Claim pressed just before a Bingo's Celebration flows into the 
   assert.equal(h.show.scene, 'celebration', 'its fail over, the Celebration comes back');
   h.until(() => h.show.scene === 'interval', FLOW.celebration.toIntervalSec + 5);
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
+});
+
+// ---- the Pace across rounds (Q35): «Auto» plays the default at every round; a Pace picked by hand stays until changed.
+const paceOf = (h: Harness) => ({ sec: h.show.snapshot().pace.sec, auto: h.show.snapshot().pace.auto });
+
+dataTest('a Pace picked in a Break is the one the next round starts with, and it stays until «Auto» (Q35)', () => {
+  const h = doors();
+  assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: true }, 'the doors: Auto, the default');
+  toBingo(h);
+  assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: true }, 'round 1 played in Auto');
+  h.send('interval');
+  h.send('setPace', { pace: 22 });
+  assert.deepEqual(paceOf(h), { sec: 22, auto: false }, 'picked by hand in the Break');
+  h.send('roundIntro', { number: 2, kind: 'desgraciat', cardType: 'especial', side: 1 });
+  h.send('newRound');
+  assert.deepEqual(paceOf(h), { sec: 22, auto: false }, "round 2's Shuffle keeps it");
+  assert.equal(h.show.snapshot().pace.nudge, 1, 'never bent by the Drift');
+  // A restart keeps it (the journal's settings), and so does a later round's Shuffle.
+  const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', restore: replayJournal(journalOf(h.log)), startSec: 0.5 });
+  assert.deepEqual(paceOf(r), { sec: 22, auto: false }, 'a restart');
+  h.send('endGame');
+  h.send('roundIntro', { number: 3, kind: 'normal' });
+  h.send('newRound');
+  assert.deepEqual(paceOf(h), { sec: 22, auto: false }, "round 3's Shuffle too");
+  // «Auto»: the default again at once, and at every round after.
+  h.send('setPace', { auto: true });
+  assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: true });
+  h.send('setPace', { auto: false });
+  assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: false }, "Auto off alone keeps Auto's Pace, by hand");
+  assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
+});
+
+dataTest('a Pace picked at the doors is the one round 1 starts with; with none, round 1 plays Auto (Q35)', () => {
+  const picked = doors();
+  picked.send('setPace', { delta: 4 });
+  picked.send('roundIntro');
+  picked.send('newRound');
+  assert.deepEqual(paceOf(picked), { sec: PACE.defaultSec + 4, auto: false });
+  const none = doors();
+  none.send('roundIntro');
+  none.send('newRound');
+  assert.deepEqual(paceOf(none), { sec: PACE.defaultSec, auto: true });
+  // «Auto» takes no Pace with it: one way to say each.
+  const auto = (fields: Record<string, unknown>) => checkCommand({ v: 1, type: 'cmd', cmd: 'setPace', reqId: 'r', ...fields });
+  assert.equal(auto({ auto: true }).ok, true);
+  assert.equal(auto({ auto: true, pace: 18 }).ok, false);
+  assert.equal(auto({ auto: true, delta: 1 }).ok, false);
+  assert.equal(auto({ auto: false, pace: 18 }).ok, true);
 });

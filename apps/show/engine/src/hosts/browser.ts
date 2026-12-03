@@ -240,7 +240,7 @@ function renderState(state: ShowState): void {
   $('phase-select', HTMLSelectElement).value = state.game.phaseOverride || '';
   $('auto-advance', HTMLInputElement).checked = state.game.autoAdvance;
   $('pace', HTMLInputElement).value = String(state.pace.sec);
-  $('pace-lock', HTMLInputElement).checked = state.pace.locked;
+  $('pace-auto', HTMLInputElement).checked = state.pace.auto;
   $('btn-hold').textContent = state.status === 'hold' ? '▶ Release' : '❚❚ Hold';
   $('btn-hold').dataset.active = String(state.status === 'hold');
   $('remaining').textContent = `round ${state.round.number} · ${state.queue.position + 1}/${state.queue.length}`;
@@ -281,7 +281,7 @@ function renderHud(audible = clock.audible()): void {
       : `last ${last ? `${last.recipe}${last.exit ? `/${last.exit}` : ''} ${last.phase} → #${last.songId} ${last.hookId}` : '—'}`,
     wheel ? `drum ${wheel.method} scale ${wheel.scale.toFixed(3)} laps ${wheel.laps.toFixed(2)} · ${wheel.cards} cards · solved in ${wheel.solveMs.toFixed(1)} ms` : '',
     `phase ${show.phaseName()} from ${show.game.phaseOverride ? 'override' : show.phaseModel.plan ? `cards (${show.phaseModel.valid.length} valid, towards ${show.phaseModel.kind}, heat ${show.phaseStep(show.position + 1)?.heat?.toFixed(2) ?? '—'})` : 'no cards in play'}`,
-    `pace ${show.game.pace} s${show.game.paceLocked ? ' (locked)' : ''} · nudge ×${show.nudge.toFixed(2)} · auto ${show.game.autoAdvance ? 'on' : 'off'}${show.timers.autoAt ? ` in ${(show.timers.autoAt - ctx.currentTime).toFixed(1)} s` : ''}`,
+    `pace ${show.game.pace} s${show.game.paceLocked ? ' (by hand)' : ' (auto)'} · nudge ×${show.nudge.toFixed(2)} · auto ${show.game.autoAdvance ? 'on' : 'off'}${show.timers.autoAt ? ` in ${(show.timers.autoAt - ctx.currentTime).toFixed(1)} s` : ''}`,
     `audio out ${lat.outputLatencyMs} ms base ${lat.baseLatencyMs} ms · display offset ${clock.displayOffsetMs} ms · decoded ${loader.decodedMB() + checkSongs.decodedMB()} MB`,
   ];
   $('hud').textContent = lines.filter(Boolean).join('\n');
@@ -317,7 +317,7 @@ $('btn-round').addEventListener('click', () => send('newRound'));
 $('pace').addEventListener('change', (e) => send('setPace', { pace: Number(targetOf(e, HTMLInputElement).value) }));
 $('pace-down').addEventListener('click', () => send('setPace', { delta: -PACE.fineStepSec }));
 $('pace-up').addEventListener('click', () => send('setPace', { delta: PACE.fineStepSec }));
-$('pace-lock').addEventListener('change', (e) => send('setPace', { locked: targetOf(e, HTMLInputElement).checked }));
+$('pace-auto').addEventListener('change', (e) => send('setPace', { auto: targetOf(e, HTMLInputElement).checked }));
 $('phase-select').addEventListener('change', (e) => {
   const phase = targetOf(e, HTMLSelectElement).value;
   send('setGame', { phaseOverride: isPhaseName(phase) ? phase : null });
@@ -347,7 +347,6 @@ document.addEventListener('keydown', (e) => {
   else if (key === 'Escape') send('panic');
   else if (key === '+' || key === '=') send('setPace', { delta: PACE.fineStepSec });
   else if (key === '-') send('setPace', { delta: -PACE.fineStepSec });
-  else if (key === 'l') send('setPace', { locked: !machineOf().game.paceLocked });
   else if (/^[0-4]$/.test(key)) send('setGame', { phaseOverride: ([null, 'early', 'mid', 'late', 'final'] as const)[Number(key)] });
   else if (key === 'a') send('setGame', { autoAdvance: !machineOf().game.autoAdvance });
   else if (key === 'd') {

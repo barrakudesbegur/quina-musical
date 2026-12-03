@@ -176,18 +176,23 @@ export const S = {
     presets: 'Ritmes predefinits',
     minusLabel: (step: number) => `Ritme ${step} s més ràpid`,
     plusLabel: (step: number) => `Ritme ${step} s més lent`,
-    lock: 'Bloquejar',
-    lockNote: "Bloqueja el ritme: sense correccions per recuperar l'horari",
+    /** «Auto», the picker's first option (Q35): the show's own Pace, the recommended one, which it bends to recover the
+     *  Schedule. A preset picked by hand stays until changed. */
     auto: 'Auto',
-    autoNote: 'Avanç automàtic',
+    autoNote: "El ritme el porta el show: el recomanat, i l'ajusta sol per recuperar l'horari",
+    autoLabel: (on: boolean, s: number) => `Auto${on ? `, ara ${s} s` : ''}`,
+    /** The auto-advance toggle in the panel's right column (HOME on the remote): «Avança sol», as the ring's badge. */
+    advance: 'Avança sol',
+    advanceNote: 'Avanç automàtic: la cançó següent arriba sola, al ritme',
     /** Each preset's name, keyed by its seconds; a preset without one shows only its seconds. */
     names: { 11: 'Molt ràpid', 14: 'Ràpid', 18: 'Normal', 22: 'Tranquil' } as Readonly<Partial<Record<number, string>>>,
     recommended: 'Recomanat',
     /** At the end of the title row: a song's first play in the Game gets the Pace × 22/14 (D174; pace.firstPlaySec). */
     firstPlay: 'Cançons noves:',
     firstPlayNote: 'Una cançó que encara no ha sonat aquesta nit dura més: el ritme × 22/14',
-    /** A preset button's accessible name ("Ràpid, 14 s, recomanat"). */
-    presetLabel: (name: string | null, s: number, recommended: boolean) => [name, `${s} s`, recommended ? 'recomanat' : null].filter(Boolean).join(', '),
+    /** A preset button's accessible name ("Ràpid, 14 s, recomanat"; ", triat per l'Auto" while Auto plays it). */
+    presetLabel: (name: string | null, s: number, recommended: boolean, byAuto = false) =>
+      [name, `${s} s`, recommended ? 'recomanat' : null, byAuto ? "triat per l'Auto" : null].filter(Boolean).join(', '),
     recovery: ({ direction, seconds: s }: RecoveryNotice) =>
       direction === 'faster'
         ? `Recuperant l'horari: cada cançó dura ${s > 0 ? `${s} s` : 'una mica'} menys.`
@@ -721,7 +726,6 @@ export const S = {
     { keys: 'S', action: 'Suspens' },
     { keys: 'Esc', action: 'Pànic' },
     { keys: '+ / −', action: 'Ritme ±1 s' },
-    { keys: 'L', action: 'Bloqueja el ritme' },
     { keys: 'A', action: 'Avanç automàtic' },
     { keys: '0–4', action: 'Fase: automàtica, inici, mig, tardana, final' },
     { keys: 'D', action: 'Informació de depuració' },

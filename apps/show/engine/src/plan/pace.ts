@@ -202,8 +202,8 @@ export interface ScheduleArgs extends PaceArgs {
   game: { targetEndMs?: number | null };
   position: number;
   lineConfirmed?: boolean;
-  /** The presenters locked the Pace: later rounds keep it, else they start at the default (PACE.defaultSec). */
-  locked?: boolean;
+  /** «Auto» (Q35): later rounds start at the default (PACE.defaultSec). False: a Pace picked by hand, which they keep. */
+  auto?: boolean;
   /** From the Game plan (the night's rounds, whats-left 1.2); without one, only the round in play counts. */
   later?: LaterRounds | null;
   /** Each pool's songs left, for later rounds' expected first plays; a pool missing here counts none. */
@@ -215,12 +215,12 @@ export interface ScheduleArgs extends PaceArgs {
  * Basic Schedule: when the round and the game should end, and the Drift (positive = running late).
  * Times are epoch ms; `round.targetEndMs` is fixed when the round starts.
  */
-export function scheduleEstimate({ nowMs, round, game, position, pace, phase, lineConfirmed = false, locked = false, later: plan = null, pools = null, cfg = SCHEDULE, nudge = 1 }: ScheduleArgs): ScheduleEstimate {
+export function scheduleEstimate({ nowMs, round, game, position, pace, phase, lineConfirmed = false, auto = true, later: plan = null, pools = null, cfg = SCHEDULE, nudge = 1 }: ScheduleArgs): ScheduleEstimate {
   const roundEndMs = nowMs + 1000 * roundRemainingSec({ position, pace, phase, lineConfirmed, kind: round.kind, songs: round.songs, firstPlays: round.firstPlays, cfg, nudge });
-  // Each later round at the Pace it starts with, its first plays drawn from what no round has played yet: rounds of
-  // new songs are slower (D174).
+  // Each later round at the Pace it starts with («Auto»'s default, else the Pace picked by hand, which stays, Q35), its
+  // first plays drawn from what no round has played yet: rounds of new songs are slower (D174).
   const kinds = plan?.kinds ?? [];
-  const laterPace = locked ? pace : PACE.defaultSec;
+  const laterPace = auto ? PACE.defaultSec : pace;
   // Each pool's unplayed songs, used up round by round as the rounds on it play.
   const unplayed = new Map(Object.entries(pools ?? {}).map(([id, p]) => [id, Math.max(0, Math.min(p.unplayed, p.songs))]));
   const later = kinds.reduce((sec, kind, i) => {
@@ -243,12 +243,12 @@ export function scheduleEstimate({ nowMs, round, game, position, pace, phase, li
 
 /**
  * How much to stretch (>1) or squeeze (<1) the coming slots to recover the Drift over the rest of the
- * round. Only early and mid phases are nudged, and never when the presenters locked the Pace.
+ * round. Only early and mid phases are nudged, and only in «Auto»: a Pace picked by hand never changes by itself (Q35).
  */
-export function driftNudge({ driftSec, position, pace, phase, locked = false, kind = 'normal', songs = null, firstPlays = 0, cfg = SCHEDULE }: {
-  driftSec: number; position: number; pace: number; phase: string; locked?: boolean; kind?: RoundKind; songs?: number | null; firstPlays?: number; cfg?: ScheduleConfig;
+export function driftNudge({ driftSec, position, pace, phase, auto = true, kind = 'normal', songs = null, firstPlays = 0, cfg = SCHEDULE }: {
+  driftSec: number; position: number; pace: number; phase: string; auto?: boolean; kind?: RoundKind; songs?: number | null; firstPlays?: number; cfg?: ScheduleConfig;
 }): number {
-  if (locked || !timingOf(phase).nudge || !Number.isFinite(driftSec)) return 1;
+  if (!auto || !timingOf(phase).nudge || !Number.isFinite(driftSec)) return 1;
   const songsLeft = Math.max(4, roundSongs(kind, cfg, songs) - (position + 1));
   return clamp(1 - driftSec / (slotSongs(songsLeft, firstPlays) * pace), PACE.nudgeLimits[0], PACE.nudgeLimits[1]);
 }

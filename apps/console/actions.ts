@@ -139,12 +139,14 @@ export interface MiniPreset {
   readonly wii?: WiiKeySpec;
 }
 
-/** The console's small buttons (MiniButton, components-v2.md § 11.3: lock, auto, pace, future…). */
+/** The console's small buttons (MiniButton, components-v2.md § 11.3: the Pace, auto-advance, future…). */
 export const MINI = {
   // ---- Ritme (PacePanel)
-  lock: { icon: 'lock', label: S.pace.lock },
-  /** «Auto»: green while on, with HOME on its corner. */
-  auto: { icon: 'cycle', label: S.pace.auto, pressedColor: 'green', wii: { keys: ['home'], size: 'sm' } },
+  /** «Auto», the picker's first option (Q35): green while it plays the Pace, as is the preset it plays; a preset picked by
+   *  hand is gold. */
+  paceAuto: { label: S.pace.auto, pressedColor: 'green' },
+  /** «Avança sol» (auto-advance): green while on, with HOME on its corner. */
+  advance: { icon: 'cycle', label: S.pace.advance, pressedColor: 'green', wii: { keys: ['home'], size: 'sm' } },
   paceMinus: { icon: 'minus' },
   pacePlus: { icon: 'plus' },
   // ---- Futur

@@ -110,7 +110,7 @@ try {
     cards: { inPlay: '1-180', inPlayCount: 180, validCount: 170, phaseSource: 'cards', climbingTo: 'line' },
     possibleWinners: { line: [{ cardId: 7, lines: [0], completedBy: 42 }], bingo: [] },
     prizes: { revealed: [] },
-    pace: { sec: 14, firstPlaySec: 22, locked: false, nudge: 1, slotSec: 14, spinSec: 7 },
+    pace: { sec: 14, firstPlaySec: 22, auto: true, nudge: 1, slotSec: 14, spinSec: 7 },
     schedule: { roundEndMs: now + 60000, gameEndMs: now + 120000, roundDriftSec: 0, gameDriftSec: 0 },
     autoAtMs: null, transition: null, suspense: null, landings: [], history: [],
     scene: 'play', pause: null, shuffle: null, intro: null, claims: [], check: null, celebrationNext: null, celebration: null, interval: null, winners: [],

@@ -441,13 +441,14 @@ test('a song still decoding waits; a decode failure is rejected and covered by H
   assert.equal(g.show.snapshot().musicAlert?.kind, 'loadFailed');
 });
 
-test('Pace changes the Spin; locking it stops Drift nudges', () => {
+test('Pace changes the Spin; a Pace picked by hand stops Drift nudges', () => {
   const h = setup({ settings: { pace: 11 } });
   startAndLand(h);
   h.send('setPace', { pace: 30 });
   assert.equal(h.show.game.pace, 30);
-  h.send('setPace', { delta: -2, locked: true });
+  h.send('setPace', { delta: -2 });
   assert.equal(h.show.game.pace, 28);
+  assert.equal(h.show.game.paceLocked, true, 'by hand (Q35)');
   assert.equal(h.show.nudge, 1);
   // A manual Next: the Spin aims at the Pace's length, unless a phrase boundary is in reach elsewhere.
   const start = get(h.send('next'), 'startTransition');
