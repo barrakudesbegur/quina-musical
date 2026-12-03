@@ -8,226 +8,10 @@ The only list of what waits on the user: decisions with the default in force mea
 
 ## Decisions
 
-### U268 · Another console's «Següent» while the remote holds Aguanta (D408)
-While someone holds B on the Wii remote (Aguanta, the two-level lock on), the other consoles show Aguanta locked («la manté Comandament»). Their «Següent» now plays the next song and ends that Aguanta, as it already ends a Parlem someone holds; the remote's Aguanta off at B's release is then refused quietly.
-- (a) It plays the next song (built; the build agent's recommendation).
-- (b) It is refused until B is let go, like the other console's Aguanta and Suspens.
-
-### U269 · How slowly «Llançament» and the storm rise (D407)
-Built for the user's F33: «Llançament» rises over 4 s and the storm over 3 s (it was 0.15 s), the music under them fading out over the same time. Only an ear can tell.
-- (a) Keep 4 s and 3 s (built).
-- (b) Slower still.
-- (c) Faster, between the old 0.15 s and now.
-
-### U270 · The console's header with the tablet upright (D416)
-At 820 × 1180 the time panel doesn't fit beside the round and the links, so its «+2 min» Drift chip hides under the links panel (before D416 the chips overlapped instead). Mockups of both exist.
-- (a) Upright, the time panel moves to a second row under the round and the links; it costs about 95 px of the tab panel (the build agent's recommendation; not built).
-- (b) Upright, the round panel moves to the second row.
-
-### U271 · «Normes per cantar» on the printed cheat sheet (D414)
-The console's Premis tab dropped the claim rules (F34). Admin's printed Xuleta still has them, the only place they still appear.
-- (a) Keep them on paper (the build agent's recommendation).
-- (b) Remove them there too.
-
-### U272 · How big the Android icon's ball is (D422)
-Built: its white edge at 52 dp, Material's circle keyline (Chrome's circle is 49.5 dp, Clock's 54 dp). The Pixel Watch's face, the user's example, is 37 dp (Material's small keyline), so the ball's dark outline (42 dp) is now bigger than it.
-- (a) Keep 52 dp (built; the build agent's recommendation).
-- (b) The dark outline at 52 dp: the white edge at 64 dp, nearly filling the circle. The change would pass Chrome's 11 %, so installed apps would keep the old icon.
-- (c) The watch face's size, 37 dp: barely a change.
-
-### U273 · The faint sponsor logos on the projector
-Every logo now sits on its white sticker, but a few stay faint even there: Pàdel Indians' pale gold, Blauet's thin light blue, LeBagú.
-- (a) Darken them, as El Taller's gold was.
-- (b) Leave them.
-
-### U274 · Fake-outs drawn on their own (D418)
-Built as each Spin's own draw, so two Fake-outs in a row can happen (about 1 pair in 100 early, 1 in 4 in the final Phase). D392's "never two in a row" would hold the final to about 1 Spin in 3, not the user's 50 %.
-- (a) Each Spin on its own, 10 / 20 / 35 / 50 % (built; the build agent's recommendation).
-- (b) The same rates, but never two in a row (the final about 1 in 3).
-- (c) Other numbers.
-
-### U275 · Efectes twice in the Break (D411)
-The user's F54 kept the tabs in the Break with only Efectes usable and "collapsed", and F55 put the Efectes pads in the cluster. As built the bar collapses to icons with the Efectes tab open, so the pads show twice and a Bingo's prize list doesn't fit.
-- (a) The tab bar alone, closed: the pads only in the cluster, and the prizes get the room (the build agent's and the orchestrator's recommendation).
-- (b) No tabs in the Break, as at the next round's intro (F58).
-- (c) Keep both (built).
-
-### U276 · The two setup checklists (D389)
-The checklist moved to the Mac app's «Preparació», and the printed cheat sheet kept its older «Abans de començar», so they now differ. Only on paper: the backup hotspot («Segon mòbil, d'una altra companyia…») and «Adreça de la consola… o el QR del portàtil a mà». Only in the app: the sound test for the tablet's clicks. The resume-code item is worded differently in each.
-- (a) One list in both places, with the same items and words (the orchestrator's recommendation); U253 then follows the paper's «menú de la consola».
-- (b) Leave them different.
-
-### U277 · When the round leaves the projector (D420)
-Built: the drum and the played cards leave as the Check starts, since a Check always comes between play and a Celebration. For about half a second the Check's header and covers sit over the leaving covers.
-- (a) As built, at the Check's start (the build agent's recommendation).
-- (b) Only at the Celebration itself, so it shows only in the Desgraciat's finale.
-- (c) The round leaves first and the Check comes in after it, about 0.6 s later.
-
-### U278 · The phone's «your song» rainbow without flames (D421)
-F66 took the flames off the Celebration's rainbow; the phone's your-song rainbow has the same colours, so it lost them too.
-- (a) No flames there either (built; the build agent's recommendation).
-- (b) Keep the flames on the phone.
-
-### U279 · «Introducció»'s note (D411)
-The Break's big button dropped «primer anuncieu els premis» for its subtitle «següent quina», since the intro's «Barreja» already says «quan hàgiu anunciat els premis».
-- (a) Leave it dropped (the build agent's recommendation).
-- (b) Put it back under «següent quina».
-
-### U280 · The Hold's time shown twice (D409)
-The time is now in the Parlem or Aguanta button's corner («0:14»), and «Ara sona»'s chip still says «Parlem · des de fa 0:14». The user hasn't commented on the chip.
-- (a) Keep both (built).
-- (b) The chip loses its time (the build agent's lean; the questions page's 30 recommends it).
-
-### U281 · «Revelar premis» and the special round's rules between rounds (D411, D412)
-Both live only in the Premis tab, which is off in the Break and absent at the intro; the prizes reveal themselves at the intro.
-- (a) Leave it (the orchestrator's recommendation).
-- (b) For a special round, show its rules under the intro's prizes.
-
-### U282 · Parlem's time after a failed Check (D409)
-After a failed Check the round comes back in Parlem, and its time counts from the claim, the whole Check included («0:35»).
-- (a) Keep counting from the claim (built).
-- (b) Start again when the round comes back.
-
-### U283 · «Següent» elsewhere while the tablet's pad holds the songs (D391, D408)
-The claim pad (and, from 0.1.7, the finalists' pad) holds the round in Aguanta. If someone presses «Següent» on another console (the laptop, the show page's →), today the build-up starts and the tablet cancels it at once, so the room hears it start and fade.
-- (a) The song plays and lands, then the tablet holds again: the user's own F41 rule, "aguanta stops the auto-advance, not the manual advance" (the build agent's recommendation).
-- (b) «Següent» greyed on every console while a pad is open.
-- (c) As now.
-
-### U284 · The Mac app's Wii A while the tablet's pad is open (D380)
-The Mac app hosts the remote and can't see the tablet's pad. Today A does nothing during the pad's hold («Següent» if Parlem is on).
-- (a) A does what the pad's big button does (the build agent's recommendation, as D380 has the remote follow the console).
-- (b) A does nothing while a pad is open.
-- (c) As now.
-
-### U285 · A Pace set in a Break (D426)
-Today an unlocked Pace set in a Break goes back to the default at the next Shuffle; only «Bloqueja el ritme» keeps a Pace across rounds.
-- (a) The next round starts with it (the design study's recommendation).
-- (b) Back to the default at the Shuffle, as now.
-
-### U286 · The resume code in a Break (D426)
-Today a resume code taken in a Break brings the finished round back in play: a bug either way.
-- (a) A Break code: a replacement laptop comes back into the Break after Quina N.
-- (b) No code in a Break: the replacement starts the next round with «Introducció» (the build agent's recommendation, the simpler before the night).
-
-### U287 · The header's end flag in a Break (D426)
-To answer on a board, side by side. The Drift chip is hidden there either way.
-- (a) When the next round should end, as at the doors (what D437's Schedule shows now; the build agent's recommendation).
-- (b) Nothing until its Shuffle.
-
-### U288 · The phones' Cartrons in a Break (D426)
-- (a) The last round's cards and marks, as now and as Historial.
-- (b) The next round's cards, by its card type and side (the special cards before the Especial, side 2 after the long Descans), with no marks.
-
 ### U289 · «Salta la cançó» while busy (D411)
 From the press until the next track takes over, its three busy dots take the skip icon's place, so the button never changes size and its words never move.
 - (a) The dots in the icon's place (built; the fix's recommendation).
 - (b) The dots after the words, so the button widens while busy.
-
-### U290 · The low-place fail song's own jingle (F77, in 0.1.7)
-The Mario Kart low-place fail song opens with a 6 s phrase, fades to near silence, then starts its loop, like the 1st-place track's own fanfare; so a failed Check probably plays the Failure fanfare and then a second jingle. The repo's audio list also names a "Grand Prix - Low Place (Fanfare Only)" stinger.
-- (a) Mark it as having its own fanfare, so the app's Failure fanfare doesn't play before it (the build agent's recommendation, once someone has listened to its first 7 s).
-- (b) Keep the Failure fanfare before it.
-
-### U291 · The coming round's Schedule without first plays (D437)
-Between rounds the Schedule estimates when the coming round will end, for the console's flag and moon and the phones' «Fi». A song heard for the first time in the night plays longer (about 22 s against 14 s, D174), and the estimates for a round in play count those first plays. As built, the coming round is estimated as round 1 always was at the doors, without them, so the doors' times read as before. Either way the estimate corrects itself once the round is in play.
-- (a) Leave the first plays out (built; the build agent's and the questions page's recommendation).
-- (b) Count them, as for a round in play: a little more accurate; the doors' flag moves about 6 min later and the moon about 2 min, once.
-
-### U292 · The projector's band at a round's intro (D344)
-At a round's intro, before «Barreja», the projector shows the round's name under an empty band of starry night: the drum appears with the round's own covers as the Shuffle ends. The canvas's older intro board drew a drum at rest there. A drum then can't show the round's songs, which aren't drawn until «Barreja», and the engine's drum still holds the round before (its last song in the window), which is why it was taken out on 29 Nov.
-- (a) The empty starry night, as built (the recommendation: every build since 29 Nov works this way, and the drum never shows songs that aren't the round's).
-- (b) A drum at rest with covers, as on the old board: it needs a new choice of covers, for example all the night's.
-
-### U293 · A Line's Celebration after a restart (D444)
-If the show restarts during a Line's Celebration, the Celebration comes back on the Winning song, even if the presenters had switched it to «Victòria»: which music was chosen isn't saved. Pressing «Victòria» again brings the victory track back with no second fanfare.
-- (a) Keep it so, nothing more saved (built; the recommendation: one press, and the record stays as it is).
-- (b) Save the choice, so the Celebration comes back on whatever was playing: a new field in the game record, which the cloud must accept before the Mac app sends it.
-
-### U260 · Repeat or phrase loop for a song left playing, the Line's Celebration and the Check's reveals (F27)
-The user (29 Nov), on a Celebration's song: "the song plays in a loop, but this kind of loop is not what i meant, i want the song to play to the end, and then start again, not loop a segment of the song. Check if other places also use this loop wrong, so i decide what kind of loop i want, and we also should define in glosary." Today every song the presenters let play (Aguanta, Parlem, the claim pad's hold, manual advance, Enrere, the safety net) repeats its last 8-bar phrase (else 4 bars) once it's within 40 s of its end; the Line's Celebration repeats 8 bars from the Winning song's hook from its start, with no crossfade; the Check's ✓ and ✗ reveals repeat like Aguanta (D314, D319). No decision records the user choosing the phrase loop: "loops if needed" (R2-Q31, D239) named no kind, and D319's own words ("if the song ends, it starts again") are a Repeat.
-- (a) Repeat in all of these: the song plays to its real end, then starts again (the orchestrator's recommendation). The seam is U261.
-- (b) Keep the phrase loop.
-
-To add to GLOSSARY.md when answered (the music section), as proposed by the loops investigation:
-- **Repeat:** a song or track played to its real end and then started again from its beginning, for as long as nobody moves on, like a music player on repeat. _Avoid_: Loop (for this), restart, replay.
-- **Phrase loop:** one 4- or 8-bar phrase of the playing song repeated on its downbeats, so the song never reaches the bars after it. Suspense plays one under its build. _Avoid_: Loop (alone), segment loop, stay loop.
-- **Track loop:** the stretch of a looping track that the prep marks to repeat: for game music the composer's own loop (its intro once, then the body again and again), else its cleanest 8 or 16 bars; the track's ending never plays. _Avoid_: Hold loop, bar loop.
-- **Music set:** a playlist the show plays track after track, each handing over to the next on a downbeat a few seconds before its end, shuffled per Game (the end's keeps the playlist's order) and starting over once every track has played: the break set (the doors, the Break, the end) and the Pausa set. _Avoid_: Hold music, bed, Interval music.
-- **Seam:** where a Repeat, a Phrase loop or a Track loop jumps back: a hard restart, a crossfade, or a jump on the beat. _Avoid_: Loop point, splice.
-
-Stay's "looping a phrase if needed" then follows the answer. GLOSSARY › Hold music is already stale (D318, D366): no Hold music on Parlem or a long Hold; the game tracks play only as the fail songs after a failed Check, the victory track and a round's intro track.
-
-### U261 · The seam of a Repeat (if U260 is (a))
-From a landing the song's real end is a median of about 2 minutes away, so a typical Aguanta or Line Celebration often never reaches the seam.
-- (a) A trimmed restart: from where the song's sound dies to where it starts, with a short crossfade (0.15 s). No silence, but a fading ending is cut and the seam falls off the beat (the orchestrator's recommendation, now).
-- (b) A hard restart at the file's end, like a CD on repeat: the ending's silence (a median 2.4 s, up to 12 s; Els Segadors Remix has 24 s at its start) breaks "the music never stops".
-- (c) DJ-style: the song's outro mixed on the beat into its own intro over a few bars, which hides fades and sparse intros. Close to the mixer work D298 holds back (the orchestrator's recommendation for later, with D298).
-
-### U262 · Suspense keeps its phrase loop
-Under a Suspense the outgoing song repeats the 4-bar phrase it's in while the build grows (at most about 30 s; one pass about 7.6 s), so the release lands on that phrase's boundary.
-- (a) Keep the phrase loop there (the orchestrator's recommendation).
-- (b) Repeat there too.
-
-### U263 · The game tracks' loops
-The fail songs, the victory track and a round's intro track play the loop the prep marked (tools/prep/hold.py). For game music that is the composer's own loop (its intro once, then the body, as the game plays it). Two aren't game loops: Windows Error Remix repeats 14.4 s from 3:41 of a 7:09 track, and Directed by Robert B. Weide 26 s of its 42.6 s.
-- (a) The game tracks keep the composer's loop; Windows Error Remix and Directed by Robert B. Weide Repeat whole (the orchestrator's recommendation).
-- (b) Leave all of them as they are.
-
-### U264 · The plaque after «Celebrem!» (F30)
-The user: "When i click celebrem it has a delay." Since D394 (0.1.4) the fanfare and the impact sound on the press; the projector then shows the last card's 2 s plaque («Línia correcta!» or «Quina correcta!», D383) before the Celebration.
-- (a) Keep the 2 s plaque, the fanfare already playing (the orchestrator's recommendation).
-- (b) The Celebration at once on the press, with no plaque.
-
-### U265 · «ARA» at the Break's end (D398)
-Nothing had been agreed for the Break's ring once its time runs out. The orchestrator's default, built: «ARA» in the ring, its arc empty, breathing calmly until the round's intro.
-- (a) Keep it (the orchestrator's recommendation).
-- (b) Something else, for example «ARA» in gold, or the ring flashing once.
-
-### U266 · Parlem at the doors and on the end screen (D399)
-There a tap on Parlem does nothing (holding it still enters Pausa), the symptom the Break had before D399: the scene rules refuse Parlem before the night and after it.
-- (a) Parlem ducks the music there too, as in the Break (the orchestrator's recommendation).
-- (b) Leave it.
-
-### U267 · The console's Heat meter going down (F28)
-The user: "The temperature has a bug. Sometimes it decreases, wich doesnt make sense, it should only go up (at least how i've been understanding it, maybe i got it wrong)." It isn't a bug: the console shows the engine's Heat, which follows the Phase "with some randomness" so it never reveals how many songs are left. Over 5 rounds walked, every drop had a cause the rules give: noise within a Phase (84), the final Phase falling back to late after a completion nobody claimed (13), a false alarm ending (2); and a Line, a new round, Enrere or cards added mid-round.
-- (a) The console's meter only climbs within a climb: it drops only after a Line, at a new round or on Enrere, and the projector keeps its blur (the orchestrator's recommendation; the console is private).
-- (b) Keep it as specified.
-
-### U253 · «menú ›» in the Mac app's «Preparació» (D389)
-Two of the setup checklist's items, now in the Mac app's Comprovacions, point at the console's menu: «A cada barreja, codi de recuperació apuntat (menú › Recuperar el show)» and «Prova de so: els clics de la tauleta no se senten pels micròfons oberts (si se senten, menú › Sons de la tauleta)». Inside the Mac app, «menú» could be read as the app's own menu.
-- (a) Keep the words as the console had them (built).
-- (b) Say «menú de la consola ›» in both (the build agent's and the orchestrator's recommendation; it changes words the user quoted, so it's the user's call).
-
-### U254 · When the «Preparació» ticks clear (D389)
-The ticks are kept in the laptop's settings.json, so they survive the app's, the supervisor's and the show's restarts.
-- (a) Every time the show is stopped («Aturar el show», or «Sortir» while it runs); anything ticked while it's stopped stays for the next start (built; the orchestrator's default, the build agent's recommendation). A new Game comes after the evening's preparation, so clearing there would wipe the ticks made before the start.
-- (b) Only when a new Game starts («Partida nova»): the last night's ticks stay visible until then.
-
-### U255 · The «Ara sona» label over the pads and the Check (D390)
-The user's F16 took the «Ara sona» and «Següent» labels off the console's song panels. The compact one-line «Ara sona» over the claim pad, the finalists' pad, Cerca and the Check board (D199) still shows its label: there it tells the song playing from the card's songs being revealed in a Check.
-- (a) Keep the label there (built; the build agent's recommendation).
-- (b) Remove it there too.
-
-### U256 · The laptop's Enter in the claim pad (D391)
-On the screen, ↵ under the 9 makes the typed number a candidate (the user's F20). On the laptop's keyboard, + adds a candidate and Enter means «Comprovar», like the Wii's A and the clicker.
-- (a) Enter stays «Comprovar» (built; the build agent's recommendation: Enter means "submit" everywhere else, and a single card is checked with one key).
-- (b) Enter matches the on-screen ↵ and adds a candidate.
-
-### U257 · Songs whose end loop reaches into a quieter ending (F19)
-A song left playing (D239: Parlem, Aguanta, the auto-advance off) loops its last 8-bar phrase, else 4 bars, before its last 8 s. With Besos fixed (F19), 23 of the 135 songs' end loops still reach into a clearly quieter ending, 4–14 dB down: among them Barbie Girl, Like a Prayer, Hey Ya!, The Way You Make Me Feel, Fiebre and Mamma Mia. The loop is meant to repeat the song before its ending, but the engine only keeps the last 8 s out.
-- (a) Bound the loop by the bars' levels in the analysis, so it repeats before the ending gets quieter; it needs an ear check on those songs (the build agent's recommendation; not built, since it's a new rule).
-- (b) Leave it as it is.
-
-### U258 · The drum's slide back after a failed Check (D394)
-After a Line's Celebration the drum slides down into its band and the last-3 row slides up (the user's F9). A failed Check still returns to the round with the old fade.
-- (a) The same slide after a failed Check too, for consistency (the build agent's recommendation).
-- (b) Only after a Celebration, as the user asked (built).
-
-### U259 · The stickers beside «QUINA!» on a 4:3 screen (D394)
-On a 4:3 screen «QUINA!» leaves too little room beside it for a sticker, so with 4 to 7 sponsors they sit lower and at the sides; on 16:9 some also go beside the title.
-- (a) Fine as it is (the build agent's recommendation).
-- (b) Shrink them so some also fit beside the title on 4:3.
 
 ### U238 · Four songs flagged for quality, before the cards
 No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 and #83 (remix titles; data/out/repertoires/2026/quality.json). #73 and #133 were kept. A swap needs a download, prep, an R2 push and new cards before 4 Dec.
@@ -240,12 +24,6 @@ No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
 - (b) Behind the organizers' login, like the Console.
-
-### U230 · Where the install button goes on the phone (replaces U193)
-U193's reading put the install button in the spot the empty list's big add-card button left once a phone had cards. D290 removed that spot: a phone with no cards shows a centred heading and two floating buttons, gone at the first card. And the user's condition, "only if +card button is not showing", now holds exactly when there are no cards. Only where the browser can install the app and it isn't installed; never on iPhones (Ajustos there).
-- (a) Once the phone has cards: a quiet row «Instal·lar l'app» at the end of the Cartrons list, under the last card. Frontend's recommendation: the empty state stays about cards, and it reaches people once they're settled in.
-- (b) While the phone has no cards: a small third link under «Escanejar el QR» and «Escriure el número».
-- (c) Only in Ajustos, never on the home.
 
 ### U97, U99 · Music for each moment (D129)
 - **U97 · The doors and the end:** (a) for now the pop playlist for the doors, the breaks and the end, until each gets its own (the end in that playlist's order); (b) give the playlists now.
@@ -397,11 +175,6 @@ Frontend's board (v104) has the switch on by default: «Apagat: cap veu més en 
 - (b) Only the timed voices: the doors and the Descans. The round's name and the goodbye still play.
 - (c) Every voice and the round fanfare too.
 
-### U179 · A volume slider on the break's music panel
-screens.md lists "the music's skip and volume" for the break. Frontend's redraw of that panel (D196) has no slider, as on the agreed board. The menu's sliders (D139) still set the break music's level.
-- (a) Only the menu's sliders.
-- (b) A quick slider on the break's panel too, since the level is set by ear on the night.
-
 ### U176 · "repeat we're selling tickets at 3min"
 The user's words in U171's first point. The reading: one more doors line, 3 minutes before the start, saying cards are still on sale ("Últims minuts per comprar cartrons!"). Every 3 minutes would mean about 20 announcements in an hour.
 - (a) Yes, one more line at 3 minutes before the start.
@@ -538,6 +311,47 @@ Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/h
 (b), plus the 24–25 Nov draft dry run's prep output (the user, 30 Nov, through quina-musical-3d).
 
 
+- **U253 · «menú ›» in the Mac app's «Preparació»** (2026-12-03) → D453: (b), «menú de la consola ›».
+- **U254 · When the «Preparació» ticks clear** (2026-12-03) → D476: (a), as built.
+- **U255 · The «Ara sona» label over the pads and the Check** (2026-12-03) → D454: (b), no label, two lines, a state indicator instead of «baixa».
+- **U256 · The laptop's Enter in the claim pad** (2026-12-03) → D476: (a), Enter stays «Comprovar».
+- **U257 · Songs whose end loop reaches into a quieter ending** (2026-12-03): moot. D456 replaces the end loop with a Repeat.
+- **U258 · The drum's slide back after a failed Check** (2026-12-03) → D455: (a).
+- **U259 · The stickers beside «QUINA!» on a 4:3 screen** (2026-12-03) → D476: (a), as built.
+- **U260, U261 · Repeat or phrase loop; the Repeat's seam** (2026-12-03) → D456: (a), a Repeat; (a), the trimmed restart with a 0.15 s crossfade.
+- **U262 · Suspense keeps its phrase loop** (2026-12-03) → D457: (b), no phrase loop; the song plays on.
+- **U263 · The game tracks' loops** (2026-12-03) → D458: (a), and Windows Error Remix's file replaced.
+- **U264 · The plaque after «Celebrem!»** (2026-12-03) → D476: (a), the 2 s plaque stays.
+- **U265 · «ARA» at the Break's end** (2026-12-03) → D476: (a).
+- **U266 · Parlem at the doors and on the end screen** (2026-12-03) → D459: (a).
+- **U267 · The console's Heat meter going down** (2026-12-03) → D476: (b), kept as specified, "open to decide wat is better in the future".
+- **U268 · Another console's «Següent» while the remote holds Aguanta** (2026-12-03) → D476: (a), as built.
+- **U269 · How slowly «Llançament» and the storm rise** (2026-12-03) → D476: (a), 4 s and 3 s.
+- **U270 · The console's header with the tablet upright** (2026-12-03) → D460: neither; the Drift pill under the end time.
+- **U271 · «Normes per cantar» on the printed cheat sheet** (2026-12-03) → D461: (a), kept; «M · Música d'espera» removed from the keys.
+- **U272 · How big the Android icon's ball is** (2026-12-03) → D476: (a), 52 dp.
+- **U273 · The faint sponsor logos on the projector** (2026-12-03) → D462: (a) for Pàdel Indians' text only; Blauet stays; LeBagú checked for squashing.
+- **U274 · Fake-outs drawn on their own** (2026-12-03) → D476: (a).
+- **U275 · Efectes twice in the Break** (2026-12-03) → D464: (b), no tabs in the Break.
+- **U276 · The two setup checklists** (2026-12-03) → D465: (a), one list.
+- **U277 · When the round leaves the projector** (2026-12-03) → D476: (a), at the Check's start.
+- **U278 · The phone's «your song» rainbow without flames** (2026-12-03) → D476: (a).
+- **U279 · «Introducció»'s note** (2026-12-03) → D466: (a), and «Barreja»'s note goes too.
+- **U280 · The Hold's time shown twice** (2026-12-03) → D467: neither; no state chip in «Ara sona».
+- **U281 · «Revelar premis» and the special round's rules between rounds** (2026-12-03) → D476: (a).
+- **U282 · Parlem's time after a failed Check** (2026-12-03) → D468: (b), from 0:00 at the return.
+- **U283 · «Següent» elsewhere while the tablet's pad holds the songs** (2026-12-03) → D469: (b), greyed on every console.
+- **U284 · The Mac app's Wii A while the tablet's pad is open** (2026-12-03) → D470: (a).
+- **U285 · A Pace set in a Break** (2026-12-03) → D471: (a); «Bloquejar» goes and «Auto» is an option.
+- **U286 · The resume code in a Break** (2026-12-03) → D472: (b), no code.
+- **U287 · The header's end flag in a Break** (2026-12-03) → D476: (a), as built.
+- **U288 · The phones' Cartrons in a Break** (2026-12-03) → D473: (b), a full-screen Break page instead of the tabs.
+- **U290 · The low-place fail song's own jingle** (2026-12-03) → D474: (a).
+- **U291 · The coming round's Schedule without first plays** (2026-12-03) → D475: (b), count them.
+- **U292 · The projector's band at a round's intro** (2026-12-03) → D476: (a).
+- **U293 · A Line's Celebration after a restart** (2026-12-03) → D476: (a).
+- **U230 · Where the install button goes on the phone** (2026-12-03) → D463: (a), dismissable and fully rounded.
+- **U179 · A volume slider on the break's music panel** (2026-12-03) → D476: (a), only the menu's sliders.
 - **U159 · The numbered slip for winners** (2026-11-29) → D388: (b), for the software: no slip number; the card's number, which every Claim carries, identifies the winner.
 - **U252 · The app icon** (2026-11-29) → D386: (b), the ball of covers, centred, its hanger to the top edge, a thicker badge grid.
 - **U251 · The sound of a claim checked in the Desgraciat round** (2026-11-29) → D384: (a), its sounds stay.

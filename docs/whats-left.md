@@ -202,7 +202,7 @@ The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the 
 
 | F | What | State |
 |---|---|---|
-| F1 | The setup checklist moves from the console to the Mac app's Comprovacions | Built (D389; U253, U254 open) |
+| F1 | The setup checklist moves from the console to the Mac app's Comprovacions | Built (D389; answered: D453, D465; the reset kept, D476) |
 | F2, F22 | «Barreja» and «Passa al descans» as the big button and the default action | Built (D390) |
 | F3 | The title becomes the newest of the last 3 at a Spin's start | Built (D392) |
 | F4 | Some Spins fake out at the last second | Built (D392) |
@@ -210,30 +210,30 @@ The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the 
 | F6 | The final Phase no longer turns auto-advance off | Built (D387) |
 | F7 | The projector fills every screen, no fade at its edges | Built (D393) |
 | F8 | No song lands while the claim pad is open | Built (D391) |
-| F9 | The Celebration on the plain stage, its stickers spread, the next screen sliding in, the fanfare on «Celebrem!» | Built (D394; U258, U259 open) |
+| F9 | The Celebration on the plain stage, its stickers spread, the next screen sliding in, the fanfare on «Celebrem!» | Built (D394; the slide after a failed Check D455, being built; U259 kept, D476) |
 | F10 | No slip number on the winner form | Built (D388) |
 | F11 | A form keeps what's typed when the state changes | Built (D391) |
 | F12 | Text fields save as they're typed | Built (D391) |
 | F13 | The claim pad knows what is claimed | Built (D391) |
-| F14, F15, F16, F21 | No «Girant…» chip, no «Últim gir», no labels on the song panels, «Destapant» without «…» | Built (D390; U255 open) |
+| F14, F15, F16, F21 | No «Girant…» chip, no «Últim gir», no labels on the song panels, «Destapant» without «…» | Built (D390; the compact strip D454, being built) |
 | F17 | «+7 s» at the ring's corner, the Spin's countdown in its centre | Built (D390) |
 | F18 | A filter left on the next song after a transition | Fixed (below) |
-| F19 | Besos doesn't loop well when left playing | Fixed (below; U257 open) |
-| F20 | ↵ under the 9 instead of «+ Candidat» | Built (D391; U256 open) |
+| F19 | Besos doesn't loop well when left playing | Fixed (below); a Repeat replaces the end loop (D456, being built) |
+| F20 | ↵ under the 9 instead of «+ Candidat» | Built (D391; Enter kept, D476) |
 | F23 | Every music track keeps its cover | Built (D395); shows once the prep has run (below) |
 | F24 | A Spin starts from the covers on screen | Built (D392) |
 | F25 | The Check's marks keep up with quick «Destapa» presses, on the projector and the console | Built in 0.1.5 (D396) |
 | F26 | A Celebration's «Ara sona» said «No sona cap cançó» | Fixed in 0.1.4 (below); 0.1.5 also names the victory track, with its cover |
-| F27 | A song left playing should play to its end and start again, not loop a phrase | Waiting on U260–U263 |
-| F28 | The console's temperature sometimes goes down | Waiting on U267 (not a bug: the Heat as specified) |
+| F27 | A song left playing should play to its end and start again, not loop a phrase | Being built (3 Dec): a Repeat with a trimmed seam (D456), no phrase loop under Suspense (D457), the game tracks' loops (D458) |
+| F28 | The console's temperature sometimes goes down | Kept as specified (D476; not a bug) |
 | F29 | The played songs' count in the console | Built in 0.1.5 (D397) |
-| F30 | A delay after «Celebrem!» | Waiting on U264 (the fanfare already sounds on the press since 0.1.4, D394) |
-| F31 | The Break's countdown «1», not «<1»; something at its end; its end moved from the console | Built in 0.1.5 (D398; U265 open) |
-| F32 | Parlem does nothing in the Break | Built in 0.1.5 (D399; U266 open) |
+| F30 | A delay after «Celebrem!» | Kept (D476; the fanfare already sounds on the press since 0.1.4, D394) |
+| F31 | The Break's countdown «1», not «<1»; something at its end; its end moved from the console | Built in 0.1.5 (D398; «ARA» kept, D476) |
+| F32 | Parlem does nothing in the Break | Built in 0.1.5 (D399; the doors and the end too, D459, being built) |
 
 **Bugs fixed:**
 - **F18:** a transition's reset was timed before the end of the sweep it undoes, and Web Audio orders a parameter's events by time, so wherever no gap came before the next song's pickup (about half the early R7 builds, and every landing on Besos) the music bus stayed high-passed at 300–500 Hz until the next build, or a low-passed Tease left the landed song low-passed (Besos lost about 21 dB of its bass). Each sweep now ends by its reset. Tested on the whole engine offline on the Node host; the Chrome engine path wasn't run.
-- **F19:** Besos left playing looped from the start of its quieter ending back into the chorus: the stay loop skipped the phrase the song was in. It now counts it, and songs with a 4-bar end loop drop from 26 to 3. U257 asks about the 23 songs whose loop still reaches a quieter ending.
+- **F19:** Besos left playing looped from the start of its quieter ending back into the chorus: the stay loop skipped the phrase the song was in. It now counts it, and songs with a 4-bar end loop drop from 26 to 3. U257, about the 23 songs whose loop still reached a quieter ending, is moot: D456 replaces the end loop with a Repeat.
 - **A Celebration's «Ara sona»** said «No sona cap cançó» while its music played (the engine has no current song then): it now names the Winning song with its cover, or «Música de celebració» (2.7's first case).
 
 **Follow-ups the agents named:**
@@ -248,47 +248,47 @@ The user tested the Mac app 0.1.3 from scratch and sent 24 notes, F1–F24 (the 
 
 ### 30 Nov: F33–F77, testing 0.1.5
 
-The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in three messages ("You can make as many agents you need, no limitation"). Six build agents built F33–F71 and F75, a combined verify on the merged build found 15 more fixes, and **0.1.6 = 551a812e** went out (release run 46354514394, cloud 4e559116; gates at 551a812e: show 566 + 1247, cloud 179 + 68, tools 30, Mac 150, the e2e; CI green). F72, F74, F76 and F77 went out in **0.1.7 = 04fdbce5** (tagged with the docs at 88883abb; release run 46362218224; cloud 7ddf4d79), and F73, the Break's model, in **0.1.8 = 0b5144d4** (release run 46415150558; cloud e056e864 from c9b50aed, by the ordering session). 0.1.8's combined verify's findings went out in **0.1.9 = ec690e0c** (below). The decisions are D407–D439 and D443–D445, the questions U268–U293. Nobody has listened to any of it, or seen it on the real tablet, projector or phones.
+The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in three messages ("You can make as many agents you need, no limitation"). Six build agents built F33–F71 and F75, a combined verify on the merged build found 15 more fixes, and **0.1.6 = 551a812e** went out (release run 46354514394, cloud 4e559116; gates at 551a812e: show 566 + 1247, cloud 179 + 68, tools 30, Mac 150, the e2e; CI green). F72, F74, F76 and F77 went out in **0.1.7 = 04fdbce5** (tagged with the docs at 88883abb; release run 46362218224; cloud 7ddf4d79), and F73, the Break's model, in **0.1.8 = 0b5144d4** (release run 46415150558; cloud e056e864 from c9b50aed, by the ordering session). 0.1.8's combined verify's findings went out in **0.1.9 = ec690e0c** (below). The decisions are D407–D439 and D443–D445, the questions U268–U293 (answered on 3 Dec: D453–D476). Nobody has listened to any of it, or seen it on the real tablet, projector or phones.
 
 | F | What | State |
 |---|---|---|
-| F33 | «Llançament» and the storm rise slowly | 0.1.6 (0fb99028; D407; U269 open) |
-| F34 | No «Normes per cantar» on the Premis tab | 0.1.6 (3d489e9d; D414; U271 open) |
+| F33 | «Llançament» and the storm rise slowly | 0.1.6 (0fb99028; D407; kept, D476) |
+| F34 | No «Normes per cantar» on the Premis tab | 0.1.6 (3d489e9d; D414; kept on paper, D461) |
 | F35 | No orange ring on the big buttons | 0.1.6 (d5556c1f; D410) |
 | F36 | Every button's words balanced | 0.1.6 (9ab261e6, 8990de3a; D410) |
 | F37 | Futur's switch alone, no hidden-Futur note | 0.1.6 (81444a4d; D414) |
 | F38 | Cerca's «Cançons / Cartró» at the search box's right | 0.1.6 (58d12789, 9635ee50; D414) |
-| F39, F39b | No «En espera» panel; the Hold's time in its button | 0.1.6 (c41af5ab; D409; U280, U282 open) |
+| F39, F39b | No «En espera» panel; the Hold's time in its button | 0.1.6 (c41af5ab; D409; no state chip D467, the time from the return D468, being built) |
 | F40 | The tab bar doesn't jitter; 16 px insets | 0.1.6 (7b39379f, 93d048aa; D414) |
-| F41 | «Següent» ends Aguanta; the Wii's A+B unchanged | 0.1.6 (9230c8e8, 27dbc521, ec20cf04, 1a9452d1; D408; U268 open) |
+| F41 | «Següent» ends Aguanta; the Wii's A+B unchanged | 0.1.6 (9230c8e8, 27dbc521, ec20cf04, 1a9452d1; D408; kept, D476) |
 | F42 | «Torna a la quina» at the top row's size | 0.1.6 (af974de1; D415) |
 | F43 | Every console keypad greys out the digits that lead to no card | 0.1.6 (5d0ba97d, 92c7f106; D415) |
 | F44 | Futur's boxes: a ✓ and bare numbers | 0.1.6 (55741209; D414) |
 | F45 | Estat as a column chart, 0–4 and 0–12 | 0.1.6 (989cb4ab; D414) |
 | F46 | The throw buttons show no player | 0.1.6 (0726e314; D411) |
-| F47 | «Introducció» / «següent quina» | 0.1.6 (3aaa0c1b; D411; U279 open) |
+| F47 | «Introducció» / «següent quina» | 0.1.6 (3aaa0c1b; D411; «Barreja»'s note goes too, D466) |
 | F48 | The throw song's cover in «Ara sona» | 0.1.6 (0739fe8f, 0b3cdccc, 8e407f40, d2f3e1b7; D411) |
 | F49 | «Ara sona» between rounds: one line each, «Salta la cançó» beside the picker and busy, the cover crossfading | 0.1.6 (0b3cdccc, 1a45ca84, 16184c67, b66230b3, ebc6076e; D411; U289 open) |
 | F50, F51, F53, F57 | The Break's time panel (−5 −1 [time] +1 +5 and a ring) and its prizes alone; no «Quina 4 / Premis per anunciar» at the intro | 0.1.6 (f642a09a, c522a4b4, d9d5747e, cb194ae9; D411, D412) |
 | F52, F67 | The header names only the coming round between rounds | 0.1.6 (1b28743b; D413) |
-| F54, F55, F58, F59 | The Break's and the intro's cluster and tabs | 0.1.6 (e959bce1; D411, D412; U275, U281 open) |
+| F54, F55, F58, F59 | The Break's and the intro's cluster and tabs | 0.1.6 (e959bce1; D411, D412; no tab bar in the Break D464, being built; U281 kept, D476) |
 | F56 | Enrere at the intro goes back to the Break | 0.1.6 (4f179ae6, e959bce1; D412) |
 | F60 | The Shuffle looks like play | 0.1.6 (6797b7e3; D412) |
-| F61 | The fake-out by Phase: 10 / 20 / 35 / 50 % | 0.1.6 (69916122, 65bade5a; D418; U274 open) |
+| F61 | The fake-out by Phase: 10 / 20 / 35 / 50 % | 0.1.6 (69916122, 65bade5a; D418; kept, D476) |
 | F62, F71 | The played cards: bigger words, the oldest pushed off to the right | 0.1.6 (20fa188b, 6f40d0cf; D419) |
 | F63 | A starry sky with no grid | 0.1.6 (00fe55e6; D421) |
 | F64 | «Cartrons cantats» per Check kind | 0.1.6 (e102e94f; D415) |
-| F65 | The round leaves the projector backwards | 0.1.6 (ef0bec24; D420; U277 open) |
-| F66 | No flames with the rainbow | 0.1.6 (4c0b4d04; D421; U278 open) |
-| F68 | The header's links panel hugs its chips; Pretext not adopted | 0.1.6 (96ce2741, f87f9c36; D416; U270 open) |
+| F65 | The round leaves the projector backwards | 0.1.6 (ef0bec24; D420; kept, D476) |
+| F66 | No flames with the rainbow | 0.1.6 (4c0b4d04; D421; kept, D476) |
+| F68 | The header's links panel hugs its chips; Pretext not adopted | 0.1.6 (96ce2741, f87f9c36; D416; the upright Drift pill D460, being built) |
 | F69 | The Break's ring larger (× 1.31: × 1.5 doesn't fit) | 0.1.6 (93f93e09; D421) |
-| F70 | The Android icon's ball at Material's 52 dp keyline | 0.1.6 (12834438; D422; U272 open) |
+| F70 | The Android icon's ball at Material's 52 dp keyline | 0.1.6 (12834438; D422; kept, D476) |
 | F72 | «Música d'error»: a random fail song after the fanfare, never the one heard last | 0.1.7 (2dbbdb0d, b362e697, ced7e04f; D432) |
-| F73 | The Break's model | 0.1.8 (7d38d43f, 14921b54, 20cfa510, 5bfd2228, 12b9631f, 88797e75, 6c112f17, 07601df1; D426, the orchestrator's on the user's delegation, built as D437; U285–U288, U291 open); no round after the night in 0.1.9 (10221dfc; D445) |
-| F74 | No song lands while the finalists' pad is open | 0.1.7 (097999d5; D434; U283, U284 open) |
+| F73 | The Break's model | 0.1.8 (7d38d43f, 14921b54, 20cfa510, 5bfd2228, 12b9631f, 88797e75, 6c112f17, 07601df1; D426, the orchestrator's on the user's delegation, built as D437; D471, D472, D473, D475 being built; U287 kept, D476); no round after the night in 0.1.9 (10221dfc; D445) |
+| F74 | No song lands while the finalists' pad is open | 0.1.7 (097999d5; D434; D469, D470 being built) |
 | F75 | «Final a l'escenari» in two sizes | 0.1.6 (5bfffe79; D417) |
 | F76 | The standing cards above the finalists' keypad; «Torna a la quina»'s size | 0.1.7 (dce2098e; D434); «Torna a la quina» at 30 px in the compact layout and the picks' focus ring in 0.1.8 (69ed1638, 73db31fa); the ring whole in 0.1.9 (6a1ed217) |
-| F77 | A fail song or victory track with its own fanfare plays without the app's | 0.1.7 (0d888d33, f60eaf4e; D433); at its release the Mario Kart victory track was marked, the new hold prep run and the media pushed (7 blobs). The console names the track in 0.1.8 (1723809f, 17aebe94, e2e73689; D439). In 0.1.9 a victory track's own fanfare never plays twice, and the track is named after a cancelled Spin (d7f7963e, 37d4e40b, 89586549; D444). U290 open |
+| F77 | A fail song or victory track with its own fanfare plays without the app's | 0.1.7 (0d888d33, f60eaf4e; D433); at its release the Mario Kart victory track was marked, the new hold prep run and the media pushed (7 blobs). The console names the track in 0.1.8 (1723809f, 17aebe94, e2e73689; D439). In 0.1.9 a victory track's own fanfare never plays twice, and the track is named after a cancelled Spin (d7f7963e, 37d4e40b, 89586549; D444). The low-place fail song marked too (D474, being built) |
 
 **Fixed in 0.1.6 besides the notes:**
 - F33's check found two duck faults: the doors' music didn't duck under a throw at the doors, and a throw song that ended in Pausa left the music at −80 dB.

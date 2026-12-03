@@ -142,7 +142,7 @@ _From event.md › The cards (Prices); the user's answer to U5._
   - during Quines 1–5 and 6–10, normal cards are off sale and special cards sell at 5 €;
   - during the Desgraciat, special cards are off sale and normal cards sell at 7.50 € (Quina 6's price);
   - normal cards are off sale during Quina 10 and never sold after it; special cards stop once the Especial starts.
-- **Ordered cards (D401):** comandes sells the cards as two menu entries, «Cartró normal» and «Cartró especial». quina's cloud sets each one's price and availability at every round change, from the same setup data and helper; off sale shows as unavailable, never as sold out. Which comandes event and entries a Game uses is in its setup data ([operations.md › Ordering through comandes](operations.md#ordering-through-comandes)). **Not built yet.**
+- **Ordered cards (D401):** comandes sells the cards as two menu entries, «Cartró normal» and «Cartró especial». quina's cloud sets each one's price and availability at every round change, from the same setup data and helper; off sale shows as unavailable, never as sold out. A card's menu line reads «Des de la Quina N» (comandes's `priceLabel`, sent with the price), and a card left in a cart carries on to the next Quinas at their price (D483). Which comandes event and entries a Game uses is in its setup data ([operations.md › Ordering through comandes](operations.md#ordering-through-comandes)). **Not built yet.**
 
 ## The printed QR
 

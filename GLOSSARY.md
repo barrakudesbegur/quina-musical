@@ -147,8 +147,20 @@ A short, recognizable instrumental piece of a song, such as its intro riff or th
 _Avoid_: Sample, riff
 
 **Suspense**:
-A transition the presenters hold open on purpose. The current song keeps playing while the build grows and the drum hovers over a few pending songs with decoy teases, until they release it and the real next song lands.
+A transition the presenters hold open on purpose. The current song keeps playing while the build grows and the drum hovers over a few pending songs with decoy teases, until they release it and the real next song lands. The song plays on under the build, with no phrase loop, and starts again only if it reaches its end (D457).
 _Avoid_: Stall, freeze
+
+**Repeat**:
+A song or track left playing plays to its real end, then starts again from its beginning, for as long as nobody moves on, like a music player on repeat: in Aguanta, Parlem, a pad's hold, manual advance, after Enrere or the safety net, in the Check's reveals, a Line's Celebration, a Suspense that runs long, and the fail songs that aren't game tracks. Its seam is a trimmed restart: cut once the ending gets quiet, then a 0.15 s crossfade into where the song's sound starts (D456).
+_Avoid_: Loop, phrase loop, stay loop (no part of a song is looped any more), restart, replay
+
+**Seam**:
+Where a Repeat or a Game loop jumps back to its start.
+_Avoid_: Loop point, splice
+
+**Game loop**:
+A game track's own loop, as the game plays it: its intro once, then its body again and again, marked by the prep. Only the game tracks have one: Grand Prix - Low Place (a fail song), Grand Prix - 1st Place («Victòria») and a round's intro track, Parasail Minigame (D458).
+_Avoid_: Track loop, Hold loop, bar loop
 
 ### The drum
 
@@ -200,7 +212,7 @@ The auto-advance switched off, so a song lands only when a presenter presses "Se
 _Avoid_: Aturat, stopped
 
 **Pace**:
-The target average time from one landing to the next, set by the presenters and gently adjusted by the system to keep to the schedule. Each gap snaps to the playing song's phrases, so the pace holds on average, not for every song.
+The target average time from one landing to the next, picked by the presenters in «Ritme»: a Pace picked by hand stays as picked; «Auto», one more option, lets the system pick it and adjust it gently to keep to the schedule, and the picker shows which picked it. There is no lock («Bloquejar» is gone), and a Pace picked between rounds carries into the next round (D471). Each gap snaps to the playing song's phrases, so the pace holds on average, not for every song.
 _Avoid_: Speed, tempo, song duration
 
 **Schedule**:
@@ -224,7 +236,7 @@ A state in which no new song lands by itself and the music ducks under the prese
 _Avoid_: Pause, low volume
 
 **Stay**:
-A state in which no new song lands by itself (the auto-advance stops) and the current song keeps playing at full volume, looping a phrase if needed, for dancing or crowd moments (labelled "Aguanta" on the console). "Següent" still plays the next song, and ends it (D408).
+A state in which no new song lands by itself (the auto-advance stops) and the current song keeps playing at full volume, a Repeat if it reaches its end (D456), for dancing or crowd moments (labelled "Aguanta" on the console). "Següent" still plays the next song, and ends it (D408).
 _Avoid_: Freeze, loop mode
 
 **Pause**:
@@ -232,7 +244,7 @@ A break the presenters can start at any time: no song lands, the Pausa music pla
 _Avoid_: Break, interval (for this)
 
 **Hold music**:
-Looping background tracks, such as a video-game waiting tune, that take over during a long hold.
+The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, a round's intro track. The game tracks play their Game loop; the other fail songs Repeat (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
 _Avoid_: Background music, bed
 
 **Phase**:
