@@ -85,8 +85,9 @@ test('without a plan, only the fixed parts', () => {
 
 test("Admin's copy has the laptop keys, the Wii reminder and the whole setup checklist", () => {
   const keys = CHEAT_SHEET_COPY.keys.map((k) => k.keys).join(' ');
-  for (const key of ['→', '←', 'Espai', 'S', 'M', 'Esc', '+', 'L', 'A', '0–4', 'D', 'H', '[']) assert.ok(keys.includes(key), `key ${key}`);
+  for (const key of ['→', '←', 'Espai', 'S', 'Esc', '+', 'L', 'A', '0–4', 'D', 'H', '[']) assert.ok(keys.includes(key), `key ${key}`);
   assert.match(CHEAT_SHEET_COPY.wiiReminder, /portàtil/);
+  assert.ok(!CHEAT_SHEET_COPY.keys.some((k) => k.keys === 'M'), "no «Música d'espera» key: the show page has none (D366)");
   assert.ok(CHEAT_SHEET_COPY.checklist.some((line) => /codi de recuperació/.test(line)), 'note the resume code at each Shuffle');
 });
 

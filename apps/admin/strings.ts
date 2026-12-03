@@ -529,11 +529,10 @@ export const DEFAULT_RULES: CheatSheet = {
  */
 export const CHEAT_SHEET_COPY: CheatSheetCopy = {
   keys: [
-    { keys: '→ / Retorn', action: 'Següent (també deixa anar el Suspens)' },
+    { keys: '→ / Retorn', action: "Següent (no durant el Suspens; durant Aguanta, l'acaba)" },
     { keys: '←', action: "Enrere: desfà l'última cançó" },
-    { keys: 'Espai', action: 'Espera / continuar' },
+    { keys: 'Espai', action: 'Parlem / Reprèn' },
     { keys: 'S', action: 'Suspens' },
-    { keys: 'M', action: "Música d'espera" },
     { keys: 'Esc', action: 'Pànic: silenci total' },
     { keys: '+ / −', action: 'Ritme ±1 s' },
     { keys: 'L', action: 'Bloquejar el ritme' },
