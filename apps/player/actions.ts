@@ -26,10 +26,11 @@ export const PLAYER = {
   /** The same in Ajustos: the smaller rounded rectangle (D189, D201). */
   addCardSmall: { color: 'orange', size: 's', icon: 'plus', label: S.addCard },
   /**
-   * «Instal·la l'app» (D221; the home's InstallPrompt): shown only while Chrome holds an install prompt. A quiet pill,
-   * as the floating «+ Cartró» (navy on the night sky), so it never competes with the cards.
+   * «Instal·la l'app» (D221; the home's InstallPrompt): shown only while Chrome holds an install prompt. A quiet floating
+   * pill, as «+ Cartró» (navy on the night sky), so it never competes with the cards; fully rounded, as every floating
+   * button (Q22, the user: "floating buttons have to be fully rounded").
    */
-  install: { color: 'navy', size: 's', icon: 'phone-arrow-down', label: S.install },
+  install: { color: 'navy', floating: true, size: 's', icon: 'phone-arrow-down', label: S.install, sound: 'floating' },
   /** The add-card pad's «Desar»: lit once the number is a card. */
   save: { color: 'green', size: 'm', icon: 'check', label: S.save, sound: 'submit' },
   /** After «Desar» (`pad-saved`, §8 Y3): add another card, in the add colour… */
@@ -58,6 +59,8 @@ export interface PlayerIconPreset {
   readonly variant?: 'framed' | 'bare';
   readonly color?: 'surface' | 'navy' | 'grey' | 'red' | 'gold' | 'snow';
   readonly size?: 's' | 'm';
+  /** The paper disc over content (D189): the floating ✕. */
+  readonly floating?: boolean;
 }
 
 /** The phone's icon-only buttons (IconButton, components-v2.md § 11.4). */
@@ -73,6 +76,8 @@ export const PLAYER_ICONS = {
   /** A card's edit and remove in Ajustos: bare icons in the row. */
   cardEdit: { icon: 'pencil', variant: 'bare' },
   cardRemove: { icon: 'trash', variant: 'bare' },
+  /** The home's «Instal·la l'app» hidden for good on this phone (Q22): the floating ✕ beside it, the paper disc. */
+  installHide: { icon: 'close', label: S.installHide, floating: true },
 } as const satisfies Record<string, PlayerIconPreset>;
 
 /** The phone's text links (TextLink, A8): they only open something, never confirm (D188). */

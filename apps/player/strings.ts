@@ -248,6 +248,9 @@ export const S = {
   legacyMenuText: 'Els cartrons de l’any passat ja no juguen. Els d’enguany porten un codi QR nou: escaneja’l, o afegeix-lo pel número.',
   // Installing the app (D221): Ajustos's row, the home's button (Chrome), and the iPhone's drawer with the steps
   install: 'Instal·la l’app',
+  /** The home's button hidden for good (Q22): its ✕, and the toast that says where it still is. */
+  installHide: 'Amaga «Instal·la l’app»',
+  installHiddenToast: 'Pots instal·lar l’app des d’Ajustos',
   installed: 'Ja tens l’app',
   installTitle: 'Instal·la l’app',
   installIntro: 'Posa la Quina Musical a la pantalla d’inici: s’obrirà com una app, amb els teus cartrons.',

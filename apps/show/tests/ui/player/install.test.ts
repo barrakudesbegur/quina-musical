@@ -17,21 +17,27 @@ const iphone: InstallFacts = { ...android, platform: 'ios' };
 
 test('Android: «Instal·la l’app» only while Chrome holds a prompt, at home and in Ajustos', () => {
   assert.equal(installOffer(android), 'none');
-  assert.equal(homeOffersInstall(installOffer(android)), false);
+  assert.equal(homeOffersInstall(installOffer(android), false), false);
   assert.equal(installOffer({ ...android, promptHeld: true }), 'prompt');
-  assert.equal(homeOffersInstall(installOffer({ ...android, promptHeld: true })), true);
+  assert.equal(homeOffersInstall(installOffer({ ...android, promptHeld: true }), false), true);
+});
+
+test('hidden by the player (Q22): never on the home again, while Ajustos still offers Chrome’s dialog', () => {
+  const offer = installOffer({ ...android, promptHeld: true });
+  assert.equal(homeOffersInstall(offer, true), false, 'the home');
+  assert.equal(offer, 'prompt', 'Ajustos reads the offer itself, whatever the home does');
 });
 
 test('installed: running as the app, or a tab that knows the app is there → «Ja tens l’app», no button', () => {
   for (const facts of [{ ...android, standalone: true }, { ...android, installed: true, promptHeld: true }, { ...iphone, standalone: true }]) {
     assert.equal(installOffer(facts), 'installed', JSON.stringify(facts));
-    assert.equal(homeOffersInstall(installOffer(facts)), false);
+    assert.equal(homeOffersInstall(installOffer(facts), false), false);
   }
 });
 
 test('iPhones: only Ajustos, as the steps’ drawer; never a button at home', () => {
   assert.equal(installOffer(iphone), 'steps');
-  assert.equal(homeOffersInstall('steps'), false);
+  assert.equal(homeOffersInstall('steps', false), false);
 });
 
 test('the platform and the iPhone’s browser, from the user agent', () => {

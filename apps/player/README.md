@@ -37,7 +37,8 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   `node tools/ninos/app-icons.ts` renders the PNGs into `public/icons/` (committed: building never needs the renderer).
 - **Installing** (`logic/install.ts`, `device/install.svelte.ts`): Chrome (Android, desktop) hands the page an install
   prompt; while one is held, Ajustos and the home's `InstallPrompt` offer «Instal·la l'app», which opens Chrome's own
-  dialog. iPhones can't install from a page: only Ajustos offers it, as a drawer with the steps. Installed (running as
+  dialog. The home's floating pill sits after the cards with a ✕ that hides it for good on this phone
+  (`PlayerData.installHidden`, Q22); Ajustos keeps its row. iPhones can't install from a page: only Ajustos offers it, as a drawer with the steps. Installed (running as
   the app, or a tab of a phone that has it): Ajustos says «Ja tens l'app».
 - **Cards on iPhones:** a Home Screen app starts with empty storage but a copy of the browser's cookies, so the card list
   (numbers, icons, names, and the table) is also kept in the `quina_cards` cookie (`logic/card-cookie.ts`), and an empty

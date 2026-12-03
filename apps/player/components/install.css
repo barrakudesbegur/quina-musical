@@ -1,12 +1,16 @@
 /* Installing the app (D221; ANIMATIONS.md `install-offer`, `install-row`, `install-steps`): the home's
-   «Instal·la l'app» and the iPhone's steps. Moving parts only under no-preference and the phone's full motion
+   «Instal·la l'app» with its ✕ (Q22) and the iPhone's steps. Moving parts only under no-preference and the phone's full motion
    (D209 principle 5); the fades run either way. */
 
 @layer app {
 /* ---- the home's «Instal·la l'app» (InstallPrompt) ---- */
+/* The floating pill centred in the column, the ✕ that hides it just after it (Q22): the pill stays where it was, in the
+   middle, whatever the ✕ takes. */
 .install-prompt {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
   transition:
     opacity 240ms var(--ease-out),
     translate 240ms var(--ease-out);
@@ -17,8 +21,14 @@
 }
 
 /* Its own width, as the floating «+ Cartró» (a phone's Button fills its row otherwise). */
-.install-prompt__button {
+.install-prompt > .install-prompt__button {
+  grid-column: 2;
   width: auto;
+}
+
+.install-prompt > .install-prompt__hide {
+  grid-column: 3;
+  justify-self: start;
 }
 
 @media (prefers-reduced-motion: no-preference) {

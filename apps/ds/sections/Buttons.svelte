@@ -17,12 +17,16 @@
   import { ACTIONS, FX, ICONS, MINI, WII } from '../../console/actions.ts';
   import { PLAYER, PLAYER_CORNERS, PLAYER_ICONS, PLAYER_LINKS } from '../../player/actions.ts';
   import CardMark from '../../player/components/CardMark.svelte';
+  import InstallPrompt from '../../player/components/InstallPrompt.svelte';
+  import { InstallState } from '../../player/device/install.svelte.ts';
   import './buttons.css';
 
   let { phone, cell }: { phone: boolean; cell: Snippet<[string, Snippet]> } = $props();
 
   const LONG = 'Confirmar la línia sense comprovació, ara mateix';
   const noop = () => {};
+  /** «Instal·la l'app» as Chrome offers it (a review's `?install=prompt`). */
+  const offered = new InstallState({ forced: 'prompt' });
   /** A Suspens's strip keys while the shake is on: «×3 / B+A» (D-j). */
   const SHAKE_OR = { keys: ['shake'], size: 'sm', or: WII.suspense } as const;
   const padItems = (names: readonly string[], arms = false) =>
@@ -164,6 +168,8 @@
     {@render cell('… pointing up, under the strip, with the shooting star', f4)}
     {#snippet f5()}<IconButton floating icon="arrow-down" label="Veure #204, que té aquesta cançó" class="ds-hint">{#snippet trailing()}<CardMark identity={9} decorative />{/snippet}</IconButton>{/snippet}
     {@render cell('… with the black card’s top hat (its paper outline)', f5)}
+    {#snippet f6()}<div class="ds-buttons__install"><InstallPrompt install={offered} hidden={false} onhide={noop} /></div>{/snippet}
+    {@render cell('«Instal·la l’app» after the cards (Q22): the quiet preset, fully rounded as every floating button, centred, and the floating ✕ that hides it for good on this phone (Ajustos keeps its row)', f6)}
   </div>
 </section>
 

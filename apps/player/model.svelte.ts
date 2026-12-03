@@ -37,6 +37,7 @@ import {
   destinationOf,
   setDestination,
   setTilesTaught,
+  setInstallHidden,
   soundsOn,
   type PlayerData,
   type PlayerStorage,
@@ -602,6 +603,12 @@ export class PlayerApp {
   noteTilesTaught(step: 'peeked' | 'tapped'): void {
     const next = setTilesTaught(this.data, step);
     if (next !== this.data) this.saveData(next, false);
+  }
+
+  /** The home's «Instal·la l'app» hidden for good on this phone (Q22); a toast says where it still is (Ajustos). */
+  hideInstall(): void {
+    this.saveData(setInstallHidden(this.data), false);
+    this.showToast(S.installHiddenToast);
   }
 
   /** Ara's Historial | Cartrons switch: remembered on this device. */

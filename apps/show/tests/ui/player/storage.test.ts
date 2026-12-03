@@ -18,6 +18,7 @@ import {
   renumberCard,
   setIdentity,
   setTilesTaught,
+  setInstallHidden,
   setSounds,
   soundsOn,
   type PlayerData,
@@ -228,4 +229,16 @@ test('the tiles’ teaching (T3): kept on the phone, never going back, unreadabl
   assert.equal(readData(JSON.stringify({ ...tapped, tilesTaught: 'maybe' }), '26').data.tilesTaught, null);
   const { tilesTaught: _, ...older } = tapped;
   assert.equal(readData(JSON.stringify(older), '26').data.tilesTaught, null, 'older data has none yet');
+});
+
+test('«Instal·la l’app» hidden on the home (Q22): kept on the phone, for good; older or odd data has it shown', () => {
+  const data = emptyData('26');
+  assert.equal(data.installHidden, false);
+  const hidden = setInstallHidden(data);
+  assert.equal(hidden.installHidden, true);
+  assert.equal(setInstallHidden(hidden), hidden, 'hiding it again changes nothing');
+  assert.equal(readData(JSON.stringify(hidden), '26').data.installHidden, true);
+  assert.equal(readData(JSON.stringify({ ...hidden, installHidden: 'yes' }), '26').data.installHidden, false);
+  const { installHidden: _, ...older } = hidden;
+  assert.equal(readData(JSON.stringify(older), '26').data.installHidden, false, 'older data never hid it');
 });

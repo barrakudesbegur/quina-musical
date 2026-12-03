@@ -533,8 +533,9 @@
         >
           {#if view === 'cartrons'}
             <CardsList {app} {active}>
-              <!-- The list's end: «Instal·la l'app» while Chrome can install it (D221; nothing on an iPhone). -->
-              {#snippet end()}<InstallPrompt install={app.install} />{/snippet}
+              <!-- The list's end: «Instal·la l'app» while Chrome can install it and the player hasn't hidden it (D221,
+                   Q22; nothing on an iPhone). -->
+              {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
             </CardsList>
           {:else}
             <HistoryList {app} />

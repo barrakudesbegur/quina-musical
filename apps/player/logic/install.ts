@@ -31,8 +31,9 @@ export function installOffer({ platform, standalone, installed, promptHeld }: In
   return platform === 'ios' ? 'steps' : 'none';
 }
 
-/** The home's «Instal·la l'app» (InstallPrompt): only while Chrome's prompt is held; never on an iPhone (U193). */
-export const homeOffersInstall = (offer: InstallOffer): boolean => offer === 'prompt';
+/** The home's «Instal·la l'app» (InstallPrompt): only while Chrome's prompt is held, never on an iPhone (U193), and never
+ * once the player has hidden it on this phone (Q22: `PlayerData.installHidden`; Ajustos still offers it). */
+export const homeOffersInstall = (offer: InstallOffer, hidden: boolean): boolean => offer === 'prompt' && !hidden;
 
 /** An iPhone or an iPad (iPadOS says it's a Mac, but a Mac has no touch screen). */
 export function installPlatform(userAgent: string, maxTouchPoints: number): InstallPlatform {

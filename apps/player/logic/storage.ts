@@ -42,6 +42,12 @@ export interface PlayerData {
    * is tapped; logic/collapsed.ts `teachStep`); null until the peek. Added within version 1, as `araView`.
    */
   tilesTaught: TilesTaught | null;
+  /**
+   * The player hid the home's «Instal·la l'app» (Q22, 3 Dec: "maybe someone doesnt want to install, we should allow to
+   * hide the button in the homescreen for him"): it never shows on the home again on this phone; Ajustos keeps its
+   * row. Added within version 1, as `araView`: older data hasn't hidden it.
+   */
+  installHidden: boolean;
   /** The Game the phone last followed. */
   gameId: string | null;
   /**
@@ -61,7 +67,7 @@ export interface PlayerData {
  *  as its icon's (the user, 27 Nov): the icon is shown beside it, not read as its name. */
 export const cardLabel = (card: Pick<SavedCard, 'id' | 'name'>): string => card.name ?? `#${card.id}`;
 
-export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: null, place: null });
+export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, araView: null, tilesTaught: null, installHidden: false, gameId: null, table: null, place: null });
 
 /** A table id as it's kept: short lowercase letters and digits (comandes's isTableId checks it where it's used). */
 const cleanTable = (table: unknown): string | null => (typeof table === 'string' && /^[0-9a-z]{1,16}$/.test(table) ? table : null);
@@ -122,6 +128,7 @@ export function readData(raw: string | null, edition: string): { data: PlayerDat
       sounds: typeof json.sounds === 'boolean' ? json.sounds : null,
       araView: isAraView(json.araView) ? json.araView : null,
       tilesTaught: isTilesTaught(json.tilesTaught) ? json.tilesTaught : null,
+      installHidden: json.installHidden === true,
       gameId: typeof json.gameId === 'string' ? json.gameId : null,
       ...keptSpot(json.table, json.place),
     },
@@ -207,6 +214,9 @@ export const setAraView = (data: PlayerData, view: AraView): PlayerData => (data
 /** The phone has been shown that a tile opens this far (never back: `tapped` stays). */
 export const setTilesTaught = (data: PlayerData, taught: TilesTaught): PlayerData =>
   data.tilesTaught === taught || data.tilesTaught === 'tapped' ? data : { ...data, tilesTaught: taught };
+
+/** The home's «Instal·la l'app» hidden for good on this phone (Q22). */
+export const setInstallHidden = (data: PlayerData): PlayerData => (data.installHidden ? data : { ...data, installHidden: true });
 
 /** Where the player is: a table (a link's, the map's pick), a place typed in, or none. */
 export const setDestination = (data: PlayerData, destination: Destination | null): PlayerData => {

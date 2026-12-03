@@ -8,6 +8,11 @@
   gap: var(--space-3);
 }
 
+/* «Instal·la l'app» in a phone column's width, so its pill centres and its ✕ sits after it, as on the home */
+.ds-buttons__install {
+  inline-size: min(100%, 22rem);
+}
+
 /* A card number on a MiniButton (the finalists' pad's standing cards, F76): the display font, through --mini-font */
 .ds-buttons__number {
   --mini-font: var(--font-display);
