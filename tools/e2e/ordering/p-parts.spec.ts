@@ -109,7 +109,7 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
 
   await bar.step(placed.order.id, 'taken');
   await expect(headline(page)).toHaveText('De camí: Birra');
-  await expect(sub(page)).toHaveText('Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini.');
+  await expect(sub(page)).toHaveText('Arriba a la taula B3. Es prepara: Bikini.');
   await shot(page, 'order-delivery-2-part-on-its-way');
 
   await bar.step(placed.order.id, 'handed-over', { lineIds: [beerId] });
@@ -120,6 +120,9 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await expect(section(page, 'withYou')).toHaveAccessibleName('Ja ho tens: 2');
   await expect(page.locator('.order-page__line[data-stage="withYou"] .order-page__check')).toHaveCount(1);
   await expect(page.locator('.order-page__line[data-stage="withYou"] .order-page__line-at')).toHaveText(/^\d{1,2}:\d{2} [ap]m$/);
+  // The beer's line, muted in «Ja ho tens», keeps the menu's «+18» chip beside its name; the bikini's has none.
+  await expect(page.locator('.order-page__line[data-stage="withYou"] .chip')).toHaveText('+18');
+  await expect(page.locator('.order-page__line[data-stage="making"] .chip')).toHaveCount(0);
   // The steps follow the rest: still «Rebuda» for the bikini, under «La resta».
   await expect(page.locator('.order-page .status-steps__step[aria-current="step"]')).toContainText('Rebuda');
   await expect(page.getByTestId('cancel-order')).toHaveCount(0);
@@ -168,7 +171,7 @@ test('a pickup in parts: a part to collect, collected, the rest ready, collected
   await shot(page, 'home-pill-pickup-part-ready');
   await pill.getByRole('button').click();
   await expect(headline(page)).toHaveText('Passa a recollir: Birra');
-  await expect(sub(page)).toHaveText(`A la barra, digues el ${n}. Tingues el DNI a punt. Es prepara: Bikini.`);
+  await expect(sub(page)).toHaveText(`A la barra, digues el ${n}. Es prepara: Bikini.`);
   await expect(pill).toHaveCount(0);
   await shot(page, 'order-pickup-1-part-ready');
 
@@ -230,7 +233,7 @@ test('a card handed over early: «Afegeix el cartró» on its line while the bik
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
   await bar.step(placed.order.id, 'taken');
   await expect(headline(page)).toHaveText('De camí: Birra');
-  await expect(sub(page)).toHaveText('Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini.');
+  await expect(sub(page)).toHaveText('Arriba a la taula B3. Es prepara: Bikini.');
   await expect(page.getByTestId('order-rest')).toContainText('Ja tens 1 de 3');
   await shot(page, 'order-delivery-three-stages');
   await add.click();

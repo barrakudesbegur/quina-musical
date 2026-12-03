@@ -422,7 +422,6 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │            │  [🍹]   │  ← big sticker (160 px); swaps with the choices
 │            ╰─────────╯               │
 │  Combinat (+18)              5,00 €  │
-│  Et podem demanar el DNI.            │
 │ SUGGERIMENTS                         │
 │ (Gintònic) (Roncola) (Vodka llimona) │  ← quick picks: one tap fills both groups
 │ ALCOHOL · tria'n 1                   │
@@ -616,8 +615,9 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ Passa a la barra i digues el 23.     │  ← role=status
 │ ┌ 🔔 Avisa'm quan sigui llesta  [◯ ] ┐│  ← Switch (§ 9)
 │ HAS DEMANAT                          │
-│  2 × Cervesa                 6,00 €  │
-│  1 × Combinat · Gin · Red Bull 8,00 €│
+│  2 × Cervesa (+18)           6,00 €  │  ← the menu's «+18» chip on an alcohol line
+│  1 × Combinat (+18)          8,00 €  │
+│    Gin · Red Bull                    │
 │  Total                       14,00 € │
 │  A la taula B3 · A nom de Pere      │
 │   Cancel·la la comanda               │  ← red TextLink, until ready
@@ -640,6 +640,11 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 - **Payment chip:** «Pagada» (green), «Per pagar · 14,00 €» (orange), «Retornada» (slate, after a refund),
   «Part retornada» (a partial refund, e.g. an ID check that removed a line).
 - **A removed line** (ID check failed, `idCheckFailed`): struck through, with «Treta: no s'ha pogut comprovar l'edat».
+- **+18 on alcohol lines:** every line whose entry has `alcohol` carries the menu's «+18» chip (`chip18`, the same
+  Chip as the menu row's) beside its name, in every state: the whole order, each section of an order in parts, muted
+  in «Ja ho tens», and beside a removed line's struck-through name (the chip itself isn't struck). Its name for a
+  screen reader is the chip's text, «+18», as on the menu. It's the only age wording on the page: the app never asks
+  for an ID. The user, 3 Dec: "it sounds as if we dont trust our customers, and we dont want their DNI. simply they should have the +18 icon in the order screen, and if the waiter thinks is under age, the waiter will ask for it".
 - **The number** is huge: Londrina, 30 % of the screen's width, ink-outlined on a paper disc; it's what the bar calls
   out. While a payment is confirmed but the number hasn't come, the disc shows «··» rolling.
 - **The screen stays on** while this page shows an open order and the app is visible **(Q7)** (`keepScreenOn`, the
@@ -681,26 +686,26 @@ statuses, NN/g's "latest update first"). The logic is `logic/line-progress.ts` (
 |---|---|---|
 | All being made | (as before) | «La barra ja la prepara.» |
 | A part ready, the rest being made | Llest: Birra | T'ho portaran. Es prepara: Bikini. |
-| A part on its way, the rest being made | De camí: Birra | Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini. |
+| A part on its way, the rest being made | De camí: Birra | Arriba a la taula B3. Es prepara: Bikini. |
 | A part with you, the rest being made | Ja tens: Birra | Es prepara: Bikini. T'ho portaran després. |
 | … 8 min after that part came | Ja tens: Birra | Encara es prepara: Bikini. Si triga massa, digues-ho a un membre. |
 | A part with you, the rest ready | Llest: Bikini | T'ho portaran. La resta ja la tens. |
 | A part with you, the rest on its way | De camí: Bikini | Arriba a la taula B3. La resta ja la tens. |
-| With you + on its way + being made | De camí: Birra | Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini. |
+| With you + on its way + being made | De camí: Birra | Arriba a la taula B3. Es prepara: Bikini. |
 | All with you | (as before) | «Lliurada.» |
 
 **Pickup** (number 23):
 
 | Mix | Headline | Sub-line |
 |---|---|---|
-| A part to collect, the rest being made | Passa a recollir: Birra | A la barra, digues el 23. Tingues el DNI a punt. Es prepara: Bikini. |
+| A part to collect, the rest being made | Passa a recollir: Birra | A la barra, digues el 23. Es prepara: Bikini. |
 | A part collected, the rest being made | Ja tens: Birra | Es prepara: Bikini. T'avisarem. |
 | … 8 min after that part came | Ja tens: Birra | Encara es prepara: Bikini. Si triga massa, digues-ho a un membre. |
 | A part collected, the rest to collect | Passa a recollir: Bikini | A la barra, digues el 23. La resta ja la tens. |
 | All collected | (as before) | «Recollida.» |
 
-- **«Tingues el DNI a punt.»** only when the part on its way (a delivery) or to collect (a pickup) has a line with
-  alcohol, never for the whole order.
+- **No ID line:** a part with alcohol says nothing about an ID; its lines carry the «+18» chip (§ 4.7). The user
+  removed «Tingues el DNI a punt.» on 3 Dec (Q14).
 - **The late line** comes only while nothing else is on its way or to collect (then that's what the player does), 8 min
   after the first part reached them (`LATE_PART_MS`, the line's `handedOver.at`). No time is ever promised: comandes
   has no ETA.
@@ -990,8 +995,8 @@ sheet, contrast at least 4.5:1):
    a new tab.
 
 On a 360 × 780 phone the footer's lines take two lines: «Ven Associació Juvenil Barrakudes · Qui ven» and «Sense dret
-de desistiment · Privadesa». The +18 notice is on the menu (§ 4.3) and on the product page of an alcohol entry («Et
-podem demanar el DNI.»).
+de desistiment · Privadesa». The +18 notice is on the menu (§ 4.3); an alcohol entry's «+18» chip is on its menu row,
+its product page and its lines on the Order page (§ 4.7).
 
 ## 9. Push and «Avisa'm»
 
@@ -1218,8 +1223,7 @@ label, `{x}` an amount.
 | `reorderPartial` | Alguna cosa ja no hi és. | A Notice when a reorder skipped lines |
 | `categoriesLabel` | Categories | The category chips' group name |
 | `adults` | +18 · No venem alcohol a menors. | Under the first alcohol section |
-| `chip18` | +18 | An alcohol entry's chip |
-| `idCheck` | Et podem demanar el DNI. | The product page of an alcohol entry |
+| `chip18` | +18 | An alcohol entry's chip: its menu row, its product page, its lines on the Order page |
 | `from(x)` | des de {x} | A row's price when choices change it |
 | `soldOut` | Esgotat | A row's or option's chip |
 | `left(c)` | Queden {c} | A limited row's chip; a variant's or an option's chip on the product page (comandes's own words) |
@@ -1405,7 +1409,6 @@ label, `{x}` an amount.
 | `partMaking(names)`, `partStillMaking(names)` | Es prepara: {names}. · Encara es prepara: {names}. | What's still made; late |
 | `partLate` | Si triga massa, digues-ho a un membre. | Late (8 min) |
 | `partRestWithYou` | La resta ja la tens. | The last part to come |
-| `partId` | Tingues el DNI a punt. | With a part that has alcohol |
 | `addTheCard` | Afegeix el cartró | A handed-over order with a card |
 | `addTheCardSub` | Escaneja'l o escriu-ne el número | Its sub (a word joiner after the hyphen: «escriu-ne» never breaks) |
 
@@ -1493,8 +1496,9 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   build uses (a): the agreed board's steps stay, and a bar order has 1–4 lines whose sections already say where each
   is.
 - **Q14 · «Tingues el DNI a punt.» on a whole order.** (a) Only on an order in parts, with the part that has alcohol
-  (§ 4.7.1). (b) Also on a whole order with alcohol, on its way or ready to collect. The build uses (a): a whole
-  order's page stays as the user approved it.
+  (§ 4.7.1). (b) Also on a whole order with alcohol, on its way or ready to collect. **Answered: neither** (the user, 3
+  Dec): the line is gone everywhere, and so is the product page's «Et podem demanar el DNI.»; alcohol lines on the
+  Order page carry the «+18» chip instead (§ 4.7). In their words: "it sounds as if we dont trust our customers, and we dont want their DNI. simply they should have the +18 icon in the order screen, and if the waiter thinks is under age, the waiter will ask for it".
 
 ## 15. Assumptions to confirm with comandes-98
 

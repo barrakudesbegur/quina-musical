@@ -86,7 +86,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 - Flaky on 30 Nov: the Mac suite's show-hang.test.ts (passed alone 3/3 and in a rerun, 179/179) and h-push.spec.ts's «Avisa'm» (its own comment says so; passed alone).
 
 ## Waiting on the user
-- Orders in parts (3 Dec): Q13 (the steps follow «La resta», built) and Q14 («Tingues el DNI a punt» only on orders in parts, built), UX.md § 14; and whether to pass the comandes suggestions on.
+- Orders in parts (3 Dec): Q13 (the steps follow «La resta», built) and Q14 (answered 3 Dec: «Tingues el DNI a punt» and «Et podem demanar el DNI» removed, «+18» chips on the Order page's alcohol lines), UX.md § 14; and whether to pass the comandes suggestions on.
 - The go to implement the table map. The design was agreed on 1 Dec, in a page published to the user (5 versions); until the go it stays design only.
 - Trying ordering on a real phone: the Apple Pay and Google Pay sheets, the iPhone's tap haptic, «Avisa'm» from the Home Screen app.
 - The live Stripe keys in comandes production, done with comandes's session, before the 22 Dec rehearsal. comandes messages quina when production cards are on.

@@ -91,8 +91,6 @@ function firstHandedAt(lines: readonly LineProgress[]): number | null {
   return first;
 }
 
-const hasAlcohol = (lines: readonly LineProgress[]): boolean => lines.some((line) => line.line.kind === 'menuEntry' && line.line.alcohol);
-
 /** The headline and the sub-line for each mix of stages (UX.md § 4.7.1's tables). */
 export function partsStatus(order: Order, progress: OrderProgress, nowMs: number): PartsStatus {
   const withYou = linesAt(progress, 'withYou');
@@ -115,13 +113,13 @@ export function partsStatus(order: Order, progress: OrderProgress, nowMs: number
     const arrives = to?.kind === 'table' ? O.partArrivesTable(to.tableLabel) : O.partArrives;
     return {
       headline: O.partOf(O.stageOnItsWay, namesOf(onItsWay)),
-      sub: sentence([arrives, ...(hasAlcohol(onItsWay) ? [O.partId] : []), ...rest()]),
+      sub: sentence([arrives, ...rest()]),
     };
   }
   if (ready.length > 0) {
     if (pickup) {
       const say = order.number === undefined ? O.partSayNumberNone : O.partSayNumber(order.number);
-      return { headline: O.partOf(O.stagePickup, namesOf(ready)), sub: sentence([say, ...(hasAlcohol(ready) ? [O.partId] : []), ...rest()]) };
+      return { headline: O.partOf(O.stagePickup, namesOf(ready)), sub: sentence([say, ...rest()]) };
     }
     return { headline: O.partOf(O.stageReady, namesOf(ready)), sub: sentence([O.partBrought, ...rest()]) };
   }

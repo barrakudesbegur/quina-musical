@@ -59,6 +59,9 @@ for (const { name, viewport } of PHONES) {
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText(`Comanda ${n}`);
       await expect(status(page)).toHaveText('La barra ja la prepara.');
       await expect(page.locator('.order-page .status-steps__step[aria-current="step"]')).toContainText('Rebuda');
+      // The beer's line carries the menu's «+18» chip beside its name; the card's doesn't.
+      await expect(page.locator('.order-page__line', { hasText: 'Birra' }).locator('.chip')).toHaveText('+18');
+      await expect(page.locator('.order-page__line', { hasText: 'Cartró' }).locator('.chip')).toHaveCount(0);
       await shot(page, `${name}-03-order-placed`);
 
       await bar.step(placed.order.id, 'ready');

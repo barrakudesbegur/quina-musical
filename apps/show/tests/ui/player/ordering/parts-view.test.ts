@@ -1,7 +1,7 @@
 // An order that comes in parts on the Order page, the «Ara» card, the ready pill and the corner (comandes ADR 0010;
 // apps/player/ordering/logic/parts-view.ts, parts-words.ts; UX.md § 4.7.1, § 5): when the page groups the lines, the
 // headline and sub-line of every mix (delivery and pickup, a part with the player, on its way, ready and being made,
-// a line handed over straight from «Es prepara», the late part, the ID line), the sections and their counts, «Ja tens
+// a line handed over straight from «Es prepara», the late part), the sections and their counts, «Ja tens
 // 2 de 3», «Afegeix el cartró» on the card line, the card's row, the pill's and the corner's words, which order the
 // corner picks, and the moments a part makes (the shorter doorbell, the blip for a part handed over).
 import { test } from 'node:test';
@@ -62,21 +62,21 @@ test('the page groups the lines only while they differ; an order that moves as o
 
 test('the headline says the newest thing, the sub-line what still comes: a delivery to a table', () => {
   assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()])), ['Llest: Birra', 'T’ho portaran. Es prepara: Bikini.']);
-  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], taken(4))), ['De camí: Birra', 'Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini.']);
+  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], taken(4))), ['De camí: Birra', 'Arriba a la taula B3. Es prepara: Bikini.']);
   assert.deepEqual(say(parts([beer(handed(4)), bikini()])), ['Ja tens: Birra', 'Es prepara: Bikini. T’ho portaran després.']);
   assert.deepEqual(say(parts([beer(handed(4)), bikini({ readyAt: T(6) })])), ['Llest: Bikini', 'T’ho portaran. La resta ja la tens.']);
   assert.deepEqual(say(parts([beer(handed(4)), bikini({ readyAt: T(6) })], taken(7))), ['De camí: Bikini', 'Arriba a la taula B3. La resta ja la tens.']);
   assert.deepEqual(
     say(parts([card(handed(2)), beer({ readyAt: T(3) }), bikini()], taken(4))),
-    ['De camí: Birra', 'Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini.'],
+    ['De camí: Birra', 'Arriba a la taula B3. Es prepara: Bikini.'],
     'with you + on its way + being made: the newest move leads',
   );
-  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], { handover: PLACE, ...taken(4) })), ['De camí: Birra', 'Arriba ara. Tingues el DNI a punt. Es prepara: Bikini.'], 'a typed place');
+  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], { handover: PLACE, ...taken(4) })), ['De camí: Birra', 'Arriba ara. Es prepara: Bikini.'], 'a typed place');
 });
 
 test('a pickup: collect the part, the rest later', () => {
   const o = (lines: Record<string, unknown>[]) => parts(lines, { handover: PICKUP });
-  assert.deepEqual(say(o([beer({ readyAt: T(3) }), bikini()])), ['Passa a recollir: Birra', 'A la barra, digues el 23. Tingues el DNI a punt. Es prepara: Bikini.']);
+  assert.deepEqual(say(o([beer({ readyAt: T(3) }), bikini()])), ['Passa a recollir: Birra', 'A la barra, digues el 23. Es prepara: Bikini.']);
   assert.deepEqual(say(o([beer(handed(4)), bikini()])), ['Ja tens: Birra', 'Es prepara: Bikini. T’avisarem.']);
   assert.deepEqual(say(o([beer(handed(4)), bikini({ readyAt: T(6) })])), ['Passa a recollir: Bikini', 'A la barra, digues el 23. La resta ja la tens.']);
 });

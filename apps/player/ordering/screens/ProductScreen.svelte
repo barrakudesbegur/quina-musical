@@ -262,7 +262,6 @@
         <span class="product__price"><RollingNumber value={euro(unit)} font="body" size="m" /></span>
       </div>
       {#if entry.description !== undefined}<p class="product__description">{entry.description}</p>{/if}
-      {#if entry.alcohol}<p class="product__id-check">{O.idCheck}</p>{/if}
     </div>
 
     {#if quick.length > 0}
@@ -364,8 +363,7 @@
       margin-inline-start: auto;
     }
 
-    .product__description,
-    .product__id-check {
+    .product__description {
       margin: 0;
       color: var(--color-text-soft);
       font-weight: 700;

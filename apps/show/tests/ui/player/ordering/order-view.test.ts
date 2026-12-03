@@ -169,8 +169,8 @@ test('the lines, the total and the handover', () => {
     ],
   });
   assert.deepEqual(orderLines(o), [
-    { id: 'lin_1', text: '2 × Combinat', picks: 'Gin · Tònica', amount: '10,00\u00a0€', removed: false, removedNote: null },
-    { id: 'lin_2', text: '1 × Cervesa', picks: 'Estrella Damm', amount: '3,00\u00a0€', removed: true, removedNote: 'Treta: no s’ha pogut comprovar l’edat' },
+    { id: 'lin_1', text: '2 × Combinat', picks: 'Gin · Tònica', amount: '10,00\u00a0€', alcohol: true, removed: false, removedNote: null },
+    { id: 'lin_2', text: '1 × Cervesa', picks: 'Estrella Damm', amount: '3,00\u00a0€', alcohol: true, removed: true, removedNote: 'Treta: no s’ha pogut comprovar l’edat' },
   ]);
   assert.equal(lineSummary(o), '2 × Combinat', 'a removed line is left out of the summary');
   assert.equal(orderTotal(o), '10,00\u00a0€');

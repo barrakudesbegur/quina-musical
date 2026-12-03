@@ -34,7 +34,7 @@
   import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
   import { cueStart } from '../../device/cue-wait.ts';
   import { keepScreenOn } from '../../device/screen.ts';
-  import { ORDER } from '../actions.ts';
+  import { AVAILABILITY_CHIP, ORDER } from '../actions.ts';
   import { Ticker } from '../clock.svelte.ts';
   import PayOrder from '../components/PayOrder.svelte';
   import { reorderFrom } from '../components/reorder.ts';
@@ -336,7 +336,10 @@
                 <svg class="order-page__check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5 6.5 12 13 4.5" pathLength="1" in:drawCheck /></svg>
               {/if}
               <span class="order-page__line-text">
-                <span class="order-page__line-name">{line.text}</span>
+                <span class="order-page__line-title">
+                  <span class="order-page__line-name">{line.text}</span>
+                  {#if line.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
+                </span>
                 {#if line.picks}<span class="order-page__line-picks">{line.picks}</span>{/if}
                 {#if line.removedNote}<span class="order-page__line-picks">{line.removedNote}</span>{/if}
                 {#if row.at}<span class="order-page__line-at">{row.at}</span>{/if}
@@ -537,6 +540,14 @@
   .order-page__line-text {
     display: grid;
     min-width: 0;
+  }
+
+  /* The name and, on an alcohol line, the menu's «+18» chip beside it (not struck through with a removed line's name). */
+  .order-page__line-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
   }
 
   .order-page__line-picks,

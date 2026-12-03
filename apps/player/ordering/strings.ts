@@ -24,7 +24,6 @@ export const O = {
   reorderPartial: 'Alguna cosa ja no hi és.',
   categoriesLabel: 'Categories',
   adults: '+18 · No venem alcohol a menors.',
-  idCheck: 'Et podem demanar el DNI.',
   from: (x: string) => `des de ${x}`,
   left: (c: number) => `Queden ${String(c)}`,
   unavailable: 'Ara no es ven',
@@ -204,8 +203,6 @@ export const O = {
   partStillMaking: (names: string) => `Encara es prepara: ${names}.`,
   partLate: 'Si triga massa, digues-ho a un membre.',
   partRestWithYou: 'La resta ja la tens.',
-  /** With the part that has alcohol, on its way (a delivery) or to collect (a pickup). */
-  partId: 'Tingues el DNI a punt.',
 
   // ---- 13.8 Notices, push, sound, the table ----------------------------------------------------------------------
   notify: 'Avisa’m quan sigui llesta',

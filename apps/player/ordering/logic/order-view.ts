@@ -194,6 +194,8 @@ export interface LineView {
   /** The variant, the options and the note: «Gin · Tònica». */
   readonly picks: string | null;
   readonly amount: string;
+  /** An alcohol entry's line: the menu's «+18» chip beside its name (UX.md § 4.7). */
+  readonly alcohol: boolean;
   /** Taken off the order (an ID check, a member): struck through, with why when comandes says it. */
   readonly removed: boolean;
   readonly removedNote: string | null;
@@ -224,6 +226,7 @@ export function orderLines(order: Pick<Order, 'lines'>): LineView[] {
       text: `${String(line.quantity)} × ${name}`,
       picks: picks.length === 0 ? null : picks.join(' · '),
       amount: euro(line.totalCents),
+      alcohol: line.kind === 'menuEntry' && line.alcohol,
       removed: line.removed !== undefined,
       removedNote: line.removed?.reason === 'idCheckFailed' ? O.removedLine : null,
     });
