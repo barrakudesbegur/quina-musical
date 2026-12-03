@@ -3,12 +3,13 @@
 // handed over, what the player can do with it (cancel, pay, «Repeteix», «Afegeix el cartró», «Avisa'm»), and a past
 // order's one-line summary. comandes decides every state (UX.md § 6); the phone adds only what it knows before
 // comandes says it: a cancel it asked for (`cancelling`) and a payment Stripe confirmed (`paidHere`). Pure.
-import type { Illustration, Order, OrderLine } from '../../../../packages/comandes/index.ts';
+import type { Illustration, Order } from '../../../../packages/comandes/index.ts';
 import { formatClock } from '../../../../packages/rules/time.ts';
 import { ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderStepsLook } from '../actions.ts';
 import { O } from '../strings.ts';
 import { euro } from './money.ts';
-import { cardWithPlayer } from './line-progress.ts';
+import { cardWithPlayer, orderProgress } from './line-progress.ts';
+import { countedNameOf, quietPartOf } from './line-name.ts';
 import { canCancel } from './orders.ts';
 
 /** What the phone knows of an order besides comandes's copy of it. */
@@ -55,7 +56,7 @@ export function orderSteps(order: Order, context: Pick<OrderContext, 'cancelling
     case 'placed':
       return { steps, current: 0, look: ORDER_STEPS.placed };
     case 'ready':
-      return order.taken === undefined ? { steps, current: 1, look: ORDER_STEPS.ready } : { steps, current: 2, look: ORDER_STEPS.onItsWay };
+      return allOnItsWay(order) ? { steps, current: 2, look: ORDER_STEPS.onItsWay } : { steps, current: 1, look: ORDER_STEPS.ready };
     case 'handedOver':
       return { steps, current: labels.length, look: ORDER_STEPS.handedOver };
     case 'cancelled':
@@ -65,6 +66,15 @@ export function orderSteps(order: Order, context: Pick<OrderContext, 'cancelling
     default:
       return order.status satisfies never;
   }
+}
+
+/**
+ * Everything still to come is on its way: a member carries every ready line (comandes ADR 0012). A line that got ready
+ * after the take waits at the bar, so the order isn't «De camí» as a whole (its parts show each line's stage).
+ */
+function allOnItsWay(order: Order): boolean {
+  const { counts } = orderProgress(order);
+  return counts.onItsWay.lines > 0 && counts.ready.lines === 0 && counts.making.lines === 0;
 }
 
 // ---- the status line ------------------------------------------------------------------------------------------------
@@ -106,7 +116,7 @@ export function statusLine(order: Order, context: OrderContext): string | null {
     case 'ready': {
       const to = destinationOf(order);
       if (to === null) return order.number === undefined ? O.pillSubPickup : O.statusReadyPickup(order.number);
-      if (order.taken === undefined) return O.statusReadyDelivery;
+      if (!allOnItsWay(order)) return O.statusReadyDelivery;
       return to.table === null ? O.statusTaken : O.statusTakenTable(to.table);
     }
     case 'handedOver':
@@ -189,10 +199,15 @@ export const isStopped = (order: Pick<Order, 'status'>, context: Pick<OrderConte
 
 export interface LineView {
   readonly id: string;
-  /** «2 × Cervesa». */
+  /** Its count and line name, one line (comandes ADR 0011): «2 Estrelles», «Bikini de pernil», «2 × Patates xips». */
   readonly text: string;
-  /** The variant, the options and the note: «Gin · Tònica». */
-  readonly picks: string | null;
+  /**
+   * Quiet after the name, on the same line: a card's price label and the picks the name doesn't say («Des de la Quina
+   * 3», «Fanta Taronja»); null when the name says it all.
+   */
+  readonly quiet: string | null;
+  /** The player's note for the bar, in «»; null without one. */
+  readonly note: string | null;
   readonly amount: string;
   /** An alcohol entry's line: the menu's «+18» chip beside its name (UX.md § 4.7). */
   readonly alcohol: boolean;
@@ -203,30 +218,17 @@ export interface LineView {
   readonly removedNote: string | null;
 }
 
-function lineName(line: OrderLine): string | null {
-  switch (line.kind) {
-    case 'menuEntry':
-      return line.productName;
-    case 'customAmount':
-      return line.description;
-    case 'unknown':
-      return null;
-    default:
-      return line satisfies never;
-  }
-}
-
 /** The lines as «Has demanat» lists them (a line kind this client doesn't know is left out). */
 export function orderLines(order: Pick<Order, 'lines'>): LineView[] {
   const views: LineView[] = [];
   for (const line of order.lines) {
-    const name = lineName(line);
-    if (name === null || line.kind === 'unknown') continue;
-    const picks = line.kind === 'menuEntry' ? [line.variantName, ...line.options.map((option) => option.name), line.note].filter((p) => p !== undefined && p !== '') : [];
+    if (line.kind === 'unknown') continue;
+    const note = line.kind === 'menuEntry' && line.note !== undefined && line.note !== '' ? `«${line.note}»` : null;
     views.push({
       id: line.id,
-      text: `${String(line.quantity)} × ${name}`,
-      picks: picks.length === 0 ? null : picks.join(' · '),
+      text: countedNameOf(line),
+      quiet: quietPartOf(line),
+      note,
       amount: euro(line.totalCents),
       alcohol: line.kind === 'menuEntry' && line.alcohol,
       illustration: line.kind === 'menuEntry' ? (line.illustration ?? null) : null,
@@ -243,13 +245,12 @@ export function orderTotal(order: Pick<Order, 'status' | 'money'>): string {
   return euro(stopped ? order.money.itemsCents - order.money.giveAwayCents : order.money.dueCents);
 }
 
-/** «2 × Cervesa · Combinat»: the OrderCard's and a past row's one line (removed lines left out). */
+/** «2 Estrelles · Gintònic»: the OrderCard's and a past row's one line, by line name (removed lines left out). */
 export function lineSummary(order: Pick<Order, 'lines'>): string {
   const parts: string[] = [];
   for (const line of order.lines) {
-    const name = lineName(line);
-    if (name === null || line.kind === 'unknown' || line.removed !== undefined) continue;
-    parts.push(line.quantity > 1 ? `${String(line.quantity)} × ${name}` : name);
+    if (line.kind === 'unknown' || line.removed !== undefined) continue;
+    parts.push(countedNameOf(line));
   }
   return parts.join(' · ');
 }

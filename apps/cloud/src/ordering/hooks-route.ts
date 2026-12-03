@@ -30,7 +30,7 @@ import { PushStore, type PushLink } from './push-store.ts';
 import { SubscribeBody, subscriptionId, UnsubscribeBody } from './subscriptions.ts';
 import { addressKey, KeyedRate } from './subscriptions-rate.ts';
 import { ignoresTags } from './push-endpoints.ts';
-import { stillWorthPushing, verifyFromEither } from './webhooks.ts';
+import { changeRoute, stillWorthPushing, verifyFromEither } from './webhooks.ts';
 
 /**
  * What these routes need of the Worker's environment (wrangler.jsonc, and the secrets): comandes's webhook secret
@@ -132,20 +132,26 @@ interface VerifiedOrderWebhook {
 }
 
 /**
- * An order webhook, read: dropped when a duplicate or stale (per order, whichever environment sent it), else recorded;
- * one from the environment the current Game's link isn't on is logged. For an order whose customer has phones following
- * it, the push is decided before the answer (order-parts.ts: from comandes's order with its lines, read with the secret
- * key, else from the webhook's summary) and sent after it.
+ * An order webhook, read: a change that moves no line (its payment) is acknowledged as it is (webhooks.ts changeRoute);
+ * else dropped when a duplicate or stale (per order, by comandes's event log `seq`: every webhook of an order has a
+ * higher one than the changes before it, and the webhooks of one command share the order's `version`, so seq is the finer
+ * of the two), else recorded; one from the environment the current Game's link isn't on is logged. For an order whose
+ * customer has phones following it, the push is decided before the answer (order-parts.ts: from comandes's order with
+ * its lines, read with the secret key, else from the webhook's summary and change) and sent after it.
  */
 async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: ExecutionContext, { hook, environment, nowMs }: VerifiedOrderWebhook): Promise<Response> {
   const { type, timestamp, eventId, seq, data } = hook;
   const { order } = data;
+  const change = data.change ?? null;
+  const route = changeRoute(change);
+  if (route === 'skip') return json({ ok: true, environment, push: null });
 
   const store = new PushStore(env.ORDERING_DB);
   const hookId = request.headers.get(WEBHOOK_HEADERS.id) ?? '';
   const recorded = await store.recordOrderUpdate({ orderId: order.id, eventId, seq, hookId, status: order.status, atMs: nowMs });
   if (recorded.outcome !== 'new') return json({ ok: true, environment, skipped: recorded.outcome });
   ctx.waitUntil(logIfNotCurrent(env, `${type} ${order.id}`, environment, nowMs));
+  if (route === 'record') return json({ ok: true, environment, push: null });
 
   // Nobody follows a member's order, and an order nobody follows needs no reading nor deciding.
   const links = order.customerId === undefined ? [] : await store.linksOf(eventId, order.customerId, nowMs);
@@ -153,7 +159,7 @@ async function orderWebhook(request: Request, env: OrderingPushEnv, ctx: Executi
 
   const atMs = Date.parse(timestamp);
   const worth = (status: OrderPushStatus) => stillWorthPushing(status, atMs, nowMs);
-  const picture = await pictureFor(env, { type, eventId, order, environment, summary: pictureOfSummary(type, order, seq), nowMs });
+  const picture = await pictureFor(env, { type, eventId, order, environment, summary: pictureOfSummary(type, order, seq, change), nowMs });
   let told = recorded.told;
   let push: PartPush | null = null;
   // A compare-and-set: should another webhook of this order keep its memory between the read and the write, read again.

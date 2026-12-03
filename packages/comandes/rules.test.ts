@@ -142,6 +142,49 @@ test('a cart: stock counted across its lines, then the expected total', () => {
   assert.equal(priceCart(entryOf, []).ok, false);
 });
 
+test('a price label (ADR 0013): kept on the priced line, and a line that showed another one is refused with its label now', () => {
+  const card = (priceLabel?: string): MenuEntry => ({ ...refresc, id: 'ent_card', ...(priceLabel === undefined ? {} : { priceLabel }) });
+  const labelled = card('Des de la Quina 3');
+  const sold = priceLine(labelled, line(labelled, 'var_cola', []));
+  assert.ok(sold.ok);
+  assert.equal(sold.value.priceLabel, 'Des de la Quina 3');
+  const plain = priceLine(card(), line(card(), 'var_cola', []));
+  assert.ok(plain.ok && !('priceLabel' in plain.value));
+
+  const entryOf = (id: string): MenuEntry | undefined => (id === labelled.id ? labelled : id === refresc.id ? refresc : undefined);
+  const shown = (label: string | null) => ({ ...line(labelled, 'var_cola', []), expectedPriceLabel: label });
+  // The same label, or none sent: fine.
+  assert.ok(priceCart(entryOf, [shown('Des de la Quina 3')], 200).ok);
+  assert.ok(priceCart(entryOf, [line(labelled, 'var_cola', [])], 200).ok);
+  // Another label at the same price: refused, with the line's label and price now.
+  assert.deepEqual(priceCart(entryOf, [line(refresc, 'var_cola', []), shown('Des de la Quina 2')], 400), {
+    ok: false,
+    problem: {
+      code: 'priceChanged',
+      totalCents: 400,
+      expectedTotalCents: 400,
+      lines: [{ lineIndex: 1, menuEntryId: 'ent_card', unitPriceCents: 200, priceLabel: 'Des de la Quina 3' }],
+    },
+  });
+  // A label shown that the entry no longer has: the line comes back without one.
+  const unlabelled = (id: string): MenuEntry | undefined => (id === 'ent_card' ? card() : undefined);
+  assert.deepEqual(priceCart(unlabelled, [shown('Des de la Quina 3')]), {
+    ok: false,
+    problem: { code: 'priceChanged', totalCents: 200, expectedTotalCents: 200, lines: [{ lineIndex: 0, menuEntryId: 'ent_card', unitPriceCents: 200 }] },
+  });
+});
+
+test('a priced line is named as comandes names it (resolveLineName)', () => {
+  const named: MenuEntry = {
+    ...combinat,
+    lineName: { one: 'Combinat', other: 'Combinats' },
+    combinations: combinat.combinations.map((c) => ({ ...c, lineName: { one: 'Gintònic', other: 'Gintònics' } })),
+  };
+  const priced = priceLine(named, line(named, 'var_combinat', ['opt_tonica', 'opt_gin']));
+  assert.ok(priced.ok);
+  assert.deepEqual([priced.value.lineName, priced.value.otherPicks], [{ one: 'Gintònic', other: 'Gintònics' }, []]);
+});
+
 test('from-price, variants shown', () => {
   const mixer = combinat.optionGroups[1];
   assert.ok(mixer !== undefined);

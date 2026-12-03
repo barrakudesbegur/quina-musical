@@ -2,16 +2,23 @@
 // (domain.md and the contract): prices and stock through packages/comandes's own rules, the shared stock items and the
 // quick picks as comandes d31d68b has them (stock.ts), order numbers 1–99 skipping
 // open ones, the unpaid limits, the order states and who may move them, orders handed over in parts (comandes ADR 0010:
-// each line's `readyAt` and `handedOver`, the status from the lines), payments and refunds, and expiry. Every change
-// appends to the event log (seq), which the streams and the webhooks send out. No HTTP here: server.ts maps it.
+// each line's `readyAt` and `handedOver`, the status from the lines), lines taken by members (ADR 0012: each line's
+// `taken`, the order's the latest), line names and price labels kept on the lines (ADR 0011, 0013), payments and
+// refunds, and expiry. Every change appends to the event log (seq) with what changed (the event-log type and the lines
+// whose marks moved), which the streams and the webhooks send out. No HTTP here: server.ts maps it.
 import {
   canPayAtHandover,
+  isLineReady,
+  latestTaken,
+  linesToBring,
+  linesToHandOver,
   openUnpaidBalances,
   priceCart,
   problemType,
   PROBLEM_STATUS,
   showsVariants,
   type AvailabilityInput,
+  type EventLogType,
   type EventState,
   type KnownProblemCode,
   type Menu,
@@ -27,6 +34,7 @@ import {
   type ReadyBoard,
   type Refund,
   type Tables,
+  type Taken,
 } from '../../packages/comandes/index.ts';
 import { newId, newToken } from './ids.ts';
 import { SEED, seedEvent, seedMenu, seedStock, seedTables, type MockStockItem, type MockStripePublic } from './seed.ts';
@@ -123,6 +131,8 @@ export type LogEntry =
         | 'order.expired'
         | 'order.updated';
       readonly order: Order;
+      /** What changed (comandes's `change`): the event-log entry behind it, and the lines whose marks moved. */
+      readonly change: OrderLogChange;
     }
   | { readonly seq: number; readonly at: string; readonly kind: 'menu'; readonly entry: MenuEntry }
   | { readonly seq: number; readonly at: string; readonly kind: 'event'; readonly event: EventState }
@@ -137,6 +147,13 @@ export type LogEntry =
   | { readonly seq: number; readonly at: string; readonly kind: 'venueMap'; readonly version: number };
 type Distribute<T> = T extends unknown ? Omit<T, 'seq' | 'at'> : never;
 export type NewLogEntry = Distribute<LogEntry>;
+type OrderLogType = Extract<LogEntry, { kind: 'order' }>['type'];
+
+/** An order webhook's `data.change`: the event-log type behind it, and the lines it touched. */
+export interface OrderLogChange {
+  readonly type: EventLogType;
+  readonly lineIds: readonly string[];
+}
 
 interface Customer {
   readonly id: string;
@@ -242,16 +259,37 @@ type KnownLine = Exclude<OrderLine, { readonly kind: 'unknown' }>;
 const knownLines = (lines: readonly OrderLine[]): KnownLine[] => lines.filter((line): line is KnownLine => line.kind !== 'unknown');
 
 /** Ready to hand over: its station marked it, nobody prepares it (a custom amount), or it's handed over already. */
-const lineReady = (line: KnownLine): boolean => line.kind === 'customAmount' || line.readyAt !== undefined || line.handedOver !== undefined;
-
+const lineReady = isLineReady;
 /** What's still to hand over: the lines not removed and not handed over (an order handed over whole has none). */
-function toHandOver(order: Pick<Order, 'status' | 'lines'>): KnownLine[] {
-  if (order.status === 'handedOver') return [];
-  return knownLines(order.lines).filter((line) => line.removed === undefined && line.handedOver === undefined);
+const toHandOver = linesToHandOver;
+/** «Per portar»: what's ready and not handed over yet, to bring or to collect. */
+const toBring = linesToBring;
+
+/** The marks a line gathers after it's placed: what a change to it can move (comandes's LINE_MARKS). */
+const LINE_MARKS = ['readyAt', 'handedOver', 'taken', 'removed', 'giveAway'] as const;
+
+/** A mark as text, whatever the order of its fields. */
+function markKey(mark: KnownLine[(typeof LINE_MARKS)[number]]): string {
+  if (mark === undefined) return '';
+  if (typeof mark === 'string') return mark;
+  return JSON.stringify(Object.entries(mark).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-/** «Per portar»: what's ready and not handed over yet, to bring or to collect. */
-const toBring = (order: Pick<Order, 'status' | 'lines'>): KnownLine[] => toHandOver(order).filter(lineReady);
+/**
+ * The lines a change touched (comandes's changedLineIds, the `lineIds` of a webhook's `change`): those whose marks
+ * differ between the order before and after. Every line, for a new order.
+ */
+export function changedLineIds(before: Pick<Order, 'lines'> | undefined, after: Pick<Order, 'lines'>): readonly string[] {
+  const known = knownLines(after.lines);
+  if (before === undefined) return known.map((line) => line.id);
+  const was = new Map(knownLines(before.lines).map((line) => [line.id, line]));
+  return known
+    .filter((line) => {
+      const old = was.get(line.id);
+      return old === undefined || LINE_MARKS.some((mark) => markKey(old[mark]) !== markKey(line[mark]));
+    })
+    .map((line) => line.id);
+}
 
 /** The latest of some timestamps (ISO 8601 in UTC sorts as text). */
 function latest(times: readonly (string | undefined)[]): string | undefined {
@@ -278,29 +316,34 @@ function withoutTaken(order: Order): Order {
   return rest;
 }
 
+/** A move of the whole order that a change to its lines makes (comandes's settle adds its entry). */
+type WholeMove = 'order.ready' | 'order.unready' | 'order.handed_over';
+
 /**
  * The order after a change to its lines (comandes's settle): handed over once nothing is left to hand over, ready
- * once everything left is ready, placed otherwise; a taken mark with nothing left to bring goes; the tickets follow
- * the lines. `type` is what it sends: a whole move as itself (`order.ready`, `order.handed_over`; ready no more is
- * `order.updated`, as comandes sends `order.unready`), and a change to a part only as `order.updated`.
+ * once everything left is ready, placed otherwise; the order's `taken` is its lines' latest (ADR 0012); the tickets
+ * follow the lines. `move` is the whole order's move, if any: it's what the change is sent as (comandes sends a part's
+ * entry to members only then).
  */
-function progressed(changed: Order, at: string): { readonly order: Order; readonly type: 'order.ready' | 'order.handed_over' | 'order.updated' } {
+function progressed(changed: Order, at: string): { readonly order: Order; readonly move?: WholeMove } {
   const left = toHandOver(changed);
   let order: Order;
-  let type: 'order.ready' | 'order.handed_over' | 'order.updated' = 'order.updated';
+  let move: WholeMove | undefined;
   if (left.length === 0) {
     const handedOverAt = latest(knownLines(changed.lines).map((line) => line.handedOver?.at)) ?? at;
-    order = { ...withoutTaken(changed), status: 'handedOver', readyAt: changed.readyAt ?? handedOverAt, handedOverAt, closedAt: at };
-    type = 'order.handed_over';
+    order = { ...changed, status: 'handedOver', readyAt: changed.readyAt ?? handedOverAt, handedOverAt, closedAt: at };
+    move = 'order.handed_over';
   } else if (left.every(lineReady)) {
     order = changed.status === 'ready' ? changed : { ...changed, status: 'ready', readyAt: at };
-    if (changed.status !== 'ready') type = 'order.ready';
+    if (changed.status !== 'ready') move = 'order.ready';
   } else {
     const { readyAt: _readyAt, ...rest } = changed;
     order = changed.status === 'placed' ? changed : { ...rest, status: 'placed' };
+    if (changed.status === 'ready') move = 'order.unready';
   }
-  if (order.status !== 'handedOver' && order.taken !== undefined && toBring(order).length === 0) order = withoutTaken(order);
-  return { order: { ...order, tickets: ticketsOf(order) }, type };
+  const taken = latestTaken(order);
+  order = taken === undefined ? withoutTaken(order) : { ...order, taken };
+  return { order: { ...order, tickets: ticketsOf(order) }, ...(move === undefined ? {} : { move }) };
 }
 
 /** Where a pickup's number is on the ready board (comandes's boardPlace): ready while any part waits to be collected. */
@@ -372,11 +415,18 @@ export interface OnlinePaymentStart {
 export const CONTROL_ACTIONS = ['ready', 'unready', 'taken', 'handed-over', 'cancel', 'reject', 'pay', 'expire'] as const;
 export type ControlAction = (typeof CONTROL_ACTIONS)[number];
 
-/** A control step's body: a rejection's reason; the lines a part is about (`ready`, `unready`, `handed-over`). */
+/**
+ * A control step's body: a rejection's reason; the lines a part is about (`ready`, `unready`, `taken`, `handed-over`);
+ * the member who takes or hands over (`taken`, `handed-over`; the mock's member when left out).
+ */
 export interface ControlBody {
   readonly reason?: string;
   readonly lineIds?: readonly string[];
+  readonly memberId?: string;
 }
+
+/** The member the control API acts as. */
+export const MOCK_MEMBER_ID = MOCK_MEMBER.memberId;
 
 export function createMockEvent(options: MockEventOptions): MockEvent {
   const { payments } = options;
@@ -503,12 +553,17 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     for (const change of changes) log({ kind: 'readyBoard', readyBoard: board, change });
   }
 
-  /** Saves a changed order (its money recomputed, its version up) and logs it as `type`. */
-  function save(order: Order, type: Extract<LogEntry, { kind: 'order' }>['type'], first = false): Order {
+  /**
+   * Saves a changed order (its money recomputed, its version up) and logs it as `type` (the webhook's, or the customer
+   * stream's `order.created`), with its change: `change`, the event-log entry behind it, and the lines whose marks
+   * moved since the order as stored (every line for a new order).
+   */
+  function save(order: Order, type: OrderLogType, change: EventLogType, first = false): Order {
+    const before = first ? undefined : orders.get(order.id);
     const settled = settle({ ...order, updatedAt: iso(), version: first ? 1 : order.version + 1 });
     const withSeq = { ...settled, seq: seq + 1 };
     orders.set(withSeq.id, withSeq);
-    log({ kind: 'order', type, order: withSeq });
+    log({ kind: 'order', type, order: withSeq, change: { type: change, lineIds: changedLineIds(before, withSeq) } });
     updateBoard();
     return withSeq;
   }
@@ -547,6 +602,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         payments: order.payments.map((payment) => (payment.status === 'pending' ? { ...payment, status: 'cancelled' } : payment)),
       },
       'order.expired',
+      'order.expired',
     );
   }
 
@@ -578,9 +634,9 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     );
     if (order.status === 'awaitingPayment') {
       clearExpiry(orderId);
-      save(place({ ...order, payments: paid }), 'order.placed');
+      save(place({ ...order, payments: paid }), 'order.placed', 'order.placed');
     } else {
-      save({ ...order, payments: paid }, 'order.payment_updated');
+      save({ ...order, payments: paid }, 'order.payment_updated', 'order.payment_updated');
     }
   }
 
@@ -629,9 +685,10 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         payments: order.payments.map((payment) => (payment.status === 'pending' ? { ...payment, status: 'cancelled' } : payment)),
       },
       'order.cancelled',
+      'order.cancelled',
     );
     if (refunds.length === 0) return cancelled;
-    return save({ ...cancelled, refunds: [...cancelled.refunds, ...refunds] }, 'order.payment_updated');
+    return save({ ...cancelled, refunds: [...cancelled.refunds, ...refunds] }, 'order.payment_updated', 'order.payment_updated');
   }
 
   /** The order's lines as placed: a line at a station that prepares nothing («Cartrons») is ready at once (`at`). */
@@ -647,7 +704,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
           .filter((option) => picked.has(option.id))
           .map((option) => ({ optionId: option.id, optionGroupId: group.id, name: option.name, priceDeltaCents: option.priceDeltaCents })),
       );
-      const { illustration } = price;
+      const { illustration, lineName, otherPicks, priceLabel } = price;
       const note = line.note?.trim();
       return {
         id: newId('lin', options.now()),
@@ -658,7 +715,10 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         variantId: line.variantId,
         ...(variant !== undefined && showsVariants(entry) ? { variantName: variant.name } : {}),
         options: pickedOptions,
+        lineName,
+        otherPicks: [...otherPicks],
         unitPriceCents: price.unitPriceCents,
+        ...(priceLabel === undefined ? {} : { priceLabel }),
         quantity: line.quantity,
         totalCents: price.totalCents,
         vatRate: entry.vatRate,
@@ -760,7 +820,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         changeStock(lines, 'take');
         moveItems(items.taken, 'take');
         stockTaken.set(draft.id, claims);
-        const order = save(place(draft, at), 'order.placed', true);
+        const order = save(place(draft, at), 'order.placed', 'order.placed', true);
         return { ok: true, value: { order, ...(known === undefined ? { customer: issued } : {}) } };
       }
       const started = await startPayment(draft, totalCents);
@@ -769,7 +829,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       moveItems(items.taken, 'take');
       stockTaken.set(draft.id, claims);
       const expiresAt = new Date(options.now() + options.expireAfterMs).toISOString();
-      const order = save({ ...draft, payments: [started.payment], expiresAt }, 'order.created', true);
+      const order = save({ ...draft, payments: [started.payment], expiresAt }, 'order.created', 'order.created', true);
       const timer = setTimeout(() => {
         expire(order.id);
       }, options.expireAfterMs);
@@ -809,7 +869,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (order.money.balanceCents < STRIPE_MINIMUM_CENTS) return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
       const started = await startPayment(order, order.money.balanceCents);
       if (started === null) return fail('paymentProviderUnavailable');
-      save({ ...order, payments: [...order.payments, started.payment] }, 'order.payment_updated');
+      save({ ...order, payments: [...order.payments, started.payment] }, 'order.payment_updated', 'order.payment_updated');
       return { ok: true, value: started.start };
     },
 
@@ -833,7 +893,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
               const failed = order.payments.map((candidate) =>
                 candidate.id === paymentId ? { ...candidate, failureReason: update.failureMessage } : candidate,
               );
-              save({ ...order, payments: failed }, 'order.payment_updated');
+              save({ ...order, payments: failed }, 'order.payment_updated', 'order.payment_updated');
               return;
             }
             case 'canceled':
@@ -851,7 +911,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
             return { ...refund, status, ...(status === 'succeeded' ? { succeededAt: iso() } : {}) };
           });
           if (settled.every((refund, index) => refund === order.refunds[index])) return;
-          save({ ...order, refunds: settled }, 'order.payment_updated');
+          save({ ...order, refunds: settled }, 'order.payment_updated', 'order.payment_updated');
           return;
         }
         default:
@@ -865,8 +925,11 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       const variantPrices = new Map((patch.prices?.variants ?? []).map((price) => [price.variantId, price.priceCents]));
       const optionPrices = new Map((patch.prices?.options ?? []).map((price) => [price.optionId, price.priceDeltaCents]));
       const soldOut = patch.soldOutOptionIds === undefined ? null : new Set(patch.soldOutOptionIds);
+      // The price label (ADR 0013): a text sets it, null takes it off, left out keeps it; in the same change.
+      const { priceLabel: label, ...unlabelled } = entry;
+      const priceLabel = patch.priceLabel === undefined ? label : (patch.priceLabel ?? undefined);
       const next: MenuEntry = {
-        ...entry,
+        ...unlabelled,
         variants: entry.variants.map((variant) => ({ ...variant, priceCents: variantPrices.get(variant.id) ?? variant.priceCents })),
         optionGroups: entry.optionGroups.map((group) => ({
           ...group,
@@ -878,6 +941,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         })),
         availability: patch.availability === undefined ? entry.availability : availabilityOf(patch.availability),
         allowNotes: patch.allowNotes ?? entry.allowNotes,
+        ...(priceLabel === undefined ? {} : { priceLabel }),
       };
       // Sending the same values again is harmless: nothing changes, nothing is logged.
       if (JSON.stringify({ ...next, updatedAt: '' }) === JSON.stringify({ ...entry, updatedAt: '' })) return { ok: true, value: shownEntry(entry, itemOf) };
@@ -914,13 +978,22 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         return { lines };
       };
       const at = iso();
-      /** Saves the order with some lines changed, its status from its lines; unchanged, nothing is saved or sent. */
-      const moveLines = (ids: ReadonlySet<string>, change: (line: KnownLine) => KnownLine, base: Order = order): Outcome<Order> => {
-        const lines = base.lines.map((line) => (line.kind !== 'unknown' && ids.has(line.id) ? change(line) : line));
-        const next = progressed({ ...base, lines }, at);
+      /** Who acts: the member named, else the mock's. */
+      const memberId = body.memberId ?? MOCK_MEMBER.memberId;
+      /**
+       * Saves the order with its lines changed, its status and `taken` from its lines; unchanged, nothing is saved or
+       * sent. A move of the whole order is sent as itself (`order.unready` as `order.updated`), else as the part's
+       * `type` with its event-log `change`.
+       */
+      const commit = (lines: readonly OrderLine[], part: { readonly type: OrderLogType; readonly change: EventLogType }): Outcome<Order> => {
+        const next = progressed({ ...order, lines: [...lines] }, at);
         if (JSON.stringify(next.order) === JSON.stringify(order)) return { ok: true, value: order };
-        return { ok: true, value: save(next.order, next.type) };
+        if (next.move === undefined) return { ok: true, value: save(next.order, part.type, part.change) };
+        return { ok: true, value: save(next.order, next.move === 'order.unready' ? 'order.updated' : next.move, next.move) };
       };
+      /** The order's lines with those in `ids` changed. */
+      const marked = (ids: ReadonlySet<string>, change: (line: KnownLine) => KnownLine): OrderLine[] =>
+        order.lines.map((line) => (line.kind !== 'unknown' && ids.has(line.id) ? change(line) : line));
       switch (action) {
         case 'ready': {
           // «Llest»: the lines named, or every line still to hand over (any station). Ready already: harmless.
@@ -928,10 +1001,11 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
           const picked = body.lineIds === undefined ? { lines: toHandOver(order) } : named(body.lineIds);
           if ('refused' in picked) return refuse(picked.refused);
           const ids = new Set(picked.lines.filter((line) => !lineReady(line)).map((line) => line.id));
-          return moveLines(ids, (line) => ({ ...line, readyAt: at }));
+          return commit(marked(ids, (line) => ({ ...line, readyAt: at })), { type: 'order.updated', change: 'order.ticket_ready' });
         }
         case 'unready': {
           // «Desfer»: the lines named, or every ready line still to hand over but those ready from the start (a card).
+          // A line ready no more is carried by nobody either (ADR 0012).
           if (!open) return refuse();
           const picked =
             body.lineIds === undefined
@@ -939,22 +1013,50 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
               : named(body.lineIds);
           if ('refused' in picked) return refuse(picked.refused);
           const ids = new Set(picked.lines.filter((line) => line.readyAt !== undefined).map((line) => line.id));
-          return moveLines(ids, ({ readyAt: _readyAt, ...line }) => line);
+          const lines = marked(ids, ({ readyAt: _readyAt, taken: _taken, ...line }) => line);
+          return commit(lines, { type: 'order.updated', change: 'order.ticket_unready' });
         }
-        case 'taken':
-          // «M'ho emporto»: a delivery with something ready to bring (all of it, or the part that's ready).
-          if (!open || order.handover.kind !== 'delivery' || toBring(order).length === 0) return refuse();
-          if (order.taken?.memberId === MOCK_MEMBER.memberId) return { ok: true, value: order };
-          return { ok: true, value: save({ ...order, taken: { memberId: MOCK_MEMBER.memberId, at } }, 'order.taken') };
+        case 'taken': {
+          // «M'ho emporto» (ADR 0012): the member carries the lines named (each ready and to bring), or else the ready
+          // lines nobody carries; with none, those other members carry (the order was stuck). What they carry stays.
+          if (!open || order.handover.kind !== 'delivery') return refuse();
+          const bring = toBring(order);
+          let taking: readonly KnownLine[];
+          if (body.lineIds === undefined) {
+            if (bring.length === 0) return refuse();
+            const untaken = bring.filter((line) => line.taken === undefined);
+            taking = untaken.length > 0 ? untaken : bring.filter((line) => line.taken?.memberId !== memberId);
+          } else {
+            const named: KnownLine[] = [];
+            for (const lineId of new Set(body.lineIds)) {
+              const line = bring.find((candidate) => candidate.id === lineId);
+              if (line === undefined) return refuse(lineId);
+              named.push(line);
+            }
+            taking = named.filter((line) => line.taken?.memberId !== memberId);
+          }
+          const taken: Taken = { memberId, at };
+          const ids = new Set(taking.map((line) => line.id));
+          return commit(marked(ids, (line) => ({ ...line, taken })), { type: 'order.taken', change: 'order.taken' });
+        }
         case 'handed-over': {
-          // «Recollida», «Lliurat»: the lines named (what the member carries), or everything that's ready. A part handed
-          // over drops the taken mark: the rest is taken again when it's ready.
+          // «Recollida», «Lliurat»: the lines named (what the member carries), or everything that's ready. Handed-over
+          // lines keep `taken` as who brought them; what the member carried and didn't hand over is to bring again,
+          // and what other members carry stays theirs (ADR 0012).
           if (!open) return refuse();
           const picked = body.lineIds === undefined ? { lines: toBring(order) } : named(body.lineIds);
           if ('refused' in picked) return refuse(picked.refused);
           if (picked.lines.length === 0) return refuse();
-          const by = { memberId: MOCK_MEMBER.memberId, deviceId: MOCK_MEMBER.deviceId, at };
-          return moveLines(new Set(picked.lines.map((line) => line.id)), (line) => ({ ...line, handedOver: by }), withoutTaken(order));
+          const by = { memberId, deviceId: MOCK_MEMBER.deviceId, at };
+          const ids = new Set(picked.lines.map((line) => line.id));
+          const lines = order.lines.map((line): OrderLine => {
+            if (line.kind === 'unknown') return line;
+            if (ids.has(line.id)) return { ...line, handedOver: by };
+            if (line.taken?.memberId !== memberId || line.handedOver !== undefined) return line;
+            const { taken: _taken, ...rest } = line;
+            return rest;
+          });
+          return commit(lines, { type: 'order.updated', change: 'order.lines_handed_over' });
         }
         case 'cancel':
         case 'reject': {
@@ -993,7 +1095,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
             cashBoxId: MOCK_CASH_BOX,
             takenBy: MOCK_MEMBER,
           };
-          return { ok: true, value: save({ ...order, payments: [...order.payments, cash] }, 'order.payment_updated') };
+          return { ok: true, value: save({ ...order, payments: [...order.payments, cash] }, 'order.payment_updated', 'order.payment_updated') };
         }
         case 'expire': {
           // Its time to pay runs out now, as the timer would (tests that can't wait 15 minutes).

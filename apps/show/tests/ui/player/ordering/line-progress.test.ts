@@ -41,6 +41,17 @@ test("each line's stage from its own marks: being made, ready, on its way (a tak
     orderProgress(delivery).lines.map((p) => p.since),
     [T(8), null],
   );
+  // Members take lines, not orders (comandes ADR 0012): only the lines a member carries are on their way; a line that
+  // got ready after the take waits at the bar, and a line handed over keeps its taken mark as who brought it.
+  const anna = { memberId: 'mem_1', at: T(8) };
+  const perLine = parts(
+    [line('a', { readyAt: T(5), taken: anna }), line('b', { readyAt: T(9) }), line('c', { readyAt: T(5), taken: anna, handedOver: { at: T(10) } }), line('d')],
+    { handover: DELIVERY, taken: anna },
+  );
+  assert.deepEqual(stages(perLine), ['a:onItsWay', 'b:ready', 'c:withYou', 'd:making']);
+  assert.equal(liveStateOf(perLine), 'onItsWay');
+  const allReadyOneCarried = parts([line('a', { readyAt: T(5), taken: anna }), line('b', { readyAt: T(9) })], { handover: DELIVERY, status: 'ready', taken: anna });
+  assert.deepEqual(stages(allReadyOneCarried), ['a:onItsWay', 'b:ready'], 'not every ready line is «De camí» any more');
   const notTaken = parts([line('a', { readyAt: T(5) })], { handover: DELIVERY, status: 'ready' });
   assert.deepEqual(stages(notTaken), ['a:ready'], 'ready, waiting for a member to bring it');
 });

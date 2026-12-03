@@ -1,24 +1,28 @@
 // The words for an order that comes in parts (comandes ADR 0010; UX.md § 4.7.1, § 5.1, § 5.2) that the home needs
-// before ordering's own chunk loads: what a part is called («Llest: Birra»), the names of its lines («Birra i 2 més»),
+// before ordering's own chunk loads: what a part is called («Llest: Estrella»), the names of its lines («Estrella i 2 més»),
 // and what the ready pill and the corner say while only a part is ready or on its way. Colon forms throughout
-// («Ja tens: Birra»), so nothing has to agree with a product's gender, which comandes doesn't send. Names, not
-// counts: a bar order has 1–4 lines. Pure; the words are strings-shell.ts's.
+// («Ja tens: Estrella»), so nothing has to agree with a product's gender, which comandes doesn't send. Line names
+// (comandes ADR 0011), in the plural for more than one («Llest: Estrelles»), not counts: a bar order has 1–4 lines.
+// Pure; the words are strings-shell.ts's.
 import type { Order } from '../../../../packages/comandes/index.ts';
 import { SHELL_O as O } from '../strings-shell.ts';
+import { lineNameFor, lineNameOf } from './line-name.ts';
 import { orderProgress, type LineProgress, type LineStage, type OrderProgress } from './line-progress.ts';
 import { liveStateOf } from './orders.ts';
 
-/** A line's name as the menu writes it («Birra», «Cartró normal»), or a custom amount's description. */
-export function partName(progress: Pick<LineProgress, 'line'>): string {
-  const { line } = progress;
-  return line.kind === 'menuEntry' ? line.productName : line.description;
+/**
+ * A line's name (comandes ADR 0011), singular for one and plural for more: «Estrella», «Estrelles», «Bikini de pernil»;
+ * a custom amount's description. The ready pill and the corner call this (and `namesOf`) for a part's names.
+ */
+export function partName(progress: Pick<LineProgress, 'line' | 'quantity'>): string {
+  return lineNameFor(progress.quantity, lineNameOf(progress.line));
 }
 
 /**
- * The names of some lines, each once, in the order's order: «Birra», «Birra i Bikini», «Birra i 2 més». The menu's own
- * spelling is kept (never lower-cased: «Red Bull» stays a name).
+ * The names of some lines, each once, in the order's order: «Estrella», «Estrella i Bikini de pernil», «Estrella i 2
+ * més». The menu's own spelling is kept (never lower-cased: «Red Bull» stays a name).
  */
-export function namesOf(lines: readonly Pick<LineProgress, 'line'>[]): string {
+export function namesOf(lines: readonly Pick<LineProgress, 'line' | 'quantity'>[]): string {
   const names = [...new Set(lines.map(partName))];
   const [first = '', second = ''] = names;
   if (names.length <= 1) return first;

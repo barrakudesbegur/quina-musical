@@ -4,10 +4,20 @@
  * options' changes), its checks in the server's order, and a cart's total with its stock (each entry's own count, then
  * the shared stock items, stock.ts). The phone sends the total as
  * `expectedTotalCents`, and comandes, which always computes the price itself, refuses the order with
- * `priceChanged` if it changed meanwhile. The problems are the problem+json bodies comandes would answer.
+ * `priceChanged` if it changed meanwhile, as it does a line whose `expectedPriceLabel` isn't its entry's price label now
+ * (ADR 0013: `relabelledLines`). The problems are the problem+json bodies comandes would answer.
  */
 import { resolveIllustration, type ResolvedIllustration } from './illustration.ts';
-import { LIMITS, type Illustration, type MenuEntry, type OrderLineInput, type SelectionIssue } from './schemas.ts';
+import { resolveLineName } from './line-name.ts';
+import {
+  LIMITS,
+  type Illustration,
+  type LineName,
+  type MenuEntry,
+  type OrderLineInput,
+  type PriceChangedLine,
+  type SelectionIssue,
+} from './schemas.ts';
 import { stockShortage } from './stock.ts';
 
 /** Why a line or a cart can't be ordered as it is: the fields of comandes's problem for it. */
@@ -40,7 +50,13 @@ export type PricingProblem =
       readonly remaining?: number;
       readonly requested?: number;
     }
-  | { readonly code: 'priceChanged'; readonly totalCents: number; readonly expectedTotalCents: number };
+  | {
+      readonly code: 'priceChanged';
+      readonly totalCents: number;
+      readonly expectedTotalCents: number;
+      /** The lines whose price label isn't the one they showed (ADR 0013), with their price and label now. */
+      readonly lines?: readonly PriceChangedLine[];
+    };
 
 export type Priced<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problem: PricingProblem };
 
@@ -49,6 +65,11 @@ export interface PricedLine {
   readonly totalCents: number;
   /** The illustration the line shows (and keeps, once ordered). */
   readonly illustration: ResolvedIllustration<Illustration>;
+  /** What one of it is called (`resolveLineName`, ADR 0011), and the picks the name doesn't say: kept once ordered. */
+  readonly lineName: LineName;
+  readonly otherPicks: readonly string[];
+  /** The entry's price label (ADR 0013), kept on the line once ordered. */
+  readonly priceLabel?: string;
 }
 
 /** A product with a single variant doesn't show it. */
@@ -138,8 +159,21 @@ export function priceLine(entry: MenuEntry, line: OrderLineInput, lineIndex = 0)
   }
   if (unitPriceCents < 0) return selection('negativePrice');
 
-  const illustration = resolveIllustration(entry, { variantId: variant.id, optionIds: [...seen] });
-  return { ok: true, value: { unitPriceCents, totalCents: unitPriceCents * line.quantity, illustration } };
+  // The picks in the menu's order, as comandes keeps them.
+  const pick = { variantId: variant.id, optionIds: entry.optionGroups.flatMap((group) => group.options.filter((o) => seen.has(o.id)).map((o) => o.id)) };
+  const illustration = resolveIllustration(entry, pick);
+  const { lineName, otherPicks } = resolveLineName(entry, pick);
+  return {
+    ok: true,
+    value: {
+      unitPriceCents,
+      totalCents: unitPriceCents * line.quantity,
+      illustration,
+      lineName,
+      otherPicks,
+      ...(entry.priceLabel === undefined ? {} : { priceLabel: entry.priceLabel }),
+    },
+  };
 }
 
 export interface PricedCart {
@@ -179,8 +213,41 @@ export function priceCart(
   const short = stockShortage(entryOf, lines);
   if (short !== null) return { ok: false, problem: short };
   const totalCents = priced.reduce((sum, line) => sum + line.totalCents, 0);
-  if (expectedTotalCents !== undefined && expectedTotalCents !== totalCents) {
-    return { ok: false, problem: { code: 'priceChanged', totalCents, expectedTotalCents } };
+  const relabelled = relabelledLines(lines, priced);
+  if ((expectedTotalCents !== undefined && expectedTotalCents !== totalCents) || relabelled.length > 0) {
+    return {
+      ok: false,
+      problem: {
+        code: 'priceChanged',
+        totalCents,
+        expectedTotalCents: expectedTotalCents ?? totalCents,
+        ...(relabelled.length === 0 ? {} : { lines: relabelled }),
+      },
+    };
   }
   return { ok: true, value: { lines: priced, totalCents } };
+}
+
+/**
+ * The lines whose price label isn't the one they showed (ADR 0013, comandes's `relabelledLines`): a card's label can
+ * change while its price stays the same, so the total alone can't tell. Only lines that sent `expectedPriceLabel` are
+ * checked (`null`: none shown).
+ */
+export function relabelledLines(
+  inputs: readonly OrderLineInput[],
+  priced: readonly Pick<PricedLine, 'unitPriceCents' | 'priceLabel'>[],
+): readonly PriceChangedLine[] {
+  const result: PriceChangedLine[] = [];
+  for (const [lineIndex, input] of inputs.entries()) {
+    const line = priced[lineIndex];
+    if (input.expectedPriceLabel === undefined || line === undefined) continue;
+    if ((input.expectedPriceLabel ?? undefined) === line.priceLabel) continue;
+    result.push({
+      lineIndex,
+      menuEntryId: input.menuEntryId,
+      unitPriceCents: line.unitPriceCents,
+      ...(line.priceLabel === undefined ? {} : { priceLabel: line.priceLabel }),
+    });
+  }
+  return result;
 }

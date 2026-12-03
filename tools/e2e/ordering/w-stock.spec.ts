@@ -82,7 +82,7 @@ test.describe('shared stock and quick picks (agent W)', () => {
         await openMenu(page);
         await openProduct(page, 'Combinat');
         const quick = page.getByTestId('product-quick');
-        await expect(quick.getByRole('radio')).toHaveText(['Gintònic', 'Roncola', 'Vodka llimona', 'Whisky-cola']);
+        await expect(quick.getByRole('radio')).toHaveText(['Gintònic', 'Roncola', 'Vodka amb llimona', 'Whisky-cola']);
         await expect(quick.getByRole('radio', { checked: true })).toHaveCount(0);
         await expect(add(page)).toBeDisabled();
         await shot(page, 'a1-quick-picks');
@@ -104,7 +104,8 @@ test.describe('shared stock and quick picks (agent W)', () => {
         await add(page).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 500));
         await cartBar(page).click();
-        await expect(page.getByTestId('cart-screen')).toContainText('Ginebra · Tònica');
+        // The line reads by its line name (comandes ADR 0011): the combination says the picks, so nothing follows it.
+        await expect(page.getByTestId('cart-line').first().locator('.cart-line__name')).toHaveText('Gintònic');
       });
 
       test('stock on the chips: «Queden 2» Nestea, «Esgotat» Red Bull, on both entries; the cans in the cart count for both', async ({ page }) => {

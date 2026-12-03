@@ -32,6 +32,12 @@ inputs (no custom amounts, give-aways, on-the-spot handovers, `handOverNow` or `
 `expectedTotalCents` required), the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
 members-only `history`.
 
+**Read as optional, required in the contract** (comandes 6aebd48, 3 Dec): a menu line's `lineName` and `otherPicks`,
+and an order webhook's `data.change`. A comandes still on an older build (production, until it's deployed) leaves them
+out, and a phone or cloud already on this client must keep working with it: `orderLineName` then names the line by its
+product (the variant and options as its other picks), and a webhook without `change` is decided from its type.
+contract.test.ts lists them in `OLDER_COMANDES`. Drop them once both comandes environments run 6aebd48 or later.
+
 comandes's own typed client (`packages/client`, 5f73dc1) was weighed against this one on 30 Nov, and quina keeps its
 own. That client rejects a whole answer on any new enum value or union member, so a phone already in use would break
 on an additive change. It also costs 73–141 KB gzip in a browser, against about 18 KB here, and it retries POSTs by
@@ -189,11 +195,32 @@ order is placed) and `handedOver?` (`LineHandover { memberId?, deviceId?, at }`)
 that has no `handedOver` on its lines: a `handedOver` order's lines are all handed over. The status stays `placed` or
 `ready`, keeping its number, until every line is handed over (`readyAt`: everything still to hand over is ready;
 `handedOverAt`: its last part). `tickets[].lineIds` lists only the lines still to hand over, and a ticket with nothing
-left goes. `taken` can be set on a `placed` delivery with a part ready, and goes when a part is handed over. So never
+left goes. Each line carries its own `taken` (below). So never
 read «placed» as «nothing ready or handed over», nor the ready board's list as «status ready»: a pickup is on `ready`
 while any part waits at the bar. The player reads it all in apps/player/ordering/logic/line-progress.ts.
 
-### The card entries (quina's cloud, D403)
+### Members take lines, not orders (comandes ADR 0012, 6aebd48)
+
+Each line has its own `taken?` (`Taken { memberId, at }`): a member carries these ready lines («De camí»), since `at`.
+A take marks only the lines ready and carried by nobody, so a line that gets ready after the take waits at the bar
+(«Llest»), and two members can carry parts of one order. A line handed over **keeps** its `taken`, as who brought it:
+read `lineStage(order, line)` (order-stage.ts: `'preparing' | 'ready' | 'taken' | 'handedOver'`, undefined for a
+removed line), never `line.taken` alone. The order's `taken` is a copy of the latest line `taken` among the lines still
+to hand over (`latestTaken`), for older readers; `linesToTake` and `linesTakenBy` are comandes's own. An order from a
+comandes before 6aebd48 has only the order's `taken`: `withTakenLines` puts it on the lines that were to bring.
+
+### Line names (comandes ADR 0011, 6aebd48)
+
+Every pick has a line name, `LineName { one, other }` («Estrella» / «Estrelles»; `other` equal to `one`: no plural of
+its own), on the product, variants, options and combinations of a menu entry (a combination's `name` became its
+`lineName`), and kept on each order line from placing, with `otherPicks` (the variant and options the name doesn't
+say, in the menu's order: «Combinat de rom» + «Fanta Taronja»). line-name.ts mirrors comandes's rules:
+`resolveLineName(entry, { variantId?, optionIds })` (combination, then option, then variant, then product: the same
+order as illustrations), `orderLineName(line)` (the line's own, or its product's for an older line),
+`countedLineName(quantity, name)` («Estrella», «2 Estrelles», «2 × Patates xips»), `lineNameFor(quantity, name)` («Falta
+1 Estrella») and `suggestPlural`. `priceLine` returns the pick's `lineName` and `otherPicks` too.
+
+### The card entries (quina's cloud, D403) and price labels (comandes ADR 0013, 6aebd48)
 
 ```ts
 await client.updateMenuEntry({
@@ -202,13 +229,19 @@ await client.updateMenuEntry({
   secretKey: env.COMANDES_SECRET_KEY,   // csk_…, scoped to the card products
   patch: {
     prices: { variants: [{ variantId, priceCents: 750 }] }, // absolute; a card entry has one variant
+    priceLabel: 'Des de la Quina 3',                          // with the prices; null takes it off
     availability: { kind: 'unavailable', reason: 'Durant la quina' }, // or { kind: 'available' }
   },
 });
 ```
 
-Values are absolute, so sending the same again is harmless. The variant id is in the entry (`getMenu`), or the cloud's
-setup data.
+Values are absolute, so sending the same again is harmless, and the whole PATCH is one change (one
+`menu.entry_updated`): a reader never sees a new price with an old label. The variant id is in the entry (`getMenu`),
+or the cloud's setup data. `MenuEntry.priceLabel?` («Des de la Quina 3», at most `MAX_PRICE_LABEL_LENGTH` 40) says why
+it costs this now; comandes gives it no meaning, and keeps it on each line sold at it (`MenuEntryLine.priceLabel?`).
+The phone sends each line's `expectedPriceLabel` (the label it showed, `null` for none): a label that changed since,
+even at the same price, is refused with `priceChanged` and `lines: PriceChangedLine[]` (`lineIndex`, `menuEntryId`,
+`unitPriceCents`, `priceLabel?` now). `priceCart` does the same check (`relabelledLines`).
 
 ## The streams
 
@@ -270,8 +303,11 @@ $effect(() => {
 | Function | What |
 |---|---|
 | `resolveIllustration(entry, { variantId?, optionIds })` | The most specific illustration: a combination (the most picks wins), then an option (in the groups' order), the variant, the product, else `{ level: 'placeholder' }` (draw your own). The same rule as @comandes/domain's |
-| `priceLine(entry, line, lineIndex?)` | `{ ok, value: { unitPriceCents, totalCents, illustration } }` or `{ ok: false, problem }`: comandes's checks in its order (quantity, visibility, availability, variant, a sold-out variant, options known and once, each group's min and max, sold-out options, the note), with the problem comandes would answer |
-| `priceCart(entryOf, lines, expectedTotalCents?)` | The cart's total, with each entry's stock counted across its lines, then the shared stock items as far as the phone knows them (`stockShortage`), then the expected total |
+| `priceLine(entry, line, lineIndex?)` | `{ ok, value: { unitPriceCents, totalCents, illustration, lineName, otherPicks, priceLabel? } }` or `{ ok: false, problem }`: comandes's checks in its order (quantity, visibility, availability, variant, a sold-out variant, options known and once, each group's min and max, sold-out options, the note), with the problem comandes would answer |
+| `priceCart(entryOf, lines, expectedTotalCents?)` | The cart's total, with each entry's stock counted across its lines, then the shared stock items as far as the phone knows them (`stockShortage`), then the expected total and each line's `expectedPriceLabel` (`priceChanged` with `lines`) |
+| `resolveLineName`, `orderLineName`, `countedLineName`, `lineNameFor`, `suggestPlural` | Line names (line-name.ts, ADR 0011), above |
+| `lineStage(order, line)`, `linesToBring`, `linesToTake`, `linesTakenBy(order, memberId)`, `latestTaken`, `withTakenLines`, `isLineReady`, `isLineHandedOver` | Where each line stands (order-stage.ts, ADR 0010 and 0012), above |
+| `relabelledLines(inputs, priced)` | The lines whose `expectedPriceLabel` isn't their entry's label now (ADR 0013) |
 | `checkAdd(entry, { variantId, optionIds, inCart, stockUsed })` | `{ ok: true, maxQuantity }` or why not: `soldOut`, `unavailable` (`reason?`), `noneLeft` (`remaining`: the entry's count, or a stock item's), `variantSoldOut`, `optionSoldOut`, `unknown`. `stockUsed`: `stockUse(entryOf, otherLines)` |
 | `stockUse(entryOf, lines)`, `stockRoom(entry, pick, used)`, `stockShortage(entryOf, lines)` | Shared stock items (stock.ts, comandes d31d68b): what lines take from each item, how many more of a pick fit beyond that («Queden 3» Nestea and a Refresc · Nestea in the cart: 2 more Combinats with Nestea), and the first claim of an order that doesn't fit, in comandes's order. Nothing known (more than 5 left): no limit |
 | `hasPickOnSale(entry)`, `entryLeft(entry)` | Whether a whole pick is still on sale (else the row reads «Esgotat»); «Queden N» of an entry (a limited count, or its only variant's) |
@@ -283,15 +319,20 @@ $effect(() => {
 | `landmarkIcon(icon)`, `LANDMARK_ICONS` | Which icon a landmark shows (venue.ts: comandes's rule, with the new `prizes`): `bar`, `stage`, `prizes`, `entrance` or `wc` when its free-text `icon` names one in English or Catalan (`barra`, `escenari`, `premis`/`premi`/`prize`, `entrada`/`porta`, `lavabos`…), ignoring case and spaces around it; otherwise `pin` |
 | `isTableId(text)`, `TABLE_ID_PATTERN` | The `/26/t/<tableId>` link's last part: 5 lowercase Crockford base32 characters (D406) |
 | `isCustomerToken(text)` | `ct_` and 32 base32 characters |
-| `LIMITS` | Lines per order 50, quantity 99, options per line 30, a note 140, a name 40, a place 80, an unavailable reason 40, a table label 24 |
+| `LIMITS` | Lines per order 50, quantity 99, options per line 30, a note 140, a name 40, a place 80, an unavailable reason 40, a table label 24, a price label 40 |
 
 ## Webhooks (quina's cloud)
 
 `WebhookPayloadSchema` reads a webhook body (`{ type, timestamp, eventId, seq, data }`): order types with
 `data.order` (`OrderSummary`: `customerId?`, `number?`, `status`, `handover`, `paymentState`, `refunded`,
 `totalCents`, `balanceCents`, `takenAt?`, `reason?`, `updatedAt`, `version`), `menu.entry_updated`, `event.updated`,
-`webhook.test`, and `unknown` (acknowledge and skip). Verify it first with `verifyWebhook` from webhooks.ts; drop
-duplicates by `webhook-id` and stale updates by `seq`.
+`webhook.test`, and `unknown` (acknowledge and skip). Since comandes 6aebd48 an order webhook also carries
+`data.change` (`OrderChange { type, lineIds }`): `type` is the event log entry behind it (`EVENT_LOG_TYPES`, an open
+enum), finer than the webhook's own type (`order.ticket_ready` for a part ready, `order.lines_handed_over` for a part
+handed over, `order.taken`, `order.line_removed`…), and `lineIds` the lines it touched (every line for a new order,
+none for money or status only). Use `change` to decide what to tell the customer, and still read the order (with the
+`csk_`) for names before acting. Verify it first with `verifyWebhook` from webhooks.ts; drop duplicates by
+`webhook-id` and stale updates by the order's `version` (and the `seq`).
 
 ## Customer proofs (quina's cloud)
 

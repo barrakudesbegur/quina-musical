@@ -8,6 +8,9 @@ import { SHELL_O } from './strings-shell.ts';
 
 export type { CornerOrderWord } from './strings-shell.ts';
 
+/** A price label as it reads inside a sentence: «Des de la Quina 4» → «des de la Quina 4». */
+const lowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase('ca') + text.slice(1);
+
 export const O = {
   // ---- 13.1 Corners and Info: strings-shell.ts (with the pill, the table row and the presets the corner needs) -----
   ...SHELL_O,
@@ -104,6 +107,16 @@ export const O = {
   // ---- 13.6 Refusals and errors ----------------------------------------------------------------------------------
   priceChanged: 'Han canviat els preus. Revisa-ho.',
   cardPriceChanged: 'El preu del cartró ha canviat.',
+  /**
+   * A card left in the Cistella while a Quina was played carries on to the next ones (comandes ADR 0013): its line says
+   * so, its new price label («Des de la Quina 4») after «ara és», lower-cased.
+   */
+  cardCarriedOn: (label: string, price: 'lower' | 'same' | 'higher') =>
+    `El teu cartró ara és ${lowerFirst(label)}${price === 'lower' ? ', i costa menys' : price === 'higher' ? ', i costa més' : ''}.`,
+  /** Any other line whose price label changed (no label now: the price alone). */
+  labelChanged: (label: string | null) => (label === null ? 'El preu ha canviat.' : `Ara és ${lowerFirst(label)}.`),
+  /** An order refused because a line's label changed since it showed (`priceChanged` with `lines`): «Cartró normal: ara és des de la Quina 4. Revisa-ho.» */
+  relabelledRefusal: (name: string, label: string) => `${name}: ara és ${lowerFirst(label)}. Revisa-ho.`,
   soldOutLeft: (name: string, c: number) => `${name}: en queden ${String(c)}`,
   soldOutNone: (name: string) => `${name}: s’ha esgotat`,
   keepOnly: (c: number) => `Deixa’n ${String(c)}`,
@@ -154,7 +167,7 @@ export const O = {
   statusPending: (m: number) => `Pendent de pagar · Caduca d’aquí a ${String(m)} min`,
   payIt: (x: string) => `Paga · ${x}`,
   statusPlaced: 'La barra ja la prepara.',
-  statusReadyPickup: (n: number) => `Llesta! Passa a la barra i digues el ${String(n)}.`,
+  statusReadyPickup: (n: number) => `Llesta! Passa a la barra i digues el\u00a0${String(n)}.`,
   statusReadyDelivery: 'Llesta! Te la portaran.',
   statusTakenTable: (t: string) => `De camí: arriba a la taula ${t}.`,
   statusTaken: 'De camí: arriba ara.',
@@ -201,7 +214,7 @@ export const O = {
   partArrives: 'Arriba ara.',
   partBrought: 'T’ho portaran.',
   partBroughtLater: 'T’ho portaran després.',
-  partSayNumber: (n: number) => `A la barra, digues el ${String(n)}.`,
+  partSayNumber: (n: number) => `A la barra, digues el\u00a0${String(n)}.`,
   partSayNumberNone: 'Passa a la barra.',
   partWeTellYou: 'T’avisarem.',
   partMaking: (names: string) => `Es prepara: ${names}.`,

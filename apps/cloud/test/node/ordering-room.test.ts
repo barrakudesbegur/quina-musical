@@ -242,8 +242,10 @@ describe('the card entries’ PATCHes (D403)', () => {
     assert.equal(normal.headers['authorization'], 'Bearer csk_test_secret');
     assert.equal(normal.headers['comandes-client'], IDS.clientKey);
     assert.equal(normal.headers['content-type'], 'application/json');
-    assert.deepEqual(normal.body, { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1500 }] }, availability: { kind: 'available' } });
-    assert.deepEqual(patchFor(room, IDS.especial)[0]?.body, { prices: { variants: [{ variantId: IDS.especialVariant, priceCents: 500 }] }, availability: { kind: 'available' } });
+    // The price with its label (comandes ADR 0013) in the same PATCH: the normal card's «Des de la Quina 1», none for the
+    // especial card's fixed price (null takes off any label it had).
+    assert.deepEqual(normal.body, { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1500 }] }, priceLabel: 'Des de la Quina 1', availability: { kind: 'available' } });
+    assert.deepEqual(patchFor(room, IDS.especial)[0]?.body, { prices: { variants: [{ variantId: IDS.especialVariant, priceCents: 500 }] }, priceLabel: null, availability: { kind: 'available' } });
     // The variants came from the event's menu, read once.
     assert.deepEqual(room.comandes.reads.filter((url) => url.endsWith('/menu')), [`https://comandes-staging.barrakudesbegur.org/v1/events/${IDS.assaig}/menu`]);
   });
@@ -263,17 +265,19 @@ describe('the card entries’ PATCHes (D403)', () => {
       await room.settle();
     }
     const bodies = (entryId: string) => patchFor(room, entryId).map((p) => p.body);
-    const body = (variantId: string) => (cents: number | null, reason: string | null) => ({
-      ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] } }),
+    const body = (variantId: string) => (cents: number | null, reason: string | null, quina: number | null = null) => ({
+      ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] }, priceLabel: quina === null ? null : `Des de la Quina ${String(quina)}` }),
       availability: reason ? { kind: 'unavailable', reason } : { kind: 'available' },
     });
     const normal = body(IDS.normalVariant);
     const especial = body(IDS.especialVariant);
     const during = SALE_REASONS.playing;
+    // The normal card's label is the Quina its price starts from: while Quina n plays (off sale) and after it, Quina
+    // n + 1's. After Quina 5 the Desgraciat (round 6) is no Quina, so Quina 6 is round 7: the label didn't change with it.
     assert.deepEqual(bodies(IDS.normal), [
-      normal(1500, null),
-      ...[1350, 1200, 1050, 900, 750].flatMap((c) => [normal(c, during), normal(c, null)]),
-      ...[600, 450, 300, 150].flatMap((c) => [normal(c, during), normal(c, null)]),
+      normal(1500, null, 1),
+      ...[1350, 1200, 1050, 900, 750].flatMap((c, i) => [normal(c, during, i + 2), normal(c, null, i + 2)]),
+      ...[600, 450, 300, 150].flatMap((c, i) => [normal(c, during, i + 7), normal(c, null, i + 7)]),
       normal(null, during),
       normal(null, SALE_REASONS.offSale),
     ]);
@@ -424,8 +428,8 @@ describe('the card entries’ PATCHes (D403)', () => {
     // The doors' two, then only the latest (Quina 1 won: 13.50 € on sale); the Intro's values were never sent.
     const normal = patchFor(room, IDS.normal).map((p) => p.body);
     assert.deepEqual(normal, [
-      { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1500 }] }, availability: { kind: 'available' } },
-      { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1350 }] }, availability: { kind: 'available' } },
+      { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1500 }] }, priceLabel: 'Des de la Quina 1', availability: { kind: 'available' } },
+      { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1350 }] }, priceLabel: 'Des de la Quina 2', availability: { kind: 'available' } },
     ]);
   });
 

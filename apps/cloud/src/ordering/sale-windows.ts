@@ -9,8 +9,11 @@
 // - a type no round from the coming one on plays is off sale: normal cards after Quina 10, the especial card once the
 //   Especial has started (D192's order: Quines 1–5, the Desgraciat, the Descans, Quines 6–10, the Especial);
 // - after the night (the end screen), both are off sale.
+// With its price goes its price label (comandes ADR 0013, the user's wording): «Des de la Quina N», N the first regular
+// Quina the card plays from the round its price is for, so phones and the bar see why a normal card costs less as the
+// night goes on. A fixed price (the especial card) has none: the label takes it off (null) until U26 says its rounds.
 import { defaultCardType, roundCardPrice, roundCardType, type CardTypePrice, type GamePlan, type GameRecord, type RoundKind } from '@quina/protocol';
-import { SALE_REASONS } from './strings.ts';
+import { PRICE_LABEL, SALE_REASONS } from './strings.ts';
 
 /**
  * Where the Game stands for card sales: a round being played, between rounds with the coming round's number, or after the
@@ -98,6 +101,12 @@ export interface SaleWindow {
   priceRound: number | null;
   /** What a card costs then, in cents (protocol roundCardPrice). null with no round left, or no price in card-types.json. */
   priceCents: number | null;
+  /**
+   * The label that goes with the price (comandes ADR 0013): «Des de la Quina N» for a price by the regular rounds still
+   * to play (`perRegularRound`), N the first regular Quina of this type from `priceRound` on (regularQuinaFrom); null for
+   * a fixed price, and with no price (nothing is sent then: the label goes only with a price).
+   */
+  priceLabel: string | null;
 }
 
 export interface SaleWindowsInput {
@@ -121,16 +130,37 @@ export function saleWindows({ plan, record, cardTypes, prices }: SaleWindowsInpu
 }
 
 function windowOf(cardType: string, moment: SaleMoment, plan: Pick<GamePlan, 'rounds'>, price: CardTypePrice | null): SaleWindow {
-  if (moment.kind === 'over') return { cardType, why: 'over', availability: unavailable(SALE_REASONS.offSale), priceRound: null, priceCents: null };
+  const none = { priceRound: null, priceCents: null, priceLabel: null };
+  if (moment.kind === 'over') return { cardType, why: 'over', availability: unavailable(SALE_REASONS.offSale), ...none };
   const from = moment.kind === 'playing' ? moment.round + 1 : moment.comingRound;
   const left = plan.rounds.some((r) => r.number >= from && roundCardType(r) === cardType);
   const priceRound = left ? from : null;
   const priceCents = priceRound !== null && price ? roundCardPrice(plan, priceRound, price) : null;
+  const priceLabel = priceRound !== null && priceCents !== null ? labelOf(plan, priceRound, cardType, price) : null;
   if (moment.kind === 'playing' && moment.cardType === cardType) {
-    return { cardType, why: 'playing', availability: unavailable(SALE_REASONS.playing), priceRound, priceCents };
+    return { cardType, why: 'playing', availability: unavailable(SALE_REASONS.playing), priceRound, priceCents, priceLabel };
   }
-  if (!left) return { cardType, why: 'noRoundsLeft', availability: unavailable(SALE_REASONS.offSale), priceRound: null, priceCents: null };
-  return { cardType, why: 'onSale', availability: { kind: 'available' }, priceRound, priceCents };
+  if (!left) return { cardType, why: 'noRoundsLeft', availability: unavailable(SALE_REASONS.offSale), ...none };
+  return { cardType, why: 'onSale', availability: { kind: 'available' }, priceRound, priceCents, priceLabel };
+}
+
+/** A price's label: «Des de la Quina N» for a price by the regular rounds (the default rule), none for a fixed one. */
+function labelOf(plan: Pick<GamePlan, 'rounds'>, priceRound: number, cardType: string, price: CardTypePrice | null): string | null {
+  if (price?.priceRule === 'fixed') return null;
+  const quina = regularQuinaFrom(plan, priceRound, cardType);
+  return quina === null ? null : PRICE_LABEL.fromQuina(quina);
+}
+
+/**
+ * The Quina number (screens' «Quina N») of the first regular round of `cardType` from round `from` on, or null when
+ * none is left. A Quina number counts the plan's normal rounds only (packages/ui/plan.ts quinaNumber, the same rule: the
+ * cloud doesn't import the screens' helpers): in the 2026 plan (D192) round 7, after the Desgraciat, is Quina 6. So
+ * during the Desgraciat and the Descans a normal card costs Quina 6's price (D403) and says «Des de la Quina 6».
+ */
+export function regularQuinaFrom(plan: Pick<GamePlan, 'rounds'>, from: number, cardType: string): number | null {
+  const regular = plan.rounds.filter((r) => r.kind === 'normal');
+  const first = regular.filter((r) => r.number >= from && roundCardType(r) === cardType).sort((a, b) => a.number - b.number)[0];
+  return first === undefined ? null : 1 + regular.filter((r) => r.number < first.number).length;
 }
 
 const unavailable = (reason: string): SaleAvailability => ({ kind: 'unavailable', reason });

@@ -5,7 +5,7 @@
 // across every customer, so a customer stream's seqs have gaps by design; the version is what's continuous per order.
 // Which open order the corner shows, and what it says, are here too; where each line is, logic/line-progress.ts. Pure.
 import type { Order, OrderStatus } from '../../../../packages/comandes/index.ts';
-import { anyHandedOver, madePartReady, orderProgress, readyPartAt } from './line-progress.ts';
+import { anyHandedOver, latestTakenAt, madePartReady, orderProgress, readyPartAt } from './line-progress.ts';
 
 /** Newest first (comandes's `GET /orders` order, and Comandes's lists). */
 export function sortOrders(orders: readonly Order[]): Order[] {
@@ -121,7 +121,7 @@ export function liveOrder(orders: readonly Order[], cancelling: ReadonlySet<stri
 export function orderMoment(order: Order, previous: Order | null): 'ready' | 'onItsWay' | null {
   const now = liveStateOf(order);
   const before = previous === null ? null : liveStateOf(previous);
-  if (now === 'onItsWay') return before !== 'onItsWay' || order.taken?.at !== previous?.taken?.at ? 'onItsWay' : null;
+  if (now === 'onItsWay') return before !== 'onItsWay' || latestTakenAt(order) !== (previous === null ? null : latestTakenAt(previous)) ? 'onItsWay' : null;
   if (now !== 'ready') return null;
   if (before !== 'ready' && before !== 'onItsWay') return 'ready';
   const at = readyPartAt(order);
@@ -136,7 +136,7 @@ export function orderMoment(order: Order, previous: Order | null): 'ready' | 'on
  */
 export function noticeKey(order: Order): string | null {
   const state = liveStateOf(order);
-  if (state === 'onItsWay') return `${order.id}:onItsWay:${order.taken?.at ?? ''}`;
+  if (state === 'onItsWay') return `${order.id}:onItsWay:${latestTakenAt(order) ?? ''}`;
   if (state === 'ready') return `${order.id}:ready:${latestReadyAt(order) ?? ''}`;
   return null;
 }

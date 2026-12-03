@@ -3,7 +3,10 @@
 // public stream), so a cart is always shown reconciled with the menu as it is now: each line priced and checked with
 // comandes's own rules (priceLine, priceCart), a price change shown beside the price the player saw, and a line that
 // can't be ordered (sold out, off sale, gone, past the stock: the entry's own, or a stock item it shares with other
-// entries, such as the Nestea cans) flagged with its reason and kept out of the total, never dropped by itself. Pure.
+// entries, such as the Nestea cans) flagged with its reason and kept out of the total, never dropped by itself. A
+// card's price carries a label (comandes ADR 0013: «Des de la Quina 3»), set with its price by quina's cloud each round;
+// a card left in the cart while a Quina is played carries on to the next one, with its new label and lower price shown
+// on its line (`relabel`) until the player orders. Each line reads by its line name (ADR 0011). Pure.
 import {
   LIMITS,
   checkAdd,
@@ -12,6 +15,7 @@ import {
   lineShortages,
   stockUse,
   type Illustration,
+  type LineName,
   type Menu,
   type MenuEntry,
   type OrderLineInput,
@@ -34,6 +38,11 @@ export interface CartLine {
   readonly note: string | null;
   /** The unit price the player last saw for it (when added, or since acknowledged): a change from it shows. */
   readonly seenUnitCents: number;
+  /**
+   * The entry's price label the player last saw (comandes ADR 0013; null: none), as `seenUnitCents`. Absent on a line
+   * kept before labels: whatever the entry says now counts as seen.
+   */
+  readonly seenPriceLabel?: string | null;
 }
 
 /** What a product page (or «+» on a row, or «Repeteix») puts in the cart. */
@@ -81,6 +90,18 @@ export interface CartLineView {
   readonly issue: LineIssue | null;
   /** A card entry («Cartró normal», «Cartró especial»): its own words when it can't be ordered (D403). */
   readonly card: boolean;
+  /** What one of its pick is called (comandes's `resolveLineName`), when it can be priced: «Estrella», «Gintònic». */
+  readonly lineName: LineName | null;
+  /** The picks the name doesn't say, in the menu's order («Fanta Taronja»). */
+  readonly otherPicks: readonly string[];
+  /** The entry's price label now (ADR 0013: «Des de la Quina 3»), shown after the name; null without one. */
+  readonly priceLabel: string | null;
+  /**
+   * The label changed since the player saw it, and the line can be ordered: a card carried on past a Quina («El teu
+   * cartró ara és des de la Quina 4, i costa menys.»). `from` is what they saw, `to` the label now; `price` how the unit
+   * price moved with it. Null otherwise (and while it can't be ordered: «Ara no es ven» during the Quina).
+   */
+  readonly relabel: { readonly from: string | null; readonly to: string | null; readonly price: 'lower' | 'same' | 'higher' } | null;
 }
 
 export interface CartView {
@@ -179,6 +200,7 @@ export function addToCart(
       quantity: Math.min(wanted, room),
       note: cleanNote(pick.note),
       seenUnitCents: unitCents,
+      seenPriceLabel: entry.priceLabel ?? null,
     };
     return { ok: true, cart: [...cart, line], lineId: line.id, quantity: line.quantity };
   }
@@ -186,7 +208,7 @@ export function addToCart(
   if (next === existing.quantity) return { ok: false, reason: 'full' };
   return {
     ok: true,
-    cart: cart.map((line) => (line.id === existing.id ? { ...line, quantity: next, seenUnitCents: unitCents } : line)),
+    cart: cart.map((line) => (line.id === existing.id ? { ...line, quantity: next, seenUnitCents: unitCents, seenPriceLabel: entry.priceLabel ?? null } : line)),
     lineId: existing.id,
     quantity: next,
   };
@@ -234,7 +256,7 @@ export function replaceLine(
     const merged = Math.min(twin.quantity + wanted, LIMITS.lineQuantity);
     return {
       ok: true,
-      cart: others.map((line) => (line.id === twin.id ? { ...line, quantity: merged, seenUnitCents: unitCents } : line)),
+      cart: others.map((line) => (line.id === twin.id ? { ...line, quantity: merged, seenUnitCents: unitCents, seenPriceLabel: entry.priceLabel ?? null } : line)),
       lineId: twin.id,
       quantity: merged,
     };
@@ -247,6 +269,7 @@ export function replaceLine(
     quantity: wanted,
     note: cleanNote(pick.note),
     seenUnitCents: unitCents,
+    seenPriceLabel: entry.priceLabel ?? null,
   };
   return { ok: true, cart: cart.map((line) => (line.id === lineId ? edited : line)), lineId, quantity: wanted };
 }
@@ -262,8 +285,12 @@ export function lineMax(cart: readonly CartLine[], view: Pick<CartLineView, 'lin
   return typeof room === 'number' ? Math.max(line.quantity, Math.min(room, LIMITS.lineQuantity)) : line.quantity;
 }
 
-/** A line as comandes takes it. */
-export function orderLine(line: CartLine): OrderLineInput {
+/**
+ * A line as comandes takes it. `entry`: the entry as the line shows it, whose price label goes as `expectedPriceLabel`
+ * (ADR 0013: null for none), so comandes refuses the order with `priceChanged` if the label changed since; without it
+ * the label isn't checked.
+ */
+export function orderLine(line: CartLine, entry?: Pick<MenuEntry, 'priceLabel'> | null): OrderLineInput {
   return {
     kind: 'menuEntry',
     menuEntryId: line.menuEntryId,
@@ -271,12 +298,13 @@ export function orderLine(line: CartLine): OrderLineInput {
     optionIds: [...line.optionIds],
     quantity: line.quantity,
     ...(line.note === null ? {} : { note: line.note }),
+    ...(entry === undefined || entry === null ? {} : { expectedPriceLabel: entry.priceLabel ?? null }),
   };
 }
 
 /** The lines as comandes takes them. */
 export function orderLines(cart: readonly CartLine[]): OrderLineInput[] {
-  return cart.map(orderLine);
+  return cart.map((line) => orderLine(line));
 }
 
 function issueOf(problem: PricingProblem): LineIssue {
@@ -309,16 +337,19 @@ export function reconcileCart(cart: readonly CartLine[], menu: Menu | null, card
   for (const line of cart) {
     const entry = entries.get(line.menuEntryId) ?? null;
     const card = cardEntryIds.includes(line.menuEntryId);
+    const unnamed = { lineName: null, otherPicks: [], priceLabel: entry?.priceLabel ?? null, relabel: null } as const;
     if (entry === null) {
-      lines.push({ line, entry, unitCents: null, totalCents: 0, previousUnitCents: null, illustration: null, issue: menu === null ? null : { kind: 'gone' }, card });
+      lines.push({ line, entry, unitCents: null, totalCents: 0, previousUnitCents: null, illustration: null, issue: menu === null ? null : { kind: 'gone' }, card, ...unnamed });
       continue;
     }
     const priced = priceLine(entry, orderLine(line), 0);
     if (!priced.ok) {
-      lines.push({ line, entry, unitCents: null, totalCents: 0, previousUnitCents: null, illustration: null, issue: issueOf(priced.problem), card });
+      lines.push({ line, entry, unitCents: null, totalCents: 0, previousUnitCents: null, illustration: null, issue: issueOf(priced.problem), card, ...unnamed });
       continue;
     }
-    const { unitPriceCents, totalCents, illustration } = priced.value;
+    const { unitPriceCents, totalCents, illustration, lineName, otherPicks } = priced.value;
+    const priceLabel = entry.priceLabel ?? null;
+    const relabelled = line.seenPriceLabel !== undefined && line.seenPriceLabel !== priceLabel;
     lines.push({
       line,
       entry,
@@ -328,6 +359,16 @@ export function reconcileCart(cart: readonly CartLine[], menu: Menu | null, card
       illustration,
       issue: null,
       card,
+      lineName,
+      otherPicks,
+      priceLabel,
+      relabel: relabelled
+        ? {
+            from: line.seenPriceLabel ?? null,
+            to: priceLabel,
+            price: unitPriceCents < line.seenUnitCents ? 'lower' : unitPriceCents > line.seenUnitCents ? 'higher' : 'same',
+          }
+        : null,
     });
   }
   // The stock of a limited entry counts across its lines (comandes's priceCart, per entry).
@@ -339,7 +380,7 @@ export function reconcileCart(cart: readonly CartLine[], menu: Menu | null, card
     if (check.ok || check.problem.code !== 'soldOut') continue;
     const issue = issueOf(check.problem);
     for (const [i, view] of lines.entries()) {
-      if (view.line.menuEntryId === menuEntryId) lines[i] = { ...view, totalCents: 0, issue };
+      if (view.line.menuEntryId === menuEntryId) lines[i] = { ...view, totalCents: 0, issue, relabel: null };
     }
   }
   // Then the stock items lines share across entries (the Nestea cans), in the cart's order, as comandes takes them:
@@ -348,9 +389,10 @@ export function reconcileCart(cart: readonly CartLine[], menu: Menu | null, card
   const shortages = lineShortages((id) => entries.get(id), fine.map(({ view }) => view.line));
   for (const [k, { view, i }] of fine.entries()) {
     const short = shortages[k];
-    if (short !== undefined && short !== null) lines[i] = { ...view, totalCents: 0, issue: { kind: 'stockShort', source: short } };
+    if (short !== undefined && short !== null) lines[i] = { ...view, totalCents: 0, issue: { kind: 'stockShort', source: short }, relabel: null };
   }
-  const order = orderLines(cart);
+  // Each line sends the label it shows, so a label that changed since (at the same price) is refused, not sold.
+  const order = lines.map((view) => orderLine(view.line, view.entry));
   const totalCents = lines.reduce((sum, view) => sum + view.totalCents, 0);
   const clean = lines.every((view) => view.issue === null && view.entry !== null);
   const orderable = clean && priceCart((id) => entries.get(id), order, totalCents).ok;
@@ -365,12 +407,17 @@ export function reconcileCart(cart: readonly CartLine[], menu: Menu | null, card
   };
 }
 
-/** Every line's price as seen now («Han canviat els preus» has been shown): the struck prices go. */
+/**
+ * Every line's price and label as seen now («Han canviat els preus» and a card's «ara és des de la Quina 4» have been
+ * shown, and the player ordered): the struck prices and the notes go.
+ */
 export function acknowledgePrices(cart: readonly CartLine[], view: CartView): readonly CartLine[] {
-  const now = new Map(view.lines.map((line) => [line.line.id, line.unitCents]));
+  const now = new Map(view.lines.map((line) => [line.line.id, line]));
   const next = cart.map((line) => {
-    const unit = now.get(line.id);
-    return unit === undefined || unit === null || unit === line.seenUnitCents ? line : { ...line, seenUnitCents: unit };
+    const shown = now.get(line.id);
+    if (shown === undefined || shown.unitCents === null) return line;
+    if (shown.unitCents === line.seenUnitCents && shown.priceLabel === line.seenPriceLabel) return line;
+    return { ...line, seenUnitCents: shown.unitCents, seenPriceLabel: shown.priceLabel };
   });
   return next.some((line, i) => line !== cart[i]) ? next : cart;
 }
@@ -384,8 +431,8 @@ export function cartFingerprint(cart: readonly CartLine[]): string {
 export function isCartLine(value: unknown): value is CartLine {
   if (typeof value !== 'object' || value === null) return false;
   const read = (key: keyof CartLine): unknown => Reflect.get(value, key);
-  const [id, menuEntryId, variantId, optionIds, quantity, note, seenUnitCents] = (
-    ['id', 'menuEntryId', 'variantId', 'optionIds', 'quantity', 'note', 'seenUnitCents'] as const
+  const [id, menuEntryId, variantId, optionIds, quantity, note, seenUnitCents, seenPriceLabel] = (
+    ['id', 'menuEntryId', 'variantId', 'optionIds', 'quantity', 'note', 'seenUnitCents', 'seenPriceLabel'] as const
   ).map(read);
   return (
     typeof id === 'string' &&
@@ -402,6 +449,7 @@ export function isCartLine(value: unknown): value is CartLine {
     quantity <= LIMITS.lineQuantity &&
     (note === null || (typeof note === 'string' && note.length <= LIMITS.note)) &&
     typeof seenUnitCents === 'number' &&
-    Number.isInteger(seenUnitCents)
+    Number.isInteger(seenUnitCents) &&
+    (seenPriceLabel === undefined || seenPriceLabel === null || (typeof seenPriceLabel === 'string' && seenPriceLabel.length <= LIMITS.priceLabel))
   );
 }

@@ -227,6 +227,18 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
 };
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';
+/**
+ * Required since comandes 6aebd48 (ADR 0011, the webhooks' `change`), read as optional wherever they are, so a
+ * comandes still on an older build (production, until it's deployed) reads: a line then falls back to its product's
+ * name (line-name.ts `orderLineName`), and a webhook without `change` is decided from its type.
+ */
+const OLDER_COMANDES = [
+  '<menuEntry>.lineName: required there, optional here',
+  '<menuEntry>.otherPicks: required there, optional here',
+  '.data.change: required there, optional here',
+];
+const isDifference = (issue: string): boolean =>
+  Object.hasOwn(DIFFERENCES, issue) || issue.endsWith(MEMBERS_ONLY) || OLDER_COMANDES.some((suffix) => issue.endsWith(suffix));
 
 interface Operation {
   readonly operationId: string;
@@ -306,7 +318,7 @@ test('every answer, request body, stream event, webhook and problem matches the 
   compare(componentSchemas['WebhookPayload'], WebhookPayloadSchema, 'WebhookPayload', issues);
   compare(componentSchemas['Problem'], ProblemBodySchema, 'Problem', issues);
 
-  const unexpected = [...new Set(issues)].filter((issue) => !Object.hasOwn(DIFFERENCES, issue) && !issue.endsWith(MEMBERS_ONLY));
+  const unexpected = [...new Set(issues)].filter((issue) => !isDifference(issue));
   assert.deepEqual(unexpected, []);
   const stale = Object.keys(DIFFERENCES).filter((difference) => !issues.includes(difference));
   assert.deepEqual(stale, [], 'DIFFERENCES the contract no longer has');

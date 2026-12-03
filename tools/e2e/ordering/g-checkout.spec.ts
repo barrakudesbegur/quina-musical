@@ -339,7 +339,7 @@ test('a wallet (Apple Pay here): its button is the action, the sheet gets the li
   await walletButton(page, 'applePay').click();
   await expect(sheetTitle(page)).toHaveText(/Comanda \d+/u);
   const fake = await fakeStripe(page);
-  expect(fake.lastSheet).toEqual({ lineItems: [{ name: '2 × Birra', amount: 500 }, { name: 'Patates xips', amount: 150 }] });
+  expect(fake.lastSheet).toEqual({ lineItems: [{ name: '2 Estrelles', amount: 500 }, { name: 'Patates Ruedas', amount: 150 }] });
   expect((await orders()).map((o) => [o.status, o.paymentState])).toEqual([['placed', 'paid']]);
 });
 

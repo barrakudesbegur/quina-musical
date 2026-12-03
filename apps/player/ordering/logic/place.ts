@@ -1,11 +1,14 @@
 // Placing and cancelling an order (UX.md § 3.4, § 3.7, § 3.9, § 6): what comandes's answers mean to the phone, as one
 // typed refusal each, and the idempotency key an attempt keeps across retries. Pure.
-import type { ComandesError, PricingProblem, Problem } from '../../../../packages/comandes/index.ts';
+import type { ComandesError, PriceChangedLine, PricingProblem, Problem } from '../../../../packages/comandes/index.ts';
 
 /** Why an order wasn't placed, as the Cistella shows it (UX.md § 3.4's table, one member per row). */
 export type OrderRefusal =
-  /** The total changed (`totalCents`: comandes's): the menu is read again and the lines show it. */
-  | { readonly kind: 'priceChanged'; readonly totalCents: number }
+  /**
+   * The total changed (`totalCents`: comandes's), or a line's price label did (`lines`, comandes ADR 0013: a card
+   * carried on past a Quina, its label and price now): the menu is read again and the lines show it.
+   */
+  | { readonly kind: 'priceChanged'; readonly totalCents: number; readonly lines: readonly PriceChangedLine[] }
   /** Not enough left (`remaining` 0: sold out); `variantId`: its variant's stock item ran short (Refresc · Nestea). */
   | { readonly kind: 'soldOut'; readonly menuEntryId: string; readonly variantId: string | null; readonly remaining: number }
   /** An option sold out; `remaining`: its stock item ran short, and this many with it still fit. */
@@ -41,7 +44,7 @@ export type OrderRefusal =
 export function refusalOfProblem(problem: Problem): OrderRefusal {
   switch (problem.code) {
     case 'priceChanged':
-      return { kind: 'priceChanged', totalCents: problem.totalCents };
+      return { kind: 'priceChanged', totalCents: problem.totalCents, lines: problem.lines ?? [] };
     case 'soldOut':
       return { kind: 'soldOut', menuEntryId: problem.menuEntryId, variantId: problem.variantId ?? null, remaining: problem.remaining };
     case 'optionSoldOut':

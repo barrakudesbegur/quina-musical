@@ -8,13 +8,13 @@ import { COMANDES_API_BASES, OrderingLinkSchema, apiBaseProblem, environmentOf }
 import { SECRET_NAMES, comandesSecret } from '../../src/ordering/secrets.ts';
 import { eventName, isTransient, menuVariants, patchCardEntry, retryAfter, type FetchFn } from '../../src/ordering/comandes.ts';
 import { ORDERING } from '../../src/ordering/config.ts';
-import { EMPTY_SYNC, afterAttempt, patchBody, retryDelayMs, stalePatches, wantedPatches } from '../../src/ordering/sync.ts';
+import { EMPTY_SYNC, SyncStateSchema, afterAttempt, patchBody, retryDelayMs, stalePatches, wantedPatches } from '../../src/ordering/sync.ts';
 import { readCardTypePrices } from '../../src/ordering/card-types.ts';
-import { SALE_REASONS } from '../../src/ordering/strings.ts';
+import { PRICE_LABEL, SALE_REASONS } from '../../src/ordering/strings.ts';
 import { OrderingStatusSchema } from '../../src/ordering/api.ts';
 import { publicConfigOf, servedConfig } from '../../src/ordering/public-config.ts';
 import { findRoute } from '../../src/domain/routes.ts';
-import { problemType } from '../../../../packages/comandes/index.ts';
+import { MAX_PRICE_LABEL_LENGTH, problemType } from '../../../../packages/comandes/index.ts';
 import { ASSAIG_EVENT, IDS, MENU, ORDERING_LINK } from '../support/night-plan.ts';
 
 describe('the link (D404)', () => {
@@ -238,18 +238,41 @@ describe('the requests to comandes', () => {
 
 describe('the sync’s pieces', () => {
   const windows = [
-    { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina' }, priceRound: 4, priceCents: 1050 },
-    { cardType: 'especial', why: 'onSale', availability: { kind: 'available' }, priceRound: 4, priceCents: 500 },
+    { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina' }, priceRound: 4, priceCents: 1050, priceLabel: 'Des de la Quina 4' },
+    { cardType: 'especial', why: 'onSale', availability: { kind: 'available' }, priceRound: 4, priceCents: 500, priceLabel: null },
   ] as const;
 
   it('the body (comandes’s MenuEntryPatch) sends a price for each of the entry’s variants, only when one is known; never a null', () => {
-    assert.deepEqual(patchBody({ priceCents: 1050, availability: { kind: 'available' } }, ['var_1']), { prices: { variants: [{ variantId: 'var_1', priceCents: 1050 }] }, availability: { kind: 'available' } });
-    assert.deepEqual(patchBody({ priceCents: null, availability: { kind: 'unavailable', reason: 'Ja no es ven' } }, ['var_1']), { availability: { kind: 'unavailable', reason: 'Ja no es ven' } });
-    assert.deepEqual(patchBody({ priceCents: 1050, availability: { kind: 'available' } }, []), { availability: { kind: 'available' } });
+    const label = 'Des de la Quina 4';
+    assert.deepEqual(patchBody({ priceCents: 1050, priceLabel: label, availability: { kind: 'available' } }, ['var_1']), {
+      prices: { variants: [{ variantId: 'var_1', priceCents: 1050 }] },
+      priceLabel: label,
+      availability: { kind: 'available' },
+    });
+    // A fixed price (the especial card) has no label: null takes off any it had, in the same PATCH.
+    assert.deepEqual(patchBody({ priceCents: 500, priceLabel: null, availability: { kind: 'available' } }, ['var_2']), { prices: { variants: [{ variantId: 'var_2', priceCents: 500 }] }, priceLabel: null, availability: { kind: 'available' } });
+    // No price, no label: both stay as comandes has them.
+    assert.deepEqual(patchBody({ priceCents: null, priceLabel: null, availability: { kind: 'unavailable', reason: 'Ja no es ven' } }, ['var_1']), { availability: { kind: 'unavailable', reason: 'Ja no es ven' } });
+    assert.deepEqual(patchBody({ priceCents: 1050, priceLabel: label, availability: { kind: 'available' } }, []), { availability: { kind: 'available' } });
   });
 
-  it('the reasons fit comandes’s 40 characters', () => {
+  it('the reasons and the price labels fit comandes’s 40 characters', () => {
     for (const reason of Object.values(SALE_REASONS)) assert.ok(reason.trim().length > 0 && reason.length <= 40, reason);
+    assert.equal(PRICE_LABEL.fromQuina(3), 'Des de la Quina 3');
+    assert.ok(PRICE_LABEL.fromQuina(999).length <= MAX_PRICE_LABEL_LENGTH);
+  });
+
+  it('a new label alone is sent again; a sync row kept before labels reads as none, so the label goes out once', () => {
+    const wanted = wantedPatches(ORDERING_LINK, windows);
+    assert.deepEqual(wanted.map((w) => w.values.priceLabel), ['Des de la Quina 4', null]);
+    const after = afterAttempt(EMPTY_SYNC, wanted.map((patch) => ({ patch, outcome: { ok: true, status: 200 } })), 1000, () => 0.5);
+    const relabelled = wantedPatches(ORDERING_LINK, [{ ...windows[0], priceLabel: 'Des de la Quina 5' }, windows[1]]);
+    assert.deepEqual(stalePatches(relabelled, after).map((p) => p.cardType), ['normal']);
+    // The row as the cloud kept it before price labels: no `priceLabel` in its values.
+    const old = JSON.parse(JSON.stringify(after), (key, value: unknown) => (key === 'priceLabel' ? undefined : value)) as unknown;
+    const read = SyncStateSchema.parse(old);
+    assert.equal(read.sent.normal?.values.priceLabel, null);
+    assert.deepEqual(stalePatches(wanted, read).map((p) => p.cardType), ['normal']);
   });
 
   it('what comandes has is not sent again; the same values for another entry are', () => {

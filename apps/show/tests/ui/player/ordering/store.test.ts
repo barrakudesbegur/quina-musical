@@ -77,7 +77,7 @@ test("placing to pay at handover: one request with the cart's lines, the shown t
   assert.equal(result.payment, null);
   const [call] = s.fake.named('createOrder');
   assert.deepEqual(call?.params['order'], {
-    lines: [{ kind: 'menuEntry', menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [], quantity: 2 }],
+    lines: [{ kind: 'menuEntry', menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [], quantity: 2, expectedPriceLabel: null }],
     handover: { kind: 'pickup' },
     paymentChoice: 'atHandover',
     customerName: 'Laia',
@@ -137,7 +137,7 @@ test('a refusal keeps the cart: the menu is read again, and the next try is a ne
   s.store.add(beer, 2);
   const menuReads = s.fake.named('getMenu').length;
   const result = await s.store.placeOrder(pickup);
-  assert.deepEqual(result, { ok: false, refusal: { kind: 'priceChanged', totalCents: 600 } });
+  assert.deepEqual(result, { ok: false, refusal: { kind: 'priceChanged', totalCents: 600, lines: [] } });
   assert.equal(s.store.cart.length, 1, 'never loses the cart');
   assert.equal(s.fake.named('getMenu').length, menuReads + 1);
   await s.store.placeOrder(pickup);

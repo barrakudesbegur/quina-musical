@@ -1,40 +1,44 @@
-// Line names (comandes ADR 0011): what one of a line is called, in singular and plural, so a count reads in one go:
-// «Falta 1 Estrella», «Falten 2 Estrelles». The two formatters mirror @comandes/domain's line-name.ts (`lineNameFor`,
-// `countedLineName`), kept to the letter so the phone and comandes's apps write a count the same way.
-//
-// comandes is adding `lineName` to each order line (ADR 0011); it isn't on the wire yet, so `lineNameOf` falls back to
-// a name with no plural of its own, `{ one: productName, other: productName }` («Falten 2 × Birra»). When the contract
-// carries it (packages/comandes, `npm run comandes:sync`), `lineNameOf` returns the line's own `lineName` first: that
-// one function is the only place to change. Pure.
+// Line names (comandes ADR 0011): what one of a line is called, in singular and plural, so an order line reads in one
+// go: «2 Estrelles», «Bikini de pernil», «Falta 1 Estrella». comandes keeps each line's name from placing (`lineName`,
+// and `otherPicks`, the picks the name doesn't say); a line from a comandes before line names falls back to its
+// product's name with no plural of its own (packages/comandes/line-name.ts `orderLineName`). The rules are comandes's
+// own, mirrored in packages/comandes; this file is the phone's words around them: one line per order line, with the
+// quiet part after the name (a card's price label, the picks the name doesn't say). Pure.
+import { countedLineName, lineNameFor, orderLineName, type LineName } from '../../../../packages/comandes/index.ts';
 import type { KnownLine } from './line-progress.ts';
 
-/** A line's name in Catalan's two plural categories (CLDR `one` and `other`; counts of 1 to 99 use only these). */
-export interface LineName {
-  readonly one: string;
-  readonly other: string;
-}
+export { countedLineName, lineNameFor, type LineName };
 
-/**
- * What a line is called. THE ONE PLACE the wire's `lineName` (comandes ADR 0011) replaces the fallback: until the
- * contract has it, a menu line is its product's name and a custom amount its description, with no plural of their own.
- */
+/** What a line is called: the wire's `lineName`, or its product's (a custom amount's description) with no plural. */
 export function lineNameOf(line: KnownLine): LineName {
-  const name = line.kind === 'menuEntry' ? line.productName : line.description;
-  return { one: name, other: name };
+  return orderLineName(line).lineName;
 }
 
-/** The name for a count: `one` for 1, `other` for any other count (comandes's `lineNameFor`). */
-export function lineNameFor(quantity: number, name: LineName): string {
-  return quantity === 1 ? name.one : name.other;
+/** The picks a line's name doesn't say («Fanta Taronja» for a Combinat de rom), in the menu's order. */
+export function otherPicksOf(line: KnownLine): readonly string[] {
+  return orderLineName(line).otherPicks;
+}
+
+/** A line's count and name, the way it reads: «Estrella», «2 Estrelles», «2 × Patates xips». */
+export function countedNameOf(line: KnownLine, quantity: number = line.quantity): string {
+  return countedLineName(quantity, lineNameOf(line));
 }
 
 /**
- * A count and its name, the way a line reads: «Estrella», «2 Estrelles»; a name with no plural of its own (`other`
- * equal to `one`) gets a times sign: «2 × Patates xips» (comandes's `countedLineName`). One alone shows no number.
+ * What follows a line's name, quiet, on the same line: a card's price label («Des de la Quina 3», ADR 0013), then the
+ * picks the name doesn't say («Fanta Taronja»), joined by « · »; null when there's nothing to add.
  */
-export function countedLineName(quantity: number, name: LineName): string {
-  if (quantity === 1) return name.one;
-  return name.other === name.one ? `${String(quantity)} × ${name.one}` : `${String(quantity)} ${name.other}`;
+export function quietPartOf(line: KnownLine): string | null {
+  const label = line.kind === 'menuEntry' ? line.priceLabel : undefined;
+  const parts = [label, ...otherPicksOf(line)].filter((part): part is string => part !== undefined && part !== '');
+  return parts.length === 0 ? null : parts.join(' · ');
+}
+
+/** «Cartró normal · Des de la Quina 3», «2 Estrelles», «Combinat de rom · Fanta Taronja»: a line in one go. */
+export function oneLineOf(line: KnownLine, quantity: number = line.quantity): string {
+  const quiet = quietPartOf(line);
+  const name = countedNameOf(line, quantity);
+  return quiet === null ? name : `${name} · ${quiet}`;
 }
 
 /** Lines with their names, gathered by name: the kinds of things they are, each with its units, in first-seen order. */

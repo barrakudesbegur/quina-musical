@@ -1,11 +1,14 @@
 // The mock's seeded event: the Quina's real menu as comandes's staging has it (comandes d31d68b's
 // apps/api/src/seed/quina.ts: Refrescs, Cerveses, Combinats with the spirits and the mixers and their named
 // combinations, Xarrups, Menjar with its variants, and the two card entries at «Cartrons», which prepares nothing),
+// with the line names comandes 6aebd48's seed gives them (ADR 0011: «Estrella» / «Estrelles», «Bikini de pernil»,
+// «Gintònic» / «Gintònics»; Crispetes and Palitos with none, so they read as their product's name, as the real ones do),
 // the shared stock items (Nestea 25 and Red Bull 48, each sold as a Refresc and as a Combinat's mixer), and the
 // Quina's venue map (25 tables A1–E5 in five long tables, the prizes, the stage and the bar), with stable ids (SEED).
 // The seller is a placeholder: no real NIF or address.
 import type {
   Illustration,
+  LineName,
   Menu,
   MenuEntry,
   MenuOptionGroup,
@@ -60,8 +63,8 @@ export const SEED = {
 /** The products a secret key's scope names: the two card types (scopes name products, not entries). */
 export const SECRET_KEY_PRODUCTS: readonly string[] = [SEED.cards.normal.productId, SEED.cards.special.productId];
 
-/** A variant: its key (stable within its product), its name, its illustration's file name. */
-type VariantSpec = readonly [key: string, name: string, art: string | null];
+/** A variant: its key (stable within its product), its name, its illustration's file name, its line name. */
+type VariantSpec = readonly [key: string, name: string, art: string | null, lineName?: LineName];
 
 interface EntrySpec {
   readonly key: string;
@@ -71,6 +74,8 @@ interface EntrySpec {
   readonly description?: string;
   readonly alcohol?: boolean;
   readonly art: string;
+  /** What one of it is called on orders when no variant, option or combination names the pick (absent: its name). */
+  readonly lineName?: LineName;
   readonly station?: keyof typeof STATIONS;
   readonly variants?: readonly VariantSpec[];
   readonly groups?: readonly {
@@ -78,11 +83,14 @@ interface EntrySpec {
     readonly name: string;
     readonly min: number;
     readonly max?: number;
-    /** Each option's key, name, price change and illustration. */
-    readonly options: readonly (readonly [key: string, name: string, deltaCents: number, art: string | null])[];
+    /** Each option's key, name, price change, illustration and line name. */
+    readonly options: readonly (readonly [key: string, name: string, deltaCents: number, art: string | null, lineName?: LineName])[];
   }[];
-  /** Named combinations, in their order (the default quick picks follow it): their options by `group:key`. */
-  readonly combinations?: readonly { readonly name: string; readonly options: readonly string[]; readonly art: string }[];
+  /**
+   * Named combinations, in their order (the default quick picks follow it, labelled with the line name's singular):
+   * their options by `group:key`.
+   */
+  readonly combinations?: readonly { readonly lineName: LineName; readonly options: readonly string[]; readonly art: string }[];
 }
 
 const CATEGORIES = [
@@ -94,38 +102,60 @@ const CATEGORIES = [
   { key: 'cartrons', name: 'Cartrons', tone: 'card', icon: null },
 ] as const;
 
-/** The spirits, one list for Combinat's «Alcohol» (their bottles) and Xarrup's «Què?» (their shots). */
+/**
+ * The spirits, one list for Combinat's «Alcohol» (their bottles) and Xarrup's «Què?» (their shots): each one's key,
+ * name, and how it reads inside a line name («Combinat de ginebra», «Xarrup de Jäger»).
+ */
 const SPIRITS = [
-  ['ginebra', 'Ginebra'],
-  ['rom', 'Rom'],
-  ['vodka', 'Vodka'],
-  ['jager', 'Jäger'],
-  ['whisky', 'Whisky'],
+  ['ginebra', 'Ginebra', 'ginebra'],
+  ['rom', 'Rom', 'rom'],
+  ['vodka', 'Vodka', 'vodka'],
+  ['jager', 'Jäger', 'Jäger'],
+  ['whisky', 'Whisky', 'whisky'],
 ] as const;
 
-const spirits = (drawing: 'combinat' | 'xarrup') =>
-  SPIRITS.map(([key, name]) => [key, name, 0, `option-${drawing}-${key}`] as const);
+/** A line name and its plural. */
+const named = (one: string, other: string): LineName => ({ one, other });
+/** A name that reads the same for any count: «2 × Patates Ruedas». */
+const same = (name: string): LineName => ({ one: name, other: name });
+
+/** The spirits as one product's options, each named from the product: «Combinat de rom» / «Combinats de rom». */
+const spirits = (drawing: 'combinat' | 'xarrup', product: LineName) =>
+  SPIRITS.map(
+    ([key, name, inName]) =>
+      [key, name, 0, `option-${drawing}-${key}`, named(`${product.one} de ${inName}`, `${product.other} de ${inName}`)] as const,
+  );
 
 /** Comandes's staging menu, in its order. */
 const ENTRIES: readonly EntrySpec[] = [
-  { key: 'aigua', category: 'refrescs', name: 'Aigua', priceCents: 150, art: 'product-aigua' },
+  { key: 'aigua', category: 'refrescs', name: 'Aigua', priceCents: 150, art: 'product-aigua', lineName: named('Aigua', 'Aigües') },
   {
     key: 'refresc',
     category: 'refrescs',
     name: 'Refresc',
     priceCents: 200,
     art: 'product-refresc',
+    lineName: named('Refresc', 'Refrescos'),
     variants: [
-      ['fanta-llimona', 'Fanta Llimona', 'variant-refresc-fanta-llimona'],
-      ['fanta-taronja', 'Fanta Taronja', 'variant-refresc-fanta-taronja'],
-      ['coca-cola', 'Coca-Cola', 'variant-refresc-coca-cola'],
-      ['coca-cola-zero', 'Coca-Cola Zero', 'variant-refresc-coca-cola-zero'],
-      ['nestea', 'Nestea', 'variant-refresc-nestea'],
-      ['aquarius', 'Aquarius', 'variant-refresc-aquarius'],
-      ['red-bull', 'Red Bull', 'variant-refresc-red-bull'],
+      ['fanta-llimona', 'Fanta Llimona', 'variant-refresc-fanta-llimona', named('Fanta de llimona', 'Fantes de llimona')],
+      ['fanta-taronja', 'Fanta Taronja', 'variant-refresc-fanta-taronja', named('Fanta de taronja', 'Fantes de taronja')],
+      ['coca-cola', 'Coca-Cola', 'variant-refresc-coca-cola', named('Coca-Cola', 'Coca-Coles')],
+      ['coca-cola-zero', 'Coca-Cola Zero', 'variant-refresc-coca-cola-zero', named('Coca-Cola Zero', 'Coca-Coles Zero')],
+      ['nestea', 'Nestea', 'variant-refresc-nestea', named('Nestea', 'Nestees')],
+      ['aquarius', 'Aquarius', 'variant-refresc-aquarius', same('Aquarius')],
+      ['red-bull', 'Red Bull', 'variant-refresc-red-bull', named('Red Bull', 'Red Bulls')],
     ],
   },
-  { key: 'clara', category: 'cerveses', name: 'Clara', description: 'Cervesa amb llimona', priceCents: 250, alcohol: true, art: 'product-clara' },
+  {
+    key: 'clara',
+    category: 'cerveses',
+    name: 'Clara',
+    description: 'Cervesa amb llimona',
+    priceCents: 250,
+    alcohol: true,
+    art: 'product-clara',
+    lineName: named('Clara', 'Clares'),
+  },
   {
     key: 'birra',
     category: 'cerveses',
@@ -133,9 +163,10 @@ const ENTRIES: readonly EntrySpec[] = [
     priceCents: 250,
     alcohol: true,
     art: 'product-cervesa',
+    lineName: named('Birra', 'Birres'),
     variants: [
-      ['estrella', 'Estrella', 'variant-birra-estrella'],
-      ['daura', 'Daura', 'variant-birra-daura'],
+      ['estrella', 'Estrella', 'variant-birra-estrella', named('Estrella', 'Estrelles')],
+      ['daura', 'Daura', 'variant-birra-daura', named('Daura', 'Daures')],
     ],
   },
   {
@@ -145,8 +176,9 @@ const ENTRIES: readonly EntrySpec[] = [
     priceCents: 500,
     alcohol: true,
     art: 'product-combinat',
+    lineName: named('Combinat', 'Combinats'),
     groups: [
-      { key: 'alcohol', name: 'Alcohol', min: 1, max: 1, options: spirits('combinat') },
+      { key: 'alcohol', name: 'Alcohol', min: 1, max: 1, options: spirits('combinat', named('Combinat', 'Combinats')) },
       {
         key: 'amb-que',
         name: 'Amb què?',
@@ -164,12 +196,24 @@ const ENTRIES: readonly EntrySpec[] = [
       },
     ],
     combinations: [
-      { name: 'Gintònic', options: ['alcohol:ginebra', 'amb-que:tonica'], art: 'combination-combinat-gin-tonica' },
-      { name: 'Roncola', options: ['alcohol:rom', 'amb-que:coca-cola'], art: 'combination-combinat-rom-coca-cola' },
-      { name: 'Vodka llimona', options: ['alcohol:vodka', 'amb-que:fanta-llimona'], art: 'combination-combinat-vodka-fanta-llimona' },
-      { name: 'Whisky-cola', options: ['alcohol:whisky', 'amb-que:coca-cola'], art: 'combination-combinat-whisky-coca-cola' },
-      { name: 'Vodka Red Bull', options: ['alcohol:vodka', 'amb-que:red-bull'], art: 'combination-combinat-vodka-red-bull' },
-      { name: 'Jäger Red Bull', options: ['alcohol:jager', 'amb-que:red-bull'], art: 'combination-combinat-jager-red-bull' },
+      { lineName: named('Gintònic', 'Gintònics'), options: ['alcohol:ginebra', 'amb-que:tonica'], art: 'combination-combinat-gin-tonica' },
+      { lineName: named('Roncola', 'Roncoles'), options: ['alcohol:rom', 'amb-que:coca-cola'], art: 'combination-combinat-rom-coca-cola' },
+      {
+        lineName: named('Vodka amb llimona', 'Vodkes amb llimona'),
+        options: ['alcohol:vodka', 'amb-que:fanta-llimona'],
+        art: 'combination-combinat-vodka-fanta-llimona',
+      },
+      { lineName: named('Whisky-cola', 'Whisky-coles'), options: ['alcohol:whisky', 'amb-que:coca-cola'], art: 'combination-combinat-whisky-coca-cola' },
+      {
+        lineName: named('Vodka amb Red Bull', 'Vodkes amb Red Bull'),
+        options: ['alcohol:vodka', 'amb-que:red-bull'],
+        art: 'combination-combinat-vodka-red-bull',
+      },
+      {
+        lineName: named('Jäger amb Red Bull', 'Jägers amb Red Bull'),
+        options: ['alcohol:jager', 'amb-que:red-bull'],
+        art: 'combination-combinat-jager-red-bull',
+      },
     ],
   },
   {
@@ -179,21 +223,39 @@ const ENTRIES: readonly EntrySpec[] = [
     priceCents: 200,
     alcohol: true,
     art: 'product-xarrup',
-    groups: [{ key: 'que', name: 'Què?', min: 1, max: 1, options: spirits('xarrup') }],
+    lineName: named('Xarrup', 'Xarrups'),
+    groups: [{ key: 'que', name: 'Què?', min: 1, max: 1, options: spirits('xarrup', named('Xarrup', 'Xarrups')) }],
   },
-  { key: 'vi-blanc', category: 'cerveses', name: 'Vi blanc', priceCents: 300, alcohol: true, art: 'product-vi-blanc' },
+  {
+    key: 'vi-blanc',
+    category: 'cerveses',
+    name: 'Vi blanc',
+    priceCents: 300,
+    alcohol: true,
+    art: 'product-vi-blanc',
+    lineName: named('Vi blanc', 'Vins blancs'),
+  },
   {
     key: 'patates-xips',
     category: 'menjar',
     name: 'Patates xips',
     priceCents: 150,
     art: 'product-patates-xips',
+    lineName: same('Patates xips'),
     variants: [
-      ['ruedas', 'Ruedas', 'variant-patates-xips-ruedas'],
-      ['caseras', 'Caseras', 'product-patates-xips'],
+      ['ruedas', 'Ruedas', 'variant-patates-xips-ruedas', same('Patates Ruedas')],
+      ['caseras', 'Caseras', 'product-patates-xips', same('Patates Caseras')],
     ],
   },
-  { key: 'fruits-secs', category: 'menjar', name: 'Barreja de fruits secs', priceCents: 100, art: 'product-fruits-secs' },
+  {
+    key: 'fruits-secs',
+    category: 'menjar',
+    name: 'Barreja de fruits secs',
+    priceCents: 100,
+    art: 'product-fruits-secs',
+    lineName: named('Barreja de fruits secs', 'Barreges de fruits secs'),
+  },
+  // No line name: the product's name, with no plural of its own («2 × Crispetes»), as comandes's same('Crispetes').
   { key: 'crispetes', category: 'menjar', name: 'Crispetes', priceCents: 100, art: 'product-crispetes' },
   {
     key: 'palitos-fuet-formatge',
@@ -209,15 +271,32 @@ const ENTRIES: readonly EntrySpec[] = [
     name: 'Bikini',
     priceCents: 350,
     art: 'product-bikini',
+    lineName: named('Bikini', 'Bikinis'),
     variants: [
-      ['pernil', 'Pernil', 'variant-bikini-pernil'],
-      ['formatge', 'Formatge', 'variant-bikini-formatge'],
-      ['nutella', 'Nutella', 'variant-bikini-nutella'],
-      ['pernil-i-formatge', 'Pernil i formatge', 'product-bikini'],
+      ['pernil', 'Pernil', 'variant-bikini-pernil', named('Bikini de pernil', 'Bikinis de pernil')],
+      ['formatge', 'Formatge', 'variant-bikini-formatge', named('Bikini de formatge', 'Bikinis de formatge')],
+      ['nutella', 'Nutella', 'variant-bikini-nutella', named('Bikini de Nutella', 'Bikinis de Nutella')],
+      ['pernil-i-formatge', 'Pernil i formatge', 'product-bikini', named('Bikini de pernil i formatge', 'Bikinis de pernil i formatge')],
     ],
   },
-  { key: 'cartro-normal', category: 'cartrons', name: 'Cartró normal', priceCents: 1500, art: 'product-cartro-normal', station: 'cartrons' },
-  { key: 'cartro-especial', category: 'cartrons', name: 'Cartró especial', priceCents: 500, art: 'product-cartro-especial', station: 'cartrons' },
+  {
+    key: 'cartro-normal',
+    category: 'cartrons',
+    name: 'Cartró normal',
+    priceCents: 1500,
+    art: 'product-cartro-normal',
+    lineName: named('Cartró normal', 'Cartrons normals'),
+    station: 'cartrons',
+  },
+  {
+    key: 'cartro-especial',
+    category: 'cartrons',
+    name: 'Cartró especial',
+    priceCents: 500,
+    art: 'product-cartro-especial',
+    lineName: named('Cartró especial', 'Cartrons especials'),
+    station: 'cartrons',
+  },
 ];
 
 /** A stock item as the mock keeps it: its count (absent: not counted, it limits nothing). */
@@ -267,7 +346,7 @@ function stockLinkOf(link: (spec: StockSpecLink) => boolean): StockLink | undefi
 
 function entryOf(spec: EntrySpec, index: number, illustration: (name: string) => Illustration): MenuEntry {
   const variantPicks: readonly VariantSpec[] = spec.variants ?? [[spec.key, spec.name, null]];
-  const variants: MenuVariant[] = variantPicks.map(([key, name, art]) => {
+  const variants: MenuVariant[] = variantPicks.map(([key, name, art, lineName]) => {
     // A single variant takes the product's key, so the card entries' variant ids read `var_…` of their key.
     const stockLink = stockLinkOf((link) => link.entry === spec.key && 'variant' in link && link.variant === key);
     return {
@@ -275,6 +354,7 @@ function entryOf(spec: EntrySpec, index: number, illustration: (name: string) =>
       name,
       priceCents: spec.priceCents,
       ...(art === null ? {} : { illustration: illustration(art) }),
+      ...(lineName === undefined ? {} : { lineName }),
       ...(stockLink === undefined ? {} : { stockLink }),
     };
   });
@@ -283,7 +363,7 @@ function entryOf(spec: EntrySpec, index: number, illustration: (name: string) =>
     name: group.name,
     min: group.min,
     ...(group.max === undefined ? {} : { max: group.max }),
-    options: group.options.map(([key, name, delta, art]) => {
+    options: group.options.map(([key, name, delta, art, lineName]) => {
       const stockLink = stockLinkOf((link) => link.entry === spec.key && 'option' in link && link.group === group.key && link.option === key);
       return {
         id: optionId(spec.key, group.key, key),
@@ -291,6 +371,7 @@ function entryOf(spec: EntrySpec, index: number, illustration: (name: string) =>
         priceDeltaCents: delta,
         soldOut: false,
         ...(art === null ? {} : { illustration: illustration(art) }),
+        ...(lineName === undefined ? {} : { lineName }),
         ...(stockLink === undefined ? {} : { stockLink }),
       };
     }),
@@ -317,9 +398,10 @@ function entryOf(spec: EntrySpec, index: number, illustration: (name: string) =>
         return optionId(spec.key, group, key);
       }),
       illustration: illustration(combination.art),
-      name: combination.name,
+      lineName: combination.lineName,
     })),
     illustration: illustration(spec.art),
+    ...(spec.lineName === undefined ? {} : { lineName: spec.lineName }),
     updatedAt: TIME,
   };
 }

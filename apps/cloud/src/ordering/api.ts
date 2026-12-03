@@ -28,6 +28,7 @@ export const SaleWindowSchema = z.object({
   availability: SaleAvailabilitySchema,
   priceRound: z.number().int().nullable(),
   priceCents: z.number().int().nullable(),
+  priceLabel: z.string().nullable(),
 }) satisfies z.ZodType<SaleWindow>;
 
 /** GET /api/ordering/link. `gameId`: the current Game (null before the laptop's first; a link saved then is the first Game's). */

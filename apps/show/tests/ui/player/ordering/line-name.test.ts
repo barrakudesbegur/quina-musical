@@ -1,9 +1,9 @@
-// Line names on the phone (comandes ADR 0011; apps/player/ordering/logic/line-name.ts): the two formatters mirror
-// @comandes/domain's `lineNameFor` and `countedLineName`, and until the wire carries `lineName` a line is named by its
-// product with no plural of its own.
+// Line names on the phone (comandes ADR 0011; apps/player/ordering/logic/line-name.ts): the wire's `lineName` and
+// `otherPicks`, with comandes's formatters (`lineNameFor`, `countedLineName`, mirrored in packages/comandes); a line
+// from a comandes before line names is named by its product with no plural of its own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countedLineName, kindsOf, lineNameFor, lineNameOf } from '../../../../../player/ordering/logic/line-name.ts';
+import { countedLineName, countedNameOf, kindsOf, lineNameFor, lineNameOf, oneLineOf, quietPartOf } from '../../../../../player/ordering/logic/line-name.ts';
 
 const ESTRELLA = { one: 'Estrella', other: 'Estrelles' };
 const XIPS = { one: 'Patates xips', other: 'Patates xips' };
@@ -21,11 +21,27 @@ test('countedLineName: the plural with its count; a name with no plural of its o
   assert.equal(countedLineName(1, XIPS), 'Patates xips');
 });
 
-test('lineNameOf: the fallback until the wire has `lineName`: the product (or a custom amount) with no plural', () => {
-  const beer = { kind: 'menuEntry', productName: 'Birra' } as Parameters<typeof lineNameOf>[0];
-  const custom = { kind: 'customAmount', description: 'Gel' } as Parameters<typeof lineNameOf>[0];
+type Line = Parameters<typeof lineNameOf>[0];
+
+test('lineNameOf: the wire’s `lineName`; without one (an older comandes), the product (or a custom amount) with no plural', () => {
+  const estrella = { kind: 'menuEntry', productName: 'Birra', variantName: 'Estrella', options: [], lineName: ESTRELLA, otherPicks: [], quantity: 2 } as unknown as Line;
+  assert.deepEqual(lineNameOf(estrella), ESTRELLA);
+  assert.equal(countedNameOf(estrella), '2 Estrelles');
+  const beer = { kind: 'menuEntry', productName: 'Birra', options: [], quantity: 1 } as unknown as Line;
+  const custom = { kind: 'customAmount', description: 'Gel', quantity: 1 } as unknown as Line;
   assert.deepEqual(lineNameOf(beer), { one: 'Birra', other: 'Birra' });
   assert.deepEqual(lineNameOf(custom), { one: 'Gel', other: 'Gel' });
+});
+
+test('one line per order line: the counted name, then quiet what the name doesn’t say, a card’s price label first', () => {
+  const rom = { kind: 'menuEntry', productName: 'Combinat', options: [], lineName: { one: 'Combinat de rom', other: 'Combinats de rom' }, otherPicks: ['Fanta Taronja'], quantity: 2 } as unknown as Line;
+  assert.equal(oneLineOf(rom), '2 Combinats de rom · Fanta Taronja');
+  const card = { kind: 'menuEntry', productName: 'Cartró normal', options: [], lineName: { one: 'Cartró normal', other: 'Cartrons normals' }, otherPicks: [], priceLabel: 'Des de la Quina 3', quantity: 1 } as unknown as Line;
+  assert.equal(quietPartOf(card), 'Des de la Quina 3');
+  assert.equal(oneLineOf(card), 'Cartró normal · Des de la Quina 3');
+  const old = { kind: 'menuEntry', productName: 'Combinat', variantName: undefined, options: [{ name: 'Rom' }, { name: 'Tònica' }], quantity: 1 } as unknown as Line;
+  assert.equal(oneLineOf(old), 'Combinat · Rom · Tònica', 'an older comandes: the picks after the product');
+  assert.equal(quietPartOf({ kind: 'menuEntry', productName: 'Birra', options: [], lineName: ESTRELLA, otherPicks: [] } as unknown as Line), null);
 });
 
 test('kindsOf: lines gathered by name, units summed, first seen first', () => {

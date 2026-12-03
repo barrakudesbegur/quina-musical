@@ -19,6 +19,7 @@
 // handler is apps/show/tests/ui/player/sw-push.test.ts's.
 //   npm run test:e2e:ordering -- h-push
 import { expect, test, type Page } from '@playwright/test';
+import { countedLineName, orderLineName, type MenuEntryLine } from '../../../packages/comandes/index.ts';
 import { buildOrderPush } from '../../../packages/protocol/order-push.ts';
 import { SEED } from '../../comandes-mock/seed.ts';
 import { Bar, shot } from './h-support.ts';
@@ -184,9 +185,13 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
   await expect.poll(windows, { timeout: 10_000 }).toBe(0);
   const bikini = await bar.entry('Bikini');
   const parts = await bar.place([{ entry: beer, quantity: 1 }, { entry: bikini, quantity: 1 }], { token: customer.token });
-  const { lines } = parts.order as unknown as { lines: { id: string; productName: string }[] };
+  const { lines } = parts.order as unknown as { lines: MenuEntryLine[] };
   const [beerLine, bikiniLine] = lines;
   if (!beerLine || !bikiniLine) throw new Error('the order in parts has no two lines');
+  // A push names each line as the cloud does: its line name (comandes ADR 0011; the product's name from a mock without
+  // them), counted («2 Estrelles»).
+  const [beerName, bikiniName] = [beerLine, bikiniLine].map((line) => countedLineName(line.quantity, orderLineName(line).lineName));
+  if (beerName === undefined || bikiniName === undefined) throw new Error('the order in parts has no two names');
   const decided = (type: string, push: string | null) =>
     expect.poll(() => hookAnswer(parts.order.id, type), { timeout: 20_000 }).toMatchObject({ status: 200, body: { ok: true, push } });
   await decided('order.placed', null);
@@ -217,13 +222,13 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
     }, `order-${parts.order.id}`);
   };
   const pn = String(partsNumber);
-  await deliver(blank, partPush('partReady', true, { now: [beerLine.productName], later: [bikiniLine.productName] }));
+  await deliver(blank, partPush('partReady', true, { now: [beerName], later: [bikiniName] }));
   await expect
     .poll(orderNotes, { timeout: 20_000 })
-    .toEqual([{ title: `La ${pn}: passa a recollir`, body: `${beerLine.productName}. ${bikiniLine.productName}: t'avisarem.`, silent: false, renotify: true }]);
-  await deliver(blank, partPush('partWithYou', false, { now: [], later: [bikiniLine.productName] }));
+    .toEqual([{ title: `La ${pn}: passa a recollir`, body: `${beerName}. ${bikiniName}: t'avisarem.`, silent: false, renotify: true }]);
+  await deliver(blank, partPush('partWithYou', false, { now: [], later: [bikiniName] }));
   await expect
     .poll(orderNotes, { timeout: 20_000 })
-    .toEqual([{ title: `La ${pn}: ja en tens una part`, body: `${bikiniLine.productName}: t'avisarem.`, silent: true, renotify: false }]);
+    .toEqual([{ title: `La ${pn}: ja en tens una part`, body: `${bikiniName}: t'avisarem.`, silent: true, renotify: false }]);
   await context.close();
 });

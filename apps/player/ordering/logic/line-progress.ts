@@ -1,10 +1,12 @@
 // Where each line of an order is (comandes ADR 0010, 3 Dec: orders are handed over line by line). A member hands over
 // exactly what they carry, so one order can have a beer in the player's hand, a bikini on its way and a coffee still
 // being made, while its status stays `placed` or `ready` until the last part is handed over. The status alone never
-// says what the player has: these do, from each line's own marks (`readyAt`, `handedOver`) and the order's `taken`.
-// The screens group the lines by stage (with you, on its way, ready, being made) from `orderProgress` without
-// re-deriving any rule. comandes's own reading is @comandes/domain's isLineReady / isLineHandedOver / linesToBring
-// and its customer app's lineProgress (apps/customer/src/lib/orders.ts); this is the same rule. Pure.
+// says what the player has: these do, from each line's own marks (`readyAt`, `handedOver`, `taken`). Members take
+// lines, not orders (comandes ADR 0012, 3 Dec): only a line a member actually carries reads «De camí»; a line that got
+// ready after the take waits at the bar, «Llest». The screens group the lines by stage (with you, on its way, ready,
+// being made) from `orderProgress` without re-deriving any rule. comandes's own reading is @comandes/domain's
+// `lineStage` (mirrored in packages/comandes/order-stage.ts) and its customer app's lineProgress; this is the same
+// rule, with the times the screens show. Pure.
 import type { Order, OrderLine } from '../../../../packages/comandes/index.ts';
 
 /** A line of a kind this client knows (a kind it doesn't know reads as `{ kind: 'unknown' }`, with nothing to show). */
@@ -13,7 +15,7 @@ export type KnownLine = Exclude<OrderLine, { readonly kind: 'unknown' }>;
 /**
  * Where a line still on its way to the player is, in the order the screens list them:
  * - `withYou`: handed over («Ja ho tens»);
- * - `onItsWay`: ready, and a member took the delivery (`taken`), not handed over yet;
+ * - `onItsWay`: ready, and a member carries it (the line's own `taken`), not handed over yet;
  * - `ready`: ready and not handed over: at the bar to collect (pickup), or waiting for a member to bring it (delivery);
  * - `making`: still being made (its station hasn't marked it ready).
  */
@@ -39,7 +41,7 @@ export interface LineProgress {
   readonly state: LineState;
   /**
    * When it reached its state (ISO 8601, as comandes writes them): handed over (the line's `handedOver.at`, or the
-   * order's `handedOverAt` for an order handed over whole before lines had marks), taken (`taken.at`), ready
+   * order's `handedOverAt` for an order handed over whole before lines had marks), taken (its `taken.at`), ready
    * (`readyAt`, else its ticket's or the order's); null while being made, or not known.
    */
   readonly since: string | null;
@@ -108,9 +110,24 @@ export function isHandedOver(order: Pick<Order, 'status'>, line: OrderLine): boo
   return line.kind !== 'unknown' && line.removed === undefined && (line.handedOver !== undefined || order.status === 'handedOver');
 }
 
+/** The newest take of a line still to come (on its way), or null: a new take moves it forward. */
+export function latestTakenAt(order: Order): string | null {
+  return latest(orderProgress(order).lines.filter((progress) => progress.state === 'onItsWay').map((progress) => progress.since));
+}
+
 /** Whether any part of the order is in the player's hands. */
 export function anyHandedOver(order: Pick<Order, 'status' | 'lines'>): boolean {
   return order.lines.some((line) => isHandedOver(order, line));
+}
+
+/**
+ * The member carrying a ready line («De camí»): its own `taken` (comandes ADR 0012). An order from a comandes before
+ * lines carried it has only the order's `taken`, which then stands for every line that was to bring (comandes's own
+ * upgrade, `withTakenLines`), as it did before.
+ */
+function takenOf(order: Order, line: KnownLine): KnownLine['taken'] {
+  if (line.taken !== undefined || order.taken === undefined) return line.taken;
+  return order.lines.some((other) => other.kind !== 'unknown' && other.taken !== undefined) ? undefined : order.taken;
 }
 
 /** One line's state and since when. */
@@ -138,7 +155,8 @@ export function lineProgress(order: Order, line: KnownLine): LineProgress {
       // A status this client doesn't know: the line's own marks still say where it is.
       const ready = readySince(order, line);
       if (ready === undefined) return at('making', null);
-      if (order.handover.kind === 'delivery' && order.taken !== undefined) return at('onItsWay', order.taken.at);
+      const taken = takenOf(order, line);
+      if (taken !== undefined) return at('onItsWay', taken.at);
       return at('ready', ready);
     }
     default:

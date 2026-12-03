@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PROTOCOL_VERSION, type JournalEntry } from '@quina/protocol';
-import { createComandesClient, type MenuEntry } from '../../../../packages/comandes/index.ts';
+import { createComandesClient, orderLineName, type MenuEntry } from '../../../../packages/comandes/index.ts';
 import { signWebhook } from '../../../../packages/comandes/webhooks.ts';
 import { MOCK_CLIENT_KEY, MOCK_SECRET_KEY, SEED } from '../../../../tools/comandes-mock/seed.ts';
 import { startMock, type MockServer } from '../../../../tools/comandes-mock/server.ts';
@@ -237,8 +237,8 @@ describe('the cloud against the local comandes', () => {
       },
     });
     assert.ok(inParts.ok);
-    const beerLine = inParts.value.order.lines[0];
-    assert.ok(beerLine?.kind === 'menuEntry');
+    const [beerLine, bikiniLine] = inParts.value.order.lines;
+    assert.ok(beerLine?.kind === 'menuEntry' && bikiniLine?.kind === 'menuEntry');
     for (const step of ['ready', 'handed-over']) {
       const stepped = await fetch(`${mock.origin}/_mock/orders/${inParts.value.order.id}/${step}`, { method: 'POST', body: JSON.stringify({ lineIds: [beerLine.id] }) });
       assert.equal(stepped.status, 200, step);
@@ -247,9 +247,10 @@ describe('the cloud against the local comandes', () => {
     assert.ok(read.ok, read.ok ? '' : read.error);
     assert.deepEqual(
       pictureOfOrder(read.order).lines?.map((l) => [l.name, l.stage]),
+      // Each line by its line name (comandes ADR 0011: «Estrella», the mock's; the product's name without one).
       [
-        [beerLine.productName, 'withYou'],
-        [bikini.name, 'making'],
+        [orderLineName(beerLine).lineName, 'withYou'],
+        [orderLineName(bikiniLine).lineName, 'making'],
       ],
     );
   });

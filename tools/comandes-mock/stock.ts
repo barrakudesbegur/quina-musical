@@ -50,7 +50,8 @@ function suggestionsOf(entry: MenuEntry): MenuSuggestion[] {
     seen.add(key);
     const variantId = pick.variantId ?? entry.variants[0]?.id;
     const shown = resolveIllustration(entry, { ...(variantId === undefined ? {} : { variantId }), optionIds: pick.optionIds });
-    const name = combination.name?.trim();
+    // The combination's line name, in the singular («Gintònic»), else the picks' names (comandes 6aebd48).
+    const name = combination.lineName?.one.trim();
     result.push({
       ...pick,
       optionIds: [...pick.optionIds],

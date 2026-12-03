@@ -80,7 +80,9 @@ test('the badge: an open order over the cart\'s count, over nothing; the kick on
 
 test("comandes's refusals as the Cistella shows them", () => {
   const p = (code: string, extra: Record<string, unknown> = {}) => ({ type: 't', title: code, status: 409, httpStatus: 409, code, ...extra }) as never;
-  assert.deepEqual(refusalOfProblem(p('priceChanged', { totalCents: 650, expectedTotalCents: 600 })), { kind: 'priceChanged', totalCents: 650 });
+  assert.deepEqual(refusalOfProblem(p('priceChanged', { totalCents: 650, expectedTotalCents: 600 })), { kind: 'priceChanged', totalCents: 650, lines: [] });
+  const relabelled = { lineIndex: 0, menuEntryId: 'ent_cartro_normal', unitPriceCents: 600, priceLabel: 'Des de la Quina 4' };
+  assert.deepEqual(refusalOfProblem(p('priceChanged', { totalCents: 600, expectedTotalCents: 600, lines: [relabelled] })), { kind: 'priceChanged', totalCents: 600, lines: [relabelled] }, 'a label that changed (ADR 0013)');
   assert.deepEqual(refusalOfProblem(p('soldOut', { menuEntryId: 'e', remaining: 2, requested: 3 })), { kind: 'soldOut', menuEntryId: 'e', variantId: null, remaining: 2 });
   assert.deepEqual(refusalOfProblem(p('soldOut', { menuEntryId: 'e', variantId: 'v', stockItemId: 's', remaining: 0, requested: 1 })), { kind: 'soldOut', menuEntryId: 'e', variantId: 'v', remaining: 0 }, 'a variant’s stock item');
   assert.deepEqual(refusalOfProblem(p('optionSoldOut', { menuEntryId: 'e', optionId: 'o' })), { kind: 'optionSoldOut', menuEntryId: 'e', optionId: 'o', remaining: null }, 'sold out by hand');

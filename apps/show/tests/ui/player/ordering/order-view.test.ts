@@ -47,6 +47,14 @@ test('the steps: a pickup ends at «Recollida», a delivery passes «De camí»;
   assert.deepEqual(at({ ...pickup, status: 'placed' }), [0, 'orange', 'stripes'], 'the bar prepares it: stripes pan');
   assert.deepEqual(at({ ...pickup, status: 'ready', readyAt: '2026-12-27T21:00:00.000Z' }), [1, 'green', 'stripes']);
   assert.deepEqual(at({ ...delivery, status: 'ready', readyAt: '2026-12-27T21:00:00.000Z', taken: { memberId: 'mem_1', at: '2026-12-27T21:01:00.000Z' } }), [2, 'green', 'stripes'], 'taken: «De camí»');
+  // Members take lines, not orders (comandes ADR 0012): «De camí» only once every ready line is carried.
+  const [line] = order().lines;
+  const ready = { readyAt: '2026-12-27T21:00:00.000Z' };
+  const takenLine = { ...line, ...ready, taken: { memberId: 'mem_1', at: '2026-12-27T21:01:00.000Z' } };
+  const twoLines = (second: Record<string, unknown>) => ({ ...delivery, status: 'ready', ...ready, taken: takenLine.taken, lines: [takenLine, { ...line, id: 'lin_2', ...ready, ...second }] });
+  assert.deepEqual(at(twoLines({})), [1, 'green', 'stripes'], 'a line ready after the take waits at the bar: not «De camí» as a whole');
+  assert.deepEqual(at(twoLines({ taken: takenLine.taken })), [2, 'green', 'stripes'], 'both carried: «De camí»');
+  assert.equal(statusLine(order(twoLines({})), plain), 'Llesta! Te la portaran.');
   assert.deepEqual(at({ ...delivery, status: 'handedOver' }), [4, 'green', 'none'], 'every step done');
   assert.deepEqual(at({ ...pickup, status: 'cancelled' }), [0, 'slate', 'none'], 'stopped where it was, greyed');
   assert.deepEqual(at({ ...pickup, status: 'cancelled', readyAt: '2026-12-27T21:00:00.000Z' }), [1, 'slate', 'none']);
@@ -170,10 +178,26 @@ test('the lines, the total and the handover', () => {
     ],
   });
   assert.deepEqual(orderLines(o), [
-    { id: 'lin_1', text: '2 × Combinat', picks: 'Gin · Tònica', amount: '10,00\u00a0€', alcohol: true, illustration: art('combination-combinat-gin-tonica'), removed: false, removedNote: null },
-    { id: 'lin_2', text: '1 × Cervesa', picks: 'Estrella Damm', amount: '3,00\u00a0€', alcohol: true, illustration: null, removed: true, removedNote: 'Treta: no s’ha pogut comprovar l’edat' },
+    { id: 'lin_1', text: '2 Gintònics', quiet: null, note: null, amount: '10,00\u00a0€', alcohol: true, illustration: art('combination-combinat-gin-tonica'), removed: false, removedNote: null },
+    // A line from a comandes before line names: its product, the picks quiet after it.
+    { id: 'lin_2', text: 'Cervesa', quiet: 'Estrella Damm', note: null, amount: '3,00\u00a0€', alcohol: true, illustration: null, removed: true, removedNote: 'Treta: no s’ha pogut comprovar l’edat' },
   ]);
-  assert.equal(lineSummary(o), '2 × Combinat', 'a removed line is left out of the summary');
+  assert.equal(lineSummary(o), '2 Gintònics', 'a removed line is left out of the summary');
+  const [first] = order().lines;
+  const card = order({
+    lines: [
+      { ...first, lineName: { one: 'Combinat de rom', other: 'Combinats de rom' }, otherPicks: ['Fanta Taronja'], note: 'Poc gel' },
+      { ...first, id: 'lin_k', quantity: 1, alcohol: false, lineName: { one: 'Cartró normal', other: 'Cartrons normals' }, otherPicks: [], priceLabel: 'Des de la Quina 3' },
+    ],
+  });
+  assert.deepEqual(
+    orderLines(card).map((l) => [l.text, l.quiet, l.note]),
+    [
+      ['2 Combinats de rom', 'Fanta Taronja', '«Poc gel»'],
+      ['Cartró normal', 'Des de la Quina 3', null],
+    ],
+    'one line: the counted line name, then quiet what it doesn’t say and a card’s price label',
+  );
   assert.equal(orderTotal(o), '10,00\u00a0€');
   assert.equal(orderTotal(order({ status: 'cancelled', money: { ...paidMoney, dueCents: 0 } })), '10,00\u00a0€', 'stopped: what it would have cost');
   assert.equal(handoverLine(o), 'A la taula B3 · A nom de Pau');

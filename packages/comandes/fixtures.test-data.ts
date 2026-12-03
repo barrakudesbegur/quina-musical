@@ -98,6 +98,8 @@ export function wireOrder(overrides: Record<string, unknown> = {}): Record<strin
           { optionId: 'opt_gin', optionGroupId: 'grp_spirit', name: 'Gin', priceDeltaCents: 0 },
           { optionId: 'opt_tonica', optionGroupId: 'grp_mixer', name: 'Tònica', priceDeltaCents: 0 },
         ],
+        lineName: { one: 'Gintònic', other: 'Gintònics' },
+        otherPicks: [],
         unitPriceCents: 500,
         quantity: 2,
         totalCents: 1000,

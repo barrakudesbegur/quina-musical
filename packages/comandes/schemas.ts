@@ -97,7 +97,12 @@ export const LIMITS = {
   place: 80,
   unavailableReason: 40,
   tableLabel: 24,
+  /** A menu entry's price label (ADR 0013), after trimming: `MAX_PRICE_LABEL_LENGTH` in @comandes/domain › menu.ts. */
+  priceLabel: 40,
 } as const;
+
+/** The longest a price label may be, after trimming (comandes's `MAX_PRICE_LABEL_LENGTH`). */
+export const MAX_PRICE_LABEL_LENGTH = LIMITS.priceLabel;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Enums (@comandes/domain › enums.ts)
@@ -271,12 +276,22 @@ export type Availability = z.infer<typeof AvailabilitySchema>;
 export const StockLinkSchema = z.object({ stockItemId: Id, quantity: Positive });
 export type StockLink = z.infer<typeof StockLinkSchema>;
 
+/**
+ * What one of a pick is called on orders, in singular and plural (comandes ADR 0011): «Estrella» / «Estrelles». The
+ * keys are CLDR's plural categories (Catalan counts of 1 to 99 use only these two). `other` equal to `one`: no plural
+ * of its own («2 × Patates xips»). line-name.ts resolves and writes it.
+ */
+export const LineNameSchema = z.object({ one: Text, other: Text });
+export type LineName = z.infer<typeof LineNameSchema>;
+
 /** One priced form of the product. A product with a single variant doesn't show it. */
 export const MenuVariantSchema = z.object({
   id: Id,
   name: Text,
   priceCents: NonNegativeCents,
   illustration: z.exactOptional(IllustrationSchema),
+  /** What a pick it names is called on orders (absent: a more general level names it). */
+  lineName: z.exactOptional(LineNameSchema),
   stockLink: z.exactOptional(StockLinkSchema),
   /** Its stock item ran out («Esgotat»): ordering it fails with `soldOut`. Absent: on sale. */
   soldOut: z.exactOptional(z.boolean()),
@@ -295,6 +310,8 @@ export const MenuOptionSchema = z.object({
   /** Why, when sold out: `manual` (by hand) or `stock` (a cancelled order can bring it back). */
   soldOutCause: z.exactOptional(openEnum(SOLD_OUT_CAUSES)),
   illustration: z.exactOptional(IllustrationSchema),
+  /** What a pick with it is called on orders («Estrella» for Birra · Estrella). */
+  lineName: z.exactOptional(LineNameSchema),
   stockLink: z.exactOptional(StockLinkSchema),
   /** How many more can be ordered, sent only once 5 or fewer are left («Queden N»). */
   remaining: z.exactOptional(Count),
@@ -311,13 +328,14 @@ export const MenuOptionGroupSchema = z.object({
 });
 export type MenuOptionGroup = z.infer<typeof MenuOptionGroupSchema>;
 
-/** An illustration for a specific pick, e.g. Combinat · Ginebra + Tònica, and its name («Gintònic»). */
+/** An illustration for a specific pick, e.g. Combinat · Ginebra + Tònica, and its line name («Gintònic» / «Gintònics»). */
 export const MenuCombinationSchema = z.object({
   id: Id,
   variantId: z.exactOptional(Id),
   optionIds: z.array(Id),
   illustration: IllustrationSchema,
-  name: z.exactOptional(Text),
+  /** What the pick is called on orders; its `one` labels the suggestion. */
+  lineName: z.exactOptional(LineNameSchema),
 });
 export type MenuCombination = z.infer<typeof MenuCombinationSchema>;
 
@@ -355,6 +373,13 @@ export const MenuEntrySchema = z.object({
   /** Up to 4 quick picks, best first (the night's most ordered, then the catalog's combinations). */
   suggestions: z.exactOptional(z.array(MenuSuggestionSchema)),
   illustration: z.exactOptional(IllustrationSchema),
+  /** What one of it is called when nothing more specific names the pick. Absent: the product's name, no plural. */
+  lineName: z.exactOptional(LineNameSchema),
+  /**
+   * Why it costs this now (ADR 0013): «Des de la Quina 3», set with the prices (quina's cloud, for the cards). Shown as
+   * is next to the name. Absent: no label.
+   */
+  priceLabel: z.exactOptional(Text),
   updatedAt: Timestamp,
 });
 export type MenuEntry = z.infer<typeof MenuEntrySchema>;
@@ -542,6 +567,13 @@ export const LineHandoverSchema = z.object({
 });
 export type LineHandover = z.infer<typeof LineHandoverSchema>;
 
+/**
+ * "I'm taking these" (comandes ADR 0012): a member is bringing these ready lines of a delivery (the customer's «De
+ * camí»), since `at`.
+ */
+export const TakenSchema = z.object({ memberId: Id, at: Timestamp });
+export type Taken = z.infer<typeof TakenSchema>;
+
 const lineMarks = {
   id: Id,
   giveAway: z.exactOptional(GiveAwaySchema),
@@ -549,6 +581,11 @@ const lineMarks = {
   /** When its station marked it ready. A custom amount is always ready: nobody prepares it. */
   readyAt: z.exactOptional(Timestamp),
   handedOver: z.exactOptional(LineHandoverSchema),
+  /**
+   * The member bringing it («De camí», ADR 0012), on a ready line only: what left the bar. A line handed over keeps it
+   * as who brought it, so read `lineStage` (order-stage.ts), never this alone.
+   */
+  taken: z.exactOptional(TakenSchema),
 };
 
 /** A menu entry as it was when the order was placed. Later menu changes never alter it. */
@@ -562,7 +599,17 @@ export const MenuEntryLineSchema = z.object({
   /** Only when the product has several variants. */
   variantName: z.exactOptional(Text),
   options: z.array(PickedOptionSchema),
+  /**
+   * What one of it is called, kept from placing (ADR 0011): «Estrella», «2 Estrelles» (`countedLineName`). comandes
+   * gives lines placed before line names the product's name. Required in the contract, read as optional here (see
+   * DIFFERENCES): a comandes from before 6aebd48 leaves it out, and `orderLineName` falls back to the product's name.
+   */
+  lineName: z.exactOptional(LineNameSchema),
+  /** The variant and options the line name doesn't say, in the menu's order: «Fanta Taronja». Optional as `lineName`. */
+  otherPicks: z.exactOptional(z.array(Text)),
   unitPriceCents: NonNegativeCents,
+  /** The entry's price label when it was placed (ADR 0013): «Des de la Quina 3». */
+  priceLabel: z.exactOptional(Text),
   quantity: z.int().check(z.gte(1), z.lte(LIMITS.lineQuantity)),
   totalCents: NonNegativeCents,
   vatRate: VatRate,
@@ -601,9 +648,6 @@ export const StationTicketSchema = z.object({
   /** The lines this station prepares that aren't handed over yet, ready or not. */
   lineIds: z.array(Id),
 });
-
-/** "I'm taking these": a member is bringing this ready delivery (the customer's «De camí»). */
-export const TakenSchema = z.object({ memberId: Id, at: Timestamp });
 
 export const CancellationSchema = z.object({
   /** `rejected`: cancelled by the bar, with a reason. */
@@ -724,6 +768,7 @@ export const OrderSchema = z.object({
   paymentChoice: z.exactOptional(openEnum(PAYMENT_CHOICES)),
   lines: z.array(OrderLineSchema).check(z.minLength(1)),
   tickets: z.array(StationTicketSchema),
+  /** The latest line `taken` among the lines still to hand over (ADR 0012). Each line has its own: read those. */
   taken: z.exactOptional(TakenSchema),
   cancellation: z.exactOptional(CancellationSchema),
   paymentState: openEnum(PAYMENT_STATES),
@@ -795,6 +840,7 @@ export const OrderSummarySchema = z.object({
   /** What it costs (`money.dueCents`). */
   totalCents: NonNegativeCents,
   balanceCents: NonNegativeCents,
+  /** While a member is bringing some of it: when the latest part was taken. */
   takenAt: z.exactOptional(Timestamp),
   /** The cancellation or rejection reason, for the customer. */
   reason: z.exactOptional(Text),
@@ -817,6 +863,11 @@ export const OrderLineInputSchema = z.object({
   quantity: z.int().check(z.gte(1), z.lte(LIMITS.lineQuantity)),
   /** Only for entries with `allowNotes`. */
   note: z.exactOptional(text(LIMITS.note)),
+  /**
+   * The price label the line showed (ADR 0013), `null` for none. A different label now is refused with `priceChanged`,
+   * whose `lines` carry the label and price now. Left out: not checked.
+   */
+  expectedPriceLabel: z.exactOptional(z.nullable(text(LIMITS.priceLabel))),
 });
 export type OrderLineInput = z.infer<typeof OrderLineInputSchema>;
 
@@ -873,6 +924,11 @@ export const MenuEntryPatchSchema = z.object({
   availability: z.exactOptional(AvailabilityInputSchema),
   /** The options sold out now (options left out are on sale). */
   soldOutOptionIds: z.exactOptional(z.array(Id).check(z.maxLength(200))),
+  /**
+   * The price label (ADR 0013), trimmed; `null` takes it off. Goes with `prices` (no scope of its own); the whole PATCH
+   * is one change, one `menu.entry_updated`.
+   */
+  priceLabel: z.exactOptional(z.nullable(text(LIMITS.priceLabel))),
 });
 export type MenuEntryPatch = z.infer<typeof MenuEntryPatchSchema>;
 
@@ -926,6 +982,18 @@ export function problemType(code: KnownProblemCode): string {
   const slug = code.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`);
   return `https://comandes.barrakudesbegur.org/problems/${slug}`;
 }
+
+/** A line whose price label changed since the phone showed it (ADR 0013): put these values on it and ask again. */
+export const PriceChangedLineSchema = z.object({
+  /** Which of the request's `lines`. */
+  lineIndex: Count,
+  menuEntryId: Id,
+  /** One unit's price now, its picks included. */
+  unitPriceCents: NonNegativeCents,
+  /** The entry's price label now. Absent: it has none now. */
+  priceLabel: z.exactOptional(Text),
+});
+export type PriceChangedLine = z.infer<typeof PriceChangedLineSchema>;
 
 const ProblemBase = z.object({
   type: Text,
@@ -986,7 +1054,14 @@ export const ProblemBodySchema = z.union([
     requested: z.exactOptional(Positive),
   }),
   z.extend(ProblemBase, { code: z.literal('unavailable'), menuEntryId: Id, reason: z.exactOptional(Text) }),
-  z.extend(ProblemBase, { code: z.literal('priceChanged'), totalCents: NonNegativeCents, expectedTotalCents: NonNegativeCents }),
+  z.extend(ProblemBase, {
+    code: z.literal('priceChanged'),
+    totalCents: NonNegativeCents,
+    /** The total sent, or `totalCents` when only a price label changed. */
+    expectedTotalCents: NonNegativeCents,
+    /** The lines whose `expectedPriceLabel` isn't their entry's label now (ADR 0013), with what they cost and say now. */
+    lines: z.exactOptional(z.array(PriceChangedLineSchema)),
+  }),
   z.extend(ProblemBase, {
     code: z.literal('invalidSelection'),
     issue: openEnum(SELECTION_ISSUES),
@@ -1141,9 +1216,76 @@ const envelope = {
   seq: Seq,
 };
 
+/** The event log's entry types (@comandes/domain › event-log.ts): an order webhook's `change.type`. */
+export const EVENT_LOG_TYPES = [
+  'event.opened',
+  'event.closed',
+  'event.reopened',
+  'event.updated',
+  'customer_ordering.paused',
+  'customer_ordering.resumed',
+  'managers.updated',
+  'menu.entry_created',
+  'menu.entry_updated',
+  'menu.entry_removed',
+  'station.created',
+  'station.updated',
+  'station.removed',
+  'venue_map.updated',
+  'assignments.updated',
+  'order.created',
+  'order.placed',
+  'order.ticket_ready',
+  'order.ticket_unready',
+  'order.ready',
+  'order.unready',
+  'order.taken',
+  'order.lines_handed_over',
+  'order.handed_over',
+  'order.cancelled',
+  'order.expired',
+  'order.line_removed',
+  'order.line_given_away',
+  'order.payment_updated',
+  'payment.created',
+  'payment.updated',
+  'refund.created',
+  'refund.updated',
+  'cash_box.updated',
+  'unmatched_payment.created',
+  'unmatched_payment.attached',
+  'customer.blocked',
+  'customer.unblocked',
+  'device.enrolled',
+  'device.revoked',
+  'stock_item.created',
+  'stock_item.updated',
+  'collaborator.created',
+  'collaborator.updated',
+  'collaborator.removed',
+] as const;
+export type EventLogType = (typeof EVENT_LOG_TYPES)[number];
+
+/**
+ * What an order webhook's change was: the event log entry behind it (finer than the webhook's `type`:
+ * `order.ticket_ready` for a part ready, `order.lines_handed_over` for a part handed over, `order.line_removed`), and
+ * the lines it touched (every line for a new order, none for money or status only). A hint: fetch the order before
+ * acting on it.
+ */
+export const OrderChangeSchema = z.object({ type: openEnum(EVENT_LOG_TYPES), lineIds: z.array(Id) });
+export type OrderChange = z.infer<typeof OrderChangeSchema>;
+
 /** Any webhook body, by `type`; a type this client doesn't know reads as `unknown` (acknowledge it and skip it). */
 export const WebhookPayloadSchema = z.union([
-  z.object({ type: z.enum(ORDER_WEBHOOK_TYPES), ...envelope, data: z.object({ order: OrderSummarySchema }) }),
+  z.object({
+    type: z.enum(ORDER_WEBHOOK_TYPES),
+    ...envelope,
+    /**
+     * `order` as of this change: drop any whose `version` is lower than one you have. `change` is required in the
+     * contract, optional here (see DIFFERENCES): a comandes from before 6aebd48 doesn't send it.
+     */
+    data: z.object({ order: OrderSummarySchema, change: z.exactOptional(OrderChangeSchema) }),
+  }),
   z.object({ type: z.literal('menu.entry_updated'), ...envelope, data: z.object({ entry: MenuEntrySchema }) }),
   z.object({
     type: z.literal('event.updated'),

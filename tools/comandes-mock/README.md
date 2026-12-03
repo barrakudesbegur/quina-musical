@@ -27,7 +27,8 @@ in [seed.ts](seed.ts) (`SEED`, `MOCK_CLIENT_KEY`, `MOCK_SECRET_KEY`, `MOCK_PROOF
 
 - **Client key** (`Comandes-Client`): `cpk_qv1nam0ckc11entkey00000000000000`.
 - **Secret key** (`Authorization: Bearer`): `csk_qv1nam0cksecretkey00000000000000`, scoped like quina's cloud's: it may
-  change the prices, availability and sold-out options of the two card products' entries, and read every order.
+  change the prices (and price labels), availability and sold-out options of the two card products' entries, and read
+  every order.
 - **Proof key** (`cpr_`, what comandes hands quina's cloud): `cpr_qv1nam0ckpr00fkey000000000000000`. Every customer
   the mock issues (`POST …/customers`, a first order's `customer`) carries its `customerProof`, signed with it
   (packages/comandes/customer-proof.ts), and `GET …/customers/me` (the client key and the token) gives it again. A
@@ -46,7 +47,8 @@ in its order:
 - **Cerveses:** Clara 2,50 € («Cervesa amb llimona»), Birra 2,50 € (Estrella, Daura), Vi blanc 3 €.
 - **Combinats:** Combinat 5 € (Alcohol: Ginebra, Rom, Vodka, Jäger, Whisky; Amb què?: Coca-Cola, Coca-Cola Zero,
   Fanta Taronja, Fanta Llimona, Nestea, Tònica, Red Bull +1 €), with six named combinations in order: Gintònic,
-  Roncola, Vodka llimona, Whisky-cola, Vodka Red Bull, Jäger Red Bull.
+  Roncola, Vodka amb llimona, Whisky-cola, Vodka amb Red Bull, Jäger amb Red Bull (their line names; the quick picks
+  are labelled with the singular).
 - **Xarrups:** Xarrup 2 € (Què?: the five spirits).
 - **Menjar:** Patates xips 1,50 € (Ruedas, Caseras), Barreja de fruits secs 1 €, Crispetes 1 €, Palitos, fuet i formatge
   4 €, Bikini 3,50 € (Pernil, Formatge, Nutella, Pernil i formatge).
@@ -64,11 +66,36 @@ in its order:
 Categories carry comandes's token icons and tones; entries their sticker illustrations. No note is allowed, as on
 staging.
 
+**Line names** (comandes ADR 0011), singular / plural, as comandes 6aebd48's seed has them:
+
+| Product | Its own | Its variants, options, combinations |
+|---|---|---|
+| Aigua | Aigua / Aigües | |
+| Refresc | Refresc / Refrescos | Fanta de llimona / Fantes de llimona, Fanta de taronja / Fantes de taronja, Coca-Cola / Coca-Coles, Coca-Cola Zero / Coca-Coles Zero, Nestea / Nestees, Aquarius (no plural), Red Bull / Red Bulls |
+| Clara | Clara / Clares | |
+| Birra | Birra / Birres | Estrella / Estrelles, Daura / Daures |
+| Combinat | Combinat / Combinats | each spirit: Combinat de ginebra / Combinats de ginebra (rom, vodka, Jäger, whisky); the mixers have none; the combinations: Gintònic / Gintònics, Roncola / Roncoles, Vodka amb llimona / Vodkes amb llimona, Whisky-cola / Whisky-coles, Vodka amb Red Bull / Vodkes amb Red Bull, Jäger amb Red Bull / Jägers amb Red Bull |
+| Xarrup | Xarrup / Xarrups | each spirit: Xarrup de ginebra / Xarrups de ginebra, … |
+| Vi blanc | Vi blanc / Vins blancs | |
+| Patates xips | Patates xips (no plural) | Patates Ruedas, Patates Caseras (no plural) |
+| Barreja de fruits secs | Barreja de fruits secs / Barreges de fruits secs | |
+| Crispetes, Palitos, fuet i formatge | none: the product's name, no plural («2 × Crispetes») | |
+| Bikini | Bikini / Bikinis | Bikini de pernil / Bikinis de pernil, Bikini de formatge, Bikini de Nutella, Bikini de pernil i formatge (and their plurals) |
+| Cartró normal, Cartró especial | Cartró normal / Cartrons normals, Cartró especial / Cartrons especials | |
+
+So a Birra · Estrella line is «Estrella», a Combinat of rom with Fanta Taronja «Combinat de rom» with `otherPicks`
+«Fanta Taronja», a Ginebra + Tònica «Gintònic».
+
 ## What it does
 
 As comandes's spec and contract say: an order checks the event (open, not paused), the table, the lines (comandes's
 rules: variant, options and their groups' min and max, sold-out options, notes), the stock across lines, the expected
-total (`priceChanged`), and for paying at handover the unpaid limits. The shared stock items as comandes d31d68b keeps
+total (`priceChanged`), each line's `expectedPriceLabel` when sent (ADR 0013: a label other than the entry's now, `null`
+for none, is `priceChanged` with `lines`, each `{ lineIndex, menuEntryId, unitPriceCents, priceLabel? }` as it is now,
+409), and for paying at handover the unpaid limits. A placed line keeps its `lineName`, its `otherPicks` (packages/comandes's
+`priceLine`, `resolveLineName`) and the entry's `priceLabel` when it has one. The card entries' PATCH (and the control
+API's) takes `priceLabel` (trimmed, 1–40 characters; `null` takes it off) with the prices, as one change: one
+`menu.entry_updated`. The shared stock items as comandes d31d68b keeps
 them ([stock.ts](stock.ts)): the menu shows each linked variant and option `soldOut` and, at 5 or fewer left,
 `remaining`; an order takes its claims all or nothing in its lines' order, refused with `soldOut` (`variantId`,
 `stockItemId`) or `optionSoldOut` (`stockItemId`, `remaining`, `requested`) with the exact count; a cancelled or
@@ -88,11 +115,25 @@ placed) and `handedOver` (`{ memberId, deviceId, at }`, the mock's member); the 
 everything still to hand over is ready, `handedOver` with the last part, `handedOverAt` its time); `tickets` list only
 the lines still to hand over, and a ticket with nothing left goes. A part ready, ready no more or handed over while
 more is to come is `order.updated` on the customer stream and the webhooks; the whole order's moves only `order.ready`,
-`order.updated` (ready no more) and `order.handed_over`. A part handed over drops the taken mark. A customer can't
+`order.updated` (ready no more) and `order.handed_over`. A customer can't
 cancel once any line is handed over, nor once it's ready: `forbidden` (`action: 'order.cancel'`), as comandes. A
 cancelled order gives back only the stock of the lines not handed over (shared stock items too). The ready board lists
 a pickup as ready while any part of it waits at the bar (oldest ready first). One difference: an order whose only lines
 are ready from the start (cards alone) stays placed until `/ready`, where comandes makes it ready at once.
+
+**Lines taken by members** (comandes ADR 0012, order-machine.ts at 6aebd48): each ready line carries `taken`
+(`{ memberId, at }`); the order's `taken` is the latest among the lines still to hand over (`latestTaken`), and goes when
+nobody carries any of them. A take marks the ready lines nobody carries (or the ones named); with none, it moves to
+the member those others carry. A handover keeps `taken` on the lines handed over (who brought them), and takes it off
+the lines the handing member carried and didn't hand over; what other members carry stays theirs. A line ready no more
+loses its `taken`.
+
+**What changed:** every order webhook's `data` carries `change: { type, lineIds }` (comandes's): `type` the event-log
+entry behind it (`order.placed`, `order.ticket_ready` for a part ready, `order.ready`, `order.ticket_unready` /
+`order.unready`, `order.taken`, `order.lines_handed_over` for a part, `order.handed_over`, `order.cancelled`,
+`order.expired`, `order.payment_updated`), and `lineIds` the lines whose marks (ready, handed over, taken, removed,
+given away) moved (comandes's `changedLineIds`: every line for a new order, none for money or the status alone). The
+customer stream still sends whole orders.
 
 Every change appends to the event log: the streams send it (a reconnect with `Last-Event-ID` gets
 what it missed, a connection that can't resume starts with a snapshot, the public one with `venueMapVersion`; a
@@ -106,11 +147,11 @@ after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the pu
 |---|---|
 | `GET /_mock` | The API URL, the event id, the keys, the payment mode, the seeded ids. |
 | `GET /_mock/orders` | Every order, whole. |
-| `POST /_mock/orders/<orderId>/ready` · `/unready` · `/taken` · `/handed-over` `{ "lineIds"?: ["lin_…"] }` | A member's steps, the whole order or a part (comandes ADR 0010). `ready`: the lines named, or every line still to hand over, get `readyAt` (ready already: harmless). `unready`: the lines named, or every ready line still to hand over but those ready from the start (a card), lose it. `taken`: a delivery with anything ready to bring. `handed-over`: the lines named (any line still to hand over), or everything ready; it drops the taken mark. A line handed over already, or not on the order, is refused (`invalidTransition` with its `lineId`). The status follows the lines. |
+| `POST /_mock/orders/<orderId>/ready` · `/unready` · `/taken` · `/handed-over` `{ "lineIds"?: ["lin_…"], "memberId"?: "mem_…" }` | A member's steps, the whole order or a part (comandes ADR 0010, 0012), as the mock's member (`mem_01kdgc5m0000000000000mock0`) or, for `taken` and `handed-over`, the `memberId` given. `ready`: the lines named, or every line still to hand over, get `readyAt` (ready already: harmless). `unready`: the lines named, or every ready line still to hand over but those ready from the start (a card), lose it and their `taken`. `taken`, on a delivery: the lines named (each ready and still to bring, else refused with its `lineId`), or the ready lines nobody carries (none: those others carry), get the member's `taken`; nothing new to take is harmless. `handed-over`: the lines named (any line still to hand over), or everything ready; the member's other lines lose their `taken`. A line handed over already, or not on the order, is refused (`invalidTransition` with its `lineId`). The status and the order's `taken` follow the lines. |
 | `POST /_mock/orders/<orderId>/cancel` · `/reject` `{ "reason"?: "…" }` | A member cancels, or the bar rejects (the reason is shown); paid phone payments are refunded. |
 | `POST /_mock/orders/<orderId>/pay` | An order awaiting payment: the phone's payment succeeds (fake mode only). A placed or ready one: a member takes the rest in cash. |
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |
-| `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "allowNotes"? }` | A manager's menu change, of any entry: the PATCH's fields and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
+| `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "priceLabel"?, "allowNotes"? }` | A manager's menu change, of any entry, as one `menu.entry_updated`: the PATCH's fields (`priceLabel: null` takes the label off) and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
 | `POST /_mock/venue-map` `{ "remove"?: ["<tableId>"], "rename"?: { "<tableId>": "<label>" } }` | A manager's change of the venue map: those tables go (from the list and the map; an order to one is then `unknownTable`), those are renamed (labels stay unique, 1–24 characters). Its `version` goes up by one, even with an empty body, the public stream sends `venue_map.updated`, and the answer is the new table list. Unknown ids are refused. |
 | `POST /_mock/stock/<stockItemId>` `{ "remaining": 2 }` | A manager counts a shared stock item (`SEED.stock.nestea`, `SEED.stock.redBull`): every entry linked to it shows it. |

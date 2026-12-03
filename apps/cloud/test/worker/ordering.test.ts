@@ -66,9 +66,9 @@ async function synced(): Promise<OrderingStatus> {
 /** The last PATCH body sent to an entry. */
 const lastBody = (entryId: string) => comandes.patches.filter((p) => p.url.endsWith(`/menu/entries/${entryId}`)).at(-1)?.body;
 
-/** A card entry's PATCH body: its variant's price when known, and its availability. */
-const body = (variantId: string, cents: number | null, reason: string | null) => ({
-  ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] } }),
+/** A card entry's PATCH body: its variant's price when known, with its label (comandes ADR 0013), and its availability. */
+const body = (variantId: string, cents: number | null, reason: string | null, label: string | null = null) => ({
+  ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] }, priceLabel: label }),
   availability: reason === null ? { kind: 'available' } : { kind: 'unavailable', reason },
 });
 
@@ -175,7 +175,7 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     await upload(client, 'g-patches', builder.entries.slice(0, at.get('doors')));
     expect((await putLink(ORDERING_LINK)).status).toBe(200);
     await synced();
-    expect(lastBody(IDS.normal)).toEqual(body(IDS.normalVariant, 1500, null));
+    expect(lastBody(IDS.normal)).toEqual(body(IDS.normalVariant, 1500, null, 'Des de la Quina 1'));
     expect(lastBody(IDS.especial)).toEqual(body(IDS.especialVariant, 500, null));
 
     comandes.patches = [];
@@ -187,7 +187,7 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     expect(patch?.headers.get('authorization')).toBe('Bearer csk_test_vitest');
     expect(patch?.headers.get('comandes-client')).toBe(IDS.clientKey);
     expect(patch?.headers.get('content-type')).toBe('application/json');
-    expect(patch?.body).toEqual(body(IDS.normalVariant, 1350, 'Durant la quina'));
+    expect(patch?.body).toEqual(body(IDS.normalVariant, 1350, 'Durant la quina', 'Des de la Quina 2'));
 
     // Landings and a Check inside the round send nothing; its Bingo does.
     await upload(client, 'g-patches', builder.entries.slice(at.get('intro 1'), at.get('check 1')));
@@ -196,7 +196,7 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     await upload(client, 'g-patches', builder.entries.slice(at.get('check 1'), at.get('won 1')));
     const now = await synced();
     expect(comandes.patches).toHaveLength(2);
-    expect(lastBody(IDS.normal)).toEqual(body(IDS.normalVariant, 1350, null));
+    expect(lastBody(IDS.normal)).toEqual(body(IDS.normalVariant, 1350, null, 'Des de la Quina 2'));
     expect(now.windows?.moment).toEqual({ kind: 'between', comingRound: 2 });
     expect(now.entries.map((e) => [e.cardType, e.last?.ok])).toEqual([['normal', true], ['especial', true]]);
     expect(now.event).toEqual({ ok: true, name: 'Assaig' });

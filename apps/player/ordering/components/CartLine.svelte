@@ -1,8 +1,11 @@
 <script lang="ts">
-  // One line of the Cistella (UX.md § 4.5): the sticker, the name, the picks and the note on a second line, the
+  // One line of the Cistella (UX.md § 4.5): the sticker, the line name (comandes ADR 0011: «Estrella», «Gintònic») with
+  // its price label and the picks the name doesn't say quiet after it on the same line, the note on a second line, the
   // stepper (its − at 1 removes the line: `line-remove`), the line's total, and «Canvia» on a line with choices (the
   // product page on this line). A line that can't be ordered as it is gets a red edge, its reason, and its one-tap fix
   // («Treu-ho», «Deixa'n 2», «Canvia»). A price that changed shows struck through beside the new one (`price-changed`).
+  // A card carried on past a Quina (ADR 0013: its label and price changed) glows for a few seconds and says so under
+  // its name («El teu cartró ara és des de la Quina 4, i costa menys.», `card-carried-on`) until the player orders.
   import QuantityStepper from '../../../../packages/ui/components/QuantityStepper.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
@@ -10,7 +13,7 @@
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import { haptic, tick } from '../haptics.ts';
   import type { CartLine, CartLineView } from '../logic/cart.ts';
-  import { editable, fixLabel, lineDetails, lineName, lineProblem, type LineFix, type LineProblem } from '../logic/checkout.ts';
+  import { carriedOnNote, editable, fixLabel, lineDetails, lineName, lineProblem, lineQuiet, type LineFix, type LineProblem } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
   import { O } from '../strings.ts';
 
@@ -31,8 +34,10 @@
   let { view, cart, refused, max, locked, onquantity, onfix }: Props = $props();
 
   const name = $derived(lineName(view));
+  const quiet = $derived(lineQuiet(view));
   const details = $derived(lineDetails(view));
   const problem = $derived(lineProblem(view, cart, refused));
+  const carried = $derived(problem === null ? carriedOnNote(view) : null);
   const canEdit = $derived(problem === null && editable(view.entry));
   const sticker = $derived(view.illustration !== null && view.illustration.level !== 'placeholder' ? view.illustration.illustration.url : null);
 
@@ -42,7 +47,18 @@
   }
 </script>
 
-<div class="cart-line" data-problem={problem === null ? undefined : ''} data-changed={view.previousUnitCents === null ? undefined : ''} inert={locked}>
+<div
+  class="cart-line"
+  data-problem={problem === null ? undefined : ''}
+  data-changed={view.previousUnitCents === null ? undefined : ''}
+  data-carried={carried === null ? undefined : ''}
+  data-testid="cart-line"
+  inert={locked}
+>
+  {#if carried !== null}
+    <!-- card-carried-on: the line glows orange and fades back over 4 s (a colour, no movement), again for a new label. -->
+    {#key view.relabel?.to}<span class="cart-line__glow" aria-hidden="true"></span>{/key}
+  {/if}
   <span class="cart-line__sticker">
     {#if sticker !== null}
       <StickerImage src={sticker} size="xs" loading="eager" />
@@ -51,7 +67,7 @@
     {/if}
   </span>
   <div class="cart-line__words">
-    <p class="cart-line__name">{name}</p>
+    <p class="cart-line__name">{name}{#if quiet !== ''}<span class="cart-line__quiet">&nbsp;· {quiet}</span>{/if}</p>
     {#if details !== ''}<p class="cart-line__details">{details}</p>{/if}
     {#if canEdit}
       <TextLink class="cart-line__edit" label={O.edit} onclick={() => { onfix({ kind: 'edit' }); }} />
@@ -78,6 +94,9 @@
       />
     </span>
   </div>
+  {#if carried !== null}
+    {#key carried}<p class="cart-line__carried" role="status" data-testid="cart-line-carried">{carried}</p>{/key}
+  {/if}
   {#if problem !== null}
     <p class="cart-line__problem">
       {#if problem.text !== ''}<span class="cart-line__problem-text">{problem.text}</span>{/if}
@@ -90,6 +109,8 @@
   @layer app {
     .cart-line {
       --cart-line-edge: transparent;
+      position: relative;
+      isolation: isolate;
       display: grid;
       grid-template-columns: 2.75rem minmax(0, 1fr) auto;
       column-gap: var(--space-3);
@@ -98,6 +119,47 @@
       padding: var(--space-2) var(--space-3);
       border-inline-start: 4px solid var(--cart-line-edge);
       border-radius: var(--radius-sm);
+    }
+
+    .cart-line[data-carried] {
+      --cart-line-edge: var(--color-orange);
+    }
+
+    /* card-carried-on: an orange wash behind the line that fades back to the night (colour only, so it runs with
+       reduced motion too; the note and the edge stay). */
+    .cart-line__glow {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: rgb(255 130 0 / 0.22);
+      opacity: 0;
+      animation: cart-line-glow 4s var(--ease-out);
+      pointer-events: none;
+    }
+
+    @keyframes cart-line-glow {
+      0%,
+      30% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    .cart-line__quiet {
+      color: var(--color-text-muted);
+      font-weight: 800;
+    }
+
+    .cart-line__carried {
+      grid-column: 2 / -1;
+      margin: 0;
+      color: var(--color-orange);
+      font-size: 0.875rem;
+      font-weight: 800;
+      text-wrap: pretty;
     }
 
     .cart-line[data-problem] {

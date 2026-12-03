@@ -18,7 +18,22 @@ export type { EventStreamTuning } from './sse.ts';
 export { CUSTOMER_PROOF_PATTERN, customerProof, verifyCustomerProof } from './customer-proof.ts';
 export { resolveIllustration } from './illustration.ts';
 export type { IllustratedEntry, IllustrationPick, ResolvedIllustration } from './illustration.ts';
-export { fromPriceCents, priceCart, priceLine, showsVariants } from './pricing.ts';
+export { fromPriceCents, priceCart, priceLine, relabelledLines, showsVariants } from './pricing.ts';
+export { countedLineName, lineNameFor, orderLineName, resolveLineName, suggestPlural } from './line-name.ts';
+export type { LineNameLevel, NamedEntry, NameableLine, PickName } from './line-name.ts';
+export {
+  activeLines,
+  isLineHandedOver,
+  isLineReady,
+  latestTaken,
+  lineStage,
+  linesTakenBy,
+  linesToBring,
+  linesToHandOver,
+  linesToTake,
+  withTakenLines,
+} from './order-stage.ts';
+export type { LineStage } from './order-stage.ts';
 export type { Priced, PricedCart, PricedLine, PricingProblem } from './pricing.ts';
 export { canPayAtHandover, checkAdd, isOnSale, openUnpaidBalances, orderingBlock } from './availability.ts';
 export type { AddBlock, AddCheck, AddRequest, OrderingBlock } from './availability.ts';
@@ -33,9 +48,11 @@ export {
   AvailabilityInputSchema,
   CUSTOMER_ORDER_EVENT_TYPES,
   CustomerStreamEventSchema,
+  EVENT_LOG_TYPES,
   isCustomerToken,
   isTableId,
   LIMITS,
+  MAX_PRICE_LABEL_LENGTH,
   MenuEntryPatchSchema,
   MenuEntrySchema,
   MenuSchema,
@@ -80,8 +97,10 @@ export type {
   Illustration,
   IssuedCustomer,
   KnownProblemCode,
+  EventLogType,
   Landmark,
   LineHandover,
+  LineName,
   Menu,
   MenuCombination,
   MenuEntry,
@@ -95,6 +114,7 @@ export type {
   OnlinePayment,
   Order,
   OrderCreated,
+  OrderChange,
   OrderCreateInput,
   OrderLine,
   OrderLineInput,
@@ -107,6 +127,7 @@ export type {
   PaymentChoice,
   PaymentState,
   PickedOption,
+  PriceChangedLine,
   Problem,
   ProblemCode,
   PublicEvent,
@@ -117,6 +138,7 @@ export type {
   SelectionIssue,
   StockLink,
   TableSummary,
+  Taken,
   Tables,
   UnpaidOrderLimits,
   ValidationIssue,

@@ -26,7 +26,7 @@
   import { refuse } from '../components/refuse.ts';
   import { stickerSrc } from '../components/sticker.ts';
   import { haptic, tick as iphoneTick } from '../haptics.ts';
-  import { rowState } from '../logic/menu-rows.ts';
+  import { entryTitle, rowState } from '../logic/menu-rows.ts';
   import { euro } from '../logic/money.ts';
   import {
     allInCart,
@@ -257,7 +257,7 @@
 
     <div class="product__head">
       <div class="product__name">
-        <span>{entry.name}</span>
+        <span>{entry.name}{#if entryTitle(entry).quiet !== null}<span class="product__label" data-testid="price-label">&nbsp;· {entryTitle(entry).quiet}</span>{/if}</span>
         {#if entry.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
         <span class="product__price"><RollingNumber value={euro(unit)} font="body" size="m" /></span>
       </div>
@@ -361,6 +361,12 @@
 
     .product__price {
       margin-inline-start: auto;
+    }
+
+    .product__label {
+      color: var(--color-text-soft);
+      font-size: var(--text-md);
+      font-weight: 800;
     }
 
     .product__description {

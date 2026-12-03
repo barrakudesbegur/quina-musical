@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { replayJournal, type CardTypePrice, type GameRecord } from '@quina/protocol';
-import { saleMoment, saleWindows, type SaleWindow } from '../../src/ordering/sale-windows.ts';
+import { regularQuinaFrom, saleMoment, saleWindows, type SaleWindow } from '../../src/ordering/sale-windows.ts';
 import { SALE_REASONS } from '../../src/ordering/strings.ts';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { NIGHT_PLAN, nightJournal } from '../support/night-plan.ts';
@@ -38,7 +38,7 @@ const playing = (cents: number | null, priceRound: number | null): Partial<SaleW
   priceCents: cents,
   priceRound,
 });
-const noneLeft: Partial<SaleWindow> = { why: 'noRoundsLeft', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null };
+const noneLeft: Partial<SaleWindow> = { why: 'noRoundsLeft', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null, priceLabel: null };
 
 function expectWindows(name: string, expected: { normal: Partial<SaleWindow>; especial: Partial<SaleWindow> }): void {
   const got = windowsAt(recordAt(name));
@@ -101,9 +101,52 @@ describe('the sale windows through the 2026 night (D192, D403)', () => {
   });
 
   it('after the night (the end screen): both off sale', () => {
-    const over = { why: 'over', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null } as const;
+    const over = { why: 'over', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null, priceLabel: null } as const;
     expectWindows('end', { normal: over, especial: over });
     assert.deepEqual(saleMoment(recordAt('end')), { kind: 'over' });
+  });
+});
+
+describe('the price label (comandes ADR 0013): «Des de la Quina N», N the first regular Quina the price is for', () => {
+  /** The normal card's price and label at a checkpoint. */
+  const normalAt = (name: string) => {
+    const { normal } = windowsAt(recordAt(name));
+    return [normal.priceCents, normal.priceLabel];
+  };
+
+  it('before the night: Quina 1’s 15 €; after Quina 2 is won: Quina 3’s 12 €; during a Quina, the next one’s', () => {
+    assert.deepEqual(normalAt('doors'), [1500, 'Des de la Quina 1']);
+    assert.deepEqual(windowsAt(null).normal.priceLabel, 'Des de la Quina 1');
+    assert.deepEqual(normalAt('won 2'), [1200, 'Des de la Quina 3']);
+    assert.deepEqual(normalAt('break 2'), [1200, 'Des de la Quina 3']);
+    // Off sale while Quina 3 plays, its price and label already Quina 4's (what it sells at once Quina 3 is won).
+    assert.deepEqual(normalAt('play 3'), [1050, 'Des de la Quina 4']);
+  });
+
+  it('counts the regular Quines only: from Quina 5’s Break through the Desgraciat and the Descans it is Quina 6 (round 7)', () => {
+    for (const name of ['break 5', 'intro 6', 'play 6', 'won 6', 'break 6']) assert.deepEqual(normalAt(name), [750, 'Des de la Quina 6'], name);
+    assert.deepEqual(normalAt('break 7'), [600, 'Des de la Quina 7']);
+    assert.deepEqual(normalAt('break 10'), [150, 'Des de la Quina 10']);
+    assert.equal(regularQuinaFrom(NIGHT_PLAN, 7, 'normal'), 6);
+    assert.equal(regularQuinaFrom(NIGHT_PLAN, 12, 'normal'), null);
+  });
+
+  it('none with no price: during Quina 10 and after it, and after the night', () => {
+    for (const name of ['play 11', 'won 11', 'intro 12', 'end']) assert.deepEqual(normalAt(name), [null, null], name);
+  });
+
+  it('the especial card: none, for its fixed price, all night', () => {
+    for (const name of ['doors', 'play 3', 'break 5', 'won 6', 'break 11', 'play 12', 'end']) assert.equal(windowsAt(recordAt(name)).especial.priceLabel, null, name);
+    assert.equal(windowsAt(recordAt('doors')).especial.priceCents, 500);
+  });
+
+  it('a price by the regular rounds whatever the type: none without a regular round of it left, none without a price', () => {
+    // A type with no price rule reads as per regular round (card-types.json's default).
+    const prices = new Map<string, CardTypePrice>([['normal', { priceCents: 150 }], ['especial', { priceCents: 500 }]]);
+    const [normal, especial] = saleWindows({ plan: NIGHT_PLAN, record: recordAt('break 5'), cardTypes: TYPES, prices }).windows;
+    assert.equal(normal?.priceLabel, 'Des de la Quina 6');
+    // The especial card plays no regular Quina (its price would be 5 € × 5): no Quina to say.
+    assert.equal(especial?.priceLabel, null);
   });
 });
 
@@ -175,7 +218,7 @@ describe('the boundary’s edges', () => {
 
   it('a type with no price in card-types.json: its availability still, with no price', () => {
     const [normal, especial] = saleWindows({ plan, record: null, cardTypes: TYPES, prices: new Map([['especial', { priceCents: null }]]) }).windows;
-    assert.deepEqual(normal, { cardType: 'normal', why: 'onSale', availability: { kind: 'available' }, priceRound: 1, priceCents: null });
+    assert.deepEqual(normal, { cardType: 'normal', why: 'onSale', availability: { kind: 'available' }, priceRound: 1, priceCents: null, priceLabel: null });
     assert.equal(especial?.priceCents, null);
   });
 

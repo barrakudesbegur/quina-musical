@@ -200,6 +200,7 @@ wallet's sheet shows the failure and closes; nothing was charged (the order was 
 | Code | Where it shows | What the player sees | What they do |
 |---|---|---|---|
 | `priceChanged` (with `total`) | A red-edged Notice at the top of the Cistella, and each changed line | «Han canviat els preus. Revisa-ho.» The menu is fetched again; each changed line shows its old price struck through and the new one ticking in (`price-changed`); the total ticks to the new one; the button reads the new total | Tap the button again (1 tap, + the wallet's) |
+| `priceChanged` with `lines` (a price label changed since the line showed it: comandes ADR 0013, 6aebd48) | The Notice, and the line | «Cartró normal: ara és des de la Quina 4. Revisa-ho.» (the line's entry and its label now; without a label now, as the row above). The menu is fetched again; the card's line carries on with its new label and price, glowing with its note (§ 3.11, `card-carried-on`) | Tap the button again |
 | `soldOut` (with `remaining`) | The line, red-edged, and a Notice | `remaining > 0`: «Cervesa: en queden 2», with a one-tap «Deixa'n 2» on the line. `0`: «Cervesa: s'ha esgotat», the line greyed with «Treu-ho». The menu row shows «Esgotat» or «Queden 2» | One tap fixes the line, then order again |
 | `soldOut` with `variantId`, `optionSoldOut` (shared stock: comandes d31d68b) | The first line with that variant or option, red-edged, and a Notice | A variant's stock item ran short (Refresc · Nestea): «Nestea: en queden 2» with «Deixa'n 2», or «Nestea: s'ha esgotat» with «Canvia» (another variant). An option's (a Combinat's Nestea, `remaining` sent): the same with the option's name; sold out by hand: «Canvia». The line keeps it at once, even when the menu read again doesn't say how many are left (it says only from 5 down); the stream's `soldOut` and `remaining` keep the menu's chips true | One tap fixes the line, then order again |
 | `orderingPaused` | A Notice at the top of every bar page, and the button | «La barra està plena. Torna-ho a provar d'aquí a uns minuts.» The button disables: «Ara no es pot demanar». The cart is kept. When the public stream says ordering resumed, the Notice turns green, «Ja pots demanar!», and the button lights up with a pop (`ordering-resumed`) | Wait; nothing to tap |
@@ -263,7 +264,7 @@ From the customer stream (`GET /events/{id}/customers/me/stream`) while the app 
 | `placed` | «Rebuda» step filled; the current step's segment pans stripes (an "on" state: the bar is preparing it) | The badge's orange ring runs | (the `paid` / `placed` cue at the order) |
 | `ready` (pickup) | «Llesta!» stamps in green, «Passa a la barra i digues el 23» | The corner badge turns green with ✓, the disc kicks, the ready pill rises: «La 23 és llesta! · Passa a la barra» | `orderReady` (ding-dong); Android 40-80-40-80-160 |
 | `ready` (delivery) | «Llesta!», «Te la portaran» | Same pill: «La 23 és llesta! · Te la portaran» | Same |
-| `taken` (delivery, `takenAt`) | «De camí», «Arriba a la taula B3» (or «Arriba ara» for a typed place) | The pill reads «La 23 és de camí» | The soft `cue` blip; no buzz |
+| `taken` (delivery: the lines a member carries, each with its own `taken`; comandes ADR 0012, 6aebd48) | «De camí», «Arriba a la taula B3» (or «Arriba ara» for a typed place), once every line still to come is carried. A line that got ready after the take waits at the bar, «Llest», and the page shows the parts (§ 4.7.1) | The pill reads «La 23 és de camí» (or «De camí: Estrella» for a part) | The soft `cue` blip; no buzz |
 | `handedOver` | «Lliurada» (or «Recollida») with ✓ on every step; the page stays | The pill and the badge go (`corner-badge` out) | None |
 | `ready` → `placed` (a station undid it) | The step goes back, «Rebuda» | The pill goes; the badge returns to orange | None |
 
@@ -303,8 +304,18 @@ while a round of its type is played, and its price for the coming round otherwis
   a pop.
 - **In the cart when it turns unavailable:** the line greys with «Ara no es ven: treu-ho per demanar» and a one-tap
   «Treu-ho». The button disables until it's gone: «Treu el cartró per demanar».
-- **Its price changes while in the cart** (the round changed): the line shows the old price struck and the new one;
-  a Notice: «El preu del cartró ha canviat.»
+- **Its price label:** each card entry carries «Des de la Quina N» (comandes ADR 0013; the user's words, 3 Dec), N the
+  first regular Quina the card plays, set by the cloud in the same PATCH as its price (the special card has none until
+  U26 decides its rounds). The Menú row, the product page, the Cistella line and the Order page show it after the
+  card's name, quiet: «Cartró normal · Des de la Quina 3». Each order line sends the label it showed
+  (`expectedPriceLabel`), so a label that changed since is refused, never sold at the wrong one (§ 3.4).
+- **A card left in the cart carries on** (the user, 3 Dec: it "carries on to the next Quinas with the new label and
+  lower price"): during the Quina it stays «Ara no es ven» (above); once the Quina is over its line orders again with
+  the new label and price: the old price struck, the new one, an orange edge, and under its name «El teu cartró ara és
+  des de la Quina 4, i costa menys.» («…, i costa més.» or no price words when it didn't drop; `role="status"`). The
+  line glows orange and fades back over 4 s (`card-carried-on`: a colour, so it runs with reduced motion too). The
+  note stays until the player orders; no red Notice for it (it's good news). Any other line whose price changed still
+  shows «El preu del cartró ha canviat.» / «Han canviat els preus.»
 - **After the handover:** the Order page of an order with a card line offers «Afegeix el cartró», a link under the
   card's line (no sub-line: the user, 3 Dec, "remove the description"). It opens «Afegir cartró» with the camera (`qr-scan`), stacked over the bar
   drawer **(Q8)**. (Card numbers sold through orders are still typed by the tech as ranges, D401.)
@@ -370,7 +381,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ (Cartrons)(Begudes)(Cerveses)(Menjar)│  ← category chips, sticky, scroll-spy
 │ CARTRONS                              │
 │ ┌──────────────────────────────────┐ │
-│ │ [🎫] Cartró normal       7,50 € (+)│ │
+│ │ [🎫] Cartró normal · Des de la Quina 3│  ← the price label after the name, quiet
+│ │                          7,50 € (+)│ │
 │ │      (Durant la quina)    faded  ⊘│ │  ← unavailable: reason chip, + disabled
 │ ├──────────────────────────────────┤ │
 │ │ [🎫] Cartró especial     5,00 € (+)│ │
@@ -393,7 +405,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   a tap scrolls to the section, and the chip follows the scroll: `menu-scrollspy`).
 - **The +18 notice:** one line under the first section with alcohol: «+18 · No venem alcohol a menors.» Every entry
   with `alcohol` carries a small «+18» chip.
-- **A row** (ProductRow, COMPONENTS.md): the sticker (56 px), the name, the description (one line, if any), the
+- **A row** (ProductRow, COMPONENTS.md): the sticker (56 px), the name (a card's price label after it, quiet: «Cartró
+  normal · Des de la Quina 3», comandes ADR 0013, § 3.11), the description (one line, if any), the
   price («des de 7,00 €» when choices change it), the chips, and its control:
   - no required choice: «+» (orange, 44 px), then the stepper «− n +» once in the cart;
   - a required choice: «Tria ▸», which pushes the Product page; with some already in the cart, a count chip «2».
@@ -480,10 +493,14 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ━━━━                           ‹  ✕  │
 │ CISTELLA                             │
 │ ┌──────────────────────────────────┐ │
-│ │[🍺] Cervesa          ( − 2 + ) 6,00 €│
-│ │[🍹] Combinat         ( − 1 + ) 8,00 €│
-│ │     Gin · Red Bull · «sense gel»   │ │
+│ │[🍺] Estrella         ( − 2 + ) 5,00 €│
+│ │[🍹] Combinat de rom · Red Bull  8,00 €│  ← the line name, quiet what it doesn't say
+│ │     «sense gel»        ( − 1 + )   │ │
 │ │     Canvia                         │ │
+│ │[🎫] Cartró normal · Des de la Quina 4│  ← carried on past a Quina: orange edge,
+│ │            ~~7,50 €~~ 6,00 € (−1+)│ │     the wash (`card-carried-on`), the note
+│ │  El teu cartró ara és des de la    │ │
+│ │  Quina 4, i costa menys.           │ │
 │ └──────────────────────────────────┘ │
 │ COM T'HO DONEM?                      │
 │ ╭──────────────────────────────────╮ │
@@ -513,7 +530,11 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 ╰──────────────────────────────────────╯
 ```
 
-- **Lines:** sticker (40 px), name, picks and note on a second line, the stepper, the line total. «Canvia» on a line
+- **Lines:** sticker (40 px), the line name (comandes ADR 0011: «Estrella», «Gintònic», «Combinat de rom»: the pick
+  as comandes names it, `resolveLineName` on the menu and the picks) with, quiet after it on the same line, a card's
+  price label and the picks the name doesn't say («Combinat de rom · Fanta Taronja», «Cartró normal · Des de la Quina
+  3»), the note on a second line, the stepper, the line total. A card carried on past a Quina says so under its name
+  (§ 3.11). «Canvia» on a line
   with choices pushes the Product page in edit mode. The stepper's − at 1 removes the line (`line-remove`); an undo
   Toast isn't needed: «+» on the menu puts it back in one tap.
 - **Com t'ho donem?** (Q12's (a), the user, 1 Dec) Two RadioCards: «Te la portem» (the table icon; chosen first, Q4)
@@ -620,9 +641,9 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ Passa a la barra i digues el 23.     │  ← role=status
 │ ┌ 🔔 Avisa'm quan sigui llesta  [◯ ] ┐│  ← Switch (§ 9)
 │ HAS DEMANAT                          │  ← small labels: the text face (§ 1.8)
-│ [🍺] 2 × Cervesa (+18)        6,00 € │  ← the product's sticker; the menu's «+18» chip on an alcohol line
-│ [🍹] 1 × Combinat (+18)       8,00 € │
-│      Gin · Red Bull                  │
+│ [🍺] 2 Estrelles (+18)        5,00 € │  ← the product's sticker; the menu's «+18» chip on an alcohol line
+│ [🍹] Combinat de rom · Red Bull (+18) 8,00 €│  ← one line: the line name, quiet what it doesn't say
+│ [🎫] Cartró normal · Des de la Quina 3 7,50 €│  ← a card's price label, as it was sold
 │  Total                       14,00 € │
 │  A la taula B3 · A nom de Pere      │
 │   Cancel·la la comanda               │  ← red TextLink, until ready
@@ -637,13 +658,19 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 | `placed` | «Comanda 23» | Rebuda ● (current, stripes panning) | «La barra ja la prepara.» | «Avisa'm», «Cancel·la la comanda» |
 | `ready`, pickup | «Comanda 23» | Llesta ● | «Llesta! Passa a la barra i digues el 23.» | «Avisa'm» hidden (it's here) |
 | `ready`, delivery | | Llesta ● | «Llesta! Te la portaran.» | — |
-| `ready` + `takenAt` | | De camí ● | «De camí: arriba a la taula B3.» | — |
+| `ready`, every line still to come carried (each line's own `taken`, comandes ADR 0012) | | De camí ● | «De camí: arriba a la taula B3.» | — |
 | `handedOver` | | all ✓ | «Lliurada.» / «Recollida.» | «Repeteix»; «Afegeix el cartró», a link under the card's line (§ 3.11) |
 | `cancelled` | | greyed, stamped | «Cancel·lada. L'has cancel·lada tu.» or «La barra diu: …» | «Torna a demanar» |
 | `expired` | | greyed | «Caducada. No s'ha pagat a temps. No t'hem cobrat res.» | «Torna a demanar» |
 
 - **Payment chip:** «Pagada» (green), «Per pagar · 14,00 €» (orange), «Retornada» (slate, after a refund),
   «Part retornada» (a partial refund, e.g. an ID check that removed a line).
+- **One line per order line** (comandes ADR 0011, 6aebd48; the user, 3 Dec: "this way the uis that show order items,
+  can be just 1 line"): its count and line name as comandes kept it («Estrella», «2 Estrelles», «Bikini de pernil»;
+  a name with no plural of its own «2 × Patates xips»), then, quiet on the same line, a card's price label and the
+  picks the name doesn't say («Des de la Quina 3», «Fanta Taronja»); the note, in «», under it. A line from a comandes
+  before line names reads by its product, its picks quiet after it. «Ara»'s card, «Abans» and the reorder strip list
+  the lines the same way («2 Estrelles · Gintònic»).
 - **A removed line** (ID check failed, `idCheckFailed`): struck through, with «Treta: no s'ha pogut comprovar l'edat».
 - **Stickers on every line:** each line shows the illustration it was ordered with (the line's `illustration`
   snapshot; the placeholder sticker without one), with the StickerImage the menu and «Ara»'s card use, `xs` (40 px),
@@ -691,17 +718,23 @@ statuses, NN/g's "latest update first"). The logic is `logic/line-progress.ts` (
 
   | Missing | Chip |
   |---|---|
-  | One kind, one unit | «Falta 1 Bikini» |
-  | One kind, more units | «Falten 2 Estrelles»; «Falten 2 × Birra» while names have no plural |
+  | One kind, one unit | «Falta 1 Estrella», «Falta 1 Bikini de pernil» |
+  | One kind, more units | «Falten 2 Estrelles»; a name with no plural of its own «Falten 2 × Patates xips» |
   | Several kinds | «Falten 3 productes» |
 
-  The names are comandes's line names (ADR 0011: `LineName = { one, other }`, written by `countedLineName` and
-  `lineNameFor`, mirrored in logic/line-name.ts). They aren't on the wire yet, so a line is named by its product with
-  no plural of its own (`{ one: productName, other: productName }`), as comandes writes such a name: «2 × Birra».
-  `lineNameOf` is the one place the wire's `lineName` replaces it.
+  The names are comandes's line names (ADR 0011, 6aebd48: each line's `lineName = { one, other }`, written by
+  `countedLineName` and `lineNameFor`, mirrored in packages/comandes/line-name.ts; logic/line-name.ts `lineNameOf`
+  reads it). A line from a comandes before line names is named by its product with no plural of its own, as comandes
+  writes such a name: «2 × Birra».
 - **The status** becomes a headline (the newest thing) and a sub-line (what's still to come), both in the
-  `role="status"`. Colon forms, so nothing agrees with a product's gender (comandes doesn't send it). Names, not
-  counts, each once, as the menu spells them; past two, «Birra i 2 més». The payment chip stays as it is.
+  `role="status"`. Colon forms, so nothing agrees with a product's gender (comandes doesn't send it). Line names, not
+  counts, each once, the plural for more than one («Llest: Estrella», «De camí: Estrelles», «Es prepara: Bikini de
+  pernil»); past two, «Estrella i 2 més». The tables below use the product names of before line names; the words
+  around them are the same. The payment chip stays as it is.
+- **On its way** is per line (comandes ADR 0012, 6aebd48: members take lines, not orders): only a line a member
+  carries (its own `taken`) is in «De camí». A line that got ready after the take is in «Llest», waiting at the bar,
+  and the order is «De camí» as a whole only while every line still to come is carried. A line handed over keeps its
+  `taken` as who brought it: logic/line-progress.ts reads «Ja ho tens» first.
 - **«Afegeix el cartró»** shows under the card line in «Ja ho tens» as soon as that line is the player's, while the
   rest is still to come; on an order handed over whole, under its card line too (§ 4.7: a link, no sub-line).
 - **Cancel:** once any line is the player's, the link goes and a muted line says «Ja tens una part: ja no es pot
@@ -1059,8 +1092,12 @@ its product page and its lines on the Order page (§ 4.7).
 - **An order in parts** (comandes ADR 0010, § 4.7.1; built by apps/cloud/src/ordering/order-parts.ts, words in
   packages/protocol/order-push.ts `ORDER_PUSH_STRINGS`): one notification per order (`tag: order-<id>`). A push
   **rings** (`renotify: true`) only when the player has to do something or look up; otherwise it's **quiet**
-  (`renotify: false`, `silent: true`) and only brings the notification already shown up to date. Products named, never
-  counted («Cervesa», «Cervesa i Bikini», «Cervesa i 2 més»); with no number yet, «La teva comanda» for «La 23».
+  (`renotify: false`, `silent: true`) and only brings the notification already shown up to date. Lines named by their
+  line names with their counts (comandes ADR 0011, 6aebd48: `countedLineName`, lines with the same name counted
+  together: «2 Estrelles», «Estrella i Bikini de pernil», «Estrella i 2 més»; a line from an older comandes by its
+  product); with no number yet, «La teva comanda» for «La 23». The tables below use the product names of before line
+  names. The cloud decides from the order it reads (with the `csk_`), each webhook's `data.change` routing it
+  (`order.payment_updated` alone is skipped), and «De camí» from each line's own `taken` (ADR 0012), never the order's.
 
 | Event | Push | Title | Body | Ring |
 |---|---|---|---|---|

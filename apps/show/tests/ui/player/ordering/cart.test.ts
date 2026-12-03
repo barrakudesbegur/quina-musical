@@ -32,7 +32,7 @@ test('adding: a new line, then the same picks (in any order, same note) merge in
   let cart = added([], combinat, gintonic, 1, 500, 'l1');
   cart = added(cart, combinat, { ...gintonic, optionIds: ['opt_gin', 'opt_tonica'] }, 2, 500, 'l2');
   assert.equal(cart.length, 1);
-  assert.deepEqual(cart[0], { id: 'l1', menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_gin', 'opt_tonica'], quantity: 3, note: null, seenUnitCents: 500 });
+  assert.deepEqual(cart[0], { id: 'l1', menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_gin', 'opt_tonica'], quantity: 3, note: null, seenUnitCents: 500, seenPriceLabel: null });
   cart = added(cart, combinat, { ...gintonic, note: '  sense   gel ' }, 1, 500, 'l3');
   assert.equal(cart.length, 2, 'another note is another line');
   assert.equal(cart[1]?.note, 'sense gel');
@@ -77,7 +77,7 @@ test('editing a line («Desa»): its picks replaced, merged into an identical li
   );
   const alone = replaceLine(cart, 'b', combinat, { ...gintonic, optionIds: ['opt_rom', 'opt_redbull'] }, 1, 600, entryOf);
   assert.ok(alone.ok);
-  assert.deepEqual(alone.cart[1], { id: 'b', menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_redbull', 'opt_rom'], quantity: 1, note: null, seenUnitCents: 600 });
+  assert.deepEqual(alone.cart[1], { id: 'b', menuEntryId: combinat.id, variantId: 'var_combinat', optionIds: ['opt_redbull', 'opt_rom'], quantity: 1, note: null, seenUnitCents: 600, seenPriceLabel: null });
 });
 
 test('reconciled with the menu: prices, the total, comandes order lines', () => {
@@ -95,8 +95,60 @@ test('reconciled with the menu: prices, the total, comandes order lines', () => 
       [600, 600, null],
     ],
   );
-  assert.deepEqual(view.order, orderLines(cart));
+  assert.deepEqual(
+    view.order,
+    orderLines(cart).map((line) => ({ ...line, expectedPriceLabel: null })),
+    'each line sends the label it shows (none here), so comandes checks it (ADR 0013)',
+  );
+  assert.deepEqual(
+    view.lines.map((l) => [l.lineName, l.otherPicks]),
+    [
+      [{ one: 'Cervesa', other: 'Cervesa' }, []],
+      [{ one: 'Combinat', other: 'Combinat' }, ['Gin', 'Red Bull']],
+    ],
+    'named as comandes names the pick (no line names on this menu: the product, its picks after it)',
+  );
   assert.equal(reconcileCart([], MENU, CARDS), EMPTY_CART_VIEW);
+});
+
+test('a card left in the cart while a Quina is played carries on: off sale during it, then its new label and lower price, until ordered', () => {
+  const card = { menuEntryId: cartro.id, variantId: 'var_cartro_normal', optionIds: [] };
+  const labelled = (priceLabel: string, priceCents: number) =>
+    menuOf({ ...cartro, priceLabel, variants: cartro.variants.map((v) => (v.id === 'var_cartro_normal' ? { ...v, priceCents } : v)) });
+  const before = labelled('Des de la Quina 3', 750);
+  const cart = added([], before.entries[0] ?? cartro, card, 1, 750, 'k');
+  assert.equal(cart[0]?.seenPriceLabel, 'Des de la Quina 3');
+  const seen = reconcileCart(cart, before, CARDS);
+  assert.deepEqual([seen.lines[0]?.priceLabel, seen.lines[0]?.relabel], ['Des de la Quina 3', null]);
+  assert.equal(seen.order[0]?.expectedPriceLabel, 'Des de la Quina 3');
+
+  // During the Quina: off sale, as before («Ara no es ven»), no note yet.
+  const during = menuOf({ ...cartro, priceLabel: 'Des de la Quina 3', availability: { kind: 'unavailable', reason: 'Durant la quina' } });
+  const off = reconcileCart(cart, during, CARDS);
+  assert.deepEqual([off.lines[0]?.issue, off.lines[0]?.relabel, off.cardIssue], [{ kind: 'unavailable', reason: 'Durant la quina' }, null, true]);
+
+  // After it: on sale from the next Quina, cheaper; the line says so and orders at the new label and price.
+  const after = labelled('Des de la Quina 4', 600);
+  const carried = reconcileCart(cart, after, CARDS);
+  const line = carried.lines[0];
+  assert.deepEqual([line?.issue, line?.unitCents, line?.previousUnitCents, line?.priceLabel], [null, 600, 750, 'Des de la Quina 4']);
+  assert.deepEqual(line?.relabel, { from: 'Des de la Quina 3', to: 'Des de la Quina 4', price: 'lower' });
+  assert.deepEqual([carried.orderable, carried.cardIssue, carried.totalCents], [true, false, 600]);
+  assert.equal(carried.order[0]?.expectedPriceLabel, 'Des de la Quina 4');
+
+  // Ordering acknowledges it: the note and the struck price go.
+  const acknowledged = acknowledgePrices(cart, carried);
+  assert.deepEqual([acknowledged[0]?.seenUnitCents, acknowledged[0]?.seenPriceLabel], [600, 'Des de la Quina 4']);
+  const done = reconcileCart(acknowledged, after, CARDS).lines[0];
+  assert.deepEqual([done?.relabel, done?.previousUnitCents], [null, null]);
+});
+
+test('a line kept before price labels counts the label it finds as seen', () => {
+  const { seenPriceLabel: _none, ...old } = { id: 'k', menuEntryId: cartro.id, variantId: 'var_cartro_normal', optionIds: [], quantity: 1, note: null, seenUnitCents: 750, seenPriceLabel: null };
+  assert.equal(isCartLine(old), true);
+  const view = reconcileCart([old], menuOf({ ...cartro, priceLabel: 'Des de la Quina 2' }), CARDS);
+  assert.equal(view.lines[0]?.relabel, null);
+  assert.equal(isCartLine({ ...old, seenPriceLabel: 7 }), false);
 });
 
 test('a price change updates the total and is shown beside the price seen, until acknowledged', () => {

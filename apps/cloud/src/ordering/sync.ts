@@ -10,9 +10,13 @@ import { ORDERING } from './config.ts';
 import type { OrderingLink } from './link.ts';
 import type { SaleAvailability, SaleWindow } from './sale-windows.ts';
 
-/** What a card entry should say: its price (null: none known, so none is sent) and its availability. */
+/**
+ * What a card entry should say: its price (null: none known, so none is sent), the price's label (comandes ADR 0013:
+ * sent with the price, null takes it off) and its availability.
+ */
 export interface PatchValues {
   priceCents: number | null;
+  priceLabel: string | null;
   availability: SaleAvailability;
 }
 
@@ -62,20 +66,22 @@ export function wantedPatches(link: OrderingLink, windows: readonly SaleWindow[]
     out.push({
       cardType,
       target: { apiBase: link.apiBase, eventId: link.eventId, entryId: link.cardEntries[cardType] },
-      values: { priceCents: window.priceCents, availability: window.availability },
+      values: { priceCents: window.priceCents, priceLabel: window.priceLabel, availability: window.availability },
     });
   }
   return out;
 }
 
 /**
- * The PATCH body for these values: the price, for each of the entry's variants (a card entry has one), only when one is
- * known; a field without a value is left out (comandes's contract has no nulls).
+ * The PATCH body for these values: the price, for each of the entry's variants (a card entry has one), and with it its
+ * label (ADR 0013: «Des de la Quina 3», or null to take one off), only when a price is known; without one, the entry's
+ * price and label are left as they are (comandes's contract has no null price), and only its availability is sent.
+ * Absolute values, so sending them again changes nothing.
  */
 export function patchBody(values: PatchValues, variantIds: readonly string[]): MenuEntryPatch {
   const priceCents = values.priceCents;
   if (priceCents === null || variantIds.length === 0) return { availability: values.availability };
-  return { prices: { variants: variantIds.map((variantId) => ({ variantId, priceCents })) }, availability: values.availability };
+  return { prices: { variants: variantIds.map((variantId) => ({ variantId, priceCents })) }, priceLabel: values.priceLabel, availability: values.availability };
 }
 
 /** The wanted patches comandes doesn't have yet: never taken, or taken for another entry or with other values. */
@@ -149,12 +155,13 @@ export function retryDelayMs(attempt: number, random: () => number, retryAfterMs
 export const withoutRetry = (state: SyncState): SyncState => ({ ...state, retry: null });
 
 const key = (target: EntryTarget, values: PatchValues): string =>
-  JSON.stringify([target.apiBase, target.eventId, target.entryId, values.priceCents, values.availability.kind, values.availability.kind === 'unavailable' ? values.availability.reason : null]);
+  JSON.stringify([target.apiBase, target.eventId, target.entryId, values.priceCents, values.priceLabel, values.availability.kind, values.availability.kind === 'unavailable' ? values.availability.reason : null]);
 
 // ---- the `sync` row, read back (the GameRoom's SQLite: a validated boundary) ----------------------------------------
 
 const Availability = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('available') }), z.strictObject({ kind: z.literal('unavailable'), reason: z.string() })]);
-const Values = z.strictObject({ priceCents: z.number().int().nonnegative().nullable(), availability: Availability });
+// A row kept before price labels has none: read as null, so the label differs from the wanted one and goes out once.
+const Values = z.strictObject({ priceCents: z.number().int().nonnegative().nullable(), priceLabel: z.string().nullable().default(null), availability: Availability });
 const Target = z.strictObject({ apiBase: z.string(), eventId: z.string(), entryId: z.string() });
 export const EntryResultSchema = z.strictObject({
   atMs: z.number(),

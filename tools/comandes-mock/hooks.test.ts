@@ -1,6 +1,6 @@
 // The mock's webhooks to a local receiver (signed with packages/comandes/webhooks.ts, checked with its verifier, and
-// read with the client's WebhookPayloadSchema), retried after a failure, in seq order. Stripe test mode is
-// stripe-mode.test.ts's.
+// read with the client's WebhookPayloadSchema), retried after a failure, in seq order, each order webhook with its
+// `change` (comandes 6aebd48). Stripe test mode is stripe-mode.test.ts's.
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage } from 'node:http';
 import { test } from 'node:test';
@@ -140,8 +140,8 @@ test('webhooks for parts (comandes ADR 0010): a part ready or handed over is ord
         order: { lines: [pick('Aigua'), pick('Birra')], handover: { kind: 'pickup' }, paymentChoice: 'atHandover', expectedTotalCents: 400 },
       }),
     );
-    const aigua = created.order.lines[0];
-    assert.ok(aigua?.kind === 'menuEntry');
+    const [aigua, birra] = created.order.lines;
+    assert.ok(aigua?.kind === 'menuEntry' && birra?.kind === 'menuEntry');
     const step = (name: string, body: unknown = {}) =>
       fetch(`${mock.origin}/_mock/orders/${created.order.id}/${name}`, { method: 'POST', body: JSON.stringify(body) });
     await step('ready', { lineIds: [aigua.id] });
@@ -162,6 +162,77 @@ test('webhooks for parts (comandes ADR 0010): a part ready or handed over is ord
         ['order.handed_over', 'handedOver'],
       ],
     );
+    // What changed: the event-log entry behind each, and the lines it touched (every line for a new order).
+    assert.deepEqual(
+      payloads.slice(1).map((payload) => ('data' in payload && 'change' in payload.data ? payload.data.change : null)),
+      [
+        { type: 'order.placed', lineIds: [aigua.id, birra.id] },
+        { type: 'order.ticket_ready', lineIds: [aigua.id] },
+        { type: 'order.lines_handed_over', lineIds: [aigua.id] },
+        { type: 'order.ready', lineIds: [birra.id] },
+        { type: 'order.handed_over', lineIds: [birra.id] },
+      ],
+    );
+  } finally {
+    await mock.close();
+    await hooks.close();
+  }
+});
+
+test('webhooks say what changed: a take, a part ready no more and the whole order ready no more, money only, a cancel', async () => {
+  const hooks = await receiver(() => 200);
+  const mock = await startMock({ port: 0, designDir: null, payments: 'fake', webhook: { url: hooks.url, secret: SECRET, sign: signWebhook }, webhookRetryDelaysMs: [20] });
+  try {
+    const client = createComandesClient({ baseUrl: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY });
+    const menu = valueOf(await client.getMenu({ eventId: SEED.eventId }));
+    const pick = (name: string) => {
+      const entry = menu.entries.find((candidate) => candidate.name === name);
+      const variant = entry?.variants[0];
+      assert.ok(entry !== undefined && variant !== undefined);
+      return { kind: 'menuEntry' as const, menuEntryId: entry.id, variantId: variant.id, optionIds: [], quantity: 1 };
+    };
+    const created = valueOf(
+      await client.createOrder({
+        eventId: SEED.eventId,
+        idempotencyKey: `hooks-change-${String(Date.now())}`,
+        order: {
+          lines: [pick('Aigua'), pick('Birra')],
+          handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } },
+          paymentChoice: 'atHandover',
+          expectedTotalCents: 400,
+        },
+      }),
+    );
+    const [aigua, birra] = created.order.lines;
+    assert.ok(aigua?.kind === 'menuEntry' && birra?.kind === 'menuEntry');
+    const step = (name: string, body: unknown = {}) =>
+      fetch(`${mock.origin}/_mock/orders/${created.order.id}/${name}`, { method: 'POST', body: JSON.stringify(body) });
+    await step('ready', { lineIds: [aigua.id] });
+    await step('taken');
+    await step('unready', { lineIds: [aigua.id] });
+    await step('ready');
+    await step('unready', { lineIds: [birra.id] });
+    await step('pay');
+    await step('cancel');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await mock.webhooksIdle();
+    const payloads = hooks.received.map((delivery) => WebhookPayloadSchema.parse(JSON.parse(delivery.body))).slice(2);
+    assert.deepEqual(
+      payloads.map((payload) => [payload.type, 'data' in payload && 'change' in payload.data ? payload.data.change : null]),
+      [
+        ['order.updated', { type: 'order.ticket_ready', lineIds: [aigua.id] }],
+        ['order.taken', { type: 'order.taken', lineIds: [aigua.id] }],
+        ['order.updated', { type: 'order.ticket_unready', lineIds: [aigua.id] }],
+        ['order.ready', { type: 'order.ready', lineIds: [aigua.id, birra.id] }],
+        ['order.updated', { type: 'order.unready', lineIds: [birra.id] }],
+        ['order.payment_updated', { type: 'order.payment_updated', lineIds: [] }],
+        ['order.cancelled', { type: 'order.cancelled', lineIds: [] }],
+      ],
+    );
+    const taken = payloads[1];
+    assert.ok(taken?.type === 'order.taken' && taken.data.order.takenAt !== undefined);
+    const unready = payloads[2];
+    assert.ok(unready?.type === 'order.updated' && unready.data.order.takenAt === undefined, 'ready no more: carried by nobody');
   } finally {
     await mock.close();
     await hooks.close();

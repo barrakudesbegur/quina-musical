@@ -18,7 +18,7 @@
   import type { MenuEntry } from '../../../../packages/comandes/index.ts';
   import { AVAILABILITY_CHIP, ORDER } from '../actions.ts';
   import { haptic, tick as iphoneTick } from '../haptics.ts';
-  import { rowControl, rowFaded, rowPrice, rowRefuses, rowState } from '../logic/menu-rows.ts';
+  import { entryTitle, rowControl, rowFaded, rowPrice, rowRefuses, rowState } from '../logic/menu-rows.ts';
   import { euro } from '../logic/money.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import type { BarNavigator, OrderingHost } from '../screens/types.ts';
@@ -49,6 +49,7 @@
   const faded = $derived(rowFaded(availability));
   const refuses = $derived(rowRefuses(availability, closed));
   const priceText = $derived(price.from ? O.from(euro(price.cents)) : euro(price.cents));
+  const title = $derived(entryTitle(entry));
   const offSale = $derived(availability.kind === 'unavailable' ? (availability.reason ?? O.unavailable) : null);
 
   const uid = $props.id();
@@ -130,14 +131,14 @@
   <button
     type="button"
     class="product-row__open"
-    aria-label={O.openProduct(entry.name)}
+    aria-label={O.openProduct(title.label)}
     aria-describedby="{uid}-meta"
     data-touch="small"
     onclick={open}
   >
     <StickerImage src={stickerSrc(entry.illustration)} size="s" tilt={stickerTilt(entry.id)} bind:element={sticker} class="product-row__sticker" />
     <span class="product-row__text">
-      <span class="product-row__name">{entry.name}</span>
+      <span class="product-row__name">{title.name}{#if title.quiet !== null}<span class="product-row__label" data-testid="price-label">&nbsp;· {title.quiet}</span>{/if}</span>
       {#if entry.description !== undefined}<span class="product-row__description">{entry.description}</span>{/if}
       <span class="product-row__meta" id="{uid}-meta">
         <span class="product-row__price"><RollingNumber value={priceText} font="body" size="s" /></span>
@@ -233,6 +234,11 @@
     /* Faded: the sticker, the words and the price; the chips stay readable and the control says it can't. */
     .product-row[data-faded] :is(:global(.product-row__sticker), .product-row__name, .product-row__description, .product-row__price) {
       opacity: 0.45;
+    }
+
+    .product-row__label {
+      color: var(--color-text-soft);
+      font-weight: 800;
     }
 
     .product-row__text {

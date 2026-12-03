@@ -7,7 +7,9 @@
 // - A pickup's part a station made is ready → rings «La 23: passa a recollir» («Cervesa. Bikini: t'avisarem.»); the
 //   rest ready → the whole order's «La 23 és llesta!» rings.
 // - A delivery's part ready but not taken → nothing (the member brings it). A part taken → rings «La 23: de camí»
-//   («Cervesa. Bikini: després.»); the rest taken → the whole order's «La 23 és de camí» rings.
+//   («Cervesa. Bikini: després.»); the rest taken → the whole order's «La 23 és de camí» rings. Only what a member
+//   carries is on its way (comandes ADR 0012: each line's own `taken`, read through lineStage), never the order's copy:
+//   a bikini that got ready after the member left with the drinks stays «ready».
 // - A part handed over with more to come → a quiet update «La 23: ja en tens una part» («Bikini: t'avisarem.»), only
 //   when the phone was shown a notification of this order.
 // - Something the phone was told is ready or on its way made not ready again → «La 23 encara no és llesta» rings when
@@ -20,13 +22,24 @@
 // A ring is due when the push announces a line (ready, on its way) the phone wasn't told of yet; the cloud keeps what it
 // told (`PushMemory.announced`), so a webhook retried, delivered late or twice never rings twice.
 //
+// The push is decided on the order as comandes has it when the webhook arrives (read with the secret key), not on the
+// webhook's `change`: one command can send several webhooks (a part handed over and its payment), and a retried one can
+// arrive after newer ones, so the order now and what the phone was told decide, as comandes's webhooks.md asks. The
+// `change` (its event log type and the lines it moved) is what the cloud knows when the order can't be read: a pickup's
+// part ready (`order.ticket_ready`), the lines a member took (`order.taken`), and the lines made not ready again, by id,
+// so a ring told from it is never told again once the order is read. webhooks.ts's changeRoute says which changes need
+// no decision at all.
+//
+// Products are named by their line names (comandes ADR 0011), counted: «2 Estrelles», «Bikini de pernil»; lines of one
+// name in one part count together.
+//
 // The lines' stages follow apps/player/ordering/logic/line-progress.ts (the cloud can't import the player's code; this
 // is the same rule, kept minimal: menu entries only, as customers order nothing else): handed over by its own mark or
 // the order's status; ready by its own `readyAt`, its ready ticket or a `ready` order; on its way when ready and the
 // delivery is taken; a line ready from the order's placing (a station that prepares nothing, «Cartrons») isn't a part
 // a station made, and comes with the rest. Change both together.
 import * as z from 'zod';
-import type { Order, OrderStatus, OrderSummary, OrderWebhookType } from '../../../../packages/comandes/index.ts';
+import { countedLineName, lineStage, orderLineName, withTakenLines, type LineName, type Order, type OrderChange, type OrderStatus, type OrderSummary, type OrderWebhookType } from '../../../../packages/comandes/index.ts';
 import type { OrderPushHandover, OrderPushParts, OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 
 /** Where a line is, as the player's page says it (line-progress.ts's LineStage). */
@@ -34,8 +47,9 @@ export type PartStage = 'withYou' | 'onItsWay' | 'ready' | 'making';
 
 export interface PartLine {
   id: string;
-  /** The menu product's name («Cervesa»). */
-  name: string;
+  /** What one of it is called, and its plural (comandes ADR 0011: the line's `lineName`, else its product's name). */
+  name: LineName;
+  quantity: number;
   stage: PartStage;
   /** Ready because a station made it (after the order was placed), not ready from the start («Cartrons»). */
   made: boolean;
@@ -48,10 +62,12 @@ export interface OrderPicture {
   status: OrderStatus | 'unknown';
   handover: OrderPushHandover;
   number: number | null;
-  /** A member took the delivery («De camí»). */
+  /** A member is bringing some of the delivery («De camí»): a line on its way, or the summary's `takenAt`. */
   taken: boolean;
   /** The lines, or null when only the webhook's summary was read. */
   lines: readonly PartLine[] | null;
+  /** With the summary only: the webhook's `change` (null from a comandes before it, and with the lines). */
+  change: OrderChange | null;
 }
 
 /** What the cloud told an order's phones, kept with the order (push-store.ts). */
@@ -94,28 +110,37 @@ export function pushHandover(kind: OrderSummary['handover']['kind']): OrderPushH
   return kind === 'unknown' ? 'pickup' : kind;
 }
 
-/** The webhook's summary as a picture, with no lines. order.taken always means taken, even without `takenAt`. */
-export function pictureOfSummary(type: OrderWebhookType, order: OrderSummary, seq: number): OrderPicture {
+/**
+ * The webhook's summary as a picture, with no lines, and the webhook's `change` (absent from a comandes before it).
+ * order.taken always means taken, even without `takenAt`.
+ */
+export function pictureOfSummary(type: OrderWebhookType, order: OrderSummary, seq: number, change: OrderChange | null = null): OrderPicture {
   return {
     seq,
     status: order.status,
     handover: pushHandover(order.handover.kind),
     number: order.number ?? null,
-    taken: order.takenAt !== undefined || type === 'order.taken',
+    taken: order.takenAt !== undefined || type === 'order.taken' || change?.type === 'order.taken',
     lines: null,
+    change,
   };
 }
 
-/** comandes's order as a picture: each menu line's stage (removed lines and other kinds left out). */
+/**
+ * comandes's order as a picture: each menu line's stage (removed lines and other kinds left out). On its way is a
+ * line's own `taken` (lineStage, ADR 0012); an order from a comandes before lines carried it has the order's mark put
+ * on the lines that were to bring then (withTakenLines), as comandes reads its own.
+ */
 export function pictureOfOrder(order: Order): OrderPicture {
   const handover = pushHandover(order.handover.kind);
-  const taken = order.taken !== undefined;
   const placedAt = order.placedAt ?? order.createdAt;
+  const marked = { status: order.status, lines: withTakenLines(order) };
   const lines: PartLine[] = [];
-  for (const line of order.lines) {
-    if (line.kind !== 'menuEntry' || line.removed !== undefined) continue;
-    const base = { id: line.id, name: line.productName };
-    if (line.handedOver !== undefined || order.status === 'handedOver') {
+  for (const line of marked.lines) {
+    const stage = lineStage(marked, line);
+    if (line.kind !== 'menuEntry' || stage === undefined) continue;
+    const base = { id: line.id, name: orderLineName(line).lineName, quantity: line.quantity };
+    if (stage === 'handedOver') {
       lines.push({ ...base, stage: 'withYou', made: true });
       continue;
     }
@@ -126,9 +151,10 @@ export function pictureOfOrder(order: Order): OrderPicture {
     }
     // A time not known (an order read before lines had marks) counts as made, as the player's madePartReady does.
     const made = ready === null || ready > placedAt;
-    lines.push({ ...base, stage: handover === 'delivery' && taken ? 'onItsWay' : 'ready', made });
+    lines.push({ ...base, stage: handover === 'delivery' && stage === 'taken' ? 'onItsWay' : 'ready', made });
   }
-  return { seq: order.seq, status: order.status, handover, number: order.number ?? null, taken, lines };
+  const taken = lines.some((line) => line.stage === 'onItsWay');
+  return { seq: order.seq, status: order.status, handover, number: order.number ?? null, taken, lines, change: null };
 }
 
 /** When a line became ready (null: ready, the time not known), or undefined while it's being made (line-progress.ts). */
@@ -148,8 +174,29 @@ interface Notice {
   announces: readonly string[];
 }
 
-const names = (lines: readonly PartLine[]): string[] => lines.map((line) => line.name);
+/**
+ * The lines' names as a push says them, counted (countedLineName): «Estrella», «2 Estrelles», «2 × Patates xips». Lines
+ * of one name count together («Bikini de pernil» twice, with and without cheese, is «2 Bikinis de pernil»), in the
+ * order's order.
+ */
+function names(lines: readonly PartLine[]): string[] {
+  const counted = new Map<string, { name: LineName; quantity: number }>();
+  for (const line of lines) {
+    const key = JSON.stringify([line.name.one, line.name.other]);
+    const known = counted.get(key);
+    counted.set(key, { name: line.name, quantity: (known?.quantity ?? 0) + line.quantity });
+  }
+  return [...counted.values()].map(({ name, quantity }) => countedLineName(quantity, name));
+}
 const tokens = (prefix: 'r' | 't', lines: readonly PartLine[]): string[] => lines.map((line) => `${prefix}:${line.id}`);
+const idTokens = (prefix: 'r' | 't', ids: readonly string[]): string[] => ids.map((id) => `${prefix}:${id}`);
+/** A line's token (`r:<lineId>`, `t:<lineId>`), not the whole order's (`r:*`, `t:*`) nor the unnamed part's (`t:part`). */
+const isLineToken = (token: string): boolean => !token.endsWith(':*') && token !== 't:part';
+const tokenLine = (token: string): string => token.slice(2);
+
+/** Changes after which a line is no longer ready nor on its way (its `r:`/`t:` tokens no longer hold). */
+const UNREADY_CHANGES: ReadonlySet<OrderChange['type']> = new Set(['order.ticket_unready', 'order.unready']);
+const GONE_CHANGES: ReadonlySet<OrderChange['type']> = new Set(['order.ticket_unready', 'order.unready', 'order.lines_handed_over', 'order.handed_over', 'order.line_removed']);
 
 function noticeOf(p: OrderPicture): Notice | null {
   if (p.status === 'cancelled') return { status: 'cancelled', announces: [] };
@@ -173,10 +220,23 @@ function noticeOf(p: OrderPicture): Notice | null {
   return null;
 }
 
-/** With the summary only: the whole order's moves, and a delivery taken while only a part is ready (unnamed). */
+/**
+ * With the summary only: the whole order's moves, and a delivery taken while only a part is ready (unnamed). The
+ * webhook's `change` adds what the summary can't say: a pickup's part ready (`order.ticket_ready`), and which lines
+ * moved, so what is told by line here is never told again once the order is read.
+ */
 function summaryNotice(p: OrderPicture): Notice | null {
-  if (p.handover === 'delivery' && p.taken) return p.status === 'ready' ? { status: 'onItsWay', announces: ['t:*'] } : { status: 'partOnItsWay', announces: ['t:part'] };
-  return p.status === 'ready' ? { status: 'ready', announces: ['r:*'] } : null;
+  const change = p.change;
+  const moved = (type: OrderChange['type']): readonly string[] => (change?.type === type ? change.lineIds : []);
+  if (p.handover === 'delivery' && p.taken) {
+    const taken = idTokens('t', moved('order.taken'));
+    if (p.status === 'ready') return { status: 'onItsWay', announces: [...taken, 't:*'] };
+    return { status: 'partOnItsWay', announces: taken.length > 0 ? taken : ['t:part'] };
+  }
+  if (p.status === 'ready') return { status: 'ready', announces: [...idTokens('r', moved('order.ready')), 'r:*'] };
+  const partReady = moved('order.ticket_ready');
+  if (p.handover !== 'delivery' && p.status === 'placed' && partReady.length > 0) return { status: 'partReady', announces: idTokens('r', partReady) };
+  return null;
 }
 
 /** Which of the announced tokens still hold in this picture (a part handed over or made not ready drops its own). */
@@ -184,25 +244,42 @@ function stillTrue(p: OrderPicture, announced: readonly string[]): string[] {
   if (p.status !== 'placed' && p.status !== 'ready') return [];
   const whole = (token: string): boolean | null => {
     if (token === 'r:*') return p.status === 'ready' && !(p.handover === 'delivery' && p.taken);
-    if (token === 't:*') return p.status === 'ready' && p.handover === 'delivery' && p.taken;
+    if (token === 't:*') return p.lines === null ? p.status === 'ready' && p.handover === 'delivery' && p.taken : allOnItsWay(p.lines);
     if (token === 't:part') return p.handover === 'delivery' && p.taken;
     return null;
   };
   return announced.filter((token) => {
     const w = whole(token);
     if (w !== null) return w;
-    // A line's token: the summary can't say, so it holds; the lines say exactly.
-    if (p.lines === null) return true;
-    const [prefix, id] = [token.slice(0, 1), token.slice(2)];
+    const [prefix, id] = [token.slice(0, 1), tokenLine(token)];
+    // A line's token: the summary can't say, so it holds, unless its change moved that line off it; the lines say exactly.
+    if (p.lines === null) {
+      const change = p.change;
+      if (change?.lineIds.includes(id) !== true) return true;
+      return !(GONE_CHANGES.has(change.type) || (prefix === 'r' && change.type === 'order.taken'));
+    }
     const line = p.lines.find((l) => l.id === id);
     return line?.stage === (prefix === 't' ? 'onItsWay' : 'ready');
   });
 }
 
+/** Every line still to come is on its way (the whole delivery taken, the lines say). */
+function allOnItsWay(lines: readonly PartLine[]): boolean {
+  const toCome = lines.filter((line) => line.stage !== 'withYou');
+  return toCome.length > 0 && toCome.every((line) => line.stage === 'onItsWay');
+}
+
 /** Whether something the phone was told is ready or on its way is being made again. */
 function madeNotReady(p: OrderPicture, announced: readonly string[]): boolean {
   if (p.status !== 'placed' && p.status !== 'ready') return false;
-  if (p.lines === null) return p.status === 'placed' && !p.taken && (announced.includes('r:*') || announced.includes('t:*'));
+  if (p.lines === null) {
+    const whole = p.status === 'placed' && !p.taken && (announced.includes('r:*') || announced.includes('t:*'));
+    const change = p.change;
+    if (change === null || !UNREADY_CHANGES.has(change.type)) return whole;
+    // The change names the lines made not ready: «preparing» when the phone was told of them and of nothing else.
+    const undone = (token: string) => isLineToken(token) && change.lineIds.includes(tokenLine(token));
+    return whole || (announced.some(undone) && !announced.some((token) => isLineToken(token) && !undone(token)));
+  }
   const making = new Set(p.lines.filter((line) => line.stage === 'making').map((line) => line.id));
   return announced.some((token) => {
     if (token === 't:part') return false;
@@ -232,11 +309,12 @@ export function decide(prev: PushMemory | null, p: OrderPicture, worth: (status:
   } else if (notice.status === 'cancelled') {
     if (before.last !== keyOf(notice)) push = { status: 'cancelled', ring: true };
   } else {
-    // With the lines, a line's own token decides; with the summary only, the whole order's or the unnamed part's. A
-    // token is covered by itself, by the whole order's (`r:*` covers every line ready while it holds), and an unnamed
-    // part on its way by any named one: a picture read from the summary after one read from the lines (or the other
-    // way round) never rings for what was told already.
-    const counts = (token: string) => (p.lines === null ? token.endsWith(':*') || token === 't:part' : !token.endsWith(':*'));
+    // A notice that names lines (from the lines read, or the change's line ids) rings for a line's own token; one from
+    // the summary alone, for the whole order's or the unnamed part's. A token is covered by itself, by the whole order's
+    // (`r:*` covers every line ready while it holds), and an unnamed part on its way by any named one: a picture read
+    // from the summary after one read from the lines (or the other way round) never rings for what was told already.
+    const named = notice.announces.some(isLineToken);
+    const counts = (token: string) => isLineToken(token) === named;
     const told = new Set(before.announced);
     const covered = (token: string) =>
       told.has(token) ||

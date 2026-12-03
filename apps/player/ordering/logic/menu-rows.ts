@@ -16,6 +16,7 @@ import {
   type PublicEvent,
 } from '../../../../packages/comandes/index.ts';
 import { unitsOf, type CartLine, type CartPick, type EntryLookup } from './cart.ts';
+import { countedNameOf } from './line-name.ts';
 
 /** The most a stepper offers on a row or the product page (UX.md § 4.4: 1 to 20, or to `remaining`). */
 export const MAX_QUANTITY = 20;
@@ -167,11 +168,19 @@ export function lastPastOrder(pastOrders: readonly Order[]): Order | null {
   return pastOrders.find((order) => order.lines.some((line) => line.kind === 'menuEntry' && line.removed === undefined)) ?? null;
 }
 
-/** «Cervesa, 2 × Patates xips»: what the strip says after «L'última:». */
+/**
+ * An entry's name as a row, the product page and the Cistella write it, with its price label after it when it has one
+ * (comandes ADR 0013, the cards: «Cartró normal · Des de la Quina 3»): `quiet` is drawn muted, `label` is the whole for
+ * screen readers.
+ */
+export function entryTitle(entry: Pick<MenuEntry, 'name' | 'priceLabel'>): { readonly name: string; readonly quiet: string | null; readonly label: string } {
+  const quiet = entry.priceLabel === undefined || entry.priceLabel === '' ? null : entry.priceLabel;
+  return { name: entry.name, quiet, label: quiet === null ? entry.name : `${entry.name} · ${quiet}` };
+}
+
+/** «Estrella, 2 Bikinis de pernil, 2 × Patates xips»: what the strip says after «L'última:», by line name. */
 export function orderSummary(order: Order): string {
-  return order.lines
-    .flatMap((line) => (line.kind === 'menuEntry' && line.removed === undefined ? [line.quantity > 1 ? `${String(line.quantity)} × ${line.productName}` : line.productName] : []))
-    .join(', ');
+  return order.lines.flatMap((line) => (line.kind === 'menuEntry' && line.removed === undefined ? [countedNameOf(line)] : [])).join(', ');
 }
 
 /** The Menú's notice at its top (UX.md § 3.10). */

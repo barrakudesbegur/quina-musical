@@ -203,7 +203,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         }, JSON.stringify(kept));
         await openMenu(page, `${base}?${hint()}`);
         const strip = page.getByTestId('reorder-strip');
-        await expect(strip).toContainText('L’última: Clara, 2 × Patates xips');
+        await expect(strip).toContainText('L’última: Clara, 2 × Patates Ruedas');
         await shot(page, 'c1-reorder-strip');
         await strip.getByRole('button', { name: /Repeteix/u }).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(3, 550));

@@ -53,14 +53,14 @@ function statusDuringQuina3(overrides: Partial<OrderingStatus> = {}): OrderingSt
     windows: {
       moment: { kind: 'playing', round: 3, roundKind: 'normal', cardType: 'normal' },
       windows: [
-        { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina' }, priceRound: 4, priceCents: 1050 },
-        { cardType: 'especial', why: 'onSale', availability: { kind: 'available' }, priceRound: 4, priceCents: 500 },
+        { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina' }, priceRound: 4, priceCents: 1050, priceLabel: 'Des de la Quina 4' },
+        { cardType: 'especial', why: 'onSale', availability: { kind: 'available' }, priceRound: 4, priceCents: 500, priceLabel: null },
       ],
     },
     problems: [],
     entries: [
-      { cardType: 'normal', entryId: LINK.cardEntries.normal, pending: false, last: { atMs: AT, target: target(LINK.cardEntries.normal), values: { priceCents: 1050, availability: { kind: 'unavailable', reason: 'Durant la quina' } }, ok: true, status: 200, error: null, transient: false } },
-      { cardType: 'especial', entryId: LINK.cardEntries.especial, pending: false, last: { atMs: AT, target: target(LINK.cardEntries.especial), values: { priceCents: 500, availability: { kind: 'available' } }, ok: true, status: 200, error: null, transient: false } },
+      { cardType: 'normal', entryId: LINK.cardEntries.normal, pending: false, last: { atMs: AT, target: target(LINK.cardEntries.normal), values: { priceCents: 1050, priceLabel: 'Des de la Quina 4', availability: { kind: 'unavailable', reason: 'Durant la quina' } }, ok: true, status: 200, error: null, transient: false } },
+      { cardType: 'especial', entryId: LINK.cardEntries.especial, pending: false, last: { atMs: AT, target: target(LINK.cardEntries.especial), values: { priceCents: 500, priceLabel: null, availability: { kind: 'available' } }, ok: true, status: 200, error: null, transient: false } },
     ],
     retry: null,
     syncing: false,

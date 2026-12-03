@@ -31,7 +31,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `tables`, `tablesStatus`, `venueMapVersion` | The event's tables and their venue map (`Tables.map`): read when ordering starts, again on the public stream's `venue_map.updated`, and when the picker opens if the snapshot's `venueMapVersion` is newer than the copy; a saved table gone from a new list becomes none |
 | `destination`, `tableId`, `tableLabel` | Where the player is (`logic/table.ts` `Destination`: a table id or a typed place, or null), the saved table's id and its label (getters over the app's data) |
 | `arriving`, `arrival`, `tableStamp` | A table link being checked (the chip: «Ets a una taula», busy); its outcome (`saved`: the chip; `unknown`: «No trobem aquesta taula.», which the menu shows: a toast can't show over the drawer); bumped when a link saves the table (`table-saved`'s stamp) |
-| `cart`, `cartView` | The cart (`CartLine[]`, kept per event) and `reconcileCart`'s view: each line priced by comandes's rules (`unitCents`, `totalCents`, `previousUnitCents` while a price changed, `illustration`, `issue`, `card`), `count`, `totalCents` (the orderable lines'), `orderable`, `priceChanged`, `cardIssue`, `order` (the lines as comandes takes them) |
+| `cart`, `cartView` | The cart (`CartLine[]`, kept per event) and `reconcileCart`'s view: each line priced by comandes's rules (`unitCents`, `totalCents`, `previousUnitCents` while a price changed, `illustration`, `issue`, `card`, `lineName`, `otherPicks`, `priceLabel`, `relabel` while a card carries on past a Quina), `count`, `totalCents` (the orderable lines'), `orderable`, `priceChanged`, `cardIssue`, `order` (the lines as comandes takes them, each with its `expectedPriceLabel`) |
 | `cartTouchedAtMs` | When the cart last changed (the update gate waits 8 s after it) |
 | `checkout` | The last choices: `handover` (`delivery` \| `pickup`: «Te la portem» or «A la barra»), `name`, `payment` (`payNow` \| `atHandover`) |
 | `customer`, `customerId`, `customerProof` | The customer (`KeptCustomer`: the token `ct_…`, the id, the proof), per event in localStorage plus the `quina_ct` cookie copy; comandes's customer id; and comandes's proof of that id for quina's cloud (`customerProof`, 43 base64url characters; null until comandes has given it). The proof comes with the first order's `customer`; a phone with a token but no proof (from before proofs) asks `GET …/customers/me` by itself when the store starts, comes back to the foreground or back online |
@@ -163,7 +163,9 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
 - **The e2e:** `npm run test:e2e:ordering` (tools/e2e/ordering: one stack of the mock, the dev page and a local cloud for
   every spec; not part of `npm run test:e2e`).
 - **Orders in parts** (comandes ADR 0010, 3 Dec): `logic/line-progress.ts` says where each line is, from its own marks
-  (`readyAt`, `handedOver`) and the order's `taken`, never from the status alone: `orderProgress(order)` →
+  (`readyAt`, `handedOver`, and its own `taken`: members take lines, not orders, ADR 0012, so only a line a member
+  carries is on its way; the order's `taken` stands for every line to bring only on an order from an older comandes),
+  never from the status alone: `orderProgress(order)` →
   `{ lines, groups, counts, withPlayer, partial, inParts, latestPartAt, unknownLines }`, each line's `state`
   (`withYou` «Ja ho tens», `onItsWay`, `ready`, `making`; or `notStarted`, `stopped`, `removed`) and `since`; `groups`
   in `LINE_STAGES`' order for the screens; `lineProgress`, `isHandedOver`, `anyHandedOver`, `readyPartAt`,
@@ -175,8 +177,22 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   `partsView(order, nowMs, cardEntryIds)` → `{ status: { headline, sub }, missing, sections, removed, addCardLineId }`, or
   null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the pill's and the
   corner's words are `logic/parts-words.ts` (`partPill`, `namesOf`, `stageWord`: shell-safe, strings-shell's words).
-- **Line names** (comandes ADR 0011): `logic/line-name.ts` mirrors comandes's `lineNameFor` and `countedLineName`
-  («Falten 2 Estrelles», «Falten 2 × Birra») for the Order page's «Falta 1 Bikini». `lineNameOf(line)` is the one place
-  the wire's `lineName` replaces today's fallback (the product's name, no plural of its own) once the contract has it.
+- **Line names** (comandes ADR 0011, 6aebd48): every order line reads in one line by the name comandes kept on it.
+  `logic/line-name.ts`: `lineNameOf(line)` (the wire's `lineName`, else the product's name with no plural of its own,
+  for an older comandes), `countedNameOf` («Estrella», «2 Estrelles», «2 × Patates xips»), `quietPartOf` (a card's
+  price label and the picks the name doesn't say, «Des de la Quina 3 · Fanta Taronja») and `oneLineOf` (both, «Cartró
+  normal · Des de la Quina 3»), over packages/comandes/line-name.ts's `countedLineName` and `lineNameFor` («Falta 1
+  Estrella»). The Order page (`orderLines`: `text`, `quiet`, `note`), «Ara»'s and «Abans»'s summaries
+  (`lineSummary`), the reorder strip (`orderSummary`), the parts' headlines and the pill's names (`partName`,
+  `namesOf`: «Llest: Estrelles») and the wallet's sheet use them. The Cistella names a line as comandes will
+  (`priceLine`'s `lineName` and `otherPicks`: `checkout.ts` `lineName`, `lineQuiet`, `lineDetails` for the note).
+- **Price labels** (comandes ADR 0013): a card entry's `priceLabel` («Des de la Quina 3», set by the cloud with its
+  price) shows after its name, quiet, on the Menú row and the product page (`menu-rows.ts` `entryTitle`), the Cistella
+  line and the Order page (the line's own, as sold). Each cart line keeps the label the player saw
+  (`CartLine.seenPriceLabel`) and sends the one it shows (`expectedPriceLabel`, `orderLine(line, entry)`); a card left
+  in the cart while a Quina is played carries on with its new label and price: `CartLineView.relabel`
+  (`{ from, to, price }`), `checkout.ts` `carriedOnNote` («El teu cartró ara és des de la Quina 4, i costa menys.»),
+  `card-carried-on` on its line, cleared by `acknowledgePrices` when the player orders. A refusal with `lines`
+  («Cartró normal: ara és des de la Quina 4. Revisa-ho.») reads the menu again, as any `priceChanged`.
 - **Pure logic** in `logic/` (cart, orders, line-progress, line-name, parts-view, parts-words, corner, place, bar-nav, menu, table, venue-map, place-saver,
   config, persist, token-cookie), tested in apps/show/tests/ui/player/ordering/.

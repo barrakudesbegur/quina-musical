@@ -347,10 +347,10 @@
               </span>
               <span class="order-page__line-text">
                 <span class="order-page__line-title">
-                  <span class="order-page__line-name">{line.text}</span>
+                  <span class="order-page__line-name">{line.text}{#if line.quiet}<span class="order-page__line-quiet">&nbsp;· {line.quiet}</span>{/if}</span>
                   {#if line.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
                 </span>
-                {#if line.picks}<span class="order-page__line-picks">{line.picks}</span>{/if}
+                {#if line.note}<span class="order-page__line-picks">{line.note}</span>{/if}
                 {#if line.removedNote}<span class="order-page__line-picks">{line.removedNote}</span>{/if}
                 {#if row.at}<span class="order-page__line-at">{row.at}</span>{/if}
               </span>
@@ -586,6 +586,11 @@
     flex-wrap: wrap;
     align-items: baseline;
     column-gap: var(--space-2);
+  }
+
+  .order-page__line-quiet {
+    color: var(--color-text-soft);
+    font-weight: 700;
   }
 
   .order-page__line-picks,

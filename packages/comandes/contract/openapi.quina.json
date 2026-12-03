@@ -257,7 +257,7 @@
       "patch": {
         "operationId": "updateMenuEntry",
         "summary": "Change a menu entry",
-        "description": "Sets prices, availability, sold-out options and the rest. Each value is absolute, and sending the same value again is harmless (ADR 0004). A secret key may only change the fields its scopes allow, for the products they name: quina’s cloud sets the card entries’ price and availability this way. Every price change is recorded.\n\n**Who:** A manager of the event, or an admin. On a shared device, or for a member who isn’t a manager, it needs a manager’s approval (`Comandes-Approval`).\n\n**Auth:** a secret key, or a member session.",
+        "description": "Sets prices, availability, sold-out options and the rest. Each value is absolute, and sending the same value again is harmless (ADR 0004). A secret key may only change the fields its scopes allow, for the products they name: quina’s cloud sets the card entries’ price, price label and availability this way. The price label goes with `prices` (ADR 0013). The whole PATCH is one change, sent as one `menu.entry_updated`. Every price change is recorded.\n\n**Who:** A manager of the event, or an admin. On a shared device, or for a member who isn’t a manager, it needs a manager’s approval (`Comandes-Approval`).\n\n**Auth:** a secret key, or a member session.",
         "tags": [
           "Menu"
         ],
@@ -790,7 +790,7 @@
       "post": {
         "operationId": "createOrder",
         "summary": "Place an order",
-        "description": "A customer order (client key, plus the customer token if the phone has one) or a member order (member session).\n\n- **Customers:** `pickup` or `delivery`; `paymentChoice` and `expectedTotalCents` are required. Without a token, the response carries a new `customer`. With `payNow` the order is `awaitingPayment` and holds its stock; confirm `payment.clientSecret` with Stripe.js. It gets its number once the payment succeeds, and expires after 15 minutes without one. A `payNow` total under Stripe’s minimum (0,50 €) is refused with `amountTooLow`: offer `atHandover` instead. With `atHandover` it must fit the event’s unpaid limits.\n- **Members:** also `onTheSpot`, custom amounts and give-aways. An on-the-spot order is created handed over when everything on it is done at once (the placing device’s own station prepares it, or there’s nothing to prepare). Otherwise it’s `placed`, with no number, until the other stations’ tickets are ready, and is then handed over by itself.\n\nThe server always computes the price. If it differs from `expectedTotalCents` the order is refused with `priceChanged` and the new total; if stock ran out meanwhile, with `soldOut` and how many are left.\n\n**Who:** Any member at the event (everyday work).\n\n**Auth:** a client key and a customer token, or a client key, or a member session.",
+        "description": "A customer order (client key, plus the customer token if the phone has one) or a member order (member session).\n\n- **Customers:** `pickup` or `delivery`; `paymentChoice` and `expectedTotalCents` are required. Without a token, the response carries a new `customer`. With `payNow` the order is `awaitingPayment` and holds its stock; confirm `payment.clientSecret` with Stripe.js. It gets its number once the payment succeeds, and expires after 15 minutes without one. A `payNow` total under Stripe’s minimum (0,50 €) is refused with `amountTooLow`: offer `atHandover` instead. With `atHandover` it must fit the event’s unpaid limits.\n- **Members:** also `onTheSpot`, custom amounts and give-aways. An on-the-spot order is created handed over when everything on it is done at once (the placing device’s own station prepares it, or there’s nothing to prepare). Otherwise it’s `placed`, with no number, until the other stations’ tickets are ready, and is then handed over by itself.\n\nThe server always computes the price. If it differs from `expectedTotalCents` the order is refused with `priceChanged` and the new total; if stock ran out meanwhile, with `soldOut` and how many are left. A line that sends `expectedPriceLabel` is refused the same way when its entry’s price label is different now, with the label and unit price now in the problem’s `lines` (ADR 0013).\n\n**Who:** Any member at the event (everyday work).\n\n**Auth:** a client key and a customer token, or a client key, or a member session.",
         "tags": [
           "Orders"
         ],
@@ -3523,6 +3523,10 @@
           "handedOver": {
             "$ref": "#/components/schemas/LineHandover"
           },
+          "taken": {
+            "$ref": "#/components/schemas/Taken",
+            "description": "The member bringing it («De camí»), on a ready line only: what left the bar, not what got ready after. A line handed over keeps it, as who brought it."
+          },
           "kind": {
             "const": "customAmount"
           },
@@ -4661,6 +4665,34 @@
           "lin_01mawhdag10800000000000001"
         ]
       },
+      "LineName": {
+        "type": "object",
+        "properties": {
+          "one": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "For one: «Estrella»."
+          },
+          "other": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "For any other count: «Estrelles». Equal to `one` when it has no plural of its own («2 × …»)."
+          }
+        },
+        "required": [
+          "one",
+          "other"
+        ],
+        "description": "What one of a pick is called on orders, in singular and plural (ADR 0011), as CLDR’s plural categories: Catalan counts of 1 to 99 use only `one` and `other`. The most specific one that matches the picks wins: a combination, then an option, then the variant, then the product (`resolveLineName` in @comandes/domain); with none, the product’s name.",
+        "examples": [
+          {
+            "one": "Estrella",
+            "other": "Estrelles"
+          }
+        ]
+      },
       "LineRemoval": {
         "type": "object",
         "properties": {
@@ -4740,9 +4772,9 @@
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
           },
-          "name": {
-            "type": "string",
-            "description": "E.g. «Gintònic»."
+          "lineName": {
+            "$ref": "#/components/schemas/LineName",
+            "description": "E.g. «Gintònic» / «Gintònics»: what the pick is called on orders. Its `one` labels the suggestion."
           }
         },
         "required": [
@@ -4750,7 +4782,7 @@
           "optionIds",
           "illustration"
         ],
-        "description": "An illustration for a specific pick, e.g. Combinat · Ginebra + Tònica. One that makes a whole pick is also a default suggestion."
+        "description": "An illustration, and optionally a line name, for a specific pick, e.g. Combinat · Ginebra + Tònica. One that makes a whole pick is also a default suggestion."
       },
       "MenuEntry": {
         "type": "object",
@@ -4824,6 +4856,14 @@
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
           },
+          "lineName": {
+            "$ref": "#/components/schemas/LineName",
+            "description": "Absent: the product’s name, with no plural of its own."
+          },
+          "priceLabel": {
+            "$ref": "#/components/schemas/PriceLabel",
+            "description": "Why it costs this now (ADR 0013): show it as is, next to the price. Set together with the prices, so a `menu.entry_updated` never carries a new price with an old label. Absent: no label."
+          },
           "updatedAt": {
             "$ref": "#/components/schemas/Timestamp"
           }
@@ -4845,7 +4885,7 @@
           "combinations",
           "updatedAt"
         ],
-        "description": "A product as offered on this event’s menu, with its prices here. Pick the illustration to show with the rule in domain.md › Catalog (`resolveIllustration` in @comandes/domain): combination, then option, then variant, then product, then a placeholder."
+        "description": "A product as offered on this event’s menu, with its prices here. Pick the illustration to show with the rule in domain.md › Catalog (`resolveIllustration` in @comandes/domain): combination, then option, then variant, then product, then a placeholder. Name a pick the same way with `resolveLineName`, from the `lineName`s."
       },
       "MenuEntryId": {
         "type": "string",
@@ -4874,6 +4914,10 @@
           "handedOver": {
             "$ref": "#/components/schemas/LineHandover"
           },
+          "taken": {
+            "$ref": "#/components/schemas/Taken",
+            "description": "The member bringing it («De camí»), on a ready line only: what left the bar, not what got ready after. A line handed over keeps it, as who brought it."
+          },
           "kind": {
             "const": "menuEntry"
           },
@@ -4899,8 +4943,23 @@
               "$ref": "#/components/schemas/PickedOption"
             }
           },
+          "lineName": {
+            "$ref": "#/components/schemas/LineName",
+            "description": "What one of it is called, kept from placing (ADR 0011): show «Estrella», «2 Estrelles» (`countedLineName` in @comandes/domain). Lines placed before line names get the product’s name."
+          },
+          "otherPicks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The variant and options the line name doesn’t say, in the menu’s order: «Fanta de taronja»."
+          },
           "unitPriceCents": {
             "$ref": "#/components/schemas/NonNegativeCents"
+          },
+          "priceLabel": {
+            "$ref": "#/components/schemas/PriceLabel",
+            "description": "The entry’s price label when it was placed (ADR 0013): show it under the line name, as is."
           },
           "quantity": {
             "type": "integer",
@@ -4935,6 +4994,8 @@
           "productName",
           "variantId",
           "options",
+          "lineName",
+          "otherPicks",
           "unitPriceCents",
           "quantity",
           "totalCents",
@@ -4952,6 +5013,19 @@
           },
           "availability": {
             "$ref": "#/components/schemas/AvailabilityInput"
+          },
+          "priceLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The price label (ADR 0013), trimmed; `null` takes it off. Allowed to whoever may change `prices` (no scope of its own). Sent with `prices` and `availability`, all of it is one change and one `menu.entry_updated`."
           },
           "soldOutOptionIds": {
             "type": "array",
@@ -4988,7 +5062,7 @@
             "type": "boolean"
           }
         },
-        "description": "Every value is absolute, and sending the same value again is harmless. A secret key may only change the fields its scopes allow (`prices`, `availability`, `soldOutOptionIds`), of the products its scopes name.",
+        "description": "Every value is absolute, and sending the same value again is harmless. A secret key may only change the fields its scopes allow (`prices`, `availability`, `soldOutOptionIds`), of the products its scopes name; `priceLabel` goes with `prices`. The whole PATCH is one change: readers see all of it or none.",
         "examples": [
           {
             "prices": {
@@ -5007,6 +5081,20 @@
             "availability": {
               "kind": "unavailable",
               "reason": "Durant la quina"
+            }
+          },
+          {
+            "prices": {
+              "variants": [
+                {
+                  "variantId": "var_01mawhdag10w00000000000001",
+                  "priceCents": 450
+                }
+              ]
+            },
+            "priceLabel": "Des de la Quina 3",
+            "availability": {
+              "kind": "available"
             }
           }
         ]
@@ -5075,6 +5163,9 @@
           },
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
+          },
+          "lineName": {
+            "$ref": "#/components/schemas/LineName"
           },
           "stockLink": {
             "$ref": "#/components/schemas/StockLink"
@@ -5280,7 +5371,7 @@
           },
           "label": {
             "type": "string",
-            "description": "The combination’s name, or its picks’ names: «Ron + Coca-Cola»."
+            "description": "The combination’s line name (`one`), or its picks’ names: «Ron + Coca-Cola»."
           },
           "illustration": {
             "$ref": "#/components/schemas/Illustration",
@@ -5316,6 +5407,9 @@
           },
           "illustration": {
             "$ref": "#/components/schemas/Illustration"
+          },
+          "lineName": {
+            "$ref": "#/components/schemas/LineName"
           },
           "stockLink": {
             "$ref": "#/components/schemas/StockLink"
@@ -5547,7 +5641,8 @@
             }
           },
           "taken": {
-            "$ref": "#/components/schemas/Taken"
+            "$ref": "#/components/schemas/Taken",
+            "description": "The latest line `taken` among the lines still to hand over; absent when nobody carries any. Each line has its own: read those."
           },
           "cancellation": {
             "$ref": "#/components/schemas/Cancellation"
@@ -5638,6 +5733,74 @@
         ],
         "description": "One customer’s request for products at an event. Payment progress (`paymentState`) is separate from the order’s progress (`status`). It can be handed over in parts: each line says when it’s ready (`readyAt`) and handed over (`handedOver`), and the order stays `placed` or `ready`, keeping its number, until every line is."
       },
+      "OrderChange": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "event.opened",
+              "event.closed",
+              "event.reopened",
+              "event.updated",
+              "customer_ordering.paused",
+              "customer_ordering.resumed",
+              "managers.updated",
+              "menu.entry_created",
+              "menu.entry_updated",
+              "menu.entry_removed",
+              "station.created",
+              "station.updated",
+              "station.removed",
+              "venue_map.updated",
+              "assignments.updated",
+              "order.created",
+              "order.placed",
+              "order.ticket_ready",
+              "order.ticket_unready",
+              "order.ready",
+              "order.unready",
+              "order.taken",
+              "order.lines_handed_over",
+              "order.handed_over",
+              "order.cancelled",
+              "order.expired",
+              "order.line_removed",
+              "order.line_given_away",
+              "order.payment_updated",
+              "payment.created",
+              "payment.updated",
+              "refund.created",
+              "refund.updated",
+              "cash_box.updated",
+              "unmatched_payment.created",
+              "unmatched_payment.attached",
+              "customer.blocked",
+              "customer.unblocked",
+              "device.enrolled",
+              "device.revoked",
+              "stock_item.created",
+              "stock_item.updated",
+              "collaborator.created",
+              "collaborator.updated",
+              "collaborator.removed"
+            ],
+            "type": "string",
+            "description": "The event log entry behind the webhook, finer than its `type`: `order.updated` says `order.ticket_ready` for a part ready, `order.lines_handed_over` for a part handed over, `order.line_removed` for a removal."
+          },
+          "lineIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineId"
+            },
+            "description": "The lines the command touched (ready, ready no more, taken, handed over, removed, given away). Every line, for a new order; none, for a change to its money only."
+          }
+        },
+        "required": [
+          "type",
+          "lineIds"
+        ],
+        "description": "What changed. A hint to show something at once; fetch the order before acting on it."
+      },
       "OrderChannel": {
         "enum": [
           "customer",
@@ -5670,7 +5833,7 @@
           },
           "expectedTotalCents": {
             "$ref": "#/components/schemas/NonNegativeCents",
-            "description": "The total the app showed (after give-aways). Required for customer orders: if the price changed, the order is refused with `priceChanged` and the new total."
+            "description": "The total the app showed (after give-aways). Required for customer orders: if the price changed, the order is refused with `priceChanged` and the new total. Send each line’s `expectedPriceLabel` too, so a label that changed at the same price is caught."
           },
           "atStationId": {
             "$ref": "#/components/schemas/StationId",
@@ -5859,6 +6022,19 @@
                 "maxLength": 140,
                 "description": "Only for entries with `allowNotes`."
               },
+              "expectedPriceLabel": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The price label the line showed (ADR 0013), `null` for none. If the entry’s label is different now, the order is refused with `priceChanged`, whose `lines` carry the label now. Left out: not checked."
+              },
               "giveAway": {
                 "$ref": "#/components/schemas/GiveAwayInput"
               },
@@ -6031,7 +6207,8 @@
             "$ref": "#/components/schemas/NonNegativeCents"
           },
           "takenAt": {
-            "$ref": "#/components/schemas/Timestamp"
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "While a member is bringing some of it: when the latest part was taken (`order.taken`)."
           },
           "reason": {
             "type": "string",
@@ -6111,10 +6288,14 @@
             "properties": {
               "order": {
                 "$ref": "#/components/schemas/OrderSummary"
+              },
+              "change": {
+                "$ref": "#/components/schemas/OrderChange"
               }
             },
             "required": [
-              "order"
+              "order",
+              "change"
             ]
           }
         },
@@ -6125,7 +6306,7 @@
           "seq",
           "data"
         ],
-        "description": "`order.placed` (paid now: once its payment succeeded), `order.ready`, `order.taken` (a member is bringing it), `order.handed_over`, `order.cancelled` (with `reason` for a rejection), `order.payment_updated`, `order.expired` and `order.updated` (any other change).",
+        "description": "`order.placed` (paid now: once its payment succeeded), `order.ready` (everything still to hand over is ready), `order.taken` (a member is bringing a part of it), `order.handed_over` (its last part), `order.cancelled` (with `reason` for a rejection), `order.payment_updated`, `order.expired` and `order.updated` (anything else, parts included: `change` says what). `order` is a summary as of this change: fetch the order before acting, and drop any whose `version` is lower than one you have.",
         "examples": [
           {
             "type": "order.ready",
@@ -6136,7 +6317,6 @@
               "order": {
                 "id": "ord_01mawhdag10400000000000001",
                 "number": 12,
-                "status": "ready",
                 "channel": "customer",
                 "customerId": "cus_01mawhdag12000000000000001",
                 "handover": {
@@ -6151,8 +6331,51 @@
                 "refunded": false,
                 "totalCents": 600,
                 "balanceCents": 0,
+                "status": "ready",
                 "updatedAt": "2026-12-27T20:00:00.000Z",
                 "version": 3
+              },
+              "change": {
+                "type": "order.ready",
+                "lineIds": [
+                  "lin_01mawhdag10800000000000001",
+                  "lin_01mawhdag20800000000000002"
+                ]
+              }
+            }
+          },
+          {
+            "type": "order.updated",
+            "timestamp": "2026-12-27T19:55:00.000Z",
+            "eventId": "evt_01mawhdag10000000000000001",
+            "seq": 1201,
+            "data": {
+              "order": {
+                "id": "ord_01mawhdag10400000000000001",
+                "number": 12,
+                "channel": "customer",
+                "customerId": "cus_01mawhdag12000000000000001",
+                "handover": {
+                  "kind": "delivery",
+                  "destination": {
+                    "kind": "table",
+                    "tableId": "k7m2q",
+                    "tableLabel": "🌵"
+                  }
+                },
+                "paymentState": "paid",
+                "refunded": false,
+                "totalCents": 600,
+                "balanceCents": 0,
+                "status": "placed",
+                "updatedAt": "2026-12-27T19:55:00.000Z",
+                "version": 2
+              },
+              "change": {
+                "type": "order.ticket_ready",
+                "lineIds": [
+                  "lin_01mawhdag10800000000000001"
+                ]
               }
             }
           }
@@ -6769,6 +6992,42 @@
         ],
         "description": "`If-Match` is required. `type` is https://comandes.barrakudesbegur.org/problems/precondition-required."
       },
+      "PriceChangedLine": {
+        "type": "object",
+        "properties": {
+          "lineIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Which of the request’s `lines`."
+          },
+          "menuEntryId": {
+            "$ref": "#/components/schemas/MenuEntryId"
+          },
+          "unitPriceCents": {
+            "$ref": "#/components/schemas/NonNegativeCents",
+            "description": "One unit’s price now, its picks included."
+          },
+          "priceLabel": {
+            "type": "string",
+            "description": "The entry’s price label now. Absent: it has none now."
+          }
+        },
+        "required": [
+          "lineIndex",
+          "menuEntryId",
+          "unitPriceCents"
+        ],
+        "description": "A line whose price label changed since it was shown (ADR 0013): put these values on it and ask again.",
+        "examples": [
+          {
+            "lineIndex": 0,
+            "menuEntryId": "ent_01mawhdag11g00000000000001",
+            "unitPriceCents": 450,
+            "priceLabel": "Des de la Quina 3"
+          }
+        ]
+      },
       "PriceChangedProblem": {
         "type": "object",
         "properties": {
@@ -6799,7 +7058,16 @@
             "description": "The new total. Show it and ask again."
           },
           "expectedTotalCents": {
-            "$ref": "#/components/schemas/NonNegativeCents"
+            "$ref": "#/components/schemas/NonNegativeCents",
+            "description": "The total sent, or `totalCents` when none was (only a price label changed)."
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/PriceChangedLine"
+            },
+            "description": "Sent when one or more lines’ `expectedPriceLabel` isn’t their entry’s price label now (ADR 0013): those lines, with what they cost and say now. A changed total alone doesn’t list lines."
           }
         },
         "required": [
@@ -6811,6 +7079,15 @@
           "expectedTotalCents"
         ],
         "description": "The price changed. `type` is https://comandes.barrakudesbegur.org/problems/price-changed."
+      },
+      "PriceLabel": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40,
+        "description": "A short text set together with a menu entry’s price, saying why it costs this now: «Des de la Quina 3» (ADR 0013). Plain text: comandes gives it no meaning. Kept on each line sold at it.",
+        "examples": [
+          "Des de la Quina 3"
+        ]
       },
       "Problem": {
         "oneOf": [
@@ -7771,7 +8048,7 @@
           "memberId",
           "at"
         ],
-        "description": "“I’m taking these”: a member is bringing this ready delivery (the customer’s “on its way”)."
+        "description": "“I’m taking these”: a member is bringing these ready lines of a delivery (the customer’s “on its way”), since `at`."
       },
       "TestWebhook": {
         "type": "object",

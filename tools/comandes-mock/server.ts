@@ -126,10 +126,14 @@ function bearer(request: IncomingMessage): string | undefined {
   return value?.startsWith('Bearer ') === true ? value.slice('Bearer '.length) : undefined;
 }
 
-/** A control step's body: a rejection's reason; the lines a part is about (`ready`, `unready`, `handed-over`). */
+/**
+ * A control step's body: a rejection's reason; the lines a part is about (`ready`, `unready`, `taken`, `handed-over`);
+ * who takes or hands over (`taken`, `handed-over`: another member than the mock's, `mem_…`).
+ */
 const ControlBodySchema = z.object({
   reason: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
   lineIds: z.exactOptional(z.array(z.string().check(z.minLength(1))).check(z.minLength(1), z.maxLength(50))),
+  memberId: z.exactOptional(z.string().check(z.regex(/^mem_[0-9a-z]{1,40}$/u))),
 });
 const EventControlSchema = z.object({
   open: z.exactOptional(z.boolean()),

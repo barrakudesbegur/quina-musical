@@ -18,7 +18,10 @@ import {
   fixLabel,
   handoverInput,
   laterBlockText,
+  carriedOnNote,
   lineDetails,
+  lineName,
+  lineQuiet,
   lineProblem,
   minutesLeft,
   payAction,
@@ -185,7 +188,13 @@ const NAMES = { entry: (id: string) => (id === cervesa.id ? 'Cervesa' : '?'), va
 
 test('a refusal → what the Cistella shows (§ 3.4): the words, the limits, the wait, the line', () => {
   const view = (refusal: OrderRefusal) => refusalView(refusal, NAMES);
-  assert.deepEqual(view({ kind: 'priceChanged', totalCents: 900 }).notice, { text: 'Han canviat els preus. Revisa-ho.', look: 'error' });
+  assert.deepEqual(view({ kind: 'priceChanged', totalCents: 900, lines: [] }).notice, { text: 'Han canviat els preus. Revisa-ho.', look: 'error' });
+  assert.deepEqual(
+    view({ kind: 'priceChanged', totalCents: 600, lines: [{ lineIndex: 0, menuEntryId: cervesa.id, unitPriceCents: 600, priceLabel: 'Des de la Quina 4' }] }).notice,
+    { text: 'Cervesa: ara és des de la Quina 4. Revisa-ho.', look: 'error' },
+    'a label that changed (ADR 0013) names the label now',
+  );
+  assert.equal(view({ kind: 'priceChanged', totalCents: 600, lines: [{ lineIndex: 0, menuEntryId: cervesa.id, unitPriceCents: 600 }] }).notice?.text, 'Han canviat els preus. Revisa-ho.', 'a label taken off: the prices');
   assert.equal(view({ kind: 'soldOut', menuEntryId: cervesa.id, variantId: null, remaining: 2 }).notice?.text, 'Cervesa: en queden 2');
   assert.equal(view({ kind: 'soldOut', menuEntryId: cervesa.id, variantId: null, remaining: 0 }).notice?.text, 'Cervesa: s’ha esgotat');
   assert.equal(view({ kind: 'soldOut', menuEntryId: refresc.id, variantId: 'var_cola', remaining: 1 }).notice?.text, 'Coca-Cola: en queden 1', 'a variant’s stock item');
@@ -220,13 +229,46 @@ test('notices before any tap: the bar paused or not open, and a changed price', 
   assert.equal(priceNotice(reconcileCart([line()], MENU, CARDS).lines), null);
 });
 
+test('a card carried on past a Quina says so on its line, and needs no notice; any other relabelled line says its label', () => {
+  const card = line({ id: 'k', menuEntryId: cartro.id, variantId: 'var_cartro_normal', quantity: 1, seenUnitCents: 750, seenPriceLabel: 'Des de la Quina 3' });
+  const cheaper = menuOf({ ...cartro, priceLabel: 'Des de la Quina 4', variants: [{ id: 'var_cartro_normal', name: 'Cartró normal', priceCents: 600 }] });
+  const lines = reconcileCart([card], cheaper, CARDS).lines;
+  const [view] = lines;
+  assert.ok(view);
+  assert.equal(carriedOnNote(view), 'El teu cartró ara és des de la Quina 4, i costa menys.');
+  assert.equal(priceNotice(lines), null, 'the line says it: no red notice');
+  assert.equal(carriedOnNote({ card: true, relabel: { from: 'Des de la Quina 3', to: 'Des de la Quina 4', price: 'same' } }), 'El teu cartró ara és des de la Quina 4.');
+  assert.equal(carriedOnNote({ card: true, relabel: { from: 'Des de la Quina 3', to: 'Des de la Quina 4', price: 'higher' } }), 'El teu cartró ara és des de la Quina 4, i costa més.');
+  assert.equal(carriedOnNote({ card: false, relabel: { from: null, to: 'Oferta' } as never }), 'Ara és oferta.');
+  assert.equal(carriedOnNote({ card: true, relabel: { from: 'Des de la Quina 3', to: null, price: 'lower' } }), 'El preu ha canviat.');
+  assert.equal(carriedOnNote({ card: true, relabel: null }), null);
+});
+
 test("a line's words: the picks in the groups' order, the variant when there's a choice, the note", () => {
   const view = reconcileCart([{ ...gintonic, note: 'sense gel' }], MENU, CARDS).lines[0];
   assert.ok(view);
-  assert.equal(lineDetails(view), 'Gin · Tònica · «sense gel»');
+  assert.equal(lineName(view), 'Combinat');
+  assert.equal(lineQuiet(view), 'Gin · Tònica', 'no line names on this menu: the product, its picks quiet after it');
+  assert.equal(lineDetails(view), '«sense gel»');
   const cola = reconcileCart([line({ menuEntryId: refresc.id, variantId: 'var_cola', seenUnitCents: 200 })], MENU, CARDS).lines[0];
   assert.ok(cola);
-  assert.equal(lineDetails(cola), 'Coca-Cola');
+  assert.equal(lineQuiet(cola), 'Coca-Cola');
+  assert.equal(lineDetails(cola), '');
+  // With line names (comandes ADR 0011): one line, the picks the name doesn't say, a card's price label first.
+  const named = menuOf(
+    { ...combinat, combinations: combinat.combinations.map((c) => ({ ...c, lineName: { one: 'Gintònic', other: 'Gintònics' } })) },
+    { ...refresc, variants: refresc.variants.map((v) => (v.id === 'var_cola' ? { ...v, lineName: { one: 'Coca-Cola', other: 'Coca-Coles' } } : v)) },
+    { ...cartro, priceLabel: 'Des de la Quina 3', lineName: { one: 'Cartró normal', other: 'Cartrons normals' } },
+  );
+  const [gt, coke, card] = reconcileCart(
+    [gintonic, line({ id: 'r', menuEntryId: refresc.id, variantId: 'var_cola', seenUnitCents: 200 }), line({ id: 'k', menuEntryId: cartro.id, variantId: 'var_cartro_normal', quantity: 1, seenUnitCents: 750 })],
+    named,
+    CARDS,
+  ).lines;
+  assert.ok(gt && coke && card);
+  assert.deepEqual([lineName(gt), lineQuiet(gt)], ['Gintònic', '']);
+  assert.deepEqual([lineName(coke), lineQuiet(coke)], ['Coca-Cola', '']);
+  assert.deepEqual([lineName(card), lineQuiet(card)], ['Cartró normal', 'Des de la Quina 3']);
   assert.equal(editable(combinat), true);
   assert.equal(editable(refresc), true, 'a variant to pick');
   assert.equal(editable(cervesa), false);
@@ -270,6 +312,8 @@ test("the wallet's sheet lists the orderable lines, summing to the total", () =>
     { name: '2 × Cervesa', amount: 500 },
     { name: '2 × Combinat', amount: 1000 },
   ]);
+  const named = menuOf({ ...cervesa, lineName: { one: 'Estrella', other: 'Estrelles' } }, combinat);
+  assert.equal(walletLines(reconcileCart([line()], named, CARDS).lines)[0]?.name, '2 Estrelles', 'a line name with its plural');
   assert.equal(walletLines(view.lines).reduce((sum, item) => sum + item.amount, 0), view.totalCents);
 });
 
@@ -338,5 +382,5 @@ test('shared stock (the Nestea cans): the line past what’s left is flagged wit
     lineId: 'r',
     problem: { text: 'Nestea: s’ha esgotat', fix: { kind: 'edit' } },
   });
-  assert.equal(refusedLine({ kind: 'priceChanged', totalCents: 1 }, withNestea), null);
+  assert.equal(refusedLine({ kind: 'priceChanged', totalCents: 1, lines: [] }, withNestea), null);
 });

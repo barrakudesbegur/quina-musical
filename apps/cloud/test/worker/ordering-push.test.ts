@@ -109,6 +109,8 @@ function inParts(id: string, customerId: string, seq: number, status: string, ha
     stationId: 'sta_barra',
     ...(has.includes('ready') ? { readyAt: at } : {}),
     ...(has.includes('handedOver') ? { handedOver: { memberId: 'mem_1', at } } : {}),
+    // A member carries it (comandes ADR 0012: each line's own mark).
+    ...(has.includes('taken') ? { taken: { memberId: 'mem_1', at } } : {}),
   });
   const lines = [line('lin_beer', 'Cervesa', marks.beer ?? []), line('lin_bikini', 'Bikini', marks.bikini ?? [])];
   return wireOrder({
@@ -147,6 +149,9 @@ async function hook(type: string, data: Record<string, unknown>, seq: number, op
 }
 
 const orderHook = (type: string, order: Record<string, unknown>, seq: number, options: HookOptions = {}) => hook(type, { order }, seq, options);
+/** An order webhook as comandes sends it since 6aebd48: with its `change` (the event log entry, the lines it moved). */
+const changeHook = (type: string, order: Record<string, unknown>, seq: number, change: { type: string; lineIds: string[] }, options: HookOptions = {}) =>
+  hook(type, { order, change }, seq, options);
 
 function subscriptionsRequest(body: unknown, ip: string, method = 'POST'): Request {
   return new Request(`${BASE}/push/subscriptions`, { method, headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
@@ -411,6 +416,73 @@ describe('POST /hooks/comandes', () => {
       ['La 12 és de camí', 'Arriba ara'],
     ]);
     expect(error).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^order.updated ${orderId}: comandes's order could not be read, so the push goes by the webhook alone: HTTP 404`, 'u')));
+  });
+
+  it('with `change` (comandes 6aebd48): pushes by the order read, named by its lines’ names, counted; a payment is acknowledged unread and unrecorded', async () => {
+    const [orderId, customerId] = [newOrderId(), newCustomerId()];
+    const phone = await fakeBrowser(newEndpoint());
+    await follow(phone, customerId);
+    const pickup = { kind: 'pickup' };
+    const serve = (seq: number, status: string, marks: { beer?: string[]; bikini?: string[] }) => {
+      const wire = inParts(orderId, customerId, seq, status, pickup, marks);
+      const named = { lin_beer: { lineName: { one: 'Estrella', other: 'Estrelles' }, otherPicks: [], quantity: 2, totalCents: 600 }, lin_bikini: { lineName: { one: 'Bikini de pernil', other: 'Bikinis de pernil' }, otherPicks: [] } };
+      served.set(orderId, { ...wire, lines: (wire['lines'] as { id: 'lin_beer' | 'lin_bikini' }[]).map((l) => ({ ...l, ...named[l.id] })) });
+    };
+    const send = async (type: string, status: string, seq: number, change: { type: string; lineIds: string[] }) =>
+      (await (await call(await changeHook(type, summary(orderId, customerId, status, { handover: pickup }), seq, change))).json()) as Record<string, unknown>;
+    serve(10, 'placed', {});
+    expect(await send('order.placed', 'placed', 10, { type: 'order.placed', lineIds: ['lin_beer', 'lin_bikini'] })).toMatchObject({ push: null });
+    // One command: the beer ready and paid (two webhooks, seq 11 and 12). The payment's arrives first: it's acknowledged
+    // without being recorded, so the part's, arriving after it, is still new and rings.
+    serve(12, 'placed', { beer: ['ready'] });
+    expect(await send('order.payment_updated', 'placed', 12, { type: 'order.payment_updated', lineIds: [] })).toEqual({ ok: true, environment: 'staging', push: null });
+    expect(await send('order.updated', 'placed', 11, { type: 'order.ticket_ready', lineIds: ['lin_beer'] })).toMatchObject({ push: 'partReady' });
+    serve(13, 'placed', { beer: ['ready', 'handedOver'] });
+    expect(await send('order.updated', 'placed', 13, { type: 'order.lines_handed_over', lineIds: ['lin_beer'] })).toMatchObject({ push: 'partWithYou' });
+    serve(14, 'ready', { beer: ['ready', 'handedOver'], bikini: ['ready'] });
+    expect(await send('order.ready', 'ready', 14, { type: 'order.ready', lineIds: ['lin_bikini'] })).toMatchObject({ push: 'ready' });
+    // The last handover: recorded (an older change arriving late is stale), nothing read, nothing decided.
+    expect(await send('order.handed_over', 'handedOver', 15, { type: 'order.handed_over', lineIds: ['lin_bikini'] })).toEqual({ ok: true, environment: 'staging', push: null });
+    expect(await send('order.updated', 'placed', 13, { type: 'order.lines_handed_over', lineIds: ['lin_beer'] })).toMatchObject({ skipped: 'stale' });
+    expect((await pushesTo(phone)).map((p) => [p.notification.title, p.notification.body, p.notification.renotify])).toEqual([
+      ['La 12: passa a recollir', "2 Estrelles. Bikini de pernil: t'avisarem.", true],
+      ['La 12: ja en tens una part', "Bikini de pernil: t'avisarem.", false],
+      ['La 12 és llesta!', 'Passa a la barra', true],
+    ]);
+    // Read for the placed, the part ready, the part handed over and the ready: not for the payment nor the last handover.
+    expect(reads).toHaveLength(4);
+  });
+
+  it('with `change`: «de camí» follows the lines a member carries, not the order’s mark', async () => {
+    const [orderId, customerId] = [newOrderId(), newCustomerId()];
+    const phone = await fakeBrowser(newEndpoint());
+    await follow(phone, customerId);
+    const delivery = { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q', tableLabel: '🌵' } };
+    const serve = (seq: number, status: string, marks: { beer?: string[]; bikini?: string[] }) => served.set(orderId, inParts(orderId, customerId, seq, status, delivery, marks, true));
+    const send = async (type: string, status: string, seq: number, change: { type: string; lineIds: string[] }) =>
+      (await (await call(await changeHook(type, summary(orderId, customerId, status, { takenAt: new Date().toISOString() }), seq, change))).json()) as Record<string, unknown>;
+    serve(20, 'placed', { beer: ['ready', 'taken'] });
+    expect(await send('order.taken', 'placed', 20, { type: 'order.taken', lineIds: ['lin_beer'] })).toMatchObject({ push: 'partOnItsWay' });
+    // The bikini gets ready after the member left with the beer: the order is ready, and its mark still set, but
+    // nobody carries the bikini. Nothing new to say.
+    serve(21, 'ready', { beer: ['ready', 'taken'], bikini: ['ready'] });
+    expect(await send('order.ready', 'ready', 21, { type: 'order.ready', lineIds: ['lin_bikini'] })).toMatchObject({ push: null });
+    serve(22, 'ready', { beer: ['ready', 'taken'], bikini: ['ready', 'taken'] });
+    expect(await send('order.taken', 'ready', 22, { type: 'order.taken', lineIds: ['lin_bikini'] })).toMatchObject({ push: 'onItsWay' });
+    expect((await pushesTo(phone)).map((p) => [p.notification.title, p.notification.body])).toEqual([
+      ['La 12: de camí', 'Cervesa. Bikini: després.'],
+      ['La 12 és de camí', 'Arriba ara'],
+    ]);
+  });
+
+  it('with `change`, when comandes’s order can’t be read: a pickup’s part ready rings, unnamed', async () => {
+    const [orderId, customerId] = [newOrderId(), newCustomerId()];
+    const phone = await fakeBrowser(newEndpoint());
+    await follow(phone, customerId);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const at = summary(orderId, customerId, 'placed', { handover: { kind: 'pickup' } });
+    expect(await (await call(await changeHook('order.updated', at, 5, { type: 'order.ticket_ready', lineIds: ['lin_beer'] }))).json()).toMatchObject({ push: 'partReady' });
+    expect((await pushesTo(phone)).map((p) => [p.notification.title, p.notification.body])).toEqual([['La 12: passa a recollir', 'Passa a la barra']]);
   });
 
   it('decides an order’s push once when two of its webhooks race: one ring', async () => {
@@ -901,6 +973,23 @@ describe('rows written', () => {
     expect(await order('pickup', 10)).toBe(8 + 3);
     expect(await order('delivery', 20)).toBe(10 + 4);
     expect(sent).toHaveLength(3);
+    // With `change` (comandes 6aebd48): the payment's webhook writes nothing, and the last handover no memory (it
+    // decides nothing): placed 2 + 1, ready 2 + 1, [taken 2 + 1], handed_over 2.
+    const changed = async (kind: 'pickup' | 'delivery', seq: number): Promise<number> => {
+      const start = meter.written();
+      const orderId = newOrderId();
+      const handover = kind === 'pickup' ? { kind } : { kind, destination: { kind: 'place', place: 'Al costat de l’escenari' } };
+      const at = (status: string) => summary(orderId, customerId, status, { handover });
+      const send = async (type: string, status: string, s: number) => call(await changeHook(type, at(status), s, { type, lineIds: [] }), metered);
+      await send('order.placed', 'placed', seq);
+      await send('order.payment_updated', 'placed', seq + 1);
+      await send('order.ready', 'ready', seq + 2);
+      if (kind === 'delivery') await send('order.taken', 'ready', seq + 3);
+      await send('order.handed_over', 'handedOver', seq + 4);
+      return meter.written() - start;
+    };
+    expect(await changed('pickup', 30)).toBe(8);
+    expect(await changed('delivery', 40)).toBe(11);
     // A renewal an hour on writes the row and its used_at index entry; one sooner writes nothing.
     const store = new PushStore(meter.db);
     const { endpoint, keys } = phone.subscription;
@@ -917,6 +1006,6 @@ describe('rows written', () => {
     const pruned = await store.prune(Date.now() + 3 * ORDER_PUSHES.orderMemoryMs);
     expect(meter.written() - start).toBe(pruned.links + pruned.orders);
     expect(pruned.links).toBeGreaterThanOrEqual(1);
-    expect(pruned.orders).toBeGreaterThanOrEqual(2);
+    expect(pruned.orders).toBeGreaterThanOrEqual(4);
   });
 });

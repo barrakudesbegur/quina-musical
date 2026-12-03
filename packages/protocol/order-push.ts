@@ -1,9 +1,9 @@
 // The Web Push message the cloud sends a player's phone about one of its bar orders (D401): built by the cloud from
 // comandes's webhooks (apps/cloud/src/ordering/), shown by the phone. A phone follows a customer at a comandes event
 // (comandes names the customer of each order), so whoever registered a customer id gets these: a push says the order's
-// number, where it is and, for an order that arrives in parts (comandes ADR 0010), the names of the menu products in
-// each part («Cervesa i Bikini», «Cervesa i 2 més»: product names, never anyone's), and nothing else (no reason, no
-// table, no amounts, no name). The ids in `data` only route the tap; they open nothing without that customer's token.
+// number, where it is and, for an order that arrives in parts (comandes ADR 0010), what is in each part by its lines'
+// names, counted («2 Estrelles i Bikini de pernil», «Estrella i 2 més»: comandes's line names, ADR 0011, never anyone's
+// name), and nothing else (no reason, no table, no amounts, no name). The ids in `data` only route the tap; they open nothing without that customer's token.
 // The phone shows the rest from comandes itself. Its words are the UX spec's (apps/player/ordering/UX.md § 9, § 13.8,
 // and § 13.7's in-app texts), short.
 //
@@ -43,12 +43,14 @@ function theOrder(number: number | null): string {
   return number === null ? 'La teva comanda' : `La ${String(number)}`;
 }
 
-/** How many products a push names before it counts the rest: «Cervesa i Bikini», «Cervesa i 2 més». */
+/** How many lines a push names before it counts the rest: «Cervesa i Bikini», «Cervesa i 2 més». */
 const NAMED = 2;
 
 /**
- * Some products' names as a push says them: «Cervesa», «Cervesa i Bikini», «Cervesa i 2 més» (each name once, in the
- * order's order). Names, never «2 cerveses»: a menu's names don't take a plural or a gender the push could get wrong.
+ * Some lines' names as a push says them: «Cervesa», «2 Estrelles i Bikini de pernil», «Cervesa i 2 més» (each name
+ * once, in the order's order). The cloud gives each line's name already counted, as comandes names a line (its
+ * countedLineName of the line's `lineName`: «Estrella», «2 Estrelles», «2 × Patates xips»), so no plural or gender is
+ * made up here.
  */
 export function pushNames(names: readonly string[]): string {
   const once = [...new Set(names)];
@@ -76,8 +78,8 @@ export const ORDER_PUSH_STRINGS = Object.freeze({
   pushPreparingTitle: (number: number | null) => `${theOrder(number)} encara no és llesta`,
   /** § 13.8's `notifyOn`, said again. */
   pushPreparingBody: "T'avisarem quan ho sigui",
-  // An order in parts (comandes ADR 0010). Colons, so no word agrees with a product's gender or number; the parts
-  // named (pushNames), never counted.
+  // An order in parts (comandes ADR 0010). Colons, so no word agrees with a line's gender or number; the parts named
+  // by their lines' counted names (pushNames).
   /** A pickup's part ready: the title says what to do, the body what to collect and what comes later. */
   pushPartReadyTitle: (number: number | null) => `${theOrder(number)}: passa a recollir`,
   /** «Cervesa. Bikini: t'avisarem.» */
@@ -145,8 +147,9 @@ export interface OrderPushInput {
   /** Whether it alerts (default) or quietly updates the order's notification. */
   ring?: boolean;
   /**
-   * The products of an order in parts: `now` the part this push is about (ready to collect, on its way), `later` what
-   * is still to come. Left out when the cloud couldn't read the order's lines: the texts then name none.
+   * The lines of an order in parts, by their counted names («2 Estrelles»): `now` the part this push is about (ready to
+   * collect, on its way), `later` what is still to come. Left out when the cloud couldn't read the order's lines: the
+   * texts then name none.
    */
   parts?: OrderPushParts;
 }

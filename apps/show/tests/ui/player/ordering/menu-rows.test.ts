@@ -8,6 +8,7 @@ import { addToCart, type CartLine } from '../../../../../player/ordering/logic/c
 import {
   FEW_LEFT,
   MAX_QUANTITY,
+  entryTitle,
   lastPastOrder,
   menuNotice,
   menuSections,
@@ -94,11 +95,18 @@ test('control: the stepper counts the entry in the cart, its top is the stock; n
   assert.deepEqual(rowControl(refresc, [], false, entryOf), { kind: 'choose', inCart: 0 });
 });
 
+test('an entry’s title: the name, and a card’s price label quiet after it (comandes ADR 0013)', () => {
+  assert.deepEqual(entryTitle(cartro), { name: 'Cartró normal', quiet: null, label: 'Cartró normal' });
+  assert.deepEqual(entryTitle({ ...cartro, priceLabel: 'Des de la Quina 3' }), { name: 'Cartró normal', quiet: 'Des de la Quina 3', label: 'Cartró normal · Des de la Quina 3' });
+});
+
 test('the reorder strip: the newest past order with lines, in one line', () => {
   const handed = order({ id: 'ord_old', status: 'handedOver' });
   assert.equal(lastPastOrder([handed])?.id, 'ord_old');
   assert.equal(lastPastOrder([]), null);
-  assert.equal(orderSummary(handed), '2 × Combinat');
+  assert.equal(orderSummary(handed), '2 Gintònics', 'by line name (comandes ADR 0011)');
+  const { lineName: _name, otherPicks: _picks, ...older } = (handed.lines[0] ?? {}) as Record<string, unknown>;
+  assert.equal(orderSummary(order({ lines: [older] })), '2 × Combinat', 'an older comandes: the product, with ×');
 });
 
 test('the notice: paused (with comandes’s words), resumed for its moment, not open yet, closed', () => {

@@ -4,6 +4,7 @@
 // order this cart already placed and still has to pay (paying it again, never placing a second one).
 import {
   canPayAtHandover,
+  countedLineName,
   openUnpaidBalances,
   showsVariants,
   type HandoverInput,
@@ -366,8 +367,11 @@ const refusal = (notice: NoticeView | null, extra: Partial<Omit<RefusalView, 'no
 
 export function refusalView(refused: OrderRefusal, names: Names): RefusalView {
   switch (refused.kind) {
-    case 'priceChanged':
-      return refusal(error(O.priceChanged));
+    case 'priceChanged': {
+      // A line whose label changed (a card carried on past a Quina) names its new label; anything else, the prices.
+      const relabelled = refused.lines.find((line) => line.priceLabel !== undefined);
+      return refusal(error(relabelled?.priceLabel === undefined ? O.priceChanged : O.relabelledRefusal(names.entry(relabelled.menuEntryId), relabelled.priceLabel)));
+    }
     case 'soldOut': {
       const name = refused.variantId === null ? names.entry(refused.menuEntryId) : names.variant(refused.menuEntryId, refused.variantId);
       return refusal(error(leftText(name, refused.remaining)));
@@ -431,9 +435,12 @@ export function blockNotice(block: OrderingBlock | null, status: PublicEvent['st
   }
 }
 
-/** A changed price shown on the lines: «El preu del cartró ha canviat.» for a card, else «Han canviat els preus.». */
+/**
+ * A changed price shown on the lines: «El preu del cartró ha canviat.» for a card, else «Han canviat els preus.». A
+ * line whose label changed with it says so itself (`carriedOnNote`), so it needs no notice.
+ */
 export function priceNotice(lines: readonly CartLineView[]): NoticeView | null {
-  const changed = lines.filter((line) => line.previousUnitCents !== null);
+  const changed = lines.filter((line) => line.previousUnitCents !== null && line.relabel === null);
   if (changed.length === 0) return null;
   return error(changed.every((line) => line.card) ? O.cardPriceChanged : O.priceChanged);
 }
@@ -454,25 +461,49 @@ export interface LineProblem {
   readonly fix: LineFix;
 }
 
-/** An entry's name for a line (a line whose entry left the menu has none). */
-export function lineName(view: Pick<CartLineView, 'entry'>): string {
-  return view.entry?.name ?? O.unavailable;
+/**
+ * A line's name (comandes ADR 0011: its pick's line name, «Estrella», «Gintònic»), or its entry's while it can't be
+ * priced (a line whose entry left the menu has none).
+ */
+export function lineName(view: Pick<CartLineView, 'entry' | 'lineName'>): string {
+  return view.lineName?.one ?? view.entry?.name ?? O.unavailable;
 }
 
-/** A line's picks on its second line: the variant (when there's a choice), the options, and the note in «». */
-export function lineDetails(view: Pick<CartLineView, 'entry' | 'line'>): string {
+/**
+ * What follows a line's name, quiet, on the same line: its price label («Des de la Quina 3») and the picks its name
+ * doesn't say («Fanta Taronja»); a line that can't be priced lists its variant and options, as before line names.
+ */
+export function lineQuiet(view: Pick<CartLineView, 'entry' | 'line' | 'lineName' | 'otherPicks' | 'priceLabel'>): string {
   const { entry, line } = view;
   if (entry === null) return '';
-  const parts: string[] = [];
-  if (showsVariants(entry)) {
-    const variant = entry.variants.find((candidate) => candidate.id === line.variantId);
-    if (variant !== undefined) parts.push(variant.name);
+  const picks: string[] = [];
+  if (view.lineName !== null) picks.push(...view.otherPicks);
+  else {
+    if (showsVariants(entry)) {
+      const variant = entry.variants.find((candidate) => candidate.id === line.variantId);
+      if (variant !== undefined) picks.push(variant.name);
+    }
+    for (const group of entry.optionGroups) {
+      for (const option of group.options) if (line.optionIds.includes(option.id)) picks.push(option.name);
+    }
   }
-  for (const group of entry.optionGroups) {
-    for (const option of group.options) if (line.optionIds.includes(option.id)) parts.push(option.name);
-  }
-  if (line.note !== null) parts.push(`«${line.note}»`);
-  return parts.join(' · ');
+  return [...(view.priceLabel === null ? [] : [view.priceLabel]), ...picks].join(' · ');
+}
+
+/** A line's note for the bar, in «», on its second line; '' without one. */
+export function lineDetails(view: Pick<CartLineView, 'line'>): string {
+  return view.line.note === null ? '' : `«${view.line.note}»`;
+}
+
+/**
+ * The note on a line whose price label changed since the player saw it (comandes ADR 0013): a card left in the cart
+ * while a Quina was played, now «El teu cartró ara és des de la Quina 4, i costa menys.»; null for any other line.
+ */
+export function carriedOnNote(view: Pick<CartLineView, 'relabel' | 'card'>): string | null {
+  const { relabel } = view;
+  if (relabel === null) return null;
+  if (view.card && relabel.to !== null) return O.cardCarriedOn(relabel.to, relabel.price);
+  return O.labelChanged(relabel.to);
 }
 
 /** Whether a line has choices to change («Canvia»): a variant to pick, options, or a note. */
@@ -615,7 +646,10 @@ export function fixLabel(fix: LineFix): string {
 export function walletLines(lines: readonly CartLineView[]): { name: string; amount: number }[] {
   return lines
     .filter((view) => view.issue === null && view.entry !== null && view.totalCents > 0)
-    .map((view) => ({ name: view.line.quantity > 1 ? `${String(view.line.quantity)} × ${lineName(view)}` : lineName(view), amount: view.totalCents }));
+    .map((view) => ({
+      name: countedLineName(view.line.quantity, view.lineName ?? { one: lineName(view), other: lineName(view) }),
+      amount: view.totalCents,
+    }));
 }
 
 // ---- the order this cart already placed --------------------------------------------------------------------------

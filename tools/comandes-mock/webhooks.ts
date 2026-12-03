@@ -1,6 +1,6 @@
 // The mock's webhooks to quina's cloud, as comandes sends them: Standard Webhooks headers (the same `webhook-id` on
 // every retry, a fresh `webhook-timestamp` and signature on each attempt), the body `{ type, timestamp, eventId, seq,
-// data }`, at least once, retried with backoff, one at a time in seq order. The signer is injected (main.ts passes
+// data }` (an order's `data`: its summary and `change { type, lineIds }`, comandes 6aebd48), at least once, retried with backoff, one at a time in seq order. The signer is injected (main.ts passes
 // packages/comandes/webhooks.ts's signWebhook), so tests can watch what's signed.
 import type { Order, OrderSummary } from '../../packages/comandes/index.ts';
 import type { LogEntry } from './event.ts';
@@ -65,7 +65,9 @@ export function webhookBody(entry: LogEntry, eventId: string): Record<string, un
   const envelope = { timestamp: entry.at, eventId, seq: entry.seq };
   switch (entry.kind) {
     case 'order':
-      return entry.type === 'order.created' ? null : { type: entry.type, ...envelope, data: { order: orderSummary(entry.order) } };
+      return entry.type === 'order.created'
+        ? null
+        : { type: entry.type, ...envelope, data: { order: orderSummary(entry.order), change: { type: entry.change.type, lineIds: [...entry.change.lineIds] } } };
     case 'menu':
       return { type: 'menu.entry_updated', ...envelope, data: { entry: entry.entry } };
     case 'event':

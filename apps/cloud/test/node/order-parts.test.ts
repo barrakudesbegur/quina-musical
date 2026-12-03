@@ -3,10 +3,11 @@
 // with the memory each decision keeps, and the words buildOrderPush then says.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { OrderSchema, type Order, type OrderSummary, type OrderWebhookType } from '../../../../packages/comandes/index.ts';
+import { OrderSchema, type Order, type OrderChange, type OrderSummary, type OrderWebhookType } from '../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../packages/comandes/fixtures.test-data.ts';
 import { buildOrderPush, pushNames } from '../../../../packages/protocol/order-push.ts';
 import { decide, pictureOfOrder, pictureOfSummary, type OrderPicture, type PartPush, type PushMemory } from '../../src/ordering/order-parts.ts';
+import { changeRoute } from '../../src/ordering/webhooks.ts';
 
 const PLACED = '2026-12-27T20:00:00.000Z';
 const LATER = '2026-12-27T20:05:00.000Z';
@@ -16,9 +17,14 @@ const HANDED = '2026-12-27T20:07:00.000Z';
 interface LineSpec {
   id: string;
   name: string;
+  quantity?: number;
+  /** comandes's line name (ADR 0011); without one, an order from a comandes before line names. */
+  lineName?: { one: string; other: string };
   readyAt?: string;
   handedOver?: boolean;
   removed?: boolean;
+  /** The line's own taken mark (ADR 0012): a member carries it. */
+  taken?: boolean;
 }
 
 interface OrderSpec {
@@ -46,15 +52,17 @@ function order({ seq, status = 'placed', delivery = false, taken = false, lines 
       productName: l.name,
       variantId: `var_${l.id}`,
       options: [],
+      ...(l.lineName === undefined ? {} : { lineName: l.lineName, otherPicks: [] }),
       unitPriceCents: 300,
-      quantity: 1,
-      totalCents: 300,
+      quantity: l.quantity ?? 1,
+      totalCents: 300 * (l.quantity ?? 1),
       vatRate: 10,
       alcohol: false,
       stationId: 'sta_barra',
       ...(l.readyAt === undefined ? {} : { readyAt: l.readyAt }),
       ...(l.handedOver === true ? { handedOver: { memberId: 'mem_1', at: HANDED } } : {}),
       ...(l.removed === true ? { removed: { reason: 'other', at: LATER, memberId: 'mem_1' } } : {}),
+      ...(l.taken === true ? { taken: { memberId: 'mem_1', at: TAKEN } } : {}),
     })),
     tickets: [{ stationId: 'sta_barra', status: 'preparing', lineIds: lines.filter((l) => l.handedOver !== true).map((l) => l.id) }],
   });
@@ -195,6 +203,125 @@ describe('a delivery in parts', () => {
   });
 });
 
+describe('members take lines, not orders (comandes ADR 0012)', () => {
+  const at = (seq: number, lines: LineSpec[], extra: Partial<OrderSpec> = {}) => pictureOfOrder(order({ seq, delivery: true, lines, ...extra }));
+
+  it('only the lines a member carries are on their way: the bikini that got ready after they left with the beer is not', () => {
+    const { pushes } = run([
+      at(1, [beer({ readyAt: LATER, taken: true }), bikini()]),
+      // The bikini is ready now, the whole order with it (status ready), but nobody carries it: still the beer's push.
+      at(2, [beer({ readyAt: LATER, taken: true }), bikini({ readyAt: LATER })], { status: 'ready' }),
+      // A member takes the bikini too: everything still to come is on its way.
+      at(3, [beer({ readyAt: LATER, taken: true }), bikini({ readyAt: LATER, taken: true })], { status: 'ready' }),
+    ]);
+    assert.deepEqual(pushes.map((p) => said(p, true)), [
+      ['La 23: de camí', 'Cervesa. Bikini: després.', 'ring'],
+      null,
+      ['La 23 és de camí', 'Arriba ara', 'ring'],
+    ]);
+  });
+
+  it('reads the lines’ marks, never the order’s copy, once lines carry them; a line handed over keeps its mark as who brought it', () => {
+    // The order's `taken` (the latest mark) is there, but only the beer carries one.
+    const picture = at(1, [beer({ readyAt: LATER, taken: true }), bikini({ readyAt: LATER })], { taken: true });
+    assert.deepEqual(picture.lines?.map((l) => [l.id, l.stage]), [['lin_beer', 'onItsWay'], ['lin_bikini', 'ready']]);
+    const brought = at(2, [beer({ readyAt: LATER, taken: true, handedOver: true }), bikini({ readyAt: LATER })]);
+    assert.deepEqual(brought.lines?.map((l) => [l.id, l.stage]), [['lin_beer', 'withYou'], ['lin_bikini', 'ready']]);
+    assert.equal(brought.taken, false);
+  });
+
+  it('an order from a comandes before line marks: the order’s mark goes on the lines to bring then', () => {
+    const picture = at(1, [beer({ readyAt: LATER }), bikini()], { taken: true });
+    assert.deepEqual(picture.lines?.map((l) => [l.id, l.stage]), [['lin_beer', 'onItsWay'], ['lin_bikini', 'making']]);
+  });
+});
+
+describe('line names (comandes ADR 0011)', () => {
+  const estrella = { one: 'Estrella', other: 'Estrelles' };
+
+  it('names each line by its line name, counted: «2 Estrelles», «2 × Patates xips»; the product’s name without one', () => {
+    const { pushes } = run([
+      pictureOfOrder(
+        order({
+          seq: 1,
+          lines: [
+            { id: 'lin_1', name: 'Cervesa', lineName: estrella, quantity: 2, readyAt: LATER },
+            { id: 'lin_2', name: 'Patates', lineName: { one: 'Patates xips', other: 'Patates xips' }, quantity: 2, readyAt: LATER },
+            { id: 'lin_3', name: 'Bikini', lineName: { one: 'Bikini de pernil', other: 'Bikinis de pernil' } },
+          ],
+        }),
+      ),
+    ]);
+    assert.deepEqual(pushes[0]?.parts, { now: ['2 Estrelles', '2 × Patates xips'], later: ['Bikini de pernil'] });
+    assert.deepEqual(said(pushes[0] ?? null), ['La 23: passa a recollir', "2 Estrelles i 2 × Patates xips. Bikini de pernil: t'avisarem.", 'ring']);
+    // Before line names: the product's name, counted the same way.
+    const old = decide(null, pictureOfOrder(order({ seq: 1, lines: [beer({ quantity: 3, readyAt: LATER }), bikini()] })), always).push;
+    assert.deepEqual(old?.parts, { now: ['3 × Cervesa'], later: ['Bikini'] });
+  });
+
+  it('lines of one name in one part count together', () => {
+    const push = decide(
+      null,
+      pictureOfOrder(order({ seq: 1, lines: [{ id: 'lin_1', name: 'Cervesa', lineName: estrella, readyAt: LATER }, bikini(), { id: 'lin_2', name: 'Cervesa', lineName: estrella, quantity: 2, readyAt: LATER }] })),
+      always,
+    ).push;
+    assert.deepEqual(push?.parts, { now: ['3 Estrelles'], later: ['Bikini'] });
+  });
+});
+
+describe('the webhook’s change (webhooks.md › data.change)', () => {
+  const change = (type: OrderChange['type'], lineIds: string[]): OrderChange => ({ type, lineIds });
+  const delivery = { handover: { kind: 'delivery' as const, destination: { kind: 'table' as const, tableId: 'k7m2q', tableLabel: 'B3' } } };
+
+  it('routes: money only is skipped, the last handover and an expiry recorded only, any other change (or none) decided', () => {
+    assert.equal(changeRoute(change('order.payment_updated', [])), 'skip');
+    assert.equal(changeRoute(change('order.handed_over', ['lin_beer'])), 'record');
+    assert.equal(changeRoute(change('order.expired', [])), 'record');
+    for (const type of ['order.placed', 'order.ready', 'order.ticket_ready', 'order.ticket_unready', 'order.unready', 'order.taken', 'order.lines_handed_over', 'order.line_removed', 'order.line_given_away', 'order.cancelled', 'unknown'] as const) {
+      assert.equal(changeRoute(change(type, [])), 'decide', type);
+    }
+    assert.equal(changeRoute(null), 'decide');
+  });
+
+  it('with the summary alone: a pickup’s part ready rings, unnamed; the order read later names it quietly, never rings for it again', () => {
+    const { pushes } = run([
+      pictureOfSummary('order.updated', summary('placed'), 1, change('order.ticket_ready', ['lin_beer'])),
+      pictureOfOrder(order({ seq: 2, lines: [beer({ readyAt: LATER }), bikini()] })),
+      pictureOfOrder(order({ seq: 3, status: 'ready', lines: [beer({ readyAt: LATER }), bikini({ readyAt: LATER })] })),
+    ]);
+    assert.deepEqual(pushes.map((p) => said(p)), [
+      ['La 23: passa a recollir', 'Passa a la barra', 'ring'],
+      ['La 23: passa a recollir', "Cervesa. Bikini: t'avisarem.", 'quiet'],
+      ['La 23 és llesta!', 'Passa a la barra', 'ring'],
+    ]);
+    // Without the change (a comandes before it), a part ready can't be told from the summary.
+    assert.deepEqual(run([pictureOfSummary('order.updated', summary('placed'), 1)]).pushes, [null]);
+  });
+
+  it('with the summary alone: the lines a member took, by id, so the order read later only names them, quietly', () => {
+    const { pushes } = run([
+      pictureOfSummary('order.taken', summary('placed', { ...delivery, takenAt: TAKEN }), 1, change('order.taken', ['lin_beer'])),
+      pictureOfOrder(order({ seq: 2, delivery: true, lines: [beer({ readyAt: LATER, taken: true }), bikini()] })),
+      // The bikini taken later, a part of its own: it rings.
+      pictureOfSummary('order.taken', summary('ready', { ...delivery, takenAt: TAKEN }), 3, change('order.taken', ['lin_bikini'])),
+    ]);
+    assert.deepEqual(pushes.map((p) => p && [p.status, p.ring]), [['partOnItsWay', true], ['partOnItsWay', false], ['onItsWay', true]]);
+  });
+
+  it('with the summary alone: a part made not ready again rings «preparing» when it was all the phone was told of', () => {
+    const told = run([pictureOfSummary('order.updated', summary('placed'), 1, change('order.ticket_ready', ['lin_beer']))]).memory;
+    const undone = decide(told, pictureOfSummary('order.updated', summary('placed'), 2, change('order.ticket_unready', ['lin_beer'])), always);
+    assert.deepEqual(said(undone.push), ['La 23 encara no és llesta', "T'avisarem quan ho sigui", 'ring']);
+    assert.deepEqual(undone.memory?.announced, []);
+    // Another part told ready still is: nothing rings.
+    const two = run([
+      pictureOfSummary('order.updated', summary('placed'), 1, change('order.ticket_ready', ['lin_beer'])),
+      pictureOfSummary('order.updated', summary('placed'), 2, change('order.ticket_ready', ['lin_bikini'])),
+    ]).memory;
+    assert.equal(decide(two, pictureOfSummary('order.updated', summary('placed'), 3, change('order.ticket_unready', ['lin_beer'])), always).push, null);
+  });
+});
+
 describe('made not ready again', () => {
   it('rings «preparing» when nothing it said is ready any more, and says what still holds, quietly, when something does', () => {
     const lost = run([
@@ -282,12 +409,14 @@ describe('decide', () => {
 });
 
 describe('pushNames', () => {
-  it('names one or two products, then counts the rest; each name once', () => {
+  it('names one or two lines, then counts the rest; each name once', () => {
     assert.equal(pushNames([]), '');
     assert.equal(pushNames(['Cervesa']), 'Cervesa');
     assert.equal(pushNames(['Cervesa', 'Cervesa']), 'Cervesa');
     assert.equal(pushNames(['Cervesa', 'Bikini']), 'Cervesa i Bikini');
     assert.equal(pushNames(['Cervesa', 'Bikini', 'Aigua']), 'Cervesa i 2 més');
     assert.equal(pushNames(['Cervesa', 'Bikini', 'Aigua', 'Cafè']), 'Cervesa i 3 més');
+    // The cloud's names come counted (countedLineName): pushNames says them as they are.
+    assert.equal(pushNames(['2 Estrelles', 'Bikini de pernil']), '2 Estrelles i Bikini de pernil');
   });
 });

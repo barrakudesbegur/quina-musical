@@ -60,10 +60,10 @@ for (const { name, viewport } of PHONES) {
       await expect(status(page)).toHaveText('La barra ja la prepara.');
       await expect(page.locator('.order-page .status-steps__step[aria-current="step"]')).toContainText('Rebuda');
       // The beer's line carries the menu's «+18» chip beside its name; the card's doesn't.
-      await expect(page.locator('.order-page__line', { hasText: 'Birra' }).locator('.chip')).toHaveText('+18');
+      await expect(page.locator('.order-page__line', { hasText: 'Estrell' }).locator('.chip')).toHaveText('+18');
       await expect(page.locator('.order-page__line', { hasText: 'Cartró' }).locator('.chip')).toHaveCount(0);
       // Each line shows its product's sticker, as the menu does.
-      await expect(page.locator('.order-page__line', { hasText: 'Birra' }).locator('.order-page__sticker img')).toHaveCount(1);
+      await expect(page.locator('.order-page__line', { hasText: 'Estrell' }).locator('.order-page__sticker img')).toHaveCount(1);
       await expect(page.locator('.order-page__line', { hasText: 'Cartró' }).locator('.order-page__sticker img')).toHaveCount(1);
       await shot(page, `${name}-03-order-placed`);
 
@@ -261,7 +261,7 @@ for (const { name, viewport } of PHONES) {
       await page.locator('#bar-tab-orders').click();
       const row = page.getByTestId('past-order').first();
       await expect(row).toContainText(`${String(placed.order.number)} · Recollida`);
-      await expect(row).toContainText('3 × Aigua');
+      await expect(row).toContainText('3 Aigües');
       await shot(page, `${name}-18-orders-before-handed-over`);
       await row.getByRole('button', { name: 'Repeteix' }).click();
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('Cistella');

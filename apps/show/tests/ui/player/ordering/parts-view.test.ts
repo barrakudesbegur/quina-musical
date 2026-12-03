@@ -24,9 +24,13 @@ const PLACE = { kind: 'delivery', destination: { kind: 'place', place: 'Vora la 
 const PICKUP = { kind: 'pickup' };
 const CARDS = ['ent_cartro_normal'];
 
+/** The line names comandes keeps on each line (ADR 0011), with their plurals; «Patates xips» has none of its own. */
+const PLURALS: Readonly<Record<string, string>> = { Birra: 'Birres', Bikini: 'Bikinis', 'Cartró normal': 'Cartrons normals', 'Patates xips': 'Patates xips' };
+
 /** A menu line named `name` (no options), and its marks. */
 function line(id: string, name: string, marks: Record<string, unknown> = {}): Record<string, unknown> {
-  return { ...base, id, productName: name, menuEntryId: `ent_${name.toLowerCase()}`, options: [], quantity: 1, totalCents: 250, alcohol: false, ...marks };
+  const lineName = { one: name, other: PLURALS[name] ?? name };
+  return { ...base, id, productName: name, lineName, otherPicks: [], menuEntryId: `ent_${name.toLowerCase()}`, options: [], quantity: 1, totalCents: 250, alcohol: false, ...marks };
 }
 const beer = (marks: Record<string, unknown> = {}) => line('a', 'Birra', { alcohol: true, ...marks });
 const bikini = (marks: Record<string, unknown> = {}) => line('b', 'Bikini', marks);
@@ -100,9 +104,9 @@ test('the sections: what to collect or what comes first, what the player has las
   assert.deepEqual(
     view.sections.map((s) => [s.title, s.units, s.lines.map((l) => [l.text, l.at])]),
     [
-      ['De camí', 1, [['1 × Patates xips', null]]],
-      ['Es prepara', 1, [['1 × Bikini', null]]],
-      ['Ja ho tens', 3, [['2 × Birra', '9:06 pm'], ['1 × Cartró normal', '9:06 pm']]],
+      ['De camí', 1, [['Patates xips', null]]],
+      ['Es prepara', 1, [['Bikini', null]]],
+      ['Ja ho tens', 3, [['2 Birres', '9:06 pm'], ['Cartró normal', '9:06 pm']]],
     ],
   );
   assert.equal(view.missing, 'Falten 2 productes', 'a bikini and crisps still to come: two kinds');
@@ -111,7 +115,7 @@ test('the sections: what to collect or what comes first, what the player has las
   assert.deepEqual(pickup?.sections.map((s) => s.title), ['Passa a recollir', 'Es prepara']);
   assert.equal(pickup?.missing, null, 'nothing with the player yet: no «La resta»');
   const removed = partsView(parts([beer(handed(4)), bikini(), line('x', 'Vi blanc', { removed: { reason: 'idCheckFailed', memberId: 'mem_1', at: T(5) } })]), AT_MS(10), CARDS);
-  assert.deepEqual(removed?.removed.map((l) => [l.text, l.removed]), [['1 × Vi blanc', true]], 'struck through under the sections');
+  assert.deepEqual(removed?.removed.map((l) => [l.text, l.removed]), [['Vi blanc', true]], 'struck through under the sections');
   assert.equal(removed?.missing, 'Falta 1 Bikini', 'a removed line is never missing');
   const done = partsView(parts([beer(handed(4)), bikini(handed(9))], { status: 'handedOver' }), AT_MS(10), CARDS);
   assert.deepEqual([done?.status, done?.missing, done?.sections.map((s) => s.title)], [null, null, ['Ja ho tens']], 'handed over: the usual «Lliurada.», the ✓ list kept');
@@ -120,9 +124,10 @@ test('the sections: what to collect or what comes first, what the player has las
 test('what’s missing: one unit names it, more of one kind counts it, several kinds count the products (the user, 3 Dec)', () => {
   const missing = (o: Order): string | null => partsView(o, AT_MS(10), CARDS)?.missing ?? null;
   assert.equal(missing(parts([bikini(handed(4)), beer()])), 'Falta 1 Birra');
-  // The names have no plural on the wire yet (comandes ADR 0011): «2 × Birra», as comandes writes such a name.
-  assert.equal(missing(parts([bikini(handed(4)), line('a', 'Birra', { quantity: 2 })])), 'Falten 2 × Birra');
-  assert.equal(missing(parts([bikini(handed(4)), line('a', 'Birra'), line('d', 'Birra', { readyAt: T(5) })])), 'Falten 2 × Birra', 'one kind over two lines and two stages');
+  // The line name's plural (comandes ADR 0011); a name with no plural of its own reads «2 × …», as comandes writes it.
+  assert.equal(missing(parts([bikini(handed(4)), line('a', 'Birra', { quantity: 2 })])), 'Falten 2 Birres');
+  assert.equal(missing(parts([bikini(handed(4)), line('a', 'Birra'), line('d', 'Birra', { readyAt: T(5) })])), 'Falten 2 Birres', 'one kind over two lines and two stages');
+  assert.equal(missing(parts([bikini(handed(4)), line('d', 'Patates xips', { quantity: 2 })])), 'Falten 2 × Patates xips');
   assert.equal(missing(parts([bikini(handed(4)), beer(), line('d', 'Patates xips', { quantity: 2 })])), 'Falten 3 productes', 'units, over several kinds');
   assert.equal(missing(parts([beer({ readyAt: T(3) }), bikini()])), null, 'nothing with the player: no «La resta»');
   assert.equal(missingText([]), null);
