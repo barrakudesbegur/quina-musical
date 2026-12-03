@@ -14,13 +14,19 @@
   // it changes: the steps fill (`status-step`), a cancel stamps (`order-cancel`, at once when it's the player's, lifted
   // off if comandes refuses), the number rolls in as it comes (`order-number`), and a payment confirmed on this phone
   // slams «PAGADA» on and flies it into the chip (`paid-stamp`). While an open order shows, the screen stays on (Q7).
-  import { cubicIn } from 'svelte/easing';
+  // An order that comes in parts (comandes ADR 0010; UX.md § 4.7.1) groups its lines by stage while they differ: a
+  // headline says the newest thing and a sub-line what's still to come, «La resta» and «Ja tens 2 de 3» label the
+  // steps, a line moving to another section glides there (`part-move`: one keyed list, FLIP), a line handed over draws
+  // its ✓ (`part-check`), the counts roll, and the cancel link gives way to who to ask.
+  import { flip } from 'svelte/animate';
+  import { cubicIn, cubicOut } from 'svelte/easing';
   import type { TransitionConfig } from 'svelte/transition';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
   import Dialog from '../../../../packages/ui/components/Dialog.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
   import NumberDisc from '../../../../packages/ui/components/NumberDisc.svelte';
+  import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import Stamp from '../../../../packages/ui/components/Stamp.svelte';
   import StatusSteps from '../../../../packages/ui/components/StatusSteps.svelte';
   import Switch from '../../../../packages/ui/components/Switch.svelte';
@@ -33,9 +39,11 @@
   import PayOrder from '../components/PayOrder.svelte';
   import { reorderFrom } from '../components/reorder.ts';
   import { haptic } from '../haptics.ts';
-  import { handoverLine, orderActions, orderLines, orderSteps, orderTotal, paymentChip, stampOf, statusLine, type OrderContext } from '../logic/order-view.ts';
+  import { anyHandedOver, type LineStage } from '../logic/line-progress.ts';
+  import { handoverLine, orderActions, orderLines, orderSteps, orderTotal, paymentChip, stampOf, statusLine, type LineView, type OrderContext } from '../logic/order-view.ts';
   import { firstTime } from '../logic/once.ts';
   import { isOpen } from '../logic/orders.ts';
+  import { partsView, type PartSection } from '../logic/parts-view.ts';
   import { pushFor } from '../push.svelte.ts';
   import { O } from '../strings.ts';
   import type { OrderScreenProps } from './types.ts';
@@ -59,6 +67,23 @@
   const disc = $derived(order === null ? null : order.number === undefined ? (context.paidHere ? { value: null } : null) : { value: String(order.number) });
   /** Paid on the phone: the cancel's Dialog says it's refunded. */
   const paid = $derived(order !== null && (order.money.paidCents > 0 || context.paidHere));
+  /** The lines grouped by stage while they differ (comandes ADR 0010), or null: the page as one block. */
+  const parts = $derived(order === null || context.cancelling ? null : partsView(order, ticker.now, store.cardEntryIds));
+  /** Part of it is the player's and more is to come: no cancel, and who to ask instead. */
+  const partWithPlayer = $derived(order !== null && open && anyHandedOver(order));
+
+  /** One keyed list for both looks, so a line keeps its element as it moves between sections (`part-move`). */
+  type Row =
+    | { readonly kind: 'section'; readonly key: string; readonly section: PartSection }
+    | { readonly kind: 'line'; readonly key: string; readonly line: LineView; readonly stage: LineStage | null; readonly at: string | null };
+  const rows: readonly Row[] = $derived.by(() => {
+    if (parts === null) return lines.map((line): Row => ({ kind: 'line', key: line.id, line, stage: null, at: null }));
+    const grouped = parts.sections.flatMap((section): Row[] => [
+      { kind: 'section', key: `section:${section.stage}`, section },
+      ...section.lines.map((line): Row => ({ kind: 'line', key: line.id, line, stage: section.stage, at: line.at })),
+    ]);
+    return [...grouped, ...parts.removed.map((line): Row => ({ kind: 'line', key: line.id, line, stage: null, at: null }))];
+  });
 
   /** The Dialog before cancelling. */
   let confirming = $state(false);
@@ -181,6 +206,26 @@
   function veil(node: Element): TransitionConfig {
     return { duration: motionAllowed(node) ? 200 : 160, css: (t) => `opacity: ${t.toFixed(3)}` };
   }
+
+  /** `part-move`: a line glides to its new section and the others make room (320 ms); reduced motion, at once. */
+  const moveMs = (): number => (host.reducedMotion ? 0 : 320);
+
+  /** A section's header comes and goes with a fade (200 ms; 160 ms with reduced motion); a line never fades. */
+  function rowFade(node: Element): TransitionConfig {
+    if (!node.classList.contains('order-page__section')) return { duration: 0 };
+    return { duration: motionAllowed(node) ? 200 : 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+  }
+
+  /** `part-check`: the ✓ draws as the line lands in «Ja ho tens» (240 ms after the move's 280 ms); reduced, a fade. */
+  function drawCheck(node: SVGPathElement): TransitionConfig {
+    if (!motionAllowed(node)) return { duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+    return { delay: 280, duration: 240, easing: cubicOut, css: (t) => `stroke-dashoffset: ${(1 - t).toFixed(3)}` };
+  }
+
+  /** `part-headline`: the old words fade out as the new ones fade in, in the same place (200 ms; reduced, 160 ms). */
+  function swap(node: Element): TransitionConfig {
+    return { duration: motionAllowed(node) ? 200 : 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+  }
 </script>
 
 <div class="order-page" data-testid="order-page" data-status={order?.status} data-stopped={stamp !== null || undefined}>
@@ -206,10 +251,23 @@
         <div class="order-page__paid" {@attach flyToChip} data-anim="paid-stamp"><Stamp label={O.paidStamp} color="green" icon="check" /></div>
       {/if}
       {#if steps}
+        {#if parts?.have}
+          <div class="order-page__rest" data-testid="order-rest">
+            <span class="order-page__rest-label">{O.partsRest}</span>
+            {#key parts.have}<span class="order-page__have" in:swap><Chip label={parts.have} color="green" variant="subtle" size="s" icon="check" /></span>{/key}
+          </div>
+        {/if}
         <StatusSteps class="order-page__steps" steps={steps.steps} current={steps.current} color={steps.look.color} pattern={steps.look.pattern ?? 'none'} doneLabel={O.stepDone} />
       {/if}
-      <p class="order-page__status" role="status" data-testid="order-status">
-        {#if status}{#key status}<span class="order-page__status-text">{status}</span>{/key}{/if}
+      <p class="order-page__status" role="status" data-testid="order-status" data-parts={parts?.status ? true : undefined}>
+        {#if parts?.status}
+          <span class="order-page__swap order-page__headline" data-testid="order-headline">
+            {#key parts.status.headline}<span in:swap out:swap>{parts.status.headline}</span>{/key}
+          </span>
+          <span class="order-page__swap order-page__sub" data-testid="order-sub">
+            {#key parts.status.sub}<span in:swap out:swap>{parts.status.sub}</span>{/key}
+          </span>
+        {:else if status}{#key status}<span class="order-page__status-text">{status}</span>{/key}{/if}
       </p>
       {#if stamp}
         <div class="order-page__veil" aria-hidden="true" transition:veil></div>
@@ -246,15 +304,38 @@
 
     <section class="order-page__lines" aria-labelledby="order-lines-{orderId}">
       <h3 class="order-page__heading" id="order-lines-{orderId}">{O.whatYouOrdered}</h3>
-      <ul class="order-page__list">
-        {#each lines as line (line.id)}
-          <li class="order-page__line" data-removed={line.removed || undefined}>
-            <span class="order-page__line-text">
-              <span class="order-page__line-name">{line.text}</span>
-              {#if line.picks}<span class="order-page__line-picks">{line.picks}</span>{/if}
-              {#if line.removedNote}<span class="order-page__line-picks">{line.removedNote}</span>{/if}
-            </span>
-            <span class="order-page__amount">{line.amount}</span>
+      <ul class="order-page__list" data-testid="order-lines" data-parts={parts !== null || undefined}>
+        {#each rows as row (row.key)}
+          <li
+            class={row.kind === 'section' ? 'order-page__section' : 'order-page__line'}
+            data-stage={row.kind === 'section' ? row.section.stage : (row.stage ?? undefined)}
+            data-removed={(row.kind === 'line' && row.line.removed) || undefined}
+            data-testid={row.kind === 'section' ? `order-section-${row.section.stage}` : undefined}
+            animate:flip={{ duration: moveMs, easing: cubicOut }}
+            in:rowFade
+            out:rowFade
+          >
+            {#if row.kind === 'section'}
+              <h4 class="order-page__section-title" aria-label={O.sectionLabel(row.section.title, row.section.units)}>
+                <span aria-hidden="true">{row.section.title} ·</span>
+                <span class="order-page__section-count" aria-hidden="true"><RollingNumber value={String(row.section.units)} font="display" size="s" /></span>
+              </h4>
+            {:else}
+              {@const line = row.line}
+              {#if row.stage === 'withYou'}
+                <svg class="order-page__check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5 6.5 12 13 4.5" pathLength="1" in:drawCheck /></svg>
+              {/if}
+              <span class="order-page__line-text">
+                <span class="order-page__line-name">{line.text}</span>
+                {#if line.picks}<span class="order-page__line-picks">{line.picks}</span>{/if}
+                {#if line.removedNote}<span class="order-page__line-picks">{line.removedNote}</span>{/if}
+                {#if row.at}<span class="order-page__line-at">{row.at}</span>{/if}
+              </span>
+              <span class="order-page__amount">{line.amount}</span>
+              {#if parts?.addCardLineId === line.id && can?.addCard}
+                <div class="order-page__line-action"><Button {...ORDER.addCard} data-testid="add-card" onclick={host.openCardScan} /></div>
+              {/if}
+            {/if}
           </li>
         {/each}
         <li class="order-page__line order-page__line--total">
@@ -265,9 +346,9 @@
       <p class="order-page__handover">{handoverLine(order)}</p>
     </section>
 
-    {#if can && (can.reorder !== null || can.addCard)}
+    {#if can && (can.reorder !== null || (can.addCard && parts === null))}
       <div class="order-page__buttons">
-        {#if can.addCard}<Button {...ORDER.addCard} data-testid="add-card" onclick={host.openCardScan} />{/if}
+        {#if can.addCard && parts === null}<Button {...ORDER.addCard} data-testid="add-card" onclick={host.openCardScan} />{/if}
         {#if can.reorder !== null}<Button {...ORDER[can.reorder]} onclick={reorder} />{/if}
         {#if reorderNote}<p class="order-page__note" role="status">{reorderNote}</p>{/if}
       </div>
@@ -278,6 +359,8 @@
         <TextLink color="red" label={O.cancelOrder} data-testid="cancel-order" onclick={askCancel} />
         <p class="order-page__note">{O.cancelHint}</p>
       </div>
+    {:else if partWithPlayer && refusal === null}
+      <p class="order-page__note" data-testid="cancel-gone">{O.cancelPartlyHandedOver}</p>
     {/if}
 
     <Dialog
@@ -460,6 +543,150 @@
   .order-page__amount {
     flex: none;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- an order in parts (UX.md § 4.7.1) ------------------------------------------------------------------------ */
+  /* «La resta» and «Ja tens 2 de 3» over the steps. */
+  .order-page__rest {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  .order-page__rest-label {
+    font-family: var(--font-display);
+    font-size: var(--player-text-small, 0.9375rem);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-soft);
+  }
+
+  .order-page__have {
+    display: inline-flex;
+  }
+
+  /* The headline and its sub-line, each crossfading in its own cell (`part-headline`). */
+  .order-page__status[data-parts] {
+    display: grid;
+    gap: var(--space-1);
+    width: 100%;
+  }
+
+  .order-page__swap {
+    display: grid;
+  }
+
+  .order-page__swap > :global(*) {
+    grid-area: 1 / 1;
+    text-wrap: balance;
+  }
+
+  .order-page__sub {
+    font-size: var(--text-md, 1rem);
+    font-weight: var(--font-weight-normal, 600);
+    color: var(--color-text-soft);
+  }
+
+  /* The sections: a header per stage, the count rolling (`total-tick`), the lines under it. */
+  .order-page__section {
+    padding-block: var(--space-3) var(--space-1);
+  }
+
+  .order-page__section:first-child {
+    padding-block-start: 0;
+  }
+
+  .order-page__section-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35em;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--player-text-small, 0.9375rem);
+    font-weight: normal;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  /* The stage's colour as a dot before its name (never alone: the name says it). */
+  .order-page__section-title::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    width: 0.6em;
+    height: 0.6em;
+    border-radius: 50%;
+    background: var(--stage-color, var(--color-slate));
+  }
+
+  .order-page__section[data-stage='onItsWay'],
+  .order-page__section[data-stage='ready'] {
+    --stage-color: var(--color-green);
+  }
+
+  .order-page__section[data-stage='making'] {
+    --stage-color: var(--color-orange);
+  }
+
+  .order-page__section[data-stage='withYou'] .order-page__section-title {
+    color: var(--color-text-soft);
+  }
+
+  .order-page__section-count {
+    display: inline-flex;
+  }
+
+  .order-page__list[data-parts] .order-page__line {
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+  }
+
+  .order-page__list[data-parts] .order-page__line-text {
+    flex: 1 1 0;
+  }
+
+  /* «Ja ho tens»: muted, its ✓ drawn (`part-check`), the time it came. */
+  .order-page__line .order-page__line-name,
+  .order-page__line .order-page__amount {
+    transition: color 160ms var(--ease-out);
+  }
+
+  .order-page__line[data-stage='withYou'] .order-page__line-name,
+  .order-page__line[data-stage='withYou'] .order-page__amount {
+    color: var(--color-text-soft);
+  }
+
+  .order-page__check {
+    flex: none;
+    align-self: center;
+    width: 1.1em;
+    height: 1.1em;
+    overflow: visible;
+  }
+
+  .order-page__check path {
+    fill: none;
+    stroke: var(--color-green);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+
+  .order-page__line-at {
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-soft);
+  }
+
+  .order-page__line-action {
+    flex: 1 0 100%;
+    display: grid;
+    padding-block-start: var(--space-2);
   }
   }
 </style>

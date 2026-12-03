@@ -4,10 +4,20 @@
 // rest of `O` comes with ordering's own chunk (live.ts). A screen imports `O` from strings.ts, never this.
 import { S } from '../strings.ts';
 
-/** The words for an order's state in the corner's accessible name (`cornerBarOrder`). */
-export type CornerOrderWord = 'ready' | 'onItsWay' | 'placed' | 'toPay';
+/**
+ * The words for an order's state in the corner's accessible name (`cornerBarOrder`); `partReady` and `partOnItsWay`
+ * for an order that comes in parts (comandes ADR 0010): only a part is ready, or on its way.
+ */
+export type CornerOrderWord = 'ready' | 'onItsWay' | 'placed' | 'toPay' | 'partReady' | 'partOnItsWay';
 
-const CORNER_STATES = { ready: 'llesta', onItsWay: 'de camí', placed: 'rebuda', toPay: 'per pagar' } as const satisfies Record<CornerOrderWord, string>;
+const CORNER_STATES = {
+  ready: 'llesta',
+  onItsWay: 'de camí',
+  placed: 'rebuda',
+  toPay: 'per pagar',
+  partReady: 'una part llesta',
+  partOnItsWay: 'una part de camí',
+} as const satisfies Record<CornerOrderWord, string>;
 
 export const SHELL_O = {
   /** The left corner's label; the Info drawer's title. */
@@ -37,12 +47,36 @@ export const SHELL_O = {
   cancelYes: 'Sí, cancel·la-la',
   cancelNo: 'No, la vull',
   addTheCard: 'Afegeix el cartró',
-  addTheCardSub: 'Escaneja’l o escriu-ne el número',
+  /** A word joiner after the hyphen: «escriu-ne» never breaks at it (it did, on the button at 360 px). */
+  addTheCardSub: 'Escaneja’l o escriu-\u2060ne el número',
   readyPill: (n: number) => `La ${String(n)} és llesta!`,
   onTheWayPill: (n: number) => `La ${String(n)} és de camí`,
   pillSubPickup: 'Passa a la barra',
   pillSubDelivery: 'Te la portaran',
   pillLabel: (n: number) => `Comanda ${String(n)} llesta. Obre-la`,
+  // ---- Orders in parts (comandes ADR 0010; UX.md § 4.7.1): the words the pill and the Order page share ------------
+  /** Where a part is, as a label before its names («Llest: Birra»): colon forms, so nothing agrees in gender. */
+  stageWithYou: 'Ja tens',
+  stageOnItsWay: 'De camí',
+  stageReady: 'Llest',
+  stagePickup: 'Passa a recollir',
+  stageMaking: 'Es prepara',
+  /** «Llest: Birra», «Ja tens: Birra i Bikini». */
+  partOf: (stage: string, names: string) => `${stage}: ${names}`,
+  /** Two names; more than two, the first and how many more («Birra i 2 més»). */
+  namesTwo: (a: string, b: string) => `${a} i ${b}`,
+  namesMore: (a: string, c: number) => `${a} i ${String(c)} més`,
+  /**
+   * The pill's second line for a delivery's part: that it's brought, as the whole order's «Te la portaran» says (never
+   * read as «walk to the bar»), then what still comes: «T’ho portaran · Bikini, després», «Arriba ara · Bikini, després».
+   */
+  pillPartSub: (brought: string, later: string | null) => (later === null ? brought : `${brought} · ${later}, després`),
+  pillPartBrought: 'T’ho portaran',
+  pillPartArrives: 'Arriba ara',
+  /** The same for a pickup part: the walk matters more than what comes later. */
+  pillPartSubPickup: (n: number) => `La ${String(n)} · Passa a la barra`,
+  /** The pill's name for a part: «Comanda 23, una part llesta: Birra. Obre-la». */
+  pillPartLabel: (n: number, state: string, names: string) => `Comanda ${String(n)}, ${state}: ${names}. Obre-la`,
   tableRow: 'La teva taula',
   tableNone: 'Cap',
   tableUnknown: 'No trobem aquesta taula.',

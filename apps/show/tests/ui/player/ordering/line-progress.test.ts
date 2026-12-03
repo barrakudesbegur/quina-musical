@@ -103,7 +103,7 @@ test('the groups and counts, by lines and by units, in the screens\' order; part
 test('the corner and the pill read the parts: a part ready is ready, a taken part on its way; nothing ready is placed', () => {
   const partReady = parts([line('a', { readyAt: T(5) }), line('b')], { id: 'p', number: 7, handover: { kind: 'pickup' } });
   assert.equal(liveStateOf(partReady), 'ready', 'one part waits at the bar (comandes lists the number as ready)');
-  assert.deepEqual(barBadge(partReady, 0), { kind: 'order', state: 'ready', number: 7, orderId: 'p' });
+  assert.deepEqual(barBadge(partReady, 0), { kind: 'order', state: 'ready', number: 7, orderId: 'p', part: true });
   const handedPart = parts([line('a', { readyAt: T(5), handedOver: { at: T(6) } }), line('b')]);
   assert.equal(liveStateOf(handedPart), 'placed', 'the ready part collected, the rest still made');
   const takenPart = parts([line('a', { readyAt: T(5) }), line('b')], { handover: DELIVERY, taken: { memberId: 'mem_1', at: T(8) } });

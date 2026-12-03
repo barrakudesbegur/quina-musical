@@ -19,9 +19,14 @@ export function createOrderingStore(options: Omit<OrderingStoreOptions, 'client'
   return new OrderingStore({ ...options, client });
 }
 
-/** «Avisa'm» as ordering turns on (agent H): what the browser can do, and this event's follow renewed. */
+/**
+ * «Avisa'm» as ordering turns on (agent H): what the browser can do, and this event's follow renewed; and an order that
+ * closes while the page sees it takes its notification off the lock screen (push.svelte.ts `closesNotification`).
+ */
 export function followPush(store: OrderingStore): void {
-  void pushFor(store).start();
+  const push = pushFor(store);
+  void push.start();
+  store.onOrderChange(({ order, previous }) => void push.orderChanged(order, previous));
 }
 
 /** The config's key as comandes's type has it (`cpk_…`), or null. */

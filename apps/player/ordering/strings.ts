@@ -170,14 +170,42 @@ export const O = {
   forName: (name: string) => `A nom de ${name}`,
   removedLine: 'Treta: no s’ha pogut comprovar l’edat',
   cancelOrder: 'Cancel·la la comanda',
-  cancelHint: 'Pots fer-ho fins que estigui llesta.',
+  cancelHint: 'Pots fer-ho fins que estigui llesta i abans de rebre’n res.',
   cancelTitle: (n: number) => `Cancel·lar la comanda ${String(n)}?`,
   cancelTitlePending: 'Cancel·lar la comanda?',
   cancelPaidNote: 'Te’l retornem a la targeta.',
   cancelRefused: 'Ja és llesta: ja no es pot cancel·lar.',
   cancelNeedsBar: 'Demana-ho a la barra.',
-  /** Placeholder (3 Dec, comandes ADR 0010), not in UX.md yet: a cancel refused because part is in the player's hands. */
-  cancelPartlyHandedOver: 'Ja tens una part: demana-ho a la barra.',
+  /**
+   * Part of it is in the player's hands (comandes ADR 0010): where the cancel link was, and a cancel refused in a race.
+   * Only a member can call the rest off (comandes: a manager's), so it names one.
+   */
+  cancelPartlyHandedOver: 'Ja tens una part: ja no es pot cancel·lar. Si no vols la resta, digues-ho a un membre.',
+
+  // ---- 13.7.1 Orders in parts (comandes ADR 0010; UX.md § 4.7.1). The stage labels and the names are strings-shell's
+  // (the pill uses them too). The headline says the newest thing, the sub-line what's still to come. ----
+  /** The Order page's sections, top to bottom («Passa a recollir» / «De camí», «Llest», «Es prepara», «Ja ho tens»). */
+  sectionWithYou: 'Ja ho tens',
+  /** A section's name with its count, for screen readers («Ja ho tens: 2»); the count is drawn rolling. */
+  sectionLabel: (title: string, c: number) => `${title}: ${String(c)}`,
+  /** The kicker over the steps while part is with the player: the steps follow what's still to come. */
+  partsRest: 'La resta',
+  /** The chip beside it (units). */
+  partsHave: (have: number, of: number) => `Ja tens ${String(have)} de ${String(of)}`,
+  partArrivesTable: (t: string) => `Arriba a la taula ${t}.`,
+  partArrives: 'Arriba ara.',
+  partBrought: 'T’ho portaran.',
+  partBroughtLater: 'T’ho portaran després.',
+  partSayNumber: (n: number) => `A la barra, digues el ${String(n)}.`,
+  partSayNumberNone: 'Passa a la barra.',
+  partWeTellYou: 'T’avisarem.',
+  partMaking: (names: string) => `Es prepara: ${names}.`,
+  /** The rest still being made 8 min after a part came: no time promised, a person to ask. */
+  partStillMaking: (names: string) => `Encara es prepara: ${names}.`,
+  partLate: 'Si triga massa, digues-ho a un membre.',
+  partRestWithYou: 'La resta ja la tens.',
+  /** With the part that has alcohol, on its way (a delivery) or to collect (a pickup). */
+  partId: 'Tingues el DNI a punt.',
 
   // ---- 13.8 Notices, push, sound, the table ----------------------------------------------------------------------
   notify: 'Avisa’m quan sigui llesta',

@@ -242,7 +242,7 @@ ready").
 
 | # | The player | The app |
 |---|---|---|
-| 1 | On the Order page, taps «Cancel·la la comanda» (a red text link under the steps; its hint «Pots fer-ho fins que estigui llesta.») | A Dialog pops in: «Cancel·lar la comanda 23?», with the text «Et tornem els diners.» if it's paid **(A1)**, and «Sí, cancel·la-la» (red) and «No, la vull» (navy). |
+| 1 | On the Order page, taps «Cancel·la la comanda» (a red text link under the steps; its hint «Pots fer-ho fins que estigui llesta i abans de rebre'n res.»; once part of it is the player's there's no link, § 4.7.1) | A Dialog pops in: «Cancel·lar la comanda 23?», with the text «Et tornem els diners.» if it's paid **(A1)**, and «Sí, cancel·la-la» (red) and «No, la vull» (navy). |
 | 2 | Taps «Sí, cancel·la-la» | Optimistic: the order card stamps «CANCEL·LADA» (`order-cancel`), the steps grey, «Cancel·lant…» under the stamp until the server agrees, then «L'has cancel·lada tu.» |
 | — | If the server refuses (`invalidTransition`: it became ready meanwhile) | The stamp lifts off (the reverse), the status comes back, and a Notice: «Ja és llesta: ja no es pot cancel·lar.» |
 
@@ -590,6 +590,10 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 ```
 
 - **«Ara»:** every open order as a big OrderCard, the newest first. A tap pushes its Order page.
+- **An order in parts** (§ 4.7.1): its card's text is the Order page's headline («Llest: Birra») with the sub-line
+  under it, smaller («T'ho portaran. Es prepara: Bikini.»), then a row of its lines' stickers, each with where it is:
+  a green ✓ (yours, the sticker faded), › (on its way), a bell (ready), or the running orange dashes round it (being
+  made, still under reduced motion). The row under them still lists the lines and opens the order.
 - **«Abans»:** tonight's handed-over, cancelled and expired orders, compact, the newest first, each with «Repeteix»
   (or «Torna a demanar»).
 - **States:** loading («Carregant les comandes…», two still skeleton cards); empty («Encara no has demanat res.»,
@@ -640,6 +644,86 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   out. While a payment is confirmed but the number hasn't come, the disc shows «··» rolling.
 - **The screen stays on** while this page shows an open order and the app is visible **(Q7)** (`keepScreenOn`, the
   same helper as the game's).
+
+### 4.7.1 An order that comes in parts (comandes ADR 0010, 3 Dec)
+
+comandes hands an order over line by line: the beer can be on the table while the bikini is still being made. The
+research is `split-orders.md` (3 Dec; Shop's "the rest of your order", Instacart's grouped items, Baymard's contradicting
+statuses, NN/g's "latest update first"). The logic is `logic/line-progress.ts` (where each line is),
+`logic/parts-view.ts` (the page) and `logic/parts-words.ts` (the words the pill and the corner share).
+
+- **When:** the page groups the lines only while they're at different stages (`showsParts`). An order that moves as
+  one block keeps the page above exactly. A card ready from the start (its station prepares nothing) beside the rest
+  being made doesn't count: that order still reads «Rebuda», as the corner does. An order handed over in two goes or
+  more keeps its sections («Ja ho tens», with ✓ and times) once it's «Lliurada.».
+- **Sections, top to bottom** (what the player has to act on first): «Passa a recollir» (a pickup's ready part) or
+  «De camí» → «Llest» (a delivery's, waiting for a member) → «Es prepara» → «Ja ho tens» (muted, a drawn green ✓ before
+  each line and the time it came under its name, «9:41 pm», the clock as the app writes it). Each header has a dot in
+  its stage's colour (green, orange, slate; never alone: the words say it) and its units, «Ja ho tens · 2» (read «Ja
+  ho tens: 2»). Removed lines stay struck through under the sections. A line handed over straight from «Es prepara»
+  skips the stages between.
+- **The steps stay** and keep following the order's status, which is the rest's (comandes: `placed` until everything
+  left is ready). Once something is with the player, «LA RESTA» heads them with a green chip «✓ Ja tens 2 de 3»
+  (units) beside it, so the page never says «Rebuda» alone while the beer is on the table. **(Q13)**
+- **The status** becomes a headline (the newest thing) and a sub-line (what's still to come), both in the
+  `role="status"`. Colon forms, so nothing agrees with a product's gender (comandes doesn't send it). Names, not
+  counts, each once, as the menu spells them; past two, «Birra i 2 més». The payment chip stays as it is.
+- **«Afegeix el cartró»** shows under the card line in «Ja ho tens» as soon as that line is the player's, while the
+  rest is still to come (the bottom button for an order handed over whole, as before).
+- **Cancel:** once any line is the player's, the link goes and a muted line says «Ja tens una part: ja no es pot
+  cancel·lar. Si no vols la resta, digues-ho a un membre.» A cancel refused in a race (a part handed over while the
+  Dialog was open) shows the same words in the red Notice. «un membre» is comandes's own word for the volunteers («Un
+  membre de Barrakudes te la porta»).
+
+**Delivery** (to table B3; to a typed place, «Arriba ara.»):
+
+| Mix | Headline | Sub-line |
+|---|---|---|
+| All being made | (as before) | «La barra ja la prepara.» |
+| A part ready, the rest being made | Llest: Birra | T'ho portaran. Es prepara: Bikini. |
+| A part on its way, the rest being made | De camí: Birra | Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini. |
+| A part with you, the rest being made | Ja tens: Birra | Es prepara: Bikini. T'ho portaran després. |
+| … 8 min after that part came | Ja tens: Birra | Encara es prepara: Bikini. Si triga massa, digues-ho a un membre. |
+| A part with you, the rest ready | Llest: Bikini | T'ho portaran. La resta ja la tens. |
+| A part with you, the rest on its way | De camí: Bikini | Arriba a la taula B3. La resta ja la tens. |
+| With you + on its way + being made | De camí: Birra | Arriba a la taula B3. Tingues el DNI a punt. Es prepara: Bikini. |
+| All with you | (as before) | «Lliurada.» |
+
+**Pickup** (number 23):
+
+| Mix | Headline | Sub-line |
+|---|---|---|
+| A part to collect, the rest being made | Passa a recollir: Birra | A la barra, digues el 23. Tingues el DNI a punt. Es prepara: Bikini. |
+| A part collected, the rest being made | Ja tens: Birra | Es prepara: Bikini. T'avisarem. |
+| … 8 min after that part came | Ja tens: Birra | Encara es prepara: Bikini. Si triga massa, digues-ho a un membre. |
+| A part collected, the rest to collect | Passa a recollir: Bikini | A la barra, digues el 23. La resta ja la tens. |
+| All collected | (as before) | «Recollida.» |
+
+- **«Tingues el DNI a punt.»** only when the part on its way (a delivery) or to collect (a pickup) has a line with
+  alcohol, never for the whole order.
+- **The late line** comes only while nothing else is on its way or to collect (then that's what the player does), 8 min
+  after the first part reached them (`LATE_PART_MS`, the line's `handedOver.at`). No time is ever promised: comandes
+  has no ETA.
+
+**Motion, sound and haptics** (one keyed list, so a line keeps its element as it moves; no document view transition:
+the bar drawer is a top-layer modal and would be covered):
+
+| Id | Trigger | What moves | Timing | Sound · haptic | Reduced motion |
+|---|---|---|---|---|---|
+| `part-move` | A line changes stage (the stream) | The line glides from its old section to its new one (Svelte `animate:flip`), the others make room; a header that appears or goes fades | Move 320 ms `cubicOut` (≈ `--ease-out`); headers 200 ms opacity | See below | The line is in its new place at once; headers fade 160 ms |
+| `part-check` | A line lands in «Ja ho tens» | Its ✓ draws from the stem to the tip (`stroke-dashoffset` 1 → 0) and the line's text turns muted | Draw 240 ms `cubicOut` at +280 ms; colour 160 ms | — | The ✓ fades in, 160 ms |
+| `part-count` | A section's units change | The count rolls (`total-tick`, RollingNumber) | 260 ms `--ease-out` | — | Changes at once |
+| `part-headline` | The headline, the sub-line or «Ja tens 2 de 3» change | The old words fade out as the new fade in, in the same place | 200 ms opacity | — | 160 ms opacity |
+| `status-step` | The rest's status changes | As before | As before | As before | As before |
+
+- **A part handed over while more is to come:** the soft `cue` blip (`onTheWay`), after the game's quiet; no buzz on
+  any platform (the phone is often face down while they take the glass; iOS can't anyway). The last part, as a whole
+  order's handover, has none.
+- **A pickup's part ready:** the ready beat (`corner-ready`, the pill, `orderReady`) with Android's shorter doorbell
+  **40-80-120**, so a part feels apart from the whole order's 40-80-40-80-160.
+- **A delivery's part ready:** the kick and the pill only (a member brings it: nothing to do yet). **Taken:** the
+  `onTheWay` blip, part or whole.
+- No confetti: the beer is the celebration, and the game owns big motion.
 
 ### 4.8 The table link's arrival (`/26/t/<id>`)
 
@@ -727,6 +811,11 @@ The badge is a disc on the corner's top-left edge (towards the screen's centre),
 
 The corner's accessible name follows: «Barra: comanda 23, llesta», «Barra: 3 a la cistella».
 
+**Orders in parts (§ 4.7.1):** the corner picks what the player must act on first across the open orders: a pickup
+ready (walk) > on its way (look up) > a delivery ready (a member brings it) > placed > awaiting payment. An order with
+only a part ready or on its way has the same look and the name «Barra: comanda 23, una part llesta» / «una part de
+camí»; with only the rest being made it's back to the paper disc with the running dashes («rebuda»).
+
 ### 5.2 The ready pill
 
 When an order turns ready (or taken) and the bar drawer isn't showing its Order page:
@@ -735,6 +824,12 @@ When an order turns ready (or taken) and the bar drawer isn't showing its Order 
   right-aligned to the column: «La 23 és llesta!», with «Passa a la barra» (or «Te la portaran») on a second line. A tap
   opens the bar drawer on that Order page. It stays until the order is handed over, or until the player opens that
   order (then the badge keeps the state).
+- **A part** (§ 4.7.1): «Llest: Birra» or «De camí: Birra». A delivery's second line keeps the whole order's promise
+  that it's brought, then what comes later: «T'ho portaran · Bikini, després», «Arriba ara · Bikini, després» (only
+  «T'ho portaran» when the rest is already the player's), so a player at the table never reads it as «walk to the bar».
+  A pickup's part says «La 23 · Passa a la barra» (walking matters more than what comes later). Its name: «Comanda 23,
+  una part llesta: Birra. Obre-la». It goes once that part is handed over (the badge keeps running for the rest), and
+  comes back only for a part newly ready, never for one already seen.
 - **The home makes room for it** while it shows (`.player[data-ready-pill]`, `--ready-pill-room`): the cards' last row
   and the home's bottom fade clear it, and the card hint pointing down sits above it. «+ Cartró» stays where it is: the
   pill is over the corner's quarter, not beside «+ Cartró».
@@ -926,6 +1021,42 @@ podem demanar el DNI.»).
 - **While the app is visible,** the in-app moment (§ 5) is the notice; the service worker skips showing a notification
   when a client of this order is focused, where the browser allows it (Chrome; a declarative push on iOS is always
   shown).
+- **An order in parts** (comandes ADR 0010, § 4.7.1; built by apps/cloud/src/ordering/order-parts.ts, words in
+  packages/protocol/order-push.ts `ORDER_PUSH_STRINGS`): one notification per order (`tag: order-<id>`). A push
+  **rings** (`renotify: true`) only when the player has to do something or look up; otherwise it's **quiet**
+  (`renotify: false`, `silent: true`) and only brings the notification already shown up to date. Products named, never
+  counted («Cervesa», «Cervesa i Bikini», «Cervesa i 2 més»); with no number yet, «La teva comanda» for «La 23».
+
+| Event | Push | Title | Body | Ring |
+|---|---|---|---|---|
+| Pickup: a part a station made is ready, the rest still made | yes | La 23: passa a recollir | Cervesa. Bikini: t'avisarem. | ring |
+| Pickup: another part ready while the first still waits | yes | La 23: passa a recollir | Cervesa i Cafè. Bikini: t'avisarem. | ring |
+| Pickup: everything still to collect is ready (the rest, or the whole) | yes | La 23 és llesta! | Passa a la barra | ring |
+| Delivery: a part ready, not taken | no | — | — | — |
+| Delivery: the whole order ready, nothing brought yet | yes | La 23 és llesta! | Te la portaran | ring |
+| Delivery: a member takes a part | yes | La 23: de camí | Cervesa. Bikini: després. | ring |
+| Delivery: a member takes everything left | yes | La 23 és de camí | Arriba ara | ring |
+| A part handed over, more to come (pickup / delivery) | quiet replace, only if a notification of this order was shown | La 23: ja en tens una part | Bikini: t'avisarem. / Bikini: després. | quiet |
+| Pickup: a part collected while another ready part still waits | quiet replace | La 23: passa a recollir | Cafè. Bikini: t'avisarem. | quiet |
+| Something a push said was ready or on its way is made again, nothing else ready | yes | La 23 encara no és llesta | T'avisarem quan ho sigui | ring |
+| The same, while another part is still ready or with the player | quiet replace with what still holds | (that row's words) | | quiet |
+| The last part handed over (the whole order) | **no push**: the page closes the notification | — | — | — |
+| Cancelled or rejected | yes | La 23 s'ha cancel·lat | Obre-la per veure-ho | ring |
+| The order can't be read (comandes down): a delivery taken while only a part is ready | yes | La 23: de camí | Una part arriba ara. La resta, després. | ring |
+
+- **Why no push on the last handover:** every subscription is `userVisibleOnly`, so a push must show something
+  (Chrome's generic notice otherwise; Safari counts it towards revoking the subscription), and WebKit ignores `tag`,
+  so a «ja ho tens tot» push would only add a notification and a sound while the player holds the tray. Instead, a
+  page that sees an order close takes its notification off (`registration.getNotifications({ tag })`, `close()`;
+  push.svelte.ts `closesNotification`): handed over always, cancelled or expired only while the page is on screen (in
+  the background the push is how they hear it). iOS ignores `close()` for the first ~30 s.
+- **Per browser:** Chrome and Android honour `tag`, `renotify` and `silent`, so the table works as written. Safari and
+  iOS (Declarative Web Push) ignore `tag` and `renotify` (every push adds a notification) and honour `silent`
+  (16.6+), so the cloud sends iPhones **no quiet updates**, only the rings. Firefox honours `tag` and, since 132,
+  `silent`, and ignores `renotify`.
+- **The same words as the page:** the push and the page both use colon forms and names; the push leads with the number
+  («La 23: de camí», «Bikini: després.»), the page with the part («De camí: Birra», «Es prepara: Bikini.») since
+  its number is on screen.
 - **«Activa el so»** (comandes's row): the Quina app's sounds are on by default and the screen stays on while an order
   is open (§ 4.7), so the row shows only when Ajustos › «Sons» is off: «Activa el so», sub «Sonarà quan sigui
   llesta». It turns «Sons» on (the same switch as Ajustos) **(Q7)**.
@@ -970,6 +1101,8 @@ keep the overlay count small. **(Q9)**: built, then tested on a real iPhone at t
 | Order placed (pay at handover) | 16-60-24 | — | `pad-saved`'s, the "it worked" double tick |
 | Paid | 16-60-24 | — | Once, at «Pagada ✓» |
 | Ready | 40-80-40-80-160 | — | A doorbell: two knocks and a long one; distinct from your-song's 70-50-70 and near-win's 30-40-30 |
+| A pickup's part ready (the rest still made, § 4.7.1) | 40-80-120 | — | The doorbell, shorter; a delivery's part ready buzzes nothing |
+| A part handed over | — | — | The `onTheWay` blip only |
 | Taken (on its way) | — | — | Too small to buzz |
 | Refused, payment failed, a disabled control tapped | 40-30-40 | — | With `refused-tap`'s shake |
 | Cancelled (by the player, confirmed) | 24 | — | A single soft knock |
@@ -1248,7 +1381,7 @@ label, `{x}` an amount.
 | `forName(name)` | A nom de {name} | Under the lines |
 | `removedLine` | Treta: no s'ha pogut comprovar l'edat | A line removed by the ID check |
 | `cancelOrder` | Cancel·la la comanda | The text link |
-| `cancelHint` | Pots fer-ho fins que estigui llesta. | Under it |
+| `cancelHint` | Pots fer-ho fins que estigui llesta i abans de rebre'n res. | Under it |
 | `cancelTitle(n)` | Cancel·lar la comanda {n}? | The Dialog |
 | `cancelTitlePending` | Cancel·lar la comanda? | The Dialog, no number |
 | `cancelPaidNote` | Te'l retornem a la targeta. | The Dialog, a paid order (A1, confirmed by comandes-98 on 30 Nov: comandes refunds the Stripe payment by itself) |
@@ -1256,8 +1389,24 @@ label, `{x}` an amount.
 | `cancelNo` | No, la vull | The Dialog |
 | `cancelRefused` | Ja és llesta: ja no es pot cancel·lar. | A refused cancel |
 | `cancelNeedsBar` | Demana-ho a la barra. | A refused cancel, 409 cancel-needs-bar (the order also has a payment taken at the bar) |
+| `cancelPartlyHandedOver` | Ja tens una part: ja no es pot cancel·lar. Si no vols la resta, digues-ho a un membre. | Where the link was once part is the player's; a cancel refused in that race |
+| `stageWithYou`, `stageOnItsWay`, `stageReady`, `stagePickup`, `stageMaking` | Ja tens · De camí · Llest · Passa a recollir · Es prepara | A part's label before its names (headline, pill, sections) |
+| `partOf(stage, names)` | {stage}: {names} | «Llest: Birra» |
+| `namesTwo`, `namesMore` | {a} i {b} · {a} i {c} més | The names of a part |
+| `sectionWithYou` | Ja ho tens | The last section |
+| `sectionLabel(title, c)` | {title}: {c} | A section header's name |
+| `partsRest` | La resta | Over the steps while in parts |
+| `partsHave(have, of)` | Ja tens {have} de {of} | The chip beside it; «Ara»'s row |
+| `partArrivesTable(t)`, `partArrives` | Arriba a la taula {t}. · Arriba ara. | A part on its way |
+| `partBrought`, `partBroughtLater` | T'ho portaran. · T'ho portaran després. | A delivery's part ready; the rest after a part |
+| `partSayNumber(n)`, `partSayNumberNone` | A la barra, digues el {n}. · Passa a la barra. | A pickup's part to collect |
+| `partWeTellYou` | T'avisarem. | A pickup's rest after a part |
+| `partMaking(names)`, `partStillMaking(names)` | Es prepara: {names}. · Encara es prepara: {names}. | What's still made; late |
+| `partLate` | Si triga massa, digues-ho a un membre. | Late (8 min) |
+| `partRestWithYou` | La resta ja la tens. | The last part to come |
+| `partId` | Tingues el DNI a punt. | With a part that has alcohol |
 | `addTheCard` | Afegeix el cartró | A handed-over order with a card |
-| `addTheCardSub` | Escaneja'l o escriu-ne el número | Its sub |
+| `addTheCardSub` | Escaneja'l o escriu-ne el número | Its sub (a word joiner after the hyphen: «escriu-ne» never breaks) |
 
 ### 13.8 Notices, push, sound, the table
 
@@ -1268,6 +1417,11 @@ label, `{x}` an amount.
 | `pillSubPickup` | Passa a la barra | Its second line |
 | `pillSubDelivery` | Te la portaran | Its second line |
 | `pillLabel(n)` | Comanda {n} llesta. Obre-la | Its name; the live announcement |
+| `pillPartSub(brought, later)` | {brought} · {later}, després (or {brought}) | A delivery part's pill, second line |
+| `pillPartBrought`, `pillPartArrives` | T'ho portaran · Arriba ara | Its start: ready, on its way |
+| `pillPartSubPickup(n)` | La {n} · Passa a la barra | A pickup part's pill |
+| `pillPartLabel(n, state, names)` | Comanda {n}, {state}: {names}. Obre-la | A part's pill's name |
+| `cornerStates.partReady`, `.partOnItsWay` | una part llesta · una part de camí | The corner's name for a part |
 | `notify` | Avisa'm quan sigui llesta | The push row |
 | `notifySub` | Amb una notificació, encara que tanquis l'app | Its sub |
 | `notifyOn` | T'avisarem | Its sub when on |
@@ -1334,6 +1488,10 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
 - **Q12 · The Cistella's «Com t'ho donem?» with the table map.** (a) «Te la portem» with a destination line that
   opens the table map, and «A la barra». (b) Today's three cards, with «Canviar taula» opening the map. **Answered (a)**
   (the user, 1 Dec; built, § 4.5): one place to say where you are, the same picker as Ajustos.
+- **Q13 · The steps of an order in parts (§ 4.7.1).** (a) One row of steps that follows the rest (what's still to
+  come), headed «La resta» with «Ja tens 2 de 3» beside it. (b) A segmented stepper, one short row per line. The
+  build uses (a): the agreed board's steps stay, and a bar order has 1–4 lines whose sections already say where each
+  is.
 
 ## 15. Assumptions to confirm with comandes-98
 

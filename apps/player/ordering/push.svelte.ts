@@ -7,6 +7,13 @@
 //
 // The subscription is made with the cloud's VAPID key (`/ordering.json`'s `push.vapidPublicKey`) and `userVisibleOnly`;
 // `pushManager.subscribe` runs first thing in the tap's handler, since iOS asks for its prompt only inside the gesture.
+//
+// An order that closes while a page sees it (UX.md § 9) has its notification taken off the lock screen
+// (`closeOrderNotifications`): the last part handed over sends no push (a push must show something), so the order's
+// last «de camí» or «ja en tens una part» would stay there. A cancelled or expired order's is closed only while the page
+// is on screen, which says it itself; in the background the push is how the player hears it.
+import type { Order } from '../../../packages/comandes/index.ts';
+import { orderPushTag } from '../../../packages/protocol/order-push.ts';
 import { servedAtRoot } from '../device/updates.ts';
 import { installPlatform } from '../logic/install.ts';
 import {
@@ -52,6 +59,21 @@ export interface PushPort {
   writeFollows(follows: readonly PushFollow[]): Promise<void>;
   /** The cloud's `/push/subscriptions`: taken, refused for the customer's proof (403), or anything else. */
   send(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>): Promise<SendOutcome>;
+  /** The page is on screen. */
+  visible(): boolean;
+  /** Closes the worker's notifications with this tag; how many it closed (0 without a worker or notifications). */
+  closeNotifications(tag: string): Promise<number>;
+}
+
+/**
+ * Whether an order's change takes its notification off the lock screen: it closed now (or is read closed for the first
+ * time); handed over always (nothing pushes it), cancelled or expired only while the page is on screen.
+ */
+export function closesNotification(order: Pick<Order, 'status'>, previous: Pick<Order, 'status'> | null, visible: boolean): boolean {
+  const open = (o: Pick<Order, 'status'>): boolean => o.status === 'awaitingPayment' || o.status === 'placed' || o.status === 'ready';
+  if (open(order) || (previous !== null && !open(previous))) return false;
+  if (order.status === 'handedOver') return true;
+  return visible && (order.status === 'cancelled' || order.status === 'expired');
 }
 
 /** What the cloud did with a follow: `badProof` is its 403 (comandes rotated quina's `cpr_` key, say). */
@@ -136,6 +158,12 @@ export class OrderPush {
    */
   set(on: boolean): Promise<void> {
     return on ? this.turnOn(false) : this.turnOff();
+  }
+
+  /** An order's change, as the store tells it: a closed order's notification goes (`closesNotification`). Never throws. */
+  async orderChanged(order: Pick<Order, 'id' | 'status'>, previous: Pick<Order, 'status'> | null): Promise<number> {
+    if (!closesNotification(order, previous, this.port.visible())) return 0;
+    return this.port.closeNotifications(orderPushTag(order.id)).catch(() => 0);
   }
 
   /** An order's page with notifications already allowed: on by itself, unless the player turned it off here. */
@@ -283,6 +311,16 @@ function browserPort(): PushPort {
       } catch {
         return 'failed';
       }
+    },
+    visible: () => typeof document !== 'undefined' && document.visibilityState === 'visible',
+    // The registration as it is now (never waiting for one to become ready), and only the player's worker at the root.
+    closeNotifications: async (tag) => {
+      if (nav === null || !('serviceWorker' in nav) || !isSecureContext || !servedAtRoot(location.pathname)) return 0;
+      const registration = await nav.serviceWorker.getRegistration();
+      if (registration === undefined || typeof registration.getNotifications !== 'function') return 0;
+      const shown = await registration.getNotifications({ tag });
+      for (const notification of shown) notification.close();
+      return shown.length;
     },
   };
 }

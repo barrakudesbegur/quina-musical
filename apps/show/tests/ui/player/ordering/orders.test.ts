@@ -52,13 +52,15 @@ test('open and past orders; a cancel shows at once (the order leaves «Ara»)', 
   assert.equal(ordersSeq([]), null);
 });
 
-test("the corner's order: the one closest to done, the newest among equals; «ready» splits once taken", () => {
+test("the corner's order: the one closest to done (what the player acts on first), the newest among equals; «ready» splits once taken", () => {
   const placed = order({ id: 'p', status: 'placed', number: 21, createdAt: '2026-12-27T20:10:00.000Z' });
-  const ready = order({ id: 'r', status: 'ready', number: 22, createdAt: '2026-12-27T20:00:00.000Z' });
+  const ready = order({ id: 'r', status: 'ready', number: 22, handover: { kind: 'pickup' }, createdAt: '2026-12-27T20:00:00.000Z' });
   const taken = order({ id: 't', status: 'ready', number: 23, taken: { memberId: 'mem_1', at: '2026-12-27T20:20:00.000Z' } });
+  const bring = order({ id: 'b', status: 'ready', number: 24, createdAt: '2026-12-27T20:40:00.000Z' });
   const paying = order({ id: 'w', status: 'awaitingPayment', createdAt: '2026-12-27T20:30:00.000Z' });
-  assert.equal(liveOrder([placed, ready, taken, paying], none)?.id, 'r', 'ready over taken over placed over awaiting payment');
-  assert.equal(liveOrder([placed, taken, paying], none)?.id, 't');
+  assert.equal(liveOrder([placed, ready, taken, bring, paying], none)?.id, 'r', 'a pickup ready over taken over a delivery ready over placed over awaiting payment');
+  assert.equal(liveOrder([placed, taken, bring, paying], none)?.id, 't', 'on its way: look up, over a delivery a member will bring');
+  assert.equal(liveOrder([placed, bring, paying], none)?.id, 'b');
   assert.equal(liveOrder([placed, paying], none)?.id, 'p');
   assert.equal(liveOrder([paying], none)?.id, 'w');
   assert.equal(liveOrder([ready], new Set(['r'])), null, 'one being cancelled is out');

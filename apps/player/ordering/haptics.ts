@@ -26,6 +26,8 @@ export type HapticKind =
   | 'paid'
   /** Ready: a doorbell, two knocks and a long one. */
   | 'ready'
+  /** A pickup's part ready while the rest is made (comandes ADR 0010): the doorbell, shorter, so a part feels apart. */
+  | 'readyPart'
   /** Refused, a payment failed, a disabled control tapped. */
   | 'refused'
   /** The player's own cancel, confirmed. */
@@ -43,6 +45,7 @@ export const HAPTIC_PATTERNS: Readonly<Record<HapticKind, readonly number[]>> = 
   placed: [16, 60, 24],
   paid: [16, 60, 24],
   ready: [40, 80, 40, 80, 160],
+  readyPart: [40, 80, 120],
   refused: [40, 30, 40],
   cancelled: [24],
   gone: [60],
@@ -50,7 +53,7 @@ export const HAPTIC_PATTERNS: Readonly<Record<HapticKind, readonly number[]>> = 
 });
 
 /** The ones that come by themselves (from the stream, after a payment): never two within ASYNC_GAP_MS. */
-const ASYNC: ReadonlySet<HapticKind> = new Set<HapticKind>(['placed', 'paid', 'ready', 'gone']);
+const ASYNC: ReadonlySet<HapticKind> = new Set<HapticKind>(['placed', 'paid', 'ready', 'readyPart', 'gone']);
 export const ASYNC_GAP_MS = 1000;
 
 export interface HapticsEnv {

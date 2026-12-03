@@ -49,7 +49,7 @@ import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
 import type { BarTarget } from './ordering/logic/bar-nav.ts';
-import { orderMoment } from './ordering/logic/orders.ts';
+import { orderMoment, partHandedOver, stillMaking } from './ordering/logic/orders.ts';
 import type { DestinationPort, OrderChange } from './ordering/model.svelte.ts';
 import type { OrderingHost } from './ordering/screens/types.ts';
 import { OrderingShell } from './ordering/shell.svelte.ts';
@@ -422,9 +422,11 @@ export class PlayerApp {
   /**
    * The home's view of a live order (UX.md § 5.3): an order turning ready is one beat (the corner's kick, the
    * `orderReady` ding-dong, Android's doorbell buzz), and one taken is the soft `onTheWay` blip, each after the game's
-   * quiet window (at most 4 s; the cue itself waits on its own). Orders come in parts (comandes ADR 0010): a part newly
-   * ready is a beat too, a part handed over isn't (logic/orders.ts orderMoment). The Order page animates its own steps
-   * (agent H).
+   * quiet window (at most 4 s; the cue itself waits on its own). Orders come in parts (comandes ADR 0010; UX.md § 5.3):
+   * a pickup's part newly ready is the same beat with Android's shorter doorbell (40-80-120), a delivery's part ready is
+   * the kick and the pill only (a member will bring it: nothing to do yet), and a part handed over while more is to come
+   * is the soft `onTheWay` blip (logic/orders.ts orderMoment, partHandedOver). The Order page animates its own steps
+   * and lines (agent H; UX.md § 4.7.1).
    */
   private followOrders(): () => void {
     return $effect.root(() => {
@@ -437,17 +439,23 @@ export class PlayerApp {
   }
 
   private orderMoment({ order, previous }: OrderChange): void {
+    if (this.hidden) return;
     const now = orderMoment(order, previous);
-    if (now === null || this.hidden) return;
+    if (now === null) {
+      if (partHandedOver(order, previous)) this.cue('onTheWay');
+      return;
+    }
     if (now === 'ready') {
       const id = order.id;
+      const part = stillMaking(order);
+      const quiet = part && order.handover.kind !== 'pickup';
       this.readyHeld = new Set([...this.readyHeld, id]);
       this.whenQuiet(() => {
         this.readyHeld = new Set([...this.readyHeld].filter((held) => held !== id));
         this.readyKick += 1;
-        this.ordering.live?.haptic('ready');
+        if (!quiet) this.ordering.live?.haptic(part ? 'readyPart' : 'ready');
       });
-      this.cue('orderReady');
+      if (!quiet) this.cue('orderReady');
     } else if (now === 'onItsWay') {
       this.cue('onTheWay');
     }

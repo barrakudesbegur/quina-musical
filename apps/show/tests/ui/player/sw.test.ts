@@ -153,6 +153,25 @@ test('an order’s push: shown as its Declarative Web Push message says, with th
   assert.equal(notificationOf(null), null);
 });
 
+test('a quiet update (a part handed over, more to come): it replaces the order’s notification silently, never alerting', () => {
+  const quiet = buildOrderPush(
+    { status: 'partWithYou', eventId: 'evt_1', orderId: 'ord_1', number: 23, handover: 'delivery', atMs: 1_800_000_000_000, ring: false, parts: { now: ['Cervesa'], later: ['Bikini'] } },
+    ORIGIN,
+    '26',
+  );
+  const shown = notificationOf(JSON.parse(JSON.stringify(quiet)));
+  assert.ok(shown);
+  assert.deepEqual([shown.options.tag, shown.options.renotify, shown.options.silent], ['order-ord_1', false, true], 'the same tag, no renotify, silent');
+  assert.equal(shown.title, 'La 23: ja en tens una part');
+  const ring = notificationOf(JSON.parse(JSON.stringify(ready)));
+  assert.ok(ring);
+  assert.equal('silent' in ring.options, false, 'a ring leaves the sound to the phone’s settings');
+  // A message from before quiet updates (no `silent`) still shows, as a ring.
+  const old = JSON.parse(JSON.stringify(ready)) as { notification: Record<string, unknown> };
+  delete old.notification['silent'];
+  assert.equal(notificationOf(old)?.options.renotify, true);
+});
+
 test('a player page on screen and focused says it itself: the worker shows nothing then', () => {
   assert.ok(pageOnScreen([{ url: `${ORIGIN}/26/`, focused: true, visibilityState: 'visible' }]));
   assert.ok(!pageOnScreen([{ url: `${ORIGIN}/26/`, focused: false, visibilityState: 'visible' }]));

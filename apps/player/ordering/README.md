@@ -169,7 +169,11 @@ home and the drawers' banner (`components/ReadyPill.svelte`); the Order page ani
   in `LINE_STAGES`' order for the screens; `lineProgress`, `isHandedOver`, `anyHandedOver`, `readyPartAt`,
   `madePartReady`, `cardWithPlayer`. The corner, the pill and the home's moments read it through logic/orders.ts
   (`liveStateOf`, `orderMoment`, `noticeKey`): a part a station made ready counts as ready, a taken part as on its way;
-  a line ready from the start (a card) comes with the rest. The Order page's steps and status line still describe the
-  whole order (a design for parts is to come).
-- **Pure logic** in `logic/` (cart, orders, line-progress, corner, place, bar-nav, menu, table, venue-map, place-saver,
+  a line ready from the start (a card) comes with the rest. The corner picks a pickup ready over on its way over a
+  delivery ready (`liveOrder`), and says «una part llesta» (`BarBadge.part`); `partHandedOver` and `stillMaking` give
+  the home's part moments (the blip, the shorter doorbell). The Order page (UX.md § 4.7.1) reads `logic/parts-view.ts`:
+  `partsView(order, nowMs, cardEntryIds)` → `{ status: { headline, sub }, have, sections, removed, addCardLineId }`, or
+  null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the pill's and the
+  corner's words are `logic/parts-words.ts` (`partPill`, `namesOf`, `stageWord`: shell-safe, strings-shell's words).
+- **Pure logic** in `logic/` (cart, orders, line-progress, parts-view, parts-words, corner, place, bar-nav, menu, table, venue-map, place-saver,
   config, persist, token-cookie), tested in apps/show/tests/ui/player/ordering/.

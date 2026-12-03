@@ -4,31 +4,44 @@
 import type { Order } from '../../../../packages/comandes/index.ts';
 import { ORDER_BADGE, type OrderBadgeLook } from '../actions.ts';
 import { SHELL_O as O } from '../strings-shell.ts';
+import { orderProgress } from './line-progress.ts';
 import { liveStateOf, type LiveState } from './orders.ts';
 
 export type BarBadge =
   | { readonly kind: 'none' }
   | { readonly kind: 'cart'; readonly count: number }
-  | { readonly kind: 'order'; readonly state: LiveState; readonly number: number | null; readonly orderId: string };
+  | {
+      readonly kind: 'order';
+      readonly state: LiveState;
+      readonly number: number | null;
+      readonly orderId: string;
+      /** Only a part is ready or on its way (comandes ADR 0010): «una part llesta». The look is the same. Set only then. */
+      readonly part?: true;
+    };
 
 export const NO_BADGE: BarBadge = Object.freeze({ kind: 'none' });
 
 /** What the corner shows for the live order (or null) and the cart's count. */
 export function barBadge(live: Order | null, cartCount: number): BarBadge {
   const state = live === null ? null : liveStateOf(live);
-  if (live !== null && state !== null) return { kind: 'order', state, number: live.number ?? null, orderId: live.id };
+  if (live !== null && state !== null) {
+    const part = (state === 'ready' || state === 'onItsWay') && orderProgress(live).partial;
+    return { kind: 'order', state, number: live.number ?? null, orderId: live.id, ...(part ? { part: true } : {}) };
+  }
   return cartCount > 0 ? { kind: 'cart', count: cartCount } : NO_BADGE;
 }
 
-/** The corner's accessible name: «Barra», «Barra: 3 a la cistella», «Barra: comanda 23, llesta». */
+/** The corner's accessible name: «Barra», «Barra: 3 a la cistella», «Barra: comanda 23, llesta» (or «una part llesta»). */
 export function barCornerLabel(badge: BarBadge): string {
   switch (badge.kind) {
     case 'none':
       return O.cornerBar;
     case 'cart':
       return O.cornerBarCart(badge.count);
-    case 'order':
-      return O.cornerBarOrder(badge.number, badge.state);
+    case 'order': {
+      const word = badge.part !== true ? badge.state : badge.state === 'ready' ? 'partReady' : badge.state === 'onItsWay' ? 'partOnItsWay' : badge.state;
+      return O.cornerBarOrder(badge.number, word);
+    }
     default:
       return badge satisfies never;
   }

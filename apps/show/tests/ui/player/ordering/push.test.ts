@@ -11,7 +11,7 @@ import { pushOffer, type PushFacts } from '../../../../../player/ordering/logic/
 import type { PushFollow } from '../../../../../player/sw/push.ts';
 
 registerSvelteModules();
-const { OrderPush } = await import('../../../../../player/ordering/push.svelte.ts');
+const { OrderPush, closesNotification } = await import('../../../../../player/ordering/push.svelte.ts');
 type Port = NonNullable<ConstructorParameters<typeof OrderPush>[0]['port']>;
 
 test('the row: the switch where push works, the install steps in an iPhone’s tab, a line when blocked, none elsewhere', () => {
@@ -29,8 +29,12 @@ test('the row: the switch where push works, the install steps in an iPhone’s t
 
 const KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
-function fakeBrowser(options: { permission?: NotificationPermission; follows?: PushFollow[]; subscribed?: boolean; refuse?: 'prompt' | 'cloud'; proofsTaken?: readonly string[] } = {}) {
+function fakeBrowser(options: { permission?: NotificationPermission; follows?: PushFollow[]; subscribed?: boolean; refuse?: 'prompt' | 'cloud'; proofsTaken?: readonly string[]; visible?: boolean; closeFails?: boolean } = {}) {
   const state = {
+    visible: options.visible ?? true,
+    /** The worker's notifications on screen, by tag. */
+    shown: ['order-ord_1', 'order-ord_2'],
+    closedTags: [] as string[],
     permission: options.permission ?? 'default',
     follows: options.follows ?? [],
     subscribed: options.subscribed ?? false,
@@ -71,6 +75,14 @@ function fakeBrowser(options: { permission?: NotificationPermission; follows?: P
       state.sent.push({ method, body });
       if (options.refuse === 'cloud') return 'failed';
       return options.proofsTaken === undefined || options.proofsTaken.includes(String(body['customerProof'])) ? 'ok' : 'badProof';
+    },
+    visible: () => state.visible,
+    closeNotifications: async (tag) => {
+      if (options.closeFails === true) throw new Error('no worker');
+      state.closedTags.push(tag);
+      const closing = state.shown.filter((shown) => shown === tag);
+      state.shown = state.shown.filter((shown) => shown !== tag);
+      return closing.length;
     },
   };
   return { port, state };
@@ -212,4 +224,23 @@ test('the cloud refuses the kept proof (403): comandes is asked for it again, an
   await again.start();
   await again.set(true);
   assert.deepEqual([again.on, again.failed, stuck.state.sent.length], [false, true, 1]);
+});
+
+test('an order that closes takes its notification off the lock screen: handed over always, cancelled only while on screen', async () => {
+  const placed = { status: 'placed' } as const;
+  assert.equal(closesNotification({ status: 'handedOver' }, { status: 'ready' }, false), true, 'the last part: no push says it');
+  assert.equal(closesNotification({ status: 'handedOver' }, null, false), true, 'read closed for the first time (a page opened later)');
+  assert.equal(closesNotification({ status: 'cancelled' }, placed, true), true, 'on screen: the page says it');
+  assert.equal(closesNotification({ status: 'cancelled' }, placed, false), false, 'in the background the push is how they hear it');
+  assert.equal(closesNotification({ status: 'expired' }, placed, true), true);
+  assert.equal(closesNotification({ status: 'ready' }, placed, true), false, 'still open');
+  assert.equal(closesNotification({ status: 'handedOver' }, { status: 'handedOver' }, true), false, 'closed already: once');
+
+  const { port, state } = fakeBrowser();
+  const push = make(port);
+  assert.equal(await push.orderChanged({ id: 'ord_1', status: 'handedOver' }, { status: 'ready' }), 1);
+  assert.deepEqual([state.closedTags, state.shown], [['order-ord_1'], ['order-ord_2']], 'only that order’s tag (packages/protocol orderPushTag)');
+  assert.equal(await push.orderChanged({ id: 'ord_2', status: 'placed' }, null), 0);
+  const failing = fakeBrowser({ closeFails: true });
+  assert.equal(await make(failing.port).orderChanged({ id: 'ord_1', status: 'handedOver' }, { status: 'ready' }), 0, 'no worker: nothing, never a throw');
 });

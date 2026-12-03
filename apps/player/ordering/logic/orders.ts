@@ -94,8 +94,12 @@ export function liveStateOf(order: Order): LiveState | null {
   }
 }
 
-/** How close to done, for the corner's pick (UX.md § 3.3: ready over placed over awaiting payment). */
-const RANK: Readonly<Record<LiveState, number>> = { ready: 0, onItsWay: 1, placed: 2, toPay: 3 };
+/**
+ * How close to done, for the corner's pick (UX.md § 3.3, § 5.1): what the player has to act on first. A pickup ready
+ * (they must walk to the bar) over one on its way (look up, the ID ready) over a delivery ready (a member will bring
+ * it) over placed over awaiting payment. A part counts as its order's live state (comandes ADR 0010).
+ */
+const RANK: Readonly<Record<LiveState | 'readyPickup', number>> = { readyPickup: 0, onItsWay: 1, ready: 2, placed: 3, toPay: 4 };
 
 /** The open order the corner shows: the one closest to done, the newest among equals. */
 export function liveOrder(orders: readonly Order[], cancelling: ReadonlySet<string>): Order | null {
@@ -103,7 +107,7 @@ export function liveOrder(orders: readonly Order[], cancelling: ReadonlySet<stri
   for (const order of sortOrders(openOrders(orders, cancelling))) {
     const state = liveStateOf(order);
     if (state === null) continue;
-    const rank = RANK[state];
+    const rank = RANK[state === 'ready' && order.handover.kind === 'pickup' ? 'readyPickup' : state];
     if (best === null || rank < best.rank) best = { order, rank };
   }
   return best?.order ?? null;
@@ -133,9 +137,38 @@ export function orderMoment(order: Order, previous: Order | null): 'ready' | 'on
 export function noticeKey(order: Order): string | null {
   const state = liveStateOf(order);
   if (state === 'onItsWay') return `${order.id}:onItsWay:${order.taken?.at ?? ''}`;
-  if (state === 'ready') return `${order.id}:ready:${readyPartAt(order) ?? ''}`;
+  if (state === 'ready') return `${order.id}:ready:${latestReadyAt(order) ?? ''}`;
   return null;
 }
+
+/**
+ * The newest «ready» of any line made ready so far, handed over ones included: a part newly ready moves it forward,
+ * and a part handed over never moves it back (so the pill doesn't come back for a part the player already saw).
+ */
+function latestReadyAt(order: Order): string | null {
+  let last: string | null = null;
+  for (const progress of orderProgress(order).lines) {
+    if (progress.state !== 'ready' && progress.state !== 'onItsWay' && progress.state !== 'withYou') continue;
+    const at = progress.line.readyAt ?? (progress.state === 'ready' ? progress.since : null);
+    if (at !== null && (last === null || at > last)) last = at;
+  }
+  return last ?? readyPartAt(order);
+}
+
+/**
+ * A part handed over while more is still to come (comandes ADR 0010): the soft `cue` blip, the member standing there.
+ * The last part (the order handed over whole) has no sound, as a whole order's handover never had.
+ */
+export function partHandedOver(order: Order, previous: Order | null): boolean {
+  if (previous === null || !isOpen(order)) return false;
+  return orderProgress(order).counts.withYou.lines > orderProgress(previous).counts.withYou.lines;
+}
+
+/**
+ * Whether something of the order is still being made: a «ready» moment then is a part's (UX.md § 5.3: a pickup part's
+ * shorter doorbell; a delivery part's is motion only).
+ */
+export const stillMaking = (order: Order): boolean => orderProgress(order).counts.making.lines > 0;
 
 /**
  * Whether a customer may cancel it now: comandes lets them until it's ready, and only while nothing is in their hands

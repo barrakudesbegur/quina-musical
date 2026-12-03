@@ -3,7 +3,9 @@
   // player hasn't opened it since. On the home, a green floating pill grows out of the «Barra» corner and sits just
   // above it, right-aligned to the column; with a drawer open, the same pill is the drawer's banner under its title
   // (the Sheet's `banner` slot, which slides it down). A tap opens the bar drawer on that order (closing the drawers
-  // over it). Its words: «La 23 és llesta!» with «Passa a la barra» or «Te la portaran»; «La 23 és de camí».
+  // over it). Its words: «La 23 és llesta!» with «Passa a la barra» or «Te la portaran»; «La 23 és de camí». Only a
+  // part ready or on its way (comandes ADR 0010; UX.md § 5.2) names it: «Llest: Birra» with «La 23 · Bikini, després»
+  // (a pickup's «La 23 · Passa a la barra»), «De camí: Birra»; it goes once that part is handed over.
   import { cubicIn } from 'svelte/easing';
   import type { TransitionConfig } from 'svelte/transition';
   import Button from '../../../../packages/ui/components/Button.svelte';
@@ -11,6 +13,7 @@
   import type { Order } from '../../../../packages/comandes/index.ts';
   import { ORDER } from '../actions.ts';
   import { liveStateOf } from '../logic/orders.ts';
+  import { partPill } from '../logic/parts-words.ts';
   import { SHELL_O as O } from '../strings-shell.ts';
 
   interface Props {
@@ -24,8 +27,10 @@
 
   const number = $derived(order.number ?? null);
   const taken = $derived(liveStateOf(order) === 'onItsWay');
-  const label = $derived(number === null ? O.orderTitlePending : taken ? O.onTheWayPill(number) : O.readyPill(number));
-  const sub = $derived(taken ? null : order.handover.kind === 'delivery' ? O.pillSubDelivery : O.pillSubPickup);
+  const part = $derived(partPill(order));
+  const label = $derived(part?.label ?? (number === null ? O.orderTitlePending : taken ? O.onTheWayPill(number) : O.readyPill(number)));
+  const sub = $derived(part?.sub ?? (taken ? null : order.handover.kind === 'delivery' ? O.pillSubDelivery : O.pillSubPickup));
+  const aria = $derived(part?.aria ?? (number === null ? label : O.pillLabel(number)));
 
   /** On the home it shrinks back into the corner (220 ms, ease-in); a banner goes with the Sheet's own `tuckUp`. */
   function away(node: Element): TransitionConfig {
@@ -39,8 +44,8 @@
   }
 </script>
 
-<div class="ready-pill" data-place={place} data-anim="ready-pill" data-testid="ready-pill" out:away|global>
-  <Button {...ORDER.readyPill} {label} {sub} aria-label={number === null ? label : O.pillLabel(number)} onclick={onopen} />
+<div class="ready-pill" data-place={place} data-part={part !== null || undefined} data-anim="ready-pill" data-testid="ready-pill" out:away|global>
+  <Button {...ORDER.readyPill} {label} {sub} aria-label={aria} onclick={onopen} />
 </div>
 
 <style>
@@ -54,6 +59,12 @@
   .ready-pill :global(.button) {
     width: auto;
     pointer-events: auto;
+  }
+
+  /* A part's second line can wrap («T’ho portaran · / Bikini, després»): its lines start with the label's, as Button's
+     own rule for a sub says («the two lines start together»), never centred under it. */
+  .ready-pill :global(.button__sub) {
+    text-align: start;
   }
 
   /* On the home: above the «Barra» corner, right-aligned to the column (the corner's quarter is half its disc tall,
