@@ -199,9 +199,19 @@ function projectState(state: PublicState, show: ShowState, ctx: ProjectionContex
   // "Tornem de seguida" only where the projector shows it too: in a round, a Check or a Celebration (D135).
   const pause = show.pause?.overlay ? { sinceMs: ctx.toCloudMs(show.pause.sinceMs) } : null;
   if (!sameTime(pause?.sinceMs, state.pause?.sinceMs)) changes.push({ kind: 'pause', pause });
-  // The presenters' new end (F31, by minutes or to a clock time) is far beyond the tolerance: it goes at once.
-  const interval = show.interval ? { nextRound: show.interval.nextRound, guideEndMs: ctx.toCloudMs(show.interval.guideEndMs) } : null;
-  if (interval?.nextRound !== state.interval?.nextRound || !sameTime(interval?.guideEndMs, state.interval?.guideEndMs)) changes.push({ kind: 'interval', interval });
+  // The presenters' new end (F31, by minutes or to a clock time) is far beyond the tolerance: it goes at once. Its start
+  // (Q38: the phones' ring empties from it) comes from an engine that sends it (link-protocol.ts: an older one doesn't).
+  const i = show.interval;
+  const interval: PublicInterval | null = i
+    ? { nextRound: i.nextRound, ...(typeof i.sinceMs === 'number' ? { sinceMs: ctx.toCloudMs(i.sinceMs) } : {}), guideEndMs: ctx.toCloudMs(i.guideEndMs) }
+    : null;
+  if (
+    interval?.nextRound !== state.interval?.nextRound ||
+    !sameTime(interval?.sinceMs, state.interval?.sinceMs) ||
+    !sameTime(interval?.guideEndMs, state.interval?.guideEndMs)
+  ) {
+    changes.push({ kind: 'interval', interval });
+  }
   const gameEndMs = roundGameEnd(ctx.toCloudMs(show.schedule.gameEndMs));
   if (gameEndMs !== state.gameEndMs) changes.push({ kind: 'gameEnd', gameEndMs });
   changes.push(...beatChange(state, show, ctx));
@@ -210,7 +220,7 @@ function projectState(state: PublicState, show: ShowState, ctx: ProjectionContex
 
 /**
  * A Game in a Break, rebuilt from its journal alone (L11, F73: a Game switched to, or resumed in Admin): the live state's
- * countdown isn't journaled, so the Break's round after and its end come from the record, as the engine works them out:
+ * countdown isn't journaled, so the Break's round after, its start and its end come from the record, as the engine works them out:
  * the presenters' end (F31, `interval.end`), else its start plus the Break after that round (a Throw planned there, else
  * the plan's Interval, else the engine's guide). Null outside a Break. The laptop's next live state replaces it.
  */
@@ -218,7 +228,7 @@ export function breakOfRecord(record: GameRecord, plan: Pick<GamePlan, 'schedule
   if (record.scene !== 'interval' || !record.round) return null;
   const after = record.round.number;
   const endMs = record.intervalEndMs ?? record.sceneSinceMs + 1000 * breakSecAfter(plan, after, BREAK_GUIDE_SEC);
-  return { nextRound: after + 1, guideEndMs: ctx.toCloudMs(endMs) };
+  return { nextRound: after + 1, sinceMs: ctx.toCloudMs(record.sceneSinceMs), guideEndMs: ctx.toCloudMs(endMs) };
 }
 
 /** The phones' LÍNIA!/QUINA! switch from the Game's settings, when it changed (absent means on, as an older journal). */

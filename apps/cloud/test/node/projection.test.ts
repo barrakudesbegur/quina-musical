@@ -452,7 +452,7 @@ test("from the engine's state only the pause, the Interval and the rounded Game 
   const made = projectEvent(state, show, ctx);
   assert.deepEqual(made, [
     { kind: 'pause', pause: { sinceMs: 5000 + OFFSET } },
-    { kind: 'interval', interval: { nextRound: 4, guideEndMs: 600_000 + OFFSET } },
+    { kind: 'interval', interval: { nextRound: 4, sinceMs: OFFSET, guideEndMs: 600_000 + OFFSET } },
     { kind: 'gameEnd', gameEndMs: 10 * step },
   ]);
   assert.deepEqual(projectEvent(applyPublic(state, made), show, ctx), [], 'the same state again changes nothing');
@@ -522,17 +522,29 @@ test("the Pausa's start and the Break's guide end: the clock offset's steps unde
   // A Break: the same through the offset's small steps.
   const inBreak = (guideEndMs: number, nextRound = 4) => show(null, { sinceMs: 0, nextRound, guideEndMs });
   const breaking = applyPublic(start, projectEvent(start, inBreak(600_000), ctx));
-  assert.deepEqual(breaking.interval, { nextRound: 4, guideEndMs: 600_000 + OFFSET });
+  assert.deepEqual(breaking.interval, { nextRound: 4, sinceMs: OFFSET, guideEndMs: 600_000 + OFFSET });
   for (const ms of under) assert.deepEqual(projectEvent(breaking, inBreak(600_000), offsetBy(ms)), [], `the offset ${ms} ms off`);
-  assert.deepEqual(projectEvent(breaking, inBreak(600_000), offsetBy(-step)), [{ kind: 'interval', interval: { nextRound: 4, guideEndMs: 600_000 + OFFSET - step } }]);
+  assert.deepEqual(projectEvent(breaking, inBreak(600_000), offsetBy(-step)), [{ kind: 'interval', interval: { nextRound: 4, sinceMs: OFFSET - step, guideEndMs: 600_000 + OFFSET - step } }]);
   // The presenters move its end (F31): a minute later or earlier, or to a clock time, goes at once, the offset's step with it.
   for (const guideEndMs of [660_000, 540_000, 600_000 + 1000]) {
-    assert.deepEqual(projectEvent(breaking, inBreak(guideEndMs), offsetBy(-(step - 1))), [{ kind: 'interval', interval: { nextRound: 4, guideEndMs: guideEndMs + OFFSET - (step - 1) } }], String(guideEndMs));
+    assert.deepEqual(projectEvent(breaking, inBreak(guideEndMs), offsetBy(-(step - 1))), [{ kind: 'interval', interval: { nextRound: 4, sinceMs: OFFSET - (step - 1), guideEndMs: guideEndMs + OFFSET - (step - 1) } }], String(guideEndMs));
   }
   // A new next round on the same end, and the Break ending, always go.
-  assert.deepEqual(projectEvent(breaking, inBreak(600_000, 5), offsetBy(-1)), [{ kind: 'interval', interval: { nextRound: 5, guideEndMs: 600_000 + OFFSET - 1 } }]);
+  assert.deepEqual(projectEvent(breaking, inBreak(600_000, 5), offsetBy(-1)), [{ kind: 'interval', interval: { nextRound: 5, sinceMs: OFFSET - 1, guideEndMs: 600_000 + OFFSET - 1 } }]);
   assert.deepEqual(projectEvent(breaking, show(null, null), ctx), [{ kind: 'interval', interval: null }]);
   assert.deepEqual(projectEvent(start, show(null, null), offsetBy(-1)), [], 'no Pausa, no Break: nothing');
+});
+
+test("the Break's start reaches phones (Q38: their ring empties from it); an older engine's state without it still projects, and a later one adds it", () => {
+  const show = (interval: unknown) =>
+    ({ v: PROTOCOL_VERSION, type: 'state', pause: null, interval, schedule: { gameEndMs: 0 }, transition: null, suspense: null, beat: null }) as unknown as ShowState;
+  const start = applyPublic(emptyPublicState('26'), [{ kind: 'gameEnd', gameEndMs: 0 }]);
+  const older = applyPublic(start, projectEvent(start, show({ nextRound: 4, guideEndMs: 600_000 }), ctx));
+  assert.deepEqual(older.interval, { nextRound: 4, guideEndMs: 600_000 + OFFSET }, 'no start: none invented');
+  assert.deepEqual(projectEvent(older, show({ nextRound: 4, guideEndMs: 600_000 }), ctx), [], 'the same again changes nothing');
+  const newer = projectEvent(older, show({ sinceMs: 420_000, nextRound: 4, guideEndMs: 600_000 }), ctx);
+  assert.deepEqual(newer, [{ kind: 'interval', interval: { nextRound: 4, sinceMs: 420_000 + OFFSET, guideEndMs: 600_000 + OFFSET } }]);
+  assert.deepEqual(projectEvent(applyPublic(older, newer), show({ sinceMs: 420_000, nextRound: 4, guideEndMs: 600_000 }), ctx), []);
 });
 
 test("an hour of NTP slewing the laptop's clock in a Pausa or a Break sends one change per timeResendMs of drift, not one per ms", () => {
@@ -580,7 +592,7 @@ test("an hour of NTP slewing the laptop's clock in a Pausa or a Break sends one 
   const inBreak = run(
     (atMs) => state({ interval: { sinceMs: base, nextRound: 3, guideEndMs: endMs(atMs) } }),
     (atMs, made, at) => {
-      if (atMs === moveAtMs) moved = { made, expected: [{ kind: 'interval', interval: { nextRound: 3, guideEndMs: at.toCloudMs(endMs(atMs)) } }] };
+      if (atMs === moveAtMs) moved = { made, expected: [{ kind: 'interval', interval: { nextRound: 3, sinceMs: at.toCloudMs(base), guideEndMs: at.toCloudMs(endMs(atMs)) } }] };
     },
   );
   assert.ok(inBreak.changes <= most + 1, `a Break: ${inBreak.changes} changes`);
@@ -672,13 +684,13 @@ test("a Game in a Break, rebuilt from its journal (L11, F73): the round after an
   };
   const b = toBreak(new JournalBuilder('g-break').cards('1-180').settings().startRound().land(10));
   const sinceMs = b.nowMs;
-  assert.deepEqual(breakOfRecord(replayJournal(b.entries), plan.plan, ctx), { nextRound: 2, guideEndMs: sinceMs + 3 * 60_000 + OFFSET }, 'the plan\'s Interval');
-  assert.deepEqual(breakOfRecord(replayJournal(b.entries), null, ctx), { nextRound: 2, guideEndMs: sinceMs + BREAK_GUIDE_SEC * 1000 + OFFSET }, 'no plan: the engine\'s guide');
+  assert.deepEqual(breakOfRecord(replayJournal(b.entries), plan.plan, ctx), { nextRound: 2, sinceMs: sinceMs + OFFSET, guideEndMs: sinceMs + 3 * 60_000 + OFFSET }, 'the plan\'s Interval');
+  assert.deepEqual(breakOfRecord(replayJournal(b.entries), null, ctx), { nextRound: 2, sinceMs: sinceMs + OFFSET, guideEndMs: sinceMs + BREAK_GUIDE_SEC * 1000 + OFFSET }, 'no plan: the engine\'s guide');
   b.intervalEnd(sinceMs + 7 * 60_000);
-  assert.deepEqual(breakOfRecord(replayJournal(b.entries), plan.plan, ctx), { nextRound: 2, guideEndMs: sinceMs + 7 * 60_000 + OFFSET }, "the presenters' end (F31)");
+  assert.deepEqual(breakOfRecord(replayJournal(b.entries), plan.plan, ctx), { nextRound: 2, sinceMs: sinceMs + OFFSET, guideEndMs: sinceMs + 7 * 60_000 + OFFSET }, "the presenters' end (F31), from the same start");
   // The Break after round 2 has a Throw planned: it is its length.
   const thrown = toBreak(b.startRound().land(10));
-  assert.deepEqual(breakOfRecord(replayJournal(thrown.entries), plan.plan, ctx), { nextRound: 3, guideEndMs: thrown.nowMs + 10 * 60_000 + OFFSET });
+  assert.deepEqual(breakOfRecord(replayJournal(thrown.entries), plan.plan, ctx), { nextRound: 3, sinceMs: thrown.nowMs + OFFSET, guideEndMs: thrown.nowMs + 10 * 60_000 + OFFSET });
   // Not in a Break: nothing.
   assert.equal(breakOfRecord(replayJournal(thrown.startRound().entries), plan.plan, ctx), null);
   assert.equal(breakOfRecord(emptyRecord('g-new'), plan.plan, ctx), null);

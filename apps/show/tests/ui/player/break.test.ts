@@ -9,7 +9,7 @@ import { comingRoundPrice, readPrintedCardTypes } from '../../../../../packages/
 import { publicPlan } from '../../../../../packages/ui/plan.ts';
 import { priceLabel } from '../../../../stage/strings.ts';
 import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
-import { breakMinutesLeft, breakPage, breakPrice } from '../../../../player/logic/break.ts';
+import { breakMinutesLeft, breakPage, breakPrice, breakRingLeft } from '../../../../player/logic/break.ts';
 import { addCard, emptyData } from '../../../../player/logic/storage.ts';
 import { S } from '../../../../player/strings.ts';
 
@@ -50,7 +50,7 @@ const inBreak = (after: number, endInMs = 140_000, patch: Partial<PublicState> =
   scene: 'interval',
   link: { online: true, sinceMs: 0 },
   rounds: [{ number: after, kind: 'normal', startedAtMs: 0, lineConfirmed: true, ended: true, landings: [] }],
-  interval: { nextRound: after + 1, guideEndMs: NOW + endInMs },
+  interval: { nextRound: after + 1, sinceMs: NOW - 40_000, guideEndMs: NOW + endInMs },
   ...patch,
 });
 
@@ -76,6 +76,22 @@ test('the scene before its Break data: the round after the one just played, no e
   const page = breakPage(inBreak(3, 0, { interval: null }), PLAN, CATALOG, CARDS);
   assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
   assert.equal(page?.endAtMs, null);
+  assert.equal(page?.sinceMs, null);
+});
+
+test('the ring’s arc empties from the Break’s start to its end, as the projector’s and the console’s', () => {
+  const page = breakPage(inBreak(3, 140_000), PLAN, CATALOG, CARDS);
+  assert.equal(page?.sinceMs, NOW - 40_000, 'the public interval’s start');
+  assert.equal(breakRingLeft(NOW - 40_000, NOW + 140_000, NOW), 0.778, '140 of 180 s still to go');
+  assert.equal(breakRingLeft(NOW - 40_000, NOW + 140_000, NOW - 40_000), 1, 'full as it starts');
+  assert.equal(breakRingLeft(NOW - 40_000, NOW + 140_000, NOW + 200_000), 0, 'empty once over');
+  assert.equal(breakRingLeft(NOW, NOW, NOW), 0, 'a Break with no length');
+  // The presenters move the end later: the arc refills to the share now left of the longer Break.
+  assert.equal(breakRingLeft(NOW - 40_000, NOW + 320_000, NOW), 0.889);
+  // An older cloud or engine sends no start: a full ring, no arc to empty.
+  const { sinceMs: _, ...older } = inBreak(3).interval ?? { nextRound: 4, guideEndMs: NOW };
+  assert.equal(breakPage(inBreak(3, 140_000, { interval: older }), PLAN, CATALOG, CARDS)?.sinceMs, null);
+  assert.equal(breakRingLeft(null, NOW + 140_000, NOW), null);
 });
 
 test('the card and its price, as the projector’s Break: a normal card × the regular rounds left, the especial’s own', () => {

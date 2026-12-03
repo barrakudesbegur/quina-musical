@@ -21,11 +21,11 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
 
 In a Break the home shows no Historial | Cartrons: `components/BreakPage.svelte` takes their place (`logic/break.ts`
 works out what it shows; `App.svelte` swaps it in while the scene is `interval`). «Descans»; the countdown card (the
-framed cyan Ring with the minutes left, «Ara» at the end; «Següent», the coming round's name and when it should start:
+framed cyan Ring, its arc emptying from the Break's start to its end, with the minutes left, «Ara» at the end; «Següent», the coming round's name and when it should start:
 the Break's `guideEndMs`, which the console moves); the coming round's card type and price as the projector's Break
 writes it (the plan's round, card-types.json, `comingRoundPrice`, `priceLabel`); the phone's cards folded (which play
 the coming round, which don't); the sponsors' stickers. Nothing about the prizes. The corners and the bottom slot stay;
-«+ Cartró» shows. Everything comes from the public state's `interval` (`nextRound`, `guideEndMs`) and plan, and the
+«+ Cartró» shows. Everything comes from the public state's `interval` (`nextRound`, `sinceMs`, `guideEndMs`) and plan, and the
 static card data, so it works the same on the cloud's feed and the relay's.
 
 ## Review links (development and demos)

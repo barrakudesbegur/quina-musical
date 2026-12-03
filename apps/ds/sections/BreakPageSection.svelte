@@ -31,9 +31,11 @@
   const card = (id: number, color: number, name: string | null = null): SavedCard => ({ id, color, name, addedAtMs: 0 });
   const NORMAL = { type: 'normal', name: 'Cartró normal', color: '#cfe8ff', star: false, amount: '10,50 €' };
   const ESPECIAL = { type: 'especial', name: 'Cartró especial', color: '#ffd9e8', star: true, amount: '5 €' };
+  /** A 3-minute Break before Quina 4 whose end is `endInMs` away (its ring emptied as much). */
   const quina4 = (endInMs: number): BreakView => ({
     round: { number: 4, kind: 'normal', name: 'Quina 4' },
     endAtMs: NOW + endInMs,
+    sinceMs: NOW + endInMs - 3 * 60_000,
     price: NORMAL,
     playing: [card(123, 1, 'Àvia'), card(57, 2)],
     resting: [card(412, 3)],
@@ -41,11 +43,12 @@
   const ESPECIAL_PAGE: BreakView = {
     round: { number: 12, kind: 'special', name: 'Quina Especial' },
     endAtMs: NOW + 9 * 60_000,
+    sinceMs: NOW - 60_000,
     price: ESPECIAL,
     playing: [card(412, 3), card(405, 4)],
     resting: [card(123, 1, 'Àvia'), card(57, 2)],
   };
-  const NO_CARDS: BreakView = { ...quina4(4 * 60_000), playing: [], resting: [] };
+  const NO_CARDS: BreakView = { ...quina4(2 * 60_000), playing: [], resting: [] };
 </script>
 
 <section class="ds-gallery__section" aria-labelledby="break-page">
@@ -53,20 +56,20 @@
   <p class="ds-prose">
     In a Break the phone shows no Historial | Cartrons: this page takes their place under the header, the corners and the bottom
     slot staying where they are («+ Cartró» shows, as on Cartrons). «Descans» with the Break’s nino; the countdown card: the framed
-    cyan Ring (E1) with the minutes left, whole and rounded up as the projector’s and the console’s («Ara» at the end), «Següent»,
+    cyan Ring (E1), its arc emptying from the Break’s start to its end, with the minutes left, whole and rounded up as the projector’s and the console’s («Ara» at the end), «Següent»,
     the coming round’s name in Londrina and when it should start; the coming round’s card (D3 · MiniCard) and its price (E6 ·
     PriceTag), as the projector’s Break; the phone’s cards folded in a native disclosure (how many play; opened, which play and
     which don’t, as headers); the sponsors’ stickers (G4 · SponsorList, the centred flow). Nothing about the prizes.
   </p>
   <div class="ds-gallery__grid ds-gallery__grid--break">
     {#snippet b1()}<div class="ds-break" style:--column="358px"><BreakPage page={quina4(150_000)} nowMs={NOW} sponsors={SPONSORS} onscan={noop} onwrite={noop} /></div>{/snippet}
-    {@render cell('before Quina 4, 2:30 left: «3 min»; two of the three cards play, folded', b1)}
+    {@render cell('before Quina 4, 2:30 left of 3 minutes: «3 min», the arc most of the way round; two of the three cards play, folded', b1)}
     {#snippet b2()}<div class="ds-break" style:--column="358px"><BreakPage page={quina4(40_000)} nowMs={NOW} sponsors={SPONSORS} onscan={noop} onwrite={noop} /></div>{/snippet}
-    {@render cell('under a minute: «1», never «<1»', b2)}
+    {@render cell('under a minute: «1», never «<1», the arc nearly empty', b2)}
     {#snippet b3()}<div class="ds-break" style:--column="358px"><BreakPage page={quina4(-5_000)} nowMs={NOW} sponsors={SPONSORS} onscan={noop} onwrite={noop} /></div>{/snippet}
     {@render cell('the time is up: «Ara» (breathing in the app), no arc, «Comença ben aviat»', b3)}
     {#snippet b4()}<div class="ds-break" style:--column="328px"><BreakPage page={ESPECIAL_PAGE} nowMs={NOW} sponsors={SPONSORS} open onscan={noop} onwrite={noop} /></div>{/snippet}
-    {@render cell('before the Quina Especial in a 360 px phone’s column: the especial card with its star, its fixed price; the cards opened', b4)}
+    {@render cell('before the Quina Especial, 9 of a 10-minute Break left, in a 360 px phone’s column: the especial card with its star, its fixed price; the cards opened', b4)}
     {#snippet b5()}<div class="ds-break" style:--column="358px"><BreakPage page={NO_CARDS} nowMs={NOW} sponsors={SPONSORS} onscan={noop} onwrite={noop} /></div>{/snippet}
     {@render cell('no cards: the home’s empty state (D290) in the cards’ place', b5)}
   </div>

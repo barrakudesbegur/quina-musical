@@ -130,6 +130,10 @@ export interface PublicWinner {
 
 export interface PublicInterval {
   nextRound: number;
+  /** When the Break began: the phones' Break ring empties from here to `guideEndMs`, as the projector's and the
+   * consoles' do (Q38). Optional in the type only: a feed state stored before it, an older cloud, or an older engine's
+   * state lacks it (the ring is then full). */
+  sinceMs?: number;
   /** Only a guide for the countdown. */
   guideEndMs: number;
 }

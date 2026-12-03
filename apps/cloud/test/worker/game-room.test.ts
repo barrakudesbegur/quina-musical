@@ -139,6 +139,7 @@ describe('the laptop and the phones', () => {
     const guide = inBreak('g-guide');
     const guideSince = guide.nowMs;
     const moved = inBreak('g-moved');
+    const movedSince = moved.nowMs;
     const movedEnd = moved.nowMs + 9 * 60_000;
     moved.intervalEnd(movedEnd);
     const other = new JournalBuilder('g-other').startRound().land(2);
@@ -153,13 +154,13 @@ describe('the laptop and the phones', () => {
     expect(resumed.status).toBe(200);
     let view = await p.view();
     expect(view.state.gameId).toBe('g-guide');
-    expect(view.state.interval).toEqual({ nextRound: 2, guideEndMs: guideSince + BREAK_GUIDE_SEC * 1000 });
+    expect(view.state.interval).toEqual({ nextRound: 2, sinceMs: guideSince, guideEndMs: guideSince + BREAK_GUIDE_SEC * 1000 });
     // A laptop switching to the other Game: the end the presenters set (F31).
     client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId: 'g-moved', lastSeq: moved.entries.length, sentAtMs: now() });
     await client.until(isType('cloud.plan'), 'the greeting');
     view = await p.view();
     expect(view.state.gameId).toBe('g-moved');
-    expect(view.state.interval).toEqual({ nextRound: 2, guideEndMs: movedEnd });
+    expect(view.state.interval).toEqual({ nextRound: 2, sinceMs: movedSince, guideEndMs: movedEnd });
   });
 
   it("the phones' LÍNIA!/QUINA! switch comes from the journal's settings, and is rebuilt with its Game after a switch or a restart", async () => {

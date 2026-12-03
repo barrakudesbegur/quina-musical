@@ -167,7 +167,7 @@ export class PublicProjector {
       heat: this.projectHeat(),
       check: projectCheck(flow, currentNumber ?? 0),
       winners,
-      interval: flow.interval ? { nextRound: flow.interval.nextRound, guideEndMs: flow.interval.guideEndMs } : null,
+      interval: flow.interval ? { nextRound: flow.interval.nextRound, sinceMs: flow.interval.sinceMs, guideEndMs: flow.interval.guideEndMs } : null,
       gameEndMs: s && s.schedule.gameEndMs > 0 ? roundGameEnd(s.schedule.gameEndMs) : null,
       plan: ctx.plan ? publicPlan(ctx.plan, revealedRounds(ctx.plan, s?.prizes?.revealed ?? [])) : null,
       notice: ctx.notice,

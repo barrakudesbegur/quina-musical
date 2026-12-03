@@ -36,6 +36,8 @@ test('a hello, an upload, a ping and the forwarded events pass', () => {
     // Out of play (F73): the round before and the round after, forwarded as the engine sends it; in play null; an older
     // engine sends none (above).
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: { nextRound: 4, guideEndMs: 9 }, schedule: { gameEndMs: 9 }, transition: null, suspense: null, outOfPlay: { previous: 3, next: { number: 4, kind: 'normal', cardType: 'normal', side: 1 } } } },
+    // The Break's start (Q38): the phones' ring empties from it; an older engine's state (above) has none.
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: { sinceMs: 3, nextRound: 4, guideEndMs: 9 }, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null, outOfPlay: null, round: { number: 3, ended: true } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.clients', clients: [] } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'claim.opened', claim: {} } },
@@ -77,6 +79,8 @@ test('anything malformed, an unknown event type, or the journal as an event, is 
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, drum: { removeId: null, targetId: -1, minLaps: 1 } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'transition.scheduled', spinStartAtMs: 1, landAtMs: 2, drum: { removeId: null, targetId: 1.5, minLaps: 1 } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: 5, interval: null, schedule: { gameEndMs: 9 } } },
+    // A Break's start that isn't a time.
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: { sinceMs: '3', nextRound: 4, guideEndMs: 9 }, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
     // Pausa says whether phones show it (D135).
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: { sinceMs: 3 }, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
     // The timed Check is gone (step 2).

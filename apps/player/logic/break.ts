@@ -29,6 +29,8 @@ export interface BreakPage {
   /** The Break's guide end (the console's «Acaba a les», which the presenters move): when the round should start. Null
    * until the Break's data has come with its scene. */
   endAtMs: number | null;
+  /** When the Break began: the ring empties from here to `endAtMs`. Null from an older cloud or engine (a full ring). */
+  sinceMs: number | null;
   price: BreakPrice | null;
   /** The phone's cards that play the coming round (its card type, its side), and those that don't, in the phone's order. */
   playing: SavedCard[];
@@ -59,6 +61,7 @@ export function breakPage(state: PublicState | null, plan: PublicPlan | null, ca
   return {
     round: { number, kind, name: roundNameOf(number, state, plan) },
     endAtMs: state.interval?.guideEndMs ?? null,
+    sinceMs: state.interval?.sinceMs ?? null,
     price: breakPrice(plan, number, catalog?.cardTypes ?? []),
     playing: views.filter((v) => v.valid).map((v) => v.saved),
     resting: views.filter((v) => !v.valid).map((v) => v.saved),
@@ -82,4 +85,15 @@ export function breakPrice(plan: PublicPlan | null, number: number, types: reado
 export function breakMinutesLeft(endAtMs: number, nowMs: number): number | null {
   const leftMs = endAtMs - nowMs;
   return leftMs > 0 ? Math.ceil(leftMs / 60_000) : null;
+}
+
+/**
+ * The ring's share still to go, 1 → 0, from the Break's start to its end, as the projector's (ringLeft) and the
+ * console's: rounded to 1/1000, so a clock tick writes only when it moves. Null without the start (a full ring).
+ */
+export function breakRingLeft(sinceMs: number | null, endAtMs: number, nowMs: number): number | null {
+  if (sinceMs === null) return null;
+  const span = endAtMs - sinceMs;
+  if (span <= 0) return 0;
+  return Math.round(Math.min(1, Math.max(0, (endAtMs - nowMs) / span)) * 1000) / 1000;
 }

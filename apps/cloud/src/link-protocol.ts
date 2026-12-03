@@ -290,7 +290,10 @@ function forwardedEventError(event: unknown): string | null {
     case 'state': {
       const { pause, interval, schedule } = event;
       if (pause !== null && !(isRecord(pause) && isTime(pause.sinceMs) && typeof pause.overlay === 'boolean')) return 'state.pause must be null or {sinceMs, overlay}';
-      if (interval !== null && !(isRecord(interval) && isCount(interval.nextRound) && isTime(interval.guideEndMs))) return 'state.interval must be null or {nextRound, guideEndMs}';
+      // The Break's start (Q38, the phones' ring): an older engine's state has none.
+      if (interval !== null && !(isRecord(interval) && isCount(interval.nextRound) && isTime(interval.guideEndMs) && (interval.sinceMs === undefined || isTime(interval.sinceMs)))) {
+        return 'state.interval must be null or {nextRound, guideEndMs} with an optional sinceMs';
+      }
       if (!isRecord(schedule) || !isTime(schedule.gameEndMs)) return 'state.schedule.gameEndMs must be a number';
       if (!(event.transition === null || isRecord(event.transition)) || !(event.suspense === null || isRecord(event.suspense))) return 'state.transition and state.suspense must be null or objects';
       return null;

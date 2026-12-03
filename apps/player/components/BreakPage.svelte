@@ -1,8 +1,8 @@
 <script lang="ts">
   // The phone in a Break (Q38, 3 Dec, the user's (b): "a full screen, well designed, page about the break"), in place of
   // the drum and Historial | Cartrons, which it hides (no tabs in a Break). Top to bottom: «Descans» with the Break's
-  // nino; the countdown card (the projector's and the console's Break ring, framed and cyan, with the minutes left, «Ara»
-  // once the time is up; «Següent», the coming round's name, and when it should start, the Break's end that the
+  // nino; the countdown card (the projector's and the console's Break ring, framed and cyan, its arc emptying from the
+  // Break's start to its end, with the minutes left, «Ara» once the time is up; «Següent», the coming round's name, and when it should start, the Break's end that the
   // presenters move); the coming round's card and its price, as the projector's Break (D61); the phone's cards for that
   // round, folded (how many play; opened: which play and which don't); then the sponsors' stickers, every one in the
   // centred flow (D343 (b): no cards to push down here). Nothing about the prizes (the user: "dont show that the prizes
@@ -22,7 +22,7 @@
   import { ninoFor } from '../../../packages/ui/concepts.ts';
   import { formatClock } from '../../../packages/rules/time.ts';
   import { PLAYER_CONFIG } from '../config.ts';
-  import { breakMinutesLeft, type BreakPage } from '../logic/break.ts';
+  import { breakMinutesLeft, breakRingLeft, type BreakPage } from '../logic/break.ts';
   import { homeUi } from '../logic/home-ui.svelte.ts';
   import type { SavedCard } from '../logic/storage.ts';
   import { S } from '../strings.ts';
@@ -60,6 +60,8 @@
   let root: HTMLElement | undefined = $state();
   /** The ring's minutes (null: the time is up, «Ara»); undefined while the Break's end isn't known. */
   const minutes = $derived(page.endAtMs === null ? undefined : breakMinutesLeft(page.endAtMs, nowMs));
+  /** The arc's share still to go, emptying from the Break's start to its end (null: full, from an older feed). */
+  const left = $derived(page.endAtMs === null ? null : breakRingLeft(page.sinceMs, page.endAtMs, nowMs));
   const total = $derived(page.playing.length + page.resting.length);
   /** The sponsors' stickers wait for the page's entry (PLAYER_CONFIG.breakStickersAfterMs). */
   let stickers = $state(false);
@@ -104,9 +106,10 @@
       <div class="break__ring" data-now={minutes === null || undefined} data-anim="break-minute">
         <Ring
           framed
-          arc={minutes === null ? 'none' : 'full'}
+          arc={minutes === null ? 'none' : 'progress'}
           color="cyan"
           face="number"
+          progress={left}
           value={minutes === null ? S.breakRingNow : String(minutes)}
           unit={minutes === null ? null : S.breakRingUnit}
           label={S.breakRingLabel(minutes)}
