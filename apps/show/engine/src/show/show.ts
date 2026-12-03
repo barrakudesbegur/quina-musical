@@ -3802,7 +3802,9 @@ export class Show {
     this.celebrationChoice = null; // it was for a Celebration that didn't come
     this.setScene('play');
     this.status = 'hold';
-    this.hold = { since: this.hold?.since ?? this.env.now(), reason, ducked: true };
+    // Q32: the round's Parlem starts as the round comes back, so its time on Parlem's corner counts from 0:00 here, not
+    // from the claim (the Check's own time isn't the round's).
+    this.hold = { since: this.env.now(), reason, ducked: true };
     this.timers.autoAt = null;
     // The fail song the cue picked comes in after the last card's fail fanfare (F72, F77); what plays under it washes out
     // from now (D366). A fail song under the Check, or one with its own fanfare, came in from the cue already.

@@ -345,6 +345,34 @@ test('an invalid Claim: its reveals stop at the first ✗, its cue is the fail m
   assert.equal(h.show.scene, 'play');
 });
 
+test("Q32: the round back from a failed Check is in Parlem from that moment: Parlem's corner time counts from 0:00 there, not from the claim; after a discard too", () => {
+  const h = flow();
+  landSongs(h, 3);
+  h.send('claim', { cardId: loser.id });
+  const claimedMs = h.show.snapshot().hold?.sinceMs ?? 0;
+  h.advance(5);
+  h.pressCue(h.show.claims[0].claimId);
+  h.advance(FLOW.check.nextCardSec + 0.1);
+  const back = h.show.snapshot();
+  assert.deepEqual([back.scene, back.status, back.hold?.reason, back.hold?.ducked], ['play', 'hold', 'checkFailed', true]);
+  const sinceMs = back.hold?.sinceMs ?? 0;
+  assert.ok(sinceMs - claimedMs > 5000, `the Check's time isn't Parlem's: ${sinceMs - claimedMs} ms after the claim`);
+  assert.ok(h.env.nowMs() - sinceMs <= 100, `it starts as the round comes back: ${h.env.nowMs() - sinceMs} ms ago`);
+
+  // A discarded Review brings the round back in plain Parlem the same way.
+  const d = flow();
+  landSongs(d, 3);
+  d.send('claim', { cardId: loser.id });
+  const discardClaimMs = d.show.snapshot().hold?.sinceMs ?? 0;
+  d.advance(5);
+  d.send('checkReview', { claimId: 'cl-1' });
+  d.send('reviewEnd', { claimId: 'cl-1', outcome: 'discard' });
+  const plain = d.show.snapshot();
+  assert.deepEqual([plain.scene, plain.hold?.reason], ['play', 'discarded']);
+  assert.ok((plain.hold?.sinceMs ?? 0) - discardClaimMs >= 5000);
+  assert.ok(d.env.nowMs() - (plain.hold?.sinceMs ?? 0) <= 100);
+});
+
 /** The fail fanfare's length as the runtime reads it from the loaded stinger (mkwii-mission-failure, 4.61 s). */
 const FANFARE_SEC = 4.61;
 const fanfareSec: Env['soundSec'] = (name) => (name === FLOW.failureFanfare ? FANFARE_SEC : null);
