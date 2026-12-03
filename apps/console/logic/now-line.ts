@@ -9,7 +9,7 @@
 //   - the music played instead of the song (the ring's `holdMusic`, as NowPlaying names it): the fail song by its name
 //     and cover once the room hears it (F77, `holdMusicTrack`), else «Música d'error» (or «Música d'espera»);
 //   - the round's song (`current`);
-//   - a Celebration's own music once the song before it has gone (celebrationBed): its Winning song's loop, or the
+//   - a Celebration's own music once the song before it has gone (celebrationBed): its Winning song, or the
 //     victory track (named, with its cover, once the engine says which: F23); also with no Celebration on, as the
 //     engine's `celebrationMusicPlaying` says (a cancelled Spin brings it back, D367);
 //   - nothing.
@@ -71,7 +71,7 @@ function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
 
 /**
  * A Celebration's own music, once the song before it has washed out: the engine then has no `current` song, and its
- * `celebration` says what plays instead (show.ts startCelebrationMusic): a Line's Winning song looping its hook (it
+ * `celebration` says what plays instead (show.ts startCelebrationMusic): a Line's Winning song, from its hook to its end, then Repeated (it
  * landed in this round, so the landings name it), or the victory track. With no Celebration on, `celebrationMusicPlaying`
  * says so when that music still plays: a cancelled Spin or Back brings it back (D367), and the console said «No sona cap
  * cançó» over the victory track (the 0.1.8 verify). Null when neither says so, while a song is still current, or for a

@@ -91,7 +91,7 @@ test('at the doors NowPlaying names «Llançament» playing on its own; over a p
   assert.equal(soloThrow({ ...doors, throwSong: { ...doors.throwSong!, playing: false } }, null), null, 'stopped: nothing plays');
 });
 
-test("a Celebration names its own music once its song has gone: the Winning song's loop, or the victory track", () => {
+test("a Celebration names its own music once its song has gone: the Winning song, or the victory track", () => {
   // The engine's state in a Celebration (show.ts startCelebrationMusic): no `current`, the Celebration's music in `celebration`.
   const line = FIXTURES.celebration(NOW).state;
   const winning = line.landings.at(-1)!;
@@ -176,7 +176,7 @@ test("a Celebration's music still playing with no Celebration on (a cancelled Sp
   assert.deepEqual(nowLine({ ...held, celebrationMusicPlaying: { music: 'victory', winningSongId: null, track } }, 'play', null).sound, { kind: 'playlist', ...track });
   assert.deepEqual(nowLine({ ...held, celebrationMusicPlaying: { music: 'victory', winningSongId: null, track: null } }, 'play', null).sound, { kind: 'music', music: 'victory' }, 'not heard yet: «Música de celebració»');
   const winning = held.landings.at(-1)!;
-  assert.deepEqual(celebrationBed({ ...held, celebrationMusicPlaying: { music: 'winningSong', winningSongId: winning.songId, track: null } }), { kind: 'song', songId: winning.songId, title: winning.title, artist: winning.artist }, "the Winning song's loop, named as the song");
+  assert.deepEqual(celebrationBed({ ...held, celebrationMusicPlaying: { music: 'winningSong', winningSongId: winning.songId, track: null } }), { kind: 'song', songId: winning.songId, title: winning.title, artist: winning.artist }, "the Winning song, named as the song");
   // Nothing playing (an older engine sends no field): as before.
   assert.deepEqual(nowLine({ ...held, celebrationMusicPlaying: null }, 'play', null).sound, { kind: 'none' });
   assert.deepEqual(nowLine(held, 'play', null).sound, { kind: 'none' });
