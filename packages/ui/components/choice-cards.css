@@ -66,6 +66,27 @@
   --sticker-image-size: 4.5rem;
 }
 
+/* A line drawing in the grid (the Cistella's handover cards): a sticker's box, drawn in the card's ink, its line the
+   icon family's at 1.75 rem (about 4 px), never heavier as the box grows. */
+.choice-cards[data-pictures] .choice-cards__icon {
+  font-size: 1.75rem;
+}
+
+.choice-cards[data-pictures='l'] .choice-cards__icon > svg {
+  width: 5rem;
+  height: 5rem;
+}
+
+.choice-cards[data-pictures='m'] .choice-cards__icon > svg {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.choice-cards[data-pictures='s'] .choice-cards__icon > svg {
+  width: 4rem;
+  height: 4rem;
+}
+
 .choice-cards__piece {
   display: grid;
   grid-template-rows: auto auto 1fr;
@@ -137,14 +158,6 @@
   --ds-edge-color: var(--palette-edge);
   background: var(--palette-solid);
   color: var(--palette-contrast);
-}
-
-/* Still to be known (a wallet answering): a still dashed card of a card's height, no motion (the drum owns motion). */
-.choice-cards__wait {
-  min-height: calc(var(--cards-min) + var(--ds-drop));
-  box-sizing: border-box;
-  border: var(--line-width) dashed var(--color-divider);
-  border-radius: var(--ds-radius);
 }
 
 /* Can't be picked now: faded and dashed; the press stays down-less, the app's touch rules refuse the tap. */

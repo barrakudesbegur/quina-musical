@@ -28,6 +28,10 @@ const solid = (d: string): IconPart => ({ d, part: 'solid' });
 /** A circle as a path (every part is a `<path>`, so one rule styles them all). */
 const circle = (cx: number, cy: number, r: number): string => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 /** A rounded rectangle as a path. */
+/** A walking figure, its head centred at (x, y): the torso leaning forward, one leg back, one stepping (no arms). */
+const personWalking = (x: number, y: number): string[] => [circle(x, y, 1.7), `M${x + 0.4} ${y + 2.3}l-.9 5.3`, `M${x - 0.5} ${y + 7.6}l-1.9 5.6`, `M${x - 0.5} ${y + 7.6}l2.5 2.8.2 2.9`];
+/** A tumbler 4.4 wide and 7.2 tall from its rim's left end (x, y), with the drink's line. */
+const glassOn = (x: number, y: number): string[] => [`M${x} ${y}h4.4l-.6 7.2h-3.2z`, `M${x + 0.3} ${y + 2.4}h3.8`];
 const roundRect = (x: number, y: number, w: number, h: number, r: number): string =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 
@@ -208,6 +212,13 @@ export const LINE_ICONS = {
    * handed over; 4 Dec, the user: the raised hand "looks like stop hand gesture").
    */
   'banknote-coin': [behind(roundRect(2.5, 5, 15.5, 10, 2)), behind(circle(10.25, 10, 2.2)), circle(17, 15.5, 4.5), 'M17 13.3v4.4'],
+  /**
+   * A waiter walking with a tray held high, a glass on it («Te la portem», 4 Dec: "i expected somethign monocolor"). The
+   * figure is `personWalking`'s; the glass is the same one `person-counter` shows.
+   */
+  'person-tray': [...personWalking(5.6, 10.3), 'M5.8 13.8l-2.3 2.3', 'M5.8 13.8l3.6-.8 1.5-3.6', roundRect(8.8, 7.6, 11.4, 1.5, 0.75), ...glassOn(12.6, 0.4)],
+  /** A person walking to a counter with a glass on it («A la barra»: you pick it up there; no hand, the user's 4 Dec ask). */
+  'person-counter': [roundRect(11.5, 13.6, 10.5, 1.5, 0.75), 'M13 15.1v6.4h7.5v-6.4', ...glassOn(14.6, 6.4), ...personWalking(5, 9.2), 'M5.2 12.8l-2.3 2.3', 'M5.2 12.8l2.8 1.8'],
   /** A round «i» in a ring: information to read (the Cistella's «Informació»: who sells, the legal texts). */
   'info-circle': [circle(12, 12, 9), 'M12 11v5.5', fill(circle(12, 7.6, 0.6))],
 

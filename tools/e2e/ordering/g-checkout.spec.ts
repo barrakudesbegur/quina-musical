@@ -292,7 +292,6 @@ for (const phone of PHONES) {
     test.skip(REAL, 'the stand-in decides the wallets');
     await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }], wallets: phone.wallets });
     await expect(methodCard(page, phone.picked)).toBeChecked();
-    await expect(page.locator('.choice-cards__wait')).toHaveCount(0);
     expect(await payOptionsShown(page)).toEqual(phone.listed);
     if (phone.picked === 'Targeta') {
       await expect(page.getByTestId('card-form')).toBeVisible();

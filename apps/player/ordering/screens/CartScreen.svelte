@@ -89,10 +89,13 @@
     if (destination === null) return O.pickWhere;
     return destination.kind === 'place' ? destination.place : O.atTable(store.tableLabel ?? '…');
   });
-  /** «Com t'ho donem?»'s two cards, each with its sticker (4 Dec: a waiter bringing it; taking it from the bar). */
+  /**
+   * «Com t'ho donem?»'s two cards, each with its line drawing in the card's own ink (4 Dec, the user: "i expected
+   * somethign monocolor … nor the hand on the right one"): a waiter carrying a tray; a person walking to the bar.
+   */
   const HANDOVER_CARDS = [
-    { id: 'delivery', label: O.deliver, picture: { kind: 'sticker', src: new URL('../assets/handover-delivery.svg', import.meta.url).href } },
-    { id: 'pickup', label: O.atBar, picture: { kind: 'sticker', src: new URL('../assets/handover-pickup.svg', import.meta.url).href } },
+    { id: 'delivery', label: O.deliver, picture: { kind: 'icon', icon: 'person-tray' } },
+    { id: 'pickup', label: O.atBar, picture: { kind: 'icon', icon: 'person-counter' } },
   ] as const;
   const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals));
   const payment = $derived(shownPayment(store.checkout.payment, options));
@@ -532,7 +535,6 @@
       <div class="cart-screen__pay" use:tick={'.choice-cards__card'} inert={working}>
         <PayMethods
           wallets={flow.wallets}
-          answers={flow.answers}
           picked={unpaid !== null || payment === 'payNow' ? method : payment === 'atHandover' ? 'later' : null}
           minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
           later={options.later && unpaid === null ? { note: options.laterBlock === null ? null : laterBlockText(options.laterBlock) } : null}

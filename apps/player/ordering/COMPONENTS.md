@@ -92,7 +92,7 @@ menu's category chips.
 
 Picture cards to pick one (radios) or several (checkboxes): the product page's groups, the Cistella's «Com t'ho
 donem?» and «Com pagues?». `options` (`label`, `labelHidden` for a brand's mark, `picture`: a `sticker`, a `logo` or a
-line `icon`; `sub`, `disabled`, `note` + `noteColor`, `pending`: a still card keeping a wallet's place), `mode`,
+line `icon`; `sub`, `disabled`, `note` + `noteColor`), `mode`,
 `value`, `max`, `layout` (`grid`: 2 → two, 3 → three, 4 → 2 × 2, 5+ → rows of three with the last centred, pictures
 96 / 80 / 72 px, choice-cards.ts; `row`: all in one row), `label` / `labelledby`, `describedby`, `color` (gold, the
 DS's "chosen": the face, ink words, its own edge), `ring`, `sound`, `onchange`. Names never break at a hyphen
@@ -262,7 +262,7 @@ An illustration from a URL (comandes's stickers: SVG, PNG or JXL with its fallba
 
 ### Line icons (H1, `line.ts`)
 
-New: `basket` (the cart's empty state), `table` (a round table seen from the side: «Te la portem»), `map-pin` (the
+New: `person-tray` (a waiter with a tray: «Te la portem») and `person-counter` (someone walking to the bar: «A la barra»), the handover cards' monocolour drawings (4 Dec); `basket` (the cart's empty state), `table` (a round table seen from the side: «Te la portem»), `map-pin` (the
 Cistella's destination line, and a landmark with no icon of its own on the table map), `bell` («Avisa'm»), `glass`
 («A la barra», and the map's «Barra»), `card-pay` (a card: «Targeta» in «Com pagues?»). Existing ones used: `plus`,
 `minus`, `trash`, `check` (also «Un altre lloc»'s check), `cycle` («Repeteix»), `chevron-right`, `chevron-left`,
@@ -337,7 +337,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 | Component | What it is | Built from |
 |---|---|---|
 | `AdultsMark.svelte` (4 Dec) | The «no one under eighteen» sign: comandes's drawing (packages/ui/icons/sign-18.svg), `s` 20 / `m` 28 px, named «Només per a majors d'edat» (decorative beside the Menú's note); replaced the «+18» chip | an `<img>` |
-| `PayMethods.svelte` (4 Dec, replaced `PayMethodCards`) | «Com pagues?»: one row of cards (the wallets where they work, still cards while they answer, «Targeta», «En rebre-ho»), the caption under it, «Per què no surt Apple Pay ni Google Pay?» with what Stripe said | `ChoiceCards` (`row`) |
+| `PayMethods.svelte` (4 Dec, replaced `PayMethodCards`) | «Com pagues?»: one row of cards (only the wallets that said they work, «Targeta», «En rebre-ho»; a wallet that doesn't work leaves no trace), the caption under it | `ChoiceCards` (`row`) |
 | `SaleInfoLink.svelte` (4 Dec) | «Qui ven i condicions» under the Cistella's total and over an order's «Paga» | `TextLink` (`info-circle`) |
 | `LegalDrawer.svelte` (4 Dec, replaced `LegalLines`) | comandes's legal texts (`GET …/legal`) as their blocks: headings, paragraphs (a `note` muted), lists, the seller's facts; `https:` links leave the app | `Drawer`, `Notice`, `Button` |
 | `BarCorner.svelte` | The right corner with its badge: only the cart's count (the user, 3 Dec: the pill owns the orders) | `CornerButton` |

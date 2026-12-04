@@ -22,17 +22,7 @@ import { untrack } from 'svelte';
 import type { PublicEvent } from '../../../../packages/comandes/index.ts';
 import { haptic } from '../haptics.ts';
 import { afterConfirm, cardNeedsFix, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
-import {
-  NO_ANSWERS,
-  WALLET_KINDS,
-  WALLETS_UNKNOWN,
-  availabilityFrom,
-  availabilityFromReady,
-  type WalletAnswer,
-  type WalletAnswers,
-  type WalletAvailability,
-  type WalletKind,
-} from '../logic/pay-method.ts';
+import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, availabilityFromReady, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
 import type { OrderRefusal } from '../logic/place.ts';
 import type { OrderingStore, PlaceInput } from '../model.svelte.ts';
 import type { OrderingHost } from '../screens/types.ts';
@@ -96,8 +86,6 @@ export class PayFlow {
   online = $state(true);
   /** Bumped at each refusal or failed payment: the button shakes, the thud, the error buzz (`refused-tap`). */
   refusals = $state(0);
-  /** What each wallet's element said here, or that it said nothing in time (the «Per què…?» line, D22). */
-  answers = $state.raw<WalletAnswers>(NO_ANSWERS);
   /**
    * Bumped when the card form needs the player (4 Dec, the user: "when i click paga, if there's a mistake it should
    * scroll to the wrong inputs (for example wrong card)"): its details incomplete or wrong, or the card refused. The
@@ -155,7 +143,6 @@ export class PayFlow {
     if (stripe === null) {
       // No wallet can answer without Stripe.js: the list shows «Targeta» alone, and the button «Torna-ho a provar».
       this.wallets = { applePay: 'no', googlePay: 'no' };
-      this.answers = { applePay: 'silent', googlePay: 'silent' };
       this.stripeState = 'failed';
       return;
     }
@@ -172,21 +159,20 @@ export class PayFlow {
     const fonts = stripeFonts(NUNITO_FILES, location.href);
     this.amountShown = Math.max(1, this.amountNow());
     this.wallets = WALLETS_UNKNOWN;
-    this.answers = NO_ANSWERS;
     for (const kind of WALLET_KINDS) {
       const group = stripe.elements(elementsOptions(this.amountShown, pub, walletAppearance(token), []));
       const wallet = group.create('expressCheckout', walletOptions(kind, businessName));
       // Stripe says it with `availablepaymentmethodschange` ("also fires on initial render", and on every change); `ready`
       // carries `availablePaymentMethods` too, and answers only if that hasn't come first.
       wallet.on('availablepaymentmethodschange', (event) => {
-        this.walletAnswered(kind, availabilityFrom(kind, event.paymentMethods) === 'yes' ? 'yes' : 'no');
+        this.walletAnswered(kind, availabilityFrom(kind, event.paymentMethods) === 'yes');
       });
       wallet.on('ready', (event) => {
-        if (this.answers[kind] !== null) return;
-        this.walletAnswered(kind, availabilityFromReady(kind, event.availablePaymentMethods) === 'yes' ? 'yes' : 'no');
+        if (this.wallets[kind] !== 'unknown') return;
+        this.walletAnswered(kind, availabilityFromReady(kind, event.availablePaymentMethods) === 'yes');
       });
       wallet.on('loaderror', () => {
-        this.walletAnswered(kind, 'no');
+        this.walletAnswered(kind, false);
       });
       wallet.on('click', (event) => {
         this.walletClick(event);
@@ -204,14 +190,13 @@ export class PayFlow {
   }
 
   /**
-   * A wallet's element said whether its wallet works here, or the wait ran out (`silent`: it counts as not working;
-   * a later answer, after a remount, can still change it).
+   * A wallet's element said whether its wallet works here, or the wait ran out (it counts as not working; a later
+   * answer, after a remount, can still change it).
    */
-  private walletAnswered(kind: WalletKind, answer: WalletAnswer): void {
+  private walletAnswered(kind: WalletKind, works: boolean): void {
     this.clearWalletTimer(kind);
-    const availability = answer === 'yes' ? 'yes' : 'no';
+    const availability = works ? 'yes' : 'no';
     if (this.wallets[kind] !== availability) this.wallets = { ...this.wallets, [kind]: availability };
-    if (this.answers[kind] !== answer) this.answers = { ...this.answers, [kind]: answer };
   }
 
   /** What's paid now: the placed order's balance, else the caller's amount. */
@@ -248,7 +233,7 @@ export class PayFlow {
       if (this.wallets[kind] !== 'unknown') return;
       this.clearWalletTimer(kind);
       this.walletTimers[kind] = setTimeout(() => {
-        if (this.wallets[kind] === 'unknown') this.walletAnswered(kind, 'silent');
+        if (this.wallets[kind] === 'unknown') this.walletAnswered(kind, false);
       }, WALLET_WAIT_MS);
     });
     return () => {

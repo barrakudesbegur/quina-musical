@@ -5,8 +5,7 @@
   "2 options side to side, each with a … medium svg"). Props say what it draws: `options` (each its `label`, a `sub`
   under it «+1,00 €», its picture: a `sticker` (StickerImage, with its drop), a `logo` (a brand's mark at its own
   colours, never recoloured; with `labelHidden` the mark is the only visible name) or a line `icon`; `disabled` and a
-  `note` chip in its top corner in `noteColor`: slate «Esgotat», orange «Queden 2»; `pending`: a still dashed card
-  keeps its place until it's known), `mode` ('single': a radiogroup,
+  `note` chip in its top corner in `noteColor`: slate «Esgotat», orange «Queden 2»), `mode` ('single': a radiogroup,
   one Tab stop and the arrow keys, roving.ts; 'multi': checkboxes), `value`, `max` (multi: past it the rest refuse),
   `layout` ('grid': the columns and the pictures' size follow the count, the last row centred, choice-cards.ts; 'row':
   every card in one row), `label` or
@@ -37,8 +36,6 @@
     /** A small chip in the card's corner: why it's disabled («Esgotat»), or a warning on one still on sale. */
     readonly note?: string | null;
     readonly noteColor?: 'slate' | 'orange';
-    /** Not known yet whether it's offered (a wallet still answering): a still dashed card keeps its place, no control. */
-    readonly pending?: boolean;
   }
 </script>
 
@@ -91,7 +88,7 @@
   /** Multi with `max` reached: the cards not picked refuse a pick. */
   const full = $derived(!single && max !== null && value.length >= max);
   /** Single: the one Tab stop, the picked card or the first usable one. */
-  const usable = (o: ChoiceCard<T>): boolean => o.disabled !== true && o.pending !== true;
+  const usable = (o: ChoiceCard<T>): boolean => o.disabled !== true;
   const stop = $derived(options.find((o) => value.includes(o.id) && usable(o))?.id ?? options.find(usable)?.id);
 
   function pick(option: ChoiceCard<T>, card: HTMLButtonElement | undefined): void {
@@ -146,9 +143,6 @@
 >
   <div class="choice-cards__grid" style:--cards-columns={columns}>
     {#each options as option, i (option.id)}
-      {#if option.pending === true}
-        <span class="choice-cards__card choice-cards__wait" aria-hidden="true" data-option={option.id}></span>
-      {:else}
       {@const picked = value.includes(option.id)}
       {@const refused = option.disabled === true || (full && !picked)}
       {@const note = option.note ?? null}
@@ -180,7 +174,9 @@
               {:else if option.picture.kind === 'logo'}
                 <img class="choice-cards__logo" src={option.picture.src} width={option.picture.width} height={option.picture.height} alt="" />
               {:else}
-                <span class="choice-cards__icon"><Icon name={option.picture.icon} alone /></span>
+                <!-- In the row, a small icon (its own line, `alone`); in the grid, a drawing as big as a sticker, its
+                     line the family's at the card's text size (choice-cards.css). -->
+                <span class="choice-cards__icon"><Icon name={option.picture.icon} alone={layout === 'row'} /></span>
               {/if}
             </span>
           {/if}
@@ -196,7 +192,6 @@
         </span>
         {#if note !== null && note !== ''}<Chip label={note} size="s" color={option.noteColor ?? 'slate'} variant="solid" class="choice-cards__note" />{/if}
       </button>
-      {/if}
     {/each}
   </div>
 </div>

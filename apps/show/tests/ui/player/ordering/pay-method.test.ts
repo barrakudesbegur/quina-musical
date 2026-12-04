@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import {
   WALLET_KINDS,
   WALLETS_UNKNOWN,
-  NO_ANSWERS,
   availabilityFrom,
   availabilityFromReady,
   defaultMethod,
@@ -15,8 +14,6 @@ import {
   methodLabel,
   offeredMethods,
   shownMethod,
-  walletPending,
-  walletsSaid,
   type WalletAvailability,
 } from '../../../../../player/ordering/logic/pay-method.ts';
 
@@ -37,13 +34,6 @@ test("a wallet's element at `ready` (its `availablePaymentMethods`): the wallet 
   assert.equal(availabilityFromReady('googlePay', undefined), 'no', 'nothing can show');
 });
 
-test('what Stripe said on this phone (D22): each wallet, once both have answered', () => {
-  assert.equal(walletsSaid(NO_ANSWERS), null);
-  assert.equal(walletsSaid({ applePay: 'no', googlePay: null }), null, 'Google Pay still to answer');
-  assert.equal(walletsSaid({ applePay: 'no', googlePay: 'no' }), 'Stripe diu: Apple Pay no, Google Pay no.');
-  assert.equal(walletsSaid({ applePay: 'silent', googlePay: 'yes' }), 'Stripe diu: Apple Pay sense resposta, Google Pay sí.');
-});
-
 test('the options: each wallet that works here, Apple Pay first, then the card, always', () => {
   assert.deepEqual(WALLET_KINDS, ['applePay', 'googlePay']);
   assert.deepEqual(offeredMethods(WALLETS_UNKNOWN), ['card']);
@@ -51,9 +41,6 @@ test('the options: each wallet that works here, Apple Pay first, then the card, 
   assert.deepEqual(offeredMethods(av('no', 'yes')), ['googlePay', 'card'], 'an Android phone');
   assert.deepEqual(offeredMethods(av('yes', 'yes')), ['applePay', 'googlePay', 'card'], 'both (Chrome on an iPhone)');
   assert.deepEqual(offeredMethods(av('no', 'no')), ['card'], 'no wallet: «Targeta» alone');
-  assert.equal(walletPending(WALLETS_UNKNOWN), true);
-  assert.equal(walletPending(av('yes', 'unknown')), true);
-  assert.equal(walletPending(av('no', 'no')), false);
 });
 
 test('the default: Apple Pay where it works, else Google Pay, else the card; none until a wallet that could win answers', () => {

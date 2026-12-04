@@ -21,8 +21,6 @@
   import redBull from '../stickers/option-combinat-red-bull.svg';
   import cartro from '../stickers/product-cartro-normal.svg';
   import patates from '../stickers/product-patates-xips.svg';
-  import delivery from '../../player/ordering/assets/handover-delivery.svg';
-  import pickup from '../../player/ordering/assets/handover-pickup.svg';
   import applePayMark from '../../player/ordering/assets/apple-pay-mark.svg';
   import googlePayMark from '../../player/ordering/assets/google-pay-mark.svg';
   import './ordering.css';
@@ -65,8 +63,8 @@
   }
 
   const HANDOVER: ChoiceCard<'delivery' | 'pickup'>[] = [
-    { id: 'delivery', label: 'Te la portem', picture: sticker(delivery) },
-    { id: 'pickup', label: 'A la barra', picture: sticker(pickup) },
+    { id: 'delivery', label: 'Te la portem', picture: { kind: 'icon', icon: 'person-tray' } },
+    { id: 'pickup', label: 'A la barra', picture: { kind: 'icon', icon: 'person-counter' } },
   ];
   let handover = $state<('delivery' | 'pickup')[]>(['delivery']);
 
@@ -79,12 +77,6 @@
     { id: 'later', label: 'En rebre-ho', picture: { kind: 'icon', icon: 'banknote-coin' } },
   ];
   let pay = $state<string[]>(['applePay']);
-  const PAY_WAITING: ChoiceCard<string>[] = [
-    { id: 'applePay', label: 'Apple Pay', pending: true },
-    { id: 'googlePay', label: 'Google Pay', pending: true },
-    { id: 'card', label: 'Targeta', picture: { kind: 'icon', icon: 'card-pay' } },
-    { id: 'later', label: 'En rebre-ho', picture: { kind: 'icon', icon: 'banknote-coin' }, disabled: true },
-  ];
 
   // The row's stepper with ›: none, one configuration, several.
   let one = $state(2);
@@ -114,11 +106,9 @@
   <h3>B15 · ChoiceCards: the Cistella’s «Com t’ho donem?» and «Com pagues?»</h3>
   <div class="ds-gallery__grid">
     {#snippet h1()}<ChoiceCards options={HANDOVER} value={handover} label="Com t’ho donem?" onchange={(v) => (handover = v)} />{/snippet}
-    {@render cell('two cards side by side with their stickers (a tray carried; a glass taken from the bar), as a kiosk’s eat-in / take-away', h1)}
+    {@render cell('two cards side by side with their line drawings in the card’s own ink (person-tray: a waiter with a tray; person-counter: someone walking to the bar), as a kiosk’s eat-in / take-away; an icon in the grid is drawn big (80 px) with the family’s line at the cards’ text size', h1)}
     {#snippet p1()}<ChoiceCards options={PAY} value={pay} layout="row" label="Com pagues?" onchange={(v) => (pay = v)} />{/snippet}
     {@render cell('layout row: one slim row; Apple Pay’s and Google Pay’s own marks as their only visible name (labelHidden: the name is for screen readers), then the line icons card-pay and banknote-coin', p1)}
-    {#snippet p2()}<ChoiceCards options={PAY_WAITING} value={['card']} layout="row" label="Com pagues? (esperant)" />{/snippet}
-    {@render cell('pending: a still dashed card keeps each wallet’s place while it answers (method-in), no control; «En rebre-ho» disabled (its reason goes in the caption under the row)', p2)}
   </div>
 
   <h3>B11 · QuantityStepper with ›: a menu row with choices</h3>
@@ -143,9 +133,9 @@
     {@render cell('«no one under eighteen» (packages/ui/icons/sign-18.svg, comandes’s drawing as it is): a light disc, a red ring, «18», the stroke from upper left to lower right; s 20 px, m 28 px; named «Només per a majors d’edat»', t3)}
     {#snippet t4()}
       <ul class="ds-ordering__icons">
-        {#each ['banknote-coin', 'info-circle', 'pencil'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
+        {#each ['banknote-coin', 'info-circle', 'pencil', 'person-tray', 'person-counter'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
       </ul>
     {/snippet}
-    {@render cell('line: banknote-coin («En rebre-ho»: the note cut where the coin passes), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎)', t4)}
+    {@render cell('line: banknote-coin («En rebre-ho»: the note cut where the coin passes), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), person-tray and person-counter (the handover cards’ drawings, small here)', t4)}
   </div>
 </section>

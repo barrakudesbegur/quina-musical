@@ -91,14 +91,6 @@ export const O = {
   payLater: 'En rebre-ho',
   /** Under «Com pagues?» while «En rebre-ho» is picked. */
   payLaterSub: 'Pagues en efectiu o amb targeta quan t’ho donin.',
-  /** Why no wallet shows (a quiet disclosure under the methods; D22, 4 Dec). */
-  payWhy: 'Per què no surt Apple Pay ni Google Pay?',
-  payWhyText: 'Apple Pay surt a Safari amb una targeta a la Cartera de l’iPhone; Google Pay, a Chrome amb una targeta desada a Google. Si en aquest navegador no hi són, pots pagar amb targeta.',
-  /** What Stripe said on this phone, for whoever checks it (each wallet: «sí», «no», «sense resposta»). */
-  payWhyStripe: (apple: string, google: string) => `Stripe diu: Apple Pay ${apple}, Google Pay ${google}.`,
-  walletYes: 'sí',
-  walletNo: 'no',
-  walletSilent: 'sense resposta',
   payLaterBusy: 'Ja en tens una per pagar',
   payLaterOver: (x: string) => `Passa de ${x}: paga-la ara`,
   cardTitle: 'Dades de la targeta',

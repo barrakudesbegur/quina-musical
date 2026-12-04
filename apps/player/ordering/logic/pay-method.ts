@@ -42,30 +42,9 @@ export function availabilityFromReady(kind: WalletKind, methods: ReadyMethods): 
   return methods?.[kind] === true ? 'yes' : 'no';
 }
 
-/**
- * What each wallet's element said on this phone, for the player to read when no wallet shows (D22, 4 Dec: the user
- * saw none in the test): `yes`, `no`, or `silent` (no word within the wait); null while it hasn't said yet.
- */
-export type WalletAnswer = 'yes' | 'no' | 'silent';
-export type WalletAnswers = Readonly<Record<WalletKind, WalletAnswer | null>>;
-export const NO_ANSWERS: WalletAnswers = Object.freeze({ applePay: null, googlePay: null });
-
-/** «Stripe diu: Apple Pay no, Google Pay sense resposta.», once both have answered; null before. */
-export function walletsSaid(answers: WalletAnswers): string | null {
-  const { applePay, googlePay } = answers;
-  if (applePay === null || googlePay === null) return null;
-  const word = (answer: WalletAnswer): string => (answer === 'yes' ? O.walletYes : answer === 'no' ? O.walletNo : O.walletSilent);
-  return O.payWhyStripe(word(applePay), word(googlePay));
-}
-
 /** «Com pagues?»'s pay-now options: each wallet that works here, in the default's order, then the card (always). */
 export function offeredMethods(wallets: WalletAvailability): PayMethod[] {
   return [...WALLET_KINDS.filter((kind) => wallets[kind] === 'yes'), 'card'];
-}
-
-/** A wallet hasn't answered yet: the list keeps a place for it (a still card) so nothing jumps when it comes. */
-export function walletPending(wallets: WalletAvailability): boolean {
-  return WALLET_KINDS.some((kind) => wallets[kind] === 'unknown');
 }
 
 /** The default: the first wallet that works here, else the card; null while a wallet that could win hasn't answered. */

@@ -21,19 +21,40 @@
   const SIGN = new URL('../../../../packages/ui/icons/sign-18.svg', import.meta.url).href;
 </script>
 
-<img class="adults-mark" data-size={size} src={SIGN} width="32" height="32" alt={decorative ? '' : O.adultsOnly} />
+<!-- A strut of the text beside it (a zero-width space in its font and line height) shares the sign's cell: the mark's
+     baseline is that text's baseline, so in a line of text, a flex row on `first baseline` or one on `center`, the sign
+     sits centred on the text's line box (4 Dec, the user: "the 🔞 is vertically missaligned in has demanat"). -->
+<span class="adults-mark" data-size={size}
+  ><span class="adults-mark__strut" aria-hidden="true">&#8203;</span><img class="adults-mark__sign" src={SIGN} width="32" height="32" alt={decorative ? '' : O.adultsOnly} /></span
+>
 
 <style>
   @layer app {
+    /* One grid cell holds the strut and the sign, both centred in it: the cell is a line of the text tall (or the sign,
+       if taller), and its baseline is the strut's, the text's own. */
     .adults-mark {
-      display: inline-block;
+      display: inline-grid;
       flex: none;
-      inline-size: 1.25rem;
-      block-size: 1.25rem;
-      vertical-align: middle;
+      vertical-align: baseline;
     }
 
-    .adults-mark[data-size='m'] {
+    .adults-mark > * {
+      grid-area: 1 / 1;
+      align-self: center;
+    }
+
+    .adults-mark__strut {
+      inline-size: 0;
+      overflow: hidden;
+    }
+
+    .adults-mark__sign {
+      display: block;
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+    }
+
+    .adults-mark[data-size='m'] .adults-mark__sign {
       inline-size: 1.75rem;
       block-size: 1.75rem;
     }

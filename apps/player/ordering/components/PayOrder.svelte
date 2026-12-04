@@ -94,7 +94,7 @@
 <div class="pay-order" data-testid="pay-order">
   <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.choice-cards__card'} inert={flow.phase.kind === 'working'}>
     <h3 class="pay-order__heading" id="{uid}-pay">{O.payTitle}</h3>
-    <PayMethods wallets={flow.wallets} answers={flow.answers} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
+    <PayMethods wallets={flow.wallets} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
     <SaleInfoLink onopen={onlegal} />
   </section>
   <PayArea

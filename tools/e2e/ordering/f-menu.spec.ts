@@ -91,7 +91,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(page.locator('.choice-chips')).toHaveCount(0);
         // The «18» mark (the user, 4 Dec: "No One Under Eighteen circle icon") before the note, and beside each alcohol row.
         await expect(page.getByTestId('menu-adults')).toHaveText('No venem alcohol a menors.');
-        await expect(page.getByTestId('menu-adults').locator('img.adults-mark[alt=""]')).toHaveCount(1);
+        await expect(page.getByTestId('menu-adults').locator('.adults-mark img[alt=""]')).toHaveCount(1);
         await expect(row(page, 'Clara').getByRole('img', { name: 'Només per a majors d’edat' })).toBeVisible();
         await expect(row(page, 'Aigua').locator('.adults-mark')).toHaveCount(0);
         await shot(page, 'a1-menu-table');

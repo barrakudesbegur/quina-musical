@@ -525,7 +525,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 
 ### 4.5 The bar drawer · Cistella (cart and checkout)
 
-**4 Dec (the user's review of the test game), in page order:** each line has its name with the generic name faded under it («Estrella» / «Birra»), the total bigger, and ✎ beside the stepper (no «Canvia» link); under the lines «Total», «IVA inclòs» quieter, and «Qui ven i condicions» (a drawer with comandes's legal texts, `GET …/legal`); «Com t'ho donem?» is two cards side by side with stickers; «On et trobem?» holds the location line under both (no indent, no kicker); «Com et cridem? · opcional» reads as a section title; «Com pagues?» is one slim row of cards (the brands' marks, «Targeta», «En rebre-ho» with banknote-coin), a caption under it, and «Per què no surt Apple Pay ni Google Pay?» when no wallet works here. The footer is only the button, over a fade, never scrolling: its label always says the amount (blocked: why, with the action and amount under it; a wallet: the amount beside Stripe's button), but once the order is on its way. A wrong card scrolls to the card form and focuses it (`card-fix`). Where this section says otherwise, this wins.
+**4 Dec (the user's review of the test game), in page order:** each line has its name with the generic name faded under it («Estrella» / «Birra»), the total bigger, and ✎ beside the stepper (no «Canvia» link); under the lines «Total», «IVA inclòs» quieter, and «Qui ven i condicions» (a drawer with comandes's legal texts, `GET …/legal`); «Com t'ho donem?» is two cards side by side with stickers; «On et trobem?» holds the location line under both (no indent, no kicker); «Com et cridem? · opcional» reads as a section title; «Com pagues?» is one slim row of cards (the brands' marks, «Targeta», «En rebre-ho» with banknote-coin), a caption under it; only the methods known to work are drawn (a wallet that doesn't work here leaves no trace, the user: "the user should nt event know it is an option if he doesnt get it"). The footer is only the button, over a fade, never scrolling: its label always says the amount (blocked: why, with the action and amount under it; a wallet: the amount beside Stripe's button), but once the order is on its way. A wrong card scrolls to the card form and focuses it (`card-fix`). Where this section says otherwise, this wins.
 
 ```
 ╭──────────────────────────────────────╮
@@ -1634,9 +1634,6 @@ label, `{x}` an amount.
 | `payCard` | Targeta | Its card (card-pay) |
 | `payLater` | En rebre-ho | Its card (banknote-coin, 4 Dec) |
 | `payLaterSub` | Pagues en efectiu o amb targeta quan t'ho donin. | The caption under the row while it's picked |
-| `payWhy` | Per què no surt Apple Pay ni Google Pay? | Under the row when no wallet works here (D22) |
-| `payWhyText` | Apple Pay surt a Safari amb una targeta a la Cartera de l'iPhone; Google Pay, a Chrome amb una targeta desada a Google. Si en aquest navegador no hi són, pots pagar amb targeta. | Its text |
-| `payWhyStripe(a, g)` · `walletYes` · `walletNo` · `walletSilent` | Stripe diu: Apple Pay {a}, Google Pay {g}. · sí · no · sense resposta | What each wallet's element said on this phone |
 | `payLaterBusy` | Ja en tens una per pagar | Disabled reason |
 | `payLaterOver(x)` | Passa de {x}: paga-la ara | Disabled reason |
 | `cardTitle` | Dades de la targeta | The card form's label |
