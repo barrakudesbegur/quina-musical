@@ -102,7 +102,7 @@ for (const { name, viewport } of PHONES) {
     test.use({ viewport });
     test.skip(REAL_STRIPE, 'fake payments (the sandbox run is the last test)');
 
-    test('arrival: the home with «Info» and «Barra»; Info is Premis | Horari, and a round in Horari opens its prizes', async ({ context }) => {
+    test('arrival: the home with «Info» and «Barra»; Info is Horari | Premis, on Horari, and a round in Horari opens its prizes', async ({ context }) => {
       const { page, logs } = await phoneAt(context);
       await page.goto(`${PLAYER}?demo=play&${comandesHint()}`);
       await expect(corner(page)).toBeVisible({ timeout: 20_000 });
@@ -111,15 +111,20 @@ for (const { name, viewport } of PHONES) {
       await expect(corner(page)).toContainText('Barra');
       await page.waitForTimeout(800);
       await shot(page, '01-home');
+      // The user, 4 Dec: "the info corner button should show the tabs in this order: Horari and then Premis. Horari
+      // should be the default one".
       await page.getByTestId('corner-info').tap();
       await expect(page.locator('.drawer--info[open]')).toBeVisible();
-      await expect(page.locator('#info-tab-premis')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('.drawer--info [role="tab"]')).toHaveText([/Horari/u, /Premis/u]);
+      await expect(page.locator('#info-tab-horari')).toHaveAttribute('aria-selected', 'true');
       await page.waitForTimeout(500);
-      await shot(page, '02-info-premis');
+      await shot(page, '02-info-horari');
+      await page.locator('#info-tab-premis').tap();
+      await expect(page.locator('#info-tab-premis')).toHaveAttribute('aria-selected', 'true');
+      await page.waitForTimeout(400);
+      await shot(page, '03-info-premis');
       await page.locator('#info-tab-horari').tap();
       await expect(page.locator('#info-tab-horari')).toHaveAttribute('aria-selected', 'true');
-      await page.waitForTimeout(400);
-      await shot(page, '03-info-horari');
       const round = page.locator('.schedule__round-button').nth(1);
       const label = (await round.getAttribute('aria-label')) ?? '';
       await round.tap();
