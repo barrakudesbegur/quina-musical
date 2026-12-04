@@ -23,6 +23,15 @@ export const CONSOLE = Object.freeze({
    *  ANIMATIONS.md › escalate-hold). Long enough that a firm tap never escalates, short enough to feel direct. */
   escalateHoldMs: 800,
   /**
+   * One press is one step (logic/default-action.ts DefaultSettle): after the default action changes to another step, a
+   * press of it (the big button, → and the clicker, the remote's A, the Mac's ⏭) is ignored for this long. A press already
+   * on its way when the button changed is aimed at the old one: the snapshot's trip here (~0.1 s), the finger's motion
+   * once the decision is made (~0.2–0.3 s, 207 ms in the verify's race) and a double tap's second tap (~0.3 s) all fit;
+   * a press on the new button by someone who read it comes later (seeing a new label and deciding takes ~0.6 s at the
+   * least), and one that came sooner is simply pressed again.
+   */
+  defaultSettleMs: 700,
+  /**
    * The lock mirror (D234, logic/two-level-lock.ts): Parlem or Aguanta held on another console shows locked here once
    * the press has lasted `afterMs` (a tap elsewhere never flashes it; well under `escalateHoldMs`). Through the cloud
    * every console shares the link's clientId, so only the timing tells this console's hold from another's: one that

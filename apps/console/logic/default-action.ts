@@ -1,6 +1,7 @@
 // The default action: "go ahead" in the current context (docs/show-ui-and-platform-decisions.md › the Wii
 // remote follows the screen's default action). The console draws that control as the primary one, and the
-// Wii's A sends exactly it, resolved at the moment of the press. Pure.
+// Wii's A sends exactly it, resolved at the moment of the press; a press just after it changed to another step is
+// ignored (DefaultSettle: one press is one step). Pure.
 //   - the claim pad, while it's open: «Comprovar» its numbers (nothing while it has none);
 //   - the finalists' pad, while it's open: «Començar final» (or «Afegir a la final») once it can send (D184);
 //   - a pad open on another console (Q34: the remote on the Mac app, the pad on the tablet): that pad's big button,
@@ -125,6 +126,48 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
 /** What the → key and the clicker send (keys.ts): the default action this screen draws, never another console's pad (Q34:
  *  only the remote's A presses it there). */
 export const keyDefault = (action: DefaultAction | null): DefaultAction | null => (action?.control === 'padElsewhere' ? null : action);
+
+/** The step a press of the default action takes: its control and the command it sends (not the command's fields: each
+ *  «Destapa» reveals the next song, the same step). Null: nothing to press. */
+export const defaultStep = (action: DefaultAction | null): string | null => (action ? `${action.control}:${action.command.cmd}` : null);
+
+/**
+ * One press is one step (the combined verify of 4 Dec: «Passa al descans» pressed 207 ms after the Bingo's Celebration
+ * passed to the Break by itself landed on «Introducció», which had just taken its place, and round 3's intro started
+ * instead of the Break). When the default action changes from one step to another (`defaultStep`: «Passa al descans» to
+ * «Introducció», Següent to «Destapa» as a claim starts a Check, «Destapant…»'s stop to the cue), a press within
+ * `settleMs` of the change is ignored, wherever it comes from: the big button, the → key and the clicker, the Wii
+ * remote's A, the Mac's ⏭. A change from nothing to press starts no wait (the Shuffle's countdown ending into Següent,
+ * the pad's first number): a press there meant nothing else. The hosts note each step as a snapshot changes it (`see`),
+ * so the wait runs from when the change reached them. Not reactive.
+ */
+export class DefaultSettle {
+  private readonly settleMs: number;
+  private step: string | null = null;
+  private changedMs = Number.NEGATIVE_INFINITY;
+
+  constructor(settleMs: number) {
+    this.settleMs = settleMs;
+  }
+
+  /** When the default action last changed from one step to another (−∞: never). */
+  get changedAtMs(): number {
+    return this.changedMs;
+  }
+
+  /** The default action's step (`defaultStep`) as it stands at `nowMs`. */
+  see(step: string | null, nowMs: number): void {
+    if (step === this.step) return;
+    if (this.step !== null) this.changedMs = nowMs;
+    this.step = step;
+  }
+
+  /** Whether a press of the default action, whose step is `step`, goes through at `nowMs`. */
+  settled(step: string | null, nowMs: number): boolean {
+    this.see(step, nowMs);
+    return nowMs - this.changedMs >= this.settleMs;
+  }
+}
 
 /** The Desgraciat round's last card standing, when exactly one is left (its number, from the private `standing`). */
 function lastStanding(state: ShowState): number | null {

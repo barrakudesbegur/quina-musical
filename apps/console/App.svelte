@@ -16,7 +16,8 @@
   Under the header, the one console-wide alert (logic/status.ts consoleAlert). The last of them, no valid cards in play
   for the round (D335), is a button as a whole: it opens the menu at «Cartrons venuts».
   Everything shown comes from the engine through the ConsoleModel; the root carries data-theme, data-scene
-  and data-status hooks for themes, and data-wii while a Wii remote is connected (its badges show).
+  and data-status hooks for themes, data-wii while a Wii remote is connected (its badges show), and data-settling while
+  a press of the default action would be ignored (it has just changed to another step: one press is one step).
   The Wii remote's controller is made here, once, and shared through context (context.ts › getWii). The keyboard's
   fallback (→ or PageDown: the default action, as the remote's A; logic/keys.ts) and the screen wake lock (the
   tablet mustn't dim mid-show; only where the browser allows it) are set up here too.
@@ -94,7 +95,9 @@
     });
     if (command === null) return;
     e.preventDefault();
-    if (command === 'default') sendDefault(model.act, model.keyDefaultAction);
+    if (command === 'default') {
+      if (model.defaultSettled()) sendDefault(model.act, model.keyDefaultAction);
+    }
     // + and −: «Ritme»'s + and − (Q35), in any scene, the panel on screen or not.
     else if (model.can('setPace')) model.act('setPace', { delta: command === 'paceSlower' ? PACE_FINE_STEP_SEC : -PACE_FINE_STEP_SEC });
   }
@@ -113,6 +116,12 @@
   $effect(() => {
     const rejection = model.show.lastRejection;
     if (rejection) untrack(() => model.rejected(rejection));
+  });
+  // One press is one step: each change of the default action's step starts its wait here (logic/default-action.ts
+  // DefaultSettle), as it reaches this console (untracked: noting writes state).
+  $effect(() => {
+    const step = model.defaultStep;
+    untrack(() => model.noteDefault(step));
   });
   // Q33: this console's open pad goes to the engine as it opens, changes and closes, and again while it stays open, so
   // every console greys «Següent» (untracked: sending writes state).
@@ -138,6 +147,7 @@
   data-paused={flow.pause !== null || undefined}
   data-alert={model.alert ?? undefined}
   data-wii={wii.badges || undefined}
+  data-settling={model.defaultSettling}
 >
   <div class="console__top">
     <Header onmenu={() => (menuOpen = true)} />

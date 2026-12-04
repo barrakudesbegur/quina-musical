@@ -119,7 +119,8 @@
 
   function go(): void {
     const p = press;
-    if (!p) return;
+    // One press is one step: not just after the big button became another (ConsoleModel.defaultSettled).
+    if (!p || !model.defaultSettled()) return;
     if (p.cmd === 'checkNext') model.act('checkNext', p.args);
     else model.act('checkAuto', p.args);
   }

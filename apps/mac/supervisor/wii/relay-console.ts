@@ -1,7 +1,8 @@
 // The supervisor as the Wii remote's console (D325, D361): on the supervisor's relay socket (SUPERVISOR_CLIENT_ID, an admin
 // on this laptop), it keeps what the console's model keeps for the remote (the show's state, the Game plan, who is
 // connected) and does what the console does for it: works out the default action as the console draws it (with no pad
-// of its own: the supervisor has no screen; a pad open on a console, the tablet's, is A's there: `padPress`, Q34), sends
+// of its own: the supervisor has no screen; a pad open on a console, the tablet's, is A's there: `padPress`, Q34), and
+// when it last changed to another step (one press is one step: A and ⏭ wait for it to settle, DefaultSettle), sends
 // the commands, keeps D234's mirror of the two-level buttons and its own-vs-other rule, and hears the refusals the lock
 // explains. wii/session.ts runs the remote on top of it.
 import {
@@ -17,7 +18,7 @@ import {
   type TwoLevelButton,
 } from '@quina/protocol';
 import { CONSOLE, WII } from '../../../console/config.ts';
-import { defaultAction, type Act, type DefaultAction } from '../../../console/logic/default-action.ts';
+import { DefaultSettle, defaultAction, defaultStep, type Act, type DefaultAction } from '../../../console/logic/default-action.ts';
 import { canSend, controlsModel } from '../../../console/logic/scene.ts';
 import { isOnline } from '../../../console/logic/status.ts';
 import { LockPresses, consoleIds, heldByOther, isLockRefusal, isOwnId, type LockSource } from '../../../console/logic/two-level-lock.ts';
@@ -46,6 +47,8 @@ export class RelayConsole implements WiiHost, RelayListener {
   /** The mirror's `twoLevelHold` presses sent (reqId → button), so a `busy` refusal says the hold isn't ours. */
   private readonly twoLevelSent = new Map<string, TwoLevelButton>();
   private readonly log: (line: string) => void;
+  /** One press is one step: when the default action last changed to another step, noted as each snapshot arrives. */
+  private readonly settle = new DefaultSettle(CONSOLE.defaultSettleMs);
   /** The socket's hello is done (the session republishes its remote then). */
   onOpen: () => void = () => {};
   /** A refusal the lock explains, of one of its commands (the session rumbles «no»). */
@@ -83,10 +86,12 @@ export class RelayConsole implements WiiHost, RelayListener {
     switch (m.type) {
       case 'state':
         this.current = m as unknown as ShowState;
+        this.noteDefault();
         return;
       case 'relay.plan': {
         const check = m.plan == null ? null : checkGamePlan(m.plan);
         this.plan = check?.ok ? check.plan : null;
+        this.noteDefault();
         return;
       }
       case 'relay.clients':
@@ -121,6 +126,10 @@ export class RelayConsole implements WiiHost, RelayListener {
       can: (cmd) => canSend(cmd, input),
       padElsewhere: padElsewhere(state, (id) => isOwnId(id, SUPERVISOR_CLIENT_ID)),
     });
+  }
+
+  defaultSettled(): boolean {
+    return this.settle.settled(defaultStep(this.defaultAction()), this.now());
   }
 
   shake(): boolean {
@@ -174,6 +183,11 @@ export class RelayConsole implements WiiHost, RelayListener {
   }
 
   // ----
+
+  /** The default action's step as this snapshot makes it: its changes start the wait of one press, one step. */
+  private noteDefault(): void {
+    this.settle.see(defaultStep(this.defaultAction()), this.now());
+  }
 
   /** Commands reach the engine: the socket is open and the show is on the relay (as the console's `online`). */
   private online(): boolean {

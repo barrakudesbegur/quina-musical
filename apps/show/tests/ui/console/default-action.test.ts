@@ -5,7 +5,8 @@ import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type AnyCommandName, type FlowState } from '../../../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../../../packages/ui/plan.ts';
 import { clusterLayout, type ClusterLayout } from '../../../../console/logic/cluster-layout.ts';
-import { defaultAction, keyDefault, sendDefault, type DefaultActionInput, type DefaultControl } from '../../../../console/logic/default-action.ts';
+import { DefaultSettle, defaultAction, defaultStep, keyDefault, sendDefault, type DefaultActionInput, type DefaultControl } from '../../../../console/logic/default-action.ts';
+import { CONSOLE } from '../../../../console/config.ts';
 import { canSend, controlsModel } from '../../../../console/logic/scene.ts';
 
 const NOW = 1_800_000_000_000;
@@ -150,4 +151,43 @@ test('sendDefault sends exactly the command, and nothing for a disabled or missi
   assert.equal(sendDefault(act, of('spin')), null);
   assert.equal(sendDefault(act, null), null);
   assert.deepEqual(sent, [['checkNext', { claimId: 'cl-7', step: 4 }], ['checkAuto', { on: false }], ['next']]);
+});
+
+test("one press is one step: a press just after the default action changed to another step is ignored (the verify's race, 4 Dec)", () => {
+  const settle = new DefaultSettle(CONSOLE.defaultSettleMs);
+  const toBreak = defaultStep(of('celebrationBingo'));
+  const intro = defaultStep(of('interval'));
+  assert.deepEqual([toBreak, intro], ['interval:interval', 'roundIntro:roundIntro']);
+  settle.see(toBreak, NOW);
+  assert.ok(settle.settled(toBreak, NOW + 50), '«Passa al descans» since the Celebration showed it');
+  // The Bingo's Celebration passes to the Break by itself; «Passa al descans», pressed 207 ms after, lands on «Introducció».
+  settle.see(intro, NOW + 60_000);
+  assert.equal(settle.settled(intro, NOW + 60_207), false, 'the press meant for «Passa al descans» starts no intro');
+  assert.equal(settle.settled(intro, NOW + 60_000 + CONSOLE.defaultSettleMs - 1), false);
+  assert.ok(settle.settled(intro, NOW + 60_000 + CONSOLE.defaultSettleMs), 'a press once it has settled goes');
+  assert.equal(settle.changedAtMs, NOW + 60_000);
+});
+
+test('one press is one step: every reveal of a Check is the same step; its stop turning into the cue is another; from nothing, no wait', () => {
+  const settle = new DefaultSettle(CONSOLE.defaultSettleMs);
+  // Each «Destapa» reveals the next song: the same step, pressed as fast as the presenters like.
+  settle.see(defaultStep(of('check')), NOW);
+  assert.ok(settle.settled(defaultStep(of('checkValid')), NOW + CONSOLE.defaultSettleMs));
+  for (let t = 1; t <= 5; t++) assert.ok(settle.settled(defaultStep(of('check')), NOW + CONSOLE.defaultSettleMs + 100 * t), `reveal ${t}`);
+  // «Destapant…» reached the cue by itself: a tap meant to stop it doesn't give the cue.
+  assert.equal(defaultStep(of('checkAuto')), 'check:checkAuto');
+  settle.see(defaultStep(of('checkAuto')), NOW + 5000);
+  settle.see(defaultStep(of('checkCueFail')), NOW + 9000);
+  assert.equal(settle.settled(defaultStep(of('checkCueFail')), NOW + 9200), false);
+  // Nothing to press (the Shuffle's countdown), then Següent: a press as it ends goes at once.
+  const shuffle = new DefaultSettle(CONSOLE.defaultSettleMs);
+  shuffle.see(defaultStep(of('roundStart')), NOW);
+  shuffle.see(null, NOW + 100);
+  shuffle.see(defaultStep(of('play')), NOW + 5000);
+  assert.ok(shuffle.settled(defaultStep(of('play')), NOW + 5001));
+  // …but a change through nothing within the wait still waits: from the first change.
+  shuffle.see(null, NOW + 9000);
+  assert.equal(shuffle.settled(defaultStep(of('interval')), NOW + 9300), false);
+  assert.ok(shuffle.settled(defaultStep(of('interval')), NOW + 9000 + CONSOLE.defaultSettleMs));
+  assert.equal(defaultStep(null), null);
 });

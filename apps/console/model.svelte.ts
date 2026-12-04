@@ -40,7 +40,7 @@ import {
   type ClaimPadState,
   type PadHold,
 } from './logic/claim-pad.ts';
-import { defaultAction, keyDefault, sendDefault, type DefaultAction } from './logic/default-action.ts';
+import { DefaultSettle, defaultAction, defaultStep, keyDefault, sendDefault, type DefaultAction } from './logic/default-action.ts';
 import {
   checkFinalist,
   finalePadAfterRefusal,
@@ -240,6 +240,16 @@ export class ConsoleModel {
   /** What the → key and the clicker send: the control this screen draws as primary; never another console's pad (Q34:
    *  the remote's A presses it there, the laptop's keys don't). */
   readonly keyDefaultAction = $derived(keyDefault(this.defaultAction));
+  /** The step a press of the default action takes now (logic/default-action.ts defaultStep). */
+  readonly defaultStep = $derived(defaultStep(this.defaultAction));
+  /** One press is one step (logic/default-action.ts DefaultSettle): when the default action last changed to another
+   *  step, as App's effect notes it. Not reactive. */
+  private readonly defaultSettle = new DefaultSettle(CONSOLE.defaultSettleMs);
+  /** The same moment, for `defaultSettling`. */
+  private defaultChangedMs = $state(Number.NEGATIVE_INFINITY);
+  /** A press of the default action would be ignored now: it changed to another step under CONSOLE.defaultSettleMs ago
+   *  (the root's `data-settling`, which the end-to-end tests wait on before pressing the big button). */
+  readonly defaultSettling = $derived(this.show.now - this.defaultChangedMs < CONSOLE.defaultSettleMs);
   /** This console's open pad, as the engine hears of it (Q33): which, and whether its big button can send now. */
   readonly padHere: OwnPad | null = $derived(ownPad(this.pad ? { claimable: this.padClaim !== null } : null, this.finalePad ? { sendable: this.finaleCommand !== null } : null));
   /** Q33: the console with a pad open, by its name, while «Següent» is greyed here for it; null otherwise. */
@@ -503,6 +513,24 @@ export class ConsoleModel {
       return null;
     }
     return this.act('claim', claim);
+  }
+
+  /** The default action's step as it stands now (App's effect, as each change reaches this console). */
+  noteDefault(step: string | null): void {
+    this.defaultSettle.see(step, this.show.client.now());
+    this.defaultChangedMs = this.defaultSettle.changedAtMs;
+  }
+
+  /** Whether a press of the default action goes through now (the big button, → and the clicker, the remote's A): not
+   *  within CONSOLE.defaultSettleMs of it changing to another step (DefaultSettle). */
+  defaultSettled(): boolean {
+    return this.defaultSettle.settled(this.defaultStep, this.show.client.now());
+  }
+
+  /** A press of the big button, in Següent's place: it runs once the default action has settled (one press is one step:
+   *  a press that lands on the button that has just taken its place is ignored). */
+  pressBig(run: () => unknown): void {
+    if (this.defaultSettled()) run();
   }
 
   /** The default action, with the pad open on another console (Q34), if any. */

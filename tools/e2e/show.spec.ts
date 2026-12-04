@@ -111,6 +111,12 @@ async function expectScenes(screens: { show: Page; console: Page; player: Page; 
   await soft.poll(() => sceneOf(screens.phonePage, '[data-scene]'), { message: `phone (player on the cloud) in ${scene}` }).toBe(scene);
 }
 
+/** One press is one step: the console ignores a press of its big button for a moment after the default action changed to
+ * another step (apps/console/logic/default-action.ts DefaultSettle); its root says so (`data-settling`) until then. */
+async function settled(page: Page): Promise<void> {
+  await expect(page.locator('.console')).toHaveAttribute('data-settling', 'false');
+}
+
 /** The Game's journal as the cloud link has it (the relay gives the journal to the link only). */
 function journaled(): JournalEntry[] {
   const copy = cloud.link.journal;
@@ -180,6 +186,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   await remote.command('addCardsInPlay', { ranges: '300' });
   await remote.until('card 300 back', (s) => s.cards.inPlay === '1-300');
   // «Barreja» on the console, the cluster's big button (F2): the Queue is drawn there, in public.
+  await settled(consolePage);
   await consolePage.getByTestId('shuffle').click();
   const shuffled = await remote.until('the Shuffle drawn', (s) => s.shuffle !== null && s.shuffle.round === 1);
   await remote.waitFor(() => Date.now() > (shuffled.shuffle?.endAtMs ?? 0) + 200, 60_000);
@@ -287,6 +294,8 @@ test('one whole show, every screen following', async ({ browser }) => {
   await soft(consolePage.getByTestId('check-board').locator('.check-board__talk button'), 'Parlem pressed in the Check').toHaveAttribute('aria-pressed', 'true');
   // The first reveal from the console's «Destapa», as a presenter taps it: the button keeps the focus until the Check
   // ends and the board replaces it, whose blur once read the board's inert props (Svelte's derived_inert, failing above).
+  // The big button became «Destapa» as the claim started the Check: a tap waits until it has settled.
+  await settled(consolePage);
   await consolePage.getByTestId('check-board').locator('.check-board__go').click();
   await remote.until('«Destapa» ended Parlem', (s) => s.checkParlem === false && (s.check?.revealed.length ?? 0) === 1);
   const lineDone = await remote.checkByPresses(lineId);
@@ -333,11 +342,13 @@ test('one whole show, every screen following', async ({ browser }) => {
   // Prize secrecy: until round 2's intro, nothing of its prizes has reached a phone.
   expect(phone.everything(), "round 2's prize before its intro").not.toContain(SECRET_PRIZE);
   // The break's big button on the console, «Introducció» (D195, F47): round 2's intro.
+  await settled(consolePage);
   await consolePage.locator('.thumb-cluster__intro').click();
   // The intro names the round to come; the state's round changes when its Shuffle starts it.
   await remote.until('round 2 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 2);
   await expect.poll(() => phone.view?.state.plan?.rounds.find((r) => r.number === 2)?.revealed, { message: "round 2's prizes revealed at its intro", timeout: 20_000 }).toBe(true);
   expect(phone.everything()).toContain(SECRET_PRIZE);
+  await settled(consolePage);
   await consolePage.getByTestId('shuffle').click();
   const shuffled2 = await remote.until('round 2 Shuffle', (s) => s.shuffle !== null && s.shuffle.round === 2);
   await remote.waitFor(() => Date.now() > (shuffled2.shuffle?.endAtMs ?? 0) + 200, 60_000);

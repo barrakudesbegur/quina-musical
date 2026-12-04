@@ -27,7 +27,9 @@
   While a Wii remote is connected each button shows its Wii button (WiiBadge): 1·2 held on Enrere, −+ and B on
   Parlem and Aguanta (their presets), and A on the big button (Següent, «Barreja», «Passa al descans», «Introducció»)
   when it's the default action. The big buttons never wear the orange ring (the user's F35): it marks the one control A
-  presses among several (R11), and the big place is A's by itself.
+  presses among several (R11), and the big place is A's by itself. One press is one step: a tap on the big button just
+  after the default action changed to another step (a Bingo's Celebration passing to the Break by itself turns «Passa al
+  descans» into «Introducció» under the finger) is ignored for CONSOLE.defaultSettleMs (ConsoleModel.pressBig).
   The Desgraciat's finale (logic/finale.ts; the Consola-Desgraciat-Final board): in that round the claim slot is «Final
   a l'escenari» (FinaleButton, podium icon), which grows once, when 10 or fewer stand and it becomes the recommended action
   (the user's F75: two sizes; `data-finale`: the top row widens, Enrere stays small at its top), and opens the
@@ -144,15 +146,15 @@
         data-anim="finale-win"
         data-testid="finale-cue"
         disabled={!model.can('finaleCue')}
-        onclick={() => model.act('finaleCue')}
+        onclick={() => model.pressBig(() => model.act('finaleCue'))}
       />
     {:else if layout.big === 'next'}
       <!-- Q33: greyed while another console has its claim pad or finalists' pad open, which says where. -->
-      <Button {...asDefault(ACTIONS.next, nextIsDefault)} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.act('next')} />
+      <Button {...asDefault(ACTIONS.next, nextIsDefault)} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
     {:else if layout.big === 'shuffle'}
-      <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.act('newRound')} />
+      <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.pressBig(() => model.act('newRound'))} />
     {:else if layout.big === 'interval'}
-      <Button {...asDefault(ACTIONS.toInterval, intervalIsDefault)} data-testid="to-interval" disabled={!model.can('interval')} onclick={() => model.act('interval')} />
+      <Button {...asDefault(ACTIONS.toInterval, intervalIsDefault)} data-testid="to-interval" disabled={!model.can('interval')} onclick={() => model.pressBig(() => model.act('interval'))} />
     {:else if layout.big === 'nightStart'}
       <!-- D304: only a tap starts the night (the Wii's A does nothing before it: an A pressed while testing the remote). -->
       <Button
@@ -176,7 +178,7 @@
         {...asDefault(ACTIONS.roundIntro, introIsDefault)}
         class="thumb-cluster__intro"
         disabled={!interval || !model.can('roundIntro')}
-        onclick={() => interval && model.act('roundIntro', roundIntroArgs(model.plan, interval.nextRound))}
+        onclick={() => interval && model.pressBig(() => model.act('roundIntro', roundIntroArgs(model.plan, interval.nextRound)))}
       />
     {:else}
       <ThrowButton song={layout.big} />

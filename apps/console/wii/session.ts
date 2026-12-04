@@ -1,8 +1,8 @@
 // The Wii Remote's session: one remote, from its attach to its drop, whoever reads its HID (D325, D361). It turns the
 // remote's reports into the user's mapping (mapping.ts) and sends the commands exactly as the console's own buttons do,
 // with a rumble for each. A is resolved at the moment of the press to the console's default action
-// (logic/default-action.ts), the same one the console draws as primary; when there is none, or it's disabled, A sends
-// nothing and doesn't rumble. It keeps D234's lock (the mirror's presses, the gate's refusals, the remote's «no»),
+// (logic/default-action.ts), the same one the console draws as primary; when there is none, or it's disabled, or it has
+// just changed to another step (one press is one step), A sends nothing and doesn't rumble. It keeps D234's lock (the mirror's presses, the gate's refusals, the remote's «no»),
 // counts the drops (drops.ts), asks for the battery, and publishes `remote.status` through its host.
 // Free of Svelte and the DOM, so the remote behaves the same whichever reads it: the console over WebHID
 // (controller.svelte.ts, driver.ts) and the Mac app's supervisor over node-hid (apps/mac/supervisor/wii/). The Mac's
@@ -63,6 +63,9 @@ export interface WiiHost {
   /** The console's default action now, as it draws it (logic/default-action.ts): with a pad open on another console,
    *  that pad's big button, pressed there (Q34). */
   defaultAction(): DefaultAction | null;
+  /** Whether a press of the default action goes through now: not just after it changed to another step (one press is one
+   *  step, logic/default-action.ts DefaultSettle; the host notes each change as it reaches it). */
+  defaultSettled(): boolean;
   /** The shake gesture is on (D148: the Game's `remoteShake`). */
   shake(): boolean;
   /** Send a command as the console's own buttons do; its reqId, or null when it can't leave. */
@@ -266,7 +269,8 @@ export class WiiSession {
   /** What the mapping needs now. */
   private context(): WiiContext {
     const next = this.host.defaultAction();
-    return wiiContext(this.host.state(), { shake: this.host.shake(), nextIsDefault: next?.control === 'next' && next.enabled });
+    // A press of A that waits for the default action to settle sends nothing: no Spin for B to turn into a Suspens.
+    return wiiContext(this.host.state(), { shake: this.host.shake(), nextIsDefault: next?.control === 'next' && next.enabled && this.host.defaultSettled() });
   }
 
   private applyFor(key: WiiButton, outputs: readonly WiiOutput[]): void {
@@ -305,8 +309,9 @@ export class WiiSession {
     const act = this.host.act;
     switch (c.cmd) {
       case 'default':
-        // Resolved now, from the console's current state: exactly what its highlighted control would send.
-        return sendDefault(act, this.host.defaultAction());
+        // Resolved now, from the console's current state: exactly what its highlighted control would send; nothing just
+        // after it changed to another step (one press is one step: an A meant for the button that was there).
+        return this.host.defaultSettled() ? sendDefault(act, this.host.defaultAction()) : null;
       case 'back':
         return act('back');
       case 'checkBack':

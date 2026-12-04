@@ -22,6 +22,7 @@ function consoleHost(model: ConsoleModel, shake: () => boolean): WiiHost {
     now: () => model.show.client.now(),
     state: () => model.show.state,
     defaultAction: () => model.defaultAction,
+    defaultSettled: () => model.defaultSettled(),
     shake,
     act: model.act,
     twoLevelPress: (button, source) => model.twoLevelPress(button, source),

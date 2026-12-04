@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, type ShowState } from '@quina/protocol';
-import { WII } from '../../../console/config.ts';
+import { CONSOLE, WII } from '../../../console/config.ts';
 import type { RelayClient, RelayListener } from '../relay-client.ts';
 import { FakeHid, NOT_PERMITTED_ERROR, RECORDED, buttonsReport, hex, statusReport } from './fake-hid.ts';
 import { IDENTIFY_RUMBLE, SupervisorRemote } from './remote.ts';
@@ -145,11 +145,34 @@ test("Q34: with a pad open on the tablet, A presses that pad's big button there 
   t.relay.state('stay', { padOpen: { ...pad, pad: 'finale', ready: true } });
   assert.equal(t.remote.mediaKey('next'), true);
   assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'padPress' });
-  // The pad closed: A is Següent again.
+  // The pad closed: A is Següent again, once it has settled (one press is one step: an A meant for the pad starts no Spin).
   t.relay.state('play', { padOpen: null });
+  const closed = t.relay.cmds().length;
+  await t.press(RECORDED.a);
+  await t.press(RECORDED.rest);
+  assert.equal(t.relay.cmds().length, closed, 'an A just as the pad closed sends nothing');
+  await sleep(CONSOLE.defaultSettleMs);
   await t.press(RECORDED.a);
   await t.press(RECORDED.rest);
   assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'next' });
+});
+
+test("one press is one step: the Bingo's Celebration passes to the Break by itself; an A (or ⏭) just after starts no intro, one after the wait does", async () => {
+  const t = await setup('celebrationBingo');
+  await sleep(CONSOLE.defaultSettleMs);
+  const mark = t.writes();
+  t.relay.state('interval');
+  await t.press(RECORDED.a);
+  await t.press(RECORDED.rest);
+  assert.equal(t.remote.mediaKey('next'), false);
+  await sleep(120);
+  assert.deepEqual(t.relay.cmds(), [], 'the press meant for «Passa al descans» lands on nothing');
+  assert.equal(t.buzzes(mark), 0, 'and the remote stays still');
+  await sleep(CONSOLE.defaultSettleMs);
+  await t.press(RECORDED.a);
+  await t.press(RECORDED.rest);
+  assert.deepEqual(t.relay.cmds().map((c) => c.cmd), ['roundIntro']);
+  await until('the tap', () => t.buzzes(mark) === 1);
 });
 
 test('B held is Aguanta, with the lock mirror; letting go ends it', async () => {
