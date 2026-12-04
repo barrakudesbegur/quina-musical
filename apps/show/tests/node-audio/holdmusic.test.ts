@@ -296,6 +296,33 @@ test('F77: a track\'s `fanfare` comes from its data/hold JSON, true when it says
   assert.deepEqual(hold.tracks.map((t) => [t.name, t.fanfare]), [['own', false], ['plain', true], ['said-true', true]]);
 });
 
+test('a track\'s `gainDb` (its sidecar\'s) adds to its loudness trim, a Repeat\'s and a loop\'s; 0 when it says nothing', async () => {
+  // 4 Dec 2026, the user: the Windows fail song played "too low volume" (its quiet opening under a whole-track trim).
+  const ctx = new OfflineAudioContext(2, SR, SR);
+  const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
+  const loop = { startSample: 0, endSample: SR, kind: 'body', preferred: true, afterIntro: true, gainToTargetDb: -2 };
+  const files: Record<string, unknown> = {
+    '/data/hold/index.json': { files: [{ name: 'windows' }, { name: 'looped' }, { name: 'plain' }, { name: 'odd' }] },
+    '/data/hold/windows.json': { sampleRate: SR, frames: SR, category: 'error', loops: [loop], repeat: true, whole: { lufs: -10.91, gainToTargetDb: -3.09 }, gainDb: 6 },
+    '/data/hold/looped.json': { sampleRate: SR, category: 'error', loops: [loop], gainDb: -1.5 },
+    '/data/hold/plain.json': { sampleRate: SR, category: 'error', loops: [loop] },
+    '/data/hold/odd.json': { sampleRate: SR, category: 'error', loops: [loop], gainDb: '6' },
+  };
+  const fetched = globalThis.fetch;
+  const warn = console.warn;
+  globalThis.fetch = (async (url: string) => (url in files ? Response.json(files[url]) : new Response(null, { status: 404 }))) as typeof fetch;
+  console.warn = () => {}; // prepare() decodes the tracks too: no audio here
+  try {
+    await hold.prepare();
+    await Promise.allSettled(hold.tracks.map((t) => t.loading));
+  } finally {
+    globalThis.fetch = fetched;
+    console.warn = warn;
+  }
+  const gains = Object.fromEntries(hold.tracks.map((t) => [t.name, t.loops.map((l) => Math.round(l.gainDb * 100) / 100)]));
+  assert.deepEqual(gains, { windows: [2.91], looped: [-3.5], plain: [-2], odd: [-2] });
+});
+
 test('F77: the machine\'s pick names the track to start; a name the mood has no track of is a pick', async () => {
   // The random would always pick the first.
   const { hold } = holdOf(() => 0, ['a', 'b', 'c']);

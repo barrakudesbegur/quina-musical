@@ -8,7 +8,9 @@
 // Moods come from the folder: hold/ is fail music (category "error"), celebration/ is victory music, intro/ the
 // rounds' intro. A mood with no track plays nothing (never another mood's). Each start picks one of the mood's tracks at
 // random, never the one heard last (F72); the machine asks for that pick first where it decides the fanfare with it
-// (F77: a track with its own fanfare at its start, `fanfare: false`, takes the app's fanfare's place).
+// (F77: a track with its own fanfare at its start, `fanfare: false`, takes the app's fanfare's place). A track's `gainDb`
+// (its sidecar's, default 0) adds to its loudness trim: Windows Error Remix's quiet opening (4 Dec 2026, the user: "too
+// low volume").
 // A composer's loop starts and ends inside the track, on its checked seam; a Repeat is cut once its ending gets quiet and
 // starts again at its first sound, over the Repeat's crossfade (plan/repeat.ts). Hold music is never a pool song, so
 // players can't mistake it for one.
@@ -205,9 +207,12 @@ export class HoldMusic {
         }
         if (!isRecord(meta)) continue;
         const loops = (Array.isArray(meta.loops) ? meta.loops : []).filter(isHoldLoopMeta);
+        // The user's gain for the track (its sidecar's `gainDb`, by hand), on top of each loop's trim to the songs'
+        // loudness: a track whose loud part sets its whole-track trim and leaves its start quiet.
+        const extraDb = typeof meta.gainDb === 'number' && Number.isFinite(meta.gainDb) ? meta.gainDb : 0;
         // A track marked `repeat` plays whole, a Repeat (Q10), at the whole track's loudness trim (`whole`).
         const repeat = meta.repeat === true && isRecord(meta.whole) && typeof meta.whole.gainToTargetDb === 'number' && isCount(meta.frames)
-          ? { gainDb: meta.whole.gainToTargetDb, frames: meta.frames } : null;
+          ? { gainDb: meta.whole.gainToTargetDb + extraDb, frames: meta.frames } : null;
         if ((!loops.length && !repeat) || meta.sampleRate !== this.ctx.sampleRate) continue;
         const { category } = meta;
         // The throw song (D138) isn't a loop: audio/throw.ts plays it. Only the three moods play here (D366).
@@ -224,7 +229,7 @@ export class HoldMusic {
           preferred: repeat || ordered[0]?.preferred ? 1 : 0,
           loops: repeat
             ? [{ startSample: 0, endSample: repeat.frames, gainDb: repeat.gainDb, bpm: null, kind: 'whole', withIntro: true, bars: null, beatsPerBar: 4 }]
-            : ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: l.gainToTargetDb ?? 0, bpm: l.bpm,
+            : ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: (l.gainToTargetDb ?? 0) + extraDb, bpm: l.bpm,
               kind: l.kind ?? 'bars', withIntro: Boolean(l.kind === 'body' && l.preferred && l.afterIntro !== false),
               bars: isCount(l.bars) ? l.bars : null, beatsPerBar: isCount(l.beatsPerBar) ? l.beatsPerBar : 4 })),
           next: 0,

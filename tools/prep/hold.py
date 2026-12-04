@@ -37,11 +37,14 @@ For each track:
      in its place; true, or no file, the app's plays. `repeat` true says the track plays whole, a Repeat (Q10, the
      user's (a) of 3 Dec: the fail songs that aren't game music), instead of its loop: the engine plays it to where its
      ending gets quiet and starts it again at its first sound (apps/show/engine/src/plan/repeat.ts); false, or no file,
-     its preferred loop (the composer's for game music). Copied into data/hold/<name>.json on every run, so a re-run
-     keeps them and an edit needs no new analysis. A file that isn't JSON, an unknown key or a wrong value stops the run.
+     its preferred loop (the composer's for game music). `gainDb`, a number (default 0), adds that many dB to the
+     track's loudness trim (each loop's, or a Repeat's whole-track trim): a track whose loud part sets the trim and
+     leaves its start quiet (Windows Error Remix; the user, 4 Dec 2026: "too low volume"). Copied into
+     data/hold/<name>.json on every run, so a re-run keeps them and an edit needs no new analysis. A file that isn't
+     JSON, an unknown key or a wrong value stops the run.
 
 Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved, `title` and
-`artist`, null without a tag, `fanfare` and `repeat`) and data/hold-report.md.
+`artist`, null without a tag, `fanfare`, `repeat` and `gainDb`) and data/hold-report.md.
 """
 from __future__ import annotations
 
@@ -49,6 +52,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import math
 import re
 import subprocess
 import unicodedata
@@ -1175,7 +1179,7 @@ def save_tags(src: Path, result: dict) -> None:
 
 
 # The settings a track's data/media/<folder>/<name>.json may hold (F77), with their defaults.
-SETTINGS = {"fanfare": True, "repeat": False}
+SETTINGS = {"fanfare": True, "repeat": False, "gainDb": 0}
 
 
 def settings_path(src: Path) -> Path:
@@ -1204,8 +1208,15 @@ def read_settings(src: Path) -> dict:
     if unknown:
         raise SystemExit(f"{shown(path)}: unknown setting {', '.join(unknown)} (known: {', '.join(SETTINGS)})")
     for key, default in SETTINGS.items():
-        if key in given and type(given[key]) is not type(default):
-            raise SystemExit(f"{shown(path)}: {key} must be true or false")
+        if key not in given:
+            continue
+        value = given[key]
+        if isinstance(default, bool):
+            if type(value) is not bool:
+                raise SystemExit(f"{shown(path)}: {key} must be true or false")
+        # A number of dB (bool is an int in Python: true is no gain). JSON's NaN and Infinity aren't numbers here.
+        elif type(value) not in (int, float) or not math.isfinite(value):
+            raise SystemExit(f"{shown(path)}: {key} must be a number (dB), like 6 or -1.5")
     return {**SETTINGS, **given}
 
 
@@ -1268,6 +1279,9 @@ def write_report(results: list[dict]) -> None:
             lines += [f"Plays: the whole track, a Repeat (`{r.get('folder', 'hold')}/{r['name']}.json`: `\"repeat\": true`): "
                       f"{r['whole']['lufs']} LUFS, {r['whole']['gainToTargetDb']:+.1f} dB; the engine cuts it once its ending gets "
                       "quiet and starts it again at its first sound. Its loops below are not played.", ""]
+        if r.get("gainDb"):
+            lines += [f"Gain: {r['gainDb']:+g} dB on its loudness trim (`{r.get('folder', 'hold')}/{r['name']}.json`: "
+                      f"`\"gainDb\": {r['gainDb']}`).", ""]
         if len(r["remixes"]) > 1:
             lines += ["Parts (split at silences ≥ 1 s): " + "; ".join(
                 f"{k + 1}: {fmt_time(p['startSec'])}–{fmt_time(p['endSec'])}" for k, p in enumerate(r["remixes"])) + ".", ""]
@@ -1467,6 +1481,7 @@ def main() -> int:
             "cover": r.get("cover") is True,
             "title": r.get("title"), "artist": r.get("artist"),
             "fanfare": r.get("fanfare", SETTINGS["fanfare"]),
+            "gainDb": r.get("gainDb", SETTINGS["gainDb"]),
         } for r in results],
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1, allow_nan=False))

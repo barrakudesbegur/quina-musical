@@ -342,7 +342,43 @@ def test_a_hold_track_can_play_whole_a_repeat_and_its_whole_loudness_is_always_m
     out = capsys.readouterr().out
     assert "own fanfare won't be heard" not in out and "whole: its own fanfare" in out
     # No file: its loop, as before. A wrong value stops the run.
-    assert hold.read_settings(media / "plain.mp3") == {"fanfare": True, "repeat": False}
+    assert hold.read_settings(media / "plain.mp3") == {"fanfare": True, "repeat": False, "gainDb": 0}
     src.with_suffix(".json").write_text('{"repeat": "whole"}')
     with pytest.raises(SystemExit, match="repeat must be true or false"):
         hold.read_settings(src)
+
+
+def test_a_hold_tracks_gain_comes_from_its_json_beside_it_a_number_copied_into_its_data(tmp_path, monkeypatch, capsys):
+    """`{"gainDb": 6}` beside the user's track (Windows Error Remix's quiet opening; the user, 4 Dec 2026: "too low
+    volume") adds to its loudness trim in the engine: hold.py takes an int or a float, refuses any other type, and copies
+    it into the track's data/hold JSON (0 without one), and the index (main) and the report say it."""
+    monkeypatch.setattr(hold, "OUT", tmp_path / "data")
+    (tmp_path / "data").mkdir()
+    media = tmp_path / "hold"
+    media.mkdir()
+    src = media / "windows.mp3"
+    src.with_suffix(".json").write_text('{"repeat": true, "fanfare": false, "gainDb": 6}')
+    assert hold.read_settings(src) == {"fanfare": False, "repeat": True, "gainDb": 6}
+    whole = {"lufs": -10.91, "gainToTargetDb": -3.09}
+    result = {"name": "windows", "category": "error", "whole": whole, "loops": []}
+    hold.save_settings(result, hold.read_settings(src))
+    saved = lambda: json.loads((tmp_path / "data" / "windows.json").read_text())  # noqa: E731
+    assert (saved()["gainDb"], saved()["repeat"], saved()["fanfare"]) == (6, True, False)
+    assert saved()["whole"] == whole, "the measured trim stays as it is: the engine adds the gain"
+    src.with_suffix(".json").write_text('{"gainDb": -1.5}')
+    assert hold.read_settings(src)["gainDb"] == -1.5
+    hold.save_settings(saved(), hold.read_settings(src))
+    assert (saved()["gainDb"], saved()["repeat"], saved()["fanfare"]) == (-1.5, False, True)
+    # Mistakes stop the run, naming the file: a string, a bool, null, a list, NaN or Infinity.
+    for text in ('{"gainDb": "6"}', '{"gainDb": true}', '{"gainDb": null}', '{"gainDb": [6]}', '{"gainDb": NaN}', '{"gainDb": Infinity}'):
+        src.with_suffix(".json").write_text(text)
+        with pytest.raises(SystemExit, match=r"windows\.json: gainDb must be a number"):
+            hold.read_settings(src)
+    # The report.
+    monkeypatch.setattr(hold, "REPORT", tmp_path / "report.md")
+    report = {"name": "windows", "file": "windows.mp3", "folder": "hold", "category": "error", "integratedLufs": -10.91,
+              "durationSec": 120.0, "sourceSampleRate": 48000, "introEndSec": 0.0, "outroStartSec": 120.0, "flags": [],
+              "remixes": [], "sections": [], "loops": [], "body": {}, "repeat": True, "whole": whole, "gainDb": 6,
+              "fanfare": False, "analysis": {}}
+    hold.write_report([report])
+    assert "Gain: +6 dB on its loudness trim" in (tmp_path / "report.md").read_text()

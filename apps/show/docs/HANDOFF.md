@@ -205,6 +205,12 @@ This section is the sound engine's real state. Four read-only audits checked it 
 
 ## Now (kept current at each milestone)
 
+- **4 Dec: three fixes from the user's test run** (apps/show/README.md has the details):
+  - **The Heat after a Line** ("the bulbs fire animation stoped one song late"): `heat.sample` now also goes out 4–15 s after a confirmed Line, a change of the cards in play and a round's start, and always sends the Heat as it is when it goes out (`Show.heatChanged`, `heatNow`). The projector drops the last round's samples on a new round (apps/stage `heatSamplesForRound`). Tests: tests/heat.test.ts, tests/ui/stage/garland.test.ts. The phones' model (apps/player, Frontend's) still keeps the samples across rounds.
+  - **The final-lap fanfare's minimum** ("too early. set a minimum"): `ENGINE.finalLapMinSongs` 6, the climb's songs landed before its Spin (the earliest is the climb's 7th song), the number chosen by the lead session and still to confirm with the user. Tests: tests/show.test.ts («final lap»).
+  - **The Windows fail song** ("too low volume, and also the fail fanfare shouldnt play"): the sidecar's `gainDb` (hold.py, audio/holdmusic.ts); its sidecar is to be `{"repeat": true, "fanfare": false, "gainDb": 6}`. Tests: tools/prep/tests/test_interval.py, tests/node-audio/holdmusic.test.ts.
+  - Nobody has heard or watched these yet.
+
 - **28 Nov, evening: the sponsor-logo rule (Backend's proposal, agreed with the Orchestrator, for D287's stickers), pushed as 284b8d0a on Frontend's fixture fix f3f0b3f1.** `LOGO_PATH_RE` (`/media/<32 hex>.png|jpg`) in packages/protocol/plan.ts; `checkGamePlan(json)` reads any other logo as null, `{ write: true }` refuses it (the relay's local save uses it; Backend: PUT /api/plan, link.plan, the edition tool). Backend switches its writes to `{ write: true }`; Frontend's phone demo (`?demo=prizes`, SVG data-URL logos, nulled by the player's planOf) puts its logos back after planOf in demo mode, on their side: no protocol exception.
 
 - **28 Nov, late: Frontend's two phone requests (the collapsed cards, D286 follow-up, approved by the user; the Orchestrator logs it). Shapes agreed with Frontend; Backend told.**
