@@ -3075,6 +3075,12 @@
   text-wrap: pretty;
 }
 
+/* «Com s'instal·la»'s words start where the line above starts: its hit area's side padding (TextLink's) sits out in
+   the margin instead of indenting them (C14, the verify of 4 Dec: 12 px in on an iPhone). */
+.menu__notices-gate .text-link {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+
 .menu__note,
 .menu__empty {
   margin: 0;
