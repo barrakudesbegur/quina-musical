@@ -16,6 +16,14 @@
   --corner-button-tilt: -6deg;
   /* how far below centred on the corner the disc sits (§8 Y2: a little lower) */
   --corner-button-drop: 0.75rem;
+  /* R7: the sticker and its word sit this far from the side edge and from the bottom one (above the safe area), both
+     measured to their ink (the sticker's dark outline, the word's letters) */
+  --corner-button-inset: 0.9375rem;
+  /* where the ink is inside the boxes: a sticker's drawing, tilted, stops this far inside its box at the side (the same
+     for every sticker drawn: 5 px of 60), and the word's letters this far above its line box (no descenders: 3.5 px of
+     a 15 px word at line-height 1.1) */
+  --corner-button-ink-side: calc(var(--corner-button-icon) * 0.083);
+  --corner-button-ink-bottom: 0.233em;
 }
 
 :where(.corner-button[data-side='right']) {
@@ -71,11 +79,15 @@
   transform-origin: 100% 100%;
 }
 
-/* The icon and its word sit in the quarter that shows, clear of its arc. */
+/* The icon and its word sit in the quarter that shows, clear of its arc, placed from the screen's corner (R7). The
+   disc's centre is on the column's corner, `--corner-button-drop` below the bottom edge (the safe area's top), so that
+   corner is 50% + the drop from the disc's bottom and 50% from its side; the group is as wide as its sticker (the word
+   centred under it), so its side is the sticker's (a 4 Dec verify measured the ink 20 px from the side and 11 px from
+   the bottom when it hung from the disc's top). */
 .corner-button__in {
   position: absolute;
-  top: 0.75rem;
-  width: 5.375rem;
+  bottom: calc(50% + var(--corner-button-drop) + var(--corner-button-inset) - var(--corner-button-ink-bottom));
+  width: max-content;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -87,11 +99,11 @@
 }
 
 .corner-button[data-side='left'] .corner-button__in {
-  right: 1.25rem;
+  left: calc(50% + var(--corner-button-inset) - var(--corner-button-ink-side));
 }
 
 .corner-button[data-side='right'] .corner-button__in {
-  left: 1.25rem;
+  right: calc(50% + var(--corner-button-inset) - var(--corner-button-ink-side));
 }
 
 .corner-button .sticker-icon {
