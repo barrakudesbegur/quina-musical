@@ -1,0 +1,59 @@
+/*
+ * B16 · TitleRule (TitleRule.svelte): a full-width section title that is its separator too. The label sits in a pill of
+ * its palette's fill (ink outline, its contrast colour), centred; a rule of the same fill, ink outlined, runs from each
+ * side of it to the edge. Sizes are variables in :where().
+ */
+
+@layer components {
+:where(.title-rule) {
+  --title-rule-font: 0.9375rem;
+  --title-rule-pad: 2px 14px;
+  --title-rule-bar: 0.5rem;
+  --title-rule-line: var(--line-width-thin, 2px);
+  --title-rule-gap: var(--space-2);
+}
+
+:where(.title-rule[data-size='l']) {
+  --title-rule-font: 1.125rem;
+  --title-rule-pad: 4px 18px;
+  --title-rule-bar: 0.625rem;
+  --title-rule-line: var(--line-width);
+}
+
+.title-rule {
+  display: grid;
+  grid-template-columns: minmax(var(--space-4), 1fr) auto minmax(var(--space-4), 1fr);
+  align-items: center;
+  gap: var(--title-rule-gap);
+  inline-size: 100%;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--title-rule-font);
+  font-weight: 900;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.title-rule::before,
+.title-rule::after {
+  content: '';
+  block-size: var(--title-rule-bar);
+  box-sizing: border-box;
+  border: var(--title-rule-line) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--palette-solid);
+}
+
+.title-rule__label {
+  padding: var(--title-rule-pad);
+  border: var(--title-rule-line) solid var(--color-line);
+  /* a pill on one line; a long label that wraps keeps rounded corners, never a disc */
+  border-radius: 1em;
+  background: var(--palette-solid);
+  color: var(--palette-contrast);
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+}

@@ -19,6 +19,9 @@
 }
 
 /* ---- the round selector (P1): ‹ the round's name and its tag › ------------------------------------------------- */
+/* Part of the header (the user, 4 Dec 2026: "it should be fixed as part of the header"): its box starts right under
+   the tabs, over the gap TabPanels leaves below them (var(--space-4)), so where it rests is where it sticks and it never
+   moves as the page scrolls. */
 .prizes__pager {
   position: sticky;
   z-index: 1;
@@ -28,8 +31,9 @@
   align-items: center;
   gap: var(--space-2);
   /* across the drawer's full width, in its own colour, so the page slides under it */
+  margin-block-start: calc(-1 * var(--space-4));
   margin-inline: calc(-1 * var(--space-4));
-  padding: var(--space-1) var(--space-4) var(--space-3);
+  padding: calc(var(--space-4) + var(--space-1)) var(--space-4) var(--space-3);
   background: var(--sheet-bg);
 }
 
@@ -108,43 +112,19 @@
   color: var(--color-text-soft);
 }
 
-/* ---- a bundle (P2): the kind and its count, the headline on paper, the sponsors' rows, the rest on one line ---- */
+/* ---- a bundle (P2): its TitleRule, whether it was won, then every prize in the organizers' order -------------- */
 .prize-bundle {
   display: grid;
   gap: var(--space-2);
 }
 
-.prize-bundle__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-.prize-bundle__kind {
-  display: inline-flex;
-  margin: 0;
-}
-
-.prize-bundle__tag {
-  --chip-font: 0.9375rem;
-  --chip-pad: 2px 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.prize-bundle__count {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  font-weight: 800;
-}
-
-/* Won, by someone, or by one of the player's cards (its mark, never a number): a paper pill at the row's end. */
+/* Won, by someone, or by one of the player's cards (its mark, never a number): a paper pill under the title. */
 .prize-bundle__won {
   display: inline-flex;
   align-items: center;
+  justify-self: center;
   gap: var(--space-1);
-  margin-inline-start: auto;
+  margin: 0;
   padding: 0 0.625rem 0.0625rem;
   border: 2px solid var(--color-line);
   border-radius: var(--radius-pill);
@@ -165,8 +145,7 @@
   height: 1.25em;
 }
 
-.prize-bundle__none,
-.prize-bundle__plain {
+.prize-bundle__none {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.875rem;
@@ -175,7 +154,7 @@
   text-wrap: pretty;
 }
 
-/* One prize: its badge (the sponsor's logo, else the gift) and its words. */
+/* One prize: its badge (the club's logo, or the sponsor's sticker) and its words. */
 .prize-bundle__item {
   display: flex;
   align-items: center;
@@ -208,21 +187,7 @@
   text-wrap: pretty;
 }
 
-/* The headline prize on paper (PaperCard `row`), its badge bigger. */
-.prize-bundle__headline .prize-bundle__title {
-  font-size: 1.25rem;
-  line-height: 1.15;
-}
-
-.prize-bundle__headline :is(.prize-bundle__detail, .prize-bundle__sponsor) {
-  color: var(--color-text-on-paper-muted);
-}
-
-.prize-bundle__headline .paper-card__part {
-  --paper-pad: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-}
-
-/* The sponsors' prizes: quiet rows on the night, a rule between them (J2: no box round every row). */
+/* The prizes: quiet rows on the night, a rule between them (J2: no box round every row). */
 .prize-bundle__rows {
   display: grid;
   margin: 0;
@@ -235,7 +200,11 @@
   border-bottom: 2px solid var(--color-navy);
 }
 
-/* ---- the badge: a LogoTile in this drawer's sizes (no drop), or the gift sticker -------------------------------- */
+.prize-bundle__row:last-child {
+  border-bottom: 0;
+}
+
+/* ---- the badge: the sponsor's sticker in this drawer's sizes, or the club's logo on a paper disc --------------- */
 .prize-bundle__badge {
   display: grid;
   flex: none;
@@ -245,14 +214,7 @@
   font-size: 0.875rem;
 }
 
-.prize-bundle__headline .prize-bundle__badge {
-  width: 3.5rem;
-  height: 3.5rem;
-  font-size: 1rem;
-}
-
-/* The sponsor's sticker (D343 (c)) or its name plate: its own size (the phone's one zoom, SponsorSticker), not the
-   gift's square. */
+/* The sponsor's sticker (D343 (c)) or its name plate: its own size (the phone's one zoom, SponsorSticker). */
 .prize-bundle__badge:is([data-badge='sticker'], [data-badge='name']) {
   width: auto;
   height: auto;
@@ -262,9 +224,16 @@
   --sponsor-sticker-drop: 2px;
 }
 
-.prize-bundle__badge .sticker-icon {
+/* Barrakudes's ink logo on paper, die-cut round as a sticker is (its rim and drop). */
+.prize-bundle__club {
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  padding: 0.125rem;
+  border: 2px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-paper);
+  box-shadow: 0 2px 0 var(--color-line);
 }
 
 /* ---- a locked round: «Premis sorpresa», then the night's sponsors, big (the user: larger, and it scrolls) ------- */

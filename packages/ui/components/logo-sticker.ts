@@ -9,9 +9,9 @@
 // size; (only for the collage, `stickerHull`) its outline's convex hull from the decoded image's own alpha (die-cut.ts
 // `alphaHull`); and (only for the phone's fixed zoom, `uploadScale`) the scale the files are at, as Admin infers the
 // plan's (sticker-sizing.ts planScale): the upload may shrink every file by one common factor (tools/edition logos.ts),
-// so a screen whose zoom is a fixed number works in the prepared files' units, natural size ÷ that scale. /media/ paths
-// are same-origin on the cloud and on the relay, so a canvas may read them. Each file once per page (memoised by its
-// path).
+// so a screen whose zoom is a fixed number works in the prepared files' units, natural size ÷ that scale, read from a few
+// files once per page. /media/ paths are same-origin on the cloud and on the relay, so a canvas may read them. Each file
+// once per page (memoised by its path).
 import { imageSources } from '../data/media.ts';
 import { alphaHull, type Point, type RgbaPixels } from './die-cut.ts';
 import { isSticker, medianScale, stickerScale } from './sticker-sizing.ts';
@@ -98,25 +98,37 @@ function hullOf(img: HTMLImageElement, width: number, height: number): Point[] {
   }
 }
 
-const scales = new WeakMap<LogoSticker, number | null>();
+/**
+ * How many sticker files the page reads the upload's scale from. The upload shrinks every file by one common factor, so
+ * a few files say it; reading each one's pixels at its natural size costs about 50 ms of a phone's main thread, and a
+ * locked round's page shows every sponsor (77 in 2026: about 4 s frozen at 4× CPU throttling, the user's freeze of
+ * 4 Dec 2026).
+ */
+export const SCALE_SAMPLE = 3;
+/** At most this many files are read for it, stickers or not (a plan of plain logos never makes a sample). */
+const SCALE_READS = 8;
+
+/** The files read so far for the page's upload scale, and the scales of those that are stickers. */
+const scaleReads = new WeakSet<LogoSticker>();
+let readCount = 0;
+const sampled: number[] = [];
 
 /**
- * The scale these files are at, the way Admin infers the plan's (sticker-sizing.ts planScale over the files that are
- * stickers): 1 for the prepared files, f when the upload shrank them all by f; 1 when none can be read. Each file's own
- * scale is read once, from its decoded pixels at its natural size.
+ * The scale these files are at, the way Admin infers the plan's (sticker-sizing.ts planScale): 1 for the prepared
+ * files, f when the upload shrank them all by f; 1 when none can be read. One scale for the page: the median of the
+ * first SCALE_SAMPLE sticker files read (at most SCALE_READS files read), from their decoded pixels at natural size;
+ * later calls read no pixels.
  */
 export function uploadScale(stickers: readonly (LogoSticker | null)[]): number {
-  const known: number[] = [];
   for (const sticker of stickers) {
-    if (!sticker) continue;
-    let scale = scales.get(sticker);
-    if (scale === undefined) {
-      scale = scaleOf(sticker);
-      scales.set(sticker, scale);
-    }
-    if (scale !== null) known.push(scale);
+    if (sampled.length >= SCALE_SAMPLE || readCount >= SCALE_READS) break;
+    if (!sticker || scaleReads.has(sticker)) continue;
+    scaleReads.add(sticker);
+    readCount++;
+    const scale = scaleOf(sticker);
+    if (scale !== null) sampled.push(scale);
   }
-  return medianScale(known);
+  return medianScale(sampled);
 }
 
 function scaleOf(sticker: LogoSticker): number | null {

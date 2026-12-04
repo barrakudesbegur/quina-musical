@@ -1,6 +1,6 @@
 // The phones' sponsor stickers (packages/ui/components/sticker-zoom.ts; D309, D336, D343): the Premis drawer's flow and
 // prize rows at one phone zoom, a max width only for the very long ones (their aspect kept), a name plate for a
-// sponsor without a file, the gift for a prize nobody gave.
+// sponsor without a file, the club's logo for a prize Barrakudes gives.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -67,10 +67,10 @@ test('the phone works in the prepared files\' units: the same sizes for files up
   }
 });
 
-test("a prize row's badge: the sponsor's sticker, its name plate while it has no file, the gift when nobody gave it", () => {
-  assert.equal(prizeBadge({ sponsor: 'Carbó', logo: '/media/0123456789abcdef0123456789abcdef.png' }), 'sticker');
-  assert.equal(prizeBadge({ sponsor: 'S&S', logo: null }), 'name');
-  assert.equal(prizeBadge({ sponsor: null, logo: null }), 'gift');
+test("a prize row's badge: the sponsor's sticker, its name plate while it has no file, the club's logo for the club's own", () => {
+  assert.equal(prizeBadge({ club: false, logo: '/media/0123456789abcdef0123456789abcdef.png' }), 'sticker');
+  assert.equal(prizeBadge({ club: false, logo: null }), 'name');
+  assert.equal(prizeBadge({ club: true, logo: null }), 'club', "the club's own prizes: its logo (the user, 4 Dec 2026)");
 });
 
 test('«Col·laboren aquesta nit» is a centred wrapping flow, the same gap both ways, no cells (D343 (b))', () => {

@@ -193,12 +193,18 @@ export function historyOf(state: PublicState | null): HistoryRound | null {
   return { round: r.number, kind: r.kind, landings, nowPosition: !r.ended && landings.length ? landings[0].position : null };
 }
 
+/** The plan's sponsor id for the club itself (a sample plan's «Samarreta de Barrakudes»). */
+export const CLUB_SPONSOR_ID = 'barrakudes';
+
 /** One prize as the phone shows it. */
 export interface PrizeItem {
   title: string;
   detail: string | null;
   /** The sponsor's name, or null. */
   sponsor: string | null;
+  /** Barrakudes gives it (the user, 4 Dec 2026: "the prizes provided by barrakudes use the barrakudes logo"): a prize no
+   * sponsor gave (the ham, the TV, the Lot de Nadal: what the club buys), or one the plan credits to the club. */
+  club: boolean;
   /** The sponsor's logo (`/media/<key>.png`, a `.jxl` beside it), or null: no sponsor, or none uploaded yet. */
   logo: string | null;
 }
@@ -209,6 +215,8 @@ export interface PrizeLine {
   headline: PrizeItem[];
   /** The rest of the bundle, smaller. */
   others: PrizeItem[];
+  /** The whole bundle in the organizers' order (most valuable first, the user, 4 Dec 2026): the Premis page's list. */
+  items: PrizeItem[];
   /** Someone has won it ("Ja té guanyador"). Never which card: phones show no winning card numbers. */
   won: boolean;
   /** The phone's own cards among its confirmed winners (the only winners a phone ever names). */
@@ -251,13 +259,15 @@ export function prizeRounds(plan: PublicPlan | null, state: PublicState | null, 
             : 'later';
       const item = (p: Prize): PrizeItem => {
         const sponsor = plan?.sponsors.find((s) => s.id === p.sponsorId) ?? null;
-        return { title: p.title, detail: p.detail, sponsor: sponsor?.name ?? null, logo: sponsor?.logo ?? null };
+        const club = !p.sponsorId || p.sponsorId === CLUB_SPONSOR_ID;
+        return { title: p.title, detail: p.detail, sponsor: sponsor?.name ?? null, club, logo: club ? null : (sponsor?.logo ?? null) };
       };
       const line = (kind: PublicWinKind): PrizeLine => {
         // The Desgraciat round's last card standing wins its `bingo` bundle (ui/plan.ts prizeBundleOf).
-        const { headline, others } = splitBundle((kind === 'line' ? planned?.line : planned?.bingo) ?? []);
+        const bundle = (kind === 'line' ? planned?.line : planned?.bingo) ?? [];
+        const { headline, others } = splitBundle(bundle);
         const cardIds = winners.filter((w) => w.round === number && w.kind === kind).flatMap((w) => w.cardIds);
-        return { kind, headline: headline.map(item), others: others.map(item), won: cardIds.length > 0, ownCardIds: cardIds.filter((id) => ownIds.includes(id)) };
+        return { kind, headline: headline.map(item), others: others.map(item), items: bundle.map(item), won: cardIds.length > 0, ownCardIds: cardIds.filter((id) => ownIds.includes(id)) };
       };
       const lockedUntil = planned && !planned.revealed ? (plan?.prizeReveal === 'allSecret' ? 'presenters' : 'intro') : null;
       // The round as played wins over the plan (it's what the phones' cards play).

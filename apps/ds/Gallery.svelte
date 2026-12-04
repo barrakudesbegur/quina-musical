@@ -20,6 +20,7 @@
   import TilesSection from './sections/TilesSection.svelte';
   import EmptyCardsSection from './sections/EmptyCardsSection.svelte';
   import BreakPageSection from './sections/BreakPageSection.svelte';
+  import InfoSection from './sections/InfoSection.svelte';
   import PanelsSection from './PanelsSection.svelte';
   import ButtonsFamily from './sections/Buttons.svelte';
   import IconsSection from './sections/Icons.svelte';
@@ -304,6 +305,7 @@
   {#if phone}<TilesSection {cell} />{/if}
   {#if phone}<EmptyCardsSection {cell} />{/if}
   {#if phone}<BreakPageSection {cell} />{/if}
+  {#if phone}<InfoSection {cell} />{/if}
   {#if phone}<OrderingSection {cell} />{/if}
   {#if phone}<OrderingChoicesSection {cell} />{/if}
   {#if phone}<OrderingShellSection {cell} />{/if}

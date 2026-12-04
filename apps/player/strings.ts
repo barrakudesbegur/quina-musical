@@ -220,10 +220,8 @@ export const S = {
   prizesNext: (name: string | null) => (name ? `Quina següent: ${name}` : 'Quina següent'),
   /** Spoken after a round's name while its prizes are secret (the lock says it on screen). */
   prizesSecretName: 'premis secrets',
-  /** A bundle's size, beside its kind: «17 premis». */
-  prizeCount: (n: number) => (n === 1 ? '1 premi' : `${n} premis`),
-  /** Before a bundle's plain prizes (a hamper's staples), on one line. */
-  prizesAlso: 'I també:',
+  /** The club, as the giver of the prizes it buys (beside its logo). */
+  prizesByClub: 'Barrakudes',
   prizesSurprise: 'Premis sorpresa',
   prizesSurpriseNote: { intro: 'Es descobreixen quan comenci la quina.', presenters: 'Es descobriran durant la nit.' },
   /** Above the night's sponsors on a locked round's page. */
@@ -234,8 +232,14 @@ export const S = {
   notStarted: 'Encara no hem començat.',
   /** Horari's first row: the doors open and the cards go on sale (D152). */
   scheduleDoors: 'Venda de cartrons',
-  /** A planned Throw's descans in Horari, by its order in the night (D150): "Primer descans", "Segon descans"… */
+  /** The night's opening in Horari (round 1's intro, «Començar la nit»: the presenters, then the game explained). */
+  scheduleOpening: 'Benvinguda',
+  /** A planned Throw's break in Horari (the user, 4 Dec 2026: "rename primer descans to simply descans"). */
+  scheduleBreak: 'Descans',
+  /** …numbered only when the night has several (D150): "Primer descans", "Segon descans"… */
   scheduleThrow: (order: number) => `${ORDINALS[order - 1]} descans`,
+  /** How long it lasts, beside it. */
+  scheduleMinutes: (minutes: number) => `${minutes} min`,
   /** The end of the night, with its expected time. */
   scheduleEnd: 'Fi',
   around: (time: string) => `cap a les ${time}`,

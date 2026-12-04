@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
 import { DemoFeed } from '../../../../player/feed/demo-feed.ts';
-import { bundleView, prizesStartRound, stepRound } from '../../../../player/logic/prizes.ts';
-import { planOf, prizeRounds, viewPlan } from '../../../../player/logic/view.ts';
+import { prizesStartRound, stepRound } from '../../../../player/logic/prizes.ts';
+import { prizeBadge } from '../../../../../packages/ui/components/sticker-zoom.ts';
+import { CLUB_SPONSOR_ID, planOf, prizeRounds, viewPlan } from '../../../../player/logic/view.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { publicPlan } from '../../../../../packages/ui/plan.ts';
 import { S } from '../../../../player/strings.ts';
@@ -19,6 +20,8 @@ const playing = (patch: Partial<PublicState> = {}): PublicState => ({
   ...patch,
 });
 const PUBLIC = publicPlan(SAMPLE_PLAN, [1, 2, 3]);
+/** The strings the bundle no longer shows. */
+const PRIZE_STRINGS = ['prizeCount', 'prizesAlso'];
 
 test('the drawer opens on the round Horari asked for, else the round in focus, else the first', () => {
   const rounds = prizeRounds(PUBLIC, playing());
@@ -38,28 +41,25 @@ test('‹ and › step through the planned rounds and stop at the ends', () => {
   assert.equal(stepRound(rounds, 42, 1), null);
 });
 
-test('a bundle on the page: the headline, the sponsors\' rows, the plain prizes on one line, and the count', () => {
+test("a bundle on the page: every prize in the organizers' order, none set apart, no count (the user, 4 Dec 2026)", () => {
   const quina = prizeRounds(PUBLIC, playing())[2].lines[1];
-  const view = bundleView(quina);
-  assert.equal(view.count, quina.headline.length + quina.others.length);
-  assert.equal(view.count, 17, 'Quina 3\'s hamper: the ham, 12 staples, 4 sponsors\' gifts');
-  assert.deepEqual(view.headline.map((p) => p.title), ['Pernil']);
-  assert.ok(view.rows.every((p) => p.sponsor || p.detail), 'a row names a sponsor or a detail');
-  assert.ok(view.rows.some((p) => p.title === 'Samarreta de Barrakudes'), 'the club\'s own T-shirt names its sponsor');
-  assert.deepEqual(view.plain.slice(0, 3), ['Xocolata', 'Panettone', 'Torró'], 'the staples, in order and as written');
-  assert.equal(view.headline.length + view.rows.length + view.plain.length, view.count, 'nothing dropped');
-  const line = bundleView(prizeRounds(PUBLIC, playing())[2].lines[0]);
-  assert.deepEqual([line.count, line.plain], [4, ['Fuet', 'Neules']]);
-  assert.equal(S.prizeCount(1), '1 premi');
-  assert.equal(S.prizeCount(17), '17 premis');
+  const planned = SAMPLE_PLAN.rounds[2].bingo;
+  assert.deepEqual(quina.items.map((p) => p.title), planned.map((p) => p.title), "the plan's order, headline included");
+  assert.equal(quina.items.length, 17, "Quina 3's hamper: the ham, 12 staples, 4 sponsors' gifts");
+  assert.equal(quina.items[0].title, 'Pernil');
+  assert.equal(PRIZE_STRINGS.some((k) => k in S), false, 'no count, no «I també:» line');
 });
 
-test('a prize carries its sponsor\'s logo; a locked round carries nothing of its own', () => {
+test('Barrakudes gives a prize no sponsor gave, or one the plan credits to the club: its logo, not a gift', () => {
   const plan = { ...PUBLIC, sponsors: PUBLIC.sponsors.map((s) => (s.id === 'patrocinador-1' ? { ...s, logo: '/media/0123456789abcdef0123456789abcdef.png' } : s)) };
   const rounds = prizeRounds(plan, playing());
-  assert.deepEqual(rounds[2].lines[0].headline[0], { title: 'Ampolla de vi blanc', detail: null, sponsor: '[Patrocinador 1]', logo: '/media/0123456789abcdef0123456789abcdef.png' });
-  assert.equal(rounds[2].lines[1].others.find((p) => p.title === 'Xocolata')?.logo, null, 'no sponsor, no logo');
-  assert.deepEqual(rounds[4].lines.map((l) => bundleView(l).count), [0], 'a locked round: not even how many');
+  assert.deepEqual(rounds[2].lines[0].items[0], { title: 'Ampolla de vi blanc', detail: null, sponsor: '[Patrocinador 1]', club: false, logo: '/media/0123456789abcdef0123456789abcdef.png' });
+  const staple = rounds[2].lines[1].items.find((p) => p.title === 'Xocolata');
+  assert.deepEqual([staple?.club, staple?.logo, staple?.sponsor], [true, null, null], 'no sponsor: the club');
+  const shirt = rounds[2].lines[1].items.find((p) => p.title === 'Samarreta de Barrakudes');
+  assert.deepEqual([shirt?.club, shirt?.sponsor], [true, 'Barrakudes'], `the plan's «${CLUB_SPONSOR_ID}» sponsor is the club`);
+  assert.deepEqual([prizeBadge({ club: true, logo: null }), prizeBadge({ club: false, logo: '/media/x.png' }), prizeBadge({ club: false, logo: null })], ['club', 'sticker', 'name']);
+  assert.deepEqual(rounds[4].lines.map((l) => l.items.length), [0], 'a locked round: not even how many');
 });
 
 test('the prizes demos show their made-up logos on the view\'s plan, after the phone\'s checks', async () => {
