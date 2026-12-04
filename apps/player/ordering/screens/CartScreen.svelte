@@ -1,9 +1,12 @@
 <script lang="ts">
   // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8): the cart and the checkout on one page.
   // - The lines (CartLine): the stepper, «Canvia» (the product page on that line), and each line's problem with its fix.
-  // - «Com t'ho donem?» (Q12's (a)): «Te la portem» (chosen first: Q4) with its destination line always under it, the
-  //   phone's saved table or place («A la taula B3 · Canvia ›», or «Tria on ets ›»), which opens the table map (dimmed
-  //   with «A la barra» picked, where a tap also picks «Te la portem»); or «A la barra». With nowhere saved the order button reads «Digues on ets», and a tap on it rings the line red for 1 s.
+  // - «Com t'ho donem?» (Q12's (a), D499): «Te la portem» (chosen first: Q4) or «A la barra», the location line under
+  //   the one picked, prefilled from the phone's saved table or place: «A la taula B3 · Canvia ›» under «Te la portem»,
+  //   «Si no vens, te la portem a la taula B3 · Canvia ›» under «A la barra» (a member brings a pickup the player
+  //   doesn't come for, D497), «Tria on ets ›» with nowhere saved; it opens the table map. Every order says where the
+  //   player is (the user: "Always ask"): with nowhere saved the order button reads «Digues on ets», and a tap on it
+  //   rings the line red for 1 s.
   //   «Com et cridem?», optional.
   // - «Com pagues?»: Apple Pay, Google Pay (each where it works on this phone) and «Targeta» (all hidden while card
   //   payments are off), or «En rebre-ho» (only where the event allows unpaid orders; disabled with its reason past the
@@ -77,12 +80,25 @@
   let payRefusals = $state.raw<PayRefusals>(NO_REFUSALS);
 
   const handover = $derived(store.checkout.handover);
-  /** The destination line's words: the saved table («A la taula …» while its label is on its way) or place, or «Tria on ets». */
+  /**
+   * The location line's words: the saved table («A la taula …» while its label is on its way) or place under «Te la
+   * portem», «Si no vens, te la portem …» under «A la barra», or «Tria on ets».
+   */
   const destinationText = $derived.by(() => {
     const destination = store.destination;
     if (destination === null) return O.pickWhere;
     return destination.kind === 'place' ? destination.place : O.atTable(store.tableLabel ?? '…');
   });
+  /** Under «A la barra», somewhere saved: «Si no vens, te la portem» over it, and the whole sentence as its name. */
+  const ifNotComing = $derived(handover === 'pickup' && store.destination !== null);
+  const destinationName = $derived.by(() => {
+    const destination = store.destination;
+    if (!ifNotComing || destination === null) return undefined;
+    return destination.kind === 'place' ? O.ifNotComingPlace(destination.place) : O.ifNotComingTable(store.tableLabel ?? '…');
+  });
+  /** «Com t'ho donem?»'s rows: the location line under the card picked (D499). */
+  type HandoverRow = 'delivery' | 'pickup' | 'line';
+  const handoverRows = $derived<readonly HandoverRow[]>(handover === 'pickup' ? ['delivery', 'pickup', 'line'] : ['delivery', 'line', 'pickup']);
   const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals));
   const payment = $derived(shownPayment(store.checkout.payment, options));
 
@@ -386,6 +402,16 @@
     return { duration: 180, easing: cubicIn, css: (t, u) => `translate: ${(-24 * u).toFixed(1)}px 0; opacity: ${t.toFixed(3)}` };
   }
 
+  /**
+   * destination-move (D499): the location line goes under the card picked. «A la barra» glides by the line's height
+   * (FLIP) while the line fades in at its new place, so nothing crosses and the page keeps its length.
+   */
+  function rowMove(node: Element, rects: { from: DOMRect; to: DOMRect }, row: HandoverRow): AnimationConfig {
+    if (!motionAllowed(node)) return { duration: 0 };
+    if (row !== 'line') return flip(node, rects, { duration: 220, easing: cubicOut });
+    return { duration: 220, easing: cubicOut, css: (t) => `opacity: ${t.toFixed(3)}` };
+  }
+
   /** …then the lines under it slide up into its place (FLIP). */
   function lineMove(node: Element, rects: { from: DOMRect; to: DOMRect }): AnimationConfig {
     return motionAllowed(node) ? flip(node, rects, { duration: 240, easing: cubicOut }) : { duration: 0 };
@@ -459,35 +485,42 @@
       <h3 class="cart-screen__heading" id="{uid}-handover">{O.handoverTitle}</h3>
       <div class="cart-screen__handover" use:tick={'.radio-card'}>
         <RadioCardGroup labelledby="{uid}-handover">
-          <RadioCard
-            icon="table"
-            label={O.deliver}
-            checked={handover === 'delivery'}
-            onchange={() => {
-              pickHandover('delivery');
-            }}
-          />
-          <DestinationLine
-            bind:element={destinationLine}
-            text={destinationText}
-            empty={store.destination === null}
-            dimmed={handover !== 'delivery'}
-            ring={ringLine}
-            onopen={() => {
-              // Dimmed under «A la barra», a tap on the line chooses «Te la portem» too.
-              if (handover !== 'delivery') pickHandover('delivery');
-              nav.openTablePicker();
-            }}
-          />
-          <RadioCard
-            icon="glass"
-            label={O.atBar}
-            sub={O.atBarSub}
-            checked={handover === 'pickup'}
-            onchange={() => {
-              pickHandover('pickup');
-            }}
-          />
+          {#each handoverRows as row (row)}
+            <div class="cart-screen__handover-row" animate:rowMove={row}>
+              {#if row === 'delivery'}
+                <RadioCard
+                  icon="table"
+                  label={O.deliver}
+                  checked={handover === 'delivery'}
+                  onchange={() => {
+                    pickHandover('delivery');
+                  }}
+                />
+              {:else if row === 'pickup'}
+                <RadioCard
+                  icon="glass"
+                  label={O.atBar}
+                  sub={O.atBarSub}
+                  checked={handover === 'pickup'}
+                  onchange={() => {
+                    pickHandover('pickup');
+                  }}
+                />
+              {:else}
+                <DestinationLine
+                  bind:element={destinationLine}
+                  text={destinationText}
+                  kicker={ifNotComing ? O.ifNotComing : null}
+                  label={destinationName}
+                  empty={store.destination === null}
+                  ring={ringLine}
+                  onopen={() => {
+                    nav.openTablePicker();
+                  }}
+                />
+              {/if}
+            </div>
+          {/each}
         </RadioCardGroup>
       </div>
     </section>

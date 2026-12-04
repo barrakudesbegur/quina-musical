@@ -10,6 +10,7 @@ import { O } from '../strings.ts';
 import { euro } from './money.ts';
 import { cardWithPlayer, orderProgress } from './line-progress.ts';
 import { countedNameOf, quietPartOf } from './line-name.ts';
+import { broughtNote, broughtOf } from './parts-words.ts';
 import { canCancel } from './orders.ts';
 
 /** What the phone knows of an order besides comandes's copy of it. */
@@ -112,8 +113,10 @@ export function statusLine(order: Order, context: OrderContext): string | null {
       return minutes === null ? O.statusPendingOnly : O.statusPending(minutes);
     }
     case 'placed':
-      return O.statusPlaced;
+      return broughtLine(order) ?? O.statusPlaced;
     case 'ready': {
+      const brought = broughtLine(order);
+      if (brought !== null) return brought;
       const to = destinationOf(order);
       if (to === null) return order.number === undefined ? O.pillSubPickup : O.statusReadyPickup(order.number);
       if (!allOnItsWay(order)) return O.statusReadyDelivery;
@@ -130,6 +133,15 @@ export function statusLine(order: Order, context: OrderContext): string | null {
     default:
       return order.status satisfies never;
   }
+}
+
+/**
+ * A pickup a member brings instead (D497, comandes ADR 0014), while it's open: «Te la portem a la taula B3.», or «No
+ * t’hem vist: te la portem a la taula B3.» when something of it had waited ready a minute. Null for any other order.
+ */
+function broughtLine(order: Order): string | null {
+  const brought = broughtOf(order);
+  return brought === null ? null : `${broughtNote(brought)}.`;
 }
 
 /**

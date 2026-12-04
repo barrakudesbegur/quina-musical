@@ -30,7 +30,9 @@ npm run comandes:sync -- --check           # the vendored files match the pin
 The deliberate differences are listed in `DIFFERENCES` in contract.test.ts: quina sends the customer's subset of the
 inputs (no custom amounts, give-aways, on-the-spot handovers, `handOverNow` or `atStationId`; `paymentChoice` and
 `expectedTotalCents` required), the integration's subset of the menu entry PATCH (what a secret key's scopes allow), and doesn't read an order's
-members-only `history`.
+members-only `history`. Operations quina doesn't call aren't vendored at all: comandes 18b3e12's members-only `POST
+…/orders/{orderId}/bring` (`BringInput { tableId?, place?, take? }`) is the members' app's; quina only reads what it
+leaves on the order (`handover.fromPickup`, below).
 
 **Read as optional, required in the contract** (comandes 6aebd48, 3 Dec): a menu line's `lineName` and `otherPicks`,
 and an order webhook's `data.change`. A comandes still on an older build (production, until it's deployed) leaves them
@@ -230,10 +232,15 @@ await client.updateMenuEntry({
   patch: {
     prices: { variants: [{ variantId, priceCents: 750 }] }, // absolute; a card entry has one variant
     priceLabel: 'Des de la Quina 3',                          // with the prices; null takes it off
-    availability: { kind: 'unavailable', reason: 'Durant la quina' }, // or { kind: 'available' }
+    availability: { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' }, // or { kind: 'available' }
   },
 });
 ```
+
+`audience: 'customers'` (comandes 18b3e12, D496) puts it off sale to customers only: a customer's order for it is
+refused (`unavailable` with the reason), a member's goes through as if it were available; without it, off sale to
+everyone. `{ kind: 'available' }` clears either. A phone reads both as unavailable (`Availability`'s `audience?`, an
+open enum).
 
 Values are absolute, so sending the same again is harmless, and the whole PATCH is one change (one
 `menu.entry_updated`): a reader never sees a new price with an old label. The variant id is in the entry (`getMenu`),
@@ -242,6 +249,19 @@ it costs this now; comandes gives it no meaning, and keeps it on each line sold 
 The phone sends each line's `expectedPriceLabel` (the label it showed, `null` for none): a label that changed since,
 even at the same price, is refused with `priceChanged` and `lines: PriceChangedLine[]` (`lineIndex`, `menuEntryId`,
 `unitPriceCents`, `priceLabel?` now). `priceCart` does the same check (`relabelledLines`).
+
+### Where the customer is, and a pickup brought (comandes ADR 0014, 18b3e12)
+
+A pickup can say where the customer will be: `HandoverInput` `{ kind: 'pickup', destination?: DestinationInput }`
+(`{ kind: 'table', tableId }` or `{ kind: 'place', place }`, as a delivery's; an unknown table is 422 `unknownTable`),
+read back as `Handover` `{ kind: 'pickup', destination?: DeliveryDestination }` (with `tableLabel`). quina's Cistella
+always sends it (D499). If the customer doesn't come, a member brings it (`POST …/bring`, members only): the order
+becomes `{ kind: 'delivery', destination, fromPickup: { memberId, at } }`, keeping its number, payment choice and
+lines; the customer's stream and the webhooks get `order.updated` with `change.type` `order.handover_changed` (an
+`EVENT_LOG_TYPES` value), then the usual delivery events (`order.taken`, at the same `at` when the member took what was
+ready in the same step), and the public stream's ready board `gone`. `broughtAfterWaiting(order)` (order-stage.ts,
+comandes's own rule) says whether to say «No t'hem vist»: a line that wasn't collected had waited ready a minute
+(`MISSED_AFTER_MS`) or more before the switch.
 
 ## The streams
 
@@ -306,6 +326,7 @@ $effect(() => {
 | `priceLine(entry, line, lineIndex?)` | `{ ok, value: { unitPriceCents, totalCents, illustration, lineName, otherPicks, priceLabel? } }` or `{ ok: false, problem }`: comandes's checks in its order (quantity, visibility, availability, variant, a sold-out variant, options known and once, each group's min and max, sold-out options, the note), with the problem comandes would answer |
 | `priceCart(entryOf, lines, expectedTotalCents?)` | The cart's total, with each entry's stock counted across its lines, then the shared stock items as far as the phone knows them (`stockShortage`), then the expected total and each line's `expectedPriceLabel` (`priceChanged` with `lines`) |
 | `resolveLineName`, `orderLineName`, `countedLineName`, `lineNameFor`, `suggestPlural` | Line names (line-name.ts, ADR 0011), above |
+| `broughtAfterWaiting(order)`, `MISSED_AFTER_MS` | A pickup brought after something of it waited ready a minute: «No t'hem vist» (ADR 0014) |
 | `lineStage(order, line)`, `linesToBring`, `linesToTake`, `linesTakenBy(order, memberId)`, `latestTaken`, `withTakenLines`, `isLineReady`, `isLineHandedOver` | Where each line stands (order-stage.ts, ADR 0010 and 0012), above |
 | `relabelledLines(inputs, priced)` | The lines whose `expectedPriceLabel` isn't their entry's label now (ADR 0013) |
 | `checkAdd(entry, { variantId, optionIds, inCart, stockUsed })` | `{ ok: true, maxQuantity }` or why not: `soldOut`, `unavailable` (`reason?`), `noneLeft` (`remaining`: the entry's count, or a stock item's), `variantSoldOut`, `optionSoldOut`, `unknown`. `stockUsed`: `stockUse(entryOf, otherLines)` |

@@ -151,8 +151,9 @@ animates its own steps and plays a cancel or an expiry it shows.
   Horari switches to Premis on it, and ‹ goes back: UX.md Q6's (a)).
 - **The table map:** `components/TablePicker.svelte` (one drawer, `context` `settings` over Ajustos or `delivery` over
   the bar drawer: the design system's MapPicker over `logic/venue-map.ts`'s plan, «Un altre lloc», «Treu la taula»),
-  `components/TableRow.svelte` (Ajustos's row), `components/DestinationLine.svelte` (the Cistella's line under «Te la
-  portem»). Where the player is (`logic/table.ts`) is the player's data: logic/storage.ts `table` or `place` (never
+  `components/TableRow.svelte` (Ajustos's row), `components/DestinationLine.svelte` (the Cistella's location line,
+  under the card picked: every order sends where the player is, a pickup as its `destination`, D499; `checkout.ts`
+  `handoverInput` is null, «Digues on ets», with nowhere saved). Where the player is (`logic/table.ts`) is the player's data: logic/storage.ts `table` or `place` (never
   both), in the `quina_cards` cookie's copy as `t.<id>` or `p.<place>`; an id saved before the map reads as a table.
   The store reads it through the app's `DestinationPort`.
 - **Haptics:** `haptics.ts`: `haptic(kind)` (Android's patterns, after a tap; the async ones never two within 1 s) and
@@ -183,6 +184,17 @@ animates its own steps and plays a cancel or an expiry it shows.
   null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the stage
   words and line names the page, the pill and the banner share are `logic/parts-words.ts` (`partName`, `namesOf`,
   `stageWord`: shell-safe, strings-shell's words).
+- **A pickup a member brings** (D497, comandes ADR 0014, 18b3e12): an open order whose handover is a delivery with
+  `fromPickup`. `logic/parts-words.ts` `broughtOf(order)` → `{ to, missed }` (`missed`: packages/comandes
+  `broughtAfterWaiting`, comandes's rule: something waited ready a minute before the switch), `broughtNote` («Te la
+  portem a la taula B3», «No t'hem vist: te la portem a la taula B3») and `broughtWhere` (the alert's sub-line). The
+  Order page's status line (`order-view.ts statusLine`) and its parts' sub-line (`parts-view.ts partsStatus`), «Ara»'s
+  card, the banner and the pill's name (`pill.ts`, in place of «T'ho portaran» / «Arriba a la taula B3») use them; the
+  switch is its own pill event, `brought` (`pill-alerts.ts pillEventOf`, info, the `pickupBrought` cue and buzz), also
+  after a «Passa a la barra» it ended (`infoAfterAttention`). The push is the cloud's (`brought`, UX.md § 9).
+- **The cards' availability** (D403, D496): the cloud sends «Durant la quina» to the players only (`audience:
+  'customers'`) and «Ja no es ven» to everyone; `menu-rows.ts rowState` says which (`forPlayers`), and only the first
+  gets the row's «Es torna a vendre…» note. The sections follow comandes's order (D495: Begudes, Menjar, Cartrons).
 - **Line names** (comandes ADR 0011, 6aebd48): every order line reads in one line by the name comandes kept on it.
   `logic/line-name.ts`: `lineNameOf(line)` (the wire's `lineName`, else the product's name with no plural of its own,
   for an older comandes), `countedNameOf` («Estrella», «2 Estrelles», «2 × Patates xips»), `quietPartOf` (a card's

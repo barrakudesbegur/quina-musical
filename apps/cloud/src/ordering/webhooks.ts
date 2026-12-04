@@ -9,6 +9,8 @@
 // - order.lines_handed_over (an order.updated) → a quiet update «ja en tens una part», when the phone was told of it;
 // - order.ticket_unready, order.unready (order.updated) → «preparing», or a quiet update to what's still true;
 // - order.line_removed, order.line_given_away (order.updated) → a quiet update when the words change;
+// - order.handover_changed (an order.updated, comandes 18b3e12) → a pickup a member brings instead (D497): «La 23: te la
+//   portem», where to, and «No t'hem vist» when it had waited ready; what was taken with it says no «de camí»;
 // - order.cancelled → «cancelled» (the bar's reason stays in the app);
 // - order.handed_over (the last part), order.expired → nothing (recorded, so an older change arriving late is stale);
 // - order.payment_updated → nothing, and not recorded: money moves no line, and one command's payment webhook (seq N+1)

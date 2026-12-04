@@ -44,10 +44,17 @@ function watch(page: Page): string[] {
 }
 
 /** A phone at this size, Stripe.js the stand-in (fake payments), its console watched. */
-async function phoneAt(context: BrowserContext, customer: Placed['customer'] | null = null): Promise<{ page: Page; logs: string[] }> {
+async function phoneAt(context: BrowserContext, customer: Placed['customer'] | null = null, table: string | null = null): Promise<{ page: Page; logs: string[] }> {
   const page = await context.newPage();
   const logs = watch(page);
   if (!REAL_STRIPE) await useFakeStripe(page, MOCK);
+  // A phone at a table (`table`, the mock's id): every order says where the player is, pickups too (D499).
+  if (table !== null) {
+    await page.addInitScript((at) => {
+      if (localStorage.getItem('quina.player.v1') !== null) return;
+      localStorage.setItem('quina.player.v1', JSON.stringify({ v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: at, place: null }));
+    }, table);
+  }
   if (customer) {
     const kept = { v: 1, checkout: {}, events: { [SEED.eventId]: { customer, cart: [], usedAtMs: 1 } } };
     await page.addInitScript((data) => {
@@ -382,7 +389,7 @@ for (const { name, viewport } of PHONES) {
       const water = await bar.entry('Aigua');
       const first = await bar.place([{ entry: water, quantity: 2 }], { token: null });
       for (const step of ['pay', 'ready', 'handed-over']) await bar.step(first.order.id, step);
-      const { page, logs } = await phoneAt(context, first.customer ?? null);
+      const { page, logs } = await phoneAt(context, first.customer ?? null, 'k7m2q');
       await page.goto(`${PLAYER}?${comandesHint()}`);
       await corner(page).tap();
       await page.locator('#bar-tab-orders').tap();
@@ -456,6 +463,10 @@ test('the ready moment waits for a landing’s quiet window (the live demo lands
   await cartBar(page).tap();
   await page.getByText('En rebre-ho', { exact: true }).tap();
   await page.getByText('A la barra', { exact: true }).tap();
+  // A demo keeps its own data, so where the player is is picked here: B3 on the map (D499: a pickup says it too).
+  await page.getByTestId('destination-line').tap();
+  await page.locator('.drawer--taula[open] .map-picker__piece').filter({ has: page.getByRole('radio', { name: /^Taula B3$/u }) }).tap();
+  await expect(page.locator('.drawer--taula[open]')).toHaveCount(0);
   await orderButton(page).tap();
   await expect(sheetTitle(page)).toHaveText(/^Comanda \d+$/u);
   await page.locator('.drawer--bar .sheet__close').tap();
@@ -507,7 +518,7 @@ test('the table link opened offline: the cloud’s player from the service worke
 
 test('Stripe’s own fields, in the sandbox: the card form in Nunito, 4242 pays, and a cancel refunds it', async ({ context }) => {
   test.skip(!REAL_STRIPE, 'the sandbox only: ORDERING_E2E_STRIPE=real');
-  const { page, logs } = await phoneAt(context);
+  const { page, logs } = await phoneAt(context, null, 'k7m2q');
   page.on('console', (message) => {
     if (/font|stripe/iu.test(message.text())) console.log(`console ${message.type()}: ${message.text()}`);
   });

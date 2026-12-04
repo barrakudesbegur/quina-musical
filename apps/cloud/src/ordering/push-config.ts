@@ -21,6 +21,8 @@ export const ORDER_PUSHES = Object.freeze({
     partReady: 60 * 60,
     partOnItsWay: 15 * 60,
     partWithYou: 15 * 60,
+    /** A pickup brought instead (D497): soon past, as «on its way». */
+    brought: 15 * 60,
   } satisfies Record<OrderPushStatus, number>),
   /** «Ready» and «on its way», whole or a part, are what the customer waits for; the rest can wait for a phone's next wake. */
   urgency: Object.freeze({
@@ -31,6 +33,7 @@ export const ORDER_PUSHES = Object.freeze({
     partReady: 'high',
     partOnItsWay: 'high',
     partWithYou: 'normal',
+    brought: 'high',
   } satisfies Record<OrderPushStatus, PushUrgency>),
   /**
    * How long the webhook waits for comandes's order (`GET …/orders/{id}` with the secret key, for its lines) before

@@ -100,6 +100,8 @@ const BLIPS: Record<Blip, Note[]> = {
   deliveryReady: bell(1175, 0, 0.16),
   /** On its way (a member took it): a rising two-note chime, A5 → E6 (190 ms). */
   onTheWay: [...bell(880, 0, 0.07), ...bell(1319, 0.07, 0.12)],
+  /** A pickup a member brings to the player instead (D497): the chime turned round, E6 → A5 → E6 (230 ms): it comes to you. */
+  pickupBrought: [...bell(1319, 0, 0.06), ...bell(880, 0.06, 0.06), ...bell(1319, 0.12, 0.11)],
   /** Handed over (a part, or all of it): the soft cue blip (40 ms). */
   handedOver: CUE,
   /** A station undid «ready»: two soft falling notes, G5 → E5 (170 ms), the chime's «not yet». */

@@ -63,6 +63,24 @@ export const SHELL_O = {
   pillBrought: 'T’ho portaran',
   pillArrivesTable: (t: string) => `Arriba a la taula ${t}`,
   pillArrives: 'Arriba ara',
+  // ---- A pickup a member brings instead (D497, comandes ADR 0014): comandes's rule says «No t'hem vist» only when
+  // something of it had waited ready a minute (packages/comandes broughtAfterWaiting); a place as the player typed it.
+  /** The Order page's line, the banner's and the «Ara» card's: «Te la portem a la taula B3». */
+  broughtTable: (t: string) => `Te la portem a la taula ${t}`,
+  /** «Te la portem: vora la porta». */
+  broughtPlace: (place: string) => `Te la portem: ${place}`,
+  /** Where to, unknown to this client: the alert's headline, alone. */
+  broughtTitle: 'Te la portem',
+  /** «No t’hem vist: te la portem a la taula B3». */
+  missedTable: (t: string) => `No t’hem vist: te la portem a la taula ${t}`,
+  /** «No t’hem vist. Te la portem: vora la porta». */
+  missedPlace: (place: string) => `No t’hem vist. Te la portem: ${place}`,
+  /** The pill's alert's sub-line under «Te la portem» (the push's words): «A la taula B3», «No t’hem vist: a la taula B3». */
+  broughtWhereTable: (t: string, missed: boolean) => `${missed ? 'No t’hem vist: a' : 'A'} la taula ${t}`,
+  /** A place: as typed, «No t’hem vist. Vora la porta». */
+  broughtWherePlace: (place: string, missed: boolean) => `${missed ? 'No t’hem vist. ' : ''}${place.charAt(0).toLocaleUpperCase('ca')}${place.slice(1)}`,
+  /** Where to, unknown, after «No t’hem vist». */
+  broughtWhereMissed: 'No t’hem vist',
   /** What's still made, after the news: «Bikini, després». */
   pillLater: (names: string) => `${names}, després`,
   pillCancelled: (n: number) => `Comanda ${String(n)} cancel·lada`,

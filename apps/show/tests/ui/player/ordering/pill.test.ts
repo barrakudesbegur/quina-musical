@@ -9,8 +9,10 @@ import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import { orderProgress } from '../../../../../player/ordering/logic/line-progress.ts';
-import { CANCELLED_MS, HANDED_OVER_MS, bannerView, pickPill, pillNews, pillSentence, pillView, ringOf } from '../../../../../player/ordering/logic/pill.ts';
-import { INFO_MS } from '../../../../../player/ordering/logic/pill-alerts.ts';
+import { CANCELLED_MS, HANDED_OVER_MS, bannerView, eventNews, pickPill, pillNews, pillSentence, pillView, ringOf } from '../../../../../player/ordering/logic/pill.ts';
+import { INFO_MS, infoAfterAttention, pillEventOf } from '../../../../../player/ordering/logic/pill-alerts.ts';
+import { NO_CONTEXT, statusLine } from '../../../../../player/ordering/logic/order-view.ts';
+import { partsStatus } from '../../../../../player/ordering/logic/parts-view.ts';
 import { theNumber } from '../../../../../player/ordering/strings-shell.ts';
 import { order } from './fixtures.ts';
 
@@ -210,4 +212,45 @@ test('the number after «el» as Catalan says it: elided before a vowel, kept wi
   assert.deepEqual([1, 11, 23, 101, 111, 11_500].map(theNumber), ['l’1', 'l’11', 'el\u00a023', 'el\u00a0101', 'el\u00a0111', 'l’11500']);
   const first = parts([beer({ readyAt: T(3) })], { handover: PICKUP, number: 1 });
   assert.equal(pillNews(first, 'readyPickup')?.sub, 'Passa a la barra i digues l’1');
+});
+
+// A pickup a member brings instead (D497, comandes ADR 0014): comandes's words for it wherever the order shows, with
+// «No t'hem vist» only when something of it had waited ready a minute (packages/comandes broughtAfterWaiting).
+test('a pickup a member brings: «Te la portem» on the pill’s alert, the banner, the Order page and the «Ara» card; «No t’hem vist» only after it waited', () => {
+  const broughtAt = (minute: number, destination: unknown = DELIVERY['destination']) => ({ kind: 'delivery', destination, fromPickup: { memberId: 'mem_1', at: T(minute) } });
+  const context = { ...NO_CONTEXT, nowMs: Date.parse(T(10)) };
+  const waiting = parts([beer({ readyAt: T(3) }), bikini({ readyAt: T(3) })], { handover: PICKUP });
+  // Waited ready from :03, brought at :09 and taken in the same step.
+  const missed = parts([beer({ readyAt: T(3), ...taken(9) }), bikini({ readyAt: T(3), ...taken(9) })], { handover: broughtAt(9) });
+  // Brought straight away, nothing ready yet.
+  const straight = parts([beer(), bikini()], { handover: broughtAt(2) });
+
+  assert.equal(pillEventOf(missed, waiting), 'brought', 'one event for the switch and the take');
+  assert.equal(pillEventOf(straight, parts([beer(), bikini()], { handover: PICKUP })), 'brought');
+  assert.equal(infoAfterAttention(missed), 'brought');
+  assert.deepEqual(eventNews(missed, 'brought'), { headline: 'Te la portem', sub: 'No t’hem vist: a la taula B3' });
+  assert.deepEqual(eventNews(straight, 'brought'), { headline: 'Te la portem', sub: 'A la taula B3' });
+  const toPlace = parts([beer()], { handover: broughtAt(2, { kind: 'place', place: 'vora la porta' }) });
+  assert.deepEqual(eventNews(toPlace, 'brought'), { headline: 'Te la portem', sub: 'Vora la porta' });
+
+  // The banner and the pill's name: the delivery's «Arriba a la taula B3» / «T'ho portaran» become comandes's words.
+  assert.equal(bannerView(missed)?.sub, 'No t’hem vist: te la portem a la taula B3');
+  assert.equal(pillNews(parts([beer({ readyAt: T(3) }), bikini()], { handover: broughtAt(2) }), 'readyDelivery')?.sub, 'Te la portem a la taula B3 · Bikini, després');
+  assert.match(pillView(straight)?.label ?? '', /Te la portem a la taula B3\. Obre-la\.$/u);
+
+  // The Order page (and the «Ara» card, which shows its status line or its parts' headline).
+  assert.equal(statusLine(missed, context), 'No t’hem vist: te la portem a la taula B3.');
+  assert.equal(statusLine(straight, context), 'Te la portem a la taula B3.');
+  assert.equal(statusLine(toPlace, context), 'Te la portem: vora la porta.');
+  const missedPlace = parts([beer({ readyAt: T(3) })], { handover: { kind: 'delivery', destination: { kind: 'place', place: 'vora la porta' }, fromPickup: { memberId: 'mem_1', at: T(9) } } });
+  assert.equal(statusLine(missedPlace, context), 'No t’hem vist. Te la portem: vora la porta.');
+  const inParts = parts([beer({ readyAt: T(3), ...taken(9) }), bikini()], { handover: broughtAt(9) });
+  assert.deepEqual(partsStatus(inParts, orderProgress(inParts), Date.parse(T(10))), {
+    headline: 'De camí: Birra',
+    sub: 'No t’hem vist: te la portem a la taula B3. Es prepara: Bikini.',
+  });
+  // Handed over: nothing more to say about it.
+  assert.equal(statusLine(parts([beer(handed(10))], { status: 'handedOver', handover: broughtAt(9) }), context), 'Lliurada.');
+  // A delivery placed as one says what it always said.
+  assert.equal(statusLine(parts([beer({ readyAt: T(3) })]), context), 'Llesta! Te la portaran.');
 });

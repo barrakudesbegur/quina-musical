@@ -292,22 +292,47 @@ The app's own connection strip («Sense connexió · reconnectant…», `offline
 | **Not open yet** | Normal | «La barra encara no ha obert.» The menu is readable; «+» is disabled | Empty | — |
 | **Closed** | Normal while this phone has orders from tonight, else gone | «La barra ha tancat. Gràcies!» | Tonight's orders, read-only («Lliurada», with comandes's `autoClosed` shown the same) | — |
 
-### 3.11 A card entry unavailable «Durant la quina» (D403)
+### 3.11 A card entry unavailable «Durant la quina» (D403, D496)
 
-The cloud sets each card entry («Cartró normal», «Cartró especial») `unavailable` with the reason «Durant la quina»
-while a round of its type is played, and its price for the coming round otherwise.
+The cloud sets each card entry («Cartró normal», «Cartró especial») in the same PATCH as its price and label:
+- while a round of its type is played (from its Intro to its confirmed win, D429): `unavailable` «Durant la quina»
+  **to the players only** (`audience: 'customers'`, comandes 18b3e12; the user, 4 Dec: "the cards should not be
+  available during the round to buy from the player app … the staff can sell it any moment", D496): a phone's order
+  for it is refused (`unavailable`), the members' apps sell it as available;
+- once no round of its type is left (normal cards after Quina 10, the special card after the Quina Especial, both at
+  the end screen): `unavailable` «Ja no es ven» to **everyone**, staff included ("of course, after the last round of
+  its kind": a card is useless then);
+- otherwise `available`, at the coming round's price.
 
-- **Menú:** the «Cartrons» category is first, with the card stickers. An unavailable entry shows its reason as a slate
-  chip, «Durant la quina» (never «Esgotat»), its price faded, and its «+» disabled. A tap on it shakes (`refused-tap`)
-  and shows a one-line note under the row for 3 s: «Es torna a vendre quan s'acabi la quina.»
+| The 2026 plan | Cartró normal | Cartró especial |
+|---|---|---|
+| The doors | 15,00 € «Des de la Quina 1» | 5,00 € «Desgraciat i Quina Especial» |
+| Quina N (1–5) on | «Durant la quina» (players), its price and label Quina N+1's | on sale, «Desgraciat i Quina Especial» |
+| After Quina N's Bingo, its Break | Quina N+1's price and label | the same |
+| The Desgraciat on | 7,50 € «Des de la Quina 6» | «Durant la quina» (players), «Només la Quina Especial» |
+| From its last standing, the Descans | 7,50 € «Des de la Quina 6» | 5,00 € «Només la Quina Especial» |
+| Quines 6–9 | as Quines 1–5 | 5,00 € «Només la Quina Especial» |
+| Quina 10 on | «Durant la quina» (players); price and label not sent (comandes keeps 1,50 € «Des de la Quina 10») | on sale |
+| After Quina 10's Bingo | «Ja no es ven» (everyone) | on sale |
+| The Quina Especial on | «Ja no es ven» | «Durant la quina» (players); comandes keeps 5,00 € «Només la Quina Especial» |
+| After its Bingo, the end | «Ja no es ven» | «Ja no es ven» (everyone) |
+
+- **Menú:** the «Cartrons» category comes where the menu puts it: the Quina's categories are exactly «Begudes»,
+  «Menjar», «Cartrons», in that order (D495; the user, 4 Dec: "in barra menu, the category pills should be: Begudes,
+  Menjar, Cartrons"), and the pills and the sections follow comandes's order (the phone no longer puts the cards
+  first). An unavailable entry shows its reason as a slate chip, «Durant la quina» or «Ja no es ven» (never
+  «Esgotat»), its price faded, and its «+» disabled. A tap on it shakes (`refused-tap`); only one off sale to the
+  players for the round (it comes back) shows a one-line note under the row for 3 s: «Es torna a vendre quan s'acabi
+  la quina.»
 - **It changes live:** when the round ends, the menu stream's `menu.entry_updated` makes it available again with the
   coming round's price. The chip fades out, the price ticks to the new one (`total-tick`), and the «+» comes back with
   a pop.
 - **In the cart when it turns unavailable:** the line greys with «Ara no es ven: treu-ho per demanar» and a one-tap
   «Treu-ho». The button disables until it's gone: «Treu el cartró per demanar».
 - **Its price label:** each card entry carries «Des de la Quina N» (comandes ADR 0013; the user's words, 3 Dec), N the
-  first regular Quina the card plays, set by the cloud in the same PATCH as its price (the special card has none until
-  U26 decides its rounds). The Menú row, the product page, the Cistella line and the Order page show it after the
+  first regular Quina the card plays, set by the cloud in the same PATCH as its price; the special card (D81: one card
+  plays the Desgraciat and the Quina Especial; 5 € fixed) names the rounds it still plays, by their screen names
+  (GLOSSARY): «Desgraciat i Quina Especial» before the Desgraciat, «Només la Quina Especial» from its Intro on. The Menú row, the product page, the Cistella line and the Order page show it after the
   card's name, quiet: «Cartró normal · Des de la Quina 3». Each order line sends the label it showed
   (`expectedPriceLabel`), so a label that changed since is refused, never sold at the wrong one (§ 3.4).
 - **A card left in the cart carries on** (the user, 3 Dec: it "carries on to the next Quinas with the new label and
@@ -378,21 +403,23 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ╰────────────────┴─────────────────╯ │
 │ (📍 Ets a la taula B3)              │  ← table chip (stamps in on arrival)
 │ ┌ L'última: Cervesa  [ ↻ Repeteix ] ┐│  ← reorder strip (only with a past order)
-│ (Cartrons)(Begudes)(Cerveses)(Menjar)│  ← category chips, sticky, scroll-spy
+│ (Begudes)(Menjar)(Cartrons)          │  ← category chips, the menu's order (D495), sticky, scroll-spy
+│ BEGUDES                      +18 ⓘ   │
+│ ┌──────────────────────────────────┐ │
+│ │ [🍺] Cervesa  (+18)      3,00 €  │ │
+│ │                       ( − 1 + )  │ │  ← in the cart: the stepper
+│ │ [🍺] Clara    (+18)      3,00 € (+)│ │
+│ │ [🍹] Combinat (+18)   des de 7 € ▸│ │  ← needs choices: «Tria» ▸ Product
+│ └──────────────────────────────────┘ │
+│ MENJAR   …                            │
 │ CARTRONS                              │
 │ ┌──────────────────────────────────┐ │
 │ │ [🎫] Cartró normal · Des de la Quina 3│  ← the price label after the name, quiet
 │ │                          7,50 € (+)│ │
 │ │      (Durant la quina)    faded  ⊘│ │  ← unavailable: reason chip, + disabled
 │ ├──────────────────────────────────┤ │
-│ │ [🎫] Cartró especial     5,00 € (+)│ │
-│ └──────────────────────────────────┘ │
-│ CERVESES                     +18 ⓘ   │
-│ ┌──────────────────────────────────┐ │
-│ │ [🍺] Cervesa  (+18)      3,00 €  │ │
-│ │                       ( − 1 + )  │ │  ← in the cart: the stepper
-│ │ [🍺] Clara    (+18)      3,00 € (+)│ │
-│ │ [🍹] Combinat (+18)   des de 7 € ▸│ │  ← needs choices: «Tria» ▸ Product
+│ │ [🎫] Cartró especial · Desgraciat i Quina Especial│
+│ │                          5,00 € (+)│ │
 │ └──────────────────────────────────┘ │
 │▓╭────────────────────────────────╮▓▓│
 │▓│ (2) CISTELLA            6,00 €  ›│▓▓│  ← cart bar (sticky footer)
@@ -419,7 +446,11 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   - `soldOut`: «Esgotat» chip, the row faded, «+» disabled (a tap: `refused-tap`). A row on sale with no whole pick
     left (every variant's stock item ran out, or a required group's options) reads the same;
   - a product with one variant on a stock item with 5 or fewer left: «Queden 3», as `limited`;
-  - `unavailable`: its `reason` as a slate chip («Durant la quina»), or «Ara no es ven»; faded; disabled.
+  - `unavailable`: its `reason` as a slate chip («Durant la quina», «Ja no es ven»), or «Ara no es ven»; faded;
+    disabled. With `audience: 'customers'` (off sale to the players only, D496) it reads the same: the phone is a
+    customer.
+- **The categories** come in comandes's order (D495: «Begudes», «Menjar», «Cartrons»); the phone reorders nothing.
+  comandes's additive `MenuEntry.tone` (a product's colour family) is read and not used: quina colours nothing by tone.
 - **States:**
 
 | State | What shows |
@@ -506,10 +537,15 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ╭──────────────────────────────────╮ │
 │ │(●) 🪑 Te la portem                │ │  ← RadioCard
 │ │     ╭────────────────────────────╮ │ │
-│ │     │📍 A la taula B3   Canvia › │ │ │  ← destination line: opens the map
+│ │     │📍 A la taula B3   Canvia › │ │ │  ← the location line: opens the map
 │ │     ╰────────────────────────────╯ │ │
 │ │( ) 🍸 A la barra   Et cridem pel núm.│
 │ ╰──────────────────────────────────╯ │
+│   …with «A la barra» picked:          │
+│ │( ) 🪑 Te la portem                │ │
+│ │(●) 🍸 A la barra   Et cridem pel núm.│
+│ │     │📍 Si no vens, te la portem │ │ │  ← the line moves under it (D499): a quiet kicker
+│ │     │   A la taula B3   Canvia › │ │ │     over the table
 │ COM ET CRIDEM? (opcional)            │
 │ ┌──────────────────────────────────┐ │
 │ │ El teu nom                       │ │
@@ -540,17 +576,24 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   Toast isn't needed: «+» on the menu puts it back in one tap.
 - **Com t'ho donem?** (Q12's (a), the user, 1 Dec) Two RadioCards: «Te la portem» (the table icon; chosen first, Q4)
   and «A la barra» («Et cridem pel número», the glass).
-  - **The destination line** is always under «Te la portem», whichever card is picked: a navy piece with the `map-pin`
-    icon and the phone's destination, «A la taula B3 · Canvia ›», a typed place (two lines at most, its box always two lines high),
-    or «Tria on ets ›» with nowhere saved. A tap opens the table map (§ 4.9) stacked over the bar drawer, titled
-    «On t'ho portem?», without «Treu la taula». A pick or a typed place there is the phone's destination too, and
-    the line rolls to it as the map starts to leave (`table-saved`).
-  - With «A la barra» picked the line is dimmed (the piece at 0.55, no press travel: `destination-dim`) and still a
-    button: a tap picks «Te la portem» and opens the map, and its name says so («Te la portem: A la taula B3»).
-    Nothing appears or goes, so nothing moves (the user, 1 Dec: a reserved empty space looked broken). The order
-    button and the missing-pick ring ignore it then.
-  - **Nowhere saved:** the order button reads «Digues on ets» (disabled); a tap on it shakes it (`refused-tap`) and
-    gives the line the red missing-pick ring for 1 s, as `choice-pick`'s missing group, scrolling it into view.
+  - **Every order says where the player is** (D499; the user, 4 Dec: "Always ask"), pickups included: a pickup sends
+    it as its `destination` (comandes 18b3e12), so a member can bring it if the player doesn't come (D497, § 4.7).
+  - **The location line** sits under the card picked: a navy piece with the `map-pin` icon and the phone's saved table
+    or place (Ajustos's, or one typed while ordering), prefilled, so a saved place costs no tap: the order button is
+    the one tap that sends it. Under «Te la portem» it's where the order goes: «A la taula B3 · Canvia ›», or a typed
+    place (two lines at most, its box always two lines high). Under «A la barra» it's where a member brings it if the
+    player doesn't come: «Si no vens, te la portem a la taula B3 · Canvia ›», drawn in two parts so the table never
+    ends in an ellipsis at 360 px (a quiet kicker «Si no vens, te la portem» in the text face over «A la taula B3» or
+    the typed place; the button named with the whole sentence, «Si no vens, te la portem: vora la porta» for a place). With nowhere saved, «Tria on ets ›» under either. A tap opens the table map (§ 4.9) stacked over the bar
+    drawer, titled «On t'ho portem?», without «Treu la taula». A pick or a typed place there is the phone's
+    destination too, and the line rolls to it as the map starts to leave (`table-saved`).
+  - **Picking the other card moves the line** under it (`destination-move`): «A la barra» glides by the line's height
+    (FLIP) while the line fades in at its new place (220 ms cubic-out; at once with reduced motion), so nothing crosses
+    and the page keeps its length. (It replaced 1 Dec's `destination-dim`, the line dimmed under «Te la portem»
+    while «A la barra» was picked: the line now has words for both.)
+  - **Nowhere saved:** the order button reads «Digues on ets» (disabled), for «A la barra» too; a tap on it shakes it
+    (`refused-tap`) and gives the line the red missing-pick ring for 1 s, as `choice-pick`'s missing group, scrolling
+    it into view.
   - «En un altre lloc», «A una taula» and «Canviar taula» are gone: a typed place is the map's «Un altre lloc».
 - **Com et cridem?** A TextField, optional, 20 characters, prefilled with the last name used on this phone.
 - **Com pagues?** One RadioCardGroup, each way to pay one card (the user, 30 Nov: «let the user pick google pay,
@@ -662,6 +705,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 | `ready`, pickup | «Comanda 23» | Llesta ● | «Llesta! Passa a la barra i digues el 23.» | «Avisa'm» hidden (it's here) |
 | `ready`, delivery | | Llesta ● | «Llesta! Te la portaran.» | — |
 | `ready`, every line still to come carried (each line's own `taken`, comandes ADR 0012) | | De camí ● | «De camí: arriba a la taula B3.» | — |
+| `placed` or `ready`, a pickup a member brings instead (D497, below) | | a delivery's: Llesta, De camí, Lliurada | «Te la portem a la taula B3.» / «No t'hem vist: te la portem a la taula B3.» | — |
 | `handedOver` | | all ✓ | «Lliurada.» / «Recollida.» | «Repeteix»; «Afegeix el cartró», a link under the card's line (§ 3.11) |
 | `cancelled` | | greyed, stamped | «Cancel·lada. L'has cancel·lada tu.» or «La barra diu: …» | «Torna a demanar» |
 | `expired` | | greyed | «Caducada. No s'ha pagat a temps. No t'hem cobrat res.» | «Torna a demanar» |
@@ -696,6 +740,22 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   out. While a payment is confirmed but the number hasn't come, the disc shows «··» rolling.
 - **The screen stays on** while this page shows an open order and the app is visible **(Q7)** (`keepScreenOn`, the
   same helper as the game's).
+- **A pickup a member brings instead** (D497; comandes ADR 0014, 18b3e12: a member's «Portar-la», `POST …/bring`,
+  turns the pickup into a delivery to where the player said they'd be, `handover.fromPickup`, announced as
+  `order.updated` with `change.type` `order.handover_changed`). The user, 4 Dec: "in case he doesnt come, we can bring
+  to him … and also in case we directly want to bring it to him without prompting him to come". From then on the
+  order is a delivery (its steps «Rebuda · Llesta · De camí · Lliurada»), and wherever it shows it says so in
+  comandes's words (packages/comandes `broughtAfterWaiting`, the same rule as comandes's customer app): «Te la portem a
+  la taula B3» (or «Te la portem: vora la porta»), and **«No t'hem vist: te la portem a la taula B3»** only when
+  something of it had waited ready a minute or more before the switch without being collected (a pickup brought
+  straight away never blames the player, nor a part they did collect). Where:
+  - the Order page's status line («Te la portem a la taula B3.»), or, in parts, the sub-line in place of the
+    delivery's «Arriba a la taula B3.» / «T'ho portaran.» («No t'hem vist: te la portem a la taula B3. Es prepara:
+    Bikini.»); «Ara»'s card shows the same;
+  - the drawers' banner and the pill's name (§ 5.2), in place of «T'ho portaran» / «Arriba a la taula B3»;
+  - the pill's own info alert `brought` (§ 5.3): «Te la portem», «A la taula B3» / «No t'hem vist: a la taula B3»;
+  - a push that rings once (§ 9).
+  Once the order is handed over or cancelled the words go (the status line says «Lliurada.» as any delivery's).
 
 ### 4.7.1 An order that comes in parts (comandes ADR 0010, 3 Dec)
 
@@ -967,9 +1027,9 @@ banner's «Veure ›», a push), or Comandes's list (it shows every order: the �
 waits, also for a cancelled order, which leaves no order open). The bar drawer on Menú, the Cistella or a product page
 isn't looking (the banner is there; the alert keeps ringing). It also **ends by itself** when the order stops asking,
 read from the order as it is (`stillAsks`: the handover kind and the lines' stages, never the event's name): a member
-takes the ready lines to the player, the bar turns the pickup into a delivery (comandes's coming `handover_changed`), it's
-handed over, cancelled, or a station undoes «ready». The new state then opens as info («De camí: Estrella»; a pickup made
-a delivery says the delivery's «Llest … T'ho portaran» until comandes's words for it come).
+takes the ready lines to the player, a member turns the pickup into a delivery (comandes's `order.handover_changed`,
+D497), it's handed over, cancelled, or a station undoes «ready». The new state then opens as info («De camí: Estrella»;
+a pickup made a delivery opens the `brought` alert, «Te la portem» · «No t'hem vist: a la taula B3», § 5.3).
 
 **Several alerts.** One at a time, the oldest first; the others wait, and a small paper **«+1»** sits on the sticker's
 lower end edge (Londrina, 24 px; «+2»…), with «Hi ha un altre avís.» in the name. When the open one ends, the next one
@@ -1051,7 +1111,8 @@ sentence. The sound and the buzz come **only with an event**, never on their own
 | `pickupPartReady` | Part of a pickup is ready, the rest still made | Attention | `partReady`, the same doorbell, shorter: 988, 0, 0.09 · 784, 0.10, 0.10 (200 ms) | 40-80-120, the doorbell, shorter |
 | `cancelled` | The bar cancelled or rejected it, or removed every line | Attention | `orderGone`, a low double knock: 392 triangle sagging to 294, 0, 0.06 · the same, 0.11, 0.07 (180 ms) | 60-90-60, a double knock |
 | `deliveryReady` | Something ready that a member will bring (the whole or a part) | Info | `deliveryReady`, one soft bell: 1175 with its octave, 0, 0.16 (160 ms) | 30, one light tap |
-| `onItsWay` | A member took it (a delivery, or a pickup the bar brings) | Info | `onTheWay`, a rising two-note chime: 880 with its octave, 0, 0.07 · 1319 the same, 0.07, 0.12 (190 ms) | 20-60-20, two quick taps |
+| `onItsWay` | A member took it (a delivery) | Info | `onTheWay`, a rising two-note chime: 880 with its octave, 0, 0.07 · 1319 the same, 0.07, 0.12 (190 ms) | 20-60-20, two quick taps |
+| `brought` | A member turned the pickup into a delivery to the player (D497; with what they took at once, one event). Its alert: «Te la portem», sub «A la taula B3», or «No t'hem vist: a la taula B3» when it had waited ready (§ 4.7) | Info | `pickupBrought`, the chime turned round, it comes to you: 1319 with its octave, 0, 0.06 · 880, 0.06, 0.06 · 1319, 0.12, 0.11 (230 ms) | 30-60-30, two firmer taps |
 | `partHandedOver` | A part is the player's, more to come | Info | `handedOver`, the soft blip: 880, 0, 0.04 (40 ms) | None: the phone is often face down while they take the glass (§ 4.7.1) |
 | `handedOver` | All of it is the player's | No alert (the ✓ 3 s) | None: the ✓ says it, with the player at the bar (§ 4.7.1) | None |
 | `backToMaking` | A station undid «ready» | Info | `backToMaking`, two soft falling notes: 784 triangle, 0, 0.07 · 659 triangle, 0.07, 0.10 (170 ms) | 50-100-20, a longer tap, then a short one |
@@ -1264,6 +1325,13 @@ its product page and its lines on the Order page (§ 4.7).
   product); with no number yet, «La teva comanda» for «La 23». The tables below use the product names of before line
   names. The cloud decides from the order it reads (with the `csk_`), each webhook's `data.change` routing it
   (`order.payment_updated` alone is skipped), and «De camí» from each line's own `taken` (ADR 0012), never the order's.
+- **A pickup a member brings instead** (D497, comandes ADR 0014; the user, 4 Dec: "the actions/notifications to mark
+  that we're bringing it"): it rings once, `brought` in packages/protocol/order-push.ts, with the order's tag, so it
+  replaces the order's last notification («La 23 és llesta!» on Android). «No t'hem vist» only by comandes's rule
+  (packages/comandes `broughtAfterWaiting`): something of it had waited ready a minute or more; read from the order's
+  lines, so a webhook the cloud couldn't match with the order never says it. The table or place is the news here, so
+  this push names it (no other push does). comandes's own planner skips the take made with the switch in the same
+  way.
 
 | Event | Push | Title | Body | Ring |
 |---|---|---|---|---|
@@ -1280,6 +1348,10 @@ its product page and its lines on the Order page (§ 4.7).
 | The same, while another part is still ready or with the player | quiet replace with what still holds | (that row's words) | | quiet |
 | The last part handed over (the whole order) | **no push**: the page closes the notification | — | — | — |
 | Cancelled or rejected | yes | La 23 s'ha cancel·lat | Obre-la per veure-ho | ring |
+| A pickup a member brings instead (D497: `order.handover_changed`), brought straight away | yes, once | La 23: te la portem | A la taula B3. (a typed place as typed: «Vora la porta.») | ring |
+| The same, after something of it waited ready a minute or more | yes, once | La 23: te la portem | No t'hem vist: a la taula B3. («No t'hem vist. Vora la porta.») | ring |
+| What the member took as they switched it (`take`, the same moment) | **no push**: «Te la portem» said it | — | — | — |
+| A brought pickup: a part a member takes later | as a delivery's | La 23: de camí | Cervesa. Bikini: després. | ring |
 | The order can't be read (comandes down): a delivery taken while only a part is ready | yes | La 23: de camí | Una part arriba ara. La resta, després. | ring |
 
 - **Why no push on the last handover:** every subscription is `userVisibleOnly`, so a push must show something
@@ -1513,11 +1585,13 @@ label, `{x}` an amount.
 | `deliver` | Te la portem | RadioCard (Q12's (a)) |
 | `atTable(t)` | A la taula {t} | Its destination line, a table saved |
 | `pickWhere` | Tria on ets | Its destination line, nowhere saved |
-| `deliverTo(where)` | Te la portem: {where} | The dimmed line's name with «A la barra» picked (a tap picks «Te la portem») |
 | `edit` | Canvia | Its destination line, beside the chevron |
 | `atBar` | A la barra | RadioCard |
 | `atBarSub` | Et cridem pel número | Its sub |
-| `placeNeeded` | Digues on ets | The order button with «Te la portem» and nowhere saved |
+| `ifNotComingTable(t)` | Si no vens, te la portem a la taula {t} | The location line under «A la barra» (D499) |
+| `ifNotComingPlace(place)` | Si no vens, te la portem: {place} | The same, a typed place |
+| `ifNotComing` | Si no vens, te la portem | The line's kicker over the table or place (the two above are its name) |
+| `placeNeeded` | Digues on ets | The order button with nowhere saved («Te la portem» and «A la barra» alike, D499) |
 | `nameTitle` | Com et cridem? | Section |
 | `nameOptional` | opcional | Beside it |
 | `namePlaceholder` | El teu nom | The field |
@@ -1664,6 +1738,10 @@ label, `{x}` an amount.
 | `pillSayNumber(n)`, `pillSubPickup` | Passa a la barra i digues {theNumber(n)} · Passa a la barra | Something to collect (no number yet: the second) |
 | `pillBrought` | T'ho portaran | Something a member will bring |
 | `pillArrivesTable(t)`, `pillArrives` | Arriba a la taula {t} · Arriba ara | On its way (a table; a place typed in) |
+| `broughtTable(t)`, `broughtPlace(place)` | Te la portem a la taula {t} · Te la portem: {place} | A pickup a member brings (D497): the Order page, «Ara», the banner, the pill's name |
+| `missedTable(t)`, `missedPlace(place)` | No t'hem vist: te la portem a la taula {t} · No t'hem vist. Te la portem: {place} | The same after it waited ready a minute (comandes's rule) |
+| `broughtTitle` | Te la portem | The `brought` alert's headline |
+| `broughtWhereTable(t, missed)`, `broughtWherePlace(place, missed)` | A la taula {t} · No t'hem vist: a la taula {t} · {Place} · No t'hem vist. {Place} | Its sub-line |
 | `pillLater(names)` | {names}, després | After the news, what's still made («T'ho portaran · Bikini, després») |
 | `pillCancelled(n)`, `pillCancelledPending` | Comanda {n} cancel·lada · Comanda cancel·lada | A cancel's headline |
 | `pillBarSays(reason)`, `pillCancelledSub` | La barra diu: {reason} · Toca-la per veure-ho | Its sub-line (with no reason, the second) |
@@ -1695,6 +1773,10 @@ label, `{x}` an amount.
 | `pushTakenBody` | Arriba ara | The «de camí» push's body |
 | `pushPreparingTitle(n)` | La {n} encara no és llesta | A «llesta» undone by the bar |
 | `pushPreparingBody` | T'avisarem quan ho sigui | Its body |
+| `pushBroughtTitle(n)` | La {n}: te la portem | A pickup a member brings (D497), rings once |
+| `pushBroughtTable(t, missed)` | A la taula {t}. · No t'hem vist: a la taula {t}. | Its body |
+| `pushBroughtPlace(place, missed)` | {Place}. · No t'hem vist. {Place}. | Its body, a typed place |
+| `pushBroughtSomewhere` | On ens has dit. | Its body when the cloud can't name where (a destination of a kind it doesn't know) |
 | `tableRow` | La teva taula | Ajustos's row |
 | `tableNone` | Cap | Its value with no table |
 | `tablePickerTitle` | La teva taula | The table map's title from Ajustos |
@@ -1749,19 +1831,26 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   come), headed «La resta» with what's missing beside it («Falta 1 Bikini»; it said «Ja tens 2 de 3» until the user's
   3 Dec review). (b) A segmented stepper, one short row per line. The
   build uses (a): the agreed board's steps stay, and a bar order has 1–4 lines whose sections already say where each
-  is.
+  is. **Answered (a), as built** (D498; the user, 4 Dec: "q13-17 recommended").
 - **Q14 · «Tingues el DNI a punt.» on a whole order.** (a) Only on an order in parts, with the part that has alcohol
   (§ 4.7.1). (b) Also on a whole order with alcohol, on its way or ready to collect. **Answered: neither** (the user, 3
   Dec): the line is gone everywhere, and so is the product page's «Et podem demanar el DNI.»; alcohol lines on the
   Order page carry the «+18» chip instead (§ 4.7). In their words: "it sounds as if we dont trust our customers, and we dont want their DNI. simply they should have the +18 icon in the order screen, and if the waiter thinks is under age, the waiter will ask for it".
 - **Q15 · Small button labels.** Every button's label is Londrina capitals (D96), small ones too («TRIA», «AFEGEIX»,
   «REPETEIX»), while the user's 3 Dec rule keeps Londrina off small text (§ 1.8). (a) Buttons keep Londrina (built). (b)
-  Small buttons use the text face, which changes button.css in every app.
+  Small buttons use the text face, which changes button.css in every app. **Answered (a), as built** (D498): D96 stands
+  beside D479.
 - **Q16 · The two remaining age lines.** The Menú's «+18 · No venem alcohol a menors.» and a removed line's «Treta: no
   s'ha pogut comprovar l'edat». (a) Keep both (built): the first states the law, the second explains a removal that
-  already happened. (b) Only «+18» marks: drop the Menú line and word the removal «Treta per la barra».
+  already happened. (b) Only «+18» marks: drop the Menú line and word the removal «Treta per la barra». **Answered (a),
+  as built** (D498).
 - **Q17 · The carried-over card's note.** «El teu cartró ara és des de la Quina 4, i costa menys.» on the Cistella line.
-  (a) It stays until the order (built; the highlight fades in 4 s). (b) It fades after a few seconds.
+  (a) It stays until the order (built; the highlight fades in 4 s). (b) It fades after a few seconds. **Answered (a), as
+  built** (D498).
+- **Q18 · Asking where the player is on every order (U294).** (a) Always: the Cistella asks the location on every
+  order, pickups included, prefilled from the phone's table or place, required when it has none. (b) Only for «Te la
+  portem». **Answered (a)** (D499; the user, 4 Dec: "Always ask"): built in § 4.5 (the location line under the card
+  picked; «Si no vens, te la portem a la taula B3» under «A la barra»), sent as the pickup's `destination` (D497).
 
 ## 15. Assumptions to confirm with comandes-98
 

@@ -140,6 +140,8 @@ export const REFUND_ROUTES = ['stripe', 'cashBox', 'externalTerminal'] as const;
 export const PAYMENT_STATES = ['nothingDue', 'unpaid', 'partlyPaid', 'paid'] as const;
 export const AVAILABILITY_KINDS = ['available', 'soldOut', 'limited', 'unavailable'] as const;
 export const SOLD_OUT_CAUSES = ['stock', 'manual'] as const;
+/** Whom an `unavailable` entry is off sale to (comandes 18b3e12): `customers` only; absent, everyone. */
+export const AVAILABILITY_AUDIENCES = ['customers'] as const;
 export const ILLUSTRATION_MEDIA_TYPES = ['image/svg+xml', 'image/png', 'image/webp'] as const;
 export const READY_BOARD_CHANGES = ['preparing', 'ready', 'gone'] as const;
 /** A category's colour family, matching comandes's theme tokens `--cat-*`. */
@@ -257,13 +259,18 @@ export type Illustration = z.infer<typeof IllustrationSchema>;
 /**
  * Whether an entry can be ordered now. `soldOut` shows as «Esgotat»; `unavailable` means not on sale right now (a
  * card type during its own round, D403) and never shows as «Esgotat»; `unknown` is a kind this client doesn't know,
- * which isn't offered.
+ * which isn't offered. An `unavailable` with `audience: 'customers'` is off sale to customers only (members still
+ * sell it, D496): a phone, being a customer, reads it as unavailable all the same.
  */
 export const AvailabilitySchema = z.union([
   z.object({ kind: z.literal('available') }),
   z.object({ kind: z.literal('soldOut'), cause: openEnum(SOLD_OUT_CAUSES) }),
   z.object({ kind: z.literal('limited'), remaining: Positive }),
-  z.object({ kind: z.literal('unavailable'), reason: z.exactOptional(Text) }),
+  z.object({
+    kind: z.literal('unavailable'),
+    reason: z.exactOptional(Text),
+    audience: z.exactOptional(openEnum(AVAILABILITY_AUDIENCES)),
+  }),
   unknownKind(AVAILABILITY_KINDS),
 ]);
 export type Availability = z.infer<typeof AvailabilitySchema>;
@@ -380,6 +387,8 @@ export const MenuEntrySchema = z.object({
    * is next to the name. Absent: no label.
    */
   priceLabel: z.exactOptional(Text),
+  /** The product's own colour family, else its category's. quina doesn't colour by tone: read, not used. */
+  tone: z.exactOptional(openEnum(CATEGORY_TONES)),
   updatedAt: Timestamp,
 });
 export type MenuEntry = z.infer<typeof MenuEntrySchema>;
@@ -514,10 +523,22 @@ export const DeliveryDestinationSchema = z.union([
 ]);
 export type DeliveryDestination = z.infer<typeof DeliveryDestinationSchema>;
 
-/** How the customer gets the order: pickup at the bar once ready, delivery by a member, or on the spot (members). */
+/** The member who brought a pickup to the customer instead (`POST …/bring`, comandes ADR 0014), and when. */
+export const FromPickupSchema = z.object({ memberId: Id, at: Timestamp });
+export type FromPickup = z.infer<typeof FromPickupSchema>;
+
+/**
+ * How the customer gets the order: pickup at the bar once ready (with where they'll be, if they said: a member brings
+ * it there if they don't come, ADR 0014), delivery by a member (`fromPickup` when it was a pickup brought instead), or
+ * on the spot (members).
+ */
 export const HandoverSchema = z.union([
-  z.object({ kind: z.literal('pickup') }),
-  z.object({ kind: z.literal('delivery'), destination: DeliveryDestinationSchema }),
+  z.object({ kind: z.literal('pickup'), destination: z.exactOptional(DeliveryDestinationSchema) }),
+  z.object({
+    kind: z.literal('delivery'),
+    destination: DeliveryDestinationSchema,
+    fromPickup: z.exactOptional(FromPickupSchema),
+  }),
   z.object({ kind: z.literal('onTheSpot') }),
   unknownKind(HANDOVER_KINDS),
 ]);
@@ -871,16 +892,20 @@ export const OrderLineInputSchema = z.object({
 });
 export type OrderLineInput = z.infer<typeof OrderLineInputSchema>;
 
-/** A customer's handover: pickup, or a delivery to a table id (from the table link, D406) or a place typed in. */
+/** Where the customer is: a table id (from the table link, D406, or the venue map) or a place typed in. */
+export const DestinationInputSchema = z.union([
+  z.object({ kind: z.literal('table'), tableId: TableId }),
+  z.object({ kind: z.literal('place'), place: text(LIMITS.place) }),
+]);
+export type DestinationInput = z.infer<typeof DestinationInputSchema>;
+
+/**
+ * A customer's handover: a pickup, with where they'll be (D499: the player always says; a member brings it there if
+ * they don't come, ADR 0014), or a delivery there.
+ */
 export const HandoverInputSchema = z.union([
-  z.object({ kind: z.literal('pickup') }),
-  z.object({
-    kind: z.literal('delivery'),
-    destination: z.union([
-      z.object({ kind: z.literal('table'), tableId: TableId }),
-      z.object({ kind: z.literal('place'), place: text(LIMITS.place) }),
-    ]),
-  }),
+  z.object({ kind: z.literal('pickup'), destination: z.exactOptional(DestinationInputSchema) }),
+  z.object({ kind: z.literal('delivery'), destination: DestinationInputSchema }),
 ]);
 export type HandoverInput = z.infer<typeof HandoverInputSchema>;
 
@@ -902,7 +927,12 @@ export const AvailabilityInputSchema = z.union([
   z.object({ kind: z.literal('soldOut') }),
   /** 0 makes it sold out (cause `stock`). */
   z.object({ kind: z.literal('limited'), remaining: z.int().check(z.gte(0), z.lte(100_000)) }),
-  z.object({ kind: z.literal('unavailable'), reason: z.exactOptional(text(LIMITS.unavailableReason)) }),
+  /** `audience: 'customers'`: off sale to customers only (D496, «Durant la quina»); absent, to everyone. */
+  z.object({
+    kind: z.literal('unavailable'),
+    reason: z.exactOptional(text(LIMITS.unavailableReason)),
+    audience: z.exactOptional(z.enum(AVAILABILITY_AUDIENCES)),
+  }),
 ]);
 export type AvailabilityInput = z.infer<typeof AvailabilityInputSchema>;
 
@@ -1240,6 +1270,7 @@ export const EVENT_LOG_TYPES = [
   'order.ready',
   'order.unready',
   'order.taken',
+  'order.handover_changed',
   'order.lines_handed_over',
   'order.handed_over',
   'order.cancelled',

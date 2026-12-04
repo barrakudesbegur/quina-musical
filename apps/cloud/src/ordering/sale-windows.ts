@@ -3,17 +3,22 @@
 // reading of the rule: room.ts sends what it gives to comandes's card entries (D401), so cards ordered from a phone, sold
 // at the bar and sold between the tables all follow it (D403: "it covers every sale").
 //
-// The rule (D403, the user's "cards cannot be sold during rounds, except if the card type is from a different round"):
-// - while a round is being played, the card type it plays is `unavailable` («Durant la quina»); another type sells;
+// The rule (D403, the user's "cards cannot be sold during rounds, except if the card type is from a different round",
+// amended by D496: "they cannot be purchased when a round of that type is being played and, of course, after the last
+// round of its kind … the staff can sell it any moment"):
+// - while a round is being played, the card type it plays is `unavailable` («Durant la quina») to customers only
+//   (`audience: 'customers'`: the players' phones; comandes's members sell it as available); another type sells;
 // - otherwise a type sells at the coming round's price (D61, protocol roundCardPrice); before the night, Quina 1's;
 // - a type no round from the coming one on plays is off sale: normal cards after Quina 10, the especial card once the
 //   Especial has started (D192's order: Quines 1–5, the Desgraciat, the Descans, Quines 6–10, the Especial);
 // - after the night (the end screen), both are off sale.
+// Off sale for good (no round left, or after the night) is off sale to everyone, staff included: a card is useless then.
 // With its price goes its price label (comandes ADR 0013, the user's wording): «Des de la Quina N», N the first regular
 // Quina the card plays from the round its price is for, so phones and the bar see why a normal card costs less as the
-// night goes on. A fixed price (the especial card) has none: the label takes it off (null) until U26 says its rounds.
+// night goes on. A fixed price (the especial card, D81: one card plays the Desgraciat and the Quina Especial) names the
+// rounds it still plays instead: «Desgraciat i Quina Especial», then «Només la Quina Especial».
 import { defaultCardType, roundCardPrice, roundCardType, type CardTypePrice, type GamePlan, type GameRecord, type RoundKind } from '@quina/protocol';
-import { PRICE_LABEL, SALE_REASONS } from './strings.ts';
+import { PRICE_LABEL, ROUND_NAMES, SALE_REASONS, type RoundName } from './strings.ts';
 
 /**
  * Where the Game stands for card sales: a round being played, between rounds with the coming round's number, or after the
@@ -86,8 +91,11 @@ function roundWon(record: GameRecord, round: number): boolean {
 /** How a type stands: on sale; `playing`, a round of it is being played; `noRoundsLeft`, no round from the coming one on plays it; `over`, after the night. */
 export type SaleWhy = 'onSale' | 'playing' | 'noRoundsLeft' | 'over';
 
-/** comandes's availability for a card entry (its domain.md › Menu entry), as far as quina sets it. */
-export type SaleAvailability = { kind: 'available' } | { kind: 'unavailable'; reason: string };
+/**
+ * comandes's availability for a card entry (its domain.md › Menu entry), as far as quina sets it. `audience: 'customers'`:
+ * off sale to the players' phones only (D496); without it, to everyone.
+ */
+export type SaleAvailability = { kind: 'available' } | { kind: 'unavailable'; reason: string; audience?: 'customers' };
 
 export interface SaleWindow {
   /** The card type (a card-types.json id). */
@@ -138,17 +146,48 @@ function windowOf(cardType: string, moment: SaleMoment, plan: Pick<GamePlan, 'ro
   const priceCents = priceRound !== null && price ? roundCardPrice(plan, priceRound, price) : null;
   const priceLabel = priceRound !== null && priceCents !== null ? labelOf(plan, priceRound, cardType, price) : null;
   if (moment.kind === 'playing' && moment.cardType === cardType) {
-    return { cardType, why: 'playing', availability: unavailable(SALE_REASONS.playing), priceRound, priceCents, priceLabel };
+    return { cardType, why: 'playing', availability: { kind: 'unavailable', reason: SALE_REASONS.playing, audience: 'customers' }, priceRound, priceCents, priceLabel };
   }
   if (!left) return { cardType, why: 'noRoundsLeft', availability: unavailable(SALE_REASONS.offSale), ...none };
   return { cardType, why: 'onSale', availability: { kind: 'available' }, priceRound, priceCents, priceLabel };
 }
 
-/** A price's label: «Des de la Quina N» for a price by the regular rounds (the default rule), none for a fixed one. */
+/**
+ * A price's label: «Des de la Quina N» for a price by the regular rounds (the default rule); for a fixed one, the rounds
+ * the card still plays (fixedLabel). At most 40 characters (comandes's LIMITS.priceLabel): a longer one is none.
+ */
 function labelOf(plan: Pick<GamePlan, 'rounds'>, priceRound: number, cardType: string, price: CardTypePrice | null): string | null {
-  if (price?.priceRule === 'fixed') return null;
+  if (price?.priceRule === 'fixed') return fixedLabel(plan, priceRound, cardType);
   const quina = regularQuinaFrom(plan, priceRound, cardType);
   return quina === null ? null : PRICE_LABEL.fromQuina(quina);
+}
+
+/** The longest label comandes takes (its LIMITS.priceLabel). */
+const MAX_PRICE_LABEL = 40;
+
+/**
+ * A fixed-price card's label: the rounds of `cardType` from round `from` on, by their screen names, in the plan's order
+ * (D81: the 2026 special card, «Desgraciat i Quina Especial» before the Desgraciat, «Només la Quina Especial» after it).
+ * None with no round left, or when the names don't fit.
+ */
+export function fixedLabel(plan: Pick<GamePlan, 'rounds'>, from: number, cardType: string): string | null {
+  const rounds = plan.rounds.filter((r) => r.number >= from && roundCardType(r) === cardType).sort((a, b) => a.number - b.number);
+  if (rounds.length === 0) return null;
+  const label = PRICE_LABEL.plays(rounds.map((r) => roundName(plan, r)));
+  return label.length <= MAX_PRICE_LABEL ? label : null;
+}
+
+function roundName(plan: Pick<GamePlan, 'rounds'>, round: Pick<GamePlan['rounds'][number], 'number' | 'kind'>): RoundName {
+  switch (round.kind) {
+    case 'desgraciat':
+      return ROUND_NAMES.desgraciat;
+    case 'special':
+      return ROUND_NAMES.special;
+    case 'normal':
+      return ROUND_NAMES.normal(1 + plan.rounds.filter((r) => r.kind === 'normal' && r.number < round.number).length);
+    default:
+      return round.kind satisfies never;
+  }
 }
 
 /**

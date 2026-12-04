@@ -121,7 +121,9 @@ describe('the cloud against the local comandes', () => {
     const show = (entry: MenuEntry | undefined): string => {
       if (entry === undefined) return 'missing';
       const price = entry.variants.map((v) => v.priceCents).join('/');
-      return entry.availability.kind === 'unavailable' ? `${price} unavailable: ${entry.availability.reason ?? ''}` : `${price} ${entry.availability.kind}`;
+      if (entry.availability.kind !== 'unavailable') return `${price} ${entry.availability.kind}`;
+      const to = entry.availability.audience === 'customers' ? ' (players)' : '';
+      return `${price} unavailable${to}: ${entry.availability.reason ?? ''}`;
     };
     return {
       normal: show(menu.value.entries.find((e) => e.id === SEED.cards.normal.entryId)),
@@ -170,7 +172,7 @@ describe('the cloud against the local comandes', () => {
       await laptop.upload(builder.entries.slice(at.get('doors'), at.get('intro 1')));
       await until('normal cards off sale at the mock', async () => ((await cardEntries()).normal.includes('unavailable') ? true : null));
       await synced();
-      assert.deepEqual(await cardEntries(), { normal: '1350 unavailable: Durant la quina', especial: '500 available' });
+      assert.deepEqual(await cardEntries(), { normal: '1350 unavailable (players): Durant la quina', especial: '500 available' });
 
       // Its Bingo: on sale again, at the next price.
       await laptop.upload(builder.entries.slice(at.get('intro 1'), at.get('won 1')));

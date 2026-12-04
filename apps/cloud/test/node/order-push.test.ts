@@ -66,6 +66,20 @@ describe('buildOrderPush', () => {
     assert.deepEqual(text({ status: 'partReady', number: null, parts }), ['La teva comanda: passa a recollir', "Cervesa. Bikini: t'avisarem."]);
   });
 
+  it('says a pickup a member brings (D497): where to, and «No t’hem vist» only when it had waited', () => {
+    const text = (input: Partial<OrderPushInput>) => {
+      const { title, body, renotify, tag } = buildOrderPush({ ...base, status: 'brought', handover: 'delivery', ...input }, ORIGIN, '26').notification;
+      return [title, body, renotify, tag];
+    };
+    const B3 = { kind: 'table', label: 'B3' } as const;
+    assert.deepEqual(text({ number: 23, brought: { to: B3, missed: false } }), ['La 23: te la portem', 'A la taula B3.', true, 'order-ord_01JABC']);
+    assert.deepEqual(text({ number: 23, brought: { to: B3, missed: true } }), ['La 23: te la portem', "No t'hem vist: a la taula B3.", true, 'order-ord_01JABC']);
+    assert.deepEqual(text({ number: 23, brought: { to: { kind: 'place', place: 'vora la porta' }, missed: false } }).slice(0, 2), ['La 23: te la portem', 'Vora la porta.']);
+    assert.deepEqual(text({ number: 23, brought: { to: { kind: 'place', place: 'Al fons!' }, missed: true } }).slice(0, 2), ['La 23: te la portem', "No t'hem vist. Al fons!"]);
+    assert.deepEqual(text({ number: null, brought: { to: null, missed: false } }).slice(0, 2), ['La teva comanda: te la portem', 'On ens has dit.']);
+    assert.equal(readOrderPush(buildOrderPush({ ...base, status: 'brought', brought: { to: B3, missed: false } }, ORIGIN, '26'))?.notification.data.status, 'brought');
+  });
+
   it('rings (renotify) or updates quietly (no renotify, silent), with the same tag', () => {
     const quiet = buildOrderPush({ ...base, status: 'partWithYou', ring: false, parts: { now: [], later: ['Bikini'] } }, ORIGIN, '26').notification;
     assert.deepEqual([quiet.renotify, quiet.silent, quiet.tag], [false, true, 'order-ord_01JABC']);

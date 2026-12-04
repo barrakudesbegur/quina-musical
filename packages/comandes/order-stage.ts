@@ -5,7 +5,7 @@
  * «De camí»: a line's own `taken`, never the order's copy. A line handed over keeps `taken` as who brought it, so read
  * `lineStage`, never `line.taken` alone. Pure.
  */
-import type { Order, OrderLine, Taken } from './schemas.ts';
+import type { Handover, Order, OrderLine, Taken } from './schemas.ts';
 
 type KnownLine = Exclude<OrderLine, { readonly kind: 'unknown' }>;
 type Lines = Pick<Order, 'status'> & { readonly lines: readonly OrderLine[] };
@@ -90,5 +90,27 @@ export function withTakenLines<L extends OrderLine>(
   if (taken === undefined || order.lines.some((line) => isKnown(line) && line.taken !== undefined)) return order.lines;
   return order.lines.map((line) =>
     isKnown(line) && line.removed === undefined && !isLineHandedOver(order, line) && isLineReady(line) ? { ...line, taken } : line,
+  );
+}
+
+/** How long a line must have waited ready before a brought pickup reads «No t'hem vist» (comandes's `MISSED_AFTER_MS`). */
+export const MISSED_AFTER_MS = 60 * 1000;
+
+/**
+ * Whether a pickup was brought after something of it had waited ready to be collected (comandes ADR 0014, its
+ * `broughtAfterWaiting` at 18b3e12): «No t'hem vist: te la portem a …». At least a minute, so a pickup brought
+ * straight away isn't blamed on the customer, even with a line that was ready the moment it was placed (a card). A part
+ * they did collect doesn't count. False for any order that wasn't a pickup brought.
+ */
+export function broughtAfterWaiting(order: { readonly handover: Handover; readonly lines: readonly OrderLine[] }): boolean {
+  if (order.handover.kind !== 'delivery' || order.handover.fromPickup === undefined) return false;
+  const switchedAt = Date.parse(order.handover.fromPickup.at);
+  return order.lines.some(
+    (line) =>
+      isKnown(line) &&
+      line.removed === undefined &&
+      line.readyAt !== undefined &&
+      (line.handedOver === undefined || Date.parse(line.handedOver.at) >= switchedAt) &&
+      switchedAt - Date.parse(line.readyAt) >= MISSED_AFTER_MS,
   );
 }

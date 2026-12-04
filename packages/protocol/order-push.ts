@@ -3,7 +3,8 @@
 // (comandes names the customer of each order), so whoever registered a customer id gets these: a push says the order's
 // number, where it is and, for an order that arrives in parts (comandes ADR 0010), what is in each part by its lines'
 // names, counted («2 Estrelles i Bikini de pernil», «Estrella i 2 més»: comandes's line names, ADR 0011, never anyone's
-// name), and nothing else (no reason, no table, no amounts, no name). The ids in `data` only route the tap; they open nothing without that customer's token.
+// name), and nothing else (no reason, no amounts, no name; the table or place only when a member brings a pickup to it,
+// D497, where it is the news). The ids in `data` only route the tap; they open nothing without that customer's token.
 // The phone shows the rest from comandes itself. Its words are the UX spec's (apps/player/ordering/UX.md § 9, § 13.8,
 // and § 13.7's in-app texts), short.
 //
@@ -34,9 +35,15 @@ export type OrderPushStatus =
   /** A delivery in parts: a member is bringing a part, the rest comes later. */
   | 'partOnItsWay'
   /** A part is in the player's hands, the rest still to come (a quiet update of the order's notification). */
-  | 'partWithYou';
+  | 'partWithYou'
+  /**
+   * A pickup a member brings to the player instead (D497, comandes ADR 0014: `order.handover_changed`): «La 23: te la
+   * portem», where to, and «No t'hem vist» when something of it had waited ready a minute (comandes's
+   * `broughtAfterWaiting`).
+   */
+  | 'brought';
 
-export const ORDER_PUSH_STATUSES: readonly OrderPushStatus[] = Object.freeze(['ready', 'onItsWay', 'cancelled', 'preparing', 'partReady', 'partOnItsWay', 'partWithYou']);
+export const ORDER_PUSH_STATUSES: readonly OrderPushStatus[] = Object.freeze(['ready', 'onItsWay', 'cancelled', 'preparing', 'partReady', 'partOnItsWay', 'partWithYou', 'brought']);
 
 /** «La 12», or «La teva comanda» (UX.md's `orderTitlePending`) while it has no number. */
 function theOrder(number: number | null): string {
@@ -96,7 +103,31 @@ export const ORDER_PUSH_STRINGS = Object.freeze({
   pushPartWithYouPickup: (later: string) => `${later}: t'avisarem.`,
   /** «Bikini: després.» (a delivery: a member brings it) */
   pushPartWithYouDelivery: (later: string) => `${later}: després.`,
+  // A pickup a member brings instead (D497, comandes ADR 0014). The where is a table («a la taula B3») or the place as
+  // the player typed it; «No t'hem vist» only when it had waited ready (comandes's rule, never for one brought at once).
+  /** «La 23: te la portem». */
+  pushBroughtTitle: (number: number | null) => `${theOrder(number)}: te la portem`,
+  /** «A la taula B3.», or «No t'hem vist: a la taula B3.» */
+  pushBroughtTable: (table: string, missed: boolean) => `${missed ? "No t'hem vist: a" : 'A'} la taula ${table}.`,
+  /** A typed place, as typed: «Vora la porta.», or «No t'hem vist. Vora la porta.» */
+  pushBroughtPlace: (place: string, missed: boolean) => `${missed ? "No t'hem vist. " : ''}${upperFirst(place)}${/[.!?…]$/u.test(place) ? '' : '.'}`,
+  /** Where to, unknown (the cloud read only the webhook's summary of a place it can't name): the title says it all. */
+  pushBroughtSomewhere: 'On ens has dit.',
 });
+
+/** A typed place at the start of a sentence: «vora la porta» → «Vora la porta». */
+function upperFirst(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('ca') + text.slice(1);
+}
+
+/** Where a brought pickup goes (D497): a table by its label, or the place the player typed. */
+export type OrderPushBroughtTo = { kind: 'table'; label: string } | { kind: 'place'; place: string };
+
+/** A brought pickup's words: where to, and whether it had waited ready (comandes's `broughtAfterWaiting`). */
+export interface OrderPushBrought {
+  to: OrderPushBroughtTo | null;
+  missed: boolean;
+}
 
 /** How the customer gets the order (comandes's handover kind): what a «ready» push tells them to do. */
 export type OrderPushHandover = 'pickup' | 'delivery' | 'onTheSpot';
@@ -152,6 +183,8 @@ export interface OrderPushInput {
    * texts then name none.
    */
   parts?: OrderPushParts;
+  /** With `brought`: where to, and «No t'hem vist». */
+  brought?: OrderPushBrought;
 }
 
 export interface OrderPushParts {
@@ -190,7 +223,7 @@ export function buildOrderPush(input: OrderPushInput, origin: string, edition: s
   };
 }
 
-function orderPushText({ status, number, handover, parts }: OrderPushInput): { title: string; body: string } {
+function orderPushText({ status, number, handover, parts, brought }: OrderPushInput): { title: string; body: string } {
   const s = ORDER_PUSH_STRINGS;
   const now = pushNames(parts?.now ?? []);
   const later = pushNames(parts?.later ?? []);
@@ -212,6 +245,12 @@ function orderPushText({ status, number, handover, parts }: OrderPushInput): { t
     case 'partWithYou': {
       if (later === '') return { title: s.pushPartWithYouTitle(number), body: s.pushPreparingBody };
       return { title: s.pushPartWithYouTitle(number), body: handover === 'delivery' ? s.pushPartWithYouDelivery(later) : s.pushPartWithYouPickup(later) };
+    }
+    case 'brought': {
+      const to = brought?.to ?? null;
+      const missed = brought?.missed ?? false;
+      const body = to === null ? s.pushBroughtSomewhere : to.kind === 'table' ? s.pushBroughtTable(to.label, missed) : s.pushBroughtPlace(to.place, missed);
+      return { title: s.pushBroughtTitle(number), body };
     }
     default: {
       const unknown: never = status;

@@ -29,10 +29,14 @@ export function cleanText(text: string, max: number): string {
   return text.replace(/\s+/gu, ' ').trim().slice(0, max);
 }
 
-/** What `POST /orders` sends for the handover; null while «Te la portem» has nowhere saved to bring it (UX.md Q12). */
+/**
+ * What `POST /orders` sends for the handover: where the player is, on every order (D499, the user's "Always ask"): a
+ * delivery goes there, and a pickup carries it so a member can bring it if they don't come (D497, comandes ADR 0014).
+ * Null while the phone has nowhere saved (the order button reads «Digues on ets»).
+ */
 export function handoverInput(choice: HandoverChoice, destination: Destination | null): HandoverInput | null {
-  if (choice === 'pickup') return { kind: 'pickup' };
-  return destination === null ? null : { kind: 'delivery', destination };
+  if (destination === null) return null;
+  return choice === 'pickup' ? { kind: 'pickup', destination } : { kind: 'delivery', destination };
 }
 
 /** Why «En rebre-ho» can't be picked now: an unpaid order is already open, or the total is over the limit. */
@@ -266,7 +270,7 @@ export interface ActionInput {
   /** A card line can't be ordered now («Treu el cartró per demanar»). */
   readonly cardIssue: boolean;
   readonly payment: PaymentChoice | null;
-  /** The handover can be sent (somewhere saved for «Te la portem»). */
+  /** The handover can be sent: somewhere saved, for «Te la portem» and «A la barra» alike (D499). */
   readonly handoverReady: boolean;
   /** Seconds the button still waits after `rateLimited`. */
   readonly waitS: number;

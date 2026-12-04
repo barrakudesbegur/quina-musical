@@ -1,7 +1,8 @@
 // The mock over HTTP, through packages/comandes's client, so both are proven together: the reads, placing orders
 // (paid now and at handover), the refusals in comandes's order, idempotency, cancels and their refunds, expiry, the
-// control API, the card entries' PATCH with the scoped secret key (prices and price labels), both streams, the venue
-// map and its changes, CORS, the illustrations, line names on placed lines, and lines taken by members.
+// control API, the card entries' PATCH with the scoped secret key (prices, price labels, off sale to customers only),
+// both streams, the venue map and its changes, CORS, the illustrations, line names on placed lines, lines taken by
+// members, and pickups with where the customer will be, brought by a member instead (comandes 18b3e12).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -98,8 +99,30 @@ test('the reads parse with the client: the event, the menu, the tables', async (
   const menu = valueOf(await client.getMenu({ eventId }));
   assert.deepEqual(
     menu.entries.map((entry) => entry.name),
-    ['Aigua', 'Refresc', 'Clara', 'Birra', 'Combinat', 'Xarrup', 'Vi blanc', 'Patates xips', 'Barreja de fruits secs', 'Crispetes', 'Palitos, fuet i formatge', 'Bikini', 'Cartró normal', 'Cartró especial'],
+    ['Aigua', 'Refresc', 'Clara', 'Birra', 'Vi blanc', 'Combinat', 'Xarrup', 'Patates xips', 'Barreja de fruits secs', 'Crispetes', 'Palitos, fuet i formatge', 'Bikini', 'Cartró normal', 'Cartró especial'],
     'comandes staging’s menu, in its order',
+  );
+  // D495: three categories, in this order; the drinks all under «Begudes», the beers and the spirits with their own tone.
+  assert.deepEqual(
+    menu.categories.map((category) => [category.name, category.sortOrder, category.tone]),
+    [
+      ['Begudes', 0, 'drink'],
+      ['Menjar', 1, 'food'],
+      ['Cartrons', 2, 'card'],
+    ],
+  );
+  const categoryOf = new Map(menu.categories.map((category) => [category.id, category.name]));
+  assert.deepEqual(
+    Object.entries(Object.groupBy(menu.entries, (entry) => categoryOf.get(entry.categoryId) ?? '?')).map(([name, entries]) => [name, entries?.map((entry) => entry.name)]),
+    [
+      ['Begudes', ['Aigua', 'Refresc', 'Clara', 'Birra', 'Vi blanc', 'Combinat', 'Xarrup']],
+      ['Menjar', ['Patates xips', 'Barreja de fruits secs', 'Crispetes', 'Palitos, fuet i formatge', 'Bikini']],
+      ['Cartrons', ['Cartró normal', 'Cartró especial']],
+    ],
+  );
+  assert.deepEqual(
+    menu.entries.filter((entry) => entry.tone !== undefined).map((entry) => [entry.name, entry.tone]),
+    [['Clara', 'beer'], ['Birra', 'beer'], ['Vi blanc', 'beer'], ['Combinat', 'mix'], ['Xarrup', 'mix']],
   );
   const combinat = menu.entries.find((entry) => entry.name === 'Combinat');
   assert.equal(combinat?.optionGroups.length, 2);
@@ -824,4 +847,194 @@ test('lines taken by members (ADR 0012): a take marks the ready lines, a handove
   await control(`orders/${id}/handed-over`);
   order = await read();
   assert.deepEqual([order.status, order.taken], ['handedOver', undefined]);
+});
+
+// ---- comandes 18b3e12: off sale to customers only, pickups with where the customer is, brought instead (ADR 0014) ----
+
+/** A control step's HTTP status and body, for its refusals. */
+async function controlAnswer(route: string, body: unknown = {}): Promise<{ status: number; body: Record<string, unknown> }> {
+  const response = await fetch(`${mock.origin}/_mock/${route}`, { method: 'POST', body: JSON.stringify(body) });
+  const value: unknown = await response.json();
+  assert.ok(typeof value === 'object' && value !== null);
+  return { status: response.status, body: { ...value } };
+}
+
+test('off sale to customers only (D496): the PATCH keeps `audience`, the menu and the public stream carry it, a customer is refused 409 with the reason', async () => {
+  const { entryId, variantId } = SEED.cards.special;
+  const publicEvents: PublicStreamEvent[] = [];
+  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  await until(() => publicEvents.length === 1);
+  const offSale = { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' } as const;
+  const updated = valueOf(await client.updateMenuEntry({ eventId, entryId, patch: { availability: offSale }, secretKey: MOCK_SECRET_KEY }));
+  assert.deepEqual(updated.availability, offSale);
+  assert.deepEqual((await menuEntry('Cartró especial')).availability, offSale);
+  await until(() => publicEvents.some((event) => event.type === 'menu.entry_updated'));
+  const sent = publicEvents.find((event) => event.type === 'menu.entry_updated');
+  assert.ok(sent?.type === 'menu.entry_updated');
+  assert.deepEqual(sent.entry.availability, offSale);
+  publicStream.close();
+
+  const refused = await place({ ...cardOrder(entryId, variantId), expectedTotalCents: 500 });
+  assert.ok(!refused.ok && refused.error.kind === 'problem' && refused.error.problem.code === 'unavailable');
+  assert.equal(refused.error.problem.httpStatus, 409);
+  assert.deepEqual([refused.error.problem.menuEntryId, refused.error.problem.reason], [entryId, 'Durant la quina']);
+  // Off sale to everyone (no audience) refuses customers the same way; the control API takes `audience` too.
+  await control(`entries/${entryId}`, { availability: { kind: 'unavailable' } });
+  assert.deepEqual((await menuEntry('Cartró especial')).availability, { kind: 'unavailable' });
+  assert.equal(problemCode(await place({ ...cardOrder(entryId, variantId), expectedTotalCents: 500 })), 'unavailable');
+  await control(`entries/${entryId}`, { availability: { kind: 'unavailable', audience: 'customers' } });
+  assert.deepEqual((await menuEntry('Cartró especial')).availability, { kind: 'unavailable', audience: 'customers' });
+  // Back on sale: `available` clears it.
+  valueOf(await client.updateMenuEntry({ eventId, entryId, patch: { availability: { kind: 'available' } }, secretKey: MOCK_SECRET_KEY }));
+  assert.deepEqual((await menuEntry('Cartró especial')).availability, { kind: 'available' });
+  assert.equal(valueOf(await place({ ...cardOrder(entryId, variantId), expectedTotalCents: 500 })).order.status, 'awaitingPayment');
+  const wrong = await fetch(`${mock.origin}/_mock/entries/${entryId}`, { method: 'POST', body: JSON.stringify({ availability: { kind: 'unavailable', audience: 'members' } }) });
+  assert.equal(wrong.status, 400, 'customers is the only audience');
+});
+
+test('a pickup says where the customer will be: a table (its label kept), a place (trimmed), none; an unknown table is unknownTable', async () => {
+  const atTable = valueOf(await place(await birraOrder({ handover: { kind: 'pickup', destination: { kind: 'table', tableId: 'k7m2q' } } })));
+  assert.deepEqual(atTable.order.handover, { kind: 'pickup', destination: { kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' } });
+  const atPlace = valueOf(await place(await birraOrder({ handover: { kind: 'pickup', destination: { kind: 'place', place: '  Al costat de l’escenari ' } } })));
+  assert.deepEqual(atPlace.order.handover, { kind: 'pickup', destination: { kind: 'place', place: 'Al costat de l’escenari' } });
+  const nowhere = valueOf(await place(await birraOrder()));
+  assert.deepEqual(nowhere.order.handover, { kind: 'pickup' }, 'no destination: none stored');
+  const unknown = await place(await birraOrder({ handover: { kind: 'pickup', destination: { kind: 'table', tableId: 'zzzzz' } } }));
+  assert.ok(!unknown.ok && unknown.error.kind === 'problem' && unknown.error.problem.code === 'unknownTable');
+  assert.deepEqual([unknown.error.problem.httpStatus, unknown.error.problem.tableId], [422, 'zzzzz']);
+  const tooLong = await place(await birraOrder({ handover: { kind: 'pickup', destination: { kind: 'place', place: 'x'.repeat(81) } } }));
+  assert.ok(!tooLong.ok, 'a place is 80 characters at most');
+});
+
+test('bring (ADR 0014): a pickup becomes a delivery to its own table, fromPickup the mock’s member; order.updated, its number gone from the board; again changes nothing', async () => {
+  const publicEvents: PublicStreamEvent[] = [];
+  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  await until(() => publicEvents.length === 1);
+  const created = await partsOrder([await line('Birra'), await line('Bikini')], { kind: 'pickup', destination: { kind: 'table', tableId: '3hx9d' } });
+  const { id, number } = created.order;
+  const token = created.customer?.token;
+  assert.ok(token !== undefined && number !== undefined);
+  const [birra] = created.order.lines;
+  assert.ok(birra?.kind === 'menuEntry');
+  await control(`orders/${id}/ready`, { lineIds: [birra.id] });
+  await until(() => publicEvents.some((event) => event.type === 'ready_board.updated' && event.change.kind === 'ready'));
+  const events: CustomerStreamEvent[] = [];
+  const stream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
+  await until(() => events.length === 1);
+  const before = valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
+
+  const brought = await controlAnswer(`orders/${id}/bring`);
+  assert.equal(brought.status, 200);
+  const after = valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
+  assert.ok(after.handover.kind === 'delivery');
+  assert.deepEqual(after.handover.destination, { kind: 'table', tableId: '3hx9d', tableLabel: 'D4' }, 'the pickup’s own');
+  assert.deepEqual(after.handover.fromPickup, { memberId: MOCK_MEMBER_ID, at: after.updatedAt });
+  assert.deepEqual(
+    [after.number, after.status, after.paymentChoice, after.lines, after.version],
+    [number, 'placed', before.paymentChoice, before.lines, before.version + 1],
+    'its number, status, payment choice and lines (with their marks) stay; its version goes up',
+  );
+  assert.equal(after.taken, undefined, 'nobody takes it without `take`');
+  await until(() => events.length === 2);
+  const updated = events[1];
+  assert.ok(updated?.type === 'order.updated', 'order.updated with the whole order');
+  assert.deepEqual(updated.order.handover, after.handover);
+  await until(() => publicEvents.some((event) => event.type === 'ready_board.updated' && event.change.kind === 'gone'));
+  const gone = publicEvents.findLast((event) => event.type === 'ready_board.updated');
+  assert.ok(gone?.type === 'ready_board.updated');
+  assert.deepEqual([gone.change, gone.readyBoard.ready.includes(number), gone.readyBoard.preparing.includes(number)], [{ kind: 'gone', number }, false, false]);
+
+  const again = await controlAnswer(`orders/${id}/bring`, { place: 'A la barra', take: true });
+  assert.equal(again.status, 200);
+  const unchanged = valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
+  assert.deepEqual(unchanged, after, 'brought already: nothing changes, nothing sent');
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(events.length, 2);
+
+  // A delivery is never on the board, and the rest goes on as one: taken, handed over.
+  await control(`orders/${id}/ready`);
+  await control(`orders/${id}/taken`);
+  await control(`orders/${id}/handed-over`);
+  assert.equal(valueOf(await client.getOrder({ eventId, orderId: id, auth: token })).status, 'handedOver');
+  stream.close();
+  publicStream.close();
+});
+
+test('bring: a table or a place given replaces the pickup’s own; with `take` what’s ready is taken in the same step (order.updated, then order.taken)', async () => {
+  const created = await partsOrder([await line('Birra'), await line('Bikini'), await line('Cartró normal')], { kind: 'pickup', destination: { kind: 'place', place: 'Al fons' } });
+  const { id } = created.order;
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  const [birra] = created.order.lines;
+  assert.ok(birra?.kind === 'menuEntry');
+  await control(`orders/${id}/ready`, { lineIds: [birra.id] });
+  const events: CustomerStreamEvent[] = [];
+  const stream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
+  await until(() => events.length === 1);
+  const before = valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
+
+  const OTHER = 'mem_01kdgc5m00000000000000ther';
+  assert.equal((await controlAnswer(`orders/${id}/bring`, { tableId: 'k7m2q', take: true, memberId: OTHER })).status, 200);
+  const after = valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
+  assert.ok(after.handover.kind === 'delivery');
+  assert.deepEqual(after.handover.destination, { kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' }, 'the table given, not the place');
+  assert.equal(after.handover.fromPickup?.memberId, OTHER);
+  assert.deepEqual(
+    after.lines.map((one) => (one.kind === 'menuEntry' ? (one.taken ?? null) : null)),
+    [{ memberId: OTHER, at: after.handover.fromPickup.at }, null, { memberId: OTHER, at: after.handover.fromPickup.at }],
+    'what’s ready (the beer, the card), with the same `at`; the bikini is still being made',
+  );
+  assert.deepEqual([after.taken?.memberId, after.status, after.version], [OTHER, 'placed', before.version + 1], 'one step: the version up once');
+  await until(() => events.length === 3);
+  assert.deepEqual(
+    events.slice(1).map((event) => [event.type, event.type === 'snapshot' || event.type === 'unknown' ? null : event.order.version]),
+    [
+      ['order.updated', after.version],
+      ['order.taken', after.version],
+    ],
+  );
+  const [, switchedEvent, takenEvent] = events;
+  assert.ok(switchedEvent?.type === 'order.updated' && takenEvent?.type === 'order.taken');
+  assert.deepEqual(
+    [takenEvent.seq - switchedEvent.seq, takenEvent.seq, after.seq],
+    [2, after.seq, takenEvent.seq],
+    'the board’s «gone» between the two, as comandes sends it with the first; the order’s seq is its last entry’s',
+  );
+  stream.close();
+
+  // A pickup that didn't say where: the place a member is told («On és?»), trimmed.
+  const nowhere = await partsOrder([await line('Aigua')]);
+  const toPlace = await controlAnswer(`orders/${nowhere.order.id}/bring`, { place: ' Escenari ' });
+  assert.equal(toPlace.status, 200);
+  assert.deepEqual(toPlace.body['handover'], { kind: 'delivery', destination: { kind: 'place', place: 'Escenari' }, fromPickup: { memberId: MOCK_MEMBER_ID, at: toPlace.body['updatedAt'] } });
+});
+
+test('bring refusals: nowhere to bring it, a table and a place, an unknown table, a delivery from the start, closed, an unknown order', async () => {
+  const pickup = await partsOrder([await line('Aigua')]);
+  const id = pickup.order.id;
+  const token = pickup.customer?.token;
+  assert.ok(token !== undefined);
+  const nowhere = await controlAnswer(`orders/${id}/bring`, { take: true });
+  assert.deepEqual([nowhere.status, nowhere.body['code'], nowhere.body['issues']], [400, 'validation', [{ path: ['destination'], message: 'Say where to bring it: a table or a place' }]]);
+  const both = await controlAnswer(`orders/${id}/bring`, { tableId: 'k7m2q', place: 'Escenari' });
+  assert.deepEqual([both.status, both.body['code']], [400, 'validation']);
+  const unknown = await controlAnswer(`orders/${id}/bring`, { tableId: 'zzzzz' });
+  assert.deepEqual([unknown.status, unknown.body['code'], unknown.body['tableId']], [422, 'unknownTable', 'zzzzz']);
+  const badBody = await controlAnswer(`orders/${id}/bring`, { tableId: 'NOPE!', place: '' });
+  assert.equal(badBody.status, 400);
+  assert.deepEqual(valueOf(await client.getOrder({ eventId, orderId: id, auth: token })).handover, { kind: 'pickup' }, 'refused: unchanged');
+
+  const delivery = await partsOrder([await line('Aigua')], { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q' } });
+  const notAPickup = await controlAnswer(`orders/${delivery.order.id}/bring`, { tableId: 'k7m2q' });
+  assert.deepEqual([notAPickup.status, notAPickup.body['code'], notAPickup.body['command']], [409, 'invalidTransition', 'bring']);
+
+  await control(`orders/${id}/ready`);
+  await control(`orders/${id}/handed-over`);
+  assert.equal((await controlAnswer(`orders/${id}/bring`, { place: 'Escenari' })).status, 409, 'handed over');
+  const cancelled = await partsOrder([await line('Aigua')], { kind: 'pickup', destination: { kind: 'place', place: 'Escenari' } });
+  await control(`orders/${cancelled.order.id}/cancel`);
+  assert.equal((await controlAnswer(`orders/${cancelled.order.id}/bring`)).status, 409, 'cancelled');
+  const awaiting = valueOf(await place(await birraOrder({ paymentChoice: 'payNow', handover: { kind: 'pickup', destination: { kind: 'place', place: 'Escenari' } } })));
+  assert.equal((await controlAnswer(`orders/${awaiting.order.id}/bring`)).status, 409, 'awaiting payment');
+  assert.equal((await controlAnswer('orders/ord_nope/bring')).status, 404);
 });

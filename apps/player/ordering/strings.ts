@@ -64,10 +64,16 @@ export const O = {
   atTable: (t: string) => `A la taula ${t}`,
   /** The destination line with nothing saved: it opens the picker. */
   pickWhere: 'Tria on ets',
-  /** The destination line's name while «A la barra» is picked: a tap picks «Te la portem» and opens the map. */
-  deliverTo: (where: string) => `Te la portem: ${where}`,
   atBar: 'A la barra',
   atBarSub: 'Et cridem pel número',
+  /**
+   * «A la barra»'s location line (D499: every order says where the player is, so a member can bring a pickup they
+   * don't come for, D497): «Si no vens, te la portem a la taula B3», or the place as typed.
+   */
+  ifNotComingTable: (t: string) => `Si no vens, te la portem a la taula ${t}`,
+  ifNotComingPlace: (place: string) => `Si no vens, te la portem: ${place}`,
+  /** The line's quiet kicker over the table or place (the two above, drawn in two parts at 360 px). */
+  ifNotComing: 'Si no vens, te la portem',
   nameTitle: 'Com et cridem?',
   nameOptional: 'opcional',
   namePlaceholder: 'El teu nom',
@@ -249,7 +255,7 @@ export const O = {
   /** The row's sticker and name: they open the product page (its options and the note). */
   openProduct: (name: string) => `Obre ${name}`,
   // ---- Agent G's additions (the Cistella and paying; UX.md § 4.5, § 3.4, § 7) -----------------------------------
-  /** The order button while «Te la portem» has nowhere saved to bring it. */
+  /** The order button while the phone has nowhere saved (D499: «Te la portem» and «A la barra» alike). */
   placeNeeded: 'Digues on ets',
   /** The order button after `rateLimited`, counting down. */
   waitSeconds: (s: number) => `Espera ${String(s)} s`,

@@ -10,7 +10,7 @@ import type { IconName } from '../../../../packages/ui/components/types.ts';
 import { SHELL_O as O } from '../strings-shell.ts';
 import { orderProgress, type LineProgress, type LineStage, type OrderProgress } from './line-progress.ts';
 import { actRank, liveStateOf } from './orders.ts';
-import { linesAt, namesOf } from './parts-words.ts';
+import { broughtNote, broughtOf, broughtWhere, linesAt, namesOf } from './parts-words.ts';
 import type { PillEvent } from './pill-alerts.ts';
 
 /**
@@ -192,10 +192,20 @@ export function ringOf(progress: OrderProgress): RingSegment[] {
 
 const round = (n: number): number => Math.round(n * 1e4) / 1e4;
 
-/** Where it's brought: «Arriba a la taula B3», or «Arriba ara» for a place typed in. */
+/**
+ * Where it's brought: «Arriba a la taula B3», or «Arriba ara» for a place typed in; for a pickup a member brings instead
+ * (D497), comandes's words for it: «Te la portem a la taula B3», «No t’hem vist: te la portem a la taula B3».
+ */
 function arrives(order: Order): string {
+  const brought = broughtOf(order);
+  if (brought !== null) return broughtNote(brought);
   const to = order.handover.kind === 'delivery' ? order.handover.destination : null;
   return to?.kind === 'table' ? O.pillArrivesTable(to.tableLabel) : O.pillArrives;
+}
+
+/** A delivery's «T'ho portaran», or a brought pickup's own words (arrives). */
+function willBring(order: Order): string {
+  return broughtOf(order) === null ? O.pillBrought : arrives(order);
 }
 
 /** What's still being made, said after the news: «Bikini, després». */
@@ -217,7 +227,7 @@ export function pillNews(order: Order, moment: PillMoment): PillNews | null {
     case 'readyPickup':
       return { headline: O.partOf(O.stageReady, namesOf(linesAt(progress, 'ready'))), sub: order.number === undefined ? O.pillSubPickup : O.pillSayNumber(order.number) };
     case 'readyDelivery':
-      return { headline: O.partOf(O.stageReady, namesOf(linesAt(progress, 'ready'))), sub: joinSub(O.pillBrought, later(progress)) };
+      return { headline: O.partOf(O.stageReady, namesOf(linesAt(progress, 'ready'))), sub: joinSub(willBring(order), later(progress)) };
     case 'onItsWay':
       return { headline: O.partOf(O.stageOnItsWay, namesOf(linesAt(progress, 'onItsWay'))), sub: joinSub(arrives(order), later(progress)) };
     case 'cancelled': {
@@ -249,6 +259,11 @@ export function eventNews(order: Order, event: PillEvent, lines: readonly string
       return pillNews(order, 'readyDelivery');
     case 'onItsWay':
       return pillNews(order, 'onItsWay');
+    case 'brought': {
+      // The push's words (D497): «Te la portem», then where and «No t'hem vist» when it had waited.
+      const brought = broughtOf(order);
+      return { headline: O.broughtTitle, sub: (brought === null ? null : broughtWhere(brought)) ?? later(progress) ?? O.pillWeTellYou };
+    }
     case 'cancelled':
     case 'expired':
       return pillNews(order, 'cancelled');
@@ -270,7 +285,7 @@ export function eventNews(order: Order, event: PillEvent, lines: readonly string
 function comingSub(order: Order, progress: OrderProgress): string {
   const ready = linesAt(progress, 'ready');
   if (ready.length > 0) {
-    const todo = order.handover.kind === 'pickup' ? (order.number === undefined ? O.pillSubPickup : O.pillSayNumber(order.number)) : O.pillBrought;
+    const todo = order.handover.kind === 'pickup' ? (order.number === undefined ? O.pillSubPickup : O.pillSayNumber(order.number)) : willBring(order);
     return joinSub(O.partOf(O.stageReady, namesOf(ready)), todo);
   }
   const coming = linesAt(progress, 'onItsWay');
@@ -305,7 +320,7 @@ function labelOf(order: Order, moment: PillMoment, progress: OrderProgress): str
         .map((stage) => ({ stage, lines: linesAt(progress, stage) }))
         .filter(({ lines }) => lines.length > 0)
         .map(({ stage, lines }) => O.partOf(stage === 'ready' ? O.stageReady : stage === 'onItsWay' ? O.stageOnItsWay : stage === 'making' ? O.stageMaking : O.stageWithYou, namesOf(lines)));
-      const todo = moment === 'making' ? null : moment === 'readyPickup' ? (order.number === undefined ? O.pillSubPickup : O.pillSayNumber(order.number)) : moment === 'readyDelivery' ? O.pillBrought : arrives(order);
+      const todo = moment === 'making' ? (broughtOf(order) === null ? null : arrives(order)) : moment === 'readyPickup' ? (order.number === undefined ? O.pillSubPickup : O.pillSayNumber(order.number)) : moment === 'readyDelivery' ? willBring(order) : arrives(order);
       return O.pillName([title, ...parts, ...(todo === null ? [] : [todo])]);
     }
     default:

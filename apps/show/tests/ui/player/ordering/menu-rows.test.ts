@@ -1,4 +1,4 @@
-// The Menú's rows (apps/player/ordering/logic/menu-rows.ts; UX.md § 4.3, § 3.10, § 3.11): the sections (cards first,
+// The Menú's rows (apps/player/ordering/logic/menu-rows.ts; UX.md § 4.3, § 3.10, § 3.11): the sections (the menu's order, D495;
 // the +18 line once), what a row's «+» adds, its price, its state and control against the cart, the reorder strip's
 // order and words, and the page's notice.
 import { test } from 'node:test';
@@ -23,8 +23,6 @@ import {
 } from '../../../../../player/ordering/logic/menu-rows.ts';
 import { EVENT, cartro, cervesa, combinat, entryOf, menuOf, order, pizza, refresc } from './fixtures.ts';
 
-const CARDS = ['ent_cartro_normal'];
-
 function cartWith(entry: MenuEntry, quantity: number, id = 'l1'): CartLine[] {
   const pick = plainPick(entry);
   assert.ok(pick !== null);
@@ -33,19 +31,21 @@ function cartWith(entry: MenuEntry, quantity: number, id = 'l1'): CartLine[] {
   return [...change.cart];
 }
 
-test('sections: the card category first, then the menu order; empty and hidden ones left out; +18 once', () => {
+test('sections: the menu’s order, the cards’ category where the menu puts it (D495: last); empty and hidden ones left out; +18 once', () => {
   const hidden: MenuEntry = { ...pizza, id: 'ent_hidden', customerVisible: false };
   const menu = menuOf(cervesa, combinat, refresc, cartro, hidden);
-  const sections = menuSections({ ...menu, categories: menu.categories.map((c) => (c.id === 'cat_cartrons' ? { ...c, sortOrder: 9 } : c)) }, CARDS);
+  const sections = menuSections({ ...menu, categories: menu.categories.map((c) => (c.id === 'cat_cartrons' ? { ...c, sortOrder: 9 } : c)) });
   assert.deepEqual(
     sections.map((s) => s.category.id),
-    ['cat_cartrons', 'cat_cerveses', 'cat_combinats', 'cat_refrescs'],
+    ['cat_cerveses', 'cat_combinats', 'cat_refrescs', 'cat_cartrons'],
   );
   assert.deepEqual(
     sections.map((s) => s.adultsNote),
-    [false, true, false, false],
+    [true, false, false, false],
     'the +18 line under the first section with alcohol only',
   );
+  // The menu's order is the order, whatever the cards' place in it.
+  assert.equal(menuSections(menu)[0]?.category.id, 'cat_cartrons');
   assert.ok(!sections.some((s) => s.entries.some((e) => e.id === 'ent_hidden')), 'menjar had only a hidden entry: gone');
 });
 
@@ -70,9 +70,11 @@ test('price: the lowest it can be ordered at, «des de» when a variant or an op
 test('state: limited shows «Queden» only from FEW_LEFT down; sold out and off sale are faded; off sale is never «Esgotat»', () => {
   assert.deepEqual(rowState(pizza), { kind: 'limited', remaining: 3, few: true });
   assert.deepEqual(rowState({ ...pizza, availability: { kind: 'limited', remaining: FEW_LEFT + 1 } }), { kind: 'limited', remaining: FEW_LEFT + 1, few: false });
-  const duringRound: MenuEntry = { ...cartro, availability: { kind: 'unavailable', reason: 'Durant la quina' } };
-  assert.deepEqual(rowState(duringRound), { kind: 'unavailable', reason: 'Durant la quina' });
-  assert.deepEqual(rowState({ ...cartro, availability: { kind: 'unknown' } }), { kind: 'unavailable', reason: null });
+  // Off sale to players only while its round is on (D496); off sale to everyone once no round is left for it.
+  const duringRound: MenuEntry = { ...cartro, availability: { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' } };
+  assert.deepEqual(rowState(duringRound), { kind: 'unavailable', reason: 'Durant la quina', forPlayers: true });
+  assert.deepEqual(rowState({ ...cartro, availability: { kind: 'unavailable', reason: 'Ja no es ven' } }), { kind: 'unavailable', reason: 'Ja no es ven', forPlayers: false });
+  assert.deepEqual(rowState({ ...cartro, availability: { kind: 'unknown' } }), { kind: 'unavailable', reason: null, forPlayers: false });
   assert.equal(rowFaded(rowState({ ...cervesa, availability: { kind: 'soldOut', cause: 'manual' } })), true);
   assert.equal(rowFaded(rowState(pizza)), false);
   assert.equal(rowRefuses(rowState(cervesa), true), true, 'closed: nothing goes in');

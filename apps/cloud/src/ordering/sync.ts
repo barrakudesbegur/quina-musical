@@ -155,11 +155,24 @@ export function retryDelayMs(attempt: number, random: () => number, retryAfterMs
 export const withoutRetry = (state: SyncState): SyncState => ({ ...state, retry: null });
 
 const key = (target: EntryTarget, values: PatchValues): string =>
-  JSON.stringify([target.apiBase, target.eventId, target.entryId, values.priceCents, values.priceLabel, values.availability.kind, values.availability.kind === 'unavailable' ? values.availability.reason : null]);
+  JSON.stringify([
+    target.apiBase,
+    target.eventId,
+    target.entryId,
+    values.priceCents,
+    values.priceLabel,
+    values.availability.kind,
+    values.availability.kind === 'unavailable' ? values.availability.reason : null,
+    values.availability.kind === 'unavailable' ? (values.availability.audience ?? null) : null,
+  ]);
 
 // ---- the `sync` row, read back (the GameRoom's SQLite: a validated boundary) ----------------------------------------
 
-const Availability = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('available') }), z.strictObject({ kind: z.literal('unavailable'), reason: z.string() })]);
+// A row kept before D496 has no audience: off sale to everyone, so a wanted «Durant la quina» for customers differs and goes out once.
+const Availability = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('available') }),
+  z.strictObject({ kind: z.literal('unavailable'), reason: z.string(), audience: z.literal('customers').exactOptional() }),
+]);
 // A row kept before price labels has none: read as null, so the label differs from the wanted one and goes out once.
 const Values = z.strictObject({ priceCents: z.number().int().nonnegative().nullable(), priceLabel: z.string().nullable().default(null), availability: Availability });
 const Target = z.strictObject({ apiBase: z.string(), eventId: z.string(), entryId: z.string() });

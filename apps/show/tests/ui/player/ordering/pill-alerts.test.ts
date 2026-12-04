@@ -244,11 +244,12 @@ test('a pickup the bar brings, or makes a delivery: its alert ends by itself, th
   run(context, 5 * 60_000);
   assert.equal(beats, 2, 'not one beat more');
 
-  // comandes's coming `handover_changed`: the same order, now a delivery (read from the order, not from an event).
+  // comandes's `order.handover_changed` (D497): the same order, now a delivery (read from the order, not from an event).
   pill.raise(waiting, 'pickupReady');
   const delivery = { ...waiting, handover: { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' }, fromPickup: { memberId: 'mem_1', at: T(5) } } } as unknown as Order;
   assert.equal(pill.orderChanged(delivery), true, 'made a delivery: nothing waits at the bar for the player');
-  assert.equal(infoAfterAttention(delivery), 'deliveryReady');
+  assert.equal(infoAfterAttention(delivery), 'brought', 'the app says it in comandes’s words («Te la portem»)');
+  assert.equal(pillEventOf(delivery, waiting), 'brought', 'the change itself is the event');
   pill.raise(waiting, 'pickupReady');
   assert.equal(pill.orderChanged(parts([beer(handed(5))], { status: 'handedOver' })), true, 'handed over');
   pill.raise(waiting, 'pickupReady');

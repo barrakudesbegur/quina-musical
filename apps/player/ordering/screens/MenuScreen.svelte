@@ -30,7 +30,7 @@
   /** A tapped chip's smooth scroll: the scroll-spy waits this long at most for it to end. */
   const SCROLL_SETTLE_MS = 900;
 
-  const sections = $derived(store.menu === null ? [] : menuSections(store.menu, store.cardEntryIds));
+  const sections = $derived(store.menu === null ? [] : menuSections(store.menu));
   const closed = $derived(store.block?.kind === 'eventNotOpen');
   const pastOrder = $derived(lastPastOrder(store.pastOrders));
   const tableText = $derived(store.tableLabel === null ? O.tableSome : O.tableHere(store.tableLabel));

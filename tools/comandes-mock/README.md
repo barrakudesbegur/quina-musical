@@ -39,17 +39,16 @@ in [seed.ts](seed.ts) (`SEED`, `MOCK_CLIENT_KEY`, `MOCK_SECRET_KEY`, `MOCK_PROOF
 ## What's seeded
 
 One open event, «Quina Musical 2026 (mock)», with a placeholder seller (no real NIF or address), the unpaid limits
-(1 order, 30 €), and the Quina's real menu as comandes's staging has it (comandes d31d68b's `apps/api/src/seed/quina.ts`),
-in its order:
+(1 order, 30 €), and the Quina's real menu as comandes's staging has it (comandes 18b3e12's `apps/api/src/seed/quina.ts`),
+in its order, in the three categories the organizers asked for (D495):
 
-- **Refrescs:** Aigua 1,50 €; Refresc 2 € (Fanta Llimona, Fanta Taronja, Coca-Cola, Coca-Cola Zero, Nestea, Aquarius,
-  Red Bull).
-- **Cerveses:** Clara 2,50 € («Cervesa amb llimona»), Birra 2,50 € (Estrella, Daura), Vi blanc 3 €.
-- **Combinats:** Combinat 5 € (Alcohol: Ginebra, Rom, Vodka, Jäger, Whisky; Amb què?: Coca-Cola, Coca-Cola Zero,
-  Fanta Taronja, Fanta Llimona, Nestea, Tònica, Red Bull +1 €), with six named combinations in order: Gintònic,
-  Roncola, Vodka amb llimona, Whisky-cola, Vodka amb Red Bull, Jäger amb Red Bull (their line names; the quick picks
-  are labelled with the singular).
-- **Xarrups:** Xarrup 2 € (Què?: the five spirits).
+- **Begudes** (tone `drink`, the glass icon `icon-copa`): Aigua 1,50 €; Refresc 2 € (Fanta Llimona, Fanta Taronja,
+  Coca-Cola, Coca-Cola Zero, Nestea, Aquarius, Red Bull); Clara 2,50 € («Cervesa amb llimona»), Birra 2,50 € (Estrella,
+  Daura) and Vi blanc 3 €, each with its own tone `beer`; Combinat 5 € (Alcohol: Ginebra, Rom, Vodka, Jäger, Whisky;
+  Amb què?: Coca-Cola, Coca-Cola Zero, Fanta Taronja, Fanta Llimona, Nestea, Tònica, Red Bull +1 €), with six named
+  combinations in order: Gintònic, Roncola, Vodka amb llimona, Whisky-cola, Vodka amb Red Bull, Jäger amb Red Bull
+  (their line names; the quick picks are labelled with the singular); Xarrup 2 € (Què?: the five spirits). Combinat and
+  Xarrup have the tone `mix`. (An entry's `tone` is comandes's card colour; quina reads it and doesn't use it.)
 - **Menjar:** Patates xips 1,50 € (Ruedas, Caseras), Barreja de fruits secs 1 €, Crispetes 1 €, Palitos, fuet i formatge
   4 €, Bikini 3,50 € (Pernil, Formatge, Nutella, Pernil i formatge).
 - **Cartrons:** Cartró normal 15 €, Cartró especial 5 €, one variant each (`SEED.cards`), at the «Cartrons» station,
@@ -63,7 +62,7 @@ in its order:
   `prizes`, 92, 28, 168 × 40) and «Escenari» (`stage`, 268, 28, 168 × 40) above the tables, «Barra» (`bar`, 180,
   360, 344 × 40) below. `GET …/tables` has the list (`id`, `label`, sorted by label) and the `map`.
 
-Categories carry comandes's token icons and tones; entries their sticker illustrations. No note is allowed, as on
+Categories carry comandes's tones (and «Begudes» its token icon); entries their sticker illustrations. No note is allowed, as on
 staging.
 
 **Line names** (comandes ADR 0011), singular / plural, as comandes 6aebd48's seed has them:
@@ -92,7 +91,10 @@ As comandes's spec and contract say: an order checks the event (open, not paused
 rules: variant, options and their groups' min and max, sold-out options, notes), the stock across lines, the expected
 total (`priceChanged`), each line's `expectedPriceLabel` when sent (ADR 0013: a label other than the entry's now, `null`
 for none, is `priceChanged` with `lines`, each `{ lineIndex, menuEntryId, unitPriceCents, priceLabel? }` as it is now,
-409), and for paying at handover the unpaid limits. A placed line keeps its `lineName`, its `otherPicks` (packages/comandes's
+409), and for paying at handover the unpaid limits. An entry `unavailable` is refused to customers (`unavailable`, 409, with
+its `menuEntryId` and `reason`), with or without `audience: 'customers'` (D496: off sale to customers only, members still
+sell it; the mock has no member ordering, so it only keeps the field): the PATCH (and the control API) stores it as
+sent, the menu and the public stream carry it, and `{ kind: 'available' }` clears it. A placed line keeps its `lineName`, its `otherPicks` (packages/comandes's
 `priceLine`, `resolveLineName`) and the entry's `priceLabel` when it has one. The card entries' PATCH (and the control
 API's) takes `priceLabel` (trimmed, 1–40 characters; `null` takes it off) with the prices, as one change: one
 `menu.entry_updated`. The shared stock items as comandes d31d68b keeps
@@ -128,9 +130,17 @@ the member those others carry. A handover keeps `taken` on the lines handed over
 the lines the handing member carried and didn't hand over; what other members carry stays theirs. A line ready no more
 loses its `taken`.
 
+**Pickups with where the customer is, brought instead** (comandes ADR 0014, 18b3e12): a pickup may say where the
+customer will be, `handover: { kind: 'pickup', destination?: { kind: 'table', tableId } | { kind: 'place', place } }`,
+resolved as a delivery's (a table keeps its label as it is now, `{ kind: 'table', tableId, tableLabel }`; an unknown one
+is `unknownTable`, 422; a place is trimmed, 80 characters at most); left out, the order's handover is `{ kind: 'pickup' }`.
+A member who brings it instead (`/bring` below) turns it into `{ kind: 'delivery', destination, fromPickup: { memberId,
+at } }`: its number, payment choice, lines and their marks, and status stay; its version goes up once. Its number leaves
+the ready board (a delivery is never on it).
+
 **What changed:** every order webhook's `data` carries `change: { type, lineIds }` (comandes's): `type` the event-log
 entry behind it (`order.placed`, `order.ticket_ready` for a part ready, `order.ready`, `order.ticket_unready` /
-`order.unready`, `order.taken`, `order.lines_handed_over` for a part, `order.handed_over`, `order.cancelled`,
+`order.unready`, `order.taken`, `order.handover_changed` for a pickup brought instead, `order.lines_handed_over` for a part, `order.handed_over`, `order.cancelled`,
 `order.expired`, `order.payment_updated`), and `lineIds` the lines whose marks (ready, handed over, taken, removed,
 given away) moved (comandes's `changedLineIds`: every line for a new order, none for money or the status alone). The
 customer stream still sends whole orders.
@@ -148,6 +158,7 @@ after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the pu
 | `GET /_mock` | The API URL, the event id, the keys, the payment mode, the seeded ids. |
 | `GET /_mock/orders` | Every order, whole. |
 | `POST /_mock/orders/<orderId>/ready` · `/unready` · `/taken` · `/handed-over` `{ "lineIds"?: ["lin_…"], "memberId"?: "mem_…" }` | A member's steps, the whole order or a part (comandes ADR 0010, 0012), as the mock's member (`mem_01kdgc5m0000000000000mock0`) or, for `taken` and `handed-over`, the `memberId` given. `ready`: the lines named, or every line still to hand over, get `readyAt` (ready already: harmless). `unready`: the lines named, or every ready line still to hand over but those ready from the start (a card), lose it and their `taken`. `taken`, on a delivery: the lines named (each ready and still to bring, else refused with its `lineId`), or the ready lines nobody carries (none: those others carry), get the member's `taken`; nothing new to take is harmless. `handed-over`: the lines named (any line still to hand over), or everything ready; the member's other lines lose their `taken`. A line handed over already, or not on the order, is refused (`invalidTransition` with its `lineId`). The status and the order's `taken` follow the lines. |
+| `POST /_mock/orders/<orderId>/bring` `{ "tableId"?: "k7m2q", "place"?: "…", "take"?: true, "memberId"?: "mem_…" }` | «Portar-la» (comandes's `POST …/orders/{id}/bring`, ADR 0014): an open pickup (placed or ready) becomes a delivery to the table or place given (not both: `validation`), which replaces the pickup's own, else to the pickup's own (none: `validation` on `destination`, 400), `fromPickup` the mock's member (or `memberId`) and now. An unknown table is `unknownTable` (422). One step, as comandes commits it: the customer stream's `order.updated` with the whole order and the webhook `order.updated` with `change: { type: 'order.handover_changed', lineIds: [] }`; the public stream's `ready_board.updated` with `change: { kind: 'gone', number }`; then, with `take: true`, what's ready and nobody carries (as `/taken` with no lines) gets the member's `taken` with the same `at`, as `order.taken` on the stream and the webhooks (both entries then name the lines taken, and carry the same order, its version up once). Brought already: 200 with the order unchanged, nothing sent. A delivery from the start, or an order not open (awaiting payment, handed over, cancelled, expired): `invalidTransition` (409). |
 | `POST /_mock/orders/<orderId>/cancel` · `/reject` `{ "reason"?: "…" }` | A member cancels, or the bar rejects (the reason is shown); paid phone payments are refunded. |
 | `POST /_mock/orders/<orderId>/pay` | An order awaiting payment: the phone's payment succeeds (fake mode only). A placed or ready one: a member takes the rest in cash. |
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |

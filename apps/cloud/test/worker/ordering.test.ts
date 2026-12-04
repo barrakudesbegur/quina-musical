@@ -69,7 +69,8 @@ const lastBody = (entryId: string) => comandes.patches.filter((p) => p.url.endsW
 /** A card entry's PATCH body: its variant's price when known, with its label (comandes ADR 0013), and its availability. */
 const body = (variantId: string, cents: number | null, reason: string | null, label: string | null = null) => ({
   ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] }, priceLabel: label }),
-  availability: reason === null ? { kind: 'available' } : { kind: 'unavailable', reason },
+  // «Durant la quina» is off sale to the players only (D496); «Ja no es ven» to everyone.
+  availability: reason === null ? { kind: 'available' } : reason === 'Durant la quina' ? { kind: 'unavailable', reason, audience: 'customers' } : { kind: 'unavailable', reason },
 });
 
 /**
@@ -176,7 +177,7 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     expect((await putLink(ORDERING_LINK)).status).toBe(200);
     await synced();
     expect(lastBody(IDS.normal)).toEqual(body(IDS.normalVariant, 1500, null, 'Des de la Quina 1'));
-    expect(lastBody(IDS.especial)).toEqual(body(IDS.especialVariant, 500, null));
+    expect(lastBody(IDS.especial)).toEqual(body(IDS.especialVariant, 500, null, 'Desgraciat i Quina Especial'));
 
     comandes.patches = [];
     await upload(client, 'g-patches', builder.entries.slice(at.get('doors'), at.get('intro 1')));

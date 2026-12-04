@@ -19,6 +19,7 @@ export type OrderCue =
   | 'partReady'
   | 'deliveryReady'
   | 'onTheWay'
+  | 'pickupBrought'
   | 'handedOver'
   | 'backToMaking'
   | 'orderGone'
@@ -33,6 +34,7 @@ export const ORDER_CUES: readonly OrderCue[] = [
   'partReady',
   'deliveryReady',
   'onTheWay',
+  'pickupBrought',
   'handedOver',
   'backToMaking',
   'orderGone',
@@ -52,6 +54,7 @@ export const CUE_PATIENCE_MS: Readonly<Record<OrderCue, number>> = {
   partReady: 4000,
   deliveryReady: 1000,
   onTheWay: 1000,
+  pickupBrought: 1000,
   handedOver: 1000,
   backToMaking: 1000,
   orderGone: 4000,

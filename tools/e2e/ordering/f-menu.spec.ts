@@ -86,7 +86,8 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         const menu = page.locator('.drawer--bar[open] [data-testid="menu"]');
         await expect(menu).toBeVisible({ timeout: 20_000 });
         await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula B3/u);
-        await expect(page.locator('.menu__categories [role="radio"]').first()).toHaveText('Cartrons');
+        // The menu's own order (D495): Begudes, Menjar, Cartrons.
+        await expect(page.locator('.menu__categories [role="radio"]')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
         await expect(page.getByTestId('menu-adults')).toHaveText('+18 · No venem alcohol a menors.');
         await shot(page, 'a1-menu-table');
         await row(page, 'Clara').getByRole('button', { name: 'Afegir Clara' }).click();
@@ -219,7 +220,8 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 400));
         await page.waitForTimeout(700);
 
-        await control(`entries/${card.entryId}`, { availability: { kind: 'unavailable', reason: 'Durant la quina' } });
+        // As the cloud sends it during a round of the card's type: off sale to the players only (D496).
+        await control(`entries/${card.entryId}`, { availability: { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' } });
         const cardRow = page.locator(`[data-testid="product-row"][data-entry="${card.entryId}"]`);
         await expect(cardRow).toContainText('Durant la quina');
         await expect(cardRow).not.toContainText('Esgotat');
@@ -272,11 +274,11 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(row(page, 'Patates xips')).toBeInViewport();
         await page.waitForTimeout(300);
         await shot(page, 'f1-reduced-menjar');
-        // Scrolling back to the top hands the chip back to the first section (menu-scrollspy).
+        // Scrolling back to the top hands the chip back to the first section (menu-scrollspy): «Begudes» (D495).
         await page.locator('.drawer--bar .sheet__body').evaluate((el) => {
           el.scrollTo({ top: 0 });
         });
-        await expect(page.locator('.menu__categories').getByRole('radio', { name: 'Cartrons' })).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.menu__categories').getByRole('radio', { name: 'Begudes' })).toHaveAttribute('aria-checked', 'true');
       });
 
       test('states: loading, error then retry, empty, offline', async ({ page, context }) => {

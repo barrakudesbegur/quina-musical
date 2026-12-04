@@ -273,6 +273,7 @@ async function pushOrder(env: OrderingPushEnv, store: PushStore, work: OrderPush
       atMs: work.atMs,
       ring: push.ring,
       ...(push.parts === undefined ? {} : { parts: push.parts }),
+      ...(push.brought === undefined ? {} : { brought: push.brought }),
     },
     work.origin,
     env.EDITION,

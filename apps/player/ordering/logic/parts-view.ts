@@ -11,7 +11,7 @@ import { O } from '../strings.ts';
 import { countedLineName, kindsOf, lineNameFor, lineNameOf } from './line-name.ts';
 import { madePartReady, orderProgress, type LineProgress, type LineStage, type OrderProgress } from './line-progress.ts';
 import { orderLines, type LineView } from './order-view.ts';
-import { linesAt, namesOf, stageWord } from './parts-words.ts';
+import { broughtNote, broughtOf, linesAt, namesOf, stageWord } from './parts-words.ts';
 
 /** The rest still being made this long after the first part reached the player: «Si triga massa…». */
 export const LATE_PART_MS = 8 * 60_000;
@@ -124,10 +124,13 @@ export function partsStatus(order: Order, progress: OrderProgress, nowMs: number
     return withYou.length > 0 ? [O.partRestWithYou] : [];
   };
   const sentence = (parts: readonly string[]): string => parts.join(' ');
+  // A pickup a member brings instead (D497): comandes's words for it say where, in place of the delivery's own.
+  const brought = broughtOf(order);
+  const broughtLine = brought === null ? null : `${broughtNote(brought)}.`;
 
   if (onItsWay.length > 0) {
     const to = order.handover.kind === 'delivery' ? order.handover.destination : null;
-    const arrives = to?.kind === 'table' ? O.partArrivesTable(to.tableLabel) : O.partArrives;
+    const arrives = broughtLine ?? (to?.kind === 'table' ? O.partArrivesTable(to.tableLabel) : O.partArrives);
     return {
       headline: O.partOf(O.stageOnItsWay, namesOf(onItsWay)),
       sub: sentence([arrives, ...rest()]),
@@ -138,10 +141,10 @@ export function partsStatus(order: Order, progress: OrderProgress, nowMs: number
       const say = order.number === undefined ? O.partSayNumberNone : O.partSayNumber(order.number);
       return { headline: O.partOf(O.stagePickup, namesOf(ready)), sub: sentence([say, ...rest()]) };
     }
-    return { headline: O.partOf(O.stageReady, namesOf(ready)), sub: sentence([O.partBrought, ...rest()]) };
+    return { headline: O.partOf(O.stageReady, namesOf(ready)), sub: sentence([broughtLine ?? O.partBrought, ...rest()]) };
   }
   // Something with the player, the rest still being made (or, handed over straight from «Es prepara», nothing between).
-  const later = pickup ? O.partWeTellYou : O.partBroughtLater;
+  const later = pickup ? O.partWeTellYou : (broughtLine ?? O.partBroughtLater);
   return { headline: O.partOf(O.stageWithYou, namesOf(withYou)), sub: sentence([...rest(), ...(late ? [] : [later])]) };
 }
 

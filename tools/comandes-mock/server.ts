@@ -126,6 +126,7 @@ function bearer(request: IncomingMessage): string | undefined {
   return value?.startsWith('Bearer ') === true ? value.slice('Bearer '.length) : undefined;
 }
 
+const MemberIdSchema = z.string().check(z.regex(/^mem_[0-9a-z]{1,40}$/u));
 /**
  * A control step's body: a rejection's reason; the lines a part is about (`ready`, `unready`, `taken`, `handed-over`);
  * who takes or hands over (`taken`, `handed-over`: another member than the mock's, `mem_…`).
@@ -133,7 +134,7 @@ function bearer(request: IncomingMessage): string | undefined {
 const ControlBodySchema = z.object({
   reason: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(200))),
   lineIds: z.exactOptional(z.array(z.string().check(z.minLength(1))).check(z.minLength(1), z.maxLength(50))),
-  memberId: z.exactOptional(z.string().check(z.regex(/^mem_[0-9a-z]{1,40}$/u))),
+  memberId: z.exactOptional(MemberIdSchema),
 });
 const EventControlSchema = z.object({
   open: z.exactOptional(z.boolean()),
@@ -145,6 +146,16 @@ const ManagerPatchSchema = z.extend(MenuEntryPatchSchema, { allowNotes: z.exactO
 /** A stock item counted by a manager (comandes's MAX_STOCK_COUNT is 100 000). */
 const StockControlSchema = z.object({ remaining: z.int().check(z.gte(0), z.lte(100_000)) });
 const TableIdSchema = z.string().check(z.regex(TABLE_ID_PATTERN));
+/**
+ * A member bringing a pickup instead (comandes's `POST …/orders/{id}/bring`, ADR 0014): to a table or a place (not
+ * both: event.ts says so; neither, the pickup's own), taking what's ready with `take`, as the mock's member or another.
+ */
+const BringControlSchema = z.object({
+  tableId: z.exactOptional(TableIdSchema),
+  place: z.exactOptional(z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.place))),
+  take: z.exactOptional(z.boolean()),
+  memberId: z.exactOptional(MemberIdSchema),
+});
 /** A manager's change of the venue map: tables removed, tables renamed (a label as comandes takes it: 1–24 characters). */
 const VenueMapControlSchema = z.object({
   remove: z.exactOptional(z.array(TableIdSchema)),
@@ -428,6 +439,13 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
       const counted = event.setStock(parts[1], change.data.remaining);
       return counted.ok ? answer(200, counted.value) : fromProblem(counted.problem);
+    }
+    if (method === 'POST' && parts[0] === 'orders' && parts[1] !== undefined && parts[2] === 'bring' && parts.length === 3) {
+      // «Portar-la»: the pickup becomes a delivery (ADR 0014), and with `take` the member takes what's ready.
+      const change = BringControlSchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const brought = event.bring(parts[1], change.data);
+      return brought.ok ? answer(200, brought.value) : fromProblem(brought.problem);
     }
     const action = CONTROL_ACTIONS.find((candidate) => candidate === parts[2]);
     if (method === 'POST' && parts[0] === 'orders' && parts[1] !== undefined && action !== undefined && parts.length === 3) {

@@ -25,6 +25,8 @@ interface LineSpec {
   removed?: boolean;
   /** The line's own taken mark (ADR 0012): a member carries it. */
   taken?: boolean;
+  /** When it was taken (TAKEN by default). */
+  takenAt?: string;
 }
 
 interface OrderSpec {
@@ -32,17 +34,29 @@ interface OrderSpec {
   status?: string;
   delivery?: boolean;
   taken?: boolean;
+  /** A pickup a member brought at `at` (D497): a delivery `fromPickup`, to B3 or to a typed place. */
+  brought?: { at: string; place?: string };
   lines: readonly LineSpec[];
 }
 
 /** comandes's order, as the secret key reads it: menu lines with their marks, the tickets of the lines still to hand over. */
-function order({ seq, status = 'placed', delivery = false, taken = false, lines }: OrderSpec): Order {
+const B3 = { kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' } as const;
+
+function handoverOf(delivery: boolean, brought: OrderSpec['brought']): Record<string, unknown> {
+  if (brought !== undefined) {
+    const destination = brought.place === undefined ? B3 : { kind: 'place', place: brought.place };
+    return { kind: 'delivery', destination, fromPickup: { memberId: 'mem_1', at: brought.at } };
+  }
+  return delivery ? { kind: 'delivery', destination: B3 } : { kind: 'pickup', destination: B3 };
+}
+
+function order({ seq, status = 'placed', delivery = false, taken = false, brought, lines }: OrderSpec): Order {
   const wire = wireOrder({
     seq,
     status,
     placedAt: PLACED,
     createdAt: PLACED,
-    handover: delivery ? { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' } } : { kind: 'pickup' },
+    handover: handoverOf(delivery, brought),
     ...(taken ? { taken: { memberId: 'mem_1', at: TAKEN } } : {}),
     lines: lines.map((l) => ({
       id: l.id,
@@ -62,7 +76,7 @@ function order({ seq, status = 'placed', delivery = false, taken = false, lines 
       ...(l.readyAt === undefined ? {} : { readyAt: l.readyAt }),
       ...(l.handedOver === true ? { handedOver: { memberId: 'mem_1', at: HANDED } } : {}),
       ...(l.removed === true ? { removed: { reason: 'other', at: LATER, memberId: 'mem_1' } } : {}),
-      ...(l.taken === true ? { taken: { memberId: 'mem_1', at: TAKEN } } : {}),
+      ...(l.taken === true ? { taken: { memberId: 'mem_1', at: l.takenAt ?? TAKEN } } : {}),
     })),
     tickets: [{ stationId: 'sta_barra', status: 'preparing', lineIds: lines.filter((l) => l.handedOver !== true).map((l) => l.id) }],
   });
@@ -105,7 +119,17 @@ function run(pictures: readonly OrderPicture[], worth: (status: string) => boole
 function said(push: PartPush | null, delivery = false): [string, string, 'ring' | 'quiet'] | null {
   if (push === null) return null;
   const message = buildOrderPush(
-    { status: push.status, eventId: 'evt_1', orderId: 'ord_1', number: 23, handover: delivery ? 'delivery' : 'pickup', atMs: 0, ring: push.ring, ...(push.parts ? { parts: push.parts } : {}) },
+    {
+      status: push.status,
+      eventId: 'evt_1',
+      orderId: 'ord_1',
+      number: 23,
+      handover: delivery ? 'delivery' : 'pickup',
+      atMs: 0,
+      ring: push.ring,
+      ...(push.parts ? { parts: push.parts } : {}),
+      ...(push.brought ? { brought: push.brought } : {}),
+    },
     'https://quina.barrakudesbegur.org',
     '26',
   );
@@ -200,6 +224,48 @@ describe('a delivery in parts', () => {
     const at = (seq: number, status: string, taken = false) => pictureOfOrder(order({ seq, status, delivery: true, taken, lines: [beer({ readyAt: LATER }), bikini({ readyAt: LATER })] }));
     const { pushes } = run([at(1, 'ready'), at(2, 'ready'), at(3, 'ready', true), at(4, 'ready', true)]);
     assert.deepEqual(pushes.map((p) => said(p, true)), [['La 23 és llesta!', 'Te la portaran', 'ring'], null, ['La 23 és de camí', 'Arriba ara', 'ring'], null]);
+  });
+});
+
+describe('a pickup a member brings instead (D497, comandes ADR 0014)', () => {
+  const SWITCH = '2026-12-27T20:10:00.000Z';
+  const AFTER = '2026-12-27T20:15:00.000Z';
+
+  it('brought straight away: rings «te la portem» once; what gets ready since is in it; a part taken after the switch rings as any delivery’s', () => {
+    const { pushes } = run([
+      pictureOfOrder(order({ seq: 1, lines: [beer(), bikini()] })),
+      pictureOfOrder(order({ seq: 2, brought: { at: SWITCH }, lines: [beer(), bikini()] })),
+      pictureOfOrder(order({ seq: 3, brought: { at: SWITCH }, lines: [beer({ readyAt: AFTER }), bikini()] })),
+      pictureOfOrder(order({ seq: 4, brought: { at: SWITCH }, lines: [beer({ readyAt: AFTER, taken: true, takenAt: AFTER }), bikini()] })),
+    ]);
+    assert.deepEqual(pushes.map((p) => said(p, true)), [null, ['La 23: te la portem', 'A la taula B3.', 'ring'], null, ['La 23: de camí', 'Cervesa. Bikini: després.', 'ring']]);
+  });
+
+  it('brought after it waited ready, taken in the same step: «No t’hem vist», and no «de camí» after it (the same command’s order.taken)', () => {
+    const { pushes } = run([
+      pictureOfOrder(order({ seq: 1, status: 'ready', lines: [beer({ readyAt: LATER }), bikini({ readyAt: LATER })] })),
+      pictureOfOrder(order({ seq: 2, status: 'ready', brought: { at: SWITCH }, lines: [beer({ readyAt: LATER, taken: true, takenAt: SWITCH }), bikini({ readyAt: LATER, taken: true, takenAt: SWITCH })] })),
+      pictureOfOrder(order({ seq: 3, status: 'ready', brought: { at: SWITCH }, lines: [beer({ readyAt: LATER, taken: true, takenAt: SWITCH }), bikini({ readyAt: LATER, taken: true, takenAt: SWITCH })] })),
+      pictureOfOrder(order({ seq: 4, status: 'handedOver', brought: { at: SWITCH }, lines: [beer({ readyAt: LATER, handedOver: true }), bikini({ readyAt: LATER, handedOver: true })] })),
+    ]);
+    // The first push went out while it was a pickup.
+    assert.deepEqual(pushes.map((p, i) => said(p, i > 0)), [['La 23 és llesta!', 'Passa a la barra', 'ring'], ['La 23: te la portem', "No t'hem vist: a la taula B3.", 'ring'], null, null]);
+  });
+
+  it('to a typed place, as typed', () => {
+    const { pushes } = run([pictureOfOrder(order({ seq: 1, brought: { at: SWITCH, place: 'vora la porta' }, lines: [beer()] }))]);
+    assert.deepEqual(said(pushes[0] ?? null, true), ['La 23: te la portem', 'Vora la porta.', 'ring']);
+  });
+
+  it('from the webhook’s summary alone: rings, never blaming the player (no lines’ times), and not again once the order is read', () => {
+    const fromPickup = { kind: 'delivery', destination: B3, fromPickup: { memberId: 'mem_1', at: SWITCH } } as const;
+    const change: OrderChange = { type: 'order.handover_changed', lineIds: [] };
+    const { pushes } = run([
+      pictureOfSummary('order.updated', summary('ready', { handover: fromPickup }), 2, change),
+      pictureOfOrder(order({ seq: 3, status: 'ready', brought: { at: SWITCH }, lines: [beer({ readyAt: LATER }), bikini({ readyAt: LATER })] })),
+    ]);
+    assert.deepEqual(pushes.map((p) => said(p, true)), [['La 23: te la portem', 'A la taula B3.', 'ring'], null]);
+    assert.equal(changeRoute(change), 'decide');
   });
 });
 

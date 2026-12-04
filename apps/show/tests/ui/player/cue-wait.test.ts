@@ -33,7 +33,7 @@ test('past its deadline a cue is dropped', () => {
 });
 
 test('the ordering cues, their patience (the ones that ask for the player wait longest) and the landing windows', () => {
-  assert.deepEqual([...ORDER_CUES].sort(), ['backToMaking', 'cartLand', 'deliveryReady', 'handedOver', 'onTheWay', 'orderExpired', 'orderGone', 'orderReady', 'paid', 'partReady', 'placed', 'resumed']);
+  assert.deepEqual([...ORDER_CUES].sort(), ['backToMaking', 'cartLand', 'deliveryReady', 'handedOver', 'onTheWay', 'orderExpired', 'orderGone', 'orderReady', 'paid', 'partReady', 'pickupBrought', 'placed', 'resumed']);
   const asking = ['orderReady', 'partReady', 'orderGone'];
   for (const cue of ORDER_CUES) assert.equal(CUE_PATIENCE_MS[cue], asking.includes(cue) ? 4000 : 1000, cue);
   assert.ok(isOrderCue('paid'));

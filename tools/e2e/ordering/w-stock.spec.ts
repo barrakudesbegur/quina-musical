@@ -152,7 +152,8 @@ test.describe('shared stock and quick picks (agent W)', () => {
           checkout: { handover: 'pickup', name: '', payment: 'atHandover' },
           events: { [SEED.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
         };
-        const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: null, place: null };
+        // At B3: every order says where the player is, pickups too (D499).
+        const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: 'k7m2q', place: null };
         await page.addInitScript(
           ({ ordering, player }) => {
             if (sessionStorage.getItem('w-seeded') !== null) return;

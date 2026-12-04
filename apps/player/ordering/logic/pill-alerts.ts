@@ -9,6 +9,7 @@ import type { OrderCue } from '../../device/cue-wait.ts';
 import type { HapticKind } from '../haptics.ts';
 import type { BarNav } from './bar-nav.ts';
 import { orderProgress } from './line-progress.ts';
+import { broughtOf } from './parts-words.ts';
 import { isOpen, liveStateOf, orderMoment, partHandedOver, stillMaking } from './orders.ts';
 
 /**
@@ -17,15 +18,17 @@ import { isOpen, liveStateOf, orderMoment, partHandedOver, stillMaking } from '.
  * - `pickupPartReady`: part of a pickup is ready, the rest still made;
  * - `deliveryReady`: something ready that a member will bring (the whole or a part);
  * - `onItsWay`: a member took it (a delivery, or a pickup the bar brings to the player);
+ * - `brought`: a member turned the pickup into a delivery to the player (D497, comandes's `order.handover_changed`):
+ *   «Te la portem», «No t'hem vist: a la taula B3» when it had waited ready;
  * - `partHandedOver`: a part is the player's, more is to come;
  * - `handedOver`: all of it is the player's (the ✓);
  * - `backToMaking`: a station undid «ready»;
  * - `cancelled`: the bar cancelled or rejected it, or removed every line;
  * - `expired`: it wasn't paid in time.
  */
-export type PillEvent = 'pickupReady' | 'pickupPartReady' | 'deliveryReady' | 'onItsWay' | 'partHandedOver' | 'handedOver' | 'backToMaking' | 'cancelled' | 'expired';
+export type PillEvent = 'pickupReady' | 'pickupPartReady' | 'deliveryReady' | 'onItsWay' | 'brought' | 'partHandedOver' | 'handedOver' | 'backToMaking' | 'cancelled' | 'expired';
 
-export const PILL_EVENTS: readonly PillEvent[] = Object.freeze(['pickupReady', 'pickupPartReady', 'deliveryReady', 'onItsWay', 'partHandedOver', 'handedOver', 'backToMaking', 'cancelled', 'expired']);
+export const PILL_EVENTS: readonly PillEvent[] = Object.freeze(['pickupReady', 'pickupPartReady', 'deliveryReady', 'onItsWay', 'brought', 'partHandedOver', 'handedOver', 'backToMaking', 'cancelled', 'expired']);
 
 /**
  * `attention`: the player has to do something (go to the bar, or learn their order is off): the pill stays open and
@@ -40,6 +43,7 @@ export const ALERT_KIND: Readonly<Record<PillEvent, AlertKind>> = Object.freeze(
   cancelled: 'attention',
   deliveryReady: 'info',
   onItsWay: 'info',
+  brought: 'info',
   partHandedOver: 'info',
   handedOver: 'info',
   backToMaking: 'info',
@@ -59,6 +63,7 @@ export const EVENT_FEEDBACK: Readonly<Record<PillEvent, { readonly cue: OrderCue
   pickupPartReady: { cue: 'partReady', haptic: 'readyPart' },
   deliveryReady: { cue: 'deliveryReady', haptic: 'brought' },
   onItsWay: { cue: 'onTheWay', haptic: 'onItsWay' },
+  brought: { cue: 'pickupBrought', haptic: 'pickupBrought' },
   partHandedOver: { cue: 'handedOver', haptic: null },
   handedOver: { cue: null, haptic: null },
   backToMaking: { cue: 'backToMaking', haptic: 'backToMaking' },
@@ -109,6 +114,8 @@ export function undoneLines(order: Order, previous: Order | null): string[] {
 export function pillEventOf(order: Order, previous: Order | null): PillEvent | null {
   if (previous !== null && isOpen(previous) && !isOpen(order)) return endingEvent(order);
   if (!isOpen(order)) return null;
+  // A pickup turned into a delivery (with what it took at once, `take`): one event, its own words.
+  if (previous !== null && previous.handover.kind === 'pickup' && broughtOf(order) !== null) return 'brought';
   switch (orderMoment(order, previous)) {
     case 'ready':
       if (order.handover.kind !== 'pickup') return 'deliveryReady';
@@ -127,7 +134,7 @@ export function pillEventOf(order: Order, previous: Order | null): PillEvent | n
  * Whether an attention alert still asks the player for something, read from the order as it is now (its handover and its
  * lines' stages, never from the events that came: so a change comandes adds later ends it too). «Passa a la barra» asks
  * while the order is open, still a pickup, and something of it waits at the bar (a ready line no member has taken): a
- * member taking it to the player, the bar turning it into a delivery (comandes's coming `handover_changed`), the
+ * member taking it to the player, the bar turning it into a delivery (comandes's `order.handover_changed`, D497), the
  * handover, a cancel or a station undoing «ready» each end it by themselves, with no tap. The bar's cancel asks until
  * the player has seen it.
  */
@@ -140,6 +147,7 @@ export function stillAsks(event: PillEvent, order: Order): boolean {
       return true;
     case 'deliveryReady':
     case 'onItsWay':
+    case 'brought':
     case 'partHandedOver':
     case 'handedOver':
     case 'backToMaking':
@@ -152,9 +160,11 @@ export function stillAsks(event: PillEvent, order: Order): boolean {
 
 /**
  * The info alert that says the new state when an attention alert ended by itself and the change brought no event of
- * its own (a pickup the bar now brings: «De camí», or «Llest … T'ho portaran» until comandes's words for it come).
+ * its own: a pickup a member now brings says so («Te la portem», «No t'hem vist: a la taula B3»); else «De camí», or
+ * «Llest … T'ho portaran».
  */
 export function infoAfterAttention(order: Order): PillEvent | null {
+  if (broughtOf(order) !== null) return 'brought';
   switch (liveStateOf(order)) {
     case 'onItsWay':
       return 'onItsWay';

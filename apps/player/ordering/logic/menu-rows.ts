@@ -1,4 +1,5 @@
-// The Menú page as the phone draws it (UX.md § 4.3, § 3.11; D403): the sections in their order (the cards first), each
+// The Menú page as the phone draws it (UX.md § 4.3, § 3.11; D403, D495): the sections in the menu's order (Begudes,
+// Menjar, Cartrons), each
 // row's price, chips and control, the pick a row's «+» adds, the reorder strip's line, and the page's notice (paused,
 // resumed, closed). Comandes's own rules decide what can be added (checkAdd, through the cart's units); this only
 // says how a row looks and what its control does. Pure.
@@ -31,17 +32,13 @@ export interface MenuSection {
 }
 
 /**
- * The menu's sections: the categories in their order, but the one holding the card entries first (UX.md § 3.11), each
- * with its customer-visible entries in their order; a category with none is left out.
+ * The menu's sections: the categories in the menu's order (D495: «Begudes», «Menjar», «Cartrons», as comandes sends the
+ * Quina's; the cards are no longer put first, UX.md § 3.11), each with its customer-visible entries in their order; a
+ * category with none is left out.
  */
-export function menuSections(menu: Menu, cardEntryIds: readonly string[]): MenuSection[] {
+export function menuSections(menu: Menu): MenuSection[] {
   const visible = menu.entries.filter((entry) => entry.customerVisible);
-  const cardCategories = new Set(visible.filter((entry) => cardEntryIds.includes(entry.id)).map((entry) => entry.categoryId));
-  const categories = menu.categories.toSorted((a, b) => {
-    const cardsA = cardCategories.has(a.id) ? 0 : 1;
-    const cardsB = cardCategories.has(b.id) ? 0 : 1;
-    return cardsA === cardsB ? a.sortOrder - b.sortOrder : cardsA - cardsB;
-  });
+  const categories = menu.categories.toSorted((a, b) => a.sortOrder - b.sortOrder);
   const sections: MenuSection[] = [];
   let adultsShown = false;
   for (const category of categories) {
@@ -92,15 +89,19 @@ export type RowState =
   | { readonly kind: 'limited'; readonly remaining: number; readonly few: boolean }
   /** «Esgotat», faded. */
   | { readonly kind: 'soldOut' }
-  /** Off sale with its reason («Durant la quina», D403: never «Esgotat»), or «Ara no es ven»; faded. */
-  | { readonly kind: 'unavailable'; readonly reason: string | null };
+  /**
+   * Off sale with its reason («Durant la quina», D403: never «Esgotat»), or «Ara no es ven»; faded. `forPlayers`: off
+   * sale to players only (comandes's `audience: 'customers'`, D496: a card during its round, which comes back once the
+   * round is won); false off sale to everyone (a card no round is left for: «Ja no es ven»).
+   */
+  | { readonly kind: 'unavailable'; readonly reason: string | null; readonly forPlayers: boolean };
 
 /**
  * A row on sale reads «Esgotat» once no whole pick is left (every variant's stock ran out, or a required group's
  * options; comandes's hasPickOnSale), and «Queden N» from its own count or its only variant's stock item.
  */
 export function rowState(entry: MenuEntry): RowState {
-  if (!entry.customerVisible) return { kind: 'unavailable', reason: null };
+  if (!entry.customerVisible) return { kind: 'unavailable', reason: null, forPlayers: false };
   const { availability } = entry;
   switch (availability.kind) {
     case 'available':
@@ -112,10 +113,10 @@ export function rowState(entry: MenuEntry): RowState {
     case 'soldOut':
       return { kind: 'soldOut' };
     case 'unavailable':
-      return { kind: 'unavailable', reason: availability.reason ?? null };
+      return { kind: 'unavailable', reason: availability.reason ?? null, forPlayers: availability.audience === 'customers' };
     case 'unknown':
       // A kind this client doesn't know: not on sale, never «Esgotat».
-      return { kind: 'unavailable', reason: null };
+      return { kind: 'unavailable', reason: null, forPlayers: false };
     default:
       return availability satisfies never;
   }

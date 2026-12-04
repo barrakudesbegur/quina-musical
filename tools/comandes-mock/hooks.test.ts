@@ -1,6 +1,7 @@
 // The mock's webhooks to a local receiver (signed with packages/comandes/webhooks.ts, checked with its verifier, and
 // read with the client's WebhookPayloadSchema), retried after a failure, in seq order, each order webhook with its
-// `change` (comandes 6aebd48). Stripe test mode is stripe-mode.test.ts's.
+// `change` (comandes 6aebd48), and a pickup brought instead (comandes 18b3e12, ADR 0014). Stripe test mode is
+// stripe-mode.test.ts's.
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage } from 'node:http';
 import { test } from 'node:test';
@@ -233,6 +234,65 @@ test('webhooks say what changed: a take, a part ready no more and the whole orde
     assert.ok(taken?.type === 'order.taken' && taken.data.order.takenAt !== undefined);
     const unready = payloads[2];
     assert.ok(unready?.type === 'order.updated' && unready.data.order.takenAt === undefined, 'ready no more: carried by nobody');
+  } finally {
+    await mock.close();
+    await hooks.close();
+  }
+});
+
+test('a pickup brought instead (ADR 0014): order.updated with change order.handover_changed and the delivery fromPickup; with take, then order.taken', async () => {
+  const hooks = await receiver(() => 200);
+  const mock = await startMock({ port: 0, designDir: null, payments: 'fake', webhook: { url: hooks.url, secret: SECRET, sign: signWebhook }, webhookRetryDelaysMs: [20] });
+  try {
+    const client = createComandesClient({ baseUrl: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY });
+    const menu = valueOf(await client.getMenu({ eventId: SEED.eventId }));
+    const pick = (name: string) => {
+      const entry = menu.entries.find((candidate) => candidate.name === name);
+      const variant = entry?.variants[0];
+      assert.ok(entry !== undefined && variant !== undefined);
+      return { kind: 'menuEntry' as const, menuEntryId: entry.id, variantId: variant.id, optionIds: [], quantity: 1 };
+    };
+    const pickup = (key: string, tableId: string) =>
+      client.createOrder({
+        eventId: SEED.eventId,
+        idempotencyKey: `hooks-bring-${key}-${String(Date.now())}`,
+        order: { lines: [pick('Aigua'), pick('Birra')], handover: { kind: 'pickup', destination: { kind: 'table', tableId } }, paymentChoice: 'atHandover', expectedTotalCents: 400 },
+      });
+    const switched = valueOf(await pickup('only', 'k7m2q')).order;
+    const taken = valueOf(await pickup('take', '3hx9d')).order;
+    const [aigua] = taken.lines;
+    assert.ok(aigua?.kind === 'menuEntry');
+    const step = (id: string, name: string, body: unknown = {}) => fetch(`${mock.origin}/_mock/orders/${id}/${name}`, { method: 'POST', body: JSON.stringify(body) });
+    await step(switched.id, 'bring');
+    await step(switched.id, 'bring');
+    await step(taken.id, 'ready', { lineIds: [aigua.id] });
+    await step(taken.id, 'bring', { take: true });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await mock.webhooksIdle();
+    const payloads = hooks.received.map((delivery) => WebhookPayloadSchema.parse(JSON.parse(delivery.body))).slice(3);
+    assert.deepEqual(
+      payloads.map((payload) => [
+        payload.type,
+        'data' in payload && 'order' in payload.data ? payload.data.order.id : null,
+        'data' in payload && 'change' in payload.data ? payload.data.change : null,
+      ]),
+      [
+        ['order.updated', switched.id, { type: 'order.handover_changed', lineIds: [] }],
+        ['order.updated', taken.id, { type: 'order.ticket_ready', lineIds: [aigua.id] }],
+        ['order.updated', taken.id, { type: 'order.handover_changed', lineIds: [aigua.id] }],
+        ['order.taken', taken.id, { type: 'order.taken', lineIds: [aigua.id] }],
+      ],
+      'brought again: nothing sent; with take, both entries name the lines taken (comandes: one step)',
+    );
+    const brought = payloads[0];
+    assert.ok(brought?.type === 'order.updated');
+    const { handover } = brought.data.order;
+    assert.ok(handover.kind === 'delivery');
+    assert.deepEqual([handover.destination, handover.fromPickup?.memberId], [{ kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' }, 'mem_01kdgc5m0000000000000mock0']);
+    const [, , withTake, takenHook] = payloads;
+    assert.ok(withTake?.type === 'order.updated' && takenHook?.type === 'order.taken');
+    assert.equal(withTake.data.order.version, takenHook.data.order.version, 'the same order on both');
+    assert.ok(takenHook.data.order.takenAt !== undefined);
   } finally {
     await mock.close();
     await hooks.close();

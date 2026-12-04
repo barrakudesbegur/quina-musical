@@ -32,6 +32,8 @@ export type HapticKind =
   | 'brought'
   /** On its way (a member took it): two quick taps. */
   | 'onItsWay'
+  /** A pickup a member brings to the player instead (D497): two firmer taps. */
+  | 'pickupBrought'
   /** A station undid «ready»: a longer tap, then a short one. */
   | 'backToMaking'
   /** Refused, a payment failed, a disabled control tapped. */
@@ -56,6 +58,7 @@ export const HAPTIC_PATTERNS: Readonly<Record<HapticKind, readonly number[]>> = 
   readyPart: [40, 80, 120],
   brought: [30],
   onItsWay: [20, 60, 20],
+  pickupBrought: [30, 60, 30],
   backToMaking: [50, 100, 20],
   refused: [40, 30, 40],
   cancelled: [24],
@@ -65,7 +68,7 @@ export const HAPTIC_PATTERNS: Readonly<Record<HapticKind, readonly number[]>> = 
 });
 
 /** The ones that come by themselves (from the stream, after a payment): never two within ASYNC_GAP_MS. */
-const ASYNC: ReadonlySet<HapticKind> = new Set<HapticKind>(['placed', 'paid', 'ready', 'readyPart', 'brought', 'onItsWay', 'backToMaking', 'gone', 'expired']);
+const ASYNC: ReadonlySet<HapticKind> = new Set<HapticKind>(['placed', 'paid', 'ready', 'readyPart', 'brought', 'onItsWay', 'pickupBrought', 'backToMaking', 'gone', 'expired']);
 export const ASYNC_GAP_MS = 1000;
 
 export interface HapticsEnv {

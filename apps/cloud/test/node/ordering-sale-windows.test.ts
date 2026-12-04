@@ -2,9 +2,10 @@
 // Celebration and Break, the Descans, the end; plus an undo (Enrere at an Intro), a Check after the Bingo, a manual resume,
 // the boot's Queue, and a type with no price.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { replayJournal, type CardTypePrice, type GameRecord } from '@quina/protocol';
-import { regularQuinaFrom, saleMoment, saleWindows, type SaleWindow } from '../../src/ordering/sale-windows.ts';
+import { fixedLabel, regularQuinaFrom, saleMoment, saleWindows, type SaleWindow } from '../../src/ordering/sale-windows.ts';
 import { SALE_REASONS } from '../../src/ordering/strings.ts';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { NIGHT_PLAN, nightJournal } from '../support/night-plan.ts';
@@ -34,7 +35,8 @@ function windowsAt(record: GameRecord | null): Record<(typeof TYPES)[number], Sa
 const onSale = (cents: number, priceRound: number): Partial<SaleWindow> => ({ why: 'onSale', availability: { kind: 'available' }, priceCents: cents, priceRound });
 const playing = (cents: number | null, priceRound: number | null): Partial<SaleWindow> => ({
   why: 'playing',
-  availability: { kind: 'unavailable', reason: SALE_REASONS.playing },
+  // Off sale to the players' phones only: the staff sell it (D496).
+  availability: { kind: 'unavailable', reason: SALE_REASONS.playing, audience: 'customers' },
   priceCents: cents,
   priceRound,
 });
@@ -135,9 +137,28 @@ describe('the price label (comandes ADR 0013): «Des de la Quina N», N the firs
     for (const name of ['play 11', 'won 11', 'intro 12', 'end']) assert.deepEqual(normalAt(name), [null, null], name);
   });
 
-  it('the especial card: none, for its fixed price, all night', () => {
-    for (const name of ['doors', 'play 3', 'break 5', 'won 6', 'break 11', 'play 12', 'end']) assert.equal(windowsAt(recordAt(name)).especial.priceLabel, null, name);
-    assert.equal(windowsAt(recordAt('doors')).especial.priceCents, 500);
+  it('the especial card (D81): the rounds it still plays, by their screen names, at its fixed 5 €', () => {
+    const especialAt = (name: string) => {
+      const { especial } = windowsAt(recordAt(name));
+      return [especial.priceCents, especial.priceLabel];
+    };
+    for (const name of ['doors', 'play 3', 'break 5']) assert.deepEqual(especialAt(name), [500, 'Desgraciat i Quina Especial'], name);
+    assert.deepEqual(windowsAt(null).especial.priceLabel, 'Desgraciat i Quina Especial');
+    // From the Desgraciat's Intro its price is for the round after it, which only the Especial plays.
+    for (const name of ['intro 6', 'play 6', 'won 6', 'break 6', 'break 11']) assert.deepEqual(especialAt(name), [500, 'Només la Quina Especial'], name);
+    // From the Especial's Intro: no price, so nothing is sent and comandes keeps «Només la Quina Especial».
+    for (const name of ['play 12', 'won 12', 'end']) assert.deepEqual(especialAt(name), [null, null], name);
+  });
+
+  it('a fixed-price label names the rounds in the plan’s order, a regular one by its Quina number, and none past 40 characters', () => {
+    assert.equal(fixedLabel(NIGHT_PLAN, 1, 'especial'), 'Desgraciat i Quina Especial');
+    assert.equal(fixedLabel(NIGHT_PLAN, 7, 'especial'), 'Només la Quina Especial');
+    assert.equal(fixedLabel(NIGHT_PLAN, 13, 'especial'), null);
+    assert.equal(fixedLabel(NIGHT_PLAN, 11, 'normal'), 'Només la Quina 10');
+    assert.equal(fixedLabel(NIGHT_PLAN, 9, 'normal'), 'Quina 8, Quina 9 i Quina 10');
+    assert.equal(fixedLabel(NIGHT_PLAN, 1, 'normal'), null, 'ten Quines don’t fit');
+    const desgraciatOnly = { rounds: [{ number: 1, kind: 'desgraciat', cardType: 'especial' }] } as unknown as typeof NIGHT_PLAN;
+    assert.equal(fixedLabel(desgraciatOnly, 1, 'especial'), 'Només el Desgraciat');
   });
 
   it('a price by the regular rounds whatever the type: none without a regular round of it left, none without a price', () => {
@@ -226,4 +247,56 @@ describe('the boundary’s edges', () => {
     const [plata] = saleWindows({ plan, record: null, cardTypes: ['plata'], prices: PRICES }).windows;
     assert.equal(plata?.why, 'noRoundsLeft');
   });
+});
+
+describe('every phase of the 2026 plan (D403, D496, D81): what each card entry says to comandes', () => {
+  it('NIGHT_PLAN is data/editions/2026.plan.json’s rounds', () => {
+    const real = JSON.parse(readFileSync(new URL('../../../../data/editions/2026.plan.json', import.meta.url), 'utf8')) as { rounds: { number: number; kind: string; cardType: string; side: number }[] };
+    const shape = (rounds: readonly { number: number; kind: string; cardType?: string; side?: number }[]) => rounds.map((r) => [r.number, r.kind, r.cardType, r.side]);
+    assert.deepEqual(shape(NIGHT_PLAN.rounds), shape(real.rounds));
+  });
+
+  /** A window in short: «on» or the reason with whom it's off sale to (`players`, `everyone`), the price, the label. */
+  const short = (w: SaleWindow): string =>
+    [w.availability.kind === 'available' ? 'on' : `${w.availability.reason} (${w.availability.audience === 'customers' ? 'players' : 'everyone'})`, w.priceCents ?? '-', w.priceLabel ?? '-'].join(' · ');
+  const N = (cents: number, quina: number) => `on · ${String(cents)} · Des de la Quina ${String(quina)}`;
+  const NPlaying = (cents: number, quina: number) => `Durant la quina (players) · ${String(cents)} · Des de la Quina ${String(quina)}`;
+  const BOTH = 'on · 500 · Desgraciat i Quina Especial';
+  const ONLY = 'on · 500 · Només la Quina Especial';
+  const GONE = 'Ja no es ven (everyone) · - · -';
+  // [checkpoint, normal, especial]; the Intro stands for the whole round until its win (the shuffle, play and Checks read the same, above).
+  const TABLE: [string, string, string][] = [
+    ['doors', N(1500, 1), BOTH],
+    ...[1, 2, 3, 4, 5].flatMap((n): [string, string, string][] => [
+      [`intro ${String(n)}`, NPlaying(1500 - 150 * n, n + 1), BOTH],
+      [`won ${String(n)}`, N(1500 - 150 * n, n + 1), BOTH],
+      [`break ${String(n)}`, N(1500 - 150 * n, n + 1), BOTH],
+    ]),
+    ['intro 6', N(750, 6), 'Durant la quina (players) · 500 · Només la Quina Especial'],
+    ['play 6', N(750, 6), 'Durant la quina (players) · 500 · Només la Quina Especial'],
+    ['won 6', N(750, 6), ONLY],
+    ['break 6', N(750, 6), ONLY],
+    ...[7, 8, 9, 10].flatMap((n): [string, string, string][] => [
+      [`intro ${String(n)}`, NPlaying(1500 - 150 * n + 150, n), ONLY],
+      [`won ${String(n)}`, N(1500 - 150 * n + 150, n), ONLY],
+      [`break ${String(n)}`, N(1500 - 150 * n + 150, n), ONLY],
+    ]),
+    // Quina 10: off sale to players while it's on, its price and label not sent (comandes keeps 1,50 € «Des de la Quina 10»); then gone for everyone.
+    ['intro 11', 'Durant la quina (players) · - · -', ONLY],
+    ['won 11', GONE, ONLY],
+    ['break 11', GONE, ONLY],
+    // The Quina Especial: the same for the special card (comandes keeps 5 € «Només la Quina Especial» while it's on).
+    ['intro 12', GONE, 'Durant la quina (players) · - · -'],
+    ['play 12', GONE, 'Durant la quina (players) · - · -'],
+    ['won 12', GONE, GONE],
+    ['end', GONE, GONE],
+  ];
+
+  for (const [name, normal, especial] of TABLE) {
+    it(name, () => {
+      const got = windowsAt(recordAt(name));
+      assert.equal(short(got.normal), normal, `${name}: normal`);
+      assert.equal(short(got.especial), especial, `${name}: especial`);
+    });
+  }
 });

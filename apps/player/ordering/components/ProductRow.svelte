@@ -4,7 +4,8 @@
   // reason «Durant la quina»), and its control: the stepper, a lone «+» at 0 (`add-morph`), for an entry that needs no
   // choice, else «Tria ▸» with the count already in the cart. «+» adds at once (the cart is local) and the sticker flies
   // into the cart bar (`add-fly`). A row that can't add is faded and its «+» or «Tria» refuses (`refused-tap`); a card
-  // entry off sale «Durant la quina» says for 3 s when it comes back (D403). Coming back on sale, its chip fades out
+  // entry off sale to players «Durant la quina» (D403, D496) says for 3 s when it comes back; one off sale for good
+  // («Ja no es ven», no round left for it) says nothing more than its chip. Coming back on sale, its chip fades out
   // and its control pops back. The sticker and the words are one tap target too, opening the product page for every
   // product: the only way to its optional extras and the note, and a second way in for one with choices (the
   // orchestrator's (b), 30 Nov).
@@ -59,7 +60,7 @@
   let noteTimer: ReturnType<typeof setTimeout> | null = null;
 
   function showWhy(): void {
-    if (!card || availability.kind !== 'unavailable') return;
+    if (!card || availability.kind !== 'unavailable' || !availability.forPlayers) return;
     note = true;
     if (noteTimer !== null) clearTimeout(noteTimer);
     noteTimer = setTimeout(() => {

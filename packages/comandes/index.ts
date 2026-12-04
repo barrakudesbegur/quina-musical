@@ -23,6 +23,7 @@ export { countedLineName, lineNameFor, orderLineName, resolveLineName, suggestPl
 export type { LineNameLevel, NamedEntry, NameableLine, PickName } from './line-name.ts';
 export {
   activeLines,
+  broughtAfterWaiting,
   isLineHandedOver,
   isLineReady,
   latestTaken,

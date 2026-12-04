@@ -1,6 +1,7 @@
-// The mock's seeded event: the Quina's real menu as comandes's staging has it (comandes d31d68b's
-// apps/api/src/seed/quina.ts: Refrescs, Cerveses, Combinats with the spirits and the mixers and their named
-// combinations, Xarrups, Menjar with its variants, and the two card entries at «Cartrons», which prepares nothing),
+// The mock's seeded event: the Quina's real menu as comandes's staging has it (comandes 18b3e12's
+// apps/api/src/seed/quina.ts: three categories, D495: «Begudes» with the soft drinks, the beers, the wine, Combinat with
+// the spirits and the mixers and their named combinations, and Xarrup; «Menjar» with its variants; «Cartrons» with the
+// two card entries, at the «Cartrons» station, which prepares nothing),
 // with the line names comandes 6aebd48's seed gives them (ADR 0011: «Estrella» / «Estrelles», «Bikini de pernil»,
 // «Gintònic» / «Gintònics»; Crispetes and Palitos with none, so they read as their product's name, as the real ones do),
 // the shared stock items (Nestea 25 and Red Bull 48, each sold as a Refresc and as a Combinat's mixer), and the
@@ -68,8 +69,10 @@ type VariantSpec = readonly [key: string, name: string, art: string | null, line
 
 interface EntrySpec {
   readonly key: string;
-  readonly category: string;
+  readonly category: (typeof CATEGORIES)[number]['key'];
   readonly name: string;
+  /** Its card's colour family, when not its category's. quina reads it and doesn't use it. */
+  readonly tone?: Tone;
   readonly priceCents: number;
   readonly description?: string;
   readonly alcohol?: boolean;
@@ -93,14 +96,18 @@ interface EntrySpec {
   readonly combinations?: readonly { readonly lineName: LineName; readonly options: readonly string[]; readonly art: string }[];
 }
 
+/**
+ * The menu's three categories, in this order (the organizers, D495; comandes 18b3e12 merged Refrescs, Cerveses,
+ * Combinats and Xarrups into «Begudes», whose icon is the glass, which reads as any drink).
+ */
 const CATEGORIES = [
-  { key: 'refrescs', name: 'Refrescs', tone: 'drink', icon: 'icon-refresc' },
-  { key: 'cerveses', name: 'Cerveses', tone: 'beer', icon: 'icon-cervesa' },
-  { key: 'combinats', name: 'Combinats', tone: 'mix', icon: 'icon-combinat' },
-  { key: 'xarrups', name: 'Xarrups', tone: 'mix', icon: 'icon-xarrup' },
+  { key: 'begudes', name: 'Begudes', tone: 'drink', icon: 'icon-copa' },
   { key: 'menjar', name: 'Menjar', tone: 'food', icon: null },
   { key: 'cartrons', name: 'Cartrons', tone: 'card', icon: null },
 ] as const;
+
+/** A product's own colour family, when not its category's (comandes's: the beers and the spirits inside «Begudes»). */
+type Tone = 'beer' | 'mix';
 
 /**
  * The spirits, one list for Combinat's «Alcohol» (their bottles) and Xarrup's «Què?» (their shots): each one's key,
@@ -126,12 +133,12 @@ const spirits = (drawing: 'combinat' | 'xarrup', product: LineName) =>
       [key, name, 0, `option-${drawing}-${key}`, named(`${product.one} de ${inName}`, `${product.other} de ${inName}`)] as const,
   );
 
-/** Comandes's staging menu, in its order. */
+/** Comandes's staging menu, in its order (18b3e12: Vi blanc with the beers, before Combinat). */
 const ENTRIES: readonly EntrySpec[] = [
-  { key: 'aigua', category: 'refrescs', name: 'Aigua', priceCents: 150, art: 'product-aigua', lineName: named('Aigua', 'Aigües') },
+  { key: 'aigua', category: 'begudes', name: 'Aigua', priceCents: 150, art: 'product-aigua', lineName: named('Aigua', 'Aigües') },
   {
     key: 'refresc',
-    category: 'refrescs',
+    category: 'begudes',
     name: 'Refresc',
     priceCents: 200,
     art: 'product-refresc',
@@ -148,8 +155,9 @@ const ENTRIES: readonly EntrySpec[] = [
   },
   {
     key: 'clara',
-    category: 'cerveses',
+    category: 'begudes',
     name: 'Clara',
+    tone: 'beer',
     description: 'Cervesa amb llimona',
     priceCents: 250,
     alcohol: true,
@@ -158,8 +166,9 @@ const ENTRIES: readonly EntrySpec[] = [
   },
   {
     key: 'birra',
-    category: 'cerveses',
+    category: 'begudes',
     name: 'Birra',
+    tone: 'beer',
     priceCents: 250,
     alcohol: true,
     art: 'product-cervesa',
@@ -170,9 +179,20 @@ const ENTRIES: readonly EntrySpec[] = [
     ],
   },
   {
+    key: 'vi-blanc',
+    category: 'begudes',
+    name: 'Vi blanc',
+    tone: 'beer',
+    priceCents: 300,
+    alcohol: true,
+    art: 'product-vi-blanc',
+    lineName: named('Vi blanc', 'Vins blancs'),
+  },
+  {
     key: 'combinat',
-    category: 'combinats',
+    category: 'begudes',
     name: 'Combinat',
+    tone: 'mix',
     priceCents: 500,
     alcohol: true,
     art: 'product-combinat',
@@ -218,22 +238,14 @@ const ENTRIES: readonly EntrySpec[] = [
   },
   {
     key: 'xarrup',
-    category: 'xarrups',
+    category: 'begudes',
     name: 'Xarrup',
+    tone: 'mix',
     priceCents: 200,
     alcohol: true,
     art: 'product-xarrup',
     lineName: named('Xarrup', 'Xarrups'),
     groups: [{ key: 'que', name: 'Què?', min: 1, max: 1, options: spirits('xarrup', named('Xarrup', 'Xarrups')) }],
-  },
-  {
-    key: 'vi-blanc',
-    category: 'cerveses',
-    name: 'Vi blanc',
-    priceCents: 300,
-    alcohol: true,
-    art: 'product-vi-blanc',
-    lineName: named('Vi blanc', 'Vins blancs'),
   },
   {
     key: 'patates-xips',
@@ -383,6 +395,7 @@ function entryOf(spec: EntrySpec, index: number, illustration: (name: string) =>
     stationId: STATIONS[spec.station ?? 'barra'],
     name: spec.name,
     ...(spec.description === undefined ? {} : { description: spec.description }),
+    ...(spec.tone === undefined ? {} : { tone: spec.tone }),
     alcohol: spec.alcohol ?? false,
     vatRate: 10,
     allowNotes: false,
