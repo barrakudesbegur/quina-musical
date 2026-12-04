@@ -2,24 +2,36 @@
 
 Resume the Frontend's work from this file. Keep it current at every milestone, because sessions get cleared.
 
-## Now (4 Dec 2026, evening): read this block first
+## Now (5 Dec 2026, early morning): read this block first
 
-**The batch.** On 4 Dec the user ran a test game in production (the doors at 12:05, round 1 at 1:05 pm) and sent about
-75 fixes in their own words. Session quina-musical-19 had helpers build them: A (engine voices, projector, console's
-«Ritme», the beat), B (the phone's home and cards), C (Info, Ajustos › Avisos, song pushes, images), D and E (ordering:
-apps/player/ordering/HANDOFF.md has that half), then a combined verify on real screens (V) and fix rounds (G, H, I, J).
-- **Where it is:** the lead's integration worktree, on origin/main `3434bc86` (the new `npm run gate`); head
-  `f4d82c15` when this was written. **Not pushed or deployed yet.** The lead runs `npm run gate`, pushes and deploys.
-- **Still being built, not in `f4d82c15`:**
-  - H, the Info fixes from the verify:
-    - Horari's predictions at one pace (`2d9d9246`: before, the rounds sat 15 min apart and the last squeezed to 1–7
-      min before «Fi», and «Benvinguda» showed Quina 1's minute);
-    - Horari's own empty state, and the empty Historial's note reads «Horari i premis» (`cb239938`);
-    - Premis's arrows still blocking about 0.4 s on a slow phone;
-    - prize names not lining up across logo widths;
-    - «Com s'instal·la» indented;
-    - proof that production serves `.jxl` covers (none in the local data).
-  - I, the ordering fixes (see the ordering handoff).
+**Where it is.** The whole 4 Dec batch is on origin/main and live: the last deploy is `20bc010a` from `fb5d98da` (the
+Order page's smooth entrance), with its row in apps/cloud/docs/deploy-plan.md. The production plan's schedule is back on
+27 Dec and the Game is linked to staging «prova» again (4 Dec, late). The lead (session quina-musical-19) works from its
+integration worktree and pushes tested shas only.
+
+**Being built now (5 Dec), by fresh helpers in their own worktrees, from `fb5d98da`:**
+- **R: no recorded voices; «Anunci».** The organizers dropped the voice-overs (decision 34 below): every voice cue,
+  its commands, state, console UI, preflight, media sync and prep go. «Anunci» is a narrow momentary button just
+  before Parlem in the thumb cluster (bell + word): a tap turns Parlem on and plays the chime over the ducked music;
+  in Parlem it plays the chime again. Also R3: Parlem at the doors, the Break and the end ducks the pool but doesn't
+  loop its track (decision 35). Needs a cloud deploy, then a Mac app release (the engine runs in the Mac app).
+- **S: the song push and two pill bugs.** The cover in the notification; the title starts with the song, the body
+  with the card's label else its number (labels stay on the phone: the worker writes them). The b2-pill e2e flake's
+  cause; the pill's status word dropping after some moments (stale fit); the pill being `tight` at 360–390 px; three
+  DS-page nits (Sheet captions, SectionTitle's space, an Info-tabs specimen).
+- **T: the fail songs' loudness** (decision 37): every special track measured against the songs as they play, and
+  levelled at the cause.
+
+**The canvas boards (D236):** agent P redrew 33 boards from the user's 4 Dec words (13 phone, 16 DS, Projector-Abans,
+Consola-Portes, two new DS-Comandes boards). Not published yet: one Premis frame is being redone, then the lead
+publishes on top of the published canvas (version `1796042744-a4b0`, which is ahead of the local folder: never push
+the local canvas.json) and archives Mobil-Celebracio, Mobil-Celebracio-Teva and Mobil-Comprovacio (replaced by D315,
+D334). After R, the console boards need «Anunci» and the doors without voices (a second board pass).
+
+**Next, in order:** integrate R, S, T → the gate and the ordering e2e → push → cloud deploy → Mac app release 0.1.14
+(R's engine, the console's segmented thumb) → the second board pass. Then a layout-cost audit like Q's NumberDisc fix
+(`container-type` with `aspect-ratio` in nested grids: card-tile.css, break.css, apps/stage/render/drum.css,
+console.css), timed on a quiet machine.
 
 ### Built in this batch (the user's words are in the Orchestrator section below)
 - **The phone's home (B1–B13):**
@@ -79,31 +91,11 @@ apps/player/ordering/HANDOFF.md has that half), then a combined verify on real s
 - **New dependency:** `canvas-confetti` 1.9.4 (+ `@types/canvas-confetti` 1.9.0) in @quina/ui, loaded only by a
   dynamic import (`packages/ui/motion/confetti-burst.ts`).
 
-### Deploy order (for whoever deploys)
-1. `cd apps/cloud && npx wrangler d1 migrations apply quina-ordering --remote` (0005_song_links).
-2. The cloud deploy. It brings `/card-prices.json`, song pushes and the player's service worker. Crawl the live assets
-   after it (memory: a stale page can blank the player).
-3. A Mac app release. It brings the voice gain and duck, the relay's `/card-prices.json` forward and the link's
-   `cloudOrigin` in status.json. Until both 2 and 3 are out, the laptop's screens show no card price.
-
 ### Waiting on the user
-1. **The pill over drawers, (a) or (b).** The user's words: "why did you change the order pill to be always on top? is
-   there a reason? I thought it wasnt that important, and it could be just in the homescreen". E had read "The pill
-   showuld not hide when a drawer is opened" as over every drawer, and that's what is built. The options:
-   - (a) home only;
-   - (b) home only, staying put under a drawer instead of hiding and rising again.
-2. **The pickup drawing: A, B or C** (B is in the code):
-   - A: the glass on the counter with an up arrow;
-   - B: a person walking to the bar;
-   - C: the glass on the counter with «ready» rays.
-3. **Listening to the voices** at +7 dB and the −18 dB duck. Nobody has heard them.
-4. **A real Android phone and iPhone** for:
-   - B8: the sky fixed to the device as the browser's bars move;
-   - B9: try `chrome://flags/#web-app-short-edges-cutout-mode` with `enable_standalone`. Stable Chrome can't draw
-     under the bars yet (apps/player/README.md).
-5. **Push on a real phone:** song pushes and order pushes, the iPhone from the Home Screen app.
-6. **JPEG XL:** the user asked whether it's a plain `<picture>`. It is (above). It still needs H's proof that
-   production serves the `.jxl` files.
+- **Real devices:** the «Anunci» and the chime level on the venue's speakers; the fail songs' new level; the song push
+  with its cover on Android and on an iPhone from the Home Screen app; Safari 18's morphs.
+- Settled on 4–5 Dec: the pill under drawers (b); the handover drawings R3-S1; JPEG XL as a plain `<picture>`; the
+  voices (dropped, decision 34); Google Pay shows on Android; the Android bars stay as they are (decision 38).
 
 ### What tests can't see
 - Sound: the voices and the duck.
@@ -118,26 +110,18 @@ apps/player/ordering/HANDOFF.md has that half), then a combined verify on real s
   the handover icons, ChoiceCards, QuantityStepper's «›», SummaryBar, RadioCard's gold state, Dialog's entry,
   LegalDrawer, OrderPill's moments, and the Sheet from the centre with a floor. I's SectionTitle (B17) and the
   Cistella's one-row line come with I's merge.
-- **The canvas boards were not touched** (the generators were off limits for the batch). Redraw the agreed boards to
-  the user's 4 Dec words, never "as built" (Boards are the spec). Diff each against the published canvas before
-  publishing, and archive what Propostes no longer needs:
-  - **phone:** Mobil-Inici-Buit-Historial, Mobil-Inici-Buit-Cartrons, Mobil-Abans, Mobil-Abans-Cartro, Mobil-Afegir-Altre,
-    Mobil-Afegir-Estats, Mobil-Plegats (and -A-Estats, -Estats), Mobil-Ara, Mobil-Comenca, Mobil-Descans, Mobil-Programa,
-    Mobil-Premis-D244, Mobil-Premis-Reals, Mobil-Ajustos-Dialegs, Mobil-Instal-la, Garland;
-  - **projector:** Projector-Abans, Projector-Descans;
-  - **console:** Consola-Portes, Consola-Descans, Consola-Joc;
-  - **DS:** the DS-* boards that show the components above;
-  - **ordering:** the local canvas copy (`temp/design-canvas/look/project`) has no ordering boards. Their record is
-    UX.md and the DS page; check the published canvas before deciding.
-  - Also still owed from before the batch (docs/HANDOFF.md, 4 Dec): the console's one-line strip, the Break without
-    tabs, the upright header's Drift pill, «Ritme» with «Auto», the phone's Break page and install pill, and the
-    projector's return after a failed Check.
+- **The canvas boards:** redrawn by agent P on 4–5 Dec (see Now); its report lists every board, the generator changes
+  and the leftovers: the phone boards that still show older designs (Mobil-Celebracio, -Teva, -Comprovacio: to the
+  Archive), Projector-Final differing between local and published (don't run projector_screens.py on it), and the
+  ordering screens, which have no boards (their record is UX.md and the DS page's two DS-Comandes boards).
+  Still owed from before the batch (docs/HANDOFF.md, 4 Dec): the console's one-line strip, the Break without tabs, the
+  upright header's Drift pill, «Ritme» with «Auto», and the projector's return after a failed Check.
 
 ### How the lead works (the user, 4 Dec)
 "please dont reuse the same agents because they are almost at max token window capacity", then "in general you can
 reuse, but if they did many tasks and their knowladge is not really needed, you can make another".
 
-## For the Orchestrator (4 Dec, not sent yet)
+## For the Orchestrator (4–5 Dec, not sent yet)
 
 This half covers the phone (outside ordering), the projector, the console, the engine and the beat. The ordering half
 is in apps/player/ordering/HANDOFF.md, in a section with the same name. Decisions are the user's, 4 Dec 2026, unless
@@ -180,6 +164,11 @@ pushes.
 | 31 | "it should download the covers in the background … i preffer jpeg XL.", then "chrome does support jpeg xl, so we're fine https://caniuse.com/jpegxl", then "does he simply use a <picture> element? that's how i expect it" | Covers and logos precached; `<picture>` with JXL first | D222 (the worker cached only the shell) |
 | 32 | (on the order pill) "the slight white shade on the bottom of the pill takes space and moves everythig slightly up … that element should not be part of the layout … this mistake may happen in other components." | A 3D edge is paint, never room, in every DS component | — (a DS rule; add to the recurring DS rules) |
 | 33 | "i think it is too much time what we have to wait every time we want to push a change" (another session) | `npm run gate`: every push check side by side, about 250 s (was about 550 s) | — |
+| 34 | (5 Dec) "I spoke with other organizers and we agreed that we wont use the voice off recordings, and our presenters will do it themselves. so you can remove them and instead make a anouncement button, that plays the chime and enters parlem mode. so basically we have parlem without chime and parlem with chime, think what is the best way to put that in the console, and do it." | Being built (R): no voice cues at all; «Anunci» before Parlem, a tap = Parlem + the chime | D198, D202–D204 (voice cues) and decision 1 above; docs/event.md's doors countdown voice-over and opening voice-over |
+| 35 | (5 Dec) "When in parlem during a break (or start and end), the songs dont need to loop. the loop is only meant for the round songs that cannot be disclosed if presenter is not expecting it, but the other music pools they can play normally." | Being built (R3) | D458 (the repeat list in GLOSSARY.md) |
+| 36 | (5 Dec) "can we put the album photo in th enotification? and in the notification content i preffer the first thing is the important data, so the title starts with the song name, and the description with the card label (and if no label, card number)" | Being built (S) | decision 28 |
+| 37 | (5 Dec) "the windoes error remix song is in too low volume, rise it. the other fail songs may also need it, i dont know if the directors song is also at the right volume" | Being built (T): measured and levelled at the cause | D347's fail music level |
+| 38 | (5 Dec) "keep animating, of course" (the garland behind open drawers); "i saw google pay in my android. android bars still the same, but we can't do anything about." | Unchanged: the garland keeps animating; the Android bars as they are | — |
 
 ### Lines for docs/
 - **requirements/screens.md, line 38 (Before the Game):** replace "the price of a card for round 1 (D69: 15 €)" with
