@@ -72,6 +72,17 @@
   min-height: var(--ara-room-shown, 0px);
 }
 
+/* The empty Historial on a phone too short for its words above the corners (AraHome teachRoom): they stay for screen
+   readers only, and the pill shows alone. */
+.ara[data-teach-words] .history-empty__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Their own width (a phone's Button fills its row otherwise), never wider than the column. */
 .empty-cards__actions > .button {
   width: auto;

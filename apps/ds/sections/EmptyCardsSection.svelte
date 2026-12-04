@@ -38,7 +38,10 @@
     forward (the big floating add-card pill, orange, l) and two handwritten notes (CornerNotes) fixed just above the corner
     buttons, pointing down at them: «Premis i horari» at «Info», «Demana a la barra» at «Barra» only while that corner shows;
     they come and go with Historial's share of a swipe. Centred in the view's free space above the notes, which the home
-    measures for each view (the home's B1: it never jumps as a swipe ends); the drum shrinks on a short phone. With no cards
+    measures for each view (the home's B1: it never jumps as a swipe ends). It never runs under the notes or the corners,
+    at any phone size: the drum takes what the room leaves above the words and the pill (none on a short phone); with no
+    room for the words and the pill above the notes, the notes go; with no room for the words, the pill shows alone (the
+    words stay for screen readers). With no cards
     and nothing sounded, the no-cards state above shows once for both views, under the switch, still while they slide.
   </p>
   <div class="ds-gallery__grid ds-gallery__grid--empty">

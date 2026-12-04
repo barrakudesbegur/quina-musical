@@ -60,8 +60,10 @@
   import ViewSwitch from './ViewSwitch.svelte';
 
   let { app }: { app: PlayerApp } = $props();
-  /** The room the corner notes of the empty Historial take above the corners (CornerNotes): their arrows and words. */
-  const NOTES_ROOM_REM = 3.75;
+  /** The empty Historial (B3; HistoryEmpty, CornerNotes): the room its corner notes take above the corners (their
+   *  arrows and words), the gaps round its words, and its drum: at most 13rem wide (8.125rem high), never under 3.5rem
+   *  high (smaller reads as a speck: then none). */
+  const TEACH = { notesRem: 3.75, gapRem: 1, artMaxRem: 8.125, artMinRem: 3.5 } as const;
 
   /** The view laid out now; the model's choice catches up at the end of a swipe (and pulls this along when it changes). */
   let shown = $state<AraView>(untrack(() => app.araView));
@@ -92,6 +94,11 @@
   /** The free space of each view under the switch at the top of its scroll, down to the room of the corners: an empty state is
    *  centred in it, in the view shown and in the one a swipe brings in alike (empty-cards.css). */
   let room = $state<Record<AraView, number>>({ historial: 0, cartrons: 0 });
+  /** The empty Historial (B3, teachRoom): the height of its drum (0 for none), whether its words show, and their height
+   *  as last seen. */
+  let teachArt = $state(0);
+  let teachWords = $state(true);
+  let wordsPx = 56;
   const pos = $derived(frame ? frame.pos : viewPos(shown));
   const addShare = $derived(frame ? frame.cartrons : shown === 'cartrons' ? 1 : 0);
   /** The song playing now (the latest landing, while the round plays) and the phone's playing cards that hold it. */
@@ -161,10 +168,38 @@
     const drumRoom = drum ? Math.max(0, fullHeight - stripPx()) : 0;
     const tops: Record<AraView, number> =
       shown === 'historial' ? { historial: at, cartrons: at - drumRoom } : { historial: at + drumRoom, cartrons: at };
-    // The corner notes of the empty Historial float above the corners (CornerNotes): its content stays clear of them.
-    const notes = homeUi.notes ? NOTES_ROOM_REM * remPx() : 0;
+    const notes = teachRoom(bottom - tops.historial);
     const next = { historial: Math.max(0, Math.round(bottom - notes - tops.historial)), cartrons: Math.max(0, Math.round(bottom - tops.cartrons)) };
     if (next.historial !== room.historial || next.cartrons !== room.cartrons) room = next;
+  }
+
+  /**
+   * The empty Historial (B3) never runs under its corner notes or the corners, at any phone size (the lead, 4 Dec): its
+   * words and its pill keep their size and the drum above them takes what the room leaves (none under its least). With
+   * no room for the words and the pill above the notes, the notes go (the corner buttons still say what they are); with
+   * no room for the words either, the words stay for screen readers only and the pill shows alone. Sets the place
+   * of the drum (`teachArt`), the words (`teachWords`) and the notes (`homeUi.notes`); returns the room the notes take.
+   */
+  function teachRoom(free: number): number {
+    const rem = remPx();
+    const teaching = app.state !== null && homeEmpty('historial', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0) === 'teach';
+    if (!teaching) {
+      homeUi.notes = false;
+      return 0;
+    }
+    // The words and the pill as laid out (their width never depends on the room, so this cannot feed back); the words
+    // as last seen in full while they are hidden.
+    const words = root?.querySelector<HTMLElement>('.history-empty__text');
+    if (words && teachWords) wordsPx = words.offsetHeight;
+    const add = root?.querySelector<HTMLElement>('.history-empty__add');
+    const pill = (add?.offsetHeight ?? 3.75 * rem) + 0.5 * rem;
+    const base = wordsPx + TEACH.gapRem * rem + pill;
+    const notes = free - TEACH.notesRem * rem >= base ? TEACH.notesRem * rem : 0;
+    homeUi.notes = notes > 0;
+    teachWords = free >= base;
+    const art = Math.min(TEACH.artMaxRem * rem, free - notes - base - TEACH.gapRem * rem);
+    teachArt = art >= TEACH.artMinRem * rem ? Math.floor(art) : 0;
+    return notes;
   }
 
   /** The full drum's words changed height (a landing): no jump (`landing`). Scrolled down, the browser's scroll
@@ -268,10 +303,11 @@
     homeUi.addShare = addShare;
     homeUi.following = frame !== null;
   });
-  // Historial teaches what it will hold (B3): its corner notes float over the corners (HomeFloats, CornerNotes), and its
-  // room ends above them.
+  // Historial teaches what it will hold (B3): its corner notes float over the corners (HomeFloats, CornerNotes) when
+  // there is room for them, and its room ends above them (teachRoom).
   $effect(() => {
-    homeUi.notes = app.state !== null && homeEmpty('historial', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0) === 'teach';
+    void app.state;
+    void app.data.cards.length;
     untrack(() => measure());
   });
   $effect(() => {
@@ -520,6 +556,8 @@
   style:--ara-room-historial="{room.historial}px"
   style:--ara-room-cartrons="{room.cartrons}px"
   style:--ara-room-shown="{room[shown]}px"
+  style:--ara-teach-art="{teachArt}px"
+  data-teach-words={teachWords ? undefined : 'hidden'}
   style:--reel-collapse-range={drum && fullHeight ? `${Math.max(0, fullHeight - stripPx())}px` : undefined}
 >
   <!-- The pause swaps in for the drum with a crossfade (ANIMATIONS.md `pause`, 300 ms). The drum's box sticks to the top
