@@ -21,7 +21,7 @@
   // its ✓ (`part-check`), the counts roll, and the cancel link gives way to who to ask.
   import { flip } from 'svelte/animate';
   import { cubicIn, cubicOut } from 'svelte/easing';
-  import type { TransitionConfig } from 'svelte/transition';
+  import { slide, type TransitionConfig } from 'svelte/transition';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
   import Dialog from '../../../../packages/ui/components/Dialog.svelte';
@@ -75,6 +75,10 @@
   const parts = $derived(order === null || context.cancelling ? null : partsView(order, ticker.now, store.cardEntryIds));
   /** The card line «Afegeix el cartró» sits on (Q8): the first card in the player's hands, whole order or a part. */
   const addCardLineId = $derived(order === null || can?.addCard !== true ? null : (parts?.addCardLineId ?? cardLineWithPlayer(order, store.cardEntryIds)));
+  /** «Avisa'm»'s switch: until the player has it on (then Ajustos keeps it), with a customer to follow. */
+  const notifyRow = $derived(push.offer === 'switch' && push.canFollow() && !push.settled);
+  /** The rows under the steps: «Avisa'm» (or how to get it), «Activa el so»; none once there's nothing to offer. */
+  const rowsShown = $derived(can?.notify === true && (notifyRow || push.offer === 'install' || push.offer === 'blocked' || !host.soundsOn));
   /** Part of it is the player's and more is to come: no cancel, and who to ask instead. */
   const partWithPlayer = $derived(order !== null && open && anyHandedOver(order));
 
@@ -215,8 +219,27 @@
     return { duration: motionAllowed(node) ? 200 : 160, css: (t) => `opacity: ${t.toFixed(3)}` };
   }
 
-  /** `part-move`: a line glides to its new section and the others make room (320 ms); reduced motion, at once. */
-  const moveMs = (): number => (host.reducedMotion ? 0 : 320);
+  /**
+   * `part-move`: a line glides to its new section and the others make room (320 ms, FLIP); reduced motion, at once. Only
+   * between two real layouts of a sheet at rest: a FLIP reads the line's box on the screen before and after, so a box
+   * read while the drawer was still closed (no size) or growing out of its corner or the pill (scaled), dragged, or
+   * while a page slides in, isn't where the line was, and the lines flew in from off the screen as the drawer opened
+   * (the user, 4 Dec: "the list items move from outside the screen, it is glitched"). Then they're simply in place.
+   */
+  function partMove(node: Element, rects: { from: DOMRect; to: DOMRect }): ReturnType<typeof flip> {
+    const sheet = node.closest('.sheet');
+    const atRest = sheet === null || (sheet.hasAttribute('data-settled') && !sheet.hasAttribute('data-dragging') && sheet.getAttribute('data-state') !== 'closing');
+    const sliding = node.closest('.page-stack[data-moving]') !== null;
+    const sameSize = rects.from.width > 0 && Math.abs(rects.from.width - rects.to.width) < 1 && Math.abs(rects.from.height - rects.to.height) < 1;
+    if (host.reducedMotion || !atRest || sliding || !sameSize) return { duration: 0 };
+    return flip(node, rects, { duration: 320, easing: cubicOut });
+  }
+
+  /** «Avisa'm» on and agreed: the row goes, a beat after the switch shows it on (the switch lives in Ajustos now). */
+  function rowAway(node: Element): TransitionConfig {
+    if (!motionAllowed(node)) return { delay: 900, duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+    return slide(node, { delay: 900, duration: 260, easing: cubicOut });
+  }
 
   /** A section's header comes and goes with a fade (200 ms; 160 ms with reduced motion); a line never fades. */
   function rowFade(node: Element): TransitionConfig {
@@ -299,17 +322,20 @@
       <div class="order-page__pay" data-testid="order-pay"><PayOrder {store} {host} {orderId} amountCents={order.money.balanceCents} onlegal={nav.openLegal} /></div>
     {/if}
 
-    {#if can?.notify}
-      <div class="order-page__rows">
-        {#if push.offer === 'switch' && push.canFollow()}
-          <Switch
-            checked={push.on}
-            label={O.notify}
-            icon="bell"
-            note={push.failed ? O.notifyFailed : push.on ? O.notifyOn : O.notifySub}
-            data-testid="notify"
-            onchange={(on: boolean) => void push.set(on)}
-          />
+    {#if rowsShown}
+      <div class="order-page__rows" out:rowAway|global>
+        <!-- «Avisa'm» until the player has it on: then its row goes and Ajustos keeps the switch (the user, 4 Dec). -->
+        {#if notifyRow}
+          <div out:rowAway>
+            <Switch
+              checked={push.on}
+              label={O.notify}
+              icon="bell"
+              note={push.failed ? O.notifyFailed : push.on ? O.notifyOn : O.notifySub}
+              data-testid="notify"
+              onchange={(on: boolean) => void push.set(on)}
+            />
+          </div>
         {:else if push.offer === 'install'}
           <Button color="navy" variant="soft" size="m" icon="bell" label={O.notifyInstall} onclick={host.openInstall} />
         {:else if push.offer === 'blocked'}
@@ -330,7 +356,7 @@
             data-stage={row.kind === 'section' ? row.section.stage : (row.stage ?? undefined)}
             data-removed={(row.kind === 'line' && row.line.removed) || undefined}
             data-testid={row.kind === 'section' ? `order-section-${row.section.stage}` : undefined}
-            animate:flip={{ duration: moveMs, easing: cubicOut }}
+            animate:partMove
             in:rowFade
             out:rowFade
           >

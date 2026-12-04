@@ -2,8 +2,14 @@
 // One per store (`pushFor(store)`), started when ordering turns on (live.ts followPush): it reads what the browser can
 // do (logic/push-offer.ts), what this phone follows (the worker's cache: sw/push.ts), and renews the cloud's link,
 // which goes 24 h after its last use. The Order page's switch turns it on (optimistic: on at once, back off with
-// «No s'ha pogut activar l'avís.» if the browser or the cloud says no) and off (`DELETE`). With notifications already
-// allowed, an order's page turns it on by itself, unless the player turned it off at this event.
+// «No s'ha pogut activar l'avís.» if the browser or the cloud says no); once it's on, the Order page lets the row go
+// (`settled`) and the switch lives in Ajustos (the user, 4 Dec: "when user accepts getting order notifications, we can
+// move that option to settings and clean space on the order page"). With notifications already allowed, an order's
+// page turns it on by itself, unless the player turned it off at this event.
+//
+// **Ajustos › Avisos** (built by the settings' agent) drives the same instance: `pushFor(store)`, then `start()`, and
+// it reads `offer` (which row: the switch, the install steps, the «blocked» line, or none), `on`, `busy` and `failed`,
+// and calls `set(on)` from its switch's tap (the subscribe starts inside the tap, for iOS). Nothing else is needed.
 //
 // The subscription is made with the cloud's VAPID key (`/ordering.json`'s `push.vapidPublicKey`) and `userVisibleOnly`;
 // `pushManager.subscribe` runs first thing in the tap's handler, since iOS asks for its prompt only inside the gesture.
@@ -112,6 +118,8 @@ export class OrderPush {
   busy = $state(false);
   /** The last turn-on failed: «No s'ha pogut activar l'avís.» until the next try. */
   failed = $state(false);
+  /** On, and the browser and the cloud agreed: the Order page's row has done its job (Ajustos keeps the switch). */
+  readonly settled: boolean = $derived(this.on && !this.busy);
 
   private readonly options: OrderPushOptions;
   private readonly port: PushPort;
