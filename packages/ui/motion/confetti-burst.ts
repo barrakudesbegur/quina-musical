@@ -2,10 +2,11 @@
 // "the order animation confeti looskbad. it is tiny. please use a proper confeti/particle library"): canvas-confetti
 // (1.9.4, ~4 kB gzip, ISC) on a canvas the size of the screen. The canvas lives in the topmost open drawer (a modal
 // <dialog>: everything outside it would draw under it), or in the page with none open, one per place, made on first use
-// and kept as long as that place is. It's a manual popover, shown once and never hidden: in Chrome a drawer
-// (`closedby="any"`) shares the light-dismiss stack with popovers, so hiding a popover shown before a drawer opened
-// closes that drawer (it did, 4 Dec, in the ordering e2e); nested in the drawer it sits in the top layer over it, and
-// it goes with the drawer. iOS before 18.3 has no popover: there it's a plain canvas fixed over the drawer.
+// and kept as long as that place is. It's a manual popover, shown once and never hidden: one shown from the page is
+// drawn under any drawer opened after it, and nested in the drawer it sits in the top layer over it, with no hiding and
+// showing again around each burst, and it goes with the drawer. (Hiding a manual popover doesn't close a
+// `closedby="any"` drawer in Chrome 158: checked 4 Dec, so this isn't about that.) iOS before 18.3 has no popover: there
+// it's a plain canvas fixed over the drawer.
 // Decorative: no focus, no taps (pointer-events none), `aria-hidden`. Reduced motion: no burst (the library's own
 // check, and the callers' motion/allowed.ts).
 import confetti from 'canvas-confetti';
