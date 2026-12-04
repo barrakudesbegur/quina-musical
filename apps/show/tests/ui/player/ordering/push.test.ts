@@ -29,7 +29,7 @@ test('the row: the switch where push works, the install steps in an iPhone’s t
 
 const KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
-function fakeBrowser(options: { permission?: NotificationPermission; follows?: PushFollow[]; subscribed?: boolean; refuse?: 'prompt' | 'cloud'; proofsTaken?: readonly string[]; visible?: boolean; closeFails?: boolean } = {}) {
+function fakeBrowser(options: { permission?: NotificationPermission; follows?: PushFollow[]; subscribed?: boolean; refuse?: 'prompt' | 'cloud'; proofsTaken?: readonly string[]; visible?: boolean; closeFails?: boolean; songsOn?: boolean } = {}) {
   const state = {
     visible: options.visible ?? true,
     /** The worker's notifications on screen, by tag. */
@@ -84,6 +84,7 @@ function fakeBrowser(options: { permission?: NotificationPermission; follows?: P
       state.shown = state.shown.filter((shown) => shown !== tag);
       return closing.length;
     },
+    songsOn: async () => options.songsOn === true,
   };
   return { port, state };
 }
@@ -141,6 +142,12 @@ test('off: the cloud forgets this phone for the customer, the choice is kept, an
   await p2.start();
   await p2.set(false);
   assert.equal(two.state.unsubscribed, 0);
+  // The song pushes on (Ajustos › Avisos) keep it too.
+  const songs = fakeBrowser({ permission: 'granted', follows: [kept], subscribed: true, songsOn: true });
+  const p3 = make(songs.port);
+  await p3.start();
+  await p3.set(false);
+  assert.equal(songs.state.unsubscribed, 0);
 });
 
 test('the app opening renews the event’s follow (the cloud’s link goes 24 h after its last use), for the customer the phone is now', async () => {

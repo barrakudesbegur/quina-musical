@@ -133,7 +133,7 @@ function playerWorker(): Plugin {
       const html = path.join(dist, 'player/index.html');
       if (!fs.existsSync(html) || !precache.length) return;
       const page = fs.readFileSync(html);
-      const buildId = createHash('sha256').update(page).update(precache.join('\n')).update(fs.readFileSync(path.join(root, 'player/sw/player-sw.ts'))).update(fs.readFileSync(path.join(root, 'player/sw/routing.ts'))).update(fs.readFileSync(path.join(root, 'player/sw/push.ts'))).update(fs.readFileSync(path.join(repo, 'packages/protocol/order-push.ts'))).digest('hex').slice(0, 12);
+      const buildId = createHash('sha256').update(page).update(precache.join('\n')).update(fs.readFileSync(path.join(root, 'player/sw/player-sw.ts'))).update(fs.readFileSync(path.join(root, 'player/sw/routing.ts'))).update(fs.readFileSync(path.join(root, 'player/sw/push.ts'))).update(fs.readFileSync(path.join(repo, 'packages/protocol/order-push.ts'))).update(fs.readFileSync(path.join(repo, 'packages/protocol/song-push.ts'))).digest('hex').slice(0, 12);
       await build({
         configFile: false,
         root: path.join(root, 'player/sw'),

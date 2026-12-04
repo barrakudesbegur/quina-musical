@@ -1,0 +1,201 @@
+// Ajustos › Avisos's «Cançons als meus cartrons» (the user, 4 Dec 2026: "If the player wants, when player has a song
+// and is not in the app, would be nice we showed a push notification. this can be configured in settings. dont prompt
+// the user, simply leave it in settings, so if someone wants it he finds it. it is optional."). Off until the player
+// turns it on; nothing ever asks. On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID
+// key, `GET /push/songs`) and the phone's card numbers go to the cloud (`POST /push/songs`), which pushes at each
+// landing on one of them (packages/protocol/song-push.ts). The cards go again when they change, and the link is renewed
+// each time the app opens (the cloud forgets it 24 h after its last use). Off: `DELETE`, and the browser's subscription
+// goes too unless an order is followed (ordering/push.svelte.ts keeps it for the songs in turn).
+//
+// Which row Ajustos shows is the order pushes' rule (ordering/logic/push-offer.ts): the switch; on an iPhone's Safari
+// tab the install steps (Web Push is for Home Screen apps there); notifications denied, the line saying where to change
+// it; no push at all (development, demos, an in-app browser), none. The choice and the cards are kept in the worker's
+// cache (sw/push.ts SONG_FOLLOW_KEY), so the worker links a replaced subscription again with no page open.
+import type { PushManagerLike } from '../ordering/push.svelte.ts';
+import { pushOffer, type PushOffer } from '../ordering/logic/push-offer.ts';
+import { installPlatform } from '../logic/install.ts';
+import { servedAtRoot } from './updates.ts';
+import { FOLLOWS_KEY, PUSH_CACHE, SONG_FOLLOW_KEY, SONG_PUSH_PATH, anyOn, keyBytes, readFollows, readSongFollow, readSubscription, songBody, type SongFollow } from '../sw/push.ts';
+
+/** The browser, as the song pushes need it (tests and demos hand in a fake). */
+export interface SongPushPort {
+  readonly ios: boolean;
+  readonly pushApi: boolean;
+  standalone(): boolean;
+  /** The player's worker's push manager, or null without a worker. */
+  pushManager(): Promise<PushManagerLike | null>;
+  permission(): NotificationPermission;
+  /** The cloud's VAPID public key (`GET /push/songs`), or null: no song pushes. */
+  key(): Promise<string | null>;
+  readFollow(): Promise<SongFollow | null>;
+  writeFollow(follow: SongFollow): Promise<void>;
+  /** `POST` or `DELETE /push/songs`: whether the cloud took it. */
+  send(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>): Promise<boolean>;
+  /** An order is followed («Avisa'm» on at some event): the browser's subscription stays. */
+  ordersFollowed(): Promise<boolean>;
+}
+
+export class SongPush {
+  /** Which row Ajustos shows. */
+  offer = $state<PushOffer>('none');
+  /** The switch. */
+  on = $state(false);
+  /** A change is on its way to the browser or the cloud. */
+  busy = $state(false);
+  /** The last turn-on failed: «No s'ha pogut activar.» until the next try. */
+  failed = $state(false);
+
+  private readonly port: SongPushPort;
+  private readonly edition: string;
+  private manager: PushManagerLike | null = null;
+  private key: string | null = null;
+  private follow: SongFollow | null = null;
+  private started: Promise<void> | null = null;
+
+  constructor(edition: string, port: SongPushPort = browserPort()) {
+    this.edition = edition;
+    this.port = port;
+  }
+
+  /** Read what the browser can do and what this phone chose; renew the cloud's link with these cards. Once. */
+  start(cards: readonly number[]): Promise<void> {
+    this.started ??= this.begin(cards);
+    return this.started;
+  }
+
+  private async begin(cards: readonly number[]): Promise<void> {
+    [this.manager, this.key, this.follow] = await Promise.all([
+      this.port.pushManager().catch(() => null),
+      this.port.key().catch(() => null),
+      this.port.readFollow().catch(() => null),
+    ]);
+    this.readOffer();
+    this.on = this.offer === 'switch' && this.follow?.on === true && this.port.permission() === 'granted';
+    if (this.on) await this.link(cards);
+  }
+
+  private readOffer(): void {
+    const { port } = this;
+    this.offer = pushOffer({
+      key: this.key,
+      ios: port.ios,
+      standalone: port.standalone(),
+      worker: this.manager !== null,
+      pushApi: port.pushApi,
+      permission: port.pushApi ? port.permission() : 'default',
+    });
+  }
+
+  /**
+   * The switch (call it straight from the tap's handler: the subscribe starts before anything is awaited, as iOS
+   * asks for its prompt only inside the gesture).
+   */
+  set(on: boolean, cards: readonly number[]): Promise<void> {
+    return on ? this.turnOn(cards) : this.turnOff();
+  }
+
+  /** The phone's cards changed: the cloud's link follows them (while on). */
+  async cardsChanged(cards: readonly number[]): Promise<void> {
+    await this.start(cards);
+    if (this.on && !this.busy) await this.link(cards);
+  }
+
+  private async turnOn(cards: readonly number[]): Promise<void> {
+    const { manager, key } = this;
+    if (manager === null || key === null) return;
+    const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    this.on = true;
+    this.busy = true;
+    this.failed = false;
+    try {
+      const subscription = readSubscription((await subscribing).toJSON());
+      if (subscription === null || !(await this.port.send('POST', songBody({ edition: this.edition, cards }, subscription)))) throw new Error('not linked');
+      await this.keep({ on: true, key, edition: this.edition, cards: [...cards] });
+    } catch {
+      this.on = false;
+      this.readOffer();
+      // Refused by the browser's prompt: the row says where to change it; anything else, the failure line.
+      this.failed = this.offer === 'switch';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async turnOff(): Promise<void> {
+    this.on = false;
+    this.failed = false;
+    this.busy = true;
+    try {
+      const subscription = await this.manager?.getSubscription().catch(() => null);
+      if (subscription) await this.port.send('DELETE', { endpoint: subscription.endpoint });
+      await this.keep({ on: false, key: this.key ?? this.follow?.key ?? '', edition: this.edition, cards: this.follow?.cards ?? [] });
+      if (subscription && !(await this.port.ordersFollowed().catch(() => true))) await subscription.unsubscribe().catch(() => false);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** The cloud's link for these cards, from the browser's subscription (made again if it went: allowed once granted). */
+  private async link(cards: readonly number[]): Promise<void> {
+    const { manager, key } = this;
+    if (manager === null || key === null) return;
+    try {
+      const current = (await manager.getSubscription()) ?? (await manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
+      const subscription = readSubscription(current.toJSON());
+      if (subscription === null) return;
+      if (await this.port.send('POST', songBody({ edition: this.edition, cards }, subscription))) await this.keep({ on: true, key, edition: this.edition, cards: [...cards] });
+    } catch {
+      // The next opening tries again.
+    }
+  }
+
+  private async keep(follow: SongFollow): Promise<void> {
+    this.follow = follow;
+    await this.port.writeFollow(follow).catch(() => undefined);
+  }
+}
+
+/** The real browser's. */
+function browserPort(): SongPushPort {
+  const nav = typeof navigator === 'undefined' ? null : navigator;
+  const hasCaches = typeof caches !== 'undefined';
+  const atRoot = () => nav !== null && 'serviceWorker' in nav && isSecureContext && servedAtRoot(location.pathname);
+  return {
+    ios: nav !== null && installPlatform(nav.userAgent, nav.maxTouchPoints) === 'ios',
+    pushApi: typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window,
+    standalone: () => matchMedia('(display-mode: standalone)').matches || (nav !== null && Reflect.get(nav, 'standalone') === true),
+    pushManager: async () => (nav !== null && atRoot() ? (await nav.serviceWorker.ready).pushManager : null),
+    permission: () => Notification.permission,
+    // Only where a worker can show pushes (the cloud's player at the root): elsewhere nothing is asked of the cloud.
+    key: async () => {
+      if (!atRoot()) return null;
+      const response = await fetch(SONG_PUSH_PATH);
+      if (!response.ok) return null;
+      const body: unknown = await response.json();
+      const key = typeof body === 'object' && body !== null ? Reflect.get(body, 'vapidPublicKey') : null;
+      return typeof key === 'string' && key !== '' ? key : null;
+    },
+    readFollow: async () => {
+      if (!hasCaches) return null;
+      const kept = await (await caches.open(PUSH_CACHE)).match(SONG_FOLLOW_KEY);
+      return kept === undefined ? null : readSongFollow(await kept.json());
+    },
+    writeFollow: async (follow) => {
+      if (!hasCaches) return;
+      await (await caches.open(PUSH_CACHE)).put(SONG_FOLLOW_KEY, Response.json(follow));
+    },
+    send: async (method, body) => {
+      try {
+        const response = await fetch(SONG_PUSH_PATH, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        return response.ok;
+      } catch {
+        return false;
+      }
+    },
+    ordersFollowed: async () => {
+      if (!hasCaches) return false;
+      const kept = await (await caches.open(PUSH_CACHE)).match(FOLLOWS_KEY);
+      return kept !== undefined && anyOn(readFollows(await kept.json()));
+    },
+  };
+}

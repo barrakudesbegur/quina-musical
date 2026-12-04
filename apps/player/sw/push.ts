@@ -17,7 +17,12 @@
 //   with no sound or buzz. Every order push is shown: the subscription is userVisibleOnly, and a push that shows
 //   nothing gets Chrome's own «updated in the background» notice. Anything else is ignored.
 // - **A tap** focuses a player window and takes it to the order (`/26/?order=<id>`), else opens one.
+// - **Song pushes** (the user, 4 Dec 2026; packages/protocol/song-push.ts): a phone that turned them on in Ajustos ›
+//   Avisos keeps its choice, its card numbers and the key beside the follows (SONG_FOLLOW_KEY), so the worker can link
+//   a replaced subscription again; a song's push is shown the same way (never while a player page is on screen), and a
+//   tap opens the app on the card (`/26/123`).
 import { readOrderPush, type OrderPushData } from '../../../packages/protocol/order-push.ts';
+import { readSongPush, SONG_PUSH_PATH, type SongPushData } from '../../../packages/protocol/song-push.ts';
 
 export { PUSH_CACHE } from './routing.ts';
 /** The key, in that cache, of the list of follows (a cache key only: no request ever goes there). */
@@ -27,6 +32,32 @@ export const SUBSCRIPTIONS_PATH = '/push/subscriptions';
 /** The notifications' icon and Android's status-bar badge (the installable app's own). */
 export const PUSH_ICON = '/icons/player-192.png';
 export const PUSH_BADGE = '/icons/player-badge-96.png';
+
+/** The key, in that cache, of this phone's song pushes (a cache key only). */
+export const SONG_FOLLOW_KEY = '/push/song-follow';
+export { SONG_PUSH_PATH };
+
+/** This phone's song pushes: on or off (off: never turned on by itself), the key, the edition and its card numbers. */
+export interface SongFollow {
+  readonly on: boolean;
+  readonly key: string;
+  readonly edition: string;
+  readonly cards: readonly number[];
+}
+
+/** The kept song follow, checked, or null. */
+export function readSongFollow(value: unknown): SongFollow | null {
+  if (!isRecord(value)) return null;
+  const { on, key, edition, cards } = value;
+  if (typeof on !== 'boolean' || typeof key !== 'string' || typeof edition !== 'string' || !Array.isArray(cards)) return null;
+  const ids: unknown[] = cards;
+  return ids.every((id): id is number => typeof id === 'number' && Number.isInteger(id)) ? { on, key, edition, cards: ids } : null;
+}
+
+/** The body for `POST /push/songs`: this subscription, for these cards. */
+export function songBody(follow: Pick<SongFollow, 'edition' | 'cards'>, subscription: SubscriptionJson): Readonly<Record<string, unknown>> {
+  return { edition: follow.edition, cards: [...follow.cards], subscription };
+}
 
 /** One comandes customer this phone follows, or chose not to («Avisa'm» off: `on` false, so it's never turned on by itself). */
 export interface PushFollow {
@@ -118,13 +149,13 @@ export interface NotificationToShow {
     readonly timestamp: number;
     readonly icon: string;
     readonly badge: string;
-    readonly data: OrderPushData & { readonly navigate: string };
+    readonly data: (OrderPushData | SongPushData) & { readonly navigate: string };
   };
 }
 
-/** The notification an order's push asks for, or null for any other message (another format, another sender). */
+/** The notification an order's or a song's push asks for, or null for any other message (another format, another sender). */
 export function notificationOf(message: unknown): NotificationToShow | null {
-  const push = readOrderPush(message);
+  const push = readOrderPush(message) ?? readSongPush(message);
   if (push === null) return null;
   const n = push.notification;
   return {

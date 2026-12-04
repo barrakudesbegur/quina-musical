@@ -5,14 +5,14 @@
 //   Chrome's own dialog. `navigator.install()` is desktop-only (Chrome 158): not for phones.
 // - iPhones: no browser can install from the page, so only Ajustos offers it, as a drawer with the steps.
 // - Installed: running as the app (`display-mode: standalone`, or iOS's `navigator.standalone`), or a tab of a phone
-//   that has the app (`getInstalledRelatedApps()` finds the manifest's own `webapp` entry): «Ja tens l'app».
+//   that has the app (`getInstalledRelatedApps()` finds the manifest's own `webapp` entry): «App instal·lada».
 import type { LineIconName } from '../../../packages/ui/icons/line.ts';
 
 export type InstallPlatform = 'ios' | 'other';
 /** On an iPhone, Safari or another browser (Chrome, Firefox, the Google app…), whose share button sits elsewhere. */
 export type IosBrowser = 'safari' | 'other';
 
-/** What Ajustos offers: «Ja tens l'app», Chrome's dialog, the iPhone's steps, or nothing (no way to install here). */
+/** What Ajustos offers: «App instal·lada», Chrome's dialog, the iPhone's steps, or nothing (no way to install here). */
 export type InstallOffer = 'installed' | 'prompt' | 'steps' | 'none';
 
 export interface InstallFacts {

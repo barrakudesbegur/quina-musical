@@ -14,17 +14,23 @@
 //   /push/subscriptions and /ordering.json always reach the cloud.
 // - «Avisa'm» (D401, push.ts): an order's push is shown as its Declarative Web Push message says (Chrome and Firefox
 //   hand it here; Safari shows it by itself), unless a player page is focused on screen; a tap takes a player window to
-//   the order, or opens one; a subscription the browser replaced is made again and the cloud told.
+//   the order, or opens one; a subscription the browser replaced is made again and the cloud told. A song's push (Ajustos
+//   › Avisos, the user, 4 Dec 2026) the same way: shown unless a player page is focused on screen, its tap opening the
+//   card, and its link made again with a replaced subscription.
 import {
   FOLLOWS_KEY,
   PUSH_CACHE,
+  SONG_FOLLOW_KEY,
+  SONG_PUSH_PATH,
   SUBSCRIPTIONS_PATH,
   followBody,
   keyBytes,
   notificationOf,
   pageOnScreen,
   readFollows,
+  readSongFollow,
   readSubscription,
+  songBody,
   tapUrl,
   unfollowBody,
   windowForTap,
@@ -187,26 +193,35 @@ async function keptFollows(): Promise<PushFollow[]> {
   return kept ? readFollows(await kept.json().catch(() => null)) : [];
 }
 
-async function tellCloud(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>): Promise<void> {
-  await fetch(SUBSCRIPTIONS_PATH, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+async function keptSongFollow() {
+  const kept = await (await caches.open(PUSH_CACHE)).match(SONG_FOLLOW_KEY);
+  return kept ? readSongFollow(await kept.json().catch(() => null)) : null;
+}
+
+async function tellCloud(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>, path: string = SUBSCRIPTIONS_PATH): Promise<void> {
+  await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
 }
 
 // The browser replaced (or dropped) the subscription: make it again with the key it was made with, and follow again
-// every customer this phone follows, so no page has to be opened for the pushes to keep coming.
+// every customer this phone follows, and its cards' songs, so no page has to be opened for the pushes to keep coming.
 worker.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
     (async () => {
       const follows = (await keptFollows()).filter((f) => f.on);
-      const first = follows[0];
-      if (!first) return;
+      const songs = await keptSongFollow();
+      const key = follows[0]?.key ?? (songs?.on ? songs.key : null);
+      if (!key) return;
       const fresh =
-        event.newSubscription ??
-        (await worker.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(first.key) }).catch(() => null));
+        event.newSubscription ?? (await worker.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }).catch(() => null));
       const subscription = fresh ? readSubscription(fresh.toJSON()) : null;
       const old = event.oldSubscription?.endpoint ?? null;
       for (const follow of follows) {
         if (old && old !== subscription?.endpoint) await tellCloud('DELETE', unfollowBody(follow, old));
         if (subscription) await tellCloud('POST', followBody(follow, subscription));
+      }
+      if (songs?.on) {
+        if (old && old !== subscription?.endpoint) await tellCloud('DELETE', { endpoint: old }, SONG_PUSH_PATH);
+        if (subscription) await tellCloud('POST', songBody(songs, subscription), SONG_PUSH_PATH);
       }
     })(),
   );

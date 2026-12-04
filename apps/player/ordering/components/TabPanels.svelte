@@ -14,7 +14,7 @@
 
   interface Props {
     /** The tabs (a SegmentedControl's options: a label, and an icon before it where one is given). */
-    tabs: readonly SegmentOption<T>[];
+    tabs: readonly (SegmentOption & { readonly id: T })[];
     value: T;
     onchange: (tab: T) => void;
     /** The tabs' group name. */

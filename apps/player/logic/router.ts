@@ -158,7 +158,15 @@ export interface DevHints {
   /** `&prices=<url>`: a /card-prices.json for a demo's Break price (a data: URL will do); a demo asks no cloud, so
    *  without it no price shows (main.ts honours it only in development and demos). */
   prices: string | null;
+  /** `&avisos=switch|on|install|blocked`: what Ajustos › Avisos offers, whatever the browser says (main.ts honours it
+   *  only in development and demos, with a stand-in browser: device/song-push-demo.ts). */
+  avisos: DemoAvisos | null;
 }
+
+/** The review link's Avisos: the switch off or on, an iPhone's Safari tab, notifications denied. */
+export type DemoAvisos = 'switch' | 'on' | 'install' | 'blocked';
+const DEMO_AVISOS: readonly DemoAvisos[] = ['switch', 'on', 'install', 'blocked'];
+const isDemoAvisos = (v: unknown): v is DemoAvisos => DEMO_AVISOS.some((a) => a === v);
 
 /** Review hints in the query (development and demos). */
 export function devHints(search: string): DevHints {
@@ -168,7 +176,9 @@ export function devHints(search: string): DevHints {
   const cards = params.get('cards');
   const install = params.get('install');
   const bpm = Number(params.get('bpm') ?? NaN);
+  const avisos = params.get('avisos');
   return {
+    avisos: isDemoAvisos(avisos) ? avisos : null,
     bpm: Number.isFinite(bpm) && bpm >= 40 && bpm <= 240 ? bpm : null,
     install: isInstallOffer(install) ? install : null,
     mask: params.get('mask') === 'under' ? 'under' : null,

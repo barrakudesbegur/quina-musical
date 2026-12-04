@@ -8,8 +8,9 @@
   // name and number, and its edit and remove buttons; "Afegir cartró"; the settings panel (the Sons switch,
   // ANIMATIONS.md `switch-toggle`; last year's card); "Esborrar les dades d'aquest mòbil". First among the settings,
   // installing the app (D221; ANIMATIONS.md `install-row`): Chrome's own dialog where it holds a prompt, the steps'
-  // drawer on an iPhone, «Ja tens l'app» once installed, and no row where the browser can't install it. Then, while this
+  // drawer on an iPhone, «App instal·lada» once installed, and no row where the browser can't install it. Then, while this
   // Game orders from the bar, «La teva taula» (D406; ordering/components/TableRow.svelte), which opens the table picker.
+  // Then «Avisos» (the user, 4 Dec 2026: NoticesSettings): the song pushes and, with the bar on, the orders'.
   // A card's drawers open over this one, and closing them comes back here.
   import { PLAYER_CONFIG } from '../config.ts';
   import { cardLabel } from '../logic/storage.ts';
@@ -19,10 +20,18 @@
   import Icon from './Icon.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
   import TableRow from '../ordering/components/TableRow.svelte';
+  import { pushFor } from '../ordering/push.svelte.ts';
+  import NoticesSettings from './NoticesSettings.svelte';
   import { fade } from 'svelte/transition';
   import './install.css';
 
   let { app }: { app: PlayerApp } = $props();
+  /** The bar's «Avisa'm» (the Order page's own instance), while this Game orders from the bar. */
+  const orders = $derived(app.ordering.store ? pushFor(app.ordering.store) : null);
+  $effect(() => {
+    void orders?.start();
+  });
+  const cardIds = () => app.data.cards.map((c) => c.id);
 
   // Dragging a card by its grip: the row follows the finger, the rows it passes make room, and it lands on let go.
   let drag = $state<{ id: number; from: number; y0: number; dy: number; row: number; pointer: number } | null>(null);
@@ -137,6 +146,14 @@
       </button>
     </li>
   </ul>
+
+  <NoticesSettings
+    songs={app.songs}
+    {orders}
+    onsongs={(on) => void app.songs.set(on, cardIds())}
+    onorders={(on) => void orders?.set(on)}
+    oninstall={() => app.open({ kind: 'install' })}
+  />
 
   <TextLink {...PLAYER_LINKS.wipe} class="menu__wipe" aria-haspopup="dialog" onclick={() => app.open({ kind: 'wipe' })} />
 </div>

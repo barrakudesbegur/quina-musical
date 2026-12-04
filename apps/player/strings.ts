@@ -270,6 +270,21 @@ export const S = {
   /** A card's grip in Ajustos: drag it, or ↑ and ↓. */
   moveLabel: (who: string) => `Moure ${who}: arrossega, o fes servir les fletxes amunt i avall`,
   soundsLabel: 'Sons',
+  // Ajustos › Avisos (the user, 4 Dec 2026): the song pushes, and the orders' («Avisa'm») where the bar is on. Never asked
+  // for: only these switches turn them on.
+  noticesTitle: 'Avisos',
+  noticesSongs: 'Cançons dels teus cartrons',
+  noticesSongsNote: 'Una notificació quan soni una cançó dels teus cartrons i no tinguis l’app oberta',
+  noticesOrders: 'Comandes',
+  noticesOrdersNote: 'Una notificació quan la teva comanda sigui llesta',
+  /** The orders' switch before this phone has ordered (it follows a customer comandes knows). */
+  noticesOrdersLater: 'Es pot activar quan hagis fet una comanda',
+  noticesOn: 'T’avisarem',
+  noticesFailed: 'No s’ha pogut activar.',
+  /** An iPhone's Safari tab (C14: Web Push is for Home Screen apps there): the switches wait, with the way to install. */
+  noticesInstall: 'Per rebre avisos a l’iPhone, primer has d’instal·lar l’app.',
+  noticesInstallLink: 'Com s’instal·la',
+  noticesBlocked: 'Les notificacions estan bloquejades. Ho pots canviar a la configuració del navegador.',
   legacyMenuTitle: 'El cartró de l’any passat',
   legacyMenuText: 'Els cartrons de l’any passat ja no juguen. Els d’enguany porten un codi QR nou: escaneja’l, o afegeix-lo pel número.',
   // Installing the app (D221): Ajustos's row, the home's button (Chrome), and the iPhone's drawer with the steps
@@ -277,7 +292,8 @@ export const S = {
   /** The home's button hidden for good (Q22): its ✕, and the toast that says where it still is. */
   installHide: 'Amaga «Instal·la l’app»',
   installHiddenToast: 'Pots instal·lar l’app des d’Ajustos',
-  installed: 'Ja tens l’app',
+  /** The user, 4 Dec 2026: "\"Ja tens l'app\" i preffer \"App instalada\"". */
+  installed: 'App instal·lada',
   installTitle: 'Instal·la l’app',
   installIntro: 'Posa la Quina Musical a la pantalla d’inici: s’obrirà com una app, amb els teus cartrons.',
   installStepsLabel: 'Els passos',

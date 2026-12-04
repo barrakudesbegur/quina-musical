@@ -19,12 +19,14 @@ import { installPlatform } from '../logic/install.ts';
 import {
   FOLLOWS_KEY,
   PUSH_CACHE,
+  SONG_FOLLOW_KEY,
   SUBSCRIPTIONS_PATH,
   anyOn,
   followBody,
   followOf,
   keyBytes,
   readFollows,
+  readSongFollow,
   readSubscription,
   unfollowBody,
   withFollow,
@@ -63,6 +65,8 @@ export interface PushPort {
   visible(): boolean;
   /** Closes the worker's notifications with this tag; how many it closed (0 without a worker or notifications). */
   closeNotifications(tag: string): Promise<number>;
+  /** The song pushes are on (Ajustos › Avisos, device/song-push.svelte.ts): the browser's subscription stays. */
+  songsOn(): Promise<boolean>;
 }
 
 /**
@@ -212,8 +216,8 @@ export class OrderPush {
         const { customerId, customerProof } = customer;
         await this.keep({ eventId: this.options.eventId, customerId, customerProof, on: false, key: follow?.key ?? this.options.key ?? '' });
       }
-      // Nothing else follows: the browser's subscription goes too (the push service then forgets this phone).
-      if (!anyOn(this.follows)) await subscription?.unsubscribe().catch(() => false);
+      // Nothing else follows, and no song pushes: the browser's subscription goes too (the push service then forgets this phone).
+      if (!anyOn(this.follows) && !(await this.port.songsOn().catch(() => true))) await subscription?.unsubscribe().catch(() => false);
     } finally {
       this.busy = false;
     }
@@ -321,6 +325,11 @@ function browserPort(): PushPort {
       const shown = await registration.getNotifications({ tag });
       for (const notification of shown) notification.close();
       return shown.length;
+    },
+    songsOn: async () => {
+      if (!hasCaches) return false;
+      const kept = await (await caches.open(PUSH_CACHE)).match(SONG_FOLLOW_KEY);
+      return kept !== undefined && readSongFollow(await kept.json())?.on === true;
     },
   };
 }

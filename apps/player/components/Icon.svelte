@@ -47,7 +47,7 @@
     /** The QR reader: the camera, and the camera refused. */
     camera: 'camera',
     cameraOff: 'camera-off',
-    /** Ajustos's «Instal·la l'app» (D221), and «Ja tens l'app». */
+    /** Ajustos's «Instal·la l'app» (D221), and «App instal·lada». */
     install: 'phone-arrow-down',
     installed: 'check',
     /** Ajustos's «La teva taula» (D406). */

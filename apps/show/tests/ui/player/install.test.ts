@@ -28,7 +28,7 @@ test('hidden by the player (Q22): never on the home again, while Ajustos still o
   assert.equal(offer, 'prompt', 'Ajustos reads the offer itself, whatever the home does');
 });
 
-test('installed: running as the app, or a tab that knows the app is there → «Ja tens l’app», no button', () => {
+test('installed: running as the app, or a tab that knows the app is there → «App instal·lada», no button', () => {
   for (const facts of [{ ...android, standalone: true }, { ...android, installed: true, promptHeld: true }, { ...iphone, standalone: true }]) {
     assert.equal(installOffer(facts), 'installed', JSON.stringify(facts));
     assert.equal(homeOffersInstall(installOffer(facts), false), false);

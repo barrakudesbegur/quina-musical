@@ -3041,6 +3041,33 @@
   height: 1.5rem;
 }
 
+/* Ajustos › Avisos (NoticesSettings): its heading as «Els meus cartrons»'s, its switches in a settings list, and the
+   line that holds them back (an iPhone's Safari tab, or notifications denied) under it. */
+.menu__notices {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+}
+
+.menu__notices .menu__settings {
+  margin: 0;
+}
+
+.menu__notices .switch__note {
+  text-wrap: pretty;
+}
+
+.menu__notices-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--color-text-soft);
+  font-weight: var(--font-weight-strong);
+  text-wrap: pretty;
+}
+
 .menu__note,
 .menu__empty {
   margin: 0;

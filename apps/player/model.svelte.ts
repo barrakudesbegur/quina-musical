@@ -16,6 +16,7 @@ import type { PublicHeat, PublicState } from './feed/public.ts';
 import { budgetMarks, fallStagger, fallenKeys, isDesgraciat, standingIds } from './logic/desgraciat.ts';
 import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts';
 import { nearKeys } from './logic/remaining.ts';
+import { SongPush } from './device/song-push.svelte.ts';
 import { popDrawer, pushDrawer, readInfoTab, saveInfoTab, type Drawer, type InfoTab } from './logic/drawers.ts';
 import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
 import type { Route } from './logic/router.ts';
@@ -75,6 +76,8 @@ export interface PlayerAppOptions {
   bootStore?: StorageLike | null;
   /** Installing the app (D221): what the browser offers. Without one, nothing is offered. */
   install?: InstallState;
+  /** Ajustos › Avisos's song pushes (the user, 4 Dec 2026); the browser's own unless a demo hands in a stand-in. */
+  songs?: SongPush;
   /** Ordering from the bar (D401): made with where the player is (`destination`), so main.ts hands in its options. */
   ordering: (destination: DestinationPort) => OrderingShell;
   /** The cards' prices on comandes (the cloud's /card-prices.json, or a demo's `&prices=`), or null: none (a relay or a
@@ -306,16 +309,19 @@ export class PlayerApp {
 
   /** Installing the app (D221): Ajustos's row and the home's InstallPrompt read `install.offer`. */
   readonly install: InstallState;
+  /** Ajustos › Avisos's song pushes: their link to the cloud follows the cards. */
+  readonly songs: SongPush;
   /** Ordering from the bar (D401): the config, the store once it's on, the bar drawer's pages. */
   readonly ordering: OrderingShell;
   private ribbonChangedAtMs: number | null = null;
   /** The pill's info alert held back by a drawer that was open (or leaving) when it came: its order, its event, when. */
   private pendingAlert: { readonly orderId: string; readonly event: PillEvent; readonly lines: readonly string[]; readonly atMs: number } | null = null;
 
-  constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), ordering, cardPricesUrl = null }: PlayerAppOptions) {
+  constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), songs = new SongPush(edition), ordering, cardPricesUrl = null }: PlayerAppOptions) {
     const prices: CardPricesFeed | null = cardPricesUrl === null ? null : new CardPricesFeed(cardPricesUrl, PLAYER_CONFIG.cardPrices, () => (this.cardPrices = prices?.prices ?? null));
     this.prices = prices;
     this.install = install;
+    this.songs = songs;
     this.feed = feed;
     this.storage = storage;
     this.sounds = sounds;
@@ -359,6 +365,7 @@ export class PlayerApp {
       this.settle();
     }
     this.feed.setCards(this.data.cards.map((c) => c.id));
+    void this.songs.start(this.data.cards.map((c) => c.id));
     this.stops.push(this.feed.subscribe((update) => this.onFeed(update)));
     this.feed.start();
     const tick = setInterval(() => {
@@ -899,6 +906,7 @@ export class PlayerApp {
     if (cardsChanged) {
       this.feed.setCards(data.cards.map((c) => c.id));
       this.resetFeedback();
+      void this.songs.cardsChanged(data.cards.map((c) => c.id));
     }
   }
 

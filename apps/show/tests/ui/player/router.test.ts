@@ -95,7 +95,7 @@ test('the app settles on this year’s home before it reads the cards, the root 
 });
 
 test('review hints: the home screen\'s view, a drawer to open and demo cards', () => {
-  const none = { view: null, open: null, tab: null, cards: null, install: null, mask: null, bpm: null, teach: null, prices: null };
+  const none = { view: null, open: null, tab: null, cards: null, install: null, mask: null, bpm: null, teach: null, prices: null, avisos: null };
   assert.deepEqual(devHints('?open=pad&cards=123,57'), { ...none, open: 'pad', cards: [123, 57] });
   assert.deepEqual(devHints('?open=horari'), { ...none, open: 'horari' });
   assert.deepEqual(devHints('?open=info&tab=horari'), { ...none, open: 'info', tab: 'horari' });
@@ -108,6 +108,9 @@ test('review hints: the home screen\'s view, a drawer to open and demo cards', (
   assert.equal(devHints('?install=steps').install, 'steps');
   assert.equal(devHints('?install=prompt&open=install').open, 'install');
   assert.equal(devHints('?install=yes').install, null);
+  // Ajustos › Avisos's stand-in browser (device/song-push-demo.ts)
+  assert.equal(devHints('?avisos=install').avisos, 'install');
+  assert.equal(devHints('?avisos=maybe').avisos, null);
   // `mark-bob`'s demo beat (main.ts honours it only in development and demos).
   assert.equal(devHints('?demo=play&bpm=120').bpm, 120);
   assert.equal(devHints('?bpm=98.5').bpm, 98.5);

@@ -69,6 +69,9 @@ import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
 import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
 import { OrderingRoom, type OrderingEnv } from './ordering/room.ts';
+import { vapidSigner } from './ordering/hooks-route.ts';
+import { freshLandings, sendSongPush, siteOrigin, SongPushRoom } from './ordering/song-pushes.ts';
+import { SongLinkStore } from './ordering/song-links.ts';
 import { comandesSecret } from './ordering/secrets.ts';
 
 /** The header the Worker sets to tell the GameRoom who connected (after Access); never taken from a client. */
@@ -260,6 +263,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private readonly loggedAtMs = new Map<string, number>();
   /** Ordering through comandes (D401, D403, D404): the Games' links and the card sale windows sent to comandes. */
   private readonly ordering: OrderingRoom;
+  /** The song pushes (the user, 4 Dec 2026): a fresh landing pushes to the phones with it on a card in play. */
+  private readonly songPushes: SongPushRoom;
   /** While the alarm runs, the earliest alarm asked for meanwhile (scheduleAlarm): the alarm sets it once at its end. */
   private alarmWanted: number | null = null;
   private inAlarm = false;
@@ -291,6 +296,16 @@ export class GameRoom extends DurableObject<RoomEnv> {
       scheduleAlarm: (atMs) => this.scheduleAlarm(atMs),
       waitUntil: (promise) => this.ctx.waitUntil(promise),
       now: () => Date.now(),
+      random: () => Math.random(),
+      log: (kind, line) => this.logEvery(kind, line),
+    });
+    this.songPushes = new SongPushRoom({
+      store: new SongLinkStore(env.ORDERING_DB),
+      edition: env.EDITION,
+      origin: siteOrigin(env.VAPID_SUBJECT),
+      fetchAsset: (path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')),
+      signer: () => vapidSigner(this.env),
+      send: sendSongPush,
       random: () => Math.random(),
       log: (kind, line) => this.logEvery(kind, line),
     });
@@ -591,6 +606,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
       if (changes.length > 0) this.broadcast(this.deltaMessage(changes));
       if (folded?.plan) this.announcePlan();
       this.ordering.journalled(entries);
+      const landings = freshLandings(entries, (ms) => ctx.toCloudMs(ms), Date.now());
+      if (landings.length) this.ctx.waitUntil(this.songPushes.landed(landings, this.room.feed.state, (ms) => ctx.toCloudMs(ms)));
     }
 
     const gameId = upload.gameId;

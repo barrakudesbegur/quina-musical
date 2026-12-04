@@ -19,6 +19,13 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   the cards) and settles the address on `/26/`; with ordering on it opens the bar drawer. Ajustos shows the table and
   changes it. A table link never adds a card, whatever its id looks like (`/26/123` is still card 123).
 - **An order's notification** opens `/26/?order=<orderId>`: the bar drawer on that order, if it's this phone's.
+- **Ajustos › Avisos** (the user, 4 Dec 2026; `components/NoticesSettings.svelte`): «Cançons dels teus cartrons», off
+  until the player turns it on (nothing ever asks), sends this phone's card numbers to the cloud
+  (`device/song-push.svelte.ts`, `POST /push/songs`), which pushes «Ha sonat «…»» / «És al teu cartró #123» at each
+  landing on a card that plays the round (packages/protocol/song-push.ts); a tap opens `/26/123` (that card). While the
+  bar is on, «Comandes» is the Order page's «Avisa'm» (its own OrderPush), usable once the phone has ordered. On an
+  iPhone's Safari tab both wait for the app to be installed, with a link to the steps; with notifications denied, a
+  line says where to change it. Demos: `&avisos=switch|on|install|blocked`.
 
 ## The Break (Q38)
 
@@ -75,7 +82,7 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   prompt; while one is held, Ajustos and the home's `InstallPrompt` offer «Instal·la l'app», which opens Chrome's own
   dialog. The home's floating pill sits after the cards with a ✕ that hides it for good on this phone
   (`PlayerData.installHidden`, Q22); Ajustos keeps its row. iPhones can't install from a page: only Ajustos offers it, as a drawer with the steps. Installed (running as
-  the app, or a tab of a phone that has it): Ajustos says «Ja tens l'app».
+  the app, or a tab of a phone that has it): Ajustos says «App instal·lada».
 - **Cards on iPhones:** a Home Screen app starts with empty storage but a copy of the browser's cookies, so the card list
   (numbers, icons, names, and the table) is also kept in the `quina_cards` cookie (`logic/card-cookie.ts`), and an empty
   localStorage restores from it. Ordering's customer token has its own copy, `quina_ct`, on the same path

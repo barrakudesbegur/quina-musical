@@ -7,6 +7,7 @@ import './home.css';
 import { mount } from 'svelte';
 import { loadCatalog } from '../../packages/ui/data/catalog.ts';
 import App from './App.svelte';
+import { SongPush } from './device/song-push.svelte.ts';
 import { PlayerApp } from './model.svelte.ts';
 import { PLAYER_CONFIG } from './config.ts';
 import { watchReducedMotion } from './device/screen.ts';
@@ -116,8 +117,12 @@ async function main(): Promise<void> {
   // link's ?install= stands in for the browser in development and demos.
   const install = new InstallState({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, forced: import.meta.env.DEV || choice.kind === 'demo' ? hints.install : null });
   install.watch(window);
+  // Ajustos › Avisos: a review link's ?avisos= stands in for the browser in development and demos.
+  const demoAvisos = (import.meta.env.DEV || choice.kind === 'demo') && hints.avisos ? hints.avisos : null;
+  const songs = demoAvisos ? new SongPush(edition, (await import('./device/song-push-demo.ts')).demoSongPort(demoAvisos)) : new SongPush(edition);
   const app = new PlayerApp({
     feed,
+    songs,
     storage,
     sounds,
     edition,

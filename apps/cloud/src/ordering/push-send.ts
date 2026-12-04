@@ -95,13 +95,13 @@ const realDeps: SendDeps = {
 };
 
 /**
- * Sends one push, with one retry after a 429, a 5xx or no answer. Never throws: a request that can't be built (an
- * endpoint no longer allowed, keys that don't decode, or a key WebCrypto refuses as it encrypts) is `invalid`, which
- * removes the link.
+ * Sends one push, with one retry after a 429, a 5xx or no answer (`attempts` 2; a song push makes 1: each try is one of
+ * the invocation's subrequests). Never throws: a request that can't be built (an endpoint no longer allowed, keys that
+ * don't decode, or a key WebCrypto refuses as it encrypts) is `invalid`, which removes the link.
  */
-export async function sendPush(target: PushTarget, message: string, options: PushOptions, vapid: VapidSigner, deps: SendDeps = realDeps): Promise<PushResult> {
+export async function sendPush(target: PushTarget, message: string, options: PushOptions, vapid: VapidSigner, deps: SendDeps = realDeps, attempts: 1 | 2 = 2): Promise<PushResult> {
   let status: number | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     // Signed and encrypted afresh each try: a new salt and key pair for every message sent (RFC 8291 §3.4).
     let request: Request | null;
     try {
@@ -122,7 +122,7 @@ export async function sendPush(target: PushTarget, message: string, options: Pus
     } catch {
       status = null;
     }
-    if (attempt === 0) await deps.sleep(retryAfterMs);
+    if (attempt + 1 < attempts) await deps.sleep(retryAfterMs);
   }
   return { outcome: 'failed', status };
 }

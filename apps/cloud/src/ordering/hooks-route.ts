@@ -424,7 +424,7 @@ export async function pruneOrdering(env: Pick<OrderingPushEnv, 'ORDERING_DB'>, n
 }
 
 /** The VAPID identity, or null while its keys aren't both set (or don't make a pair). */
-async function vapidSigner(env: OrderingPushEnv): Promise<VapidSigner | null> {
+export async function vapidSigner(env: Pick<OrderingPushEnv, 'VAPID_PUBLIC_KEY' | 'VAPID_PRIVATE_KEY' | 'VAPID_SUBJECT'>): Promise<VapidSigner | null> {
   const privateKey = env.VAPID_PRIVATE_KEY;
   if (env.VAPID_PUBLIC_KEY === '' || privateKey === undefined || privateKey === '') return null;
   const key = await importVapidKey({ publicKey: env.VAPID_PUBLIC_KEY, privateKey });
