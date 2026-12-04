@@ -93,17 +93,21 @@ The rest of the batch (home, Info, Ajustos, the projector, the console) is in pa
 - **Docs updated by the helpers:** UX.md (§ 4.3, § 4.4, § 4.5, § 5.2, § 8, § 9, § 13.7), COMPONENTS.md, README.md,
   ANIMATIONS.md, and the DS page's sections.
 
-### The wallet finding (D22)
-Nothing is wrong on quina's side or comandes's:
-- The 4 Dec test ran in Stripe test mode (production Game → staging «prova»).
-- Its `pmc_1UhU5…` has card, apple_pay and google_pay on.
-- quina.barrakudesbegur.org is an active payment-method domain in test and live, and the Apple association file is
-  served.
-- Stripe's elements session for our exact setup answers both wallets enabled.
-- The deployed bundle passes `paymentMethodConfiguration` and `captureMethod`. This matters because the test-mode
-  Default configuration has google_pay off, so without them Google Pay would be lost in test mode.
-- The cause is the phone or browser: no card in Wallet or Chrome, a browser setting, a private window, an in-app
-  browser, or Google Pay on iOS.
+### The wallet finding (D22, corrected in the 4 Dec fix round)
+The wallets were hidden by quina's own code, in production too: each wallet's Express Checkout Element had
+`paymentMethods: { <wallet>: 'auto' }`. Under `auto` Stripe shows a wallet only when the browser says a card is ready
+(`canMakePayment`), and a phone often says no although the player has the wallet (the user's Chrome did, comandes found).
+Now `always` (stripe-options.ts `walletOptions`): Stripe shows each wallet wherever the platform supports it, and the
+wallet's own sheet picks or adds the card. Checked with Stripe's real test-mode answer for quina.barrakudesbegur.org, the
+«prova» key and `pmc_1UhU5…` in a Chrome with no saved card: `auto` neither wallet, `always` both (Android: Google Pay
+only, Stripe leaves Apple Pay out). What each phone shows: UX.md § 7.1's table.
+- Not causes here: quina sends no Permissions-Policy, CSP or COOP (comandes's `payment=` rule hid its wallets); no
+  `layout` on the element (comandes's maxRows + overflow 'never' never got ready); paymentMethodConfiguration and
+  captureMethod were already passed (the test-mode Default configuration has google_pay off).
+- The account side was right all along: the pmc has card, apple_pay and google_pay on; the domain is active in test and
+  live; the Apple association file is served.
+- «Com pagues?» is drawn once, when every wallet has answered (`walletsSettled`; 5 s at most), so no card pushes in.
+- To try on a real phone: Google Pay from the iPhone's Home Screen app (Google's sheet is a pop-up).
 
 The user then said the players should never see it ("remove the "Perque no surt apple pay..." that was a question i was
 making you. the user should nt event know it is an option if he doesnt get it"), so the help line D added is gone.
@@ -120,8 +124,9 @@ making you. the user should nt event know it is an option if he doesnt get it"),
   - the names without «amb» (`ca85eca`: «Vodka llimona», «Vodka Red Bull», «Jäger Red Bull» and their plurals; the
     closed «Assaig» keeps the old names);
   - no subline on Clara and «Palitos, fuet i formatge» (`7eb5906`).
-- comandes's wallet check matched ours (above). It left the account's test-mode Default configuration alone (quina's
-  call; our Elements don't use it).
+- comandes found the same `auto` cause in its own checkout plus two of its own (a6d46b3: a Permissions-Policy `payment=` rule,
+  and an ECE layout with maxRows + overflow 'never'); quina had only `auto`. It left the account's test-mode Default
+  configuration alone (quina's call; our Elements pass the event's own configuration).
 
 ### Deploy
 The ordering code needs only the cloud deploy (the whole batch's order is in packages/ui/HANDOFF.md: D1 0005, the
@@ -335,7 +340,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 ## Waiting on the user (before 4 Dec, evening)
 - With an order live the home has no «+ Cartró» (Ajustos and the Order page's link still add cards). (Q13 and Q15–Q17 were answered (a) on 4 Dec, D498; Q18, always asking the location, (a), D499.)
 - The go to implement the table map. The design was agreed on 1 Dec, in a page published to the user (5 versions); until the go it stays design only.
-- Trying ordering on a real phone: the Apple Pay and Google Pay sheets, the iPhone's tap haptic, «Avisa'm» from the Home Screen app.
+- Trying ordering on a real phone: the Apple Pay and Google Pay sheets, Google Pay from the iPhone Home Screen app, the iPhone's tap haptic, «Avisa'm» from the Home Screen app.
 - The live Stripe keys in comandes production, done with comandes's session, before the 22 Dec rehearsal. comandes messages quina when production cards are on.
 - About 15 design defaults, built with the recommended answer:
   - UX.md § 14, Q1–Q9;
