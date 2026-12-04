@@ -62,8 +62,8 @@ The projector's show page on the night: `open -na "Google Chrome" --args --user-
 The page watches its audio clock (D284): if the context is running but its clock advances under half of wall time for 2 s (Chrome's clock once stood still, so no Shuffle ended and no Spin started), it tries `resume()` once, then reports it in the private state's `audioStalled { sinceMs }` for the consoles and the preflight, never on the projector. On the Chrome page the fix is docs/night-runbook.md's "When something goes wrong" (quit every Chrome, `sudo killall coreaudiod`, then a reboot); the show process tells the Mac app's supervisor (`audioStall`), which restarts the sound, then the show (above), and the consoles' alert says so. Thresholds: AUDIO_WATCHDOG in engine/src/config.ts.
 
 **Show keys:**
-- → / Enter: Next (it also releases a Suspense). ←: Back. Space: Hold / release. S: Suspense. Esc: Panic.
-- `+` / `−`: Pace ±1 s (a Pace picked by hand). A: auto-advance on or off. 0–4: Phase (auto, early, mid, late, final).
+- → / Enter: Next (it also releases a Suspense; refused while a console has its claim pad or finalists' pad open, Q33). ←: Back. Space: Hold / release. S: Suspense. Esc: Panic.
+- `+` / `−`: Pace ±1 s (a Pace picked by hand). A: auto-advance («Avança sol») on or off. 0–4: Phase (auto, early, mid, late, final).
 - D: debug HUD. H: hide the controls (projector). `[` `]`: display offset ±5 ms.
 
 **Show URL params:**

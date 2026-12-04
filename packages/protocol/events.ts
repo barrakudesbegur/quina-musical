@@ -607,7 +607,7 @@ export interface ShowState {
   holdMusicTrack?: HoldTrackInfo | null;
   /**
    * A Celebration's music that plays with no Celebration on and no song (CelebrationMusicPlaying): the victory track or
-   * the Winning song's loop after a cancelled Spin, for example, which `celebration` no longer names. Null otherwise, and
+   * the Winning song (played on, its Repeat) after a cancelled Spin, for example, which `celebration` no longer names. Null otherwise, and
    * in Pausa (its own set plays). Not journaled. Optional in the type only: the engine always sends it.
    */
   celebrationMusicPlaying?: CelebrationMusicPlaying | null;

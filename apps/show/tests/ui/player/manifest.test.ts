@@ -91,7 +91,8 @@ test('the tab icon: a disc as SVG, transparent outside it, and its PNGs at 32 an
 
 test('every page links the same circular tab icon, and only it', () => {
   const engine = fs.readdirSync(new URL('show/engine/', APPS)).filter((f) => f.endsWith('.html')).map((f) => `show/engine/${f}`);
-  const pages = [...pageApps(APPS.pathname).map((name) => `${name}/index.html`), 'ds/index.html', 'show/remote/index.html', ...engine];
+  // The cloud's placeholder too (a deploy without the UI build serves it at the root).
+  const pages = [...pageApps(APPS.pathname).map((name) => `${name}/index.html`), 'ds/index.html', 'show/remote/index.html', ...engine, 'cloud/static/index.html'];
   for (const app of ['player', 'console', 'admin', 'stage']) assert.ok(pages.includes(`${app}/index.html`), app);
   assert.ok(pages.includes('show/engine/show.html'));
   for (const page of pages) {

@@ -87,6 +87,8 @@ test("Admin's copy has the laptop keys, the Wii reminder and the whole setup che
   const keys = CHEAT_SHEET_COPY.keys.map((k) => k.keys).join(' ');
   for (const key of ['→', '←', 'Espai', 'S', 'Esc', '+', 'A', '0–4', 'D', 'H', '[']) assert.ok(keys.includes(key), `key ${key}`);
   assert.ok(!CHEAT_SHEET_COPY.keys.some((k) => k.keys === 'L'), 'no L: «Bloquejar el ritme» is gone (Q35)');
+  assert.match(CHEAT_SHEET_COPY.keys.find((k) => k.keys === 'A')?.action ?? '', /^Avança sol/, "A is «Avança sol», the toggle's own words (Q35)");
+  assert.match(CHEAT_SHEET_COPY.keys.find((k) => k.keys.startsWith('→'))?.action ?? '', /teclat obert/, '→ is refused while a keypad is open (Q33)');
   assert.match(CHEAT_SHEET_COPY.wiiReminder, /portàtil/);
   assert.ok(!CHEAT_SHEET_COPY.keys.some((k) => k.keys === 'M'), "no «Música d'espera» key: the show page has none (D366)");
   assert.ok(CHEAT_SHEET_COPY.checklist.some((line) => /codi de recuperació/.test(line)), 'note the resume code at each Shuffle');

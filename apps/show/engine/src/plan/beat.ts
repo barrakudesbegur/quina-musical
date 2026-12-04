@@ -1,6 +1,6 @@
 // The pulse of the song the room hears (`state.beat`, PUBLIC): its tempo as heard, its metre and one reference
 // downbeat, so a phone can bob the card marks with a pure CSS loop. Pure functions over a song's analysis and its deck
-// clock (like plan/loop.ts), and the rule that keeps the published value as it is unless the grid changed materially:
+// clock (like plan/repeat.ts), and the rule that keeps the published value as it is unless the grid changed materially:
 // every change goes out to every phone. The show picks which deck the room hears (show.ts beatCandidate).
 import type { BeatInfo } from '@quina/protocol';
 import { BEAT } from '../config.ts';

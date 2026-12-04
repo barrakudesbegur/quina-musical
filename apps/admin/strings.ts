@@ -532,13 +532,13 @@ export const DEFAULT_RULES: CheatSheet = {
  */
 export const CHEAT_SHEET_COPY: CheatSheetCopy = {
   keys: [
-    { keys: '→ / Retorn', action: "Següent (no durant el Suspens; durant Aguanta, l'acaba)" },
+    { keys: '→ / Retorn', action: "Següent (no durant el Suspens ni amb un teclat obert; durant Aguanta, l'acaba)" },
     { keys: '←', action: "Enrere: desfà l'última cançó" },
     { keys: 'Espai', action: 'Parlem / Reprèn' },
     { keys: 'S', action: 'Suspens' },
     { keys: 'Esc', action: 'Pànic: silenci total' },
     { keys: '+ / −', action: 'Ritme ±1 s' },
-    { keys: 'A', action: 'Avanç automàtic sí / no' },
+    { keys: 'A', action: 'Avança sol sí / no' },
     { keys: '0–4', action: 'Fase: automàtica, inicial, mitjana, avançada, final' },
     { keys: 'D', action: 'Panell de depuració' },
     { keys: 'H', action: 'Amagar els controls (projector)' },

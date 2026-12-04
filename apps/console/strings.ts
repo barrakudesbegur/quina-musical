@@ -723,13 +723,13 @@ export const S = {
 
   /** The laptop's Plan B keys, from the mixer README's "Show keys". */
   showKeys: [
-    { keys: '→ / Retorn', action: 'Següent (no durant el suspens; durant Aguanta, l\'acaba)' },
+    { keys: '→ / Retorn', action: 'Següent (no durant el suspens ni amb un teclat obert; durant Aguanta, l\'acaba)' },
     { keys: '←', action: 'Enrere' },
     { keys: 'Espai', action: 'Parlem / Reprèn' },
     { keys: 'S', action: 'Suspens' },
     { keys: 'Esc', action: 'Pànic' },
     { keys: '+ / −', action: 'Ritme ±1 s' },
-    { keys: 'A', action: 'Avanç automàtic' },
+    { keys: 'A', action: 'Avança sol' },
     { keys: '0–4', action: 'Fase: automàtica, inici, mig, tardana, final' },
     { keys: 'D', action: 'Informació de depuració' },
     { keys: 'H', action: 'Amaga els controls (projector)' },

@@ -5274,7 +5274,8 @@ export class Show {
       // The fail song the room hears, by its name (F77): none in Pausa, which plays its own set instead.
       holdMusicTrack: this.holdMusic && !this.pause && this.failTrack ? { ...this.failTrack } : null,
       celebrationMusicPlaying: this.celebrationMusicPlaying(),
-      current: cur ? { ...this.songRef(cur.songId), hookId: cur.hookId, firstPlay: this.isFirstPlay(cur.songId), posSec: round2(cur.offset + (now - cur.startCtx) * cur.rate), endsAtMs: toMs(cur.endCtx) } : null,
+      // Never negative: a Repeat's next pass is cued REPEAT.aheadSec before its cut, its clock starting there (tickLoop).
+      current: cur ? { ...this.songRef(cur.songId), hookId: cur.hookId, firstPlay: this.isFirstPlay(cur.songId), posSec: round2(Math.max(0, cur.offset + (now - cur.startCtx) * cur.rate)), endsAtMs: toMs(cur.endCtx) } : null,
       beat: this.beat.info ? { ...this.beat.info } : null,
       next: this.queueAhead() ? this.songInfo(this.queue[this.position + 1]) : null,
       queue: { position: this.position, length: this.queue.length },

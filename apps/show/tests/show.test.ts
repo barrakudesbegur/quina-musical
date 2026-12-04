@@ -734,6 +734,21 @@ test("Aguanta near the song's end: it plays to its end and starts again from its
   assert.equal(h.log.filter((e) => e.type === 'cue').length, count);
 });
 
+test("the state's posSec is never negative at a Repeat's seam, whose next pass is cued ahead of its cut (the combined verify read −0.13)", () => {
+  // A song whose sound starts at its very top: its next pass starts 0.15 s in, less than the cue is ahead of the cut.
+  const h = setup({ seed: 6, env: { ...measured(), soundStartSec: (id: number) => (analyses.has(id) ? 0 : null) } });
+  startAndLand(h);
+  h.send('hold', { on: true, duck: false });
+  h.until(() => (h.show.current?.startCtx ?? 0) > h.clock.t, 1200);
+  const cur = h.show.current;
+  assert.ok(cur && cur.offset < REPEAT.aheadSec);
+  assert.ok(cur.offset + (h.clock.t - cur.startCtx) * cur.rate < 0, 'the next pass is cued, its clock not started yet');
+  const pos = h.show.snapshot().current?.posSec;
+  assert.equal(pos, 0);
+  h.until(() => h.clock.t > cur.startCtx + 0.1, 10);
+  assert.ok((h.show.snapshot().current?.posSec ?? -1) > 0, 'then it counts on from the pass');
+});
+
 test("a song left playing with auto-advance off Repeats and never hands over to Hold music (D239, Q7); Next goes on from where it is", () => {
   const h = setup({ seed: 6, settings: { autoAdvance: false }, env: measured() });
   startAndLand(h);
