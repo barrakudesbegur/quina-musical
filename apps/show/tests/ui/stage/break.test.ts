@@ -57,7 +57,7 @@ const CATALOG = { ...parseCards([]), cardTypes: TYPES };
 function breakBefore(nextRound: number) {
   const base = FIXTURES.interval(NOW).state;
   const state: FlowState = older({ ...base, round: { ...base.round, number: nextRound - 1 }, interval: { sinceMs: NOW - 40_000, nextRound, guideEndMs: NOW + 140_000 } });
-  const view = stageView(state, flowOf(state), PLAN, CATALOG);
+  const view = stageView(state, flowOf(state), PLAN, CATALOG, undefined, { linked: true, prices: { normal: 1050, especial: 500 } });
   if (view.body.scene !== 'interval') return assert.fail('not interval');
   return view.body;
 }
@@ -108,12 +108,10 @@ test('before the Especial: Quines 1–10 and the Desgraciat played, the pill hal
   assert.deepEqual(l.pill, { left: 0, width: l.x[10] + 84 + 11 });
 });
 
-test("the price per round (D61, D69): 1,50 € a regular round left, the coming one included; the Especial's fixed 5 €", () => {
-  assert.equal(breakBefore(4).price?.cents, 1050, 'before Quina 4: seven regular rounds left');
-  assert.equal(breakBefore(5).price?.cents, 900);
-  assert.equal(breakBefore(7).price?.cents, 750, 'the long Descans: five left, the Desgraciat never counts');
-  assert.equal(breakBefore(12).price?.cents, 500, 'before the Especial: the special card');
-  // from card-types.json through the shared helper, never written in the stage
+test("the price: the coming round's card at its price on comandes (the user, 4 Dec 2026: \"make sure they use the prices from comandes\")", () => {
+  assert.deepEqual(breakBefore(4).price, { label: 'Cartró normal', cents: 1050 }, 'before Quina 4: what comandes sells the normal card at');
+  assert.deepEqual(breakBefore(12).price, { label: 'Cartró especial', cents: 500 }, 'before the Especial: the special card');
+  // written through the shared helper, never in the stage
   assert.match(INTERVAL, /priceLabel\(body\.price\.cents\)/);
   assert.doesNotMatch(INTERVAL, /\d,\d\d €|1050|150\b/);
 });

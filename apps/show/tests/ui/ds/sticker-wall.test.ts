@@ -5,6 +5,7 @@
 // shuffled per round by a seed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { seededOrder, stickerWall, wallPages, wallRepeats, wallSeed, type Wall, type WallOptions, type WallPlacement, type WallSticker } from '../../../../../packages/ui/components/sticker-wall.ts';
 
 /** Prepared-sticker sizes as the logo-soup sizing gives them: badges about 455 px, wordmarks wide and short. */
@@ -197,4 +198,17 @@ test("the Break's stickers tilt at most ±2°, the board's cycle, the same for t
   assert.notDeepEqual(wall(4).placed.map((p) => `${p.id}${p.rotation}`), wall(5).placed.map((p) => `${p.id}${p.rotation}`));
   assert.deepEqual(row(wall(4), 0).slice(0, 7).map((p) => p.rotation), [-2, 1, -1, 2, 0, -2, 1]);
   assert.ok(stickerWall(stickers(10), STRIP).placed.every((p) => p.rotation === 0));
+});
+
+test("the wall's box holds its stickers' height whole, its padding round it for the drop shadow (the user's 4 Dec test: a tall logo \"looks cutt off at the bottom\")", () => {
+  const css = readFileSync(new URL('../../../../../packages/ui/components/sticker-wall.css', import.meta.url), 'utf8');
+  const wall = css.slice(css.indexOf('.sticker-wall {'), css.indexOf('}', css.indexOf('.sticker-wall {')));
+  // base.css's border-box took the padding out of the height, and the tallest sticker lost its bottom 8 px and its shadow.
+  assert.match(wall, /box-sizing: content-box;/);
+  assert.match(wall, /height: var\(--sticker-wall-h\);/);
+  assert.match(wall, /padding-block: 0\.5rem;/);
+  // every sticker is inside the wall's height, whatever its shape (one zoom: the tallest fills it)
+  for (const options of [STRIP, BREAK]) {
+    for (const p of stickerWall(stickers(20), options).placed) assert.ok(p.y >= -EPS && p.y + p.height <= options.height + EPS, JSON.stringify(p));
+  }
 });

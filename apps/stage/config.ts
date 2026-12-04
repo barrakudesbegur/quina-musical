@@ -4,6 +4,10 @@
 // ui/tokens.css and stage/stage.css. Timings here are the ones the pure timing logic needs.
 import type { NinoMoment } from '../../packages/ui/concepts.ts';
 import type { NinoPose } from '../../packages/ui/ninos.ts';
+import { CARD_PRICES_PATH } from '@quina/protocol';
+
+/** The cloud: the player app's origin (the QR's link) and where the cards' prices come from. */
+const CLOUD_ORIGIN = 'https://quina.barrakudesbegur.org';
 
 export const STAGE = Object.freeze({
   /** The Heat shown before the first `heat.sample` starts: a calm glow. */
@@ -98,10 +102,11 @@ export const STAGE = Object.freeze({
   roundLeaveMs: 760,
   /**
    * The sponsors' stickers before the night (D309; packages/ui sticker-wall-dom.ts): one row, the tallest sticker
-   * `height` px (the logo strip's tile was 150), `gap` px apart, panning at `sponsorStrip.pxPerSec` (its pages under
-   * reduced motion every `sponsorStrip.pageMs`). Every sticker at one zoom (D336).
+   * `height` px (the logo strip's tile was 150; 160 until the user's 4 Dec test: "we can make the logos a bit larger if
+   * the top pading is made smaller", which gave it the scene's top), `gap` px apart, panning at `sponsorStrip.pxPerSec`
+   * (its pages under reduced motion every `sponsorStrip.pageMs`). Every sticker at one zoom (D336), whatever its shape.
    */
-  beforeStickers: Object.freeze({ rows: 1 as const, height: 160, gap: 28 }),
+  beforeStickers: Object.freeze({ rows: 1 as const, height: 210, gap: 32 }),
   /**
    * The Desgraciat's finale on stage (board Projector-Desgraciat-Final; ANIMATIONS.md › The finale on stage):
    * - `band`: the drum's band while it's on, smaller and higher so the stage fits under the title (the show page's drum
@@ -172,8 +177,14 @@ export const STAGE = Object.freeze({
   /** The credits' stickers (D309): every one at one zoom, the tallest this many px high (D336). */
   creditsStickerPx: 150,
   /** The player app, for the QR before the Game (never in play, nor in the Interval: the user's review). */
-  playerApp: Object.freeze({ origin: 'https://quina.barrakudesbegur.org', label: 'quina.barrakudesbegur.org' }),
+  playerApp: Object.freeze({ origin: CLOUD_ORIGIN, label: 'quina.barrakudesbegur.org' }),
   catalogUrl: '/cards/cards.json',
+  /**
+   * The cards' prices, from comandes through the cloud (prices.ts; protocol card-prices.ts), asked every `refreshMs`
+   * (the cloud's edge keeps them CARD_PRICES_MAX_AGE_S) and dropped `maxAgeMs` after the last answer, so a cloud that
+   * can't be reached shows no price rather than an old one. The cloud is the player app's origin, from the LAN too.
+   */
+  cardPrices: Object.freeze({ url: `${CLOUD_ORIGIN}${CARD_PRICES_PATH}`, refreshMs: 15_000, maxAgeMs: 60_000 }),
 } as const);
 
 /** The projector page's own tunables (projector.ts, D348, D349). */

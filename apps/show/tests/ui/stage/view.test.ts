@@ -2,7 +2,7 @@
 // scene from the right data (fixtures from ui/fixtures).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultCardType } from '@quina/protocol';
+import { defaultCardType, type CardPrices } from '@quina/protocol';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
 import { FIXTURES, FIXTURE_NAMES } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
@@ -196,17 +196,26 @@ test('before: start time, the night\'s card types, sponsors and the player app l
   assert.deepEqual(none.body.cardTypes, [], 'no plan: no preview');
 });
 
-test("before: card-types.json's names and colours; only round 1's card type shows its price (U5)", () => {
+/** comandes's card prices as the cloud's /card-prices.json answers them (protocol card-prices.ts). */
+const COMANDES_PRICES: CardPrices = { linked: true, prices: { normal: 1500, especial: 500 } };
+
+test("before: card-types.json's names and colours; every card type at its price on comandes, none without one", () => {
   const state = FIXTURES.before(NOW).state;
   const printed = readPrintedCardTypes([
     { type: 'normal', name: 'Cartró blau', shortName: 'Blau', color: '#aaccee', title: '', priceCents: 200, sides: [{ side: 1, pool: '1', label: '1–5', checkLabel: 'Normal 1–5' }, { side: 2, pool: '2', label: '6–10', checkLabel: 'Normal 6–10' }] },
     { type: 'especial', name: 'Cartró rosa', shortName: 'Rosa', color: '#eeaacc', title: '', priceCents: 500, sides: [{ side: 1, pool: '1', label: 'Desgraciat', checkLabel: 'Desgraciat' }, { side: 2, pool: '2', label: 'Quina Especial', checkLabel: 'Especial' }] },
   ]);
-  const view = stageView(state, flowOf(state), SAMPLE_PLAN, { ...CATALOG, cardTypes: printed });
-  if (view.body.scene !== 'before') return assert.fail('not before');
-  // Round 1 plays the normal card at 200 a regular round: × the plan's regular rounds; the especial shows none yet.
-  const regular = SAMPLE_PLAN.rounds.filter((r) => r.kind === 'normal').length;
-  assert.deepEqual(view.body.cardTypes.map((t) => [t.label, t.color, t.priceCents]), [['Cartró blau', '#aaccee', 200 * regular], ['Cartró rosa', '#eeaacc', null]]);
+  const before = (prices: CardPrices | null) => {
+    const view = stageView(state, flowOf(state), SAMPLE_PLAN, { ...CATALOG, cardTypes: printed }, undefined, prices);
+    if (view.body.scene !== 'before') return assert.fail('not before');
+    return view.body.cardTypes.map((t) => [t.label, t.color, t.priceCents]);
+  };
+  // The user, 4 Dec 2026: "in the start the especial should also show the price. and make sure they use the prices from comandes".
+  assert.deepEqual(before(COMANDES_PRICES), [['Cartró blau', '#aaccee', 1500], ['Cartró rosa', '#eeaacc', 500]]);
+  // card-types.json's prices never show: comandes not read, not linked, or a card off sale there.
+  assert.deepEqual(before(null), [['Cartró blau', '#aaccee', null], ['Cartró rosa', '#eeaacc', null]], 'comandes not read');
+  assert.deepEqual(before({ linked: false }), [['Cartró blau', '#aaccee', null], ['Cartró rosa', '#eeaacc', null]], 'not linked');
+  assert.deepEqual(before({ linked: true, prices: { normal: 1500, especial: null } }), [['Cartró blau', '#aaccee', 1500], ['Cartró rosa', '#eeaacc', null]], 'the especial off sale');
 });
 
 /** This year's night (D171, D193): Quines 1–5, the Desgraciat, the Break, Quines 6–10, the Especial; the sample plan's
@@ -225,31 +234,31 @@ const EDITION_TYPES = readPrintedCardTypes([
   { type: 'especial', name: 'Cartró especial', shortName: 'Especial', color: '#ffd9e8', title: '', priceCents: 500, priceRule: 'fixed', sides: [{ side: 1, pool: '1', label: 'Desgraciat', checkLabel: 'Desgraciat' }, { side: 2, pool: '2', label: 'Quina Especial', checkLabel: 'Especial' }] },
 ]);
 
-test('before, this year (D243): the normal card plays Quines 1–10 at 15 €; the special card the Especial and the Desgraciat, no price yet', () => {
+test('before, this year (D243): the normal card plays Quines 1–10 at 15 €; the special card the Especial and the Desgraciat at 5 €', () => {
   const state = FIXTURES.before(NOW).state;
-  const view = stageView(state, flowOf(state), EDITION_PLAN, { ...CATALOG, cardTypes: EDITION_TYPES });
+  const view = stageView(state, flowOf(state), EDITION_PLAN, { ...CATALOG, cardTypes: EDITION_TYPES }, undefined, COMANDES_PRICES);
   if (view.body.scene !== 'before') return assert.fail('not before');
   assert.deepEqual(
     view.body.cardTypes.map((t) => [t.type, t.regularRounds, t.special, t.desgraciat, t.priceCents]),
     [
       ['normal', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], false, false, 1500],
-      ['especial', [], true, true, null],
+      ['especial', [], true, true, 500],
     ],
   );
 });
 
-test("the Break's price, this year (D69, D81): the special card's 5 € before each special round, the normal card's 1,50 € a regular round left", () => {
-  const priceBefore = (nextRound: number) => {
+test("the Break's price, this year: the coming round's card at its price on comandes (the cloud sets the coming round's there, D403)", () => {
+  const priceBefore = (nextRound: number, normalCents: number) => {
     const base = FIXTURES.interval(NOW).state;
     const state: FlowState = older({ ...base, round: { ...base.round, number: nextRound - 1 }, interval: { sinceMs: NOW - 40_000, nextRound, guideEndMs: NOW + 140_000 } });
-    const view = stageView(state, flowOf(state), EDITION_PLAN, { ...CATALOG, cardTypes: EDITION_TYPES });
+    const view = stageView(state, flowOf(state), EDITION_PLAN, { ...CATALOG, cardTypes: EDITION_TYPES }, undefined, { linked: true, prices: { normal: normalCents, especial: 500 } });
     if (view.body.scene !== 'interval') return assert.fail('not interval');
     return view.body.price && [view.body.price.label, view.body.price.cents];
   };
-  assert.deepEqual(priceBefore(2), ['Cartró normal', 1350], 'Quina 2: nine regular rounds left');
-  assert.deepEqual(priceBefore(6), ['Cartró especial', 500], 'the Desgraciat: the special card');
-  assert.deepEqual(priceBefore(7), ['Cartró normal', 750], 'Quina 6, after the Break: five left (the Desgraciat never counts)');
-  assert.deepEqual(priceBefore(12), ['Cartró especial', 500], 'the Especial: the special card again');
+  assert.deepEqual(priceBefore(2, 1350), ['Cartró normal', 1350], 'Quina 2: comandes says 13,50 €');
+  assert.deepEqual(priceBefore(6, 900), ['Cartró especial', 500], 'the Desgraciat: the special card');
+  assert.deepEqual(priceBefore(7, 750), ['Cartró normal', 750], 'Quina 6, after the Break');
+  assert.deepEqual(priceBefore(12, 150), ['Cartró especial', 500], 'the Especial: the special card again');
 });
 
 /** A fixture's state with its Check's cue played (as the engine's snapshot right after `check.cue`). */
@@ -589,12 +598,15 @@ test('interval: the next round, the timeline and the countdown guide; no winners
     sponsors: SAMPLE_PLAN.sponsors.map((s) => ({ label: s.name, logo: s.logo })),
     price: null,
   });
-  // With prices in card-types.json, the coming round's card and its price (U5): round 4 plays the normal card.
+  // With comandes's prices, the coming round's card and its price there: round 4 plays the normal card.
   const priced = { ...CATALOG, cardTypes: readPrintedCardTypes([{ type: 'normal', name: 'Cartró normal', shortName: 'Normal', color: '#cfe8ff', title: '', priceCents: 150, priceRule: 'perRegularRound', sides: [{ side: 1, pool: '1', label: '1–5', checkLabel: 'Normal 1–5' }, { side: 2, pool: '2', label: '6–10', checkLabel: 'Normal 6–10' }] }]) };
-  const withPrice = stageView(state, flowOf(state), SAMPLE_PLAN, priced);
+  const withPrice = stageView(state, flowOf(state), SAMPLE_PLAN, priced, undefined, { linked: true, prices: { normal: 1050, especial: 500 } });
   if (withPrice.body.scene !== 'interval') return assert.fail('not interval');
-  const left = SAMPLE_PLAN.rounds.filter((r) => r.kind === 'normal' && r.number >= 4).length;
-  assert.deepEqual(withPrice.body.price, { label: 'Cartró normal', cents: 150 * left });
+  assert.deepEqual(withPrice.body.price, { label: 'Cartró normal', cents: 1050 });
+  // card-types.json's own price (150 a regular round) never shows: comandes off sale or not read, no price.
+  const offSale = stageView(state, flowOf(state), SAMPLE_PLAN, priced, undefined, { linked: true, prices: { normal: null, especial: 500 } });
+  assert.equal(offSale.body.scene === 'interval' && offSale.body.price, null);
+  assert.equal((({ body }) => body.scene === 'interval' && body.price)(stageView(state, flowOf(state), SAMPLE_PLAN, priced)), null);
 });
 
 test('after: thanks and the sponsors only', () => {

@@ -7,11 +7,11 @@
 // projector for now; D311 lists where they were). `stageView` picks out only what the projector may
 // draw, and the DOM code reads nothing else. Pure; tests/ui/stage/view.test.ts checks that no private field
 // ever comes out.
-import { DEFAULT_SIDE, roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
+import { CARD_ENTRY_TYPES, DEFAULT_SIDE, roundCardType, roundOnScreen, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
 import { celebrationSponsors, roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
-import { comingRoundPrice, knownCardTypes, type ComingRoundPrice } from '../../packages/ui/data/card-types.ts';
+import { cardTypeLabel, knownCardTypes } from '../../packages/ui/data/card-types.ts';
 import { STAGE } from './config.ts';
 import { stageScene } from './model/scene.ts';
 import { revealedSongs, type LandedNote, type SongLookup, type StageSong } from './model/songs.ts';
@@ -49,7 +49,7 @@ export interface LinkView {
 export interface BeforeView {
   scene: 'before';
   startAtMs: number | null;
-  /** The night's preview: each card type that plays, its colour, price and rounds (model/night.ts). */
+  /** The night's preview: each card type that plays, its colour, price (comandes's: `cardPriceOf`) and rounds (model/night.ts). */
   cardTypes: NightCardType[];
   sponsors: SponsorView[];
   link: LinkView;
@@ -106,8 +106,8 @@ export interface IntervalView {
   sinceMs: number;
   guideEndMs: number | null;
   sponsors: SponsorView[];
-  /** What a card costs for the coming round (D61, D64: card-types.json through comingRoundPrice), or null when no price
-   * is set. */
+  /** What the coming round's card costs now on comandes (`cardPriceOf`: the cloud sets it there for the coming round,
+   * D403), or null when comandes has no price for it (not linked, off sale, not read). */
   price: PriceView | null;
 }
 
@@ -117,7 +117,17 @@ export interface PriceView {
   cents: number;
 }
 
-const priceView = (p: ComingRoundPrice | null): PriceView | null => (p ? { label: p.label.name, cents: p.cents } : null);
+/**
+ * What a printed card type costs players now, from comandes's menu (protocol card-prices.ts; the user, 4 Dec 2026: "make
+ * sure they use the prices from comandes"), or null: comandes not linked or not read (`prices` null), a type comandes
+ * doesn't sell, or one off sale. The only price the projector shows: card-types.json's rules set comandes's prices
+ * (the cloud, D403), never the screen's.
+ */
+export function cardPriceOf(prices: CardPrices | null, type: string): number | null {
+  if (!prices?.linked) return null;
+  const entry = CARD_ENTRY_TYPES.find((t) => t === type);
+  return entry === undefined ? null : prices.prices[entry];
+}
 
 /** Thanks and the sponsors' credits; no winning card numbers. */
 export interface AfterView {
@@ -209,7 +219,16 @@ function checkView(shown: { check: CheckInfo; discarded: boolean }, plan: GamePl
   };
 }
 
-function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | null, catalog: Catalog | null, lookup: SongLookup, notes: LiveNotes): SceneView {
+/** The coming round's card type (its name from card-types.json) at its price on comandes, or null without one. */
+function comingPrice(plan: GamePlan | null, number: number, catalog: Catalog | null, prices: CardPrices | null): PriceView | null {
+  const round = plan?.rounds.find((r) => r.number === number);
+  if (!round) return null;
+  const type = roundCardType(round);
+  const cents = cardPriceOf(prices, type);
+  return cents === null ? null : { label: cardTypeLabel(type, knownCardTypes(catalog?.cardTypes)).name, cents };
+}
+
+function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | null, catalog: Catalog | null, lookup: SongLookup, notes: LiveNotes, prices: CardPrices | null): SceneView {
   const memory = notes.check ?? NO_CHECK_MEMORY;
   const roundNumber = state?.round.number ?? 0;
   // The round the screens name (F73, protocol roundOnScreen): an intro's, a Break's round after, else the round in play.
@@ -227,10 +246,9 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
   };
   switch (scene) {
     case 'before': {
-      // Before the Game counts as round 1's Interval (U5): round 1's card type shows its price, the others none.
-      const types = knownCardTypes(catalog?.cardTypes);
-      const price = comingRoundPrice(plan, 1, types);
-      const cardTypes = nightCardTypes(plan, types).map((t) => ({ ...t, priceCents: price && t.type === price.type ? price.cents : null }));
+      // Every card type with its price on comandes now (the user, 4 Dec 2026: "in the start the especial should also show
+      // the price"; it was round 1's type only, U5).
+      const cardTypes = nightCardTypes(plan, knownCardTypes(catalog?.cardTypes), (type) => cardPriceOf(prices, type));
       return { scene, startAtMs: plan?.schedule.startAtMs ?? null, cardTypes, sponsors: sponsorsOf(plan), link };
     }
     case 'roundStart': {
@@ -268,8 +286,8 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
         sinceMs: i?.sinceMs ?? 0,
         guideEndMs: i?.guideEndMs ?? null,
         sponsors: sponsorsOf(plan),
-        // What a card costs for the coming round (U5: a normal card × the regular rounds left; the especial's fixed price).
-        price: priceView(comingRoundPrice(plan, number, knownCardTypes(catalog?.cardTypes))),
+        // The coming round's card at comandes's price now (the cloud sets the coming round's there, D403).
+        price: comingPrice(plan, number, catalog, prices),
       };
     }
     case 'after':
@@ -290,6 +308,7 @@ export function stageView(
   plan: GamePlan | null,
   catalog: Catalog | null,
   notes: LiveNotes = NO_NOTES,
+  prices: CardPrices | null = null,
 ): StageView {
   const lookup = songLookup(state, catalog);
   return {
@@ -297,6 +316,6 @@ export function stageView(
     title: plan?.title || STAGE_TEXT.title,
     paused: flow.pause !== null,
     songs: revealedSongs(state, notes.landed, lookup),
-    body: sceneView(state, flow, plan, catalog, lookup, notes),
+    body: sceneView(state, flow, plan, catalog, lookup, notes, prices),
   };
 }

@@ -43,6 +43,7 @@ import { CheckScene } from './render/check.ts';
 import { IntervalScene } from './render/interval.ts';
 import { PlayScene } from './render/play.ts';
 import { RoundStartScene } from './render/round-start.ts';
+import { CardPricesFeed } from './prices.ts';
 
 /**
  * Where the stage's events come from: the show page's Bus; a ShowClient (a demo fixture); or the projector page's
@@ -57,6 +58,8 @@ export interface StageOptions {
   planStore?: PlanStore;
   /** cards.json (card grids, titles, the Shuffle's covers). Default: `/cards/cards.json`. */
   catalogUrl?: string;
+  /** The cards' prices on comandes (prices.ts), or null for none (a demo without `&prices=`). Default: the cloud's. */
+  cardPricesUrl?: string | null;
   /** Random source for purely visual choices. Default: crypto-backed. */
   random?: () => number;
 }
@@ -134,6 +137,7 @@ class Stage {
   private checkMemory: CheckMemory = NO_CHECK_MEMORY;
   private plan: GamePlan | null;
   private catalog: Catalog | null = null;
+  private readonly prices: CardPricesFeed | null;
   private view: StageView;
   private active: ShowScene | null = null;
   private moments: Moments | null = null;
@@ -203,6 +207,10 @@ class Stage {
     );
     this.onLink(source.link());
     this.loadCatalog(options.catalogUrl ?? STAGE.catalogUrl);
+    const pricesUrl = options.cardPricesUrl === undefined ? STAGE.cardPrices.url : options.cardPricesUrl;
+    this.prices = pricesUrl === null ? null : new CardPricesFeed(pricesUrl, STAGE.cardPrices, () => this.update());
+    this.prices?.start();
+    this.cleanups.push(() => this.prices?.stop());
 
     const resize = new ResizeObserver(() => this.layout());
     resize.observe(root);
@@ -293,7 +301,7 @@ class Stage {
 
   // ------------------------------------------------------------------------------------------ render
   private computeView(): StageView {
-    return stageView(this.state, flowOf(this.state), this.plan, this.catalog, { landed: this.landed, spin: this.spin, check: this.checkMemory });
+    return stageView(this.state, flowOf(this.state), this.plan, this.catalog, { landed: this.landed, spin: this.spin, check: this.checkMemory }, this.prices?.prices ?? null);
   }
 
   /** Recompute the view and draw it, then run one step right away (no frame shows a half-entered scene). */
@@ -344,6 +352,8 @@ class Stage {
     const from = this.active;
     const previous = from ? this.scenes[from].root : null;
     this.active = scene;
+    // The scenes with prices ask comandes's again as they come on (the Break's are the coming round's, D403).
+    if (scene === 'before' || scene === 'interval') void this.prices?.refresh();
     this.enter(this.scenes[scene].root);
     if (!previous) return;
     if (from === 'play' && (scene === 'check' || scene === 'celebration') && !this.reducedMotion) this.roundLeave(previous, scene);

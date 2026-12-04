@@ -1,7 +1,8 @@
 // Before the Game: the edition's name, a preview of the night (each card type that plays, in its colour, with
 // its price and its rounds: one band per type, so it's plain that the normal card plays Quines 1–10 and the special card
 // the Quina Especial and the Quina del Desgraciat, D243; the Desgraciat gets its own pill with a sad face, like the
-// Especial's star; the price only on round 1's type, D61: 15 € for this year's ten regular rounds, D69), a
+// Especial's star; every type's price as comandes sells it now, the user's 4 Dec 2026 words: "in the start the especial
+// should also show the price. and make sure they use the prices from comandes"; none while comandes isn't read), a
 // rough countdown to the planned start, the player app's QR as large as possible (no text; the sitting nino
 // on its corner) and the sponsors as their stickers (D309, D328), one row panning at one zoom (packages/ui
 // sticker-wall-dom.ts, as the logo strip did). No how-to-play text: the presenters explain.
@@ -17,7 +18,7 @@ import { QrBlock } from './qr.ts';
 import '../../../packages/ui/components/price-tag.css';
 import { sceneRoot, type SceneRenderer } from './scene.ts';
 
-/** One card type's band: its card (with the price tag when it plays round 1 and has a price: U5), its name, and the rounds it plays. */
+/** One card type's band: its card (with the price tag while comandes has a price for it), its name, and the rounds it plays. */
 function typeBand(t: NightCardType): HTMLElement {
   const card = new MiniCard('night__card');
   card.set(t.color, t.special);

@@ -696,8 +696,11 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   justify-items: center;
-  row-gap: 2.375rem;
-  padding: 5.25rem 4rem 1.625rem;
+  /* A small top and gaps (the user, 4 Dec 2026: "we can make the logos a bit larger if the top pading is made smaller";
+     they were 84 px and 38 px): their room went to the sponsors' strip (STAGE.beforeStickers), the row above it
+     ending a gap over it (seen at 1920×1080, 1440×1080 and 1280×720). */
+  row-gap: 1.5rem;
+  padding: 2rem 4rem 1.625rem;
 }
 
 .before__title,

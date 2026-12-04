@@ -22,6 +22,10 @@
   contain: inline-size;
   min-width: 0;
   overflow: hidden;
+  /* the stickers' height inside, the padding around it: the page's border-box would take the padding out of it, and
+     the tallest sticker lost its bottom (Farmàcia Sònia Torres before the night, the user's 4 Dec test: "looks cutt
+     off at the bottom") */
+  box-sizing: content-box;
   height: var(--sticker-wall-h);
   /* room for the drop shadow under the bottom row, and for a tilted sticker's corner above the top row (the Break's
      ±2°), without moving the wall: the margin takes back what the top padding adds */

@@ -2,7 +2,7 @@
 // id `screen-N`, role `drum`: it hears the show's events (the state redacted, packages/protocol/projector.ts), draws the
 // stage's scenes and, in their band, the drum from the engine's `drum` snapshots (projector.ts), at this screen's delay
 // (D349). It never sends a command. `?demo=<fixture>` shows a fixture instead (development; the band holds a
-// placeholder, as fixtures have no drum); `?debug` logs every animation moment; `?measure=1` logs each landing's and
+// placeholder, as fixtures have no drum; `&prices=<url>` its cards' prices); `?debug` logs every animation moment; `?measure=1` logs each landing's and
 // calibration flash's frame against when it was due. In today's show page the stage is mounted over the engine's own
 // drum with `mountStage(el, { bus })` instead (see README.md).
 import { relayTokenForPage } from '../../packages/ui/client/pairing.ts';
@@ -27,7 +27,8 @@ let stage: StageHandle;
 let projector: Projector | null = null;
 if (demo) {
   const client = new ShowClient({ role: 'drum', token: null, transport: new DemoTransport(demo) });
-  stage = mountStage(root, { client });
+  // A demo asks no cloud for the cards' prices: `&prices=<url>` names a /card-prices.json to show (a data: URL will do).
+  stage = mountStage(root, { client }, { cardPricesUrl: params.get('prices') });
   client.start();
   document.title = `${document.title} · demo ${demo}`;
 } else {
