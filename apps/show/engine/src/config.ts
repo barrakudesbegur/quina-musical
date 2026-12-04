@@ -1087,10 +1087,25 @@ export const THROW = Object.freeze({
  * ones (the doors' countdown) wait for a quiet moment and are dropped after `maxWaitSec`, since a late one would be wrong.
  */
 export const VOICE = Object.freeze({
-  /** The music dips this far under a cue, over `duckSec`, and comes back over `releaseSec` after it. */
-  duckDb: -14,
-  duckSec: 0.4,
-  releaseSec: 1.2,
+  /**
+   * A cue's voice plays this much louder than its file (the chime stays as it is). The files sit at about −17 to −19
+   * LUFS (tools/prep/voices.py aims at −14 but stops at a −1 dBFS peak), the doors' music's loudest at the same level
+   * once the set's −6 dB is applied, so the voice was no louder than the music it spoke over (the user, 4 Dec 2026:
+   * "voices should vave a way higher volume"): −1.5 to +1.4 dB against its loudest 3 s. With this every voice is 5.4
+   * (doors-3, the quietest) to 8.3 dB (start) over the loudest the doors' music gets with no cue, about
+   * `voiceOverMusicDb`, and 23–26 dB over the music ducked under it (tests/node-audio/voice.test.ts renders them all);
+   * the limiter takes the voice's few peaks.
+   */
+  voiceGainDb: 7,
+  voiceOverMusicDb: 6,
+  /**
+   * The music dips this far under a cue, over `duckSec`, and comes back over `releaseSec` after it, both even in dB
+   * (an exponential ramp: no step at the end of the release). −14 dB left the music too loud under the voice (the user,
+   * 4 Dec 2026: "when voices play, the background song is too loud").
+   */
+  duckDb: -18,
+  duckSec: 0.3,
+  releaseSec: 1.5,
   /** A cue starts this far ahead, so the duck is under way. */
   leadSec: 0.25,
   /**

@@ -32,8 +32,14 @@ export class VoicePlayer {
   playing: { cue: VoiceCue; end: number } | null = null;
   index: VoiceIndexEntry[] = [];
 
+  /** The voice's own lift over its file (VOICE.voiceGainDb), in front of the [voices] slider; the lead goes straight in. */
+  private readonly voiceGain: GainNode;
+
   constructor(graph: AudioGraph) {
     this.graph = graph;
+    this.voiceGain = graph.ctx.createGain();
+    this.voiceGain.gain.value = 10 ** (VOICE.voiceGainDb / 20);
+    this.voiceGain.connect(graph.vol.voices);
   }
 
   /** The index, and every file decoded ahead (they're short): a cue never waits for its audio. */
@@ -73,8 +79,7 @@ export class VoicePlayer {
     const { ctx } = this.graph;
     const start = Math.max(at, ctx.currentTime + 0.02);
     const { voiceAt, end } = cueTiming(start, leadBuf?.duration ?? null, voiceBuf?.duration ?? null);
-    const out = this.graph.vol.voices;
-    for (const [buffer, t] of [[leadBuf, start], [voiceBuf, voiceAt]] as const) {
+    for (const [buffer, t, out] of [[leadBuf, start, this.graph.vol.voices], [voiceBuf, voiceAt, this.voiceGain]] as const) {
       if (!buffer) continue;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -111,7 +116,13 @@ export class VoicePlayer {
     return true;
   }
 
+  /** The music down under a cue, or back up after it: an exponential ramp, so it moves evenly in dB (a linear ramp in
+   * gain falls fast and lands with a step on the way back up). */
   private duck(on: boolean, at: number): void {
-    this.graph.glide(this.graph.voiceDuck.gain, on ? VOICE.duckDb : 0, on ? VOICE.duckSec : VOICE.releaseSec, at);
+    const param = this.graph.voiceDuck.gain;
+    const t = Math.max(at, this.graph.ctx.currentTime);
+    param.cancelScheduledValues(t);
+    param.setValueAtTime(param.value, t);
+    param.exponentialRampToValueAtTime(10 ** ((on ? VOICE.duckDb : 0) / 20), t + (on ? VOICE.duckSec : VOICE.releaseSec));
   }
 }
