@@ -1001,7 +1001,10 @@ card holding the song) sits above whichever is in the slot.
 **Compact: a graphic, a word and one value** (4 Dec). Leading, the line's **sticker** (the menu's own art, the line the
 moment is about) on a 44 px paper disc; in the middle a **status word** (Nunito 900, 15 px, stepping down to 11 px to
 fit at 360 px: `order-pill-word`); trailing, the order's **number in Londrina** (the glyph it had went: the word says
-it). The fill is **solid, in the moment's colour, and pans R3's stripes while the bar works on it** (`order-pill-stripes`,
+it). **Narrow slots** (the 14rem corners of 4 Dec: 128 px at 360, 90 px with «+1»): where the word doesn't fit beside
+the sticker even at 11 px, the sticker steps out and the word takes its room; where nothing fits, the word goes and the
+number sits in the middle (the name still says it all). The fit is worked out, never tried on the page (a hidden probe
+as wide as the compact pill, the canvas's text metrics), so it never shifts the layout. The fill is **solid, in the moment's colour, and pans R3's stripes while the bar works on it** (`order-pill-stripes`,
 as the console's hold buttons and the Order page's steps). Its 3D edge (the fill's own dark shade) and its drop are
 paint: the content is centred on the whole face. It sinks on a press (R4), and it's a `<button>` that opens that order's
 page; from the pill the bar drawer grows out of the bottom's centre, not the corner.
