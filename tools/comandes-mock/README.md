@@ -43,10 +43,10 @@ One open event, «Quina Musical 2026 (mock)», with a placeholder seller (no rea
 in its order, in the three categories the organizers asked for (D495):
 
 - **Begudes** (tone `drink`, the glass icon `icon-copa`): Aigua 1,50 €; Refresc 2 € (Fanta Llimona, Fanta Taronja,
-  Coca-Cola, Coca-Cola Zero, Nestea, Aquarius, Red Bull); Clara 2,50 € («Cervesa amb llimona»), Birra 2,50 € (Estrella,
+  Coca-Cola, Coca-Cola Zero, Nestea, Aquarius, Red Bull); Clara 2,50 €, Birra 2,50 € (Estrella,
   Daura) and Vi blanc 3 €, each with its own tone `beer`; Combinat 5 € (Alcohol: Ginebra, Rom, Vodka, Jäger, Whisky;
   Amb què?: Coca-Cola, Coca-Cola Zero, Fanta Taronja, Fanta Llimona, Nestea, Tònica, Red Bull +1 €), with six named
-  combinations in order: Gintònic, Roncola, Vodka amb llimona, Whisky-cola, Vodka amb Red Bull, Jäger amb Red Bull
+  combinations in order: Gintònic, Roncola, Vodka llimona, Whisky-cola, Vodka Red Bull, Jäger Red Bull
   (their line names; the quick picks are labelled with the singular); Xarrup 2 € (Què?: the five spirits). Combinat and
   Xarrup have the tone `mix`. (An entry's `tone` is comandes's card colour; quina reads it and doesn't use it.)
 - **Menjar:** Patates xips 1,50 € (Ruedas, Caseras), Barreja de fruits secs 1 €, Crispetes 1 €, Palitos, fuet i formatge
@@ -61,6 +61,8 @@ in its order, in the three categories the organizers asked for (D495):
   touch (one long table). The map is 360 × 388, with three landmarks drawn as bands (centre, size): «Premis» (icon
   `prizes`, 92, 28, 168 × 40) and «Escenari» (`stage`, 268, 28, 168 × 40) above the tables, «Barra» (`bar`, 180,
   360, 344 × 40) below. `GET …/tables` has the list (`id`, `label`, sorted by label) and the `map`.
+- **Legal texts** (`GET …/legal`, comandes c84b762's shape, `seedLegal()`):
+  «sale» (the placeholder seller's facts, the conditions, a muted note) and «privacy», as plain blocks and spans.
 
 Categories carry comandes's tones (and «Begudes» its token icon); entries their sticker illustrations. No note is allowed, as on
 staging.
@@ -73,7 +75,7 @@ staging.
 | Refresc | Refresc / Refrescos | Fanta de llimona / Fantes de llimona, Fanta de taronja / Fantes de taronja, Coca-Cola / Coca-Coles, Coca-Cola Zero / Coca-Coles Zero, Nestea / Nestees, Aquarius (no plural), Red Bull / Red Bulls |
 | Clara | Clara / Clares | |
 | Birra | Birra / Birres | Estrella / Estrelles, Daura / Daures |
-| Combinat | Combinat / Combinats | each spirit: Combinat de ginebra / Combinats de ginebra (rom, vodka, Jäger, whisky); the mixers have none; the combinations: Gintònic / Gintònics, Roncola / Roncoles, Vodka amb llimona / Vodkes amb llimona, Whisky-cola / Whisky-coles, Vodka amb Red Bull / Vodkes amb Red Bull, Jäger amb Red Bull / Jägers amb Red Bull |
+| Combinat | Combinat / Combinats | each spirit: Combinat de ginebra / Combinats de ginebra (rom, vodka, Jäger, whisky); the mixers have none; the combinations: Gintònic / Gintònics, Roncola / Roncoles, Vodka llimona / Vodkes llimona, Whisky-cola / Whisky-coles, Vodka Red Bull / Vodkes Red Bull, Jäger Red Bull / Jägers Red Bull |
 | Xarrup | Xarrup / Xarrups | each spirit: Xarrup de ginebra / Xarrups de ginebra, … |
 | Vi blanc | Vi blanc / Vins blancs | |
 | Patates xips | Patates xips (no plural) | Patates Ruedas, Patates Caseras (no plural) |

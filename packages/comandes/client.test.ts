@@ -78,6 +78,60 @@ const publicEvent = {
   somethingNew: { added: 'later in /v1' },
 };
 
+/** comandes's legal texts (c84b762, `GET …/legal`): «sale» and «privacy», plain blocks and spans. */
+const legalTexts = {
+  documents: [
+    {
+      id: 'sale',
+      title: 'Qui ven i condicions',
+      language: 'ca',
+      updatedOn: '2026-12-04',
+      blocks: [
+        { type: 'facts', items: [{ label: 'Nom', spans: [{ text: 'Associació' }] }, { label: 'Contacte', spans: [{ text: 'a@example.org', href: 'mailto:a@example.org' }] }] },
+        { type: 'heading', text: 'Condicions' },
+        { type: 'paragraph', spans: [{ text: 'Sense dret de desistiment: ', strong: true }, { text: 'és per consumir ara.' }] },
+        { type: 'list', items: [[{ text: 'Preus amb IVA.' }], [{ text: 'Telèfon: ' }, { text: '+34 600 000 000', href: 'tel:+34600000000' }]] },
+        { type: 'paragraph', spans: [{ text: 'Falta el NIF.' }], note: true },
+        { type: 'table', rows: [] },
+      ],
+    },
+    { id: 'privacy', title: 'Privadesa', language: 'ca', updatedOn: '2026-12-01', blocks: [{ type: 'paragraph', spans: [{ text: 'Les teves dades…', href: 'https://example.org/privacitat' }] }] },
+    { id: 'cookies', title: 'Galetes', language: 'ca', updatedOn: '2026-12-01', blocks: [{ type: 'heading', text: 'Galetes' }] },
+  ],
+};
+
+test('getLegalTexts reads the legal documents; a document or block of a kind it does not know is skipped, not refused', async () => {
+  const { client, sent } = clientAnswering(() => json(200, legalTexts));
+  const value = valueOf(await client.getLegalTexts({ eventId: 'evt_1' }));
+  const request = nth(sent, 0);
+  assert.equal(request.url.href, 'https://comandes.test/v1/events/evt_1/legal');
+  assert.equal(request.headers.get('Comandes-Client'), 'cpk_test');
+  assert.deepEqual(
+    value.documents.map((document) => document.id),
+    ['sale', 'privacy'],
+    'the unknown «cookies» is skipped',
+  );
+  const sale = nth(value.documents, 0);
+  assert.deepEqual(
+    sale.blocks.map((block) => block.type),
+    ['facts', 'heading', 'paragraph', 'list', 'paragraph'],
+    'the unknown «table» block is skipped',
+  );
+  assert.deepEqual(nth(sale.blocks, 4), { type: 'paragraph', spans: [{ text: 'Falta el NIF.' }], note: true });
+});
+
+test('getLegalTexts refuses a link that is not absolute (http, https, mailto, tel), an empty block, and a bad date', async () => {
+  const bad = (document: Record<string, unknown>) => ({ documents: [{ ...nth(legalTexts.documents, 1), ...document }] });
+  for (const href of ['/privacitat', 'javascript:alert(1)', 'https://']) {
+    const { client } = clientAnswering(() => json(200, bad({ blocks: [{ type: 'paragraph', spans: [{ text: 'x', href }] }] })));
+    assert.equal(errorOf(await client.getLegalTexts({ eventId: 'evt_1' })).kind, 'badResponse', href);
+  }
+  for (const change of [{ updatedOn: '4 Dec' }, { blocks: [] }, { blocks: [{ type: 'paragraph', spans: [] }] }]) {
+    const { client } = clientAnswering(() => json(200, bad(change)));
+    assert.equal(errorOf(await client.getLegalTexts({ eventId: 'evt_1' })).kind, 'badResponse', JSON.stringify(change));
+  }
+});
+
 test('getEvent sends the client key and reads the event, dropping fields it does not know', async () => {
   const { client, sent } = clientAnswering(() => json(200, publicEvent));
   const value = valueOf(await client.getEvent({ eventId: 'evt_1' }));

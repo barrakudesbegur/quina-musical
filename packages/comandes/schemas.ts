@@ -1332,3 +1332,71 @@ export const WebhookPayloadSchema = z.union([
   ),
 ]);
 export type WebhookPayload = z.infer<typeof WebhookPayloadSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Legal texts (contract › LegalTexts; `GET /events/{eventId}/legal`, comandes c84b762): who sells and the terms of the
+// sale, and the privacy policy, as plain blocks for the player to show without leaving the app (the user, 4 Dec: "the
+// legal texts should also be provided via api so we can display them in the quina app"). A document or a block of a
+// kind this client doesn't know is skipped before the rest is read strictly (comandes announces new kinds first).
+
+/** The documents quina knows: «sale» (who sells and the terms) and «privacy». */
+export const LEGAL_DOCUMENT_IDS = ['sale', 'privacy'] as const;
+export type LegalDocumentId = (typeof LEGAL_DOCUMENT_IDS)[number];
+/** The block types quina draws. */
+export const LEGAL_BLOCK_TYPES = ['heading', 'paragraph', 'list', 'facts'] as const;
+
+/** A link in a legal text: always absolute, `https:` (or `http:`), `mailto:` or `tel:`. */
+const LegalHref = z.string().check(z.regex(/^(?:https?:\/\/|mailto:|tel:)\S+$/u));
+const LegalText = z.string().check(z.minLength(1));
+
+/** A run of text: `strong` in bold, `href` a link. A block's spans are joined as they come (the spacing is inside). */
+export const LegalSpanSchema = z.object({ text: LegalText, strong: z.exactOptional(z.literal(true)), href: z.exactOptional(LegalHref) });
+export type LegalSpan = z.infer<typeof LegalSpanSchema>;
+const LegalSpans = () => z.array(LegalSpanSchema).check(z.minLength(1));
+
+const LegalHeadingSchema = z.object({ type: z.literal('heading'), text: LegalText });
+/** `note`: it stands in for something missing (the seller not filled in yet): shown muted. */
+const LegalParagraphSchema = z.object({ type: z.literal('paragraph'), spans: LegalSpans(), note: z.exactOptional(z.literal(true)) });
+const LegalListSchema = z.object({ type: z.literal('list'), items: z.array(LegalSpans()).check(z.minLength(1)) });
+/** The seller's facts: Nom, NIF, Adreça, Contacte. */
+const LegalFactsSchema = z.object({ type: z.literal('facts'), items: z.array(z.object({ label: LegalText, spans: LegalSpans() })).check(z.minLength(1)) });
+/** A block: a heading, a paragraph, a bulleted list, or the seller's facts. */
+export type LegalBlock =
+  | z.infer<typeof LegalHeadingSchema>
+  | z.infer<typeof LegalParagraphSchema>
+  | z.infer<typeof LegalListSchema>
+  | z.infer<typeof LegalFactsSchema>;
+
+/** A block of a type this client doesn't know (comandes announces new ones first): read as `unknown`, then skipped. */
+const UnknownLegalBlockSchema = z.pipe(
+  z.object({ type: z.string().check(z.refine(isUnknown(LEGAL_BLOCK_TYPES))) }),
+  z.transform((): { readonly type: 'unknown' } => ({ type: 'unknown' })),
+);
+
+const LegalDocumentWireSchema = z.object({
+  id: openEnum(LEGAL_DOCUMENT_IDS),
+  title: LegalText,
+  language: openEnum(['ca']),
+  /** When the text itself last changed, `YYYY-MM-DD` (the seller's details are live). */
+  updatedOn: z.iso.date(),
+  blocks: z.pipe(
+    z.array(z.union([LegalHeadingSchema, LegalParagraphSchema, LegalListSchema, LegalFactsSchema, UnknownLegalBlockSchema])).check(z.minLength(1)),
+    z.transform((blocks) => blocks.filter((block): block is LegalBlock => block.type !== 'unknown')),
+  ),
+});
+
+/** A document quina knows, its blocks in reading order (the unknown ones left out). */
+export type LegalDocument = Omit<z.infer<typeof LegalDocumentWireSchema>, 'id'> & { readonly id: LegalDocumentId };
+const isKnownDocument = (document: z.infer<typeof LegalDocumentWireSchema>): document is LegalDocument => document.id !== 'unknown';
+
+/**
+ * `GET /events/{eventId}/legal`: the event's legal texts in order (who sells and the terms, then privacy); a document
+ * of an id this client doesn't know is skipped.
+ */
+export const LegalTextsSchema = z.object({
+  documents: z.pipe(
+    z.array(LegalDocumentWireSchema),
+    z.transform((documents) => documents.filter(isKnownDocument)),
+  ),
+});
+export type LegalTexts = z.infer<typeof LegalTextsSchema>;

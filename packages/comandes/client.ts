@@ -9,6 +9,7 @@ import {
   CustomerIdentitySchema,
   CustomerStreamEventSchema,
   IssuedCustomerSchema,
+  LegalTextsSchema,
   MenuEntrySchema,
   MenuSchema,
   OnlinePaymentSchema,
@@ -24,6 +25,7 @@ import {
   type CustomerStreamEvent,
   type CustomerToken,
   type IssuedCustomer,
+  type LegalTexts,
   type Menu,
   type MenuEntry,
   type MenuEntryPatch,
@@ -98,6 +100,11 @@ export interface ComandesClient {
   getMenu(params: EventScoped): Promise<Result<Menu>>;
   /** `GET /events/{eventId}/tables`: for a saved table id's label, and Ajustos's picker. */
   listTables(params: EventScoped): Promise<Result<Tables>>;
+  /**
+   * `GET /events/{eventId}/legal`: who sells, the conditions of sale and the privacy notice, as plain blocks, for the
+   * Cistella's info drawer (comandes c84b762).
+   */
+  getLegalTexts(params: EventScoped): Promise<Result<LegalTexts>>;
   /** `POST /events/{eventId}/customers` (201). Optional: the first order without a token creates the customer. */
   createCustomer(params: EventScoped & { readonly idempotencyKey: string }): Promise<Result<IssuedCustomer>>;
   /**
@@ -286,6 +293,9 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
 
     listTables: (params) =>
       call({ method: 'GET', path: `${eventPath(params.eventId)}/tables` }, TablesSchema, callOptionsOf(params)),
+
+    getLegalTexts: (params) =>
+      call({ method: 'GET', path: `${eventPath(params.eventId)}/legal` }, LegalTextsSchema, callOptionsOf(params)),
 
     createCustomer: (params) =>
       call(

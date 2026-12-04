@@ -127,7 +127,7 @@ test('the reads parse with the client: the event, the menu, the tables', async (
   const combinat = menu.entries.find((entry) => entry.name === 'Combinat');
   assert.equal(combinat?.optionGroups.length, 2);
   assert.equal(combinat.combinations.length, 6);
-  assert.deepEqual(combinat.suggestions?.map((pick) => pick.label), ['Gintònic', 'Roncola', 'Vodka amb llimona', 'Whisky-cola']);
+  assert.deepEqual(combinat.suggestions?.map((pick) => pick.label), ['Gintònic', 'Roncola', 'Vodka llimona', 'Whisky-cola']);
   assert.equal(menu.entries.find((entry) => entry.name === 'Xarrup')?.suggestions, undefined, 'a pick of one choice gets none');
   const cards = menu.entries.filter((entry) => entry.id === SEED.cards.normal.entryId || entry.id === SEED.cards.special.entryId);
   assert.deepEqual(cards.map((entry) => [entry.stationId, entry.variants[0]?.id]), [
@@ -492,7 +492,7 @@ test('shared stock: Nestea sold as a Refresc and as a Combinat’s mixer takes f
   const soldOut = await place({ lines: [refrescLine], handover: { kind: 'pickup' }, paymentChoice: 'atHandover', expectedTotalCents: 200 });
   assert.ok(!soldOut.ok && soldOut.error.kind === 'problem' && soldOut.error.problem.code === 'soldOut');
   assert.equal(soldOut.error.problem.variantId, two.variant.id);
-  assert.deepEqual(none.combinat.suggestions?.map((pick) => pick.label), ['Gintònic', 'Roncola', 'Vodka amb llimona', 'Whisky-cola']);
+  assert.deepEqual(none.combinat.suggestions?.map((pick) => pick.label), ['Gintònic', 'Roncola', 'Vodka llimona', 'Whisky-cola']);
   await control(`orders/${placed.order.id}/cancel`);
   assert.deepEqual((await nesteaOf()).variant.remaining, 2, 'the cancelled order gave its 2 back');
   // Above 5 the phone sees no count; comandes still refuses with the exact one.

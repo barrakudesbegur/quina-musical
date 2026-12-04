@@ -9,6 +9,7 @@
 // The seller is a placeholder: no real NIF or address.
 import type {
   Illustration,
+  LegalTexts,
   LineName,
   Menu,
   MenuEntry,
@@ -158,7 +159,6 @@ const ENTRIES: readonly EntrySpec[] = [
     category: 'begudes',
     name: 'Clara',
     tone: 'beer',
-    description: 'Cervesa amb llimona',
     priceCents: 250,
     alcohol: true,
     art: 'product-clara',
@@ -219,18 +219,18 @@ const ENTRIES: readonly EntrySpec[] = [
       { lineName: named('Gintònic', 'Gintònics'), options: ['alcohol:ginebra', 'amb-que:tonica'], art: 'combination-combinat-gin-tonica' },
       { lineName: named('Roncola', 'Roncoles'), options: ['alcohol:rom', 'amb-que:coca-cola'], art: 'combination-combinat-rom-coca-cola' },
       {
-        lineName: named('Vodka amb llimona', 'Vodkes amb llimona'),
+        lineName: named('Vodka llimona', 'Vodkes llimona'),
         options: ['alcohol:vodka', 'amb-que:fanta-llimona'],
         art: 'combination-combinat-vodka-fanta-llimona',
       },
       { lineName: named('Whisky-cola', 'Whisky-coles'), options: ['alcohol:whisky', 'amb-que:coca-cola'], art: 'combination-combinat-whisky-coca-cola' },
       {
-        lineName: named('Vodka amb Red Bull', 'Vodkes amb Red Bull'),
+        lineName: named('Vodka Red Bull', 'Vodkes Red Bull'),
         options: ['alcohol:vodka', 'amb-que:red-bull'],
         art: 'combination-combinat-vodka-red-bull',
       },
       {
-        lineName: named('Jäger amb Red Bull', 'Jägers amb Red Bull'),
+        lineName: named('Jäger Red Bull', 'Jägers Red Bull'),
         options: ['alcohol:jager', 'amb-que:red-bull'],
         art: 'combination-combinat-jager-red-bull',
       },
@@ -273,7 +273,6 @@ const ENTRIES: readonly EntrySpec[] = [
     key: 'palitos-fuet-formatge',
     category: 'menjar',
     name: 'Palitos, fuet i formatge',
-    description: 'Un plat per picar',
     priceCents: 400,
     art: 'product-palitos-fuet-formatge',
   },
@@ -479,6 +478,58 @@ export function seedTables(): Tables {
 }
 
 /** The event's public info, as the mock starts: open, ordering not paused. */
+/** The placeholder seller: no real NIF or address. */
+const MOCK_SELLER = {
+  name: 'Associació de prova (mock)',
+  taxId: 'G00000000',
+  address: 'Carrer de prova 1, 00000 Lloc de prova',
+  email: 'comandes@example.org',
+  privacyUrl: 'https://example.org/privacitat',
+} as const;
+
+/**
+ * The event's legal texts as comandes c84b762 serves them (`GET …/legal`): who sells and the terms («sale», the seller's
+ * facts first), and the privacy policy («privacy»); the placeholder seller, as the event's.
+ */
+export function seedLegal(): LegalTexts {
+  const seller = MOCK_SELLER;
+  return {
+    documents: [
+      {
+        id: 'sale',
+        title: 'Qui ven',
+        language: 'ca',
+        updatedOn: '2026-12-04',
+        blocks: [
+          {
+            type: 'facts',
+            items: [
+              { label: 'Nom', spans: [{ text: seller.name }] },
+              { label: 'NIF', spans: [{ text: seller.taxId }] },
+              { label: 'Adreça', spans: [{ text: seller.address }] },
+              { label: 'Contacte', spans: [{ text: seller.email, href: `mailto:${seller.email}` }] },
+            ],
+          },
+          { type: 'heading', text: 'Condicions de venda' },
+          { type: 'paragraph', spans: [{ text: 'Els preus inclouen l’IVA. ' }, { text: 'No hi ha dret de desistiment:', strong: true }, { text: ' és menjar i beguda per consumir ara.' }] },
+          { type: 'list', items: [[{ text: 'Pots pagar amb el mòbil o en rebre-ho.' }], [{ text: 'No venem alcohol a menors de 18 anys.' }]] },
+          { type: 'paragraph', spans: [{ text: 'Text de prova del mock: el real el dona comandes.' }], note: true },
+        ],
+      },
+      {
+        id: 'privacy',
+        title: 'Privadesa',
+        language: 'ca',
+        updatedOn: '2026-12-04',
+        blocks: [
+          { type: 'paragraph', spans: [{ text: 'Només guardem el que cal per preparar i lliurar la comanda.' }] },
+          { type: 'paragraph', spans: [{ text: 'El text sencer: ' }, { text: 'example.org/privacitat', href: 'https://example.org/privacitat' }] },
+        ],
+      },
+    ],
+  };
+}
+
 export function seedEvent(stripe: MockStripePublic | null): Omit<PublicEvent, 'seq'> {
   return {
     id: SEED.eventId,
@@ -491,13 +542,7 @@ export function seedEvent(stripe: MockStripePublic | null): Omit<PublicEvent, 's
     defaultVatRate: 10,
     customerOrdering: { paused: false },
     unpaidOrderLimits: { maxOpenOrders: 1, maxTotalCents: 3000 },
-    seller: {
-      name: 'Associació de prova (mock)',
-      taxId: 'G00000000',
-      address: 'Carrer de prova 1, 00000 Lloc de prova',
-      email: 'comandes@example.org',
-      privacyUrl: 'https://example.org/privacitat',
-    },
+    seller: MOCK_SELLER,
     notices: {
       ageRestriction: 'No venem alcohol a menors de 18 anys.',
       noWithdrawal: 'No hi ha dret de desistiment.',

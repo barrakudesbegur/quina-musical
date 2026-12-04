@@ -17,7 +17,7 @@ import {
 } from '../../packages/comandes/index.ts';
 import { customerProof } from '../../packages/comandes/customer-proof.ts';
 import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Payments, type Problem } from './event.ts';
-import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED, type MockStripePublic } from './seed.ts';
+import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED, seedLegal, type MockStripePublic } from './seed.ts';
 import {
   checkTestMode,
   defaultPaymentMethodConfiguration,
@@ -269,6 +269,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     if (route === 'GET /') return clientOrSecret(request) ? answer(200, event.publicEvent()) : fromProblem(problem('unauthorized'));
     if (route === 'GET /menu') return clientOrSecret(request) ? answer(200, event.menu()) : fromProblem(problem('unauthorized'));
     if (route === 'GET /tables') return clientOrSecret(request) ? answer(200, event.tables()) : fromProblem(problem('unauthorized'));
+    if (route === 'GET /legal') return clientOrSecret(request) ? answer(200, seedLegal()) : fromProblem(problem('unauthorized'));
 
     if (route === 'POST /customers') {
       if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));

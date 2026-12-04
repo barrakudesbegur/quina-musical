@@ -17,6 +17,7 @@ import {
   HandoverInputSchema,
   IllustrationSchema,
   IssuedCustomerSchema,
+  LegalTextsSchema,
   MenuEntryPatchSchema,
   MenuEntrySchema,
   MenuSchema,
@@ -274,6 +275,7 @@ function operations(): readonly Operation[] {
 const RESPONSES: Readonly<Record<string, Schema>> = {
   getEvent: PublicEventSchema,
   getMenu: MenuSchema,
+  getLegalTexts: LegalTextsSchema,
   listTables: TablesSchema,
   createCustomer: IssuedCustomerSchema,
   getMyCustomer: CustomerIdentitySchema,
