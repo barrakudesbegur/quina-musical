@@ -3261,7 +3261,8 @@
    timeline's time, as every bob's start time is pinned to its zero: logic/beat.ts). The bob is the `rotate` of an HTML
    box round the mark (Chrome runs an SVG element's animation on the main thread), pivoting near its bottom; the random
    tilt stays on the kernel box round it (its `transform`), so they compose. A mark outside the screen stops
-   (`data-bob-out`, device/bob.ts): each animated element costs the main thread a little every frame. */
+   (`data-bob-out`, device/bob.ts), and so does one a still drawer hides (`data-bob-under`): each animated element
+   costs the main thread a little every frame. */
 :where([data-bob]) {
   rotate: 0deg;
   transform-origin: 50% 90%;
@@ -3278,7 +3279,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) [data-beat] [data-bob]:not([data-bob-out]) {
+  :where(.player[data-motion='full']) [data-beat] [data-bob]:not([data-bob-out], [data-bob-under]) {
     animation: player-mark-bob var(--beat-period) var(--ease-bob) var(--beat-delay, 0ms) infinite;
   }
 }
