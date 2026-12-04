@@ -10,7 +10,7 @@
 // body only, so each call goes through a fetch that also notes the answer's status and `Retry-After`, and what was
 // thrown when nothing came back.
 import { createComandesClient, type ClientKey, type ComandesClient, type ComandesError, type MenuEntryPatch, type Order, type Problem, type SecretKey } from '../../../../packages/comandes/index.ts';
-import { CARD_ENTRY_TYPES, type CardEntries, type CardEntryType } from '@quina/protocol';
+import type { CardEntries, CardEntryType } from '@quina/protocol';
 import { ORDERING } from './config.ts';
 import { apiBaseProblem } from './link.ts';
 
@@ -106,7 +106,7 @@ export async function cardEntryPrices(
     const kind = entry.availability.kind;
     return kind === 'available' || kind === 'limited' ? variant.priceCents : null;
   };
-  return { ok: true, prices: Object.fromEntries(CARD_ENTRY_TYPES.map((type) => [type, priceOf(link.cardEntries[type])])) as Record<CardEntryType, number | null> };
+  return { ok: true, prices: { normal: priceOf(link.cardEntries.normal), especial: priceOf(link.cardEntries.especial) } };
 }
 
 export type EventCheck = { ok: true; name: string } | { ok: false; error: string };
