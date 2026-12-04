@@ -8,9 +8,10 @@
 
 @layer app {
 /* The selector is sticky (under Info's sticky tabs, whose height TabPanels gives as --tab-panels-tabs): a control
-   focused under it (a sponsor's tile) scrolls into view below both, never behind. */
+   focused under it (a sponsor's tile) scrolls into view below both, never behind: the tabs (74 px) and the selector,
+   which now covers the gap under them too (about 84 px), with room to spare. */
 .drawer--info .sheet__body {
-  scroll-padding-top: 9rem;
+  scroll-padding-top: 10.5rem;
 }
 
 .prizes {
