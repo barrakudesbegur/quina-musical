@@ -29,7 +29,8 @@ npm run media -- push                # the repertoire's prepared media → the c
 npm run media -- plan                # the cloud's Game plan and its images into data/link (a laptop's setup; exits 1 if an image couldn't be fetched)
 npm run media -- prune               # the bucket's repertoires, real size (10 GB free) and unnamed blobs; --yes deletes those; --repertoire NAME drops one first
 npm run preflight                    # before every rehearsal and show: a pass/warn/fail table (exits 1 on any FAIL); --laptop-only without the tablet
-npm test                             # typecheck, Node tests, workerd tests (about 10 s)
+npm test                             # dist/ assembled (assets --quick), then typecheck, Node tests, workerd tests (about 70 s)
+npm run test:checks                  # the same on the dist/ already there (npm run gate assembles it once, before these and the e2e)
 npm run loadtest -- --report reports/loadtest-$(date +%F).md   # 400 phones (about 1 min)
 ```
 

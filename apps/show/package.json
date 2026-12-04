@@ -9,13 +9,13 @@
     "start": "vite build && node relay/server.ts --dist",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && svelte-check --tsconfig ./tsconfig.json --threshold error",
-    "test": "npm run typecheck && node --test \"tests/*.test.ts\" && npm run test:ui",
+    "test": "npm run typecheck && node --test --test-timeout=120000 \"tests/*.test.ts\" && npm run test:ui",
     "prep": "../../tools/prep/.venv/bin/python ../../tools/prep/prepare.py",
     "test:pipeline": "../../tools/prep/.venv/bin/python -m pytest ../../tools/prep/tests",
     "analyze": "../../tools/prep/.venv/bin/python ../../tools/prep/analyze.py",
     "validate": "../../tools/prep/.venv/bin/python ../../tools/prep/validate.py",
     "test:node-audio": "node --test \"tests/node-audio/*.test.ts\"",
-    "test:ui": "tsc -p tsconfig.ui.json && svelte-check --tsconfig ./tsconfig.ui.json --threshold error && node --test \"tests/ui/**/*.test.ts\""
+    "test:ui": "tsc -p tsconfig.ui.json && svelte-check --tsconfig ./tsconfig.ui.json --threshold error && node --test --test-timeout=60000 \"tests/ui/**/*.test.ts\""
   },
   "dependencies": {
     "@echogarden/rubberband-wasm": "0.2.0",
