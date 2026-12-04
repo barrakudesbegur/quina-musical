@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { flushSync, onMount } from 'svelte';
   import Button from '../../../packages/ui/components/Button.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../packages/ui/components/TextLink.svelte';
@@ -15,10 +15,14 @@
   // (`qr-found`); every other way of closing the camera only closes the camera (§8 Y3).
   // «Desar» (§8 Y3, `pad-saved`; replaces D200's banner): the card is saved and the drawer itself confirms it, with the
   // card's mark, and asks whether to add another: «+ Un altre» brings a fresh form (`pad-again`); «Fet», or closing it
-  // any other way, closes the drawers and shows the new card on the home.
+  // any other way, closes the drawers and shows the new card on the home. The icon picked travels from the form into
+  // the success's big disc (`pad-saved`'s morph, the user, 4 Dec: "the selected icon should move and scale from the
+  // form to the big check"): a view transition with two shared elements, the picked swatch → the disc and its mark →
+  // the big mark.
   import { PLAYER_CONFIG } from '../config.ts';
   import { leaveNeedsConfirm, padRules, padValue } from '../logic/pad.ts';
   import { padCatalog } from '../../../packages/ui/components/number-pad.ts';
+  import { motionAllowed } from '../../../packages/ui/motion/allowed.ts';
   import { nextColor, type SavedCard } from '../logic/storage.ts';
   import { S } from '../strings.ts';
   import CardMark from './CardMark.svelte';
@@ -77,17 +81,21 @@
   let found = $state(0);
   /** The leave question is open; `proceed` closes the drawer the way the player asked ("‹" or ✕). */
   let leaving = $state<{ proceed: () => void } | null>(null);
-  /** The card just saved: the drawer confirms it and asks for another (`pad-saved`). */
-  let saved = $state<{ id: number; identity: number; name: string } | null>(null);
+  /** The card just saved: the drawer confirms it and asks for another (`pad-saved`); `morph` when its disc came in
+   *  from the picked swatch (a view transition) rather than popping in. */
+  let saved = $state<{ id: number; identity: number; name: string; morph: boolean } | null>(null);
   /** Its two buttons take taps only once they're in, so a double tap on «Desar» never lands on them. */
   let armed = $state(false);
   /** A fresh form after «+ Un altre» (`pad-again`): it comes in again from the right. */
   let round = $state(0);
   let drawer: Drawer | undefined = $state();
+  let stage: HTMLDivElement | undefined = $state();
 
   const catalog = $derived(printed ? padCatalog(printed.keys()) : null);
   const rules = $derived(padRules(value, cards.map((c) => c.id), catalog));
-  const owned = $derived(rules.owned === null ? null : (cards.find((c) => c.id === rules.owned) ?? null));
+  // Once saved, the number is the player's own: the form under the success never grows a «Ja és teu» note (it made the
+  // success scroll: the user, 4 Dec, "the «cartro #n afegit» screen has scroll and it shouldnt").
+  const owned = $derived(saved || rules.owned === null ? null : (cards.find((c) => c.id === rules.owned) ?? null));
   const full = $derived(cards.length >= PLAYER_CONFIG.maxCards);
 
   /** The drawer may close at once with nothing typed, or once the card is saved; otherwise the player confirms first. */
@@ -121,11 +129,32 @@
 
   function save(): void {
     if (!rules.canSave) return;
-    // Saved: the drawer confirms and asks (pad-saved); an error (the phone is full) stays on the form.
     const id = Number(value);
+    const chip = stage && motionAllowed(stage) && 'startViewTransition' in document ? stage.querySelector<HTMLElement>('.icon-picker__chip[data-ring]') : null;
+    if (!chip) return void commit(id, false);
+    // `pad-saved`'s morph: the picked swatch and its mark are the old pair, the success's disc and big mark the new one.
+    const mark = chip.querySelector<HTMLElement>('.icon-picker__mark');
+    const named = (els: (HTMLElement | null | undefined)[], on: boolean) =>
+      els.forEach((el, i) => el?.style.setProperty('view-transition-name', on ? (i === 0 ? 'pad-disc' : 'pad-mark') : ''));
+    named([chip, mark], true);
+    const root = document.documentElement;
+    root.dataset.transition = 'pad-saved';
+    const transition = document.startViewTransition(() => {
+      named([chip, mark], false);
+      flushSync(() => commit(id, true));
+      named([stage?.querySelector<HTMLElement>('.pad-saved__disc'), stage?.querySelector<HTMLElement>('.pad-saved__mark')], true);
+    });
+    void transition.finished.finally(() => {
+      named([stage?.querySelector<HTMLElement>('.pad-saved__disc'), stage?.querySelector<HTMLElement>('.pad-saved__mark')], false);
+      if (root.dataset.transition === 'pad-saved') delete root.dataset.transition;
+    });
+  }
+
+  /** Saved: the drawer confirms and asks (pad-saved); an error (the phone is full) stays on the form. */
+  function commit(id: number, morph: boolean): void {
     error = onadd(id, identity, name);
     if (error !== null) return;
-    saved = { id, identity, name: name.trim() };
+    saved = { id, identity, name: name.trim(), morph };
     armed = false;
     setTimeout(() => (armed = true), PLAYER_CONFIG.padSavedArmMs);
   }
@@ -166,7 +195,7 @@
 
 <Drawer bind:this={drawer} name="pad" title={S.padTitle} drag={saved ? 'free' : 'stiff'} onclose={closed} {canClose}>
   <div class="number-pad" data-step={saved ? 'saved' : 'form'}>
-    <div class="number-pad__stage">
+    <div class="number-pad__stage" bind:this={stage}>
       {#key round}
         <div class="number-pad__form" data-anim={round ? 'pad-again' : undefined} inert={saved !== null}>
           {#key found}
@@ -212,7 +241,7 @@
         </div>
       {/key}
       {#if saved}
-        <div class="pad-saved" role="status" data-anim="pad-saved" style:--card-color="var(--card-color-{saved.identity})" out:leaveLeft>
+        <div class="pad-saved" role="status" data-anim="pad-saved" data-morph={saved.morph || undefined} style:--card-color="var(--card-color-{saved.identity})" out:leaveLeft>
           <span class="pad-saved__disc" aria-hidden="true">
             <span class="pad-saved__mark"><CardMark identity={saved.identity} decorative /></span>
             <span class="pad-saved__tick"><Icon name="check" alone /></span>

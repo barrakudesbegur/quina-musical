@@ -270,6 +270,43 @@
   :where(.player[data-motion='full']) .number-pad__form[data-anim='pad-again'] {
     animation: pad-again-in 240ms var(--ease-out) both;
   }
+
+  /* The morph (the user, 4 Dec): the disc and its mark arrive from the picked swatch (the view transition below), so
+     they don't pop as well; the ✓ stamps once they have landed. */
+  :where(.player[data-motion='full']) .pad-saved[data-anim='pad-saved'][data-morph] .pad-saved__disc {
+    animation: none;
+  }
+
+  :where(.player[data-motion='full']) .pad-saved[data-anim='pad-saved'][data-morph] .pad-saved__tick {
+    animation-delay: var(--dur-pad-morph);
+  }
+}
+
+/* `pad-saved`'s morph (NumberPad.svelte save()): the picked swatch grows into the disc and its mark into the big mark,
+   each travelling and scaling on the bounce spring; the rest of the drawer crossfades from the form to the success.
+   Only with motion (the script starts no transition otherwise). */
+:root {
+  --dur-pad-morph: 420ms;
+}
+
+:root[data-transition='pad-saved']::view-transition-group(pad-disc),
+:root[data-transition='pad-saved']::view-transition-group(pad-mark) {
+  animation-duration: var(--dur-pad-morph);
+  animation-timing-function: var(--ease-bounce);
+}
+
+/* Both are round: the snapshots fill their group as it grows, no stretching. */
+:root[data-transition='pad-saved']::view-transition-old(pad-disc),
+:root[data-transition='pad-saved']::view-transition-new(pad-disc),
+:root[data-transition='pad-saved']::view-transition-old(pad-mark),
+:root[data-transition='pad-saved']::view-transition-new(pad-mark) {
+  height: 100%;
+  animation-duration: 200ms;
+}
+
+:root[data-transition='pad-saved']::view-transition-old(root),
+:root[data-transition='pad-saved']::view-transition-new(root) {
+  animation-duration: 160ms;
 }
 
 @keyframes pad-fade-in {
