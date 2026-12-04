@@ -103,15 +103,25 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   it on its own (`apps/show/vite.config.ts`) with the player page's files and an id of them baked in: any deploy that
   changes the player changes the worker's bytes.
 - **Network first, always.** The worker answers only the player's pages (`/`, `/26/123`) and the hashed `/assets/`, and
-  only from the network while there is one. Its cache (`quina-player-<build>`) is the fallback for when there isn't:
+  only from the network while there is one. Its cache (`quina-player-<build>`) is the fallback for when there isn't (the night's images aside, below):
   offline, the app still opens and shows its offline screen. Everything else never reaches it: `/console/`, `/admin/`
-  (Cloudflare Access's redirect must never be cached), `/api/`, `/ws/`, `/media/`, `/sw.js`, non-GET requests and other
+  (Cloudflare Access's redirect must never be cached), `/api/`, `/ws/`, `/media/` (but the logos, below), `/sw.js`, non-GET requests and other
   origins (`sw/routing.ts`, tested in `apps/show/tests/ui/player/sw.test.ts`).
 - **No feed at all** (a first open or a cleared phone while the cloud is down: on 30 Nov its GameRoom answered 503):
   the sky stays empty while the first snapshot is on its way (D225), and once its feed has been missing 3 s it says
   «Sense connexió» (the user, 30 Nov; a phone with a state waits 20 s) and shows its cards from the static card data (`/cards/cards.json`, the covers), on their side 1, with nothing in the
   drum's place, no marks and no round, greyed under the strip, while the feed keeps retrying (`logic/status.ts`
   `homeShown`).
+- **The night's images in the background** (the user, 4 Dec 2026: "it should download the covers in the background, so
+  they dont show loading the first time user sees them"): once the app is idle and has its catalog and plan, the page
+  sends the worker every cover of the repertoire (its own cards' first) and the plan's sponsor logos, in the format the
+  `<picture>` shows (JPEG XL on Safari, the JPEG cover or PNG logo on Chrome; never WebP) (`logic/precache.ts`,
+  `device/precache.ts`). The worker fetches what it lacks one at a time at low priority into `quina-player-media` (kept
+  across builds), checks again what it has held 6 h (a conditional request), drops what the list no longer names (a new
+  repertoire), stops on Save-Data, and answers `/covers/<id>.jpg|jxl` and `/media/<32 hex>.png|jpg|jxl` from it first
+  (`sw/routing.ts` `isNightMedia`; other `/media/` paths, the audio, still pass through). 2026: 135 covers, 3.5 MB as
+  JPEG (Chrome) or 2.0 MB as JPEG XL (Safari), and 77 logos, 3.9 MB PNG or 2.1 MB JPEG XL, once a night. The build's own
+  files (fonts, ninos, stickers, illustrations) are kept as the worker installs.
 - **A new version takes over by itself.** The page asks for a new worker when it opens, when it comes back to the
   foreground or gets the focus (at most every 30 s), and every 5 minutes while on screen (`device/updates.ts`). A new
   worker installs, skips waiting and claims the page. The page then reloads into the new code at the first quiet

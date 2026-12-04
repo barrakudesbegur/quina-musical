@@ -17,8 +17,18 @@ export const SHELL_KEY = '/';
 /** Paths the worker never answers, as path prefixes (the folder itself with or without its slash). */
 export const SW_PASS_THROUGH = ['/console', '/admin', '/api', '/ws', '/media', '/sw.js', '/player-sw.js'] as const;
 
-/** How the worker answers: a player page (navigation), a hashed build file, or not at all (null). */
-export type SwRoute = 'page' | 'asset' | null;
+/** How the worker answers: a player page (navigation), a hashed build file, one of the night's images (`media`: a cover
+ * or a sponsor's logo, from its own cache when it holds it), or not at all (null). */
+export type SwRoute = 'page' | 'asset' | 'media' | null;
+
+/**
+ * The night's images the worker keeps (the user, 4 Dec 2026: "it should download the covers in the background, so they
+ * dont show loading the first time user sees them"): a song's cover (`/covers/12.jpg`, its `.jxl`) and an Admin
+ * upload by its content key (`/media/<32 hex>.png|.jpg|.jxl`: a sponsor's logo). Nothing else under /media/ (audio).
+ */
+export function isNightMedia(path: string): boolean {
+  return /^\/covers\/\d{1,4}\.(?:jpg|jxl)$/.test(path) || /^\/media\/[0-9a-f]{32}\.(?:png|jpe?g|jxl)$/.test(path);
+}
 
 export interface RequestLike {
   readonly url: string;
@@ -49,6 +59,7 @@ export function routeOf(request: RequestLike, origin: string): SwRoute {
   }
   if (url.origin !== origin) return null;
   const path = url.pathname;
+  if (isNightMedia(path)) return 'media';
   if (passesThrough(path)) return null;
   if (path.startsWith('/assets/')) return 'asset';
   if (request.mode === 'navigate' && isPlayerPage(path)) return 'page';
@@ -87,8 +98,36 @@ export const cacheName = (build: string): string => `${SW_CACHE_PREFIX}${build}`
  */
 export const PUSH_CACHE = `${SW_CACHE_PREFIX}push`;
 
+/**
+ * The night's images (isNightMedia), fetched in the background once the app is idle (`precacheMedia`): kept across
+ * builds, never a build's cache; it follows the list the page sends (the repertoire's covers, the plan's logos).
+ */
+export const MEDIA_CACHE = `${SW_CACHE_PREFIX}media`;
+
+/** A kept image is checked again with the server (a conditional request) once it's this old. */
+export const MEDIA_REFRESH_MS = 6 * 60 * 60 * 1000;
+
+/** The page's request to keep the night's images (a `postMessage` to the worker), at most this many. */
+export const PRECACHE_MESSAGE = 'quina-precache-media';
+export const MEDIA_MAX_URLS = 600;
+
+/** The URLs a precache message names, checked: same-origin night images only, at most MEDIA_MAX_URLS; null for any other message. */
+export function precacheUrls(message: unknown): string[] | null {
+  if (typeof message !== 'object' || message === null || Reflect.get(message, 'type') !== PRECACHE_MESSAGE) return null;
+  const urls: unknown = Reflect.get(message, 'urls');
+  if (!Array.isArray(urls)) return null;
+  const list: unknown[] = urls;
+  return list.filter((u): u is string => typeof u === 'string' && isNightMedia(u)).slice(0, MEDIA_MAX_URLS);
+}
+
+/** A kept image to check again: kept longer than MEDIA_REFRESH_MS ago (its `date`), or with no readable date. */
+export function mediaStale(dateHeader: string | null, nowMs: number): boolean {
+  const at = dateHeader === null ? Number.NaN : Date.parse(dateHeader);
+  return !Number.isFinite(at) || nowMs - at >= MEDIA_REFRESH_MS;
+}
+
 /** An older build's cache, to delete when this one takes over (other names are none of the worker's business). */
-export const isOldCache = (name: string, current: string): boolean => name.startsWith(SW_CACHE_PREFIX) && name !== current && name !== PUSH_CACHE;
+export const isOldCache = (name: string, current: string): boolean => name.startsWith(SW_CACHE_PREFIX) && name !== current && name !== PUSH_CACHE && name !== MEDIA_CACHE;
 
 /** The cache key a response is kept under: every page under the shell's key, a build file under its own URL. */
 export const cacheKeyOf = (route: Exclude<SwRoute, null>, url: string): string => (route === 'page' ? SHELL_KEY : url);

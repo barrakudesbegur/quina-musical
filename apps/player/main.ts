@@ -8,6 +8,9 @@ import { mount } from 'svelte';
 import { loadCatalog } from '../../packages/ui/data/catalog.ts';
 import App from './App.svelte';
 import { SongPush } from './device/song-push.svelte.ts';
+import { precacheNightMedia, savingData, showsJxl } from './device/precache.ts';
+import { nightMediaUrls } from './logic/precache.ts';
+import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
 import { PlayerApp } from './model.svelte.ts';
 import { PLAYER_CONFIG } from './config.ts';
 import { watchReducedMotion } from './device/screen.ts';
@@ -83,6 +86,19 @@ async function demoStorage(name: string, hints: DevHints): Promise<PlayerStorage
 function whenIdle(run: () => void): void {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 4000 });
   else setTimeout(run, 1500);
+}
+
+/**
+ * The night's images kept by the worker in the background (logic/precache.ts): once the catalog has loaded and the plan
+ * has come (within a minute of the idle moment), in the format this browser shows.
+ */
+async function precacheWhenReady(app: PlayerApp): Promise<void> {
+  if (savingData()) return;
+  // The format the covers' <picture> picks (App.svelte's provider: JPEG XL is offered only off the laptop's own pages).
+  const jxl = PLAYER_CONFIG.coverJxl && !isLocalHost(location.hostname) && (await showsJxl());
+  for (let tries = 0; tries < 12 && !(app.catalog && app.plan); tries++) await new Promise((resolve) => setTimeout(resolve, 5_000));
+  if (!app.catalog) return;
+  await precacheNightMedia(nightMediaUrls({ catalog: app.catalog, plan: app.plan, ownCards: app.data.cards.map((c) => c.id), coverBase: PLAYER_CONFIG.coverBase, jxl }));
 }
 
 function themeColor(): void {
@@ -172,6 +188,8 @@ async function main(): Promise<void> {
         sinceCartMs: Date.now() - (app.ordering.store?.cartTouchedAtMs ?? 0),
       }),
     });
+    // The covers and logos in the background, so none shows loading the first time (the user, 4 Dec 2026).
+    whenIdle(() => void precacheWhenReady(app));
   }
 }
 

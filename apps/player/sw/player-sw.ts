@@ -10,8 +10,15 @@
 //   build file the new deploy no longer has (a 404, or a page's HTML where the file should be: never kept or served as
 //   the file; the 3 Dec blank player). The cloud also keeps the previous version's files for a deploy
 //   (apps/cloud/scripts/carry-live.ts), and the page reloads itself once when a build file fails (apps/player/index.html).
-// - Answers only the player's pages and /assets/ (routing.ts); everything else never reaches respondWith, so
-//   /push/subscriptions and /ordering.json always reach the cloud.
+// - Answers only the player's pages and /assets/ (routing.ts), and the night's images (a cover, a sponsor's logo) from
+//   its media cache when it holds them; everything else never reaches respondWith, so /push/subscriptions and
+//   /ordering.json always reach the cloud.
+// - The night's images in the background (the user, 4 Dec 2026: "it should download the covers in the background, so
+//   they dont show loading the first time user sees them"): once the app is idle the page sends the list (every cover of
+//   the repertoire in the format it shows, then the plan's logos: device/precache.ts); the worker fetches what it doesn't
+//   hold, one at a time at low priority, checks again what it has held longer than MEDIA_REFRESH_MS (a conditional
+//   request), and lets go of what the list no longer names (a new repertoire's covers replace the old). It stops when
+//   the phone asks to save data.
 // - «Avisa'm» (D401, push.ts): an order's push is shown as its Declarative Web Push message says (Chrome and Firefox
 //   hand it here; Safari shows it by itself), unless a player page is focused on screen; a tap takes a player window to
 //   the order, or opens one; a subscription the browser replaced is made again and the cloud told. A song's push (Ajustos
@@ -36,7 +43,7 @@ import {
   windowForTap,
   type PushFollow,
 } from './push.ts';
-import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
+import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, MEDIA_CACHE, mediaStale, precacheUrls, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
 
 declare const __QUINA_BUILD__: string;
 declare const __QUINA_PRECACHE__: readonly string[];
@@ -55,6 +62,9 @@ interface PushEventLike extends ExtendableEventLike {
 }
 interface NotificationClickLike extends ExtendableEventLike {
   readonly notification: { readonly data: unknown; close(): void };
+}
+interface MessageEventLike extends ExtendableEventLike {
+  readonly data: unknown;
 }
 interface SubscriptionChangeLike extends ExtendableEventLike {
   readonly oldSubscription: PushSubscription | null;
@@ -85,6 +95,7 @@ interface WorkerScope {
   addEventListener(type: 'push', listener: (event: PushEventLike) => void): void;
   addEventListener(type: 'notificationclick', listener: (event: NotificationClickLike) => void): void;
   addEventListener(type: 'pushsubscriptionchange', listener: (event: SubscriptionChangeLike) => void): void;
+  addEventListener(type: 'message', listener: (event: MessageEventLike) => void): void;
 }
 const worker = self as unknown as WorkerScope;
 
@@ -142,9 +153,44 @@ async function networkFirst(event: FetchEventLike, route: Exclude<SwRoute, null>
   }
 }
 
+/** A night image: the kept copy at once, else the network (the page's precache run keeps it). */
+async function mediaFirst(request: Request): Promise<Response> {
+  const kept = await (await caches.open(MEDIA_CACHE)).match(request.url);
+  return kept ?? fetch(request);
+}
+
 worker.addEventListener('fetch', (event) => {
   const route = routeOf(event.request, worker.location.origin);
-  if (route) event.respondWith(networkFirst(event, route));
+  if (route === 'media') event.respondWith(mediaFirst(event.request));
+  else if (route) event.respondWith(networkFirst(event, route));
+});
+
+// ---- the night's images ---------------------------------------------------------------------------------------------
+
+/** The phone asks to save data (Chrome's Save-Data, the worker's own navigator): no background downloads. */
+const savingData = (): boolean => Reflect.get(Reflect.get(self.navigator, 'connection') ?? {}, 'saveData') === true;
+
+async function precacheMedia(urls: readonly string[]): Promise<void> {
+  const cache = await caches.open(MEDIA_CACHE);
+  const wanted = new Set(urls.map((u) => new URL(u, worker.location.origin).href));
+  for (const request of await cache.keys()) if (!wanted.has(request.url)) await cache.delete(request);
+  for (const url of wanted) {
+    if (savingData()) return;
+    const kept = await cache.match(url);
+    if (kept && !mediaStale(kept.headers.get('date'), Date.now())) continue;
+    try {
+      // Low priority: the page's own requests (the feed, a card's covers on screen) go first.
+      const response = await fetch(url, { cache: kept ? 'no-cache' : 'default', priority: 'low' });
+      if (response.ok && response.type === 'basic' && !response.redirected) await cache.put(url, response);
+    } catch {
+      return; // offline: the next idle moment tries again
+    }
+  }
+}
+
+worker.addEventListener('message', (event) => {
+  const urls = precacheUrls(event.data);
+  if (urls) event.waitUntil(precacheMedia(urls));
 });
 
 // ---- «Avisa'm» -----------------------------------------------------------------------------------------------------

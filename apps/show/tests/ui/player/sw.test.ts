@@ -67,7 +67,9 @@ test('never answered: the console, Admin, the API, the socket, the audio, both w
     { ...get('/push/subscriptions'), method: 'POST' },
     { ...get('/push/subscriptions'), method: 'DELETE' },
     { ...get('/hooks/comandes'), method: 'POST' },
-    get('/covers/12.jxl'),
+    // a cover is the night's media (precache.test.ts); a cover in another format, never
+    get('/covers/12.webp'),
+    get('/push/songs'),
     get('/player.webmanifest'),
     get('/icons/player-192.png'),
     page('/stage/'),
