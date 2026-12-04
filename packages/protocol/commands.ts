@@ -20,6 +20,7 @@ import {
   REVIEW_OUTCOMES,
   VOLUME_KEYS,
   VOLUME_MAX,
+  VOICE_CUES,
   isPhaseName,
   type PhaseName,
   type ProtocolVersion,
@@ -102,6 +103,15 @@ export const COMMANDS = Object.freeze({
   setAutoSound: { key: { type: 'string', oneOf: AUTO_SOUNDS }, on: { type: 'boolean' } },
   /** Stop the voice cue playing now (D204): the music under it comes back up. */
   voiceSkip: {},
+  /**
+   * Play a doors cue now (`doors-60` … `doors-3`; any other cue is refused `invalid`), at the doors only (scene
+   * `before`): the presenters' «Fes-la sonar ara» (the next one, early) or «Repeteix» (the last one, again). A voice
+   * playing gives way, and the cue plays with the chime, as its own time would play it. It and every earlier doors cue
+   * count as played (`voicesDone`), so its time doesn't play it again and an earlier one never follows a later one.
+   * Refused `voicesOff` while the night's voices are switched off (`setAutoSound voices`). Not journaled, as the timed
+   * cues and `voiceSkip` aren't.
+   */
+  voicePlay: { cue: { type: 'string', oneOf: VOICE_CUES } },
   /**
    * A two-level button held on a console (D234): `on: true` on its press, `on: false` on its release (a Wii's held B or
    * −/+ counts as its console's). The engine keeps one holder in the state (`twoLevelHeld`), so the other consoles show

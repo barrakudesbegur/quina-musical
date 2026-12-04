@@ -213,6 +213,8 @@ export const REJECT_REASONS = [
   'finaleDecided',
   // Next while a console's claim pad or finalists' pad is open (Q33): the pad holds the round until it closes.
   'padOpen',
+  // A voice played by hand (`voicePlay`) while the night's voices are switched off (`setAutoSound voices`, D204).
+  'voicesOff',
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
@@ -323,6 +325,12 @@ export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
  */
 export const VOICE_CUES = ['doors-60', 'doors-45', 'doors-30', 'doors-15', 'doors-5', 'doors-3', 'start', 'goodbye'] as const;
 export type VoiceCue = (typeof VOICE_CUES)[number];
+/** The doors' countdown cues (`doors-60` … `doors-3`): the ones that play by themselves, and the ones the console can
+ * play early or again at the doors (`voicePlay`). */
+export type DoorsVoiceCue = Extract<VoiceCue, `doors-${number}`>;
+export const isDoorsCue = (cue: VoiceCue): cue is DoorsVoiceCue => cue.startsWith('doors-');
+/** The minutes before the start a doors cue is due at, which its recording says: 15 for `doors-15`. */
+export const doorsCueMinutes = (cue: DoorsVoiceCue): number => Number(cue.slice('doors-'.length));
 /** What plays before a cue's voice, one file each as the cues': the chime (D204), before the doors' countdown and the
  * goodbye. No fanfare for now (the user, 4 Dec 2026): the intro song's own start does that job. */
 export const VOICE_LEADS = ['chime'] as const;

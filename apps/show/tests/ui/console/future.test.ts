@@ -134,16 +134,10 @@ test('the chart: what the console can’t count shows as a gap, never a guess', 
   assert.equal(chartView(chartInput({ counted: { ids: [13], complete: false } })).gap, 'landings');
 });
 
-test('the chart before the night: no histogram, whatever the console could count', () => {
-  const engine = { lineAt: null, bingoAt: null, toLine: [0, 0, 0, 0, 210], toBingo: [0, 0, 0, 0, 210], markCounts: [] };
-  assert.deepEqual(chartView(chartInput({ night: 'before' })), { kind: 'line', bars: null, gap: 'before', validCount: null });
-  assert.equal(chartView(chartInput({ engine, night: 'before' })).bars, null);
-});
-
 test('Estat after the night (D365): no round\'s histogram and no played songs, an end note instead', () => {
   const engine = { lineAt: 23, bingoAt: 40, toLine: [0, 2, 1], toBingo: [3, 0, 1], markCounts: [] };
   assert.deepEqual(chartView(chartInput({ engine, night: 'after' })), { kind: 'line', bars: null, gap: 'after', validCount: null });
-  assert.deepEqual(['before', 'roundStart', 'play', 'check', 'celebration', 'interval', 'after'].map((x) => estatNight(x as ShowScene)), ['before', 'on', 'on', 'on', 'on', 'on', 'after'], 'Estat drops its «Han sonat» list after the night too');
+  assert.deepEqual(['before', 'roundStart', 'play', 'check', 'celebration', 'interval', 'after'].map((x) => estatNight(x as ShowScene)), ['on', 'on', 'on', 'on', 'on', 'on', 'after'], 'Estat drops its «Han sonat» list after the night too');
   assert.equal(S.estat.gaps.after, "La nit s'ha acabat: ja no es compta res.");
 });
 

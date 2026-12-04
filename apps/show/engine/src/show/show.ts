@@ -87,6 +87,7 @@ import { validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, s
 import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
+import { doorsCueMinutes, isDoorsCue } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
@@ -982,6 +983,8 @@ export class Show {
   voice: { cue: VoiceCue; since: number; sinceMs: number; endsBy: number; durationMs: number | null } | null = null;
   /** The doors' timed cues already played or dropped this Game. */
   voicesDone = new Set<VoiceCue>();
+  /** The last doors cue that played (by itself or on `voicePlay`), and when (epoch ms): the console's «Repeteix». */
+  voiceLast: { cue: VoiceCue; atMs: number } | null = null;
   /** The effect held on the D-pad (D203), while held. */
   padHeld: { effect: PadHoldEffect; since: number; sinceMs: number; intensity: number; grid: { t0: number; beatSec: number } } | null = null;
   /** The public Shuffle's animation (audio-clock seconds), while it runs. */
@@ -1348,6 +1351,9 @@ export class Show {
         break;
       case 'voiceSkip':
         this.cutVoice();
+        break;
+      case 'voicePlay':
+        this.voicePlay(reqId, c.cue);
         break;
       case 'padHold':
         this.padHold(c.effect, c.on, c.intensity);
@@ -4502,7 +4508,22 @@ export class Show {
   playVoice(cue: VoiceCue, lead: VoiceLead | null) {
     const at = this.env.now() + VOICE.leadSec;
     this.voice = { cue, since: at, sinceMs: this.env.toEpochMs(at), endsBy: at + VOICE.maxCueSec, durationMs: null };
+    if (isDoorsCue(cue)) this.voiceLast = { cue, atMs: this.voice.sinceMs };
     this.out.push({ type: 'voice', action: 'play', cue, lead, at });
+  }
+
+  /**
+   * A doors cue played by hand (`voicePlay`, scene `before` by the scene rules): the next one early, or the last one
+   * again. A voice playing gives way, and it plays with the chime, as its time would play it. It and every earlier doors
+   * cue count as played, so its time doesn't play it again and an earlier one never follows it.
+   */
+  voicePlay(reqId: string | null, cue: VoiceCue) {
+    if (!isDoorsCue(cue)) return this.reject(reqId, 'voicePlay', 'invalid', `${cue} is not a doors cue`);
+    if (!this.game.autoSounds.voices) return this.reject(reqId, 'voicePlay', 'voicesOff', 'the voices are switched off');
+    const minutes = doorsCueMinutes(cue);
+    for (const m of VOICE.doorsMinutes) if (m >= minutes) this.voicesDone.add(`doors-${m}`);
+    this.cutVoice();
+    this.playVoice(cue, 'chime');
   }
 
   /** The runtime: the cue started at `at` (audio clock) and lasts `durationSec`, its lead and voice together. */
@@ -5340,6 +5361,7 @@ export class Show {
         ? { button: this.twoLevelHeld.button, clientId: this.twoLevelHeld.clientId, label: this.twoLevelHeld.clientId, sinceMs: this.twoLevelHeld.sinceMs }
         : null,
       voiceNext: this.voiceNext(),
+      voiceLast: this.voiceLast ? { ...this.voiceLast } : null,
       padHold: this.padHeld ? { effect: this.padHeld.effect, sinceMs: this.padHeld.sinceMs, intensity: this.padHeld.intensity } : null,
       audioStalled: this.audioStall ? { ...this.audioStall } : null,
       musicAlert: this.musicAlert ? { ...this.musicAlert } : null,

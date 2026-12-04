@@ -78,7 +78,8 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
     // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
     // Parlem ducks the doors' music (Q13).
-    ['before', { scene: 'before' }, ['hold', 'roundIntro', 'resumeAt', 'throw', 'soundTest']],
+    // The doors' voices by hand (`voicePlay`): only there.
+    ['before', { scene: 'before' }, ['hold', 'roundIntro', 'resumeAt', 'throw', 'soundTest', 'voicePlay']],
     // A round's intro plays its intro track, not a set (D129).
     ['roundStart, introduced', { scene: 'roundStart', introduced: true }, ['newRound']],
     // Enrere at an intro out of a Break goes back to it (F56).

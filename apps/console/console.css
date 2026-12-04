@@ -3694,12 +3694,32 @@
     flex: 1 1 auto;
   }
 
+  /* The doors have no tabs either (the user, 4 Dec 2026): their panel takes the rest of the column above Ritme, round
+     1's prizes scrolling inside it; it shrinks no further than its lines above the prizes and 6rem of them (as the
+     Break's), and past that the column scrolls on */
+  .console__main > .before-panel {
+    flex: 1 1 auto;
+  }
+
+  .before-panel > :not(.prize-list) {
+    flex: none;
+  }
+
   /* Never cut silently: it fades out at an edge with more beyond it (list-fade, below) */
-  .round-prizes > .prize-list {
+  :is(.round-prizes, .before-panel) > .prize-list {
     --list-fade: 2.5rem;
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  /* Sized as if empty (size containment), so the panel's own minimum is its lines and 6rem of prizes, not all of them:
+     a scroll container's content still counts towards its parent's minimum, and the panel didn't shrink (4 Dec). It
+     then grows into the panel's room and scrolls inside it. */
+  .before-panel > .prize-list {
+    flex: 1 1 auto;
+    min-height: 6rem;
+    contain: size;
   }
 }
 
@@ -3736,7 +3756,7 @@
 
 @media (min-width: 48rem) {
   @supports (animation-timeline: scroll()) {
-    :is(.round-prizes > .prize-list, .check-card:not(.finale-pad__card) > .check-grid) {
+    :is(.round-prizes > .prize-list, .before-panel > .prize-list, .check-card:not(.finale-pad__card) > .check-grid) {
       mask:
         linear-gradient(#000, #000) no-clip subtract,
         linear-gradient(to bottom, #000, transparent) 0 0 / 100% var(--list-fade-start) no-repeat no-clip,
@@ -3756,7 +3776,7 @@
 
 @supports not (animation-timeline: scroll()) {
   @media (orientation: landscape) and (min-width: 48rem) {
-    .round-prizes > .prize-list {
+    :is(.round-prizes, .before-panel) > .prize-list {
       padding-block-end: var(--list-fade);
       mask: linear-gradient(to bottom, #000 calc(100% - var(--list-fade)), transparent);
     }

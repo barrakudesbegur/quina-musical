@@ -4,8 +4,8 @@
   (0 to 12 for the Quina once the Line is confirmed), and over each number a bar as tall as the cards that miss that
   many, the count above it; a short title. The bars grow up with a stagger (hook estat-bars). On the right, the
   round's played songs.
-  What the console can't count shows "—" and why (logic/future.ts chartView); before the night, no histogram: "—" and
-  that it counts from the first round; after it (D365), "—" and that the night is over, and no played songs (nothing round-specific).
+  What the console can't count shows "—" and why (logic/future.ts chartView); after the night (D365), "—" and that the
+  night is over, and no played songs (nothing round-specific). The doors show no tabs (the user, 4 Dec 2026).
 -->
 <script lang="ts">
   import { roundCardType, roundSide } from '@quina/protocol';

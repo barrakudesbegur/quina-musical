@@ -122,9 +122,9 @@ export function missingBars(counts: readonly number[], max: number): MissingBar[
   return Array.from({ length: max + 1 }, (_, missing) => ({ missing, cards: counts[missing] ?? 0 }));
 }
 
-/** Why the chart can't be drawn: before the night (no round yet), no printed cards (cards.json), no cards in play, or
- * not every counted song seen. */
-export type ChartGap = 'before' | 'after' | 'cards' | 'inPlay' | 'landings';
+/** Why the chart can't be drawn: after the night, no printed cards (cards.json), no cards in play, or not every counted
+ * song seen. (The doors show no tabs: the user, 4 Dec 2026.) */
+export type ChartGap = 'after' | 'cards' | 'inPlay' | 'landings';
 
 export interface ChartInput {
   /** The engine's private future (ShowState.future): absent from an older engine, null without cards in play; the
@@ -139,8 +139,8 @@ export interface ChartInput {
   side: number;
   counted: CountedSongs;
   lineConfirmed: boolean;
-  /** Where the night is: before it or after it (D365) no round runs, so nothing is counted (no histogram). */
-  night?: 'before' | 'on' | 'after';
+  /** Where the night is: after it (D365) no round runs, so nothing is counted (no histogram). */
+  night?: EstatNight;
 }
 
 export interface ChartView {
@@ -153,10 +153,12 @@ export interface ChartView {
   validCount: number | null;
 }
 
-/** Where the night is, for Estat: before it, on (a round has started), or after it (D365: no round's histogram and
- *  no «Han sonat» list, only the end note). */
-export function estatNight(scene: ShowScene): 'before' | 'on' | 'after' {
-  return scene === 'before' ? 'before' : scene === 'after' ? 'after' : 'on';
+/** Where the night is, for Estat: on (a round has started), or after it (D365: no round's histogram and no «Han sonat»
+ *  list, only the end note). The doors show no tabs (the user, 4 Dec 2026). */
+export type EstatNight = 'on' | 'after';
+
+export function estatNight(scene: ShowScene): EstatNight {
+  return scene === 'after' ? 'after' : 'on';
 }
 
 export function chartView({ engine, printed, inPlay, cardType, side, counted, lineConfirmed, night = 'on' }: ChartInput): ChartView {

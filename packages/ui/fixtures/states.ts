@@ -151,6 +151,10 @@ export function baseState(now: number): FullState {
     prizes: revealedUpTo(3),
     throwSong: null,
     throwSongs: FIXTURE_THROW_SONGS,
+    // The voices (D198, D202–D204): none playing, no doors cue to come, none played (`voicePlay`'s «Repeteix»).
+    voice: null,
+    voiceNext: null,
+    voiceLast: null,
     lastRound: false,
     finale: null,
     outOfPlay: null,
@@ -704,6 +708,25 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   beforeMusic: (now) => {
     const s = FIXTURES.before(now).state as FullState;
     return { state: { ...s, status: 'playing', intervalMusic: { set: 'breaks', track: { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey', index: 1, count: 24, cover: '/intervalcovers/breaks/all-i-want-for-christmas-is-you-mariah-carey.jpg', sinceMs: now - 50000 } } } };
+  },
+  /** At the doors with their music (beforeMusic), the doors' voices (the user, 4 Dec 2026): doors-30 played, doors-15
+   *  next, in 3:12; the doors panel's «Propera veu», «Fes-la sonar ara» and «Repeteix · 30 min». */
+  beforeVoices: (now) => {
+    const s = FIXTURES.beforeMusic(now).state as FullState;
+    return { state: { ...s, voiceNext: { cue: 'doors-15', atMs: now + 192_000 }, voiceLast: { cue: 'doors-30', atMs: now - 708_000 } } };
+  },
+  /** beforeVoices with doors-15 playing, 12 s into its 25 s (the Consola-Veus-Redoble board's frame ②): «Ara sona» names
+   *  it, with «Salta la veu»; doors-5 is next. */
+  beforeVoicePlaying: (now) => {
+    const s = FIXTURES.beforeMusic(now).state as FullState;
+    return {
+      state: {
+        ...s,
+        voice: { cue: 'doors-15', sinceMs: now - 12_000, durationMs: 25_100 },
+        voiceNext: { cue: 'doors-5', atMs: now + 588_000 },
+        voiceLast: { cue: 'doors-15', atMs: now - 12_000 },
+      },
+    };
   },
   roundStart: (now) => {
     const s = baseState(now);

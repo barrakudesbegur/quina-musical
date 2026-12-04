@@ -95,6 +95,7 @@ export function projectorState(s: ShowState): ShowState {
     voice: null,
     soundTest: null,
     voiceNext: null,
+    voiceLast: null,
     padHold: null,
     twoLevelHeld: null,
     audioStalled: null,

@@ -46,6 +46,7 @@ function withSecrets(state: ShowState): ShowState {
     twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: NOW },
     sceneParlem: true,
     padOpen: { pad: 'claim', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', ready: true, presses: 0, sinceMs: NOW },
+    voiceLast: { cue: 'doors-15', atMs: 4949 },
   };
 }
 
@@ -72,7 +73,7 @@ test('nothing private reaches a projector page: not the next song, the Phase, pr
     const state = projectorState(withSecrets(FIXTURES[name]!(NOW).state));
     const json = JSON.stringify(state);
     for (const text of [SECRET.title, SECRET.name, SECRET.notes, SECRET.warning, 'SECRET-RESUME', 'h-secret', 'Tauleta-ab12', '1-180', 'S-1']) assert.ok(!json.includes(text), `${name}: ${text}`);
-    for (const id of [900001, 900003, 900005, 900006, 4242, 4545, 4848, SECRET.seed]) assert.ok(!new RegExp(`\\b${id}\\b`).test(json), `${name}: ${id}`);
+    for (const id of [900001, 900003, 900005, 900006, 4242, 4545, 4848, 4949, SECRET.seed]) assert.ok(!new RegExp(`\\b${id}\\b`).test(json), `${name}: ${id}`);
     assert.equal(state.phase, 'early', `${name}: the Phase is a placeholder`);
     assert.equal(state.next, null);
     assert.equal(state.prizes, undefined, `${name}: no prizes (D311)`);
@@ -81,6 +82,7 @@ test('nothing private reaches a projector page: not the next song, the Phase, pr
     assert.equal(state.checkParlem, false);
     assert.equal(state.sceneParlem, false);
     assert.equal(state.padOpen, null);
+    assert.equal(state.voiceLast, null);
     assert.equal(state.resume, null);
     assert.equal(state.history.length, 0);
     assert.ok(state.claims.every((c) => c.outcome === null && c.warnings.length === 0 && c.markedCard.length === 0), name);

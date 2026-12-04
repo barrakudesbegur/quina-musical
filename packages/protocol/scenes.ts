@@ -102,6 +102,8 @@ const RULES = {
   throw: ['before', 'interval'],
   // A voice cue can be stopped whenever one plays (D204).
   voiceSkip: 'any',
+  // The doors' voices played early or again (`voicePlay`): only at the doors, where they play by themselves.
+  voicePlay: ['before'],
   // Held effects (D203): in any scene, never during Pausa (not 'any', so the paused rule applies).
   padHold: () => true,
   // The lock mirror (D234): a press's release may come in any scene, Pausa included (Parlem's press escalates to it).

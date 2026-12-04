@@ -710,6 +710,9 @@ export interface ShowState {
    * moment (no Parlem, Aguanta, Spin, Suspens, Pausa, Check or throw song) and is dropped after VOICE.maxWaitSec.
    * Optional in the type only, as `voice`. */
   voiceNext?: { cue: VoiceCue; atMs: number } | null;
+  /** The last doors cue that played this Game (by itself or on `voicePlay`), and when it started: the console's
+   * «Repeteix» names it. Null before any. Optional in the type only, as `voice`. */
+  voiceLast?: { cue: VoiceCue; atMs: number } | null;
   /** An effect held on the D-pad (D203), while held. Optional in the type only, as `voice`. */
   padHold?: { effect: PadHoldEffect; sinceMs: number; intensity: number } | null;
   /**

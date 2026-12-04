@@ -70,6 +70,11 @@ export const ACTIONS = {
   nightEnd: { color: colorOf('next'), size: 'l', icon: 'power', label: S.menu.end, note: S.menu.endNote },
   // «Salta la cançó» in «Ara sona» while a set plays (F49): a plain button, busy (its dots) until the next track takes over.
   intervalSkip: { color: 'grey', variant: 'soft', size: 'xs', icon: 'skip', label: S.intervalMusic.skip, sound: 'small' },
+  // «Salta la veu» in «Ara sona» while a doors voice plays (the Consola-Veus-Redoble board): in the skip's place and look.
+  voiceSkip: { color: 'grey', variant: 'soft', size: 'xs', icon: 'skip', label: S.voices.skip, sound: 'small' },
+  // The doors panel's voices (the user, 4 Dec 2026): the next one now, the last one again («Repeteix · 15 min»).
+  voicePlay: { color: 'grey', variant: 'soft', size: 'xs', icon: 'play', label: S.voices.playNow, sound: 'small' },
+  voiceRepeat: { color: 'grey', variant: 'soft', size: 'xs', icon: 'restart', label: S.voices.repeat, sound: 'small' },
   // Stripes only while the song plays (R3, #20); the strip restarts it from its hook (D138).
   throw: { color: colorOf('throw'), pattern: 'stripes', icon: 'crossed-swords', label: CONCEPTS.throw.label, level2: { label: S.throws.restart, icon: 'restart' } },
   storm: { color: colorOf('storm'), pattern: 'stripes', icon: 'cloud-corn', label: CONCEPTS.storm.label, level2: { label: S.throws.restart, icon: 'restart' } },

@@ -174,6 +174,75 @@ test("the doors' countdown from the plan's start: each cue once, waiting while t
   assert.equal(h.show.snapshot().voiceNext, null);
 });
 
+test("the doors' voices by hand (`voicePlay`, the console's «Fes-la sonar ara» and «Repeteix»): the next one early, the last one again", () => {
+  const h = show({ doors: true });
+  const nowMs = h.env.nowMs();
+  // The doors open now, the start 40 minutes away: doors-30 is next (the 60 and the 45 fall before the doors).
+  h.show.setPlan(plan({ startAtMs: nowMs + 40 * 60_000, doorsAtMs: nowMs - 1000 }));
+  assert.deepEqual(h.show.snapshot().voiceNext, { cue: 'doors-30', atMs: nowMs + 10 * 60_000 });
+  assert.equal(h.show.snapshot().voiceLast, null, 'none played yet: no «Repeteix»');
+  // The next one, early: with the chime, as its time would play it, and its time won't play it again.
+  const early = h.send('voicePlay', { cue: 'doors-30' });
+  assert.deepEqual(rejected(early), []);
+  assert.deepEqual(played(early), [['chime', 'doors-30']]);
+  const voice = h.show.snapshot().voice;
+  assert.equal(voice?.cue, 'doors-30');
+  assert.deepEqual(h.show.snapshot().voiceLast, { cue: 'doors-30', atMs: voice?.sinceMs });
+  assert.deepEqual(h.show.snapshot().voiceNext, { cue: 'doors-15', atMs: nowMs + 25 * 60_000 });
+  h.show.voiceEnded('doors-30');
+  assert.deepEqual(voices(h.advance(10 * 60 + 5)), [], 'its own time passes in silence');
+  // A later one, early: the one before it is dropped, never played after it.
+  const later = h.send('voicePlay', { cue: 'doors-5' });
+  assert.deepEqual(played(later), [['chime', 'doors-5']]);
+  assert.deepEqual(h.show.snapshot().voiceNext?.cue, 'doors-3', 'doors-15 is dropped');
+  // Pressed while it plays: it gives way to the one asked for.
+  const again = h.send('voicePlay', { cue: 'doors-5' });
+  assert.deepEqual(voices(again).map((e) => (e.action === 'play' ? e.cue : e.action)), ['stop', 'doors-5']);
+  h.show.voiceEnded('doors-5');
+  assert.deepEqual(voices(h.advance(20 * 60)), [], "doors-15's time passes in silence");
+  // doors-5's time passes in silence too; doors-3 still plays by itself at its time, and «Repeteix» plays it again.
+  assert.deepEqual(played(h.advance(7 * 60)), [['chime', 'doors-3']]);
+  h.show.voiceEnded('doors-3');
+  const first = h.show.snapshot().voiceLast;
+  assert.equal(first?.cue, 'doors-3', 'by itself counts too');
+  h.advance(30);
+  assert.deepEqual(played(h.send('voicePlay', { cue: 'doors-3' })), [['chime', 'doors-3']]);
+  assert.ok((h.show.snapshot().voiceLast?.atMs ?? 0) > (first?.atMs ?? Infinity), 'the repeat is the last one now');
+  assert.equal(h.show.snapshot().voiceNext, null, 'none left before the start');
+  // Not journaled, as the timed cues and voiceSkip aren't.
+  assert.deepEqual(journalOf(h.log), []);
+});
+
+test('`voicePlay`: at the doors only, the doors cues only, and refused while the voices are switched off', () => {
+  const h = show({ doors: true });
+  const nowMs = h.env.nowMs();
+  h.show.setPlan(plan({ startAtMs: nowMs + 20 * 60_000, doorsAtMs: nowMs - 1000 }));
+  for (const cue of ['start', 'goodbye'] as const) {
+    const out = h.send('voicePlay', { cue });
+    assert.deepEqual(rejected(out), ['invalid'], cue);
+    assert.deepEqual(voices(out), [], cue);
+  }
+  assert.deepEqual(rejected(h.send('voicePlay', { cue: 'doors-7' } as never)), ['invalid'], 'no such cue');
+  assert.deepEqual(rejected(h.send('voicePlay', {} as never)), ['invalid'], 'a cue is needed');
+  // Off for the night: refused, with nothing to show next; on again, it plays.
+  h.send('setAutoSound', { key: 'voices', on: false });
+  const off = h.send('voicePlay', { cue: 'doors-15' });
+  assert.deepEqual(rejected(off), ['voicesOff']);
+  assert.deepEqual(voices(off), []);
+  assert.deepEqual([h.show.snapshot().voice, h.show.snapshot().voiceNext, h.show.snapshot().voiceLast], [null, null, null]);
+  h.send('setAutoSound', { key: 'voices', on: true });
+  assert.deepEqual(played(h.send('voicePlay', { cue: 'doors-15' })), [['chime', 'doors-15']]);
+  // Once the night has started: not at a round's intro, in play, a Break or the end.
+  h.send('roundIntro', { number: 1, kind: 'normal' });
+  assert.deepEqual(rejected(h.send('voicePlay', { cue: 'doors-5' })), ['wrongScene'], 'at the intro');
+  const inPlay = show();
+  assert.deepEqual(rejected(inPlay.send('voicePlay', { cue: 'doors-5' })), ['wrongScene'], 'in play');
+  assert.deepEqual(rejected(inBreak().send('voicePlay', { cue: 'doors-5' })), ['wrongScene'], 'in a Break');
+  const end = show();
+  end.send('endGame');
+  assert.deepEqual(rejected(end.send('voicePlay', { cue: 'doors-5' })), ['wrongScene'], 'after the night');
+});
+
 test('the Descans has no timed cue: the presenters call people back themselves (the user, 4 Dec 2026)', () => {
   const h = show();
   h.show.setPlan(plan({ throws: [{ afterRound: 1, minutes: 10 }] }));

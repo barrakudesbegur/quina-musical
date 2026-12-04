@@ -6,7 +6,8 @@
     first song after it, look exactly like the play screen that follows (the user's F60, 30 Nov): no panel of their own.
     In a break the column is «Ara sona», the Break's time and the next round's prizes, with no tabs (F50; the questions
     page's Q25, the user's (b): the Efectes pads are the cluster's); at a round's intro, «Ara sona» and its prizes, with
-    no tabs either (F57, F58). The playback opens the column on every
+    no tabs either (F57, F58); at the doors, «Ara sona», the doors panel (the start, the doors' voices, round 1's prizes)
+    and Ritme, with no tabs (the user, 4 Dec 2026; the remote still plays the effects). The playback opens the column on every
     screen (D196): «Ara sona», one panel (IntervalMusic while the breaks', Pausa's or the end's playlist plays, also at
     the doors; else NowPlaying, which names a throw song playing on its own; in play both, the ring being NowPlaying's),
     and in one line (NowLine) where the full panel has no room: over Cerca while its box has the focus, and at the top
@@ -213,8 +214,9 @@
       {/if}
       {#if snap}
         <NowLine />
-        <!-- No tabs at a round's intro (F58) nor in a break (Q25): the prizes take the column, the pads are the cluster's. -->
-        {#if !(flow.scene === 'roundStart' && flow.intro) && flow.scene !== 'interval'}
+        <!-- No tabs at the doors (the user, 4 Dec 2026: "Before starting the night, remove the tabs panel"), at a round's
+             intro (F58) nor in a break (Q25): the doors panel or the prizes take the column. -->
+        {#if !(flow.scene === 'roundStart' && flow.intro) && flow.scene !== 'interval' && flow.scene !== 'before'}
           <HelperTabs />
         {/if}
       {/if}
