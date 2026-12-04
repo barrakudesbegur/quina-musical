@@ -59,6 +59,15 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   a little bigger than in the square) as `public/icons/favicon.svg`, plus `favicon-32.png` and `favicon-48.png` for a
   browser that draws no SVG icon. Every page the build serves (player, console, admin, projector, the show's pages, the
   gallery) links those three; the home-screen icons above stay square.
+- **Android's bars when installed (4 Dec, B9; researched, nothing to change):** in a Chrome tab the page draws under both
+  bars (Chrome 135+, `viewport-fit=cover`). Installed (a WebAPK, standalone), stable Chrome still pads the page below the
+  status bar and above the gesture bar and paints them: the status bar with the page's `theme-color` (main.ts, gold in
+  `your-song`), the gesture bar with the manifest's `theme_color` (the night). Drawing under them is Chromium's
+  `WebAppShortEdgesCutoutMode` with its `enable_standalone` parameter, disabled by default at Chromium's HEAD (4 Dec
+  2026; `chrome://flags/#web-app-short-edges-cutout-mode`, issue 407420295). The app already has what it needs for that
+  day: `viewport-fit=cover`, and every control clear of the bars with `env(safe-area-inset-*)`. `display: fullscreen`
+  (or the CLs' `cover-display-cutout`) would hide the bars, which isn't wanted; Blink's manifest parser drops
+  `cover-display-cutout` as an unknown `display_override` value.
 - **Installing** (`logic/install.ts`, `device/install.svelte.ts`): Chrome (Android, desktop) hands the page an install
   prompt; while one is held, Ajustos and the home's `InstallPrompt` offer «Instal·la l'app», which opens Chrome's own
   dialog. The home's floating pill sits after the cards with a ✕ that hides it for good on this phone
