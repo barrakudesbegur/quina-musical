@@ -384,7 +384,8 @@
     /* A gentle spring: about 3 % past the end, settled by 70 % (--ease-bounce overshoots 11 %: too far for 230 px). */
     --pill-spring: linear(0, 0.18 6%, 0.5 15%, 0.78 25%, 0.94 36%, 1.02 47%, 1.03 55%, 1.01 68%, 1);
     /* A layer over the whole screen that takes no taps itself (only the pill and «+1» do): fixed on the home, the top
-       layer over a drawer (a popover's own box, margin, border and colours undone). */
+       layer over a drawer (a popover's own box, margin, border and colours undone). Its pieces are fixed too, placed
+       against the viewport, as the pill always was: a viewport that changes size moves them with no layout shift. */
     position: fixed;
     z-index: 6;
     inset: 0;
@@ -422,7 +423,7 @@
     --rays-step: 9deg;
     --rays-inner: 14%;
     --rays-outer: 60%;
-    position: absolute;
+    position: fixed;
     left: 50%;
     top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - var(--pill-h-c) / 2);
     width: 26rem;
@@ -438,7 +439,7 @@
   /* The pill. Its box's top-left never moves (left 50 %, a fixed top: no layout shift); `translate` centres it (−50 %
      of its own width, whatever the width is on this frame) and lifts the alert. */
   .order-pill__piece {
-    position: absolute;
+    position: fixed;
     left: 50%;
     top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - var(--pill-h-c));
     box-sizing: border-box;
@@ -697,7 +698,7 @@
 
   /* «+1»: a detached 32 px paper disc beside the pill, 6 px from it, the two centred together in the slot. */
   .order-pill__more {
-    position: absolute;
+    position: fixed;
     left: 50%;
     top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - (var(--pill-h-c) + 32px) / 2);
     box-sizing: border-box;

@@ -62,7 +62,11 @@ async function phoneAt(context: BrowserContext, customer: Placed['customer'] | n
       }
       const shifts: { value: number; sources: string[] }[] = [];
       new PerformanceObserver((list) => {
-        for (const entry of list.getEntries() as unknown as { value: number; sources?: { node?: Node | null }[] }[]) {
+        for (const entry of list.getEntries() as unknown as { value: number; startTime: number; sources?: { node?: Node | null }[] }[]) {
+          // The test's own viewport change (360 → 412) moves the whole page, the pill with it: not a shift the pill makes
+          // (the pill now shows on the home the moment the drawer has left, so it's there when the viewport changes).
+          const resizedAt = (window as unknown as { b2ResizedAt?: number }).b2ResizedAt;
+          if (resizedAt !== undefined && entry.startTime >= resizedAt && entry.startTime < resizedAt + 1000) continue;
           shifts.push({
             value: entry.value,
             sources: (entry.sources ?? []).map((source) => {
@@ -301,6 +305,7 @@ test('a delivery and a pickup: «+1», a part on its way (the alert), and the al
   await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
 
   // 412 px: the alert takes the column's width.
+  await page.evaluate(() => Object.assign(window, { b2ResizedAt: performance.now() }));
   await page.setViewportSize({ width: 412, height: 860 });
   await bar.step(placed.order.id, 'handed-over', { lineIds: [beerId] });
   await bar.step(placed.order.id, 'ready');
