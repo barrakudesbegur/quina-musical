@@ -362,7 +362,7 @@ test("the projection carries each round's card type and side, and its intro's (p
   assert.equal(projector.project(ctx).rounds.at(-1)?.side, 2);
   const introducing = { ...base, seq: 9, scene: 'roundStart', intro: { round: 4, kind: 'special', cardType: 'daurat', side: 2, sinceMs: NOW } } as unknown as ShowState;
   projector.ingest(introducing, NOW);
-  assert.deepEqual(projector.project(ctx).intro, { round: 4, kind: 'special', cardType: 'daurat', side: 2 });
+  assert.deepEqual(projector.project(ctx).intro, { round: 4, kind: 'special', cardType: 'daurat', side: 2, sinceMs: NOW }, 'and since when (Horari)');
   const older = { ...base, seq: 10, round: { ...base.round, cardType: undefined, side: undefined } } as unknown as ShowState;
   projector.ingest(older, NOW);
   assert.equal(projector.project(ctx).rounds.at(-1)?.cardType, 'normal', "an older engine: the kind's default");
@@ -382,7 +382,7 @@ test('the dev feed follows the engine through every scene: before → roundStart
   core.projector.ingest(intro, NOW);
   publish();
   assert.equal(core.follower.state?.scene, 'roundStart');
-  assert.deepEqual(core.follower.state?.intro, { round: 1, kind: 'normal', cardType: 'normal', side: 1 }, "an engine without card types or sides: the kind's default, side 1");
+  assert.deepEqual(core.follower.state?.intro, { round: 1, kind: 'normal', cardType: 'normal', side: 1, sinceMs: NOW }, "an engine without card types or sides: the kind's default, side 1");
 
   const playing = { ...intro, seq: 3, scene: 'play', intro: null, round: { ...intro.round, startedAtMs: NOW }, queue: { position: 0, length: 77 }, landings: [{ songId: 25, title: 'Gasolina', artist: 'Daddy Yankee', position: 0, atMs: NOW, undone: false }] } as unknown as ShowState;
   core.projector.ingest(playing, NOW);

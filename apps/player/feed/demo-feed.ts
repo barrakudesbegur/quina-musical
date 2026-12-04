@@ -305,7 +305,11 @@ export class DemoFeed implements PlayerFeed {
     const n = state.round.number;
     for (let r = 1; r < n; r++) {
       const count = 49 + ((r * 3) % 7);
-      this.core.projector.seedRound(r, 'normal', now - (n - r + 1) * 30 * 60_000, true, pastRound(r, count, now - (n - r) * 30 * 60_000), undefined, undefined, demoDrumSeed(r));
+      const startedAtMs = now - (n - r + 1) * 30 * 60_000;
+      const endedAtMs = now - (n - r) * 30 * 60_000;
+      this.core.projector.seedRound(r, 'normal', startedAtMs, true, pastRound(r, count, endedAtMs), undefined, undefined, demoDrumSeed(r));
+      // Its intro two minutes before its Shuffle (round 1's is the night's opening), its Break right after it.
+      this.core.projector.seedMoments(r, { introAtMs: startedAtMs - 2 * 60_000, breakAtMs: endedAtMs });
     }
     const landed = new Set([...state.landings.map((l) => l.songId), ...(state.transition ? [state.transition.to] : [])]);
     this.upcoming = [...(this.demo.liveFirst ?? LIVE_FIRST), ...Array.from({ length: 77 }, (_, i) => i + 1)].filter((id, i, all) => !landed.has(id) && all.indexOf(id) === i);

@@ -1621,10 +1621,35 @@
 }
 
 .schedule__moment-name {
+  flex: 1;
+  min-width: 0;
   font-size: 1rem;
   font-style: italic;
   font-weight: 800;
   color: var(--schedule-muted);
+}
+
+/* A Descans's minutes, beside its name. */
+.schedule__moment-length {
+  font-style: normal;
+}
+
+/* The opening or a Descans going on now: on paper, ringed in orange, with "Ara", as the current round. */
+.schedule__moment[data-state='current'] {
+  background: var(--color-paper);
+  border: var(--line-width) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+.schedule__moment[data-state='current'] :is(.schedule__round-time, .schedule__moment-name) {
+  color: var(--color-text-on-paper);
+}
+
+.schedule__moment[data-state='current'] .schedule__dot {
+  background: var(--color-primary);
+  border: var(--line-width) solid var(--color-line);
+  color: var(--color-text-on-paper);
 }
 
 .countdown {

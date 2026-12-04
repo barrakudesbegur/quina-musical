@@ -42,6 +42,8 @@
     ticket: 'ticket',
     /** Horari's descans. */
     cup: 'cup',
+    /** Horari's opening: the presenters' welcome. */
+    mic: 'mic',
     /** The QR reader: the camera, and the camera refused. */
     camera: 'camera',
     cameraOff: 'camera-off',

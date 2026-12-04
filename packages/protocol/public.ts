@@ -71,6 +71,13 @@ export interface PublicRound {
    * Drawn on its own: it tells nothing about the Queue. Absent from an older engine or cloud. */
   drumSeed?: number;
   startedAtMs: number;
+  /** When its intro began (Horari's real times, the user, 4 Dec 2026: round 1's is the night's opening, «Començar la
+   * nit»): the `intro`'s `sinceMs` as the round starts (applyPublic keeps it). Absent when its intro wasn't seen with a
+   * time (an older cloud, a round started with no intro). */
+  introAtMs?: number;
+  /** When the Break after it began: the `interval`'s `sinceMs` for the next round (applyPublic keeps it). Absent until
+   * then, and from an older engine or cloud. */
+  breakAtMs?: number;
   lineConfirmed: boolean;
   /** The round is over (every landed song is already marked on the phones as it lands). */
   ended: boolean;
@@ -150,6 +157,16 @@ export interface PublicBeat {
   downbeatAtMs: number;
 }
 
+/** The round being introduced (`PublicState.intro`). */
+export interface PublicIntro {
+  round: number;
+  kind: RoundKind;
+  cardType?: string;
+  side?: number;
+  /** When the intro began (Horari's real times): round 1's is the night's opening. */
+  sinceMs?: number;
+}
+
 /** Whether the show laptop is connected to the cloud, and since when. */
 export interface PublicLink {
   online: boolean;
@@ -163,9 +180,9 @@ export interface PublicState {
    * never the phone's cards. null before the laptop's first Game. */
   gameId: string | null;
   scene: PublicScene;
-  /** In `roundStart`, before its Shuffle: the round being introduced (its prizes are announced), and its card type
-   * (absent from an older cloud: defaultCardType(kind)). */
-  intro: { round: number; kind: RoundKind; cardType?: string; side?: number } | null;
+  /** In `roundStart`, before its Shuffle: the round being introduced (its prizes are announced), its card type
+   * (absent from an older cloud: defaultCardType(kind)) and since when (absent from an older cloud). */
+  intro: PublicIntro | null;
   /** The Shuffle while it runs. */
   shuffle: PublicShuffle | null;
   /** The presenters' technical pause ("Tornem de seguida"), over the scene. */
@@ -208,7 +225,7 @@ export type PublicChange =
   | { kind: 'spin'; spin: PublicSpin | null }
   | { kind: 'heat'; heat: PublicHeat | null }
   | { kind: 'scene'; scene: PublicScene }
-  | { kind: 'intro'; intro: { round: number; kind: RoundKind; cardType?: string } | null }
+  | { kind: 'intro'; intro: PublicIntro | null }
   | { kind: 'shuffle'; shuffle: PublicShuffle | null }
   | { kind: 'check'; check: PublicCheck | null }
   | { kind: 'winner'; winner: PublicWinner }
@@ -290,9 +307,14 @@ export function applyPublic(state: PublicState, changes: readonly PublicChange[]
 
 function applyOne(state: PublicState, change: PublicChange): PublicState {
   switch (change.kind) {
-    case 'round':
-      // A round restarted with the same number replaces the old one.
-      return { ...state, rounds: [...state.rounds.filter((r) => r.number !== change.round.number), change.round] };
+    case 'round': {
+      // A round restarted with the same number replaces the old one. It keeps when its intro began (Horari): its own,
+      // else the replaced one's, else the intro on screen for it.
+      const old = state.rounds.find((r) => r.number === change.round.number);
+      const introAtMs = change.round.introAtMs ?? old?.introAtMs ?? (state.intro?.round === change.round.number ? state.intro.sinceMs : undefined);
+      const round = introAtMs === undefined ? change.round : { ...change.round, introAtMs };
+      return { ...state, rounds: [...state.rounds.filter((r) => r.number !== change.round.number), round] };
+    }
     case 'roundEnded':
       return withRound(state, change.round, (r) => ({ ...r, ended: true }));
     case 'landed':
@@ -324,8 +346,13 @@ function applyOne(state: PublicState, change: PublicChange): PublicState {
       const merged = { ...existing, cardIds: [...new Set([...existing.cardIds, ...cardIds])] };
       return { ...state, winners: state.winners.map((w) => (w === existing ? merged : w)) };
     }
-    case 'interval':
-      return { ...state, interval: change.interval };
+    case 'interval': {
+      // The Break's start stays on the round before it (Horari's real times), once the Break is over too.
+      const since = change.interval?.sinceMs;
+      const before = change.interval === null ? null : change.interval.nextRound - 1;
+      const marked = since === undefined || before === null ? state : withRound(state, before, (r) => (r.breakAtMs === since ? r : { ...r, breakAtMs: since }));
+      return { ...marked, interval: change.interval };
+    }
     case 'pause':
       return { ...state, pause: change.pause };
     case 'link':

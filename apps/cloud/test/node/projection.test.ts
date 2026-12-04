@@ -10,6 +10,11 @@ import { nextClockOffset, toCloudMs } from '../../src/domain/clock.ts';
 
 const OFFSET = 250;
 const ctx: ProjectionContext = { toCloudMs: (ms) => ms + OFFSET };
+/** When the last intro began, on the cloud's clock: the public intro's `sinceMs` (Horari's real times). */
+const introSince = (entries: readonly JournalEntry[]): number => {
+  const scene = entries.findLast((e) => e.kind === 'scene.changed' && e.scene === 'roundStart');
+  return scene?.kind === 'scene.changed' ? (scene.sinceMs ?? scene.atMs) + OFFSET : Number.NaN;
+};
 
 /** Run a journal through the projection, as the GameRoom does. */
 function project(entries: readonly JournalEntry[], start = emptyPublicState('26')) {
@@ -141,12 +146,13 @@ test('the round being introduced is public before its Shuffle, and goes once it 
   const b = new JournalBuilder('g-intro');
   b.scene('roundStart', 1, 'special');
   // A journal from before card type per round: the kind's default type.
-  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'special', cardType: 'especial' });
+  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'special', cardType: 'especial', sinceMs: introSince(b.entries) });
   b.startRound('special');
   const { state } = project(b.entries);
   assert.equal(state.intro, null);
   assert.equal(state.scene, 'play');
   assert.equal(state.rounds[0]?.cardType, 'especial');
+  assert.equal(state.rounds[0]?.introAtMs, introSince(b.entries), "when its intro began stays on the round (Horari's opening)");
 });
 
 test('the Desgraciat round: public as its kind; the last card standing wins it and ends it, with no Line', () => {
@@ -170,7 +176,7 @@ test("round 1's intro is public too, though the engine drew round 1 at boot; a r
   assert.equal(project(b.entries).state.scene, 'before');
   // The presenters introduce round 1 as the Desgraciat round: phones see the intro.
   b.scene('roundStart', 1, 'desgraciat');
-  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'desgraciat', cardType: defaultCardType('desgraciat') });
+  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'desgraciat', cardType: defaultCardType('desgraciat'), sinceMs: introSince(b.entries) });
   // Its Shuffle starts it again, as introduced: the intro goes.
   b.restartRound('desgraciat');
   let { state } = project(b.entries);
@@ -201,7 +207,7 @@ test("a journal from before D180 replays its Desgraciat shared win: one public w
 test("a round's card side is public from its intro, only when it isn't 1, so phones mark that face (D178)", () => {
   const b = new JournalBuilder('g-sides');
   b.scene('roundStart', 1, 'normal', undefined, 2);
-  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'normal', cardType: 'normal', side: 2 });
+  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'normal', cardType: 'normal', side: 2, sinceMs: introSince(b.entries) });
   b.startRound('normal', undefined, undefined, 2);
   assert.equal(project(b.entries).state.rounds.at(-1)?.side, 2);
   b.startRound('normal');
@@ -230,7 +236,7 @@ test("a round's drumSeed is public, started or resumed, so phones lay out the pr
 test("a round's card type is public from its intro: the one it names, else its kind's default", () => {
   const b = new JournalBuilder('g-types');
   b.scene('roundStart', 1, 'normal', 'groc');
-  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'normal', cardType: 'groc' });
+  assert.deepEqual(project(b.entries).state.intro, { round: 1, kind: 'normal', cardType: 'groc', sinceMs: introSince(b.entries) });
   b.startRound('normal', undefined, 'groc');
   assert.equal(project(b.entries).state.rounds.at(-1)?.cardType, 'groc');
   b.startRound('normal');

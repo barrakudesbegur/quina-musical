@@ -55,8 +55,14 @@ interface RoundLog {
   drumSeed?: number;
 }
 
+/** When a round's intro and the Break after it began (Horari's real times), as the cloud's applyPublic keeps them. */
+interface RoundMoments {
+  introAtMs?: number;
+  breakAtMs?: number;
+}
+
 /** The round being introduced, as newer engines send it (`state.intro`); older ones don't. */
-type MaybeIntro = { intro?: { round: number; kind: RoundKind; cardType?: string; side?: number } | null };
+type MaybeIntro = { intro?: { round: number; kind: RoundKind; cardType?: string; side?: number; sinceMs?: number } | null };
 
 /** The public beat: the engine's three numbers, each checked and copied one by one; anything else (or none) is null. */
 function projectBeat(s: ShowState | null): PublicBeat | null {
@@ -83,6 +89,8 @@ export class PublicProjector {
   /** Each Spin's fake-out (F61), from its `transition.scheduled`: only the Spins that fake out. */
   private readonly spinFakeOuts = new Map<string, FakeOutSide>();
   private readonly heat: HeatSmoother;
+  /** Each round's intro and following Break start, by round, as first seen (or seeded). */
+  private readonly moments = new Map<number, RoundMoments>();
 
   constructor(random: () => number = Math.random) {
     this.heat = new HeatSmoother(random);
@@ -127,6 +135,11 @@ export class PublicProjector {
     this.rounds.set(number, log);
   }
 
+  /** When a round's intro and the Break after it began (the demo's history). */
+  seedMoments(round: number, moments: RoundMoments): void {
+    this.moments.set(round, { ...this.moments.get(round), ...moments });
+  }
+
   /** A round's public drum seed (D237), as the engine journals it with `round.started` (the demos give it here). */
   setDrumSeed(round: number, drumSeed: number): void {
     const log = this.rounds.get(round);
@@ -145,7 +158,13 @@ export class PublicProjector {
     const explicitIntro = s ? (s as MaybeIntro).intro : null;
     // An older engine sends no card type (the kind's default) nor side (side 1).
     const intro = explicitIntro
-      ? { round: explicitIntro.round, kind: explicitIntro.kind, cardType: explicitIntro.cardType ?? defaultCardType(explicitIntro.kind), side: explicitIntro.side ?? DEFAULT_SIDE }
+      ? {
+          round: explicitIntro.round,
+          kind: explicitIntro.kind,
+          cardType: explicitIntro.cardType ?? defaultCardType(explicitIntro.kind),
+          side: explicitIntro.side ?? DEFAULT_SIDE,
+          ...(explicitIntro.sinceMs !== undefined ? { sinceMs: explicitIntro.sinceMs } : {}),
+        }
       : introducing && s && currentNumber !== null
         ? { round: currentNumber, kind: s.round.kind, cardType: s.round.cardType ?? defaultCardType(s.round.kind), side: s.round.side ?? DEFAULT_SIDE }
         : null;
@@ -153,7 +172,7 @@ export class PublicProjector {
     const rounds = [...this.rounds.values()]
       .filter((log) => !(intro && log.number === intro.round && log.landings.size === 0))
       .sort((a, b) => a.number - b.number)
-      .map((log) => projectRound(log, currentNumber, flow, winners));
+      .map((log) => ({ ...projectRound(log, currentNumber, flow, winners), ...this.moments.get(log.number) }));
     return {
       edition: String(ctx.edition),
       gameId: ctx.gameId,
@@ -185,6 +204,12 @@ export class PublicProjector {
 
   private ingestState(s: ShowState, nowMs: number): void {
     this.state = s;
+    // When an intro and a Break began stay with their rounds (the first time seen counts).
+    const intro = (s as MaybeIntro).intro;
+    if (intro?.sinceMs !== undefined && this.moments.get(intro.round)?.introAtMs === undefined) this.seedMoments(intro.round, { introAtMs: intro.sinceMs });
+    const breakSince = flowOf(s).interval?.sinceMs;
+    const before = (flowOf(s).interval?.nextRound ?? 0) - 1;
+    if (breakSince !== undefined && before >= 1) this.seedMoments(before, { breakAtMs: breakSince });
     const n = s.round.number;
     if (n >= 1) {
       let log = this.rounds.get(n);

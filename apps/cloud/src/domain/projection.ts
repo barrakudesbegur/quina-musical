@@ -95,7 +95,8 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
       // round.started came before round 1's intro.)
       const inPlay = state.rounds.some((r) => r.number === entry.round && (r.landings.length > 0 || r.ended));
       if (entry.scene === 'roundStart' && !inPlay) {
-        changes.push({ kind: 'intro', intro: { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), ...sideOf(entry) } });
+        const sinceMs = ctx.toCloudMs(entry.sinceMs ?? entry.atMs);
+        changes.push({ kind: 'intro', intro: { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), ...sideOf(entry), sinceMs } });
       } else if (state.intro) {
         changes.push({ kind: 'intro', intro: null });
       }

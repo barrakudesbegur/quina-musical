@@ -1,11 +1,14 @@
 <script lang="ts">
-  // The Horari drawer (the J2 look, D87; board Mobil-B-J2): the night on a line of dots (logic/timeline.ts), each row
-  // with its time (when it started, or "~" when it should). It opens with "Venda de cartrons" (D152). Rounds: gold and
-  // ticked once done, the current one on paper with "Ara", the rest still to come; tapping one turns Info to its prizes
-  // (the Premis tab on that round: ordering/components/InfoDrawer.svelte). A planned Throw's descans follows its round ("Primer descans", D150), and the end ("Fi", replacing "Acabarem
-  // cap a les…") closes the list. The doors, the descans and the end are quiet: italic, on a dashed dot, each with its
-  // icon (a ticket, a cup, the finish flag). Above the list, only what helps now: "not started yet" before the Game,
-  // and the Interval's countdown.
+  // The Horari tab (the J2 look, D87; board Mobil-B-J2): the night on a line of dots (logic/timeline.ts), each row
+  // with its time: when it really began, or "~" when it should, predicted live from the latest real moment (the user,
+  // 4 Dec 2026). It opens with "Venda de cartrons" (D152) and the «Benvinguda» (the night's opening, round 1's intro).
+  // Rounds: gold and ticked once done, the current one on paper with "Ara", the rest still to come; tapping one turns
+  // Info to its prizes (the Premis tab on that round: ordering/components/InfoDrawer.svelte). A planned Throw's break
+  // follows its round as «Descans · 10 min» (its minutes from the plan; numbered only when the night has several), and
+  // the end ("Fi") closes the list. The doors, the opening, the Descans and the end are quiet: italic, on a dashed dot,
+  // each with its icon (a ticket, a mic, a cup, the finish flag); the opening and a Descans going on now are on paper
+  // with "Ara", as a round is. Above the list, only what helps now: "not started yet" before the Game, and the
+  // Interval's countdown.
   import { formatClock } from '../../../packages/rules/time.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { timelineKey, timelineOf, type TimelineRow } from '../logic/timeline.ts';
@@ -16,13 +19,26 @@
   import RoundMark from './RoundMark.svelte';
 
   let { app, onround }: { app: PlayerApp; onround: (round: number) => void } = $props();
-  const rows = $derived(timelineOf(app.plan, app.state));
+  /** The cloud's clock to the minute: the predictions move once a minute, not with every tick. */
+  const minute = $derived(Math.floor(app.cloudNow / 60_000) * 60_000);
+  const rows = $derived(timelineOf(app.plan, app.state, minute));
   const hasRounds = $derived(rows.some((r) => r.kind === 'round'));
   const timeOf = (row: TimelineRow): string => (row.atMs === null ? '' : `${row.predicted ? '~' : ''}${formatClock(row.atMs)}`);
+  type Moment = Exclude<TimelineRow, { kind: 'round' }>;
   /** The quiet rows' icon and name. */
-  const MOMENT_ICON: Record<Exclude<TimelineRow['kind'], 'round'>, IconName> = { doors: 'ticket', throw: 'cup', end: 'flag' };
-  const momentName = (row: Exclude<TimelineRow, { kind: 'round' }>): string =>
-    row.kind === 'doors' ? S.scheduleDoors : row.kind === 'throw' ? S.scheduleThrow(row.order) : S.scheduleEnd;
+  const MOMENT_ICON: Record<Moment['kind'], IconName> = { doors: 'ticket', opening: 'mic', throw: 'cup', end: 'flag' };
+  function momentName(row: Moment): string {
+    switch (row.kind) {
+      case 'doors':
+        return S.scheduleDoors;
+      case 'opening':
+        return S.scheduleOpening;
+      case 'throw':
+        return row.count > 1 ? S.scheduleThrow(row.order) : S.scheduleBreak;
+      case 'end':
+        return S.scheduleEnd;
+    }
+  }
 </script>
 
 <section class="schedule">
@@ -54,7 +70,10 @@
           <li class="schedule__moment" data-state={row.state} data-kind={row.kind}>
             <span class="schedule__round-time">{timeOf(row)}</span>
             <span class="schedule__dot"><Icon name={MOMENT_ICON[row.kind]} alone /></span>
-            <span class="schedule__moment-name">{momentName(row)}</span>
+            <span class="schedule__moment-name">
+              {momentName(row)}{#if row.kind === 'throw'}<span class="schedule__moment-length">{` · ${S.scheduleMinutes(row.minutes)}`}</span>{/if}
+            </span>
+            {#if row.state === 'current'}<span class="schedule__round-state">{S.roundState.current}</span>{/if}
           </li>
         {/if}
       {/each}
