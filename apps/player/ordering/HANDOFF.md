@@ -48,8 +48,8 @@ The rest of the batch (home, Info, Ajustos, the projector, the console) is in pa
     button: the reason, then «Demana i paga 7,50 €»; a wallet: the amount beside Stripe's button);
   - the total, with a small muted «IVA inclòs», sits under the lines;
   - «Qui ven i condicions» opens a `LegalDrawer` («Condicions») with comandes's `GET /events/{id}/legal`;
-  - «Com t'ho donem?»: two cards side by side, drawn as monocolour line icons in the card's ink (`person-tray`,
-    `person-counter`, no hand);
+  - «Com t'ho donem?»: two cards side by side, drawn as monocolour line icons in the card's ink (`tray-hand`: a tray on
+    an open hand; `pint-hand`: a hand taking the pint at the bar; the beer solid; the user's pick of round 3, R3-S1);
   - «On et trobem?»: the location line in its own section under both cards, no kicker;
   - «COM ET CRIDEM? · opcional» looks like the other titles;
   - a checked RadioCard is gold;

@@ -39,3 +39,15 @@ test('the throw songs show their line icons, the same in the concepts and the co
   assert.equal(ACTIONS.throw.icon, CONCEPTS.throw.icon);
   assert.equal(ACTIONS.storm.icon, CONCEPTS.storm.icon);
 });
+
+test('the handover drawings: the beer is their only solid part, and only the bar and the pint lie behind the fist', () => {
+  const solidParts = (name: 'tray-hand' | 'pint-hand') => (LINE_ICONS[name] as readonly IconPath[]).filter((p) => typeof p !== 'string' && p.part === 'solid');
+  // the pint's beer and the small glass's drink; the pint's beer at the bar
+  assert.equal(solidParts('tray-hand').length, 2);
+  assert.equal(solidParts('pint-hand').length, 1);
+  assert.ok(!(LINE_ICONS['tray-hand'] as readonly IconPath[]).some(isBehind), 'nothing passes in front of anything on the tray');
+  const pint = LINE_ICONS['pint-hand'] as readonly IconPath[];
+  // the bar's top and front, the pint and its beer; the fist and its lines in front
+  assert.equal(pint.filter(isBehind).length, 4);
+  assert.ok(solidParts('pint-hand').every(isBehind), 'the beer is cut where the fist passes, as its glass is');
+});

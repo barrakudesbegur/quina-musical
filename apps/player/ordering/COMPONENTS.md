@@ -262,7 +262,7 @@ An illustration from a URL (comandes's stickers: SVG, PNG or JXL with its fallba
 
 ### Line icons (H1, `line.ts`)
 
-New: `person-tray` (a waiter with a tray: «Te la portem») and `person-counter` (someone walking to the bar: «A la barra»), the handover cards' monocolour drawings (4 Dec); `basket` (the cart's empty state), `table` (a round table seen from the side: «Te la portem»), `map-pin` (the
+New: `tray-hand` (a pint and a small glass on a tray carried on an open hand, palm up with the thumb on top and one round end, a cuff; speed lines: «Te la portem») and `pint-hand` (a fist round a pint, lifting it off the bar: «A la barra»), the handover cards' monocolour drawings: line in the card's ink, the beer the one solid part (4 Dec, round 3's R3-S1 with the shorter hand; they replaced `person-tray` / `person-counter`); `basket` (the cart's empty state), `table` (a round table seen from the side: «Te la portem»), `map-pin` (the
 Cistella's destination line, and a landmark with no icon of its own on the table map), `bell` («Avisa'm»), `glass`
 («A la barra», and the map's «Barra»), `card-pay` (a card: «Targeta» in «Com pagues?»). Existing ones used: `plus`,
 `minus`, `trash`, `check` (also «Un altre lloc»'s check), `cycle` («Repeteix»), `chevron-right`, `chevron-left`,

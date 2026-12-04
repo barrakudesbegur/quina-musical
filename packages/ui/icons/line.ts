@@ -28,10 +28,6 @@ const solid = (d: string): IconPart => ({ d, part: 'solid' });
 /** A circle as a path (every part is a `<path>`, so one rule styles them all). */
 const circle = (cx: number, cy: number, r: number): string => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 /** A rounded rectangle as a path. */
-/** A walking figure, its head centred at (x, y): the torso leaning forward, one leg back, one stepping (no arms). */
-const personWalking = (x: number, y: number): string[] => [circle(x, y, 1.7), `M${x + 0.4} ${y + 2.3}l-.9 5.3`, `M${x - 0.5} ${y + 7.6}l-1.9 5.6`, `M${x - 0.5} ${y + 7.6}l2.5 2.8.2 2.9`];
-/** A tumbler 4.4 wide and 7.2 tall from its rim's left end (x, y), with the drink's line. */
-const glassOn = (x: number, y: number): string[] => [`M${x} ${y}h4.4l-.6 7.2h-3.2z`, `M${x + 0.3} ${y + 2.4}h3.8`];
 const roundRect = (x: number, y: number, w: number, h: number, r: number): string =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 
@@ -213,12 +209,51 @@ export const LINE_ICONS = {
    */
   'banknote-coin': [behind(roundRect(2.5, 5, 15.5, 10, 2)), behind(circle(10.25, 10, 2.2)), circle(17, 15.5, 4.5), 'M17 13.3v4.4'],
   /**
-   * A waiter walking with a tray held high, a glass on it («Te la portem», 4 Dec: "i expected somethign monocolor"). The
-   * figure is `personWalking`'s; the glass is the same one `person-counter` shows.
+   * A tray carried on an open hand («Te la portem»; the user picked round 3's R3-S1, 4 Dec, "but make the serve hand
+   * less long"): two speed lines; a pint (three bumps of foam over a glass narrowing to its foot, the beer solid inside a
+   * gap) and a small glass on a tray with its lips up; under it the hand palm up from the side, the thumb on top, one
+   * round end (no fingertips, the user: "so the hand ends round"), a cuff at the wrist. The one solid part, the beer,
+   * reads as a drink at the handover card's 80 px.
    */
-  'person-tray': [...personWalking(5.6, 10.3), 'M5.8 13.8l-2.3 2.3', 'M5.8 13.8l3.6-.8 1.5-3.6', roundRect(8.8, 7.6, 11.4, 1.5, 0.75), ...glassOn(12.6, 0.4)],
-  /** A person walking to a counter with a glass on it («A la barra»: you pick it up there; no hand, the user's 4 Dec ask). */
-  'person-counter': [roundRect(11.5, 13.6, 10.5, 1.5, 0.75), 'M13 15.1v6.4h7.5v-6.4', ...glassOn(14.6, 6.4), ...personWalking(5, 9.2), 'M5.2 12.8l-2.3 2.3', 'M5.2 12.8l2.8 1.8'],
+  'tray-hand': [
+    // two speed lines
+    'M1.6 5.4h2.6',
+    'M1 8.6h3.2',
+    // the tray, its lips turned up
+    'M4.8 11.45L5.42 12.34A0.6 0.6 0 0 0 5.91 12.6L20.29 12.6A0.6 0.6 0 0 0 20.78 12.34L21.4 11.45',
+    // the pint: three bumps of foam over a glass narrowing to its foot; its beer solid, a gap inside the glass
+    'M7.05 3.65A1.32 1.32 0 0 1 8.96 2.9A1.45 1.45 0 0 1 11.44 2.9A1.32 1.32 0 0 1 13.35 3.65L13.1 5.2L12.48 11.74A0.95 0.95 0 0 1 11.54 12.6L8.86 12.6A0.95 0.95 0 0 1 7.92 11.74L7.3 5.2z',
+    solid('M8.68 6.58A0.3 0.3 0 0 1 8.98 6.25L11.42 6.25A0.3 0.3 0 0 1 11.72 6.58L11.25 10.95A0.5 0.5 0 0 1 10.75 11.4L9.65 11.4A0.5 0.5 0 0 1 9.15 10.95z'),
+    // the small glass and its drink
+    'M14.82 7.82A0.4 0.4 0 0 1 15.22 7.4L17.98 7.4A0.4 0.4 0 0 1 18.38 7.82L18.14 11.94A0.7 0.7 0 0 1 17.44 12.6L15.76 12.6A0.7 0.7 0 0 1 15.06 11.94z',
+    solid('M16.22 9.62A0.2 0.2 0 0 1 16.42 9.4L16.78 9.4A0.2 0.2 0 0 1 16.98 9.62L16.82 11.1A0.22 0.22 0 0 1 16.6 11.3A0.22 0.22 0 0 1 16.38 11.1z'),
+    // the hand: the cuff, the thumb on top with its round tip, the hand's one round end, the heel of the palm
+    'M3.8 15.2A0.5 0.5 0 0 1 4.3 14.7L5.85 14.7A0.35 0.35 0 0 1 6.2 15.05L6.2 15.5L8.5 14.79A1.4 1.4 0 0 1 9.67 14.95L10.04 15.19A0.52 0.52 0 0 1 10.17 15.95A0.26 0.26 0 0 0 10.39 16.38L15.48 16.15A1.15 1.15 0 0 1 16.68 17.3L16.68 17.34A1.2 1.2 0 0 1 15.52 18.54L11.99 18.64A1.8 1.8 0 0 0 11.66 18.69L8.77 19.32A1.8 1.8 0 0 1 8.07 19.34L6.2 19L6.2 19.55A0.35 0.35 0 0 1 5.85 19.9L4.3 19.9A0.5 0.5 0 0 1 3.8 19.4z',
+    // the thumb's lower edge, the cuff's seam
+    'M9.82 16.4L8.2 16.7',
+    'M6.2 14.9L6.2 19.7',
+  ],
+  /**
+   * A hand closing round a pint, lifting it off the bar («A la barra»): the bar's top and front and the pint (its beer
+   * solid) lie behind, cut where the fist passes; the fist has four fingers wrapped round the glass, their creases, the
+   * thumb over the index and a cuff. Drawn with `tray-hand`: the same pint, line and hand.
+   */
+  'pint-hand': [
+    // the bar: its top and its front, behind
+    behind('M1.4 17.9A0.9 0.9 0 0 1 2.3 17L21.7 17A0.9 0.9 0 0 1 22.6 17.9L22.6 18.4A0.9 0.9 0 0 1 21.7 19.3L2.3 19.3A0.9 0.9 0 0 1 1.4 18.4z'),
+    behind('M3.2 19.3L3.2 21.8A0.6 0.6 0 0 0 3.8 22.4L20.2 22.4A0.6 0.6 0 0 0 20.8 21.8L20.8 19.3'),
+    // the pint, behind, cut where the fist passes; its beer solid
+    behind('M5.25 4.34A1.66 1.66 0 0 1 7.69 3.43A1.82 1.82 0 0 1 10.71 3.43A1.66 1.66 0 0 1 13.15 4.34L12.9 6L12.18 14.13A0.95 0.95 0 0 1 11.23 15L7.17 15A0.95 0.95 0 0 1 6.22 14.13L5.5 6z'),
+    { d: 'M6.87 7.38A0.3 0.3 0 0 1 7.17 7.05L11.23 7.05A0.3 0.3 0 0 1 11.53 7.38L10.94 13.35A0.5 0.5 0 0 1 10.45 13.8L7.95 13.8A0.5 0.5 0 0 1 7.46 13.35z', part: 'solid', behind: true },
+    // the fist: the thumb's round tip over the index, the back of the hand, the cuff, four fingertips
+    'M10.68 8.95A0.38 0.38 0 0 1 10.25 8.57L10.25 8.15A0.85 0.85 0 0 1 11.1 7.3L12.73 7.3A1.5 1.5 0 0 1 13.73 7.68L15.78 9.5A0.79 0.79 0 0 0 16.3 9.7L16.6 9.7L16.6 9.05A0.35 0.35 0 0 1 16.95 8.7L18.9 8.7A0.5 0.5 0 0 1 19.4 9.2L19.4 14.5A0.5 0.5 0 0 1 18.9 15L16.95 15A0.35 0.35 0 0 1 16.6 14.65L16.6 13.9L16.1 13.9A0.8 0.8 0 0 0 15.9 13.93L12.94 14.69A1.4 1.4 0 0 1 12.46 14.73L10.62 14.55A0.58 0.58 0 0 1 10.1 13.98L10.1 13.6A0.25 0.25 0 0 1 10.35 13.35L10.6 13.35L10.05 13.35A0.55 0.55 0 0 1 9.5 12.8L9.5 12.2A0.25 0.25 0 0 1 9.75 11.95L10 11.95L9.6 11.95A0.4 0.4 0 0 1 9.2 11.55L9.2 10.85A0.4 0.4 0 0 1 9.6 10.45L10 10.45L9.75 10.45A0.25 0.25 0 0 1 9.5 10.2L9.5 9.68A0.77 0.77 0 0 1 10.27 8.9L11.1 8.9z',
+    // the thumb's lower edge, the creases between the fingers, the cuff's seam
+    'M11.1 9L13.6 8.9',
+    'M10 10.45L12.9 10.45',
+    'M10 11.95L12.9 11.95',
+    'M10.6 13.35L12.9 13.35',
+    'M16.6 8.9L16.6 14.8',
+  ],
   /** A round «i» in a ring: information to read (the Cistella's «Informació»: who sells, the legal texts). */
   'info-circle': [circle(12, 12, 9), 'M12 11v5.5', fill(circle(12, 7.6, 0.6))],
 

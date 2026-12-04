@@ -99,8 +99,8 @@
    * somethign monocolor … nor the hand on the right one"): a waiter carrying a tray; a person walking to the bar.
    */
   const HANDOVER_CARDS = [
-    { id: 'delivery', label: O.deliver, picture: { kind: 'icon', icon: 'person-tray' } },
-    { id: 'pickup', label: O.atBar, picture: { kind: 'icon', icon: 'person-counter' } },
+    { id: 'delivery', label: O.deliver, picture: { kind: 'icon', icon: 'tray-hand' } },
+    { id: 'pickup', label: O.atBar, picture: { kind: 'icon', icon: 'pint-hand' } },
   ] as const;
   const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals));
   const payment = $derived(shownPayment(store.checkout.payment, options));

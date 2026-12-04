@@ -63,8 +63,8 @@
   }
 
   const HANDOVER: ChoiceCard<'delivery' | 'pickup'>[] = [
-    { id: 'delivery', label: 'Te la portem', picture: { kind: 'icon', icon: 'person-tray' } },
-    { id: 'pickup', label: 'A la barra', picture: { kind: 'icon', icon: 'person-counter' } },
+    { id: 'delivery', label: 'Te la portem', picture: { kind: 'icon', icon: 'tray-hand' } },
+    { id: 'pickup', label: 'A la barra', picture: { kind: 'icon', icon: 'pint-hand' } },
   ];
   let handover = $state<('delivery' | 'pickup')[]>(['delivery']);
 
@@ -106,7 +106,7 @@
   <h3>B15 · ChoiceCards: the Cistella’s «Com t’ho donem?» and «Com pagues?»</h3>
   <div class="ds-gallery__grid">
     {#snippet h1()}<ChoiceCards options={HANDOVER} value={handover} label="Com t’ho donem?" onchange={(v) => (handover = v)} />{/snippet}
-    {@render cell('two cards side by side with their line drawings in the card’s own ink (person-tray: a waiter with a tray; person-counter: someone walking to the bar), as a kiosk’s eat-in / take-away; an icon in the grid is drawn big (80 px) with the family’s line at the cards’ text size', h1)}
+    {@render cell('two cards side by side with their line drawings in the card’s own ink (tray-hand: a tray carried on an open hand; pint-hand: a hand taking the pint at the bar; the beer the one solid part), as a kiosk’s eat-in / take-away; an icon in the grid is drawn big (80 px) with the family’s line at the cards’ text size', h1)}
     {#snippet p1()}<ChoiceCards options={PAY} value={pay} layout="row" label="Com pagues?" onchange={(v) => (pay = v)} />{/snippet}
     {@render cell('layout row: one slim row; Apple Pay’s and Google Pay’s own marks as their only visible name (labelHidden: the name is for screen readers), then the line icons card-pay and banknote-coin', p1)}
   </div>
@@ -133,9 +133,9 @@
     {@render cell('«no one under eighteen» (packages/ui/icons/sign-18.svg, comandes’s drawing as it is): a light disc, a red ring, «18», the stroke from upper left to lower right; s 20 px, m 28 px; named «Només per a majors d’edat»', t3)}
     {#snippet t4()}
       <ul class="ds-ordering__icons">
-        {#each ['banknote-coin', 'info-circle', 'pencil', 'person-tray', 'person-counter'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
+        {#each ['banknote-coin', 'info-circle', 'pencil', 'tray-hand', 'pint-hand'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
       </ul>
     {/snippet}
-    {@render cell('line: banknote-coin («En rebre-ho»: the note cut where the coin passes), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), person-tray and person-counter (the handover cards’ drawings, small here)', t4)}
+    {@render cell('line: banknote-coin («En rebre-ho»: the note cut where the coin passes), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), tray-hand and pint-hand (the handover cards’ drawings, small here)', t4)}
   </div>
 </section>
