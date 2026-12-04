@@ -179,4 +179,47 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.625rem;
 }
+
+/* ---- `tile-open`'s morph (the user, 4 Dec, B12): the tile's parts become the card's ------------------------------ */
+/* One view transition (device/card-morph.ts), opening and closing alike: the frame, the header, the mark, the label,
+   the count and each song slot travel and resize from their place in one to their place in the other on a gentle
+   spring (3 % past, settled by two thirds), the old look crossfading into the new inside each; the dimmed home and the
+   card's number (no part in the tile) crossfade with the page. Each pair's snapshots fill their box as it changes
+   shape (a square map cell grows into a cover with its title). Only with motion (the script starts none otherwise). */
+:root {
+  --dur-card-morph: 380ms;
+  --ease-card-morph: linear(0, 0.18 6%, 0.5 15%, 0.78 25%, 0.94 36%, 1.02 47%, 1.03 55%, 1.01 68%, 1);
+}
+
+:root[data-transition='card-morph']::view-transition-group(*) {
+  animation-duration: var(--dur-card-morph);
+  animation-timing-function: var(--ease-card-morph);
+}
+
+:root[data-transition='card-morph']::view-transition-old(*),
+:root[data-transition='card-morph']::view-transition-new(*) {
+  height: 100%;
+  animation-duration: calc(var(--dur-card-morph) * 0.6);
+}
+
+/* The words, the mark and the count keep their own shape and scale as a whole. The label is the tile's whole row
+   (its words at its start) and the card's number only its words: each snapshot takes the box's height at its own
+   aspect, from the start edge, so the words lie on each other and grow (stretched to the box, they read as two). */
+:root[data-transition='card-morph']::view-transition-old(card-label),
+:root[data-transition='card-morph']::view-transition-new(card-label) {
+  width: auto;
+  height: 100%;
+}
+
+:root[data-transition='card-morph']::view-transition-old(card-mark),
+:root[data-transition='card-morph']::view-transition-new(card-mark),
+:root[data-transition='card-morph']::view-transition-old(card-count),
+:root[data-transition='card-morph']::view-transition-new(card-count) {
+  height: auto;
+}
+
+:root[data-transition='card-morph']::view-transition-old(root),
+:root[data-transition='card-morph']::view-transition-new(root) {
+  animation-duration: 240ms;
+}
 }

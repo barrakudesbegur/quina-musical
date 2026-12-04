@@ -54,8 +54,7 @@ export const PLAYER_CONFIG = Object.freeze({
   /** The collapsed cards (D289, ANIMATIONS.md `tile-open`, `tile-peek`): the card opens out of its tile and closes
    * back into it; the first time tiles show, it opens by itself `peekDelayMs` after the home is uncovered and closes
    * after `peekHoldMs`, its countdown emptying meanwhile. The scribble needs this much room under the tiles. */
-  tileOpenMs: 320,
-  tileCloseMs: 240,
+  tileOpenMs: 380,
   peekDelayMs: 600,
   peekHoldMs: 2400,
   /** The Break page (Q38): its sponsors' stickers come after its blocks have risen in (`break-page`, about 560 ms), as

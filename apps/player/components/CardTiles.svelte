@@ -6,11 +6,15 @@
   // stripes, its own glow and the orange count (no ring on a tile). When a landing completes a row or the whole card
   // and the presenters announce wins (`announceWins`), «LÍNIA!» or «QUINA!» takes the map's place until the next landing
   // or the validation (`line-card`, `quina-card`); a full card's header keeps its stripes until the Quina is validated.
-  // A tap opens the whole card over the home (CardPopover, `tile-open`). The first time tiles show, the new card (or the
+  // A tap opens the whole card over the home (CardPopover, `tile-open`): the tile's parts morph into the card's (its
+  // frame, header, mark, label, count and song slots, each travelling to its place: device/card-morph.ts, the user's
+  // B12 of 4 Dec), and back as it closes. The first time tiles show, the new card (or the
   // first) opens by itself once (`tile-peek`), then a scribble says «Toca per veure'l!» until a tile is tapped
   // (`tile-scribble`): in the empty last cell (odd), under the tiles when there is room (even), else above the first
   // row pointing at the second tile (logic/collapsed.ts).
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
+  import { motionAllowed } from '../../../packages/ui/motion/allowed.ts';
+  import { cardSide, morph, tileSide } from '../device/card-morph.ts';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import Scribble from '../../../packages/ui/components/Scribble.svelte';
   import { PLAYER_CONFIG } from '../config.ts';
@@ -62,9 +66,29 @@
   let grid: HTMLElement | undefined = $state();
   const tileEl = (id: number) => grid?.querySelector<HTMLElement>(`.cards__item[data-card-id='${id}'] .card-tile`) ?? null;
 
+  /** The card opens and closes as a morph while motion is allowed (`tile-open`); else it fades (CardPopover). */
+  const morphs = $derived(!app.reducedMotion);
+
+  /** Opens a card: the tile's parts morph into it (`tile-open`). */
+  function open(next: { id: number; peek: boolean }): void {
+    const tile = tileEl(next.id);
+    if (!tile || !grid || !morphs || !motionAllowed(grid)) {
+      opened = next;
+      return;
+    }
+    void morph(
+      tileSide(tile),
+      () => flushSync(() => (opened = next)),
+      () => {
+        const card = document.querySelector<HTMLElement>('.card-pop__card');
+        return card ? cardSide(card) : null;
+      },
+    );
+  }
+
   function openTile(id: number): void {
     app.noteTilesTaught('tapped');
-    opened = { id, peek: false };
+    open({ id, peek: false });
   }
 
   function closed(): void {
@@ -78,7 +102,7 @@
     if (step !== 'peek' || opened) return;
     const id = untrack(() => peekTarget(tiles.map((t) => t.view.saved.id), app.highlightCard));
     if (id === null) return;
-    const t = setTimeout(() => (opened = { id, peek: true }), PLAYER_CONFIG.peekDelayMs);
+    const t = setTimeout(() => open({ id, peek: true }), PLAYER_CONFIG.peekDelayMs);
     return () => clearTimeout(t);
   });
 
@@ -176,6 +200,6 @@
 
 {#if opened}
   {#key opened.id}
-    <CardPopover {app} cardId={opened.id} origin={tileEl(opened.id)} peek={opened.peek} onclosed={closed} />
+    <CardPopover {app} cardId={opened.id} origin={tileEl(opened.id)} peek={opened.peek} morphs={morphs && grid !== undefined && motionAllowed(grid)} onclosed={closed} />
   {/key}
 {/if}

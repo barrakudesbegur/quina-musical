@@ -4,13 +4,15 @@
   // light-dismiss-a-dialog, platform-controls-dismiss-dialog): the top layer, the page inert, the focus kept inside and
   // given back to the tile; a tap outside (`closedby="any"`, Safari: lightDismiss), Esc and the phone's Back close it.
   // It stays open while songs land, so a player watching a card never loses it (the card updates in place).
-  // Motion (ANIMATIONS.md `tile-open`, `tile-peek`): it grows out of its tile and shrinks back into it (transform and
-  // opacity, WAAPI, from the tile's box); `peek` opens it by itself with a closing countdown (a ring that empties over
-  // the hold, and «Es tanca»), which a touch on the card stops. Reduced motion: a fade, and never a peek.
-  import { onMount } from 'svelte';
+  // Motion (ANIMATIONS.md `tile-open`, `tile-peek`): the tile's parts morph into the card's as it opens (CardTiles
+  // starts that view transition) and back into the tile's as it closes (here: device/card-morph.ts); `peek` opens it by
+  // itself with a closing countdown (a ring that empties over the hold, and «Es tanca»), which a touch on the card
+  // stops. Reduced motion: a fade, and never a peek.
+  import { flushSync, onMount } from 'svelte';
   import { lightDismiss } from '../../../packages/ui/components/top-layer.ts';
   import { touchRelease } from '../../../packages/ui/sounds/touch.ts';
   import { PLAYER_CONFIG } from '../config.ts';
+  import { cardSide, morph, tileSide } from '../device/card-morph.ts';
   import { inStep } from '../device/in-step.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { standUpPlace } from '../logic/desgraciat.ts';
@@ -22,6 +24,7 @@
     cardId,
     origin,
     peek = false,
+    morphs,
     onclosed,
   }: {
     app: PlayerApp;
@@ -30,6 +33,8 @@
     origin: HTMLElement | null;
     /** It opened by itself (`tile-peek`): it closes by itself after the hold, unless touched. */
     peek?: boolean;
+    /** It opened as a morph from its tile and closes as one into it (motion allowed); else it fades. */
+    morphs: boolean;
     /** It has closed: `byItself` when the peek's countdown ran out. */
     onclosed: (byItself: boolean) => void;
   } = $props();
@@ -44,17 +49,7 @@
   const index = $derived(app.playingViews.findIndex((v) => v.saved.id === cardId));
   const view = $derived(index >= 0 ? app.playingViews[index] : null);
   const playing = $derived(app.scene === 'play' && !app.paused ? (app.latest?.songId ?? null) : null);
-  const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
-
-  /** The tile's box as a transform of the card's: the card starts (or ends) there, at the tile's width. */
-  function fromTile(): Keyframe | null {
-    if (!origin || !card) return null;
-    const a = origin.getBoundingClientRect();
-    const b = card.getBoundingClientRect();
-    if (!b.width) return null;
-    const s = a.width / b.width;
-    return { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${s})`, opacity: 0.35 };
-  }
+  const FADE_MS = 200;
 
   onMount(() => {
     if (!dialog) return;
@@ -62,10 +57,7 @@
     // The focus rests on the card (its close button is the first stop for a keyboard or a screen reader).
     card?.focus({ preventScroll: true });
     touchRelease('drawerOpen');
-    if (!app.reducedMotion) {
-      const from = fromTile();
-      if (from && card) card.animate([{ ...from, transformOrigin: '0 0' }, { transform: 'none', opacity: 1, transformOrigin: '0 0' }], { duration: PLAYER_CONFIG.tileOpenMs, easing: ease });
-    }
+    if (!morphs) card?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
     if (peek) {
       counting = true;
       timer = setTimeout(() => void close(true), PLAYER_CONFIG.tileOpenMs + PLAYER_CONFIG.peekHoldMs);
@@ -80,25 +72,26 @@
     };
   });
 
-  /** Shrink back into the tile (a fade with reduced motion), then close and say so. */
+  /** Morph back into the tile (a fade with reduced motion), then close and say so. */
   async function close(byItself: boolean): Promise<void> {
     if (closing || !dialog) return;
     closing = true;
     clearTimeout(timer);
     counting = false;
     if (!byItself) touchRelease('drawerClose');
-    dialog.dataset.state = 'closing';
-    const to = app.reducedMotion ? { opacity: 0 } : fromTile();
-    if (card && to) {
-      const anim = card.animate([{ transform: 'none', opacity: 1, transformOrigin: '0 0' }, { ...to, opacity: 0, transformOrigin: '0 0' }], {
-        duration: PLAYER_CONFIG.tileCloseMs,
-        easing: 'cubic-bezier(0.4, 0, 1, 1)',
-        fill: 'forwards',
-      });
-      await anim.finished.catch(() => undefined);
+    const finish = () => {
+      dialog?.close();
+      onclosed(byItself);
+    };
+    if (morphs && card) {
+      // The tile, read now: the props are gone once `finish` has unmounted this.
+      const tile = origin;
+      await morph(cardSide(card), () => flushSync(finish), () => (tile?.isConnected ? tileSide(tile) : null));
+      return;
     }
-    dialog.close();
-    onclosed(byItself);
+    dialog.dataset.state = 'closing';
+    await card?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' }).finished.catch(() => undefined);
+    finish();
   }
 
   /** A touch on the card stops the peek's countdown: the player is looking at it. */
