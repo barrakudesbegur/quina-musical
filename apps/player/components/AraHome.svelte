@@ -112,7 +112,7 @@
   const bobCss = $derived(app.pulse.bob ? pulseStyle(app.pulse.bob) : null);
   const bobWatch = new BobWatcher();
   $effect(() => () => bobWatch.stop());
-  // A mark a still drawer hides stops bobbing (device/bob.ts): the drawers are the app's, round the home.
+  // A mark a still drawer hides stops bobbing (device/bob.ts): the drawers sit in the player, round the home.
   $effect(() => (root ? bobWatch.watchDrawers(root, root.closest('.player') ?? document.body) : undefined));
 
   let root: HTMLElement | undefined = $state();
