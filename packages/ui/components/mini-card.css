@@ -32,7 +32,8 @@
   gap: var(--mc-cell-gap);
   box-sizing: border-box;
   width: var(--mc-width);
-  padding: var(--mc-pad) var(--mc-pad) calc(var(--mc-pad) + var(--mc-edge));
+  /* the 3D edge is paint over the bottom, not room: the content is centred on the whole face (the user, 4 Dec: "that element should not be part of the layout") */
+  padding: var(--mc-pad);
   border: var(--mc-border) solid var(--color-line);
   border-radius: var(--mc-radius);
   background: var(--type-color, var(--color-paper));

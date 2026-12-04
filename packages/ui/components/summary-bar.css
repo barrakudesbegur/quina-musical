@@ -42,7 +42,8 @@
   align-items: center;
   gap: var(--summary-bar-gap);
   min-height: var(--summary-bar-height);
-  padding: 0 var(--space-3) var(--ds-edge) var(--space-2);
+  /* the 3D edge is paint over the bottom, not room: the content is centred on the whole face (the user, 4 Dec: "that element should not be part of the layout") */
+  padding: 0 var(--space-3) 0 var(--space-2);
   box-sizing: border-box;
   color: var(--color-snow);
   font-family: var(--font-display);

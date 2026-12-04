@@ -98,7 +98,8 @@
   justify-content: center;
   gap: 0.375rem;
   min-height: var(--chips-height);
-  padding: 0 var(--chips-pad) calc(var(--ds-edge) / 2);
+  /* the 3D edge is paint over the bottom, not room: the content is centred on the whole face (the user, 4 Dec: "that element should not be part of the layout") */
+  padding: 0 var(--chips-pad);
   box-sizing: border-box;
   --ds-edge-color: var(--color-navy-edge);
   background: var(--color-navy);

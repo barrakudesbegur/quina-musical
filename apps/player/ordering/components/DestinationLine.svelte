@@ -77,7 +77,8 @@
       align-items: center;
       gap: 10px;
       min-height: 52px;
-      padding: 6px 10px calc(6px + var(--ds-edge)) 12px;
+      /* the 3D edge is paint over the bottom, not room: the content is centred on the whole face (the user, 4 Dec: "that element should not be part of the layout") */
+      padding: 6px 10px 6px 12px;
       background: var(--color-navy);
       color: var(--color-snow);
     }

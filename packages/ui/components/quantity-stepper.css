@@ -119,7 +119,7 @@
   place-items: center;
   height: var(--stepper-height);
   box-sizing: border-box;
-  padding-bottom: calc(var(--ds-edge) / 2);
+  /* the 3D edge is paint over the bottom, not room: the content is centred on the whole face (the user, 4 Dec: "that element should not be part of the layout") */
 }
 
 .quantity-stepper__more > .quantity-stepper__piece {
