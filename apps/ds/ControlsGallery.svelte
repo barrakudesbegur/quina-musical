@@ -131,8 +131,9 @@
   <p class="ds-prose">
     One of a few options in place: <code>options</code> (<code>id</code>, <code>label</code>, <code>icon</code>, <code>note</code>,
     <code>disabled</code>), <code>value</code>, <code>size</code> (s | m | l), <code>weights</code>, <code>semantics</code> (radio | tabs),
-    <code>disabled</code>, <code>sound</code>, <code>progress</code>. The gold thumb slides to the chosen option (segment-slide: anchor
-    positioning); one Tab stop, the arrows, Home and End choose. With <code>progress</code> (0 … options − 1) a parent drives the thumb
+    <code>disabled</code>, <code>sound</code>, <code>progress</code>. The gold thumb sits in the chosen option’s grid cell and slides there
+    from where it showed by <code>translate</code> and <code>scale</code> only, a FLIP the compositor runs (segment-slide; between the weighted columns
+    below it also stretches from its left edge for the slide’s 280 ms); every browser shows it; one Tab stop, the arrows, Home and End choose. With <code>progress</code> (0 … options − 1) a parent drives the thumb
     instead, with no slide of its own, and the nearest option reads ink: the phone home's swipe (home-swipe).
   </p>
   <div class="ds-gallery__grid ds-gallery__grid--wide">

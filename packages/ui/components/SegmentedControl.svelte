@@ -2,9 +2,10 @@
   B2 · SegmentedControl: pick one of a few options in place (components-v2.md § 3 › B2).
 
   A track with the options side by side and a gold thumb under the chosen one, which slides between them
-  (ANIMATIONS.md › segment-slide): the thumb is the track's own ::before, tethered by CSS anchor positioning to the
-  chosen option and transitioned on its insets (modern-web-guidance anchor-positioning-tab-underline), so it follows
-  any column widths (`weights`).
+  (ANIMATIONS.md › segment-slide): the thumb is the track's own ::after, placed in the chosen option's grid cell, so it
+  sits under any column widths (`weights`); a change places it under the new option at once and plays its slide there
+  from where it showed as a FLIP of `translate` and `scale` only (segment-flip.ts), which the compositor runs (it used
+  to be anchored to the option and transition its insets: a layout every frame, 4 Dec, Info's tabs).
   `semantics`: `radio` (a radiogroup: the claim's Línia | Quina, the menu's choices) or `tabs` (a tablist, when it
   switches the view below it: the phone's Historial | Cartrons; the panel is labelled by `${idPrefix}-${id}`).
   Either way, one Tab stop (a roving tabindex) and the arrow keys, Home and End move and choose, skipping disabled
@@ -15,10 +16,13 @@
   (ANIMATIONS.md › home-swipe); the option nearest to it reads ink on gold. Equal columns only.
 -->
 <script lang="ts" generics="T extends string">
+  import { untrack } from 'svelte';
   import Icon from '../icons/Icon.svelte';
   import type { SegmentOption, SegmentSize } from './control-types.ts';
   import type { UiSound } from './types.ts';
   import { nextEnabled } from './roving.ts';
+  import { msOf, shownSpan, slideFrom, type Span } from './segment-flip.ts';
+  import { motionAllowed, motionToken } from '../motion/allowed.ts';
   import './segmented.css';
 
   interface Props {
@@ -67,7 +71,45 @@
   const columns = $derived(weights ? weights.map((w) => `minmax(0, ${w}fr)`).join(' ') : undefined);
   /** The one Tab stop: the chosen option, or the first usable one. */
   const lit = $derived(progress === null ? null : Math.round(Math.min(options.length - 1, Math.max(0, progress))));
+  /** The chosen option's column (0-based; −1: none), where the thumb sits. */
+  const chosenIndex = $derived(options.findIndex((o) => o.id === value));
   const stop = $derived(options.some((o) => o.id === value && !o.disabled) ? value : options.find((o) => !o.disabled)?.id);
+
+  // segment-slide: before the DOM moves the thumb, where it shows (its chosen option's box, moved by a slide under way);
+  // after, its slide into its new box. One layout read on each side of the change.
+  let track: HTMLDivElement | undefined = $state();
+  let slide: Animation | null = null;
+  let shownBefore: Span | null = null;
+  const chosenBox = (el: HTMLElement): HTMLElement | null => el.querySelector<HTMLElement>(':scope > [data-chosen]');
+  $effect.pre(() => {
+    void value;
+    shownBefore = null;
+    const el = untrack(() => track);
+    if (!el || progress !== null || !motionAllowed(el)) return;
+    const laid = chosenBox(el)?.getBoundingClientRect();
+    if (!laid) return;
+    const thumb = getComputedStyle(el, '::after');
+    if (thumb.content === 'none') return;
+    shownBefore = shownSpan({ left: laid.left, width: laid.width }, thumb.translate, thumb.scale);
+  });
+  $effect(() => {
+    void value;
+    const from = shownBefore;
+    shownBefore = null;
+    const el = untrack(() => track);
+    const to = el ? chosenBox(el)?.getBoundingClientRect() : undefined;
+    if (!el || !from || !to) return;
+    const first = slideFrom(from, { left: to.left, width: to.width });
+    const duration = msOf(motionToken(el, '--segment-dur', '280ms'));
+    slide?.cancel();
+    slide = null;
+    if (!first || !duration) return;
+    slide = el.animate([first, { translate: '0px 0px', scale: '1 1' }], {
+      duration,
+      easing: motionToken(el, '--segment-ease', 'cubic-bezier(0.3, 0.7, 0.2, 1)'),
+      pseudoElement: '::after',
+    });
+  });
 
   function choose(id: T): void {
     if (id === value) return;
@@ -85,6 +127,7 @@
 </script>
 
 <div
+  bind:this={track}
   class="segmented {className}"
   role={tabs ? 'tablist' : 'radiogroup'}
   aria-label={labelledby ? undefined : label}
@@ -93,7 +136,7 @@
   data-size={size}
   data-testid={testid}
   style:grid-template-columns={columns}
-  style:--segment-anchor="--segment-{uid}"
+  style:--segment-chosen={chosenIndex < 0 ? undefined : chosenIndex + 1}
   style:--segment-progress={progress}
   style:--segment-count={progress === null ? undefined : options.length}
   data-follow={progress === null ? undefined : 'true'}

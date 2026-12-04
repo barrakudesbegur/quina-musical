@@ -1,8 +1,8 @@
 /*
  * B2 · SegmentedControl (components-v2.md § 3; SegmentedControl.svelte). An inset track with the options side by
- * side; the thumb is the track's ::after, a gold piece tethered to the chosen option by anchor positioning, so it
- * slides between options of any width (segment-slide). ::after, not ::before: an anchor sharing the thumb's
- * containing block must come first in tree order. Every size is a custom property in :where().
+ * side; the thumb is the track's ::after, a gold piece in the chosen option's grid cell, so it sits under options of
+ * any width; it slides between them by `translate` and `scale` from its left edge, a FLIP the component plays
+ * (segment-slide, segment-flip.ts), never by its insets. Every size is a custom property in :where().
  */
 
 @layer components {
@@ -56,49 +56,26 @@
   background: var(--segment-track-fill);
 }
 
-/* The thumb: a gold piece with its own dark edge (R2), under the chosen option's words. */
+/* The thumb: a gold piece with its own dark edge (R2), under the chosen option's words. It fills the chosen option's
+   grid cell (an absolutely placed grid child's containing block is its grid area, so the thumb takes the option's box
+   whatever the column widths), in every browser. Not anchor positioning: Chrome lays an anchored box out again on
+   every frame of a transform animation on it (4 Dec), which segment-slide is. */
 .segmented::after {
   content: '';
   position: absolute;
   z-index: 0;
+  /* both lines named: an absolutely placed grid child's `auto` line is the container's padding edge */
+  grid-row: 1 / span 1;
+  grid-column: var(--segment-chosen) / span 1;
+  inset: 0;
   box-sizing: border-box;
   border: var(--segment-border) solid var(--color-line);
   border-radius: var(--segment-radius);
   background: var(--color-gold);
   box-shadow: inset 0 -4px 0 var(--color-gold-edge);
   pointer-events: none;
-}
-
-@supports (anchor-name: --a) {
-  .segmented::after {
-    position-anchor: var(--segment-anchor);
-    top: anchor(top);
-    bottom: anchor(bottom);
-    left: anchor(left);
-    right: anchor(right);
-  }
-
-  .segmented__option[data-chosen] {
-    anchor-name: var(--segment-anchor);
-  }
-
-  .segmented[data-follow]::after {
-    position-anchor: auto;
-  }
-}
-
-/* Without anchor positioning (Safari before 26, iOS 18): no thumb to tether, so the chosen option wears the thumb's
-   look itself and changes at once (no segment-slide). Following a parent's `progress` needs no anchor: as above. */
-@supports not (anchor-name: --a) {
-  .segmented:not([data-follow])::after {
-    content: none;
-  }
-
-  .segmented:not([data-follow]) > .segmented__option[data-chosen] {
-    border-color: var(--color-line);
-    background: var(--color-gold);
-    box-shadow: inset 0 -4px 0 var(--color-gold-edge);
-  }
+  /* segment-slide's scale grows it from its left edge */
+  transform-origin: 0 50%;
 }
 
 /* No option chosen (a parent's value that isn't one of them): no thumb. */
@@ -106,26 +83,17 @@
   content: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .segmented::after {
-    transition:
-      top var(--segment-dur) var(--segment-ease),
-      bottom var(--segment-dur) var(--segment-ease),
-      left var(--segment-dur) var(--segment-ease),
-      right var(--segment-dur) var(--segment-ease);
-  }
-}
-
 /* Following a parent's `progress` (a swipe, home-swipe): the thumb sits on the first column and moves by translate only,
    with no slide of its own; the option it's nearest to reads ink. */
 .segmented[data-follow]::after {
+  grid-row: auto;
+  grid-column: auto;
   top: var(--segment-pad);
   bottom: var(--segment-pad);
   left: var(--segment-pad);
   right: auto;
   width: calc((100% - 2 * var(--segment-pad) - (var(--segment-count) - 1) * var(--segment-gap)) / var(--segment-count));
   translate: calc(var(--segment-progress) * (100% + var(--segment-gap))) 0;
-  transition: none;
 }
 
 .segmented[data-follow] > .segmented__option {
