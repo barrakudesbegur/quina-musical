@@ -104,6 +104,8 @@
   let reorderNote = $state<string | null>(null);
   /** Bumped once to roll the number in. */
   let reveal = $state(0);
+  /** The disc waits unseen for its reveal, which starts a frame after it's drawn (`order-number`). */
+  let revealWaits = $state(false);
   /** «PAGADA ✓» on the page, before it flies into the chip. */
   let stamping = $state(false);
 
@@ -124,7 +126,16 @@
       return;
     }
     if (!firstTime('reveal', orderId)) return;
-    if (hadNoNumber || Date.now() - Date.parse(order.createdAt) < FRESH_MS) requestAnimationFrame(() => (reveal += 1));
+    if (!hadNoNumber && Date.now() - Date.parse(order.createdAt) >= FRESH_MS) return;
+    // The reveal starts in the frame after the one the page (or the number) first shows in, and the disc stays unseen
+    // until then: the Order page's first frame and the reveal's together were one 65 ms frame at 4x CPU (5 Dec).
+    revealWaits = true;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        revealWaits = false;
+        reveal += 1;
+      }),
+    );
   });
 
   // ---- `paid-stamp`: once, when this phone's payment is confirmed ---------------------------------------------------
@@ -283,7 +294,7 @@
     <section class="order-page__state">
       {#if disc}
         <p class="order-page__kicker">{O.orderNumberLabel}</p>
-        <div class="order-page__number"><NumberDisc value={disc.value} size="xl" {reveal} /></div>
+        <div class="order-page__number" data-waiting={revealWaits || undefined}><NumberDisc value={disc.value} size="xl" {reveal} /></div>
       {/if}
       <div class="order-page__chip" data-waiting={stamping || undefined}>
         {#if chip}<Chip label={chip.label} color={chip.color} variant="solid" icon={chip.color === 'green' ? 'check' : null} />{/if}
@@ -455,6 +466,11 @@
     display: grid;
     justify-items: center;
     width: 100%;
+  }
+
+  /* Unseen for the one frame before its reveal starts (`order-number`). */
+  .order-page__number[data-waiting] {
+    visibility: hidden;
   }
 
   .order-page__chip {
