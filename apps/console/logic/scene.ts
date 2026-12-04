@@ -92,7 +92,8 @@ export function controlsModel(input: ControlsInput): ControlsModel {
     next: { enabled: next, byDefault: next && !stayOn(state) },
     hold: { enabled: canSend('hold', input), holding: state?.status === 'hold' },
     stay: { enabled: canSend('hold', input) && !NOTHING_TO_STAY.includes(input.flow.scene) },
-    suspense: { enabled: canSend('suspense', input) && !spinning, open: suspenseOpen },
+    // No Suspens opens while a console has a pad open (Q33): its let-go would land a song.
+    suspense: { enabled: canSend('suspense', input) && !spinning && state?.padOpen == null, open: suspenseOpen },
     // At an intro out of a Break there is nothing to undo in the round, but Enrere goes back to the Break (F56).
     back: { enabled: canSend('back', input) && (somethingToUndo || (input.flow.scene === 'roundStart' && input.flow.intro !== null)) && !checkCued(input.flow) },
     claim: { enabled: canSend('claim', input) },

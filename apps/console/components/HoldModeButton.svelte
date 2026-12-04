@@ -17,7 +17,8 @@
   one shows it locked: disabled, the padlock, «la manté <console>» as its note, no pattern (ANIMATIONS.md ›
   hold-locked-elsewhere). The same, in play, on the button of the Hold that another console's open pad keeps on (Q33:
   the tablet's claim pad holds the round in Aguanta; logic/hold-modes.ts padLockedMode): «la manté Tauleta» until the pad
-  closes, while the other button still switches the Hold.
+  closes, while the other button still switches the Hold. Meanwhile Aguanta never reaches Suspens (the engine refuses it,
+  `padOpen`: its let-go would land a song) and says «teclat obert a Tauleta», as the greyed «Següent» does.
 -->
 <script lang="ts">
   import { formatCountdown } from '../../../packages/rules/time.ts';
@@ -80,6 +81,8 @@
   let escalated = $state(false);
   const note = $derived.by(() => {
     if (lockedBy !== null) return S.cluster.heldElsewhere(lockedBy);
+    // Q33: no Suspens while another console's pad is open; Aguanta says why, as the greyed «Següent» does.
+    if (mode === 'stay' && model.padOpenBy !== null && model.show.flow.scene === 'play' && !level2.on) return S.cluster.padOpenElsewhere(model.padOpenBy);
     if (mode === 'talk' && level2.on) return S.cluster.pauseOn;
     if (mode === 'stay' && level2.on) return escalated ? S.cluster.suspenseOpen : S.cluster.suspenseTap;
     return active === mode ? S.cluster.activeNote : preset.note;

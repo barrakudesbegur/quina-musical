@@ -507,6 +507,21 @@ test("Q33 (the combined verify, 4 Dec): while a console's pad holds the round, n
   assert.equal(h.show.status, 'playing');
 });
 
+test('Q33 (the user, 4 Dec): no Suspens opens while a pad is open, from any console: its let-go would land a song', () => {
+  const h = playing();
+  from(h, TABLET, 'padOpen', { pad: 'claim', ready: false });
+  for (const [sender, fields] of [[LAPTOP, { on: true }], [null, { on: true }], ['Comandament-mac', {}], [TABLET, { on: true }]] as const) {
+    const out = from(h, sender, 'suspense', fields);
+    assert.deepEqual(rejected(out), ['padOpen'], `${String(sender)} ${JSON.stringify(fields)}`);
+    assert.equal(rejection(out)?.type === 'reject' && rejection(out)?.detail, `the claim pad is open on ${TABLET}`);
+    assert.equal(h.show.suspense, null, 'no Suspens');
+  }
+  // Closed: a Suspens opens again.
+  from(h, TABLET, 'padOpen', { pad: null });
+  assert.deepEqual(rejected(from(h, LAPTOP, 'suspense', { on: true })), []);
+  assert.ok(h.show.suspense);
+});
+
 test("Q34: padPress counts the presses of the open pad for its console; refused with none open, and while its big button can't send", () => {
   const h = playing();
   assert.deepEqual(rejected(from(h, 'Comandament-mac', 'padPress', {})), ['invalid'], 'no pad open');

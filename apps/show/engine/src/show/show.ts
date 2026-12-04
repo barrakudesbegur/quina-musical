@@ -1212,7 +1212,9 @@ export class Show {
         break;
       }
       case 'suspense':
-        if (c.on ?? !this.suspense) this.startSuspense(reqId);
+        // A pad open on a console holds the round until it closes (Q33): no Suspens opens meanwhile (its let-go lands).
+        if ((c.on ?? !this.suspense) && this.padOpen) this.reject(reqId, c.cmd, 'padOpen', `the ${this.padOpen.pad} pad is open on ${this.padOpen.clientId}`);
+        else if (c.on ?? !this.suspense) this.startSuspense(reqId);
         else if (!this.suspense) this.reject(reqId, c.cmd, 'noSuspense');
         // Cancelled (D144, D145): nothing lands, the build backs out, back to where the Suspense started.
         else if (c.cancel) this.cancelSuspense(this.suspense, 'cancel');

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { FIXTURES, baseState } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
 import { canSend, controlsModel, nextBlocked, sceneAllows, sceneContext, stayOn } from '../../../../console/logic/scene.ts';
-import { activeHoldMode, holdPress, padLockedMode } from '../../../../console/logic/hold-modes.ts';
+import { activeHoldMode, holdPress, padLockedMode, secondLevel } from '../../../../console/logic/hold-modes.ts';
+import { wiiContext } from '../../../../console/wii/session.ts';
 import { talkMode } from '../../../../console/logic/check.ts';
 import { talkTap } from '../../../../console/wii/mapping.ts';
 
@@ -212,6 +213,20 @@ test("Q33: while a console has its claim pad or finalists' pad open (`padOpen`),
     assert.equal(c.claim.enabled, controlsModel(input(state)).claim.enabled, 'the rest as before');
   }
   assert.equal(nextBlocked({ ...base, padOpen: null }), false);
+});
+
+test("Q33 (the user, 4 Dec): while a pad is open, no Suspens either: Aguanta's hold doesn't reach it, nor the remote's B (+ A)", () => {
+  const padOpen = { pad: 'claim' as const, clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', ready: true, presses: 0, sinceMs: NOW };
+  for (const state of [FIXTURES.play(NOW).state, FIXTURES.hold(NOW).state]) {
+    assert.equal(controlsModel(input(state)).suspense.enabled, true, 'without a pad');
+    const held = { ...state, padOpen };
+    const c = controlsModel(input(held));
+    assert.equal(c.suspense.enabled, false);
+    const level2 = secondLevel('stay', { paused: false, suspenseOpen: c.suspense.open, canPause: true, canSuspense: c.suspense.enabled });
+    assert.deepEqual(level2, { on: false, canEnter: false }, "Aguanta's hold stays Aguanta");
+    const ctx = wiiContext(held, { shake: true, nextIsDefault: false });
+    assert.deepEqual([ctx.canSuspense, ctx.canSuspenseInSpin], [false, false], 'nor the remote');
+  }
 });
 
 test("Q33 (the combined verify, 4 Dec): another console's open pad locks the button of the Hold it keeps on, in play only", () => {

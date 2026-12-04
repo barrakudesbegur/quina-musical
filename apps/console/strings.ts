@@ -1024,8 +1024,8 @@ export const S = {
     /** Next while a Suspens is on (D133); Aguanta no longer blocks it (F41). */
     nextBlocked: 'deixeu anar el Suspens primer',
     finaleDecided: 'la final ja té guanyador: feu el senyal',
-    /** Next, or letting the round's Hold go, while another console has its claim pad or finalists' pad open (Q33): the
-     *  pad holds the round. */
+    /** Next, a Suspens, or letting the round's Hold go, while another console has its claim pad or finalists' pad open
+     *  (Q33): the pad holds the round. */
     padOpen: 'hi ha un teclat obert en una consola',
   } satisfies Partial<Record<RejectReason, string>> as Partial<Record<RejectReason, string>>,
   reasonFallback: "l'ordre no s'ha acceptat",

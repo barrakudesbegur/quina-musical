@@ -39,7 +39,7 @@ export function wiiContext(state: ShowState | null, settings: { shake: boolean; 
     paused,
     check: check ? { back: checkBackCommand(check), auto: canToggleAuto(check) } : null,
     canSuspense: suspense.enabled && !suspense.open,
-    canSuspenseInSpin: canSend('suspense', input) && !suspense.open,
+    canSuspenseInSpin: canSend('suspense', input) && !suspense.open && state?.padOpen == null,
     nextIsDefault: settings.nextIsDefault,
     suspenseOpen: suspense.open,
     shake: settings.shake,
