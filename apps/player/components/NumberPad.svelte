@@ -90,6 +90,8 @@
   let round = $state(0);
   let drawer: Drawer | undefined = $state();
   let stage: HTMLDivElement | undefined = $state();
+  /** The footer: «Desar», then «+ Un altre» and «Fet» (`then`), a pair of their own in `pad-saved`'s morph. */
+  let foot: HTMLDivElement | undefined = $state();
 
   const catalog = $derived(printed ? padCatalog(printed.keys()) : null);
   const rules = $derived(padRules(value, cards.map((c) => c.id), catalog));
@@ -136,16 +138,24 @@
     const mark = chip.querySelector<HTMLElement>('.icon-picker__mark');
     const named = (els: (HTMLElement | null | undefined)[], on: boolean) =>
       els.forEach((el, i) => el?.style.setProperty('view-transition-name', on ? (i === 0 ? 'pad-disc' : 'pad-mark') : ''));
+    // The footer's buttons are a third pair, out of the page's crossfade: «Desar» fades out and only then «+ Un altre»
+    // and «Fet» fade in (pad.css), so the three labels never show on top of each other (the 4 Dec verify).
+    const buttons = (on: boolean, el: HTMLElement | null | undefined) => el?.style.setProperty('view-transition-name', on ? 'pad-footer' : '');
+    const desar = foot?.querySelector<HTMLElement>('.number-pad__save');
     named([chip, mark], true);
+    buttons(true, desar);
     const root = document.documentElement;
     root.dataset.transition = 'pad-saved';
     const transition = document.startViewTransition(() => {
       named([chip, mark], false);
+      buttons(false, desar);
       flushSync(() => commit(id, true));
       named([stage?.querySelector<HTMLElement>('.pad-saved__disc'), stage?.querySelector<HTMLElement>('.pad-saved__mark')], true);
+      buttons(true, then);
     });
     void transition.finished.finally(() => {
       named([stage?.querySelector<HTMLElement>('.pad-saved__disc'), stage?.querySelector<HTMLElement>('.pad-saved__mark')], false);
+      buttons(false, then);
       if (root.dataset.transition === 'pad-saved') delete root.dataset.transition;
     });
   }
@@ -264,9 +274,9 @@
         </div>
       {/if}
     </div>
-    <div class="number-pad__footer">
+    <div class="number-pad__footer" bind:this={foot}>
       {#if saved}
-        <div class="number-pad__then" data-anim="pad-saved" inert={!armed} bind:this={then}>
+        <div class="number-pad__then" data-anim="pad-saved" data-morph={saved.morph || undefined} inert={!armed} bind:this={then}>
           {#if !full}<Button {...PLAYER.addAnother} class="number-pad__again" onclick={again} />{/if}
           <Button {...PLAYER.padDone} class="number-pad__done" onclick={done} />
         </div>

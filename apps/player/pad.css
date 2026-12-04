@@ -238,6 +238,11 @@
   animation: pad-fade-in var(--dur-pad-saved-buttons, 160ms) var(--ease-out) both;
 }
 
+/* With the morph, «Desar» fades out first (the footer's own pair, below) and the buttons fade in after it. */
+.number-pad__then[data-anim='pad-saved'][data-morph] {
+  animation-delay: var(--dur-pad-footer-out);
+}
+
 .number-pad__form[data-anim='pad-again'] {
   animation: pad-fade-in 160ms var(--ease-out) both;
 }
@@ -287,6 +292,7 @@
    Only with motion (the script starts no transition otherwise). */
 :root {
   --dur-pad-morph: 420ms;
+  --dur-pad-footer-out: 80ms;
 }
 
 :root[data-transition='pad-saved']::view-transition-group(pad-disc),
@@ -309,8 +315,29 @@
   animation-duration: 160ms;
 }
 
+/* The footer's buttons, out of the root's crossfade (it showed «UN ALTRE», «DESAR» and «FET» on top of each other,
+   4 Dec): «Desar» and the pair after it fill the same box, so no move; «Desar» fades out in 80 ms, and the pair shows
+   live, its own fade starting as «Desar» has gone (.number-pad__then[data-morph]). Never both at once. */
+:root[data-transition='pad-saved']::view-transition-group(pad-footer) {
+  animation: none;
+}
+
+:root[data-transition='pad-saved']::view-transition-old(pad-footer) {
+  animation: pad-fade-out var(--dur-pad-footer-out) var(--ease-out) both;
+}
+
+:root[data-transition='pad-saved']::view-transition-new(pad-footer) {
+  animation: none;
+}
+
 @keyframes pad-fade-in {
   from {
+    opacity: 0;
+  }
+}
+
+@keyframes pad-fade-out {
+  to {
     opacity: 0;
   }
 }
