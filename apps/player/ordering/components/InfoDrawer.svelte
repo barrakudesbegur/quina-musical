@@ -32,8 +32,8 @@
   let fromSchedule = $state(false);
 
   const tabs = [
-    { id: 'premis', label: O.infoTabs.premis },
-    { id: 'horari', label: O.infoTabs.horari },
+    { id: 'horari', label: O.infoTabs.horari, icon: 'clock' },
+    { id: 'premis', label: O.infoTabs.premis, icon: 'trophy' },
   ] as const;
 
   function show(next: InfoTab): void {
@@ -46,11 +46,13 @@
     round = number;
     tab = 'premis';
     fromSchedule = true;
+    app.noteInfoTab('premis');
   }
 
   function back(): void {
     tab = 'horari';
     fromSchedule = false;
+    app.noteInfoTab('horari');
   }
 </script>
 

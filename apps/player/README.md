@@ -7,8 +7,11 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
 
 ## The home's corners and drawers (D73, D87, D401)
 
-- **«Info»** (left): one drawer with «Premis | Horari» (ordering/components/InfoDrawer.svelte). A round tapped in Horari
-  turns it to that round's prizes, and ‹ goes back to Horari.
+- **«Info»** (left): one drawer with «Horari | Premis» (a clock and a trophy; ordering/components/InfoDrawer.svelte). It
+  opens on Horari, then on the tab open when it last closed in this browser tab (sessionStorage, the user, 4 Dec 2026).
+  A round tapped in Horari turns it to that round's prizes, and ‹ goes back to Horari. Horari's past rows show when they
+  really began; the rest a live «~» prediction (logic/timeline.ts). Premis lists each bundle under a TitleRule, every
+  prize in the organizers' order, beside its giver's logo (Barrakudes's for the club's own).
 - **«Barra»** (right): ordering, drawn only while the cloud's `/ordering.json` names a comandes event for this Game. Its
   badge shows the cart's count or an open order's state; the bar drawer holds the menu, the Cistella and the orders as
   pages inside one sheet. All of it is in `ordering/` (its README is the interface for the screens).
@@ -40,7 +43,7 @@ Premis); the Shuffle shows the round's name over its fan of cards (`logic/break.
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`,
 `breakNoCards`; a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome);
 before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header's countdown)), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
-`&tab=horari` (Info), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, `&prices=<url>` (a /card-prices.json for the Break's price: a demo asks no cloud, so none shows without it; a data: URL will do), and
+`&tab=horari|premis` (Info; none: the tab last open), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, `&prices=<url>` (a /card-prices.json for the Break's price: a demo asks no cloud, so none shows without it; a data: URL will do), and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --
 --port 8750`), which hands over its event and keys at `GET /_mock`. For example
 `/player/?demo=play&comandes=http://localhost:8750/v1&open=bar`, or a table's link `…#/26/t/k7m2q`.

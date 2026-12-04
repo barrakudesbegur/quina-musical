@@ -70,7 +70,7 @@ components are in [COMPONENTS.md](COMPONENTS.md).
 ### 2.1 The two corners (D401; the user, 27 and 30 Nov)
 
 - **Left: «Info».** The alarm-clock sticker (Horari's; the user, 3 Dec: "in info corner button i prefer the clock icon
-  instead of the gift", which settles **Q3**). It opens the **Info drawer**: «Premis | Horari».
+  instead of the gift", which settles **Q3**). It opens the **Info drawer**: «Horari | Premis» (Horari first and by default, the user, 4 Dec 2026).
 - **Right: «Barra».** A new sticker: a tall glass with a straw **(Q1, Q2)**. It opens the **bar drawer**.
   - It shows only when the cloud's `GET /ordering.json` says `enabled` and names a comandes event for this Game.
     Without it, the right corner isn't drawn (`{#if}`, as the CornerButton's README asks). Info stays on the left.
@@ -1532,7 +1532,7 @@ label, `{x}` an amount.
 | `cornerBar` | Barra | The right corner's label; the bar drawer's title |
 | `cornersLabel` | Info i barra | The corners' `<nav>` name (replaces «Premis i horari») |
 | `cornerBarCart(c)` | Barra: {c} a la cistella | The corner's name with items |
-| `infoTabs` | Premis · Horari | The Info drawer's tabs (`S.prizesTitle`, `S.scheduleTitle`) |
+| `infoTabs` | Horari · Premis | The Info drawer's tabs, in that order, with a clock and a trophy (`S.scheduleTitle`, `S.prizesTitle`) |
 | `infoTabsLabel` | Què vols veure | The Info tabs' group name |
 
 ### 13.2 The bar drawer and the menu

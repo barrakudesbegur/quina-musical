@@ -149,7 +149,7 @@ animates its own steps and plays a cancel or an expiry it shows.
 
 - **Corners:** `components/BarCorner.svelte` («Barra»: the cart's count from `store.badge` through `logic/corner.ts`
   and `actions.ts`'s ORDER_BADGE, the accessible name); «Info» is the player's `CornerButtons.svelte`.
-- **Info:** `components/InfoDrawer.svelte` («Premis | Horari» over PrizesView and ScheduleView; a round tapped in
+- **Info:** `components/InfoDrawer.svelte` («Horari | Premis» over ScheduleView and PrizesView, on the tab last open (Horari at first); a round tapped in
   Horari switches to Premis on it, and ‹ goes back: UX.md Q6's (a)).
 - **The table map:** `components/TablePicker.svelte` (one drawer, `context` `settings` over Ajustos or `delivery` over
   the bar drawer: the design system's MapPicker over `logic/venue-map.ts`'s plan, «Un altre lloc», «Treu la taula»),

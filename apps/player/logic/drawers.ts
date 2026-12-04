@@ -5,16 +5,40 @@
 // stacks, UX.md Q6); the bar drawer's pages slide inside it (ordering/logic/bar-nav.ts). "‹" and the phone's back
 // gesture close the top drawer (or step back inside it); ✕ closes them all. Pure.
 import type { BarTab, BarTarget } from '../ordering/logic/bar-nav.ts';
+import type { StorageLike } from './storage.ts';
 
 /** Where a drawer comes from (ANIMATIONS.md `drawer-open`): a corner button, or the bottom edge. */
 export type DrawerOrigin = 'left' | 'right' | 'bottom';
 
-/** Info's two views. */
-export type InfoTab = 'premis' | 'horari';
-export const INFO_TABS = ['premis', 'horari'] as const satisfies readonly InfoTab[];
+/** Info's two views, in the tabs' order: Horari first, and the default (the user, 4 Dec 2026). */
+export type InfoTab = 'horari' | 'premis';
+export const INFO_TABS = ['horari', 'premis'] as const satisfies readonly InfoTab[];
+const isInfoTab = (v: unknown): v is InfoTab => typeof v === 'string' && (INFO_TABS as readonly string[]).includes(v);
+
+/** Where this tab keeps Info's last tab (sessionStorage): opening Info again goes back to it. */
+export const INFO_TAB_KEY = 'quina-musical:info-tab';
+
+/** Info's tab when it opens: the one open when it last closed in this tab, else Horari (the user, 4 Dec 2026). */
+export function readInfoTab(store: StorageLike | null): InfoTab {
+  try {
+    const kept = store?.getItem(INFO_TAB_KEY) ?? null;
+    return isInfoTab(kept) ? kept : 'horari';
+  } catch {
+    return 'horari';
+  }
+}
+
+/** Keep Info's tab for the next opening. A full or blocked store just skips it. */
+export function saveInfoTab(store: StorageLike | null, tab: InfoTab): void {
+  try {
+    store?.setItem(INFO_TAB_KEY, tab);
+  } catch {
+    // Privacy mode or a full store: the next opening shows Horari.
+  }
+}
 
 export type Drawer =
-  /** «Info»: the prizes (one round when `round` is given) and the schedule. */
+  /** «Info»: the schedule and the prizes (one round when `round` is given); without `tab`, the one last open. */
   | { kind: 'info'; tab?: InfoTab; round?: number }
   /** «Barra»: the menu, the cart and checkout, the player's orders (D401); `target`, where it opens. */
   | { kind: 'bar'; target?: BarTarget }
@@ -37,8 +61,8 @@ export type Drawer =
 export type DrawerKind = Drawer['kind'];
 
 /**
- * What a review link may open (`?open=`): Info (`&tab=horari` for the schedule; `premis` and `horari` open it on that
- * tab, as they did when each was its own drawer), the bar (`&tab=comandes` for the orders), Ajustos, the pad, the
+ * What a review link may open (`?open=`): Info (on the tab last open, or `&tab=horari|premis`; `premis` and `horari`
+ * open it on that tab, as they did when each was its own drawer), the bar (`&tab=comandes` for the orders), Ajustos, the pad, the
  * install steps.
  */
 export const OPENABLE = ['info', 'premis', 'horari', 'bar', 'ajustos', 'pad', 'install'] as const;
@@ -49,7 +73,7 @@ export const isOpenable = (v: unknown): v is OpenableDrawer => typeof v === 'str
 export function hintDrawer(open: OpenableDrawer, tab: string | null): Drawer {
   switch (open) {
     case 'info':
-      return { kind: 'info', tab: tab === 'horari' ? 'horari' : 'premis' };
+      return isInfoTab(tab) ? { kind: 'info', tab } : { kind: 'info' };
     case 'premis':
     case 'horari':
       return { kind: 'info', tab: open };

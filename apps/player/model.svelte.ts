@@ -16,7 +16,7 @@ import type { PublicHeat, PublicState } from './feed/public.ts';
 import { budgetMarks, fallStagger, fallenKeys, isDesgraciat, standingIds } from './logic/desgraciat.ts';
 import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts';
 import { nearKeys } from './logic/remaining.ts';
-import { popDrawer, pushDrawer, type Drawer, type InfoTab } from './logic/drawers.ts';
+import { popDrawer, pushDrawer, readInfoTab, saveInfoTab, type Drawer, type InfoTab } from './logic/drawers.ts';
 import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
 import type { Route } from './logic/router.ts';
 import { NO_BANNER, homeShown, nextBanner, pauseOn, type BannerState } from './logic/status.ts';
@@ -71,7 +71,7 @@ export interface PlayerAppOptions {
   edition?: string;
   /** The state this tab saw last (logic/boot-cache.ts): the app opens on it until the feed's first snapshot. */
   initialState?: PublicState | null;
-  /** Where each new state is kept for the next reload (sessionStorage; null: not kept). */
+  /** This tab's sessionStorage: each new state, for the next reload, and Info's last tab (null: nothing kept). */
   bootStore?: StorageLike | null;
   /** Installing the app (D221): what the browser offers. Without one, nothing is offered. */
   install?: InstallState;
@@ -168,8 +168,8 @@ export class PlayerApp {
   banner = $state.raw<BannerState>(NO_BANNER);
   /** The Check's ribbon (D315, D316: the Check and its result, on every phone; logic/ribbon.ts), or null. */
   ribbon = $state.raw<Ribbon | null>(null);
-  /** Info's tab last used since the app opened (UX.md § 2.2). */
-  infoTab = $state<InfoTab>('premis');
+  /** Info's tab when it last closed, kept in this tab's sessionStorage (the user, 4 Dec 2026); Horari at first. */
+  infoTab = $state<InfoTab>('horari');
   /**
    * Orders turned ready (or on their way) whose moment waits for the game's quiet (UX.md § 5.4): until it plays, the
    * live order pill keeps their last look and the drawers' banner stays away, so the pill's green, its alert, the
@@ -322,6 +322,7 @@ export class PlayerApp {
     this.loadCatalog = loadCatalog;
     this.data = storage.load(edition).data;
     this.bootStore = bootStore;
+    this.infoTab = readInfoTab(bootStore);
     this.state = initialState;
     // Where the player is (a table or a typed place) is their data (logic/storage.ts), read and written by ordering
     // through this port.
@@ -478,9 +479,10 @@ export class PlayerApp {
     this.open({ kind: 'bar' });
   }
 
-  /** Info's tab, remembered for the visit. */
+  /** Info's tab on screen: the next opening goes back to it (logic/drawers.ts readInfoTab). */
   noteInfoTab(tab: InfoTab): void {
     this.infoTab = tab;
+    saveInfoTab(this.bootStore, tab);
   }
 
   /** An ordering cue (it waits for the game's quiet: device/sounds.ts, cue-wait.ts). */

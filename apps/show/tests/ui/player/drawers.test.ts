@@ -2,8 +2,8 @@
 // links, and moving a card in Ajustos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPENABLE, depthOf, drawerOrigin, hintDrawer, isOpen, isOpenable, popDrawer, pushDrawer, type Drawer } from '../../../../player/logic/drawers.ts';
-import { addCard, emptyData, moveCard } from '../../../../player/logic/storage.ts';
+import { INFO_TABS, INFO_TAB_KEY, OPENABLE, depthOf, drawerOrigin, hintDrawer, isOpen, isOpenable, popDrawer, pushDrawer, readInfoTab, saveInfoTab, type Drawer } from '../../../../player/logic/drawers.ts';
+import { MemoryStorage, addCard, emptyData, moveCard } from '../../../../player/logic/storage.ts';
 
 test('drawers stack: the table picker over Ajustos, back to Ajustos, then home', () => {
   let stack: Drawer[] = [];
@@ -33,8 +33,9 @@ test('the review links open Info (on a tab), the bar (on a tab), Ajustos, the pa
   assert.deepEqual([...OPENABLE], ['info', 'premis', 'horari', 'bar', 'ajustos', 'pad', 'install']);
   assert.equal(isOpenable('ajustos'), true);
   assert.equal(isOpenable('menu'), false);
-  assert.deepEqual(hintDrawer('info', null), { kind: 'info', tab: 'premis' });
+  assert.deepEqual(hintDrawer('info', null), { kind: 'info' }, 'the tab last open');
   assert.deepEqual(hintDrawer('info', 'horari'), { kind: 'info', tab: 'horari' });
+  assert.deepEqual(hintDrawer('info', 'premis'), { kind: 'info', tab: 'premis' });
   assert.deepEqual(hintDrawer('premis', null), { kind: 'info', tab: 'premis' }, '?open=premis still opens the prizes');
   assert.deepEqual(hintDrawer('horari', 'premis'), { kind: 'info', tab: 'horari' }, '?open=horari still opens the schedule');
   assert.deepEqual(hintDrawer('bar', null), { kind: 'bar', target: { kind: 'tab', tab: 'menu' } });
@@ -58,3 +59,18 @@ test('moving a card in Ajustos changes the order the home screen shows', () => {
   assert.deepEqual(moveCard(data, 412, 0).cards.find((c) => c.id === 412)?.color, data.cards[2].color, 'its icon stays');
 });
 
+
+test("Info opens on Horari, then on the tab open when it last closed in this browser tab (sessionStorage)", () => {
+  const store = new MemoryStorage();
+  assert.deepEqual(INFO_TABS, ['horari', 'premis'], 'Horari first');
+  assert.equal(readInfoTab(store), 'horari', 'the default');
+  saveInfoTab(store, 'premis');
+  assert.equal(store.getItem(INFO_TAB_KEY), 'premis');
+  assert.equal(readInfoTab(store), 'premis');
+  store.setItem(INFO_TAB_KEY, 'menu');
+  assert.equal(readInfoTab(store), 'horari', 'anything else: Horari');
+  assert.equal(readInfoTab(null), 'horari', 'no store (a demo)');
+  const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => undefined };
+  assert.equal(readInfoTab(blocked), 'horari');
+  assert.doesNotThrow(() => saveInfoTab(blocked, 'premis'));
+});

@@ -8,12 +8,13 @@
   // (the menu's category chips) can sit below.
   import type { Snippet } from 'svelte';
   import { tick, untrack } from 'svelte';
+  import type { SegmentOption } from '../../../../packages/ui/components/control-types.ts';
   import SegmentedControl from '../../../../packages/ui/components/SegmentedControl.svelte';
   import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
 
   interface Props {
-    /** The tabs (a SegmentedControl's options). */
-    tabs: readonly { readonly id: T; readonly label: string }[];
+    /** The tabs (a SegmentedControl's options: a label, and an icon before it where one is given). */
+    tabs: readonly SegmentOption<T>[];
     value: T;
     onchange: (tab: T) => void;
     /** The tabs' group name. */
