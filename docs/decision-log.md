@@ -2959,16 +2959,16 @@ By: the user (through the ordering session). Source: the Orchestrator's relay, 4
 The user: "In info corner button i prefer the clock icon instead of the gift."
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D448, UX.md § 14 Q3 (the gift). Lives in: requirements/screens.md › Player app; apps/player/ordering/UX.md.
 
-### D495 · The «Barra» menu's categories: Begudes, Menjar, Cartrons · 2026-12-04 · Active; being built (4 Dec)
+### D495 · The «Barra» menu's categories: Begudes, Menjar, Cartrons · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0
 The user: "in barra menu, the category pills should be: Begudes, Menjar, Cartrons." comandes makes the Quina events' catalog exactly those three categories, in that order (data), and adds an additive `MenuEntry.tone`; quina drops its rule that puts «Cartrons» first.
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D403 as UX.md § 3.11 built it (the cards' category first). Lives in: apps/player/ordering/UX.md § 3.11; comandes's catalog data.
 
-### D496 · Players can't buy the card type a round plays while it's on; staff can sell any time · 2026-12-04 · Active; being built (4 Dec)
+### D496 · Players can't buy the card type a round plays while it's on; staff can sell any time · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0
 The user: "the cards should not be avilable during the round to buy from the player app … the staff can sell it any moment." comandes's `unavailable` gains `audience: 'customers'`, and quina's cloud sends it at a round's Intro, so the player app shows the card type that plays the round off sale while it's on, as D403's rule says (the user, 30 Nov: "cards cannot be sold during rounds (exept if the card type is from a different round)"; between rounds it sells at the coming round's price), while the members' apps sell any type any time. Only the channel changes.
-Amended 4 Dec (the user, through the ordering session): a type is also off sale to players after the last round it plays, since no round is left for it (comandes 18b3e12, being built).
+Amended 4 Dec (the user, through the ordering session): "after the last round of its kind". As built (341d2fb5), the lead's reading of that and "staff can sell it any moment": during a type's last round and after it, nobody can buy it, staff included, since it plays nothing more; before that, players can't buy it while a round of its type plays and staff can.
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D403 (its "every sale, not only orders"), D429 (the off-sale window now binds players only). Lives in: requirements/songs-and-cards.md › Prices; apps/player/ordering/UX.md § 3.11.
 
-### D497 · A pickup carries the player's destination; staff can turn it into a delivery · 2026-12-04 · Active; being built (4 Dec); asking the location on every order pending U294
+### D497 · A pickup carries the player's destination; staff can turn it into a delivery · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0; the location asked on every order since D499
 The user: "even if a player asks to pick up the order in the bar, the waites recieve anyway the table location he has set by default. in case he doesnt come, we can bring to him. maybe we should ask for the location always … and we should also have the actions/notifications to mark that we're bringingit in case the food is waiting and he doesnt show up, and also in case we directly want to bring it to him without prompting him to come. (of course we respect user prefference generally)". Decided and being built: a pickup carries the phone's `destination`; a member-only command turns it into a delivery (`fromPickup`), announced as `order.handover_changed`, and the player's order and pill follow. Whether the Cistella asks the location on every order is U294.
 By: the user (through the ordering session). Source: the Orchestrator's relay, 4 Dec. Amends: D491. Lives in: apps/player/ordering/UX.md § 4.5, § 4.7; comandes's API.
 
@@ -2976,18 +2976,19 @@ By: the user (through the ordering session). Source: the Orchestrator's relay, 4
 The user: "q13-17 recommended" (Q14 was already D478). So (a) for each: an order in parts shows one row of steps that follows the rest, headed «La resta» with what's missing beside it (U295); buttons keep Londrina capitals, small ones too, so D96 stands beside D479 (U296); the Menú's «+18 · No venem alcohol a menors.» and a removed line's «Treta: no s'ha pogut comprovar l'edat» both stay (U297); the carried card's note «El teu cartró ara és des de la Quina 4, i costa menys.» stays on the Cistella line until the order (U298).
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec. Confirms: D96, D477, D478, D483. Lives in: apps/player/ordering/UX.md § 14.
 
-### D499 · The Cistella asks where the player is on every order · 2026-12-04 · Active; being built (4 Dec)
+### D499 · The Cistella asks where the player is on every order · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0
 Every order asks the location, pickups included, prefilled from the phone's saved table or place; under «A la barra» it says «Si no vens, te la portem a la taula B3», and when staff bring a pickup the phone says «Te la portem a…» or «No t'hem vist: te la portem a…». The user: "Always ask".
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (U294 (a)). Implements: D497. Lives in: apps/player/ordering/UX.md.
 
-### D500 · The phone remembers the way to pay · 2026-12-04 · Active; being built (4 Dec)
+### D500 · The phone remembers the way to pay · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0
 The payment method picked in «Com pagues?» is saved on the phone like the name and the table, not only while the app is open: the next order starts on it.
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (UX.md § 14 Q10; U299). Amends: D487. Lives in: apps/player/ordering/UX.md.
 
-### D501 · The wallet's button is Stripe's worded one, in Catalan where the wallet has it, else Spanish · 2026-12-04 · Active; being built (4 Dec)
+### D501 · The wallet's button is Stripe's worded one, in Catalan where the wallet has it, else Spanish · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0
 The user: "Spanish as a fallback if fine. or we make the button with our style and in catalan, whatever is easier to make". A button in our own style can't open the wallet's sheet (only Stripe's element can, and Apple's and Google's rules forbid restyling theirs), so the button is Stripe's worded wallet button («Paga amb…» / «Pay with…»), in Catalan if Stripe and the wallet support it, else Spanish.
+As built: Spanish wallet words for now; Catalan needs a Stripe beta flag.
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (UX.md § 14 Q11; U300). Amends: D487. Lives in: apps/player/ordering/UX.md.
 
-### D502 · A new comandes link in Admin starts on «Producció» · 2026-12-04 · Active; being built (4 Dec)
+### D502 · A new comandes link in Admin starts on «Producció» · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0
 The user: "I dont understand this question. why woulnt it use production while we're in production?" Read by the ordering session as: a brand-new link in Admin › Comandes starts on «Producció», since staging is for development only (30 Nov) and even the rehearsal runs on production's «Assaig»; «Proves» stays a choice.
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (U301). Amends: D488. Lives in: apps/admin (Comandes); requirements/operations.md › Ordering through comandes.
