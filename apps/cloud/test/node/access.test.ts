@@ -137,5 +137,6 @@ test('routes: phones, health and the Mac app’s links are public, the laptop ne
   for (const path of ['/mac/QuinaMusical.dmg', '/mac/appcast.xml']) assert.deepEqual([findRoute(path)?.name, findRoute(path)?.access], ['macRelease', null], path);
   for (const path of ['/mac', '/mac/', '/mac/QuinaMusical.dmg/', '/mac/appcast.xml.sig']) assert.equal(findRoute(path), null, path);
   // /ordering.json: the phones' comandes link (D401, D404), nothing secret in it (ordering/route-table.ts).
-  assert.deepEqual(open.sort(), ['/api/health', '/feed', '/mac/QuinaMusical.dmg', '/mac/appcast.xml', '/ordering.json', '/ws/projector'], 'nothing else is public (the online projector: U249, no login)');
+  // /card-prices.json: the cards' prices on comandes's menu, for the projectors (the user, 4 Dec 2026).
+  assert.deepEqual(open.sort(), ['/api/health', '/card-prices.json', '/feed', '/mac/QuinaMusical.dmg', '/mac/appcast.xml', '/ordering.json', '/ws/projector'], 'nothing else is public (the online projector: U249, no login)');
 });
