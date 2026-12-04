@@ -4,7 +4,7 @@
   icon), `logo` (an image in the icon's place at its own colours, never recoloured: a brand's mark, as Apple Pay's and
   Google Pay's in «Com pagues?»; its height is `--radio-card-logo`, and `--radio-card-icon-slot` gives the icons and
   logos of one group one width, so the labels line up), `label` (Nunito 900), `sub` (a second line, muted), `checked`
-  (the gold radio dot, the raised surface, the gold edge), `disabled` (faded; with `note` the reason replaces the sub
+  (the palette's face, gold, with ink words, its own edge and the dot: the DS's "chosen"), `disabled` (faded; with `note` the reason replaces the sub
   line), `note`, `color` (the checked accent: gold), `sound`, and `onchange` (it was picked). A native radio under the card (visually hidden, the card's full box),
   so the group, the arrow keys and the screen readers' «1 de 3» are the browser's; the label is its name, the sub or
   the note its description. Its focus ring is `:focus-visible` only, round the card (R5). Built on the press resource

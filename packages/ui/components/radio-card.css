@@ -1,7 +1,8 @@
 /*
  * B13 · RadioCard and RadioCardGroup (RadioCard.svelte, RadioCardGroup.svelte): a big choice row on the press resource
- * (R4) with Panel's surface and line tokens: the surface with its own darker edge; checked, the raised surface, the
- * gold dot and the gold 3D edge (R2). The native radio lies over the whole card, invisible, so a screen reader's frame
+ * (R4) with Panel's surface and line tokens: the surface with its own darker edge; checked, the palette's face (gold,
+ * the DS's "chosen", as ChoiceChips and the map's tables) with ink words, the palette's own 3D edge (R2) and the dot
+ * (4 Dec, the user: a checked card on the raised navy with only its bottom edge gold "looks broken"). The native radio lies over the whole card, invisible, so a screen reader's frame
  * is the card's; the focus ring goes round the card (`:focus-visible` only, R5). Motion: ANIMATIONS.md › Ordering
  * `choice-pick` (RadioCard.svelte: the dot pops). Every size is a custom property in :where().
  */
@@ -75,7 +76,17 @@
 
 .radio-card[data-checked] > .radio-card__piece {
   --ds-edge-color: var(--palette-edge);
-  background: var(--color-surface-raised, var(--color-panel-raised));
+  background: var(--palette-solid);
+  color: var(--palette-contrast);
+}
+
+/* On the palette's face the sub line and the icon take its ink (the muted night shades don't read on gold). */
+.radio-card[data-checked] :is(.radio-card__sub, .radio-card__icon) {
+  color: inherit;
+}
+
+.radio-card[data-checked] .radio-card__sub:not([data-note]) {
+  opacity: 0.8;
 }
 
 /* The radio: an inset ring; checked, the palette's dot inside it, outlined in ink. */

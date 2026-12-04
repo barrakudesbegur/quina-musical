@@ -17,6 +17,8 @@
   --summary-bar-disc: 2.125rem;
   --summary-bar-icon: 1.5rem;
   --summary-bar-gap: var(--space-3);
+  /* the outline's outer half (4 px stroke) and the 3 px drop, with a pixel to spare */
+  --summary-bar-label-bleed: 4px;
   --summary-bar-in: 360ms;
 }
 
@@ -73,8 +75,15 @@
   --rolling-number-size: 1em;
 }
 
+/* A long label ends in an ellipsis, which needs a clip; the clip box reaches past the letters by the outline's half
+   (the stroke is painted under the fill, half of it outside each letter) and by the ink drop under them, so the first
+   letter's left outline and the drop are never cut (4 Dec, the user: "the left of the Cistella text is cut"). */
 .summary-bar__label {
   min-width: 0;
+  margin-block: calc(-1 * var(--summary-bar-label-bleed));
+  margin-inline: calc(-1 * var(--summary-bar-label-bleed));
+  padding-block: var(--summary-bar-label-bleed);
+  padding-inline: var(--summary-bar-label-bleed);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

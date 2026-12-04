@@ -112,12 +112,16 @@
   transition-duration: var(--dialog-backdrop-in);
 }
 
+/* The entry's starting styles carry the open styles' own selectors: a starting rule cascades like any other, so a
+   less specific one (`.dialog[open]`) lost to `.dialog[open]:not([data-state='closing'])` and the dialog appeared at
+   once, with no fade or scale (4 Dec, the user: "the Qui ven dialog has no open animation, only close"). They come
+   after the open styles, so at equal specificity they win for the first frame. */
 @starting-style {
-  .dialog[open] {
+  .dialog[open]:not([data-state='closing']) {
     opacity: 0;
   }
 
-  .dialog[open]::backdrop {
+  .dialog[open]:not([data-state='closing'])::backdrop {
     opacity: 0;
   }
 }
@@ -133,7 +137,7 @@
   }
 
   @starting-style {
-    :where([data-density='console'], [data-density='projector'], [data-motion='full']) .dialog[open] {
+    :where([data-density='console'], [data-density='projector'], [data-motion='full']) .dialog[open]:not([data-state='closing']) {
       scale: var(--dialog-from);
     }
   }
