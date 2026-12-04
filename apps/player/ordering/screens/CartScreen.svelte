@@ -595,7 +595,11 @@
     .cart-screen__lines {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-1);
+    }
+
+    /* A thin rule between the lines (the user's (b): one row each, no whitespace to tell them apart). */
+    .cart-screen__line + .cart-screen__line {
+      border-block-start: 2px solid var(--color-divider);
     }
 
     .cart-screen__section {

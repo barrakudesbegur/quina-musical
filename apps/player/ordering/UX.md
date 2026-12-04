@@ -525,6 +525,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 
 ### 4.5 The bar drawer · Cistella (cart and checkout)
 
+**The lines, the user's pick (b), 4 Dec** ("One row, tap the item to change it", after "the cistella items are wrong. they are too high and too much whitespace"; the options page https://claude.ai/artifact/NpMrX28ua8jEwMLKD4Gtyb): one row of about 55 px per line, a thin rule between them: the sticker (36 px), the line name with the «18» sign on an alcohol line and a small gold pencil on a line with choices, the generic name and the other picks (and the note) faded under it in one line; then the stepper (its − at 1 is the bin) and the line's total, whole, at the end. **Tapping the item** (sticker, name, pencil: one button, «Canvia Estrella») opens its product page; a line with nothing to choose (Aigua) is plain words. The name keeps two lines at most, the sign and the pencil after its last word, then an ellipsis (one line cut «Estrella» to «Est…» at 360 px, where the name has about 80 px). The ✎ button of 4 Dec is gone. It replaces the next paragraph's lines.
+
 **4 Dec (the user's review of the test game), in page order:** each line has its name with the generic name faded under it («Estrella» / «Birra»), the total bigger, and ✎ beside the stepper (no «Canvia» link); under the lines «Total», «IVA inclòs» quieter, and «Qui ven i condicions» (a drawer with comandes's legal texts, `GET …/legal`); «Com t'ho donem?» is two cards side by side with stickers; «On et trobem?» holds the location line under both (no indent, no kicker); «Com et cridem? · opcional» reads as a section title; «Com pagues?» is one slim row of cards (the brands' marks, «Targeta», «En rebre-ho» with banknote-coin), a caption under it; only the methods known to work are drawn (a wallet that doesn't work here leaves no trace, the user: "the user should nt event know it is an option if he doesnt get it"). The footer is only the button, over a fade, never scrolling: its label always says the amount (blocked: why, with the action and amount under it; a wallet: the amount beside Stripe's button), but once the order is on its way. A wrong card scrolls to the card form and focuses it (`card-fix`). Where this section says otherwise, this wins.
 
 ```
@@ -532,10 +534,10 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ━━━━                           ‹  ✕  │
 │ CISTELLA                             │
 │ ┌──────────────────────────────────┐ │
-│ │[🍺] Estrella         ( − 2 + ) 5,00 €│
-│ │[🍹] Combinat de rom · Red Bull  8,00 €│  ← the line name, quiet what it doesn't say
-│ │     «sense gel»        ( − 1 + )   │ │
-│ │     Canvia                         │ │
+│ │[🍺] Estrella 🔞 ✎     ( − 2 + ) 5,00 €│  ← one row; the item (sticker, name, ✎) is a button
+│ │     Birra                          │ │     that opens the product page
+│ │[🍹] Vodka Red Bull 🔞 ✎ (🗑 1 + ) 6,00 €│  ← the line name, quiet what it doesn't say
+│ │     Combinat · «sense gel»         │ │
 │ │[🎫] Cartró normal · Des de la Quina 4│  ← carried on past a Quina: orange edge,
 │ │            ~~7,50 €~~ 6,00 € (−1+)│ │     the wash (`card-carried-on`), the note
 │ │  El teu cartró ara és des de la    │ │

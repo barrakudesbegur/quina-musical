@@ -34,6 +34,7 @@
   import ConsolePace from './sections/ConsolePace.svelte';
   import OrderingSection from './sections/Ordering.svelte';
   import OrderingChoicesSection from './sections/OrderingChoices.svelte';
+  import OrderingCartLinesSection from './sections/OrderingCartLines.svelte';
   import OrderingMapSection from './sections/OrderingMap.svelte';
   import OrderingShellSection from './sections/OrderingShell.svelte';
 
@@ -314,6 +315,7 @@
   {#if phone}<NoticesSection {cell} />{/if}
   {#if phone}<OrderingSection {cell} />{/if}
   {#if phone}<OrderingChoicesSection {cell} />{/if}
+  {#if phone}<OrderingCartLinesSection {cell} />{/if}
   {#if phone}<OrderingShellSection {cell} />{/if}
   {#if phone}<OrderingMapSection {cell} />{/if}
   <StatusSections {density} />
