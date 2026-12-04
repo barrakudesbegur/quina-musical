@@ -71,6 +71,45 @@ export const EVENT_FEEDBACK: Readonly<Record<PillEvent, { readonly cue: OrderCue
   expired: { cue: 'orderExpired', haptic: 'expired' },
 });
 
+/**
+ * What the pill does for each event (UX.md § 5.2's ladder; the user, 4 Dec: "when order changes state … we should have
+ * joyful, and meaningful animations … not all state changes require so much atention, but we can show an effect anyways
+ * (the effect should end automatically if user is not required to do an action)"):
+ * - `burst`: confetti from the pill over the whole screen (motion/confetti-burst.ts): `big` for the two moments the
+ *   player waits for (a pickup all ready, all of it theirs), `small` for good news, none for bad news;
+ * - `motion`: the pill's own beat, `pop` (a springy swell, good news) or `shake` (a short no, bad news);
+ * - `shine`: a light sweeps across the fill once.
+ * Every effect ends by itself; what asks for the player (`beamsWhile`) keeps its light beams turning until they look.
+ */
+export interface PillEffect {
+  readonly burst: 'big' | 'small' | null;
+  readonly motion: 'pop' | 'shake';
+  readonly shine: boolean;
+}
+
+export const PILL_EFFECT: Readonly<Record<PillEvent, PillEffect>> = Object.freeze({
+  pickupReady: { burst: 'big', motion: 'pop', shine: true },
+  pickupPartReady: { burst: 'small', motion: 'pop', shine: true },
+  deliveryReady: { burst: 'small', motion: 'pop', shine: true },
+  onItsWay: { burst: 'small', motion: 'pop', shine: true },
+  brought: { burst: null, motion: 'pop', shine: true },
+  partHandedOver: { burst: 'small', motion: 'pop', shine: false },
+  handedOver: { burst: 'big', motion: 'pop', shine: true },
+  backToMaking: { burst: null, motion: 'shake', shine: false },
+  cancelled: { burst: null, motion: 'shake', shine: false },
+  expired: { burst: null, motion: 'shake', shine: false },
+});
+
+/**
+ * The attention alerts that call the player to the bar: while one waits, light beams turn behind the pill (the Quina
+ * celebration's rays) and a small puff of confetti leaves it every PUFF_EVERY_MS, until they look. The bar's cancel asks
+ * for them too, but it's bad news: no beams.
+ */
+export const beamsWhile = (event: PillEvent): boolean => event === 'pickupReady' || event === 'pickupPartReady';
+
+/** How often a waiting pickup's pill puffs confetti (while its beams turn). */
+export const PUFF_EVERY_MS = 4000;
+
 /** How long an info alert stays open before it folds (UX.md § 5.2: shorter than the 4 s it was before 3 Dec). */
 export const INFO_MS = 3000;
 

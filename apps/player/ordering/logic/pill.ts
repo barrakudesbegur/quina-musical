@@ -1,12 +1,14 @@
 // The home's live order pill (UX.md § 5.2; research cards-and-pill.md › Question 2): the order's state between the
-// corners, in «+ Cartró»'s slot, the way a phone's live activity shows a delivery. Compact, it says the moment with a
-// sticker in a status ring, the number and one glyph, no words; for an order's event (logic/pill-alerts.ts) it opens
+// corners, in «+ Cartró»'s slot, the way a phone's live activity shows a delivery; it stays there over the drawers (the
+// user, 4 Dec: "The pill should not hide when a drawer is opened"). Compact, it says the moment with the sticker, a
+// short status word in the middle («En marxa», «A la barra!») and the number, on a solid fill that pans R3's stripes
+// while the order is on its way to the player (the user, 4 Dec: "a solid color pill and a animated bg, like the hold
+// buttons in console"); for an order's event (logic/pill-alerts.ts) it opens
 // into the alert, the same shape grown, with a headline and a sub-line: until the player looks when it asks for them (a
 // pickup ready, the bar's cancel), 3 s when it's news. Its words also make the drawers' banner, the status region's
 // sentence and the pill's accessible name. Which order it shows when there are several: the one to
 // act on first (logic/orders.ts actRank), with a «+1» for the rest. Pure; the words are strings-shell.ts's.
 import type { Illustration, Order } from '../../../../packages/comandes/index.ts';
-import type { IconName } from '../../../../packages/ui/components/types.ts';
 import { SHELL_O as O } from '../strings-shell.ts';
 import { orderProgress, type LineProgress, type LineStage, type OrderProgress } from './line-progress.ts';
 import { actRank, liveStateOf } from './orders.ts';
@@ -52,16 +54,14 @@ export const NO_ENDINGS: ReadonlyMap<string, PillEnded> = new Map();
 export const HANDED_OVER_MS = 3000;
 export const CANCELLED_MS = 60_000;
 
-/** The pill's fill (a palette): paper while made, green when something is ready or coming, slate when cancelled. */
-export type PillColor = 'snow' | 'green' | 'orange' | 'slate';
+/**
+ * The pill's fill (a palette), as the Order page's steps (actions.ts ORDER_STEPS): orange while it's to pay or being
+ * made, green when something is ready or coming and once it's all the player's, slate when cancelled.
+ */
+export type PillColor = 'green' | 'orange' | 'slate';
 
-/** One arc of the sticker's ring: `done` (ready or on its way: solid green) or `making` (running orange dashes). */
-export interface RingSegment {
-  readonly stage: 'done' | 'making';
-  /** Where it starts and ends round the circle, 0 … 1 clockwise from the top; gaps are left between segments. */
-  readonly from: number;
-  readonly to: number;
-}
+/** R3's on pattern over the fill (panning stripes) while the bar is working on it, or none. */
+export type PillPattern = 'stripes' | null;
 
 export interface PillView {
   readonly orderId: string;
@@ -71,16 +71,16 @@ export interface PillView {
   /** «23», or «!» while it awaits payment, «··» while a payment this phone confirmed waits for its number. */
   readonly number: string;
   readonly color: PillColor;
-  /** The one glyph after the number, or null. */
-  readonly glyph: IconName | null;
+  /** The fill's stripes while the order is on its way to the player (being made, ready to bring, on its way). */
+  readonly pattern: PillPattern;
+  /** The status word in the middle of the compact pill («En marxa», «A la barra!»): the moment in one or two words. */
+  readonly word: string;
   /** The sticker: the line the moment is about (the menu's own art), or null for the placeholder. */
   readonly sticker: Illustration | null;
   /** The sticker's key, for its tilt and its swap. */
   readonly stickerKey: string;
   /** A mark over the sticker: ✓ handed over, ✕ cancelled. */
   readonly mark: 'check' | 'close' | null;
-  /** The status ring, one segment per line still to come (in proportion from 5 lines up); empty: no ring. */
-  readonly ring: readonly RingSegment[];
   /** Its accessible name: the whole sentence, ending «Obre-la.». */
   readonly label: string;
 }
@@ -100,16 +100,23 @@ function numberOf(order: Order, paidHere: boolean): string {
 /** Who the order is to the screen reader: «Comanda 23», «La teva comanda». */
 const titleOf = (order: Order): string => (order.number === undefined ? O.pillTitlePending : O.pillTitle(order.number));
 
-/** What a moment looks like: the fill and the glyph (UX.md § 5.2's table). */
-export const PILL_LOOK: Readonly<Record<PillMoment, { readonly color: PillColor; readonly glyph: IconName | null }>> = Object.freeze({
-  toPay: { color: 'orange', glyph: null },
-  making: { color: 'snow', glyph: null },
-  readyPickup: { color: 'green', glyph: 'bell' },
-  readyDelivery: { color: 'green', glyph: 'table' },
-  onItsWay: { color: 'green', glyph: 'chevron-right' },
-  handedOver: { color: 'snow', glyph: 'check' },
-  cancelled: { color: 'slate', glyph: null },
+/**
+ * What a moment looks like (UX.md § 5.2's table): the fill, its stripes and the status word (it took the glyph's place
+ * at the end, 4 Dec). The stripes pan while the bar is on it and nothing waits for the player; a pickup ready waits for
+ * them, still, with the light beams behind it instead (OrderPill's attention look).
+ */
+export const PILL_LOOK: Readonly<Record<PillMoment, { readonly color: PillColor; readonly pattern: PillPattern; readonly word: string }>> = Object.freeze({
+  toPay: { color: 'orange', pattern: null, word: O.pillWordToPay },
+  making: { color: 'orange', pattern: 'stripes', word: O.pillWordMaking },
+  readyPickup: { color: 'green', pattern: null, word: O.pillWordPickup },
+  readyDelivery: { color: 'green', pattern: 'stripes', word: O.pillWordReady },
+  onItsWay: { color: 'green', pattern: 'stripes', word: O.pillWordOnItsWay },
+  handedOver: { color: 'green', pattern: null, word: O.pillWordAllYours },
+  cancelled: { color: 'slate', pattern: null, word: O.pillWordCancelled },
 });
+
+/** The status word: the moment's, an expiry's own («Caducada»). */
+const wordOf = (order: Order, moment: PillMoment): string => (moment === 'cancelled' && order.status === 'expired' ? O.pillWordExpired : PILL_LOOK[moment].word);
 
 /** The moment of an open order, or of one that just ended; null when there's nothing to show. */
 export function pillMoment(order: Order, ending: PillEnding | null = null): PillMoment | null {
@@ -158,39 +165,6 @@ function stickerLine(progress: OrderProgress, moment: PillMoment): LineProgress 
   const at = stage === null ? [] : linesAt(progress, stage);
   return at[0] ?? shownLines(progress)[0] ?? null;
 }
-
-/** The gap between two ring segments, as a share of the circle (uniform, the DS rule). */
-const RING_GAP = 0.04;
-/** From this many lines the ring has one segment per stage, sized by its lines, instead of one per line. */
-const RING_PROPORTIONAL_FROM = 5;
-
-/**
- * The ring round the sticker: one segment per line still to come (ready or on its way: `done`; being made: `making`),
- * in the screens' order (what's coming first, then what's made); one full ring when they're all at the same stage;
- * from 5 lines up, one segment per stage, in proportion to its lines. Nothing to come (handed over, cancelled, unpaid):
- * no ring.
- */
-export function ringOf(progress: OrderProgress): RingSegment[] {
-  const toCome = (['onItsWay', 'ready', 'making'] as const).flatMap((stage) => linesAt(progress, stage).map((): RingSegment['stage'] => (stage === 'making' ? 'making' : 'done')));
-  if (toCome.length === 0) return [];
-  if (toCome.every((stage) => stage === toCome[0])) return [{ stage: toCome[0] ?? 'making', from: 0, to: 1 }];
-  const runs: { stage: RingSegment['stage']; weight: number }[] =
-    toCome.length >= RING_PROPORTIONAL_FROM
-      ? (['done', 'making'] as const).map((stage) => ({ stage, weight: toCome.filter((s) => s === stage).length })).filter((run) => run.weight > 0)
-      : toCome.map((stage) => ({ stage, weight: 1 }));
-  const total = runs.reduce((sum, run) => sum + run.weight, 0);
-  const free = 1 - RING_GAP * runs.length;
-  const segments: RingSegment[] = [];
-  let at = RING_GAP / 2;
-  for (const run of runs) {
-    const length = (free * run.weight) / total;
-    segments.push({ stage: run.stage, from: round(at), to: round(at + length) });
-    at += length + RING_GAP;
-  }
-  return segments;
-}
-
-const round = (n: number): number => Math.round(n * 1e4) / 1e4;
 
 /**
  * Where it's brought: «Arriba a la taula B3», or «Arriba ara» for a place typed in; for a pickup a member brings instead
@@ -338,19 +312,19 @@ export function pillView(order: Order, options: { readonly ending?: PillEnding |
   const stage = stageOf(moment);
   const part = (stage === 'ready' || stage === 'onItsWay') && progress.partial;
   const paidHere = options.paidHere === true && moment === 'toPay';
+  // A payment this phone confirmed is being made as far as the player knows (the number comes with comandes's word).
+  const shown = paidHere ? PILL_LOOK.making : look;
   return {
     orderId: order.id,
-    // A payment this phone confirmed is being made as far as the player knows (the number comes with comandes's word).
     moment: paidHere ? 'making' : moment,
     part,
     number: numberOf(order, paidHere),
-    color: paidHere ? PILL_LOOK.making.color : look.color,
-    glyph: look.glyph,
+    color: shown.color,
+    pattern: shown.pattern,
+    word: paidHere ? PILL_LOOK.making.word : wordOf(order, moment),
     sticker: line?.line.kind === 'menuEntry' ? (line.line.illustration ?? null) : null,
     stickerKey: line?.lineId ?? order.id,
     mark: moment === 'handedOver' ? 'check' : moment === 'cancelled' ? 'close' : null,
-    // Paid on this phone, comandes's word on its way: nothing is made yet, but it's as good as being made.
-    ring: paidHere ? [{ stage: 'making', from: 0, to: 1 }] : moment === 'handedOver' || moment === 'cancelled' || moment === 'toPay' ? [] : ringOf(progress),
     label: labelOf(order, paidHere ? 'making' : moment, progress),
   };
 }
@@ -401,27 +375,3 @@ export function pillSentence(order: Order, news: PillNews): string {
 
 /** The «+1» disc's name. */
 export const moreLabel = (more: number): string => O.pillMore(more);
-
-/** The drawers' banner (UX.md § 5.2): the sticker in its ring, its two lines and its link's name. */
-export interface BannerView {
-  readonly view: PillView;
-  /** «Comanda 23 · Llest: Birra» (a cancel's headline already names it). */
-  readonly title: string;
-  readonly sub: string;
-  /** «Veure ›»'s name: «Veure la comanda 23». */
-  readonly link: string;
-}
-
-/** The banner for an order ready or on its way (the store's `readyNotice`), or null when it has nothing to say. */
-export function bannerView(order: Order): BannerView | null {
-  const view = pillView(order);
-  const news = view === null ? null : pillNews(order, view.moment);
-  if (view === null || news === null) return null;
-  const title = titleOf(order);
-  return {
-    view,
-    title: news.headline.startsWith(title) ? news.headline : O.bannerTitle(title, news.headline),
-    sub: news.sub,
-    link: order.number === undefined ? O.bannerSeePending : O.bannerSee(order.number),
-  };
-}

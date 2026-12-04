@@ -143,9 +143,9 @@
     kick++;
   }
 
-  // ---- the sheet's banner, the notices
+  // ---- the sheet out of the bottom's centre with a floor, the notices
   let sheetOpen = $state(false);
-  let bannerOn = $state(false);
+  let floorOn = $state(true);
   let noticeOn = $state(true);
 </script>
 
@@ -412,10 +412,10 @@
     wiggles (corner-ready). Without a badge it is the corner it always was.
   </p>
 
-  <h3>C3 · Sheet, changed: the banner slot · E4 · Notice: notice-drop</h3>
+  <h3>C3 · Sheet, changed: out of the bottom’s centre, and a floor · E4 · Notice: notice-drop</h3>
   <div class="ds-gallery__grid">
     {#snippet sh()}<Button color="navy" size="s" label="Obre el calaix" onclick={() => (sheetOpen = true)} />{/snippet}
-    {@render cell('the banner sits under the title bar, above the content, and never scrolls; it slides down out of the bar (ready-pill) and back up under it (out:tuckUp)', sh)}
+    {@render cell('origin="center": it grows out of the bottom’s centre (the order pill opens the bar drawer, drawer-open); --sheet-floor keeps the bottom clear of the content and the footer’s controls for the pill floating there', sh)}
     {#snippet no()}
       <div class="ds-ordering__stack">
         {#if noticeOn}
@@ -431,10 +431,10 @@
     {@render cell('notices marked data-anim="notice-drop" drop in from 12 px above; out:liftAway takes them back up', no)}
   </div>
 
-  {#snippet readyBanner()}<Button color="green" size="m" floating icon="check" label="La 23 és llesta!" sub="Passa a la barra" />{/snippet}
+  {#snippet sheetFooter()}<Button color="green" size="m" label="Demana i paga" />{/snippet}
   {#if sheetOpen}
-    <Sheet title="Barra" closeLabel="Tanca" banner={bannerOn ? readyBanner : undefined} onclose={() => (sheetOpen = false)}>
-      <Button color="grey" size="xs" label={bannerOn ? 'Treu el bàner' : 'Posa el bàner'} onclick={() => (bannerOn = !bannerOn)} />
+    <Sheet title="Barra" closeLabel="Tanca" origin="center" footer={sheetFooter} style={floorOn ? '--sheet-floor: 5.5rem' : undefined} onclose={() => (sheetOpen = false)}>
+      <Button color="grey" size="xs" label={floorOn ? 'Sense terra' : 'Amb terra'} onclick={() => (floorOn = !floorOn)} />
       {#each ['Cartrons', 'Begudes', 'Cerveses', 'Menjar'] as name (name)}<p class="ds-ordering__filler">{name}</p>{/each}
     </Sheet>
   {/if}

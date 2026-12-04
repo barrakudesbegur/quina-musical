@@ -18,6 +18,13 @@ import { AlertRinger } from './ringer.ts';
 
 type Timer = ReturnType<typeof setTimeout>;
 
+/** An event played on the pill: whose, which, and a count, so its effect plays once. */
+export interface PlayedEvent {
+  readonly key: number;
+  readonly orderId: string;
+  readonly event: PillEvent;
+}
+
 /** What the pill's alert needs from the app: the beat (its sound and buzz), the game's quiet, the page hidden. */
 export interface PillHooks {
   readonly beat: (alert: PillAlert) => void;
@@ -44,6 +51,8 @@ export class OrderPillState {
   news = $state('');
   /** The open attention alert's sound and buzz still repeat (its ring pulses). */
   ringing = $state(false);
+  /** The last event played on the pill (its effect: logic/pill-alerts.ts PILL_EFFECT), or null; `key` counts them. */
+  played = $state.raw<PlayedEvent | null>(null);
 
   /** The alert open on the pill: the oldest attention alert, else the info one, else null (compact). */
   readonly open: PillAlert | null = $derived(this.attention[0] ?? this.info);
@@ -125,6 +134,11 @@ export class OrderPillState {
     this.attention = [];
     this.follow(false);
     for (const orderId of seen) if (this.endings.get(orderId)?.kind === 'cancelled') this.forget(orderId);
+  }
+
+  /** An event's beat plays on the pill now (with its sound and buzz: PlayerApp.alertPill), whether it opens or not. */
+  play(orderId: string, event: PillEvent): void {
+    this.played = { key: (this.played?.key ?? 0) + 1, orderId, event };
   }
 
   /** An info alert folds at once (a scroll of the home, a drawer opening); an attention alert stays. */

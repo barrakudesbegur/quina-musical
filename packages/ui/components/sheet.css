@@ -139,7 +139,7 @@
     translate: var(--sheet-from);
   }
 
-  .sheet[open]:is([data-origin='left'], [data-origin='right']) {
+  .sheet[open]:is([data-origin='left'], [data-origin='right'], [data-origin='center']) {
     translate: 0;
     scale: 0.2;
     opacity: 0;
@@ -164,6 +164,11 @@
   transform-origin: 100% 100%;
 }
 
+/* Out of the bottom's centre (the phone's order pill sits there). */
+.sheet[data-origin='center'] {
+  transform-origin: 50% 100%;
+}
+
 /* ---- motion: moving things only with motion allowed (D209; the phone also needs data-motion="full") ------------ */
 @media (prefers-reduced-motion: no-preference) {
   :where([data-density='console'], [data-density='projector'], [data-motion='full']) .sheet {
@@ -179,8 +184,8 @@
     transition-timing-function: var(--ease-out);
   }
 
-  /* Out of its corner: scale 0.2 → 1, fading in over its first third. */
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .sheet[open]:not([data-state='closing']):is([data-origin='left'], [data-origin='right']) {
+  /* Out of its corner (or the bottom's centre): scale 0.2 → 1, fading in over its first third. */
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .sheet[open]:not([data-state='closing']):is([data-origin='left'], [data-origin='right'], [data-origin='center']) {
     transition-duration: var(--sheet-grow), var(--sheet-grow), calc(var(--sheet-grow) / 3), 0s, 0s;
   }
 
@@ -332,40 +337,6 @@
   background: var(--sheet-corner-bg);
 }
 
-/* ---- the banner (ordering's ready banner, UX.md § 5.2): under the title bar, never scrolling -------------------
-   It slides down out of the title bar (`ready-pill` in a drawer), so while it shows the bar is drawn over it in the
-   sheet's own colour; without a banner the bar stays as it was. Reduced motion: it fades in. */
-.sheet:has(> .sheet__banner) > .sheet__bar {
-  z-index: 1;
-  background: var(--sheet-bg);
-}
-
-.sheet__banner {
-  position: relative;
-  flex: none;
-  display: grid;
-  padding: 0 var(--space-4) var(--space-3);
-  animation: sheet-banner-fade 160ms var(--ease-out) backwards;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .sheet__banner {
-    animation: sheet-banner-in var(--sheet-banner-in, 360ms) var(--ease-bounce) backwards;
-  }
-}
-
-@keyframes sheet-banner-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes sheet-banner-in {
-  from {
-    translate: 0 -100%;
-  }
-}
-
 /* ---- the content: it scrolls, never the page under it ---------------------------------------------------------- */
 .sheet__body {
   flex: 1;
@@ -377,10 +348,10 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-4);
-  padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-4) calc(var(--space-5) + max(env(safe-area-inset-bottom, 0px), var(--sheet-floor, 0px)));
 }
 
-/* With a footer under it, the footer keeps the safe area clear instead. */
+/* With a footer under it, the footer keeps the safe area (and the floor) clear instead. */
 .sheet__body:has(+ .sheet__footer) {
   padding-bottom: var(--space-5);
 }
@@ -388,7 +359,7 @@
 /* The sticky footer (D188's «Desar»): pinned to the sheet's bottom on its own strip, the content scrolling above. */
 .sheet__footer {
   flex: none;
-  padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-3) var(--space-4) calc(var(--space-4) + max(env(safe-area-inset-bottom, 0px), var(--sheet-floor, 0px)));
   border-top: 2px solid rgb(255 255 255 / 0.08);
   background: var(--sheet-bg);
 }

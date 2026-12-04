@@ -13,7 +13,10 @@ import { HAPTIC_PATTERNS } from '../../../../../player/ordering/haptics.ts';
 import {
   ALERT_KIND,
   EVENT_FEEDBACK,
+  PILL_EFFECT,
   PILL_EVENTS,
+  PUFF_EVERY_MS,
+  beamsWhile,
   infoAfterAttention,
   nextRepeatAt,
   pillEventOf,
@@ -192,6 +195,31 @@ test('never while the page is hidden; once more when it shows again', (context) 
   run(context, 60_000);
   assert.equal(beats.length, after + 1, 'and nothing after');
   ringer.stop();
+});
+
+// The ladder of effects (UX.md § 5.2; the user, 4 Dec: "joyful, and meaningful animations … not all state ganges require
+// so much atention, but we can show an effect anyways (the effect should end automatically if user is not required to
+// do an action)").
+test('each event its own effect on the pill: confetti only for good news, the big burst for the two moments a player waits for; beams only while a pickup waits', () => {
+  assert.deepEqual(
+    PILL_EVENTS.filter((event) => PILL_EFFECT[event].burst === 'big'),
+    ['pickupReady', 'handedOver'],
+    'the big burst: all of it waiting at the bar, all of it theirs',
+  );
+  for (const event of ['backToMaking', 'cancelled', 'expired'] as const) {
+    assert.deepEqual([PILL_EFFECT[event].burst, PILL_EFFECT[event].motion], [null, 'shake'], `${event}: bad news shakes, no confetti`);
+  }
+  assert.deepEqual(PILL_EVENTS.filter(beamsWhile), ['pickupReady', 'pickupPartReady'], 'the beams turn only while the player has to go to the bar');
+  for (const event of PILL_EVENTS.filter(beamsWhile)) assert.equal(ALERT_KIND[event], 'attention', `${event}: the beams last until the player looks, as its alert does`);
+  assert.equal(beamsWhile('cancelled'), false, 'the bar’s cancel asks for the player too, but it is bad news: no beams');
+  assert.ok(PUFF_EVERY_MS >= 3000, 'a puff now and then, not a stream');
+});
+
+test('the pill plays each event once (its key counts), whatever opens', () => {
+  const pill = new OrderPillState();
+  pill.play('a', 'handedOver');
+  pill.play('a', 'onItsWay');
+  assert.deepEqual(pill.played, { key: 2, orderId: 'a', event: 'onItsWay' });
 });
 
 test('the pill: one at a time, the oldest first; looking stops the sound at once and folds it', (context) => {

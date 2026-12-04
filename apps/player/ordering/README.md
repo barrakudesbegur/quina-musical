@@ -39,9 +39,9 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `orders`, `ordersStatus`, `order(id)` | This phone's orders, newest first, live from the customer stream |
 | `openOrders`, `pastOrders` | «Ara» and «Abans» (an order being cancelled is already out of «Ara») |
 | `badge` | The corner's badge (`BarBadge`): only the cart's count (the live order pill owns the orders: `PlayerApp.livePill`) |
-| `readyNotice` | The newest ready (or on its way) order not opened since: the drawers' banner |
 | `placing` | The order being placed: `{ key, paymentChoice, totalCents, count, state: 'sending' \| 'reconnecting' }`, or null |
-| `cancelling`, `paidHere`, `seen` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it); the banner's notices seen (`noticeKey`: a newer part ready, or taken again, shows it again) |
+| `cancelling`, `paidHere` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it) |
+| `viewing` | The order whose page is on top of the bar drawer (BarDrawer sets it): a cancel or an expiry it shows plays there |
 | `busy` | Placing or paying (`setCheckoutBusy`): the app never reloads into an update then |
 | `publicStream`, `customerStream` | `connecting`, `live`, `retrying`, `stopped` or `closed` |
 
@@ -58,7 +58,6 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `payOrder(orderId)` | The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga»): `{ ok: true, payment }` or `{ ok: false, refusal: 'notSent' \| 'failed' }` |
 | `paymentSucceeded(orderId)` | Stripe confirmed: «Pagada ✓» at once (`paidHere`), the cart it came from emptied |
 | `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; comandes's `forbidden` (ready, or part handed over) is read again to say which; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'partlyHandedOver' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
-| `markSeen(orderId)` | The order's page shows it: its banner goes (BarDrawer does it for the top page) |
 | `setDestination(destination \| null)`, `savePlace(text)`, `arrive(raw)`, `loadTables()`, `openedPicker()` | The table map's pick, «Treu la taula» (null) and a typed place (as typed: `logic/place-saver.ts`); a table link (App does it); «Torna-ho a provar»; the picker opening (reads the tables if they're missing or stale) |
 | `refresh()`, `loadMenu()`, `loadOrders()` | Read again |
 | `onOrderChange(listener)` | Each order change `{ order, previous }` (stream, answer, reading): for the screens' moments |
@@ -73,7 +72,9 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 phone is that customer, since customer ids aren't secret; the token never goes to quina's cloud. `push.svelte.ts`
 (`pushFor(store)`) reads `store.customerId` and `store.customerProof`, so «Avisa'm» waits while the proof is null; when
 the cloud refuses the proof (403), it calls `refreshCustomerProof()` and sends the follow once more with the new one.
-A notification's `/26/?order=<id>` opens that order (App: the router's `order` route).
+A notification's `/26/?order=<id>` opens that order (App: the router's `order` route). Once «Avisa'm» is on (`settled`),
+the Order page lets its row go (4 Dec) and **Ajustos › Avisos** holds the switch: the same `pushFor(store)`, `start()`,
+then `offer`, `on`, `busy`, `failed` and `set(on)` from the switch's tap (push.svelte.ts's header).
 
 ## The bar drawer's screens (agents F, G and H fill them)
 
@@ -142,7 +143,7 @@ event's own cue and Android buzz, after the game's quiet window) is the app's (`
 `logic/pill-alerts.ts`: the event, attention or info, its sound and buzz, the ring's schedule, `stillAsks`,
 `seenInBar`), as are the live order pill between the corners (`components/OrderPill.svelte` over `logic/pill.ts` and
 `pill.svelte.ts`: the looks, the words, the pick, the alerts open, the ✓'s 3 s, the status region's sentence;
-`ringer.ts`: an attention alert's repeats) and the drawers' banner (`components/OrderBanner.svelte`); the Order page
+`ringer.ts`: an attention alert's repeats; it stays over the drawers, drawn by the top one, 4 Dec); the Order page
 animates its own steps and plays a cancel or an expiry it shows.
 
 ## The rest
@@ -184,14 +185,14 @@ animates its own steps and plays a cancel or an expiry it shows.
   the shorter doorbell). The Order page (UX.md § 4.7.1) reads `logic/parts-view.ts`:
   `partsView(order, nowMs, cardEntryIds)` → `{ status: { headline, sub }, missing, sections, removed, addCardLineId }`, or
   null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the stage
-  words and line names the page, the pill and the banner share are `logic/parts-words.ts` (`partName`, `namesOf`,
+  words and line names the page and the pill share are `logic/parts-words.ts` (`partName`, `namesOf`,
   `stageWord`: shell-safe, strings-shell's words).
 - **A pickup a member brings** (D497, comandes ADR 0014, 18b3e12): an open order whose handover is a delivery with
   `fromPickup`. `logic/parts-words.ts` `broughtOf(order)` → `{ to, missed }` (`missed`: packages/comandes
   `broughtAfterWaiting`, comandes's rule: something waited ready a minute before the switch), `broughtNote` («Te la
   portem a la taula B3», «No t'hem vist: te la portem a la taula B3») and `broughtWhere` (the alert's sub-line). The
   Order page's status line (`order-view.ts statusLine`) and its parts' sub-line (`parts-view.ts partsStatus`), «Ara»'s
-  card, the banner and the pill's name (`pill.ts`, in place of «T'ho portaran» / «Arriba a la taula B3») use them; the
+  card and the pill's alert and name (`pill.ts`, in place of «T'ho portaran» / «Arriba a la taula B3») use them; the
   switch is its own pill event, `brought` (`pill-alerts.ts pillEventOf`, info, the `pickupBrought` cue and buzz), also
   after a «Passa a la barra» it ended (`infoAfterAttention`). The push is the cloud's (`brought`, UX.md § 9).
 - **The cards' availability** (D403, D496): the cloud sends «Durant la quina» to the players only (`audience:
@@ -203,7 +204,7 @@ animates its own steps and plays a cancel or an expiry it shows.
   price label and the picks the name doesn't say, «Des de la Quina 3 · Fanta Taronja») and `oneLineOf` (both, «Cartró
   normal · Des de la Quina 3»), over packages/comandes/line-name.ts's `countedLineName` and `lineNameFor` («Falta 1
   Estrella»). The Order page (`orderLines`: `text`, `quiet`, `note`), «Ara»'s and «Abans»'s summaries
-  (`lineSummary`), the reorder strip (`orderSummary`), the parts' headlines, the pill's and the banner's names
+  (`lineSummary`), the reorder strip (`orderSummary`), the parts' headlines, the pill's names
   (`partName`, `namesOf`: «Llest: Estrelles») and the wallet's sheet use them. The Cistella names a line as comandes will
   (`priceLine`'s `lineName` and `otherPicks`: `checkout.ts` `lineName`, `lineQuiet`, `lineDetails` for the note).
 - **Price labels** (comandes ADR 0013): a card entry's `priceLabel` («Des de la Quina 3», set by the cloud with its

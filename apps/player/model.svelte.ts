@@ -56,11 +56,11 @@ import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
 import type { BarTarget } from './ordering/logic/bar-nav.ts';
-import { ALERT_KIND, EVENT_FEEDBACK, infoAfterAttention, opensPill, pillEventOf, seenInBar, undoneLines, type PillEvent } from './ordering/logic/pill-alerts.ts';
-import { attentionLabel, eventNews, pickPill, pillView, type PillNews, type PillView } from './ordering/logic/pill.ts';
+import { ALERT_KIND, EVENT_FEEDBACK, beamsWhile, infoAfterAttention, opensPill, pillEventOf, seenInBar, undoneLines, type PillEvent } from './ordering/logic/pill-alerts.ts';
+import { PILL_LOOK, attentionLabel, eventNews, pickPill, pillView, type PillNews, type PillView } from './ordering/logic/pill.ts';
 import type { DestinationPort, OrderChange } from './ordering/model.svelte.ts';
 import type { OrderingHost } from './ordering/screens/types.ts';
-import { OrderPillState } from './ordering/pill.svelte.ts';
+import { OrderPillState, type PlayedEvent } from './ordering/pill.svelte.ts';
 import { OrderingShell } from './ordering/shell.svelte.ts';
 import { SHELL_O as O } from './ordering/strings-shell.ts';
 
@@ -109,15 +109,14 @@ export interface LivePill {
   readonly waiting: number;
   /** Its sound and buzz still repeat: the ring pulses. */
   readonly ringing: boolean;
+  /** A pickup ready waits for the player: the light beams turn behind the pill (logic/pill-alerts.ts beamsWhile). */
+  readonly beams: boolean;
+  /** The last event played on this order, for its effect (PILL_EFFECT), or null. */
+  readonly played: PlayedEvent | null;
 }
 
 /** The events whose new look waits for the game's quiet with their alert (`readyHeld`). */
 const HELD_EVENTS: ReadonlySet<PillEvent> = new Set<PillEvent>(['pickupReady', 'pickupPartReady', 'deliveryReady', 'onItsWay']);
-/**
- * An alert that came while the drawers were still sliding away (the app drops a drawer from its stack once its leave
- * has run) plays as they go: a drawer closed this soon after it still counts as leaving.
- */
-const ALERT_AFTER_DRAWER_MS = 1500;
 
 /** A toast: its words, and the identity of the card it is about (its icon), if any. */
 export interface ToastNote {
@@ -282,7 +281,8 @@ export class PlayerApp {
     const news = !held && alert !== null && alert.orderId === order.id ? eventNews(order, alert.event, alert.lines) : null;
     const sticky = news !== null && this.pill.sticky;
     const waiting = sticky ? this.pill.waiting : 0;
-    const shown: PillView = held ? { ...view, moment: 'making', color: 'snow', glyph: null } : view;
+    const making = PILL_LOOK.making;
+    const shown: PillView = held ? { ...view, moment: 'making', color: making.color, pattern: making.pattern, word: making.word } : view;
     return {
       view: sticky ? { ...shown, label: attentionLabel(order, news, waiting) } : shown,
       news,
@@ -290,6 +290,8 @@ export class PlayerApp {
       sticky,
       waiting,
       ringing: sticky && this.pill.ringing,
+      beams: sticky && alert !== null && beamsWhile(alert.event),
+      played: this.pill.played?.orderId === order.id ? this.pill.played : null,
     };
   });
   /** Root data-state: what the whole screen is in. */
@@ -314,8 +316,6 @@ export class PlayerApp {
   /** Ordering from the bar (D401): the config, the store once it's on, the bar drawer's pages. */
   readonly ordering: OrderingShell;
   private ribbonChangedAtMs: number | null = null;
-  /** The pill's info alert held back by a drawer that was open (or leaving) when it came: its order, its event, when. */
-  private pendingAlert: { readonly orderId: string; readonly event: PillEvent; readonly lines: readonly string[]; readonly atMs: number } | null = null;
 
   constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), songs = new SongPush(edition), ordering, cardPricesUrl = null }: PlayerAppOptions) {
     const prices: CardPricesFeed | null = cardPricesUrl === null ? null : new CardPricesFeed(cardPricesUrl, PLAYER_CONFIG.cardPrices, () => (this.cardPrices = prices?.prices ?? null));
@@ -466,10 +466,11 @@ export class PlayerApp {
 
   /**
    * The bar drawer, on `target` (the corner: Comandes while an order is open, else Menú). Open already (a push, the
-   * ready pill), the drawers over it close and it goes there; from another drawer (the pill's banner), the stack
-   * closes and the bar drawer opens.
+   * pill tapped over it), the drawers over it close and it goes there; from another drawer (the pill over it), the stack
+   * closes and the bar drawer opens. `from` is where it grows out of: the corner, or the pill at the bottom's centre
+   * (the user, 4 Dec: "it should come from the bottom center … because of the pill position").
    */
-  openBar(target: BarTarget = { kind: 'auto' }): void {
+  openBar(target: BarTarget = { kind: 'auto' }, from: 'corner' | 'pill' = 'corner'): void {
     if (!this.ordering.store) return;
     // Opened: a cancel on the pill has been seen, and its alert ends.
     if (target.kind === 'order') this.pill.forget(target.orderId);
@@ -483,7 +484,7 @@ export class PlayerApp {
     }
     this.ordering.navigate(target, true);
     if (this.drawers.length) this.drawers = [];
-    this.open({ kind: 'bar' });
+    this.open(from === 'pill' ? { kind: 'bar', from } : { kind: 'bar' });
   }
 
   /** Info's tab on screen: the next opening goes back to it (logic/drawers.ts readInfoTab). */
@@ -598,10 +599,9 @@ export class PlayerApp {
   }
 
   /**
-   * The beat of an order's event: its sound and buzz, and the pill's alert. An attention alert opens whatever is on
-   * screen (the pill isn't drawn over a drawer, whose banner says it, but it waits there for the player). An info alert
-   * only on the home: with a drawer still there it waits, and if the drawers go within ALERT_AFTER_DRAWER_MS (they were
-   * leaving) it plays then.
+   * The beat of an order's event: its sound and buzz, its effect on the pill (`played`: PILL_EFFECT), and the pill's
+   * alert, over whatever is on screen: the pill stays over the drawers (the user, 4 Dec), compact there, so the alert's
+   * words open on the home only (App.svelte) while its effect, sound and buzz play everywhere.
    */
   private alertPill(orderId: string, event: PillEvent, lines: readonly string[] = []): void {
     const order = this.ordering.store?.order(orderId) ?? this.pill.endings.get(orderId)?.order;
@@ -610,21 +610,10 @@ export class PlayerApp {
       if (ALERT_KIND[event] === 'attention') this.pill.raise(order, event, false);
       return;
     }
-    if (this.pendingAlert?.orderId !== orderId || this.pendingAlert.event !== event) this.orderBeat(event);
+    this.orderBeat(event);
+    this.pill.play(orderId, event);
     if (!opensPill(event)) return;
-    if (ALERT_KIND[event] === 'info' && this.drawers.length > 0) {
-      this.pendingAlert = { orderId, event, lines, atMs: Date.now() };
-      return;
-    }
-    this.pendingAlert = null;
     this.pill.raise(order, event, true, lines);
-  }
-
-  /** The drawers are gone: an info alert they held back a moment ago opens now (its sound has played). */
-  private drawersGone(): void {
-    const pending = this.pendingAlert;
-    if (pending !== null && Date.now() - pending.atMs <= ALERT_AFTER_DRAWER_MS) this.alertPill(pending.orderId, pending.event, pending.lines);
-    this.pendingAlert = null;
   }
 
   /** Runs `then` once the game is quiet (UX.md § 5.4), or after MOMENT_PATIENCE_MS anyway. */
@@ -659,7 +648,7 @@ export class PlayerApp {
   open(drawer: Drawer): void {
     // The trigger played its press (its release gives way): the drawer's own sound as it starts to move.
     touchRelease('drawerOpen');
-    // The pill never shows over a drawer: its alert folds (the drawer's banner says it).
+    // The pill stays over the drawer, compact (the user, 4 Dec): an info alert open on the home folds.
     this.pill.fold();
     this.drawers = pushDrawer(this.drawers, drawer);
   }
@@ -667,7 +656,6 @@ export class PlayerApp {
   /** Close the top drawer ("‹", the back gesture, a swipe down): the one under it comes back. */
   closeTop(): void {
     this.drawers = popDrawer(this.drawers);
-    if (this.drawers.length === 0) this.drawersGone();
   }
 
   setPadTyping(typing: boolean): void {
@@ -677,7 +665,6 @@ export class PlayerApp {
   /** Close every drawer (✕ on a stacked drawer): back to the home screen. */
   closeAll(): void {
     this.drawers = [];
-    this.drawersGone();
   }
 
   /** Move a card in the player's list (Ajustos, the grip): the home screen shows them in this order. */

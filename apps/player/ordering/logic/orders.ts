@@ -126,32 +126,6 @@ export function orderMoment(order: Order, previous: Order | null): 'ready' | 'on
 }
 
 /**
- * What the ready pill tells about an open order, as a key the player marks seen by opening it (`seen`): its live state
- * and the moment it reached it (the newest part ready, or when it was taken), so a later part ready shows the pill
- * again. Null when the pill has nothing to say (not ready, not on its way).
- */
-export function noticeKey(order: Order): string | null {
-  const state = liveStateOf(order);
-  if (state === 'onItsWay') return `${order.id}:onItsWay:${latestTakenAt(order) ?? ''}`;
-  if (state === 'ready') return `${order.id}:ready:${latestReadyAt(order) ?? ''}`;
-  return null;
-}
-
-/**
- * The newest «ready» of any line made ready so far, handed over ones included: a part newly ready moves it forward,
- * and a part handed over never moves it back (so the pill doesn't come back for a part the player already saw).
- */
-function latestReadyAt(order: Order): string | null {
-  let last: string | null = null;
-  for (const progress of orderProgress(order).lines) {
-    if (progress.state !== 'ready' && progress.state !== 'onItsWay' && progress.state !== 'withYou') continue;
-    const at = progress.line.readyAt ?? (progress.state === 'ready' ? progress.since : null);
-    if (at !== null && (last === null || at > last)) last = at;
-  }
-  return last ?? readyPartAt(order);
-}
-
-/**
  * A part handed over while more is still to come (comandes ADR 0010): the soft `cue` blip, the member standing there.
  * The last part (the order handed over whole) has no sound, as a whole order's handover never had.
  */

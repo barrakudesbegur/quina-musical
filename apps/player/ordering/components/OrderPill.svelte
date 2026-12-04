@@ -1,33 +1,53 @@
+<script lang="ts" module>
+  /**
+   * Whether a pill is on screen now, across its two places: the home's and the top drawer's (a drawer opening or closing
+   * moves it from one to the other without a new rise or a sink). Null while there's none.
+   */
+  let onScreenSince: number | null = null;
+  /** The last event played (its key): a pill drawn again in another place never plays it twice. */
+  let lastPlayed = 0;
+</script>
+
 <script lang="ts">
   // The live order pill (UX.md § 5.2; logic/pill.ts, logic/pill-alerts.ts): between the corners, in «+ Cartró»'s slot,
-  // while an order is live (it replaces «+ Cartró» until no order is: the user, 3 Dec). Compact, it is the order's moment
-  // at a glance, as wide and tall as the room between the corner discs allows (the user, 3 Dec: "too small, there's more
-  // space to use"): the line's sticker in its status ring at the start, the number in Londrina and one glyph at the end,
-  // coloured by the state, no words. For an order's event (`news`) the same shape grows upwards above the corners to the
-  // column's width with a headline and a sub-line (`order-pill-grow`): an alert that asks for the player (`sticky`: a
-  // pickup ready, the bar's cancel) stays open until they look, its ring pulsing while its sound repeats (`ringing`),
-  // with a «+1» on the sticker when more wait (`waiting`); news folds back by itself (`order-pill-fold`). A `<button>`
-  // named with the whole sentence that opens the order; with more orders open, a detached «+1» disc beside it opens
-  // Comandes.
+  // while an order is live (it replaces «+ Cartró» until no order is: the user, 3 Dec), and it stays there over the
+  // drawers (the user, 4 Dec: "The pill should not hide when a drawer is opened. it should stay there and keep
+  // updating"): `layer="drawer"` draws it inside the top drawer's modal sheet as a manual popover, in the top layer over
+  // the sheet and still taking taps, compact. Compact, it is the order's moment at a glance: the line's sticker on its
+  // paper disc at the start, a short status word in the middle («En marxa», «A la barra!»: the user, 4 Dec, "It is very
+  // empty in the center"), the number in Londrina at the end, on a solid fill in the moment's colour that pans R3's
+  // stripes while the bar works on it (the user, 4 Dec: "a solid color pill and a animated bg, like the hold buttons in
+  // console"). On the home, for an order's event (`news`), the same shape grows upwards above the corners to the column's
+  // width with a headline and a sub-line (`order-pill-grow`): an alert that asks for the player (`sticky`: a pickup
+  // ready, the bar's cancel) stays open until they look, its disc's halo pulsing while its sound repeats (`ringing`),
+  // with a «+1» on the sticker when more wait (`waiting`); news folds back by itself (`order-pill-fold`). Each event
+  // also plays its effect (`played`, PILL_EFFECT: confetti, a pop or a shake, a shine), and a pickup waiting at the bar
+  // turns the Quina celebration's light beams behind the pill, puffing confetti, until the player looks (`beams`). A
+  // `<button>` named with the whole sentence that opens the order; with more orders open, a detached «+1» disc beside it
+  // opens Comandes.
   //
-  // No layout shift, ever (the user's rule): the pill's box is anchored by its top-left (`left: 50%`, a fixed `top`),
-  // which never moves; it grows by its own width and height, and `translate` (never layout) centres it and lifts it,
-  // with the same easing so the two agree on every frame. Inside, every piece keeps one layout place and moves by
-  // `translate` and `scale` only: the disc, the number and its glyph. The words are laid out in their alert place from
-  // the start, unseen while compact (the pill clips them). Safari has no `interpolate-size`, so the sizes are fixed
-  // lengths: the compact one from the room between the corners, the alert's from the column.
+  // It rises from under the screen's bottom edge on a spring and sinks back under it (the user, 4 Dec: "the pill should
+  // slide up from the bottom of the screen. and to hide, same, slide under it. use a elastic easing"); nothing inside it
+  // moves as it comes. No layout shift, ever: it floats (fixed, or the top layer), its box anchored by its top-left
+  // (`left: 50%`, a fixed `top`), growing by its own width and height, `translate` centring and lifting it. Its 3D edge
+  // and drop are paint, never layout: the content is centred on the whole face (the user, 4 Dec: "that element should
+  // not be part of the layout").
   import { untrack } from 'svelte';
-  import { cubicIn } from 'svelte/easing';
+  import { cubicOut } from 'svelte/easing';
   import type { TransitionConfig } from 'svelte/transition';
-  import Icon from '../../../../packages/ui/icons/Icon.svelte';
-  import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
+  import type { BurstSize } from '../../../../packages/ui/motion/confetti-burst.ts';
+  import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
+  import { PILL_EFFECT, PUFF_EVERY_MS } from '../logic/pill-alerts.ts';
   import type { PillNews, PillView } from '../logic/pill.ts';
   import { moreLabel } from '../logic/pill.ts';
+  import type { PlayedEvent } from '../pill.svelte.ts';
   import PillSticker from './PillSticker.svelte';
 
   interface Props {
+    /** Where it's drawn: the home (fixed, under the drawers), or over the top drawer (in its sheet, as a popover). */
+    layer: 'home' | 'drawer';
     view: PillView;
-    /** The alert's words while it's open, else null (compact). */
+    /** The alert's words while it's open, else null (compact; always compact over a drawer). */
     news: PillNews | null;
     /** Other open orders: the «+1» disc (0: none). */
     more: number;
@@ -35,15 +55,21 @@
     sticky?: boolean;
     /** Alerts waiting behind the open one: a «+1» on the sticker (0: none). */
     waiting?: number;
-    /** The open alert's sound and buzz still repeat: its ring pulses. */
+    /** The open alert's sound and buzz still repeat: its halo pulses. */
     ringing?: boolean;
+    /** A pickup waits at the bar: the light beams turn behind the pill and confetti puffs from it until they look. */
+    beams?: boolean;
+    /** The last event played on this order (its effect plays once), or null. */
+    played?: PlayedEvent | null;
+    /** No order is live any more (the pill goes for good: it sinks), as opposed to moving between the home and a drawer. */
+    gone: () => boolean;
     onopen: () => void;
     onmore: () => void;
     /** The player scrolled the home while an info alert was open: fold it at once. */
     onfold: () => void;
   }
 
-  let { view, news, more, sticky = false, waiting = 0, ringing = false, onopen, onmore, onfold }: Props = $props();
+  let { layer, view, news, more, sticky = false, waiting = 0, ringing = false, beams = false, played = null, gone, onopen, onmore, onfold }: Props = $props();
 
   const expanded = $derived(news !== null);
   /** The last words shown, kept while the alert folds so they fade out instead of vanishing. */
@@ -52,11 +78,72 @@
     if (news !== null) words = news;
   });
 
+  let root: HTMLDivElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
-  /** The number and its glyph: their width places them at the pill's end (a fixed length to move by). */
+  /** The number's width: the alert's words are laid out to end before it (a fixed length, so they never re-wrap). */
   let trailingWidth = $state(0);
+  /** Bumped by an event with a shine: the light sweeps across the fill once. */
+  let shine = $state(0);
 
-  // Reduced motion: no resize; the pill fades in at its new size (160 ms), a crossfade with nothing moving.
+  /** Confetti from the pill over the whole screen; the library loads with the first burst (never in the first chunk). */
+  function burst(from: Element, size: BurstSize): void {
+    void import('../../../../packages/ui/motion/confetti-burst.ts').then(({ burstFrom }) => burstFrom(from, size));
+  }
+
+  /** The distance from the pill's place to just under the screen's bottom edge (its slide in and out). */
+  const UNDER = 'calc(100% + env(safe-area-inset-bottom, 0px) + 1.25rem + 1rem)';
+
+  // ---- in and out: it rises from under the screen's bottom edge, once per order live, wherever it's drawn ----------
+  $effect(() => {
+    const el = root;
+    if (!el) return;
+    // iOS before 18.3 has no popover (packages/ui/baseline.ts): there it stays a fixed layer inside the drawer's sheet,
+    // placed against the sheet's box, which reaches the screen's bottom edge, so it sits in the same place.
+    if (layer === 'drawer' && 'showPopover' in el) {
+      // In the top layer over the drawer's sheet: shown once the sheet's dialog is (a popover shown first would sit
+      // under the dialog). The dialog opens in its own effect, so wait a frame.
+      const frame = requestAnimationFrame(() => {
+        if (el.isConnected && !el.matches(':popover-open')) el.showPopover();
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+      };
+    }
+    return undefined;
+  });
+
+  $effect(() => {
+    const el = root;
+    if (!el) return;
+    const fresh = untrack(() => onScreenSince === null);
+    onScreenSince ??= Date.now();
+    if (!fresh) return;
+    if (!motionAllowed(el)) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+      return;
+    }
+    // order-pill-in: up from under the edge on the bounce spring (about 11 % past its place, then back).
+    el.animate([{ transform: `translateY(${UNDER})` }, { transform: 'none' }], { duration: 600, easing: motionToken(el, '--ease-bounce', 'ease-out') });
+  });
+
+  /**
+   * order-pill-out: it sinks under the screen's bottom edge, a small lift first (an elastic ease-in, 360 ms); reduced
+   * motion, it fades (160 ms). Moving to or from a drawer it goes at once (its other place draws it the same frame).
+   */
+  function away(node: Element): TransitionConfig {
+    if (!gone()) return { duration: 0 };
+    onScreenSince = null;
+    if (!motionAllowed(node)) return { duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+    return { duration: 360, easing: backIn, css: (_t, u) => `transform: translateY(calc(${UNDER} * ${u.toFixed(4)}))` };
+  }
+
+  /** An ease-in with a small lift first (the reverse of the rise's spring): it gathers, then drops. */
+  function backIn(t: number): number {
+    const s = 1.6;
+    return t * t * ((s + 1) * t - s);
+  }
+
+  // ---- the alert: reduced motion, no resize; the pill fades in at its new size (160 ms) ------------------------------
   let lastExpanded = untrack(() => expanded);
   $effect(() => {
     const now = expanded;
@@ -65,15 +152,32 @@
     if (!motionAllowed(button)) button.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
   });
 
-  /** order-pill-out: it shrinks back into the slot (220 ms, ease-in); reduced motion, it fades (160 ms). */
-  function away(node: Element): TransitionConfig {
-    if (!motionAllowed(node)) return { duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
-    return {
-      duration: 220,
-      easing: cubicIn,
-      css: (t, u) => `opacity: ${t.toFixed(3)}; scale: ${(0.9 + 0.1 * t).toFixed(3)}; transform: translateY(${(0.75 * u).toFixed(3)}rem)`,
+  // ---- an event's effect (PILL_EFFECT), once: confetti, a pop or a shake, a shine -----------------------------------
+  $effect(() => {
+    const event = played;
+    const el = button;
+    if (event === null || !el || event.key <= lastPlayed) return;
+    lastPlayed = event.key;
+    if (!motionAllowed(el)) return;
+    const effect = PILL_EFFECT[event.event];
+    const bounce = motionToken(el, '--ease-bounce', 'ease-out');
+    if (effect.motion === 'pop') el.animate([{ scale: '1' }, { scale: '1.1' }, { scale: '1' }], { duration: 480, easing: bounce });
+    else el.animate([{ rotate: '0deg' }, { rotate: '-4deg' }, { rotate: '4deg' }, { rotate: '-2deg' }, { rotate: '0deg' }], { duration: 380, easing: 'ease-in-out' });
+    if (effect.shine) shine += 1;
+    if (effect.burst !== null) burst(el, effect.burst);
+  });
+
+  // ---- a pickup waiting at the bar: a puff of confetti every few seconds while the beams turn ------------------------
+  $effect(() => {
+    const el = button;
+    if (!beams || !el || !motionAllowed(el)) return;
+    const timer = setInterval(() => {
+      burst(el, 'puff');
+    }, PUFF_EVERY_MS);
+    return () => {
+      clearInterval(timer);
     };
-  }
+  });
 
   // The player scrolling the home folds an info alert at once (they're looking for something else). Their own gesture
   // only (a finger or a wheel): a scroll the page makes by itself (focus coming back to the corner) leaves it open. An
@@ -90,14 +194,57 @@
       document.removeEventListener('wheel', fold);
     };
   });
+
+  /** The status word changes: the old one lifts out as the new one rises in, in the same place (160 ms). */
+  function wordIn(node: Element): TransitionConfig {
+    if (!motionAllowed(node)) return { duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+    return { duration: 220, delay: 60, easing: cubicOut, css: (t, u) => `opacity: ${t.toFixed(3)}; translate: 0 ${(0.5 * u).toFixed(3)}em` };
+  }
+
+  function wordOut(node: Element): TransitionConfig {
+    if (!motionAllowed(node)) return { duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
+    return { duration: 160, easing: cubicOut, css: (t, u) => `opacity: ${t.toFixed(3)}; translate: 0 ${(-0.5 * u).toFixed(3)}em` };
+  }
+
+  /** The stripes come and go with the fill's colour (300 ms). */
+  function stripes(_node: Element): TransitionConfig {
+    return { duration: 300, css: (t) => `opacity: ${t.toFixed(3)}` };
+  }
+
+  /**
+   * The word steps down to fit between the sticker and the number (15 → 11 px; the cell's width at 360 px is about
+   * 45 px): measured once per word and size, never moving anything (it's in the pill's own box).
+   */
+  function fitWord(node: HTMLElement): () => void {
+    const cell = node.parentElement;
+    if (!cell) return () => undefined;
+    const fit = (): void => {
+      node.dataset['fit'] = '';
+      for (const step of ['', 'm', 's', 'xs']) {
+        node.dataset['fit'] = step;
+        if (node.scrollWidth <= cell.clientWidth + 0.5) return;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(cell);
+    return () => {
+      observer.disconnect();
+    };
+  }
 </script>
 
 <div
+  bind:this={root}
   class="order-pill"
+  data-layer={layer}
+  popover={layer === 'drawer' ? 'manual' : undefined}
   data-expanded={expanded || undefined}
   data-more={more > 0 || undefined}
   style:--pill-trailing="{trailingWidth}px"
+  out:away|global
 >
+  {#if beams}<span class="order-pill__beams ds-rays" data-color="gold" data-anim="order-pill-beams" aria-hidden="true" transition:stripes></span>{/if}
   <button
     bind:this={button}
     type="button"
@@ -106,38 +253,41 @@
     data-anim="order-pill"
     data-expanded={expanded || undefined}
     data-sticky={(expanded && sticky) || undefined}
-    data-ringing={(expanded && sticky && ringing) || undefined}
+    data-ringing={(sticky && ringing) || undefined}
     data-color={view.color}
     data-moment={view.moment}
     data-part={view.part || undefined}
     aria-label={view.label}
     data-touch="floating"
     onclick={onopen}
-    out:away|global
   >
+    {#if view.pattern}<span class="ds-pattern order-pill__pattern" data-pattern={view.pattern} aria-hidden="true" transition:stripes></span>{/if}
+    {#key shine}{#if shine > 0}<span class="order-pill__shine" aria-hidden="true"></span>{/if}{/key}
     {#key view.orderId}
       <span class="order-pill__disc">
         <PillSticker {view} />
-        {#if expanded && sticky && waiting > 0}<span class="order-pill__waiting" data-testid="order-pill-waiting" aria-hidden="true">+{waiting}</span>{/if}
-      </span>
-      <span class="order-pill__trailing" bind:offsetWidth={trailingWidth} aria-hidden="true">
-        <span class="order-pill__number">{view.number}</span>
-        {#if view.glyph}<span class="order-pill__glyph" data-glyph={view.glyph}><Icon name={view.glyph} alone /></span>{/if}
+        {#if sticky && waiting > 0}<span class="order-pill__waiting" data-testid="order-pill-waiting" aria-hidden="true">+{waiting}</span>{/if}
       </span>
     {/key}
-    <span class="order-pill__words" aria-hidden="true">
-      <!-- New words while the alert stays open (an alert that asks ending into news) are new lines, never the old ones
-           moved by a line more or less above them: no layout shift. -->
-      {#if words}
-        {#key `${words.headline}\n${words.sub}`}
-          <span class="order-pill__headline">{words.headline}</span>
-          <span class="order-pill__sub">{words.sub}</span>
-        {/key}
-      {/if}
+    <span class="order-pill__row" aria-hidden="true">
+      <span class="order-pill__middle">
+        {#key view.word}<span class="order-pill__word" data-testid="order-pill-word" {@attach fitWord} in:wordIn out:wordOut>{view.word}</span>{/key}
+        <span class="order-pill__words">
+          <!-- New words while the alert stays open (an alert that asks ending into news) are new lines, never the old ones
+               moved by a line more or less above them: no layout shift. -->
+          {#if words}
+            {#key `${words.headline}\n${words.sub}`}
+              <span class="order-pill__headline">{words.headline}</span>
+              <span class="order-pill__sub">{words.sub}</span>
+            {/key}
+          {/if}
+        </span>
+      </span>
+      <span class="order-pill__number" bind:offsetWidth={trailingWidth}>{view.number}</span>
     </span>
   </button>
   {#if more > 0}
-    <button type="button" class="order-pill__more" aria-label={moreLabel(more)} data-touch="floating" data-testid="order-pill-more" onclick={onmore} out:away|global>
+    <button type="button" class="order-pill__more" aria-label={moreLabel(more)} data-touch="floating" data-testid="order-pill-more" onclick={onmore}>
       <span class="order-pill__more-piece" aria-hidden="true">+{more}</span>
     </button>
   {/if}
@@ -147,8 +297,9 @@
   @layer app {
   /* The sizes (UX.md § 5.2). Compact: 58 px tall, as wide as the room between the corner discs at its height with a
      12 px gap to each (the column less the 208 px disc and 0.5rem: 144 px at 360, 174 at 390), at most 12rem; with «+1»
-     the pair shares that room (the pill keeps at least its content). The alert: 84 px tall, the column's width less its
-     insets, its bottom 0.5rem above the corner discs' tops so they stay visible and tappable. */
+     the pair shares that room. The alert (the home only): 84 px tall, the column's width less its insets, its bottom
+     0.5rem above the corner discs' tops so they stay visible and tappable. The insets are measured on the whole face:
+     the 3D edge is paint over its bottom, never room taken from the content. */
   .order-pill {
     --pill-border: var(--line-width);
     --pill-edge: 4px;
@@ -156,19 +307,19 @@
     --pill-h-c: 58px;
     --pill-h-x: 84px;
     --pill-radius: calc(var(--pill-h-c) / 2);
-    /* The sticker's paper disc: 64 px laid out (the alert's), scaled to 44 px compact, 2 px inside the face all round. */
+    /* The sticker's paper disc: 64 px laid out (the alert's), scaled to 44 px compact, centred on the face's height. */
     --pill-disc: 64px;
     --pill-disc-c: 44px;
-    --pill-inset-c: calc((var(--pill-h-c) - 2 * var(--pill-border) - var(--pill-edge) - var(--pill-disc-c)) / 2);
-    --pill-inset-x: calc((var(--pill-h-x) - 2 * var(--pill-border) - var(--pill-edge) - var(--pill-disc)) / 2);
-    /* The number and glyph's room from the face's end: as far as the disc's from its start, plus the curve's. */
-    --pill-end-c: calc(var(--pill-inset-c) + 0.625rem);
+    --pill-inset-c: calc((var(--pill-h-c) - 2 * var(--pill-border) - var(--pill-disc-c)) / 2);
+    --pill-inset-x: calc((var(--pill-h-x) - 2 * var(--pill-border) - var(--pill-disc)) / 2);
+    /* The number's room from the face's end: as far as the disc's from its start, plus the curve's. */
+    --pill-end-c: calc(var(--pill-inset-c) + 0.5rem);
     --pill-end-x: 1rem;
+    --pill-gap-c: 0.375rem;
+    --pill-gap-x: 0.75rem;
     --pill-slot: min(calc(min(100vw, var(--player-column, 100vw)) - var(--player-corner, 13rem) - 0.5rem), 12rem);
     --pill-more: 38px;
-    /* The least the compact pill can be: the disc, a gap, the number and glyph, the end's room, the borders. */
-    --pill-w-min: calc(2 * var(--pill-border) + var(--pill-inset-c) + var(--pill-disc-c) + 0.5rem + var(--pill-trailing) + var(--pill-end-c));
-    --pill-w-c: max(var(--pill-w-min), var(--pill-slot));
+    --pill-w-c: var(--pill-slot);
     --pill-w-x: calc(min(100vw, var(--player-column, 100vw)) - 2rem);
     /* How far the alert's bottom sits above the compact pill's: over the corner discs (half their size, less the drop
        they sit lower by), a gap, less the slot's own place. */
@@ -177,19 +328,46 @@
     --pill-fold: 260ms;
     /* A gentle spring: about 3 % past the end, settled by 70 % (--ease-bounce overshoots 11 %: too far for 230 px). */
     --pill-spring: linear(0, 0.18 6%, 0.5 15%, 0.78 25%, 0.94 36%, 1.02 47%, 1.03 55%, 1.01 68%, 1);
-    display: contents;
+    /* A layer over the whole screen that takes no taps itself (only the pill and «+1» do): fixed on the home, the top
+       layer over a drawer (a popover's own box, margin, border and colours undone). */
+    position: fixed;
+    z-index: 6;
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--color-ink);
+    pointer-events: none;
   }
 
   /* With «+1» beside it, the pair shares the slot. */
   .order-pill[data-more] {
-    --pill-w-c: max(var(--pill-w-min), calc(var(--pill-slot) - var(--pill-more)));
+    --pill-w-c: calc(var(--pill-slot) - var(--pill-more));
+  }
+
+  /* The light beams behind a pickup waiting at the bar (the Quina celebration's rays, G3), turning slowly, centred on
+     the compact pill; they fade in and out with it. */
+  .order-pill__beams {
+    --rays-strength: 34%;
+    --rays-step: 9deg;
+    --rays-inner: 14%;
+    --rays-outer: 60%;
+    position: absolute;
+    left: 50%;
+    top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - var(--pill-h-c) / 2);
+    width: 26rem;
+    aspect-ratio: 1;
+    translate: -50% -50%;
   }
 
   /* The pill. Its box's top-left never moves (left 50 %, a fixed top: no layout shift); `translate` centres it (−50 %
      of its own width, whatever the width is on this frame) and lifts the alert. */
   .order-pill__piece {
-    position: fixed;
-    z-index: 6;
+    position: absolute;
     left: 50%;
     top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - var(--pill-h-c));
     box-sizing: border-box;
@@ -199,6 +377,7 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    isolation: isolate;
     translate: -50% 0;
     border: var(--pill-border) solid var(--color-line, var(--color-ink));
     border-radius: var(--pill-radius);
@@ -207,9 +386,10 @@
     font: inherit;
     text-align: start;
     cursor: pointer;
+    pointer-events: auto;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    /* its hard drop, its 3D edge in the fill's own dark shade (R2), and the shine along its top */
+    /* its hard drop, its 3D edge in the fill's own dark shade (R2), and the shine along its top: paint only */
     box-shadow:
       0 var(--pill-drop) 0 var(--color-shadow),
       inset 0 calc(-1 * var(--pill-edge)) 0 var(--palette-edge),
@@ -217,7 +397,13 @@
     transition:
       background-color 300ms var(--ease-out),
       box-shadow var(--dur-press-up) var(--ease-out);
-    animation: order-pill-fade 160ms var(--ease-out) backwards;
+  }
+
+  /* R3's stripes over the fill while the bar works on it, clipped to the face (the piece clips them). */
+  .order-pill__pattern {
+    --ds-radius: var(--pill-radius);
+    --ds-border: var(--pill-border);
+    z-index: -1;
   }
 
   /* With «+1» beside it, the pair is centred: the pill moves left by half the disc and its gap. */
@@ -241,17 +427,29 @@
       inset 0 3px 0 rgb(255 255 255 / 0.12);
   }
 
+  /* An event's shine: a band of light sweeps across the fill once, left to right (`order-pill-beat`). */
+  .order-pill__shine {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%) no-repeat;
+    background-size: 60% 100%;
+    background-position: -100% 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
   /* The disc: laid out at the alert's size (64 px) at the face's top-left; compact, scaled to 44 px with the same inset
      from the face's top, bottom and start; the alert moves it to its own equal insets. */
   .order-pill__disc {
     position: absolute;
+    z-index: 1;
     top: 0;
     left: 0;
     display: grid;
     transform-origin: 0 0;
     scale: calc(var(--pill-disc-c) / var(--pill-disc));
     translate: var(--pill-inset-c) var(--pill-inset-c);
-    animation: order-pill-fade 200ms var(--ease-out) backwards;
   }
 
   .order-pill[data-expanded] .order-pill__disc {
@@ -259,13 +457,13 @@
     translate: var(--pill-inset-x) var(--pill-inset-x);
   }
 
-  /* The ring rings: while an alert that asks for the player still sounds, a soft halo leaves the disc every 1.6 s (only
-     with motion allowed; it never moves anything else, and stops the moment they look or the repeats end). */
+  /* The halo: while an alert that asks for the player still sounds, a soft ring leaves the disc every 1.6 s (only with
+     motion allowed; it never moves anything else, and stops the moment they look or the repeats end). */
   .order-pill__disc::after {
     content: '';
     position: absolute;
     inset: 0;
-    border: 3px solid var(--palette-contrast);
+    border: 3px solid var(--color-snow);
     border-radius: 50%;
     opacity: 0;
     pointer-events: none;
@@ -293,71 +491,94 @@
     text-transform: uppercase;
   }
 
-  /* The number and its glyph: laid out at the face's start, moved by `translate` to its end (compact and alert alike),
-     centred on the face's height. */
-  .order-pill__trailing {
+  /* The row: after the disc, the middle (the word, or the alert's words) and the number at the end, centred on the
+     whole face's height. */
+  .order-pill__row {
     position: absolute;
     z-index: 1;
-    top: 0;
-    left: 0;
+    inset: 0;
     display: flex;
     align-items: center;
-    gap: 3px;
-    height: calc(var(--pill-h-c) - 2 * var(--pill-border) - var(--pill-edge));
+    gap: var(--pill-gap-c);
+    padding-inline: calc(var(--pill-inset-c) + var(--pill-disc-c) + var(--pill-gap-c)) var(--pill-end-c);
+  }
+
+  .order-pill[data-expanded] .order-pill__row {
+    gap: var(--pill-gap-x);
+    padding-inline: calc(var(--pill-inset-x) + var(--pill-disc) + var(--pill-gap-x)) var(--pill-end-x);
+  }
+
+  /* The middle: the word (centred, the old and the new one crossfading in one grid cell) and, over it, the alert's words
+     at their fixed width from the middle's start. */
+  .order-pill__middle {
+    position: relative;
+    display: grid;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    height: 100%;
+  }
+
+  /* The status word: Nunito, bold, the fill's contrast colour, centred in the middle; it steps down to fit (fitWord). */
+  .order-pill__word {
+    grid-area: 1 / 1;
+    justify-self: center;
+    max-width: 100%;
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
+    font-weight: 900;
+    line-height: 1.1;
     white-space: nowrap;
-    translate: calc(var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-trailing) - var(--pill-end-c)) 0;
-    animation: order-pill-fade 200ms var(--ease-out) backwards;
+    letter-spacing: 0.01em;
+    transition: opacity 120ms linear;
   }
 
-  .order-pill[data-expanded] .order-pill__trailing {
-    translate: calc(var(--pill-w-x) - 2 * var(--pill-border) - var(--pill-trailing) - var(--pill-end-x)) calc((var(--pill-h-x) - var(--pill-h-c)) / 2);
+  .order-pill__word:global([data-fit='m']) {
+    font-size: 0.8125rem;
   }
 
-  /* The number: Londrina, the order's own figure; ink on paper, white with the ink outline on a colour. */
+  .order-pill__word:global([data-fit='s']) {
+    font-size: 0.75rem;
+    letter-spacing: 0;
+  }
+
+  .order-pill__word:global([data-fit='xs']) {
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+  }
+
+  .order-pill[data-expanded] .order-pill__word {
+    opacity: 0;
+  }
+
+  /* The number: Londrina, the order's own figure, white with the ink outline on the colour. */
   .order-pill__number {
+    flex: none;
     font-family: var(--font-display);
     font-size: 1.625rem;
     font-weight: var(--font-weight-strong);
     line-height: 1;
     text-transform: uppercase;
     letter-spacing: 0.02em;
+    white-space: nowrap;
     color: var(--color-snow);
     -webkit-text-stroke: 4px var(--color-ink);
     paint-order: stroke fill;
   }
 
-  .order-pill__piece[data-color='snow'] .order-pill__number {
-    color: var(--color-ink);
-    -webkit-text-stroke: 0;
-  }
-
-  .order-pill__glyph {
-    display: inline-grid;
-    color: var(--color-snow);
-    font-size: 1.125rem;
-    filter: drop-shadow(0 1.5px 0 var(--color-ink));
-  }
-
-  .order-pill__piece[data-color='snow'] .order-pill__glyph {
-    color: var(--color-green-edge);
-    filter: none;
-  }
-
-  /* The alert's words: laid out in their place from the start, after the disc and before the number; unseen until
-     half the grow has run, then they fade in; they fade out first as it folds. Nunito: Londrina is the number's. */
+  /* The alert's words: laid out at the alert's width from the start (a fixed length: they never re-wrap as it grows),
+     unseen until half the grow has run, then they fade in; they fade out first as it folds. Nunito: Londrina is the
+     number's. */
   .order-pill__words {
-    --pill-words-at: calc(var(--pill-inset-x) + var(--pill-disc) + 0.75rem);
     position: absolute;
-    top: 0;
-    left: var(--pill-words-at);
+    inset-block: 0;
+    inset-inline-start: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    width: calc(var(--pill-w-x) - 2 * var(--pill-border) - var(--pill-words-at) - var(--pill-trailing) - var(--pill-end-x) - 0.75rem);
-    height: calc(var(--pill-h-x) - 2 * var(--pill-border) - var(--pill-edge));
+    width: calc(var(--pill-w-x) - 2 * var(--pill-border) - var(--pill-inset-x) - var(--pill-disc) - 2 * var(--pill-gap-x) - var(--pill-trailing) - var(--pill-end-x));
     opacity: 0;
-    color: var(--palette-contrast);
     transition: opacity 80ms linear;
   }
 
@@ -384,8 +605,7 @@
 
   /* «+1»: a detached 32 px paper disc beside the pill, 6 px from it, the two centred together in the slot. */
   .order-pill__more {
-    position: fixed;
-    z-index: 6;
+    position: absolute;
     left: 50%;
     top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - (var(--pill-h-c) + 32px) / 2);
     box-sizing: border-box;
@@ -405,13 +625,13 @@
     line-height: 1;
     text-transform: uppercase;
     cursor: pointer;
+    pointer-events: auto;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     box-shadow:
       0 3px 0 var(--color-shadow),
       inset 0 -3px 0 var(--color-snow-edge);
     transition: opacity 160ms var(--ease-out);
-    animation: order-pill-fade 160ms var(--ease-out) backwards;
   }
 
   /* Its hit area is 44 × 44 (the ordering floor), beyond the 32 px disc. */
@@ -437,23 +657,10 @@
 
   .order-pill__more-piece {
     display: block;
-    padding-bottom: 2px;
-  }
-
-  @keyframes order-pill-fade {
-    from {
-      opacity: 0;
-    }
   }
 
   /* ---- motion (UX.md § 5.2's table; only with motion allowed) ------------------------------------------------------ */
   @media (prefers-reduced-motion: no-preference) {
-    /* order-pill-in: it rises out of the slot as «+ Cartró» does (add-card-float), 220 ms. */
-    :global(.player[data-motion='full']) .order-pill__piece,
-    :global(.player[data-motion='full']) .order-pill__more {
-      animation: order-pill-rise 220ms var(--ease-out) backwards;
-    }
-
     /* order-pill-fold: back to compact, 260 ms, no overshoot, once the words have gone (80 ms). The compact width
        changing with «+1» coming or going moves the same way. */
     :global(.player[data-motion='full']) .order-pill__piece {
@@ -471,10 +678,16 @@
       transition-timing-function: var(--ease-out);
     }
 
-    :global(.player[data-motion='full']) :is(.order-pill__disc, .order-pill__trailing) {
+    :global(.player[data-motion='full']) .order-pill__disc {
       transition:
         scale var(--pill-fold) var(--ease-out) 80ms,
         translate var(--pill-fold) var(--ease-out) 80ms;
+    }
+
+    :global(.player[data-motion='full']) .order-pill__row {
+      transition:
+        padding var(--pill-fold) var(--ease-out) 80ms,
+        gap var(--pill-fold) var(--ease-out) 80ms;
     }
 
     :global(.player[data-motion='full']) .order-pill__more {
@@ -484,7 +697,7 @@
     }
 
     /* order-pill-grow: one shape resizing, 380 ms on a gentle spring; the sticker grows in place, the number slides to
-       the end, the words fade in after half of it. */
+       the end, the word fades out and the alert's words fade in after half of it. */
     :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__piece {
       transition:
         width var(--pill-grow) var(--pill-spring),
@@ -495,19 +708,20 @@
         box-shadow var(--dur-press-up) var(--ease-out);
     }
 
-    :global(.player[data-motion='full']) .order-pill[data-expanded] :is(.order-pill__disc, .order-pill__trailing) {
+    :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__disc {
       transition:
         scale var(--pill-grow) var(--pill-spring),
         translate var(--pill-grow) var(--pill-spring);
     }
 
-    :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__words {
-      transition: opacity 180ms var(--ease-out) calc(var(--pill-grow) / 2);
+    :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__row {
+      transition:
+        padding var(--pill-grow) var(--pill-spring),
+        gap var(--pill-grow) var(--pill-spring);
     }
 
-    /* The bell rings once as a pickup's alert lands: the one beat (§ 5.3), then still. */
-    :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__glyph[data-glyph='bell'] {
-      animation: order-pill-ring 520ms var(--ease-out) var(--pill-grow) both;
+    :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__words {
+      transition: opacity 180ms var(--ease-out) calc(var(--pill-grow) / 2);
     }
 
     /* order-pill-ringing: the halo leaves the disc while the alert's sound repeats (after the grow has landed). */
@@ -519,27 +733,15 @@
     :global(.player[data-motion='full']) .order-pill__waiting {
       animation: order-pill-pop 280ms var(--ease-bounce) var(--pill-grow) backwards;
     }
-  }
 
-  @keyframes order-pill-rise {
-    from {
-      opacity: 0;
-      scale: 0.9;
-      transform: translateY(0.75rem);
-    }
-  }
-
-  @keyframes order-pill-ring {
-    20% {
-      rotate: -14deg;
+    /* order-pill-beat's shine: one sweep, 700 ms. */
+    :global(.player[data-motion='full']) .order-pill__shine {
+      animation: order-pill-shine 700ms var(--ease-out) both;
     }
 
-    45% {
-      rotate: 12deg;
-    }
-
-    70% {
-      rotate: -6deg;
+    /* order-pill-beams: the rays turn, one turn in 24 s, while the pickup waits. */
+    :global(.player[data-motion='full']) .order-pill__beams {
+      animation: order-pill-beams 24s linear infinite;
     }
   }
 
@@ -558,6 +760,24 @@
   @keyframes order-pill-pop {
     from {
       scale: 0;
+    }
+  }
+
+  @keyframes order-pill-shine {
+    0% {
+      opacity: 1;
+      background-position: -100% 0;
+    }
+
+    100% {
+      opacity: 1;
+      background-position: 250% 0;
+    }
+  }
+
+  @keyframes order-pill-beams {
+    to {
+      rotate: 1turn;
     }
   }
   }

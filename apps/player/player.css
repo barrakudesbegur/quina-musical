@@ -2107,6 +2107,13 @@
   font-weight: var(--player-weight-body);
 }
 
+/* The live order pill floats over the top drawer (UX.md § 5.2; the user, 4 Dec: "The pill should not hide when a drawer
+   is opened"): the sheet keeps its bottom clear for it, the pill's 58 px and 4 px drop 1.25rem over the safe area
+   (OrderPill.svelte), so the last row scrolls up above it and a footer's buttons sit over it. */
+.drawer[data-floating] {
+  --sheet-floor: calc(env(safe-area-inset-bottom, 0px) + 1.25rem + 62px);
+}
+
 .drawer .sheet__body > p,
 .drawer__note {
   color: var(--color-text-soft);
@@ -2145,7 +2152,7 @@
   margin-top: auto;
   margin-inline: calc(-1 * var(--space-4));
   /* Flush on the screen's bottom edge, its buttons clear of the gesture bar (edge to edge, 28 Nov). */
-  padding: var(--space-2) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-2) var(--space-4) calc(var(--space-3) + max(env(safe-area-inset-bottom, 0px), var(--sheet-floor, 0px)));
   background: var(--sheet-bg);
   border-top: 2px solid #2c3878;
   box-shadow: 0 -14px 16px -10px rgb(8 10 30 / 0.9);

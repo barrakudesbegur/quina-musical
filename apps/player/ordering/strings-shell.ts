@@ -1,5 +1,5 @@
 // The ordering words the app needs before ordering itself loads (D401; strings.ts's `O` has every word, these
-// included): the corners, the Info drawer, the live order pill and the drawers' banner, Ajustos's table row, the table
+// included): the corners, the Info drawer, the live order pill, Ajustos's table row, the table
 // link's toast, and the button presets in actions.ts the corner's look comes with. Kept apart so the player's first
 // download carries these, and the rest of `O` comes with ordering's own chunk (live.ts). A screen imports `O` from
 // strings.ts, never this.
@@ -50,7 +50,19 @@ export const SHELL_O = {
   /** Two names; more than two, the first and how many more («Birra i 2 més»). */
   namesTwo: (a: string, b: string) => `${a} i ${b}`,
   namesMore: (a: string, c: number) => `${a} i ${String(c)} més`,
-  // ---- The home's live order pill and the drawers' banner (UX.md § 5.2) ----------------------------------------------
+  // ---- The live order pill (UX.md § 5.2) ------------------------------------------------------------------------------
+  /**
+   * The compact pill's status word, one per moment (the user, 4 Dec: "It is very empty in the center. We could show the
+   * status"): at most about 11 characters, to fit between the sticker and the number at 360 px.
+   */
+  pillWordToPay: 'Per pagar',
+  pillWordMaking: 'En marxa',
+  pillWordPickup: 'A la barra!',
+  pillWordReady: 'A punt',
+  pillWordOnItsWay: 'De camí',
+  pillWordAllYours: 'Gaudeix!',
+  pillWordCancelled: 'Cancel·lada',
+  pillWordExpired: 'Caducada',
   /** Who the order is, in the pill's name and the status region's sentence. */
   pillTitle: (n: number) => `Comanda ${String(n)}`,
   pillTitlePending: 'La teva comanda',
@@ -64,7 +76,7 @@ export const SHELL_O = {
   pillArrives: 'Arriba ara',
   // ---- A pickup a member brings instead (D497, comandes ADR 0014): comandes's rule says «No t'hem vist» only when
   // something of it had waited ready a minute (packages/comandes broughtAfterWaiting); a place as the player typed it.
-  /** The Order page's line, the banner's and the «Ara» card's: «Te la portem a la taula B3». */
+  /** The Order page's line, the pill's and the «Ara» card's: «Te la portem a la taula B3». */
   broughtTable: (t: string) => `Te la portem a la taula ${t}`,
   /** «Te la portem: vora la porta». */
   broughtPlace: (place: string) => `Te la portem: ${place}`,
@@ -104,12 +116,6 @@ export const SHELL_O = {
   pillSentence: (parts: readonly string[]) => `${parts.join('. ')}.`,
   /** The «+1» disc beside the pill: how many more orders are open; it opens Comandes. */
   pillMore: (c: number) => (c === 1 ? 'Una comanda més. Obre Comandes.' : `${String(c)} comandes més. Obre Comandes.`),
-  /** The drawers' banner's first line: who, then the news. */
-  bannerTitle: (title: string, headline: string) => `${title} · ${headline}`,
-  /** The drawers' banner's only action. */
-  bannerSeeShort: 'Veure',
-  bannerSee: (n: number) => `Veure la comanda ${String(n)}`,
-  bannerSeePending: 'Veure la comanda',
   tableRow: 'La teva taula',
   tableNone: 'Cap',
   tableUnknown: 'No trobem aquesta taula.',

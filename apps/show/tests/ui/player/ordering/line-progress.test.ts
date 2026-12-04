@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { anyHandedOver, cardLineWithPlayer, cardWithPlayer, LINE_STAGES, lineProgress, orderProgress, readyPartAt } from '../../../../../player/ordering/logic/line-progress.ts';
-import { cancelBlockedBy, canCancel, liveStateOf, noticeKey, orderMoment } from '../../../../../player/ordering/logic/orders.ts';
+import { cancelBlockedBy, canCancel, liveStateOf, orderMoment } from '../../../../../player/ordering/logic/orders.ts';
 import { pickPill } from '../../../../../player/ordering/logic/pill.ts';
 import { cancelRefusalOf } from '../../../../../player/ordering/logic/place.ts';
 import { order } from './fixtures.ts';
@@ -146,15 +146,6 @@ test("a part's moments: a new part ready rings again, a part handed over doesn't
   assert.equal(readyPartAt(taken), T(9));
 });
 
-test("the pill's key: a newer part ready (or taken again) is news; the same part isn't", () => {
-  const aReady = parts([line('a', { readyAt: T(5) }), line('b')], { id: 'o' });
-  const bReady = parts([line('a', { readyAt: T(5) }), line('b', { readyAt: T(9) })], { id: 'o', status: 'ready' });
-  const aCollected = parts([line('a', { readyAt: T(5), handedOver: { at: T(10) } }), line('b', { readyAt: T(9) })], { id: 'o', status: 'ready' });
-  assert.equal(noticeKey(aReady), `o:ready:${T(5)}`);
-  assert.equal(noticeKey(bReady), `o:ready:${T(9)}`);
-  assert.equal(noticeKey(aCollected), noticeKey(bReady));
-  assert.equal(noticeKey(parts([line('a')], { id: 'o' })), null);
-});
 
 test("cancel: not once any part is in the player's hands (comandes: a manager's), and why", () => {
   assert.equal(canCancel(parts([line('a', { readyAt: T(5) }), line('b')])), true, 'a part ready, nothing handed over: still theirs to cancel');

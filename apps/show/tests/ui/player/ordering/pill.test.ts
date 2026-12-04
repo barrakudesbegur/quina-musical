@@ -1,15 +1,15 @@
-// The home's live order pill and the drawers' banner (apps/player/ordering/logic/pill.ts, pill.svelte.ts; UX.md § 5.2;
-// the user, 3 Dec): what the compact pill draws for each moment (its fill, number, glyph, sticker, mark and status ring),
-// its accessible name, the alert's words, which order it shows when there are several (and the «+1»), the banner's
-// lines, and the alerts' timing (news 3 s, then it folds; what asks for the player until they look; the ✓ 3 s; an
-// expiry 60 s or until opened; the bar's cancel until seen). The ring's repeats: pill-alerts.test.ts.
+// The live order pill (apps/player/ordering/logic/pill.ts, pill.svelte.ts; UX.md § 5.2; the user, 3 and 4 Dec): what the
+// compact pill draws for each moment (its fill and stripes, its status word, number, sticker and mark), its accessible
+// name, the alert's words, which order it shows when there are several (and the «+1»), the events it plays, and the
+// alerts' timing (news 3 s, then it folds; what asks for the player until they look; the ✓ 3 s; an expiry 60 s or until
+// opened; the bar's cancel until seen). The ring's repeats: pill-alerts.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import { orderProgress } from '../../../../../player/ordering/logic/line-progress.ts';
-import { CANCELLED_MS, HANDED_OVER_MS, bannerView, eventNews, pickPill, pillNews, pillSentence, pillView, ringOf } from '../../../../../player/ordering/logic/pill.ts';
+import { CANCELLED_MS, HANDED_OVER_MS, eventNews, pickPill, pillNews, pillSentence, pillView } from '../../../../../player/ordering/logic/pill.ts';
 import { INFO_MS, infoAfterAttention, pillEventOf } from '../../../../../player/ordering/logic/pill-alerts.ts';
 import { NO_CONTEXT, statusLine } from '../../../../../player/ordering/logic/order-view.ts';
 import { partsStatus } from '../../../../../player/ordering/logic/parts-view.ts';
@@ -42,26 +42,27 @@ function parts(lines: Record<string, unknown>[], overrides: Record<string, unkno
   return order({ lines, tickets, number: 23, placedAt: T(0), createdAt: T(0), status: ready ? 'ready' : 'placed', handover: DELIVERY, ...overrides });
 }
 
-/** The compact pill's look in one line: moment, fill, number, glyph, mark, ring stages. */
+/** The compact pill's look in one line: moment, fill, stripes, the status word, number, mark. */
 function look(o: Order, options: Parameters<typeof pillView>[1] = {}): string {
   const view = pillView(o, options);
   if (view === null) return 'none';
-  return [view.moment, view.color, view.number, view.glyph ?? '-', view.mark ?? '-', view.ring.map((s) => s.stage).join('+') || '-'].join(' ');
+  return [view.moment, view.color, view.pattern ?? '-', `«${view.word}»`, view.number, view.mark ?? '-'].join(' ');
 }
 
-test('each moment has its compact look: the fill, the number in Londrina, one glyph, no words', () => {
-  assert.equal(look(parts([beer(), bikini()], { status: 'awaitingPayment', number: undefined })), 'toPay orange ! - - -', 'awaiting payment: no number yet');
-  assert.equal(look(parts([beer(), bikini()], { status: 'awaitingPayment', number: undefined }), { paidHere: true }), 'making snow ·· - - making', 'paid on this phone: being made, the number on its way');
-  assert.equal(look(parts([beer(), bikini()])), 'making snow 23 - - making', 'being made: paper, the running dashes all round');
-  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP })), 'readyPickup green 23 bell - done+making', 'a part to collect: green, the bell, one segment each');
-  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini()])), 'readyDelivery green 23 table - done+making', 'a part a member will bring: the table');
-  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini()], taken(4))), 'onItsWay green 23 chevron-right - done+making', 'on its way: ›');
-  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini({ readyAt: T(3) })], { handover: PICKUP })), 'readyPickup green 23 bell - done', 'all ready: the full green ring');
-  assert.equal(look(parts([beer(handed(4)), bikini()])), 'making snow 23 - - making', 'the ready part collected: back to paper, only the rest in the ring');
+test('each moment has its compact look: a solid fill (stripes while the bar works on it), the status word, the number', () => {
+  assert.equal(look(parts([beer(), bikini()], { status: 'awaitingPayment', number: undefined })), 'toPay orange - «Per pagar» ! -', 'awaiting payment: no number yet, still');
+  assert.equal(look(parts([beer(), bikini()], { status: 'awaitingPayment', number: undefined }), { paidHere: true }), 'making orange stripes «En marxa» ·· -', 'paid on this phone: being made, the number on its way');
+  assert.equal(look(parts([beer(), bikini()])), 'making orange stripes «En marxa» 23 -', 'being made: orange, the stripes panning');
+  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP })), 'readyPickup green - «A la barra!» 23 -', 'a part to collect: green and still (the beams turn behind it)');
+  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini()])), 'readyDelivery green stripes «A punt» 23 -', 'a part a member will bring');
+  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini()], taken(4))), 'onItsWay green stripes «De camí» 23 -', 'on its way');
+  assert.equal(look(parts([beer({ readyAt: T(3) }), bikini({ readyAt: T(3) })], { handover: PICKUP })), 'readyPickup green - «A la barra!» 23 -', 'all ready');
+  assert.equal(look(parts([beer(handed(4)), bikini()])), 'making orange stripes «En marxa» 23 -', 'the ready part collected: back to being made');
   const done = parts([beer(handed(4)), bikini(handed(9))], { status: 'handedOver' });
-  assert.equal(look(done, { ending: 'handedOver' }), 'handedOver snow 23 check check -', 'handed over: the ✓ over the faded sticker');
+  assert.equal(look(done, { ending: 'handedOver' }), 'handedOver green - «Gaudeix!» 23 check', 'handed over: the ✓ over the faded sticker');
   const gone = order({ status: 'cancelled', number: 23, cancellation: { kind: 'rejected', by: 'member', reason: 'No queda birra' } });
-  assert.equal(look(gone, { ending: 'cancelled' }), 'cancelled slate 23 - close -');
+  assert.equal(look(gone, { ending: 'cancelled' }), 'cancelled slate - «Cancel·lada» 23 close');
+  assert.equal(look(order({ status: 'expired', number: undefined }), { ending: 'cancelled' }), 'cancelled slate - «Caducada» ! close', 'an expiry says so');
   assert.equal(look(done), 'none', 'an ended order with no ending kept: nothing');
 });
 
@@ -76,22 +77,6 @@ test('the sticker is the line the moment is about; the accessible name is the wh
   assert.equal(pillView(parts([beer(handed(4))], { status: 'handedOver' }), { ending: 'handedOver' })?.label, 'Comanda 23: ja ho tens tot. Obre-la.');
   assert.equal(pillView(parts([bikini()]))?.sticker, null, 'no illustration: the placeholder');
 });
-
-test('the ring: one full ring for one stage, one segment per line with even gaps, in proportion from 5 lines', () => {
-  assert.deepEqual(ringOf(orderProgress(parts([beer(), bikini()]))), [{ stage: 'making', from: 0, to: 1 }]);
-  const two = ringOf(orderProgress(parts([beer({ readyAt: T(3) }), bikini()])));
-  assert.deepEqual(two.map((s) => s.stage), ['done', 'making'], 'what is coming first, then what is made');
-  const gaps = two.map((s, i) => round((two[(i + 1) % two.length]?.from ?? 0) + (i === two.length - 1 ? 1 : 0) - s.to));
-  assert.deepEqual(gaps, [0.04, 0.04], 'the same gap between every two segments');
-  const five = ['a', 'b', 'c', 'd', 'e'].map((id, i) => line(id, `P${id}`, i < 4 ? { readyAt: T(3) } : {}));
-  const proportional = ringOf(orderProgress(parts(five)));
-  assert.deepEqual(proportional.map((s) => s.stage), ['done', 'making'], 'five lines: one segment per stage');
-  const share = (i: number) => (proportional[i]?.to ?? 0) - (proportional[i]?.from ?? 0);
-  assert.equal(round(share(0) / share(1)), 4, 'four ready to one being made');
-  assert.deepEqual(ringOf(orderProgress(parts([beer(handed(4)), bikini(handed(9))], { status: 'handedOver' }))), [], 'nothing to come: no ring');
-});
-
-const round = (n: number): number => Math.round(n * 100) / 100;
 
 test("the alert's words: the newest thing, then what to do or what's after it", () => {
   const say = (o: Order, moment: Parameters<typeof pillNews>[1]) => {
@@ -135,13 +120,6 @@ test('several orders: the one to act on first, the alert’s over all, and «+1�
   assert.equal(lead([]), null, 'nothing live: «+ Cartró» is back');
   assert.equal(pickPill([pickupReady, making, toPay, handedOver])?.more, 2, '«+2»: the other open orders, not the ended ones');
   assert.equal(pickPill([handedOver, making])?.more, 1, 'the ✓ leads for its 3 s; «+1» is the order still made');
-});
-
-test("the drawers' banner: «Comanda 23 · Llest: Birra», the sub-line, «Veure la comanda 23»", () => {
-  const banner = bannerView(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP }));
-  assert.deepEqual([banner?.title, banner?.sub, banner?.link], ['Comanda 23 · Llest: Birra', 'Passa a la barra i digues el\u00a023', 'Veure la comanda 23']);
-  assert.equal(bannerView(parts([beer(), bikini()])), null, 'nothing new: no banner');
-  assert.equal(bannerView(parts([beer({ readyAt: T(3) })], taken(4)))?.title, 'Comanda 23 · De camí: Birra');
 });
 
 test('news opens for 3 s and folds; what asks stays until looked at; the ✓ 3 s; an expiry 60 s; one sentence per alert', (context) => {
@@ -216,7 +194,7 @@ test('the number after «el» as Catalan says it: elided before a vowel, kept wi
 
 // A pickup a member brings instead (D497, comandes ADR 0014): comandes's words for it wherever the order shows, with
 // «No t'hem vist» only when something of it had waited ready a minute (packages/comandes broughtAfterWaiting).
-test('a pickup a member brings: «Te la portem» on the pill’s alert, the banner, the Order page and the «Ara» card; «No t’hem vist» only after it waited', () => {
+test('a pickup a member brings: «Te la portem» on the pill’s alert and name, the Order page and the «Ara» card; «No t’hem vist» only after it waited', () => {
   const broughtAt = (minute: number, destination: unknown = DELIVERY['destination']) => ({ kind: 'delivery', destination, fromPickup: { memberId: 'mem_1', at: T(minute) } });
   const context = { ...NO_CONTEXT, nowMs: Date.parse(T(10)) };
   const waiting = parts([beer({ readyAt: T(3) }), bikini({ readyAt: T(3) })], { handover: PICKUP });
@@ -233,8 +211,8 @@ test('a pickup a member brings: «Te la portem» on the pill’s alert, the bann
   const toPlace = parts([beer()], { handover: broughtAt(2, { kind: 'place', place: 'vora la porta' }) });
   assert.deepEqual(eventNews(toPlace, 'brought'), { headline: 'Te la portem', sub: 'Vora la porta' });
 
-  // The banner and the pill's name: the delivery's «Arriba a la taula B3» / «T'ho portaran» become comandes's words.
-  assert.equal(bannerView(missed)?.sub, 'No t’hem vist: te la portem a la taula B3');
+  // The pill's alert and name: the delivery's «Arriba a la taula B3» / «T'ho portaran» become comandes's words.
+  assert.equal(pillNews(missed, 'onItsWay')?.sub, 'No t’hem vist: te la portem a la taula B3');
   assert.equal(pillNews(parts([beer({ readyAt: T(3) }), bikini()], { handover: broughtAt(2) }), 'readyDelivery')?.sub, 'Te la portem a la taula B3 · Bikini, després');
   assert.match(pillView(straight)?.label ?? '', /Te la portem a la taula B3\. Obre-la\.$/u);
 

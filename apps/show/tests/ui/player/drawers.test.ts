@@ -24,6 +24,8 @@ test('Info grows out of the bottom-left corner, Barra the bottom-right; the rest
   assert.equal(drawerOrigin({ kind: 'info', tab: 'premis', round: 2 }, false), 'left', 'a round asked for opens Info as usual');
   assert.equal(drawerOrigin({ kind: 'bar' }, false), 'right');
   assert.equal(drawerOrigin({ kind: 'bar', target: { kind: 'order', orderId: 'ord_1' } }, false), 'right');
+  // The live order pill opens it from the bottom's centre (the user, 4 Dec), not the corner.
+  assert.equal(drawerOrigin({ kind: 'bar', target: { kind: 'order', orderId: 'ord_1' }, from: 'pill' }, false), 'center');
   assert.equal(drawerOrigin({ kind: 'taula', context: 'settings' }, true), 'bottom', 'the table picker over Ajustos or the bar');
   for (const d of [{ kind: 'ajustos' }, { kind: 'pad' }, { kind: 'wipe' }, { kind: 'anyPassat' }, { kind: 'taula', context: 'settings' }] as Drawer[]) assert.equal(drawerOrigin(d, false), 'bottom');
   assert.equal(drawerOrigin({ kind: 'rename', cardId: 1 }, true), 'bottom');

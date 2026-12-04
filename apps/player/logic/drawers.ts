@@ -7,8 +7,11 @@
 import type { BarTab, BarTarget } from '../ordering/logic/bar-nav.ts';
 import type { StorageLike } from './storage.ts';
 
-/** Where a drawer comes from (ANIMATIONS.md `drawer-open`): a corner button, or the bottom edge. */
-export type DrawerOrigin = 'left' | 'right' | 'bottom';
+/**
+ * Where a drawer comes from (ANIMATIONS.md `drawer-open`): a corner button, the live order pill at the bottom's centre
+ * (`center`), or the bottom edge.
+ */
+export type DrawerOrigin = 'left' | 'right' | 'center' | 'bottom';
 
 /** Info's two views, in the tabs' order: Horari first, and the default (the user, 4 Dec 2026). */
 export type InfoTab = 'horari' | 'premis';
@@ -40,8 +43,9 @@ export function saveInfoTab(store: StorageLike | null, tab: InfoTab): void {
 export type Drawer =
   /** «Info»: the schedule and the prizes (one round when `round` is given); without `tab`, the one last open. */
   | { kind: 'info'; tab?: InfoTab; round?: number }
-  /** «Barra»: the menu, the cart and checkout, the player's orders (D401); `target`, where it opens. */
-  | { kind: 'bar'; target?: BarTarget }
+  /** «Barra»: the menu, the cart and checkout, the player's orders (D401); `target`, where it opens; `from: 'pill'`,
+   *  opened by the live order pill (it grows out of the bottom's centre instead of the corner). */
+  | { kind: 'bar'; target?: BarTarget; from?: 'pill' }
   /** The table map (D406): «La teva taula» over Ajustos, or «On et trobem?» over the Cistella (`delivery`). */
   | { kind: 'taula'; context: 'settings' | 'delivery' }
   /** «Qui ven i condicions» (4 Dec): comandes's legal texts, over the bar drawer from the Cistella or an order's «Paga». */
@@ -90,10 +94,11 @@ export function hintDrawer(open: OpenableDrawer, tab: string | null): Drawer {
   }
 }
 
-/** The corner it grows out of, else the bottom edge. */
+/** The corner (or the pill) it grows out of, else the bottom edge. */
 export function drawerOrigin(drawer: Drawer, stacked: boolean): DrawerOrigin {
   if (stacked) return 'bottom';
-  return drawer.kind === 'info' ? 'left' : drawer.kind === 'bar' ? 'right' : 'bottom';
+  if (drawer.kind === 'bar') return drawer.from === 'pill' ? 'center' : 'right';
+  return drawer.kind === 'info' ? 'left' : 'bottom';
 }
 
 const same = (a: Drawer, b: Drawer): boolean => JSON.stringify(a) === JSON.stringify(b);

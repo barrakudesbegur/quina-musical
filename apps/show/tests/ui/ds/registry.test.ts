@@ -151,8 +151,7 @@ const ORDERING_COLORS: Record<string, { colors: readonly string[]; slots: readon
   NumberDisc: { colors: ['snow', 'green', 'orange', 'slate'], slots: ['solid', 'edge'] },
   'Stamp (red, green)': { colors: ['red', 'green'], slots: ['subtle', 'fg-paper'] },
   'CornerButton badge': { colors: ['orange', 'green', 'snow'], slots: ['solid', 'edge'] },
-  'OrderPill (the live order pill)': { colors: ['snow', 'green', 'orange', 'slate'], slots: ['solid', 'edge'] },
-  'OrderBanner (the drawers’ banner)': { colors: ['green'], slots: ['solid', 'edge', 'subtle', 'fg-paper'] },
+  'OrderPill (the live order pill)': { colors: ['green', 'orange', 'slate'], slots: ['solid', 'edge'] },
 };
 
 test("ordering's components: each colour they take has the palette slots they read", () => {

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
-import { noticeKey, partHandedOver, stillMaking } from '../../../../../player/ordering/logic/orders.ts';
+import { partHandedOver, stillMaking } from '../../../../../player/ordering/logic/orders.ts';
 import { pickPill } from '../../../../../player/ordering/logic/pill.ts';
 import { LATE_PART_MS, missingText, partsStatus, partsView, showsParts } from '../../../../../player/ordering/logic/parts-view.ts';
 import { namesOf } from '../../../../../player/ordering/logic/parts-words.ts';
@@ -144,10 +144,7 @@ test('the order to act on first: a pickup ready, then on its way, then a deliver
   assert.equal(liveOrder([deliveryReady, parts([bikini()], { id: 'm', createdAt: T(3) })])?.id, 'd');
 });
 
-test("a part's moments: the pill's key never goes back for a part handed over; the blip for a part handed over; a part's doorbell", () => {
-  const bFirst = parts([beer({ readyAt: T(7) }), bikini({ readyAt: T(5) })], { id: 'o' });
-  const bHanded = parts([beer({ readyAt: T(7) }), bikini({ readyAt: T(5), handedOver: { at: T(8) } })], { id: 'o' });
-  assert.equal(noticeKey(bHanded), noticeKey(bFirst), 'the newest ready was seen already: no pill again');
+test("a part's moments: the blip for a part handed over; a part's doorbell", () => {
   const placed = parts([beer(), bikini()]);
   const aHanded = parts([beer(handed(4)), bikini()]);
   assert.equal(partHandedOver(aHanded, placed), true);

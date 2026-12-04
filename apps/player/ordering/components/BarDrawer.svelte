@@ -5,8 +5,7 @@
   // Esc and the back gesture go back one page; ✕ (and a pull down) closes the drawer from any page. The sheet's title
   // is the top page's; its sticky footer is the top page's own (the cart bar, the product's button, the pay area: each
   // screen hands it in). The pages' content is the screens' (screens/, agents F, G and H); this is their frame.
-  // Opening an order's page marks its «ready» as seen (the ready pill and banner stop showing it), and while it shows
-  // the banner never mounts for that order (`store.viewing`).
+  // While an order's page is on top, the store knows it (`store.viewing`: a cancel or an expiry plays there).
   import { untrack, type Snippet } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import PageStack from '../../../../packages/ui/components/PageStack.svelte';
@@ -118,8 +117,7 @@
     if (store.cartView.count > 0) preloadStripe(store.event);
   });
 
-  // An order's page on top: the store knows it's showing (no banner for it, ever: a ready or taken step would push the
-  // page down for a frame, then go), and its «ready» (or «on its way») is seen.
+  // An order's page on top: the store knows it's showing.
   $effect(() => {
     const page = top.page;
     const id = page?.kind === 'order' ? page.orderId : null;
@@ -127,10 +125,6 @@
     return () => {
       if (untrack(() => store.viewing) === id) store.viewing = null;
     };
-  });
-  $effect(() => {
-    const page = top.page;
-    if (page?.kind === 'order') store.markSeen(page.orderId);
   });
 
   const setTab = (tab: BarTab): void => {
