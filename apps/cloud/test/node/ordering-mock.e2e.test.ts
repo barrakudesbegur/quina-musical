@@ -77,6 +77,19 @@ describe('the cloud against the local comandes', () => {
 
   before(async () => {
     const port = await freePort();
+    // The Worker's own throwaway state (startDevServer gives its local D1 quina-ordering's tables). It starts first: the
+    // mock sends its first webhook (event.updated, its log's first entry) as it starts, and gives up after its three
+    // quick retries here (1.75 s); started before the Worker listened, that one failed whenever wrangler dev took
+    // longer to come up, as beside the gate's other steps (4 Dec 2026: «every webhook was taken» failed).
+    state = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-cloud-mock-'));
+    const vapid = await generateVapidKeys();
+    // The local mock (http on localhost) is comandes's staging environment to the cloud: staging's secret names.
+    server = await startDevServer({
+      port,
+      persistTo: state,
+      assets: path.join(ROOT, 'test/fixtures/assets'),
+      vars: { COMANDES_STAGING_SECRET_KEY: MOCK_SECRET_KEY, COMANDES_STAGING_WEBHOOK_SECRET: WEBHOOK_SECRET, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey },
+    });
     // The mock's webhooks go to the Worker; its fetch notes what the Worker answered each one.
     const observed: typeof fetch = async (input, init) => {
       const response = await fetch(input, init);
@@ -93,16 +106,6 @@ describe('the cloud against the local comandes', () => {
       webhook: { url: `http://127.0.0.1:${String(port)}/hooks/comandes`, secret: WEBHOOK_SECRET, sign: signWebhook },
       fetch: observed,
       webhookRetryDelaysMs: [250, 500, 1000],
-    });
-    // The Worker's own throwaway state (startDevServer gives its local D1 quina-ordering's tables).
-    state = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-cloud-mock-'));
-    const vapid = await generateVapidKeys();
-    // The local mock (http on localhost) is comandes's staging environment to the cloud: staging's secret names.
-    server = await startDevServer({
-      port,
-      persistTo: state,
-      assets: path.join(ROOT, 'test/fixtures/assets'),
-      vars: { COMANDES_STAGING_SECRET_KEY: MOCK_SECRET_KEY, COMANDES_STAGING_WEBHOOK_SECRET: WEBHOOK_SECRET, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey },
     });
   });
 

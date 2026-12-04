@@ -222,9 +222,11 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     const sent = comandes.patches.length;
     expect(sent).toBe(2);
     comandes.answer = 200;
+    // workerd fires the alarm by itself at \`due\`: run it now if it hasn't yet, else it has (on a busy machine, the gate
+    // of 4 Dec, it fired first, and running it again found none). Either way, one retry of both entries.
     await vi.waitFor(() => expect(Date.now()).toBeGreaterThanOrEqual(due), { timeout: 5000, interval: 100 });
-    expect(await runDurableObjectAlarm(roomOf(env))).toBe(true);
-    expect(comandes.patches.length).toBe(sent + 2);
+    await runDurableObjectAlarm(roomOf(env));
+    await vi.waitFor(() => expect(comandes.patches.length).toBe(sent + 2), { timeout: 5000, interval: 50 });
     const after = await synced();
     expect(after.retry).toBeNull();
     expect(after.entries.every((e) => e.last?.ok === true)).toBe(true);

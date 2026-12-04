@@ -422,21 +422,34 @@ describe("a laptop's socket and its alarm (review #13)", () => {
 });
 
 describe('a socket that floods is closed (the last net for a runaway client)', () => {
-  it('a projector page over its cap is closed with 4429 and why; one in its clock burst never is', async () => {
-    const before = await getJson<RoomStats>('/api/stats');
-    const calm = await connect('/ws/projector');
-    calm.send({ v, type: 'hello', role: 'drum', clientId: 'screen-1' });
-    for (let id = 1; id <= 20; id++) calm.send({ v, type: 'clock.ping', id, sentMs: Date.now() });
+  // A flood is handled in about 2 s here, but in the gate, beside every other suite and the e2e, it once took longer
+  // than the cap's 10 s window, so its messages never all counted in one window and the socket stayed open (4 Dec).
+  // The floods below happen at one moment of the GameRoom's clock: what a runaway client does in an instant.
+  const atOneMoment = () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-12-27T21:00:00.000Z'));
+  };
 
-    const runaway = await connect('/ws/projector');
-    runaway.send({ v, type: 'hello', role: 'drum', clientId: 'screen-2' });
-    for (let id = 1; id <= MESSAGE_CAPS.perWindow.projector + 20; id++) runaway.send({ v, type: 'clock.ping', id, sentMs: Date.now() });
-    const closed = await runaway.closing(10_000); // a few hundred messages to handle first
-    expect(closed.code).toBe(FLOOD_CLOSE);
-    expect(closed.reason).toMatch(new RegExp(`too many messages: \\d+ in 10 s, at most ${MESSAGE_CAPS.perWindow.projector} for a projector`));
-    expect(calm.closed).toBeNull();
-    expect((await getJson<RoomStats>('/api/stats')).floodsClosed).toBe(before.floodsClosed + 1);
-    calm.ws.close();
+  it('a projector page over its cap is closed with 4429 and why; one in its clock burst never is', async () => {
+    atOneMoment();
+    try {
+      const before = await getJson<RoomStats>('/api/stats');
+      const calm = await connect('/ws/projector');
+      calm.send({ v, type: 'hello', role: 'drum', clientId: 'screen-1' });
+      for (let id = 1; id <= 20; id++) calm.send({ v, type: 'clock.ping', id, sentMs: Date.now() });
+
+      const runaway = await connect('/ws/projector');
+      runaway.send({ v, type: 'hello', role: 'drum', clientId: 'screen-2' });
+      for (let id = 1; id <= MESSAGE_CAPS.perWindow.projector + 20; id++) runaway.send({ v, type: 'clock.ping', id, sentMs: Date.now() });
+      const closed = await runaway.closing(10_000); // a few hundred messages to handle first
+      expect(closed.code).toBe(FLOOD_CLOSE);
+      expect(closed.reason).toMatch(new RegExp(`too many messages: \\d+ in 10 s, at most ${MESSAGE_CAPS.perWindow.projector} for a projector`));
+      expect(calm.closed).toBeNull();
+      expect((await getJson<RoomStats>('/api/stats')).floodsClosed).toBe(before.floodsClosed + 1);
+      calm.ws.close();
+    } finally {
+      vi.useRealTimers();
+    }
   }, 20_000);
 
   it('a console dragging a volume slider for 10 s, 120 setVolume a second, stays connected; every command reaches the laptop', async () => {
@@ -474,19 +487,24 @@ describe('a socket that floods is closed (the last net for a runaway client)', (
   }, 30_000);
 
   it("a phone that sends is closed far sooner; the laptop's link gets room for its bursts", async () => {
-    const p = await phone();
-    for (let i = 0; i <= MESSAGE_CAPS.perWindow.phone; i++) p.client.ws.send('hello?');
-    expect((await p.client.closing()).code).toBe(FLOOD_CLOSE);
+    atOneMoment();
+    try {
+      const p = await phone();
+      for (let i = 0; i <= MESSAGE_CAPS.perWindow.phone; i++) p.client.ws.send('hello?');
+      expect((await p.client.closing()).code).toBe(FLOOD_CLOSE);
 
-    const { client } = await laptop('g-burst');
-    const game = JournalBuilder.sampleGame('g-burst');
-    // A whole Game, an entry per upload, as fast as the link can: far under its cap.
-    for (let i = 0; i < game.entries.length; i++) expect((await upload(client, 'g-burst', [game.entries[i]])).ackSeq).toBe(i + 1);
-    expect(client.closed).toBeNull();
-    // A link stuck in a loop is closed (it reconnects with its backoff, never `replaced`).
-    for (let i = 0; i <= MESSAGE_CAPS.perWindow.show; i++) client.send({ v, type: 'link.ping', sentAtMs: now() });
-    const closed = await client.closing(20_000); // some thousands of messages to handle first
-    expect(closed.code).toBe(FLOOD_CLOSE);
-    expect(closed.code).not.toBe(CLOSE.replaced);
+      const { client } = await laptop('g-burst');
+      const game = JournalBuilder.sampleGame('g-burst');
+      // A whole Game, an entry per upload, as fast as the link can: far under its cap.
+      for (let i = 0; i < game.entries.length; i++) expect((await upload(client, 'g-burst', [game.entries[i]])).ackSeq).toBe(i + 1);
+      expect(client.closed).toBeNull();
+      // A link stuck in a loop is closed (it reconnects with its backoff, never `replaced`).
+      for (let i = 0; i <= MESSAGE_CAPS.perWindow.show; i++) client.send({ v, type: 'link.ping', sentAtMs: now() });
+      const closed = await client.closing(20_000); // some thousands of messages to handle first
+      expect(closed.code).toBe(FLOOD_CLOSE);
+      expect(closed.code).not.toBe(CLOSE.replaced);
+    } finally {
+      vi.useRealTimers();
+    }
   }, 30_000);
 });
