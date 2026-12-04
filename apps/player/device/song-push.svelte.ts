@@ -10,12 +10,20 @@
 // Which row Ajustos shows is the order pushes' rule (ordering/logic/push-offer.ts): the switch; on an iPhone's Safari
 // tab the install steps (Web Push is for Home Screen apps there); notifications denied, the line saying where to change
 // it; no push at all (development, demos, an in-app browser), none. The choice and the cards are kept in the worker's
-// cache (sw/push.ts SONG_FOLLOW_KEY), so the worker links a replaced subscription again with no page open.
+// cache (sw/push.ts SONG_FOLLOW_KEY), so the worker links a replaced subscription again with no page open; with them
+// the player's own names for its cards (kept up to date as they rename them, never sent), which the worker writes into
+// a song's push in place of the numbers (the user, 5 Dec 2026: "the description with the card label").
 import type { PushManagerLike } from '../ordering/push.svelte.ts';
 import { pushOffer, type PushOffer } from '../ordering/logic/push-offer.ts';
 import { installPlatform } from '../logic/install.ts';
 import { servedAtRoot } from './updates.ts';
-import { FOLLOWS_KEY, PUSH_CACHE, SONG_FOLLOW_KEY, SONG_PUSH_PATH, anyOn, keyBytes, readFollows, readSongFollow, readSubscription, songBody, type SongFollow } from '../sw/push.ts';
+import { FOLLOWS_KEY, PUSH_CACHE, SONG_FOLLOW_KEY, SONG_PUSH_PATH, anyOn, cardNames, keyBytes, readFollows, readSongFollow, readSubscription, songBody, type SongFollow } from '../sw/push.ts';
+import type { SavedCard } from '../logic/storage.ts';
+
+/** A phone's card as the song pushes need it: its number, and the player's name for it. */
+export type SongCard = Pick<SavedCard, 'id' | 'name'>;
+
+const idsOf = (cards: readonly SongCard[]): number[] => cards.map((c) => c.id);
 
 /** The browser, as the song pushes need it (tests and demos hand in a fake). */
 export interface SongPushPort {
@@ -58,12 +66,12 @@ export class SongPush {
   }
 
   /** Read what the browser can do and what this phone chose; renew the cloud's link with these cards. Once. */
-  start(cards: readonly number[]): Promise<void> {
+  start(cards: readonly SongCard[]): Promise<void> {
     this.started ??= this.begin(cards);
     return this.started;
   }
 
-  private async begin(cards: readonly number[]): Promise<void> {
+  private async begin(cards: readonly SongCard[]): Promise<void> {
     [this.manager, this.key, this.follow] = await Promise.all([
       this.port.pushManager().catch(() => null),
       this.port.key().catch(() => null),
@@ -90,17 +98,23 @@ export class SongPush {
    * The switch (call it straight from the tap's handler: the subscribe starts before anything is awaited, as iOS
    * asks for its prompt only inside the gesture).
    */
-  set(on: boolean, cards: readonly number[]): Promise<void> {
+  set(on: boolean, cards: readonly SongCard[]): Promise<void> {
     return on ? this.turnOn(cards) : this.turnOff();
   }
 
-  /** The phone's cards changed: the cloud's link follows them (while on). */
-  async cardsChanged(cards: readonly number[]): Promise<void> {
+  /**
+   * The phone's cards changed (while on): the cloud's link follows their numbers; a card renamed only changes the
+   * names the worker keeps (nothing goes to the cloud).
+   */
+  async cardsChanged(cards: readonly SongCard[]): Promise<void> {
     await this.start(cards);
-    if (this.on && !this.busy) await this.link(cards);
+    if (!this.on || this.busy) return;
+    const follow = this.follow;
+    if (follow !== null && follow.cards.join() === idsOf(cards).join()) await this.keep({ ...follow, names: cardNames(cards) });
+    else await this.link(cards);
   }
 
-  private async turnOn(cards: readonly number[]): Promise<void> {
+  private async turnOn(cards: readonly SongCard[]): Promise<void> {
     const { manager, key } = this;
     if (manager === null || key === null) return;
     const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
@@ -109,8 +123,8 @@ export class SongPush {
     this.failed = false;
     try {
       const subscription = readSubscription((await subscribing).toJSON());
-      if (subscription === null || !(await this.port.send('POST', songBody({ edition: this.edition, cards }, subscription)))) throw new Error('not linked');
-      await this.keep({ on: true, key, edition: this.edition, cards: [...cards] });
+      if (subscription === null || !(await this.port.send('POST', songBody({ edition: this.edition, cards: idsOf(cards) }, subscription)))) throw new Error('not linked');
+      await this.keep({ on: true, key, edition: this.edition, cards: idsOf(cards), names: cardNames(cards) });
     } catch {
       this.on = false;
       this.readOffer();
@@ -128,7 +142,8 @@ export class SongPush {
     try {
       const subscription = await this.manager?.getSubscription().catch(() => null);
       if (subscription) await this.port.send('DELETE', { endpoint: subscription.endpoint });
-      await this.keep({ on: false, key: this.key ?? this.follow?.key ?? '', edition: this.edition, cards: this.follow?.cards ?? [] });
+      // Off: the names aren't needed any more (the worker shows no song push).
+      await this.keep({ on: false, key: this.key ?? this.follow?.key ?? '', edition: this.edition, cards: this.follow?.cards ?? [], names: [] });
       if (subscription && !(await this.port.ordersFollowed().catch(() => true))) await subscription.unsubscribe().catch(() => false);
     } finally {
       this.busy = false;
@@ -136,14 +151,14 @@ export class SongPush {
   }
 
   /** The cloud's link for these cards, from the browser's subscription (made again if it went: allowed once granted). */
-  private async link(cards: readonly number[]): Promise<void> {
+  private async link(cards: readonly SongCard[]): Promise<void> {
     const { manager, key } = this;
     if (manager === null || key === null) return;
     try {
       const current = (await manager.getSubscription()) ?? (await manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
       const subscription = readSubscription(current.toJSON());
       if (subscription === null) return;
-      if (await this.port.send('POST', songBody({ edition: this.edition, cards }, subscription))) await this.keep({ on: true, key, edition: this.edition, cards: [...cards] });
+      if (await this.port.send('POST', songBody({ edition: this.edition, cards: idsOf(cards) }, subscription))) await this.keep({ on: true, key, edition: this.edition, cards: idsOf(cards), names: cardNames(cards) });
     } catch {
       // The next opening tries again.
     }

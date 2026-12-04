@@ -1,13 +1,15 @@
 // Ajustos › Avisos's song pushes (apps/player/device/song-push.svelte.ts; the user, 4 Dec 2026): off until the player
 // turns the switch on, and nothing asks by itself; on, the browser's subscription and the cards go to the cloud; the
 // cards follow when they change; off tells the cloud and lets the subscription go unless an order is followed; an
-// iPhone's Safari tab waits for the app to be installed; notifications denied say where to change it. And the songs'
-// push, as the worker reads it.
+// iPhone's Safari tab waits for the app to be installed; notifications denied say where to change it. The player's own
+// names for its cards are kept beside the follow, on the phone only (never sent), and follow renames. And the songs'
+// push as the worker shows it (the user, 5 Dec 2026: "the title starts with the song name, and the description with the
+// card label (and if no label, card number)"; the album photo in it).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerSvelteModules } from '../support/svelte-modules.ts';
 import type { SongFollow } from '../../../../player/sw/push.ts';
-import { notificationOf, readSongFollow, songBody } from '../../../../player/sw/push.ts';
+import { notificationOf, readSongFollow, songBody, songLabels, songProposal } from '../../../../player/sw/push.ts';
 import { buildSongPush } from '../../../../../packages/protocol/song-push.ts';
 import { noticesGate } from '../../../../player/logic/notices.ts';
 
@@ -69,11 +71,13 @@ function fakeBrowser(options: { permission?: NotificationPermission; follow?: So
 }
 
 const subscriptionJson = { endpoint: ENDPOINT, keys: { p256dh: 'p256', auth: 'auth' } };
+/** The phone's cards as the app keeps them (logic/storage.ts SavedCard): a number, and a name or none. */
+const cards = (...list: (number | [number, string])[]) => list.map((c) => (typeof c === 'number' ? { id: c, name: null } : { id: c[0], name: c[1] }));
 
 test('off by default: opening the app asks nothing and sends nothing', async () => {
   const { port, state } = fakeBrowser();
   const songs = new SongPush('26', port);
-  await songs.start([123, 57]);
+  await songs.start(cards(123, 57));
   assert.equal(songs.offer, 'switch');
   assert.equal(songs.on, false);
   assert.deepEqual([state.prompts, state.sent.length], [0, 0]);
@@ -82,63 +86,63 @@ test('off by default: opening the app asks nothing and sends nothing', async () 
 test('the switch on: the browser\'s subscription, then the cloud gets the cards; the choice is kept', async () => {
   const { port, state } = fakeBrowser();
   const songs = new SongPush('26', port);
-  await songs.start([123, 57]);
-  await songs.set(true, [123, 57]);
+  await songs.start(cards(123, 57));
+  await songs.set(true, cards(123, 57));
   assert.equal(songs.on, true);
   assert.equal(state.prompts, 1, "the browser's own prompt, from the tap");
   assert.deepEqual(state.sent, [{ method: 'POST', body: { edition: '26', cards: [123, 57], subscription: subscriptionJson } }]);
-  assert.deepEqual(state.follow, { on: true, key: KEY, edition: '26', cards: [123, 57] });
+  assert.deepEqual(state.follow, { on: true, key: KEY, edition: '26', cards: [123, 57], names: [] });
   // The cards change: the cloud follows them.
-  await songs.cardsChanged([123, 57, 412]);
+  await songs.cardsChanged(cards(123, 57, 412));
   assert.deepEqual(state.sent.at(-1)?.body['cards'], [123, 57, 412]);
 });
 
 test('refused by the prompt: back off, and the row says where to change it; refused by the cloud: the failure line', async () => {
   const prompt = fakeBrowser({ refuse: 'prompt' });
   const a = new SongPush('26', prompt.port);
-  await a.start([1]);
-  await a.set(true, [1]);
+  await a.start(cards(1));
+  await a.set(true, cards(1));
   assert.deepEqual([a.on, a.offer, a.failed], [false, 'blocked', false]);
   const cloud = fakeBrowser({ refuse: 'cloud' });
   const b = new SongPush('26', cloud.port);
-  await b.start([1]);
-  await b.set(true, [1]);
+  await b.start(cards(1));
+  await b.set(true, cards(1));
   assert.deepEqual([b.on, b.offer, b.failed], [false, 'switch', true]);
 });
 
 test('the app opening renews the link of a phone that turned it on; cards changing while off send nothing', async () => {
-  const on = fakeBrowser({ permission: 'granted', subscribed: true, follow: { on: true, key: KEY, edition: '26', cards: [5] } });
+  const on = fakeBrowser({ permission: 'granted', subscribed: true, follow: { on: true, key: KEY, edition: '26', cards: [5], names: [] } });
   const songs = new SongPush('26', on.port);
-  await songs.start([5, 6]);
+  await songs.start(cards(5, 6));
   assert.equal(songs.on, true);
   assert.deepEqual(on.state.sent.map((s) => [s.method, s.body['cards']]), [['POST', [5, 6]]]);
-  const off = fakeBrowser({ permission: 'granted', subscribed: true, follow: { on: false, key: KEY, edition: '26', cards: [5] } });
+  const off = fakeBrowser({ permission: 'granted', subscribed: true, follow: { on: false, key: KEY, edition: '26', cards: [5], names: [] } });
   const quiet = new SongPush('26', off.port);
-  await quiet.start([5]);
-  await quiet.cardsChanged([5, 6]);
+  await quiet.start(cards(5));
+  await quiet.cardsChanged(cards(5, 6));
   assert.deepEqual([quiet.on, off.state.sent.length], [false, 0], 'turned off stays off, even with notifications allowed');
 });
 
 test('off: the cloud forgets the cards, the choice is kept, and the subscription goes unless an order is followed', async () => {
-  const lone = fakeBrowser({ permission: 'granted', subscribed: true, follow: { on: true, key: KEY, edition: '26', cards: [5] } });
+  const lone = fakeBrowser({ permission: 'granted', subscribed: true, follow: { on: true, key: KEY, edition: '26', cards: [5], names: [] } });
   const a = new SongPush('26', lone.port);
-  await a.start([5]);
+  await a.start(cards(5));
   lone.state.sent = [];
-  await a.set(false, [5]);
+  await a.set(false, cards(5));
   assert.deepEqual(lone.state.sent, [{ method: 'DELETE', body: { endpoint: ENDPOINT } }]);
   assert.equal(lone.state.follow?.on, false);
   assert.equal(lone.state.unsubscribed, 1);
-  const withOrders = fakeBrowser({ permission: 'granted', subscribed: true, orders: true, follow: { on: true, key: KEY, edition: '26', cards: [5] } });
+  const withOrders = fakeBrowser({ permission: 'granted', subscribed: true, orders: true, follow: { on: true, key: KEY, edition: '26', cards: [5], names: [] } });
   const b = new SongPush('26', withOrders.port);
-  await b.start([5]);
-  await b.set(false, [5]);
+  await b.start(cards(5));
+  await b.set(false, cards(5));
   assert.equal(withOrders.state.unsubscribed, 0, "an order's «Avisa'm» keeps it");
 });
 
 test("an iPhone's Safari tab: install first (the switches wait); denied: where to change it", async () => {
   const iphone = fakeBrowser({ ios: true });
   const songs = new SongPush('26', iphone.port);
-  await songs.start([1]);
+  await songs.start(cards(1));
   assert.equal(songs.offer, 'install');
   const row = (offer: 'switch' | 'install' | 'blocked' | 'none') => ({ offer, on: false, busy: false, failed: false });
   assert.equal(noticesGate([row('install'), row('switch')]), 'install');
@@ -146,13 +150,78 @@ test("an iPhone's Safari tab: install first (the switches wait); denied: where t
   assert.equal(noticesGate([row('switch')]), null);
 });
 
-test("the worker shows a song's push as it says, and keeps the follow it reads back", () => {
-  const message = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123], atMs: 7 }, 'https://quina.barrakudesbegur.org', '26');
-  const shown = notificationOf(JSON.parse(JSON.stringify(message)));
-  assert.equal(shown?.title, 'Ha sonat «Waka Waka»');
-  assert.equal(shown?.options.body, 'És al teu cartró #123');
-  assert.equal(shown?.options.data.navigate, 'https://quina.barrakudesbegur.org/26/123');
-  assert.deepEqual(readSongFollow({ on: true, key: KEY, edition: '26', cards: [1, 2] }), { on: true, key: KEY, edition: '26', cards: [1, 2] });
+test("the player's names for its cards: kept beside the follow, never sent; a rename only updates them; a move links the new order", async () => {
+  const { port, state } = fakeBrowser();
+  const songs = new SongPush('26', port);
+  await songs.start(cards(123, [57, 'Àvia']));
+  await songs.set(true, cards(123, [57, 'Àvia']));
+  assert.deepEqual(state.follow?.names, [{ id: 57, name: 'Àvia' }]);
+  assert.deepEqual(state.sent.at(-1)?.body, { edition: '26', cards: [123, 57], subscription: subscriptionJson }, 'numbers only: names never leave the phone');
+  const posts = state.sent.length;
+  await songs.cardsChanged(cards([123, 'Iaio'], [57, 'Àvia']));
+  assert.equal(state.sent.length, posts, 'a rename sends nothing');
+  assert.deepEqual(state.follow?.names, [{ id: 123, name: 'Iaio' }, { id: 57, name: 'Àvia' }]);
+  await songs.cardsChanged(cards([57, 'Àvia'], [123, 'Iaio']));
+  assert.deepEqual(state.sent.at(-1)?.body['cards'], [57, 123], 'moved in Ajustos: the cloud gets the new order');
+  await songs.set(false, cards([57, 'Àvia'], [123, 'Iaio']));
+  assert.deepEqual(state.follow?.names, [], 'off: the names go');
+  assert.ok(state.sent.every((s) => !JSON.stringify(s.body).includes('Àvia')));
+});
+
+test('a follow kept before the names (4 Dec) still reads, with none; a broken name is dropped', () => {
+  assert.deepEqual(readSongFollow({ on: true, key: KEY, edition: '26', cards: [1, 2] }), { on: true, key: KEY, edition: '26', cards: [1, 2], names: [] });
+  assert.deepEqual(readSongFollow({ on: true, key: KEY, edition: '26', cards: [1, 2], names: [{ id: 2, name: 'Àvia' }, { id: 1, name: '' }, { id: '1', name: 'x' }, null] }), {
+    on: true,
+    key: KEY,
+    edition: '26',
+    cards: [1, 2],
+    names: [{ id: 2, name: 'Àvia' }],
+  });
   assert.equal(readSongFollow({ on: true, key: KEY, edition: '26', cards: ['1'] }), null);
   assert.deepEqual(songBody({ edition: '26', cards: [1] }, subscriptionJson), { edition: '26', cards: [1], subscription: subscriptionJson });
+});
+
+const ORIGIN = 'https://quina.barrakudesbegur.org';
+const push = (cardIds: number[]) => JSON.parse(JSON.stringify(buildSongPush({ songId: 64, title: 'Waka Waka', cardIds, atMs: 7 }, ORIGIN, '26'))) as unknown;
+
+test("the worker's words: the song first; the card's name first, else its number; the cover beside them, the app's badge", () => {
+  const named = notificationOf(push([123]), [{ id: 123, name: 'Àvia' }]);
+  assert.equal(named?.title, '«Waka Waka» ha sonat');
+  assert.equal(named?.options.body, 'Àvia la té');
+  assert.equal(named?.options.icon, `${ORIGIN}/covers/64.jpg`);
+  assert.equal(named?.options.badge, '/icons/player-badge-96.png');
+  assert.equal(named?.options.tag, 'quina-song');
+  assert.equal(named?.options.renotify, true);
+  assert.equal(named?.options.data.navigate, `${ORIGIN}/26/123`);
+  assert.equal(notificationOf(push([123]))?.options.body, '#123 la té', 'no name: its number');
+  assert.equal(notificationOf(push([123]), [{ id: 57, name: 'Àvia' }])?.options.body, '#123 la té', "another card's name");
+});
+
+test("several cards: the named ones first, then the numbers, each in the phone's order", () => {
+  const names = [
+    { id: 45, name: 'Àvia' },
+    { id: 9, name: 'Iaio' },
+  ];
+  assert.deepEqual(songLabels([12, 45, 123, 9], names), ['Àvia', 'Iaio', '#12', '#123']);
+  assert.equal(notificationOf(push([12, 45, 123, 9]), names)?.options.body, 'Àvia, Iaio, #12 i #123 la tenen');
+  assert.equal(notificationOf(push([12, 45]), names)?.options.body, 'Àvia i #12 la tenen');
+  assert.equal(notificationOf(push([12, 123]))?.options.body, '#12 i #123 la tenen');
+});
+
+test('a long name (the 20 characters a name may have) shows whole, first: the phone ellipsizes the line, never the worker', () => {
+  const long = 'Tieta Remei de Ca la';
+  assert.equal(long.length, 20);
+  assert.equal(notificationOf(push([123, 57]), [{ id: 57, name: long }])?.options.body, `${long} i #123 la tenen`);
+});
+
+test("Safari 26.2+: the notification it proposes (event.notification), with the names written in; anything else isn't ours", () => {
+  const message = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123, 57], atMs: 7 }, ORIGIN, '26');
+  const proposed = { title: message.notification.title, body: message.notification.body, icon: message.notification.icon, data: JSON.parse(JSON.stringify(message.notification.data)) as unknown };
+  const shown = songProposal(proposed, [{ id: 57, name: 'Àvia' }], ORIGIN, 1000);
+  assert.equal(shown?.title, '«Waka Waka» ha sonat');
+  assert.equal(shown?.options.body, 'Àvia i #123 la tenen');
+  assert.equal(shown?.options.icon, `${ORIGIN}/covers/64.jpg`);
+  assert.equal(shown?.options.data.navigate, `${ORIGIN}/26/123`);
+  assert.equal(songProposal({ ...proposed, data: { v: 1, kind: 'order' } }, [], ORIGIN, 0), null);
+  assert.equal(songProposal({ ...proposed, data: null }, [], ORIGIN, 0), null);
 });

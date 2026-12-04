@@ -31,7 +31,6 @@
   $effect(() => {
     void orders?.start();
   });
-  const cardIds = () => app.data.cards.map((c) => c.id);
 
   // Dragging a card by its grip: the row follows the finger, the rows it passes make room, and it lands on let go.
   let drag = $state<{ id: number; from: number; y0: number; dy: number; row: number; pointer: number } | null>(null);
@@ -150,7 +149,7 @@
   <NoticesSettings
     songs={app.songs}
     {orders}
-    onsongs={(on) => void app.songs.set(on, cardIds())}
+    onsongs={(on) => void app.songs.set(on, app.data.cards)}
     onorders={(on) => void orders?.set(on)}
     oninstall={() => app.open({ kind: 'install' })}
   />

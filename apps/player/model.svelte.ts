@@ -391,7 +391,7 @@ export class PlayerApp {
       this.settle();
     }
     this.feed.setCards(this.data.cards.map((c) => c.id));
-    void this.songs.start(this.data.cards.map((c) => c.id));
+    void this.songs.start(this.data.cards);
     this.stops.push(this.feed.subscribe((update) => this.onFeed(update)));
     this.feed.start();
     const tick = setInterval(() => {
@@ -937,14 +937,17 @@ export class PlayerApp {
 
   private saveData(data: PlayerData, cardsMayChange = true): void {
     const cardsChanged = cardsMayChange && data.cards.map((c) => c.id).join() !== this.data.cards.map((c) => c.id).join();
+    // The song pushes follow the cards, their order (moved in Ajustos) and their names (the worker writes them in).
+    const songCards = (d: PlayerData) => d.cards.map((c) => `${String(c.id)} ${c.name ?? ''}`).join('\n');
+    const songCardsChanged = songCards(data) !== songCards(this.data);
     this.data = data;
     this.storage.save(data);
     this.sounds.enabled = this.soundsOn;
     if (cardsChanged) {
       this.feed.setCards(data.cards.map((c) => c.id));
       this.resetFeedback();
-      void this.songs.cardsChanged(data.cards.map((c) => c.id));
     }
+    if (songCardsChanged) void this.songs.cardsChanged(data.cards);
   }
 
   private showToast(text: string, identity: number | null = null): void {

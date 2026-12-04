@@ -53,17 +53,28 @@ test("the round's type and side from the public state (an older cloud's round: i
   assert.equal(landingRound(state, 3), null);
 });
 
-test('the message: the song and the card numbers, a tap opens the first card; the service worker reads it back', () => {
+test('the message: the song first, then the card numbers; the cover; mutable; a tap opens the first card; the service worker reads it back', () => {
   const message = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123, 57], atMs: 5 }, 'https://quina.barrakudesbegur.org', '26');
-  assert.equal(message.notification.title, 'Ha sonat «Waka Waka»');
-  assert.equal(message.notification.body, 'És als teus cartrons #123 i #57');
-  assert.equal(SONG_PUSH_STRINGS.body([9]), 'És al teu cartró #9');
-  assert.equal(SONG_PUSH_STRINGS.body([1, 2, 3]), 'És als teus cartrons #1, #2 i #3');
+  assert.equal(message.notification.title, '«Waka Waka» ha sonat');
+  assert.equal(message.notification.body, '#123 i #57 la tenen');
+  assert.equal(SONG_PUSH_STRINGS.body(['#9']), '#9 la té');
+  assert.equal(SONG_PUSH_STRINGS.body(['Àvia', '#2', '#3']), 'Àvia, #2 i #3 la tenen');
+  assert.equal(message.notification.icon, 'https://quina.barrakudesbegur.org/covers/64.jpg', 'the small JPEG, absolute, on the player\'s origin');
+  assert.equal(message.mutable, true, "Safari 26.2+ hands it to the worker, which writes the cards' names in");
   assert.equal(message.notification.navigate, 'https://quina.barrakudesbegur.org/26/123');
+  assert.equal(message.notification.tag, 'quina-song');
   assert.deepEqual(readSongPush(JSON.parse(JSON.stringify(message))), message);
-  assert.equal(readSongPush({ web_push: 8030, notification: { ...message.notification, data: { ...message.notification.data, kind: 'order' } } }), null);
+  assert.equal(readSongPush({ web_push: 8030, mutable: true, notification: { ...message.notification, data: { ...message.notification.data, kind: 'order' } } }), null);
+  assert.equal(readSongPush({ ...message, mutable: undefined }), null, 'a message from before the cover and the names');
+  assert.equal(readSongPush({ ...message, notification: { ...message.notification, icon: undefined } }), null);
   assert.equal(siteOrigin('https://quina.barrakudesbegur.org'), 'https://quina.barrakudesbegur.org');
   assert.equal(siteOrigin('mailto:someone@example.org'), null);
+});
+
+test('a song push stays well under the 4 KB a push service carries, even with 30 cards holding the song', () => {
+  const ids = Array.from({ length: 30 }, (_, i) => 1000 + i);
+  const bytes = new TextEncoder().encode(JSON.stringify(buildSongPush({ songId: 135, title: 'x'.repeat(120), cardIds: ids, atMs: 1_800_000_000_000 }, 'https://quina.barrakudesbegur.org', '26'))).length;
+  assert.ok(bytes < 3000, `${String(bytes)} bytes`);
 });
 
 /** The GameRoom's queue, in memory: its rows in landing order, and every write it took. */
@@ -125,7 +136,7 @@ test('a landing: every phone holding the song, once; a gone subscription removed
     },
   });
   await songs.drain();
-  assert.deepEqual(pushed, [{ subId: 'a', title: 'Ha sonat «Song 6»' }, { subId: 'b', title: 'Ha sonat «Song 6»' }], 'the especial card rests in a normal round');
+  assert.deepEqual(pushed, [{ subId: 'a', title: '«Song 6» ha sonat' }, { subId: 'b', title: '«Song 6» ha sonat' }], 'the especial card rests in a normal round');
   assert.deepEqual(removed, ['b'], 'the push service says it is gone');
   assert.deepEqual(queue.rows, []);
 });

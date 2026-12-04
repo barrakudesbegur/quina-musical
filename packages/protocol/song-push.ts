@@ -3,12 +3,32 @@
 // configured in settings. dont prompt the user, simply leave it in settings"). A phone opts in from Ajustos › Avisos:
 // it sends the cloud its card numbers (`POST /push/songs`), never names. At a landing (only once the laptop journalled
 // it: the feed never carries a song before it lands, D277), the GameRoom pushes to the phones with a card that plays the
-// round and holds the song on the round's side. The push names the song and the card numbers, and a tap opens the app
-// on the first one (`/26/123`, which shows a card already saved).
+// round and holds the song on the round's side. A tap opens the app on the first card (`/26/123`, which shows a card
+// already saved).
 //
-// The same Declarative Web Push shape as an order's (order-push.ts): Safari shows it with no JavaScript; Chrome and
-// Firefox hand it to the player's service worker, which shows it unless a player page is focused on screen (the app is
-// in use: the phone already shows the song).
+// What it says, the important words first (the user, 5 Dec 2026: "the title starts with the song name, and the
+// description with the card label (and if no label, card number)"): «Waka Waka» ha sonat, over «Àvia la té». The cloud
+// knows only numbers («#123 la té»); the phone's service worker writes the player's own names for its cards in their
+// place (apps/player/sw/push.ts songLabels), where it shows the push itself. And the song's cover (the user, 5 Dec: "can
+// we put the album photo in the notification?"), as `icon`: the cloud's own small JPEG (/covers/<id>.jpg, at most 256 px
+// a side, kept a day: apps/cloud/scripts/assets.ts, static/_headers), never the JPEG XL (Firefox for Android decodes a
+// notification's icon with Android's own decoder, which reads no JPEG XL; Chrome before 155 has none) and never WebP.
+//
+// The same Declarative Web Push shape as an order's (order-push.ts), but `mutable`
+// (https://w3c.github.io/push-api/#declarative-push-message: it "causes a push event to be dispatched to a service
+// worker"):
+// - Chrome (no declarative push) and Firefox until 162 hand it to the player's service worker as `event.data`; the
+//   worker shows it with the names, unless a player page is focused on screen (the app is in use: the phone already
+//   shows the song). Android shows the cover as the notification's large picture, beside the words, and keeps the
+//   app's badge in the status bar.
+// - Safari 26.2 and later (iOS, iPadOS, macOS) wake the worker for it with the message as `event.notification` (and
+//   `event.data` null; WebKit's ServiceWorkerThread::queueTaskToFireDeclarativePushEvent), and show the worker's
+//   notification in its place; if the worker shows none in time, Safari shows the message as it is (with the numbers),
+//   and never counts it as a silent push (WebKit's WebPushDaemon). Safari 18.4 to 26.1 read `mutable` only inside
+//   `notification` (Safari 26.2's release notes): there it shows the message as it is. Safari ignores `icon` (the app's
+//   own icon shows).
+// - Firefox is to show declarative messages itself from 162 (Mozilla's intent to ship, 16 Nov 2026), with no
+//   `mutable`: the message as it is there, its cover included.
 
 /** The cloud's route: `GET` the VAPID public key, `POST` a phone's cards, `DELETE` them. */
 export const SONG_PUSH_PATH = '/push/songs';
@@ -47,7 +67,10 @@ export interface SongPushData {
 
 export interface SongPushNotification {
   title: string;
+  /** With the card numbers: the worker writes the names in their place where it can. */
   body: string;
+  /** The song's cover, absolute, on the player's origin (https://quina.barrakudesbegur.org/covers/64.jpg). */
+  icon: string;
   /** The absolute URL a tap opens (required by the declarative format). */
   navigate: string;
   lang: 'ca';
@@ -63,21 +86,29 @@ export interface SongPushNotification {
 /** The push message's JSON. */
 export interface SongPushMessage {
   web_push: 8030;
+  /** The worker writes the names in (Safari 26.2 and later wake it for this; Chrome and Firefox always do). */
+  mutable: true;
   notification: SongPushNotification;
 }
 
 /** The notification's tag: one at a time on the lock screen. */
 export const SONG_PUSH_TAG = 'quina-song';
 
-/** The words (Catalan, short): «Ha sonat «Waka Waka»» over «És al teu cartró #123». */
+/** A card as the cloud names it: its number («#123»). */
+export const cardNumber = (id: number): string => `#${String(id)}`;
+
+/** The words (Catalan, short), the important one first: «Waka Waka» ha sonat, over «Àvia la té» / «#12 i #45 la tenen». */
 export const SONG_PUSH_STRINGS = Object.freeze({
-  title: (song: string) => `Ha sonat «${song}»`,
-  body: (cardIds: readonly number[]) => {
-    const numbers = cardIds.map((id) => `#${String(id)}`);
-    if (numbers.length === 1) return `És al teu cartró ${numbers[0] ?? ''}`;
-    return `És als teus cartrons ${numbers.slice(0, -1).join(', ')} i ${numbers.at(-1) ?? ''}`;
+  title: (song: string) => `«${song}» ha sonat`,
+  /** The cards that hold it, by their labels (a name, else the number), in the order given. */
+  body: (labels: readonly string[]) => {
+    const list = labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} i ${labels.at(-1) ?? ''}`;
+    return `${list} ${labels.length === 1 ? 'la té' : 'la tenen'}`;
   },
 });
+
+/** Where the cloud serves a song's cover as a small JPEG (apps/cloud/scripts/assets.ts). */
+export const songCoverPath = (songId: number): string => `/covers/${String(songId)}.jpg`;
 
 export interface SongPushInput {
   songId: number;
@@ -92,9 +123,11 @@ export function buildSongPush(input: SongPushInput, origin: string, edition: str
   const url = `/${edition}/${String(cardIds[0] ?? '')}`;
   return {
     web_push: 8030,
+    mutable: true,
     notification: {
       title: SONG_PUSH_STRINGS.title(input.title),
-      body: SONG_PUSH_STRINGS.body(cardIds),
+      body: SONG_PUSH_STRINGS.body(cardIds.map(cardNumber)),
+      icon: new URL(songCoverPath(input.songId), origin).href,
       navigate: new URL(url, origin).href,
       lang: 'ca',
       tag: SONG_PUSH_TAG,
@@ -108,22 +141,28 @@ export function buildSongPush(input: SongPushInput, origin: string, edition: str
 
 /** A song push read back (the service worker's `event.data.json()`), or null for anything else. */
 export function readSongPush(value: unknown): SongPushMessage | null {
-  if (!isRecord(value) || value['web_push'] !== 8030) return null;
+  if (!isRecord(value) || value['web_push'] !== 8030 || value['mutable'] !== true) return null;
   const n = value['notification'];
   if (!isRecord(n)) return null;
-  const data = n['data'];
-  if (!isRecord(data) || data['v'] !== 1 || data['kind'] !== 'song') return null;
-  const { title, body, navigate, tag, timestamp } = n;
-  const { songId, cardIds, url } = data;
-  if (typeof title !== 'string' || typeof body !== 'string' || typeof navigate !== 'string' || typeof tag !== 'string') return null;
+  const data = readSongPushData(n['data']);
+  const { title, body, icon, navigate, tag, timestamp } = n;
+  if (data === null || typeof title !== 'string' || typeof body !== 'string' || typeof icon !== 'string' || typeof navigate !== 'string' || typeof tag !== 'string') return null;
   if (typeof timestamp !== 'number' || n['lang'] !== 'ca' || n['renotify'] !== true || n['silent'] !== false) return null;
+  return {
+    web_push: 8030,
+    mutable: true,
+    notification: { title, body, icon, navigate, lang: 'ca', tag, renotify: true, silent: false, timestamp, data },
+  };
+}
+
+/** A song push's `data` read back (from the message, or from the notification Safari proposes), or null. */
+export function readSongPushData(value: unknown): SongPushData | null {
+  if (!isRecord(value) || value['v'] !== 1 || value['kind'] !== 'song') return null;
+  const { songId, cardIds, url } = value;
   if (typeof songId !== 'number' || typeof url !== 'string' || !Array.isArray(cardIds)) return null;
   const ids: unknown[] = cardIds;
   if (!ids.every((id): id is number => typeof id === 'number' && Number.isInteger(id))) return null;
-  return {
-    web_push: 8030,
-    notification: { title, body, navigate, lang: 'ca', tag, renotify: true, silent: false, timestamp, data: { v: 1, kind: 'song', songId, cardIds: ids, url } },
-  };
+  return { v: 1, kind: 'song', songId, cardIds: ids, url };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

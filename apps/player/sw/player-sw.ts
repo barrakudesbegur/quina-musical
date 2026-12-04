@@ -22,8 +22,10 @@
 // - «Avisa'm» (D401, push.ts): an order's push is shown as its Declarative Web Push message says (Chrome and Firefox
 //   hand it here; Safari shows it by itself), unless a player page is focused on screen; a tap takes a player window to
 //   the order, or opens one; a subscription the browser replaced is made again and the cloud told. A song's push (Ajustos
-//   › Avisos, the user, 4 Dec 2026) the same way: shown unless a player page is focused on screen, its tap opening the
-//   card, and its link made again with a replaced subscription.
+//   › Avisos, the user, 4 Dec 2026) the same way: shown unless a player page is focused on screen, with the song's cover
+//   and the player's own names for its cards (kept beside its follow), its tap opening the card, and its link made again
+//   with a replaced subscription. Safari 26.2 and later hand a song's push here too (it's `mutable`), as the
+//   notification it proposes (`event.notification`); one this worker doesn't replace, Safari shows as it is.
 import {
   FOLLOWS_KEY,
   PUSH_CACHE,
@@ -38,9 +40,13 @@ import {
   readSongFollow,
   readSubscription,
   songBody,
+  songProposal,
   tapUrl,
   unfollowBody,
   windowForTap,
+  type CardName,
+  type NotificationToShow,
+  type ProposedNotification,
   type PushFollow,
 } from './push.ts';
 import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, MEDIA_CACHE, mediaStale, precacheUrls, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
@@ -59,6 +65,8 @@ interface FetchEventLike extends ExtendableEventLike {
 }
 interface PushEventLike extends ExtendableEventLike {
   readonly data: { json(): unknown } | null;
+  /** Safari 26.2 and later, for a mutable declarative message: the notification it proposes (`data` is then null). */
+  readonly notification?: ProposedNotification | null;
 }
 interface NotificationClickLike extends ExtendableEventLike {
   readonly notification: { readonly data: unknown; close(): void };
@@ -197,19 +205,26 @@ worker.addEventListener('message', (event) => {
 
 const windows = () => worker.clients.matchAll({ type: 'window', includeUncontrolled: true });
 
+/** The player's own names for its cards, as the song follow keeps them (none: the numbers). */
+const keptNames = async (): Promise<readonly CardName[]> => (await keptSongFollow().catch(() => null))?.names ?? [];
+
 worker.addEventListener('push', (event) => {
+  const proposed = event.notification ?? null;
   let message: unknown = null;
-  try {
-    message = event.data?.json() ?? null;
-  } catch {
-    return; // not JSON: not ours
+  if (proposed === null) {
+    try {
+      message = event.data?.json() ?? null;
+    } catch {
+      return; // not JSON: not ours
+    }
+    if (!notificationOf(message)) return;
   }
-  const shown = notificationOf(message);
-  if (!shown) return;
   event.waitUntil(
     (async () => {
       if (pageOnScreen(await windows())) return;
-      await worker.registration.showNotification(shown.title, shown.options);
+      const names = await keptNames();
+      const shown: NotificationToShow | null = proposed === null ? notificationOf(message, names) : songProposal(proposed, names, worker.location.origin, Date.now());
+      if (shown) await worker.registration.showNotification(shown.title, shown.options);
     })(),
   );
 });

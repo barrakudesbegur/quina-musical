@@ -20,9 +20,14 @@
 // - **Song pushes** (the user, 4 Dec 2026; packages/protocol/song-push.ts): a phone that turned them on in Ajustos ›
 //   Avisos keeps its choice, its card numbers and the key beside the follows (SONG_FOLLOW_KEY), so the worker can link
 //   a replaced subscription again; a song's push is shown the same way (never while a player page is on screen), and a
-//   tap opens the app on the card (`/26/123`).
+//   tap opens the app on the card (`/26/123`). Its words start with the song and the cards' labels (the user, 5 Dec):
+//   the cloud names cards by number only, so the follow also keeps the player's own names for its cards (`names`, on
+//   the phone only: songBody never sends them), and the worker writes them in (songLabels: the named cards first, then
+//   the numbers, each in the phone's order). The song's cover is the notification's icon; the badge stays the app's.
+//   Chrome and Firefox hand the message in as `event.data`; Safari 26.2 and later as `event.notification`, the
+//   notification it proposes (songProposal).
 import { readOrderPush, type OrderPushData } from '../../../packages/protocol/order-push.ts';
-import { readSongPush, SONG_PUSH_PATH, type SongPushData } from '../../../packages/protocol/song-push.ts';
+import { cardNumber, readSongPush, readSongPushData, SONG_PUSH_PATH, SONG_PUSH_STRINGS, SONG_PUSH_TAG, type SongPushData } from '../../../packages/protocol/song-push.ts';
 
 export { PUSH_CACHE } from './routing.ts';
 /** The key, in that cache, of the list of follows (a cache key only: no request ever goes there). */
@@ -37,21 +42,57 @@ export const PUSH_BADGE = '/icons/player-badge-96.png';
 export const SONG_FOLLOW_KEY = '/push/song-follow';
 export { SONG_PUSH_PATH };
 
-/** This phone's song pushes: on or off (off: never turned on by itself), the key, the edition and its card numbers. */
+/** A card the player named, as the follow keeps it (the phone's own name: logic/storage.ts SavedCard). */
+export interface CardName {
+  readonly id: number;
+  readonly name: string;
+}
+
+/**
+ * This phone's song pushes: on or off (off: never turned on by itself), the key, the edition and its card numbers (in
+ * the phone's order, as the cloud has them), and the names of the cards the player named (never sent: the worker's
+ * words only).
+ */
 export interface SongFollow {
   readonly on: boolean;
   readonly key: string;
   readonly edition: string;
   readonly cards: readonly number[];
+  readonly names: readonly CardName[];
 }
 
-/** The kept song follow, checked, or null. */
+/** The kept song follow, checked, or null. A follow kept before the names (4 Dec) has none; a broken name is dropped. */
 export function readSongFollow(value: unknown): SongFollow | null {
   if (!isRecord(value)) return null;
-  const { on, key, edition, cards } = value;
+  const { on, key, edition, cards, names } = value;
   if (typeof on !== 'boolean' || typeof key !== 'string' || typeof edition !== 'string' || !Array.isArray(cards)) return null;
   const ids: unknown[] = cards;
-  return ids.every((id): id is number => typeof id === 'number' && Number.isInteger(id)) ? { on, key, edition, cards: ids } : null;
+  if (!ids.every((id): id is number => typeof id === 'number' && Number.isInteger(id))) return null;
+  const kept: unknown[] = Array.isArray(names) ? names : [];
+  return { on, key, edition, cards: ids, names: kept.flatMap(readCardName) };
+}
+
+function readCardName(value: unknown): CardName[] {
+  if (!isRecord(value)) return [];
+  const { id, name } = value;
+  return typeof id === 'number' && Number.isInteger(id) && typeof name === 'string' && name !== '' ? [{ id, name }] : [];
+}
+
+/** The names of the cards the player named, from the phone's cards (logic/storage.ts SavedCard). */
+export const cardNames = (cards: readonly { readonly id: number; readonly name: string | null }[]): CardName[] =>
+  cards.flatMap(({ id, name }) => (name === null ? [] : [{ id, name }]));
+
+/**
+ * The cards a song push names, as the phone says them: the ones the player named first, by their names, then the
+ * others by their numbers («#123»), each in the push's order (the phone's own, as it sent them to the cloud).
+ */
+export function songLabels(cardIds: readonly number[], names: readonly CardName[]): string[] {
+  const nameOf = (id: number): string | null => names.find((n) => n.id === id)?.name ?? null;
+  const named = cardIds.flatMap((id) => {
+    const name = nameOf(id);
+    return name === null ? [] : [name];
+  });
+  return [...named, ...cardIds.filter((id) => nameOf(id) === null).map(cardNumber)];
 }
 
 /** The body for `POST /push/songs`: this subscription, for these cards. */
@@ -147,27 +188,70 @@ export interface NotificationToShow {
     readonly silent?: true;
     readonly lang: 'ca';
     readonly timestamp: number;
+    /** The app's icon (an order), or the song's cover (a song). */
     readonly icon: string;
     readonly badge: string;
     readonly data: (OrderPushData | SongPushData) & { readonly navigate: string };
   };
 }
 
-/** The notification an order's or a song's push asks for, or null for any other message (another format, another sender). */
-export function notificationOf(message: unknown): NotificationToShow | null {
-  const push = readOrderPush(message) ?? readSongPush(message);
-  if (push === null) return null;
-  const n = push.notification;
+/**
+ * The notification an order's or a song's push asks for, or null for any other message (another format, another
+ * sender). A song's names its cards with `names` (songLabels) and shows its cover.
+ */
+export function notificationOf(message: unknown, names: readonly CardName[] = []): NotificationToShow | null {
+  const order = readOrderPush(message);
+  if (order !== null) {
+    const n = order.notification;
+    return {
+      title: n.title,
+      options: {
+        body: n.body,
+        tag: n.tag,
+        renotify: n.renotify,
+        ...(n.silent ? { silent: true as const } : {}),
+        lang: 'ca',
+        timestamp: n.timestamp,
+        icon: PUSH_ICON,
+        badge: PUSH_BADGE,
+        data: { ...n.data, navigate: n.navigate },
+      },
+    };
+  }
+  const song = readSongPush(message);
+  if (song === null) return null;
+  const n = song.notification;
+  return songNotification({ title: n.title, icon: n.icon, navigate: n.navigate, timestamp: n.timestamp, data: n.data }, names);
+}
+
+/** What Safari's `event.notification` holds of a mutable declarative message (WebKit's Notification). */
+export interface ProposedNotification {
+  readonly title: string;
+  readonly icon: string;
+  readonly data: unknown;
+}
+
+/**
+ * A song's push as Safari (26.2 and later) hands it to the worker: the notification it proposes, with the cards'
+ * numbers; null for anything else (an order's never comes this way: it isn't mutable). The worker's notification
+ * replaces it, so its tap is notificationclick's, as on Chrome (to the card: `data.url`).
+ */
+export function songProposal(proposed: ProposedNotification, names: readonly CardName[], origin: string, nowMs: number): NotificationToShow | null {
+  const data = readSongPushData(proposed.data);
+  if (data === null || proposed.title === '') return null;
+  return songNotification({ title: proposed.title, icon: proposed.icon, navigate: tapUrl(data, origin), timestamp: nowMs, data }, names);
+}
+
+function songNotification(n: { title: string; icon: string; navigate: string; timestamp: number; data: SongPushData }, names: readonly CardName[]): NotificationToShow {
   return {
     title: n.title,
     options: {
-      body: n.body,
-      tag: n.tag,
-      renotify: n.renotify,
-      ...(n.silent ? { silent: true as const } : {}),
+      body: SONG_PUSH_STRINGS.body(songLabels(n.data.cardIds, names)),
+      tag: SONG_PUSH_TAG,
+      renotify: true,
       lang: 'ca',
       timestamp: n.timestamp,
-      icon: PUSH_ICON,
+      icon: n.icon,
       badge: PUSH_BADGE,
       data: { ...n.data, navigate: n.navigate },
     },

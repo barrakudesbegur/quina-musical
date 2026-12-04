@@ -1,11 +1,13 @@
 // The player's service worker itself (apps/player/sw/player-sw.ts), run in a fake worker scope with synthetic events:
 // an order's push shows its notification (and nothing while a player page is focused on screen, nor for another
-// message), a tap focuses a player window and takes it to the order or opens one, and a subscription the browser
+// message), a song's push shows its cover and the player's own names for its cards (from Chrome's `event.data` and from
+// Safari's proposed `event.notification`), a tap focuses a player window and takes it to the order or opens one, and a subscription the browser
 // replaced is made again and the cloud told, for every customer this phone follows. What the browser does with a real
 // push from a push service is tools/e2e/ordering/h-push.spec.ts's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildOrderPush } from '../../../../../packages/protocol/order-push.ts';
+import { buildSongPush } from '../../../../../packages/protocol/song-push.ts';
 
 const ORIGIN = 'https://quina.barrakudesbegur.org';
 type Listener = (event: Record<string, unknown>) => void;
@@ -137,6 +139,38 @@ test('push: an order’s message is shown as it says; nothing while a player pag
   await dispatch('push', pushOf({ hello: 'world' }));
   await dispatch('push', { data: { json: () => { throw new SyntaxError('not JSON'); } } });
   await dispatch('push', { data: null });
+  assert.equal(shown.length, 0);
+});
+
+test("push: a song's, with its cover and the player's names for its cards (Chrome's event.data, Safari's event.notification)", async () => {
+  const song = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123, 57], atMs: 1_800_000_000_000 }, ORIGIN, '26');
+  reset();
+  kept = { on: true, key: 'k', edition: '26', cards: [123, 57], names: [{ id: 57, name: 'Àvia' }] };
+  windows = [fakeWindow(`${ORIGIN}/26/`, false)];
+  await dispatch('push', pushOf(JSON.parse(JSON.stringify(song))));
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0]?.title, '«Waka Waka» ha sonat');
+  assert.equal(shown[0]?.options['body'], 'Àvia i #123 la tenen');
+  assert.equal(shown[0]?.options['icon'], `${ORIGIN}/covers/64.jpg`);
+  assert.equal(shown[0]?.options['badge'], '/icons/player-badge-96.png');
+  assert.equal(shown[0]?.options['tag'], 'quina-song');
+
+  // Safari 26.2+: the message it proposes as event.notification, event.data null.
+  reset();
+  kept = { on: true, key: 'k', edition: '26', cards: [123, 57], names: [{ id: 123, name: 'Iaio' }] };
+  const proposed = { title: song.notification.title, body: song.notification.body, icon: song.notification.icon, tag: song.notification.tag, data: JSON.parse(JSON.stringify(song.notification.data)) as unknown };
+  await dispatch('push', { data: null, notification: proposed });
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0]?.options['body'], 'Iaio i #57 la tenen');
+  assert.equal(shown[0]?.options['icon'], `${ORIGIN}/covers/64.jpg`);
+
+  // No follow kept (or one from before the names): the numbers. A page on screen: nothing (Safari then shows its own).
+  reset();
+  await dispatch('push', pushOf(song));
+  assert.equal(shown[0]?.options['body'], '#123 i #57 la tenen');
+  reset();
+  windows = [fakeWindow(`${ORIGIN}/26/`, true)];
+  await dispatch('push', { data: null, notification: proposed });
   assert.equal(shown.length, 0);
 });
 
