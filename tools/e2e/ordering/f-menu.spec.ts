@@ -123,7 +123,9 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         const add = page.getByTestId('product-add');
         await expect(add).toBeDisabled();
         await expect(add).toHaveAccessibleName(`Afegeix · ${euro(200)}`);
-        await page.locator('.product-add__catch').click();
+        // aria-disabled (still tappable): Playwright waits for an enabled control unless forced; the phone's tap lands.
+        await add.click({ force: true });
+        await expect(product.getByRole('radio').first()).toBeFocused();
         await expect(product.getByRole('status').filter({ hasText: 'Tria’n un primer' })).toBeVisible();
         await shot(page, 'b1-product-missing');
         // The sticker once it's settled (sticker-swap: during the crossfade the old one leaves under the new one).

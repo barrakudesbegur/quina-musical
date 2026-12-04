@@ -331,6 +331,12 @@
   --corner-inset: 10px;
 }
 
+/* Can't act now but still answers a tap (`aria-disabled`: a pay button that shows what's missing): the faded look
+   base.css gives a `disabled` button (no sink: resources.css). */
+.button[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
 /* A short button (xs, s) keeps its words clear of the keys, which centre on its end (R7). */
 .button:is([data-size='xs'], [data-size='s']):has(.button__wii > *) .button__piece {
   padding-inline-end: calc(var(--button-pad-inline) + 2rem);

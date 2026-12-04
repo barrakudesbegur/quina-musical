@@ -113,7 +113,7 @@
 }
 
 /* The static part never moves or changes colour itself (the apps' plain `button:active` and `[aria-pressed]` rules). */
-.ds-pushable:active:not(:disabled),
+.ds-pushable:active:not(:disabled, [aria-disabled='true']),
 .ds-pushable[aria-pressed] {
   transform: none;
   box-shadow: none;
@@ -167,16 +167,16 @@
   box-shadow: inset 0 calc(-0.35 * var(--ds-edge, 8px)) 0 var(--ds-edge-color, var(--palette-edge, rgb(0 0 0 / 0.22)));
 }
 
-:is(.ds-pushable:active:not(:disabled), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk]) > .ds-piece {
+:is(.ds-pushable:active:not(:disabled, [aria-disabled='true']), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk]) > .ds-piece {
   box-shadow: inset 0 var(--ds-shine, 5px) 0 rgb(255 255 255 / 0.12);
 }
 
-:is(.ds-pushable:active:not(:disabled), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk]) > .ds-piece::before {
+:is(.ds-pushable:active:not(:disabled, [aria-disabled='true']), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk]) > .ds-piece::before {
   opacity: 0;
   transition-duration: var(--dur-press);
 }
 
-:is(.ds-pushable:active:not(:disabled), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk]) > .ds-piece::after {
+:is(.ds-pushable:active:not(:disabled, [aria-disabled='true']), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk]) > .ds-piece::after {
   opacity: 1;
   transition-duration: var(--dur-press);
 }
@@ -187,7 +187,7 @@
   }
 
   :where([data-density='console'], [data-density='projector'], [data-motion='full'])
-    :is(.ds-pushable:active:not(:disabled), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk])
+    :is(.ds-pushable:active:not(:disabled, [aria-disabled='true']), .ds-pushable[aria-pressed='true'], .ds-pushable[aria-busy='true'], .ds-pushable[data-sunk])
     > .ds-piece {
     translate: 0 var(--press-travel);
     transition-duration: var(--dur-press);
@@ -195,7 +195,8 @@
   }
 }
 
-.ds-pushable:disabled {
+/* Can't act now: `disabled`, or `aria-disabled` on one that still answers a tap (it keeps its focus; no sink). */
+.ds-pushable:is(:disabled, [aria-disabled='true']) {
   cursor: not-allowed;
 }
 

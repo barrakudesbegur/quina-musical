@@ -599,9 +599,11 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
     (FLIP) while the line fades in at its new place (220 ms cubic-out; at once with reduced motion), so nothing crosses
     and the page keeps its length. (It replaced 1 Dec's `destination-dim`, the line dimmed under «Te la portem»
     while «A la barra» was picked: the line now has words for both.)
-  - **Nowhere saved:** the order button reads «Digues on ets» (disabled), for «A la barra» too; a tap on it shakes it
-    (`refused-tap`) and gives the line the red missing-pick ring for 1 s, as `choice-pick`'s missing group, scrolling
-    it into view.
+  - **Nowhere saved:** the order button reads «Digues on ets», for «A la barra» too, faded but still tappable
+    (`aria-disabled`, never `disabled`: a disabled button gets no tap, 4 Dec fix round); a tap on it shakes it
+    (`refused-tap`), scrolls the line smoothly into view, focuses it and gives it the red missing-pick ring for 1 s, as
+    `choice-pick`'s missing group. A line that can't be ordered as it is («Ajusta la cistella», «Treu el cartró per
+    demanar») comes first: the tap brings that line in, focuses its fix («Treu-ho») and rings it the same way.
   - «En un altre lloc», «A una taula» and «Canviar taula» are gone: a typed place is the map's «Un altre lloc».
 - **Com et cridem?** A TextField, optional, 20 characters, prefilled with the last name used on this phone.
 - **Com pagues?** One RadioCardGroup, each way to pay one card (the user, 30 Nov: «let the user pick google pay,

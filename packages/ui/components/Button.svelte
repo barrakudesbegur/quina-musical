@@ -5,7 +5,10 @@
   Props say what it draws, never a game concept: `color` (a palette, through `data-color`), `variant`
   (solid | soft | plain | dashed), `size` (xs | s | m | l; the surface's scale comes from the app root's
   `data-density`), `floating` (the pill, D189), `pattern` (R3: drawn only while `pressed`), `ring` and `ribbon` (R1,
-  R11), its states `pressed` (a toggle; `aria-pressed`), `disabled`, `busy`, and the `sound` a press plays. The
+  R11), its states `pressed` (a toggle; `aria-pressed`), `disabled`, `busy`, and the `sound` a press plays. A button
+  that must still answer a tap while it can't act (a pay button that shows what's missing) takes `aria-disabled="true"`
+  instead of `disabled`: the same faded look and no sink, but it keeps its focus and its clicks (the parent refuses
+  them). The
   concept's look (the Hold is cyan, with the mic and «Parlem») comes from a preset in the domain layer, spread in:
   `<Button {...ACTIONS.next} ring={…} onclick={…} />`. There is no `hidden` and no `state` prop (D-b, D-c): the parent
   uses {#if}, and native attributes (`hidden`, `type`, `data-testid`, `aria-*`, events) pass through.
@@ -62,8 +65,8 @@
 
   const uid = $props.id();
   const { wii: Wii } = useDs();
-  /** On: a toggle that's pressed and usable; only then is the pattern drawn (R3, #23). */
-  const on = $derived(pressed === true && !disabled);
+  /** On: a toggle that's pressed and usable (neither `disabled` nor `aria-disabled`); only then is the pattern drawn (R3, #23). */
+  const on = $derived(pressed === true && !disabled && rest['aria-disabled'] !== true && rest['aria-disabled'] !== 'true');
   const describedBy = $derived([note ? `${uid}-note` : null, rest['aria-describedby'] ?? null].filter(Boolean).join(' ') || undefined);
   /** The name is the label (and the ribbon: «…, recomanat»), never the note; an explicit aria-label wins. */
   const labelledBy = $derived(rest['aria-label'] || rest['aria-labelledby'] ? rest['aria-labelledby'] : `${uid}-label${sub ? ` ${uid}-sub` : ''}${ribbon ? ` ${uid}-ribbon` : ''}`);

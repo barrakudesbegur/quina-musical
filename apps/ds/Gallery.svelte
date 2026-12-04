@@ -202,6 +202,8 @@
       {@render cell('busy: held down, the dots step', t5)}
       {#snippet t6()}<Button color="red" icon="undo" label="Enrere" disabled />{/snippet}
       {@render cell('disabled', t6)}
+      {#snippet t7()}<Button color="green" label="Digues on ets" sub="Demana i paga 7,50 €" aria-disabled="true" />{/snippet}
+      {@render cell('aria-disabled: the same faded look, no sink, but focusable and tappable (the parent refuses the tap and shows what’s missing)', t7)}
     </div>
 
     <h3>Floating (D-a, D189: the only pill)</h3>

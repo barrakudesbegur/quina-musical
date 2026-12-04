@@ -247,17 +247,24 @@ export function afterConfirm(outcome: ConfirmOutcome, orderId: string, amountCen
 export type StripeState = 'off' | 'loading' | 'ready' | 'failed';
 
 /**
+ * What a tap on the blocked order button shows on the Cistella: the place («On et trobem?», nowhere saved), or the
+ * first line that can't be ordered as it is (its reason and its one-tap fix).
+ */
+export type Missing = 'place' | 'line';
+
+/**
  * The order button, or what takes its place. It always says the amount (4 Dec, the user: "make sure it always shows
  * the amount"), in its label, or beside the wallet's own button (`amount`: Stripe's button can't carry our words);
  * only once the order is on its way (busy after the tap, done) does it say «Pagant», «Enviant», «Pagada».
  */
 export type PayAction =
   /**
-   * Disabled: why it can't be tapped now or what to do first («Digues on ets», «Sense connexió»), and the action with
-   * its amount as `sub` («Demana i paga 7,50 €»). `missing`: a choice above is missing (the place), so a tap shows it
-   * (scrolls to it, focuses it, rings it).
+   * Can't order now: why, or what to do first («Digues on ets», «Sense connexió»), and the action with its amount as
+   * `sub` («Demana i paga 7,50 €»). Still tappable (`aria-disabled`, never `disabled`: 4 Dec, the user: "when i click
+   * paga, if there's a mistake it should scroll to the wrong inputs"): a tap shakes it, and with `missing` it shows
+   * what's wrong above (scrolls to it, focuses it, rings it).
    */
-  | { readonly kind: 'blocked'; readonly label: string; readonly sub: string; readonly missing: 'place' | null }
+  | { readonly kind: 'blocked'; readonly label: string; readonly sub: string; readonly missing: Missing | null }
   /** The picked wallet's own button is the action (Stripe's Express Checkout Element), with the amount beside it. */
   | { readonly kind: 'wallet'; readonly wallet: WalletKind; readonly amount: string }
   | { readonly kind: 'go'; readonly label: string; readonly sub: string | null }
@@ -310,13 +317,13 @@ export function payAction(input: ActionInput): PayAction {
   const later = !unpaid && input.payment === 'atHandover';
   /** What a tap would do, with its amount: the label whether or not it can be tapped now. */
   const label = unpaid ? (phase.failure === null ? O.payIt(amount) : O.retryPay(amount)) : later ? O.orderLater(amount) : O.orderPay(amount);
-  const blocked = (why: string, missing: 'place' | null = null): PayAction => ({ kind: 'blocked', label: why, sub: label, missing });
+  const blocked = (why: string, missing: Missing | null = null): PayAction => ({ kind: 'blocked', label: why, sub: label, missing });
   if (!input.online) return blocked(O.noConnection);
   if (input.block !== null) return blocked(O.cantOrderNow);
   if (!unpaid) {
     if (!input.menuReady) return blocked(O.menuLoading);
-    if (input.cardIssue) return blocked(O.removeCard);
-    if (!input.orderable) return blocked(O.fixCart);
+    if (input.cardIssue) return blocked(O.removeCard, 'line');
+    if (!input.orderable) return blocked(O.fixCart, 'line');
     if (input.payment === null) return blocked(O.cantOrderNow);
     if (!input.handoverReady) return blocked(O.placeNeeded, 'place');
   }

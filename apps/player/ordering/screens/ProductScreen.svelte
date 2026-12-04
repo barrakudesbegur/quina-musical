@@ -11,8 +11,9 @@
   // again and folds the others; a later one waits with «Primer tria l'alcohol»; `group-fold`, a View Transition: the
   // groups' boxes change height in place and the picked card's sticker flies into the summary's), the quick picks with
   // the combination's own sticker on each chip (a pick fills every group and folds them all), the note (only with `allowNotes`, at most 140), the quantity, and
-  // «Afegeix · 8,00 €» as its footer, ticking with the picks and disabled until every group is valid. A tap on it while
-  // disabled shakes it, scrolls to the first group missing a pick and rings it for 1 s («Tria'n un primer»). Adding
+  // «Afegeix · 8,00 €» as its footer, ticking with the picks and faded (`aria-disabled`, still tappable) until every
+  // group is valid. A tap on it then shakes it, scrolls to the first group missing a pick, focuses its first card and
+  // rings it for 1 s («Tria'n un primer»). Adding
   // flies the sticker to the cart bar as the page pops back. From the Cistella's «Canvia» it opens with the line's
   // picks and saves back to it («Desa · 8,00 €»). An entry that goes off sale while it's open says so at the top.
   import { flushSync, tick, untrack } from 'svelte';
@@ -263,6 +264,8 @@
     }
     const heading = document.getElementById(groupId(missing));
     heading?.scrollIntoView({ behavior: heading.isConnected && motionAllowed(heading) ? 'smooth' : 'auto', block: 'center' });
+    // The group's first card takes the focus (the scroll is the smooth one above), so a keyboard lands on what's missing.
+    heading?.closest('.product__group')?.querySelector<HTMLElement>('[role="radio"], [role="checkbox"]')?.focus({ preventScroll: true });
     ringed = missing;
     if (ringTimer !== null) clearTimeout(ringTimer);
     ringTimer = setTimeout(() => {
@@ -298,18 +301,13 @@
       icon={lineId === null ? 'plus' : 'check'}
       rolling
       label={lineId === null ? O.add(totalText) : O.save(totalText)}
-      disabled={!valid}
+      aria-disabled={!valid || undefined}
       bind:element={addButton}
       onclick={add}
       data-testid="product-add"
     />
     {#if why !== null}
       <p class="product-add__why" role="status" transition:fade={{ duration: 160 }} data-testid="product-add-why">{why}</p>
-    {/if}
-    {#if !valid}
-      <!-- A tap on the disabled button (which gets no click) is caught here to show what's missing; keyboards read
-           the groups' rules. -->
-      <div class="product-add__catch" aria-hidden="true" onclick={refused}></div>
     {/if}
   </div>
 {/snippet}
@@ -627,13 +625,6 @@
       font-weight: 900;
       text-align: center;
       text-wrap: balance;
-    }
-
-    .product-add__catch {
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      cursor: not-allowed;
     }
   }
 </style>

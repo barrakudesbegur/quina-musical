@@ -31,11 +31,13 @@
     max: number;
     /** Placing or paying: the line can't change. */
     locked: boolean;
+    /** The order button was tapped while this line can't be ordered: the missing pick's red ring (1 s). */
+    ring?: boolean;
     onquantity: (quantity: number) => void;
     onfix: (fix: LineFix) => void;
   }
 
-  let { view, cart, refused, max, locked, onquantity, onfix }: Props = $props();
+  let { view, cart, refused, max, locked, ring = false, onquantity, onfix }: Props = $props();
 
   const name = $derived(lineName(view));
   const quiet = $derived(lineSub(view));
@@ -56,6 +58,7 @@
   data-problem={problem === null ? undefined : ''}
   data-changed={view.previousUnitCents === null ? undefined : ''}
   data-carried={carried === null ? undefined : ''}
+  data-ring={ring ? 'red' : undefined}
   data-testid="cart-line"
   inert={locked}
 >
@@ -111,7 +114,7 @@
   {#if problem !== null}
     <p class="cart-line__problem">
       {#if problem.text !== ''}<span class="cart-line__problem-text">{problem.text}</span>{/if}
-      <TextLink label={fixLabel(problem.fix)} color="red" onclick={() => { onfix(problem.fix); }} />
+      <TextLink label={fixLabel(problem.fix)} color="red" data-testid="cart-line-fix" onclick={() => { onfix(problem.fix); }} />
     </p>
   {/if}
 </div>
@@ -120,6 +123,7 @@
   @layer app {
     .cart-line {
       --cart-line-edge: transparent;
+      --ds-radius: var(--radius-sm);
       position: relative;
       isolation: isolate;
       display: grid;

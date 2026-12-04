@@ -393,13 +393,13 @@ test('the Cistella with nowhere saved: «Digues on ets» rings the line red; the
   await expect(orderButton(page)).toBeDisabled();
   await shot(page, '20-cistella-nowhere');
 
-  // A tap on the disabled button lands on its catch: the line rings red for 1 s.
-  const box = await orderButton(page).boundingBox();
-  if (box === null) throw new Error('no order button');
-  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y) as HTMLElement | null)?.dataset['testid'], at)).toBe('order-button-catch');
-  await page.touchscreen.tap(at.x, at.y);
+  // The button stays tappable (aria-disabled, not disabled): a tap scrolls to the line, focuses it and rings it red
+  // for 1 s (4 Dec, the user: "when i click paga, if there's a mistake it should scroll to the wrong inputs").
+  await expect(orderButton(page)).not.toHaveAttribute('disabled');
+  await orderButton(page).tap({ force: true });
   await expect(line(page)).toHaveAttribute('data-ring', 'red');
+  await expect(line(page)).toBeFocused();
+  await expect(line(page)).toBeInViewport();
   await shot(page, '21-cistella-ring');
   await expect(line(page)).not.toHaveAttribute('data-ring', { timeout: 3000 });
   expect(await mockOrders()).toEqual([]);

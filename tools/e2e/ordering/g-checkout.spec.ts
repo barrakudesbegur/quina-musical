@@ -81,9 +81,11 @@ interface Seed {
   readonly wallets?: readonly ('applePay' | 'googlePay')[];
   /** The way to pay this phone remembers (D500): none by default. */
   readonly payMethod?: 'applePay' | 'googlePay' | 'card';
+  /** The phone's saved table: B3 (k7m2q) by default; null: nowhere saved («Digues on ets»). */
+  readonly table?: string | null;
 }
 
-/** A phone with this cart, the table B3 (k7m2q) saved and its last choices, on the Cistella (`&open=bar&tab=cistella`). */
+/** A phone with this cart, the table B3 (k7m2q) saved (or `table`) and its last choices, on the Cistella (`&open=bar&tab=cistella`). */
 async function openCistella(page: Page, seed: Seed): Promise<void> {
   await control('reset');
   const mockInfo = await info();
@@ -101,7 +103,7 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
     events: { [mockInfo.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
     ...(seed.payMethod === undefined ? {} : { payMethod: seed.payMethod }),
   };
-  const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: 'k7m2q', place: null };
+  const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: seed.table === undefined ? 'k7m2q' : seed.table, place: null };
   await page.addInitScript(
     ({ ordering, player, wallets }) => {
       Object.assign(window, { __fakeStripe: { wallets, walletCard: '4242424242424242', threeDs: 'pass', connection: 'ok', confirms: [], walletFailures: 0, groups: [] } });
@@ -407,7 +409,41 @@ test('paying at handover: «Demana · 5,00 €», placed with its number, no pay
 });
 
 // «Te la portem» with nowhere saved («Digues on ets», the destination line, the table map over the Cistella, a typed
-// place) is t-table-map.spec.ts's.
+// place) is t-table-map.spec.ts's; here, the tap on the blocked button from the top of a long Cistella.
+
+test('a tap on «Pagar» with something wrong scrolls to it (the user: "it should scroll to the wrong inputs"): the place, then a line sold out', async ({ page }) => {
+  const lines = ['Aigua', 'Birra', 'Clara', 'Crispetes', 'Palitos, fuet i formatge'].map((name) => ({ name, quantity: 1 }));
+  await openCistella(page, { lines, payment: 'atHandover', handover: 'delivery', table: null });
+  const button = orderButton(page);
+  const where = page.getByTestId('destination-line');
+  await expect(button).toHaveText(/Digues on ets/u);
+  // Still tappable: aria-disabled, never disabled (a disabled button gets no tap and nothing scrolls).
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(button).not.toHaveAttribute('disabled');
+  await expect(where).not.toBeInViewport({ ratio: 1 });
+  await button.tap({ force: true });
+  await expect(where).toBeFocused();
+  await expect(where).toHaveAttribute('data-ring', 'red');
+  await expect(where).toBeInViewport({ ratio: 1 });
+  await shotBoth(page, 'g-missing-place');
+  await expect(where).not.toHaveAttribute('data-ring', { timeout: 3000 });
+  expect(await orders()).toEqual([]);
+
+  // A line that can't be ordered (Crispetes sold out) wins over the place: the tap brings it in and focuses its fix.
+  const crispetes = (await entries()).find((entry) => entry.name === 'Crispetes');
+  if (crispetes === undefined) throw new Error('no Crispetes');
+  await control(`entries/${crispetes.id}`, { availability: { kind: 'soldOut' } });
+  await expect(button).toHaveText(/Ajusta la cistella/u);
+  await page.getByTestId('cart-screen').getByRole('radiogroup', { name: 'Com pagues?' }).scrollIntoViewIfNeeded();
+  const soldOut = page.getByTestId('cart-line').filter({ hasText: 'Crispetes' });
+  await expect(soldOut).not.toBeInViewport();
+  await button.tap({ force: true });
+  await expect(soldOut.getByTestId('cart-line-fix')).toBeFocused();
+  await expect(soldOut).toHaveAttribute('data-ring', 'red');
+  await expect(soldOut).toBeInViewport();
+  await shot(page, 'g-missing-line');
+  expect(await orders()).toEqual([]);
+});
 
 // ---- refusals ----------------------------------------------------------------------------------------------------
 test('priceChanged: the price changes while the Cistella is open (the phone hears it, or comandes refuses), and the next tap orders at the new price', async ({ page }) => {

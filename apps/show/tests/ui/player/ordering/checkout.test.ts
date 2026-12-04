@@ -130,7 +130,7 @@ const READY: ActionInput = {
 
 const EURO = '7,50 €';
 /** Disabled: why (its label), and the action with its amount under it (`sub`). */
-const blockedAs = (action: string, why: string, missing: 'place' | null = null): PayAction => ({ kind: 'blocked', label: why, sub: action, missing });
+const blockedAs = (action: string, why: string, missing: 'place' | 'line' | null = null): PayAction => ({ kind: 'blocked', label: why, sub: action, missing });
 
 test('the order button: what it says, and why it can’t be tapped (prevention before the tap)', () => {
   assert.deepEqual(payAction(READY), { kind: 'go', label: `Demana i paga ${EURO}`, sub: null });
@@ -144,8 +144,8 @@ test('the order button: what it says, and why it can’t be tapped (prevention b
   assert.deepEqual(payAction({ ...READY, stripe: 'failed' }), { kind: 'reload', label: `Torna-ho a provar · ${EURO}` });
   assert.deepEqual(payAction({ ...READY, online: false }), blockedAs(`Demana i paga ${EURO}`, 'Sense connexió'));
   assert.deepEqual(payAction({ ...READY, block: { kind: 'orderingPaused' } }), blockedAs(`Demana i paga ${EURO}`, 'Ara no es pot demanar'));
-  assert.deepEqual(payAction({ ...READY, cardIssue: true, orderable: false }), blockedAs(`Demana i paga ${EURO}`, 'Treu el cartró per demanar'));
-  assert.deepEqual(payAction({ ...READY, orderable: false }), blockedAs(`Demana i paga ${EURO}`, 'Ajusta la cistella'));
+  assert.deepEqual(payAction({ ...READY, cardIssue: true, orderable: false }), blockedAs(`Demana i paga ${EURO}`, 'Treu el cartró per demanar', 'line'), 'a card line: a tap shows that line');
+  assert.deepEqual(payAction({ ...READY, orderable: false }), blockedAs(`Demana i paga ${EURO}`, 'Ajusta la cistella', 'line'), 'a line to fix: a tap shows it');
   assert.deepEqual(payAction({ ...READY, menuReady: false, orderable: false }), blockedAs(`Demana i paga ${EURO}`, O.menuLoading));
   assert.deepEqual(payAction({ ...READY, handoverReady: false }), blockedAs(`Demana i paga ${EURO}`, 'Digues on ets', 'place'), 'the place is missing: a tap shows it');
   assert.deepEqual(payAction({ ...READY, handoverReady: false, payment: 'atHandover' }), blockedAs(`Demana · ${EURO}`, 'Digues on ets', 'place'));

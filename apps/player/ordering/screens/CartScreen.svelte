@@ -46,6 +46,7 @@
     cleanText,
     handoverInput,
     laterBlockText,
+    lineProblem,
     minutesLeft,
     NO_REFUSALS,
     optionName,
@@ -62,6 +63,7 @@
     type HandoverChoice,
     type LineFix,
     type LineProblem,
+    type Missing,
     type NoticeView,
     type PayRefusals,
   } from '../logic/checkout.ts';
@@ -111,33 +113,6 @@
     haptic('pick');
     store.setCheckout({ handover: choice });
   }
-
-  // The order button tapped with nowhere to bring it: the destination line comes into view, takes the focus and gets the
-  // missing pick's red ring for 1 s (as `choice-pick`'s missing group; 4 Dec, the user: "it should scroll to the wrong
-  // inputs").
-  const RING_MS = 1000;
-  let destinationLine: HTMLButtonElement | undefined = $state();
-  let ringLine = $state(false);
-  let ringTimer: ReturnType<typeof setTimeout> | null = null;
-  function ringDestination(): void {
-    ringLine = true;
-    if (destinationLine !== undefined) {
-      destinationLine.scrollIntoView({ block: 'center', behavior: motionAllowed(destinationLine) ? 'smooth' : 'auto' });
-      destinationLine.focus({ preventScroll: true });
-    }
-    if (ringTimer !== null) clearTimeout(ringTimer);
-    ringTimer = setTimeout(() => {
-      ringLine = false;
-      ringTimer = null;
-    }, RING_MS);
-  }
-  $effect(() => () => {
-    if (ringTimer !== null) clearTimeout(ringTimer);
-  });
-  // Somewhere saved: the ring has nothing left to say.
-  $effect(() => {
-    if (store.destination !== null) ringLine = false;
-  });
 
   function pickPayment(choice: PaymentChoice): void {
     haptic('pick');
@@ -318,6 +293,56 @@
   });
   const pendingMinutes = $derived(unpaid === null ? null : minutesLeft(store.order(unpaid.orderId)?.expiresAt, now));
 
+  // The order button tapped while something above is missing or wrong (4 Dec, the user: "when i click paga, if there's
+  // a mistake it should scroll to the wrong inputs"): nowhere saved, the destination line; a line that can't be ordered
+  // as it is, the first one, its fix focused. It comes into view smoothly, takes the focus and gets the missing pick's
+  // red ring for 1 s (as `choice-pick`'s missing group).
+  const RING_MS = 1000;
+  let destinationLine: HTMLButtonElement | undefined = $state();
+  let linesBox: HTMLElement | undefined = $state();
+  /** What wears the red ring now: the destination line, or a cart line (its id). */
+  let ringed = $state.raw<{ readonly kind: 'place' } | { readonly kind: 'line'; readonly lineId: string } | null>(null);
+  let ringTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The first line that can't be ordered as it is (its reason and fix show under it). */
+  const firstProblem = $derived(view.lines.find((lineView) => lineProblem(lineView, store.cart, refusedAt?.lineId === lineView.line.id ? refusedAt.problem : null) !== null)?.line.id ?? null);
+
+  function bringIn(target: HTMLElement, focus: HTMLElement): void {
+    target.scrollIntoView({ block: 'center', behavior: motionAllowed(target) ? 'smooth' : 'auto' });
+    focus.focus({ preventScroll: true });
+  }
+
+  function showMissing(missing: Missing): void {
+    switch (missing) {
+      case 'place':
+        if (destinationLine !== undefined) bringIn(destinationLine, destinationLine);
+        ringed = { kind: 'place' };
+        break;
+      case 'line': {
+        const lineId = firstProblem;
+        if (lineId === null) return;
+        const line = linesBox?.querySelector<HTMLElement>(`[data-line-id="${CSS.escape(lineId)}"]`);
+        const fixControl = line?.querySelector<HTMLElement>('[data-testid="cart-line-fix"]');
+        if (line && fixControl) bringIn(line, fixControl);
+        ringed = { kind: 'line', lineId };
+        break;
+      }
+      default:
+        missing satisfies never;
+    }
+    if (ringTimer !== null) clearTimeout(ringTimer);
+    ringTimer = setTimeout(() => {
+      ringed = null;
+      ringTimer = null;
+    }, RING_MS);
+  }
+  $effect(() => () => {
+    if (ringTimer !== null) clearTimeout(ringTimer);
+  });
+  // Somewhere saved: the ring has nothing left to say.
+  $effect(() => {
+    if (store.destination !== null && ringed?.kind === 'place') ringed = null;
+  });
+
   // ---- the action ----------------------------------------------------------------------------------------------------
   /** Paying now: chosen, or an order placed from this cart that's still to pay. */
   const payNow = $derived(payment === 'payNow' || unpaid !== null);
@@ -423,7 +448,7 @@
     {resumed}
     onorder={order}
     onletgo={() => void letGo()}
-    onmissing={action.kind === 'blocked' && action.missing === 'place' ? ringDestination : null}
+    onmissing={showMissing}
   />
 {/snippet}
 
@@ -455,10 +480,11 @@
       <Notice layout="note" color="orange" text={O.statusPending(pendingMinutes)} data-testid="cart-pending" />
     {/if}
 
-    <section class="cart-screen__lines" aria-label={O.cart}>
+    <section class="cart-screen__lines" aria-label={O.cart} bind:this={linesBox}>
       {#each view.lines as lineView (lineView.line.id)}
-        <div class="cart-screen__line" animate:lineMove out:lineOut>
+        <div class="cart-screen__line" data-line-id={lineView.line.id} animate:lineMove out:lineOut>
           <CartLine
+            ring={ringed?.kind === 'line' && ringed.lineId === lineView.line.id}
             view={lineView}
             cart={store.cart}
             refused={refusedAt?.lineId === lineView.line.id ? refusedAt.problem : null}
@@ -509,7 +535,7 @@
         bind:element={destinationLine}
         text={destinationText}
         empty={store.destination === null}
-        ring={ringLine}
+        ring={ringed?.kind === 'place'}
         onopen={() => {
           nav.openTablePicker();
         }}

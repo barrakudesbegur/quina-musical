@@ -138,7 +138,8 @@ test.describe('shared stock and quick picks (agent W)', () => {
         await mixer.click();
         await expect(add(page)).toBeDisabled();
         // The card keeps the bar's «Queden 2»; a tap on «Afegeix» says why it can't add.
-        await page.locator('.product-add__catch').click();
+        // aria-disabled (still tappable): Playwright waits for an enabled control unless forced; the phone's tap lands.
+        await add(page).click({ force: true });
         await expect(page.getByTestId('product-add-why')).toHaveText('Ja els tens tots a la cistella');
         await product(page).getByRole('button', { name: 'Amb què?: Nestea. Canvia-ho' }).click();
         await expect(mixer).toContainText('Queden 2');
