@@ -6,8 +6,10 @@
     first song after it, look exactly like the play screen that follows (the user's F60, 30 Nov): no panel of their own.
     In a break the column is «Ara sona», the Break's time and the next round's prizes, with no tabs (F50; the questions
     page's Q25, the user's (b): the Efectes pads are the cluster's); at a round's intro, «Ara sona» and its prizes, with
-    no tabs either (F57, F58); at the doors, «Ara sona», the doors panel (the start, the doors' voices, round 1's prizes)
-    and Ritme, with no tabs (the user, 4 Dec 2026; the remote still plays the effects). The playback opens the column on every
+    no tabs either (F57, F58); at the doors, «Ara sona» and the doors panel (the start, the doors' voices, round 1's
+    prizes), with no tabs (the user, 4 Dec 2026; the remote still plays the effects). Ritme shows only on the round's
+    screen, its Shuffle's included (the user, 4 Dec 2026: "the ritme panel is not needed when outside a round. remove it,
+    and only show in round screen"); + and − still change the Pace anywhere. The playback opens the column on every
     screen (D196): «Ara sona», one panel (IntervalMusic while the breaks', Pausa's or the end's playlist plays, also at
     the doors; else NowPlaying, which names a throw song playing on its own; in play both, the ring being NowPlaying's),
     and in one line (NowLine) where the full panel has no room: over Cerca while its box has the focus, and at the top
@@ -188,12 +190,9 @@
       {:else if flow.scene === 'before'}
         <BeforePanel />
         <NextSong />
-        <PacePanel />
       {:else if flow.scene === 'roundStart' && flow.intro}
-        <!-- A round's intro: its prizes to announce (F57), and at the column's foot the Pace it will start with (Q35), as in
-             the Break. -->
+        <!-- A round's intro: its prizes to announce (F57). -->
         <RoundPrizes round={flow.intro.round} kind={flow.intro.kind} />
-        <PacePanel />
         <NextSong />
       {:else if flow.scene === 'play' || flow.scene === 'roundStart'}
         <!-- The Shuffle and the wait for the first song look like the play screen after them (the user's F60). -->
@@ -203,12 +202,10 @@
         <CelebrationPanel />
         <NextSong />
       {:else if flow.scene === 'interval'}
-        <!-- The Break: its time, the prizes of the round after it (F50, F53; F73: the round the header names), and at the
-             column's foot the Pace that round will start with (Q35: picked here, it stays), where the intro keeps it. -->
+        <!-- The Break: its time and the prizes of the round after it (F50, F53; F73: the round the header names). -->
         {@const after = roundOnScreen(snap, model.plan)}
         <IntervalPanel />
         {#if after}<RoundPrizes round={after.number} kind={after.kind} />{/if}
-        <PacePanel />
       {:else if flow.scene === 'after'}
         <AfterPanel />
       {/if}

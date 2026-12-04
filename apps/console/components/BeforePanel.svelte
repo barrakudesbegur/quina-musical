@@ -1,7 +1,7 @@
 <!--
   Before the night, at the doors: when it starts, the doors' voices, how to start, and the first round's prizes. No tabs
   at the doors (the user, 4 Dec 2026: "Before starting the night, remove the tabs panel"): in landscape the panel takes
-  the rest of the column above Ritme, its prizes scrolling inside it, as the Break's do (D464).
+  the rest of the column, its prizes scrolling inside it, as the Break's do (D464).
   - «Inici previst: 6:00 pm» and how long until it (the user, 4 Dec 2026: "the time until the quina starts"): whole
     minutes rounded up, as the Break's ring counts them, «Ara» at it, and once past how late, in the Drift chip's words
     and colour («+3 min»);

@@ -9,8 +9,10 @@
   "Recomanat"), whatever is selected. The current value is named next to the label only when it isn't a preset. At the
   title row's end, «Cançons noves: 22 s»: a song's first play in the Game gets the Pace × 22/14 (D174). While Auto bends
   the Pace to recover the Schedule, an orange notice says how much each song changes (only while a round is in play: none
-  at the doors, in a Break or at an intro). It shows in play, at the doors, in a Break and at a round's intro, where a
-  Pace picked is the one the next round starts with (Q35). Auto-advance is the same in every Phase (D387).
+  at the doors, in a Break or at an intro). It shows only on the round's screen (in play, and its Shuffle): not at the
+  doors, in a Break or at a round's intro (the user, 4 Dec 2026: "the ritme panel is not needed when outside a round");
+  a Pace picked still stays across rounds and Breaks (Q35), and + and − still change it anywhere. Auto-advance is the
+  same in every Phase (D387).
 -->
 <script lang="ts">
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
