@@ -3,19 +3,7 @@
 import { z } from 'zod';
 import { SONG_PUSH_MAX_CARDS } from '../../../../packages/protocol/song-push.ts';
 import { SONG_PUSHES } from './song-config.ts';
-
-/** One phone's song pushes. */
-export interface SongLink {
-  /** The endpoint's SHA-256, base64url (subscriptionId). */
-  subId: string;
-  edition: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-  cards: number[];
-  /** Made or renewed by the phone (written at most every touchEveryMs). */
-  usedAtMs: number;
-}
+import type { SongLink, SongLinks } from './song-pushes.ts';
 
 const Cards = z.array(z.int().min(1)).max(SONG_PUSH_MAX_CARDS);
 const LinkRow = z.object({
@@ -28,7 +16,7 @@ const LinkRow = z.object({
   used_at: z.int(),
 });
 
-export class SongLinkStore {
+export class SongLinkStore implements SongLinks {
   private readonly db: D1Database;
 
   constructor(db: D1Database) {

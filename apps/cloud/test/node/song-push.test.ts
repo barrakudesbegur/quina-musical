@@ -7,8 +7,7 @@ import { emptyPublicState, type JournalEntry, type PublicState } from '@quina/pr
 import { buildSongPush, readSongPush, SONG_PUSH_STRINGS } from '../../../../packages/protocol/song-push.ts';
 import type { PushResult } from '../../src/ordering/push-send.ts';
 import { SONG_PUSHES } from '../../src/ordering/song-config.ts';
-import type { SongLink } from '../../src/ordering/song-links.ts';
-import { freshLandings, landingRound, pickTargets, readCardSongs, siteOrigin, songTargets, SongPushRoom } from '../../src/ordering/song-pushes.ts';
+import { freshLandings, landingRound, pickTargets, readCardSongs, siteOrigin, songTargets, SongPushRoom, type SongLink } from '../../src/ordering/song-pushes.ts';
 
 const song = (id: number) => ({ id, title: `Song ${String(id)}`, artist: 'A' });
 const lines = (from: number) => [0, 1, 2].map((l) => [0, 1, 2, 3].map((i) => song(from + l * 4 + i)));

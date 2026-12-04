@@ -9,7 +9,27 @@ import { DEFAULT_SIDE, defaultCardType, type JournalEntry, type PublicState } fr
 import { buildSongPush } from '../../../../packages/protocol/song-push.ts';
 import { pushTopic, sendPush, type PushResult, type VapidSigner } from './push-send.ts';
 import { SONG_PUSHES } from './song-config.ts';
-import type { SongLink, SongLinkStore } from './song-links.ts';
+
+/** One phone's song pushes (D1's song_links, song-links.ts). */
+export interface SongLink {
+  /** The endpoint's SHA-256, base64url (subscriptionId). */
+  subId: string;
+  edition: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  cards: number[];
+  /** Made or renewed by the phone (written at most every touchEveryMs). */
+  usedAtMs: number;
+}
+
+/** What a landing needs of the links (song-links.ts SongLinkStore). */
+export interface SongLinks {
+  /** The edition's links used within the idle time. */
+  live(edition: string, nowMs: number): Promise<SongLink[]>;
+  /** A link gone: whether there was one. */
+  remove(subId: string): Promise<boolean>;
+}
 
 /** Where the static file is served (the Worker's assets, as phones fetch it). */
 export const CARDS_PATH = '/cards/cards.json';
@@ -101,7 +121,7 @@ export function freshLandings(entries: readonly JournalEntry[], toCloudMs: (ms: 
 
 export interface SongPushDeps {
   /** The phones' links (D1). */
-  store: Pick<SongLinkStore, 'live' | 'remove'>;
+  store: SongLinks;
   edition: string;
   /** The player's origin (https://quina.barrakudesbegur.org): the push's tap opens it; null: no song pushes. */
   origin: string | null;
