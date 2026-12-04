@@ -3,9 +3,13 @@
 // its flame, its glass, its lamp (the light and its halo, the only part that moves; in its third's group) and its ink
 // outline with the cap, so a halo never covers ink. Each bulb's place in the pattern is set once as custom properties;
 // `paint` only writes the Heat's colour mix and, when the level changes, the pattern: stage.css runs the keyframes.
+// `pulse` sets `bulb-beat`'s loop (the halos swelling on the beat; the stage's pulse, gliding through a change of song),
+// whose start times are pinned to the timeline's zero as they start.
 import { garlandBulbs, garlandLayout, type GarlandShape } from '../../../packages/ui/motion/garland.ts';
 import { garlandWings, type GarlandLook } from '../model/garland.ts';
 import { h, setData, setVar } from './dom.ts';
+import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
+import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -66,6 +70,15 @@ export class Garland {
     // The boards' swags centred on the screen, whatever its width (F7), and the wings past them.
     this.root.style.setProperty('--garland-box-w', `${box.width}px`);
     this.root.style.setProperty('--garland-wing', `${wing}px`);
+    this.root.addEventListener('animationstart', (event) => pinToTimelineZero(event, 'stage-garland-beat'));
+  }
+
+  /** `bulb-beat`'s loop now (null: none). Written only when it changes: once a song, ten times a second while it glides. */
+  pulse(css: PulseCss | null): void {
+    setData(this.root, 'beat', css ? '' : null);
+    if (!css) return;
+    setVar(this.root, '--pulse-period', `${css.periodMs}ms`);
+    setVar(this.root, '--pulse-delay', `${css.delayMs}ms`);
   }
 
   paint(look: GarlandLook): void {

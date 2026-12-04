@@ -18,7 +18,9 @@
   import CardMark from '../../player/components/CardMark.svelte';
   import Reel from '../../player/components/Reel.svelte';
   import { roundOrder, spinStart } from '../../player/logic/drum.ts';
-  import { beatsPerSide, bobStyle, bobTiming } from '../../player/logic/beat.ts';
+  import { pulseStyle } from '../../player/logic/beat.ts';
+  import { BEAT_PULSE, beatsPerSide, pulseCss, sidePulseGrid, type PulseCss } from '../../../packages/rules/beat-glide.ts';
+  import { BeatPulseDriver } from '../../../packages/ui/motion/beat-pulse.ts';
   import { pinBob } from '../../player/device/bob.ts';
   import type { FakeOutSide, PublicLanding, PublicSpin } from '../../player/feed/public.ts';
   import './cards-songs.css';
@@ -112,13 +114,18 @@
   ];
   const label = (id: number, state: string) => `${title(id)}: ${state}`;
 
-  /** `mark-bob` (phone density): the marks bob at this tempo and bar, from the page's load as a downbeat. */
+  /** `mark-bob` (phone density): the marks bob at this tempo and bar, from the page's load as a downbeat; a new tempo or
+   * bar glides to it (`beat-glide`), as a change of song does. */
   let bobBpm = $state(120);
   let bobBar = $state(4);
-  const bobCss = $derived.by(() => {
-    const t = bobTiming({ bpm: bobBpm, beatsPerBar: bobBar, downbeatAtMs: now }, { offsetMs: 0, localNowMs: Date.now(), timelineNowMs: performance.now() });
-    return t ? bobStyle(t) : null;
+  let bobLoop = $state.raw<PulseCss | null>(null);
+  const bobDriver = typeof performance === 'undefined' ? null : new BeatPulseDriver((state, t) => (bobLoop = pulseCss(state, t, 2)));
+  const loadedAt = typeof performance === 'undefined' ? 0 : performance.now();
+  $effect(() => {
+    bobDriver?.hear(sidePulseGrid({ bpm: bobBpm, beatsPerBar: bobBar, downbeatMs: loadedAt }));
   });
+  $effect(() => () => bobDriver?.stop());
+  const bobCss = $derived(bobLoop ? pulseStyle(bobLoop) : null);
   const BOB_MARKS: [number, number][] = [[2, 1], [17, 4], [15, 7], [31, 9]];
 </script>
 
@@ -274,8 +281,8 @@
       end); a fast pulse takes two beats a side (a bar in 3/4), never more than 140 sides a minute. The random tilt stays: it
       is the kernel box's <code>transform</code>, the bob the <code>rotate</code> of an HTML box round the mark (an SVG element's
       animation runs on the main thread). On the phone only inside the home while a song's beat is
-      public, in play; still with reduced motion. Now: {bobBpm} bpm, {bobBar}/4, {beatsPerSide(bobBpm, bobBar)} beat(s) a side,
-      a cycle of {bobCss?.period}.
+      public, in play; still with reduced motion. A new tempo or bar glides to it, as a change of song does (beat-glide). Now:
+      {bobBpm} bpm, {bobBar}/4, {beatsPerSide(bobBpm, bobBar, BEAT_PULSE.maxSidesPerMinute)} beat(s) a side, a cycle of {bobCss?.period}.
     </p>
     <div class="ds-gallery__bob-controls">
       <label>Tempo (bpm) <input type="range" min="60" max="190" step="1" bind:value={bobBpm} /></label>

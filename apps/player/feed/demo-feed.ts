@@ -24,7 +24,9 @@ export interface PlayerDemo {
   /** The laptop's link to the cloud, `agoMs` since its last change. */
   link?: { online: boolean; agoMs: number };
   notice?: string;
-  /** Keep spinning and landing songs (and land a fixture's running transition). */
+  /** Keep spinning and landing songs (and land a fixture's running transition), each with its beat as the engine sends
+   *  it (`demoBeat`: the incoming song's from the Spin's start, anchored on its landing), so the marks and the bulbs
+   *  glide through every Spin. */
   live?: boolean;
   /** The songs a live demo lands first (else LIVE_FIRST). */
   liveFirst?: readonly number[];
@@ -211,6 +213,9 @@ export function demoFor(name: string): PlayerDemo {
 }
 
 const LIVE_FIRST = [74, 69, 20, 11, 64, 55, 66];
+
+/** A live demo song's beat (`state.beat`), made up from its id (84–143 bpm, 4/4), a bar starting at `downbeatAtMs`. */
+export const demoBeat = (songId: number, downbeatAtMs: number): ShowState['beat'] => ({ bpm: 84 + ((songId * 37) % 60), beatsPerBar: 4, downbeatAtMs });
 const SPIN_MS = 6000;
 const BETWEEN_MS = 4000;
 const SLOT_MS = 14_000;
@@ -284,6 +289,12 @@ export class DemoFeed implements PlayerFeed {
       state = { ...state, landings: full, queue: { ...state.queue, position: full.length - 1 }, current: { ...songRef(latest), hookId: 'h1', firstPlay: false, posSec: 6, endsAtMs: now + 60_000 } };
     }
     if (this.demo.patch) state = this.demo.patch(state, now);
+    // A live demo's song is heard with its beat (the incoming one's while a fixture's Spin runs), as the engine sends it.
+    if (this.demo.live && !state.beat) {
+      const t = state.transition;
+      if (t) state = { ...state, beat: demoBeat(t.to, t.landAtMs) };
+      else if (state.current) state = { ...state, beat: demoBeat(state.current.songId, now - 1000) };
+    }
     this.engine = state;
     this.link = this.demo.link ? { online: this.demo.link.online, sinceMs: now - this.demo.link.agoMs } : { online: true, sinceMs: now - 60 * 60_000 };
     // Earlier rounds, so Historial and Premis have something to show.
@@ -378,7 +389,8 @@ export class DemoFeed implements PlayerFeed {
     const id = `demo-${this.engine.queue.position + 1}`;
     const landAtMs = Date.now() + SPIN_MS;
     // The target sits in the engine's private field, as in a real show; the projection never reads it.
-    this.engine = { ...this.engine, status: 'transition', autoAtMs: null, transition: { id, recipe: 'R1', phase: this.engine.phase, to: songId, landAtMs } };
+    // The incoming song's beat from the Spin's start, anchored on its landing (the engine's `state.beat` from the exit on).
+    this.engine = { ...this.engine, status: 'transition', autoAtMs: null, transition: { id, recipe: 'R1', phase: this.engine.phase, to: songId, landAtMs }, beat: demoBeat(songId, landAtMs) };
     this.core.projector.ingest(scheduled(id, songId, this.engine.queue.position + 1, Date.now(), landAtMs, this.engine.phase), Date.now());
     this.ingestState();
     this.later(SPIN_MS, () => this.land(songId, id));

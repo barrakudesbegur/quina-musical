@@ -46,7 +46,8 @@ import {
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf } from './logic/break.ts';
-import { songBeat } from './logic/beat.ts';
+import { pulseGrid, songBeat } from './logic/beat.ts';
+import { BeatPulse } from './device/pulse.svelte.ts';
 import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
@@ -186,8 +187,10 @@ export class PlayerApp {
   /** The current round is the Desgraciat one: the cards stand or sit, and nothing is near a win. */
   desgraciat = $derived(isDesgraciat(this.round));
   latest = $derived(latestLanding(this.round));
-  /** The beat of the song heard now (`mark-bob`), or null: the feed's `beat`, or a demo's `&bpm=`. */
+  /** The beat of the song heard now (`mark-bob`, `bulb-beat`), or null: the feed's `beat`, or a demo's `&bpm=`. */
   beat = $derived(songBeat(this.state, this.latest, this.demoBpm));
+  /** Every beat-driven animation's pulse, following `beat` through every change (device/pulse.svelte.ts). */
+  readonly pulse = new BeatPulse();
   views = $derived(cardViews(this.data.cards, this.catalog, this.round));
   /** The printed card types' names and colours, from card-types.json (knownCardTypes). */
   cardTypes = $derived(knownCardTypes(this.catalog?.cardTypes));
@@ -343,8 +346,10 @@ export class PlayerApp {
       this.cloudNow = this.feed.now();
       this.stepBanner();
       this.stepRibbon();
+      this.stepPulse();
     }, PLAYER_CONFIG.tickMs);
     this.stops.push(() => clearInterval(tick));
+    this.stops.push(() => this.pulse.stop());
     void this.fetchCatalog(0);
     this.stops.push(this.ordering.start());
     this.stops.push(this.followOrders());
@@ -763,6 +768,17 @@ export class PlayerApp {
     }
     this.stepBanner();
     this.stepRibbon();
+    this.stepPulse();
+  }
+
+  /**
+   * The pulse hears the beat on every feed update and clock tick (the clock's offset moves it a little; the same grid
+   * within a few ms changes nothing). With the laptop's link lost the cloud keeps its last beat, which may no longer be
+   * what plays: the idle pulse then.
+   */
+  private stepPulse(): void {
+    const beat = this.state?.link.online === false ? null : this.beat;
+    this.pulse.hear(pulseGrid(beat, { offsetMs: this.cloudNow - this.localNow, localNowMs: Date.now(), timelineNowMs: performance.now() }));
   }
 
   /** The Check's ribbon follows the feed and the clock (logic/ribbon.ts; assigned only when it changes). */

@@ -804,6 +804,35 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       ],
     };
   },
+  /**
+   * The beat through a Spin (the user, 4 Dec 2026: "keep them moving and smothly adjust the speed and timing when a
+   * change happens"; ANIMATIONS.md `mark-bob`, `bulb-beat`): `spinFlow` with the engine's beat. «Boig per tu» at 120 bpm;
+   * as its exit starts (1.3 s) the beat is «Waka Waka»'s, 96 bpm anchored on the landing (8.5 s), as the engine sends
+   * it; at 14 s no song is heard (a Hold's music: no beat) and at 20 s the song is heard again, on a new downbeat. The
+   * marks and the bulbs glide through each change, phase-locked on the landing, and pulse slowly with no beat.
+   */
+  beatSpin: (now) => {
+    const flow = FIXTURES.spinFlow(now);
+    const landAt = now + 8500;
+    const a = { bpm: 120, beatsPerBar: 4, downbeatAtMs: now - 3000 };
+    const b = { bpm: 96, beatsPerBar: 4, downbeatAtMs: landAt };
+    const withBeat = (event: IncomingEvent, beat: ShowState['beat']): IncomingEvent => (event.type === 'state' ? { ...event, beat } : event);
+    const events = (flow.events ?? []).map(({ afterMs, event }) => ({ afterMs, event: withBeat(event, b) }));
+    const last = events.at(-1)?.event;
+    const hold = last && last.type === 'state' ? last : null;
+    return {
+      state: { ...flow.state, beat: a },
+      events: [
+        ...events,
+        ...(hold
+          ? [
+              { afterMs: 14_000, event: { ...hold, seq: 4, atMs: now + 14_000, beat: null } },
+              { afterMs: 20_000, event: { ...hold, seq: 5, atMs: now + 20_000, beat: { ...b, downbeatAtMs: now + 20_000 - 300 } } },
+            ]
+          : []),
+      ],
+    };
+  },
   /** Quina 3's first Spin, right after its Shuffle: nothing has landed yet, and the drum turns to its first song. */
   firstSpin: (now) => {
     const s = baseState(now);

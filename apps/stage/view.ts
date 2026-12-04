@@ -7,7 +7,7 @@
 // projector for now; D311 lists where they were). `stageView` picks out only what the projector may
 // draw, and the DOM code reads nothing else. Pure; tests/ui/stage/view.test.ts checks that no private field
 // ever comes out.
-import { CARD_ENTRY_TYPES, DEFAULT_SIDE, roundCardType, roundOnScreen, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
+import { CARD_ENTRY_TYPES, DEFAULT_SIDE, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
 import { celebrationSponsors, roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
@@ -146,6 +146,9 @@ export interface StageView {
   paused: boolean;
   /** The round's revealed songs, newest first (landed only, each with its landing time). */
   songs: StageSong[];
+  /** The beat the room hears (`state.beat`, on the show clock: public, as the phones get it), for `bulb-beat`; null with
+   * no song heard (the idle pulse). */
+  beat: BeatInfo | null;
   body: SceneView;
 }
 
@@ -316,6 +319,7 @@ export function stageView(
     title: plan?.title || STAGE_TEXT.title,
     paused: flow.pause !== null,
     songs: revealedSongs(state, notes.landed, lookup),
+    beat: state?.beat ? { bpm: state.beat.bpm, beatsPerBar: state.beat.beatsPerBar, downbeatAtMs: state.beat.downbeatAtMs } : null,
     body: sceneView(state, flow, plan, catalog, lookup, notes, prices),
   };
 }

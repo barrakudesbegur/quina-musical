@@ -6,14 +6,11 @@
 //   compositor runs it (the frame's style, pre-paint and layerising, whenever anything else draws: the playing cell's
 //   running ring, `your-song`), so a mark outside the screen gets `data-bob-out` and stops until it comes back.
 import { BOB } from '../logic/beat.ts';
+import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
 
 /** A bob's animation has started: pin it, whenever its element came. Every other animation is left alone. */
 export function pinBob(event: AnimationEvent): void {
-  if (event.animationName !== BOB.animation) return;
-  const own = (event as AnimationEvent & { animation?: Animation }).animation;
-  const target = event.target;
-  const animations = own ? [own] : target instanceof Element ? target.getAnimations().filter((a) => (a as CSSAnimation).animationName === BOB.animation) : [];
-  for (const a of animations) if (a.startTime !== 0) a.startTime = 0;
+  pinToTimelineZero(event, BOB.animation);
 }
 
 /** How far outside the screen a mark keeps bobbing, so one scrolled in is already moving. */

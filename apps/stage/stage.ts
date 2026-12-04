@@ -44,6 +44,8 @@ import { IntervalScene } from './render/interval.ts';
 import { PlayScene } from './render/play.ts';
 import { RoundStartScene } from './render/round-start.ts';
 import { CardPricesFeed } from './prices.ts';
+import { BeatPulseDriver } from '../../packages/ui/motion/beat-pulse.ts';
+import { pulseCss, sidePulseGrid } from '../../packages/rules/beat-glide.ts';
 
 /**
  * Where the stage's events come from: the show page's Bus; a ShowClient (a demo fixture); or the projector page's
@@ -138,6 +140,8 @@ class Stage {
   private plan: GamePlan | null;
   private catalog: Catalog | null = null;
   private readonly prices: CardPricesFeed | null;
+  /** `bulb-beat`: the garlands' pulse, following the beat heard through every change (packages/ui/motion/beat-pulse.ts). */
+  private readonly pulse: BeatPulseDriver;
   private view: StageView;
   private active: ShowScene | null = null;
   private moments: Moments | null = null;
@@ -196,6 +200,12 @@ class Stage {
     setVar(root, '--band-end-ref', `${STAGE.drumBand.top + STAGE.drumBand.height}px`);
     setVar(root, '--finale-band-end-ref', `${STAGE.finale.band.top + STAGE.finale.band.height}px`);
 
+    this.pulse = new BeatPulseDriver((state, t) => {
+      const css = pulseCss(state, t);
+      this.scenes.play.paintPulse(css);
+      this.scenes.celebration.paintPulse(css);
+    });
+    this.cleanups.push(() => this.pulse.stop());
     this.view = this.computeView();
     this.cleanups.push(
       source.onEvent((event) => this.onEvent(event)),
@@ -304,10 +314,18 @@ class Stage {
     return stageView(this.state, flowOf(this.state), this.plan, this.catalog, { landed: this.landed, spin: this.spin, check: this.checkMemory }, this.prices?.prices ?? null);
   }
 
+  /** The beat heard, put on the document timeline from the show clock as this screen draws it (its delay included). */
+  private hearBeat(): void {
+    const beat = this.view.beat;
+    const downbeatMs = beat ? beat.downbeatAtMs - this.source.now() + performance.now() : 0;
+    this.pulse.hear(beat ? sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs }) : null);
+  }
+
   /** Recompute the view and draw it, then run one step right away (no frame shows a half-entered scene). */
   private update(): void {
     if (this.destroyed) return;
     this.view = this.computeView();
+    this.hearBeat();
     const body = this.view.body;
     this.show(body.scene);
     switch (body.scene) {

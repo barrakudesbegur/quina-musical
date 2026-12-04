@@ -1223,8 +1223,10 @@
   background: color-mix(in oklab, var(--bulb) 32%, var(--color-line));
 }
 
-/* The halo (S2: 4 + 22 × Heat), under the light. It doesn't move on its own. */
+/* The halo (S2: 4 + 22 × Heat), under the light. On its own it only pulses on the beat (`bulb-beat`, below): its
+   opacity is `--halo-o`, which the pulse rises from. */
 .garland__lamp::before {
+  --halo-o: calc(0.35 + var(--heat-glow) * 0.65);
   content: '';
   position: absolute;
   left: 50%;
@@ -1234,7 +1236,7 @@
   margin: calc(var(--stage-bulb-halo) / -2) 0 0 calc(var(--stage-bulb-halo) / -2);
   border-radius: 50%;
   background: radial-gradient(circle closest-side, color-mix(in srgb, var(--bulb) 80%, transparent), transparent);
-  opacity: calc(0.35 + var(--heat-glow) * 0.65);
+  opacity: var(--halo-o);
   transform: scale(calc(0.55 + var(--heat-glow) * 0.75));
 }
 
@@ -1307,6 +1309,13 @@
 
 /* The patterns: opacity of each lamp (or of each group, `party`), flames by transform. Opt-in motion (D209). */
 @media (prefers-reduced-motion: no-preference) {
+  /* `bulb-beat` (the user, 4 Dec 2026): on every beat each halo swells and brightens and settles, on top of the pattern
+     (which moves the lamp's own opacity), all bulbs together: the loop is the stage's pulse (`--pulse-period`, its phase
+     `--pulse-delay` on the timeline's zero, render/garland.ts pins it), gliding through a change of song. */
+  .garland[data-beat] .garland__lamp::before {
+    animation: stage-garland-beat var(--pulse-period) linear var(--pulse-delay, 0ms) infinite;
+  }
+
   .garland[data-pattern='breathe'] .garland__lamp {
     animation: stage-garland-breathe var(--period) var(--stage-ease-in-out) calc(var(--seed) * var(--period) * -1) infinite alternate;
   }
@@ -3374,6 +3383,26 @@
   }
   to {
     transform: translateY(calc(var(--stage-float) * -1));
+  }
+}
+
+/* `bulb-beat`: a quick swell on the beat (a tenth of the pulse), then an ease back to the halo's rest. */
+@keyframes stage-garland-beat {
+  0% {
+    scale: 1;
+    opacity: var(--halo-o);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 1);
+  }
+
+  10% {
+    scale: 1.45;
+    opacity: min(1, calc(var(--halo-o) + 0.35));
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  100% {
+    scale: 1;
+    opacity: var(--halo-o);
   }
 }
 

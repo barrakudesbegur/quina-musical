@@ -6,8 +6,15 @@
   // only part that moves, by opacity) and its outline with the cap; its part in the pattern is set once as custom
   // properties, so the CSS keyframes run it with no JS per frame. With no Heat yet it is calm decoration, hidden from
   // screen readers. `off`: the phone is offline, so the lights go out.
+  // `bulb-beat` (the user, 4 Dec 2026: "the light bulbs can be made animated to the beat?"): on top of the pattern, each
+  // bulb's halo swells and brightens on every beat (one pulse a side, as `mark-bob`), from the phone's pulse (`pulse`:
+  // device/pulse.svelte.ts, gliding through a change of song, the idle pulse with no beat); each halo's start time is
+  // pinned as it starts, so they all pulse together.
   import { PLAYER_CONFIG } from '../config.ts';
   import { garlandBulbs, garlandLayout, garlandLights, type GarlandBulb, type GarlandMood } from '../../../packages/ui/motion/garland.ts';
+  import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
+  import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
+  import { pulseStyle } from '../logic/beat.ts';
   import { S } from '../strings.ts';
 
   let {
@@ -15,7 +22,9 @@
     off = false,
     party = false,
     win = false,
-  }: { value: number | null; off?: boolean; party?: boolean; win?: boolean } = $props();
+    pulse = null,
+  }: { value: number | null; off?: boolean; party?: boolean; win?: boolean; pulse?: PulseCss | null } = $props();
+  const pulseCss = $derived(pulse && !off ? pulseStyle(pulse) : null);
   const shape = PLAYER_CONFIG.garland;
   const layout = garlandLayout(shape);
   const bulbs = garlandBulbs(shape.bulbs, shape.flameEvery, Math.random);
@@ -43,6 +52,10 @@
   style:--heat={shown.toFixed(3)}
   style:--period="{lights.periodMs}ms"
   style:--n={bulbs.length}
+  data-beat={pulseCss ? '' : undefined}
+  style:--pulse-period={pulseCss?.period}
+  style:--pulse-delay={pulseCss?.delay}
+  onanimationstart={(e) => pinToTimelineZero(e, 'player-garland-beat')}
   role={value === null ? undefined : 'img'}
   aria-label={value === null ? undefined : `${S.heatTitle}: ${S.heatLevel[lights.level]}`}
   aria-hidden={value === null ? 'true' : undefined}

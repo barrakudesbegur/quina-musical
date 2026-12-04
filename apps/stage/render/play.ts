@@ -19,6 +19,7 @@ import { STAGE_TEXT } from '../strings.ts';
 import type { PlayView, StageView } from '../view.ts';
 import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
 import { Garland } from './garland.ts';
+import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
 import { FinaleStage } from './finale.ts';
 import { FitLine } from './text-fit.ts';
 import { RoundTitle, SongTile } from './parts.ts';
@@ -473,6 +474,11 @@ export class PlayScene implements SceneRenderer<PlayView> {
     this.titleFit.refit();
     this.artistFit.refit();
     for (const tile of this.tiles.values()) tile.refit();
+  }
+
+  /** The garland's `bulb-beat` loop (render/garland.ts `pulse`). */
+  paintPulse(css: PulseCss | null): void {
+    this.garland.pulse(css);
   }
 
   paintHeat(look: GarlandLook): void {

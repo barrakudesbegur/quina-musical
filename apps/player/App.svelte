@@ -86,7 +86,7 @@
   {/if}
   <!-- Test hook: the latest landing, whatever drawer is open. -->
   <span hidden data-testid="now" data-song-id={app.latest?.songId ?? ''}></span>
-  <Heat value={app.heat} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} />
+  <Heat value={app.heat} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} pulse={app.pulse.bulb} />
   <!-- The home scrolls in its own box under the garland, masked at the top and bottom so the content fades to
        see-through there (the night, the gold or the beams show behind, never a painted gradient: §8 Y1, Y2). -->
   <div class="player__scroll">
