@@ -3705,11 +3705,15 @@
     flex: none;
   }
 
-  /* Never cut silently: it fades out at an edge with more beyond it (list-fade, below) */
+  /* Never cut silently: it fades out at an edge with more beyond it (list-fade, below). A scroll box clips at its padding
+     edge, and a ticket's 3D edge (PaperCard's drop, 4px at the console's scale) is a drop-shadow under its box: with no
+     room under the last ticket it was cut flat whenever the list fits its panel (a Break or an intro since Ritme left
+     those screens, 4 Dec) and at the end of its scroll. The padding is that room. */
   :is(.round-prizes, .before-panel) > .prize-list {
     --list-fade: 2.5rem;
     flex: 0 1 auto;
     min-height: 0;
+    padding-block-end: 4px;
     overflow-y: auto;
   }
 
