@@ -115,12 +115,13 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
 - **The night's images in the background** (the user, 4 Dec 2026: "it should download the covers in the background, so
   they dont show loading the first time user sees them"): once the app is idle and has its catalog and plan, the page
   sends the worker every cover of the repertoire (its own cards' first) and the plan's sponsor logos, in the format the
-  `<picture>` shows (JPEG XL on Safari, the JPEG cover or PNG logo on Chrome; never WebP) (`logic/precache.ts`,
+  `<picture>` shows: JPEG XL where the browser decodes a 1-pixel one (a feature test, never the user agent: Chrome 155+,
+  Firefox 158+, Safari 17+), else the JPEG cover or PNG logo (Chrome 131–154); never WebP (`logic/precache.ts`,
   `device/precache.ts`). The worker fetches what it lacks one at a time at low priority into `quina-player-media` (kept
   across builds), checks again what it has held 6 h (a conditional request), drops what the list no longer names (a new
   repertoire), stops on Save-Data, and answers `/covers/<id>.jpg|jxl` and `/media/<32 hex>.png|jpg|jxl` from it first
-  (`sw/routing.ts` `isNightMedia`; other `/media/` paths, the audio, still pass through). 2026: 135 covers, 3.5 MB as
-  JPEG (Chrome) or 2.0 MB as JPEG XL (Safari), and 77 logos, 3.9 MB PNG or 2.1 MB JPEG XL, once a night. The build's own
+  (`sw/routing.ts` `isNightMedia`; other `/media/` paths, the audio, still pass through). 2026: 135 covers, 2.0 MB as
+  JPEG XL (3.5 MB as JPEG on a browser without it), and 77 logos, 2.1 MB JPEG XL (3.9 MB PNG), once a night. The build's own
   files (fonts, ninos, stickers, illustrations) are kept as the worker installs.
 - **A new version takes over by itself.** The page asks for a new worker when it opens, when it comes back to the
   foreground or gets the focus (at most every 30 s), and every 5 minutes while on screen (`device/updates.ts`). A new

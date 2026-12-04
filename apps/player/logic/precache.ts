@@ -1,8 +1,8 @@
 // The night's images the service worker keeps in the background (the user, 4 Dec 2026: "it should download the covers
 // in the background, so they dont show loading the first time user sees them. maybe there are other assets worth
 // precaching"; sw/player-sw.ts precacheMedia): every cover of the repertoire, the phone's own cards' first, then the
-// plan's sponsor logos, each in the one format this browser shows (the <picture>'s choice: JPEG XL where it reads it,
-// else the JPEG cover or the PNG logo; never WebP). The build's own files (fonts, the ninos, the stickers, the
+// plan's sponsor logos, each in the one format this browser shows (the <picture>'s choice: JPEG XL where it decodes
+// it, a feature test, else the JPEG cover or the PNG logo; never WebP). The build's own files (fonts, the ninos, the stickers, the
 // illustrations) are kept by the worker as it installs (__QUINA_PRECACHE__). Pure.
 import { coverUrl, type Catalog } from '../../../packages/ui/data/catalog.ts';
 import { imageSources } from '../../../packages/ui/data/media.ts';
