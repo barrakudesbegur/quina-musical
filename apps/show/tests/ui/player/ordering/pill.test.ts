@@ -62,7 +62,7 @@ test('each moment has its compact look: a solid fill (stripes while the bar work
   assert.equal(look(done, { ending: 'handedOver' }), 'handedOver green - «Gaudeix!» 23 check', 'handed over: the ✓ over the faded sticker');
   const gone = order({ status: 'cancelled', number: 23, cancellation: { kind: 'rejected', by: 'member', reason: 'No queda birra' } });
   assert.equal(look(gone, { ending: 'cancelled' }), 'cancelled slate - «Cancel·lada» 23 close');
-  assert.equal(look(order({ status: 'expired', number: undefined }), { ending: 'cancelled' }), 'cancelled slate - «Caducada» ! close', 'an expiry says so');
+  assert.equal(look(order({ status: 'expired', number: undefined }), { ending: 'cancelled' }), 'cancelled slate - «Caducada»  close', 'an expiry says so, with no number (it never had one: no «!», which read as a cut-off number)');
   assert.equal(look(done), 'none', 'an ended order with no ending kept: nothing');
 });
 

@@ -66,9 +66,14 @@
     { name: 'part on its way', view: pill('onItsWay', { part: true }), news: { headline: 'De camí: Birra', sub: 'Arriba a la taula B3 · Patates, després' } },
     { name: 'handed over', view: pill('handedOver', { mark: 'check', sticker: art(cartro), stickerKey: 'c' }), news: null },
     { name: 'cancelled', view: pill('cancelled', { mark: 'close' }), news: { headline: 'Comanda 23 cancel·lada', sub: 'La barra diu: s’ha acabat la birra' }, sticky: true },
-    { name: 'expired', view: pill('cancelled', { mark: 'close', number: '!', word: O.pillWordExpired }), news: { headline: 'Comanda caducada', sub: 'No s’ha pagat a temps' } },
+    { name: 'expired', view: pill('cancelled', { mark: 'close', number: '', word: O.pillWordExpired }), news: { headline: 'Comanda caducada', sub: 'No s’ha pagat a temps' } },
   ];
   let pillAt = $state(3);
+  /** The phone's width the frame stands for (its column), and the order's number tried in the pill (null: the moment's own). */
+  const WIDTHS = [360, 390] as const;
+  let phoneWidth = $state<(typeof WIDTHS)[number]>(360);
+  const NUMBERS = ['1', '23', '412', '!'] as const;
+  let numberShown = $state<(typeof NUMBERS)[number] | null>(null);
   let alertOn = $state(false);
   let more = $state(0);
   let waiting = $state(0);
@@ -77,7 +82,8 @@
   const play = (event: PillEvent): void => {
     played = { key: (played?.key ?? 0) + 1, orderId: pillShown.view.orderId, event };
   };
-  const pillShown = $derived(PILLS[pillAt] ?? PILLS[0]);
+  const pillPicked = $derived(PILLS[pillAt] ?? PILLS[0]);
+  const pillShown = $derived(pillPicked && numberShown !== null ? { ...pillPicked, view: { ...pillPicked.view, number: numberShown } } : pillPicked);
 
   // ---- PageStack ---------------------------------------------------------------------------------------------------
   interface DemoPage {
@@ -102,7 +108,7 @@
 
   <h3>The corners: «Info» and «Barra» (PLAYER_CORNERS) with the cart's badge (ORDER_BADGE), and the live order pill</h3>
   <div class="ds-ordering-shell__corner-demo">
-    <div class="ds-ordering-shell__corners">
+    <div class="ds-ordering-shell__corners" style:--player-column="{phoneWidth}px" style:max-width="{phoneWidth}px" data-testid="ds-pill-frame">
       <CornerButton {...PLAYER_CORNERS.info} />
       <CornerButton {...PLAYER_CORNERS.bar} badge={barBadgeLook(shown)} aria-label={barCornerLabel(shown)} />
       {#if pillShown}
@@ -131,6 +137,11 @@
       <Button color="green" size="xs" label={pillShown?.sticky ? 'the alert (stays until looked at)' : 'the alert (3 s in the app)'} disabled={pillShown?.news === null} onclick={() => (alertOn = !alertOn)} />
       <Button color="navy" size="xs" label="+1" onclick={() => (more = more === 0 ? 1 : 0)} />
       <Button color="navy" size="xs" label="+1 alert waiting" onclick={() => (waiting = waiting === 0 ? 1 : 0)} />
+    </div>
+    <div class="ds-ordering-shell__buttons">
+      {#each WIDTHS as w (w)}<Button color={w === phoneWidth ? 'gold' : 'grey'} size="xs" label={`${String(w)} px`} onclick={() => (phoneWidth = w)} />{/each}
+      <Button color={numberShown === null ? 'gold' : 'grey'} size="xs" label="the moment's number" onclick={() => (numberShown = null)} />
+      {#each NUMBERS as n (n)}<Button color={n === numberShown ? 'gold' : 'grey'} size="xs" label={`«${n}»`} onclick={() => (numberShown = n)} />{/each}
     </div>
     <div class="ds-ordering-shell__buttons">
       {#each PILL_EVENTS as event (event)}<Button color="grey" size="xs" label={`▶ ${event}`} onclick={() => play(event)} />{/each}
@@ -209,13 +220,12 @@
     gap: var(--space-3);
   }
 
-  /* A 360 px phone's bottom: the fixed corners and pill are placed in it (contain: layout), the pill's alert as wide as
-     this column. */
+  /* A phone's bottom (360 or 390 px: its column), with the home's 14rem corners: the fixed corners and pill are placed
+     in it (contain: layout), the pill's alert as wide as this column. */
   .ds-ordering-shell__corners {
-    --player-column: 22.5rem;
+    --player-corner: 14rem;
     position: relative;
     contain: layout paint;
-    max-width: 22.5rem;
     height: 13rem;
     border: var(--line-width-thin, 2px) dashed var(--color-text-muted);
     border-radius: var(--radius-md);

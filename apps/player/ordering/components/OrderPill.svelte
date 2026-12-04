@@ -235,18 +235,46 @@
   /** The compact pill's lengths beside the middle, with the sticker and without it (OrderPill's CSS, compact). */
   const BESIDE_WITH_STICKER = 2 * 3 + (4 + 44 + 6) + 6 + 12;
   const BESIDE_TIGHT = 2 * 3 + 12 + 6 + 12;
+  /** A figure's width in Londrina at 1.625rem before the fonts are in (the widest, «0», is 18.7 px), and the outline's. */
+  const NUMBER_FIGURE_GUESS = 19;
+  const NUMBER_OUTLINE = 4;
   let probe: HTMLSpanElement | undefined = $state();
-  /**
-   * The number's box: 15 px a figure in Londrina at 1.625rem and 4 px for its outline, the figures right-aligned in it.
-   * A length known without measuring, so the number moves by translate only and the word's room is worked out from it.
-   */
-  const numberRoom = $derived(Array.from(view.number).length * 15 + 4);
+  let numberEl: HTMLSpanElement | undefined = $state();
   let wordEl: HTMLSpanElement | undefined = $state();
   /** The compact pill's width, as the probe says. */
   let compactWidth = $state(0);
   /** The word's size step ('' 15 px … 'xs' 11 px), or 'none'. */
   let fit = $state('');
 
+  const measure = document.createElement('canvas').getContext('2d');
+  /** The fonts have loaded: the text metrics are the real ones from here on. */
+  let fontsLoaded = $state(false);
+  $effect(() => {
+    void document.fonts.ready.then(() => (fontsLoaded = true));
+  });
+
+  /** A text's width in an element's own font (its letter-spacing included), from the canvas: never tried on the page. */
+  function textWidth(el: Element, text: string, px: number | null = null): number | null {
+    if (measure === null) return null;
+    const style = getComputedStyle(el);
+    measure.font = `${style.fontWeight} ${px === null ? style.fontSize : `${String(px)}px`} ${style.fontFamily}`;
+    const spacing = parseFloat(style.letterSpacing);
+    return measure.measureText(text).width + (Number.isNaN(spacing) ? 0 : spacing * Array.from(text).length);
+  }
+
+  /**
+   * The number's box: its own width in Londrina at 1.625rem (the canvas's metrics, once the fonts are in: «412» is
+   * 49 px, «888» 56; a guess of 15 px a figure let a wide number run 10 px into the word, the fix round of 4 Dec) and
+   * 4 px for its outline, the figures right-aligned in it; 19 px a figure until the fonts are in. None without a
+   * number. A length known without trying it on the page, so the number moves by translate only and the word's room is
+   * worked out from it.
+   */
+  const numberRoom = $derived.by(() => {
+    const number = view.number;
+    if (number === '') return 0;
+    const measured = fontsLoaded && numberEl !== undefined ? textWidth(numberEl, number) : null;
+    return Math.ceil(measured ?? Array.from(number).length * NUMBER_FIGURE_GUESS) + NUMBER_OUTLINE;
+  });
   $effect(() => {
     const box = probe;
     if (!box) return;
@@ -258,26 +286,14 @@
     };
   });
 
-  const measure = document.createElement('canvas').getContext('2d');
-  /** The fonts have loaded: the text metrics are the real ones from here on. */
-  let fontsLoaded = $state(false);
-  $effect(() => {
-    void document.fonts.ready.then(() => (fontsLoaded = true));
-  });
   $effect(() => {
     const word = view.word;
     const width = compactWidth;
     const el = wordEl;
     // A new number changes the number's width; the fonts arriving, the metrics.
-    if (!el || width === 0 || measure === null || view.number === '' || !fontsLoaded) return;
-    const style = getComputedStyle(el);
     const number = numberRoom;
-    const spacing = parseFloat(style.letterSpacing);
-    const textWidth = (px: number): number => {
-      measure.font = `${style.fontWeight} ${String(px)}px ${style.fontFamily}`;
-      return measure.measureText(word).width + (Number.isNaN(spacing) ? 0 : spacing * word.length);
-    };
-    const pick = (room: number) => FIT_STEPS.find((step) => textWidth(step.px) <= room) ?? null;
+    if (!el || width === 0 || measure === null || !fontsLoaded) return;
+    const pick = (room: number) => FIT_STEPS.find((step) => (textWidth(el, word, step.px) ?? Infinity) <= room) ?? null;
     const roomy = pick(width - BESIDE_WITH_STICKER - number);
     if (roomy !== null) {
       tight = false;
@@ -342,7 +358,7 @@
         {/key}
       {/if}
     </span>
-    <span class="order-pill__number" aria-hidden="true">{view.number}</span>
+    <span class="order-pill__number" aria-hidden="true" bind:this={numberEl}>{view.number}</span>
   </button>
   {#if more > 0}
     <button type="button" class="order-pill__more" aria-label={moreLabel(more)} data-touch="floating" data-testid="order-pill-more" onclick={onmore}>
@@ -375,13 +391,13 @@
     --pill-end-x: 1rem;
     --pill-gap-c: 0.375rem;
     --pill-gap-x: 0.75rem;
-    --pill-slot: min(calc(min(100vw, var(--player-column, 100vw)) - var(--player-corner, 13rem) - 0.5rem), 12rem);
+    --pill-slot: min(calc(min(100vw, var(--player-column, 100vw)) - var(--player-corner, 14rem) - 0.5rem), 12rem);
     --pill-more: 38px;
     --pill-w-c: var(--pill-slot);
     --pill-w-x: calc(min(100vw, var(--player-column, 100vw)) - 2rem);
     /* How far the alert's bottom sits above the compact pill's: over the corner discs (half their size, less the drop
        they sit lower by), a gap, less the slot's own place. */
-    --pill-rise: calc(var(--player-corner, 13rem) / 2 - 0.75rem + 0.5rem - 1.25rem - var(--pill-drop));
+    --pill-rise: calc(var(--player-corner, 14rem) / 2 - 0.75rem + 0.5rem - 1.25rem - var(--pill-drop));
     --pill-grow: 380ms;
     --pill-fold: 260ms;
     /* A gentle spring: about 3 % past the end, settled by 70 % (--ease-bounce overshoots 11 %: too far for 230 px). */
@@ -444,7 +460,7 @@
 
   /* Over the alert, the beams centre on it (it's lifted above the corners: OrderPill's --pill-rise). */
   .order-pill-beams[data-expanded] {
-    translate: -50% calc(-50% + (58px - 84px) / 2 - (var(--player-corner, 13rem) / 2 - 0.75rem + 0.5rem - 1.25rem - 4px));
+    translate: -50% calc(-50% + (58px - 84px) / 2 - (var(--player-corner, 14rem) / 2 - 0.75rem + 0.5rem - 1.25rem - 4px));
   }
 
   /* The pill. Its box's top-left never moves (left 50 %, a fixed top: no layout shift); `translate` centres it (−50 %

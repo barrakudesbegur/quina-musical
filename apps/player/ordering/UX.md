@@ -1008,7 +1008,11 @@ fit at 360 px: `order-pill-word`); trailing, the order's **number in Londrina** 
 it). **Narrow slots** (the 14rem corners of 4 Dec: 128 px at 360, 90 px with «+1»): where the word doesn't fit beside
 the sticker even at 11 px, the sticker steps out and the word takes its room; where nothing fits, the word goes and the
 number sits in the middle (the name still says it all). The fit is worked out, never tried on the page (a hidden probe
-as wide as the compact pill, the canvas's text metrics), so it never shifts the layout. The fill is **solid, in the moment's colour, and pans R3's stripes while the bar works on it** (`order-pill-stripes`,
+as wide as the compact pill, the canvas's text metrics), so it never shifts the layout. The number's own room is
+measured the same way, in Londrina (fix round, 4 Dec: a guess of 15 px a figure let «23» and «412» run up to 10 px into
+the word; Londrina's figures are 14–19 px), so the number always shows whole, never touching the word, and the pill stays
+13 px clear of the corner's cart badge at 360 and 390 px (the matrix of every word × 1-, 2- and 3-digit number × «+1»
+on the DS page's home frame). The fill is **solid, in the moment's colour, and pans R3's stripes while the bar works on it** (`order-pill-stripes`,
 as the console's hold buttons and the Order page's steps). Its 3D edge (the fill's own dark shade) and its drop are
 paint: the content is centred on the whole face. It sinks on a press (R4), and it's a `<button>` that opens that order's
 page; from the pill the bar drawer grows out of the bottom's centre, not the corner.
@@ -1024,7 +1028,7 @@ page; from the pill the bar drawer grows out of the bottom's centre, not the cor
 | A part handed over, more to come | As the rest's moment | The rest's | The rest's | «23» | Info, 3 s («Ja tens: Estrella») |
 | Handed over (all of it) | Green; a solid green ✓ disc takes the sticker's place | — | Gaudeix! | «23» | No alert, silent: the ✓ 3 s, then it sinks away |
 | Cancelled or rejected by the bar | Slate; a solid red ✕ disc takes the sticker's place | — | Cancel·lada | «23» | **Attention:** open until seen; then it goes |
-| Expired unpaid | Slate; a solid red ✕ disc | — | Caducada | «!» | Info, 3 s; it stays 60 s or until opened |
+| Expired unpaid | Slate; a solid red ✕ disc | — | Caducada | none: it never had a number (a «!» there read as a number cut off, fix round 4 Dec); the word takes the room | Info, 3 s; it stays 60 s or until opened |
 | Back to being made (a station undid «ready») | Orange | Panning | En marxa | «23» | Info, 3 s («Es torna a preparar: Estrella») |
 
 The words, with the alternatives weighed (4 Dec; the user: "dont use those exact words, think what are the best ones"):
