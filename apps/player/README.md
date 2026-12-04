@@ -28,10 +28,18 @@ the coming round, which don't); the sponsors' stickers. Nothing about the prizes
 «+ Cartró» shows. Everything comes from the public state's `interval` (`nextRound`, `sinceMs`, `guideEndMs`) and plan, and the
 static card data, so it works the same on the cloud's feed and the relay's.
 
+The same page stays through a round's Intro after its Break, for every round but the night's first (the user, 4 Dec:
+"In the player app homescreen, dont show the prizes. remove that. on the first round you can simply keep showing what
+was before, with the top part updated. and in the other rounds, same as the break"): no ring (the Break is over), the
+introduced round as «Següent», and the header says «Parlen els presentadors» in the round name's place. The first round's
+Intro keeps the doors' welcome with the switch and the views. No Intro shows the prizes on the phone (they are in Info ›
+Premis); the Shuffle shows the round's name over its fan of cards (`logic/break.ts` `introLook`).
+
 ## Review links (development and demos)
 
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`,
-`breakNoCards`), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
+`breakNoCards`; a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome);
+before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header's countdown)), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
 `&tab=horari` (Info), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --
 --port 8750`), which hands over its event and keys at `GET /_mock`. For example

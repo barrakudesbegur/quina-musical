@@ -147,7 +147,7 @@
 
 <section class="ds-gallery__section ds-buttons" aria-labelledby="a5">
   <h2 id="a5">A5 · CornerButton</h2>
-  <p class="ds-prose">The phone’s two corner discs, fixed to a bottom corner of the page’s column; a quarter shows: «Info» (Premis | Horari) and «Barra» (ordering, D401). Press one: the disc dips and its sticker tilts further (#27).</p>
+  <p class="ds-prose">The phone’s two corner discs, fixed to a bottom corner of the page’s column; a quarter shows: «Info» (Premis | Horari) and «Barra» (ordering, D401). Press one: the disc dips and its sticker tilts further (#27). The sticker is 60 px on a 224 px disc (4 Dec, B2: «the corner buttons icons can be made larger»; it was 50 px on 208 px), the sticker and its word inside the quarter that shows, as far from the bottom edge as from the side (R7).</p>
   <div class="ds-buttons__corners">
     <CornerButton {...PLAYER_CORNERS.info} />
     <CornerButton {...PLAYER_CORNERS.bar} expanded />

@@ -67,7 +67,7 @@
   <h3>D8 · Scribble (Caveat Brush, the handwriting face: 26 KB, only here)</h3>
   <p class="ds-gallery__note">
     T3's note until a tile is tapped: in the empty last cell (odd), under the tiles with room (even), else above the first row
-    pointing at the second tile. The arrow never crosses the words and stops short of the tile. Gold on the night; ink on the
+    pointing at the second tile. The empty Historial (B3) points two of them down at the corner buttons. The arrow never crosses the words and stops short of the tile. Gold on the night; ink on the
     your-song gold. With motion the line draws itself, then its head, then the words fade in.
   </p>
   <div class="ds-gallery__grid ds-gallery__grid--scribbles">
@@ -78,6 +78,10 @@
       {@render cell(`above the first row (more than 4), ${color}`, s2)}
       {#snippet s3()}<div class="ds-gallery__scribble" data-ground={color === 'ink' ? 'gold' : 'night'} data-shape="cell"><Scribble words="Toca per veure’l!" point="left" {color} /></div>{/snippet}
       {@render cell(`the empty last cell (odd), ${color}`, s3)}
+      {#snippet s4()}<div class="ds-gallery__scribble" data-ground={color === 'ink' ? 'gold' : 'night'} data-shape="corner"><Scribble words="Premis i horari" point="down-left" {color} /></div>{/snippet}
+      {@render cell(`down to the bottom-left corner (the empty Historial's «Info» note, B3), ${color}`, s4)}
+      {#snippet s5()}<div class="ds-gallery__scribble" data-ground={color === 'ink' ? 'gold' : 'night'} data-shape="corner"><Scribble words="Demana a la barra" point="down-right" {color} /></div>{/snippet}
+      {@render cell(`down to the bottom-right corner (its «Barra» note), ${color}`, s5)}
     {/each}
   </div>
 </section>

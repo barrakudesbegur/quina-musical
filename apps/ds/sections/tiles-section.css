@@ -41,6 +41,11 @@
   min-height: 4.5rem;
 }
 
+.ds-gallery__scribble[data-shape='corner'] {
+  width: 11rem;
+  min-height: 7rem;
+}
+
 .ds-gallery__scribble[data-shape='cell'] {
   width: 11rem;
   min-height: 12rem;
