@@ -2,7 +2,7 @@
 // pulse's grid by tempo and bar, put on the document timeline from the downbeat on the cloud's clock, and when it bobs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOB, bobOn, pulseGrid, pulseStyle, songBeat, type BobClock } from '../../../../player/logic/beat.ts';
+import { BOB, bobOn, heardBeat, pulseGrid, pulseStyle, songBeat, type BobClock } from '../../../../player/logic/beat.ts';
 import { beatsPerSide } from '../../../../../packages/rules/beat-glide.ts';
 import type { PublicState } from '../../../../player/feed/public.ts';
 
@@ -61,4 +61,15 @@ test('the marks bob while the round plays: never a Check, a Celebration, the Pau
   for (const scene of ['check', 'celebration', 'interval', 'roundStart', 'before', 'after']) assert.equal(bobOn({ ...on, scene }), false, scene);
   assert.equal(bobOn({ ...on, paused: true }), false);
   assert.equal(bobOn({ ...on, offline: true }), false);
+});
+
+test('what the pulse hears: nothing known before the live feed or while it is down; the idle pulse, not known, with the laptop link lost', () => {
+  const beat: PublicBeat = { bpm: 120, beatsPerBar: 4, downbeatAtMs: 5000 };
+  const live = { ...state(beat), link: { online: true, sinceMs: 0 } } as PublicState;
+  assert.deepEqual(heardBeat({ feedOnline: true, state: live, beat }), { beat, known: true });
+  assert.deepEqual(heardBeat({ feedOnline: true, state: live, beat: null }), { beat: null, known: true }, 'no song: the idle pulse, known');
+  assert.equal(heardBeat({ feedOnline: false, state: live, beat }), null, 'a state saved at boot, or the feed down: not known yet');
+  assert.equal(heardBeat({ feedOnline: true, state: null, beat: null }), null, 'no state yet');
+  const lost = { ...live, link: { online: false, sinceMs: 0 } } as PublicState;
+  assert.deepEqual(heardBeat({ feedOnline: true, state: lost, beat }), { beat: null, known: false }, "the cloud's last beat may be stale");
 });

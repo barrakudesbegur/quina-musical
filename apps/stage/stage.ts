@@ -292,6 +292,9 @@ class Stage {
 
   private onLink(link: LinkState): void {
     setData(this.root, 'link', link);
+    // Down, what plays isn't known; back (or online only after the first state came), the beat heard now is taken at once.
+    if (link === 'online') this.hearBeat();
+    else this.pulse.forget();
     this.linkDownSinceMs = link === 'online' ? null : (this.linkDownSinceMs ?? Date.now());
   }
 
@@ -314,8 +317,13 @@ class Stage {
     return stageView(this.state, flowOf(this.state), this.plan, this.catalog, { landed: this.landed, spin: this.spin, check: this.checkMemory }, this.prices?.prices ?? null);
   }
 
-  /** The beat heard, put on the document timeline from the show clock as this screen draws it (its delay included). */
+  /** The beat heard, put on the document timeline from the show clock as this screen draws it (its delay included).
+   *  Not before the first state, nor while the link is down: the first beat heard then is taken at once, on its grid. */
   private hearBeat(): void {
+    if (this.state === null || this.source.link() !== 'online') {
+      this.pulse.forget();
+      return;
+    }
     const beat = this.view.beat;
     const downbeatMs = beat ? beat.downbeatAtMs - this.source.now() + performance.now() : 0;
     this.pulse.hear(beat ? sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs }) : null);

@@ -47,7 +47,7 @@ import {
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
-import { pulseGrid, songBeat } from './logic/beat.ts';
+import { heardBeat, pulseGrid, songBeat } from './logic/beat.ts';
 import { BeatPulse } from './device/pulse.svelte.ts';
 import { CardPricesFeed, pricesDue } from '../../packages/ui/data/card-prices.ts';
 import type { CardPrices } from '@quina/protocol';
@@ -809,12 +809,17 @@ export class PlayerApp {
 
   /**
    * The pulse hears the beat on every feed update and clock tick (the clock's offset moves it a little; the same grid
-   * within a few ms changes nothing). With the laptop's link lost the cloud keeps its last beat, which may no longer be
-   * what plays: the idle pulse then.
+   * within a few ms changes nothing), once the feed is live (logic/beat.ts heardBeat): the first beat heard after the
+   * page's load or a link lost is taken at once, on its grid; with the laptop's link lost, the idle pulse.
    */
   private stepPulse(): void {
-    const beat = this.state?.link.online === false ? null : this.beat;
-    this.pulse.hear(pulseGrid(beat, { offsetMs: this.cloudNow - this.localNow, localNowMs: Date.now(), timelineNowMs: performance.now() }));
+    const heard = heardBeat({ feedOnline: this.connection.online, state: this.state, beat: this.beat });
+    if (heard === null) {
+      this.pulse.forget();
+      return;
+    }
+    this.pulse.hear(pulseGrid(heard.beat, { offsetMs: this.cloudNow - this.localNow, localNowMs: Date.now(), timelineNowMs: performance.now() }));
+    if (!heard.known) this.pulse.forget();
   }
 
   /** The Check's ribbon follows the feed and the clock (logic/ribbon.ts; assigned only when it changes). */

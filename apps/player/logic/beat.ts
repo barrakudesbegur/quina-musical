@@ -64,6 +64,19 @@ export function pulseGrid(beat: PublicBeat | null, clock: BobClock): PulseGrid |
   return sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs });
 }
 
+/**
+ * What the pulse hears from the feed (device/pulse.svelte.ts). Null: what plays isn't known (no live feed yet, a state
+ * saved by this tab painted at boot, the feed down): the pulse keeps its course and takes the next beat heard at once.
+ * With the laptop's link lost the cloud keeps its last beat, which may no longer be what plays: no beat (the idle pulse),
+ * and not `known`, so the beat heard once the link is back is taken at once too (the user, 4 Dec: a page opened
+ * mid-song took seconds to reach its tempo). Otherwise the song's beat, or none.
+ */
+export function heardBeat(input: { feedOnline: boolean; state: PublicState | null; beat: PublicBeat | null }): { beat: PublicBeat | null; known: boolean } | null {
+  if (!input.feedOnline || !input.state) return null;
+  if (input.state.link.online === false) return { beat: null, known: false };
+  return { beat: input.beat, known: true };
+}
+
 /** The CSS custom properties for a loop. */
 export function pulseStyle(css: PulseCss): { period: string; delay: string } {
   return { period: `${css.periodMs}ms`, delay: `${css.delayMs}ms` };

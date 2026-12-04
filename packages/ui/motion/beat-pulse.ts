@@ -4,7 +4,7 @@
 // as custom properties put it in phase; on a steady grid they are written once and the compositor runs it. Through a
 // change (a transition, a new grid, the idle pulse) the driver writes them again every `stepMs` until the glide has
 // settled: each write keeps the loop where it is and gives it the speed of the moment, so the speed changes in small
-// steps and the place never jumps.
+// steps and the place never jumps. The first beat heard after a page's load or a link lost is taken at once (`forget`).
 import { PulseFollower, type PulseGrid, type PulseState } from '../../rules/beat-glide.ts';
 
 /** How often the loop is retimed while a glide runs, ms: about ten speeds a second, smooth to the eye. */
@@ -31,6 +31,11 @@ export class BeatPulseDriver {
   hear(grid: PulseGrid | null): void {
     if (!this.follower.hear(grid, this.now())) return;
     this.step();
+  }
+
+  /** The beat heard is no longer known (a link lost): the next one heard is taken at once (PulseFollower.forget). */
+  forget(): void {
+    this.follower.forget();
   }
 
   stop(): void {

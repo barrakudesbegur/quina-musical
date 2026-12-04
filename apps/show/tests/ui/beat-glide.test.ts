@@ -63,6 +63,7 @@ test('the whole cycles added keep the speed between the two songs, a short or a 
 
 test('the follower: the incoming grid ahead is reached on its landing; no beat eases to the idle pulse; the same grid again is nothing', () => {
   const f = new PulseFollower(BEAT_PULSE.idleBeatMs, 0);
+  assert.equal(f.hear(null, 500), false, 'the page opens in a Break: the idle pulse, known');
   assert.equal(f.hear(A, 1000), true, 'a song heard: from the idle pulse to it');
   assert.equal(f.settlesAt, 1000 + BEAT_PULSE.idleGlideMs);
   assert.ok(apart(f.at(5000).phase, gridPhase(A, 5000)) < 1e-9, "settled on A's grid");
@@ -113,4 +114,35 @@ test('a song as a pulse: its cycle in beats, one side per beat up to a fast puls
   assert.ok(sameGrid(bob, { periodMs: 1001, anchorMs: 500 + 3000 + 3 }));
   assert.ok(!sameGrid(bob, { periodMs: 1000, anchorMs: 520 }));
   assert.ok(!sameGrid(bob, { periodMs: 1010, anchorMs: 500 }));
+});
+
+test("the first grid: a page opened mid-song, or a link back, is on the song's grid at once, phase-locked; the next change glides", () => {
+  const f = new PulseFollower(BEAT_PULSE.idleBeatMs, 0);
+  assert.ok(Math.abs(f.at(300).rate - 1 / BEAT_PULSE.idleBeatMs) < 1e-12, 'before anything is heard: the idle pulse');
+  assert.equal(f.hear(A, 1000), true);
+  assert.equal(f.settlesAt, 1000, 'no glide');
+  for (const t of [1000, 1001, 1500, 7777]) {
+    assert.ok(apart(f.at(t).phase, gridPhase(A, t)) < 1e-9, `on A's grid at ${t}`);
+    assert.ok(Math.abs(f.at(t).rate - 1 / A.periodMs) < 1e-12, `at A's speed at ${t}`);
+  }
+  // A Spin's landing ahead on a fresh page: on B's grid at once too (it runs both ways from its anchor).
+  const g = new PulseFollower(BEAT_PULSE.idleBeatMs, 0);
+  g.hear(B, NOW);
+  assert.equal(g.settlesAt, NOW);
+  assert.ok(apart(g.at(B.anchorMs).phase, 0) < 1e-9, 'a cycle starts on the landing');
+  // Once known, a change glides as before.
+  assert.equal(f.hear(B, NOW), true);
+  assert.equal(f.settlesAt, B.anchorMs);
+  // A link lost: the pulse keeps its course; back on the same grid, nothing changes; on another, it is taken at once.
+  f.forget();
+  assert.equal(f.hear({ ...B }, 17_000), false, 'the same song: no change');
+  f.forget();
+  const C: PulseGrid = { periodMs: 700, anchorMs: 30_050 };
+  assert.equal(f.hear(C, 30_000), true);
+  assert.equal(f.settlesAt, 30_000, 'taken at once, not glided to');
+  assert.ok(apart(f.at(30_000).phase, gridPhase(C, 30_000)) < 1e-9);
+  // Back with no beat (the idle pulse heard): from the course it had, the usual glide.
+  f.forget();
+  assert.equal(f.hear(null, 40_000), true);
+  assert.equal(f.settlesAt, 40_000 + BEAT_PULSE.idleGlideMs);
 });

@@ -311,6 +311,7 @@ The user's canvas comment #84 (D-t): the bulbs light up in patterns, each bulb d
 | No beat any more (Hold music, scene music, a Check's reveals, a voice) | To the slow idle pulse (a beat every 1.2 s: 50 a minute) over 2.5 s, still moving |
 | A beat again after none | From the idle pulse to the song's grid over 2.5 s (or to its landing when it is ahead) |
 | The same grid again (the engine re-sends a later bar; the clock's offset wobbles) | Nothing: a cycle start within 4 ms and a period within 0.2 % is the same grid |
+| The first beat known: a page's load (the phone once its feed is live, a state saved at boot aside; the projector once it has a state and its link), or a link back (the phone's feed, the laptop's link to the cloud, the projector's link) with a song playing | **No glide:** the pulse starts on the song's grid at once, phase-locked (until then it runs at the idle pulse, or its last course while a link is down); the same grid as before the link went changes nothing. A page opened mid-song used to pulse at the idle pulse and take 2.5–4 s to reach the song's tempo (4 Dec verify) |
 
 Seen on the projector's `?demo=beatSpin` (4 Dec): after each glide the bulbs' pulse stood within 2–17 ms of the grid (the sampling's own jitter), on the landing's downbeat; on the phone's live demos the marks swing through every Spin where they used to stand still for its six seconds.
 

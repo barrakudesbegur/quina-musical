@@ -29,6 +29,11 @@ export class BeatPulse {
     this.driver?.hear(grid);
   }
 
+  /** What plays isn't known (logic/beat.ts heardBeat): the next beat heard is taken at once, not glided to. */
+  forget(): void {
+    this.driver?.forget();
+  }
+
   stop(): void {
     this.driver?.stop();
   }

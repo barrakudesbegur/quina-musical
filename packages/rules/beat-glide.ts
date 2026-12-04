@@ -6,6 +6,9 @@
 // Pausa resume; no song any more) the pulse glides from where it is, at its speed then, to the new grid over the change's
 // time, phase-locked: it reaches the new grid's cycles exactly as they come (the landing's downbeat on a cycle's start),
 // never stops and never jumps. With no beat at all (silence, a voice only, scene music) it eases to a slow idle pulse.
+// The glide is only for a change the screen sees happen: on a page's load, or after a link lost, the beat heard isn't
+// known, and the first one heard is taken at once, on its grid (a page opened mid-song pulsed at the idle pulse and took
+// seconds to reach the song's tempo, 4 Dec).
 //
 // Times are on one timeline (the caller's: the document timeline in ms, `performance.now()`), phases in the consumer's
 // cycles (a bob's left-right swing, a bulb's pulse), so a grid is a cycle's length and one cycle start. The glide is a
@@ -118,10 +121,13 @@ export function pulseCss(state: PulseState, t: number, cycles = 1): PulseCss {
  * Follows the grid heard (`hear`, whenever it may have changed) and says where the pulse is (`at`), gliding at every
  * change. `null` is no beat: the idle pulse. A grid whose cycle starts ahead of now (a Spin's landing) is reached there;
  * any other new grid over `regridMs` (`idleGlideMs` to and from the idle pulse). The same grid again changes nothing.
+ * Until the beat heard is known (from its creation, a page's load, and after `forget`) the pulse runs at the idle pulse
+ * or its last course, and the first grid heard is taken at once: on its grid, phase-locked, no glide.
  */
 export class PulseFollower {
   private current: Glide;
   private goal: PulseGrid | null = null;
+  private known = false;
   private readonly idleMs: number;
 
   constructor(idleMs: number = BEAT_PULSE.idleBeatMs, nowMs = 0) {
@@ -132,6 +138,14 @@ export class PulseFollower {
 
   /** The grid heard now (or null), at `nowMs`. @returns whether the pulse changed course. */
   hear(grid: PulseGrid | null, nowMs: number): boolean {
+    if (!this.known) {
+      this.known = true;
+      if (grid !== null && (this.goal === null || !sameGrid(this.goal, grid))) {
+        this.current = { t0: nowMs, t1: nowMs, from: { phase: gridPhase(grid, nowMs), rate: 1 / grid.periodMs }, target: grid, cycles: 0 };
+        this.goal = grid;
+        return true;
+      }
+    }
     if (grid === null && this.goal === null) return false;
     if (grid !== null && this.goal !== null && sameGrid(this.goal, grid)) return false;
     const from = this.at(nowMs);
@@ -142,6 +156,12 @@ export class PulseFollower {
     this.current = glide(from, nowMs, target, t1);
     this.goal = grid;
     return true;
+  }
+
+  /** The beat heard is no longer known (a link lost, the screen's data stale): the pulse keeps its course, and the next
+   * grid heard is taken at once, as on a page's load, unless it is the one it already follows. */
+  forget(): void {
+    this.known = false;
   }
 
   at(t: number): PulseState {
