@@ -46,7 +46,7 @@ registerHooks({
               create(kind, elementOptions) {
                 // A wallet's element is named after the one wallet it shows: «expressCheckout.applePay».
                 const wallets = elementOptions?.paymentMethods ?? {};
-                const type = kind === 'expressCheckout' ? kind + '.' + Object.keys(wallets).find((name) => wallets[name] === 'auto') : kind;
+                const type = kind === 'expressCheckout' ? kind + '.' + Object.keys(wallets).find((name) => wallets[name] === 'always') : kind;
                 // As Stripe.js: any use of a destroyed element throws, its unmount and destroy included.
                 const life = { type, state: 'created' };
                 s.lives.push(life);

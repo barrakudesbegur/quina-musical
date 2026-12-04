@@ -23,17 +23,27 @@ test('the Elements groups: the deferred-intent flow with the amount shown, EUR, 
   assert.equal('paymentMethodTypes' in options || 'allowedPaymentMethodTypes' in options, false, "an allowlist can't confirm comandes's automatic-methods intents");
 });
 
-test("each wallet's element: that wallet alone, its worded button (D501), white, 55 px, every other method off, the seller's name on the sheet", () => {
+test("each wallet's element: that wallet alone and `always`, its worded button (D501), white, 55 px, every other method off, the seller's name on the sheet", () => {
   assert.equal(WALLET_BUTTON_HEIGHT, 55, "Stripe's most (40–55 px)");
   assert.deepEqual(walletOptions('applePay', 'Associació Juvenil Barrakudes'), {
     buttonType: { applePay: 'check-out', googlePay: 'pay' },
     buttonTheme: { applePay: 'white', googlePay: 'white' },
     buttonHeight: 55,
-    paymentMethods: { applePay: 'auto', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
+    paymentMethods: { applePay: 'always', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
     business: { name: 'Associació Juvenil Barrakudes' },
   });
-  assert.deepEqual(walletOptions('googlePay', null).paymentMethods, { applePay: 'never', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' });
+  assert.deepEqual(walletOptions('googlePay', null).paymentMethods, { applePay: 'never', googlePay: 'always', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' });
   assert.equal('business' in walletOptions('googlePay', null), false);
+});
+
+test("a wallet's element never waits for a saved card (4 Dec: neither wallet showed in the user's test)", () => {
+  for (const kind of ['applePay', 'googlePay'] as const) {
+    const options = walletOptions(kind, null);
+    // `auto` shows a wallet only when the browser says a card is ready, and a phone's browser often says no.
+    assert.equal(options.paymentMethods?.[kind], 'always', kind);
+    // No layout: `maxRows` with `overflow: 'never'` never gets `ready` and draws nothing (comandes, 4 Dec).
+    assert.equal('layout' in options, false, kind);
+  }
 });
 
 test("the wallets' buttons take our order button's radius, in pixels", () => {

@@ -1240,8 +1240,9 @@ Elements are created with `mode: 'payment'`, the shown `amount` and `currency: '
 
 The player picks the method in «Com pagues?» (§ 4.5) and the footer shows **that method's own button**. Each wallet has
 its own Express Checkout Element (ECE), in its own Elements group, with every other method `never`
-(`paymentMethods: { applePay: 'auto', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna:
-'never' }` for Apple Pay's, and the other way round for Google Pay's):
+(`paymentMethods: { applePay: 'always', googlePay: 'never', link: 'never', paypal: 'never', amazonPay: 'never', klarna:
+'never' }` for Apple Pay's, and the other way round for Google Pay's), and no `layout` (comandes found on 4 Dec that
+`maxRows` with `overflow: 'never'` never gets `ready` and draws nothing; Stripe: "You can't specify both"):
 
 - **Why the brand's own button, and why Stripe's.** Neither brand lets a merchant draw a wallet's button. Apple: "Always
   use the Apple-provided API to display Apple Pay buttons… Don't create custom Apple Pay button designs or try to
@@ -1256,6 +1257,24 @@ its own Express Checkout Element (ECE), in its own Elements group, with every ot
     Google's guidelines give no such leave. The ECE has no call that opens its sheet from outside its button, and the
     Payment Request Button's `show()` is deprecated ("only available in Stripe.js `dahlia` and earlier"; we load
     `endive`).
+- **`always`, not `auto` (4 Dec: neither wallet showed in the user's test).** Under `auto` Stripe shows a wallet only
+  "when we determine it's advantageous for your conversion", which needs the browser to say a card is ready
+  (`canMakePayment`); a phone often says no although the player has the wallet (Chrome's «payment methods saved»
+  setting, cards in Google Wallet but not in Chrome). With `always` Stripe shows it "when the customer is using a
+  supported platform … even when the customer isn't logged in … resulting in a sign-in flow", and the wallet's own
+  sheet picks or adds the card; it "still won't force them to appear on unsupported platforms". Checked on 4 Dec with
+  Stripe's real test-mode answer for our domain, key and Payment Method Configuration in a Chrome that has no saved
+  card: `auto` reported neither wallet, `always` both. What each phone shows (Stripe's supported-browsers table, the
+  answer always Stripe's, never our reading of the user agent):
+
+  | Phone and browser | Apple Pay | Google Pay |
+  | --- | --- | --- |
+  | iPhone, Safari | ✓ | ✓ (Google's own sheet in a pop-up, signed in to Google; from the Home Screen app: not yet tried on a phone) |
+  | iPhone, Chrome, Firefox or Edge (iOS 16+) | ✓ | ✓ |
+  | Android, Chrome (Samsung Internet and other Chromium browsers as Stripe finds them) | — | ✓ |
+  | Android, Firefox | — | ✓ |
+  | An app's in-app browser (Instagram, WhatsApp) | iOS: ✓ | only where Google Pay completes without a pop-up (Stripe decides) |
+  | A computer's Chrome, Edge or Firefox | ✓ (a code to scan with the iPhone) | ✓ |
 - **Each wallet's availability is its own.** Each element reports on `availablepaymentmethodschange` (`paymentMethods`:
   its wallet `{ available }`, or undefined when none works here); `loaderror` or no answer in 5 s counts as not
   working. The `ready` event's `availablePaymentMethods` is deprecated. Apple: "If the device doesn't support Apple

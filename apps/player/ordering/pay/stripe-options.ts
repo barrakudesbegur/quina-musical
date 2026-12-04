@@ -55,9 +55,17 @@ export const WALLET_BUTTON_TYPES = { applePay: 'check-out', googlePay: 'pay' } a
  * picks it, and its availability is its own), every other method off; the wallet's worded button (WALLET_BUTTON_TYPES),
  * white on the night ground (Apple: "Use on dark-color backgrounds"; Google: "Use light buttons on dark or colorful
  * backgrounds"), as tall as Stripe allows; the seller's name on the sheet.
+ *
+ * The wallet is `always`, not `auto` (4 Dec: neither showed in the user's test). Under `auto` Stripe shows a wallet only
+ * "when we determine it's advantageous for your conversion", which needs the browser to say a card is ready
+ * (`canMakePayment`), and a phone's browser often says no although the player has the wallet (Chrome's «payment methods
+ * saved» setting, cards in Google Wallet but not in Chrome); `always` shows it "when the customer is using a supported
+ * platform … even when the customer isn't logged in", and the wallet's own sheet picks or adds the card. It "still
+ * won't force them to appear on unsupported platforms" (Stripe's Express Checkout Element guide): Apple Pay never on
+ * Android, and each element's own answer still decides whether its card shows in «Com pagues?» (pay-method.ts).
  */
 export function walletOptions(kind: WalletKind, businessName: string | null): StripeExpressCheckoutElementOptions {
-  const only = (wallet: WalletKind): 'auto' | 'never' => (wallet === kind ? 'auto' : 'never');
+  const only = (wallet: WalletKind): 'always' | 'never' => (wallet === kind ? 'always' : 'never');
   return {
     buttonType: { ...WALLET_BUTTON_TYPES },
     buttonTheme: { applePay: 'white', googlePay: 'white' },
