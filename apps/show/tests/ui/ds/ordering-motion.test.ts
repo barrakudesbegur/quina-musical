@@ -1,9 +1,10 @@
 // The ordering components' pure parts (apps/player/ordering/COMPONENTS.md; ANIMATIONS.md › Ordering): RollingNumber's
 // columns (`total-tick`) and NumberDisc's spinning strips (`order-number`), QuantityStepper's bounds (`stepper-tick`,
 // `add-morph`), the flight into the cart (`add-fly`, motion/fly-path.ts), and StickerImage's crossfade layers
-// (`sticker-swap`), and ChoiceCards' grid (the columns and pictures by the count).
+// (`sticker-swap`), ChoiceCards' grid (the columns and pictures by the count), and NumberDisc's square.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FLY, flyPlan, flyTracks } from '../../../../../packages/ui/motion/fly-path.ts';
 import { cardColumns, cardPicture, unbrokenHyphens } from '../../../../../packages/ui/components/choice-cards.ts';
 import { clampValue, stepValue, stepperLook } from '../../../../../packages/ui/components/quantity-stepper.ts';
@@ -187,4 +188,16 @@ test('ChoiceCards: the grid follows the count (the user, 4 Dec): 2 side by side,
   assert.deepEqual([1, 2, 3, 4, 5, 7].map(cardPicture), ['l', 'l', 's', 'm', 's', 's'], '96 px for two, 80 for 2 × 2, 72 in rows of three');
   assert.equal(unbrokenHyphens('Coca-Cola Zero'), 'Coca\u2011Cola Zero', 'a name never breaks after its hyphen');
   assert.equal(unbrokenHyphens('Nestea'), 'Nestea');
+});
+
+test('NumberDisc: square by its face, never by aspect-ratio on the size container (5 Dec: exponential layout in the Order page\'s grids)', () => {
+  const css = readFileSync(new URL('../../../../../packages/ui/components/number-disc.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+  const rule = (selector: string): string => {
+    const at = css.indexOf(`\n${selector} {`);
+    assert.ok(at >= 0, `${selector} has its rule`);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  assert.match(rule('.number-disc'), /container-type: inline-size/u);
+  assert.doesNotMatch(rule('.number-disc'), /aspect-ratio/u, 'aspect-ratio with a percentage width (xl) relaid the disc out on every grid pass above it');
+  assert.match(rule('.number-disc__face'), /block-size: 100cqi/u, 'the face is as tall as the disc is wide');
 });

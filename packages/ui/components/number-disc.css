@@ -45,8 +45,11 @@
   display: inline-grid;
   flex: none;
   width: var(--disc-size);
-  aspect-ratio: 1;
   box-sizing: border-box;
+  /* The figures size from the disc (cqi). The disc is square because its face is as tall as it is wide (below), never
+     by aspect-ratio: a size container with aspect-ratio and a percentage width (xl) is laid out again by every grid
+     pass above it, and the Order page's nested grids made that exponential (5 Dec: 300 ms layouts at 4x CPU as the
+     Cistella turned into the Order page, for 13 changed boxes). */
   container-type: inline-size;
   border: var(--disc-line) solid var(--color-line);
   border-radius: 50%;
@@ -66,7 +69,9 @@
   color: var(--color-ink);
 }
 
+/* As tall as the disc's content box is wide: the disc's square. */
 .number-disc__face {
+  block-size: 100cqi;
   display: flex;
   align-items: center;
   justify-content: center;
