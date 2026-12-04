@@ -289,6 +289,10 @@
   });
 </script>
 
+<!-- The beams: on the home only, behind its content as the your-song light is (over a drawer the pill rings and puffs). -->
+{#if beams && layer === 'home'}
+  <span class="order-pill-beams ds-rays" data-color="gold" data-anim="order-pill-beams" data-expanded={expanded || undefined} aria-hidden="true" transition:stripes></span>
+{/if}
 <div
   bind:this={root}
   class="order-pill"
@@ -300,7 +304,6 @@
   out:away|global
 >
   <span class="order-pill__probe" bind:this={probe} aria-hidden="true"></span>
-  {#if beams}<span class="order-pill__beams ds-rays" data-color="gold" data-anim="order-pill-beams" aria-hidden="true" transition:stripes></span>{/if}
   <button
     bind:this={button}
     type="button"
@@ -417,23 +420,31 @@
   }
 
   /* The light beams behind a pickup waiting at the bar (the Quina celebration's rays, G3), turning slowly, centred on
-     the pill (compact, or its alert); they fade in and out with it. */
-  .order-pill__beams {
+     the pill (compact, or its alert), behind the home's content and the corners as the your-song light is (z-index −1
+     in the player's stacking context: over the night sky, under everything else); they fade in and out with it. Long
+     (the user, 4 Dec: "make the beams way longer"): twice the viewport's longer side across, so from the pill near the
+     bottom they reach most of the screen's height and past its sides, fading out near the top. One layer, turned by
+     `rotate` only (the compositor's), its round mask painted once. The pill's own lengths are repeated here (it sits
+     outside the pill's layer): its 58 px and 4 px drop, the 84 px alert and its rise. */
+  .order-pill-beams {
     --rays-strength: 34%;
-    --rays-step: 9deg;
-    --rays-inner: 14%;
-    --rays-outer: 60%;
+    --rays-step: 7deg;
+    --rays-inner: 3%;
+    --rays-outer: 72%;
+    --beams-at: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - 4px - 58px / 2);
     position: fixed;
+    z-index: -1;
     left: 50%;
-    top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - var(--pill-h-c) / 2);
-    width: 26rem;
+    top: var(--beams-at);
+    width: 200vmax;
     aspect-ratio: 1;
     translate: -50% -50%;
+    pointer-events: none;
   }
 
-  /* Over the alert, the beams centre on it (it's lifted above the corners). */
-  .order-pill[data-expanded] .order-pill__beams {
-    translate: -50% calc(-50% + (var(--pill-h-c) - var(--pill-h-x)) / 2 - var(--pill-rise));
+  /* Over the alert, the beams centre on it (it's lifted above the corners: OrderPill's --pill-rise). */
+  .order-pill-beams[data-expanded] {
+    translate: -50% calc(-50% + (58px - 84px) / 2 - (var(--player-corner, 13rem) / 2 - 0.75rem + 0.5rem - 1.25rem - 4px));
   }
 
   /* The pill. Its box's top-left never moves (left 50 %, a fixed top: no layout shift); `translate` centres it (−50 %
@@ -831,8 +842,8 @@
     }
 
     /* order-pill-beams: the rays turn, one turn in 24 s, while the pickup waits; they follow the pill as it grows. */
-    :global(.player[data-motion='full']) .order-pill__beams {
-      transition: translate var(--pill-grow) var(--pill-spring);
+    :global(.player[data-motion='full']) .order-pill-beams {
+      transition: translate 380ms linear(0, 0.18 6%, 0.5 15%, 0.78 25%, 0.94 36%, 1.02 47%, 1.03 55%, 1.01 68%, 1);
       animation: order-pill-beams 24s linear infinite;
     }
   }

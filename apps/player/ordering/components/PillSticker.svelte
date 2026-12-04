@@ -1,6 +1,7 @@
 <script lang="ts">
   // The live order pill's leading piece (UX.md § 5.2; logic/pill.ts): the line's sticker (the menu's own art) on a paper
-  // disc. Handed over, the sticker fades under a green ✓; cancelled, under a slate ✕. The order's progress is the pill's
+  // disc. Handed over, a solid green disc with a white ✓ takes its place; cancelled or expired, a red one with a ✕ (no
+  // see-through overlay since 4 Dec). The order's progress is the pill's
   // own fill and its panning stripes (the user, 4 Dec: "the animated crcle on the product image is a good idea, but i
   // dont like execution"), so the disc has no ring. Its size is its box's (`--pill-sticker-disc`, 64 px by default): the
   // pill scales it (a 33 → 47 px sticker in the alert's grow). Decorative: the pill's words say all of it.
@@ -40,30 +41,34 @@
     --sticker-image-drop: 1px;
     --sticker-image-blur: 2px;
     grid-area: 1 / 1;
-    transition: opacity 300ms var(--ease-out);
   }
 
+  /* ✓ (all of it handed over) or ✕ (cancelled, expired): the icon takes the sticker's place in a solid disc, the
+     paper disc's own size and ink outline, with its 3D edge (R2): green with a white ✓, the error red with a white ✕
+     (a ✗'s colour everywhere, U175). No see-through layer over the sticker any more (the user, 4 Dec: "i dont like how
+     it looks because it has transparency"); a badge on the sticker's corner was the other look tried, too small to read
+     at the compact pill's 44 px. */
   .pill-sticker[data-mark] :global(.pill-sticker__art) {
-    opacity: 0.4;
+    visibility: hidden;
   }
 
-  /* ✓ (handed over) or ✕ (cancelled) over the faded sticker: a disc over half the paper's, centred, its icon bold. */
   .pill-sticker__mark {
-    grid-area: 1 / 1;
+    position: absolute;
+    inset: -2px;
     display: grid;
     place-items: center;
     box-sizing: border-box;
-    width: calc(var(--pill-sticker-disc) * 0.56);
-    height: calc(var(--pill-sticker-disc) * 0.56);
-    border: 3px solid var(--color-ink);
+    border: 2px solid var(--color-ink);
     border-radius: 50%;
     background: var(--color-green);
+    box-shadow: inset 0 calc(var(--pill-sticker-disc) * -0.07) 0 var(--color-green-edge);
     color: var(--color-snow);
-    font-size: calc(var(--pill-sticker-disc) * 0.34);
+    font-size: calc(var(--pill-sticker-disc) * 0.5);
   }
 
   .pill-sticker[data-mark='close'] .pill-sticker__mark {
-    background: var(--color-slate);
+    background: var(--color-red);
+    box-shadow: inset 0 calc(var(--pill-sticker-disc) * -0.07) 0 var(--color-red-edge);
   }
 
   @media (prefers-reduced-motion: no-preference) {
