@@ -128,6 +128,18 @@ making you. the user should nt event know it is an option if he doesnt get it"),
   and an ECE layout with maxRows + overflow 'never'); quina had only `auto`. It left the account's test-mode Default
   configuration alone (quina's call; our Elements pass the event's own configuration).
 
+- **PAYCOMET P6 (comandes-4c, 5 Dec; read before starting P6).** A P6 brief written by session quina-musical-ce (ended)
+  reaches this session through the user. comandes corrected two points of it:
+  1. After `payment=ok`, the 60 s copy is «Encara no ens ha arribat. Si t'han cobrat, no tornis a pagar: arribarà en uns
+     minuts.» (not «ensenya la comanda a la barra»: members can't see an order still awaiting payment; comandes polls
+     PAYCOMET for 30 minutes and the order updates by itself). If the order's customerPhone payment has `paycometOrder`,
+     the phone may show it small («Ref. …») for a manager to find in PAYCOMET's panel.
+  2. A paid superseded try counts toward the order; only what goes beyond what the order owes is refunded (`overpaid`):
+     the second of two paid tries, or all of a payment after the order expired. createRedirect reuses a valid try for the
+     same amount, so «pay again» can't double-charge.
+  Additive, not read by quina: Metrics and Report gain `byMethod[].provider`. The openapi diff follows comandes' staging
+  push (aim: Tue 8 Dec).
+
 ### Deploy
 The ordering code needs only the cloud deploy (the whole batch's order is in packages/ui/HANDOFF.md: D1 0005, the
 cloud, then the Mac app). Phones' service workers learn the new pill and Order page only after it. Deploy well before
