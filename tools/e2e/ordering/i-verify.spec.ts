@@ -142,6 +142,8 @@ for (const { name, viewport } of PHONES) {
       expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('quina.player.v1') ?? '{}') as { table?: string }).table)).toBe('k7m2q');
       await page.locator('.drawer--bar .sheet__close').tap();
       await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+      // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+      await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
       await page.getByRole('button', { name: 'Ajustos' }).tap();
       const row = page.getByTestId('table-row');
       await expect(row).toContainText('La teva taula');
@@ -190,6 +192,8 @@ for (const { name, viewport } of PHONES) {
       expect(await focusRing(page)).toMatchObject({ ring: false });
       await page.locator('.drawer--bar .sheet__close').tap();
       await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+      // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+      await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
 
       // The keyboard: Tab to «Barra», Enter: ✕ rings; Enter on «Tria» pushes the page: its region takes the focus with no
       // ring; Esc goes back, and the focus is on «Tria» again, ringed.
@@ -353,6 +357,8 @@ for (const { name, viewport, motion } of RUNS) {
       await shot(page, `${tag}25-order-ready`);
       await page.locator('.drawer--bar .sheet__close').tap();
       await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+      // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+      await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
       await bar.step(placed.id, 'taken');
       const pill = page.getByTestId('order-pill');
       await expect(pill).toHaveAttribute('data-moment', 'onItsWay');
@@ -471,6 +477,8 @@ test('the ready moment waits for a landing’s quiet window (the live demo lands
   await expect(sheetTitle(page)).toHaveText(/^Comanda \d+$/u);
   await page.locator('.drawer--bar .sheet__close').tap();
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+  await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
   const [placed] = await mockOrders();
   if (placed === undefined) throw new Error('no order');
   // A landing: the latest song changes. The next one is 10 s later (a 6 s spin after 4 s): make the order ready 0.8 s

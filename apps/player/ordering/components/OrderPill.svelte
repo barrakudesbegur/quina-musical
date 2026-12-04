@@ -219,55 +219,71 @@
   }
 
   /**
-   * The word fits between the sticker and the number (fitWord): it steps down 15 → 13 → 12 → 11 px; where even 11 px
-   * doesn't fit, the sticker steps out (`tight`) and the word gets its room, 15 px first again; where nothing fits, the
-   * word hides (the pill's name still says it all). Measured per word and per width, never moving anything outside the
-   * pill. The sticker's room is read off the row's padding while it shows (the row's start less its end); the row is
-   * what's watched, since the middle goes when nothing fits.
+   * The word fits between the sticker and the number: 15 → 13 → 12 → 11 px; where even 11 px doesn't fit, the sticker
+   * steps out (`tight`) and the word gets its room, 15 px first again; where nothing fits, the word goes (the pill's name
+   * still says it all) and the number sits in the middle. Worked out, never tried on the page: the compact width is the
+   * probe's (a hidden box as wide as the compact pill will be, so a width or padding still moving is never read), the
+   * word's widths come from the canvas's text metrics in the word's own font, and the room is the compact layout's
+   * lengths (the CSS below: 3 px border, 4 px inset, the 44 px disc, 6 px gaps, 12 px end). Nothing on the page changes
+   * size while it's worked out, so it never shifts the layout or chases itself.
    */
-  const STEPS = ['', 'm', 's', 'xs'] as const;
-  let stickerRoom = 0;
-  function fitWord(node: HTMLElement): () => void {
-    const cell = node.parentElement;
-    const row = cell?.parentElement;
-    if (!cell || !row) return () => undefined;
-    const number = row.lastElementChild;
-    const fit = (): void => {
-      const style = getComputedStyle(row);
-      const padStart = parseFloat(style.paddingLeft);
-      const padEnd = parseFloat(style.paddingRight);
-      // Read once, compact with the sticker in (not while the alert is open or a padding transition runs later).
-      if (stickerRoom === 0 && !untrack(() => tight) && !untrack(() => expanded)) stickerRoom = Math.max(0, padStart - padEnd);
-      if (untrack(() => expanded)) return;
-      // The middle's room from the row (the middle itself goes when nothing fits): the row less its padding, the gap
-      // and the number.
-      const gap = parseFloat(style.columnGap);
-      const columnGap = Number.isNaN(gap) ? 0 : gap;
-      const middle = row.clientWidth - padStart - padEnd - columnGap - (number instanceof HTMLElement ? number.offsetWidth : 0);
-      const withSticker = middle - (untrack(() => tight) ? stickerRoom : 0);
-      const fits = (room: number): string | null => {
-        for (const step of STEPS) {
-          node.dataset['fit'] = step;
-          if (node.scrollWidth <= room + 0.5) return step;
-        }
-        return null;
-      };
-      const step = fits(withSticker);
-      if (step !== null) {
-        tight = false;
-        return;
-      }
-      const roomy = fits(withSticker + stickerRoom);
-      tight = true;
-      node.dataset['fit'] = roomy ?? 'none';
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(row);
+  const FIT_STEPS = [
+    { fit: '', px: 15 },
+    { fit: 'm', px: 13 },
+    { fit: 's', px: 12 },
+    { fit: 'xs', px: 11 },
+  ] as const;
+  /** The compact pill's lengths beside the middle, with the sticker and without it (OrderPill's CSS, compact). */
+  const BESIDE_WITH_STICKER = 2 * 3 + (4 + 44 + 6) + 6 + 12;
+  const BESIDE_TIGHT = 2 * 3 + 12 + 6 + 12;
+  let probe: HTMLSpanElement | undefined = $state();
+  let numberEl: HTMLSpanElement | undefined = $state();
+  let wordEl: HTMLSpanElement | undefined = $state();
+  /** The compact pill's width, as the probe says. */
+  let compactWidth = $state(0);
+  /** The word's size step ('' 15 px … 'xs' 11 px), or 'none'. */
+  let fit = $state('');
+
+  $effect(() => {
+    const box = probe;
+    if (!box) return;
+    const observer = new ResizeObserver(() => (compactWidth = box.offsetWidth));
+    observer.observe(box);
+    compactWidth = box.offsetWidth;
     return () => {
       observer.disconnect();
     };
-  }
+  });
+
+  const measure = document.createElement('canvas').getContext('2d');
+  /** The fonts have loaded: the text metrics are the real ones from here on. */
+  let fontsLoaded = $state(false);
+  $effect(() => {
+    void document.fonts.ready.then(() => (fontsLoaded = true));
+  });
+  $effect(() => {
+    const word = view.word;
+    const width = compactWidth;
+    const el = wordEl;
+    // A new number changes the number's width; the fonts arriving, the metrics.
+    if (!el || !numberEl || width === 0 || measure === null || view.number === '' || !fontsLoaded) return;
+    const style = getComputedStyle(el);
+    const number = numberEl.offsetWidth;
+    const spacing = parseFloat(style.letterSpacing);
+    const textWidth = (px: number): number => {
+      measure.font = `${style.fontWeight} ${String(px)}px ${style.fontFamily}`;
+      return measure.measureText(word).width + (Number.isNaN(spacing) ? 0 : spacing * word.length);
+    };
+    const pick = (room: number) => FIT_STEPS.find((step) => textWidth(step.px) <= room) ?? null;
+    const roomy = pick(width - BESIDE_WITH_STICKER - number);
+    if (roomy !== null) {
+      tight = false;
+      fit = roomy.fit;
+      return;
+    }
+    tight = true;
+    fit = pick(width - BESIDE_TIGHT - number)?.fit ?? 'none';
+  });
 </script>
 
 <div
@@ -280,6 +296,7 @@
   style:--pill-trailing="{trailingWidth}px"
   out:away|global
 >
+  <span class="order-pill__probe" bind:this={probe} aria-hidden="true"></span>
   {#if beams}<span class="order-pill__beams ds-rays" data-color="gold" data-anim="order-pill-beams" aria-hidden="true" transition:stripes></span>{/if}
   <button
     bind:this={button}
@@ -308,7 +325,7 @@
     {/key}
     <span class="order-pill__row" aria-hidden="true">
       <span class="order-pill__middle">
-        {#key view.word}<span class="order-pill__word" data-testid="order-pill-word" {@attach fitWord} in:wordIn out:wordOut>{view.word}</span>{/key}
+        {#key view.word}<span class="order-pill__word" data-testid="order-pill-word" data-fit={fit} bind:this={wordEl} in:wordIn out:wordOut>{view.word}</span>{/key}
         <span class="order-pill__words">
           <!-- New words while the alert stays open (an alert that asks ending into news) are new lines, never the old ones
                moved by a line more or less above them: no layout shift. -->
@@ -320,7 +337,7 @@
           {/if}
         </span>
       </span>
-      <span class="order-pill__number" bind:offsetWidth={trailingWidth}>{view.number}</span>
+      <span class="order-pill__number" bind:this={numberEl} bind:offsetWidth={trailingWidth}>{view.number}</span>
     </span>
   </button>
   {#if more > 0}
@@ -378,6 +395,17 @@
     border: 0;
     background: none;
     color: var(--color-ink);
+    pointer-events: none;
+  }
+
+  /* As wide as the compact pill will be, never shown: the word's fit reads it (no width that's still moving). */
+  .order-pill__probe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--pill-w-c);
+    height: 0;
+    visibility: hidden;
     pointer-events: none;
   }
 

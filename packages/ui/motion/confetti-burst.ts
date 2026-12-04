@@ -1,9 +1,11 @@
 // A burst of confetti over the whole screen (ANIMATIONS.md › Ordering `order-number`, `order-pill-beat`; the user, 4 Dec:
 // "the order animation confeti looskbad. it is tiny. please use a proper confeti/particle library"): canvas-confetti
-// (1.9.4, ~4 kB gzip, ISC) on one canvas the size of the screen, made on first use and kept. The canvas is a manual
-// popover, so it draws in the top layer over any open drawer (a modal <dialog>); it's shown again for every burst, so it
-// lands over a drawer opened since, and hidden once nothing flies. iOS before 18.3 has no popover: there the canvas goes
-// into the drawer the burst starts in (or the page), fixed over it, so the confetti still shows over that drawer.
+// (1.9.4, ~4 kB gzip, ISC) on a canvas the size of the screen. The canvas lives in the topmost open drawer (a modal
+// <dialog>: everything outside it would draw under it), or in the page with none open, one per place, made on first use
+// and kept as long as that place is. It's a manual popover, shown once and never hidden: in Chrome a drawer
+// (`closedby="any"`) shares the light-dismiss stack with popovers, so hiding a popover shown before a drawer opened
+// closes that drawer (it did, 4 Dec, in the ordering e2e); nested in the drawer it sits in the top layer over it, and
+// it goes with the drawer. iOS before 18.3 has no popover: there it's a plain canvas fixed over the drawer.
 // Decorative: no focus, no taps (pointer-events none), `aria-hidden`. Reduced motion: no burst (the library's own
 // check, and the callers' motion/allowed.ts).
 import confetti from 'canvas-confetti';
@@ -28,17 +30,21 @@ export const CONFETTI_COLORS: readonly string[] = Object.freeze(['--color-gold',
 interface Layer {
   readonly canvas: HTMLCanvasElement;
   readonly fire: confetti.CreateTypes;
-  /** The canvas is a popover (in the top layer), or a plain fixed canvas where there are none. */
-  readonly popover: boolean;
-  flying: number;
 }
 
-let layer: Layer | null = null;
+/** One canvas per place: the page, or a drawer (it goes with the drawer). */
+const layers = new WeakMap<Element, Layer>();
+
+/** Where a burst draws now: the topmost open modal drawer, else the page. */
+function hostNow(): Element {
+  const modal = [...document.querySelectorAll('dialog')].filter((dialog) => dialog.matches(':modal'));
+  return modal.at(-1) ?? document.body;
+}
 
 /** The page has popovers (Chrome 114, Safari 17; iOS from 18.3: modern-web-guidance's Baseline, packages/ui/baseline.ts). */
 const popovers = (): boolean => 'showPopover' in HTMLElement.prototype;
 
-function makeLayer(): Layer {
+function makeLayer(host: Element): Layer {
   const canvas = document.createElement('canvas');
   const popover = popovers();
   if (popover) canvas.setAttribute('popover', 'manual');
@@ -58,10 +64,11 @@ function makeLayer(): Layer {
     pointerEvents: 'none',
     zIndex: '2147483647',
   });
-  document.body.append(canvas);
+  host.append(canvas);
+  if (popover) canvas.showPopover();
   // On the main thread: a burst is short (under 3 s) and rare.
   const fire = confetti.create(canvas, { resize: true, useWorker: false, disableForReducedMotion: true });
-  return { canvas, fire, popover, flying: 0 };
+  return { canvas, fire };
 }
 
 /** A colour the canvas understands (`#rrggbb`), whatever syntax the custom property holds (oklch, a hex, a name). */
@@ -110,28 +117,14 @@ function shotsOf(size: BurstSize, origin: { x: number; y: number }): confetti.Op
 /** One burst from (x, y). Resolves when its last piece has landed (or at once when the browser can't draw it). */
 export async function burstConfetti(options: BurstOptions): Promise<void> {
   if (typeof document === 'undefined') return;
-  layer ??= makeLayer();
-  const here = layer;
-  if (here.popover) {
-    // On top of the top layer: hidden and shown again, so it draws over a drawer opened since the last burst.
-    if (here.canvas.matches(':popover-open')) here.canvas.hidePopover();
-    here.canvas.showPopover();
-  } else {
-    // No popover: inside the drawer the burst starts in (a modal dialog draws over everything outside it), or the page.
-    const parent = options.from.closest('dialog') ?? document.body;
-    if (here.canvas.parentElement !== parent) parent.append(here.canvas);
-  }
+  const host = hostNow();
+  const here = layers.get(host) ?? makeLayer(host);
+  layers.set(host, here);
   const width = Math.max(1, window.innerWidth);
   const height = Math.max(1, window.innerHeight);
   const origin = { x: Math.min(1, Math.max(0, options.x / width)), y: Math.min(1, Math.max(0, options.y / height)) };
   const colors = paletteOf(options.from, options.colors);
-  here.flying += 1;
-  try {
-    await Promise.all(shotsOf(options.size, origin).map((shot) => here.fire({ ...shot, ...(colors.length > 0 ? { colors } : {}), disableForReducedMotion: true, zIndex: 0 })));
-  } finally {
-    here.flying -= 1;
-    if (here.flying === 0 && here.popover && here.canvas.matches(':popover-open')) here.canvas.hidePopover();
-  }
+  await Promise.all(shotsOf(options.size, origin).map((shot) => here.fire({ ...shot, ...(colors.length > 0 ? { colors } : {}), disableForReducedMotion: true, zIndex: 0 })));
 }
 
 /** A burst from an element's centre (the order number's disc, the pill). */

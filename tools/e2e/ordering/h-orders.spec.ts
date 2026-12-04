@@ -79,6 +79,8 @@ for (const { name, viewport } of PHONES) {
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+      // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+      await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
       await bar.step(placed.order.id, 'taken');
       const pill = page.getByTestId('order-pill');
       await expect(pill).toHaveAttribute('data-moment', 'onItsWay');

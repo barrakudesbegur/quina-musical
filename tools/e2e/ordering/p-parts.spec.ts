@@ -58,6 +58,8 @@ async function closeBar(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+  await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
 }
 
 test('a delivery in parts: the beer ready, taken and handed over while the bikini is made, then the bikini', async ({ browser }) => {

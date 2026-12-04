@@ -200,6 +200,8 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+  await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
   await expect(pill(page)).toHaveAttribute('data-moment', 'making');
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 5000 });
 
@@ -211,7 +213,7 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
   await expect(pill(page)).toHaveAttribute('data-ringing', 'true');
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u);
-  await expect(page.getByTestId('order-pill-word')).toHaveText('A la barra!');
+  await expect(page.locator('[data-testid="order-pill-word"]:not([inert])'), 'the word now (the old one crossfades out, inert)').toHaveText('A la barra!');
   await expect(page.getByTestId('order-news')).toHaveText(`Comanda ${n}. Llest: Bikini de pernil. Passa a la barra i digues ${theNumber(Number(n))}.`);
   await shot(page, '06-pill-over-drawer', 700);
   await pill(page).click();
@@ -220,6 +222,8 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+  await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
   // Its page seen: no alert waits on the home.
   await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u);
@@ -242,6 +246,8 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await expect(page.getByTestId('cart-bar')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+  await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
   await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra: 1 a la cistella');
   await shot(page, '09-corner-cart-badge');
 
@@ -291,6 +297,8 @@ test('a delivery and a pickup: «+1», a part on its way (the alert), and the al
   await expect(page.locator('#bar-tab-orders')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
+  await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
 
   // 412 px: the alert takes the column's width.
   await page.setViewportSize({ width: 412, height: 860 });
