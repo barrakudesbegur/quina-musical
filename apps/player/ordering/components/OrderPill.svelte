@@ -83,7 +83,6 @@
   let root: HTMLDivElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
   /** The number's width: the alert's words are laid out to end before it (a fixed length, so they never re-wrap). */
-  let trailingWidth = $state(0);
   /** Bumped by an event with a shine: the light sweeps across the fill once. */
   let shine = $state(0);
   /**
@@ -237,7 +236,11 @@
   const BESIDE_WITH_STICKER = 2 * 3 + (4 + 44 + 6) + 6 + 12;
   const BESIDE_TIGHT = 2 * 3 + 12 + 6 + 12;
   let probe: HTMLSpanElement | undefined = $state();
-  let numberEl: HTMLSpanElement | undefined = $state();
+  /**
+   * The number's box: 15 px a figure in Londrina at 1.625rem and 4 px for its outline, the figures right-aligned in it.
+   * A length known without measuring, so the number moves by translate only and the word's room is worked out from it.
+   */
+  const numberRoom = $derived(Array.from(view.number).length * 15 + 4);
   let wordEl: HTMLSpanElement | undefined = $state();
   /** The compact pill's width, as the probe says. */
   let compactWidth = $state(0);
@@ -266,9 +269,9 @@
     const width = compactWidth;
     const el = wordEl;
     // A new number changes the number's width; the fonts arriving, the metrics.
-    if (!el || !numberEl || width === 0 || measure === null || view.number === '' || !fontsLoaded) return;
+    if (!el || width === 0 || measure === null || view.number === '' || !fontsLoaded) return;
     const style = getComputedStyle(el);
-    const number = numberEl.offsetWidth;
+    const number = numberRoom;
     const spacing = parseFloat(style.letterSpacing);
     const textWidth = (px: number): number => {
       measure.font = `${style.fontWeight} ${String(px)}px ${style.fontFamily}`;
@@ -293,7 +296,7 @@
   popover={layer === 'drawer' ? 'manual' : undefined}
   data-expanded={expanded || undefined}
   data-more={more > 0 || undefined}
-  style:--pill-trailing="{trailingWidth}px"
+  style:--pill-number="{numberRoom}px"
   out:away|global
 >
   <span class="order-pill__probe" bind:this={probe} aria-hidden="true"></span>
@@ -323,22 +326,20 @@
         {#if sticky && waiting > 0}<span class="order-pill__waiting" data-testid="order-pill-waiting" aria-hidden="true">+{waiting}</span>{/if}
       </span>
     {/key}
-    <span class="order-pill__row" aria-hidden="true">
-      <span class="order-pill__middle">
-        {#key view.word}<span class="order-pill__word" data-testid="order-pill-word" data-fit={fit} bind:this={wordEl} in:wordIn out:wordOut>{view.word}</span>{/key}
-        <span class="order-pill__words">
-          <!-- New words while the alert stays open (an alert that asks ending into news) are new lines, never the old ones
-               moved by a line more or less above them: no layout shift. -->
-          {#if words}
-            {#key `${words.headline}\n${words.sub}`}
-              <span class="order-pill__headline">{words.headline}</span>
-              <span class="order-pill__sub">{words.sub}</span>
-            {/key}
-          {/if}
-        </span>
-      </span>
-      <span class="order-pill__number" bind:this={numberEl} bind:offsetWidth={trailingWidth}>{view.number}</span>
+    <!-- Each piece keeps one layout place and moves by translate only (no layout shift, ever): the word in the compact
+         middle, the alert's words at the alert's, the number at the face's start, moved to its end. -->
+    {#key view.word}<span class="order-pill__word" data-testid="order-pill-word" data-fit={fit} aria-hidden="true" bind:this={wordEl} in:wordIn out:wordOut>{view.word}</span>{/key}
+    <span class="order-pill__words" aria-hidden="true">
+      <!-- New words while the alert stays open (an alert that asks ending into news) are new lines, never the old ones
+           moved by a line more or less above them: no layout shift. -->
+      {#if words}
+        {#key `${words.headline}\n${words.sub}`}
+          <span class="order-pill__headline">{words.headline}</span>
+          <span class="order-pill__sub">{words.sub}</span>
+        {/key}
+      {/if}
     </span>
+    <span class="order-pill__number" aria-hidden="true">{view.number}</span>
   </button>
   {#if more > 0}
     <button type="button" class="order-pill__more" aria-label={moreLabel(more)} data-touch="floating" data-testid="order-pill-more" onclick={onmore}>
@@ -561,50 +562,26 @@
     text-transform: uppercase;
   }
 
-  /* The row: after the disc, the middle (the word, or the alert's words) and the number at the end, centred on the
-     whole face's height. */
-  .order-pill__row {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--pill-gap-c);
-    padding-inline: calc(var(--pill-inset-c) + var(--pill-disc-c) + var(--pill-gap-c)) var(--pill-end-c);
-  }
-
-  /* Too narrow for both: the sticker steps out (it fades and shrinks where it is) and the row starts as far in as it
-     ends. The alert always has room for it. */
+  /* Too narrow for both: the sticker steps out (it fades and shrinks where it is), and the word moves over to take its
+     room. The alert always has room for it. */
   .order-pill:not([data-expanded]) .order-pill__piece[data-tight] .order-pill__disc {
     opacity: 0;
     scale: calc(0.6 * var(--pill-disc-c) / var(--pill-disc));
   }
 
-  .order-pill:not([data-expanded]) .order-pill__piece[data-tight] .order-pill__row {
-    padding-inline-start: var(--pill-end-c);
-  }
-
-  .order-pill[data-expanded] .order-pill__row {
-    gap: var(--pill-gap-x);
-    padding-inline: calc(var(--pill-inset-x) + var(--pill-disc) + var(--pill-gap-x)) var(--pill-end-x);
-  }
-
-  /* The middle: the word (centred, the old and the new one crossfading in one grid cell) and, over it, the alert's words
-     at their fixed width from the middle's start. */
-  .order-pill__middle {
-    position: relative;
-    display: grid;
-    flex: 1;
-    align-items: center;
-    min-width: 0;
-    height: 100%;
-  }
-
-  /* The status word: Nunito, bold, the fill's contrast colour, centred in the middle; it steps down to fit (fitWord). */
+  /* The status word: Nunito, bold, the fill's contrast colour, centred in the compact middle (between the disc and the
+     number), on the whole face's height; it steps down to fit (`fit`). Laid out there for good: the alert fades it. */
   .order-pill__word {
-    grid-area: 1 / 1;
-    justify-self: center;
-    max-width: 100%;
+    --pill-word-at: calc(var(--pill-inset-c) + var(--pill-disc-c) + var(--pill-gap-c));
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: var(--pill-word-at);
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: calc(var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-word-at) - var(--pill-gap-c) - var(--pill-number) - var(--pill-end-c));
+    height: calc(var(--pill-h-c) - 2 * var(--pill-border));
     font-family: var(--font-body);
     font-size: 0.9375rem;
     font-weight: 900;
@@ -612,6 +589,12 @@
     white-space: nowrap;
     letter-spacing: 0.01em;
     transition: opacity 120ms linear;
+  }
+
+  /* Tight: the word starts where the disc did, wider by the disc's room (translate: its place never changes). */
+  .order-pill:not([data-expanded]) .order-pill__piece[data-tight] .order-pill__word {
+    width: calc(var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-end-c) - var(--pill-gap-c) - var(--pill-number) - var(--pill-end-c));
+    translate: calc(var(--pill-end-c) - var(--pill-word-at)) 0;
   }
 
   .order-pill__word:global([data-fit='m']) {
@@ -623,27 +606,34 @@
     letter-spacing: 0;
   }
 
-  /* Nothing fits (a 360 px phone with «+1» beside the pill): the word goes and the number sits in the middle. */
-  .order-pill__middle:has(> :global(.order-pill__word[data-fit='none'])) {
-    display: none;
-  }
-
-  .order-pill__row:has(:global(.order-pill__word[data-fit='none'])) {
-    justify-content: center;
-  }
-
   .order-pill__word:global([data-fit='xs']) {
     font-size: 0.6875rem;
     letter-spacing: -0.01em;
+  }
+
+  /* Nothing fits (a 360 px phone with «+1» beside the pill): the word goes and the number sits in the middle. */
+  .order-pill__word:global([data-fit='none']) {
+    visibility: hidden;
   }
 
   .order-pill[data-expanded] .order-pill__word {
     opacity: 0;
   }
 
-  /* The number: Londrina, the order's own figure, white with the ink outline on the colour. */
+  /* The number: Londrina, the order's own figure, white with the ink outline on the colour; right-aligned in its fixed
+     box, laid out at the face's start and moved by translate to the end (compact and alert alike), centred on the face's
+     height. */
   .order-pill__number {
-    flex: none;
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    display: grid;
+    align-items: center;
+    justify-items: end;
+    width: var(--pill-number);
+    height: calc(var(--pill-h-c) - 2 * var(--pill-border));
+    translate: calc(var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-number) - var(--pill-end-c)) 0;
     font-family: var(--font-display);
     font-size: 1.625rem;
     font-weight: var(--font-weight-strong);
@@ -656,18 +646,30 @@
     paint-order: stroke fill;
   }
 
+  .order-pill:not([data-expanded]) .order-pill__piece:has(.order-pill__word[data-fit='none']) .order-pill__number {
+    justify-items: center;
+    translate: calc((var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-number)) / 2) 0;
+  }
+
+  .order-pill[data-expanded] .order-pill__number {
+    translate: calc(var(--pill-w-x) - 2 * var(--pill-border) - var(--pill-number) - var(--pill-end-x)) calc((var(--pill-h-x) - var(--pill-h-c)) / 2);
+  }
+
   /* The alert's words: laid out at the alert's width from the start (a fixed length: they never re-wrap as it grows),
      unseen until half the grow has run, then they fade in; they fade out first as it folds. Nunito: Londrina is the
      number's. */
   .order-pill__words {
+    --pill-words-at: calc(var(--pill-inset-x) + var(--pill-disc) + var(--pill-gap-x));
     position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
+    z-index: 1;
+    top: 0;
+    left: var(--pill-words-at);
+    height: calc(var(--pill-h-x) - 2 * var(--pill-border));
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    width: calc(var(--pill-w-x) - 2 * var(--pill-border) - var(--pill-inset-x) - var(--pill-disc) - 2 * var(--pill-gap-x) - var(--pill-trailing) - var(--pill-end-x));
+    width: calc(var(--pill-w-x) - 2 * var(--pill-border) - var(--pill-words-at) - var(--pill-gap-x) - var(--pill-number) - var(--pill-end-x));
     opacity: 0;
     transition: opacity 80ms linear;
   }
@@ -774,10 +776,10 @@
         translate var(--pill-fold) var(--ease-out) 80ms;
     }
 
-    :global(.player[data-motion='full']) .order-pill__row {
+    :global(.player[data-motion='full']) :is(.order-pill__number, .order-pill__word) {
       transition:
-        padding var(--pill-fold) var(--ease-out) 80ms,
-        gap var(--pill-fold) var(--ease-out) 80ms;
+        translate var(--pill-fold) var(--ease-out) 80ms,
+        opacity 120ms linear;
     }
 
     :global(.player[data-motion='full']) .order-pill__more {
@@ -804,10 +806,8 @@
         translate var(--pill-grow) var(--pill-spring);
     }
 
-    :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__row {
-      transition:
-        padding var(--pill-grow) var(--pill-spring),
-        gap var(--pill-grow) var(--pill-spring);
+    :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__number {
+      transition: translate var(--pill-grow) var(--pill-spring);
     }
 
     :global(.player[data-motion='full']) .order-pill[data-expanded] .order-pill__words {
