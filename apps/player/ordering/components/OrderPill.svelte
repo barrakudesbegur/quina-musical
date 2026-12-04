@@ -86,6 +86,11 @@
   let trailingWidth = $state(0);
   /** Bumped by an event with a shine: the light sweeps across the fill once. */
   let shine = $state(0);
+  /**
+   * The compact pill is too narrow for the sticker and the word together (a 360 px phone with the 14rem corners, or with
+   * «+1» beside it): the sticker steps out and the word takes its room. The number always shows.
+   */
+  let tight = $state(false);
 
   /** Confetti from the pill over the whole screen; the library loads with the first burst (never in the first chunk). */
   function burst(from: Element, size: BurstSize): void {
@@ -214,22 +219,49 @@
   }
 
   /**
-   * The word steps down to fit between the sticker and the number (15 → 11 px; the cell's width at 360 px is about
-   * 45 px): measured once per word and size, never moving anything (it's in the pill's own box).
+   * The word fits between the sticker and the number (fitWord): it steps down 15 → 13 → 12 → 11 px; where even 11 px
+   * doesn't fit, the sticker steps out (`tight`) and the word gets its room, 15 px first again; where nothing fits, the
+   * word hides (the pill's name still says it all). Measured per word and per width, never moving anything outside the
+   * pill. The sticker's room is read off the row's padding while it shows (the row's start less its end); the row is
+   * what's watched, since the middle goes when nothing fits.
    */
+  const STEPS = ['', 'm', 's', 'xs'] as const;
+  let stickerRoom = 0;
   function fitWord(node: HTMLElement): () => void {
     const cell = node.parentElement;
-    if (!cell) return () => undefined;
+    const row = cell?.parentElement;
+    if (!cell || !row) return () => undefined;
+    const number = row.lastElementChild;
     const fit = (): void => {
-      node.dataset['fit'] = '';
-      for (const step of ['', 'm', 's', 'xs']) {
-        node.dataset['fit'] = step;
-        if (node.scrollWidth <= cell.clientWidth + 0.5) return;
+      const style = getComputedStyle(row);
+      const padStart = parseFloat(style.paddingLeft);
+      const padEnd = parseFloat(style.paddingRight);
+      // Read once, compact with the sticker in (not while the alert is open or a padding transition runs later).
+      if (stickerRoom === 0 && !untrack(() => tight) && !untrack(() => expanded)) stickerRoom = Math.max(0, padStart - padEnd);
+      if (untrack(() => expanded)) return;
+      // The middle's room from the row (the middle itself goes when nothing fits): the row less its padding, the gap
+      // and the number.
+      const middle = row.clientWidth - padStart - padEnd - parseFloat(style.columnGap || '0') - (number instanceof HTMLElement ? number.offsetWidth : 0);
+      const withSticker = middle - (untrack(() => tight) ? stickerRoom : 0);
+      const fits = (room: number): string | null => {
+        for (const step of STEPS) {
+          node.dataset['fit'] = step;
+          if (node.scrollWidth <= room + 0.5) return step;
+        }
+        return null;
+      };
+      const step = fits(withSticker);
+      if (step !== null) {
+        tight = false;
+        return;
       }
+      const roomy = fits(withSticker + stickerRoom);
+      tight = true;
+      node.dataset['fit'] = roomy ?? 'none';
     };
     fit();
     const observer = new ResizeObserver(fit);
-    observer.observe(cell);
+    observer.observe(row);
     return () => {
       observer.disconnect();
     };
@@ -259,6 +291,7 @@
     data-color={view.color}
     data-moment={view.moment}
     data-part={view.part || undefined}
+    data-tight={tight || undefined}
     aria-label={view.label}
     data-touch="floating"
     onclick={onopen}
@@ -510,6 +543,17 @@
     padding-inline: calc(var(--pill-inset-c) + var(--pill-disc-c) + var(--pill-gap-c)) var(--pill-end-c);
   }
 
+  /* Too narrow for both: the sticker steps out (it fades and shrinks where it is) and the row starts as far in as it
+     ends. The alert always has room for it. */
+  .order-pill:not([data-expanded]) .order-pill__piece[data-tight] .order-pill__disc {
+    opacity: 0;
+    scale: calc(0.6 * var(--pill-disc-c) / var(--pill-disc));
+  }
+
+  .order-pill:not([data-expanded]) .order-pill__piece[data-tight] .order-pill__row {
+    padding-inline-start: var(--pill-end-c);
+  }
+
   .order-pill[data-expanded] .order-pill__row {
     gap: var(--pill-gap-x);
     padding-inline: calc(var(--pill-inset-x) + var(--pill-disc) + var(--pill-gap-x)) var(--pill-end-x);
@@ -547,6 +591,15 @@
   .order-pill__word:global([data-fit='s']) {
     font-size: 0.75rem;
     letter-spacing: 0;
+  }
+
+  /* Nothing fits (a 360 px phone with «+1» beside the pill): the word goes and the number sits in the middle. */
+  .order-pill__middle:has(> :global(.order-pill__word[data-fit='none'])) {
+    display: none;
+  }
+
+  .order-pill__row:has(:global(.order-pill__word[data-fit='none'])) {
+    justify-content: center;
   }
 
   .order-pill__word:global([data-fit='xs']) {
