@@ -4,14 +4,16 @@
 // that the prizes are hidden. you could show what card will play and which not, but all collapsed."). BreakPage draws
 // it in Historial | Cartrons' place from what this works out. Pure.
 import type { Catalog } from '../../../packages/ui/data/catalog.ts';
-import { comingRoundPrice, priceLabel, roundsByCardType, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
+import { cardTypeLabel, priceLabel, roundsByCardType, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
+import { cardPriceOf } from '../../../packages/ui/data/card-prices.ts';
+import { roundCardType, type CardPrices } from '@quina/protocol';
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
 import type { PublicRound, PublicState, RoundKind } from '../feed/public.ts';
 import type { SavedCard } from './storage.ts';
 import { cardViews, currentRound, roundKindOf, roundNameOf } from './view.ts';
 
-/** The coming round's card, as the projector's Break shows its price (D61, U5): the type's name and colour, the
- * Especial's star (its type plays the Quina Especial), and the price as the projector writes it («15 €»). */
+/** The coming round's card, as the projector's Break shows its price (D61): the type's name and colour, the Especial's
+ * star (its type plays the Quina Especial), and its price on comandes as the projector writes it («15 €»). */
 export interface BreakPrice {
   type: string;
   /** «Cartró normal» (card-types.json). */
@@ -55,7 +57,7 @@ export function introLook(state: PublicState | null, plan: PublicPlan | null): '
  * an Intro, the round introduced, with no end to count down to. A card plays it as the home's cards view would have it
  * in that round (logic/view.ts cardViews): its printed type is the round's and it has the round's side.
  */
-export function breakPage(state: PublicState | null, plan: PublicPlan | null, catalog: Catalog | null, cards: readonly SavedCard[]): BreakPage | null {
+export function breakPage(state: PublicState | null, plan: PublicPlan | null, catalog: Catalog | null, cards: readonly SavedCard[], prices: CardPrices | null): BreakPage | null {
   const intro = introLook(state, plan) === 'break' ? (state?.intro ?? null) : null;
   if (!state || (state.scene !== 'interval' && !intro)) return null;
   const number = intro ? intro.round : (state.interval?.nextRound ?? (currentRound(state)?.number ?? 0) + 1);
@@ -79,19 +81,27 @@ export function breakPage(state: PublicState | null, plan: PublicPlan | null, ca
     round: { number, kind, name: roundNameOf(number, state, plan) },
     endAtMs: interval?.guideEndMs ?? null,
     sinceMs: interval?.sinceMs ?? null,
-    price: breakPrice(plan, number, catalog?.cardTypes ?? []),
+    price: breakPrice(plan, number, catalog?.cardTypes ?? [], prices),
     playing: views.filter((v) => v.valid).map((v) => v.saved),
     resting: views.filter((v) => !v.valid).map((v) => v.saved),
   };
 }
 
-/** The coming round's card and its price (comingRoundPrice, as the projector's Break), or null without a price. */
-export function breakPrice(plan: PublicPlan | null, number: number, types: readonly PrintedCardType[]): BreakPrice | null {
-  const price = comingRoundPrice(plan, number, types);
-  const amount = price ? priceLabel(price.cents) : null;
-  if (!price || amount === null) return null;
-  const star = plan ? roundsByCardType(plan.rounds).some((t) => t.type === price.type && t.special) : false;
-  return { type: price.type, name: price.label.name, color: price.label.color, star, amount };
+/**
+ * The coming round's card at its price on comandes now (the user, 4 Dec 2026: "make sure they use the prices from
+ * comandes"; packages/ui/data/card-prices.ts, the projector's Break's own), or null: no such round, comandes not read or
+ * not linked, or the card off sale there (during its round's Intro, «Durant la quina»). card-types.json gives its name
+ * and colour, never its price.
+ */
+export function breakPrice(plan: PublicPlan | null, number: number, types: readonly PrintedCardType[], prices: CardPrices | null): BreakPrice | null {
+  const round = plan?.rounds.find((r) => r.number === number);
+  if (!plan || !round) return null;
+  const type = roundCardType(round);
+  const amount = priceLabel(cardPriceOf(prices, type));
+  if (amount === null) return null;
+  const label = cardTypeLabel(type, types);
+  const star = roundsByCardType(plan.rounds).some((t) => t.type === type && t.special);
+  return { type, name: label.name, color: label.color, star, amount };
 }
 
 /**

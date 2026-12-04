@@ -43,7 +43,7 @@ import { CheckScene } from './render/check.ts';
 import { IntervalScene } from './render/interval.ts';
 import { PlayScene } from './render/play.ts';
 import { RoundStartScene } from './render/round-start.ts';
-import { CardPricesFeed } from './prices.ts';
+import { CardPricesFeed } from '../../packages/ui/data/card-prices.ts';
 import { BeatPulseDriver } from '../../packages/ui/motion/beat-pulse.ts';
 import { pulseCss, sidePulseGrid } from '../../packages/rules/beat-glide.ts';
 
@@ -60,7 +60,7 @@ export interface StageOptions {
   planStore?: PlanStore;
   /** cards.json (card grids, titles, the Shuffle's covers). Default: `/cards/cards.json`. */
   catalogUrl?: string;
-  /** The cards' prices on comandes (prices.ts), or null for none (a demo without `&prices=`). Default: the cloud's. */
+  /** The cards' prices on comandes (packages/ui/data/card-prices.ts), or null for none (a demo without `&prices=`). Default: the cloud's. */
   cardPricesUrl?: string | null;
   /** Random source for purely visual choices. Default: crypto-backed. */
   random?: () => number;

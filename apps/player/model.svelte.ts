@@ -48,6 +48,8 @@ import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
 import { pulseGrid, songBeat } from './logic/beat.ts';
 import { BeatPulse } from './device/pulse.svelte.ts';
+import { CardPricesFeed, pricesDue } from '../../packages/ui/data/card-prices.ts';
+import type { CardPrices } from '@quina/protocol';
 import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, plannedStarts, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
@@ -75,6 +77,9 @@ export interface PlayerAppOptions {
   install?: InstallState;
   /** Ordering from the bar (D401): made with where the player is (`destination`), so main.ts hands in its options. */
   ordering: (destination: DestinationPort) => OrderingShell;
+  /** The cards' prices on comandes (the cloud's /card-prices.json, or a demo's `&prices=`), or null: none (a relay or a
+   *  demo without one), so no price shows. */
+  cardPricesUrl?: string | null;
 }
 
 /** your-song's flash keeps the game's moment (ordering's cues and moments wait: UX.md § 5.4). */
@@ -222,7 +227,13 @@ export class PlayerApp {
   paused = $derived(pauseOn(this.state));
   /** In a Break, its page in Historial | Cartrons' place (Q38, logic/break.ts), and in the Intro of every round after
    *  the first; null otherwise. */
-  breakPage = $derived(breakPageOf(this.state, this.plan, this.catalog, this.data.cards));
+  /** The cards' prices on comandes now (packages/ui/data/card-prices.ts), or null: no price shows. */
+  cardPrices = $state.raw<CardPrices | null>(null);
+  private readonly prices: CardPricesFeed | null;
+  /** The Break page was showing at the last step, and the round then (`stepPrices`). */
+  private pricesShown = false;
+  private pricesRound: number | null = null;
+  breakPage = $derived(breakPageOf(this.state, this.plan, this.catalog, this.data.cards, this.cardPrices));
   /** A round's Intro, before its Shuffle (the presenters speaking): the first round keeps the welcome, the others the
    *  Break page (logic/break.ts introLook); null otherwise. */
   intro = $derived(introLook(this.state, this.plan));
@@ -301,7 +312,9 @@ export class PlayerApp {
   /** The pill's info alert held back by a drawer that was open (or leaving) when it came: its order, its event, when. */
   private pendingAlert: { readonly orderId: string; readonly event: PillEvent; readonly lines: readonly string[]; readonly atMs: number } | null = null;
 
-  constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), ordering }: PlayerAppOptions) {
+  constructor({ feed, storage, sounds, loadCatalog, edition = PLAYER_CONFIG.edition, initialState = null, bootStore = null, install = new InstallState(), ordering, cardPricesUrl = null }: PlayerAppOptions) {
+    const prices: CardPricesFeed | null = cardPricesUrl === null ? null : new CardPricesFeed(cardPricesUrl, PLAYER_CONFIG.cardPrices, () => (this.cardPrices = prices?.prices ?? null));
+    this.prices = prices;
     this.install = install;
     this.feed = feed;
     this.storage = storage;
@@ -354,6 +367,7 @@ export class PlayerApp {
       this.stepBanner();
       this.stepRibbon();
       this.stepPulse();
+      this.stepPrices();
     }, PLAYER_CONFIG.tickMs);
     this.stops.push(() => clearInterval(tick));
     this.stops.push(() => this.pulse.stop());
@@ -779,6 +793,22 @@ export class PlayerApp {
     this.stepBanner();
     this.stepRibbon();
     this.stepPulse();
+    this.stepPrices();
+  }
+
+  /**
+   * The cards' prices are asked only when they can change or show: as the Break page shows (it carries the coming
+   * round's), at every round's change (comandes's prices move with the rounds, D403), and every `refreshMs` while the
+   * Break page shows on a visible page. No constant poll otherwise.
+   */
+  private stepPrices(): void {
+    if (!this.prices) return;
+    const shown = this.breakPage !== null && !this.hidden;
+    const round = this.round?.number ?? null;
+    const due = pricesDue({ shown, wasShown: this.pricesShown, round, lastRound: this.pricesRound, nowMs: Date.now(), askedAtMs: this.prices.askedAtMs, refreshMs: PLAYER_CONFIG.cardPrices.refreshMs });
+    this.pricesShown = shown;
+    this.pricesRound = round;
+    if (due) void this.prices.refresh();
   }
 
   /**

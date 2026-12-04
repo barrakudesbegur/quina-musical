@@ -16,6 +16,7 @@ import { wireTouchSounds } from '../../packages/ui/sounds/delegate.ts';
 import { registerTouchSounds } from '../../packages/ui/sounds/touch.ts';
 import { CloudFeed, defaultFeedBase } from './feed/cloud-feed.ts';
 import { chooseFeed, type FeedChoice, type PlayerFeed } from './feed/feed.ts';
+import { CARD_PRICES_PATH } from '@quina/protocol';
 import { DEFAULT_CLEANUP, browserCleanupEnv, cleanupLegacy } from './logic/cleanup.ts';
 import { watchUpdates } from './device/updates.ts';
 import { InstallState } from './device/install.svelte.ts';
@@ -125,6 +126,8 @@ async function main(): Promise<void> {
     install,
     loadCatalog: () => loadCatalog(PLAYER_CONFIG.catalogUrl),
     // A demo keeps its cart and customer in memory, as it keeps its cards (never the phone's real ones).
+    // The cards' prices on comandes: the cloud's, at its own origin; a demo's only with `&prices=`; a relay has none.
+    cardPricesUrl: choice.kind === 'demo' ? hints.prices : choice.kind === 'relay' ? null : CARD_PRICES_PATH,
     ordering: (destination) => new OrderingShell({ storage: choice.kind === 'demo' ? new MemoryStorage() : localStore(), cookies: choice.kind === 'demo' ? null : cookies, destination, mockApi }),
   });
 

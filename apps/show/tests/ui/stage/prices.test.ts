@@ -1,10 +1,10 @@
-// The cards' prices on the projector come from comandes through the cloud's /card-prices.json (the user, 4 Dec 2026:
+// The cards' prices on the projector and the phone come from comandes through the cloud's /card-prices.json (the user, 4 Dec 2026:
 // "make sure they use the prices from comandes"): what the screen reads of it (protocol readCardPrices), and how long an
-// answer stands (stage/prices.ts pricesNow) when the cloud stops answering: never an old price.
+// answer stands (packages/ui/data/card-prices.ts pricesNow) when the cloud stops answering: never an old price.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readCardPrices } from '@quina/protocol';
-import { pricesNow } from '../../../../stage/prices.ts';
+import { cardPriceOf, pricesDue, pricesNow } from '../../../../../packages/ui/data/card-prices.ts';
 import { STAGE } from '../../../../stage/config.ts';
 
 test("/card-prices.json as the cloud answers it, and nothing else", () => {
@@ -24,4 +24,23 @@ test('an answer stands for maxAgeMs after it came; then no price, never an old o
   assert.deepEqual(pricesNow({ prices, atMs: 1000 }, 1000 + maxAgeMs, maxAgeMs), prices);
   assert.equal(pricesNow({ prices, atMs: 1000 }, 1001 + maxAgeMs, maxAgeMs), null, 'too old');
   assert.match(STAGE.cardPrices.url, /^https:\/\/quina\.barrakudesbegur\.org\/card-prices\.json$/);
+});
+
+test("a type's price is comandes's, for the types comandes sells; none without comandes", () => {
+  const linked = { linked: true, prices: { normal: 1500, especial: null } } as const;
+  assert.equal(cardPriceOf(linked, 'normal'), 1500);
+  assert.equal(cardPriceOf(linked, 'especial'), null, 'off sale');
+  assert.equal(cardPriceOf(linked, 'daurat'), null, 'a type comandes has no entry for');
+  assert.equal(cardPriceOf({ linked: false }, 'normal'), null);
+  assert.equal(cardPriceOf(null, 'normal'), null);
+});
+
+test('the phone asks only as its Break page shows, at a round change, and every refreshMs while the page shows', () => {
+  const base = { shown: true, wasShown: true, round: 3, lastRound: 3, nowMs: 100_000, askedAtMs: 95_000, refreshMs: 15_000 };
+  assert.equal(pricesDue(base), false, 'showing, asked 5 s ago');
+  assert.equal(pricesDue({ ...base, askedAtMs: 85_000 }), true, 'showing, asked 15 s ago');
+  assert.equal(pricesDue({ ...base, wasShown: false }), true, 'the page has just come into view');
+  assert.equal(pricesDue({ ...base, shown: false, askedAtMs: 0 }), false, 'not showing: no poll');
+  assert.equal(pricesDue({ ...base, shown: false, round: 4 }), true, "a round's change, page or not");
+  assert.equal(pricesDue({ ...base, shown: false, lastRound: null }), true, 'the first round heard');
 });

@@ -2,7 +2,7 @@
 // plays, so the audience sees at a glance that one card is only for the Quina Especial (the user's review,
 // 2026-11-24). Which rounds a type plays comes from the plan's rounds (each names its card type, in play order);
 // its name and colour from card-types.json (ui/data/card-types.ts knownCardTypes says what stands in when that file is
-// missing), its price from comandes (view.ts cardPriceOf). Pure.
+// missing), its price from comandes (packages/ui/data/card-prices.ts cardPriceOf). Pure.
 import type { GamePlan } from '../../../packages/ui/plan.ts';
 import { cardTypeLabel, roundsByCardType, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
 
@@ -13,7 +13,7 @@ export interface NightCardType {
   label: string;
   /** Its pastel colour, "#rrggbb". */
   color: string;
-  /** What it costs now on comandes, in cents; null without one (view.ts cardPriceOf). */
+  /** What it costs now on comandes, in cents; null without one (packages/ui/data/card-prices.ts cardPriceOf). */
   priceCents: number | null;
   /** The regular rounds it plays, by their Quina number ("Quina 1"…: the specials don't count), in play order. */
   regularRounds: number[];

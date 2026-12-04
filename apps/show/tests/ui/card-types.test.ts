@@ -56,8 +56,8 @@ test('any type id isCardTypeId accepts is read, and nothing else', () => {
 
 test('a type is named from the list; one nobody lists is "Cartró <id>" in a neutral colour', () => {
   const types = readPrintedCardTypes(PRINTED) ?? [];
-  assert.deepEqual(cardTypeLabel('normal', types), { type: 'normal', name: 'Cartró normal', shortName: 'Normal', color: '#cfe8ff', priceCents: 200, known: true });
-  assert.deepEqual(cardTypeLabel('daurat', types), { type: 'daurat', name: 'Cartró daurat', shortName: 'Daurat', color: UNKNOWN_CARD_TYPE_COLOR, priceCents: null, known: false });
+  assert.deepEqual(cardTypeLabel('normal', types), { type: 'normal', name: 'Cartró normal', shortName: 'Normal', color: '#cfe8ff', known: true });
+  assert.deepEqual(cardTypeLabel('daurat', types), { type: 'daurat', name: 'Cartró daurat', shortName: 'Daurat', color: UNKNOWN_CARD_TYPE_COLOR, known: false });
   assert.equal(cardTypeLabel('especial', []).name, 'Cartró especial', 'with no list at all, the default ids still read well');
 });
 
@@ -221,25 +221,29 @@ test('the printed cards in apps/cards/dist pass the checks, and the screens read
   assert.doesNotThrow(() => assertCardTypes(cards, read));
 });
 
-test("the price before a round (U5): a normal card × the regular rounds left, the especial card its fixed price", async () => {
-  const { comingRoundPrice } = await import('../../../../packages/ui/data/card-types.ts');
+test("card-types.json's price rules, as the cloud prices comandes's card entries with them (D403; protocol roundCardPrice): a normal card × the regular rounds left, the especial card its fixed price", async () => {
+  const { roundCardPrice, roundCardType } = await import('@quina/protocol');
   const printed = readPrintedCardTypes([
     { ...PRINTED[0], priceCents: 150, priceRule: 'perRegularRound' },
     { ...PRINTED[1], priceCents: 500, priceRule: 'fixed' },
   ]) ?? [];
+  type Plan = Parameters<typeof roundCardPrice>[0];
+  const cents = (plan: Plan, number: number, types = printed) => {
+    const round = plan.rounds.find((r) => r.number === number);
+    const type = round ? types.find((t) => t.type === roundCardType(round)) : undefined;
+    return type ? roundCardPrice(plan, number, { priceCents: type.priceCents, priceRule: type.priceRule }) : null;
+  };
   // SAMPLE_PLAN: 8 rounds, round 5 the Desgraciat and round 7 the Especial; 6 regular rounds.
   const regular = SAMPLE_PLAN.rounds.filter((r) => r.kind === 'normal').length;
-  assert.equal(comingRoundPrice(SAMPLE_PLAN, 1, printed)?.cents, 150 * regular, 'before the start: every regular round');
+  assert.equal(cents(SAMPLE_PLAN, 1), 150 * regular, 'before the start: every regular round');
   const especial = SAMPLE_PLAN.rounds.find((r) => r.kind === 'special')!;
-  assert.deepEqual([comingRoundPrice(SAMPLE_PLAN, especial.number, printed)?.cents, comingRoundPrice(SAMPLE_PLAN, especial.number, printed)?.type], [500, 'especial']);
+  assert.equal(cents(SAMPLE_PLAN, especial.number), 500);
   const desgraciat = SAMPLE_PLAN.rounds.find((r) => r.kind === 'desgraciat')!;
   const playing = (cardType: string) => ({ ...SAMPLE_PLAN, rounds: SAMPLE_PLAN.rounds.map((r) => (r === desgraciat ? { ...r, cardType } : r)) });
-  assert.deepEqual(comingRoundPrice(playing('especial'), desgraciat.number, printed)?.cents, 500, "the Desgraciat on special cards (D70): the especial's fixed price");
+  assert.equal(cents(playing('especial'), desgraciat.number), 500, "the Desgraciat on special cards (D70): the especial's fixed price");
   const left = SAMPLE_PLAN.rounds.filter((r) => r.kind === 'normal' && r.number >= desgraciat.number).length;
-  assert.equal(comingRoundPrice(playing('normal'), desgraciat.number, printed)?.cents, 150 * left, 'the Desgraciat on normal cards: its own round not counted');
-  assert.equal(comingRoundPrice(SAMPLE_PLAN, 1, readPrintedCardTypes([{ ...PRINTED[0], priceCents: null }]) ?? []), null, 'no price set: nothing shown');
-  assert.equal(comingRoundPrice(null, 1, printed), null);
-  assert.equal(comingRoundPrice(SAMPLE_PLAN, 99, printed), null);
+  assert.equal(cents(playing('normal'), desgraciat.number), 150 * left, 'the Desgraciat on normal cards: its own round not counted');
+  assert.equal(cents(SAMPLE_PLAN, 1, readPrintedCardTypes([{ ...PRINTED[0], priceCents: null }]) ?? []), null, 'no price set');
   assert.equal(readPrintedCardTypes([{ ...PRINTED[0], priceCents: 150 }])?.[0].priceRule, 'perRegularRound', 'absent: per regular round');
   assert.equal(readPrintedCardTypes([{ ...PRINTED[0], priceCents: 150, priceRule: 'weekly' }]), null);
 });

@@ -180,7 +180,7 @@ export const STAGE = Object.freeze({
   playerApp: Object.freeze({ origin: CLOUD_ORIGIN, label: 'quina.barrakudesbegur.org' }),
   catalogUrl: '/cards/cards.json',
   /**
-   * The cards' prices, from comandes through the cloud (prices.ts; protocol card-prices.ts), asked every `refreshMs`
+   * The cards' prices, from comandes through the cloud (packages/ui/data/card-prices.ts; protocol card-prices.ts), asked every `refreshMs`
    * (the cloud's edge keeps them CARD_PRICES_MAX_AGE_S) and dropped `maxAgeMs` after the last answer, so a cloud that
    * can't be reached shows no price rather than an old one. The cloud is the player app's origin, from the LAN too.
    */

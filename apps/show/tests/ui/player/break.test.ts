@@ -1,13 +1,14 @@
 // The phone's Break page (Q38, 3 Dec, the user's (b)): only in a Break; the coming round's name, its end, its card and
-// price as the projector's Break has them; which of the phone's cards play it; the ring's minutes, as the projector's
+// its price on comandes, as the projector's Break has them (the user, 4 Dec 2026: "make sure they use the prices from
+// comandes"); which of the phone's cards play it; the ring's minutes, as the projector's
 // and the console's; and nothing about prizes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { parseCards } from '../../../../../packages/ui/data/catalog.ts';
-import { comingRoundPrice, readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
+import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
+import type { CardPrices } from '@quina/protocol';
 import { publicPlan } from '../../../../../packages/ui/plan.ts';
-import { priceLabel } from '../../../../stage/strings.ts';
 import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
 import { breakMinutesLeft, breakPage, breakPrice, breakRingLeft, introLook } from '../../../../player/logic/break.ts';
 import { addCard, emptyData } from '../../../../player/logic/storage.ts';
@@ -24,6 +25,8 @@ const TYPES = readPrintedCardTypes([
   },
 ]);
 assert.ok(TYPES);
+/** comandes's prices as the cloud's /card-prices.json answers them: the coming round's normal card, the especial's. */
+const PRICES: CardPrices = { linked: true, prices: { normal: 750, especial: 500 } };
 const CATALOG = parseCards(
   [
     { id: 123, type: 'normal', sides: [{ side: 1, lines: [[2, 17, 41, 69], [11, 15, 31, 64], [3, 55, 66, 68]] }, { side: 2, lines: [[1, 4, 6, 8], [9, 10, 12, 13], [14, 16, 18, 19]] }] },
@@ -56,31 +59,31 @@ const inBreak = (after: number, endInMs = 140_000, patch: Partial<PublicState> =
 
 test('only in a Break: every other scene keeps the home (Historial | Cartrons)', () => {
   for (const scene of ['before', 'roundStart', 'play', 'check', 'celebration', 'after'] as const) {
-    assert.equal(breakPage({ ...inBreak(3), scene }, PLAN, CATALOG, CARDS), null, scene);
+    assert.equal(breakPage({ ...inBreak(3), scene }, PLAN, CATALOG, CARDS, PRICES), null, scene);
   }
-  assert.equal(breakPage(null, PLAN, CATALOG, CARDS), null);
-  assert.notEqual(breakPage(inBreak(3), PLAN, CATALOG, CARDS), null);
+  assert.equal(breakPage(null, PLAN, CATALOG, CARDS, PRICES), null);
+  assert.notEqual(breakPage(inBreak(3), PLAN, CATALOG, CARDS, PRICES), null);
 });
 
 test('the coming round by name, and its end: the Break’s guide end, which the presenters move', () => {
-  const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS);
+  const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
   assert.equal(page?.endAtMs, NOW + 140_000);
-  const moved = breakPage(inBreak(3, 9 * 60_000), PLAN, CATALOG, CARDS);
+  const moved = breakPage(inBreak(3, 9 * 60_000), PLAN, CATALOG, CARDS, PRICES);
   assert.equal(moved?.endAtMs, NOW + 9 * 60_000, 'a new end from the console reaches the page');
-  assert.deepEqual(breakPage(inBreak(4), PLAN, CATALOG, CARDS)?.round, { number: 5, kind: 'desgraciat', name: 'Quina del Desgraciat' });
-  assert.deepEqual(breakPage(inBreak(6), PLAN, CATALOG, CARDS)?.round.name, 'Quina Especial');
+  assert.deepEqual(breakPage(inBreak(4), PLAN, CATALOG, CARDS, PRICES)?.round, { number: 5, kind: 'desgraciat', name: 'Quina del Desgraciat' });
+  assert.deepEqual(breakPage(inBreak(6), PLAN, CATALOG, CARDS, PRICES)?.round.name, 'Quina Especial');
 });
 
 test('the scene before its Break data: the round after the one just played, no end yet (no ring, no time)', () => {
-  const page = breakPage(inBreak(3, 0, { interval: null }), PLAN, CATALOG, CARDS);
+  const page = breakPage(inBreak(3, 0, { interval: null }), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
   assert.equal(page?.endAtMs, null);
   assert.equal(page?.sinceMs, null);
 });
 
 test('the ring’s arc empties from the Break’s start to its end, as the projector’s and the console’s', () => {
-  const page = breakPage(inBreak(3, 140_000), PLAN, CATALOG, CARDS);
+  const page = breakPage(inBreak(3, 140_000), PLAN, CATALOG, CARDS, PRICES);
   assert.equal(page?.sinceMs, NOW - 40_000, 'the public interval’s start');
   assert.equal(breakRingLeft(NOW - 40_000, NOW + 140_000, NOW), 0.778, '140 of 180 s still to go');
   assert.equal(breakRingLeft(NOW - 40_000, NOW + 140_000, NOW - 40_000), 1, 'full as it starts');
@@ -90,31 +93,35 @@ test('the ring’s arc empties from the Break’s start to its end, as the proje
   assert.equal(breakRingLeft(NOW - 40_000, NOW + 320_000, NOW), 0.889);
   // An older cloud or engine sends no start: a full ring, no arc to empty.
   const { sinceMs: _, ...older } = inBreak(3).interval ?? { nextRound: 4, guideEndMs: NOW };
-  assert.equal(breakPage(inBreak(3, 140_000, { interval: older }), PLAN, CATALOG, CARDS)?.sinceMs, null);
+  assert.equal(breakPage(inBreak(3, 140_000, { interval: older }), PLAN, CATALOG, CARDS, PRICES)?.sinceMs, null);
   assert.equal(breakRingLeft(null, NOW + 140_000, NOW), null);
 });
 
-test('the card and its price, as the projector’s Break: a normal card × the regular rounds left, the especial’s own', () => {
-  const normal = breakPage(inBreak(3), PLAN, CATALOG, CARDS)?.price;
-  const projector = comingRoundPrice(SAMPLE_PLAN, 4, TYPES);
-  assert.equal(normal?.amount, priceLabel(projector?.cents ?? null), 'the projector’s words');
+test('the card and its price on comandes, as the projector’s Break: the coming round’s type, its name and colour from card-types.json', () => {
   // Rounds 4, 6 and 8 are the normal ones left in the sample plan (5 is the Desgraciat, 7 the Especial).
+  const normal = breakPage(inBreak(3), PLAN, CATALOG, CARDS, PRICES)?.price;
   assert.deepEqual(normal, { type: 'normal', name: 'Cartró normal', color: '#cfe8ff', star: false, amount: '7,50 €' });
-  const especial = breakPage(inBreak(4), PLAN, CATALOG, CARDS)?.price;
+  const especial = breakPage(inBreak(4), PLAN, CATALOG, CARDS, PRICES)?.price;
   assert.deepEqual(especial, { type: 'especial', name: 'Cartró especial', color: '#ffd9e8', star: true, amount: '5 €' });
-  assert.equal(breakPrice(PLAN, 4, []), null, 'no card types loaded: no price');
-  assert.equal(breakPrice(null, 4, TYPES), null, 'no plan: no price');
+  // card-types.json's own price (2,50 € a regular round here) never shows: no comandes price, no price.
+  assert.equal(breakPrice(PLAN, 4, TYPES ?? [], null), null, 'comandes not read (no cloud: a relay, a demo)');
+  assert.equal(breakPrice(PLAN, 4, TYPES ?? [], { linked: false }), null, 'the Game not linked to comandes');
+  assert.equal(breakPrice(PLAN, 4, TYPES ?? [], { linked: true, prices: { normal: null, especial: 500 } }), null, 'off sale on comandes');
+  assert.equal(breakPrice(null, 4, TYPES ?? [], PRICES), null, 'no plan: no price');
+  assert.equal(breakPrice(PLAN, 99, TYPES ?? [], PRICES), null, 'no such round');
+  // Without card-types.json the card is still named, in the neutral colour, at comandes's price.
+  assert.equal(breakPrice(PLAN, 4, [], PRICES)?.amount, '7,50 €');
 });
 
 test('which of the phone’s cards play the coming round, in the phone’s order', () => {
   const ids = (cards: readonly { id: number }[] | undefined) => cards?.map((c) => c.id);
-  const normal = breakPage(inBreak(3), PLAN, CATALOG, CARDS);
+  const normal = breakPage(inBreak(3), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual([ids(normal?.playing), ids(normal?.resting)], [[123, 57], [412]]);
-  const desgraciat = breakPage(inBreak(4), PLAN, CATALOG, CARDS);
+  const desgraciat = breakPage(inBreak(4), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual([ids(desgraciat?.playing), ids(desgraciat?.resting)], [[412], [123, 57]], 'the especial card’s side 1');
-  const especial = breakPage(inBreak(6), PLAN, CATALOG, CARDS);
+  const especial = breakPage(inBreak(6), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual([ids(especial?.playing), ids(especial?.resting)], [[412], [123, 57]], 'the especial card’s side 2');
-  const none = breakPage(inBreak(3), PLAN, CATALOG, []);
+  const none = breakPage(inBreak(3), PLAN, CATALOG, [], PRICES);
   assert.deepEqual([none?.playing, none?.resting], [[], []], 'no cards: the empty state');
 });
 
@@ -135,7 +142,7 @@ test('the folded cards say how many play', () => {
 });
 
 test('nothing about prizes on the page (the user: "dont show that the prizes are hidden")', () => {
-  const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS);
+  const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS, PRICES);
   const words = JSON.stringify(page);
   for (const word of ['Premi', 'premi', 'revelen', 'sorpresa']) assert.ok(!words.includes(word), word);
 });
@@ -153,9 +160,9 @@ const inIntro = (round: number, patch: Partial<PublicState> = {}): PublicState =
 
 test("a round's Intro shows no prizes: the first keeps the welcome, every later one the Break page (the user, 4 Dec)", () => {
   assert.equal(introLook(inIntro(1), PLAN), 'welcome');
-  assert.equal(breakPage(inIntro(1), PLAN, CATALOG, CARDS), null, 'the first round: the home, as at the doors');
+  assert.equal(breakPage(inIntro(1), PLAN, CATALOG, CARDS, PRICES), null, 'the first round: the home, as at the doors');
   assert.equal(introLook(inIntro(4), PLAN), 'break');
-  const page = breakPage(inIntro(4), PLAN, CATALOG, CARDS);
+  const page = breakPage(inIntro(4), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
   assert.equal(page?.endAtMs, null, 'no countdown: the Break is over');
   assert.deepEqual(page?.playing.map((c) => c.id), [123, 57]);
@@ -165,7 +172,7 @@ test("a round's Intro shows no prizes: the first keeps the welcome, every later 
 test('once the Shuffle runs, and outside an Intro, there is no intro look', () => {
   const shuffle = { round: 4, startAtMs: NOW, endAtMs: NOW + 9000 };
   assert.equal(introLook(inIntro(4, { shuffle }), PLAN), null);
-  assert.equal(breakPage(inIntro(4, { shuffle }), PLAN, CATALOG, CARDS), null);
+  assert.equal(breakPage(inIntro(4, { shuffle }), PLAN, CATALOG, CARDS, PRICES), null);
   assert.equal(introLook(inIntro(4, { intro: null }), PLAN), null);
   assert.equal(introLook(inBreak(3), PLAN), null);
   assert.equal(introLook(null, PLAN), null);

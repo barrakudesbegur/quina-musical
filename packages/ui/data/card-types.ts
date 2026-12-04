@@ -1,9 +1,10 @@
 // The printed card types come from the cards (apps/cards → card-types.json, next to cards.json): their name,
-// pastel colour, printed title, price and sides. Each planned round names the one it plays (`RoundPlan.cardType`) and
-// its side (`RoundPlan.side`), so screens take names and colours from here and which rounds a type plays from the
-// plan's rounds. Pure.
+// pastel colour, printed title, price rule and sides. Each planned round names the one it plays (`RoundPlan.cardType`)
+// and its side (`RoundPlan.side`), so screens take names and colours from here and which rounds a type plays from the
+// plan's rounds. Its prices are the cloud's, which sets comandes's from them (D403): every screen shows comandes's
+// (card-prices.ts), never these. Pure.
 import {
-  isCardTypeId, isPoolId, isSide, roundCardPrice, roundCardType,
+  isCardTypeId, isPoolId, isSide, roundCardType,
   type CardPriceRule, type CardTypeSide, type RoundKind,
 } from '@quina/protocol';
 import { CA } from '../i18n/ca.ts';
@@ -43,8 +44,7 @@ export interface CardTypeLabel {
   /** "Normal"; "<Id>" for a type nobody listed. */
   shortName: string;
   color: string;
-  priceCents: number | null;
-  /** card-types.json (or the fallback list) has it. */
+  /** card-types.json (or the fallback list) has it. Never its price: the screens show comandes's (card-prices.ts). */
   known: boolean;
 }
 
@@ -111,8 +111,8 @@ export function knownCardTypes(printed: readonly PrintedCardType[] | null | unde
 export function cardTypeLabel(type: string, types: readonly PrintedCardType[]): CardTypeLabel {
   const known = types.find((t) => t.type === type);
   return known
-    ? { type, name: known.name, shortName: known.shortName, color: known.color, priceCents: known.priceCents, known: true }
-    : { type, name: CA.cardType(type), shortName: shortNameOf(type), color: UNKNOWN_CARD_TYPE_COLOR, priceCents: null, known: false };
+    ? { type, name: known.name, shortName: known.shortName, color: known.color, known: true }
+    : { type, name: CA.cardType(type), shortName: shortNameOf(type), color: UNKNOWN_CARD_TYPE_COLOR, known: false };
 }
 
 /**
@@ -155,19 +155,6 @@ export function roundsByCardType(rounds: readonly { number: number; kind: RoundK
   return [...out.values()];
 }
 
-/** The card to buy before a round, and what it costs then (the user's U5: the Interval screen, and before the start for
- * round 1). */
-export interface ComingRoundPrice {
-  round: number;
-  /** The card type that round plays. */
-  type: string;
-  /** Its name and colour, as every screen shows it. */
-  label: CardTypeLabel;
-  /** What a card bought now costs, in cents (@quina/protocol roundCardPrice: a normal card × the regular rounds still to
-   * play, the especial card its fixed price). */
-  cents: number;
-}
-
 /** A card type's price as the projector's and the phone's Break write it: "2 €", "2,50 €"; null when it isn't set. */
 export function priceLabel(cents: number | null): string | null {
   if (cents === null || !Number.isFinite(cents) || cents < 0) return null;
@@ -176,14 +163,3 @@ export function priceLabel(cents: number | null): string | null {
   return rest ? `${whole},${String(rest).padStart(2, '0')} €` : `${whole} €`;
 }
 
-/** The price to show before round `roundNumber`, or null when the round isn't planned or its type has no price set. The
- * Game plan, or the public one the phones have (its rounds' card types are printed on the cards, so never secret). */
-export function comingRoundPrice(plan: { rounds: readonly { number: number; kind: RoundKind; cardType?: string }[] } | null, roundNumber: number, printed: readonly PrintedCardType[]): ComingRoundPrice | null {
-  const round = plan?.rounds.find((r) => r.number === roundNumber);
-  if (!plan || !round) return null;
-  const type = roundCardType(round);
-  const known = printed.find((t) => t.type === type);
-  if (!known) return null;
-  const cents = roundCardPrice(plan, roundNumber, { priceCents: known.priceCents, priceRule: known.priceRule });
-  return cents === null ? null : { round: roundNumber, type, label: cardTypeLabel(type, printed), cents };
-}

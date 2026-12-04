@@ -42,6 +42,12 @@ export const PLAYER_CONFIG = Object.freeze({
   toastMs: 3500,
   /** The app clock's refresh (countdowns, Heat). */
   tickMs: 250,
+  /**
+   * The cards' prices on comandes (packages/ui/data/card-prices.ts, the cloud's /card-prices.json): asked as the Break
+   * page shows and at every round's change, and every `refreshMs` only while the Break page shows (the cloud's edge keeps
+   * them 30 s); an answer older than `maxAgeMs` shows no price rather than an old one.
+   */
+  cardPrices: { refreshMs: 15_000, maxAgeMs: 60_000 },
   /** Animations: at most this many elements animate at once on a phone (ui/ANIMATIONS.md budget). */
   maxAnimated: 24,
   markStaggerMs: 80,

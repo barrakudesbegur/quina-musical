@@ -7,11 +7,12 @@
 // projector for now; D311 lists where they were). `stageView` picks out only what the projector may
 // draw, and the DOM code reads nothing else. Pure; tests/ui/stage/view.test.ts checks that no private field
 // ever comes out.
-import { CARD_ENTRY_TYPES, DEFAULT_SIDE, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
+import { DEFAULT_SIDE, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
 import { celebrationSponsors, roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { cardTypeLabel, knownCardTypes } from '../../packages/ui/data/card-types.ts';
+import { cardPriceOf } from '../../packages/ui/data/card-prices.ts';
 import { STAGE } from './config.ts';
 import { stageScene } from './model/scene.ts';
 import { revealedSongs, type LandedNote, type SongLookup, type StageSong } from './model/songs.ts';
@@ -117,17 +118,6 @@ export interface PriceView {
   cents: number;
 }
 
-/**
- * What a printed card type costs players now, from comandes's menu (protocol card-prices.ts; the user, 4 Dec 2026: "make
- * sure they use the prices from comandes"), or null: comandes not linked or not read (`prices` null), a type comandes
- * doesn't sell, or one off sale. The only price the projector shows: card-types.json's rules set comandes's prices
- * (the cloud, D403), never the screen's.
- */
-export function cardPriceOf(prices: CardPrices | null, type: string): number | null {
-  if (!prices?.linked) return null;
-  const entry = CARD_ENTRY_TYPES.find((t) => t === type);
-  return entry === undefined ? null : prices.prices[entry];
-}
 
 /** Thanks and the sponsors' credits; no winning card numbers. */
 export interface AfterView {

@@ -155,6 +155,9 @@ export interface DevHints {
   /** `&teach=peek|scribble`: a demo phone that hasn't been shown yet that a tile opens (T3, D289): `peek` opens the card
    *  by itself, `scribble` shows the note at once. Without it a demo phone has been shown (no peek, no scribble). */
   teach: 'peek' | 'scribble' | null;
+  /** `&prices=<url>`: a /card-prices.json for a demo's Break price (a data: URL will do); a demo asks no cloud, so
+   *  without it no price shows (main.ts honours it only in development and demos). */
+  prices: string | null;
 }
 
 /** Review hints in the query (development and demos). */
@@ -174,5 +177,6 @@ export function devHints(search: string): DevHints {
     open: isOpenable(open) ? open : null,
     tab: isOpenable(open) ? params.get('tab') : null,
     cards: cards === null ? null : cards.split(/\D+/).map(cardId).filter((id): id is number => id !== null),
+    prices: params.get('prices'),
   };
 }

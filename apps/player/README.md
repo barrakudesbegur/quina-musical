@@ -23,7 +23,7 @@ In a Break the home shows no Historial | Cartrons: `components/BreakPage.svelte`
 works out what it shows; `App.svelte` swaps it in while the scene is `interval`). «Descans»; the countdown card (the
 framed cyan Ring, its arc emptying from the Break's start to its end, with the minutes left, «Ara» at the end; «Següent», the coming round's name and when it should start:
 the Break's `guideEndMs`, which the console moves); the coming round's card type and price as the projector's Break
-writes it (the plan's round, card-types.json, `comingRoundPrice`, `priceLabel`); the phone's cards folded (which play
+writes it (the plan's round; its name and colour from card-types.json, its price comandes's from the cloud's `/card-prices.json`, packages/ui/data/card-prices.ts, asked as the page shows, at every round's change and every 15 s while it shows; no cloud, as a relay or a demo without `&prices=<url>`, shows no price); the phone's cards folded (which play
 the coming round, which don't); the sponsors' stickers. Nothing about the prizes. The corners and the bottom slot stay;
 «+ Cartró» shows. Everything comes from the public state's `interval` (`nextRound`, `sinceMs`, `guideEndMs`) and plan, and the
 static card data, so it works the same on the cloud's feed and the relay's.
@@ -40,7 +40,7 @@ Premis); the Shuffle shows the round's name over its fan of cards (`logic/break.
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`,
 `breakNoCards`; a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome);
 before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header's countdown)), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
-`&tab=horari` (Info), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, and
+`&tab=horari` (Info), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, `&prices=<url>` (a /card-prices.json for the Break's price: a demo asks no cloud, so none shows without it; a data: URL will do), and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --
 --port 8750`), which hands over its event and keys at `GET /_mock`. For example
 `/player/?demo=play&comandes=http://localhost:8750/v1&open=bar`, or a table's link `…#/26/t/k7m2q`.
