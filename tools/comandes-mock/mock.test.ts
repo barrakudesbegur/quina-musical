@@ -1009,6 +1009,29 @@ test('bring: a table or a place given replaces the pickup’s own; with `take` w
   assert.deepEqual(toPlace.body['handover'], { kind: 'delivery', destination: { kind: 'place', place: 'Escenari' }, fromPickup: { memberId: MOCK_MEMBER_ID, at: toPlace.body['updatedAt'] } });
 });
 
+test('bring stamps the order and its `fromPickup` with one moment, whatever the clock does between two reads', async () => {
+  // A clock a millisecond on at every read: on a busy machine (the gate, 4 Dec) two reads in one bring differed, and the
+  // test above saw `fromPickup.at` a millisecond before the order's `updatedAt`.
+  let ms = Date.parse('2026-12-04T11:29:40.000Z');
+  const ticking = await startMock({ port: 0, designDir: null, payments: 'fake', now: () => (ms += 1) });
+  try {
+    const local = createComandesClient({ baseUrl: `${ticking.origin}/v1`, clientKey: MOCK_CLIENT_KEY });
+    const water = valueOf(await local.getMenu({ eventId })).entries.find((entry) => entry.name === 'Aigua');
+    const variant = water?.variants[0];
+    assert.ok(water !== undefined && variant !== undefined);
+    const lines = [{ kind: 'menuEntry' as const, menuEntryId: water.id, variantId: variant.id, optionIds: [], quantity: 1 }];
+    const handover = { kind: 'pickup' as const, destination: { kind: 'place' as const, place: 'Al fons' } };
+    const created = valueOf(await local.createOrder({ eventId, order: { lines, handover, paymentChoice: 'atHandover', expectedTotalCents: variant.priceCents }, idempotencyKey: key() }));
+    const response = await fetch(`${ticking.origin}/_mock/orders/${created.order.id}/bring`, { method: 'POST', body: '{}' });
+    assert.equal(response.status, 200);
+    const order: unknown = await response.json();
+    assert.ok(typeof order === 'object' && order !== null && 'updatedAt' in order && 'handover' in order);
+    assert.deepEqual(order.handover, { kind: 'delivery', destination: { kind: 'place', place: 'Al fons' }, fromPickup: { memberId: MOCK_MEMBER_ID, at: order.updatedAt } });
+  } finally {
+    await ticking.close();
+  }
+});
+
 test('bring refusals: nowhere to bring it, a table and a place, an unknown table, a delivery from the start, closed, an unknown order', async () => {
   const pickup = await partsOrder([await line('Aigua')]);
   const id = pickup.order.id;

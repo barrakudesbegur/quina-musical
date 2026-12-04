@@ -614,11 +614,13 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
    * Saves a change that did more than one thing (comandes's commitOrder: one row, its version up once, one log entry
    * per thing in order, each with the order as saved and the same lines whose marks moved). The ready board's moves
    * come right after the first, as comandes sends them with the first entry the public stream hears. The order's `seq`
-   * is its last entry's.
+   * is its last entry's. `at` is the change's moment, for a change that stamps its own marks with it (bring's
+   * `fromPickup.at`), as comandes stamps a command's row and its marks with one clock read: two reads here differed by
+   * a millisecond on a busy machine (4 Dec).
    */
-  function saveSteps(order: Order, steps: readonly [OrderStep, ...OrderStep[]], first = false): Order {
+  function saveSteps(order: Order, steps: readonly [OrderStep, ...OrderStep[]], first = false, at = iso()): Order {
     const before = first ? undefined : orders.get(order.id);
-    const settled = settle({ ...order, updatedAt: iso(), version: first ? 1 : order.version + 1 });
+    const settled = settle({ ...order, updatedAt: at, version: first ? 1 : order.version + 1 });
     orders.set(settled.id, settled);
     const moves = boardMoves();
     const [head, ...rest] = steps;
@@ -1216,7 +1218,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       const next = taken === undefined ? withoutTaken(withLines) : { ...withLines, taken };
       const switched: OrderStep = { type: 'order.updated', change: 'order.handover_changed' };
       const steps: [OrderStep, ...OrderStep[]] = taking.size === 0 ? [switched] : [switched, { type: 'order.taken', change: 'order.taken' }];
-      return { ok: true, value: saveSteps(next, steps) };
+      return { ok: true, value: saveSteps(next, steps, false, at) };
     },
 
     setEvent(change) {
