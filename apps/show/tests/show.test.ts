@@ -10,7 +10,8 @@ import { HOLD, ENGINE, FLOW, PACE, REPEAT } from '../engine/src/config.ts';
 import { LOOKAHEAD_SEC } from '../engine/src/plan/planner.ts';
 import { deckTimeline } from '../engine/src/plan/timeline.ts';
 import { seededRandom } from '../engine/src/rng.ts';
-import { describePlan } from '../engine/src/game/phase.ts';
+import { describePlan, PHASE_RANK } from '../engine/src/game/phase.ts';
+import { standingCourse } from '../engine/src/game/cards.ts';
 
 import { setup, analyses, songs, allCards, type Harness, forceNewRound } from './support/harness.ts';
 
@@ -503,30 +504,102 @@ test('fuzz: random commands at random times never break the invariants (the musi
   }
 });
 
-test('a "final lap" stinger plays once per climb, as the Phase first reaches the configured phase; it can be switched off', () => {
-  // Phase per transition, set by the presenters' override: mid, late, late, final.
-  const phases: PhaseName[] = ['mid', 'late', 'late', 'final'];
-  const run = (settings: Partial<GameSettings>) => {
-    const h = setup({ seed: 8, settings: { phaseOverride: phases[0], ...settings } });
+/** The Phase of each Spin and the stingers sent with it, in order, from a test's log. */
+function stingerSteps(h: Harness): [PhaseName, SoundName[]][] {
+  const steps: [PhaseName, SoundName[]][] = [];
+  for (const e of h.log) {
+    if (e.type === 'startTransition') steps.push([e.plan.phase, []]);
+    else if (e.type === 'sfx' && steps.length) steps[steps.length - 1][1].push(e.name);
+  }
+  return steps;
+}
+/** The indexes of the Spins (from the round's first) that played the "final lap" fanfare. */
+const stingerSpins = (h: Harness) => stingerSteps(h).flatMap(([, s], i) => (s.includes(ENGINE.finalLapStinger) ? [i] : []));
+/** Land `count` more songs by hand (no auto-advance). */
+function landMore(h: Harness, count: number) {
+  for (let i = 0; i < count; i++) {
+    const position = h.show.position;
+    h.send('next');
+    h.until(() => h.show.position === position + 1 && h.show.status === 'playing', 60);
+  }
+}
+
+test('a "final lap" stinger plays once per climb, as the Phase first reaches the configured phase past the minimum; it can be switched off', () => {
+  const min = ENGINE.finalLapMinSongs;
+  assert.ok(min >= 1);
+  // Phase per transition, set by the presenters' override.
+  const run = (phases: PhaseName[], settings: Partial<GameSettings> = {}) => {
+    const h = setup({ seed: 8, settings: { phaseOverride: phases[0], autoAdvance: false, ...settings } });
     startAndLand(h);
-    for (let k = 0; k < 3; k++) {
-      h.send('setGame', { phaseOverride: phases[k + 1] });
-      h.send('next');
-      h.until(() => h.show.status === 'playing', 60);
+    for (let k = 1; k < phases.length; k++) {
+      h.send('setGame', { phaseOverride: phases[k] });
+      landMore(h, 1);
     }
-    // Group the effects by transition: its phase and the stingers sent with it.
-    const steps: [PhaseName, SoundName[]][] = [];
-    for (const e of h.log) {
-      if (e.type === 'startTransition') steps.push([e.plan.phase, []]);
-      else if (e.type === 'sfx' && steps.length) steps[steps.length - 1][1].push(e.name);
-    }
-    return steps;
+    return stingerSteps(h);
   };
-  const on = run({});
-  assert.deepEqual(on.map(([phase]) => phase), ['mid', 'late', 'late', 'final']);
-  const at = ['mid', 'late', 'late', 'final'].indexOf(ENGINE.finalLapStingerPhase);
-  assert.deepEqual(on.map(([, s]) => s), on.map((_, i) => (i === at ? ['mkwii-final-lap'] : [])));
-  assert.deepEqual(run({ autoSounds: { ...AUTO_SOUNDS_DEFAULT, finalLap: false } }).map(([, s]) => s), [[], [], [], []]);
+  const mid = (n: number): PhaseName[] => Array<PhaseName>(n).fill('mid');
+  // Late first reached past the minimum: the fanfare at that Spin, once.
+  const after: PhaseName[] = [...mid(min + 1), 'late', 'late', 'final'];
+  const on = run(after);
+  assert.deepEqual(on.map(([phase]) => phase), after);
+  const at = after.findIndex((p, i) => i >= min && ['mid', 'late', 'late', 'final'].indexOf(p) >= ['mid', 'late', 'late', 'final'].indexOf(ENGINE.finalLapStingerPhase));
+  assert.deepEqual(on.map(([, s]) => s), on.map((_, i) => (i === at ? [ENGINE.finalLapStinger] : [])));
+  // Late from the 2nd song (by override, as the user heard it from the cards): nothing until the climb's (min + 1)th
+  // Spin, which plays it; then never again in the climb.
+  const early: PhaseName[] = ['mid', 'late', 'late', ...Array<PhaseName>(min).fill('late'), 'final'];
+  assert.deepEqual(run(early).map(([, s]) => s), early.map((_, i) => (i === min ? [ENGINE.finalLapStinger] : [])));
+  assert.deepEqual(run(after, { autoSounds: { ...AUTO_SOUNDS_DEFAULT, finalLap: false } }).map(([, s]) => s), after.map(() => []));
+});
+
+test('the "final lap" stinger: late from the cards on the first songs waits for the climb\'s minimum', () => {
+  const min = ENGINE.finalLapMinSongs;
+  const lateAt = (h: Harness, p: number) => PHASE_RANK[h.show.phaseStep(p)?.phase ?? 'early'] >= PHASE_RANK[ENGINE.finalLapStingerPhase];
+  // Many cards in play (2026's 399 normal cards): a round whose Phase is late from the cards by its 3rd song and still
+  // late at the climb's (min + 1)th, as in the user's test run.
+  let h: Harness | null = null;
+  for (let seed = 1; seed <= 80 && !h; seed++) {
+    const t = setup({ seed, cards: allCards, cardsInPlay: '1-399', settings: { autoAdvance: false } });
+    if ([0, 1, 2].some((p) => lateAt(t, p)) && lateAt(t, min)) h = t;
+  }
+  assert.ok(h, 'a seed whose late comes at song 1–3');
+  assert.equal(h.show.game.phaseOverride, null, 'from the cards');
+  startAndLand(h);
+  landMore(h, min);
+  const steps = stingerSteps(h);
+  assert.equal(steps.length, min + 1);
+  assert.ok(steps.slice(0, 3).some(([phase]) => PHASE_RANK[phase] >= PHASE_RANK.late), 'late on a Spin among the first three');
+  assert.deepEqual(stingerSpins(h), [min], 'the fanfare on the climb\'s first Spin past the minimum');
+});
+
+test('the "final lap" stinger: the Bingo climb counts its songs from the Line\'s confirmation', () => {
+  const min = ENGINE.finalLapMinSongs;
+  const h = setup({ seed: 8, settings: { phaseOverride: 'late', autoAdvance: false } });
+  startAndLand(h);
+  landMore(h, min + 2);
+  assert.deepEqual(stingerSpins(h), [min], 'the Line climb\'s');
+  h.send('confirmLine');
+  const from = h.show.phaseModel.start;
+  assert.equal(from, h.show.position + 1);
+  assert.equal(h.show.phaseModel.kind, 'bingo');
+  landMore(h, min + 1);
+  assert.deepEqual(stingerSpins(h), [min, from + min], 'the Bingo climb\'s, on its own (min + 1)th song');
+});
+
+test('the "final lap" stinger: a Desgraciat with 3 cards in play plays none on its first songs', () => {
+  const min = ENGINE.finalLapMinSongs;
+  const h = setup({ shuffled: false, seed: 11, cards: allCards, cardsInPlay: '400-402', settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('roundIntro', { number: 4, kind: 'desgraciat' });
+  h.send('newRound');
+  h.advance(FLOW.shuffleSec + 0.1);
+  assert.equal(h.show.phaseModel.kind, 'standing');
+  assert.equal(h.show.phaseModel.valid.length, 3);
+  assert.ok(PHASE_RANK[h.show.phaseName()] >= PHASE_RANK.late, 'late (or final) from the first song: ≤ 6 cards stand');
+  const course = standingCourse(h.show.phaseModel.valid, h.show.queue);
+  assert.ok(course.lastStandingAt != null);
+  const songs = Math.min(min, course.lastStandingAt + 1);
+  landMore(h, songs);
+  assert.deepEqual(stingerSpins(h), [], `none on songs 1–${songs}`);
 });
 
 test('the next hook is chosen early; a Blend render is requested for tempo-matchable pairs and used when ready', () => {

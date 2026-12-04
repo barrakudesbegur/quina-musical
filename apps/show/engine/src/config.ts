@@ -1003,6 +1003,17 @@ export const ENGINE = Object.freeze({
    * ('final' would: it is 1–3 songs before a likely win). Pending the user's answer (research Q18). */
   finalLapStinger: 'mkwii-final-lap' as StingerName, // widened: a setting, not a fixed literal
   finalLapStingerPhase: 'late' as PhaseName,
+  /**
+   * The songs that must have landed in the climb (since the round's start, the Line's confirmation, or the Desgraciat's
+   * start) before the Spin that plays the "final lap" fanfare: with 6, the earliest is the climb's 7th song, also under a
+   * Phase override. The user, after a test run (4 Dec 2026): it played "on the 2nd or 3rd song, it was too early. set a
+   * minimum". Late is clamped to the climb's start when the first win is expected early (many cards in play: 16–19% of
+   * rounds with the 2026's 399 cards had it at song ≤ 3), and the Desgraciat is late from ≤ 6 cards standing. A Line needs
+   * at least 4 songs and 2025's earliest first Line was song 11. The cost: with 6, about 4–8% of the fanfares fall in the
+   * last 1–3 songs before a Line, which R2-Q18 avoided by not playing it at final. A climb whose late came earlier plays it
+   * at its first Spin past the minimum that is still late (once per climb). The pad plays it by hand at any time.
+   */
+  finalLapMinSongs: 6,
   /** Sound effects the remotes may fire (files in data/media/fx). */
   sfx: SFX_NAMES,
 });

@@ -2427,9 +2427,10 @@ export class Show {
     this.out.push({ type: 'startTransition', plan, fromHoldMusic: this.holdMusic || this.bed != null, drum: { removeId, targetId: songId, minLaps: 1, seed: spinSeed, fakeOut } });
     this.bed = null;
     // A "final lap" fanfare as the drum starts, once per climb (towards the Line, then the Bingo), the
-    // first time the Phase reaches ENGINE.finalLapStingerPhase.
+    // first time the Phase reaches ENGINE.finalLapStingerPhase, and never before ENGINE.finalLapMinSongs songs of the
+    // climb have landed (the climb's songs before this Spin's: its positions from phaseModel.start up to targetPos − 1).
     const climb = this.phaseModel.kind;
-    const reached = PHASE_RANK[plan.phase] >= PHASE_RANK[ENGINE.finalLapStingerPhase];
+    const reached = PHASE_RANK[plan.phase] >= PHASE_RANK[ENGINE.finalLapStingerPhase] && targetPos - this.phaseModel.start >= ENGINE.finalLapMinSongs;
     if (this.game.autoSounds.finalLap && reached && !this.stingerClimbs.has(climb)) {
       this.stingerClimbs.add(climb);
       this.out.push({ type: 'sfx', name: ENGINE.finalLapStinger, at: plan.spinStart + 0.05, volume: 'finalLap' });
