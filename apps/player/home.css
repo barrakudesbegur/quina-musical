@@ -309,10 +309,13 @@
 
 /* Each view scrolls only its own content (the user's phone test, 28 Nov: a long Historial left a lot of empty scroll
    after the last card). A positioned box still counts in its scroll container's scrollable overflow, hidden or not, so
-   the track clips what reaches below it: its height is the shown view's, and the waiting view, however tall, adds
-   none. While a swipe runs both views show in full (the box holds still meanwhile, and the end of the swipe sets the
-   coming view's own scroll). Clipped on this axis only, so the sideways track still slides under the column's edges. */
-.ara:not([data-swiping]) .ara__track {
+   the waiting view is the track's height (the shown view's) and clips what reaches below it: however tall, it adds
+   none. The shown view and the track never clip (the user, 4 Dec: "when a card glows on the player app, the glow is
+   cutted of, like overflow hidden": the track used to clip, and cut a glowing card's glow flat along the first row's
+   top and the last row's bottom). While a swipe runs both views show in full (the box holds still meanwhile, and the
+   end of the swipe sets the coming view's own scroll). */
+.ara:not([data-swiping]) .ara__view:not([data-active]) {
+  inset: 0;
   overflow-y: clip;
 }
 
