@@ -1,6 +1,6 @@
 // The projectors' /card-prices.json in workerd (the user, 4 Dec 2026: "make sure they use the prices from comandes"):
 // the Worker reads the current Game's link from D1's `ordering_config` row (as /ordering.json does) and comandes's menu
-// (faked with a fetch mock), and answers each card type's price to players now, to any origin, kept at the edge 30 s; no
+// (faked with a fetch mock), and answers each card type's price to players now, same origin only (no CORS: the laptop's relay forwards), kept at the edge 30 s; no
 // link is `linked: false`; comandes or D1 failing is 502, never kept, so a screen shows no price rather than an old one.
 import { env, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,12 +51,12 @@ async function prices(): Promise<{ status: number; body: CardPrices | null; head
 }
 
 describe('GET /card-prices.json, from comandes', () => {
-  it("no link: linked false, any origin may read it, and comandes isn't asked", async () => {
+  it("no link: linked false, no CORS (same origin only), and comandes isn't asked", async () => {
     await setRow({ enabled: false });
     const { status, body, headers } = await prices();
     expect(status).toBe(200);
     expect(body).toEqual({ linked: false });
-    expect(headers.get('access-control-allow-origin')).toBe('*');
+    expect(headers.get('access-control-allow-origin')).toBeNull();
     expect(comandes.asked).toBe(0);
   });
 
@@ -65,7 +65,6 @@ describe('GET /card-prices.json, from comandes', () => {
     const first = await prices();
     expect(first.body).toEqual({ linked: true, prices: { normal: 1500, especial: 500 } });
     expect(first.headers.get('cache-control')).toBe('public, max-age=30');
-    expect(first.headers.get('access-control-allow-origin')).toBe('*');
     // A new price on comandes: the edge's copy stands until it expires (or is dropped).
     comandes.menu = withEntry(IDS.normal, (e) => ({ ...e, variants: e.variants.map((v) => ({ ...v, priceCents: 1200 })) }));
     expect((await prices()).body).toEqual({ linked: true, prices: { normal: 1500, especial: 500 } });
@@ -95,7 +94,6 @@ describe('GET /card-prices.json, from comandes', () => {
     const down = await prices();
     expect(down.status).toBe(502);
     expect(down.headers.get('cache-control')).toBe('no-store');
-    expect(down.headers.get('access-control-allow-origin')).toBe('*');
     comandes.status = 200;
     expect((await prices()).body).toEqual({ linked: true, prices: { normal: 1500, especial: 500 } });
     expect(comandes.asked).toBe(2);

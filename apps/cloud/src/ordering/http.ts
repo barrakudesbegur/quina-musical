@@ -86,8 +86,8 @@ async function orderingConfig(request: Request, env: OrderingConfigEnv, ctx: Exe
 /**
  * GET /card-prices.json: what each card costs players now, read from the current Game's comandes event's menu (protocol
  * card-prices.ts; comandes.ts cardEntryPrices), so the projector shows the bar's prices (the user, 4 Dec 2026: "make sure
- * they use the prices from comandes"). Any origin may read it (`Access-Control-Allow-Origin: *`): the projector pages on
- * the laptop's LAN are another origin, and nothing in it is private. Kept in the edge's cache for CARD_PRICES_MAX_AGE_S,
+ * they use the prices from comandes"). Same origin only: the laptop's screens ask their relay, which forwards here
+ * (apps/show/relay/card-prices.ts). Kept in the edge's cache for CARD_PRICES_MAX_AGE_S,
  * so the projectors and the show page ask comandes about twice a minute per data centre at most; no link (D1's row, as
  * /ordering.json reads it) is `linked: false`. D1 or comandes failing is 502, never cached: a screen then shows no price
  * rather than an old one (apps/stage/prices.ts).
@@ -117,14 +117,13 @@ async function cardPrices(request: Request, env: OrderingConfigEnv, ctx: Executi
   return response;
 }
 
-/** A public answer any origin may read; `maxAgeS` null: never kept. */
+/** A public answer; `maxAgeS` null: never kept. */
 function publicJson(body: unknown, status: number, maxAgeS: number | null): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': maxAgeS === null ? 'no-store' : `public, max-age=${String(maxAgeS)}`,
-      'access-control-allow-origin': '*',
       'x-content-type-options': 'nosniff',
     },
   });

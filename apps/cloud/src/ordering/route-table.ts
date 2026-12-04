@@ -26,7 +26,7 @@ const ANYONE_SIGNED_IN: AccessRule = { people: true, services: true };
 export const ORDERING_ROUTES: Readonly<Record<string, OrderingRoute>> = Object.freeze({
   /** Phones: the current Game's comandes event (protocol ordering-config.ts), cached at the edge. Public. */
   [ORDERING_CONFIG_PATH]: { name: 'orderingConfig', websocket: false, access: null, methods: ['GET'] },
-  /** The projectors: what each card costs now on comandes's menu (protocol card-prices.ts), cached at the edge. Public, any origin. */
+  /** The projectors: what each card costs now on comandes's menu (protocol card-prices.ts), cached at the edge. Public; the laptop's relay forwards its screens' here. */
   [CARD_PRICES_PATH]: { name: 'cardPrices', websocket: false, access: null, methods: ['GET'] },
   /** Admin: the current Game's link, read (GET) or saved (PUT, checked with link.ts). */
   '/api/ordering/link': { name: 'orderingLink', websocket: false, access: PEOPLE, methods: ['GET', 'PUT'] },

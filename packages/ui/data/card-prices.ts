@@ -1,6 +1,7 @@
 // The cards' prices on comandes, for every screen that shows one (the user, 4 Dec 2026: "make sure they use the prices
-// from comandes"): the projector's start screen and Break, and the phone's Break page. The cloud's public
-// `/card-prices.json` (protocol card-prices.ts) is the one source: card-types.json's price rules only set comandes's
+// from comandes"): the projector's start screen and Break, and the phone's Break page. `/card-prices.json` at the
+// page's own origin (protocol card-prices.ts: the cloud's route, or the laptop relay's, which forwards to the cloud its
+// link is connected to) is the one source: card-types.json's price rules only set comandes's
 // prices (the cloud, D403), never a screen's. An answer is used for `maxAgeMs` after it came, so a cloud or a comandes
 // that stops answering (no internet at the venue) leaves no price on screen rather than an old one. The projector asks
 // on a timer (`start`); the phone only while its Break page shows a price, and at a round's change (`refresh`).

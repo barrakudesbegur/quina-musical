@@ -9,7 +9,7 @@
 // Part of @quina/protocol, read with readCardPrices.
 import { CARD_ENTRY_TYPES, type CardEntryType } from './ordering-config.ts';
 
-/** Where the cloud serves it; any origin may read it (the projector pages on the laptop's LAN). */
+/** Where the cloud serves it, and the relay too (forwarding to the cloud it is linked to): every screen asks its own origin. */
 export const CARD_PRICES_PATH = '/card-prices.json';
 
 /** How long the edge keeps it (`Cache-Control: public, max-age`), in seconds. */

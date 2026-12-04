@@ -83,6 +83,9 @@ export interface LinkStatus {
   resume: { gameId: string; seq: number } | null;
   pending: number;
   uploader: UploaderState;
+  /** The cloud this link connects to (its https origin, plain http for a local one): the relay forwards the screens'
+   * `/card-prices.json` to it (apps/show/relay/card-prices.ts). */
+  cloudOrigin: string;
 }
 
 export class CloudLink {
@@ -188,6 +191,7 @@ export class CloudLink {
       resume: this.resume,
       pending: this.uploader.pending(),
       uploader: this.uploader.state,
+      cloudOrigin: new URL(this.options.cloudUrl.replace(/^ws/, 'http')).origin,
     };
   }
 

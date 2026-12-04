@@ -23,7 +23,7 @@ test('an answer stands for maxAgeMs after it came; then no price, never an old o
   assert.equal(pricesNow(null, 1000, maxAgeMs), null, 'none heard yet');
   assert.deepEqual(pricesNow({ prices, atMs: 1000 }, 1000 + maxAgeMs, maxAgeMs), prices);
   assert.equal(pricesNow({ prices, atMs: 1000 }, 1001 + maxAgeMs, maxAgeMs), null, 'too old');
-  assert.match(STAGE.cardPrices.url, /^https:\/\/quina\.barrakudesbegur\.org\/card-prices\.json$/);
+  assert.equal(STAGE.cardPrices.url, '/card-prices.json', "the page's own origin: the cloud's route, or the relay's forwarding to its linked cloud");
 });
 
 test("a type's price is comandes's, for the types comandes sells; none without comandes", () => {

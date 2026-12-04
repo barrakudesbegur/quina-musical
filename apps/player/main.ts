@@ -147,8 +147,9 @@ async function main(): Promise<void> {
     install,
     loadCatalog: () => loadCatalog(PLAYER_CONFIG.catalogUrl),
     // A demo keeps its cart and customer in memory, as it keeps its cards (never the phone's real ones).
-    // The cards' prices on comandes: the cloud's, at its own origin; a demo's only with `&prices=`; a relay has none.
-    cardPricesUrl: choice.kind === 'demo' ? hints.prices : choice.kind === 'relay' ? null : CARD_PRICES_PATH,
+    // The cards' prices on comandes, at the page's own origin (the cloud's route, or the relay's, which forwards to its
+    // linked cloud); a demo asks no cloud: only `&prices=`.
+    cardPricesUrl: choice.kind === 'demo' ? hints.prices : CARD_PRICES_PATH,
     ordering: (destination) => new OrderingShell({ storage: choice.kind === 'demo' ? new MemoryStorage() : localStore(), cookies: choice.kind === 'demo' ? null : cookies, destination, mockApi }),
   });
 

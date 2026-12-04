@@ -6,7 +6,7 @@ import type { NinoMoment } from '../../packages/ui/concepts.ts';
 import type { NinoPose } from '../../packages/ui/ninos.ts';
 import { CARD_PRICES_PATH } from '@quina/protocol';
 
-/** The cloud: the player app's origin (the QR's link) and where the cards' prices come from. */
+/** The cloud: the player app's origin (the QR's link). */
 const CLOUD_ORIGIN = 'https://quina.barrakudesbegur.org';
 
 export const STAGE = Object.freeze({
@@ -180,11 +180,12 @@ export const STAGE = Object.freeze({
   playerApp: Object.freeze({ origin: CLOUD_ORIGIN, label: 'quina.barrakudesbegur.org' }),
   catalogUrl: '/cards/cards.json',
   /**
-   * The cards' prices, from comandes through the cloud (packages/ui/data/card-prices.ts; protocol card-prices.ts), asked every `refreshMs`
-   * (the cloud's edge keeps them CARD_PRICES_MAX_AGE_S) and dropped `maxAgeMs` after the last answer, so a cloud that
-   * can't be reached shows no price rather than an old one. The cloud is the player app's origin, from the LAN too.
+   * The cards' prices, from comandes (packages/ui/data/card-prices.ts; protocol card-prices.ts), asked at the page's own
+   * origin: the cloud's Worker route online, the relay on the laptop, which forwards to the cloud it is linked to
+   * (relay/card-prices.ts), so a laptop never shows another cloud's prices. Asked every `refreshMs` and dropped `maxAgeMs`
+   * after the last answer, so a cloud that can't be reached shows no price rather than an old one.
    */
-  cardPrices: Object.freeze({ url: `${CLOUD_ORIGIN}${CARD_PRICES_PATH}`, refreshMs: 15_000, maxAgeMs: 60_000 }),
+  cardPrices: Object.freeze({ url: CARD_PRICES_PATH, refreshMs: 15_000, maxAgeMs: 60_000 }),
 } as const);
 
 /** The projector page's own tunables (projector.ts, D348, D349). */

@@ -221,6 +221,8 @@ test("a hello the cloud closes with TRY_AGAIN_CLOSE (its Game switch wasn't save
     assert.deepEqual(cloud.of('link.hello').map((m) => m.gameId), [null, 'g-try-again', 'g-try-again', 'g-try-again']);
     assert.equal(lines.filter((l) => l.includes(`cloud: closed (${TRY_AGAIN_CLOSE} the cloud could not switch`)).length, 2, 'the reason is logged');
     assert.equal(link.status().cloud, 'online');
+    // The cloud's origin, for the relay's /card-prices.json (apps/show/relay/card-prices.ts).
+    assert.equal(link.status().cloudOrigin, new URL(cloud.url.replace(/^ws/, 'http')).origin);
   } finally {
     link.stop();
     await relay.close();

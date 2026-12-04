@@ -33,7 +33,7 @@ In a Break the home shows no Historial | Cartrons: `components/BreakPage.svelte`
 works out what it shows; `App.svelte` swaps it in while the scene is `interval`). «Descans»; the countdown card (the
 framed cyan Ring, its arc emptying from the Break's start to its end, with the minutes left, «Ara» at the end; «Següent», the coming round's name and when it should start:
 the Break's `guideEndMs`, which the console moves); the coming round's card type and price as the projector's Break
-writes it (the plan's round; its name and colour from card-types.json, its price comandes's from the cloud's `/card-prices.json`, packages/ui/data/card-prices.ts, asked as the page shows, at every round's change and every 15 s while it shows; no cloud, as a relay or a demo without `&prices=<url>`, shows no price); the phone's cards folded (which play
+writes it (the plan's round; its name and colour from card-types.json, its price comandes's from `/card-prices.json` at its own origin, the cloud's route or the relay's forwarding to its linked cloud, packages/ui/data/card-prices.ts, asked as the page shows, at every round's change and every 15 s while it shows; no answer, as a relay with no cloud link or a demo without `&prices=<url>`, shows no price); the phone's cards folded (which play
 the coming round, which don't); the sponsors' stickers. Nothing about the prizes. The corners and the bottom slot stay;
 «+ Cartró» shows. Everything comes from the public state's `interval` (`nextRound`, `sinceMs`, `guideEndMs`) and plan, and the
 static card data, so it works the same on the cloud's feed and the relay's.

@@ -23,11 +23,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import {
-  CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, publicPlan, readCloudConsoles, readLinkCloud, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
+  CARD_PRICES_PATH, CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, publicPlan, readCloudConsoles, readLinkCloud, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
   type LinkCloud, type RelayClients, type RelayPlan, type RemoteStatus, type RemoteStatusMessage, type Role, type ShowState,
 } from '@quina/protocol';
 import type { Transport, TransportHandlers } from '../engine/src/net/bus.ts';
 import { distProblem } from './build-stamp.ts';
+import { relayCardPrices } from './card-prices.ts';
 import { TEST_MODE_BANNER, relayAcceptsCommand, relayModeMessage } from './gate.ts';
 import { defaultRouteInterface, describeAddress, lanAddresses, type LanAddress } from './lan.ts';
 import { insideDir, mediaRoutes, mimeOf, type StaticTarget } from './media-routes.ts';
@@ -366,6 +367,11 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       const whole = isThisMachine(req.socket.remoteAddress) || hasToken(req.headers.authorization);
       const body = whole ? plan : publicPlan(plan, revealedRounds(plan, showStates.current()?.prizes?.revealed ?? []));
       return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(req.method === 'HEAD' ? undefined : JSON.stringify(body));
+    }
+    // The cards' prices on comandes: the linked cloud's, forwarded (relay/card-prices.ts), for every screen here.
+    if (url.pathname === CARD_PRICES_PATH && req.method === 'GET') {
+      const { status, body } = await relayCardPrices(LINK);
+      return res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(body);
     }
     // The APIs rewrite hooks and render audio: only this laptop's own pages (show, audition) may call them.
     if (url.pathname.startsWith('/api/')) {
