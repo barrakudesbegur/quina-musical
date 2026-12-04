@@ -1,10 +1,11 @@
 // The ordering components' pure parts (apps/player/ordering/COMPONENTS.md; ANIMATIONS.md › Ordering): RollingNumber's
 // columns (`total-tick`) and NumberDisc's spinning strips (`order-number`), QuantityStepper's bounds (`stepper-tick`,
 // `add-morph`), the flight into the cart (`add-fly`, motion/fly-path.ts), and StickerImage's crossfade layers
-// (`sticker-swap`), ChoiceCards' grid (the columns and pictures by the count), and NumberDisc's square.
+// (`sticker-swap`), ChoiceCards' grid (the columns and pictures by the count), the confetti's colours and NumberDisc's square.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { hexOf } from '../../../../../packages/ui/motion/confetti-burst.ts';
 import { FLY, flyPlan, flyTracks } from '../../../../../packages/ui/motion/fly-path.ts';
 import { cardColumns, cardPicture, unbrokenHyphens } from '../../../../../packages/ui/components/choice-cards.ts';
 import { clampValue, stepValue, stepperLook } from '../../../../../packages/ui/components/quantity-stepper.ts';
@@ -188,6 +189,14 @@ test('ChoiceCards: the grid follows the count (the user, 4 Dec): 2 side by side,
   assert.deepEqual([1, 2, 3, 4, 5, 7].map(cardPicture), ['l', 'l', 's', 'm', 's', 's'], '96 px for two, 80 for 2 × 2, 72 in rows of three');
   assert.equal(unbrokenHyphens('Coca-Cola Zero'), 'Coca\u2011Cola Zero', 'a name never breaks after its hyphen');
   assert.equal(unbrokenHyphens('Nestea'), 'Nestea');
+});
+
+test('confetti: a colour the canvas normalised to #rrggbb is taken as it is; anything else is left out', () => {
+  assert.equal(hexOf('#ffc531'), '#ffc531');
+  assert.equal(hexOf('#663399'), '#663399', 'a name (rebeccapurple) comes back from the canvas as a hex');
+  assert.equal(hexOf('oklch(0.7 0.15 60)'), null, 'a wide-gamut colour comes back as written');
+  assert.equal(hexOf('rgba(1, 2, 3, 0.5)'), null, 'a colour with alpha');
+  assert.equal(hexOf(''), null);
 });
 
 test('NumberDisc: square by its face, never by aspect-ratio on the size container (5 Dec: exponential layout in the Order page\'s grids)', () => {

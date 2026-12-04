@@ -72,24 +72,29 @@ function makeLayer(host: Element): Layer {
   return { canvas, fire };
 }
 
-/** A colour the canvas understands (`#rrggbb`), whatever syntax the custom property holds (oklch, a hex, a name). */
-function hexOf(value: string, probe: CanvasRenderingContext2D): string | null {
-  probe.clearRect(0, 0, 1, 1);
-  probe.fillStyle = '#000';
-  probe.fillStyle = value;
-  probe.fillRect(0, 0, 1, 1);
-  const [r = 0, g = 0, b = 0, a = 0] = probe.getImageData(0, 0, 1, 1).data;
-  if (a === 0) return null;
-  return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+/**
+ * A colour canvas-confetti can take (`#rrggbb`), from a 2D context's `fillStyle` after it was given the custom property's
+ * value: the canvas normalises any sRGB syntax (a hex, a name, rgb(), hsl()) to `#rrggbb`. Anything else it hands back
+ * as written (oklch(), a colour with alpha): null, left out (the palette's tokens are hex, tokens.css). Pure.
+ */
+export function hexOf(normalised: string): string | null {
+  return /^#[0-9a-f]{6}$/u.test(normalised) ? normalised : null;
 }
 
+/**
+ * The palette's colours. Through the context's `fillStyle`, never by drawing a pixel and reading it back: the first
+ * getImageData of a page warms the canvas's raster path, 27 ms at 4x CPU, in the frame the burst starts (5 Dec).
+ */
 function paletteOf(from: Element, names: readonly string[]): string[] {
-  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const probe = document.createElement('canvas').getContext('2d');
   if (probe === null) return [];
   const style = getComputedStyle(from);
   return names.flatMap((name) => {
     const value = style.getPropertyValue(name).trim();
-    const hex = value === '' ? null : hexOf(value, probe);
+    if (value === '') return [];
+    probe.fillStyle = '#000';
+    probe.fillStyle = value;
+    const hex = hexOf(String(probe.fillStyle));
     return hex === null ? [] : [hex];
   });
 }

@@ -64,6 +64,8 @@
       root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: motionToken(root, '--ease-out', 'ease-out') });
       return;
     }
+    // The confetti's module loads while the digits spin, so the slam's frame only fires it.
+    const confetti = import('../motion/confetti-burst.ts');
     const chars = Array.from(text);
     strips = chars.map((c, i) => spinStrip(c, REVEAL.steps + 2 * i));
     await tick();
@@ -87,7 +89,7 @@
     const landed = (chars.length - 1) * REVEAL.stagger + REVEAL.spin;
     running.push(root.animate([{ scale: 1.12 }, { scale: 1 }], { duration: REVEAL.slam, delay: landed, easing: bounce }));
     // The slam: the confetti bursts out of the disc over the whole screen, and flies on by itself.
-    const burst = setTimeout(() => void import('../motion/confetti-burst.ts').then(({ burstFrom }) => burstFrom(root, 'big')), landed);
+    const burst = setTimeout(() => void confetti.then(({ burstFrom }) => burstFrom(root, 'big')), landed);
     const done = setTimeout(() => {
       strips = null;
     }, landed + REVEAL.slam);
