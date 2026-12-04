@@ -151,7 +151,7 @@ A transition the presenters hold open on purpose. The current song keeps playing
 _Avoid_: Stall, freeze
 
 **Repeat**:
-A song or track left playing plays to its real end, then starts again from its beginning, for as long as nobody moves on, like a music player on repeat: in Aguanta, Parlem, a pad's hold, manual advance, after Enrere or the safety net, in the Check's reveals, a Line's Celebration, a Suspense that runs long, and the fail songs that aren't game tracks. Its seam is a trimmed restart: cut once the ending gets quiet, then a 0.15 s crossfade into where the song's sound starts (D456).
+A song or track left playing plays to its real end, then starts again from its beginning, for as long as nobody moves on, like a music player on repeat: in Aguanta, Parlem, a pad's hold, manual advance, after Enrere or the safety net, in the Check's reveals, a Line's Celebration, a Suspense that runs long, and a fail, celebration or intro track marked `{"repeat": true}` (D458). Its seam is a trimmed restart: the cut is where the ending gets quiet (the end of the last 0.25 s window within 12 dB of the song's best-hook level), then an equal-power 0.15 s crossfade into where the song's sound starts (its first 10 ms window within 40 dB of that level) (D456).
 _Avoid_: Loop, phrase loop, stay loop (no part of a song is looped any more), restart, replay
 
 **Seam**:
@@ -159,7 +159,7 @@ Where a Repeat or a Game loop jumps back to its start.
 _Avoid_: Loop point, splice
 
 **Game loop**:
-A game track's own loop, as the game plays it: its intro once, then its body again and again, marked by the prep. Only the game tracks have one: Grand Prix - Low Place (a fail song), Grand Prix - 1st Place («Victòria») and a round's intro track, Parasail Minigame (D458).
+A game track's own loop, as the game plays it: its intro once, then its body again and again, marked by the prep (tools/prep/hold.py). Every fail, celebration or intro track plays its prepared loop unless it is marked `{"repeat": true}` beside it, since the prep can't tell game music from other music: today the game tracks Grand Prix - Low Place (a fail song), Grand Prix - 1st Place («Victòria») and Parasail Minigame (a round's intro) play their game loop (D458).
 _Avoid_: Track loop, Hold loop, bar loop
 
 ### The drum
@@ -244,7 +244,7 @@ A break the presenters can start at any time: no song lands, the Pausa music pla
 _Avoid_: Break, interval (for this)
 
 **Hold music**:
-The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, a round's intro track. The game tracks play their Game loop; the other fail songs Repeat (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
+The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, a round's intro track. The game tracks play their Game loop; a track marked `{"repeat": true}` (the fail songs «Windows» and «Directed by Robert B. Weide») Repeats whole (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
 _Avoid_: Background music, bed
 
 **Phase**:

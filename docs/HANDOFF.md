@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D503**, **U302**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D508**, **U302**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -21,7 +21,17 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (30 Nov, late afternoon): 0.1.9 out; the canvas updated; Workers Paid
+## Now (4 Dec, ~4 am): the questions page's answers pushed, deployed and in 0.1.11
+
+- **The batch:** the user's answers to the questions page of 3 Dec (D453–D476) and the combined verify's fixes (D503–D505), plus «Logos i imatges» (D506) and the circular tab icon (D507): the 35 commits in `043108d2..64128475` but 46cb8798 (another session's voices file), then 5132cd38 (the plan file after Pàdel Indians' sticker upload, D462). Docs: 9dbfb0cd, 1821bb7e and this pass.
+- **Cloud:** `6a7c5c9d-e658-442b-9154-f651f00c6d88` from 64128475 (about 02:56 UTC), «carried 46 files», verify-live 4/4. Rollback: `npx wrangler rollback` to `2b1370c0`. The plan uploaded at 02:01 UTC (only Pàdel Indians' logo path; backup data/link/backups/quina.barrakudesbegur.org-plan-20261204T020152Z.json). R2: `media push --repertoire 2026`, 12 blobs (22.0 MB) and manifests/2026.json (2874 files).
+- **Mac app:** mac-v0.1.11 tagged on 64128475; release run 47248158019 was in progress when this was written: check it succeeded and that /mac/ redirects to 0.1.11.
+- **Gate:** root `npm test` (show 1567, cloud 392 + 126 vitest, tools 34, ordering 148, lint clean), Mac 184 (183 + 1 skipped), `npm run test:e2e` 3 passed, 1 skipped (show.spec.ts:168 passed), the combined verify of 0df50a9f.
+- **Tell the user (defaults taken, "defaults ok" on 4 Dec):** the laptop's → key and the clicker never press another console's pad; Parlem's time also restarts after a discarded «Revisió manual»; voice cues wait under the scenes' Parlem; the pad's 15 s / 45 s timings; the auto-advance switch is «Avança sol»; a fresh laptop offline can only start round 1 (between rounds the resume box points to the cloud take-over); future fail, celebration or intro tracks play whole only when marked `{"repeat": true}`; «Auto» picked mid-round resets the round's target; a missing JPEG XL is an AVÍS, a missing PNG a FALLA.
+- **Open follow-ups:** watch for a phantom Aguanta (the verify saw one at 12:54, low confidence); the doors' music after Pausa ducked, by ear; the claim pad's purple Aguanta ring on the compact strip, on a real tablet; a Line's Celebration buffer is about 77 MB while it plays; the node-audio tests "F18: after Back after it…" and "F18: after a Celebration…" fail on the base too; the laptop's keys are listed twice (Admin's cheat sheet and the console's showKeys); optionally copy Pàdel Indians' new sticker into temp/logos-2026/.
+- **Next:** the user's next test game ("i will do a test game tomorrow with another round of things to fix", said about 1 am on 4 Dec), then their fixes. Also open: the canvas («Quina Musical look») isn't updated for this batch yet (D236: code, mockups and DS together; the DS page is); boards to add or change: the console's one-line strip, Break without tabs with «Ritme», the upright header's Drift pill, «Ritme» with «Auto», the phone's Break page and install pill, the projector's return after a failed Check. Next free **D508**, **U302**.
+
+## Before (30 Nov, late afternoon): 0.1.9 out; the canvas updated; Workers Paid
 
 The user's notes F1–F77 are all built (docs/whats-left.md §14), and 0.1.8's combined verify's findings went out in 0.1.9. Nobody has listened to any of it, or seen it on the real tablet, projector or phones.
 - **0.1.9 = ec690e0c**, released and deployed (whats-left §14 has the shas): a stalled audio clock restarts the sound after 15 s and the show 10 s later, and E8 and the consoles' alert speak for the Mac app (D443); a restart after a Check's last cue comes back to «Celebrem!» or the Check's end, and a victory track's own fanfare never plays twice (D444); no round after the night (D445); the picks' focus ring and the upright header's times. C1's leftovers are closed: protocol.md's gaps (4ea39309), ANIMATIONS.md's ring-spin-ahead (7b7e4018), `autoAdvanceFinal` removed (e7b339cc; D387), the e2e's teardown (eb8eaf5e). Gate at ec690e0c: show 620 + 1305, cloud 284, tools 34, ordering 76, Mac 179, the e2e, lint clean; CI green (run 46428022742). Its combined verify (on 37d4e40b) found no blocker; its should-fix (a restored Celebration's «Victòria») and the «baixa» nit went in before the tag. Tagged mac-v0.1.9; release run 46431941108 published the dmg and appcast. The cloud went first (46155dc4 from ec690e0c, rollback e056e864), as e7b339cc's deploy order asks, so /mac/ pointed at mac-v0.1.9 for a few minutes before its release existed.
