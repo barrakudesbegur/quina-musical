@@ -70,7 +70,7 @@
   {/if}
   {#if !locked}
     {#if line.items.length}
-      <ul class="prize-bundle__rows">
+      <ul class="prize-bundle__rows" style:--prize-badge-slot="{PHONE_STICKERS.rowMaxWidth}px">
         {#each line.items as prize, i (i)}
           <li class="prize-bundle__item prize-bundle__row">
             {@render badge(prize)}

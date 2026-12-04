@@ -206,19 +206,14 @@
 }
 
 /* ---- the badge: the sponsor's sticker in this drawer's sizes, or the club's logo on a paper disc --------------- */
+/* One slot for every row, as wide as the widest sticker may be (PHONE_STICKERS.rowMaxWidth, set by PrizeBundle as
+   --prize-badge-slot), the badge centred in it: every prize's name starts at the same x, whatever the logo's shape. */
 .prize-bundle__badge {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: var(--prize-badge-slot, 7rem);
   font-size: 0.875rem;
-}
-
-/* The sponsor's sticker (D343 (c)) or its name plate: its own size (the phone's one zoom, SponsorSticker). */
-.prize-bundle__badge:is([data-badge='sticker'], [data-badge='name']) {
-  width: auto;
-  height: auto;
 }
 
 .prize-bundle__badge .sponsor-sticker {
@@ -228,8 +223,8 @@
 /* Barrakudes's ink logo on paper, die-cut round as a sticker is (its rim and drop). */
 .prize-bundle__club {
   box-sizing: border-box;
-  width: 100%;
-  height: 100%;
+  width: 2.5rem;
+  height: 2.5rem;
   padding: 0.125rem;
   border: 2px solid var(--color-line);
   border-radius: 50%;
