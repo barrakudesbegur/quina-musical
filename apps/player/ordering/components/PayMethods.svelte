@@ -5,16 +5,21 @@
   // includes an icon or logo, you must use the Apple Pay mark graphic"; Google: "Use only the Google Pay mark that's
   // provided"), then «Targeta» and «En rebre-ho» with their line icons, as Stripe's own Payment Element lays its
   // methods out in tabs. Only the methods known to work are drawn: a wallet that doesn't work here leaves no trace (the
-  // user, 4 Dec: "the user should nt event know it is an option if he doesnt get it"), and one still answering isn't
-  // drawn until it says yes (`method-in`). Under the card minimum the wallets don't show (Apple: "Don't … make it
+  // user, 4 Dec: "the user should nt event know it is an option if he doesnt get it"). The row is drawn once, when every
+  // wallet has answered (`method-in`): until then it holds its place, its known cards there but unseen, so no card
+  // pushes in later and the page below never moves (5 s at most: then it shows what it knows, and a late wallet still
+  // joins). Under the card minimum the wallets don't show (Apple: "Don't … make it
   // appear unavailable") and «Targeta» is disabled. One quiet line under the row says what the pick or a disabled card
   // needs saying («Pagues en efectiu o amb targeta quan t'ho donin.», «Ja en tens una per pagar»).
   import ChoiceCards, { type ChoiceCard } from '../../../../packages/ui/components/ChoiceCards.svelte';
   import { methodLabel, offeredMethods, type PayChoice, type PayMethod, type WalletAvailability } from '../logic/pay-method.ts';
+  import { WALLET_WAIT_MS } from '../pay/flow.svelte.ts';
   import { O } from '../strings.ts';
 
   interface Props {
     wallets: WalletAvailability;
+    /** Every wallet has answered, or none can (logic/pay-method.ts `walletsSettled`): the row can be drawn. */
+    settled: boolean;
     /** The card shown picked (null: none yet: the wallets still answering). */
     picked: PayChoice | null;
     /** Paying now is under the card minimum: «Targeta» disabled with this reason, and no wallet shown. */
@@ -27,7 +32,7 @@
     onpick: (choice: PayChoice) => void;
   }
 
-  let { wallets, picked, minimumNote, later, now, labelledby, onpick }: Props = $props();
+  let { wallets, settled, picked, minimumNote, later, now, labelledby, onpick }: Props = $props();
 
   const LOGOS = {
     applePay: { src: new URL('../assets/apple-pay-mark.svg', import.meta.url).href, width: 165.52, height: 105.97 },
@@ -56,11 +61,24 @@
     return cards;
   });
 
+  // The row waits for the wallets only while they could show (paying now, over the minimum), and never longer than the
+  // flow waits for an element that doesn't answer.
+  let waitedOut = $state(false);
+  const waiting = $derived(now && minimumNote === null && !settled);
+  $effect(() => {
+    if (!waiting) return;
+    const off = setTimeout(() => (waitedOut = true), WALLET_WAIT_MS);
+    return () => {
+      clearTimeout(off);
+    };
+  });
+  const held = $derived(waiting && !waitedOut);
+
   /** The quiet line under the row: a disabled card's reason first, else what the pick means. */
   const caption = $derived(minimumNote ?? later?.note ?? (picked === 'later' ? O.payLaterSub : null));
 </script>
 
-<div class="pay-methods" data-testid="pay-methods">
+<div class="pay-methods" data-testid="pay-methods" data-held={held || undefined} aria-busy={held || undefined} inert={held}>
   <ChoiceCards
     {options}
     value={picked === null ? [] : [picked]}
@@ -82,6 +100,23 @@
     .pay-methods {
       display: grid;
       gap: var(--space-2);
+    }
+
+    /* method-in: held, the row keeps its place unseen; drawn, it comes in at once (a fade in full motion). */
+    .pay-methods[data-held] {
+      visibility: hidden;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.player[data-motion='full']) .pay-methods:not([data-held]) {
+        animation: pay-methods-in 160ms var(--ease-out);
+      }
+    }
+
+    @keyframes pay-methods-in {
+      from {
+        opacity: 0;
+      }
     }
 
     /* The marks keep their own colours; on the picked gold they still read (both marks are outlined, made for any

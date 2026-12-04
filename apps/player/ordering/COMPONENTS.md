@@ -353,7 +353,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 | Component | What it is | Built from |
 |---|---|---|
 | `AdultsMark.svelte` (4 Dec) | The «no one under eighteen» sign: comandes's drawing (packages/ui/icons/sign-18.svg), `s` 20 / `m` 28 px, named «Només per a majors d'edat» (decorative beside the Menú's note); replaced the «+18» chip | an `<img>` |
-| `PayMethods.svelte` (4 Dec, replaced `PayMethodCards`) | «Com pagues?»: one row of cards (only the wallets that said they work, «Targeta», «En rebre-ho»; a wallet that doesn't work leaves no trace), the caption under it | `ChoiceCards` (`row`) |
+| `PayMethods.svelte` (4 Dec, replaced `PayMethodCards`) | «Com pagues?»: one row of cards (only the wallets that said they work, «Targeta», «En rebre-ho»; a wallet that doesn't work leaves no trace), drawn once every wallet has answered (`settled`; its place held unseen until then, 5 s at most), the caption under it | `ChoiceCards` (`row`) |
 | `SaleInfoLink.svelte` (4 Dec) | «Qui ven i condicions» under the Cistella's total and over an order's «Paga» | `TextLink` (`info-circle`) |
 | `LegalDrawer.svelte` (4 Dec, replaced `LegalLines`) | comandes's legal texts (`GET …/legal`) as their blocks: headings, paragraphs (a `note` muted), lists, the seller's facts; `https:` links leave the app | `Drawer`, `Notice`, `Button` |
 | `BarCorner.svelte` | The right corner with its badge: only the cart's count (the user, 3 Dec: the pill owns the orders) | `CornerButton` |

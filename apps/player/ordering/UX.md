@@ -612,9 +612,9 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   apple pay, card… each method has its button»):
   - **Apple Pay** and **Google Pay**, each with the brand's own mark (Apple's and Google's artwork, unaltered, in
     `assets/`) and name, sub «Pagues ara», shown only where its own Express Checkout Element says it works on this
-    phone (§ 7.1). Until both have answered (normally a fraction of a second: Stripe.js is preloaded), a still card
-    keeps the first one's place; the wallet's card fades in there (`method-in`), or the still card folds away when no
-    wallet works here.
+    phone (§ 7.1). Until both have answered (normally a fraction of a second: Stripe.js is preloaded), the row holds
+    its place unseen and is then drawn once with every method that works (`method-in`, 4 Dec fix round), so no card
+    pushes in later; after 5 s it shows what it knows, and a wallet that says yes later still joins.
   - **Targeta** (the card icon), sub «Pagues ara»: always, while the event takes card payments. Picked, the card form
     («Dades de la targeta») opens under the list (`card-form-in`).
   - **En rebre-ho** (the hand), sub «En efectiu o amb targeta»: only when the event allows unpaid orders; disabled

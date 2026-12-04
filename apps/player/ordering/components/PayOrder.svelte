@@ -12,7 +12,7 @@
   import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { payAction, payTroubleText } from '../logic/checkout.ts';
-  import { shownMethod, type PayChoice } from '../logic/pay-method.ts';
+  import { shownMethod, walletsSettled, type PayChoice } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
   import type { OrderingHost } from '../screens/types.ts';
@@ -97,7 +97,7 @@
 <div class="pay-order" data-testid="pay-order">
   <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.choice-cards__card'} inert={flow.phase.kind === 'working'}>
     <SectionTitle id="{uid}-pay" label={O.payTitle} />
-    <PayMethods wallets={flow.wallets} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
+    <PayMethods wallets={flow.wallets} settled={walletsSettled(flow.wallets, flow.stripeState)} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
     <PayTrouble text={payTroubleText(flow.stripeState, flow.failure)} />
     <SaleInfoLink onopen={onlegal} />
   </section>

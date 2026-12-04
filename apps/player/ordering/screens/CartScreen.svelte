@@ -71,7 +71,7 @@
     type PayRefusals,
   } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
-  import { shownMethod, type PayChoice } from '../logic/pay-method.ts';
+  import { shownMethod, walletsSettled, type PayChoice } from '../logic/pay-method.ts';
   import type { OrderRefusal } from '../logic/place.ts';
   import type { PlaceInput } from '../model.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
@@ -564,6 +564,7 @@
       <div class="cart-screen__pay" use:tick={'.choice-cards__card'} inert={working}>
         <PayMethods
           wallets={flow.wallets}
+          settled={walletsSettled(flow.wallets, flow.stripeState)}
           picked={unpaid !== null || payment === 'payNow' ? method : payment === 'atHandover' ? 'later' : null}
           minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
           later={options.later && unpaid === null ? { note: options.laterBlock === null ? null : laterBlockText(options.laterBlock) } : null}

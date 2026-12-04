@@ -4,6 +4,7 @@
 // where it works, else Google Pay, else the card (Apple's HIG: "Make Apple Pay the primary payment option when
 // credentials are available"; Google: "Make Google Pay the primary payment option").
 import { O } from '../strings.ts';
+import type { StripeState } from './checkout.ts';
 
 /** A wallet Stripe's Express Checkout Element can offer here, in the default's order (Apple Pay first). */
 export type WalletKind = 'applePay' | 'googlePay';
@@ -40,6 +41,17 @@ export type ReadyMethods = Readonly<Partial<Record<string, boolean>>> | undefine
 /** One wallet's element said it at `ready`: that wallet could show here, or not. */
 export function availabilityFromReady(kind: WalletKind, methods: ReadyMethods): Availability {
   return methods?.[kind] === true ? 'yes' : 'no';
+}
+
+/**
+ * «Com pagues?» can be drawn: every wallet has said whether it works here, or no wallet can (Stripe off or failed). Until
+ * then the row holds its place, drawn once with every method that works instead of reflowing as each wallet joins
+ * (4 Dec: in the realistic test the row showed «Targeta» and «En rebre-ho», then Google Pay pushed in, then Apple Pay,
+ * and the row grew).
+ */
+export function walletsSettled(wallets: WalletAvailability, stripe: StripeState): boolean {
+  if (stripe === 'off' || stripe === 'failed') return true;
+  return WALLET_KINDS.every((kind) => wallets[kind] !== 'unknown');
 }
 
 /** «Com pagues?»'s pay-now options: each wallet that works here, in the default's order, then the card (always). */

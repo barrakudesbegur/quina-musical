@@ -14,6 +14,7 @@ import {
   methodLabel,
   offeredMethods,
   shownMethod,
+  walletsSettled,
   type WalletAvailability,
 } from '../../../../../player/ordering/logic/pay-method.ts';
 
@@ -75,4 +76,15 @@ test('a remembered pick (D500): a method, and nothing else', () => {
   for (const other of ['payNow', 'atHandover', 'link', '', null, undefined, 1]) assert.equal(isPayMethod(other), false, String(other));
   // The phone's last pick on another browser: Google Pay remembered, only the card here → the card.
   assert.equal(shownMethod('googlePay', av('no', 'no')), 'card');
+});
+
+test("«Com pagues?» is drawn once every wallet has answered, or when none can (Stripe off or failed)", () => {
+  assert.equal(walletsSettled(WALLETS_UNKNOWN, 'loading'), false, 'Stripe.js on its way');
+  assert.equal(walletsSettled(WALLETS_UNKNOWN, 'ready'), false, 'the elements still asking');
+  assert.equal(walletsSettled(av('no', 'unknown'), 'ready'), false, 'Google Pay could still push in');
+  assert.equal(walletsSettled(av('unknown', 'yes'), 'ready'), false, 'Apple Pay could still push in, first');
+  assert.equal(walletsSettled(av('yes', 'yes'), 'ready'), true);
+  assert.equal(walletsSettled(av('no', 'no'), 'ready'), true, 'no wallet here: the card and «En rebre-ho» at once');
+  assert.equal(walletsSettled(WALLETS_UNKNOWN, 'off'), true, 'no card payments: nothing to wait for');
+  assert.equal(walletsSettled(WALLETS_UNKNOWN, 'failed'), true, 'Stripe.js failed: «Targeta» alone');
 });
