@@ -1,22 +1,24 @@
 <script lang="ts">
   // Paying an order that awaits its payment (UX.md § 3.5, § 4.7: «Pendent de pagar» with «Paga · 14,00 €»), for agent
-  // H's Order page: «Com pagues?» with the Cistella's pay-now options (Apple Pay, Google Pay where they work, «Targeta»;
-  // the pick is the store's, shared with the Cistella), and the same pay area (PayArea: the picked wallet's button or
-  // ours, the card form, the legal lines, the failure), paying this order's balance through `createOnlinePayment`,
+  // H's Order page: «Com pagues?» with the Cistella's pay-now options (PayMethods' row: Apple Pay, Google Pay where they
+  // work, «Targeta»; the pick is the store's, shared with the Cistella), «Qui ven i condicions», and the same pay area
+  // (PayArea: the picked wallet's button with the amount, or ours, the card form, the failure), paying this order's
+  // balance through `createOnlinePayment`,
   // never placing another. Paid: «Pagada ✓» at once (the store's `paidHere`), the `paid` cue and buzz; the page follows the order.
-  // Mount it while the order is `awaitingPayment`: <PayOrder {store} {host} orderId={order.id} amountCents={order.money.balanceCents} />
+  // Mount it while the order is `awaitingPayment`:
+  // <PayOrder {store} {host} orderId={order.id} amountCents={order.money.balanceCents} onlegal={nav.openLegal} />
   import { untrack } from 'svelte';
-  import RadioCardGroup from '../../../../packages/ui/components/RadioCardGroup.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { payAction } from '../logic/checkout.ts';
-  import { shownMethod, type PayMethod } from '../logic/pay-method.ts';
+  import { shownMethod, type PayChoice } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
   import type { OrderingHost } from '../screens/types.ts';
   import { O } from '../strings.ts';
   import CardForm from './CardForm.svelte';
   import PayArea from './PayArea.svelte';
-  import PayMethodCards from './PayMethodCards.svelte';
+  import PayMethods from './PayMethods.svelte';
+  import SaleInfoLink from './SaleInfoLink.svelte';
 
   interface Props {
     store: OrderingStore;
@@ -24,9 +26,11 @@
     orderId: string;
     /** What the order still owes (`order.money.balanceCents`). */
     amountCents: number;
+    /** «Qui ven i condicions»: the legal texts over the drawer (the navigator's `openLegal`). */
+    onlegal: () => void;
   }
 
-  let { store, host, orderId, amountCents }: Props = $props();
+  let { store, host, orderId, amountCents, onlegal }: Props = $props();
   const uid = $props.id();
 
   const flow = new PayFlow({
@@ -74,7 +78,8 @@
   );
   const showCard = $derived(method === 'card');
 
-  function pickMethod(picked: PayMethod): void {
+  function pickMethod(picked: PayChoice): void {
+    if (picked === 'later') return;
     haptic('pick');
     store.setPayMethod(picked);
   }
@@ -87,17 +92,14 @@
 {/snippet}
 
 <div class="pay-order" data-testid="pay-order">
-  <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.radio-card'} inert={flow.phase.kind === 'working'}>
+  <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.choice-cards__card'} inert={flow.phase.kind === 'working'}>
     <h3 class="pay-order__heading" id="{uid}-pay">{O.payTitle}</h3>
-    <RadioCardGroup labelledby="{uid}-pay">
-      <PayMethodCards wallets={flow.wallets} picked={method} minimumNote={null} onpick={pickMethod} />
-    </RadioCardGroup>
+    <PayMethods wallets={flow.wallets} answers={flow.answers} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
+    <SaleInfoLink onopen={onlegal} />
   </section>
   <PayArea
     {flow}
     {action}
-    totalCents={flow.phase.kind === 'unpaid' ? flow.phase.amountCents : amountCents}
-    event={store.event}
     walletsWanted={true}
     letGo={false}
     resumed={0}
@@ -123,8 +125,11 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
-      /* The wallets' marks and the card's icon take one width, so the labels line up. */
-      --radio-card-icon-slot: 2.875rem;
+    }
+
+    .pay-order__methods :global(.sale-info) {
+      justify-self: start;
+      margin-inline-start: calc(-1 * var(--space-3));
     }
 
     /* As the Cistella's section headings: a small label in the text face. */

@@ -86,7 +86,6 @@
   let lineAt = $state(1);
   let lineRing = $state(false);
   /** The line under «A la barra» (D499): «Si no vens, te la portem …». */
-  let linePickup = $state(false);
   function ring(): void {
     lineRing = true;
     setTimeout(() => (lineRing = false), 1000);
@@ -96,7 +95,7 @@
 <section class="ds-gallery__section ds-ordering" aria-labelledby="comandes-map">
   <h2 id="comandes-map">Comandes · the table map</h2>
   <p class="ds-prose">
-    «La teva taula» and «On t’ho portem?» (apps/player/ordering/components/TablePicker.svelte) are built from these:
+    «La teva taula» and «On et trobem?» (apps/player/ordering/components/TablePicker.svelte) are built from these:
     B14 MapPicker drawing comandes’s venue map, B9 TextField with its check, a quiet TextLink, and E9 RollingText for
     the value behind the drawer. Tap, type and use the arrows: everything below is live.
   </p>
@@ -185,22 +184,22 @@
     {@render cell('one line: the old value rises out as the new one rises in (260 ms, 120 ms after the drawer starts to leave); a long place ends in an ellipsis', r1)}
     {#snippet r2()}
       <div class="ds-ordering__stack">
-        <DestinationLine text={LINES[lineAt % LINES.length] ?? ''} kicker={linePickup && lineAt % LINES.length !== 0 ? O.ifNotComing : null} empty={lineAt % LINES.length === 0} ring={lineRing} onopen={() => lineAt++} />
+        <p class="ds-ordering-map__title">{O.whereTitle}</p>
+        <DestinationLine text={LINES[lineAt % LINES.length] ?? ''} empty={lineAt % LINES.length === 0} ring={lineRing} onopen={() => lineAt++} />
         <div class="ds-ordering__buttons">
           <Button color="grey" size="xs" label="Canvia" onclick={() => lineAt++} />
           <Button color="grey" size="xs" label="Digues on ets (anella)" onclick={ring} />
-          <Button color="grey" size="xs" label={linePickup ? 'Te la portem' : 'A la barra'} onclick={() => (linePickup = !linePickup)} />
         </div>
       </div>
     {/snippet}
-    {@render cell('the location line (map-pin): a table, a typed place (two lines at most; the box always keeps two lines, so nothing under it moves), or «Tria on ets ›»; the missing pick’s red ring; under «A la barra», where a member brings it if the player doesn’t come (D499)', r2)}
+    {@render cell('the location line (map-pin) under its own title «On et trobem?» (4 Dec: no indent, the same under «Te la portem» and «A la barra»): a table, a typed place (two lines at most; the box always keeps two lines, so nothing under it moves), or «Tria on ets ›»; the missing pick’s red ring', r2)}
     {#snippet r3()}
       <div class="ds-ordering__stack">
-        <DestinationLine text={O.atTable('B3')} kicker={O.ifNotComing} label={O.ifNotComingTable('B3')} empty={false} ring={false} onopen={() => {}} />
-        <DestinationLine text="Al costat de l’escenari, vora la porta" kicker={O.ifNotComing} label={O.ifNotComingPlace('Al costat de l’escenari, vora la porta')} empty={false} ring={false} onopen={() => {}} />
+        <DestinationLine text={O.atTable('B3')} empty={false} ring={false} onopen={() => {}} />
+        <DestinationLine text="Al costat de l’escenari, vora la porta, a la dreta de tot" empty={false} ring={false} onopen={() => {}} />
       </div>
     {/snippet}
-    {@render cell('under «A la barra» (D499: every order says where the player is): «Si no vens, te la portem» quiet over the table or the typed place, named with the whole sentence; the line moves to the card picked (destination-move: «A la barra» glides by its height as it fades in there, 220 ms), so the page keeps its length', r3)}
+    {@render cell('a table, and a long typed place: two lines, then an ellipsis', r3)}
   </div>
 </section>
 
@@ -248,6 +247,15 @@
       inline-size: 100%;
       margin: 0;
       font-weight: 900;
+    }
+
+    .ds-ordering-map__title {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-strong);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
 
     .ds-ordering-map__value {

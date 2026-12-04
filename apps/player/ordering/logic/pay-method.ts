@@ -11,6 +11,8 @@ export const WALLET_KINDS: readonly WalletKind[] = ['applePay', 'googlePay'];
 
 /** How the player pays now: a wallet's sheet, or the card form. */
 export type PayMethod = WalletKind | 'card';
+/** A card of «Com pagues?»'s row: a way to pay now, or «En rebre-ho» (paying at the handover). */
+export type PayChoice = PayMethod | 'later';
 export const PAY_METHODS: readonly PayMethod[] = [...WALLET_KINDS, 'card'];
 
 /** A kept value that is a method (the phone remembers the pick, D500). */
@@ -30,6 +32,30 @@ export type ReportedMethods = Readonly<Partial<Record<string, { readonly availab
 /** One wallet's element reported: that wallet works here, or it doesn't. */
 export function availabilityFrom(kind: WalletKind, methods: ReportedMethods): Availability {
   return methods?.[kind]?.available === true ? 'yes' : 'no';
+}
+
+/** The methods an element's `ready` event says could show (`availablePaymentMethods`; undefined: none). */
+export type ReadyMethods = Readonly<Partial<Record<string, boolean>>> | undefined;
+
+/** One wallet's element said it at `ready`: that wallet could show here, or not. */
+export function availabilityFromReady(kind: WalletKind, methods: ReadyMethods): Availability {
+  return methods?.[kind] === true ? 'yes' : 'no';
+}
+
+/**
+ * What each wallet's element said on this phone, for the player to read when no wallet shows (D22, 4 Dec: the user
+ * saw none in the test): `yes`, `no`, or `silent` (no word within the wait); null while it hasn't said yet.
+ */
+export type WalletAnswer = 'yes' | 'no' | 'silent';
+export type WalletAnswers = Readonly<Record<WalletKind, WalletAnswer | null>>;
+export const NO_ANSWERS: WalletAnswers = Object.freeze({ applePay: null, googlePay: null });
+
+/** «Stripe diu: Apple Pay no, Google Pay sense resposta.», once both have answered; null before. */
+export function walletsSaid(answers: WalletAnswers): string | null {
+  const { applePay, googlePay } = answers;
+  if (applePay === null || googlePay === null) return null;
+  const word = (answer: WalletAnswer): string => (answer === 'yes' ? O.walletYes : answer === 'no' ? O.walletNo : O.walletSilent);
+  return O.payWhyStripe(word(applePay), word(googlePay));
 }
 
 /** «Com pagues?»'s pay-now options: each wallet that works here, in the default's order, then the card (always). */

@@ -7,13 +7,16 @@ import assert from 'node:assert/strict';
 import {
   WALLET_KINDS,
   WALLETS_UNKNOWN,
+  NO_ANSWERS,
   availabilityFrom,
+  availabilityFromReady,
   defaultMethod,
   isPayMethod,
   methodLabel,
   offeredMethods,
   shownMethod,
   walletPending,
+  walletsSaid,
   type WalletAvailability,
 } from '../../../../../player/ordering/logic/pay-method.ts';
 
@@ -26,6 +29,19 @@ test("a wallet's element reports: that wallet works here, or it doesn't (none re
   assert.equal(availabilityFrom('googlePay', undefined), 'no', 'no wallet at all: Stripe reports nothing');
   assert.equal(availabilityFrom('googlePay', null), 'no');
   assert.equal(availabilityFrom('googlePay', {}), 'no');
+});
+
+test("a wallet's element at `ready` (its `availablePaymentMethods`): the wallet could show, or not", () => {
+  assert.equal(availabilityFromReady('applePay', { applePay: true, googlePay: false }), 'yes');
+  assert.equal(availabilityFromReady('googlePay', { applePay: true, googlePay: false }), 'no');
+  assert.equal(availabilityFromReady('googlePay', undefined), 'no', 'nothing can show');
+});
+
+test('what Stripe said on this phone (D22): each wallet, once both have answered', () => {
+  assert.equal(walletsSaid(NO_ANSWERS), null);
+  assert.equal(walletsSaid({ applePay: 'no', googlePay: null }), null, 'Google Pay still to answer');
+  assert.equal(walletsSaid({ applePay: 'no', googlePay: 'no' }), 'Stripe diu: Apple Pay no, Google Pay no.');
+  assert.equal(walletsSaid({ applePay: 'silent', googlePay: 'yes' }), 'Stripe diu: Apple Pay sense resposta, Google Pay sí.');
 });
 
 test('the options: each wallet that works here, Apple Pay first, then the card, always', () => {

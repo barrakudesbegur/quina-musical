@@ -396,6 +396,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 
 ### 4.3 The bar drawer · Menú
 
+**4 Dec (the user's review of the test game):** no category chips ("we have few itens, so we dont need the shortcut pills at the top"); the «+18» chip is the «no one under eighteen» sign (AdultsMark, comandes's drawing, «Només per a majors d'edat»); a row with choices has the stepper's shape with › for + («›», «− n ›» in one configuration, «n ›» with several; logic/menu-rows.ts `rowControl`), not «Tria ▸»; the sublines of Clara and Palitos are gone from comandes's menu (the feature stays). Where this section says otherwise, this wins.
+
 ```
 ╭──────────────────────────────────────╮
 │ ━━━━                              ✕  │
@@ -465,6 +467,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 
 ### 4.4 The bar drawer · Product page
 
+**4 Dec (the user's pick (e)):** the groups are grids of picture cards (ChoiceCards: two side by side, three in a row, four as 2 × 2, five or more in rows of three with the last centred), one group open at a time on a product with two or more (a done group folds into one line with its pick's sticker and «Canvia»; a later one waits, «Primer tria l'alcohol»; `group-fold`); the quick picks are chips with the combination's sticker, and a pick folds every group; a sold-out product says so in a Notice note (not a strip, which cut the words). Where this section says otherwise, this wins.
+
 ```
 ╭──────────────────────────────────────╮
 │ ━━━━                           ‹  ✕  │
@@ -520,6 +524,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   «Ara no es ven» and the button disabled; offline: as normal (it only adds to the local cart).
 
 ### 4.5 The bar drawer · Cistella (cart and checkout)
+
+**4 Dec (the user's review of the test game), in page order:** each line has its name with the generic name faded under it («Estrella» / «Birra»), the total bigger, and ✎ beside the stepper (no «Canvia» link); under the lines «Total», «IVA inclòs» quieter, and «Qui ven i condicions» (a drawer with comandes's legal texts, `GET …/legal`); «Com t'ho donem?» is two cards side by side with stickers; «On et trobem?» holds the location line under both (no indent, no kicker); «Com et cridem? · opcional» reads as a section title; «Com pagues?» is one slim row of cards (the brands' marks, «Targeta», «En rebre-ho» with banknote-coin), a caption under it, and «Per què no surt Apple Pay ni Google Pay?» when no wallet works here. The footer is only the button, over a fade, never scrolling: its label always says the amount (blocked: why, with the action and amount under it; a wallet: the amount beside Stripe's button), but once the order is on its way. A wrong card scrolls to the card form and focuses it (`card-fix`). Where this section says otherwise, this wins.
 
 ```
 ╭──────────────────────────────────────╮
@@ -1278,6 +1284,8 @@ number and «Rebuda» follow from comandes. The `paid` cue and its buzz play at 
 
 ## 8. The legal lines before paying
 
+**4 Dec:** they moved behind «Qui ven i condicions» (a drawer over the bar drawer, comandes's `GET …/legal`, c84b762: who sells and the terms, then privacy, as comandes's blocks; only what comandes returns shows). The text below describes the footer they replaced.
+
 Required by comandes's screens.md (› Customer app › Before paying). They sit in the Cistella's footer, right above the
 pay area, so they're on screen at the moment of paying, in the body's small type (13 px, `--color-text-muted` on the
 sheet, contrast at least 4.5:1):
@@ -1540,15 +1548,14 @@ label, `{x}` an amount.
 | `reorder` | Repeteix | The reorder strip; a past order |
 | `reorderAgain` | Torna a demanar | An expired or cancelled order |
 | `reorderPartial` | Alguna cosa ja no hi és. | A Notice when a reorder skipped lines |
-| `categoriesLabel` | Categories | The category chips' group name |
-| `adults` | +18 · No venem alcohol a menors. | Under the first alcohol section |
-| `chip18` | +18 | An alcohol entry's chip: its menu row, its product page, its lines on the Order page |
+| `adults` | No venem alcohol a menors. | Under the first alcohol section, after the «18» sign (4 Dec) |
+| `adultsOnly` | Només per a majors d'edat | The «no one under eighteen» sign's name (AdultsMark: comandes's drawing; replaced the «+18» chip, 4 Dec): its menu row, its product page, its lines on the Order page |
 | `from(x)` | des de {x} | A row's price when choices change it |
 | `soldOut` | Esgotat | A row's or option's chip |
 | `left(c)` | Queden {c} | A limited row's chip; a variant's or an option's chip on the product page (comandes's own words) |
 | `unavailable` | Ara no es ven | An unavailable row without a reason |
 | `cardBackSoon` | Es torna a vendre quan s'acabi la quina. | The note under a card entry «Durant la quina», on tap |
-| `choose` | Tria | A row that needs choices |
+| `choose` | Tria | Before the name in a row's › name («Tria Refresc»: 4 Dec, the stepper's › replaced «Tria ▸») |
 | `addLabel(name)` | Afegir {name} | «+»'s name |
 | `lessLabel(name)` | Treure {name} | The stepper's − |
 | `moreLabel(name)` | Afegir {name} | The stepper's + (the same words as «+»: one more of it) |
@@ -1570,6 +1577,8 @@ label, `{x}` an amount.
 | `pickAtLeast(m)` | tria'n almenys {m} | min ≥ 1, max > 1 or none |
 | `optional` | opcional | min 0 |
 | `pickFirst` | Tria'n un primer | The missing group's ring note |
+| `pickBefore(name)` | Primer tria l'{name} · Primer tria a dalt | A group waiting for the one above (4 Dec, one group at a time): «l'» before a noun starting with a vowel, else «a dalt» |
+| `changePick(group, names)` | {group}: {names}. Canvia-ho | A folded group's line, its name for screen readers |
 | `noteLabel` | Nota per a la barra | The note field |
 | `notePlaceholder` | Per exemple: sense gel | Its placeholder |
 | `qty` | Quantitat | The quantity row |
@@ -1586,33 +1595,32 @@ label, `{x}` an amount.
 | `cartEmpty` | La cistella és buida | Empty |
 | `cartEmptyHint` | Tria alguna cosa del menú. | Empty |
 | `seeMenu` | Veure el menú | Empty; Comandes empty |
-| `edit` | Canvia | A line with choices |
+| `edit` | Canvia | A folded group's line; the destination line, beside the chevron |
+| `editLabel(name)` | Canvia {name} | A Cistella line's ✎ (4 Dec: replaced the «Canvia» link) |
 | `handoverTitle` | Com t'ho donem? | Section |
-| `deliver` | Te la portem | RadioCard (Q12's (a)) |
+| `deliver` | Te la portem | Its card, with the waiter's sticker (4 Dec) |
 | `atTable(t)` | A la taula {t} | Its destination line, a table saved |
 | `pickWhere` | Tria on ets | Its destination line, nowhere saved |
-| `edit` | Canvia | Its destination line, beside the chevron |
-| `atBar` | A la barra | RadioCard |
-| `atBarSub` | Et cridem pel número | Its sub |
-| `ifNotComingTable(t)` | Si no vens, te la portem a la taula {t} | The location line under «A la barra» (D499) |
-| `ifNotComingPlace(place)` | Si no vens, te la portem: {place} | The same, a typed place |
-| `ifNotComing` | Si no vens, te la portem | The line's kicker over the table or place (the two above are its name) |
+| `atBar` | A la barra | Its card, with the counter's sticker (4 Dec) |
+| `whereTitle` | On et trobem? | The location line's section, whichever card (4 Dec: replaced the kicker «Si no vens, te la portem»); the table map's title from the Cistella (was «On t'ho portem?») |
 | `placeNeeded` | Digues on ets | The order button with nowhere saved («Te la portem» and «A la barra» alike, D499) |
 | `nameTitle` | Com et cridem? | Section |
-| `nameOptional` | opcional | Beside it |
+| `nameOptional` | opcional | After it, quiet: «Com et cridem? · opcional», the label in the sections' caps (4 Dec) |
 | `namePlaceholder` | El teu nom | The field |
 | `payTitle` | Com pagues? | Section |
-| — | Apple Pay · Google Pay | RadioCards, with the brands' marks: their names in English, as both brands require (logic/pay-method.ts) |
-| `payCard` | Targeta | RadioCard |
-| `payNowSub` | Pagues ara | The sub of Apple Pay, Google Pay and «Targeta» |
-| `payLater` | En rebre-ho | RadioCard |
-| `payLaterSub` | En efectiu o amb targeta | Its sub |
+| — | Apple Pay · Google Pay | Cards in the row with the brands' marks only (their names for screen readers, in English as both brands require) |
+| `payCard` | Targeta | Its card (card-pay) |
+| `payLater` | En rebre-ho | Its card (banknote-coin, 4 Dec) |
+| `payLaterSub` | Pagues en efectiu o amb targeta quan t'ho donin. | The caption under the row while it's picked |
+| `payWhy` | Per què no surt Apple Pay ni Google Pay? | Under the row when no wallet works here (D22) |
+| `payWhyText` | Apple Pay surt a Safari amb una targeta a la Cartera de l'iPhone; Google Pay, a Chrome amb una targeta desada a Google. Si en aquest navegador no hi són, pots pagar amb targeta. | Its text |
+| `payWhyStripe(a, g)` · `walletYes` · `walletNo` · `walletSilent` | Stripe diu: Apple Pay {a}, Google Pay {g}. · sí · no · sense resposta | What each wallet's element said on this phone |
 | `payLaterBusy` | Ja en tens una per pagar | Disabled reason |
 | `payLaterOver(x)` | Passa de {x}: paga-la ara | Disabled reason |
 | `cardTitle` | Dades de la targeta | The card form's label |
 | `stripeNote` | El pagament el fa Stripe. No guardem la targeta. | Under the card form |
-| `total` | Total | The footer |
-| `vatIncluded` | IVA inclòs | Beside «Total» |
+| `total` | Total | Under the lines (4 Dec: no longer in the footer) |
+| `vatIncluded` | IVA inclòs | Under «Total», quieter |
 | `orderPay(x)` | Demana i paga {x} | Pay now |
 | `orderLater(x)` | Demana · {x} | Pay at handover |
 | `orderLaterSub` | Pagues en rebre-ho | Its sub |
@@ -1628,12 +1636,10 @@ label, `{x}` an amount.
 
 | Key | Catalan | Where |
 |---|---|---|
-| `seller(name)` | Ven {name} | The footer (the name from the event's info) |
-| `sellerFull(name, nif, town)` | Ven {name} · NIF {nif} · {town} | The «Qui ven» Dialog's first line |
-| `whoSells` | Qui ven | The link to the full identity |
-| `noWithdrawal` | Sense dret de desistiment: és per consumir ara. | The body's legal line |
-| `noWithdrawalShort` | Sense dret de desistiment | The footer's short line |
-| `privacy` | Privadesa | The privacy link |
+| `saleInfo` | Qui ven i condicions | The link under the Cistella's total and an order's «Paga» (info-circle; 4 Dec: the footer's legal lines and the «Qui ven» Dialog went) |
+| `legalTitle` | Condicions | Its drawer's title (the documents keep comandes's titles, «Qui ven», «Privadesa») |
+| `legalLoading` · `legalError` | Carregant… · No s'han pogut carregar les condicions. | The drawer's states |
+| `opensOutside` | (s'obre fora de l'app) | An `https:` link's words for screen readers |
 
 ### 13.6 Refusals and errors
 

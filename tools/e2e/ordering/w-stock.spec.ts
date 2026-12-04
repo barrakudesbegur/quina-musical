@@ -82,24 +82,27 @@ test.describe('shared stock and quick picks (agent W)', () => {
         await openMenu(page);
         await openProduct(page, 'Combinat');
         const quick = page.getByTestId('product-quick');
-        await expect(quick.getByRole('radio')).toHaveText(['Gintònic', 'Roncola', 'Vodka amb llimona', 'Whisky-cola']);
+        await expect(quick.getByRole('radio')).toHaveText(['Gintònic', 'Roncola', 'Vodka llimona', 'Whisky-cola']);
         await expect(quick.getByRole('radio', { checked: true })).toHaveCount(0);
         await expect(add(page)).toBeDisabled();
         await shot(page, 'a1-quick-picks');
         await quick.getByRole('radio', { name: 'Roncola' }).click();
-        await expect(product(page).getByRole('radio', { name: 'Rom', exact: true })).toBeChecked();
-        await expect(product(page).getByRole('radio', { name: 'Coca-Cola', exact: true })).toBeChecked();
+        // Both groups picked and folded into their lines (the user's (e), 4 Dec).
+        await expect(product(page).getByRole('button', { name: 'Alcohol: Rom. Canvia-ho' })).toBeVisible();
+        await expect(product(page).getByRole('button', { name: 'Amb què?: Coca-Cola. Canvia-ho' })).toBeVisible();
         await expect(quick.getByRole('radio', { name: 'Roncola' })).toBeChecked();
         await expect(sticker(page)).toHaveAttribute('src', /combination-combinat-rom-coca-cola/u);
         await expect(add(page)).toBeEnabled();
         await expect(add(page)).toHaveAccessibleName(`Afegeix · ${euro(500)}`);
         await page.waitForTimeout(600);
         await shot(page, 'a2-roncola');
+        await product(page).getByRole('button', { name: 'Amb què?: Coca-Cola. Canvia-ho' }).click();
+        await expect(product(page).getByRole('radio', { name: 'Coca-Cola', exact: true })).toBeChecked();
         await product(page).getByRole('radio', { name: /Tònica/u }).click();
         await expect(quick.getByRole('radio', { checked: true })).toHaveCount(0);
         await expect(sticker(page)).toHaveAttribute('src', /option-combinat-rom|option-combinat-tonica/u);
         await quick.getByRole('radio', { name: 'Gintònic' }).click();
-        await expect(product(page).getByRole('radio', { name: 'Ginebra' })).toBeChecked();
+        await expect(product(page).getByRole('button', { name: 'Alcohol: Ginebra. Canvia-ho' })).toBeVisible();
         await expect(sticker(page)).toHaveAttribute('src', /combination-combinat-gin-tonica/u);
         await add(page).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 500));
@@ -127,15 +130,17 @@ test.describe('shared stock and quick picks (agent W)', () => {
         await add(page).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 400));
         await openProduct(page, 'Combinat');
+        // One group at a time: the mixers open once the alcohol is picked.
+        await product(page).getByRole('radio', { name: 'Vodka', exact: true }).click();
         const mixer = product(page).getByRole('radio', { name: /Nestea/u });
         await expect(mixer).toContainText('Queden 2');
         await expect(product(page).getByRole('radio', { name: /Red Bull/u })).toContainText('Esgotat');
-        await product(page).getByRole('radio', { name: 'Vodka', exact: true }).click();
         await mixer.click();
         await expect(add(page)).toBeDisabled();
-        // The chip keeps the bar's «Queden 2»; a tap on «Afegeix» says why it can't add.
+        // The card keeps the bar's «Queden 2»; a tap on «Afegeix» says why it can't add.
         await page.locator('.product-add__catch').click();
         await expect(page.getByTestId('product-add-why')).toHaveText('Ja els tens tots a la cistella');
+        await product(page).getByRole('button', { name: 'Amb què?: Nestea. Canvia-ho' }).click();
         await expect(mixer).toContainText('Queden 2');
         await page.waitForTimeout(400);
         await shot(page, 'b2-combinat-none-left');

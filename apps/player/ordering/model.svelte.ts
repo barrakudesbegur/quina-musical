@@ -37,6 +37,7 @@ import {
   type PaymentChoice,
   type PricingProblem,
   type PublicEvent,
+  type LegalTexts,
   type StreamStatus,
   type Tables,
 } from '../../../packages/comandes/index.ts';
@@ -199,6 +200,9 @@ export class OrderingStore {
   menuStatus = $state<LoadStatus>('idle');
   tables = $state.raw<Tables | null>(null);
   tablesStatus = $state<LoadStatus>('idle');
+  /** The legal texts (comandes's `GET …/legal`): read when the Cistella's info drawer first opens; null until then. */
+  legal = $state.raw<LegalTexts | null>(null);
+  legalStatus = $state<LoadStatus>('idle');
   /** The venue map's version comandes last said (the public snapshot, `venue_map.updated`); null until it does. */
   venueMapVersion = $state<number | null>(null);
   /** This phone's orders at the event, newest first. */
@@ -437,6 +441,18 @@ export class OrderingStore {
     const delay = MENU_RETRY_MS[Math.min(this.menuAttempt, MENU_RETRY_MS.length - 1)] ?? 30_000;
     this.menuAttempt += 1;
     this.menuRetry = setTimeout(() => void this.loadMenu(), delay);
+  }
+
+  /**
+   * The legal texts for the info drawer (D12, 4 Dec): read once, and again after a failure (the drawer's «Torna-ho a
+   * provar»); a comandes without the route answers 404 and the drawer shows only what the event itself says.
+   */
+  async loadLegal(): Promise<void> {
+    if (this.legalStatus === 'loading' || this.legal !== null) return;
+    this.legalStatus = 'loading';
+    const read = await this.client.getLegalTexts({ eventId: this.eventId });
+    if (read.ok) this.legal = read.value;
+    this.legalStatus = read.ok ? 'ready' : 'error';
   }
 
   /**

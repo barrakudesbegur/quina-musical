@@ -1,0 +1,187 @@
+/*
+ * B15 · ChoiceCards (ChoiceCards.svelte): picture cards on the press resource (R4), navy with snow words on the sheet
+ * like ChoiceChips, each with its own 3D edge (R2); the picked ones in the group's palette (gold, the DS's "chosen")
+ * with ink words and the palette's edge, never a radio. `layout='grid'`: the columns follow the count (choice-cards.ts:
+ * 2, 3, 2 × 2, then rows of 3), the picture over the words; `layout='row'`: every card in one row of equal columns, a
+ * smaller picture or mark over a short label (the Cistella's «Com pagues?»). Motion: ANIMATIONS.md › Ordering
+ * `choice-pick` (ChoiceCards.svelte: the picked card pops). Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.choice-cards) {
+  --ds-radius: var(--radius-lg);
+  --ds-border: var(--line-width);
+  --ds-drop: 3px;
+  --ds-edge: 4px;
+  --ds-shine: 2px;
+  --cards-gap: var(--space-2);
+  --cards-pad: var(--space-3) var(--space-2);
+  --cards-font: 1rem;
+  --cards-sub: 0.875rem;
+  --cards-min: 7rem;
+  --cards-fill-dur: 120ms;
+  --cards-logo: 1.75rem;
+  --cards-icon: 1.75rem;
+}
+
+:where(.choice-cards[data-layout='row']) {
+  --ds-radius: var(--radius-md);
+  --cards-pad: var(--space-2) var(--space-1);
+  --cards-font: 0.875rem;
+  --cards-min: 4.25rem;
+}
+
+.choice-cards {
+  min-width: 0;
+  border-radius: var(--radius-lg);
+}
+
+/* Rows of `--cards-columns` equal cards; a last row with fewer is centred (flex, not grid, so it can be). */
+.choice-cards__grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--cards-gap);
+  /* room for the last row's drop */
+  padding-bottom: var(--ds-drop);
+}
+
+/* ---- a card ------------------------------------------------------------------------------------------------- */
+.choice-cards__card {
+  display: grid;
+  flex: 0 0 calc((100% - (var(--cards-columns, 2) - 1) * var(--cards-gap)) / var(--cards-columns, 2));
+  min-width: 0;
+}
+
+/* The pictures' size by the count (choice-cards.ts `cardPicture`): 96, 80 or 72 px. */
+.choice-cards[data-pictures='l'] .sticker-image {
+  --sticker-image-size: 6rem;
+}
+
+.choice-cards[data-pictures='m'] .sticker-image {
+  --sticker-image-size: 5rem;
+}
+
+.choice-cards[data-pictures='s'] .sticker-image {
+  --sticker-image-size: 4.5rem;
+}
+
+.choice-cards__piece {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
+  min-height: var(--cards-min);
+  padding: var(--cards-pad);
+  padding-bottom: calc(var(--space-2) + var(--ds-edge) / 2);
+  box-sizing: border-box;
+  --ds-edge-color: var(--color-navy-edge);
+  background: var(--color-navy);
+  color: var(--color-snow);
+  font-family: var(--font-body);
+  text-align: center;
+  transition:
+    background-color var(--cards-fill-dur) var(--ease-out),
+    color var(--cards-fill-dur) var(--ease-out);
+}
+
+/* The row's cards: the mark or icon and the label centred in the card's height. */
+.choice-cards[data-layout='row'] .choice-cards__piece {
+  grid-template-rows: auto auto;
+  align-content: center;
+}
+
+.choice-cards__picture {
+  display: grid;
+  place-items: center;
+}
+
+.choice-cards__logo {
+  display: block;
+  width: auto;
+  height: var(--cards-logo);
+}
+
+.choice-cards__icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.choice-cards__icon > svg {
+  width: var(--cards-icon);
+  height: var(--cards-icon);
+}
+
+.choice-cards__label {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--cards-font);
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.choice-cards__sub {
+  font-size: var(--cards-sub);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.82;
+  text-wrap: balance;
+}
+
+/* Picked: the group's palette, ink words, its own edge (the DS's "chosen", as ChoiceChips and the map's tables). */
+.choice-cards__card[data-picked] > .choice-cards__piece {
+  --ds-edge-color: var(--palette-edge);
+  background: var(--palette-solid);
+  color: var(--palette-contrast);
+}
+
+/* Still to be known (a wallet answering): a still dashed card of a card's height, no motion (the drum owns motion). */
+.choice-cards__wait {
+  min-height: calc(var(--cards-min) + var(--ds-drop));
+  box-sizing: border-box;
+  border: var(--line-width) dashed var(--color-divider);
+  border-radius: var(--ds-radius);
+}
+
+/* Can't be picked now: faded and dashed; the press stays down-less, the app's touch rules refuse the tap. */
+.choice-cards__card[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.choice-cards__card[data-unavailable] > .choice-cards__piece {
+  border-style: dashed;
+}
+
+.choice-cards__card[data-unavailable] :is(.choice-cards__picture, .choice-cards__label, .choice-cards__sub) {
+  opacity: 0.5;
+}
+
+.choice-cards__card[aria-disabled='true']:active > .choice-cards__piece {
+  translate: none;
+}
+
+.choice-cards__card[aria-disabled='true']:active > .choice-cards__piece::before {
+  opacity: 1;
+}
+
+.choice-cards__card[aria-disabled='true']:active > .choice-cards__piece::after {
+  opacity: 0;
+}
+
+/* The note (why it can't be picked, «Esgotat»; few left, «Queden 2»): a small chip in the card's top corner, its
+   inset equal from both edges. */
+.choice-cards__note {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  z-index: 1;
+}
+
+.choice-cards__card {
+  position: relative;
+}
+}

@@ -29,7 +29,6 @@ export const SHELL_O = {
   infoTabsLabel: 'Què vols veure',
   reorder: 'Repeteix',
   reorderAgain: 'Torna a demanar',
-  chip18: '+18',
   soldOut: 'Esgotat',
   choose: 'Tria',
   retry: 'Torna-ho a provar',

@@ -28,6 +28,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `block` | `orderingBlock(event)`: `eventNotOpen`, `orderingPaused` (`message?`), or null |
 | `menu`, `menuStatus` | The menu, live (`menu.entry_updated` replaces an entry); a failed read retries by itself (2, 5, 15, 30 s) |
 | `entry(id)`, `entryOf`, `addable(entry, variantId?, optionIds?)` | An entry now (`entryOf`: the same as a function, for the cart's rules); whether a pick can go in at all (comandes's `checkAdd` against the cart, its stock items included) |
+| `legal`, `legalStatus`, `loadLegal()` | comandes's legal texts (`GET …/legal`, c84b762), read once when «Qui ven i condicions» first opens (again after a failure) |
 | `tables`, `tablesStatus`, `venueMapVersion` | The event's tables and their venue map (`Tables.map`): read when ordering starts, again on the public stream's `venue_map.updated`, and when the picker opens if the snapshot's `venueMapVersion` is newer than the copy; a saved table gone from a new list becomes none |
 | `destination`, `tableId`, `tableLabel` | Where the player is (`logic/table.ts` `Destination`: a table id or a typed place, or null), the saved table's id and its label (getters over the app's data) |
 | `arriving`, `arrival`, `tableStamp` | A table link being checked (the chip: «Ets a una taula», busy); its outcome (`saved`: the chip; `unknown`: «No trobem aquesta taula.», which the menu shows: a toast can't show over the drawer); bumped when a link saves the table (`table-saved`'s stamp) |
@@ -92,7 +93,8 @@ top page's). Each screen is a file in `screens/`, empty and typed, that its agen
 
 - `nav` (`BarNavigator`): `push(page)` (`{ kind: 'product', entryId, lineId }`, `{ kind: 'cart' }`, `{ kind: 'order',
   orderId }`), `back()`, `showTab('menu' | 'orders')`, `showOrder(orderId)` (from the Cistella it replaces it:
-  `order-sent`), `close()`, `openTablePicker()` (the table map over the bar drawer, «On t'ho portem?»).
+  `order-sent`), `close()`, `openTablePicker()` (the table map over the bar drawer, «On et trobem?»), `openLegal()`
+  («Qui ven i condicions»: comandes's legal texts in their own drawer over the bar drawer, `LegalDrawer`, 4 Dec).
 - `host` (`OrderingHost`, the player app): `cue(cue)` (`cartLand`, `placed`, `paid`, `orderReady`, `onTheWay`,
   `orderGone`; they wait for the game's quiet by themselves), `soundsOn`, `toggleSounds()` («Activa el so»),
   `reducedMotion`, `openInstall()`, `openCardScan()` («Afegeix el cartró»), `quietWindows()`.
@@ -130,8 +132,8 @@ Checkout Element (`flow.wallets` says which work here; `flow.walletSlots` mounts
 handover, and a failed payment paid again through `createOnlinePayment`, never a second order. `logic/pay-method.ts`
 (pure) lists «Com pagues?»'s methods and picks the default (Apple Pay, else Google Pay, else the card); the store's
 `payMethod` (`setPayMethod`) is the player's last pick, kept on the phone (`OrderingData.payMethod`, D500). **An order awaiting payment** (the Order page) mounts
-`components/PayOrder.svelte` with `{ store, host, orderId, amountCents }` (`amountCents`: `order.money.balanceCents`): the
-«Com pagues?» (`PayMethodCards`), the picked wallet's button or ours, the card form, the legal lines, the failure,
+`components/PayOrder.svelte` with `{ store, host, orderId, amountCents, onlegal }` (`amountCents`: `order.money.balanceCents`): the
+«Com pagues?» (`PayMethods`), «Qui ven i condicions» (`onlegal`: the navigator's `openLegal`), the picked wallet's button or ours, the card form, the failure,
 «Paga · 14,00 €»; paid, the store's
 `paidHere` has it at once and the `paid` cue plays. Review link: `&open=bar&tab=cistella` opens the Cistella.
 

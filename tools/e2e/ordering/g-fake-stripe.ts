@@ -89,7 +89,7 @@ export function fakeStripeScript(mockBase: string): string {
         // As Stripe.js: the methods it found (undefined: none), then ready.
         setTimeout(() => {
           ev.emit('availablepaymentmethodschange', { elementType: 'expressCheckout', paymentMethods: has ? { [kind]: { available: true } } : undefined });
-          ev.emit('ready', { elementType: 'expressCheckout' });
+          ev.emit('ready', { elementType: 'expressCheckout', availablePaymentMethods: has ? { [kind]: true } : undefined });
         }, 30);
       },
       unmount() { life.alive(); node?.replaceChildren(); node = null; },

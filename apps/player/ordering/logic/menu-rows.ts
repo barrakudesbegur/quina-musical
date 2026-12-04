@@ -127,7 +127,11 @@ export function rowFaded(state: RowState): boolean {
   return state.kind === 'soldOut' || state.kind === 'unavailable';
 }
 
-/** A row's control (UX.md § 4.3): the stepper (a lone «+» at 0) or «Tria ▸» with the count already in the cart. */
+/**
+ * A row's control (UX.md § 4.3): the stepper (a lone «+» at 0) for an entry that needs no choice; for one with choices
+ * the same stepper with › for + (it opens the product page: 4 Dec, the user), «›» alone with none in the cart, «− n ›»
+ * while every line of it in the cart is one configuration (− takes one of those off), «n ›» with several.
+ */
 export type RowControl =
   | {
       readonly kind: 'stepper';
@@ -139,7 +143,13 @@ export type RowControl =
       readonly lineId: string | null;
       readonly pick: CartPick;
     }
-  | { readonly kind: 'choose'; readonly inCart: number };
+  | {
+      readonly kind: 'choose';
+      /** Units of the entry in the cart. */
+      readonly inCart: number;
+      /** Its one line while the cart holds it in a single configuration (the − changes it); null: none, or several. */
+      readonly lineId: string | null;
+    };
 
 /**
  * The row's control against the cart. `closed`: the event isn't open, so nothing can go in («+» disabled, the stepper
@@ -149,8 +159,8 @@ export type RowControl =
 export function rowControl(entry: MenuEntry, cart: readonly CartLine[], closed: boolean, entryOf: EntryLookup): RowControl {
   const inCart = unitsOf(cart, entry.id);
   const pick = plainPick(entry);
-  if (pick === null) return { kind: 'choose', inCart };
   const lines = cart.filter((line) => line.menuEntryId === entry.id);
+  if (pick === null) return { kind: 'choose', inCart, lineId: oneConfiguration(lines) };
   const plain = lines.find((line) => line.variantId === pick.variantId && line.note === null && line.optionIds.length === pick.optionIds.length);
   const lineId = (plain ?? lines.at(-1))?.id ?? null;
   const check = checkAdd(entry, { variantId: pick.variantId, optionIds: pick.optionIds, inCart, stockUsed: stockUse(entryOf, cart) });
@@ -159,7 +169,16 @@ export function rowControl(entry: MenuEntry, cart: readonly CartLine[], closed: 
   return { kind: 'stepper', value: inCart, max, lineId, pick };
 }
 
-/** The «+» or «Tria» can't add anything now: a tap on it is refused (and a card «Durant la quina» says why). */
+/**
+ * The entry's one line when all of it in the cart is one configuration (the same variant, options and note: the cart
+ * merges equal picks into one line, so that's a single line); null with none or several.
+ */
+export function oneConfiguration(lines: readonly CartLine[]): string | null {
+  const [only, ...rest] = lines;
+  return only !== undefined && rest.length === 0 ? only.id : null;
+}
+
+/** The «+» or «›» can't add anything now: a tap on it is refused (and a card «Durant la quina» says why). */
 export function rowRefuses(state: RowState, closed: boolean): boolean {
   return closed || rowFaded(state);
 }

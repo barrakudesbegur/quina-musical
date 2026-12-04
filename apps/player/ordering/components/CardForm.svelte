@@ -2,7 +2,12 @@
   // The card form (UX.md § 7.2): Stripe's Payment Element in its own box under «Com pagues?», with our Catalan label
   // outside Stripe's iframe and «El pagament el fa Stripe. No guardem la targeta.» under it. Shown while «Targeta» is
   // picked in «Com pagues?» (the default where no wallet works); it fades in (`card-form-in`). While Stripe.js loads,
-  // the box keeps its height, still.
+  // the box keeps its height, still. A tap on the order button with the card's details incomplete or wrong, or a card
+  // refused, brings it into view and focuses it (`card-fix`; 4 Dec, the user: "when i click paga, if there's a mistake
+  // it should scroll to the wrong inputs (for example wrong card)"): a smooth scroll to the middle of the screen (at once
+  // with reduced motion), then Stripe's field takes the focus (Stripe marks the wrong one itself).
+  import { untrack } from 'svelte';
+  import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
   import type { PayFlow } from '../pay/flow.svelte.ts';
   import { O } from '../strings.ts';
 
@@ -12,9 +17,35 @@
 
   let { flow }: Props = $props();
   const uid = $props.id();
+  let section: HTMLElement | undefined = $state();
+  /** About a smooth scroll's length: the focus waits for it (`card-fix`). */
+  const SCROLL_MS = 450;
+
+  let seen = untrack(() => flow.cardAttention);
+  $effect(() => {
+    const now = flow.cardAttention;
+    if (now === seen) return;
+    seen = now;
+    const el = section;
+    if (el === undefined) return;
+    const smooth = motionAllowed(el);
+    el.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+    // Stripe's field takes the focus once the scroll has settled (a focus mid-scroll jumps it there at once; Safari 18
+    // has no `scrollend`, so a wait the length of a smooth scroll).
+    if (!smooth) {
+      flow.focusCard();
+      return;
+    }
+    const timer = setTimeout(() => {
+      flow.focusCard();
+    }, SCROLL_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
 </script>
 
-<section class="card-form" aria-labelledby="{uid}-title" data-testid="card-form">
+<section class="card-form" aria-labelledby="{uid}-title" data-testid="card-form" bind:this={section}>
   <h3 class="card-form__title" id="{uid}-title">{O.cardTitle}</h3>
   {#if flow.stripeState === 'ready'}
     <div class="card-form__slot" {@attach flow.attachCard}></div>

@@ -20,6 +20,8 @@ export interface BarNavigator {
   readonly close: () => void;
   /** «Canviar taula» / «A una taula»: the table picker over the drawer. */
   readonly openTablePicker: () => void;
+  /** «Qui ven i condicions»: the legal texts over the drawer. */
+  readonly openLegal: () => void;
 }
 
 /** What the screens use of the player app around them. */

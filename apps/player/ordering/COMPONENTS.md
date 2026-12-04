@@ -63,6 +63,8 @@ shows it as the cart bar.
 
 - **Reuses:** `IconButton`'s press (framed), the line icons `minus`, `plus`, `trash`.
 - **Keyboard:** two real buttons; ↑/↓ on the group are not added (two buttons are clearer to screen readers).
+- **4 Dec:** `more` (`'add'` the +; `'open'`: the same button draws › and calls `onopen`, a menu row with choices) and
+  `less` (false: no −, «n ›»). A row with choices: «›» alone, «− n ›» in one configuration, «n ›» with several.
 
 ### B12 · `ChoiceChips`
 
@@ -86,7 +88,20 @@ menu's category chips.
 - **Reuses:** the press resource, `Chip`'s look for the `note`, `roving.ts` for the arrow keys in a single group.
 - Not `Chip` itself: Chip is a non-interactive label (B4).
 
+### B15 · `ChoiceCards` (4 Dec)
+
+Picture cards to pick one (radios) or several (checkboxes): the product page's groups, the Cistella's «Com t'ho
+donem?» and «Com pagues?». `options` (`label`, `labelHidden` for a brand's mark, `picture`: a `sticker`, a `logo` or a
+line `icon`; `sub`, `disabled`, `note` + `noteColor`, `pending`: a still card keeping a wallet's place), `mode`,
+`value`, `max`, `layout` (`grid`: 2 → two, 3 → three, 4 → 2 × 2, 5+ → rows of three with the last centred, pictures
+96 / 80 / 72 px, choice-cards.ts; `row`: all in one row), `label` / `labelledby`, `describedby`, `color` (gold, the
+DS's "chosen": the face, ink words, its own edge), `ring`, `sound`, `onchange`. Names never break at a hyphen
+(U+2011). Reuses the press resource, `roving.ts`, `StickerImage`, `Chip` for the note.
+
 ### B13 · `RadioCard` (with `RadioCardGroup`)
+
+**4 Dec:** checked is the palette's face (gold, ink words, its edge, the dot), not the raised navy with only a gold edge
+("looks broken"). The Cistella no longer uses it (ChoiceCards replaced it); it stays in the design system.
 
 A big choice row: an icon (or a brand's mark), a label, a sub line, the radio. «Com t'ho donem?» and «Com pagues?»
 (Apple Pay, Google Pay, «Targeta», «En rebre-ho»).
@@ -286,12 +301,27 @@ The label stays visible and the badge never covers it. `aria-label` stays the ca
 
 ### B9 · `TextField`
 
+**4 Dec:** `labelLook` (`plain` | `caps`: a page's section label) and `labelNote` (quiet after it, «· opcional»).
+
 | New prop | Type | Default | What it draws |
 |---|---|---|---|
 | `check` | `boolean \| null` | `null` | A round check inside the box, before the text: `false` its empty ring, `true` gold with a ✓ that springs in (`place-chosen`). The box itself never changes colour |
 
 A value or a placeholder too long for the box now ends in an ellipsis rather than a hard cut (strings are still kept
 short enough to fit at 360 px: «Per exemple: vora la porta»).
+
+### A8 · `TextLink`, changed (4 Dec)
+
+`icon`: a line icon before the words, travelling with them («Qui ven i condicions» with `info-circle`).
+
+### B12 · `ChoiceChips`, changed (4 Dec)
+
+An option's `picture`: a small sticker before the label (the quick picks: the combination's illustration).
+
+### C3 · `Sheet`, changed (4 Dec)
+
+A footer whose content says `data-footer='fade'` has no strip: it lies over the content's last `--sheet-fade` with
+the sheet's colour fading in behind its one button (the Cistella's pay button).
 
 ### E4 · `Notice`
 
@@ -305,6 +335,10 @@ Domain compositions of the components above; each takes the domain's data and ma
 
 | Component | What it is | Built from |
 |---|---|---|
+| `AdultsMark.svelte` (4 Dec) | The «no one under eighteen» sign: comandes's drawing (packages/ui/icons/sign-18.svg), `s` 20 / `m` 28 px, named «Només per a majors d'edat» (decorative beside the Menú's note); replaced the «+18» chip | an `<img>` |
+| `PayMethods.svelte` (4 Dec, replaced `PayMethodCards`) | «Com pagues?»: one row of cards (the wallets where they work, still cards while they answer, «Targeta», «En rebre-ho»), the caption under it, «Per què no surt Apple Pay ni Google Pay?» with what Stripe said | `ChoiceCards` (`row`) |
+| `SaleInfoLink.svelte` (4 Dec) | «Qui ven i condicions» under the Cistella's total and over an order's «Paga» | `TextLink` (`info-circle`) |
+| `LegalDrawer.svelte` (4 Dec, replaced `LegalLines`) | comandes's legal texts (`GET …/legal`) as their blocks: headings, paragraphs (a `note` muted), lists, the seller's facts; `https:` links leave the app | `Drawer`, `Notice`, `Button` |
 | `BarCorner.svelte` | The right corner with its badge: only the cart's count (the user, 3 Dec: the pill owns the orders) | `CornerButton` |
 | `InfoDrawer.svelte` | «Info»: the tabs and the two views | `Drawer`, `SegmentedControl`, `PrizesView`, `ScheduleView` |
 | `BarDrawer.svelte` | «Barra»: the tabs, the `PageStack`, the footer (cart bar or pay area), the banner | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
@@ -312,11 +346,9 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `ProductRow.svelte` | A menu row: sticker, name (a card's price label after it, quiet: «Cartró normal · Des de la Quina 3»), description, price, chips («Durant la quina», «Ja no es ven»: off sale, never «Esgotat»; the 3 s «Es torna a vendre…» note only for one off sale to the players for the round, D496), its control | `StickerImage`, `Chip`, `QuantityStepper`, `Button` (`Tria`) |
 | `screens/ProductScreen.svelte` | The big sticker, the quick picks («Suggeriments»), the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
 | `CheckoutPage.svelte` | The lines, the handover, the name, the payment choice, the card form | `CartLine`, `RadioCardGroup`, `RadioCard`, `TextField`, `PayArea` |
-| `CartLine.svelte` | A line: sticker, the line name, its price label and the picks it doesn't say quiet on a smaller second line (only when there is one), the note, the stepper, the total, its problem and fix; a card carried on past a Quina: the orange edge, the wash (`card-carried-on`) and its note (`role="status"`) | `StickerImage`, `QuantityStepper`, `TextLink`, `RollingNumber` |
-| `PayMethodCards.svelte` | «Com pagues?»'s pay-now options inside the caller's RadioCardGroup: Apple Pay and Google Pay (each only where its element says it works, with the brand's own mark from `assets/`), «Targeta»; a still card while a wallet hasn't answered (`method-in`); the phone's last pick preselected where offered (D500) | `RadioCard` (`logo`, `icon`) |
-| `PayArea.svelte` | The footer: the total, the legal lines, and the picked method's button in one place (`pay-swap`): each wallet's Express Checkout Element (both mounted, the picked one shown; worded, «Pagar con …», D501) or our order button | `RollingNumber`, `LegalLines`, `Button`, `TextLink`, Stripe's elements |
-| `PayOrder.svelte` | An order awaiting payment: «Com pagues?» (`PayMethodCards`) and the pay area | `RadioCardGroup`, `PayMethodCards`, `PayArea`, `CardForm` |
-| `LegalLines.svelte` | The seller, «Sense dret de desistiment», «Privadesa», «Qui ven» | `TextLink`, `Dialog` |
+| `CartLine.svelte` | A line (4 Dec): sticker, the line name with the generic name and what it doesn't say faded under it («Estrella» / «Birra»), the note, the total (bigger), and under them ✎ (the stepper's buttons' shape; a line with choices) and the stepper; its problem and fix; a card carried on past a Quina: the orange edge, the wash (`card-carried-on`) and its note (`role="status"`) | `StickerImage`, `IconButton`, `QuantityStepper`, `TextLink`, `RollingNumber` |
+| `PayArea.svelte` | The footer (4 Dec: only the action, over the sheet's fade): the picked method's button in one place (`pay-swap`): each wallet's Express Checkout Element with the amount beside it (both mounted, the picked one shown; worded, «Pagar con …», D501) or our order button, its label always with the amount; the failure; «Deixa-ho estar» | `RollingNumber`, `Button`, `TextLink`, Stripe's elements |
+| `PayOrder.svelte` | An order awaiting payment: «Com pagues?» (`PayMethods`), «Qui ven i condicions» and the pay area | `PayMethods`, `SaleInfoLink`, `PayArea`, `CardForm` |
 | `OrdersPage.svelte` | «Ara» and «Abans», the states | `OrderCard`, `Button` |
 | `OrderCard.svelte` | An open order, big: the number, the payment chip, the steps, the text, the summary; in parts (UX.md § 4.7.1), the newest part as its text with the page's sub-line under it, and its lines' stickers each with a mark (✓ yours, › on its way, a bell ready, the running orange dashes being made); its row still lists the lines and opens the order | `NumberDisc`, `Chip`, `StatusSteps`, `Panel`, `StickerImage`, `Icon` |
 | `OrderPage.svelte` | One order in full: the number, the stamp, the steps, the status, «Avisa'm», the lines (each: the counted line name, «2 Estrelles», with the «+18» chip beside it on the first line, a card's price label and the picks the name doesn't say quiet on a smaller second line, the note under it; each with its product's sticker, the line's `illustration` snapshot, `xs` and tilted; an alcohol line with the menu's «+18» chip, `AVAILABILITY_CHIP.alcohol`, beside its name), «Afegeix el cartró» as a `TextLink` under the card line (no sub-line), cancel; in parts (UX.md § 4.7.1), «La resta» with what's missing («Falta 1 Estrella», «Falten 3 productes»: a subtle `Chip` in the steps' colour), the headline and sub-line, the lines in sections (`part-move`, `part-check`: the ✓ on a green disc at the faded sticker's corner, `part-count`, `part-headline`), the cancel's words. Its small labels are the text face (UX.md § 1.8) | `NumberDisc`, `Stamp`, `StatusSteps`, `Switch`, `TextLink`, `Dialog`, `Button`, `Chip`, `RollingNumber` (`font: 'body'`), `StickerImage` |
@@ -326,7 +358,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `OrderBanner.svelte` | The drawers' order banner (UX.md § 5.2): flat, a Notice's subtle green with a 4 px leading edge, no 3D edge or press; the sticker in its ring, «Comanda 23 · Llest: Birra», the sub-line, and «Veure ›» as its only action; never for the order on screen | `PillSticker`, `TextLink` |
 | `TablePicker.svelte` | The table map: one drawer, «La teva taula» over Ajustos or «On t'ho portem?» over the bar drawer (`context`); the map (comandes's venue map through `logic/venue-map.ts`), «Un altre lloc» with its check, «Treu la taula» (Ajustos only, its space kept), the loading, error and empty states | `Drawer`, `MapPicker`, `TextField` (`check`), `TextLink`, `Notice`, `Button` |
 | `TableRow.svelte` | Ajustos's «La teva taula» row: the table, the place (ellipsis) or «Cap», rolling as the map leaves | Ajustos's `menu__row-button`, `RollingText` |
-| `DestinationLine.svelte` | The Cistella's location line (D499), under the card picked (CartScreen moves it: `destination-move`, a keyed FLIP of 220 ms, the line fading in): `map-pin`, the table or place («A la taula B3»; under «A la barra», a quiet `kicker` «Si no vens, te la portem» over it, the button named with the whole sentence, `label`) or «Tria on ets», «Canvia ›»; it opens the table map; the missing pick's red ring. (Its `dimmed` state went with 1 Dec's `destination-dim`.) | the press resource (R4), `RollingText`, line icons |
+| `DestinationLine.svelte` | The Cistella's location line (D499) under its own title «On et trobem?» (4 Dec: no indent, no kicker, the same under both cards): `map-pin`, the table or place («A la taula B3») or «Tria on ets», «Canvia ›»; it opens the table map; the missing pick's red ring, and it takes the focus (`card-fix`) | the press resource (R4), `RollingText`, line icons |
 | `MenuSkeleton.svelte` | The menu's still placeholder rows while it loads | sticker discs and bars on the sheet, no motion |
 | `CartBar.svelte` | The Menú's footer: the cart's count and total, opening the Cistella; the flights' target and the cart's live region | `SummaryBar` (with `cart-bar.svelte.ts`) |
 | `ReorderStrip.svelte` | «L'última: … · Repeteix» | `StickerImage`, `Button` (`ORDER.reorder`), `Notice` |
@@ -346,11 +378,10 @@ As `apps/player/actions.ts`: pure data, the looks per domain state, tested in th
 | Preset | Look |
 |---|---|
 | `ORDER.add` | `Button` `orange` `l` `icon: 'plus'` `sound: 'submit'` |
-| `ORDER.choose` | `Button` `navy` `s` `icon: 'chevron-right'` `iconPlacement: 'start'` |
 | `ORDER.pay` / `ORDER.orderLater` | `Button` `green` `l` `sound: 'submit'` (`busy` while working) |
 | `ORDER.reorder` | `Button` `navy` `s` `icon: 'cycle'` |
 | `ORDER_BADGE` | cart `{ color: 'orange' }` (the only badge: the orders are the pill's) |
 | `PILL_LOOK` (`logic/pill.ts`) | awaiting payment `orange`; being made `snow`; to collect `green` + `bell`; brought `green` + `table`; on its way `green` + `chevron-right`; handed over `snow` + `check`; cancelled `slate` |
 | `ORDER_STEPS` | placed `{ color: 'orange', pattern: 'stripes' }`; ready, taken `{ color: 'green', pattern: 'stripes' }`; handed over `{ color: 'green', pattern: 'none' }`; cancelled, expired `{ color: 'slate' }` |
 | `ORDER_PAYMENT_CHIP` | paid `green`; unpaid `orange`; refunded, part refunded `slate` |
-| `AVAILABILITY_CHIP` | soldOut `{ color: 'grey', label: O.soldOut }`; limited `{ color: 'orange' }`; unavailable `{ color: 'slate' }`; alcohol `{ color: 'purple', label: O.chip18, size: 's' }` (the menu row, the product page, the Order page's lines) |
+| `AVAILABILITY_CHIP` | soldOut `{ color: 'grey', label: O.soldOut }`; limited `{ color: 'orange' }`; unavailable `{ color: 'slate' }` (the «+18» chip went on 4 Dec: AdultsMark) |

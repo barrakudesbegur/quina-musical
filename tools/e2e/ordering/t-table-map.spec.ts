@@ -353,7 +353,7 @@ for (const { name, viewport } of PHONES) {
 const line = (page: Page) => page.getByTestId('destination-line');
 const orderButton = (page: Page) => page.getByTestId('order-button');
 const sheetTitle = (page: Page) => page.locator('dialog[open] .sheet__title').last();
-const handoverCard = (page: Page, label: string) => page.locator('.radio-card').filter({ has: page.getByText(label, { exact: true }) });
+const handoverCard = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true });
 
 /** A phone with one Birra in its cart, paying at handover (no Stripe), on the Cistella (`&open=bar&tab=cistella`). */
 async function openCistella(page: Page, spot: Spot, handover: 'delivery' | 'pickup' = 'delivery'): Promise<void> {
@@ -383,7 +383,7 @@ async function placed(page: Page): Promise<MockOrder> {
   return order;
 }
 
-test('the Cistella with nowhere saved: «Digues on ets» rings the line red; the line opens «On t’ho portem?»; C4 picked is saved and the order goes there', async ({ page }) => {
+test('the Cistella with nowhere saved: «Digues on ets» rings the line red; the line opens «On et trobem?»; C4 picked is saved and the order goes there', async ({ page }) => {
   const logs = watch(page);
   await openCistella(page, {});
   await expect(page.getByRole('radio', { name: 'Te la portem', exact: true })).toBeChecked();
@@ -404,10 +404,10 @@ test('the Cistella with nowhere saved: «Digues on ets» rings the line red; the
   await expect(line(page)).not.toHaveAttribute('data-ring', { timeout: 3000 });
   expect(await mockOrders()).toEqual([]);
 
-  // The line opens the map over the Cistella: «On t'ho portem?», no «Treu la taula».
+  // The line opens the map over the Cistella: «On et trobem?», no «Treu la taula».
   await line(page).tap();
   await expect(drawer(page)).toBeVisible();
-  await expect(drawerTitle(page)).toHaveText('On t’ho portem?');
+  await expect(drawerTitle(page)).toHaveText('On et trobem?');
   await expect(picker(page)).toHaveAttribute('data-context', 'delivery');
   await expect(picker(page).getByRole('radio')).toHaveCount(25);
   await expect(clearLink(page)).toHaveCount(0);
@@ -449,49 +449,42 @@ test('the Cistella, a place typed: «vora la porta» on the line, saved, and the
   expect(logs).toEqual([]);
 });
 
-test('the Cistella, «A la barra» (D499): the line moves under it, «Digues on ets» still asks; C4 picked there reads «Si no vens, te la portem a la taula C4»; the pickup goes with it', async ({ page }) => {
+test('the Cistella, «A la barra» (D499): «Digues on ets» still asks; the line, under «On et trobem?» for both cards, reads «A la taula C4»; the pickup goes with it', async ({ page }) => {
   const logs = watch(page);
   await openCistella(page, {});
   await expect(orderButton(page)).toHaveText(/Digues on ets/u);
   const atBar = handoverCard(page, 'A la barra');
-  await expect(atBar).toContainText('Et cridem pel número');
   await atBar.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   const lineBefore = await line(page).boundingBox();
-  const barBefore = await atBar.boundingBox();
-  if (lineBefore === null || barBefore === null) throw new Error('no line or card');
-  // The line was above «A la barra»; once it's picked, the line is under it (one line, no dimmed copy).
-  expect(lineBefore.y).toBeLessThan(barBefore.y);
   await atBar.tap();
-  await expect(page.getByRole('radio', { name: 'A la barra', exact: true })).toBeChecked();
+  await expect(atBar).toBeChecked();
   await expect(line(page)).toHaveCount(1);
   await expect(line(page)).toContainText('Tria on ets');
   await page.waitForTimeout(400);
-  const barAfter = await atBar.boundingBox();
+  // The line keeps its place under its own title, whichever card (4 Dec: nothing moves).
   const lineAfter = await line(page).boundingBox();
-  if (barAfter === null || lineAfter === null) throw new Error('no line or card');
-  expect(lineAfter.y).toBeGreaterThan(barAfter.y);
+  if (lineBefore === null || lineAfter === null) throw new Error('no line');
+  expect(Math.round(lineAfter.y)).toBe(Math.round(lineBefore.y));
   // Every order says where the player is: a pickup too.
   await expect(orderButton(page)).toHaveText(/Digues on ets/u);
   await shot(page, '25-cistella-at-bar');
   // The line opens the map; «A la barra» stays picked.
   await line(page).tap();
   await expect(drawer(page)).toBeVisible();
-  await expect(drawerTitle(page)).toHaveText('On t’ho portem?');
+  await expect(drawerTitle(page)).toHaveText('On et trobem?');
   await page.waitForTimeout(600);
   await shot(page, '26-at-bar-line-opens-map');
   await piece(page, 'C4').tap();
   await expect(drawer(page)).toHaveCount(0);
-  await expect(page.getByRole('radio', { name: 'A la barra', exact: true })).toBeChecked();
-  await expect(line(page)).toHaveAccessibleName('Si no vens, te la portem a la taula C4');
+  await expect(atBar).toBeChecked();
   await expect(line(page)).toContainText('A la taula C4');
   await expect(line(page)).toContainText('Canvia');
-  // «Te la portem» again: the line goes back under it with the delivery's words, and back.
+  // «Te la portem» again, and back: the same words.
   await handoverCard(page, 'Te la portem').tap();
   await expect(line(page)).toContainText('A la taula C4');
-  await expect(line(page)).not.toContainText('Si no vens');
   await atBar.tap();
-  await expect(line(page)).toHaveAccessibleName('Si no vens, te la portem a la taula C4');
+  await expect(line(page)).toContainText('A la taula C4');
   const order = await placed(page);
   expect(order.handover).toEqual({ kind: 'pickup', destination: { kind: 'table', tableId: 't5y3h', tableLabel: 'C4' } });
   expect(await kept(page)).toEqual({ table: 't5y3h', place: null });

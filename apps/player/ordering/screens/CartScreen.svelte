@@ -1,31 +1,33 @@
 <script lang="ts">
-  // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8): the cart and the checkout on one page.
-  // - The lines (CartLine): the stepper, «Canvia» (the product page on that line), and each line's problem with its fix.
-  // - «Com t'ho donem?» (Q12's (a), D499): «Te la portem» (chosen first: Q4) or «A la barra», the location line under
-  //   the one picked, prefilled from the phone's saved table or place: «A la taula B3 · Canvia ›» under «Te la portem»,
-  //   «Si no vens, te la portem a la taula B3 · Canvia ›» under «A la barra» (a member brings a pickup the player
-  //   doesn't come for, D497), «Tria on ets ›» with nowhere saved; it opens the table map. Every order says where the
-  //   player is (the user: "Always ask"): with nowhere saved the order button reads «Digues on ets», and a tap on it
-  //   rings the line red for 1 s.
-  //   «Com et cridem?», optional.
-  // - «Com pagues?»: Apple Pay, Google Pay (each where it works on this phone) and «Targeta» (all hidden while card
-  //   payments are off), or «En rebre-ho» (only where the event allows unpaid orders; disabled with its reason past the
-  //   limits). The default is Apple Pay, else Google Pay, else the card (logic/pay-method.ts). The card form opens under
-  //   it with «Targeta» picked.
-  // - The footer (PayArea): the total with VAT, the legal lines and the pay action, which follows the pick (the
-  //   wallet's own button, or ours).
+  // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8; the user's 4 Dec review): the cart and the
+  // checkout on one page.
+  // - The lines (CartLine): the name and the generic name under it, the total, ✎ and the stepper, each line's problem
+  //   with its fix. Under them the total, «IVA inclòs» quieter, and «Qui ven i condicions», which opens the legal texts
+  //   in their own drawer ("we can simply put a info link button that moves that info to a separate drawer").
+  // - «Com t'ho donem?»: two cards side by side, each with its sticker («Te la portem»: a tray carried; «A la barra»:
+  //   taken from the counter), as a kiosk's eat-in / take-away ("2 options side to side, each with a … medium svg").
+  // - «On et trobem?» (D499, every order says where the player is; 4 Dec: "where are you sitting or where can we find
+  //   you", no indent, no extra label under «A la barra»): the location line, prefilled from the phone's saved table or
+  //   place, «Tria on ets ›» with nowhere saved; it opens the table map. With nowhere saved the order button says
+  //   «Digues on ets», and a tap on it scrolls to the line, focuses it and rings it red for 1 s.
+  // - «Com et cridem? · opcional»: its label reads as the sections' titles.
+  // - «Com pagues?»: one row (PayMethods): Apple Pay, Google Pay (each where it works on this phone), «Targeta», «En
+  //   rebre-ho» (only where the event allows unpaid orders; disabled with its reason past the limits). The default is
+  //   Apple Pay, else Google Pay, else the card (logic/pay-method.ts). The card form opens under it with «Targeta».
+  // - The footer (PayArea): only the action, always with the amount, over the sheet's fade.
   // The choices are the phone's (the store keeps them for the next order). The order is placed with one tap (or the
-  // wallet's sheet); a refusal keeps the cart and shows what to fix; a payment that fails keeps the order, and the next
-  // attempt pays that same order. Placed or paid, the Order page takes this page's place (`order-sent`).
+  // wallet's sheet); a refusal keeps the cart and shows what to fix; a wrong card brings the card form into view and
+  // focuses it; a payment that fails keeps the order, and the next attempt pays that same order. Placed or paid, the
+  // Order page takes this page's place (`order-sent`).
   import { untrack } from 'svelte';
   import { flip } from 'svelte/animate';
   import { cubicIn, cubicOut } from 'svelte/easing';
   import type { AnimationConfig } from 'svelte/animate';
   import type { TransitionConfig } from 'svelte/transition';
   import Button from '../../../../packages/ui/components/Button.svelte';
+  import ChoiceCards from '../../../../packages/ui/components/ChoiceCards.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
-  import RadioCard from '../../../../packages/ui/components/RadioCard.svelte';
-  import RadioCardGroup from '../../../../packages/ui/components/RadioCardGroup.svelte';
+  import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import TextField from '../../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
@@ -35,7 +37,8 @@
   import CardForm from '../components/CardForm.svelte';
   import CartLine from '../components/CartLine.svelte';
   import PayArea from '../components/PayArea.svelte';
-  import PayMethodCards from '../components/PayMethodCards.svelte';
+  import PayMethods from '../components/PayMethods.svelte';
+  import SaleInfoLink from '../components/SaleInfoLink.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { lineMax, type CartView } from '../logic/cart.ts';
   import {
@@ -63,7 +66,7 @@
     type PayRefusals,
   } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
-  import { shownMethod, type PayMethod } from '../logic/pay-method.ts';
+  import { shownMethod, type PayChoice } from '../logic/pay-method.ts';
   import type { OrderRefusal } from '../logic/place.ts';
   import type { PlaceInput } from '../model.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
@@ -80,25 +83,17 @@
   let payRefusals = $state.raw<PayRefusals>(NO_REFUSALS);
 
   const handover = $derived(store.checkout.handover);
-  /**
-   * The location line's words: the saved table («A la taula …» while its label is on its way) or place under «Te la
-   * portem», «Si no vens, te la portem …» under «A la barra», or «Tria on ets».
-   */
+  /** The location line's words: the saved table («A la taula …» while its label is on its way), the place, or «Tria on ets». */
   const destinationText = $derived.by(() => {
     const destination = store.destination;
     if (destination === null) return O.pickWhere;
     return destination.kind === 'place' ? destination.place : O.atTable(store.tableLabel ?? '…');
   });
-  /** Under «A la barra», somewhere saved: «Si no vens, te la portem» over it, and the whole sentence as its name. */
-  const ifNotComing = $derived(handover === 'pickup' && store.destination !== null);
-  const destinationName = $derived.by(() => {
-    const destination = store.destination;
-    if (!ifNotComing || destination === null) return undefined;
-    return destination.kind === 'place' ? O.ifNotComingPlace(destination.place) : O.ifNotComingTable(store.tableLabel ?? '…');
-  });
-  /** «Com t'ho donem?»'s rows: the location line under the card picked (D499). */
-  type HandoverRow = 'delivery' | 'pickup' | 'line';
-  const handoverRows = $derived<readonly HandoverRow[]>(handover === 'pickup' ? ['delivery', 'pickup', 'line'] : ['delivery', 'line', 'pickup']);
+  /** «Com t'ho donem?»'s two cards, each with its sticker (4 Dec: a waiter bringing it; taking it from the bar). */
+  const HANDOVER_CARDS = [
+    { id: 'delivery', label: O.deliver, picture: { kind: 'sticker', src: new URL('../assets/handover-delivery.svg', import.meta.url).href } },
+    { id: 'pickup', label: O.atBar, picture: { kind: 'sticker', src: new URL('../assets/handover-pickup.svg', import.meta.url).href } },
+  ] as const;
   const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals));
   const payment = $derived(shownPayment(store.checkout.payment, options));
 
@@ -114,15 +109,19 @@
     store.setCheckout({ handover: choice });
   }
 
-  // The order button tapped with nowhere to bring it: the destination line gets the missing pick's red ring for 1 s
-  // and comes into view (as `choice-pick`'s missing group).
+  // The order button tapped with nowhere to bring it: the destination line comes into view, takes the focus and gets the
+  // missing pick's red ring for 1 s (as `choice-pick`'s missing group; 4 Dec, the user: "it should scroll to the wrong
+  // inputs").
   const RING_MS = 1000;
   let destinationLine: HTMLButtonElement | undefined = $state();
   let ringLine = $state(false);
   let ringTimer: ReturnType<typeof setTimeout> | null = null;
   function ringDestination(): void {
     ringLine = true;
-    if (destinationLine !== undefined) destinationLine.scrollIntoView({ block: 'nearest', behavior: motionAllowed(destinationLine) ? 'smooth' : 'auto' });
+    if (destinationLine !== undefined) {
+      destinationLine.scrollIntoView({ block: 'center', behavior: motionAllowed(destinationLine) ? 'smooth' : 'auto' });
+      destinationLine.focus({ preventScroll: true });
+    }
     if (ringTimer !== null) clearTimeout(ringTimer);
     ringTimer = setTimeout(() => {
       ringLine = false;
@@ -142,9 +141,13 @@
     store.setCheckout({ payment: choice });
   }
 
-  /** Apple Pay, Google Pay or «Targeta»: paying now, that way (the bottom button follows: `pay-swap`). */
-  function pickMethod(method: PayMethod): void {
-    store.setPayMethod(method);
+  /** Apple Pay, Google Pay or «Targeta»: paying now, that way (the bottom button follows: `pay-swap`); or «En rebre-ho». */
+  function pickMethod(choice: PayChoice): void {
+    if (choice === 'later') {
+      pickPayment('atHandover');
+      return;
+    }
+    store.setPayMethod(choice);
     pickPayment('payNow');
   }
 
@@ -402,16 +405,6 @@
     return { duration: 180, easing: cubicIn, css: (t, u) => `translate: ${(-24 * u).toFixed(1)}px 0; opacity: ${t.toFixed(3)}` };
   }
 
-  /**
-   * destination-move (D499): the location line goes under the card picked. «A la barra» glides by the line's height
-   * (FLIP) while the line fades in at its new place, so nothing crosses and the page keeps its length.
-   */
-  function rowMove(node: Element, rects: { from: DOMRect; to: DOMRect }, row: HandoverRow): AnimationConfig {
-    if (!motionAllowed(node)) return { duration: 0 };
-    if (row !== 'line') return flip(node, rects, { duration: 220, easing: cubicOut });
-    return { duration: 220, easing: cubicOut, css: (t) => `opacity: ${t.toFixed(3)}` };
-  }
-
   /** …then the lines under it slide up into its place (FLIP). */
   function lineMove(node: Element, rects: { from: DOMRect; to: DOMRect }): AnimationConfig {
     return motionAllowed(node) ? flip(node, rects, { duration: 240, easing: cubicOut }) : { duration: 0 };
@@ -422,14 +415,12 @@
   <PayArea
     {flow}
     {action}
-    totalCents={unpaid?.amountCents ?? view.totalCents}
-    event={store.event}
     walletsWanted={options.now || unpaid !== null}
     letGo={unpaid !== null && !working}
     {resumed}
     onorder={order}
     onletgo={() => void letGo()}
-    onmissing={action.kind === 'blocked' && action.label === O.placeNeeded ? ringDestination : null}
+    onmissing={action.kind === 'blocked' && action.missing === 'place' ? ringDestination : null}
   />
 {/snippet}
 
@@ -481,53 +472,52 @@
       {/each}
     </section>
 
+    <div class="cart-screen__summary" data-testid="cart-summary">
+      <p class="cart-screen__total">
+        <span class="cart-screen__total-label">{O.total}</span>
+        <span class="cart-screen__total-amount"><RollingNumber value={euro(unpaid?.amountCents ?? view.totalCents)} size="m" /></span>
+      </p>
+      <p class="cart-screen__vat">{O.vatIncluded}</p>
+      <SaleInfoLink
+        onopen={() => {
+          nav.openLegal();
+        }}
+      />
+    </div>
+
     <section class="cart-screen__section" aria-labelledby="{uid}-handover" inert={working || unpaid !== null}>
       <h3 class="cart-screen__heading" id="{uid}-handover">{O.handoverTitle}</h3>
-      <div class="cart-screen__handover" use:tick={'.radio-card'}>
-        <RadioCardGroup labelledby="{uid}-handover">
-          {#each handoverRows as row (row)}
-            <div class="cart-screen__handover-row" animate:rowMove={row}>
-              {#if row === 'delivery'}
-                <RadioCard
-                  icon="table"
-                  label={O.deliver}
-                  checked={handover === 'delivery'}
-                  onchange={() => {
-                    pickHandover('delivery');
-                  }}
-                />
-              {:else if row === 'pickup'}
-                <RadioCard
-                  icon="glass"
-                  label={O.atBar}
-                  sub={O.atBarSub}
-                  checked={handover === 'pickup'}
-                  onchange={() => {
-                    pickHandover('pickup');
-                  }}
-                />
-              {:else}
-                <DestinationLine
-                  bind:element={destinationLine}
-                  text={destinationText}
-                  kicker={ifNotComing ? O.ifNotComing : null}
-                  label={destinationName}
-                  empty={store.destination === null}
-                  ring={ringLine}
-                  onopen={() => {
-                    nav.openTablePicker();
-                  }}
-                />
-              {/if}
-            </div>
-          {/each}
-        </RadioCardGroup>
+      <div use:tick={'.choice-cards__card'}>
+        <ChoiceCards
+          options={HANDOVER_CARDS}
+          value={[handover]}
+          labelledby="{uid}-handover"
+          onchange={(ids: HandoverChoice[]) => {
+            const choice = ids.at(-1);
+            if (choice !== undefined) pickHandover(choice);
+          }}
+        />
       </div>
+    </section>
+
+    <section class="cart-screen__section" aria-labelledby="{uid}-where" inert={working || unpaid !== null}>
+      <h3 class="cart-screen__heading" id="{uid}-where">{O.whereTitle}</h3>
+      <DestinationLine
+        bind:element={destinationLine}
+        text={destinationText}
+        empty={store.destination === null}
+        ring={ringLine}
+        onopen={() => {
+          nav.openTablePicker();
+        }}
+      />
     </section>
 
     <section class="cart-screen__section" inert={working || unpaid !== null}>
       <TextField
-        label="{O.nameTitle} ({O.nameOptional})"
+        label={O.nameTitle}
+        labelLook="caps"
+        labelNote={O.nameOptional}
         placeholder={O.namePlaceholder}
         bind:value={name}
         maxlength={LIMITS.customerName}
@@ -539,30 +529,17 @@
 
     <section class="cart-screen__section" aria-labelledby="{uid}-pay">
       <h3 class="cart-screen__heading" id="{uid}-pay">{O.payTitle}</h3>
-      <div class="cart-screen__pay" use:tick={'.radio-card'} inert={working}>
-        <RadioCardGroup labelledby="{uid}-pay">
-          {#if options.now || unpaid !== null}
-            <PayMethodCards
-              wallets={flow.wallets}
-              picked={payNow ? method : null}
-              minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
-              onpick={pickMethod}
-            />
-          {/if}
-          {#if options.later && unpaid === null}
-            <RadioCard
-              icon="hand"
-              label={O.payLater}
-              sub={O.payLaterSub}
-              disabled={options.laterBlock !== null}
-              note={options.laterBlock === null ? null : laterBlockText(options.laterBlock)}
-              checked={payment === 'atHandover'}
-              onchange={() => {
-                pickPayment('atHandover');
-              }}
-            />
-          {/if}
-        </RadioCardGroup>
+      <div class="cart-screen__pay" use:tick={'.choice-cards__card'} inert={working}>
+        <PayMethods
+          wallets={flow.wallets}
+          answers={flow.answers}
+          picked={unpaid !== null || payment === 'payNow' ? method : payment === 'atHandover' ? 'later' : null}
+          minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
+          later={options.later && unpaid === null ? { note: options.laterBlock === null ? null : laterBlockText(options.laterBlock) } : null}
+          now={options.now || unpaid !== null}
+          labelledby="{uid}-pay"
+          onpick={pickMethod}
+        />
       </div>
       {#if showCard}
         <div inert={working}>
@@ -606,9 +583,38 @@
       text-wrap: balance;
     }
 
-    /* The wallets' marks and the line icons take one width, so the four labels line up. */
-    .cart-screen__pay {
-      --radio-card-icon-slot: 2.875rem;
+    /* Under the lines: the total (the sections' weight), «IVA inclòs» quieter under it (4 Dec, the user: "iva inclos, i
+       preffer it has lower visual hyerarchy than the title total"), and «Qui ven i condicions». */
+    .cart-screen__summary {
+      display: grid;
+      gap: 2px;
+      padding-inline: var(--space-3);
+    }
+
+    .cart-screen__total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin: 0;
+    }
+
+    .cart-screen__total-label {
+      font-family: var(--font-body);
+      font-size: 1.125rem;
+      font-weight: 900;
+    }
+
+    .cart-screen__vat {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: var(--text-sm);
+      font-weight: 700;
+    }
+
+    .cart-screen__summary :global(.sale-info) {
+      justify-self: start;
+      margin-inline-start: calc(-1 * var(--space-3));
     }
 
     .cart-screen__empty {

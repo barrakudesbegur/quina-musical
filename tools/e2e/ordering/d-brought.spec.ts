@@ -1,7 +1,7 @@
 // comandes 18b3e12 on the player (D495–D499), against the comandes mock, on a 360 px-wide phone: the Menú's categories
 // in comandes's order (Begudes, Menjar, Cartrons); a card off sale to the players «Durant la quina» (the mock refuses a
 // customer's order for it) beside one no longer sold, «Ja no es ven»; the Cistella's location line under «A la barra»
-// («Si no vens, te la portem a la taula B3»), sent as the pickup's destination; and a pickup a member brings
+// (the line under «On et trobem?»), sent as the pickup's destination; and a pickup a member brings
 // (`/_mock/orders/<id>/bring`): «Te la portem a la taula B3» straight away, «No t'hem vist: …» after it waited ready a
 // minute, on the Order page, «Ara»'s card, the pill's alert and the banner. Screenshots `d1-*.png` in the run's shots
 // folder (ORDERING_E2E_SHOTS). `npm run test:e2e:ordering -- d-brought`.
@@ -53,7 +53,6 @@ test('the Menú: Begudes, Menjar, Cartrons; a card «Durant la quina» to the pl
   await openPlayer(page);
   await openBar(page);
   await expect(page.locator('.menu__heading')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
-  await expect(page.locator('.menu__categories')).toContainText(/Begudes.*Menjar.*Cartrons/u);
   const row = (entryId: string) => page.locator(`[data-testid="product-row"][data-entry="${entryId}"]`);
   await expect(row(SEED.cards.normal.entryId)).toContainText('Durant la quina');
   await expect(row(SEED.cards.special.entryId)).toContainText('Ja no es ven');
@@ -72,7 +71,7 @@ test('the Menú: Begudes, Menjar, Cartrons; a card «Durant la quina» to the pl
   await context.close();
 });
 
-test('the Cistella, «A la barra»: the location line moves under it, «Si no vens, te la portem a la taula B3», and goes as the pickup’s destination', async ({ page }) => {
+test('the Cistella, «A la barra»: «On et trobem?» keeps «A la taula B3», and it goes as the pickup’s destination', async ({ page }) => {
   const birra = await bar.entry('Birra');
   const cart = [{ id: 'line-0', menuEntryId: birra.id, variantId: birra.variants[0]?.id, optionIds: [], quantity: 1, note: null, seenUnitCents: birra.variants[0]?.priceCents }];
   const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: B3, place: null };
@@ -92,19 +91,15 @@ test('the Cistella, «A la barra»: the location line moves under it, «Si no ve
   await expect(page.getByTestId('cart-screen')).toBeVisible({ timeout: 20_000 });
   const line = page.getByTestId('destination-line');
   await expect(line).toContainText('A la taula B3');
-  await page.locator('.radio-card').filter({ has: page.getByText('A la barra', { exact: true }) }).tap();
+  await page.getByRole('radio', { name: 'A la barra', exact: true }).tap();
+  await expect(page.getByRole('radio', { name: 'A la barra', exact: true })).toBeChecked();
+  // The same line under its own title, whichever card (4 Dec: no kicker, no indent).
   await expect(line).toHaveCount(1);
-  // Drawn as a quiet «Si no vens, te la portem» over «A la taula B3»; named with the whole sentence.
-  await expect(line).toContainText('Si no vens, te la portem');
   await expect(line).toContainText('A la taula B3');
-  await expect(line).toHaveAccessibleName('Si no vens, te la portem a la taula B3');
+  await expect(line).not.toContainText('Si no vens');
   await expect(page.getByTestId('order-button')).toHaveText(/Demana · 2,50/u);
   await line.scrollIntoViewIfNeeded();
   await shot(page, 'cistella-a-la-barra');
-  // The kicker breaks after the comma, never «portem» alone; at 390 and 412 too.
-  const kicker = line.locator('.destination__kicker');
-  const lines = () => kicker.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-  expect(await lines()).toBeLessThanOrEqual(2);
   for (const width of [390, 412]) {
     await page.setViewportSize({ width, height: VIEWPORT.height });
     await line.scrollIntoViewIfNeeded();

@@ -31,9 +31,11 @@
     onclose: () => void;
     /** «Canviar taula»: the table picker over this drawer. */
     ontable: () => void;
+    /** «Qui ven i condicions»: the legal texts over this drawer. */
+    onlegal: () => void;
   }
 
-  let { shell, store, host, onclose, ontable }: Props = $props();
+  let { shell, store, host, onclose, ontable, onlegal }: Props = $props();
 
   interface StackPage {
     readonly key: string;
@@ -82,6 +84,9 @@
     },
     openTablePicker: () => {
       ontable();
+    },
+    openLegal: () => {
+      onlegal();
     },
   };
 

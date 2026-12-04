@@ -1,6 +1,6 @@
 <script lang="ts">
   // The table map (UX.md § 4.9; D406; COMPONENTS.md › the table map): one drawer, stacked over Ajustos («La teva
-  // taula») or over the bar drawer from the Cistella's destination line («On t'ho portem?», `context: 'delivery'`).
+  // taula») or over the bar drawer from the Cistella's destination line («On et trobem?», `context: 'delivery'`).
   // - The map: comandes's venue map (logic/venue-map.ts) drawn by the design system's MapPicker, one radio group. A tap
   //   (Space, Enter) on a table picks it: gold and stamped (`table-pick`), saved as the phone's destination at once, and
   //   300 ms later the drawer closes (`drawer-close`, silent: the app closes it); taps wait for it meanwhile. The arrows
@@ -49,7 +49,7 @@
   let field: HTMLInputElement | HTMLTextAreaElement | undefined = $state();
 
   const plan = $derived(store.tables === null ? null : venuePlan(store.tables));
-  const title = $derived(context === 'delivery' ? O.deliverPickerTitle : O.tablePickerTitle);
+  const title = $derived(context === 'delivery' ? O.whereTitle : O.tablePickerTitle);
   /** The gold table: the saved one, unless typing has chosen the field. */
   const picked = $derived(typing || store.destination?.kind !== 'table' ? null : store.destination.tableId);
   const placeChosen = $derived(place.trim() !== '');

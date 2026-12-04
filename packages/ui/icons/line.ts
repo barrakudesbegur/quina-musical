@@ -203,6 +203,13 @@ export const LINE_ICONS = {
   glass: ['M4.5 4h15L12 12.5z', 'M12 12.5v7.5', 'M8 20.5h8'],
   /** A bank card: its stripe and a line of figures («Paga amb targeta»). */
   'card-pay': [roundRect(2.5, 5.5, 19, 13, 2.2), 'M2.5 10h19', 'M6 15h4.5'],
+  /**
+   * A banknote with a coin in front of it, the note cut where the coin passes («En rebre-ho»: cash or card when it's
+   * handed over; 4 Dec, the user: the raised hand "looks like stop hand gesture").
+   */
+  'banknote-coin': [behind(roundRect(2.5, 5, 15.5, 10, 2)), behind(circle(10.25, 10, 2.2)), circle(17, 15.5, 4.5), 'M17 13.3v4.4'],
+  /** A round «i» in a ring: information to read (the Cistella's «Informació»: who sells, the legal texts). */
+  'info-circle': [circle(12, 12, 9), 'M12 11v5.5', fill(circle(12, 7.6, 0.6))],
 
   // ---- devices and connections
   camera: ['M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', circle(12, 12.6, 3.6)],

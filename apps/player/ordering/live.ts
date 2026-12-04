@@ -1,6 +1,6 @@
 // The part of ordering that loads only once this Game orders from the bar (shell.svelte.ts imports it on demand, in
-// its own chunk): comandes's client with its zod schemas, the store, the bar drawer with its screens, and the table
-// picker. Nothing else imports these files directly, so the app's first chunk stays without them.
+// its own chunk): comandes's client with its zod schemas, the store, the bar drawer with its screens, the table
+// picker, and «Qui ven i condicions». Nothing else imports these files directly, so the app's first chunk stays without them.
 import { createComandesClient } from '../../../packages/comandes/index.ts';
 import { OrderingStore, type OrderingStoreOptions } from './model.svelte.ts';
 import { pushFor } from './push.svelte.ts';
@@ -10,6 +10,7 @@ export { tableArrival } from './logic/table.ts';
 export { haptic } from './haptics.ts';
 export { default as BarDrawer } from './components/BarDrawer.svelte';
 export { default as TablePicker } from './components/TablePicker.svelte';
+export { default as LegalDrawer } from './components/LegalDrawer.svelte';
 
 /** The store for one comandes event, with its client (the config's API and client key); null for a key that isn't one. */
 export function createOrderingStore(options: Omit<OrderingStoreOptions, 'client'>): OrderingStore | null {

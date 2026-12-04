@@ -12,8 +12,6 @@ export type OrderButtonPreset = Omit<ButtonPreset, 'color' | 'label'> & { readon
 export const ORDER = {
   /** «+» on a row and «Afegeix · 8,00 €» on the product page: the add colour. */
   add: { color: 'orange', size: 'l', icon: 'plus', sound: 'submit' },
-  /** «Tria ▸» on a row that needs choices. */
-  choose: { color: 'navy', size: 's', icon: 'chevron-right', iconPlacement: 'start', label: O.choose },
   /** «Demana i paga 7,50 €»: green, `busy` while working. */
   pay: { color: 'green', size: 'l', sound: 'submit' },
   /** «Demana · 7,50 €» (pay at handover): the same look. */
@@ -69,12 +67,11 @@ export const ORDER_PAYMENT_CHIP = {
 } as const satisfies Record<string, { readonly color: ChipColor }>;
 
 /**
- * A menu row's chips by availability, and the +18 mark. Sold out is a solid slate chip: a grey subtle one would draw its
+ * A menu row's chips by availability (the +18 mark is components/AdultsMark.svelte's icon since 4 Dec). Sold out is a solid slate chip: a grey subtle one would draw its
  * snow text on the sheet's paper (the player defines no `--color-chip`).
  */
 export const AVAILABILITY_CHIP = {
   soldOut: { color: 'slate', variant: 'solid', label: O.soldOut },
   limited: { color: 'orange', variant: 'solid' },
   unavailable: { color: 'slate', variant: 'subtle' },
-  alcohol: { color: 'purple', variant: 'subtle', label: O.chip18, size: 's' },
 } as const satisfies Record<string, { readonly color: ChipColor; readonly variant: ChipVariant; readonly label?: string; readonly size?: ChipSize }>;

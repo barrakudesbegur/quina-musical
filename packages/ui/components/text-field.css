@@ -46,6 +46,25 @@
   text-wrap: balance;
 }
 
+/* A page's section label: small capitals in the text face, tracked (UX.md § 1.8: no Londrina on small text). */
+.text-field__label[data-look='caps'] {
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The quiet words after it, in plain case («· opcional»). */
+.text-field__label-note {
+  color: var(--color-text-soft, var(--field-label-color));
+  font-size: 0.9375rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .text-field__box {
   display: flex;
   align-items: center;

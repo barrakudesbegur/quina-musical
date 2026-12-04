@@ -156,7 +156,19 @@
       {:else if drawer.kind === 'bar'}
         {#if ordering && live}
           {@const BarDrawer = live.BarDrawer}
-          <BarDrawer shell={app.ordering} store={ordering} host={app.orderingHost} onclose={closeTop} ontable={() => app.open({ kind: 'taula', context: 'delivery' })} />
+          <BarDrawer
+            shell={app.ordering}
+            store={ordering}
+            host={app.orderingHost}
+            onclose={closeTop}
+            ontable={() => app.open({ kind: 'taula', context: 'delivery' })}
+            onlegal={() => app.open({ kind: 'legal' })}
+          />
+        {/if}
+      {:else if drawer.kind === 'legal'}
+        {#if ordering && live}
+          {@const LegalDrawer = live.LegalDrawer}
+          <LegalDrawer store={ordering} onclose={closeTop} />
         {/if}
       {:else if drawer.kind === 'taula'}
         {#if ordering && live}

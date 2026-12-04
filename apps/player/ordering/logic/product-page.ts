@@ -2,7 +2,8 @@
 // in its order, a group with one required option picked by itself and hidden), each group's rule, the picks (nothing
 // preselected in a required choice of 2 or more), what's still missing, the live price, the sticker the picks show,
 // the quantity's top, and the quick picks («Gintònic»: one tap fills the variant and the options). A variant or an
-// option whose stock ran out reads «Esgotat», one with few left «Queden N» (comandes d31d68b). Comandes's own rules
+// option whose stock ran out reads «Esgotat», one with few left «Queden N» (comandes d31d68b). Each variant and option
+// carries its own illustration for its card (4 Dec, the user). Comandes's own rules
 // price the line and say what can be added (priceLine's checks through the store, checkAdd). Pure.
 import {
   checkAdd,
@@ -39,6 +40,8 @@ export interface GroupOption {
   readonly soldOut: boolean;
   /** «Queden N»: comandes says how many are left once 5 or fewer are; null otherwise (and when sold out). */
   readonly left: number | null;
+  /** Its own picture on its card (4 Dec, the user: "show the ilustrations of the options"); null: the placeholder. */
+  readonly illustration: Illustration | null;
 }
 
 /** «Queden N» from a variant's or an option's `remaining` (0 is «Esgotat», never «Queden 0»). */
@@ -79,7 +82,15 @@ export function productGroups(entry: MenuEntry): ProductGroup[] {
       min: 1,
       options: entry.variants.map((variant) => {
         const soldOut = variant.soldOut === true;
-        return { id: variant.id, name: variant.name, priceCents: prices.size > 1 ? variant.priceCents : null, delta: false, soldOut, left: leftOf(soldOut, variant.remaining) };
+        return {
+          id: variant.id,
+          name: variant.name,
+          priceCents: prices.size > 1 ? variant.priceCents : null,
+          delta: false,
+          soldOut,
+          left: leftOf(soldOut, variant.remaining),
+          illustration: variant.illustration ?? null,
+        };
       }),
     });
   }
@@ -100,6 +111,7 @@ export function productGroups(entry: MenuEntry): ProductGroup[] {
         delta: true,
         soldOut: option.soldOut,
         left: leftOf(option.soldOut, option.remaining),
+        illustration: option.illustration ?? null,
       })),
     });
   }
@@ -247,4 +259,53 @@ export function applyQuickPick(entry: MenuEntry, picks: Picks, suggestion: MenuS
     if (ids.length !== before.length || ids.some((id) => !before.includes(id))) changed.push(group.id);
   }
   return { picks: { variantId, options }, changed };
+}
+
+// ---- one group at a time (4 Dec, the user's pick (e): "The grid, one group at a time") ------------------------------
+
+/**
+ * How a group shows on a page with two groups or more: `open`, its grid of cards; `folded`, one line with its pick
+ * (and «Canvia», which opens it again); `waiting`, a quiet line saying which group comes first (`before`: its name, or
+ * null for the variant's «Quin?»). With one group it's always open: the page is just its grid.
+ */
+export type GroupStage = { readonly kind: 'open' } | { readonly kind: 'folded' } | { readonly kind: 'waiting'; readonly before: string | null };
+
+/**
+ * Whether a group's pick is done, so it folds: a single choice once picked; a multiple one only once it holds its
+ * `max` (before that it stays open for more).
+ */
+export function groupDone(group: ProductGroup, picks: Picks): boolean {
+  const count = picked(picks, group.id).length;
+  if (group.mode === 'single') return count >= 1;
+  return group.max !== null && count >= group.max;
+}
+
+/**
+ * The group open now: the one the player opened again (`opened`, «Canvia» on its summary) while it's on the page,
+ * else the first one not done; null once every group is done (all folded: a quick pick, a line being edited).
+ */
+export function openGroup(groups: readonly ProductGroup[], picks: Picks, opened: string | null): string | null {
+  if (opened !== null && groups.some((group) => group.id === opened)) return opened;
+  return groups.find((group) => !groupDone(group, picks))?.id ?? null;
+}
+
+/** Each group's stage (GroupStage), by id. */
+export function groupStages(groups: readonly ProductGroup[], picks: Picks, opened: string | null): Readonly<Record<string, GroupStage>> {
+  const stages: Record<string, GroupStage> = {};
+  if (groups.length < 2) {
+    for (const group of groups) stages[group.id] = { kind: 'open' };
+    return stages;
+  }
+  const open = openGroup(groups, picks, opened);
+  for (const [index, group] of groups.entries()) {
+    if (group.id === open) stages[group.id] = { kind: 'open' };
+    else if (picked(picks, group.id).length > 0) stages[group.id] = { kind: 'folded' };
+    else {
+      // Nothing picked yet: it waits for the first required group above it still short of its pick, else the open one.
+      const earlier = groups.slice(0, index).find((candidate) => candidate.min >= 1 && picked(picks, candidate.id).length < candidate.min);
+      const before = earlier ?? groups.find((candidate) => candidate.id === open) ?? group;
+      stages[group.id] = { kind: 'waiting', before: before.name };
+    }
+  }
+  return stages;
 }

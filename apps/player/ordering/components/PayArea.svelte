@@ -1,33 +1,32 @@
 <script lang="ts">
-  // The pay area (UX.md § 4.5's footer, § 7, § 8): the total with VAT (it ticks), the legal lines, the payment's
-  // failure, and the action, which follows «Com pagues?»'s pick ("each method has its button"): Apple Pay's or Google
+  // The pay area (UX.md § 4.5's footer, § 7): only the action (4 Dec, the user: "on the bottom part we dont need to
+  // show the total and info about us … the pay button already has the total amount": the total, the VAT and «Qui ven i
+  // condicions» are the Cistella's, under the lines), the payment's failure when there is one, and «Deixa-ho estar» for
+  // an order left unpaid. The action follows «Com pagues?»'s pick ("each method has its button"): Apple Pay's or Google
   // Pay's own button (each wallet's Express Checkout Element, both kept mounted in one place, one over the other, so
-  // each can say whether it works here and a pick never reloads one), or our order button («Demana i paga 7,50 €»,
-  // «Demana · 2,50 €», «Torna-ho a provar · 3,00 €», or why it can't be tapped now); and «Deixa-ho estar» for an order
-  // left unpaid. The Cistella's sticky footer, and the body of PayOrder on an order's page. Its motion: `pay-swap` (the
-  // buttons crossfade in place), `pay-button` (press, busy, ✓ done, the refused shake and red ring), `total-tick`,
-  // `ordering-resumed`'s pop.
+  // each can say whether it works here and a pick never reloads one) with the amount beside it (Stripe's button can't
+  // carry our words: "make sure it always shows the amount"), or our order button, whose label always says the amount
+  // («Demana i paga 7,50 €», «Demana · 2,50 €», «Torna-ho a provar · 3,00 €»; what's missing on its second line) but
+  // once the order is on its way («Pagant», «Pagada»). In the Cistella it's the sheet's footer with the fade behind it
+  // (`data-footer='fade'`: no strip, no scroll of its own); PayOrder holds it on an order's page. Its motion: `pay-swap`
+  // (the buttons crossfade in place), `pay-button` (press, busy, ✓ done, the refused shake and red ring), `total-tick`
+  // (the amount beside a wallet), `ordering-resumed`'s pop.
   import { untrack, type Snippet } from 'svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
-  import type { PublicEvent } from '../../../../packages/comandes/index.ts';
   import { touchPress } from '../../../../packages/ui/sounds/touch.ts';
   import { ORDER } from '../actions.ts';
   import { tick } from '../haptics.ts';
   import { failureText, type PayAction } from '../logic/checkout.ts';
   import { refuse } from './refuse.ts';
   import { WALLET_KINDS } from '../logic/pay-method.ts';
-  import { euro } from '../logic/money.ts';
   import type { PayFlow } from '../pay/flow.svelte.ts';
   import { O } from '../strings.ts';
-  import LegalLines from './LegalLines.svelte';
 
   interface Props {
     flow: PayFlow;
     action: PayAction;
-    totalCents: number;
-    event: PublicEvent | null;
     /** The wallets' elements are wanted (card payments on): mounted, hidden until picked, to say which work here. */
     walletsWanted: boolean;
     /** «Deixa-ho estar» shows (an order placed and left unpaid). */
@@ -46,7 +45,7 @@
     card?: Snippet | undefined;
   }
 
-  let { flow, action, totalCents, event, walletsWanted, letGo, resumed, onorder, onletgo, onmissing = null, card }: Props = $props();
+  let { flow, action, walletsWanted, letGo, resumed, onorder, onletgo, onmissing = null, card }: Props = $props();
 
   let actionBox: HTMLDivElement | undefined = $state();
   let ring = $state(false);
@@ -98,12 +97,7 @@
   const preset = $derived(action.kind === 'go' && action.sub !== null ? ORDER.orderLater : ORDER.pay);
 </script>
 
-<div class="pay-area">
-  <p class="pay-area__total">
-    <span class="pay-area__total-label">{O.total} · {O.vatIncluded}</span>
-    <RollingNumber value={euro(totalCents)} size="m" />
-  </p>
-  <LegalLines {event} />
+<div class="pay-area" data-footer="fade">
   {#if failure !== null}
     <p class="pay-area__failure" role="alert">{failure}</p>
   {/if}
@@ -112,6 +106,10 @@
     {#if walletsWanted && flow.stripeState === 'ready'}
       {#each WALLET_KINDS as kind (kind)}
         <div class="pay-area__wallet" data-shown={walletShown === kind || undefined} inert={walletShown !== kind} data-testid="wallet-{kind}">
+          <!-- The amount beside the wallet's own button, which can't say it (the user: "always shows the amount"). -->
+          <span class="pay-area__amount" data-testid="wallet-amount" aria-hidden={walletShown !== kind || undefined}
+            ><RollingNumber value={action.kind === 'wallet' ? action.amount : ''} size="m" /></span
+          >
           <div class="pay-area__wallet-slot" {@attach flow.walletSlots[kind]}></div>
         </div>
       {/each}
@@ -119,8 +117,8 @@
     <div class="pay-area__button" data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick>
       <Button
         {...preset}
-        label={action.kind === 'wallet' ? O.orderPay(euro(totalCents)) : action.label}
-        sub={action.kind === 'go' ? action.sub : null}
+        label={action.kind === 'wallet' ? O.orderPay(action.amount) : action.label}
+        sub={action.kind === 'go' || action.kind === 'blocked' ? action.sub : null}
         icon={action.kind === 'done' ? 'check' : null}
         disabled={action.kind === 'blocked'}
         busy={action.kind === 'busy'}
@@ -162,29 +160,6 @@
       gap: var(--space-2);
     }
 
-    /* As the Cistella's sticky footer it never takes more than about half the screen: the rest scrolls inside it. On an
-       order's page (PayOrder) it's part of the page, which scrolls as a whole: capped there, it scrolled inside itself
-       and cut the pay button's edge. */
-    :global(.sheet__footer) .pay-area {
-      max-block-size: 45dvh;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-
-    .pay-area__total {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--space-3);
-      margin: 0;
-      font-weight: 900;
-    }
-
-    .pay-area__total-label {
-      font-size: 1rem;
-      text-wrap: balance;
-    }
-
     .pay-area__failure {
       margin: 0;
       color: var(--color-danger-on-night);
@@ -220,8 +195,24 @@
       }
     }
 
+    /* The amount, then the wallet's own button: one row, the button keeping its 8 px of clear space. */
     .pay-area__wallet {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-3);
       padding-block: 8px;
+    }
+
+    .pay-area__amount {
+      color: var(--color-snow);
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: var(--font-weight-strong);
+      text-transform: uppercase;
+      -webkit-text-stroke: var(--title-stroke-sm, 4px) var(--color-ink);
+      paint-order: stroke fill;
+      text-shadow: var(--title-drop-sm, 0 3px 0 var(--color-ink));
     }
 
     .pay-area__button {

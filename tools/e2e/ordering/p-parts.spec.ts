@@ -125,9 +125,9 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   // Every line shows its product's sticker (the illustration it was ordered with), the player's ones faded under the ✓.
   await expect(page.locator('.order-page__line:not(.order-page__line--total) .order-page__sticker img')).toHaveCount(2);
   await expect(page.locator('.order-page__line[data-stage="withYou"] .order-page__sticker .order-page__check')).toHaveCount(1);
-  // The beer's line, muted in «Ja ho tens», keeps the menu's «+18» chip beside its name; the bikini's has none.
-  await expect(page.locator('.order-page__line[data-stage="withYou"] .chip')).toHaveText('+18');
-  await expect(page.locator('.order-page__line[data-stage="making"] .chip')).toHaveCount(0);
+  // The beer's line, muted in «Ja ho tens», keeps the menu's «18» mark beside its name; the bikini's has none.
+  await expect(page.locator('.order-page__line[data-stage="withYou"] .adults-mark')).toHaveCount(1);
+  await expect(page.locator('.order-page__line[data-stage="making"] .adults-mark')).toHaveCount(0);
   // The steps follow the rest: still «Rebuda» for the bikini, under «La resta».
   await expect(page.locator('.order-page .status-steps__step[aria-current="step"]')).toContainText('Rebuda');
   await expect(page.getByTestId('cancel-order')).toHaveCount(0);

@@ -117,6 +117,18 @@
   text-overflow: ellipsis;
 }
 
+/* A small sticker before the label, a little taller than the words, hanging into the chip's padding. */
+.choice-chips__picture {
+  display: block;
+  flex: none;
+  width: var(--chips-picture, 1.75rem);
+  height: var(--chips-picture, 1.75rem);
+  margin-block: -0.25rem;
+  margin-inline-start: calc(-0.25 * var(--chips-pad));
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgb(10 14 38 / 0.35));
+}
+
 .choice-chips__sub {
   font-size: 0.85em;
   font-weight: 800;

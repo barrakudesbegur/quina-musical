@@ -1,31 +1,34 @@
 <script lang="ts">
-  // A menu row (UX.md § 4.3, § 3.11; COMPONENTS.md ProductRow): the sticker, the name, the description, the price
-  // («des de» when choices change it, rolling to a new one: `total-tick`), its chips (+18, «Queden 3», «Esgotat», a
-  // reason «Durant la quina»), and its control: the stepper, a lone «+» at 0 (`add-morph`), for an entry that needs no
-  // choice, else «Tria ▸» with the count already in the cart. «+» adds at once (the cart is local) and the sticker flies
-  // into the cart bar (`add-fly`). A row that can't add is faded and its «+» or «Tria» refuses (`refused-tap`); a card
+  // A menu row (UX.md § 4.3, § 3.11; COMPONENTS.md ProductRow): the sticker, the name, the description (comandes's
+  // optional sub-line), the price («des de» when choices change it, rolling to a new one: `total-tick`), the «18» mark
+  // (AdultsMark), its chips («Queden 3», «Esgotat», a reason «Durant la quina»), and its control: the stepper, a lone
+  // «+» at 0 (`add-morph`), for an entry that needs no choice; for one with choices the same stepper with › in the +'s
+  // place, opening the product page (4 Dec, the user: "a button that looks like the other + buttons, but with a >
+  // icon"): «›» alone with none in the cart, «− n ›» while all of it is one configuration (− takes one off that line),
+  // «n ›» with several (menu-rows.ts `rowControl`). «+» adds at once (the cart is local) and the sticker flies into the
+  // cart bar (`add-fly`). A row that can't add is faded and its «+» or «›» refuses (`refused-tap`); a card
   // entry off sale to players «Durant la quina» (D403, D496) says for 3 s when it comes back; one off sale for good
   // («Ja no es ven», no round left for it) says nothing more than its chip. Coming back on sale, its chip fades out
   // and its control pops back. The sticker and the words are one tap target too, opening the product page for every
   // product: the only way to its optional extras and the note, and a second way in for one with choices (the
   // orchestrator's (b), 30 Nov).
   import { fade } from 'svelte/transition';
-  import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
   import QuantityStepper from '../../../../packages/ui/components/QuantityStepper.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
   import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
   import type { MenuEntry } from '../../../../packages/comandes/index.ts';
-  import { AVAILABILITY_CHIP, ORDER } from '../actions.ts';
+  import { AVAILABILITY_CHIP } from '../actions.ts';
   import { haptic, tick as iphoneTick } from '../haptics.ts';
-  import { entryTitle, rowControl, rowFaded, rowPrice, rowRefuses, rowState } from '../logic/menu-rows.ts';
+  import { MAX_QUANTITY, entryTitle, rowControl, rowFaded, rowPrice, rowRefuses, rowState } from '../logic/menu-rows.ts';
   import { euro } from '../logic/money.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import type { BarNavigator, OrderingHost } from '../screens/types.ts';
   import { O } from '../strings.ts';
+  import AdultsMark from './AdultsMark.svelte';
   import { cartBarOf } from './cart-bar.svelte.ts';
-  import { refuse, refusedBuzz } from './refuse.ts';
+  import { refusedBuzz } from './refuse.ts';
   import { stickerSrc, stickerTilt } from './sticker.ts';
 
   interface Props {
@@ -86,6 +89,15 @@
     box.animate([{ scale: 0.6 }, { scale: 1 }], { duration: 240, easing: motionToken(box, '--ease-bounce', 'ease-out') });
   });
 
+  /** «− n ›»'s −: one off the entry's one line (its last one removes it, folding the stepper back into «›»). */
+  function takeOne(next: number): void {
+    if (control.kind !== 'choose' || control.lineId === null || next >= control.inCart) return;
+    const line = store.cart.find((candidate) => candidate.id === control.lineId);
+    if (line === undefined) return;
+    store.setQuantity(line.id, line.quantity - (control.inCart - next));
+    haptic('step');
+  }
+
   function step(next: number): void {
     if (control.kind !== 'stepper') return;
     const { value, lineId, pick } = control;
@@ -113,18 +125,9 @@
     showWhy();
   }
 
-  /** The sticker and the name: the product page, for every product (its optional extras and the note live there). */
+  /** The sticker and the name, and a row's ›: the product page (its optional extras and the note live there). */
   function open(): void {
     nav.push({ kind: 'product', entryId: entry.id, lineId: null });
-  }
-
-  function choose(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
-    if (refuses) {
-      refuse(event.currentTarget);
-      showWhy();
-      return;
-    }
-    open();
   }
 </script>
 
@@ -144,7 +147,7 @@
       {#if entry.description !== undefined}<span class="product-row__description">{entry.description}</span>{/if}
       <span class="product-row__meta" id="{uid}-meta">
         <span class="product-row__price"><RollingNumber value={priceText} font="body" size="s" /></span>
-        {#if entry.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
+        {#if entry.alcohol}<AdultsMark />{/if}
         {#if availability.kind === 'soldOut'}
           <span out:fade={{ duration: 160 }}><Chip {...AVAILABILITY_CHIP.soldOut} size="s" /></span>
         {:else if availability.kind === 'limited' && availability.few}
@@ -173,17 +176,23 @@
           />
         </div>
       {:else}
-        <span class="product-row__choose">
-          {#if control.inCart > 0}<span aria-hidden="true"><Chip label={String(control.inCart)} color="orange" variant="solid" size="s" /></span>{/if}
-          <span use:iphoneTick>
-            <Button
-              {...ORDER.choose}
-              aria-disabled={refuses ? 'true' : undefined}
-              aria-label={control.inCart > 0 ? `${O.choose} ${entry.name}, ${O.inCart(control.inCart)}` : `${O.choose} ${entry.name}`}
-              onclick={choose}
-            />
-          </span>
-        </span>
+        <!-- With choices: the stepper's + is ›, opening the product page; its top is the stock (refusing: none). -->
+        <div use:iphoneTick={'.quantity-stepper__button'}>
+          <QuantityStepper
+            value={control.inCart}
+            max={refuses ? control.inCart : Math.max(MAX_QUANTITY, control.inCart + 1)}
+            collapse
+            removeIcon
+            more="open"
+            less={control.inCart === 0 || control.lineId !== null}
+            sound={control.inCart === 0 ? 'iconPick' : 'digit'}
+            lessLabel={O.lessLabel(entry.name)}
+            moreLabel={`${O.choose} ${entry.name}`}
+            valueLabel={O.inCart(control.inCart)}
+            onchange={takeOne}
+            onopen={open}
+          />
+        </div>
       {/if}
     </div>
   </div>
@@ -303,12 +312,6 @@
     .product-row__control {
       display: flex;
       justify-content: flex-end;
-    }
-
-    .product-row__choose {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
     }
 
     .product-row__note {

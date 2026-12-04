@@ -11,8 +11,11 @@ import {
   allInCart,
   applyQuickPick,
   cartPick,
+  groupDone,
   groupRule,
+  groupStages,
   initialPicks,
+  openGroup,
   missingGroup,
   pageIllustration,
   pageQuickPicks,
@@ -24,6 +27,7 @@ import {
   withPicked,
   type Picks,
 } from '../../../../../player/ordering/logic/product-page.ts';
+import { O } from '../../../../../player/ordering/strings.ts';
 import { cervesa, combinat, entryOf, pizza, refresc } from './fixtures.ts';
 
 const line = (overrides: Partial<CartLine> = {}): CartLine => ({
@@ -197,4 +201,42 @@ test('«Ja els tens tots a la cistella»: the last cans are in the cart as anoth
   assert.equal(allInCart(combinatN, nesteas(2), null, { ...picks, options: { ...picks.options, grp_mixer: [] } }, lookup), false, 'a pick still missing says «Tria’n un primer» instead');
   const gone: MenuEntry = { ...combinatN, optionGroups: combinatN.optionGroups.map((g) => ({ ...g, options: g.options.map((o) => (o.id === 'opt_nestea' ? { ...o, soldOut: true, soldOutCause: 'stock' as const, remaining: 0 } : o)) })) };
   assert.equal(allInCart(gone, [], null, picks, () => gone), false, 'sold out at the bar is «Esgotat», not the cart');
+});
+
+test('one group at a time (the user, 4 Dec, (e)): the first group not done is open, the done ones fold, the later ones wait', () => {
+  const groups = productGroups(combinat);
+  const none = initialPicks(combinat, null);
+  assert.equal(openGroup(groups, none, null), 'grp_spirit');
+  assert.deepEqual(groupStages(groups, none, null), { grp_spirit: { kind: 'open' }, grp_mixer: { kind: 'waiting', before: 'Alcohol' } }, '«Primer tria l’alcohol»');
+  // Rom picked: the alcohol folds into its summary, «Amb què?» opens.
+  const rom = withPicked(none, 'grp_spirit', ['opt_rom']);
+  assert.equal(groupDone(groups[0] ?? assert.fail(), rom), true);
+  assert.deepEqual(groupStages(groups, rom, null), { grp_spirit: { kind: 'folded' }, grp_mixer: { kind: 'open' } });
+  // Both picked: both fold (a quick pick, or a line being edited).
+  const both = withPicked(rom, 'grp_mixer', ['opt_cola']);
+  assert.equal(openGroup(groups, both, null), null);
+  assert.deepEqual(groupStages(groups, both, null), { grp_spirit: { kind: 'folded' }, grp_mixer: { kind: 'folded' } });
+  // «Canvia» on the alcohol opens it again; the mixer, picked, stays folded.
+  assert.deepEqual(groupStages(groups, both, 'grp_spirit'), { grp_spirit: { kind: 'open' }, grp_mixer: { kind: 'folded' } });
+  // Opened again with the mixer still empty: the mixer waits for the open one.
+  assert.deepEqual(groupStages(groups, rom, 'grp_spirit'), { grp_spirit: { kind: 'open' }, grp_mixer: { kind: 'waiting', before: 'Alcohol' } });
+  // An opened id that isn't on the page counts for nothing.
+  assert.equal(openGroup(groups, rom, 'grp_gone'), 'grp_mixer');
+});
+
+test('one group at a time: a product with one group is just its grid; a multiple group stays open until its max', () => {
+  const variants = productGroups(refresc);
+  assert.deepEqual(groupStages(variants, withPicked(initialPicks(refresc, null), VARIANT_GROUP, ['var_cola']), null), { [VARIANT_GROUP]: { kind: 'open' } });
+  const multi = { ...(productGroups(combinat)[1] ?? assert.fail()), mode: 'multi' as const, max: 2, min: 0 };
+  const picks: Picks = { variantId: 'var_combinat', options: { [multi.id]: ['opt_cola'] } };
+  assert.equal(groupDone(multi, picks), false, 'one of two: still open for another');
+  assert.equal(groupDone(multi, { ...picks, options: { [multi.id]: ['opt_cola', 'opt_tonica'] } }), true);
+  assert.equal(groupDone({ ...multi, max: null }, { ...picks, options: { [multi.id]: ['opt_cola', 'opt_tonica'] } }), false, 'no max: never folds by itself');
+});
+
+test('a waiting group names the one above when Catalan lets it: «Primer tria l’alcohol», else «Primer tria a dalt»', () => {
+  assert.equal(O.pickBefore('Alcohol'), 'Primer tria l’alcohol');
+  assert.equal(O.pickBefore('Amb què?'), 'Primer tria a dalt', 'a question');
+  assert.equal(O.pickBefore('Salsa'), 'Primer tria a dalt', 'no article guessed');
+  assert.equal(O.pickBefore(null), 'Primer tria a dalt', '«Quin?», the variant');
 });

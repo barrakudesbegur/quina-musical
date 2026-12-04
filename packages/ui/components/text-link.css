@@ -41,12 +41,23 @@
   display: inline-block;
 }
 
+/* The icon before the words: their colour, not underlined, 1.35 × the words' size (the icon family's step). */
+.text-link__icon {
+  display: inline-flex;
+  margin-inline-end: 0.3em;
+}
+
+.text-link__icon > .icon {
+  width: 1.35em;
+  height: 1.35em;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .text-link__words {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) :is(.text-link__words, .text-link__icon) {
     transition: translate var(--dur-press-up) var(--ease-bounce);
   }
 
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .text-link:active:not(:disabled) .text-link__words {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .text-link:active:not(:disabled) :is(.text-link__words, .text-link__icon) {
     translate: 0 2px;
     transition-duration: var(--dur-press);
     transition-timing-function: var(--ease-out);

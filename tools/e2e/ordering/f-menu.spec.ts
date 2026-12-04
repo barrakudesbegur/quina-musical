@@ -86,9 +86,14 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         const menu = page.locator('.drawer--bar[open] [data-testid="menu"]');
         await expect(menu).toBeVisible({ timeout: 20_000 });
         await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula B3/u);
-        // The menu's own order (D495): Begudes, Menjar, Cartrons.
-        await expect(page.locator('.menu__categories [role="radio"]')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
-        await expect(page.getByTestId('menu-adults')).toHaveText('+18 · No venem alcohol a menors.');
+        // The menu's own order (D495): Begudes, Menjar, Cartrons; no category chips (4 Dec, the user).
+        await expect(page.locator('.menu__heading')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
+        await expect(page.locator('.choice-chips')).toHaveCount(0);
+        // The «18» mark (the user, 4 Dec: "No One Under Eighteen circle icon") before the note, and beside each alcohol row.
+        await expect(page.getByTestId('menu-adults')).toHaveText('No venem alcohol a menors.');
+        await expect(page.getByTestId('menu-adults').locator('img.adults-mark[alt=""]')).toHaveCount(1);
+        await expect(row(page, 'Clara').getByRole('img', { name: 'Només per a majors d’edat' })).toBeVisible();
+        await expect(row(page, 'Aigua').locator('.adults-mark')).toHaveCount(0);
         await shot(page, 'a1-menu-table');
         await row(page, 'Clara').getByRole('button', { name: 'Afegir Clara' }).click();
         await expect(page.locator('dialog[open] .fly-layer')).toHaveCount(1);
@@ -141,9 +146,15 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         // none: the bar's manager allows one, to try it).
         await control(`entries/${entry('Combinat').id}`, { allowNotes: true });
         await row(page, 'Combinat').getByRole('button', { name: /Tria Combinat/u }).click();
+        // One group at a time (the user's (e), 4 Dec): «Amb què?» waits until the alcohol is picked.
+        await expect(product.getByTestId('group-waiting')).toHaveText('Primer tria l’alcohol');
         await product.getByRole('radio', { name: 'Ginebra' }).click();
+        // The alcohol folds into its line («Ginebra · Canvia»), the mixers open.
+        await expect(product.getByRole('button', { name: 'Alcohol: Ginebra. Canvia-ho' })).toBeVisible();
         await product.getByRole('radio', { name: /Tònica/u }).click();
         await expect(sticker).toHaveAttribute('src', /combination-combinat-gin-tonica/u);
+        // Both picked, both folded; «Canvia» on the mixer opens it again.
+        await product.getByRole('button', { name: 'Amb què?: Tònica. Canvia-ho' }).click();
         await product.getByRole('radio', { name: /Red Bull/u }).click();
         await expect(add).toHaveAccessibleName(`Afegeix · ${euro(600)}`);
         await product.getByLabel('Nota per a la barra').fill('Poc gel');
@@ -263,22 +274,13 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await shot(page, 'd5-closed');
       });
 
-      test('reduced motion: no flight, the bar counts at once; the chips still scroll to their section', async ({ page }) => {
+      test('reduced motion: no flight, the bar counts at once', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await openMenu(page, `${base}?demo=play&${hint()}`);
         await row(page, 'Aigua').getByRole('button', { name: 'Afegir Aigua' }).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 150));
         await expect(page.locator('dialog[open] .fly-layer')).toHaveCount(0);
-        await page.locator('.menu__categories').getByRole('radio', { name: 'Menjar' }).click();
-        await expect(page.locator('.menu__categories').getByRole('radio', { name: 'Menjar' })).toHaveAttribute('aria-checked', 'true');
-        await expect(row(page, 'Patates xips')).toBeInViewport();
-        await page.waitForTimeout(300);
-        await shot(page, 'f1-reduced-menjar');
-        // Scrolling back to the top hands the chip back to the first section (menu-scrollspy): «Begudes» (D495).
-        await page.locator('.drawer--bar .sheet__body').evaluate((el) => {
-          el.scrollTo({ top: 0 });
-        });
-        await expect(page.locator('.menu__categories').getByRole('radio', { name: 'Begudes' })).toHaveAttribute('aria-checked', 'true');
+        await shot(page, 'f1-reduced-menu');
       });
 
       test('states: loading, error then retry, empty, offline', async ({ page, context }) => {

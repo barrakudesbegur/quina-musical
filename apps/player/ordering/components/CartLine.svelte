@@ -1,19 +1,23 @@
 <script lang="ts">
-  // One line of the Cistella (UX.md § 4.5): the sticker, the line name (comandes ADR 0011: «Estrella», «Gintònic») with
-  // its price label and the picks the name doesn't say quiet after it on the same line, the note on a second line, the
-  // stepper (its − at 1 removes the line: `line-remove`), the line's total, and «Canvia» on a line with choices (the
-  // product page on this line). A line that can't be ordered as it is gets a red edge, its reason, and its one-tap fix
+  // One line of the Cistella (UX.md § 4.5): the sticker, the line name (comandes ADR 0011: «Estrella», «Gintònic») and,
+  // faded under it, the generic name and what the name doesn't say (4 Dec, the user: "Estrella, shows Birra under it
+  // with a faded color"; the price label, the other picks), the note, the line's total (bigger: "prize in line may be
+  // a little too small"), and its controls under them: ✎ (the product page on this line, on a line with choices; the
+  // stepper's button shape: "a pencil and has the same shape" as the delete button) and the stepper (its − at 1 is the
+  // bin and removes the line: `line-remove`). The sticker, the words and the total line up on the name's row (the
+  // user: "the line items are missaligned"). A line that can't be ordered as it is gets a red edge, its reason, and its one-tap fix
   // («Treu-ho», «Deixa'n 2», «Canvia»). A price that changed shows struck through beside the new one (`price-changed`).
   // A card carried on past a Quina (ADR 0013: its label and price changed) glows for a few seconds and says so under
   // its name («El teu cartró ara és des de la Quina 4, i costa menys.», `card-carried-on`) until the player orders.
   import QuantityStepper from '../../../../packages/ui/components/QuantityStepper.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
+  import IconButton from '../../../../packages/ui/components/IconButton.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import { haptic, tick } from '../haptics.ts';
   import type { CartLine, CartLineView } from '../logic/cart.ts';
-  import { carriedOnNote, editable, fixLabel, lineDetails, lineName, lineProblem, lineQuiet, type LineFix, type LineProblem } from '../logic/checkout.ts';
+  import { carriedOnNote, editable, fixLabel, lineDetails, lineName, lineProblem, lineSub, type LineFix, type LineProblem } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
   import { O } from '../strings.ts';
 
@@ -34,7 +38,7 @@
   let { view, cart, refused, max, locked, onquantity, onfix }: Props = $props();
 
   const name = $derived(lineName(view));
-  const quiet = $derived(lineQuiet(view));
+  const quiet = $derived(lineSub(view));
   const details = $derived(lineDetails(view));
   const problem = $derived(lineProblem(view, cart, refused));
   const carried = $derived(problem === null ? carriedOnNote(view) : null);
@@ -68,32 +72,38 @@
   </span>
   <div class="cart-line__words">
     <p class="cart-line__name">{name}</p>
-    {#if quiet !== ''}<p class="cart-line__quiet">{quiet}</p>{/if}
+    {#if quiet !== ''}<p class="cart-line__quiet" data-testid="cart-line-sub">{quiet}</p>{/if}
     {#if details !== ''}<p class="cart-line__details">{details}</p>{/if}
-    {#if canEdit}
-      <TextLink class="cart-line__edit" label={O.edit} onclick={() => { onfix({ kind: 'edit' }); }} />
-    {/if}
   </div>
-  <div class="cart-line__end">
-    <span class="cart-line__total">
-      {#if view.previousUnitCents !== null && view.unitCents !== null}
-        <s class="cart-line__was">{euro(view.previousUnitCents * view.line.quantity)}</s>
-      {/if}
-      <RollingNumber value={euro(problem === null ? view.totalCents : (view.unitCents ?? 0) * view.line.quantity)} font="body" size="s" />
-    </span>
-    <span class="cart-line__stepper" use:tick={'button'}>
-      <QuantityStepper
-        value={view.line.quantity}
-        min={0}
-        {max}
-        removeIcon
+  <span class="cart-line__total">
+    {#if view.previousUnitCents !== null && view.unitCents !== null}
+      <s class="cart-line__was">{euro(view.previousUnitCents * view.line.quantity)}</s>
+    {/if}
+    <RollingNumber value={euro(problem === null ? view.totalCents : (view.unitCents ?? 0) * view.line.quantity)} font="body" size="m" />
+  </span>
+  <div class="cart-line__controls" use:tick={'button'}>
+    {#if canEdit}
+      <IconButton
+        class="cart-line__edit"
+        icon="pencil"
+        label={O.editLabel(name)}
         size="s"
-        lessLabel={O.lessLabel(name)}
-        moreLabel={O.moreLabel(name)}
-        valueLabel={O.inCart(view.line.quantity)}
-        onchange={step}
+        onclick={() => {
+          onfix({ kind: 'edit' });
+        }}
       />
-    </span>
+    {/if}
+    <QuantityStepper
+      value={view.line.quantity}
+      min={0}
+      {max}
+      removeIcon
+      size="s"
+      lessLabel={O.lessLabel(name)}
+      moreLabel={O.moreLabel(name)}
+      valueLabel={O.inCart(view.line.quantity)}
+      onchange={step}
+    />
   </div>
   {#if carried !== null}
     {#key carried}<p class="cart-line__carried" role="status" data-testid="cart-line-carried">{carried}</p>{/key}
@@ -113,11 +123,14 @@
       position: relative;
       isolation: isolate;
       display: grid;
-      /* The sticker's own width and the smaller gap leave the name its line at 360 px («Cartró normal»). */
-      grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-      column-gap: var(--space-2);
+      /* The sticker, the words and the total on the name's row; the controls under the words and the total. */
+      grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+      grid-template-areas:
+        'sticker words total'
+        '. controls controls';
+      column-gap: var(--space-3);
       row-gap: var(--space-1);
-      align-items: start;
+      align-items: center;
       padding: var(--space-2) var(--space-3);
       border-inline-start: 4px solid var(--cart-line-edge);
       border-radius: var(--radius-sm);
@@ -163,6 +176,7 @@
 
     .cart-line__carried {
       grid-column: 2 / -1;
+      grid-row: 3;
       margin: 0;
       color: var(--color-orange);
       font-size: 0.875rem;
@@ -176,9 +190,10 @@
     }
 
     .cart-line__sticker {
+      grid-area: sticker;
       display: grid;
       place-items: center;
-      inline-size: 2.5rem;
+      inline-size: 2.75rem;
       block-size: 2.75rem;
     }
 
@@ -193,10 +208,10 @@
     }
 
     .cart-line__words {
+      grid-area: words;
       display: grid;
       gap: 2px;
       min-inline-size: 0;
-      align-self: center;
     }
 
     .cart-line__name {
@@ -217,22 +232,34 @@
       overflow-wrap: anywhere;
     }
 
-    .cart-line :global(.cart-line__edit) {
-      justify-self: start;
-      min-height: 36px;
-      margin-inline-start: calc(-1 * var(--space-3));
+    .cart-line__controls {
+      grid-area: controls;
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-start;
+      gap: var(--space-2);
     }
 
-    .cart-line__end {
-      display: grid;
-      justify-items: end;
-      gap: var(--space-1);
+    /* ✎ in the stepper's buttons' shape: their 36 px square, small radius, 3 px edge and raised surface. */
+    .cart-line__controls :global(.cart-line__edit) {
+      --icon-button-size: 2.25rem;
+      --icon-button-icon: 1.125rem;
+      --ds-radius: var(--radius-sm);
+      --ds-edge: 3px;
+      margin-bottom: 3px;
+    }
+
+    .cart-line__controls :global(.cart-line__edit > .icon-button__piece) {
+      background: var(--color-surface-raised, var(--color-panel-raised));
     }
 
     .cart-line__total {
+      grid-area: total;
       display: inline-flex;
       align-items: baseline;
+      justify-self: end;
       gap: var(--space-2);
+      font-size: 1.125rem;
       font-weight: 900;
     }
 
@@ -256,6 +283,7 @@
 
     .cart-line__problem {
       grid-column: 2 / -1;
+      grid-row: 4;
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;

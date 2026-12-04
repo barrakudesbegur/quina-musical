@@ -21,8 +21,18 @@ import type {
 import { untrack } from 'svelte';
 import type { PublicEvent } from '../../../../packages/comandes/index.ts';
 import { haptic } from '../haptics.ts';
-import { afterConfirm, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
-import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
+import { afterConfirm, cardNeedsFix, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
+import {
+  NO_ANSWERS,
+  WALLET_KINDS,
+  WALLETS_UNKNOWN,
+  availabilityFrom,
+  availabilityFromReady,
+  type WalletAnswer,
+  type WalletAnswers,
+  type WalletAvailability,
+  type WalletKind,
+} from '../logic/pay-method.ts';
 import type { OrderRefusal } from '../logic/place.ts';
 import type { OrderingStore, PlaceInput } from '../model.svelte.ts';
 import type { OrderingHost } from '../screens/types.ts';
@@ -86,6 +96,14 @@ export class PayFlow {
   online = $state(true);
   /** Bumped at each refusal or failed payment: the button shakes, the thud, the error buzz (`refused-tap`). */
   refusals = $state(0);
+  /** What each wallet's element said here, or that it said nothing in time (the «Per què…?» line, D22). */
+  answers = $state.raw<WalletAnswers>(NO_ANSWERS);
+  /**
+   * Bumped when the card form needs the player (4 Dec, the user: "when i click paga, if there's a mistake it should
+   * scroll to the wrong inputs (for example wrong card)"): its details incomplete or wrong, or the card refused. The
+   * card form scrolls itself into view and takes the focus (`card-fix`).
+   */
+  cardAttention = $state(0);
 
   private readonly options: PayFlowOptions;
   private stripe: Stripe | null = null;
@@ -137,6 +155,7 @@ export class PayFlow {
     if (stripe === null) {
       // No wallet can answer without Stripe.js: the list shows «Targeta» alone, and the button «Torna-ho a provar».
       this.wallets = { applePay: 'no', googlePay: 'no' };
+      this.answers = { applePay: 'silent', googlePay: 'silent' };
       this.stripeState = 'failed';
       return;
     }
@@ -153,14 +172,21 @@ export class PayFlow {
     const fonts = stripeFonts(NUNITO_FILES, location.href);
     this.amountShown = Math.max(1, this.amountNow());
     this.wallets = WALLETS_UNKNOWN;
+    this.answers = NO_ANSWERS;
     for (const kind of WALLET_KINDS) {
       const group = stripe.elements(elementsOptions(this.amountShown, pub, walletAppearance(token), []));
       const wallet = group.create('expressCheckout', walletOptions(kind, businessName));
+      // Stripe says it with `availablepaymentmethodschange` ("also fires on initial render", and on every change); `ready`
+      // carries `availablePaymentMethods` too, and answers only if that hasn't come first.
       wallet.on('availablepaymentmethodschange', (event) => {
-        this.walletAnswered(kind, availabilityFrom(kind, event.paymentMethods) === 'yes');
+        this.walletAnswered(kind, availabilityFrom(kind, event.paymentMethods) === 'yes' ? 'yes' : 'no');
+      });
+      wallet.on('ready', (event) => {
+        if (this.answers[kind] !== null) return;
+        this.walletAnswered(kind, availabilityFromReady(kind, event.availablePaymentMethods) === 'yes' ? 'yes' : 'no');
       });
       wallet.on('loaderror', () => {
-        this.walletAnswered(kind, false);
+        this.walletAnswered(kind, 'no');
       });
       wallet.on('click', (event) => {
         this.walletClick(event);
@@ -177,11 +203,15 @@ export class PayFlow {
     this.cardElement = card;
   }
 
-  /** A wallet's element said whether its wallet works here (once: a later answer, after a remount, can change it). */
-  private walletAnswered(kind: WalletKind, works: boolean): void {
+  /**
+   * A wallet's element said whether its wallet works here, or the wait ran out (`silent`: it counts as not working;
+   * a later answer, after a remount, can still change it).
+   */
+  private walletAnswered(kind: WalletKind, answer: WalletAnswer): void {
     this.clearWalletTimer(kind);
-    const availability = works ? 'yes' : 'no';
+    const availability = answer === 'yes' ? 'yes' : 'no';
     if (this.wallets[kind] !== availability) this.wallets = { ...this.wallets, [kind]: availability };
+    if (this.answers[kind] !== answer) this.answers = { ...this.answers, [kind]: answer };
   }
 
   /** What's paid now: the placed order's balance, else the caller's amount. */
@@ -218,12 +248,19 @@ export class PayFlow {
       if (this.wallets[kind] !== 'unknown') return;
       this.clearWalletTimer(kind);
       this.walletTimers[kind] = setTimeout(() => {
-        if (this.wallets[kind] === 'unknown') this.walletAnswered(kind, false);
+        if (this.wallets[kind] === 'unknown') this.walletAnswered(kind, 'silent');
       }, WALLET_WAIT_MS);
     });
     return () => {
       if (this.walletElements[kind] === element) takeDown(() => { element.unmount(); });
     };
+  }
+
+  /** The card form takes the focus (its first field, or the one Stripe says is wrong): after `cardAttention`. */
+  focusCard(): void {
+    takeDown(() => {
+      this.cardElement?.focus();
+    });
   }
 
   /** `{@attach}` for the card form's slot (its teardown as the wallet's). */
@@ -288,6 +325,7 @@ export class PayFlow {
     if (submitted.error !== undefined) {
       fail?.();
       this.settle(before);
+      if (via === 'card' && cardNeedsFix({ kind: 'validation' })) this.cardAttention += 1;
       return;
     }
     const got = await this.obtain(before, via);
@@ -317,6 +355,7 @@ export class PayFlow {
     switch (next.kind) {
       case 'unpaid':
         this.failed(next);
+        if (via === 'card' && next.failure !== null && cardNeedsFix(next.failure)) this.cardAttention += 1;
         return;
       case 'done':
         this.finish(next);

@@ -82,6 +82,19 @@
   translate: calc(var(--stepper-height) * 1.5 + var(--stepper-value) - var(--ds-radius)) 0;
 }
 
+/* `less` false: no − at all; the plate starts under the number («n ›»: the user's 4 Dec words). */
+.quantity-stepper[data-less='none'] {
+  grid-template-columns: var(--stepper-value) var(--stepper-height);
+}
+
+.quantity-stepper[data-less='none'] .quantity-stepper__value {
+  padding-inline-start: calc(var(--ds-radius) / 2);
+}
+
+.quantity-stepper[data-less='none'][data-collapsed] .quantity-stepper__cap {
+  translate: calc(var(--stepper-height) * 0.5 + var(--stepper-value) - var(--ds-radius)) 0;
+}
+
 .quantity-stepper[data-collapsed] .quantity-stepper__mid {
   scale: 0 1;
 }

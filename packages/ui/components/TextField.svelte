@@ -11,7 +11,10 @@
   `check`: a round check inside the box, before the text (null: none): `false` draws its empty ring, `true` fills it
   gold with a ✓ that springs in (`place-chosen`: 180 ms `--ease-bounce`, scale 0.4 → 1; reduced motion fades it). It
   says the field's words are chosen (the table map's «Un altre lloc»); the box itself never changes colour.
-  `size`: `m` (48 px, the canonical field) or `l` (big text: the console's «Cerca», read while talking). Native
+  `size`: `m` (48 px, the canonical field) or `l` (big text: the console's «Cerca», read while talking).
+  `labelLook`: `plain` (the field's own label) or `caps` (a page's section label: small capitals in the text face,
+  tracked, as the sections round it; 4 Dec, the user: «Com et cridem?» "looks diferent from the other titles"), with
+  `labelNote` quiet after it in plain case («· opcional», as a group's rule «· tria'n 1»). Still the input's <label>. Native
   attributes (type, maxlength, autocomplete, enterkeyhint, spellcheck, inputmode, events) pass through to the input.
   No UI sound: typing is the keyboard's (the phone's touch delegate plays the keypad's taps, `typing`).
 -->
@@ -36,6 +39,9 @@
     /** A multi-line field (a <textarea>) of this many rows. */
     rows?: number | null;
     size?: 'm' | 'l';
+    labelLook?: 'plain' | 'caps';
+    /** Quiet words after the label («opcional»), part of its name. */
+    labelNote?: string | null;
     class?: string;
     /** The <input> (or <textarea>), for a parent that must focus it: undefined until it is mounted. */
     element?: HTMLInputElement | HTMLTextAreaElement | undefined;
@@ -53,6 +59,8 @@
     onclear,
     rows = null,
     size = 'm',
+    labelLook = 'plain',
+    labelNote = null,
     class: className = '',
     element = $bindable(),
     id,
@@ -73,7 +81,9 @@
 </script>
 
 <div class="text-field {className}" data-size={size} data-invalid={invalid || undefined} data-disabled={disabled || undefined} data-multiline={rows ? '' : undefined}>
-  <label class="text-field__label" for={inputId}>{label}</label>
+  <label class="text-field__label" for={inputId} data-look={labelLook}
+    >{label}{#if labelNote !== null && labelNote !== ''}<span class="text-field__label-note">{` · ${labelNote}`}</span>{/if}</label
+  >
   <div class="text-field__box">
     {#if check !== null}<span class="text-field__check" data-checked={check || undefined} aria-hidden="true"><Icon name="check" alone /></span>{/if}
     {#if prefixIcon}<span class="text-field__icon" aria-hidden="true"><Icon name={prefixIcon} /></span>{/if}

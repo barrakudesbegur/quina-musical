@@ -36,8 +36,9 @@
   import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
   import { cueStart } from '../../device/cue-wait.ts';
   import { keepScreenOn } from '../../device/screen.ts';
-  import { AVAILABILITY_CHIP, ORDER } from '../actions.ts';
+  import { ORDER } from '../actions.ts';
   import { Ticker } from '../clock.svelte.ts';
+  import AdultsMark from '../components/AdultsMark.svelte';
   import PayOrder from '../components/PayOrder.svelte';
   import { reorderFrom } from '../components/reorder.ts';
   import { stickerSrc, stickerTilt } from '../components/sticker.ts';
@@ -295,7 +296,7 @@
 
     {#if can?.pay}
       <!-- Awaiting payment: the Cistella's pay area for this order's balance (agent G's PayOrder), never a new order. -->
-      <div class="order-page__pay" data-testid="order-pay"><PayOrder {store} {host} {orderId} amountCents={order.money.balanceCents} /></div>
+      <div class="order-page__pay" data-testid="order-pay"><PayOrder {store} {host} {orderId} amountCents={order.money.balanceCents} onlegal={nav.openLegal} /></div>
     {/if}
 
     {#if can?.notify}
@@ -350,7 +351,7 @@
               <span class="order-page__line-text">
                 <span class="order-page__line-title">
                   <span class="order-page__line-name">{line.text}</span>
-                  {#if line.alcohol}<Chip {...AVAILABILITY_CHIP.alcohol} />{/if}
+                  {#if line.alcohol}<AdultsMark />{/if}
                 </span>
                 {#if line.quiet}<span class="order-page__line-quiet">{line.quiet}</span>{/if}
                 {#if line.note}<span class="order-page__line-picks">{line.note}</span>{/if}
@@ -583,9 +584,9 @@
     min-width: 0;
   }
 
-  /* The name and, on an alcohol line, the menu's «+18» chip beside it on the first line (not struck through with a
-     removed line's name). The chip never drops to a line of its own: the name wraps inside its own box, as a last
-     resort, and the chip stays beside its first line. */
+  /* The name and, on an alcohol line, the menu's «18» mark (AdultsMark) beside it on the first line (not struck
+     through with a removed line's name). The mark never drops to a line of its own: the name wraps inside its own
+     box, as a last resort, and the mark stays beside its first line. */
   .order-page__line-title {
     display: flex;
     align-items: first baseline;

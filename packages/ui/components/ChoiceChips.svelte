@@ -1,7 +1,8 @@
 <!--
   B12 · ChoiceChips: a wrapping set of chips to pick one (radios) or several (checkboxes): a product's variant and its
   option groups, the menu's category chips (apps/player/ordering/COMPONENTS.md). Props say what it draws: `options`
-  (each its `label`, a smaller `sub` after it «+1,00 €», `disabled`, and a `note` chip after it in `noteColor`: slate
+  (each its `label`, a small sticker `picture` before it, a smaller `sub` after it «+1,00 €», `disabled`, and a `note`
+  chip after it in `noteColor`: slate
   «Esgotat» on a disabled one, orange «Queden 2» on one still on sale),
   `mode` ('single': a radiogroup with one Tab stop and the arrow keys, roving.ts; 'multi': a group of checkboxes),
   `value` (the picked ids), `max` (multi: past it the other chips refuse a pick, `refused-tap`), `label` or
@@ -25,6 +26,8 @@
     readonly note?: string | null;
     /** The note's colour (solid); slate by default. */
     readonly noteColor?: 'slate' | 'orange';
+    /** A small sticker before the label (the product page's quick picks: the combination's own illustration). */
+    readonly picture?: string | null;
   }
 </script>
 
@@ -190,6 +193,7 @@
         }}
       >
         <span class="choice-chips__piece ds-piece">
+          {#if option.picture !== undefined && option.picture !== null}<img class="choice-chips__picture" src={option.picture} width="28" height="28" alt="" />{/if}
           <span class="choice-chips__label">{option.label}</span>
           {#if option.sub !== undefined && option.sub !== null && option.sub !== ''}<span class="choice-chips__sub">{option.sub}</span>{/if}
           {#if option.note !== undefined && option.note !== null && option.note !== ''}<Chip label={option.note} size="s" color={option.noteColor ?? 'slate'} variant="solid" class="choice-chips__note" />{/if}

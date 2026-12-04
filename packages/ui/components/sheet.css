@@ -145,11 +145,13 @@
     opacity: 0;
   }
 
-  .sheet[open][data-origin='side-right'] {
+  /* As the open styles' selectors (Dialog's `pad-leave` fix, 4 Dec): a less specific starting rule loses to them,
+     and the backdrop came in at once. */
+  .sheet[data-origin='side-right'][open]:not([data-state='closing']) {
     opacity: 0;
   }
 
-  .sheet[open]::backdrop {
+  .sheet[open]:not([data-state='closing'])::backdrop {
     opacity: 0;
   }
 }
@@ -389,5 +391,31 @@
   padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   border-top: 2px solid rgb(255 255 255 / 0.08);
   background: var(--sheet-bg);
+}
+
+/* A footer that holds one button alone (its content marked `data-footer='fade'`: the Cistella's pay button, 4 Dec,
+   the user: "if we just have the button we can use a gradient or nothing under the button"): no strip and no line; it
+   lies over the content's last `--sheet-fade` with the sheet's colour fading in behind the button, and the content
+   gets that much more room at its end, so its last line can scroll clear of the fade. */
+:where(.sheet) {
+  --sheet-fade: 2rem;
+}
+
+.sheet__footer:has(> [data-footer='fade']) {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-1 * var(--sheet-fade));
+  padding-top: var(--sheet-fade);
+  border-top: 0;
+  background: linear-gradient(to bottom, transparent, var(--sheet-bg) var(--sheet-fade));
+  pointer-events: none;
+}
+
+.sheet__footer:has(> [data-footer='fade']) > * {
+  pointer-events: auto;
+}
+
+.sheet__body:has(+ .sheet__footer > [data-footer='fade']) {
+  padding-bottom: calc(var(--space-5) + var(--sheet-fade));
 }
 }

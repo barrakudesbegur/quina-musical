@@ -1,18 +1,18 @@
 <script lang="ts">
   // The Menú tab (UX.md § 4.3, § 3.1–§ 3.3, § 3.10, § 3.11; ANIMATIONS.md › Ordering): the bar's state at the top
   // (paused, «Ja pots demanar!» for 3 s once it resumes, not open yet, closed), a table link nobody knows, the table
-  // chip (it stamps in when a link saves the table: `table-saved`), the reorder strip, the category chips (sticky
-  // under the tabs; a tap scrolls to the section and the chip follows the scroll: `menu-scrollspy`), the sections with
-  // their rows (the cards first, D403), the «+18» line, and the states: loading (still skeleton rows), the error with
-  // «Torna-ho a provar», empty. Offline it keeps the last menu, and «+» still fills the local cart. The cart bar is its
-  // footer while the cart has something (CartBar: `cart-bar-in`, dropping away when emptied).
+  // chip (it stamps in when a link saves the table: `table-saved`), the reorder strip, the sections with their rows in
+  // the menu's order (D495), the «18» mark's line, and the states: loading (still skeleton rows), the error with
+  // «Torna-ho a provar», empty. No category chips (4 Dec, the user: "we have few itens, so we dont need the shortcut
+  // pills at the top"): the three sections are a short scroll. Offline it keeps the last menu, and «+» still fills the
+  // local cart. The cart bar is its footer while the cart has something (CartBar: `cart-bar-in`, dropping away when
+  // emptied).
   import { untrack } from 'svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
-  import ChoiceChips from '../../../../packages/ui/components/ChoiceChips.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
-  import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
   import { dropAway, liftAway } from '../../../../packages/ui/motion/presence.ts';
+  import AdultsMark from '../components/AdultsMark.svelte';
   import CartBar from '../components/CartBar.svelte';
   import MenuSkeleton from '../components/MenuSkeleton.svelte';
   import ProductRow from '../components/ProductRow.svelte';
@@ -27,8 +27,6 @@
   const RESUMED_MS = 3000;
   /** The cart bar's way out (`dropAway`, 200 ms) before the footer's strip goes. */
   const BAR_OUT_MS = 220;
-  /** A tapped chip's smooth scroll: the scroll-spy waits this long at most for it to end. */
-  const SCROLL_SETTLE_MS = 900;
 
   const sections = $derived(store.menu === null ? [] : menuSections(store.menu));
   const closed = $derived(store.block?.kind === 'eventNotOpen');
@@ -98,85 +96,7 @@
     };
   });
 
-  // ---- the category chips and the scroll-spy ------------------------------------------------------------------------
-  let active = $state<string | null>(null);
-  const categoryOptions = $derived(sections.map((section) => ({ id: section.category.id, label: section.category.name })));
-  const chosen = $derived(active ?? sections[0]?.category.id ?? null);
-  let menuEl: HTMLDivElement | undefined = $state();
-  let chipsEl: HTMLDivElement | undefined = $state();
-  let chipsHeight = $state(0);
-  /** A tap's scroll is under way: the spy keeps the tapped chip until it ends. */
-  let steering = 0;
-
-  function scrollerOf(el: Element): HTMLElement | null {
-    let here = el.parentElement;
-    while (here !== null) {
-      const { overflowY } = getComputedStyle(here);
-      if (overflowY === 'auto' || overflowY === 'scroll') return here;
-      here = here.parentElement;
-    }
-    return null;
-  }
-
   const sectionId = (categoryId: string): string => `menu-section-${categoryId}`;
-
-  // The spy: the chosen chip is the last section whose top has passed under the sticky tabs and chips (the first one
-  // at the top, the last one at the bottom), read on the scroller's scroll, once a frame. Safari 18 has no
-  // scroll-target-group, and an IntersectionObserver line misses the top of the list, where no section crosses it.
-  $effect(() => {
-    const root = menuEl;
-    const chips = chipsEl;
-    if (root === undefined || chips === undefined || sections.length === 0) return;
-    const scroller = scrollerOf(root);
-    if (scroller === null) return;
-    let frame = 0;
-    const spy = (): void => {
-      frame = 0;
-      if (steering > 0) return;
-      const line = chips.getBoundingClientRect().bottom + 8;
-      const all = Array.from(root.querySelectorAll<HTMLElement>('[data-category]'));
-      const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
-      const passed = atEnd ? all.at(-1) : all.findLast((section) => section.getBoundingClientRect().top <= line);
-      const id = (passed ?? all[0])?.dataset['category'];
-      if (id !== undefined) active = id;
-    };
-    const onScroll = (): void => {
-      if (frame === 0) frame = requestAnimationFrame(spy);
-    };
-    const sizes = new ResizeObserver(() => {
-      chipsHeight = chips.offsetHeight;
-    });
-    sizes.observe(chips);
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      scroller.removeEventListener('scroll', onScroll);
-      sizes.disconnect();
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
-  });
-
-  async function goTo(ids: string[]): Promise<void> {
-    const id = ids[0];
-    if (id === undefined || menuEl === undefined) return;
-    const section = menuEl.querySelector<HTMLElement>(`#${CSS.escape(sectionId(id))}`);
-    if (section === null) return;
-    active = id;
-    steering += 1;
-    const scroller = scrollerOf(section);
-    const settled = new Promise<void>((resolve) => {
-      const done = (): void => {
-        scroller?.removeEventListener('scrollend', done);
-        clearTimeout(timer);
-        resolve();
-      };
-      const timer = setTimeout(done, SCROLL_SETTLE_MS);
-      scroller?.addEventListener('scrollend', done, { once: true });
-    });
-    section.scrollIntoView({ behavior: motionAllowed(section) ? 'smooth' : 'auto', block: 'start' });
-    await settled;
-    steering -= 1;
-    section.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
-  }
 </script>
 
 {#snippet cartFooter()}
@@ -192,7 +112,7 @@
   {/if}
 {/snippet}
 
-<div class="menu" bind:this={menuEl} style:--menu-chips="{chipsHeight}px" data-testid="menu">
+<div class="menu" data-testid="menu">
   {#if notice !== null}
     <div class="menu__notice" out:liftAway>
       {#key notice.kind}
@@ -248,18 +168,15 @@
   {:else if sections.length === 0}
     <p class="menu__empty" data-testid="menu-empty">{O.menuEmpty}</p>
   {:else}
-    <div class="menu__categories" bind:this={chipsEl}>
-      <ChoiceChips options={categoryOptions} value={chosen === null ? [] : [chosen]} label={O.categoriesLabel} scroll size="s" onchange={(ids: string[]) => void goTo(ids)} />
-    </div>
     {#each sections as section (section.category.id)}
       <section class="menu__section" id={sectionId(section.category.id)} data-category={section.category.id} aria-labelledby="{sectionId(section.category.id)}-title">
-        <h3 class="menu__heading" id="{sectionId(section.category.id)}-title" tabindex="-1">{section.category.name}</h3>
+        <h3 class="menu__heading" id="{sectionId(section.category.id)}-title">{section.category.name}</h3>
         <ul class="menu__rows">
           {#each section.entries as entry (entry.id)}
             <ProductRow {store} {nav} {host} {entry} {closed} card={store.cardEntryIds.includes(entry.id)} />
           {/each}
         </ul>
-        {#if section.adultsNote}<p class="menu__adults" data-testid="menu-adults">{O.adults}</p>{/if}
+        {#if section.adultsNote}<p class="menu__adults" data-testid="menu-adults"><AdultsMark decorative />{O.adults}</p>{/if}
       </section>
     {/each}
   {/if}
@@ -327,21 +244,9 @@
       }
     }
 
-    /* The chips stick under the tabs, on the sheet's colour, as the sections scroll under them. */
-    .menu__categories {
-      position: sticky;
-      /* over the rows' steppers, whose buttons stack above their plate */
-      z-index: 3;
-      top: var(--tab-panels-tabs, 0px);
-      margin-inline: calc(-1 * var(--space-4));
-      padding: var(--space-1) var(--space-4) var(--space-2);
-      background: var(--sheet-bg, var(--color-bg));
-    }
-
     .menu__section {
       display: grid;
       gap: var(--space-1);
-      scroll-margin-top: calc(var(--tab-panels-tabs, 0px) + var(--menu-chips, 0px));
     }
 
     /* A category's name: a small label in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
@@ -361,6 +266,12 @@
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    .menu__adults {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
     }
 
     .menu__adults,

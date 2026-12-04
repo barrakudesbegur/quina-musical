@@ -189,7 +189,13 @@ const fakeStripe = (page: Page) =>
 
 /** «Com pagues?»'s options in order (their labels), and the one picked. */
 const methodCard = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true });
-const payOptionsShown = (page: Page) => page.getByTestId('cart-screen').getByRole('radiogroup', { name: 'Com pagues?' }).getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-labelledby') === null ? '' : (document.getElementById(radio.getAttribute('aria-labelledby') ?? '')?.textContent ?? '')));
+/** «Com pagues?»'s cards as their names (a brand's mark's card is named by its label; the others by their words). */
+const payOptionsShown = (page: Page) =>
+  page
+    .getByTestId('cart-screen')
+    .getByRole('radiogroup', { name: 'Com pagues?' })
+    .getByRole('radio')
+    .evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-label') ?? radio.querySelector('.visually-hidden')?.textContent ?? radio.textContent.trim()));
 /** Tap an option of «Com pagues?» (its card: the radio itself lies invisible under it). */
 const pick = (page: Page, label: string) => page.getByTestId('cart-screen').getByRole('radiogroup', { name: 'Com pagues?' }).getByText(label, { exact: true }).click();
 const walletButton = (page: Page, wallet: 'applePay' | 'googlePay') => page.getByTestId(`wallet-${wallet}`).locator('[data-fake-wallet]');
@@ -286,7 +292,7 @@ for (const phone of PHONES) {
     test.skip(REAL, 'the stand-in decides the wallets');
     await openCistella(page, { lines: [{ name: 'Birra', quantity: 2 }], wallets: phone.wallets });
     await expect(methodCard(page, phone.picked)).toBeChecked();
-    await expect(page.getByTestId('pay-method-wait')).toHaveCount(0);
+    await expect(page.locator('.choice-cards__wait')).toHaveCount(0);
     expect(await payOptionsShown(page)).toEqual(phone.listed);
     if (phone.picked === 'Targeta') {
       await expect(page.getByTestId('card-form')).toBeVisible();

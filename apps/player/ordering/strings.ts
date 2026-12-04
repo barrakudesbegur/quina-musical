@@ -23,8 +23,9 @@ export const O = {
   tableSome: 'Ets a una taula',
   lastOrder: 'L’última:',
   reorderPartial: 'Alguna cosa ja no hi és.',
-  categoriesLabel: 'Categories',
-  adults: '+18 · No venem alcohol a menors.',
+  adults: 'No venem alcohol a menors.',
+  /** The «no one under eighteen» mark's name for screen readers (AdultsMark; the same words as comandes's). */
+  adultsOnly: 'Només per a majors d’edat',
   from: (x: string) => `des de ${x}`,
   left: (c: number) => `Queden ${String(c)}`,
   unavailable: 'Ara no es ven',
@@ -44,6 +45,15 @@ export const O = {
   pickAtLeast: (m: number) => `tria’n almenys ${String(m)}`,
   optional: 'opcional',
   pickFirst: 'Tria’n un primer',
+  /**
+   * A group waiting for one above it (4 Dec, the user's (e): one group at a time): «Primer tria l’alcohol» when the
+   * group's name is a noun that takes «l’», else «Primer tria a dalt» (a question, «Amb què?», or no article to get
+   * wrong).
+   */
+  pickBefore: (name: string | null) =>
+    name !== null && /^[aeiouàèéíòóúh]/iu.test(name) && !name.endsWith('?') ? `Primer tria l’${name.toLocaleLowerCase('ca')}` : 'Primer tria a dalt',
+  /** A folded group's summary button: what's picked, and that a tap changes it. */
+  changePick: (group: string, names: string) => `${group}: ${names}. Canvia-ho`,
   noteLabel: 'Nota per a la barra',
   notePlaceholder: 'Per exemple: sense gel',
   qty: 'Quantitat',
@@ -57,6 +67,8 @@ export const O = {
   cartEmpty: 'La cistella és buida',
   cartEmptyHint: 'Tria alguna cosa del menú.',
   edit: 'Canvia',
+  /** A Cistella line's ✎ (the product page on that line): its name. */
+  editLabel: (name: string) => `Canvia ${name}`,
   handoverTitle: 'Com t’ho donem?',
   /** «Com t'ho donem?»'s delivery card (UX.md Q12's (a)); where to bring it is its destination line's. */
   deliver: 'Te la portem',
@@ -65,28 +77,28 @@ export const O = {
   /** The destination line with nothing saved: it opens the picker. */
   pickWhere: 'Tria on ets',
   atBar: 'A la barra',
-  atBarSub: 'Et cridem pel número',
   /**
-   * «A la barra»'s location line (D499: every order says where the player is, so a member can bring a pickup they
-   * don't come for, D497): «Si no vens, te la portem a la taula B3», or the place as typed.
+   * The location line's title (D499: every order says where the player is; 4 Dec, the user: not "where you want the
+   * order" but "where are you sitting or where can we find you"), also the table map's title from the Cistella.
    */
-  ifNotComingTable: (t: string) => `Si no vens, te la portem a la taula ${t}`,
-  ifNotComingPlace: (place: string) => `Si no vens, te la portem: ${place}`,
-  /**
-   * The line's quiet kicker over the table or place (the two above, drawn in two parts at 360 px). Each half is held
-   * together by no-break spaces, so a narrow line breaks only after the comma: «Si no vens, / te la portem».
-   */
-  ifNotComing: 'Si\u00a0no\u00a0vens, te\u00a0la\u00a0portem',
+  whereTitle: 'On et trobem?',
   nameTitle: 'Com et cridem?',
   nameOptional: 'opcional',
   namePlaceholder: 'El teu nom',
   payTitle: 'Com pagues?',
   /** «Com pagues?»'s card option (Apple Pay and Google Pay go by their brands' own names, logic/pay-method.ts). */
   payCard: 'Targeta',
-  /** The sub of Apple Pay, Google Pay and «Targeta»: they pay now, as «En rebre-ho» doesn't. */
-  payNowSub: 'Pagues ara',
   payLater: 'En rebre-ho',
-  payLaterSub: 'En efectiu o amb targeta',
+  /** Under «Com pagues?» while «En rebre-ho» is picked. */
+  payLaterSub: 'Pagues en efectiu o amb targeta quan t’ho donin.',
+  /** Why no wallet shows (a quiet disclosure under the methods; D22, 4 Dec). */
+  payWhy: 'Per què no surt Apple Pay ni Google Pay?',
+  payWhyText: 'Apple Pay surt a Safari amb una targeta a la Cartera de l’iPhone; Google Pay, a Chrome amb una targeta desada a Google. Si en aquest navegador no hi són, pots pagar amb targeta.',
+  /** What Stripe said on this phone, for whoever checks it (each wallet: «sí», «no», «sense resposta»). */
+  payWhyStripe: (apple: string, google: string) => `Stripe diu: Apple Pay ${apple}, Google Pay ${google}.`,
+  walletYes: 'sí',
+  walletNo: 'no',
+  walletSilent: 'sense resposta',
   payLaterBusy: 'Ja en tens una per pagar',
   payLaterOver: (x: string) => `Passa de ${x}: paga-la ara`,
   cardTitle: 'Dades de la targeta',
@@ -103,13 +115,16 @@ export const O = {
   removeCard: 'Treu el cartró per demanar',
   fixCart: 'Ajusta la cistella',
 
-  // ---- 13.5 The legal lines --------------------------------------------------------------------------------------
-  seller: (name: string) => `Ven ${name}`,
-  sellerFull: (name: string, nif: string, town: string) => `Ven ${name} · NIF ${nif} · ${town}`,
-  whoSells: 'Qui ven',
-  noWithdrawal: 'Sense dret de desistiment: és per consumir ara.',
-  noWithdrawalShort: 'Sense dret de desistiment',
-  privacy: 'Privadesa',
+  // ---- 13.5 Who sells and the legal texts (4 Dec, the user: "a info link button that moves that info to a separate
+  // drawer … the legal texts should also be provided via api"; comandes's `GET …/legal`) --------------------------
+  /** The info link under the Cistella's total. */
+  saleInfo: 'Qui ven i condicions',
+  /** Its drawer's title (one short word: the documents inside have their own, «Qui ven», «Privadesa»). */
+  legalTitle: 'Condicions',
+  legalLoading: 'Carregant…',
+  legalError: 'No s’han pogut carregar les condicions.',
+  /** A link that leaves the app (a `https:` one in a legal text), for screen readers. */
+  opensOutside: '(s’obre fora de l’app)',
 
   // ---- 13.6 Refusals and errors ----------------------------------------------------------------------------------
   priceChanged: 'Han canviat els preus. Revisa-ho.',
@@ -241,8 +256,6 @@ export const O = {
   soundOnSub: 'Sonarà quan sigui llesta',
   ...ORDER_PUSH_STRINGS,
   tablePickerTitle: 'La teva taula',
-  /** The picker's title opened from the Cistella's destination line. */
-  deliverPickerTitle: 'On t’ho portem?',
   /** A table's name on the map (screen readers): «Taula B3», or the label alone when it already starts with «Taula». */
   tableName: (t: string) => (/^taula\b/iu.test(t) ? t : `Taula ${t}`),
   /** The picker's text field: a place typed instead of a table. */
@@ -266,8 +279,6 @@ export const O = {
   sent: 'Enviada',
   /** Stripe.js didn't load (the button then says «Torna-ho a provar»). */
   payLoadFailed: 'No s’ha pogut carregar el pagament.',
-  /** Closes the «Qui ven» dialog. */
-  ok: 'D’acord',
   // ---- end of agent G's additions -----------------------------------------------------------------------------
   // ---- Agent H's additions (the Comandes tab, the Order page, «Avisa'm»): words UX.md § 13 left out -------------
   /** A past order's state word in «Abans» («21 · Lliurada · 9:47 pm»). */

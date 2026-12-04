@@ -1,10 +1,11 @@
 // The ordering components' pure parts (apps/player/ordering/COMPONENTS.md; ANIMATIONS.md › Ordering): RollingNumber's
 // columns (`total-tick`) and NumberDisc's spinning strips (`order-number`), QuantityStepper's bounds (`stepper-tick`,
 // `add-morph`), the flight into the cart (`add-fly`, motion/fly-path.ts), and StickerImage's crossfade layers
-// (`sticker-swap`).
+// (`sticker-swap`), and ChoiceCards' grid (the columns and pictures by the count).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FLY, flyPlan, flyTracks } from '../../../../../packages/ui/motion/fly-path.ts';
+import { cardColumns, cardPicture, unbrokenHyphens } from '../../../../../packages/ui/components/choice-cards.ts';
 import { clampValue, stepValue, stepperLook } from '../../../../../packages/ui/components/quantity-stepper.ts';
 import { stickerPick, stickerReady, stickerSettled, stickerStack, stickerTarget, type StickerStack } from '../../../../../packages/ui/components/sticker-stack.ts';
 import { columnsText, digitsValue, rollColumns, rollCount, rollDirection, spinStrip } from '../../../../../packages/ui/components/rolling-number.ts';
@@ -179,4 +180,11 @@ test('StickerImage: picking back the picture on screen drops the pending one', (
   // Back to the leaving one: it comes back as a new layer, fading in over the one it was leaving.
   stack = stickerPick(stack, 'a.svg');
   assert.deepEqual(phases(stack), ['a.svg:leaving', 'b.svg:arriving', 'a.svg:pending']);
+});
+
+test('ChoiceCards: the grid follows the count (the user, 4 Dec): 2 side by side, 3 in a row, 4 as 2 × 2, 5+ in rows of 3', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 9].map(cardColumns), [2, 2, 3, 2, 3, 3, 3, 3]);
+  assert.deepEqual([1, 2, 3, 4, 5, 7].map(cardPicture), ['l', 'l', 's', 'm', 's', 's'], '96 px for two, 80 for 2 × 2, 72 in rows of three');
+  assert.equal(unbrokenHyphens('Coca-Cola Zero'), 'Coca\u2011Cola Zero', 'a name never breaks after its hyphen');
+  assert.equal(unbrokenHyphens('Nestea'), 'Nestea');
 });

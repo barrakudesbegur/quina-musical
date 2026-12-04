@@ -1,5 +1,5 @@
 // The Menú's rows (apps/player/ordering/logic/menu-rows.ts; UX.md § 4.3, § 3.10, § 3.11): the sections (the menu's order, D495;
-// the +18 line once), what a row's «+» adds, its price, its state and control against the cart, the reorder strip's
+// the «18» mark's line once), what a row's «+» adds, its price, its state and control against the cart, the reorder strip's
 // order and words, and the page's notice.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +13,7 @@ import {
   menuNotice,
   menuSections,
   needsChoice,
+  oneConfiguration,
   orderSummary,
   plainPick,
   rowControl,
@@ -94,7 +95,35 @@ test('control: the stepper counts the entry in the cart, its top is the stock; n
   const soldOut = rowControl({ ...cervesa, availability: { kind: 'soldOut', cause: 'stock' } }, [], false, entryOf);
   assert.ok(soldOut.kind === 'stepper');
   assert.equal(soldOut.max, 0);
-  assert.deepEqual(rowControl(refresc, [], false, entryOf), { kind: 'choose', inCart: 0 });
+  assert.deepEqual(rowControl(refresc, [], false, entryOf), { kind: 'choose', inCart: 0, lineId: null });
+});
+
+/** A Refresc line in the cart, picked on its page (`variantId`), with an optional note. */
+function refrescLine(cart: readonly CartLine[], variantId: string, quantity: number, id: string, note: string | null = null): CartLine[] {
+  const change = addToCart(cart, refresc, { menuEntryId: refresc.id, variantId, optionIds: [], note }, quantity, 200, id, entryOf);
+  assert.ok(change.ok);
+  return [...change.cart];
+}
+
+test('a row with choices (the user, 4 Dec): «›» with none, «− n ›» in one configuration, «n ›» with several', () => {
+  // None in the cart: the lone ›, which opens the product page.
+  assert.deepEqual(rowControl(refresc, [], false, entryOf), { kind: 'choose', inCart: 0, lineId: null });
+  // Three Coca-Colas, one line: «− 3 ›», the − on that line.
+  const colas = refrescLine([], 'var_cola', 3, 'la');
+  assert.deepEqual(rowControl(refresc, colas, false, entryOf), { kind: 'choose', inCart: 3, lineId: 'la' });
+  // Added again the same way: still one line (the cart merges equal picks), still the −.
+  const more = refrescLine(colas, 'var_cola', 1, 'lb');
+  assert.deepEqual(rowControl(refresc, more, false, entryOf), { kind: 'choose', inCart: 4, lineId: 'la' });
+  // A Gasosa too: two configurations, «5 ›» with no −.
+  const mixed = refrescLine(more, 'var_gasosa', 1, 'lc');
+  assert.deepEqual(rowControl(refresc, mixed, false, entryOf), { kind: 'choose', inCart: 5, lineId: null });
+  // The same drink with a different note is another configuration.
+  const noted = refrescLine(colas, 'var_cola', 1, 'ld', 'sense gel');
+  assert.deepEqual(rowControl(refresc, noted, false, entryOf), { kind: 'choose', inCart: 4, lineId: null });
+  // Other entries' lines never count.
+  const withBeer = [...cartWith(cervesa, 2, 'lx'), ...colas];
+  assert.deepEqual(rowControl(refresc, withBeer, false, entryOf), { kind: 'choose', inCart: 3, lineId: 'la' });
+  assert.equal(oneConfiguration([]), null);
 });
 
 test('an entry’s title: the name, and a card’s price label quiet after it (comandes ADR 0013)', () => {

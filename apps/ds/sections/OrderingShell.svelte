@@ -144,8 +144,6 @@
   <div class="ds-gallery__grid">
     {#snippet b1()}<Button {...ORDER.add} label={O.add('8,00 €')} />{/snippet}
     {@render cell('ORDER.add: «+», «Afegeix · 8,00 €»', b1)}
-    {#snippet b2()}<Button {...ORDER.choose} />{/snippet}
-    {@render cell('ORDER.choose: «Tria ▸»', b2)}
     {#snippet b3()}<Button {...ORDER.pay} label={O.orderPay('7,50 €')} />{/snippet}
     {@render cell('ORDER.pay: «Demana i paga 7,50 €»', b3)}
     {#snippet b4()}<Button {...ORDER.pay} label={O.paying} busy />{/snippet}

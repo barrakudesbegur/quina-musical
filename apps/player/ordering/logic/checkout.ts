@@ -246,15 +246,24 @@ export function afterConfirm(outcome: ConfirmOutcome, orderId: string, amountCen
 /** Stripe.js for this event: not wanted (no card payments, or paying at handover), loading, ready, or it failed. */
 export type StripeState = 'off' | 'loading' | 'ready' | 'failed';
 
-/** The order button, or what takes its place. */
+/**
+ * The order button, or what takes its place. It always says the amount (4 Dec, the user: "make sure it always shows
+ * the amount"), in its label, or beside the wallet's own button (`amount`: Stripe's button can't carry our words);
+ * only once the order is on its way (busy after the tap, done) does it say «Pagant», «Enviant», «Pagada».
+ */
 export type PayAction =
-  /** Disabled, saying why or what to do instead («Treu el cartró per demanar», «Sense connexió»). */
-  | { readonly kind: 'blocked'; readonly label: string }
-  /** The picked wallet's own button is the action (Stripe's Express Checkout Element): no green button. */
-  | { readonly kind: 'wallet'; readonly wallet: WalletKind }
+  /**
+   * Disabled: why it can't be tapped now or what to do first («Digues on ets», «Sense connexió»), and the action with
+   * its amount as `sub` («Demana i paga 7,50 €»). `missing`: a choice above is missing (the place), so a tap shows it
+   * (scrolls to it, focuses it, rings it).
+   */
+  | { readonly kind: 'blocked'; readonly label: string; readonly sub: string; readonly missing: 'place' | null }
+  /** The picked wallet's own button is the action (Stripe's Express Checkout Element), with the amount beside it. */
+  | { readonly kind: 'wallet'; readonly wallet: WalletKind; readonly amount: string }
   | { readonly kind: 'go'; readonly label: string; readonly sub: string | null }
-  /** Stripe.js didn't load: «Torna-ho a provar» loads it again. */
+  /** Stripe.js didn't load: «Torna-ho a provar · 7,50 €» loads it again. */
   | { readonly kind: 'reload'; readonly label: string }
+  /** Waiting: Stripe loading or the wallets answering (`label` with the amount), or the order on its way («Pagant»). */
   | { readonly kind: 'busy'; readonly label: string }
   | { readonly kind: 'done'; readonly label: string };
 
@@ -297,26 +306,29 @@ export function payAction(input: ActionInput): PayAction {
     default:
       return phase satisfies never;
   }
-  if (!input.online) return { kind: 'blocked', label: O.noConnection };
-  if (input.block !== null) return { kind: 'blocked', label: O.cantOrderNow };
   const unpaid = phase.kind === 'unpaid';
+  const later = !unpaid && input.payment === 'atHandover';
+  /** What a tap would do, with its amount: the label whether or not it can be tapped now. */
+  const label = unpaid ? (phase.failure === null ? O.payIt(amount) : O.retryPay(amount)) : later ? O.orderLater(amount) : O.orderPay(amount);
+  const blocked = (why: string, missing: 'place' | null = null): PayAction => ({ kind: 'blocked', label: why, sub: label, missing });
+  if (!input.online) return blocked(O.noConnection);
+  if (input.block !== null) return blocked(O.cantOrderNow);
   if (!unpaid) {
-    if (!input.menuReady) return { kind: 'blocked', label: O.menuLoading };
-    if (input.cardIssue) return { kind: 'blocked', label: O.removeCard };
-    if (!input.orderable) return { kind: 'blocked', label: O.fixCart };
-    if (input.payment === null) return { kind: 'blocked', label: O.cantOrderNow };
-    if (!input.handoverReady) return { kind: 'blocked', label: O.placeNeeded };
+    if (!input.menuReady) return blocked(O.menuLoading);
+    if (input.cardIssue) return blocked(O.removeCard);
+    if (!input.orderable) return blocked(O.fixCart);
+    if (input.payment === null) return blocked(O.cantOrderNow);
+    if (!input.handoverReady) return blocked(O.placeNeeded, 'place');
   }
-  if (input.waitS > 0) return { kind: 'blocked', label: O.waitSeconds(input.waitS) };
-  if (!unpaid && input.payment === 'atHandover') return { kind: 'go', label: O.orderLater(amount), sub: O.orderLaterSub };
-  const label = unpaid ? (phase.failure === null ? O.payIt(amount) : O.retryPay(amount)) : O.orderPay(amount);
+  if (input.waitS > 0) return blocked(O.waitSeconds(input.waitS));
+  if (later) return { kind: 'go', label, sub: O.orderLaterSub };
   switch (input.stripe) {
     case 'off':
-      return { kind: 'blocked', label: O.cantOrderNow };
+      return blocked(O.cantOrderNow);
     case 'loading':
       return { kind: 'busy', label };
     case 'failed':
-      return { kind: 'reload', label: O.retry };
+      return { kind: 'reload', label: O.retryPay(amount) };
     case 'ready':
       break;
     default:
@@ -324,7 +336,31 @@ export function payAction(input: ActionInput): PayAction {
   }
   // Until the wallets have answered (a fraction of a second, Stripe preloaded), the button waits as it does for Stripe.
   if (input.method === null) return { kind: 'busy', label };
-  return input.method === 'card' ? { kind: 'go', label, sub: null } : { kind: 'wallet', wallet: input.method };
+  return input.method === 'card' ? { kind: 'go', label, sub: null } : { kind: 'wallet', wallet: input.method, amount };
+}
+
+/**
+ * Whether the card form needs the player's eyes after a tap on the order button (4 Dec, the user: "when i click paga,
+ * if there's a mistake it should scroll to the wrong inputs (for example wrong card)"): its details were incomplete or
+ * invalid (`validation`), or the card itself was refused (declined, no funds, expired, a wrong CVC, or Stripe's own
+ * words about it). A lost connection, 3-D Secure left unfinished or comandes not answering are no field's fault.
+ */
+export function cardNeedsFix(outcome: { readonly kind: 'validation' } | PayFailure): boolean {
+  switch (outcome.kind) {
+    case 'validation':
+    case 'declined':
+    case 'funds':
+    case 'expired':
+    case 'cvc':
+    case 'stripe':
+      return true;
+    case 'notDone':
+    case 'notSent':
+    case 'failed':
+      return false;
+    default:
+      return outcome satisfies never;
+  }
 }
 
 // ---- refusals and notices ----------------------------------------------------------------------------------------
@@ -471,6 +507,21 @@ export interface LineProblem {
  */
 export function lineName(view: Pick<CartLineView, 'entry' | 'lineName'>): string {
   return view.lineName?.one ?? view.entry?.name ?? O.unavailable;
+}
+
+/**
+ * The generic name under a line's own (4 Dec, the user: "Estrella, shows Birra under it with a faded color"): the
+ * product's name when the line goes by another («Estrella», «Gintònic»), else nothing (a «Clara» is a Clara).
+ */
+export function lineGeneric(view: Pick<CartLineView, 'entry' | 'lineName'>): string | null {
+  const generic = view.entry?.name ?? null;
+  if (generic === null) return null;
+  return lineName(view).toLocaleLowerCase('ca') === generic.toLocaleLowerCase('ca') ? null : generic;
+}
+
+/** The line's faded second line: the generic name, then what follows it quietly («Birra», «Combinat · Vodka · Nestea»). */
+export function lineSub(view: Pick<CartLineView, 'entry' | 'line' | 'lineName' | 'otherPicks' | 'priceLabel'>): string {
+  return [lineGeneric(view), lineQuiet(view)].filter((part) => part !== null && part !== '').join(' · ');
 }
 
 /**

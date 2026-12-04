@@ -74,10 +74,10 @@
   ];
   /** The product page's quick picks (comandes's `suggestions`): one tap fills every group. */
   const QUICK: ChoiceOption<'gintonic' | 'roncola' | 'vodka-llimona' | 'whisky-cola'>[] = [
-    { id: 'gintonic', label: 'Gintònic' },
-    { id: 'roncola', label: 'Roncola' },
-    { id: 'vodka-llimona', label: 'Vodka llimona' },
-    { id: 'whisky-cola', label: 'Whisky-cola' },
+    { id: 'gintonic', label: 'Gintònic', picture: ginTonica },
+    { id: 'roncola', label: 'Roncola', picture: combinat },
+    { id: 'vodka-llimona', label: 'Vodka llimona', picture: ginTonica },
+    { id: 'whisky-cola', label: 'Whisky-cola', picture: redBull },
   ];
   let quick: ('gintonic' | 'roncola' | 'vodka-llimona' | 'whisky-cola')[] = $state(['gintonic']);
   let mixers: ('llimona' | 'tonica' | 'cola' | 'redbull')[] = $state(['tonica', 'redbull']);
@@ -219,14 +219,14 @@
     {#snippet c2()}<ChoiceChips options={MIXERS} mode="multi" max={2} value={mixers} label="Amb què?" onchange={(v) => (mixers = v)} />{/snippet}
     {@render cell('multi, max 2: full, the others refuse a pick (aria-disabled); a sub after the label; an orange note on a chip still on sale (Queden 2, noteColor)', c2)}
     {#snippet c5()}<ChoiceChips options={QUICK} value={quick} size="s" color="orange" label="Suggeriments" onchange={(v) => (quick = v)} />{/snippet}
-    {@render cell('size s, orange: the product page’s quick picks («Suggeriments»); a tap fills every group, whose chips pop one group after another (quick-pick); none picked once a pick is changed by hand', c5)}
+    {@render cell('size s, orange, `picture`: the product page’s quick picks («Suggeriments»), each with its combination’s sticker (4 Dec); a tap fills every group and folds them (quick-pick, group-fold); none picked once a pick is changed by hand', c5)}
     {#snippet c3()}
       <div class="ds-ordering__stack">
         <ChoiceChips options={CATEGORIES} value={category} scroll size="s" label="Categories" onchange={(v) => (category = v)} />
         <Button color="grey" size="xs" label="La secció següent" onclick={nextCategory} />
       </div>
     {/snippet}
-    {@render cell('scroll, size s (the menu’s category chips): one line, the edge fades while there’s more; the gold slides to the section at the top and the row keeps it in view (menu-scrollspy)', c3)}
+    {@render cell('scroll, size s: one line, the edge fades while there’s more; the gold slides to the chip given and the row keeps it in view (the Menú no longer has category chips, 4 Dec)', c3)}
     {#snippet c4()}
       <div class="ds-ordering__stack">
         <ChoiceChips options={KINDS} value={[]} color="orange" ring={missing} label="Quin?" onchange={(v) => (kind = v)} />
@@ -245,14 +245,14 @@
         <RadioCard icon="map-pin" label="En un altre lloc" checked={handover === 'place'} onchange={() => (handover = 'place')} />
       </RadioCardGroup>
     {/snippet}
-    {@render cell('checked: the gold dot (it pops), the raised surface, the gold edge; the arrows move the pick (native radios)', r1)}
+    {@render cell('checked: the gold face with ink words and its own gold edge, the dot (it pops): the DS’s “chosen” (4 Dec: the raised navy with only a gold edge looked broken); the arrows move the pick (native radios)', r1)}
     {#snippet r2()}
       <div class="ds-ordering__pay">
         <RadioCardGroup label="Com pagues?">
           <RadioCard logo={APPLE_PAY_MARK} label="Apple Pay" sub="Pagues ara" checked={pay === 'applePay'} onchange={() => (pay = 'applePay')} />
           <RadioCard logo={GOOGLE_PAY_MARK} label="Google Pay" sub="Pagues ara" checked={pay === 'googlePay'} onchange={() => (pay = 'googlePay')} />
           <RadioCard icon="card-pay" label="Targeta" sub="Pagues ara" checked={pay === 'card'} onchange={() => (pay = 'card')} />
-          <RadioCard icon="hand" label="En rebre-ho" sub="En efectiu o amb targeta" checked={pay === 'later'} onchange={() => (pay = 'later')} />
+          <RadioCard icon="banknote-coin" label="En rebre-ho" sub="En efectiu o amb targeta" checked={pay === 'later'} onchange={() => (pay = 'later')} />
         </RadioCardGroup>
       </div>
     {/snippet}
@@ -271,7 +271,7 @@
     {#snippet r4()}
       <RadioCardGroup label="Com pagues? (no wallet)">
         <RadioCard icon="card-pay" label="Targeta" sub="Pagues ara" checked onchange={() => {}} />
-        <RadioCard icon="hand" label="En rebre-ho" sub="En efectiu o amb targeta" note="Ja en tens una per pagar" disabled checked={false} onchange={() => {}} />
+        <RadioCard icon="banknote-coin" label="En rebre-ho" sub="En efectiu o amb targeta" note="Ja en tens una per pagar" disabled checked={false} onchange={() => {}} />
       </RadioCardGroup>
     {/snippet}
     {@render cell('disabled with its note: the reason replaces the sub line; no wallet here, so «Targeta» alone pays now', r4)}
