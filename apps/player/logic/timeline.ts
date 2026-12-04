@@ -8,13 +8,17 @@
 // - **Past and current rows** show when they really began, from the feed: the opening its intro's start (`introAtMs`,
 //   or the intro on screen), a round its Shuffle (`startedAtMs`), a Descans its Break's start (`breakAtMs`, or the Break
 //   on screen). One the feed has no time for (an older cloud) shows none, never a guess.
-// - **Rows to come** show a "~" prediction, walked forward from the latest real moment as the plan paces the night: a
-//   round lasts the plan's `roundMinutes`, a Break its minutes (breakMinutes), and the Break on screen ends at its
-//   `guideEndMs` (the console moves it). Nothing is predicted before now: a late night pushes every row after it.
+// - **Rows to come** show a "~" prediction, walked forward from the latest real moment: the opening lasts
+//   OPENING_MINUTES, a round its kind's share of the night's pace (ROUND_WEIGHT), a Break its minutes (breakMinutes:
+//   the Interval, or a planned Throw's Descans), and the Break on screen ends at its `guideEndMs` (the console moves
+//   it). Nothing is predicted before now: a late night, or a round running long, pushes every row after it.
 //   Before anything happened, the opening is due at the plan's `startAtMs`.
-// - **The cloud's expected end** (`gameEndMs`, the engine's own Schedule at its real Pace, rounded to 5 minutes) is the
-//   end row, and the rounds still to play stretch or shrink together to meet it (`fitRounds`), so the rows and «Fi»
-//   tell one story. Without it, the end is the last round's predicted end.
+// - **The pace** is one length per round (a normal round's; the Desgraciat's is half), the same for every round to
+//   play, so no row is ever squeezed: it is the one that makes the walk end when the cloud expects the night to
+//   (`gameEndMs`, the engine's own Schedule at its real Pace and Drift, rounded to 5 minutes), within ROUND_RANGE.
+//   The engine counts the night from the coming round's Shuffle, so the opening still to come is added to its end.
+//   Without `gameEndMs` (an older cloud, no laptop yet), the plan's `roundMinutes`. «Fi» is always the walk's end, so
+//   the rows and «Fi» tell one story even when the cloud's end is out of range.
 // The doors' row keeps the plan's time (the show doesn't record when the doors open): "~" until the opening began.
 // Pure: the cloud's clock comes in as `nowMs`.
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
@@ -47,8 +51,23 @@ export type TimelineRow =
   /** The expected end of the night. Gone once the night is over: nobody knows when it really ended. */
   | { kind: 'end'; state: 'next'; atMs: number; predicted: true };
 
-/** The rounds still to play may stretch to this much of their planned length to meet the cloud's end, or shrink to it. */
-export const FIT_LIMITS = [0.5, 2] as const;
+/**
+ * The night's opening, from «Començar la nit» to Quina 1's Shuffle: the presenters, the game explained, round 1's
+ * prizes. 2025's welcome took 5 minutes from the Game's start to the first song (docs/research/reports/night-2025-data.md).
+ */
+export const OPENING_MINUTES = 5;
+
+/**
+ * Each kind's length against a normal round's. The Desgraciat ends at its last card standing, about 21 songs and one
+ * Check against a normal round's 46 and two (the engine's SCHEDULE): 2025's took 8 minutes, the others 11–21.
+ */
+export const ROUND_WEIGHT: Readonly<Record<RoundKind, number>> = { normal: 1, special: 1, desgraciat: 0.5 };
+
+/** A normal round's plausible length, in minutes: the pace fitted to the cloud's end stays in it. */
+export const ROUND_RANGE = [8, 40] as const;
+
+/** A round in play past its predicted end still has this long to go (its last songs and its Check). */
+const LEFT_MS = 2 * 60_000;
 
 const MIN = 60_000;
 
@@ -57,11 +76,11 @@ interface Walked {
   /** When it started (real) or should (predicted), or null. */
   startMs: number | null;
   started: boolean;
+  /** When it ends (real: its Break's start) or should, or null. */
+  endMs: number | null;
   /** When the Break after it began (real) or should (predicted), or null. */
   breakMs: number | null;
   breakReal: boolean;
-  /** Its planned time still to play (ms), at the plan's pace: what `fitRounds` scales. */
-  toPlayMs: number;
 }
 
 export function timelineOf(plan: PublicPlan | null, state: PublicState | null, nowMs: number): TimelineRow[] {
@@ -73,58 +92,57 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
   const throws = [...(schedule?.throws ?? [])].sort((a, b) => a.afterRound - b.afterRound);
   const first = rounds[0].number;
   const intro = state?.scene === 'roundStart' ? state.intro : null;
-  const openingReal = played.get(first)?.introAtMs ?? (intro?.round === first ? intro.sinceMs : undefined) ?? null;
-  const openingAnchor = openingReal ?? schedule?.startAtMs ?? null;
+  const openingReal = played.get(first)?.introAtMs ?? (intro?.round === first ? (intro.sinceMs ?? null) : null);
+  const openingState: TimelineState = played.has(first) ? 'done' : intro?.round === first ? 'current' : 'next';
+  // "~" the plan's start, or now if that's past, until it begins.
+  const openingDue = openingState === 'next' && schedule?.startAtMs != null ? Math.max(schedule.startAtMs, nowMs) : null;
+  // Quina 1's Shuffle: the opening's length after it began, or after it's due.
+  const firstShuffle =
+    openingState === 'current' ? Math.max(nowMs, (openingReal ?? nowMs) + OPENING_MINUTES * MIN)
+    : openingDue === null ? null
+    : openingDue + OPENING_MINUTES * MIN;
 
-  /** The night walked at `scale` × the plan's round length for what is still to play. */
-  const walk = (scale: number): Walked[] => {
-    const roundMs = (schedule?.roundMinutes ?? 0) * MIN;
-    let cursor: number | null = openingAnchor;
+  /** The night walked at `unitMs`, a normal round's length, for the rounds still to play. */
+  const walk = (unitMs: number): Walked[] => {
+    let cursor: number | null = firstShuffle;
     return rounds.map((round, i) => {
       const real = played.get(round.number);
-      const started = real !== undefined;
-      const startMs = started ? real.startedAtMs : cursor === null ? null : Math.max(cursor, nowMs);
-      let toPlayMs = 0;
-      let endMs: number | null = null;
-      if (real?.ended) endMs = real.breakAtMs ?? nowMs;
-      else if (started) {
-        toPlayMs = Math.max(0, real.startedAtMs + roundMs - nowMs);
-        endMs = nowMs + toPlayMs * scale;
-      } else if (startMs !== null) {
-        toPlayMs = roundMs;
-        endMs = startMs + roundMs * scale;
+      const lengthMs = ROUND_WEIGHT[round.kind] * unitMs;
+      let startMs: number | null;
+      let endMs: number | null;
+      if (real) {
+        startMs = real.startedAtMs;
+        endMs = real.ended ? (real.breakAtMs ?? nowMs) : Math.max(nowMs + LEFT_MS, real.startedAtMs + lengthMs);
+      } else {
+        startMs = cursor === null ? null : Math.max(cursor, nowMs);
+        endMs = startMs === null ? null : startMs + lengthMs;
       }
       const next = rounds[i + 1]?.number;
       const breakOn = state?.scene === 'interval' && state.interval?.nextRound === next ? state.interval : null;
       const breakReal = real?.breakAtMs ?? breakOn?.sinceMs ?? null;
       const breakMs = breakReal ?? endMs;
-      // The next round's intro: now, if on screen; the Break's end the console set, if in it; else this Break's planned end.
+      // The next round's Shuffle: now, if its intro is on screen; the Break's end the console set, if in it; else this
+      // Break's planned end.
       if (next !== undefined && intro?.round === next) cursor = nowMs;
       else if (breakOn) cursor = breakOn.guideEndMs;
       else cursor = breakMs === null || !schedule ? null : breakMs + breakMinutes(schedule, round.number) * MIN;
-      return { startMs, started, breakMs, breakReal: breakReal !== null, toPlayMs };
+      return { startMs, started: real !== undefined, endMs, breakMs, breakReal: breakReal !== null };
     });
   };
-
-  const plain = walk(1);
-  const lastEnd = (w: readonly Walked[]): number | null => {
-    const last = w.at(-1);
-    if (!last || last.startMs === null) return null;
-    return played.get(rounds[rounds.length - 1].number)?.ended ? null : last.started ? nowMs + last.toPlayMs : last.startMs + last.toPlayMs;
-  };
-  const endMs = after ? null : (state?.gameEndMs ?? lastEnd(plain));
-  const scale = fitRounds(plain, lastEnd(plain), after ? null : (state?.gameEndMs ?? null));
-  const walked = scale === 1 ? plain : walk(scale);
+  const lastEnd = (w: readonly Walked[]): number | null => w.at(-1)?.endMs ?? null;
+  // The engine's end counts from the coming round's Shuffle, as the engine sees it: the opening's start (or now).
+  const engineFrom = openingState === 'current' ? nowMs : openingDue;
+  const openingLeftMs = firstShuffle !== null && engineFrom !== null ? firstShuffle - engineFrom : 0;
+  const cloudEndMs = after || state?.gameEndMs == null ? null : state.gameEndMs + openingLeftMs;
+  const walked = walk(paceOf(walk, lastEnd, cloudEndMs, (schedule?.roundMinutes ?? 0) * MIN));
 
   const rows: TimelineRow[] = [];
-  const openingState: TimelineState = played.has(first) ? 'done' : intro?.round === first ? 'current' : 'next';
   const doorsAtMs = schedule?.doorsAtMs;
   if (doorsAtMs != null) {
     const done = openingState !== 'next' || played.size > 0;
     rows.push({ kind: 'doors', state: done ? 'done' : 'next', atMs: doorsAtMs, predicted: !done });
   }
-  // A real time once it began (none from an older cloud); "~" the plan's start, or now if that's past, until then.
-  const openingDue = openingState === 'next' && openingAnchor !== null ? Math.max(openingAnchor, nowMs) : null;
+  // A real time once it began (none from an older cloud).
   rows.push({ kind: 'opening', state: openingState, atMs: openingReal ?? openingDue, predicted: openingReal === null && openingDue !== null });
   rounds.forEach((round, i) => {
     const w = walked[i];
@@ -154,19 +172,33 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
       predicted: !w.breakReal && w.breakMs !== null,
     });
   });
+  const endMs = after ? null : (lastEnd(walked) ?? state?.gameEndMs ?? null);
   if (endMs !== null) rows.push({ kind: 'end', state: 'next', atMs: endMs, predicted: true });
   return rows;
 }
 
 /**
- * How much the rounds still to play stretch (>1) or shrink (<1) so the night ends at the cloud's expected end, within
- * FIT_LIMITS; 1 without an end to meet or anything left to play.
+ * A normal round's length (ms) for the rounds still to play: the one in ROUND_RANGE whose walk ends at the cloud's end
+ * (the walk's end grows with it, so a bisection finds it), the nearest bound when none does, or the plan's
+ * `planMs` without a cloud's end.
  */
-function fitRounds(walked: readonly Walked[], plannedEndMs: number | null, cloudEndMs: number | null): number {
-  if (plannedEndMs === null || cloudEndMs === null) return 1;
-  const toPlayMs = walked.reduce((sum, w) => sum + w.toPlayMs, 0);
-  if (toPlayMs <= 0) return 1;
-  return Math.min(FIT_LIMITS[1], Math.max(FIT_LIMITS[0], 1 + (cloudEndMs - plannedEndMs) / toPlayMs));
+function paceOf(walk: (unitMs: number) => readonly Walked[], lastEnd: (w: readonly Walked[]) => number | null, cloudEndMs: number | null, planMs: number): number {
+  if (cloudEndMs === null) return planMs;
+  let lo = ROUND_RANGE[0] * MIN;
+  let hi = ROUND_RANGE[1] * MIN;
+  const endAt = (unitMs: number) => lastEnd(walk(unitMs));
+  const loEnd = endAt(lo);
+  const hiEnd = endAt(hi);
+  if (loEnd === null || hiEnd === null) return planMs;
+  if (loEnd >= cloudEndMs) return lo;
+  if (hiEnd <= cloudEndMs) return hi;
+  // Under a millisecond a round, so «Fi» lands on the cloud's end to the second.
+  for (let i = 0; i < 48 && hi - lo > 0.5; i++) {
+    const mid = (lo + hi) / 2;
+    if ((endAt(mid) ?? cloudEndMs) < cloudEndMs) lo = mid;
+    else hi = mid;
+  }
+  return hi;
 }
 
 /** A row's key in a keyed list. */

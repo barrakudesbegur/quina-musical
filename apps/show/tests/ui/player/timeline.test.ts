@@ -1,15 +1,16 @@
 // Horari's rows (logic/timeline.ts, board Mobil-B-J2; D150, D152; the user, 4 Dec 2026): "Venda de cartrons" when the
 // plan has the doors' time, the night's opening, the rounds, a «Descans» after each planned Throw's round with its
 // minutes, and the end of the night. Past rows carry their real start (no "~"); the rest a live "~" prediction walked
-// forward from the latest real moment, late nights included, fitted to the cloud's expected end.
+// forward from the latest real moment, late nights included, at one pace fitted to the cloud's expected end, so no row
+// is squeezed and «Fi» follows the rows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPublic, emptyPublicState, type PublicRound, type PublicState } from '../../../../player/feed/public.ts';
-import { timelineKey, timelineOf, type TimelineRow } from '../../../../player/logic/timeline.ts';
+import { OPENING_MINUTES, ROUND_RANGE, timelineKey, timelineOf, type TimelineRow } from '../../../../player/logic/timeline.ts';
 import { plannedStarts } from '../../../../player/logic/view.ts';
 import { S } from '../../../../player/strings.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { publicPlan } from '../../../../../packages/ui/plan.ts';
+import { publicPlan, type GamePlan } from '../../../../../packages/ui/plan.ts';
 
 const MIN = 60_000;
 const T = 1_700_000_000_000;
@@ -74,23 +75,23 @@ test('rows to come: "~" from the latest real moment, at the plan\'s pace, never 
     ['round:4', T + 88 * MIN, true],
     ['round:5', T + 113 * MIN, true],
   ]);
-  // The round ran long: 30 minutes in, its end is now, and everything after moves with it.
+  // The round ran long: 30 minutes in, it still has 2 minutes to go, and everything after moves with it.
   const late = timelineOf(TIMED, state(), T + 88 * MIN);
   assert.deepEqual(times(late).slice(5, 7), [
-    ['throw:3', T + 88 * MIN, true],
-    ['round:4', T + 98 * MIN, true],
+    ['throw:3', T + 90 * MIN, true],
+    ['round:4', T + 100 * MIN, true],
   ]);
 });
 
-test('the night starting late: the opening is due now, and every row after it moves', () => {
+test('the night starting late: the opening is due now, Quina 1 after it, and every row after it moves', () => {
   const rows = timelineOf(DOORS, state(BEFORE), T + 12 * MIN);
   assert.deepEqual(times(rows).slice(0, 4), [
     ['doors', T - 30 * MIN, true],
     ['opening', T + 12 * MIN, true],
-    ['round:1', T + 12 * MIN, true],
-    ['throw:1', T + 32 * MIN, true],
+    ['round:1', T + (12 + OPENING_MINUTES) * MIN, true],
+    ['throw:1', T + (12 + OPENING_MINUTES + 20) * MIN, true],
   ]);
-  assert.deepEqual(times(timelineOf(DOORS, state(BEFORE), T - 40 * MIN)).slice(1, 3), [['opening', T, true], ['round:1', T, true]], 'on time: the plan\'s start');
+  assert.deepEqual(times(timelineOf(DOORS, state(BEFORE), T - 40 * MIN)).slice(1, 3), [['opening', T, true], ['round:1', T + OPENING_MINUTES * MIN, true]], 'on time: the plan\'s start, then the opening\'s minutes');
   assert.equal(timelineOf(PLAIN, state(BEFORE), T).find((r) => r.kind === 'opening')?.atMs, null, 'no planned start: no time');
 });
 
@@ -138,19 +139,124 @@ test('«Descans» with its minutes from the plan; numbered only when the night h
   assert.equal(timelineOf(PLAIN, state(), NOW).some((r) => r.kind === 'throw'), false, 'no planned Throws: no Descans');
 });
 
-test("the cloud's expected end: the end row, and the rounds to play stretch or shrink to meet it", () => {
+/** 2026's night (D192, docs/event.md): Quines 1–5, the Desgraciat, a 10-minute Descans with the throw, Quines 6–10, the
+ * Especial last; the doors at 17:00, the start at 18:00 (T), the plan's 25-minute rounds and 3-minute Intervals. */
+const NIGHT_PLAN: GamePlan = {
+  ...SAMPLE_PLAN,
+  rounds: Array.from({ length: 12 }, (_, i) => ({
+    ...SAMPLE_PLAN.rounds[0],
+    number: i + 1,
+    kind: i === 5 ? 'desgraciat' : i === 11 ? 'special' : 'normal',
+  })),
+  schedule: { doorsAtMs: T - 60 * MIN, startAtMs: T, roundMinutes: 25, intervalMinutes: 3, throws: [{ afterRound: 6, minutes: 10 }] },
+};
+const NIGHT = publicPlan(NIGHT_PLAN, []);
+/** The breaks between the 12 rounds: ten Intervals and the Descans. */
+const BREAKS = 10 * 3 + 10;
+/** The rows' times, in minutes from T. */
+const clock = (rows: readonly TimelineRow[]) => Object.fromEntries(rows.map((r) => [timelineKey(r), r.atMs === null ? null : Math.round(((r.atMs - T) / MIN) * 100) / 100]));
+
+/**
+ * Every predicted row in order, no two at the same minute, a normal round as long as every other one to come (the
+ * Desgraciat half), a Descans its minutes, and «Fi» after the last round by its length.
+ */
+function assertConsistent(rows: readonly TimelineRow[], label: string, intervalMinutes = 3): number {
+  const next = rows.filter((r) => r.predicted && r.kind !== 'doors');
+  for (let i = 1; i < next.length; i++) {
+    assert.ok((next[i].atMs ?? 0) - (next[i - 1].atMs ?? 0) >= MIN, `${label}: ${timelineKey(next[i])} at least a minute after ${timelineKey(next[i - 1])}`);
+  }
+  const rounds = rows.filter((r): r is Extract<TimelineRow, { kind: 'round' }> => r.kind === 'round');
+  const lengths: number[] = [];
+  rounds.forEach((r, i) => {
+    if (!r.predicted) return;
+    const after = rows[rows.indexOf(r) + 1];
+    const end = after.kind === 'throw' ? (after.atMs ?? 0) : after.kind === 'end' ? after.atMs : (rounds[i + 1]?.atMs ?? 0) - intervalMinutes * MIN;
+    const length = ((end - (r.atMs ?? 0)) / MIN) / (r.roundKind === 'desgraciat' ? 0.5 : 1);
+    lengths.push(length);
+    if (after.kind === 'throw') assert.equal(((rounds[i + 1].atMs ?? 0) - (after.atMs ?? 0)) / MIN, after.minutes, `${label}: the Descans lasts its minutes`);
+  });
+  assert.ok(lengths.length > 0, `${label}: rounds to come`);
+  for (const l of lengths) assert.ok(Math.abs(l - lengths[0]) < 0.05, `${label}: every round to play at one pace (${lengths.map((x) => x.toFixed(2)).join(', ')})`);
+  assert.ok(lengths[0] >= ROUND_RANGE[0] && lengths[0] <= ROUND_RANGE[1], `${label}: a plausible round (${lengths[0]})`);
+  return lengths[0];
+}
+
+test("the cloud's expected end: one pace for every round to play, so «Fi» is the cloud's end and no row is squeezed", () => {
   const planned = timelineOf(TIMED, state(), NOW);
   const plannedEnd = of(planned, 'end')[0].atMs;
-  assert.equal(plannedEnd, T + 208 * MIN, "without it, the last round's predicted end");
-  // The engine expects the night 27 minutes later: Quina 3's 13 minutes left and five more rounds share it.
-  const toPlay = 13 + 5 * 20;
+  // Quina 3's 13 minutes left, then rounds 4–8 (the Desgraciat, round 5, half a round), the Descans after Quina 3 and four Intervals.
+  assert.equal(plannedEnd, T + (78 + 10 + 4.5 * 20 + 4 * 5) * MIN, "without it, the plan's pace: the last round's predicted end");
+  assert.equal(assertConsistent(planned, 'plan', 5), 20);
+  // The engine expects the night 27 minutes later: every round still to play stretches alike to meet it.
   const fitted = timelineOf(TIMED, state({ gameEndMs: plannedEnd + 27 * MIN }), NOW);
-  assert.equal(of(fitted, 'end')[0].atMs, plannedEnd + 27 * MIN);
-  const scale = 1 + 27 / toPlay;
-  assert.equal(of(fitted, 'throw')[1].atMs, NOW + 13 * MIN * scale, 'Quina 3 ends later');
-  const last = fitted.filter((r) => r.kind === 'round').at(-1);
-  assert.equal(Math.round(((last?.atMs ?? 0) + 20 * MIN * scale - T) / MIN), 235, 'the last round ends at the cloud\'s end');
-  assert.equal(of(timelineOf(TIMED, state({ gameEndMs: NOW }), NOW), 'throw')[1].atMs, NOW + 13 * MIN * 0.5, 'never squeezed below half');
+  assert.ok(Math.abs((of(fitted, 'end')[0].atMs ?? 0) - (plannedEnd + 27 * MIN)) < 1000, '«Fi» at the cloud\'s end, to the second');
+  const unit = assertConsistent(fitted, 'fitted', 5);
+  assert.ok(Math.abs(unit - (20 + 27 / 5.5)) < 0.01, `Quina 3 and 4.5 rounds more share the 27 minutes (${unit})`);
+  // An end out of reach (it would take 4-minute rounds): the shortest plausible round, and «Fi» follows the rows.
+  const tight = timelineOf(TIMED, state({ gameEndMs: NOW + 20 * MIN }), NOW);
+  assert.equal(assertConsistent(tight, 'tight', 5), ROUND_RANGE[0]);
+  assert.ok((of(tight, 'end')[0].atMs ?? 0) > NOW + 20 * MIN, '«Fi» after the last round, not squeezed into it');
+});
+
+test("2026's night before the start: the opening first, Quina 1 after it, one pace to the cloud's end plus the opening", () => {
+  // The engine expects 22:00 counting from Quina 1's Shuffle at 18:00; the opening comes before it.
+  const rows = timelineOf(NIGHT, state({ ...BEFORE, gameEndMs: T + 240 * MIN }), T - 30 * MIN);
+  const unit = assertConsistent(rows, 'before');
+  assert.ok(Math.abs(unit - (240 - BREAKS) / 11.5) < 0.05, `a normal round: (240 − ${BREAKS}) / 11.5 minutes (${unit})`);
+  const t = clock(rows);
+  assert.deepEqual([t.doors, t.opening, t['round:1']], [-60, 0, OPENING_MINUTES], 'the doors, the opening at the plan\'s start, Quina 1 after it');
+  assert.equal(t.end, 240 + OPENING_MINUTES);
+  assert.equal(t['round:7'] - (t['throw:6'] ?? 0), 10);
+  // No cloud end yet: the plan's 25-minute rounds, consistent all the same.
+  const plain = timelineOf(NIGHT, state(BEFORE), T - 30 * MIN);
+  assert.equal(assertConsistent(plain, 'plan'), 25);
+  assert.equal(clock(plain).end, OPENING_MINUTES + 11.5 * 25 + BREAKS);
+});
+
+test("2026's night starting late: everything moves, still at one pace", () => {
+  // 18:20 and nobody has pressed «Començar la nit»: the engine's end counts from now.
+  const now = T + 20 * MIN;
+  const rows = timelineOf(NIGHT, state({ ...BEFORE, gameEndMs: now + 240 * MIN }), now);
+  assertConsistent(rows, 'late');
+  const t = clock(rows);
+  assert.deepEqual([t.opening, t['round:1'], t.end], [20, 20 + OPENING_MINUTES, 20 + 240 + OPENING_MINUTES]);
+  // The opening going on for 8 minutes: Quina 1 due now, and the engine's end (from now) is the end.
+  const intro = { round: 1, kind: 'normal' as const, sinceMs: now };
+  const on = timelineOf(NIGHT, state({ ...BEFORE, scene: 'roundStart', intro, gameEndMs: now + 248 * MIN }), now + 8 * MIN);
+  assertConsistent(on, 'opening long');
+  assert.deepEqual([clock(on).opening, clock(on)['round:1'], clock(on).end], [20, 28, 28 + 240]);
+});
+
+test("2026's night mid-way: real times behind, Quina 4 in play, the rest at the engine's pace", () => {
+  const rounds = [
+    round(1, T + 6 * MIN, true, { introAtMs: T, breakAtMs: T + 24 * MIN }),
+    round(2, T + 28 * MIN, true, { breakAtMs: T + 45 * MIN }),
+    round(3, T + 48 * MIN, true, { breakAtMs: T + 66 * MIN }),
+    round(4, T + 70 * MIN, false),
+  ];
+  const now = T + 80 * MIN;
+  const rows = timelineOf(NIGHT, state({ rounds, gameEndMs: T + 245 * MIN }), now);
+  const t = clock(rows);
+  assert.deepEqual([t.opening, t['round:1'], t['round:2'], t['round:3'], t['round:4']], [0, 6, 28, 48, 70], 'when they really began');
+  assert.ok(rows.filter((r) => r.kind === 'round' && r.number <= 4).every((r) => !r.predicted));
+  const unit = assertConsistent(rows, 'mid-way');
+  assert.equal(t.end, 245);
+  assert.ok(Math.abs(t['round:5'] - (70 + unit + 3)) < 0.05, 'Quina 4 as long as the rounds to come, then an Interval');
+});
+
+test("2026's night with a long round: it still has a little to go, nothing after it is squeezed", () => {
+  const rounds = [round(1, T + 6 * MIN, true, { introAtMs: T, breakAtMs: T + 24 * MIN }), round(2, T + 28 * MIN, false)];
+  // Quina 2 has run 45 minutes; the engine expects the night to end at 22:40.
+  const now = T + 73 * MIN;
+  const rows = timelineOf(NIGHT, state({ rounds, gameEndMs: T + 280 * MIN }), now);
+  const t = clock(rows);
+  assert.equal(t['round:3'], 73 + 2 + 3, 'Quina 2 ends in 2 minutes, then an Interval');
+  assertConsistent(rows, 'long round');
+  assert.equal(t.end, 280);
+  // A night so late its end is out of reach of plausible rounds: the longest, and «Fi» after them.
+  const far = timelineOf(NIGHT, state({ rounds, gameEndMs: T + 900 * MIN }), now);
+  assert.equal(assertConsistent(far, 'far'), ROUND_RANGE[1]);
+  assert.ok((of(far, 'end')[0].atMs ?? 0) < T + 900 * MIN);
 });
 
 test('after the night: no end row; every row done with its real time', () => {
