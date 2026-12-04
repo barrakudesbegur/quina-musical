@@ -362,8 +362,9 @@
             out:rowFade
           >
             {#if row.kind === 'section'}
+              {@const units = String(row.section.units)}
               <SectionTitle level={4} class="order-page__section-title" aria-label={O.sectionLabel(row.section.title, row.section.units)} label="{row.section.title} ·">
-                {#snippet trailing()}<span class="order-page__section-count" aria-hidden="true"><RollingNumber value={String(row.section.units)} font="body" size="s" /></span>{/snippet}
+                {#snippet trailing()}<span class="order-page__section-count" aria-hidden="true"><RollingNumber value={units} font="body" size="s" /></span>{/snippet}
               </SectionTitle>
             {:else}
               {@const line = row.line}
