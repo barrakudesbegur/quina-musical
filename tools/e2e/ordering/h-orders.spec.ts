@@ -1,6 +1,6 @@
 // Agent H's flows against the comandes mock (UX.md § 3.6–§ 3.8, § 3.11, § 4.6, § 4.7, § 5), at 390×844 and 360×780:
 // the Comandes tab's states (empty, the list, offline, a list that didn't load); an order made ready, taken and handed
-// over by the bar, live on its Order page and on the home (the live order pill and its alert, the drawers' banner);
+// over by the bar, live on its Order page and on the home (the live order pill and its alert, and over a drawer);
 // cancelling, unpaid and
 // paid (refunded), refused with «Demana-ho a la barra.» when the bar took a payment, rejected by the bar; an order
 // left unpaid expiring (the PayOrder's Stripe elements going with it); «Repeteix»; «Afegeix el cartró»; «Activa el
@@ -73,8 +73,6 @@ for (const { name, viewport } of PHONES) {
       await bar.step(placed.order.id, 'ready');
       await expect(status(page)).toHaveText('Llesta! Te la portaran.');
       await expect(page.locator('.order-page .status-steps__step[aria-current="step"]')).toContainText('Llesta');
-      // Its own page shows it: no banner over it.
-      await expect(page.locator('.drawer--bar .sheet__banner [data-testid="order-banner"]')).toHaveCount(0);
       await shot(page, `${name}-04-order-ready-delivery`);
 
       // Closed, the bar takes it: «De camí» on the home, the pill's alert.
@@ -92,7 +90,8 @@ for (const { name, viewport } of PHONES) {
       await shot(page, `${name}-05-home-on-its-way-pill`);
       await pill.click();
       await expect(status(page)).toHaveText('De camí: arriba a la taula B3.');
-      await expect(pill).toHaveCount(0);
+      // The pill stays over the drawer (4 Dec), compact.
+      await expect(pill).not.toHaveAttribute('data-expanded', /.*/u);
 
       await bar.step(placed.order.id, 'handed-over');
       await expect(status(page)).toHaveText('Lliurada.');
@@ -130,13 +129,15 @@ for (const { name, viewport } of PHONES) {
       await page.waitForTimeout(700);
       await shot(page, `${name}-07-home-ready-pill`);
 
-      // With another drawer open, the pill isn't drawn: the drawer's flat banner says it, «Veure ›» its one action.
+      // With another drawer open, the pill stays over it, compact (4 Dec), and a tap on it opens the order.
       await page.getByTestId('corner-info').click();
-      await expect(page.locator('.drawer--info .sheet__banner [data-testid="order-banner"]')).toBeVisible();
-      await expect(pill).toHaveCount(0);
+      await expect(page.locator('.drawer--info[open]')).toHaveCount(1);
+      await expect(pill).toBeVisible();
+      await expect(pill).toHaveAttribute('data-moment', 'readyPickup');
+      await expect(pill).not.toHaveAttribute('data-expanded', /.*/u);
       await page.waitForTimeout(500);
-      await shot(page, `${name}-08-info-ready-banner`);
-      await page.locator('.drawer--info .sheet__banner').getByRole('button', { name: `Veure la comanda ${n}` }).click();
+      await shot(page, `${name}-08-info-ready-pill`);
+      await pill.click();
       await expect(status(page)).toHaveText(`Llesta! Passa a la barra i digues ${theNumber(Number(n))}.`);
       await shot(page, `${name}-09-order-ready-pickup`);
       expect(realErrors(errors)).toEqual([]);
