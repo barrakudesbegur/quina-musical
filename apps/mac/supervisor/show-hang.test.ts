@@ -165,12 +165,14 @@ test('a show busy for 2 s is left alone; one that stops answering is killed and 
     const t0 = Date.now();
     hang(r.s.home, null);
     assert.ok(await until(() => r.upPid() !== null && r.upPid() !== r.pid, SHOW_SILENT_MS + SHOW_TERM_GRACE_MS + 8000), `restarted: ${r.lines.map((l) => l.line).join('\n')}`);
-    const took = Date.now() - t0;
-    assert.ok(took < SHOW_SILENT_MS + SHOW_WATCH_TICK_MS + SHOW_TERM_GRACE_MS + 3000, `back within ${took} ms`);
     const hung = r.said(/^the show process \(pid \d+\) has said nothing for 8 s: it is hung; stopping it \(SIGTERM, SIGKILL after 2 s\) to start it again$/);
     assert.ok(hung, r.lines.map((l) => l.line).join('\n'));
     const restarted = r.said(/^show process started \(pid \d+\)$/);
     assert.ok(restarted, 'started again (E1), not as a new Game');
+    // Started again within the silence, a tick and the grace, by the supervisor's own log: the new process's own start
+    // up is the machine's, and a loaded one makes it slower.
+    const took = restarted.atMs - t0;
+    assert.ok(took < SHOW_SILENT_MS + SHOW_WATCH_TICK_MS + SHOW_TERM_GRACE_MS + 3000, `back within ${took} ms`);
     assert.ok(restarted.atMs - hung.atMs >= SHOW_TERM_GRACE_MS - 200, 'SIGTERM was ignored: SIGKILL after the grace');
     assert.ok(hung.atMs - t0 >= SHOW_SILENT_MS - 500, `not before its silence: ${hung.atMs - t0} ms`);
     assert.equal(r.inner.world.show.restarts, 1);

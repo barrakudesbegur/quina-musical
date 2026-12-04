@@ -54,23 +54,30 @@ ${body}
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), 'QUINA_CLOUD_URL=ws://127.0.0.1:1/ws/show\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n');
   const startTimes = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n').map(Number) : []);
 
-  const show = ShowProcess.start({ repo: s.repo, home: s.home, args: { port: 5997, repertoire: 'fake', test: true, fresh: false, sink: 'none', deviceLatencyMs: 0 } });
-  assert.ok(await show.waitReady(10_000));
-  show.detach();
   const lines: string[] = [];
   const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5997, log: (line) => lines.push(line), onExit: () => {}, hid: async () => new FakeHid(), waits });
   const world = () => (sup as unknown as { world: { life: { kind: string }; link: { child: string } } }).world;
   const link = () => (sup as unknown as { link: { process: { pid?: number } } | null }).link;
   // The window is closed (no client): D354's notifications go out, and the test keeps them.
   const notes: { id: string; title: string; body: string }[] = [];
-  await sup.start(async () => ({ clients: () => [], broadcast: (m: AppOutbound) => void (m.type === 'notify' && notes.push(m)), close: async () => {} }));
-  assert.equal(world().life.kind, 'running', 'reattached to the show: its link starts');
   const done = async () => {
     await sup.shutdown('replaced');
     const pid = runningShowPid(s.home);
     if (pid) process.kill(pid, 'SIGKILL');
     s.done();
   };
+  // Everything started here is stopped when the setup itself fails, too: a supervisor left running (its remote's
+  // search, its cloud poll) kept this file's process alive for 5 hours on 4 Dec, after all its tests had ended.
+  try {
+    const show = ShowProcess.start({ repo: s.repo, home: s.home, args: { port: 5997, repertoire: 'fake', test: true, fresh: false, sink: 'none', deviceLatencyMs: 0 } });
+    assert.ok(await show.waitReady(10_000), `the fake show is up: ${show.lastLine()}`);
+    show.detach();
+    await sup.start(async () => ({ clients: () => [], broadcast: (m: AppOutbound) => void (m.type === 'notify' && notes.push(m)), close: async () => {} }));
+    assert.equal(world().life.kind, 'running', `reattached to the show: its link starts\n${lines.join('\n')}`);
+  } catch (error) {
+    await done();
+    throw error;
+  }
   return { s, sup, world, link, lines, startTimes, notes, done };
 }
 
@@ -117,17 +124,19 @@ setInterval(() => {}, 1000);`);
     // «Torna a engegar» (the disk freed): it starts at once and stays up.
     fs.writeFileSync(stay, '');
     assert.deepEqual(await r.sup.command({ cmd: 'restartLink' }), { ok: true, message: null });
-    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 1, 3000), 'started again');
+    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 1, 10_000), 'started again');
     assert.equal(r.world().link.child, 'up');
 
-    // Stopped on purpose, even just after its start: back after LINK_RESTART_MS, not counted as a failure.
+    // Stopped on purpose, even just after its start: back after LINK_RESTART_MS, not counted as a failure (the wait the
+    // supervisor chose, in its log: by the clock, a loaded machine adds its own time to the new process's start).
     for (let i = 0; i < LINK_FAILURES_MAX; i += 1) {
       const before = r.startTimes().length;
       const t0 = Date.now();
       assert.deepEqual(await r.sup.command({ cmd: 'retakeOver' }), { ok: true, message: null });
-      assert.ok(await until(() => r.startTimes().length === before + 1, 3000), `retake ${i + 1}: started again`);
-      assert.ok(Date.now() - t0 < LINK_RESTART_MS + 1500, `retake ${i + 1}: after about LINK_RESTART_MS`);
-      assert.ok(await until(() => r.world().link.child === 'up', 1000));
+      assert.ok(await until(() => r.startTimes().length === before + 1, 10_000), `retake ${i + 1}: started again`);
+      assert.match(r.lines.filter((l) => l.startsWith('the link exited')).at(-1) ?? '', /: restarting it in 1 s$/, `retake ${i + 1}: after LINK_RESTART_MS`);
+      assert.ok(Date.now() - t0 >= LINK_RESTART_MS - 50, `retake ${i + 1}: not before LINK_RESTART_MS`);
+      assert.ok(await until(() => r.world().link.child === 'up', 5000));
     }
   } finally {
     await r.done();
@@ -156,11 +165,12 @@ test('a link that runs but stops writing its status: E2 stops it with growing wa
 
     // «Torna a engegar»: it starts at once, its count from 0 (its next silence waits LINK_RESTART_MS).
     assert.deepEqual(await r.sup.command({ cmd: 'restartLink' }), { ok: true, message: null });
-    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 1, 3000), 'started again');
+    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 1, 10_000), 'started again');
     assert.equal(r.world().link.child, 'up');
-    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 2, silentMs + 2000 + LINK_RESTART_MS + 1500), 'stopped for its silence and started again');
+    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 2, 20_000), 'stopped for its silence and started again');
+    assert.equal(r.lines.filter((l) => l.startsWith('the link was stopped for its silence')).at(-1), 'the link was stopped for its silence: restarting it in 1 s', 'its count from 0: LINK_RESTART_MS');
     const [a, b] = r.startTimes().slice(-2);
-    assert.ok(b! - a! < silentMs + 2000 + LINK_RESTART_MS + 1000, `after «Torna a engegar», one silence later: ${b! - a!} ms`);
+    assert.ok(b! - a! >= silentMs + LINK_RESTART_MS - 50, `after «Torna a engegar», one silence later: ${b! - a!} ms`);
   } finally {
     await r.done();
   }
@@ -191,8 +201,11 @@ setInterval(() => {
     fs.writeFileSync(mode, 'idle');
     const end3 = Date.now();
     end(3);
-    assert.ok(await until(() => t().length === 4, 3000), 'started again after the run that worked');
-    assert.ok(t()[3]! - end3 < LINK_RESTART_MS + 800, `after the run that worked: ${t()[3]! - end3} ms`);
+    assert.ok(await until(() => t().length === 4, 10_000), 'started again after the run that worked');
+    // The wait is the one the supervisor chose (its log line), at least that long by the clock. Never at most that plus
+    // a margin: a loaded machine adds its own time to the new process's start (4 Dec, in the gate: 1973 ms for 1 s).
+    assert.equal(exits()[2], 'the link exited (1): restarting it in 1 s', 'after the run that worked: 1 s, not 4 s');
+    assert.ok(t()[3]! - end3 >= LINK_RESTART_MS - 50, `after the run that worked: ${t()[3]! - end3} ms`);
 
     // A run up for longer than stableMs that never wrote its status didn't work: counted, so the crash after it is the
     // second in a row and waits 2 s (as up-time alone counted, it would have waited 1 s).
@@ -200,9 +213,10 @@ setInterval(() => {
     fs.writeFileSync(mode, 'crash');
     const end4 = Date.now();
     end(4);
-    assert.ok(await until(() => t().length === 6, 8000), `${t().length} starts`);
+    assert.ok(await until(() => t().length === 6, 15_000), `${t().length} starts`);
     const [run5, run6] = t().slice(4);
-    assert.ok(run5! - end4 < LINK_RESTART_MS + 800, `after the idle run: ${run5! - end4} ms`);
+    assert.equal(exits()[3], 'the link exited (1): restarting it in 1 s', 'after the idle run: 1 s');
+    assert.ok(run5! - end4 >= LINK_RESTART_MS - 50, `after the idle run: ${run5! - end4} ms`);
     assert.ok(run6! - run5! >= linkRestartDelayMs(2) - 50, `after the crash that followed it: ${run6! - run5!} ms`);
     assert.deepEqual(exits().slice(0, 5), [
       'the link exited (1): restarting it in 1 s',

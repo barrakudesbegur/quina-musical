@@ -65,13 +65,22 @@ function scratchWithCloud(port: number) {
   return s;
 }
 
-async function supervisor(s: { base: string; repo: string; home: string }, lines: string[], waits: Partial<SupervisorWaits> = {}) {
+/** A supervisor on `s`, started; one whose start failed is shut down before the error goes on (a supervisor left
+ * running, or the fake cloud left listening, keeps this file's process alive after its tests, as link-restart.test.ts's
+ * did for 5 hours on 4 Dec). */
+async function supervisor(s: { base: string; repo: string; home: string }, lines: string[], waits: Partial<SupervisorWaits> = {}, check: (sup: InstanceType<typeof Supervisor>) => void = () => {}) {
   const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5998, log: (line) => lines.push(line), onExit: () => {}, hid: async () => new FakeHid(), waits });
   let handlers: AppServerHandlers | null = null;
-  await sup.start(async (h) => {
-    handlers = h;
-    return { clients: () => [], broadcast: () => {}, close: async () => {} };
-  });
+  try {
+    await sup.start(async (h) => {
+      handlers = h;
+      return { clients: () => [], broadcast: () => {}, close: async () => {} };
+    });
+    check(sup);
+  } catch (error) {
+    await sup.shutdown('replaced');
+    throw error;
+  }
   const client: AppClient = { id: 1, ready: true, windowOpen: false, app: 'test', send: () => {} };
   const send = (m: AppInbound) => handlers!.onMessage(client, m);
   return { sup, send };
@@ -80,11 +89,11 @@ async function supervisor(s: { base: string; repo: string; home: string }, lines
 /** A running fake show (detached), and a supervisor reattached to it. */
 async function runningSupervisor(s: { base: string; repo: string; home: string }, lines: string[], waits: Partial<SupervisorWaits> = {}) {
   const show = ShowProcess.start({ repo: s.repo, home: s.home, args: { port: 5998, repertoire: 'fake', test: true, fresh: false, sink: 'none', deviceLatencyMs: 0 } });
-  assert.ok(await show.waitReady(10_000));
+  assert.ok(await show.waitReady(10_000), `the fake show is up: ${show.lastLine()}`);
   show.detach();
-  const r = await supervisor(s, lines, waits);
-  assert.equal((r.sup as unknown as { world: { life: { kind: string } } }).world.life.kind, 'running', 'reattached to the show');
-  return r;
+  return supervisor(s, lines, waits, (sup) => {
+    assert.equal((sup as unknown as { world: { life: { kind: string } } }).world.life.kind, 'running', `reattached to the show\n${lines.join('\n')}`);
+  });
 }
 
 const killShow = (home: string) => {
@@ -122,8 +131,11 @@ test('stopped: no /api/stats; a GameRoom that is down is asked less and less oft
   const s = scratchWithCloud(cloud.port);
   const lines: string[] = [];
   cloud.status.ping = 500;
-  const { sup, send } = await supervisor(s, lines);
+  let sup: InstanceType<typeof Supervisor> | null = null;
   try {
+    const started = await supervisor(s, lines);
+    sup = started.sup;
+    const send = started.send;
     const t0 = Date.now();
     assert.ok(await until(() => cloud.seen.includes('/api/ping'), 5000), 'the first poll, at the start');
     // The next poll after a failure is CLOUD_EVERY_MS × 2 away: nothing more for over CLOUD_EVERY_MS (the old poll
@@ -152,7 +164,7 @@ test('stopped: no /api/stats; a GameRoom that is down is asked less and less oft
     await sleep(500);
     assert.equal(cloud.seen.length, 6);
   } finally {
-    await sup.shutdown('replaced');
+    await sup?.shutdown('replaced');
     await cloud.close();
     s.done();
   }
@@ -163,9 +175,10 @@ test('running: /api/stats on the first poll, then at most every CLOUD_STATS_EVER
   const s = scratchWithCloud(cloud.port);
   const lines: string[] = [];
   cloud.status.writes = { tripped: true, trippedAtMs: Date.now() - 60_000, trips: 1, top: [{ statement: 'INSERT usage', rows: 820, skipped: 1460 }] };
-  const { sup } = await runningSupervisor(s, lines, { cloudStatsMs: 15_000 });
+  let sup: InstanceType<typeof Supervisor> | null = null;
   const writes = () => (sup as unknown as { world: { cloud: { answer: { writes: unknown } | null } } }).world.cloud.answer?.writes;
   try {
+    sup = (await runningSupervisor(s, lines, { cloudStatsMs: 15_000 })).sup;
     assert.ok(await until(() => cloud.seen.includes('/api/stats') && writes() !== undefined, 5000), cloud.seen.join(' '));
     assert.deepEqual(writes(), { tripped: true, trippedAtMs: (cloud.status.writes as { trippedAtMs: number }).trippedAtMs, top: { statement: 'INSERT usage', rows: 820, skipped: 1460 } });
     assert.ok(lines.includes("the cloud's write breaker tripped: it skips the writes it can do without (most: INSERT usage, 2280 rows in the last minute)"), lines.join('\n'));
@@ -180,7 +193,7 @@ test('running: /api/stats on the first poll, then at most every CLOUD_STATS_EVER
     assert.ok(await until(() => lines.includes("the cloud's write breaker cleared"), 2000), lines.join('\n'));
     assert.deepEqual(writes(), { tripped: false, trippedAtMs: null, top: null });
   } finally {
-    await sup.shutdown('replaced');
+    await sup?.shutdown('replaced');
     killShow(s.home);
     await cloud.close();
     s.done();
@@ -192,9 +205,10 @@ test('running: the link reaching the cloud again asks it at once, not at the end
   const s = scratchWithCloud(cloud.port);
   const lines: string[] = [];
   cloud.status.ping = 500;
-  const { sup } = await runningSupervisor(s, lines);
+  let sup: InstanceType<typeof Supervisor> | null = null;
   const status = (linkCloud: string) => fs.writeFileSync(path.join(LINK_DIR, 'status.json'), JSON.stringify({ updatedAtMs: Date.now(), cloud: linkCloud, gameId: null, journalled: 0, ackSeq: 0, pending: 0, uploader: { kind: 'idle' } }));
   try {
+    sup = (await runningSupervisor(s, lines)).sup;
     assert.ok(await until(() => cloud.seen.includes('/api/ping'), 5000), 'the first poll fails');
     const t0 = cloud.at[0]!;
     status('connecting');
@@ -208,7 +222,7 @@ test('running: the link reaching the cloud again asks it at once, not at the end
     assert.ok(asked < cloudPollDelayMs(1) - 4000, `asked ${asked} ms after the failure`);
     assert.ok(await until(() => lines.includes('the cloud answers again'), 2000), lines.join('\n'));
   } finally {
-    await sup.shutdown('replaced');
+    await sup?.shutdown('replaced');
     killShow(s.home);
     await cloud.close();
     s.done();

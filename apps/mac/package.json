@@ -8,7 +8,7 @@
     "supervisor": "node supervisor/main.ts",
     "appctl": "node tools/appctl.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "tsc -p tsconfig.json && node --test \"supervisor/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "test": "tsc -p tsconfig.json && node --test --test-timeout=60000 --import ./supervisor/test-exit.ts \"supervisor/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "fixtures": "QUINA_UPDATE_FIXTURES=1 node --test supervisor/fixtures.test.ts"
   },
   "dependencies": {

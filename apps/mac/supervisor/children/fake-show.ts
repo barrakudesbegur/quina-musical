@@ -4,6 +4,8 @@
 // so it says nothing, answers nothing and ignores SIGTERM (it has a handler, as main.ts does, that never gets to run).
 // Or its audio clock stalls as the real one's did first that day (stall()): it says `audioStall` and goes on answering
 // everything, and the stall ends by itself, at the next `restartAudio` (which it notes in its log), or never.
+// A supervisor that hangs up at any moment never ends it (4 Dec: on a loaded machine one did between `ready` and
+// `devices`, the EPIPE killed the fake show, and the supervisor under test found no show to reattach to).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +57,9 @@ let stallArmed = false;
 const server = net.createServer((socket) => {
   sockets.add(socket);
   socket.on('close', () => sockets.delete(socket));
+  // As main.ts does: a supervisor can hang up between two of these lines (a test's ShowProcess reads 'ready' and
+  // detaches), and the next write's EPIPE, with no listener, would end this process (its pid file with it).
+  socket.on('error', () => sockets.delete(socket));
   writeLine(socket, ready);
   if (typeof hangEach === 'number' && !hangArmed) {
     hangArmed = true;

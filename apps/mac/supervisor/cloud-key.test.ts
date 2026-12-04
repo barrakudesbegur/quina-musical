@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -108,9 +109,10 @@ test('pingKey asks /api/ping with the key and never follows the login redirect',
     if (answer === 302) res.writeHead(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login' }).end();
     else res.writeHead(answer, { 'content-type': 'application/json' }).end('{}');
   });
-  await new Promise<void>((r) => server.listen(5540, '127.0.0.1', r));
+  // A port of its own (a fixed one collided with another copy of the suite running at the same time).
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => server.close());
-  const key = { origin: 'http://127.0.0.1:5540', id: 'key.access', secret: 'key-secret' };
+  const key = { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, id: 'key.access', secret: 'key-secret' };
   assert.equal(await pingKey(key), 'ok');
   answer = 302;
   assert.equal(await pingKey(key), 'refused');
@@ -118,6 +120,6 @@ test('pingKey asks /api/ping with the key and never follows the login redirect',
   assert.equal(await pingKey(key), 'refused');
   answer = 503;
   assert.equal(await pingKey(key), 'unknown');
-  assert.equal(await pingKey({ ...key, origin: 'http://127.0.0.1:5549' }), 'unknown', 'nothing listening');
+  assert.equal(await pingKey({ ...key, origin: 'http://127.0.0.1:1' }), 'unknown', 'nothing listening');
   assert.deepEqual(seen, ['key.access', 'key.access', 'key.access', 'key.access']);
 });

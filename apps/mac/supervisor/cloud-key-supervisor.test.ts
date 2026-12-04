@@ -16,10 +16,10 @@ import { connectApp } from '../tools/app-client.ts';
 
 const MAIN = path.join(import.meta.dirname, 'main.ts');
 const CODE_ENV_LINK = path.resolve(import.meta.dirname, '../../cloud/.env.link');
-const CLOUD_PORT = 5541;
-const CLOUD = `http://127.0.0.1:${CLOUD_PORT}`;
 const FILE = { id: 'file-token.access', secret: 'file-secret-0d3c' };
-const KEY = { id: 'key-token.access', secret: 'key-secret-7f2a9b41e6', cloud: CLOUD, by: 'ana@barrakudes.test' };
+/** The app's key, but for its cloud: the fake cloud's address, known once it listens (on a port of its own: a fixed one
+ * collided with another copy of the suite running at the same time). */
+const KEY_TOKEN = { id: 'key-token.access', secret: 'key-secret-7f2a9b41e6', by: 'ana@barrakudes.test' };
 
 const children: ChildProcess[] = [];
 after(() => {
@@ -30,9 +30,9 @@ after(() => {
 function fakeCloud() {
   const allowed = new Set<string>();
   const seen: { path: string; id: string | null; secretOk: boolean }[] = [];
-  const secrets = new Map([[FILE.id, FILE.secret], [KEY.id, KEY.secret]]);
+  const secrets = new Map([[FILE.id, FILE.secret], [KEY_TOKEN.id, KEY_TOKEN.secret]]);
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url ?? '/', CLOUD);
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const id = (req.headers['cf-access-client-id'] as string | undefined) ?? null;
     const secretOk = id !== null && secrets.get(id) === req.headers['cf-access-client-secret'];
     seen.push({ path: url.pathname, id, secretOk });
@@ -87,7 +87,10 @@ test('the key: it wins over .env.link, is checked, reaches the children, is refu
     return;
   }
   const cloud = fakeCloud();
-  await new Promise<void>((r) => cloud.server.listen(CLOUD_PORT, '127.0.0.1', r));
+  await new Promise<void>((r) => cloud.server.listen(0, '127.0.0.1', r));
+  const CLOUD_PORT = (cloud.server.address() as net.AddressInfo).port;
+  const CLOUD = `http://127.0.0.1:${CLOUD_PORT}`;
+  const KEY = { ...KEY_TOKEN, cloud: CLOUD };
   t.after(() => cloud.server.close());
   cloud.allowed.add(FILE.id);
 

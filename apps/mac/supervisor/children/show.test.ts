@@ -2,16 +2,17 @@
 // apps/show/night/main.ts speaks night/ipc.ts's socket): started detached, `ready`, a message and its ack, a second
 // supervisor finding it after the first let go (it plays on), and «Aturar» stopping it, its pid file gone; a show
 // restarted after a crash keeping the show's start, so a supervisor that reattaches later reads «En marxa fa …» right;
-// and «Preparació»'s ticks (F1), kept in settings.json until «Aturar el show» unticks them.
+// and «Preparació»'s ticks (F1), kept in settings.json until «Aturar el show» unticks them. The fake show itself must
+// outlive a supervisor that hangs up at any moment, or a reattach finds no show (4 Dec's random failures).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { continuedFrom, runningShowPid } from '../../../show/night/ipc.ts';
+import { connectUnix, continuedFrom, runningShowPid, showSocketFile } from '../../../show/night/ipc.ts';
 import { loadSettings } from '../settings.ts';
 import { Supervisor } from '../supervisor.ts';
 import { FakeHid } from '../wii/fake-hid.ts';
-import { scratch } from './fake-show.ts';
+import { hang, scratch } from './fake-show.ts';
 import { ShowProcess, isShowProcess, showArgs } from './show.ts';
 
 const args = { port: 5999, repertoire: 'fake', test: true, fresh: true, sink: 'none', deviceLatencyMs: 14.37 };
@@ -134,6 +135,31 @@ test('started detached, found again by another supervisor, stopped only by «Atu
     assert.equal(runningShowPid(s.home), null);
     assert.equal(ShowProcess.find(s.home), null);
   } finally {
+    s.done();
+  }
+});
+
+test('the fake show outlives a supervisor that hangs up before it is answered (its EPIPE once ended it, 4 Dec)', { timeout: 20_000 }, async () => {
+  const s = scratch();
+  try {
+    const show = ShowProcess.start({ repo: s.repo, home: s.home, args });
+    assert.ok(await show.waitReady(10_000));
+    show.detach();
+    // Its main thread blocked for 800 ms (as a loaded machine can pause it between two writes): a supervisor connects
+    // and hangs up meanwhile, so the show's first lines to it go to a closed socket.
+    hang(s.home, 800);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const socket = connectUnix(showSocketFile(s.home));
+    await new Promise((resolve) => socket.once('connect', resolve));
+    socket.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 800 + 700));
+    assert.equal(runningShowPid(s.home), show.pid, `still running: ${show.lastLine()}`);
+    const again = ShowProcess.find(s.home);
+    assert.equal((await again?.waitReady(5000))?.pid, show.pid, 'and a supervisor reattaches to it');
+    again?.detach();
+  } finally {
+    const pid = runningShowPid(s.home);
+    if (pid) process.kill(pid, 'SIGKILL');
     s.done();
   }
 });
