@@ -7,7 +7,9 @@
 // amended by D496: "they cannot be purchased when a round of that type is being played and, of course, after the last
 // round of its kind … the staff can sell it any moment"):
 // - while a round is being played, the card type it plays is `unavailable` («Durant la quina») to customers only
-//   (`audience: 'customers'`: the players' phones; comandes's members sell it as available); another type sells;
+//   (`audience: 'customers'`: the players' phones; comandes's members sell it as available) while a later round of
+//   that type remains; in the last round of its kind (Quina 10, the Quina Especial) to everyone, staff included, since a
+//   card sold then plays nothing more (the lead's call, 4 Dec); another type sells;
 // - otherwise a type sells at the coming round's price (D61, protocol roundCardPrice); before the night, Quina 1's;
 // - a type no round from the coming one on plays is off sale: normal cards after Quina 10, the especial card once the
 //   Especial has started (D192's order: Quines 1–5, the Desgraciat, the Descans, Quines 6–10, the Especial);
@@ -146,7 +148,11 @@ function windowOf(cardType: string, moment: SaleMoment, plan: Pick<GamePlan, 'ro
   const priceCents = priceRound !== null && price ? roundCardPrice(plan, priceRound, price) : null;
   const priceLabel = priceRound !== null && priceCents !== null ? labelOf(plan, priceRound, cardType, price) : null;
   if (moment.kind === 'playing' && moment.cardType === cardType) {
-    return { cardType, why: 'playing', availability: { kind: 'unavailable', reason: SALE_REASONS.playing, audience: 'customers' }, priceRound, priceCents, priceLabel };
+    // The staff sell it while a later round of its type remains; in its last round it plays nothing more.
+    const availability: SaleAvailability = left
+      ? { kind: 'unavailable', reason: SALE_REASONS.playing, audience: 'customers' }
+      : { kind: 'unavailable', reason: SALE_REASONS.playing };
+    return { cardType, why: 'playing', availability, priceRound, priceCents, priceLabel };
   }
   if (!left) return { cardType, why: 'noRoundsLeft', availability: unavailable(SALE_REASONS.offSale), ...none };
   return { cardType, why: 'onSale', availability: { kind: 'available' }, priceRound, priceCents, priceLabel };

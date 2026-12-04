@@ -155,11 +155,16 @@ export function entryViews(status: OrderingStatus, plan: GamePlan | null, types:
       price: sale && sale.priceCents !== null ? euros(sale.priceCents) : C.entry.noPrice,
       priceFor: sale && sale.priceRound !== null ? C.entry.priceFor(roundName(plan, sale.priceRound)) : null,
       onSale,
-      state: sale ? (onSale ? C.entry.onSale : C.entry.offSale) : C.entry.noPrice,
+      state: sale ? (onSale ? C.entry.onSale : stateOff(sale.availability)) : C.entry.noPrice,
       reason: sale?.availability.kind === 'unavailable' ? sale.availability.reason : null,
       ...syncOf(status, entry),
     };
   });
+}
+
+/** Off sale: to the players' phones only (the staff still sell it, D496), or to everyone. */
+function stateOff(availability: SaleWindow['availability']): string {
+  return availability.kind === 'unavailable' && availability.audience === 'customers' ? C.entry.offPhones : C.entry.offSale;
 }
 
 function syncOf(status: OrderingStatus, entry: OrderingStatus['entries'][number] | undefined): Pick<EntryView, 'sync' | 'syncTone' | 'syncNext'> {

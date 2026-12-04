@@ -101,6 +101,16 @@ test('the Cistella, «A la barra»: the location line moves under it, «Si no ve
   await expect(page.getByTestId('order-button')).toHaveText(/Demana · 2,50/u);
   await line.scrollIntoViewIfNeeded();
   await shot(page, 'cistella-a-la-barra');
+  // The kicker breaks after the comma, never «portem» alone; at 390 and 412 too.
+  const kicker = line.locator('.destination__kicker');
+  const lines = () => kicker.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+  expect(await lines()).toBeLessThanOrEqual(2);
+  for (const width of [390, 412]) {
+    await page.setViewportSize({ width, height: VIEWPORT.height });
+    await line.scrollIntoViewIfNeeded();
+    await shot(page, `cistella-a-la-barra-${String(width)}`);
+  }
+  await page.setViewportSize(VIEWPORT);
   await page.getByTestId('order-button').tap();
   await expect(page.locator('dialog[open] .sheet__title').last()).toHaveText(/^Comanda \d+$/u, { timeout: 20_000 });
   const orders = ((await (await fetch(`${MOCK}/_mock/orders`)).json()) as { orders: { handover: unknown }[] }).orders;

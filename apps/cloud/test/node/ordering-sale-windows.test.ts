@@ -40,6 +40,8 @@ const playing = (cents: number | null, priceRound: number | null): Partial<SaleW
   priceCents: cents,
   priceRound,
 });
+/** Its last round on: off sale to everyone, staff included (a card sold then plays nothing more). */
+const lastPlaying: Partial<SaleWindow> = { why: 'playing', availability: { kind: 'unavailable', reason: SALE_REASONS.playing }, priceCents: null, priceRound: null };
 const noneLeft: Partial<SaleWindow> = { why: 'noRoundsLeft', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null, priceLabel: null };
 
 function expectWindows(name: string, expected: { normal: Partial<SaleWindow>; especial: Partial<SaleWindow> }): void {
@@ -89,14 +91,14 @@ describe('the sale windows through the 2026 night (D192, D403)', () => {
   });
 
   it('Quina 10 (round 11): normal cards off sale during it, and never again after it', () => {
-    expectWindows('play 11', { normal: playing(null, null), especial: onSale(500, 12) });
+    expectWindows('play 11', { normal: lastPlaying, especial: onSale(500, 12) });
     expectWindows('won 11', { normal: noneLeft, especial: onSale(500, 12) });
     expectWindows('break 11', { normal: noneLeft, especial: onSale(500, 12) });
   });
 
   it('the Especial (round 12): special cards stop once it starts; after it nothing sells', () => {
     for (const moment of ['intro', 'shuffled', 'play', 'check'] as const) {
-      expectWindows(`${moment} 12`, { normal: noneLeft, especial: playing(null, null) });
+      expectWindows(`${moment} 12`, { normal: noneLeft, especial: lastPlaying });
     }
     expectWindows('won 12', { normal: noneLeft, especial: noneLeft });
     expectWindows('celebration 12', { normal: noneLeft, especial: noneLeft });
@@ -281,13 +283,14 @@ describe('every phase of the 2026 plan (D403, D496, D81): what each card entry s
       [`won ${String(n)}`, N(1500 - 150 * n + 150, n), ONLY],
       [`break ${String(n)}`, N(1500 - 150 * n + 150, n), ONLY],
     ]),
-    // Quina 10: off sale to players while it's on, its price and label not sent (comandes keeps 1,50 € «Des de la Quina 10»); then gone for everyone.
-    ['intro 11', 'Durant la quina (players) · - · -', ONLY],
+    // Quina 10, the last regular round: off sale to everyone while it's on (a card sold then plays nothing more), its
+    // price and label not sent (comandes keeps 1,50 € «Des de la Quina 10»); then «Ja no es ven».
+    ['intro 11', 'Durant la quina (everyone) · - · -', ONLY],
     ['won 11', GONE, ONLY],
     ['break 11', GONE, ONLY],
     // The Quina Especial: the same for the special card (comandes keeps 5 € «Només la Quina Especial» while it's on).
-    ['intro 12', GONE, 'Durant la quina (players) · - · -'],
-    ['play 12', GONE, 'Durant la quina (players) · - · -'],
+    ['intro 12', GONE, 'Durant la quina (everyone) · - · -'],
+    ['play 12', GONE, 'Durant la quina (everyone) · - · -'],
     ['won 12', GONE, GONE],
     ['end', GONE, GONE],
   ];

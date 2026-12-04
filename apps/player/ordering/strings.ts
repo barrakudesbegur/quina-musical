@@ -72,8 +72,11 @@ export const O = {
    */
   ifNotComingTable: (t: string) => `Si no vens, te la portem a la taula ${t}`,
   ifNotComingPlace: (place: string) => `Si no vens, te la portem: ${place}`,
-  /** The line's quiet kicker over the table or place (the two above, drawn in two parts at 360 px). */
-  ifNotComing: 'Si no vens, te la portem',
+  /**
+   * The line's quiet kicker over the table or place (the two above, drawn in two parts at 360 px). Each half is held
+   * together by no-break spaces, so a narrow line breaks only after the comma: «Si no vens, / te la portem».
+   */
+  ifNotComing: 'Si\u00a0no\u00a0vens, te\u00a0la\u00a0portem',
   nameTitle: 'Com et cridem?',
   nameOptional: 'opcional',
   namePlaceholder: 'El teu nom',

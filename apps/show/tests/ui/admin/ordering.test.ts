@@ -53,7 +53,7 @@ function statusDuringQuina3(overrides: Partial<OrderingStatus> = {}): OrderingSt
     windows: {
       moment: { kind: 'playing', round: 3, roundKind: 'normal', cardType: 'normal' },
       windows: [
-        { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina' }, priceRound: 4, priceCents: 1050, priceLabel: 'Des de la Quina 4' },
+        { cardType: 'normal', why: 'playing', availability: { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' }, priceRound: 4, priceCents: 1050, priceLabel: 'Des de la Quina 4' },
         { cardType: 'especial', why: 'onSale', availability: { kind: 'available' }, priceRound: 4, priceCents: 500, priceLabel: null },
       ],
     },
@@ -151,7 +151,8 @@ test('each card entry: its price for the coming round, whether it sells and why 
     price: '10,50 €',
     priceFor: 'per a la Quina 4',
     onSale: false,
-    state: 'No es ven',
+    // Off sale to the players only while a later round of its type remains: the staff sell it (D496).
+    state: 'No es ven als mòbils: la barra sí',
     reason: 'Durant la quina',
     sync: `Enviat a les ${formatClock(AT)}`,
     syncTone: 'ok',
@@ -160,6 +161,12 @@ test('each card entry: its price for the coming round, whether it sells and why 
   assert.equal(especial?.state, 'A la venda');
   assert.equal(especial?.price, '5 €');
   assert.equal(especial?.reason, null);
+  // Its last round (Quina 10), and after it: off sale to everyone.
+  const last = statusDuringQuina3();
+  const lastWindows = last.windows === null ? [] : last.windows.windows.map((w) => (w.cardType === 'normal' ? { ...w, availability: { kind: 'unavailable' as const, reason: 'Durant la quina' } } : w));
+  const [lastNormal] = entryViews({ ...last, windows: last.windows === null ? null : { ...last.windows, windows: lastWindows } }, PLAN, TYPES);
+  assert.equal(lastNormal?.state, 'No es ven');
+  assert.equal(lastNormal?.reason, 'Durant la quina');
 });
 
 test('a sync that failed: when it is tried again, or that it needs a person; pending; the link off', () => {

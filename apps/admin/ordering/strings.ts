@@ -86,7 +86,10 @@ export const C = {
     noPrice: '—',
     state: 'Venda',
     onSale: 'A la venda',
+    /** Off sale to everyone, staff included (a card's last round, and after it). */
     offSale: 'No es ven',
+    /** Off sale to the players' phones only, while a round of its type is on: the staff still sell it (D496). */
+    offPhones: 'No es ven als mòbils: la barra sí',
     sync: 'A comandes',
     off: 'Enllaç apagat',
     pending: 'Pendent d’enviar',

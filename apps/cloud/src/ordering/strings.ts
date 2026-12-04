@@ -3,7 +3,7 @@
 // The UX agent may revise them; nothing else in the cloud says anything to players.
 
 export const SALE_REASONS = Object.freeze({
-  /** A round of this card type is being played: off sale to players only (D496), the staff sell it. */
+  /** A round of this card type is being played: off sale to players only (D496), the staff sell it; in its last round, to everyone. */
   playing: 'Durant la quina',
   /** No round left plays it, or the night is over: off sale to everyone. */
   offSale: 'Ja no es ven',

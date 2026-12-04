@@ -265,10 +265,11 @@ describe('the card entries’ PATCHes (D403)', () => {
       await room.settle();
     }
     const bodies = (entryId: string) => patchFor(room, entryId).map((p) => p.body);
-    // While a round of its type is on, off sale to the players only (D496: the staff sell it); for good, to everyone.
+    // While a round of its type is on, off sale to the players only (D496: the staff sell it); in its last round and for
+    // good, to everyone (`cents` null: no price left to send).
     const body = (variantId: string) => (cents: number | null, reason: string | null, label: number | string | null = null) => ({
       ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] }, priceLabel: typeof label === 'number' ? `Des de la Quina ${String(label)}` : label }),
-      availability: reason === null ? { kind: 'available' } : reason === SALE_REASONS.playing ? { kind: 'unavailable', reason, audience: 'customers' } : { kind: 'unavailable', reason },
+      availability: reason === null ? { kind: 'available' } : reason === SALE_REASONS.playing && cents !== null ? { kind: 'unavailable', reason, audience: 'customers' } : { kind: 'unavailable', reason },
     });
     const normal = body(IDS.normalVariant);
     const especial = body(IDS.especialVariant);

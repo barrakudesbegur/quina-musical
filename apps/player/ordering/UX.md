@@ -298,7 +298,9 @@ The cloud sets each card entry («Cartró normal», «Cartró especial») in the
 - while a round of its type is played (from its Intro to its confirmed win, D429): `unavailable` «Durant la quina»
   **to the players only** (`audience: 'customers'`, comandes 18b3e12; the user, 4 Dec: "the cards should not be
   available during the round to buy from the player app … the staff can sell it any moment", D496): a phone's order
-  for it is refused (`unavailable`), the members' apps sell it as available;
+  for it is refused (`unavailable`), the members' apps sell it as available, while a later round of its type remains;
+  in the **last round of its kind** (Quina 10 for the normal card, the Quina Especial for the special one) «Durant la
+  quina» goes to **everyone**: a card sold then plays nothing more (the lead's call, 4 Dec);
 - once no round of its type is left (normal cards after Quina 10, the special card after the Quina Especial, both at
   the end screen): `unavailable` «Ja no es ven» to **everyone**, staff included ("of course, after the last round of
   its kind": a card is useless then);
@@ -312,9 +314,9 @@ The cloud sets each card entry («Cartró normal», «Cartró especial») in the
 | The Desgraciat on | 7,50 € «Des de la Quina 6» | «Durant la quina» (players), «Només la Quina Especial» |
 | From its last standing, the Descans | 7,50 € «Des de la Quina 6» | 5,00 € «Només la Quina Especial» |
 | Quines 6–9 | as Quines 1–5 | 5,00 € «Només la Quina Especial» |
-| Quina 10 on | «Durant la quina» (players); price and label not sent (comandes keeps 1,50 € «Des de la Quina 10») | on sale |
+| Quina 10 on | «Durant la quina» (everyone: its last round); price and label not sent (comandes keeps 1,50 € «Des de la Quina 10») | on sale |
 | After Quina 10's Bingo | «Ja no es ven» (everyone) | on sale |
-| The Quina Especial on | «Ja no es ven» | «Durant la quina» (players); comandes keeps 5,00 € «Només la Quina Especial» |
+| The Quina Especial on | «Ja no es ven» | «Durant la quina» (everyone: its last round); comandes keeps 5,00 € «Només la Quina Especial» |
 | After its Bingo, the end | «Ja no es ven» | «Ja no es ven» (everyone) |
 
 - **Menú:** the «Cartrons» category comes where the menu puts it: the Quina's categories are exactly «Begudes»,

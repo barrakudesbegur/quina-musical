@@ -113,7 +113,8 @@
       color: var(--color-text-soft);
       font-size: var(--text-sm);
       font-weight: 700;
-      text-wrap: pretty;
+      /* Its words break only after the comma (no-break spaces): «Si no vens, / te la portem» when it must wrap. */
+      text-wrap: balance;
     }
 
     .destination__change {
