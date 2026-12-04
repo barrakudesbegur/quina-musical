@@ -251,6 +251,16 @@ describe('sendPush', () => {
     assert.deepEqual(waits.length, 2);
   });
 
+  it("a song's rule: tried again after a 429 or 5xx (not taken), never after no answer (it may have been)", async () => {
+    const signer = await vapid();
+    const target = (await fakeBrowser('https://fcm.googleapis.com/fcm/send/2')).subscription;
+    const target2 = { endpoint: target.endpoint, ...target.keys };
+    const waits: number[] = [];
+    assert.deepEqual(await sendPush(target2, '{}', options, signer, deps([503, 201], waits), 'answered'), { outcome: 'sent', status: 201 });
+    assert.deepEqual(await sendPush(target2, '{}', options, signer, deps([new Error('reset'), 201], waits), 'answered'), { outcome: 'failed', status: null });
+    assert.equal(waits.length, 1, 'no wait, no second try, after no answer');
+  });
+
   it('never sends to a stored subscription it may not send to', async () => {
     const signer = await vapid();
     const { keys } = (await fakeBrowser('https://fcm.googleapis.com/fcm/send/1')).subscription;

@@ -6,8 +6,7 @@ import assert from 'node:assert/strict';
 import { emptyPublicState, type JournalEntry, type PublicState } from '@quina/protocol';
 import { buildSongPush, readSongPush, SONG_PUSH_STRINGS } from '../../../../packages/protocol/song-push.ts';
 import type { PushResult } from '../../src/ordering/push-send.ts';
-import { SONG_PUSHES } from '../../src/ordering/song-config.ts';
-import { freshLandings, landingRound, pickTargets, readCardSongs, siteOrigin, songTargets, SongPushRoom, type SongLink } from '../../src/ordering/song-pushes.ts';
+import { freshLandings, landingRound, queuedLandings, readCardSongs, siteOrigin, songTargets, SongPushRoom, type QueuedLanding, type SongLink, type SongPushDeps } from '../../src/ordering/song-pushes.ts';
 
 const song = (id: number) => ({ id, title: `Song ${String(id)}`, artist: 'A' });
 const lines = (from: number) => [0, 1, 2].map((l) => [0, 1, 2, 3].map((i) => song(from + l * 4 + i)));
@@ -41,14 +40,6 @@ test("a landing pushes the phones with a card of the round's type holding the so
   assert.deepEqual(both[0]?.cardIds, [57, 123], 'every card of the phone that holds it, in its order');
 });
 
-test('at most maxPerLanding phones per landing (the Free plan\'s 50 subrequests), a random share of them', () => {
-  const many = Array.from({ length: 100 }, (_, i) => i);
-  const picked = pickTargets(many, SONG_PUSHES.maxPerLanding, () => 0.5);
-  assert.equal(picked.length, 40);
-  assert.equal(new Set(picked).size, 40);
-  assert.deepEqual(pickTargets([1, 2], 40, () => 0.99).sort(), [1, 2]);
-});
-
 test('only the landings the cloud hears within a minute push (a journal catching up stays quiet)', () => {
   const landed = (seq: number, atMs: number): JournalEntry => ({ kind: 'song.landed', gameId: 'g', seq, atMs, round: 1, position: seq, songId: seq }) as JournalEntry;
   const entries = [landed(1, 0), landed(2, 100_000), { kind: 'line.confirmed', gameId: 'g', seq: 3, atMs: 150_000, round: 1 } as JournalEntry, landed(4, 150_000)];
@@ -75,24 +66,134 @@ test('the message: the song and the card numbers, a tap opens the first card; th
   assert.equal(siteOrigin('mailto:someone@example.org'), null);
 });
 
-test('a landing: one push per phone holding the song, a gone subscription removed, nothing without links', async () => {
-  const sent: { subId: string; message: unknown }[] = [];
-  const removed: string[] = [];
-  const outcomes: Record<string, PushResult> = { a: { outcome: 'sent', status: 201 }, b: { outcome: 'gone', status: 410 } };
-  const room = new SongPushRoom({
-    store: { live: async () => [link('a', [123]), link('b', [57]), link('c', [412])], remove: async (subId) => (removed.push(subId), true) },
+/** The GameRoom's queue, in memory: its rows in landing order, and every write it took. */
+function memoryQueue(rows: QueuedLanding[]) {
+  const writes: string[] = [];
+  const queue = {
+    rows,
+    writes,
+    pending: () => [...queue.rows].sort((a, b) => a.atMs - b.atMs || a.seq - b.seq),
+    advance: (landing: QueuedLanding, cursor: string) => {
+      writes.push(`advance ${String(landing.seq)} ${cursor}`);
+      queue.rows = queue.rows.map((r) => (r.seq === landing.seq ? { ...r, cursor } : r));
+    },
+    done: (landing: QueuedLanding) => {
+      writes.push(`done ${String(landing.seq)}`);
+      queue.rows = queue.rows.filter((r) => r.seq !== landing.seq);
+    },
+  };
+  return queue;
+}
+
+const NOW = 1_000_000;
+const landing = (seq: number, songId: number, atMs = NOW - 1000): QueuedLanding => ({ gameId: 'g', seq, cardType: 'normal', side: 1, songId, atMs, cursor: '' });
+/** `n` phones, each with card 123 (songs 1–12 on side 1), ids sortable as their number. */
+const phones = (n: number) => Array.from({ length: n }, (_, i) => link(`p${String(i).padStart(4, '0')}`, [123]));
+
+function room(links: SongLink[], queue: ReturnType<typeof memoryQueue>, extra: Partial<SongPushDeps> = {}) {
+  const sent: { subId: string; songId: number | undefined }[] = [];
+  let later = 0;
+  const deps: SongPushDeps = {
+    store: { live: async () => links, remove: async () => true },
+    queue,
     edition: '26',
     origin: 'https://quina.barrakudesbegur.org',
     fetchAsset: async () => Response.json(CARDS_JSON),
     signer: async () => ({ key: {} as CryptoKey, publicKey: 'p', subject: 's' }),
-    send: async (l, message) => (sent.push({ subId: l.subId, message: JSON.parse(message) }), outcomes[l.subId] ?? { outcome: 'sent', status: 201 }),
-    random: () => 0,
+    send: async (l, message) => {
+      sent.push({ subId: l.subId, songId: readSongPush(JSON.parse(message))?.notification.data.songId });
+      return { outcome: 'sent', status: 201 };
+    },
+    later: () => void later++,
+    now: () => NOW,
     log: () => undefined,
+    ...extra,
+  };
+  return { songs: new SongPushRoom(deps), sent, laters: () => later };
+}
+
+test('a landing: every phone holding the song, once; a gone subscription removed; the landing then leaves the queue', async () => {
+  const removed: string[] = [];
+  const queue = memoryQueue([landing(9, 6)]);
+  const outcomes: Record<string, PushResult> = { b: { outcome: 'gone', status: 410 } };
+  const pushed: { subId: string; title: string | undefined }[] = [];
+  const { songs } = room([], queue, {
+    store: { live: async () => [link('a', [123]), link('b', [57]), link('c', [412])], remove: async (subId) => (removed.push(subId), true) },
+    send: async (l, message) => {
+      pushed.push({ subId: l.subId, title: readSongPush(JSON.parse(message))?.notification.title });
+      return outcomes[l.subId] ?? { outcome: 'sent', status: 201 };
+    },
   });
-  const state: PublicState = { ...emptyPublicState('26'), rounds: [{ number: 1, kind: 'normal', cardType: 'normal', startedAtMs: 0, lineConfirmed: false, ended: false, landings: [] }] };
-  const landing = { kind: 'song.landed', gameId: 'g', seq: 9, atMs: 1000, round: 1, position: 3, songId: 6 } as Extract<JournalEntry, { kind: 'song.landed' }>;
-  await room.landed([landing], state, (ms) => ms);
-  assert.deepEqual(sent.map((s) => s.subId).sort(), ['a', 'b']);
-  assert.equal(readSongPush(sent[0]?.message)?.notification.title, 'Ha sonat «Song 6»');
+  await songs.drain();
+  assert.deepEqual(pushed, [{ subId: 'a', title: 'Ha sonat «Song 6»' }, { subId: 'b', title: 'Ha sonat «Song 6»' }], 'the especial card rests in a normal round');
   assert.deepEqual(removed, ['b'], 'the push service says it is gone');
+  assert.deepEqual(queue.rows, []);
+});
+
+test('600 phones subscribed, 200 holding the song: every one pushed once, six at a time, the cursor after each six', async () => {
+  const holding = phones(200);
+  const others = Array.from({ length: 400 }, (_, i) => link(`q${String(i)}`, [57]));
+  const queue = memoryQueue([landing(1, 2)]);
+  const { songs, sent, laters } = room([...holding, ...others], queue);
+  await songs.drain();
+  assert.equal(sent.length, 200);
+  assert.equal(new Set(sent.map((s) => s.subId)).size, 200, 'nobody twice');
+  assert.deepEqual(queue.rows, []);
+  assert.equal(laters(), 0, 'one drain holds it (2,000 subrequests)');
+  assert.equal(queue.writes.filter((w) => w.startsWith('advance')).length, Math.ceil(200 / 6));
+});
+
+test("a queue bigger than one drain's subrequests goes on in the alarm's, from the cursor, in landing order, none twice", async () => {
+  const holding = phones(20);
+  const queue = memoryQueue([landing(2, 3, NOW - 500), landing(1, 2, NOW - 900)]);
+  // 25 subrequests a drain: the D1 read, then 3 per push (a try, its retry, a delete): 6 + 2 pushes, never more.
+  const { songs, sent, laters } = room(holding, queue, { budget: 25 });
+  await songs.drain();
+  assert.equal(sent.length, 6, 'the first six, then out of budget');
+  assert.equal(laters(), 1, 'it asks for the alarm');
+  assert.equal(queue.rows.find((r) => r.seq === 1)?.cursor, 'p0005');
+  for (let run = 0; run < 20 && queue.rows.length > 0; run++) await songs.drain();
+  assert.equal(sent.length, 40, 'twenty phones, two landings');
+  assert.deepEqual(sent.slice(0, 20).map((s) => s.songId), Array(20).fill(2), 'the first landing first');
+  assert.deepEqual(sent.slice(20).map((s) => s.songId), Array(20).fill(3));
+  for (const songId of [2, 3]) assert.equal(new Set(sent.filter((s) => s.songId === songId).map((s) => s.subId)).size, 20, `song ${String(songId)}: each phone once`);
+  assert.deepEqual(queue.rows, []);
+});
+
+test('a drain that stops mid-landing (the room restarting) resumes after the cursor', async () => {
+  const queue = memoryQueue([{ ...landing(1, 2), cursor: 'p0011' }]);
+  const { songs, sent } = room(phones(20), queue);
+  await songs.drain();
+  assert.deepEqual(sent.map((s) => s.subId), phones(20).slice(12).map((l) => l.subId));
+});
+
+test('one drain at a time; a landing queued meanwhile is pushed by the drain running', async () => {
+  const queue = memoryQueue([landing(1, 2)]);
+  const { songs, sent } = room(phones(3), queue, {});
+  const first = songs.drain();
+  queue.rows = [...queue.rows, landing(2, 3)];
+  const second = songs.drain();
+  await Promise.all([first, second]);
+  assert.deepEqual(sent.map((s) => s.songId), [2, 2, 2, 3, 3, 3]);
+});
+
+test('a landing gone stale while queued, pushes off, or the cards unreadable: dropped from the queue, nothing sent', async () => {
+  const stale = memoryQueue([landing(1, 2, NOW - 6 * 60_000)]);
+  const a = room(phones(3), stale);
+  await a.songs.drain();
+  assert.deepEqual([a.sent.length, stale.rows.length], [0, 0]);
+  const off = memoryQueue([landing(1, 2)]);
+  const b = room(phones(3), off, { signer: async () => null });
+  await b.songs.drain();
+  assert.deepEqual([b.sent.length, off.rows.length], [0, 0]);
+  const noCards = memoryQueue([landing(1, 2)]);
+  const c = room(phones(3), noCards, { fetchAsset: async () => new Response('<!doctype html>', { status: 200 }) });
+  await c.songs.drain();
+  assert.deepEqual([c.sent.length, noCards.rows.length], [0, 0]);
+});
+
+test('the queue keeps fresh landings with the round as the landing found it', () => {
+  const state: PublicState = { ...emptyPublicState('26'), rounds: [{ number: 6, kind: 'normal', cardType: 'normal', side: 2, startedAtMs: 0, lineConfirmed: false, ended: false, landings: [] }] };
+  const entries = [{ kind: 'song.landed', gameId: 'g', seq: 4, atMs: 100, round: 6, position: 0, songId: 21 } as JournalEntry, { kind: 'song.landed', gameId: 'g', seq: 5, atMs: 100, round: 7, position: 0, songId: 22 } as JournalEntry];
+  assert.deepEqual(queuedLandings(entries, state, (ms) => ms + 50, 1000), [{ gameId: 'g', seq: 4, cardType: 'normal', side: 2, songId: 21, atMs: 150, cursor: '' }], 'a round the state lacks: none');
 });

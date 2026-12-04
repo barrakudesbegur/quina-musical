@@ -1,9 +1,21 @@
 // The song pushes (the user, 4 Dec 2026, packages/protocol/song-push.ts): at a landing the laptop journalled, the
-// GameRoom pushes to the phones that opted in (song-links.ts) and hold a card that plays the round and has the song on
+// GameRoom pushes to every phone that opted in (song-links.ts) and holds a card that plays the round and has the song on
 // the round's side. The cards come from the printed cards' own file, cards.json (the deploy copies the night's
 // repertoire's to dist/cards/, scripts/assets.ts), read once per wake through the assets binding, as card-types.json
 // is (card-types.ts). Only the fresh landings push (`freshMs`): a journal catching up after an outage stays quiet.
-// Who gets one is pure (songTargets, pickTargets); SongPushRoom sends them after the upload is stored (waitUntil).
+//
+// Every matching phone gets its push, once, in the order the songs landed (the lead, 4 Dec: no share left out):
+// - A fresh landing is queued in the GameRoom's SQLite in the same transaction as the journal entries that carry it
+//   (`queuedLandings`), so a crash or a deploy never loses it.
+// - SongPushRoom.drain sends the queue in landing order, to each landing's phones in subscription id order, six at a
+//   time (Workers' six simultaneous connections), and keeps a cursor (the last phone done) after each six: a drain
+//   that stops (out of its subrequest budget, or the room restarting) resumes after it. Only a stop in the middle of six
+//   can send those (at most six) again; their Topic and tag then replace the first where it wasn't shown yet.
+// - Each drain spends at most `subrequestsPerDrain` subrequests (pushes, their retries, D1): on Workers Paid an
+//   invocation may make 10,000 (developers.cloudflare.com/workers/platform/limits, «Subrequests»), and the GameRoom's
+//   own work needs some. Out of budget, it asks for the alarm at once and the alarm's drain goes on with a fresh one.
+// - A push is tried again only when its service answered 429 or 5xx (it surely didn't take it), never after no answer.
+// Who gets one is pure (songTargets).
 import * as z from 'zod';
 import { DEFAULT_SIDE, defaultCardType, type JournalEntry, type PublicState } from '@quina/protocol';
 import { buildSongPush } from '../../../../packages/protocol/song-push.ts';
@@ -102,26 +114,44 @@ export function songTargets(links: readonly SongLink[], cards: CardSongs, round:
   });
 }
 
-/** At most `max` of them, a random share when there are more (`random` in [0, 1)). */
-export function pickTargets<T>(targets: readonly T[], max: number, random: () => number): T[] {
-  const all = [...targets];
-  for (let i = all.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    const a = all[i];
-    const b = all[j];
-    if (a !== undefined && b !== undefined) [all[i], all[j]] = [b, a];
-  }
-  return all.slice(0, max);
-}
-
 /** The fresh landings of an upload: those the cloud hears within freshMs of their time (cloud clock). */
 export function freshLandings(entries: readonly JournalEntry[], toCloudMs: (ms: number) => number, nowMs: number): Extract<JournalEntry, { kind: 'song.landed' }>[] {
   return entries.flatMap((e) => (e.kind === 'song.landed' && nowMs - toCloudMs(e.atMs) <= SONG_PUSHES.freshMs ? [e] : []));
 }
 
+/** A queued landing (the GameRoom's `song_push_queue`): the round's card type and side as the landing found them, and
+ * the last phone (subscription id) already pushed: '' for none. */
+export interface QueuedLanding {
+  gameId: string;
+  seq: number;
+  cardType: string;
+  side: number;
+  songId: number;
+  /** When it landed (the cloud's clock). */
+  atMs: number;
+  cursor: string;
+}
+
+/** The fresh landings of an upload as the queue keeps them, with their rounds from the public state after it. */
+export function queuedLandings(entries: readonly JournalEntry[], state: PublicState, toCloudMs: (ms: number) => number, nowMs: number): QueuedLanding[] {
+  return freshLandings(entries, toCloudMs, nowMs).flatMap((e) => {
+    const round = landingRound(state, e.round);
+    return round ? [{ gameId: e.gameId, seq: e.seq, cardType: round.cardType, side: round.side, songId: e.songId, atMs: toCloudMs(e.atMs), cursor: '' }] : [];
+  });
+}
+
+/** The queue, kept by the GameRoom (its SQLite): the landings still to push, oldest first. */
+export interface SongPushQueue {
+  pending(): QueuedLanding[];
+  /** The phones up to `cursor` (subscription ids, in order) have had this landing's push. */
+  advance(landing: QueuedLanding, cursor: string): void;
+  done(landing: QueuedLanding): void;
+}
+
 export interface SongPushDeps {
   /** The phones' links (D1). */
   store: SongLinks;
+  queue: SongPushQueue;
   edition: string;
   /** The player's origin (https://quina.barrakudesbegur.org): the push's tap opens it; null: no song pushes. */
   origin: string | null;
@@ -129,52 +159,85 @@ export interface SongPushDeps {
   /** The VAPID identity, or null while pushes are off. */
   signer(): Promise<VapidSigner | null>;
   send(link: SongLink, message: string, topic: string, signer: VapidSigner): Promise<PushResult>;
-  random(): number;
+  /** Ask for the alarm now: the queue isn't empty and this drain's budget is spent. */
+  later(): void;
+  now(): number;
   log(kind: string, line: string): void;
+  /** Subrequests one drain may make (SONG_PUSHES.subrequestsPerDrain; tests set fewer). */
+  budget?: number;
 }
 
-/** The GameRoom's song pushes: cards.json once per wake, then a push round per fresh landing. */
+/** Subrequests one push may take (a try and its one retry). */
+const PER_PUSH = 2;
+
+/** The GameRoom's song pushes: cards.json once per wake, then the queue, drained in landing order. */
 export class SongPushRoom {
   private readonly deps: SongPushDeps;
   private cards: Promise<CardSongs | null> | null = null;
+  private running: Promise<void> | null = null;
 
   constructor(deps: SongPushDeps) {
     this.deps = deps;
   }
 
-  /** The pushes for these landings (after the upload is stored); never throws. */
-  async landed(landings: readonly Extract<JournalEntry, { kind: 'song.landed' }>[], state: PublicState, toCloudMs: (ms: number) => number): Promise<void> {
-    if (landings.length === 0) return;
-    try {
-      const { origin } = this.deps;
-      const signer = await this.deps.signer();
-      if (signer === null || origin === null) return;
-      const cards = await this.cardSongs();
-      if (cards === null) return;
-      const { store } = this.deps;
-      const links = await store.live(this.deps.edition, Date.now());
-      if (links.length === 0) return;
-      for (const landing of landings) {
-        const round = landingRound(state, landing.round);
-        if (round === null) continue;
-        const targets = pickTargets(songTargets(links, cards, round, landing.songId), SONG_PUSHES.maxPerLanding, () => this.deps.random());
-        const title = cards.titles.get(landing.songId) ?? `Cançó ${String(landing.songId)}`;
-        const topic = await pushTopic(`song:${this.deps.edition}`);
-        const results = await Promise.allSettled(
-          targets.map(async (target) => {
-            const message = buildSongPush({ songId: landing.songId, title, cardIds: target.cardIds, atMs: toCloudMs(landing.atMs) }, origin, this.deps.edition);
+  /** Push what the queue holds (one drain at a time: a call during one waits for it). Never throws. */
+  drain(): Promise<void> {
+    this.running ??= this.run()
+      .catch((error: unknown) => {
+        this.deps.log('song push', `song pushes failed: ${error instanceof Error ? error.message : String(error)}`);
+      })
+      .finally(() => {
+        this.running = null;
+      });
+    return this.running;
+  }
+
+  private async run(): Promise<void> {
+    let left = this.deps.budget ?? SONG_PUSHES.subrequestsPerDrain;
+    const { queue, store, origin } = this.deps;
+    const signer = await this.deps.signer();
+    const cards = await this.cardSongs();
+    for (;;) {
+      const landing = queue.pending()[0];
+      if (!landing) return;
+      // Pushes off, the cards unreadable, or a landing gone stale while it waited: nothing to send for it.
+      if (signer === null || origin === null || cards === null || this.deps.now() - landing.atMs > SONG_PUSHES.staleMs) {
+        queue.done(landing);
+        continue;
+      }
+      if (left < 1 + PER_PUSH) {
+        this.deps.later();
+        return;
+      }
+      const links = await store.live(this.deps.edition, this.deps.now());
+      left -= 1;
+      const targets = songTargets(links, cards, landing, landing.songId)
+        .filter((t) => t.link.subId > landing.cursor)
+        .sort((a, b) => (a.link.subId < b.link.subId ? -1 : 1));
+      const title = cards.titles.get(landing.songId) ?? `Cançó ${String(landing.songId)}`;
+      const topic = await pushTopic(`song:${this.deps.edition}`);
+      for (let i = 0; i < targets.length; i += SONG_PUSHES.concurrency) {
+        const six = targets.slice(i, i + SONG_PUSHES.concurrency);
+        // The pushes, and a D1 delete for each that may come back gone.
+        if (left < six.length * (PER_PUSH + 1)) {
+          this.deps.later();
+          return;
+        }
+        left -= six.length * (PER_PUSH + 1);
+        const results = await Promise.all(
+          six.map(async (target) => {
+            const message = buildSongPush({ songId: landing.songId, title, cardIds: target.cardIds, atMs: landing.atMs }, origin, this.deps.edition);
             return [target.link, await this.deps.send(target.link, JSON.stringify(message), topic, signer)] as const;
           }),
         );
-        for (const settled of results) {
-          if (settled.status !== 'fulfilled') continue;
-          const [link, result] = settled.value;
+        for (const [link, result] of results) {
           if (result.outcome === 'gone' || result.outcome === 'invalid') await store.remove(link.subId);
           else if (result.outcome !== 'sent') this.deps.log('song push', `a song push: ${result.outcome} (${result.status === null ? 'no answer' : String(result.status)})`);
         }
+        const last = six.at(-1);
+        if (last) queue.advance(landing, last.link.subId);
       }
-    } catch (error) {
-      this.deps.log('song push', `song pushes failed: ${error instanceof Error ? error.message : String(error)}`);
+      queue.done(landing);
     }
   }
 
@@ -202,7 +265,7 @@ export function siteOrigin(subject: string): string | null {
   }
 }
 
-/** One song push, sent once (SONG_PUSHES: a landing within the minute replaces it anyway). */
+/** One song push: tried again only when its service answered 429 or 5xx (never twice on the phone). */
 export function sendSongPush(link: SongLink, message: string, topic: string, signer: VapidSigner): Promise<PushResult> {
-  return sendPush(link, message, { ttlSec: SONG_PUSHES.ttlSec, urgency: 'high', topic }, signer, undefined, 1);
+  return sendPush(link, message, { ttlSec: SONG_PUSHES.ttlSec, urgency: 'high', topic }, signer, undefined, 'answered');
 }

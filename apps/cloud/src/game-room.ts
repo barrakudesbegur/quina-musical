@@ -70,7 +70,7 @@ import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
 import { OrderingRoom, type OrderingEnv } from './ordering/room.ts';
 import { vapidSigner } from './ordering/hooks-route.ts';
-import { freshLandings, sendSongPush, siteOrigin, SongPushRoom } from './ordering/song-pushes.ts';
+import { queuedLandings, sendSongPush, siteOrigin, SongPushRoom } from './ordering/song-pushes.ts';
 import { SongLinkStore } from './ordering/song-links.ts';
 import { comandesSecret } from './ordering/secrets.ts';
 
@@ -117,6 +117,21 @@ const SCHEMA_STEPS: readonly SchemaStep[] = [
   { table: 'projector', sql: 'CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
   // Ordering through comandes (ordering/room.ts): each Game's link (`link:<gameId>`) and the card entries' sync (`sync`).
   { table: 'ordering', sql: 'CREATE TABLE IF NOT EXISTS ordering (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
+  // The song pushes still to send (ordering/song-pushes.ts): one row per fresh landing, written with its journal entry,
+  // its cursor the last phone pushed, deleted once every phone has had it.
+  {
+    table: 'song_push_queue',
+    sql: `CREATE TABLE IF NOT EXISTS song_push_queue (
+      game_id TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      card_type TEXT NOT NULL,
+      side INTEGER NOT NULL,
+      song_id INTEGER NOT NULL,
+      at_ms REAL NOT NULL,
+      cursor TEXT NOT NULL,
+      PRIMARY KEY (game_id, seq)
+    ) WITHOUT ROWID`,
+  },
 ];
 
 /**
@@ -306,7 +321,22 @@ export class GameRoom extends DurableObject<RoomEnv> {
       fetchAsset: (path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')),
       signer: () => vapidSigner(this.env),
       send: sendSongPush,
-      random: () => Math.random(),
+      queue: {
+        pending: () =>
+          this.rows('SELECT game_id, seq, card_type, side, song_id, at_ms, cursor FROM song_push_queue ORDER BY at_ms, seq').map((r) => ({
+            gameId: String(r.game_id),
+            seq: Number(r.seq),
+            cardType: String(r.card_type),
+            side: Number(r.side),
+            songId: Number(r.song_id),
+            atMs: Number(r.at_ms),
+            cursor: String(r.cursor),
+          })),
+        advance: (landing, cursor) => void this.rows('UPDATE song_push_queue SET cursor = ? WHERE game_id = ? AND seq = ?', cursor, landing.gameId, landing.seq),
+        done: (landing) => void this.rows('DELETE FROM song_push_queue WHERE game_id = ? AND seq = ?', landing.gameId, landing.seq),
+      },
+      later: () => void this.scheduleAlarm(Date.now()),
+      now: () => Date.now(),
       log: (kind, line) => this.logEvery(kind, line),
     });
     // A wake: the phones' /ordering.json goes to D1 if the row is behind (one statement, no row written when it isn't).
@@ -505,6 +535,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
       } catch (error) {
         this.logEvery('ordering alarm', `ordering's retry failed in the alarm: ${errorText(error)}`);
       }
+      // Song pushes a drain left for want of subrequests (it asked for this alarm), or a wake after a restart.
+      await this.songPushes.drain();
     } finally {
       this.inAlarm = false;
       next = Math.min(next, this.alarmWanted ?? Number.POSITIVE_INFINITY);
@@ -592,6 +624,10 @@ export class GameRoom extends DurableObject<RoomEnv> {
           for (const { entry, json } of result.accepted) {
             this.rows('INSERT INTO journal (game_id, seq, at_ms, kind, entry) VALUES (?, ?, ?, ?, ?)', entry.gameId, entry.seq, entry.atMs, entry.kind, json);
           }
+          // The song pushes of its fresh landings, kept with them (a crash never loses one).
+          for (const q of queuedLandings(entries, state, (ms) => ctx.toCloudMs(ms), Date.now())) {
+            this.rows('INSERT OR IGNORE INTO song_push_queue (game_id, seq, card_type, side, song_id, at_ms, cursor) VALUES (?, ?, ?, ?, ?, ?, ?)', q.gameId, q.seq, q.cardType, q.side, q.songId, q.atMs, q.cursor);
+          }
           this.saveSnapshot(next);
         });
       } catch (error) {
@@ -606,8 +642,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       if (changes.length > 0) this.broadcast(this.deltaMessage(changes));
       if (folded?.plan) this.announcePlan();
       this.ordering.journalled(entries);
-      const landings = freshLandings(entries, (ms) => ctx.toCloudMs(ms), Date.now());
-      if (landings.length) this.ctx.waitUntil(this.songPushes.landed(landings, this.room.feed.state, (ms) => ctx.toCloudMs(ms)));
+      if (entries.some((e) => e.kind === 'song.landed')) this.ctx.waitUntil(this.songPushes.drain());
     }
 
     const gameId = upload.gameId;

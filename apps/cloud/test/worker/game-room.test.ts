@@ -259,6 +259,24 @@ describe('the laptop and the phones', () => {
     expect((await p.view()).state.link.online).toBe(false);
   });
 
+  it("a fresh landing's song pushes are queued with its journal entry; a drain empties the queue, the alarm's after a restart", async () => {
+    const game = JournalBuilder.sampleGame('g-songs', now());
+    const { client } = await laptop('g-songs');
+    const firstLanding = game.entries.findIndex((e) => e.kind === 'song.landed');
+    await upload(client, 'g-songs', game.entries.slice(0, firstLanding + 1));
+    const stub = roomOf(env);
+    const queued = () => runInDurableObject(stub, (_room: GameRoom, state) => state.storage.sql.exec('SELECT seq, cursor FROM song_push_queue').toArray());
+    // No phone has turned them on here: the drain finds nobody and the landing leaves the queue.
+    for (let i = 0; i < 50 && (await queued()).length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await queued()).toEqual([]);
+    // A landing left in the queue (the room restarted mid-drain) is pushed by the next alarm's drain.
+    await runInDurableObject(stub, (_room: GameRoom, state) => {
+      state.storage.sql.exec("INSERT INTO song_push_queue (game_id, seq, card_type, side, song_id, at_ms, cursor) VALUES ('g-songs', 999, 'normal', 1, 5, ?, '')", Date.now());
+    });
+    await runDurableObjectAlarm(stub);
+    expect(await queued()).toEqual([]);
+  });
+
   it('the laptop must say hello first, and malformed messages are refused, not thrown', async () => {
     const quiet = await connect('/ws/show');
     quiet.send({ v, type: 'link.ping', sentAtMs: now() });
