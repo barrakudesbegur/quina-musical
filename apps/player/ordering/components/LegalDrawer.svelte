@@ -9,6 +9,7 @@
   // phone's own apps. Only what comandes returns shows (a document it doesn't send isn't drawn); while it loads, a quiet
   // line; if it fails, why and «Torna-ho a provar».
   import Button from '../../../../packages/ui/components/Button.svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
   import type { LegalSpan } from '../../../../packages/comandes/index.ts';
   import Drawer from '../../components/Drawer.svelte';
@@ -57,10 +58,10 @@
     {/if}
     {#each documents as document (document.id)}
       <section class="legal__document" aria-labelledby="legal-{document.id}" data-document={document.id}>
-        <h3 class="legal__title" id="legal-{document.id}">{document.title}</h3>
+        <SectionTitle id="legal-{document.id}" label={document.title} />
         {#each document.blocks as block, i (i)}
           {#if block.type === 'heading'}
-            <h4 class="legal__heading">{block.text}</h4>
+            <SectionTitle level={4} class="legal__heading" label={block.text} />
           {:else if block.type === 'paragraph'}
             <p class="legal__paragraph" data-note={block.note === true || undefined}>{@render spans(block.spans)}</p>
           {:else if block.type === 'list'}
@@ -98,24 +99,10 @@
       gap: var(--space-3);
     }
 
-    /* The documents' and the blocks' titles in the text face, as the Cistella's section labels (UX.md § 1.8). */
-    .legal__title,
-    .legal__heading {
-      margin: 0;
-      font-family: var(--font-body);
-      font-weight: var(--font-weight-strong);
-      text-wrap: balance;
-    }
-
-    .legal__title {
-      font-size: var(--text-sm);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .legal__heading {
+    /* The documents' titles («Qui ven», «Privadesa») and their blocks' («Condicions de venda») are SectionTitles, as
+       the Cistella's sections (fix round, 4 Dec: they didn't look alike); a block's has a little more room above. */
+    .legal__document :global(.legal__heading) {
       margin-block-start: var(--space-2);
-      font-size: 1.0625rem;
     }
 
     .legal__paragraph,

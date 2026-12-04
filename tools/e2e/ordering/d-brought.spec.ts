@@ -52,7 +52,7 @@ test('the Menú: Begudes, Menjar, Cartrons; a card «Durant la quina» to the pl
   const { context, page, errors } = await phone(browser, VIEWPORT, null);
   await openPlayer(page);
   await openBar(page);
-  await expect(page.locator('.menu__heading')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
+  await expect(page.locator('.menu__category')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
   const row = (entryId: string) => page.locator(`[data-testid="product-row"][data-entry="${entryId}"]`);
   await expect(row(SEED.cards.normal.entryId)).toContainText('Durant la quina');
   await expect(row(SEED.cards.special.entryId)).toContainText('Ja no es ven');
@@ -65,7 +65,7 @@ test('the Menú: Begudes, Menjar, Cartrons; a card «Durant la quina» to the pl
   await row(SEED.cards.special.entryId).getByRole('button', { name: /Afegir Cartró especial/u }).click({ force: true });
   await expect(row(SEED.cards.special.entryId).locator('.product-row__note')).toHaveCount(0);
   await shot(page, 'menu-cards');
-  await page.locator('.menu__heading').first().scrollIntoViewIfNeeded();
+  await page.locator('.menu__category').first().scrollIntoViewIfNeeded();
   await shot(page, 'menu-begudes-first');
   expect(realErrors(errors)).toEqual([]);
   await context.close();

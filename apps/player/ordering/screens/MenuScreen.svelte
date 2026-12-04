@@ -11,6 +11,7 @@
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import { dropAway, liftAway } from '../../../../packages/ui/motion/presence.ts';
   import AdultsMark from '../components/AdultsMark.svelte';
   import CartBar from '../components/CartBar.svelte';
@@ -170,7 +171,7 @@
   {:else}
     {#each sections as section (section.category.id)}
       <section class="menu__section" id={sectionId(section.category.id)} data-category={section.category.id} aria-labelledby="{sectionId(section.category.id)}-title">
-        <h3 class="menu__heading" id="{sectionId(section.category.id)}-title">{section.category.name}</h3>
+        <SectionTitle class="menu__category" id="{sectionId(section.category.id)}-title" label={section.category.name} />
         <ul class="menu__rows">
           {#each section.entries as entry (entry.id)}
             <ProductRow {store} {nav} {host} {entry} {closed} card={store.cardEntryIds.includes(entry.id)} />
@@ -249,16 +250,9 @@
       gap: var(--space-1);
     }
 
-    /* A category's name: a small label in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
-    .menu__heading {
-      margin: var(--space-2) 0 0;
-      color: var(--color-text-soft);
-      font-family: var(--font-body);
-      font-size: var(--text-sm);
-      font-weight: var(--font-weight-strong);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      text-wrap: balance;
+    /* A category's name is a SectionTitle (as every section title), a little room above it. */
+    .menu__section :global(.menu__category) {
+      margin-block-start: var(--space-2);
     }
 
     .menu__rows {

@@ -24,6 +24,7 @@
   import { slide, type TransitionConfig } from 'svelte/transition';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import Dialog from '../../../../packages/ui/components/Dialog.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
   import NumberDisc from '../../../../packages/ui/components/NumberDisc.svelte';
@@ -295,7 +296,7 @@
           <!-- Kept (unseen) while the page is in parts and nothing is the player's yet, so its arrival moves nothing. What's
                missing takes the steps' colour (orange while the rest is made, green once it's ready or on its way). -->
           <div class="order-page__rest" data-testid={parts.missing === null ? undefined : 'order-rest'} data-empty={parts.missing === null || undefined} aria-hidden={parts.missing === null || undefined}>
-            <span class="order-page__rest-label">{O.partsRest}</span>
+            <span class="section-title">{O.partsRest}</span>
             {#key parts.missing}<span class="order-page__missing-chip" in:swap><Chip label={parts.missing ?? O.partsMissingOne('')} color={steps.look.color} variant="subtle" size="s" /></span>{/key}
           </div>
         {/if}
@@ -348,7 +349,7 @@
     {/if}
 
     <section class="order-page__lines" aria-labelledby="order-lines-{orderId}">
-      <h3 class="order-page__heading" id="order-lines-{orderId}">{O.whatYouOrdered}</h3>
+      <SectionTitle id="order-lines-{orderId}" label={O.whatYouOrdered} />
       <ul class="order-page__list" data-testid="order-lines" data-parts={parts !== null || undefined}>
         {#each rows as row (row.key)}
           <li
@@ -361,10 +362,9 @@
             out:rowFade
           >
             {#if row.kind === 'section'}
-              <h4 class="order-page__section-title" aria-label={O.sectionLabel(row.section.title, row.section.units)}>
-                <span aria-hidden="true">{row.section.title} ·</span>
-                <span class="order-page__section-count" aria-hidden="true"><RollingNumber value={String(row.section.units)} font="body" size="s" /></span>
-              </h4>
+              <SectionTitle level={4} class="order-page__section-title" aria-label={O.sectionLabel(row.section.title, row.section.units)} label="{row.section.title} ·">
+                {#snippet trailing()}<span class="order-page__section-count" aria-hidden="true"><RollingNumber value={String(row.section.units)} font="body" size="s" /></span>{/snippet}
+              </SectionTitle>
             {:else}
               {@const line = row.line}
               <!-- The product's sticker (decorative: the name is beside it); with the player, faded under a drawn ✓. -->
@@ -450,16 +450,6 @@
   /* Small labels in the text face (the user, 3 Dec: "londrina should not be used in small texts"); Londrina stays for the
      number and the titles. */
   .order-page__kicker,
-  .order-page__heading {
-    margin: 0;
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-strong);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text-soft);
-  }
-
   .order-page__number {
     display: grid;
     justify-items: center;
@@ -666,15 +656,6 @@
     width: 100%;
   }
 
-  .order-page__rest-label {
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-strong);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text-soft);
-  }
-
   .order-page__missing-chip {
     display: inline-flex;
   }
@@ -719,21 +700,15 @@
     padding-block-start: 0;
   }
 
-  .order-page__section-title {
+  /* A stage's header is a SectionTitle (as every section title: fix round, 4 Dec), its count rolling after it. */
+  .order-page__section :global(.order-page__section-title) {
     display: flex;
     align-items: baseline;
     gap: 0.35em;
-    margin: 0;
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-strong);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text);
   }
 
   /* The stage's colour as a dot before its name (never alone: the name says it). */
-  .order-page__section-title::before {
+  .order-page__section :global(.order-page__section-title)::before {
     content: '';
     flex: none;
     align-self: center;
@@ -750,10 +725,6 @@
 
   .order-page__section[data-stage='making'] {
     --stage-color: var(--color-orange);
-  }
-
-  .order-page__section[data-stage='withYou'] .order-page__section-title {
-    color: var(--color-text-soft);
   }
 
   .order-page__section-count {

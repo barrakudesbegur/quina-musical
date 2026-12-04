@@ -22,6 +22,7 @@
   import ChoiceCards, { type ChoiceCard } from '../../../../packages/ui/components/ChoiceCards.svelte';
   import ChoiceChips from '../../../../packages/ui/components/ChoiceChips.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import QuantityStepper from '../../../../packages/ui/components/QuantityStepper.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
@@ -342,7 +343,7 @@
 
     {#if quick.length > 0}
       <section class="product__group" aria-labelledby="product-quick-{entryId}" data-testid="product-quick">
-        <h3 class="product__group-title" id="product-quick-{entryId}">{O.quickPicks}</h3>
+        <SectionTitle class="product__group-title" id="product-quick-{entryId}" label={O.quickPicks} />
         <div use:iphoneTick={'.choice-chips__chip'}>
           <ChoiceChips
             options={quick.map((pick) => ({ id: pick.key, label: pick.suggestion.label, picture: quickPicture(entry, pick.suggestion) }))}
@@ -370,11 +371,9 @@
         style:view-transition-name="product-group-{index}"
         style:--product-pick="product-pick-{index}"
       >
-        <h3 class="product__group-title" id={groupId(group.id)} data-ringed={ringed === group.id || undefined}>
-          <span>{group.name ?? O.variantTitle}</span>
-          {#if stage.kind === 'open'}<span class="product__rule">· {ruleText(group.rule)}</span>{/if}
-          {#if ringed === group.id}<span class="product__missing" role="status">{O.pickFirst}</span>{/if}
-        </h3>
+        <SectionTitle class="product__group-title" id={groupId(group.id)} label={group.name ?? O.variantTitle} note={stage.kind === 'open' ? ruleText(group.rule) : null}>
+          {#snippet trailing()}{#if ringed === group.id}<span class="product__missing" role="status">{O.pickFirst}</span>{/if}{/snippet}
+        </SectionTitle>
         {#if stage.kind === 'open'}
           <div use:iphoneTick={'.choice-cards__card'}>
             <ChoiceCards
@@ -421,7 +420,7 @@
     {/if}
 
     <div class="product__quantity">
-      <span class="product__quantity-label" id="product-qty-{entryId}">{O.qty}</span>
+      <span class="section-title" id="product-qty-{entryId}">{O.qty}</span>
       <div use:iphoneTick={'.quantity-stepper__button'}>
         <QuantityStepper
           value={shownQuantity}
@@ -493,29 +492,13 @@
       scroll-margin-block: var(--space-6, 3rem);
     }
 
-    .product__group-title {
+    /* A group's title is a SectionTitle (as every section title: fix round, 4 Dec), its rule as the title's note, and
+       «Tria'n un primer» after them on the same line while the group is ringed. */
+    .product__group :global(.product__group-title) {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
-      gap: var(--space-1);
-      margin: 0;
-      color: var(--color-text);
-      /* A small label in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
-      font-family: var(--font-body);
-      font-size: var(--text-sm);
-      font-weight: var(--font-weight-strong);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      text-wrap: balance;
-    }
-
-    .product__rule {
-      color: var(--color-text-soft);
-      font-family: var(--font-body);
-      font-size: 0.9375rem;
-      font-weight: 800;
-      letter-spacing: 0;
-      text-transform: none;
+      column-gap: var(--space-1);
     }
 
     .product__missing {
@@ -588,15 +571,6 @@
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3);
-    }
-
-    .product__quantity-label {
-      color: var(--color-text);
-      font-family: var(--font-body);
-      font-size: var(--text-sm);
-      font-weight: var(--font-weight-strong);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
     }
 
     /* group-fold's timing (only while the root says `product-fold`, so no other View Transition changes): every box

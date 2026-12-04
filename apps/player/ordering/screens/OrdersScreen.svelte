@@ -6,6 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import Panel from '../../../../packages/ui/components/Panel.svelte';
   import { ORDER } from '../actions.ts';
   import { Online, Ticker } from '../clock.svelte.ts';
@@ -66,7 +67,7 @@
   {:else}
     {#if store.openOrders.length > 0}
       <section class="orders__section" aria-label={O.ordersNowLabel}>
-        <h3 class="orders__heading">{O.ordersNow}</h3>
+        <SectionTitle label={O.ordersNow} />
         <ul class="orders__cards">
           {#each store.openOrders as order (order.id)}
             <li><OrderCard {order} context={contextOf(order.id)} onopen={() => { nav.push({ kind: 'order', orderId: order.id }); }} /></li>
@@ -76,7 +77,7 @@
     {/if}
     {#if store.pastOrders.length > 0}
       <section class="orders__section" aria-label={O.ordersBeforeLabel}>
-        <h3 class="orders__heading">{O.ordersBefore}</h3>
+        <SectionTitle label={O.ordersBefore} />
         <ul class="orders__past">
           {#each store.pastOrders as order (order.id)}
             <PastOrderRow
@@ -110,17 +111,6 @@
   .orders__section {
     display: grid;
     gap: var(--space-2);
-  }
-
-  /* «Ara», «Abans»: small labels in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
-  .orders__heading {
-    margin: 0;
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-strong);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text-soft);
   }
 
   .orders__cards,

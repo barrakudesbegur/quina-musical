@@ -12,8 +12,8 @@
   gold with a ✓ that springs in (`place-chosen`: 180 ms `--ease-bounce`, scale 0.4 → 1; reduced motion fades it). It
   says the field's words are chosen (the table map's «Un altre lloc»); the box itself never changes colour.
   `size`: `m` (48 px, the canonical field) or `l` (big text: the console's «Cerca», read while talking).
-  `labelLook`: `plain` (the field's own label) or `caps` (a page's section label: small capitals in the text face,
-  tracked, as the sections round it; 4 Dec, the user: «Com et cridem?» "looks diferent from the other titles"), with
+  `labelLook`: `plain` (the field's own label) or `caps` (a page's section label: SectionTitle's look, its class,
+  as the sections round it; 4 Dec, the user: «Com et cridem?» "looks diferent from the other titles"), with
   `labelNote` quiet after it in plain case («· opcional», as a group's rule «· tria'n 1»). Still the input's <label>. Native
   attributes (type, maxlength, autocomplete, enterkeyhint, spellcheck, inputmode, events) pass through to the input.
   No UI sound: typing is the keyboard's (the phone's touch delegate plays the keypad's taps, `typing`).
@@ -23,6 +23,7 @@
   import Icon from '../icons/Icon.svelte';
   import type { IconName } from './types.ts';
   import './text-field.css';
+  import './section-title.css';
 
   type Props = Omit<HTMLInputAttributes, 'value' | 'class' | 'size' | 'children'> & {
     label: string;
@@ -81,8 +82,8 @@
 </script>
 
 <div class="text-field {className}" data-size={size} data-invalid={invalid || undefined} data-disabled={disabled || undefined} data-multiline={rows ? '' : undefined}>
-  <label class="text-field__label" for={inputId} data-look={labelLook}
-    >{label}{#if labelNote !== null && labelNote !== ''}<span class="text-field__label-note">{` · ${labelNote}`}</span>{/if}</label
+  <label class="text-field__label" class:section-title={labelLook === 'caps'} for={inputId} data-look={labelLook}
+    >{label}{#if labelNote !== null && labelNote !== ''}<span class="text-field__label-note" class:section-title__note={labelLook === 'caps'}>{` · ${labelNote}`}</span>{/if}</label
   >
   <div class="text-field__box">
     {#if check !== null}<span class="text-field__check" data-checked={check || undefined} aria-hidden="true"><Icon name="check" alone /></span>{/if}

@@ -87,7 +87,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(menu).toBeVisible({ timeout: 20_000 });
         await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula B3/u);
         // The menu's own order (D495): Begudes, Menjar, Cartrons; no category chips (4 Dec, the user).
-        await expect(page.locator('.menu__heading')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
+        await expect(page.locator('.menu__category')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
         await expect(page.locator('.choice-chips')).toHaveCount(0);
         // The «18» mark (the user, 4 Dec: "No One Under Eighteen circle icon") before the note, and beside each alcohol row.
         await expect(page.getByTestId('menu-adults')).toHaveText('No venem alcohol a menors.');

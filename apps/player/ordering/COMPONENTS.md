@@ -269,6 +269,17 @@ Cistella's destination line, and a landmark with no icon of its own on the table
 `close`, `ticket`, `lock`, `warning`, `wifi-off`, `speaker-loud`, `phone-arrow-down`, `music` (the map's «Escenari»),
 `gift` (the map's «Premis»). No new icon for the map.
 
+### B17 · `SectionTitle` (fix round, 4 Dec)
+
+A page's section title, one look everywhere in ordering (the user: «Com et cridem?» "looks diferent from the other
+titles"; then «Un altre lloc» and «Condicions de venda» didn't match either): small capitals in the text face,
+tracked, `--color-text-soft`. A heading (`level` h2–h4, h3 by default); `note` quiet after it in plain case («· tria'n
+1»); `trailing` on the same line («Tria'n un primer»). The class `section-title` (section-title.css) is the look:
+TextField's caps label and the kickers («Número de comanda», «La resta», «Quantitat») wear it. A drawer's big title
+stays the sheet's. Used by the Menú's categories, the product's groups and «Suggeriments», the Cistella's sections,
+«Dades de la targeta», PayOrder, the table map's «Un altre lloc», the legal texts' titles, the Order page's «Has
+demanat» and its stages, Comandes's «Ara» / «Abans».
+
 ### Motion helper: `packages/ui/motion/fly.ts`
 
 Not a component: `flyTo({ from: Element, to: Element, arc, durationMs, reduced })` clones `from` into a fixed,
@@ -293,6 +304,10 @@ The label stays visible and the badge never covers it. `aria-label` stays the ca
 |---|---|---|---|
 | `rolling` | `boolean` | `false` | The label drawn as a `RollingNumber` in the label's own type: its changed characters roll (`total-tick`), so an amount in it ticks («Afegeix · 8,00 €», «Demana i paga 7,50 €») |
 
+**Fix round (4 Dec):** `aria-disabled="true"` (a native attribute, passed through) draws `disabled`'s faded look with no
+sink and no pattern, but keeps the focus and the clicks: the order button and «Afegeix» use it, so a tap shows what's
+missing (UX.md § 4.5).
+
 ### C3 · `Sheet`
 
 | New | Type | What it draws |
@@ -302,7 +317,8 @@ The label stays visible and the badge never covers it. `aria-label` stays the ca
 
 ### B9 · `TextField`
 
-**4 Dec:** `labelLook` (`plain` | `caps`: a page's section label) and `labelNote` (quiet after it, «· opcional»).
+**4 Dec:** `labelLook` (`plain` | `caps`: a page's section label) and `labelNote` (quiet after it, «· opcional»). Fix
+round: `caps` wears SectionTitle's class (B17), so a field's label and the section titles round it are one look.
 
 | New prop | Type | Default | What it draws |
 |---|---|---|---|

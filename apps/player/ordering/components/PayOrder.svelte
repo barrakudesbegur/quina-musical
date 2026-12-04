@@ -9,6 +9,7 @@
   // Mount it while the order is `awaitingPayment`:
   // <PayOrder {store} {host} orderId={order.id} amountCents={order.money.balanceCents} onlegal={nav.openLegal} />
   import { untrack } from 'svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { payAction, payTroubleText } from '../logic/checkout.ts';
   import { shownMethod, type PayChoice } from '../logic/pay-method.ts';
@@ -95,7 +96,7 @@
 
 <div class="pay-order" data-testid="pay-order">
   <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.choice-cards__card'} inert={flow.phase.kind === 'working'}>
-    <h3 class="pay-order__heading" id="{uid}-pay">{O.payTitle}</h3>
+    <SectionTitle id="{uid}-pay" label={O.payTitle} />
     <PayMethods wallets={flow.wallets} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
     <PayTrouble text={payTroubleText(flow.stripeState, flow.failure)} />
     <SaleInfoLink onopen={onlegal} />
@@ -133,17 +134,6 @@
     .pay-order__methods :global(.sale-info) {
       justify-self: start;
       margin-inline-start: calc(-1 * var(--space-3));
-    }
-
-    /* As the Cistella's section headings: a small label in the text face. */
-    .pay-order__heading {
-      margin: 0;
-      font-family: var(--font-body);
-      font-size: var(--text-sm);
-      font-weight: var(--font-weight-strong);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      text-wrap: balance;
     }
   }
 </style>

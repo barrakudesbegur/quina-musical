@@ -131,6 +131,7 @@
     {/if}
     <TextField
       label={O.placeOption}
+      labelLook="caps"
       placeholder={O.placePlaceholder}
       bind:value={place}
       bind:element={field}

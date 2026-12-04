@@ -7,6 +7,7 @@
   // it should scroll to the wrong inputs (for example wrong card)"): a smooth scroll to the middle of the screen (at once
   // with reduced motion), then Stripe's field takes the focus (Stripe marks the wrong one itself).
   import { untrack } from 'svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
   import type { PayFlow } from '../pay/flow.svelte.ts';
   import { O } from '../strings.ts';
@@ -46,7 +47,7 @@
 </script>
 
 <section class="card-form" aria-labelledby="{uid}-title" data-testid="card-form" bind:this={section}>
-  <h3 class="card-form__title" id="{uid}-title">{O.cardTitle}</h3>
+  <SectionTitle id="{uid}-title" label={O.cardTitle} />
   {#if flow.stripeState === 'ready'}
     <div class="card-form__slot" {@attach flow.attachCard}></div>
   {:else}
@@ -61,12 +62,6 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
-    }
-
-    .card-form__title {
-      margin: 0;
-      font-size: 0.9375rem;
-      font-weight: 900;
     }
 
     /* While Stripe.js loads, a still box about the card form's height (no shimmer: the drum owns motion). */

@@ -7,6 +7,7 @@
   // lines' stickers each with where it is (✓ yours, → on its way, a bell ready, the running orange dashes being made),
   // and the page's sub-line under it («T’ho portaran. Es prepara: Bikini.»); its row still lists the lines and opens it.
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
+  import '../../../../packages/ui/components/section-title.css';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Chip from '../../../../packages/ui/components/Chip.svelte';
@@ -49,7 +50,7 @@
 
 <Panel class="order-card" padding="m" data-testid="order-card" data-status={order.status} onclick={onopen}>
   <div class="order-card__head">
-    <p class="order-card__kicker">{disc === null ? title : O.orderNumberLabel}</p>
+    <p class="section-title">{disc === null ? title : O.orderNumberLabel}</p>
     {#if chip}<Chip label={chip.label} color={chip.color} variant="solid" size="s" icon={chip.color === 'green' ? 'check' : null} />{/if}
   </div>
   {#if disc}
@@ -102,17 +103,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-  }
-
-  /* «Número de comanda»: a small label in the text face (the user, 3 Dec); Londrina stays for the number. */
-  .order-card__kicker {
-    margin: 0;
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-strong);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text-soft);
   }
 
   .order-card__number {

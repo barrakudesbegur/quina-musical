@@ -28,6 +28,7 @@
   import ChoiceCards from '../../../../packages/ui/components/ChoiceCards.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
+  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import TextField from '../../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
@@ -517,7 +518,7 @@
     </div>
 
     <section class="cart-screen__section" aria-labelledby="{uid}-handover" inert={working || unpaid !== null}>
-      <h3 class="cart-screen__heading" id="{uid}-handover">{O.handoverTitle}</h3>
+      <SectionTitle id="{uid}-handover" label={O.handoverTitle} />
       <div use:tick={'.choice-cards__card'}>
         <ChoiceCards
           options={HANDOVER_CARDS}
@@ -532,7 +533,7 @@
     </section>
 
     <section class="cart-screen__section" aria-labelledby="{uid}-where" inert={working || unpaid !== null}>
-      <h3 class="cart-screen__heading" id="{uid}-where">{O.whereTitle}</h3>
+      <SectionTitle id="{uid}-where" label={O.whereTitle} />
       <DestinationLine
         bind:element={destinationLine}
         text={destinationText}
@@ -559,7 +560,7 @@
     </section>
 
     <section class="cart-screen__section" aria-labelledby="{uid}-pay">
-      <h3 class="cart-screen__heading" id="{uid}-pay">{O.payTitle}</h3>
+      <SectionTitle id="{uid}-pay" label={O.payTitle} />
       <div class="cart-screen__pay" use:tick={'.choice-cards__card'} inert={working}>
         <PayMethods
           wallets={flow.wallets}
@@ -601,17 +602,6 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
-    }
-
-    /* A section's label in the text face (the user, 3 Dec: "londrina should not be used in small texts"). */
-    .cart-screen__heading {
-      margin: 0;
-      font-family: var(--font-body);
-      font-size: var(--text-sm);
-      font-weight: var(--font-weight-strong);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      text-wrap: balance;
     }
 
     /* Under the lines: the total (the sections' weight), «IVA inclòs» quieter under it (4 Dec, the user: "iva inclos, i
