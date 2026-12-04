@@ -381,6 +381,42 @@ dataTest('a Pace picked in a Break is the one the next round starts with, and it
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
 });
 
+dataTest("«Auto» picked during a round counts the rest of it at Auto's own Pace: no Drift then, so Auto never slows to chase the hand Pace's target (the combined verify, 4 Dec)", () => {
+  const h = doors();
+  h.send('setPace', { pace: PACE.defaultSec + 4 }); // «Tranquil», picked before the round (Q35: its Shuffle keeps it)
+  h.send('roundIntro');
+  h.send('newRound');
+  const handTarget = h.show.round.targetEndMs;
+  h.advance(FLOW.shuffleSec + 0.1);
+  land(h, 1);
+  h.send('setPace', { auto: true });
+  assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: true });
+  const { roundEndMs, roundDriftSec } = h.show.schedule();
+  assert.ok((roundEndMs - handTarget) / 1000 < -30, `against the hand Pace's target Auto would run ${((roundEndMs - handTarget) / 1000).toFixed(0)} s early`);
+  assert.ok(Math.abs(roundDriftSec) < 1, `no Drift once Auto is picked (${roundDriftSec.toFixed(1)} s)`);
+  assert.equal(h.show.nudge, 1, 'Auto plays its own Pace: no «Anem avançats», no slower songs');
+  // Journaled with the change: a replay (a resumed round) has the new target.
+  const target = h.show.round.targetEndMs;
+  assert.equal(replayJournal(journalOf(h.log)).round?.targetEndMs, target);
+  // «Auto» again while in Auto changes nothing: a Drift under Auto stays one.
+  h.advance(30);
+  h.send('setPace', { auto: true });
+  assert.equal(h.show.round.targetEndMs, target);
+  // A Pace by hand keeps the target; back to «Auto», it counts from then again.
+  h.send('setPace', { pace: PACE.defaultSec + 4 });
+  assert.equal(h.show.round.targetEndMs, target);
+  h.send('setPace', { auto: true });
+  assert.ok(Math.abs(h.show.schedule().roundDriftSec) < 1);
+  assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
+});
+
+dataTest("«Auto» picked out of play (the Break, the doors) leaves the round's target to its Shuffle", () => {
+  const h = doors();
+  h.send('setPace', { pace: PACE.defaultSec + 4 });
+  h.send('setPace', { auto: true });
+  assert.ok(!journalOf(h.log).some((e) => e.kind === 'settings.changed' && e.targetEndMs != null), 'no target set at the doors');
+});
+
 dataTest('a Pace picked at the doors is the one round 1 starts with; with none, round 1 plays Auto (Q35)', () => {
   const picked = doors();
   picked.send('setPace', { delta: 4 });

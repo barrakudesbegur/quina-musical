@@ -128,6 +128,10 @@ export interface CardsSetEntry extends EntryBase {
 export interface SettingsChangedEntry extends EntryBase {
   kind: 'settings.changed';
   settings: JournalSettings;
+  /** The round in play's new target end (epoch ms), when this change set it again: «Auto» picked during a round, from a
+   *  Pace picked by hand, counts the rest of the round at Auto's own Pace from then (Q35, the combined verify of 4 Dec).
+   *  Absent otherwise, and in an older journal. */
+  targetEndMs?: number;
 }
 
 /** The show moved to another scene (a resumed laptop must come back in the Interval, not in play). `round` and
@@ -536,6 +540,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     }
     case 'settings.changed':
       record.settings = { ...entry.settings };
+      if (entry.targetEndMs != null && record.round) record.round.targetEndMs = entry.targetEndMs;
       return;
     case 'scene.changed': {
       // An intro out of a Break remembers it (F56): Enrere there goes back to it, as it was.

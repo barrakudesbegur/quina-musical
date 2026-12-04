@@ -212,6 +212,9 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   assert.equal('autoAdvanceFinal' in changed.settings, false, 'the builder writes what the engine writes now');
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, autoAdvanceFinal: false } }).ok, 'an older journal with the switch');
   assert.ok(checkJournalEntry({ ...started, settings: { ...LEGACY_SETTINGS } }).ok, 'an engine from before D237 and D387, at a round start');
+  // «Auto» picked during a round sets the round's target again (Q35, 4 Dec): a time, absent otherwise.
+  assert.ok(checkJournalEntry({ ...changed, targetEndMs: 1_796_400_000_000 }).ok, "the round's new target");
+  assert.equal(checkJournalEntry({ ...changed, targetEndMs: 'soon' }).ok, false, 'a time, not text');
   const bad: [string, unknown][] = [
     ['a volume above its most (150%)', { ...changed, settings: { ...changed.settings, volumes: { master: 151 } } }],
     ['a volume as text', { ...started, settings: { ...changed.settings, volumes: { songs: '80' } } }],

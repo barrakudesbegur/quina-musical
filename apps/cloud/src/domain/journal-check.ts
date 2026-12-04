@@ -140,7 +140,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   'landing.undone': { round, position, songId: integer(0) },
   'line.confirmed': { round, fromPosition: integer(-1, 4999) },
   'cards.set': { ranges: text(2000, true) },
-  'settings.changed': { settings },
+  // `targetEndMs`: the round's target set again («Auto» picked during a round, Q35); absent otherwise.
+  'settings.changed': { settings, targetEndMs: optional(finite) },
   // `sinceMs`: back in a scene it had left (F56: Enrere at a round's intro, back to the Break), since when it was on.
   'scene.changed': { scene, round: integer(0, 99), roundKind, cardType, side, sinceMs: optional(finite) },
   'claim.opened': { round, claimId, cardId: integer(0, 99_999), winKind, position: integer(-1, 4999) },

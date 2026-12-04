@@ -3135,6 +3135,7 @@ export class Show {
    * rounds and Breaks, never nudged (`paceLocked`).
    */
   setPace({ pace, delta, auto }: CommandFields['setPace']) {
+    const byHand = this.game.paceLocked;
     if (auto === true) {
       this.game.pace = PACE.defaultSec;
       this.game.paceLocked = false;
@@ -3144,9 +3145,24 @@ export class Show {
       this.game.pace = Math.min(PACE_LIMITS[1], Math.max(PACE_LIMITS[0], value));
       this.game.paceLocked = true;
     }
-    this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
+    // «Auto» picked during a round, from a Pace picked by hand: the round's target was the hand Pace's (fixed at its
+    // Shuffle), which Auto would chase (the combined verify of 4 Dec: Tranquil from the Break, Auto just after the
+    // Shuffle, and Auto slowed itself 20%). The rest of the round counts at Auto's own Pace from now, so Auto nudges only
+    // for the Drift from here on. Journaled with the change, so a resumed round keeps it.
+    const targetEndMs = auto === true && byHand ? this.retargetRound() : null;
+    this.journal({ kind: 'settings.changed', settings: this.journalSettings(), ...(targetEndMs != null ? { targetEndMs } : {}) });
     this.updateNudge();
     this.rescheduleAuto();
+  }
+
+  /** The round in play's target end set again to its expected end from now, at the Pace it plays now (no Drift then);
+   *  null, and nothing changes, with no round in play or once it is won. */
+  retargetRound(): number | null {
+    if (this.outOfPlay() || this.roundEnded()) return null;
+    this.round.targetEndMs = Math.round(this.schedule().roundEndMs);
+    // The new target counts the round's songs as they are now.
+    this.targetShiftSec = 0;
+    return this.round.targetEndMs;
   }
 
   setGame(fields: CommandFields['setGame']) {
