@@ -120,6 +120,9 @@ export const S = {
      *  padlock's spoken label. `anotherConsole`: a holder with no device label of its own. */
     heldElsewhere: (name: string) => `la manté ${name}`,
     heldElsewhereLong: (name: string) => `La manté ${name}: queda bloquejat fins que la deixi anar`,
+    /** The padlock's spoken label on the button of the Hold another console's open pad keeps (Q33): its note is
+     *  `heldElsewhere`'s «la manté Tauleta». */
+    padHeldLong: (name: string) => `La manté ${name} amb el teclat obert: queda bloquejat fins que el tanqui`,
     anotherConsole: 'una altra consola',
     /** Q33: under a greyed «Següent» while another console has its claim pad or finalists' pad open (`padOpen`). */
     padOpenElsewhere: (name: string) => `teclat obert a ${name}`,
@@ -1021,7 +1024,8 @@ export const S = {
     /** Next while a Suspens is on (D133); Aguanta no longer blocks it (F41). */
     nextBlocked: 'deixeu anar el Suspens primer',
     finaleDecided: 'la final ja té guanyador: feu el senyal',
-    /** Next while a console has its claim pad or finalists' pad open (Q33): the pad holds the round. */
+    /** Next, or letting the round's Hold go, while another console has its claim pad or finalists' pad open (Q33): the
+     *  pad holds the round. */
     padOpen: 'hi ha un teclat obert en una consola',
   } satisfies Partial<Record<RejectReason, string>> as Partial<Record<RejectReason, string>>,
   reasonFallback: "l'ordre no s'ha acceptat",

@@ -1201,9 +1201,13 @@ export class Show {
         }
         const on = c.on;
         const holding = this.status === 'hold';
+        const pad = this.padOpen;
         // While holding, `duck` switches between Parlem and Aguanta in place.
         if (holding && on !== false && c.duck !== undefined) this.holdMode(c.duck);
         else if (on === true || (on === undefined && !holding)) this.holdOn(reqId, c.duck ?? true);
+        // A pad open on a console holds the round until it closes (F8, F74, Q33): only that console lets the Hold go (it
+        // would only take it again); another can still switch it between Parlem and Aguanta, in place.
+        else if (holding && pad && pad.clientId !== (c.from ?? OWN_PAGE)) this.reject(reqId, c.cmd, 'padOpen', `the ${pad.pad} pad is open on ${pad.clientId}`);
         else this.release(reqId);
         break;
       }

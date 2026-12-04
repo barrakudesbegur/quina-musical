@@ -113,7 +113,8 @@ export const COMMANDS = Object.freeze({
   /**
    * A console's claim pad or finalists' pad is open (`pad`), or closed (`pad: null`), Q33: the pad holds the round (its
    * Aguanta, F8, F74), so `next` is refused (`padOpen`) from every console until it closes, and the consoles grey
-   * «Següent». `ready`: its big button can send now («Comprovar el #57» with a number typed; «Començar final» with enough
+   * «Següent»; in play, letting the round's Hold go (`hold` off) is refused (`padOpen`) from every other console, whose
+   * button of that Hold shows locked («la manté Tauleta»), while switching it between Parlem and Aguanta still works. `ready`: its big button can send now («Comprovar el #57» with a number typed; «Començar final» with enough
    * finalists); default true. The engine keeps one open pad in the state (`padOpen`), its holder the relay's `from`;
    * another console's while one is open is refused `busy` (it asks again once the state shows none). It clears when that
    * console closes it or disconnects, and after PAD_OPEN.timeoutSec unless the console says it again (it does, every

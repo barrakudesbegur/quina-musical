@@ -128,6 +128,8 @@
     While another console holds Parlem or Aguanta (for 300 ms or more: a tap never flashes it), this console shows that
     button locked until it’s let go: disabled, the bare padlock in its top-left corner (half opacity, no frame), «la manté &lt;console&gt;» as its
     note, no pattern (R3). The holder’s name is its device label; a console with no label reads «una altra consola».
+    The same look, in play, on the button of the Hold that another console’s open claim pad or finalists’ pad keeps on
+    (Q33, 4 Dec): the pad holds the round until it closes, so it can’t be let go here; the other button still switches.
   </p>
   <div class="ds-gallery__grid ds-console-menu__tall">
     {#snippet h1()}<TwoLevelButton {...ACTIONS.stay} iconPlacement="top" lead={S.cluster.holdFor} {...heldLook(mobilAdmin)} />{/snippet}
@@ -138,6 +140,8 @@
     {@render cell('a holder with no device label of its own', h3)}
     {#snippet h4()}<TwoLevelButton {...ACTIONS.hold} iconPlacement="top" lead={S.cluster.holdFor} {...heldLook('Portàtil taula de so')} />{/snippet}
     {@render cell('long name (R9): the note wraps', h4)}
+    {#snippet h5()}<TwoLevelButton {...ACTIONS.stay} iconPlacement="top" lead={S.cluster.holdFor} active={1} elapsed={{ text: '0:06', label: S.cluster.elapsed.stay('0:06') }} {...heldLook(tauleta)} badge={{ icon: 'lock', label: S.cluster.padHeldLong(tauleta) }} />{/snippet}
+    {@render cell('Aguanta on, kept by the «Tauleta»’s open claim pad (Q33): locked until the pad closes', h5)}
   </div>
 </section>
 

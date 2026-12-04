@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { FIXTURES, baseState } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
 import { canSend, controlsModel, nextBlocked, sceneAllows, sceneContext, stayOn } from '../../../../console/logic/scene.ts';
-import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
+import { activeHoldMode, holdPress, padLockedMode } from '../../../../console/logic/hold-modes.ts';
 import { talkMode } from '../../../../console/logic/check.ts';
 import { talkTap } from '../../../../console/wii/mapping.ts';
 
@@ -212,6 +212,16 @@ test("Q33: while a console has its claim pad or finalists' pad open (`padOpen`),
     assert.equal(c.claim.enabled, controlsModel(input(state)).claim.enabled, 'the rest as before');
   }
   assert.equal(nextBlocked({ ...base, padOpen: null }), false);
+});
+
+test("Q33 (the combined verify, 4 Dec): another console's open pad locks the button of the Hold it keeps on, in play only", () => {
+  const stay = FIXTURES.stay(NOW).state;
+  assert.equal(padLockedMode(stay, true), 'stay', "the pad's Aguanta: «la manté Tauleta», not «prem per reprendre»");
+  assert.equal(padLockedMode(FIXTURES.hold(NOW).state, true), 'talk', 'switched to Parlem: Parlem is the one locked');
+  assert.equal(padLockedMode(stay, false), null, "no pad elsewhere (none, or this console's own)");
+  assert.equal(padLockedMode(FIXTURES.play(NOW).state, true), null, 'no Hold on: nothing to lock');
+  assert.equal(padLockedMode(FIXTURES.check(NOW).state, true), null, "a Check's Parlem isn't the pad's");
+  assert.equal(padLockedMode(null, true), null);
 });
 
 test('a command the table does not know is left to the engine', () => {

@@ -31,6 +31,18 @@ export function activeHoldMode(state: Pick<ShowState, 'status' | 'hold'> & Parti
 }
 
 /**
+ * The mode whose button another console's open pad locks here (Q33, the combined verify of 4 Dec), or null. In play, a
+ * claim pad or finalists' pad open on another console keeps the round in a Hold until it closes (F8, F74: Aguanta as it
+ * opens): this console can't let that Hold go (the engine refuses it, `padOpen`; the pad would only take it again), so the
+ * active mode's button shows locked, as D234's lock shows another console's hold. The other mode's button still switches
+ * the Hold in place (the round stays held).
+ */
+export function padLockedMode(state: Pick<ShowState, 'status' | 'hold'> & Partial<Pick<ShowState, 'scene' | 'celebration' | 'sceneParlem'>> | null, padElsewhere: boolean): HoldMode | null {
+  if (!padElsewhere || state?.scene !== 'play') return null;
+  return activeHoldMode(state);
+}
+
+/**
  * What pressing a mode's button sends: the active mode again releases (`on: false`); otherwise it enters that
  * mode, or switches to it from the other one.
  */

@@ -480,6 +480,33 @@ test('Q33: an open pad goes with its console, and by itself after PAD_OPEN.timeo
   assert.equal(padOf(h), null);
 });
 
+test("Q33 (the combined verify, 4 Dec): while a console's pad holds the round, no other console lets its Hold go; switching it, and the pad's own console, still do", () => {
+  const h = playing();
+  // The tablet's claim pad opens: its Aguanta (F8), then its say-so.
+  from(h, TABLET, 'hold', { on: true, duck: false });
+  from(h, TABLET, 'padOpen', { pad: 'claim', ready: false });
+  assert.equal(h.show.status, 'hold');
+  // The laptop's tap on the Aguanta that's on, the show page's Space, a toggle: refused, with why; the round stays held.
+  for (const [sender, fields] of [[LAPTOP, { on: false }], [null, { on: false }], [LAPTOP, {}]] as const) {
+    const out = from(h, sender, 'hold', fields);
+    assert.deepEqual(rejected(out), ['padOpen'], `${String(sender)} ${JSON.stringify(fields)}`);
+    assert.equal(rejection(out)?.type === 'reject' && rejection(out)?.detail, `the claim pad is open on ${TABLET}`);
+    assert.equal(h.show.status, 'hold');
+  }
+  // Switching to Parlem and back works from anywhere: the round stays held.
+  assert.deepEqual(rejected(from(h, LAPTOP, 'hold', { on: true, duck: true })), []);
+  assert.equal(h.show.hold?.ducked, true);
+  assert.deepEqual(rejected(from(h, LAPTOP, 'hold', { on: true, duck: false })), []);
+  assert.equal(h.show.status, 'hold');
+  // The pad's own console lets it go (closing the pad with no claim), and once the pad is closed anyone does.
+  assert.deepEqual(rejected(from(h, TABLET, 'hold', { on: false })), []);
+  assert.equal(h.show.status, 'playing');
+  from(h, LAPTOP, 'hold', { on: true, duck: false });
+  from(h, TABLET, 'padOpen', { pad: null });
+  assert.deepEqual(rejected(from(h, LAPTOP, 'hold', { on: false })), []);
+  assert.equal(h.show.status, 'playing');
+});
+
 test("Q34: padPress counts the presses of the open pad for its console; refused with none open, and while its big button can't send", () => {
   const h = playing();
   assert.deepEqual(rejected(from(h, 'Comandament-mac', 'padPress', {})), ['invalid'], 'no pad open');

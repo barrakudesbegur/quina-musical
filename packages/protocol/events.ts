@@ -749,7 +749,8 @@ export interface ShowState {
   sceneParlem?: boolean;
   /**
    * A console's claim pad or finalists' pad is open (Q33, `padOpen`), else null: the pad holds the round (its Aguanta, F8,
-   * F74), so «Següent» is refused (`padOpen`) from every console and the consoles grey it until the pad closes.
+   * F74), so «Següent» is refused (`padOpen`) from every console and the consoles grey it until the pad closes, and in
+   * play the other consoles can't let the Hold go (`hold` off is refused `padOpen`; its button shows locked).
    * `clientId`: the holder console's (the relay's `from`); `label` its name for the screen, as `twoLevelHeld`'s. `ready`:
    * its big button can send now. `presses`: how many times another console pressed it (`padPress`, Q34: the Mac app's
    * Wii remote), counted from 0 when the pad opened; its console runs the press its own A would, once per press it sees.
