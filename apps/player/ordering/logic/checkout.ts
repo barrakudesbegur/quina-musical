@@ -247,6 +247,15 @@ export function afterConfirm(outcome: ConfirmOutcome, orderId: string, amountCen
 export type StripeState = 'off' | 'loading' | 'ready' | 'failed';
 
 /**
+ * The payment's trouble, as the red Notice in «Com pagues?» says it (in the page's flow, never over it): Stripe.js
+ * didn't load while paying now («No s'ha pogut carregar el pagament.»), or the last payment failed (why); else null.
+ */
+export function payTroubleText(stripe: StripeState, failure: PayFailure | null): string | null {
+  if (stripe === 'failed') return O.payLoadFailed;
+  return failure === null ? null : failureText(failure);
+}
+
+/**
  * What a tap on the blocked order button shows on the Cistella: the place («On et trobem?», nowhere saved), or the
  * first line that can't be ordered as it is (its reason and its one-tap fix).
  */

@@ -38,6 +38,7 @@
   import CartLine from '../components/CartLine.svelte';
   import PayArea from '../components/PayArea.svelte';
   import PayMethods from '../components/PayMethods.svelte';
+  import PayTrouble from '../components/PayTrouble.svelte';
   import SaleInfoLink from '../components/SaleInfoLink.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { lineMax, type CartView } from '../logic/cart.ts';
@@ -52,6 +53,7 @@
     optionName,
     payAction,
     payOptions,
+    payTroubleText,
     priceNotice,
     refusalView,
     refusedLine,
@@ -569,6 +571,7 @@
           onpick={pickMethod}
         />
       </div>
+      <PayTrouble text={payTroubleText(payNow ? flow.stripeState : 'off', flow.failure)} />
       {#if showCard}
         <div inert={working}>
           <CardForm {flow} />

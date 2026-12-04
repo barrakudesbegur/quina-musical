@@ -2,14 +2,15 @@
   // Paying an order that awaits its payment (UX.md § 3.5, § 4.7: «Pendent de pagar» with «Paga · 14,00 €»), for agent
   // H's Order page: «Com pagues?» with the Cistella's pay-now options (PayMethods' row: Apple Pay, Google Pay where they
   // work, «Targeta»; the pick is the store's, shared with the Cistella), «Qui ven i condicions», and the same pay area
-  // (PayArea: the picked wallet's button with the amount, or ours, the card form, the failure), paying this order's
+  // (PayArea: the picked wallet's button with the amount, or ours, the card form; PayTrouble: the failure in the
+  // flow, under the methods), paying this order's
   // balance through `createOnlinePayment`,
   // never placing another. Paid: «Pagada ✓» at once (the store's `paidHere`), the `paid` cue and buzz; the page follows the order.
   // Mount it while the order is `awaitingPayment`:
   // <PayOrder {store} {host} orderId={order.id} amountCents={order.money.balanceCents} onlegal={nav.openLegal} />
   import { untrack } from 'svelte';
   import { haptic, tick } from '../haptics.ts';
-  import { payAction } from '../logic/checkout.ts';
+  import { payAction, payTroubleText } from '../logic/checkout.ts';
   import { shownMethod, type PayChoice } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
@@ -18,6 +19,7 @@
   import CardForm from './CardForm.svelte';
   import PayArea from './PayArea.svelte';
   import PayMethods from './PayMethods.svelte';
+  import PayTrouble from './PayTrouble.svelte';
   import SaleInfoLink from './SaleInfoLink.svelte';
 
   interface Props {
@@ -95,6 +97,7 @@
   <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.choice-cards__card'} inert={flow.phase.kind === 'working'}>
     <h3 class="pay-order__heading" id="{uid}-pay">{O.payTitle}</h3>
     <PayMethods wallets={flow.wallets} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
+    <PayTrouble text={payTroubleText(flow.stripeState, flow.failure)} />
     <SaleInfoLink onopen={onlegal} />
   </section>
   <PayArea

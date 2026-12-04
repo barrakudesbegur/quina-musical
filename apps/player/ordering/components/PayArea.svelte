@@ -1,13 +1,14 @@
 <script lang="ts">
   // The pay area (UX.md § 4.5's footer, § 7): only the action (4 Dec, the user: "on the bottom part we dont need to
   // show the total and info about us … the pay button already has the total amount": the total, the VAT and «Qui ven i
-  // condicions» are the Cistella's, under the lines), the payment's failure when there is one, and «Deixa-ho estar» for
+  // condicions» are the Cistella's, under the lines), and «Deixa-ho estar» for
   // an order left unpaid. The action follows «Com pagues?»'s pick ("each method has its button"): Apple Pay's or Google
   // Pay's own button (each wallet's Express Checkout Element, both kept mounted in one place, one over the other, so
   // each can say whether it works here and a pick never reloads one) with the amount beside it (Stripe's button can't
   // carry our words: "make sure it always shows the amount"), or our order button, whose label always says the amount
   // («Demana i paga 7,50 €», «Demana · 2,50 €», «Torna-ho a provar · 3,00 €»; what's missing on its second line) but
-  // once the order is on its way («Pagant», «Pagada»). In the Cistella it's the sheet's footer with the fade behind it
+  // once the order is on its way («Pagant», «Pagada»). The payment's trouble isn't here: PayTrouble says it in «Com
+  // pagues?», in the page's flow. In the Cistella it's the sheet's footer with the fade behind it
   // (`data-footer='fade'`: no strip, no scroll of its own); PayOrder holds it on an order's page. Its motion: `pay-swap`
   // (the buttons crossfade in place), `pay-button` (press, busy, ✓ done, the refused shake and red ring), `total-tick`
   // (the amount beside a wallet), `ordering-resumed`'s pop.
@@ -18,7 +19,7 @@
   import { touchPress } from '../../../../packages/ui/sounds/touch.ts';
   import { ORDER } from '../actions.ts';
   import { tick } from '../haptics.ts';
-  import { failureText, type Missing, type PayAction } from '../logic/checkout.ts';
+  import type { Missing, PayAction } from '../logic/checkout.ts';
   import { refuse } from './refuse.ts';
   import { WALLET_KINDS } from '../logic/pay-method.ts';
   import type { PayFlow } from '../pay/flow.svelte.ts';
@@ -50,7 +51,6 @@
 
   let actionBox: HTMLDivElement | undefined = $state();
   let ring = $state(false);
-  const failure = $derived(flow.stripeState === 'failed' ? O.payLoadFailed : flow.failure === null ? null : failureText(flow.failure));
   /** The wallet whose own button is the action now, or null: ours is. */
   const walletShown = $derived(action.kind === 'wallet' ? action.wallet : null);
 
@@ -99,9 +99,6 @@
 </script>
 
 <div class="pay-area" data-footer="fade">
-  {#if failure !== null}
-    <p class="pay-area__failure" role="alert">{failure}</p>
-  {/if}
   {@render card?.()}
   <div class="pay-area__action" bind:this={actionBox}>
     {#if walletsWanted && flow.stripeState === 'ready'}
@@ -149,14 +146,6 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-2);
-    }
-
-    .pay-area__failure {
-      margin: 0;
-      color: var(--color-danger-on-night);
-      font-weight: 800;
-      font-size: 0.9375rem;
-      text-wrap: pretty;
     }
 
     /* pay-swap: the action's place holds every button, one over the other (the wallets' and ours), so the place keeps

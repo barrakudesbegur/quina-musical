@@ -28,6 +28,7 @@ import {
   minutesLeft,
   cardNeedsFix,
   payAction,
+  payTroubleText,
   payOptions,
   priceNotice,
   refusalView,
@@ -463,4 +464,14 @@ test('shared stock (the Nestea cans): the line past what’s left is flagged wit
     problem: { text: 'Nestea: s’ha esgotat', fix: { kind: 'edit' } },
   });
   assert.equal(refusedLine({ kind: 'priceChanged', totalCents: 1, lines: [] }, withNestea), null);
+});
+
+test('the payment\u2019s trouble in «Com pagues?»: Stripe that didn\u2019t load while paying now, else the last failure', () => {
+  assert.equal(payTroubleText('failed', null), 'No s\u2019ha pogut carregar el pagament.');
+  assert.equal(payTroubleText('failed', { kind: 'declined' }), 'No s\u2019ha pogut carregar el pagament.', 'loading again comes first');
+  assert.equal(payTroubleText('ready', { kind: 'declined' }), 'La targeta no ha passat. Prova\u2019n una altra.');
+  assert.equal(payTroubleText('off', { kind: 'stripe', message: 'Tarjeta inválida' }), 'Tarjeta inválida');
+  assert.equal(payTroubleText('off', null), null, 'paying at handover: Stripe isn\u2019t wanted, nothing to say');
+  assert.equal(payTroubleText('loading', null), null);
+  assert.equal(payTroubleText('ready', null), null);
 });
