@@ -30,3 +30,9 @@ export function stampLift(node: Element): TransitionConfig {
   if (!motionAllowed(node)) return fadeAway();
   return { duration: 200, easing: cubicIn, css: (t, u) => `scale: ${(1 + 0.3 * u).toFixed(3)}; opacity: ${t.toFixed(3)}` };
 }
+
+/** `ready-pill` in a drawer, out: the banner slides back up under the sheet's title bar (220 ms, ease-in). */
+export function tuckUp(node: Element): TransitionConfig {
+  if (!motionAllowed(node)) return fadeAway();
+  return { duration: 220, easing: cubicIn, css: (_t, u) => `translate: 0 ${(-100 * u).toFixed(2)}%` };
+}

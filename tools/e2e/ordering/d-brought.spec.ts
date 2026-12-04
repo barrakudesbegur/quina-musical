@@ -3,7 +3,7 @@
 // customer's order for it) beside one no longer sold, «Ja no es ven»; the Cistella's location line under «A la barra»
 // (the line under «On et trobem?»), sent as the pickup's destination; and a pickup a member brings
 // (`/_mock/orders/<id>/bring`): «Te la portem a la taula B3» straight away, «No t'hem vist: …» after it waited ready a
-// minute, on the Order page, «Ara»'s card and the pill's alert (and its sentence over a drawer). Screenshots `d1-*.png` in the run's shots
+// minute, on the Order page, «Ara»'s card, the pill's alert and the banner. Screenshots `d1-*.png` in the run's shots
 // folder (ORDERING_E2E_SHOTS). `npm run test:e2e:ordering -- d-brought`.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -149,7 +149,7 @@ test('a pickup a member brings straight away: «Te la portem a la taula B3» on 
   await close();
 });
 
-test('a pickup brought after it waited ready a minute: «No t’hem vist: te la portem a la taula B3», over the drawer too', async ({ browser }) => {
+test('a pickup brought after it waited ready a minute: «No t’hem vist: te la portem a la taula B3», and the banner', async ({ browser }) => {
   test.setTimeout(180_000);
   const { placed, page, errors, close } = await pickupAtB3(browser);
   await bar.step(placed.order.id, 'ready');
@@ -160,10 +160,9 @@ test('a pickup brought after it waited ready a minute: «No t’hem vist: te la 
   await page.getByRole('tab', { name: 'Menú' }).click();
   await page.waitForTimeout(61_000);
   await bar.step(placed.order.id, 'bring', { take: true });
-  // Over the drawer the pill stays compact: its sentence and its moment say it.
-  await expect(page.getByTestId('order-news')).toContainText('No t’hem vist: a la taula B3');
-  await expect(pill).toHaveAttribute('data-moment', 'onItsWay');
-  await shot(page, 'pill-over-drawer-brought-missed');
+  const banner = page.getByTestId('order-banner');
+  await expect(banner).toContainText('No t’hem vist: te la portem a la taula B3');
+  await shot(page, 'banner-brought-missed');
   await page.keyboard.press('Escape');
   await expect(pill).toContainText('Te la portem');
   await expect(pill).toContainText('No t’hem vist: a la taula B3');

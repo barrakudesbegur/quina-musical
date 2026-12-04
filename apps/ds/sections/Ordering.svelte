@@ -34,6 +34,8 @@
   import patates from '../stickers/product-patates-xips.svg';
   import applePayMark from '../../player/ordering/assets/apple-pay-mark.svg';
   import googlePayMark from '../../player/ordering/assets/google-pay-mark.svg';
+  import OrderBanner from '../../player/ordering/components/OrderBanner.svelte';
+  import { PILL_LOOK, type PillView } from '../../player/ordering/logic/pill.ts';
   import './ordering.css';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
@@ -143,9 +145,21 @@
     kick++;
   }
 
-  // ---- the sheet out of the bottom's centre with a floor, the notices
+  // ---- the sheet out of the bottom's centre, its banner, the notices
   let sheetOpen = $state(false);
-  let floorOn = $state(true);
+  let bannerOn = $state(false);
+  /** The banner's order: a part ready to collect (its sticker). */
+  const BANNER_PILL: PillView = {
+    orderId: 'o',
+    moment: 'readyPickup',
+    part: true,
+    number: '23',
+    ...PILL_LOOK.readyPickup,
+    sticker: { url: cervesa, mediaType: 'image/svg+xml' },
+    stickerKey: 'a',
+    mark: null,
+    label: 'Comanda 23',
+  };
   let noticeOn = $state(true);
 </script>
 
@@ -412,10 +426,10 @@
     wiggles (corner-ready). Without a badge it is the corner it always was.
   </p>
 
-  <h3>C3 · Sheet, changed: out of the bottom’s centre, and a floor · E4 · Notice: notice-drop</h3>
+  <h3>C3 · Sheet, changed: out of the bottom’s centre, and the banner slot · E4 · Notice: notice-drop</h3>
   <div class="ds-gallery__grid">
     {#snippet sh()}<Button color="navy" size="s" label="Obre el calaix" onclick={() => (sheetOpen = true)} />{/snippet}
-    {@render cell('origin="center": it grows out of the bottom’s centre (the order pill opens the bar drawer, drawer-open); --sheet-floor keeps the bottom clear of the content and the footer’s controls for the pill floating there', sh)}
+    {@render cell('origin="center": it grows out of the bottom’s centre (the order pill opens the bar drawer, drawer-open); the banner sits under the title bar, above the content, and never scrolls; it slides down out of the bar (ready-pill) and back up under it (out:tuckUp)', sh)}
     {#snippet no()}
       <div class="ds-ordering__stack">
         {#if noticeOn}
@@ -432,9 +446,12 @@
   </div>
 
   {#snippet sheetFooter()}<Button color="green" size="m" label="Demana i paga" />{/snippet}
+  {#snippet readyBanner()}
+    <OrderBanner banner={{ view: BANNER_PILL, title: 'Comanda 23 · Llest: Birra', sub: 'Passa a la barra i digues el 23', link: 'Veure la comanda 23' }} onopen={() => undefined} />
+  {/snippet}
   {#if sheetOpen}
-    <Sheet title="Barra" closeLabel="Tanca" origin="center" footer={sheetFooter} style={floorOn ? '--sheet-floor: 5.5rem' : undefined} onclose={() => (sheetOpen = false)}>
-      <Button color="grey" size="xs" label={floorOn ? 'Sense terra' : 'Amb terra'} onclick={() => (floorOn = !floorOn)} />
+    <Sheet title="Barra" closeLabel="Tanca" origin="center" footer={sheetFooter} banner={bannerOn ? readyBanner : undefined} onclose={() => (sheetOpen = false)}>
+      <Button color="grey" size="xs" label={bannerOn ? 'Treu el bàner' : 'Posa el bàner'} onclick={() => (bannerOn = !bannerOn)} />
       {#each ['Cartrons', 'Begudes', 'Cerveses', 'Menjar'] as name (name)}<p class="ds-ordering__filler">{name}</p>{/each}
     </Sheet>
   {/if}

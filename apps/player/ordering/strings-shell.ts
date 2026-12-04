@@ -1,5 +1,5 @@
 // The ordering words the app needs before ordering itself loads (D401; strings.ts's `O` has every word, these
-// included): the corners, the Info drawer, the live order pill, Ajustos's table row, the table
+// included): the corners, the Info drawer, the live order pill and the drawers' banner, Ajustos's table row, the table
 // link's toast, and the button presets in actions.ts the corner's look comes with. Kept apart so the player's first
 // download carries these, and the rest of `O` comes with ordering's own chunk (live.ts). A screen imports `O` from
 // strings.ts, never this.
@@ -116,6 +116,12 @@ export const SHELL_O = {
   pillSentence: (parts: readonly string[]) => `${parts.join('. ')}.`,
   /** The «+1» disc beside the pill: how many more orders are open; it opens Comandes. */
   pillMore: (c: number) => (c === 1 ? 'Una comanda més. Obre Comandes.' : `${String(c)} comandes més. Obre Comandes.`),
+  /** The drawers' banner's first line: who, then the news. */
+  bannerTitle: (title: string, headline: string) => `${title} · ${headline}`,
+  /** The drawers' banner's only action. */
+  bannerSeeShort: 'Veure',
+  bannerSee: (n: number) => `Veure la comanda ${String(n)}`,
+  bannerSeePending: 'Veure la comanda',
   tableRow: 'La teva taula',
   tableNone: 'Cap',
   tableUnknown: 'No trobem aquesta taula.',

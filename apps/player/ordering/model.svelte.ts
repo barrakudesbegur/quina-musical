@@ -67,6 +67,7 @@ import {
   isOpen,
   isoAt,
   mergeOrders,
+  noticeKey,
   openOrders,
   ordersSeq,
   pastOrders,
@@ -232,8 +233,13 @@ export class OrderingStore {
   /** The Cistella's payment is in progress (agent G: Stripe's sheet, a 3-D Secure step): the app never reloads then. */
   checkoutBusy = $state(false);
   /**
-   * The order whose page is on top of the bar drawer now (BarDrawer sets it), or null: a cancel or an expiry it shows
-   * plays there (OrderScreen), not on the pill.
+   * What the player has seen on their Order page («ready», «onItsWay», each with its moment: logic/orders.ts noticeKey):
+   * the ready pill stops showing it until a newer part is ready or it's taken again.
+   */
+  seen = $state.raw<ReadonlySet<string>>(NONE);
+  /**
+   * The order whose page is on top of the bar drawer now (BarDrawer sets it), or null. Its «ready» or «on its way» is
+   * on that page already: the banner never mounts for it, so a ready or taken step never pushes the page down.
    */
   viewing = $state<string | null>(null);
   /** A table link's id is being checked against the event's list (the menu's chip: «Ets a una taula», busy). */
@@ -254,6 +260,17 @@ export class OrderingStore {
   pastOrders: readonly Order[] = $derived(pastOrders(this.orders, this.cancelling));
   /** The corner's badge: only the cart's count (UX.md § 5.1; the pill owns the orders). */
   badge: BarBadge = $derived(barBadge(this.cartView.count));
+  /**
+   * The newest ready (or on its way) order the player hasn't opened since: the drawers' banner. A
+   * part newly ready (comandes ADR 0010) shows it again (`noticeKey`). Never the order whose page is showing
+   * (`viewing`): that page says it, and the banner would push it down only to go once the page marked it seen.
+   */
+  readyNotice: Order | null = $derived(
+    this.openOrders.find((order) => {
+      const key = noticeKey(order);
+      return key !== null && order.id !== this.viewing && !this.seen.has(key);
+    }) ?? null,
+  );
   /**
    * Where the player is: a table, a place typed in, or null (nowhere saved). Getters, not deriveds: the port is the
    * app's data (reactive there), read fresh each time.
@@ -894,6 +911,14 @@ export class OrderingStore {
     } finally {
       this.cancelling = withoutMember(this.cancelling, orderId);
     }
+  }
+
+  /** The player opened this order's page: its «ready» (or «on its way») is seen, and the pill stops showing it. */
+  markSeen(orderId: string): void {
+    const order = this.order(orderId);
+    const key = order === null ? null : noticeKey(order);
+    if (key === null) return;
+    this.seen = withMember(this.seen, key);
   }
 
   /** «Esborrar dades»: the carts, the customers and the choices (the way to pay too) go (the cookie copy too). */

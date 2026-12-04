@@ -16,9 +16,9 @@
   inside it instead), `closeText` (the ✕ shows its label too: the console's «Tanca»), `dismiss`, `draggable`, `drag`
   ('free', or 'stiff' for a sheet that holds a form: a strong rubber band and a long pull to close, §8 Y3), and the
   `closeSound`. A touch that starts inside `[data-own-gesture]` (a list's grip) is never the sheet's drag. `canClose` may hold it open (the pad asks first, D28) and is handed the way to go on. ✕ finishes with
-  `closeAll` when given (a stacked drawer's ✕ closes them all). Slots: `children` (scrolls), `footer` (sticky, D188).
-  `--sheet-floor` (a length, 0 by default) keeps that much of the bottom clear of the content and the footer's controls,
-  for something floating over the sheet there (the phone's live order pill).
+  `closeAll` when given (a stacked drawer's ✕ closes them all). Slots: `children` (scrolls), `footer` (sticky, D188),
+  `banner` (ordering: a region under the title bar, above the content, that never scrolls away: the ready banner; it
+  slides down out of the title bar as it comes, `ready-pill`, and back up under it as it goes, motion/presence.ts).
   The app's own closes (after «Desar», a Celebration) unmount it: silent and at once, as ANIMATIONS.md says.
 
   Focus (R5: a ring for keyboard use only): opened from a control the keyboard focused, the browser's first focus goes
@@ -54,6 +54,7 @@
     stiffReleaseCloses,
     type DragSample,
   } from './sheet-drag.ts';
+  import { tuckUp } from '../motion/presence.ts';
   import { lightDismiss, settled } from './top-layer.ts';
   import { fitSheetTitle } from './sheet-title.ts';
   import type { UiSound } from './types.ts';
@@ -85,6 +86,8 @@
     class?: string;
     children: Snippet;
     footer?: Snippet;
+    /** Under the title bar, over the content, never scrolling (the ready banner, UX.md § 5.2). */
+    banner?: Snippet;
   };
 
   let {
@@ -109,6 +112,7 @@
     class: className = '',
     children,
     footer,
+    banner,
     ...rest
   }: Props = $props();
 
@@ -381,6 +385,7 @@
       />
     {/if}
   </div>
+  {#if banner}<div class="sheet__banner" data-anim="ready-pill" out:tuckUp>{@render banner()}</div>{/if}
   <div class="sheet__body" bind:this={body}>
     {@render children()}
   </div>

@@ -143,7 +143,8 @@ event's own cue and Android buzz, after the game's quiet window) is the app's (`
 `logic/pill-alerts.ts`: the event, attention or info, its sound and buzz, the ring's schedule, `stillAsks`,
 `seenInBar`), as are the live order pill between the corners (`components/OrderPill.svelte` over `logic/pill.ts` and
 `pill.svelte.ts`: the looks, the words, the pick, the alerts open, the ✓'s 3 s, the status region's sentence;
-`ringer.ts`: an attention alert's repeats; it stays over the drawers, drawn by the top one, 4 Dec); the Order page
+`ringer.ts`: an attention alert's repeats; on the home only, a drawer covers it, and an order ready meanwhile is
+the drawers' banner, `OrderBanner`); the Order page
 animates its own steps and plays a cancel or an expiry it shows.
 
 ## The rest

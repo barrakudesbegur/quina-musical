@@ -1,6 +1,6 @@
 // The home's live order pill (UX.md § 5.2; research cards-and-pill.md › Question 2): the order's state between the
-// corners, in «+ Cartró»'s slot, the way a phone's live activity shows a delivery; it stays there over the drawers (the
-// user, 4 Dec: "The pill should not hide when a drawer is opened"). Compact, it says the moment with the sticker, a
+// corners, in «+ Cartró»'s slot, the way a phone's live activity shows a delivery; a drawer covers it and closing finds
+// it where it was (the user, 4 Dec: "i want the drawer to cover (so it becomes hidden) the order pill"). Compact, it says the moment with the sticker, a
 // short status word in the middle («En marxa», «A la barra!») and the number, on a solid fill that pans R3's stripes
 // while the order is on its way to the player (the user, 4 Dec: "a solid color pill and a animated bg, like the hold
 // buttons in console"); for an order's event (logic/pill-alerts.ts) it opens
@@ -379,3 +379,39 @@ export function pillSentence(order: Order, news: PillNews): string {
 
 /** The «+1» disc's name. */
 export const moreLabel = (more: number): string => O.pillMore(more);
+
+/**
+ * What the home keeps of the pill while drawers cover it (UX.md § 5.2; the user, 4 Dec: "i want the drawer to cover (so
+ * it becomes hidden) the order pill. so the pill is in the same place when i open the drawer and when i close it"): the
+ * first drawer coming over the home keeps the live pill as it is (or none); more drawers keep that; the last one gone,
+ * nothing is kept and the live pill shows again, what changed meanwhile playing then.
+ */
+export function coverPill<P>(kept: { readonly pill: P } | null, drawersBefore: number, drawersNow: number, live: P): { readonly pill: P } | null {
+  if (drawersNow === 0) return null;
+  if (drawersBefore === 0) return { pill: live };
+  return kept;
+}
+
+/** The drawers' banner (UX.md § 5.2): the order's sticker, its two lines and its link's name. */
+export interface BannerView {
+  readonly view: PillView;
+  /** «Comanda 23 · Llest: Birra» (a cancel's headline already names it). */
+  readonly title: string;
+  readonly sub: string;
+  /** «Veure ›»'s name: «Veure la comanda 23». */
+  readonly link: string;
+}
+
+/** The banner for an order ready or on its way (the store's `readyNotice`), or null when it has nothing to say. */
+export function bannerView(order: Order): BannerView | null {
+  const view = pillView(order);
+  const news = view === null ? null : pillNews(order, view.moment);
+  if (view === null || news === null) return null;
+  const title = titleOf(order);
+  return {
+    view,
+    title: news.headline.startsWith(title) ? news.headline : O.bannerTitle(title, news.headline),
+    sub: news.sub,
+    link: order.number === undefined ? O.bannerSeePending : O.bannerSee(order.number),
+  };
+}

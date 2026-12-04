@@ -1,19 +1,14 @@
 <script lang="ts" module>
-  /**
-   * Whether a pill is on screen now, across its two places: the home's and the top drawer's (a drawer opening or closing
-   * moves it from one to the other without a new rise or a sink). Null while there's none.
-   */
-  let onScreenSince: number | null = null;
-  /** The last event played (its key): a pill drawn again in another place never plays it twice. */
+  /** The last event played (its key): a pill mounted again (the next order live) never plays an old one twice. */
   let lastPlayed = 0;
 </script>
 
 <script lang="ts">
   // The live order pill (UX.md § 5.2; logic/pill.ts, logic/pill-alerts.ts): between the corners, in «+ Cartró»'s slot,
-  // while an order is live (it replaces «+ Cartró» until no order is: the user, 3 Dec), and it stays there over the
-  // drawers (the user, 4 Dec: "The pill should not hide when a drawer is opened. it should stay there and keep
-  // updating"): `layer="drawer"` draws it inside the top drawer's modal sheet as a manual popover, in the top layer over
-  // the sheet and still taking taps, compact. Compact, it is the order's moment at a glance: the line's sticker on its
+  // while an order is live (it replaces «+ Cartró» until no order is: the user, 3 Dec), on the home only: a drawer
+  // opening covers it, with no motion of its own, and closing finds it where it was (the user, 4 Dec: "i want the drawer
+  // to cover (so it becomes hidden) the order pill"; App.svelte holds its look while covered, so what changed meanwhile
+  // plays once the home shows again). Compact, it is the order's moment at a glance: the line's sticker on its
   // paper disc at the start, a short status word in the middle («En marxa», «A la barra!»: the user, 4 Dec, "It is very
   // empty in the center"), the number in Londrina at the end, on a solid fill in the moment's colour that pans R3's
   // stripes while the bar works on it (the user, 4 Dec: "a solid color pill and a animated bg, like the hold buttons in
@@ -28,7 +23,7 @@
   //
   // It rises from under the screen's bottom edge on a spring and sinks back under it (the user, 4 Dec: "the pill should
   // slide up from the bottom of the screen. and to hide, same, slide under it. use a elastic easing"); nothing inside it
-  // moves as it comes. No layout shift, ever: it floats (fixed, or the top layer), its box anchored by its top-left
+  // moves as it comes. No layout shift, ever: it floats (fixed), its box anchored by its top-left
   // (`left: 50%`, a fixed `top`), growing by its own width and height, `translate` centring and lifting it. Its 3D edge
   // and drop are paint, never layout: the content is centred on the whole face (the user, 4 Dec: "that element should
   // not be part of the layout").
@@ -46,10 +41,8 @@
   import '../../../../packages/ui/components/particles.css';
 
   interface Props {
-    /** Where it's drawn: the home (fixed, under the drawers), or over the top drawer (in its sheet, as a popover). */
-    layer: 'home' | 'drawer';
     view: PillView;
-    /** The alert's words while it's open, else null (compact; always compact over a drawer). */
+    /** The alert's words while it's open, else null (compact). */
     news: PillNews | null;
     /** Other open orders: the «+1» disc (0: none). */
     more: number;
@@ -61,6 +54,8 @@
     ringing?: boolean;
     /** A pickup waits at the bar: the light beams turn behind the pill and confetti puffs from it until they look. */
     beams?: boolean;
+    /** A drawer covers the home: no beams and no puffs meanwhile (a burst would draw over the drawer). */
+    covered?: boolean;
     /** The last event played on this order (its effect plays once), or null. */
     played?: PlayedEvent | null;
     /** No order is live any more (the pill goes for good: it sinks), as opposed to moving between the home and a drawer. */
@@ -71,7 +66,7 @@
     onfold: () => void;
   }
 
-  let { layer, view, news, more, sticky = false, waiting = 0, ringing = false, beams = false, played = null, gone, onopen, onmore, onfold }: Props = $props();
+  let { view, news, more, sticky = false, waiting = 0, ringing = false, beams = false, covered = false, played = null, gone, onopen, onmore, onfold }: Props = $props();
 
   const expanded = $derived(news !== null);
   /** The last words shown, kept while the alert folds so they fade out instead of vanishing. */
@@ -99,31 +94,10 @@
   /** The distance from the pill's place to just under the screen's bottom edge (its slide in and out). */
   const UNDER = 'calc(100% + env(safe-area-inset-bottom, 0px) + 1.25rem + 1rem)';
 
-  // ---- in and out: it rises from under the screen's bottom edge, once per order live, wherever it's drawn ----------
+  // ---- in and out: it rises from under the screen's bottom edge as an order goes live, on the home -------------------
   $effect(() => {
     const el = root;
     if (!el) return;
-    // iOS before 18.3 has no popover (packages/ui/baseline.ts): there it stays a fixed layer inside the drawer's sheet,
-    // placed against the sheet's box, which reaches the screen's bottom edge, so it sits in the same place.
-    if (layer === 'drawer' && 'showPopover' in el) {
-      // In the top layer over the drawer's sheet: shown once the sheet's dialog is (a popover shown first would sit
-      // under the dialog). The dialog opens in its own effect, so wait a frame.
-      const frame = requestAnimationFrame(() => {
-        if (el.isConnected && !el.matches(':popover-open')) el.showPopover();
-      });
-      return () => {
-        cancelAnimationFrame(frame);
-      };
-    }
-    return undefined;
-  });
-
-  $effect(() => {
-    const el = root;
-    if (!el) return;
-    const fresh = untrack(() => onScreenSince === null);
-    onScreenSince ??= Date.now();
-    if (!fresh) return;
     if (!motionAllowed(el)) {
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
       return;
@@ -134,11 +108,10 @@
 
   /**
    * order-pill-out: it sinks under the screen's bottom edge, a small lift first (an elastic ease-in, 360 ms); reduced
-   * motion, it fades (160 ms). Moving to or from a drawer it goes at once (its other place draws it the same frame).
+   * motion, it fades (160 ms). Unmounted for another reason (the app going), at once.
    */
   function away(node: Element): TransitionConfig {
     if (!gone()) return { duration: 0 };
-    onScreenSince = null;
     if (!motionAllowed(node)) return { duration: 160, css: (t) => `opacity: ${t.toFixed(3)}` };
     return { duration: 360, easing: backIn, css: (_t, u) => `transform: translateY(calc(${UNDER} * ${u.toFixed(4)}))` };
   }
@@ -176,7 +149,7 @@
   // ---- a pickup waiting at the bar: a puff of confetti every few seconds while the beams turn ------------------------
   $effect(() => {
     const el = button;
-    if (!beams || !el || !motionAllowed(el)) return;
+    if (!beams || covered || !el || !motionAllowed(el)) return;
     const timer = setInterval(() => {
       burst(el, 'puff');
     }, PUFF_EVERY_MS);
@@ -305,15 +278,13 @@
   });
 </script>
 
-<!-- The beams: on the home only, behind its content as the your-song light is (over a drawer the pill rings and puffs). -->
-{#if beams && layer === 'home'}
+<!-- The beams: behind the home's content, as the your-song light is. -->
+{#if beams && !covered}
   <span class="order-pill-beams ds-rays" data-color="gold" data-anim="order-pill-beams" data-expanded={expanded || undefined} aria-hidden="true" transition:stripes></span>
 {/if}
 <div
   bind:this={root}
   class="order-pill"
-  data-layer={layer}
-  popover={layer === 'drawer' ? 'manual' : undefined}
   data-expanded={expanded || undefined}
   data-more={more > 0 || undefined}
   style:--pill-number="{numberRoom}px"
@@ -402,19 +373,13 @@
     --pill-fold: 260ms;
     /* A gentle spring: about 3 % past the end, settled by 70 % (--ease-bounce overshoots 11 %: too far for 230 px). */
     --pill-spring: linear(0, 0.18 6%, 0.5 15%, 0.78 25%, 0.94 36%, 1.02 47%, 1.03 55%, 1.01 68%, 1);
-    /* A layer over the whole screen that takes no taps itself (only the pill and «+1» do): fixed on the home, the top
-       layer over a drawer (a popover's own box, margin, border and colours undone). Its pieces are fixed too, placed
-       against the viewport, as the pill always was: a viewport that changes size moves them with no layout shift. */
+    /* A layer over the whole home that takes no taps itself (only the pill and «+1» do), under the drawers. Its pieces
+       are fixed too, placed against the viewport, as the pill always was: a viewport that changes size moves them with
+       no layout shift. */
     position: fixed;
     z-index: 6;
     inset: 0;
-    width: auto;
-    height: auto;
-    margin: 0;
-    padding: 0;
     overflow: hidden;
-    border: 0;
-    background: none;
     color: var(--color-ink);
     pointer-events: none;
   }

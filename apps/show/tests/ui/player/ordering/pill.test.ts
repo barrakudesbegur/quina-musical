@@ -9,7 +9,7 @@ import type { Order } from '../../../../../../packages/comandes/index.ts';
 import { wireOrder } from '../../../../../../packages/comandes/fixtures.test-data.ts';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import { orderProgress } from '../../../../../player/ordering/logic/line-progress.ts';
-import { CANCELLED_MS, HANDED_OVER_MS, eventNews, pickPill, pillNews, pillSentence, pillView } from '../../../../../player/ordering/logic/pill.ts';
+import { CANCELLED_MS, HANDED_OVER_MS, bannerView, coverPill, eventNews, pickPill, pillNews, pillSentence, pillView } from '../../../../../player/ordering/logic/pill.ts';
 import { INFO_MS, infoAfterAttention, pillEventOf } from '../../../../../player/ordering/logic/pill-alerts.ts';
 import { NO_CONTEXT, statusLine } from '../../../../../player/ordering/logic/order-view.ts';
 import { partsStatus } from '../../../../../player/ordering/logic/parts-view.ts';
@@ -231,4 +231,20 @@ test('a pickup a member brings: «Te la portem» on the pill’s alert and name,
   assert.equal(statusLine(parts([beer(handed(10))], { status: 'handedOver', handover: broughtAt(9) }), context), 'Lliurada.');
   // A delivery placed as one says what it always said.
   assert.equal(statusLine(parts([beer({ readyAt: T(3) })]), context), 'Llesta! Te la portaran.');
+});
+
+test("the drawers' banner: «Comanda 23 · Llest: Birra», the sub-line, «Veure la comanda 23»", () => {
+  const banner = bannerView(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP }));
+  assert.deepEqual([banner?.title, banner?.sub, banner?.link], ['Comanda 23 · Llest: Birra', 'Passa a la barra i digues el\u00a023', 'Veure la comanda 23']);
+  assert.equal(bannerView(parts([beer(), bikini()])), null, 'nothing new: no banner');
+});
+
+test('a drawer covers the pill: the home keeps it as it was until the last drawer goes (the user, 4 Dec)', () => {
+  const kept = coverPill(null, 0, 1, 'making');
+  assert.deepEqual(kept, { pill: 'making' }, 'the first drawer keeps the pill as it is');
+  assert.deepEqual(coverPill(kept, 1, 2, 'ready'), { pill: 'making' }, 'one more drawer: still as it was, whatever changed');
+  assert.deepEqual(coverPill(kept, 2, 1, 'ready'), { pill: 'making' }, 'one of two closed: still covered');
+  assert.equal(coverPill(kept, 1, 0, 'ready'), null, 'the home again: the live pill, its change plays now');
+  assert.deepEqual(coverPill(null, 0, 1, null), { pill: null }, 'no pill when the drawer came: none until the home shows');
+  assert.equal(coverPill(null, 0, 0, 'making'), null);
 });

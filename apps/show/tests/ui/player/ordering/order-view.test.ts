@@ -1,9 +1,10 @@
 // One order as Comandes and the Order page show it (apps/player/ordering/logic/order-view.ts; UX.md § 4.6, § 4.7,
 // § 13.7): the steps and where it is on them, the status line, the payment chip, the stamp, the lines and the total,
-// the handover, what can be done, and a past order's one line.
+// the handover, what can be done, and a past order's one line; plus which order the drawers' banner shows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { art } from '../../../../../../packages/comandes/fixtures.test-data.ts';
+import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import {
   handoverLine,
   isStopped,
@@ -21,7 +22,7 @@ import {
   type OrderContext,
 } from '../../../../../player/ordering/logic/order-view.ts';
 import { firstTime } from '../../../../../player/ordering/logic/once.ts';
-import { order } from './fixtures.ts';
+import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, TABLES, TOKEN, fakeClient, ok, order } from './fixtures.ts';
 
 const NOW = Date.parse('2026-12-27T21:00:00.000Z');
 const plain: OrderContext = { cancelling: false, paidHere: false, nowMs: NOW };
@@ -216,4 +217,25 @@ test('a moment once per order: the number’s roll and «PAGADA ✓»', () => {
   assert.equal(firstTime('reveal', 'ord_once'), true);
   assert.equal(firstTime('reveal', 'ord_once'), false);
   assert.equal(firstTime('paidStamp', 'ord_once'), true, 'each moment on its own');
+});
+
+test('the drawers’ banner shows the newest ready (or on its way) order the player hasn’t opened since', async () => {
+  registerSvelteModules();
+  const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
+  const at = (min: number) => `2026-12-27T21:${String(min).padStart(2, '0')}:00.000Z`;
+  const orders = [
+    order({ id: 'old', number: 3, status: 'ready', createdAt: at(1) }),
+    order({ id: 'new', number: 4, status: 'ready', createdAt: at(5) }),
+    order({ id: 'placed', number: 5, status: 'placed', createdAt: at(9) }),
+  ];
+  const fake = fakeClient({ getEvent: ok(EVENT), getMenu: ok(MENU), listTables: ok(TABLES), listOrders: ok({ items: orders }) });
+  const storage = new MemoryStore();
+  storage.setItem('quina.ordering.v1', JSON.stringify({ v: 1, checkout: {}, events: { evt_1: { customer: { token: TOKEN, customerId: 'cus_1' }, cart: [], usedAtMs: 1 } } }));
+  const store = new OrderingStore({ config: CONFIG, client: fake.client, storage, cookies: new FakeCookies(), destination: { destination: null, set: () => {} } });
+  await store.loadOrders();
+  assert.equal(store.readyNotice?.id, 'new');
+  store.markSeen('new');
+  assert.equal(store.readyNotice?.id, 'old', 'opened: the next one');
+  store.markSeen('old');
+  assert.equal(store.readyNotice, null);
 });

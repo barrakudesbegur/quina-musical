@@ -92,7 +92,7 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await card.click();
   await page.getByTestId('order-page').last().waitFor();
   await page.waitForTimeout(600);
-  // From here the Order page stays open: nothing may push it around.
+  // From here the Order page stays open: nothing may push it around (no banner for the order on screen).
   await page.evaluate(() => {
     const shifts: { value: number; sources: string[] }[] = [];
     new PerformanceObserver((list) => {
@@ -154,9 +154,10 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await shot(page, 'order-delivery-6-all-with-you');
   const shifts = await page.evaluate(() => (window as unknown as { e2eShifts: { value: number; sources: string[] }[] }).e2eShifts);
   console.log(`layout shifts on the open Order page: ${JSON.stringify(shifts)}`);
-  // Nothing pushes the open page down at a step (the drawers' banner did, 0.105 a step, before 3 Dec; it's gone since
-  // 4 Dec); what's left is the sections changing (the lines glide) and the last step's headline becoming «Lliurada.».
-  expect(Math.max(0, ...shifts.map((shift) => shift.value)), 'nothing pushes the page down at a ready or taken step').toBeLessThan(0.05);
+  expect(page.locator('.drawer--bar .sheet__banner [data-testid="order-banner"]')).toHaveCount(0);
+  // The banner's push was 0.105 at each step; what's left is the sections changing (the lines glide) and the last step's
+  // headline becoming «Lliurada.».
+  expect(Math.max(0, ...shifts.map((shift) => shift.value)), 'no banner pushes the page down at a ready or taken step').toBeLessThan(0.05);
   expect(shifts.reduce((sum, shift) => sum + shift.value, 0), 'six steps move the open page little').toBeLessThan(0.1);
   expect(realErrors(errors)).toEqual([]);
   await context.close();
@@ -179,9 +180,8 @@ test('a pickup in parts: a part to collect, collected, the rest ready, collected
   await pill.click();
   await expect(headline(page)).toHaveText('Passa a recollir: Estrella');
   await expect(sub(page)).toHaveText(`A la barra, digues ${theNumber(Number(n))}. Es prepara: Bikini de pernil.`);
-  // The pill stays over the drawer (4 Dec), compact, its alert seen.
-  await expect(pill).not.toHaveAttribute('data-expanded', /.*/u);
-  await expect(pill).not.toHaveAttribute('data-sticky', /.*/u);
+  // The drawer covers the pill (the user, 4 Dec): it stays on the home, never drawn in the drawer.
+  await expect(page.locator('dialog[open] [data-testid="order-pill"]')).toHaveCount(0);
   await shot(page, 'order-pickup-1-part-ready');
 
   await bar.step(placed.order.id, 'handed-over', { lineIds: [beerId] });

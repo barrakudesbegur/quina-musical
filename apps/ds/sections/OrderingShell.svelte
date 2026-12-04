@@ -2,7 +2,7 @@
   The gallery's «Comandes · el marc» section: what the player's ordering shell adds (apps/player/ordering): the
   corners' presets («Info», «Barra») with the bar corner's cart badge (ordering/logic/corner.ts over actions.ts's
   ORDER_BADGE) and the live order pill between them in every moment, compact and as its alert (OrderPill over
-  logic/pill.ts's PillView; UX.md § 5.2) with each event's effect (PILL_EFFECT), ordering's button presets (ORDER),
+  logic/pill.ts's PillView; UX.md § 5.2) with each event's effect (PILL_EFFECT), the drawers' order banner (OrderBanner), ordering's button presets (ORDER),
   and C5 PageStack live in a sheet: a push
   (`bar-push`), a pop (`bar-pop`) and a replace (`order-sent`), with the title crossfading and each page's scroll kept.
   Captions are English with GLOSSARY.md's terms; the specimens' words are UI content, so Catalan.
@@ -17,6 +17,7 @@
   import { PLAYER_CORNERS } from '../../player/actions.ts';
   import type { Illustration } from '../../../packages/comandes/index.ts';
   import { ORDER } from '../../player/ordering/actions.ts';
+  import OrderBanner from '../../player/ordering/components/OrderBanner.svelte';
   import OrderPill from '../../player/ordering/components/OrderPill.svelte';
   import { barBadgeLook, barCornerLabel, type BarBadge } from '../../player/ordering/logic/corner.ts';
   import { PILL_EVENTS, type PillEvent } from '../../player/ordering/logic/pill-alerts.ts';
@@ -113,7 +114,6 @@
       <CornerButton {...PLAYER_CORNERS.bar} badge={barBadgeLook(shown)} aria-label={barCornerLabel(shown)} />
       {#if pillShown}
         <OrderPill
-          layer="home"
           view={pillShown.view}
           news={alertOn ? pillShown.news : null}
           {more}
@@ -148,8 +148,8 @@
     </div>
     <p class="ds-gallery__note">
       The corner's name: «{barCornerLabel(shown)}». The pill sits in «+ Cartró»'s slot and takes its place while an order
-      is live, and stays over the drawers: the line's sticker on its paper disc, the status word in the middle (it steps
-      down from 15 to 11 px to fit: this box is a 360 px phone), the number in Londrina, on a solid fill in the moment's
+      is live, on the home only (a drawer covers it, and closing finds it where it was): the line's sticker on its paper disc, the status word in the middle (it steps
+      down from 15 to 11 px to fit: this box is a 360 or 390 px phone's bottom with the home's 14rem corners), the number in Londrina, on a solid fill in the moment's
       colour (orange to pay and while made, green once ready, slate when cancelled) that pans R3's stripes while the bar
       works on it (being made, ready to bring, on its way), as wide and tall as the room between the corner discs (58 px
       tall; 144 px wide at 360). An order's event opens the alert: the same shape grows above the corners
@@ -159,6 +159,14 @@
       beams behind it and puffs confetti every 4 s (order-pill-beams). The rest is news: it folds back after 3 s
       (order-pill-fold, 260 ms). ▶ plays an event's effect (order-pill-beat: confetti, a pop or a shake, a shine).
     </p>
+  </div>
+
+  <h3>The drawers' order banner: information, not a button</h3>
+  <div class="ds-gallery__grid">
+    {#snippet bn()}
+      <OrderBanner banner={{ view: pill('readyPickup', { part: true }), title: 'Comanda 23 · Llest: Birra', sub: 'Passa a la barra i digues el 23', link: 'Veure la comanda 23' }} onopen={() => undefined} />
+    {/snippet}
+    {@render cell('OrderBanner in a drawer’s banner slot (an order ready while a drawer covers the home and its pill): flat (no 3D edge, no press), a green leading edge, the sticker on its disc, and «Veure ›» as its only action', bn)}
   </div>
 
   <h3>Ordering's button presets (ORDER)</h3>

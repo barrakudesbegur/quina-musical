@@ -1,11 +1,12 @@
-// The home's live order pill, on the home and over the drawers (apps/player/ordering/UX.md § 5.2; the user, 3 Dec: "think of
+// The home's live order pill and the drawers' banner (apps/player/ordering/UX.md § 5.2; the user, 3 Dec: "think of
 // this as apple does with the dynamic island and live activities"), on the cloud's player with a Game at its doors and
 // two cards, at 360 × 780 (and the pill at 412): «+ Cartró» with no order, the Info corner's clock; the pill taking its
 // slot, compact for being made, a pickup part ready, a delivery part on its way; a pickup part ready's alert growing
 // above the corners and staying open until it's tapped (the user, 3 Dec), a station's «not yet» opening for 3 s and
 // folding back (a slowed frame sequence of each); two orders and «+1»; the ✓ when handed over, then «+ Cartró» back;
-// the pill staying over the bar drawer, compact, and a tap on it opening that order (looking ends its alert; the user,
-// 4 Dec: "The pill showuld not hide when a drawer is opened"); the corner's badge with only the
+// a tap on it opening that order out of the bottom's centre, the drawer covering the pill, which is where it was on the
+// close (the user, 4 Dec: "i want the drawer to cover (so it becomes hidden) the order pill"); the bar drawer's flat
+// banner with «Veure ›» (looking at the order ends its alert); the corner's badge with only the
 // cart's count. No layout shift: a
 // PerformanceObserver ('layout-shift') watches the whole visit, and no shift may come from the pill, «+ Cartró» or the
 // card hint. Screenshots: `ORDERING_E2E_PILL_SHOTS` (else the run's shots folder), `b2-` names.
@@ -126,7 +127,7 @@ async function frames(page: Page, name: string, animMs: readonly number[]): Prom
   }
 }
 
-test('the pill between the corners: «+ Cartró» with no order, then each moment, the alert, «+1», the ✓, over a drawer, the badge', async ({ browser }) => {
+test('the pill between the corners: «+ Cartró» with no order, then each moment, the alert, «+1», the ✓, the banner, the badge', async ({ browser }) => {
   // ---- no order: «+ Cartró» in its slot, the corner with no badge ----------------------------------------------
   {
     const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -193,13 +194,13 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
   await expect(pill(page)).toHaveAttribute('data-sticky', 'true');
   await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
-  // A tap opens the order (it's seen: the alert ends); the pill stays over the drawer, compact (4 Dec).
+  // A tap opens the order out of the pill (it's seen: the alert ends). The drawer covers the pill: it stays on the home,
+  // under the drawer's modal sheet, as it was (no hide, no motion of its own).
   await pill(page).click();
   await expect(page.locator('.drawer--bar .sheet__title')).toHaveText(`Comanda ${n}`);
   await expect(page.locator('.drawer--bar[data-origin="center"]'), 'the drawer grows out of the pill, not the corner').toHaveCount(1);
-  await expect(pill(page)).toBeVisible();
-  await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u);
-  await expect(pill(page)).not.toHaveAttribute('data-sticky', /.*/u);
+  await expect(pill(page)).toHaveCount(1);
+  expect(await pill(page).evaluate((el) => el.closest('dialog') === null), 'the pill is the home’s, never drawn in the drawer').toBe(true);
   await bar.step(placed.order.id, 'handed-over', { lineIds: [beerId] });
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
@@ -209,27 +210,32 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await expect(pill(page)).toHaveAttribute('data-moment', 'making');
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 5000 });
 
-  // The bar drawer on Menú: the bikini ready turns the pill over the drawer green, «A la barra!», ringing, compact;
-  // a tap on it opens that order.
+  // The bar drawer on Menú: the bikini ready shows as the drawer's flat banner, with «Veure ›»; the pill under the
+  // drawer keeps the look it had when the drawer opened, and its place.
+  const placeBefore = await pill(page).boundingBox();
   await page.getByTestId('corner-bar').click();
   await page.locator('#bar-tab-menu').click();
   await bar.step(placed.order.id, 'ready', { lineIds: [bikiniId] });
-  await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
-  await expect(pill(page)).toHaveAttribute('data-ringing', 'true');
-  await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u);
-  await expect(page.locator('[data-testid="order-pill-word"]:not([inert])'), 'the word now (the old one crossfades out, inert)').toHaveText('A la barra!');
-  await expect(page.getByTestId('order-news')).toHaveText(`Comanda ${n}. Llest: Bikini de pernil. Passa a la barra i digues ${theNumber(Number(n))}.`);
-  await shot(page, '06-pill-over-drawer', 700);
-  await pill(page).click();
+  const banner = page.locator('.drawer--bar .sheet__banner [data-testid="order-banner"]');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText(`Comanda ${n} · Llest: Bikini de pernil`);
+  await expect(banner).toContainText(`Passa a la barra i digues ${theNumber(Number(n))}`);
+  await expect(banner.getByRole('button')).toHaveAccessibleName(`Veure la comanda ${n}`);
+  await expect(banner.getByRole('button')).toHaveCount(1);
+  await expect(pill(page), 'under the drawer, the pill waits with its look').toHaveAttribute('data-moment', 'making');
+  await shot(page, '06-drawer-banner', 700);
+  await banner.getByRole('button').click();
   await expect(page.locator('.drawer--bar .sheet__title')).toHaveText(`Comanda ${n}`);
-  await expect(pill(page)).not.toHaveAttribute('data-ringing', /.*/u);
+  await expect(page.locator('.drawer--bar .sheet__banner')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
   // The drawer has left the app's stack too (its slide is over): the pill is the home's again.
   await expect(page.locator('.player')).toHaveAttribute('data-drawers', '0');
-  // Its page seen: no alert waits on the home.
+  // Its page seen: no alert waits on the home; the pill is where it was, its new moment on it.
   await expect(pill(page)).toHaveAttribute('data-moment', 'readyPickup');
+  // (Its new moment's beat, a pop, plays as the home shows again: the box settles back to where it was.)
+  await expect.poll(() => pill(page).boundingBox(), { message: 'the pill hasn’t moved under the drawer' }).toEqual(placeBefore);
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u);
   await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. Llest: Bikini de pernil. Ja tens: Estrella. Passa a la barra i digues ${theNumber(Number(n))}. Obre-la.`);
   await shot(page, '04-compact-part-ready-pickup', 400);

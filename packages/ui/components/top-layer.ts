@@ -4,18 +4,12 @@
 
 /**
  * Waits until the element's running transitions and animations (its subtree's too) have finished, at most `maxMs`. Not
- * a looping one (it never finishes), nor one inside a popover the element holds (it draws in the top layer, apart from
- * the element's own motion): the order pill floating over a drawer pans its stripes and plays its beats there, and with
- * them a drawer's close waited up to the whole `maxMs` before the app heard of it (4 Dec, the ordering e2e).
+ * a looping one: it never finishes, and a drawer's close would wait the whole `maxMs` before the app heard of it.
  */
 export async function settled(element: Element, maxMs = 800): Promise<void> {
   // The closing styles were just set: read them, so their transitions exist before they are listed.
   getComputedStyle(element).translate;
-  const running = element.getAnimations({ subtree: true }).filter((animation) => {
-    const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
-    const floating = target?.closest('[popover]');
-    return Number.isFinite(animation.effect?.getComputedTiming().endTime ?? 0) && (floating === null || floating === undefined || floating === element);
-  });
+  const running = element.getAnimations({ subtree: true }).filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime ?? 0));
   if (!running.length) return;
   await Promise.race([Promise.allSettled(running.map((a) => a.finished)), new Promise((r) => setTimeout(r, maxMs))]);
 }

@@ -23,8 +23,8 @@
 
   let { app }: { app: PlayerApp } = $props();
   const canAdd = $derived(app.data.cards.length > 0 && app.data.cards.length < PLAYER_CONFIG.maxCards);
-  /** The live order pill holds the slot. */
-  const pillLive = $derived(app.livePill !== null);
+  /** The live order pill holds the slot (the home's: as it was while a drawer covers it). */
+  const pillLive = $derived(app.homePill !== null);
   const addShare = $derived(pillLive ? 0 : homeUi.addShare);
   const hint = $derived(app.drawers.length ? null : homeUi.hint);
   const hintCard = $derived(hint ? app.data.cards.find((c) => c.id === hint.cardId) : undefined);

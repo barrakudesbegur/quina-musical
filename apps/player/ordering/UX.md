@@ -966,7 +966,11 @@ stripes, no ring); "the slight white shade on the bottom of the pill takes space
 element should not be part of the layout" (the content centred on the whole face); "when i tap it, the animation to open
 the order drawer should not be the same as when i tap the corner button … it should come from the bottom center"
 (`drawer-open` out of the bottom's centre); "The pill showuld not hide when a drawer is opened. it should stay there and
-keep updating" (over the drawers; the drawers' banner went with it); "thepill should slide up from the bottom of the
+keep updating", made clear the same evening: "i literally meant that when a drawer opened the pill did a hide
+animation. what i did not mean is that i wanted the pill to overlap the draewer. i want the drawer to cover (so it
+becomes hidden) the order pill. so the pill is in the same place when i open the drawer and when i close it (exept if
+it expanded, or finished fo course)" (the pill stays on the home under the drawers, with no motion; the drawers' banner
+of 3 Dec is back); "thepill should slide up from the bottom of the
 screen. and to hide, same, slide under it. use a elastic easing" (`order-pill-in`, `-out`); "when order changes state …
 we should have joyful ,and meaningful animations. also using particles or light beams (like the quina celebration bg)
 … (the effect should end automatically if user is not required to do an action)" (`order-pill-beat`, `-beams`).
@@ -995,11 +999,13 @@ disc and 0.5rem, at most 12rem):
 The sticker's disc is 44 px (the sticker 33 px; it was 32 and 25), 2 px inside the face all round; the number is
 Londrina at 1.625rem and the glyph 1.125rem, at the face's end. It
 shows while any order is open (awaiting payment, placed, ready, on its way) or has just ended (the ✓ for 3 s, a cancel
-for 60 s), **and over every drawer, in the same place** (4 Dec): the top drawer draws it inside its modal sheet as a
-manual popover (the top layer, over the sheet, still taking taps; iOS before 18.3, which has no popover, draws it fixed
-against the sheet's box, which reaches the screen's bottom edge: the same place), compact, and the sheet keeps its
-bottom clear for it (`--sheet-floor`: the last row scrolls up above it, a footer's buttons sit over it). The drawers'
-banner of 3 Dec is gone: the pill says it. «+ Cartró» fades away as the pill rises and comes back as it goes (`add-card-float`); the card hint («↓» to the
+for 60 s), **on the home only, under the drawers** (the user, 4 Dec: "i want the drawer to cover (so it becomes hidden)
+the order pill"): a drawer opening covers it with no motion of the pill's (no hide), and closing finds it in the same
+place and the same state. While a drawer covers the home the pill keeps the look it had when the first drawer came
+(`logic/pill.ts coverPill`, the app's `homePill`); what changed meanwhile (a new order's pill, an alert, its end) plays
+with its own transition once the home shows again (`order-pill-in`, `-grow`, `-step`, `-out`), and its beams and confetti
+puffs wait too. An order ready while a drawer is open says it in **the drawers' banner** (below). «+ Cartró» follows the
+pill the home shows and fades away as the pill rises and comes back as it goes (`add-card-float`); the card hint («↓» to the
 card holding the song) sits above whichever is in the slot.
 
 **Compact: a graphic, a word and one value** (4 Dec). Leading, the line's **sticker** (the menu's own art, the line the
@@ -1055,22 +1061,34 @@ pop, shine, then the ✓; back to being made, the bar's cancel, an expiry: a sha
   alert's sentence and the action: «Comanda 23. Llest: Estrella. Passa a la barra i digues el 23. Toca per veure-la.»
   (with more waiting: «… Hi ha un altre avís. Toca per veure-la.»). «+1»: «Una comanda més. Obre Comandes.»
 
-**The alert: the same shape, grown** (on the home; over a drawer the pill stays compact, its word, beat, sound and
-buzz saying it). Each event of an order (`logic/pill-alerts.ts`) opens it, of two kinds (§ 5.3):
+**The alert: the same shape, grown** (on the home; under a drawer it waits, the drawer's banner saying a ready one). Each event of an order (`logic/pill-alerts.ts`) opens it, of two kinds (§ 5.3):
 **attention** (a pickup ready, whole or a part; the bar's cancel or rejection) stays open until the player looks;
 **info** (the rest) folds back after **3 s**. Placed and paid change silently (their own screens say them); the whole
 handover is its ✓. The pill grows **upwards above the corner discs** (its bottom 0.5rem over their tops, so the corners
 stay visible and tappable) to the column's width less its 1rem insets (328 px at 360) and 84 px tall: the sticker
 47 px on its 64 px disc in its ring (5 px inside the face all round), the headline and the sub-line, the number and
 glyph at its end. A tap opens the order. Info: a scroll of the home or a drawer opening folds it at once. Attention: a
-scroll leaves it open; over a drawer it stays compact, ringing, and it's open again on the home until they look. It waits for § 5.4's quiet window (at most 4 s), and while it waits the pill keeps its last look, so the green,
+scroll leaves it open; under a drawer it waits (the drawer's banner says a ready one) and it's open again on the home
+until they look; an info alert that comes while a drawer is open waits for the home (played if the drawers go within
+1.5 s, as they were leaving). It waits for § 5.4's quiet window (at most 4 s), and while it waits the pill keeps its last look, so the green,
 the alert, the sound and the buzz land as one beat.
+
+**The drawers' banner: information, not a button** (the user's 3 Dec choice, back on 4 Dec with the pill under the
+drawers). With any drawer open (Info, Ajustos, the pad, the bar drawer on another page), an order ready or on its way
+that the player hasn't opened since shows at the top of the top drawer, under its title (the Sheet's `banner` slot; it
+slides down out of the title bar). It's flat, a Notice's look: the green tint, an outline in the dark green, a 4 px green
+leading edge, no 3D edge and no press. The line's sticker (40 px) on its disc, «Comanda 23 · Llest: Estrella», the
+sub-line in the dark green, and **«Veure ›»** at its end as its only action (named «Veure la comanda 23»), which closes
+the drawers over it and opens the bar drawer on that order. The banner itself takes no taps and no focus and isn't a
+live region (the status region speaks). It **never mounts for the order on screen** (`store.viewing`), so a ready or
+taken step never pushes that page down. It goes once that order's page has been opened (`seen`), and comes back only for
+a part newly ready, never for one already seen.
 
 **Looking is acknowledging.** An attention alert ends, its sound and buzz stop at once and the pill folds, when the
 player sees the order: a tap on the pill (it opens the order), that order's page in the bar drawer (the drawers'
-pill itself, a push), or Comandes's list (it shows every order: the «Barra» corner opens Comandes while an alert
+banner's «Veure ›», a push), or Comandes's list (it shows every order: the «Barra» corner opens Comandes while an alert
 waits, also for a cancelled order, which leaves no order open). The bar drawer on Menú, the Cistella or a product page
-isn't looking (the pill is there; the alert keeps ringing). It also **ends by itself** when the order stops asking,
+isn't looking (the banner is there; the alert keeps ringing). It also **ends by itself** when the order stops asking,
 read from the order as it is (`stillAsks`: the handover kind and the lines' stages, never the event's name): a member
 takes the ready lines to the player, a member turns the pickup into a delivery (comandes's `order.handover_changed`,
 D497), it's handed over, cancelled, or a station undoes «ready». The new state then opens as info («De camí: Estrella»;
@@ -1113,14 +1131,16 @@ width is the slot's (or its content's, with «+1»), the alert's is the column's
 
 | Animation | Trigger | What moves | Timing · easing | Sound · haptic | Reduced motion |
 |---|---|---|---|---|---|
-| `order-pill-in` | An order becomes live (placed, or the app opens with one) | The pill rises from just under the screen's bottom edge to its place on the bounce spring (about 11 % past it and back); nothing inside it moves; «+ Cartró» fades away under it (`add-card-float` out); «+1» and the beams rise with it. Moving between the home and a drawer never rises again | 600 ms `--ease-bounce` | None (the tap that ordered has its own) | It fades in, 160 ms |
+| `order-pill-in` | An order becomes live (placed, or the app opens with one) | The pill rises from just under the screen's bottom edge to its place on the bounce spring (about 11 % past it and back); nothing inside it moves; «+ Cartró» fades away under it (`add-card-float` out); «+1» and the beams rise with it. A drawer opening over it and closing never makes it rise again; an order that goes live under a drawer rises once the home shows | 600 ms `--ease-bounce` | None (the tap that ordered has its own) | It fades in, 160 ms |
 | `order-pill-grow` | An order's event (§ 5.3), after § 5.4's quiet | The one shape resizes: width and height to the alert's, `translate` lifting it above the corners; the disc scales 44 → 64 px (the sticker 33 → 47 px) and moves from its 2 px inset to its 5 px one; the number and glyph slide to the end and down to the middle; the words fade in after half the grow; «+1» fades out. For a pickup the bell rings once as it lands (±14°, ±12°, ±6°). With more alerts waiting, their «+1» pops onto the sticker (scale 0 → 1) as it lands | 380 ms on `--pill-spring` (a gentle spring, about 3 % past the end); words 180 ms `--ease-out` at +190 ms; bell 520 ms at +380 ms; «+1» 280 ms `--ease-bounce` at +380 ms | The event's own (§ 5.3's table) | No resize in motion: the pill fades in at its new size (160 ms); the sound and the buzz stay; the «+1» is just there |
 | `order-pill-ringing` | An attention alert open and still repeating its sound (§ 5.3) | A soft halo leaves the sticker's disc: a 3 px ring in the fill's contrast colour, scale 1 → 1.16 as it fades 0.85 → 0, inside the alert's face; nothing else moves, no layout | 1.6 s `--ease-out`, looping, from the end of the grow until the player looks or the repeats end (5 min) | The repeats' (§ 5.3), not tied to the loop | None: the ring stays still (the alert stays open and the sound and buzz still repeat) |
 | `order-pill-fold` | Info: 3 s after the grow; a scroll of the home; a drawer opening. Attention: the player looks, or the order stops asking | The words fade out first, then the reverse of the grow, no overshoot; «+1» fades back. A compact width that changes («+1» coming or going) moves the same way | Words 80 ms linear; then 260 ms `--ease-out` | None (looking stops the sound at once) | It fades in at the compact size (160 ms) |
 | `order-pill-step` | A compact change: being made → part ready, ready → on its way, the handover, a lead order swapped | The fill crossfades and its stripes fade in or out (`order-pill-stripes`); the word lifts out as the new one rises in (`order-pill-word`); the solid ✓ or ✕ disc stamps in, in the sticker's place (scale 2 → 1 from −12°; no see-through layer: the user, 4 Dec, "i dont like how it looks because it has transparency"); each event plays its beat (`order-pill-beat`: confetti, a pop or a shake, a shine) | Fill and stripes 300 ms; word 160 + 220 ms; stamp 260 ms `--ease-bounce` | The event's own (§ 5.3) | The colours and the word still change (a 160 ms crossfade); no beat |
 | `order-pill-out` | No order live (3 s after the ✓, 60 s after a cancel, or opened) | A small lift, then it drops under the screen's bottom edge (back-in); «+ Cartró» rises back (`add-card-float`) | 360 ms | None | It fades out, 160 ms |
 | `order-pill-press` | A finger on the pill or «+1» | It sinks onto its drop (`translateY` drop − 1 px), its 3D edge thins to a third, then springs back | 80 ms down `--ease-out`; 240 ms up `--ease-bounce` | The `floating` touch sound; Android's press 10 ms | No travel; the pressed look still shows |
-| `order-pill-beams` | A pickup ready waits for the player | The gold light beams (G3 rays) turn behind the pill, a puff of confetti every 4 s, until they look | One turn per 24 s, linear | The alert's repeats | None |
+| `order-pill-beams` | A pickup ready waits for the player | The gold light beams (G3 rays) turn behind the pill, a puff of confetti every 4 s, until they look; not while a drawer covers the home | One turn per 24 s, linear | The alert's repeats | None |
+| Under a drawer | A drawer opens over the home | Nothing: the drawer covers the pill (no hide, no sink); on the close it's where it was, and what changed meanwhile plays then (the rows above) | — | — | — |
+| Banner in | An order ready while a drawer is open | It slides down out of the drawer's title bar into the `banner` slot | 360 ms `--ease-bounce`; out 220 ms `--ease-in` (`tuckUp`) | The moment's own (above) | It fades in and out, 160 ms |
 
 ### 5.3 Events: attention or info, each with its own sound and buzz
 
@@ -1527,7 +1547,7 @@ adds **cues** (synthesised, no new recording) and reuses the **touch classes** a
   - refusals and payment errors are a Notice with `role="alert"`;
   - the live order pill's alerts are spoken by one visually hidden `role="status"` paragraph in the app's markup from
     the start (polite, never moving focus): «Comanda 23. Llest: Estrella. Passa a la barra i digues el 23.» (§ 5.2),
-    once per event (an attention alert's repeats say nothing). An attention
+    once per event (an attention alert's repeats say nothing); the drawers' banner isn't a live region. An attention
     alert never takes the focus either: the pill's name says what a tap does («… Toca per veure-la.»).
 - **Names:** the «+» is «Afegir Cervesa»; the stepper's buttons «Treure Cervesa» / «Afegir Cervesa», its value
   an `<output>` («2 a la cistella»); the cart bar «Cistella: 3 coses, 14,00 €. Obre-la»; the corner «Barra», with the
@@ -1793,6 +1813,8 @@ label, `{x}` an amount.
 | `pillName(parts)` | {parts, joined by «. »}. Obre-la. | The pill's accessible name |
 | `pillSentence(parts)` | {parts, joined by «. »}. | The status region's sentence |
 | `pillMore(c)` | Una comanda més. Obre Comandes. · {c} comandes més. Obre Comandes. | The «+1» disc's name |
+| `bannerTitle(title, headline)` | {title} · {headline} | The drawers' banner's first line («Comanda 23 · Llest: Estrella») |
+| `bannerSeeShort`, `bannerSee(n)`, `bannerSeePending` | Veure › · Veure la comanda {n} · Veure la comanda | The banner's link and its name |
 | `pillWordToPay` … `pillWordExpired` | Per pagar · En marxa · A la barra! · A punt · De camí · Gaudeix! · Cancel·lada · Caducada | The compact pill's status word, per moment (§ 5.2) |
 | `notify` | Avisa'm quan sigui llesta | The push row |
 | `notifySub` | Amb una notificació, encara que tanquis l'app | Its sub |
