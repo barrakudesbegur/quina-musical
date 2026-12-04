@@ -17,7 +17,7 @@
   import { CA } from '../i18n/ca.ts';
   import { imageSources } from '../data/media.ts';
   import SponsorSticker from './SponsorSticker.svelte';
-  import { logoStickers, uploadScale, type LogoSticker } from './logo-sticker.ts';
+  import { logoStickers, readSticker, uploadScale, type LogoSticker } from './logo-sticker.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
   import { PHONE_STICKERS, phoneStickerSize } from './sticker-zoom.ts';
   import './sponsors.css';
@@ -35,12 +35,20 @@
 
   const uid = $props.id();
   const NAME = 'sponsor-logo';
-  let stickers = $state<(LogoSticker | null)[] | null>(null);
+  /** The files read since this list mounted, in order. */
+  let loaded = $state<(LogoSticker | null)[] | null>(null);
+  /** Every sponsor's file once all are read: since mount, else already by the page (a list mounted again draws them in
+   * its first frame); null until then (the list waits, so the stickers never jump from name plates to files). */
+  const stickers = $derived.by((): (LogoSticker | null)[] | null => {
+    if (loaded) return loaded;
+    const known = sponsors.map((s) => (s.logo ? readSticker(s.logo) : null));
+    return known.every((k) => k !== undefined) ? known.map((k) => k ?? null) : null;
+  });
   $effect(() => {
     const list = sponsors;
     let live = true;
     void logoStickers(list.map((s) => s.logo)).then((all) => {
-      if (live) stickers = all;
+      if (live) loaded = all;
     });
     return () => {
       live = false;

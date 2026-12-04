@@ -5,6 +5,7 @@
   // Quina's bundles (the Desgraciat round's one), or, on a locked round, «Premis sorpresa» and the night's sponsors as
   // big logos (the user: larger, and the drawer scrolls). It opens on the round Horari asked for, else the round in
   // focus. A step turns the page towards the arrow pressed (ANIMATIONS.md `prizes-step`).
+  import { tick } from 'svelte';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
@@ -32,15 +33,25 @@
   /** The side the last step came from (prizes-step); none when the page changes by itself or on opening. */
   let from: 'left' | 'right' | null = $state(null);
   let root: HTMLElement | undefined = $state();
+  let sponsorsBox: HTMLElement | undefined = $state();
 
-  function step(by: -1 | 1): void {
+  async function step(by: -1 | 1): Promise<void> {
     if (shown === null) return;
     const to = stepRound(rounds, shown, by);
     if (to === null) return;
+    const kept = sponsorsBox;
     from = by < 0 ? 'left' : 'right';
     picked = to;
     // The new page starts at its top, the selector still stuck above it.
     root?.closest('.sheet__body')?.scrollTo({ top: 0 });
+    // The sponsors' list stayed (a locked round after a locked round): it turns with the new page, its step played again.
+    await tick();
+    if (kept && kept === sponsorsBox) {
+      for (const turn of kept.getAnimations()) {
+        turn.currentTime = 0;
+        turn.play();
+      }
+    }
   }
 </script>
 
@@ -49,7 +60,7 @@
     <p class="prizes__empty">{S.noPlan}</p>
   {:else}
     <nav class="prizes__pager" aria-label={S.prizesRounds}>
-      <IconButton {...PLAYER_ICONS.prizesPrev} label={S.prizesPrev(nameOf(prev))} disabled={prev === null} onclick={() => step(-1)} />
+      <IconButton {...PLAYER_ICONS.prizesPrev} label={S.prizesPrev(nameOf(prev))} disabled={prev === null} onclick={() => void step(-1)} />
       <p class="prizes__round" aria-live="polite" data-kind={page.kind}>
         <RoundMark kind={page.kind} />
         <span class="prizes__name">{nameOf(page.number)}</span>
@@ -63,7 +74,7 @@
           <span class="prizes__lock"><Icon name="lock" /><span class="visually-hidden">{S.prizesSecretName}</span></span>
         {/if}
       </p>
-      <IconButton {...PLAYER_ICONS.prizesNext} label={S.prizesNext(nameOf(next))} disabled={next === null} onclick={() => step(1)} />
+      <IconButton {...PLAYER_ICONS.prizesNext} label={S.prizesNext(nameOf(next))} disabled={next === null} onclick={() => void step(1)} />
     </nav>
     {#key page.number}
       <div class="prizes__page" data-anim="prizes-step" data-from={from ?? undefined} data-locked={page.lockedUntil ? 'true' : undefined}>
@@ -77,10 +88,6 @@
               <PrizeBundle {line} mine={app.data.cards} locked />
             {/each}
           </div>
-          {#if sponsors.length}
-            <h3 class="prizes__sponsors-title">{S.prizesSponsors}</h3>
-            <SponsorList {sponsors} label={S.prizesSponsors} />
-          {/if}
         {:else}
           {#each page.lines as line (line.kind)}
             <PrizeBundle {line} mine={app.data.cards} />
@@ -88,5 +95,13 @@
         {/if}
       </div>
     {/key}
+    <!-- The night's sponsors under every locked round: one list, kept from a locked round to the next (laying 77
+         stickers out again was most of a step's work), turning with the page. -->
+    {#if page.lockedUntil && sponsors.length}
+      <div class="prizes__sponsors" data-anim="prizes-step" data-from={from ?? undefined} bind:this={sponsorsBox}>
+        <h3 class="prizes__sponsors-title">{S.prizesSponsors}</h3>
+        <SponsorList {sponsors} label={S.prizesSponsors} />
+      </div>
+    {/if}
   {/if}
 </section>

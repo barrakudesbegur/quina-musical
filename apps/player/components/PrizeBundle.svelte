@@ -10,7 +10,7 @@
   import type { ChipColor } from '../../../packages/ui/components/control-types.ts';
   import SponsorSticker from '../../../packages/ui/components/SponsorSticker.svelte';
   import TitleRule from '../../../packages/ui/components/TitleRule.svelte';
-  import { logoStickers, uploadScale, type LogoSticker } from '../../../packages/ui/components/logo-sticker.ts';
+  import { logoStickers, readSticker, uploadScale, type LogoSticker } from '../../../packages/ui/components/logo-sticker.ts';
   import { PHONE_STICKERS, phoneStickerSize, prizeBadge } from '../../../packages/ui/components/sticker-zoom.ts';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
   import { PRIZE_COLOR } from '../../../packages/ui/recipes/prizes.ts';
@@ -23,20 +23,23 @@
   let { line, mine = [], locked = false }: { line: PrizeLine; mine?: readonly SavedCard[]; locked?: boolean } = $props();
   const own = $derived(mine.filter((c) => line.ownCardIds.includes(c.id)));
   const uid = $props.id();
-  /** The sponsors' sticker files, read for their natural size (by path). */
-  let stickers = $state<ReadonlyMap<string, LogoSticker | null>>(new Map());
+  const paths = $derived([...new Set(line.items.flatMap((p) => (p.logo ? [p.logo] : [])))]);
+  /** The sponsors' sticker files read since this bundle mounted (by path), for their natural size. */
+  let loaded = $state<ReadonlyMap<string, LogoSticker | null>>(new Map());
   $effect(() => {
-    const paths = [...new Set(line.items.flatMap((p) => (p.logo ? [p.logo] : [])))];
+    const list = paths;
     let live = true;
-    void logoStickers(paths).then((all) => {
-      if (live) stickers = new Map(paths.map((p, i) => [p, all[i]]));
+    void logoStickers(list).then((all) => {
+      if (live) loaded = new Map(list.map((p, i) => [p, all[i]]));
     });
     return () => {
       live = false;
     };
   });
+  /** A sponsor's file: read since mount, else already read by the page (its first frame draws it), else none yet. */
+  const stickerOf = (path: string): LogoSticker | null => loaded.get(path) ?? readSticker(path) ?? null;
   /** The scale the files are at (1 as prepared; the upload's common factor). */
-  const scale = $derived(uploadScale([...stickers.values()]));
+  const scale = $derived(uploadScale(paths.map(stickerOf)));
   /** The kind's colour from the concepts (the Line gold, the Quina orange, the last one standing green). */
   const color = $derived.by((): ChipColor => {
     const c = PRIZE_COLOR[line.kind];
@@ -50,7 +53,7 @@
     {#if kind === 'club'}
       <img class="prize-bundle__club" src={BARRAKUDES_LOGO} alt="" width="71" height="71" decoding="async" />
     {:else}
-      {@const sticker = prize.logo ? (stickers.get(prize.logo) ?? null) : null}
+      {@const sticker = prize.logo ? stickerOf(prize.logo) : null}
       <!-- a file not read (yet, or at all) shows the name plate, never an empty space -->
       <SponsorSticker sponsor={{ name: prize.sponsor ?? '', logo: prize.logo }} {sticker} size={phoneStickerSize(sticker, scale, PHONE_STICKERS.rowMaxWidth)} />
     {/if}

@@ -30,15 +30,27 @@ export interface LogoSticker {
 const HULL_ALPHA = 128;
 
 const read = new Map<string, Promise<LogoSticker | null>>();
+/** The files read so far, as their promises settled. */
+const settled = new Map<string, LogoSticker | null>();
 
 /** A sponsor's sticker (`/media/<key>.png`, or a data URL while Admin edits), read once; null if it can't be read. */
 export function logoSticker(path: string): Promise<LogoSticker | null> {
   let job = read.get(path);
   if (!job) {
     job = load(path).catch(() => null);
+    void job.then((sticker) => settled.set(path, sticker));
     read.set(path, job);
   }
   return job;
+}
+
+/**
+ * A sticker already read, at once: the file, null if it couldn't be read, undefined while it hasn't been. A page that
+ * mounts again (the Premis drawer's every step) draws the files it already read in its first frame, instead of every
+ * sponsor's name plate fitted (fit-text.ts) and then swapped for its file a moment later.
+ */
+export function readSticker(path: string): LogoSticker | null | undefined {
+  return settled.get(path);
 }
 
 /** Every sponsor's sticker, in order (null for a sponsor without a logo, or one that can't be read). */

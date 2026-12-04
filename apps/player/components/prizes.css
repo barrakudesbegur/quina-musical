@@ -306,22 +306,30 @@
   justify-items: center;
 }
 
+/* Under the page (PrizesView keeps it from a locked round to the next), spaced as if it were part of it. */
+.prizes__sponsors {
+  display: grid;
+  gap: var(--space-5);
+  margin-block-start: calc(var(--space-5) - var(--space-4));
+}
+
 .prizes__sponsors-title {
   margin: var(--space-2) 0 calc(-1 * var(--space-2));
   text-align: center;
 }
 
 /* ---- prizes-step: the page turns towards the arrow pressed ------------------------------------------------------- */
-.prizes__page[data-from] {
+.prizes__page[data-from],
+.prizes__sponsors[data-from] {
   animation: prizes-fade-in 160ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) .prizes__page[data-from='right'] {
+  :where(.player[data-motion='full']) :is(.prizes__page, .prizes__sponsors)[data-from='right'] {
     animation: prizes-step-right 220ms var(--ease-out) both;
   }
 
-  :where(.player[data-motion='full']) .prizes__page[data-from='left'] {
+  :where(.player[data-motion='full']) :is(.prizes__page, .prizes__sponsors)[data-from='left'] {
     animation: prizes-step-left 220ms var(--ease-out) both;
   }
 }
