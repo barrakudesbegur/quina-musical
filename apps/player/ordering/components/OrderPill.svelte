@@ -241,7 +241,9 @@
       if (untrack(() => expanded)) return;
       // The middle's room from the row (the middle itself goes when nothing fits): the row less its padding, the gap
       // and the number.
-      const middle = row.clientWidth - padStart - padEnd - parseFloat(style.columnGap || '0') - (number instanceof HTMLElement ? number.offsetWidth : 0);
+      const gap = parseFloat(style.columnGap);
+      const columnGap = Number.isNaN(gap) ? 0 : gap;
+      const middle = row.clientWidth - padStart - padEnd - columnGap - (number instanceof HTMLElement ? number.offsetWidth : 0);
       const withSticker = middle - (untrack(() => tight) ? stickerRoom : 0);
       const fits = (room: number): string | null => {
         for (const step of STEPS) {
