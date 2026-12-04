@@ -42,6 +42,8 @@
   import { moreLabel } from '../logic/pill.ts';
   import type { PlayedEvent } from '../pill.svelte.ts';
   import PillSticker from './PillSticker.svelte';
+  // G3's rays (the beams' look), with this component: the player loads no other particles.
+  import '../../../../packages/ui/components/particles.css';
 
   interface Props {
     /** Where it's drawn: the home (fixed, under the drawers), or over the top drawer (in its sheet, as a popover). */
@@ -350,7 +352,7 @@
   }
 
   /* The light beams behind a pickup waiting at the bar (the Quina celebration's rays, G3), turning slowly, centred on
-     the compact pill; they fade in and out with it. */
+     the pill (compact, or its alert); they fade in and out with it. */
   .order-pill__beams {
     --rays-strength: 34%;
     --rays-step: 9deg;
@@ -362,6 +364,11 @@
     width: 26rem;
     aspect-ratio: 1;
     translate: -50% -50%;
+  }
+
+  /* Over the alert, the beams centre on it (it's lifted above the corners). */
+  .order-pill[data-expanded] .order-pill__beams {
+    translate: -50% calc(-50% + (var(--pill-h-c) - var(--pill-h-x)) / 2 - var(--pill-rise));
   }
 
   /* The pill. Its box's top-left never moves (left 50 %, a fixed top: no layout shift); `translate` centres it (−50 %
@@ -739,8 +746,9 @@
       animation: order-pill-shine 700ms var(--ease-out) both;
     }
 
-    /* order-pill-beams: the rays turn, one turn in 24 s, while the pickup waits. */
+    /* order-pill-beams: the rays turn, one turn in 24 s, while the pickup waits; they follow the pill as it grows. */
     :global(.player[data-motion='full']) .order-pill__beams {
+      transition: translate var(--pill-grow) var(--pill-spring);
       animation: order-pill-beams 24s linear infinite;
     }
   }
