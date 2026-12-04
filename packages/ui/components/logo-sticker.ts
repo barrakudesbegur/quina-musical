@@ -5,13 +5,18 @@
 //
 // One fetch per sticker: the file is read the way the screens show it, a <picture> offering its JPEG XL first and the
 // PNG as the fallback (packages/ui/data/media.ts), and `src` is the one the browser chose (`currentSrc`), so the
-// screens' <img src> is served from the cache instead of fetching the other format too. What is read: its natural
-// size; (only for the collage, `stickerHull`) its outline's convex hull from the decoded image's own alpha (die-cut.ts
-// `alphaHull`); and (only for the phone's fixed zoom, `uploadScale`) the scale the files are at, as Admin infers the
-// plan's (sticker-sizing.ts planScale): the upload may shrink every file by one common factor (tools/edition logos.ts),
-// so a screen whose zoom is a fixed number works in the prepared files' units, natural size ÷ that scale, read from a few
-// files once per page. /media/ paths are same-origin on the cloud and on the relay, so a canvas may read them. Each file
-// once per page (memoised by its path).
+// screens' <img src> is served from the cache instead of fetching the other format too. Two depths of reading: a file
+// is *read* once it has loaded (`logoFile`: its natural size is known, nothing decoded yet), and *decoded* once its
+// pixels are ready to draw (`logoSticker`). The phone's lists lay a sticker out as soon as it is read and fade it in when
+// its own <img> has decoded (SponsorSticker, ANIMATIONS.md › logo-reveal): decoding 77 JPEG XL stickers takes about
+// 0.8 s of one decoder thread on a laptop, more on a phone, so waiting for all of them showed nothing until the last.
+// The projector's wall and credits pack every sticker at once, so they wait for every file decoded. What is read: its
+// natural size; (only for the collage, `stickerHull`) its outline's convex hull from the decoded image's own alpha
+// (die-cut.ts `alphaHull`); and (only for the phone's fixed zoom, `uploadScale`) the scale the files are at, as Admin
+// infers the plan's (sticker-sizing.ts planScale): the upload may shrink every file by one common factor (tools/edition
+// logos.ts), so a screen whose zoom is a fixed number works in the prepared files' units, natural size ÷ that scale,
+// read from a few files once per page. /media/ paths are same-origin on the cloud and on the relay, so a canvas may read
+// them. Each file once per page (memoised by its path).
 import { imageSources } from '../data/media.ts';
 import { alphaHull, type Point, type RgbaPixels } from './die-cut.ts';
 import { isSticker, medianScale, stickerScale } from './sticker-sizing.ts';
@@ -32,9 +37,13 @@ const HULL_ALPHA = 128;
 const read = new Map<string, Promise<LogoSticker | null>>();
 /** The files read so far, as their promises settled. */
 const settled = new Map<string, LogoSticker | null>();
+const decoded = new Map<string, Promise<LogoSticker | null>>();
 
-/** A sponsor's sticker (`/media/<key>.png`, or a data URL while Admin edits), read once; null if it can't be read. */
-export function logoSticker(path: string): Promise<LogoSticker | null> {
+/**
+ * A sponsor's sticker file (`/media/<key>.png`, or a data URL while Admin edits), read once: it resolves as soon as the
+ * file has loaded and its natural size is known, before it is decoded; null if it can't be read.
+ */
+export function logoFile(path: string): Promise<LogoSticker | null> {
   let job = read.get(path);
   if (!job) {
     job = load(path).catch(() => null);
@@ -44,16 +53,31 @@ export function logoSticker(path: string): Promise<LogoSticker | null> {
   return job;
 }
 
+/** A sponsor's sticker read and decoded, ready to draw at once (the projector's wall and credits); null if it can't be read. */
+export function logoSticker(path: string): Promise<LogoSticker | null> {
+  let job = decoded.get(path);
+  if (!job) {
+    job = logoFile(path).then((sticker) => (sticker ? sticker.image.decode().then(() => sticker, () => sticker) : null));
+    decoded.set(path, job);
+  }
+  return job;
+}
+
 /**
- * A sticker already read, at once: the file, null if it couldn't be read, undefined while it hasn't been. A page that
- * mounts again (the Premis drawer's every step) draws the files it already read in its first frame, instead of every
- * sponsor's name plate fitted (fit-text.ts) and then swapped for its file a moment later.
+ * A sticker file already read, at once: the file, null if it couldn't be read, undefined while it hasn't been. A list
+ * that mounts again (the Premis drawer's every step, the Break page after Premis) lays out the files it already read in
+ * its first frame, instead of waiting a frame for promises it already holds.
  */
 export function readSticker(path: string): LogoSticker | null | undefined {
   return settled.get(path);
 }
 
-/** Every sponsor's sticker, in order (null for a sponsor without a logo, or one that can't be read). */
+/** Every sponsor's sticker file read, in order (null for a sponsor without a logo, or one that can't be read). */
+export function logoFiles(paths: readonly (string | null)[]): Promise<(LogoSticker | null)[]> {
+  return Promise.all(paths.map((p) => (p ? logoFile(p) : Promise.resolve(null))));
+}
+
+/** Every sponsor's sticker read and decoded, in order (null for a sponsor without a logo, or one that can't be read). */
 export function logoStickers(paths: readonly (string | null)[]): Promise<(LogoSticker | null)[]> {
   return Promise.all(paths.map((p) => (p ? logoSticker(p) : Promise.resolve(null))));
 }
@@ -70,8 +94,11 @@ async function load(path: string): Promise<LogoSticker | null> {
     source.srcset = jxl;
     picture.append(source, img);
   }
-  img.src = src;
-  await img.decode();
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error(`can't read ${path}`));
+    img.src = src;
+  });
   const { naturalWidth: width, naturalHeight: height } = img;
   if (!width || !height) return null;
   return { src: img.currentSrc || src, width, height, image: img };
@@ -141,6 +168,17 @@ export function uploadScale(stickers: readonly (LogoSticker | null)[]): number {
     if (scale !== null) sampled.push(scale);
   }
   return medianScale(sampled);
+}
+
+/**
+ * The page's scale (uploadScale) once more files can no longer change it: its sample is complete, its reads are spent,
+ * or every file of `files` has been read (undefined: not yet); null until then. A list that lays its stickers out as
+ * they arrive waits for it, so no sticker changes size once it shows.
+ */
+export function finalUploadScale(files: readonly (LogoSticker | null | undefined)[]): number | null {
+  const scale = uploadScale(files.flatMap((f) => (f === undefined ? [] : [f])));
+  const done = sampled.length >= SCALE_SAMPLE || readCount >= SCALE_READS || files.every((f) => f !== undefined);
+  return done ? scale : null;
 }
 
 function scaleOf(sticker: LogoSticker): number | null {

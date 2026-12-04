@@ -157,6 +157,18 @@
   max-width: 100%;
 }
 
+/* logo-reveal (sponsor-reveal.ts): the last line laid out waits unseen, in its place, until it is full */
+.sponsor-list > li[data-held] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-motion='full']) .sponsor-list > li {
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+}
+
 /* layout row: one row that scrolls sideways (snapping to stickers, the next one peeking), so a long list never pushes
    the screen's own content down (the phone's Break and the end of the night, under the prizes). */
 .sponsor-list[data-layout='row'] {

@@ -452,6 +452,14 @@
     <div class="ds-s__phone">
       {#if listStickers}<SponsorList sponsors={listStickers} />{/if}
     </div>
+    <h3>While the files arrive (logo-reveal)</h3>
+    <p class="ds-prose">
+      The list shows lines from the top as soon as every sticker in a line has loaded (its size is its file’s), in plan order; the last line laid out waits
+      unseen in its place until it is full, so a centred line never re-centres once it shows. Each sticker’s box shows a quiet placeholder (8 % white, rounded)
+      until its own image has decoded, then the sticker fades in over it (220 ms; reduced motion: at once); one already decoded when it mounts shows at once,
+      as the stand-ins here do. Measured with 2026’s 77 stickers at 4× CPU on “Fast 4G”: the first sticker at 0.34 s instead of 2.8 s (the last still
+      arrives with the network, 2.8 s).
+    </p>
     <h3>layout: row</h3>
     <p class="ds-prose">The phone’s Break and the end of the night: one row that scrolls sideways, at the same zoom.</p>
     <div class="ds-s__phone">

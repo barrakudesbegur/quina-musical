@@ -8,7 +8,9 @@
   down). A sponsor without a file shows its name plate. A tap opens the sticker larger in a modal dialog with the
   sponsor's name; it grows out of its place and shrinks back into it on close (ANIMATIONS.md › logo-open: a
   same-document view transition; reduced motion fades). The dialog is native (showModal, Esc, back, a tap outside),
-  named by the sponsor's name.
+  named by the sponsor's name. While the files arrive (ANIMATIONS.md › logo-reveal; sponsor-reveal.ts) the list shows
+  its lines from the top as soon as every sticker in a line is read, each sticker's box at its own size with a quiet
+  placeholder until its file has decoded, then the sticker fades in (SponsorSticker); a shown line never moves.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -17,7 +19,8 @@
   import { CA } from '../i18n/ca.ts';
   import { imageSources } from '../data/media.ts';
   import SponsorSticker from './SponsorSticker.svelte';
-  import { logoStickers, readSticker, uploadScale, type LogoSticker } from './logo-sticker.ts';
+  import { finalUploadScale, logoFile, readSticker, type LogoSticker } from './logo-sticker.ts';
+  import { laidOut, shownOf } from './sponsor-reveal.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
   import { PHONE_STICKERS, phoneStickerSize } from './sticker-zoom.ts';
   import './sponsors.css';
@@ -35,28 +38,57 @@
 
   const uid = $props.id();
   const NAME = 'sponsor-logo';
-  /** The files read since this list mounted, in order. */
-  let loaded = $state<(LogoSticker | null)[] | null>(null);
-  /** Every sponsor's file once all are read: since mount, else already by the page (a list mounted again draws them in
-   * its first frame); null until then (the list waits, so the stickers never jump from name plates to files). */
-  const stickers = $derived.by((): (LogoSticker | null)[] | null => {
-    if (loaded) return loaded;
-    const known = sponsors.map((s) => (s.logo ? readSticker(s.logo) : null));
-    return known.every((k) => k !== undefined) ? known.map((k) => k ?? null) : null;
-  });
+  /** Bumped (once a frame at most) as files arrive: `files` reads them again. */
+  let arrivals = $state(0);
   $effect(() => {
     const list = sponsors;
     let live = true;
-    void logoStickers(list.map((s) => s.logo)).then((all) => {
-      if (live) loaded = all;
-    });
+    let frame = 0;
+    for (const s of list) {
+      if (!s.logo || readSticker(s.logo) !== undefined) continue;
+      void logoFile(s.logo).then(() => {
+        if (live && !frame)
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            arrivals++;
+          });
+      });
+    }
     return () => {
       live = false;
+      cancelAnimationFrame(frame);
     };
   });
-  /** The scale the files are at (1 as prepared; the upload's common factor). */
-  const scale = $derived(stickers ? uploadScale(stickers) : 1);
-  const sizeOf = (s: LogoSticker | null) => phoneStickerSize(s, scale, PHONE_STICKERS.flowMaxWidth);
+  /** Each sponsor's file as read: the file, null (no file, or it can't be read: its name plate), undefined (not yet).
+   * Files the page read before are there in the list's first frame (a list mounted again lays them out at once). */
+  const files = $derived.by((): (LogoSticker | null | undefined)[] => {
+    void arrivals;
+    return sponsors.map((s) => (s.logo ? readSticker(s.logo) : null));
+  });
+  /** The scale the files are at (1 as prepared; the upload's common factor), once later files can't change it. */
+  const scale = $derived(finalUploadScale(files));
+  /** How many sponsors, from the first, are laid out (sponsor-reveal.ts); none until the scale is known. */
+  const ready = $derived(scale === null ? 0 : laidOut(files.map((f) => f !== undefined)));
+  let listBox: HTMLUListElement | undefined = $state();
+  let width = $state(0);
+  /** How many of them show: all but the last line until the whole list is laid out (a row never wraps: all). */
+  let visible = $state(0);
+  $effect(() => {
+    const count = ready;
+    void width;
+    if (!listBox) return;
+    if (layout === 'row' || count >= sponsors.length) {
+      visible = count;
+      return;
+    }
+    // One read of the laid-out lines (after this frame's DOM writes), then the attributes are written.
+    const items = [...listBox.children].slice(0, count);
+    visible = shownOf(
+      items.map((li) => (li instanceof HTMLElement ? li.offsetTop + li.offsetHeight / 2 : 0)),
+      sponsors.length,
+    );
+  });
+  const sizeOf = (s: LogoSticker | null) => phoneStickerSize(s, scale ?? 1, PHONE_STICKERS.flowMaxWidth);
   let dialog: HTMLDialogElement | undefined = $state();
   /** The sponsor shown in the dialog, and which tile it came from. */
   let open: number | null = $state(null);
@@ -122,14 +154,12 @@
   }
 </script>
 
-<ul class="sponsor-list" data-layout={layout} aria-label={label}>
-  {#if stickers}
-    {#each sponsors as sponsor, i (`${sponsor.name}|${sponsor.logo}`)}
-      <li>
-        <SponsorSticker {sponsor} sticker={stickers[i] ?? null} size={sizeOf(stickers[i] ?? null)} label={CA.sponsors.show(sponsor.name)} onclick={() => show(i)} imgStyle={morph === 'tile' && open === i ? `view-transition-name: ${NAME}` : undefined} />
-      </li>
-    {/each}
-  {/if}
+<ul class="sponsor-list" data-layout={layout} aria-label={label} aria-busy={visible < sponsors.length || undefined} bind:this={listBox} bind:clientWidth={width}>
+  {#each sponsors.slice(0, ready) as sponsor, i (`${sponsor.name}|${sponsor.logo}`)}
+    <li data-held={i >= visible || undefined}>
+      <SponsorSticker {sponsor} sticker={files[i] ?? null} size={sizeOf(files[i] ?? null)} label={CA.sponsors.show(sponsor.name)} onclick={() => show(i)} imgStyle={morph === 'tile' && open === i ? `view-transition-name: ${NAME}` : undefined} />
+    </li>
+  {/each}
 </ul>
 
 <dialog

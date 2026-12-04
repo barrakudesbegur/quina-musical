@@ -10,7 +10,7 @@
   import type { ChipColor } from '../../../packages/ui/components/control-types.ts';
   import SponsorSticker from '../../../packages/ui/components/SponsorSticker.svelte';
   import TitleRule from '../../../packages/ui/components/TitleRule.svelte';
-  import { logoStickers, readSticker, uploadScale, type LogoSticker } from '../../../packages/ui/components/logo-sticker.ts';
+  import { logoFiles, readSticker, uploadScale, type LogoSticker } from '../../../packages/ui/components/logo-sticker.ts';
   import { PHONE_STICKERS, phoneStickerSize, prizeBadge } from '../../../packages/ui/components/sticker-zoom.ts';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
   import { PRIZE_COLOR } from '../../../packages/ui/recipes/prizes.ts';
@@ -29,7 +29,7 @@
   $effect(() => {
     const list = paths;
     let live = true;
-    void logoStickers(list).then((all) => {
+    void logoFiles(list).then((all) => {
       if (live) loaded = new Map(list.map((p, i) => [p, all[i]]));
     });
     return () => {

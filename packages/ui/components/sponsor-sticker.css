@@ -9,6 +9,9 @@
 :where(.sponsor-sticker) {
   --sponsor-sticker-drop: 4px;
   --sponsor-sticker-shadow: rgb(10 14 38 / 0.55);
+  /* logo-reveal: the quiet placeholder while its file decodes, and the fade that follows */
+  --sponsor-sticker-waiting: rgb(255 255 255 / 0.08);
+  --sponsor-sticker-reveal: var(--dur-base);
 }
 
 .sponsor-sticker {
@@ -43,6 +46,17 @@ button.sponsor-sticker:focus-visible {
   user-select: none;
 }
 
+/* logo-reveal: a file read but not yet decoded keeps its box at its size, a quiet tint in its place; the sticker shows
+   once its <img> has decoded. */
+.sponsor-sticker[data-waiting] {
+  border-radius: var(--radius-md);
+  background: var(--sponsor-sticker-waiting);
+}
+
+.sponsor-sticker__img:not([data-reveal]) {
+  opacity: 0;
+}
+
 /* A sponsor with no file yet: its name plate (board Mobil-Premis-Adhesius-Propostes: white, a thin ink edge, rounded),
    sized as a solid 1.6 : 1 sticker, up to three lines. */
 .sponsor-sticker__name {
@@ -73,13 +87,27 @@ button.sponsor-sticker:focus-visible {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where([data-density='console'], [data-motion='full']) button.sponsor-sticker {
-    transition: translate var(--dur-press-up) var(--ease-bounce);
+  /* the press, and logo-reveal's placeholder fading out under the sticker */
+  :where([data-density='console'], [data-motion='full']) .sponsor-sticker {
+    transition:
+      translate var(--dur-press-up) var(--ease-bounce),
+      background-color var(--sponsor-sticker-reveal) var(--ease-out);
   }
 
   :where([data-density='console'], [data-motion='full']) button.sponsor-sticker:active {
     translate: 0 calc(var(--sponsor-sticker-drop) - 1px);
     transition-duration: var(--dur-press);
+  }
+
+  /* logo-reveal: the sticker fades in over its placeholder, which fades out under it */
+  :where([data-density='console'], [data-motion='full']) .sponsor-sticker__img[data-reveal='fade'] {
+    animation: sponsor-sticker-reveal var(--sponsor-sticker-reveal) var(--ease-out) both;
+  }
+}
+
+@keyframes sponsor-sticker-reveal {
+  from {
+    opacity: 0;
   }
 }
 }
