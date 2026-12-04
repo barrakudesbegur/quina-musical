@@ -34,6 +34,7 @@
   /** A 3-minute Break before Quina 4 whose end is `endInMs` away (its ring emptied as much). */
   const quina4 = (endInMs: number): BreakView => ({
     round: { number: 4, kind: 'normal', name: 'Quina 4' },
+    intro: false,
     endAtMs: NOW + endInMs,
     sinceMs: NOW + endInMs - 3 * 60_000,
     price: NORMAL,
@@ -42,6 +43,7 @@
   });
   const ESPECIAL_PAGE: BreakView = {
     round: { number: 12, kind: 'special', name: 'Quina Especial' },
+    intro: false,
     endAtMs: NOW + 9 * 60_000,
     sinceMs: NOW - 60_000,
     price: ESPECIAL,
@@ -49,6 +51,16 @@
     resting: [card(123, 1, 'Àvia'), card(57, 2)],
   };
   const NO_CARDS: BreakView = { ...quina4(2 * 60_000), playing: [], resting: [] };
+  /** A later round's Intro (introLook 'break'): the presenters present the Quina del Desgraciat after its Break. */
+  const INTRO_PAGE: BreakView = {
+    round: { number: 5, kind: 'desgraciat', name: 'Quina del Desgraciat' },
+    intro: true,
+    endAtMs: null,
+    sinceMs: null,
+    price: NORMAL,
+    playing: [card(123, 1, 'Àvia'), card(57, 2)],
+    resting: [card(412, 3)],
+  };
 </script>
 
 <section class="ds-gallery__section" aria-labelledby="break-page">
@@ -59,7 +71,8 @@
     cyan Ring (E1), its arc emptying from the Break’s start to its end, with the minutes left, whole and rounded up as the projector’s and the console’s («Ara» at the end), «Següent»,
     the coming round’s name in Londrina and when it should start; the coming round’s card (D3 · MiniCard) and its price (E6 ·
     PriceTag), as the projector’s Break; the phone’s cards folded in a native disclosure (how many play; opened, which play and
-    which don’t, as headers); the sponsors’ stickers (G4 · SponsorList, the centred flow). Nothing about the prizes.
+    which don’t, as headers); the sponsors’ stickers (G4 · SponsorList, the centred flow). Nothing about the prizes. The page stays
+    through a later round’s Intro, titled with that round instead of «Descans», with no countdown card.
   </p>
   <div class="ds-gallery__grid ds-gallery__grid--break">
     {#snippet b1()}<div class="ds-break" style:--column="358px"><BreakPage page={quina4(150_000)} nowMs={NOW} sponsors={SPONSORS} onscan={noop} onwrite={noop} /></div>{/snippet}
@@ -72,6 +85,8 @@
     {@render cell('before the Quina Especial, 9 of a 10-minute Break left, in a 360 px phone’s column: the especial card with its star, its fixed price; the cards opened', b4)}
     {#snippet b5()}<div class="ds-break" style:--column="358px"><BreakPage page={NO_CARDS} nowMs={NOW} sponsors={SPONSORS} onscan={noop} onwrite={noop} /></div>{/snippet}
     {@render cell('no cards: the home’s empty state (D290) in the cards’ place', b5)}
+    {#snippet b6()}<div class="ds-break" style:--column="328px"><BreakPage page={INTRO_PAGE} nowMs={NOW} sponsors={SPONSORS} onscan={noop} onwrite={noop} /></div>{/snippet}
+    {@render cell('a later round’s Intro, in a 360 px phone’s column: the same page titled with the round introduced, not «Descans», and no countdown card (the header, not drawn here, says «Parlen els presentadors»)', b6)}
   </div>
 </section>
 

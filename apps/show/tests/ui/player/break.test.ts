@@ -68,6 +68,7 @@ test('only in a Break: every other scene keeps the home (Historial | Cartrons)',
 test('the coming round by name, and its end: the Break’s guide end, which the presenters move', () => {
   const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
+  assert.equal(page?.intro, false, 'a Break: «Descans»');
   assert.equal(page?.endAtMs, NOW + 140_000);
   const moved = breakPage(inBreak(3, 9 * 60_000), PLAN, CATALOG, CARDS, PRICES);
   assert.equal(moved?.endAtMs, NOW + 9 * 60_000, 'a new end from the console reaches the page');
@@ -164,6 +165,10 @@ test("a round's Intro shows no prizes: the first keeps the welcome, every later 
   assert.equal(introLook(inIntro(4), PLAN), 'break');
   const page = breakPage(inIntro(4), PLAN, CATALOG, CARDS, PRICES);
   assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
+  assert.equal(page?.intro, true, 'an Intro, not a Break: titled with the round, not «Descans»');
+  const desgraciat = breakPage({ ...inIntro(5), intro: { round: 5, kind: 'desgraciat', cardType: 'normal', side: 1 } }, PLAN, CATALOG, CARDS, PRICES);
+  assert.deepEqual(desgraciat?.round, { number: 5, kind: 'desgraciat', name: 'Quina del Desgraciat' });
+  assert.equal(desgraciat?.intro, true);
   assert.equal(page?.endAtMs, null, 'no countdown: the Break is over');
   assert.deepEqual(page?.playing.map((c) => c.id), [123, 57]);
   assert.deepEqual(page?.resting.map((c) => c.id), [412]);

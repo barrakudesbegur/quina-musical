@@ -144,7 +144,7 @@
   gap: var(--space-1);
 }
 
-/* No ring (a round's Intro after its Break, or a Break whose end hasn't come yet): the round's name takes the width. */
+/* No ring (a Break whose end hasn't come yet): the round's name takes the width. */
 .break__clock > .break__next:only-child {
   grid-column: 1 / -1;
 }

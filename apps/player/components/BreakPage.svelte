@@ -11,7 +11,9 @@
   // (homeUi.addShare): the Break is when cards are sold. Motion: ANIMATIONS.md `break-page` (its blocks rise in one after
   // another as the Break starts, the sponsors after them; the home fades back in as it ends, home.css), `break-minute`
   // and `break-now` (the ring's face), `break-cards` (the disclosure). It stays through the Intro of every round after
-  // the first (logic/break.ts introLook; the user, 4 Dec): no end then, so no ring and no time.
+  // the first (logic/break.ts introLook; the user, 4 Dec): an Intro isn't a «Descans», so the title is the round being
+  // introduced («Quina 4», «Quina del Desgraciat», as the app names rounds elsewhere) and the countdown card goes (no
+  // end, so no ring and no time, and «Següent» would repeat the title).
   import { onMount, type Snippet } from 'svelte';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import MiniCard from '../../../packages/ui/components/MiniCard.svelte';
@@ -98,33 +100,35 @@
 
 <div class="break" bind:this={root} data-anim="break-page" data-testid="break-page">
   <div class="break__head" style:--i="0">
-    <h2 class="break__title">{S.interval}</h2>
+    <h2 class="break__title">{page.intro ? page.round.name : S.interval}</h2>
     <Nino class="break__nino" pose={ninoFor('break', page.round.number)} tilt={5} motion="none" />
   </div>
 
-  <section class="break__clock" style:--i="1" aria-labelledby="{uid}-next">
-    {#if minutes !== undefined}
-      <div class="break__ring" data-now={minutes === null || undefined} data-anim="break-minute">
-        <Ring
-          framed
-          arc={minutes === null ? 'none' : 'progress'}
-          color="cyan"
-          face="number"
-          progress={left}
-          value={minutes === null ? S.breakRingNow : String(minutes)}
-          unit={minutes === null ? null : S.breakRingUnit}
-          label={S.breakRingLabel(minutes)}
-        />
-      </div>
-    {/if}
-    <div class="break__next">
-      <h3 class="break__kicker" id="{uid}-next">{S.breakNext}</h3>
-      <p class="break__round" data-kind={page.round.kind}><RoundMark kind={page.round.kind} />{page.round.name}</p>
-      {#if page.endAtMs !== null}
-        <p class="break__when"><ClockText text={minutes === null ? S.startsSoon : S.breakStarts(formatClock(page.endAtMs))} /></p>
+  {#if !page.intro}
+    <section class="break__clock" style:--i="1" aria-labelledby="{uid}-next">
+      {#if minutes !== undefined}
+        <div class="break__ring" data-now={minutes === null || undefined} data-anim="break-minute">
+          <Ring
+            framed
+            arc={minutes === null ? 'none' : 'progress'}
+            color="cyan"
+            face="number"
+            progress={left}
+            value={minutes === null ? S.breakRingNow : String(minutes)}
+            unit={minutes === null ? null : S.breakRingUnit}
+            label={S.breakRingLabel(minutes)}
+          />
+        </div>
       {/if}
-    </div>
-  </section>
+      <div class="break__next">
+        <h3 class="break__kicker" id="{uid}-next">{S.breakNext}</h3>
+        <p class="break__round" data-kind={page.round.kind}><RoundMark kind={page.round.kind} />{page.round.name}</p>
+        {#if page.endAtMs !== null}
+          <p class="break__when"><ClockText text={minutes === null ? S.startsSoon : S.breakStarts(formatClock(page.endAtMs))} /></p>
+        {/if}
+      </div>
+    </section>
+  {/if}
 
   {#if page.price}
     <section class="break__price" style:--i="2" aria-labelledby="{uid}-price">

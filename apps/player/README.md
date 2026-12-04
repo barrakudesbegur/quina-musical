@@ -40,8 +40,9 @@ static card data, so it works the same on the cloud's feed and the relay's.
 
 The same page stays through a round's Intro after its Break, for every round but the night's first (the user, 4 Dec:
 "In the player app homescreen, dont show the prizes. remove that. on the first round you can simply keep showing what
-was before, with the top part updated. and in the other rounds, same as the break"): no ring (the Break is over), the
-introduced round as «Següent», and the header says «Parlen els presentadors» in the round name's place. The first round's
+was before, with the top part updated. and in the other rounds, same as the break"): an Intro isn't a «Descans», so the
+title is the introduced round's name («Quina 4», «Quina del Desgraciat») and the countdown card goes (the Break is over,
+and «Següent» would repeat the title); the header says «Parlen els presentadors» in the round name's place. The first round's
 Intro keeps the doors' welcome with the switch and the views. No Intro shows the prizes on the phone (they are in Info ›
 Premis); the Shuffle shows the round's name over its fan of cards (`logic/break.ts` `introLook`).
 

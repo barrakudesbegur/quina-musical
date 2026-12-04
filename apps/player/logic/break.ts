@@ -28,6 +28,9 @@ export interface BreakPrice {
 export interface BreakPage {
   /** The round after the Break: its number, kind and name («Quina 4», «Quina Especial»). */
   round: { number: number; kind: RoundKind; name: string };
+  /** The page stands in for a later round's Intro (introLook), not a Break: an Intro isn't a «Descans», so the page's
+   * title is that round's name, and it has no countdown card (no end, and the round already named above). */
+  intro: boolean;
   /** The Break's guide end (the console's «Acaba a les», which the presenters move): when the round should start. Null
    * until the Break's data has come with its scene. */
   endAtMs: number | null;
@@ -79,6 +82,7 @@ export function breakPage(state: PublicState | null, plan: PublicPlan | null, ca
   const interval = intro ? null : state.interval;
   return {
     round: { number, kind, name: roundNameOf(number, state, plan) },
+    intro: intro !== null,
     endAtMs: interval?.guideEndMs ?? null,
     sinceMs: interval?.sinceMs ?? null,
     price: breakPrice(plan, number, catalog?.cardTypes ?? [], prices),
