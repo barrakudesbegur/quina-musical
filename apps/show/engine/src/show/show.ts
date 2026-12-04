@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, isVoiceCue, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   AutoSounds,
@@ -533,15 +533,11 @@ export interface ThrowSongEffect {
   /** With `play`: the track (THROW.songs) and its loudness trim. */
   track?: { name: string; trimDb: number };
 }
-/** A voice cue (D202–D204): its lead (a chime, a round's fanfare) and voice at `at`, the music dipping under them; or
- * stop the one playing. The runtime reports its end (Show.voiceEnded). */
-export interface VoiceEffect {
-  type: 'voice';
-  action: 'play' | 'stop';
-  cue: VoiceCue | null;
-  lead: VoiceLead | null;
-  at: number;
-}
+/** A voice cue (D202–D204): its lead (the chime; none before `start`) at `at`, then its voice, the music dipping under
+ * them; or stop the one playing. The runtime reports its end (Show.voiceEnded). */
+export type VoiceEffect =
+  | { type: 'voice'; action: 'play'; cue: VoiceCue; lead: VoiceLead | null; at: number }
+  | { type: 'voice'; action: 'stop'; at: number };
 /** The drum roll held on the D-pad (D203): start it on `grid` (a beat at `t0`, `beatSec` apart), change its intensity,
  * or let it go: `land` with a hit at `at` (a beat), else it fades out from `at`. */
 export interface PadHoldEffectMsg {
@@ -982,12 +978,10 @@ export class Show {
   pausaNow: IntervalTrackInfo | null = null;
   /** A throw song (D138, D151): which, where it plays from, since `startedAt` (audio clock) while playing. */
   throwSong: { song: ThrowSong; playing: boolean; offsetSec: number; startedAt: number; sinceMs: number } | null = null;
-  /** The voice cue playing (D202–D204): since when, when it ends by itself at the latest, what it leads into. */
+  /** The voice cue playing (D202–D204): since when, when it ends by itself at the latest. */
   voice: { cue: VoiceCue; since: number; sinceMs: number; endsBy: number; durationMs: number | null } | null = null;
-  /** The timed cues already played or dropped this Game (a Descans's by round: `descans-2min@<round>`). */
-  voicesDone = new Set<string>();
-  /** A timed cue that came due while it wasn't quiet: since when it waits. */
-  voiceWaiting: { key: string; cue: VoiceCue; since: number } | null = null;
+  /** The doors' timed cues already played or dropped this Game. */
+  voicesDone = new Set<VoiceCue>();
   /** The effect held on the D-pad (D203), while held. */
   padHeld: { effect: PadHoldEffect; since: number; sinceMs: number; intensity: number; grid: { t0: number; beatSec: number } } | null = null;
   /** The public Shuffle's animation (audio-clock seconds), while it runs. */
@@ -2972,16 +2966,14 @@ export class Show {
   }
 
   /**
-   * Enrere at a round's intro (F56): the Break it came out of comes back as it was, its start (so its countdown and the
-   * «2 minutes» cue's time), the end the presenters set (F31) and its music set (D228), which takes over from the intro
-   * track as a Break's does. Journaled: the Break's `scene.changed` carries its start, and its end comes again as
-   * `interval.end`, so a restart comes back to the same Break. The intro's voice stops; its prizes stay revealed (the
-   * phones have seen them).
+   * Enrere at a round's intro (F56): the Break it came out of comes back as it was, its start (so its countdown), the end
+   * the presenters set (F31) and its music set (D228), which takes over from the intro track as a Break's does.
+   * Journaled: the Break's `scene.changed` carries its start, and its end comes again as `interval.end`, so a restart
+   * comes back to the same Break. Its prizes stay revealed (the phones have seen them).
    */
   backToBreak(reqId: string | null) {
     const from = this.introAfterBreak() ? this.intro?.fromBreak : null;
     if (!from) return this.reject(reqId, 'back', 'invalid', 'this intro came out of no Break');
-    this.cutVoice();
     this.intro = null;
     this.sceneTalk = false;
     this.breakEndMs = from.endMs;
@@ -4267,9 +4259,9 @@ export class Show {
   }
 
   /**
-   * When this Break ends (F31: the consoles move it by minutes or set a clock time): its guide's end, so the projector's
-   * and the phones' countdown, the consoles' and the «2 minutes» voice cue follow it at once. Journaled, as the Break's
-   * start is (its `scene.changed`); a Plan pushed later keeps it. Rounds still start by hand.
+   * When this Break ends (F31: the consoles move it by minutes or set a clock time): its guide's end, so the projector's,
+   * the phones' and the consoles' countdowns follow it at once. Journaled, as the Break's start is (its `scene.changed`);
+   * a Plan pushed later keeps it. Rounds still start by hand.
    */
   setBreakEnd(reqId: string | null, endMs: number) {
     const i = this.interval;
@@ -4357,6 +4349,10 @@ export class Show {
    * which may come from `roundStart` itself (the scene rules keep the presenters' intro out of it).
    */
   roundIntro(number: number, kind: RoundKind, cardType: string, side: number, { again = false }: { again?: boolean } = {}) {
+    // The night's opening (the user, 4 Dec 2026): round 1's intro out of the doors, «Començar la nit» (D304), or a
+    // rehearsal's test jump from the doors to it. Not from a Break or `after`, and a restart in the intro brings back its
+    // music only (resumeSceneMusic), so it plays once a night.
+    const opening = this.scene === 'before' && number === 1;
     this.pending = null;
     this.celebration = null;
     // Out of a Break, the intro remembers it (F56): Enrere goes back to it as it was. (The journal's replay reads the same
@@ -4367,9 +4363,12 @@ export class Show {
     this.setScene('roundStart', number, kind, cardType, side, { again });
     // Announcing a round reveals its prizes (unless the plan keeps them all secret: plan.ts revealedRounds).
     this.revealPrizes(number, 'intro');
-    // Its fanfare and the voice naming it over the intro music, which comes up as the voice ends (D198).
+    // Its intro music, whose own start leads in: no fanfare for now, and the presenters name the round themselves (the
+    // user, 4 Dec 2026). A voice still playing gives way (a doors line running late, a goodbye an `endGame` by mistake
+    // started). The night's opening is the `start` voice, introducing the presenters, over the music dipped under it.
     this.playIntroMusic();
-    this.pressCue(this.roundCue(number, kind));
+    this.cutVoice();
+    if (opening) this.pressCue('start', null);
   }
 
   /** A round's prizes revealed, once per way (the journal's `prizes.revealed`). */
@@ -4407,7 +4406,7 @@ export class Show {
     this.setScene('after');
     // The goodbye over the end set's first song, which comes up as it ends (D202).
     this.playIntervalMusic('end');
-    this.pressCue('goodbye');
+    this.pressCue('goodbye', 'chime');
   }
 
   // ------------------------------------------------------------------ rehearsal test tools (TEST_COMMANDS, never the night)
@@ -4490,26 +4489,17 @@ export class Show {
   }
 
   // ------------------------------------------------------------------------------- voice cues (D198, D202–D204)
-  /** A round's voice cue: a normal round by its Quina number (its place among the plan's normal rounds). */
-  roundCue(number: number, kind: RoundKind): VoiceCue | null {
-    if (kind === 'desgraciat') return 'round-desgraciat';
-    if (kind === 'special') return 'round-especial';
-    const quina = this.plan ? this.plan.rounds.filter((r) => r.number <= number && r.kind === 'normal').length : number;
-    const cue = `round-${quina}`;
-    return isVoiceCue(cue) ? cue : null;
-  }
-
   /**
-   * A presenter's press plays its cue at once (D204's waiting is for the timed cues): a timed one playing gives way. The
-   * music it leads into starts under it, dipped, and comes up as the voice ends.
+   * A presenter's press plays its cue at once (D204's waiting is for the timed cues), after `lead` (null: none), and a
+   * timed one playing gives way. The music it leads into starts under it, dipped, and comes up as the voice ends.
    */
-  pressCue(cue: VoiceCue | null) {
-    if (!cue || !this.game.autoSounds.voices) return;
+  pressCue(cue: VoiceCue, lead: VoiceLead | null) {
+    if (!this.game.autoSounds.voices) return;
     this.cutVoice();
-    this.playVoice(cue, cue.startsWith('round-') ? 'fanfare' : 'chime');
+    this.playVoice(cue, lead);
   }
 
-  playVoice(cue: VoiceCue, lead: VoiceLead) {
+  playVoice(cue: VoiceCue, lead: VoiceLead | null) {
     const at = this.env.now() + VOICE.leadSec;
     this.voice = { cue, since: at, sinceMs: this.env.toEpochMs(at), endsBy: at + VOICE.maxCueSec, durationMs: null };
     this.out.push({ type: 'voice', action: 'play', cue, lead, at });
@@ -4542,26 +4532,20 @@ export class Show {
     const v = this.voice;
     if (!v) return;
     this.voice = null;
-    this.out.push({ type: 'voice', action: 'stop', cue: v.cue, lead: null, at: this.env.now() });
+    this.out.push({ type: 'voice', action: 'stop', at: this.env.now() });
   }
 
   /**
-   * The timed cue due now: the doors' countdown in `before` (from the plan's start, never before the doors open), or
-   * "Tornem en dos minuts" in a Descans (the break after a round with a planned Throw, D197). The latest one due wins.
+   * The timed cues: the doors' countdown in `before`, from the plan's start, never before the doors open. The latest one
+   * due wins. The Descans has none: the presenters call people back themselves (the user, 4 Dec 2026).
    */
-  timedCues(): { key: string; cue: VoiceCue; dueMs: number }[] {
+  timedCues(): { cue: VoiceCue; dueMs: number }[] {
     const sch = this.plan?.schedule;
-    if (this.scene === 'before' && sch?.startAtMs != null) {
-      const start = sch.startAtMs;
-      return VOICE.doorsMinutes
-        .map((m) => ({ key: `doors-${m}`, cue: `doors-${m}` as VoiceCue, dueMs: start - m * 60_000 }))
-        .filter((c) => sch.doorsAtMs == null || c.dueMs >= sch.doorsAtMs);
-    }
-    const interval = this.interval;
-    if (this.scene === 'interval' && interval && this.plan?.schedule.throws?.some((t) => t.afterRound === interval.nextRound - 1)) {
-      return [{ key: `descans-2min@${interval.nextRound - 1}`, cue: 'descans-2min', dueMs: interval.guideEndMs - VOICE.descansWarnSec * 1000 }];
-    }
-    return [];
+    if (this.scene !== 'before' || sch?.startAtMs == null) return [];
+    const start = sch.startAtMs;
+    return VOICE.doorsMinutes
+      .map((m) => ({ cue: `doors-${m}` as const, dueMs: start - m * 60_000 }))
+      .filter((c) => sch.doorsAtMs == null || c.dueMs >= sch.doorsAtMs);
   }
 
   /** Quiet enough for a timed cue (D204): the presenters are unlikely to be talking, nothing else is going on. */
@@ -4576,18 +4560,18 @@ export class Show {
       this.emitState();
     }
     const nowMs = this.env.nowMs();
-    const due = this.timedCues().filter((c) => c.dueMs <= nowMs && !this.voicesDone.has(c.key));
+    const due = this.timedCues().filter((c) => c.dueMs <= nowMs && !this.voicesDone.has(c.cue));
     if (!due.length) return;
     // An earlier one never comes after a later one: only the latest due may still play.
     const last = due.reduce((a, b) => (b.dueMs > a.dueMs ? b : a));
-    for (const c of due) if (c !== last) this.voicesDone.add(c.key);
+    for (const c of due) if (c !== last) this.voicesDone.add(c.cue);
     const late = (nowMs - last.dueMs) / 1000 > VOICE.maxWaitSec;
     if (late || !this.game.autoSounds.voices) {
-      this.voicesDone.add(last.key);
+      this.voicesDone.add(last.cue);
       return this.emitState();
     }
     if (!this.voiceQuiet()) return;
-    this.voicesDone.add(last.key);
+    this.voicesDone.add(last.cue);
     this.playVoice(last.cue, 'chime');
     this.emitState();
   }
@@ -4596,7 +4580,7 @@ export class Show {
   voiceNext(): { cue: VoiceCue; atMs: number } | null {
     if (!this.game.autoSounds.voices) return null;
     const nowMs = this.env.nowMs();
-    const open = this.timedCues().filter((c) => !this.voicesDone.has(c.key) && nowMs - c.dueMs <= VOICE.maxWaitSec * 1000);
+    const open = this.timedCues().filter((c) => !this.voicesDone.has(c.cue) && nowMs - c.dueMs <= VOICE.maxWaitSec * 1000);
     const waiting = open.filter((c) => c.dueMs <= nowMs).sort((a, b) => b.dueMs - a.dueMs)[0];
     const next = waiting ?? open.filter((c) => c.dueMs > nowMs).sort((a, b) => a.dueMs - b.dueMs)[0];
     return next ? { cue: next.cue, atMs: next.dueMs } : null;

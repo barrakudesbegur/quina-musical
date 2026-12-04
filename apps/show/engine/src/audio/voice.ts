@@ -1,10 +1,22 @@
-// The automatic voice cues (D198, D202–D204): a lead sound (the chime, or a round's fanfare) and the cue's voice, played
-// one after the other on the [voices] slider while the music dips under them (graph.voiceDuck). The files are
-// tools/prep/voices.py's: /voiceaudio/<name>.flac, one loudness, with /data/voice/index.json listing them (placeholders
-// marked) and their lengths. A missing file plays as silence: the cue still ends, so what it led into follows.
+// The automatic voice cues (D198, D202–D204): a lead sound (the chime; none before the night's opening, `start`) and the
+// cue's voice on the [voices] slider, the voice coming in over the chime's tail (cueTiming), while the music dips under
+// them (graph.voiceDuck). The files are tools/prep/voices.py's: /voiceaudio/<name>.flac, one loudness, with
+// /data/voice/index.json listing them (placeholders marked) and their lengths. A missing file plays as silence: the cue
+// still ends, so what it led into follows.
 import type { VoiceCue, VoiceLead } from '@quina/protocol';
 import type { AudioGraph } from './graph.ts';
 import { VOICE } from '../config.ts';
+
+/**
+ * When a cue's voice comes in and when the cue ends, from its start (audio clock; a length is null for no lead, or a
+ * file missing). The chime is never cut short (the user, 4 Dec 2026: "dont trim the chime sound, simply overlap them on
+ * the right time"): the voice comes in VOICE.chimeVoiceAtSec into it (as a shorter chime ends), and its tail rings on
+ * under the voice. The cue ends with whichever ends last.
+ */
+export function cueTiming(start: number, leadSec: number | null, voiceSec: number | null): { voiceAt: number; end: number } {
+  const voiceAt = start + (leadSec == null ? 0 : Math.min(VOICE.chimeVoiceAtSec, leadSec));
+  return { voiceAt, end: Math.max(start + (leadSec ?? 0), voiceAt + (voiceSec ?? 0)) };
+}
 
 interface VoiceIndexEntry {
   name: string;
@@ -53,27 +65,26 @@ export class VoicePlayer {
     return p;
   }
 
-  /** The lead, then the voice, from `at`; the music dips under both. Returns when it starts and ends (audio clock): the
-   * runtime calls `finish` at the end, which brings the music back up. */
-  async play(cue: VoiceCue, lead: VoiceLead, at: number): Promise<{ start: number; end: number }> {
+  /** The lead (null: none) from `at`, then the voice over its tail (cueTiming); the music dips under both. Returns when
+   * it starts and ends (audio clock): the runtime calls `finish` at the end, which brings the music back up. */
+  async play(cue: VoiceCue, lead: VoiceLead | null, at: number): Promise<{ start: number; end: number }> {
     this.stop();
-    const [leadBuf, voiceBuf] = await Promise.all([this.buffer(lead), this.buffer(cue)]);
+    const [leadBuf, voiceBuf] = await Promise.all([lead ? this.buffer(lead) : null, this.buffer(cue)]);
     const { ctx } = this.graph;
     const start = Math.max(at, ctx.currentTime + 0.02);
-    let t = start;
+    const { voiceAt, end } = cueTiming(start, leadBuf?.duration ?? null, voiceBuf?.duration ?? null);
     const out = this.graph.vol.voices;
-    for (const buffer of [leadBuf, voiceBuf]) {
+    for (const [buffer, t] of [[leadBuf, start], [voiceBuf, voiceAt]] as const) {
       if (!buffer) continue;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(out);
       source.start(t);
       this.sources.push(source);
-      t += buffer.duration;
     }
     this.duck(true, Math.max(ctx.currentTime, start - VOICE.duckSec));
-    this.playing = { cue, end: t };
-    return { start, end: t };
+    this.playing = { cue, end };
+    return { start, end };
   }
 
   /** Stop the cue playing (skipped, Pausa, Panic): the music comes back up. */

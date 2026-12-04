@@ -1,16 +1,19 @@
 """The automatic voice cues (D198, D202–D204): each cue and lead sound at one loudness, ready for the show.
 
-Every name (the protocol's VOICE_CUES, plus the `chime` and the round's `fanfare`) comes from the user's recording,
+Every name (the protocol's VOICE_CUES, and VOICE_LEADS: the `chime`) comes from the user's recording,
 data/media/voice/<name>.<mp3|m4a|wav|flac|ogg|opus>, when there is one, else from a placeholder made here: the voice by
-macOS `say` (Spanish "Mónica" reading the Catalan line, the system voice without her), the chime and fanfare as tones.
-Each is decoded to 48 kHz stereo FLAC in data/cache/voice/<name>.flac, at TARGET_LUFS (a short chime or fanfare by its
-peak), and listed in data/out/voice/index.json:
+macOS `say` (Spanish "Mónica" reading the Catalan line, the system voice without her), the chime as tones. Each is
+decoded to 48 kHz stereo FLAC in data/cache/voice/<name>.flac, at TARGET_LUFS (the short chime by its peak), and listed
+in data/out/voice/index.json:
 
     {"schemaVersion": 1, "voices": [{"name", "durationSec", "placeholder", "source"}]}
 
 `placeholder: true` marks what's still to record (the laptop's preflight warns about it). Placeholders never go in
 data/media/voice/, so only the recordings are synced. A name is redone when its source is newer than its output (or it
-changes between a recording and a placeholder); `--force` redoes all.
+changes between a recording and a placeholder); `--force` redoes all. The index lists only today's names, and a prepared
+file of a name the show no longer plays (the round names, the Descans line and the rounds' fanfare, dropped on 4 Dec
+2026) is removed from data/cache/voice/, so the media sync and the relay carry none; its recording, if any, stays in
+data/media/voice/.
 
     tools/prep/.venv/bin/python tools/prep/voices.py [--force] [--only NAME ...]
 """
@@ -40,12 +43,9 @@ AUDIO_EXTS = (".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus")
 LEAD_PEAK_DBFS = -6.0
 PLACEHOLDER_VOICE = "Mónica"
 
-# The protocol's VOICE_CUES (packages/protocol/vocabulary.ts), with each placeholder's line; tests check they match.
-NUMBERS = ["u", "dos", "tres", "quatre", "cinc", "sis", "set", "vuit", "nou", "deu"]
+# The protocol's VOICE_CUES (packages/protocol/vocabulary.ts), in its order, with each placeholder's line; the show's
+# tests check they match.
 LINES: dict[str, str] = {
-    **{f"round-{i + 1}": f"Comença la Quina {n}!" for i, n in enumerate(NUMBERS)},
-    "round-desgraciat": "Comença la Quina del Desgraciat!",
-    "round-especial": "Comença la Quina Especial!",
     "doors-60": "Falta una hora per començar la Quina!",
     "doors-45": "Falten quaranta-cinc minuts per començar!",
     "doors-30": "Falten trenta minuts per començar!",
@@ -53,10 +53,10 @@ LINES: dict[str, str] = {
     "doors-5": "Falten cinc minuts per començar!",
     "doors-3": "Falten tres minuts! Seieu, que comencem!",
     "start": "Benvinguts i benvingudes a la Quina Quina!",
-    "descans-2min": "Tornem en dos minuts!",
     "goodbye": "Gràcies per venir! Fins l'any que ve!",
 }
-LEADS = ("chime", "fanfare")
+# The protocol's VOICE_LEADS.
+LEADS = ("chime",)
 NAMES = (*LINES, *LEADS)
 
 
@@ -79,7 +79,7 @@ def decode(src: Path) -> np.ndarray:
 
 
 def tone(freqs_secs: list[tuple[float, float]], gap: float = 0.0) -> np.ndarray:
-    """Soft sine notes one after another (a placeholder chime or fanfare)."""
+    """Soft sine notes one after another (a placeholder chime)."""
     parts = []
     for freq, secs in freqs_secs:
         t = np.arange(int(secs * SR)) / SR
@@ -93,8 +93,6 @@ def tone(freqs_secs: list[tuple[float, float]], gap: float = 0.0) -> np.ndarray:
 def placeholder(name: str) -> np.ndarray:
     if name == "chime":
         return tone([(1046.5, 0.35), (1318.5, 0.6)], gap=0.02)
-    if name == "fanfare":
-        return tone([(523.3, 0.18), (659.3, 0.18), (784.0, 0.18), (1046.5, 0.7)], gap=0.03)
     with tempfile.TemporaryDirectory() as tmp:
         aiff = Path(tmp) / "say.aiff"
         voices = subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout
@@ -135,6 +133,15 @@ def prepare(name: str, force: bool, previous: dict) -> dict:
             "source": None if src is None else repertoires.display(src, repertoires.REPO)}
 
 
+def prune() -> list[str]:
+    """Remove the prepared files (data/cache/voice/*.flac, a half-written one included) of names this tool doesn't know:
+    nothing plays them, and the media sync would carry them to every laptop. Returns their names."""
+    stale = sorted(p for p in CACHE_DIR.glob("*.flac") if p.stem not in NAMES) if CACHE_DIR.is_dir() else []
+    for path in stale:
+        path.unlink()
+    return [p.stem for p in stale]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--force", action="store_true", help="redo every name")
@@ -159,6 +166,10 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps({"schemaVersion": 1, "voices": ordered}, ensure_ascii=False, indent=1) + "\n"
     if not index_path.exists() or index_path.read_text() != text:
         index_path.write_text(text)
+    gone = sorted((set(previous) - set(NAMES)) | set(prune()))
+    if gone:
+        print(f"voices: {len(gone)} no longer played, out of the index and "
+              f"{repertoires.display(CACHE_DIR, repertoires.REPO)}: {', '.join(gone)}")
     placeholders = sum(1 for v in ordered if v["placeholder"])
     print(f"voices: {len(ordered)} ready in {repertoires.display(CACHE_DIR, repertoires.REPO)}"
           + (f", {placeholders} placeholders (record them into {repertoires.display(SOURCE_DIR, repertoires.REPO)})" if placeholders else ""))

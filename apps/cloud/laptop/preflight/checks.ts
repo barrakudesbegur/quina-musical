@@ -2,7 +2,7 @@
 // on its own. FAIL is anything that would hurt the show; WARN is worth a look. Details are plain language for
 // whoever sets the laptop up: words.ts's, English for the command line by default, Catalan for the Mac app (`w`).
 import {
-  DEFAULT_CARD_TYPE, DEFAULT_SIDE, VOICE_CUES, cardTypeSides, checkGamePlan, defaultCardType, isCardTypeId, isPoolId, roundCardPrice, sideWarnings,
+  DEFAULT_CARD_TYPE, DEFAULT_SIDE, VOICE_CUES, VOICE_LEADS, cardTypeSides, checkGamePlan, defaultCardType, isCardTypeId, isPoolId, roundCardPrice, sideWarnings,
   type CardTypePrice, type CardTypeSides, type RemoteStatus, type ShowState,
 } from '@quina/protocol';
 import path from 'node:path';
@@ -437,12 +437,13 @@ export function provisionalHooksCheck(songs: readonly { id: number; hooks: reado
 }
 
 /**
- * The voice cues (D198, D202–D204): every cue and lead (chime, fanfare) in data/out/voice/index.json with its file in
- * data/cache/voice/ (FAIL: the cue would play silence), and WARN while any is a placeholder, not the user's recording.
- * `index`: the index's JSON (null: none); `hasFile(name)`: whether its prepared file exists.
+ * The voice cues (D198, D202–D204): every cue and lead (VOICE_LEADS: the chime) in data/out/voice/index.json with its
+ * file in data/cache/voice/ (FAIL: the cue would play silence), and WARN while any is a placeholder, not the user's
+ * recording. Names the show no longer plays (an index from before 4 Dec 2026 lists the round names, the Descans line and
+ * the fanfare) don't count. `index`: the index's JSON (null: none); `hasFile(name)`: whether its prepared file exists.
  */
 export function voicesCheck(index: unknown, hasFile: (name: string) => boolean, w: Words = EN): Check {
-  const names = [...VOICE_CUES, 'chime', 'fanfare'];
+  const names = [...VOICE_CUES, ...VOICE_LEADS];
   const voices = index && typeof index === 'object' && Array.isArray((index as { voices?: unknown }).voices) ? ((index as { voices: unknown[] }).voices as { name?: unknown; placeholder?: unknown }[]) : null;
   if (!voices) return check('Repertoire', 'Voices', 'fail', w.voicesNone);
   const listed = new Map(voices.filter((v) => typeof v?.name === 'string').map((v) => [v.name as string, v.placeholder === true]));

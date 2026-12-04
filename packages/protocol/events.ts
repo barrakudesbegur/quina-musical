@@ -700,13 +700,13 @@ export interface ShowState {
   throwSong: ThrowInfo | null;
   /** Each throw song's track, at all times: the buttons name it while idle. */
   throwSongs: Record<ThrowSong, ThrowTrackInfo>;
-  /** The voice cue playing now (D202–D204), so the console can show it and skip it; null when none. `durationMs`: the
-   * lead and the voice together, once the runtime has started it (null just before). Optional in the type only (added
-   * later in v1): the engine always sends it. */
+  /** The voice cue playing now (D202–D204), so the console can show it and skip it; null when none. `durationMs`: its
+   * lead (the chime, before the doors' lines and the goodbye; `start` has none) and the voice together, once the runtime
+   * has started it (null just before). Optional in the type only (added later in v1): the engine always sends it. */
   voice?: { cue: VoiceCue; sinceMs: number; durationMs: number | null } | null;
   /** The sound test playing (D229, `soundTest`), else null. Optional in the type only. */
   soundTest?: { kind: SoundTestKind; sinceMs: number } | null;
-  /** The next timed voice cue (the doors' countdown, the Descans): when it's due; one that's late waits for a quiet
+  /** The next timed voice cue (the doors' countdown): when it's due; one that's late waits for a quiet
    * moment (no Parlem, Aguanta, Spin, Suspens, Pausa, Check or throw song) and is dropped after VOICE.maxWaitSec.
    * Optional in the type only, as `voice`. */
   voiceNext?: { cue: VoiceCue; atMs: number } | null;

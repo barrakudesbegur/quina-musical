@@ -70,7 +70,7 @@ This section is the sound engine's real state. Four read-only audits checked it 
   - Back, and a Spin cancelled by Back, play the error music (show.ts:2290).
   - 1 victory track. The intro track (Parasail) is flagged `weak_seam`. Breaks 50 tracks, Pausa 37.
   - **No doors music:** MUSIC_SETS has none, and the `doors` slider controls no sound (packages/protocol/vocabulary.ts:222, :256-257). This is against event.md:131 and show-and-music.md:150.
-- **Voices:** all 23 cues are placeholders (macOS `say`; data/out/voice/index.json `placeholder: true`), and `data/media/voice/` doesn't exist. The `start` cue is never played (U173).
+- **Voices (4 Dec):** the user recorded 8 in ElevenLabs on 4 Dec (data/editions/2026.voices.md): the doors' six (`doors-60`…`doors-3`), `start` and `goodbye`, in `data/media/voice/`, prepared by voices.py, and the chime (`chime.wav`, 6.0 s). The round names and the Descans's «Tornem en dos minuts» are the presenters' now (the user, 4 Dec 2026: "the others will be done by the presenters"), and there is no fanfare ("We dont need a fanfare before the intro ... for now, the intro song itself has a nice start"): `VOICE_CUES` and `VOICE_LEADS` dropped them, a round's «Introducció» plays its intro music alone, the Descans has no timed cue, and voices.py removes their prepared files. `start`, the night's opening, plays with no lead on «Començar la nit» (round 1's intro from the doors), over round 1's intro music. The voice comes in 2.4 s into the chime (`VOICE.chimeVoiceAtSec`, "dont trim the chime sound, simply overlap them on the right time"), its tail ringing under it. Nobody has heard any of it in the show yet.
 - **The drum roll:** synthesized snare noise. It is the only pad-hold effect; the others are names only (U178).
 - **A listening pass must cover:**
   - the early cuts R1, R2, D8 and D20 (most of the night);
@@ -149,13 +149,12 @@ This section is the sound engine's real state. Four read-only audits checked it 
   - The doors' big button is «Llançament», the throw.
   - On the show page, → and Enter send Next, which is round 1 directly.
 - **No welcome moment:**
-  - «Començar la nit» *is* Quina 1's intro: its fanfare, voice and prizes.
+  - «Començar la nit» *is* Quina 1's intro: the `start` voice (4 Dec) and its prizes.
   - Its intro bed (−14 dB, looping) plays under the whole prize reading and the Shuffle until the first Spin (U99 (a)).
   - So a welcome given after pressing it runs over Quina 1's music and cues, which is the "intro music under the presenters' talk".
-  - The welcome's `start` cue is never played.
 - **Breaks:**
   - A Line's Celebration ends with Next. A Bingo or standing Celebration goes to the Interval on a press or after 60 s.
-  - The breaks set plays at −6 dB. "Tornem en dos minuts" plays only before a planned throw.
+  - The breaks set plays at −6 dB. No voice in the Descans: the presenters call people back (4 Dec).
   - The next round only starts by hand.
   - Desgraciat and Especial kinds come only from the plan; without one, every round is normal.
 - **The end:** `endGame` is manual only (the menu's long press), to `after`: the end set and the goodbye.

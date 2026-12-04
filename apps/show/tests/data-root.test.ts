@@ -17,7 +17,7 @@ const REPO = path.resolve(import.meta.dirname, '../../..');
 const URLS = [
   '/audio/1.flac', '/stems/1/drums.0.flac', '/signatures/1/1-best-0.flac', '/snippets/1.flac', '/stretch/1/1-best-0@120/mix.flac',
   '/covers/1.jpg', '/analysis/index.json', '/data/keys/index.json', '/cards/cards.json', '/fx/landing.mp3', '/stingers/round.mp3',
-  '/holdaudio/loop.flac', '/holdcovers/loop.jpg', '/voiceaudio/round-1.flac', '/intervalaudio/pausa/a-track.flac',
+  '/holdaudio/loop.flac', '/holdcovers/loop.jpg', '/voiceaudio/doors-60.flac', '/intervalaudio/pausa/a-track.flac',
   '/intervalcovers/pausa/a-track.jpg', '/data/hold/index.json',
   '/data/interval/pausa/index.json', '/data/voice/index.json', '/data/hold-report.md', '/cloud/status.json',
   `/media/${'0'.repeat(32)}.png`,

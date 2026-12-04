@@ -232,7 +232,7 @@ export type MusicSet = (typeof MUSIC_SETS)[number];
 /**
  * The sounds the engine plays by itself, each on or off from the console (D237): the drum's border clicks, the DJ
  * moves' risers, impacts and whooshes, the final-lap stinger, the Celebration's fanfare and impact, a failed Check's
- * fanfare, and the automatic voice cues (D204; a round's name keeps its fanfare music, U181). Music sets stay out.
+ * fanfare, and the automatic voice cues with their chime (D204). Music sets stay out.
  */
 export const AUTO_SOUNDS = ['drumTicks', 'djFx', 'finalLap', 'winFanfare', 'failFanfare', 'voices'] as const;
 export type AutoSound = (typeof AUTO_SOUNDS)[number];
@@ -311,23 +311,22 @@ export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
 });
 
 /**
- * The automatic voice cues (D198, D202–D204): a lead sound (a chime; a fanfare for a round's start), then a voice line,
- * with the music dipping under it. One file each, data/media/voice/<cue> (placeholders until the user's recordings).
- * - `round-1`…`round-10`, `round-desgraciat`, `round-especial`: a round's start, on `roundIntro` (a normal round by its
- *   Quina number), before its intro music;
- * - `doors-60` … `doors-3`: minutes before the plan's start, while the doors are open (U176: `doors-3` may go);
- * - `start`: the night's start (U173); `descans-2min`: "Tornem en dos minuts", 2 minutes before a Descans ends;
- * - `goodbye`: on ending the night, before the end set.
+ * The automatic voice cues (D198, D202–D204): a voice line, with the music dipping under it. One file each,
+ * data/media/voice/<cue> (the user's recordings of 4 Dec 2026; placeholders without one).
+ * - `doors-60` … `doors-3`: minutes before the plan's start, while the doors are open, after the chime (U176: `doors-3`
+ *   may go);
+ * - `start`: the night's opening, on «Començar la nit» (round 1's intro from the doors), over its intro music with no
+ *   lead sound: it introduces the presenters (the user, 4 Dec 2026);
+ * - `goodbye`: on ending the night, after the chime, before the end set.
+ * The round names and the Descans's "Tornem en dos minuts" are the presenters' own, live, and a round's «Introducció»
+ * plays its intro music alone (the user, 4 Dec 2026).
  */
-export const VOICE_CUES = [
-  'round-1', 'round-2', 'round-3', 'round-4', 'round-5', 'round-6', 'round-7', 'round-8', 'round-9', 'round-10',
-  'round-desgraciat', 'round-especial', 'doors-60', 'doors-45', 'doors-30', 'doors-15', 'doors-5', 'doors-3', 'start',
-  'descans-2min', 'goodbye',
-] as const;
+export const VOICE_CUES = ['doors-60', 'doors-45', 'doors-30', 'doors-15', 'doors-5', 'doors-3', 'start', 'goodbye'] as const;
 export type VoiceCue = (typeof VOICE_CUES)[number];
-export const isVoiceCue = (value: unknown): value is VoiceCue => typeof value === 'string' && (VOICE_CUES as readonly string[]).includes(value);
-/** What plays before a cue's voice: the chime (D204), or a fanfare for a round's start (D198). */
-export type VoiceLead = 'chime' | 'fanfare';
+/** What plays before a cue's voice, one file each as the cues': the chime (D204), before the doors' countdown and the
+ * goodbye. No fanfare for now (the user, 4 Dec 2026): the intro song's own start does that job. */
+export const VOICE_LEADS = ['chime'] as const;
+export type VoiceLead = (typeof VOICE_LEADS)[number];
 
 /** A held drum roll lands with a hit when let go after this long, else it fades out (D203; tuned by ear, U13). */
 export const DRUMROLL_LAND_AFTER_SEC = 2;

@@ -115,7 +115,7 @@ export function apply(core: EngineCore, effect: Effect): void {
       if (effect.action === 'play' && effect.track) return void throwPlayer.play(effect.at, effect.offsetSec, effect.track, effect.fadeSec ?? THROW.fadeSec);
       return throwPlayer.stop(effect.at, effect.fadeSec ?? THROW.fadeSec);
     case 'voice': {
-      if (effect.action === 'stop' || !effect.cue || !effect.lead) return voicePlayer.stop();
+      if (effect.action === 'stop') return voicePlayer.stop();
       const cue = effect.cue;
       // When it has played out the machine hears so (what it led into follows); a missing file is a silent cue.
       return void voicePlayer.play(cue, effect.lead, effect.at).then(({ start, end }) => {

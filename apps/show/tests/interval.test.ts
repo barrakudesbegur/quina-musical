@@ -721,7 +721,7 @@ test("F56: Enrere at a round's intro out of a Break goes back to that Break as i
   assert.deepEqual([h.show.scene, h.show.intro, h.show.snapshot().intro], ['interval', null, null]);
   assert.deepEqual(h.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end }, 'its start and its end as they were');
   assert.equal(find(back, 'intervalMusic')?.set, 'pausa', 'its music set takes over from the intro track');
-  assert.ok(back.some((e) => e.type === 'voice' && e.action === 'stop'), "the intro's voice stops");
+  assert.ok(!back.some((e) => e.type === 'voice'), 'no voice to stop: a round\'s intro plays none');
   assert.deepEqual([h.show.bed, h.show.bedSet, h.show.status], ['interval', 'pausa', 'hold']);
   // Journaled: the Break's scene.changed carries its start, its end comes again; the record agrees with the engine.
   const [scene, ended] = journalOf(back);

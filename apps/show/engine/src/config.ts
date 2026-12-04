@@ -1071,9 +1071,9 @@ export const THROW = Object.freeze({
 });
 
 /**
- * The automatic voice cues (D198, D202–D204): a chime (a round's fanfare) and a voice line, the music dipping under them.
- * A presenter's press (roundIntro, endGame) plays its cue at once; the timed ones (the doors, the Descans) wait for a
- * quiet moment and are dropped after `maxWaitSec`, since a late one would be wrong.
+ * The automatic voice cues (D198, D202–D204): the chime and a voice line (the night's opening: its line alone), the music
+ * dipping under them. A presenter's press (the night's opening on roundIntro, endGame) plays its cue at once; the timed
+ * ones (the doors' countdown) wait for a quiet moment and are dropped after `maxWaitSec`, since a late one would be wrong.
  */
 export const VOICE = Object.freeze({
   /** The music dips this far under a cue, over `duckSec`, and comes back over `releaseSec` after it. */
@@ -1082,14 +1082,19 @@ export const VOICE = Object.freeze({
   releaseSec: 1.2,
   /** A cue starts this far ahead, so the duck is under way. */
   leadSec: 0.25,
+  /**
+   * The voice comes in this far into the chime, whose tail rings on under it (the user, 4 Dec 2026: "dont trim the chime
+   * sound, simply overlap them on the right time"). It belongs to the chime the user recorded on 4 Dec
+   * (data/media/voice/chime.wav, 6.0 s: its hits 0.4 s apart up to about 2.0 s, then a long decay): one beat after its
+   * last hit. A shorter chime lets the voice in as it ends. Tuned by ear at the listening pass (U13).
+   */
+  chimeVoiceAtSec: 2.4,
   /** A timed cue waits at most this long for a quiet moment. */
   maxWaitSec: 60,
   /** A cue the runtime never reports ended (a missing file) ends by itself after this long. */
   maxCueSec: 20,
   /** The doors' countdown: minutes before the plan's start (U176: the 3 may go). */
   doorsMinutes: [60, 45, 30, 15, 5, 3] as const,
-  /** "Tornem en dos minuts": this long before a Descans's planned end (D197). */
-  descansWarnSec: 120,
 });
 
 /**

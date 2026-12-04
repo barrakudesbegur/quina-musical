@@ -91,7 +91,7 @@ const MOMENTS: [name: string, reach: (h: Harness) => void, there: (h: Harness) =
   ['after the end, with its goodbye', (h) => { landSongs(h, 2); h.send('endGame'); }, (h) => h.show.scene === 'after' && h.show.voice?.cue === 'goodbye'],
   ['the sound test', (h) => { h.send('soundTest', { kind: 'songs' }); }, (h) => h.show.soundTest != null, true],
   ['a throw song', (h) => { h.send('throw'); }, (h) => h.show.throwSong?.playing === true, true],
-  ['a round\'s intro and its voice cue', (h) => { h.send('roundIntro'); }, (h) => h.show.scene === 'roundStart' && h.show.intro != null && h.show.voice != null, true],
+  ['round 1\'s intro and the night\'s opening voice', (h) => { h.send('roundIntro'); }, (h) => h.show.scene === 'roundStart' && h.show.intro != null && h.show.voice?.cue === 'start', true],
   ['a running Shuffle', (h) => { h.send('roundIntro'); h.send('newRound'); h.advance(1); }, (h) => h.show.shuffle != null, true],
   ['a held drum roll', (h) => { landSongs(h, 2); h.send('padHold', { effect: 'drumroll', on: true }); }, (h) => h.show.padHeld != null],
 ];
@@ -165,7 +165,7 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.equal(s.status, 'hold');
     assert.equal(s.bed, 'intro', 'its intro track');
     assert.ok(find(landed, 'introMusic'), 'the intro track starts on landing');
-    assert.equal(s.voice?.cue, s.roundCue(3, 'normal'), 'its voice cue, as roundIntro plays it');
+    assert.equal(s.voice, null, 'no voice: its intro music alone, as roundIntro plays it');
     assert.ok(find(landed, 'drumReset'), 'the drum at rest');
     if (fromCelebration) assert.ok(all(landed, 'bedDuck').some((e) => e.db === 0), "Parlem's duck of the Celebration's music lets go");
     // Only what roundIntro writes (the scene, the prizes), and the closing of what was left open.
@@ -211,6 +211,16 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record(), `${name}: then a landing`);
   });
 }
+
+test("a jump to round 1's intro plays the night's opening only from the doors, as «Començar la nit» does", () => {
+  const doors = night({ doors: true });
+  jump(doors, { round: 1 }, 'the doors');
+  assert.equal(doors.show.voice?.cue, 'start');
+  const later = night();
+  landSongs(later, 2);
+  jump(later, { round: 1 }, 'round 1 in play');
+  assert.equal(later.show.voice, null, 'the night has started: its intro music alone');
+});
 
 test("L13: a jump from a Break to another round's intro has no Enrere back to that Break; a jump to the Break's own round after has", () => {
   const h = night();

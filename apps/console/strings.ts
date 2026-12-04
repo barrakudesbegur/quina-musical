@@ -660,7 +660,7 @@ export const S = {
       pausa: { label: 'Música de la pausa', note: null },
       holdMusic: { label: "Música d'espera", note: null }, // not shown: no sound since D366 (the key stays for old plans)
       end: { label: 'Música del final', note: null },
-      voices: { label: 'Veus', note: "El nom de cada quina, el compte enrere de les portes i l'avís del descans" },
+      voices: { label: 'Veus', note: "El compte enrere de les portes, l'obertura de la nit i el comiat" },
       throws: { label: 'Llançament i tempesta', note: 'Un sol control per als dos; més forts que les cançons' },
       win: { label: 'Victòria', note: 'La fanfàrria, la música de victòria i la cançó guanyadora' },
       fail: { label: 'Fallada', note: "La fanfàrria i la música d'error" },
@@ -885,7 +885,7 @@ export const S = {
       finalLap: { label: '«Última volta»', note: "La fanfàrria, un cop per quina, quan arriba l'última volta. Des d'Efectes es pot tocar igualment" },
       winFanfare: { label: 'Fanfàrria de victòria', note: 'La fanfàrria i el cop quan es confirma un premi' },
       failFanfare: { label: 'Fanfàrria de fallada', note: "Quan la comprovació d'un cartró falla" },
-      voices: { label: 'Veus', note: "El nom de cada quina, el compte enrere de les portes i l'avís del descans" },
+      voices: { label: 'Veus', note: "El compte enrere de les portes, l'obertura de la nit i el comiat" },
     } satisfies Record<AutoSound, { label: string; note: string }>,
   },
 
