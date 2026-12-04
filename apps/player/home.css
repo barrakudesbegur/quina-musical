@@ -21,7 +21,12 @@
    from the scrollport's edge.) No pull-to-refresh, no scroll chaining to the page, no sideways scroll. */
 .player__scroll {
   --home-fade-top: calc(env(safe-area-inset-top, 0px) + var(--player-garland-height));
-  --home-fade-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--player-corner-space));
+  /* The bottom inset at its largest, never the live one (the user, 4 Dec, B8: "the gradient on the bottom edge, when i
+     scroll down on the touch up, it suddenly hides ... we dont need to hide it"): Chrome on Android changes
+     `safe-area-inset-bottom` as its bars come and go, and a padding or a mask built on it moved the fade at each touch
+     up (Chrome's edge-to-edge guide: pad with `safe-area-max-inset-bottom`, Chrome 135+; elsewhere the live inset, which
+     an iPhone never changes). */
+  --home-fade-bottom: calc(env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--player-corner-space));
   position: fixed;
   inset: 0;
   display: flex;
@@ -71,7 +76,7 @@
 
 /* The part after each view's heading (named, not `*`: a universal last part was checked against every element of the
    page; `:where()` keeps the weight it had). */
-.ara :is(.history, .cards) > :first-child + :where(.history__empty, .history__round-title, .empty-cards, .cards__list) {
+.ara :is(.history, .cards) > :first-child + :where(.history__round-title, .empty-cards, .cards__list) {
   margin-top: 0;
 }
 

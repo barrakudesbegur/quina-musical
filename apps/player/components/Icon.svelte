@@ -50,6 +50,8 @@
     installed: 'check',
     /** Ajustos's «La teva taula» (D406). */
     table: 'table',
+    /** The header during a round's Intro: the presenters are speaking. */
+    presenters: 'mic',
   } as const satisfies Record<string, LineIconName>;
 
   export type IconName = keyof typeof PLAYER_ICONS;

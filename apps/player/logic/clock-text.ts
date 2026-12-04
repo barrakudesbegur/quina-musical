@@ -21,3 +21,12 @@ export function clockTextParts(text: string): TextPart[] {
   if (from < text.length || !parts.length) parts.push({ text: text.slice(from), unit: false });
   return parts;
 }
+
+/** A countdown that may run past an hour (the header's to the night's start, B5): «1:04:05», and «4:05» under an hour
+ *  (packages/rules/time.ts formatCountdown's "m:ss"). */
+export function longCountdown(totalSec: number): string {
+  const s = Math.max(0, Math.round(totalSec));
+  const h = Math.floor(s / 3600);
+  const mss = `${Math.floor((s % 3600) / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return h ? `${h}:${mss.padStart(5, '0')}` : mss;
+}

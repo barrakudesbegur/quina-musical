@@ -12,7 +12,8 @@
   import { standUpPlace } from '../logic/desgraciat.ts';
   import { S } from '../strings.ts';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
-  import { showsEmptyCards } from '../logic/empty-cards.ts';
+  import { homeEmpty } from '../logic/empty-cards.ts';
+  import { historyOf } from '../logic/view.ts';
   import EmptyCards from './EmptyCards.svelte';
   import CardPanel from './CardPanel.svelte';
   import CardTiles from './CardTiles.svelte';
@@ -24,6 +25,8 @@
   let section: HTMLElement | undefined = $state();
   // The song playing now (#74): the latest landing, while the round plays (not during a Check or a pause).
   const playingSong = $derived(app.scene === 'play' && !app.paused ? (app.latest?.songId ?? null) : null);
+  /** No cards: «Afegir cartrons» here, or, before anything has sounded, once for both views (AraHome draws it). */
+  const empty = $derived(homeEmpty('cartrons', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0));
   $effect(() => {
     if (app.highlightCard === null || !active) return;
     const raf = requestAnimationFrame(() => section?.querySelector('[data-highlight]')?.scrollIntoView({ block: 'center' }));
@@ -31,11 +34,11 @@
   });
 </script>
 
-<section class="cards" bind:this={section}>
+<section class="cards" bind:this={section} data-empty={empty === 'addCards' ? empty : undefined}>
   <h2 class="cards__heading">{S.cardsTitle}</h2>
-  {#if showsEmptyCards('cartrons', app.data.cards.length, 0)}
+  {#if empty === 'addCards'}
     <EmptyCards onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })} />
-  {:else}
+  {:else if empty === null}
     {#if app.tiles}
       <CardTiles {app} {active} />
     {:else}

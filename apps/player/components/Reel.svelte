@@ -242,9 +242,11 @@
         {#if song?.artist}<span class="reel__artist">{song.artist}</span>{/if}
       </p>
     {/key}
-  {:else}
+  {:else if frame.phase === 'waiting' || (spoken && stale)}
+    <!-- Before the round's first landing the drum says nothing (the user, 4 Dec: no «Encara no ha sonat cap cançó»);
+         «Quina sonarà?» only while the first Spin waits to land. -->
     <p class="reel__waiting">
-      {frame.phase === 'waiting' ? S.reelWaiting : S.noSongYet}
+      {#if frame.phase === 'waiting'}{S.reelWaiting}{/if}
       {#if spoken && stale}<span class="reel__label">{S.reelSpinning}</span>{/if}
     </p>
   {/if}

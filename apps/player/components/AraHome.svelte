@@ -46,12 +46,13 @@
     type SwipePlan,
   } from '../logic/home-swipe.ts';
   import { ARA_VIEWS, type AraView } from '../logic/tabs.ts';
-  import { showsEmptyCards } from '../logic/empty-cards.ts';
+  import { homeEmpty } from '../logic/empty-cards.ts';
   import { historyOf } from '../logic/view.ts';
   import { bobOn, pulseStyle } from '../logic/beat.ts';
   import { BobWatcher } from '../device/bob.ts';
   import CardsList from './CardsList.svelte';
   import CheckStrip from './CheckStrip.svelte';
+  import EmptyCards from './EmptyCards.svelte';
   import InstallPrompt from './InstallPrompt.svelte';
   import HistoryList from './HistoryList.svelte';
   import NowPanel from './NowPanel.svelte';
@@ -59,6 +60,8 @@
   import ViewSwitch from './ViewSwitch.svelte';
 
   let { app }: { app: PlayerApp } = $props();
+  /** The room the corner notes of the empty Historial take above the corners (CornerNotes): their arrows and words. */
+  const NOTES_ROOM_REM = 3.75;
 
   /** The view laid out now; the model's choice catches up at the end of a swipe (and pulls this along when it changes). */
   let shown = $state<AraView>(untrack(() => app.araView));
@@ -84,8 +87,11 @@
   /** The top shows the drum (and so sticks and collapses); the other scenes and the pause just scroll. */
   const drum = $derived(!app.paused && !['before', 'roundStart', 'interval', 'after'].includes(app.scene));
   const reduced = $derived(app.reducedMotion);
-  /** The view shown is the empty state (no cards, D290): it is centred in the free space under the switch (empty-cards.css). */
-  const empty = $derived(showsEmptyCards(shown, app.data.cards.length, historyOf(app.state)?.landings.length ?? 0));
+  /** No cards and nothing sounded: one «Afegir cartrons» for both views, under the switch, still while they slide (B1). */
+  const shared = $derived(homeEmpty('historial', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0) === 'shared');
+  /** The free space of each view under the switch at the top of its scroll, down to the room of the corners: an empty state is
+   *  centred in it, in the view shown and in the one a swipe brings in alike (empty-cards.css). */
+  let room = $state<Record<AraView, number>>({ historial: 0, cartrons: 0 });
   const pos = $derived(frame ? frame.pos : viewPos(shown));
   const addShare = $derived(frame ? frame.cartrons : shown === 'cartrons' ? 1 : 0);
   /** The song playing now (the latest landing, while the round plays) and the phone's playing cards that hold it. */
@@ -140,6 +146,25 @@
     const was = fullHeight;
     fullHeight = (top?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
     if (was && fullHeight !== was) smoothHeight(fullHeight - was);
+    measureRoom();
+  }
+
+  /** The free space of the views (`room`): from the top of the track (where the view shown starts, at scroll 0) to the
+   *  bottom of the scroll box content; the other view starts lower or higher by the room of the drum on Historial (the
+   *  full drum vs its strip). Reads layout only, never the heights of the views, so the room it sets never feeds back. */
+  function measureRoom(): void {
+    if (!track) return;
+    const sc = box();
+    const scTop = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top;
+    const bottom = sc.clientHeight - (parseFloat(getComputedStyle(sc).paddingBottom) || 0);
+    const at = track.getBoundingClientRect().top - scTop + sc.scrollTop;
+    const drumRoom = drum ? Math.max(0, fullHeight - stripPx()) : 0;
+    const tops: Record<AraView, number> =
+      shown === 'historial' ? { historial: at, cartrons: at - drumRoom } : { historial: at + drumRoom, cartrons: at };
+    // The corner notes of the empty Historial float above the corners (CornerNotes): its content stays clear of them.
+    const notes = homeUi.notes ? NOTES_ROOM_REM * remPx() : 0;
+    const next = { historial: Math.max(0, Math.round(bottom - notes - tops.historial)), cartrons: Math.max(0, Math.round(bottom - tops.cartrons)) };
+    if (next.historial !== room.historial || next.cartrons !== room.cartrons) room = next;
   }
 
   /** The full drum's words changed height (a landing): no jump (`landing`). Scrolled down, the browser's scroll
@@ -172,6 +197,7 @@
       homeUi.hint = null;
       homeUi.pick = null;
       homeUi.topClear = 0;
+      homeUi.notes = false;
     };
   });
 
@@ -241,6 +267,12 @@
   $effect(() => {
     homeUi.addShare = addShare;
     homeUi.following = frame !== null;
+  });
+  // Historial teaches what it will hold (B3): its corner notes float over the corners (HomeFloats, CornerNotes), and its
+  // room ends above them.
+  $effect(() => {
+    homeUi.notes = app.state !== null && homeEmpty('historial', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0) === 'teach';
+    untrack(() => measure());
   });
   $effect(() => {
     homeUi.pick = holders.length ? pickCard : null;
@@ -473,7 +505,6 @@
   bind:this={root}
   data-view={shown}
   data-drum={drum || undefined}
-  data-empty={empty || undefined}
   data-swiping={frame ? 'true' : undefined}
   data-stuck={(!scrollTimelines && stuck) || undefined}
   data-anim="home-swipe"
@@ -486,6 +517,9 @@
   style:--ara-sticky-top="{stickyTop - boxPad}px"
   style:--ara-fade-at="{fadeAt}px"
   style:--ara-check-room="{checkRoom}px"
+  style:--ara-room-historial="{room.historial}px"
+  style:--ara-room-cartrons="{room.cartrons}px"
+  style:--ara-room-shown="{room[shown]}px"
   style:--reel-collapse-range={drum && fullHeight ? `${Math.max(0, fullHeight - stripPx())}px` : undefined}
 >
   <!-- The pause swaps in for the drum with a crossfade (ANIMATIONS.md `pause`, 300 ms). The drum's box sticks to the top
@@ -537,5 +571,12 @@
         </div>
       {/each}
     </div>
+    {#if shared}
+      <!-- B1: the same «Afegir cartrons» both views would show, once, outside the sliding track: it stays put as they
+           slide (with the drum on Historial it rides half the travel of the switch, so it stays centred in the room). -->
+      <div class="ara__empty" style:translate={frame && frame.switchY ? `0 ${frame.switchY / 2}px` : undefined}>
+        <EmptyCards onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })} />
+      </div>
+    {/if}
   </div>
 </div>

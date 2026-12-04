@@ -23,6 +23,9 @@ export const PLAYER = {
   emptyScan: { color: 'orange', floating: true, size: 'l', icon: 'qr-code', label: S.emptyScan, sound: 'floating' },
   /** …and «Escriure el número», the quiet navy pill (as the floating «+ Cartró»): «Afegir cartró» on its number pad. */
   emptyWrite: { color: 'navy', floating: true, size: 's', icon: 'hash', label: S.emptyWrite, sound: 'floating' },
+  /** Historial before its first song, with cards (B3, HistoryEmpty): the big floating pill in its middle, in the add
+   *  colour, opening «Afegir cartró». */
+  historyAdd: { color: 'orange', floating: true, size: 'l', icon: 'plus', label: S.historyAdd, sound: 'floating' },
   /** The same in Ajustos: the smaller rounded rectangle (D189, D201). */
   addCardSmall: { color: 'orange', size: 's', icon: 'plus', label: S.addCard },
   /**

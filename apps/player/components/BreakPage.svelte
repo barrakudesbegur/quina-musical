@@ -10,7 +10,8 @@
   // corners and the bottom slot («+ Cartró» or the order pill) stay where they are; «+ Cartró» shows, as on Cartrons
   // (homeUi.addShare): the Break is when cards are sold. Motion: ANIMATIONS.md `break-page` (its blocks rise in one after
   // another as the Break starts, the sponsors after them; the home fades back in as it ends, home.css), `break-minute`
-  // and `break-now` (the ring's face), `break-cards` (the disclosure).
+  // and `break-now` (the ring's face), `break-cards` (the disclosure). It stays through the Intro of every round after
+  // the first (logic/break.ts introLook; the user, 4 Dec): no end then, so no ring and no time.
   import { onMount, type Snippet } from 'svelte';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import MiniCard from '../../../packages/ui/components/MiniCard.svelte';

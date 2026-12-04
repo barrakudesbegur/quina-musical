@@ -1,18 +1,20 @@
 <script lang="ts">
   // The top of Ara, in the drum's place: what is happening now, by scene. In play: the drum with the song playing
-  // now (Historial, right under it, lists the rest). A Break has its own page instead of the home (BreakPage, Q38). `compact` shrinks the drum to a strip, so the player's cards
+  // now (Historial, right under it, lists the rest). A Break has its own page instead of the home (BreakPage, Q38), and
+  // so has a round's Intro after the first; the first round's Intro keeps the doors' welcome, and no Intro shows the
+  // prizes (the user, 4 Dec: "dont show the prizes. remove that"; the header says the presenters are speaking). The
+  // Shuffle shows the round's name over its fan of cards. `compact` shrinks the drum to a strip, so the player's cards
   // get the room; `stopped` freezes it while the phone is offline. (The Heat garland hangs across the top of every
   // screen: App.svelte.)
   import { DEFAULT_SIDE, defaultCardType } from '../feed/public.ts';
   import { formatClock } from '../../../packages/rules/time.ts';
   import type { PlayerApp } from '../model.svelte.ts';
-  import { plannedStarts, prizeRounds } from '../logic/view.ts';
+  import { prizeRounds } from '../logic/view.ts';
   import { roundOrder, roundSongs } from '../logic/drum.ts';
   import { ninoFor, type NinoMoment } from '../../../packages/ui/concepts.ts';
   import { ninoUrl } from '../../../packages/ui/ninos.ts';
   import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
   import { S } from '../strings.ts';
-  import Countdown from './Countdown.svelte';
   import ClockText from './ClockText.svelte';
   import PrizeLines from './PrizeLines.svelte';
   import Reel from './Reel.svelte';
@@ -39,11 +41,11 @@
     onpick?: () => void;
   } = $props();
   const prizes = $derived(prizeRounds(app.plan, app.state, app.data.cards.map((c) => c.id)));
-  const focusPrizes = $derived(prizes.find((r) => r.number === app.focusRound) ?? null);
-  const startAtMs = $derived(app.plan ? (plannedStarts(app.plan)?.get(app.plan.rounds[0]?.number ?? 1) ?? null) : null);
+  const startAtMs = $derived(app.nightStartMs);
+  /** The first round's Intro looks as the doors did (the welcome), without the start time: the night has started. */
+  const welcome = $derived(app.scene === 'before' || app.intro === 'welcome');
   const shuffle = $derived(app.state?.shuffle ?? null);
   const shuffling = $derived(shuffle !== null && app.cloudNow < shuffle.endAtMs);
-  const HOUR = 60 * 60_000;
   // The drum (§8 Y1, D237): the projector's tiles in the projector's order, the round's songs (those printed on its card
   // type's side) in drumOrder from its public drumSeed (logic/drum.ts).
   const round = $derived(app.round);
@@ -64,30 +66,21 @@
 
 <section
   class="now"
-  data-scene={app.scene}
+  data-scene={welcome ? 'before' : app.scene}
   data-size={compact ? 'strip' : 'full'}
   style:--player-sticker-round={sticker('roundIntro', app.focusRound)}
   style:--player-sticker-stand-up={sticker('standUp', app.focusRound)}
 >
-  {#if app.scene === 'before'}
-    <!-- With no cards, the call to add them is the views' empty state under the switch (EmptyCards, D290). -->
+  {#if welcome}
+    <!-- With no cards, the call to add them is the views' empty state under the switch (EmptyCards, D290). The
+         countdown to the start is the header's (AppHeader); here the time it should start. -->
     <h2 class="now__heading">{S.welcome}</h2>
-    {#if startAtMs}
-      <p class="now__when">
-        {#if startAtMs - app.cloudNow > 0 && startAtMs - app.cloudNow < HOUR}
-          <Countdown atMs={startAtMs} nowMs={app.cloudNow} label={(t) => `${S.startsAround(formatClock(startAtMs))} (${t})`} doneLabel={S.startsAround(formatClock(startAtMs))} />
-        {:else}
-          <ClockText text={S.startsAround(formatClock(startAtMs))} />
-        {/if}
-      </p>
+    {#if startAtMs && app.scene === 'before'}
+      <p class="now__when"><ClockText text={S.startsAround(formatClock(startAtMs))} /></p>
     {/if}
   {:else if app.scene === 'roundStart'}
     {#if app.focusRound !== null}<h2 class="now__heading" data-kind={app.focusKind}><RoundMark kind={app.focusKind} />{S.roundName({ number: app.focusRound, kind: app.focusKind }, app.plan)}</h2>{/if}
     {#if shuffle}<Shuffle running={shuffling} />{/if}
-    {#if focusPrizes}
-      <h3 class="now__subheading">{S.prizesOf(S.roundName(focusPrizes, app.plan))}</h3>
-      <PrizeLines round={focusPrizes} />
-    {/if}
   {:else if app.scene === 'after'}
     <h2 class="now__heading">{S.thanks}</h2>
     <h3 class="now__subheading">{S.summary}</h3>

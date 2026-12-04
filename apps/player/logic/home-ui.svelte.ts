@@ -18,6 +18,9 @@ export interface HomeUi {
   /** While a toast shows: where the header row or the drum's strip ends, the lower of the two (px from the screen's
    *  top; 0 when neither shows), so the toast sits under them (`toast-drop`, 28 Nov). */
   topClear: number;
+  /** Historial teaches what it will hold (B3, HistoryEmpty): its two corner notes float over the corners, with
+   *  Historial's share of the screen (CornerNotes). */
+  notes: boolean;
 }
 
-export const homeUi: HomeUi = $state({ addShare: 0, following: false, hint: null, hintTop: 0, pick: null, topClear: 0 });
+export const homeUi: HomeUi = $state({ addShare: 0, following: false, hint: null, hintTop: 0, pick: null, topClear: 0, notes: false });

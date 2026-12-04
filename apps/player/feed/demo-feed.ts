@@ -101,7 +101,11 @@ const breakBefore = (next: number) => (s: ShowState): ShowState => {
 export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   before: { fixture: 'before', cards: 'none' },
   beforeCards: { fixture: 'before', cards: 'default' },
+  /** Quina 4's Intro after a Break (the presenters present it): the Break page for Quina 4, «Parlen els presentadors» on
+   *  top, no prizes (the user, 4 Dec). */
   roundStart: { fixture: 'roundStart', cards: 'default' },
+  /** The night's first round's Intro: the doors' welcome stays, the header says the presenters are speaking. */
+  introFirst: { fixture: 'roundStart', cards: 'default', patch: (s) => ({ ...s, intro: s.intro && { ...s.intro, round: 1, afterBreak: false } }) },
   shuffle: { fixture: 'shuffle', cards: 'default' },
   play: { fixture: 'play', cards: 'default' },
   live: { fixture: 'play', cards: 'default', live: true },

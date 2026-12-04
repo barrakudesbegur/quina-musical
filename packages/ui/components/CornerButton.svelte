@@ -13,7 +13,7 @@
   further. The badge: `corner-badge` (it pops out of the edge, a new count rolls and pops, it shrinks away),
   `corner-live` (its running ring), `corner-ready` (the kick: the badge flips like paper to its new look at the
   midpoint, the disc springs, the sticker wiggles). Placement: fixed to its corner of the page's column
-  (`--corner-button-column`, the full width by default), centred on it; `--corner-button-size` is the disc (13rem).
+  (`--corner-button-column`, the full width by default), centred on it; `--corner-button-size` is the disc (14rem).
 -->
 <script lang="ts" module>
   import type { IconName } from './types.ts';

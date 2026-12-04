@@ -13,24 +13,26 @@
   import { S } from '../strings.ts';
   import CardMark from './CardMark.svelte';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
-  import { showsEmptyCards } from '../logic/empty-cards.ts';
+  import { homeEmpty } from '../logic/empty-cards.ts';
   import EmptyCards from './EmptyCards.svelte';
+  import HistoryEmpty from './HistoryEmpty.svelte';
 
   let { app }: { app: PlayerApp } = $props();
   const history = $derived(historyOf(app.state));
   const marks = $derived(markedIdentities(app.views));
-  /** No cards and no song yet: the empty state takes the view (D290; logic/empty-cards.ts). */
-  const empty = $derived(showsEmptyCards('historial', app.data.cards.length, history?.landings.length ?? 0));
+  /** No song yet: with no cards «Afegir cartrons», shared with Cartrons and drawn by the home (AraHome); with cards, what
+   *  Historial will hold (HistoryEmpty, B3). logic/empty-cards.ts. */
+  const empty = $derived(homeEmpty('historial', app.data.cards.length, history?.landings.length ?? 0));
 </script>
 
-<section class="history">
+<section class="history" data-empty={app.state && empty !== 'shared' ? (empty ?? undefined) : undefined}>
   <h2 class="history__heading">{S.historyTitle}</h2>
-  {#if empty}
-    <EmptyCards onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })} />
-  {:else if !app.state}
+  {#if !app.state || empty === 'shared'}
     <!-- Opened offline with no state (logic/status.ts homeShown): what has played is unknown, so nothing is said. -->
-  {:else if !history?.landings.length}
-    <p class="history__empty">{S.noHistory}</p>
+  {:else if empty === 'addCards'}
+    <EmptyCards onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })} />
+  {:else if empty === 'teach' || !history}
+    <HistoryEmpty onadd={() => app.open({ kind: 'pad' })} />
   {:else}
     <p class="history__round-title">{S.roundName({ number: history.round, kind: history.kind }, app.plan)} · {S.songCount(history.landings.length)}</p>
     <ol class="song-list" reversed data-anim="history-edge">

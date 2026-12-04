@@ -67,8 +67,8 @@
   /* D212: on tablets and desktops the app stays a phone-wide column in the middle of the sky (the drawers' width), so
      it never stretches; not a responsive layout. */
   --player-column: 32rem;
-  --player-corner: 13rem; /* a corner button's disc (208 px); a quarter of it shows */
-  --player-corner-space: 7.5rem; /* room at the bottom of the home screen, so the last row scrolls clear of the corners */
+  --player-corner: 14rem; /* a corner button's disc (224 px; 4 Dec, its bigger sticker); a quarter of it shows */
+  --player-corner-space: 8rem; /* room at the bottom of the home screen, so the last row scrolls clear of the corners */
   --reel-size: min(42vw, 10rem);
   --player-reel-flank: 0.74; /* the drum's side cards, relative to the centre one */
   --player-cover-row: 3.5rem;
@@ -109,9 +109,10 @@
 
   /* the ninos stickers (flat colour, white sticker border), by screen: each one the first of its moment's pool
      (packages/ui/concepts.ts › NINO_FOR); NowPanel swaps the round's and the stand-up's per round, and the Break's page
-     draws its own (BreakPage, #86) */
+     draws its own (BreakPage, #86). The welcome's is the afro (the user, 4 Dec: "i dont like the nino siting in top
+     right"), not the QR corner's sitting one. */
   --player-sticker-shadow: drop-shadow(0 6px 0 rgb(10 14 38 / 0.55));
-  --player-sticker-welcome: url('../../packages/ui/assets/ninos/nino-sentat.svg');
+  --player-sticker-welcome: url('../../packages/ui/assets/ninos/nino-afro.svg'); /* the user, 4 Dec: the afro, not the sitting one */
   --player-sticker-round: url('../../packages/ui/assets/ninos/nino-afro.svg');
   --player-sticker-after: url('../../packages/ui/assets/ninos/nino-fent-una-torre.svg');
   --player-sticker-pause: url('../../packages/ui/assets/ninos/nino-meditant.svg');
@@ -159,9 +160,23 @@
   font-size: var(--player-text-body);
   font-weight: var(--player-weight-body);
   background-color: var(--color-bg);
+}
+
+/* The stars, fixed to the device (the user, 4 Dec, B8: "on android, when the vh changes, the bg is fixed to the top
+   edge, and moves when the vh changes"): a fixed layer the large viewport's height, anchored to the bottom edge. Chrome
+   on Android hides its URL bar at the top as the home scrolls (its scroll box fills the screen, so Chrome treats it as
+   the page's), which moves the viewport's top edge but never its bottom one; an iPhone's Safari never hides its bar
+   here (the page itself never scrolls), so its bottom edge stays put too. Under the your-song layers (z-index −1). */
+.player::before {
+  content: '';
+  position: fixed;
+  inset: auto 0 0;
+  z-index: -2;
+  height: 100lvh;
   background-image: var(--sky-stars);
   background-size: var(--sky-stars-size);
   background-position: var(--sky-stars-position);
+  pointer-events: none;
 }
 
 .player :is(input, textarea, [contenteditable]) {
@@ -187,6 +202,7 @@
    (D96); a unit next to a number stays lowercase (`.unit`, D114), and so does Nunito inside a Londrina button. */
 :where(.player) h2,
 .app-header__title,
+.app-header__note,
 .reel__title,
 .player-card__name,
 .now__when,
@@ -204,6 +220,7 @@
 }
 
 .app-header__title,
+.app-header__note,
 .player-card__name,
 .check-strip__text,
 .now__summary-title,
@@ -494,6 +511,37 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* In the round's name's place while the title is for screen readers only (the user, 4 Dec): the countdown to the
+   night's start (B5), or that the presenters are speaking during a round's Intro (B11), as outlined as the title. */
+.app-header__note {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1;
+  color: var(--color-text);
+  text-wrap: balance;
+}
+
+.app-header__note[data-kind='countdown'] {
+  font-variant-numeric: tabular-nums;
+}
+
+.app-header__note[data-kind='presenters'] {
+  font-size: var(--text-lg);
+  color: var(--color-accent);
+}
+
+.app-header__note > .icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  color: var(--color-text);
 }
 
 /* "QUINA 3": the outlined title on the night, no plate (board Mobil-B-J2). */
@@ -1983,7 +2031,6 @@
 
 /* ---- Historial ----------------------------------------------------------------------------------------- */
 .history__round-title,
-.history__empty,
 .schedule__empty {
   color: var(--color-text-soft);
 }
@@ -2704,8 +2751,9 @@
 .offline-veil {
   position: fixed;
   /* The large viewport's height, not inset 0: when Android's URL bar hides mid-scroll, a fixed layer sized to the
-     small viewport lags a frame behind and the bright screen shows under it (the user, 27 Nov). */
-  inset: 0 0 auto;
+     small viewport lags a frame behind and the bright screen shows under it (the user, 27 Nov). Anchored to the bottom
+     edge, as the stars (.player::before): the edge Android's URL bar never moves. */
+  inset: auto 0 0;
   height: 100lvh;
   z-index: var(--z-overlay);
   background: var(--player-offline-veil);
@@ -3520,8 +3568,8 @@
 .your-song__gold,
 .your-song__beams {
   position: fixed;
-  inset: 0 0 auto;
-  height: 100lvh; /* as the offline veil: never a gap while the URL bar hides */
+  inset: auto 0 0;
+  height: 100lvh; /* as the offline veil: never a gap while the URL bar hides, and still on the device as it does */
   pointer-events: none;
 }
 

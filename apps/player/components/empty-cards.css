@@ -38,32 +38,38 @@
 }
 
 /* ---- centred in the view's free space: under the drum (or its strip) and the switch, above the corners --------- */
-/* The home marks it (AraHome: `data-empty`, the view shown is the empty state). The column under the header then fills
-   the scroll box's height, and each level down passes the rest on to the view (a row of `1fr`), which centres the
-   empty state; taller than the room (a small phone, the Before's welcome), it simply flows and the box scrolls. The
-   view waiting beside it (absolute, `home-swipe`) keeps its own height. */
-.player__main:has(> .ara[data-empty]) {
-  display: flex;
-  flex-direction: column;
+/* The view's own free space, which the home measures for each view at the top of its scroll (AraHome `--ara-room-*`):
+   the same in the view shown and in the one a swipe brings in, so an empty state never jumps as a swipe ends (B1).
+   Taller than the room (a small phone, the Before's welcome), it simply flows and the box scrolls. Before anything has
+   sounded, with no cards, one «Afegir cartrons» serves both views: it sits under the switch, over the track, and the
+   views slide under it with nothing in them. */
+.ara__view[data-view='historial'] {
+  --ara-room: var(--ara-room-historial, 0px);
 }
 
-.ara[data-empty] {
-  flex-grow: 1;
-  grid-template-rows: auto 1fr;
+.ara__view[data-view='cartrons'] {
+  --ara-room: var(--ara-room-cartrons, 0px);
 }
 
-.ara[data-empty] > .ara__swipe {
-  grid-template-rows: auto 1fr;
-}
-
-.ara[data-empty] .ara__view[data-active] {
+.ara__view > :is(.cards, .history)[data-empty] {
   display: grid;
-  align-self: stretch;
+  min-height: var(--ara-room);
 }
 
-.ara[data-empty] .ara__view[data-active] > :is(.cards, .history) {
-  display: grid;
+.ara__view > :is(.cards, .history)[data-empty='addCards'],
+.ara__empty {
   align-content: center;
+}
+
+/* In the track's own cell (both placed, or the track would be pushed to a row of its own under it). */
+.ara__swipe > :is(.ara__track, .ara__empty) {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.ara__empty {
+  display: grid;
+  min-height: var(--ara-room-shown, 0px);
 }
 
 /* Their own width (a phone's Button fills its row otherwise), never wider than the column. */

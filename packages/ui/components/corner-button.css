@@ -7,9 +7,12 @@
 
 @layer components {
 :where(.corner-button) {
-  --corner-button-size: 13rem;
+  /* B2 (the user, 4 Dec: "the corner buttons icons can be made larger"): a 60 px sticker (it was 50) on a 14rem disc
+     (it was 13rem), so the bigger sticker and its word still sit inside the quarter that shows, the pair as far from the
+     bottom edge as from the side one (R7) */
+  --corner-button-size: 14rem;
   --corner-button-column: 100%;
-  --corner-button-icon: 3.125rem;
+  --corner-button-icon: 3.75rem;
   --corner-button-tilt: -6deg;
   /* how far below centred on the corner the disc sits (§8 Y2: a little lower) */
   --corner-button-drop: 0.75rem;
@@ -68,26 +71,27 @@
   transform-origin: 100% 100%;
 }
 
-/* The icon and its word sit in the quarter that shows. */
+/* The icon and its word sit in the quarter that shows, clear of its arc. */
 .corner-button__in {
   position: absolute;
-  top: 0.5rem;
+  top: 0.75rem;
   width: 5.375rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0;
   font-weight: var(--font-weight-strong);
   font-size: var(--text-sm);
+  line-height: 1.1;
   pointer-events: none;
 }
 
 .corner-button[data-side='left'] .corner-button__in {
-  right: 0.75rem;
+  right: 1.25rem;
 }
 
 .corner-button[data-side='right'] .corner-button__in {
-  left: 0.75rem;
+  left: 1.25rem;
 }
 
 .corner-button .sticker-icon {

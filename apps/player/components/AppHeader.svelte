@@ -3,8 +3,13 @@
   // Desgraciat"), and Ajustos (D87): the player's cards, sounds, last year's card and "Esborrar dades" live in its drawer.
   // A round with a short name (the Desgraciat's «Desgraciat», D251) renders both: the title's container query shows the
   // short one when the full one doesn't fit beside the cog, and the full one stays the heading's text for screen readers.
+  // Where the home's own big heading already names the moment (before the Game, a round's start, a Break) the title is
+  // for screen readers only, and the round name's place says something useful instead (the user, 4 Dec): before the
+  // Game the countdown to the plan's start (B5), and during a round's Intro that the presenters are speaking (B11).
   import type { PlayerApp } from '../model.svelte.ts';
   import { S } from '../strings.ts';
+  import Countdown from './Countdown.svelte';
+  import Icon from './Icon.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import { PLAYER_ICONS } from '../actions.ts';
 
@@ -25,6 +30,13 @@
       </span>
     {/if}
   </h1>
+  {#if app.scene === 'before' && app.nightStartMs !== null}
+    <p class="app-header__note" data-kind="countdown">
+      <Countdown atMs={app.nightStartMs} nowMs={app.cloudNow} label={S.startCountdown} doneLabel={S.startNow} long />
+    </p>
+  {:else if app.intro}
+    <p class="app-header__note" data-kind="presenters"><Icon name="presenters" />{S.introSpeaking}</p>
+  {/if}
   <!-- On the your-song gold the cog sits on paper, as the corners do (§8 Y1). -->
   <IconButton {...PLAYER_ICONS.settings} color={app.yourSong ? 'snow' : undefined} class="app-header__menu" data-testid="open-settings" aria-haspopup="dialog" onclick={() => app.open({ kind: 'ajustos' })} />
 </header>

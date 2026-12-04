@@ -38,30 +38,47 @@ export interface BreakPage {
 }
 
 /**
- * What the Break page shows, or null outside a Break. The round after it is the Break's `nextRound` (until the Break's
- * data comes with its scene: the one after the round just played). A card plays it as the home's cards view would have
- * it in that round (logic/view.ts cardViews): its printed type is the round's and it has the round's side.
+ * The home during a round's Intro, while the presenters present the round and its prizes (the user, 4 Dec: "In the
+ * player app homescreen, dont show the prizes. remove that. on the first round you can simply keep showing what was
+ * before, with the top part updated. and in the other rounds, same as the break"): the night's first round keeps the
+ * doors' welcome (`welcome`), every other round shows the Break page for it (`break`). The header says the presenters
+ * are speaking (AppHeader). Null outside an Intro, and once its Shuffle runs (the round's name and the fan of cards).
+ */
+export function introLook(state: PublicState | null, plan: PublicPlan | null): 'welcome' | 'break' | null {
+  if (state?.scene !== 'roundStart' || !state.intro || state.shuffle) return null;
+  return state.intro.round === (plan?.rounds[0]?.number ?? 1) ? 'welcome' : 'break';
+}
+
+/**
+ * What the Break page shows, or null outside a Break (and a round's Intro after the first, introLook). The round after
+ * it is the Break's `nextRound` (until the Break's data comes with its scene: the one after the round just played); in
+ * an Intro, the round introduced, with no end to count down to. A card plays it as the home's cards view would have it
+ * in that round (logic/view.ts cardViews): its printed type is the round's and it has the round's side.
  */
 export function breakPage(state: PublicState | null, plan: PublicPlan | null, catalog: Catalog | null, cards: readonly SavedCard[]): BreakPage | null {
-  if (state?.scene !== 'interval') return null;
-  const number = state.interval?.nextRound ?? (currentRound(state)?.number ?? 0) + 1;
+  const intro = introLook(state, plan) === 'break' ? (state?.intro ?? null) : null;
+  if (!state || (state.scene !== 'interval' && !intro)) return null;
+  const number = intro ? intro.round : (state.interval?.nextRound ?? (currentRound(state)?.number ?? 0) + 1);
   const kind = roundKindOf(number, state, plan);
   const planned = plan?.rounds.find((r) => r.number === number);
+  const cardType = intro?.cardType ?? planned?.cardType;
+  const side = intro?.side ?? planned?.side;
   const coming: PublicRound = {
     number,
     kind,
-    ...(planned ? { cardType: planned.cardType } : {}),
-    ...(planned?.side ? { side: planned.side } : {}),
+    ...(cardType ? { cardType } : {}),
+    ...(side ? { side } : {}),
     startedAtMs: 0,
     lineConfirmed: false,
     ended: false,
     landings: [],
   };
   const views = cardViews(cards, catalog, coming);
+  const interval = intro ? null : state.interval;
   return {
     round: { number, kind, name: roundNameOf(number, state, plan) },
-    endAtMs: state.interval?.guideEndMs ?? null,
-    sinceMs: state.interval?.sinceMs ?? null,
+    endAtMs: interval?.guideEndMs ?? null,
+    sinceMs: interval?.sinceMs ?? null,
     price: breakPrice(plan, number, catalog?.cardTypes ?? []),
     playing: views.filter((v) => v.valid).map((v) => v.saved),
     resting: views.filter((v) => !v.valid).map((v) => v.saved),

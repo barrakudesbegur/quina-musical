@@ -45,10 +45,10 @@ import {
 } from './logic/storage.ts';
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
-import { breakPage as breakPageOf } from './logic/break.ts';
+import { breakPage as breakPageOf, introLook } from './logic/break.ts';
 import { pulseGrid, songBeat } from './logic/beat.ts';
 import { BeatPulse } from './device/pulse.svelte.ts';
-import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, roundKindOf, viewPlan } from './logic/view.ts';
+import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, plannedStarts, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
@@ -136,7 +136,8 @@ export class PlayerApp {
   heatSamples = $state.raw<PublicHeat[]>([]);
 
   // ---- UI state -----------------------------------------------------------------------------------------
-  /** Ara's view for this visit only (after adding a card, its cards), over the player's saved choice. */
+  /** Ara's view for this visit only, over the player's saved choice: a phone opened offline with no state shows its
+   *  cards (and the demos' `&view=`). Every view the player sees on purpose is saved instead (`araView`). */
   araSession = $state<AraView | null>(null);
   /** The open drawers, bottom first (logic/drawers.ts); empty: the home screen. */
   drawers = $state.raw<Drawer[]>([]);
@@ -219,8 +220,14 @@ export class PlayerApp {
   home = $derived(homeShown(this.state, this.banner.banner));
   /** The presenters' technical pause: the meditating nino in the drum's place. */
   paused = $derived(pauseOn(this.state));
-  /** In a Break, its page in Historial | Cartrons' place (Q38, logic/break.ts); null outside one. */
+  /** In a Break, its page in Historial | Cartrons' place (Q38, logic/break.ts), and in the Intro of every round after
+   *  the first; null otherwise. */
   breakPage = $derived(breakPageOf(this.state, this.plan, this.catalog, this.data.cards));
+  /** A round's Intro, before its Shuffle (the presenters speaking): the first round keeps the welcome, the others the
+   *  Break page (logic/break.ts introLook); null otherwise. */
+  intro = $derived(introLook(this.state, this.plan));
+  /** When the plan says the night's first round starts (the doors' welcome and the header's countdown), or null. */
+  nightStartMs = $derived(this.plan ? (plannedStarts(this.plan)?.get(this.plan.rounds[0]?.number ?? 1) ?? null) : null);
   /** The latest landing is on a card that plays this round (not in the Desgraciat round): the gold your-song look
    * until the next Spin starts (ANIMATIONS.md `your-song`, D74). */
   yourSong = $derived(
@@ -734,9 +741,12 @@ export class PlayerApp {
   }
 
   // ---- internals ----------------------------------------------------------------------------------------
-  /** A card was just added (or its link opened): the home screen with the cards, for this visit only. */
+  /** A card was just added (or its link opened, or «Veure'l»): the home screen with the cards, remembered as the open
+   *  view like a tap on the switch, so coming back to the app (or a reload after the phone discarded the page) opens
+   *  on the cards again (the user, 4 Dec: "it should remember the open tab and go back to it"). */
   private showCards(): void {
-    this.araSession = 'cartrons';
+    this.araSession = null;
+    this.saveData(setAraView(this.data, 'cartrons'), false);
   }
 
   /** The connection strip follows the feed and the clocks (assigned only when it changes). */
@@ -747,7 +757,7 @@ export class PlayerApp {
     // Opened with no state and the feed never came: the home now shows the phone's cards (`home`), on Cartrons for
     // this visit, and as the first screen painted, the transitions run again after it (drawers slide as usual).
     if (this.state === null && next.banner === 'offline') {
-      if (this.data.cards.length) this.showCards();
+      if (this.data.cards.length) this.araSession = 'cartrons';
       this.settle();
     }
   }

@@ -8,6 +8,7 @@
   // - The hint to the card holding the playing song when none shows on Cartrons (§8 Y2; `card-hint`): a paper pill with
   //   the arrow and that card's mark, no words (its name is spoken), at the bottom above «+ Cartró» or under the strip
   //   at the top; the arrow nudges towards the card; a tap scrolls to the card (`drum-pick`).
+  // - The empty Historial's two corner notes (B3, CornerNotes), with Historial's share of the screen.
   import { fade, fly } from 'svelte/transition';
   import Button from '../../../packages/ui/components/Button.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
@@ -18,6 +19,7 @@
   import { cardLabel } from '../logic/storage.ts';
   import { S } from '../strings.ts';
   import CardMark from './CardMark.svelte';
+  import CornerNotes from './CornerNotes.svelte';
 
   let { app }: { app: PlayerApp } = $props();
   const canAdd = $derived(app.data.cards.length > 0 && app.data.cards.length < PLAYER_CONFIG.maxCards);
@@ -31,6 +33,9 @@
     reduced ? fade(node, { duration: 200 }) : fly(node, { y: side === 'up' ? -8 : 8, duration: 200, opacity: 0 });
 </script>
 
+{#if homeUi.notes && homeUi.addShare < 1 && !app.drawers.length}
+  <CornerNotes bar={app.ordering.store !== null} color={app.yourSong ? 'ink' : 'gold'} share={1 - homeUi.addShare} />
+{/if}
 {#if canAdd}
   <div class="ara__add" style:--ara-add={addShare} data-shown={addShare > 0 || undefined} data-following={(homeUi.following && !pillLive) || undefined} inert={addShare < 0.5}>
     <Button {...PLAYER.addCardFloating} class="ara__add-button" aria-label={S.addCardLabel} aria-haspopup="dialog" onclick={() => app.open({ kind: 'pad' })} />

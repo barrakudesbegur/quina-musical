@@ -1,8 +1,8 @@
 /*
  * D8 · Scribble (Scribble.svelte; components-v2.md § 5, D289): a marker note with an arrow, in the handwriting face
  * (--font-hand, Caveat Brush). Its box is the room the app gives it (under the tiles, above them, or an empty cell);
- * the arrow's tip lands three quarters across (up, down) or at the left edge (left), a few px inside the box, so it
- * never touches what it points at.
+ * the arrow's tip lands three quarters across (up, down), at the left edge (left) or at a bottom corner (down-left,
+ * down-right: the arrow beside the words), a few px inside the box, so it never touches what it points at.
  *
  *   --scribble-size   the words' size        --scribble-color   the words and the arrow
  *
@@ -53,6 +53,26 @@
   align-items: flex-start;
   justify-content: center;
   gap: 0.125rem;
+}
+
+/* Down to a bottom corner: the arrow beside the words, from their start curving down to that corner of the box. */
+.scribble:is([data-point='down-left'], [data-point='down-right']) {
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+.scribble[data-point='down-left'] {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.scribble[data-point='down-right'] {
+  justify-content: flex-end;
+}
+
+.scribble[data-point='down-left'] .scribble__words {
+  text-align: start;
+  rotate: -4deg;
 }
 
 .scribble__words {

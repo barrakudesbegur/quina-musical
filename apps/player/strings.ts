@@ -143,13 +143,18 @@ export const S = {
   nowPlaying: CA.nowPlaying,
   reelSpinning: 'Sona la ruleta…',
   reelWaiting: 'Quina sonarà?',
-  noSongYet: 'Encara no ha sonat cap cançó.',
   heatTitle: 'Emoció',
   heatLevel: { cold: 'Tranquil·la', warm: 'Animada', hot: 'Calenta', fire: 'Que crema!' } satisfies Record<HeatLevel, string>,
 
   // Before the Game
   welcome: 'Benvinguts a la Quina Musical!',
   startsAround: (time: string) => `Comencem cap a les ${time}`,
+  /** The header's countdown to the night's start, in the round's name's place (the user, 4 Dec, B5). */
+  startCountdown: (time: string) => `Falten ${time}`,
+  startNow: 'Comencem de seguida!',
+  /** The header during a round's Intro, in its name's place (the user, 4 Dec, B11: "something that tells players
+   *  presenters are speaking/telling the prizes"). */
+  introSpeaking: 'Parlen els presentadors',
 
   // Round start
   shuffling: 'Barrejant les cançons…',
@@ -238,7 +243,12 @@ export const S = {
 
   // Historial
   historyTitle: 'Historial',
-  noHistory: 'Encara no ha sonat cap cançó.',
+  /** Historial before its first song, with cards (B3, HistoryEmpty): what it will hold, the way to add a card, and the
+   *  two corners' notes. */
+  historyTeach: 'Aquí veuràs les cançons a mesura que sonin',
+  historyAdd: 'Afegir cartró',
+  hintInfo: 'Premis i horari',
+  hintBar: 'Demana a la barra',
   songCount: (n: number) => (n === 1 ? '1 cançó' : `${n} cançons`),
   /** A song's icons in Historial: "Al cartró Gra de blat de moro i Lluna". */
   onCards: (names: readonly string[]) => `Als teus cartrons: ${names.join(', ')}`,

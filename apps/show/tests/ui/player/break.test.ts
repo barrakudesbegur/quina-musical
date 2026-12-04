@@ -9,7 +9,7 @@ import { comingRoundPrice, readPrintedCardTypes } from '../../../../../packages/
 import { publicPlan } from '../../../../../packages/ui/plan.ts';
 import { priceLabel } from '../../../../stage/strings.ts';
 import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
-import { breakMinutesLeft, breakPage, breakPrice, breakRingLeft } from '../../../../player/logic/break.ts';
+import { breakMinutesLeft, breakPage, breakPrice, breakRingLeft, introLook } from '../../../../player/logic/break.ts';
 import { addCard, emptyData } from '../../../../player/logic/storage.ts';
 import { S } from '../../../../player/strings.ts';
 
@@ -138,4 +138,35 @@ test('nothing about prizes on the page (the user: "dont show that the prizes are
   const page = breakPage(inBreak(3), PLAN, CATALOG, CARDS);
   const words = JSON.stringify(page);
   for (const word of ['Premi', 'premi', 'revelen', 'sorpresa']) assert.ok(!words.includes(word), word);
+});
+
+/** A round's Intro (the presenters present it), before its Shuffle. */
+const inIntro = (round: number, patch: Partial<PublicState> = {}): PublicState => ({
+  ...emptyPublicState('26'),
+  gameId: 'g',
+  scene: 'roundStart',
+  link: { online: true, sinceMs: 0 },
+  rounds: round > 1 ? [{ number: round - 1, kind: 'normal', startedAtMs: 0, lineConfirmed: true, ended: true, landings: [] }] : [],
+  intro: { round, kind: 'normal', cardType: 'normal', side: 1 },
+  ...patch,
+});
+
+test("a round's Intro shows no prizes: the first keeps the welcome, every later one the Break page (the user, 4 Dec)", () => {
+  assert.equal(introLook(inIntro(1), PLAN), 'welcome');
+  assert.equal(breakPage(inIntro(1), PLAN, CATALOG, CARDS), null, 'the first round: the home, as at the doors');
+  assert.equal(introLook(inIntro(4), PLAN), 'break');
+  const page = breakPage(inIntro(4), PLAN, CATALOG, CARDS);
+  assert.deepEqual(page?.round, { number: 4, kind: 'normal', name: 'Quina 4' });
+  assert.equal(page?.endAtMs, null, 'no countdown: the Break is over');
+  assert.deepEqual(page?.playing.map((c) => c.id), [123, 57]);
+  assert.deepEqual(page?.resting.map((c) => c.id), [412]);
+});
+
+test('once the Shuffle runs, and outside an Intro, there is no intro look', () => {
+  const shuffle = { round: 4, startAtMs: NOW, endAtMs: NOW + 9000 };
+  assert.equal(introLook(inIntro(4, { shuffle }), PLAN), null);
+  assert.equal(breakPage(inIntro(4, { shuffle }), PLAN, CATALOG, CARDS), null);
+  assert.equal(introLook(inIntro(4, { intro: null }), PLAN), null);
+  assert.equal(introLook(inBreak(3), PLAN), null);
+  assert.equal(introLook(null, PLAN), null);
 });
