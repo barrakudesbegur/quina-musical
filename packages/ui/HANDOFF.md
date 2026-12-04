@@ -2,6 +2,279 @@
 
 Resume the Frontend's work from this file. Keep it current at every milestone, because sessions get cleared.
 
+## Now (4 Dec 2026, evening): read this block first
+
+**The batch.** On 4 Dec the user ran a test game in production (the doors at 12:05, round 1 at 1:05 pm) and sent about
+75 fixes in their own words. Session quina-musical-19 had helpers build them: A (engine voices, projector, console's
+«Ritme», the beat), B (the phone's home and cards), C (Info, Ajustos › Avisos, song pushes, images), D and E (ordering:
+apps/player/ordering/HANDOFF.md has that half), then a combined verify on real screens (V) and fix rounds (G, H, I, J).
+- **Where it is:** the lead's integration worktree, on origin/main `3434bc86` (the new `npm run gate`); head
+  `f4d82c15` when this was written. **Not pushed or deployed yet.** The lead runs `npm run gate`, pushes and deploys.
+- **Still being built, not in `f4d82c15`:**
+  - H, the Info fixes from the verify:
+    - Horari's predictions at one pace (`2d9d9246`: before, the rounds sat 15 min apart and the last squeezed to 1–7
+      min before «Fi», and «Benvinguda» showed Quina 1's minute);
+    - Horari's own empty state, and the empty Historial's note reads «Horari i premis» (`cb239938`);
+    - Premis's arrows still blocking about 0.4 s on a slow phone;
+    - prize names not lining up across logo widths;
+    - «Com s'instal·la» indented;
+    - proof that production serves `.jxl` covers (none in the local data).
+  - I, the ordering fixes (see the ordering handoff).
+
+### Built in this batch (the user's words are in the Orchestrator section below)
+- **The phone's home (B1–B13):**
+  - one still «Afegir cartrons» outside the sliding views when there are no cards (no shift at a tab change's end);
+  - corner buttons with a 60 px sticker on a 14rem disc, the sticker and word 15 px from the side and the bottom,
+    measured to the ink (R7, J's `4d4ed5f3`);
+  - a teaching empty Historial (the drum sticker, one line, a big «Afegir cartró», two notes over the corners; it drops
+    the drum, then the notes, then the words on short phones, never overlapping);
+  - the afro nino in the welcome;
+  - the header's countdown before the Game («Falten 24:55», «Comencem de seguida!» at zero);
+  - Intros: no prizes on the home, the header says «Parlen els presentadors»; round 1's Intro keeps the welcome;
+    later Intros keep the Break page titled with the round being introduced («Quina 4»), with no countdown card
+    (J's `08be6021`);
+  - the open tab saved after adding a card too;
+  - the sky, the your-song layers and the offline veil are fixed to the device (large viewport, bottom edge); the
+    bottom fade never hides (`safe-area-max-inset-bottom`);
+  - the drum has no «Encara no ha sonat cap cançó»;
+  - a card's glow is never clipped (only the waiting view clips).
+- **Cards:**
+  - «Cartró #n afegit» fits without scroll;
+  - the picked icon morphs into the big disc (view transition), and «Desar» fades out before «+ Un altre» and «Fet»
+    fade in (J's `f4d82c15`);
+  - a tile and its open card morph part by part (frame, header, mark, label, count, the 12 slots), replacing the
+    fade-scale.
+- **Info (C1–C11):**
+  - tabs «Horari | Premis» with a clock and a trophy, Horari by default, the last tab kept in sessionStorage
+    (`quina-musical:info-tab`);
+  - Horari: «Benvinguda» before Quina 1, real start times on past rows (no «~»), live «~» predictions, «Descans · 10 min»;
+  - Premis: one list per bundle in the organizers' order under the new DS TitleRule (B16), no headline card, no count,
+    Barrakudes's own prizes with the club's logo;
+  - the round selector stays put as part of the header, and the arrows no longer freeze the page.
+- **Ajustos › Avisos (C12–C15):** «Cançons dels teus cartrons» (song pushes, off by default, prompted only from its own
+  tap); the «Comandes» switch; on an iPhone's Safari tab the switches wait for the install, with «Com s'instal·la»;
+  «App instal·lada».
+- **Images (C16):** the service worker fetches every cover and the plan's logos at idle, low priority. Every image on
+  screen is a `<picture>` with JPEG XL first and JPEG/PNG after; the page decodes a 1-px JXL once only to tell the
+  worker which format to precache. Never WebP.
+- **The projector (A2, A3, A5):**
+  - the start screen shows every logo whole and bigger (stickers 210 px, top padding 32 px, gaps 24 px);
+  - both card types' prices on the start screen, and the Break's price, are comandes's, from `/card-prices.json` at the
+    page's own origin. No price shows without a link or a comandes answer;
+  - the garland's bulbs pulse on the beat.
+- **The console (A4):**
+  - «Ritme» shows only on the round's screen (play, Spin, Hold, Shuffle), not at the doors, in a Break or at an Intro;
+    + / − still step the Pace anywhere;
+  - the prize tickets keep their 3D bottom edge where the list now fits its panel (J's `c6507e0b`).
+- **The beat (A5, A6):**
+  - `bulb-beat` on the projector's round and Celebration garlands and the phone's garland;
+  - `beat-glide`: the marks and bulbs never stop; they glide to the next song's grid in 1.6 s and to a 50/min idle
+    pulse with no beat;
+  - a page opened mid-song takes the beat at once, with no glide (J's `090dd80f`);
+  - the pure module is `packages/rules/beat-glide.ts`.
+- **The engine (A1):** every voice cue +7 dB, the music ducked −18 dB under it (0.3 s down, 1.5 s up). Sound engine and
+  the Mac app's release need to know (apps/show/docs/HANDOFF.md isn't updated by this batch).
+- **A DS rule from E5:** a 3D edge is paint, not room. RadioCard, MiniCard, SummaryBar, ChoiceChips, QuantityStepper
+  and DestinationLine centred their content above the edge; they now centre it on the whole face, as Button does.
+- **New dependency:** `canvas-confetti` 1.9.4 (+ `@types/canvas-confetti` 1.9.0) in @quina/ui, loaded only by a
+  dynamic import (`packages/ui/motion/confetti-burst.ts`).
+
+### Deploy order (for whoever deploys)
+1. `cd apps/cloud && npx wrangler d1 migrations apply quina-ordering --remote` (0005_song_links).
+2. The cloud deploy. It brings `/card-prices.json`, song pushes and the player's service worker. Crawl the live assets
+   after it (memory: a stale page can blank the player).
+3. A Mac app release. It brings the voice gain and duck, the relay's `/card-prices.json` forward and the link's
+   `cloudOrigin` in status.json. Until both 2 and 3 are out, the laptop's screens show no card price.
+
+### Waiting on the user
+1. **The pill over drawers, (a) or (b).** The user's words: "why did you change the order pill to be always on top? is
+   there a reason? I thought it wasnt that important, and it could be just in the homescreen". E had read "The pill
+   showuld not hide when a drawer is opened" as over every drawer, and that's what is built. The options:
+   - (a) home only;
+   - (b) home only, staying put under a drawer instead of hiding and rising again.
+2. **The pickup drawing: A, B or C** (B is in the code):
+   - A: the glass on the counter with an up arrow;
+   - B: a person walking to the bar;
+   - C: the glass on the counter with «ready» rays.
+3. **Listening to the voices** at +7 dB and the −18 dB duck. Nobody has heard them.
+4. **A real Android phone and iPhone** for:
+   - B8: the sky fixed to the device as the browser's bars move;
+   - B9: try `chrome://flags/#web-app-short-edges-cutout-mode` with `enable_standalone`. Stable Chrome can't draw
+     under the bars yet (apps/player/README.md).
+5. **Push on a real phone:** song pushes and order pushes, the iPhone from the Home Screen app.
+6. **JPEG XL:** the user asked whether it's a plain `<picture>`. It is (above). It still needs H's proof that
+   production serves the `.jxl` files.
+
+### What tests can't see
+- Sound: the voices and the duck.
+- Real phones: B8's sky as the bars move, B9, haptics, wake lock, push delivery, and the service worker's media cache
+  filling on venue Wi-Fi.
+- Morphs and `group-fold` on a real Safari 18; iOS 18.0–18.2 and the pill drawn inside a modal sheet.
+- Card prices end to end: they need the cloud deploy, the Mac app release and a linked Game.
+- Song pushes at night scale, past six phones per drain and the 2,000-subrequest budget.
+
+### Owed by D236 (code, mockups and DS together)
+- **The DS page** was updated by the helpers: TitleRule (B16), the corner inset, the Break page in an Intro, AdultsMark,
+  the handover icons, ChoiceCards, QuantityStepper's «›», SummaryBar, RadioCard's gold state, Dialog's entry,
+  LegalDrawer, OrderPill's moments, and the Sheet from the centre with a floor. I's SectionTitle (B17) and the
+  Cistella's one-row line come with I's merge.
+- **The canvas boards were not touched** (the generators were off limits for the batch). Redraw the agreed boards to
+  the user's 4 Dec words, never "as built" (Boards are the spec). Diff each against the published canvas before
+  publishing, and archive what Propostes no longer needs:
+  - **phone:** Mobil-Inici-Buit-Historial, Mobil-Inici-Buit-Cartrons, Mobil-Abans, Mobil-Abans-Cartro, Mobil-Afegir-Altre,
+    Mobil-Afegir-Estats, Mobil-Plegats (and -A-Estats, -Estats), Mobil-Ara, Mobil-Comenca, Mobil-Descans, Mobil-Programa,
+    Mobil-Premis-D244, Mobil-Premis-Reals, Mobil-Ajustos-Dialegs, Mobil-Instal-la, Garland;
+  - **projector:** Projector-Abans, Projector-Descans;
+  - **console:** Consola-Portes, Consola-Descans, Consola-Joc;
+  - **DS:** the DS-* boards that show the components above;
+  - **ordering:** the local canvas copy (`temp/design-canvas/look/project`) has no ordering boards. Their record is
+    UX.md and the DS page; check the published canvas before deciding.
+  - Also still owed from before the batch (docs/HANDOFF.md, 4 Dec): the console's one-line strip, the Break without
+    tabs, the upright header's Drift pill, «Ritme» with «Auto», the phone's Break page and install pill, and the
+    projector's return after a failed Check.
+
+### How the lead works (the user, 4 Dec)
+"please dont reuse the same agents because they are almost at max token window capacity", then "in general you can
+reuse, but if they did many tasks and their knowladge is not really needed, you can make another".
+
+## For the Orchestrator (4 Dec, not sent yet)
+
+This half covers the phone (outside ordering), the projector, the console, the engine and the beat. The ordering half
+is in apps/player/ordering/HANDOFF.md, in a section with the same name. Decisions are the user's, 4 Dec 2026, unless
+marked. Number them yourself: next free was **D508**. The commit shas are the integration's and change when the lead
+pushes.
+
+### Decisions
+| # | The user's words | Built | Amends |
+|---|---|---|---|
+| 1 | "voices should vave a way higher volume"; "when voices play, the background song is too loud, either make it way les loud" | Every voice cue +7 dB, the music −18 dB under it (0.3 s down, 1.5 s up) | D204 (the duck's depth) |
+| 2 | "The farmacia sinia torreslogo looks cutt off at the bottom on the projector starting screen"; "we can make the logos a bit larger if the top pading is made smaller." | Every logo whole; stickers 210 px, top padding 32 px | — (D309, D336 kept) |
+| 3 | "Only the normal card shows the price. in the start the especial should also show the price. and make sure they use the prices from comandes." | Every card type's price before the Game; every price on a screen (start, Break, the phone's Break) is comandes's via `/card-prices.json` at the page's origin; none without comandes | U5 (price on round 1's type only); D69/D61's wording on screens |
+| 4 | "the ritme panel is not needed when outside a round. remove it, and only show in round screen." | «Ritme» only on the round's screen | D471's placement (Break and Intro) |
+| 5 | "the light bulbs can be made animated to the beat? everywhere in projector and player app." | `bulb-beat` | — (new) |
+| 6 | "the beat animations (all in general) suddenly stop when a song is transitioning. please keep them moving and smothly adjust the speed and timing when a change happens." | `beat-glide`; a page opened mid-song takes the beat at once | ANIMATIONS.md `mark-bob` ("stand still through the exit") |
+| 7 | "when i switch between history and cartrons, the «agegir cartrons» and 2 buttons, make layout shift when the animation ends. Can we make that that content is fixed and changing tab doesnt move it?" | One still «Afegir cartrons» outside the sliding views | D290 |
+| 8 | "the corner buttons icons can be made larger" | 60 px sticker on a 14rem disc, 15 px to the ink | D87 / D448 (corner size) |
+| 9 | "on the history tab, instead of showing «Encara no ha sonat cap canco», use that space to teach the user what that screen will have … a svg with the drum, a short text under it, and on the bottom, 2 arrows … pointing to the info and barra. and also a big add card button floating in the center." | The teaching empty Historial | D290 (Historial's empty case) |
+| 10 | "i dont like the nino siting in top right. use another one. i want the afro." | The afro in the welcome | — |
+| 11 | "where usually the round name is here is empty. we can use that sapce to show a countdown remaining to start the game." | «Falten m:ss» in the header before the Game | D21 / D61 (the preview before the Game) |
+| 12 | "the «cartro #n afegit» screen has scroll and it shouldnt"; "the selected icon should move and scale from the form to the big check on the center of the screen" | No scroll; the icon morphs into the disc | — |
+| 13 | "on android, when the vh changes, the bg is fixed to the top edge … can we make that it is fixed on the device?"; "the gradient on the bottom edge … suddenly hides … we dont need to hide it." | The sky fixed to the device; the fade never hides | — |
+| 14 | "on android PWA, can we make that the status bar and gesture bar … is transparent?", then "for the edge-to-edge did the agent search online? tell him to research more." | Researched again: not possible on stable Chrome (`WebAppShortEdgesCutoutMode`, off by default at Chromium's HEAD); the app is ready for it; how to try the flag is in apps/player/README.md | — |
+| 15 | "it should remember the open tab and go back to it." | The view shown after adding a card is saved as a tap would be | D19's "remembered per device" and D73 ("for this visit only") |
+| 16 | "dont show the prizes. remove that. on the first round you can simply keep showing what was before, with the top part updated. and in the other rounds, same as the break." and "on the top where we ususally have the roud number, we can show something that tells players presenters are speaking/telling the prizes" | No prizes in an Intro; «Parlen els presentadors»; round 1 keeps the welcome; later rounds keep the Break page, titled with the round | D473 (the Break page also covers later Intros); D244 unchanged (Info › Premis still unlocks at the Intro) |
+| 17 | "The expand/collapse card animation, uses generic fade scale. i want that the elements actually morph so they are the same: song slots, frame, icon, header, label, number." | Part-by-part morph | D289 (`tile-open` "grows out of its tile") |
+| 18 | "on the now playing/drum. there's no need to say «encara no ha sonat cap canco», simply remove that text." | Removed; «Quina sonarà?» only while the first Spin waits | — |
+| 19 | "when a card glows on the player app, the glow is cutted of, like overflow hidden." | Only the waiting view clips | — |
+| 20 | "the info corner button should show the tabs in this order: Horari and then Premis. Horari should be the default one. and it should remember the one you had open before closing, so opening again goes tot he same (session storage)."; "the info tabs should have icons, a clock and a trophy" | «Horari \| Premis», clock and trophy, sessionStorage | D244; apps/player/ordering/UX.md § 2.2 |
+| 21 | "on the schedule, before quina 1, add the opening … pick the best one", then "«Benvinguda» is fien" | Horari's «Benvinguda» row | D150 |
+| 22 | "th schedule should update in realtime with predictions. and the past events have the actual time they started, withut the ~. it is always updating, even if the game starts late." | Real start on past rows; live «~» on the rest (H is changing how, below) | D150, D152 |
+| 23 | "in schedule rename primer descans to simply descans, and indicate how many minutes" | «Descans · 10 min», numbered only when a night has several | D150, D192 |
+| 24 | "the prizes provided by barrakudes use the barrakudes logo, not the gift box." | The club's logo | D343 |
+| 25 | "I dont like having a prize highlighted, remove the white card that shows the main prize, and simply put it in the list."; "the prizes should be ordered form most valuable/cool to least. this order will be decided by organizers."; "no need to show the prize count" | Every prize a row, in the plan's order; no count | D244 |
+| 26 | "make a component that is full width and is the title linia o quina, so it is a title and also a separator" | DS TitleRule (B16) | — |
+| 27 | "when i scroll down the quina stepper also scrolls a bit, but it should be fized as part of the header."; "when i tap the arrows, the page freezes …" | The selector stays put; the logo scale read once per page | — |
+| 28 | "If the player wants, When player has a song and is not in the app, would be nice we showed a push notification. this can be configured in setttings. dont prompt the user, simply leave it in settings…" | Song pushes, opt-in in Ajustos › Avisos, never prompted | — (new; next to D401) |
+| 29 | "we should also show the notifications settings in the settings menu."; "for ios users, when we have notifications toggles, we should tell them that the app has to be installed, and show him how to do it." | The «Comandes» switch in Avisos; the iPhone install gate | D401 (UX.md § 9) |
+| 30 | "\"Ja tens l'app\" i preffer \"App instalada\"" | «App instal·lada» | D221 |
+| 31 | "it should download the covers in the background … i preffer jpeg XL.", then "chrome does support jpeg xl, so we're fine https://caniuse.com/jpegxl", then "does he simply use a <picture> element? that's how i expect it" | Covers and logos precached; `<picture>` with JXL first | D222 (the worker cached only the shell) |
+| 32 | (on the order pill) "the slight white shade on the bottom of the pill takes space and moves everythig slightly up … that element should not be part of the layout … this mistake may happen in other components." | A 3D edge is paint, never room, in every DS component | — (a DS rule; add to the recurring DS rules) |
+| 33 | "i think it is too much time what we have to wait every time we want to push a change" (another session) | `npm run gate`: every push check side by side, about 250 s (was about 550 s) | — |
+
+### Lines for docs/
+- **requirements/screens.md, line 38 (Before the Game):** replace "the price of a card for round 1 (D69: 15 €)" with
+  "each card type's price as comandes sells it now, the normal and the special card alike (the user, 4 Dec 2026; no
+  price while comandes isn't linked or reachable)".
+- **requirements/screens.md, line 50 (Card prices):** replace the bullet with "**Card prices:** comandes's, never
+  card-types.json's (the user, 4 Dec 2026: "make sure they use the prices from comandes"). Every screen asks
+  `/card-prices.json` at its own origin: the cloud's public route, or on the laptop the relay, which forwards to the
+  cloud its link is connected to. Before the Game, every card type's price; in the Break (projector and phone), the
+  coming round's card at its comandes price. No price shows while comandes isn't linked or reachable, or while that
+  card is off sale («Durant la quina»). card-types.json's price rules only set comandes's prices (D403)."
+- **requirements/screens.md, line 132 (the corner buttons):** «Premis | Horari» → «Horari | Premis», Horari by default,
+  the last tab kept for the visit.
+- **requirements/screens.md, line 142 (the phone in a Break, D473):** after "the card price and type", add "(comandes's
+  price, as the projector's; none without one)". Add: "Every round's Intro after the first keeps this page, titled with
+  the round being introduced, with no countdown card."
+- **requirements/screens.md, line 143 (Before the Game):** add "The header shows «Falten m:ss» (h:mm:ss past an hour;
+  «Comencem de seguida!» at zero) in the round name's place; the welcome's plate shows «Comencem cap a les …» alone."
+- **requirements/screens.md, line 144 (Collapsed cards):** replace "The song marks swing on the beat like a nodding head."
+  with "The song marks swing on the beat like a nodding head, and keep swinging through a Spin, gliding to the next
+  song's beat (a slow idle pulse with no beat)." Add: "A tile and its open card morph part by part (frame, header, mark,
+  label, count, slots)."
+- **requirements/screens.md, the garland / Heat lines (projector and phone):** add "The bulbs' halos pulse on the beat of
+  the song playing (`bulb-beat`; a slow idle pulse with no song), on top of the Heat's pattern."
+- **requirements/screens.md › Player app, new lines:**
+  - A round's Intro: "The header says «Parlen els presentadors». The home shows no prizes. The night's first round keeps
+    the welcome with Historial | Cartrons; every later round keeps the Break page until its Shuffle."
+  - Historial before its first song, with cards: "the drum sticker, «Aquí veuràs les cançons a mesura que sonin», a big
+    «Afegir cartró», and two notes over the corners: «Horari i premis» to Info (H's wording; B built «Premis i horari»)
+    and «Demana a la barra» to Barra while it shows. On short phones the drum goes first, then the notes, then the
+    words; nothing overlaps."
+  - With no cards and nothing sounded: "one «Afegir cartrons» for both views, still while they slide."
+  - The open view: "a tap, a swipe, or the cards shown after adding a card are saved on the device."
+  - The drum: "no words before the round's first landing, except «Quina sonarà?» while the first Spin waits."
+  - Info: "Horari rows: the doors, «Benvinguda», the rounds, «Descans · N min», «Fi». Past rows show their real start;
+    the rest show a live «~». Premis: a TitleRule per bundle, every prize in the plan's order, none highlighted, no
+    count; a prize with no sponsor (or the `barrakudes` sponsor) shows the club's logo."
+  - Ajustos › Avisos: "«Cançons dels teus cartrons» (off by default, never prompted) and «Comandes». In an iPhone's
+    Safari tab both wait for the installed app, with «Com s'instal·la»."
+- **requirements/show-and-music.md, line 96 («Ritme»):** replace "Shown in play, and in the Break and at the next round's
+  intro at the foot of the left column; the console's + / − keys step it" with "Shown only on the round's screen (play
+  and its Shuffle), never at the doors, in the Break or at an Intro (the user, 4 Dec 2026); a Pace picked stays (Q35),
+  and the console's + / − keys step it in any scene".
+- **requirements/show-and-music.md, line 172 (D204, voices):** after "the music dips under the voice and comes back", add
+  "(the voice +7 dB over its recording, the music −18 dB under it: 0.3 s down, 1.5 s back; the user, 4 Dec 2026)".
+- **requirements/operations.md › Ordering through comandes:** add "`GET /card-prices.json` (public, same origin): each
+  card entry's price to players now, from comandes's menu, cached at the edge for 30 s, 502 when comandes or D1 fails.
+  On the laptop the relay serves the same path by forwarding to the linked cloud (`cloudOrigin` in the link's
+  status.json), with a 3 s timeout; with no link running it answers 502." Add the deploy step: D1 migration 0005
+  (`song_links`) before the cloud deploy.
+- **event.md (the 2026 night, D192's line):** add "Horari shows it as «Descans · 10 min»."
+- **apps/show/docs/protocol.md › Public feed › What `PublicState` holds:** `intro.sinceMs?` (when the intro began; round
+  1's is the night's opening); `rounds[].introAtMs?` and `breakAtMs?` (kept by `applyPublic`; absent from an older
+  cloud, so Horari shows no time for that past row). A new bullet: "**Song pushes** (`packages/protocol/song-push.ts`):
+  `GET /push/songs` → `{ vapidPublicKey }`; `POST { edition, cards, subscription }` (card numbers only, ≤ 30; an empty
+  list stops); `DELETE { endpoint }`. Declarative Web Push, `data: { v: 1, kind: 'song', songId, cardIds, url }`, tag
+  `quina-song`, «Ha sonat «…»» / «És al teu cartró #n»."
+- **decision-log.md:** one entry per row above, "By: the user, after the 4 Dec test game", with "built (sha)" once
+  pushed. Also these, which aren't the user's:
+  - "The empty Historial never overlaps its notes or the corners" (the lead's review);
+  - "Song pushes: each matching phone gets each push once, in landing order. The GameRoom queues each landing and drains
+    six phones at a time with a saved cursor, at most 2,000 of Workers Paid's 10,000 subrequests per drain (D442).
+    Retried only after a 429 or 5xx; dropped 5 min after the landing."
+- **docs/HANDOFF.md, Now:** "The 4 Dec test-game batch is built in quina-musical-19's integration (not pushed at
+  `f4d82c15`). Deploy order: D1 0005, the cloud, then a Mac app release. The canvas still owes this batch's boards (D236)."
+
+### Defaults nobody confirmed (built; tell the user only if it matters)
+- Voices +7 dB for every recording (they differ by ±1.7 dB); the duck −18 dB; the chime unchanged.
+- «Ritme» also gone at a round's Intro.
+- Prices asked every 15 s while shown; an answer older than 60 s shows none.
+- `bulb-beat`: halo ×1.45, +0.35 brightness, at most 140 pulses a minute; the idle pulse 50 a minute; glides 1.6 s
+  (new grid) and 2.5 s (to and from idle). With the link lost the phone's marks swing to the idle pulse (they used to
+  stop).
+- The header's «Falten 24:55» (alternative «Comencem d'aquí a 24:55», too wide at 360 px) and «Parlen els presentadors»
+  with a mic.
+- A later Intro's Break page titled with the round, no countdown card (the lead's call after the verify; B had kept
+  «Descans»).
+- Round 1's Intro shows the welcome without the «Comencem cap a les…» plate.
+- B3's big «Afegir cartró» in the middle of the empty Historial, and its texts.
+- B12's morph 380 ms on a gentle `linear()` spring; B7's 420 ms on `--ease-bounce`.
+- Who counts as Barrakudes: a prize with no sponsor, or the sponsor id `barrakudes` (alternative: a «del club» flag in
+  Admin).
+- Horari's predictions:
+  - C built them fitted to the cloud's `gameEndMs` (0.5×–2×);
+  - H's `2d9d9246` replaces that with one pace for every round still to play (8–40 min, the Desgraciat half), a 5-min
+    opening before Quina 1's Shuffle, and «Fi» as the walk's end;
+  - the doors row keeps the plan's time.
+- The orders' switch in Avisos shown disabled before the phone has ordered («Es pot activar quan hagis fet una
+  comanda»).
+- Song pushes:
+  - a tap opens the first matching card;
+  - a landing heard over 1 min late pushes nothing;
+  - a stop mid-group can resend to at most 6 phones.
+- Covers: one 256 px file each; logos not resized; logos precached with the covers (+2.1 MB JXL once a night).
+
 ## What's left (28 Nov, after the realistic test)
 
 **The user, after the realistic test:** "it went HORIBLY WRONG. yes, the songs played and the player app mostly works. but the console logic is very bad, the transitions need a lot of improvement, the setup and startup is confusing, the show page (projected screen) has absolutely nothing to do with the design from the mockups ... i thought that the frontend implemented all of it and aparently he didnt."
@@ -187,9 +460,9 @@ Resume the Frontend's work from this file. Keep it current at every milestone, b
   - the Shuffle's and the finale's missing sound cues;
   - «Cartró correcte!» skipped for the last card.
 
-## Now (2026-11-26, late)
+## Earlier: Now (2026-11-26, late)
 
-## Now (2026-11-27, night): read this block first
+## Earlier: Now (2026-11-27, night)
 
 - **The running list of everything the user asked** is `temp/design-canvas/ds/comments-27nov.md` (git-ignored, main checkout only): §1 rules R1–R11, §2 delegated decisions, §6 the first phone test, §7 PWA, §8 the second production test (Y1–Y4, X), §9 the Orchestrator's queue, §10 the drum sync, **§11 the screen comments S1–S7 (done), §12 Sound engine's console protocol, §13 the drum sync's open points, §14 what was published and the canvas lessons, §15 the card design session's D251–D253**. Helpers read `temp/design-canvas/ds/helper-brief.md` first (it now covers boards, cascade layers and "docs/ is the Orchestrator's"). D236: every change lands in code **and** the mockups **and** the design system.
 - **Agents (D240):** subagents do the work; I plan, brief, review, merge, push and talk to peers. The user lifted the parallel limit (27 Nov). **docs/ is the Orchestrator's:** send them the lines, never edit docs/.

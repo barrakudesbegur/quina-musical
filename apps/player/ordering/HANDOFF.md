@@ -1,8 +1,235 @@
 # Ordering session handoff (quina's side of comandes)
 
-Resume the ordering session from this file. The user's decisions are in docs/decision-log.md: D401, D403–D406, D428–D431, D440, D442, D446–D450 and D477–D502 (next free numbers are the Orchestrator's: docs/HANDOFF.md, line 3; D503 and U302 on 4 Dec). The spec is in [UX.md](UX.md), the components in [COMPONENTS.md](COMPONENTS.md), and the code map in [README.md](README.md). comandes's side is the repo ../comandes; its handover is `docs/ops/status.md` › "What quina needs from comandes".
+Resume the ordering session from this file. The user's decisions are in docs/decision-log.md: D401, D403–D406, D428–D431, D440, D442, D446–D450 and D477–D502 (next free numbers are the Orchestrator's: docs/HANDOFF.md, line 3; D508 and U302 on 4 Dec, evening). The spec is in [UX.md](UX.md), the components in [COMPONENTS.md](COMPONENTS.md), and the code map in [README.md](README.md). comandes's side is the repo ../comandes; its handover is `docs/ops/status.md` › "What quina needs from comandes".
 
-## Now (30 Nov 2026, evening)
+## Now (4 Dec 2026, evening): read this block first
+
+**The batch.** On 4 Dec the user ran a test game in production (the doors at 12:05, round 1 at 1:05 pm, ordering through
+staging's «Quina Musical (prova)», so Stripe in test mode) and sent about 75 fixes. Session quina-musical-19 had helpers
+build them. In ordering:
+- D built the menu, the product page and the Cistella;
+- E built the order pill and the Order page;
+- I is fixing what the verify found, and building the Cistella's new lines.
+
+The rest of the batch (home, Info, Ajustos, the projector, the console) is in packages/ui/HANDOFF.md.
+- **Where it is:** the lead's integration worktree, on origin/main `3434bc86`; head `f4d82c15` when this was written.
+  **Not pushed or deployed yet.** The ordering commits are:
+  - D: `8bca0a42`, `5a03f44d`, `cca0cd7c`, `ba04a28b`;
+  - E: `e2784dca` … `57af1b99`, `52330379`, `8eada455`, `8a367c1f`;
+  - shared with the cloud: `c1a9fe42` (canvas-confetti).
+- **Still being built, not in `f4d82c15` (I, in its own worktree):**
+  - the Cistella's lines as the user's (b) (`c2026c31`);
+  - one section-title look across ordering, a new DS SectionTitle B17 (`64945097`): «Un altre lloc» and the legal
+    drawer's «Condicions de venda» didn't match;
+  - a payment's trouble as a red Notice in «Com pagues?», no longer words drawn over the handover cards (`d1ebd64f`);
+  - the blocked «Paga» stays tappable and scrolls to what's wrong, «On et trobem?» included (`26a72e61`; before, a tap
+    with no place did nothing);
+  - the expired pill's order number cut to «!»;
+  - the pill sitting over «Enviada» for a moment while placing.
+
+### Built in this batch
+- **The Menú:**
+  - the «no one under eighteen» sign (comandes's `sign-18.svg`, `AdultsMark`, «Només per a majors d'edat») replaces «+18»
+    on the menu rows, the product page, the Order page's lines and before «No venem alcohol a menors.»;
+  - one rule centres it on the text's line everywhere (a strut in its font, `ba04a28b`), with still no ID words;
+  - no category chips and no scroll-spy;
+  - a row with choices shows the stepper with «›»: «›», «− n ›» (one configuration), «n ›» (several);
+  - Clara's and Palitos's sublines are gone (comandes's data; the subline feature stays).
+- **The product page, the user's (e):**
+  - DS `ChoiceCards`, one group at a time: a done group folds into its pick with «Canvia», and a later one waits
+    («Primer tria l'alcohol»);
+  - grids of 2, 3, 2×2 or rows of 3 (the last row centred), with 96, 80 or 72 px pictures;
+  - the `group-fold` view transition;
+  - quick-pick chips with the combination's own sticker;
+  - the off-sale Notice wraps instead of being cut.
+- **The cart bar:** «Cistella» no longer clipped at its left.
+- **The Cistella:**
+  - no inner scroll; the footer is the pay button alone over a fade, and the button always shows the amount (a blocked
+    button: the reason, then «Demana i paga 7,50 €»; a wallet: the amount beside Stripe's button);
+  - the total, with a small muted «IVA inclòs», sits under the lines;
+  - «Qui ven i condicions» opens a `LegalDrawer` («Condicions») with comandes's `GET /events/{id}/legal`;
+  - «Com t'ho donem?»: two cards side by side, drawn as monocolour line icons in the card's ink (`person-tray`,
+    `person-counter`, no hand);
+  - «On et trobem?»: the location line in its own section under both cards, no kicker;
+  - «COM ET CRIDEM? · opcional» looks like the other titles;
+  - a checked RadioCard is gold;
+  - «En rebre-ho» has a new `banknote-coin` icon;
+  - «Com pagues?» is one slim row of cards. It draws only the methods known to work, and a wallet joins once its
+    element says yes, with nothing hinting at a missing wallet;
+  - a card error at «Paga» scrolls to Stripe's field and focuses it;
+  - the lines as D built them (the generic name under the name, a ✎ beside the stepper, a bigger total) are being
+    replaced by I's (b).
+- **Dialogs:** every Dialog pops in again, and the Sheet's backdrop fades in.
+- **The order pill (E3–E10):**
+  - a status word in the middle: «Per pagar», «En marxa», «A la barra!», «A punt», «De camí», «Gaudeix!»,
+    «Cancel·lada», «Caducada»;
+  - a solid fill in the moment's colour (orange to pay and while made, green once ready, slate when cancelled), panning
+    R3's stripes while the bar works on it; the sticker's ring is gone;
+  - ✓ and ✕ take the sticker's place in a solid disc (white on green or red);
+  - it rises from under the screen's edge on `--ease-bounce` and sinks with a back-in, nothing inside it moving (all by
+    translate, no layout shift);
+  - in the 14rem corners' narrow slot the sticker steps out first, then the word;
+  - an effect per event (`PILL_EFFECT`: big or small confetti, a pop, a shake, a shine). A pickup waiting at the bar
+    turns the Celebration's gold beams behind the pill (twice the screen's longer side, on the home only) with a
+    confetti puff every 4 s until the player looks;
+  - **over the drawers:** it is drawn compact inside the top drawer's sheet and keeps updating. The drawers' ready
+    banner is gone (OrderBanner, readyNotice, seen, markSeen, noticeKey, Sheet's banner slot); Sheet has a new
+    `--sheet-floor`. **The user questioned this**: see Waiting;
+  - a tap opens the bar drawer out of the bottom's centre (Sheet origin `'center'`).
+- **The Order page:**
+  - the number's confetti is `canvas-confetti` over the whole screen (`packages/ui/motion/confetti-burst.ts`, one canvas
+    per place, never hidden, so it never closes a drawer);
+  - its lines are simply in place when the drawer opens (the FLIP had read their boxes mid-open);
+  - «Avisa'm» folds away once on: the switch lives in Ajustos › Avisos («Comandes»), through the hook in
+    push.svelte.ts;
+  - «Número de comanda» replaces «El teu número» (the Order page and «Ara»).
+- **Fixes on the way:**
+  - a drawer's close no longer waits for the pill's looping animations (`top-layer.ts settled()`);
+  - the 3D edge is paint, not room, in RadioCard, MiniCard, SummaryBar, ChoiceChips, QuantityStepper and
+    DestinationLine.
+- **The mock and e2e:**
+  - the mock serves the legal texts, drops the two sublines and uses the names without «amb»;
+  - b2-pill, h-orders, p-parts and d-brought follow the pill over the drawers.
+- **Docs updated by the helpers:** UX.md (§ 4.3, § 4.4, § 4.5, § 5.2, § 8, § 9, § 13.7), COMPONENTS.md, README.md,
+  ANIMATIONS.md, and the DS page's sections.
+
+### The wallet finding (D22)
+Nothing is wrong on quina's side or comandes's:
+- The 4 Dec test ran in Stripe test mode (production Game → staging «prova»).
+- Its `pmc_1UhU5…` has card, apple_pay and google_pay on.
+- quina.barrakudesbegur.org is an active payment-method domain in test and live, and the Apple association file is
+  served.
+- Stripe's elements session for our exact setup answers both wallets enabled.
+- The deployed bundle passes `paymentMethodConfiguration` and `captureMethod`. This matters because the test-mode
+  Default configuration has google_pay off, so without them Google Pay would be lost in test mode.
+- The cause is the phone or browser: no card in Wallet or Chrome, a browser setting, a private window, an in-app
+  browser, or Google Pay on iOS.
+
+The user then said the players should never see it ("remove the "Perque no surt apple pay..." that was a question i was
+making you. the user should nt event know it is an option if he doesnt get it"), so the help line D added is gone.
+
+### comandes (contract pin and what it did today)
+- **The pin is comandes `64e6ac4`** (from `18b3e12`): additive, `GET /events/{eventId}/legal` (getLegalTexts, the API
+  itself is c84b762) and the LegalTexts / LegalDocument / LegalBlock / LegalSpan schemas. `packages/comandes` skips
+  unknown document ids and block types.
+- **Live on staging and production today:**
+  - the legal endpoint («Qui ven» 7 blocks, «Privadesa» 23);
+  - the +18 sign in comandes's own apps;
+  - the Xarrup drawings, the user's (a) «Classic shot glass» (`567e44e`; the Jägerbomb combination's glass too; in
+    both R2 buckets, max-age 1 day);
+  - the names without «amb» (`ca85eca`: «Vodka llimona», «Vodka Red Bull», «Jäger Red Bull» and their plurals; the
+    closed «Assaig» keeps the old names);
+  - no subline on Clara and «Palitos, fuet i formatge» (`7eb5906`).
+- comandes's wallet check matched ours (above). It left the account's test-mode Default configuration alone (quina's
+  call; our Elements don't use it).
+
+### Deploy
+The ordering code needs only the cloud deploy (the whole batch's order is in packages/ui/HANDOFF.md: D1 0005, the
+cloud, then the Mac app). Phones' service workers learn the new pill and Order page only after it. Deploy well before
+the 22 Dec rehearsal.
+
+### Waiting on the user
+1. **The pill over drawers, (a) or (b).** The user's words: "why did you change the order pill to be always on top? is
+   there a reason? I thought it wasnt that important, and it could be just in the homescreen". Built now: over every
+   drawer, from E's reading of "The pill showuld not hide when a drawer is opened. it should stay there and keep
+   updating". The options:
+   - (a) home only; under a drawer the order's state shows only in Barra › Comandes, and the old banner stays removed;
+   - (b) home only, staying put under a drawer instead of hiding and rising again.
+
+   Either way, the e2e specs b2-pill, h-orders, p-parts and d-brought change back.
+2. **The pickup drawing, A, B or C** (B is in the code; delivery is the waiter with a tray):
+   - A: the glass on the counter with an up arrow;
+   - B: a person walking to the bar;
+   - C: the glass on the counter with «ready» rays.
+3. Seeing I's Cistella lines ((b)) at both phone sizes once merged.
+4. The lifecycle page (https://claude.ai/artifact/WToCwRbR7JsDPn3sqCTEPz) after I's fixes: re-shoot c-08 (the expired
+   pill) and the placing frames.
+5. As before: a real phone (the wallet sheets, haptics, «Avisa'm» from the Home Screen app); the live Stripe keys in
+   comandes production before 22 Dec (remind the user); the table map's go.
+
+### What tests can't see
+- Stripe's real wallet buttons beside the amount, and a wallet joining late on a real phone.
+- `group-fold` and the pill drawn inside a modal sheet on a real Safari 18 (and iOS before 18.3).
+- The legal drawer against production's real texts on a phone.
+- The confetti's and the beams' cost on a slow Android.
+
+## For the Orchestrator (4 Dec, not sent yet)
+
+This is the ordering half. The other half (the phone outside ordering, the projector, the console, the engine, the
+beat, the 3D-edge rule) is in packages/ui/HANDOFF.md, in a section with the same name. Every decision below is the
+user's, from 4 Dec 2026. Number them yourself (next free was **D508**). The shas are the integration's.
+
+### Decisions
+| # | The user's words | Built | Amends |
+|---|---|---|---|
+| 1 | "for the over 18 age items, use No One Under Eighteen circle icon, The number eighteen with a red stroke through it."; then "the 🔞 is vertically missaligned in has demanat, and maybe more places" | comandes's sign in both apps, centred on its text line everywhere; still no ID words | D478 (its «+18» mark) |
+| 2 | "we have few itens, so we dont need the shortcut pills at the top. remove them in the player app" | No category chips | UX.md § 4.3 |
+| 3 | "i like having the option to add a subline to the items but we can remove some. the clara and palitos are not needed" | comandes data (`7eb5906`); the feature stays | — |
+| 4 | "when a item has run out … the esgotat banner looks ugly and is cut" | A wrapping note | — |
+| 5 | "I want a button that looks like the other + buttons, but with a > icon instead … the number shows like on the normal [- n +] component, it simply doesnt have the - button." | QuantityStepper with «›» | UX.md § 4.3 («Tria ▸») |
+| 6 | "inside the item page, i want to show the ilustrations of the options, so using pills is not suitable", then "I want (e) The grid, one group at a time. but on the suggestion chips: chips with a small illustration." (https://claude.ai/artifact/RTzcBeEwypF9MXYKxFVJi1) | ChoiceCards, one group at a time; illustrated quick picks | UX.md § 4.4 (option chips) |
+| 7 | "i dont like the xarrup illustration … just in case you know a xarrup is a shot", then "I want (a) Classic shot glass" (https://claude.ai/artifact/EwBq3mMkTKS5aLqmYHf2Z5) | comandes `567e44e`, live | — |
+| 8 | "vodka amb llimona i preffer simply vodka llimona (without amb), same for when redbull" | comandes `ca85eca`, live; the mock and e2e | — |
+| 9 | "the cart button, the left of the Cistell atext is cut, may be an overflow hidden." | Fixed | — |
+| 10 | "The bottom part with the total and pay, has scroll inside and should not."; "maybe on the bottom part we dont need to thos the total and info about us … the pay button already has the total amount. make sure it alwaysshows the amount … if we just have the button we can use a gradient or nothing under the button." | The footer is the button over a fade; the total under the lines; the amount always on the button | D487 (the footer's total and legal lines) |
+| 11 | "iva inclos, i preffer it has lower visual hyerarchy than the title total" | Small, muted | — |
+| 12 | "the Qui ven dialog has no ope animation, only close." | Every Dialog's entry fixed | — |
+| 13 | "we can simply put a info link button that moves that info to a separate drawer … the legal texts should also be provided via api so we can display them in the quina app without leaving." | «Qui ven i condicions» → LegalDrawer with comandes's `/legal` (pin `64e6ac4`) | UX.md § 8 (the footer's legal lines, the «Qui ven» Dialog) |
+| 14 | "the line items are missaligned"; "instead of "canvia" link button, i preffer you put the generic item name under … make a button next to the delete button, that is a pencil and has the same shape."; "prize in line may be a little too small."; then "the cistella items are wrong. they are too high and too much whitespace"; "for the cart items, tell the agent to search online best practices, and maybe we have to do a very diferent approach. i can see the options (as mokups, not code) and decide the best"; then "(b) One row, tap the item to change it" (https://claude.ai/artifact/NpMrX28ua8jEwMLKD4Gtyb) | I's `c2026c31` (merging): one row of about 55 px (sticker, name with the generic name faded under it, stepper, total); sticker, name and a small pencil are one button that opens the product page; − at 1 is the bin; names wrap to 2 lines, then an ellipsis | UX.md § 4.5 |
+| 15 | "the selector to pick if we bring it or they come, should be 2 options side to side, each with a better, medium svg … waiter bringing it or you taking it."; then "t'ho portem ilustrations, i like what they display, but i dont like the style nor the hand on the right one. i expected somethign monocolor" | Two cards side by side with monocolour line icons; pickup drawing A/B/C pending | D491 (RadioCards) |
+| 16 | "the location now doesnt need to be indented, nor a label for then a la barra is picked. dont present the question as "where you want the order" but rather "where are you sitting" or "where can we find you"" | «On et trobem?» under both cards | D499 (the line under the picked card, `destination-move`); D491 |
+| 17 | "the com et cridem title looks diferent from the other titles." | Caps label like the others; I extends it to one SectionTitle | — |
+| 18 | "a radio button … have a glitched selected state." | Gold face, ink words, gold edge | — |
+| 19 | "the en rebre-ho icon i dotn like. it looks like stop hand gesture." | `banknote-coin` | — |
+| 20 | "the com pagues options feel too fat/big. can we use a more elegant UI?" | One slim row of cards | D487 (the stacked list; each method's own button stays) |
+| 21 | "i guess apple pay and google pay ar enot shown because they are disabled in the test … check why"; then "remove the "Perque no surt apple pay..." that was a question i was making you. the user should nt event know it is an option if he doesnt get it." | Cause on the phone (above); only methods that work show, with no hint of the others | — |
+| 22 | "when i click paga, if there's a mistake it should scroll to the wrong inputs (for example wrong card)" | Scroll and focus, the card field included; I makes the blocked button tappable for it | — |
+| 23 | "the order animation confeti looskbad. it is tiny. please use a proper confeti/particle library" | canvas-confetti over the whole screen | — |
+| 24 | "we can enable notifications, nice. but we should also show the notifications settings in the settings menu."; "when user accepts getting order notifications, we can move that option to settings and clean space on the order page." | «Avisa'm» folds away once on; «Comandes» in Ajustos › Avisos | D401 / UX.md § 9 |
+| 25 | "It is very empty in the center. We could show the status "Preparant", "venint"... (dont use those exact words, think what are the best ones, mine are just an example)" | The status words | D484 (the pill) |
+| 26 | "the animated crcle on the product image is a good idea, but i dont like execution. i think would be better to make a solid color pill and a animated bg, like the hold buttons in console." | Solid fill + R3's stripes | D484, D493 |
+| 27 | "the slight white shade on the bottom of the pill takes space … this mistake may happen in other components." | The edge is paint in 7 components | — (the DS rule, in packages/ui/HANDOFF.md) |
+| 28 | "when i tap it, the animation to open the order drawer should not be the same as when i tap the corner button. in this case it should come from the bottom center" | The drawer opens from the bottom's centre | — |
+| 29 | "when the drawer is opened, the list items move from outside the screen, it is glitched" | Lines in place | — |
+| 30 | "The pill showuld not hide when a drawer is opened. it should stay there and keep updating." **Questioned since:** "why did you change the order pill to be always on top? … it could be just in the homescreen" | Over every drawer; the drawers' banner removed. Open: (a) or (b) | D484 (the drawers' banner); D493 (where the sticky alert shows). Log after the user answers |
+| 31 | "when we show the pill, elements inside should nto move arround (now the order number slides left). thepill should slide up from the bottom of the screen. and to hide, same, slide under it. use a elastic easing" | Rise and sink, nothing inside moving | — |
+| 32 | "when order changes state or the pill elements change. we should have joyful ,and meaningful animations. also using particles or light beams … (the effect should end automatically if user is not required to do an action)."; then "a-05-home-part-ready-alert make the beams way longer" | The effect ladder; the pickup's beams until seen, twice the screen's longer side | D493 (adds the beams and confetti to the sticky alert) |
+| 33 | "in the order pill when it has a icon such as check or x, i dont like how it looks because it has transparency. think about a diferent method" | A solid disc in the sticker's place | — |
+| 34 | "dont say "El teu numero" it is too general, number of what? it should be shorter and clearer" | «Número de comanda» | UX.md § 13.7 |
+
+### Lines for docs/
+- **requirements/screens.md, line 138:** replace "alcohol shows only the «+18» mark" with "alcohol shows only comandes's
+  «no one under eighteen» sign (the user, 4 Dec)".
+- **requirements/screens.md, after line 139:** add "**The 4 Dec test review (D…):** no category chips; a row with
+  choices shows the stepper with «›»; the product page picks one option group at a time on picture cards, with
+  illustrated quick picks; the Cistella's lines are one row (tap to change); its footer is the pay button alone, always
+  with the amount; the total and «IVA inclòs» sit under the lines; «Qui ven i condicions» opens comandes's legal texts
+  in a drawer; «Com t'ho donem?» is two cards with line icons, then «On et trobem?»; «Com pagues?» is one slim row of
+  the methods that work; a mistake at «Paga» scrolls to it. The order pill shows a status word on a solid colour with
+  stripes, rises and sinks on a spring, and plays an effect per event (beams and confetti until a pickup is seen); the
+  Order page's confetti fills the screen. The details are in apps/player/ordering/UX.md."
+- **decision-log.md:** one entry per row above, "By: the user, 4 Dec test game; Lives in: apps/player/ordering/UX.md".
+  Hold row 30 until the user answers (a) or (b).
+- **docs/HANDOFF.md, Now:** "Ordering's 4 Dec review is built in quina-musical-19's integration (not pushed at
+  `f4d82c15`; I's fixes and the Cistella's (b) still merging). The comandes contract pin is `64e6ac4`. comandes's legal
+  endpoint, +18 sign, Xarrup (a), names without «amb» and sublines are live on staging and production. Open: the pill
+  over drawers (a)/(b), the pickup drawing A/B/C."
+
+### Defaults nobody confirmed (built)
+- «Qui ven i condicions» with `info-circle`; the drawer titled «Condicions» (alternatives «Informació», «Condicions de
+  compra», «Avís legal»).
+- «On et trobem?» (alternative «On seus?», which doesn't fit a typed place or standing players).
+- `banknote-coin` for «En rebre-ho» (alternative: a hand with coins).
+- The amount beside Stripe's wallet button (it can't carry our words); a blocked button with the reason as its label
+  and «Demana i paga 7,50 €» on its second line.
+- A waiting group says «Primer tria l'alcohol» for a noun starting with a vowel, else «Primer tria a dalt»; an option
+  with no illustration shows the placeholder sticker.
+- The pill's words (alternatives weighed: «Preparant», «Recull-la!», «Fet!») and colours; ✓ / ✕ as a solid disc (a
+  corner badge was unreadable at 44 px); on a 360 px phone the compact pill shows the disc only in the alert.
+- The beams only on the home (over a drawer the pill rings and puffs); a confetti puff every 4 s while a pickup waits.
+- «Número de comanda» (the lead had suggested «Comanda»).
+
+## Earlier: Now (30 Nov 2026, evening)
 
 **Live:** quina main `06d1ada9`, cloud version `d84d56ea` (deploy-plan.md has every row of the day). The whole player side of ordering is built:
 - the corners «Info» (Premis | Horari) and «Barra»;
@@ -105,7 +332,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 - quina.barrakudesbegur.org is a payment-method domain with Apple Pay and Google Pay active in the sandbox too (checked with the CLI, 30 Nov).
 - Flaky on 30 Nov: the Mac suite's show-hang.test.ts (passed alone 3/3 and in a rerun, 179/179) and h-push.spec.ts's «Avisa'm» (its own comment says so; passed alone).
 
-## Waiting on the user
+## Waiting on the user (before 4 Dec, evening)
 - With an order live the home has no «+ Cartró» (Ajustos and the Order page's link still add cards). (Q13 and Q15–Q17 were answered (a) on 4 Dec, D498; Q18, always asking the location, (a), D499.)
 - The go to implement the table map. The design was agreed on 1 Dec, in a page published to the user (5 versions); until the go it stays design only.
 - Trying ordering on a real phone: the Apple Pay and Google Pay sheets, the iPhone's tap haptic, «Avisa'm» from the Home Screen app.
@@ -125,9 +352,9 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
   Offer them as one side-by-side screenshot page (memory: design questions as an image page).
 
 ## How to work here
-- **Gates before any push:** root `npm test`, `npm test -w @quina/mac`, `npm run test:e2e` and `npm run test:e2e:ordering` (72 tests, about 4.5 min, not in CI). Rebase on main first, and deploy only from the latest main: `QUINA_REPERTOIRE=2026 npm run deploy` in apps/cloud, from a worktree with a real `npm ci` install and data cloned in. Then run the deploy-plan checks, add the row, and check CI.
+- **Gates before any push:** `npm run gate` (since 4 Dec: the show's, cloud's, tools', ordering's and Mac app's tests, the lint, pytest and the e2e side by side, about 250 s), plus `npm run test:e2e:ordering` (about 5 min, not in the gate or CI). Rebase on main first, and deploy only from the latest main: `QUINA_REPERTOIRE=2026 npm run deploy` in apps/cloud, from a worktree with a real `npm ci` install and data cloned in. Then run the deploy-plan checks, add the row, and check CI.
 - **Never run npm install or ci in a worktree whose node_modules are links.** It wrecked the shared install on 30 Nov.
 - **Test environments:**
   - the local comandes is `npm run comandes:mock` (`--stripe` for real sandbox payments through the logged-in Stripe CLI, whose logins last about 2 h);
   - comandes staging's CORS allows http://localhost and 127.0.0.1 on ports 5173, 4173 and 8787.
-- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`), at comandes 18b3e12 since 4 Dec (staging and production): `audience`, a pickup's `destination`, `fromPickup` and `order.handover_changed` (above). Before that, 6aebd48: line names with plurals (`lineName`, `otherPicks`; packages/comandes/line-name.ts), per-line `taken` (order-stage.ts `lineStage`: only the lines a member carries read «De camí»), price labels on the card entries («Des de la Quina N», set by the cloud's D403 PATCH; `expectedPriceLabel` at placing, `priceChanged` with `lines`), and the webhooks' `data.change`. Before that, 1cf646e (orders handed over in parts: lines' `readyAt` and `handedOver`; logic/line-progress.ts reads them). `lineName`, `otherPicks` and `data.change` are read as optional until production comandes runs 6aebd48 (packages/comandes/README.md). `Tables.map` and the snapshot's `venueMapVersion` are required, as in the contract: both comandes environments send them since 1 Dec.
+- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`), at comandes 64e6ac4 since 4 Dec, evening (additive: `GET /events/{eventId}/legal`, getLegalTexts). Before that 18b3e12 (staging and production): `audience`, a pickup's `destination`, `fromPickup` and `order.handover_changed` (above). Before that, 6aebd48: line names with plurals (`lineName`, `otherPicks`; packages/comandes/line-name.ts), per-line `taken` (order-stage.ts `lineStage`: only the lines a member carries read «De camí»), price labels on the card entries («Des de la Quina N», set by the cloud's D403 PATCH; `expectedPriceLabel` at placing, `priceChanged` with `lines`), and the webhooks' `data.change`. Before that, 1cf646e (orders handed over in parts: lines' `readyAt` and `handedOver`; logic/line-progress.ts reads them). `lineName`, `otherPicks` and `data.change` are read as optional until production comandes runs 6aebd48 (packages/comandes/README.md). `Tables.map` and the snapshot's `venueMapVersion` are required, as in the contract: both comandes environments send them since 1 Dec.
