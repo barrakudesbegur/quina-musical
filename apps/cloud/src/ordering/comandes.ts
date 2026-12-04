@@ -10,6 +10,7 @@
 // body only, so each call goes through a fetch that also notes the answer's status and `Retry-After`, and what was
 // thrown when nothing came back.
 import { createComandesClient, type ClientKey, type ComandesClient, type ComandesError, type MenuEntryPatch, type Order, type Problem, type SecretKey } from '../../../../packages/comandes/index.ts';
+import { CARD_ENTRY_TYPES, type CardEntries, type CardEntryType } from '@quina/protocol';
 import { ORDERING } from './config.ts';
 import { apiBaseProblem } from './link.ts';
 
@@ -43,6 +44,9 @@ export interface Keys {
   clientKey: ClientKey;
 }
 
+/** Whether a stored client key is comandes's publishable one (`cpk_…`). */
+const isClientKey = (value: string): value is ClientKey => value.startsWith('cpk_');
+
 /** Whether a configured secret is comandes's secret key (`csk_…`). */
 export function isSecretKey(value: string): value is SecretKey {
   return value.startsWith('csk_');
@@ -75,6 +79,34 @@ export async function menuVariants(fetchFn: FetchFn, apiBase: string, eventId: s
   const menu = await client.getMenu({ eventId });
   if (!menu.ok) return failure(menu.error, seen, 'a menu');
   return { ok: true, variants: new Map(menu.value.entries.map((e) => [e.id, e.variants.map((v) => v.id)])) };
+}
+
+/**
+ * What each card entry costs players now, from the event's menu (`GET {apiBase}/events/{eventId}/menu`, public with the
+ * client key): the price of its one variant (comandes's entries for the cards have one, sync.ts patchBody) while the
+ * entry is on sale to players (available, or a few left) and that variant isn't sold out; otherwise, or when the entry
+ * isn't on the menu players see, null. The projector's prices (protocol card-prices.ts). Never sent to an API base the
+ * link's check refuses.
+ */
+export async function cardEntryPrices(
+  fetchFn: FetchFn,
+  link: { apiBase: string; eventId: string; clientKey: string; cardEntries: CardEntries },
+  devHosts: boolean,
+): Promise<{ ok: true; prices: Record<CardEntryType, number | null> } | Failure> {
+  const { clientKey } = link;
+  const refused = isClientKey(clientKey) ? apiBaseProblem(link.apiBase, devHosts) : 'not a client key (cpk_…)';
+  if (refused !== null || !isClientKey(clientKey)) return { ok: false, status: null, error: clip(`not sent: ${link.apiBase}: ${refused ?? ''}`), transient: false, retryAfterMs: null };
+  const { client, seen } = clientFor(fetchFn, link.apiBase, clientKey);
+  const menu = await client.getMenu({ eventId: link.eventId, redirect: 'manual' });
+  if (!menu.ok) return failure(menu.error, seen, 'a menu');
+  const priceOf = (entryId: string): number | null => {
+    const entry = menu.value.entries.find((e) => e.id === entryId);
+    const variant = entry?.variants[0];
+    if (!entry || !variant || variant.soldOut === true) return null;
+    const kind = entry.availability.kind;
+    return kind === 'available' || kind === 'limited' ? variant.priceCents : null;
+  };
+  return { ok: true, prices: Object.fromEntries(CARD_ENTRY_TYPES.map((type) => [type, priceOf(link.cardEntries[type])])) as Record<CardEntryType, number | null> };
 }
 
 export type EventCheck = { ok: true; name: string } | { ok: false; error: string };
